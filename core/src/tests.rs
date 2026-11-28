@@ -169,16 +169,19 @@ struct Log {
     manifests: Vec<Signed>,
     keys: Vec<WrappedKey>,
     items: BTreeMap<Hex, B64>,
+    /// The latest manifest's sealed part.
+    sealed: B64,
 }
 
 use std::collections::BTreeMap;
 
 impl Log {
     fn new(nv: &NewVault) -> Log {
-        Log { rosters: vec![nv.roster.clone()], manifests: vec![nv.manifest.clone()], keys: nv.keys.clone(), items: BTreeMap::new() }
+        Log { rosters: vec![nv.roster.clone()], manifests: vec![nv.manifest.clone()], keys: nv.keys.clone(), items: BTreeMap::new(), sealed: nv.sealed.clone() }
     }
     fn put(&mut self, p: &VaultPut) {
         self.manifests.push(p.manifest.clone());
+        self.sealed = p.sealed.clone();
         for u in &p.upserts {
             self.items.insert(u.id, u.blob.clone());
         }
@@ -201,7 +204,8 @@ impl Log {
             rosters: self.rosters.clone(),
             key: self.keys.iter().rev().find(|k| k.username == user).map(|k| k.key.clone()),
             items: self.items.iter().map(|(id, blob)| ItemBlob { id: *id, blob: blob.clone() }).collect(),
-            gone: vec![],
+            sealed: Some(self.sealed.clone()),
+            ..Default::default()
         }
     }
 }
@@ -267,7 +271,7 @@ fn sync_and_server_tampering() {
     log2.put(&pf);
     let mut next = Vault::new(v.id);
     next.apply(&good, &mut a, 0).unwrap();
-    let fork = VaultResponse { counter: 3, manifests: vec![pf.manifest.clone()], rosters: vec![], key: None, items: pf.upserts.clone(), gone: vec![] };
+    let fork = VaultResponse { counter: 3, manifests: vec![pf.manifest.clone()], rosters: vec![], key: None, items: pf.upserts.clone(), gone: vec![], sealed: Some(pf.sealed.clone()), ..Default::default() };
     assert_eq!(next.apply(&fork, &mut a, 0), Err(Error::Rollback));
 
     // Reset to its rollback guard, a device downloads the vault afresh, but neither
@@ -313,7 +317,7 @@ fn sharing_roles_and_revocation() {
     // A server that lets the reader write anyway: everyone else refuses it.
     vb.roster.as_mut().unwrap().members.iter_mut().for_each(|m| m.role = Role::Owner);
     let forged = vb.push(&bm, 0).unwrap();
-    let mut log_forged = Log { rosters: log.rosters.clone(), manifests: log.manifests.clone(), keys: log.keys.clone(), items: log.items.clone() };
+    let mut log_forged = Log { rosters: log.rosters.clone(), manifests: log.manifests.clone(), keys: log.keys.clone(), items: log.items.clone(), sealed: log.sealed.clone() };
     log_forged.put(&forged);
     assert_eq!(Vault::new(v.id).apply(&log_forged.full("alice"), &mut a, 0).err(), Some(Error::BadSignature));
 
@@ -370,7 +374,7 @@ fn concurrent_edit_keeps_conflict_copy() {
     v1.pushed(&p1);
     log.put(&p1);
     v2.put(id, login("bank", "from device 2"));
-    let resp = VaultResponse { counter: 3, manifests: vec![p1.manifest.clone()], rosters: vec![], key: None, items: p1.upserts.clone(), gone: vec![] };
+    let resp = VaultResponse { counter: 3, manifests: vec![p1.manifest.clone()], rosters: vec![], key: None, items: p1.upserts.clone(), gone: vec![], sealed: Some(p1.sealed.clone()), ..Default::default() };
     v2.apply(&resp, &mut a, 0).unwrap();
     assert_eq!(v2.get(&id).unwrap().password, "from device 2");
     let copy = v2.items().find(|(_, i)| i.title == "bank (conflict)").unwrap().1;
@@ -542,6 +546,80 @@ fn fresh_device_can_start_from_the_latest_manifest() {
     assert_eq!(e.apply(&skip, &mut a, 0).err(), Some(Error::Rollback));
 }
 
+/// Envelopes sign the hash of their sealed part, which travels beside them; ones
+/// written before that carry the part themselves and still verify, at the start
+/// of a new device's pull and in the middle of a chain.
+#[test]
+fn manifests_sign_the_hash_of_their_sealed_part() {
+    let (mut a, _) = pair();
+    let me = a.me();
+    let (mut v, nv) = Vault::create(&me, "x").unwrap();
+    let mut log = Log::new(&nv);
+    v.put(new_item_id(), login("old", "p"));
+    let mut p = v.push(&me, 0).unwrap();
+    // As an old client wrote it: the sealed part inside the signed envelope.
+    let mut env: ManifestEnvelope = serde_json::from_slice(&p.manifest.body.0).unwrap();
+    (env.sealed, env.sealed_hash) = (Some(p.sealed.clone()), None);
+    p.manifest = me.sign_doc("manifest", &env);
+    p.sealed = B64::default();
+    v.pushed(&p);
+    log.put(&p);
+    let mut latest = log.full("alice");
+    (latest.manifests, latest.sealed) = (vec![p.manifest.clone()], None);
+    let mut d = Vault::new(v.id);
+    d.apply(&latest, &mut a, 0).unwrap();
+    assert_eq!(d.items().count(), 1);
+
+    v.put(new_item_id(), login("new", "p"));
+    let p = v.push(&me, 0).unwrap();
+    v.pushed(&p);
+    log.put(&p);
+    let next = delta(&log, &p);
+    // The sealed part must be the one the envelope signed, and it must come.
+    let mut bad = next.clone();
+    bad.sealed = Some(B64(p.sealed.0.iter().map(|b| b ^ 1).collect()));
+    assert_eq!(d.apply(&bad, &mut a, 0), Err(Error::ManifestMismatch));
+    bad.sealed = None;
+    assert_eq!(d.apply(&bad, &mut a, 0), Err(Error::ManifestMismatch));
+    d.apply(&next, &mut a, 0).unwrap();
+    assert_eq!((d.items().count(), d.counter), (2, 3));
+
+    // An envelope with both forms, or neither, is refused.
+    let mut env: ManifestEnvelope = serde_json::from_slice(&p.manifest.body.0).unwrap();
+    env.sealed = Some(p.sealed.clone());
+    let both = VaultResponse { manifests: vec![me.sign_doc("manifest", &env)], ..log.full("alice") };
+    env.sealed_hash = None;
+    env.sealed = None;
+    let neither = VaultResponse { manifests: vec![me.sign_doc("manifest", &env)], ..log.full("alice") };
+    for resp in [both, neither] {
+        let mut e = Vault::new(v.id);
+        assert_eq!(e.apply(&resp, &mut a, 0), Err(Error::BadJson));
+    }
+}
+
+/// A pull's later pages continue each list after the last entry the device has,
+/// at the counter its first page showed.
+#[test]
+fn pull_query_pages() {
+    let (mut a, _) = pair();
+    let me = a.me();
+    let (mut v, nv) = Vault::create(&me, "x").unwrap();
+    let mut log = Log::new(&nv);
+    let mut d = Vault::new(v.id);
+    assert_eq!(d.pull_query(None).unwrap(), "since=0&latest=true");
+    d.apply(&log.full("alice"), &mut a, 0).unwrap();
+    assert_eq!(d.pull_query(None).unwrap(), "since=1&roster=0");
+    let id = new_item_id();
+    v.put(id, login("i", "p"));
+    let p = v.push(&me, 0).unwrap();
+    v.pushed(&p);
+    log.put(&p);
+    let page = VaultResponse { counter: 2, manifests: vec![p.manifest.clone()], more: true, ..Default::default() };
+    assert_eq!(d.pull_query(Some(&page)).unwrap(), "since=1&roster=0&from=2&at=2");
+    let page = VaultResponse { rosters: vec![nv.roster.clone()], items: p.upserts.clone(), ..page };
+    assert_eq!(d.pull_query(Some(&page)).unwrap(), format!("since=1&roster=0&from=2&after={id}&at=2"));
+}
+
 /// Cross-checked by tools/kat.py.
 #[test]
 fn agent_and_fingerprint_vectors() {
@@ -630,7 +708,7 @@ fn audit_new_device_stays_on_pre_revocation_epoch() {
     let g = v.grant(&am, &a, "bob", Role::Writer, None, 0).unwrap();
     log.roster(&g);
     adopt(&mut v, &log, &g, &mut a);
-    let mut fork = Log { rosters: log.rosters.clone(), manifests: log.manifests.clone(), keys: log.keys.clone(), items: log.items.clone() };
+    let mut fork = Log { rosters: log.rosters.clone(), manifests: log.manifests.clone(), keys: log.keys.clone(), items: log.items.clone(), sealed: log.sealed.clone() };
     let mut vb = Vault::new(v.id);
     vb.apply(&fork.full("bob"), &mut b, 0).unwrap();
     // Alice removes bob: new epoch, new key, every item re-sealed. Her device
@@ -638,7 +716,7 @@ fn audit_new_device_stays_on_pre_revocation_epoch() {
     let r = v.revoke(&am, &["bob"], 0).unwrap();
     log.roster(&r);
     let rot = r.rotation.as_ref().unwrap();
-    let delta = VaultResponse { counter: log.manifests.len() as u64, manifests: vec![rot.manifest.clone()], rosters: vec![r.roster.clone()], key: log.full("alice").key, items: rot.upserts.clone(), gone: vec![] };
+    let delta = VaultResponse { counter: log.manifests.len() as u64, manifests: vec![rot.manifest.clone()], rosters: vec![r.roster.clone()], key: log.full("alice").key, items: rot.upserts.clone(), gone: vec![], sealed: Some(rot.sealed.clone()), ..Default::default() };
     v.apply(&delta, &mut a, 0).unwrap();
     // Removed bob writes on the old branch; the server serves that branch to alice's new phone.
     vb.put(new_item_id(), login("Bank", "planted-by-removed-bob"));
@@ -670,7 +748,7 @@ fn audit_server_drops_concurrent_edit_without_conflict_copy() {
     log.put(&p1);
     v2.put(id, login("bank", "stale-edit-on-device-2"));
     // Same response as concurrent_edit_keeps_conflict_copy, minus the changed item's blob.
-    let resp = VaultResponse { counter: 3, manifests: vec![p1.manifest.clone()], rosters: vec![], key: None, items: vec![], gone: vec![] };
+    let resp = VaultResponse { counter: 3, manifests: vec![p1.manifest.clone()], rosters: vec![], key: None, items: vec![], gone: vec![], sealed: Some(p1.sealed.clone()), ..Default::default() };
     // Refused: the other edit would otherwise vanish instead of becoming a conflict copy.
     assert_eq!(v2.apply(&resp, &mut a, 0), Err(Error::ManifestMismatch));
 }
@@ -809,7 +887,7 @@ fn audit_delayed_rotation_undoes_a_delete() {
     log.roster(&r);
     // Device 2 deletes the item, then pulls before pushing (as sync_vault does).
     d2.delete(id);
-    let resp = VaultResponse { counter: log.manifests.len() as u64, manifests: vec![r.rotation.as_ref().unwrap().manifest.clone()], rosters: vec![r.roster.clone()], key: log.full("alice").key, items: r.rotation.as_ref().unwrap().upserts.clone(), gone: vec![] };
+    let resp = VaultResponse { counter: log.manifests.len() as u64, manifests: vec![r.rotation.as_ref().unwrap().manifest.clone()], rosters: vec![r.roster.clone()], key: log.full("alice").key, items: r.rotation.as_ref().unwrap().upserts.clone(), gone: vec![], sealed: Some(r.rotation.as_ref().unwrap().sealed.clone()), ..Default::default() };
     d2.apply(&resp, &mut a, 0).unwrap();
     assert!(d2.get(&id).is_none() && d2.has_changes(), "delete undone by a re-seal: item back = {:?}, pending delete = {}", d2.get(&id).map(|i| &i.title), d2.has_changes());
 }
@@ -862,7 +940,7 @@ fn attachments_are_padded() {
 
 /// A pull with just this manifest and its blobs (what the server sends after `p`).
 fn delta(log: &Log, p: &VaultPut) -> VaultResponse {
-    VaultResponse { counter: log.manifests.len() as u64, manifests: vec![p.manifest.clone()], rosters: vec![], key: None, items: p.upserts.clone(), gone: vec![] }
+    VaultResponse { counter: log.manifests.len() as u64, manifests: vec![p.manifest.clone()], rosters: vec![], key: None, items: p.upserts.clone(), gone: vec![], sealed: Some(p.sealed.clone()), ..Default::default() }
 }
 
 fn titles(v: &Vault) -> Vec<String> {
@@ -927,7 +1005,7 @@ fn pending_edit_and_delete_keep_syncing_after_a_rotation() {
     let r = v.revoke(&am, &["bob"], 0).unwrap();
     log.roster(&r);
     let rot = r.rotation.as_ref().unwrap();
-    let rotation = VaultResponse { counter: log.manifests.len() as u64, manifests: vec![rot.manifest.clone()], rosters: vec![r.roster.clone()], key: log.full("alice").key, items: rot.upserts.clone(), gone: vec![] };
+    let rotation = VaultResponse { counter: log.manifests.len() as u64, manifests: vec![rot.manifest.clone()], rosters: vec![r.roster.clone()], key: log.full("alice").key, items: rot.upserts.clone(), gone: vec![], sealed: Some(rot.sealed.clone()), ..Default::default() };
     v.apply(&rotation, &mut a, 0).unwrap();
     d2.put(x, login("edit me", "new"));
     d2.delete(y);
@@ -982,6 +1060,238 @@ fn unicode_hosts_match_their_punycode() {
     assert_eq!(site::host("https://www.Bücher.de/x").as_deref(), Some("xn--bcher-kva.de"));
 }
 
+/// An item deleted here and elsewhere, then saved here again: a partial push
+/// mustn't list it at the copy the server dropped.
+#[test]
+fn partial_push_leaves_out_an_item_deleted_elsewhere() {
+    let (mut a, _) = pair();
+    let me = a.me();
+    let (mut va, nv) = Vault::create(&me, "Shared").unwrap();
+    let mut log = Log::new(&nv);
+    let (x, y) = (new_item_id(), new_item_id());
+    va.put(x, login("x", "px"));
+    va.put(y, login("y", "py"));
+    let p = va.push(&me, 0).unwrap();
+    va.pushed(&p);
+    log.put(&p);
+    let mut vb = Vault::new(va.id);
+    vb.apply(&log.full("alice"), &mut a, 0).unwrap();
+    // Both delete x; b's goes out first, and a pulls it.
+    va.delete(x);
+    vb.delete(x);
+    let pb = vb.push(&me, 0).unwrap();
+    vb.pushed(&pb);
+    log.put(&pb);
+    va.apply(&delta(&log, &pb), &mut a, 0).unwrap();
+    // a saves x again (undo) and deletes y; over the quota it sends the deletes alone.
+    va.put(x, login("x", "px2"));
+    va.delete(y);
+    let pd = va.push_part(&me, 0, 0).unwrap();
+    assert!(pd.upserts.is_empty());
+    va.pushed(&pd);
+    log.put(&pd);
+    vb.apply(&delta(&log, &pd), &mut a, 0).unwrap();
+    assert!(titles(&vb).is_empty());
+    let p = va.push(&me, 0).unwrap();
+    va.pushed(&p);
+    log.put(&p);
+    vb.apply(&delta(&log, &p), &mut a, 0).unwrap();
+    assert_eq!(titles(&vb), ["x=px2"]);
+}
+
+/// A pending delete of an item the server doesn't have would remove nothing
+/// (over the quota it's refused), so a pull drops it: one another device deleted
+/// too, one of an edit to an item deleted elsewhere, and one of an addition never
+/// stored (even one sealed for a push the server refused). One whose push may
+/// have been stored (its answer lost) still goes out.
+#[test]
+fn deletes_of_items_the_server_lacks_are_dropped() {
+    let (mut a, _) = pair();
+    let me = a.me();
+    let (mut va, nv) = Vault::create(&me, "Shared").unwrap();
+    let mut log = Log::new(&nv);
+    let (x, y) = (new_item_id(), new_item_id());
+    va.put(x, login("x", "px"));
+    va.put(y, login("y", "py"));
+    let p = va.push(&me, 0).unwrap();
+    va.pushed(&p);
+    log.put(&p);
+    let mut vb = Vault::new(va.id);
+    vb.apply(&log.full("alice"), &mut a, 0).unwrap();
+    va.delete(x);
+    vb.delete(x);
+    va.put(y, login("y", "py2"));
+    vb.delete(y);
+    let pb = vb.push(&me, 0).unwrap();
+    vb.pushed(&pb);
+    log.put(&pb);
+    va.apply(&delta(&log, &pb), &mut a, 0).unwrap();
+    assert_eq!(va.changes(), 1, "x's delete is done; y's edit stays");
+    va.delete(y);
+    let w = new_item_id();
+    va.put(w, login("w", "pw"));
+    let _refused = va.push(&me, 0).unwrap();
+    va.delete(w);
+    assert_eq!(va.changes(), 2);
+    let idle = VaultResponse { counter: log.manifests.len() as u64, ..Default::default() };
+    va.apply(&idle, &mut a, 0).unwrap();
+    assert!(!va.has_changes());
+    let z = new_item_id();
+    va.put(z, login("z", "pz"));
+    let lost = va.push(&me, 0).unwrap();
+    log.put(&lost);
+    va.put(z, login("z", "pz2"));
+    va.delete(z);
+    va.apply(&delta(&log, &lost), &mut a, 0).unwrap();
+    assert_eq!(va.push(&me, 0).unwrap().deletes, [z]);
+}
+
+/// A push in parts: each lists the server's copies of what it leaves out, so
+/// other devices take every part (another device's push in between included),
+/// and a device starting afresh sees the same.
+#[test]
+fn pushes_in_parts() {
+    let (mut a, _) = pair();
+    let me = a.me();
+    let (mut v1, nv) = Vault::create(&me, "x").unwrap();
+    let mut log = Log::new(&nv);
+    let (e, d) = (new_item_id(), new_item_id());
+    v1.put(e, login("edit", "old"));
+    v1.put(d, login("delete", "d"));
+    let p = v1.push(&me, 0).unwrap();
+    v1.pushed(&p);
+    log.put(&p);
+    let mut v2 = Vault::new(v1.id);
+    v2.apply(&log.full("alice"), &mut a, 0).unwrap();
+    v1.put(e, login("edit", "new"));
+    v1.delete(d);
+    for i in 0..3 {
+        v1.put(new_item_id(), login(&format!("new{i}"), "n"));
+    }
+    let mut parts = 0;
+    while v1.has_changes() {
+        let p = v1.push_part(&me, 0, 1).unwrap();
+        assert_eq!(p.upserts.len(), 1);
+        assert_eq!(p.deletes.is_empty(), parts > 0);
+        v1.pushed(&p);
+        log.put(&p);
+        v2.apply(&delta(&log, &p), &mut a, 0).unwrap();
+        let mut fresh = Vault::new(v1.id);
+        fresh.apply(&log.full("alice"), &mut a, 0).unwrap();
+        assert_eq!(titles(&fresh), titles(&v2));
+        parts += 1;
+        if parts == 1 {
+            // Another device pushes in between (a 409 for this one, which pulls).
+            v2.put(new_item_id(), login("other", "o"));
+            let p2 = v2.push(&me, 0).unwrap();
+            v2.pushed(&p2);
+            log.put(&p2);
+            v1.apply(&delta(&log, &p2), &mut a, 0).unwrap();
+        }
+    }
+    assert_eq!(parts, 4);
+    assert_eq!(titles(&v2), titles(&v1));
+    assert_eq!(titles(&v2), ["edit=new", "new0=n", "new1=n", "new2=n", "other=o"]);
+}
+
+/// An item changed again while its push was in flight: the next push (whole or
+/// in part) and the next pull start from what that push left on the server.
+#[test]
+fn a_change_during_a_push_starts_from_what_it_sent() {
+    let (mut a, _) = pair();
+    let me = a.me();
+    let (mut v1, nv) = Vault::create(&me, "x").unwrap();
+    let mut log = Log::new(&nv);
+    let (x, y) = (new_item_id(), new_item_id());
+    v1.put(x, login("x", "1"));
+    v1.put(y, login("y", "y"));
+    let p = v1.push(&me, 0).unwrap();
+    v1.pushed(&p);
+    log.put(&p);
+    let mut v2 = Vault::new(v1.id);
+    v2.apply(&log.full("alice"), &mut a, 0).unwrap();
+    v1.put(x, login("x", "2"));
+    let p = v1.push(&me, 0).unwrap();
+    v1.put(x, login("x", "3"));
+    v1.pushed(&p);
+    log.put(&p);
+    v2.apply(&delta(&log, &p), &mut a, 0).unwrap();
+    // Another device pushes; this one pulls that, then sends its delete alone.
+    v2.put(new_item_id(), login("z", "z"));
+    let p = v2.push(&me, 0).unwrap();
+    v2.pushed(&p);
+    log.put(&p);
+    v1.apply(&delta(&log, &p), &mut a, 0).unwrap();
+    v1.delete(y);
+    let p = v1.push_part(&me, 0, 0).unwrap();
+    v1.pushed(&p);
+    log.put(&p);
+    v2.apply(&delta(&log, &p), &mut a, 0).unwrap();
+    let p = v1.push(&me, 0).unwrap();
+    v1.pushed(&p);
+    log.put(&p);
+    v2.apply(&delta(&log, &p), &mut a, 0).unwrap();
+    let mut fresh = Vault::new(v1.id);
+    fresh.apply(&log.full("alice"), &mut a, 0).unwrap();
+    assert_eq!(titles(&v2), ["x=3", "z=z"]);
+    assert_eq!(titles(&fresh), titles(&v2));
+    assert_eq!(titles(&v1), titles(&v2));
+}
+
+/// A push whose answer was lost comes back with the next pull: that's no conflict.
+#[test]
+fn a_lost_answer_makes_no_conflict_copy() {
+    let (mut a, _) = pair();
+    let me = a.me();
+    let (mut v, nv) = Vault::create(&me, "x").unwrap();
+    let mut log = Log::new(&nv);
+    let x = new_item_id();
+    v.put(x, login("x", "1"));
+    let p = v.push(&me, 0).unwrap();
+    v.pushed(&p);
+    log.put(&p);
+    v.put(x, login("x", "2"));
+    let p = v.push(&me, 0).unwrap();
+    log.put(&p);
+    v.apply(&delta(&log, &p), &mut a, 0).unwrap();
+    assert_eq!(titles(&v), ["x=2"]);
+}
+
+/// A vault saved by an older app sends its changes whole until a pull brings a
+/// manifest, and in parts after that.
+#[test]
+fn older_snapshots_split_after_a_pull_with_a_manifest() {
+    let (mut a, _) = pair();
+    let me = a.me();
+    let (mut v1, nv) = Vault::create(&me, "x").unwrap();
+    let mut log = Log::new(&nv);
+    let (x, y) = (new_item_id(), new_item_id());
+    v1.put(x, login("x", "x"));
+    v1.put(y, login("y", "y"));
+    let p = v1.push(&me, 0).unwrap();
+    v1.pushed(&p);
+    log.put(&p);
+    let mut v2 = Vault::new(v1.id);
+    v2.apply(&log.full("alice"), &mut a, 0).unwrap();
+    v1.put(x, login("x", "edited"));
+    v1.delete(y);
+    let mut json = serde_json::to_value(&v1).unwrap();
+    json.as_object_mut().unwrap().remove("exact_base");
+    let mut old: Vault = serde_json::from_value(json).unwrap();
+    assert_eq!(old.push_part(&me, 0, 0).unwrap().upserts.len(), 1);
+    v2.put(new_item_id(), login("z", "z"));
+    let p = v2.push(&me, 0).unwrap();
+    v2.pushed(&p);
+    log.put(&p);
+    old.apply(&delta(&log, &p), &mut a, 0).unwrap();
+    let p = old.push_part(&me, 0, 0).unwrap();
+    assert_eq!((p.upserts.len(), p.deletes.len()), (0, 1));
+    old.pushed(&p);
+    log.put(&p);
+    v2.apply(&delta(&log, &p), &mut a, 0).unwrap();
+    assert_eq!(titles(&v2), ["x=x", "z=z"]);
+}
+
 #[test]
 fn vault_keys_and_identities_carry_ml_kem() {
     let me = Keyring::new("alice").me();
@@ -992,4 +1302,3 @@ fn vault_keys_and_identities_carry_ml_kem() {
     assert_eq!(identity::check_identity(&bad).err(), Some(Error::BadSignature));
     assert!(Keyring::new("bob").pin_identity(&bad).is_err());
 }
-

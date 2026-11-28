@@ -565,9 +565,9 @@ fn account_deletion() {
     let _ = std::fs::remove_file(&path);
 }
 
-/// `PLAINTEXT_QUOTA_MB` counts items, files, rosters and the latest manifest of
-/// the vaults an account created. Writes that would add past it get 507; reads,
-/// edits, deletes and key replacement always work.
+/// `PLAINTEXT_QUOTA_MB` counts items, files, every roster and manifest of the
+/// vaults an account created. Writes that would add past it get 507; reads,
+/// deletes and key replacement always work.
 #[test]
 fn storage_quota() {
     let (url, path) = server_with(plaintext_server::Config { open_signup: true, ..Default::default() });
@@ -605,8 +605,12 @@ fn storage_quota() {
     assert_eq!(alice.download_file(&personal, &big).unwrap().len(), 300_000, "reads still work");
     assert_eq!(status(alice.upload_file(&personal, "more.pdf", b"more")), 507);
     assert_eq!(status(alice.create_vault("More")), 507, "a vault's roster and manifest count");
-    // An edit that takes no more room goes through.
-    alice.put_item(&personal, id, Item { files: vec![big.clone()], ..item("Bonk", "b4nk") }).unwrap();
+    // Every push adds a manifest to the counted history, so over the quota a push
+    // must remove items: even an edit that takes no more room waits.
+    let mut copy = Vault::restore(&alice.account, personal, &alice.vaults[&personal].snapshot(&alice.account)).unwrap();
+    copy.put(id, Item { files: vec![big.clone()], ..item("Bonk", "b4nk") });
+    let put = copy.push(&alice.me(), now()).unwrap();
+    assert_eq!(status(alice.call::<()>("PUT", &format!("/v1/vaults/{personal}"), Some(&put))), 507);
     // A writer's items count against the vault's creator, not the writer.
     let err = bob.put_item(&personal, plaintext_core::new_item_id(), item("Bob's", "x")).unwrap_err();
     assert!(matches!(&err, Error::Server(507, m) if m.contains("out of storage")), "{err}");
@@ -632,7 +636,7 @@ fn storage_quota() {
     assert_eq!(count(&path, "SELECT COUNT(*) FROM staged WHERE username IN ('alice', 'bob')"), 0);
     // Removing the creator and adding someone in one roster change: the signer
     // pays from then on, so the signer needs the room.
-    let _ = join(Http::new(&url), "carol", "carol pw", None, "t");
+    let (_, mut cs) = join(Http::new(&url), "carol", "carol pw", None, "t");
     bob.share_vault(&mine, "alice", Role::Owner, None).unwrap();
     alice.sync().unwrap();
     let carol = alice.pin_user("carol").unwrap();
@@ -644,13 +648,14 @@ fn storage_quota() {
         status(s.call::<()>("POST", &format!("/v1/vaults/{mine}/roster"), Some(&u)))
     };
     assert_eq!(take_over(&mut alice), 507);
-    // Over the quota, a roster change (here an unchanged role) may keep its unknown
-    // fields but not grow them.
-    assert_eq!(padded(&mut alice, Role::Writer, 2000), 507);
-    assert_eq!(padded(&mut alice, Role::Writer, 1000), 200);
-    // Over the quota, a promotion and removing someone (a new key) still work;
-    // adding someone doesn't.
-    alice.share_vault(&personal, "bob", Role::Owner, None).unwrap();
+    // Over the quota, a roster change that takes nothing away (here an unchanged
+    // role, or a promotion) needs room: every version counts.
+    assert_eq!(padded(&mut alice, Role::Writer, 1000), 507);
+    // One that removes or demotes someone (a new key) goes through, and may keep
+    // its unknown fields but not grow them; adding someone doesn't.
+    assert_eq!(padded(&mut alice, Role::Reader, 2000), 507);
+    assert_eq!(padded(&mut alice, Role::Reader, 1000), 200);
+    assert_eq!(status(alice.share_vault(&personal, "bob", Role::Writer, None)), 507);
     alice.revoke(&personal, "bob").unwrap();
     assert_eq!(status(alice.share_vault(&personal, "bob", Role::Reader, None)), 507);
 
@@ -669,7 +674,7 @@ fn storage_quota() {
     alice.sync().unwrap();
     assert!(!alice.vaults[&personal].has_changes(), "the room went to the refused change");
     let acct: AccountResponse = alice.call("GET", "/v1/account", NONE).unwrap();
-    assert!(acct.usage < 20_000, "{}", acct.usage);
+    assert!(acct.usage < 40_000, "{}", acct.usage);
     alice.upload_file(&personal, "small.pdf", &vec![1u8; 100_000]).unwrap();
     alice.share_vault(&personal, "bob", Role::Reader, None).unwrap();
     alice.sync().unwrap();
@@ -681,6 +686,18 @@ fn storage_quota() {
     assert_eq!(padded(&mut alice, Role::Reader, 10_000), 200);
     bob.sync().unwrap();
     assert_eq!(stage(&bob, &personal, st, 100), 403, "readers can't stage");
+    // Over the quota, an owner can still remove a vault's creator (adding nobody):
+    // the vault moves onto that owner's account, though it takes them further over.
+    cs.sync().unwrap();
+    let theirs = cs.default_vault().unwrap();
+    cs.share_vault(&theirs, "alice", Role::Owner, None).unwrap();
+    let url = server_at(&path, plaintext_server::Config { open_signup: true, quota: Some(1), ..Default::default() });
+    let mut alice = login(&url, "alice pw", &ask);
+    alice.sync().unwrap();
+    let before: AccountResponse = alice.call("GET", "/v1/account", NONE).unwrap();
+    alice.revoke(&theirs, "carol").unwrap();
+    let acct: AccountResponse = alice.call("GET", "/v1/account", NONE).unwrap();
+    assert!(acct.paid.contains(&theirs) && acct.usage > before.usage, "{acct:?}");
     // Being out of storage doesn't stop anyone deleting their account.
     bob.delete_account(&derive("bob pw", &bsk)).unwrap();
     let _ = std::fs::remove_file(&path);
@@ -1404,7 +1421,7 @@ fn audit_agent_session_trusts_a_vault_the_server_made() {
         rosters: vec![fnv.roster.clone(), g.roster.clone()],
         key: Some(g.keys[0].key.clone()),
         items: p.upserts.clone(),
-        gone: vec![],
+        ..Default::default()
     };
     let forge = Forge { inner: Http::new(&url), id: fv.id, first, pushed: Default::default() };
 
@@ -2024,6 +2041,444 @@ fn device_state_offline_and_import() {
     assert!(back.admin && back.keyring.default_vault == Some(mine));
     assert!(Session::offline(Http::new(&url), alice.token.clone(), account(), Path::new("/nonexistent")).is_err());
     let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_file(&path);
+}
+
+/// Pulls come in pages, which a device joins and checks as one response. A push
+/// landing between two pages makes the device start over rather than mix states.
+#[test]
+fn paged_pulls() {
+    use std::cell::{Cell, RefCell};
+    use std::rc::Rc;
+    /// Counts later pages of pulls of `vault`, and runs one of `hooks` before each.
+    /// With `replay`, every later page is the first page again (a hostile server).
+    struct Pages {
+        inner: Http,
+        vault: Hex,
+        later: Cell<usize>,
+        hooks: RefCell<Vec<Box<dyn FnOnce()>>>,
+        replay: Option<RefCell<Vec<u8>>>,
+    }
+    impl Transport for Pages {
+        fn send(&self, method: &str, path: &str, token: Option<&str>, body: Option<Vec<u8>>) -> Result<(u16, Vec<u8>)> {
+            let pull = method == "GET" && path.starts_with(&format!("/v1/vaults/{}?", self.vault));
+            if pull && path.contains("&at=") {
+                self.later.set(self.later.get() + 1);
+                if let Some(f) = self.hooks.borrow_mut().pop() {
+                    f();
+                }
+                if let Some(first) = &self.replay {
+                    return Ok((200, first.borrow().clone()));
+                }
+            }
+            let resp = self.inner.send(method, path, token, body)?;
+            if let Some(first) = self.replay.as_ref().filter(|_| pull) {
+                *first.borrow_mut() = resp.1.clone();
+            }
+            Ok(resp)
+        }
+        fn host(&self) -> String {
+            self.inner.host()
+        }
+    }
+    let (url, path) = server_with(plaintext_server::Config { open_signup: true, pull_page: Some(4 << 10), ..Default::default() });
+    let (ask, mut alice) = join(Http::new(&url), "alice", "alice pw", None, "t");
+    let (_, mut bob) = join(Http::new(&url), "bob", "bob pw", None, "t");
+    let (csk, _) = join(Http::new(&url), "carol", "carol pw", None, "t");
+    alice.sync().unwrap();
+    let personal = alice.default_vault().unwrap();
+    let pages = |vault: Hex| Pages { inner: Http::new(&url), vault, later: Cell::new(0), hooks: RefCell::new(vec![]), replay: None };
+    let mut behind = Session::login(pages(personal), &derive("alice pw", &ask), "t").unwrap();
+    behind.sync().unwrap();
+    // 40 items (about 12 KB sealed), three pushes and four roster versions: many 4 KB pages.
+    for i in 0..40 {
+        alice.vaults.get_mut(&personal).unwrap().put(plaintext_core::new_item_id(), item(&format!("Site {i}"), "pw"));
+        if i % 15 == 14 {
+            alice.sync_vault(&personal).unwrap();
+        }
+    }
+    alice.sync_vault(&personal).unwrap();
+    alice.share_vault(&personal, "carol", Role::Reader, None).unwrap();
+    alice.share_vault(&personal, "bob", Role::Reader, None).unwrap();
+    alice.share_vault(&personal, "bob", Role::Writer, None).unwrap();
+    bob.sync().unwrap();
+
+    // A device that was away catches up on every roster, manifest and item.
+    behind.sync().unwrap();
+    assert!(behind.problems.is_empty(), "{:?}", behind.problems);
+    assert_eq!(behind.vaults[&personal].items().count(), 40);
+    assert_eq!(behind.vaults[&personal].roster.as_ref().unwrap().version, 3);
+    assert!(behind.t.later.get() >= 3, "{} later pages", behind.t.later.get());
+
+    // A new device's pull, with bob pushing between its first and second page.
+    let bob = Rc::new(RefCell::new(bob));
+    let push = |title: &'static str| -> Box<dyn FnOnce()> {
+        let bob = bob.clone();
+        Box::new(move || bob.borrow_mut().put_item(&personal, plaintext_core::new_item_id(), item(title, "b0b")).unwrap())
+    };
+    let fresh = pages(personal);
+    fresh.hooks.borrow_mut().push(push("Bob's"));
+    let mut fresh = Session::login(fresh, &derive("alice pw", &ask), "t").unwrap();
+    fresh.sync().unwrap();
+    assert!(fresh.problems.is_empty(), "{:?}", fresh.problems);
+    assert!(fresh.t.hooks.borrow().is_empty(), "bob pushed midway");
+    assert_eq!(fresh.vaults[&personal].items().count(), 41);
+    assert!(fresh.vaults[&personal].items().any(|(_, i)| i.title == "Bob's"));
+    // A vault that changes during every try is reported, not taken as a change the
+    // server held back (nor as one to leave, though it's someone else's), and the
+    // next sync gets it.
+    let busy = pages(personal);
+    busy.hooks.borrow_mut().extend((0..5).map(|_| push("Busy")));
+    let mut busy = Session::login(busy, &derive("carol pw", &csk), "t").unwrap();
+    busy.sync().unwrap();
+    assert!(busy.problems.iter().any(|p| p.contains("kept changing") && !p.contains("leave")), "{:?}", busy.problems);
+    assert!(!busy.vaults.contains_key(&personal));
+    busy.sync().unwrap();
+    assert_eq!(busy.vaults[&personal].items().count(), 46);
+    // A server whose later pages don't move the pull on doesn't keep a device asking.
+    let stuck = Pages { replay: Some(RefCell::new(vec![])), ..pages(personal) };
+    let mut stuck = Session::login(stuck, &derive("alice pw", &ask), "t").unwrap();
+    stuck.sync().unwrap();
+    assert!(!stuck.vaults.contains_key(&personal) && !stuck.problems.is_empty(), "{:?}", stuck.problems);
+    assert!(stuck.t.later.get() <= 2);
+    // A vault reset while unlisted (`discard_changes`) and listed again is pulled
+    // afresh in pages, past its guard; a push midway makes it start over.
+    let mut v = behind.vaults.remove(&personal).unwrap();
+    let guard = v.counter;
+    v.forget();
+    behind.hidden.insert(personal, v);
+    behind.t.hooks.borrow_mut().push(push("After reset"));
+    let later = behind.t.later.get();
+    behind.sync().unwrap();
+    assert!(behind.problems.is_empty(), "{:?}", behind.problems);
+    assert!(behind.t.hooks.borrow().is_empty() && behind.t.later.get() >= later + 2, "bob pushed midway, then it started over");
+    let v = &behind.vaults[&personal];
+    assert!(v.counter > guard && v.items().any(|(_, i)| i.title == "After reset"));
+    assert_eq!(v.items().count(), 47);
+    // An agent's read is audited once per pull, whichever page the server is asked for.
+    let key = alice.create_agent("bot").unwrap();
+    alice.share_vault(&personal, "bot", Role::Reader, None).unwrap();
+    let mut bot = Session::login(Http::new(&url), &derive_agent(&key), "t").unwrap();
+    bot.sync().unwrap();
+    let reads = "SELECT COUNT(*) FROM audit WHERE username = 'bot' AND action = 'read'";
+    assert_eq!(count(&path, reads), 1, "one pull of many pages");
+    exec(&path, "UPDATE audit SET ts = ts - 120 WHERE username = 'bot'");
+    let counter = bot.vaults[&personal].counter;
+    bot.call::<VaultResponse>("GET", &format!("/v1/vaults/{personal}?since=0&latest=true&at={counter}"), NONE).unwrap();
+    assert_eq!(count(&path, reads), 2);
+    // The 409 is a later page's only: a first page always answers.
+    let q = format!("/v1/vaults/{personal}?since=0&latest=true&at=1");
+    assert_eq!(status(alice.call::<VaultResponse>("GET", &q, NONE)), 409);
+    // Cursors past what SQLite stores are refused rather than wrapped (`from=-1` would be everything).
+    for q in ["since=0&from=18446744073709551615", "since=9223372036854775808", "roster=18446744073709551615", "at=9223372036854775808"] {
+        assert_eq!(status(alice.call::<VaultResponse>("GET", &format!("/v1/vaults/{personal}?{q}"), NONE)), 400, "{q}");
+    }
+    let _ = std::fs::remove_file(&path);
+}
+
+/// The server keeps only the latest manifest's sealed part, so a vault's history
+/// is a list of small envelopes, which count against the quota with every roster
+/// version. It refuses envelopes that carry the sealed part themselves.
+#[test]
+fn manifest_history_stays_small() {
+    let (url, path) = server_with(plaintext_server::Config { open_signup: true, ..Default::default() });
+    let (_, mut alice) = join(Http::new(&url), "alice", "alice pw", None, "t");
+    join(Http::new(&url), "bob", "bob pw", None, "t");
+    alice.sync().unwrap();
+    let personal = alice.default_vault().unwrap();
+    for i in 0..5 {
+        alice.put_item(&personal, plaintext_core::new_item_id(), item(&format!("Site {i}"), "pw")).unwrap();
+    }
+    alice.share_vault(&personal, "bob", Role::Reader, None).unwrap();
+    alice.revoke(&personal, "bob").unwrap();
+    assert_eq!(count(&path, "SELECT COUNT(*) FROM manifests WHERE length(sealed) > 0"), 2, "one per vault, alice's and bob's");
+    assert!(count(&path, "SELECT MAX(octet_length(signed)) FROM manifests") < 600);
+    let acct: AccountResponse = alice.call("GET", "/v1/account", NONE).unwrap();
+    let stored = format!(
+        "SELECT (SELECT SUM(length(blob)) FROM items WHERE vault_id = x'{personal}') + (SELECT SUM(octet_length(signed)) FROM rosters WHERE vault_id = x'{personal}')
+              + (SELECT SUM(octet_length(signed) + length(sealed)) FROM manifests WHERE vault_id = x'{personal}')"
+    );
+    assert_eq!(acct.usage as i64, count(&path, &stored), "every roster and manifest counts");
+
+    // An envelope as old clients wrote it, or one padded past 1 KiB, is refused.
+    let me = alice.me();
+    let mut copy = Vault::restore(&alice.account, personal, &alice.vaults[&personal].snapshot(&alice.account)).unwrap();
+    copy.put(plaintext_core::new_item_id(), item("Late", "l8"));
+    let put = copy.push(&me, now()).unwrap();
+    let env: serde_json::Value = serde_json::from_slice(&put.manifest.body.0).unwrap();
+    let resigned = |f: &dyn Fn(&mut serde_json::Value)| {
+        let mut env = env.clone();
+        f(&mut env);
+        let put = VaultPut { manifest: me.sign_doc("manifest", &env), ..put.clone() };
+        status(alice.call::<()>("PUT", &format!("/v1/vaults/{personal}"), Some(&put)))
+    };
+    let sealed = serde_json::to_value(&put.sealed).unwrap();
+    assert_eq!(resigned(&|e| e["sealed"] = sealed.clone()), 400);
+    assert_eq!(resigned(&|e| drop(e.as_object_mut().unwrap().remove("sealed_hash"))), 400);
+    assert_eq!(resigned(&|e| e["pad"] = "A".repeat(1000).into()), 400);
+    assert_eq!(resigned(&|_| ()), 200);
+    let _ = std::fs::remove_file(&path);
+}
+
+/// A database from before hashed envelopes: its latest manifest carries the sealed
+/// part itself. Devices catch up through it and start from it, and new manifests
+/// (here a delete over the quota) go on top.
+#[test]
+fn manifests_from_older_apps() {
+    let (url, path) = server_with(plaintext_server::Config { open_signup: true, ..Default::default() });
+    let (ask, mut alice) = join(Http::new(&url), "alice", "alice pw", None, "t");
+    alice.sync().unwrap();
+    let personal = alice.default_vault().unwrap();
+    let one = plaintext_core::new_item_id();
+    alice.put_item(&personal, one, item("One", "1")).unwrap();
+    let mut behind = login(&url, "alice pw", &ask);
+    behind.sync().unwrap();
+    // An older app's push, written straight into the database (the server refuses those now).
+    let me = alice.me();
+    let mut copy = Vault::restore(&alice.account, personal, &alice.vaults[&personal].snapshot(&alice.account)).unwrap();
+    let two = plaintext_core::new_item_id();
+    copy.put(two, item("Two", "2"));
+    let put = copy.push(&me, now()).unwrap();
+    let mut env: ManifestEnvelope = serde_json::from_slice(&put.manifest.body.0).unwrap();
+    (env.sealed, env.sealed_hash) = (Some(put.sealed.clone()), None);
+    let signed = me.sign_doc("manifest", &env);
+    let c = env.counter;
+    exec(&path, &format!("INSERT INTO items(vault_id, id, blob, counter) VALUES (x'{personal}', x'{two}', x'{}', {c})", hex::encode(&put.upserts[0].blob.0)));
+    exec(&path, &format!("INSERT INTO manifests(vault_id, counter, signed) VALUES (x'{personal}', {c}, '{}')", serde_json::to_string(&signed).unwrap()));
+    exec(&path, &format!("UPDATE manifests SET sealed = NULL WHERE vault_id = x'{personal}'"));
+    exec(&path, &format!("UPDATE vaults SET counter = {c}, manifest_hash = x'{}' WHERE id = x'{personal}'", hex::encode(plaintext_core::crypto::sha256(&signed.body.0))));
+    behind.sync().unwrap();
+    assert!(behind.problems.is_empty(), "{:?}", behind.problems);
+    assert_eq!(behind.vaults[&personal].items().count(), 2, "caught up through it");
+
+    // Restarted with a quota alice is over: a new device starts from that manifest,
+    // and a delete still goes through on top of it, though an addition doesn't.
+    // Pages of one entry each, so that manifest comes in a page of its own.
+    let url = server_at(&path, plaintext_server::Config { open_signup: true, quota: Some(1), pull_page: Some(1), ..Default::default() });
+    let mut fresh = login(&url, "alice pw", &ask);
+    fresh.sync().unwrap();
+    assert!(fresh.problems.is_empty(), "{:?}", fresh.problems);
+    assert_eq!(fresh.vaults[&personal].items().count(), 2, "started from it");
+    fresh.delete_item(&personal, one).unwrap();
+    assert_eq!(status(fresh.put_item(&personal, plaintext_core::new_item_id(), item("Three", "3"))), 507);
+    behind.sync().unwrap();
+    assert!(behind.problems.is_empty(), "{:?}", behind.problems);
+    assert_eq!(behind.vaults[&personal].items().map(|(_, i)| i.title.as_str()).collect::<Vec<_>>(), ["Two"]);
+    let _ = std::fs::remove_file(&path);
+}
+
+/// Over the quota, a delete goes through even while an addition the server
+/// refused waits on the device: the deletes go on their own, the rest stays pending.
+#[test]
+fn deletes_go_out_past_a_refused_addition() {
+    let (url, path) = server_with(plaintext_server::Config { open_signup: true, ..Default::default() });
+    let (ask, mut roomy) = join(Http::new(&url), "alice", "alice pw", None, "t");
+    roomy.sync().unwrap();
+    let v = roomy.default_vault().unwrap();
+    let [big, kept, gone] = [(); 3].map(|_| plaintext_core::new_item_id());
+    roomy.put_item(&v, big, Item { notes: "x".repeat(5000), ..item("Big", "b") }).unwrap();
+    roomy.put_item(&v, kept, item("Kept", "k")).unwrap();
+    roomy.put_item(&v, gone, item("Gone", "g")).unwrap();
+    // The same database behind a server with no room at all.
+    let full = server_at(&path, plaintext_server::Config { open_signup: true, quota: Some(1), ..Default::default() });
+    let mut alice = login(&full, "alice pw", &ask);
+    alice.sync().unwrap();
+    let added = plaintext_core::new_item_id();
+    assert_eq!(status(alice.put_item(&v, added, item("New", "n"))), 507);
+    let pending = alice.vaults.get_mut(&v).unwrap();
+    pending.put(kept, item("Kept", "edited"));
+    pending.put(gone, item("Gone", "edited"));
+    pending.delete(big);
+    // Meanwhile another device deletes the item edited here.
+    let mut other = login(&full, "alice pw", &ask);
+    other.sync().unwrap();
+    other.delete_item(&v, gone).unwrap();
+    assert_eq!(status(alice.sync()), 507, "the addition still doesn't fit");
+    let pending = &alice.vaults[&v];
+    assert_eq!(pending.deleted(), 0, "the delete went out");
+    assert_eq!(pending.changed().map(|(id, _)| *id).collect::<std::collections::BTreeSet<_>>(), std::collections::BTreeSet::from([added, kept, gone]));
+    // Every device reads the vault: the server has the delete and the old edit.
+    let mut third = login(&full, "alice pw", &ask);
+    third.sync().unwrap();
+    other.sync().unwrap();
+    for s in [&third, &other] {
+        assert!(s.problems.is_empty(), "{:?}", s.problems);
+        let items: Vec<_> = s.vaults[&v].items().map(|(_, i)| (i.title.clone(), i.password.clone())).collect();
+        assert_eq!(items, [("Kept".to_string(), "k".to_string())]);
+    }
+    assert_eq!(status(alice.sync()), 507);
+    assert!(alice.problems.is_empty(), "{:?}", alice.problems);
+    // With room again, the rest goes out (the edit brings back the deleted item).
+    roomy.vaults.insert(v, Vault::restore(&alice.account, v, &alice.vaults[&v].snapshot(&alice.account)).unwrap());
+    roomy.sync().unwrap();
+    other.sync().unwrap();
+    let mut titles: Vec<_> = other.vaults[&v].items().map(|(_, i)| format!("{} {}", i.title, i.password)).collect();
+    titles.sort();
+    assert_eq!(titles, ["Gone edited", "Kept edited", "New n"]);
+    let _ = std::fs::remove_file(&path);
+}
+
+/// A push that reached the server though its answer didn't: the next pull
+/// takes the server's copy as the item's starting point, so a deletes-only push
+/// lists it and other devices still read the vault.
+#[test]
+fn deletes_alone_after_a_lost_answer() {
+    let (url, path) = server_with(plaintext_server::Config { open_signup: true, ..Default::default() });
+    let (ask, mut roomy) = join(Http::new(&url), "alice", "alice pw", None, "t");
+    roomy.sync().unwrap();
+    let v = roomy.default_vault().unwrap();
+    let big = plaintext_core::new_item_id();
+    roomy.put_item(&v, big, Item { notes: "x".repeat(5000), ..item("Big", "b") }).unwrap();
+    let (me, lost) = (roomy.me(), plaintext_core::new_item_id());
+    let vault = roomy.vaults.get_mut(&v).unwrap();
+    vault.put(lost, item("Lost", "l"));
+    let put = vault.push(&me, now()).unwrap();
+    roomy.call::<()>("PUT", &format!("/v1/vaults/{v}"), Some(&put)).unwrap();
+    // Over the quota, on top of that: a delete and an addition that doesn't fit.
+    let full = server_at(&path, plaintext_server::Config { open_signup: true, quota: Some(1), ..Default::default() });
+    let mut alice = login(&full, "alice pw", &ask);
+    alice.vaults.insert(v, Vault::restore(&roomy.account, v, &roomy.vaults[&v].snapshot(&roomy.account)).unwrap());
+    alice.vaults.get_mut(&v).unwrap().delete(big);
+    alice.vaults.get_mut(&v).unwrap().put(plaintext_core::new_item_id(), item("New", "n"));
+    assert_eq!(status(alice.sync()), 507);
+    assert_eq!(alice.vaults[&v].deleted(), 0, "the delete went out");
+    let mut other = login(&full, "alice pw", &ask);
+    other.sync().unwrap();
+    assert!(other.problems.is_empty(), "{:?}", other.problems);
+    assert_eq!(other.vaults[&v].items().map(|(_, i)| i.title.as_str()).collect::<Vec<_>>(), ["Lost"]);
+    let _ = std::fs::remove_file(&path);
+}
+
+/// Without a quota, a member may stage the vault's item bytes plus a slack, no more.
+#[test]
+fn staging_is_capped_without_a_quota() {
+    let (url, path) = server_with(plaintext_server::Config { open_signup: true, stage_slack: Some(1000), ..Default::default() });
+    let (_, mut alice) = join(Http::new(&url), "alice", "alice pw", None, "t");
+    alice.sync().unwrap();
+    let v = alice.default_vault().unwrap();
+    let stage = |s: &Session<Http>, st: Hex, n: usize| {
+        let upserts = vec![ItemBlob { id: plaintext_core::new_item_id(), blob: B64(vec![1; n]) }];
+        status(s.call::<()>("POST", &format!("/v1/vaults/{v}/stage"), Some(&StageRequest { stage: st, upserts })))
+    };
+    let st = plaintext_core::new_item_id();
+    assert_eq!(stage(&alice, st, 600), 200);
+    assert_eq!(stage(&alice, st, 600), 413);
+    assert_eq!(count(&path, "SELECT COUNT(*) FROM staged"), 0, "a refused part drops the parts before it");
+    // The vault's items add to the allowance (a new key re-seals them all).
+    alice.put_item(&v, plaintext_core::new_item_id(), Item { notes: "x".repeat(3000), ..item("Big", "b") }).unwrap();
+    let items = count(&path, "SELECT SUM(length(blob)) FROM items") as usize;
+    assert_eq!(stage(&alice, st, items + 900), 200);
+    assert_eq!(stage(&alice, st, 200), 413);
+    let _ = std::fs::remove_file(&path);
+}
+
+/// Without a quota a member may stage only so much beyond a vault's items, so
+/// a big import goes out in several pushes, each of at most four stage parts.
+#[test]
+fn big_imports_go_out_in_several_pushes() {
+    let (url, path) = server_with(plaintext_server::Config { open_signup: true, stage_slack: Some(4000), ..Default::default() });
+    let (ask, mut alice) = join(Http::new(&url), "alice", "alice pw", None, "t");
+    alice.sync().unwrap();
+    alice.stage_past = 1000;
+    let v = alice.default_vault().unwrap();
+    let manifests = count(&path, "SELECT COUNT(*) FROM manifests");
+    // 12 items of about 800 bytes sealed: four to a push.
+    for i in 0..12 {
+        alice.vaults.get_mut(&v).unwrap().put(plaintext_core::new_item_id(), Item { notes: "n".repeat(600), ..item(&format!("Item {i}"), "x") });
+    }
+    alice.sync().unwrap();
+    assert!(!alice.vaults[&v].has_changes());
+    assert_eq!(count(&path, "SELECT COUNT(*) FROM manifests") - manifests, 3);
+    let mut alice2 = login(&url, "alice pw", &ask);
+    alice2.sync().unwrap();
+    assert_eq!(alice2.vaults[&v].items().count(), 12);
+    let _ = std::fs::remove_file(&path);
+}
+
+/// With a quota, a push isn't split: over it every push must remove items, and
+/// only the first part would carry the deletes.
+#[test]
+fn over_the_quota_a_big_push_goes_whole() {
+    let (url, path) = server_with(plaintext_server::Config { open_signup: true, ..Default::default() });
+    let (ask, mut roomy) = join(Http::new(&url), "alice", "alice pw", None, "t");
+    roomy.sync().unwrap();
+    let v = roomy.default_vault().unwrap();
+    let ids: Vec<Hex> = (0..8).map(|_| plaintext_core::new_item_id()).collect();
+    for (i, id) in ids.iter().enumerate() {
+        roomy.vaults.get_mut(&v).unwrap().put(*id, Item { notes: "n".repeat(600), ..item(&format!("Item {i}"), "x") });
+    }
+    roomy.sync().unwrap();
+    let full = server_at(&path, plaintext_server::Config { open_signup: true, quota: Some(1), ..Default::default() });
+    let mut alice = login(&full, "alice pw", &ask);
+    alice.sync().unwrap();
+    alice.stage_past = 1000;
+    let pending = alice.vaults.get_mut(&v).unwrap();
+    pending.delete(ids[0]);
+    for (i, id) in ids[1..].iter().enumerate() {
+        pending.put(*id, Item { notes: "e".repeat(600), ..item(&format!("Item {}", i + 1), "x") });
+    }
+    alice.sync().unwrap();
+    assert!(!alice.vaults[&v].has_changes());
+    let _ = std::fs::remove_file(&path);
+}
+
+/// Over the quota a push must remove items, so a delete that removes nothing is
+/// refused. A pull drops one the server has done already (another device deleted
+/// the same item, or one this device was editing), and one of an addition the
+/// server refused. Neither holds up the owner taking access away.
+#[test]
+fn over_the_quota_deletes_the_server_has_done_are_dropped() {
+    let (url, path) = server_with(plaintext_server::Config { open_signup: true, ..Default::default() });
+    let (ask, mut roomy) = join(Http::new(&url), "alice", "alice pw", None, "t");
+    roomy.sync().unwrap();
+    let v = roomy.default_vault().unwrap();
+    let (a, b) = (plaintext_core::new_item_id(), plaintext_core::new_item_id());
+    roomy.put_item(&v, a, item("A", "a")).unwrap();
+    roomy.put_item(&v, b, item("B", "b")).unwrap();
+    roomy.put_item(&v, plaintext_core::new_item_id(), item("C", "c")).unwrap();
+    let _ = join(Http::new(&url), "bob", "bob pw", None, "t");
+    roomy.share_vault(&v, "bob", Role::Writer, None).unwrap();
+    let full = server_at(&path, plaintext_server::Config { open_signup: true, quota: Some(1), ..Default::default() });
+    let mut d1 = login(&full, "alice pw", &ask);
+    let mut d2 = login(&full, "alice pw", &ask);
+    d1.sync().unwrap();
+    d2.sync().unwrap();
+    // Offline, d2 deletes a and edits b; d1 deletes both.
+    d2.vaults.get_mut(&v).unwrap().delete(a);
+    d2.vaults.get_mut(&v).unwrap().put(b, item("B", "b2"));
+    d1.delete_item(&v, a).unwrap();
+    d1.delete_item(&v, b).unwrap();
+    // b's edit brings it back, which needs room; deleting it too is done.
+    assert!(d2.sync().is_err());
+    d2.delete_item(&v, b).unwrap();
+    assert!(!d2.vaults[&v].has_changes());
+    let x = plaintext_core::new_item_id();
+    assert!(d2.put_item(&v, x, item("X", "x")).is_err());
+    d2.delete_item(&v, x).unwrap();
+    assert!(!d2.vaults[&v].has_changes());
+    d2.revoke(&v, "bob").unwrap();
+    let _ = std::fs::remove_file(&path);
+}
+
+/// A device updated from an older app (its snapshot has no `exact_base`) on an
+/// idle vault still splits a big import: with nothing pending, its copies are
+/// the server's.
+#[test]
+fn an_updated_idle_device_splits_a_big_import() {
+    let (url, path) = server_with(plaintext_server::Config { open_signup: true, stage_slack: Some(4096), ..Default::default() });
+    let (_, mut alice) = join(Http::new(&url), "alice", "alice pw", None, "t");
+    alice.sync().unwrap();
+    let v = alice.default_vault().unwrap();
+    alice.put_item(&v, plaintext_core::new_item_id(), item("One", "1")).unwrap();
+    let mut json = serde_json::to_value(&alice.vaults[&v]).unwrap();
+    json.as_object_mut().unwrap().remove("exact_base");
+    alice.vaults.insert(v, serde_json::from_value(json).unwrap());
+    alice.stage_past = 1024;
+    for i in 0..6 {
+        alice.vaults.get_mut(&v).unwrap().put(plaintext_core::new_item_id(), Item { notes: "x".repeat(2000), ..item(&format!("I{i}"), "p") });
+    }
+    alice.sync().unwrap();
+    assert!(!alice.vaults[&v].has_changes());
     let _ = std::fs::remove_file(&path);
 }
 

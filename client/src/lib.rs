@@ -46,8 +46,7 @@ impl std::error::Error for Error {}
 
 impl Error {
     /// The server didn't take a vault's change this time: another device changed
-    /// it first (409), it was too big (413: for one request, or for every member's
-    /// next pull, `api::MAX_PUSH`) or the account is full (507).
+    /// it first (409), it was too big for one request (413) or the account is full (507).
     /// The change waits on the device for the next sync.
     pub fn held_back(&self) -> bool {
         matches!(self, Error::Server(409 | 413 | 507, _))
@@ -74,7 +73,13 @@ pub struct ImportReport {
 
 /// Past this many bytes of items (and manifest), a push or key rotation stages its
 /// items in parts of about this size, well under the server's 32 MiB request limit.
+/// Without a quota, a push carries at most four such parts of added and edited
+/// items (64 MiB, what such a server lets a member stage beyond the vault's
+/// items); more go in further pushes.
 const STAGE_PAST: usize = 16 << 20;
+
+/// Why a pull gave up: the vault kept changing between its pages (`pull_pages_async`).
+const BUSY: &str = "it kept changing while it was pulled (someone kept writing to it); try again in a moment";
 
 /// An inbox message as opened, or why it couldn't be.
 pub type Received = std::result::Result<(Message, Content), plaintext_core::Error>;
@@ -278,6 +283,13 @@ pub struct Session<T: AsyncTransport> {
     /// read them now, or the server stopped listing them (`hidden`);
     /// `discard_changes` drops them.
     pub unsendable: Vec<Hex>,
+    /// `STAGE_PAST`; tests use less.
+    stage_past: usize,
+    /// The server has a storage quota (as of the last account fetch). Then a push
+    /// isn't split (`push_async`): over the quota every push must remove items,
+    /// and only the first part would carry the deletes. Assumed until a session
+    /// restored offline first fetches the account.
+    quota: bool,
 }
 
 /// Something the last sync couldn't do, in words (which may end with a CLI hint).
@@ -338,6 +350,8 @@ impl<T: AsyncTransport> Session<T> {
             gone: BTreeMap::new(),
             problems: Vec::new(),
             unsendable: Vec::new(),
+            stage_past: STAGE_PAST,
+            quota: acct.quota.is_some(),
         })
     }
 
@@ -346,7 +360,7 @@ impl<T: AsyncTransport> Session<T> {
     pub async fn resume_async(t: T, token: String, account: Account) -> Result<Self> {
         let acct: AccountResponse = call_async(&t, "GET", "/v1/account", Some(&token), NONE).await?;
         let keyring = Keyring::open(&account, &acct.keyring.0)?;
-        Ok(Session { t, token, account, keyring, keyring_counter: Some(acct.keyring_counter), keyring_dirty: false, admin: acct.admin, vaults: BTreeMap::new(), hidden: BTreeMap::new(), gone: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new() })
+        Ok(Session { t, token, account, keyring, keyring_counter: Some(acct.keyring_counter), keyring_dirty: false, admin: acct.admin, vaults: BTreeMap::new(), hidden: BTreeMap::new(), gone: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), stage_past: STAGE_PAST, quota: acct.quota.is_some() })
     }
 
     /// Pick up a stored session with no network: the token and Account Key plus
@@ -355,7 +369,7 @@ impl<T: AsyncTransport> Session<T> {
     pub fn restore(t: T, token: String, account: Account, keyring_blob: &[u8]) -> Result<Self> {
         let keyring = Keyring::open(&account, keyring_blob)?;
         // No counter yet: the first sync or keyring save merges, so pins this copy never sent go up.
-        Ok(Session { t, token, account, keyring, keyring_counter: None, keyring_dirty: false, admin: false, vaults: BTreeMap::new(), hidden: BTreeMap::new(), gone: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new() })
+        Ok(Session { t, token, account, keyring, keyring_counter: None, keyring_dirty: false, admin: false, vaults: BTreeMap::new(), hidden: BTreeMap::new(), gone: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), stage_past: STAGE_PAST, quota: true })
     }
 
     pub async fn call_async<R: DeserializeOwned>(&self, method: &str, path: &str, body: Option<&impl Serialize>) -> Result<R> {
@@ -374,6 +388,7 @@ impl<T: AsyncTransport> Session<T> {
     pub async fn sync_async(&mut self) -> Result<()> {
         let acct: AccountResponse = self.call_async("GET", "/v1/account", NONE).await?;
         self.admin = acct.admin;
+        self.quota = acct.quota.is_some();
         // Another device (or this one, restored offline) changed the keyring: fold it in.
         if Some(acct.keyring_counter) != self.keyring_counter {
             self.merge_server_keyring(&acct)?;
@@ -422,6 +437,7 @@ impl<T: AsyncTransport> Session<T> {
                     {
                         self.hidden.insert(*id, v);
                     }
+                    let busy = matches!(&e, Error::Refused(m) if m == BUSY);
                     let opened = known.is_some();
                     let name = known.unwrap_or_else(|| id.to_string());
                     match opened {
@@ -437,7 +453,8 @@ impl<T: AsyncTransport> Session<T> {
                             })
                         }
                         // Your own vault: a server serving an old copy mustn't talk you into deleting it.
-                        _ if own => self.problems.push(Problem { text: format!("vault {name} wasn't updated: {e}"), leave: None, vault: Some(*id) }),
+                        // Nor a vault that was only busy: it will sync next time.
+                        _ if own || busy => self.problems.push(Problem { text: format!("vault {name} wasn't updated: {e}"), leave: None, vault: Some(*id) }),
                         _ => {
                             let paid = if acct.paid.contains(id) { "; it counts against your storage" } else { "" };
                             // The app drops a trailing " (plaintext …" hint.
@@ -534,15 +551,51 @@ impl<T: AsyncTransport> Session<T> {
 
     async fn pull_async(&mut self, id: &Hex) -> Result<()> {
         let v = self.vaults.get(id).ok_or(Error::NotFound("vault".into()))?;
-        let resp: VaultResponse = match self.call_async("GET", &format!("/v1/vaults/{id}?{}", v.pull_query()), NONE).await {
-            // Waiting won't make it smaller: report this vault, sync the others.
-            Err(Error::Server(413, m)) => return Err(Error::Refused(format!("too big to pull ({m})"))),
-            r => r?,
-        };
+        let resp = self.pull_pages_async(v).await?;
         let v = self.vaults.get_mut(id).expect("checked above");
         self.keyring_dirty |= v.apply(&resp, &mut self.keyring, now())?;
         self.gone.insert(*id, resp.gone);
         Ok(())
+    }
+
+    /// Every page of a pull, joined into one response for `Vault::apply`. Pages
+    /// must all show the vault at one counter: if it moves on midway, start over.
+    async fn pull_pages_async(&self, v: &Vault) -> Result<VaultResponse> {
+        let id = v.id;
+        'pull: for _ in 0..5 {
+            let mut all: Option<VaultResponse> = None;
+            // A server that sends pages that don't move the pull on would keep a device asking forever.
+            let mut asked = std::collections::HashSet::new();
+            loop {
+                let q = v.pull_query(all.as_ref())?;
+                if !asked.insert(q.clone()) {
+                    return Err(plaintext_core::Error::Tampered.into());
+                }
+                let page: VaultResponse = match self.call_async("GET", &format!("/v1/vaults/{id}?{q}"), NONE).await {
+                    // Waiting won't make it smaller: report this vault, sync the others.
+                    Err(Error::Server(413, m)) => return Err(Error::Refused(format!("too big to pull ({m})"))),
+                    Err(Error::Server(409, _)) if all.is_some() => continue 'pull,
+                    r => r?,
+                };
+                let a = match &mut all {
+                    None => all.insert(page),
+                    Some(a) if a.counter != page.counter => continue 'pull,
+                    Some(a) => {
+                        a.rosters.extend(page.rosters);
+                        a.manifests.extend(page.manifests);
+                        a.items.extend(page.items);
+                        (a.key, a.gone, a.more) = (page.key, page.gone, page.more);
+                        a.sealed = page.sealed.or(a.sealed.take());
+                        a
+                    }
+                };
+                if !a.more {
+                    return Ok(all.expect("set above"));
+                }
+            }
+        }
+        // Not a held-back change: nothing was pulled, so nothing may be collected on its strength.
+        Err(Error::Refused(BUSY.into()))
     }
 
     async fn sync_and_tidy(&mut self, id: &Hex) -> Result<()> {
@@ -639,7 +692,7 @@ impl<T: AsyncTransport> Session<T> {
         }
         // Edits overwrote, and deletes removed, the server's copies: fetch every item.
         let mut fresh = Vault::new(*id);
-        let resp: VaultResponse = self.call_async("GET", &format!("/v1/vaults/{id}?{}", fresh.pull_query()), NONE).await?;
+        let resp = self.pull_pages_async(&fresh).await?;
         let mut keyring = self.keyring.clone();
         let changed = fresh.apply(&resp, &mut keyring, now())?;
         let old = &self.vaults[id];
@@ -656,9 +709,11 @@ impl<T: AsyncTransport> Session<T> {
         Ok(n)
     }
 
-    /// Push pending changes (a pull came just before); on a conflict pull again and retry.
+    /// Push pending changes (a pull came just before), in parts if they're big
+    /// (`STAGE_PAST`); on a conflict pull again and retry.
     async fn push_async(&mut self, id: &Hex) -> Result<()> {
-        for _ in 0..5 {
+        let mut conflicts = 0;
+        loop {
             let me = self.me();
             let v = self.vaults.get_mut(id).ok_or(Error::NotFound("vault".into()))?;
             // Changes made while we could still write (offline, or just before a
@@ -667,30 +722,46 @@ impl<T: AsyncTransport> Session<T> {
             if !v.has_changes() {
                 return Ok(());
             }
-            let put = v.push(&me, now())?;
-            let wire = self.staged_async(id, &put).await?;
-            let body = serde_json::to_vec(wire.as_ref().unwrap_or(&put)).expect("serializable");
-            match raw_async(&self.t, "PUT", &format!("/v1/vaults/{id}"), Some(&self.token), Some(body)).await {
-                Ok(_) => {
-                    self.vaults.get_mut(id).expect("exists").pushed(&put);
-                    return Ok(());
+            let put = v.push_part(&me, now(), if self.quota { usize::MAX } else { 4 * self.stage_past })?;
+            match self.send_put_async(id, &put).await {
+                // Every push carries a change, so this ends.
+                Ok(()) => self.vaults.get_mut(id).expect("exists").pushed(&put),
+                Err(Error::Server(409, _)) if conflicts < 4 => {
+                    conflicts += 1;
+                    self.pull_async(id).await?;
                 }
-                Err(Error::Server(409, _)) => self.pull_async(id).await?,
+                Err(Error::Server(409, _)) => return Err(Error::Server(409, "the vault kept changing; try again".into())),
+                // Over the quota a push must remove items: send the deletes on their
+                // own, so an addition that doesn't fit doesn't hold them up. Best
+                // effort; the addition still waits, so the 507 is what's reported.
+                Err(e @ Error::Server(507, _)) => {
+                    let v = self.vaults.get_mut(id).expect("exists");
+                    if v.deleted() > 0 && v.changed().next().is_some() {
+                        // An older app's snapshot can't push part of its changes yet (`push_part`).
+                        let put = v.push_part(&me, now(), 0)?;
+                        if put.upserts.is_empty() && self.send_put_async(id, &put).await.is_ok() {
+                            self.vaults.get_mut(id).expect("exists").pushed(&put);
+                        }
+                    }
+                    return Err(e);
+                }
                 Err(e) => return Err(e),
             }
         }
-        Err(Error::Server(409, "the vault kept changing; try again".into()))
+    }
+
+    /// Sends a push, staging its items first if they're too big for one request.
+    async fn send_put_async(&self, id: &Hex, put: &VaultPut) -> Result<()> {
+        let wire = self.staged_async(id, put).await?;
+        let body = serde_json::to_vec(wire.as_ref().unwrap_or(put)).expect("serializable");
+        raw_async(&self.t, "PUT", &format!("/v1/vaults/{id}"), Some(&self.token), Some(body)).await.map(drop)
     }
 
     /// `put` as it goes on the wire. Items too big for one request go to the
     /// server's staging area first, in parts, and the returned push commits them.
     async fn staged_async(&self, vault: &Hex, put: &VaultPut) -> Result<Option<VaultPut>> {
         let items: usize = put.upserts.iter().map(|u| u.blob.0.len()).sum();
-        if items > MAX_PUSH {
-            // The server would refuse it after every part was sent (as if it had said so).
-            return Err(Error::Server(413, "not sent: more items than a device can pull in one go; push fewer at a time".into()));
-        }
-        if put.upserts.is_empty() || items + put.manifest.body.0.len() <= STAGE_PAST {
+        if put.upserts.is_empty() || items + put.sealed.0.len() <= self.stage_past {
             return Ok(None);
         }
         let stage = plaintext_core::new_item_id();
@@ -699,7 +770,7 @@ impl<T: AsyncTransport> Session<T> {
             part.push(u.clone());
             bytes += u.blob.0.len();
             let next = put.upserts.get(i + 1).map_or(usize::MAX, |n| n.blob.0.len());
-            if bytes.saturating_add(next) > STAGE_PAST {
+            if bytes.saturating_add(next) > self.stage_past {
                 let req = StageRequest { stage, upserts: std::mem::take(&mut part) };
                 self.call_async::<()>("POST", &format!("/v1/vaults/{vault}/stage"), Some(&req)).await?;
                 bytes = 0;
@@ -708,6 +779,7 @@ impl<T: AsyncTransport> Session<T> {
         Ok(Some(VaultPut {
             expected_counter: put.expected_counter,
             manifest: put.manifest.clone(),
+            sealed: put.sealed.clone(),
             upserts: vec![],
             deletes: put.deletes.clone(),
             staged: Some(Staged { id: stage, count: put.upserts.len() as u64 }),
@@ -1016,7 +1088,7 @@ impl<T: Transport> Session<T> {
     pub fn offline(t: T, token: String, account: Account, dir: &Path) -> Result<Self> {
         let blob = std::fs::read(dir.join("keyring.bin")).map_err(|_| Error::NotFound("this device's saved copy".into()))?;
         let keyring = Keyring::open(&account, &blob)?;
-        let mut s = Session { t, token, account, keyring, keyring_counter: None, keyring_dirty: false, admin: false, vaults: BTreeMap::new(), hidden: BTreeMap::new(), gone: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new() };
+        let mut s = Session { t, token, account, keyring, keyring_counter: None, keyring_dirty: false, admin: false, vaults: BTreeMap::new(), hidden: BTreeMap::new(), gone: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), stage_past: STAGE_PAST, quota: true };
         s.load_vaults(dir);
         Ok(s)
     }
@@ -1300,8 +1372,7 @@ impl<T: Transport> Session<T> {
 
     /// Save imported items: each source vault goes to our own vault of that name
     /// (made if needed; "Personal" and unnamed ones to the default vault), or all
-    /// to `into`. Refused before anything is saved if a vault would hold more than
-    /// one pull brings (`api::MAX_PUSH`). Every item goes into this device's copy
+    /// to `into`. Every item goes into this device's copy
     /// before anything is pushed, so a failed push loses nothing: the report
     /// carries that error, and the items go out with the next sync. Once an upload
     /// fails, the remaining attachments are left out and listed. Refused before
@@ -1325,24 +1396,6 @@ impl<T: Transport> Session<T> {
                 checked.push(id);
             }
             targets.push((to, v.items));
-        }
-        // Sealed, an item is padded to 256 bytes plus 41, and each attachment adds
-        // a reference of less than its name plus 256.
-        let sealed = |it: &Item, files: usize| serde_json::to_vec(it).map_or(0, |j| (j.len() + files).div_ceil(256) * 256 + 41);
-        let mut size = BTreeMap::<_, usize>::new();
-        for (to, items) in &targets {
-            let have = || to.as_ref().ok().and_then(|id| self.vaults.get(id)).map_or(0, |v| v.items().map(|(_, i)| sealed(i, 0)).sum());
-            let adds: usize = items.iter().map(|(it, files)| sealed(it, files.iter().map(|(name, _)| name.len() + 256).sum())).sum();
-            *size.entry(to.clone().map_err(|n| n.to_ascii_lowercase())).or_insert_with(have) += adds;
-        }
-        if let Some((to, _)) = size.iter().find(|(_, n)| **n > MAX_PUSH) {
-            let name = match to {
-                Ok(id) => self.vaults.get(id).map_or(String::new(), |v| v.meta.name.clone()),
-                Err(name) => name.clone(),
-            };
-            return Err(Error::Refused(format!(
-                "that's more than one vault can hold (64 MiB of items, for {name}): split the file, make a vault for each part and import each part into its own vault"
-            )));
         }
         // The vaults first: if one can't be made, nothing is imported yet.
         let mut made = Vec::new();

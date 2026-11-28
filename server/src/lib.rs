@@ -58,14 +58,26 @@ const BLOB_BODY: usize = 2 << 20;
 const VAULT_BODY: usize = 32 << 20;
 /// How long staged items wait for the push that commits them, in seconds.
 const STAGE_TTL: u64 = 86400;
+/// Stored bytes one pull response carries, past which the rest comes in further
+/// pages (`Config::pull_page`). With one entry over it (a roster, an old manifest
+/// of up to 16 MiB in base64 twice, or an item) and the latest manifest's sealed
+/// part, a page stays well under the 128 MiB clients read.
+const PULL_PAGE: usize = 16 << 20;
+/// A pull page's items, in id order: ids only, so nothing sorts or reads blobs it
+/// won't send (the `items_page` index), then each blob by its key (`ITEM_BLOB`).
+/// Without a quota, a member may stage the vault's item bytes (a key change of
+/// any size) plus this much (a big push), and no more, unseen for a day.
+const STAGE_SLACK: u64 = 64 << 20;
+const ITEM_PAGE: &str = "SELECT id FROM items WHERE vault_id = ?1 AND counter > ?2 AND id > ?3 ORDER BY id";
+const ITEM_BLOB: &str = "SELECT blob FROM items WHERE vault_id = ?1 AND id = ?2";
 
 const BAD: StatusCode = StatusCode::BAD_REQUEST;
 const DENIED: (StatusCode, &str) = (StatusCode::FORBIDDEN, "not allowed");
-/// A push whose items a device couldn't pull in one go (`api::MAX_PUSH`).
-const TOO_BIG: (StatusCode, &str) = (StatusCode::PAYLOAD_TOO_LARGE, "more items than a device can pull in one go: push fewer at a time");
+/// A stage past `STAGE_SLACK` on a server without a quota.
+const TOO_BIG: (StatusCode, &str) = (StatusCode::PAYLOAD_TOO_LARGE, "too much waiting to be added to this vault at once: send fewer changes at a time");
 /// 507, not 413: clients tell a full account from a request that's too big.
 const FULL: (StatusCode, &str) =
-    (StatusCode::INSUFFICIENT_STORAGE, "the account this counts against is out of storage: delete items, share links or sent messages, or leave a vault someone handed you, to make room (attachments are freed about a week later, by a device that syncs the vault)");
+    (StatusCode::INSUFFICIENT_STORAGE, "the account this counts against is out of storage: delete items (larger ones first: each deletion stores a small record, so deleting a tiny item may free nothing), share links or sent messages, or leave a vault someone handed you, to make room (attachments are freed about a week later, by a device that syncs the vault)");
 
 pub fn open_db(path: &str) -> rusqlite::Result<Connection> {
     let c = Connection::open(path)?;
@@ -104,6 +116,17 @@ pub fn open_db(path: &str) -> rusqlite::Result<Connection> {
              CREATE INDEX messages_sender ON messages(sender);
              COMMIT;",
         )?;
+    }
+    // A manifest's sealed part travels beside its envelope, which signs its hash, and
+    // is kept only while the manifest is the latest (then emptied to x''). NULL for
+    // manifests from before, which carry it inside `signed`.
+    if !has_col(&c, "manifests", "sealed")? {
+        c.execute_batch("ALTER TABLE manifests ADD COLUMN sealed BLOB;")?;
+    }
+    // Roster versions count against the quota from then on; earlier ones only while
+    // they're the latest (as for manifests: nobody can delete them).
+    if !has_col(&c, "rosters", "counted")? {
+        c.execute_batch("ALTER TABLE rosters ADD COLUMN counted INTEGER NOT NULL DEFAULT 0;")?;
     }
     // A disabled person's agents are disabled with them (databases from before that rule).
     c.execute("UPDATE accounts SET disabled = 1 WHERE disabled = 0 AND owner IN (SELECT username FROM accounts WHERE disabled = 1)", [])?;
@@ -175,6 +198,12 @@ pub struct Config {
     /// Clients reach this server over HTTPS (a `PLAINTEXT_URL` entry starts with
     /// `https://`): every response tells browsers to keep using it.
     pub hsts: bool,
+    /// Bytes of rosters, manifests and items one pull response carries before
+    /// the client asks for the next page. `None`: `PULL_PAGE` (tests page sooner).
+    pub pull_page: Option<usize>,
+    /// Without a quota, how far past the vault's items a member's staged bytes may
+    /// go (`stage`). `None`: `STAGE_SLACK` (tests use less).
+    pub stage_slack: Option<u64>,
 }
 
 /// Whether any comma-separated `PLAINTEXT_URL` entry is an `https://` address
@@ -457,7 +486,9 @@ fn max_body(domain: &str) -> usize {
         "roster" => 2 << 20,
         "leave" => 256,
         "message" => MAX_BLOB / 3 * 4 + (4 << 10),
-        "manifest" => MAX_MANIFEST / 3 * 4 + (4 << 10),
+        // Only the envelope, which signs the sealed part's hash (that part is kept
+        // only for the latest manifest; envelopes are kept for good).
+        "manifest" => 512,
         _ => 0,
     }
 }
@@ -932,20 +963,22 @@ async fn create_invite(State(db): State<Db>, axum::Extension(cfg): axum::Extensi
 
 // ---------- Vaults ----------
 
-/// Bytes `account` stores: items, files, staged items and the latest roster and
-/// manifest of the vaults it created, and the share links and messages it and its
-/// agents sent.
-// ponytail: earlier rosters and manifests aren't counted (see "Known limits" in DESIGN.md).
+/// Bytes `account` stores: items, files, staged items, every roster version and
+/// manifest (with the latest one's sealed part) of the vaults it pays for, and the
+/// share links and messages it and its agents sent. Rosters and manifests stored
+/// before history counted (`rosters.counted`, `manifests.sealed` NULL) count only
+/// while they're the latest: nobody can delete them.
+// ponytail: sums the whole history on most writes; keep a running total per vault if that gets slow.
 fn usage(db: &Connection, account: Option<&str>) -> R<u64> {
     db.query_row(
         &format!(
             "SELECT (SELECT COALESCE(SUM(length(blob)), 0) FROM items WHERE vault_id IN (SELECT id FROM vaults WHERE creator = ?1))
                   + (SELECT COALESCE(SUM(length(blob)), 0) FROM files WHERE vault_id IN (SELECT id FROM vaults WHERE creator = ?1))
                   + (SELECT COALESCE(SUM(length(blob)), 0) FROM staged WHERE vault_id IN (SELECT id FROM vaults WHERE creator = ?1))
-                  + (SELECT COALESCE(SUM(octet_length(r.signed)), 0) FROM rosters r JOIN vaults v ON v.id = r.vault_id AND v.roster_version = r.version
-                     WHERE v.creator = ?1)
-                  + (SELECT COALESCE(SUM(octet_length(m.signed)), 0) FROM manifests m JOIN vaults v ON v.id = m.vault_id AND v.counter = m.counter
-                     WHERE v.creator = ?1)
+                  + (SELECT COALESCE(SUM(octet_length(r.signed)), 0) FROM rosters r JOIN vaults v ON v.id = r.vault_id
+                     WHERE v.creator = ?1 AND (r.counted OR r.version = v.roster_version))
+                  + (SELECT COALESCE(SUM(octet_length(m.signed) + COALESCE(length(m.sealed), 0)), 0) FROM manifests m JOIN vaults v ON v.id = m.vault_id
+                     WHERE v.creator = ?1 AND (m.sealed IS NOT NULL OR m.counter = v.counter))
                   + (SELECT COALESCE(SUM(length(blob)), 0) FROM links WHERE {})
                   + (SELECT COALESCE(SUM(octet_length(signed)), 0) FROM messages WHERE {})",
             in_set("creator"),
@@ -1000,27 +1033,34 @@ fn roster_within_quota<T>(tx: &Transaction, cfg: &Config, vault: &[u8], signer: 
     Ok(out)
 }
 
-/// Runs a push (or a key rotation's re-seal) into `vault` and keeps it if the
-/// account it counts against stays within the quota or, over it, if the vault's
-/// items take no more room and its sealed manifest is no larger than the one
-/// before. The signed envelope around it can grow by a digit as the counter does,
-/// so editing and deleting keep working when the account is full.
-fn push_within_quota<T>(tx: &Transaction, cfg: &Config, vault: &[u8], write: impl FnOnce() -> R<T>) -> R<T> {
+/// Runs a push (or a key rotation's re-seal, `rekey`) into `vault` and keeps it if
+/// the account it counts against stays within the quota or, over it, if the push
+/// removes items, their bytes don't grow, and the sealed manifest and the bytes
+/// in its envelope beyond the known fields don't either. A new key's re-seal
+/// needn't remove anything. Each push adds an envelope to the counted history, so
+/// over the quota that history grows by at most one envelope per item removed.
+fn push_within_quota<T>(tx: &Transaction, cfg: &Config, vault: &[u8], rekey: bool, write: impl FnOnce() -> R<T>) -> R<T> {
     let Some(quota) = cfg.quota else { return write() };
-    // Items, sealed manifest, and bytes in the signed envelope beyond its known fields.
-    let sizes = || -> R<(u64, usize, usize)> {
-        let items: u64 = tx.query_row("SELECT COALESCE(SUM(length(blob)), 0) FROM items WHERE vault_id = ?", [vault], |r| r.get(0)).map_err(db_err)?;
-        let manifest: String = tx
-            .query_row("SELECT m.signed FROM manifests m JOIN vaults v ON v.id = m.vault_id AND v.counter = m.counter WHERE v.id = ?", [vault], |r| r.get(0))
+    // Items (how many, bytes), sealed manifest, and envelope bytes beyond its known fields.
+    let sizes = || -> R<(u64, u64, usize, usize)> {
+        let (n, items): (u64, u64) = tx
+            .query_row("SELECT COUNT(*), COALESCE(SUM(length(blob)), 0) FROM items WHERE vault_id = ?", [vault], |r| Ok((r.get(0)?, r.get(1)?)))
+            .map_err(db_err)?;
+        let (manifest, sealed): (String, Option<Vec<u8>>) = tx
+            .query_row("SELECT m.signed, m.sealed FROM manifests m JOIN vaults v ON v.id = m.vault_id AND v.counter = m.counter WHERE v.id = ?", [vault], |r| {
+                Ok((r.get(0)?, r.get(1)?))
+            })
             .map_err(db_err)?;
         let s: Signed = serde_json::from_str(&manifest).map_err(db_err)?;
         let env: ManifestEnvelope = parse(&s)?;
-        Ok((items, env.sealed.0.len(), padding(&s, &env)))
+        let sealed = sealed.map_or(env.sealed.as_ref().map_or(0, |b| b.0.len()), |b| b.len());
+        Ok((n, items, sealed, padding(&s, &env)))
     };
     let before = sizes()?;
     let out = write()?;
     let after = sizes()?;
-    if (after.0 > before.0 || after.1 > before.1 || after.2 > before.2) && usage(tx, creator(tx, vault)?.as_deref())? > quota {
+    let shrinks = (rekey || after.0 < before.0) && after.1 <= before.1 && after.2 <= before.2 && after.3 <= before.3;
+    if !shrinks && usage(tx, creator(tx, vault)?.as_deref())? > quota {
         return Err(FULL);
     }
     Ok(out)
@@ -1030,6 +1070,16 @@ fn push_within_quota<T>(tx: &Transaction, cfg: &Config, vault: &[u8], write: imp
 /// fields or whitespace): over the quota, nobody may grow a counted document that way.
 fn padding<T: serde::Serialize>(s: &Signed, doc: &T) -> usize {
     s.body.0.len().saturating_sub(serde_json::to_vec(doc).map_or(0, |b| b.len()))
+}
+
+/// Whether roster `next` only takes access away from `prev`: it removes or demotes
+/// someone, and adds, promotes or extends nobody. Over the quota only these go
+/// through, and a vault has only so many of them before it's empty.
+fn narrows(prev: &Roster, next: &Roster) -> bool {
+    let was = |m: &Member| prev.members.iter().find(|p| p.username == m.username);
+    let no_later = |m: &Member, p: &Member| p.expires.is_none_or(|pe| m.expires.is_some_and(|e| e <= pe));
+    next.members.iter().all(|m| was(m).is_some_and(|p| m.role <= p.role && no_later(m, p)))
+        && (next.members.len() < prev.members.len() || next.members.iter().any(|m| was(m).is_some_and(|p| m.role < p.role)))
 }
 
 /// Store a roster version and refresh the members table from it.
@@ -1054,7 +1104,7 @@ fn store_roster(tx: &Transaction, vault: &[u8], s: &Signed, r: &Roster) -> R<()>
             return Err((BAD, "a member's keys don't match their identity"));
         }
     }
-    tx.execute("INSERT INTO rosters(vault_id, version, signed) VALUES(?,?,?)", params![vault, r.version, json(s)])
+    tx.execute("INSERT INTO rosters(vault_id, version, signed, counted) VALUES(?,?,?,1)", params![vault, r.version, json(s)])
         .map_err(|_| (StatusCode::CONFLICT, "roster changed, pull first"))?;
     // Whether this change takes the creator's own account out (below).
     let payer = creator(tx, vault)?;
@@ -1133,6 +1183,11 @@ fn store_keys(tx: &Transaction, vault: &[u8], keys: &[WrappedKey]) -> R<()> {
 
 /// Check a manifest against the vault's chain and append it with its items.
 fn store_put(tx: &Transaction, vault: &[u8], put: &VaultPut, username: &str) -> R<()> {
+    // Old clients' envelopes held the sealed part itself, and the history keeps them for good.
+    const OLD: (StatusCode, &str) = (BAD, "a manifest's envelope signs the hash of its sealed part, sent beside it (update the app)");
+    if put.sealed.0.is_empty() {
+        return Err(OLD);
+    }
     verify_signed(tx, &put.manifest, "manifest", username)?;
     let env: ManifestEnvelope = parse(&put.manifest)?;
     let (counter, epoch, last, roster): (u64, u64, Option<Vec<u8>>, u64) = tx
@@ -1146,7 +1201,10 @@ fn store_put(tx: &Transaction, vault: &[u8], put: &VaultPut, username: &str) -> 
     if env.vault_id.0[..] != *vault || env.counter != counter + 1 || env.epoch != epoch || env.roster > roster || env.prev.0 != last.unwrap_or_default() {
         return Err((BAD, "manifest doesn't extend the chain"));
     }
-    if env.sealed.0.is_empty() || env.sealed.0.len() > MAX_MANIFEST {
+    if env.sealed.is_some() || env.sealed_hash.as_ref().is_none_or(|h| h.0[..] != sha256(&put.sealed.0)[..]) {
+        return Err(OLD);
+    }
+    if put.sealed.0.len() > MAX_MANIFEST {
         return Err((BAD, "manifest size"));
     }
     for u in &put.upserts {
@@ -1171,17 +1229,12 @@ fn store_put(tx: &Transaction, vault: &[u8], put: &VaultPut, username: &str) -> 
     }
     // Whatever this member staged is either in now or left over from a push that won't come.
     tx.execute("DELETE FROM staged WHERE vault_id = ? AND username = ?", params![vault, username]).map_err(db_err)?;
-    // Every member's next pull brings all of this push's items in one response.
-    let pushed: u64 = tx
-        .query_row("SELECT COALESCE(SUM(length(blob)), 0) FROM items WHERE vault_id = ? AND counter = ?", params![vault, env.counter], |r| r.get(0))
-        .map_err(db_err)?;
-    if pushed > MAX_PUSH as u64 {
-        return Err(TOO_BIG);
-    }
     for d in &put.deletes {
         tx.execute("DELETE FROM items WHERE vault_id = ? AND id = ?", params![vault, &d.0[..]]).map_err(db_err)?;
     }
-    tx.execute("INSERT INTO manifests(vault_id, counter, signed) VALUES(?,?,?)", params![vault, env.counter, json(&put.manifest)])
+    // Only the latest manifest's sealed part is ever served.
+    tx.execute("UPDATE manifests SET sealed = x'' WHERE vault_id = ? AND counter = ? AND sealed IS NOT NULL", params![vault, counter]).map_err(db_err)?;
+    tx.execute("INSERT INTO manifests(vault_id, counter, signed, sealed) VALUES(?,?,?,?)", params![vault, env.counter, json(&put.manifest), put.sealed.0])
         .map_err(db_err)?;
     tx.execute(
         "UPDATE vaults SET counter = ?, manifest_hash = ? WHERE id = ?",
@@ -1202,7 +1255,7 @@ fn insert_vault(tx: &Transaction, nv: &NewVault, username: &str) -> R<()> {
         .map_err(|_| (StatusCode::CONFLICT, "vault exists"))?;
     store_roster(tx, &vault, &nv.roster, &r)?;
     store_keys(tx, &vault, &nv.keys)?;
-    let put = VaultPut { expected_counter: 0, manifest: nv.manifest.clone(), upserts: vec![], deletes: vec![], staged: None };
+    let put = VaultPut { expected_counter: 0, manifest: nv.manifest.clone(), sealed: nv.sealed.clone(), upserts: vec![], deletes: vec![], staged: None };
     store_put(tx, &vault, &put, username)
 }
 
@@ -1226,34 +1279,119 @@ struct Since {
     /// Only the latest manifest (for a device with no state yet).
     #[serde(default)]
     latest: bool,
+    /// A later page: manifests after `from` (instead of `since`), items after
+    /// `after` by id, and only while the vault is still at counter `at`.
+    from: Option<u64>,
+    after: Option<String>,
+    at: Option<u64>,
 }
 
-async fn get_vault(State(db): State<Db>, h: HeaderMap, Path(id): Path<String>, Query(q): Query<Since>) -> R<Json<VaultResponse>> {
+/// How much of a pull response is used up.
+struct Page {
+    budget: usize,
+    used: usize,
+    /// An entry didn't fit: the rest comes in the next page.
+    full: bool,
+}
+
+impl Page {
+    /// Whether an entry of `n` bytes still goes in (the first one always does).
+    fn fits(&mut self, n: usize) -> bool {
+        self.full = self.used > 0 && self.used.saturating_add(n) > self.budget;
+        self.used = self.used.saturating_add(n);
+        !self.full
+    }
+}
+
+/// A pull, in pages: rosters after `roster`, then manifests, then items written
+/// after `since`, each in order, until `Config::pull_page` bytes are in (always at
+/// least one entry). `more` tells the client to ask for the rest; see DESIGN "Sync".
+async fn get_vault(
+    State(db): State<Db>,
+    axum::Extension(cfg): axum::Extension<Config>,
+    h: HeaderMap,
+    Path(id): Path<String>,
+    Query(q): Query<Since>,
+) -> R<Json<VaultResponse>> {
     let vault = hex_id(&id)?;
+    let after = q.after.as_deref().map(hex_id).transpose()?;
+    // SQLite stores i64: a larger cursor would wrap (and return everything) or fail.
+    if [Some(q.since), q.roster, q.from, q.at].into_iter().flatten().any(|n| i64::try_from(n).is_err()) {
+        return Err((StatusCode::BAD_REQUEST, "bad cursor"));
+    }
     let db = lock(&db);
     let c = caller(&db, &h)?;
     need_role(&db, &vault, &c.username, Role::Reader)?;
-    if !c.human {
-        audit_log(&db, &vault, &c.username, "read")?;
-    }
     let (counter, epoch): (u64, u64) =
         db.query_row("SELECT counter, epoch FROM vaults WHERE id = ?", [&vault[..]], |r| Ok((r.get(0)?, r.get(1)?))).map_err(db_err)?;
-    let signed_list = |sql: &str, after: i64| -> R<Vec<Signed>> {
+    // The pages of one pull must show one state of the vault: every change to its
+    // items or key moves the counter, and then the client starts over.
+    if q.at.is_some_and(|at| at != counter) {
+        return Err((StatusCode::CONFLICT, "vault changed, pull again"));
+    }
+    // Every agent read is audited: once per pull, since its pages follow within a
+    // minute of each other (any page may be the first, as far as the server can tell).
+    if !c.human {
+        let recent: bool = db
+            .query_row(
+                "SELECT COUNT(*) FROM audit WHERE rowid = (SELECT MAX(rowid) FROM audit WHERE vault_id = ?1) AND username = ?2 AND action = 'read' AND ts > ?3",
+                params![&vault[..], c.username, now().saturating_sub(60)],
+                |r| r.get(0),
+            )
+            .map_err(db_err)?;
+        if !recent {
+            audit_log(&db, &vault, &c.username, "read")?;
+        }
+    }
+    let mut page = Page { budget: cfg.pull_page.unwrap_or(PULL_PAGE), used: 0, full: false };
+    let mut rosters = Vec::new();
+    let mut st = db.prepare("SELECT signed FROM rosters WHERE vault_id = ? AND version > ? ORDER BY version").map_err(db_err)?;
+    let mut rows = st.query(params![&vault[..], q.roster.map_or(-1, |v| v as i64)]).map_err(db_err)?;
+    while let Some(row) = rows.next().map_err(db_err)? {
+        let s: String = row.get(0).map_err(db_err)?;
+        if !page.fits(s.len()) {
+            break;
+        }
+        rosters.push(serde_json::from_str(&s).map_err(db_err)?);
+    }
+    drop(rows);
+    let (mut manifests, mut sealed) = (Vec::new(), None);
+    if !page.full {
+        let from = q.from.unwrap_or(q.since).max(q.since) as i64;
+        let sql = if q.latest {
+            "SELECT signed, sealed FROM manifests WHERE vault_id = ?1 AND counter > ?2 AND counter = (SELECT counter FROM vaults WHERE id = ?1)"
+        } else {
+            "SELECT signed, sealed FROM manifests WHERE vault_id = ? AND counter > ? ORDER BY counter"
+        };
         let mut st = db.prepare(sql).map_err(db_err)?;
-        st.query_map(params![&vault[..], after], |r| r.get::<_, String>(0))
-            .map_err(db_err)?
-            .map(|s| serde_json::from_str(&s.map_err(db_err)?).map_err(db_err))
-            .collect()
-    };
-    let manifests = if q.latest {
-        signed_list("SELECT signed FROM manifests WHERE vault_id = ? AND counter > ? ORDER BY counter DESC LIMIT 1", q.since as i64)?
-    } else {
-        signed_list("SELECT signed FROM manifests WHERE vault_id = ? AND counter > ? ORDER BY counter", q.since as i64)?
-    };
-    let rosters = signed_list(
-        "SELECT signed FROM rosters WHERE vault_id = ? AND version > ? ORDER BY version",
-        q.roster.map_or(-1, |v| v as i64),
-    )?;
+        let mut rows = st.query(params![&vault[..], from]).map_err(db_err)?;
+        while let Some(row) = rows.next().map_err(db_err)? {
+            let s: String = row.get(0).map_err(db_err)?;
+            // Non-empty only for the latest manifest, and then in the same page.
+            let part = row.get::<_, Option<Vec<u8>>>(1).map_err(db_err)?.filter(|b| !b.is_empty());
+            if !page.fits(s.len() + part.as_ref().map_or(0, Vec::len)) {
+                break;
+            }
+            manifests.push(serde_json::from_str(&s).map_err(db_err)?);
+            sealed = part.map(B64).or(sealed);
+        }
+    }
+    let mut items = Vec::new();
+    if !page.full {
+        // ponytail: an incremental pull scans the vault's index entries (~70 bytes an
+        // item) for changed ones; a (vault_id, counter, id) index if that ever shows.
+        let mut st = db.prepare(ITEM_PAGE).map_err(db_err)?;
+        let mut blob = db.prepare(ITEM_BLOB).map_err(db_err)?;
+        let mut rows = st.query(params![&vault[..], q.since, after.as_ref().map_or(&[][..], |a| &a[..])]).map_err(db_err)?;
+        while let Some(row) = rows.next().map_err(db_err)? {
+            let id = Hex(row.get(0).map_err(db_err)?);
+            let b: Vec<u8> = blob.query_row(params![&vault[..], &id.0[..]], |r| r.get(0)).map_err(db_err)?;
+            if !page.fits(b.len()) {
+                break;
+            }
+            items.push(ItemBlob { id, blob: B64(b) });
+        }
+    }
     let key = db
         .query_row(
             "SELECT key FROM vault_keys WHERE vault_id = ? AND username = ? AND epoch = ?",
@@ -1263,12 +1401,6 @@ async fn get_vault(State(db): State<Db>, h: HeaderMap, Path(id): Path<String>, Q
         .optional()
         .map_err(db_err)?
         .map(B64);
-    let mut st = db.prepare("SELECT id, blob FROM items WHERE vault_id = ? AND counter > ?").map_err(db_err)?;
-    let items = st
-        .query_map(params![&vault[..], q.since], |r| Ok(ItemBlob { id: Hex(r.get(0)?), blob: B64(r.get(1)?) }))
-        .map_err(db_err)?
-        .collect::<Result<_, _>>()
-        .map_err(db_err)?;
     // Roster members the server no longer serves: they left, or their accounts were deleted.
     let (roster,): (String,) = db
         .query_row(
@@ -1287,7 +1419,7 @@ async fn get_vault(State(db): State<Db>, h: HeaderMap, Path(id): Path<String>, Q
             gone.push(m.username);
         }
     }
-    Ok(Json(VaultResponse { counter, manifests, rosters, key, items, gone }))
+    Ok(Json(VaultResponse { counter, manifests, rosters, key, items, gone, more: page.full, sealed }))
 }
 
 async fn put_vault(
@@ -1303,7 +1435,7 @@ async fn put_vault(
     let res = (|| -> R<()> {
         let tx = db.transaction().map_err(db_err)?;
         need_role(&tx, &vault, &c.username, Role::Writer)?;
-        push_within_quota(&tx, &cfg, &vault, || store_put(&tx, &vault, &put, &c.username))?;
+        push_within_quota(&tx, &cfg, &vault, false, || store_put(&tx, &vault, &put, &c.username))?;
         let written = put.upserts.len() as u64 + put.staged.as_ref().map_or(0, |s| s.count);
         audit_log(&tx, &vault, &c.username, &format!("write {written} items, delete {}", put.deletes.len()))?;
         tx.commit().map_err(db_err)
@@ -1379,11 +1511,8 @@ async fn stage(
     // still stage up to the size of the vault's items, which is what re-sealing
     // them all for a new key takes: once per vault, whichever owner it is.
     let sum = |sql: &str, p: &[&dyn rusqlite::ToSql]| -> R<u64> { tx.query_row(sql, p, |r| r.get(0)).map_err(db_err) };
-    let mine = sum("SELECT COALESCE(SUM(length(blob)), 0) FROM staged WHERE vault_id = ? AND username = ?", &[&&vault[..], &c.username])?;
-    let refused = if mine > MAX_PUSH as u64 {
-        Some(TOO_BIG)
-    } else if let Some(quota) = cfg.quota {
-        let items = sum("SELECT COALESCE(SUM(length(blob)), 0) FROM items WHERE vault_id = ?", &[&&vault[..]])?;
+    let items = sum("SELECT COALESCE(SUM(length(blob)), 0) FROM items WHERE vault_id = ?", &[&&vault[..]])?;
+    let refused = if let Some(quota) = cfg.quota {
         // Owners' stages only: a writer's stage stays within the quota anyway, and mustn't use up the allowance.
         let all = sum(
             "SELECT COALESCE(SUM(length(blob)), 0) FROM staged WHERE vault_id = ?1 AND username IN (SELECT username FROM members WHERE vault_id = ?1 AND role = 'owner')",
@@ -1392,7 +1521,8 @@ async fn stage(
         let rekey = role(&tx, &vault, &c.username)? == Some(Role::Owner) && all <= items;
         (!rekey && usage(&tx, creator(&tx, &vault)?.as_deref())? > quota).then_some(FULL)
     } else {
-        None
+        let mine = sum("SELECT COALESCE(SUM(length(blob)), 0) FROM staged WHERE vault_id = ? AND username = ?", &[&&vault[..], &c.username])?;
+        (mine > items.saturating_add(cfg.stage_slack.unwrap_or(STAGE_SLACK))).then_some(TOO_BIG)
     };
     if let Some(e) = refused {
         // The push this was part of can't go through: drop its earlier parts too.
@@ -1463,26 +1593,27 @@ async fn update_roster(
                 return Err((StatusCode::CONFLICT, "someone left the vault: remove them with a new key first"));
             }
         }
-        // Adding someone needs room in the account that pays afterwards: for the longer
-        // roster, or for the whole vault if it moves to the signer. Other changes (a
-        // promotion, removing someone with a new key) always go through, as long as the
-        // items don't grow. Measured after any new key's items are re-sealed, which
-        // uses up the staged copies.
+        // Every roster version counts against the quota. One that removes or demotes
+        // someone, and adds or promotes nobody, always goes through, as long as the
+        // items don't grow: a vault has only so many of those before it's empty. Any
+        // other needs room in the account that pays afterwards: for the new version, or
+        // for the whole vault if it moves to the signer. Measured after any new key's
+        // items are re-sealed, which uses up the staged copies.
         let store = || -> R<()> {
             store_roster(&tx, &vault, &u.roster, &r)?;
             store_keys(&tx, &vault, &u.keys)?;
             if let Some(put) = &u.rotation {
-                push_within_quota(&tx, &cfg, &vault, || {
+                push_within_quota(&tx, &cfg, &vault, true, || {
                     tx.execute("DELETE FROM items WHERE vault_id = ?", [&vault[..]]).map_err(db_err)?;
                     store_put(&tx, &vault, put, &c.username)
                 })?;
             }
             Ok(())
         };
-        if r.members.iter().any(|m| !had(&m.username)) {
-            roster_within_quota(&tx, &cfg, &vault, &c.username, store)?;
-        } else {
+        if narrows(&prev, &r) {
             store()?;
+        } else {
+            roster_within_quota(&tx, &cfg, &vault, &c.username, store)?;
         }
         // As with a manifest, fields the server doesn't know may grow only while the
         // account paying for the vault (from now on, if the creator was removed; with any
@@ -1727,6 +1858,39 @@ mod tests {
         assert!(run(&mut db, 0).is_ok(), "a re-seal that takes no more room");
     }
 
+    /// A pull page's items come in id order without a sort, and from the index
+    /// alone (no blob is read but the ones sent); a reviewer measured the sorting
+    /// plan at half a second a page, under the lock every request takes.
+    #[test]
+    fn item_pages_neither_sort_nor_read_blobs() {
+        let db = super::open_db(":memory:").unwrap();
+        let plan = |sql: &str, p: &[&dyn rusqlite::ToSql]| -> String {
+            let mut st = db.prepare(&format!("EXPLAIN QUERY PLAN {sql}")).unwrap();
+            st.query_map(p, |r| r.get::<_, String>(3)).unwrap().map(Result::unwrap).collect::<Vec<_>>().join("; ")
+        };
+        let page = plan(super::ITEM_PAGE, &[&vec![1u8], &0, &Vec::<u8>::new()]);
+        assert!(page.contains("COVERING INDEX items_page") && !page.contains("TEMP B-TREE"), "{page}");
+        let blob = plan(super::ITEM_BLOB, &[&vec![1u8], &vec![1u8]]);
+        assert!(blob.contains("(vault_id=? AND id=?)"), "{blob}");
+    }
+
+    /// Over the quota, a roster change goes through only if it takes access away.
+    #[test]
+    fn narrowing_roster_changes() {
+        use plaintext_core::api::{B64, Hex, Member, Role, Roster};
+        let m = |name: &str, role, expires| Member { username: name.into(), sign_pk: B64::default(), enc_pk: B64::default(), kem_pk: B64::default(), role, expires };
+        let r = |members| Roster { vault_id: Hex([0; 16]), version: 0, prev: B64::default(), epoch: 0, key_check: B64::default(), members };
+        let prev = r(vec![m("alice", Role::Owner, None), m("bob", Role::Writer, Some(100)), m("carol", Role::Reader, None)]);
+        let narrows = |members| super::narrows(&prev, &r(members));
+        assert!(narrows(vec![m("alice", Role::Owner, None), m("bob", Role::Writer, Some(100))]), "a removal");
+        assert!(narrows(vec![m("alice", Role::Owner, None), m("bob", Role::Reader, Some(50)), m("carol", Role::Reader, Some(9))]), "a demotion, expiries brought forward");
+        assert!(!narrows(prev.members.clone()), "no change");
+        assert!(!narrows(vec![m("alice", Role::Owner, None), m("bob", Role::Reader, None), m("carol", Role::Reader, None)]), "a demotion that drops an expiry");
+        assert!(!narrows(vec![m("alice", Role::Owner, None), m("bob", Role::Reader, Some(101)), m("carol", Role::Reader, None)]), "or extends one");
+        assert!(!narrows(vec![m("alice", Role::Owner, None), m("bob", Role::Writer, Some(100)), m("carol", Role::Writer, None)]), "a promotion");
+        assert!(!narrows(vec![m("alice", Role::Owner, None), m("bob", Role::Reader, Some(100)), m("dave", Role::Reader, None)]), "someone new");
+    }
+
     /// A vault's audit log keeps the newest 1000 rows, which is all owners see.
     #[test]
     fn audit_keeps_the_newest_1000() {
@@ -1740,8 +1904,9 @@ mod tests {
         assert_eq!((n, oldest.as_str()), (1000, "write 5"));
     }
 
-    /// A database from before `vaults.creator`, `sessions.expires` and `messages.sender`
-    /// gets them. The creator is filled from roster
+    /// A database from before `vaults.creator`, `sessions.expires`, `messages.sender`,
+    /// `manifests.sealed` and `rosters.counted` gets them; its manifests and rosters
+    /// count only while they're the latest. The creator is filled from roster
     /// v0's signer while they're still a current member (else an enabled owner), and opening it again changes nothing.
     #[test]
     fn creator_migration() {
@@ -1762,7 +1927,8 @@ mod tests {
                INSERT INTO accounts(id, username, kind, owner, identity, auth_key, account_key, keyring, created)
                  VALUES (x'a3', 'aaron-ci', 'agent', 'aaron', '', x'', x'', x'', 0);
                INSERT INTO sessions(token_hash, account_id, device, created) VALUES (x'01', x'b1', 'phone', 0);
-               INSERT INTO messages(id, to_user, signed, created) VALUES (x'01', 'bob', '{"body":"","signer":"carol","sig":""}', 0);"#,
+               INSERT INTO messages(id, to_user, signed, created) VALUES (x'01', 'bob', '{"body":"","signer":"carol","sig":""}', 0);
+               INSERT INTO manifests(vault_id, counter, signed) VALUES (x'01', 0, printf('%.1000c', 'x')), (x'01', 1, '0123456789');"#,
         )
         .unwrap();
         drop(old);
@@ -1777,6 +1943,13 @@ mod tests {
             assert_eq!(sender, "carol");
             let disabled: bool = db.query_row("SELECT disabled FROM accounts WHERE username = 'aaron-ci'", [], |r| r.get(0)).unwrap();
             assert!(disabled, "a disabled person's agent");
+            let (old, rosters): (i64, u64) = db
+                .query_row("SELECT COUNT(*), (SELECT octet_length(signed) FROM rosters WHERE vault_id = x'01' AND version = 1) FROM manifests WHERE sealed IS NULL", [], |r| {
+                    Ok((r.get(0)?, r.get(1)?))
+                })
+                .unwrap();
+            assert_eq!(old, 2);
+            assert_eq!(super::usage(&db, Some("alice")).unwrap(), rosters + 10, "the latest roster and manifest only");
         }
         let _ = std::fs::remove_file(&path);
     }

@@ -87,6 +87,11 @@ pub struct Vault {
     orphans: BTreeMap<Hex, u64>,
     #[serde(default)]
     files_checked: u64,
+    /// Every pending change's `base` is the server's copy as of the last manifest
+    /// (empty if the server dropped it), so a partial push may list the server's
+    /// copies (`push_part`). False in snapshots from apps that didn't keep it so.
+    #[serde(default)]
+    exact_base: bool,
 }
 
 fn h(b: &[u8]) -> B64 {
@@ -137,6 +142,7 @@ impl Vault {
             base_files: BTreeMap::new(),
             orphans: BTreeMap::new(),
             files_checked: 0,
+            exact_base: true,
         }
     }
 
@@ -163,7 +169,7 @@ impl Vault {
         v.meta_dirty = true;
         let put = v.push(me, 0)?;
         v.pushed(&put);
-        Ok((v, NewVault { roster: signed, keys, manifest: put.manifest }))
+        Ok((v, NewVault { roster: signed, keys, manifest: put.manifest, sealed: put.sealed }))
     }
 
     fn key(&self) -> Result<Key, Error> {
@@ -185,6 +191,15 @@ impl Vault {
 
     /// Remember what an edit or delete started from (once per pending change).
     fn mark_base(&mut self, id: Hex) {
+        // Nothing pending: the local copies are the server's as of the last
+        // manifest, so the `base`s set from here on are exact (even in a snapshot
+        // from an older app, whose leftover ones go).
+        if self.dirty.is_empty() && self.deleted.is_empty() {
+            self.exact_base = true;
+            self.base.clear();
+            self.base_content.clear();
+            self.base_files.clear();
+        }
         if let Some(e) = self.entries.get(&id)
             && !self.dirty.contains(&id)
             && !self.deleted.contains(&id)
@@ -283,13 +298,30 @@ impl Vault {
         ad("item", &[&self.id.0, &id.0])
     }
 
-    /// The `?since=&roster=` query for the next pull.
-    pub fn pull_query(&self) -> String {
-        match &self.roster {
-            Some(r) => format!("since={}&roster={}", self.counter, r.version),
+    /// The `?since=&roster=` query for the next pull: its first page, or with
+    /// `so_far` (the pages so far, joined) the page after them.
+    pub fn pull_query(&self, so_far: Option<&VaultResponse>) -> Result<String, Error> {
+        let (mut q, mut roster) = match &self.roster {
+            Some(r) => (format!("since={}", self.counter), Some(r.version)),
             // A device with no state starts from the latest manifest.
-            None => "since=0&latest=true".into(),
+            None => ("since=0&latest=true".to_string(), None),
+        };
+        let Some(p) = so_far else {
+            return Ok(roster.map_or(q.clone(), |r| format!("{q}&roster={r}")));
+        };
+        if let Some(s) = p.rosters.last() {
+            roster = Some(serde_json::from_slice::<Roster>(&s.body.0).map_err(|_| Error::BadJson)?.version);
         }
+        if let Some(r) = roster {
+            q += &format!("&roster={r}");
+        }
+        if let Some(s) = p.manifests.last() {
+            q += &format!("&from={}", serde_json::from_slice::<ManifestEnvelope>(&s.body.0).map_err(|_| Error::BadJson)?.counter);
+        }
+        if let Some(i) = p.items.last() {
+            q += &format!("&after={}", i.id);
+        }
+        Ok(q + &format!("&at={}", p.counter))
     }
 
     /// Verify a server response and merge it. Nothing changes, the keyring
@@ -395,6 +427,10 @@ impl Vault {
         let mut latest: Option<(ManifestEnvelope, String)> = None;
         for s in &resp.manifests {
             let env: ManifestEnvelope = serde_json::from_slice(&s.body.0).map_err(|_| Error::BadJson)?;
+            // The sealed part's hash, or (written before hashes) the sealed part itself.
+            if env.sealed.is_some() == env.sealed_hash.is_some() {
+                return Err(Error::BadJson);
+            }
             let fresh = latest.is_none() && (self.counter == 0 || (self.roster.is_none() && env.counter != self.counter + 1));
             if env.vault_id != self.id || (!fresh && (env.counter != counter + 1 || env.prev != last)) {
                 return Err(Error::Rollback);
@@ -431,6 +467,7 @@ impl Vault {
             self.versions = versions;
             self.creator = creator;
             self.owner_signed = owner_signed;
+            self.drop_done_deletes();
             return Ok(kr_changed);
         };
         // Demotion and removal replace the key, so anything under the current
@@ -439,7 +476,11 @@ impl Vault {
         if env.epoch != roster.epoch {
             return Err(Error::ManifestMismatch);
         }
-        let m: ManifestBody = open_json(&vk, &ad("manifest", &[&self.id.0]), &env.sealed.0)?;
+        let sealed = match (&env.sealed, &env.sealed_hash) {
+            (Some(sealed), _) => sealed,
+            (None, hash) => resp.sealed.as_ref().filter(|s| Some(&h(&s.0)) == hash.as_ref()).ok_or(Error::ManifestMismatch)?,
+        };
+        let m: ManifestBody = open_json(&vk, &ad("manifest", &[&self.id.0]), &sealed.0)?;
 
         let mut received = BTreeMap::new();
         for ib in &resp.items {
@@ -467,7 +508,9 @@ impl Vault {
         let rebase: Vec<(Hex, B64, B64, Vec<Hex>)> = m
             .items
             .iter()
-            .filter(|(id, hash)| pending(id) && blob_changed(id, hash))
+            // Or one the server has though this device never heard so: a push whose
+            // answer was lost. Without a `base`, a deletes-only push would leave it out.
+            .filter(|(id, hash)| pending(id) && (blob_changed(id, hash) || !self.base.contains_key(id)))
             .filter_map(|(id, hash)| received.get(id).map(|e| (*id, hash.clone(), content_hash(&e.item), e.item.file_ids().collect())))
             .collect();
 
@@ -484,7 +527,11 @@ impl Vault {
                     _ => true,
                 };
             if self.dirty.contains(id) {
-                if changed_remotely && let Some(e) = received.remove(id) {
+                // The same content as here: our own push, whose answer was lost.
+                if changed_remotely
+                    && let Some(e) = received.remove(id)
+                    && self.entries.get(id).is_none_or(|l| content_hash(&l.item) != content_hash(&e.item))
+                {
                     conflicts.push((*id, e.item));
                 }
                 continue;
@@ -519,6 +566,22 @@ impl Vault {
                 self.base_files.remove(&id);
             }
         }
+        // Every pending change now starts from the server's copy: a partial push
+        // lists it so. One the server dropped (deleted elsewhere) gets an empty
+        // `base`: a partial push leaves it out, and if it comes back it's a change
+        // (rebased, with a conflict copy if its content differs).
+        for id in self.dirty.iter().chain(&self.deleted) {
+            match m.items.get(id) {
+                Some(hash) => drop(self.base.insert(*id, hash.clone())),
+                None => {
+                    if let Some(b) = self.base.get_mut(id) {
+                        b.0.clear();
+                    }
+                }
+            }
+        }
+        self.exact_base = true;
+        self.drop_done_deletes();
         for (id, mut item) in conflicts {
             // The server serves this version under `id` until our edit is pushed.
             self.base_files.entry(id).or_default().extend(item.file_ids());
@@ -539,31 +602,90 @@ impl Vault {
         Ok(kr_changed)
     }
 
-    fn seal_manifest(&self, me: &Me, vk: &Key, epoch: u64, roster: u64, items: BTreeMap<Hex, B64>) -> Signed {
+    /// Right after a pull: a pending delete of an item the server doesn't have
+    /// (another device deleted it too, or it was added here and never stored)
+    /// would remove nothing, which over the quota is refused, so it's done. With
+    /// exact `base`s that's one with no `base` or an empty one. A push whose answer
+    /// was lost moved the server's counter on, so that pull brought its manifest
+    /// and gave its items a `base`.
+    fn drop_done_deletes(&mut self) {
+        if !self.exact_base {
+            return;
+        }
+        let done: Vec<Hex> = self.deleted.iter().filter(|id| self.base.get(id).is_none_or(|b| b.0.is_empty())).copied().collect();
+        for id in done {
+            self.deleted.remove(&id);
+            self.base.remove(&id);
+            self.base_content.remove(&id);
+            self.base_files.remove(&id);
+        }
+    }
+
+    /// The next manifest: its signed envelope and its sealed part.
+    fn seal_manifest(&self, me: &Me, vk: &Key, epoch: u64, roster: u64, items: BTreeMap<Hex, B64>) -> (Signed, B64) {
         let sealed = seal_json(vk, &ad("manifest", &[&self.id.0]), &ManifestBody { meta: self.meta.clone(), items });
-        let env = ManifestEnvelope { vault_id: self.id, counter: self.counter + 1, epoch, roster, prev: self.last.clone(), sealed: B64(sealed) };
-        me.sign_doc("manifest", &env)
+        let env = ManifestEnvelope {
+            vault_id: self.id,
+            counter: self.counter + 1,
+            epoch,
+            roster,
+            prev: self.last.clone(),
+            sealed_hash: Some(h(&sealed)),
+            sealed: None,
+        };
+        (me.sign_doc("manifest", &env), B64(sealed))
     }
 
     /// Seal pending changes into a signed request. After a 2xx call `pushed`;
     /// after a 409, pull (`apply`) and push again.
     pub fn push(&mut self, me: &Me, now: u64) -> Result<VaultPut, Error> {
+        self.seal_push(me, now, usize::MAX)
+    }
+
+    /// Like `push`, but with only as many added and edited items as fit in `budget`
+    /// bytes sealed (at least one, unless `budget` is 0), with every delete and the
+    /// name. The rest stay pending, as the server has them. Over the quota a push
+    /// must remove items, so a refused addition mustn't hold deletes up (`budget`
+    /// 0); without a quota a member may stage only so much at once (a big import).
+    /// A vault restored from an older app's snapshot pushes everything until its
+    /// next pull with a manifest (or a push leaving nothing pending): until then it
+    /// can't tell which server copies a partial push would list.
+    pub fn push_part(&mut self, me: &Me, now: u64, budget: usize) -> Result<VaultPut, Error> {
+        self.seal_push(me, now, if self.exact_base { budget } else { usize::MAX })
+    }
+
+    fn seal_push(&mut self, me: &Me, now: u64, budget: usize) -> Result<VaultPut, Error> {
         if self.role(&me.username, now).is_none_or(|r| r < Role::Writer) {
             return Err(Error::ReadOnly);
         }
         let vk = self.key()?;
-        let mut upserts = Vec::new();
-        for id in &self.dirty {
-            let ad = self.item_ad(id);
-            let e = self.entries.get_mut(id).expect("dirty entries exist");
-            e.blob = seal_json(&vk, &ad, &e.item);
-            upserts.push(ItemBlob { id: *id, blob: B64(e.blob.clone()) });
+        let (mut upserts, mut used) = (Vec::new(), 0);
+        for id in self.dirty.iter().take_while(|_| budget > 0) {
+            let blob = seal_json(&vk, &self.item_ad(id), &self.entries[id].item);
+            if !upserts.is_empty() && used + blob.len() > budget {
+                break;
+            }
+            used += blob.len();
+            self.entries.get_mut(id).expect("dirty entries exist").blob = blob.clone();
+            upserts.push(ItemBlob { id: *id, blob: B64(blob) });
         }
-        let items = self.entries.iter().map(|(id, e)| (*id, h(&e.blob))).collect();
+        let sent: BTreeSet<Hex> = upserts.iter().map(|u| u.id).collect();
+        // Left out of a partial push, an edited item stays at the server's copy
+        // (`base`, empty once the server dropped it); an added one isn't there yet.
+        let items = self
+            .entries
+            .iter()
+            .filter_map(|(id, e)| match self.dirty.contains(id) && !sent.contains(id) {
+                false => Some((*id, h(&e.blob))),
+                true => self.base.get(id).filter(|b| !b.0.is_empty()).map(|b| (*id, b.clone())),
+            })
+            .collect();
         let (epoch, version) = self.roster.as_ref().map_or((0, 0), |r| (r.epoch, r.version));
+        let (manifest, sealed) = self.seal_manifest(me, &vk, epoch, version, items);
         Ok(VaultPut {
             expected_counter: self.counter,
-            manifest: self.seal_manifest(me, &vk, epoch, version, items),
+            manifest,
+            sealed,
             upserts,
             deletes: self.deleted.iter().copied().collect(),
             staged: None,
@@ -582,6 +704,18 @@ impl Vault {
                 self.base.remove(&u.id);
                 self.base_content.remove(&u.id);
                 self.base_files.remove(&u.id);
+            } else if self.dirty.contains(&u.id) || self.deleted.contains(&u.id) {
+                // Changed again while this push was in flight: that change now
+                // starts from the copy this push left on the server.
+                match self.key().and_then(|k| open_json::<Item>(&k, &self.item_ad(&u.id), &u.blob.0)) {
+                    Ok(item) => {
+                        self.base.insert(u.id, h(&u.blob.0));
+                        self.base_content.insert(u.id, content_hash(&item));
+                        self.base_files.entry(u.id).or_default().extend(item.file_ids());
+                    }
+                    // Not under this vault's key: not a push of ours to begin with.
+                    Err(_) => self.exact_base = false,
+                }
             }
         }
         for d in &put.deletes {
@@ -591,6 +725,7 @@ impl Vault {
             self.base_files.remove(d);
         }
         self.meta_dirty = false;
+        self.exact_base |= self.dirty.is_empty() && self.deleted.is_empty();
     }
 
     fn next_roster(&self, me: &Me, now: u64) -> Result<Roster, Error> {
@@ -650,7 +785,8 @@ impl Vault {
             items.insert(*id, h(&blob));
             upserts.push(ItemBlob { id: *id, blob: B64(blob) });
         }
-        let rotation = VaultPut { expected_counter: self.counter, manifest: self.seal_manifest(me, &vk, r.epoch, r.version, items), upserts, deletes: vec![], staged: None };
+        let (manifest, sealed) = self.seal_manifest(me, &vk, r.epoch, r.version, items);
+        let rotation = VaultPut { expected_counter: self.counter, manifest, sealed, upserts, deletes: vec![], staged: None };
         Ok(RosterUpdate { roster: me.sign_doc("roster", &r), keys, rotation: Some(rotation) })
     }
 
@@ -680,5 +816,48 @@ mod tests {
         b.last = a.last.clone();
         b.counter = 1;
         assert!(!a.same_head(&b));
+    }
+
+    /// With nothing pending, an older app's snapshot holds the server's copies,
+    /// so a change made after loading it may be pushed in parts.
+    #[test]
+    fn an_idle_older_snapshot_splits() {
+        let me = crate::Keyring::new("alice").me();
+        let (mut v, _) = Vault::create(&me, "x").unwrap();
+        v.put(Hex([1; 16]), Item::default());
+        let p = v.push(&me, 0).unwrap();
+        v.pushed(&p);
+        let mut json = serde_json::to_value(&v).unwrap();
+        json.as_object_mut().unwrap().remove("exact_base");
+        let mut old: Vault = serde_json::from_value(json).unwrap();
+        for i in 2..5u8 {
+            old.put(Hex([i; 16]), Item::default());
+        }
+        assert_eq!(old.push_part(&me, 0, 1).unwrap().upserts.len(), 1);
+    }
+
+    /// A snapshot from an older app may hold stale `base`s: it pushes everything
+    /// at once until a push leaves nothing pending (or a pull brings a manifest).
+    #[test]
+    fn older_snapshots_push_everything() {
+        let me = crate::Keyring::new("alice").me();
+        let (mut v, _) = Vault::create(&me, "x").unwrap();
+        let x = Hex([1; 16]);
+        v.put(x, Item::default());
+        let p = v.push(&me, 0).unwrap();
+        v.pushed(&p);
+        v.delete(x);
+        v.put(Hex([2; 16]), Item::default());
+        v.put(Hex([3; 16]), Item::default());
+        assert_eq!(v.push_part(&me, 0, 1).unwrap().upserts.len(), 1);
+        let mut json = serde_json::to_value(&v).unwrap();
+        json.as_object_mut().unwrap().remove("exact_base");
+        let mut old: Vault = serde_json::from_value(json).unwrap();
+        assert_eq!(old.push_part(&me, 0, 0).unwrap().upserts.len(), 2);
+        let p = old.push_part(&me, 0, 1).unwrap();
+        assert_eq!((p.upserts.len(), p.deletes.len()), (2, 1));
+        old.pushed(&p);
+        old.put(Hex([4; 16]), Item::default());
+        assert!(old.push_part(&me, 0, 0).unwrap().upserts.is_empty());
     }
 }

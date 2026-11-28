@@ -141,8 +141,15 @@ pub struct ManifestEnvelope {
     pub roster: u64,
     /// SHA-256 of the previous manifest's signed body; empty for the first.
     pub prev: B64,
-    /// Sealed `{meta, items: {id → hash}}` with the vault key.
-    pub sealed: B64,
+    /// SHA-256 of the sealed `{meta, items: {id → hash}}`, which travels beside the
+    /// envelope (`VaultPut::sealed`, `VaultResponse::sealed`): the server keeps it
+    /// only for the latest manifest, so the history it keeps stays small.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sealed_hash: Option<B64>,
+    /// Manifests from before `sealed_hash` carry the sealed part itself. Still read,
+    /// never written (the server refuses new ones).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sealed: Option<B64>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -157,6 +164,9 @@ pub struct NewVault {
     pub roster: Signed,
     pub keys: Vec<WrappedKey>,
     pub manifest: Signed,
+    /// The first manifest's sealed part (`ManifestEnvelope::sealed_hash`).
+    #[serde(default)]
+    pub sealed: B64,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -165,13 +175,13 @@ pub struct ItemBlob {
     pub blob: B64,
 }
 
-/// `GET /v1/vaults/{id}?since=N&roster=V`
+/// `GET /v1/vaults/{id}?since=N&roster=V`, in pages (see `more`).
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
 pub struct VaultResponse {
     pub counter: u64,
     /// Every manifest after `since`, oldest first.
     pub manifests: Vec<Signed>,
-    /// Every roster version after `roster` (all of them when `roster` is absent).
+    /// Every roster version after `roster` (all of them when `roster` is absent), oldest first.
     pub rosters: Vec<Signed>,
     /// This user's wrapped key for the current epoch.
     pub key: Option<B64>,
@@ -181,6 +191,16 @@ pub struct VaultResponse {
     /// longer serves them; an owner's device removes them for real (new key).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub gone: Vec<String>,
+    /// The rest comes in further pages: rosters, then manifests, then items (by
+    /// id), each in order. The client asks again with `roster`, `from` and `after`
+    /// set to the last of each it has, and `at` to this page's counter (409 once
+    /// the vault moved on: start over), and applies all pages as one response.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub more: bool,
+    /// The sealed part of the latest manifest, in the page that carries it
+    /// (`ManifestEnvelope::sealed_hash`; none for an older manifest, which holds its own).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sealed: Option<B64>,
 }
 
 /// `PUT /v1/vaults/{id}`: applied only if the server is still at `expected_counter`.
@@ -188,6 +208,9 @@ pub struct VaultResponse {
 pub struct VaultPut {
     pub expected_counter: u64,
     pub manifest: Signed,
+    /// The manifest's sealed part (`ManifestEnvelope::sealed_hash`).
+    #[serde(default)]
+    pub sealed: B64,
     pub upserts: Vec<ItemBlob>,
     pub deletes: Vec<Hex>,
     /// Item blobs sent ahead with `POST /v1/vaults/{id}/stage`, committed with this push.
@@ -202,11 +225,6 @@ pub struct Staged {
     pub id: Hex,
     pub count: u64,
 }
-
-/// Most item bytes one push (or key rotation) may write. Every member's next pull
-/// brings them in one response, which clients take up to 128 MiB of, in base64
-/// and with a manifest of up to 16 MiB (twice base64).
-pub const MAX_PUSH: usize = 64 << 20;
 
 /// `POST /v1/vaults/{id}/leave`, signed (domain `leave`) by the member leaving.
 #[derive(Serialize, Deserialize, Clone, Debug)]
