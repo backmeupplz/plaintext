@@ -58,6 +58,8 @@ function welcome() {
 }
 
 function locked(accounts) {
+  // Nothing from the unlocked popup (a drop's result, "Up to date.") stays under the password field.
+  say('')
   const pw = el('input', { type: 'password', id: 'pw', autocomplete: 'current-password', required: true })
   const go = el('button', { class: 'primary', type: 'submit' }, icon('lock'), 'Unlock')
   const err = el('p', { class: 'error', role: 'alert' })
@@ -184,7 +186,7 @@ async function offerSave(note) {
       const r = await ask('savePending', { tabId, save: yes })
       if (r?.queued) say("Saved on this device. It goes to your server at the next sync.", 'warn')
       else if (r?.saved) say('Saved to Plaintext.')
-      if (yes) render(document.getElementById('list'))
+      if (yes) refreshList()
     } catch (e) {
       say(explain(e), 'error')
     }
@@ -248,16 +250,31 @@ function showProblems(note, problems) {
     box.banner = banners.find((x) => x.leaveKey === box.leaveKey)
     if (!box.banner && !box.busy) box.remove()
   }
+  // A review the person has open stays while its warning does, word for word:
+  // one that now reads differently (no longer shared, say) needs a new review.
+  for (const box of note.querySelectorAll('.unsent')) {
+    if (!problems.some((p) => p.key === box.dataset.key && p.unsent === box.dataset.vault && p.text === box.dataset.text)) box.remove()
+  }
   const open = new Set([...note.querySelectorAll('.leave')].map((x) => x.leaveKey))
-  note.append(...banners.filter((b) => !open.has(b.leaveKey)))
+  const reviewing = (p) => p.unsent && note.querySelector(`.unsent${unsentSelector(p)}`)
+  note.append(...banners.filter((b, i) => !open.has(b.leaveKey) && !reviewing(problems[i])))
 }
 
-/** One sync problem; one that names a vault you didn't create offers to leave it. */
+const unsentSelector = (p) => `[data-key="${CSS.escape(p.key)}"][data-vault="${CSS.escape(p.unsent)}"][data-text="${CSS.escape(p.text)}"]`
+
+/** One sync problem; one that names a vault you didn't create offers to leave it,
+ *  one about changes that can't be sent offers to show and drop them. */
 function problem(note, p) {
-  const banner = el('div', { class: 'banner warn problem', role: 'alert' }, icon('triangle-alert'), el('span', { class: 'row-text' }, problemText(p.text)))
+  const banner = el(
+    'div',
+    { class: 'banner warn problem', role: 'alert', 'data-key': p.unsent && p.key, 'data-vault': p.unsent, 'data-text': p.unsent && p.text },
+    icon('triangle-alert'),
+    el('span', { class: 'row-text' }, problemText(p.text)),
+  )
   banner.about = p.about && `${p.key} ${p.about}`
   banner.leaveKey = p.vault && `${p.key} ${p.vault}`
   if (p.vault) banner.append(el('button', { class: 'small', type: 'button', onclick: () => confirmLeave(note, banner, p) }, 'Leave…'))
+  if (p.unsent) banner.append(el('button', { class: 'small', type: 'button', onclick: () => reviewUnsent(note, banner, p) }, 'Review…'))
   return banner
 }
 
@@ -309,7 +326,7 @@ async function confirmLeave(note, banner, p) {
       await ask('leave', { key: p.key, vault: p.vault })
       box.remove()
       // Nothing the last sync said about the vault applies any more.
-      for (const b of note.querySelectorAll('.problem')) if (b.about === `${p.key} ${p.vault}`) b.remove()
+      for (const b of note.querySelectorAll('.problem, .unsent')) if (b.about === `${p.key} ${p.vault}`) b.remove()
       say(`Left ${c.name || 'the vault'}.`)
       render(document.getElementById('list'))
     } catch (e) {
@@ -318,6 +335,70 @@ async function confirmLeave(note, banner, p) {
       say(explain(e), 'error')
     }
   }
+}
+
+/** What dropping would lose, shown before anything is dropped. */
+async function reviewUnsent(note, banner, p) {
+  let c
+  try {
+    c = await ask('unsentChanges', { key: p.key, vault: p.unsent })
+  } catch (e) {
+    return say(explain(e), 'error')
+  }
+  // A sync that finished meanwhile put up a new banner for it, or none, or one that
+  // reads differently (that one has its own Review…).
+  if (!banner.isConnected) banner = note.querySelector(`.problem${unsentSelector(p)}`)
+  if (!banner) return
+  const shown = c.changed.slice(0, 8)
+  const lines = [
+    shown.length && `Added or edited: ${shown.join(', ')}${c.changed.length > shown.length ? ` and ${c.changed.length - shown.length} more` : ''}`,
+    c.deleted && `${c.deleted} item${c.deleted > 1 ? 's' : ''} deleted`,
+    c.renamed && "The vault's name or description changed",
+  ].filter(Boolean)
+  const drop = el('button', { class: 'primary small', type: 'button', onclick: () => discard() }, 'Drop changes')
+  const keep = el('button', { class: 'small', type: 'button', onclick: () => box.replaceWith(problem(note, p)) }, 'Keep')
+  const box = el(
+    'div',
+    { class: 'banner unsent', role: 'group', 'aria-label': `Unsent changes to ${c.name}`, 'data-key': p.key, 'data-vault': p.unsent, 'data-text': p.text },
+    icon('triangle-alert'),
+    el(
+      'div',
+      { class: 'row-text' },
+      el('div', {}, `${c.unlisted ? `${c.name} isn't shared with you any more` : `You can only read ${c.name} now`}, so these changes on this device can't be sent${lines.length ? ':' : '.'}`),
+      lines.length ? el('ul', {}, ...lines.map((l) => el('li', {}, l))) : null,
+      el(
+        'div',
+        { class: 'muted small-text' },
+        c.unlisted
+          ? "This device has the only copy of these changes, so they can't be recovered once dropped."
+          : 'Dropping them downloads the vault again from the server. Copy out anything you want to keep first.',
+      ),
+      el('div', { class: 'row-actions' }, keep, drop),
+    ),
+  )
+  // Leaving the vault drops its changes: this goes with its banner.
+  box.about = `${p.key} ${p.unsent}`
+  banner.replaceWith(box)
+  // Not the button that drops them: Enter shouldn't.
+  keep.focus()
+  async function discard() {
+    drop.disabled = keep.disabled = true
+    try {
+      const n = await ask('discardChanges', { key: p.key, vault: p.unsent })
+      box.remove()
+      say(n ? `Dropped ${n} unsent change${n > 1 ? 's' : ''} to ${c.name}.` : `Nothing was left to drop in ${c.name}.`)
+      refreshList()
+    } catch (e) {
+      drop.disabled = keep.disabled = false
+      say(explain(e), 'error')
+    }
+  }
+}
+
+/** Re-render the item list, unless an item is open in its place. */
+function refreshList() {
+  const list = document.getElementById('list')
+  if (list) render(list)
 }
 
 let renderSeq = 0

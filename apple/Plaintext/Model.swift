@@ -134,6 +134,21 @@ final class AppModel: ObservableObject {
         let vault: String
         let check: LeaveCheck
     }
+    /// The vault whose unsent changes the banner's problem offers to drop, while that banner shows.
+    @Published var bannerUnsent: (text: String, account: String, vault: String)?
+    /// How many sync problems the banner has shown (`showProblems`).
+    private var problemTurn = 0
+    /// Changes to drop, once the person confirms (`unsentDialog`). Held here, not
+    /// by the banner, which may go away first; a lock closes it, and so does a
+    /// change to its vault's warning (`reload`).
+    @Published var reviewing: UnsentRequest?
+    struct UnsentRequest {
+        let account: String
+        let vault: String
+        let changes: UnsentChanges
+        /// The vault's warning when this was asked for.
+        let warning: String
+    }
     @Published var syncing = false
     /// Hidden from lists while its delete is pending.
     private var deleting: Set<String> = []
@@ -383,6 +398,9 @@ final class AppModel: ObservableObject {
             addAborted += 1
         }
         lockGen += 1
+        reviewing = nil
+        if banner == bannerUnsent?.text { banner = nil }
+        bannerUnsent = nil
         closeCore()
         EmergencyKit.dismissPrint()
         Clipboard.clear()
@@ -459,6 +477,9 @@ final class AppModel: ObservableObject {
     /// Re-read lists from Rust's in-memory copies (cheap; no network).
     func reload() {
         accounts = core.accounts()
+        // The dialog describes the warning it opened on: one that now reads differently
+        // (no longer shared, say) or is gone needs a new review.
+        if let r = reviewing, warning(account: r.account, vault: r.vault) != r.warning { reviewing = nil }
         vaults = core.vaults()
         tags = core.tags()
         watch = core.watchtower()
@@ -528,10 +549,21 @@ final class AppModel: ObservableObject {
 
     /// What the last sync or sign-in couldn't do (vaults that didn't verify, a damaged copy).
     private func showProblems() {
-        guard banner == nil, let (a, p, v) = accounts.lazy.flatMap({ a in zip(a.problems, a.problemVaults).map { (a.id, $0, $1) } }).first else { return }
-        let text = problemText(p)
+        // Sent after all (made a writer again), dropped elsewhere, or its warning now reads
+        // differently (no longer shared, say): its banner goes, so the current one shows.
+        if let u = bannerUnsent, u.text == banner, warning(account: u.account, vault: u.vault).map(problemText) != u.text {
+            banner = nil
+        }
+        let all = accounts.flatMap { a in zip(a.problems, zip(a.problemVaults, a.problemUnsent)).map { (account: a.id, text: $0, leave: $1.0, unsent: $1.1) } }
+        // The banner shows one at a time, each in turn: the same one every time would
+        // hide the rest (a vault that didn't verify, or another's Review).
+        guard banner == nil, !all.isEmpty else { return }
+        let p = all[problemTurn % all.count]
+        problemTurn += 1
+        let text = problemText(p.text)
         banner = text
-        bannerLeave = v.map { (text, a, $0) }
+        bannerLeave = p.leave.map { (text, p.account, $0) }
+        bannerUnsent = p.unsent.map { (text, p.account, $0) }
     }
 
     /// Ask the server what leaving would do, to confirm with `leaveDialog`.
@@ -541,6 +573,22 @@ final class AppModel: ObservableObject {
             return LeaveRequest(account: account, vault: vault, check: check)
         } catch {
             show(error)
+            return nil
+        }
+    }
+
+    /// What dropping a vault's unsent changes would lose, to confirm with `unsentDialog`.
+    func unsentRequest(account: String, vault: String) async -> UnsentRequest? {
+        let gen = lockGen
+        do {
+            let changes = try await call { try $0.unsentChanges(account: account, vault: vault) }
+            if lockedSince(gen) { return nil }
+            // Its warning gone meanwhile (a sync cleared it): nothing to review.
+            guard let w = warning(account: account, vault: vault) else { return nil }
+            return UnsentRequest(account: account, vault: vault, changes: changes, warning: w)
+        } catch {
+            // Locked meanwhile: no error over the lock screen either.
+            if !lockedSince(gen) { show(error) }
             return nil
         }
     }
@@ -560,6 +608,29 @@ final class AppModel: ObservableObject {
             flash("Left \(r.check.name ?? "the vault")")
         } catch {
             // The server may have taken the leave before a local save failed.
+            reload()
+            show(error)
+        }
+    }
+
+    /// The sync warning that offers to drop this vault's unsent changes, if any.
+    private func warning(account: String, vault: String) -> String? {
+        accounts.first { $0.id == account }.flatMap { a in zip(a.problems, a.problemUnsent).first { $0.1 == vault }?.0 }
+    }
+
+    func discard(_ r: UnsentRequest) async {
+        // Its banner goes at once, so it can't be confirmed twice.
+        if let u = bannerUnsent, u.account == r.account, u.vault == r.vault, u.text == banner { banner = nil }
+        let gen = lockGen
+        do {
+            let n = try await call { try $0.discardChanges(account: r.account, vault: r.vault) }
+            // Locked meanwhile: nothing shows over the lock screen.
+            if lockedSince(gen) { return }
+            reload()
+            showProblems()
+            flash(n == 0 ? "Nothing was left to drop" : "Dropped \(n) unsent change\(n == 1 ? "" : "s")")
+        } catch {
+            if lockedSince(gen) { return }
             reload()
             show(error)
         }

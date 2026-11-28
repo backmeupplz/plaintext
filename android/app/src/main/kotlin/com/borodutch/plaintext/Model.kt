@@ -29,6 +29,7 @@ import uniffi.plaintext_ffi.PlaintextException
 import uniffi.plaintext_ffi.Recipe
 import uniffi.plaintext_ffi.Role
 import uniffi.plaintext_ffi.UnlockData
+import uniffi.plaintext_ffi.UnsentChanges
 import uniffi.plaintext_ffi.VaultInfo
 import uniffi.plaintext_ffi.WatchItem
 import uniffi.plaintext_ffi.breachCount
@@ -81,6 +82,12 @@ sealed interface Route {
     data class People(val account: String) : Route
 }
 
+/** The vault whose unsent changes the banner's problem ([text]) offers to drop. */
+data class Unsent(val text: String, val account: String, val vault: String)
+
+/** Changes to drop, once the person confirms; [warning] is the vault's sync warning when they were asked for. */
+data class UnsentRequest(val account: String, val vault: String, val changes: UnsentChanges, val warning: String)
+
 data class Toast(val text: String, val undo: (() -> Unit)? = null, val id: Long = System.nanoTime())
 
 /**
@@ -115,6 +122,10 @@ class Model(val context: Context) {
 
     var toast by mutableStateOf<Toast?>(null)
     var banner by mutableStateOf<String?>(null)
+    var bannerUnsent by mutableStateOf<Unsent?>(null)
+    /** How many sync problems the banner has shown ([showProblems]). */
+    private var problemTurn = 0
+    var reviewing by mutableStateOf<UnsentRequest?>(null)
     var syncing by mutableStateOf(false)
     /** Bumped on every reload, so screens reading Rust directly (item detail) re-read too. */
     var version by mutableStateOf(0)
@@ -355,6 +366,9 @@ class Model(val context: Context) {
         toast = null
         if (locked && accounts.isEmpty() && opening == 0 && !owner) return
         epoch++
+        reviewing = null
+        if (banner == bannerUnsent?.text) banner = null
+        bannerUnsent = null
         idleJob?.cancel()
         abandonSetup()
         // Without a stored session the next unlock signs in again, so end these.
@@ -396,6 +410,9 @@ class Model(val context: Context) {
     /** Re-read lists from Rust's in-memory copies: cheap, no network. */
     fun reload() {
         accounts = core.accounts()
+        // The dialog describes the warning it opened on: one that now reads differently
+        // (no longer shared, say) or is gone needs a new review.
+        reviewing?.let { r -> if (warning(r.account, r.vault) != r.warning) reviewing = null }
         vaults = core.vaults()
         watch = core.watchtower()
         val all = { archived: Boolean -> core.items(null, null, query, archived) }
@@ -451,10 +468,63 @@ class Model(val context: Context) {
             reload()
             // The server signed this device out of its only open account.
             if (accounts.isEmpty() && !locked) lock()
-            // What the sync couldn't do; the client's text can end with a CLI hint, and the app has its own Verify screen.
-            val problem = accounts.flatMap { it.problems }.firstOrNull()?.substringBefore(" (plaintext ")?.replaceFirstChar { it.uppercase() }
-            if (first != null) show(first!!) else if (problem != null) banner = problem
+            if (first != null) show(first!!) else showProblems()
             if (syncAgain) syncAll()
+        }
+    }
+
+    /** What the sync couldn't do; the client's text can end with a CLI hint, and the app has its own Verify screen. */
+    private fun showProblems() {
+        // Sent after all (made a writer again) or dropped elsewhere: its banner goes.
+        bannerUnsent?.let { u -> if (u.text == banner && accounts.none { it.id == u.account && u.vault in it.problemUnsent }) banner = null }
+        val all = accounts.flatMap { a -> a.problems.zip(a.problemUnsent) { p, v -> Triple(a.id, p, v) } }
+        // The banner shows one at a time, each in turn: the same one every time would
+        // hide the rest (a vault that didn't verify, or another's Review).
+        if (all.isEmpty()) return
+        val (account, p, vault) = all[problemTurn++ % all.size]
+        val text = p.substringBefore(" (plaintext ").replaceFirstChar { it.uppercase() }
+        banner = text
+        bannerUnsent = vault?.let { Unsent(text, account, it) }
+    }
+
+    /** Show what dropping a vault's unsent changes would lose (see [discard]). */
+    fun review(u: Unsent) {
+        val e = epoch
+        scope.launch {
+            // Locked meanwhile: nothing opens over the lock screen, an error neither.
+            try {
+                val changes = call { it.unsentChanges(u.account, u.vault) }
+                // Its warning gone meanwhile (a sync cleared it): nothing to review.
+                val w = warning(u.account, u.vault)
+                if (epoch == e && w != null) reviewing = UnsentRequest(u.account, u.vault, changes, w)
+            } catch (x: Exception) {
+                if (epoch == e) show(x)
+            }
+        }
+    }
+
+    /** The sync warning that offers to drop this vault's unsent changes, if any. */
+    private fun warning(account: String, vault: String) =
+        accounts.firstOrNull { it.id == account }?.let { a -> a.problems.zip(a.problemUnsent).firstOrNull { it.second == vault }?.first }
+
+    fun discard(r: UnsentRequest) {
+        reviewing = null
+        // Its banner goes at once, so it can't be confirmed twice.
+        if (bannerUnsent.let { it != null && it.account == r.account && it.vault == r.vault && it.text == banner }) banner = null
+        val e = epoch
+        scope.launch {
+            try {
+                val n = call { it.discardChanges(r.account, r.vault) }.toInt()
+                // Locked meanwhile: nothing shows over the lock screen.
+                if (epoch != e) return@launch
+                reload()
+                if (banner == null) showProblems()
+                flash(if (n == 0) "Nothing was left to drop" else "Dropped $n unsent change${if (n == 1) "" else "s"}")
+            } catch (x: Exception) {
+                if (epoch != e) return@launch
+                reload()
+                show(x)
+            }
         }
     }
 

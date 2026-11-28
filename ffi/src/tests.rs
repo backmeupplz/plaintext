@@ -286,6 +286,118 @@ fn several_accounts() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// Changes made offline to vaults bob was then made a reader of: each sync
+/// says so, and the app can show and drop them.
+#[test]
+fn unsendable_changes() {
+    let url = server();
+    let (alice, _) = app();
+    let a = alice.signup(url.clone(), "alice".into(), "alice pw".into(), Some("setup-code".into())).unwrap().account.id;
+    let (bob, dir) = app();
+    let r = bob.signup(url.clone(), "bob".into(), "bob pw".into(), Some(alice.invite(a.clone()).unwrap())).unwrap();
+    let b = r.account.id.clone();
+    alice.sync(a.clone()).unwrap();
+    let mut it = item_template("login".into());
+    it.title = "Router".into();
+    let (fam, work) = (alice.create_vault(a.clone(), "Family".into()).unwrap(), alice.create_vault(a.clone(), "Work".into()).unwrap());
+    let router = alice.put_item(a.clone(), fam.clone(), None, it.clone()).unwrap();
+    for v in [&fam, &work] {
+        alice.share_vault(a.clone(), v.clone(), "bob".into(), Role::Writer, None).unwrap();
+    }
+    bob.sync(b.clone()).unwrap();
+
+    // Offline: an item added to each, and the router deleted.
+    bob.lock(false);
+    bob.resume("http://127.0.0.1:9".into(), r.unlock.clone()).unwrap();
+    for (v, title) in [(&fam, "Bank"), (&work, "Mail")] {
+        it.title = title.into();
+        bob.put_item(b.clone(), v.clone(), None, it.clone()).unwrap();
+    }
+    bob.delete_item(b.clone(), fam.clone(), router).unwrap();
+    // A writer's changes go out with the next sync: nothing to offer to drop.
+    assert!(matches!(bob.unsent_changes(b.clone(), fam.clone()), Err(PlaintextError::Invalid { .. })));
+    for v in [&fam, &work] {
+        alice.share_vault(a.clone(), v.clone(), "bob".into(), Role::Reader, None).unwrap();
+    }
+    bob.lock(false);
+    bob.resume(url.clone(), r.unlock.clone()).unwrap();
+    let unsent = |app: &PlaintextApp| {
+        let info = &app.accounts()[0];
+        info.problems.iter().zip(&info.problem_unsent).filter_map(|(p, v)| Some((p.clone(), v.clone()?))).collect::<Vec<_>>()
+    };
+    let found = unsent(&bob);
+    let mut ids: Vec<String> = found.iter().map(|(_, v)| v.clone()).collect();
+    ids.sort();
+    let mut want = vec![fam.clone(), work.clone()];
+    want.sort();
+    assert_eq!(ids, want);
+    assert!(found.iter().all(|(p, _)| p.ends_with("can't be sent")), "{found:?}");
+    assert_eq!(bob.unsent_changes(b.clone(), fam.clone()).unwrap(), UnsentChanges { name: "Family".into(), unlisted: false, changed: vec!["Bank".into()], deleted: 1, renamed: false });
+
+    // Made a writer again after the preview: the drop asks the server and keeps them.
+    alice.share_vault(a.clone(), fam.clone(), "bob".into(), Role::Writer, None).unwrap();
+    assert!(matches!(bob.discard_changes(b.clone(), fam.clone()), Err(PlaintextError::Invalid { .. })));
+    assert!(bob.items(None, Some(fam.clone()), "".into(), false).iter().any(|i| i.title == "Bank"));
+    alice.share_vault(a.clone(), fam.clone(), "bob".into(), Role::Reader, None).unwrap();
+
+    // Dropping the first warning's changes leaves the other warning on its own vault.
+    let (first, second) = (found[0].1.clone(), found[1].1.clone());
+    assert_eq!(bob.discard_changes(b.clone(), first.clone()).unwrap(), if first == fam { 2 } else { 1 });
+    assert_eq!(unsent(&bob).into_iter().map(|(_, v)| v).collect::<Vec<_>>(), std::slice::from_ref(&second));
+    assert_eq!(bob.unsent_changes(b.clone(), first.clone()).unwrap().changed, Vec::<String>::new());
+    assert!(bob.accounts()[0].pending, "the other vault's change is still here");
+    bob.discard_changes(b.clone(), second).unwrap();
+    assert!(!bob.accounts()[0].pending && bob.accounts()[0].problems.is_empty());
+    assert_eq!(bob.items(None, Some(fam.clone()), "".into(), false).iter().map(|i| i.title.clone()).collect::<Vec<_>>(), ["Router"]);
+    // Kept that way after a restart.
+    bob.lock(false);
+    bob.resume(url.clone(), r.unlock).unwrap();
+    assert!(bob.accounts()[0].problems.is_empty() && bob.items(None, Some(work.clone()), "".into(), false).is_empty());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// An item added offline to a vault bob was then removed from: the app says
+/// this device has the only copy, and drops it only once the server confirms.
+#[test]
+fn unlisted_changes() {
+    let url = server();
+    let (alice, _) = app();
+    let a = alice.signup(url.clone(), "alice".into(), "alice pw".into(), Some("setup-code".into())).unwrap().account.id;
+    let (bob, dir) = app();
+    let r = bob.signup(url.clone(), "bob".into(), "bob pw".into(), Some(alice.invite(a.clone()).unwrap())).unwrap();
+    let b = r.account.id.clone();
+    alice.sync(a.clone()).unwrap();
+    let fam = alice.create_vault(a.clone(), "Family".into()).unwrap();
+    alice.share_vault(a.clone(), fam.clone(), "bob".into(), Role::Writer, None).unwrap();
+    bob.sync(b.clone()).unwrap();
+
+    bob.lock(false);
+    bob.resume("http://127.0.0.1:9".into(), r.unlock.clone()).unwrap();
+    let mut it = item_template("login".into());
+    it.title = "".into();
+    bob.put_item(b.clone(), fam.clone(), None, it).unwrap();
+    alice.revoke(a.clone(), fam.clone(), "bob".into()).unwrap();
+    bob.lock(false);
+    bob.resume(url.clone(), r.unlock.clone()).unwrap();
+    let info = &bob.accounts()[0];
+    assert_eq!(info.problem_unsent, [Some(fam.clone())], "{:?}", info.problems);
+    let want = UnsentChanges { name: "Family".into(), unlisted: true, changed: vec!["(untitled)".into()], deleted: 0, renamed: false };
+    assert_eq!(bob.unsent_changes(b.clone(), fam.clone()).unwrap(), want);
+
+    // Shared again after the preview: the drop asks the server and keeps it.
+    alice.share_vault(a.clone(), fam.clone(), "bob".into(), Role::Reader, None).unwrap();
+    assert!(matches!(bob.discard_changes(b.clone(), fam.clone()), Err(PlaintextError::Invalid { .. })));
+    assert_eq!(bob.unsent_changes(b.clone(), fam.clone()).unwrap(), want);
+    alice.revoke(a.clone(), fam.clone(), "bob".into()).unwrap();
+    assert_eq!(bob.discard_changes(b.clone(), fam.clone()).unwrap(), 1);
+    assert!(bob.accounts()[0].problems.is_empty());
+    // Kept that way after a restart.
+    bob.lock(false);
+    bob.resume(url.clone(), r.unlock).unwrap();
+    assert!(bob.accounts()[0].problems.is_empty(), "{:?}", bob.accounts()[0].problems);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// Leaving a vault, also one only a sync problem names: an owner who left
 /// hands bob a vault that counts against his storage.
 #[test]
@@ -321,7 +433,7 @@ fn leaving_a_vault() {
         let acct = bob.acct(&b).unwrap();
         let mut s = acct.session.lock().unwrap();
         s.vaults.get_mut(&tid).unwrap().put(core::new_item_id(), Item { title: "Unsent".into(), ..Default::default() });
-        s.problems.push(Problem { text: "vault Team isn't listed for you any more".into(), leave: None, vault: Some(tid) });
+        s.problems.push(Problem { text: "vault Team isn't listed for you any more".into(), leave: None, vault: Some(tid), unsent: None });
         bob.persist(&acct, &s).unwrap();
     }
     let c = bob.leave_check(b.clone(), team.clone()).unwrap();
@@ -355,7 +467,7 @@ fn leaving_a_vault() {
     {
         let acct = bob.acct(&b).unwrap();
         let mut s = acct.session.lock().unwrap();
-        s.problems.push(Problem { text: format!("vault Personal wasn't updated: server said 404: x (plaintext vault leave {gift} if you don't want it)"), leave: None, vault: None });
+        s.problems.push(Problem { text: format!("vault Personal wasn't updated: server said 404: x (plaintext vault leave {gift} if you don't want it)"), leave: None, vault: None, unsent: None });
         bob.persist(&acct, &s).unwrap();
     }
     assert_eq!(bob.accounts()[0].problem_vaults, [Some(gift.clone()), None]);

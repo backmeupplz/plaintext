@@ -228,7 +228,10 @@ pub async fn set_exact_host<T: AsyncTransport>(s: &mut Session<T>, vault: &str, 
 /// should see. As in the CLI, a vault that couldn't push (out of storage, or
 /// another device got there first) is a warning, not a failed sync: its change
 /// stays on this device and goes at the next sync, and the rest still count.
-/// A problem's `leave` names the vault it offers to leave with `leave`, never one of your own.
+/// A problem's `leave` names the vault it offers to leave with `leave`, never one of your own;
+/// its `unsent` names the vault whose changes it says can't be sent (you may
+/// only read it now, or it isn't shared with you any more), for
+/// `unsent_changes` and `discard_changes`.
 pub async fn sync<T: AsyncTransport>(s: &mut Session<T>) -> Result<Vec<Problem>, Error> {
     let r = s.sync_async().await;
     let mut problems = s.problems.clone();
@@ -244,6 +247,23 @@ pub async fn sync<T: AsyncTransport>(s: &mut Session<T>) -> Result<Vec<Problem>,
 
 fn vault_id(vault: &str) -> Result<Hex, Error> {
     vault.parse().map_err(|_| Error::NotFound("vault".into()))
+}
+
+/// This device's changes to a vault that haven't reached the server, to show
+/// before `discard_changes` drops them: `{name, unlisted, changed: [title],
+/// deleted, renamed}`. `unlisted`: it isn't shared with you any more, so this
+/// device has the only copy and the popup can't show its items.
+pub fn unsent_changes<T: AsyncTransport>(s: &Session<T>, vault: &str) -> Result<Value, Error> {
+    let (v, unlisted) = s.unsendable_changes(&vault_id(vault)?)?;
+    let name = if v.meta.name.is_empty() { vault } else { &v.meta.name };
+    let changed: Vec<&str> = v.changed().map(|(_, i)| if i.title.is_empty() { "(untitled)" } else { &i.title }).collect();
+    Ok(json!({ "name": name, "unlisted": unlisted, "changed": changed, "deleted": v.deleted(), "renamed": v.meta_changed() }))
+}
+
+/// Drop them (the vault is downloaded again) and the sync problem about them. Returns how many.
+pub async fn discard_changes<T: AsyncTransport>(s: &mut Session<T>, vault: &str) -> Result<usize, Error> {
+    // Only if the server still says they can't be sent.
+    s.discard_unsendable_async(&vault_id(vault)?).await
 }
 
 /// What leaving a vault would do, to say before it happens: its name (null for
@@ -405,14 +425,28 @@ impl Account {
         r.map_err(js_err)
     }
 
-    /// See `sync`: resolves to the problems, a JSON list of `{text, leave, vault}`
+    /// See `sync`: resolves to the problems, a JSON list of `{text, leave, vault, unsent}`
     /// (`leave`: the id of the vault it offers to leave, `vault`: the one it's
-    /// about; either may be null).
+    /// about, `unsent`: the one whose changes it says can't be sent; any may be
+    /// null).
     pub async fn sync(&self) -> Result<String, JsValue> {
         let mut s = self.take()?;
         let r = sync(&mut s).await;
         *self.0.borrow_mut() = Some(s);
         r.map(|p| json!(p).to_string()).map_err(js_err)
+    }
+
+    #[wasm_bindgen(js_name = unsentChanges)]
+    pub fn unsent_changes(&self, vault: String) -> Result<String, JsValue> {
+        self.with(|s| unsent_changes(s, &vault).map(|v| v.to_string()))?.map_err(js_err)
+    }
+
+    #[wasm_bindgen(js_name = discardChanges)]
+    pub async fn discard_changes(&self, vault: String) -> Result<u32, JsValue> {
+        let mut s = self.take()?;
+        let r = discard_changes(&mut s, &vault).await;
+        *self.0.borrow_mut() = Some(s);
+        r.map(|n| n as u32).map_err(js_err)
     }
 
     pub fn list(&self, page: Option<String>, query: String) -> Result<String, JsValue> {

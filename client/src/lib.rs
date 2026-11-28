@@ -242,6 +242,9 @@ pub const NONE: Option<&()> = None;
 /// How long a file no item refers to stays on the server (`Session::collect_files`).
 pub const FILE_GRACE: u64 = 7 * 24 * 3600;
 
+/// Why the apps can't drop changes a sync said it couldn't send: it can now.
+const WRITER_AGAIN: &str = "You can write to this vault again, so these changes go out with the next sync.";
+
 /// A vault by id prefix or name (case-insensitive). A full id wins over a vault
 /// someone named like it.
 fn find<'a>(name: &str, vaults: impl Iterator<Item = (&'a Hex, &'a Vault)> + Clone) -> Result<Hex> {
@@ -281,7 +284,7 @@ pub struct Session<T: AsyncTransport> {
     pub problems: Vec<Problem>,
     /// Vaults whose changes the last `sync` couldn't send because we may only
     /// read them now, or the server stopped listing them (`hidden`);
-    /// `discard_changes` drops them.
+    /// `discard_changes` drops the changes and the warning (`Problem::unsent`).
     pub unsendable: Vec<Hex>,
     /// `STAGE_PAST`; tests use less.
     stage_past: usize,
@@ -301,11 +304,13 @@ pub struct Problem {
     pub leave: Option<Hex>,
     /// The vault it's about, so leaving that vault drops it.
     pub vault: Option<Hex>,
+    /// The vault whose changes it says can't be sent, so dropping them drops it.
+    pub unsent: Option<Hex>,
 }
 
 impl From<String> for Problem {
     fn from(text: String) -> Self {
-        Problem { text, leave: None, vault: None }
+        Problem { text, leave: None, vault: None, unsent: None }
     }
 }
 
@@ -450,11 +455,12 @@ impl<T: AsyncTransport> Session<T> {
                                 text: format!("vault {name} wasn't updated: {e}, so this device's changes to it can't be sent"),
                                 leave: None,
                                 vault: Some(*id),
+                                unsent: Some(*id),
                             })
                         }
                         // Your own vault: a server serving an old copy mustn't talk you into deleting it.
                         // Nor a vault that was only busy: it will sync next time.
-                        _ if own || busy => self.problems.push(Problem { text: format!("vault {name} wasn't updated: {e}"), leave: None, vault: Some(*id) }),
+                        _ if own || busy => self.problems.push(Problem { text: format!("vault {name} wasn't updated: {e}"), leave: None, vault: Some(*id), unsent: None }),
                         _ => {
                             let paid = if acct.paid.contains(id) { "; it counts against your storage" } else { "" };
                             // The app drops a trailing " (plaintext …" hint.
@@ -462,6 +468,7 @@ impl<T: AsyncTransport> Session<T> {
                                 text: format!("vault {name} wasn't updated: {e}{paid} (plaintext vault leave {id} if you don't want it)"),
                                 leave,
                                 vault: Some(*id),
+                                unsent: None,
                             });
                         }
                     }
@@ -478,6 +485,7 @@ impl<T: AsyncTransport> Session<T> {
                 text: format!("vault {name} isn't listed for you any more, so this device's changes to it can't be sent unless it's shared with you again"),
                 leave: None,
                 vault: Some(*id),
+                unsent: Some(*id),
             });
             self.unsendable.push(*id);
         }
@@ -504,7 +512,7 @@ impl<T: AsyncTransport> Session<T> {
             // Ahead of what else this sync says about the vault, so an app showing
             // one problem shows the one that can offer to leave it.
             let at = self.problems.iter().position(|p| p.vault == Some(*id)).unwrap_or(self.problems.len());
-            self.problems.insert(at, Problem { text, leave: self.leavable(id).then_some(*id), vault: Some(*id) });
+            self.problems.insert(at, Problem { text, leave: self.leavable(id).then_some(*id), vault: Some(*id), unsent: None });
         }
         // Users who joined with our invites get verified through their proof.
         if !self.keyring.invites.is_empty() {
@@ -671,7 +679,39 @@ impl<T: AsyncTransport> Session<T> {
     /// rollback guard (and whether it's ours), and is downloaded in full if
     /// it's listed again.
     pub async fn discard_changes_async(&mut self, id: &Hex) -> Result<usize> {
-        if self.hidden.contains_key(id) {
+        self.discard_async(id, false).await
+    }
+
+    /// The changes `discard_unsendable_async` would drop, and whether the server
+    /// stopped listing the vault. Refused if, by the roster this device has, we
+    /// may write to it: they go out with the next sync.
+    pub fn unsendable_changes(&self, id: &Hex) -> Result<(&Vault, bool)> {
+        if let Some(v) = self.hidden.get(id) {
+            return Ok((v, true));
+        }
+        match self.may_write(id) {
+            Ok(()) => Err(Error::Refused(WRITER_AGAIN.into())),
+            Err(Error::Core(plaintext_core::Error::ReadOnly)) => Ok((&self.vaults[id], false)),
+            Err(e) => Err(e),
+        }
+    }
+
+    /// `discard_changes_async` for the apps, which act on a warning from an
+    /// earlier sync: refused, with nothing dropped, unless the server still says
+    /// the changes can't be sent (we may only read the vault, or it isn't listed
+    /// for us). Offline it's refused too.
+    pub async fn discard_unsendable_async(&mut self, id: &Hex) -> Result<usize> {
+        self.discard_async(id, true).await
+    }
+
+    async fn discard_async(&mut self, id: &Hex, unsendable_only: bool) -> Result<usize> {
+        let n = if self.hidden.contains_key(id) {
+            if unsendable_only {
+                let acct: AccountResponse = self.call_async("GET", "/v1/account", NONE).await?;
+                if acct.vaults.contains(id) {
+                    return Err(Error::Refused("This vault is shared with you again. Sync to see whether these changes can be sent.".into()));
+                }
+            }
             // Still ours after the reset, or the next sync would suggest leaving (deleting) it.
             let me = self.is_own(id).then(|| self.username().to_owned());
             let v = self.hidden.get_mut(id).expect("checked above");
@@ -682,31 +722,45 @@ impl<T: AsyncTransport> Session<T> {
                     v.creator = me;
                 }
             }
-            self.unsendable.retain(|v| v != id);
-            return Ok(n);
-        }
-        self.pull_async(id).await?;
-        let n = self.vaults[id].changes();
-        if n == 0 {
-            return Ok(0);
-        }
-        // Edits overwrote, and deletes removed, the server's copies: fetch every item.
-        let mut fresh = Vault::new(*id);
-        let resp = self.pull_pages_async(&fresh).await?;
-        let mut keyring = self.keyring.clone();
-        let changed = fresh.apply(&resp, &mut keyring, now())?;
-        let old = &self.vaults[id];
-        if !fresh.same_head(old) {
-            // Newer: another device pushed in between. Older, or a different copy
-            // of the same version: the server is lying.
-            return Err(if fresh.counter > old.counter { Error::Refused("the vault changed meanwhile; try again".into()) } else { plaintext_core::Error::Rollback.into() });
-        }
-        // The next sync uploads the keyring, as after any pull.
-        self.keyring = keyring;
-        self.keyring_dirty |= changed;
-        self.vaults.insert(*id, fresh);
-        self.unsendable.retain(|v| v != id);
+            n
+        } else {
+            self.pull_async(id).await?;
+            // Today's roster, not the one the warning came from.
+            if unsendable_only && self.may_write(id).is_ok() {
+                return Err(Error::Refused(WRITER_AGAIN.into()));
+            }
+            let n = self.vaults[id].changes();
+            if n > 0 {
+                // Edits overwrote, and deletes removed, the server's copies: fetch every item.
+                let mut fresh = Vault::new(*id);
+                let resp = self.pull_pages_async(&fresh).await?;
+                let mut keyring = self.keyring.clone();
+                let changed = fresh.apply(&resp, &mut keyring, now())?;
+                let old = &self.vaults[id];
+                if !fresh.same_head(old) {
+                    // Newer: another device pushed in between. Older, or a different copy
+                    // of the same version: the server is lying.
+                    return Err(if fresh.counter > old.counter { Error::Refused("This vault changed meanwhile. Try again.".into()) } else { plaintext_core::Error::Rollback.into() });
+                }
+                // Made a writer between the two downloads: a new roster leaves the head as it was.
+                if unsendable_only && fresh.role(self.username(), now()).is_some_and(|r| r >= Role::Writer) {
+                    return Err(Error::Refused(WRITER_AGAIN.into()));
+                }
+                // The next sync uploads the keyring, as after any pull.
+                self.keyring = keyring;
+                self.keyring_dirty |= changed;
+                self.vaults.insert(*id, fresh);
+            }
+            n
+        };
+        self.forget_unsendable(id);
         Ok(n)
+    }
+
+    /// Nothing is left to send: so is the last sync's warning about it.
+    fn forget_unsendable(&mut self, id: &Hex) {
+        self.unsendable.retain(|v| v != id);
+        self.problems.retain(|p| p.unsent != Some(*id));
     }
 
     /// Push pending changes (a pull came just before), in parts if they're big
@@ -1164,6 +1218,11 @@ impl<T: Transport> Session<T> {
     /// Drop this device's unsent changes to a vault (`discard_changes_async`).
     pub fn discard_changes(&mut self, id: &Hex) -> Result<usize> {
         block_on(self.discard_changes_async(id))
+    }
+
+    /// Drop them only if the server still says they can't be sent (`discard_unsendable_async`).
+    pub fn discard_unsendable(&mut self, id: &Hex) -> Result<usize> {
+        block_on(self.discard_unsendable_async(id))
     }
 
     fn remove_members(&mut self, id: &Hex, who: Option<&str>) -> Result<()> {

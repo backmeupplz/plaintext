@@ -217,6 +217,27 @@ pub struct AccountInfo {
     /// For each problem, the vault it offers to leave (one that counts against
     /// your storage or doesn't verify), as sync decided: never one of your own.
     pub problem_vaults: Vec<Option<String>>,
+    /// For each problem, the vault whose unsent changes it says can't be sent
+    /// (you may only read it now, or it isn't shared with you any more):
+    /// `unsent_changes` shows them, `discard_changes` drops them.
+    pub problem_unsent: Vec<Option<String>>,
+}
+
+/// This device's changes to a vault that haven't reached the server, to show
+/// before `discard_changes` drops them.
+#[derive(uniffi::Record, Debug, PartialEq)]
+pub struct UnsentChanges {
+    /// The vault's name, or its id if it has none.
+    pub name: String,
+    /// It isn't shared with you any more: this device has the only copy of
+    /// these changes, and the apps can't show its items.
+    pub unlisted: bool,
+    /// Titles of the items added or edited here ("(untitled)" for none).
+    pub changed: Vec<String>,
+    /// How many items were deleted here.
+    pub deleted: u32,
+    /// The vault's name or description changed here.
+    pub renamed: bool,
 }
 
 #[derive(uniffi::Enum, Clone, Copy, PartialEq, Eq, Debug)]
@@ -1170,6 +1191,29 @@ impl PlaintextApp {
         Ok(device_code(a.server.clone(), username, sk.encode()))
     }
 
+    /// What `discard_changes` would drop from a vault.
+    pub fn unsent_changes(&self, account: String, vault: String) -> Res<UnsentChanges> {
+        let id = hex_id(&vault)?;
+        self.peek(&account, |s| {
+            let (v, unlisted) = s.unsendable_changes(&id)?;
+            Ok(UnsentChanges {
+                name: if v.meta.name.is_empty() { vault } else { v.meta.name.clone() },
+                unlisted,
+                changed: v.changed().map(|(_, i)| if i.title.is_empty() { "(untitled)".into() } else { i.title.clone() }).collect(),
+                deleted: v.deleted() as u32,
+                renamed: v.meta_changed(),
+            })
+        })
+    }
+
+    /// Drop this device's changes to a vault that haven't reached the server (it
+    /// is downloaded again), and the sync problem about them. Returns how many.
+    pub fn discard_changes(&self, account: String, vault: String) -> Res<u32> {
+        let id = hex_id(&vault)?;
+        // Only if the server still says they can't be sent.
+        self.with(&account, |s| Ok(s.discard_unsendable(&id)? as u32))
+    }
+
     // ----- Vaults and items -----
 
     /// Every account's vaults: each account's default vault first, then by name.
@@ -1757,7 +1801,7 @@ impl PlaintextApp {
 
     fn start(&self, s: S, server: String) -> Res<AccountInfo> {
         let id = hex::encode(s.account.id);
-        let info = AccountInfo { id: id.clone(), server: server.clone(), username: s.username().into(), admin: s.admin, fingerprint: s.me().fingerprint(), pending: false, problems: vec![], problem_vaults: vec![] };
+        let info = AccountInfo { id: id.clone(), server: server.clone(), username: s.username().into(), admin: s.admin, fingerprint: s.me().fingerprint(), pending: false, problems: vec![], problem_vaults: vec![], problem_unsent: vec![] };
         let a = Arc::new(Acct { id: id.clone(), server, info: RwLock::new(info), session: Mutex::new(s) });
         {
             let mut accounts = self.accounts.write().expect("lock");
@@ -1790,6 +1834,7 @@ impl PlaintextApp {
             info.pending = s.vaults.values().any(|v| v.has_changes());
             info.problems = s.problems.iter().map(|p| p.text.clone()).collect();
             info.problem_vaults = s.problems.iter().map(|p| p.leave.map(|id| id.to_string())).collect();
+            info.problem_unsent = s.problems.iter().map(|p| p.unsent.map(|id| id.to_string())).collect();
         }
         let rows = s.vaults.iter().flat_map(|(vid, v)| {
             v.items().map(move |(id, item)| Row { account: a.id.clone(), vault: *vid, vault_name: v.meta.name.clone(), id: *id, item: item.clone() })

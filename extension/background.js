@@ -49,14 +49,15 @@ async function remember(a, acct) {
 }
 
 /** Sync, keep this device's copies, and return what the user should know:
- *  `{ text, key, vault, about }`, where `vault` is one the problem offers to leave
- *  and `about` the vault it's about. */
+ *  `{ text, key, vault, about, unsent }`, where `vault` is one the problem offers
+ *  to leave, `about` the vault it's about, and `unsent` a vault whose changes
+ *  here can't be sent. */
 async function sync(a, acct) {
   let problems
   try {
     // The client's text starts lower case ("vault Team wasn't updated…"); other
     // problems (one starting with a username, say) are shown as they are.
-    problems = JSON.parse(await acct.sync()).map((p) => ({ text: p.text.charAt(0).toUpperCase() + p.text.slice(1), key: a.key, vault: p.leave, about: p.vault }))
+    problems = JSON.parse(await acct.sync()).map((p) => ({ text: p.text.charAt(0).toUpperCase() + p.text.slice(1), key: a.key, vault: p.leave, about: p.vault, unsent: p.unsent }))
   } catch (e) {
     // The server ended the session (expired, or signed out elsewhere): unlock again.
     if (e.name === 'signed_out') await forget(a.key)
@@ -332,6 +333,15 @@ async function fromPage(msg) {
       }
       await touch()
       return problems
+    }
+    case 'unsentChanges':
+      return JSON.parse(await withAccount(msg.key, (acct) => acct.unsentChanges(msg.vault)))
+    case 'discardChanges': {
+      let n
+      const acct = await withAccount(msg.key, async (acct) => ((n = await acct.discardChanges(msg.vault)), acct))
+      // Or a restored copy would bring the changes back.
+      await save(msg.key, acct)
+      return n
     }
     case 'leaveCheck':
       return JSON.parse(await withAccount(msg.key, (acct) => acct.leaveCheck(msg.vault)))

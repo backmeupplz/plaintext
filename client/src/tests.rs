@@ -307,7 +307,15 @@ fn lying_server_and_hostile_users() {
     a3.t.hide.set(Some(work));
     a3.sync().unwrap();
     assert!(a3.unsendable.contains(&work), "{:?}", a3.problems);
+    // The storage warning goes ahead of the one about its changes, and only the
+    // latter offers to drop them; dropping them leaves the former.
+    let storage = format!("vault Work ({work}) counts against your storage");
+    let at = |s: &Session<_>, f: &dyn Fn(&Problem) -> bool| s.problems.iter().position(f);
+    let (st, un) = (at(&a3, &|p| p.starts_with(&storage)), at(&a3, &|p| p.unsent == Some(work)));
+    assert!(matches!((st, un), (Some(st), Some(un)) if st < un), "{:?}", a3.problems);
+    assert_eq!(a3.problems.iter().filter(|p| p.unsent == Some(work)).count(), 1, "{:?}", a3.problems);
     assert_eq!(a3.discard_changes(&work).unwrap(), 1);
+    assert!(a3.problems.iter().any(|p| p.starts_with(&storage)) && !a3.problems.iter().any(|p| p.unsent.is_some()), "{:?}", a3.problems);
     // That it's yours survives on disk.
     let dir = std::env::temp_dir().join(format!("plaintext-reset-{}", hex::encode(plaintext_core::crypto::random::<8>())));
     a3.save_local(&dir).unwrap();
@@ -1289,8 +1297,18 @@ fn nobody_is_stuck_paying_for_a_vault() {
     let acct: AccountResponse = bob.call("GET", "/v1/account", NONE).unwrap();
     assert!(!acct.paid.contains(&kept), "{acct:?}");
     assert!(!bob.problems.iter().any(|p| p.contains(&kept.to_string())), "{:?}", bob.problems);
+    // Only that warning offers to drop its changes, and dropping them clears it.
+    let unsent = |s: &Session<_>| s.problems.iter().filter(|p| p.unsent == Some(kept)).map(|p| p.text.clone()).collect::<Vec<_>>();
+    assert!(matches!(&unsent(&bob)[..], [t] if t.contains("Kept isn't listed")), "{:?}", bob.problems);
+    assert_eq!(bob.discard_changes(&kept).unwrap(), 1);
+    assert!(unsent(&bob).is_empty() && bob.unsendable.is_empty(), "{:?}", bob.problems);
+    bob.hidden.get_mut(&kept).unwrap().put(plaintext_core::new_item_id(), item("Unsent", "u"));
+    bob.sync().unwrap();
+    assert!(bob.unsendable.contains(&kept));
     bob.leave_vault(&kept).unwrap();
     assert!(bob.unsendable.is_empty() && !bob.hidden[&kept].has_changes());
+    // Its warning goes too.
+    assert!(!bob.problems.iter().any(|p| p.contains("Kept isn't listed")), "{:?}", bob.problems);
     bob.sync().unwrap();
     assert!(!bob.problems.iter().any(|p| p.contains("Kept") || p.contains(&kept.to_string())), "{:?}", bob.problems);
 
@@ -1771,6 +1789,7 @@ fn a_reader_s_writes_are_refused_not_kept_on_the_device() {
     // The apps show problems as they are: no CLI command in them, the id goes in a list.
     assert!(bob.problems.iter().any(|p| p.ends_with("this device's changes to it can't be sent")), "{:?}", bob.problems);
     assert_eq!(bob.unsendable, [fam]);
+    assert!(bob.problems.iter().any(|p| p.unsent == Some(fam) && p.ends_with("this device's changes to it can't be sent")), "{:?}", bob.problems);
     // What `vault reset` lists before dropping anything.
     let v = &bob.vaults[&fam];
     assert_eq!(v.changed().map(|(_, i)| i.title.as_str()).collect::<Vec<_>>(), ["Keep"]);
@@ -1790,9 +1809,41 @@ fn a_reader_s_writes_are_refused_not_kept_on_the_device() {
     assert!(matches!(bob.discard_changes(&fam), Err(Error::Network(_))));
     bob.t.1.set(false);
     assert_eq!(bob.vaults[&fam].changes(), 3);
+    // The apps act on an earlier sync's warning: their drop asks the server
+    // first, so offline, or made a writer again since, it drops nothing.
+    assert!(!bob.unsendable_changes(&fam).unwrap().1);
+    bob.t.1.set(true);
+    assert!(matches!(bob.discard_unsendable(&fam), Err(Error::Network(_))));
+    bob.t.1.set(false);
+    // Made a writer between the drop's two downloads, the first still saying he
+    // may only read: a promotion leaves the head as it was, only the roster changes.
+    let pull = format!("/v1/vaults/{fam}?{}", bob.vaults[&fam].pull_query(None).unwrap());
+    let as_reader = bob.t.0.send("GET", &pull, Some(&bob.token), None).unwrap().1;
+    alice.share_vault(&fam, "bob", Role::Writer, None).unwrap();
+    *bob.t.2.borrow_mut() = Some((pull, as_reader));
+    let raced = bob.discard_unsendable(&fam);
+    assert!(matches!(raced, Err(Error::Refused(_))), "{raced:?}");
+    *bob.t.2.borrow_mut() = None;
+    assert_eq!(bob.vaults[&fam].changes(), 3);
+    assert_eq!(bob.unsendable.len(), 1, "its warning stays");
+    assert!(matches!(bob.discard_unsendable(&fam), Err(Error::Refused(_))));
+    assert!(matches!(bob.unsendable_changes(&fam), Err(Error::Refused(_))), "the drop's pull brought the new roster");
+    assert_eq!(bob.vaults[&fam].changes(), 3);
+    alice.share_vault(&fam, "bob", Role::Reader, None).unwrap();
+    // A problem reported after it (as the apps add their own) stays.
+    bob.problems.push("later".into());
+    let warnings = bob.problems.len();
     assert_eq!(bob.discard_changes(&fam).unwrap(), 3);
+    assert_eq!(bob.problems.last().map(|p| &p.text[..]), Some("later"));
+    // Its warning goes with the changes, so the apps stop showing it before the next sync.
     assert!(bob.unsendable.is_empty());
+    assert_eq!(bob.problems.len(), warnings - 1, "{:?}", bob.problems);
+    assert!(!bob.problems.iter().any(|p| p.ends_with("can't be sent")), "{:?}", bob.problems);
+    // Nothing left to drop (say, another app's discard got there first): its warning still goes.
+    bob.problems.push(Problem { unsent: Some(fam), .."stale".into() });
+    bob.unsendable.push(fam);
     assert_eq!(bob.discard_changes(&fam).unwrap(), 0);
+    assert!(bob.unsendable.is_empty() && bob.problems.last().map(|p| &p.text[..]) == Some("later"), "{:?}", bob.problems);
     let v = &bob.vaults[&fam];
     assert_eq!(v.get(&keep).unwrap().password, "k");
     assert!(v.get(&gone).is_some());
@@ -1864,7 +1915,7 @@ fn a_vault_no_longer_listed_can_drop_its_unsent_changes() {
     bob.sync().unwrap();
     assert!(bob.hidden.contains_key(&fam) && !bob.vaults.contains_key(&fam));
     // The CLI turns `unsendable` into its `vault reset` hint.
-    let warned = |s: &Session<Flaky>| s.problems.iter().any(|p| p.contains("Family isn't listed")) && s.unsendable == [fam];
+    let warned = |s: &Session<Flaky>| s.unsendable == [fam] && s.problems.iter().any(|p| p.unsent == Some(fam) && p.contains("Family isn't listed"));
     assert!(warned(&bob), "{:?}", bob.problems);
     bob.sync().unwrap();
     assert!(warned(&bob), "every sync says so");
@@ -1873,8 +1924,17 @@ fn a_vault_no_longer_listed_can_drop_its_unsent_changes() {
     assert_eq!(bob.vault_or_hidden(&fam.to_string()[..8]).unwrap(), fam);
     assert_eq!(bob.vault_or_hidden("family").unwrap(), fam);
     assert_eq!(bob.vault_or_hidden(&fam.to_string()).unwrap(), fam);
-    assert_eq!(bob.discard_changes(&fam).unwrap(), 3);
-    assert!(bob.unsendable.is_empty());
+    // The apps' drop asks the server first: offline, or shared again since, it drops nothing.
+    assert!(bob.unsendable_changes(&fam).unwrap().1);
+    bob.t.1.set(true);
+    assert!(matches!(bob.discard_unsendable(&fam), Err(Error::Network(_))));
+    bob.t.1.set(false);
+    alice.share_vault(&fam, "bob", Role::Reader, None).unwrap();
+    assert!(matches!(bob.discard_unsendable(&fam), Err(Error::Refused(_))));
+    assert_eq!(bob.hidden[&fam].changes(), 3);
+    alice.revoke(&fam, "bob").unwrap();
+    assert_eq!(bob.discard_unsendable(&fam).unwrap(), 3);
+    assert!(bob.unsendable.is_empty() && bob.problems.is_empty(), "{:?}", bob.problems);
     assert_eq!(bob.discard_changes(&fam).unwrap(), 0);
     bob.sync().unwrap();
     assert!(bob.problems.is_empty(), "{:?}", bob.problems);
