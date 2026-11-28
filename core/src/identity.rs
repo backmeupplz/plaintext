@@ -17,6 +17,7 @@ use crate::crypto::*;
 pub struct Contact {
     pub sign_pk: B64,
     pub enc_pk: B64,
+    pub kem_pk: B64,
     /// Confirmed out of band: by fingerprint, QR, or an invite this account sent.
     #[serde(default)]
     pub verified: bool,
@@ -28,6 +29,8 @@ pub struct Keyring {
     pub username: String,
     sign_sk: B64,
     enc_sk: B64,
+    /// The ML-KEM-768 seed (d ‖ z), independent of `enc_sk`.
+    kem_sk: B64,
     #[serde(default)]
     pub contacts: BTreeMap<String, Contact>,
     /// Secrets of invites this account sent and nobody has used yet.
@@ -54,6 +57,7 @@ impl Drop for Keyring {
         use zeroize::Zeroize;
         self.sign_sk.0.zeroize();
         self.enc_sk.0.zeroize();
+        self.kem_sk.0.zeroize();
     }
 }
 
@@ -62,6 +66,7 @@ pub struct Me {
     pub username: String,
     pub sign: SigningKey,
     pub enc: StaticSecret,
+    pub kem: KemKey,
 }
 
 impl Me {
@@ -71,11 +76,14 @@ impl Me {
     pub fn enc_pk(&self) -> B64 {
         B64(x25519_dalek::PublicKey::from(&self.enc).as_bytes().to_vec())
     }
+    pub fn kem_pk(&self) -> B64 {
+        B64(kem_pk(&self.kem))
+    }
     pub fn member(&self, role: Role) -> Member {
-        Member { username: self.username.clone(), sign_pk: self.sign_pk(), enc_pk: self.enc_pk(), role, expires: None }
+        Member { username: self.username.clone(), sign_pk: self.sign_pk(), enc_pk: self.enc_pk(), kem_pk: self.kem_pk(), role, expires: None }
     }
     pub fn fingerprint(&self) -> String {
-        fingerprint(&self.username, &self.sign_pk().0, &self.enc_pk().0)
+        fingerprint(&self.username, &self.sign_pk().0, &self.enc_pk().0, &self.kem_pk().0)
     }
 
     pub fn sign_doc<T: Serialize>(&self, domain: &str, v: &T) -> Signed {
@@ -103,6 +111,7 @@ impl Keyring {
             username: username.into(),
             sign_sk: B64(random::<32>().to_vec()),
             enc_sk: B64(random::<32>().to_vec()),
+            kem_sk: B64(random::<64>().to_vec()),
             contacts: BTreeMap::new(),
             invites: BTreeMap::new(),
             default_vault: None,
@@ -115,7 +124,8 @@ impl Keyring {
     pub fn me(&self) -> Me {
         let s: [u8; 32] = self.sign_sk.0.as_slice().try_into().expect("32-byte key");
         let e: [u8; 32] = self.enc_sk.0.as_slice().try_into().expect("32-byte key");
-        Me { username: self.username.clone(), sign: SigningKey::from_bytes(&s), enc: StaticSecret::from(e) }
+        let k = zeroize::Zeroizing::<[u8; 64]>::new(self.kem_sk.0.as_slice().try_into().expect("64-byte seed"));
+        Me { username: self.username.clone(), sign: SigningKey::from_bytes(&s), enc: StaticSecret::from(e), kem: kem_key(&k) }
     }
 
     pub fn seal(&self, account: &crate::Account) -> Vec<u8> {
@@ -130,7 +140,7 @@ impl Keyring {
     /// This account's self-signed public identity.
     pub fn identity(&self, kind: Kind, owner: Option<String>) -> Signed {
         let me = self.me();
-        me.sign_doc("identity", &Identity { username: me.username.clone(), kind, owner, sign_pk: me.sign_pk(), enc_pk: me.enc_pk() })
+        me.sign_doc("identity", &Identity { username: me.username.clone(), kind, owner, sign_pk: me.sign_pk(), enc_pk: me.enc_pk(), kem_pk: me.kem_pk() })
     }
 
     /// The pinned signing key for `username` (ourselves included).
@@ -143,16 +153,16 @@ impl Keyring {
 
     /// Pin a user's keys on first sight; refuse if they differ from the pinned ones.
     /// Returns true if the keyring changed (the caller then syncs it).
-    pub fn pin(&mut self, username: &str, sign_pk: &B64, enc_pk: &B64) -> Result<bool, Error> {
+    pub fn pin(&mut self, username: &str, sign_pk: &B64, enc_pk: &B64, kem_pk: &B64) -> Result<bool, Error> {
         if username == self.username {
             let me = self.me();
-            return if me.sign_pk() == *sign_pk && me.enc_pk() == *enc_pk { Ok(false) } else { Err(Error::KeyChanged(username.into())) };
+            return if me.sign_pk() == *sign_pk && me.enc_pk() == *enc_pk && me.kem_pk() == *kem_pk { Ok(false) } else { Err(Error::KeyChanged(username.into())) };
         }
         match self.contacts.get(username) {
-            Some(c) if c.sign_pk == *sign_pk && c.enc_pk == *enc_pk => Ok(false),
+            Some(c) if c.sign_pk == *sign_pk && c.enc_pk == *enc_pk && c.kem_pk == *kem_pk => Ok(false),
             Some(_) => Err(Error::KeyChanged(username.into())),
             None => {
-                self.contacts.insert(username.into(), Contact { sign_pk: sign_pk.clone(), enc_pk: enc_pk.clone(), verified: false });
+                self.contacts.insert(username.into(), Contact { sign_pk: sign_pk.clone(), enc_pk: enc_pk.clone(), kem_pk: kem_pk.clone(), verified: false });
                 Ok(true)
             }
         }
@@ -161,7 +171,7 @@ impl Keyring {
     /// Check a user's self-signed identity and pin it.
     pub fn pin_identity(&mut self, signed: &Signed) -> Result<Identity, Error> {
         let id = check_identity(signed)?;
-        self.pin(&id.username, &id.sign_pk, &id.enc_pk)?;
+        self.pin(&id.username, &id.sign_pk, &id.enc_pk, &id.kem_pk)?;
         Ok(id)
     }
 
@@ -173,7 +183,7 @@ impl Keyring {
         if id.username == self.username {
             return Err(Error::KeyChanged(id.username));
         }
-        self.contacts.insert(id.username.clone(), Contact { sign_pk: id.sign_pk.clone(), enc_pk: id.enc_pk.clone(), verified: true });
+        self.contacts.insert(id.username.clone(), Contact { sign_pk: id.sign_pk.clone(), enc_pk: id.enc_pk.clone(), kem_pk: id.kem_pk.clone(), verified: true });
         Ok(id)
     }
 
@@ -184,7 +194,7 @@ impl Keyring {
     pub fn merge_from(&mut self, other: &Keyring) -> bool {
         for (name, c) in &other.contacts {
             let mine = self.contacts.entry(name.clone()).or_insert_with(|| c.clone());
-            if mine.sign_pk == c.sign_pk && mine.enc_pk == c.enc_pk {
+            if mine.sign_pk == c.sign_pk && mine.enc_pk == c.enc_pk && mine.kem_pk == c.kem_pk {
                 mine.verified |= c.verified;
             }
         }
@@ -256,7 +266,7 @@ impl Keyring {
 pub fn check_identity(signed: &Signed) -> Result<Identity, Error> {
     let unverified: Identity = serde_json::from_slice(&signed.body.0).map_err(|_| Error::BadJson)?;
     let id: Identity = verify_doc(signed, "identity", &unverified.sign_pk.0)?;
-    if signed.signer != id.username {
+    if signed.signer != id.username || !valid_kem_pk(&id.kem_pk.0) {
         return Err(Error::BadSignature);
     }
     Ok(id)

@@ -80,6 +80,8 @@ pub struct Identity {
     pub owner: Option<String>,
     pub sign_pk: B64,
     pub enc_pk: B64,
+    /// ML-KEM-768, sealed to together with `enc_pk` (`crypto::seal_to`).
+    pub kem_pk: B64,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -105,6 +107,7 @@ pub struct Member {
     pub username: String,
     pub sign_pk: B64,
     pub enc_pk: B64,
+    pub kem_pk: B64,
     pub role: Role,
     /// Unix seconds; after this the member is treated as removed.
     #[serde(default, skip_serializing_if = "Option::is_none")]

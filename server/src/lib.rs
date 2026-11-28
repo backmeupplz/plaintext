@@ -41,6 +41,9 @@ const LOGIN_SKEW_MS: u64 = 120_000;
 const SESSION_TTL: u64 = 30 * 86400;
 /// A manifest lists every item (~90 bytes each), so it gets more room than an item.
 const MAX_MANIFEST: usize = 16 * MAX_BLOB;
+/// The keyring pins every contact with their ML-KEM key (~1.7 KB each), so
+/// being in a few big vaults outgrows MAX_BLOB.
+const MAX_KEYRING: usize = 16 * MAX_BLOB;
 const MAX_MEMBERS: usize = 1000;
 /// Largest inbox response; the rest waits until these are deleted.
 const INBOX_BYTES: usize = 32 << 20;
@@ -206,7 +209,7 @@ fn app(db: Connection, cfg: Config) -> Router {
         .route("/v1/login", post(login).layer(limits))
         .route("/v1/logout", post(logout))
         .route("/v1/account", get(account).delete(delete_account))
-        .route("/v1/account/keyring", put(put_keyring.layer(big(BLOB_BODY))))
+        .route("/v1/account/keyring", put(put_keyring.layer(big(VAULT_BODY))))
         .route("/v1/account/password", post(change_password))
         .route("/v1/sessions", get(sessions))
         .route("/v1/sessions/{id}", axum::routing::delete(end_session))
@@ -380,7 +383,11 @@ fn db_err<E>(_: E) -> (StatusCode, &'static str) {
 }
 
 fn check_blob(b: &B64) -> R<()> {
-    if b.0.is_empty() || b.0.len() > MAX_BLOB {
+    check_size(b, MAX_BLOB)
+}
+
+fn check_size(b: &B64, max: usize) -> R<()> {
+    if b.0.is_empty() || b.0.len() > max {
         return Err((BAD, "blob size"));
     }
     Ok(())
@@ -444,8 +451,10 @@ fn sign_pk(db: &Connection, username: &str) -> R<Vec<u8>> {
 /// for the rest. Checked before anything is parsed.
 fn max_body(domain: &str) -> usize {
     match domain {
-        "identity" => 2 << 10,
-        "roster" => 512 << 10,
+        // An ML-KEM-768 key is 1184 bytes, 1580 in base64.
+        "identity" => 4 << 10,
+        // Up to 1000 members, each with an ML-KEM key.
+        "roster" => 2 << 20,
         "leave" => 256,
         "message" => MAX_BLOB / 3 * 4 + (4 << 10),
         "manifest" => MAX_MANIFEST / 3 * 4 + (4 << 10),
@@ -508,7 +517,12 @@ fn insert_account(tx: &Transaction, req: &SignupRequest, kind: Kind, owner: Opti
     ed25519_dalek::VerifyingKey::from_bytes(&auth).map_err(|_| (BAD, "auth key"))?;
     let id: Identity = parse(&req.identity)?;
     verify(&id.sign_pk.0, "identity", &req.identity.body.0, &req.identity.sig.0).map_err(|_| (BAD, "bad signature"))?;
-    if req.identity.signer != id.username || !valid_username(&id.username) || id.kind != kind || id.owner.as_deref() != owner {
+    if req.identity.signer != id.username
+        || !valid_username(&id.username)
+        || id.kind != kind
+        || id.owner.as_deref() != owner
+        || !plaintext_core::crypto::valid_kem_pk(&id.kem_pk.0)
+    {
         return Err((BAD, "bad identity"));
     }
     let (invite_id, proof) = req.invite.as_ref().map(|i| (i.id.0.to_vec(), i.proof.0.clone())).unzip();
@@ -659,7 +673,7 @@ async fn account(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Con
 }
 
 async fn put_keyring(State(db): State<Db>, h: HeaderMap, Json(req): Json<KeyringPut>) -> R<StatusCode> {
-    check_blob(&req.keyring)?;
+    check_size(&req.keyring, MAX_KEYRING)?;
     let db = lock(&db);
     let c = caller(&db, &h)?;
     let n = db
@@ -1036,7 +1050,7 @@ fn store_roster(tx: &Transaction, vault: &[u8], s: &Signed, r: &Roster) -> R<()>
                 .ok_or((BAD, "a member doesn't exist"))?,
         )
         .map_err(db_err)?)?;
-        if id.sign_pk != m.sign_pk || id.enc_pk != m.enc_pk {
+        if id.sign_pk != m.sign_pk || id.enc_pk != m.enc_pk || id.kem_pk != m.kem_pk {
             return Err((BAD, "a member's keys don't match their identity"));
         }
     }
@@ -1098,7 +1112,8 @@ fn store_keys(tx: &Transaction, vault: &[u8], keys: &[WrappedKey]) -> R<()> {
     )
     .map_err(db_err)?;
     for k in keys {
-        if k.key.0.is_empty() || k.key.0.len() > 1024 {
+        // A wrapped vault key is 1193 bytes (`crypto::seal_to`).
+        if k.key.0.is_empty() || k.key.0.len() > 1536 {
             return Err((BAD, "key size"));
         }
         let member: bool = tx

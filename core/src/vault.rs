@@ -102,7 +102,7 @@ fn key_check(vk: &Key, vault: &Hex, epoch: u64) -> B64 {
 }
 
 fn wrap(vk: &Key, vault: &Hex, epoch: u64, m: &Member) -> Result<WrappedKey, Error> {
-    Ok(WrappedKey { username: m.username.clone(), epoch, key: B64(seal_to(&m.enc_pk.0, &key_ad(vault, epoch, &m.username), &vk[..])?) })
+    Ok(WrappedKey { username: m.username.clone(), epoch, key: B64(seal_to(&m.enc_pk.0, &m.kem_pk.0, &key_ad(vault, epoch, &m.username), &vk[..])?) })
 }
 
 fn active(m: &Member, now: u64) -> bool {
@@ -340,7 +340,7 @@ impl Vault {
                 return Err(Error::Rollback);
             }
             for m in &r.members {
-                kr_changed |= keyring.pin(&m.username, &m.sign_pk, &m.enc_pk)?;
+                kr_changed |= keyring.pin(&m.username, &m.sign_pk, &m.enc_pk, &m.kem_pk)?;
             }
             owner_signed |= keyring.owner.as_deref() == Some(s.signer.as_str());
             if r.version == 0 {
@@ -374,7 +374,7 @@ impl Vault {
             (Some(k), Some(old)) if old.epoch == roster.epoch => k.clone(),
             _ => {
                 let wrapped = resp.key.as_ref().ok_or(Error::NotMember)?;
-                let raw = open_from(&me.enc, &key_ad(&self.id, roster.epoch, &me.username), &wrapped.0)?;
+                let raw = open_from(&me.enc, &me.kem, &key_ad(&self.id, roster.epoch, &me.username), &wrapped.0)?;
                 let vk: Key = Zeroizing::new(raw[..].try_into().map_err(|_| Error::Tampered)?);
                 if key_check(&vk, &self.id, roster.epoch) != roster.key_check {
                     return Err(Error::Tampered);
@@ -610,7 +610,7 @@ impl Vault {
             return Err(Error::OwnerExpiry);
         }
         let c = keyring.contacts.get(username).ok_or(Error::UnknownUser(username.into()))?;
-        let member = Member { username: username.into(), sign_pk: c.sign_pk.clone(), enc_pk: c.enc_pk.clone(), role, expires };
+        let member = Member { username: username.into(), sign_pk: c.sign_pk.clone(), enc_pk: c.enc_pk.clone(), kem_pk: c.kem_pk.clone(), role, expires };
         let mut r = self.next_roster(me, now)?;
         let old = r.members.iter().find(|m| m.username == username).map(|m| m.role);
         r.members.retain(|m| m.username != username);

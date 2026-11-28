@@ -152,7 +152,7 @@ fn new_account(d: &Derived, username: &str, kind: Kind, owner: Option<&Me>, invi
     // An agent starts out trusting its owner, and only its owner: the server
     // can't stand up a look-alike owner (or anyone else) for it to obey.
     if let Some(o) = owner {
-        keyring.pin(&o.username, &o.sign_pk(), &o.enc_pk())?;
+        keyring.pin(&o.username, &o.sign_pk(), &o.enc_pk(), &o.kem_pk())?;
         keyring.mark_verified(&o.username);
         keyring.owner = Some(o.username.clone());
     }
@@ -257,7 +257,7 @@ pub fn send(me: &Me, keyring: &Keyring, to: &str, content: &Content, expires: Op
     };
     let mut json = Zeroizing::new(serde_json::to_vec(&content).expect("serializable"));
     pad(&mut json);
-    let sealed = seal_to(&c.enc_pk.0, &message_ad(&id, &me.username, to), &json)?;
+    let sealed = seal_to(&c.enc_pk.0, &c.kem_pk.0, &message_ad(&id, &me.username, to), &json)?;
     Ok(me.sign_doc("message", &Message { id, to: to.into(), kind, expires, sealed: B64(sealed) }))
 }
 
@@ -272,7 +272,7 @@ pub fn receive(keyring: &Keyring, s: &Signed, now: u64) -> Result<(Message, Cont
         return Err(Error::Expired);
     }
     let me = keyring.me();
-    let raw = open_from(&me.enc, &message_ad(&m.id, &s.signer, &m.to), &m.sealed.0)?;
+    let raw = open_from(&me.enc, &me.kem, &message_ad(&m.id, &s.signer, &m.to), &m.sealed.0)?;
     let content = serde_json::from_slice(&raw).map_err(|_| Error::BadJson)?;
     Ok((m, content))
 }

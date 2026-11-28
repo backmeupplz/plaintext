@@ -831,7 +831,7 @@ impl<T: AsyncTransport> Session<T> {
             return Some(self.me().fingerprint());
         }
         let c = self.keyring.contacts.get(username)?;
-        Some(plaintext_core::crypto::fingerprint(username, &c.sign_pk.0, &c.enc_pk.0))
+        Some(plaintext_core::crypto::fingerprint(username, &c.sign_pk.0, &c.enc_pk.0, &c.kem_pk.0))
     }
 
     /// Everyone on the server for admins and on invite-only servers; on open
@@ -989,7 +989,7 @@ impl<T: Transport> Session<T> {
         }
         let u = self.lookup(username)?;
         let id = plaintext_core::identity::check_identity(&u.identity)?;
-        if plaintext_core::crypto::fingerprint(&id.username, &id.sign_pk.0, &id.enc_pk.0).replace(' ', "") != want {
+        if plaintext_core::crypto::fingerprint(&id.username, &id.sign_pk.0, &id.enc_pk.0, &id.kem_pk.0).replace(' ', "") != want {
             return Err(plaintext_core::Error::KeyChanged(username.into()).into());
         }
         let replaced = self.keyring.contacts.contains_key(username);

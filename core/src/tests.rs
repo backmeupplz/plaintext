@@ -2,6 +2,8 @@ use super::*;
 use crate::item::{Field, FileRef, Passkey, Section};
 use crate::vault::Vault;
 
+const KEM_PK_VECTOR: &str = "c12e9e39db6758fc2ba63a638785b04f8efe3d7df23ba09803b4e39ba2fbc707";
+const PQ_BLOB_VECTOR: &str = "88fb761c8914cb26d3129530cc8f9e1cf16dfe15b698db7dd94acea313cb4c70e425306be681f0fb3d4d67528fffa49819319877c6fe84423f80ef683a4c690154dacf4915741aa21942647d3e403816a6d9c088c6f1324600dc97e2b2a3c38ce1a1f2ba3f411a935a699b834e78099e26e0827fffc271293a15bbc2c4991010414320f45fa401af34040ceb0b515b21154e36cbf545f18aa5b774dcf65f2fc303d7f68c6c8e4240e444ce03113ea241b89fb28595f62df08a26b37e3c650f5d0243fd6c2fd81217f3313dc1c3f28a4ea83789fcc995045830de093a6b3f2f8a66a4213b02ea8b2c342ae282c26c33ceda92ab6ca0b401595d0cb0db4d77e5e1fc75e33b76bb08e533c7ec9b37bd3db1468463eb9a82d40342531fe159238835d9e0f1e2373aeb7eb313900ca02bd66906bdee3c7284a07f650baadba77f0aefe32895e0d73dfeb2d7f911fe2719b2c4221729fe072675bb7c01ef103ac582ae742542a5d5d6a3a90aff2419576bcdb23a90377dd264c436c7a73c355237f87d5b97682c8c041184ada8f378a08bea7aae5ec79b3921973863a1d37e6b639fc7e5eb27e807806af058ad8a8cfd3fba6c8b2ca5dcc0650bcc59520ed3b1c2d510e59251b0582320cc41c8bb5d104e076dc6238241ab716a09c29a26c4ae4a990a29d80f393a758b869cfa48f699bfa44c11374a15bde5040964e251b9269194ae208e62d63f4026857f1cb3744a5fd012ddd8e46bb5554937f64a5652a434d04e520f907cc0344246b4e9fd458686041ec2a11f245488c28581b0c372ff1055547ca1da394352669408950ca3f6fdcd2850cb954f66c9219f5fa7a54c33ad75569485eeb9f27d962626dd5db19ed451e7b9010ec112bdf4bad22e9212ef460ae1bd67aa7bd8e247c7c36decc324b757958ff04be04b1a2f4aaa9fb61bba5cd9c28961e98d76280dfa14e3138ede15bf63c08bdab367870aed732002d49d82a1f349dbe3d1c6f2219737953ac291a59f82b21b45e99cc4d129fc09c9cb44f1de2c010174d2bc81efda9f0457e3ee2a13df58b67c38e2b949ead70aa549f1a0bd8714cac4081973e70d324b94386b70edc206f3a7dadeff317267c45c9e5a4e20b8f1126228e9b8ad54f9b1a685b66179a412abf5ab1508dc305ecffd19ade2a87f568d8dbfd83a72281fbbed1cfae226353133f112c48653db237bcb9e537d0d646465ce1e35bd9ced140d54d8d9143b0e2f57f3642f7bc6a529873d01dff581e45c79d3f9c8eca63bec97697260d37b92caffcd01fdba546623c4f91feb092a2f1359d8889e056d5c4b114ce1b0b0d275fdc5ab806742acbb6b8894ce0bf0b2244c524c1efd850533825f1ebf21d93a7e1ade35c2959642345b55f1f1f774b69a2a6bb1841dd30f1f2f511ead24430a1e6586ac552520762a2f807df3fd13b88437ff6cfcc3cc724717d4727eefce4916209e6c1c533840540b89827f3ffa5e149bf9f75f1040dc771147e07b2c9f621ea19d15b91b1a954a01fd276d77895efea2ce3e8b5c9999be1ac59a23afe42367f1f49c3326c6de3b611dc571e2e7ad5d018110e22786fb3c15501470c9f272ca5beb9c6847affe345e3b7628670775c44bf76765a402b29ed7c717b932d7ddbeb35d";
 const BLOB_VECTOR: &str = "01030303030303030303030303030303030303030303030303f46a2a721b55a38803873c9683da27fbe1fc928015e0d59931";
 
 #[test]
@@ -75,11 +77,50 @@ fn blob_vector() {
 fn seal_to_roundtrip() {
     let kr = Keyring::new("alice");
     let me = kr.me();
-    let blob = seal_to(&me.enc_pk().0, b"ad", b"hi").unwrap();
-    assert_eq!(&open_from(&me.enc, b"ad", &blob).unwrap()[..], b"hi");
-    assert!(open_from(&me.enc, b"other", &blob).is_err());
-    // A low-order point instead of a real key is refused.
-    assert!(seal_to(&[0u8; 32], b"ad", b"hi").is_err());
+    let kem = me.kem_pk().0;
+    let blob = seal_to(&me.enc_pk().0, &kem, b"ad", b"hi").unwrap();
+    assert_eq!(blob.len(), 32 + 1088 + 43);
+    assert_eq!(&open_from(&me.enc, &me.kem, b"ad", &blob).unwrap()[..], b"hi");
+    assert!(open_from(&me.enc, &me.kem, b"other", &blob).is_err());
+    // Both keys are needed: the right X25519 key with another ML-KEM key (or
+    // the reverse) doesn't open it, so breaking one of the two isn't enough.
+    let other = Keyring::new("bob").me();
+    assert!(open_from(&me.enc, &other.kem, b"ad", &blob).is_err());
+    assert!(open_from(&other.enc, &me.kem, b"ad", &blob).is_err());
+    // A low-order point, or a malformed ML-KEM key, is refused.
+    assert!(seal_to(&[0u8; 32], &kem, b"ad", b"hi").is_err());
+    assert!(seal_to(&me.enc_pk().0, &kem[..100], b"ad", b"hi").is_err());
+    assert!(!valid_kem_pk(&[0xff; KEM_PK_LEN]));
+}
+
+/// The ML-KEM key comes from the keyring's own 64-byte seed. Pinned, since a
+/// change in derivation would lock every account out of its vault keys.
+#[test]
+fn kem_key_comes_from_its_seed() {
+    assert_eq!(hex::encode(sha256(&kem_pk(&kem_key(&[7u8; 64])))), KEM_PK_VECTOR);
+    assert_ne!(kem_pk(&kem_key(&[7u8; 64])), kem_pk(&kem_key(&[8u8; 64])));
+}
+
+/// The ML-KEM key is independent of the X25519 key: a quantum attacker who
+/// recovers the X25519 secret from its public key learns nothing about it.
+#[test]
+fn kem_key_is_independent_of_the_enc_key() {
+    let (a, b) = (Keyring::new("a"), Keyring::new("a"));
+    let mut mixed: serde_json::Value = serde_json::to_value(&a).unwrap();
+    mixed["kem_sk"] = serde_json::to_value(&b).unwrap()["kem_sk"].clone();
+    let mixed: Keyring = serde_json::from_value(mixed).unwrap();
+    assert_eq!(mixed.me().enc_pk(), a.me().enc_pk());
+    assert_eq!(mixed.me().kem_pk(), b.me().kem_pk());
+    assert_ne!(a.me().kem_pk(), b.me().kem_pk());
+}
+
+/// A blob sealed to the X25519 key from [7; 32] and the ML-KEM key from [7; 64] keeps opening: the format is fixed
+/// once a server stores one (combiner per X-Wing draft 11).
+#[test]
+fn sealed_blob_vector_opens() {
+    let sk = x25519_dalek::StaticSecret::from([7u8; 32]);
+    let blob = hex::decode(PQ_BLOB_VECTOR).unwrap();
+    assert_eq!(&open_from(&sk, &kem_key(&[7u8; 64]), b"vector", &blob).unwrap()[..], b"plaintext");
 }
 
 fn account_response(s: &Signup) -> AccountResponse {
@@ -203,7 +244,7 @@ fn sync_and_server_tampering() {
 
     // The server swaps in a vault key of its own, sealed to alice's real key.
     let mut subst = good.clone();
-    let fake = seal_to(&me.enc_pk().0, &[ad("vault-key", &[&v.id.0]), 0u64.to_be_bytes().to_vec(), b"alice".to_vec()].concat(), &[9u8; 32]).unwrap();
+    let fake = seal_to(&me.enc_pk().0, &me.kem_pk().0, &[ad("vault-key", &[&v.id.0]), 0u64.to_be_bytes().to_vec(), b"alice".to_vec()].concat(), &[9u8; 32]).unwrap();
     subst.key = Some(B64(fake));
     assert_eq!(fresh(&mut a, &subst), Err(Error::Tampered));
 
@@ -507,7 +548,7 @@ fn agent_and_fingerprint_vectors() {
     let d = derive_agent(&AgentKey(Zeroizing::new([5u8; 32])));
     assert_eq!(hex::encode(d.account_id), "272662a8c3c49ef130dfea9152628f6a");
     assert_eq!(hex::encode(d.auth.verifying_key().to_bytes()), "c4fad018f30f508ab8f9d287954471fb8c8fdf4b6a1b028bb6eb9072f8d10bfa");
-    assert_eq!(fingerprint("alice", &[1u8; 32], &[2u8; 32]), "K45K00 6D7D9J H3NF4F PN9AAK");
+    assert_eq!(fingerprint("alice", &[1u8; 32], &[2u8; 32], &[3u8; 1184]), "DZ7P16 RZF157 GMT5E7 4S6SN1");
 }
 
 #[test]
@@ -940,3 +981,15 @@ fn unicode_hosts_match_their_punycode() {
     assert!(on("http://１２７．０．０．１:8080", "http://127.0.0.1:8080/", true));
     assert_eq!(site::host("https://www.Bücher.de/x").as_deref(), Some("xn--bcher-kva.de"));
 }
+
+#[test]
+fn vault_keys_and_identities_carry_ml_kem() {
+    let me = Keyring::new("alice").me();
+    let (_, nv) = Vault::create(&me, "Personal").unwrap();
+    assert_eq!(nv.keys[0].key.0.len(), 32 + 1088 + 73);
+    // A self-signed identity whose ML-KEM key isn't one is refused.
+    let bad = me.sign_doc("identity", &Identity { username: "alice".into(), kind: Kind::Human, owner: None, sign_pk: me.sign_pk(), enc_pk: me.enc_pk(), kem_pk: B64(vec![0xff; KEM_PK_LEN]) });
+    assert_eq!(identity::check_identity(&bad).err(), Some(Error::BadSignature));
+    assert!(Keyring::new("bob").pin_identity(&bad).is_err());
+}
+
