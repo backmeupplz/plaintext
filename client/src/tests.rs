@@ -590,14 +590,39 @@ fn account_deletion() {
     let _ = std::fs::remove_file(&path);
 }
 
+/// A stand-in for Stripe's API: hands over each request's head (lowercased) and
+/// answers 200 for `sub_ok`, 500 for anything else.
+fn fake_stripe() -> (String, std::sync::mpsc::Receiver<String>) {
+    use std::io::{BufRead, Write};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        for mut conn in listener.incoming().flatten() {
+            let mut head = String::new();
+            let mut r = std::io::BufReader::new(&conn);
+            while r.read_line(&mut head).unwrap_or(0) > 2 && !head.ends_with("\r\n\r\n") {}
+            let head = head.to_lowercase();
+            let (status, body) = if head.contains("/sub_ok ") { ("200 OK", "{}") } else { ("500 Internal Server Error", r#"{"error":{"message":"down"}}"#) };
+            let _ = write!(conn, "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+            let _ = tx.send(head);
+        }
+    });
+    (url, rx)
+}
+
 /// Plans (DESIGN "Plans"): every account but the admin's starts on a trial, the
 /// admin sets plans, and a lapsed one makes its account read-only: reading and
 /// deleting still work, its agents can't add either, and a renewal lets the
-/// waiting change through. Stripe's signed events, in either order, renew it.
+/// waiting change through. Stripe's signed events, in either order, renew it,
+/// and deleting the account cancels its subscription.
 #[test]
 fn plans() {
     let secret = "whsec_test";
+    let (stripe_api, stripe_calls) = fake_stripe();
     let cfg = plaintext_server::Config {
+        stripe_key: Some("rk_test".into()),
+        stripe_api: Some(stripe_api),
         open_signup: true,
         trial: Some(3600),
         stripe_secret: Some(secret.into()),
@@ -678,7 +703,7 @@ fn plans() {
         .unwrap()
         .query_row("SELECT lower(hex(id)) FROM accounts WHERE username = 'bob'", [], |r| r.get(0))
         .unwrap();
-    let checkout = serde_json::json!({ "type": "checkout.session.completed", "data": { "object": { "mode": "subscription", "customer": "cus_1", "client_reference_id": id } } });
+    let checkout = serde_json::json!({ "type": "checkout.session.completed", "data": { "object": { "mode": "subscription", "customer": "cus_1", "client_reference_id": id, "subscription": "sub_1" } } });
     assert_eq!(send(checkout, now(), secret), 200);
     assert_eq!(plan(&bob).unwrap(), Plan { name: "personal".into(), quota: None, until: Some(end + 3 * 86400) });
     bob.put_item(&v, plaintext_core::new_item_id(), item("Paid", "p4id")).unwrap();
@@ -699,10 +724,10 @@ fn plans() {
         .unwrap()
         .query_row("SELECT lower(hex(id)) FROM accounts WHERE username = 'carol'", [], |r| r.get(0))
         .unwrap();
-    let other = serde_json::json!({ "type": "checkout.session.completed", "data": { "object": { "mode": "subscription", "customer": "cus_1", "client_reference_id": carol_id } } });
+    let other = serde_json::json!({ "type": "checkout.session.completed", "data": { "object": { "mode": "subscription", "customer": "cus_1", "client_reference_id": carol_id, "subscription": "sub_x" } } });
     assert_eq!(send(other, now(), secret), 200);
     assert_eq!(plan(&carol).unwrap().name, "trial");
-    assert_eq!(count(&path, &format!("SELECT COUNT(*) FROM billing WHERE customer = 'cus_1' AND lower(hex(account_id)) = '{id}'")), 1);
+    assert_eq!(count(&path, &format!("SELECT COUNT(*) FROM billing WHERE customer = 'cus_1' AND lower(hex(account_id)) = '{id}' AND subscription = 'sub_1'")), 1);
     // A lapsed member still takes on a vault its creator leaves, read-only.
     let shared = plaintext_core::new_item_id();
     bob.put_item(&fam, shared, item("Kept", "k3pt")).unwrap();
@@ -734,9 +759,9 @@ fn plans() {
         .unwrap();
     assert_eq!(payer, "carol");
 
-    // Deleting an account unties its Stripe customer and drops its plan; the
-    // subscription is the operator's to cancel (logged), and a renewal reaches nobody.
-    let checkout = serde_json::json!({ "type": "checkout.session.completed", "data": { "object": { "mode": "subscription", "customer": "cus_2", "client_reference_id": carol_id } } });
+    // Deleting an account unties its Stripe customer, drops its plan and cancels its
+    // subscription; a renewal (had that failed) reaches nobody.
+    let checkout = serde_json::json!({ "type": "checkout.session.completed", "data": { "object": { "mode": "subscription", "customer": "cus_2", "client_reference_id": carol_id, "subscription": "sub_ok" } } });
     assert_eq!(send(checkout, now(), secret), 200);
     assert_eq!(send(paid("cus_2", 500, vec![line("price_new", end)]), now(), secret), 200);
     assert_eq!(plan(&carol).unwrap().name, "personal");
@@ -745,8 +770,27 @@ fn plans() {
     let before = plans();
     assert_eq!(count(&path, &format!("SELECT COUNT(*) FROM plans WHERE lower(hex(account_id)) = '{carol_id}'")), 0);
     assert_eq!(count(&path, "SELECT COUNT(*) FROM billing WHERE customer = 'cus_2' AND account_id IS NULL AND until = 0"), 1);
+    let call = stripe_calls.recv_timeout(std::time::Duration::from_secs(5)).unwrap();
+    assert!(call.starts_with("delete /v1/subscriptions/sub_ok http/1.1\r\n") && call.contains("\r\nauthorization: bearer rk_test\r\n"), "{call}");
     assert_eq!(send(paid("cus_2", 500, vec![line("price_new", end + 86400)]), now(), secret), 200);
     assert_eq!(plans(), before);
+    // Stripe failing doesn't stop the deletion (the operator cancels it, logged).
+    let (dsk, mut dave) = join(Http::new(&url), "dave", "dave pw", None, "t");
+    let dave_id: String = plaintext_server::open_db(path.to_str().unwrap())
+        .unwrap()
+        .query_row("SELECT lower(hex(id)) FROM accounts WHERE username = 'dave'", [], |r| r.get(0))
+        .unwrap();
+    // carol's customer, tied anew without a subscription, doesn't keep the cancelled one.
+    let checkout = serde_json::json!({ "type": "checkout.session.completed", "data": { "object": { "mode": "subscription", "customer": "cus_2", "client_reference_id": dave_id } } });
+    assert_eq!(send(checkout, now(), secret), 200);
+    assert_eq!(count(&path, "SELECT COUNT(*) FROM billing WHERE customer = 'cus_2' AND account_id IS NOT NULL AND subscription IS NULL"), 1);
+    let checkout = serde_json::json!({ "type": "checkout.session.completed", "data": { "object": { "mode": "subscription", "customer": "cus_3", "client_reference_id": dave_id, "subscription": "sub_down" } } });
+    assert_eq!(send(checkout, now(), secret), 200);
+    dave.delete_account(&derive("dave pw", &dsk)).unwrap();
+    assert!(stripe_calls.recv_timeout(std::time::Duration::from_secs(5)).unwrap().starts_with("delete /v1/subscriptions/sub_down "));
+    // Just that one: cus_2 has no subscription now (logged), so it isn't called, nor the cancelled sub_ok again.
+    assert!(stripe_calls.recv_timeout(std::time::Duration::from_millis(300)).is_err());
+    assert_eq!(count(&path, "SELECT COUNT(*) FROM accounts WHERE username = 'dave'"), 0);
     let _ = std::fs::remove_file(&path);
 }
 

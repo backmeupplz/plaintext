@@ -163,6 +163,10 @@ pub fn open_db(path: &str) -> rusqlite::Result<Connection> {
     if !has_col(&c, "rosters", "counted")? {
         c.execute_batch("ALTER TABLE rosters ADD COLUMN counted INTEGER NOT NULL DEFAULT 0;")?;
     }
+    // The subscription a Stripe customer's checkout started, to cancel when its account is deleted.
+    if !has_col(&c, "billing", "subscription")? {
+        c.execute_batch("ALTER TABLE billing ADD COLUMN subscription TEXT;")?;
+    }
     // Plans of accounts deleted before deletion dropped them (foreign keys aren't enforced).
     c.execute("DELETE FROM plans WHERE account_id NOT IN (SELECT id FROM accounts)", [])?;
     // A disabled person's agents are disabled with them (databases from before that rule).
@@ -253,6 +257,11 @@ pub struct Config {
     pub stripe_secret: Option<String>,
     /// The Stripe price ids a plan is sold under: only invoice lines for these extend one.
     pub stripe_prices: Vec<String>,
+    /// A Stripe API key that may cancel subscriptions (a restricted key with
+    /// Subscriptions: write): deleting an account cancels its subscription with it.
+    pub stripe_key: Option<String>,
+    /// Where Stripe's API is. `None`: `https://api.stripe.com` (tests run their own).
+    pub stripe_api: Option<String>,
 }
 
 /// Whether any comma-separated `PLAINTEXT_URL` entry is an `https://` address
@@ -1350,6 +1359,7 @@ fn held_to(tx: &Transaction, vault: &[u8], username: &str) -> R<bool> {
 /// devices replace the key (`gone` in the vault response). Refused while they
 /// are the only owner of a vault others use, the creator (while an owner) of one
 /// nobody else has room for (`hand_off`), or the admin of a server others use.
+/// Its Stripe subscription is cancelled (`cancel_subscription`).
 async fn delete_account(
     State(db): State<Db>,
     axum::Extension(cfg): axum::Extension<Config>,
@@ -1357,64 +1367,97 @@ async fn delete_account(
     Json(req): Json<AccountDelete>,
 ) -> R<StatusCode> {
     let hosts = own_hosts(&cfg, &h)?;
-    let mut db = lock(&db);
-    let c = caller(&db, &h)?;
-    let auth: Vec<u8> = db.query_row("SELECT auth_key FROM accounts WHERE id = ?", [&c.id], |r| r.get(0)).map_err(db_err)?;
-    let id: [u8; 16] = c.id.as_slice().try_into().map_err(db_err)?;
-    let key = ed25519_dalek::VerifyingKey::from_bytes(&auth.try_into().map_err(db_err)?).map_err(db_err)?;
-    let sig = ed25519_dalek::Signature::from_slice(&req.sig.0).map_err(|_| (BAD, "bad signature"))?;
-    if req.ts.abs_diff(now_ms()) > LOGIN_SKEW_MS || !hosts.iter().any(|host| key.verify_strict(&account_delete_message(&id, req.ts, host), &sig).is_ok()) {
-        return Err((StatusCode::UNAUTHORIZED, "re-enter your password"));
-    }
-    let tx = db.transaction().map_err(db_err)?;
-    key_let_in(&tx, &c)?;
-    let others = format!("SELECT COUNT(*) FROM accounts WHERE NOT {}", in_set("username"));
-    if c.admin && tx.query_row(&format!("{others} AND admin = 0"), [&c.username], |r| r.get::<_, i64>(0)).map_err(db_err)? > 0
-        && tx.query_row(&format!("{others} AND admin = 1"), [&c.username], |r| r.get::<_, i64>(0)).map_err(db_err)? == 0
-    {
-        return Err((StatusCode::CONFLICT, "you're this server's admin, and others still use it"));
-    }
-    let vaults: Vec<Vec<u8>> = tx
-        .prepare(&format!("SELECT DISTINCT vault_id FROM members WHERE {}", in_set("username")))
-        .map_err(db_err)?
-        .query_map([&c.username], |r| r.get(0))
-        .map_err(db_err)?
-        .collect::<Result<_, _>>()
-        .map_err(db_err)?;
-    // The vaults they're held to go first, so ones they were only handed don't take
-    // the room those need and get the deletion refused.
-    let give_up = |v: &[u8]| req.delete.iter().any(|d| d.0[..] == *v);
-    let mut vaults = vaults.into_iter().map(|v| Ok((give_up(&v) || !held_to(&tx, &v, &c.username)?, v))).collect::<R<Vec<_>>>()?;
-    vaults.sort();
-    for (_, v) in vaults {
-        leave_vault(&tx, &cfg, &v, &c.username, "account deleted", true, give_up(&v))?;
-    }
-    // Including keys from vaults they were removed from earlier.
-    tx.execute(&format!("DELETE FROM vault_keys WHERE {}", in_set("username")), [&c.username]).map_err(db_err)?;
-    hand_off(&tx, &cfg, &c.username, None, false)?;
-    // Messages they sent stay with the recipients, but no longer count against the username.
-    tx.execute(&format!("UPDATE messages SET sender = NULL WHERE {}", in_set("sender")), [&c.username]).map_err(db_err)?;
-    for (table, col) in [("messages", "to_user"), ("links", "creator"), ("invites", "created_by")] {
-        tx.execute(&format!("DELETE FROM {table} WHERE {}", in_set(col)), [&c.username]).map_err(db_err)?;
-    }
-    tx.execute(&format!("DELETE FROM sessions WHERE account_id IN (SELECT id FROM accounts WHERE {})", in_set("username")), [&c.username])
-        .map_err(db_err)?;
-    // Its plan goes, and its Stripe customer pays for nothing any more. The server
-    // has no Stripe API key to cancel the subscription, so the operator does.
-    tx.execute("DELETE FROM plans WHERE account_id = ?", [&c.id]).map_err(db_err)?;
-    let customers: Vec<String> = tx
-        .prepare("UPDATE billing SET account_id = NULL, until = 0 WHERE account_id = ? RETURNING customer")
-        .map_err(db_err)?
-        .query_map([&c.id], |r| r.get(0))
-        .map_err(db_err)?
-        .collect::<Result<_, _>>()
-        .map_err(db_err)?;
-    tx.execute("DELETE FROM accounts WHERE owner = ?1 OR username = ?1", [&c.username]).map_err(db_err)?;
-    tx.commit().map_err(db_err)?;
-    for customer in customers {
-        eprintln!("stripe: customer {customer}'s account was deleted: cancel its subscription in Stripe");
-    }
+    // The connection is let go before Stripe is called.
+    let customers = {
+        let mut db = lock(&db);
+        let c = caller(&db, &h)?;
+        let auth: Vec<u8> = db.query_row("SELECT auth_key FROM accounts WHERE id = ?", [&c.id], |r| r.get(0)).map_err(db_err)?;
+        let id: [u8; 16] = c.id.as_slice().try_into().map_err(db_err)?;
+        let key = ed25519_dalek::VerifyingKey::from_bytes(&auth.try_into().map_err(db_err)?).map_err(db_err)?;
+        let sig = ed25519_dalek::Signature::from_slice(&req.sig.0).map_err(|_| (BAD, "bad signature"))?;
+        if req.ts.abs_diff(now_ms()) > LOGIN_SKEW_MS || !hosts.iter().any(|host| key.verify_strict(&account_delete_message(&id, req.ts, host), &sig).is_ok()) {
+            return Err((StatusCode::UNAUTHORIZED, "re-enter your password"));
+        }
+        let tx = db.transaction().map_err(db_err)?;
+        key_let_in(&tx, &c)?;
+        let others = format!("SELECT COUNT(*) FROM accounts WHERE NOT {}", in_set("username"));
+        if c.admin && tx.query_row(&format!("{others} AND admin = 0"), [&c.username], |r| r.get::<_, i64>(0)).map_err(db_err)? > 0
+            && tx.query_row(&format!("{others} AND admin = 1"), [&c.username], |r| r.get::<_, i64>(0)).map_err(db_err)? == 0
+        {
+            return Err((StatusCode::CONFLICT, "you're this server's admin, and others still use it"));
+        }
+        let vaults: Vec<Vec<u8>> = tx
+            .prepare(&format!("SELECT DISTINCT vault_id FROM members WHERE {}", in_set("username")))
+            .map_err(db_err)?
+            .query_map([&c.username], |r| r.get(0))
+            .map_err(db_err)?
+            .collect::<Result<_, _>>()
+            .map_err(db_err)?;
+        // The vaults they're held to go first, so ones they were only handed don't take
+        // the room those need and get the deletion refused.
+        let give_up = |v: &[u8]| req.delete.iter().any(|d| d.0[..] == *v);
+        let mut vaults = vaults.into_iter().map(|v| Ok((give_up(&v) || !held_to(&tx, &v, &c.username)?, v))).collect::<R<Vec<_>>>()?;
+        vaults.sort();
+        for (_, v) in vaults {
+            leave_vault(&tx, &cfg, &v, &c.username, "account deleted", true, give_up(&v))?;
+        }
+        // Including keys from vaults they were removed from earlier.
+        tx.execute(&format!("DELETE FROM vault_keys WHERE {}", in_set("username")), [&c.username]).map_err(db_err)?;
+        hand_off(&tx, &cfg, &c.username, None, false)?;
+        // Messages they sent stay with the recipients, but no longer count against the username.
+        tx.execute(&format!("UPDATE messages SET sender = NULL WHERE {}", in_set("sender")), [&c.username]).map_err(db_err)?;
+        for (table, col) in [("messages", "to_user"), ("links", "creator"), ("invites", "created_by")] {
+            tx.execute(&format!("DELETE FROM {table} WHERE {}", in_set(col)), [&c.username]).map_err(db_err)?;
+        }
+        tx.execute(&format!("DELETE FROM sessions WHERE account_id IN (SELECT id FROM accounts WHERE {})", in_set("username")), [&c.username])
+            .map_err(db_err)?;
+        // Its plan goes, and its Stripe customer pays for nothing any more: its
+        // subscription is cancelled once this is committed.
+        tx.execute("DELETE FROM plans WHERE account_id = ?", [&c.id]).map_err(db_err)?;
+        let customers: Vec<(String, Option<String>)> = tx
+            .prepare("UPDATE billing SET account_id = NULL, until = 0 WHERE account_id = ? RETURNING customer, subscription")
+            .map_err(db_err)?
+            .query_map([&c.id], |r| Ok((r.get(0)?, r.get(1)?)))
+            .map_err(db_err)?
+            .collect::<Result<_, _>>()
+            .map_err(db_err)?;
+        tx.execute("DELETE FROM accounts WHERE owner = ?1 OR username = ?1", [&c.username]).map_err(db_err)?;
+        tx.commit().map_err(db_err)?;
+        customers
+    };
+    // On a blocking thread of its own, so it finishes (or logs) even if the app hangs up.
+    let _ = tokio::task::spawn_blocking(move || cancel_subscriptions(&cfg, customers)).await;
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// Cancels the Stripe subscriptions of customers whose account was deleted, with
+/// `stripe_key`. What it can't (no key, no subscription id, Stripe failed) is
+/// logged for the operator; the deletion stands either way.
+// ponytail: one subscription per customer (its latest checkout's); renewals of
+// another one are logged as paying for no account.
+fn cancel_subscriptions(cfg: &Config, customers: Vec<(String, Option<String>)>) {
+    // Well inside the apps' own wait for the deletion's answer.
+    let web: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(std::time::Duration::from_secs(10))).http_status_as_error(false).build().into();
+    for (customer, sub) in customers {
+        let (Some(key), Some(sub)) = (&cfg.stripe_key, sub) else {
+            eprintln!("stripe: customer {customer}'s account was deleted: cancel its subscription in Stripe");
+            continue;
+        };
+        let url = format!("{}/v1/subscriptions/{sub}", cfg.stripe_api.as_deref().unwrap_or("https://api.stripe.com"));
+        let why = match web.delete(&url).header("authorization", format!("Bearer {key}")).call() {
+            Ok(r) if r.status().is_success() => {
+                eprintln!("stripe: cancelled subscription {sub} of customer {customer}, whose account was deleted");
+                continue;
+            }
+            Ok(mut r) => {
+                let body = r.body_mut().read_to_string().unwrap_or_default();
+                let msg = serde_json::from_str::<serde_json::Value>(&body).ok().and_then(|v| v["error"]["message"].as_str().map(str::to_owned));
+                format!("Stripe answered {}: {}", r.status().as_u16(), msg.unwrap_or_default())
+            }
+            Err(e) => e.to_string(),
+        };
+        eprintln!("stripe: couldn't cancel subscription {sub} of customer {customer}, whose account was deleted ({why}): cancel it in Stripe");
+    }
 }
 
 async fn sessions(State(db): State<Db>, h: HeaderMap) -> R<Json<Vec<DeviceSession>>> {
@@ -1591,11 +1634,16 @@ async fn stripe(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Conf
     match kind {
         "checkout.session.completed" => {
             let Some(account) = o["client_reference_id"].as_str().and_then(|s| hex::decode(s).ok()) else { return unused("no client_reference_id") };
+            // Its subscription, to cancel if the account is deleted: kept only for the account it's tied to.
+            let sub = o["subscription"].as_str().filter(|s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_'));
             let bound: Option<Vec<u8>> = db
                 .query_row(
-                    "INSERT INTO billing(customer, account_id) SELECT ?1, id FROM accounts WHERE id = ?2 AND kind = 'human'
-                     ON CONFLICT(customer) DO UPDATE SET account_id = COALESCE(account_id, excluded.account_id) RETURNING account_id",
-                    params![customer, account],
+                    "INSERT INTO billing(customer, account_id, subscription) SELECT ?1, id, ?3 FROM accounts WHERE id = ?2 AND kind = 'human'
+                     ON CONFLICT(customer) DO UPDATE SET account_id = COALESCE(account_id, excluded.account_id),
+                       subscription = CASE WHEN account_id IS NULL THEN excluded.subscription
+                         WHEN account_id = excluded.account_id THEN COALESCE(excluded.subscription, subscription) ELSE subscription END
+                     RETURNING account_id",
+                    params![customer, account, sub],
                     |r| r.get(0),
                 )
                 .optional()
@@ -1621,7 +1669,7 @@ async fn stripe(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Conf
             // Money that pays for none of the plan's prices: worth a look when the customer
             // is tied to an account (a price missing from PLAINTEXT_STRIPE_PRICES), or when
             // the plan's line may be past the first 10, which is all the event carries.
-            // ponytail: no API key to page through the rest of the lines.
+            // ponytail: the server doesn't page through the rest of the lines.
             let more = o["lines"]["has_more"].as_bool() == Some(true);
             if end.is_none() && total > 0 {
                 let bound = db
@@ -2735,7 +2783,7 @@ mod tests {
     }
 
     /// A database from before `vaults.creator`, `sessions.expires`, `messages.sender`,
-    /// `manifests.sealed` and `rosters.counted` gets them; its manifests and rosters
+    /// `manifests.sealed`, `rosters.counted` and `billing.subscription` gets them; its manifests and rosters
     /// count only while they're the latest. The creator is filled from roster
     /// v0's signer while they're still a current member (else an enabled owner), and opening it again changes nothing.
     #[test]
@@ -2780,6 +2828,7 @@ mod tests {
                 .unwrap();
             assert_eq!(old, 2);
             assert_eq!(super::usage(&db, Some("alice")).unwrap(), rosters + 10, "the latest roster and manifest only");
+            assert!(super::has_col(&db, "billing", "subscription").unwrap());
         }
         let _ = std::fs::remove_file(&path);
     }
