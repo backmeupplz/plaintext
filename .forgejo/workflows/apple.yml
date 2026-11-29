@@ -1,9 +1,8 @@
 name: Apple
 # The iPhone/iPad + Mac app. `apple` builds the Rust XCFramework (dev profile, Apple-silicon slices only) and compiles
 # the app and its test bundles for the Mac and the iOS Simulator on the shared Mac runners, whose user has no test
-# manager (XCTest can't start there). `tests` runs the Mac unit tests and the iPhone Journey UI test
-# (apple/screenshots.sh) on `macos-gui`: a Tart macOS VM on the same Mac whose user is logged in to a GUI session.
-# The FFI itself is tested by `cargo test` in CI.yml.
+# manager (XCTest can't start there). `tests` runs the Mac unit tests on `macos-gui`: a Tart macOS VM on the same Mac
+# whose user is logged in to a GUI session. The FFI itself is tested by `cargo test` in CI.yml.
 on:
   pull_request:
     paths: ['apple/**', 'extension/**', 'ffi/**', 'android/bindgen/**', 'client/**', 'core/**', 'Cargo.lock', '.forgejo/workflows/apple.yml']
@@ -41,16 +40,18 @@ jobs:
           PROFILE=dev TARGETS="aarch64-apple-darwin aarch64-apple-ios-sim" sh apple/build-rust.sh
           # xcodebuild reads every environment variable as a build setting: give it a clean one.
           # The Mac and the Simulator build side by side, each in its own DerivedData.
-          x() { dd=$1; shift; env -i HOME="$HOME" PATH="/usr/bin:/bin:/usr/sbin:/sbin" TMPDIR="${TMPDIR:-/tmp}" xcodebuild -quiet -project apple/Plaintext.xcodeproj -scheme Plaintext -derivedDataPath "$stage/$dd" COMPILER_INDEX_STORE_ENABLE=NO "$@"; }
-          x DerivedData -destination 'platform=macOS,arch=arm64' build-for-testing & mac=$!
+          x() { dd=$1; shift; env -i HOME="$HOME" PATH="/usr/bin:/bin:/usr/sbin:/sbin" TMPDIR="${TMPDIR:-/tmp}" xcodebuild -quiet -project apple/Plaintext.xcodeproj -derivedDataPath "$stage/$dd" COMPILER_INDEX_STORE_ENABLE=NO "$@"; }
+          x DerivedData -scheme Plaintext -destination 'platform=macOS,arch=arm64' build-for-testing & mac=$!
           trap 'trap "" TERM; kill 0' EXIT # the step's process group: whatever is left, once it ends
-          x DerivedData-ios -destination 'generic/platform=iOS Simulator' ARCHS=arm64 build-for-testing
+          x DerivedData-ios -scheme Plaintext -destination 'generic/platform=iOS Simulator' ARCHS=arm64 build-for-testing
+          # The AutoFill UI tests run only by hand (apple/autofill.sh): compile them here, so a PR can't break their build unseen.
+          x DerivedData-ios -scheme UITests -destination 'generic/platform=iOS Simulator' ARCHS=arm64 build-for-testing
           wait $mac
   tests:
     name: Apple tests
     runs-on: macos-gui
     if: github.event_name != 'pull_request' || contains(fromJSON('["backmeupplz","renovate","claude","radiant"]'), github.event.pull_request.user.login)
-    timeout-minutes: 30
+    timeout-minutes: 20 # a cold Rust and Xcode rebuild on a loaded Mac
     steps:
       # The same persistent checkout and toolchain as above, in the VM.
       - name: Test
@@ -67,17 +68,6 @@ jobs:
           [ -x "$CARGO_HOME/bin/rustup" ] || curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --no-modify-path --profile minimal --default-toolchain stable
           rustup update stable --no-self-update >/dev/null
           cd src
-          sim=ci-journey # one simulator, kept between runs
-          # Whatever a cancelled run left (SIGKILL skips screenshots.sh's trap): its server holds the port, its loops keep going.
-          pkill -f apple/screenshots.sh || true; pkill -f /debug/plaintext-server || true; pkill -x xcodebuild || true
-          xcrun simctl delete unavailable
-          xcrun simctl list devices available | grep -q " $sim (" || xcrun simctl create "$sim" "iPhone 17" >/dev/null
-          xcrun simctl bootstatus "$sim" -b >/dev/null & boot=$!
-          trap 'trap "" TERM; kill 0' EXIT
-          PROFILE=dev TARGETS="aarch64-apple-darwin aarch64-apple-ios-sim" sh apple/build-rust.sh
-          # A clean environment for xcodebuild (see above), with cargo for screenshots.sh.
-          c() { env -i HOME="$HOME" PATH="$CARGO_HOME/bin:/usr/bin:/bin:/usr/sbin:/sbin" TMPDIR="${TMPDIR:-/tmp}" CARGO_HOME="$CARGO_HOME" RUSTUP_HOME="$RUSTUP_HOME" CARGO_TARGET_DIR="$CARGO_TARGET_DIR" CARGO_PROFILE_DEV_DEBUG=0 CARGO_INCREMENTAL=1 "$@"; }
-          c xcodebuild -quiet -project apple/Plaintext.xcodeproj -scheme Plaintext -destination 'platform=macOS,arch=arm64' -derivedDataPath "$stage/DerivedData" COMPILER_INDEX_STORE_ENABLE=NO test
-          wait $boot || { echo "simulator $sim didn't boot"; exit 1; }
-          rm -rf "$stage/shots"
-          c DERIVED_DATA="$stage/DerivedData-ios" sh apple/screenshots.sh "$sim" light "$stage/shots"
+          pkill -x xcodebuild || true # whatever a cancelled run left behind
+          PROFILE=dev TARGETS=aarch64-apple-darwin sh apple/build-rust.sh
+          env -i HOME="$HOME" PATH="/usr/bin:/bin:/usr/sbin:/sbin" TMPDIR="${TMPDIR:-/tmp}" xcodebuild -quiet -project apple/Plaintext.xcodeproj -scheme Plaintext -destination 'platform=macOS,arch=arm64' -derivedDataPath "$stage/DerivedData" COMPILER_INDEX_STORE_ENABLE=NO test

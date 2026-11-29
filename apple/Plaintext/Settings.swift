@@ -527,13 +527,7 @@ struct ImportView: View {
                     if let exchange {
                         Button("Import") { receive(exchange) }.disabled(busy || account.isEmpty)
                     } else {
-                        Button("Choose file…") {
-                            #if DEBUG
-                            // UI tests can't drive the system file picker: they name the file instead.
-                            if let p = ProcessInfo.processInfo.environment["PT_IMPORT_FILE"] { return load(URL(fileURLWithPath: p)) }
-                            #endif
-                            picking = true
-                        }
+                        Button("Choose file…") { picking = true }
                         .disabled(busy || account.isEmpty)
                     }
                 }

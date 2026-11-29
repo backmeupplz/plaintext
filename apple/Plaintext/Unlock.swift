@@ -109,9 +109,9 @@ struct UnlockView: View {
         .background(Palette.bg.ignoresSafeArea())
         .task {
             accountId = model.lockedAccounts.first?.id ?? ""
-            #if DEBUG
-            // UI tests photograph this screen before asking.
-            if ProcessInfo.processInfo.environment["PT_IMPORT_FILE"] != nil || ProcessInfo.processInfo.environment["PT_SHOTS"] != nil { return }
+            #if DEBUG && os(macOS)
+            // The Mac screenshots (ShotDriver) photograph this screen before asking.
+            if ProcessInfo.processInfo.environment["PT_SHOTS"] != nil { return }
             #endif
             if canBiometric { await model.unlockWithBiometrics() } else { focused = true }
         }

@@ -98,7 +98,7 @@ tests=-only-testing:PlaintextUITests/AutoFillTests/testFillsALoginInSafari
 # A name means the newest runtime's simulator: pass an id for an older one.
 dest=name; echo "$sim" | grep -Eq '^[0-9A-F-]{36}$' && dest=id
 TEST_RUNNER_PT_SERVER=$url TEST_RUNNER_PT_SECRET_KEY=$sk TEST_RUNNER_PT_PASSWORD=$pw TEST_RUNNER_PT_SITE=http://localhost:7985/ \
-  xcodebuild -quiet -project apple/Plaintext.xcodeproj -scheme Journey -destination "platform=iOS Simulator,$dest=$sim" \
+  xcodebuild -quiet -project apple/Plaintext.xcodeproj -scheme UITests -destination "platform=iOS Simulator,$dest=$sim" \
   -derivedDataPath "${DERIVED_DATA:-apple/build}" -resultBundlePath "$tmp/result.xcresult" $tests test || status=$?
 mkdir -p "$out"
 xcrun xcresulttool export attachments --path "$tmp/result.xcresult" --output-path "$out" >/dev/null || true

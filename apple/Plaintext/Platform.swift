@@ -268,10 +268,6 @@ enum AppBadge {
     #if os(iOS)
     /// Whether the icon may show a badge (asked only with something to count).
     static func ask(_ n: Int) async -> Bool {
-        #if DEBUG
-        // UI tests can't answer the system prompt.
-        if ProcessInfo.processInfo.environment["PT_IMPORT_FILE"] != nil { return false }
-        #endif
         guard n > 0 else { return false }
         return (try? await UNUserNotificationCenter.current().requestAuthorization(options: .badge)) == true
     }

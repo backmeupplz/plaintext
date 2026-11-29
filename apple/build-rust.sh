@@ -3,7 +3,7 @@
 # the ffi crate, and the Swift bindings in apple/Generated. Run it before opening
 # the Xcode project, and again after changing anything in Rust.
 # PROFILE=dev builds faster unoptimized libraries for local iteration, and
-# TARGETS narrows the slices (CI: "aarch64-apple-ios-sim aarch64-apple-darwin").
+# TARGETS narrows the slices (CI: "aarch64-apple-darwin aarch64-apple-ios-sim", or just one).
 set -eu
 cd "$(dirname "$0")/.."
 profile="${PROFILE:-release}"
