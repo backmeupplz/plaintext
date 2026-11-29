@@ -3,7 +3,7 @@
 //! device's sealed state in a folder, and hands the app plain records. Crypto,
 //! sync and sharing rules stay in Rust; the apps only draw screens.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, RwLock};
 
 use plaintext_client::plaintext_core::api::{Hex, Identity, Kind, Role as CoreRole};
@@ -1035,6 +1035,16 @@ fn put_new(s: &mut S, vid: &Hex, iid: Hex, it: Item) -> Res<()> {
     })
 }
 
+/// What seals the records of moves still to finish (`move_item`).
+fn move_ad(a: &Account) -> Vec<u8> {
+    core::crypto::ad("pending-move", &[&a.id])
+}
+
+/// What a move's record keeps of the original, to tell whether it changed since.
+fn item_hash(it: &Item) -> String {
+    hex::encode(core::crypto::sha256(&serde_json::to_vec(it).unwrap_or_default()))
+}
+
 fn get_item(s: &S, vid: &Hex, iid: &Hex) -> Res<Item> {
     s.vaults.get(vid).and_then(|v| v.get(iid)).cloned().ok_or_else(|| not_found("that item"))
 }
@@ -1156,14 +1166,15 @@ impl PlaintextApp {
     pub fn resume(&self, server: String, unlock: UnlockData) -> Res<AccountInfo> {
         let server = normalize_server(&server)?;
         let account = account_of(&unlock)?;
-        let s = match Session::resume(Http::new(&server), unlock.token.clone(), account) {
+        let (s, online) = match Session::resume(Http::new(&server), unlock.token.clone(), account) {
             Ok(mut s) => {
                 let loaded = s.load_local(&self.dir_for(&s.account));
                 let synced = s.sync();
                 local_warning(&mut s, loaded);
                 match synced {
                     // Out of storage (507) isn't down: it opens with a warning, below.
-                    Ok(()) | Err(ClientError::Network(_) | ClientError::Server(500..=506 | 508.., _)) => s,
+                    Ok(()) => (s, true),
+                    Err(ClientError::Network(_) | ClientError::Server(500..=506 | 508.., _)) => (s, false),
                     // Signed out: stays locked until the password signs in again.
                     Err(ClientError::Server(401, _)) => return Err(PlaintextError::SignedOut),
                     // Anything else (a rollback, a changed key) opens with a warning.
@@ -1177,11 +1188,16 @@ impl PlaintextApp {
             Err(ClientError::Network(_) | ClientError::Server(500.., _)) => {
                 let account = account_of(&unlock)?;
                 let dir = self.dir_for(&account);
-                Session::offline(Http::new(&server), unlock.token, account, &dir)?
+                (Session::offline(Http::new(&server), unlock.token, account, &dir)?, false)
             }
             Err(e) => return Err(e.into()),
         };
-        self.start(s, server)
+        let info = self.start(s, server)?;
+        // Offline, an unlock doesn't wait on the server: the next sync finishes them.
+        if online {
+            self.finish_moves(&info.id);
+        }
+        Ok(info)
     }
 
     /// Forget every unlocked session. With `end_sessions` (nothing in the
@@ -1266,8 +1282,11 @@ impl PlaintextApp {
     }
 
     /// Pull, verify, merge and push every vault of one account.
+    /// Then finishes the moves a lock cut short (`finish_moves`).
     pub fn sync(&self, account: String) -> Res<()> {
-        self.with(&account, |s| Ok(s.sync()?))
+        self.with(&account, |s| Ok(s.sync()?))?;
+        self.finish_moves(&account);
+        Ok(())
     }
 
     pub fn change_password(&self, account: String, secret_key: String, old_password: String, new_password: String) -> Res<()> {
@@ -1425,10 +1444,13 @@ impl PlaintextApp {
     }
 
     /// Move to another vault, also one of another account (attachments are
-    /// re-encrypted for it). Returns the new id.
+    /// re-encrypted for it). Returns the new id. Once the new copy is on the
+    /// server, a lock before the original is deleted leaves that delete to the
+    /// next unlock or sync that reaches the server (`finish_moves`).
     pub fn move_item(&self, account: String, vault: String, id: String, to_account: String, to_vault: String) -> Res<String> {
         let (vid, iid, to) = (hex_id(&vault)?, hex_id(&id)?, hex_id(&to_vault)?);
-        let (mut it, files) = self.with(&account, |s| {
+        let nid = core::new_item_id();
+        let (mut it, files, mark, record, hash) = self.with(&account, |s| {
             // The freshest roster, so a stale writer isn't left with a copy in each place.
             s.writable(&vid)?;
             let it = get_item(s, &vid, &iid)?;
@@ -1436,18 +1458,53 @@ impl PlaintextApp {
             for f in &it.files {
                 files.push((f.name.clone(), Zeroizing::new(s.download_file(&vid, f)?)));
             }
-            Ok((it, files))
+            let hash = item_hash(&it);
+            let text = format!("{vid} {iid} {to_account} {to} {nid} {hash}");
+            let record = core::crypto::seal(&s.account.account_key, &move_ad(&s.account), text.as_bytes());
+            // Named after the target account too, so `finish_moves` skips other accounts' records unopened.
+            Ok((it, files, self.dir_for(&s.account).join("moves").join(format!("{to_account}-{iid}")), record, hash))
         })?;
         it.files.clear();
-        let nid = core::new_item_id();
-        self.with(&to_account, |s| {
+        let mut wrote = false;
+        let moved = self.with(&to_account, |s| {
             writable(s, &to)?;
             for (name, data) in &files {
                 it.files.push(s.upload_file(&to, name, data)?);
             }
-            put_new(s, &to, nid, it)
-        })?;
-        self.with(&account, |s| Ok(s.delete_item(&vid, iid)?))?;
+            put_new(s, &to, nid, it)?;
+            // The new copy is on the server. Best effort: without the record, a lock
+            // from here on leaves both copies, as before.
+            // Not `create_dir_all`: an account folder `sign_out` removed stays gone.
+            let _ = std::fs::create_dir(mark.parent().expect("in a folder"));
+            wrote = std::fs::write(&mark, &record).is_ok();
+            Ok(())
+        })
+        .and_then(|()| {
+            #[cfg(test)]
+            {
+                if let Some(f) = tests::MID_MOVE.take() {
+                    f(self);
+                }
+            }
+            self.with(&account, |s| {
+                // Offline, the delete doesn't wait on this device, where it could go
+                // out later on a stale view: the record finishes it (`finish_moves`).
+                s.pull(&vid)?;
+                // Edited elsewhere since it was copied: both stay (`delete_item`'s own
+                // pull gives way to an edit landing after this one).
+                if get_item(s, &vid, &iid).is_ok_and(|i| item_hash(&i) == hash) {
+                    s.delete_item(&vid, iid)?;
+                }
+                Ok(())
+            })
+        });
+        // Locked, offline or signed out: the record stays for `finish_moves`. Otherwise the
+        // delete is done, or the move failed with the account open and reachable,
+        // where both copies stay as they are.
+        if wrote && !matches!(moved, Err(PlaintextError::Locked | PlaintextError::SignedOut | PlaintextError::Network { .. } | PlaintextError::Server { code: 500.., .. })) {
+            let _ = std::fs::remove_file(&mark);
+        }
+        moved?;
         Ok(nid.to_string())
     }
 
@@ -1934,6 +1991,67 @@ impl PlaintextApp {
         self.dir.join("vaults").join(hex::encode(&a.id[..8]))
     }
 
+    /// Finish the moves a lock cut short (`move_item`) that involve account `id`:
+    /// its own records, and other accounts' records of moves into it. A record's
+    /// original is deleted only once a pull just now shows it as it was and the
+    /// new copy still there. Otherwise both copies stay, as before. A record stays
+    /// while that can't be checked (offline, a server error, the other account
+    /// locked) and is tried again at the next unlock or sync.
+    fn finish_moves(&self, id: &str) {
+        let all = self.accounts.read().expect("lock").clone();
+        for a in &all {
+            // Most accounts have no records: no waiting on their session for nothing.
+            let Ok(entries) = std::fs::read_dir(self.dir.join("vaults").join(&a.id[..16]).join("moves")) else { continue };
+            for f in entries.flatten() {
+                // `<target account>-<item>`: only records that involve `id` are opened.
+                if (a.id == id || f.file_name().to_string_lossy().starts_with(&format!("{id}-"))) && self.finish_move(a, &f.path()) {
+                    let _ = std::fs::remove_file(f.path());
+                }
+            }
+        }
+    }
+
+    /// One record of `finish_moves`: whether it's done with, or kept.
+    fn finish_move(&self, a: &Arc<Acct>, path: &Path) -> bool {
+        fn session(x: &Acct) -> std::sync::MutexGuard<'_, S> {
+            x.session.lock().unwrap_or_else(|e| e.into_inner())
+        }
+        // A record that doesn't open is no use, and goes.
+        let text = {
+            let s = session(a);
+            std::fs::read(path).ok().and_then(|b| core::crypto::open(&s.account.account_key, &move_ad(&s.account), &b).ok())
+        };
+        let fields = text.as_deref().and_then(|t| std::str::from_utf8(t).ok()).map(|t| t.split(' ').map(String::from).collect::<Vec<_>>());
+        let Some([vid, iid, acct, to, nid, hash]) = fields.as_deref() else { return true };
+        let (Ok(vid), Ok(iid), Ok(to), Ok(nid)) = (vid.parse::<Hex>(), iid.parse::<Hex>(), to.parse::<Hex>(), nid.parse::<Hex>()) else { return true };
+        let Some(target) = self.accounts.read().expect("lock").iter().find(|x| x.id == *acct).cloned() else { return false };
+        // A pull that didn't reach the server (or a signed-out session) keeps the
+        // record; one the server refused drops it (both copies stay), so no record
+        // is tried forever.
+        let pulled = |s: &mut S, v: &Hex| match s.pull(v) {
+            Ok(()) => Some(true),
+            Err(ClientError::Network(_) | ClientError::Server(401 | 500.., _)) => None,
+            Err(_) => Some(false),
+        };
+        // The new copy, in its own account's session (never two sessions at once).
+        let copy = {
+            let mut t = session(&target);
+            let r = pulled(&mut t, &to).map(|ok| ok && t.vaults.get(&to).is_some_and(|v| v.get(&nid).is_some()));
+            if self.persist(&target, &t).is_err() {
+                return false;
+            }
+            let Some(copy) = r else { return false };
+            copy
+        };
+        let mut s = session(a);
+        let original = pulled(&mut s, &vid).map(|ok| ok && s.vaults.get(&vid).and_then(|v| v.get(&iid)).is_some_and(|it| item_hash(it) == *hash));
+        if original.is_some_and(|o| o && copy) {
+            // Pushed now; a push cut short leaves the delete for the next sync.
+            let _ = s.delete_item(&vid, iid);
+        }
+        self.persist(a, &s).is_ok() && original.is_some()
+    }
+
     fn drop_account(&self, id: &str) {
         let mut accounts = self.accounts.write().expect("lock");
         accounts.retain(|a| a.id != id);
@@ -1957,6 +2075,7 @@ impl PlaintextApp {
             Err(PlaintextError::Locked) => {}
             r => r?,
         }
+        drop(s);
         let info = a.info.read().expect("lock").clone();
         Ok(info)
     }

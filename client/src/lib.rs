@@ -1412,7 +1412,8 @@ impl<T: Transport> Session<T> {
         block_on(self.check_async(id)).map(drop)
     }
 
-    fn pull(&mut self, id: &Hex) -> Result<()> {
+    /// Pull, verify and merge a vault, without pushing.
+    pub fn pull(&mut self, id: &Hex) -> Result<()> {
         block_on(self.pull_async(id))
     }
 

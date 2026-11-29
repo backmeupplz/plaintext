@@ -3,6 +3,17 @@
 use super::*;
 use plaintext_client::Problem;
 
+type MidMove = Option<Box<dyn FnOnce(&PlaintextApp)>>;
+
+thread_local! {
+    /// Run between a move's new copy and the delete of its original.
+    pub(super) static MID_MOVE: std::cell::Cell<MidMove> = const { std::cell::Cell::new(None) };
+}
+
+fn lock_mid_move() {
+    MID_MOVE.set(Some(Box::new(|app| app.lock(false))));
+}
+
 fn server() -> String {
     server_with(plaintext_server::Config { setup_code: Some("setup-code".into()), ..Default::default() })
 }
@@ -245,6 +256,112 @@ fn app_end_to_end() {
     let _ = std::fs::remove_dir_all(adir);
 }
 
+/// A lock between a move's new copy and the delete of its original: the next
+/// unlock that reaches the server deletes it, unless the original changed or the
+/// copy is gone meanwhile. An offline unlock leaves both as they are.
+#[test]
+fn move_across_a_lock() {
+    let url = server();
+    let (alice, dir) = app();
+    let r = alice.signup(url.clone(), "alice".into(), "pw".into(), Some("setup-code".into())).unwrap();
+    let a = r.account.id.clone();
+    let personal = alice.vaults()[0].id.clone();
+    let work = alice.create_vault(a.clone(), "Work".into()).unwrap();
+    let moves = dir.join("vaults").join(&a[..16]).join("moves");
+    let mut it = item_template("login".into());
+    it.title = "Router".into();
+    let id = alice.put_item(a.clone(), personal.clone(), None, it.clone()).unwrap();
+    it.title = "Mail".into();
+    let mail = alice.put_item(a.clone(), personal.clone(), None, it).unwrap();
+    alice.move_item(a.clone(), personal.clone(), mail, a.clone(), work.clone()).unwrap();
+    assert_eq!(std::fs::read_dir(&moves).unwrap().count(), 0, "a whole move leaves no record");
+
+    let cut = |item: &str| {
+        lock_mid_move();
+        assert!(matches!(alice.move_item(a.clone(), personal.clone(), item.into(), a.clone(), work.clone()), Err(PlaintextError::Locked)));
+        assert!(MID_MOVE.take().is_none(), "the lock landed mid-move");
+    };
+    cut(&id);
+    assert_eq!(std::fs::read_dir(&moves).unwrap().count(), 1);
+    let titles = |app: &PlaintextApp, v: &str| app.items(None, Some(v.into()), "".into(), false).into_iter().map(|i| i.title).collect::<Vec<_>>();
+    let offline = "http://127.0.0.1:9".to_string();
+    alice.resume(offline.clone(), r.unlock.clone().unwrap()).unwrap();
+    assert!(alice.item(a.clone(), personal.clone(), id.clone()).is_ok(), "offline, nothing is deleted");
+    assert!(!alice.accounts()[0].pending);
+    assert_eq!(std::fs::read_dir(&moves).unwrap().count(), 1, "the record waits");
+    alice.lock(false);
+    alice.resume(url.clone(), r.unlock.clone().unwrap()).unwrap();
+    assert!(alice.item(a.clone(), personal.clone(), id.clone()).is_err());
+    assert!(!alice.accounts()[0].pending, "the delete went out");
+    assert_eq!(std::fs::read_dir(&moves).unwrap().count(), 0);
+    let (phone, _) = app();
+    phone.login(url.clone(), r.secret_key.clone(), "pw".into()).unwrap();
+    assert!(titles(&phone, &personal).is_empty());
+    assert_eq!(titles(&phone, &work), ["Mail", "Router"]);
+
+    // The original edited on another device meanwhile: it stays, edit and all.
+    let mut it = item_template("login".into());
+    it.title = "Wifi".into();
+    let wifi = alice.put_item(a.clone(), personal.clone(), None, it.clone()).unwrap();
+    it.title = "Bank".into();
+    let bank = alice.put_item(a.clone(), personal.clone(), None, it).unwrap();
+    cut(&wifi);
+    phone.sync(a.clone()).unwrap();
+    let mut edit = phone.item(a.clone(), personal.clone(), wifi.clone()).unwrap();
+    edit.notes = "new router".into();
+    phone.put_item(a.clone(), personal.clone(), Some(wifi.clone()), edit).unwrap();
+    alice.resume(url.clone(), r.unlock.clone().unwrap()).unwrap();
+    assert_eq!(alice.item(a.clone(), personal.clone(), wifi).unwrap().notes, "new router");
+    assert!(titles(&alice, &work).contains(&"Wifi".to_string()));
+
+    // The new copy deleted on another device meanwhile: the original stays, also
+    // when this device unlocks offline first, still seeing both as they were.
+    let delete_copy = |title: &str| {
+        phone.sync(a.clone()).unwrap();
+        let copy = phone.items(None, Some(work.clone()), "".into(), false).into_iter().find(|i| i.title == title).unwrap();
+        phone.delete_item(a.clone(), work.clone(), copy.id).unwrap();
+    };
+    cut(&bank);
+    delete_copy("Bank");
+    alice.resume(url.clone(), r.unlock.clone().unwrap()).unwrap();
+    assert!(alice.item(a.clone(), personal.clone(), bank).is_ok());
+    assert!(!titles(&alice, &work).contains(&"Bank".to_string()));
+    let mut it = item_template("login".into());
+    it.title = "Shop".into();
+    let shop = alice.put_item(a.clone(), personal.clone(), None, it).unwrap();
+    cut(&shop);
+    delete_copy("Shop");
+    alice.resume(offline, r.unlock.clone().unwrap()).unwrap();
+    assert!(alice.item(a.clone(), personal.clone(), shop.clone()).is_ok());
+    assert!(titles(&alice, &work).contains(&"Shop".to_string()), "a stale copy");
+    alice.lock(false);
+    alice.resume(url.clone(), r.unlock.clone().unwrap()).unwrap();
+    alice.sync(a.clone()).unwrap();
+    phone.sync(a.clone()).unwrap();
+    assert!(phone.item(a.clone(), personal.clone(), shop).is_ok(), "the original survives");
+    assert!(!titles(&phone, &work).contains(&"Shop".to_string()));
+    assert_eq!(std::fs::read_dir(&moves).unwrap().count(), 0, "no record is kept");
+
+    // The original edited on another device while it's being moved (no lock):
+    // both stay, edit and all.
+    let mut it = item_template("login".into());
+    it.title = "Notes".into();
+    let notes = alice.put_item(a.clone(), personal.clone(), None, it).unwrap();
+    let (acct, vault, item) = (a.clone(), personal.clone(), notes.clone());
+    MID_MOVE.set(Some(Box::new(move |_| {
+        phone.sync(acct.clone()).unwrap();
+        let mut edit = phone.item(acct.clone(), vault.clone(), item.clone()).unwrap();
+        edit.notes = "edited".into();
+        phone.put_item(acct, vault, Some(item), edit).unwrap();
+    })));
+    alice.move_item(a.clone(), personal.clone(), notes.clone(), a.clone(), work.clone()).unwrap();
+    assert!(MID_MOVE.take().is_none());
+    assert_eq!(alice.item(a.clone(), personal.clone(), notes).unwrap().notes, "edited");
+    assert!(titles(&alice, &work).contains(&"Notes".to_string()));
+    assert_eq!(std::fs::read_dir(&moves).unwrap().count(), 0);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// One app with accounts on two servers: a family server and a hosted one.
 #[test]
 fn several_accounts() {
@@ -276,6 +393,34 @@ fn several_accounts() {
     assert_eq!(app.item(h.clone(), vaults[0].id.clone(), moved).unwrap().title, "Work mail");
     assert!(app.items(Some(c.clone()), None, "".into(), false).is_empty());
 
+    // A lock in the middle of such a move: the original goes once both accounts
+    // are unlocked again, whichever comes first.
+    // A copy deleted on another device after this one last saw it: the original stays.
+    let (other, _) = super::tests::app();
+    other.login(family.clone(), home.secret_key.clone(), "family pw".into()).unwrap();
+    for (title, source_first, copy_deleted) in [("Wifi", true, false), ("Bank", false, false), ("Shop", false, true)] {
+        let mut it = item_template("login".into());
+        it.title = title.into();
+        let item = app.put_item(c.clone(), vaults[1].id.clone(), None, it).unwrap();
+        lock_mid_move();
+        assert!(matches!(app.move_item(c.clone(), vaults[1].id.clone(), item.clone(), h.clone(), vaults[0].id.clone()), Err(PlaintextError::Locked)));
+        assert!(MID_MOVE.take().is_none(), "the lock landed mid-move");
+        let (first, second) = if source_first { ((&hosted, &cloud), (&family, &home)) } else { ((&family, &home), (&hosted, &cloud)) };
+        app.resume(first.0.clone(), first.1.unlock.clone().unwrap()).unwrap();
+        if source_first {
+            assert!(app.item(c.clone(), vaults[1].id.clone(), item.clone()).is_ok(), "kept while the other account is locked");
+        }
+        if copy_deleted {
+            other.sync(h.clone()).unwrap();
+            let copy = other.items(None, Some(vaults[0].id.clone()), "".into(), false).into_iter().find(|i| i.title == title).unwrap();
+            other.delete_item(h.clone(), vaults[0].id.clone(), copy.id).unwrap();
+        }
+        app.resume(second.0.clone(), second.1.unlock.clone().unwrap()).unwrap();
+        assert_eq!(app.item(c.clone(), vaults[1].id.clone(), item).is_ok(), copy_deleted);
+        assert_eq!(app.items(Some(h.clone()), None, "".into(), false).iter().any(|i| i.title == title), !copy_deleted);
+        assert_eq!(std::fs::read_dir(dir.join("vaults").join(&c[..16]).join("moves")).unwrap().count(), 0);
+    }
+
     // On the hosted server nobody browses the customers, but your agents show up.
     assert!(app.users(c.clone()).unwrap().is_empty());
     app.create_agent(c.clone(), "ci".into(), vaults[1].id.clone(), Role::Reader, None).unwrap();
@@ -288,7 +433,7 @@ fn several_accounts() {
     app.lock(false);
     app.resume(family.clone(), home.unlock.unwrap()).unwrap();
     app.resume(hosted.clone(), cloud.unlock.unwrap()).unwrap();
-    assert_eq!(app.items(None, None, "".into(), false).len(), 2);
+    assert_eq!(app.items(None, None, "".into(), false).len(), 5);
     app.sign_out(c.clone(), String::new(), None);
     assert_eq!(app.accounts().len(), 1);
     assert!(app.vaults().iter().all(|v| v.account_id == h));

@@ -362,7 +362,7 @@ The following would need new protocol, schema or server work to match 1Password.
 - **Groups.** A group key pair, rosters that can list groups, vault keys wrapped to groups, and rotation when a group member leaves.
 - **Per-item permissions.** Today permissions are per vault only. Per-item access would need per-item keys and per-item rosters. The cheaper answer is a separate vault or `send`.
 - **Vault deletion.** There is no endpoint.
-- **Atomic cross-vault move.** Today a move is two pushes, and files are stored per vault, so attachments are uploaded again.
+- **Atomic cross-vault move.** Today a move is two pushes, and files are stored per vault, so attachments are uploaded again. If the apps lock between the two, the device keeps a sealed note of the original and deletes it at the next unlock or sync that reaches the server, unless the original changed or the copy is gone by then.
 - **Larger attachments.** Chunked or streaming uploads instead of one 64 MiB body held in memory, and storage outside SQLite.
 - **Share links.** An endpoint listing a user's links (sharing history), links that carry files (blobs are capped at 1 MiB), and any recipient restriction. Email-verified recipients conflict with the no-email design, but a passphrase-protected link would not.
 - **Travel Mode.** A server-visible list of hidden vault ids per account, enforced on pull, and confirmation that devices purged their local copies.
