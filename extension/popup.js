@@ -51,6 +51,9 @@ async function landing(problems = []) {
 }
 
 const hostOf = (server) => new URL(server).host
+/** Unlocking with a security key happens in a settings tab: the browser's prompt for the key would close the popup. */
+const keyButton = (cls = '') =>
+  el('button', { class: cls, type: 'button', onclick: () => chrome.tabs.create({ url: chrome.runtime.getURL('setup.html#unlock') }).then(() => close()) }, icon('key-round'), 'Use my security key')
 /** Why an account that was unlocked can't be used now, if it can't. */
 const whyLocked = (a) => (a.error ? `${a.username} on ${hostOf(a.server)}: ${explain(a.error)}` : null)
 
@@ -89,6 +92,7 @@ function locked(accounts) {
     pw,
     err,
     go,
+    accounts.some((a) => !a.unlocked && a.keys.length) && keyButton(),
   )
   main.replaceChildren(header(iconButton('settings', 'Settings', openSettings)), form)
   pw.focus()
@@ -277,6 +281,7 @@ async function lockedAccounts(note) {
         },
       },
       el('div', { class: 'unlock-row' }, pw, go),
+      a.keys.length > 0 && keyButton('small'),
       err,
     )
     const banner = el(

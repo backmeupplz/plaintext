@@ -6,6 +6,15 @@ form button { margin-top: 16px; }
 #add-msg:empty { display: none; }
 #add-msg { margin: 12px 0 0; }
 .accounts { list-style: none; padding: 0; margin: 0; }
-.accounts li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.accounts li { padding: 12px 0; border-bottom: 1px solid var(--line); }
 .accounts .who { min-width: 0; overflow-wrap: anywhere; }
 #key-step { margin-top: 24px; }
+.accounts .account { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.keys { margin-top: 8px; }
+.keys .key { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
+.keys .key .who { flex: 1; }
+.keys .add-key { margin-top: 4px; }
+.keys p:empty { display: none; }
+.key-add p { margin: 12px 0 0; }
+#unlock-msg:empty { display: none; }
+[hidden] { display: none !important; }

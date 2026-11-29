@@ -143,8 +143,8 @@ export function keyStep(w, done) {
   )
 }
 
-const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)))
-const bytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0))
+export const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)))
+export const bytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0))
 
 /** The key's answer to a sign-in's `request` ({rpId, challenge, allow}), as the server takes it. */
 async function touchKey(req) {

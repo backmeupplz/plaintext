@@ -225,6 +225,148 @@ await p.click('.locked-account button.primary')
 await p.waitForFunction(() => !document.querySelector('.locked-account') && [...document.querySelectorAll('.row .title')].some((t) => t.textContent === "Bob's shop"), { timeout: 30000 }).catch(() => {})
 check(!(await p.$('.locked-account')) && (await p.$$eval('.row .title', (e) => e.map((x) => x.textContent))).includes("Bob's shop"), 'unlock the second account with its own password')
 await p.screenshot({ path: `${shots}/15-popup-both-unlocked-${theme}.png` })
+await p.close().catch(() => {})
+
+// Unlocking with a security key (DESIGN "Security keys"): an emulated CTAP 2.1 key
+// with a PIN and hmac-secret, in the settings tab, which every step here reuses
+// (the emulated key belongs to the tab).
+setup.on('dialog', (d) => d.accept())
+await setup.bringToFront()
+await setup.goto(`${base}/setup.html`)
+const cdp = await setup.createCDPSession()
+await cdp.send('WebAuthn.enable')
+const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', {
+  options: { protocol: 'ctap2', ctap2Version: 'ctap2_1', transport: 'usb', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, hasHmacSecret: true, automaticPresenceSimulation: true },
+})
+const alice = '.accounts li:first-child'
+await setup.click(`${alice} .add-key`)
+// Past maxlength's reach (64 characters, but 192 bytes): the server's 200-byte session name.
+await setup.$eval('#key-name-0', (e) => (e.value = '鍵'.repeat(64)))
+await setup.type('#key-pw-0', password)
+await setup.click(`${alice} .key-add button.primary`)
+await setup.waitForFunction((s) => document.querySelector(`${s} .keys > p`).className === 'error', { timeout: 30000 }, alice)
+check(
+  /too long/.test(await setup.$eval(`${alice} .keys > p`, (e) => e.textContent)) && (await cdp.send('WebAuthn.getCredentials', { authenticatorId })).credentials.length === 0,
+  'a name too long for the server is refused before the key is asked',
+)
+await setup.$eval('#key-name-0', (e) => (e.value = ''))
+await setup.$eval('#key-pw-0', (e) => (e.value = ''))
+await setup.type('#key-name-0', 'Blue')
+await setup.type('#key-pw-0', 'wrong password')
+await setup.click(`${alice} .key-add button.primary`)
+await setup.waitForFunction((s) => document.querySelector(`${s} .keys > p`).className === 'error', { timeout: 30000 }, alice)
+check(/didn.t match/.test(await setup.$eval(`${alice} .keys > p`, (e) => e.textContent)), 'adding a key with a wrong password says so')
+await setup.$eval('#key-pw-0', (e) => (e.value = ''))
+await setup.type('#key-pw-0', password)
+await setup.click(`${alice} .key-add button.primary`)
+await setup.waitForFunction((s) => document.querySelector(`${s} .key`), { timeout: 30000 }, alice).catch(() => {})
+check(/Blue/.test(await setup.$eval(alice, (e) => e.textContent)), 'add a security key (the password retried without asking the key again)')
+await setup.screenshot({ path: `${shots}/16-settings-key-added-${theme}.png` })
+check((await cdp.send('WebAuthn.getCredentials', { authenticatorId })).credentials.length === 1, 'the retried password made no second credential')
+
+// Lock, then unlock with the key in the settings tab, twice: locking leaves the key's session alone.
+async function keyUnlock(pw, hook) {
+  // WebAuthn answers only a focused page.
+  await setup.bringToFront()
+  await setup.goto(`${base}/setup.html#unlock`)
+  await setup.reload()
+  if (hook) await setup.evaluate(hook)
+  await setup.click('#unlock-btn')
+  await setup.waitForFunction(() => /Unlocked|error/.test(document.querySelector('#unlock-msg').textContent + document.querySelector('#unlock-msg').className), { timeout: 30000 })
+  if (pw && (await setup.$eval('#unlock-pw', (e) => !e.hidden))) {
+    await setup.type('#unlock-password', pw)
+    await setup.click('#unlock-btn')
+    await setup.waitForFunction(() => /Unlocked/.test(document.querySelector('#unlock-msg').textContent), { timeout: 30000 }).catch(() => {})
+  }
+  return setup.$eval('#unlock-msg', (e) => e.textContent)
+}
+const unlockedHere = async () => (await setup.evaluate(() => chrome.runtime.sendMessage({ action: 'status' }))).ok.accounts.filter((a) => a.unlocked).map((a) => a.username)
+for (const round of [1, 2]) {
+  p = await popup()
+  await p.click('[aria-label="Lock"]')
+  await p.waitForSelector('#pw')
+  const button = await p.$$eval('button', (b) => b.map((x) => x.textContent))
+  check(button.includes('Use my security key'), `the locked popup offers the security key (round ${round})`)
+  if (round === 1) {
+    await p.screenshot({ path: `${shots}/17-popup-locked-key-${theme}.png` })
+    const handed = browser.waitForTarget((t) => t.url().endsWith('/setup.html#unlock'), { timeout: 10000 })
+    await p.$$eval('button', (b) => b.find((x) => x.textContent === 'Use my security key').click())
+    await (await (await handed).asPage()).close()
+    check(true, 'the popup hands unlocking with the key to a settings tab')
+  } else await p.close().catch(() => {})
+  const said = await keyUnlock()
+  check(/Unlocked alice/.test(said) && (await unlockedHere()).join() === 'alice', `unlock with the security key (round ${round}: ${said})`)
+  if (round === 1) await setup.screenshot({ path: `${shots}/18-settings-unlocked-with-key-${theme}.png` })
+}
+
+// The key's session ended (30 days, or a password change): the password renews it once.
+const endKeySession = () =>
+  setup.evaluate(async () => {
+    const key = 'alice@localhost:8080'
+    const { token } = JSON.parse((await chrome.storage.session.get(`session:${key}`))[`session:${key}`])
+    const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token)))
+    const id = Array.from(hash.slice(0, 8), (b) => b.toString(16).padStart(2, '0')).join('')
+    await fetch(`http://localhost:8080/v1/sessions/${id}?keep_trust=1`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } })
+    await chrome.runtime.sendMessage({ action: 'lock' })
+  })
+await endKeySession()
+let said = await keyUnlock()
+check(/session for alice on localhost:8080 has ended/.test(said), `an ended key session asks for the password (${said})`)
+await setup.screenshot({ path: `${shots}/19-settings-key-session-ended-${theme}.png` })
+said = await keyUnlock(password)
+check(/Unlocked alice/.test(said), `the password renews it (${said})`)
+
+// A tab left asking for the password keeps the key's answer. Once another tab
+// renews the session (the virtual key answers this page only, so the same answer
+// is sent from here), the kept answer must not unlock after a lock without the PIN.
+await endKeySession()
+said = await keyUnlock(null, () => {
+  const get = navigator.credentials.get.bind(navigator.credentials)
+  const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)))
+  navigator.credentials.get = async (o) => {
+    const a = await get(o)
+    window.keyAnswer = { cred: b64(a.rawId), output: b64(a.getClientExtensionResults().prf.results.first) }
+    return a
+  }
+})
+check(/has ended/.test(said), `the tab asks for the password again (${said})`)
+await setup.evaluate(async (pw) => {
+  await chrome.runtime.sendMessage({ action: 'unlockKey', ...window.keyAnswer, password: pw })
+  await chrome.runtime.sendMessage({ action: 'lock' })
+}, password)
+await setup.click('#unlock-btn')
+await setup.waitForFunction(() => /error/.test(document.querySelector('#unlock-msg').className), { timeout: 30000 }).catch(() => {})
+said = await setup.$eval('#unlock-msg', (e) => e.textContent)
+check(
+  /renewed in another tab/.test(said) &&
+    !(await unlockedHere()).includes('alice') &&
+    (await setup.$eval('#unlock-pw', (e) => e.hidden)) &&
+    (await setup.$eval('#unlock-btn', (e) => e.textContent)) === 'Use my security key',
+  `a kept answer doesn't unlock once another tab renewed the session (${said})`,
+)
+// A different output (another key holding the same credential id, say) doesn't open the copy.
+const wrong = await setup.evaluate(() => {
+  const out = Uint8Array.from(atob(window.keyAnswer.output), (c) => c.charCodeAt(0))
+  out[0] ^= 1
+  return chrome.runtime.sendMessage({ action: 'unlockKey', cred: window.keyAnswer.cred, output: btoa(String.fromCharCode(...out)) })
+})
+check(/doesn’t open its copy/.test(wrong?.error?.message) && !(await unlockedHere()).includes('alice'), `a wrong key's output doesn't unlock (${wrong?.error?.message})`)
+said = await keyUnlock()
+check(/Unlocked alice/.test(said), `then the key alone unlocks again (${said})`)
+
+// Removing it while unlocked with it ends its session, which locks the account.
+await setup.goto(`${base}/setup.html`)
+await setup.waitForSelector(`${alice} .key button`)
+await setup.click(`${alice} .key button`)
+await setup.waitForFunction((s) => !document.querySelector(`${s} .key`), { timeout: 10000 }, alice).catch(() => {})
+check(!(await setup.$(`${alice} .key`)) && !(await unlockedHere()).includes('alice'), 'remove the key, which locks the account it had unlocked')
+const devices = await setup.evaluate(async (pw) => {
+  await chrome.runtime.sendMessage({ action: 'unlock', password: pw, key: 'alice@localhost:8080' })
+  const key = 'alice@localhost:8080'
+  const { token } = JSON.parse((await chrome.storage.session.get(`session:${key}`))[`session:${key}`])
+  return (await (await fetch('http://localhost:8080/v1/sessions', { headers: { Authorization: `Bearer ${token}` } })).json()).map((s) => s.device)
+}, password)
+check(devices.length > 0 && !devices.some((d) => d.includes('security key')), `the server no longer has the key's session (${devices})`)
 
 await browser.close()
 log(failures ? `${failures} FAILED` : 'all passed')

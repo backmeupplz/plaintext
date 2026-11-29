@@ -150,6 +150,26 @@ fn sign_in_save_fill_and_come_back() {
 }
 
 #[test]
+fn a_security_keys_copy_resumes_its_session() {
+    let url = server();
+    let (sk, _) = Session::signup(Http::new(&url), "carol", "pw", None, "cli").unwrap();
+    let (s, _) = run(add(Later(Http::new(&url)), "pw", &sk.encode(), "Chrome extension (security key: Blue)")).unwrap();
+    let state = session_state(&s);
+    let (out, cred) = ([7u8; 32], b"credential id".to_vec());
+    let sealed = seal_for_key(&state, &out, &cred).unwrap();
+    let id = state["account_id"].as_str().unwrap();
+    let opened = open_for_key(id, &out, &cred, &sealed).unwrap();
+    assert_eq!(opened, state);
+    assert_eq!(run(resume(Later(Http::new(&url)), &opened)).unwrap().username(), "carol");
+    // Another key's output, another credential, another account: nothing opens.
+    for (out, cred, id) in [([8u8; 32], &cred[..], id), (out, b"other", id), (out, &cred[..], "00000000000000000000000000000000")] {
+        assert_eq!(code(&open_for_key(id, &out, cred, &sealed).unwrap_err()), "tampered");
+    }
+    assert_eq!(code(&open_for_key(id, &out[..31], &cred, &sealed).unwrap_err()), "tampered");
+    assert!(seal_for_key(&state, &out[..31], &cred).is_err());
+}
+
+#[test]
 fn password_changed_on_another_device() {
     let url = server();
     let (sk, cli) = Session::signup(Http::new(&url), "bob", "old", None, "cli").unwrap();

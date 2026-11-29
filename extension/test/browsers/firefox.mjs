@@ -20,6 +20,9 @@ opts.setPreference('extensions.webextensions.uuids', JSON.stringify({ 'plaintext
 opts.setPreference('ui.systemUsesDarkTheme', theme === 'dark' ? 1 : 0)
 opts.setPreference('layout.css.prefers-color-scheme.content-override', theme === 'dark' ? 0 : 1)
 opts.windowSize({ width: 1000, height: 800 })
+// WebDriver's emulated security keys answer only through the soft token.
+opts.setPreference('security.webauth.webauthn_enable_softtoken', true)
+opts.setPreference('security.webauth.webauthn_enable_usbtoken', false)
 const d = await new Builder().forBrowser('firefox').setFirefoxOptions(opts).setFirefoxService(new firefox.ServiceBuilder().addArguments('--allow-system-access')).build()
 await d.installAddon(xpi, true)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -204,6 +207,51 @@ const titles = async () => Promise.all((await d.findElements(By.css('.row .title
 await d.wait(async () => (await d.findElements(By.css('.locked-account'))).length === 0 && (await titles()).includes("Bob's shop"), 30000).catch(() => {})
 check((await d.findElements(By.css('.locked-account'))).length === 0 && (await titles()).includes("Bob's shop"), 'unlock the second account with its own password')
 await shot('16-popup-both-unlocked')
+await closePopup()
+
+// Unlocking with a security key (DESIGN "Security keys"), on an emulated CTAP 2.1
+// key with a PIN, in the settings tab. Renewal, a kept answer, a wrong key's output and
+// removal are checked in Chrome's run.
+await d.switchTo().window(setupHandle)
+const { VirtualAuthenticatorOptions } = await import('selenium-webdriver/lib/virtual_authenticator.js')
+const vo = new VirtualAuthenticatorOptions()
+vo.setProtocol('ctap2_1')
+vo.setTransport('usb')
+vo.setHasUserVerification(true)
+vo.setIsUserVerified(true)
+await d.addVirtualAuthenticator(vo)
+const reload = async (hash) => {
+  // A mark on the old page tells it from the new one.
+  await js((h) => void ((window.old = true), setTimeout(() => ((location.hash = h), location.reload()), 50)), hash)
+  await d.wait(() => js(() => !window.old && document.readyState === 'complete').catch(() => false), 10000)
+  await d.wait(until.elementLocated(By.css('.accounts li .add-key')), 10000)
+}
+await reload('')
+const alice = '.accounts li:first-child'
+await $(`${alice} .add-key`).click()
+await $('#key-name-0').sendKeys('Blue')
+await $('#key-pw-0').sendKeys(password)
+await $(`${alice} .key-add button.primary`).click()
+await d.wait(until.elementLocated(By.css(`${alice} .key`)), 30000).catch(() => {})
+check(/Blue/.test(await $(alice).getText()), `add a security key (${await $(`${alice} .keys > p`).getText()})`)
+await shot('17-settings-key-added')
+const unlocked = async () => (await jsAsync(() => chrome.runtime.sendMessage({ action: 'status' }))).ok.accounts.filter((a) => a.unlocked).map((a) => a.username)
+for (const round of [1, 2]) {
+  await popup()
+  await $('[aria-label="Lock"]').click()
+  await d.wait(until.elementLocated(By.css('#pw')), 10000)
+  const labels = await Promise.all((await d.findElements(By.css('button'))).map((b) => b.getText()))
+  check(labels.includes('Use my security key'), `the locked popup offers the security key (round ${round})`)
+  if (round === 1) await shot('18-popup-locked-key')
+  await closePopup()
+  await d.switchTo().window(setupHandle)
+  await reload('#unlock')
+  await $('#unlock-btn').click()
+  await d.wait(async () => /Unlocked|error/.test((await $('#unlock-msg').getText()) + (await $('#unlock-msg').getAttribute('class'))), 30000).catch(() => {})
+  const said = await $('#unlock-msg').getText()
+  check(/Unlocked alice/.test(said) && (await unlocked()).join() === 'alice', `unlock with the security key (round ${round}: ${said})`)
+  if (round === 1) await shot('19-settings-unlocked-with-key')
+}
 
 await d.quit()
 console.log(failures ? `[firefox] ${failures} FAILED` : '[firefox] all passed')

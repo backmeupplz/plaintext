@@ -1305,8 +1305,8 @@ async fn sessions(State(db): State<Db>, h: HeaderMap) -> R<Json<Vec<DeviceSessio
     Ok(Json(list))
 }
 
-/// `?keep_trust=1`: a device ending its own other session (the CLI does, for its
-/// security keys' sessions) keeps the trust that session came with, if its own has the same.
+/// `?keep_trust=1`: a device ending its own other session (the CLI and the extension
+/// do, for their security keys' sessions) keeps the trust that session came with, if its own has the same.
 #[derive(Deserialize)]
 struct EndSession {
     #[serde(default)]

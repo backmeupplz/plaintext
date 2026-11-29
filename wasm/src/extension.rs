@@ -63,6 +63,23 @@ fn stored(state: &Value) -> Result<(String, Keys), Error> {
     Ok((field("token")?.into(), Keys { id, account_key: Zeroizing::new(key) }))
 }
 
+/// A security key's copy of a session (DESIGN "Security keys"): its Account Key
+/// and token, sealed under HKDF of the key's PRF output for credential `cred`.
+pub fn seal_for_key(state: &Value, output: &[u8], cred: &[u8]) -> Result<Vec<u8>, Error> {
+    let (token, keys) = stored(state)?;
+    let output: &[u8; 32] = output.try_into().map_err(|_| Error::Refused("the security key's secret has the wrong length".into()))?;
+    Ok(crypto::seal_for_security_key(output, &keys.id, cred, &keys.account_key, &token))
+}
+
+/// The session state a security key's copy holds. `Tampered`: another key's
+/// output, or a copy that isn't this account's.
+pub fn open_for_key(account_id: &str, output: &[u8], cred: &[u8], sealed: &[u8]) -> Result<Value, Error> {
+    let id: [u8; 16] = hex::decode(account_id).ok().and_then(|v| v.try_into().ok()).ok_or(core::Error::Tampered)?;
+    let output: &[u8; 32] = output.try_into().map_err(|_| core::Error::Tampered)?;
+    let (key, token) = crypto::open_for_security_key(output, &id, cred, sealed)?;
+    Ok(json!({ "token": &*token, "account_id": account_id, "account_key": hex::encode(&key[..]) }))
+}
+
 pub async fn resume<T: AsyncTransport>(t: T, state: &Value) -> Result<Session<T>, Error> {
     let (token, keys) = stored(state)?;
     Session::resume_async(t, token, keys).await
@@ -620,6 +637,24 @@ impl PendingSignIn {
     pub fn trust(&self) -> String {
         self.trust.borrow().clone()
     }
+}
+
+fn b64(s: &str) -> Result<Vec<u8>, JsValue> {
+    STANDARD.decode(s).map_err(|_| js_err(core::Error::Tampered.into()))
+}
+
+/// Seal a session (`Account.sessionState()`) for a security key: its PRF
+/// output and credential id in base64. The copy, in base64.
+#[wasm_bindgen(js_name = sealForKey)]
+pub fn js_seal_for_key(session_state: String, output: String, cred: String) -> Result<String, JsValue> {
+    Ok(STANDARD.encode(seal_for_key(&parse(&session_state)?, &b64(&output)?, &b64(&cred)?).map_err(js_err)?))
+}
+
+/// The session state in a security key's copy, for `Account.resume`. Fails
+/// with `tampered` if this key's output doesn't open it.
+#[wasm_bindgen(js_name = openForKey)]
+pub fn js_open_for_key(account_id: String, output: String, cred: String, sealed: String) -> Result<String, JsValue> {
+    Ok(open_for_key(&account_id, &b64(&output)?, &b64(&cred)?, &b64(&sealed)?).map_err(js_err)?.to_string())
 }
 
 /// A password from the generator: `{"type":"random","length":20,"digits":true,"symbols":true}`,
