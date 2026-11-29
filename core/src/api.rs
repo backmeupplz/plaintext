@@ -449,9 +449,16 @@ pub struct Plan {
     #[serde(default)]
     pub quota: Option<u64>,
     /// When it lapses, in seconds since 1970 (`None`: never). From then on the
-    /// account is read-only: reading, exporting and deleting still work.
+    /// account is read-only: reading, exporting and deleting items for good still work.
     #[serde(default)]
     pub until: Option<u64>,
+}
+
+impl Plan {
+    /// Whether it has lapsed by `now` (seconds since 1970), so the account is read-only.
+    pub fn lapsed(&self, now: u64) -> bool {
+        self.until.is_some_and(|u| u <= now)
+    }
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -473,6 +480,10 @@ pub struct AccountResponse {
     /// this one's isn't (`limited`). Left out when false.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub plans: bool,
+    /// Where this account can pay for a plan, while it's on a trial or its plan
+    /// has lapsed: the server's checkout page, naming this account (DESIGN "Plans").
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub checkout: Option<String>,
     /// Bytes counted against the quota: the vaults in `paid` and the share links and
     /// messages this account and its agents sent (DESIGN "Servers and accounts").
     #[serde(default)]

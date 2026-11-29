@@ -1,4 +1,5 @@
 import AuthenticationServices
+import StoreKit
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -163,6 +164,8 @@ struct AccountSettings: View {
 
     private var info: AccountInfo? { model.account(known.id) }
     @State private var open = false
+    /// The App Store allows a link to pay outside the app only on its US storefront.
+    @State private var linkOut = false
 
     var body: some View {
         Form {
@@ -176,6 +179,19 @@ struct AccountSettings: View {
                     }
                     if info.admin { Label("Server admin", systemImage: "person.badge.shield.checkmark").foregroundStyle(Palette.muted) }
                 }
+            }
+            if let plan = info?.plan {
+                Section {
+                    LabeledContent("Plan", value: planText(plan))
+                    if linkOut, let url = plan.checkout.flatMap({ $0.hasPrefix("https://") ? URL(string: $0) : nil }) {
+                        Link(destination: url) { Label("Subscribe at \(url.host() ?? "")", systemImage: "creditcard") }
+                    }
+                } footer: {
+                    if plan.lapsed {
+                        Text("This account is read-only until its plan is renewed. You can still read and export items and delete them for good, and new changes wait on this device until then.")
+                    }
+                }
+                .task { linkOut = await Storefront.current?.countryCode == "USA" }
             }
             if info == nil {
                 Section("Locked") {
@@ -262,6 +278,14 @@ struct AccountSettings: View {
         } message: {
             Text("This device forgets the account and its copies. You'll need your Emergency Kit to sign in again.")
         }
+    }
+
+    /// "Trial, until Dec 29, 2026" or "Personal, ended Dec 29, 2026".
+    private func planText(_ p: PlanInfo) -> String {
+        let name = p.name.prefix(1).uppercased() + p.name.dropFirst()
+        guard let until = p.until else { return name }
+        let day = Date(timeIntervalSince1970: Double(until)).formatted(date: .abbreviated, time: .omitted)
+        return "\(name), \(p.lapsed ? "ended" : "until") \(day)"
     }
 
     /// The Secret Key this device keeps, or a message that it's gone (here: the

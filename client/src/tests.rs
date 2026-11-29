@@ -613,7 +613,7 @@ fn fake_stripe() -> (String, std::sync::mpsc::Receiver<String>) {
 
 /// Plans (DESIGN "Plans"): every account but the admin's starts on a trial, the
 /// admin sets plans, and a lapsed one makes its account read-only: reading and
-/// deleting still work, its agents can't add either, and a renewal lets the
+/// deleting for good still work, its agents can't add either, and a renewal lets the
 /// waiting change through. Stripe's signed events, in either order, renew it,
 /// and deleting the account cancels its subscription.
 #[test]
@@ -792,6 +792,41 @@ fn plans() {
     assert!(stripe_calls.recv_timeout(std::time::Duration::from_millis(300)).is_err());
     assert_eq!(count(&path, "SELECT COUNT(*) FROM accounts WHERE username = 'dave'"), 0);
     let _ = std::fs::remove_file(&path);
+}
+
+/// The checkout link (DESIGN "Plans"): offered, naming the account, only on a
+/// trial or once a plan has lapsed, and never to an account without a plan. A
+/// lapsed plan is also a sync problem.
+#[test]
+fn checkout() {
+    let cfg = plaintext_server::Config { open_signup: true, trial: Some(3600), checkout: Some("https://pay.example/x".into()), ..Default::default() };
+    let (url, path) = server_with(cfg);
+    let (_, mut alice) = join(Http::new(&url), "alice", "alice pw", None, "t");
+    let (_, mut bob) = join(Http::new(&url), "bob", "bob pw", None, "t");
+    alice.sync().unwrap();
+    assert_eq!((alice.plan.clone(), alice.checkout.clone()), (None, None), "the admin has no plan");
+    bob.sync().unwrap();
+    assert_eq!(bob.plan.as_ref().unwrap().name, "trial");
+    let link = format!("https://pay.example/x?client_reference_id={}", hex::encode(bob.account.id));
+    assert_eq!(bob.checkout.as_deref(), Some(link.as_str()));
+    assert!(bob.problems.is_empty());
+    // A checkout tied a customer to bob (its invoice is still on the way): no second link.
+    plaintext_server::open_db(path.to_str().unwrap()).unwrap().execute(&format!("INSERT INTO billing(customer, account_id) VALUES('cus_1', x'{}')", hex::encode(bob.account.id)), []).unwrap();
+    bob.sync().unwrap();
+    assert_eq!(bob.checkout, None, "subscribed, still on the trial");
+    let set = |p: Plan| status(alice.call::<()>("PUT", "/v1/users/bob/plan", Some(&Some(p))));
+    assert_eq!(set(Plan { name: "personal".into(), quota: None, until: Some(now() + 86400) }), 200);
+    bob.sync().unwrap();
+    assert_eq!(bob.checkout, None, "paid up");
+    assert_eq!(set(Plan { name: "personal".into(), quota: None, until: Some(1) }), 200);
+    bob.sync().unwrap();
+    assert_eq!(bob.checkout.as_deref(), Some(link.as_str()), "lapsed");
+    assert!(bob.problems.iter().any(|p| p.contains("plan for account bob has ended")), "{:?}", bob.problems);
+    let (url, _path) = server_with(plaintext_server::Config { open_signup: true, trial: Some(3600), ..Default::default() });
+    let _ = join(Http::new(&url), "admin", "admin pw", None, "t");
+    let (_, mut bob) = join(Http::new(&url), "bob", "bob pw", None, "t");
+    bob.sync().unwrap();
+    assert!(bob.plan.is_some() && bob.checkout.is_none(), "no checkout configured");
 }
 
 /// `PLAINTEXT_QUOTA_MB` counts items, files, every roster and manifest of the

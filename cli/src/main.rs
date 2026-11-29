@@ -378,6 +378,8 @@ enum AccountCmd {
     Remove { account: String },
     /// Delete the account you're signed in to from its server, for good
     Delete,
+    /// Your plan on a hosted server, and where to pay for it
+    Plan,
 }
 
 #[derive(Subcommand)]
@@ -1143,6 +1145,18 @@ fn account_cmd(a: AccountCmd) -> Res<()> {
             let c = accts.accounts[state::pick(&accts.accounts, &account)?].clone();
             state::remove_account(&c).map_err(|e| format!("couldn't forget {} on this computer ({e}), so it's still listed; try again", c.name()))?;
             say!("Signed out of {} and forgot its Secret Key on this computer. Your data on the server is untouched.", c.name());
+        }
+        AccountCmd::Plan => {
+            let s = state::open()?;
+            let day = |t: u64| plaintext_client::import::days_to_date((t / 86400) as i64);
+            match &s.plan {
+                None => say!("{} has no plan of its own on this server.", s.username()),
+                Some(p) if p.lapsed(now()) => say!("Your {} plan ended on {}, so the account is read-only until it's renewed: reading, exporting and deleting items for good (plaintext rm --for-good) still work.", p.name, day(p.until.unwrap_or_default())),
+                Some(p) => say!("Your {} plan{}.", p.name, p.until.map(|u| format!(" runs until {}", day(u))).unwrap_or_default()),
+            }
+            if let Some(url) = &s.checkout {
+                say!("Subscribe at {url}");
+            }
         }
         AccountCmd::Delete => {
             let mut s = state::open()?;

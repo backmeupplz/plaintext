@@ -1,6 +1,9 @@
 package com.borodutch.plaintext
 
+import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -64,6 +67,7 @@ import androidx.credentials.providerevents.exception.ImportCredentialsNoExportOp
 import androidx.credentials.providerevents.transfer.CredentialTypes
 import androidx.credentials.providerevents.transfer.ImportCredentialsRequest
 import uniffi.plaintext_ffi.ImportFormat
+import uniffi.plaintext_ffi.PlanInfo
 import uniffi.plaintext_ffi.SessionData
 import uniffi.plaintext_ffi.UserData
 import uniffi.plaintext_ffi.defaultLinkPage
@@ -186,6 +190,7 @@ fun AccountScreen(account: String) {
     val model = context.model
     val known = model.known(account) ?: run { model.pop(); return }
     val info = model.account(account)
+    val canPay = remember { linksOut(context) }
     var sessions by remember { mutableStateOf<List<SessionData>>(emptyList()) }
     var open by remember { mutableStateOf(false) }
     var invite by remember { mutableStateOf<String?>(null) }
@@ -214,6 +219,18 @@ fun AccountScreen(account: String) {
                     LabeledValue("Server", known.server)
                     if (info != null) LabeledValue("Your fingerprint", info.fingerprint)
                     if (info?.admin == true) Text("Server admin", color = P.muted)
+                }
+            }
+            info?.plan?.let { plan ->
+                Group {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        LabeledValue("Plan", planText(plan), mono = false)
+                        if (plan.lapsed) Text("This account is read-only until its plan is renewed. You can still read and export items and delete them for good, and new changes wait on this device until then.", color = P.muted, style = MaterialTheme.typography.bodySmall)
+                    }
+                    val url = plan.checkout?.takeIf { it.startsWith("https://") }
+                    if (url != null && canPay) NavRow("Subscribe", "Pay at ${Uri.parse(url).host}") {
+                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                    }
                 }
             }
             if (info == null) {
@@ -272,6 +289,23 @@ fun AccountScreen(account: String) {
         },
         dismissButton = { TextButton(onClick = { confirmSignOut = false }) { Text("Cancel") } },
     )
+}
+
+/** "Trial, until Dec 29, 2026" or "Personal, ended Dec 29, 2026". */
+private fun planText(p: PlanInfo): String {
+    val name = p.name.replaceFirstChar { it.uppercase() }
+    val until = p.until ?: return name
+    return "$name, ${if (p.lapsed) "ended" else "until"} ${dayText(until.toLong())}"
+}
+
+/** Google Play requires its own billing in apps it installed, so the link to pay outside the app shows only in other installs (F-Droid, a downloaded APK). */
+private fun linksOut(context: Context): Boolean {
+    val pm = context.packageManager
+    val from = runCatching {
+        if (Build.VERSION.SDK_INT >= 30) pm.getInstallSourceInfo(context.packageName).installingPackageName
+        else @Suppress("DEPRECATION") pm.getInstallerPackageName(context.packageName)
+    }.getOrElse { return false }
+    return from != "com.android.vending"
 }
 
 @Composable

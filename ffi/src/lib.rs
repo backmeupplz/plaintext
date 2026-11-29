@@ -228,6 +228,24 @@ pub struct AccountInfo {
     /// (you may only read it now, or it isn't shared with you any more):
     /// `unsent_changes` shows them, `discard_changes` drops them.
     pub problem_unsent: Vec<Option<String>>,
+    /// Its plan on a hosted server (DESIGN "Plans"); `None` on servers without
+    /// plans and for accounts that have none, which show nothing about plans.
+    pub plan: Option<PlanInfo>,
+}
+
+/// An account's plan, as of its last sync.
+#[derive(uniffi::Record, Clone, Debug, PartialEq)]
+pub struct PlanInfo {
+    /// "trial", "personal", or whatever the server's admin named it.
+    pub name: String,
+    /// When it ends or ended, in seconds since 1970 (`None`: never).
+    pub until: Option<u64>,
+    /// It has ended, so the account is read-only until it's renewed: reading,
+    /// exporting and deleting items for good still work, and new changes wait on this device.
+    pub lapsed: bool,
+    /// Where to pay for a plan, naming this account (only during a trial or once
+    /// the plan has lapsed). Offer it only where the app store allows linking out.
+    pub checkout: Option<String>,
 }
 
 /// This device's changes to a vault that haven't reached the server, to show
@@ -1162,7 +1180,7 @@ impl PlaintextApp {
                 Ok(s) => s,
                 Err(_) => {
                     let id = hex::encode(core::crypto::account_id(&sk));
-                    let account = AccountInfo { id, server, username: username.trim().into(), admin: false, fingerprint: String::new(), pending: false, problems: vec![], problem_vaults: vec![], problem_unsent: vec![] };
+                    let account = AccountInfo { id, server, username: username.trim().into(), admin: false, fingerprint: String::new(), pending: false, problems: vec![], problem_vaults: vec![], problem_unsent: vec![], plan: None };
                     let mut warning = format!("Your account was created, but signing in failed ({}). Save your Emergency Kit, then sign in with your password.", PlaintextError::from(e));
                     // ponytail: the inviter check needs a session, so it's said rather than retried on the next sign-in.
                     if invite.as_deref().is_some_and(|c| c.contains('.')) {
@@ -2491,7 +2509,7 @@ impl PlaintextApp {
 
     fn start_with(&self, s: S, server: String, saves: bool) -> Res<AccountInfo> {
         let id = hex::encode(s.account.id);
-        let info = AccountInfo { id: id.clone(), server: server.clone(), username: s.username().into(), admin: s.admin, fingerprint: s.me().fingerprint(), pending: false, problems: vec![], problem_vaults: vec![], problem_unsent: vec![] };
+        let info = AccountInfo { id: id.clone(), server: server.clone(), username: s.username().into(), admin: s.admin, fingerprint: s.me().fingerprint(), pending: false, problems: vec![], problem_vaults: vec![], problem_unsent: vec![], plan: None };
         let a = Arc::new(Acct { id: id.clone(), server, saves, info: RwLock::new(info), session: Mutex::new(s) });
         {
             let mut accounts = self.accounts.write().expect("lock");
@@ -2526,6 +2544,7 @@ impl PlaintextApp {
             info.problems = s.problems.iter().map(|p| p.text.clone()).collect();
             info.problem_vaults = s.problems.iter().map(|p| p.leave.map(|id| id.to_string())).collect();
             info.problem_unsent = s.problems.iter().map(|p| p.unsent.map(|id| id.to_string())).collect();
+            info.plan = s.plan.as_ref().map(|p| PlanInfo { name: p.name.clone(), until: p.until, lapsed: p.lapsed(now()), checkout: s.checkout.clone() });
         }
         let rows = s.vaults.iter().flat_map(|(vid, v)| {
             v.items().map(move |(id, item)| Row { account: a.id.clone(), vault: *vid, vault_name: v.meta.name.clone(), id: *id, item: item.clone() })

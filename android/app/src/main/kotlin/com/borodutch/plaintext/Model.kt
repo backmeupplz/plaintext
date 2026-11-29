@@ -439,6 +439,8 @@ class Model(val context: Context) {
         // "Immediately" skips the lock while a picker or share sheet is up; back after more than 5 minutes locks anyway.
         val minutes = vault.autoLockMinutes.takeIf { it > 0 } ?: 5
         if ((!locked || ownerChecked) && System.currentTimeMillis() - lastTouch > minutes * 60_000L) lock()
+        // Back from the browser after paying for a plan, say: pick up what changed meanwhile.
+        syncAll()
     }
 
     fun lock() {

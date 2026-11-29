@@ -90,9 +90,10 @@ const TAKES_ON: (StatusCode, &str) = (
 const FULL: (StatusCode, &str) =
     (StatusCode::INSUFFICIENT_STORAGE, "the account this counts against is out of storage: delete items (larger ones first: each deletion stores a small record, so deleting a tiny item may free nothing), share links or sent messages, or leave a vault someone handed you, to make room (attachments are freed about a week later, by a device that syncs the vault)");
 /// A lapsed plan's refusal: 507 too, so clients keep the change for later as when full.
+/// The only 507 text that says "plan": the extension words it apart from the others.
 const LAPSED: (StatusCode, &str) = (
     StatusCode::INSUFFICIENT_STORAGE,
-    "the plan of the account this counts against has ended, so it's read-only until the plan is renewed: reading, exporting and deleting still work",
+    "the plan of the account this counts against has ended, so it's read-only until the plan is renewed: reading, exporting and deleting items for good still work",
 );
 /// How long a paid invoice keeps a plan going past its period, so a renewal that
 /// takes a while to charge doesn't turn the account read-only meanwhile.
@@ -257,6 +258,10 @@ pub struct Config {
     pub stripe_secret: Option<String>,
     /// The Stripe price ids a plan is sold under: only invoice lines for these extend one.
     pub stripe_prices: Vec<String>,
+    /// Where people pay for a plan (an `https://` Stripe Payment Link, say):
+    /// `GET /v1/account` hands it, naming the account, to one on a trial or
+    /// whose plan has lapsed (DESIGN "Plans").
+    pub checkout: Option<String>,
     /// A Stripe API key that may cancel subscriptions (a restricted key with
     /// Subscriptions: write): deleting an account cancels its subscription with it.
     pub stripe_key: Option<String>,
@@ -1147,6 +1152,12 @@ async fn account(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Con
         .query_row("SELECT name, quota, until FROM plans WHERE account_id = ?", [&c.id], |r| Ok(Plan { name: r.get(0)?, quota: r.get(1)?, until: r.get(2)? }))
         .optional()
         .map_err(db_err)?;
+    // `client_reference_id` is what the Stripe webhook ties the payment to.
+    // A trial whose checkout already tied a customer to it is waiting on that payment, not a second one.
+    let subscribed = db.query_row("SELECT EXISTS(SELECT 1 FROM billing WHERE account_id = ?)", [&c.id], |r| r.get::<_, bool>(0)).map_err(db_err)?;
+    let checkout = cfg.checkout.as_ref().filter(|_| plan.as_ref().is_some_and(|p| (p.name == "trial" && !subscribed) || p.lapsed(now()))).map(|url| {
+        format!("{url}{}client_reference_id={}", if url.contains('?') { '&' } else { '?' }, hex::encode(&c.id))
+    });
     let paid = db
         .prepare("SELECT id FROM vaults WHERE creator = ?")
         .map_err(db_err)?
@@ -1164,6 +1175,7 @@ async fn account(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Con
         quota: plan.as_ref().and_then(|p| p.quota).or(cfg.quota),
         plan,
         plans: db.query_row("SELECT EXISTS(SELECT 1 FROM plans)", [], |r| r.get(0)).map_err(db_err)?,
+        checkout,
         usage,
         paid,
     }))
@@ -2710,6 +2722,13 @@ async fn delete_link(State(db): State<Db>, h: HeaderMap, Path(id): Path<String>)
 
 #[cfg(test)]
 mod tests {
+    /// The extension tells a lapsed plan's 507 from the others by the word "plan".
+    #[test]
+    fn only_the_lapsed_507_says_plan() {
+        assert!(super::LAPSED.1.contains("plan"));
+        assert!(!super::FULL.1.contains("plan") && !super::TAKES_ON.1.contains("plan"));
+    }
+
     /// Over the quota, adding someone with a new key whose items were staged first:
     /// the staged copies the re-seal uses up aren't room the change frees.
     #[test]
