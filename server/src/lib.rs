@@ -1335,18 +1335,20 @@ async fn end_session(State(db): State<Db>, h: HeaderMap, Path(id): Path<String>,
 }
 
 /// A trusted-device token, revoked by value: a device forgetting an account
-/// (`plaintext account remove`) whose session may not carry it.
+/// (`plaintext account remove`, signing out in the apps or the extension), whose
+/// session may not carry it or may be gone already.
 #[derive(Deserialize)]
 struct RevokeTrust {
     trust: String,
 }
 
-async fn revoke_trust(State(db): State<Db>, h: HeaderMap, Json(req): Json<RevokeTrust>) -> R<StatusCode> {
+/// No session needed (any `Authorization` is ignored): holding the token, 256 random
+/// bits, is the proof, and the answer is the same whether it was trusted or not.
+async fn revoke_trust(State(db): State<Db>, Json(req): Json<RevokeTrust>) -> R<StatusCode> {
     let db = lock(&db);
-    let c = caller(&db, &h)?;
     let th = sha256(req.trust.as_bytes());
     // The sessions that came with it lose their say over the keys with it (`key_let_in` needs live trust).
-    db.execute("DELETE FROM trusted_devices WHERE account_id = ? AND token_hash = ?", params![c.id, &th[..]]).map_err(db_err)?;
+    db.execute("DELETE FROM trusted_devices WHERE token_hash = ?", [&th[..]]).map_err(db_err)?;
     Ok(StatusCode::NO_CONTENT)
 }
 

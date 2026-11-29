@@ -317,7 +317,12 @@ async function fromPage(msg) {
       if (a) {
         // Ending its session, not just logging out, revokes the trust that spares this browser the key.
         const state = await session(`session:${a.key}`)
-        if (state) await endSession(a.server, JSON.parse(state).token)
+        const token = state && JSON.parse(state).token
+        // Locked, there's no session to end: the trust is revoked by value, which needs none
+        // (the token goes along, and the session ends after, for servers from before that).
+        // Not waited for, as `endSession`.
+        const revoked = a.trust ? send('POST', `${a.server}/v1/account/trust/revoke`, token, JSON.stringify({ trust: a.trust })).catch(() => {}) : null
+        if (token) Promise.resolve(revoked).then(() => endSession(a.server, token))
         await forget(a.key)
       }
       await dropSignIn(`signin:${msg.key}`)

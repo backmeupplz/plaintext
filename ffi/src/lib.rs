@@ -994,12 +994,6 @@ pub struct PlaintextApp {
     pending: Mutex<Option<(String, Pending<Http>)>>,
 }
 
-/// End this session on the server by its id (DESIGN "Trusted devices"), not
-/// `?keep_trust=1`, so the trust it came with is revoked too.
-fn end_this_session(s: &Session<Http>) -> Result<(), ClientError> {
-    s.end_session(&hex::encode(&core::crypto::sha256(s.token.as_bytes())[..8]))
-}
-
 fn not_found(what: &str) -> PlaintextError {
     PlaintextError::NotFound { message: what.into() }
 }
@@ -1201,27 +1195,45 @@ impl PlaintextApp {
     /// reachable) and delete this device's copies. A locked account's session is
     /// ended with what the keychain kept for it (`stored`), when there is any.
     /// Ending it, unlike logging out, also revokes the trust that spares this device
-    /// the security key at sign-in, so a copy of its trust file is no use.
+    /// the security key at sign-in, so a copy of its trust file is no use. That trust is
+    /// revoked by value too, since there may be no session left to end (DESIGN "Trusted devices").
     pub fn sign_out(&self, account: String, server: String, stored: Option<UnlockData>) {
-        if let Ok(id) = hex::decode(&account) {
-            let _ = std::fs::remove_file(self.trust_file(&server, &id));
-        }
-        let Ok(a) = self.acct(&account) else {
-            if let Some(u) = stored
-                && let Ok(acct) = account_of(&u)
-                && let Ok(s) = Session::resume(Http::new(&server), u.token, acct)
-            {
-                let _ = end_this_session(&s);
+        // Every local copy goes first, so a sign-out cut short while the server is slow leaves none.
+        let trust = hex::decode(&account).ok().and_then(|id| {
+            let file = self.trust_file(&server, &id);
+            let t = std::fs::read_to_string(&file).ok();
+            let _ = std::fs::remove_file(file);
+            t
+        });
+        let token = match self.acct(&account) {
+            Ok(a) => {
+                self.drop_account(&account);
+                let s = a.session.lock().unwrap_or_else(|e| e.into_inner());
+                let _ = std::fs::remove_dir_all(self.dir_for(&s.account));
+                Some(s.token.clone())
             }
-            if account.len() == 32 && hex::decode(&account).is_ok() {
-                let _ = std::fs::remove_dir_all(self.dir.join("vaults").join(&account[..16]));
+            Err(_) => {
+                if account.len() == 32 && hex::decode(&account).is_ok() {
+                    let _ = std::fs::remove_dir_all(self.dir.join("vaults").join(&account[..16]));
+                }
+                stored.map(|u| u.token)
             }
-            return;
         };
-        self.drop_account(&account);
-        let s = a.session.lock().unwrap_or_else(|e| e.into_inner());
-        let _ = end_this_session(&s);
-        let _ = std::fs::remove_dir_all(self.dir_for(&s.account));
+        let h = Http::new(&server);
+        // The session goes along for servers from before the revoke needed none.
+        let mut reachable = true;
+        if let Some(t) = trust
+            && let Ok(body) = serde_json::to_vec(&serde_json::json!({ "trust": t }))
+        {
+            reachable = !matches!(h.send("POST", "/v1/account/trust/revoke", token.as_deref(), Some(body)), Err(ClientError::Network(_)));
+        }
+        // Ended by its id (DESIGN "Trusted devices"), not logged out nor `?keep_trust=1`,
+        // so the trust it came with is revoked too. Not when the server just proved unreachable:
+        // the apps drop the account only once this returns, so a second timeout would keep it longer.
+        if reachable && let Some(t) = &token {
+            let id = hex::encode(&core::crypto::sha256(t.as_bytes())[..8]);
+            let _ = h.send("DELETE", &format!("/v1/sessions/{id}"), Some(t), None);
+        }
     }
 
     /// Every unlocked account, in the order they were unlocked.

@@ -541,7 +541,19 @@ fn security_key_sign_in() {
     assert!(key_needed(&desk_trust));
     assert!(!key_needed(&tablet_trust), "another device's trust stays");
     tablet.lock(false);
-    tablet.sign_out(id, server.clone(), Some(tablet_unlock));
+    let tablet_session = tablet_unlock.token.clone();
+    tablet.sign_out(id.clone(), server.clone(), Some(tablet_unlock));
     assert!(key_needed(&tablet_trust));
+    assert_eq!(Http::new(&url).send("GET", "/v1/sessions", Some(&tablet_session), None).unwrap().0, 401, "its kept session ended");
     assert!(!desk.trust_file(&server, &d.account_id).exists() && !tablet.trust_file(&server, &d.account_id).exists());
+
+    // And with no session left to end (locked with its sessions ended, nothing kept): revoked by value.
+    assert!(matches!(desk.login(url.clone(), r.secret_key.clone(), "pw2".into()), Err(PlaintextError::KeyNeeded)));
+    desk.finish_login(Some(codes[2].clone())).unwrap();
+    let desk_trust = trusted(&desk);
+    assert!(!key_needed(&desk_trust));
+    desk.lock(true);
+    desk.sign_out(id, server.clone(), None);
+    assert!(key_needed(&desk_trust));
+    assert!(!desk.trust_file(&server, &d.account_id).exists());
 }

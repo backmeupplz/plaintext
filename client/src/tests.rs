@@ -2938,13 +2938,18 @@ fn security_key_for_sign_in() {
     // Its other sessions' trust ended with it, so they have no say over the keys any more.
     assert_eq!(status(one.change_signin_keys(&d, login_ms(), &SigninKeyAction::Codes)), 403);
     assert!(alice.change_signin_keys(&d, login_ms(), &SigninKeyAction::Remove { id: B64(backup.id.clone()) }).unwrap().codes.is_empty());
-    let trust = with_key();
-    // Revoked by value (`plaintext account remove`): the device needs the key again, and the
-    // session that came with it has no say over the keys any more.
+    let (trust, other) = (with_key(), with_key());
+    // Revoked by value (forgetting the account on a device), with no session needed: the device
+    // needs the key again, and the session that came with it has no say over the keys any more.
     let mine = signed_in(&trust);
-    let body = serde_json::to_vec(&serde_json::json!({ "trust": trust })).unwrap();
-    assert_eq!(Http::new(&url).send("POST", "/v1/account/trust/revoke", Some(&mine.token), Some(body)).unwrap().0, 204);
+    let revoke = |t: &str, token: Option<&str>| {
+        let body = serde_json::to_vec(&serde_json::json!({ "trust": t })).unwrap();
+        Http::new(&url).send("POST", "/v1/account/trust/revoke", token, Some(body)).unwrap().0
+    };
+    assert_eq!(revoke("not a token", None), 204, "the same answer for any token");
+    assert_eq!(revoke(&trust, Some("an ended session")), 204, "a session isn't needed or checked");
     assert!(needs_key(&trust), "revoked");
+    assert!(!needs_key(&other), "another device's trust stays");
     assert_eq!(status(mine.change_signin_keys(&d, login_ms(), &SigninKeyAction::Codes)), 403);
 
     // A new password: every device needs the key again.

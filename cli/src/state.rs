@@ -213,12 +213,13 @@ pub fn remove_account(cfg: &Config) -> Res<()> {
     }
     crate::seckey::clear(cfg).map_err(|e| format!("couldn't delete this computer's security keys ({e})"))?;
     // This computer's trust token (sparing it the sign-in key) is revoked by value, so a copy of it
-    // (deleted below) is no use: the session may not carry it (one from before the account's first key).
+    // (deleted below) is no use: the session may not carry it (one from before the account's first key),
+    // or be gone. The server needs no session for it; the token goes along for servers from before that.
     // Then the session ends, without keeping its trust as logging out would. Best effort, as `forget`'s.
     let h = http(&cfg.server);
-    let send = |method: &str, path: &str, body: Option<Vec<u8>>| match (&st, &h) {
-        (Some(st), Ok(h)) => h.send(method, path, Some(&st.token), body).ok().map(|(code, _)| code),
-        _ => None,
+    let token = st.as_ref().map(|st| st.token.as_str());
+    let send = |method: &str, path: &str, body: Option<Vec<u8>>| {
+        h.as_ref().ok().and_then(|h| h.send(method, path, token, body).ok()).map(|(code, _)| code)
     };
     if let Ok(t) = entry(cfg, "trust")?.get()
         && send("POST", "/v1/account/trust/revoke", Some(serde_json::to_vec(&serde_json::json!({ "trust": t }))?)).is_none_or(|code| code >= 300)
