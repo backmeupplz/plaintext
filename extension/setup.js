@@ -136,8 +136,11 @@ function keys(a, i) {
     go,
   )
   const remove = async (k) => {
-    if (!confirm(`Remove ${k.name}? It won’t unlock ${a.username} here any more.`)) return
     try {
+      // Read now, not from when the list was drawn: the account may have been locked or unlocked since.
+      const now = (await ask('status')).accounts.find((x) => x.key === a.key)?.keys.find((x) => x.name === k.name)?.now
+      const locks = now ? `, and since ${a.username} is unlocked with it, removing it locks ${a.username} now` : ''
+      if (!confirm(`Remove ${k.name}? It won’t unlock ${a.username} here any more${locks}.`)) return
       await ask('removeKey', { key: a.key, name: k.name })
       refresh()
     } catch (x) {
@@ -163,10 +166,24 @@ function keys(a, i) {
   )
 }
 
-// The popup hands unlocking with a security key to this tab (#unlock), since the
-// browser's prompt for the key would close the popup.
+// The popup hands unlocking with a security key to this tab (#unlock, or
+// #unlock=<account> for one account), since the browser's prompt for the key
+// would close the popup.
 let unlockGot = null
-$('unlock').hidden = location.hash !== '#unlock'
+const unlockOnly = new URLSearchParams(location.hash.slice(1)).get('unlock')
+$('unlock').hidden = unlockOnly === null
+const keyUnlocking = () => ask('keyUnlocking', { key: unlockOnly || undefined })
+// Once nothing was left to unlock the button went; back here after a lock, it returns.
+async function offerAgain() {
+  const btn = $('unlock-btn')
+  if ($('unlock').hidden || !btn.hidden || document.visibilityState !== 'visible') return
+  if (!(await keyUnlocking()).allow.length || !btn.hidden) return
+  btn.hidden = false
+  $('unlock-msg').className = 'muted'
+  $('unlock-msg').textContent = ''
+}
+addEventListener('focus', offerAgain)
+document.addEventListener('visibilitychange', offerAgain)
 $('unlock-form').addEventListener('submit', async (e) => {
   e.preventDefault()
   const [msg, btn, pw] = [$('unlock-msg'), $('unlock-btn'), $('unlock-password')]
@@ -178,8 +195,8 @@ $('unlock-form').addEventListener('submit', async (e) => {
     // another tab renewed it meanwhile, it must not unlock without the PIN.
     const renew = !!unlockGot
     if (!unlockGot) {
-      const req = await ask('keyUnlocking')
-      if (!req.allow.length) throw named('none', 'No locked account here unlocks with a security key.')
+      const req = await keyUnlocking()
+      if (!req.allow.length) throw named('none', unlockOnly ? 'This account is unlocked already, or no security key unlocks it here.' : 'No locked account here unlocks with a security key.')
       unlockGot = await keySecret(req.rpId, req.allow)
     }
     msg.textContent = 'Unlocking…'
@@ -188,7 +205,7 @@ $('unlock-form').addEventListener('submit', async (e) => {
     pw.value = ''
     $('unlock-pw').hidden = true
     btn.textContent = 'Use my security key'
-    const more = (await ask('keyUnlocking')).allow.length > 0
+    const more = (await keyUnlocking()).allow.length > 0
     const notes = r.problems.map((p) => problemText(p.text)).join(' ')
     msg.className = ''
     msg.textContent = `Unlocked ${r.username} on ${new URL(r.server).host}. ${more ? 'Use your key again for another account, or close this tab.' : 'You can close this tab.'}${notes ? ` ${notes}` : ''}`

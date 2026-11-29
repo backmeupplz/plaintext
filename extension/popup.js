@@ -51,9 +51,15 @@ async function landing(problems = []) {
 }
 
 const hostOf = (server) => new URL(server).host
-/** Unlocking with a security key happens in a settings tab: the browser's prompt for the key would close the popup. */
-const keyButton = (cls = '') =>
-  el('button', { class: cls, type: 'button', onclick: () => chrome.tabs.create({ url: chrome.runtime.getURL('setup.html#unlock') }).then(() => close()) }, icon('key-round'), 'Use my security key')
+/** Unlocking with a security key happens in a settings tab: the browser's prompt for the key would close the popup.
+ *  With `key`, the tab unlocks only that account. */
+const keyButton = (cls = '', key = '') =>
+  el(
+    'button',
+    { class: cls, type: 'button', onclick: () => chrome.tabs.create({ url: chrome.runtime.getURL(`setup.html#unlock${key && `=${encodeURIComponent(key)}`}`) }).then(() => close()) },
+    icon('key-round'),
+    'Use my security key',
+  )
 /** Why an account that was unlocked can't be used now, if it can't. */
 const whyLocked = (a) => (a.error ? `${a.username} on ${hostOf(a.server)}: ${explain(a.error)}` : null)
 
@@ -281,7 +287,7 @@ async function lockedAccounts(note) {
         },
       },
       el('div', { class: 'unlock-row' }, pw, go),
-      a.keys.length > 0 && keyButton('small'),
+      a.keys.length > 0 && keyButton('small', a.key),
       err,
     )
     const banner = el(

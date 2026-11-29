@@ -261,12 +261,16 @@ async function fromPage(msg) {
       // again shows as locked, with why, so it can be unlocked afresh.
       const list = []
       for (const a of await accounts()) {
-        const row = { key: a.key, server: a.server, username: a.username, unlocked: false, keys: (a.seckeys?.keys ?? []).map((k) => ({ name: k.name, added: k.added })) }
+        const row = { key: a.key, server: a.server, username: a.username, unlocked: false, keys: [] }
         try {
           row.unlocked = Boolean(await account(a))
         } catch (e) {
           row.error = { name: e.name, message: e.message }
         }
+        // `now`: the key this account is unlocked with, whose removal locks it.
+        const state = row.unlocked && a.seckeys?.keys.length && (await session(`session:${a.key}`))
+        const id = state && (await sessionId(JSON.parse(state).token))
+        row.keys = (a.seckeys?.keys ?? []).map((k) => ({ name: k.name, added: k.added, now: k.session === id }))
         list.push(row)
       }
       return { accounts: list, ...(await settings()) }
@@ -286,7 +290,7 @@ async function fromPage(msg) {
     case 'addKey':
       return addKey(msg)
     case 'keyUnlocking':
-      return keyUnlocking()
+      return keyUnlocking(msg.key)
     case 'unlockKey':
       return unlockKey(msg)
     case 'removeKey':
@@ -715,10 +719,12 @@ async function addKey({ key, name, password, cred, output }) {
   return { name }
 }
 
-/** What the tab asks the key to unlock: every locked account's credentials, each with its account's salt. */
-async function keyUnlocking() {
+/** What the tab asks the key to unlock: every locked account's credentials (or only
+ *  account `key`'s), each with its account's salt. */
+async function keyUnlocking(key) {
   const allow = []
   for (const a of await accounts()) {
+    if (key && a.key !== key) continue
     // Unlocked counts as the popup counts it (this background may have restarted while the PIN was typed).
     if (!a.seckeys?.account_id || (await account(a).catch(() => null))) continue
     for (const k of a.seckeys.keys) allow.push({ cred: k.cred, salt: a.seckeys.salt })

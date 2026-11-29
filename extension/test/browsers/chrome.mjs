@@ -230,7 +230,8 @@ await p.close().catch(() => {})
 // Unlocking with a security key (DESIGN "Security keys"): an emulated CTAP 2.1 key
 // with a PIN and hmac-secret, in the settings tab, which every step here reuses
 // (the emulated key belongs to the tab).
-setup.on('dialog', (d) => d.accept())
+let confirmed = ''
+setup.on('dialog', (d) => ((confirmed = d.message()), d.accept()))
 await setup.bringToFront()
 await setup.goto(`${base}/setup.html`)
 const cdp = await setup.createCDPSession()
@@ -265,10 +266,10 @@ await setup.screenshot({ path: `${shots}/16-settings-key-added-${theme}.png` })
 check((await cdp.send('WebAuthn.getCredentials', { authenticatorId })).credentials.length === 1, 'the retried password made no second credential')
 
 // Lock, then unlock with the key in the settings tab, twice: locking leaves the key's session alone.
-async function keyUnlock(pw, hook) {
+async function keyUnlock(pw, hook, hash = '#unlock') {
   // WebAuthn answers only a focused page.
   await setup.bringToFront()
-  await setup.goto(`${base}/setup.html#unlock`)
+  await setup.goto(`${base}/setup.html${hash}`)
   await setup.reload()
   if (hook) await setup.evaluate(hook)
   await setup.click('#unlock-btn')
@@ -354,11 +355,48 @@ check(/doesn’t open its copy/.test(wrong?.error?.message) && !(await unlockedH
 said = await keyUnlock()
 check(/Unlocked alice/.test(said), `then the key alone unlocks again (${said})`)
 
+// Nothing left to unlock hides the button; back on the tab after a lock, it returns.
+const unlockButton = () => setup.$eval('#unlock-btn', (e) => !e.hidden)
+const hiddenAfter = !(await unlockButton())
+await setup.evaluate(async () => {
+  await chrome.runtime.sendMessage({ action: 'lock' })
+  window.dispatchEvent(new Event('focus'))
+})
+await setup.waitForFunction(() => !document.querySelector('#unlock-btn').hidden, { timeout: 10000 }).catch(() => {})
+check(hiddenAfter && (await unlockButton()) && !(await setup.$eval('#unlock-msg', (e) => e.textContent)), 'the tab offers the key again after a later lock')
+
+// With a key for bob too, a locked account's own key button unlocks that account only.
+const [aliceKey, bobKey] = ['alice@localhost:8080', 'bob@localhost:8080'].map(encodeURIComponent)
+const bob = '.accounts li:nth-child(2)'
+await setup.evaluate(() => chrome.runtime.sendMessage({ action: 'unlock', password: "bob's own password", key: 'bob@localhost:8080' }))
+await setup.goto(`${base}/setup.html`)
+await setup.reload()
+await setup.waitForSelector(`${bob} .add-key`)
+await setup.click(`${bob} .add-key`)
+await setup.type('#key-name-1', 'Green')
+await setup.type('#key-pw-1', "bob's own password")
+await setup.click(`${bob} .key-add button.primary`)
+await setup.waitForFunction((s) => document.querySelector(`${s} .key`), { timeout: 30000 }, bob).catch(() => {})
+check(/Green/.test(await setup.$eval(bob, (e) => e.textContent)), 'add a security key for bob too')
+p = await popup()
+await p.waitForSelector('.locked-account', { timeout: 30000 })
+await p.click('.locked-account button.small:not(.primary)')
+const handedOne = browser.waitForTarget((t) => t.url().endsWith(`/setup.html#unlock=${aliceKey}`), { timeout: 10000 })
+await p.$$eval('.locked-account button', (b) => b.find((x) => x.textContent === 'Use my security key').click())
+await (await (await handedOne).asPage()).close()
+check(true, "a locked account's key button hands that account to the settings tab")
+await setup.evaluate(() => chrome.runtime.sendMessage({ action: 'lock' }))
+said = await keyUnlock(null, null, `#unlock=${bobKey}`)
+check(/Unlocked bob.*You can close this tab/.test(said) && (await unlockedHere()).join() === 'bob', `the tab for bob unlocks bob only, with alice locked on the same key (${said})`)
+said = await keyUnlock(null, null, `#unlock=${aliceKey}`)
+check(/Unlocked alice/.test(said) && (await unlockedHere()).sort().join() === 'alice,bob', `the tab for alice unlocks alice (${said})`)
+
 // Removing it while unlocked with it ends its session, which locks the account.
 await setup.goto(`${base}/setup.html`)
 await setup.waitForSelector(`${alice} .key button`)
 await setup.click(`${alice} .key button`)
 await setup.waitForFunction((s) => !document.querySelector(`${s} .key`), { timeout: 10000 }, alice).catch(() => {})
+check(/removing it locks alice now/.test(confirmed), `removing it asks with a warning that it locks the account now (${confirmed})`)
 check(!(await setup.$(`${alice} .key`)) && !(await unlockedHere()).includes('alice'), 'remove the key, which locks the account it had unlocked')
 const devices = await setup.evaluate(async (pw) => {
   await chrome.runtime.sendMessage({ action: 'unlock', password: pw, key: 'alice@localhost:8080' })
@@ -367,6 +405,17 @@ const devices = await setup.evaluate(async (pw) => {
   return (await (await fetch('http://localhost:8080/v1/sessions', { headers: { Authorization: `Bearer ${token}` } })).json()).map((s) => s.device)
 }, password)
 check(devices.length > 0 && !devices.some((d) => d.includes('security key')), `the server no longer has the key's session (${devices})`)
+
+// Unlocked with the password, removing bob's key leaves bob unlocked, and the question says nothing of locking.
+await setup.evaluate(async () => {
+  await chrome.runtime.sendMessage({ action: 'lock' })
+  await chrome.runtime.sendMessage({ action: 'unlock', password: "bob's own password", key: 'bob@localhost:8080' })
+})
+await setup.reload()
+await setup.waitForSelector(`${bob} .key button`)
+await setup.click(`${bob} .key button`)
+await setup.waitForFunction((s) => !document.querySelector(`${s} .key`), { timeout: 10000 }, bob).catch(() => {})
+check(/Green/.test(confirmed) && !/locks/.test(confirmed) && !(await setup.$(`${bob} .key`)) && (await unlockedHere()).includes('bob'), `removing a key bob isn't unlocked with doesn't warn or lock (${confirmed})`)
 
 await browser.close()
 log(failures ? `${failures} FAILED` : 'all passed')
