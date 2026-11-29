@@ -994,6 +994,12 @@ pub struct PlaintextApp {
     pending: Mutex<Option<(String, Pending<Http>)>>,
 }
 
+/// End this session on the server by its id (DESIGN "Trusted devices"), not
+/// `?keep_trust=1`, so the trust it came with is revoked too.
+fn end_this_session(s: &Session<Http>) -> Result<(), ClientError> {
+    s.end_session(&hex::encode(&core::crypto::sha256(s.token.as_bytes())[..8]))
+}
+
 fn not_found(what: &str) -> PlaintextError {
     PlaintextError::NotFound { message: what.into() }
 }
@@ -1194,6 +1200,8 @@ impl PlaintextApp {
     /// Sign this device out of one account: end the session on the server (when
     /// reachable) and delete this device's copies. A locked account's session is
     /// ended with what the keychain kept for it (`stored`), when there is any.
+    /// Ending it, unlike logging out, also revokes the trust that spares this device
+    /// the security key at sign-in, so a copy of its trust file is no use.
     pub fn sign_out(&self, account: String, server: String, stored: Option<UnlockData>) {
         if let Ok(id) = hex::decode(&account) {
             let _ = std::fs::remove_file(self.trust_file(&server, &id));
@@ -1203,7 +1211,7 @@ impl PlaintextApp {
                 && let Ok(acct) = account_of(&u)
                 && let Ok(s) = Session::resume(Http::new(&server), u.token, acct)
             {
-                let _ = s.logout();
+                let _ = end_this_session(&s);
             }
             if account.len() == 32 && hex::decode(&account).is_ok() {
                 let _ = std::fs::remove_dir_all(self.dir.join("vaults").join(&account[..16]));
@@ -1212,7 +1220,7 @@ impl PlaintextApp {
         };
         self.drop_account(&account);
         let s = a.session.lock().unwrap_or_else(|e| e.into_inner());
-        let _ = s.logout();
+        let _ = end_this_session(&s);
         let _ = std::fs::remove_dir_all(self.dir_for(&s.account));
     }
 

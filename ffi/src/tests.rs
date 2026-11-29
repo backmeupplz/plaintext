@@ -523,5 +523,25 @@ fn security_key_sign_in() {
     let id = tablet.finish_login(Some(codes[0].clone())).unwrap().account.id;
     tablet.login(url.clone(), r.secret_key.clone(), "pw".into()).unwrap();
     // A recovery code lets it in, so it may change the password.
-    tablet.change_password(id, r.secret_key.clone(), "pw".into(), "pw2".into()).unwrap();
+    tablet.change_password(id.clone(), r.secret_key.clone(), "pw".into(), "pw2".into()).unwrap();
+
+    // Signing out revokes the device's trust on the server, so a copy of it needs the key again:
+    // unlocked (the desk, let in by another recovery code), and locked with what the keychain kept (the tablet).
+    let d = derive("pw2", &sk);
+    let (desk, _ddir) = app();
+    assert!(matches!(desk.login(url.clone(), r.secret_key.clone(), "pw2".into()), Err(PlaintextError::KeyNeeded)));
+    desk.finish_login(Some(codes[1].clone())).unwrap();
+    let tablet_unlock = tablet.unlock_data(id.clone()).unwrap();
+    let server = normalize_server(&url).unwrap();
+    let trusted = |app: &PlaintextApp| std::fs::read_to_string(app.trust_file(&server, &d.account_id)).unwrap();
+    let key_needed = |trust: &str| matches!(Session::sign_in(Http::new(&url), &d, "copy", Some(trust)).unwrap(), SignIn::Key(_));
+    let (desk_trust, tablet_trust) = (trusted(&desk), trusted(&tablet));
+    assert!(!key_needed(&desk_trust) && !key_needed(&tablet_trust));
+    desk.sign_out(id.clone(), server.clone(), None);
+    assert!(key_needed(&desk_trust));
+    assert!(!key_needed(&tablet_trust), "another device's trust stays");
+    tablet.lock(false);
+    tablet.sign_out(id, server.clone(), Some(tablet_unlock));
+    assert!(key_needed(&tablet_trust));
+    assert!(!desk.trust_file(&server, &d.account_id).exists() && !tablet.trust_file(&server, &d.account_id).exists());
 }
