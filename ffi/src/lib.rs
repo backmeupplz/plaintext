@@ -1045,6 +1045,26 @@ fn item_hash(it: &Item) -> String {
     hex::encode(core::crypto::sha256(&serde_json::to_vec(it).unwrap_or_default()))
 }
 
+/// Delete a move's original now, or not at all. Unlike someone's own delete, one
+/// whose push doesn't land is taken back: a later sync would send it without the
+/// checks, maybe after the new copy is gone (`finish_moves` checks again instead).
+fn delete_original(s: &mut S, vid: &Hex, iid: Hex) -> Result<(), ClientError> {
+    #[cfg(test)]
+    {
+        if let Some(f) = tests::BEFORE_DELETE.take() {
+            f(s);
+        }
+    }
+    let before = s.vaults.get(vid).and_then(|v| core::Vault::restore(&s.account, *vid, &v.snapshot(&s.account)).ok());
+    let r = s.delete_item(vid, iid);
+    if r.is_err()
+        && let (Some(b), Some(v)) = (before, s.vaults.get_mut(vid))
+    {
+        v.undelete(iid, &b);
+    }
+    r
+}
+
 fn get_item(s: &S, vid: &Hex, iid: &Hex) -> Res<Item> {
     s.vaults.get(vid).and_then(|v| v.get(iid)).cloned().ok_or_else(|| not_found("that item"))
 }
@@ -1493,7 +1513,7 @@ impl PlaintextApp {
                 // Edited elsewhere since it was copied: both stay (`delete_item`'s own
                 // pull gives way to an edit landing after this one).
                 if get_item(s, &vid, &iid).is_ok_and(|i| item_hash(&i) == hash) {
-                    s.delete_item(&vid, iid)?;
+                    delete_original(s, &vid, iid)?;
                 }
                 Ok(())
             })
@@ -1994,9 +2014,10 @@ impl PlaintextApp {
     /// Finish the moves a lock cut short (`move_item`) that involve account `id`:
     /// its own records, and other accounts' records of moves into it. A record's
     /// original is deleted only once a pull just now shows it as it was and the
-    /// new copy still there. Otherwise both copies stay, as before. A record stays
-    /// while that can't be checked (offline, a server error, the other account
-    /// locked) and is tried again at the next unlock or sync.
+    /// new copy still there, and only by a push that lands now (`delete_original`).
+    /// Otherwise both copies stay, as before. A record stays while that can't be
+    /// done (offline, a server error, the other account locked) and is tried again
+    /// at the next unlock or sync.
     fn finish_moves(&self, id: &str) {
         let all = self.accounts.read().expect("lock").clone();
         for a in &all {
@@ -2024,7 +2045,11 @@ impl PlaintextApp {
         let fields = text.as_deref().and_then(|t| std::str::from_utf8(t).ok()).map(|t| t.split(' ').map(String::from).collect::<Vec<_>>());
         let Some([vid, iid, acct, to, nid, hash]) = fields.as_deref() else { return true };
         let (Ok(vid), Ok(iid), Ok(to), Ok(nid)) = (vid.parse::<Hex>(), iid.parse::<Hex>(), to.parse::<Hex>(), nid.parse::<Hex>()) else { return true };
-        let Some(target) = self.accounts.read().expect("lock").iter().find(|x| x.id == *acct).cloned() else { return false };
+        let Some(target) = self.accounts.read().expect("lock").iter().find(|x| x.id == *acct).cloned() else {
+            // Kept while the target account is locked. Signed out of (`sign_out` removed
+            // its folder), it never comes back: both copies stay.
+            return acct.get(..16).is_some_and(|d| !self.dir.join("vaults").join(d).exists());
+        };
         // A pull that didn't reach the server (or a signed-out session) keeps the
         // record; one the server refused drops it (both copies stay), so no record
         // is tried forever.
@@ -2045,11 +2070,15 @@ impl PlaintextApp {
         };
         let mut s = session(a);
         let original = pulled(&mut s, &vid).map(|ok| ok && s.vaults.get(&vid).and_then(|v| v.get(&iid)).is_some_and(|it| item_hash(it) == *hash));
-        if original.is_some_and(|o| o && copy) {
-            // Pushed now; a push cut short leaves the delete for the next sync.
-            let _ = s.delete_item(&vid, iid);
+        let mut done = original.is_some();
+        if original.is_some_and(|o| o && copy)
+            && let Err(e) = delete_original(&mut s, &vid, iid)
+        {
+            // Taken back: tried again, checks and all, while the server can't be
+            // reached; one that refused it leaves both copies.
+            done = !matches!(e, ClientError::Network(_) | ClientError::Server(401 | 500.., _));
         }
-        self.persist(a, &s).is_ok() && original.is_some()
+        self.persist(a, &s).is_ok() && done
     }
 
     fn drop_account(&self, id: &str) {

@@ -230,6 +230,26 @@ impl Vault {
         self.deleted.insert(id);
     }
 
+    /// Take back a delete of `id` that wasn't pushed, putting the item back as
+    /// `before` (this vault before the delete) had it. Nothing else goes back, so
+    /// a pull since keeps what it verified (the rollback guard included). False
+    /// if no such delete is queued.
+    pub fn undelete(&mut self, id: Hex, before: &Vault) -> bool {
+        let Some(e) = before.entries.get(&id).filter(|_| self.deleted.contains(&id)) else { return false };
+        if before.dirty.contains(&id) || self.base.get(&id) != Some(&h(&e.blob)) {
+            // An edit, or a blob the server has since re-sealed (a key rotation
+            // a pull brought): it goes back as a change, rebased on the server's copy.
+            self.put(id, e.item.clone());
+        } else {
+            self.deleted.remove(&id);
+            self.entries.insert(id, e.clone());
+            self.base.remove(&id);
+            self.base_content.remove(&id);
+            self.base_files.remove(&id);
+        }
+        true
+    }
+
     /// Of the files the server lists for this vault, the ones to delete: no item
     /// refers to them (current fields, earlier versions, or the server's copy of
     /// an item with a change pending here), and this device has seen them so for

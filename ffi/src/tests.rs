@@ -4,10 +4,58 @@ use super::*;
 use plaintext_client::Problem;
 
 type MidMove = Option<Box<dyn FnOnce(&PlaintextApp)>>;
+type Cut = Box<dyn FnOnce(&mut S)>;
 
 thread_local! {
     /// Run between a move's new copy and the delete of its original.
     pub(super) static MID_MOVE: std::cell::Cell<MidMove> = const { std::cell::Cell::new(None) };
+    /// Run right before a move's original is deleted (`delete_original`).
+    pub(super) static BEFORE_DELETE: std::cell::Cell<Option<Cut>> = const { std::cell::Cell::new(None) };
+}
+
+const OFFLINE: &str = "http://127.0.0.1:9";
+
+/// A proxy to `upstream` that answers 503 to the requests starting with `fail`
+/// ("" fails all of them, "PUT " only pushes).
+fn failing(upstream: &str, fail: &'static str) -> String {
+    use std::io::{BufRead, Read, Write};
+    let up = upstream.trim_start_matches("http://").to_string();
+    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}", l.local_addr().unwrap());
+    std::thread::spawn(move || {
+        for c in l.incoming().flatten() {
+            let mut r = std::io::BufReader::new(c);
+            let (mut head, mut len) = (String::new(), 0);
+            loop {
+                let mut line = String::new();
+                if r.read_line(&mut line).unwrap_or(0) == 0 || line == "\r\n" {
+                    break;
+                }
+                let lower = line.to_ascii_lowercase();
+                if let Some(v) = lower.strip_prefix("content-length:") {
+                    len = v.trim().parse().unwrap_or(0);
+                }
+                if !lower.starts_with("connection:") {
+                    head.push_str(&line);
+                }
+            }
+            let mut body = vec![0; len];
+            let _ = r.read_exact(&mut body);
+            let reply = if head.starts_with(fail) {
+                b"HTTP/1.1 503 Service Unavailable\r\ncontent-length: 0\r\nconnection: close\r\n\r\n".to_vec()
+            } else {
+                // One request per connection, so every request is looked at.
+                let mut u = std::net::TcpStream::connect(&up).unwrap();
+                let _ = u.write_all(format!("{head}connection: close\r\n\r\n").as_bytes());
+                let _ = u.write_all(&body);
+                let mut out = Vec::new();
+                let _ = u.read_to_end(&mut out);
+                out
+            };
+            let _ = r.into_inner().write_all(&reply);
+        }
+    });
+    url
 }
 
 fn lock_mid_move() {
@@ -359,6 +407,185 @@ fn move_across_a_lock() {
     assert_eq!(alice.item(a.clone(), personal.clone(), notes).unwrap().notes, "edited");
     assert!(titles(&alice, &work).contains(&"Notes".to_string()));
     assert_eq!(std::fs::read_dir(&moves).unwrap().count(), 0);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A move whose last step doesn't reach the server keeps its record and both
+/// copies, and the next sync finishes it with fresh checks. A delete of the
+/// original that didn't land is taken back, so that sync doesn't send it unchecked.
+#[test]
+fn move_cut_short_by_the_server() {
+    let url = server();
+    let (alice, dir) = app();
+    let r = alice.signup(url.clone(), "alice".into(), "pw".into(), Some("setup-code".into())).unwrap();
+    let (a, secret_key) = (r.account.id.clone(), r.secret_key.clone());
+    let personal = alice.vaults()[0].id.clone();
+    let work = alice.create_vault(a.clone(), "Work".into()).unwrap();
+    let (phone, _) = app();
+    phone.login(url.clone(), r.secret_key.clone(), "pw".into()).unwrap();
+    let records = || std::fs::read_dir(dir.join("vaults").join(&a[..16]).join("moves")).unwrap().count();
+    let titles = |app: &PlaintextApp, v: &str| app.items(None, Some(v.into()), "".into(), false).into_iter().map(|i| i.title).collect::<Vec<_>>();
+    let add = |title: &str| {
+        let mut it = item_template("login".into());
+        it.title = title.into();
+        alice.put_item(a.clone(), personal.clone(), None, it).unwrap()
+    };
+    let set = |f: Cut| f(&mut alice.acct(&a).unwrap().session.lock().unwrap());
+    let reconnect = || {
+        let u = url.clone();
+        set(Box::new(move |s| s.t.base = u));
+    };
+
+    // The delete's push fails after the last check: the delete is taken back.
+    let (down, pushes) = (failing(&url, ""), failing(&url, "PUT "));
+    let router = add("Router");
+    let p = pushes.clone();
+    BEFORE_DELETE.set(Some(Box::new(move |s| s.t.base = p)));
+    let r = alice.move_item(a.clone(), personal.clone(), router.clone(), a.clone(), work.clone());
+    assert!(BEFORE_DELETE.take().is_none(), "the cut landed before the delete");
+    assert!(matches!(r, Err(PlaintextError::Server { code: 503, .. })), "{r:?}");
+    assert_eq!(records(), 1);
+    assert!(alice.item(a.clone(), personal.clone(), router.clone()).is_ok(), "the delete is taken back");
+    assert!(!alice.accounts()[0].pending);
+    reconnect();
+    // The copy deleted on another device meanwhile: the next sync keeps the original.
+    phone.sync(a.clone()).unwrap();
+    let copy = phone.items(None, Some(work.clone()), "".into(), false).into_iter().find(|i| i.title == "Router").unwrap();
+    phone.delete_item(a.clone(), work.clone(), copy.id).unwrap();
+    alice.sync(a.clone()).unwrap();
+    assert!(alice.item(a.clone(), personal.clone(), router.clone()).is_ok());
+    assert_eq!(records(), 0);
+    phone.sync(a.clone()).unwrap();
+    assert!(phone.item(a.clone(), personal.clone(), router).is_ok(), "the original survives");
+
+    // Also when the delete's own pull drops another queued delete (another device
+    // made it too): every delete still queued means none landed.
+    let (gone, kept) = (add("Old"), add("Kept"));
+    set(Box::new(|s| s.t.base = OFFLINE.into()));
+    alice.delete_item(a.clone(), personal.clone(), gone.clone()).unwrap();
+    reconnect();
+    assert!(alice.accounts()[0].pending, "the delete of Old waits");
+    let (tablet, _) = app();
+    tablet.login(url.clone(), secret_key.clone(), "pw".into()).unwrap();
+    fn counter(app: &PlaintextApp, acct: &str, vault: &str) -> u64 {
+        app.acct(acct).unwrap().session.lock().unwrap().vaults[&vault.parse::<Hex>().unwrap()].counter
+    }
+    let seen = std::rc::Rc::new(std::cell::Cell::new(0));
+    let (acct, vault, p, t) = (a.clone(), personal.clone(), pushes.clone(), seen.clone());
+    BEFORE_DELETE.set(Some(Box::new(move |s| {
+        tablet.delete_item(acct.clone(), vault.clone(), gone).unwrap();
+        t.set(counter(&tablet, &acct, &vault));
+        s.t.base = p;
+    })));
+    let res = alice.move_item(a.clone(), personal.clone(), kept.clone(), a.clone(), work.clone());
+    assert!(BEFORE_DELETE.take().is_none() && res.is_err(), "{res:?}");
+    assert!(alice.item(a.clone(), personal.clone(), kept.clone()).is_ok(), "the delete is taken back");
+    // Only that delete: the rollback guard keeps what the delete's pull verified.
+    assert!(seen.get() > 0 && counter(&alice, &a, &personal) >= seen.get(), "{} < {}", counter(&alice, &a, &personal), seen.get());
+    assert_eq!(records(), 1);
+    reconnect();
+    alice.sync(a.clone()).unwrap();
+    assert!(alice.item(a.clone(), personal.clone(), kept).is_err() && !alice.accounts()[0].pending);
+    assert_eq!(records(), 0);
+
+    // Offline, a server error or a session the server ended after the new copy:
+    // the record waits with both copies, and a sync that reaches the server finishes it.
+    let token = alice.acct(&a).unwrap().session.lock().unwrap().token.clone();
+    let cut = |kind: &str| -> Cut {
+        let (down, pushes, wrong) = (down.clone(), pushes.clone(), "0".repeat(token.len()));
+        match kind {
+            "offline" => Box::new(|s| s.t.base = OFFLINE.into()),
+            "down" => Box::new(move |s| s.t.base = down),
+            "pushes fail" => Box::new(move |s| s.t.base = pushes),
+            _ => Box::new(move |s| s.token = wrong),
+        }
+    };
+    let error = |kind: &str, e: &PlaintextError| match kind {
+        "offline" => matches!(e, PlaintextError::Network { .. }),
+        "signed out" => matches!(e, PlaintextError::SignedOut),
+        _ => matches!(e, PlaintextError::Server { code: 503, .. }),
+    };
+    let restore = || {
+        reconnect();
+        let t = token.clone();
+        set(Box::new(move |s| s.token = t));
+    };
+    let mut moved = vec!["Kept".to_string()];
+    // Each failure where it's new: the keep list after the new copy, and a delete
+    // that is taken back in the move and in a sync (a 503 push, a 401 pull).
+    let cases = [
+        ("offline", "mid-move"),
+        ("down", "mid-move"),
+        ("signed out", "mid-move"),
+        ("pushes fail", "before the delete"),
+        ("signed out", "before the delete"),
+        ("pushes fail", "in a sync"),
+        ("signed out", "in a sync"),
+    ];
+    for (kind, stage) in cases {
+        {
+            let title = format!("{kind} {stage}");
+            let item = add(&title);
+            let c = cut(kind);
+            if stage == "mid-move" {
+                let acct = a.clone();
+                MID_MOVE.set(Some(Box::new(move |app| c(&mut app.acct(&acct).unwrap().session.lock().unwrap()))));
+            } else {
+                BEFORE_DELETE.set(Some(if stage == "in a sync" { cut("offline") } else { c }));
+            }
+            let r = alice.move_item(a.clone(), personal.clone(), item.clone(), a.clone(), work.clone());
+            assert!(MID_MOVE.take().is_none() && BEFORE_DELETE.take().is_none(), "{title}: the cut landed");
+            if stage == "in a sync" {
+                restore();
+                BEFORE_DELETE.set(Some(cut(kind)));
+                alice.sync(a.clone()).unwrap();
+                assert!(BEFORE_DELETE.take().is_none(), "{title}: the sync tried the delete");
+            } else {
+                assert!(r.as_ref().is_err_and(|e| error(kind, e)), "{title}: {r:?}");
+            }
+            assert_eq!(records(), 1, "{title}: the record waits");
+            assert!(alice.item(a.clone(), personal.clone(), item.clone()).is_ok(), "{title}: the delete is taken back");
+            assert!(!alice.accounts()[0].pending, "{title}");
+            assert!(titles(&alice, &work).contains(&title), "{title}");
+            restore();
+            alice.sync(a.clone()).unwrap();
+            assert!(alice.item(a.clone(), personal.clone(), item).is_err(), "{title}: the sync finishes it");
+            assert!(!alice.accounts()[0].pending, "{title}");
+            assert_eq!(records(), 0, "{title}");
+            moved.push(title);
+        }
+    }
+
+    phone.sync(a.clone()).unwrap();
+    assert_eq!(titles(&phone, &personal), ["Router"]);
+    moved.sort_by_key(|t| t.to_lowercase());
+    assert_eq!(titles(&phone, &work), moved);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A move into an account that is then signed out of: its record goes, and both copies stay.
+#[test]
+fn move_into_a_signed_out_account() {
+    let url = server_with(plaintext_server::Config { open_signup: true, ..Default::default() });
+    let (app, dir) = app();
+    let x = app.signup(url.clone(), "alice".into(), "pw".into(), None).unwrap();
+    let y = app.signup(url.clone(), "bob".into(), "pw".into(), None).unwrap();
+    let (a, b) = (x.account.id.clone(), y.account.id.clone());
+    let default = |id: &str| app.vaults().into_iter().find(|v| v.account_id == id && v.is_default).unwrap().id;
+    let (from, to) = (default(&a), default(&b));
+    let mut it = item_template("login".into());
+    it.title = "Router".into();
+    let item = app.put_item(a.clone(), from.clone(), None, it).unwrap();
+    lock_mid_move();
+    assert!(matches!(app.move_item(a.clone(), from.clone(), item.clone(), b.clone(), to), Err(PlaintextError::Locked)));
+    assert!(MID_MOVE.take().is_none(), "the lock landed mid-move");
+    let records = || std::fs::read_dir(dir.join("vaults").join(&a[..16]).join("moves")).unwrap().count();
+    app.resume(url.clone(), x.unlock.clone().unwrap()).unwrap();
+    assert_eq!(records(), 1, "kept while the other account is locked");
+    app.sign_out(b, url.clone(), y.unlock);
+    app.sync(a.clone()).unwrap();
+    assert_eq!(records(), 0);
+    assert!(app.item(a, from, item).is_ok(), "the original stays");
     let _ = std::fs::remove_dir_all(dir);
 }
 

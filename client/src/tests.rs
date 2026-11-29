@@ -2098,6 +2098,37 @@ fn an_edit_or_delete_keeps_another_device_s_newer_change() {
     assert_eq!(netflix, ["alice-v2", "bob-v2"], "alice's edit is kept as a conflict copy");
 }
 
+/// A queued delete taken back (`Vault::undelete`) after a pull brought a key
+/// rotation: this device's blob of the item is stale, so the item goes back as a
+/// change, and later pulls still work.
+#[test]
+fn a_delete_taken_back_after_a_key_rotation() {
+    let (url, _) = server();
+    let (sk, mut alice) = join(Http::new(&url), "alice", "alice pw", Some("first-run-code"), "laptop");
+    let code = alice.invite().unwrap();
+    let (_, _bob) = join(Http::new(&url), "bob", "bob pw", Some(&code), "phone");
+    alice.sync().unwrap();
+    let fam = alice.create_vault("Family").unwrap();
+    let (n, d) = (plaintext_core::new_item_id(), plaintext_core::new_item_id());
+    alice.put_item(&fam, n, item("Netflix", "v1")).unwrap();
+    alice.share_vault(&fam, "bob", Role::Writer, None).unwrap();
+    let mut tablet = login(&url, "alice pw", &sk);
+    tablet.sync().unwrap();
+
+    let before = Vault::restore(&alice.account, fam, &alice.vaults[&fam].snapshot(&alice.account)).unwrap();
+    alice.vaults.get_mut(&fam).unwrap().delete(n);
+    tablet.revoke(&fam, "bob").unwrap();
+    alice.pull(&fam).unwrap();
+    assert!(alice.vaults.get_mut(&fam).unwrap().undelete(n, &before));
+    assert!(alice.vaults[&fam].has_changes(), "goes back as a change");
+    tablet.put_item(&fam, d, item("Disney", "v1")).unwrap();
+    alice.pull(&fam).unwrap();
+    alice.sync().unwrap();
+    assert!(!alice.vaults[&fam].has_changes());
+    tablet.sync().unwrap();
+    assert_eq!(tablet.vaults[&fam].get(&n).map(|i| i.password.as_str()), Some("v1"));
+}
+
 #[test]
 fn a_vault_no_longer_listed_can_drop_its_unsent_changes() {
     let (url, path) = server();
