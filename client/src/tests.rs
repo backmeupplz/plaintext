@@ -886,7 +886,8 @@ fn signup_and_login_rate_limits() {
         req.send("{}").unwrap().status().as_u16()
     }
     let post = |url: &str, path: &str, xff: Option<&str>| post_lines(url, path, xff.as_slice());
-    let open = plaintext_server::Config { open_signup: true, ..Default::default() };
+    // One frozen hour, so the counts can't reset mid-test.
+    let open = plaintext_server::Config { open_signup: true, limit_clock: Some(|| 0), ..Default::default() };
 
     // Invite-only servers have no limits.
     let (url, _) = server();

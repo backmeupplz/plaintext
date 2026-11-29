@@ -198,6 +198,9 @@ pub struct Config {
     /// Clients reach this server over HTTPS (a `PLAINTEXT_URL` entry starts with
     /// `https://`): every response tells browsers to keep using it.
     pub hsts: bool,
+    /// The clock (seconds since 1970) the hourly rate-limit windows follow.
+    /// `None`: the system clock. Tests pin it so a run can't straddle an hour.
+    pub limit_clock: Option<fn() -> u64>,
     /// Bytes of rosters, manifests and items one pull response carries before
     /// the client asks for the next page. `None`: `PULL_PAGE` (tests page sooner).
     pub pull_page: Option<usize>,
@@ -230,6 +233,7 @@ fn app(db: Connection, cfg: Config) -> Router {
         }
     });
     let hsts = cfg.hsts;
+    let limiter = Arc::new(Limiter::new(cfg.limit_clock.unwrap_or(now)));
     let limits = axum::middleware::from_fn(rate_limit);
     let big = |n: usize| (axum::middleware::from_fn_with_state(db.clone(), signed_in), DefaultBodyLimit::max(n));
     Router::new()
@@ -267,7 +271,7 @@ fn app(db: Connection, cfg: Config) -> Router {
             r
         }))
         .layer(axum::Extension(cfg))
-        .layer(axum::Extension(Arc::new(Limiter::default())))
+        .layer(axum::Extension(limiter))
         .with_state(db)
         // Outermost, so 404s and body-limit refusals carry it too.
         .layer(axum::middleware::map_response(move |mut r: Response| async move {
@@ -297,19 +301,26 @@ const LIMITER_KEYS: usize = 100_000;
 
 // ponytail: in-memory windows per clock hour, so they reset on restart and aren't
 // shared between processes. Move to SQLite or the proxy if the server ever runs as several.
-#[derive(Default)]
-struct Limiter(Mutex<(u64, HashMap<LimitKey, u32>)>);
+struct Limiter {
+    clock: fn() -> u64,
+    windows: Mutex<(u64, HashMap<LimitKey, u32>)>,
+}
 
 /// A client address, and whether it's signing up (or else logging in).
 type LimitKey = (IpAddr, bool);
 
 impl Limiter {
+    fn new(clock: fn() -> u64) -> Self {
+        Limiter { clock, windows: Mutex::default() }
+    }
+
     /// Takes one attempt for `key` if it has any left this hour.
     fn take(&self, key: LimitKey, max: u32) -> bool {
-        let mut guard = lock(&self.0);
+        let mut guard = lock(&self.windows);
         let (hour, map) = &mut *guard;
-        if *hour != now() / 3600 {
-            *hour = now() / 3600;
+        let this_hour = (self.clock)() / 3600;
+        if *hour != this_hour {
+            *hour = this_hour;
             map.clear();
         }
         // A full table refuses new signups but lets logins through, so nobody can
@@ -326,7 +337,7 @@ impl Limiter {
     }
 
     fn give_back(&self, key: LimitKey) {
-        if let Some(n) = lock(&self.0).1.get_mut(&key) {
+        if let Some(n) = lock(&self.windows).1.get_mut(&key) {
             *n = n.saturating_sub(1);
         }
     }
@@ -1978,13 +1989,26 @@ mod tests {
     /// A full rate-limit table refuses new signups but never logins.
     #[test]
     fn full_limiter_still_lets_logins_through() {
-        let l = super::Limiter::default();
+        let l = super::Limiter::new(|| 0);
         for i in 0..super::LIMITER_KEYS as u32 {
             assert!(l.take((std::net::Ipv4Addr::from(i).into(), true), 1));
         }
         let new = std::net::IpAddr::from([255, 255, 255, 255]);
         assert!(!l.take((new, true), 1));
         assert!(l.take((new, false), 1));
+    }
+
+    /// The counts last until the limiter's clock reaches the next hour.
+    #[test]
+    fn limiter_resets_on_the_hour() {
+        use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
+        static NOW: AtomicU64 = AtomicU64::new(7199);
+        let l = super::Limiter::new(|| NOW.load(Relaxed));
+        let key = (std::net::IpAddr::from([192, 0, 2, 1]), true);
+        assert!(l.take(key, 1));
+        assert!(!l.take(key, 1));
+        NOW.store(7200, Relaxed);
+        assert!(l.take(key, 1));
     }
 
     #[test]
