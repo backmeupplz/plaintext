@@ -548,11 +548,19 @@ fn cxf_passkey(c: &Value, created: u64) -> Option<Passkey> {
 
 /// A CXF `totp` as a bare base32 secret, or an `otpauth://` URI when it isn't
 /// SHA-1, 6 digits, 30 seconds or names an issuer or account. `None` for one
-/// core can't compute (an unknown algorithm, 0 seconds, digits outside 6 to 10).
+/// core can't compute (an unknown algorithm, 0 seconds, digits outside 6 to 10,
+/// a number written `8.0` or `"8"`, a secret that isn't base32).
 fn cxf_totp(c: &Value) -> Option<String> {
-    let secret: String = s(c, "secret").chars().filter(char::is_ascii_alphanumeric).collect::<String>().to_uppercase();
-    let num = |k: &str, d: u64| c.get(k).and_then(Value::as_u64).unwrap_or(d);
-    let (digits, period) = (num("digits", 6), num("period", 30));
+    // Spacing and padding go; anything else makes it another secret (or, as `&`, cuts the URI's).
+    let secret: String = s(c, "secret").chars().filter(|c| !c.is_whitespace() && !matches!(c, '-' | '=')).collect::<String>().to_ascii_uppercase();
+    if !secret.chars().all(|c| c.is_ascii_alphanumeric()) {
+        return None;
+    }
+    let num = |k: &str, d: u64| match c.get(k) {
+        None | Some(Value::Null) => Some(d),
+        Some(v) => v.as_u64(),
+    };
+    let (digits, period) = (num("digits", 6)?, num("period", 30)?);
     let algo = match s(c, "algorithm").to_lowercase().as_str() {
         "" | "sha1" => "SHA1",
         "sha256" => "SHA256",
@@ -613,7 +621,7 @@ pub fn cxf(bytes: &[u8]) -> Result<Vec<Imported>, ImportError> {
             // Apple encodes it `subcollections`, the spec `subCollections`.
             let subs = c.get("subCollections").or_else(|| c.get("subcollections"));
             stack.extend(subs.and_then(Value::as_array).into_iter().flatten().map(|sc| (sc, if title.is_empty() { parent.clone() } else { title.clone() })));
-            for l in c.get("items").and_then(Value::as_array).into_iter().flatten().filter(|_| !title.is_empty()) {
+            for l in c.get("items").and_then(Value::as_array).into_iter().flatten().filter(|l| !title.is_empty() && !s(l, "item").is_empty()) {
                 let account = l.get("account").and_then(Value::as_str).map_or_else(|| own.clone(), String::from);
                 tags.entry((account, s(l, "item"))).or_default().push(title.clone());
             }
@@ -627,9 +635,10 @@ pub fn cxf(bytes: &[u8]) -> Result<Vec<Imported>, ImportError> {
             if let Some(e) = a.get("extensions").filter(|e| e.as_array().is_some_and(|e| !e.is_empty())) {
                 it.extra.insert("cxf_account_extensions".into(), e.clone());
             }
-            for t in tags.remove(&(own.clone(), s(x, "id"))).unwrap_or_default() {
-                if !it.tags.contains(&t) {
-                    it.tags.push(t);
+            // `get`, not `remove`: two items with one id (against the spec) both keep their tags.
+            for t in tags.get(&(own.clone(), s(x, "id"))).into_iter().flatten() {
+                if !it.tags.contains(t) {
+                    it.tags.push(t.clone());
                 }
             }
             items.push((it, vec![]));
@@ -668,6 +677,8 @@ fn cxf_item(x: &Value) -> Item {
     // Basic-auth first, so its username and password are the item's own
     // whatever the order; other secrets take the password only when it's free.
     creds.sort_by_key(|c| s(c, "type") != "basic-auth");
+    // One with neither a username nor a password counts as absent.
+    let basic = creds.iter().any(|c| s(c, "type") == "basic-auth" && ["username", "password"].iter().any(|k| c.get(*k).is_some_and(|f| !s(f, "value").is_empty())));
     let mut fields = Vec::new();
     let mut notes = Vec::new();
     let mut kept = Vec::new();
@@ -731,12 +742,13 @@ fn cxf_item(x: &Value) -> Item {
                         match (t.as_str(), *k) {
                             ("credit-card", "number") => f.kind = "card_number".into(),
                             ("credit-card", "cardType") => f.kind = "card_type".into(),
-                            ("wifi", "passphrase") | ("api-key", "key") if it.password.is_empty() => {
+                            // Not as a basic-auth login's password, even one it left empty.
+                            ("wifi", "passphrase") | ("api-key", "key") if it.password.is_empty() && !basic => {
                                 it.password = f.value;
                                 continue;
                             }
-                            // Not beside a basic-auth password, which belongs to another login.
-                            ("api-key", "username") if it.username.is_empty() && it.password.is_empty() => {
+                            // Not beside a basic-auth credential, which belongs to another login.
+                            ("api-key", "username") if it.username.is_empty() && it.password.is_empty() && !basic => {
                                 it.username = f.value;
                                 continue;
                             }
@@ -1143,6 +1155,40 @@ pub(crate) mod tests {
         assert!(cxf(br#"{"version":{"major":1,"minor":0},"exporterRpId":"x","exporterDisplayName":"x","timestamp":1,"accounts":[]}"#).unwrap()[0].items.is_empty());
         assert!(cxf(br#"{"items":{}}"#).is_err());
         assert!(cxf(b"[]").is_err());
+    }
+
+    /// Off-spec input that used to import as something wrong rather than kept unread.
+    #[test]
+    fn cxf_off_spec_input() {
+        let totp = |extra: &str| format!(r#"{{"type":"totp","secret":"JBSWY3DP"{extra}}}"#);
+        let json = format!(
+            r#"{{"items":[{{"id":"aQ","title":"Codes","credentials":[{},{},{},{},{},{{"type":"totp","secret":"JBSWY3DPß"}}]}},
+              {{"id":"ag","title":"Login","credentials":[{{"type":"api-key","key":{{"fieldType":"concealed-string","value":"sk"}}}},{{"type":"basic-auth","username":{{"fieldType":"string","value":"me"}}}}]}},
+              {{"id":"ag","title":"Twin","credentials":[]}},
+              {{"title":"Key","credentials":[{{"type":"basic-auth"}},{{"type":"basic-auth","username":{{"fieldType":"string","value":""}}}},{{"type":"api-key","key":{{"fieldType":"concealed-string","value":"sk"}},"username":{{"fieldType":"string","value":"bot"}}}}]}}],
+              "collections":[{{"title":"Work","items":[{{"item":"ag"}},{{}}]}}]}}"#,
+            totp(r#","digits":8.0"#),
+            totp(r#","period":"60""#),
+            r#"{"type":"totp","secret":"ab+c/d=="}"#,
+            totp(r#","digits":null"#),
+            r#"{"type":"totp","secret":"jbsw-y3dp==\n","digits":8}"#,
+        );
+        let v = cxf(json.as_bytes()).unwrap();
+        let by = |t: &str| &v[0].items.iter().find(|(i, _)| i.title == t).unwrap().0;
+        let codes = by("Codes");
+        let kept: Vec<&Value> = codes.extra["cxf_credentials"].as_array().unwrap().iter().collect();
+        assert_eq!((kept[0]["digits"].as_f64(), kept[1]["period"].as_str(), kept[2]["secret"].as_str()), (Some(8.0), Some("60"), Some("ab+c/d==")), "unreadable, so kept");
+        assert_eq!(kept[3]["secret"].as_str(), Some("JBSWY3DPß"), "ß doesn't uppercase to SS");
+        assert_eq!(kept.len(), 4);
+        assert_eq!(codes.totp, "JBSWY3DP", "null is the default");
+        assert_eq!(codes.field("one-time password"), Some("otpauth://totp/?secret=JBSWY3DP&digits=8&period=30&algorithm=SHA1"));
+        let login = by("Login");
+        assert_eq!((login.username.as_str(), login.password.as_str(), login.field("key")), ("me", "", Some("sk")), "the key isn't the login's password");
+        assert_eq!(login.sections[0].fields[0].kind, "concealed");
+        assert!(login.tags == ["Work"] && by("Twin").tags == ["Work"], "both items with the id");
+        let key = by("Key");
+        assert_eq!((key.username.as_str(), key.password.as_str()), ("bot", "sk"), "an empty basic-auth doesn't block the api-key");
+        assert!(key.tags.is_empty(), "a link without an item tags no item without an id");
     }
 
     pub fn onepux_fixture() -> Vec<u8> {
