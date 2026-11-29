@@ -190,25 +190,7 @@ impl Transport for Http {
 /// `docs/s/` on their own domain and use that instead.
 pub const LINK_PAGE: &str = "https://getplaintext.org/s/";
 
-/// Whether talking to `url` would expose sign-ins and session tokens to the
-/// network: anything but `https://`, except plain `http://` to this machine, a
-/// private or Tailscale network, `.local` names, or a single-label name (a LAN or
-/// Docker host). Someone on the path could replay a sign-in sent in the clear.
-pub fn insecure_url(url: &str) -> bool {
-    let Some(rest) = url.trim().strip_prefix("http://") else { return !url.trim().starts_with("https://") };
-    let host = plaintext_core::crypto::server_host(rest);
-    let host = match host.rsplit_once(':') {
-        Some((h, port)) if port.chars().all(|c| c.is_ascii_digit()) && !h.ends_with(':') => h,
-        _ => host.as_str(),
-    };
-    let host = host.trim_start_matches('[').trim_end_matches(']');
-    let local = match host.parse::<std::net::IpAddr>() {
-        Ok(std::net::IpAddr::V4(ip)) => ip.is_loopback() || ip.is_private() || ip.is_link_local() || (ip.octets()[0] == 100 && ip.octets()[1] & 0xc0 == 64),
-        Ok(std::net::IpAddr::V6(ip)) => ip.is_loopback() || ip.is_unique_local() || ip.is_unicast_link_local(),
-        Err(_) => !host.contains('.') || [".local", ".localhost", ".ts.net", ".internal", ".lan", ".home.arpa"].iter().any(|s| host.ends_with(s)),
-    };
-    !local
-}
+pub use plaintext_core::crypto::insecure_url;
 
 /// What the server allows before anyone signs in (open signup, setup code).
 pub fn server_info<T: Transport>(t: &T) -> Result<ServerInfo> {
@@ -257,6 +239,88 @@ fn find<'a>(name: &str, vaults: impl Iterator<Item = (&'a Hex, &'a Vault)> + Clo
         [one] => Ok(*one),
         [] => Err(Error::NotFound(format!("vault {name}"))),
         _ => Err(Error::NotFound(format!("one vault called {name} (several match)"))),
+    }
+}
+
+/// The outcome of `Session::sign_in_async`.
+#[allow(clippy::large_enum_variant)] // short-lived, and `Done` is the common case
+pub enum SignIn<T: AsyncTransport> {
+    Done(Session<T>),
+    /// The account needs a security key (DESIGN "Signing in with a security key").
+    Key(Pending<T>),
+}
+
+/// A signed login waiting a few minutes for the account's security key: its
+/// answer, a recovery code, or the approval page (`page`) finishes it. It keeps
+/// the Account Unlock Key, to open the Account Key once signed in, but not the
+/// login key.
+pub struct Pending<T: AsyncTransport> {
+    t: Option<T>,
+    account_id: plaintext_core::crypto::Id,
+    unlock_key: plaintext_core::crypto::Key,
+    pub needed: KeyNeeded,
+    /// The session and trust token, once the server finished the sign-in, so
+    /// opening the account can be retried without the key.
+    done: Option<(String, String)>,
+}
+
+impl<T: AsyncTransport> Pending<T> {
+    /// What to keep to pick this up in another process (the browser extension's
+    /// background can be stopped while the approval page is open). As sensitive
+    /// as the Account Key: keep it only in memory.
+    pub fn state(&self) -> serde_json::Value {
+        serde_json::json!({ "account_id": hex::encode(self.account_id), "unlock_key": hex::encode(&self.unlock_key[..]), "needed": self.needed, "done": self.done })
+    }
+
+    pub fn restore(t: T, state: &serde_json::Value) -> Result<Self> {
+        let bad = || Error::Refused("this sign-in's saved state is damaged; sign in again".into());
+        let hex32 = |k: &str| -> Option<Vec<u8>> { hex::decode(state.get(k)?.as_str()?).ok() };
+        let account_id = hex32("account_id").and_then(|v| v.try_into().ok()).ok_or_else(bad)?;
+        let unlock_key: [u8; 32] = hex32("unlock_key").and_then(|v| v.try_into().ok()).ok_or_else(bad)?;
+        let needed = serde_json::from_value(state.get("needed").cloned().ok_or_else(bad)?).map_err(|_| bad())?;
+        let done = state.get("done").cloned().and_then(|d| serde_json::from_value(d).ok());
+        Ok(Pending { t: Some(t), account_id, unlock_key: zeroize::Zeroizing::new(unlock_key), needed, done })
+    }
+
+    /// The server finished the sign-in, but opening the account failed: `finish`
+    /// again (with nothing) only opens it.
+    pub fn signed_in(&self) -> bool {
+        self.done.is_some()
+    }
+
+    /// Where the approval page is, after the server's address, for apps that
+    /// can't talk to the key themselves: it asks the key in the browser.
+    pub fn page(&self) -> String {
+        format!("/v1/login/key#{}", hex::encode(&self.needed.challenge.0))
+    }
+
+    /// The key's relying party: this server's host as the user typed it, never
+    /// what the server says, so a look-alike can't ask for the real server's answer.
+    pub fn rp_id(&self) -> String {
+        self.t.as_ref().map(|t| plaintext_core::crypto::rp_id(&t.login_host())).unwrap_or_default()
+    }
+
+    /// Finish with the key's `assertion`, a `recovery` code, or neither once the
+    /// approval page has the key's answer (until then this fails with 409, and
+    /// can be tried again). Also returns the token that spares this device the
+    /// key at later sign-ins (`Session::sign_in_async`'s `trust`): keep it.
+    pub async fn finish_async(&mut self, assertion: Option<Assertion>, recovery: Option<&str>) -> Result<(Session<T>, String)> {
+        let t = self.t.as_ref().ok_or_else(|| Error::Refused("this sign-in is finished already".into()))?;
+        if self.done.is_none() {
+            let req = LoginFinish { pending: self.needed.pending.clone(), assertion, recovery: recovery.map(String::from) };
+            let resp: LoginResponse = call_async(t, "POST", "/v1/login/finish", None, Some(&req)).await?;
+            self.done = Some((resp.token, resp.trust.unwrap_or_default()));
+        }
+        let (token, trust) = self.done.clone().expect("set above");
+        let (account, keyring, acct) = Session::<T>::fetch_account(t, &self.account_id, &self.unlock_key, &token).await?;
+        let t = self.t.take().expect("checked above");
+        Ok((Session::opened(t, token, account, keyring, &acct), trust))
+    }
+}
+
+impl<T: Transport> Pending<T> {
+    pub fn finish(&mut self, assertion: Option<Assertion>, recovery: Option<&str>) -> Result<(Session<T>, String)> {
+        block_on(self.finish_async(assertion, recovery))
     }
 }
 
@@ -337,14 +401,42 @@ impl std::fmt::Display for Problem {
 /// everything else uses the blocking methods below, which run the same code.
 impl<T: AsyncTransport> Session<T> {
     /// Sign in with keys derived from (password, Secret Key) or an agent key.
+    /// An account that needs a security key is refused: people's apps use `sign_in_async`.
     pub async fn login_async(t: T, d: &Derived, device: &str) -> Result<Self> {
         let req = plaintext_core::login_request(d, now_ms(), device, &t.login_host());
         let resp: LoginResponse = call_async(&t, "POST", "/v1/login", None, Some(&req)).await?;
-        let acct: AccountResponse = call_async(&t, "GET", "/v1/account", Some(&resp.token), NONE).await?;
-        let (account, keyring) = plaintext_core::unlock(d, &acct)?;
-        Ok(Session {
+        Self::open_async(t, &d.account_id, &d.unlock_key, resp.token).await
+    }
+
+    /// Sign in with (password, Secret Key). If the account needs a security key
+    /// and `trust` (this device's token from an earlier such sign-in) doesn't
+    /// spare it, a `Pending` sign-in comes back for the key to finish.
+    pub async fn sign_in_async(t: T, d: &Derived, device: &str, trust: Option<&str>) -> Result<SignIn<T>> {
+        let mut req = plaintext_core::login_request(d, now_ms(), device, &t.login_host());
+        req.keys = true;
+        req.trust = trust.map(String::from);
+        let resp: LoginResponse = call_async(&t, "POST", "/v1/login", None, Some(&req)).await?;
+        match resp.key {
+            Some(needed) => Ok(SignIn::Key(Pending { t: Some(t), account_id: d.account_id, unlock_key: d.unlock_key.clone(), needed, done: None })),
+            None => Ok(SignIn::Done(Self::open_async(t, &d.account_id, &d.unlock_key, resp.token).await?)),
+        }
+    }
+
+    async fn open_async(t: T, account_id: &plaintext_core::crypto::Id, unlock_key: &plaintext_core::crypto::Key, token: String) -> Result<Self> {
+        let (account, keyring, acct) = Self::fetch_account(&t, account_id, unlock_key, &token).await?;
+        Ok(Self::opened(t, token, account, keyring, &acct))
+    }
+
+    async fn fetch_account(t: &T, account_id: &plaintext_core::crypto::Id, unlock_key: &plaintext_core::crypto::Key, token: &str) -> Result<(Account, Keyring, AccountResponse)> {
+        let acct: AccountResponse = call_async(t, "GET", "/v1/account", Some(token), NONE).await?;
+        let (account, keyring) = plaintext_core::unlock_with(account_id, unlock_key, &acct)?;
+        Ok((account, keyring, acct))
+    }
+
+    fn opened(t: T, token: String, account: Account, keyring: Keyring, acct: &AccountResponse) -> Self {
+        Session {
             t,
-            token: resp.token,
+            token,
             account,
             keyring,
             keyring_counter: Some(acct.keyring_counter),
@@ -357,7 +449,7 @@ impl<T: AsyncTransport> Session<T> {
             unsendable: Vec::new(),
             stage_past: STAGE_PAST,
             quota: acct.quota.is_some(),
-        })
+        }
     }
 
     /// Pick up a stored session (token + Account Key, e.g. from the OS keychain)
@@ -1133,6 +1225,24 @@ impl<T: Transport> Session<T> {
         block_on(Self::login_async(t, d, device))
     }
 
+    pub fn sign_in(t: T, d: &Derived, device: &str, trust: Option<&str>) -> Result<SignIn<T>> {
+        block_on(Self::sign_in_async(t, d, device, trust))
+    }
+
+    /// The account's security keys for sign-in (any at all means signing in needs one).
+    pub fn signin_keys(&self) -> Result<SigninKeys> {
+        self.call("GET", "/v1/account/signin-keys", NONE)
+    }
+
+    /// Add or remove a security key for sign-in, or replace the recovery codes:
+    /// signed by the login key, so the password is needed. Returns new recovery
+    /// codes (adding the first key, or `Codes`) to show once, and after adding a
+    /// key a token that spares this device the key at sign-in.
+    pub fn change_signin_keys(&self, d: &Derived, ts: u64, action: &SigninKeyAction) -> Result<RecoveryCodes> {
+        let req = plaintext_core::signin_keys_change(d, ts, &self.t.host(), action);
+        self.call("POST", "/v1/account/signin-keys", Some(&req))
+    }
+
     /// Pick up a stored session (token + Account Key, e.g. from the OS keychain)
     /// without re-entering the password.
     pub fn resume(t: T, token: String, account: Account) -> Result<Self> {
@@ -1314,6 +1424,12 @@ impl<T: Transport> Session<T> {
 
     pub fn end_session(&self, id: &str) -> Result<()> {
         self.call("DELETE", &format!("/v1/sessions/{id}"), NONE)
+    }
+
+    /// End another session of this same device (one it made itself), keeping the
+    /// trust that spares it the security key at sign-in, which `end_session` revokes.
+    pub fn end_own_session(&self, id: &str) -> Result<()> {
+        self.call("DELETE", &format!("/v1/sessions/{id}?keep_trust=1"), NONE)
     }
 
     pub fn change_password(&self, old: &Derived, sk: &SecretKey, new_password: &str) -> Result<()> {

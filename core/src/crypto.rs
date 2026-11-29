@@ -354,6 +354,33 @@ pub fn account_delete_message(account_id: &Id, ts: u64, host: &str) -> Vec<u8> {
     [b"plaintext/v1/account-delete".as_slice(), account_id, &ts.to_be_bytes(), host.as_bytes()].concat()
 }
 
+/// Signed by the login key to add or remove a security key for sign-in, or to
+/// replace the recovery codes, so a stolen session token (or an admin) can't.
+pub fn signin_keys_message(account_id: &Id, ts: u64, host: &str, action: &[u8]) -> Vec<u8> {
+    [b"plaintext/v1/signin-keys".as_slice(), account_id, &ts.to_be_bytes(), host.as_bytes(), &sha256(action)].concat()
+}
+
+/// The challenge a new sign-in key answers when it's added, tying the proof to that request.
+pub fn signin_key_add_challenge(account_id: &Id, ts: u64) -> [u8; 32] {
+    sha256(&[b"plaintext/v1/signin-key-add".as_slice(), account_id, &ts.to_be_bytes()].concat())
+}
+
+/// A WebAuthn relying party id: the host, without the port.
+pub fn rp_id(host: &str) -> String {
+    match host.strip_prefix('[') {
+        Some(r) => r.split(']').next().unwrap_or_default().into(),
+        None => host.split(':').next().unwrap_or_default().into(),
+    }
+}
+
+/// clientDataJSON as a browser makes it, for clients that talk CTAP themselves.
+/// `origin` is `scheme://host[:port]`.
+pub fn client_data(kind: &str, challenge: &[u8], origin: &str) -> Vec<u8> {
+    use base64::Engine;
+    let c = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(challenge);
+    serde_json::to_vec(&serde_json::json!({ "type": kind, "challenge": c, "origin": origin, "crossOrigin": false })).expect("serializable")
+}
+
 /// A server address reduced to what both sides can agree on: lowercase host and
 /// port, no scheme, path or default port. `https://Vault.Example.com:443/` and the
 /// `Host` header `vault.example.com` both give `vault.example.com`.
@@ -361,6 +388,26 @@ pub fn server_host(url: &str) -> String {
     let rest = url.trim().split_once("://").map_or(url.trim(), |(_, r)| r);
     let host = rest.split(['/', '?', '#']).next().unwrap_or_default().to_ascii_lowercase();
     host.strip_suffix(":443").or_else(|| host.strip_suffix(":80")).map(String::from).unwrap_or(host)
+}
+
+/// Whether talking to `url` would expose sign-ins and session tokens to the
+/// network: anything but `https://`, except plain `http://` to this machine, a
+/// private or Tailscale network, `.local` names, or a single-label name (a LAN or
+/// Docker host). Someone on the path could replay a sign-in sent in the clear.
+pub fn insecure_url(url: &str) -> bool {
+    let Some(rest) = url.trim().strip_prefix("http://") else { return !url.trim().starts_with("https://") };
+    let host = server_host(rest);
+    let host = match host.rsplit_once(':') {
+        Some((h, port)) if port.chars().all(|c| c.is_ascii_digit()) && !h.ends_with(':') => h,
+        _ => host.as_str(),
+    };
+    let host = host.trim_start_matches('[').trim_end_matches(']');
+    let local = match host.parse::<std::net::IpAddr>() {
+        Ok(std::net::IpAddr::V4(ip)) => ip.is_loopback() || ip.is_private() || ip.is_link_local() || (ip.octets()[0] == 100 && ip.octets()[1] & 0xc0 == 64),
+        Ok(std::net::IpAddr::V6(ip)) => ip.is_loopback() || ip.is_unique_local() || ip.is_unicast_link_local(),
+        Err(_) => !host.contains('.') || [".local", ".localhost", ".ts.net", ".internal", ".lan", ".home.arpa"].iter().any(|s| host.ends_with(s)),
+    };
+    !local
 }
 
 /// Signed at login. The host binds the signature to the server the client meant

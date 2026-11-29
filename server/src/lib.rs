@@ -16,11 +16,17 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use plaintext_core::api::*;
-use plaintext_core::crypto::{account_delete_message, login_message, password_change_message, server_host, sha256, verify};
+use plaintext_core::crypto::{
+    account_delete_message, insecure_url, login_message, password_change_message, rp_id, server_host, sha256, signin_key_add_challenge, signin_keys_message, verify,
+};
 use plaintext_core::identity::valid_username;
 use rusqlite::{Connection, OptionalExtension, Transaction, params};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
+
+mod webauthn;
+#[doc(hidden)]
+pub use webauthn::soft::SoftKey;
 
 // ponytail: one connection behind a mutex; a self-hosted vault server is nowhere
 // near SQLite's single-writer limit. Pool readers if that ever changes.
@@ -107,6 +113,10 @@ pub fn open_db(path: &str) -> rusqlite::Result<Connection> {
              COMMIT;"
         ))?;
     }
+    // The trusted-device token a session came with (DESIGN "Signing in with a security key").
+    if !has_col(&c, "sessions", "trust")? {
+        c.execute_batch("ALTER TABLE sessions ADD COLUMN trust BLOB;")?;
+    }
     // Messages count against their sender's quota.
     if !has_col(&c, "messages", "sender")? {
         c.execute_batch(
@@ -145,6 +155,8 @@ fn cleanup(db: &Connection) -> rusqlite::Result<()> {
     db.execute("DELETE FROM messages WHERE expires <= ?", [t])?;
     db.execute("DELETE FROM sessions WHERE expires <= ?", [t])?;
     db.execute("DELETE FROM staged WHERE created <= ?", [t - STAGE_TTL])?;
+    db.execute("DELETE FROM pending_logins WHERE expires <= ?", [t])?;
+    db.execute("DELETE FROM trusted_devices WHERE used <= ?", [t.saturating_sub(TRUST_TTL)])?;
     Ok(())
 }
 
@@ -239,7 +251,12 @@ fn app(db: Connection, cfg: Config) -> Router {
     Router::new()
         .route("/v1/signup", post(signup).layer(limits.clone()))
         .route("/v1/agents", post(create_agent))
-        .route("/v1/login", post(login).layer(limits))
+        .route("/v1/login", post(login).layer(limits.clone()))
+        .route("/v1/login/finish", post(finish_login).layer(limits.clone()))
+        .route("/v1/login/approve/{challenge}", get(approval).post(approve).layer(limits))
+        .route("/v1/login/key", get(|| async { page(include_str!("key.html"), "text/html; charset=utf-8") }))
+        .route("/v1/login/key.js", get(|| async { page(include_str!("key.js"), "text/javascript; charset=utf-8") }))
+        .route("/v1/account/signin-keys", get(signin_keys).post(change_signin_keys))
         .route("/v1/logout", post(logout))
         .route("/v1/account", get(account).delete(delete_account))
         .route("/v1/account/keyring", put(put_keyring.layer(big(VAULT_BODY))))
@@ -658,17 +675,303 @@ async fn login(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Confi
     if req.ts <= last || !hosts.iter().any(|host| key.verify_strict(&login_message(&req.account_id.0, req.ts, host), &sig).is_ok()) {
         return Err(denied);
     }
-    let mut raw = [0u8; 32];
-    getrandom::fill(&mut raw).map_err(db_err)?;
-    let token = hex::encode(raw);
     db.execute("UPDATE accounts SET last_login = ? WHERE id = ?", params![req.ts, &req.account_id.0[..]]).map_err(db_err)?;
+    let id = &req.account_id.0[..];
+    let ttl = req.ttl.unwrap_or(SESSION_TTL).min(SESSION_TTL);
+    let keys = key_creds(&db, id)?;
+    // A trusted device's token, which this login renews (it lapses unused for TRUST_TTL).
+    let trusted = match &req.trust {
+        Some(t) if !keys.is_empty() => {
+            let th = sha256(t.as_bytes());
+            let n = db
+                .execute("UPDATE trusted_devices SET used = ?1 WHERE token_hash = ?2 AND account_id = ?3 AND used > ?1 - ?4", params![now(), &th[..], id, TRUST_TTL])
+                .map_err(db_err)?;
+            (n > 0).then_some(th)
+        }
+        _ => None,
+    };
+    if keys.is_empty() || trusted.is_some() {
+        return Ok(Json(LoginResponse { token: new_session(&db, id, &req.device, ttl, trusted.as_ref())?, key: None, trust: None }));
+    }
+    if !req.keys {
+        return Err((StatusCode::FORBIDDEN, "this account needs a security key to sign in, which this version of Plaintext can't do: update it"));
+    }
+    // The signed login is spent (last_login); a security key, or a recovery code, finishes it.
+    let (pending, challenge) = (hex::encode(random::<32>()?), random::<32>()?);
     db.execute(
-        "INSERT INTO sessions(token_hash, account_id, device, created, expires) VALUES(?,?,?,?,?)",
-        params![&sha256(token.as_bytes())[..], &req.account_id.0[..], req.device, now(), now() + req.ttl.unwrap_or(SESSION_TTL).min(SESSION_TTL)],
+        "INSERT INTO pending_logins(pending_hash, challenge, account_id, device, ttl, expires) VALUES(?,?,?,?,?,?)",
+        params![&sha256(pending.as_bytes())[..], &challenge[..], id, req.device, ttl, now() + PENDING_TTL],
     )
     .map_err(db_err)?;
-    Ok(Json(LoginResponse { token }))
+    Ok(Json(LoginResponse { token: String::new(), key: Some(KeyNeeded { pending, challenge: B64(challenge.to_vec()), keys }), trust: None }))
 }
+
+/// How long a signed login waits for its security key, in seconds.
+const PENDING_TTL: u64 = 300;
+/// A trusted device that hasn't signed in for this long needs the key again, in seconds.
+const TRUST_TTL: u64 = 90 * 24 * 3600;
+
+fn random<const N: usize>() -> R<[u8; N]> {
+    let mut b = [0u8; N];
+    getrandom::fill(&mut b).map_err(db_err)?;
+    Ok(b)
+}
+
+/// `trust`: the hash of the trusted-device token the session came with, which
+/// ending the session revokes (DESIGN "Signing in with a security key").
+fn new_session(db: &Connection, account: &[u8], device: &str, ttl: u64, trust: Option<&[u8; 32]>) -> R<String> {
+    let token = hex::encode(random::<32>()?);
+    db.execute(
+        "INSERT INTO sessions(token_hash, account_id, device, created, expires, trust) VALUES(?,?,?,?,?,?)",
+        params![&sha256(token.as_bytes())[..], account, device, now(), now() + ttl, trust.map(|t| &t[..])],
+    )
+    .map_err(db_err)?;
+    Ok(token)
+}
+
+/// The account's security keys for sign-in; any at all means signing in needs one.
+fn key_creds(db: &Connection, account: &[u8]) -> R<Vec<KeyCred>> {
+    db.prepare("SELECT cred_id, rp_id FROM signin_keys WHERE account_id = ? ORDER BY added")
+        .map_err(db_err)?
+        .query_map([account], |r| Ok(KeyCred { id: B64(r.get(0)?), rp_id: r.get(1)? }))
+        .map_err(db_err)?
+        .collect::<Result<_, _>>()
+        .map_err(db_err)
+}
+
+/// Checks a security key's answer to `challenge` for `account`, and moves its counter on.
+fn check_key(db: &Connection, account: &[u8], a: &Assertion, challenge: &[u8], hosts: &[String]) -> R<()> {
+    let denied = (StatusCode::UNAUTHORIZED, "that security key isn't set up for this account");
+    let (rp, cose, count): (String, Vec<u8>, u32) = db
+        .query_row("SELECT rp_id, public_key, sign_count FROM signin_keys WHERE account_id = ? AND cred_id = ?", params![account, a.id.0], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+        })
+        .optional()
+        .map_err(db_err)?
+        .ok_or(denied)?;
+    let n = webauthn::check(a, &cose, &rp, challenge, |o| origin_ok(hosts, o), count).map_err(|e| (StatusCode::UNAUTHORIZED, e))?;
+    db.execute("UPDATE signin_keys SET sign_count = ? WHERE account_id = ? AND cred_id = ?", params![n, account, a.id.0]).map_err(db_err)?;
+    Ok(())
+}
+
+/// Where a security key's answer may come from: one of the server's own hosts
+/// over https, or over http where clients allow it (this machine, a private
+/// network: `insecure_url`), or a browser extension, which the browser lets name
+/// this RP ID only if it may reach the host (DESIGN "Signing in with a security key").
+fn origin_ok(hosts: &[String], origin: &str) -> bool {
+    if origin.starts_with("chrome-extension://") || origin.starts_with("moz-extension://") {
+        return true;
+    }
+    let Some((scheme, rest)) = origin.split_once("://") else { return false };
+    (scheme == "https" || (scheme == "http" && !insecure_url(origin))) && hosts.iter().any(|h| *h == server_host(rest))
+}
+
+/// Recovery codes are shown as `xxxxx-xxxxx-xxxxx-xxxxx`; typed in any case, with or without the dashes.
+fn code_hash(code: &str) -> [u8; 32] {
+    sha256(code.chars().filter(|c| c.is_ascii_alphanumeric()).collect::<String>().to_ascii_lowercase().as_bytes())
+}
+
+/// Finishes a login that needs a security key: with its answer (`assertion`), a
+/// recovery code, or neither once the approval page has taken the key's answer.
+/// The device gets a token that spares it the key at its next logins.
+async fn finish_login(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Config>, h: HeaderMap, Json(req): Json<LoginFinish>) -> R<Json<LoginResponse>> {
+    let hosts = own_hosts(&cfg, &h)?;
+    let mut db = lock(&db);
+    let tx = db.transaction().map_err(db_err)?;
+    let ph = sha256(req.pending.as_bytes());
+    let (account, challenge, device, ttl, approved): (Vec<u8>, Vec<u8>, String, u64, bool) = tx
+        .query_row(
+            "SELECT p.account_id, p.challenge, p.device, p.ttl, p.approved FROM pending_logins p JOIN accounts a ON a.id = p.account_id
+             WHERE p.pending_hash = ? AND p.expires > ? AND a.disabled = 0",
+            params![&ph[..], now()],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+        )
+        .optional()
+        .map_err(db_err)?
+        .ok_or((StatusCode::UNAUTHORIZED, "this sign-in took too long: sign in again"))?;
+    match (&req.assertion, &req.recovery) {
+        (Some(a), None) => check_key(&tx, &account, a, &challenge, &hosts)?,
+        (None, Some(code)) => {
+            let used = tx.execute("DELETE FROM recovery_codes WHERE account_id = ? AND code_hash = ?", params![account, &code_hash(code)[..]]).map_err(db_err)?;
+            if used == 0 {
+                return Err((StatusCode::UNAUTHORIZED, "that recovery code is wrong or used"));
+            }
+        }
+        (None, None) if approved => {}
+        (None, None) => return Err((StatusCode::CONFLICT, "the security key hasn't approved this sign-in yet")),
+        _ => return Err((BAD, "a security key or a recovery code, not both")),
+    }
+    tx.execute("DELETE FROM pending_logins WHERE pending_hash = ?", [&ph[..]]).map_err(db_err)?;
+    let (trust, th) = new_trust(&tx, &account)?;
+    let token = new_session(&tx, &account, &device, ttl, Some(&th))?;
+    tx.commit().map_err(db_err)?;
+    Ok(Json(LoginResponse { token, key: None, trust: Some(trust) }))
+}
+
+/// A trusted-device token for `account`, and its hash.
+fn new_trust(db: &Connection, account: &[u8]) -> R<(String, [u8; 32])> {
+    let t = hex::encode(random::<32>()?);
+    let th = sha256(t.as_bytes());
+    db.execute("INSERT INTO trusted_devices(token_hash, account_id, created, used) VALUES(?1,?2,?3,?3)", params![&th[..], account, now()])
+        .map_err(db_err)?;
+    Ok((t, th))
+}
+
+/// The pending login the approval page names by its challenge.
+fn pending_by_challenge(db: &Connection, challenge: &str) -> R<(Vec<u8>, Vec<u8>, String)> {
+    let c = hex::decode(challenge).map_err(|_| (BAD, "bad id"))?;
+    db.query_row(
+        "SELECT account_id, challenge, device FROM pending_logins WHERE challenge = ? AND expires > ? AND approved = 0",
+        params![c, now()],
+        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+    )
+    .optional()
+    .map_err(db_err)?
+    .ok_or((StatusCode::NOT_FOUND, "this sign-in is finished or took too long: sign in again"))
+}
+
+async fn approval(State(db): State<Db>, Path(challenge): Path<String>) -> R<Json<Approval>> {
+    let db = lock(&db);
+    let (account, _, device) = pending_by_challenge(&db, &challenge)?;
+    let username = db.query_row("SELECT username FROM accounts WHERE id = ?", [&account], |r| r.get(0)).map_err(db_err)?;
+    Ok(Json(Approval { username, device, keys: key_creds(&db, &account)? }))
+}
+
+/// The approval page hands over the key's answer; the app then finishes the login.
+async fn approve(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Config>, h: HeaderMap, Path(challenge): Path<String>, Json(a): Json<Assertion>) -> R<StatusCode> {
+    let hosts = own_hosts(&cfg, &h)?;
+    let db = lock(&db);
+    let (account, c, _) = pending_by_challenge(&db, &challenge)?;
+    check_key(&db, &account, &a, &c, &hosts)?;
+    db.execute("UPDATE pending_logins SET approved = 1 WHERE challenge = ?", [&c]).map_err(db_err)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// The approval page: static, it asks the security key for this server's own
+/// relying party and touches nothing else (DESIGN "Signing in with a security key").
+fn page(body: &'static str, kind: &'static str) -> Response {
+    let csp = "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+    ([(header::CONTENT_TYPE, kind), (header::CONTENT_SECURITY_POLICY, csp), (header::X_FRAME_OPTIONS, "DENY"), (header::REFERRER_POLICY, "no-referrer")], body).into_response()
+}
+
+async fn signin_keys(State(db): State<Db>, h: HeaderMap) -> R<Json<SigninKeys>> {
+    let db = lock(&db);
+    let c = caller(&db, &h)?;
+    let keys = db
+        .prepare("SELECT cred_id, name, rp_id, added FROM signin_keys WHERE account_id = ? ORDER BY added")
+        .map_err(db_err)?
+        .query_map([&c.id], |r| Ok(SigninKey { id: B64(r.get(0)?), name: r.get(1)?, rp_id: r.get(2)?, added: r.get(3)? }))
+        .map_err(db_err)?
+        .collect::<Result<_, _>>()
+        .map_err(db_err)?;
+    let codes_left = db.query_row("SELECT COUNT(*) FROM recovery_codes WHERE account_id = ?", [&c.id], |r| r.get(0)).map_err(db_err)?;
+    Ok(Json(SigninKeys { keys, codes_left }))
+}
+
+const MAX_SIGNIN_KEYS: i64 = 10;
+
+/// Adds or removes a security key for sign-in, or replaces the recovery codes.
+/// Signed by the login key, so neither a stolen session nor an admin can.
+async fn change_signin_keys(
+    State(db): State<Db>,
+    axum::Extension(cfg): axum::Extension<Config>,
+    h: HeaderMap,
+    Json(req): Json<SigninKeysChange>,
+) -> R<Json<RecoveryCodes>> {
+    let hosts = own_hosts(&cfg, &h)?;
+    let mut db = lock(&db);
+    let c = caller(&db, &h)?;
+    if !c.human {
+        return Err(DENIED);
+    }
+    let auth: Vec<u8> = db.query_row("SELECT auth_key FROM accounts WHERE id = ?", [&c.id], |r| r.get(0)).map_err(db_err)?;
+    let id: [u8; 16] = c.id.as_slice().try_into().map_err(db_err)?;
+    let key = ed25519_dalek::VerifyingKey::from_bytes(&auth.try_into().map_err(db_err)?).map_err(db_err)?;
+    let sig = ed25519_dalek::Signature::from_slice(&req.sig.0).map_err(|_| (BAD, "bad signature"))?;
+    if req.ts.abs_diff(now_ms()) > LOGIN_SKEW_MS
+        || !hosts.iter().any(|host| key.verify_strict(&signin_keys_message(&id, req.ts, host, &req.action.0), &sig).is_ok())
+    {
+        return Err((StatusCode::UNAUTHORIZED, "re-enter your password"));
+    }
+    let action: SigninKeyAction = serde_json::from_slice(&req.action.0).map_err(|_| (BAD, "malformed request"))?;
+    let tx = db.transaction().map_err(db_err)?;
+    let had = tx.query_row("SELECT COUNT(*) FROM signin_keys WHERE account_id = ?", [&c.id], |r| r.get::<_, i64>(0)).map_err(db_err)?;
+    let mut trust = None;
+    let new_codes = match action {
+        SigninKeyAction::Add { name, rp_id: rp, registration, proof, trust: held } => {
+            if name.trim().is_empty() || name.len() > 64 {
+                return Err((BAD, "name the key in 1 to 64 characters"));
+            }
+            if !hosts.iter().any(|h| rp_id(h) == rp) {
+                return Err((BAD, "add the key for this server's own address"));
+            }
+            let taken: i64 = tx
+                .query_row("SELECT COUNT(*) FROM signin_keys WHERE account_id = ? AND name = ?", params![c.id, name.trim()], |r| r.get(0))
+                .map_err(db_err)?;
+            if taken > 0 {
+                return Err((StatusCode::CONFLICT, "you already have a security key with that name"));
+            }
+            if had >= MAX_SIGNIN_KEYS {
+                return Err((StatusCode::CONFLICT, "an account can have at most 10 security keys"));
+            }
+            let (cred, cose) = webauthn::registration(&registration.0, &rp).map_err(|e| (BAD, e))?;
+            if proof.id.0 != cred {
+                return Err((BAD, "the proof is by another security key"));
+            }
+            let count = webauthn::check(&proof, &cose, &rp, &signin_key_add_challenge(&id, req.ts), |o| origin_ok(&hosts, o), 0).map_err(|e| (BAD, e))?;
+            let n = tx
+                .execute(
+                    "INSERT OR IGNORE INTO signin_keys(account_id, cred_id, name, rp_id, public_key, sign_count, added) VALUES(?,?,?,?,?,?,?)",
+                    params![c.id, cred, name.trim(), rp, cose, count, now()],
+                )
+                .map_err(db_err)?;
+            if n == 0 {
+                return Err((StatusCode::CONFLICT, "that security key is already added"));
+            }
+            // The password and the key just proved themselves here, as a sign-in with the key would.
+            // The device's old tokens are replaced, with every session that came with them, so
+            // ending any of them still revokes this device's trust: the one it holds, and the one
+            // this session came with (older, if the device signed in with the key since).
+            let (t, th) = new_trust(&tx, &c.id)?;
+            let mine: Option<Vec<u8>> = tx.query_row("SELECT trust FROM sessions WHERE token_hash = ?", [&c.token_hash], |r| r.get(0)).map_err(db_err)?;
+            for old in mine.into_iter().chain(held.map(|t| sha256(t.as_bytes()).to_vec())) {
+                tx.execute("UPDATE sessions SET trust = ? WHERE account_id = ? AND trust = ?", params![&th[..], c.id, old]).map_err(db_err)?;
+                tx.execute("DELETE FROM trusted_devices WHERE account_id = ? AND token_hash = ?", params![c.id, old]).map_err(db_err)?;
+            }
+            tx.execute("UPDATE sessions SET trust = ? WHERE token_hash = ?", params![&th[..], c.token_hash]).map_err(db_err)?;
+            trust = Some(t);
+            had == 0
+        }
+        SigninKeyAction::Remove { id: cred } => {
+            if tx.execute("DELETE FROM signin_keys WHERE account_id = ? AND cred_id = ?", params![c.id, cred.0]).map_err(db_err)? == 0 {
+                return Err((StatusCode::NOT_FOUND, "no such security key"));
+            }
+            // The last one: signing in needs no key any more, so nothing it left behind lingers.
+            if had == 1 {
+                tx.execute("DELETE FROM recovery_codes WHERE account_id = ?", [&c.id]).map_err(db_err)?;
+                tx.execute("DELETE FROM trusted_devices WHERE account_id = ?", [&c.id]).map_err(db_err)?;
+                tx.execute("DELETE FROM pending_logins WHERE account_id = ?", [&c.id]).map_err(db_err)?;
+            }
+            false
+        }
+        SigninKeyAction::Codes if had == 0 => return Err((StatusCode::CONFLICT, "add a security key first")),
+        SigninKeyAction::Codes => true,
+    };
+    let mut codes = vec![];
+    if new_codes {
+        tx.execute("DELETE FROM recovery_codes WHERE account_id = ?", [&c.id]).map_err(db_err)?;
+        for _ in 0..RECOVERY_CODES {
+            let hx = hex::encode(random::<10>()?);
+            let code = (0..4).map(|i| &hx[i * 5..i * 5 + 5]).collect::<Vec<_>>().join("-");
+            tx.execute("INSERT INTO recovery_codes(account_id, code_hash) VALUES(?,?)", params![c.id, &code_hash(&code)[..]]).map_err(db_err)?;
+            codes.push(code);
+        }
+    }
+    tx.commit().map_err(db_err)?;
+    Ok(Json(RecoveryCodes { codes, trust }))
+}
+
+const RECOVERY_CODES: usize = 10;
 
 async fn logout(State(db): State<Db>, h: HeaderMap) -> R<StatusCode> {
     let db = lock(&db);
@@ -745,8 +1048,10 @@ async fn change_password(State(db): State<Db>, h: HeaderMap, Json(req): Json<Pas
     }
     db.execute("UPDATE accounts SET auth_key = ?, account_key = ? WHERE id = ?", params![&new[..], req.account_key.0, c.id])
         .map_err(db_err)?;
-    // Every other device signs in again with the new password.
+    // Every other device signs in again with the new password, and with a security key if the account needs one.
     db.execute("DELETE FROM sessions WHERE account_id = ? AND token_hash != ?", params![c.id, c.token_hash]).map_err(db_err)?;
+    db.execute("DELETE FROM trusted_devices WHERE account_id = ?", [&c.id]).map_err(db_err)?;
+    db.execute("DELETE FROM pending_logins WHERE account_id = ?", [&c.id]).map_err(db_err)?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -886,13 +1191,31 @@ async fn sessions(State(db): State<Db>, h: HeaderMap) -> R<Json<Vec<DeviceSessio
     Ok(Json(list))
 }
 
-async fn end_session(State(db): State<Db>, h: HeaderMap, Path(id): Path<String>) -> R<StatusCode> {
+/// `?keep_trust=1`: a device ending its own other session (the CLI does, for its
+/// security keys' sessions) keeps the trust that session came with, if its own has the same.
+#[derive(Deserialize)]
+struct EndSession {
+    #[serde(default)]
+    keep_trust: u8,
+}
+
+async fn end_session(State(db): State<Db>, h: HeaderMap, Path(id): Path<String>, Query(q): Query<EndSession>) -> R<StatusCode> {
     let db = lock(&db);
     let c = caller(&db, &h)?;
     let prefix = hex::decode(&id).map_err(|_| (BAD, "bad id"))?;
     if prefix.len() != 8 {
         return Err((BAD, "bad id"));
     }
+    // Ending a session also stops trusting the device it came from, so a stolen one needs the
+    // key again; whoever has a copy of its token has the same trust, so a user ending one always
+    // revokes it. Not logging out: the CLI and the extension log out on every lock.
+    db.execute(
+        "DELETE FROM trusted_devices WHERE account_id = ?1
+           AND token_hash IN (SELECT trust FROM sessions WHERE account_id = ?1 AND substr(token_hash, 1, 8) = ?2)
+           AND NOT (?4 AND token_hash IS (SELECT trust FROM sessions WHERE token_hash = ?3))",
+        params![c.id, prefix, c.token_hash, q.keep_trust == 1],
+    )
+    .map_err(db_err)?;
     db.execute("DELETE FROM sessions WHERE account_id = ? AND substr(token_hash, 1, 8) = ?", params![c.id, prefix]).map_err(db_err)?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -1983,6 +2306,19 @@ mod tests {
         let not = ["localhost.evil.example", "localhost:x@evil.example", "127.0.0.1@evil.example", "127.0.0.1:1@evil.example"];
         for h in not.into_iter().chain(["[::1]@evil.example", "[::1]:80x", "localhost:", "[::ffff:127.0.0.1]", "evil.example", "[::1"]) {
             assert!(!super::loopback(h), "{h}");
+        }
+    }
+
+    #[test]
+    fn key_answer_origins() {
+        let hosts = ["vault.example.com".to_string(), "192.168.1.5:8080".to_string(), "localhost:8080".to_string()];
+        let ok = ["https://vault.example.com", "https://vault.example.com:443", "http://192.168.1.5:8080", "http://localhost:8080", "chrome-extension://abc", "moz-extension://1-2"];
+        for o in ok {
+            assert!(super::origin_ok(&hosts, o), "{o}");
+        }
+        let not = ["http://vault.example.com", "ftp://vault.example.com", "https://192.168.1.5:8081", "https://evil.example", "vault.example.com", "wss://vault.example.com"];
+        for o in not {
+            assert!(!super::origin_ok(&hosts, o), "{o}");
         }
     }
 

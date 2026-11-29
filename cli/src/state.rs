@@ -210,6 +210,7 @@ pub fn remove_account(cfg: &Config) -> Res<()> {
     crate::seckey::clear(cfg).map_err(|e| format!("couldn't delete this computer's security keys ({e})"))?;
     forget(cfg, true)?;
     entry(cfg, "secret-key")?.delete()?;
+    entry(cfg, "trust")?.delete()?;
     let cur = a.accounts.get(a.current).map(Config::name);
     a.accounts.retain(|c| c.name() != cfg.name());
     a.current = a.accounts.iter().position(|c| Some(c.name()) == cur).unwrap_or(0);
@@ -287,7 +288,7 @@ pub fn end_sessions(cfg: &Config, mut ids: Vec<String>) -> Res<bool> {
     let own = session_id(&st.token);
     ids.sort_by_key(|id| *id == own);
     // Every one is tried, even after one fails.
-    let ended: Vec<bool> = ids.iter().map(|id| h.send("DELETE", &format!("/v1/sessions/{id}"), Some(&st.token), None).is_ok_and(|(code, _)| code < 300)).collect();
+    let ended: Vec<bool> = ids.iter().map(|id| h.send("DELETE", &format!("/v1/sessions/{id}?keep_trust=1"), Some(&st.token), None).is_ok_and(|(code, _)| code < 300)).collect();
     // Kept while its end isn't confirmed: `unkey` and `lock` still need its token.
     if ids.last() == Some(&own) && ended.last() == Some(&true) {
         entry(cfg, "session")?.delete()?;
@@ -342,7 +343,7 @@ fn resume(cfg: &Config) -> Option<S> {
 
 /// Ask at the terminal. Without one (a script, an AI tool's command) there's
 /// nobody to ask, so say what to do instead.
-fn prompt(msg: &str) -> Res<Zeroizing<String>> {
+pub fn prompt(msg: &str) -> Res<Zeroizing<String>> {
     rpassword::prompt_password(msg).map(Zeroizing::new).map_err(|_| {
         "this needs your password and there's no terminal to ask in. Unlock in a terminal; scripts and AI tools use an agent key (plaintext agent create)".into()
     })
@@ -358,7 +359,7 @@ pub fn sign_in(cfg: &Config) -> Res<S> {
     http(&cfg.server)?;
     let sk = secret_key(cfg)?;
     let pw = prompt(&format!("Password for {}: ", cfg.username))?;
-    let s = Session::login(http(&cfg.server)?, &derive(&pw, &sk), &device())?;
+    let s = crate::seckey::sign_in(cfg, &derive(&pw, &sk), &device(), &mut crate::seckey::Hid::default(), &mut |m: &str| prompt(m))?;
     remember(cfg, &s, false)?;
     Ok(s)
 }

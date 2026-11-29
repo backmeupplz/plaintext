@@ -16,7 +16,7 @@ use plaintext_client::plaintext_core::api::{Hex, Role};
 use plaintext_client::plaintext_core::crypto::{self, SecretKey};
 use plaintext_client::plaintext_core::item::Item;
 use plaintext_client::plaintext_core::{self as core, Account as Keys, Vault, site};
-use plaintext_client::{AsyncTransport, Error, Problem, Session, now, now_ms};
+use plaintext_client::{AsyncTransport, Error, Pending, Problem, Session, SignIn, now, now_ms};
 use serde_json::{Value, json};
 use wasm_bindgen::prelude::*;
 use zeroize::Zeroizing;
@@ -24,18 +24,29 @@ use zeroize::Zeroizing;
 // ---------- Plain functions (tested natively) ----------
 
 /// Sign in with the password and Secret Key, giving the Secret Key sealed under
-/// the password, which is all the extension keeps between unlocks.
-pub async fn add<T: AsyncTransport>(t: T, password: &str, secret_key: &str, device: &str) -> Result<(Session<T>, Vec<u8>), Error> {
+/// the password, which is all the extension keeps between unlocks. An account
+/// that needs a security key comes back `Pending` (DESIGN "Signing in with a
+/// security key"), unless `trust` (this browser's token) spares it.
+pub async fn add<T: AsyncTransport>(t: T, password: &str, secret_key: &str, device: &str, trust: Option<&str>) -> Result<(SignIn<T>, Vec<u8>), Error> {
     let sk = SecretKey::parse(secret_key)?;
-    let s = Session::login_async(t, &crypto::derive(password, &sk), device).await?;
+    let s = Session::sign_in_async(t, &crypto::derive(password, &sk), device, trust).await?;
     Ok((s, crypto::seal_secret_key(password, &sk)))
 }
 
 /// Unlock with just the password. `Tampered` means it didn't match; a 401
 /// means it opened the Secret Key but was changed on another device since.
-pub async fn unlock<T: AsyncTransport>(t: T, password: &str, sealed_secret_key: &[u8], device: &str) -> Result<Session<T>, Error> {
+pub async fn unlock<T: AsyncTransport>(t: T, password: &str, sealed_secret_key: &[u8], device: &str, trust: Option<&str>) -> Result<SignIn<T>, Error> {
     let sk = crypto::open_secret_key(password, sealed_secret_key)?;
-    Session::login_async(t, &crypto::derive(password, &sk), device).await
+    Session::sign_in_async(t, &crypto::derive(password, &sk), device, trust).await
+}
+
+/// What the extension asks the security key itself, through WebAuthn: the RP ID
+/// (this server's host as typed, never the server's word), the challenge, and
+/// only the credentials made for that RP ID, ids in base64.
+pub fn key_request<T: AsyncTransport>(p: &Pending<T>) -> Value {
+    let rp = p.rp_id();
+    let allow: Vec<_> = p.needed.keys.iter().filter(|k| k.rp_id == rp).map(|k| &k.id).collect();
+    json!({ "rpId": rp, "challenge": p.needed.challenge, "allow": allow })
 }
 
 /// What `storage.session` holds while unlocked, so the background can pick the
@@ -362,14 +373,14 @@ fn parse(json: &str) -> Result<Value, JsValue> {
 impl Account {
     /// Sign in for the first time on this browser. Resolves to the account;
     /// `sealedSecretKey()` then gives what to keep in `storage.local`.
-    pub async fn add(fetch: js_sys::Function, server: String, password: String, secret_key: String, device: String) -> Result<AddResult, JsValue> {
-        let (s, sealed) = add(transport(&server, fetch), &password, &secret_key, &device).await.map_err(js_err)?;
-        Ok(AddResult { account: Some(Account(Rc::new(RefCell::new(Some(s))))), sealed: STANDARD.encode(sealed) })
+    pub async fn add(fetch: js_sys::Function, server: String, password: String, secret_key: String, device: String, trust: Option<String>) -> Result<SignInResult, JsValue> {
+        let (s, sealed) = add(transport(&server, fetch), &password, &secret_key, &device, trust.as_deref()).await.map_err(js_err)?;
+        Ok(SignInResult::new(s, &server, STANDARD.encode(sealed)))
     }
 
-    pub async fn unlock(fetch: js_sys::Function, server: String, password: String, sealed_secret_key: String, device: String) -> Result<Account, JsValue> {
-        let sealed = STANDARD.decode(sealed_secret_key).map_err(|_| js_err(core::Error::Tampered.into()))?;
-        let s = unlock(transport(&server, fetch), &password, &sealed, &device).await.map_err(|e| match e {
+    pub async fn unlock(fetch: js_sys::Function, server: String, password: String, sealed_secret_key: String, device: String, trust: Option<String>) -> Result<SignInResult, JsValue> {
+        let sealed = STANDARD.decode(&sealed_secret_key).map_err(|_| js_err(core::Error::Tampered.into()))?;
+        let s = unlock(transport(&server, fetch), &password, &sealed, &device, trust.as_deref()).await.map_err(|e| match e {
             // The password opened the Secret Key, so it's the one this browser
             // knew, but the server refused it: most likely changed on another
             // device (a clock that's off or a disabled account look the same).
@@ -380,7 +391,7 @@ impl Account {
             }
             e => js_err(e),
         })?;
-        Ok(Account(Rc::new(RefCell::new(Some(s)))))
+        Ok(SignInResult::new(s, &server, sealed_secret_key))
     }
 
     pub async fn resume(fetch: js_sys::Function, server: String, session_state: String) -> Result<Account, JsValue> {
@@ -507,20 +518,107 @@ impl Account {
 }
 
 #[wasm_bindgen]
-pub struct AddResult {
+pub struct SignInResult {
     account: Option<Account>,
+    pending: Option<PendingSignIn>,
     sealed: String,
 }
 
+impl SignInResult {
+    fn new(s: SignIn<Fetch>, server: &str, sealed: String) -> Self {
+        match s {
+            SignIn::Done(s) => SignInResult { account: Some(Account(Rc::new(RefCell::new(Some(s))))), pending: None, sealed },
+            SignIn::Key(p) => SignInResult { account: None, pending: Some(PendingSignIn::new(p, server)), sealed },
+        }
+    }
+}
+
 #[wasm_bindgen]
-impl AddResult {
-    /// The account; can be taken once.
+impl SignInResult {
+    /// The account, unless it needs a security key; can be taken once.
     pub fn account(&mut self) -> Option<Account> {
         self.account.take()
+    }
+    /// The sign-in waiting for a security key, if the account needs one; can be taken once.
+    pub fn pending(&mut self) -> Option<PendingSignIn> {
+        self.pending.take()
     }
     #[wasm_bindgen(js_name = sealedSecretKey)]
     pub fn sealed_secret_key(&self) -> String {
         self.sealed.clone()
+    }
+}
+
+/// A sign-in waiting for the account's security key (DESIGN "Signing in with a
+/// security key"): `finish` with the key's answer to `request`, or with a
+/// recovery code, or after the approval page (`page`) took the key's answer.
+#[wasm_bindgen]
+pub struct PendingSignIn {
+    p: Rc<RefCell<Option<Pending<Fetch>>>>,
+    base: String,
+    trust: RefCell<String>,
+}
+
+impl PendingSignIn {
+    fn new(p: Pending<Fetch>, server: &str) -> Self {
+        PendingSignIn { p: Rc::new(RefCell::new(Some(p))), base: server.trim().trim_end_matches('/').into(), trust: RefCell::default() }
+    }
+}
+
+#[wasm_bindgen]
+impl PendingSignIn {
+    /// What to keep in `storage.session` (memory only: it holds the Account Unlock
+    /// Key) so the background can finish after the browser stopped it.
+    pub fn state(&self) -> Result<String, JsValue> {
+        Ok(self.p.borrow().as_ref().ok_or_else(busy)?.state().to_string())
+    }
+
+    pub fn restore(fetch: js_sys::Function, server: String, state: String) -> Result<PendingSignIn, JsValue> {
+        let p = Pending::restore(transport(&server, fetch), &parse(&state)?).map_err(js_err)?;
+        Ok(PendingSignIn::new(p, &server))
+    }
+
+    /// What to ask the security key for with `navigator.credentials.get`
+    /// (`key_request`), as JSON.
+    pub fn request(&self) -> Result<String, JsValue> {
+        Ok(key_request(self.p.borrow().as_ref().ok_or_else(busy)?).to_string())
+    }
+
+    /// The approval page's address, for browsers that won't let the extension
+    /// ask the key for this server.
+    pub fn page(&self) -> Result<String, JsValue> {
+        Ok(format!("{}{}", self.base, self.p.borrow().as_ref().ok_or_else(busy)?.page()))
+    }
+
+    /// Sign in with the key's answer (`assertion`, JSON `{id, client_data,
+    /// auth_data, signature}` in base64), a recovery code, or neither once the
+    /// approval page has the key's answer (until then this fails with `not_approved`).
+    pub async fn finish(&self, recovery: Option<String>, assertion: Option<String>) -> Result<Account, JsValue> {
+        let assertion = assertion.map(|a| serde_json::from_str(&a)).transpose().map_err(|_| js_err(Error::Refused("The security key's answer is malformed.".into())))?;
+        let mut p = self.p.borrow_mut().take().ok_or_else(busy)?;
+        let r = p.finish_async(assertion, recovery.as_deref().filter(|c| !c.trim().is_empty())).await;
+        let signed_in = p.signed_in();
+        *self.p.borrow_mut() = Some(p);
+        let (s, trust) = r.map_err(|e| {
+            let (name, text) = match &e {
+                Error::Server(409, _) => ("not_approved", "Your security key hasn't approved this sign-in yet. Open the approval page, touch your key there, then continue.".into()),
+                Error::Server(401, m) if m.contains("recovery code") => ("bad_code", "That recovery code is wrong or already used.".into()),
+                Error::Server(401, m) if m.contains("too long") => ("expired", "This sign-in took too long. Unlock again to start over.".into()),
+                // The server refused the key's answer, and says why (not set up for this account, a copied key).
+                Error::Server(401, m) if !signed_in => ("key_refused", m.chars().take(1).flat_map(char::to_uppercase).chain(m.chars().skip(1)).chain(['.']).collect()),
+                _ => (code(&e), e.to_string()),
+            };
+            let err = js_sys::Error::new(&text);
+            err.set_name(name);
+            JsValue::from(err)
+        })?;
+        *self.trust.borrow_mut() = trust;
+        Ok(Account(Rc::new(RefCell::new(Some(s)))))
+    }
+
+    /// After `finish`: the token that spares this browser the key next time.
+    pub fn trust(&self) -> String {
+        self.trust.borrow().clone()
     }
 }
 
