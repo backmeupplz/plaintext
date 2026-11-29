@@ -28,6 +28,10 @@ libc = "0.2"
 ctap-hid-fido2 = "3.6"
 anyhow = "1"
 
+# Windows: security keys through webauthn.dll, loaded at runtime (types only from here).
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Networking_WindowsWebServices", "Win32_System_Console", "Win32_System_LibraryLoader", "Win32_UI_WindowsAndMessaging"] }
+
 [dev-dependencies]
 plaintext-server = { path = "../server" }
 tokio = { version = "1", features = ["rt-multi-thread", "net"] }

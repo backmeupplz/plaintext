@@ -56,8 +56,19 @@ impl Keys {
 /// keys give a different output with user verification (the PIN, or an
 /// enrolled finger on a key with a fingerprint reader) than without, so a touch
 /// alone gets nothing useful from them; `add` refuses keys that give the same
-/// one (CTAP 2.0).
+/// one (CTAP 2.0). On Windows the system asks for the PIN itself (`pin_dialog`),
+/// the output is taken only when the key reports user verification, and the
+/// credential is made so the key never answers for it without the PIN.
 pub trait Authenticator {
+    /// The system asks for the PIN in a window of its own (Windows): the `pin`s
+    /// passed are empty and nobody is asked at the terminal. The key can't be
+    /// asked anything without a touch there, so `which` isn't used either:
+    /// `secret` takes every credential and says which one answered. Nor is
+    /// `secret_without_pin`: `create` makes credentials the key answers for
+    /// only with the PIN (credProtect), and refuses a key that can't.
+    fn pin_dialog(&self) -> bool {
+        false
+    }
     /// Whether the plugged-in key has a PIN. `unlock`: it must also do
     /// hmac-secret, which only unlocking needs (signing in doesn't).
     fn has_pin(&mut self, unlock: bool) -> Res<bool>;
@@ -65,8 +76,9 @@ pub trait Authenticator {
     fn create(&mut self, exclude: &[Vec<u8>], pin: &str) -> Res<Vec<u8>>;
     /// Which of `creds` the plugged-in key holds, without a touch.
     fn which(&mut self, creds: &[Vec<u8>]) -> Res<Vec<u8>>;
-    /// The hmac-secret output for `salt` with the PIN (a touch).
-    fn secret(&mut self, cred: &[u8], salt: &[u8; 32], pin: &str) -> Res<Zeroizing<[u8; 32]>>;
+    /// The hmac-secret output for `salt` with the PIN (a touch), from whichever
+    /// of `creds` the key holds: that credential and its output.
+    fn secret(&mut self, creds: &[Vec<u8>], salt: &[u8; 32], pin: &str) -> Res<(Vec<u8>, Zeroizing<[u8; 32]>)>;
     /// The output without the PIN (a touch), or None if the key refuses to
     /// give one without it (alwaysUv).
     fn secret_without_pin(&mut self, cred: &[u8], salt: &[u8; 32]) -> Res<Option<Zeroizing<[u8; 32]>>>;
@@ -132,7 +144,7 @@ fn keep(cfg: &Config, keys: &mut Keys, i: usize, s: &S, session: String, cred: &
 }
 
 /// Add the plugged-in key: the password once (so an unlocked terminal alone
-/// can't add someone else's key), the key's PIN, then three touches. Leaves this
+/// can't add someone else's key), the key's PIN, then three touches (two on Windows). Leaves this
 /// terminal unlocked.
 pub fn add(cfg: &Config, auth: &mut dyn Authenticator, name: &str, ask: Ask) -> Res<S> {
     let mut keys = load(cfg)?;
@@ -150,18 +162,27 @@ pub fn add(cfg: &Config, auth: &mut dyn Authenticator, name: &str, ask: Ask) -> 
     let d = password(cfg, ask)?;
     let (s, session) = login(cfg, auth, ask, &d, name)?;
     let made = (|| -> Res<_> {
-        let pin = ask("Security key PIN: ")?;
+        let pin = match auth.pin_dialog() {
+            true => {
+                eprintln!("Windows asks for the security key's PIN in a window of its own.");
+                Zeroizing::new(String::new())
+            }
+            false => ask("Security key PIN: ")?,
+        };
         eprintln!("Touch your security key to add it.");
         let cred = auth.create(&keys.creds()?, &pin)?;
         eprintln!("Touch it once more.");
-        let out = auth.secret(&cred, &keys.salt()?, &pin)?;
-        eprintln!("And once more, to check it needs the PIN.");
-        if auth.secret_without_pin(&cred, &keys.salt()?)?.is_some_and(|o| o == out) {
+        let (_, out) = auth.secret(std::slice::from_ref(&cred), &keys.salt()?, &pin)?;
+        if !auth.pin_dialog() {
+            eprintln!("And once more, to check it needs the PIN.");
+        }
+        if !auth.pin_dialog() && auth.secret_without_pin(&cred, &keys.salt()?)?.is_some_and(|o| o == out) {
             return Err("this security key (an older FIDO2 one) gives the same secret without its PIN, so a touch alone would unlock; it can't be used here".into());
         }
-        // Unlocking starts by asking, silently, which credential the key holds. (Last, so
-        // the no-PIN check above explains credProtect keys first.)
-        if auth.which(std::slice::from_ref(&cred)).map_err(|e| format!("checking that unlocking can find it: {e}"))? != cred {
+        // Unlocking starts by asking, silently, which credential the key holds (not on
+        // Windows, which can't). Last, so the no-PIN check above explains credProtect keys first.
+        if !auth.pin_dialog()
+            && auth.which(std::slice::from_ref(&cred)).map_err(|e| format!("checking that unlocking can find it: {e}"))? != cred {
             return Err("this security key won't say which credential it holds without a touch, which unlocking starts with; it can't be used here".into());
         }
         Ok((cred, out))
@@ -189,11 +210,18 @@ pub fn add(cfg: &Config, auth: &mut dyn Authenticator, name: &str, ask: Ask) -> 
 /// renews it once, sealed with the same touch.
 pub fn unlock(cfg: &Config, auth: &mut dyn Authenticator, ask: Ask) -> Res<S> {
     let mut keys = load(cfg)?;
-    let cred = auth.which(&keys.creds()?)?;
-    let i = keys.keys.iter().position(|k| k.cred == hex::encode(&cred)).ok_or("the security key plugged in isn't set up to unlock this account here")?;
-    let pin = ask(&format!("PIN for security key {}: ", keys.keys[i].name))?;
-    eprintln!("Touch your security key to unlock {}.", cfg.name());
-    let out = auth.secret(&cred, &keys.salt()?, &pin)?;
+    let find = |keys: &Keys, cred: &[u8]| keys.keys.iter().position(|k| k.cred == hex::encode(cred)).ok_or("the security key plugged in isn't set up to unlock this account here");
+    let (cred, out) = if auth.pin_dialog() {
+        auth.has_pin(true)?; // whether it can unlock here at all (a console, the Windows version)
+        eprintln!("Type your security key's PIN in the window Windows opens and touch the key to unlock {}.", cfg.name());
+        auth.secret(&keys.creds()?, &keys.salt()?, "")?
+    } else {
+        let cred = auth.which(&keys.creds()?)?;
+        let pin = ask(&format!("PIN for security key {}: ", keys.keys[find(&keys, &cred)?].name))?;
+        eprintln!("Touch your security key to unlock {}.", cfg.name());
+        auth.secret(&[cred], &keys.salt()?, &pin)?
+    };
+    let i = find(&keys, &cred)?;
     let id = keys.account_id()?;
     let (account_key, token) = open_for_security_key(&out, &id, &cred, &hex::decode(&keys.keys[i].sealed)?)
         .map_err(|_| "this security key doesn't open its copy here; remove it (plaintext key remove) and add it again")?;
@@ -322,7 +350,7 @@ pub fn sign_in(cfg: &Config, d: &Derived, device: &str, auth: &mut dyn Authentic
 pub fn add_for_sign_in(cfg: &Config, s: &S, auth: &mut dyn Authenticator, name: &str, ask: Ask) -> Res<Vec<String>> {
     let d = password(cfg, ask)?;
     let rp = rp_id(&server_host(&cfg.server));
-    let pin = if auth.has_pin(false)? { Some(ask("Security key PIN: ")?) } else { None };
+    let pin = if !auth.pin_dialog() && auth.has_pin(false)? { Some(ask("Security key PIN: ")?) } else { None };
     eprintln!("Touch your security key to add it.");
     let registration = auth.register(&rp, &client_data("webauthn.create", &random::<32>(), &origin(cfg)), pin.as_deref().map(|p| p.as_str()))?;
     let ts = now_ms();
@@ -355,12 +383,15 @@ pub fn change_sign_in(cfg: &Config, s: &S, action: SigninKeyAction, ask: Ask) ->
     Ok(s.change_signin_keys(&password(cfg, ask)?, now_ms(), &action)?.codes)
 }
 
-/// A USB security key, through `ctap-hid-fido2`. Builds without it (Windows)
-/// say so instead.
+/// A USB security key, through `ctap-hid-fido2`, or on Windows through
+/// webauthn.dll (`win`). Builds with neither say so instead.
 #[derive(Default)]
 pub struct Hid(#[cfg(fido)] Option<ctap_hid_fido2::FidoKeyHid>);
 
-#[cfg(not(fido))]
+#[cfg(windows)]
+mod win;
+
+#[cfg(not(any(fido, windows)))]
 impl Authenticator for Hid {
     fn has_pin(&mut self, _: bool) -> Res<bool> {
         Err(UNSUPPORTED.into())
@@ -371,7 +402,7 @@ impl Authenticator for Hid {
     fn which(&mut self, _: &[Vec<u8>]) -> Res<Vec<u8>> {
         Err(UNSUPPORTED.into())
     }
-    fn secret(&mut self, _: &[u8], _: &[u8; 32], _: &str) -> Res<Zeroizing<[u8; 32]>> {
+    fn secret(&mut self, _: &[Vec<u8>], _: &[u8; 32], _: &str) -> Res<(Vec<u8>, Zeroizing<[u8; 32]>)> {
         Err(UNSUPPORTED.into())
     }
     fn secret_without_pin(&mut self, _: &[u8], _: &[u8; 32]) -> Res<Option<Zeroizing<[u8; 32]>>> {
@@ -385,7 +416,7 @@ impl Authenticator for Hid {
     }
 }
 
-#[cfg(not(fido))]
+#[cfg(not(any(fido, windows)))]
 const UNSUPPORTED: &str = "plaintext can't use security keys on this system yet";
 
 #[cfg(fido)]
@@ -503,8 +534,11 @@ mod hid {
             Err(other.map_or_else(|| "the security key plugged in isn't set up to unlock this account here".into(), ctap))
         }
 
-        fn secret(&mut self, cred: &[u8], salt: &[u8; 32], pin: &str) -> Res<Zeroizing<[u8; 32]>> {
-            self.hmac(cred, salt, Some(pin))?.ok_or_else(|| "the security key gave no hmac-secret output".into())
+        fn secret(&mut self, creds: &[Vec<u8>], salt: &[u8; 32], pin: &str) -> Res<(Vec<u8>, Zeroizing<[u8; 32]>)> {
+            // Asked after `which` (or `create`), so for the one it found.
+            let [cred] = creds else { return Err("asked a security key about several credentials at once".into()) };
+            let out = self.hmac(cred, salt, Some(pin))?.ok_or("the security key gave no hmac-secret output")?;
+            Ok((cred.clone(), out))
         }
 
         fn secret_without_pin(&mut self, cred: &[u8], salt: &[u8; 32]) -> Res<Option<Zeroizing<[u8; 32]>>> {
@@ -597,6 +631,8 @@ pub mod tests {
         pub always_uv: bool,
         /// Refuses the silent probe (`which`).
         pub no_probe: bool,
+        /// Asks for its own PIN, as Windows does (`pin_dialog`): the PIN typed there is right.
+        pub dialog: bool,
         /// Credentials for signing in, with the relying party each was made for.
         pub signin: Vec<(String, plaintext_server::SoftKey)>,
         /// How many sign-in touches fail before it answers, as if unplugged.
@@ -607,13 +643,19 @@ pub mod tests {
     }
 
     impl Authenticator for Soft {
+        fn pin_dialog(&self) -> bool {
+            self.dialog
+        }
         fn has_pin(&mut self, _: bool) -> Res<bool> {
             Ok(self.pin.is_some())
         }
         fn create(&mut self, exclude: &[Vec<u8>], pin: &str) -> Res<Vec<u8>> {
             self.touches += 1;
-            if self.pin.as_deref() != Some(pin) {
+            if !self.pin_ok(pin) {
                 return Err("wrong security key PIN".into());
+            }
+            if self.dialog && self.ctap20 {
+                return Err("this security key can't be made to need its PIN for every answer (credProtect)".into());
             }
             if self.held.iter().any(|(c, _)| exclude.contains(c)) {
                 return Err("that security key is already set up here".into());
@@ -623,17 +665,19 @@ pub mod tests {
             Ok(cred)
         }
         fn which(&mut self, creds: &[Vec<u8>]) -> Res<Vec<u8>> {
-            if self.no_probe {
+            if self.no_probe || self.dialog {
                 return Err("operation denied".into());
             }
             self.held.iter().map(|(c, _)| c).find(|c| creds.contains(c)).cloned().ok_or_else(|| "not set up here".into())
         }
-        fn secret(&mut self, cred: &[u8], salt: &[u8; 32], pin: &str) -> Res<Zeroizing<[u8; 32]>> {
+        fn secret(&mut self, creds: &[Vec<u8>], salt: &[u8; 32], pin: &str) -> Res<(Vec<u8>, Zeroizing<[u8; 32]>)> {
             self.touches += 1;
-            if self.pin.as_deref() != Some(pin) {
+            if !self.pin_ok(pin) {
                 return Err("wrong security key PIN".into());
             }
-            self.output(cred, salt, !self.ctap20)
+            let cred = self.held.iter().map(|(c, _)| c).find(|c| creds.contains(c)).ok_or("not set up here")?.clone();
+            let out = self.output(&cred, salt, !self.ctap20)?;
+            Ok((cred, out))
         }
         fn secret_without_pin(&mut self, cred: &[u8], salt: &[u8; 32]) -> Res<Option<Zeroizing<[u8; 32]>>> {
             self.touches += 1;
@@ -651,9 +695,12 @@ pub mod tests {
     }
 
     impl Soft {
+        fn pin_ok(&self, pin: &str) -> bool {
+            self.pin.is_some() && (self.dialog || self.pin.as_deref() == Some(pin))
+        }
         fn register(&mut self, rp: &str, _: &[u8], pin: Option<&str>) -> Res<Vec<u8>> {
             self.touches += 1;
-            if self.pin.as_deref() != pin {
+            if !self.dialog && self.pin.as_deref() != pin {
                 return Err("wrong security key PIN".into());
             }
             let k = plaintext_server::SoftKey::new();
@@ -812,6 +859,21 @@ pub mod tests {
         assert!(add(&cfg, &mut key, "green", &mut ask).is_err());
         assert!(clear(&cfg).is_err());
         std::fs::remove_dir_all(&p).unwrap();
+
+        // Where the system asks for the PIN itself (Windows): no PIN at the terminal and
+        // no silent probe, so unlocking is one touch. A key that can't refuse answers
+        // without its PIN (credProtect; CTAP 2.0) is refused.
+        let mut win = Soft { pin: Some("1234".into()), dialog: true, ctap20: true, ..Default::default() };
+        assert!(add(&cfg, &mut win, "win", &mut ask).err().unwrap().to_string().contains("credProtect"));
+        (win.ctap20, win.touches) = (false, 0);
+        asked.take();
+        add(&cfg, &mut win, "win", &mut ask).unwrap();
+        assert_eq!((win.touches, asked.take()), (2, vec!["Password for alice: ".to_string()]));
+        state::forget(&cfg, false).unwrap();
+        unlock(&cfg, &mut win, &mut ask).unwrap();
+        assert_eq!((win.touches, asked.take().len()), (3, 0));
+        assert!(unlock(&cfg, &mut Soft { pin: Some("1234".into()), dialog: true, ..Default::default() }, &mut ask).is_err(), "another key opens nothing");
+        remove(&cfg, "win").unwrap();
 
         // Signing in with a key on top of the password (DESIGN "Signing in with a security key").
         let mut yubi = Soft { pin: Some("1234".into()), ..Default::default() };
