@@ -682,8 +682,8 @@ fn plans() {
     };
     // An invoice line names its price as `price.id` (Stripe's API before 2025-03-31) or `pricing.price_details.price`.
     let line = |price: &str, end: u64| match price {
-        "price_old" => serde_json::json!({ "price": { "id": price }, "period": { "start": now(), "end": end } }),
-        _ => serde_json::json!({ "pricing": { "price_details": { "price": price } }, "period": { "start": now(), "end": end } }),
+        "price_old" => serde_json::json!({ "price": { "id": price }, "amount": 500, "period": { "start": now(), "end": end } }),
+        _ => serde_json::json!({ "pricing": { "price_details": { "price": price } }, "amount": 500, "period": { "start": now(), "end": end } }),
     };
     let paid = |customer: &str, total: i64, lines: Vec<serde_json::Value>| {
         serde_json::json!({ "type": "invoice.paid", "data": { "object": { "id": "in_1", "customer": customer, "total": total, "lines": { "data": lines } } } })
@@ -696,15 +696,27 @@ fn plans() {
     // Neither another product's invoice nor a free one pays for a plan, or ties anyone.
     assert_eq!(send(paid("cus_other", 500, vec![line("price_other", end)]), now(), secret), 200);
     assert_eq!(send(paid("cus_free", 0, vec![line("price_new", end)]), now(), secret), 200);
+    // Nor one whose line for the plan a coupon makes free, though another product's line costs something.
+    let mut coupon = line("price_new", end);
+    coupon["discount_amounts"] = serde_json::json!([{ "amount": 500, "discount": "di_1" }]);
+    assert_eq!(send(paid("cus_free", 500, vec![coupon, line("price_other", end)]), now(), secret), 200);
     assert_eq!(billed("cus_other") + billed("cus_free"), 0);
+    // A checkout that isn't for a subscription, or names no account, ties nobody.
+    let checkout = |customer: &str, account: &str, mode: &str, sub: Option<&str>| {
+        serde_json::json!({ "type": "checkout.session.completed", "data": { "object": { "mode": mode, "customer": customer, "client_reference_id": account, "subscription": sub } } })
+    };
+    let nobody = hex::encode([7u8; 16]);
+    assert_eq!(send(checkout("cus_nobody", &nobody, "subscription", None), now(), secret), 200);
+    assert_eq!(billed("cus_nobody"), 0);
     assert_eq!(send(invoice, now(), secret), 200);
     assert_eq!(plan(&bob).unwrap().until, Some(1), "not yet tied to an account");
     let id: String = plaintext_server::open_db(path.to_str().unwrap())
         .unwrap()
         .query_row("SELECT lower(hex(id)) FROM accounts WHERE username = 'bob'", [], |r| r.get(0))
         .unwrap();
-    let checkout = serde_json::json!({ "type": "checkout.session.completed", "data": { "object": { "mode": "subscription", "customer": "cus_1", "client_reference_id": id, "subscription": "sub_1" } } });
-    assert_eq!(send(checkout, now(), secret), 200);
+    assert_eq!(send(checkout("cus_1", &id, "payment", Some("sub_p")), now(), secret), 200);
+    assert_eq!(plan(&bob).unwrap().until, Some(1), "a one-off payment's checkout ties nobody");
+    assert_eq!(send(checkout("cus_1", &id, "subscription", Some("sub_1")), now(), secret), 200);
     assert_eq!(plan(&bob).unwrap(), Plan { name: "personal".into(), quota: None, until: Some(end + 3 * 86400) });
     bob.put_item(&v, plaintext_core::new_item_id(), item("Paid", "p4id")).unwrap();
     // A renewal, once tied: it extends the plan.
@@ -724,8 +736,7 @@ fn plans() {
         .unwrap()
         .query_row("SELECT lower(hex(id)) FROM accounts WHERE username = 'carol'", [], |r| r.get(0))
         .unwrap();
-    let other = serde_json::json!({ "type": "checkout.session.completed", "data": { "object": { "mode": "subscription", "customer": "cus_1", "client_reference_id": carol_id, "subscription": "sub_x" } } });
-    assert_eq!(send(other, now(), secret), 200);
+    assert_eq!(send(checkout("cus_1", &carol_id, "subscription", Some("sub_x")), now(), secret), 200);
     assert_eq!(plan(&carol).unwrap().name, "trial");
     assert_eq!(count(&path, &format!("SELECT COUNT(*) FROM billing WHERE customer = 'cus_1' AND lower(hex(account_id)) = '{id}' AND subscription = 'sub_1'")), 1);
     // A lapsed member still takes on a vault its creator leaves, read-only.
@@ -761,8 +772,7 @@ fn plans() {
 
     // Deleting an account unties its Stripe customer, drops its plan and cancels its
     // subscription; a renewal (had that failed) reaches nobody.
-    let checkout = serde_json::json!({ "type": "checkout.session.completed", "data": { "object": { "mode": "subscription", "customer": "cus_2", "client_reference_id": carol_id, "subscription": "sub_ok" } } });
-    assert_eq!(send(checkout, now(), secret), 200);
+    assert_eq!(send(checkout("cus_2", &carol_id, "subscription", Some("sub_ok")), now(), secret), 200);
     assert_eq!(send(paid("cus_2", 500, vec![line("price_new", end)]), now(), secret), 200);
     assert_eq!(plan(&carol).unwrap().name, "personal");
     carol.delete_account(&derive("carol pw", &csk)).unwrap();
@@ -774,23 +784,41 @@ fn plans() {
     assert!(call.starts_with("delete /v1/subscriptions/sub_ok http/1.1\r\n") && call.contains("\r\nauthorization: bearer rk_test\r\n"), "{call}");
     assert_eq!(send(paid("cus_2", 500, vec![line("price_new", end + 86400)]), now(), secret), 200);
     assert_eq!(plans(), before);
+    // A checkout naming the deleted account ties nobody; the untied customer can pay for another,
+    // without keeping the cancelled subscription.
+    assert_eq!(send(checkout("cus_3", &carol_id, "subscription", Some("sub_gone")), now(), secret), 200);
+    assert_eq!(billed("cus_3"), 0);
+    let alice_id: String = plaintext_server::open_db(path.to_str().unwrap())
+        .unwrap()
+        .query_row("SELECT lower(hex(id)) FROM accounts WHERE username = 'alice'", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(send(checkout("cus_2", &alice_id, "subscription", None), now(), secret), 200);
+    assert_eq!(count(&path, &format!("SELECT COUNT(*) FROM billing WHERE customer = 'cus_2' AND lower(hex(account_id)) = '{alice_id}' AND subscription IS NULL")), 1);
+    // An account without a plan keeps the server's quota for good: paying gives it none that lapses.
+    assert_eq!(send(paid("cus_2", 500, vec![line("price_new", end + 2 * 86400)]), now(), secret), 200);
+    assert_eq!(plan(&alice), None);
+    assert_eq!(plans(), before);
     // Stripe failing doesn't stop the deletion (the operator cancels it, logged).
     let (dsk, mut dave) = join(Http::new(&url), "dave", "dave pw", None, "t");
     let dave_id: String = plaintext_server::open_db(path.to_str().unwrap())
         .unwrap()
         .query_row("SELECT lower(hex(id)) FROM accounts WHERE username = 'dave'", [], |r| r.get(0))
         .unwrap();
-    // carol's customer, tied anew without a subscription, doesn't keep the cancelled one.
-    let checkout = serde_json::json!({ "type": "checkout.session.completed", "data": { "object": { "mode": "subscription", "customer": "cus_2", "client_reference_id": dave_id } } });
-    assert_eq!(send(checkout, now(), secret), 200);
-    assert_eq!(count(&path, "SELECT COUNT(*) FROM billing WHERE customer = 'cus_2' AND account_id IS NOT NULL AND subscription IS NULL"), 1);
-    let checkout = serde_json::json!({ "type": "checkout.session.completed", "data": { "object": { "mode": "subscription", "customer": "cus_3", "client_reference_id": dave_id, "subscription": "sub_down" } } });
-    assert_eq!(send(checkout, now(), secret), 200);
+    assert_eq!(send(checkout("cus_3", &dave_id, "subscription", Some("sub_down")), now(), secret), 200);
+    // A customer tied without a subscription is only logged.
+    assert_eq!(send(checkout("cus_4", &dave_id, "subscription", None), now(), secret), 200);
     dave.delete_account(&derive("dave pw", &dsk)).unwrap();
     assert!(stripe_calls.recv_timeout(std::time::Duration::from_secs(5)).unwrap().starts_with("delete /v1/subscriptions/sub_down "));
-    // Just that one: cus_2 has no subscription now (logged), so it isn't called, nor the cancelled sub_ok again.
+    // Just that one: cus_4 has no subscription, so it isn't called, nor the cancelled sub_ok again.
     assert!(stripe_calls.recv_timeout(std::time::Duration::from_millis(300)).is_err());
     assert_eq!(count(&path, "SELECT COUNT(*) FROM accounts WHERE username = 'dave'"), 0);
+    // A customer still tied to an account deleted before deletion untied them is untied on start.
+    let db = plaintext_server::open_db(path.to_str().unwrap()).unwrap();
+    // (Foreign keys were off then.)
+    db.execute_batch("PRAGMA foreign_keys = OFF; INSERT INTO billing(customer, account_id, until) VALUES('cus_orphan', x'00', 5);").unwrap();
+    drop(db);
+    drop(plaintext_server::open_db(path.to_str().unwrap()).unwrap());
+    assert_eq!(count(&path, "SELECT COUNT(*) FROM billing WHERE customer = 'cus_orphan' AND account_id IS NULL AND until = 0"), 1);
     let _ = std::fs::remove_file(&path);
 }
 

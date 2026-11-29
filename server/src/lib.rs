@@ -170,6 +170,14 @@ pub fn open_db(path: &str) -> rusqlite::Result<Connection> {
     }
     // Plans of accounts deleted before deletion dropped them (foreign keys aren't enforced).
     c.execute("DELETE FROM plans WHERE account_id NOT IN (SELECT id FROM accounts)", [])?;
+    // Their Stripe customers too: untied, as `delete_account` does now.
+    let customers: Vec<String> = c
+        .prepare("UPDATE billing SET account_id = NULL, until = 0 WHERE account_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM accounts WHERE id = billing.account_id) RETURNING customer")?
+        .query_map([], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    for customer in customers {
+        eprintln!("stripe: customer {customer}'s account was deleted: cancel its subscription in Stripe");
+    }
     // A disabled person's agents are disabled with them (databases from before that rule).
     c.execute("UPDATE accounts SET disabled = 1 WHERE disabled = 0 AND owner IN (SELECT username FROM accounts WHERE disabled = 1)", [])?;
     Ok(c)
@@ -1634,9 +1642,12 @@ async fn stripe(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Conf
     let id = o["id"].as_str().unwrap_or("?");
     // Events this can't use still get 200, or Stripe would send them again.
     let kind = ev["type"].as_str().unwrap_or_default();
+    // Only subscriptions buy a plan: other products' checkouts aren't the operator's concern here.
+    if kind == "checkout.session.completed" && o["mode"] != "subscription" {
+        return Ok(StatusCode::OK);
+    }
     let unused = |why: &str| -> R<StatusCode> {
-        // Only subscriptions buy a plan: other products' checkouts aren't the operator's concern here.
-        if kind == "checkout.session.completed" && o["mode"] == "subscription" {
+        if kind == "checkout.session.completed" {
             eprintln!("stripe: checkout {id} paid for no account: {why}");
         }
         Ok(StatusCode::OK)
@@ -1670,31 +1681,16 @@ async fn stripe(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Conf
             }
         }
         "invoice.paid" => {
-            // Only lines for the plan's prices count (the Stripe account may sell
-            // other things), and a free invoice (a Stripe trial's, a 100% coupon) pays for nothing.
-            // `price.id` before Stripe's 2025-03-31 API version, `pricing.price_details.price` since.
-            let price = |l: &serde_json::Value| l["price"]["id"].as_str().or(l["pricing"]["price_details"]["price"].as_str()).map(str::to_owned);
-            let lines = || o["lines"]["data"].as_array().into_iter().flatten();
-            let ours = |l: &&serde_json::Value| price(l).is_some_and(|p| cfg.stripe_prices.contains(&p));
-            let end = lines().filter(ours).filter_map(|l| l["period"]["end"].as_u64()).max();
-            let total = o["total"].as_i64().unwrap_or(0);
-            // Money that pays for none of the plan's prices: worth a look when the customer
-            // is tied to an account (a price missing from PLAINTEXT_STRIPE_PRICES), or when
-            // the plan's line may be past the first 10, which is all the event carries.
-            // ponytail: the server doesn't page through the rest of the lines.
-            let more = o["lines"]["has_more"].as_bool() == Some(true);
-            if end.is_none() && total > 0 {
-                let bound = db
-                    .query_row("SELECT 1 FROM billing WHERE customer = ? AND account_id IS NOT NULL", [customer], |_| Ok(()))
-                    .optional()
-                    .map_err(db_err)?
-                    .is_some();
-                if bound || more {
-                    let seen: Vec<_> = lines().map(|l| price(l).unwrap_or_else(|| "?".into())).collect();
-                    eprintln!("stripe: invoice {id} of customer {customer} pays for none of PLAINTEXT_STRIPE_PRICES (its prices: {}{}): check it by hand", seen.join(", "), if more { ", and more lines than the event carries" } else { "" });
-                }
+            let bound = db
+                .query_row("SELECT 1 FROM billing WHERE customer = ? AND account_id IS NOT NULL", [customer], |_| Ok(()))
+                .optional()
+                .map_err(db_err)?
+                .is_some();
+            let (end, note) = invoice_pays(o, &cfg.stripe_prices, bound);
+            if let Some(note) = note {
+                eprintln!("stripe: invoice {id} of customer {customer} {note}: check it by hand");
             }
-            let Some(end) = end.filter(|_| total > 0) else { return Ok(StatusCode::OK) };
+            let Some(end) = end else { return Ok(StatusCode::OK) };
             let bound: Option<Vec<u8>> = db
                 .query_row(
                     "INSERT INTO billing(customer, until) VALUES(?1, ?2) ON CONFLICT(customer) DO UPDATE SET until = MAX(until, excluded.until) RETURNING account_id",
@@ -1712,14 +1708,65 @@ async fn stripe(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Conf
     }
     // ponytail: one paid plan ("personal") until there are more to tell apart; it
     // replaces only a trial, so a plan the admin set keeps its name and quota.
-    // A plan that never lapses (NULL) stays that way: MAX of a NULL is NULL.
-    db.execute(
-        "INSERT INTO plans(account_id, name, until) SELECT account_id, 'personal', until FROM billing WHERE customer = ? AND account_id IS NOT NULL AND until > 0
-         ON CONFLICT(account_id) DO UPDATE SET name = CASE name WHEN 'trial' THEN excluded.name ELSE name END, until = MAX(until, excluded.until)",
-        [customer],
-    )
-    .map_err(db_err)?;
+    // An account without a plan has the server's quota for good, and one that
+    // never lapses (NULL) stays that way (MAX of a NULL is NULL): paying changes neither.
+    let n = db
+        .execute(
+            "UPDATE plans SET name = CASE name WHEN 'trial' THEN 'personal' ELSE name END, until = MAX(until, (SELECT until FROM billing WHERE customer = ?1))
+             WHERE account_id = (SELECT account_id FROM billing WHERE customer = ?1 AND until > 0)",
+            [customer],
+        )
+        .map_err(db_err)?;
+    // Harmless, but a sign the server was meant to start accounts on a trial (PLAINTEXT_TRIAL_DAYS).
+    let planless = || db.query_row("SELECT lower(hex(account_id)) FROM billing WHERE customer = ? AND until > 0 AND account_id IS NOT NULL", [customer], |r| r.get::<_, String>(0));
+    if let Some(account) = if n == 0 { planless().optional().map_err(db_err)? } else { None } {
+        eprintln!("stripe: customer {customer} pays for account {account}, which has no plan (the server's quota for good)");
+    }
     Ok(StatusCode::OK)
+}
+
+/// What an `invoice.paid` (its `data.object`) pays for: the end of the latest
+/// period of a line for one of `prices`, if the invoice costs something, and what
+/// the operator should check, if anything. On an invoice that sells something
+/// else too, the line must cost something itself: a coupon for the plan alone
+/// pays for nothing. `bound`: its customer is tied to an account.
+fn invoice_pays(o: &serde_json::Value, prices: &[String], bound: bool) -> (Option<u64>, Option<String>) {
+    // `price.id` before Stripe's 2025-03-31 API version, `pricing.price_details.price` since.
+    let price = |l: &serde_json::Value| l["price"]["id"].as_str().or(l["pricing"]["price_details"]["price"].as_str()).map(str::to_owned);
+    let lines: Vec<_> = o["lines"]["data"].as_array().into_iter().flatten().collect();
+    let ours: Vec<_> = lines.iter().filter(|l| price(l).is_some_and(|p| prices.contains(&p))).collect();
+    let more = o["lines"]["has_more"].as_bool() == Some(true);
+    // Before discounts: `subtotal` since Stripe's 2025-12-15 API version, `amount` before
+    // (which the docs don't pin down, hence only on mixed invoices).
+    let gross = |l: &serde_json::Value| l["subtotal"].as_i64().or(l["amount"].as_i64()).unwrap_or(0);
+    let net = |l: &serde_json::Value| {
+        let off = l["discount_amounts"].as_array().into_iter().flatten().filter_map(|d| d["amount"].as_i64()).fold(0, i64::saturating_add);
+        gross(l).saturating_sub(off)
+    };
+    // ponytail: an invoice of the plan's prices alone goes by its total, so a free line
+    // next to a paid one of ours (a coupon on one of two plans) still pays; per-line
+    // there too once `amount` vs `subtotal` is pinned down for every API version.
+    let mixed = more || ours.len() < lines.len();
+    let total = o["total"].as_i64().unwrap_or(0);
+    let end = ours.iter().filter(|l| !mixed || net(l) > 0).filter_map(|l| l["period"]["end"].as_u64()).max().filter(|_| total > 0);
+    // Money that pays for none of the plan's prices: worth a look when a line of
+    // ours cost something before discounts (a coupon for the plan alone, or a field
+    // this misreads), when the customer is tied to an account (a price missing from
+    // PLAINTEXT_STRIPE_PRICES), or when the plan's line may be past the first 10,
+    // which is all the event carries. A line of ours that was free anyway (a Stripe
+    // trial's, next to a setup fee) is nothing to check.
+    // ponytail: the server doesn't page through the rest of the lines.
+    let note = if end.is_some() || total <= 0 {
+        None
+    } else if ours.iter().any(|l| gross(l) > 0) {
+        Some("costs something, but its lines for PLAINTEXT_STRIPE_PRICES pay for no period (a coupon for the plan alone?)".into())
+    } else if (ours.is_empty() && bound) || more {
+        let seen: Vec<_> = lines.iter().map(|l| price(l).unwrap_or_else(|| "?".into())).collect();
+        Some(format!("pays for none of PLAINTEXT_STRIPE_PRICES (its prices: {}{})", seen.join(", "), if more { ", and more lines than the event carries" } else { "" }))
+    } else {
+        None
+    };
+    (end, note)
 }
 
 /// Whether `sig` (a `Stripe-Signature` header) signs `body` with `secret`, at most
@@ -2722,6 +2769,39 @@ async fn delete_link(State(db): State<Db>, h: HeaderMap, Path(id): Path<String>)
 
 #[cfg(test)]
 mod tests {
+    /// Which lines of an `invoice.paid` extend a plan, and what's logged for the operator.
+    #[test]
+    fn invoice_pays() {
+        let prices = ["price_plan".to_string()];
+        let line = |price: &str, amount: i64, off: i64, end: u64| {
+            serde_json::json!({ "price": { "id": price }, "amount": amount, "discount_amounts": [{ "amount": off }], "period": { "end": end } })
+        };
+        let inv = |total: i64, lines: Vec<serde_json::Value>, more: bool| serde_json::json!({ "total": total, "lines": { "data": lines, "has_more": more } });
+        let pays = |o, bound| super::invoice_pays(&o, &prices, bound);
+        assert_eq!(pays(inv(500, vec![line("price_x", 100, 0, 9), line("price_plan", 400, 0, 7)], false), false), (Some(7), None));
+        assert_eq!(pays(inv(0, vec![line("price_plan", 400, 400, 7)], false), true), (None, None), "free: nothing to check");
+        // A coupon for the plan alone, on an invoice that sells something else too.
+        let (end, note) = pays(inv(100, vec![line("price_plan", 400, 400, 7), line("price_x", 100, 0, 9)], false), false);
+        assert!(end.is_none() && note.unwrap().contains("coupon"));
+        // Only part of it off: it pays.
+        assert_eq!(pays(inv(400, vec![line("price_plan", 400, 100, 7), line("price_x", 100, 0, 9)], false), false), (Some(7), None));
+        // Since 2025-12-15 `subtotal` is the line's price before discounts (`amount` may not be).
+        let mut net = line("price_plan", 100, 300, 7);
+        net["subtotal"] = 400.into();
+        assert_eq!(pays(inv(200, vec![net, line("price_x", 100, 0, 9)], false), false), (Some(7), None));
+        // An invoice of the plan alone: its total is what the plan cost, however its line reads.
+        assert_eq!(pays(inv(200, vec![line("price_plan", 400, 400, 7)], false), true), (Some(7), None));
+        // A Stripe trial's free line next to a setup fee: nothing paid for the plan, nothing to check.
+        let trial = serde_json::json!({ "price": { "id": "price_plan" }, "amount": 0, "period": { "end": 7 } });
+        assert_eq!(pays(inv(100, vec![trial.clone(), line("price_x", 100, 0, 9)], false), true), (None, None));
+        assert!(pays(inv(100, vec![trial], true), false).1.unwrap().contains("more lines than the event carries"), "the plan's paid line may be past the first 10");
+        // Another product's invoice: logged only for a tied customer, or when the plan's line may not be among the first 10.
+        assert_eq!(pays(inv(100, vec![line("price_x", 100, 0, 9)], false), false), (None, None));
+        assert!(pays(inv(100, vec![line("price_x", 100, 0, 9)], false), true).1.unwrap().contains("price_x"));
+        let (end, note) = pays(inv(100, vec![line("price_x", 100, 0, 9)], true), false);
+        assert!(end.is_none() && note.unwrap().contains("more lines than the event carries"));
+    }
+
     /// The extension tells a lapsed plan's 507 from the others by the word "plan".
     #[test]
     fn only_the_lapsed_507_says_plan() {

@@ -440,7 +440,7 @@ enum UserCmd {
         #[arg(long, default_value = "personal")]
         name: String,
         /// Megabytes it may store (default: the server's quota)
-        #[arg(long)]
+        #[arg(long, value_parser = clap::value_parser!(u64).range(..=(i64::MAX >> 20) as u64))]
         quota_mb: Option<u64>,
         /// How long until it lapses: 30d, 52w (default: never)
         #[arg(long)]
@@ -474,14 +474,18 @@ fn main() {
 
 pub fn duration(s: &str) -> Res<u64> {
     let (n, unit) = s.split_at(s.find(|c: char| !c.is_ascii_digit()).unwrap_or(s.len()));
-    let n: u64 = n.parse().map_err(|_| format!("bad duration {s}; use e.g. 30m, 12h, 7d"))?;
-    Ok(n * match unit {
+    let too_long = || format!("duration {s} is too long");
+    // All digits, so it fails only when empty or too big.
+    let n: u64 = n.parse().map_err(|_| if n.is_empty() { format!("bad duration {s}; use e.g. 30m, 12h, 7d") } else { too_long() })?;
+    let unit = match unit {
         "m" => 60,
         "h" | "" => 3600,
         "d" => 86400,
         "w" => 7 * 86400,
         _ => return Err(format!("bad duration {s}; use e.g. 30m, 12h, 7d").into()),
-    })
+    };
+    // Room to add it to now and still fit the server's i64 timestamps.
+    Ok(n.checked_mul(unit).filter(|d| *d <= i64::MAX as u64 / 2).ok_or_else(too_long)?)
 }
 
 fn role(s: &str) -> Res<Role> {
@@ -1370,7 +1374,7 @@ fn user_cmd(u: UserCmd) -> Res<()> {
             say!("They still know the keys of vaults they were in; run `plaintext vault revoke VAULT {user}` to replace those keys.");
         }
         UserCmd::Plan { user, name, quota_mb, expires, remove } => {
-            let until = expires.as_deref().map(duration).transpose()?.map(|d| now().saturating_add(d));
+            let until = expires.as_deref().map(duration).transpose()?.map(|d| now() + d);
             let plan = (!remove).then(|| Plan { name, quota: quota_mb.map(|mb| mb.saturating_mul(1 << 20)), until });
             s.call::<()>("PUT", &format!("/v1/users/{user}/plan"), Some(&plan))?;
             match plan {
@@ -1416,6 +1420,18 @@ mod tests {
         assert_eq!(it.totp, "JBSWY3DPEHPK3PXP");
         super::set_totp(&mut it, "").unwrap();
         assert_eq!(it.totp, "");
+    }
+
+    /// Sizes and durations past what the server stores are refused here, not answered with "bad plan".
+    #[test]
+    fn huge_plans_are_refused() {
+        use clap::Parser;
+        assert!(super::Cli::try_parse_from(["plaintext", "user", "plan", "bob", "--quota-mb", "8796093022207"]).is_ok());
+        assert!(super::Cli::try_parse_from(["plaintext", "user", "plan", "bob", "--quota-mb", "8796093022208"]).is_err());
+        assert_eq!(super::duration("2w").unwrap(), 14 * 86400);
+        assert!(super::duration("99999999999999w").unwrap_err().to_string().contains("too long"));
+        assert!(super::duration("99999999999999999999w").unwrap_err().to_string().contains("too long"));
+        assert!(super::duration("w").unwrap_err().to_string().contains("bad duration"));
     }
 
     /// An attachment whose item the server refuses doesn't stay behind on it.
