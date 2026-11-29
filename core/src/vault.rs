@@ -290,6 +290,26 @@ impl Vault {
         true
     }
 
+    /// Conflict copies made again by merging a pull again take the ids `other` gave
+    /// the same copies: a push of those may have landed unanswered, and the next
+    /// pull would bring both. Only items the server has never had, and the other
+    /// copy lacks, are matched.
+    pub fn adopt_ids(&mut self, other: &Vault) {
+        let new = |v: &Vault, not_in: &Vault| v.changed().filter(|(id, _)| !v.base.contains_key(id) && !not_in.entries.contains_key(id)).map(|(id, it)| (*id, it.clone())).collect::<Vec<_>>();
+        let mut theirs = new(other, self);
+        // A trashed copy is trashed anew at its merge (`apply`).
+        let same = |a: &Item, b: &Item| a == b || (a.is_trashed() && b.is_trashed() && *a == Item { trashed: a.trashed, ..b.clone() });
+        for (id, it) in new(self, other) {
+            if let Some(k) = theirs.iter().position(|(_, o)| same(o, &it)) {
+                let (to, _) = theirs.swap_remove(k);
+                let e = self.entries.remove(&id).expect("changed");
+                self.dirty.remove(&id);
+                self.entries.insert(to, e);
+                self.dirty.insert(to);
+            }
+        }
+    }
+
     /// Of the files the server lists for this vault, the ones to delete: no item
     /// refers to them (current fields, earlier versions, or the server's copy of
     /// an item with a change pending here), and this device has seen them so for

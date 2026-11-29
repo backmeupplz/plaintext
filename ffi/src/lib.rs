@@ -10,7 +10,7 @@ use plaintext_client::plaintext_core::api::{Hex, Identity, Kind, Role as CoreRol
 use plaintext_client::plaintext_core::crypto::{SecretKey, derive};
 use plaintext_client::plaintext_core::item::{Field, Item, Section};
 use plaintext_client::plaintext_core::{self as core, Account, Content, tools};
-use plaintext_client::{Error as ClientError, Http, Pending, Session, SignIn, Transport, import, now, now_ms};
+use plaintext_client::{Error as ClientError, Http, Pending, Session, SignIn, Step, Transport, import, now, now_ms};
 use zeroize::Zeroizing;
 
 uniffi::setup_scaffolding!();
@@ -2311,14 +2311,14 @@ impl PlaintextApp {
                     // merges it into an edit it hasn't sent, with no conflict copy.
                     let mut it = old;
                     it.passkeys.push(p.clone());
-                    let before = s.vaults.get(&vid).and_then(|v| core::Vault::restore(&s.account, vid, &v.snapshot(&s.account)).ok());
                     #[cfg(test)]
                     {
                         if let Some(f) = tests::BEFORE_PUT.take() {
                             f(s);
                         }
                     }
-                    let (r, resp) = s.put_item_kept(&vid, iid, it);
+                    let before = s.vaults.get(&vid).and_then(|v| core::Vault::restore(&s.account, vid, &v.snapshot(&s.account)).ok());
+                    let (r, steps) = s.put_item_kept(&vid, iid, it);
                     r.map_err(|e| {
                         // Not sent: the item goes back as it was, so trying
                         // again doesn't add a second passkey the site never got, and what the
@@ -2331,16 +2331,34 @@ impl PlaintextApp {
                             && !v.take_back(iid, &b)
                         {
                             // The put's pull merged a copy the server got just now (edited, or with
-                            // another passkey), which only the server's blob can restore: merge that
-                            // pull again, without the network, into the vault as it was before the
-                            // put, so the put goes and no stale edit or conflict copy stays queued.
-                            // Only if nothing moved the head since (a 409's pull, a push that landed).
-                            if resp.is_some_and(|r| b.apply(&r, &mut s.keyring, now()).is_ok() && b.same_head(v)) {
+                            // another passkey), which only the server's blob can restore: do what the
+                            // push did again, without the network, to the vault as it was before the
+                            // put (its pulls merged, a push of the deletes queued here that landed), so
+                            // the put goes and no stale edit or conflict copy stays queued. The conflict
+                            // copies keep their ids: a push that carried them may have landed unanswered.
+                            let redone = !steps.is_empty()
+                                && steps.iter().all(|step| match step {
+                                    Step::Pulled(r) => b.apply(r, &mut s.keyring, now()).is_ok(),
+                                    // Not verified, as a pull is: only a push of what's queued here, made at this head.
+                                    Step::Pushed(put) => {
+                                        let ok = put.upserts.is_empty() && put.deletes.len() == b.deleted() && put.expected_counter == b.counter;
+                                        if ok {
+                                            b.pushed(put);
+                                        }
+                                        ok
+                                    }
+                                });
+                            if redone && b.same_head(v) {
+                                b.adopt_ids(v);
                                 *v = b;
                             } else if let Some(mut x) = v.get(&iid).cloned() {
-                                // ponytail: then only this passkey goes, and the rest of the put still
-                                // goes out with the next sync: a stale edit over theirs (kept as a
-                                // conflict copy), or an identical version. A delete there is taken back.
+                                // ponytail: after a push part with items landed (a split push), the put's
+                                // pull failed after its merge, or a 409's pull brought a newer roster (the
+                                // replay of the put's pull then meets the keyring past it and reads as a
+                                // rollback; a keyring copy from before would fix it), only this passkey goes,
+                                // and the rest of the put still goes out with the next sync: a stale edit over
+                                // theirs (kept as a conflict copy), or an identical version. A delete there is
+                                // taken back.
                                 x.passkeys.retain(|q| q.credential_id != p.credential_id);
                                 v.put(iid, x);
                             }

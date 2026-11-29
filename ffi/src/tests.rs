@@ -20,6 +20,20 @@ const OFFLINE: &str = "http://127.0.0.1:9";
 /// A proxy to `upstream` that answers 503 to the requests starting with `fail`
 /// ("" fails all of them, "PUT " only pushes).
 fn failing(upstream: &str, fail: &'static str) -> String {
+    proxy(upstream, fail, false, None)
+}
+
+/// `failing`, but the failed requests still reach `upstream`: their answer is lost.
+fn unanswered(upstream: &str, fail: &'static str) -> String {
+    proxy(upstream, fail, true, None)
+}
+
+/// `failing` for pushes, but the first one goes through, right after `first` ran.
+fn conflicting(upstream: &str, first: impl FnOnce() + Send + 'static) -> String {
+    proxy(upstream, "PUT ", false, Some(Box::new(first)))
+}
+
+fn proxy(upstream: &str, fail: &'static str, forward: bool, mut first: Option<Box<dyn FnOnce() + Send>>) -> String {
     use std::io::{BufRead, Read, Write};
     let up = upstream.trim_start_matches("http://").to_string();
     let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
@@ -43,17 +57,22 @@ fn failing(upstream: &str, fail: &'static str) -> String {
             }
             let mut body = vec![0; len];
             let _ = r.read_exact(&mut body);
-            let reply = if head.starts_with(fail) {
-                b"HTTP/1.1 503 Service Unavailable\r\ncontent-length: 0\r\nconnection: close\r\n\r\n".to_vec()
-            } else {
+            let mut failed = head.starts_with(fail);
+            if let Some(f) = first.take_if(|_| failed) {
+                f();
+                failed = false;
+            }
+            let mut reply = Vec::new();
+            if !failed || forward {
                 // One request per connection, so every request is looked at.
                 let mut u = std::net::TcpStream::connect(&up).unwrap();
                 let _ = u.write_all(format!("{head}connection: close\r\n\r\n").as_bytes());
                 let _ = u.write_all(&body);
-                let mut out = Vec::new();
-                let _ = u.read_to_end(&mut out);
-                out
-            };
+                let _ = u.read_to_end(&mut reply);
+            }
+            if failed {
+                reply = b"HTTP/1.1 503 Service Unavailable\r\ncontent-length: 0\r\nconnection: close\r\n\r\n".to_vec();
+            }
             let _ = r.into_inner().write_all(&reply);
         }
     });
@@ -1137,8 +1156,8 @@ fn new_item_saved_again() {
     assert!(BEFORE_PUT.take().is_none());
     assert!(app.item(a.clone(), personal.clone(), third).is_err() && app.item(a.clone(), personal.clone(), spare).is_err());
     assert_eq!(head(&app), (head(&phone).0 + 1, 1), "past the phone's head, only the huge item waiting");
-    // ponytail: an edit there then loses to the put, less this passkey, and stays as
-    // a conflict copy: the server's copy is gone with that pull.
+    // An edit there holds too: that push is done again on the vault as it was.
+    let n = app.items(None, None, "".into(), false).len();
     let (ph, pa, pv, po, nt) = (phone.clone(), a.clone(), personal.clone(), other.clone(), note.parse::<Hex>().unwrap());
     BEFORE_PUT.set(Some(Box::new(move |s| {
         let mut it = ph.item(pa.clone(), pv.clone(), po.clone()).unwrap();
@@ -1149,8 +1168,9 @@ fn new_item_saved_again() {
     assert!(matches!(app.passkey_register(None, "example.org".into(), String::new(), "alice".into(), b"uh".to_vec()), Err(PlaintextError::Server { code: 507, .. })));
     assert!(BEFORE_PUT.take().is_none());
     assert!(app.passkeys_for("example.org".into()).is_empty());
-    assert_eq!(app.item(a.clone(), personal.clone(), other).unwrap().password, "offline pw");
-    assert_eq!(head(&app), (head(&phone).0 + 1, 3), "the huge item, the put and a conflict copy waiting");
+    assert_eq!(app.item(a.clone(), personal.clone(), other).unwrap().password, "landed pw");
+    assert_eq!(head(&app), (head(&phone).0 + 1, 1), "past the phone's head, only the huge item waiting");
+    assert_eq!(app.items(None, None, "".into(), false).len(), n - 1, "the note gone, no conflict copy");
     // An editor of an item that isn't there (deleted meanwhile) doesn't make it.
     assert!(matches!(app.put_item(a, personal, Some(new_item_id()), item_template("login".into())), Err(PlaintextError::NotFound { .. })));
 }
@@ -1452,6 +1472,81 @@ fn passkey_register_edits_the_latest_copy() {
     phone.restore_version(a.clone(), personal.clone(), id.clone(), 0).unwrap();
     let got = phone.item(a, personal, id).unwrap();
     assert_eq!((got.password.as_str(), phone.passkeys_for("site.example".into()).len()), ("pw", 1));
+}
+
+/// A push that lands unanswered after its pull made a conflict copy of an edit
+/// waiting here: undoing the put keeps that copy's id, so the next sync shows it once.
+#[test]
+fn passkey_register_unanswered_push() {
+    let url = server();
+    let (app, _) = app();
+    let r = app.signup(url.clone(), "alice".into(), "alice pw".into(), Some("setup-code".into())).unwrap();
+    let a = r.account.id.clone();
+    let personal = app.vaults().into_iter().find(|v| v.is_default).unwrap().id;
+    let mut it = item_template("login".into());
+    (it.title, it.username, it.urls) = ("Site".into(), "me".into(), vec!["https://site.example".into()]);
+    let login = app.put_item(a.clone(), personal.clone(), None, it).unwrap();
+    let mut it = item_template("note".into());
+    it.title = "Note".into();
+    let note = app.put_item(a.clone(), personal.clone(), None, it).unwrap();
+    let (phone, _) = super::tests::app();
+    phone.login(url.clone(), r.secret_key, "alice pw".into()).unwrap();
+    // An edit of the note here that doesn't go out.
+    let base = |b: &str| app.acct(&a).unwrap().session.lock().unwrap().t.base = b.into();
+    base(OFFLINE);
+    let mut it = app.item(a.clone(), personal.clone(), note.clone()).unwrap();
+    it.notes = "mine".into();
+    app.put_item(a.clone(), personal.clone(), Some(note.clone()), it).unwrap();
+    base(&url);
+    // The phone edits both after the register's pull; the push lands, but its answer is lost.
+    let (pa, pv, pl, pn, cut) = (a.clone(), personal.clone(), login.clone(), note.clone(), unanswered(&url, "PUT "));
+    BEFORE_PUT.set(Some(Box::new(move |s| {
+        let mut it = phone.item(pa.clone(), pv.clone(), pl.clone()).unwrap();
+        it.password = "phone pw".into();
+        phone.put_item(pa.clone(), pv.clone(), Some(pl), it).unwrap();
+        let mut it = phone.item(pa.clone(), pv.clone(), pn.clone()).unwrap();
+        it.notes = "theirs".into();
+        phone.put_item(pa, pv, Some(pn), it).unwrap();
+        s.t.base = cut;
+    })));
+    let r = app.passkey_register(None, "site.example".into(), String::new(), "me".into(), b"uh".to_vec()).err();
+    assert!(matches!(r, Some(PlaintextError::Server { code: 503, .. })), "{r:?}");
+    assert!(BEFORE_PUT.take().is_none());
+    base(&url);
+    app.sync(a.clone()).unwrap();
+    let titles: Vec<_> = app.items(None, None, "".into(), false).into_iter().map(|i| i.title).filter(|t| t.starts_with("Note")).collect();
+    assert_eq!(titles.len(), 2, "the note and one conflict copy: {titles:?}");
+    assert_eq!(app.passkeys_for("site.example".into()).len(), 1, "the push landed");
+}
+
+/// A push that failed after a 409: the retry's pull is merged again too, so an
+/// edit it brought holds, with nothing queued over it.
+#[test]
+fn passkey_register_after_a_conflict() {
+    let url = server();
+    let (app, _) = app();
+    let r = app.signup(url.clone(), "alice".into(), "alice pw".into(), Some("setup-code".into())).unwrap();
+    let a = r.account.id.clone();
+    let personal = app.vaults().into_iter().find(|v| v.is_default).unwrap().id;
+    let mut it = item_template("login".into());
+    (it.title, it.username, it.urls) = ("Site".into(), "me".into(), vec!["https://site.example".into()]);
+    let login = app.put_item(a.clone(), personal.clone(), None, it).unwrap();
+    let (phone, _) = super::tests::app();
+    phone.login(url.clone(), r.secret_key, "alice pw".into()).unwrap();
+    let (pa, pv, pl) = (a.clone(), personal.clone(), login.clone());
+    let cut = conflicting(&url, move || {
+        let mut it = phone.item(pa.clone(), pv.clone(), pl.clone()).unwrap();
+        it.password = "phone pw".into();
+        phone.put_item(pa, pv, Some(pl), it).unwrap();
+    });
+    app.acct(&a).unwrap().session.lock().unwrap().t.base = cut;
+    let r = app.passkey_register(None, "site.example".into(), String::new(), "me".into(), b"uh".to_vec()).err();
+    assert!(matches!(r, Some(PlaintextError::Server { code: 503, .. })), "{r:?}");
+    let pid: Hex = personal.parse().unwrap();
+    let queued = app.peek(&a, |s| Ok(s.vaults[&pid].changes())).unwrap();
+    assert_eq!((app.item(a, personal, login).unwrap().password.as_str(), queued), ("phone pw", 0));
+    assert!(app.passkeys_for("site.example".into()).is_empty());
+    assert_eq!(app.items(None, None, "".into(), false).len(), 1, "no conflict copy");
 }
 
 /// A shared vault this device can no longer pull doesn't stop a passkey save elsewhere.

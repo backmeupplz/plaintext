@@ -254,6 +254,14 @@ fn find<'a>(name: &str, vaults: impl Iterator<Item = (&'a Hex, &'a Vault)> + Clo
     }
 }
 
+/// What a push did to a vault, in order (`put_item_kept`).
+pub enum Step {
+    /// A pull it verified and merged.
+    Pulled(VaultResponse),
+    /// A push (or part of one) the server took.
+    Pushed(VaultPut),
+}
+
 /// The outcome of `Session::sign_in_async`.
 #[allow(clippy::large_enum_variant)] // short-lived, and `Done` is the common case
 pub enum SignIn<T: AsyncTransport> {
@@ -863,20 +871,22 @@ impl<T: AsyncTransport> Session<T> {
     /// as with `sync_vault`, so the pull still sees another device's newer copy
     /// of the item (an edit keeps it as a conflict, a delete gives way to it).
     async fn change_async(&mut self, id: &Hex, f: impl FnOnce(&mut Vault)) -> Result<()> {
-        self.change_kept_async(id, f).await.0
+        self.change_kept_async(id, f, false).await.0
     }
 
-    /// `change_async`, also returning the pull it merged (None if it failed).
-    async fn change_kept_async(&mut self, id: &Hex, f: impl FnOnce(&mut Vault)) -> (Result<()>, Option<VaultResponse>) {
-        let Some(v) = self.vaults.get_mut(id) else { return (Err(Error::NotFound("vault".into())), None) };
+    /// `change_async`, also returning the pull it merged (none if it failed), then
+    /// with `log` what the push did (`Step`).
+    async fn change_kept_async(&mut self, id: &Hex, f: impl FnOnce(&mut Vault), log: bool) -> (Result<()>, Vec<Step>) {
+        let Some(v) = self.vaults.get_mut(id) else { return (Err(Error::NotFound("vault".into())), vec![]) };
         let before = v.snapshot(&self.account);
         f(v);
         let (pulled, resp) = match self.pull_kept_async(id).await {
             Ok(resp) => (Ok(()), Some(resp)),
             Err(e) => (Err(e), None),
         };
+        let mut steps = vec![];
         let r = match self.checked(id, pulled) {
-            Ok(Ok(())) => self.push_async(id).await,
+            Ok(Ok(())) => self.push_logged_async(id, log.then_some(&mut steps)).await,
             Ok(Err(e)) => Err(e),
             // Only the refusal is undone: after any other error the change waits
             // for the next sync, as it did before this check.
@@ -900,7 +910,7 @@ impl<T: AsyncTransport> Session<T> {
             }
             Err(e) => Err(e),
         };
-        (r, resp)
+        (r, resp.map(Step::Pulled).into_iter().chain(steps).collect())
     }
 
     /// Drop this device's changes to a vault that haven't reached the server
@@ -999,6 +1009,11 @@ impl<T: AsyncTransport> Session<T> {
     /// Push pending changes (a pull came just before), in parts if they're big
     /// (`STAGE_PAST`); on a conflict pull again and retry.
     async fn push_async(&mut self, id: &Hex) -> Result<()> {
+        self.push_logged_async(id, None).await
+    }
+
+    /// `push_async`, adding what it did to `log`.
+    async fn push_logged_async(&mut self, id: &Hex, mut log: Option<&mut Vec<Step>>) -> Result<()> {
         let mut conflicts = 0;
         loop {
             let me = self.me();
@@ -1012,10 +1027,18 @@ impl<T: AsyncTransport> Session<T> {
             let put = v.push_part(&me, now(), if self.quota { usize::MAX } else { 4 * self.stage_past })?;
             match self.send_put_async(id, &put).await {
                 // Every push carries a change, so this ends.
-                Ok(()) => self.vaults.get_mut(id).expect("exists").pushed(&put),
+                Ok(()) => {
+                    self.vaults.get_mut(id).expect("exists").pushed(&put);
+                    if let Some(l) = log.as_mut() {
+                        l.push(Step::Pushed(put));
+                    }
+                }
                 Err(Error::Server(409, _)) if conflicts < 4 => {
                     conflicts += 1;
-                    self.pull_async(id).await?;
+                    let resp = self.pull_kept_async(id).await?;
+                    if let Some(l) = log.as_mut() {
+                        l.push(Step::Pulled(resp));
+                    }
                 }
                 Err(Error::Server(409, _)) => return Err(Error::Server(409, "the vault kept changing; try again".into())),
                 // Over the quota a push must remove items: send the deletes on their
@@ -1028,6 +1051,9 @@ impl<T: AsyncTransport> Session<T> {
                         let put = v.push_part(&me, now(), 0)?;
                         if put.upserts.is_empty() && self.send_put_async(id, &put).await.is_ok() {
                             self.vaults.get_mut(id).expect("exists").pushed(&put);
+                            if let Some(l) = log.as_mut() {
+                                l.push(Step::Pushed(put));
+                            }
                         }
                     }
                     return Err(e);
@@ -1828,9 +1854,10 @@ impl<T: Transport> Session<T> {
         block_on(self.put_item_async(vault, id, item))
     }
 
-    /// `put_item`, also returning the pull it merged before the push (None if it failed).
-    pub fn put_item_kept(&mut self, vault: &Hex, id: Hex, item: Item) -> (Result<()>, Option<VaultResponse>) {
-        block_on(self.change_kept_async(vault, |v| v.put(id, item)))
+    /// `put_item`, also returning what it did to the vault: the pull it merged
+    /// before the push (none if that failed), then the push's (`Step`).
+    pub fn put_item_kept(&mut self, vault: &Hex, id: Hex, item: Item) -> (Result<()>, Vec<Step>) {
+        block_on(self.change_kept_async(vault, |v| v.put(id, item), true))
     }
 
     /// Move an item to Recently Deleted (`trashed`), or back out of it, and push.
