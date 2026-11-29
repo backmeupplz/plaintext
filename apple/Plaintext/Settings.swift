@@ -11,6 +11,7 @@ struct SettingsView: View {
     @AppStorage(Prefs.sortRecent) private var sortRecent = false
     @State private var adding = false
     @State private var importing = false
+    @State private var exporting = false
     /// Each server's version (`/v1/info`), by address.
     @State private var serverVersions: [String: String] = [:]
     @State private var checked: Set<String> = []
@@ -61,6 +62,7 @@ struct SettingsView: View {
             Section("Items") {
                 Toggle("Sort by recently changed", isOn: $sortRecent).onChange(of: sortRecent) { _, _ in model.reload() }
                 Button { importing = true } label: { Label("Import from 1Password, Bitwarden or CSV", systemImage: "square.and.arrow.down") }
+                Button { exporting = true } label: { Label("Export to a Bitwarden file", systemImage: "square.and.arrow.up") }
                 NavigationLink { VaultsView() } label: { Label("Vaults and sharing", systemImage: "person.2") }
                 NavigationLink { AgentsView() } label: { Label("Agents", systemImage: "cpu") }
             }
@@ -92,6 +94,7 @@ struct SettingsView: View {
                 #endif
         }
         .sheet(isPresented: $importing) { ImportView() }
+        .sheet(isPresented: $exporting) { ExportView() }
         .task(id: servers) {
             await withTaskGroup(of: (String, String?).self) { g in
                 for s in servers where serverVersions[s] == nil {
@@ -364,6 +367,66 @@ struct ChangePassword: View {
                 dismiss()
             } catch { self.error = errorText(error) }
         }
+    }
+}
+
+/// Unencrypted Bitwarden JSON, like `plaintext export`.
+struct ExportView: View {
+    @EnvironmentObject var model: AppModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var vault = ""
+    @State private var file: ExportFile?
+    @State private var saved = false
+    @State private var error: String?
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Picker("Export", selection: $vault) {
+                        Text("Every vault").tag("")
+                        ForEach(model.vaults.filter { $0.role != nil }, id: \.key) { v in
+                            Text(model.accounts.count > 1 ? "\(v.name) (\(model.account(v.accountId)?.username ?? ""))" : v.name).tag(v.key)
+                        }
+                    }
+                } footer: {
+                    Text("A Bitwarden JSON file, which most password managers can import. It leaves out attachments, passkeys, tags, password history, earlier versions and vault names. Archived items come out like the rest, and cards, identities and other kinds become logins that keep their fields but not their section headings.")
+                }
+                Note(text: "The file isn't encrypted: anyone who opens it can read every password in it. Import it where you need it, then delete it.")
+                if vault.isEmpty, !model.lockedAccounts.isEmpty {
+                    Note(text: "Locked accounts aren't in it: \(model.lockedAccounts.map(\.name).joined(separator: ", ")). Unlock them first to include them.", icon: "lock")
+                }
+                if saved { Label("Saved.", systemImage: "checkmark.circle.fill").foregroundStyle(Palette.accent) }
+                if let error { Note(text: error, icon: "exclamationmark.circle", color: Palette.danger) }
+            }
+            .formStyle(.grouped)
+            .navigationTitle("Export")
+            .inlineTitle()
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button(saved ? "Done" : "Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save file…") {
+                        let p = vault.split(separator: "/").map(String.init)
+                        (saved, error) = (false, nil)
+                        do {
+                            file = ExportFile(name: "", data: try model.core.exportItems(account: p.first, vault: p.last))
+                        } catch { self.error = errorText(error) }
+                    }
+                    .disabled(model.accounts.isEmpty)
+                }
+            }
+            .fileExporter(isPresented: Binding(get: { file != nil }, set: { if !$0 { file = nil } }), document: file, contentType: .json, defaultFilename: "Plaintext export") { r in
+                file = nil
+                switch r {
+                case .success: (saved, error) = (true, nil)
+                case .failure(let e as CocoaError) where e.code == .userCancelled: break
+                case .failure(let e): error = errorText(e)
+                }
+            }
+        }
+        #if os(macOS)
+        .frame(width: 480, height: 360)
+        #endif
     }
 }
 

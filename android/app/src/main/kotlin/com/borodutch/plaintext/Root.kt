@@ -79,6 +79,7 @@ private fun Main() {
             is Route.Verify -> VerifyScreen(top.account, top.username)
             Route.Agents -> AgentsScreen()
             Route.Import -> ImportScreen()
+            Route.Export -> ExportScreen()
             is Route.AddDevice -> AddDeviceScreen(top.account)
             is Route.Account -> AccountScreen(top.account)
             Route.Security -> SecurityScreen()

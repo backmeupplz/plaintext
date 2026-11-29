@@ -538,6 +538,8 @@ final class AppModel: ObservableObject {
             Keychain.forget(k)
             _ = try? await call { $0.signOut(account: id, server: k.server, stored: stored) }
             reload()
+            // Its inbox left before the account did, when the badge couldn't update yet.
+            updateBadge()
             // Nothing open any more: back to the lock screen (or first run). Not after a
             // lock meanwhile: locking again would drop an unlock or a sign-in sheet since.
             if gen == lockGen, accounts.isEmpty, !locked { lock() }
@@ -598,6 +600,7 @@ final class AppModel: ObservableObject {
                         // Keep this device's copies: they hold the rollback guard and pins.
                         Keychain.forget(k, sessionOnly: true)
                         core.forget(account: id)
+                        inbox[id] = nil
                     }
                     firstError = firstError ?? err
                 }
@@ -609,6 +612,8 @@ final class AppModel: ObservableObject {
             return
         }
         reload()
+        // Also when the count didn't change: the icon may still show one from before a relaunch.
+        updateBadge()
         // The server signed this device out of its only open account.
         // (Not when there was none to begin with: `added()` may still be resuming one.)
         if accounts.isEmpty, !ids.isEmpty, !locked { lock() }
@@ -725,6 +730,12 @@ final class AppModel: ObservableObject {
     }
 
     var inboxCount: Int { inbox.values.reduce(0) { $0 + $1.filter { !$0.id.isEmpty }.count } }
+
+    /// The inbox count on the app icon, once every open account's inbox came in since
+    /// unlocking (it starts empty): until then, or locked, the last count stays.
+    func updateBadge() {
+        if !locked, accounts.allSatisfy({ inbox[$0.id] != nil }) { AppBadge.show(inboxCount) }
+    }
 
     func vault(_ ref: ItemRef) -> VaultInfo? { vaults.first { $0.accountId == ref.account && $0.id == ref.vault } }
     func canEdit(_ ref: ItemRef) -> Bool { vault(ref)?.role.map { $0 != .reader } ?? false }

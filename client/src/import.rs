@@ -444,10 +444,13 @@ pub fn to_bitwarden(items: &[&Item]) -> Value {
                 .sections
                 .iter()
                 .flat_map(|s| &s.fields)
-                .map(|f| json!({"name": f.label, "value": f.value, "type": if f.kind == "concealed" { 1 } else { 0 }}))
+                // Hidden in Bitwarden, as these field types are in Plaintext.
+                .map(|f| json!({"name": f.label, "value": f.value, "type": if matches!(f.kind.as_str(), "concealed" | "card_number" | "ssh_key") { 1 } else { 0 }}))
                 .collect();
-            let mut v = json!({"type": if i.kind == "note" { 2 } else { 1 }, "name": i.title, "notes": i.notes, "favorite": i.favorite, "fields": fields});
-            if i.kind != "note" {
+            // A note with login details goes out as a login, or they'd be lost.
+            let note = i.kind == "note" && i.username.is_empty() && i.password.is_empty() && i.urls.is_empty() && i.totp.is_empty();
+            let mut v = json!({"type": if note { 2 } else { 1 }, "name": i.title, "notes": i.notes, "favorite": i.favorite, "fields": fields});
+            if !note {
                 v["login"] = json!({"username": i.username, "password": i.password, "totp": i.totp, "uris": i.urls.iter().map(|u| json!({"uri": u, "match": null})).collect::<Vec<_>>()});
             }
             v
@@ -635,6 +638,12 @@ pub(crate) mod tests {
         assert_eq!(items[2].kind, "note");
         let back = to_bitwarden(&items);
         assert_eq!(bitwarden(back.to_string().as_bytes()).unwrap()[0].items[0].0.password, "pw");
+        let number = back["items"][1]["fields"].as_array().unwrap().iter().find(|f| f["value"] == "4111111111111111").unwrap();
+        assert_eq!(number["type"], 1, "a card number stays hidden");
+        assert_eq!(back["items"][2]["type"], 2);
+        let mut note = items[2].clone();
+        note.password = "pw".into();
+        assert_eq!(to_bitwarden(&[&note])["items"][0]["login"]["password"], "pw", "a note's password isn't dropped");
         assert!(bitwarden(br#"{"encrypted":true}"#).is_err());
     }
 

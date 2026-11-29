@@ -246,7 +246,7 @@ func date(seconds: UInt64) -> String {
 
 struct ExportFile: FileDocument {
     static var readableContentTypes: [UTType] { [.data] }
-    static var writableContentTypes: [UTType] { [.data, .pdf] }
+    static var writableContentTypes: [UTType] { [.data, .pdf, .json] }
     var name: String
     var data: Data
     init(name: String, data: Data) { (self.name, self.data) = (name, data) }

@@ -60,6 +60,8 @@ struct RootView: View {
         .overlay(alignment: .top) { BannerView(leaving: $leaving) }
         .leaveDialog($leaving)
         .unsentDialog($model.reviewing)
+        .onChange(of: model.inboxCount) { _, _ in model.updateBadge() }
+        .onChange(of: model.known.isEmpty) { _, none in if none { AppBadge.show(0) } }
         .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { _ in
             if phase == .active { Task { await model.syncAll() } }
         }

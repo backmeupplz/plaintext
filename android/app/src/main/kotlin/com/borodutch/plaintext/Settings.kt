@@ -25,6 +25,7 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -40,6 +41,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -117,6 +119,7 @@ fun SettingsScreen() {
                 NavRow("Vaults and sharing", icon = Icons.Rounded.Group) { model.push(Route.Vaults) }
                 NavRow("Agents", icon = Icons.Rounded.Memory) { model.push(Route.Agents) }
                 NavRow("Import from 1Password, Bitwarden or CSV", icon = Icons.Rounded.Download) { model.push(Route.Import) }
+                NavRow("Export to a Bitwarden file", icon = Icons.Rounded.Upload) { model.push(Route.Export) }
             }
             Group {
                 var recent by remember { mutableStateOf(model.vault.sortRecent) }
@@ -409,6 +412,71 @@ fun ImportScreen() {
             Note("Export unencrypted from your old password manager, import here, then delete the export file.")
             PrimaryButton("Choose file…", { model.external = true; pick.launch(arrayOf("*/*")) }, busy = busy, enabled = account.isNotEmpty())
             done?.let { Text("Imported $it items.", color = P.accent, fontWeight = FontWeight.SemiBold) }
+            ErrorNote(error)
+            Spacer(Modifier.size(8.dp))
+        }
+    }
+}
+
+/** Unencrypted Bitwarden JSON, like `plaintext export`. */
+@Composable
+fun ExportScreen() {
+    val context = LocalContext.current
+    val model = context.model
+    val vaults = model.vaults.filter { it.role != null }
+    // The vault's account and id, not its place in a list a sync can reorder; empty for every vault.
+    var choice by rememberSaveable { mutableStateOf("") }
+    var done by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    // Made before the picker opens, so a failure never leaves (or deletes) a file there.
+    var pending by remember { mutableStateOf<ByteArray?>(null) }
+    // Set on the tap itself: `pending` arrives only after the export, too late to stop a second tap.
+    var busy by remember { mutableStateOf(false) }
+    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        busy = false
+        val bytes = pending ?: return@rememberLauncherForActivityResult
+        pending = null
+        if (uri == null) { bytes.fill(0); return@rememberLauncherForActivityResult }
+        model.act {
+            try {
+                withContext(Dispatchers.IO) { context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(bytes) } } ?: throw UserError("Couldn't save the file there. Try another place.")
+                done = true
+            } catch (e: Exception) { error = errorText(e) } finally { bytes.fill(0) }
+        }
+    }
+    Screen("Export", onBack = { model.pop() }) { m ->
+        Column(m.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Group {
+                ChoiceRow("Export", if (choice.isEmpty()) 0 else vaults.indexOfFirst { "${it.accountId}/${it.id}" == choice }.let { if (it < 0) -1 else it + 1 }, listOf(0 to "Every vault") + vaults.mapIndexed { i, v ->
+                    i + 1 to if (model.accounts.size > 1) "${v.name} (${model.account(v.accountId)?.username ?: ""})" else v.name
+                }) { choice = vaults.getOrNull(it - 1)?.let { v -> "${v.accountId}/${v.id}" } ?: "" }
+            }
+            Text("A Bitwarden JSON file, which most password managers can import. It leaves out attachments, passkeys, tags, password history, earlier versions and vault names. Archived items come out like the rest, and cards, identities and other kinds become logins that keep their fields but not their section headings.", color = P.muted, style = MaterialTheme.typography.bodySmall)
+            Note("The file isn't encrypted: anyone who opens it can read every password in it. Import it where you need it, then delete it.")
+            if (choice.isEmpty() && model.lockedAccounts.isNotEmpty()) {
+                Note("Locked accounts aren't in it: ${model.lockedAccounts.joinToString { it.name }}. Unlock them first to include them.", icon = Icons.Rounded.Lock)
+            }
+            PrimaryButton("Save file…", {
+                val (a, v) = choice.split("/").takeIf { it.size == 2 }.let { it?.first() to it?.last() }
+                done = false
+                error = null
+                busy = true
+                model.act {
+                    try {
+                        pending?.fill(0)
+                        pending = model.call { it.exportItems(a, v) }
+                        model.external = true
+                        save.launch("Plaintext export.json")
+                    } catch (e: Exception) {
+                        pending?.fill(0)
+                        pending = null
+                        model.external = false
+                        busy = false
+                        error = errorText(e)
+                    }
+                }
+            }, enabled = model.accounts.isNotEmpty() && !busy)
+            if (done) Text("Saved.", color = P.accent, fontWeight = FontWeight.SemiBold)
             ErrorNote(error)
             Spacer(Modifier.size(8.dp))
         }

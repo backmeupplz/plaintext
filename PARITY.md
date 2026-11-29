@@ -5,6 +5,7 @@ This file compares Plaintext with 1Password 8 as of 2026-11-27. The 1Password co
 **Status**
 
 - **Done (core/server/CLI)**: works end to end today through the `plaintext` CLI (or the MCP server) on top of `core`, `client` and `server`. Every native app still has to build its own screens for it.
+- **Done (core/server/CLI and apps)**: the same, and the Apple and Android apps have their screens for it too.
 - **Protocol ready, needs app UI**: the item model, wire types and server already support it, so only app or extension work remains.
 - **Planned**: needs new work first, in `core`, the item schema, the server, or new client tooling (a CLI subsystem, a third-party integration, bindings). The "Gaps in the protocol" list at the end collects the protocol and server parts.
 - **Won't do**: deliberately out of scope. The note gives the reason.
@@ -276,7 +277,7 @@ None of this needs server work. It is app and extension work on top of the core 
 | Search | Titles, fields and notes; filters by vault, tag, category | Done (core/server/CLI) | v1 | `Item::matches` searches title, username, URLs, tags, notes and non-secret fields, but never concealed values. `plaintext ls QUERY [--vault V]`. Filter syntax is app work. |
 | Multiple accounts | Several accounts in one app | CLI done, apps in v1 | v1 | Accounts on any mix of servers (family, work, Plaintext Cloud). CLI: `plaintext account ls/use/remove`, `--account`. Vaults are shared within one server. |
 | Import | Browsers, Bitwarden, Dashlane, KeePass, Keeper, LastPass, CSV, 1PUX, Credential Exchange | Done (core/server/CLI) | v1 | `plaintext import`: 1PUX (all categories, files, password history, archived and favorite flags), Bitwarden or Vaultwarden unencrypted JSON (folders become tags, passkeys come along), and CSV from 1Password, Bitwarden, Chrome, Firefox, Safari or anything with recognisable headers. Dashlane, KeePass, Keeper and LastPass have to go through CSV. Credential Exchange is v2. |
-| Export | 1PUX or CSV; Credential Exchange with passkeys on iOS | Done (core/server/CLI) | v2 | `plaintext export` writes unencrypted Bitwarden JSON only. It drops files, passkeys, tags, password history, item history and kinds other than login and note. A lossless native export (JSON plus files, optionally sealed) is v2. Bitwarden compatibility stays import and export only. |
+| Export | 1PUX or CSV; Credential Exchange with passkeys on iOS | Done (core/server/CLI and apps) | v2 | `plaintext export`, and Export in the apps' Settings, write unencrypted Bitwarden JSON only. It drops files, passkeys, tags, password history, item history, vault names, the archived flag and section headings, and turns other kinds into logins with their fields. A lossless native export (JSON plus files, optionally sealed) is v2. Bitwarden compatibility stays import and export only. |
 | Print | Print items and Wi-Fi QR codes | Protocol ready, needs app UI | v2 | Printing the Emergency Kit is v1. Printing items is v2. |
 | Privacy.com cards | Single-use virtual cards at checkout | Won't do | won't | It is a US-only commercial integration that doesn't fit a self-hosted product. |
 | Keyboard shortcuts | Global fill, Quick Access, copy | Protocol ready, needs app UI | v2 | This is desktop app work with no protocol dependency. |

@@ -141,6 +141,15 @@ fn app_end_to_end() {
     assert_eq!(alice.import_items(a.clone(), ImportFormat::OnePux, onepux_fixture(), None).unwrap().items, 8);
     assert!(alice.vaults().iter().any(|v| v.name == "Shared"));
 
+    // Export: one vault, or everything, as Bitwarden JSON the importer reads back.
+    let one: serde_json::Value = serde_json::from_slice(&alice.export_items(Some(a.clone()), Some(work.clone())).unwrap()).unwrap();
+    assert_eq!(one["items"].as_array().unwrap().len(), 1);
+    assert_eq!(one["items"][0]["login"]["password"], "first-password-123");
+    let all = alice.export_items(None, None).unwrap();
+    assert_eq!(import::bitwarden(&all).unwrap().iter().map(|v| v.items.len()).sum::<usize>(), alice.rows.read().unwrap().len());
+    assert!(matches!(alice.export_items(Some(a.clone()), Some("00".repeat(16))), Err(PlaintextError::NotFound { .. })));
+    assert!(matches!(app().0.export_items(None, None), Err(PlaintextError::Locked)), "locked: no empty file");
+
     // Invite bob with a link: both sides end up verified.
     let link = alice.invite(a.clone()).unwrap();
     let (bob, _) = app();

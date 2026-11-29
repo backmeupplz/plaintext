@@ -1549,6 +1549,33 @@ impl PlaintextApp {
         })
     }
 
+    /// One vault, one account's vaults or every open one (archived items too)
+    /// as unencrypted Bitwarden JSON, like `plaintext export`. Refuses rather
+    /// than write a file missing what was asked for (locked meanwhile, say). A
+    /// vault shared with two open accounts is in it once.
+    pub fn export_items(&self, account: Option<String>, vault: Option<String>) -> Res<Vec<u8>> {
+        // Holding the account list keeps a concurrent `lock` from emptying the rows meanwhile.
+        let accounts = self.accounts.read().expect("lock");
+        if accounts.is_empty() || account.as_ref().is_some_and(|a| !accounts.iter().any(|x| x.id == *a)) {
+            return Err(PlaintextError::Locked);
+        }
+        let rows = self.rows.read().expect("lock");
+        if let Some(v) = &vault
+            && !self.vaults.read().expect("lock").iter().any(|i| i.id == *v && account.as_ref().is_none_or(|a| *a == i.account_id))
+        {
+            return Err(not_found("that vault"));
+        }
+        let mut seen = std::collections::HashSet::new();
+        let items: Vec<&Item> = rows
+            .iter()
+            .filter(|r| account.as_ref().is_none_or(|a| *a == r.account))
+            .filter(|r| vault.as_ref().is_none_or(|v| *v == r.vault.to_string()))
+            .filter(|r| seen.insert((r.vault, r.id)))
+            .map(|r| &r.item)
+            .collect();
+        Ok(serde_json::to_vec_pretty(&import::to_bitwarden(&items)).expect("JSON"))
+    }
+
     // ----- People and sharing (always within one account's server) -----
 
     pub fn members(&self, account: String, vault: String) -> Res<Vec<MemberInfo>> {

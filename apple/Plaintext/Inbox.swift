@@ -32,6 +32,9 @@ struct InboxView: View {
         }
         .navigationTitle("Inbox")
         .refreshable { await model.syncAll() }
+        #if os(iOS)
+        .task(id: model.inboxCount) { if await AppBadge.ask(model.inboxCount) { model.updateBadge() } }
+        #endif
     }
 }
 
