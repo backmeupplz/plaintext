@@ -1,0 +1,10 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Plaintext PRF check</title>
+<style>body{font:14px system-ui;margin:24px;max-width:900px}pre{white-space:pre-wrap;background:#f4f4f4;padding:12px}input{width:260px}</style>
+<h1>WebAuthn PRF from an extension page</h1>
+<p>Plug in a security key that has a PIN and run the check. It makes one credential, then reads its PRF output three times with the PIN required, once with the PIN only “discouraged”, and once without PRF. Each step asks for a touch, and every step but the last asks for the PIN as well, since browsers ask for it whenever PRF is requested. Copy the result into the ticket.</p>
+<p><label>RP ID (empty: this extension’s own origin, which Firefox refuses) <input id="rp" value="plaintext.invalid"></label>
+<button id="go">Run the check</button></p>
+<pre id="out"></pre>
+<script src="prf.js"></script>

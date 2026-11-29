@@ -1,0 +1,9 @@
+{
+  "manifest_version": 3,
+  "name": "Plaintext PRF spike",
+  "version": "0.0.1",
+  "description": "Checks that WebAuthn PRF works from an extension page (ticket #1015).",
+  "background": { "service_worker": "background.js", "scripts": ["background.js"] },
+  "host_permissions": ["https://*/*", "http://*/*"],
+  "browser_specific_settings": { "gecko": { "id": "prf-spike@getplaintext.org" } }
+}
