@@ -63,23 +63,36 @@ function parseLink(hash) {
 }
 
 async function start() {
-  const link = parseLink(location.hash)
+  const hash = location.hash
+  const link = parseLink(hash)
+  // Keep the key out of back/forward history, tab restore and synced tabs: from here on it lives only
+  // in `link`. (The browser's history list already recorded the full address at navigation.)
+  // The state marks the entry so that a reload can tell what happened.
+  if (hash) history.replaceState(link ? { opened: true } : null, '', location.pathname)
+  if (!link && !hash && history.state?.opened) {
+    return state('bad', 'Open the link again', "For your safety, this page doesn't keep the link after opening it, so reloading can't show the item. Open the link again from the message it came in. If it could be opened only once, ask the sender for a new link.")
+  }
   if (!link) {
     return state('bad', 'This link is incomplete', 'Everything after the # in the link is needed to open it. Ask the sender to send you the whole link again.')
   }
+  prepare(link)
+}
+
+async function prepare(link) {
   loading()
   if (typeof WebAssembly !== 'object') {
-    return state('bad', "This browser can't open the link", "Opening it takes WebAssembly, which this browser has turned off or doesn't support. Try another browser.")
+    return state('bad', "This browser can't open the link", "Opening it takes WebAssembly, which this browser has turned off or doesn't support. Open the link again from the message it came in, in another browser.")
   }
   try {
     await init()
   } catch (e) {
     if (e instanceof WebAssembly.CompileError) {
-      return state('bad', "This browser can't open the link", 'Opening it takes a newer browser. Update this one, or try another browser.')
+      return state('bad', "This browser can't open the link", 'Opening it takes a newer browser. Update this one, or use another browser, then open the link again from the message it came in.')
     }
-    // Nothing has been fetched from the link's server yet, so reloading is safe.
+    // Nothing has been fetched from the link's server yet, so trying again is safe. Not a reload:
+    // the link is gone from the address bar.
     return state('bad', "This page didn't load fully", 'Part of it failed to download. Check your connection, then try again.',
-      el('button', { class: 'btn', type: 'button', onclick: () => location.reload() }, 'Try again'))
+      el('button', { class: 'btn', type: 'button', onclick: () => prepare(link) }, 'Try again'))
   }
   const host = link.server.host
   const name = link.server.hostname
@@ -170,10 +183,14 @@ function announce(text, quiet = false) {
 }
 
 async function copy(text, button) {
+  const left = clearTimer != null && clearAt - Date.now()
+  clearTimeout(clearTimer) // an earlier copy's clear must not land after this write
+  clearTimer = null
   let done = false
+  let clears = false // the fallback below can't clear what it copied
   try {
     await navigator.clipboard.writeText(text)
-    done = true
+    done = clears = true
   } catch {
     const t = el('textarea', { readonly: '', 'aria-hidden': 'true' })
     t.value = text
@@ -184,14 +201,70 @@ async function copy(text, button) {
     } catch {}
     t.remove()
   }
-  if (!done) return announce("Couldn't copy. Show it if it's hidden, then select it and copy it by hand.")
-  announce('Copied')
+  if (!done) {
+    if (left !== false) clearSoon(left) // the earlier copy is still there: keep its deadline
+    return announce("Couldn't copy. Show it if it's hidden, then select it and copy it by hand.")
+  }
+  if (clears) {
+    clearSoon()
+    announce('Copied: clears in 90 s')
+  } else {
+    announce('Copied')
+  }
   button.classList.add('done')
   button.replaceChildren(icon('check'))
   setTimeout(() => {
     button.classList.remove('done')
     button.replaceChildren(icon('copy'))
   }, 1500)
+}
+
+// Copied secrets clear from the clipboard after 90 seconds (UI.md). Reading the clipboard to check it
+// still holds our copy takes a permission prompt, so the clear is unconditional. Browsers refuse the
+// write while the tab is in the background (Chrome) or without a fresh tap or key press (Safari,
+// Firefox); a refused clear says so on the page and offers Clear it. No automatic retry later: by then
+// the clipboard may hold something else.
+let clearTimer
+let clearAt
+let clearPending = false
+let clearNote
+function clearSoon(ms = 90000) {
+  clearTimeout(clearTimer)
+  clearPending = false
+  clearNote?.remove()
+  clearAt = Date.now() + ms
+  clearTimer = setTimeout(() => {
+    clearTimer = null
+    // A timer may fire long after its deadline when the page was frozen or the computer slept; by
+    // then the clipboard may hold something the user copied elsewhere, so ask instead of erasing it.
+    // The slack lets a merely throttled background timer still clear.
+    if (Date.now() > clearAt + 10000) {
+      clearPending = true
+      return noteClearNeeded()
+    }
+    clearClipboard()
+  }, Math.max(0, ms))
+}
+async function clearClipboard() {
+  clearPending = true
+  try {
+    await navigator.clipboard.writeText('')
+    clearPending = false
+    if (clearNote?.isConnected) {
+      if (clearNote.contains(document.activeElement)) main.querySelector('h1')?.focus()
+      clearNote.remove()
+      announce('Clipboard cleared')
+    }
+  } catch {
+    if (clearPending) noteClearNeeded()
+  }
+}
+function noteClearNeeded() {
+  if (clearNote?.isConnected) return
+  clearNote = el('div', { class: 'notice' }, el('div', {}, 'Your clipboard may still hold what you copied.'),
+    el('button', { class: 'btn', type: 'button', onclick: clearClipboard }, 'Clear it'))
+  main.prepend(clearNote)
+  announce('Your clipboard may still hold what you copied.')
 }
 
 function copyButton(text, what) {
@@ -328,7 +401,7 @@ function render(it) {
   const h = el('h1', { tabindex: '-1' }, title)
   main.replaceChildren(...[
     el('div', { class: 'title' }, monogram(title), el('div', {}, h, el('div', { class: 'kind' }, kindName(it.kind)))),
-    el('p', { class: 'notice' }, 'This link may open only once. Copy what you need now, because it might not work again after you leave this page.'),
+    el('p', { class: 'notice' }, 'This link may open only once, so copy what you need now. Once you reload or leave this page, it might not open again.'),
     group(null, main_),
     ...(it.sections || []).map((s) => group(s.title, (s.fields || []).filter((f) => f.value).map(fieldRow))),
     it.notes && group(null, [textRow('Notes', it.notes)]),
