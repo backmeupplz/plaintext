@@ -439,6 +439,21 @@ pub struct RecoveryCodes {
     pub trust: Option<String>,
 }
 
+/// An account's plan on a hosted server (DESIGN "Plans"), which its admin or its
+/// billing sets. An account without one gets the server's quota for good.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Plan {
+    /// What the apps call it ("trial", "personal").
+    pub name: String,
+    /// Bytes it may store (`None`: the server's quota).
+    #[serde(default)]
+    pub quota: Option<u64>,
+    /// When it lapses, in seconds since 1970 (`None`: never). From then on the
+    /// account is read-only: reading, exporting and deleting still work.
+    #[serde(default)]
+    pub until: Option<u64>,
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct AccountResponse {
     pub username: String,
@@ -447,9 +462,17 @@ pub struct AccountResponse {
     pub keyring: B64,
     pub keyring_counter: u64,
     pub vaults: Vec<Hex>,
-    /// Storage this account may use, in bytes (`None`: unlimited).
+    /// Storage this account may use, in bytes (`None`: unlimited): its plan's, or
+    /// the server's.
     #[serde(default)]
     pub quota: Option<u64>,
+    /// Its plan on a hosted server, if it has one.
+    #[serde(default)]
+    pub plan: Option<Plan>,
+    /// The server has plans, so other accounts' storage may be limited even when
+    /// this one's isn't (`limited`).
+    #[serde(default)]
+    pub plans: bool,
     /// Bytes counted against the quota: the vaults in `paid` and the share links and
     /// messages this account and its agents sent (DESIGN "Servers and accounts").
     #[serde(default)]
@@ -461,6 +484,14 @@ pub struct AccountResponse {
     /// `POST /v1/vaults/{id}/leave` takes it and its agents out of any of them.
     #[serde(default)]
     pub paid: Vec<Hex>,
+}
+
+impl AccountResponse {
+    /// Whether this server limits storage, so a vault handed on needs room
+    /// (DESIGN "Leaving"). Servers from before plans send only `quota`.
+    pub fn limited(&self) -> bool {
+        self.quota.is_some() || self.plans
+    }
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]

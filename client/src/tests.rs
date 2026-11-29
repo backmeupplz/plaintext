@@ -590,6 +590,117 @@ fn account_deletion() {
     let _ = std::fs::remove_file(&path);
 }
 
+/// Plans (DESIGN "Plans"): every account but the admin's starts on a trial, the
+/// admin sets plans, and a lapsed one makes its account read-only: reading and
+/// deleting still work, its agents can't add either, and a renewal lets the
+/// waiting change through. Stripe's signed events, in either order, renew it.
+#[test]
+fn plans() {
+    let secret = "whsec_test";
+    let cfg = plaintext_server::Config { open_signup: true, trial: Some(3600), stripe_secret: Some(secret.into()), ..Default::default() };
+    let (url, path) = server_with(cfg);
+    let (_, mut alice) = join(Http::new(&url), "alice", "alice pw", None, "t");
+    let (bsk, mut bob) = join(Http::new(&url), "bob", "bob pw", None, "t");
+    alice.sync().unwrap();
+    let fam = alice.create_vault("Family").unwrap();
+    alice.share_vault(&fam, "bob", Role::Writer, None).unwrap();
+    let plan = |s: &Session<Http>| s.call::<AccountResponse>("GET", "/v1/account", NONE).unwrap().plan;
+    assert_eq!(plan(&alice), None, "the admin has none");
+    let trial = plan(&bob).unwrap();
+    assert_eq!(trial.name, "trial");
+    assert!(trial.until.unwrap().abs_diff(now() + 3600) < 60);
+
+    bob.sync().unwrap();
+    let v = bob.default_vault().unwrap();
+    let (keep, gone) = (plaintext_core::new_item_id(), plaintext_core::new_item_id());
+    bob.put_item(&v, keep, item("Bank", "b4nk")).unwrap();
+    bob.put_item(&v, gone, item("Mail", "m4il")).unwrap();
+    let bot = bob.create_agent("bob-bot").unwrap();
+    bob.share_vault(&v, "bob-bot", Role::Writer, None).unwrap();
+    let items = || count(&path, &format!("SELECT COUNT(*) FROM items WHERE vault_id = x'{v}'"));
+
+    let set = |p: Option<Plan>| status(alice.call::<()>("PUT", "/v1/users/bob/plan", Some(&p)));
+    let lapsed = Plan { name: "personal".into(), quota: None, until: Some(1) };
+    assert_eq!(status(bob.call::<()>("PUT", "/v1/users/bob/plan", Some(&None::<Plan>))), 403, "only the admin");
+    assert_eq!(status(alice.call::<()>("PUT", "/v1/users/bob-bot/plan", Some(&lapsed))), 404, "agents use their owner's");
+    assert_eq!(set(Some(lapsed.clone())), 200);
+    let err = bob.put_item(&v, plaintext_core::new_item_id(), item("New", "n3w")).unwrap_err();
+    assert!(matches!(&err, Error::Server(507, m) if m.contains("plan")), "{err}");
+    let mut bot = Session::login(Http::new(&url), &derive_agent(&bot), "ci").unwrap();
+    bot.sync().unwrap();
+    assert_eq!(status(bot.put_item(&v, plaintext_core::new_item_id(), item("Bot", "b0t"))), 507, "an agent writes into its owner's account");
+    // Reports the 507 of the addition still waiting, but the delete is sent on its own.
+    let _ = bob.delete_item(&v, gone);
+    assert_eq!(items(), 1, "deleting still works");
+    bob.put_item(&fam, plaintext_core::new_item_id(), item("Shared", "sh4red")).unwrap_or_else(|e| panic!("alice pays for that vault: {e}"));
+    let mut phone = login(&url, "bob pw", &bsk);
+    phone.sync().unwrap();
+    assert_eq!(phone.vaults[&v].items().count(), 1, "and so does reading");
+
+    assert_eq!(set(Some(Plan { until: None, ..lapsed.clone() })), 200);
+    bob.sync().unwrap();
+    assert_eq!(items(), 2, "the waiting item went through");
+
+    // Stripe: the invoice first, then the checkout that names the account.
+    assert_eq!(set(Some(lapsed)), 200);
+    let web: ureq::Agent = ureq::Agent::config_builder().http_status_as_error(false).build().into();
+    let send = |ev: serde_json::Value, ts: u64, key: &str| -> u16 {
+        let body = serde_json::to_vec(&ev).unwrap();
+        let sig = hex::encode(plaintext_core::crypto::hmac(key.as_bytes(), &[format!("{ts}.").as_bytes(), &body].concat()));
+        web.post(format!("{url}/v1/billing/stripe")).header("stripe-signature", format!("t={ts},v1={sig}")).send(body).unwrap().status().as_u16()
+    };
+    let end = now() + 30 * 86400;
+    let invoice = serde_json::json!({ "type": "invoice.paid", "data": { "object": { "customer": "cus_1", "lines": { "data": [{ "period": { "start": now(), "end": end } }] } } } });
+    assert_eq!(send(invoice.clone(), now(), "whsec_other"), 400);
+    assert_eq!(send(invoice.clone(), now() - 600, secret), 400, "too old");
+    assert_eq!(send(invoice, now(), secret), 200);
+    assert_eq!(plan(&bob).unwrap().until, Some(1), "not yet tied to an account");
+    let id: String = plaintext_server::open_db(path.to_str().unwrap())
+        .unwrap()
+        .query_row("SELECT lower(hex(id)) FROM accounts WHERE username = 'bob'", [], |r| r.get(0))
+        .unwrap();
+    let checkout = serde_json::json!({ "type": "checkout.session.completed", "data": { "object": { "customer": "cus_1", "client_reference_id": id } } });
+    assert_eq!(send(checkout, now(), secret), 200);
+    assert_eq!(plan(&bob).unwrap(), Plan { name: "personal".into(), quota: None, until: Some(end + 3 * 86400) });
+    bob.put_item(&v, plaintext_core::new_item_id(), item("Paid", "p4id")).unwrap();
+    // A renewal, once tied: it extends the plan.
+    let renewal = serde_json::json!({ "type": "invoice.paid", "data": { "object": { "customer": "cus_1", "lines": { "data": [{ "period": { "start": end, "end": end + 86400 } }] } } } });
+    assert_eq!(send(renewal, now(), secret), 200);
+    assert_eq!(plan(&bob).unwrap().until, Some(end + 86400 + 3 * 86400));
+    // A lapsed member still takes on a vault its creator leaves, read-only.
+    let shared = plaintext_core::new_item_id();
+    bob.put_item(&fam, shared, item("Kept", "k3pt")).unwrap();
+    let club = alice.create_vault("Club").unwrap();
+    alice.share_vault(&club, "bob", Role::Owner, None).unwrap();
+    let lapse = |alice: &Session<Http>, quota| status(alice.call::<()>("PUT", "/v1/users/bob/plan", Some(&Some(Plan { name: "personal".into(), quota, until: Some(1) }))));
+    assert_eq!(lapse(&alice, None), 200);
+    alice.leave_vault(&fam).unwrap();
+    bob.sync().unwrap();
+    assert!(bob.vaults[&fam].items().any(|(id, _)| *id == shared), "bob can still read it");
+    assert_eq!(status(bob.put_item(&fam, plaintext_core::new_item_id(), item("More", "m0re"))), 507);
+    // Removing the creator would move a vault onto lapsed bob: refused as lapsed, not as full.
+    assert!(matches!(bob.revoke(&club, "alice"), Err(Error::Server(507, m)) if m.contains("plan")));
+    // Past a lapsed member's plan quota, they aren't handed it, so its creator can't leave it.
+    assert_eq!(lapse(&alice, Some(1)), 200);
+    assert_eq!(status(alice.leave_vault(&club)), 409);
+    let acct = alice.call::<AccountResponse>("GET", "/v1/account", NONE).unwrap();
+    assert!(acct.quota.is_none() && acct.limited(), "others' plans limit storage here");
+    // A member whose plan is current takes it on before a lapsed owner.
+    let (_, mut carol) = join(Http::new(&url), "carol", "carol pw", None, "t");
+    carol.sync().unwrap();
+    let team = alice.create_vault("Team").unwrap();
+    alice.share_vault(&team, "bob", Role::Owner, None).unwrap();
+    alice.share_vault(&team, "carol", Role::Writer, None).unwrap();
+    assert_eq!(lapse(&alice, None), 200);
+    alice.leave_vault(&team).unwrap();
+    let payer: String = plaintext_server::open_db(path.to_str().unwrap())
+        .unwrap()
+        .query_row(&format!("SELECT creator FROM vaults WHERE id = x'{team}'"), [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(payer, "carol");
+    let _ = std::fs::remove_file(&path);
+}
+
 /// `PLAINTEXT_QUOTA_MB` counts items, files, every roster and manifest of the
 /// vaults an account created. Writes that would add past it get 507; reads,
 /// deletes and key replacement always work.

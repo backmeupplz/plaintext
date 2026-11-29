@@ -160,3 +160,17 @@ CREATE TABLE IF NOT EXISTS pending_logins(
   approved INTEGER NOT NULL DEFAULT 0,
   expires INTEGER NOT NULL,
   ip TEXT NOT NULL DEFAULT '');
+
+-- Accounts' plans on a hosted server (DESIGN "Plans"). Without one, the server's quota for good.
+CREATE TABLE IF NOT EXISTS plans(
+  account_id BLOB PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  quota INTEGER,                     -- bytes; NULL: the server's quota
+  until INTEGER);                    -- when it lapses and the account turns read-only; NULL: never
+
+-- Stripe customers: the account each one paid for (from its checkout) and how
+-- far its paid invoices reach, whichever event arrives first.
+CREATE TABLE IF NOT EXISTS billing(
+  customer TEXT PRIMARY KEY,
+  account_id BLOB REFERENCES accounts(id) ON DELETE CASCADE,
+  until INTEGER NOT NULL DEFAULT 0);

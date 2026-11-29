@@ -1134,7 +1134,7 @@ fn account_cmd(a: AccountCmd) -> Res<()> {
             println!("This deletes {} for good, with its agents, inbox and share links, and every vault nobody else uses.", cfg.name());
             println!("Vaults you share stay with the other members. Nobody can undo this or recover the data.");
             let acct: AccountResponse = s.call("GET", "/v1/account", None::<&()>)?;
-            if acct.quota.is_some() {
+            if acct.limited() {
                 println!("A shared vault that counts against your storage is deleted for everyone if none of the others has room for it, unless you created it, still own it and this computer can open it: then your account can't be deleted until one of them has room or you remove them.");
             }
             let pw = Zeroizing::new(rpassword::prompt_password("Password: ")?);

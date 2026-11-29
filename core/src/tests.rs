@@ -132,6 +132,8 @@ fn account_response(s: &Signup) -> AccountResponse {
         keyring_counter: 0,
         vaults: vec![],
         quota: None,
+        plan: None,
+        plans: false,
         usage: 0,
         paid: vec![],
     }

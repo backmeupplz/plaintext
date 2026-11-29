@@ -89,6 +89,14 @@ const TAKES_ON: (StatusCode, &str) = (
 /// 507, not 413: clients tell a full account from a request that's too big.
 const FULL: (StatusCode, &str) =
     (StatusCode::INSUFFICIENT_STORAGE, "the account this counts against is out of storage: delete items (larger ones first: each deletion stores a small record, so deleting a tiny item may free nothing), share links or sent messages, or leave a vault someone handed you, to make room (attachments are freed about a week later, by a device that syncs the vault)");
+/// A lapsed plan's refusal: 507 too, so clients keep the change for later as when full.
+const LAPSED: (StatusCode, &str) = (
+    StatusCode::INSUFFICIENT_STORAGE,
+    "the plan of the account this counts against has ended, so it's read-only until the plan is renewed: reading, exporting and deleting still work",
+);
+/// How long a paid invoice keeps a plan going past its period, so a renewal that
+/// takes a while to charge doesn't turn the account read-only meanwhile.
+const BILLING_GRACE: u64 = 3 * 86400;
 
 pub fn open_db(path: &str) -> rusqlite::Result<Connection> {
     let c = Connection::open(path)?;
@@ -236,6 +244,11 @@ pub struct Config {
     /// Without a quota, how far past the vault's items a member's staged bytes may
     /// go (`stage`). `None`: `STAGE_SLACK` (tests use less).
     pub stage_slack: Option<u64>,
+    /// Seconds of the "trial" plan every account but the first starts on (DESIGN
+    /// "Plans"). `None`: new accounts get no plan, so the server's quota for good.
+    pub trial: Option<u64>,
+    /// Stripe's webhook signing secret: `POST /v1/billing/stripe` works only with it.
+    pub stripe_secret: Option<String>,
 }
 
 /// Whether any comma-separated `PLAINTEXT_URL` entry is an `https://` address
@@ -285,6 +298,8 @@ fn app(db: Connection, cfg: Config) -> Router {
         .route("/v1/users", get(users))
         .route("/v1/users/{name}", get(user))
         .route("/v1/users/{name}/disable", post(disable_user))
+        .route("/v1/users/{name}/plan", put(set_plan))
+        .route("/v1/billing/stripe", post(stripe.layer(DefaultBodyLimit::max(BLOB_BODY))))
         .route("/v1/invites", post(create_invite))
         .route("/v1/vaults", post(create_vault.layer(big(VAULT_BODY))))
         .route("/v1/vaults/{id}", get(get_vault).put(put_vault.layer(big(VAULT_BODY))))
@@ -662,6 +677,10 @@ async fn signup(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Conf
         }
     }
     let id = insert_account(&tx, &req, Kind::Human, None, first)?;
+    if !first && let Some(trial) = cfg.trial {
+        tx.execute("INSERT INTO plans(account_id, name, until) SELECT id, 'trial', ? FROM accounts WHERE username = ?", params![now().saturating_add(trial).min(i64::MAX as u64), id.username])
+            .map_err(db_err)?;
+    }
     insert_vault(&tx, req.vault.as_ref().ok_or((BAD, "a personal vault is required"))?, &id.username)?;
     tx.commit().map_err(db_err)?;
     Ok(StatusCode::CREATED)
@@ -1111,6 +1130,10 @@ async fn account(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Con
         .filter_map(|v| v.ok()?.try_into().ok().map(Hex))
         .collect();
     let usage = usage(&db, Some(&c.username))?;
+    let plan = db
+        .query_row("SELECT name, quota, until FROM plans WHERE account_id = ?", [&c.id], |r| Ok(Plan { name: r.get(0)?, quota: r.get(1)?, until: r.get(2)? }))
+        .optional()
+        .map_err(db_err)?;
     let paid = db
         .prepare("SELECT id FROM vaults WHERE creator = ?")
         .map_err(db_err)?
@@ -1125,7 +1148,9 @@ async fn account(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Con
         keyring: B64(keyring),
         keyring_counter,
         vaults,
-        quota: cfg.quota,
+        quota: plan.as_ref().and_then(|p| p.quota).or(cfg.quota),
+        plan,
+        plans: db.query_row("SELECT EXISTS(SELECT 1 FROM plans)", [], |r| r.get(0)).map_err(db_err)?,
         usage,
         paid,
     }))
@@ -1251,7 +1276,9 @@ fn hand_off(tx: &Transaction, cfg: &Config, username: &str, vault: Option<&[u8]>
             .prepare(
                 "SELECT COALESCE(a.owner, m.username) FROM members m JOIN accounts a ON a.username = m.username
                  WHERE m.vault_id = ?1 AND (m.expires IS NULL OR m.expires > ?2) AND a.disabled = 0
-                 ORDER BY m.role = 'owner' DESC, a.owner IS NOT NULL, m.username",
+                 ORDER BY COALESCE((SELECT p.until <= ?2 FROM plans p JOIN accounts o ON o.id = p.account_id
+                                    WHERE o.username = COALESCE(a.owner, m.username)), 0),
+                          m.role = 'owner' DESC, a.owner IS NOT NULL, m.username",
             )
             .map_err(db_err)?
             .query_map(params![&v, now()], |r| r.get(0))
@@ -1263,7 +1290,10 @@ fn hand_off(tx: &Transaction, cfg: &Config, username: &str, vault: Option<&[u8]>
         tx.execute("UPDATE vaults SET creator = NULL WHERE id = ?", [&v]).map_err(db_err)?;
         for t in &takers {
             tx.execute("UPDATE vaults SET creator = ? WHERE id = ?", params![t, &v]).map_err(db_err)?;
-            let fits = match cfg.quota {
+            // A lapsed plan still takes a vault on (read-only, as all it pays for), after
+            // everyone whose plan hasn't lapsed, so leaving never deletes a vault its
+            // other members can still read.
+            let fits = match quota(tx, cfg, t.as_deref())?.0 {
                 Some(quota) => usage(tx, t.as_deref())? <= quota,
                 None => true,
             };
@@ -1491,6 +1521,99 @@ async fn disable_user(State(db): State<Db>, h: HeaderMap, Path(name): Path<Strin
     Ok(StatusCode::NO_CONTENT)
 }
 
+// ---------- Plans ----------
+
+/// The admin sets a person's plan, or with `null` removes it (DESIGN "Plans").
+async fn set_plan(State(db): State<Db>, h: HeaderMap, Path(name): Path<String>, Json(plan): Json<Option<Plan>>) -> R<StatusCode> {
+    let db = lock(&db);
+    if !caller(&db, &h)?.admin {
+        return Err(DENIED);
+    }
+    // Agents have no plan: they use their owner's.
+    let id: Vec<u8> = db
+        .query_row("SELECT id FROM accounts WHERE username = ? AND kind = 'human'", [&name], |r| r.get(0))
+        .optional()
+        .map_err(db_err)?
+        .ok_or((StatusCode::NOT_FOUND, "no such person"))?;
+    match plan {
+        Some(p) if [p.quota, p.until].into_iter().flatten().any(|n| n > i64::MAX as u64) => return Err((BAD, "bad plan")),
+        Some(p) => db.execute("INSERT OR REPLACE INTO plans(account_id, name, quota, until) VALUES(?,?,?,?)", params![id, p.name, p.quota, p.until]),
+        None => db.execute("DELETE FROM plans WHERE account_id = ?", [&id]),
+    }
+    .map_err(db_err)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Stripe's events (DESIGN "Plans"). A checkout names the account it pays for in
+/// `client_reference_id` (its id in hex); a paid invoice keeps that account's plan
+/// going until its period ends, plus `BILLING_GRACE`. Either may arrive first.
+/// A customer stays tied to the first account a checkout named, and events only
+/// ever extend a plan: to end one early, cancel it in Stripe and then set it here.
+async fn stripe(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Config>, h: HeaderMap, body: Bytes) -> R<StatusCode> {
+    let secret = cfg.stripe_secret.as_deref().ok_or((StatusCode::NOT_FOUND, "no billing on this server"))?;
+    let sig = h.get("stripe-signature").and_then(|v| v.to_str().ok()).unwrap_or_default();
+    if !stripe_signed(secret, sig, &body, now()) {
+        return Err((StatusCode::BAD_REQUEST, "bad signature"));
+    }
+    let ev: serde_json::Value = serde_json::from_slice(&body).map_err(|_| (BAD, "bad event"))?;
+    let o = &ev["data"]["object"];
+    // Events this can't use still get 200, or Stripe would send them again; a
+    // payment that names no account is logged for someone to sort out by hand.
+    let kind = ev["type"].as_str().unwrap_or_default();
+    let unused = |why: &str| -> R<StatusCode> {
+        if kind == "checkout.session.completed" {
+            eprintln!("stripe: checkout {} paid for no account: {why}", o["id"].as_str().unwrap_or("?"));
+        }
+        Ok(StatusCode::OK)
+    };
+    let Some(customer) = o["customer"].as_str() else { return unused("no customer") };
+    let db = lock(&db);
+    match kind {
+        "checkout.session.completed" => {
+            let Some(account) = o["client_reference_id"].as_str().and_then(|s| hex::decode(s).ok()) else { return unused("no client_reference_id") };
+            let n = db
+                .execute(
+                    "INSERT INTO billing(customer, account_id) SELECT ?1, id FROM accounts WHERE id = ?2 AND kind = 'human'
+                     ON CONFLICT(customer) DO UPDATE SET account_id = COALESCE(account_id, excluded.account_id)",
+                    params![customer, account],
+                )
+                .map_err(db_err)?;
+            if n == 0 {
+                return unused("no such account");
+            }
+        }
+        "invoice.paid" => {
+            let lines = o["lines"]["data"].as_array().into_iter().flatten();
+            let Some(end) = lines.filter_map(|l| l["period"]["end"].as_u64()).max() else { return Ok(StatusCode::OK) };
+            db.execute(
+                "INSERT INTO billing(customer, until) VALUES(?1, ?2) ON CONFLICT(customer) DO UPDATE SET until = MAX(until, excluded.until)",
+                params![customer, end.saturating_add(BILLING_GRACE).min(i64::MAX as u64)],
+            )
+            .map_err(db_err)?;
+        }
+        _ => return Ok(StatusCode::OK),
+    }
+    // ponytail: one paid plan ("personal") until there are more to tell apart.
+    // A plan that never lapses (NULL) stays that way: MAX of a NULL is NULL.
+    db.execute(
+        "INSERT INTO plans(account_id, name, until) SELECT account_id, 'personal', until FROM billing WHERE customer = ? AND account_id IS NOT NULL AND until > 0
+         ON CONFLICT(account_id) DO UPDATE SET name = excluded.name, until = MAX(until, excluded.until)",
+        [customer],
+    )
+    .map_err(db_err)?;
+    Ok(StatusCode::OK)
+}
+
+/// Whether `sig` (a `Stripe-Signature` header) signs `body` with `secret`, at most
+/// five minutes from `now`.
+fn stripe_signed(secret: &str, sig: &str, body: &[u8], now: u64) -> bool {
+    let parts: Vec<(&str, &str)> = sig.split(',').filter_map(|p| p.split_once('=')).collect();
+    let Some(ts) = parts.iter().find(|(k, _)| *k == "t").and_then(|(_, v)| v.parse::<u64>().ok()) else { return false };
+    let want = plaintext_core::crypto::hmac(secret.as_bytes(), &[format!("{ts}.").as_bytes(), body].concat());
+    ts.abs_diff(now) <= 300
+        && parts.iter().any(|(k, v)| *k == "v1" && hex::decode(v).is_ok_and(|v| bool::from(subtle::ConstantTimeEq::ct_eq(&v[..], &want[..]))))
+}
+
 async fn create_invite(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Config>, h: HeaderMap, Json(req): Json<NewInvite>) -> R<StatusCode> {
     let db = lock(&db);
     let c = caller(&db, &h)?;
@@ -1541,16 +1664,36 @@ fn creator(db: &Connection, vault: &[u8]) -> R<Option<String>> {
     db.query_row("SELECT creator FROM vaults WHERE id = ?", [vault], |r| r.get(0)).map_err(db_err)
 }
 
+/// What `account` may store and the refusal past it (`None`: unlimited): its
+/// plan's quota or the server's, or once its plan has lapsed nothing more than it
+/// has, which makes it read-only while deleting and re-sealing still work.
+fn limit(db: &Connection, cfg: &Config, account: Option<&str>) -> R<Option<(u64, (StatusCode, &'static str))>> {
+    let (quota, lapsed) = quota(db, cfg, account)?;
+    Ok(if lapsed { Some((0, LAPSED)) } else { quota.map(|q| (q, FULL)) })
+}
+
+/// `account`'s plan's quota or the server's (`None`: unlimited), and whether its plan has lapsed.
+fn quota(db: &Connection, cfg: &Config, account: Option<&str>) -> R<(Option<u64>, bool)> {
+    let (quota, until): (Option<u64>, Option<u64>) = db
+        .query_row("SELECT p.quota, p.until FROM plans p JOIN accounts a ON a.id = p.account_id WHERE a.username = ?", [account], |r| {
+            Ok((r.get(0)?, r.get(1)?))
+        })
+        .optional()
+        .map_err(db_err)?
+        .unwrap_or_default();
+    Ok((quota.or(cfg.quota), until.is_some_and(|u| u <= now())))
+}
+
 /// Runs a write and keeps it only if `account` stays within the quota or the
 /// write doesn't add anything, so deleting and re-sealing always work.
 // ponytail: sums the account's storage on every write; keep a running total if accounts get big.
 fn within_quota<T>(tx: &Transaction, cfg: &Config, account: Option<&str>, write: impl FnOnce() -> R<T>) -> R<T> {
-    let Some(quota) = cfg.quota else { return write() };
+    let Some((quota, full)) = limit(tx, cfg, account)? else { return write() };
     let before = usage(tx, account)?;
     let out = write()?;
     let after = usage(tx, account)?;
     if after > quota && after > before {
-        return Err(FULL);
+        return Err(full);
     }
     Ok(out)
 }
@@ -1561,7 +1704,10 @@ fn within_quota<T>(tx: &Transaction, cfg: &Config, account: Option<&str>, write:
 /// the quota with more than it had. The signer's staged items for the vault don't
 /// count as room the change frees: a new key's re-seal (in `write`) uses them up.
 fn roster_within_quota<T>(tx: &Transaction, cfg: &Config, vault: &[u8], signer: &str, write: impl FnOnce() -> R<T>) -> R<T> {
-    let Some(quota) = cfg.quota else { return write() };
+    // Who pays is known only afterwards, so this measures unless nobody has a limit.
+    if cfg.quota.is_none() && !tx.query_row("SELECT EXISTS(SELECT 1 FROM plans)", [], |r| r.get(0)).map_err(db_err)? {
+        return write();
+    }
     let staged: u64 = tx
         .query_row("SELECT COALESCE(SUM(length(blob)), 0) FROM staged WHERE vault_id = ? AND username = ?", params![vault, signer], |r| r.get(0))
         .map_err(db_err)?;
@@ -1571,10 +1717,11 @@ fn roster_within_quota<T>(tx: &Transaction, cfg: &Config, vault: &[u8], signer: 
     let before = [(old.clone(), usage(tx, old.as_deref())?.saturating_sub(staged)), (signer.clone(), usage(tx, signer.as_deref())?)];
     let out = write()?;
     let payer = creator(tx, vault)?;
+    let Some((quota, full)) = limit(tx, cfg, payer.as_deref())? else { return Ok(out) };
     let after = usage(tx, payer.as_deref())?;
     let before = before.iter().find(|(a, _)| *a == payer).map_or(0, |(_, u)| *u);
     if after > quota && after > before {
-        return Err(if payer == old { FULL } else { TAKES_ON });
+        return Err(if payer == old || full == LAPSED { full } else { TAKES_ON });
     }
     Ok(out)
 }
@@ -1586,7 +1733,8 @@ fn roster_within_quota<T>(tx: &Transaction, cfg: &Config, vault: &[u8], signer: 
 /// needn't remove anything. Each push adds an envelope to the counted history, so
 /// over the quota that history grows by at most one envelope per item removed.
 fn push_within_quota<T>(tx: &Transaction, cfg: &Config, vault: &[u8], rekey: bool, write: impl FnOnce() -> R<T>) -> R<T> {
-    let Some(quota) = cfg.quota else { return write() };
+    let payer = creator(tx, vault)?;
+    let Some((quota, full)) = limit(tx, cfg, payer.as_deref())? else { return write() };
     // Items (how many, bytes), sealed manifest, and envelope bytes beyond its known fields.
     let sizes = || -> R<(u64, u64, usize, usize)> {
         let (n, items): (u64, u64) = tx
@@ -1606,8 +1754,8 @@ fn push_within_quota<T>(tx: &Transaction, cfg: &Config, vault: &[u8], rekey: boo
     let out = write()?;
     let after = sizes()?;
     let shrinks = (rekey || after.0 < before.0) && after.1 <= before.1 && after.2 <= before.2 && after.3 <= before.3;
-    if !shrinks && usage(tx, creator(tx, vault)?.as_deref())? > quota {
-        return Err(FULL);
+    if !shrinks && usage(tx, payer.as_deref())? > quota {
+        return Err(full);
     }
     Ok(out)
 }
@@ -1974,7 +2122,9 @@ async fn get_vault(
 /// expired, or else one of the payer's agents if all of theirs listed are expired.
 /// Removing the others leaves the payer paying.
 fn unaffordable(db: &mut Connection, cfg: &Config, vault: &[u8], username: &str) -> R<Vec<String>> {
-    let Some(quota) = cfg.quota else { return Ok(vec![]) };
+    if cfg.quota.is_none() && !db.query_row("SELECT EXISTS(SELECT 1 FROM plans)", [], |r| r.get(0)).map_err(db_err)? {
+        return Ok(vec![]);
+    }
     // The payer's own row and their agents': (name, the payer's own, expired).
     let rows: Vec<(String, bool, bool)> = db
         .prepare(
@@ -1996,6 +2146,7 @@ fn unaffordable(db: &mut Connection, cfg: &Config, vault: &[u8], username: &str)
         return Ok(keep);
     }
     let me: Option<String> = db.query_row("SELECT COALESCE(owner, username) FROM accounts WHERE username = ?", [username], |r| r.get(0)).map_err(db_err)?;
+    let Some((quota, _)) = limit(db, cfg, me.as_deref())? else { return Ok(vec![]) };
     // The removal also stores a roster version and a manifest envelope.
     let margin: u64 = db
         .query_row(
@@ -2103,14 +2254,14 @@ async fn stage(
     // them all for a new key takes: once per vault, whichever owner it is.
     let sum = |sql: &str, p: &[&dyn rusqlite::ToSql]| -> R<u64> { tx.query_row(sql, p, |r| r.get(0)).map_err(db_err) };
     let items = sum("SELECT COALESCE(SUM(length(blob)), 0) FROM items WHERE vault_id = ?", &[&&vault[..]])?;
-    let refused = if let Some(quota) = cfg.quota {
+    let refused = if let Some((quota, full)) = limit(&tx, &cfg, creator(&tx, &vault)?.as_deref())? {
         // Owners' stages only: a writer's stage stays within the quota anyway, and mustn't use up the allowance.
         let all = sum(
             "SELECT COALESCE(SUM(length(blob)), 0) FROM staged WHERE vault_id = ?1 AND username IN (SELECT username FROM members WHERE vault_id = ?1 AND role = 'owner')",
             &[&&vault[..]],
         )?;
         let rekey = role(&tx, &vault, &c.username)? == Some(Role::Owner) && all <= items;
-        (!rekey && usage(&tx, creator(&tx, &vault)?.as_deref())? > quota).then_some(FULL)
+        (!rekey && usage(&tx, creator(&tx, &vault)?.as_deref())? > quota).then_some(full)
     } else {
         let mine = sum("SELECT COALESCE(SUM(length(blob)), 0) FROM staged WHERE vault_id = ? AND username = ?", &[&&vault[..], &c.username])?;
         (mine > items.saturating_add(cfg.stage_slack.unwrap_or(STAGE_SLACK))).then_some(TOO_BIG)
@@ -2208,11 +2359,11 @@ async fn update_roster(
             // Except that removing the creator moves the vault onto the signer, who
             // takes it on and needs room for it.
             let now_pays = creator(&tx, &vault)?;
-            if let Some(quota) = cfg.quota
-                && now_pays != payer
+            if now_pays != payer
+                && let Some((quota, full)) = limit(&tx, &cfg, now_pays.as_deref())?
                 && usage(&tx, now_pays.as_deref())? > quota
             {
-                return Err(TAKES_ON);
+                return Err(if full == LAPSED { full } else { TAKES_ON });
             }
         } else {
             roster_within_quota(&tx, &cfg, &vault, &c.username, store)?;
@@ -2220,11 +2371,11 @@ async fn update_roster(
         // As with a manifest, fields the server doesn't know may grow only while the
         // account paying for the vault (from now on, if the creator was removed; with any
         // new key's items re-sealed) has room.
-        if let Some(quota) = cfg.quota
-            && padding(&u.roster, &r) > padding(&prev_signed, &prev)
+        if padding(&u.roster, &r) > padding(&prev_signed, &prev)
+            && let Some((quota, full)) = limit(&tx, &cfg, creator(&tx, &vault)?.as_deref())?
             && usage(&tx, creator(&tx, &vault)?.as_deref())? > quota
         {
-            return Err(FULL);
+            return Err(full);
         }
         audit_log(&tx, &vault, &c.username, &format!("roster v{}", r.version))?;
         tx.commit().map_err(db_err)

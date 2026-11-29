@@ -23,6 +23,8 @@ async fn main() {
         limit_clock: None,
         pull_page: None,
         stage_slack: None,
+        trial: env("PLAINTEXT_TRIAL_DAYS").map(|v| v.parse::<u64>().ok().filter(|&d| d > 0).and_then(|d| d.checked_mul(86400)).expect("PLAINTEXT_TRIAL_DAYS is a whole number of days, at least 1")),
+        stripe_secret: env("PLAINTEXT_STRIPE_WEBHOOK_SECRET"),
     };
     let empty = db.query_row("SELECT COUNT(*) FROM accounts", [], |r| r.get::<_, i64>(0)).expect("read database") == 0;
     if cfg.open_signup && cfg.setup_code.is_none() && empty {

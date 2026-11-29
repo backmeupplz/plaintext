@@ -378,8 +378,14 @@ pub struct Session<T: AsyncTransport> {
     /// The server has a storage quota (as of the last account fetch). Then a push
     /// isn't split (`push_async`): over the quota every push must remove items,
     /// and only the first part would carry the deletes. Assumed until a session
-    /// restored offline first fetches the account.
+    /// restored offline first fetches the account. Not set by plans alone
+    /// (`AccountResponse::limited`): an unlimited payer's vault refuses a big
+    /// unsplit push, and a lapsed one's deletes go on their own anyway.
     quota: bool,
+    /// The server limits storage, by a quota or plans (`AccountResponse::limited`),
+    /// so a vault handed on needs room: leaving and deleting the account check it.
+    /// Assumed, as `quota` is.
+    limited: bool,
     /// When `sync` last listed each vault's files (`collect_files_due`), by this device's clock.
     files_listed: BTreeMap<Hex, u64>,
     /// The server's clock minus this device's (ms), from the last file listing:
@@ -477,6 +483,7 @@ impl<T: AsyncTransport> Session<T> {
             unsendable: Vec::new(),
             stage_past: STAGE_PAST,
             quota: acct.quota.is_some(),
+            limited: acct.limited(),
             files_listed: BTreeMap::new(), clock_offset: None,
         }
     }
@@ -486,7 +493,7 @@ impl<T: AsyncTransport> Session<T> {
     pub async fn resume_async(t: T, token: String, account: Account) -> Result<Self> {
         let acct: AccountResponse = call_async(&t, "GET", "/v1/account", Some(&token), NONE).await?;
         let keyring = Keyring::open(&account, &acct.keyring.0)?;
-        Ok(Session { t, token, account, keyring, keyring_counter: Some(acct.keyring_counter), keyring_dirty: false, admin: acct.admin, vaults: BTreeMap::new(), hidden: BTreeMap::new(), gone: BTreeMap::new(), keep: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), stage_past: STAGE_PAST, quota: acct.quota.is_some(), files_listed: BTreeMap::new(), clock_offset: None })
+        Ok(Session { t, token, account, keyring, keyring_counter: Some(acct.keyring_counter), keyring_dirty: false, admin: acct.admin, vaults: BTreeMap::new(), hidden: BTreeMap::new(), gone: BTreeMap::new(), keep: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), stage_past: STAGE_PAST, quota: acct.quota.is_some(), limited: acct.limited(), files_listed: BTreeMap::new(), clock_offset: None })
     }
 
     /// Pick up a stored session with no network: the token and Account Key plus
@@ -495,7 +502,7 @@ impl<T: AsyncTransport> Session<T> {
     pub fn restore(t: T, token: String, account: Account, keyring_blob: &[u8]) -> Result<Self> {
         let keyring = Keyring::open(&account, keyring_blob)?;
         // No counter yet: the first sync or keyring save merges, so pins this copy never sent go up.
-        Ok(Session { t, token, account, keyring, keyring_counter: None, keyring_dirty: false, admin: false, vaults: BTreeMap::new(), hidden: BTreeMap::new(), gone: BTreeMap::new(), keep: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), stage_past: STAGE_PAST, quota: true, files_listed: BTreeMap::new(), clock_offset: None })
+        Ok(Session { t, token, account, keyring, keyring_counter: None, keyring_dirty: false, admin: false, vaults: BTreeMap::new(), hidden: BTreeMap::new(), gone: BTreeMap::new(), keep: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), stage_past: STAGE_PAST, quota: true, limited: true, files_listed: BTreeMap::new(), clock_offset: None })
     }
 
     pub async fn call_async<R: DeserializeOwned>(&self, method: &str, path: &str, body: Option<&impl Serialize>) -> Result<R> {
@@ -515,6 +522,7 @@ impl<T: AsyncTransport> Session<T> {
         let acct: AccountResponse = self.call_async("GET", "/v1/account", NONE).await?;
         self.admin = acct.admin;
         self.quota = acct.quota.is_some();
+        self.limited = acct.limited();
         // Another device (or this one, restored offline) changed the keyring: fold it in.
         if Some(acct.keyring_counter) != self.keyring_counter {
             self.merge_server_keyring(&acct)?;
@@ -622,7 +630,7 @@ impl<T: AsyncTransport> Session<T> {
         // One that failed is named above.
         for id in acct.paid.iter().filter(|id| !failed.contains(id)) {
             let text = match self.vaults.get(id).filter(|v| v.roster.is_some()) {
-                Some(_) if self.is_own(id) || acct.quota.is_none() => continue,
+                Some(_) if self.is_own(id) || !acct.limited() => continue,
                 // You made it but were signed down from owner: it still counts against you.
                 Some(v) if v.creator == self.username() => format!("vault {} counts against your storage, though you're no longer an owner of it (plaintext vault leave {id} to stop that)", v.meta.name),
                 Some(v) => format!("vault {} counts against your storage, though {} created it (plaintext vault leave {id} to stop that)", v.meta.name, v.creator),
@@ -1414,7 +1422,7 @@ impl<T: AsyncTransport> Session<T> {
     /// refused otherwise, see DESIGN "Leaving").
     pub async fn leave_may_delete_async(&self, id: &Hex) -> Result<bool> {
         let acct: AccountResponse = self.call_async("GET", "/v1/account", NONE).await?;
-        if acct.quota.is_none() || !acct.paid.contains(id) {
+        if !acct.limited() || !acct.paid.contains(id) {
             return Ok(false);
         }
         Ok(!self.is_own(id) || !self.opens_async(id).await?)
@@ -1441,13 +1449,13 @@ impl<T: AsyncTransport> Session<T> {
     /// key. The vault is deleted if nobody else uses it; as its only owner, you
     /// leave the others a vault whose members and key can't change any more.
     pub async fn leave_vault_async(&mut self, id: &Hex) -> Result<()> {
-        // Only a quota holds anyone to a vault, and only the one it counts against
+        // Only a limit holds anyone to a vault, and only the one it counts against
         // (the server's list: a device without our `creators` record can't tell).
-        // (`self.quota` is a guess until the first sync of a restored session.)
-        let delete = self.quota
+        // (`self.limited` is a guess until the first sync of a restored session.)
+        let delete = self.limited
             && {
                 let acct: AccountResponse = self.call_async("GET", "/v1/account", NONE).await?;
-                acct.quota.is_some() && acct.paid.contains(id)
+                acct.limited() && acct.paid.contains(id)
             }
             && !self.opens_async(id).await?;
         let req = self.me().sign_doc("leave", &LeaveVault { vault_id: *id, ts: now_ms(), delete });
@@ -1549,7 +1557,7 @@ impl<T: Transport> Session<T> {
     pub fn offline(t: T, token: String, account: Account, dir: &Path) -> Result<Self> {
         let blob = std::fs::read(dir.join("keyring.bin")).map_err(|_| Error::NotFound("this device's saved copy".into()))?;
         let keyring = Keyring::open(&account, &blob)?;
-        let mut s = Session { t, token, account, keyring, keyring_counter: None, keyring_dirty: false, admin: false, vaults: BTreeMap::new(), hidden: BTreeMap::new(), gone: BTreeMap::new(), keep: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), stage_past: STAGE_PAST, quota: true, files_listed: BTreeMap::new(), clock_offset: None };
+        let mut s = Session { t, token, account, keyring, keyring_counter: None, keyring_dirty: false, admin: false, vaults: BTreeMap::new(), hidden: BTreeMap::new(), gone: BTreeMap::new(), keep: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), stage_past: STAGE_PAST, quota: true, limited: true, files_listed: BTreeMap::new(), clock_offset: None };
         s.load_vaults(dir);
         Ok(s)
     }
@@ -1759,11 +1767,11 @@ impl<T: Transport> Session<T> {
             )));
         }
         let mut req = plaintext_core::delete_account(d, now_ms(), &self.t.host());
-        // Only a quota holds anyone to a vault. The server's list: one this device
+        // Only a limit holds anyone to a vault. The server's list: one this device
         // never opened may be missing here.
-        if self.quota {
+        if self.limited {
             let acct: AccountResponse = self.call("GET", "/v1/account", NONE)?;
-            for id in acct.paid.iter().filter(|_| acct.quota.is_some()) {
+            for id in acct.paid.iter().filter(|_| acct.limited()) {
                 if !block_on(self.opens_async(id))? {
                     req.delete.push(*id);
                 }
