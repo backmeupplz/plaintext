@@ -13,8 +13,9 @@
 # GH_MIRROR_TOKEN is a GitHub PAT (repo, write:packages): it creates the GitHub Release, since the repo there is a
 # read-only mirror, and pushes the image to GHCR (Forgejo's own registry is turned off on git.borodutch.com).
 #
-# Linux builds are static musl binaries and Windows is the GNU target, all cross-compiled with zig; the image is the
-# Linux server binary alone on an empty base, assembled by packaging/image.sh without a Docker daemon (jobs have none).
+# Linux builds are static musl binaries (the CLI links libudev-zero, for security keys, built from source by the same
+# zig) and Windows is the GNU target, all cross-compiled with zig; the image is the Linux server binary alone on an
+# empty base, assembled by packaging/image.sh without a Docker daemon (jobs have none).
 # Pull requests that touch the release tooling run the build job only, so a release is never its first build.
 # Dependency updates run it once merged, on main: these builds take far longer than PR CI may (ci.yml builds and tests
 # every change), and a dependency that breaks a target then shows up hours, not minutes, before a release.
@@ -94,12 +95,14 @@ jobs:
           [ "v$version" = "$TAG" ] || { echo "Cargo.toml says $version, the tag is $TAG"; exit 1; }
       - name: No Cargo or rustup config left behind by earlier jobs
         run: '"$SRC/packaging/check-build-dir.sh" "$SRC"'
-      - name: Rust stable (and zig with cargo-zigbuild on Linux) next to the clone
+      - name: Rust stable (and zig with cargo-zigbuild, and libudev-zero's source, on Linux) next to the clone
         env:
           ZIG_URL: https://ziglang.org/download/0.17.1/zig-x86_64-linux-0.17.1.tar.xz
           ZIG_SHA256: 3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a
           ZIGBUILD_URL: https://github.com/rust-cross/cargo-zigbuild/releases/download/v0.24.1/cargo-zigbuild-x86_64-unknown-linux-musl.tar.xz
           ZIGBUILD_SHA256: f09b180a517af0e4dd4bffc921bb88e5ab705452a9dd948c61e489b3020c68c2
+          LIBUDEV_URL: https://github.com/illiliti/libudev-zero/archive/refs/tags/1.0.3.tar.gz
+          LIBUDEV_SHA256: 0bd89b657d62d019598e6c7ed726ff8fed80e8ba092a83b484d66afb80b77da5
         run: |
           tools=$(dirname "$SRC")
           /usr/bin/curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs -o "$tools/rustup-init.sh"
@@ -108,20 +111,39 @@ jobs:
           [ "$RUNNER_OS" = Linux ] || exit 0
           /usr/bin/curl -sSfL "$ZIG_URL" -o "$tools/zig.tar.xz"
           /usr/bin/curl -sSfL "$ZIGBUILD_URL" -o "$tools/zigbuild.tar.xz"
-          printf '%s  %s\n' "$ZIG_SHA256" "$tools/zig.tar.xz" "$ZIGBUILD_SHA256" "$tools/zigbuild.tar.xz" | sha256sum -c
-          mkdir "$tools/zig"
+          /usr/bin/curl -sSfL "$LIBUDEV_URL" -o "$tools/libudev.tar.gz"
+          printf '%s  %s\n' "$ZIG_SHA256" "$tools/zig.tar.xz" "$ZIGBUILD_SHA256" "$tools/zigbuild.tar.xz" \
+            "$LIBUDEV_SHA256" "$tools/libudev.tar.gz" | sha256sum -c
+          mkdir "$tools/zig" "$tools/libudev-zero"
           tar -xJf "$tools/zig.tar.xz" -C "$tools/zig" --strip-components 1
           tar -xJf "$tools/zigbuild.tar.xz" -C "$tools/cargo/bin" --strip-components 1 \
             cargo-zigbuild-x86_64-unknown-linux-musl/cargo-zigbuild
+          tar -xzf "$tools/libudev.tar.gz" -C "$tools/libudev-zero" --strip-components 1
       - name: Build and package, with an empty environment
         run: |
           tools=$(dirname "$SRC")
           build=build; [ "$RUNNER_OS" = Linux ] && build=zigbuild
           packages="-p plaintext-cli"; [ "$SERVER" = true ] && packages="$packages -p plaintext-server"
+          # The CLI's security keys go through hidapi, which links libudev: here libudev-zero, built by the same zig
+          # for the target, and found through packaging/libudev-pkg-config.sh.
+          udev=()
+          case "$TARGET" in
+            *-linux-musl)
+              u="$tools/udev"; t=$(echo "$TARGET" | tr - _)
+              mkdir -p "$u/include" "$u/lib" "$u/obj"
+              cp "$tools/libudev-zero/udev.h" "$u/include/libudev.h"
+              for c in "$tools"/libudev-zero/udev*.c; do
+                (cd "$u/obj" && env -i HOME="$tools" PATH="$tools/zig:/usr/bin:/bin" \
+                  zig cc -target "${TARGET%%-*}-linux-musl" -std=c99 -D_XOPEN_SOURCE=700 -O2 -fPIC -c "$c")
+              done
+              env -i HOME="$tools" PATH="$tools/zig:/usr/bin:/bin" zig ar rc "$u/lib/libudev.a" "$u"/obj/*.o
+              udev=("PKG_CONFIG_$t=$SRC/packaging/libudev-pkg-config.sh" "LIBUDEV_DIR=$u" LIBUDEV_STATIC=1 "CFLAGS_$t=-I$u/include")
+              ;;
+          esac
           "$SRC/packaging/check-build-dir.sh" "$SRC" # again, since a job running alongside could have planted one since
           cd "$SRC"
           env -i xcrun_nocache=1 HOME="$tools" PATH="$tools/cargo/bin:$tools/zig:/usr/bin:/bin:/usr/sbin:/sbin" \
-            CARGO_HOME="$tools/cargo" RUSTUP_HOME="$tools/rustup" \
+            CARGO_HOME="$tools/cargo" RUSTUP_HOME="$tools/rustup" "${udev[@]}" \
             cargo $build --release --locked --target "$TARGET" $packages
           out="$SRC/target/$TARGET/release"
           case "$TARGET" in

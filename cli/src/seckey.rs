@@ -355,8 +355,8 @@ pub fn change_sign_in(cfg: &Config, s: &S, action: SigninKeyAction, ask: Ask) ->
     Ok(s.change_signin_keys(&password(cfg, ask)?, now_ms(), &action)?.codes)
 }
 
-/// A USB security key, through `ctap-hid-fido2`. Builds without it (the static
-/// Linux release, Windows) say so instead.
+/// A USB security key, through `ctap-hid-fido2`. Builds without it (Windows)
+/// say so instead.
 #[derive(Default)]
 pub struct Hid(#[cfg(fido)] Option<ctap_hid_fido2::FidoKeyHid>);
 
@@ -385,9 +385,7 @@ impl Authenticator for Hid {
     }
 }
 
-#[cfg(all(not(fido), target_os = "linux"))]
-const UNSUPPORTED: &str = "this build of plaintext can't use security keys; build it from source (cargo install), which can";
-#[cfg(all(not(fido), not(target_os = "linux")))]
+#[cfg(not(fido))]
 const UNSUPPORTED: &str = "plaintext can't use security keys on this system yet";
 
 #[cfg(fido)]
