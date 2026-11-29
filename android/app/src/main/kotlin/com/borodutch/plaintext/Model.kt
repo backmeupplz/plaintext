@@ -37,6 +37,7 @@ import uniffi.plaintext_ffi.WatchItem
 import uniffi.plaintext_ffi.breachCount
 import uniffi.plaintext_ffi.generatePassword
 import uniffi.plaintext_ffi.itemTemplate
+import uniffi.plaintext_ffi.sessionId
 import uniffi.plaintext_ffi.totpCode
 import java.io.File
 import java.security.UnrecoverableKeyException
@@ -262,8 +263,28 @@ class Model(val context: Context) {
     private val sessionsStored get() = vault.biometrics && Vault.biometricsAvailable(context)
 
     private fun saveSession(id: String, u: UnlockData) {
+        // First: a Keystore error storing it mustn't leave the new session unrecorded.
+        endReplaced(id, sessionId(u.token))
         if (sessionsStored) vault.saveSession(id, u) else vault.forgetSession(id)
         u.accountKey.fill(0)
+    }
+
+    /**
+     * This phone's sessions of each account are kept by id ([Vault.sessionIds]). A new one ends those it replaces,
+     * which nothing could log out: a password unlock overwrote the session biometrics kept, or the app was killed
+     * while one was open. Ids it couldn't end yet (offline, locked meanwhile) are tried again with the next new one.
+     */
+    private fun endReplaced(account: String, new: String) {
+        // ponytail: the 20 newest; older ones lapse with the server's 30-day session expiry.
+        val old = vault.sessionIds(account).filter { it != new }.takeLast(20)
+        vault.saveSessionIds(account, old + new)
+        if (old.isEmpty()) return
+        scope.launch {
+            val left = old.filter { sid -> runCatching { call { it.endOwnSession(account, sid) } }.isFailure }
+            // Not after a sign-out meanwhile, nor over a newer session's list.
+            if (known(account) == null || vault.sessionIds(account).lastOrNull() != new) return@launch
+            vault.saveSessionIds(account, left + new)
+        }
     }
 
     /** Re-store every open account's session after the biometrics setting changes. */

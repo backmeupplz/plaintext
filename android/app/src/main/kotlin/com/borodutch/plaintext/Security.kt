@@ -161,8 +161,15 @@ class Vault(private val context: Context) {
     }
 
     fun forget(account: String) {
-        prefs.edit().remove("session.$account").remove("sk.$account").apply()
+        prefs.edit().remove("session.$account").remove("sk.$account").remove("sessionIds.$account").apply()
     }
+
+    /**
+     * This phone's sessions of the account that still need ending ([Model] `endReplaced`), newest (the current one)
+     * last. Ids aren't secret, and backups are off, so they stay on this phone.
+     */
+    fun sessionIds(account: String) = prefs.getString("sessionIds.$account", "")!!.split(",").filter { it.isNotEmpty() }
+    fun saveSessionIds(account: String, ids: List<String>) = prefs.edit().putString("sessionIds.$account", ids.joinToString(",")).apply()
 
     // ----- Keys -----
 
