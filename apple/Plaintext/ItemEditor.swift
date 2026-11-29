@@ -58,6 +58,9 @@ struct ItemEditor: View {
             }
         }
         .interactiveDismissDisabled(dirty)
+        // Another app is handing its items over: make room for that sheet unless
+        // there's something to save. Otherwise it shows after Save or Cancel.
+        .onChange(of: model.exchangeToken) { _, t in if t != nil && !busy && !(dirty && !pickingKind) { dismiss() } }
         .sheet(isPresented: $scanning) {
             CodeScanner(title: "Add a one-time code", prompt: "Scan the QR code the website shows when you turn on two-factor authentication.") { code in
                 guard totpCode(spec: code) != nil else { return "That isn't a one-time code setup." }

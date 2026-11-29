@@ -2,8 +2,9 @@
 # AutoFill and passkeys on a simulator: starts a local server with alice and a
 # login for a local sign-in page, then runs AutoFillTests, which signs alice in,
 # turns on AutoFill and fills the page in Safari. With PASSKEY=1 it registers
-# a passkey on a local WebAuthn page instead and signs in with it.
-#   apple/autofill.sh <simulator name> <output dir>
+# a passkey on a local WebAuthn page instead and signs in with it. With CX=1 it
+# exports a login from Apple's Passwords app to Plaintext (Credential Exchange, iOS 26+).
+#   apple/autofill.sh <simulator name or id> <output dir>
 # Needs apple/build-rust.sh first. Uses ports 7984 and 7985 and a temporary folder.
 set -eu
 cd "$(dirname "$0")/.."
@@ -93,8 +94,11 @@ matcher=$!
 xcrun simctl uninstall "$sim" com.borodutch.plaintext 2>/dev/null || true
 tests=-only-testing:PlaintextUITests/AutoFillTests/testFillsALoginInSafari
 [ "${PASSKEY:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testPasskeyInSafari
+[ "${CX:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testCredentialExchangeFromPasswords
+# A name means the newest runtime's simulator: pass an id for an older one.
+dest=name; echo "$sim" | grep -Eq '^[0-9A-F-]{36}$' && dest=id
 TEST_RUNNER_PT_SERVER=$url TEST_RUNNER_PT_SECRET_KEY=$sk TEST_RUNNER_PT_PASSWORD=$pw TEST_RUNNER_PT_SITE=http://localhost:7985/ \
-  xcodebuild -quiet -project apple/Plaintext.xcodeproj -scheme Journey -destination "platform=iOS Simulator,name=$sim" \
+  xcodebuild -quiet -project apple/Plaintext.xcodeproj -scheme Journey -destination "platform=iOS Simulator,$dest=$sim" \
   -derivedDataPath "${DERIVED_DATA:-apple/build}" -resultBundlePath "$tmp/result.xcresult" $tests test || status=$?
 mkdir -p "$out"
 xcrun xcresulttool export attachments --path "$tmp/result.xcresult" --output-path "$out" >/dev/null || true

@@ -936,7 +936,7 @@ fn run(cli: Cli) -> Res<()> {
                 say!("{what} {} kept as it was in its item's data (see `plaintext get ITEM --json`).", if unread == 1 { "It's" } else { "Each is" });
             }
             if format == "1pux" {
-                say!("1Password's export file doesn't include passkeys. The Plaintext app on Android can take them straight from 1Password (Credential Exchange); otherwise create new ones on the sites where you used them.");
+                say!("1Password's export file doesn't include passkeys. The Plaintext apps on iPhone and iPad (iOS 26) and Android can take them straight from 1Password (Credential Exchange); otherwise create new ones on the sites where you used them.");
             }
             if let Some(e) = r.sync_error {
                 return Err(format!("{e}\nThe {n} items are saved on this device and go to the server with the next sync; don't import {file} again.").into());

@@ -55,7 +55,8 @@ final class AutoFillTests: XCTestCase {
         wait(app.tabBars.buttons["Settings"], 30).tap()
         let use = app.buttons["Use Plaintext for AutoFill"]
         for _ in 0..<4 where !use.isHittable { app.swipeUp() }
-        use.tap()
+        // No button when AutoFill is already on from an earlier run on this simulator.
+        if use.exists { use.tap() }
         shot("turn-on-autofill")
         // The system's question.
         let allow = springboard.buttons.matching(NSPredicate(format: "label IN {'Allow', 'Turn On', 'Use'}")).firstMatch
@@ -206,5 +207,80 @@ final class AutoFillTests: XCTestCase {
         through(signedIn, labels: ["Use Passkey", "Try again", "Sign in with the passkey for alice@example.com"])
         XCTAssertTrue(signedIn.exists)
         shot("signed-in")
+    }
+
+    /// Passwords → More… → Export Data to Another App → everything → Plaintext,
+    /// which then opens with the items waiting.
+    func exportFromPasswords(_ tag: String) {
+        let pw = XCUIApplication(bundleIdentifier: "com.apple.Passwords")
+        pw.activate()
+        wait(pw.buttons["More…"]).tap()
+        wait(pw.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] 'Export'")).firstMatch).tap()
+        wait(pw.buttons["Select All"]).tap()
+        wait(pw.buttons["Continue"]).tap()
+        // The system's sheets (drawn by springboard): an intro, the apps that can take them, then a confirmation.
+        let plaintext = springboard.descendants(matching: .any).matching(NSPredicate(format: "label == 'Plaintext'"))
+        for _ in 0..<3 where !(plaintext.firstMatch.exists && plaintext.firstMatch.isHittable) {
+            let next = springboard.buttons["Continue"]
+            if next.waitForExistence(timeout: 5) { next.tap() }
+            sleep(2)
+        }
+        shot("\(tag)-apps")
+        wait(plaintext.firstMatch).tap()
+        wait(springboard.buttons["Continue"]).tap()
+        wait(springboard.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Continue in'")).firstMatch).tap()
+    }
+
+    /// Plaintext is listed in Passwords' Export Data to Another App (iOS 26+) and takes
+    /// a login from it. An editor without changes makes way for the import; one with
+    /// changes stays, and the import shows after Cancel.
+    func testCredentialExchangeFromPasswords() throws {
+        try signIn()
+        let pw = XCUIApplication(bundleIdentifier: "com.apple.Passwords")
+        pw.launch()
+        if pw.buttons["Continue"].waitForExistence(timeout: 6) { pw.buttons["Continue"].tap() }
+        if springboard.buttons["Don’t Allow"].waitForExistence(timeout: 6) { springboard.buttons["Don’t Allow"].tap() }
+        // A login to export (kept from an earlier run).
+        if wait(pw.buttons["AllTile"]).label.contains(" 0 ") {
+            wait(pw.buttons["NewPasswordButton"]).tap()
+            sleep(2)
+            for (f, text) in zip(pw.textFields.allElementsBoundByIndex + pw.secureTextFields.allElementsBoundByIndex, ["example.com", "bob@example.com", "hunter2-hunter2"]) {
+                f.tap()
+                pw.typeText(text)
+            }
+            wait(pw.buttons.matching(NSPredicate(format: "label IN {'Save', 'Done'}")).firstMatch).tap()
+            sleep(2)
+        }
+
+        app.activate()
+        wait(app.tabBars.buttons["Items"]).tap()
+        wait(app.buttons["New item"]).tap()
+        wait(app.buttons["Login"]).tap()
+        _ = wait(app.textFields["Title"])
+        exportFromPasswords("clean")
+        wait(app.buttons["Import"]).tap()
+        sleep(3)
+        shot("imported")
+
+        wait(app.tabBars.buttons["Items"]).tap()
+        wait(app.buttons["New item"]).tap()
+        wait(app.buttons["Login"]).tap()
+        wait(app.textFields["Title"]).tap()
+        app.typeText("Draft")
+        exportFromPasswords("dirty")
+        sleep(3)
+        shot("dirty-editor-stays")
+        XCTAssertTrue(app.textFields["Title"].exists)
+        XCTAssertFalse(app.buttons["Import"].exists)
+        app.buttons["Cancel"].tap()
+        let discard = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Discard'")).firstMatch
+        if discard.waitForExistence(timeout: 3) { discard.tap() }
+        _ = wait(app.buttons["Import"])
+        shot("import-after-cancel")
+        app.buttons["Cancel"].tap()
+
+        wait(app.tabBars.buttons["Items"]).tap()
+        XCTAssertTrue(app.staticTexts["example.com"].waitForExistence(timeout: 10))
+        shot("items")
     }
 }

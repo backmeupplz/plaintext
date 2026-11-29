@@ -483,6 +483,8 @@ struct ImportView: View {
     @State private var busy = false
     @State private var done: String?
     @State private var error: String?
+    /// Other apps can hand their items over here (Passwords → Export Data to Another App).
+    private var receivesExchange: Bool { if #available(iOS 26, macOS 26, *) { true } else { false } }
 
     var body: some View {
         NavigationStack {
@@ -507,7 +509,7 @@ struct ImportView: View {
                     }
                 } footer: {
                     if exchange == nil {
-                        Text("Export unencrypted from your old password manager, import here, then delete the export file.")
+                        Text("Export unencrypted from your old password manager, import here, then delete the export file." + (receivesExchange ? " Apple's Passwords and some other password managers, such as 1Password and Bitwarden, can also move your passwords and passkeys here directly: look for Export to another app." : ""))
                     } else {
                         Text("Another app is ready to move its passwords, passkeys and other items to Plaintext.")
                     }
@@ -537,6 +539,9 @@ struct ImportView: View {
                 }
             }
             .onAppear { if account.isEmpty { account = model.accounts.first?.id ?? "" } }
+            // A file import gives way to another app handing its items over, unless it's
+            // running or showing its result: then that sheet shows after Done.
+            .onChange(of: model.exchangeToken) { _, t in if t != nil && exchange == nil && !busy && done == nil && error == nil { dismiss() } }
             .fileImporter(isPresented: $picking, allowedContentTypes: [.data, .json, .commaSeparatedText, .zip]) { r in
                 guard case .success(let url) = r else { return }
                 load(url)
@@ -558,7 +563,7 @@ struct ImportView: View {
             defer { busy = false }
             do {
                 let r = try await model.call { try $0.importItems(account: a, format: f, data: data, vault: v) }
-                done = "Imported \(r.items) items." + (f == .onePux ? " 1Password's export file doesn't include passkeys, so create new ones on the sites where you used them." : "")
+                done = "Imported \(r.items) items." + (f != .onePux ? "" : receivesExchange ? " 1Password's export file doesn't include passkeys. To bring them over, choose Export to another app in 1Password on an iPhone or iPad and pick Plaintext." : " 1Password's export file doesn't include passkeys, so create new ones on the sites where you used them.")
                 error = r.warning
                 model.reload()
             } catch { self.error = errorText(error) }
