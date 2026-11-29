@@ -260,8 +260,9 @@ final class AppModel: ObservableObject {
         if known.isEmpty { onboarding = true }
         settingUp = true
         // Same name, same keychain items: an old account of a reset server is gone,
-        // with its stored session (a signup that didn't sign in stores none to replace it).
-        for old in known where old.name == k.name && old.id != k.id { Keychain.forget(old, sessionOnly: true) }
+        // with its stored session (a signup that didn't sign in stores none to replace it)
+        // and the ids of its sessions. Its Secret Key is overwritten right below.
+        for old in known where old.name == k.name && old.id != k.id { Keychain.forget(old) }
         known.removeAll { $0.id == k.id || $0.name == k.name }
         known.append(k)
         Keychain.saveSecretKey(secretKey, for: k)
@@ -317,8 +318,15 @@ final class AppModel: ObservableObject {
         guard !old.isEmpty else { return }
         Task {
             var left: [String] = []
-            for id in old {
-                do { try await call { try $0.endOwnSession(account: k.id, id: id) } } catch { left.append(id) }
+            for (i, id) in old.enumerated() {
+                do {
+                    try await call { try $0.endOwnSession(account: k.id, id: id) }
+                } catch PlaintextError.Network {
+                    // Unreachable (a hanging server times out each one): the rest wait
+                    // for the next try instead of holding the account up meanwhile.
+                    left += old[i...]
+                    break
+                } catch { left.append(id) }
             }
             // Not after a sign-out meanwhile, nor over a newer session's list.
             guard known(k.id) != nil, Keychain.sessionIds(for: k).last == new else { return }

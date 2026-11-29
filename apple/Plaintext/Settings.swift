@@ -96,11 +96,15 @@ struct SettingsView: View {
         .sheet(isPresented: $importing) { ImportView() }
         .sheet(isPresented: $exporting) { ExportView() }
         .task(id: servers) {
+            // A retry says "Checking…" again while it runs.
+            checked = []
             await withTaskGroup(of: (String, String?).self) { g in
                 for s in servers where serverVersions[s] == nil {
                     g.addTask { (s, try? await Task.detached { try serverInfo(server: s) }.value.version) }
                 }
                 for await (s, v) in g {
+                    // A newer run took over: this one's failures aren't its answer.
+                    if Task.isCancelled { return }
                     serverVersions[s] = v
                     checked.insert(s)
                 }
@@ -113,6 +117,9 @@ struct SettingsView: View {
     private func host(of server: String) -> String { server.components(separatedBy: "://").last ?? server }
 }
 
+/// An open account whose Secret Key the keychain no longer has.
+private let lostSecretKey = "This device lost its copy of the Secret Key. Sign in to this account again with Add account in Settings, using your Emergency Kit or a code from another device. You don't need to sign out first."
+
 struct AccountSettings: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.dismiss) private var dismiss
@@ -124,6 +131,7 @@ struct AccountSettings: View {
     @State private var kit: Data?
     @State private var savingKit = false
     @State private var largeKey: String?
+    @State private var lostKey = false
     @State private var changing = false
     @State private var confirmSignOut = false
     @State private var password = ""
@@ -152,19 +160,19 @@ struct AccountSettings: View {
                 }
             } else {
                 Section {
-                    Button { deviceCode = try? model.core.addDeviceCode(account: known.id, secretKey: Keychain.secretKey(for: known) ?? "") } label: {
+                    Button { if let sk = secretKey() { deviceCode = try? model.core.addDeviceCode(account: known.id, secretKey: sk) } } label: {
                         Label("Add a device", systemImage: "qrcode")
                     }
                     Button {
-                        if let sk = Keychain.secretKey(for: known) { kit = EmergencyKit.pdf(secretKey: sk, server: known.server, username: known.username) }
+                        if let sk = secretKey() { kit = EmergencyKit.pdf(secretKey: sk, server: known.server, username: known.username) }
                     } label: { Label("Emergency Kit", systemImage: "doc.text") }
-                    Button { largeKey = Keychain.secretKey(for: known) } label: { Label("Secret Key in large type", systemImage: "textformat.size") }
+                    Button { largeKey = secretKey() } label: { Label("Secret Key in large type", systemImage: "textformat.size") }
                     if let kit {
                         Button { savingKit = true } label: { Label("Save the kit as PDF", systemImage: "square.and.arrow.down") }
                             .kitExporter(isPresented: $savingKit, pdf: kit, username: known.username)
                         Button { EmergencyKit.print(kit) } label: { Label("Print the kit", systemImage: "printer") }
                     }
-                    Button { changing = true } label: { Label("Change password", systemImage: "key") }
+                    Button { if secretKey() != nil { changing = true } } label: { Label("Change password", systemImage: "key") }
                 }
                 Section("Devices") {
                     ForEach(sessions, id: \.id) { s in
@@ -221,6 +229,7 @@ struct AccountSettings: View {
         .sheet(isPresented: Binding(get: { deviceCode != nil }, set: { if !$0 { deviceCode = nil } })) { AddDeviceSheet(code: deviceCode ?? "") }
         .sheet(isPresented: $changing) { ChangePassword(known: known) }
         .sheet(isPresented: Binding(get: { largeKey != nil }, set: { if !$0 { largeKey = nil } })) { LargeType(text: largeKey ?? "") }
+        .alert("No Secret Key", isPresented: $lostKey) {} message: { Text(lostSecretKey) }
         .confirmationDialog("Sign out of \(known.name)?", isPresented: $confirmSignOut, titleVisibility: .visible) {
             Button("Sign out", role: .destructive) {
                 model.signOut(known.id)
@@ -229,6 +238,14 @@ struct AccountSettings: View {
         } message: {
             Text("This device forgets the account and its copies. You'll need your Emergency Kit to sign in again.")
         }
+    }
+
+    /// The Secret Key this device keeps, or a message that it's gone (here: the
+    /// app's banner doesn't show in the Mac's Settings window).
+    private func secretKey() -> String? {
+        if let sk = Keychain.secretKey(for: known) { return sk }
+        lostKey = true
+        return nil
     }
 
     private func load() async {
@@ -356,7 +373,7 @@ struct ChangePassword: View {
     }
 
     private func change() {
-        guard let sk = Keychain.secretKey(for: known) else { return }
+        guard let sk = Keychain.secretKey(for: known) else { error = lostSecretKey; return }
         let (o, n) = (old, new)
         busy = true
         Task {
