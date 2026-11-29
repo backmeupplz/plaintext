@@ -1020,7 +1020,7 @@ fn signin_key_cmd(k: SigninKeyCmd) -> Res<()> {
         SigninKeyCmd::Add { name } => {
             let codes = seckey::add_for_sign_in(&cfg, &s, &mut seckey::Hid::default(), &name, ask)?;
             say!("Added {name}. Signing in to {} on a new device now needs a security key as well as your password and Secret Key.", cfg.name());
-            say!("Each device asks once; after that it's remembered until your password changes.");
+            say!("A device that asks the key itself asks once; after that it's remembered until your password changes. One approved on the page is asked every time.");
             if !codes.is_empty() {
                 show_codes(&codes);
             }

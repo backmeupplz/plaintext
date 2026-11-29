@@ -14,12 +14,15 @@
   button { font: inherit; padding: .6rem 1.2rem; border-radius: .5rem; border: 0; background: #2f6fde; color: white; cursor: pointer; }
   button[hidden] { display: none; }
   .muted { opacity: .7; font-size: .9rem; }
+  .warn { font-weight: 600; color: #c4321c; }
+  @media (prefers-color-scheme: dark) { .warn { color: #ff8a73; } }
 </style>
 </head>
 <body>
 <main>
   <h1>Sign in with your security key</h1>
   <p id="what">Loading…</p>
+  <p id="warn" class="warn" hidden></p>
   <p><button id="go" hidden>Use my security key</button></p>
   <p id="note" class="muted">Only continue if you just started signing in to Plaintext yourself. Nothing secret reaches this page: it only asks your key to approve the sign-in.</p>
 </main>

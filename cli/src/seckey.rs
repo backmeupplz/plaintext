@@ -236,7 +236,7 @@ fn origin(cfg: &Config) -> String {
 /// Sign in with the password. If the account needs a security key and this
 /// computer isn't trusted yet, the key plugged in answers (a touch); failing
 /// that, the approval page in a browser or a recovery code. The computer is
-/// then trusted, so it isn't asked again.
+/// then trusted, so it isn't asked again, unless the page approved it (which can be phished).
 pub fn sign_in(cfg: &Config, d: &Derived, device: &str, auth: &mut dyn Authenticator, ask: Ask) -> Res<S> {
     let trust = state::entry(cfg, "trust")?.find().unwrap_or_default();
     let mut p = match Session::sign_in(state::http(&cfg.server)?, d, device, trust.as_deref())? {
@@ -280,7 +280,9 @@ pub fn sign_in(cfg: &Config, d: &Derived, device: &str, auth: &mut dyn Authentic
         }
     };
     let (s, trust) = done;
-    if let Err(e) = state::entry(cfg, "trust").and_then(|e| e.set(&trust)) {
+    if trust.is_empty() {
+        eprintln!("plaintext: approved on the page, so this computer will be asked for the key again next time");
+    } else if let Err(e) = state::entry(cfg, "trust").and_then(|e| e.set(&trust)) {
         eprintln!("plaintext: couldn't remember that this computer signed in with a security key ({e}); it'll be asked for one again next time");
     }
     Ok(s)

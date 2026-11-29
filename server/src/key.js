@@ -3,6 +3,7 @@
 // answer to the server. The app that started the sign-in finishes it.
 const what = document.getElementById('what')
 const go = document.getElementById('go')
+const warn = document.getElementById('warn')
 const challenge = location.hash.slice(1)
 const bytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
 const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)))
@@ -18,7 +19,13 @@ async function load() {
   const keys = a.keys.filter((k) => k.rp_id === location.hostname)
   if (!keys.length) return say(`None of ${a.username}'s security keys was added for ${location.hostname}. Sign in at the address you added them for, or use a recovery code.`)
   const device = a.device.length > 60 ? `${a.device.slice(0, 60)}…` : a.device
-  say(`${a.username} is signing in on a device that calls itself “${device}”. Plug in or hold your security key near this device, then continue.`)
+  const at = new Date(a.started * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  const from = a.ip ? ` from the address ${a.ip}` : ''
+  say(`${a.username} started signing in at ${at}${from}, on a device that calls itself “${device}”. Plug in or hold your security key near this device, then continue.`)
+  if (a.yours) {
+    warn.textContent = `That's not the network this page is open on (${a.yours}). If you didn't start this sign-in yourself on another device, don't continue. Whoever started it has your password and Secret Key, so change your password.`
+    warn.hidden = false
+  }
   go.hidden = false
   go.onclick = () => approve(keys).catch((e) => { say(`That didn't work (${e.message}). Try again, or use a recovery code in Plaintext.`); go.hidden = false })
 }
@@ -48,6 +55,7 @@ async function approve(keys) {
   if (!r.ok) throw new Error(await r.text())
   say('Approved. Go back to Plaintext to finish signing in; you can close this page.')
   document.getElementById('note').hidden = true
+  warn.hidden = true
 }
 
 load().catch((e) => say(`Couldn't load this sign-in (${e.message}). Start again in Plaintext.`))

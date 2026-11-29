@@ -1096,15 +1096,18 @@ impl PlaintextApp {
 
     /// Finish a sign-in that needed the security key, once the approval page
     /// has its answer (until then this fails, and can be tried again), or with a
-    /// recovery code. This device isn't asked for the key again.
+    /// recovery code. A key's answer on the page is good for this sign-in only;
+    /// after a recovery code this device isn't asked for the key again.
     pub fn finish_login(&self, recovery: Option<String>) -> Res<LoginResult> {
         let (server, mut p) = self.pending.lock().expect("lock").take().ok_or(PlaintextError::Invalid { message: "this sign-in took too long; sign in again".into() })?;
         let code = recovery.filter(|c| !c.trim().is_empty());
         match p.finish(None, code.as_deref()) {
             Ok((s, trust)) => {
-                // Best effort: without it, the next sign-in here asks for the key again.
+                // Best effort: without it, the next sign-in here asks for the key again. A page approval earns none.
                 let f = self.trust_file(&server, &s.account.id);
-                let _ = std::fs::create_dir_all(f.parent().expect("in a folder")).and_then(|_| std::fs::write(&f, trust));
+                if !trust.is_empty() {
+                    let _ = std::fs::create_dir_all(f.parent().expect("in a folder")).and_then(|_| std::fs::write(&f, trust));
+                }
                 self.logged_in(s, server)
             }
             Err(e) => {

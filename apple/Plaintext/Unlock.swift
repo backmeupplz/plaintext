@@ -169,7 +169,7 @@ struct KeyStepView: View {
             } label: {
                 Label("Approve with my security key", systemImage: "key")
             }
-            Text("That opens a page on your server in the browser, which asks your key: hold it to the device or plug it in. Then come back here and continue. Only approve a sign-in you just started yourself. After that, this device is remembered.")
+            Text("That opens a page on your server in the browser, which asks your key: hold it to the device or plug it in. Then come back here and continue. Only approve a sign-in you just started yourself. Because that page could be sent to you by someone else, this device will ask for the key again at its next sign-in.")
                 .font(.footnote)
                 .foregroundStyle(Palette.muted)
             TextField("Or a recovery code", text: $code)

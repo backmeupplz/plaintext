@@ -312,7 +312,8 @@ impl<T: AsyncTransport> Pending<T> {
     /// Finish with the key's `assertion`, a `recovery` code, or neither once the
     /// approval page has the key's answer (until then this fails with 409, and
     /// can be tried again). Also returns the token that spares this device the
-    /// key at later sign-ins (`Session::sign_in_async`'s `trust`): keep it.
+    /// key at later sign-ins (`Session::sign_in_async`'s `trust`): keep it. It's
+    /// empty after a page approval, which can be phished and so earns none.
     pub async fn finish_async(&mut self, assertion: Option<Assertion>, recovery: Option<&str>) -> Result<(Session<T>, String)> {
         let t = self.t.as_ref().ok_or_else(|| Error::Refused("this sign-in is finished already".into()))?;
         if self.done.is_none() {

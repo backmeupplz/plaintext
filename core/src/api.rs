@@ -354,6 +354,14 @@ pub struct Approval {
     pub username: String,
     pub device: String,
     pub keys: Vec<KeyCred>,
+    /// The address the sign-in was started from, and when (unix seconds).
+    #[serde(default)]
+    pub ip: String,
+    #[serde(default)]
+    pub started: u64,
+    /// The page's own address, when it's on another network than `ip`.
+    #[serde(default)]
+    pub yours: Option<String>,
 }
 
 /// `POST /v1/account/signin-keys`, signed by the login key over

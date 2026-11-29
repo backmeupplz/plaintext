@@ -528,7 +528,7 @@ async function finishKey({ key, recovery, assertion }) {
   const all = await accounts()
   const a = all.find((x) => x.key === key)
   if (!a) throw fail('refused', 'That account was removed from this browser meanwhile.')
-  a.trust = trust
+  if (trust) a.trust = trust
   await chrome.storage.local.set({ accounts: all })
   await signOut(a)
   const problems = await settle(a, acct)

@@ -133,7 +133,7 @@ export function keyStep(w, done) {
   return el(
     'form',
     { class: 'key-step', onsubmit: (e) => (e.preventDefault(), finish({ recovery: code.value.trim() }, go)) },
-    el('p', {}, `${who} needs your security key to sign in on this browser. After that, this browser is remembered.`),
+    el('p', {}, `${who} needs your security key to sign in on this browser. After you use the key here, or a recovery code, this browser is remembered.`),
     usable && touch,
     page,
     el('label', { for: 'recovery' }, 'Or use a recovery code'),

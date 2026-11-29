@@ -117,6 +117,10 @@ pub fn open_db(path: &str) -> rusqlite::Result<Connection> {
     if !has_col(&c, "sessions", "trust")? {
         c.execute_batch("ALTER TABLE sessions ADD COLUMN trust BLOB;")?;
     }
+    // Where a sign-in waiting for its key was started from, for the approval page.
+    if !has_col(&c, "pending_logins", "ip")? {
+        c.execute_batch("ALTER TABLE pending_logins ADD COLUMN ip TEXT NOT NULL DEFAULT '';")?;
+    }
     // Messages count against their sender's quota.
     if !has_col(&c, "messages", "sender")? {
         c.execute_batch(
@@ -381,19 +385,23 @@ fn loopback(host: &str) -> bool {
     port_ok && (name == "localhost" || name.parse::<IpAddr>().is_ok_and(|ip| ip.is_loopback()))
 }
 
-/// The address to rate-limit by. IPv6 counts per /64, since one host usually has the whole block.
-fn client_ip(cfg: &Config, h: &HeaderMap, peer: IpAddr) -> IpAddr {
+/// The network an address is on: IPv6 counts per /64, since one host usually has the whole block.
+fn net(ip: IpAddr) -> IpAddr {
+    match ip {
+        IpAddr::V6(v6) => IpAddr::V6(Ipv6Addr::from(u128::from(v6) & !((1u128 << 64) - 1))),
+        v4 => v4,
+    }
+}
+
+/// The client's own address: the connection's, or behind a trusted proxy the one it adds.
+fn peer_ip(cfg: &Config, h: &HeaderMap, peer: IpAddr) -> IpAddr {
     // Proxies append to the header or add another one; either way the last entry is theirs.
     let forwarded = || {
         let last = h.get_all("x-forwarded-for").iter().next_back()?.to_str().ok()?.rsplit(',').next()?.trim();
         // Some proxies add a port (`1.2.3.4:5678`, `[::1]:80`) or brackets.
         last.parse::<SocketAddr>().map(|a| a.ip()).or_else(|_| last.trim_start_matches('[').trim_end_matches(']').parse()).ok()
     };
-    let ip = if cfg.trust_proxy { forwarded().unwrap_or(peer) } else { peer }.to_canonical();
-    match ip {
-        IpAddr::V6(v6) => IpAddr::V6(Ipv6Addr::from(u128::from(v6) & !((1u128 << 64) - 1))),
-        v4 => v4,
-    }
+    if cfg.trust_proxy { forwarded().unwrap_or(peer) } else { peer }.to_canonical()
 }
 
 async fn rate_limit(
@@ -407,7 +415,7 @@ async fn rate_limit(
         return next.run(req).await;
     }
     let signup = req.uri().path() == "/v1/signup";
-    let key = (client_ip(&cfg, req.headers(), peer.ip()), signup);
+    let key = (net(peer_ip(&cfg, req.headers(), peer.ip())), signup);
     let allowed = limiter.take(key, if signup { SIGNUPS_PER_HOUR } else { FAILED_LOGINS_PER_HOUR });
     let too_many = || (StatusCode::TOO_MANY_REQUESTS, "too many attempts from your address; try again in an hour").into_response();
     if signup {
@@ -655,7 +663,13 @@ async fn create_agent(State(db): State<Db>, h: HeaderMap, Json(req): Json<Signup
     Ok(StatusCode::CREATED)
 }
 
-async fn login(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Config>, h: HeaderMap, Json(req): Json<LoginRequest>) -> R<Json<LoginResponse>> {
+async fn login(
+    State(db): State<Db>,
+    axum::Extension(cfg): axum::Extension<Config>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    h: HeaderMap,
+    Json(req): Json<LoginRequest>,
+) -> R<Json<LoginResponse>> {
     let denied = (StatusCode::UNAUTHORIZED, "login failed");
     if req.ts.abs_diff(now_ms()) > LOGIN_SKEW_MS || req.device.len() > 200 {
         return Err(denied);
@@ -699,8 +713,8 @@ async fn login(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Confi
     // The signed login is spent (last_login); a security key, or a recovery code, finishes it.
     let (pending, challenge) = (hex::encode(random::<32>()?), random::<32>()?);
     db.execute(
-        "INSERT INTO pending_logins(pending_hash, challenge, account_id, device, ttl, expires) VALUES(?,?,?,?,?,?)",
-        params![&sha256(pending.as_bytes())[..], &challenge[..], id, req.device, ttl, now() + PENDING_TTL],
+        "INSERT INTO pending_logins(pending_hash, challenge, account_id, device, ttl, expires, ip) VALUES(?,?,?,?,?,?,?)",
+        params![&sha256(pending.as_bytes())[..], &challenge[..], id, req.device, ttl, now() + PENDING_TTL, peer_ip(&cfg, &h, peer.ip()).to_string()],
     )
     .map_err(db_err)?;
     Ok(Json(LoginResponse { token: String::new(), key: Some(KeyNeeded { pending, challenge: B64(challenge.to_vec()), keys }), trust: None }))
@@ -773,7 +787,7 @@ fn code_hash(code: &str) -> [u8; 32] {
 
 /// Finishes a login that needs a security key: with its answer (`assertion`), a
 /// recovery code, or neither once the approval page has taken the key's answer.
-/// The device gets a token that spares it the key at its next logins.
+/// The device gets a token that spares it the key at its next logins, unless the page approved it.
 async fn finish_login(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Config>, h: HeaderMap, Json(req): Json<LoginFinish>) -> R<Json<LoginResponse>> {
     let hosts = own_hosts(&cfg, &h)?;
     let mut db = lock(&db);
@@ -802,10 +816,29 @@ async fn finish_login(State(db): State<Db>, axum::Extension(cfg): axum::Extensio
         _ => return Err((BAD, "a security key or a recovery code, not both")),
     }
     tx.execute("DELETE FROM pending_logins WHERE pending_hash = ?", [&ph[..]]).map_err(db_err)?;
-    let (trust, th) = new_trust(&tx, &account)?;
-    let token = new_session(&tx, &account, &device, ttl, Some(&th))?;
+    // An approval on the page can be phished, so it earns this session only: no trust token,
+    // and a session without one can't change the keys (DESIGN "Approving someone else's sign-in").
+    let trust = if req.assertion.is_some() || req.recovery.is_some() { Some(new_trust(&tx, &account)?) } else { None };
+    let token = new_session(&tx, &account, &device, ttl, trust.as_ref().map(|t| &t.1))?;
     tx.commit().map_err(db_err)?;
-    Ok(Json(LoginResponse { token, key: None, trust: Some(trust) }))
+    Ok(Json(LoginResponse { token, key: None, trust: trust.map(|t| t.0) }))
+}
+
+/// For an account with security keys, only a session the key itself (or a recovery code) let in
+/// may change the keys: not one approved on the page, which can be phished, nor one from before
+/// the account had keys (DESIGN "Approving someone else's sign-in").
+fn key_let_in(db: &Connection, c: &Caller) -> R<()> {
+    let ok: bool = db
+        .query_row(
+            "SELECT NOT EXISTS (SELECT 1 FROM signin_keys WHERE account_id = ?1) OR (SELECT trust IS NOT NULL FROM sessions WHERE token_hash = ?2)",
+            params![c.id, c.token_hash],
+            |r| r.get(0),
+        )
+        .map_err(db_err)?;
+    match ok {
+        true => Ok(()),
+        false => Err((StatusCode::FORBIDDEN, "this session was approved on the page or started before your security keys were added: sign in again on a device that asks the key itself, or with a recovery code")),
+    }
 }
 
 /// A trusted-device token for `account`, and its hash.
@@ -817,33 +850,54 @@ fn new_trust(db: &Connection, account: &[u8]) -> R<(String, [u8; 32])> {
     Ok((t, th))
 }
 
+/// A sign-in waiting for its security key, as the approval page sees it.
+struct PendingLogin {
+    account: Vec<u8>,
+    challenge: Vec<u8>,
+    device: String,
+    /// The address it was started from.
+    ip: String,
+    expires: u64,
+}
+
 /// The pending login the approval page names by its challenge.
-fn pending_by_challenge(db: &Connection, challenge: &str) -> R<(Vec<u8>, Vec<u8>, String)> {
+fn pending_by_challenge(db: &Connection, challenge: &str) -> R<PendingLogin> {
     let c = hex::decode(challenge).map_err(|_| (BAD, "bad id"))?;
     db.query_row(
-        "SELECT account_id, challenge, device FROM pending_logins WHERE challenge = ? AND expires > ? AND approved = 0",
+        "SELECT account_id, challenge, device, ip, expires FROM pending_logins WHERE challenge = ? AND expires > ? AND approved = 0",
         params![c, now()],
-        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        |r| Ok(PendingLogin { account: r.get(0)?, challenge: r.get(1)?, device: r.get(2)?, ip: r.get(3)?, expires: r.get(4)? }),
     )
     .optional()
     .map_err(db_err)?
     .ok_or((StatusCode::NOT_FOUND, "this sign-in is finished or took too long: sign in again"))
 }
 
-async fn approval(State(db): State<Db>, Path(challenge): Path<String>) -> R<Json<Approval>> {
+/// What the approval page shows: who, on which device, from where and when. The
+/// page's own address is added when it's another network, as a phished owner's would be.
+async fn approval(
+    State(db): State<Db>,
+    axum::Extension(cfg): axum::Extension<Config>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    h: HeaderMap,
+    Path(challenge): Path<String>,
+) -> R<Json<Approval>> {
     let db = lock(&db);
-    let (account, _, device) = pending_by_challenge(&db, &challenge)?;
-    let username = db.query_row("SELECT username FROM accounts WHERE id = ?", [&account], |r| r.get(0)).map_err(db_err)?;
-    Ok(Json(Approval { username, device, keys: key_creds(&db, &account)? }))
+    let p = pending_by_challenge(&db, &challenge)?;
+    let username = db.query_row("SELECT username FROM accounts WHERE id = ?", [&p.account], |r| r.get(0)).map_err(db_err)?;
+    let page = peer_ip(&cfg, &h, peer.ip());
+    let yours = (p.ip.parse().ok().map(net) != Some(net(page))).then(|| page.to_string());
+    let keys = key_creds(&db, &p.account)?;
+    Ok(Json(Approval { username, device: p.device, keys, ip: p.ip, started: p.expires - PENDING_TTL, yours }))
 }
 
 /// The approval page hands over the key's answer; the app then finishes the login.
 async fn approve(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Config>, h: HeaderMap, Path(challenge): Path<String>, Json(a): Json<Assertion>) -> R<StatusCode> {
     let hosts = own_hosts(&cfg, &h)?;
     let db = lock(&db);
-    let (account, c, _) = pending_by_challenge(&db, &challenge)?;
-    check_key(&db, &account, &a, &c, &hosts)?;
-    db.execute("UPDATE pending_logins SET approved = 1 WHERE challenge = ?", [&c]).map_err(db_err)?;
+    let p = pending_by_challenge(&db, &challenge)?;
+    check_key(&db, &p.account, &a, &p.challenge, &hosts)?;
+    db.execute("UPDATE pending_logins SET approved = 1 WHERE challenge = ?", [&p.challenge]).map_err(db_err)?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -896,6 +950,7 @@ async fn change_signin_keys(
     let action: SigninKeyAction = serde_json::from_slice(&req.action.0).map_err(|_| (BAD, "malformed request"))?;
     let tx = db.transaction().map_err(db_err)?;
     let had = tx.query_row("SELECT COUNT(*) FROM signin_keys WHERE account_id = ?", [&c.id], |r| r.get::<_, i64>(0)).map_err(db_err)?;
+    key_let_in(&tx, &c)?;
     let mut trust = None;
     let new_codes = match action {
         SigninKeyAction::Add { name, rp_id: rp, registration, proof, trust: held } => {

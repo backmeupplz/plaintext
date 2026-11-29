@@ -483,7 +483,7 @@ fn leaving_a_vault() {
 }
 
 /// DESIGN "Signing in with a security key": the app opens the approval page,
-/// then finishes; the device isn't asked again.
+/// then finishes; only a recovery code spares the device the key next time.
 #[test]
 fn security_key_sign_in() {
     use plaintext_client::plaintext_core::api::{B64, SigninKeyAction};
@@ -511,10 +511,11 @@ fn security_key_sign_in() {
     assert_eq!(Http::new(&url).send("POST", &format!("/v1/login/approve/{c}"), None, Some(a)).unwrap().0, 204);
     assert_eq!(phone.finish_login(None).unwrap().account.username, "alice");
     assert!(phone.pending_key_page().is_none());
-    // Remembered: the next sign-in here needs no key.
-    phone.login(url.clone(), r.secret_key.clone(), "pw".into()).unwrap();
-    // Another device uses a recovery code.
+    // Not remembered: the page can be phished, so the next sign-in here needs the key again.
+    assert!(matches!(phone.login(url.clone(), r.secret_key.clone(), "pw".into()), Err(PlaintextError::KeyNeeded)));
+    // Another device uses a recovery code, and is remembered.
     let (tablet, _tdir) = app();
     assert!(matches!(tablet.login(url.clone(), r.secret_key.clone(), "pw".into()), Err(PlaintextError::KeyNeeded)));
     tablet.finish_login(Some(codes[0].clone())).unwrap();
+    tablet.login(url.clone(), r.secret_key.clone(), "pw".into()).unwrap();
 }

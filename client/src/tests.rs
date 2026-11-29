@@ -933,6 +933,41 @@ fn signup_and_login_rate_limits() {
     assert_eq!(post(&url, "/v1/signup", Some("198.51.100.200")), 429);
 }
 
+/// Behind a trusted proxy the approval page compares the sign-in's network with
+/// the page's own (from X-Forwarded-For), IPv6 per /64. And a session from before
+/// the account had keys can't change them.
+#[test]
+fn approval_page_behind_a_proxy() {
+    use plaintext_core::crypto::{rp_id, signin_key_add_challenge};
+    let (url, path) = server_with(plaintext_server::Config { setup_code: Some("first-run-code".into()), trust_proxy: true, ..Default::default() });
+    let (sk, alice) = join(Http::new(&url), "alice", "pw-a", Some("first-run-code"), "laptop");
+    let d = derive("pw-a", &sk);
+    let before = Session::login(Http::new(&url), &d, "old phone").unwrap();
+    let rp = rp_id(&Http::new(&url).host());
+    let mut key = plaintext_server::SoftKey::new();
+    let ts = now_ms();
+    let proof = key.assert(&rp, &signin_key_add_challenge(&d.account_id, ts), &url);
+    alice.change_signin_keys(&d, ts, &SigninKeyAction::Add { name: "blue".into(), rp_id: rp.clone(), registration: B64(key.register(&rp)), proof, trust: None }).unwrap();
+    assert_eq!(status(before.change_signin_keys(&d, now_ms(), &SigninKeyAction::Codes)), 403);
+    assert_eq!(alice.change_signin_keys(&d, now_ms(), &SigninKeyAction::Codes).unwrap().codes.len(), 10);
+
+    let SignIn::Key(p) = Session::sign_in(Http::new(&url), &d, "phone", None).unwrap() else { panic!("signed in without the key") };
+    let c = hex::encode(&p.needed.challenge.0);
+    let agent: ureq::Agent = ureq::Agent::config_builder().http_status_as_error(false).build().into();
+    let yours = |xff: &str| -> Option<String> {
+        let body = agent.get(format!("{url}/v1/login/approve/{c}")).header("x-forwarded-for", xff).call().unwrap().body_mut().read_to_vec().unwrap();
+        serde_json::from_slice::<Approval>(&body).unwrap().yours
+    };
+    assert_eq!(yours("127.0.0.1"), None);
+    assert_eq!(yours("203.0.113.7").as_deref(), Some("203.0.113.7"));
+    let db = plaintext_server::open_db(path.to_str().unwrap()).unwrap();
+    db.execute_batch("UPDATE pending_logins SET ip = '2001:db8::1'").unwrap();
+    assert_eq!(yours("2001:db8::ffff"), None, "the same /64");
+    assert_eq!(yours("2001:db8:0:1::1").as_deref(), Some("2001:db8:0:1::1"));
+    drop(db);
+    let _ = std::fs::remove_file(&path);
+}
+
 /// Small requests by default; larger ones only with a valid session, checked
 /// before the server reads the body.
 #[test]
@@ -2765,18 +2800,31 @@ fn security_key_for_sign_in() {
     let (code, body) = t.send("GET", &format!("/v1/login/approve/{c}"), None, None).unwrap();
     let approval: Approval = serde_json::from_slice(&body).unwrap();
     assert_eq!((code, approval.username.as_str(), approval.device.as_str()), (200, "alice", "extension"));
+    // It shows where and when the sign-in started, and the page's own address only from another network.
+    assert_eq!((approval.ip.as_str(), approval.yours), ("127.0.0.1", None));
+    assert!(approval.started.abs_diff(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs()) < 60);
+    let db = plaintext_server::open_db(path.to_str().unwrap()).unwrap();
+    db.execute_batch("UPDATE pending_logins SET ip = '203.0.113.7'").unwrap();
+    let approval: Approval = serde_json::from_slice(&t.send("GET", &format!("/v1/login/approve/{c}"), None, None).unwrap().1).unwrap();
+    assert_eq!((approval.ip.as_str(), approval.yours.as_deref()), ("203.0.113.7", Some("127.0.0.1")));
+    drop(db);
     let a = serde_json::to_vec(&key.assert(&rp, &p.needed.challenge.0, &url)).unwrap();
     assert_eq!(t.send("POST", &format!("/v1/login/approve/{c}"), None, Some(a.clone())).unwrap().0, 204);
     assert_eq!(t.send("POST", &format!("/v1/login/approve/{c}"), None, Some(a)).unwrap().0, 404, "approved once");
     assert!(p.page().ends_with(&c));
     // Picked up again elsewhere (the extension's background may have been stopped meanwhile).
     let mut p = Pending::restore(Http::new(&url), &p.state()).unwrap();
-    p.finish(None, None).unwrap();
+    let (approved, trust_none) = p.finish(None, None).unwrap();
+    // The page can be phished: its approval earns no trust, and no say over the keys.
+    assert_eq!(trust_none, "");
+    for action in [SigninKeyAction::Codes, SigninKeyAction::Remove { id: B64(key.id.clone()) }] {
+        assert_eq!(status(approved.change_signin_keys(&d, now_ms(), &action)), 403);
+    }
 
     // A recovery code works once.
     let mut p = pending("borrowed", None);
     assert_eq!(status(p.finish(None, Some("00000-00000-00000-00000"))), 401);
-    p.finish(None, Some(&codes[0].to_uppercase().replace('-', " "))).unwrap();
+    assert!(!p.finish(None, Some(&codes[0].to_uppercase().replace('-', " "))).unwrap().1.is_empty(), "a recovery code earns trust");
     assert_eq!(status(pending("borrowed", None).finish(None, Some(&codes[0]))), 401);
     assert_eq!(alice.signin_keys().unwrap().codes_left, 9);
     let fresh = alice.change_signin_keys(&d, now_ms(), &SigninKeyAction::Codes).unwrap().codes;
