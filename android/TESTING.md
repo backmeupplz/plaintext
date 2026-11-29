@@ -33,6 +33,7 @@ The emulator reaches it at `http://10.0.2.2:7982`, and the CLI on the Mac at `ht
 - **Unlock:** one fingerprint opens every account. "Use password" is the fallback. Enrolling a new fingerprint asks for the password once. The app locks when the screen turns off, after the idle time set in Settings → Security, and right away if Auto-lock is set to Immediately.
 - **Items:** search, favorites, the vault picker and swipe actions. On an item: reveal, copy (the copy is marked sensitive and cleared after the set time, and on lock), large type, the one-time code countdown and attachments. Add and edit every kind, with the generator.
 - **Sharing:** share a vault, verify someone by comparing fingerprints or scanning their code, send an item to someone's inbox, or create a share link.
+- **Leaving a vault:** Leave vault at the bottom of a vault's screen (not on the default vault). When a sync names a vault that counts against your storage (someone made you an owner and left, with `PLAINTEXT_QUOTA_MB` set on the server), the banner and Settings → Vaults and sharing offer Leave…. The confirmation warns as the CLI does.
 - **Inbox, Agents, Watchtower, Import** (1PUX, Bitwarden JSON, CSV), plus several accounts on one or more servers.
 
 AutoFill and passkeys aren't in this version.

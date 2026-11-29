@@ -58,6 +58,7 @@ fun Root() {
             else -> Main()
         }
         Banner()
+        LeaveDialog()
         ToastBar()
     }
 }
@@ -126,6 +127,7 @@ private fun Banner() {
         ) {
             Icon(Icons.Rounded.ErrorOutline, null, tint = P.danger)
             Text(text ?: "", color = P.fg, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).padding(vertical = 12.dp))
+            model.bannerLeave?.takeIf { it.text == text }?.let { l -> TextButton(onClick = { model.askLeave(l.account, l.vault) }) { Text("Leave…", color = P.accent) } }
             model.bannerUnsent?.takeIf { it.text == text }?.let { u -> TextButton(onClick = { model.review(u) }) { Text("Review…", color = P.accent) } }
             IconButton(onClick = { model.banner = null }) { Icon(Icons.Rounded.Close, "Dismiss", tint = P.muted) }
         }
@@ -139,6 +141,31 @@ private fun Banner() {
             dismissButton = { TextButton(onClick = { model.reviewing = null }) { Text("Cancel") } },
         )
     }
+}
+
+/** Confirm leaving a vault, warning as the CLI does. */
+@Composable
+private fun LeaveDialog() {
+    val model = LocalContext.current.model
+    val r = model.leaving ?: return
+    val c = r.check
+    AlertDialog(
+        onDismissRequest = { model.leaving = null },
+        title = { Text("Leave ${c.name ?: "this vault"}?") },
+        text = { Text(leaveWarning(r)) },
+        confirmButton = { TextButton(onClick = { model.leave(r) }) { Text("Leave vault", color = P.danger) } },
+        dismissButton = { TextButton(onClick = { model.leaving = null }) { Text("Cancel") } },
+    )
+}
+
+private fun leaveWarning(r: LeaveRequest): String {
+    val c = r.check
+    // A vault this device can't open has no name here: say which one by its id.
+    var s = if (c.name == null) "Vault ${r.vault}. " else ""
+    s += "This takes you and your agents out of the vault. If nobody else uses it, it's deleted with everything in it."
+    if (c.onlyOwner) s += " You're its only owner: the others keep it, but nobody can add people to it or replace its key any more."
+    if (c.unsent) s += " Changes to it that haven't reached the server yet are lost."
+    return s
 }
 
 private fun unsentSummary(c: UnsentChanges): String {

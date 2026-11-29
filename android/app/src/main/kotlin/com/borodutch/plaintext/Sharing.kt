@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Verified
@@ -101,6 +102,19 @@ fun VaultsScreen() {
                             Text("${v.itemCount} ${if (v.itemCount == 1u) "item" else "items"} · ${roleName(v.role)}", color = P.muted, style = MaterialTheme.typography.bodySmall)
                         }
                         if (v.members.size > 1) Avatars(v.members)
+                    }
+                }
+                // Vaults the last sync couldn't update or that count against this account's storage.
+                a.problems.zip(a.problemVaults).forEach { (p, vault) ->
+                    if (vault != null) item {
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = 16.dp, end = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Icon(Icons.Rounded.ErrorOutline, null, tint = P.warn)
+                            Text(model.problemText(p), color = P.fg, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).padding(vertical = 8.dp))
+                            TextButton(onClick = { model.askLeave(a.id, vault) }) { Text("Leave…") }
+                        }
                     }
                 }
                 item {
@@ -185,6 +199,8 @@ fun VaultScreen(account: String, id: String) {
                     }
                 }
             }
+            // Not the default vault: new items go there.
+            if (!v.isDefault) TextButton(onClick = { model.askLeave(account, id) }) { Text("Leave vault", color = P.danger) }
         }
     }
     if (sharing) ShareVaultSheet(account, id) { sharing = false }

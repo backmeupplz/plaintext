@@ -24,6 +24,7 @@ import uniffi.plaintext_ffi.AccountInfo
 import uniffi.plaintext_ffi.InboxEntry
 import uniffi.plaintext_ffi.ItemData
 import uniffi.plaintext_ffi.ItemSummary
+import uniffi.plaintext_ffi.LeaveCheck
 import uniffi.plaintext_ffi.LoginResult
 import uniffi.plaintext_ffi.PlaintextApp
 import uniffi.plaintext_ffi.PlaintextException
@@ -83,8 +84,11 @@ sealed interface Route {
     data class People(val account: String) : Route
 }
 
-/** The vault whose unsent changes the banner's problem ([text]) offers to drop. */
+/** The vault the banner's problem ([text]) names: to leave, or whose unsent changes it offers to drop. */
 data class Unsent(val text: String, val account: String, val vault: String)
+
+/** A vault to leave, once the person confirms. */
+data class LeaveRequest(val account: String, val vault: String, val check: LeaveCheck)
 
 /** Changes to drop, once the person confirms; [warning] is the vault's sync warning when they were asked for. */
 data class UnsentRequest(val account: String, val vault: String, val changes: UnsentChanges, val warning: String)
@@ -127,9 +131,11 @@ class Model(val context: Context) {
     var toast by mutableStateOf<Toast?>(null)
     var banner by mutableStateOf<String?>(null)
     var bannerUnsent by mutableStateOf<Unsent?>(null)
+    var bannerLeave by mutableStateOf<Unsent?>(null)
     /** How many sync problems the banner has shown ([showProblems]). */
     private var problemTurn = 0
     var reviewing by mutableStateOf<UnsentRequest?>(null)
+    var leaving by mutableStateOf<LeaveRequest?>(null)
     var syncing by mutableStateOf(false)
     /** Bumped on every reload, so screens reading Rust directly (item detail) re-read too. */
     var version by mutableStateOf(0)
@@ -398,8 +404,10 @@ class Model(val context: Context) {
         if (locked && accounts.isEmpty() && opening == 0 && !owner) return
         epoch++
         reviewing = null
-        if (banner == bannerUnsent?.text) banner = null
+        leaving = null
+        if (banner == bannerUnsent?.text || banner == bannerLeave?.text) banner = null
         bannerUnsent = null
+        bannerLeave = null
         idleJob?.cancel()
         abandonSetup()
         // Without a stored session the next unlock signs in again, so end these.
@@ -504,18 +512,83 @@ class Model(val context: Context) {
         }
     }
 
-    /** What the sync couldn't do; the client's text can end with a CLI hint, and the app has its own Verify screen. */
+    /** What the sync couldn't do (vaults that didn't verify, a damaged copy, a vault to leave). */
     private fun showProblems() {
-        // Sent after all (made a writer again) or dropped elsewhere: its banner goes.
-        bannerUnsent?.let { u -> if (u.text == banner && accounts.none { it.id == u.account && u.vault in it.problemUnsent }) banner = null }
-        val all = accounts.flatMap { a -> a.problems.zip(a.problemUnsent) { p, v -> Triple(a.id, p, v) } }
+        dropStaleBanner()
+        val all = accounts.flatMap { a -> a.problems.indices.map { i -> Triple(a.id, a.problems[i], a.problemVaults[i] to a.problemUnsent[i]) } }
         // The banner shows one at a time, each in turn: the same one every time would
         // hide the rest (a vault that didn't verify, or another's Review).
         if (all.isEmpty()) return
-        val (account, p, vault) = all[problemTurn++ % all.size]
-        val text = p.substringBefore(" (plaintext ").replaceFirstChar { it.uppercase() }
+        val (account, p, vaults) = all[problemTurn++ % all.size]
+        val text = problemText(p)
         banner = text
-        bannerUnsent = vault?.let { Unsent(text, account, it) }
+        bannerLeave = vaults.first?.let { Unsent(text, account, it) }
+        bannerUnsent = vaults.second?.let { Unsent(text, account, it) }
+    }
+
+    /** A banner whose Review or Leave no longer applies goes. */
+    private fun dropStaleBanner() {
+        // Sent after all (made a writer again) or dropped elsewhere.
+        bannerUnsent?.let { u -> if (u.text == banner && accounts.none { it.id == u.account && u.vault in it.problemUnsent }) banner = null }
+        // Left (here or elsewhere), or no longer a problem.
+        bannerLeave?.let { l -> if (l.text == banner && accounts.none { it.id == l.account && l.vault in it.problemVaults }) banner = null }
+    }
+
+    /** The client's text can end with a CLI hint; the app has its own Verify screen and Leave action. */
+    fun problemText(p: String) = p.substringBefore(" (plaintext ").replaceFirstChar { it.uppercase() }
+
+    /** Ask the server what leaving would do, to confirm (see [leave]). */
+    fun askLeave(account: String, vault: String) {
+        val e = epoch
+        scope.launch {
+            try {
+                val check = call { it.leaveCheck(account, vault) }
+                // Left meanwhile (a second tap, or a sync since): nothing to ask.
+                val here = vault(account, vault) != null || account(account)?.problemVaults?.contains(vault) == true
+                if (epoch == e && here) leaving = LeaveRequest(account, vault, check)
+            } catch (x: Exception) {
+                if (epoch == e) show(x)
+            }
+        }
+    }
+
+    /** Stop using a vault, with your agents. It's deleted if nobody else uses it. */
+    fun leave(r: LeaveRequest) {
+        // A second tap before the dialog closes.
+        if (leaving != r) return
+        leaving = null
+        // A problem about the vault shown on the banner goes with it (the client drops them all).
+        val shown = banner
+        fun isProblem(b: String?) = account(r.account)?.problems?.any { problemText(it) == b } == true
+        // (Or the banner offered this leave, though a sync since cleared its problem.)
+        val wasProblem = isProblem(shown) || bannerLeave.let { it != null && it.text == shown && it.account == r.account && it.vault == r.vault }
+        val e = epoch
+        scope.launch {
+            try {
+                call { it.leaveVault(r.account, r.vault) }
+                // Locked meanwhile: nothing shows over the lock screen.
+                if (epoch != e) return@launch
+                reloadAfterLeave(r)
+                if (wasProblem && banner == shown && !isProblem(shown)) banner = null
+                // (A sync during the leave may have shown its problem anew.)
+                dropStaleBanner()
+                if (banner == null) showProblems()
+                flash("Left ${r.check.name ?: "the vault"}")
+            } catch (x: Exception) {
+                if (epoch != e) return@launch
+                // The server may have taken the leave before a local save failed.
+                reloadAfterLeave(r)
+                show(x)
+            }
+        }
+    }
+
+    /** Re-read, and off the vault's screen and filter if it's gone. */
+    private fun reloadAfterLeave(r: LeaveRequest) {
+        reload()
+        if (vault(r.account, r.vault) != null) return
+        stack.removeAll { it == Route.Vault(r.account, r.vault) }
+        if (filter == Filter.Vault(r.account, r.vault)) { filter = Filter.All; reload() }
     }
 
     /** Show what dropping a vault's unsent changes would lose (see [discard]). */
@@ -539,6 +612,8 @@ class Model(val context: Context) {
         accounts.firstOrNull { it.id == account }?.let { a -> a.problems.zip(a.problemUnsent).firstOrNull { it.second == vault }?.first }
 
     fun discard(r: UnsentRequest) {
+        // A second tap before the dialog closes.
+        if (reviewing != r) return
         reviewing = null
         // Its banner goes at once, so it can't be confirmed twice.
         if (bannerUnsent.let { it != null && it.account == r.account && it.vault == r.vault && it.text == banner }) banner = null
