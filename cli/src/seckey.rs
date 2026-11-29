@@ -247,7 +247,7 @@ pub fn sign_in(cfg: &Config, d: &Derived, device: &str, auth: &mut dyn Authentic
     let creds: Vec<Vec<u8>> = p.needed.keys.iter().filter(|k| k.rp_id == rp).map(|k| k.id.0.clone()).collect();
     eprintln!("{} needs a security key to sign in on this computer. Touch it.", cfg.name());
     let cd = client_data("webauthn.get", &p.needed.challenge.0, &origin(cfg));
-    let answer = match creds.is_empty() {
+    let touch = |auth: &mut dyn Authenticator| match creds.is_empty() {
         true => Err(format!("none of this account's security keys was added for {rp}").into()),
         false => auth.assert(&rp, &creds, &cd),
     };
@@ -256,43 +256,52 @@ pub fn sign_in(cfg: &Config, d: &Derived, device: &str, auth: &mut dyn Authentic
         Err(Error::Network(_)) if p.signed_in() => p.finish(None, None),
         r => r,
     };
-    // The server refusing the key's answer (its counter went back, say) leaves the same ways in as the key failing.
-    let tried = answer.map_err(|e| e.to_string()).and_then(|(id, auth_data, signature)| {
-        let r = p.finish(Some(Assertion { id: B64(id), client_data: B64(cd), auth_data: B64(auth_data), signature: B64(signature) }), None);
-        match again(&mut p, r) {
-            Err(Error::Server(401, m)) if !m.contains("too long") && !p.signed_in() => Err(m),
-            r => Ok(r),
-        }
-    });
-    let done = match tried {
-        Ok(r) => r?,
-        Err(e) => {
-            eprintln!("plaintext: {}", crate::clean(&e));
-            // An account that refuses the approval page takes only a recovery code here.
-            let prompt = match p.needed.direct_only {
-                true => "This account doesn't take approvals on the page. Type a recovery code: ".to_string(),
-                false => format!("Approve the sign-in at {}{} with your security key and press Enter, or type a recovery code: ", cfg.server, p.page()),
-            };
-            let mut tries = 0;
-            loop {
-                let a = ask(&prompt)?;
-                let code = Some(a.trim()).filter(|c| !c.is_empty());
-                if code.is_none() && p.needed.direct_only {
-                    if tries == 4 {
-                        return Err("no recovery code given".into());
-                    }
-                    tries += 1;
+    // An account that refuses the approval page takes the key or a recovery code
+    // here: Enter tries the key again (it may just have been unplugged), so a
+    // one-time code isn't spent on that. Each has its own five tries. With no key
+    // added for this server, trying again can't help.
+    let retry = !creds.is_empty();
+    let prompt = match (p.needed.direct_only, retry) {
+        (true, true) => "This account doesn't take approvals on the page. Press Enter to try your security key again, or type a recovery code: ".to_string(),
+        (true, false) => "This account doesn't take approvals on the page. Type a recovery code: ".to_string(),
+        (false, _) => format!("Approve the sign-in at {}{} with your security key and press Enter, or type a recovery code: ", cfg.server, p.page()),
+    };
+    let (mut retries, mut tries) = (0, 0);
+    let done = 'key: loop {
+        let e = match touch(auth) {
+            // The server refusing the key's answer (its counter went back, say) leaves the same ways in as the key failing.
+            Ok((id, auth_data, signature)) => {
+                let r = p.finish(Some(Assertion { id: B64(id), client_data: B64(cd.clone()), auth_data: B64(auth_data), signature: B64(signature) }), None);
+                match again(&mut p, r) {
+                    Err(Error::Server(401, m)) if !m.contains("too long") && !p.signed_in() => m,
+                    r => break r?,
+                }
+            }
+            Err(e) => e.to_string(),
+        };
+        eprintln!("plaintext: {}", crate::clean(&e));
+        loop {
+            let a = ask(&prompt)?;
+            let code = Some(a.trim()).filter(|c| !c.is_empty());
+            if code.is_none() && p.needed.direct_only {
+                if retries == 4 {
+                    return Err("the security key didn't answer and no recovery code was given".into());
+                }
+                retries += 1;
+                if !retry {
                     eprintln!("plaintext: type one of your recovery codes");
                     continue;
                 }
-                let r = p.finish(None, code);
-                match again(&mut p, r) {
-                    Err(Error::Server(409 | 401 | 403, m)) if tries < 4 && !m.contains("too long") => {
-                        tries += 1;
-                        eprintln!("plaintext: {}", crate::clean(&m));
-                    }
-                    r => break r?,
+                eprintln!("Touch your security key.");
+                continue 'key;
+            }
+            let r = p.finish(None, code);
+            match again(&mut p, r) {
+                Err(Error::Server(409 | 401 | 403, m)) if tries < 4 && !m.contains("too long") => {
+                    tries += 1;
+                    eprintln!("plaintext: {}", crate::clean(&m));
                 }
+                r => break 'key r?,
             }
         }
     };
@@ -590,6 +599,8 @@ pub mod tests {
         pub no_probe: bool,
         /// Credentials for signing in, with the relying party each was made for.
         pub signin: Vec<(String, plaintext_server::SoftKey)>,
+        /// How many sign-in touches fail before it answers, as if unplugged.
+        pub unplugged: usize,
     }
 
     impl Authenticator for Soft {
@@ -649,6 +660,10 @@ pub mod tests {
         }
         fn assert(&mut self, rp: &str, creds: &[Vec<u8>], client_data: &[u8]) -> Res<(Vec<u8>, Vec<u8>, Vec<u8>)> {
             self.touches += 1;
+            if self.unplugged > 0 {
+                self.unplugged -= 1;
+                return Err("no security key found".into());
+            }
             let (_, k) = self.signin.iter_mut().find(|(r, k)| r == rp && creds.contains(&k.id)).ok_or("the security key plugged in isn't one this account signs in with")?;
             let a = k.sign(rp, client_data.to_vec());
             Ok((a.id.0, a.auth_data.0, a.signature.0))
@@ -821,10 +836,11 @@ pub mod tests {
         assert!(asked.take()[0].contains("/v1/login/key#"));
         // So does a key whose answer the server refuses: its counter went back.
         state::entry(&cfg, "trust").unwrap().delete().unwrap();
-        yubi.signin[0].1.count = 0;
+        let count = std::mem::take(&mut yubi.signin[0].1.count);
         sign_in(&cfg, &d, "test", &mut yubi, &mut code).unwrap();
         assert!(asked.take()[0].contains("/v1/login/key#"));
-        // With the page refused, only a recovery code is asked for, again when none is typed.
+        yubi.signin[0].1.count = count;
+        // With the page refused, only the key or a recovery code: Enter tries the key again.
         change_sign_in(&cfg, &first, SigninKeyAction::DirectOnly { on: true }, &mut ask).unwrap();
         state::entry(&cfg, "trust").unwrap().delete().unwrap();
         asked.take();
@@ -832,10 +848,46 @@ pub mod tests {
             asked.borrow_mut().push(m.into());
             Ok(Zeroizing::new(if asked.borrow().len() == 1 { String::new() } else { codes[1].clone() }))
         };
-        sign_in(&cfg, &d, "test", &mut Soft::default(), &mut later).unwrap();
+        let mut other = Soft::default();
+        sign_in(&cfg, &d, "test", &mut other, &mut later).unwrap();
         let prompts = asked.take();
-        assert_eq!(prompts.len(), 2);
-        assert!(prompts.iter().all(|p| p.contains("recovery code") && !p.contains("/v1/login/key#")), "{prompts:?}");
+        assert_eq!((prompts.len(), other.touches), (2, 2), "{prompts:?}");
+        assert!(prompts.iter().all(|p| p.contains("recovery code") && p.contains("Enter") && !p.contains("/v1/login/key#")), "{prompts:?}");
+        // Plugged back in, the key signs in on Enter and no code is spent.
+        state::entry(&cfg, "trust").unwrap().delete().unwrap();
+        let mut enter = |m: &str| -> Res<Zeroizing<String>> {
+            asked.borrow_mut().push(m.into());
+            Ok(Zeroizing::new(String::new()))
+        };
+        (yubi.touches, yubi.unplugged) = (0, 1);
+        sign_in(&cfg, &d, "test", &mut yubi, &mut enter).unwrap();
+        assert_eq!((asked.take().len(), yubi.touches), (1, 2));
+        assert!(state::entry(&cfg, "trust").unwrap().find().unwrap_or_default().is_some(), "a touch earns trust");
+        // Enter alone gives up after five tries in all, without a code.
+        state::entry(&cfg, "trust").unwrap().delete().unwrap();
+        let mut gone = Soft::default();
+        assert!(sign_in(&cfg, &d, "test", &mut gone, &mut enter).err().unwrap().to_string().contains("no recovery code"));
+        assert_eq!((asked.take().len(), gone.touches), (5, 5));
+        // A spent code is refused, and Enter still tries the key after it.
+        state::entry(&cfg, "trust").unwrap().delete().unwrap();
+        let mut spent = |m: &str| -> Res<Zeroizing<String>> {
+            asked.borrow_mut().push(m.into());
+            Ok(Zeroizing::new(if asked.borrow().len() == 1 { codes[1].clone() } else { String::new() }))
+        };
+        (yubi.touches, yubi.unplugged) = (0, 1);
+        sign_in(&cfg, &d, "test", &mut yubi, &mut spent).unwrap();
+        assert_eq!((asked.take().len(), yubi.touches), (2, 2));
+        // At an address none of the keys was added for, trying the key again can't help: only a code.
+        let there = Config { server: cfg.server.replace("127.0.0.1", "localhost"), ..cfg.clone() };
+        (yubi.touches, yubi.unplugged) = (0, 0);
+        let mut fresh = |m: &str| -> Res<Zeroizing<String>> {
+            asked.borrow_mut().push(m.into());
+            Ok(Zeroizing::new(if asked.borrow().len() == 1 { String::new() } else { codes[2].clone() }))
+        };
+        sign_in(&there, &d, "test", &mut yubi, &mut fresh).unwrap();
+        let prompts = asked.take();
+        assert_eq!((prompts.len(), yubi.touches), (2, 0), "{prompts:?}");
+        assert!(prompts.iter().all(|p| p.contains("recovery code") && !p.contains("Enter")), "{prompts:?}");
         // Removing the last key turns it off.
         let id = first.signin_keys().unwrap().keys[0].id.clone();
         change_sign_in(&cfg, &first, SigninKeyAction::Remove { id }, &mut ask).unwrap();
