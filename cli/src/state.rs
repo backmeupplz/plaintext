@@ -202,12 +202,35 @@ pub fn save_config(cfg: &Config) -> Res<()> {
 pub fn remove_account(cfg: &Config) -> Res<()> {
     let mut a = load_accounts()?;
     // The security keys' sessions end too, if this terminal has a session to do it with.
-    let ids: Option<Vec<String>> = crate::seckey::load(cfg).ok().map(|k| k.keys.into_iter().map(|k| k.session).collect());
+    // Its own (maybe one of them) is left for last, ended without keeping its trust.
+    let st = stored(cfg);
+    let own = st.as_ref().map(|st| session_id(&st.token));
+    let keyed: Option<Vec<String>> = crate::seckey::load(cfg).ok().map(|k| k.keys.into_iter().map(|k| k.session).collect());
+    let ids = keyed.map(|k| k.into_iter().filter(|id| Some(id) != own.as_ref()).collect::<Vec<_>>());
     if !ids.clone().map_or(Ok(false), |ids| end_sessions(cfg, ids))? {
         let ids = ids.map_or("their ids are unknown".into(), |ids| ids.join(", "));
         eprintln!("plaintext: the sessions of this computer's security keys ({ids}) couldn't be ended; they end on their own within 30 days, or end them from another device with `plaintext sessions --end ID`.");
     }
     crate::seckey::clear(cfg).map_err(|e| format!("couldn't delete this computer's security keys ({e})"))?;
+    // This computer's trust token (sparing it the sign-in key) is revoked by value, so a copy of it
+    // (deleted below) is no use: the session may not carry it (one from before the account's first key).
+    // Then the session ends, without keeping its trust as logging out would. Best effort, as `forget`'s.
+    let h = http(&cfg.server);
+    let send = |method: &str, path: &str, body: Option<Vec<u8>>| match (&st, &h) {
+        (Some(st), Ok(h)) => h.send(method, path, Some(&st.token), body).ok().map(|(code, _)| code),
+        _ => None,
+    };
+    if let Ok(t) = entry(cfg, "trust")?.get()
+        && send("POST", "/v1/account/trust/revoke", Some(serde_json::to_vec(&serde_json::json!({ "trust": t }))?)).is_none_or(|code| code >= 300)
+    {
+        eprintln!("plaintext: this computer's trust (sparing it the sign-in key) couldn't be revoked on the server. It lapses after 90 days without a sign-in; a password change revokes it now.");
+    }
+    if let Some(id) = &own
+        // A 401: it had ended already.
+        && !send("DELETE", &format!("/v1/sessions/{id}"), None).is_some_and(|code| code < 300 || code == 401)
+    {
+        eprintln!("plaintext: this terminal's session ({id}) may not have been ended. It ends on its own within 30 days, or end it from another device with `plaintext sessions --end {id}`.");
+    }
     forget(cfg, true)?;
     entry(cfg, "secret-key")?.delete()?;
     entry(cfg, "trust")?.delete()?;

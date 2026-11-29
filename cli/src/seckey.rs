@@ -256,13 +256,18 @@ pub fn sign_in(cfg: &Config, d: &Derived, device: &str, auth: &mut dyn Authentic
         Err(Error::Network(_)) if p.signed_in() => p.finish(None, None),
         r => r,
     };
-    let done = match answer {
-        Ok((id, auth_data, signature)) => {
-            let r = p.finish(Some(Assertion { id: B64(id), client_data: B64(cd), auth_data: B64(auth_data), signature: B64(signature) }), None);
-            again(&mut p, r)?
+    // The server refusing the key's answer (its counter went back, say) leaves the same ways in as the key failing.
+    let tried = answer.map_err(|e| e.to_string()).and_then(|(id, auth_data, signature)| {
+        let r = p.finish(Some(Assertion { id: B64(id), client_data: B64(cd), auth_data: B64(auth_data), signature: B64(signature) }), None);
+        match again(&mut p, r) {
+            Err(Error::Server(401, m)) if !m.contains("too long") && !p.signed_in() => Err(m),
+            r => Ok(r),
         }
+    });
+    let done = match tried {
+        Ok(r) => r?,
         Err(e) => {
-            eprintln!("plaintext: {}", crate::clean(&e.to_string()));
+            eprintln!("plaintext: {}", crate::clean(&e));
             // An account that refuses the approval page takes only a recovery code here.
             let prompt = match p.needed.direct_only {
                 true => "This account doesn't take approvals on the page. Type a recovery code: ".to_string(),
@@ -807,11 +812,17 @@ pub mod tests {
         asked.take();
         // Without the key, a recovery code (the prompt also offers the approval page).
         state::entry(&cfg, "trust").unwrap().delete().unwrap();
+        let left = std::cell::RefCell::new(codes.clone());
         let mut code = |m: &str| -> Res<Zeroizing<String>> {
             asked.borrow_mut().push(m.into());
-            Ok(Zeroizing::new(codes[0].clone()))
+            Ok(Zeroizing::new(left.borrow_mut().pop().unwrap()))
         };
         sign_in(&cfg, &d, "test", &mut Soft::default(), &mut code).unwrap();
+        assert!(asked.take()[0].contains("/v1/login/key#"));
+        // So does a key whose answer the server refuses: its counter went back.
+        state::entry(&cfg, "trust").unwrap().delete().unwrap();
+        yubi.signin[0].1.count = 0;
+        sign_in(&cfg, &d, "test", &mut yubi, &mut code).unwrap();
         assert!(asked.take()[0].contains("/v1/login/key#"));
         // With the page refused, only a recovery code is asked for, again when none is typed.
         change_sign_in(&cfg, &first, SigninKeyAction::DirectOnly { on: true }, &mut ask).unwrap();
@@ -844,8 +855,17 @@ pub mod tests {
             }
             std::fs::remove_dir_all(&p).unwrap();
         }
+        // Removing the account revokes this computer's trust, so the key is asked again here
+        // (DESIGN "Trusted devices"), even when the stored session doesn't carry it: one
+        // from before the account had a sign-in key (an unlock key's, say).
+        state::save_secret_key(&cfg, &sk).unwrap();
+        let older = Session::login(state::http(&cfg.server).unwrap(), &d, "test").unwrap();
+        add_for_sign_in(&cfg, &first, &mut yubi, "yubi", &mut ask).unwrap();
+        let trust = state::entry(&cfg, "trust").unwrap().get().unwrap();
+        state::remember(&cfg, &older, false).unwrap();
         state::remove_account(&cfg).unwrap();
         assert!(state::load_accounts().unwrap().accounts.is_empty());
+        assert!(matches!(Session::sign_in(state::http(&cfg.server).unwrap(), &d, "test", Some(&trust)).unwrap(), SignIn::Key(_)));
         let _ = std::fs::remove_dir_all(home);
         let _ = std::fs::remove_file(db);
     }

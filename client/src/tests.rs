@@ -957,13 +957,13 @@ fn approval_page_behind_a_proxy() {
     let before = Session::login(Http::new(&url), &d, "old phone").unwrap();
     let rp = rp_id(&Http::new(&url).host());
     let mut key = plaintext_server::SoftKey::new();
-    let ts = now_ms();
+    let ts = login_ms();
     let proof = key.assert(&rp, &signin_key_add_challenge(&d.account_id, ts), &url);
     alice.change_signin_keys(&d, ts, &SigninKeyAction::Add { name: "blue".into(), rp_id: rp.clone(), registration: B64(key.register(&rp)), proof, trust: None }).unwrap();
-    assert_eq!(status(before.change_signin_keys(&d, now_ms(), &SigninKeyAction::Codes)), 403);
-    assert_eq!(alice.change_signin_keys(&d, now_ms(), &SigninKeyAction::Codes).unwrap().codes.len(), 10);
+    assert_eq!(status(before.change_signin_keys(&d, login_ms(), &SigninKeyAction::Codes)), 403);
+    assert_eq!(alice.change_signin_keys(&d, login_ms(), &SigninKeyAction::Codes).unwrap().codes.len(), 10);
 
-    assert_eq!(status(before.change_signin_keys(&d, now_ms(), &SigninKeyAction::DirectOnly { on: true })), 403);
+    assert_eq!(status(before.change_signin_keys(&d, login_ms(), &SigninKeyAction::DirectOnly { on: true })), 403);
 
     // A sign-in started through the proxy, and the page opened through it.
     let agent: ureq::Agent = ureq::Agent::config_builder().http_status_as_error(false).build().into();
@@ -2773,17 +2773,20 @@ fn security_key_for_sign_in() {
     let host = Http::new(&url).host();
     let rp = rp_id(&host);
     let mut key = plaintext_server::SoftKey::new();
+    // A change must be signed later than the last one (even a refused one): `login_ms` keeps them apart.
     let add = |key: &mut plaintext_server::SoftKey, d: &Derived, name: &str| {
-        let ts = now_ms();
+        let ts = login_ms();
         let proof = key.assert(&rp, &signin_key_add_challenge(&d.account_id, ts), &url);
         alice.change_signin_keys(d, ts, &SigninKeyAction::Add { name: name.into(), rp_id: rp.clone(), registration: B64(key.register(&rp)), proof, trust: None })
     };
     // Only the password adds a key, and the proof must be by the key added.
     assert_eq!(status(add(&mut key, &derive("wrong", &sk), "blue")), 401);
-    let ts = now_ms();
+    let ts = login_ms();
     let other = plaintext_server::SoftKey::new().assert(&rp, &signin_key_add_challenge(&d.account_id, ts), &url);
     let bad = SigninKeyAction::Add { name: "blue".into(), rp_id: rp.clone(), registration: B64(key.register(&rp)), proof: other, trust: None };
     assert_eq!(status(alice.change_signin_keys(&d, ts, &bad)), 400);
+    // Refused, but its timestamp is spent all the same.
+    assert_eq!(status(alice.change_signin_keys(&d, ts, &bad)), 401);
     let added = add(&mut key, &d, "blue").unwrap();
     let codes = added.codes;
     assert_eq!(codes.len(), 10);
@@ -2884,8 +2887,11 @@ fn security_key_for_sign_in() {
     // The page can be phished: its approval earns no trust, and no say over the keys.
     assert_eq!(trust_none, "");
     for action in [SigninKeyAction::Codes, SigninKeyAction::Remove { id: B64(key.id.clone()) }, SigninKeyAction::DirectOnly { on: true }] {
-        assert_eq!(status(approved.change_signin_keys(&d, now_ms(), &action)), 403);
+        assert_eq!(status(approved.change_signin_keys(&d, login_ms(), &action)), 403);
     }
+    // Nor can its refused changes spend timestamps ahead of the owner's (the owner's next change
+    // below, stamped now, would get a 401).
+    assert_eq!(status(approved.change_signin_keys(&d, now_ms() + 100_000, &SigninKeyAction::Codes)), 403);
     // Nor over the password or the account, which it could otherwise take from the owner for good.
     assert_eq!(status(approved.change_password(&d, &sk, "stolen")), 403);
     assert_eq!(status(approved.delete_account(&d)), 403);
@@ -2896,7 +2902,11 @@ fn security_key_for_sign_in() {
     assert!(!p.finish(None, Some(&codes[0].to_uppercase().replace('-', " "))).unwrap().1.is_empty(), "a recovery code earns trust");
     assert_eq!(status(pending("borrowed", None).finish(None, Some(&codes[0]))), 401);
     assert_eq!(alice.signin_keys().unwrap().codes_left, 9);
-    let fresh = alice.change_signin_keys(&d, now_ms(), &SigninKeyAction::Codes).unwrap().codes;
+    std::thread::sleep(std::time::Duration::from_millis(2));
+    let ts = login_ms();
+    let fresh = alice.change_signin_keys(&d, ts, &SigninKeyAction::Codes).unwrap().codes;
+    // A captured change can't be replayed to replace the codes again.
+    assert_eq!(status(alice.change_signin_keys(&d, ts, &SigninKeyAction::Codes)), 401);
     assert_eq!(status(pending("borrowed", None).finish(None, Some(&codes[1]))), 401, "replaced");
     pending("borrowed", None).finish(None, Some(&fresh[0])).unwrap();
 
@@ -2917,7 +2927,7 @@ fn security_key_for_sign_in() {
     let held = with_key();
     signed_in(&held);
     let mut backup = plaintext_server::SoftKey::new();
-    let ts = now_ms();
+    let ts = login_ms();
     let proof = backup.assert(&rp, &signin_key_add_challenge(&d.account_id, ts), &url);
     let backup_add = SigninKeyAction::Add { name: "backup".into(), rp_id: rp.clone(), registration: B64(backup.register(&rp)), proof, trust: Some(held.clone()) };
     let newer = two.change_signin_keys(&d, ts, &backup_add).unwrap().trust.unwrap();
@@ -2926,16 +2936,22 @@ fn security_key_for_sign_in() {
     alice.end_session(&current(&four)).unwrap();
     assert!(needs_key(&newer), "revoked with a session that came with the old token");
     // Its other sessions' trust ended with it, so they have no say over the keys any more.
-    assert_eq!(status(one.change_signin_keys(&d, now_ms(), &SigninKeyAction::Codes)), 403);
-    assert!(alice.change_signin_keys(&d, now_ms(), &SigninKeyAction::Remove { id: B64(backup.id.clone()) }).unwrap().codes.is_empty());
+    assert_eq!(status(one.change_signin_keys(&d, login_ms(), &SigninKeyAction::Codes)), 403);
+    assert!(alice.change_signin_keys(&d, login_ms(), &SigninKeyAction::Remove { id: B64(backup.id.clone()) }).unwrap().codes.is_empty());
     let trust = with_key();
-    signed_in(&trust);
+    // Revoked by value (`plaintext account remove`): the device needs the key again, and the
+    // session that came with it has no say over the keys any more.
+    let mine = signed_in(&trust);
+    let body = serde_json::to_vec(&serde_json::json!({ "trust": trust })).unwrap();
+    assert_eq!(Http::new(&url).send("POST", "/v1/account/trust/revoke", Some(&mine.token), Some(body)).unwrap().0, 204);
+    assert!(needs_key(&trust), "revoked");
+    assert_eq!(status(mine.change_signin_keys(&d, login_ms(), &SigninKeyAction::Codes)), 403);
 
     // A new password: every device needs the key again.
     alice.change_password(&d, &sk, "pw-b").unwrap();
     let d = derive("pw-b", &sk);
     // Except the one that changed it: the key vouched for its trust, which it keeps.
-    alice.change_signin_keys(&d, now_ms(), &SigninKeyAction::DirectOnly { on: false }).unwrap();
+    alice.change_signin_keys(&d, login_ms(), &SigninKeyAction::DirectOnly { on: false }).unwrap();
     let SignIn::Key(mut p) = Session::sign_in(Http::new(&url), &d, "phone", Some(&trust)).unwrap() else { panic!("still trusted") };
     let (alice, _) = p.finish(Some(key.assert(&rp, &p.needed.challenge.0, &url)), None).unwrap();
 
@@ -2944,7 +2960,7 @@ fn security_key_for_sign_in() {
         SignIn::Key(p) => p,
         SignIn::Done(_) => panic!("signed in without the key"),
     };
-    alice.change_signin_keys(&d, now_ms(), &SigninKeyAction::DirectOnly { on: true }).unwrap();
+    alice.change_signin_keys(&d, login_ms(), &SigninKeyAction::DirectOnly { on: true }).unwrap();
     assert!(alice.signin_keys().unwrap().direct_only);
     let mut p = pending("tablet", None);
     let c = hex::encode(&p.needed.challenge.0);
@@ -2953,12 +2969,12 @@ fn security_key_for_sign_in() {
     assert_eq!(t.send("POST", &format!("/v1/login/approve/{c}"), None, Some(a)).unwrap().0, 403);
     assert_eq!(status(p.finish(None, None)), 403);
     // Turned on while a sign-in was already approved there: still refused.
-    alice.change_signin_keys(&d, now_ms(), &SigninKeyAction::DirectOnly { on: false }).unwrap();
+    alice.change_signin_keys(&d, login_ms(), &SigninKeyAction::DirectOnly { on: false }).unwrap();
     let mut p = pending("tablet", None);
     let c = hex::encode(&p.needed.challenge.0);
     let a = serde_json::to_vec(&key.assert(&rp, &p.needed.challenge.0, &url)).unwrap();
     assert_eq!(t.send("POST", &format!("/v1/login/approve/{c}"), None, Some(a)).unwrap().0, 204);
-    alice.change_signin_keys(&d, now_ms(), &SigninKeyAction::DirectOnly { on: true }).unwrap();
+    alice.change_signin_keys(&d, login_ms(), &SigninKeyAction::DirectOnly { on: true }).unwrap();
     assert_eq!(status(p.finish(None, None)), 403);
     // The key asked directly, or a recovery code, still signs in.
     let mut p = pending("tablet", None);
@@ -2966,34 +2982,54 @@ fn security_key_for_sign_in() {
     pending("tablet", None).finish(None, Some(&fresh[1])).unwrap();
     // A session approved on the page (before) can't turn it off.
     let SignIn::Key(mut p) = Session::sign_in(Http::new(&url), &d, "phone", None).unwrap() else { panic!("trusted") };
-    alice.change_signin_keys(&d, now_ms(), &SigninKeyAction::DirectOnly { on: false }).unwrap();
+    alice.change_signin_keys(&d, login_ms(), &SigninKeyAction::DirectOnly { on: false }).unwrap();
     let c = hex::encode(&p.needed.challenge.0);
     let a = serde_json::to_vec(&key.assert(&rp, &p.needed.challenge.0, &url)).unwrap();
     assert_eq!(t.send("POST", &format!("/v1/login/approve/{c}"), None, Some(a)).unwrap().0, 204);
     let (approved, _) = p.finish(None, None).unwrap();
-    assert_eq!(status(approved.change_signin_keys(&d, now_ms(), &SigninKeyAction::DirectOnly { on: false })), 403);
+    assert_eq!(status(approved.change_signin_keys(&d, login_ms(), &SigninKeyAction::DirectOnly { on: false })), 403);
     // Turning it on ends that session; the recovery codes stay.
     let codes_left = alice.signin_keys().unwrap().codes_left;
-    alice.change_signin_keys(&d, now_ms(), &SigninKeyAction::DirectOnly { on: true }).unwrap();
+    alice.change_signin_keys(&d, login_ms(), &SigninKeyAction::DirectOnly { on: true }).unwrap();
     assert_eq!(status(approved.signin_keys()), 401);
     assert_eq!((alice.signin_keys().unwrap().direct_only, alice.signin_keys().unwrap().codes_left), (true, codes_left));
 
     // Removing the last key turns it off.
     let mut p = pending("tablet", None);
     let (tablet, _) = p.finish(Some(key.assert(&rp, &p.needed.challenge.0, &url)), None).unwrap();
-    assert_eq!(status(alice.change_signin_keys(&d, now_ms(), &SigninKeyAction::Remove { id: B64(vec![1]) })), 404);
-    assert!(alice.change_signin_keys(&d, now_ms(), &SigninKeyAction::Remove { id: B64(key.id.clone()) }).unwrap().codes.is_empty());
+    assert_eq!(status(alice.change_signin_keys(&d, login_ms(), &SigninKeyAction::Remove { id: B64(vec![1]) })), 404);
+    assert!(alice.change_signin_keys(&d, login_ms(), &SigninKeyAction::Remove { id: B64(key.id.clone()) }).unwrap().codes.is_empty());
     assert!(matches!(Session::sign_in(Http::new(&url), &d, "phone", None).unwrap(), SignIn::Done(_)));
     assert_eq!(alice.signin_keys().unwrap().codes_left, 0);
     assert!(!alice.signin_keys().unwrap().direct_only, "and the setting with it");
-    assert_eq!(status(alice.change_signin_keys(&d, now_ms(), &SigninKeyAction::DirectOnly { on: true })), 409);
+    assert_eq!(status(alice.change_signin_keys(&d, login_ms(), &SigninKeyAction::DirectOnly { on: true })), 409);
     // A session the old keys let in counts for nothing under new ones: its trust ended with them.
     let first = add(&mut plaintext_server::SoftKey::new(), &d, "green").unwrap();
     assert_eq!(first.codes.len(), 10);
-    assert_eq!(status(tablet.change_signin_keys(&d, now_ms(), &SigninKeyAction::Codes)), 403);
+    assert_eq!(status(tablet.change_signin_keys(&d, login_ms(), &SigninKeyAction::Codes)), 403);
     assert_eq!(status(tablet.change_password(&d, &sk, "pw-c")), 403);
     let SignIn::Done(laptop) = Session::sign_in(Http::new(&url), &d, "laptop", first.trust.as_deref()).unwrap() else { panic!("not trusted") };
-    laptop.change_signin_keys(&d, now_ms(), &SigninKeyAction::DirectOnly { on: true }).unwrap();
+    laptop.change_signin_keys(&d, login_ms(), &SigninKeyAction::DirectOnly { on: true }).unwrap();
     assert_eq!(status(tablet.signin_keys()), 401, "and turning direct-only on ends it");
+    let _ = std::fs::remove_file(&path);
+}
+
+/// On an open server, asking whether the approval page has approved a sign-in
+/// yet (409) isn't a failed login, so waiting for it never runs into the limit.
+#[test]
+fn waiting_for_the_approval_page_isnt_rate_limited() {
+    use plaintext_core::crypto::{rp_id, signin_key_add_challenge};
+    let (url, path) = server_with(plaintext_server::Config { open_signup: true, ..Default::default() });
+    let (sk, alice) = join(Http::new(&url), "alice", "pw-a", None, "laptop");
+    let d = derive("pw-a", &sk);
+    let rp = rp_id(&Http::new(&url).host());
+    let mut key = plaintext_server::SoftKey::new();
+    let ts = login_ms();
+    let proof = key.assert(&rp, &signin_key_add_challenge(&d.account_id, ts), &url);
+    alice.change_signin_keys(&d, ts, &SigninKeyAction::Add { name: "blue".into(), rp_id: rp.clone(), registration: B64(key.register(&rp)), proof, trust: None }).unwrap();
+    let SignIn::Key(mut p) = Session::sign_in(Http::new(&url), &d, "phone", None).unwrap() else { panic!("signed in without the key") };
+    assert!((0..35).all(|_| status(p.finish(None, None)) == 409));
+    let a = key.assert(&rp, &p.needed.challenge.0, &url);
+    p.finish(Some(a), None).unwrap();
     let _ = std::fs::remove_file(&path);
 }

@@ -82,6 +82,7 @@ function locked(accounts) {
 
 /** Accounts waiting for their security key, one at a time. */
 function keyPanel(waits) {
+  say('')
   const next = async (r) => {
     const rest = (await ask('awaitingKey').catch(() => [])).filter((w) => waits.some((x) => x.key === w.key))
     return rest.length ? keyPanel(rest) : landing(r?.problems ?? [])

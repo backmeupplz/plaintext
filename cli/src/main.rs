@@ -1027,7 +1027,7 @@ fn signin_key_cmd(k: SigninKeyCmd) -> Res<()> {
         SigninKeyCmd::Add { name } => {
             let codes = seckey::add_for_sign_in(&cfg, &s, &mut seckey::Hid::default(), &name, ask)?;
             say!("Added {name}. Signing in to {} on a new device now needs a security key as well as your password and Secret Key.", cfg.name());
-            say!("A device that asks the key itself asks once; after that it's remembered until your password changes. One approved on the page is asked every time.");
+            say!("A device that asks the key itself asks once; after that it's remembered until your password is changed on another device, you sign that device out from another one while it's signed in (`plaintext sessions --end ID`), or it goes 90 days without signing in. One approved on the page is asked every time.");
             if !codes.is_empty() {
                 show_codes(&codes);
             }
@@ -1053,6 +1053,8 @@ fn signin_key_cmd(k: SigninKeyCmd) -> Res<()> {
             let key = keys.iter().find(|k| k.name == name).ok_or_else(|| format!("no security key named {name}; plaintext signin-key ls lists them"))?;
             seckey::change_sign_in(&cfg, &s, SigninKeyAction::Remove { id: key.id.clone() }, ask)?;
             if keys.len() == 1 {
+                // The server forgot every trusted device with it.
+                let _ = state::entry(&cfg, "trust").and_then(|e| e.delete());
                 say!("Removed {name}. Signing in needs no security key any more, and the recovery codes are gone.");
             } else {
                 say!("Removed {name}.");
@@ -1106,6 +1108,7 @@ fn account_cmd(a: AccountCmd) -> Res<()> {
             s.delete_account(&plaintext_client::plaintext_core::crypto::derive(&pw, &sk))?;
             let _ = std::fs::remove_dir_all(state::snapshot_dir(&s));
             let _ = seckey::clear(&cfg); // remove_account retries and reports it; the server ended their sessions with the account
+            let _ = state::entry(&cfg, "trust").and_then(|e| e.delete()); // gone with the account: nothing to revoke
             state::remove_account(&cfg).map_err(|e| format!("deleted {} on the server, but couldn't forget it on this computer ({e}); run `plaintext account remove {}`", cfg.name(), cfg.name()))?;
             println!("Deleted {} and forgot it on this computer.", cfg.name());
         }

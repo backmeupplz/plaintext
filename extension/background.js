@@ -129,6 +129,8 @@ async function lock() {
   for (const acct of open.values()) acct.free()
   open.clear()
   const all = await chrome.storage.session.get(null)
+  // Sign-ins the server finished hold sessions and trust: end them, not just forget them.
+  for (const k of Object.keys(all)) if (k.startsWith('signin:')) await dropSignIn(k)
   await chrome.storage.session.clear()
   chrome.alarms.clear('autolock')
   // The save offers went with storage.session; so do their badges.
@@ -312,7 +314,13 @@ async function fromPage(msg) {
     case 'remove': {
       const all = await accounts()
       const a = all.find((x) => x.key === msg.key)
-      if (a) await signOut(a)
+      if (a) {
+        // Ending its session, not just logging out, revokes the trust that spares this browser the key.
+        const state = await session(`session:${a.key}`)
+        if (state) await endSession(a.server, JSON.parse(state).token)
+        await forget(a.key)
+      }
+      await dropSignIn(`signin:${msg.key}`)
       await chrome.storage.local.remove(`local:${msg.key}`)
       await chrome.storage.local.set({ accounts: all.filter((x) => x.key !== msg.key) })
       // Its save offers have nowhere to go now.
@@ -481,6 +489,8 @@ async function addAccount(acct, base, sealed, trust) {
 async function awaitKey(key, server, pending, extra = {}) {
   const page = pending.page()
   const request = JSON.parse(pending.request())
+  // One the server already finished (opening the account failed) holds a session: end it first.
+  await dropSignIn(`signin:${key}`)
   await chrome.storage.session.set({ [`signin:${key}`]: { server, state: pending.state(), page, request, at: Date.now(), ...extra } })
   pending.free()
   // It holds the Account Unlock Key: gone once the server has forgotten it too.
@@ -494,10 +504,29 @@ async function awaitingKey() {
   const out = []
   for (const [k, v] of Object.entries(all)) {
     if (!k.startsWith('signin:')) continue
-    if (Date.now() - v.at > SIGNIN_FOR_MS) await chrome.storage.session.remove(k)
+    if (Date.now() - v.at > SIGNIN_FOR_MS) await dropSignIn(k)
     else out.push({ key: k.slice(7), page: v.page, request: v.request, server: v.server })
   }
   return out
+}
+
+const REMOVED = 'That account was removed from this browser meanwhile.'
+
+/** Forget a sign-in waiting for its key, ending its session if the server finished
+ *  it already and only opening the account failed. */
+async function dropSignIn(k) {
+  const p = (await chrome.storage.session.get(k))[k]
+  await chrome.storage.session.remove(k)
+  const done = p && JSON.parse(p.state).done
+  if (done) await endSession(p.server, done[0])
+}
+
+/** End a session with its own token. Unlike logging out, this revokes the trust it came with. */
+async function endSession(server, token) {
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token)))
+  const id = Array.from(hash.slice(0, 8), (b) => b.toString(16).padStart(2, '0')).join('')
+  // Not waited for, as logging out isn't: an unreachable server mustn't hold anything up.
+  send('DELETE', `${server}/v1/sessions/${id}`, token).catch(() => {})
 }
 
 /** Finish with the key's answer (`assertion`), a recovery code, or neither once
@@ -507,8 +536,13 @@ async function finishKey({ key, recovery, assertion }) {
   const k = `signin:${key}`
   const p = (await chrome.storage.session.get(k))[k]
   if (!p || Date.now() - p.at > SIGNIN_FOR_MS) {
-    await chrome.storage.session.remove(k)
+    await dropSignIn(k)
     throw fail('expired', 'This sign-in took too long. Unlock again to start over.')
+  }
+  // Checked first, so a sign-in for an account removed meanwhile makes no session or trust.
+  if (!p.add && !(await accounts()).some((x) => x.key === key)) {
+    await dropSignIn(k)
+    throw fail('refused', REMOVED)
   }
   const pending = PendingSignIn.restore(send, p.server, p.state)
   let acct, trust
@@ -527,7 +561,12 @@ async function finishKey({ key, recovery, assertion }) {
   if (p.add) return addAccount(acct, p.server, p.add.sealed, trust)
   const all = await accounts()
   const a = all.find((x) => x.key === key)
-  if (!a) throw fail('refused', 'That account was removed from this browser meanwhile.')
+  if (!a) {
+    // Removed while the server finished it: end that session, and with it the trust it came with.
+    await endSession(p.server, JSON.parse(acct.sessionState()).token)
+    acct.free()
+    throw fail('refused', REMOVED)
+  }
   if (trust) a.trust = trust
   await chrome.storage.local.set({ accounts: all })
   await signOut(a)

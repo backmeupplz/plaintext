@@ -117,6 +117,10 @@ pub fn open_db(path: &str) -> rusqlite::Result<Connection> {
     if !has_col(&c, "sessions", "trust")? {
         c.execute_batch("ALTER TABLE sessions ADD COLUMN trust BLOB;")?;
     }
+    // The last signed change to an account's sign-in keys (ms): a captured one can't be replayed.
+    if !has_col(&c, "accounts", "last_signin_change")? {
+        c.execute_batch("ALTER TABLE accounts ADD COLUMN last_signin_change INTEGER NOT NULL DEFAULT 0;")?;
+    }
     // An account that takes only a key asked directly (DESIGN "Approving someone else's sign-in").
     if !has_col(&c, "accounts", "direct_keys")? {
         c.execute_batch("ALTER TABLE accounts ADD COLUMN direct_keys INTEGER NOT NULL DEFAULT 0;")?;
@@ -266,6 +270,7 @@ fn app(db: Connection, cfg: Config) -> Router {
         .route("/v1/login/key.js", get(|| async { page(include_str!("key.js"), "text/javascript; charset=utf-8") }))
         .route("/v1/account/signin-keys", get(signin_keys).post(change_signin_keys))
         .route("/v1/logout", post(logout))
+        .route("/v1/account/trust/revoke", post(revoke_trust))
         .route("/v1/account", get(account).delete(delete_account))
         .route("/v1/account/keyring", put(put_keyring.layer(big(VAULT_BODY))))
         .route("/v1/account/password", post(change_password))
@@ -419,6 +424,7 @@ async fn rate_limit(
         return next.run(req).await;
     }
     let signup = req.uri().path() == "/v1/signup";
+    let finish = req.uri().path() == "/v1/login/finish";
     let key = (net(peer_ip(&cfg, req.headers(), peer.ip())), signup);
     let allowed = limiter.take(key, if signup { SIGNUPS_PER_HOUR } else { FAILED_LOGINS_PER_HOUR });
     let too_many = || (StatusCode::TOO_MANY_REQUESTS, "too many attempts from your address; try again in an hour").into_response();
@@ -427,9 +433,10 @@ async fn rate_limit(
     }
     // A correct login always works, even past the limit: others behind the same
     // address mustn't be able to lock everyone out, and the login key can't be guessed.
-    // Successful logins don't count either: agents sign in on every run.
+    // Successful logins don't count either: agents sign in on every run. Nor does asking
+    // whether the approval page has approved a sign-in yet (409), which clients repeat while waiting.
     let resp = next.run(req).await;
-    match (resp.status().is_success(), allowed) {
+    match (resp.status().is_success() || (finish && resp.status() == StatusCode::CONFLICT), allowed) {
         (true, true) => {
             limiter.give_back(key);
             resp
@@ -964,19 +971,26 @@ async fn change_signin_keys(
     if !c.human {
         return Err(DENIED);
     }
-    let auth: Vec<u8> = db.query_row("SELECT auth_key FROM accounts WHERE id = ?", [&c.id], |r| r.get(0)).map_err(db_err)?;
+    let (auth, last): (Vec<u8>, u64) =
+        db.query_row("SELECT auth_key, last_signin_change FROM accounts WHERE id = ?", [&c.id], |r| Ok((r.get(0)?, r.get(1)?))).map_err(db_err)?;
     let id: [u8; 16] = c.id.as_slice().try_into().map_err(db_err)?;
     let key = ed25519_dalek::VerifyingKey::from_bytes(&auth.try_into().map_err(db_err)?).map_err(db_err)?;
     let sig = ed25519_dalek::Signature::from_slice(&req.sig.0).map_err(|_| (BAD, "bad signature"))?;
+    // Strictly newer timestamps only, as for logins: a captured change can't be replayed.
     if req.ts.abs_diff(now_ms()) > LOGIN_SKEW_MS
+        || req.ts <= last
         || !hosts.iter().any(|host| key.verify_strict(&signin_keys_message(&id, req.ts, host, &req.action.0), &sig).is_ok())
     {
         return Err((StatusCode::UNAUTHORIZED, "re-enter your password"));
     }
+    // Before the timestamp is spent: a session that may not change the keys (say, a phished page
+    // approval) mustn't block the owner's changes by spending timestamps ahead of theirs.
+    key_let_in(&db, &c)?;
+    // Spent even if the change fails below, so a refused one can't be replayed once it would go through.
+    db.execute("UPDATE accounts SET last_signin_change = ? WHERE id = ?", params![req.ts, c.id]).map_err(db_err)?;
     let action: SigninKeyAction = serde_json::from_slice(&req.action.0).map_err(|_| (BAD, "malformed request"))?;
     let tx = db.transaction().map_err(db_err)?;
     let had = tx.query_row("SELECT COUNT(*) FROM signin_keys WHERE account_id = ?", [&c.id], |r| r.get::<_, i64>(0)).map_err(db_err)?;
-    key_let_in(&tx, &c)?;
     let mut trust = None;
     let new_codes = match action {
         SigninKeyAction::Add { name, rp_id: rp, registration, proof, trust: held } => {
@@ -1317,6 +1331,22 @@ async fn end_session(State(db): State<Db>, h: HeaderMap, Path(id): Path<String>,
     )
     .map_err(db_err)?;
     db.execute("DELETE FROM sessions WHERE account_id = ? AND substr(token_hash, 1, 8) = ?", params![c.id, prefix]).map_err(db_err)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// A trusted-device token, revoked by value: a device forgetting an account
+/// (`plaintext account remove`) whose session may not carry it.
+#[derive(Deserialize)]
+struct RevokeTrust {
+    trust: String,
+}
+
+async fn revoke_trust(State(db): State<Db>, h: HeaderMap, Json(req): Json<RevokeTrust>) -> R<StatusCode> {
+    let db = lock(&db);
+    let c = caller(&db, &h)?;
+    let th = sha256(req.trust.as_bytes());
+    // The sessions that came with it lose their say over the keys with it (`key_let_in` needs live trust).
+    db.execute("DELETE FROM trusted_devices WHERE account_id = ? AND token_hash = ?", params![c.id, &th[..]]).map_err(db_err)?;
     Ok(StatusCode::NO_CONTENT)
 }
 
