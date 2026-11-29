@@ -149,7 +149,7 @@ Signatures are Ed25519 over `plaintext/v1/<domain> ‖ body` with domains `ident
 
 ## Items
 
-An item is one JSON object: `kind` (login, password, note, card, identity, document, bank, database, server, ssh_key, api_credential, wifi, passport, driver_license, membership, crypto_wallet, …), `title`, the login designations (`username`, `password`, `urls`, `totp`), `notes`, free sections of typed fields (text, concealed, url, email, phone, date, month_year, otp, address, menu, card_number, card_type, ssh_key, boolean), `tags`, `favorite`, `archived`, `files`, `passkeys`, `password_history`, and up to 10 earlier versions in `history`. This mirrors 1Password's model so imports are lossless.
+An item is one JSON object: `kind` (login, password, note, card, identity, document, bank, database, server, ssh_key, api_credential, wifi, passport, driver_license, membership, crypto_wallet, …), `title`, the login designations (`username`, `password`, `urls`, `totp`), `notes`, free sections of typed fields (text, concealed, url, email, phone, date, month_year, otp, address, menu, card_number, card_type, ssh_key, boolean), `tags`, `favorite`, `archived`, `files`, `passkeys`, `password_history`, and up to 10 earlier versions in `history`. This mirrors 1Password's model so imports are lossless, except that 1Password's export files leave out passkeys (it moves them only through Credential Exchange, which Plaintext can't import yet).
 
 ### Attachments
 

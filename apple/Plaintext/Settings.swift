@@ -438,7 +438,7 @@ struct ImportView: View {
     @State private var into = ""
     @State private var picking = false
     @State private var busy = false
-    @State private var done: UInt32?
+    @State private var done: String?
     @State private var error: String?
 
     var body: some View {
@@ -464,7 +464,7 @@ struct ImportView: View {
                     Text("Export unencrypted from your old password manager, import here, then delete the export file.")
                 }
                 if busy { HStack { ProgressView().controlSize(.small); Text("Importing…") } }
-                if let done { Label("Imported \(done) items.", systemImage: "checkmark.circle.fill").foregroundStyle(Palette.accent) }
+                if let done { Label(done, systemImage: "checkmark.circle.fill").foregroundStyle(Palette.accent) }
                 if let error { Note(text: error, icon: "exclamationmark.circle", color: Palette.danger) }
             }
             .formStyle(.grouped)
@@ -505,7 +505,7 @@ struct ImportView: View {
             defer { busy = false }
             do {
                 let r = try await model.call { try $0.importItems(account: a, format: f, data: data, vault: v) }
-                done = r.items
+                done = "Imported \(r.items) items." + (f == .onePux ? " 1Password's export file doesn't include passkeys, so create new ones on the sites where you used them." : "")
                 error = r.warning
                 model.reload()
             } catch { self.error = errorText(error) }

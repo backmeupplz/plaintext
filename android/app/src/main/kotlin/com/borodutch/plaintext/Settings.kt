@@ -381,7 +381,7 @@ fun ImportScreen() {
     var format by remember { mutableStateOf(ImportFormat.ONE_PUX) }
     var account by remember { mutableStateOf(model.accounts.firstOrNull()?.id ?: "") }
     var busy by remember { mutableStateOf(false) }
-    var done by remember { mutableStateOf<Int?>(null) }
+    var done by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -393,7 +393,7 @@ fun ImportScreen() {
                 val bytes = withContext(Dispatchers.IO) { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } } ?: throw UserError("Couldn't read that file.")
                 val r = model.call { it.importItems(a, f, bytes, null) }
                 bytes.fill(0)
-                done = r.items.toInt()
+                done = "Imported ${r.items} items." + if (f == ImportFormat.ONE_PUX) " 1Password's export file doesn't include passkeys, so create new ones on the sites where you used them." else ""
                 error = r.warning
                 model.reload()
             } catch (e: Exception) { error = errorText(e) } finally { busy = false }
@@ -411,7 +411,7 @@ fun ImportScreen() {
             Text("Items go into vaults with the same names as in your old password manager.", color = P.muted, style = MaterialTheme.typography.bodySmall)
             Note("Export unencrypted from your old password manager, import here, then delete the export file.")
             PrimaryButton("Choose file…", { model.external = true; pick.launch(arrayOf("*/*")) }, busy = busy, enabled = account.isNotEmpty())
-            done?.let { Text("Imported $it items.", color = P.accent, fontWeight = FontWeight.SemiBold) }
+            done?.let { Text(it, color = P.accent, fontWeight = FontWeight.SemiBold) }
             ErrorNote(error)
             Spacer(Modifier.size(8.dp))
         }

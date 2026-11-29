@@ -1,6 +1,10 @@
 //! Importers for 1Password (.1pux), Bitwarden/Vaultwarden (unencrypted .json) and
 //! CSV (1Password, Bitwarden, Chrome, Firefox, Safari, generic), plus a Bitwarden
 //! JSON exporter. Pure parsing on the device: nothing here touches the network.
+//!
+//! 1Password's .1pux and CSV exports carry no passkeys (support.1password.com/export:
+//! it moves them only through Credential Exchange on iOS and Android), so only the
+//! Bitwarden import brings any.
 
 use std::collections::BTreeMap;
 use std::io::Read;

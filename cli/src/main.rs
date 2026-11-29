@@ -891,6 +891,9 @@ fn run(cli: Cli) -> Res<()> {
                     say!("  {f}");
                 }
             }
+            if format == "1pux" {
+                say!("1Password's export file doesn't include passkeys, so create new ones on the sites where you used them.");
+            }
             if let Some(e) = r.sync_error {
                 return Err(format!("{e}\nThe {n} items are saved on this device and go to the server with the next sync; don't import {file} again.").into());
             }
