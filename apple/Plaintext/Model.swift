@@ -139,6 +139,9 @@ final class AppModel: ObservableObject {
     /// The app went to the browser for the approval page: leaving it then doesn't
     /// lock with auto-lock set to immediately. Cleared when the app is active again.
     var external = false
+    /// Another app chose Plaintext in the system's Credential Exchange sheet: its
+    /// token, kept until the import sheet is done with it (through a lock too).
+    @Published var exchangeToken: UUID?
     /// The vault the banner's problem offers to leave, while that banner shows.
     @Published var bannerLeave: (text: String, account: String, vault: String)?
     /// A vault to leave, once the person confirms (`leaveDialog`).

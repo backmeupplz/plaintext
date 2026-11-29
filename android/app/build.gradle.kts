@@ -53,6 +53,9 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended") // R8 strips the unused ones
     implementation("androidx.activity:activity-compose:1.13.0")
     implementation("androidx.biometric:biometric:1.1.0")
+    // Credential Exchange import: the system's "move from another app" sheet, which runs in Play Services.
+    implementation("androidx.credentials.providerevents:providerevents:1.0.0-beta01")
+    implementation("androidx.credentials.providerevents:providerevents-play-services:1.0.0-beta01")
     implementation("androidx.fragment:fragment:1.8.9") // biometric pulls an old one that breaks activity results
     implementation("androidx.camera:camera-camera2:1.5.1")
     implementation("androidx.camera:camera-lifecycle:1.5.1")

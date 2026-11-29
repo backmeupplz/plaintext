@@ -622,6 +622,10 @@ pub enum ImportFormat {
     OnePux,
     Bitwarden,
     Csv,
+    /// Credential Exchange (FIDO CXF 1.0) JSON, as another app hands it over
+    /// through the OS: Android's `ImportCredentialsResponse.responseJson`, or
+    /// Apple's `ASExportedCredentialData` encoded with dates as Unix seconds.
+    Cxf,
 }
 
 #[derive(uniffi::Record, Debug, PartialEq)]
@@ -1613,11 +1617,14 @@ impl PlaintextApp {
     /// push or upload comes back as a warning.
     pub fn import_items(&self, account: String, format: ImportFormat, data: Vec<u8>, vault: Option<String>) -> Res<ImportResult> {
         let data = Zeroizing::new(data);
+        let cxf = matches!(format, ImportFormat::Cxf);
         let imported = match format {
             ImportFormat::OnePux => import::onepux(&data)?,
             ImportFormat::Bitwarden => import::bitwarden(&data)?,
             ImportFormat::Csv => import::csv(&String::from_utf8_lossy(&data))?,
+            ImportFormat::Cxf => import::cxf(&data)?,
         };
+        let unread = import::unread(&imported);
         let into = vault.as_deref().map(hex_id).transpose()?;
         self.with(&account, |s| {
             let r = s.import(imported, into)?;
@@ -1629,7 +1636,16 @@ impl PlaintextApp {
                 warning.push(format!("{} These attachments weren't uploaded; add them to their items: {}.", PlaintextError::from(e), r.skipped.join(", ")));
             }
             if !warning.is_empty() {
-                warning.push("Don't import this file again: it would add the items twice.".into());
+                warning.push(if cxf { "Don't import from that app again: it would add the items twice." } else { "Don't import this file again: it would add the items twice." }.into());
+            }
+            if unread > 0 {
+                let what = match (cxf, unread) {
+                    (true, 1) => "1 credential couldn't be imported: an attachment, whose contents don't come along, or a passkey or other kind Plaintext can't read.".to_string(),
+                    (true, n) => format!("{n} credentials couldn't be imported: attachments, whose contents don't come along, or passkeys and other kinds Plaintext can't read."),
+                    (false, 1) => "1 passkey couldn't be read.".to_string(),
+                    (false, n) => format!("{n} passkeys couldn't be read."),
+                };
+                warning.push(format!("{what} What {} kept with {} item's data.", if unread == 1 { "it holds is" } else { "they hold is" }, if unread == 1 { "its" } else { "each" }));
             }
             Ok(ImportResult { items: r.items as u32, warning: (!warning.is_empty()).then(|| warning.join("\n")) })
         })

@@ -59,6 +59,18 @@ struct RootView: View {
         .overlay(alignment: .bottom) { ToastView() }
         .overlay(alignment: .top) { BannerView(leaving: $leaving) }
         .leaveDialog($leaving)
+        // Another password manager moving its items here (Credential Exchange, iOS and macOS 26).
+        // The literal is ASCredentialExchangeActivity, named here so older systems need no check.
+        .onContinueUserActivity("ASCredentialExchangeActivity") { a in
+            if let token = a.userInfo?["ASCredentialImportToken"] as? UUID { model.exchangeToken = token }
+        }
+        .sheet(isPresented: Binding(
+            get: { model.exchangeToken != nil && !model.locked && !model.onboarding && !model.known.isEmpty },
+            // A lock closes it too: keep the token for after the unlock.
+            set: { if !$0 && !model.locked { model.exchangeToken = nil } }
+        )) {
+            if let token = model.exchangeToken { ImportView(exchange: token).environmentObject(model) }
+        }
         .unsentDialog($model.reviewing)
         .onChange(of: model.inboxCount) { _, _ in model.updateBadge() }
         .onChange(of: model.known.isEmpty) { _, none in if none { AppBadge.show(0) } }

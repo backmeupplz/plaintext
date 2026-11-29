@@ -209,6 +209,14 @@ fn app_end_to_end() {
     assert!(matches!(alice.export_items(Some(a.clone()), Some("00".repeat(16))), Err(PlaintextError::NotFound { .. })));
     assert!(matches!(app().0.export_items(None, None), Err(PlaintextError::Locked)), "locked: no empty file");
 
+    // Credential Exchange, as Apple's import hands it over: passkeys come along.
+    let cxf = include_bytes!("../../client/tests/fixtures/cxf-apple.json").to_vec();
+    let ir = alice.import_items(a.clone(), ImportFormat::Cxf, cxf, None).unwrap();
+    assert_eq!((ir.items, ir.warning), (6, None));
+    let odd = br#"{"items":[{"id":"aQ","title":"Scan","credentials":[{"type":"file","id":"Zg","name":"a.pdf","decryptedSize":1,"integrityHash":"AA"}]}]}"#;
+    assert!(alice.import_items(a.clone(), ImportFormat::Cxf, odd.to_vec(), None).unwrap().warning.unwrap().starts_with("1 credential couldn't"));
+    assert!(alice.rows.read().unwrap().iter().any(|r| r.item.passkeys.iter().any(|p| p.rp_id == "example.com")));
+
     // Invite bob with a link: both sides end up verified.
     let link = alice.invite(a.clone()).unwrap();
     let (bob, _) = app();

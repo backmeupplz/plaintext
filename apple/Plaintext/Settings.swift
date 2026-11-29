@@ -1,3 +1,4 @@
+import AuthenticationServices
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -448,6 +449,8 @@ struct ExportView: View {
 }
 
 struct ImportView: View {
+    /// Set when another app hands its items over (Credential Exchange) instead of a file.
+    var exchange: UUID?
     @EnvironmentObject var model: AppModel
     @Environment(\.dismiss) private var dismiss
     @State private var format = ImportFormat.onePux
@@ -462,10 +465,12 @@ struct ImportView: View {
         NavigationStack {
             Form {
                 Section {
-                    Picker("From", selection: $format) {
-                        Text("1Password (.1pux)").tag(ImportFormat.onePux)
-                        Text("Bitwarden (.json)").tag(ImportFormat.bitwarden)
-                        Text("CSV (Chrome, Firefox, Safari, others)").tag(ImportFormat.csv)
+                    if exchange == nil {
+                        Picker("From", selection: $format) {
+                            Text("1Password (.1pux)").tag(ImportFormat.onePux)
+                            Text("Bitwarden (.json)").tag(ImportFormat.bitwarden)
+                            Text("CSV (Chrome, Firefox, Safari, others)").tag(ImportFormat.csv)
+                        }
                     }
                     if model.accounts.count > 1 {
                         Picker("Account", selection: $account) {
@@ -474,11 +479,15 @@ struct ImportView: View {
                         .onChange(of: account) { _, _ in into = "" }
                     }
                     Picker("Into", selection: $into) {
-                        Text("Vaults with the same names").tag("")
+                        Text(exchange == nil ? "Vaults with the same names" : "Your default vault").tag("")
                         ForEach(model.vaults.filter { $0.accountId == account && $0.role != nil && $0.role != .reader }, id: \.id) { Text($0.name).tag($0.id) }
                     }
                 } footer: {
-                    Text("Export unencrypted from your old password manager, import here, then delete the export file.")
+                    if exchange == nil {
+                        Text("Export unencrypted from your old password manager, import here, then delete the export file.")
+                    } else {
+                        Text("Another app is ready to move its passwords, passkeys and other items to Plaintext.")
+                    }
                 }
                 if busy { HStack { ProgressView().controlSize(.small); Text("Importing…") } }
                 if let done { Label(done, systemImage: "checkmark.circle.fill").foregroundStyle(Palette.accent) }
@@ -490,14 +499,18 @@ struct ImportView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(done == nil ? "Cancel" : "Done") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Choose file…") {
-                        #if DEBUG
-                        // UI tests can't drive the system file picker: they name the file instead.
-                        if let p = ProcessInfo.processInfo.environment["PT_IMPORT_FILE"] { return load(URL(fileURLWithPath: p)) }
-                        #endif
-                        picking = true
+                    if let exchange {
+                        Button("Import") { receive(exchange) }.disabled(busy || account.isEmpty)
+                    } else {
+                        Button("Choose file…") {
+                            #if DEBUG
+                            // UI tests can't drive the system file picker: they name the file instead.
+                            if let p = ProcessInfo.processInfo.environment["PT_IMPORT_FILE"] { return load(URL(fileURLWithPath: p)) }
+                            #endif
+                            picking = true
+                        }
+                        .disabled(busy || account.isEmpty)
                     }
-                    .disabled(busy || account.isEmpty)
                 }
             }
             .onAppear { if account.isEmpty { account = model.accounts.first?.id ?? "" } }
@@ -525,6 +538,32 @@ struct ImportView: View {
                 done = "Imported \(r.items) items." + (f == .onePux ? " 1Password's export file doesn't include passkeys, so create new ones on the sites where you used them." : "")
                 error = r.warning
                 model.reload()
+            } catch { self.error = errorText(error) }
+        }
+    }
+
+    /// Fetches what the other app hands over and imports it as Credential Exchange JSON.
+    private func receive(_ token: UUID) {
+        guard #available(iOS 26, macOS 26, *) else { return }
+        let (a, v) = (account, into.isEmpty ? nil : into)
+        busy = true
+        error = nil
+        Task {
+            defer { busy = false }
+            do {
+                let enc = JSONEncoder()
+                // CXF's dates are Unix seconds; the encoder's default counts from 2001.
+                enc.dateEncodingStrategy = .secondsSince1970
+                let data = try enc.encode(try await ASCredentialImportManager().importCredentials(token: token))
+                // Spent: this closes the sheet, so a lock and unlock can't offer the same transfer again.
+                // What happens next shows on the main window.
+                model.exchangeToken = nil
+                do {
+                    let r = try await model.call { try $0.importItems(account: a, format: .cxf, data: data, vault: v) }
+                    model.flash("Imported \(r.items) items.")
+                    if let w = r.warning { model.banner = w }
+                    model.reload()
+                } catch { model.banner = errorText(error) + " Export from the other app again to try once more." }
             } catch { self.error = errorText(error) }
         }
     }

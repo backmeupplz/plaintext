@@ -259,9 +259,9 @@ enum Cmd {
         #[arg(short, long)]
         output: Option<String>,
     },
-    /// Import from 1Password (.1pux), Bitwarden (.json) or CSV
+    /// Import from 1Password (.1pux), Bitwarden (.json), Credential Exchange (CXF .json) or CSV
     Import {
-        #[arg(value_parser = ["1pux", "bitwarden", "csv"])]
+        #[arg(value_parser = ["1pux", "bitwarden", "cxf", "csv"])]
         format: String,
         file: String,
         #[arg(long)]
@@ -556,6 +556,9 @@ fn show(item: &Item, vault: &str) {
     if let Some(n) = item.extra.get("bitwarden_passkeys").and_then(|v| v.as_array()).map(Vec::len) {
         row("passkeys", &format!("{n} from Bitwarden that couldn't be imported (see `plaintext get ITEM --json`)"));
     }
+    if let Some(n) = item.extra.get("cxf_credentials").and_then(|v| v.as_array()).map(Vec::len) {
+        row("not imported", &format!("{n} from Credential Exchange that couldn't be read (see `plaintext get ITEM --json`)"));
+    }
     row("notes", &item.notes);
 }
 
@@ -764,7 +767,7 @@ fn run(cli: Cli) -> Res<()> {
             let (_, _, it) = s.one(&item, None)?;
             let cfg = state::load_config()?;
             say!("{}", s.create_link(&std::env::var("PLAINTEXT_LINK_PAGE").unwrap_or_else(|_| plaintext_client::LINK_PAGE.into()), &cfg.server, &it, now() + duration(&expires)?, views)?);
-            if !it.files.is_empty() || !it.passkeys.is_empty() || it.extra.contains_key("bitwarden_passkeys") {
+            if !it.files.is_empty() || !it.passkeys.is_empty() || it.extra.contains_key("bitwarden_passkeys") || it.extra.contains_key("cxf_credentials") {
                 note!("Attachments and passkeys aren't included in share links.");
             }
         }
@@ -878,8 +881,10 @@ fn run(cli: Cli) -> Res<()> {
             let imported = match format.as_str() {
                 "1pux" => import::onepux(&data)?,
                 "bitwarden" => import::bitwarden(&data)?,
+                "cxf" => import::cxf(&data)?,
                 _ => import::csv(&String::from_utf8_lossy(&data))?,
             };
+            let unread = import::unread(&imported);
             let into = vault.as_deref().map(|v| s.vault(v)).transpose()?;
             let r = s.import(imported, into)?;
             let n = r.items;
@@ -891,8 +896,17 @@ fn run(cli: Cli) -> Res<()> {
                     say!("  {f}");
                 }
             }
+            if unread > 0 {
+                let what = match (format == "cxf", unread == 1) {
+                    (true, true) => "1 credential couldn't be imported: an attachment, whose contents don't come along, or a passkey or other kind Plaintext can't read.".to_string(),
+                    (true, false) => format!("{unread} credentials couldn't be imported: attachments, whose contents don't come along, or passkeys and other kinds Plaintext can't read."),
+                    (false, true) => "1 passkey couldn't be read.".to_string(),
+                    (false, false) => format!("{unread} passkeys couldn't be read."),
+                };
+                say!("{what} {} kept as it was in its item's data (see `plaintext get ITEM --json`).", if unread == 1 { "It's" } else { "Each is" });
+            }
             if format == "1pux" {
-                say!("1Password's export file doesn't include passkeys, so create new ones on the sites where you used them.");
+                say!("1Password's export file doesn't include passkeys. The Plaintext app on Android can take them straight from 1Password (Credential Exchange); otherwise create new ones on the sites where you used them.");
             }
             if let Some(e) = r.sync_error {
                 return Err(format!("{e}\nThe {n} items are saved on this device and go to the server with the next sync; don't import {file} again.").into());

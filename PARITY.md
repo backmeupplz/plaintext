@@ -157,7 +157,7 @@ None of this needs server work. It is app and extension work on top of the core 
 
 ## 7. Passkeys
 
-`Item.passkeys` stores `rp_id`, `credential_id`, `user_handle`, `user_name`, a PKCS#8 `private_key`, `counter`, `created`, and anything else in `extra` (such as `rp_name`, `user_display_name` and `discoverable`). The Bitwarden JSON importer brings passkeys over; one it can't read is kept as it was in the item's `extra.bitwarden_passkeys`. 1Password's export files have none. Core has no WebAuthn code yet: no key generation, no authenticatorData or attestation building, and no assertion signing.
+`Item.passkeys` stores `rp_id`, `credential_id`, `user_handle`, `user_name`, a PKCS#8 `private_key`, `counter`, `created`, and anything else in `extra` (such as `rp_name`, `user_display_name` and `discoverable`). The Bitwarden JSON and Credential Exchange importers bring passkeys over; one they can't read is kept as it was in the item's `extra.bitwarden_passkeys` or `extra.cxf_credentials`. 1Password's export files have none. Core has no WebAuthn code yet: no key generation, no authenticatorData or attestation building, and no assertion signing.
 
 | Feature | 1Password | Plaintext status | Tier | Notes |
 |---|---|---|---|---|
@@ -169,7 +169,7 @@ None of this needs server work. It is app and extension work on top of the core 
 | Post-quantum passkeys | Save and use PQ passkeys | Planned | v2 | Needs ML-DSA in core and a `Passkey` algorithm field (item schema). |
 | Search and filter | `=passkey` filter | Protocol ready, needs app UI | v2 | The app can filter on items with a non-empty `passkeys` list once passkeys exist. |
 | Business policy (passkey saving) | Turn passkey saving on or off | Won't do | won't | Plaintext has no organisation policies (see section 10). |
-| Passkey export / Credential Exchange | Import and export through CXP on iOS 26+ and Android | Planned | v2 | This needs a Credential Exchange Format reader and writer in `client`. The Bitwarden JSON exporter drops passkeys today. |
+| Passkey export / Credential Exchange | Import and export through CXP on iOS 26+ and Android | Planned | v2 | Export is what's left. Import is done: `client::import::cxf` reads CXF 1.0 (passkeys, logins, one-time codes, notes, cards, addresses, names, ID documents, API and SSH keys, Wi-Fi, custom fields). Android starts it from Settings → Import → Import from another app (`androidx.credentials.providerevents`, Play Services); iOS and macOS 26 receive it when another app exports to Plaintext, once the AutoFill extension declares `SupportsCredentialExchange`. Files and item links aren't carried over. Export needs a CXF writer and the platforms' exporter side. The Bitwarden JSON exporter drops passkeys today. |
 | Unlock 1Password with a passkey (passwordless) | Beta: passkey instead of password plus Secret Key | Won't do | won't | Every key derives from the password plus the Secret Key, and a new device must always need the Secret Key. On known devices, biometric unlock with the Account Key in the OS keychain already gives passwordless unlock. |
 
 ## 8. TOTP, SSH, CLI and developer tools
@@ -276,7 +276,7 @@ None of this needs server work. It is app and extension work on top of the core 
 | Favorites & tags | Favorites; nested tags | Done (core/server/CLI) | v1 | `tags` (`--tag`) are searchable. `favorite` is in the model but has no CLI flag. Nesting with `/` is a display convention for the apps. |
 | Search | Titles, fields and notes; filters by vault, tag, category | Done (core/server/CLI) | v1 | `Item::matches` searches title, username, URLs, tags, notes and non-secret fields, but never concealed values. `plaintext ls QUERY [--vault V]`. Filter syntax is app work. |
 | Multiple accounts | Several accounts in one app | CLI done, apps in v1 | v1 | Accounts on any mix of servers (family, work, Plaintext Cloud). CLI: `plaintext account ls/use/remove`, `--account`. Vaults are shared within one server. |
-| Import | Browsers, Bitwarden, Dashlane, KeePass, Keeper, LastPass, CSV, 1PUX, Credential Exchange | Done (core/server/CLI) | v1 | `plaintext import`: 1PUX (all categories, files, password history, archived and favorite flags), Bitwarden or Vaultwarden unencrypted JSON (folders become tags, passkeys come along), and CSV from 1Password, Bitwarden, Chrome, Firefox, Safari or anything with recognisable headers. Dashlane, KeePass, Keeper and LastPass have to go through CSV. 1Password's 1PUX and CSV exports carry no passkeys: 1Password moves them only through Credential Exchange on iOS and Android, so the CLI and the apps tell people to create new ones after a 1PUX import. Credential Exchange is v2. |
+| Import | Browsers, Bitwarden, Dashlane, KeePass, Keeper, LastPass, CSV, 1PUX, Credential Exchange | Done (core/server/CLI) | v1 | `plaintext import`: 1PUX (all categories, files, password history, archived and favorite flags), Bitwarden or Vaultwarden unencrypted JSON (folders become tags, passkeys come along), and CSV from 1Password, Bitwarden, Chrome, Firefox, Safari or anything with recognisable headers. Dashlane, KeePass, Keeper and LastPass have to go through CSV. 1Password's 1PUX and CSV exports carry no passkeys: 1Password moves them only through Credential Exchange on iOS and Android, so after a 1PUX import the CLI and the Android app point people to Credential Exchange, and the Apple apps tell them to create new ones. Credential Exchange import (v2) is done: `plaintext import cxf FILE` reads a CXF 1.0 JSON file, and the Android app takes items straight from another app (see section 7). The Apple apps can receive them once the AutoFill extension declares `SupportsCredentialExchange` (#1066). |
 | Export | 1PUX or CSV; Credential Exchange with passkeys on iOS | Done (core/server/CLI and apps) | v2 | `plaintext export`, and Export in the apps' Settings, write unencrypted Bitwarden JSON only. It drops files, passkeys, tags, password history, item history, vault names, the archived flag and section headings, and turns other kinds into logins with their fields. A lossless native export (JSON plus files, optionally sealed) is v2. Bitwarden compatibility stays import and export only. |
 | Print | Print items and Wi-Fi QR codes | Protocol ready, needs app UI | v2 | Printing the Emergency Kit is v1. Printing items is v2. |
 | Privacy.com cards | Single-use virtual cards at checkout | Won't do | won't | It is a US-only commercial integration that doesn't fit a self-hosted product. |
@@ -354,7 +354,7 @@ The following would need new protocol, schema or server work to match 1Password.
 - A public suffix list for autofill matching.
 - SSH key generation, OpenSSH formats and an ssh-agent.
 - A username generator, localized word lists, and memorable options matching 1Password's.
-- A lossless native export, and Credential Exchange import and export.
+- A lossless native export, and Credential Exchange export.
 - Watchtower checks for duplicates and expiring items, plus client-fetched breached-site, 2FA and passkey directory feeds.
 
 **Wire and server changes.**

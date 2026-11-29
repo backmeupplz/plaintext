@@ -1,0 +1,254 @@
+{
+  "accounts" : [
+    {
+      "collections" : [
+        {
+          "id" : "YzE",
+          "items" : [
+            {
+              "item" : "Y2FyZC0x"
+            }
+          ],
+          "subcollections" : [
+            {
+              "id" : "YzI",
+              "items" : [
+                {
+                  "account" : "YWNjdA",
+                  "item" : "d2lmaS0x"
+                }
+              ],
+              "title" : "Home"
+            }
+          ],
+          "title" : "Family"
+        }
+      ],
+      "email" : "alice@example.com",
+      "id" : "YWNjdA",
+      "items" : [
+        {
+          "creationAt" : 1700000000,
+          "credentials" : [
+            {
+              "password" : {
+                "fieldType" : "concealed-string",
+                "value" : "hunter2"
+              },
+              "type" : "basic-auth",
+              "username" : {
+                "fieldType" : "string",
+                "value" : "alice"
+              }
+            },
+            {
+              "credentialId" : "--__AQ",
+              "key" : "MIGHAg",
+              "rpId" : "example.com",
+              "type" : "passkey",
+              "userDisplayName" : "Alice Liddell",
+              "userHandle" : "CQkJ",
+              "username" : "alice"
+            },
+            {
+              "algorithm" : "sha256",
+              "digits" : 8,
+              "issuer" : "Example",
+              "period" : 30,
+              "secret" : "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+              "type" : "totp",
+              "username" : "alice"
+            },
+            {
+              "content" : {
+                "fieldType" : "string",
+                "value" : "Security questions are in the safe."
+              },
+              "type" : "note"
+            }
+          ],
+          "favorite" : true,
+          "id" : "bG9naW4tMQ",
+          "modifiedAt" : 1700000100,
+          "scope" : {
+            "androidApps" : [
+              {
+                "bundleId" : "com.example.app",
+                "name" : "Example"
+              }
+            ],
+            "urls" : [
+              "https://example.com"
+            ]
+          },
+          "subtitle" : "alice",
+          "tags" : [
+            "web"
+          ],
+          "title" : "Example"
+        },
+        {
+          "creationAt" : null,
+          "credentials" : [
+            {
+              "cardType" : {
+                "fieldType" : "string",
+                "value" : "Visa"
+              },
+              "expiryDate" : {
+                "fieldType" : "year-month",
+                "value" : "2030-01"
+              },
+              "fullName" : {
+                "fieldType" : "string",
+                "value" : "Alice Liddell"
+              },
+              "number" : {
+                "fieldType" : "concealed-string",
+                "value" : "4111111111111111"
+              },
+              "type" : "credit-card",
+              "verificationNumber" : {
+                "fieldType" : "concealed-string",
+                "value" : "123"
+              }
+            }
+          ],
+          "id" : "Y2FyZC0x",
+          "modifiedAt" : null,
+          "title" : "Visa"
+        },
+        {
+          "creationAt" : null,
+          "credentials" : [
+            {
+              "hidden" : {
+                "fieldType" : "boolean",
+                "value" : "false"
+              },
+              "networkSecurityType" : {
+                "fieldType" : "wifi-network-security-type",
+                "value" : "wpa2-personal"
+              },
+              "passphrase" : {
+                "fieldType" : "concealed-string",
+                "value" : "correct horse"
+              },
+              "ssid" : {
+                "fieldType" : "string",
+                "value" : "home-net"
+              },
+              "type" : "wifi"
+            }
+          ],
+          "id" : "d2lmaS0x",
+          "modifiedAt" : null,
+          "title" : "Home"
+        },
+        {
+          "creationAt" : null,
+          "credentials" : [
+            {
+              "creationDate" : {
+                "fieldType" : "date",
+                "value" : "2024-05-01"
+              },
+              "keyComment" : "alice@laptop",
+              "keyType" : "ssh-ed25519",
+              "privateKey" : "MC4CAQA=",
+              "type" : "ssh-key"
+            }
+          ],
+          "id" : "c3NoLTE",
+          "modifiedAt" : null,
+          "title" : "Server key"
+        },
+        {
+          "creationAt" : null,
+          "credentials" : [
+            {
+              "given" : {
+                "fieldType" : "string",
+                "value" : "Alice"
+              },
+              "surname" : {
+                "fieldType" : "string",
+                "value" : "Liddell"
+              },
+              "type" : "person-name"
+            },
+            {
+              "city" : {
+                "fieldType" : "string",
+                "value" : "Oxford"
+              },
+              "country" : {
+                "fieldType" : "country-code",
+                "value" : "GB"
+              },
+              "postalCode" : {
+                "fieldType" : "string",
+                "value" : "OX1"
+              },
+              "streetAddress" : {
+                "fieldType" : "string",
+                "value" : "1 Rabbit Hole"
+              },
+              "tel" : {
+                "fieldType" : "string",
+                "value" : "+44 1865 000000"
+              },
+              "territory" : {
+                "fieldType" : "subdivision-code",
+                "value" : "GB-OXF"
+              },
+              "type" : "address"
+            },
+            {
+              "fields" : [
+                {
+                  "fieldType" : "string",
+                  "label" : "cat",
+                  "value" : "Cheshire"
+                },
+                {
+                  "fieldType" : "concealed-string",
+                  "label" : "PIN",
+                  "value" : "1865"
+                }
+              ],
+              "label" : "Other",
+              "type" : "custom-fields"
+            }
+          ],
+          "id" : "aWQtMQ",
+          "modifiedAt" : null,
+          "title" : "Me"
+        },
+        {
+          "creationAt" : null,
+          "credentials" : [
+            {
+              "content" : {
+                "fieldType" : "string",
+                "value" : "Ask reception."
+              },
+              "type" : "note"
+            }
+          ],
+          "id" : "bm90ZS0x",
+          "modifiedAt" : null,
+          "title" : "Wi-Fi at the office"
+        }
+      ],
+      "username" : "alice"
+    }
+  ],
+  "exporterDisplayName" : "Passwords",
+  "exporterRpId" : "com.apple.passwords",
+  "timestamp" : 1700000200,
+  "version" : {
+    "major" : 1,
+    "minor" : 0
+  }
+}

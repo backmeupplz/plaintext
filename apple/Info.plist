@@ -7,6 +7,10 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSUserActivityTypes</key>
+	<array>
+		<string>ASCredentialExchangeActivity</string>
+	</array>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Plaintext connects to the server you or your family run on your network.</string>
 </dict>

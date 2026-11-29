@@ -34,7 +34,7 @@ The emulator reaches it at `http://10.0.2.2:7982`, and the CLI on the Mac at `ht
 - **Items:** search, favorites, the vault picker and swipe actions. On an item: reveal, copy (the copy is marked sensitive and cleared after the set time, and on lock), large type, the one-time code countdown and attachments. Add and edit every kind, with the generator.
 - **Sharing:** share a vault, verify someone by comparing fingerprints or scanning their code, send an item to someone's inbox, or create a share link.
 - **Leaving a vault:** Leave vault at the bottom of a vault's screen (not on the default vault). When a sync names a vault that counts against your storage (someone made you an owner and left, with `PLAINTEXT_QUOTA_MB` set on the server), the banner and Settings → Vaults and sharing offer Leave…. The confirmation warns as the CLI does.
-- **Inbox, Agents, Watchtower, Import** (1PUX, Bitwarden JSON, CSV), plus several accounts on one or more servers.
+- **Inbox, Agents, Watchtower, Import** (1PUX, Bitwarden JSON, CSV, and Import from another app, which needs a password manager on the phone that offers Credential Exchange export), plus several accounts on one or more servers.
 
 AutoFill and passkeys aren't in this version.
 

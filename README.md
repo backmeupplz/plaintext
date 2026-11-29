@@ -48,7 +48,7 @@ plaintext signup --server https://vault.example.com --username alice
 plaintext add GitHub --username alice --generate --url https://github.com
 plaintext get github
 plaintext vault create Family && plaintext vault share Family bob --role writer
-plaintext import 1pux ~/Downloads/export.1pux    # also: bitwarden, csv
+plaintext import 1pux ~/Downloads/export.1pux    # also: bitwarden, cxf, csv
 ```
 
 You can have accounts on several servers, such as your family's and a work one. Each `signup` or `signin` adds an account and makes it the default. `plaintext account ls` lists them, `plaintext account use NAME` switches, and `--account alice@vault.example.com` (or `PLAINTEXT_ACCOUNT`) picks one for a single command. `plaintext account delete` deletes the account from its server for good, after asking for your password and username; vaults you share stay with the others.
