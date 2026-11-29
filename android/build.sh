@@ -4,6 +4,7 @@
 #   TASK=assembleDebug android/build.sh
 #   ABIS="x86_64" android/build.sh   fewer ABIs (default: arm64-v8a x86_64)
 #   PROFILE=dev android/build.sh     unoptimized Rust, for quick local iteration
+#   GRADLE_FLAGS="--no-watch-fs" android/build.sh   extra flags for Gradle
 # Needs: rustup, cargo-ndk (`cargo install cargo-ndk`), an Android SDK with the NDK (ANDROID_HOME, or
 # ANDROID_NDK_HOME), and JDK 17+.
 set -eu
@@ -37,5 +38,5 @@ cargo ndk "$@" -P 29 -o "$gen/jniLibs" build --locked -p plaintext-ffi --lib --p
 cargo run --locked -q -p uniffi-bindgen-kotlin -- generate --language kotlin --no-format --out-dir "$gen/uniffi" src:plaintext_ffi
 
 cd android
-./gradlew --quiet "${TASK:-assembleRelease}"
+./gradlew --quiet ${GRADLE_FLAGS:-} "${TASK:-assembleRelease}"
 find app/build/outputs/apk -name '*.apk' | sed 's/^/Built android\//'

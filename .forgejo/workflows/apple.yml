@@ -5,10 +5,10 @@ name: Apple
 # and apple/screenshots.sh for the UI journey. The FFI itself is tested by `cargo test` in CI.yml.
 on:
   pull_request:
-    paths: ['apple/**', 'ffi/**', 'client/**', 'core/**', 'Cargo.lock', '.forgejo/workflows/apple.yml']
+    paths: ['apple/**', 'ffi/**', 'android/bindgen/**', 'client/**', 'core/**', 'Cargo.lock', '.forgejo/workflows/apple.yml']
   push:
     branches: [main]
-    paths: ['apple/**', 'ffi/**', 'client/**', 'core/**', 'Cargo.lock', '.forgejo/workflows/apple.yml']
+    paths: ['apple/**', 'ffi/**', 'android/bindgen/**', 'client/**', 'core/**', 'Cargo.lock', '.forgejo/workflows/apple.yml']
 permissions:
   contents: read
 concurrency:
@@ -29,15 +29,19 @@ jobs:
           mkdir -p "$stage" && cd "$stage"
           rm -f src/.git/index.lock src/.git/shallow.lock # left by a cancelled run
           [ -d src/.git ] || git init -q src
-          git -C src fetch -q --no-tags --depth=1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_SHA"
-          git -C src checkout -q -f FETCH_HEAD
-          export CARGO_HOME="$stage/cargo" RUSTUP_HOME="$stage/rustup" CARGO_TARGET_DIR="$stage/target"
+          git -C src cat-file -e "$GITHUB_SHA^{commit}" 2>/dev/null ||
+            git -C src fetch -q --no-tags "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "+$GITHUB_SHA:refs/ci/head" # a ref: the next fetch only gets what is new
+          git -C src checkout -q -f "$GITHUB_SHA"
+          export CARGO_HOME="$stage/cargo" RUSTUP_HOME="$stage/rustup" CARGO_TARGET_DIR="$stage/target" CARGO_PROFILE_DEV_DEBUG=0 CARGO_INCREMENTAL=1 # see ci.yml's check job
           export PATH="$CARGO_HOME/bin:$PATH"
           [ -x "$CARGO_HOME/bin/rustup" ] || curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --no-modify-path --profile minimal --default-toolchain stable
           rustup update stable --no-self-update >/dev/null
           cd src
           PROFILE=dev TARGETS="aarch64-apple-darwin aarch64-apple-ios-sim" sh apple/build-rust.sh
           # xcodebuild reads every environment variable as a build setting: give it a clean one.
-          x() { env -i HOME="$HOME" PATH="/usr/bin:/bin:/usr/sbin:/sbin" TMPDIR="${TMPDIR:-/tmp}" xcodebuild -quiet -project apple/Plaintext.xcodeproj -scheme Plaintext -derivedDataPath "$stage/DerivedData" COMPILER_INDEX_STORE_ENABLE=NO "$@"; }
-          x -destination 'platform=macOS,arch=arm64' build-for-testing
-          x -destination 'generic/platform=iOS Simulator' ARCHS=arm64 build-for-testing
+          # The Mac and the Simulator build side by side, each in its own DerivedData.
+          x() { dd=$1; shift; env -i HOME="$HOME" PATH="/usr/bin:/bin:/usr/sbin:/sbin" TMPDIR="${TMPDIR:-/tmp}" xcodebuild -quiet -project apple/Plaintext.xcodeproj -scheme Plaintext -derivedDataPath "$stage/$dd" COMPILER_INDEX_STORE_ENABLE=NO "$@"; }
+          x DerivedData -destination 'platform=macOS,arch=arm64' build-for-testing & mac=$!
+          trap 'trap "" TERM; kill 0' EXIT # the step's process group: whatever is left, once it ends
+          x DerivedData-ios -destination 'generic/platform=iOS Simulator' ARCHS=arm64 build-for-testing
+          wait $mac

@@ -11,11 +11,143 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+env:
+  CARGO_PROFILE_DEV_DEBUG: 0 # the same for every job, so they share what the runner already built
+
+# Our own pushes and PRs run on the Mac runners, from a checkout, Rust toolchain and target/ kept per runner (shared by
+# the check, wasm and android jobs; a runner takes one job at a time), so cargo only rebuilds what changed. No actions:
+# nothing to download or start. Outsiders' PRs (bridged from GitHub by the `github` user) never touch the Mac: they
+# run in the *-outside jobs, which start from scratch on Linux.
 jobs:
   check:
-    runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request' || contains(fromJSON('["backmeupplz","renovate","claude","radiant"]'), github.event.pull_request.user.login)
+    runs-on: macos-latest
+    timeout-minutes: 30
     env:
-      CARGO_PROFILE_DEV_DEBUG: 0
+      CARGO_INCREMENTAL: 1 # cargo's default for tests, which something on the runners turns off (not for the wasm job's reproducible build)
+    steps:
+      - name: Sources and Rust
+        run: |
+          ci="${PWD%%/work/*}/ci/plaintext.noindex" # .noindex keeps Spotlight out of the builds
+          rm -rf "${ci%.noindex}" # its first name, ~5 GB; drop this line after 2026-12-12
+          mkdir -p "$ci" && cd "$ci"
+          rm -f src/.git/index.lock src/.git/shallow.lock # left by a cancelled run
+          [ -d src/.git ] || git init -q src
+          git -C src cat-file -e "$GITHUB_SHA^{commit}" 2>/dev/null ||
+            git -C src fetch -q --no-tags "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "+$GITHUB_SHA:refs/ci/head" # a ref: the next fetch only gets what is new
+          git -C src checkout -q -f "$GITHUB_SHA"
+          git -C src clean -fdq # untracked leftovers; target/ and other ignored files stay
+          export CARGO_HOME="$ci/cargo" RUSTUP_HOME="$ci/rustup"
+          [ -x "$CARGO_HOME/bin/rustup" ] || curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --no-modify-path --profile minimal --default-toolchain stable -c clippy
+          "$CARGO_HOME/bin/rustup" update stable --no-self-update >/dev/null
+          printf 'CARGO_HOME=%s\nRUSTUP_HOME=%s\nSRC=%s\n' "$CARGO_HOME" "$RUSTUP_HOME" "$ci/src" >> "$GITHUB_ENV"
+          echo "$CARGO_HOME/bin" >> "$GITHUB_PATH"
+      # nextest runs every test binary's tests side by side; `cargo test` runs the binaries one after another.
+      - name: cargo-nextest
+        run: |
+          case "$(cargo nextest --version 2>/dev/null)" in "cargo-nextest 0.9.152 "*) exit 0 ;; esac
+          t=$(mktemp -d)
+          curl -fsSL -o "$t/nextest.tgz" https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-0.9.152/cargo-nextest-0.9.152-universal-apple-darwin.tar.gz
+          echo "2fadf57df4243e691f088ee3bff4f4ab9af16da0c95a1db84b5cb1685e098a76  $t/nextest.tgz" | shasum -a 256 -c
+          tar -xzf "$t/nextest.tgz" -C "$CARGO_HOME/bin"
+      # Clippy runs alongside, in a target dir of its own. The runner kills the step's process group when a job is
+      # cancelled; the trap does the same when a step fails, so nothing keeps running on the persistent runner.
+      - name: Clippy and tests
+        working-directory: ${{ env.SRC }}
+        run: |
+          ulimit -n 4096 # the runners start with launchd's 256 open files; the tests run dozens of servers at once
+          cargo clippy --locked --all-targets --target-dir target/clippy -- -D warnings & clippy=$!
+          trap 'trap "" TERM; kill 0' EXIT # the step's process group: whatever is left, once it ends
+          cargo nextest run --locked --all-targets --cargo-quiet -E 'not binary_id(plaintext-wasm::extension)'
+          wait $clippy
+      - name: The landing page shows the release key docs/install checks
+        working-directory: ${{ env.SRC }}
+        run: |
+          key=$(sed -n "s/^key='\(.*\)'$/\1/p" docs/install)
+          [ -n "$key" ] && grep -qF "$key" docs/index.html
+
+  # The extension's core, driven under Node through the extension's own fetch glue against a real server, then both
+  # packages. That build is tested and linted, never shipped: no whole-program LTO, which takes several times longer.
+  extension:
+    if: github.event_name != 'pull_request' || contains(fromJSON('["backmeupplz","renovate","claude","radiant"]'), github.event.pull_request.user.login)
+    runs-on: macos-latest
+    timeout-minutes: 30
+    env:
+      CARGO_INCREMENTAL: 1 # see check
+    steps:
+      - name: Sources and Rust
+        run: |
+          ci="${PWD%%/work/*}/ci/plaintext.noindex" # .noindex keeps Spotlight out of the builds
+          rm -rf "${ci%.noindex}" # its first name, ~5 GB; drop this line after 2026-12-12
+          mkdir -p "$ci" && cd "$ci"
+          rm -f src/.git/index.lock src/.git/shallow.lock # left by a cancelled run
+          [ -d src/.git ] || git init -q src
+          git -C src cat-file -e "$GITHUB_SHA^{commit}" 2>/dev/null ||
+            git -C src fetch -q --no-tags "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "+$GITHUB_SHA:refs/ci/head" # a ref: the next fetch only gets what is new
+          git -C src checkout -q -f "$GITHUB_SHA"
+          git -C src clean -fdq # untracked leftovers; target/ and other ignored files stay
+          export CARGO_HOME="$ci/cargo" RUSTUP_HOME="$ci/rustup"
+          [ -x "$CARGO_HOME/bin/rustup" ] || curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --no-modify-path --profile minimal --default-toolchain stable -c clippy
+          "$CARGO_HOME/bin/rustup" update stable --no-self-update >/dev/null
+          printf 'CARGO_HOME=%s\nRUSTUP_HOME=%s\nSRC=%s\n' "$CARGO_HOME" "$RUSTUP_HOME" "$ci/src" >> "$GITHUB_ENV"
+          echo "$CARGO_HOME/bin" >> "$GITHUB_PATH"
+      - name: cargo-nextest
+        run: |
+          case "$(cargo nextest --version 2>/dev/null)" in "cargo-nextest 0.9.152 "*) exit 0 ;; esac
+          t=$(mktemp -d)
+          curl -fsSL -o "$t/nextest.tgz" https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-0.9.152/cargo-nextest-0.9.152-universal-apple-darwin.tar.gz
+          echo "2fadf57df4243e691f088ee3bff4f4ab9af16da0c95a1db84b5cb1685e098a76  $t/nextest.tgz" | shasum -a 256 -c
+          tar -xzf "$t/nextest.tgz" -C "$CARGO_HOME/bin"
+      # The wasm builds in a target dir of its own while the test builds: one target dir is one build at a time.
+      - name: Extension core and its test
+        working-directory: ${{ env.SRC }}
+        run: |
+          ulimit -n 4096
+          CARGO_TARGET_DIR=target/wasm-ext CARGO_PROFILE_WASM_LTO=false CARGO_PROFILE_WASM_CODEGEN_UNITS=16 wasm/build.sh extension >/dev/null & wasm=$!
+          trap 'trap "" TERM; kill 0' EXIT # the step's process group: whatever is left, once it ends
+          cargo nextest run --locked --workspace --test extension --cargo-quiet --no-run
+          wait $wasm
+          PLAINTEXT_REQUIRE_PKG=1 cargo nextest run --locked --workspace --test extension --cargo-quiet
+      - name: Both extension packages, linted as AMO does
+        working-directory: ${{ env.SRC }}
+        run: |
+          python3 extension/package.py
+          npx --yes web-ext@10.8.0 lint --source-dir extension/dist/firefox --self-hosted
+
+  wasm:
+    if: github.event_name != 'pull_request' || contains(fromJSON('["backmeupplz","renovate","claude","radiant"]'), github.event.pull_request.user.login)
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - name: Sources and Rust
+        run: |
+          ci="${PWD%%/work/*}/ci/plaintext.noindex" # .noindex keeps Spotlight out of the builds
+          rm -rf "${ci%.noindex}" # its first name, ~5 GB; drop this line after 2026-12-12
+          mkdir -p "$ci" && cd "$ci"
+          rm -f src/.git/index.lock src/.git/shallow.lock # left by a cancelled run
+          [ -d src/.git ] || git init -q src
+          git -C src cat-file -e "$GITHUB_SHA^{commit}" 2>/dev/null ||
+            git -C src fetch -q --no-tags "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "+$GITHUB_SHA:refs/ci/head" # a ref: the next fetch only gets what is new
+          git -C src checkout -q -f "$GITHUB_SHA"
+          git -C src clean -fdq # untracked leftovers; target/ and other ignored files stay
+          export CARGO_HOME="$ci/cargo" RUSTUP_HOME="$ci/rustup"
+          [ -x "$CARGO_HOME/bin/rustup" ] || curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --no-modify-path --profile minimal --default-toolchain stable -c clippy
+          "$CARGO_HOME/bin/rustup" update stable --no-self-update >/dev/null
+          printf 'CARGO_HOME=%s\nRUSTUP_HOME=%s\nSRC=%s\n' "$CARGO_HOME" "$RUSTUP_HOME" "$ci/src" >> "$GITHUB_ENV"
+          echo "$CARGO_HOME/bin" >> "$GITHUB_PATH"
+      # The Mac builds the same bytes as linux/amd64 (see wasm/build.sh).
+      - name: docs/s matches the source
+        working-directory: ${{ env.SRC }}
+        run: |
+          wasm/build.sh
+          git status --porcelain docs/s
+          test -z "$(git status --porcelain docs/s)" || { echo "Run wasm/build.sh and commit docs/s/"; exit 1; }
+
+  # Also on every push to main, outside the PR time budget: our own PRs build and test on macOS only, and this is the
+  # Linux build (the CLI's Linux-only security-key code, glibc) that would otherwise only show up at release.
+  check-outside:
+    if: github.event_name == 'push' || !contains(fromJSON('["backmeupplz","renovate","claude","radiant"]'), github.event.pull_request.user.login)
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -36,7 +168,8 @@ jobs:
           key=$(sed -n "s/^key='\(.*\)'$/\1/p" docs/install)
           [ -n "$key" ] && grep -qF "$key" docs/index.html
 
-  wasm:
+  wasm-outside:
+    if: github.event_name == 'pull_request' && !contains(fromJSON('["backmeupplz","renovate","claude","radiant"]'), github.event.pull_request.user.login)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -51,8 +184,6 @@ jobs:
         run: |
           git status --porcelain docs/s
           test -z "$(git status --porcelain docs/s)" || { echo "Run wasm/build.sh and commit docs/s/"; exit 1; }
-      # The extension's core, driven under Node through the extension's own
-      # fetch glue against a real server; then both packages, linted as AMO does.
       - run: wasm/build.sh extension
       - run: PLAINTEXT_REQUIRE_PKG=1 cargo test --locked -p plaintext-wasm --test extension
       - run: python3 extension/package.py

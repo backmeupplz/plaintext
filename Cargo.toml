@@ -13,6 +13,14 @@ opt-level = 3
 opt-level = 3
 [profile.dev.package.ml-kem]
 opt-level = 3
+# Tests push tens of MB through crypto, JSON and SQLite: unoptimized, that alone took minutes. The client stays
+# unoptimized: its test binary is the longest build, and optimizing it doesn't make the tests faster.
+[profile.test.package."*"]
+opt-level = 3
+[profile.test.package.plaintext-core]
+opt-level = 1
+[profile.test.package.plaintext-server]
+opt-level = 1
 
 [profile.release]
 lto = true
