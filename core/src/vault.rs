@@ -237,12 +237,16 @@ impl Vault {
     /// yet, and another device bringing back a deleted item with an edit it hadn't
     /// pushed. Call it right after a pull, with the server's time.
     pub fn collect_files(&mut self, listed: &[Hex], now: u64, grace: u64) -> Vec<Hex> {
-        // A snapshot from before `base_files` can't say what a pending change replaces.
+        // A snapshot from before `base_files` (Android 0.1.0-test.1) can't say what a
+        // pending change to a pushed item replaces, so nothing in the vault goes
+        // until that change is pushed or discarded. Guessing from the item's
+        // `history` could delete a file the server's copy still lists. Over the
+        // quota, deletes still go out on their own (`push_async`), freeing their room.
         if self.dirty.iter().chain(&self.deleted).any(|id| self.base.contains_key(id) && !self.base_files.contains_key(id)) {
+            self.unnote_used_files();
             return Vec::new();
         }
-        let pending = self.base_files.iter().filter(|(id, _)| self.dirty.contains(id) || self.deleted.contains(id));
-        let used: BTreeSet<Hex> = self.items().flat_map(|(_, i)| i.file_ids()).chain(pending.flat_map(|(_, f)| f.iter().copied())).collect();
+        let used = self.used_files();
         // The clock only runs while this device keeps looking: after a gap of more
         // than two graces (a laptop left closed) every file starts over, since a
         // file may have been referenced again in between. `now` is the server's.
@@ -254,6 +258,19 @@ impl Vault {
         let since = |f: &Hex| seen.get(f).map_or(now, |s| (*s).min(now));
         self.orphans = listed.iter().filter(|f| !used.contains(f)).map(|f| (*f, since(f))).collect();
         self.orphans.iter().filter(|(_, since)| now >= since.saturating_add(grace)).map(|(f, _)| *f).collect()
+    }
+
+    /// The files the items here refer to, and the server's copies of pending changes.
+    fn used_files(&self) -> BTreeSet<Hex> {
+        let pending = self.base_files.iter().filter(|(id, _)| self.dirty.contains(id) || self.deleted.contains(id));
+        self.items().flat_map(|(_, i)| i.file_ids()).chain(pending.flat_map(|(_, f)| f.iter().copied())).collect()
+    }
+
+    /// For a sync that doesn't list the files: a file referenced again loses its
+    /// note now, as `collect_files` would drop it, so its week starts over.
+    pub fn unnote_used_files(&mut self) {
+        let used = self.used_files();
+        self.orphans.retain(|f, _| !used.contains(f));
     }
 
     pub fn set_meta(&mut self, meta: VaultMeta) {

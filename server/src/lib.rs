@@ -2138,18 +2138,37 @@ async fn put_file(
     Ok(StatusCode::NO_CONTENT)
 }
 
-async fn list_files(State(db): State<Db>, h: HeaderMap, Path(id): Path<String>) -> R<Json<FileList>> {
+#[derive(Deserialize)]
+struct FilesAfter {
+    after: Option<String>,
+}
+
+async fn list_files(
+    State(db): State<Db>,
+    axum::Extension(cfg): axum::Extension<Config>,
+    h: HeaderMap,
+    Path(id): Path<String>,
+    Query(q): Query<FilesAfter>,
+) -> R<Json<FileList>> {
     let vault = hex_id(&id)?;
+    let after = q.after.as_deref().map(hex_id).transpose()?;
     let db = lock(&db);
     let c = caller(&db, &h)?;
     need_role(&db, &vault, &c.username, Role::Writer)?;
-    let mut st = db.prepare("SELECT id, length(blob) FROM files WHERE vault_id = ? ORDER BY id").map_err(db_err)?;
-    let files = st
-        .query_map([&vault[..]], |r| Ok(FileInfo { id: Hex(r.get(0)?), size: r.get(1)? }))
+    // Pages of about a pull page's bytes (an entry is under 64 bytes of JSON), so
+    // a vault of many tiny files doesn't hold the database for one huge answer.
+    let page = (cfg.pull_page.unwrap_or(PULL_PAGE) / 64).max(1);
+    let mut st = db.prepare("SELECT id, length(blob) FROM files WHERE vault_id = ? AND id > ? ORDER BY id LIMIT ?").map_err(db_err)?;
+    let mut files: Vec<FileInfo> = st
+        .query_map(params![&vault[..], after.as_ref().map_or(&[][..], |a| &a[..]), page as i64 + 1], |r| {
+            Ok(FileInfo { id: Hex(r.get(0)?), size: r.get(1)? })
+        })
         .map_err(db_err)?
         .collect::<Result<_, _>>()
         .map_err(db_err)?;
-    Ok(Json(FileList { now: now(), files }))
+    let more = files.len() > page;
+    files.truncate(page);
+    Ok(Json(FileList { now: now(), files, more }))
 }
 
 async fn get_file(State(db): State<Db>, h: HeaderMap, Path((id, fid)): Path<(String, String)>) -> R<Vec<u8>> {

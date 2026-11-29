@@ -852,21 +852,10 @@ fn run(cli: Cli) -> Res<()> {
         }
         Cmd::Attach { item, file } => {
             let mut s = state::open()?;
-            let (vid, id, mut it) = s.one(&item, None)?;
+            let (vid, id, it) = s.one(&item, None)?;
             let data = std::fs::read(&file)?;
             let name = std::path::Path::new(&file).file_name().and_then(|n| n.to_str()).unwrap_or("file").to_string();
-            let f = s.upload_file(&vid, &name, &data)?;
-            let fid = f.id;
-            it.files.push(f);
-            if let Err(e) = s.put_item(&vid, id, it) {
-                // The server refused the item, so nothing lists the file: don't leave
-                // it behind. After a network error or a proxy's 5xx the push may have
-                // landed; a later sync collects the file if it didn't.
-                if matches!(e, plaintext_client::Error::Server(400..=499 | 507, _)) {
-                    let _ = s.delete_file(&vid, &fid);
-                }
-                return Err(e.into());
-            }
+            attach(&mut s, &vid, id, it, &name, &data)?;
             state::save(&s)?;
             say!("Attached {name}.");
         }
@@ -1299,6 +1288,21 @@ fn user_cmd(u: UserCmd) -> Res<()> {
     Ok(())
 }
 
+/// Upload `data` as an attachment and push `it` listing it.
+fn attach(s: &mut S, vid: &Hex, id: Hex, mut it: Item, name: &str, data: &[u8]) -> Result<(), plaintext_client::Error> {
+    let f = s.upload_file(vid, name, data)?;
+    let fid = f.id;
+    it.files.push(f);
+    s.put_item(vid, id, it).inspect_err(|e| {
+        // The server refused the item, so nothing lists the file: don't leave
+        // it behind. After a network error or a proxy's 5xx the push may have
+        // landed; a later sync collects the file if it didn't.
+        if matches!(e, plaintext_client::Error::Server(400..=499 | 507, _)) {
+            let _ = s.delete_file(vid, &fid);
+        }
+    })
+}
+
 #[cfg(test)]
 mod tests {
     #[test]
@@ -1318,6 +1322,27 @@ mod tests {
         assert_eq!(it.totp, "JBSWY3DPEHPK3PXP");
         super::set_totp(&mut it, "").unwrap();
         assert_eq!(it.totp, "");
+    }
+
+    /// An attachment whose item the server refuses doesn't stay behind on it.
+    #[test]
+    fn a_refused_attach_deletes_its_upload() {
+        let (url, db) = crate::seckey::tests::server();
+        let (_, s) = plaintext_client::Session::signup(crate::state::http(&url).unwrap(), "alice", "correct horse", None, "test").unwrap();
+        let mut s = s.unwrap();
+        s.sync().unwrap();
+        let vid = s.default_vault().unwrap();
+        let id = super::new_item_id();
+        // Over the server's 1 MiB an item: refused with a 400.
+        let big = super::Item { title: "Scan".into(), notes: "x".repeat(1 << 20), ..Default::default() };
+        let err = super::attach(&mut s, &vid, id, big, "scan.pdf", b"%PDF").unwrap_err();
+        assert!(matches!(err, plaintext_client::Error::Server(400..=499, _)), "{err}");
+        assert!(s.files(&vid).unwrap().files.is_empty(), "the upload is gone");
+        // An item the server takes keeps its attachment.
+        let ok = super::Item { title: "Scan".into(), ..Default::default() };
+        super::attach(&mut s, &vid, id, ok, "scan.pdf", b"%PDF").unwrap();
+        assert_eq!(s.files(&vid).unwrap().files.len(), 1);
+        let _ = std::fs::remove_file(db);
     }
 
     #[test]

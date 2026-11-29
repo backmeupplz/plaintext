@@ -233,6 +233,9 @@ pub const NONE: Option<&()> = None;
 /// How long a file no item refers to stays on the server (`Session::collect_files`).
 pub const FILE_GRACE: u64 = 7 * 24 * 3600;
 
+/// How often `sync` lists a vault's files to collect them, in seconds.
+const FILE_LIST_EVERY: u64 = 3600;
+
 /// Why the apps can't drop changes a sync said it couldn't send: it can now.
 const WRITER_AGAIN: &str = "You can write to this vault again, so these changes go out with the next sync.";
 
@@ -367,6 +370,8 @@ pub struct Session<T: AsyncTransport> {
     /// and only the first part would carry the deletes. Assumed until a session
     /// restored offline first fetches the account.
     quota: bool,
+    /// When `sync` last listed each vault's files (`collect_files_due`), by this device's clock.
+    files_listed: BTreeMap<Hex, u64>,
 }
 
 /// Something the last sync couldn't do, in words (which may end with a CLI hint).
@@ -459,6 +464,7 @@ impl<T: AsyncTransport> Session<T> {
             unsendable: Vec::new(),
             stage_past: STAGE_PAST,
             quota: acct.quota.is_some(),
+            files_listed: BTreeMap::new(),
         }
     }
 
@@ -467,7 +473,7 @@ impl<T: AsyncTransport> Session<T> {
     pub async fn resume_async(t: T, token: String, account: Account) -> Result<Self> {
         let acct: AccountResponse = call_async(&t, "GET", "/v1/account", Some(&token), NONE).await?;
         let keyring = Keyring::open(&account, &acct.keyring.0)?;
-        Ok(Session { t, token, account, keyring, keyring_counter: Some(acct.keyring_counter), keyring_dirty: false, admin: acct.admin, vaults: BTreeMap::new(), hidden: BTreeMap::new(), gone: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), stage_past: STAGE_PAST, quota: acct.quota.is_some() })
+        Ok(Session { t, token, account, keyring, keyring_counter: Some(acct.keyring_counter), keyring_dirty: false, admin: acct.admin, vaults: BTreeMap::new(), hidden: BTreeMap::new(), gone: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), stage_past: STAGE_PAST, quota: acct.quota.is_some(), files_listed: BTreeMap::new() })
     }
 
     /// Pick up a stored session with no network: the token and Account Key plus
@@ -476,7 +482,7 @@ impl<T: AsyncTransport> Session<T> {
     pub fn restore(t: T, token: String, account: Account, keyring_blob: &[u8]) -> Result<Self> {
         let keyring = Keyring::open(&account, keyring_blob)?;
         // No counter yet: the first sync or keyring save merges, so pins this copy never sent go up.
-        Ok(Session { t, token, account, keyring, keyring_counter: None, keyring_dirty: false, admin: false, vaults: BTreeMap::new(), hidden: BTreeMap::new(), gone: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), stage_past: STAGE_PAST, quota: true })
+        Ok(Session { t, token, account, keyring, keyring_counter: None, keyring_dirty: false, admin: false, vaults: BTreeMap::new(), hidden: BTreeMap::new(), gone: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), stage_past: STAGE_PAST, quota: true, files_listed: BTreeMap::new() })
     }
 
     pub async fn call_async<R: DeserializeOwned>(&self, method: &str, path: &str, body: Option<&impl Serialize>) -> Result<R> {
@@ -521,12 +527,12 @@ impl<T: AsyncTransport> Session<T> {
             self.vaults.entry(*id).or_insert(v);
             match self.sync_and_tidy(id).await {
                 // Best effort: an older server or a role that changed mid-run just means next time.
-                Ok(()) => drop(self.collect_files_async(id, 0).await),
+                Ok(()) => drop(self.collect_files_due(id).await),
                 // Every held-back change comes after a pull, so collecting is still safe, and
                 // over quota it's what makes room for the refused change (though another
                 // device may collect that change's own uploads meanwhile; DESIGN "Attachments").
                 Err(e) if e.held_back() => {
-                    drop(self.collect_files_async(id, 0).await);
+                    drop(self.collect_files_due(id).await);
                     // A 409 is worth retrying soon, so it's the one reported.
                     if !matches!(full, Some(Error::Server(409, _))) {
                         full = Some(e);
@@ -1013,6 +1019,23 @@ impl<T: AsyncTransport> Session<T> {
         self.pull_async(id).await
     }
 
+    /// `collect_files_async` for `sync`, at most once every `FILE_LIST_EVERY` per
+    /// vault: a session that keeps running (`plaintext mcp` syncs on every tool
+    /// call) needn't list every file each time, and the week's grace hardly notices.
+    /// The syncs in between still drop the notes of files referenced again.
+    async fn collect_files_due(&mut self, vault: &Hex) -> Result<()> {
+        let t = now();
+        if self.files_listed.get(vault).is_some_and(|l| l.abs_diff(t) < FILE_LIST_EVERY) {
+            if let Some(v) = self.vaults.get_mut(vault) {
+                v.unnote_used_files();
+            }
+            return Ok(());
+        }
+        self.collect_files_async(vault, 0).await?;
+        self.files_listed.insert(*vault, t);
+        Ok(())
+    }
+
     /// Delete the vault's files that no item refers to once this device has seen
     /// them so for `FILE_GRACE` (`Vault::collect_files`). They come from deleted
     /// items, edits that dropped them, and uploads whose item never got pushed;
@@ -1024,13 +1047,37 @@ impl<T: AsyncTransport> Session<T> {
         if v.role(self.username(), now()).is_none_or(|r| r < Role::Writer) {
             return Ok(());
         }
-        let list: FileList = self.call_async("GET", &format!("/v1/vaults/{vault}/files"), NONE).await?;
+        let list = self.files_async(vault).await?;
         let listed: Vec<Hex> = list.files.into_iter().map(|f| f.id).collect();
         let due = self.vaults.get_mut(vault).expect("checked above").collect_files(&listed, list.now + skew, FILE_GRACE);
         for f in &due {
             self.call_async::<()>("DELETE", &format!("/v1/vaults/{vault}/files/{f}"), NONE).await?;
         }
         Ok(())
+    }
+
+    /// Every page of a vault's file listing, joined, with the first page's clock.
+    async fn files_async(&self, vault: &Hex) -> Result<FileList> {
+        let mut all: Option<FileList> = None;
+        loop {
+            let after = all.as_ref().and_then(|a| a.files.last()).map_or(String::new(), |f| format!("?after={}", f.id));
+            let page: FileList = self.call_async("GET", &format!("/v1/vaults/{vault}/files{after}"), NONE).await?;
+            let last = all.as_ref().and_then(|a| a.files.last()).map(|f| f.id);
+            // A server whose pages don't move on would keep a device asking forever.
+            if page.more && page.files.last().is_none_or(|f| last.is_some_and(|l| f.id <= l)) {
+                return Err(plaintext_core::Error::Tampered.into());
+            }
+            let more = page.more;
+            match &mut all {
+                None => all = Some(page),
+                Some(a) => a.files.extend(page.files),
+            }
+            if !more {
+                let mut all = all.expect("set above");
+                all.more = false;
+                return Ok(all);
+            }
+        }
     }
 
     /// Fold in this device's own copy of the keyring (saved after the last run):
@@ -1296,7 +1343,7 @@ impl<T: Transport> Session<T> {
     pub fn offline(t: T, token: String, account: Account, dir: &Path) -> Result<Self> {
         let blob = std::fs::read(dir.join("keyring.bin")).map_err(|_| Error::NotFound("this device's saved copy".into()))?;
         let keyring = Keyring::open(&account, &blob)?;
-        let mut s = Session { t, token, account, keyring, keyring_counter: None, keyring_dirty: false, admin: false, vaults: BTreeMap::new(), hidden: BTreeMap::new(), gone: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), stage_past: STAGE_PAST, quota: true };
+        let mut s = Session { t, token, account, keyring, keyring_counter: None, keyring_dirty: false, admin: false, vaults: BTreeMap::new(), hidden: BTreeMap::new(), gone: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), stage_past: STAGE_PAST, quota: true, files_listed: BTreeMap::new() };
         s.load_vaults(dir);
         Ok(s)
     }
@@ -1677,7 +1724,7 @@ impl<T: Transport> Session<T> {
 
     /// The files uploaded to a vault, with their sealed sizes, whether or not an item lists them (writers).
     pub fn files(&self, vault: &Hex) -> Result<FileList> {
-        self.call("GET", &format!("/v1/vaults/{vault}/files"), NONE)
+        block_on(self.files_async(vault))
     }
 
     /// `collect_files_async`, for tests that move the clock.

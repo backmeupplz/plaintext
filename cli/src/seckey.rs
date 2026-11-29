@@ -730,7 +730,7 @@ pub mod tests {
     }
 
     /// A server on a fresh database, as in the client's end-to-end tests.
-    fn server() -> (String, std::path::PathBuf) {
+    pub(crate) fn server() -> (String, std::path::PathBuf) {
         let path = std::env::temp_dir().join(format!("plaintext-cli-{}.db", hex::encode(random::<8>())));
         let db = plaintext_server::open_db(path.to_str().unwrap()).unwrap();
         let (tx, rx) = std::sync::mpsc::channel();

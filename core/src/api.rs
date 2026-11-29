@@ -539,12 +539,15 @@ pub struct NewLink {
     pub max_views: Option<u32>,
 }
 
-/// `GET /v1/vaults/{id}/files`: every uploaded file, and the server's clock
-/// (unix seconds), which times collection so a device's own clock can't.
+/// `GET /v1/vaults/{id}/files[?after=<file id>]`: the uploaded files by id, and
+/// the server's clock (unix seconds), which times collection so a device's own
+/// clock can't. `more`: the next page starts after the last file here.
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct FileList {
     pub now: u64,
     pub files: Vec<FileInfo>,
+    #[serde(default)]
+    pub more: bool,
 }
 
 /// An uploaded file; `size` is the sealed blob's.

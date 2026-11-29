@@ -185,10 +185,15 @@ struct Evil {
     hide: std::cell::Cell<Option<Hex>>,
     replay: std::cell::RefCell<Option<(String, Vec<u8>)>>,
     files_now: std::cell::Cell<Option<u64>>,
+    /// File listings asked for (pages).
+    listings: std::cell::Cell<u32>,
 }
 
 impl Transport for Evil {
     fn send(&self, method: &str, path: &str, token: Option<&str>, body: Option<Vec<u8>>) -> Result<(u16, Vec<u8>)> {
+        if method == "GET" && path.split('?').next().is_some_and(|p| p.ends_with("/files")) {
+            self.listings.set(self.listings.get() + 1);
+        }
         if let Some((prefix, bytes)) = &*self.replay.borrow()
             && method == "GET"
             && path.starts_with(prefix.as_str())
@@ -224,7 +229,7 @@ impl Transport for Evil {
 }
 
 fn evil(url: &str) -> Evil {
-    Evil { inner: Http::new(url), old_keyring: Default::default(), hide: Default::default(), replay: Default::default(), files_now: Default::default() }
+    Evil { inner: Http::new(url), old_keyring: Default::default(), hide: Default::default(), replay: Default::default(), files_now: Default::default(), listings: Default::default() }
 }
 
 #[test]
@@ -687,6 +692,8 @@ fn storage_quota() {
     let r = alice.import(vec![import::Imported { name: String::new(), items: vec![(item("Waiting", "w"), vec![])] }], None).unwrap();
     assert!(matches!(r.sync_error, Some(Error::Server(507, _))), "{r:?}");
     assert!(alice.vaults[&personal].has_changes());
+    // An hour on, as far as `collect_files_due` goes.
+    alice.files_listed.clear();
     assert_eq!(status(alice.sync()), 507);
     assert_eq!(alice.download_file(&personal, &big).unwrap().len(), 300_000);
     alice.collect_files(&personal, FILE_GRACE).unwrap();
@@ -844,6 +851,55 @@ fn file_garbage_collection() {
     assert_eq!(alice.download_file(&v, &car_file).unwrap(), b"title");
     assert_eq!(alice.download_file(&v, &old).unwrap(), b"first version");
     assert_eq!(alice.download_file(&v, &kept).unwrap(), b"the deed");
+    // Once those changes are pushed, it collects again.
+    alice.sync().unwrap();
+    alice.collect_files(&v, 0).unwrap();
+    alice.collect_files(&v, FILE_GRACE).unwrap();
+    for f in [&car_file, &old, &kept] {
+        assert_eq!(status(alice.download_file(&v, f)), 404);
+    }
+    let _ = std::fs::remove_file(&path);
+}
+
+/// The file listing comes in pages, which the client joins and collects across;
+/// a server whose pages don't move on is refused instead of asked forever.
+#[test]
+fn file_listing_comes_in_pages() {
+    // Two files a page.
+    let (url, path) = server_with(plaintext_server::Config { open_signup: true, pull_page: Some(128), ..Default::default() });
+    let (_, mut alice) = join(evil(&url), "alice", "alice pw", None, "t");
+    alice.sync().unwrap();
+    let v = alice.default_vault().unwrap();
+    let refs: Vec<_> = (0..5u8).map(|i| alice.upload_file(&v, "f", &[i]).unwrap()).collect();
+    let mut want: Vec<Hex> = refs.iter().map(|f| f.id).collect();
+    want.sort();
+    let first: FileList = alice.call("GET", &format!("/v1/vaults/{v}/files"), NONE).unwrap();
+    assert_eq!((first.files.len(), first.more), (2, true));
+    let all = alice.files(&v).unwrap();
+    assert_eq!((all.files.iter().map(|f| f.id).collect::<Vec<_>>(), all.more), (want, false));
+    // A sync lists them at most once an hour (it did when alice joined).
+    let asked = alice.t.listings.get();
+    alice.sync().unwrap();
+    assert_eq!(alice.t.listings.get(), asked);
+    alice.files_listed.clear();
+    alice.sync().unwrap();
+    assert_eq!(alice.t.listings.get(), asked + 3, "three pages");
+    // That sync noted all five. One an item lists again loses its note at the
+    // next sync, though that one doesn't list: deleted again, its week starts over.
+    let id = plaintext_core::new_item_id();
+    alice.put_item(&v, id, Item { files: vec![refs[0].clone()], ..item("Scan", "s") }).unwrap();
+    alice.sync().unwrap();
+    assert_eq!(alice.t.listings.get(), asked + 3);
+    alice.delete_item(&v, id).unwrap();
+    alice.collect_files(&v, FILE_GRACE).unwrap();
+    assert_eq!(alice.files(&v).unwrap().files.iter().map(|f| f.id).collect::<Vec<_>>(), [refs[0].id]);
+    alice.collect_files(&v, 2 * FILE_GRACE).unwrap();
+    assert!(alice.files(&v).unwrap().files.is_empty());
+
+    let f = alice.upload_file(&v, "f", b"x").unwrap();
+    let stuck = FileList { now: now(), files: vec![FileInfo { id: f.id, size: 1 }], more: true };
+    *alice.t.replay.borrow_mut() = Some((format!("/v1/vaults/{v}/files"), serde_json::to_vec(&stuck).unwrap()));
+    assert!(matches!(alice.files(&v), Err(Error::Core(plaintext_core::Error::Tampered))));
     let _ = std::fs::remove_file(&path);
 }
 
