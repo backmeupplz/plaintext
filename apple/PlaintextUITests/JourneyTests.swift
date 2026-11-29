@@ -26,8 +26,9 @@ final class JourneyTests: XCTestCase {
     /// Waits for `e`, scrolling to it when it's off screen in a list.
     func tap(_ e: XCUIElement, _ timeout: TimeInterval = 15) {
         if !e.waitForExistence(timeout: min(timeout, 4)) || !e.isHittable {
-            for _ in 0..<4 where !(e.exists && e.isHittable) { app.swipeUp() }
-            for _ in 0..<8 where !(e.exists && e.isHittable) { app.swipeDown() }
+            // Each swipe gets a second to settle: on a busy CI VM the list is still scrolling when it's checked.
+            for _ in 0..<4 where !(e.exists && e.isHittable) { app.swipeUp(); sleep(1) }
+            for _ in 0..<8 where !(e.exists && e.isHittable) { app.swipeDown(); sleep(1) }
         }
         XCTAssertTrue(e.waitForExistence(timeout: timeout), "missing \(e)")
         e.tap()
@@ -197,7 +198,14 @@ final class JourneyTests: XCTestCase {
         sleep(2)
         shot("unlock")
         let bio = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Unlock with'")).firstMatch
-        if bio.exists { bio.tap() } else { type(app.secureTextFields["Password"], password + "\n") }
-        XCTAssertTrue(app.tabBars.buttons["Items"].waitForExistence(timeout: 60))
+        let items = app.tabBars.buttons["Items"]
+        if bio.exists {
+            bio.tap()
+            // LocalAuthentication gives the Face ID sheet 5 s to come up, which a busy CI VM can miss: try again.
+            for _ in 0..<2 where !items.waitForExistence(timeout: 20) && bio.exists { bio.tap() }
+        } else {
+            type(app.secureTextFields["Password"], password + "\n")
+        }
+        XCTAssertTrue(items.waitForExistence(timeout: 60))
     }
 }

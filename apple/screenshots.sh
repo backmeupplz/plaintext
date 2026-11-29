@@ -13,6 +13,7 @@ cd "$(dirname "$0")/.."
 sim=$1 theme=$2 out=$3
 tmp=$(mktemp -d)
 cargo build -q -p plaintext-server -p plaintext-cli
+bin=${CARGO_TARGET_DIR:-target}/debug
 # The CLI keeps its unlocked session per terminal, so each call gets a pty that
 # answers bob's password prompt.
 cat >"$tmp/pt.exp" <<'EXP'
@@ -28,9 +29,9 @@ expect {
 lassign [wait] pid spawnid os code
 exit $code
 EXP
-pt() { PT_PW="bob's long password" PLAINTEXT_HOME="$tmp/bob" PLAINTEXT_KEYCHAIN=file expect "$tmp/pt.exp" target/debug/plaintext "$@"; }
+pt() { PT_PW="bob's long password" PLAINTEXT_HOME="$tmp/bob" PLAINTEXT_KEYCHAIN=file expect "$tmp/pt.exp" "$bin/plaintext" "$@"; }
 
-PLAINTEXT_ADDR=127.0.0.1:7959 PLAINTEXT_DB="$tmp/db" PLAINTEXT_SETUP_CODE=setup target/debug/plaintext-server >"$tmp/server.log" 2>&1 &
+PLAINTEXT_ADDR=127.0.0.1:7959 PLAINTEXT_DB="$tmp/db" PLAINTEXT_SETUP_CODE=setup "$bin/plaintext-server" >"$tmp/server.log" 2>&1 &
 server=$!
 trap 'kill $server ${watcher:-} ${matcher:-} 2>/dev/null; rm -rf "$tmp"' EXIT
 sleep 1
@@ -38,7 +39,7 @@ url=http://127.0.0.1:7959
 
 # bob, through the CLI's password prompts.
 sk=$(PLAINTEXT_HOME="$tmp/bob" PLAINTEXT_KEYCHAIN=file expect -c "
-  spawn target/debug/plaintext signup --server $url --username bob --invite setup
+  spawn $bin/plaintext signup --server $url --username bob --invite setup
   expect \"New password:\"; send \"bob's long password\r\"
   expect \"Again:\"; send \"bob's long password\r\"
   expect eof" | grep -o 'A1-[A-Z0-9-]*' | sed -n 1p)
@@ -77,7 +78,7 @@ xcrun simctl status_bar "$sim" override --time 9:41 --batteryState charged --bat
 rm -rf "$tmp/result.xcresult"
 TEST_RUNNER_PT_SERVER=$url TEST_RUNNER_PT_INVITE=$invite TEST_RUNNER_PT_IMPORT_FILE="$tmp/export.1pux" \
   xcodebuild -quiet -project apple/Plaintext.xcodeproj -scheme Journey -destination "platform=iOS Simulator,name=$sim" \
-  -derivedDataPath "${DERIVED_DATA:-apple/build}" -resultBundlePath "$tmp/result.xcresult" test || status=$?
+  -derivedDataPath "${DERIVED_DATA:-apple/build}" -resultBundlePath "$tmp/result.xcresult" -only-testing:PlaintextUITests/JourneyTests test || status=$?
 mkdir -p "$out"
 [ -z "${status:-}" ] || cp -R "$tmp/result.xcresult" "$out/" # to see why
 xcrun xcresulttool export attachments --path "$tmp/result.xcresult" --output-path "$tmp/att" >/dev/null || true
