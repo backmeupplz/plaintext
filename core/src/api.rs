@@ -391,6 +391,9 @@ pub enum SigninKeyAction {
     Remove { id: B64 },
     /// New recovery codes, replacing the old ones.
     Codes,
+    /// Refuse the approval page: only a key asked by the device signing in (or a
+    /// recovery code) finishes a sign-in (DESIGN "Approving someone else's sign-in").
+    DirectOnly { on: bool },
 }
 
 /// `GET /v1/account/signin-keys`. Any key listed means sign-in needs one.
@@ -398,6 +401,9 @@ pub enum SigninKeyAction {
 pub struct SigninKeys {
     pub keys: Vec<SigninKey>,
     pub codes_left: u32,
+    /// `SigninKeyAction::DirectOnly` is on.
+    #[serde(default)]
+    pub direct_only: bool,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]

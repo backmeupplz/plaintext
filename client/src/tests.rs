@@ -2867,10 +2867,51 @@ fn security_key_for_sign_in() {
     let SignIn::Key(mut p) = Session::sign_in(Http::new(&url), &d, "phone", Some(&trust)).unwrap() else { panic!("still trusted") };
     let (alice, _) = p.finish(Some(key.assert(&rp, &p.needed.challenge.0, &url)), None).unwrap();
 
+    // Only a key asked directly: the page is refused, before and after the key's answer.
+    let pending = |device: &str, trust: Option<&str>| match Session::sign_in(Http::new(&url), &d, device, trust).unwrap() {
+        SignIn::Key(p) => p,
+        SignIn::Done(_) => panic!("signed in without the key"),
+    };
+    alice.change_signin_keys(&d, now_ms(), &SigninKeyAction::DirectOnly { on: true }).unwrap();
+    assert!(alice.signin_keys().unwrap().direct_only);
+    let mut p = pending("tablet", None);
+    let c = hex::encode(&p.needed.challenge.0);
+    assert_eq!(t.send("GET", &format!("/v1/login/approve/{c}"), None, None).unwrap().0, 403);
+    let a = serde_json::to_vec(&key.assert(&rp, &p.needed.challenge.0, &url)).unwrap();
+    assert_eq!(t.send("POST", &format!("/v1/login/approve/{c}"), None, Some(a)).unwrap().0, 403);
+    assert_eq!(status(p.finish(None, None)), 403);
+    // Turned on while a sign-in was already approved there: still refused.
+    alice.change_signin_keys(&d, now_ms(), &SigninKeyAction::DirectOnly { on: false }).unwrap();
+    let mut p = pending("tablet", None);
+    let c = hex::encode(&p.needed.challenge.0);
+    let a = serde_json::to_vec(&key.assert(&rp, &p.needed.challenge.0, &url)).unwrap();
+    assert_eq!(t.send("POST", &format!("/v1/login/approve/{c}"), None, Some(a)).unwrap().0, 204);
+    alice.change_signin_keys(&d, now_ms(), &SigninKeyAction::DirectOnly { on: true }).unwrap();
+    assert_eq!(status(p.finish(None, None)), 403);
+    // The key asked directly, or a recovery code, still signs in.
+    let mut p = pending("tablet", None);
+    p.finish(Some(key.assert(&rp, &p.needed.challenge.0, &url)), None).unwrap();
+    pending("tablet", None).finish(None, Some(&fresh[1])).unwrap();
+    // A session approved on the page (before) can't turn it off.
+    let SignIn::Key(mut p) = Session::sign_in(Http::new(&url), &d, "phone", None).unwrap() else { panic!("trusted") };
+    alice.change_signin_keys(&d, now_ms(), &SigninKeyAction::DirectOnly { on: false }).unwrap();
+    let c = hex::encode(&p.needed.challenge.0);
+    let a = serde_json::to_vec(&key.assert(&rp, &p.needed.challenge.0, &url)).unwrap();
+    assert_eq!(t.send("POST", &format!("/v1/login/approve/{c}"), None, Some(a)).unwrap().0, 204);
+    let (approved, _) = p.finish(None, None).unwrap();
+    assert_eq!(status(approved.change_signin_keys(&d, now_ms(), &SigninKeyAction::DirectOnly { on: false })), 403);
+    // Turning it on ends that session; the recovery codes stay.
+    let codes_left = alice.signin_keys().unwrap().codes_left;
+    alice.change_signin_keys(&d, now_ms(), &SigninKeyAction::DirectOnly { on: true }).unwrap();
+    assert_eq!(status(approved.signin_keys()), 401);
+    assert_eq!((alice.signin_keys().unwrap().direct_only, alice.signin_keys().unwrap().codes_left), (true, codes_left));
+
     // Removing the last key turns it off.
     assert_eq!(status(alice.change_signin_keys(&d, now_ms(), &SigninKeyAction::Remove { id: B64(vec![1]) })), 404);
     assert!(alice.change_signin_keys(&d, now_ms(), &SigninKeyAction::Remove { id: B64(key.id.clone()) }).unwrap().codes.is_empty());
     assert!(matches!(Session::sign_in(Http::new(&url), &d, "phone", None).unwrap(), SignIn::Done(_)));
     assert_eq!(alice.signin_keys().unwrap().codes_left, 0);
+    assert!(!alice.signin_keys().unwrap().direct_only, "and the setting with it");
+    assert_eq!(status(alice.change_signin_keys(&d, now_ms(), &SigninKeyAction::DirectOnly { on: true })), 409);
     let _ = std::fs::remove_file(&path);
 }

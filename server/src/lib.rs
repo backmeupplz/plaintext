@@ -117,6 +117,10 @@ pub fn open_db(path: &str) -> rusqlite::Result<Connection> {
     if !has_col(&c, "sessions", "trust")? {
         c.execute_batch("ALTER TABLE sessions ADD COLUMN trust BLOB;")?;
     }
+    // An account that takes only a key asked directly (DESIGN "Approving someone else's sign-in").
+    if !has_col(&c, "accounts", "direct_keys")? {
+        c.execute_batch("ALTER TABLE accounts ADD COLUMN direct_keys INTEGER NOT NULL DEFAULT 0;")?;
+    }
     // Where a sign-in waiting for its key was started from, for the approval page.
     if !has_col(&c, "pending_logins", "ip")? {
         c.execute_batch("ALTER TABLE pending_logins ADD COLUMN ip TEXT NOT NULL DEFAULT '';")?;
@@ -793,12 +797,12 @@ async fn finish_login(State(db): State<Db>, axum::Extension(cfg): axum::Extensio
     let mut db = lock(&db);
     let tx = db.transaction().map_err(db_err)?;
     let ph = sha256(req.pending.as_bytes());
-    let (account, challenge, device, ttl, approved): (Vec<u8>, Vec<u8>, String, u64, bool) = tx
+    let (account, challenge, device, ttl, approved, direct): (Vec<u8>, Vec<u8>, String, u64, bool, bool) = tx
         .query_row(
-            "SELECT p.account_id, p.challenge, p.device, p.ttl, p.approved FROM pending_logins p JOIN accounts a ON a.id = p.account_id
+            "SELECT p.account_id, p.challenge, p.device, p.ttl, p.approved, a.direct_keys FROM pending_logins p JOIN accounts a ON a.id = p.account_id
              WHERE p.pending_hash = ? AND p.expires > ? AND a.disabled = 0",
             params![&ph[..], now()],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)),
         )
         .optional()
         .map_err(db_err)?
@@ -810,6 +814,9 @@ async fn finish_login(State(db): State<Db>, axum::Extension(cfg): axum::Extensio
             if used == 0 {
                 return Err((StatusCode::UNAUTHORIZED, "that recovery code is wrong or used"));
             }
+        }
+        (None, None) if direct => {
+            return Err((StatusCode::FORBIDDEN, "this account doesn't take approvals on the page: use a recovery code, or sign in where the device asks your security key itself"));
         }
         (None, None) if approved => {}
         (None, None) => return Err((StatusCode::CONFLICT, "the security key hasn't approved this sign-in yet")),
@@ -863,15 +870,27 @@ struct PendingLogin {
 /// The pending login the approval page names by its challenge.
 fn pending_by_challenge(db: &Connection, challenge: &str) -> R<PendingLogin> {
     let c = hex::decode(challenge).map_err(|_| (BAD, "bad id"))?;
-    db.query_row(
-        "SELECT account_id, challenge, device, ip, expires FROM pending_logins WHERE challenge = ? AND expires > ? AND approved = 0",
-        params![c, now()],
-        |r| Ok(PendingLogin { account: r.get(0)?, challenge: r.get(1)?, device: r.get(2)?, ip: r.get(3)?, expires: r.get(4)? }),
-    )
-    .optional()
-    .map_err(db_err)?
-    .ok_or((StatusCode::NOT_FOUND, "this sign-in is finished or took too long: sign in again"))
+    let (p, direct) = db
+        .query_row(
+            "SELECT p.account_id, p.challenge, p.device, p.ip, p.expires, a.direct_keys FROM pending_logins p JOIN accounts a ON a.id = p.account_id
+             WHERE p.challenge = ? AND p.expires > ? AND p.approved = 0",
+            params![c, now()],
+            |r| Ok((PendingLogin { account: r.get(0)?, challenge: r.get(1)?, device: r.get(2)?, ip: r.get(3)?, expires: r.get(4)? }, r.get::<_, bool>(5)?)),
+        )
+        .optional()
+        .map_err(db_err)?
+        .ok_or((StatusCode::NOT_FOUND, "this sign-in is finished or took too long: sign in again"))?;
+    match direct {
+        true => Err(DIRECT_ONLY),
+        false => Ok(p),
+    }
 }
+
+/// An account that takes only a key asked directly refuses the approval page.
+const DIRECT_ONLY: (StatusCode, &str) = (
+    StatusCode::FORBIDDEN,
+    "this account takes a security key only when the device signing in asks it itself, not on this page: use a recovery code instead, or sign in from the CLI or the browser extension",
+);
 
 /// What the approval page shows: who, on which device, from where and when. The
 /// page's own address is added when it's another network, as a phished owner's would be.
@@ -919,7 +938,8 @@ async fn signin_keys(State(db): State<Db>, h: HeaderMap) -> R<Json<SigninKeys>> 
         .collect::<Result<_, _>>()
         .map_err(db_err)?;
     let codes_left = db.query_row("SELECT COUNT(*) FROM recovery_codes WHERE account_id = ?", [&c.id], |r| r.get(0)).map_err(db_err)?;
-    Ok(Json(SigninKeys { keys, codes_left }))
+    let direct_only = db.query_row("SELECT direct_keys FROM accounts WHERE id = ?", [&c.id], |r| r.get(0)).map_err(db_err)?;
+    Ok(Json(SigninKeys { keys, codes_left, direct_only }))
 }
 
 const MAX_SIGNIN_KEYS: i64 = 10;
@@ -1006,11 +1026,20 @@ async fn change_signin_keys(
                 tx.execute("DELETE FROM recovery_codes WHERE account_id = ?", [&c.id]).map_err(db_err)?;
                 tx.execute("DELETE FROM trusted_devices WHERE account_id = ?", [&c.id]).map_err(db_err)?;
                 tx.execute("DELETE FROM pending_logins WHERE account_id = ?", [&c.id]).map_err(db_err)?;
+                tx.execute("UPDATE accounts SET direct_keys = 0 WHERE id = ?", [&c.id]).map_err(db_err)?;
             }
             false
         }
-        SigninKeyAction::Codes if had == 0 => return Err((StatusCode::CONFLICT, "add a security key first")),
+        SigninKeyAction::Codes | SigninKeyAction::DirectOnly { .. } if had == 0 => return Err((StatusCode::CONFLICT, "add a security key first")),
         SigninKeyAction::Codes => true,
+        SigninKeyAction::DirectOnly { on } => {
+            tx.execute("UPDATE accounts SET direct_keys = ? WHERE id = ?", params![on, c.id]).map_err(db_err)?;
+            // Sessions the key didn't let in (approved on the page, or from before the keys) end too.
+            if on {
+                tx.execute("DELETE FROM sessions WHERE account_id = ? AND trust IS NULL", [&c.id]).map_err(db_err)?;
+            }
+            false
+        }
     };
     let mut codes = vec![];
     if new_codes {

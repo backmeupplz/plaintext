@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS accounts(
   invite_id BLOB,
   invite_proof BLOB,
   last_login INTEGER NOT NULL DEFAULT 0,
+  direct_keys INTEGER NOT NULL DEFAULT 0, -- 1: refuse the approval page, only a key asked directly
   created INTEGER NOT NULL);
 
 CREATE TABLE IF NOT EXISTS sessions(

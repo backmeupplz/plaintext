@@ -348,6 +348,12 @@ enum SigninKeyCmd {
     Remove { name: String },
     /// New recovery codes, replacing the old ones
     Codes,
+    /// `on`: refuse the approval page, so only a key asked by the device signing in (the CLI,
+    /// the browser extension) or a recovery code signs in; the apps then need a recovery code
+    DirectOnly {
+        #[arg(value_parser = ["on", "off"])]
+        state: String,
+    },
 }
 
 #[derive(Subcommand)]
@@ -1035,6 +1041,10 @@ fn signin_key_cmd(k: SigninKeyCmd) -> Res<()> {
             }
             if !k.keys.is_empty() {
                 say!("{} recovery codes left; `plaintext signin-key codes` makes new ones.", k.codes_left);
+                match k.direct_only {
+                    true => say!("The approval page is refused: only a key asked by the device signing in counts (`plaintext signin-key direct-only off` allows it again)."),
+                    false => say!("The approval page is allowed (`plaintext signin-key direct-only on` refuses it, so a phished approval gets nothing)."),
+                }
             }
         }
         SigninKeyCmd::Remove { name } => {
@@ -1048,6 +1058,14 @@ fn signin_key_cmd(k: SigninKeyCmd) -> Res<()> {
             }
         }
         SigninKeyCmd::Codes => show_codes(&seckey::change_sign_in(&cfg, &s, SigninKeyAction::Codes, ask)?),
+        SigninKeyCmd::DirectOnly { state } => {
+            let on = state == "on";
+            seckey::change_sign_in(&cfg, &s, SigninKeyAction::DirectOnly { on }, ask)?;
+            match on {
+                true => say!("The approval page is refused now. Sign in with a key from the CLI or the browser extension; in the apps, with a recovery code."),
+                false => say!("The approval page works again."),
+            }
+        }
     }
     Ok(())
 }

@@ -270,7 +270,7 @@ pub fn sign_in(cfg: &Config, d: &Derived, device: &str, auth: &mut dyn Authentic
                 let code = Some(a.trim()).filter(|c| !c.is_empty());
                 let r = p.finish(None, code);
                 match again(&mut p, r) {
-                    Err(Error::Server(409 | 401, m)) if tries < 4 && !m.contains("too long") => {
+                    Err(Error::Server(409 | 401 | 403, m)) if tries < 4 && !m.contains("too long") => {
                         tries += 1;
                         eprintln!("plaintext: {}", crate::clean(&m));
                     }
