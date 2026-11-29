@@ -299,7 +299,7 @@ fn app_end_to_end() {
     assert!(matches!(phone.resume(url.clone(), unlock), Err(PlaintextError::SignedOut)));
     assert!(!phone.is_unlocked());
     let p = phone.login(url.clone(), r.secret_key.clone(), "alice pw".into()).unwrap().account.id;
-    phone.sign_out(p, url.clone(), None);
+    phone.sign_out(p, url.clone(), None, vec![]);
     assert!(!phone.is_unlocked());
     let _ = std::fs::remove_dir_all(adir);
 }
@@ -582,7 +582,7 @@ fn move_into_a_signed_out_account() {
     let records = || std::fs::read_dir(dir.join("vaults").join(&a[..16]).join("moves")).unwrap().count();
     app.resume(url.clone(), x.unlock.clone().unwrap()).unwrap();
     assert_eq!(records(), 1, "kept while the other account is locked");
-    app.sign_out(b, url.clone(), y.unlock);
+    app.sign_out(b, url.clone(), y.unlock, vec![]);
     app.sync(a.clone()).unwrap();
     assert_eq!(records(), 0);
     assert!(app.item(a, from, item).is_ok(), "the original stays");
@@ -661,7 +661,7 @@ fn several_accounts() {
     app.resume(family.clone(), home.unlock.unwrap()).unwrap();
     app.resume(hosted.clone(), cloud.unlock.unwrap()).unwrap();
     assert_eq!(app.items(None, None, "".into(), false).len(), 5);
-    app.sign_out(c.clone(), String::new(), None);
+    app.sign_out(c.clone(), String::new(), None, vec![]);
     assert_eq!(app.accounts().len(), 1);
     assert!(app.vaults().iter().all(|v| v.account_id == h));
     let _ = std::fs::remove_dir_all(dir);
@@ -918,12 +918,12 @@ fn security_key_sign_in() {
     let key_needed = |trust: &str| matches!(Session::sign_in(Http::new(&url), &d, "copy", Some(trust)).unwrap(), SignIn::Key(_));
     let (desk_trust, tablet_trust) = (trusted(&desk), trusted(&tablet));
     assert!(!key_needed(&desk_trust) && !key_needed(&tablet_trust));
-    desk.sign_out(id.clone(), server.clone(), None);
+    desk.sign_out(id.clone(), server.clone(), None, vec![]);
     assert!(key_needed(&desk_trust));
     assert!(!key_needed(&tablet_trust), "another device's trust stays");
     tablet.lock(false);
     let tablet_session = tablet_unlock.token.clone();
-    tablet.sign_out(id.clone(), server.clone(), Some(tablet_unlock));
+    tablet.sign_out(id.clone(), server.clone(), Some(tablet_unlock), vec![]);
     assert!(key_needed(&tablet_trust));
     assert_eq!(Http::new(&url).send("GET", "/v1/sessions", Some(&tablet_session), None).unwrap().0, 401, "its kept session ended");
     assert!(!desk.trust_file(&server, &d.account_id).exists() && !tablet.trust_file(&server, &d.account_id).exists());
@@ -934,7 +934,7 @@ fn security_key_sign_in() {
     let desk_trust = trusted(&desk);
     assert!(!key_needed(&desk_trust));
     desk.lock(true);
-    desk.sign_out(id, server.clone(), None);
+    desk.sign_out(id, server.clone(), None, vec![]);
     assert!(key_needed(&desk_trust));
     assert!(!desk.trust_file(&server, &d.account_id).exists());
 }
@@ -1017,7 +1017,7 @@ fn replaced_session_ended() {
     let r = app.signup(url.clone(), "alice".into(), "alice pw".into(), Some("setup-code".into())).unwrap();
     let (a, old) = (r.account.id.clone(), r.unlock.unwrap());
     app.lock(false);
-    let new = app.login(url.clone(), r.secret_key, "alice pw".into()).unwrap().unlock;
+    let new = app.login(url.clone(), r.secret_key.clone(), "alice pw".into()).unwrap().unlock;
     assert_eq!(app.sessions(a.clone()).unwrap().len(), 2);
     app.end_own_session(a.clone(), session_id(new.token.clone())).unwrap();
     assert_eq!(app.sessions(a.clone()).unwrap().len(), 2, "never the current one");
@@ -1027,5 +1027,15 @@ fn replaced_session_ended() {
     app.end_own_session(a.clone(), session_id(old.token.clone())).unwrap();
     app.lock(false);
     assert!(matches!(app.resume(url.clone(), old), Err(PlaintextError::SignedOut)));
-    app.resume(url, new).unwrap();
+    app.resume(url.clone(), new.clone()).unwrap();
+    // Signing out a locked account ends, with its stored token, the replaced sessions it's given.
+    // The current id comes first: ending it would kill the token before `third`. (A bad id is skipped
+    // too, but its 404 wouldn't stop the loop anyway.)
+    let (other, _) = self::app();
+    let third = other.login(url.clone(), r.secret_key.clone(), "alice pw".into()).unwrap().unlock;
+    app.lock(false);
+    app.sign_out(a.clone(), url.clone(), Some(new.clone()), vec!["bad/id".into(), session_id(new.token.clone()), session_id(third.token.clone())]);
+    assert!(matches!(app.resume(url.clone(), new), Err(PlaintextError::SignedOut)));
+    other.lock(false);
+    assert!(matches!(other.resume(url, third), Err(PlaintextError::SignedOut)));
 }

@@ -207,6 +207,9 @@ class Model(val context: Context) {
         runCatching { vault.saveSecretKey(info.id, secretKey) }.onFailure {
             banner = "This phone couldn't store the Secret Key of ${k.name}. Keep its Emergency Kit: you'll need it to sign in here again."
         }
+        // Only recorded now (ending the old ones waits for saveSession): if the app is killed on the Kit step,
+        // the next new session ends this one.
+        unlock?.let { recordSession(info.id, sessionId(it.token)) }
     }
 
     /**
@@ -276,9 +279,7 @@ class Model(val context: Context) {
      * while one was open. Ids it couldn't end yet (offline, locked meanwhile) are tried again with the next new one.
      */
     private fun endReplaced(account: String, new: String) {
-        // ponytail: the 20 newest; older ones lapse with the server's 30-day session expiry.
-        val old = vault.sessionIds(account).filter { it != new }.takeLast(20)
-        vault.saveSessionIds(account, old + new)
+        val old = recordSession(account, new)
         if (old.isEmpty()) return
         scope.launch {
             val left = old.filter { sid -> runCatching { call { it.endOwnSession(account, sid) } }.isFailure }
@@ -286,6 +287,14 @@ class Model(val context: Context) {
             if (known(account) == null || vault.sessionIds(account).lastOrNull() != new) return@launch
             vault.saveSessionIds(account, left + new)
         }
+    }
+
+    /** Keeps [new] as the account's newest session; returns the earlier ones. */
+    private fun recordSession(account: String, new: String): List<String> {
+        // ponytail: the 20 newest; older ones lapse with the server's 30-day session expiry.
+        val old = vault.sessionIds(account).filter { it != new }.takeLast(20)
+        vault.saveSessionIds(account, old + new)
+        return old
     }
 
     /** Re-store every open account's session after the biometrics setting changes. */
@@ -306,6 +315,8 @@ class Model(val context: Context) {
         opening++ // from the start: a lock while the Keystore decrypts must still go through
         scope.launch {
             try {
+                // Each account's newest recorded session, as of the tokens read below: see the resume.
+                val newest = known.associate { it.id to vault.sessionIds(it.id).lastOrNull() }
                 val sessions = try {
                     withContext(Dispatchers.IO) { vault.sessions() }
                 } catch (x: Exception) {
@@ -333,6 +344,12 @@ class Model(val context: Context) {
                         errors += "${k.name} was signed out. Enter its password to sign in again."
                     } catch (x: Exception) {
                         errors += errorText(x)
+                    }
+                    // Open (a rollback or changed key opens it with an error too): a session stored before ids were
+                    // recorded, or one a killed sign-in replaced, is the current one. Not if a password unlock saved
+                    // a newer one meanwhile.
+                    if (core.accounts().any { it.id == k.id } && vault.sessionIds(k.id).lastOrNull() == newest[k.id]) {
+                        endReplaced(k.id, sessionId(u.token))
                     }
                 }
                 sessions.values.forEach { it.accountKey.fill(0) }
@@ -429,15 +446,20 @@ class Model(val context: Context) {
         toast = null
         if (locked && accounts.isEmpty() && opening == 0 && !owner) return
         epoch++
+        abandonSetup()
+        // Without a stored session the next unlock signs in again, so end these.
+        core.lock(!sessionsStored)
+        clearScreen()
+    }
+
+    /** What a lock leaves on screen: nothing open, nothing shown. */
+    private fun clearScreen() {
         reviewing = null
         leaving = null
         if (banner == bannerUnsent?.text || banner == bannerLeave?.text) banner = null
         bannerUnsent = null
         bannerLeave = null
         idleJob?.cancel()
-        abandonSetup()
-        // Without a stored session the next unlock signs in again, so end these.
-        core.lock(!sessionsStored)
         accounts = emptyList(); items = emptyList(); vaults = emptyList(); watch = emptyList()
         inbox = emptyMap(); breached = emptyMap()
         stack.clear()
@@ -457,17 +479,30 @@ class Model(val context: Context) {
     /** Sign out of one account. A locked one's server session ends too when [withStored] (right after a biometric prompt). */
     fun signOut(id: String, withStored: Boolean = false) = scope.launch {
         val server = known(id)?.server ?: return@launch
-        withContext(Dispatchers.IO) {
-            val stored = if (withStored) runCatching { vault.session(id) }.getOrNull() else null
-            core.signOut(id, server, stored)
-            stored?.accountKey?.fill(0)
-        }
+        // Replaced sessions not ended yet go too.
+        val replaced = vault.sessionIds(id)
+        val stored = if (withStored) withContext(Dispatchers.IO) { runCatching { vault.session(id) }.getOrNull() } else null
+        // Forgotten here first: the server may take a while, and the app may be killed meanwhile.
         vault.forget(id)
         storeKnown(known.filter { it.id != id })
+        // The last one: the app is locked from here, as on first run, while the call below still uses the open
+        // account. Not with lock(), which would close it, and later would cut short a sign-in started meanwhile.
+        // Work started before (a leave, a discard, a sign-in) is cut short as by a lock, so nothing it shows lands here.
+        if (known.isEmpty()) {
+            toast = null
+            epoch++
+            clearScreen()
+        }
+        withContext(Dispatchers.IO) {
+            core.signOut(id, server, stored, replaced)
+            stored?.accountKey?.fill(0)
+        }
         inbox = inbox - id
         wipeCache()
+        // Locked (the lock screen, or the last account gone): the lists stay empty.
+        if (locked) return@launch
         reload()
-        if (known.isEmpty() || accounts.isEmpty()) lock()
+        if (known.isNotEmpty() && accounts.isEmpty()) lock()
     }
 
     // ----- Data -----
@@ -530,7 +565,8 @@ class Model(val context: Context) {
             }
             if (!locked) inbox = box
             syncing = false
-            reload()
+            // Locked meanwhile (the last account signed out, say): the lists stay empty.
+            if (!locked) reload()
             // The server signed this device out of its only open account.
             if (accounts.isEmpty() && !locked) lock()
             if (first != null) show(first!!) else showProblems()

@@ -255,7 +255,7 @@ final class AppModel: ObservableObject {
 
     /// Right after signup or sign-in: keep the account and its Secret Key, before
     /// the Emergency Kit is even on screen (the app may be killed there).
-    func remember(_ info: AccountInfo, secretKey: String) {
+    func remember(_ info: AccountInfo, secretKey: String, unlock: UnlockData?) {
         let k = KnownAccount(id: info.id, server: info.server, username: info.username)
         if known.isEmpty { onboarding = true }
         settingUp = true
@@ -265,13 +265,16 @@ final class AppModel: ObservableObject {
         known.removeAll { $0.id == k.id || $0.name == k.name }
         known.append(k)
         Keychain.saveSecretKey(secretKey, for: k)
+        // Only recorded now (ending the old ones waits for `added`): if the app quits
+        // on the Kit step, the next new session ends this one.
+        if let unlock { recordSession(unlock, for: k) }
     }
 
     /// Onboarding is done: store what unlocks the account and open it. Without
     /// `unlock` (signup made the account, but signing in right after failed) it
     /// stays locked and opens with its password, like any locked account.
     func added(_ info: AccountInfo, unlock: UnlockData?, secretKey: String) {
-        remember(info, secretKey: secretKey)
+        remember(info, secretKey: secretKey, unlock: unlock)
         onboarding = false
         settingUp = false
         guard let unlock, let k = known(info.id) else { return }
@@ -310,9 +313,7 @@ final class AppModel: ObservableObject {
     /// with the next new session.
     private func endReplaced(by u: UnlockData, for k: KnownAccount) {
         let new = sessionId(token: u.token)
-        // ponytail: the 20 newest; older ones lapse with the server's 30-day session expiry.
-        let old = Array(Keychain.sessionIds(for: k).filter { $0 != new }.suffix(20))
-        Keychain.saveSessionIds(old + [new], for: k)
+        let old = recordSession(u, for: k)
         guard !old.isEmpty else { return }
         Task {
             var left: [String] = []
@@ -323,6 +324,16 @@ final class AppModel: ObservableObject {
             guard known(k.id) != nil, Keychain.sessionIds(for: k).last == new else { return }
             Keychain.saveSessionIds(left + [new], for: k)
         }
+    }
+
+    /// Keeps `u`'s session as the account's newest; returns the earlier ones.
+    @discardableResult
+    private func recordSession(_ u: UnlockData, for k: KnownAccount) -> [String] {
+        let new = sessionId(token: u.token)
+        // ponytail: the 20 newest; older ones lapse with the server's 30-day session expiry.
+        let old = Array(Keychain.sessionIds(for: k).filter { $0 != new }.suffix(20))
+        Keychain.saveSessionIds(old + [new], for: k)
+        return old
     }
 
     /// May a sign-in or signup that started in lock generation `gen` add its
@@ -392,6 +403,7 @@ final class AppModel: ObservableObject {
         var errors: [String] = []
         for k in known {
             guard account(k.id) == nil, let u = Keychain.session(for: k, context: context) else { continue }
+            let newest = Keychain.sessionIds(for: k).last
             do {
                 _ = try await call { try $0.resume(server: k.server, unlock: u) }
             } catch PlaintextError.SignedOut {
@@ -399,6 +411,12 @@ final class AppModel: ObservableObject {
                 errors.append("\(k.name) was signed out. Enter its password to sign in again.")
             } catch {
                 errors.append(errorText(error))
+            }
+            // Open (a rollback or changed key opens it with an error too): a session
+            // stored before ids were recorded, or one a quit sign-in replaced, is the
+            // current one. Not if a password unlock saved a newer one meanwhile.
+            if core.accounts().contains(where: { $0.id == k.id }), Keychain.sessionIds(for: k).last == newest {
+                endReplaced(by: u, for: k)
             }
             if lockedSince(gen) { return }
         }
@@ -535,8 +553,10 @@ final class AppModel: ObservableObject {
             // A locked account's session ends with the token the keychain kept,
             // which asks for Face ID / Touch ID first.
             let stored = !wasOpen && Keychain.hasSession(for: k) ? await Task.detached { Keychain.session(for: k, context: nil) }.value : nil
+            // Replaced sessions not ended yet go too.
+            let replaced = Keychain.sessionIds(for: k)
             Keychain.forget(k)
-            _ = try? await call { $0.signOut(account: id, server: k.server, stored: stored) }
+            _ = try? await call { $0.signOut(account: id, server: k.server, stored: stored, replaced: replaced) }
             reload()
             // Its inbox left before the account did, when the badge couldn't update yet.
             updateBadge()

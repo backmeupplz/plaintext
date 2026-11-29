@@ -1254,7 +1254,9 @@ impl PlaintextApp {
     /// Ending it, unlike logging out, also revokes the trust that spares this device
     /// the security key at sign-in, so a copy of its trust file is no use. That trust is
     /// revoked by value too, since there may be no session left to end (DESIGN "Trusted devices").
-    pub fn sign_out(&self, account: String, server: String, stored: Option<UnlockData>) {
+    /// `replaced`: ids of this device's earlier sessions of the account that nothing ended yet
+    /// (the apps' `endReplaced`), ended with the same token before it goes.
+    pub fn sign_out(&self, account: String, server: String, stored: Option<UnlockData>, replaced: Vec<String>) {
         // Every local copy goes first, so a sign-out cut short while the server is slow leaves none.
         let trust = hex::decode(&account).ok().and_then(|id| {
             let file = self.trust_file(&server, &id);
@@ -1288,7 +1290,14 @@ impl PlaintextApp {
         // so the trust it came with is revoked too. Not when the server just proved unreachable:
         // the apps drop the account only once this returns, so a second timeout would keep it longer.
         if reachable && let Some(t) = &token {
-            let _ = h.send("DELETE", &format!("/v1/sessions/{}", session_id(t.clone())), Some(t), None);
+            let current = session_id(t.clone());
+            for id in replaced.iter().filter(|id| **id != current && id.len() == 16 && hex::decode(id).is_ok()) {
+                // Unreachable, or the token is dead already: the rest would fail the same way.
+                if matches!(h.send("DELETE", &format!("/v1/sessions/{id}"), Some(t), None), Err(ClientError::Network(_)) | Ok((401, _))) {
+                    return;
+                }
+            }
+            let _ = h.send("DELETE", &format!("/v1/sessions/{current}"), Some(t), None);
         }
     }
 

@@ -344,7 +344,7 @@ struct CreateStep: View {
             do {
                 let r = try await model.call { try $0.signup(server: server, username: username, password: password, invite: invite.isEmpty ? nil : invite) }
                 flow.signup = r
-                model.remember(r.account, secretKey: r.secretKey)
+                model.remember(r.account, secretKey: r.secretKey, unlock: r.unlock)
                 if model.addInterrupted(flow, since: gen) { return }
                 flow.password = ""
                 flow.path.append(.kit)
@@ -576,7 +576,7 @@ struct PasswordStep: View {
 
     private func signedIn(_ l: LoginResult, secretKey sk: String, since gen: Int) {
         flow.login = l
-        model.remember(l.account, secretKey: sk)
+        model.remember(l.account, secretKey: sk, unlock: l.unlock)
         if model.addInterrupted(flow, since: gen) { return }
         flow.password = ""
         flow.path.append(.biometrics)
