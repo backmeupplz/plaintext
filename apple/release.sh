@@ -86,10 +86,29 @@ EOF
   )
 }
 
+# check_profiles <embedded profile>...: each must authorize the app group. After an App ID gains a capability
+# in the portal, the export can still reuse a team profile from before, cached in
+# ~/Library/Developer/Xcode/UserData/Provisioning Profiles (the empty home folder doesn't hide it). It then
+# signs an extension without the group, or with the wildcard profile, and the extension can't open the vaults.
+check_profiles() {
+  for p; do
+    security cms -D -i "$p" >"$out/profile.plist"
+    grep -q '<string>group.com.borodutch.plaintext</string>' "$out/profile.plist" && continue
+    echo "${p#"$out"/}: its profile, $(plutil -extract Name raw "$out/profile.plist"), lacks group.com.borodutch.plaintext." \
+      "Delete the cached copy (rm ~/\"Library/Developer/Xcode/UserData/Provisioning Profiles/$(plutil -extract UUID raw "$out/profile.plist")\".*) and run again." \
+      "If it comes back, give that App ID the group under App Groups in the developer portal." >&2
+    exit 1
+  done
+}
+
 archive iOS ios Plaintext-iOS.entitlements application-identifier
 archive macOS mac Plaintext.entitlements com.apple.application-identifier "-o runtime" # the project's hardened runtime
 export_archive ios debugging
 export_archive mac debugging
+unzip -q "$out/ios/Plaintext.ipa" -d "$out/ios/unzipped"
+check_profiles "$out"/ios/unzipped/Payload/Plaintext.app/embedded.mobileprovision "$out"/ios/unzipped/Payload/Plaintext.app/PlugIns/*.appex/embedded.mobileprovision \
+  "$out"/mac/Plaintext.app/Contents/embedded.provisionprofile "$out"/mac/Plaintext.app/Contents/PlugIns/*.appex/Contents/embedded.provisionprofile
+rm -rf "$out/ios/unzipped"
 ditto -c -k --keepParent "$out/mac/Plaintext.app" "$out/mac/Plaintext.zip" # for a Mac that gets it as a download
 if [ -n "$upload" ]; then
   export_archive ios app-store-connect
