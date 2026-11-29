@@ -163,6 +163,8 @@ pub fn open_db(path: &str) -> rusqlite::Result<Connection> {
     if !has_col(&c, "rosters", "counted")? {
         c.execute_batch("ALTER TABLE rosters ADD COLUMN counted INTEGER NOT NULL DEFAULT 0;")?;
     }
+    // Plans of accounts deleted before deletion dropped them (foreign keys aren't enforced).
+    c.execute("DELETE FROM plans WHERE account_id NOT IN (SELECT id FROM accounts)", [])?;
     // A disabled person's agents are disabled with them (databases from before that rule).
     c.execute("UPDATE accounts SET disabled = 1 WHERE disabled = 0 AND owner IN (SELECT username FROM accounts WHERE disabled = 1)", [])?;
     Ok(c)
@@ -249,6 +251,8 @@ pub struct Config {
     pub trial: Option<u64>,
     /// Stripe's webhook signing secret: `POST /v1/billing/stripe` works only with it.
     pub stripe_secret: Option<String>,
+    /// The Stripe price ids a plan is sold under: only invoice lines for these extend one.
+    pub stripe_prices: Vec<String>,
 }
 
 /// Whether any comma-separated `PLAINTEXT_URL` entry is an `https://` address
@@ -1395,8 +1399,21 @@ async fn delete_account(
     }
     tx.execute(&format!("DELETE FROM sessions WHERE account_id IN (SELECT id FROM accounts WHERE {})", in_set("username")), [&c.username])
         .map_err(db_err)?;
+    // Its plan goes, and its Stripe customer pays for nothing any more. The server
+    // has no Stripe API key to cancel the subscription, so the operator does.
+    tx.execute("DELETE FROM plans WHERE account_id = ?", [&c.id]).map_err(db_err)?;
+    let customers: Vec<String> = tx
+        .prepare("UPDATE billing SET account_id = NULL, until = 0 WHERE account_id = ? RETURNING customer")
+        .map_err(db_err)?
+        .query_map([&c.id], |r| r.get(0))
+        .map_err(db_err)?
+        .collect::<Result<_, _>>()
+        .map_err(db_err)?;
     tx.execute("DELETE FROM accounts WHERE owner = ?1 OR username = ?1", [&c.username]).map_err(db_err)?;
     tx.commit().map_err(db_err)?;
+    for customer in customers {
+        eprintln!("stripe: customer {customer}'s account was deleted: cancel its subscription in Stripe");
+    }
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -1545,10 +1562,12 @@ async fn set_plan(State(db): State<Db>, h: HeaderMap, Path(name): Path<String>, 
 }
 
 /// Stripe's events (DESIGN "Plans"). A checkout names the account it pays for in
-/// `client_reference_id` (its id in hex); a paid invoice keeps that account's plan
-/// going until its period ends, plus `BILLING_GRACE`. Either may arrive first.
-/// A customer stays tied to the first account a checkout named, and events only
-/// ever extend a plan: to end one early, cancel it in Stripe and then set it here.
+/// `client_reference_id` (its id in hex); a paid invoice for one of the plan's
+/// prices keeps that account's plan going until its period ends, plus
+/// `BILLING_GRACE`. Either may arrive first. A customer stays tied to the first
+/// account a checkout named, and events only ever extend a plan: to end one
+/// early, cancel it in Stripe and then set it here. What needs the operator
+/// (money that reaches no account) is logged.
 async fn stripe(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Config>, h: HeaderMap, body: Bytes) -> R<StatusCode> {
     let secret = cfg.stripe_secret.as_deref().ok_or((StatusCode::NOT_FOUND, "no billing on this server"))?;
     let sig = h.get("stripe-signature").and_then(|v| v.to_str().ok()).unwrap_or_default();
@@ -1557,12 +1576,13 @@ async fn stripe(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Conf
     }
     let ev: serde_json::Value = serde_json::from_slice(&body).map_err(|_| (BAD, "bad event"))?;
     let o = &ev["data"]["object"];
-    // Events this can't use still get 200, or Stripe would send them again; a
-    // payment that names no account is logged for someone to sort out by hand.
+    let id = o["id"].as_str().unwrap_or("?");
+    // Events this can't use still get 200, or Stripe would send them again.
     let kind = ev["type"].as_str().unwrap_or_default();
     let unused = |why: &str| -> R<StatusCode> {
-        if kind == "checkout.session.completed" {
-            eprintln!("stripe: checkout {} paid for no account: {why}", o["id"].as_str().unwrap_or("?"));
+        // Only subscriptions buy a plan: other products' checkouts aren't the operator's concern here.
+        if kind == "checkout.session.completed" && o["mode"] == "subscription" {
+            eprintln!("stripe: checkout {id} paid for no account: {why}");
         }
         Ok(StatusCode::OK)
     };
@@ -1571,33 +1591,71 @@ async fn stripe(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Conf
     match kind {
         "checkout.session.completed" => {
             let Some(account) = o["client_reference_id"].as_str().and_then(|s| hex::decode(s).ok()) else { return unused("no client_reference_id") };
-            let n = db
-                .execute(
+            let bound: Option<Vec<u8>> = db
+                .query_row(
                     "INSERT INTO billing(customer, account_id) SELECT ?1, id FROM accounts WHERE id = ?2 AND kind = 'human'
-                     ON CONFLICT(customer) DO UPDATE SET account_id = COALESCE(account_id, excluded.account_id)",
+                     ON CONFLICT(customer) DO UPDATE SET account_id = COALESCE(account_id, excluded.account_id) RETURNING account_id",
                     params![customer, account],
+                    |r| r.get(0),
                 )
+                .optional()
                 .map_err(db_err)?;
-            if n == 0 {
-                return unused("no such account");
+            match bound {
+                None => return unused("no such account"),
+                Some(b) if b != account => {
+                    eprintln!("stripe: checkout {id} paid for account {}, but customer {customer} already pays for account {}: sort it out by hand", hex::encode(&account), hex::encode(&b));
+                    return Ok(StatusCode::OK);
+                }
+                Some(_) => {}
             }
         }
         "invoice.paid" => {
-            let lines = o["lines"]["data"].as_array().into_iter().flatten();
-            let Some(end) = lines.filter_map(|l| l["period"]["end"].as_u64()).max() else { return Ok(StatusCode::OK) };
-            db.execute(
-                "INSERT INTO billing(customer, until) VALUES(?1, ?2) ON CONFLICT(customer) DO UPDATE SET until = MAX(until, excluded.until)",
-                params![customer, end.saturating_add(BILLING_GRACE).min(i64::MAX as u64)],
-            )
-            .map_err(db_err)?;
+            // Only lines for the plan's prices count (the Stripe account may sell
+            // other things), and a free invoice (a Stripe trial's, a 100% coupon) pays for nothing.
+            // `price.id` before Stripe's 2025-03-31 API version, `pricing.price_details.price` since.
+            let price = |l: &serde_json::Value| l["price"]["id"].as_str().or(l["pricing"]["price_details"]["price"].as_str()).map(str::to_owned);
+            let lines = || o["lines"]["data"].as_array().into_iter().flatten();
+            let ours = |l: &&serde_json::Value| price(l).is_some_and(|p| cfg.stripe_prices.contains(&p));
+            let end = lines().filter(ours).filter_map(|l| l["period"]["end"].as_u64()).max();
+            let total = o["total"].as_i64().unwrap_or(0);
+            // Money that pays for none of the plan's prices: worth a look when the customer
+            // is tied to an account (a price missing from PLAINTEXT_STRIPE_PRICES), or when
+            // the plan's line may be past the first 10, which is all the event carries.
+            // ponytail: no API key to page through the rest of the lines.
+            let more = o["lines"]["has_more"].as_bool() == Some(true);
+            if end.is_none() && total > 0 {
+                let bound = db
+                    .query_row("SELECT 1 FROM billing WHERE customer = ? AND account_id IS NOT NULL", [customer], |_| Ok(()))
+                    .optional()
+                    .map_err(db_err)?
+                    .is_some();
+                if bound || more {
+                    let seen: Vec<_> = lines().map(|l| price(l).unwrap_or_else(|| "?".into())).collect();
+                    eprintln!("stripe: invoice {id} of customer {customer} pays for none of PLAINTEXT_STRIPE_PRICES (its prices: {}{}): check it by hand", seen.join(", "), if more { ", and more lines than the event carries" } else { "" });
+                }
+            }
+            let Some(end) = end.filter(|_| total > 0) else { return Ok(StatusCode::OK) };
+            let bound: Option<Vec<u8>> = db
+                .query_row(
+                    "INSERT INTO billing(customer, until) VALUES(?1, ?2) ON CONFLICT(customer) DO UPDATE SET until = MAX(until, excluded.until) RETURNING account_id",
+                    params![customer, end.saturating_add(BILLING_GRACE).min(i64::MAX as u64)],
+                    |r| r.get(0),
+                )
+                .map_err(db_err)?;
+            // A subscription's first invoice may come before its checkout; a later one
+            // with nobody to pay for (the account was deleted) is the operator's to refund.
+            if bound.is_none() && o["billing_reason"].as_str() != Some("subscription_create") {
+                eprintln!("stripe: invoice {id} paid by customer {customer}, who pays for no account (deleted?): cancel and refund it in Stripe");
+            }
         }
         _ => return Ok(StatusCode::OK),
     }
-    // ponytail: one paid plan ("personal") until there are more to tell apart.
+    // ponytail: one paid plan ("personal") until there are more to tell apart; it
+    // replaces only a trial, so a plan the admin set keeps its name and quota.
     // A plan that never lapses (NULL) stays that way: MAX of a NULL is NULL.
     db.execute(
         "INSERT INTO plans(account_id, name, until) SELECT account_id, 'personal', until FROM billing WHERE customer = ? AND account_id IS NOT NULL AND until > 0
-         ON CONFLICT(account_id) DO UPDATE SET name = excluded.name, until = MAX(until, excluded.until)",
+         ON CONFLICT(account_id) DO UPDATE SET name = CASE name WHEN 'trial' THEN excluded.name ELSE name END, until = MAX(until, excluded.until)",
         [customer],
     )
     .map_err(db_err)?;

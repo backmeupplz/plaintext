@@ -597,7 +597,13 @@ fn account_deletion() {
 #[test]
 fn plans() {
     let secret = "whsec_test";
-    let cfg = plaintext_server::Config { open_signup: true, trial: Some(3600), stripe_secret: Some(secret.into()), ..Default::default() };
+    let cfg = plaintext_server::Config {
+        open_signup: true,
+        trial: Some(3600),
+        stripe_secret: Some(secret.into()),
+        stripe_prices: vec!["price_old".into(), "price_new".into()],
+        ..Default::default()
+    };
     let (url, path) = server_with(cfg);
     let (_, mut alice) = join(Http::new(&url), "alice", "alice pw", None, "t");
     let (bsk, mut bob) = join(Http::new(&url), "bob", "bob pw", None, "t");
@@ -649,24 +655,54 @@ fn plans() {
         let sig = hex::encode(plaintext_core::crypto::hmac(key.as_bytes(), &[format!("{ts}.").as_bytes(), &body].concat()));
         web.post(format!("{url}/v1/billing/stripe")).header("stripe-signature", format!("t={ts},v1={sig}")).send(body).unwrap().status().as_u16()
     };
+    // An invoice line names its price as `price.id` (Stripe's API before 2025-03-31) or `pricing.price_details.price`.
+    let line = |price: &str, end: u64| match price {
+        "price_old" => serde_json::json!({ "price": { "id": price }, "period": { "start": now(), "end": end } }),
+        _ => serde_json::json!({ "pricing": { "price_details": { "price": price } }, "period": { "start": now(), "end": end } }),
+    };
+    let paid = |customer: &str, total: i64, lines: Vec<serde_json::Value>| {
+        serde_json::json!({ "type": "invoice.paid", "data": { "object": { "id": "in_1", "customer": customer, "total": total, "lines": { "data": lines } } } })
+    };
+    let billed = |customer: &str| count(&path, &format!("SELECT COUNT(*) FROM billing WHERE customer = '{customer}'"));
     let end = now() + 30 * 86400;
-    let invoice = serde_json::json!({ "type": "invoice.paid", "data": { "object": { "customer": "cus_1", "lines": { "data": [{ "period": { "start": now(), "end": end } }] } } } });
+    let invoice = paid("cus_1", 500, vec![line("price_other", end + 86400), line("price_old", end)]);
     assert_eq!(send(invoice.clone(), now(), "whsec_other"), 400);
     assert_eq!(send(invoice.clone(), now() - 600, secret), 400, "too old");
+    // Neither another product's invoice nor a free one pays for a plan, or ties anyone.
+    assert_eq!(send(paid("cus_other", 500, vec![line("price_other", end)]), now(), secret), 200);
+    assert_eq!(send(paid("cus_free", 0, vec![line("price_new", end)]), now(), secret), 200);
+    assert_eq!(billed("cus_other") + billed("cus_free"), 0);
     assert_eq!(send(invoice, now(), secret), 200);
     assert_eq!(plan(&bob).unwrap().until, Some(1), "not yet tied to an account");
     let id: String = plaintext_server::open_db(path.to_str().unwrap())
         .unwrap()
         .query_row("SELECT lower(hex(id)) FROM accounts WHERE username = 'bob'", [], |r| r.get(0))
         .unwrap();
-    let checkout = serde_json::json!({ "type": "checkout.session.completed", "data": { "object": { "customer": "cus_1", "client_reference_id": id } } });
+    let checkout = serde_json::json!({ "type": "checkout.session.completed", "data": { "object": { "mode": "subscription", "customer": "cus_1", "client_reference_id": id } } });
     assert_eq!(send(checkout, now(), secret), 200);
     assert_eq!(plan(&bob).unwrap(), Plan { name: "personal".into(), quota: None, until: Some(end + 3 * 86400) });
     bob.put_item(&v, plaintext_core::new_item_id(), item("Paid", "p4id")).unwrap();
     // A renewal, once tied: it extends the plan.
-    let renewal = serde_json::json!({ "type": "invoice.paid", "data": { "object": { "customer": "cus_1", "lines": { "data": [{ "period": { "start": end, "end": end + 86400 } }] } } } });
-    assert_eq!(send(renewal, now(), secret), 200);
+    assert_eq!(send(paid("cus_1", 500, vec![line("price_new", end + 86400)]), now(), secret), 200);
     assert_eq!(plan(&bob).unwrap().until, Some(end + 86400 + 3 * 86400));
+    // A free invoice doesn't.
+    assert_eq!(send(paid("cus_1", 0, vec![line("price_new", end + 9 * 86400)]), now(), secret), 200);
+    assert_eq!(plan(&bob).unwrap().until, Some(end + 86400 + 3 * 86400));
+    // A plan the admin set keeps its name and quota; payment only extends it.
+    let family = Plan { name: "family".into(), quota: Some(5 << 30), until: Some(now() + 60) };
+    assert_eq!(set(Some(family.clone())), 200);
+    assert_eq!(send(paid("cus_1", 500, vec![line("price_new", end + 2 * 86400)]), now(), secret), 200);
+    assert_eq!(plan(&bob).unwrap(), Plan { until: Some(end + 2 * 86400 + 3 * 86400), ..family });
+    // A checkout by the same customer naming someone else changes nothing (and is logged).
+    let (csk, mut carol) = join(Http::new(&url), "carol", "carol pw", None, "t");
+    let carol_id: String = plaintext_server::open_db(path.to_str().unwrap())
+        .unwrap()
+        .query_row("SELECT lower(hex(id)) FROM accounts WHERE username = 'carol'", [], |r| r.get(0))
+        .unwrap();
+    let other = serde_json::json!({ "type": "checkout.session.completed", "data": { "object": { "mode": "subscription", "customer": "cus_1", "client_reference_id": carol_id } } });
+    assert_eq!(send(other, now(), secret), 200);
+    assert_eq!(plan(&carol).unwrap().name, "trial");
+    assert_eq!(count(&path, &format!("SELECT COUNT(*) FROM billing WHERE customer = 'cus_1' AND lower(hex(account_id)) = '{id}'")), 1);
     // A lapsed member still takes on a vault its creator leaves, read-only.
     let shared = plaintext_core::new_item_id();
     bob.put_item(&fam, shared, item("Kept", "k3pt")).unwrap();
@@ -686,7 +722,6 @@ fn plans() {
     let acct = alice.call::<AccountResponse>("GET", "/v1/account", NONE).unwrap();
     assert!(acct.quota.is_none() && acct.limited(), "others' plans limit storage here");
     // A member whose plan is current takes it on before a lapsed owner.
-    let (_, mut carol) = join(Http::new(&url), "carol", "carol pw", None, "t");
     carol.sync().unwrap();
     let team = alice.create_vault("Team").unwrap();
     alice.share_vault(&team, "bob", Role::Owner, None).unwrap();
@@ -698,6 +733,20 @@ fn plans() {
         .query_row(&format!("SELECT creator FROM vaults WHERE id = x'{team}'"), [], |r| r.get(0))
         .unwrap();
     assert_eq!(payer, "carol");
+
+    // Deleting an account unties its Stripe customer and drops its plan; the
+    // subscription is the operator's to cancel (logged), and a renewal reaches nobody.
+    let checkout = serde_json::json!({ "type": "checkout.session.completed", "data": { "object": { "mode": "subscription", "customer": "cus_2", "client_reference_id": carol_id } } });
+    assert_eq!(send(checkout, now(), secret), 200);
+    assert_eq!(send(paid("cus_2", 500, vec![line("price_new", end)]), now(), secret), 200);
+    assert_eq!(plan(&carol).unwrap().name, "personal");
+    carol.delete_account(&derive("carol pw", &csk)).unwrap();
+    let plans = || count(&path, "SELECT COUNT(*) FROM plans");
+    let before = plans();
+    assert_eq!(count(&path, &format!("SELECT COUNT(*) FROM plans WHERE lower(hex(account_id)) = '{carol_id}'")), 0);
+    assert_eq!(count(&path, "SELECT COUNT(*) FROM billing WHERE customer = 'cus_2' AND account_id IS NULL AND until = 0"), 1);
+    assert_eq!(send(paid("cus_2", 500, vec![line("price_new", end + 86400)]), now(), secret), 200);
+    assert_eq!(plans(), before);
     let _ = std::fs::remove_file(&path);
 }
 
@@ -1996,6 +2045,48 @@ fn a_shut_out_creator_leaves_without_her_creator_record() {
     fresh.keyring.creators.remove(&v);
     fresh.leave_vault(&v).unwrap();
     assert_eq!(count(&path, &format!("SELECT COUNT(*) FROM vaults WHERE id = x'{v}'")), 0);
+    let _ = std::fs::remove_file(&path);
+}
+
+/// On a server with plans but no `PLAINTEXT_QUOTA_MB`, a creator whose device can't
+/// open her vault, with only a lapsed member who has no room for it, asks for it to
+/// be deleted when she leaves it or deletes her account: others' plans limit
+/// storage there (`plans`), though hers doesn't.
+#[test]
+fn a_shut_out_creator_leaves_on_a_server_with_plans() {
+    let (url, path) = server_with(plaintext_server::Config { open_signup: true, ..Default::default() });
+    let (_, admin) = join(Http::new(&url), "admin", "admin pw", None, "t");
+    let (_, mut bob) = join(Http::new(&url), "bob", "bob pw", None, "t");
+    let (csk, mut carol) = join(Http::new(&url), "carol", "carol pw", None, "t");
+    join(Http::new(&url), "dave", "dave pw", None, "t");
+    bob.sync().unwrap();
+    // Two vaults of carol's that bob owns too and shuts her out of: her new key doesn't open.
+    let mut shut_out = |name| {
+        let v = carol.create_vault(name).unwrap();
+        carol.put_item(&v, plaintext_core::new_item_id(), item("Note", "n0te")).unwrap();
+        carol.share_vault(&v, "bob", Role::Owner, None).unwrap();
+        carol.share_vault(&v, "dave", Role::Reader, None).unwrap();
+        bob.sync().unwrap();
+        let mut u = bob.vaults[&v].revoke(&bob.me(), &["dave"], now()).unwrap();
+        u.keys.iter_mut().filter(|k| k.username == "carol").for_each(|k| k.key.0.iter_mut().for_each(|b| *b ^= 0xff));
+        bob.post_roster(&v, u).unwrap();
+        v
+    };
+    let (left, deleted) = (shut_out("Left"), shut_out("Deleted"));
+    // Bob's plan has lapsed and holds less than either vault, so nobody has room for them.
+    let lapsed = Some(Plan { name: "personal".into(), quota: Some(1), until: Some(1) });
+    assert_eq!(status(admin.call::<()>("PUT", "/v1/users/bob/plan", Some(&lapsed))), 200);
+    carol.sync().unwrap();
+    let acct: AccountResponse = carol.call("GET", "/v1/account", NONE).unwrap();
+    assert!(acct.quota.is_none() && acct.limited() && acct.paid.contains(&left) && acct.paid.contains(&deleted), "{acct:?}");
+    // Without asking for it to be deleted, she's held to it.
+    let keep = carol.me().sign_doc("leave", &LeaveVault { vault_id: left, ts: now_ms(), delete: false });
+    assert_eq!(status(carol.call::<()>("POST", &format!("/v1/vaults/{left}/leave"), Some(&keep))), 409);
+    let exists = |v: &Hex| count(&path, &format!("SELECT COUNT(*) FROM vaults WHERE id = x'{v}'")) == 1;
+    carol.leave_vault(&left).unwrap();
+    assert!(!exists(&left));
+    carol.delete_account(&derive("carol pw", &csk)).unwrap();
+    assert!(!exists(&deleted));
     let _ = std::fs::remove_file(&path);
 }
 

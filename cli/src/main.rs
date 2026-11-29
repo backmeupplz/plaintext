@@ -7,7 +7,7 @@ mod state;
 use std::io::{Read, Write};
 
 use clap::{Parser, Subcommand};
-use plaintext_client::plaintext_core::api::{AccountResponse, Hex, Kind, Role, SigninKeyAction};
+use plaintext_client::plaintext_core::api::{AccountResponse, Hex, Kind, Plan, Role, SigninKeyAction};
 use plaintext_client::plaintext_core::item::{Field, Item, Section};
 use plaintext_client::plaintext_core::tools::{self, Recipe};
 use plaintext_client::plaintext_core::{Content, new_item_id};
@@ -430,6 +430,23 @@ enum UserCmd {
     },
     /// Stop an account (admins, or the owner of an agent)
     Disable { user: String },
+    /// Set a person's plan on a hosted server (admins): once it lapses their
+    /// account is read-only. --remove gives them the server's quota for good.
+    Plan {
+        user: String,
+        /// What the apps call it
+        #[arg(long, default_value = "personal")]
+        name: String,
+        /// Megabytes it may store (default: the server's quota)
+        #[arg(long)]
+        quota_mb: Option<u64>,
+        /// How long until it lapses: 30d, 52w (default: never)
+        #[arg(long)]
+        expires: Option<String>,
+        /// Take their plan away
+        #[arg(long, conflicts_with_all = ["name", "quota_mb", "expires"])]
+        remove: bool,
+    },
 }
 
 #[derive(Subcommand)]
@@ -1337,6 +1354,15 @@ fn user_cmd(u: UserCmd) -> Res<()> {
             s.disable_user(&user)?;
             say!("Disabled {user}: they can't sign in any more.");
             say!("They still know the keys of vaults they were in; run `plaintext vault revoke VAULT {user}` to replace those keys.");
+        }
+        UserCmd::Plan { user, name, quota_mb, expires, remove } => {
+            let until = expires.as_deref().map(duration).transpose()?.map(|d| now().saturating_add(d));
+            let plan = (!remove).then(|| Plan { name, quota: quota_mb.map(|mb| mb.saturating_mul(1 << 20)), until });
+            s.call::<()>("PUT", &format!("/v1/users/{user}/plan"), Some(&plan))?;
+            match plan {
+                None => say!("{user} has no plan now: the server's quota applies for good."),
+                Some(p) => say!("{user} is on the {} plan now{}.", p.name, expires.map(|e| format!(", for {e}")).unwrap_or_default()),
+            }
         }
     }
     Ok(())

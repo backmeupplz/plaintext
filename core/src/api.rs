@@ -470,8 +470,8 @@ pub struct AccountResponse {
     #[serde(default)]
     pub plan: Option<Plan>,
     /// The server has plans, so other accounts' storage may be limited even when
-    /// this one's isn't (`limited`).
-    #[serde(default)]
+    /// this one's isn't (`limited`). Left out when false.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub plans: bool,
     /// Bytes counted against the quota: the vaults in `paid` and the share links and
     /// messages this account and its agents sent (DESIGN "Servers and accounts").

@@ -25,7 +25,12 @@ async fn main() {
         stage_slack: None,
         trial: env("PLAINTEXT_TRIAL_DAYS").map(|v| v.parse::<u64>().ok().filter(|&d| d > 0).and_then(|d| d.checked_mul(86400)).expect("PLAINTEXT_TRIAL_DAYS is a whole number of days, at least 1")),
         stripe_secret: env("PLAINTEXT_STRIPE_WEBHOOK_SECRET"),
+        stripe_prices: env("PLAINTEXT_STRIPE_PRICES").map(|v| v.split(',').map(|p| p.trim().to_string()).filter(|p| !p.is_empty()).collect()).unwrap_or_default(),
     };
+    if cfg.stripe_secret.is_some() && cfg.stripe_prices.is_empty() {
+        eprintln!("PLAINTEXT_STRIPE_WEBHOOK_SECRET needs PLAINTEXT_STRIPE_PRICES too: the Stripe price ids a plan is sold under, comma-separated");
+        std::process::exit(1);
+    }
     let empty = db.query_row("SELECT COUNT(*) FROM accounts", [], |r| r.get::<_, i64>(0)).expect("read database") == 0;
     if cfg.open_signup && cfg.setup_code.is_none() && empty {
         eprintln!("PLAINTEXT_SIGNUP=open needs PLAINTEXT_SETUP_CODE too while the server has no accounts, or whoever signs up first becomes the admin");
