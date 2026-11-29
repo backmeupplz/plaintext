@@ -118,7 +118,7 @@ impl From<ClientError> for PlaintextError {
 /// means the password (or Secret Key) is wrong.
 fn password_error(e: ClientError) -> PlaintextError {
     match e {
-        ClientError::Server(401 | 403, _) | ClientError::Core(core::Error::Tampered) => PlaintextError::WrongPassword,
+        ClientError::Server(401, _) | ClientError::Core(core::Error::Tampered) => PlaintextError::WrongPassword,
         e => e.into(),
     }
 }

@@ -951,19 +951,32 @@ fn approval_page_behind_a_proxy() {
     assert_eq!(status(before.change_signin_keys(&d, now_ms(), &SigninKeyAction::Codes)), 403);
     assert_eq!(alice.change_signin_keys(&d, now_ms(), &SigninKeyAction::Codes).unwrap().codes.len(), 10);
 
-    let SignIn::Key(p) = Session::sign_in(Http::new(&url), &d, "phone", None).unwrap() else { panic!("signed in without the key") };
-    let c = hex::encode(&p.needed.challenge.0);
+    assert_eq!(status(before.change_signin_keys(&d, now_ms(), &SigninKeyAction::DirectOnly { on: true })), 403);
+
+    // A sign-in started through the proxy, and the page opened through it.
     let agent: ureq::Agent = ureq::Agent::config_builder().http_status_as_error(false).build().into();
-    let yours = |xff: &str| -> Option<String> {
-        let body = agent.get(format!("{url}/v1/login/approve/{c}")).header("x-forwarded-for", xff).call().unwrap().body_mut().read_to_vec().unwrap();
-        serde_json::from_slice::<Approval>(&body).unwrap().yours
+    let start = |xff: &str| -> String {
+        let mut req = plaintext_core::login_request(&d, login_ms(), "phone", &Http::new(&url).login_host());
+        req.keys = true;
+        let body = agent.post(format!("{url}/v1/login")).header("x-forwarded-for", xff).header("content-type", "application/json").send(serde_json::to_vec(&req).unwrap());
+        let r: LoginResponse = serde_json::from_slice(&body.unwrap().body_mut().read_to_vec().unwrap()).unwrap();
+        hex::encode(r.key.expect("needs the key").challenge.0)
     };
-    assert_eq!(yours("127.0.0.1"), None);
-    assert_eq!(yours("203.0.113.7").as_deref(), Some("203.0.113.7"));
+    let page = |c: &str, xff: &str| -> Approval {
+        let body = agent.get(format!("{url}/v1/login/approve/{c}")).header("x-forwarded-for", xff).call().unwrap().body_mut().read_to_vec().unwrap();
+        serde_json::from_slice(&body).unwrap()
+    };
+    let c = start("198.51.100.5");
+    assert_eq!(page(&c, "127.0.0.1").ip, "198.51.100.5", "the address the proxy gave");
+    assert_eq!(page(&c, "198.51.100.5").yours, None);
+    assert_eq!(page(&c, "203.0.113.7").yours.as_deref(), Some("203.0.113.7"));
+    let c = start("2001:db8::1");
+    assert_eq!(page(&c, "2001:db8::ffff").yours, None, "the same /64");
+    assert_eq!(page(&c, "2001:db8:0:1::1").yours.as_deref(), Some("2001:db8:0:1::1"));
+    // One started before the server kept the address (`ip` empty) warns about nothing.
     let db = plaintext_server::open_db(path.to_str().unwrap()).unwrap();
-    db.execute_batch("UPDATE pending_logins SET ip = '2001:db8::1'").unwrap();
-    assert_eq!(yours("2001:db8::ffff"), None, "the same /64");
-    assert_eq!(yours("2001:db8:0:1::1").as_deref(), Some("2001:db8:0:1::1"));
+    db.execute_batch("UPDATE pending_logins SET ip = ''").unwrap();
+    assert_eq!(page(&c, "203.0.113.7").yours, None);
     drop(db);
     let _ = std::fs::remove_file(&path);
 }
@@ -2814,12 +2827,15 @@ fn security_key_for_sign_in() {
     assert!(p.page().ends_with(&c));
     // Picked up again elsewhere (the extension's background may have been stopped meanwhile).
     let mut p = Pending::restore(Http::new(&url), &p.state()).unwrap();
-    let (approved, trust_none) = p.finish(None, None).unwrap();
+    let (mut approved, trust_none) = p.finish(None, None).unwrap();
     // The page can be phished: its approval earns no trust, and no say over the keys.
     assert_eq!(trust_none, "");
-    for action in [SigninKeyAction::Codes, SigninKeyAction::Remove { id: B64(key.id.clone()) }] {
+    for action in [SigninKeyAction::Codes, SigninKeyAction::Remove { id: B64(key.id.clone()) }, SigninKeyAction::DirectOnly { on: true }] {
         assert_eq!(status(approved.change_signin_keys(&d, now_ms(), &action)), 403);
     }
+    // Nor over the password or the account, which it could otherwise take from the owner for good.
+    assert_eq!(status(approved.change_password(&d, &sk, "stolen")), 403);
+    assert_eq!(status(approved.delete_account(&d)), 403);
 
     // A recovery code works once.
     let mut p = pending("borrowed", None);
@@ -2845,25 +2861,28 @@ fn security_key_for_sign_in() {
     let needs_key = |trust: &str| matches!(Session::sign_in(Http::new(&url), &d, "phone", Some(trust)).unwrap(), SignIn::Key(_));
     let old = with_key();
     let (one, two, four) = (signed_in(&old), signed_in(&old), signed_in(&old));
-    alice.end_session(&current(&one)).unwrap();
     let held = with_key();
     signed_in(&held);
     let mut backup = plaintext_server::SoftKey::new();
     let ts = now_ms();
     let proof = backup.assert(&rp, &signin_key_add_challenge(&d.account_id, ts), &url);
-    let add = SigninKeyAction::Add { name: "backup".into(), rp_id: rp.clone(), registration: B64(backup.register(&rp)), proof, trust: Some(held.clone()) };
-    let newer = two.change_signin_keys(&d, ts, &add).unwrap().trust.unwrap();
+    let backup_add = SigninKeyAction::Add { name: "backup".into(), rp_id: rp.clone(), registration: B64(backup.register(&rp)), proof, trust: Some(held.clone()) };
+    let newer = two.change_signin_keys(&d, ts, &backup_add).unwrap().trust.unwrap();
     assert!(needs_key(&held), "the token it held is gone");
     signed_in(&newer);
     alice.end_session(&current(&four)).unwrap();
     assert!(needs_key(&newer), "revoked with a session that came with the old token");
-    assert!(two.change_signin_keys(&d, now_ms(), &SigninKeyAction::Remove { id: B64(backup.id.clone()) }).unwrap().codes.is_empty());
+    // Its other sessions' trust ended with it, so they have no say over the keys any more.
+    assert_eq!(status(one.change_signin_keys(&d, now_ms(), &SigninKeyAction::Codes)), 403);
+    assert!(alice.change_signin_keys(&d, now_ms(), &SigninKeyAction::Remove { id: B64(backup.id.clone()) }).unwrap().codes.is_empty());
     let trust = with_key();
     signed_in(&trust);
 
     // A new password: every device needs the key again.
     alice.change_password(&d, &sk, "pw-b").unwrap();
     let d = derive("pw-b", &sk);
+    // Except the one that changed it: the key vouched for its trust, which it keeps.
+    alice.change_signin_keys(&d, now_ms(), &SigninKeyAction::DirectOnly { on: false }).unwrap();
     let SignIn::Key(mut p) = Session::sign_in(Http::new(&url), &d, "phone", Some(&trust)).unwrap() else { panic!("still trusted") };
     let (alice, _) = p.finish(Some(key.assert(&rp, &p.needed.challenge.0, &url)), None).unwrap();
 
@@ -2907,11 +2926,21 @@ fn security_key_for_sign_in() {
     assert_eq!((alice.signin_keys().unwrap().direct_only, alice.signin_keys().unwrap().codes_left), (true, codes_left));
 
     // Removing the last key turns it off.
+    let mut p = pending("tablet", None);
+    let (tablet, _) = p.finish(Some(key.assert(&rp, &p.needed.challenge.0, &url)), None).unwrap();
     assert_eq!(status(alice.change_signin_keys(&d, now_ms(), &SigninKeyAction::Remove { id: B64(vec![1]) })), 404);
     assert!(alice.change_signin_keys(&d, now_ms(), &SigninKeyAction::Remove { id: B64(key.id.clone()) }).unwrap().codes.is_empty());
     assert!(matches!(Session::sign_in(Http::new(&url), &d, "phone", None).unwrap(), SignIn::Done(_)));
     assert_eq!(alice.signin_keys().unwrap().codes_left, 0);
     assert!(!alice.signin_keys().unwrap().direct_only, "and the setting with it");
     assert_eq!(status(alice.change_signin_keys(&d, now_ms(), &SigninKeyAction::DirectOnly { on: true })), 409);
+    // A session the old keys let in counts for nothing under new ones: its trust ended with them.
+    let first = add(&mut plaintext_server::SoftKey::new(), &d, "green").unwrap();
+    assert_eq!(first.codes.len(), 10);
+    assert_eq!(status(tablet.change_signin_keys(&d, now_ms(), &SigninKeyAction::Codes)), 403);
+    assert_eq!(status(tablet.change_password(&d, &sk, "pw-c")), 403);
+    let SignIn::Done(laptop) = Session::sign_in(Http::new(&url), &d, "laptop", first.trust.as_deref()).unwrap() else { panic!("not trusted") };
+    laptop.change_signin_keys(&d, now_ms(), &SigninKeyAction::DirectOnly { on: true }).unwrap();
+    assert_eq!(status(tablet.signin_keys()), 401, "and turning direct-only on ends it");
     let _ = std::fs::remove_file(&path);
 }

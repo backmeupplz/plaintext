@@ -317,6 +317,10 @@ pub struct KeyNeeded {
     /// The WebAuthn challenge. Its hex names the approval page, `/v1/login/key#<hex>`.
     pub challenge: B64,
     pub keys: Vec<KeyCred>,
+    /// The account refuses the approval page (`SigninKeyAction::DirectOnly`): only the
+    /// key asked by this device, or a recovery code, finishes the sign-in.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub direct_only: bool,
 }
 
 /// A security key's credential and the relying party (a host of the server) it was made for.

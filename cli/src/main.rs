@@ -924,9 +924,10 @@ fn run(cli: Cli) -> Res<()> {
             let old = Zeroizing::new(rpassword::prompt_password("Current password: ")?);
             let new = password_twice()?;
             s.change_password(&plaintext_client::plaintext_core::crypto::derive(&old, &sk), &sk, &new)?;
-            // Security keys keep working, after the new password once.
+            // Security keys keep working, after the new password once. Ended as its own, so that
+            // when this terminal runs on one of their sessions, the trust the server kept stays.
             for k in seckey::load(&cfg).map(|k| k.keys).unwrap_or_default() {
-                let _ = s.end_session(&k.session);
+                let _ = s.end_own_session(&k.session);
             }
             state::forget(&cfg, true).map_err(|e| format!("changed the password, but couldn't forget this terminal's session on this computer ({e}); run `plaintext lock`"))?;
             say!("Password changed. Other devices need to sign in again.");

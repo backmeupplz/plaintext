@@ -509,13 +509,19 @@ fn security_key_sign_in() {
     let challenge = hex::decode(&c).unwrap();
     let a = serde_json::to_vec(&key.assert(&rp, &challenge, &url)).unwrap();
     assert_eq!(Http::new(&url).send("POST", &format!("/v1/login/approve/{c}"), None, Some(a)).unwrap().0, 204);
-    assert_eq!(phone.finish_login(None).unwrap().account.username, "alice");
+    let approved = phone.finish_login(None).unwrap().account;
+    assert_eq!(approved.username, "alice");
     assert!(phone.pending_key_page().is_none());
+    // Nor can that session change the password, and the app says why rather than "wrong password".
+    let refused = phone.change_password(approved.id.clone(), r.secret_key.clone(), "pw".into(), "stolen".into());
+    assert!(matches!(refused, Err(PlaintextError::Server { code: 403, .. })), "{refused:?}");
     // Not remembered: the page can be phished, so the next sign-in here needs the key again.
     assert!(matches!(phone.login(url.clone(), r.secret_key.clone(), "pw".into()), Err(PlaintextError::KeyNeeded)));
     // Another device uses a recovery code, and is remembered.
     let (tablet, _tdir) = app();
     assert!(matches!(tablet.login(url.clone(), r.secret_key.clone(), "pw".into()), Err(PlaintextError::KeyNeeded)));
-    tablet.finish_login(Some(codes[0].clone())).unwrap();
+    let id = tablet.finish_login(Some(codes[0].clone())).unwrap().account.id;
     tablet.login(url.clone(), r.secret_key.clone(), "pw".into()).unwrap();
+    // A recovery code lets it in, so it may change the password.
+    tablet.change_password(id, r.secret_key.clone(), "pw".into(), "pw2".into()).unwrap();
 }

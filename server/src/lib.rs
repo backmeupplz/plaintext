@@ -679,9 +679,9 @@ async fn login(
         return Err(denied);
     }
     let db = lock(&db);
-    let (auth, last): (Vec<u8>, u64) = db
-        .query_row("SELECT auth_key, last_login FROM accounts WHERE id = ? AND disabled = 0", [&req.account_id.0[..]], |r| {
-            Ok((r.get(0)?, r.get(1)?))
+    let (auth, last, direct_only): (Vec<u8>, u64, bool) = db
+        .query_row("SELECT auth_key, last_login, direct_keys FROM accounts WHERE id = ? AND disabled = 0", [&req.account_id.0[..]], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?))
         })
         .optional()
         .map_err(db_err)?
@@ -721,7 +721,7 @@ async fn login(
         params![&sha256(pending.as_bytes())[..], &challenge[..], id, req.device, ttl, now() + PENDING_TTL, peer_ip(&cfg, &h, peer.ip()).to_string()],
     )
     .map_err(db_err)?;
-    Ok(Json(LoginResponse { token: String::new(), key: Some(KeyNeeded { pending, challenge: B64(challenge.to_vec()), keys }), trust: None }))
+    Ok(Json(LoginResponse { token: String::new(), key: Some(KeyNeeded { pending, challenge: B64(challenge.to_vec()), keys, direct_only }), trust: None }))
 }
 
 /// How long a signed login waits for its security key, in seconds.
@@ -832,21 +832,26 @@ async fn finish_login(State(db): State<Db>, axum::Extension(cfg): axum::Extensio
 }
 
 /// For an account with security keys, only a session the key itself (or a recovery code) let in
-/// may change the keys: not one approved on the page, which can be phished, nor one from before
-/// the account had keys (DESIGN "Approving someone else's sign-in").
+/// may change the keys, the password or delete the account: not one approved on the page, which
+/// can be phished, nor one from before the account had keys, nor one whose device's trust has
+/// ended since (DESIGN "Approving someone else's sign-in").
 fn key_let_in(db: &Connection, c: &Caller) -> R<()> {
     let ok: bool = db
         .query_row(
-            "SELECT NOT EXISTS (SELECT 1 FROM signin_keys WHERE account_id = ?1) OR (SELECT trust IS NOT NULL FROM sessions WHERE token_hash = ?2)",
+            &format!("SELECT NOT EXISTS (SELECT 1 FROM signin_keys WHERE account_id = ?1) OR EXISTS (SELECT 1 FROM sessions WHERE token_hash = ?2 AND {LET_IN})"),
             params![c.id, c.token_hash],
             |r| r.get(0),
         )
         .map_err(db_err)?;
     match ok {
         true => Ok(()),
-        false => Err((StatusCode::FORBIDDEN, "this session was approved on the page or started before your security keys were added: sign in again on a device that asks the key itself, or with a recovery code")),
+        false => Err((StatusCode::FORBIDDEN, "this session didn't sign in with your security key itself (it was approved on the page, started before your keys were added, or its device's trust has ended): sign in again on a device that asks the key itself, or with a recovery code")),
     }
 }
+
+/// A `sessions` row whose trust token is still one of its account's trusted devices
+/// (NULL trust never is).
+const LET_IN: &str = "EXISTS (SELECT 1 FROM trusted_devices t WHERE t.account_id = sessions.account_id AND t.token_hash = sessions.trust)";
 
 /// A trusted-device token for `account`, and its hash.
 fn new_trust(db: &Connection, account: &[u8]) -> R<(String, [u8; 32])> {
@@ -905,7 +910,8 @@ async fn approval(
     let p = pending_by_challenge(&db, &challenge)?;
     let username = db.query_row("SELECT username FROM accounts WHERE id = ?", [&p.account], |r| r.get(0)).map_err(db_err)?;
     let page = peer_ip(&cfg, &h, peer.ip());
-    let yours = (p.ip.parse().ok().map(net) != Some(net(page))).then(|| page.to_string());
+    // No warning for a sign-in started before the server kept its address (`ip` empty).
+    let yours = p.ip.parse::<IpAddr>().is_ok_and(|ip| net(ip) != net(page)).then(|| page.to_string());
     let keys = key_creds(&db, &p.account)?;
     Ok(Json(Approval { username, device: p.device, keys, ip: p.ip, started: p.expires - PENDING_TTL, yours }))
 }
@@ -1009,8 +1015,13 @@ async fn change_signin_keys(
             // this session came with (older, if the device signed in with the key since).
             let (t, th) = new_trust(&tx, &c.id)?;
             let mine: Option<Vec<u8>> = tx.query_row("SELECT trust FROM sessions WHERE token_hash = ?", [&c.token_hash], |r| r.get(0)).map_err(db_err)?;
+            // A token that has ended already (revoked, or under keys since removed) brings no session back.
             for old in mine.into_iter().chain(held.map(|t| sha256(t.as_bytes()).to_vec())) {
-                tx.execute("UPDATE sessions SET trust = ? WHERE account_id = ? AND trust = ?", params![&th[..], c.id, old]).map_err(db_err)?;
+                tx.execute(
+                    "UPDATE sessions SET trust = ?1 WHERE account_id = ?2 AND trust = ?3 AND EXISTS (SELECT 1 FROM trusted_devices WHERE account_id = ?2 AND token_hash = ?3)",
+                    params![&th[..], c.id, old],
+                )
+                .map_err(db_err)?;
                 tx.execute("DELETE FROM trusted_devices WHERE account_id = ? AND token_hash = ?", params![c.id, old]).map_err(db_err)?;
             }
             tx.execute("UPDATE sessions SET trust = ? WHERE token_hash = ?", params![&th[..], c.token_hash]).map_err(db_err)?;
@@ -1034,9 +1045,9 @@ async fn change_signin_keys(
         SigninKeyAction::Codes => true,
         SigninKeyAction::DirectOnly { on } => {
             tx.execute("UPDATE accounts SET direct_keys = ? WHERE id = ?", params![on, c.id]).map_err(db_err)?;
-            // Sessions the key didn't let in (approved on the page, or from before the keys) end too.
+            // Sessions the key didn't let in (approved on the page, from before the keys, or whose trust ended) end too.
             if on {
-                tx.execute("DELETE FROM sessions WHERE account_id = ? AND trust IS NULL", [&c.id]).map_err(db_err)?;
+                tx.execute(&format!("DELETE FROM sessions WHERE account_id = ? AND NOT {LET_IN}"), [&c.id]).map_err(db_err)?;
             }
             false
         }
@@ -1130,11 +1141,15 @@ async fn change_password(State(db): State<Db>, h: HeaderMap, Json(req): Json<Pas
     if req.ts.abs_diff(now_ms()) > LOGIN_SKEW_MS || key.verify_strict(&msg, &sig).is_err() {
         return Err((StatusCode::UNAUTHORIZED, "re-enter your current password"));
     }
+    // Otherwise a phished approval could change it first and lock the owner out for good.
+    key_let_in(&db, &c)?;
     db.execute("UPDATE accounts SET auth_key = ?, account_key = ? WHERE id = ?", params![&new[..], req.account_key.0, c.id])
         .map_err(db_err)?;
     // Every other device signs in again with the new password, and with a security key if the account needs one.
+    // This one keeps its trust, which the key just vouched for (`key_let_in`).
     db.execute("DELETE FROM sessions WHERE account_id = ? AND token_hash != ?", params![c.id, c.token_hash]).map_err(db_err)?;
-    db.execute("DELETE FROM trusted_devices WHERE account_id = ?", [&c.id]).map_err(db_err)?;
+    db.execute("DELETE FROM trusted_devices WHERE account_id = ?1 AND token_hash IS NOT (SELECT trust FROM sessions WHERE token_hash = ?2)", params![c.id, c.token_hash])
+        .map_err(db_err)?;
     db.execute("DELETE FROM pending_logins WHERE account_id = ?", [&c.id]).map_err(db_err)?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -1229,6 +1244,7 @@ async fn delete_account(
         return Err((StatusCode::UNAUTHORIZED, "re-enter your password"));
     }
     let tx = db.transaction().map_err(db_err)?;
+    key_let_in(&tx, &c)?;
     let others = format!("SELECT COUNT(*) FROM accounts WHERE NOT {}", in_set("username"));
     if c.admin && tx.query_row(&format!("{others} AND admin = 0"), [&c.username], |r| r.get::<_, i64>(0)).map_err(db_err)? > 0
         && tx.query_row(&format!("{others} AND admin = 1"), [&c.username], |r| r.get::<_, i64>(0)).map_err(db_err)? == 0
@@ -2368,6 +2384,29 @@ mod tests {
                 .unwrap();
             assert_eq!(old, 2);
             assert_eq!(super::usage(&db, Some("alice")).unwrap(), rosters + 10, "the latest roster and manifest only");
+        }
+        let _ = std::fs::remove_file(&path);
+    }
+
+    /// A database from before `accounts.direct_keys` and `pending_logins.ip` gets them, with
+    /// the page allowed and the address unknown.
+    #[test]
+    fn signin_key_columns_migration() {
+        let path = std::env::temp_dir().join(format!("plaintext-migrate-keys-{}.db", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        let old = super::open_db(path.to_str().unwrap()).unwrap();
+        old.execute_batch(
+            "INSERT INTO accounts(id, username, kind, identity, auth_key, account_key, keyring, created) VALUES (x'a1', 'alice', 'human', '', x'', x'', x'', 0);
+             INSERT INTO pending_logins(pending_hash, challenge, account_id, device, ttl, expires) VALUES (x'01', x'02', x'a1', 'phone', 60, 0);
+             ALTER TABLE accounts DROP COLUMN direct_keys;
+             ALTER TABLE pending_logins DROP COLUMN ip;",
+        )
+        .unwrap();
+        drop(old);
+        for _ in 0..2 {
+            let db = super::open_db(path.to_str().unwrap()).unwrap();
+            let got: (bool, String) = db.query_row("SELECT direct_keys, (SELECT ip FROM pending_logins) FROM accounts", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+            assert_eq!(got, (false, String::new()));
         }
         let _ = std::fs::remove_file(&path);
     }

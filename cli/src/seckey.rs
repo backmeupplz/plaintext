@@ -263,11 +263,23 @@ pub fn sign_in(cfg: &Config, d: &Derived, device: &str, auth: &mut dyn Authentic
         }
         Err(e) => {
             eprintln!("plaintext: {}", crate::clean(&e.to_string()));
-            let page = format!("{}{}", cfg.server, p.page());
+            // An account that refuses the approval page takes only a recovery code here.
+            let prompt = match p.needed.direct_only {
+                true => "This account doesn't take approvals on the page. Type a recovery code: ".to_string(),
+                false => format!("Approve the sign-in at {}{} with your security key and press Enter, or type a recovery code: ", cfg.server, p.page()),
+            };
             let mut tries = 0;
             loop {
-                let a = ask(&format!("Approve the sign-in at {page} with your security key and press Enter, or type a recovery code: "))?;
+                let a = ask(&prompt)?;
                 let code = Some(a.trim()).filter(|c| !c.is_empty());
+                if code.is_none() && p.needed.direct_only {
+                    if tries == 4 {
+                        return Err("no recovery code given".into());
+                    }
+                    tries += 1;
+                    eprintln!("plaintext: type one of your recovery codes");
+                    continue;
+                }
                 let r = p.finish(None, code);
                 match again(&mut p, r) {
                     Err(Error::Server(409 | 401 | 403, m)) if tries < 4 && !m.contains("too long") => {
@@ -801,6 +813,18 @@ pub mod tests {
         };
         sign_in(&cfg, &d, "test", &mut Soft::default(), &mut code).unwrap();
         assert!(asked.take()[0].contains("/v1/login/key#"));
+        // With the page refused, only a recovery code is asked for, again when none is typed.
+        change_sign_in(&cfg, &first, SigninKeyAction::DirectOnly { on: true }, &mut ask).unwrap();
+        state::entry(&cfg, "trust").unwrap().delete().unwrap();
+        asked.take();
+        let mut later = |m: &str| -> Res<Zeroizing<String>> {
+            asked.borrow_mut().push(m.into());
+            Ok(Zeroizing::new(if asked.borrow().len() == 1 { String::new() } else { codes[1].clone() }))
+        };
+        sign_in(&cfg, &d, "test", &mut Soft::default(), &mut later).unwrap();
+        let prompts = asked.take();
+        assert_eq!(prompts.len(), 2);
+        assert!(prompts.iter().all(|p| p.contains("recovery code") && !p.contains("/v1/login/key#")), "{prompts:?}");
         // Removing the last key turns it off.
         let id = first.signin_keys().unwrap().keys[0].id.clone();
         change_sign_in(&cfg, &first, SigninKeyAction::Remove { id }, &mut ask).unwrap();
