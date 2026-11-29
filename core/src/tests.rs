@@ -1642,3 +1642,130 @@ fn hidden_copy_leaves_the_keys(password: bool) {
     let want: Vec<(String, usize)> = if password { vec![("bank".into(), 2), ("bank (conflict)".into(), 0)] } else { vec![("bank".into(), 2)] };
     assert_eq!(all, want, "password: {password}");
 }
+
+/// This device also signed in while it held the edit (5 to 6) and another one
+/// signed in too (7): sign counts alone are no change there, so no conflict copy,
+/// a passkey deleted in the edit stays deleted, and a pending delete still goes.
+#[test]
+fn sign_counts_alone_are_no_change() {
+    let (mut a, _) = pair();
+    let me = a.me();
+    let (mut v1, nv) = Vault::create(&me, "x").unwrap();
+    let mut log = Log::new(&nv);
+    let (id, gone) = (new_item_id(), new_item_id());
+    let mut i = counted("bank", "pw", 5);
+    add_key(&mut i, 2);
+    v1.put(id, i);
+    v1.put(gone, counted("old", "pw", 5));
+    let p = v1.push(&me, 0).unwrap();
+    v1.pushed(&p);
+    log.put(&p);
+    let mut v2 = Vault::new(v1.id);
+    v2.apply(&log.full("alice"), &mut a, 0).unwrap();
+    let mut e = v2.get(&id).unwrap().clone();
+    e.title = "bank edited".into();
+    e.passkeys[0].counter = 6;
+    e.passkeys.retain(|p| p.credential_id.0 != [2]);
+    v2.put(id, e);
+    v2.delete(gone);
+    for x in [id, gone] {
+        let mut r = v1.get(&x).unwrap().clone();
+        r.passkeys[0].counter = 7;
+        v1.put(x, r);
+    }
+    let p = v1.push(&me, 0).unwrap();
+    log.put(&p);
+    v2.apply(&delta(&log, &p), &mut a, 0).unwrap();
+    assert_eq!(titles(&v2), ["bank edited=pw"]);
+    assert_eq!((v2.get(&id).unwrap().passkeys[0].counter, keys(&v2, &id), v2.deleted()), (7, vec![1], 1));
+    let p = v2.push(&me, 0).unwrap();
+    log.put(&p);
+    let mut fresh = Vault::new(v1.id);
+    fresh.apply(&log.full("alice"), &mut a, 0).unwrap();
+    assert_eq!((titles(&fresh), fresh.get(&id).unwrap().passkeys[0].counter), (vec!["bank edited=pw".to_string()], 7));
+}
+
+/// A snapshot from before the base's hash left sign counts out still takes a
+/// count gone up elsewhere without a conflict copy, as it did.
+#[test]
+fn an_older_snapshots_base_still_matches() {
+    let (mut a, _) = pair();
+    let me = a.me();
+    let (mut v1, nv) = Vault::create(&me, "x").unwrap();
+    let mut log = Log::new(&nv);
+    let id = new_item_id();
+    v1.put(id, counted("bank", "pw", 5));
+    let p = v1.push(&me, 0).unwrap();
+    v1.pushed(&p);
+    log.put(&p);
+    let mut v2 = Vault::new(v1.id);
+    v2.apply(&log.full("alice"), &mut a, 0).unwrap();
+    let mut e = v2.get(&id).unwrap().clone();
+    e.title = "bank edited".into();
+    v2.put(id, e);
+    let mut j = serde_json::to_value(&v2).unwrap();
+    let full = B64(crypto::sha256(&serde_json::to_vec(v1.get(&id).unwrap()).unwrap()).to_vec());
+    j["base_content"][serde_json::to_value(id).unwrap().as_str().unwrap()] = serde_json::to_value(full).unwrap();
+    let mut v2: Vault = serde_json::from_value(j).unwrap();
+    let mut r = v1.get(&id).unwrap().clone();
+    r.passkeys[0].counter = 7;
+    v1.put(id, r);
+    let p = v1.push(&me, 0).unwrap();
+    log.put(&p);
+    v2.apply(&delta(&log, &p), &mut a, 0).unwrap();
+    assert_eq!((titles(&v2), v2.get(&id).unwrap().passkeys[0].counter), (vec!["bank edited=pw".to_string()], 7));
+}
+
+/// A put taken back after a pull (its push failed): the item goes back as it was
+/// (clean, or as the edit made before), and the pull's head stays. One the pull
+/// merged the server's newer copy into isn't taken back.
+#[test]
+fn a_put_taken_back() {
+    let (mut a, _) = pair();
+    let me = a.me();
+    let (mut v1, nv) = Vault::create(&me, "x").unwrap();
+    let mut log = Log::new(&nv);
+    let copy = |v: &Vault| -> Vault { serde_json::from_value(serde_json::to_value(v).unwrap()).unwrap() };
+    let id = new_item_id();
+    v1.put(id, login("bank", "pw"));
+    let push = |v1: &mut Vault, log: &mut Log, id: Hex, item: Item| {
+        v1.put(id, item);
+        let p = v1.push(&me, 0).unwrap();
+        v1.pushed(&p);
+        log.put(&p);
+        p
+    };
+    push(&mut v1, &mut log, new_item_id(), login("a", "1"));
+    let mut v2 = Vault::new(v1.id);
+    v2.apply(&log.full("alice"), &mut a, 0).unwrap();
+    let before = copy(&v2);
+    v2.put(id, login("bank", "mine"));
+    let p2 = push(&mut v1, &mut log, new_item_id(), login("b", "2"));
+    v2.apply(&delta(&log, &p2), &mut a, 0).unwrap();
+    assert!(v2.take_back(id, &before));
+    assert!(!v2.has_changes() && v2.same_head(&v1) && !v2.same_head(&before));
+    assert_eq!(titles(&v2), ["a=1", "b=2", "bank=pw"]);
+    // Later pulls still work, with or without that item.
+    let p3 = push(&mut v1, &mut log, new_item_id(), login("c", "3"));
+    v2.apply(&delta(&log, &p3), &mut a, 0).unwrap();
+    let p4 = push(&mut v1, &mut log, id, login("bank", "theirs"));
+    v2.apply(&delta(&log, &p4), &mut a, 0).unwrap();
+    assert_eq!(titles(&v2), ["a=1", "b=2", "bank=theirs", "c=3"]);
+
+    // An edit made before goes back as that edit.
+    v2.put(id, login("bank", "edit 1"));
+    let before = copy(&v2);
+    v2.put(id, login("bank", "edit 2"));
+    let p5 = push(&mut v1, &mut log, new_item_id(), login("d", "4"));
+    v2.apply(&delta(&log, &p5), &mut a, 0).unwrap();
+    assert!(v2.take_back(id, &before));
+    assert_eq!((v2.get(&id).unwrap().password.as_str(), v2.changes()), ("edit 1", 1));
+
+    // The pull brought the server's newer copy of it: not taken back.
+    let before = copy(&v2);
+    v2.put(id, login("bank", "edit 3"));
+    let p6 = push(&mut v1, &mut log, id, login("bank", "theirs 2"));
+    v2.apply(&delta(&log, &p6), &mut a, 0).unwrap();
+    assert!(!v2.take_back(id, &before));
+    assert!(!v2.take_back(new_item_id(), &before), "nothing queued");
+}

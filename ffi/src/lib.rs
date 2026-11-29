@@ -1123,7 +1123,7 @@ fn delete_original(s: &mut S, vid: &Hex, iid: Hex) -> Result<(), ClientError> {
     if r.is_err()
         && let (Some(b), Some(v)) = (before, s.vaults.get_mut(vid))
     {
-        v.undelete(iid, &b);
+        v.take_back(iid, &b);
     }
     r
 }
@@ -1623,7 +1623,8 @@ impl PlaintextApp {
                 // out later on a stale view: the record finishes it (`finish_moves`).
                 s.pull(&vid)?;
                 // Edited elsewhere since it was copied: both stay (`delete_item`'s own
-                // pull gives way to an edit landing after this one).
+                // pull gives way to an edit landing after this one, though not to a sign
+                // count alone, which the new copy then has lower; see DESIGN.md "Merge").
                 if get_item(s, &vid, &iid).is_ok_and(|i| item_hash(&i) == hash) {
                     delete_original(s, &vid, iid)?;
                 }
@@ -2305,21 +2306,27 @@ impl PlaintextApp {
                     // merges it into an edit it hasn't sent, with no conflict copy.
                     let mut it = old;
                     it.passkeys.push(p.clone());
-                    let before = s.vaults.get(&vid).map(|v| v.snapshot(&s.account));
+                    let before = s.vaults.get(&vid).and_then(|v| core::Vault::restore(&s.account, vid, &v.snapshot(&s.account)).ok());
+                    #[cfg(test)]
+                    {
+                        if let Some(f) = tests::BEFORE_PUT.take() {
+                            f(s);
+                        }
+                    }
                     s.put_item(&vid, iid, it).map_err(|e| {
-                        // Not sent: the vault goes back as it was (nothing queued), so trying
-                        // again doesn't add a second passkey the site never got. A push that
+                        // Not sent: the item goes back as it was, so trying
+                        // again doesn't add a second passkey the site never got, and what the
+                        // put's pull verified stays (the rollback guard included). A push that
                         // arrived unanswered only leaves that passkey in the item, no conflict
                         // copy. Not after a refusal, which already undid it.
-                        // ponytail: the snapshot also drops what this put's pull verified (the
-                        // rollback guard included), unlike `change_async`'s undo. Only AutoFill
-                        // calls this, on an `open_local` session that never saves, so it lasts
-                        // until that process ends; an `undelete`-style undo for a queued put (no
-                        // such `Vault` method yet) would undo just the item if the app ever calls it.
-                        if s.vaults.get(&vid).and_then(|v| v.get(&iid)).is_some_and(|x| x.passkeys.iter().any(|q| q.credential_id == p.credential_id))
-                            && let Some(Ok(v)) = before.map(|b| core::Vault::restore(&s.account, vid, &b))
+                        if let (Some(b), Some(v)) = (before, s.vaults.get_mut(&vid))
+                            && v.changed().any(|(i, x)| *i == iid && x.passkeys.iter().any(|q| q.credential_id == p.credential_id))
+                            && !v.take_back(iid, &b)
+                            && let Some(mut x) = v.get(&iid).cloned()
                         {
-                            s.vaults.insert(vid, v);
+                            // The put's pull merged a copy the server got just now: only this passkey goes.
+                            x.passkeys.retain(|q| q.credential_id != p.credential_id);
+                            v.put(iid, x);
                         }
                         e.into()
                     })

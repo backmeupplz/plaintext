@@ -2098,7 +2098,7 @@ fn an_edit_or_delete_keeps_another_device_s_newer_change() {
     assert_eq!(netflix, ["alice-v2", "bob-v2"], "alice's edit is kept as a conflict copy");
 }
 
-/// A queued delete taken back (`Vault::undelete`) after a pull brought a key
+/// A queued delete taken back (`Vault::take_back`) after a pull brought a key
 /// rotation: this device's blob of the item is stale, so the item goes back as a
 /// change, and later pulls still work.
 #[test]
@@ -2119,7 +2119,7 @@ fn a_delete_taken_back_after_a_key_rotation() {
     alice.vaults.get_mut(&fam).unwrap().delete(n);
     tablet.revoke(&fam, "bob").unwrap();
     alice.pull(&fam).unwrap();
-    assert!(alice.vaults.get_mut(&fam).unwrap().undelete(n, &before));
+    assert!(alice.vaults.get_mut(&fam).unwrap().take_back(n, &before));
     assert!(alice.vaults[&fam].has_changes(), "goes back as a change");
     tablet.put_item(&fam, d, item("Disney", "v1")).unwrap();
     alice.pull(&fam).unwrap();

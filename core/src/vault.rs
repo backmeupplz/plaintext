@@ -67,7 +67,8 @@ pub struct Vault {
     last: B64,
     entries: BTreeMap<Hex, Entry>,
     /// For locally edited items: the hash of the version the edit started from,
-    /// and of its content (so a re-seal under a new key isn't mistaken for an edit).
+    /// and of its content (`content_hash`), so a re-seal under a new key, or a sign
+    /// count gone up, isn't mistaken for an edit.
     base: BTreeMap<Hex, B64>,
     #[serde(default)]
     base_content: BTreeMap<Hex, B64>,
@@ -114,8 +115,22 @@ fn active(m: &Member, now: u64) -> bool {
     m.expires.is_none_or(|e| now < e)
 }
 
-fn content_hash(item: &Item) -> B64 {
+fn full_hash(item: &Item) -> B64 {
     h(&Zeroizing::new(serde_json::to_vec(item).expect("serializable")))
+}
+
+/// What `base_content` holds: the item's hash with every passkey's sign count at 0,
+/// since a count that went up elsewhere isn't an edit to keep a conflict copy of.
+fn content_hash(item: &Item) -> B64 {
+    let mut item = item.clone();
+    item.passkeys.iter_mut().for_each(|p| p.counter = 0);
+    full_hash(&item)
+}
+
+/// Whether `item` has the content `base` (a `base_content`), sign counts aside.
+/// Snapshots from before #1068 hold the hash with the counts.
+fn same_content(item: &Item, base: &B64) -> bool {
+    content_hash(item) == *base || full_hash(item) == *base
 }
 
 
@@ -230,17 +245,30 @@ impl Vault {
         self.deleted.insert(id);
     }
 
-    /// Take back a delete of `id` that wasn't pushed, putting the item back as
-    /// `before` (this vault before the delete) had it. Nothing else goes back, so
-    /// a pull since keeps what it verified (the rollback guard included). False
-    /// if no such delete is queued.
-    pub fn undelete(&mut self, id: Hex, before: &Vault) -> bool {
-        let Some(e) = before.entries.get(&id).filter(|_| self.deleted.contains(&id)) else { return false };
-        if before.dirty.contains(&id) || self.base.get(&id) != Some(&h(&e.blob)) {
-            // An edit, or a blob the server has since re-sealed (a key rotation
-            // a pull brought): it goes back as a change, rebased on the server's copy.
+    /// Take back a delete or a put of `id` that wasn't pushed, putting the item
+    /// back as `before` (this vault before the change) had it. Nothing else goes
+    /// back, so a pull since keeps what it verified (the rollback guard included).
+    /// False if no such change is queued, or if a pull since merged the server's
+    /// newer copy into the put: taking it back would drop what that copy brought.
+    pub fn take_back(&mut self, id: Hex, before: &Vault) -> bool {
+        let put = self.dirty.contains(&id);
+        let Some(e) = before.entries.get(&id).filter(|_| put || self.deleted.contains(&id)) else { return false };
+        let edited = before.dirty.contains(&id);
+        let base = if edited { before.base.get(&id).cloned() } else { Some(h(&e.blob)) };
+        let moved = self.base.get(&id) != base.as_ref();
+        if put && moved {
+            return false;
+        }
+        if edited || moved {
+            // An edit, or a deleted item whose blob the server has since re-sealed (a
+            // key rotation a pull brought) or counted on: it goes back as a change,
+            // rebased on the server's copy.
+            // ponytail: a sign count gone up there is lost (this copy's goes out), as it
+            // is for the move's new copy: only a move's delete is taken back, when its
+            // push fails right then. Keeping the server's counts would need its blob.
             self.put(id, e.item.clone());
         } else {
+            self.dirty.remove(&id);
             self.deleted.remove(&id);
             self.entries.insert(id, e.clone());
             self.base.remove(&id);
@@ -560,14 +588,15 @@ impl Vault {
 
         // 5. Merge. Local unpushed edits win; if the server's copy also changed
         //    since the edit began, it's kept as a conflict copy. A blob that was
-        //    only re-sealed (a key rotation) is not a change.
+        //    only re-sealed (a key rotation), or whose sign counts alone went up,
+        //    is not a change: it neither makes a conflict copy nor undoes a delete.
         let mut next = BTreeMap::new();
         let mut conflicts = Vec::new();
         let mut deleted = self.deleted.clone();
         for (id, hash) in &m.items {
             let changed_remotely = blob_changed(id, hash)
                 && match (received.get(id), self.base_content.get(id)) {
-                    (Some(e), Some(c)) => content_hash(&e.item) != *c,
+                    (Some(e), Some(c)) => !same_content(&e.item, c),
                     _ => true,
                 };
             if self.dirty.contains(id) {
@@ -600,8 +629,7 @@ impl Vault {
                         // Sign counts aside, the same as here (our own push, whose answer
                         // was lost, or an extension's on this device's copies) or as before
                         // the edit: nothing worth a conflict copy.
-                        let theirs = content_hash(&theirs);
-                        keep &= theirs != mine && self.base_content.get(id) != Some(&theirs);
+                        keep &= content_hash(&theirs) != mine && !self.base_content.get(id).is_some_and(|c| same_content(&theirs, c));
                         // Unless a key just moved into an item hidden here (trashed or
                         // archived) from the server's live copy: that copy stays, live and
                         // holding it, or the key would sit only where it's never offered.

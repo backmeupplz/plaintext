@@ -11,6 +11,8 @@ thread_local! {
     pub(super) static MID_MOVE: std::cell::Cell<MidMove> = const { std::cell::Cell::new(None) };
     /// Run right before a move's original is deleted (`delete_original`).
     pub(super) static BEFORE_DELETE: std::cell::Cell<Option<Cut>> = const { std::cell::Cell::new(None) };
+    /// Run between `passkey_register`'s pull and its put.
+    pub(super) static BEFORE_PUT: std::cell::Cell<Option<Cut>> = const { std::cell::Cell::new(None) };
 }
 
 const OFFLINE: &str = "http://127.0.0.1:9";
@@ -1023,7 +1025,8 @@ fn signup_without_sign_in() {
 fn new_item_saved_again() {
     let url = server_with(plaintext_server::Config { setup_code: Some("setup-code".into()), quota: Some(64 << 10), ..Default::default() });
     let (app, _) = app();
-    let a = app.signup(url, "alice".into(), "alice pw".into(), Some("setup-code".into())).unwrap().account.id;
+    let r = app.signup(url.clone(), "alice".into(), "alice pw".into(), Some("setup-code".into())).unwrap();
+    let a = r.account.id;
     let personal = app.vaults().into_iter().find(|v| v.is_default).unwrap().id;
     let mut it = item_template("login".into());
     (it.title, it.username, it.urls) = ("Example".into(), "alice".into(), vec!["https://example.com".into()]);
@@ -1043,7 +1046,41 @@ fn new_item_saved_again() {
     // was, so trying again adds one passkey, not two.
     assert!(matches!(app.passkey_register(None, "example.com".into(), String::new(), "alice".into(), b"uh".to_vec()), Err(PlaintextError::Server { code: 507, .. })));
     assert!(app.passkeys_for("example.com".into()).is_empty());
-    assert!(app.item(a.clone(), personal.clone(), login).unwrap().history.is_empty());
+    assert!(app.item(a.clone(), personal.clone(), login.clone()).unwrap().history.is_empty());
+    // Only the login goes back: what that put's pull verified stays (another
+    // device's item, and the rollback guard). Then, after another device saved a
+    // passkey into the login, that one is kept and this one still goes.
+    let (phone, _) = super::tests::app();
+    phone.login(url, r.secret_key, "alice pw".into()).unwrap();
+    phone.put_item(a.clone(), personal.clone(), None, item_template("note".into())).unwrap();
+    let head = |app: &PlaintextApp| app.peek(&a, |s| Ok(s.vaults.get(&personal.parse::<Hex>().unwrap()).map(|v| (v.counter, v.changes())))).unwrap().unwrap();
+    assert!(matches!(app.passkey_register(None, "example.com".into(), String::new(), "alice".into(), b"uh".to_vec()), Err(PlaintextError::Server { code: 507, .. })));
+    assert_eq!(head(&app), (head(&phone).0, 1), "at the phone's head, with only the huge item waiting");
+    assert!(app.passkeys_for("example.com".into()).is_empty());
+    let mut edited = phone.item(a.clone(), personal.clone(), login.clone()).unwrap();
+    edited.password = "phone pw".into();
+    phone.put_item(a.clone(), personal.clone(), Some(login.clone()), edited).unwrap();
+    let theirs = phone.passkey_register(None, "example.com".into(), String::new(), "alice".into(), b"uh-phone".to_vec()).unwrap();
+    let n = app.items(None, None, "".into(), false).len();
+    assert!(matches!(app.passkey_register(None, "example.com".into(), String::new(), "alice".into(), b"uh".to_vec()), Err(PlaintextError::Server { code: 507, .. })));
+    let keys: Vec<_> = app.passkeys_for("example.com".into()).into_iter().map(|k| k.credential_id).collect();
+    assert_eq!((keys, head(&app)), (vec![theirs.credential_id.clone()], (head(&phone).0, 1)));
+    assert_eq!(app.item(a.clone(), personal.clone(), login).unwrap().password, "phone pw");
+    assert_eq!(app.items(None, None, "".into(), false).len(), n, "no conflict copy");
+    // Another device saves a passkey after the register's pull, so the put's pull
+    // merges it: that one stays, and only this one goes.
+    let phone = std::rc::Rc::new(phone);
+    let (ph, mine) = (phone.clone(), std::rc::Rc::new(std::cell::RefCell::new(Vec::new())));
+    let m = mine.clone();
+    BEFORE_PUT.set(Some(Box::new(move |_| m.borrow_mut().push(ph.passkey_register(None, "example.com".into(), String::new(), "alice".into(), b"uh-late".to_vec()).unwrap().credential_id))));
+    assert!(matches!(app.passkey_register(None, "example.com".into(), String::new(), "alice".into(), b"uh".to_vec()), Err(PlaintextError::Server { code: 507, .. })));
+    assert!(BEFORE_PUT.take().is_none(), "the other device saved after the register's pull");
+    let mut keys: Vec<_> = app.passkeys_for("example.com".into()).into_iter().map(|k| k.credential_id).collect();
+    let mut want = vec![theirs.credential_id, mine.borrow()[0].clone()];
+    keys.sort();
+    want.sort();
+    assert_eq!((keys, head(&app).0), (want, head(&phone).0));
+    assert_eq!(app.items(None, None, "".into(), false).len(), n, "no conflict copy");
     // An editor of an item that isn't there (deleted meanwhile) doesn't make it.
     assert!(matches!(app.put_item(a, personal, Some(new_item_id()), item_template("login".into())), Err(PlaintextError::NotFound { .. })));
 }
