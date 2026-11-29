@@ -16,7 +16,8 @@
 # Linux builds are static musl binaries and Windows is the GNU target, all cross-compiled with zig; the image is the
 # Linux server binary alone on an empty base, assembled by packaging/image.sh without a Docker daemon (jobs have none).
 # Pull requests that touch the release tooling run the build job only, so a release is never its first build.
-# Dependency updates don't: these builds take far longer than PR CI may (ci.yml builds and tests every change).
+# Dependency updates run it once merged, on main: these builds take far longer than PR CI may (ci.yml builds and tests
+# every change), and a dependency that breaks a target then shows up hours, not minutes, before a release.
 # Actions are pinned to commits and every downloaded tool to a checksum, except rustup and the Rust toolchain, which
 # come over HTTPS from rustup's own servers.
 #
@@ -42,6 +43,9 @@ on:
     types: [published]
   pull_request:
     paths: [.forgejo/workflows/release.yml, packaging/**, docs/install]
+  push:
+    branches: [main]
+    paths: [Cargo.lock, Cargo.toml, "**/Cargo.toml"]
 permissions:
   contents: read
 # one release at a time (the tap is pushed, not merged, and `latest` must end on the newest), PRs on their own
@@ -52,8 +56,9 @@ env:
   TAG: ${{ github.event.release.tag_name }}
 jobs:
   build:
-    # only v* releases build (later jobs need this one, so they skip too); outsiders' pull requests don't get the Mac runners
-    if: (github.event_name == 'release' && startsWith(github.event.release.tag_name, 'v')) || contains(fromJSON('["backmeupplz","renovate","claude"]'), github.event.pull_request.user.login)
+    # only v* releases and pushes to main build (later jobs need this one and only run on releases); outsiders' pull
+    # requests don't get the Mac runners
+    if: (github.event_name == 'release' && startsWith(github.event.release.tag_name, 'v')) || github.event_name == 'push' || contains(fromJSON('["backmeupplz","renovate","claude"]'), github.event.pull_request.user.login)
     strategy:
       matrix:
         include:
@@ -76,7 +81,7 @@ jobs:
         run: |
           src="$(mktemp -d)/src"
           /usr/bin/git init -q "$src"
-          /usr/bin/git -C "$src" -c core.attributesFile=/dev/null fetch -q --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$GITHUB_REF"
+          /usr/bin/git -C "$src" -c core.attributesFile=/dev/null fetch -q --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$GITHUB_SHA" # not the ref, which can move on by the time a queued run starts
           /usr/bin/git -C "$src" -c core.attributesFile=/dev/null -c advice.detachedHead=false checkout -q FETCH_HEAD
           [ "$(/usr/bin/git -C "$src" rev-parse HEAD)" = "$GITHUB_SHA" ] || { echo "fetched $(/usr/bin/git -C "$src" rev-parse HEAD), expected $GITHUB_SHA"; exit 1; }
           mkdir "$(dirname "$src")/dist"
