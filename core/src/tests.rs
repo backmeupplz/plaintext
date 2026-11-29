@@ -369,16 +369,20 @@ fn concurrent_edit_keeps_conflict_copy() {
     let mut v2 = Vault::new(v1.id);
     v2.apply(&log.full("alice"), &mut a, 0).unwrap();
 
-    v1.put(id, login("bank", "from device 1"));
+    // Device 1 also moved it to Recently Deleted, long ago by its clock.
+    let mut trashed = login("bank", "from device 1");
+    trashed.trash(1);
+    v1.put(id, trashed);
     let p1 = v1.push(&me, 0).unwrap();
     v1.pushed(&p1);
     log.put(&p1);
     v2.put(id, login("bank", "from device 2"));
     let resp = VaultResponse { counter: 3, manifests: vec![p1.manifest.clone()], rosters: vec![], key: None, items: p1.upserts.clone(), gone: vec![], sealed: Some(p1.sealed.clone()), ..Default::default() };
-    v2.apply(&resp, &mut a, 0).unwrap();
+    v2.apply(&resp, &mut a, 5000).unwrap();
     assert_eq!(v2.get(&id).unwrap().password, "from device 2");
     let copy = v2.items().find(|(_, i)| i.title == "bank (conflict)").unwrap().1;
     assert_eq!(copy.password, "from device 1");
+    assert!(copy.is_trashed() && copy.trashed == 5_000_000, "a trashed copy gets its 30 days anew");
 }
 
 #[test]

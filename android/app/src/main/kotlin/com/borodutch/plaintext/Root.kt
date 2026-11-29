@@ -59,6 +59,7 @@ fun Root() {
         }
         Banner()
         LeaveDialog()
+        PurgeDialog()
         ToastBar()
     }
 }
@@ -142,6 +143,20 @@ private fun Banner() {
             dismissButton = { TextButton(onClick = { model.reviewing = null }) { Text("Cancel") } },
         )
     }
+}
+
+/** Confirm deleting an item in Recently Deleted for good. */
+@Composable
+private fun PurgeDialog() {
+    val model = LocalContext.current.model
+    val s = model.purging ?: return
+    AlertDialog(
+        onDismissRequest = { model.purging = null },
+        title = { Text("Delete ${s.title.ifEmpty { "Untitled" }} for good?") },
+        text = { Text("It's gone from every device, with its attachments and history. This can't be undone.") },
+        confirmButton = { TextButton(onClick = { model.purging = null; model.deleteForGood(s.ref) }) { Text("Delete for good", color = P.danger) } },
+        dismissButton = { TextButton(onClick = { model.purging = null }) { Text("Cancel") } },
+    )
 }
 
 /** Confirm leaving a vault, warning as the CLI does. */

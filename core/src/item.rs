@@ -11,6 +11,13 @@ fn is_false(b: &bool) -> bool {
     !*b
 }
 
+fn is_zero(n: &u64) -> bool {
+    *n == 0
+}
+
+/// How long Recently Deleted keeps an item before any writer deletes it for good.
+pub const TRASH_MS: u64 = 30 * 24 * 3600 * 1000;
+
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 pub struct Item {
     /// `login`, `password`, `note`, `card`, `identity`, `document`, `bank`,
@@ -42,6 +49,16 @@ pub struct Item {
     pub favorite: bool,
     #[serde(default, skip_serializing_if = "is_false")]
     pub archived: bool,
+    /// When this item went to Recently Deleted (Unix ms), or 0. A trashed item
+    /// is also `archived`, so apps from before this field, which keep it as an
+    /// unknown field, leave it out of their lists, Watchtower and autofill as
+    /// they do archived items. One such app can still unarchive it: `trashed`
+    /// without `archived` is a live item (`is_trashed`).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub trashed: u64,
+    /// Whether it was archived before it was trashed, so restoring puts it back there.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub trashed_archived: bool,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub files: Vec<FileRef>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -136,6 +153,49 @@ const HISTORY: usize = 10;
 pub const SECRET_KINDS: &[&str] = &["concealed", "password", "ssh_key", "card_number", "otp", "pin"];
 
 impl Item {
+    /// In Recently Deleted (see `trashed`).
+    pub fn is_trashed(&self) -> bool {
+        self.trashed > 0 && self.archived
+    }
+
+    /// Whether Recently Deleted has kept it for 30 days, so it's due to be deleted for good.
+    pub fn trash_expired(&self, now_ms: u64) -> bool {
+        self.is_trashed() && now_ms.saturating_sub(self.trashed) >= TRASH_MS
+    }
+
+    /// Move to Recently Deleted (again, it starts its 30 days over).
+    pub fn trash(&mut self, now_ms: u64) {
+        if !self.is_trashed() {
+            self.trashed_archived = self.archived;
+        }
+        (self.trashed, self.archived) = (now_ms.max(1), true);
+    }
+
+    /// Take out of Recently Deleted, back to the list (or Archive) it was in.
+    pub fn untrash(&mut self) {
+        if self.is_trashed() {
+            self.archived = self.trashed_archived;
+        }
+        (self.trashed, self.trashed_archived) = (0, false);
+    }
+
+    /// Archive or unarchive. A `trashed` left by an older app that
+    /// unarchived the item goes, or archiving it would put it back in Recently
+    /// Deleted with its old date (and so delete it at the next sync).
+    /// On a trashed item it's where restoring puts it (`was_archived`).
+    pub fn set_archived(&mut self, archived: bool) {
+        if self.is_trashed() {
+            self.trashed_archived = archived;
+        } else {
+            (self.trashed, self.trashed_archived, self.archived) = (0, false, archived);
+        }
+    }
+
+    /// Archived as people see it: for a trashed item, whether it was before.
+    pub fn was_archived(&self) -> bool {
+        if self.is_trashed() { self.trashed_archived } else { self.archived }
+    }
+
     /// Like `matches`, but only on what an AI agent may see: not notes, not secret fields.
     pub fn matches_shown(&self, query: &str) -> bool {
         let q = query.to_lowercase();
@@ -246,6 +306,35 @@ mod tests {
         assert_eq!(it.history[0]["title"], "a");
         assert_eq!((it.created, it.updated), (5, 20));
         assert!(it.history[0].get("history").is_none());
+    }
+
+    #[test]
+    fn trash_and_restore() {
+        let mut it = Item { archived: true, ..Default::default() };
+        it.trash(100);
+        assert!(it.is_trashed() && it.trashed_archived);
+        assert!(!it.trash_expired(100 + TRASH_MS - 1) && it.trash_expired(100 + TRASH_MS));
+        // A clock behind the trash date never makes it due.
+        assert!(!it.trash_expired(0));
+        it.untrash();
+        assert!(it.archived && !it.is_trashed() && it.trashed == 0);
+        let mut it = Item::default();
+        it.trash(100);
+        assert!(it.archived && !it.trashed_archived);
+        it.untrash();
+        assert!(!it.archived);
+        // An older app unarchives a trashed item: it's live, and archiving it
+        // later doesn't send it back to Recently Deleted.
+        it.trash(100);
+        let mut old: Item = serde_json::from_str(&serde_json::to_string(&it).unwrap().replace("\"archived\":true", "\"archived\":false")).unwrap();
+        assert!(old.trashed == 100 && !old.is_trashed());
+        old.set_archived(true);
+        assert!(old.archived && !old.is_trashed() && old.trashed == 0);
+        // Trashed, `archived` stays as older apps need it; restoring goes by the new choice.
+        it.set_archived(true);
+        assert!(it.is_trashed() && it.was_archived());
+        it.untrash();
+        assert!(it.archived);
     }
 
     #[test]

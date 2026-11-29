@@ -178,6 +178,24 @@ fn app_end_to_end() {
     alice.restore_version(a.clone(), personal.clone(), id.clone(), 0).unwrap();
     assert_eq!(alice.item(a.clone(), personal.clone(), id.clone()).unwrap().password, "first-password-123");
     assert_eq!(alice.items(None, None, "git".into(), false).len(), 1);
+    // Recently Deleted: out of the lists, tags and export; edits and old versions
+    // leave it there; restoring puts it back in Archive, where it was.
+    alice.set_flags(a.clone(), personal.clone(), id.clone(), false, true).unwrap();
+    alice.trash_item(a.clone(), personal.clone(), id.clone()).unwrap();
+    assert!(alice.items(None, None, "git".into(), false).is_empty() && alice.items(None, None, "git".into(), true).is_empty());
+    assert!(!String::from_utf8(alice.export_items(None, None).unwrap()).unwrap().contains("GitHub"));
+    let t = alice.trashed_items("git".into());
+    assert!(t.len() == 1 && t[0].trashed > 0 && t[0].archived);
+    let mut edit = alice.item(a.clone(), personal.clone(), id.clone()).unwrap();
+    edit.notes = "edited while deleted".into();
+    alice.put_item(a.clone(), personal.clone(), Some(id.clone()), edit).unwrap();
+    alice.restore_version(a.clone(), personal.clone(), id.clone(), 0).unwrap();
+    assert_eq!(alice.trashed_items("".into())[0].trashed, t[0].trashed, "still in Recently Deleted, from the same day");
+    alice.restore_item(a.clone(), personal.clone(), id.clone()).unwrap();
+    assert!(alice.trashed_items("".into()).is_empty());
+    let back = alice.items(None, None, "git".into(), true);
+    assert!(back.len() == 1 && back[0].trashed == 0);
+    alice.set_flags(a.clone(), personal.clone(), id.clone(), false, false).unwrap();
     assert!(alice.items(None, None, "first-password".into(), false).is_empty(), "search never matches secrets");
 
     // Attachments, and moving an item re-encrypts them for the new vault.

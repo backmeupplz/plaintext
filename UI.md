@@ -79,7 +79,13 @@ Biometric prompt immediately on launch; a password field below it as the fallbac
 - Copied secrets clear from the clipboard after 90 seconds and are marked as sensitive/concealed on platforms that support it (iOS `UIPasteboard` local-only with expiry, Android `ClipDescription.EXTRA_IS_SENSITIVE`).
 - Watchtower notes inline ("This password is reused in 3 other items. Change it").
 - Footer: attachments (open/share/save), password history, earlier versions (restore), created/updated dates.
-- Actions: Edit, Favorite, Share (to a person, or a link), Move to vault, Archive, Delete (with undo toast rather than a confirmation dialog).
+- Actions: Edit, Favorite, Share (to a person, or a link), Move to vault, Archive, Delete (with undo toast rather than a confirmation dialog). Delete moves the item to Recently Deleted.
+
+### Recently Deleted
+
+- Next to Archive in the sidebar and the vault picker. Deleted items stay there for 30 days, latest first, then any device that syncs the vault and can write to it deletes them for good.
+- An item there opens read-only, with when it was deleted, *Restore* (back to its list, or Archive if it was archived) and *Delete for good*, which asks first.
+- The undo toast after a delete restores the item from Recently Deleted.
 
 ### Add / edit
 

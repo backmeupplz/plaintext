@@ -88,7 +88,10 @@ fun ItemDetail(ref: ItemRef) {
         return
     }
     val vault = model.vault(ref.account, ref.vault)
-    val canEdit = vault?.role != null && vault.role != Role.READER
+    val canWrite = vault?.role != null && vault.role != Role.READER
+    // In Recently Deleted: it can be restored or deleted for good, not changed.
+    val trashed = data.trashed > 0uL
+    val canEdit = canWrite && !trashed
     var more by remember { mutableStateOf(false) }
     var sharing by remember { mutableStateOf(false) }
     var moving by remember { mutableStateOf(false) }
@@ -98,17 +101,24 @@ fun ItemDetail(ref: ItemRef) {
     Screen(
         data.title.ifEmpty { "Untitled" }, onBack = { model.pop() },
         actions = {
-            IconButton(onClick = { model.setFlags(ref, !data.favorite, data.archived) }) {
-                Icon(if (data.favorite) Icons.Rounded.Star else Icons.Rounded.StarBorder, if (data.favorite) "Remove from Favorites" else "Add to Favorites")
-            }
-            if (canEdit) IconButton(onClick = { model.edit(ref) }) { Icon(Icons.Rounded.Edit, "Edit") }
-            Box {
-                IconButton(onClick = { more = true }) { Icon(Icons.Rounded.MoreVert, "More actions") }
-                DropdownMenu(more, { more = false }) {
-                    DropdownMenuItem({ Text("Share…") }, { more = false; sharing = true }, leadingIcon = { Icon(Icons.Rounded.Share, null) })
-                    if (canEdit) DropdownMenuItem({ Text("Move to vault…") }, { more = false; moving = true })
-                    if (canEdit) DropdownMenuItem({ Text(if (data.archived) "Unarchive" else "Archive") }, { more = false; model.setFlags(ref, data.favorite, !data.archived) }, leadingIcon = { Icon(Icons.Rounded.Archive, null) })
-                    if (canEdit) DropdownMenuItem({ Text("Delete", color = P.danger) }, { more = false; model.delete(ref, data.title) }, leadingIcon = { Icon(Icons.Rounded.Delete, null, tint = P.danger) })
+            if (trashed) {
+                if (canWrite) {
+                    TextButton(onClick = { model.restore(ref) }) { Text("Restore") }
+                    TextButton(onClick = { model.summary(ref)?.let { model.purging = it } }) { Text("Delete for good", color = P.danger) }
+                }
+            } else {
+                IconButton(onClick = { model.setFlags(ref, !data.favorite, data.archived) }) {
+                    Icon(if (data.favorite) Icons.Rounded.Star else Icons.Rounded.StarBorder, if (data.favorite) "Remove from Favorites" else "Add to Favorites")
+                }
+                if (canEdit) IconButton(onClick = { model.edit(ref) }) { Icon(Icons.Rounded.Edit, "Edit") }
+                Box {
+                    IconButton(onClick = { more = true }) { Icon(Icons.Rounded.MoreVert, "More actions") }
+                    DropdownMenu(more, { more = false }) {
+                        DropdownMenuItem({ Text("Share…") }, { more = false; sharing = true }, leadingIcon = { Icon(Icons.Rounded.Share, null) })
+                        if (canEdit) DropdownMenuItem({ Text("Move to vault…") }, { more = false; moving = true })
+                        if (canEdit) DropdownMenuItem({ Text(if (data.archived) "Unarchive" else "Archive") }, { more = false; model.setFlags(ref, data.favorite, !data.archived) }, leadingIcon = { Icon(Icons.Rounded.Archive, null) })
+                        if (canEdit) DropdownMenuItem({ Text("Delete", color = P.danger) }, { more = false; model.delete(ref, data.title) }, leadingIcon = { Icon(Icons.Rounded.Delete, null, tint = P.danger) })
+                    }
                 }
             }
         },
@@ -121,6 +131,7 @@ fun ItemDetail(ref: ItemRef) {
                     Text(listOfNotNull(vault?.name, kindName(data.kind)).joinToString(" · "), color = P.muted)
                 }
             }
+            if (trashed) Text("Deleted ${dateText(data.trashed.toLong())}. It's deleted for good 30 days after that.", color = P.muted)
             if (watch != null || model.breached[ref.key] != null) WatchNotes(watch, model.breached[ref.key])
 
             if (data.username.isNotEmpty() || data.password.isNotEmpty() || data.totp.isNotEmpty() || data.urls.isNotEmpty()) Group {

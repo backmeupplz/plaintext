@@ -3211,3 +3211,121 @@ fn waiting_for_the_approval_page_isnt_rate_limited() {
     p.finish(Some(a), None).unwrap();
     let _ = std::fs::remove_file(&path);
 }
+
+#[test]
+fn recently_deleted() {
+    use plaintext_core::item::TRASH_MS;
+    let (url, path) = server();
+    let (ask, mut alice) = join(Http::new(&url), "alice", "alice pw", Some("first-run-code"), "laptop");
+    let code = alice.invite().unwrap();
+    let (_, mut bob) = join(Http::new(&url), "bob", "bob pw", Some(&code), "phone");
+    alice.sync().unwrap();
+    let shared = alice.create_vault("Shared").unwrap();
+    alice.share_vault(&shared, "bob", Role::Reader, None).unwrap();
+    let (old, fresh, back) = (plaintext_core::new_item_id(), plaintext_core::new_item_id(), plaintext_core::new_item_id());
+    // Trashed 30 days ago by some device; a push alone doesn't purge.
+    for (id, title) in [(old, "Old"), (back, "Back")] {
+        let mut it = item(title, "pw");
+        it.trash(now_ms() - TRASH_MS - 1000);
+        alice.put_item(&shared, id, it).unwrap();
+    }
+    alice.put_item(&shared, fresh, item("Fresh", "pw")).unwrap();
+    // Trashed, then unarchived by an app from before `trashed`, which kept it as it was.
+    let stale = plaintext_core::new_item_id();
+    let mut it = item("Stale", "pw");
+    it.trash(now_ms() - TRASH_MS - 1000);
+    it.archived = false;
+    alice.put_item(&shared, stale, it).unwrap();
+    alice.set_trashed(&shared, fresh, true).unwrap();
+    assert!(alice.find("Fresh", None).is_empty() && alice.one_in("Fresh", None, true).unwrap().1 == fresh);
+    assert_eq!(alice.items(Some(&shared), true).count(), 3);
+
+    // A reader never purges: it couldn't send the deletes.
+    bob.sync().unwrap();
+    assert_eq!(bob.items(Some(&shared), true).count(), 3);
+    assert!(!bob.vaults[&shared].has_changes());
+
+    // Restored before a writer syncs: that sync's pull comes first, so it stays.
+    alice.set_trashed(&shared, back, false).unwrap();
+    let mut alice2 = login(&url, "alice pw", &ask);
+    alice2.sync().unwrap();
+    assert!(alice2.vaults[&shared].get(&old).is_none(), "a writer's sync deletes what Recently Deleted kept 30 days");
+    assert_eq!(alice2.one("Back", None).unwrap().1, back);
+    assert!(!alice2.vaults[&shared].has_changes(), "the delete went out");
+    bob.sync().unwrap();
+    assert!(bob.vaults[&shared].get(&old).is_none());
+    assert_eq!(bob.items(Some(&shared), true).map(|(_, i, _)| i).collect::<Vec<_>>(), [fresh]);
+    assert!(!bob.vaults[&shared].get(&back).unwrap().archived, "restored to the list it was in");
+    // The older app's unarchive is live, and a writer's sync drops its `trashed`, so
+    // that app archiving it again can't send it back to Recently Deleted, 30 days on.
+    let st = bob.vaults[&shared].get(&stale).unwrap();
+    assert!(!st.is_trashed() && st.trashed == 0);
+
+    // Deleting for good: a title in both lists is ambiguous unless only one side
+    // matches it exactly; it never falls to the live item.
+    let gh_old = plaintext_core::new_item_id();
+    let mut it = item("GitHub", "old");
+    it.trash(now_ms());
+    alice.put_item(&shared, gh_old, it).unwrap();
+    let gh_new = plaintext_core::new_item_id();
+    alice.put_item(&shared, gh_new, item("GitHub", "new")).unwrap();
+    assert!(alice.one_anywhere("GitHub", None).is_err());
+    assert!(alice.one_anywhere("git", None).is_err());
+    assert_eq!(alice.one_anywhere(&gh_old.to_string()[..12], None).unwrap().1, gh_old);
+    alice.put_item(&shared, gh_new, item("GitHub Work", "new")).unwrap();
+    assert_eq!(alice.one_anywhere("GitHub", None).unwrap().1, gh_old, "the exact match wins");
+    assert_eq!(alice.one_anywhere("GitHub Work", None).unwrap().1, gh_new);
+    assert_eq!(alice.one_anywhere("Back", None).unwrap().1, back, "only live");
+    let gh_work = plaintext_core::new_item_id();
+    let mut it = item("Old GitHub Work", "old");
+    it.trash(now_ms());
+    alice.put_item(&shared, gh_work, it).unwrap();
+    assert_eq!(alice.one_anywhere("GitHub Work", None).unwrap().1, gh_new, "the live exact match wins");
+    // A short id prefix is no exact match: it could be a word.
+    let short = gh_new.to_string()[..4].to_string();
+    let mut it = item(&format!("Old {short}"), "old");
+    it.trash(now_ms());
+    alice.put_item(&shared, plaintext_core::new_item_id(), it).unwrap();
+    assert!(alice.one_anywhere(&short, None).is_err());
+    // Deleting for good from Recently Deleted spares an item restored meanwhile on
+    // another device, once that restore is merged here.
+    let mut alice3 = login(&url, "alice pw", &ask);
+    alice3.sync().unwrap();
+    alice3.set_trashed(&shared, gh_old, false).unwrap();
+    alice.sync().unwrap();
+    assert!(matches!(alice.purge_item(&shared, gh_old), Err(Error::NotFound(_))));
+    assert!(!alice.vaults[&shared].get(&gh_old).unwrap().is_trashed());
+    alice.purge_item(&shared, gh_work).unwrap();
+    alice3.sync().unwrap();
+    assert!(alice3.vaults[&shared].get(&gh_work).is_none() && alice3.vaults[&shared].get(&gh_old).is_some());
+
+    // A trash time from a clock running ahead is brought back to the server's.
+    let ahead = plaintext_core::new_item_id();
+    let mut it = item("Ahead", "pw");
+    it.trash(now_ms() + 10 * TRASH_MS);
+    alice.put_item(&shared, ahead, it).unwrap();
+    alice.sync().unwrap();
+    alice.collect_files(&shared, 0).unwrap();
+    let a = alice.vaults[&shared].get(&ahead).unwrap();
+    assert!(a.is_trashed() && a.trashed <= now_ms() + 60_000, "{}", a.trashed);
+    assert!(!alice.vaults[&shared].has_changes());
+
+    // One clock can't cut the 30 days short: a server clock 30 days ahead alone purges nothing,
+    alice.sync().unwrap();
+    alice.collect_files(&shared, TRASH_MS / 1000 + 2).unwrap();
+    assert!(alice.vaults[&shared].get(&fresh).unwrap().is_trashed() && !alice.vaults[&shared].has_changes());
+    // and one 40 days behind neither clamps a correct stamp back nor back-dates a new one.
+    let (was, behind) = (alice.vaults[&shared].get(&fresh).unwrap().trashed, -40 * 24 * 3600 * 1000);
+    alice.clock_offset = Some(behind);
+    assert!(!alice.tidy_trash(&shared));
+    assert_eq!(alice.vaults[&shared].get(&fresh).unwrap().trashed, was);
+    alice.set_trashed(&shared, gh_new, true).unwrap();
+    assert!(alice.vaults[&shared].get(&gh_new).unwrap().trashed >= was);
+    // Expired by both clocks, it goes. (The listing tells the time in whole seconds.)
+    let mut it = alice.vaults[&shared].get(&fresh).unwrap().clone();
+    it.trashed -= TRASH_MS;
+    alice.put_item(&shared, fresh, it).unwrap();
+    alice.collect_files(&shared, 2).unwrap();
+    assert!(alice.vaults[&shared].get(&fresh).is_none() && !alice.vaults[&shared].has_changes());
+    let _ = std::fs::remove_file(&path);
+}

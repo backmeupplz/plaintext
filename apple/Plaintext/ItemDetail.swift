@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 struct ItemDetail: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.openURL) private var openURL
+    @Environment(\.dismiss) private var dismiss
     let ref: ItemRef
     @State private var data: ItemData?
     @State private var largeType: String?
@@ -15,7 +16,10 @@ struct ItemDetail: View {
 
     private var summary: ItemSummary? { model.summary(ref.id) }
     private var vault: VaultInfo? { model.vault(ref) }
-    private var canEdit: Bool { vault?.role.map { $0 != .reader } ?? false }
+    private var canWrite: Bool { vault?.role.map { $0 != .reader } ?? false }
+    /// In Recently Deleted: it can be restored or deleted for good, not changed.
+    private var trashed: Bool { (data?.trashed ?? 0) > 0 }
+    private var canEdit: Bool { canWrite && !trashed }
     private var findings: WatchItem? { model.watch.first { $0.accountId == ref.account && $0.vaultId == ref.vault && $0.id == ref.item } }
 
     var body: some View {
@@ -23,6 +27,11 @@ struct ItemDetail: View {
             if let d = data {
                 List {
                     header(d)
+                    if trashed {
+                        Section {
+                            Label("Deleted \(date(d.trashed)). It's deleted for good 30 days after that.", systemImage: "trash").foregroundStyle(Palette.muted)
+                        }
+                    }
                     if let f = findings { Section { WatchBanner(item: f, breached: model.breached[ref.id]) } }
                     Section {
                         if !d.username.isEmpty { FieldRow(label: "username", value: d.username, kind: "text", largeType: $largeType) }
@@ -125,6 +134,8 @@ struct ItemDetail: View {
         .onAppear(perform: load)
         .onChange(of: model.items.map(\.updated)) { _, _ in load() }
         .onChange(of: model.editor == nil) { _, _ in load() }
+        // Deleted for good from here: the phone pushed this screen, so back to the list.
+        .onChange(of: model.purged) { _, id in if id == ref.id, Device.isPhone { dismiss() } }
         .sheet(item: Binding(get: { largeType.map { LargeTypeText(text: $0) } }, set: { largeType = $0?.text })) { LargeType(text: $0.text) }
         .sheet(isPresented: $sharing) { ShareItemSheet(ref: ref, title: data?.title ?? "") }
         .sheet(isPresented: $moving) { MoveSheet(ref: ref) }
@@ -135,27 +146,36 @@ struct ItemDetail: View {
     private var toolbar: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
             if canEdit { Button("Edit") { model.edit(ref) }.keyboardShortcut("e") }
-            Menu {
-                if let s = summary {
-                    if canEdit {
-                        Button { model.setFlags(ref, favorite: !s.favorite, archived: s.archived) } label: {
-                            Label(s.favorite ? "Remove from Favorites" : "Add to Favorites", systemImage: s.favorite ? "star.slash" : "star")
+            if canWrite && trashed { Button("Restore") { model.restore(ref) } }
+            if canWrite || !trashed {
+                Menu {
+                    if let s = summary, trashed {
+                        if canWrite { Button(role: .destructive) { model.purging = s } label: { Label("Delete for good", systemImage: "trash") } }
+                    } else if let s = summary {
+                        if canEdit {
+                            Button { model.setFlags(ref, favorite: !s.favorite, archived: s.archived) } label: {
+                                Label(s.favorite ? "Remove from Favorites" : "Add to Favorites", systemImage: s.favorite ? "star.slash" : "star")
+                            }
+                        }
+                        Button { sharing = true } label: { Label("Share…", systemImage: "square.and.arrow.up") }
+                        if canEdit {
+                            Button { moving = true } label: { Label("Move to vault…", systemImage: "folder") }
+                            Button { model.setFlags(ref, favorite: s.favorite, archived: !s.archived) } label: {
+                                Label(s.archived ? "Unarchive" : "Archive", systemImage: "archivebox")
+                            }
+                            Divider()
+                            Button(role: .destructive) {
+                                model.delete(ref, title: s.title)
+                                // The phone pushed this screen: back to the list, as on the Mac and iPad.
+                                if Device.isPhone { dismiss() }
+                            } label: { Label("Delete", systemImage: "trash") }
                         }
                     }
-                    Button { sharing = true } label: { Label("Share…", systemImage: "square.and.arrow.up") }
-                    if canEdit {
-                        Button { moving = true } label: { Label("Move to vault…", systemImage: "folder") }
-                        Button { model.setFlags(ref, favorite: s.favorite, archived: !s.archived) } label: {
-                            Label(s.archived ? "Unarchive" : "Archive", systemImage: "archivebox")
-                        }
-                        Divider()
-                        Button(role: .destructive) { model.delete(ref, title: s.title) } label: { Label("Delete", systemImage: "trash") }
-                    }
+                } label: {
+                    Image(systemName: "ellipsis.circle")
                 }
-            } label: {
-                Image(systemName: "ellipsis.circle")
+                .accessibilityLabel("More actions")
             }
-            .accessibilityLabel("More actions")
         }
     }
 

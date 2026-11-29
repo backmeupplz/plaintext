@@ -28,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountBalance
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Archive
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Badge
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CreditCard
@@ -89,6 +90,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import uniffi.plaintext_ffi.ItemSummary
+import uniffi.plaintext_ffi.Role
 import uniffi.plaintext_ffi.itemKinds
 
 /** One consistent icon per item kind. */
@@ -148,12 +150,14 @@ fun ItemsScreen() {
                                 SecondaryButton("Import", { model.push(Route.Import) })
                             }
                         }
+                    } else if (model.query.isEmpty() && model.filter == Filter.Trash) {
+                        EmptyState(Icons.Rounded.Delete, TRASH_NOTE)
                     } else {
                         EmptyState(Icons.Rounded.Search, if (model.query.isEmpty()) "Nothing here yet." else "Nothing matches “${model.query}”.")
                     }
                 }
             } else {
-                val favorites = if (model.filter == Filter.Favorites || model.vault.sortRecent) emptyList() else model.items.filter { it.favorite }
+                val favorites = if (model.filter == Filter.Favorites || model.filter == Filter.Trash || model.vault.sortRecent) emptyList() else model.items.filter { it.favorite }
                 val rest = model.items.filter { it !in favorites }
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 96.dp)) {
                     if (favorites.isNotEmpty()) {
@@ -162,6 +166,7 @@ fun ItemsScreen() {
                         item { SectionTitle("All items") }
                     }
                     items(rest, key = { it.ref.key }) { ItemRow(it) }
+                    if (model.filter == Filter.Trash) item { Text(TRASH_NOTE, color = P.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(16.dp)) }
                 }
             }
         }
@@ -169,7 +174,9 @@ fun ItemsScreen() {
     if (picking) KindPicker(onDismiss = { picking = false }) { kind -> picking = false; model.newItem(kind) }
 }
 
-/** The vault picker: All items, Favorites, each account's vaults, Archive. */
+private const val TRASH_NOTE = "Deleted items stay here for 30 days, then they're deleted for good."
+
+/** The vault picker: All items, Favorites, each account's vaults, Archive, Recently Deleted. */
 @Composable
 private fun VaultMenu() {
     val model = LocalContext.current.model
@@ -178,6 +185,7 @@ private fun VaultMenu() {
         Filter.All -> "All items"
         Filter.Favorites -> "Favorites"
         Filter.Archive -> "Archive"
+        Filter.Trash -> "Recently Deleted"
         is Filter.Vault -> model.vault(f.account, f.id)?.name ?: "Vault"
     }
     Box {
@@ -205,6 +213,7 @@ private fun VaultMenu() {
             }
             HorizontalDivider()
             DropdownMenuItem({ Text("Archive") }, { pick(Filter.Archive) }, leadingIcon = { Icon(Icons.Rounded.Archive, null) })
+            DropdownMenuItem({ Text("Recently Deleted") }, { pick(Filter.Trash) }, leadingIcon = { Icon(Icons.Rounded.Delete, null) })
         }
     }
 }
@@ -237,6 +246,7 @@ fun ItemRow(s: ItemSummary, onClick: (() -> Unit)? = null) {
     var menu by remember { mutableStateOf(false) }
     val multi = model.accounts.size > 1 || model.vaults.size > 1
     val secondary = if (model.filter is Filter.Vault || !multi) s.subtitle else listOf(s.subtitle, s.vaultName).filter { it.isNotEmpty() }.joinToString(" · ")
+    val trashed = s.trashed > 0uL
     val current by rememberUpdatedState(s)
     val state = rememberSwipeToDismissBoxState(confirmValueChange = {
         val s = current
@@ -251,12 +261,12 @@ fun ItemRow(s: ItemSummary, onClick: (() -> Unit)? = null) {
         if (s.hasUsername) add(CustomAccessibilityAction("Copy username") { model.copyField(s.ref, "username"); true })
         if (s.hasPassword) add(CustomAccessibilityAction("Copy password") { model.copyField(s.ref, "password"); true })
         if (s.hasTotp) add(CustomAccessibilityAction("Copy one-time code") { model.copyField(s.ref, "totp"); true })
-        add(CustomAccessibilityAction(if (s.favorite) "Remove from Favorites" else "Add to Favorites") { model.setFlags(s.ref, !s.favorite, s.archived); true })
+        if (!trashed) add(CustomAccessibilityAction(if (s.favorite) "Remove from Favorites" else "Add to Favorites") { model.setFlags(s.ref, !s.favorite, s.archived); true })
     }
     SwipeToDismissBox(
         state = state,
         enableDismissFromStartToEnd = s.hasPassword && onClick == null,
-        enableDismissFromEndToStart = onClick == null,
+        enableDismissFromEndToStart = onClick == null && !trashed,
         backgroundContent = {
             val toEnd = state.dismissDirection == SwipeToDismissBoxValue.StartToEnd
             Row(
@@ -290,10 +300,16 @@ fun ItemRow(s: ItemSummary, onClick: (() -> Unit)? = null) {
                 if (s.hasPassword) DropdownMenuItem({ Text("Copy password") }, { model.copyField(s.ref, "password"); menu = false })
                 if (s.hasTotp) DropdownMenuItem({ Text("Copy one-time code") }, { model.copyField(s.ref, "totp"); menu = false })
                 HorizontalDivider()
-                DropdownMenuItem({ Text(if (s.favorite) "Remove from Favorites" else "Add to Favorites") }, { model.setFlags(s.ref, !s.favorite, s.archived); menu = false })
-                DropdownMenuItem({ Text(if (s.archived) "Unarchive" else "Archive") }, { model.setFlags(s.ref, s.favorite, !s.archived); menu = false })
-                DropdownMenuItem({ Text("Edit") }, { model.edit(s.ref); menu = false })
-                DropdownMenuItem({ Text("Delete", color = P.danger) }, { model.delete(s.ref, s.title); menu = false })
+                if (trashed) {
+                    val canWrite = model.vault(s.accountId, s.vaultId)?.role.let { it != null && it != Role.READER }
+                    if (canWrite) DropdownMenuItem({ Text("Restore") }, { model.restore(s.ref); menu = false })
+                    if (canWrite) DropdownMenuItem({ Text("Delete for good", color = P.danger) }, { model.purging = s; menu = false })
+                } else {
+                    DropdownMenuItem({ Text(if (s.favorite) "Remove from Favorites" else "Add to Favorites") }, { model.setFlags(s.ref, !s.favorite, s.archived); menu = false })
+                    DropdownMenuItem({ Text(if (s.archived) "Unarchive" else "Archive") }, { model.setFlags(s.ref, s.favorite, !s.archived); menu = false })
+                    DropdownMenuItem({ Text("Edit") }, { model.edit(s.ref); menu = false })
+                    DropdownMenuItem({ Text("Delete", color = P.danger) }, { model.delete(s.ref, s.title); menu = false })
+                }
             }
         }
     }

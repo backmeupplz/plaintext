@@ -615,6 +615,11 @@ impl Vault {
             // The server serves this version under `id` until our edit is pushed.
             self.base_files.entry(id).or_default().extend(item.file_ids());
             item.title = format!("{} (conflict)", item.title);
+            // A copy from Recently Deleted gets its 30 days anew there, so one
+            // trashed long ago isn't deleted for good before anyone sees it.
+            if item.is_trashed() {
+                item.trash(now.saturating_mul(1000));
+            }
             self.put(Hex(random()), item);
         }
         if !self.meta_dirty {

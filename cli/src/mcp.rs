@@ -105,7 +105,7 @@ fn call(s: &mut S, name: &str, a: &Value) -> Res<String> {
             let v: Vec<Value> = s
                 .vaults
                 .values()
-                .map(|v| json!({"name": v.meta.name, "role": v.role(&me, now()), "items": v.items().count()}))
+                .map(|v| json!({"name": v.meta.name, "role": v.role(&me, now()), "items": v.items().filter(|(_, i)| !i.is_trashed()).count()}))
                 .collect();
             let mut out = serde_json::to_string_pretty(&v)?;
             for p in &s.problems {
@@ -114,21 +114,12 @@ fn call(s: &mut S, name: &str, a: &Value) -> Res<String> {
             out
         }
         "search_items" => {
+            let shown = |(v, _, i): (_, _, &Item)| json!({"title": i.title, "vault": s.vaults[&v].meta.name, "username": i.username, "urls": i.urls, "kind": i.kind});
             let hits: Vec<Value> = match arg(a, "query") {
                 // Only on what the model may see: searching notes or secret fields would
                 // let it learn them a character at a time.
-                Some(q) => s
-                    .vaults
-                    .iter()
-                    .filter(|(id, _)| vault.is_none_or(|w| w == **id))
-                    .flat_map(|(_, v)| v.items().filter(|(_, i)| i.matches_shown(q)).map(move |(_, i)| json!({"title": i.title, "vault": v.meta.name, "username": i.username, "urls": i.urls, "kind": i.kind})))
-                    .collect(),
-                None => s
-                    .vaults
-                    .iter()
-                    .filter(|(id, _)| vault.is_none_or(|w| w == **id))
-                    .flat_map(|(_, v)| v.items().map(move |(_, i)| json!({"title": i.title, "vault": v.meta.name, "username": i.username, "urls": i.urls, "kind": i.kind})))
-                    .collect(),
+                Some(q) => s.items(vault.as_ref(), false).filter(|(_, _, i)| i.matches_shown(q)).map(shown).collect(),
+                None => s.items(vault.as_ref(), false).map(shown).collect(),
             };
             serde_json::to_string_pretty(&hits)?
         }

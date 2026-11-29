@@ -72,6 +72,16 @@ struct RootView: View {
             if let token = model.exchangeToken { ImportView(exchange: token).environmentObject(model) }
         }
         .unsentDialog($model.reviewing)
+        .confirmationDialog(
+            "Delete \(model.purging.map { $0.title.isEmpty ? "Untitled" : $0.title } ?? "this item") for good?",
+            isPresented: Binding(get: { model.purging != nil }, set: { if !$0 { model.purging = nil } }),
+            titleVisibility: .visible,
+            presenting: model.purging
+        ) { s in
+            Button("Delete for good", role: .destructive) { model.deleteForGood(s.ref) }
+        } message: { _ in
+            Text("It's gone from every device, with its attachments and history. This can't be undone.")
+        }
         .onChange(of: model.inboxCount) { _, _ in model.updateBadge() }
         .onChange(of: model.known.isEmpty) { _, none in if none { AppBadge.show(0) } }
         .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { _ in
@@ -349,7 +359,7 @@ struct AppCommands: Commands {
             Divider()
             Button("Edit") { model.summary(model.selection).map { model.edit($0.ref) } }
                 .keyboardShortcut("e")
-                .disabled(model.summary(model.selection).map { !model.canEdit($0.ref) } ?? true)
+                .disabled(model.summary(model.selection).map { !model.canEdit($0.ref) || $0.trashed > 0 } ?? true)
             Divider()
             Button("Lock") { model.lock() }
                 .keyboardShortcut("l", modifiers: [.command, .control])

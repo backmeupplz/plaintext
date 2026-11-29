@@ -136,6 +136,9 @@ enum Cmd {
         vault: Option<String>,
         #[arg(long)]
         json: bool,
+        /// Items in Recently Deleted instead (deleted for good after 30 days)
+        #[arg(long)]
+        deleted: bool,
     },
     /// Show an item, or one field of it
     Get {
@@ -167,8 +170,17 @@ enum Cmd {
         #[arg(long)]
         vault: Option<String>,
     },
-    /// Delete an item
+    /// Move an item to Recently Deleted, where it's kept for 30 days
     Rm {
+        item: String,
+        #[arg(long)]
+        vault: Option<String>,
+        /// Delete it for good now (also one in Recently Deleted)
+        #[arg(long)]
+        for_good: bool,
+    },
+    /// Bring an item back from Recently Deleted
+    Restore {
         item: String,
         #[arg(long)]
         vault: Option<String>,
@@ -632,12 +644,12 @@ fn run(cli: Cli) -> Res<()> {
             let s = state::open()?;
             say!("{}{}  fingerprint {}", s.username(), if s.admin { " (admin)" } else { "" }, s.me().fingerprint());
         }
-        Cmd::Ls { query, vault, json } => {
+        Cmd::Ls { query, vault, json, deleted } => {
             let s = state::open()?;
             let v = vault_opt(&s, &vault)?;
             let mut rows: Vec<(Hex, Hex, &Item)> = match &query {
-                Some(q) => s.find(q, v.as_ref()),
-                None => s.vaults.iter().filter(|(id, _)| v.is_none_or(|w| w == **id)).flat_map(|(vid, vl)| vl.items().map(move |(i, it)| (*vid, *i, it))).collect(),
+                Some(q) => s.find_in(q, v.as_ref(), deleted),
+                None => s.items(v.as_ref(), deleted).collect(),
             };
             rows.sort_by_key(|(_, _, i)| i.title.to_lowercase());
             if json {
@@ -690,12 +702,27 @@ fn run(cli: Cli) -> Res<()> {
             state::save(&s)?;
             say!("Saved.");
         }
-        Cmd::Rm { item, vault } => {
+        Cmd::Rm { item, vault, for_good } => {
             let mut s = state::open()?;
-            let (vid, id, it) = s.one(&item, vault_opt(&s, &vault)?.as_ref())?;
-            s.delete_item(&vid, id)?;
+            let v = vault_opt(&s, &vault)?;
+            if for_good {
+                let (vid, id, it) = s.one_anywhere(&item, v.as_ref())?;
+                s.delete_item(&vid, id)?;
+                state::save(&s)?;
+                say!("Deleted {} for good.", it.title);
+            } else {
+                let (vid, id, it) = s.one(&item, v.as_ref())?;
+                s.set_trashed(&vid, id, true)?;
+                state::save(&s)?;
+                say!("Moved {} to Recently Deleted (plaintext restore {} brings it back within 30 days).", it.title, &id.to_string()[..8]);
+            }
+        }
+        Cmd::Restore { item, vault } => {
+            let mut s = state::open()?;
+            let (vid, id, it) = s.one_in(&item, vault_opt(&s, &vault)?.as_ref(), true)?;
+            s.set_trashed(&vid, id, false)?;
             state::save(&s)?;
-            say!("Deleted {}.", it.title);
+            say!("Restored {}.", it.title);
         }
         Cmd::Generate { length, no_symbols, words, pin } => {
             let r = match (words, pin) {
@@ -713,7 +740,7 @@ fn run(cli: Cli) -> Res<()> {
         }
         Cmd::Watchtower { breaches } => {
             let s = state::open()?;
-            let all: Vec<(Hex, Hex, &Item)> = s.vaults.iter().flat_map(|(v, vl)| vl.items().map(move |(i, it)| (*v, *i, it))).collect();
+            let all: Vec<(Hex, Hex, &Item)> = s.items(None, false).collect();
             let found = tools::watchtower(all.iter().map(|(_, i, it)| (*i, *it)));
             for (vid, id, it) in &all {
                 let mut f: Vec<String> = found.get(id).map(|f| f.iter().map(|x| format!("{x:?}").to_lowercase()).collect()).unwrap_or_default();
@@ -783,7 +810,10 @@ fn run(cli: Cli) -> Res<()> {
                                 Some(v) => v,
                                 None => s.default_vault()?,
                             };
-                            s.put_item(&vid, new_item_id(), (**it).clone())?;
+                            let mut it = (**it).clone();
+                            // An older app sends the whole item, from Recently Deleted too.
+                            it.untrash();
+                            s.put_item(&vid, new_item_id(), it.clone())?;
                             s.delete_message(&m.id)?;
                             say!("Saved {} from {from}.", it.title);
                         } else {
@@ -920,7 +950,7 @@ fn run(cli: Cli) -> Res<()> {
         Cmd::Export { vault } => {
             let s = state::open()?;
             let v = vault_opt(&s, &vault)?;
-            let items: Vec<&Item> = s.vaults.iter().filter(|(id, _)| v.is_none_or(|w| w == **id)).flat_map(|(_, vl)| vl.items().map(|(_, i)| i)).collect();
+            let items: Vec<&Item> = s.items(v.as_ref(), false).map(|(_, _, i)| i).collect();
             say!("{}", serde_json::to_string_pretty(&import::to_bitwarden(&items))?);
         }
         Cmd::Passwd => {
@@ -1130,7 +1160,7 @@ fn vault_cmd(v: VaultCmd) -> Res<()> {
             for (id, vl) in &s.vaults {
                 let role = vl.role(&me, now()).map(|r| format!("{r:?}").to_lowercase()).unwrap_or_default();
                 let members = vl.roster.as_ref().map_or(0, |r| r.members.len());
-                say!("{}  {:<24} {:<7} {} items, {} members", &id.to_string()[..8], vl.meta.name, role, vl.items().count(), members);
+                say!("{}  {:<24} {:<7} {} items, {} members", &id.to_string()[..8], vl.meta.name, role, vl.items().filter(|(_, i)| !i.is_trashed()).count(), members);
             }
         }
         VaultCmd::Create { name } => {

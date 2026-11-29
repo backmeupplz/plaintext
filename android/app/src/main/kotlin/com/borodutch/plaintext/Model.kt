@@ -64,6 +64,7 @@ sealed interface Filter {
     data object All : Filter
     data object Favorites : Filter
     data object Archive : Filter
+    data object Trash : Filter
     data class Vault(val account: String, val id: String) : Filter
 }
 
@@ -142,8 +143,8 @@ class Model(val context: Context) {
     /** Bumped on every reload, so screens reading Rust directly (item detail) re-read too. */
     var version by mutableStateOf(0)
         private set
-    /** Hidden from lists while their undo toast is up. */
-    private val deleting = mutableSetOf<String>()
+    /** An item in Recently Deleted to delete for good, once the person confirms. */
+    var purging by mutableStateOf<ItemSummary?>(null)
 
     /** First run, between signup (or sign-in) and the end of onboarding: [known] is no longer empty. */
     var onboarding by mutableStateOf(false)
@@ -169,6 +170,8 @@ class Model(val context: Context) {
 
     fun show(e: Throwable) {
         if (e is PlaintextException.SignedOut) reload()
+        // Work a lock cut short: the lock screen says nothing about it.
+        if (e is PlaintextException.Locked && locked) return
         banner = errorText(e)
     }
 
@@ -456,6 +459,7 @@ class Model(val context: Context) {
     private fun clearScreen() {
         reviewing = null
         leaving = null
+        purging = null
         if (banner == bannerUnsent?.text || banner == bannerLeave?.text) banner = null
         bannerUnsent = null
         bannerLeave = null
@@ -519,11 +523,12 @@ class Model(val context: Context) {
         var list = when (val f = filter) {
             is Filter.Vault -> core.items(f.account, f.id, query, false)
             Filter.Archive -> all(true)
+            Filter.Trash -> core.trashedItems(query)
             Filter.Favorites -> all(false).filter { it.favorite }
             Filter.All -> all(false)
         }
-        if (vault.sortRecent) list = list.sortedByDescending { it.updated }
-        items = list.filter { it.ref.key !in deleting }
+        if (vault.sortRecent && filter != Filter.Trash) list = list.sortedByDescending { it.updated }
+        items = list
         version++
     }
 
@@ -724,38 +729,35 @@ class Model(val context: Context) {
     }
 
     fun summary(ref: ItemRef): ItemSummary? =
-        (core.items(ref.account, ref.vault, "", false) + core.items(ref.account, ref.vault, "", true)).firstOrNull { it.id == ref.item }
+        (core.items(ref.account, ref.vault, "", false) + core.items(ref.account, ref.vault, "", true) + core.trashedItems("")).firstOrNull { it.ref == ref }
 
     fun setFlags(ref: ItemRef, favorite: Boolean, archived: Boolean) = act {
         call { it.setFlags(ref.account, ref.vault, ref.item, favorite, archived) }
         reload()
     }
 
-    /** Deleting waits a few seconds behind an undo toast instead of asking first. */
-    fun delete(ref: ItemRef, title: String) {
-        deleting += ref.key
+    /** Deleting moves the item to Recently Deleted, with Undo on the toast instead of asking first. */
+    fun delete(ref: ItemRef, title: String) = act {
+        val e = epoch
+        call { it.trashItem(ref.account, ref.vault, ref.item) }
+        // Locked meanwhile (offline, the call can wait out a timeout): nothing to show.
+        if (epoch != e) return@act
         stack.removeAll { it is Route.Item && it.ref == ref }
         reload()
-        var undone = false
-        flash("Deleted $title") {
-            undone = true
-            deleting -= ref.key
-            reload()
-        }
-        scope.launch {
-            delay(5_000)
-            if (undone) return@launch
-            // Locked meanwhile: delete once it's open again.
-            snapshotFlow { locked }.first { !it }
-            try {
-                call { it.deleteItem(ref.account, ref.vault, ref.item) }
-            } catch (_: PlaintextException.Locked) {
-            } catch (e: Exception) {
-                show(e)
-            }
-            deleting -= ref.key
-            reload()
-        }
+        flash("Moved ${title.ifEmpty { "Untitled" }} to Recently Deleted") { restore(ref) }
+    }
+
+    /** Bring an item back from Recently Deleted. */
+    fun restore(ref: ItemRef) = act {
+        call { it.restoreItem(ref.account, ref.vault, ref.item) }
+        reload()
+    }
+
+    /** Delete an item in Recently Deleted for good ([purging], once confirmed). */
+    fun deleteForGood(ref: ItemRef) = act {
+        call { it.purgeItem(ref.account, ref.vault, ref.item) }
+        stack.removeAll { it is Route.Item && it.ref == ref }
+        reload()
     }
 
     /** Copy one field of an item from a list row. */

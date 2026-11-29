@@ -44,7 +44,7 @@ extension VaultInfo {
 
 /// Sidebar sections (Mac and iPad) and the phone's vault picker.
 enum Nav: Hashable {
-    case all, favorites, archive, watchtower, inbox, agents, vaults
+    case all, favorites, archive, trash, watchtower, inbox, agents, vaults
     case vault(account: String, id: String)
     case tag(String)
 }
@@ -99,10 +99,6 @@ final class AppModel: ObservableObject {
             guard oldValue, !locked else { return }
             ownerGen = lockGen
             Activity.reset()
-            if !notDeleted.isEmpty {
-                banner = "Plaintext locked before \(notDeleted.map { "“\($0)”" }.joined(separator: ", ")) could be deleted, so \(notDeleted.count == 1 ? "it's" : "they're") still there."
-                notDeleted = []
-            }
         }
     }
     @Published var unlocking = false
@@ -166,12 +162,10 @@ final class AppModel: ObservableObject {
         let warning: String
     }
     @Published var syncing = false
-    /// Hidden from lists while its delete is pending.
-    private var deleting: Set<String> = []
-    /// Still in the undo window (item key → title).
-    private var undoable: [String: String] = [:]
-    /// Deletes a lock cut short: said so after the next unlock.
-    private var notDeleted: [String] = []
+    /// An item in Recently Deleted to delete for good, once the person confirms.
+    @Published var purging: ItemSummary?
+    /// The item last deleted for good (`ItemRef.id`): the phone's item screen goes back to the list.
+    @Published var purged: String?
     /// Bumped by every lock: an unlock or sync that awaited across one drops its result.
     private(set) var lockGen = 0
     /// The lock generation in which the app was unlocked, or the device owner
@@ -485,9 +479,7 @@ final class AppModel: ObservableObject {
 
     func lock() {
         cancelKeyStep()
-        notDeleted += undoable.values
-        undoable = [:]
-        deleting = []
+        purging = nil
         // The lock screen's sign-in sheet closes too: what the owner's check allowed
         // ends with this lock.
         if settingUp && !onboarding || ownerCheckActive {
@@ -592,12 +584,13 @@ final class AppModel: ObservableObject {
         switch nav ?? .all {
         case .vault(let a, let v): list = core.items(account: a, vault: v, query: query, archived: false)
         case .archive: list = core.items(account: nil, vault: nil, query: query, archived: true)
+        case .trash: list = core.trashedItems(query: query)
         case .favorites: list = core.items(account: nil, vault: nil, query: query, archived: false).filter(\.favorite)
         case .tag(let t): list = core.items(account: nil, vault: nil, query: query, archived: false).filter { $0.tags.contains(t) }
         default: list = core.items(account: nil, vault: nil, query: query, archived: false)
         }
-        if UserDefaults.standard.bool(forKey: Prefs.sortRecent) { list.sort { $0.updated > $1.updated } }
-        items = list.filter { !deleting.contains($0.key) }
+        if UserDefaults.standard.bool(forKey: Prefs.sortRecent), nav != .trash { list.sort { $0.updated > $1.updated } }
+        items = list
     }
 
     func syncAll() async {
@@ -754,6 +747,7 @@ final class AppModel: ObservableObject {
         case .all: return "All items"
         case .favorites: return "Favorites"
         case .archive: return "Archive"
+        case .trash: return "Recently Deleted"
         case .vault(let a, let v): return vault(account: a, id: v)?.name ?? "Vault"
         case .tag(let t): return "#\(t)"
         default: return "Items"
@@ -802,6 +796,7 @@ final class AppModel: ObservableObject {
         guard let key else { return nil }
         return items.first { $0.key == key } ?? core.items(account: nil, vault: nil, query: "", archived: false).first { $0.key == key }
             ?? core.items(account: nil, vault: nil, query: "", archived: true).first { $0.key == key }
+            ?? core.trashedItems(query: "").first { $0.key == key }
     }
 
     func setFlags(_ ref: ItemRef, favorite: Bool, archived: Bool) {
@@ -813,28 +808,40 @@ final class AppModel: ObservableObject {
         }
     }
 
-    /// Deleting waits a few seconds behind an undo toast instead of asking first.
+    /// Deleting moves the item to Recently Deleted, with Undo on the toast instead of asking first.
     func delete(_ ref: ItemRef, title: String) {
-        deleting.insert(ref.id)
-        undoable[ref.id] = title
         if selection == ref.id { selection = nil }
-        reload()
-        var undone = false
-        flash("Deleted \(title)", icon: "trash", undo: { [weak self] in
-            undone = true
-            self?.undoable[ref.id] = nil
-            self?.deleting.remove(ref.id)
-            self?.reload()
-        })
         let gen = lockGen
         Task {
-            try? await Task.sleep(for: .seconds(Device.undoSeconds))
-            // A lock meanwhile cancels it (and says so after unlock).
-            guard !undone, gen == lockGen else { return }
-            undoable[ref.id] = nil
-            do { try await call { try $0.deleteItem(account: ref.account, vault: ref.vault, id: ref.item) } } catch { show(error) }
-            deleting.remove(ref.id)
-            reload()
+            do {
+                try await call { try $0.trashItem(account: ref.account, vault: ref.vault, id: ref.item) }
+                // Locked meanwhile (offline, the call can wait out a timeout): nothing to show.
+                guard gen == lockGen else { return }
+                reload()
+                flash("Moved \(title.isEmpty ? "Untitled" : title) to Recently Deleted", icon: "trash", undo: { [weak self] in self?.restore(ref) })
+            } catch { show(error) }
+        }
+    }
+
+    /// Bring an item back from Recently Deleted.
+    func restore(_ ref: ItemRef) {
+        Task {
+            do {
+                try await call { try $0.restoreItem(account: ref.account, vault: ref.vault, id: ref.item) }
+                reload()
+            } catch { show(error) }
+        }
+    }
+
+    /// Delete an item in Recently Deleted for good (`purging`, once confirmed).
+    func deleteForGood(_ ref: ItemRef) {
+        if selection == ref.id { selection = nil }
+        Task {
+            do {
+                try await call { try $0.purgeItem(account: ref.account, vault: ref.vault, id: ref.item) }
+                purged = ref.id
+                reload()
+            } catch { show(error) }
         }
     }
 

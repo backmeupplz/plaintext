@@ -320,7 +320,10 @@ pub struct ItemSummary {
     /// Username, a card's last four, or the start of a note.
     pub subtitle: String,
     pub favorite: bool,
+    /// For an item in Recently Deleted, whether restoring puts it in Archive.
     pub archived: bool,
+    /// When it went to Recently Deleted (Unix ms), or 0.
+    pub trashed: u64,
     pub has_username: bool,
     pub has_password: bool,
     pub has_totp: bool,
@@ -381,7 +384,11 @@ pub struct ItemData {
     pub sections: Vec<SectionData>,
     pub tags: Vec<String>,
     pub favorite: bool,
+    /// For an item in Recently Deleted, whether restoring puts it in Archive.
     pub archived: bool,
+    /// When it went to Recently Deleted (Unix ms), or 0. Saving doesn't change
+    /// it: use `trash_item` and `restore_item`.
+    pub trashed: u64,
     /// Attachments to keep; add new ones with `attach_file`.
     pub files: Vec<FileData>,
     pub password_history: Vec<OldPasswordData>,
@@ -419,7 +426,8 @@ fn item_data(i: &Item) -> ItemData {
             .collect(),
         tags: i.tags.clone(),
         favorite: i.favorite,
-        archived: i.archived,
+        archived: i.was_archived(),
+        trashed: trashed(i),
         files: i.files.iter().map(|f| FileData { id: f.id.to_string(), name: core::item::safe_file_name(&f.name), size: f.size }).collect(),
         password_history: i.password_history.iter().map(|p| OldPasswordData { password: p.password.clone(), changed: p.changed }).collect(),
         history: i
@@ -462,7 +470,7 @@ fn apply(base: &Item, d: ItemData) -> Item {
         .collect();
     next.tags = d.tags.into_iter().map(|t| t.trim().to_string()).filter(|t| !t.is_empty()).collect();
     next.favorite = d.favorite;
-    next.archived = d.archived;
+    next.set_archived(d.archived);
     // Attachments change only through `attach_file` and `remove_file`: an editor
     // open meanwhile mustn't drop a file another device just attached.
     next
@@ -1381,7 +1389,7 @@ impl PlaintextApp {
 
     /// Items of one account and vault, or all of them, matching `query` (title,
     /// username, URLs, tags, notes and non-secret fields), favorites first, then
-    /// by title.
+    /// by title. Never the ones in Recently Deleted (`trashed_items`).
     pub fn items(&self, account: Option<String>, vault: Option<String>, query: String, archived: bool) -> Vec<ItemSummary> {
         let rows = self.rows.read().expect("lock");
         let q = query.trim();
@@ -1389,7 +1397,7 @@ impl PlaintextApp {
             .iter()
             .filter(|r| account.as_ref().is_none_or(|a| *a == r.account))
             .filter(|r| vault.as_ref().is_none_or(|v| *v == r.vault.to_string()))
-            .filter(|r| r.item.archived == archived)
+            .filter(|r| !r.item.is_trashed() && r.item.archived == archived)
             .filter(|r| q.is_empty() || r.item.matches(q))
             .map(summary)
             .collect();
@@ -1397,9 +1405,19 @@ impl PlaintextApp {
         out
     }
 
+    /// Items in Recently Deleted matching `query`, the latest deleted first.
+    /// Each sync of a vault you can write to deletes the ones kept 30 days for good.
+    pub fn trashed_items(&self, query: String) -> Vec<ItemSummary> {
+        let rows = self.rows.read().expect("lock");
+        let q = query.trim();
+        let mut out: Vec<ItemSummary> = rows.iter().filter(|r| r.item.is_trashed() && (q.is_empty() || r.item.matches(q))).map(summary).collect();
+        out.sort_by_key(|i| std::cmp::Reverse(i.trashed));
+        out
+    }
+
     pub fn tags(&self) -> Vec<String> {
         let rows = self.rows.read().expect("lock");
-        let mut t: Vec<String> = rows.iter().flat_map(|r| r.item.tags.iter().cloned()).collect();
+        let mut t: Vec<String> = rows.iter().filter(|r| !r.item.is_trashed()).flat_map(|r| r.item.tags.iter().cloned()).collect();
         t.sort_by_key(|x| x.to_lowercase());
         t.dedup();
         t
@@ -1438,7 +1456,8 @@ impl PlaintextApp {
         let (vid, iid) = (hex_id(&vault)?, hex_id(&id)?);
         self.local_first(&account, &vid, |s| {
             let mut it = get_item(s, &vid, &iid)?;
-            (it.favorite, it.archived) = (favorite, archived);
+            it.favorite = favorite;
+            it.set_archived(archived);
             Ok(s.put_item(&vid, iid, it)?)
         })
     }
@@ -1463,14 +1482,41 @@ impl PlaintextApp {
             let cur = get_item(s, &vid, &iid)?;
             let old = cur.history.get(index as usize).cloned().ok_or_else(|| not_found("that version"))?;
             let mut old: Item = serde_json::from_value(old).map_err(|_| PlaintextError::Invalid { message: "that version is unreadable".into() })?;
-            // Attachments aren't versioned: keep today's.
+            // Attachments aren't versioned: keep today's. Nor is Recently Deleted:
+            // an old version from while it was there mustn't send it back.
             old.files = cur.files.clone();
+            let archived = old.was_archived();
+            (old.trashed, old.trashed_archived, old.archived) = (0, false, archived);
+            if cur.is_trashed() {
+                old.trash(cur.trashed);
+            }
             let mut it = cur;
             it.edit(old, now_ms());
             Ok(s.put_item(&vid, iid, it)?)
         })
     }
 
+    /// Move to Recently Deleted, where it's kept for 30 days. Offline, it
+    /// goes there on this device and the change is sent on the next sync.
+    pub fn trash_item(&self, account: String, vault: String, id: String) -> Res<()> {
+        let (vid, iid) = (hex_id(&vault)?, hex_id(&id)?);
+        self.local_first(&account, &vid, |s| Ok(s.set_trashed(&vid, iid, true)?))
+    }
+
+    /// Bring back from Recently Deleted, to the list (or Archive) it was in.
+    pub fn restore_item(&self, account: String, vault: String, id: String) -> Res<()> {
+        let (vid, iid) = (hex_id(&vault)?, hex_id(&id)?);
+        self.local_first(&account, &vid, |s| Ok(s.set_trashed(&vid, iid, false)?))
+    }
+
+    /// Delete for good an item in Recently Deleted. One restored meanwhile (on
+    /// another device, and merged here since it was listed) stays, with an error.
+    pub fn purge_item(&self, account: String, vault: String, id: String) -> Res<()> {
+        let (vid, iid) = (hex_id(&vault)?, hex_id(&id)?);
+        self.local_first(&account, &vid, |s| Ok(s.purge_item(&vid, iid)?))
+    }
+
+    /// Delete for good, now (also one in Recently Deleted).
     pub fn delete_item(&self, account: String, vault: String, id: String) -> Res<()> {
         let (vid, iid) = (hex_id(&vault)?, hex_id(&id)?);
         self.local_first(&account, &vid, |s| Ok(s.delete_item(&vid, iid)?))
@@ -1672,7 +1718,7 @@ impl PlaintextApp {
             .iter()
             .filter(|r| account.as_ref().is_none_or(|a| *a == r.account))
             .filter(|r| vault.as_ref().is_none_or(|v| *v == r.vault.to_string()))
-            .filter(|r| seen.insert((r.vault, r.id)))
+            .filter(|r| !r.item.is_trashed() && seen.insert((r.vault, r.id)))
             .map(|r| &r.item)
             .collect();
         Ok(serde_json::to_vec_pretty(&import::to_bitwarden(&items)).expect("JSON"))
@@ -1902,6 +1948,8 @@ impl PlaintextApp {
             };
             let iid = core::new_item_id();
             (item.created, item.updated) = (now_ms(), now_ms());
+            // An older app sends the whole item, from Recently Deleted too.
+            item.untrash();
             put_new(s, &vid, iid, item)?;
             // Saved either way: a message left behind can still be dismissed.
             let _ = s.delete_message(&mid);
@@ -1988,6 +2036,11 @@ impl PlaintextApp {
     }
 }
 
+/// `Item::trashed`, if it's in Recently Deleted (one an older app unarchived isn't).
+fn trashed(i: &Item) -> u64 {
+    if i.is_trashed() { i.trashed } else { 0 }
+}
+
 fn summary(r: &Row) -> ItemSummary {
     let i = &r.item;
     ItemSummary {
@@ -1999,7 +2052,8 @@ fn summary(r: &Row) -> ItemSummary {
         title: i.title.clone(),
         subtitle: subtitle(i),
         favorite: i.favorite,
-        archived: i.archived,
+        archived: i.was_archived(),
+        trashed: trashed(i),
         has_username: !i.username.is_empty(),
         has_password: !i.password.is_empty(),
         has_totp: !i.totp.is_empty(),

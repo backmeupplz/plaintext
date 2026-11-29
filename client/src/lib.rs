@@ -372,6 +372,9 @@ pub struct Session<T: AsyncTransport> {
     quota: bool,
     /// When `sync` last listed each vault's files (`collect_files_due`), by this device's clock.
     files_listed: BTreeMap<Hex, u64>,
+    /// The server's clock minus this device's (ms), from the last file listing:
+    /// Recently Deleted's 30 days run on it and the device's (`clocks_ms`).
+    clock_offset: Option<i64>,
 }
 
 /// Something the last sync couldn't do, in words (which may end with a CLI hint).
@@ -464,7 +467,7 @@ impl<T: AsyncTransport> Session<T> {
             unsendable: Vec::new(),
             stage_past: STAGE_PAST,
             quota: acct.quota.is_some(),
-            files_listed: BTreeMap::new(),
+            files_listed: BTreeMap::new(), clock_offset: None,
         }
     }
 
@@ -473,7 +476,7 @@ impl<T: AsyncTransport> Session<T> {
     pub async fn resume_async(t: T, token: String, account: Account) -> Result<Self> {
         let acct: AccountResponse = call_async(&t, "GET", "/v1/account", Some(&token), NONE).await?;
         let keyring = Keyring::open(&account, &acct.keyring.0)?;
-        Ok(Session { t, token, account, keyring, keyring_counter: Some(acct.keyring_counter), keyring_dirty: false, admin: acct.admin, vaults: BTreeMap::new(), hidden: BTreeMap::new(), gone: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), stage_past: STAGE_PAST, quota: acct.quota.is_some(), files_listed: BTreeMap::new() })
+        Ok(Session { t, token, account, keyring, keyring_counter: Some(acct.keyring_counter), keyring_dirty: false, admin: acct.admin, vaults: BTreeMap::new(), hidden: BTreeMap::new(), gone: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), stage_past: STAGE_PAST, quota: acct.quota.is_some(), files_listed: BTreeMap::new(), clock_offset: None })
     }
 
     /// Pick up a stored session with no network: the token and Account Key plus
@@ -482,7 +485,7 @@ impl<T: AsyncTransport> Session<T> {
     pub fn restore(t: T, token: String, account: Account, keyring_blob: &[u8]) -> Result<Self> {
         let keyring = Keyring::open(&account, keyring_blob)?;
         // No counter yet: the first sync or keyring save merges, so pins this copy never sent go up.
-        Ok(Session { t, token, account, keyring, keyring_counter: None, keyring_dirty: false, admin: false, vaults: BTreeMap::new(), hidden: BTreeMap::new(), gone: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), stage_past: STAGE_PAST, quota: true, files_listed: BTreeMap::new() })
+        Ok(Session { t, token, account, keyring, keyring_counter: None, keyring_dirty: false, admin: false, vaults: BTreeMap::new(), hidden: BTreeMap::new(), gone: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), stage_past: STAGE_PAST, quota: true, files_listed: BTreeMap::new(), clock_offset: None })
     }
 
     pub async fn call_async<R: DeserializeOwned>(&self, method: &str, path: &str, body: Option<&impl Serialize>) -> Result<R> {
@@ -762,6 +765,47 @@ impl<T: AsyncTransport> Session<T> {
     pub async fn sync_vault_async(&mut self, id: &Hex) -> Result<()> {
         self.pull_async(id).await?;
         self.push_async(id).await
+    }
+
+    /// The earlier and the later of this device's clock and the server's (as of the
+    /// last file listing; until one, the device's alone). Recently Deleted stamps and
+    /// clamps by the later and purges by the earlier, so one wrong clock can make an
+    /// item stay longer, never shorter.
+    fn clocks_ms(&self) -> (u64, u64) {
+        let (device, server) = (now_ms(), now_ms().saturating_add_signed(self.clock_offset.unwrap_or(0)));
+        (device.min(server), device.max(server))
+    }
+
+    /// With the server's clock fresh from a file listing, right after a sync's
+    /// pull (and push): delete for good what Recently Deleted has kept for 30
+    /// days, and take items an older app unarchived out of it for good (their
+    /// `trashed` would send them back, with the old date, once archived again).
+    /// The caller is a writer; a reader's changes could never be sent. The pull
+    /// came first, so an item restored elsewhere meanwhile stays, and if a
+    /// restore lands before this push, the delete gives way to it. Returns
+    /// whether anything changed.
+    fn tidy_trash(&mut self, id: &Hex) -> bool {
+        let (early, now) = self.clocks_ms();
+        let Some(v) = self.vaults.get_mut(id) else { return false };
+        let due: Vec<Hex> = v.items().filter(|(_, i)| i.trash_expired(early)).map(|(i, _)| *i).collect();
+        let stale: Vec<(Hex, Item)> = v.items().filter(|(_, i)| i.trashed > 0 && !i.archived).map(|(i, it)| (*i, it.clone())).collect();
+        // Stamped by a clock running ahead of both: its 30 days start now instead.
+        // (A minute's slack: the listing tells the time in whole seconds.)
+        let ahead: Vec<(Hex, Item)> = v.items().filter(|(_, i)| i.is_trashed() && i.trashed > now + 60_000).map(|(i, it)| (*i, it.clone())).collect();
+        let changed = !due.is_empty() || !stale.is_empty() || !ahead.is_empty();
+        for i in due {
+            v.delete(i);
+        }
+        for (i, mut it) in stale {
+            it.untrash();
+            v.put(i, it);
+        }
+        for (i, mut it) in ahead {
+            // On the hour, so writers clamping it at once agree and make no conflict copy.
+            it.trashed = now - now % 3_600_000;
+            v.put(i, it);
+        }
+        changed
     }
 
     /// Pull a vault and refuse if we may only read it. A reader's sync never
@@ -1070,10 +1114,16 @@ impl<T: AsyncTransport> Session<T> {
             return Ok(());
         }
         let list = self.files_async(vault).await?;
+        let listed_at = now_ms();
         let listed: Vec<Hex> = list.files.into_iter().map(|f| f.id).collect();
         let due = self.vaults.get_mut(vault).expect("checked above").collect_files(&listed, list.now + skew, FILE_GRACE);
         for f in &due {
             self.call_async::<()>("DELETE", &format!("/v1/vaults/{vault}/files/{f}"), NONE).await?;
+        }
+        // After the files: deletes pushed now keep their items' files a week more (`used_files`).
+        self.clock_offset = Some(((list.now + skew) * 1000) as i64 - listed_at as i64);
+        if self.tidy_trash(vault) {
+            self.push_async(vault).await?;
         }
         Ok(())
     }
@@ -1202,27 +1252,45 @@ impl<T: AsyncTransport> Session<T> {
         self.vaults.values().find(|v| v.creator == me && v.meta.name.eq_ignore_ascii_case(name)).map(|v| v.id)
     }
 
-    /// Items matching `query` (title, username, URL, tags, non-secret fields), or
-    /// an exact id / id prefix. `vault` narrows the search.
+    /// Every item (vault id, item id, item) outside Recently Deleted, or only the
+    /// ones in it (`trashed`). `vault` narrows it to one vault.
+    pub fn items(&self, vault: Option<&Hex>, trashed: bool) -> impl Iterator<Item = (Hex, Hex, &Item)> {
+        let vault = vault.copied();
+        self.vaults
+            .iter()
+            .filter(move |(id, _)| vault.is_none_or(|w| w == **id))
+            .flat_map(move |(vid, v)| v.items().filter(move |(_, i)| i.is_trashed() == trashed).map(move |(iid, i)| (*vid, *iid, i)))
+    }
+
+    /// Items outside Recently Deleted matching `query` (title, username, URL,
+    /// tags, non-secret fields), or an exact id / id prefix. `vault` narrows the search.
     pub fn find(&self, query: &str, vault: Option<&Hex>) -> Vec<(Hex, Hex, &Item)> {
+        self.find_in(query, vault, false)
+    }
+
+    /// `find` in Recently Deleted (`trashed`) or outside it.
+    pub fn find_in(&self, query: &str, vault: Option<&Hex>, trashed: bool) -> Vec<(Hex, Hex, &Item)> {
         let q = query.to_lowercase();
         let mut exact = Vec::new();
         let mut loose = Vec::new();
-        for (vid, v) in self.vaults.iter().filter(|(id, _)| vault.is_none_or(|w| w == *id)) {
-            for (iid, item) in v.items() {
-                if iid.to_string().starts_with(&q) || item.title.to_lowercase() == q {
-                    exact.push((*vid, *iid, item));
-                } else if item.matches(query) {
-                    loose.push((*vid, *iid, item));
-                }
+        for (vid, iid, item) in self.items(vault, trashed) {
+            if iid.to_string().starts_with(&q) || item.title.to_lowercase() == q {
+                exact.push((vid, iid, item));
+            } else if item.matches(query) {
+                loose.push((vid, iid, item));
             }
         }
         if exact.is_empty() { loose } else { exact }
     }
 
-    /// Exactly one item for `query`, or an error naming the problem.
+    /// Exactly one item for `query` outside Recently Deleted, or an error naming the problem.
     pub fn one(&self, query: &str, vault: Option<&Hex>) -> Result<(Hex, Hex, Item)> {
-        let hits = self.find(query, vault);
+        self.one_in(query, vault, false)
+    }
+
+    /// `one` in Recently Deleted (`trashed`) or outside it.
+    pub fn one_in(&self, query: &str, vault: Option<&Hex>, trashed: bool) -> Result<(Hex, Hex, Item)> {
+        let hits = self.find_in(query, vault, trashed);
         match hits.as_slice() {
             [(v, i, item)] => Ok((*v, *i, (*item).clone())),
             [] => Err(Error::NotFound(format!("item {query}"))),
@@ -1230,9 +1298,33 @@ impl<T: AsyncTransport> Session<T> {
         }
     }
 
+    /// Exactly one item for `query`, in Recently Deleted or not, for deleting for
+    /// good. A list with an exact match (id or title) beats one without; with no
+    /// such tie-break, matches on both sides are refused, never settled for the live one.
+    pub fn one_anywhere(&self, query: &str, vault: Option<&Hex>) -> Result<(Hex, Hex, Item)> {
+        let q = query.to_lowercase();
+        // An id counts from the 8 characters the CLI prints: a short word can look like hex.
+        let exact = |h: &[(Hex, Hex, &Item)]| h.iter().any(|(_, i, it)| q.len() >= 8 && i.to_string().starts_with(&q) || it.title.to_lowercase() == q);
+        let (live, dead) = (self.find(query, vault), self.find_in(query, vault, true));
+        let trashed = match (live.is_empty(), dead.is_empty()) {
+            (true, _) => true,
+            (_, true) => false,
+            _ if exact(&live) != exact(&dead) => exact(&dead),
+            _ => return Err(Error::NotFound(format!("one item for {query} (it matches both in Recently Deleted and not; use its id)"))),
+        };
+        self.one_in(query, vault, trashed)
+    }
+
     /// Add or replace an item and push it.
     pub async fn put_item_async(&mut self, vault: &Hex, id: Hex, item: Item) -> Result<()> {
         self.change_async(vault, |v| v.put(id, item)).await
+    }
+
+    /// Move an item to Recently Deleted (`trashed`), or back out of it, and push.
+    pub async fn set_trashed_async(&mut self, vault: &Hex, id: Hex, trashed: bool) -> Result<()> {
+        let mut it = self.vaults.get(vault).and_then(|v| v.get(&id)).cloned().ok_or(Error::NotFound("item".into()))?;
+        if trashed { it.trash(self.clocks_ms().1) } else { it.untrash() }
+        self.put_item_async(vault, id, it).await
     }
 
     pub async fn logout_async(&self) -> Result<()> {
@@ -1365,7 +1457,7 @@ impl<T: Transport> Session<T> {
     pub fn offline(t: T, token: String, account: Account, dir: &Path) -> Result<Self> {
         let blob = std::fs::read(dir.join("keyring.bin")).map_err(|_| Error::NotFound("this device's saved copy".into()))?;
         let keyring = Keyring::open(&account, &blob)?;
-        let mut s = Session { t, token, account, keyring, keyring_counter: None, keyring_dirty: false, admin: false, vaults: BTreeMap::new(), hidden: BTreeMap::new(), gone: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), stage_past: STAGE_PAST, quota: true, files_listed: BTreeMap::new() };
+        let mut s = Session { t, token, account, keyring, keyring_counter: None, keyring_dirty: false, admin: false, vaults: BTreeMap::new(), hidden: BTreeMap::new(), gone: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), stage_past: STAGE_PAST, quota: true, files_listed: BTreeMap::new(), clock_offset: None };
         s.load_vaults(dir);
         Ok(s)
     }
@@ -1652,7 +1744,21 @@ impl<T: Transport> Session<T> {
         block_on(self.put_item_async(vault, id, item))
     }
 
-    /// Delete an item and push. Its attachments stay on the server until a later
+    /// Move an item to Recently Deleted (`trashed`), or back out of it, and push.
+    pub fn set_trashed(&mut self, vault: &Hex, id: Hex, trashed: bool) -> Result<()> {
+        block_on(self.set_trashed_async(vault, id, trashed))
+    }
+
+    /// Delete an item in Recently Deleted for good and push. One that isn't there
+    /// (restored on another device, and merged here since the caller looked) stays.
+    pub fn purge_item(&mut self, vault: &Hex, id: Hex) -> Result<()> {
+        if !self.vaults.get(vault).and_then(|v| v.get(&id)).is_some_and(Item::is_trashed) {
+            return Err(Error::NotFound("that item in Recently Deleted".into()));
+        }
+        self.delete_item(vault, id)
+    }
+
+    /// Delete an item for good and push. Its attachments stay on the server until a later
     /// sync collects them (`collect_files`), so another device that brings the item
     /// back with an edit it hadn't pushed doesn't find its files gone.
     pub fn delete_item(&mut self, vault: &Hex, id: Hex) -> Result<()> {

@@ -70,6 +70,7 @@ struct VaultMenu: View {
             Section {
                 Picker("More", selection: $model.nav) {
                     Label("Archive", systemImage: "archivebox").tag(Nav?.some(.archive))
+                    Label("Recently Deleted", systemImage: "trash").tag(Nav?.some(.trash))
                 }
             }
         } label: {
@@ -159,6 +160,7 @@ struct Sidebar: View {
                 Label("Vaults and sharing", systemImage: "person.2").tag(Nav.vaults)
                 Label("Agents", systemImage: "cpu").tag(Nav.agents)
                 Label("Archive", systemImage: "archivebox").tag(Nav.archive)
+                Label("Recently Deleted", systemImage: "trash").tag(Nav.trash)
             }
         }
         .listStyle(.sidebar)
@@ -196,6 +198,7 @@ struct ItemList: View {
                         Section("Favorites") { ForEach(favorites, id: \.key) { row($0) } }
                     }
                     Section(favorites.isEmpty ? "" : "All items") { ForEach(rest, id: \.key) { row($0) } }
+                    if model.nav == .trash { Section {} footer: { Text(EmptyItems.trashNote) } }
                 }
                 #if os(iOS)
                 .listStyle(.insetGrouped)
@@ -271,7 +274,9 @@ struct ItemList: View {
             }
         }
         .swipeActions(edge: .trailing) {
-            if model.canEdit(s.ref) {
+            if model.canEdit(s.ref) && s.trashed > 0 {
+                Button { model.restore(s.ref) } label: { Label("Restore", systemImage: "arrow.uturn.backward") }.tint(Palette.accent)
+            } else if model.canEdit(s.ref) {
             Button { model.setFlags(s.ref, favorite: !s.favorite, archived: s.archived) } label: {
                 Label(s.favorite ? "Unfavorite" : "Favorite", systemImage: s.favorite ? "star.slash" : "star")
             }
@@ -301,7 +306,11 @@ struct QuickActions: View {
         if item.hasUsername { Button { model.copyField(item.ref, "username") } label: { Label("Copy username", systemImage: "person") } }
         if item.hasPassword { Button { model.copyField(item.ref, "password") } label: { Label("Copy password", systemImage: "key") } }
         if item.hasTotp { Button { model.copyField(item.ref, "totp") } label: { Label("Copy one-time code", systemImage: "clock") } }
-        if model.canEdit(item.ref) {
+        if model.canEdit(item.ref) && item.trashed > 0 {
+            Divider()
+            Button { model.restore(item.ref) } label: { Label("Restore", systemImage: "arrow.uturn.backward") }
+            Button(role: .destructive) { model.purging = item } label: { Label("Delete for good", systemImage: "trash") }
+        } else if model.canEdit(item.ref) {
             Divider()
             Button { model.setFlags(item.ref, favorite: !item.favorite, archived: item.archived) } label: {
                 Label(item.favorite ? "Remove from Favorites" : "Add to Favorites", systemImage: "star")
@@ -342,13 +351,16 @@ struct ItemRow: View {
 }
 
 struct EmptyItems: View {
+    static let trashNote = "Deleted items stay here for 30 days, then they're deleted for good."
     @EnvironmentObject var model: AppModel
     @Binding var importing: Bool
 
     var body: some View {
         VStack(spacing: 16) {
-            Image(systemName: model.query.isEmpty ? "key.horizontal" : "magnifyingglass").font(.system(size: 40, weight: .light)).foregroundStyle(Palette.accent)
-            if model.query.isEmpty {
+            Image(systemName: !model.query.isEmpty ? "magnifyingglass" : model.nav == .trash ? "trash" : "key.horizontal").font(.system(size: 40, weight: .light)).foregroundStyle(Palette.accent)
+            if model.query.isEmpty && model.nav == .trash {
+                Text(Self.trashNote).multilineTextAlignment(.center).foregroundStyle(Palette.muted).frame(maxWidth: 300)
+            } else if model.query.isEmpty {
                 Text("Add your first login, or import from 1Password or Bitwarden.")
                     .multilineTextAlignment(.center)
                     .foregroundStyle(Palette.muted)
