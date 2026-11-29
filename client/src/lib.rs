@@ -691,11 +691,16 @@ impl<T: AsyncTransport> Session<T> {
     }
 
     async fn pull_async(&mut self, id: &Hex) -> Result<()> {
+        self.pull_kept_async(id).await.map(drop)
+    }
+
+    /// `pull_async`, returning the response it verified and merged.
+    async fn pull_kept_async(&mut self, id: &Hex) -> Result<VaultResponse> {
         let v = self.vaults.get(id).ok_or(Error::NotFound("vault".into()))?;
         let resp = self.pull_pages_async(v).await?;
         let v = self.vaults.get_mut(id).expect("checked above");
         self.keyring_dirty |= v.apply(&resp, &mut self.keyring, now())?;
-        self.gone.insert(*id, resp.gone);
+        self.gone.insert(*id, resp.gone.clone());
         // An older app's snapshot with changes pending, and no manifest pulled to
         // fix its `base`s: fetch the latest one. If that fails, the push sends
         // everything at once, as that app did; a manifest other than the one
@@ -705,7 +710,7 @@ impl<T: AsyncTransport> Session<T> {
         {
             self.vaults.get_mut(id).expect("checked above").exact_base_from(&resp)?;
         }
-        Ok(())
+        Ok(resp)
     }
 
     /// Every page of a pull, joined into one response for `Vault::apply`. Pages
@@ -766,6 +771,11 @@ impl<T: AsyncTransport> Session<T> {
     /// back inside (Ok(Err)) for the caller.
     async fn check_async(&mut self, id: &Hex) -> Result<Result<()>> {
         let pulled = self.pull_async(id).await;
+        self.checked(id, pulled)
+    }
+
+    /// `check_async` once the pull is done.
+    fn checked(&self, id: &Hex, pulled: Result<()>) -> Result<Result<()>> {
         if let Err(e) = &pulled
             && !matches!(e, Error::Network(_) | Error::Server(500..=599, _))
         {
@@ -794,18 +804,30 @@ impl<T: AsyncTransport> Session<T> {
         let v = self.vaults.get_mut(id).ok_or(Error::NotFound("vault".into()))?;
         let before = v.snapshot(&self.account);
         f(v);
-        match self.check_async(id).await {
+        let (pulled, resp) = match self.pull_kept_async(id).await {
+            Ok(resp) => (Ok(()), Some(resp)),
+            Err(e) => (Err(e), None),
+        };
+        match self.checked(id, pulled) {
             Ok(pulled) => {
+                drop(resp);
                 pulled?;
                 self.push_async(id).await
             }
             // Only the refusal is undone: after any other error the change waits
             // for the next sync, as it did before this check.
             Err(e @ Error::Core(plaintext_core::Error::ReadOnly)) => {
-                // The undo also undid the pull; pull again so the roster that
-                // refused us stays (best effort: offline the old one says so).
-                self.vaults.insert(*id, Vault::restore(&self.account, *id, &before)?);
-                drop(self.pull_async(id).await);
+                // Only the change goes: the pull is merged again, without the network,
+                // into the vault as it was before it, so what the pull verified (the
+                // roster that refused us, and the rollback guard) stays. Should that
+                // fail, the change stays too (each sync says it can't be sent) rather
+                // than the guard going back. With no response nothing was merged (a
+                // pull fails before `apply`, or after it with its error, never ReadOnly),
+                // so the snapshot is still the vault's verified state.
+                let mut v = Vault::restore(&self.account, *id, &before)?;
+                if resp.as_ref().is_none_or(|r| v.apply(r, &mut self.keyring, now()).is_ok()) {
+                    self.vaults.insert(*id, v);
+                }
                 Err(e)
             }
             Err(e) => Err(e),

@@ -1905,7 +1905,7 @@ fn a_reader_s_writes_are_refused_not_kept_on_the_device() {
     let (url, _) = server();
     let (_, mut alice) = join(Http::new(&url), "alice", "alice pw", Some("first-run-code"), "laptop");
     let code = alice.invite().unwrap();
-    let (_, mut bob) = join(Flaky(Http::new(&url), Default::default(), Default::default()), "bob", "bob pw", Some(&code), "phone");
+    let (_, mut bob) = join(Flaky(Http::new(&url), Default::default(), Default::default(), Default::default()), "bob", "bob pw", Some(&code), "phone");
     alice.sync().unwrap();
     let fam = alice.create_vault("Family").unwrap();
     let nid = plaintext_core::new_item_id();
@@ -2134,7 +2134,7 @@ fn a_vault_no_longer_listed_can_drop_its_unsent_changes() {
     let (url, path) = server();
     let (ask, mut alice) = join(Http::new(&url), "alice", "alice pw", Some("first-run-code"), "laptop");
     let code = alice.invite().unwrap();
-    let (_, mut bob) = join(Flaky(Http::new(&url), Default::default(), Default::default()), "bob", "bob pw", Some(&code), "phone");
+    let (_, mut bob) = join(Flaky(Http::new(&url), Default::default(), Default::default(), Default::default()), "bob", "bob pw", Some(&code), "phone");
     alice.sync().unwrap();
     let fam = alice.create_vault("Family").unwrap();
     let (nid, did) = (plaintext_core::new_item_id(), plaintext_core::new_item_id());
@@ -2228,12 +2228,74 @@ fn a_vault_no_longer_listed_can_drop_its_unsent_changes() {
 }
 
 
-/// A transport whose network can be switched off, or a GET answered with an old reply.
-struct Flaky(Http, std::cell::Cell<bool>, std::cell::RefCell<Option<(String, Vec<u8>)>>);
+/// A refused change is undone without undoing the pull that refused it: what
+/// that pull verified (the rollback guard) stays, with no second pull to put it
+/// back (#1067), so a server can't then pass off an older head.
+#[test]
+fn a_refused_change_keeps_what_its_pull_verified() {
+    let (url, path) = server();
+    let dir = std::env::temp_dir().join(format!("plaintext-local-{}", hex::encode(plaintext_core::crypto::random::<8>())));
+    let (_, mut alice) = join(Http::new(&url), "alice", "alice pw", Some("first-run-code"), "laptop");
+    let code = alice.invite().unwrap();
+    let (_, mut bob) = join(Flaky(Http::new(&url), Default::default(), Default::default(), Default::default()), "bob", "bob pw", Some(&code), "phone");
+    alice.sync().unwrap();
+    let fam = alice.create_vault("Family").unwrap();
+    let (nid, did) = (plaintext_core::new_item_id(), plaintext_core::new_item_id());
+    alice.put_item(&fam, nid, item("Netflix", "n3tfl1x-pass")).unwrap();
+    alice.put_item(&fam, did, item("Disney", "d1sney")).unwrap();
+    alice.share_vault(&fam, "bob", Role::Writer, None).unwrap();
+    bob.sync().unwrap();
+    alice.share_vault(&fam, "bob", Role::Reader, None).unwrap();
+
+    let read_only = |r: Result<()>| matches!(r, Err(Error::Core(plaintext_core::Error::ReadOnly)));
+    let mut meta = alice.vaults[&fam].meta.clone();
+    for (n, what) in ["edit", "delete", "rename"].into_iter().enumerate() {
+        // Alice changes the same thing meanwhile, so the pull moves the head on.
+        alice.put_item(&fam, nid, item("Netflix", &format!("newer {n}"))).unwrap();
+        alice.put_item(&fam, did, item("Disney", &format!("newer {n}"))).unwrap();
+        meta.name = format!("Family {n}");
+        alice.rename_vault(&fam, meta.clone()).unwrap();
+        let old = bob.vaults[&fam].counter;
+        // The pull gets through; nothing after it does.
+        bob.t.3.set(Some(1));
+        let refused = match what {
+            "edit" => bob.put_item(&fam, nid, item("Netflix", "bob's")),
+            "delete" => bob.delete_item(&fam, did),
+            _ => {
+                let mut m = bob.vaults[&fam].meta.clone();
+                m.name = "Bob's".into();
+                bob.rename_vault(&fam, m)
+            }
+        };
+        assert!(read_only(refused), "{what}");
+        bob.t.3.set(None);
+        let (v, theirs) = (&bob.vaults[&fam], &alice.vaults[&fam]);
+        assert!(v.counter > old && v.same_head(theirs), "{what}: the guard stays at the head the pull verified");
+        assert!(!v.has_changes(), "{what}");
+        assert_eq!(v.get(&nid).unwrap().password, format!("newer {n}"), "{what}");
+        assert_eq!(v.get(&did).unwrap().password, format!("newer {n}"), "{what}");
+        assert_eq!(v.meta.name, format!("Family {n}"), "{what}");
+        assert_eq!(v.items().count(), 2, "{what}: no conflict copy");
+    }
+
+    // What's saved on the device carries it.
+    bob.save_local(&dir).unwrap();
+    let account = plaintext_core::Account { id: bob.account.id, account_key: bob.account.account_key.clone() };
+    let off = Session::offline(Http::new("http://127.0.0.1:9"), bob.token.clone(), account, &dir).unwrap();
+    assert!(off.vaults[&fam].same_head(&alice.vaults[&fam]));
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_file(&path);
+}
+
+/// A transport whose network can be switched off (now, or after a number of
+/// requests), or a GET answered with an old reply.
+struct Flaky(Http, std::cell::Cell<bool>, std::cell::RefCell<Option<(String, Vec<u8>)>>, std::cell::Cell<Option<u32>>);
 
 impl Transport for Flaky {
     fn send(&self, method: &str, path: &str, token: Option<&str>, body: Option<Vec<u8>>) -> Result<(u16, Vec<u8>)> {
-        if self.1.get() {
+        let left = self.3.get();
+        self.3.set(left.map(|n| n.saturating_sub(1)));
+        if self.1.get() || left == Some(0) {
             return Err(Error::Network("offline".into()));
         }
         if let Some((p, bytes)) = &*self.2.borrow()
