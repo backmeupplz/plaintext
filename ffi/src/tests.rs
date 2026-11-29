@@ -1051,8 +1051,8 @@ fn new_item_saved_again() {
     // device's item, and the rollback guard). Then, after another device saved a
     // passkey into the login, that one is kept and this one still goes.
     let (phone, _) = super::tests::app();
-    phone.login(url, r.secret_key, "alice pw".into()).unwrap();
-    phone.put_item(a.clone(), personal.clone(), None, item_template("note".into())).unwrap();
+    phone.login(url.clone(), r.secret_key, "alice pw".into()).unwrap();
+    let note = phone.put_item(a.clone(), personal.clone(), None, item_template("note".into())).unwrap();
     let head = |app: &PlaintextApp| app.peek(&a, |s| Ok(s.vaults.get(&personal.parse::<Hex>().unwrap()).map(|v| (v.counter, v.changes())))).unwrap().unwrap();
     assert!(matches!(app.passkey_register(None, "example.com".into(), String::new(), "alice".into(), b"uh".to_vec()), Err(PlaintextError::Server { code: 507, .. })));
     assert_eq!(head(&app), (head(&phone).0, 1), "at the phone's head, with only the huge item waiting");
@@ -1065,7 +1065,7 @@ fn new_item_saved_again() {
     assert!(matches!(app.passkey_register(None, "example.com".into(), String::new(), "alice".into(), b"uh".to_vec()), Err(PlaintextError::Server { code: 507, .. })));
     let keys: Vec<_> = app.passkeys_for("example.com".into()).into_iter().map(|k| k.credential_id).collect();
     assert_eq!((keys, head(&app)), (vec![theirs.credential_id.clone()], (head(&phone).0, 1)));
-    assert_eq!(app.item(a.clone(), personal.clone(), login).unwrap().password, "phone pw");
+    assert_eq!(app.item(a.clone(), personal.clone(), login.clone()).unwrap().password, "phone pw");
     assert_eq!(app.items(None, None, "".into(), false).len(), n, "no conflict copy");
     // Another device saves a passkey after the register's pull, so the put's pull
     // merges it: that one stays, and only this one goes.
@@ -1079,8 +1079,78 @@ fn new_item_saved_again() {
     let mut want = vec![theirs.credential_id, mine.borrow()[0].clone()];
     keys.sort();
     want.sort();
-    assert_eq!((keys, head(&app).0), (want, head(&phone).0));
+    assert_eq!((keys, head(&app)), (want, (head(&phone).0, 1)), "no put left queued");
     assert_eq!(app.items(None, None, "".into(), false).len(), n, "no conflict copy");
+    // The same for an edit there: it stays, with no stale one queued over it.
+    let (ph, pa, pv, pl) = (phone.clone(), a.clone(), personal.clone(), login.clone());
+    BEFORE_PUT.set(Some(Box::new(move |_| {
+        let mut it = ph.item(pa.clone(), pv.clone(), pl.clone()).unwrap();
+        it.password = "later pw".into();
+        ph.put_item(pa, pv, Some(pl), it).unwrap();
+    })));
+    assert!(matches!(app.passkey_register(None, "example.com".into(), String::new(), "alice".into(), b"uh".to_vec()), Err(PlaintextError::Server { code: 507, .. })));
+    assert!(BEFORE_PUT.take().is_none());
+    assert_eq!(app.item(a.clone(), personal.clone(), login.clone()).unwrap().password, "later pw");
+    assert_eq!((app.passkeys_for("example.com".into()).len(), head(&app)), (2, (head(&phone).0, 1)));
+    assert_eq!(app.items(None, None, "".into(), false).len(), n, "no conflict copy");
+    // And a delete there: the login stays deleted.
+    let (ph, pa, pv, pl) = (phone.clone(), a.clone(), personal.clone(), login.clone());
+    BEFORE_PUT.set(Some(Box::new(move |_| ph.delete_item(pa, pv, pl).unwrap())));
+    assert!(matches!(app.passkey_register(None, "example.com".into(), String::new(), "alice".into(), b"uh".to_vec()), Err(PlaintextError::Server { code: 507, .. })));
+    assert!(BEFORE_PUT.take().is_none());
+    assert!(app.item(a.clone(), personal.clone(), login).is_err());
+    assert_eq!(head(&app), (head(&phone).0, 1), "only the huge item waiting");
+    assert_eq!(app.items(None, None, "".into(), false).len(), n - 1);
+    // A push that fails on the network: the same, with the put's pull merged again
+    // without it.
+    let site = |title: &str, url: &str| {
+        let mut it = item_template("login".into());
+        (it.title, it.username, it.urls) = (title.into(), "alice".into(), vec![url.into()]);
+        phone.put_item(a.clone(), personal.clone(), None, it).unwrap()
+    };
+    let other = site("Other", "https://example.org");
+    let (ph, pa, pv, po, cut) = (phone.clone(), a.clone(), personal.clone(), other.clone(), failing(&url, "PUT "));
+    BEFORE_PUT.set(Some(Box::new(move |s| {
+        let mut it = ph.item(pa.clone(), pv.clone(), po.clone()).unwrap();
+        it.password = "offline pw".into();
+        ph.put_item(pa, pv, Some(po), it).unwrap();
+        s.t.base = cut;
+    })));
+    let r = app.passkey_register(None, "example.org".into(), String::new(), "alice".into(), b"uh".to_vec()).err();
+    assert!(matches!(r, Some(PlaintextError::Server { code: 503, .. })), "{r:?}");
+    assert!(BEFORE_PUT.take().is_none());
+    app.acct(&a).unwrap().session.lock().unwrap().t.base = url.clone();
+    assert!(app.passkeys_for("example.org".into()).is_empty());
+    assert_eq!(app.item(a.clone(), personal.clone(), other.clone()).unwrap().password, "offline pw");
+    assert_eq!(head(&app), (head(&phone).0, 1), "only the huge item waiting");
+    assert_eq!(app.items(None, None, "".into(), false).len(), n, "no conflict copy");
+    // A delete queued meanwhile goes out on its own after the 507, which moves the
+    // head past that pull. A delete there still holds.
+    let pid = personal.parse::<Hex>().unwrap();
+    let (third, spare) = (site("Third", "https://example.net"), phone.put_item(a.clone(), personal.clone(), None, item_template("note".into())).unwrap());
+    let (ph, pa, pv, pt, sp) = (phone.clone(), a.clone(), personal.clone(), third.clone(), spare.parse::<Hex>().unwrap());
+    BEFORE_PUT.set(Some(Box::new(move |s| {
+        ph.delete_item(pa, pv, pt).unwrap();
+        s.vaults.get_mut(&pid).unwrap().delete(sp);
+    })));
+    assert!(matches!(app.passkey_register(None, "example.net".into(), String::new(), "alice".into(), b"uh".to_vec()), Err(PlaintextError::Server { code: 507, .. })));
+    assert!(BEFORE_PUT.take().is_none());
+    assert!(app.item(a.clone(), personal.clone(), third).is_err() && app.item(a.clone(), personal.clone(), spare).is_err());
+    assert_eq!(head(&app), (head(&phone).0 + 1, 1), "past the phone's head, only the huge item waiting");
+    // ponytail: an edit there then loses to the put, less this passkey, and stays as
+    // a conflict copy: the server's copy is gone with that pull.
+    let (ph, pa, pv, po, nt) = (phone.clone(), a.clone(), personal.clone(), other.clone(), note.parse::<Hex>().unwrap());
+    BEFORE_PUT.set(Some(Box::new(move |s| {
+        let mut it = ph.item(pa.clone(), pv.clone(), po.clone()).unwrap();
+        it.password = "landed pw".into();
+        ph.put_item(pa, pv, Some(po), it).unwrap();
+        s.vaults.get_mut(&pid).unwrap().delete(nt);
+    })));
+    assert!(matches!(app.passkey_register(None, "example.org".into(), String::new(), "alice".into(), b"uh".to_vec()), Err(PlaintextError::Server { code: 507, .. })));
+    assert!(BEFORE_PUT.take().is_none());
+    assert!(app.passkeys_for("example.org".into()).is_empty());
+    assert_eq!(app.item(a.clone(), personal.clone(), other).unwrap().password, "offline pw");
+    assert_eq!(head(&app), (head(&phone).0 + 1, 3), "the huge item, the put and a conflict copy waiting");
     // An editor of an item that isn't there (deleted meanwhile) doesn't make it.
     assert!(matches!(app.put_item(a, personal, Some(new_item_id()), item_template("login".into())), Err(PlaintextError::NotFound { .. })));
 }

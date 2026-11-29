@@ -1718,7 +1718,8 @@ fn an_older_snapshots_base_still_matches() {
 
 /// A put taken back after a pull (its push failed): the item goes back as it was
 /// (clean, or as the edit made before), and the pull's head stays. One the pull
-/// merged the server's newer copy into isn't taken back.
+/// merged the server's newer copy into isn't taken back, unless that copy is a
+/// delete of an item clean before.
 #[test]
 fn a_put_taken_back() {
     let (mut a, _) = pair();
@@ -1768,4 +1769,26 @@ fn a_put_taken_back() {
     v2.apply(&delta(&log, &p6), &mut a, 0).unwrap();
     assert!(!v2.take_back(id, &before));
     assert!(!v2.take_back(new_item_id(), &before), "nothing queued");
+
+    // Deleted there since: a put of an item clean before goes, as there, and later
+    // pulls still work. An edit made before stays (it wins over the delete).
+    let gone = new_item_id();
+    let p7 = push(&mut v1, &mut log, gone, login("e", "5"));
+    v2.apply(&delta(&log, &p7), &mut a, 0).unwrap();
+    let before = copy(&v2);
+    v2.put(gone, login("e", "mine"));
+    v2.put(id, login("bank", "edit 4"));
+    v1.delete(gone);
+    v1.delete(id);
+    let p8 = v1.push(&me, 0).unwrap();
+    v1.pushed(&p8);
+    log.put(&p8);
+    v2.apply(&delta(&log, &p8), &mut a, 0).unwrap();
+    let n = v2.changes();
+    assert!(v2.take_back(gone, &before));
+    assert_eq!((v2.get(&gone), v2.changes()), (None, n - 1));
+    assert!(!v2.take_back(id, &before));
+    let p9 = push(&mut v1, &mut log, new_item_id(), login("g", "7"));
+    v2.apply(&delta(&log, &p9), &mut a, 0).unwrap();
+    assert!(v2.get(&gone).is_none() && v2.get(&id).is_some());
 }

@@ -845,19 +845,21 @@ impl<T: AsyncTransport> Session<T> {
     /// as with `sync_vault`, so the pull still sees another device's newer copy
     /// of the item (an edit keeps it as a conflict, a delete gives way to it).
     async fn change_async(&mut self, id: &Hex, f: impl FnOnce(&mut Vault)) -> Result<()> {
-        let v = self.vaults.get_mut(id).ok_or(Error::NotFound("vault".into()))?;
+        self.change_kept_async(id, f).await.0
+    }
+
+    /// `change_async`, also returning the pull it merged (None if it failed).
+    async fn change_kept_async(&mut self, id: &Hex, f: impl FnOnce(&mut Vault)) -> (Result<()>, Option<VaultResponse>) {
+        let Some(v) = self.vaults.get_mut(id) else { return (Err(Error::NotFound("vault".into())), None) };
         let before = v.snapshot(&self.account);
         f(v);
         let (pulled, resp) = match self.pull_kept_async(id).await {
             Ok(resp) => (Ok(()), Some(resp)),
             Err(e) => (Err(e), None),
         };
-        match self.checked(id, pulled) {
-            Ok(pulled) => {
-                drop(resp);
-                pulled?;
-                self.push_async(id).await
-            }
+        let r = match self.checked(id, pulled) {
+            Ok(Ok(())) => self.push_async(id).await,
+            Ok(Err(e)) => Err(e),
             // Only the refusal is undone: after any other error the change waits
             // for the next sync, as it did before this check.
             Err(e @ Error::Core(plaintext_core::Error::ReadOnly)) => {
@@ -868,14 +870,19 @@ impl<T: AsyncTransport> Session<T> {
                 // than the guard going back. With no response nothing was merged (a
                 // pull fails before `apply`, or after it with its error, never ReadOnly),
                 // so the snapshot is still the vault's verified state.
-                let mut v = Vault::restore(&self.account, *id, &before)?;
-                if resp.as_ref().is_none_or(|r| v.apply(r, &mut self.keyring, now()).is_ok()) {
-                    self.vaults.insert(*id, v);
+                match Vault::restore(&self.account, *id, &before) {
+                    Ok(mut v) => {
+                        if resp.as_ref().is_none_or(|r| v.apply(r, &mut self.keyring, now()).is_ok()) {
+                            self.vaults.insert(*id, v);
+                        }
+                        Err(e)
+                    }
+                    Err(r) => Err(r.into()),
                 }
-                Err(e)
             }
             Err(e) => Err(e),
-        }
+        };
+        (r, resp)
     }
 
     /// Drop this device's changes to a vault that haven't reached the server
@@ -1742,6 +1749,11 @@ impl<T: Transport> Session<T> {
     /// Add or replace an item and push it.
     pub fn put_item(&mut self, vault: &Hex, id: Hex, item: Item) -> Result<()> {
         block_on(self.put_item_async(vault, id, item))
+    }
+
+    /// `put_item`, also returning the pull it merged before the push (None if it failed).
+    pub fn put_item_kept(&mut self, vault: &Hex, id: Hex, item: Item) -> (Result<()>, Option<VaultResponse>) {
+        block_on(self.change_kept_async(vault, |v| v.put(id, item)))
     }
 
     /// Move an item to Recently Deleted (`trashed`), or back out of it, and push.

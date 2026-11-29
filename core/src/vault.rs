@@ -250,6 +250,8 @@ impl Vault {
     /// back, so a pull since keeps what it verified (the rollback guard included).
     /// False if no such change is queued, or if a pull since merged the server's
     /// newer copy into the put: taking it back would drop what that copy brought.
+    /// A put of an item clean in `before` that the server has since deleted goes,
+    /// item and all.
     pub fn take_back(&mut self, id: Hex, before: &Vault) -> bool {
         let put = self.dirty.contains(&id);
         let Some(e) = before.entries.get(&id).filter(|_| put || self.deleted.contains(&id)) else { return false };
@@ -257,7 +259,17 @@ impl Vault {
         let base = if edited { before.base.get(&id).cloned() } else { Some(h(&e.blob)) };
         let moved = self.base.get(&id) != base.as_ref();
         if put && moved {
-            return false;
+            // Unless the item was clean before and the server has since dropped it
+            // (deleted elsewhere, `base_from`): then it goes, as it did there.
+            if edited || !self.base.get(&id).is_some_and(|b| b.0.is_empty()) {
+                return false;
+            }
+            self.entries.remove(&id);
+            self.dirty.remove(&id);
+            self.base.remove(&id);
+            self.base_content.remove(&id);
+            self.base_files.remove(&id);
+            return true;
         }
         if edited || moved {
             // An edit, or a deleted item whose blob the server has since re-sealed (a

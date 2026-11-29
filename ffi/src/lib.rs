@@ -2313,20 +2313,32 @@ impl PlaintextApp {
                             f(s);
                         }
                     }
-                    s.put_item(&vid, iid, it).map_err(|e| {
+                    let (r, resp) = s.put_item_kept(&vid, iid, it);
+                    r.map_err(|e| {
                         // Not sent: the item goes back as it was, so trying
                         // again doesn't add a second passkey the site never got, and what the
                         // put's pull verified stays (the rollback guard included). A push that
-                        // arrived unanswered only leaves that passkey in the item, no conflict
-                        // copy. Not after a refusal, which already undid it.
-                        if let (Some(b), Some(v)) = (before, s.vaults.get_mut(&vid))
+                        // arrived unanswered comes back with the next pull: that passkey in the
+                        // item, and any conflict copy it carried. Not after a refusal, which
+                        // already undid it.
+                        if let (Some(mut b), Some(v)) = (before, s.vaults.get_mut(&vid))
                             && v.changed().any(|(i, x)| *i == iid && x.passkeys.iter().any(|q| q.credential_id == p.credential_id))
                             && !v.take_back(iid, &b)
-                            && let Some(mut x) = v.get(&iid).cloned()
                         {
-                            // The put's pull merged a copy the server got just now: only this passkey goes.
-                            x.passkeys.retain(|q| q.credential_id != p.credential_id);
-                            v.put(iid, x);
+                            // The put's pull merged a copy the server got just now (edited, or with
+                            // another passkey), which only the server's blob can restore: merge that
+                            // pull again, without the network, into the vault as it was before the
+                            // put, so the put goes and no stale edit or conflict copy stays queued.
+                            // Only if nothing moved the head since (a 409's pull, a push that landed).
+                            if resp.is_some_and(|r| b.apply(&r, &mut s.keyring, now()).is_ok() && b.same_head(v)) {
+                                *v = b;
+                            } else if let Some(mut x) = v.get(&iid).cloned() {
+                                // ponytail: then only this passkey goes, and the rest of the put still
+                                // goes out with the next sync: a stale edit over theirs (kept as a
+                                // conflict copy), or an identical version. A delete there is taken back.
+                                x.passkeys.retain(|q| q.credential_id != p.credential_id);
+                                v.put(iid, x);
+                            }
                         }
                         e.into()
                     })
