@@ -18,6 +18,11 @@ function say(text, kind = '') {
 const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })
 const tabId = Number(new URLSearchParams(location.search).get('tab')) || tab?.id
 const openSettings = () => chrome.runtime.openOptionsPage().then(() => close())
+/** In Safari the Plaintext app holds the accounts (safari.js): it signs in,
+ *  syncs and keeps the settings, and Touch ID or the Mac password unlocks. */
+let native = false
+/** Safari: the unlock button's label, as the app's setting names it. */
+let nativeUnlock = 'Unlock'
 const header = (...right) =>
   el('header', { class: 'bar' }, el('h1', { class: 'wordmark' }, 'plain', el('span', {}, 'text')), el('div', { class: 'bar-actions' }, ...right))
 
@@ -28,6 +33,8 @@ async function start() {
   } catch (e) {
     return main.replaceChildren(el('p', { class: 'error pad' }, explain(e)))
   }
+  native = Boolean(st.native)
+  nativeUnlock = st.unlock || 'Unlock'
   if (!st.accounts.length) return welcome()
   // A sign-in left waiting for its security key (the popup closed meanwhile).
   const waits = (await ask('awaitingKey').catch(() => [])).filter((w) => st.accounts.some((a) => a.key === w.key && !a.unlocked))
@@ -48,6 +55,12 @@ const hostOf = (server) => new URL(server).host
 const whyLocked = (a) => (a.error ? `${a.username} on ${hostOf(a.server)}: ${explain(a.error)}` : null)
 
 function welcome() {
+  if (native) {
+    return main.replaceChildren(
+      header(),
+      el('section', { class: 'center' }, el('p', {}, 'Sign in to the Plaintext app on this Mac first. Safari fills from the same vaults.')),
+    )
+  }
   main.replaceChildren(
     header(),
     el(
@@ -63,6 +76,7 @@ function welcome() {
 function locked(accounts) {
   // Nothing from the unlocked popup (a drop's result, "Up to date.") stays under the password field.
   say('')
+  if (native) return nativeLocked(accounts)
   const pw = el('input', { type: 'password', id: 'pw', autocomplete: 'current-password', required: true })
   const go = el('button', { class: 'primary', type: 'submit' }, icon('lock'), 'Unlock')
   const err = el('p', { class: 'error', role: 'alert' })
@@ -78,6 +92,29 @@ function locked(accounts) {
   )
   main.replaceChildren(header(iconButton('settings', 'Settings', openSettings)), form)
   pw.focus()
+}
+
+/** Safari: the app's Touch ID (or Mac password) unlock opens every account it keeps a session for. */
+function nativeLocked(accounts) {
+  const err = el('p', { class: 'error', role: 'alert' })
+  const go = el('button', { class: 'primary', type: 'button' }, icon('lock'), nativeUnlock)
+  go.onclick = async () => {
+    go.disabled = true
+    err.textContent = ''
+    try {
+      await ask('unlock')
+      landing()
+    } catch (x) {
+      err.textContent = explain(x)
+    } finally {
+      go.disabled = false
+    }
+  }
+  main.replaceChildren(
+    header(),
+    el('div', { class: 'center' }, el('p', {}, 'Unlock Plaintext to fill from your vaults.'), ...accounts.map(whyLocked).filter(Boolean).map((t) => el('p', { class: 'muted small-text' }, t)), err, go),
+  )
+  go.focus()
 }
 
 /** Accounts waiting for their security key, one at a time. */
@@ -131,7 +168,7 @@ async function home(problems = []) {
   main.replaceChildren(
     header(
       iconButton('wand-sparkles', 'Generate a password', () => generator()),
-      iconButton('refresh-cw', 'Sync now', async () => {
+      native ? null : iconButton('refresh-cw', 'Sync now', async () => {
         say('Syncing…')
         try {
           const p = await ask('sync')
@@ -142,7 +179,7 @@ async function home(problems = []) {
           say(explain(x), 'error')
         }
       }),
-      iconButton('settings', 'Settings', openSettings),
+      native ? null : iconButton('settings', 'Settings', openSettings),
       iconButton('lock', 'Lock', async () => {
         await ask('lock')
         start()
@@ -154,7 +191,7 @@ async function home(problems = []) {
   )
   showProblems(note, problems)
   offerSave(note)
-  lockedAccounts(note)
+  if (!native) lockedAccounts(note)
   search.addEventListener('input', () => {
     query = search.value
     render(list)
@@ -446,7 +483,7 @@ async function render(list) {
 }
 
 function row(r, data) {
-  const secondary = [r.username, data.several ? r.account : null].filter(Boolean).join(' · ') || r.vault_name
+  const secondary = [r.username, data.several ? r.account_name || r.account : null].filter(Boolean).join(' · ') || r.vault_name
   const actions = el('div', { class: 'row-actions' })
   if (r.here && r.has_password) actions.append(el('button', { class: 'primary small', type: 'button', onclick: (e) => (e.stopPropagation(), fillItem(r)) }, 'Fill'))
   if (r.username) actions.append(iconButton('user', `Copy username for ${r.title}`, (e) => (e.stopPropagation(), copy(r.username, say))))

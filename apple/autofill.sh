@@ -1,0 +1,101 @@
+#!/bin/sh
+# AutoFill and passkeys on a simulator: starts a local server with alice and a
+# login for a local sign-in page, then runs AutoFillTests, which signs alice in,
+# turns on AutoFill and fills the page in Safari. With PASSKEY=1 it registers
+# a passkey on a local WebAuthn page instead and signs in with it.
+#   apple/autofill.sh <simulator name> <output dir>
+# Needs apple/build-rust.sh first. Uses ports 7984 and 7985 and a temporary folder.
+set -eu
+cd "$(dirname "$0")/.."
+sim=$1 out=$2
+tmp=$(mktemp -d)
+cargo build -q -p plaintext-server -p plaintext-cli
+PLAINTEXT_ADDR=127.0.0.1:7984 PLAINTEXT_DB="$tmp/db" PLAINTEXT_SETUP_CODE=setup target/debug/plaintext-server >"$tmp/server.log" 2>&1 &
+server=$!
+# The page: a login form that says whether it got alice's password.
+cat >"$tmp/index.html" <<'HTML'
+<!doctype html><meta name="viewport" content="width=device-width"><title>Local site</title>
+<form onsubmit="event.preventDefault(); out.textContent = 'Signed in as ' + u.value + ' with ' + (p.value === 'correct-horse-42' ? 'the right password' : 'a wrong password')">
+<p><label>Email <input id=u name=username autocomplete=username></label></p>
+<p><label>Password <input id=p name=password type=password autocomplete=current-password></label></p>
+<p><button>Sign in</button></p></form><p id=out></p>
+HTML
+# And a WebAuthn page: registers a passkey for this host, then signs in with it and
+# checks the signature itself (WebCrypto), against the key from registration.
+cat >"$tmp/passkey.html" <<'HTML'
+<!doctype html><meta name="viewport" content="width=device-width"><title>Passkey site</title>
+<p><input id=u value="alice@example.com"></p><p><button id=reg>Register</button> <button id=auth>Sign in</button></p><p id=out></p>
+<script>
+const enc = (b) => btoa(String.fromCharCode(...new Uint8Array(b)))
+const dec = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0))
+const say = (t) => (out.textContent = t)
+// DER ECDSA signature to the raw r || s WebCrypto wants.
+function raw(der) {
+  const int = (i) => { const n = der[i + 1], v = der.slice(i + 2, i + 2 + n); return [new Uint8Array(32).map((_, k) => v[v.length - 32 + k] ?? 0), i + 2 + n] }
+  const [r, next] = int(2), [s] = int(next)
+  return new Uint8Array([...r, ...s])
+}
+reg.onclick = async () => {
+  try {
+    const c = await navigator.credentials.create({ publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)), rp: { name: 'Passkey site', id: location.hostname },
+      user: { id: new TextEncoder().encode(u.value), name: u.value, displayName: u.value }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
+      authenticatorSelection: { residentKey: 'required', userVerification: 'required' } } })
+    localStorage.pk = enc(c.response.getPublicKey())
+    say('Registered a passkey')
+  } catch (e) { say('Error: ' + e.message) }
+}
+auth.onclick = async () => {
+  try {
+    const challenge = crypto.getRandomValues(new Uint8Array(32))
+    const a = await navigator.credentials.get({ publicKey: { challenge, rpId: location.hostname, userVerification: 'required' } })
+    const cd = new Uint8Array(a.response.clientDataJSON)
+    const sent = JSON.parse(new TextDecoder().decode(cd)).challenge
+    const key = await crypto.subtle.importKey('spki', dec(localStorage.pk), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify'])
+    const data = new Uint8Array([...new Uint8Array(a.response.authenticatorData), ...new Uint8Array(await crypto.subtle.digest('SHA-256', cd))])
+    const ok = await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key, raw(new Uint8Array(a.response.signature)), data)
+    const same = sent === enc(challenge).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+    say(ok && same ? 'Signed in with a passkey: signature verified' : 'Signature did not verify')
+  } catch (e) { say('Error: ' + e.message) }
+}
+</script>
+HTML
+(cd "$tmp" && exec python3 -m http.server 7985 --bind 127.0.0.1 >/dev/null 2>&1) &
+site=$!
+trap 'kill $server $site ${matcher:-} 2>/dev/null; rm -rf "$tmp"' EXIT
+sleep 1
+url=http://127.0.0.1:7984
+pw="alice's long password"
+cat >"$tmp/pt.exp" <<'EXP'
+set timeout 60
+spawn -noecho {*}$argv
+expect {
+  "Password for" { send "$env(PT_PW)\r"; exp_continue }
+  "New password:" { send "$env(PT_PW)\r"; exp_continue }
+  "Again:" { send "$env(PT_PW)\r"; exp_continue }
+  "Password: " { send "correct-horse-42\r"; exp_continue }
+  eof
+}
+lassign [wait] pid spawnid os code
+exit $code
+EXP
+pt() { PT_PW=$pw PLAINTEXT_HOME="$tmp/alice" PLAINTEXT_KEYCHAIN=file expect "$tmp/pt.exp" target/debug/plaintext "$@"; }
+sk=$(pt signup --server $url --username alice --invite setup | grep -o 'A1-[A-Z0-9-]*' | sed -n 1p)
+pt add "Local site" --username alice@example.com --password --url http://localhost:7985 >/dev/null
+
+# Enrolled Face ID that matches whenever something asks.
+xcrun simctl spawn "$sim" notifyutil -s com.apple.BiometricKit.enrollmentChanged 1
+xcrun simctl spawn "$sim" notifyutil -p com.apple.BiometricKit.enrollmentChanged
+(while :; do
+  xcrun simctl spawn "$sim" notifyutil -p com.apple.BiometricKit_Sim.pearl.match >/dev/null 2>&1
+  sleep 1
+done) &
+matcher=$!
+xcrun simctl uninstall "$sim" com.borodutch.plaintext 2>/dev/null || true
+tests=-only-testing:PlaintextUITests/AutoFillTests/testFillsALoginInSafari
+[ "${PASSKEY:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testPasskeyInSafari
+TEST_RUNNER_PT_SERVER=$url TEST_RUNNER_PT_SECRET_KEY=$sk TEST_RUNNER_PT_PASSWORD=$pw TEST_RUNNER_PT_SITE=http://localhost:7985/ \
+  xcodebuild -quiet -project apple/Plaintext.xcodeproj -scheme Journey -destination "platform=iOS Simulator,name=$sim" \
+  -derivedDataPath "${DERIVED_DATA:-apple/build}" -resultBundlePath "$tmp/result.xcresult" $tests test || status=$?
+mkdir -p "$out"
+xcrun xcresulttool export attachments --path "$tmp/result.xcresult" --output-path "$out" >/dev/null || true
+[ -z "${status:-}" ] || { cp -R "$tmp/result.xcresult" "$out/"; tail -20 "$tmp/server.log"; exit "$status"; }

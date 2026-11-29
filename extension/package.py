@@ -7,6 +7,11 @@
 Writes extension/dist/{chrome,firefox}/ (load either unpacked) and
 plaintext-chrome-<v>.zip / plaintext-firefox-<v>.xpi (unsigned).
 With N the manifest version is 0.1.0.N, so each test build has its own.
+
+    python3 extension/package.py safari OUT   # the Safari extension's files, into OUT
+
+The Safari extension is built into the Mac app by Xcode (apple/), which runs the
+last form. It needs no WebAssembly: safari.js asks the app, which holds the vaults.
 """
 import json
 import pathlib
@@ -17,6 +22,29 @@ import zipfile
 here = pathlib.Path(__file__).resolve().parent
 dist = here / "dist"
 build = sys.argv[1] if len(sys.argv) > 1 else None
+SAFARI = ["safari.js", "content.js", "popup.html", "popup.js", "popup.css", "lib", "icons"]
+
+
+def safari(m):
+    m = json.loads(json.dumps(m))
+    for k in ("minimum_chrome_version", "version_name", "options_ui"):
+        m.pop(k, None)
+    m["background"] = {"scripts": ["safari.js"], "type": "module", "persistent": False}
+    # activeTab: Safari grants hosts per site, so opening the popup grants this tab.
+    m["permissions"] = [p for p in m["permissions"] if p not in ("offscreen", "unlimitedStorage")] + ["nativeMessaging", "activeTab"]
+    # No network and no WebAssembly: everything goes through the app.
+    m["content_security_policy"]["extension_pages"] = "default-src 'self'; script-src 'self'; connect-src 'none'; img-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    return m
+
+
+if build == "safari":
+    out = pathlib.Path(sys.argv[2])  # the appex's Resources: other files there stay
+    for f in SAFARI:
+        src, dst = here / f, out / f
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(src, dst, dirs_exist_ok=True) if src.is_dir() else shutil.copy2(src, dst)
+    (out / "manifest.json").write_text(json.dumps(safari(json.loads((here / "manifest.json").read_text())), indent=2) + "\n")
+    sys.exit(0)
 FILES = ["manifest.json", "background.js", "content.js", "popup.html", "popup.js", "popup.css", "setup.html", "setup.js",
          "setup.css", "offscreen.html", "offscreen.js", "lib", "icons", "pkg/plaintext_wasm.js", "pkg/plaintext_wasm_bg.wasm"]
 

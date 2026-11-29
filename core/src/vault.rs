@@ -571,12 +571,55 @@ impl Vault {
                     _ => true,
                 };
             if self.dirty.contains(id) {
-                // The same content as here: our own push, whose answer was lost.
-                if changed_remotely
-                    && let Some(e) = received.remove(id)
-                    && self.entries.get(id).is_none_or(|l| content_hash(&l.item) != content_hash(&e.item))
-                {
-                    conflicts.push((*id, e.item));
+                // Also with the content unchanged there: a new item has no base to tell,
+                // and an extension may have pushed it from this device's copies.
+                if let Some(e) = received.remove(id) {
+                    let mut keep = changed_remotely;
+                    if let Some(l) = self.entries.get_mut(id) {
+                        let mut moved = false;
+                        let mine = content_hash(&l.item);
+                        let mut theirs = e.item.clone();
+                        // A passkey the server has and the edit here lacks, when the server's
+                        // copy isn't the one the edit started from: an extension saved it, and
+                        // the site holds its public key, so the edit takes it. A passkey deleted
+                        // here while the server changed something else comes back the same way
+                        // (only the base's hash is kept): better than losing a key.
+                        if changed_remotely || !self.base.contains_key(id) {
+                            let (new, rest) = theirs.passkeys.into_iter().partition(|p| !l.item.passkeys.iter().any(|q| q.credential_id == p.credential_id));
+                            theirs.passkeys = rest;
+                            moved = !new.is_empty();
+                            l.item.passkeys.extend(new);
+                        }
+                        // A passkey's sign count only goes up, so the edit here takes the
+                        // server's higher one: a site refuses a count it has seen.
+                        for p in &mut theirs.passkeys {
+                            if let Some(q) = l.item.passkeys.iter_mut().find(|q| q.credential_id == p.credential_id) {
+                                (q.counter, p.counter) = (q.counter.max(p.counter), q.counter);
+                            }
+                        }
+                        // Sign counts aside, the same as here (our own push, whose answer
+                        // was lost, or an extension's on this device's copies) or as before
+                        // the edit: nothing worth a conflict copy.
+                        let theirs = content_hash(&theirs);
+                        keep &= theirs != mine && self.base_content.get(id) != Some(&theirs);
+                        // Unless a key just moved into an item hidden here (trashed or
+                        // archived) from the server's live copy: that copy stays, live and
+                        // holding it, or the key would sit only where it's never offered.
+                        keep |= moved && l.item.archived && !e.item.archived;
+                    }
+                    if keep {
+                        // The kept item holds these passkeys now: one key in two items
+                        // would show twice, and an imported one's counts would drift apart.
+                        // Unless only the copy is live: a key in Archive or Recently Deleted
+                        // alone is never offered (and in Recently Deleted goes for good after
+                        // 30 days). Then both hold it, and it shows twice if the kept one is
+                        // brought back.
+                        let mut copy = e.item;
+                        if let Some(l) = self.entries.get(id).filter(|l| copy.archived || !l.item.archived) {
+                            copy.passkeys.retain(|p| !l.item.passkeys.iter().any(|q| q.credential_id == p.credential_id));
+                        }
+                        conflicts.push((*id, copy));
+                    }
                 }
                 continue;
             }

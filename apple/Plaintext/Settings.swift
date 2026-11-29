@@ -11,6 +11,8 @@ struct SettingsView: View {
     @AppStorage(Prefs.linkPage) private var linkPage = defaultLinkPage()
     @AppStorage(Prefs.sortRecent) private var sortRecent = false
     @State private var adding = false
+    @State private var autoFillOn: Bool?
+    @Environment(\.scenePhase) private var phase
     @State private var importing = false
     @State private var exporting = false
     /// Each server's version (`/v1/info`), by address.
@@ -44,6 +46,7 @@ struct SettingsView: View {
                     Text("After 1 hour").tag(60)
                     Text("After 8 hours").tag(480)
                 }
+                .onChange(of: autoLock) { _, _ in Prefs.shareWithExtensions() }
                 if Biometrics.available {
                     Toggle("Unlock with \(Biometrics.name ?? "device password")", isOn: $biometrics)
                         .onChange(of: biometrics) { _, _ in model.biometricsChanged() }
@@ -53,6 +56,7 @@ struct SettingsView: View {
                     Text("After 90 seconds").tag(90)
                     Text("After 5 minutes").tag(300)
                 }
+                .onChange(of: clipboard) { _, _ in Prefs.shareWithExtensions() }
                 Toggle("Hide while sharing the screen", isOn: $hideOnShare)
                 Button("Lock now") { model.lock() }
             } header: {
@@ -60,6 +64,25 @@ struct SettingsView: View {
             } footer: {
                 Text("Plaintext also locks when this device locks.")
             }
+            Section {
+                if autoFillOn == true {
+                    LabeledContent("AutoFill", value: "On")
+                } else {
+                    Button {
+                        Task {
+                            await AutoFillStore.turnOn()
+                            autoFillOn = await AutoFillStore.isOn()
+                            model.reload()
+                        }
+                    } label: { Label("Use Plaintext for AutoFill", systemImage: "key.viewfinder") }
+                }
+            } header: {
+                Text("AutoFill")
+            } footer: {
+                Text("Fill passwords and passkeys in Safari and other apps after \(Biometrics.name ?? "your passcode"). It needs “Unlock with \(Biometrics.name ?? "device password")” on.")
+            }
+            // Turned on in the system's settings meanwhile.
+            .task(id: phase) { autoFillOn = await AutoFillStore.isOn() }
             Section("Items") {
                 Toggle("Sort by recently changed", isOn: $sortRecent).onChange(of: sortRecent) { _, _ in model.reload() }
                 Button { importing = true } label: { Label("Import from 1Password, Bitwarden or CSV", systemImage: "square.and.arrow.down") }

@@ -47,10 +47,20 @@ archive() {
   x archive -project apple/Plaintext.xcodeproj -scheme Plaintext -configuration Release \
     -destination "generic/platform=$1" -archivePath "$out/$2.xcarchive" \
     CODE_SIGNING_ALLOWED=NO DEVELOPMENT_TEAM=$team CURRENT_PROJECT_VERSION="$build"
+  app=$out/$2.xcarchive/Products/Applications/Plaintext.app
+  plugins=$app/PlugIns
+  [ "$1" = iOS ] || plugins=$app/Contents/PlugIns
+  # The extensions first (inside out), each with its own identity and entitlements.
+  sign "$plugins/PlaintextAutoFill.appex" "$2-autofill" "$([ "$1" = iOS ] && echo AutoFill-iOS || echo AutoFill).entitlements" "$4" .autofill "${5:-}"
+  [ ! -d "$plugins/PlaintextSafari.appex" ] || sign "$plugins/PlaintextSafari.appex" "$2-safari" Safari.entitlements "$4" .safari "${5:-}"
+  sign "$app" "$2" "$3" "$4" "" "${5:-}"
+}
+# sign <bundle> <name> <entitlements> <application-identifier key> <bundle id suffix> [codesign options]
+sign() {
   sed "s/\$(AppIdentifierPrefix)/$team./" "apple/$3" >"$out/$2.entitlements"
-  /usr/libexec/PlistBuddy -c "Add :$4 string $team.com.borodutch.plaintext" \
+  /usr/libexec/PlistBuddy -c "Add :$4 string $team.com.borodutch.plaintext$5" \
     -c "Add :com.apple.developer.team-identifier string $team" "$out/$2.entitlements" >/dev/null
-  codesign -f -s - ${5:-} --entitlements "$out/$2.entitlements" "$out/$2.xcarchive/Products/Applications/Plaintext.app"
+  codesign -f -s - ${6:-} --entitlements "$out/$2.entitlements" "$1"
 }
 # export_archive <name> <method>: `debugging` exports to $out/<name>, any other method uploads.
 export_archive() {

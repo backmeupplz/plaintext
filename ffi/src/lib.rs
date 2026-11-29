@@ -655,7 +655,55 @@ const DEVICE: &str = "plaintext:device:";
 const VERIFY: &str = "plaintext:verify:";
 const INVITE: &str = "plaintext:invite:";
 
-/// The "add a device" QR: server, username and Secret Key.
+/// What the system's AutoFill keeps so it can offer a login or passkey before
+/// Plaintext opens: names only, never a password or key.
+#[derive(uniffi::Record, Clone, Debug, PartialEq)]
+pub struct AutofillIdentity {
+    pub account_id: String,
+    pub vault_id: String,
+    pub item_id: String,
+    /// The site: a login's host, or a passkey's relying party.
+    pub host: String,
+    pub user: String,
+    /// A passkey's credential id and user handle; empty for a login.
+    pub credential_id: Vec<u8>,
+    pub user_handle: Vec<u8>,
+}
+
+#[derive(uniffi::Record, Clone, Debug, PartialEq)]
+pub struct PasskeyInfo {
+    pub account_id: String,
+    pub vault_id: String,
+    pub item_id: String,
+    pub title: String,
+    pub rp_id: String,
+    pub user_name: String,
+    pub credential_id: Vec<u8>,
+    pub user_handle: Vec<u8>,
+}
+
+/// A passkey sign-in, as the system hands it to the site.
+#[derive(uniffi::Record)]
+pub struct PasskeyAssertion {
+    pub authenticator_data: Vec<u8>,
+    pub signature: Vec<u8>,
+    pub user_handle: Vec<u8>,
+}
+
+/// A new passkey, as the system hands it to the site.
+#[derive(uniffi::Record)]
+pub struct PasskeyRegistration {
+    pub credential_id: Vec<u8>,
+    pub attestation_object: Vec<u8>,
+}
+
+/// What a browser extension fills into a page.
+#[derive(uniffi::Record)]
+pub struct LoginFill {
+    pub username: String,
+    pub password: String,
+}
+
 #[uniffi::export]
 pub fn device_code(server: String, username: String, secret_key: String) -> String {
     format!("{DEVICE}{username}:{secret_key}:{server}")
@@ -1005,6 +1053,9 @@ struct Row {
 struct Acct {
     id: String,
     server: String,
+    /// False for an account an extension opened (`open_local`): it never writes
+    /// over the app's copies, which may be newer by now.
+    saves: bool,
     session: Mutex<S>,
     info: RwLock<AccountInfo>,
 }
@@ -1323,7 +1374,7 @@ impl PlaintextApp {
     }
 
     /// Pull, verify, merge and push every vault of one account.
-    /// Then finishes the moves a lock cut short (`finish_moves`).
+    /// Then finishes the moves a lock cut short (`finish_moves`, the app only).
     pub fn sync(&self, account: String) -> Res<()> {
         self.with(&account, |s| Ok(s.sync()?))?;
         self.finish_moves(&account);
@@ -1482,9 +1533,11 @@ impl PlaintextApp {
             let cur = get_item(s, &vid, &iid)?;
             let old = cur.history.get(index as usize).cloned().ok_or_else(|| not_found("that version"))?;
             let mut old: Item = serde_json::from_value(old).map_err(|_| PlaintextError::Invalid { message: "that version is unreadable".into() })?;
-            // Attachments aren't versioned: keep today's. Nor is Recently Deleted:
-            // an old version from while it was there mustn't send it back.
+            // Attachments and passkeys aren't versioned: keep today's (a site may
+            // hold only the newest passkey). Nor is Recently Deleted: an old
+            // version from while it was there mustn't send it back.
             old.files = cur.files.clone();
+            old.passkeys = cur.passkeys.clone();
             let archived = old.was_archived();
             (old.trashed, old.trashed_archived, old.archived) = (0, false, archived);
             if cur.is_trashed() {
@@ -2062,6 +2115,227 @@ fn summary(r: &Row) -> ItemSummary {
     }
 }
 
+/// AutoFill, passkeys and the Safari extension. The extensions open accounts
+/// with `open_local` from the folder they share with the app.
+#[uniffi::export]
+impl PlaintextApp {
+    /// Open an account from this device's copies, without the network, and never
+    /// write them: for the AutoFill and Safari extensions, which share the app's
+    /// folder and may hold an older copy than the app has saved since. The
+    /// extension then calls `sync` in the background, in memory, so what another
+    /// extension run saved (a passkey, a sign count) shows up too, and a
+    /// `SignedOut` there means it forgets the account. What an extension changes
+    /// must reach the server (the app pulls it from there).
+    ///
+    /// That sync also sends the app's unsent changes, which the app sends again on
+    /// its next sync: the server keeps one more, identical version of those items.
+    pub fn open_local(&self, server: String, unlock: UnlockData) -> Res<AccountInfo> {
+        let server = normalize_server(&server)?;
+        let account = account_of(&unlock)?;
+        let dir = self.dir_for(&account);
+        let s = Session::offline(Http::new(&server), unlock.token, account, &dir)?;
+        self.start_with(s, server, false)
+    }
+
+    /// Every login with a password and every passkey, for the system's
+    /// AutoFill suggestions. Archived items are left out.
+    pub fn autofill_identities(&self) -> Vec<AutofillIdentity> {
+        let rows = self.rows.read().expect("lock");
+        let mut out = Vec::new();
+        for r in rows.iter().filter(|r| !r.item.archived) {
+            let id = |host: String, user: &str, cred: &[u8], handle: &[u8]| AutofillIdentity {
+                account_id: r.account.clone(),
+                vault_id: r.vault.to_string(),
+                item_id: r.id.to_string(),
+                host,
+                user: user.to_string(),
+                credential_id: cred.to_vec(),
+                user_handle: handle.to_vec(),
+            };
+            if !r.item.password.is_empty() {
+                let mut hosts: Vec<String> = r.item.urls.iter().filter_map(|u| core::site::host(u)).collect();
+                hosts.sort();
+                hosts.dedup();
+                out.extend(hosts.into_iter().map(|h| id(h, &r.item.username, &[], &[])));
+            }
+            out.extend(r.item.passkeys.iter().map(|p| id(p.rp_id.clone(), &p.user_name, &p.credential_id.0, &p.user_handle.0)));
+        }
+        out
+    }
+
+    /// Logins saved for `page` (a URL, or a bare domain as AutoFill names it),
+    /// favorites first.
+    pub fn logins_for(&self, page: String) -> Vec<ItemSummary> {
+        let page = if page.contains("://") { page } else { format!("https://{page}") };
+        let rows = self.rows.read().expect("lock");
+        let mut out: Vec<ItemSummary> = rows.iter().filter(|r| !r.item.archived && r.item.matches_page(&page)).map(summary).collect();
+        out.sort_by_key(|i| (!i.favorite, i.title.to_lowercase()));
+        out
+    }
+
+    /// The username and password to fill into `page`, only when the item is
+    /// saved for that site (the browser extension's rule).
+    pub fn fill_login(&self, account: String, vault: String, id: String, page: String) -> Res<LoginFill> {
+        let rows = self.rows.read().expect("lock");
+        let r = rows.iter().find(|r| r.account == account && r.vault.to_string() == vault && r.id.to_string() == id && !r.item.archived).ok_or_else(|| not_found("that item"))?;
+        if !r.item.matches_page(&page) {
+            return Err(PlaintextError::Invalid { message: format!("{} isn't saved for this site", r.item.title) });
+        }
+        Ok(LoginFill { username: r.item.username.clone(), password: r.item.password.clone() })
+    }
+
+    /// Passkeys for the relying party `rp_id`.
+    pub fn passkeys_for(&self, rp_id: String) -> Vec<PasskeyInfo> {
+        let rows = self.rows.read().expect("lock");
+        rows.iter()
+            .filter(|r| !r.item.archived)
+            .flat_map(|r| r.item.passkeys.iter().filter(|p| p.rp_id == rp_id).map(move |p| (r, p)))
+            .map(|(r, p)| PasskeyInfo {
+                account_id: r.account.clone(),
+                vault_id: r.vault.to_string(),
+                item_id: r.id.to_string(),
+                title: r.item.title.clone(),
+                rp_id: p.rp_id.clone(),
+                user_name: p.user_name.clone(),
+                credential_id: p.credential_id.0.clone(),
+                user_handle: p.user_handle.0.clone(),
+            })
+            .collect()
+    }
+
+    /// Sign in to `rp_id` with a passkey: the request's clientDataJSON hashes to
+    /// `client_data_hash`. Plaintext's own passkeys keep no sign count and sign
+    /// from the copies lists use, so a sync in progress doesn't hold them up.
+    /// One that keeps a count (some imported ones) counts on from the server's,
+    /// pulled just now (an extension's copies may be behind what an earlier run
+    /// pushed; an unsent edit there takes the higher count), and is saved with it; the sign-in fails if either
+    /// can't reach the server, since the site may refuse a repeated count. In a
+    /// vault we may only view, the count can't be saved, so it signs anyway.
+    pub fn passkey_assert(&self, account: String, vault: String, item: String, rp_id: String, credential_id: Vec<u8>, client_data_hash: Vec<u8>) -> Res<PasskeyAssertion> {
+        let (vid, iid) = (hex_id(&vault)?, hex_id(&item)?);
+        let find = |it: &Item| it.passkeys.iter().position(|p| p.credential_id.0 == credential_id && p.rp_id == rp_id).ok_or_else(|| not_found("that passkey"));
+        let sign = |it: &mut Item| {
+            let i = find(it)?;
+            let (ad, sig) = core::passkey::assert(&mut it.passkeys[i], &client_data_hash).map_err(|_| PlaintextError::Invalid { message: "this passkey's key can't be read".into() })?;
+            Ok::<_, PlaintextError>(PasskeyAssertion { authenticator_data: ad, signature: sig, user_handle: it.passkeys[i].user_handle.0.clone() })
+        };
+        let mut it = {
+            let rows = self.rows.read().expect("lock");
+            rows.iter().find(|r| r.account == account && r.vault == vid && r.id == iid).map(|r| r.item.clone()).ok_or_else(|| not_found("that item"))?
+        };
+        if it.passkeys[find(&it)?].counter == 0 {
+            return sign(&mut it);
+        }
+        self.with(&account, |s| {
+            s.pull(&vid)?;
+            let mut it = get_item(s, &vid, &iid)?;
+            let out = sign(&mut it)?;
+            if writable(s, &vid).is_ok() {
+                s.put_item(&vid, iid, it)?;
+            }
+            Ok(out)
+        })
+    }
+
+    /// Make a passkey for `rp_id` and save it: into the item that already holds
+    /// one for this user (next to it, since the site may never take the new one),
+    /// else into the site's login with this
+    /// username, else into a new login in `account`'s default vault. With no
+    /// `account`: the one holding such an item (a passkey first, in any account,
+    /// then a login), else the first unlocked one, picked from the copies lists
+    /// use, so another account's sync doesn't hold it up. It must reach the
+    /// server, or nothing is saved.
+    pub fn passkey_register(&self, account: Option<String>, rp_id: String, rp_name: String, user_name: String, user_handle: Vec<u8>) -> Res<PasskeyRegistration> {
+        let account = match account {
+            Some(a) => a,
+            None => {
+                // Locks in the file's order: accounts, then rows.
+                let first = self.accounts.read().expect("lock").first().map(|a| a.id.clone());
+                let page = format!("https://{rp_id}");
+                let editable: std::collections::HashSet<(String, String)> = self.vaults.read().expect("lock").iter().filter(|v| matches!(v.role, Some(Role::Writer | Role::Owner))).map(|v| (v.account_id.clone(), v.id.clone())).collect();
+                let rows = self.rows.read().expect("lock");
+                let mine: Vec<&Row> = rows.iter().filter(|r| !r.item.archived && editable.contains(&(r.account.clone(), r.vault.to_string()))).collect();
+                let held = mine.iter().find(|r| r.item.passkeys.iter().any(|q| q.rp_id == rp_id && q.user_handle.0 == user_handle));
+                let home = held.or_else(|| mine.iter().find(|r| r.item.matches_page(&page) && r.item.username == user_name)).map(|r| r.account.clone());
+                home.or(first).ok_or(PlaintextError::Locked)?
+            }
+        };
+        let mut p = core::passkey::new(&rp_id, &user_handle, &user_name, now_ms());
+        if !rp_name.is_empty() {
+            p.extra.insert("rp_name".into(), rp_name.clone().into());
+        }
+        let attestation_object = core::passkey::attestation(&p).map_err(|_| PlaintextError::Invalid { message: "couldn't make a passkey".into() })?;
+        let page = format!("https://{rp_id}");
+        self.with(&account, |s| {
+            // Choose and edit from the server's latest copies, as `passkey_assert`
+            // does: an extension's may be behind (its last sync failed), and the
+            // stale copy plus the passkey would win the merge over a newer edit.
+            let ids: Vec<Hex> = s.vaults.keys().filter(|v| writable(s, v).is_ok()).copied().collect();
+            let mut pulled = Vec::new();
+            for vid in ids {
+                match s.pull(&vid) {
+                    // A vault that doesn't check out (left, revoked, tampered) doesn't stop
+                    // the save, as in sync, and isn't saved into: its copy is stale.
+                    // Network and session errors still stop it.
+                    Err(ClientError::Core(_) | ClientError::Server(403 | 404, _) | ClientError::NotFound(_) | ClientError::Refused(_)) => {}
+                    r => {
+                        r?;
+                        pulled.push(vid);
+                    }
+                }
+            }
+            let candidates: Vec<(Hex, Hex, &Item)> = s
+                .vaults
+                .iter()
+                .filter(|(vid, _)| pulled.contains(vid) && writable(s, vid).is_ok())
+                .flat_map(|(vid, v)| v.items().map(move |(iid, it)| (*vid, *iid, it)))
+                .filter(|(_, _, it)| !it.archived)
+                .collect();
+            let same = |q: &core::item::Passkey| q.rp_id == rp_id && q.user_handle.0 == user_handle;
+            let found = candidates
+                .iter()
+                .find(|(_, _, it)| it.passkeys.iter().any(same))
+                .or_else(|| candidates.iter().find(|(_, _, it)| it.matches_page(&page) && it.username == user_name))
+                .map(|(v, i, it)| (*v, *i, (*it).clone()));
+            match found {
+                Some((vid, iid, old)) => {
+                    // ponytail: the older passkey stays until it's deleted in the app;
+                    // dropping it needs the site's excludedCredentials (iOS 18, macOS 15).
+                    // Added without a new version, like a sign count: the app's sync then
+                    // merges it into an edit it hasn't sent, with no conflict copy.
+                    let mut it = old;
+                    it.passkeys.push(p.clone());
+                    let before = s.vaults.get(&vid).map(|v| v.snapshot(&s.account));
+                    s.put_item(&vid, iid, it).map_err(|e| {
+                        // Not sent: the vault goes back as it was (nothing queued), so trying
+                        // again doesn't add a second passkey the site never got. A push that
+                        // arrived unanswered only leaves that passkey in the item, no conflict
+                        // copy. Not after a refusal, which already undid it.
+                        // ponytail: the snapshot also drops what this put's pull verified (the
+                        // rollback guard included), unlike `change_async`'s undo. Only AutoFill
+                        // calls this, on an `open_local` session that never saves, so it lasts
+                        // until that process ends; an `undelete`-style undo for a queued put (no
+                        // such `Vault` method yet) would undo just the item if the app ever calls it.
+                        if s.vaults.get(&vid).and_then(|v| v.get(&iid)).is_some_and(|x| x.passkeys.iter().any(|q| q.credential_id == p.credential_id))
+                            && let Some(Ok(v)) = before.map(|b| core::Vault::restore(&s.account, vid, &b))
+                        {
+                            s.vaults.insert(vid, v);
+                        }
+                        e.into()
+                    })
+                }
+                None => {
+                    let vid = s.default_vault()?;
+                    let title = if rp_name.is_empty() { rp_id.clone() } else { rp_name.clone() };
+                    let it = Item { kind: "login".into(), title, username: user_name.clone(), urls: vec![page.clone()], passkeys: vec![p.clone()], created: now_ms(), updated: now_ms(), ..Item::default() };
+                    put_new(s, &vid, core::new_item_id(), it)
+                }
+            }
+        })?;
+        Ok(PasskeyRegistration { credential_id: p.credential_id.0, attestation_object })
+    }
+}
+
 impl PlaintextApp {
     fn logged_in(&self, mut s: S, server: String) -> Res<LoginResult> {
         let loaded = s.load_local(&self.dir_for(&s.account));
@@ -2099,7 +2373,9 @@ impl PlaintextApp {
     /// at the next unlock or sync.
     fn finish_moves(&self, id: &str) {
         let all = self.accounts.read().expect("lock").clone();
-        for a in &all {
+        // Only the app finishes moves: an extension's session (`open_local`) can't
+        // keep a delete it failed to push, and never writes the app's folder.
+        for a in all.iter().filter(|a| a.saves) {
             // Most accounts have no records: no waiting on their session for nothing.
             let Ok(entries) = std::fs::read_dir(self.dir.join("vaults").join(&a.id[..16]).join("moves")) else { continue };
             for f in entries.flatten() {
@@ -2168,9 +2444,13 @@ impl PlaintextApp {
     }
 
     fn start(&self, s: S, server: String) -> Res<AccountInfo> {
+        self.start_with(s, server, true)
+    }
+
+    fn start_with(&self, s: S, server: String, saves: bool) -> Res<AccountInfo> {
         let id = hex::encode(s.account.id);
         let info = AccountInfo { id: id.clone(), server: server.clone(), username: s.username().into(), admin: s.admin, fingerprint: s.me().fingerprint(), pending: false, problems: vec![], problem_vaults: vec![], problem_unsent: vec![] };
-        let a = Arc::new(Acct { id: id.clone(), server, info: RwLock::new(info), session: Mutex::new(s) });
+        let a = Arc::new(Acct { id: id.clone(), server, saves, info: RwLock::new(info), session: Mutex::new(s) });
         {
             let mut accounts = self.accounts.write().expect("lock");
             accounts.retain(|x| x.id != id);
@@ -2195,7 +2475,7 @@ impl PlaintextApp {
         if !self.accounts.read().expect("lock").iter().any(|x| Arc::ptr_eq(x, a)) {
             return Err(PlaintextError::Locked);
         }
-        let saved = s.save_local(&self.dir_for(&s.account));
+        let saved = if a.saves { s.save_local(&self.dir_for(&s.account)) } else { Ok(()) };
         let me = s.username().to_string();
         {
             let mut info = a.info.write().expect("lock");

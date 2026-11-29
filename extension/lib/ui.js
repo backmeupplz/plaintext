@@ -58,12 +58,12 @@ export function monogram(title) {
 }
 
 const CLEAR_S = 90
-/** Copy, and have the background clear the clipboard after 90 seconds. */
+/** Copy, and have the background clear the clipboard (after 90 seconds, or Safari's app's time). */
 export async function copy(text, say) {
   try {
     await navigator.clipboard.writeText(text)
-    await ask('copied')
-    say(`Copied. Clears in ${CLEAR_S} s.`)
+    const s = await ask('copied')
+    say(`Copied. Clears in ${typeof s === 'number' ? s : CLEAR_S} s.`)
     return true
   } catch {
     say("Couldn't copy. Select the text and copy it yourself.")

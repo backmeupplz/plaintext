@@ -1,0 +1,81 @@
+import Foundation
+import LocalAuthentication
+
+/// What the app shares with its AutoFill and Safari extensions: the app group's
+/// folder (this device's sealed vault copies) and settings. Sessions are shared
+/// through the keychain (Keychain.swift), behind Face ID / Touch ID.
+enum AppGroup {
+    static let id = "group.com.borodutch.plaintext"
+    /// The app's own defaults in a build without the app group.
+    static let defaults = UserDefaults(suiteName: id) ?? .standard
+
+    /// The shared container when it's available, else this app's own Application Support.
+    static func dataDirectory() -> URL {
+        let fm = FileManager.default
+        // A build without the app-group entitlement gets a group path it can't write to.
+        for base in [fm.containerURL(forSecurityApplicationGroupIdentifier: id), fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first] {
+            guard let dir = base?.appendingPathComponent("Plaintext", isDirectory: true) else { continue }
+            try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+            if fm.isWritableFile(atPath: dir.path) { return dir }
+        }
+        return fm.temporaryDirectory
+    }
+
+    /// Accounts on this device (signed in, locked or needing their password).
+    static var accounts: [KnownAccount] {
+        get { defaults.data(forKey: "accounts").flatMap { try? JSONDecoder().decode([KnownAccount].self, from: $0) } ?? [] }
+        set { defaults.set(try? JSONEncoder().encode(newValue), forKey: "accounts") }
+    }
+
+    /// Open every account whose session the keychain keeps, after one Face ID /
+    /// Touch ID (or passcode) check, from this device's copies (no network: then
+    /// `catchUp`). Returns what to tell the person when nothing opened.
+    static func unlock(_ core: PlaintextApp, reason: String) async -> String? {
+        let known = accounts
+        guard !known.isEmpty else { return "Open Plaintext and sign in first." }
+        guard known.contains(where: Keychain.hasSession) else {
+            return "Turn on “Unlock with \(Biometrics.name ?? "device password")” in Plaintext's settings, then unlock Plaintext once."
+        }
+        let ctx = LAContext()
+        do {
+            try await ctx.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)
+        } catch {
+            return "Plaintext stays locked."
+        }
+        for k in known {
+            guard let u = Keychain.session(for: k, context: ctx) else { continue }
+            _ = try? core.openLocal(server: k.server, unlock: u)
+        }
+        return core.isUnlocked() ? nil : "Plaintext couldn't open your vaults here. Open the app and unlock it once."
+    }
+
+    /// Catch every open account up with the server, in memory, all at once, so
+    /// what another extension run saved (a passkey, a sign count) is here too.
+    /// An account whose session the server ended is closed, and its session
+    /// leaves the keychain, as the app does (the app shares it), unless the app
+    /// stored a newer one meanwhile. Returns the accounts signed out.
+    @discardableResult
+    static func catchUp(_ core: PlaintextApp) async -> [String] {
+        await withTaskGroup(of: String?.self) { g in
+            for a in core.accounts() {
+                g.addTask {
+                    // The app records each session last (`AppModel.remember`, `endReplaced`),
+                    // even one not stored yet: then a dead one stays here until the app's next resume.
+                    let opened = (try? core.unlockData(account: a.id)).map { sessionId(token: $0.token) }
+                    do {
+                        try core.sync(account: a.id)
+                    } catch PlaintextError.SignedOut {
+                        core.forget(account: a.id)
+                        // Not a session the app stored since, by signing in again: then
+                        // the next unlock opens that one, and nothing was signed out.
+                        guard let k = accounts.first(where: { $0.id == a.id }), opened != nil, Keychain.sessionIds(for: k).last == opened else { return nil }
+                        Keychain.forget(k, sessionOnly: true)
+                        return a.id
+                    } catch {}
+                    return nil
+                }
+            }
+            return await g.reduce(into: []) { if let id = $1 { $0.append(id) } }
+        }
+    }
+}

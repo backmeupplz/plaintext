@@ -2100,6 +2100,7 @@ dependencies = [
  "idna",
  "idna_adapter",
  "ml-kem",
+ "p256",
  "serde",
  "serde_json",
  "sha1",
@@ -2116,6 +2117,7 @@ version = "0.1.0"
 dependencies = [
  "hex",
  "plaintext-client",
+ "plaintext-core",
  "plaintext-server",
  "serde_json",
  "tokio",

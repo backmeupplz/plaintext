@@ -176,6 +176,25 @@ mod tests {
     use super::*;
     use plaintext_core::crypto::client_data;
 
+    /// Core's passkeys (what the apps sign in with) pass this verifier, which was
+    /// written for hardware keys: an independent check of their format.
+    #[test]
+    fn core_passkeys_verify() {
+        let mut p = plaintext_core::passkey::new("vault.example", b"user", "user", 0);
+        let att: ciborium::Value = ciborium::from_reader(&plaintext_core::passkey::attestation(&p).unwrap()[..]).unwrap();
+        let att = att.into_map().unwrap();
+        let field = |k: &str| att.iter().find(|(key, _)| key.as_text() == Some(k)).map(|(_, v)| v.clone()).unwrap();
+        assert_eq!(field("fmt").as_text(), Some("none"));
+        let (id, cose) = registration(field("authData").as_bytes().unwrap(), "vault.example").unwrap();
+        assert_eq!(id, p.credential_id.0);
+        let cd = client_data("webauthn.get", b"challenge", "https://vault.example");
+        let (ad, sig) = plaintext_core::passkey::assert(&mut p, &sha256(&cd)).unwrap();
+        let a = Assertion { id: p.credential_id.clone(), client_data: plaintext_core::api::B64(cd), auth_data: plaintext_core::api::B64(ad), signature: plaintext_core::api::B64(sig) };
+        let ok = |o: &str| o == "https://vault.example";
+        assert_eq!(check(&a, &cose, "vault.example", b"challenge", ok, 0), Ok(0));
+        assert!(check(&a, &cose, "vault.example", b"other", ok, 0).is_err());
+    }
+
     #[test]
     fn assertions_are_checked() {
         let mut k = SoftKey::new();

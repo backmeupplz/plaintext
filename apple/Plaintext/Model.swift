@@ -2,22 +2,6 @@ import Foundation
 import LocalAuthentication
 import SwiftUI
 
-extension PlaintextError {
-    /// The sentence to show (written in Rust, so every app says the same).
-    var message: String {
-        switch self {
-        case .Network(let m), .SignedOut(let m), .WrongPassword(let m), .BadSecretKey(let m), .BadInvite(let m), .BadUsername(let m),
-             .KeyChanged(let m), .Rollback(let m), .ManifestMismatch(let m), .ReadOnly(let m), .Server(let m), .NotFound(let m),
-             .Invalid(let m), .Locked(let m), .KeyNeeded(let m):
-            return m
-        }
-    }
-}
-
-func errorText(_ e: Error) -> String {
-    (e as? PlaintextError)?.message ?? e.localizedDescription
-}
-
 /// A website address from an item, opened only as http(s): any other scheme a
 /// vault member typed (an app's URL scheme, a file) isn't followed.
 func webURL(_ s: String) -> URL? {
@@ -79,6 +63,11 @@ enum Prefs {
 
     static var clipboard: Int { UserDefaults.standard.integer(forKey: clipboardSeconds) }
 
+    /// The Safari extension locks and clears the clipboard on the app's times.
+    static func shareWithExtensions() {
+        for k in [autoLockMinutes, clipboardSeconds] { AppGroup.defaults.set(UserDefaults.standard.integer(forKey: k), forKey: k) }
+    }
+
     /// The last account left this device: whoever sets it up next starts from the defaults.
     static func reset() {
         for k in [autoLockMinutes, clipboardSeconds, linkPage, biometrics, hideOnShare, recentServers, breachCheck, sortRecent] {
@@ -92,7 +81,7 @@ final class AppModel: ObservableObject {
     let core: PlaintextApp
 
     /// Accounts on this device (signed in, locked or needing their password).
-    @Published var known: [KnownAccount] { didSet { saveKnown() } }
+    @Published var known: [KnownAccount] { didSet { saveKnown(oldValue) } }
     @Published var accounts: [AccountInfo] = []
     @Published var locked = true {
         didSet {
@@ -186,7 +175,14 @@ final class AppModel: ObservableObject {
         Prefs.register()
         let dir = AppModel.dataDirectory()
         core = PlaintextApp(dir: dir.path, device: Device.name)
-        known = (UserDefaults.standard.data(forKey: "accounts")).flatMap { try? JSONDecoder().decode([KnownAccount].self, from: $0) } ?? []
+        known = AppGroup.accounts
+        // Kept in the app's own defaults before the extensions needed them.
+        if known.isEmpty, let old = UserDefaults.standard.data(forKey: "accounts"), let list = try? JSONDecoder().decode([KnownAccount].self, from: old) {
+            known = list
+            // `didSet` doesn't run in init: save it before the old copy goes.
+            AppGroup.accounts = list
+            UserDefaults.standard.removeObject(forKey: "accounts")
+        }
         Guard.start(self)
         AppModel.wipeTemporary()
     }
@@ -204,21 +200,13 @@ final class AppModel: ObservableObject {
         for f in (try? fm.contentsOfDirectory(at: tmp, includingPropertiesForKeys: nil)) ?? [] { try? fm.removeItem(at: f) }
     }
 
-    /// The shared app-group container when it's available (the AutoFill and
-    /// Safari extensions read it), else this app's own Application Support.
-    static func dataDirectory() -> URL {
-        let fm = FileManager.default
-        // A build without the app-group entitlement gets a group path it can't write to.
-        for base in [fm.containerURL(forSecurityApplicationGroupIdentifier: "group.com.borodutch.plaintext"), fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first] {
-            guard let dir = base?.appendingPathComponent("Plaintext", isDirectory: true) else { continue }
-            try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
-            if fm.isWritableFile(atPath: dir.path) { return dir }
-        }
-        return fm.temporaryDirectory
-    }
+    static func dataDirectory() -> URL { AppGroup.dataDirectory() }
 
-    private func saveKnown() {
-        UserDefaults.standard.set(try? JSONEncoder().encode(known), forKey: "accounts")
+    private func saveKnown(_ old: [KnownAccount]) {
+        AppGroup.accounts = known
+        // An account gone: its suggestions go now, even while another account is
+        // locked and the list can't be replaced. Unlocking them all fills it again.
+        if old.contains(where: { o in !known.contains { $0.id == o.id } }) { AutoFillStore.clear() }
     }
 
     /// Run a blocking Rust call off the main thread.
@@ -300,8 +288,9 @@ final class AppModel: ObservableObject {
     }
 
     func saveSession(_ u: UnlockData, for k: KnownAccount) {
-        if sessionsStored { Keychain.saveSession(u, for: k, protected: true) } else { Keychain.forget(k, sessionOnly: true) }
+        // Its id first: an extension removes a session the server ended only while it's the newest id (`AppGroup.catchUp`).
         endReplaced(by: u, for: k)
+        if sessionsStored { Keychain.saveSession(u, for: k, protected: true) } else { Keychain.forget(k, sessionOnly: true) }
     }
 
     /// This device's sessions of each account are kept by id (`Keychain.sessionIds`).
@@ -503,6 +492,8 @@ final class AppModel: ObservableObject {
         editor = nil
         toast = nil
         locked = true
+        // The Safari extension locks too, on its next question.
+        AppGroup.defaults.set(Date().timeIntervalSince1970, forKey: "lockedAt")
     }
 
     /// Without a stored session the next unlock signs in again, so end these.
@@ -591,7 +582,26 @@ final class AppModel: ObservableObject {
         }
         if UserDefaults.standard.bool(forKey: Prefs.sortRecent), nav != .trash { list.sort { $0.updated > $1.updated } }
         items = list
+        refreshAutoFill()
+        if !accounts.isEmpty { Prefs.shareWithExtensions() }
     }
+
+    /// The system's AutoFill suggestions, once AutoFill is turned on (in the
+    /// system's settings, perhaps while the app was in the background).
+    /// Only with every account open: the list replaces the whole store. `again`
+    /// writes it even if unchanged: AutoFill may have been turned off and on
+    /// meanwhile. Asked while locked, that waits for the unlock.
+    func refreshAutoFill(again: Bool = false) {
+        autoFillStale = autoFillStale || again
+        let open = Set(core.accounts().map(\.id))
+        let ids = Set(known.map(\.id))
+        // By id: an account signing out is out of `known` before it leaves the core.
+        guard !ids.isEmpty, ids.isSubset(of: open) else { return }
+        AutoFillStore.update(core.autofillIdentities().filter { ids.contains($0.accountId) }, again: autoFillStale)
+        autoFillStale = false
+    }
+
+    private var autoFillStale = false
 
     func syncAll() async {
         guard !locked, !syncing else { return }

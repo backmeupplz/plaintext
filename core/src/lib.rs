@@ -6,6 +6,8 @@ pub mod api;
 pub mod crypto;
 pub mod identity;
 pub mod item;
+#[cfg(feature = "passkey")]
+pub mod passkey;
 pub mod site;
 pub mod tools;
 pub mod vault;

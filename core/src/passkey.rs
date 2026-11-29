@@ -1,0 +1,154 @@
+//! Passkeys kept in items (`Item::passkeys`): making one and signing in with
+//! it, as a WebAuthn authenticator does. ES256 (P-256 ECDSA) only, which is what
+//! every relying party accepts and what Bitwarden exports. The private key stays
+//! PKCS#8, as importers store it.
+//!
+//! - **Flags:** user present and verified (apps ask for Face ID / Touch ID before
+//!   either call), backup eligible and backed up (the item syncs).
+//! - **Sign count:** 0, like other synced passkeys, so a sign-in changes nothing.
+//!   An imported passkey that kept a count goes on counting (`assert` bumps it,
+//!   and the caller saves the item), so a site that checks it keeps accepting it.
+//! - **Attestation:** `none`, with an all-zero AAGUID.
+
+use p256::ecdsa::signature::Signer;
+use p256::ecdsa::{Signature, SigningKey};
+use p256::pkcs8::{DecodePrivateKey, EncodePrivateKey};
+
+use crate::api::B64;
+use crate::crypto::{random, sha256};
+use crate::item::Passkey;
+
+const UP: u8 = 0x01;
+const UV: u8 = 0x04;
+const BE: u8 = 0x08;
+const BS: u8 = 0x10;
+const AT: u8 = 0x40;
+const FLAGS: u8 = UP | UV | BE | BS;
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct BadKey;
+
+/// A new passkey for `rp_id`, with a random P-256 key and 16-byte credential id.
+pub fn new(rp_id: &str, user_handle: &[u8], user_name: &str, now_ms: u64) -> Passkey {
+    // A random 32-byte string is a valid scalar except with probability ~2^-128.
+    let key = std::iter::repeat_with(|| p256::SecretKey::from_slice(&random::<32>())).find_map(Result::ok).expect("a valid key");
+    Passkey {
+        rp_id: rp_id.to_string(),
+        credential_id: B64(random::<16>().to_vec()),
+        user_handle: B64(user_handle.to_vec()),
+        user_name: user_name.to_string(),
+        private_key: B64(key.to_pkcs8_der().expect("encodable").as_bytes().to_vec()),
+        counter: 0,
+        created: now_ms,
+        extra: Default::default(),
+    }
+}
+
+fn key(p: &Passkey) -> Result<SigningKey, BadKey> {
+    SigningKey::from_pkcs8_der(&p.private_key.0).map_err(|_| BadKey)
+}
+
+fn auth_data(p: &Passkey, extra: u8) -> Vec<u8> {
+    [&sha256(p.rp_id.as_bytes())[..], &[FLAGS | extra], &p.counter.to_be_bytes()].concat()
+}
+
+/// The CBOR attestation object (`none`) for a new passkey: `none` signs
+/// nothing, so it doesn't need the request's clientDataJSON hash.
+pub fn attestation(p: &Passkey) -> Result<Vec<u8>, BadKey> {
+    let point = key(p)?.verifying_key().to_encoded_point(false);
+    let (x, y) = (point.x().ok_or(BadKey)?, point.y().ok_or(BadKey)?);
+    // COSE_Key {1: 2 (EC2), 3: -7 (ES256), -1: 1 (P-256), -2: x, -3: y}, in CTAP2 canonical order.
+    let cose = [&[0xa5, 0x01, 0x02, 0x03, 0x26, 0x20, 0x01, 0x21, 0x58, 0x20][..], x, &[0x22, 0x58, 0x20], y].concat();
+    let id = &p.credential_id.0;
+    let id_len = u16::try_from(id.len()).map_err(|_| BadKey)?;
+    let ad = [&auth_data(p, AT)[..], &[0u8; 16], &id_len.to_be_bytes(), id, &cose].concat();
+    // {"fmt": "none", "attStmt": {}, "authData": ad}
+    let mut out = [&[0xa3, 0x63][..], b"fmt", &[0x64], b"none", &[0x67], b"attStmt", &[0xa0, 0x68], b"authData"].concat();
+    out.extend(cbor_bytes_header(ad.len()));
+    out.extend(ad);
+    Ok(out)
+}
+
+fn cbor_bytes_header(n: usize) -> Vec<u8> {
+    match n {
+        0..=23 => vec![0x40 | n as u8],
+        24..=0xff => vec![0x58, n as u8],
+        0x100..=0xffff => [&[0x59][..], &(n as u16).to_be_bytes()].concat(),
+        _ => [&[0x5a][..], &(n as u32).to_be_bytes()].concat(),
+    }
+}
+
+/// Sign in: authenticatorData and the DER signature over it and
+/// `client_data_hash`. A passkey that keeps a count has it bumped first; save
+/// the item when `p.counter` changed.
+pub fn assert(p: &mut Passkey, client_data_hash: &[u8]) -> Result<(Vec<u8>, Vec<u8>), BadKey> {
+    let k = key(p)?;
+    if p.counter != 0 {
+        p.counter = p.counter.saturating_add(1);
+    }
+    let ad = auth_data(p, 0);
+    let sig: Signature = k.sign(&[&ad[..], client_data_hash].concat());
+    Ok((ad, sig.to_der().as_bytes().to_vec()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use p256::ecdsa::VerifyingKey;
+    use p256::ecdsa::signature::Verifier;
+
+    /// RFC 6979 A.2.5's P-256 key, as PKCS#8.
+    fn fixed(counter: u32) -> Passkey {
+        let d = hex::decode("c9afa9d845ba75166b5c215767b1d6934e50c3db36e89b127b8a622b120f6721").unwrap();
+        let k = p256::SecretKey::from_slice(&d).unwrap();
+        Passkey {
+            rp_id: "webauthn.io".into(),
+            credential_id: B64(vec![7; 16]),
+            user_handle: B64(b"alice".to_vec()),
+            user_name: "alice".into(),
+            private_key: B64(k.to_pkcs8_der().unwrap().as_bytes().to_vec()),
+            counter,
+            created: 0,
+            extra: Default::default(),
+        }
+    }
+
+    #[test]
+    fn known_answers() {
+        let mut p = fixed(0);
+        let cdh = sha256(b"{\"type\":\"webauthn.get\"}");
+        let (ad, sig) = assert(&mut p, &cdh).unwrap();
+        assert_eq!(hex::encode(&ad), "74a6ea9213c99c2f74b22492b320cf40262a94c1a950a0397f29250b60841ef01d00000000");
+        // RFC 6979 makes the signature deterministic, so this is a fixed vector too.
+        assert_eq!(hex::encode(&sig), include_str!("../tests/passkey-assertion.hex").trim());
+        let att = attestation(&p).unwrap();
+        assert_eq!(hex::encode(&att), include_str!("../tests/passkey-attestation.hex").trim());
+    }
+
+    #[test]
+    fn signatures_verify_and_counts_stay_put() {
+        let mut p = new("example.com", b"user", "user", 1);
+        assert_eq!((p.credential_id.0.len(), p.counter), (16, 0));
+        let cdh = sha256(b"client data");
+        let (ad, sig) = assert(&mut p, &cdh).unwrap();
+        assert_eq!((&ad[..32], ad[32], &ad[33..]), (&sha256(b"example.com")[..], FLAGS, &[0u8; 4][..]));
+        let vk = VerifyingKey::from(&key(&p).unwrap());
+        vk.verify(&[&ad[..], &cdh].concat(), &Signature::from_der(&sig).unwrap()).unwrap();
+        assert_eq!(p.counter, 0, "a count of 0 stays 0, so a sign-in changes nothing");
+
+        // An imported passkey with a count keeps counting.
+        let mut q = fixed(7);
+        let (ad, _) = assert(&mut q, &cdh).unwrap();
+        assert_eq!((q.counter, &ad[33..]), (8, &8u32.to_be_bytes()[..]));
+
+        let att = attestation(&p).unwrap();
+        // authData sits at the end, after its byte-string header (148 bytes: 0x58 0x94).
+        let ad = &att[att.len() - 148..];
+        assert_eq!((&att[att.len() - 150..att.len() - 148], ad[32]), (&[0x58, 148][..], FLAGS | AT));
+        assert_eq!(&ad[55..71], &p.credential_id.0[..]);
+
+        let mut broken = p.clone();
+        broken.private_key.0.truncate(10);
+        assert_eq!(assert(&mut broken, &cdh), Err(BadKey));
+    }
+}

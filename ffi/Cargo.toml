@@ -11,6 +11,8 @@ crate-type = ["lib", "staticlib", "cdylib"]
 
 [dependencies]
 plaintext-client = { path = "../client" }
+# Passkeys: the apps sign in with the ones kept in items.
+plaintext-core = { path = "../core", features = ["passkey"] }
 hex = "0.4"
 serde_json = "1"
 uniffi = "0.33"

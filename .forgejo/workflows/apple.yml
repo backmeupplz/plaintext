@@ -5,10 +5,10 @@ name: Apple
 # and apple/screenshots.sh for the UI journey. The FFI itself is tested by `cargo test` in CI.yml.
 on:
   pull_request:
-    paths: ['apple/**', 'ffi/**', 'android/bindgen/**', 'client/**', 'core/**', 'Cargo.lock', '.forgejo/workflows/apple.yml']
+    paths: ['apple/**', 'extension/**', 'ffi/**', 'android/bindgen/**', 'client/**', 'core/**', 'Cargo.lock', '.forgejo/workflows/apple.yml']
   push:
     branches: [main]
-    paths: ['apple/**', 'ffi/**', 'android/bindgen/**', 'client/**', 'core/**', 'Cargo.lock', '.forgejo/workflows/apple.yml']
+    paths: ['apple/**', 'extension/**', 'ffi/**', 'android/bindgen/**', 'client/**', 'core/**', 'Cargo.lock', '.forgejo/workflows/apple.yml']
 permissions:
   contents: read
 concurrency:

@@ -1377,3 +1377,268 @@ fn older_snapshots_take_their_bases_from_the_latest_manifest() {
     assert_eq!((p.upserts.len(), p.deletes.len()), (0, 0), "no delete of an item the server doesn't have");
     assert_eq!(old.push_part(&me, 0, 1).unwrap().upserts.len(), 1);
 }
+
+fn counted(title: &str, pw: &str, c: u32) -> Item {
+    let mut i = login(title, pw);
+    i.passkeys.push(Passkey { rp_id: "x.test".into(), credential_id: B64(vec![1]), user_handle: B64(vec![2]), user_name: "me".into(), private_key: B64(b"k".to_vec()), counter: c, created: 0, extra: Default::default() });
+    i
+}
+
+/// Another device only signed in with a passkey while this one holds an edit:
+/// the edit takes the higher count, and no conflict copy.
+#[test]
+fn a_sign_count_makes_no_conflict_copy() {
+    let (mut a, _) = pair();
+    let me = a.me();
+    let (mut v1, nv) = Vault::create(&me, "x").unwrap();
+    let mut log = Log::new(&nv);
+    let id = new_item_id();
+    v1.put(id, counted("bank", "pw", 5));
+    let p = v1.push(&me, 0).unwrap();
+    v1.pushed(&p);
+    log.put(&p);
+    let mut v2 = Vault::new(v1.id);
+    v2.apply(&log.full("alice"), &mut a, 0).unwrap();
+    let mut e = v2.get(&id).unwrap().clone();
+    e.title = "bank edited".into();
+    v2.put(id, e);
+    let mut r = v1.get(&id).unwrap().clone();
+    r.passkeys[0].counter = 6;
+    v1.put(id, r.clone());
+    let p = v1.push(&me, 0).unwrap();
+    v1.pushed(&p);
+    log.put(&p);
+    v2.apply(&delta(&log, &p), &mut a, 0).unwrap();
+    assert_eq!(titles(&v2), ["bank edited=pw"]);
+    assert_eq!(v2.get(&id).unwrap().passkeys[0].counter, 6);
+    // Anything else changed there is still kept.
+    r.password = "new".into();
+    r.passkeys[0].counter = 7;
+    v1.put(id, r);
+    let p = v1.push(&me, 0).unwrap();
+    log.put(&p);
+    v2.apply(&delta(&log, &p), &mut a, 0).unwrap();
+    assert_eq!(titles(&v2), ["bank (conflict)=new", "bank edited=pw"]);
+    assert_eq!(v2.get(&id).unwrap().passkeys[0].counter, 7);
+}
+
+/// A new item never pushed from here, which an extension pushed from this
+/// device's copies with the next count: this device's push doesn't take it back.
+#[test]
+fn a_new_items_sign_count_goes_on() {
+    let (mut a, _) = pair();
+    let me = a.me();
+    let (mut v, nv) = Vault::create(&me, "x").unwrap();
+    let mut log = Log::new(&nv);
+    let id = new_item_id();
+    v.put(id, counted("bank", "pw", 7));
+    let mut ext: Vault = serde_json::from_value(serde_json::to_value(&v).unwrap()).unwrap();
+    let mut i = ext.get(&id).unwrap().clone();
+    i.passkeys[0].counter = 8;
+    ext.put(id, i);
+    let p = ext.push(&me, 0).unwrap();
+    log.put(&p);
+    v.apply(&delta(&log, &p), &mut a, 0).unwrap();
+    assert_eq!((titles(&v).len(), v.get(&id).unwrap().passkeys[0].counter), (1, 8));
+    let p = v.push(&me, 0).unwrap();
+    log.put(&p);
+    let mut fresh = Vault::new(v.id);
+    fresh.apply(&log.full("alice"), &mut a, 0).unwrap();
+    assert_eq!(fresh.get(&id).unwrap().passkeys[0].counter, 8);
+}
+
+fn add_key(i: &mut Item, cred: u8) {
+    i.passkeys.push(Passkey { rp_id: "x.test".into(), credential_id: B64(vec![cred]), user_handle: B64(vec![2]), user_name: "me".into(), private_key: B64(vec![cred; 4]), counter: 0, created: 0, extra: Default::default() });
+}
+
+fn keys(v: &Vault, id: &Hex) -> Vec<u8> {
+    v.get(id).unwrap().passkeys.iter().map(|p| p.credential_id.0[0]).collect()
+}
+
+/// An extension saves a passkey into an item this device hasn't pushed yet (new,
+/// or edited), from this device's copies or from the server's: the item here takes
+/// it, with no conflict copy, so the key the site holds isn't lost.
+#[test]
+fn a_passkey_saved_elsewhere_joins_an_unsent_item() {
+    let (mut a, _) = pair();
+    let me = a.me();
+    let (mut v, nv) = Vault::create(&me, "x").unwrap();
+    let mut log = Log::new(&nv);
+    let copy = |v: &Vault| -> Vault { serde_json::from_value(serde_json::to_value(v).unwrap()).unwrap() };
+    // A new item, never pushed from here.
+    let new = new_item_id();
+    v.put(new, login("new", "pw"));
+    let mut ext = copy(&v);
+    let mut i = ext.get(&new).unwrap().clone();
+    add_key(&mut i, 1);
+    ext.put(new, i);
+    let p = ext.push(&me, 0).unwrap();
+    log.put(&p);
+    v.apply(&delta(&log, &p), &mut a, 0).unwrap();
+    assert_eq!((titles(&v), keys(&v, &new)), (vec!["new=pw".to_string()], vec![1]));
+    let p = v.push(&me, 0).unwrap();
+    v.pushed(&p);
+    log.put(&p);
+    let mut fresh = Vault::new(v.id);
+    fresh.apply(&log.full("alice"), &mut a, 0).unwrap();
+    assert_eq!(keys(&fresh, &new), [1]);
+
+    // An edit here; the extension saves from the server's copy, then from this edit.
+    let mut d2 = Vault::new(v.id);
+    d2.apply(&log.full("alice"), &mut a, 0).unwrap();
+    let mut e = d2.get(&new).unwrap().clone();
+    e.title = "edited".into();
+    d2.put(new, e);
+    let mut i = v.get(&new).unwrap().clone();
+    add_key(&mut i, 2);
+    v.put(new, i);
+    let p = v.push(&me, 0).unwrap();
+    v.pushed(&p);
+    log.put(&p);
+    d2.apply(&delta(&log, &p), &mut a, 0).unwrap();
+    assert_eq!((titles(&d2), keys(&d2, &new)), (vec!["edited=pw".to_string()], vec![1, 2]));
+    let mut ext = copy(&d2);
+    let mut i = ext.get(&new).unwrap().clone();
+    add_key(&mut i, 3);
+    ext.put(new, i);
+    let p = ext.push(&me, 0).unwrap();
+    log.put(&p);
+    d2.apply(&delta(&log, &p), &mut a, 0).unwrap();
+    assert_eq!((titles(&d2), keys(&d2, &new)), (vec!["edited=pw".to_string()], vec![1, 2, 3]));
+    let p = d2.push(&me, 0).unwrap();
+    log.put(&p);
+    let mut fresh = Vault::new(v.id);
+    fresh.apply(&log.full("alice"), &mut a, 0).unwrap();
+    assert_eq!((titles(&fresh), keys(&fresh, &new)), (vec!["edited=pw".to_string()], vec![1, 2, 3]));
+}
+
+/// A passkey deleted in an unsent edit stays deleted when the server only re-seals
+/// the item. If the server changed something else, it can't be told from one saved
+/// there, so it comes back (with the conflict copy).
+#[test]
+fn a_passkey_deleted_here_stays_deleted() {
+    let (mut a, _) = pair();
+    let am = a.me();
+    let (mut v, nv) = Vault::create(&am, "x").unwrap();
+    let mut log = Log::new(&nv);
+    let x = new_item_id();
+    let mut i = login("bank", "pw");
+    add_key(&mut i, 1);
+    add_key(&mut i, 2);
+    v.put(x, i);
+    let p = v.push(&am, 0).unwrap();
+    v.pushed(&p);
+    log.put(&p);
+    let g = v.grant(&am, &a, "bob", Role::Reader, None, 0).unwrap();
+    log.roster(&g);
+    adopt(&mut v, &log, &g, &mut a);
+    let mut d2 = Vault::new(v.id);
+    d2.apply(&log.full("alice"), &mut a, 0).unwrap();
+    let mut e = d2.get(&x).unwrap().clone();
+    e.passkeys.retain(|p| p.credential_id.0 != [2]);
+    d2.put(x, e);
+    let r = v.revoke(&am, &["bob"], 0).unwrap();
+    log.roster(&r);
+    let rot = r.rotation.as_ref().unwrap();
+    let rotation = VaultResponse { counter: log.manifests.len() as u64, manifests: vec![rot.manifest.clone()], rosters: vec![r.roster.clone()], key: log.full("alice").key, items: rot.upserts.clone(), gone: vec![], sealed: Some(rot.sealed.clone()), ..Default::default() };
+    v.apply(&rotation, &mut a, 0).unwrap();
+    d2.apply(&rotation, &mut a, 0).unwrap();
+    assert_eq!((titles(&d2), keys(&d2, &x)), (vec!["bank=pw".to_string()], vec![1]));
+    let mut i = v.get(&x).unwrap().clone();
+    i.password = "new".into();
+    v.put(x, i);
+    let p = v.push(&am, 0).unwrap();
+    log.put(&p);
+    d2.apply(&delta(&log, &p), &mut a, 0).unwrap();
+    assert_eq!((titles(&d2), keys(&d2, &x)), (vec!["bank (conflict)=new".to_string(), "bank=pw".to_string()], vec![1, 2]));
+    assert!(d2.items().all(|(id, it)| *id == x || it.passkeys.is_empty()), "the keys are in the kept item only");
+}
+
+/// Trashed here, unsent, while another device changed the item: the live
+/// conflict copy keeps the passkeys, or they'd sit only in Recently Deleted.
+#[test]
+fn a_trashed_item_leaves_its_passkeys_in_the_live_copy() {
+    for archive in [false, true] {
+        for password in [false, true] {
+            hidden_item_keeps_its_passkeys_live(archive, password);
+        }
+    }
+}
+
+fn hidden_item_keeps_its_passkeys_live(archive_only: bool, password: bool) {
+    let (mut a, _) = pair();
+    let am = a.me();
+    let (mut v, nv) = Vault::create(&am, "x").unwrap();
+    let mut log = Log::new(&nv);
+    let x = new_item_id();
+    let mut i = login("bank", "pw");
+    add_key(&mut i, 1);
+    v.put(x, i);
+    let p = v.push(&am, 0).unwrap();
+    v.pushed(&p);
+    log.put(&p);
+    let mut d2 = Vault::new(v.id);
+    d2.apply(&log.full("alice"), &mut a, 0).unwrap();
+    let mut t = d2.get(&x).unwrap().clone();
+    if archive_only {
+        t.archived = true;
+    } else {
+        t.trash(1);
+    }
+    d2.put(x, t);
+    // Only a passkey, as `passkey_register` adds one, or with an edit too.
+    let mut i = v.get(&x).unwrap().clone();
+    if password {
+        i.password = "new".into();
+    }
+    add_key(&mut i, 2);
+    v.put(x, i);
+    let p = v.push(&am, 0).unwrap();
+    log.put(&p);
+    d2.apply(&delta(&log, &p), &mut a, 0).unwrap();
+    let live: Vec<_> = d2.items().filter(|(_, it)| !it.archived).map(|(_, it)| it.passkeys.len()).collect();
+    assert_eq!((d2.get(&x).unwrap().archived, live), (true, vec![2]), "archive only: {archive_only}, password: {password}");
+}
+
+#[test]
+fn a_hidden_conflict_copy_leaves_the_keys_to_the_kept_item() {
+    for password in [false, true] {
+        hidden_copy_leaves_the_keys(password);
+    }
+}
+
+fn hidden_copy_leaves_the_keys(password: bool) {
+    let (mut a, _) = pair();
+    let am = a.me();
+    let (mut v, nv) = Vault::create(&am, "x").unwrap();
+    let mut log = Log::new(&nv);
+    let x = new_item_id();
+    // In Archive on both, then trashed here.
+    let mut i = login("bank", "pw");
+    i.archived = true;
+    add_key(&mut i, 1);
+    v.put(x, i);
+    let p = v.push(&am, 0).unwrap();
+    v.pushed(&p);
+    log.put(&p);
+    let mut d2 = Vault::new(v.id);
+    d2.apply(&log.full("alice"), &mut a, 0).unwrap();
+    let mut t = d2.get(&x).unwrap().clone();
+    t.trash(1);
+    d2.put(x, t);
+    // Both copies are hidden, so the keys stay in the kept item only, and a new
+    // key alone makes no conflict copy.
+    let mut i = v.get(&x).unwrap().clone();
+    if password {
+        i.password = "new".into();
+    }
+    add_key(&mut i, 2);
+    v.put(x, i);
+    let p = v.push(&am, 0).unwrap();
+    log.put(&p);
+    d2.apply(&delta(&log, &p), &mut a, 0).unwrap();
+    let mut all: Vec<_> = d2.items().map(|(_, it)| (it.title.clone(), it.passkeys.len())).collect();
+    all.sort();
+    let want: Vec<(String, usize)> = if password { vec![("bank".into(), 2), ("bank (conflict)".into(), 0)] } else { vec![("bank".into(), 2)] };
+    assert_eq!(all, want, "password: {password}");
+}

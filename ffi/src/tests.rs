@@ -357,6 +357,12 @@ fn move_across_a_lock() {
     };
     cut(&id);
     assert_eq!(std::fs::read_dir(&moves).unwrap().count(), 1);
+    // Only the app finishes it: an extension's sync can't keep a delete it failed to send.
+    let ext = PlaintextApp::new(dir.to_str().unwrap().into(), "test".into());
+    ext.open_local(url.clone(), r.unlock.clone().unwrap()).unwrap();
+    ext.sync(a.clone()).unwrap();
+    assert!(ext.item(a.clone(), personal.clone(), id.clone()).is_ok());
+    assert_eq!(std::fs::read_dir(&moves).unwrap().count(), 1, "the extension left the record");
     let titles = |app: &PlaintextApp, v: &str| app.items(None, Some(v.into()), "".into(), false).into_iter().map(|i| i.title).collect::<Vec<_>>();
     let offline = "http://127.0.0.1:9".to_string();
     alice.resume(offline.clone(), r.unlock.clone().unwrap()).unwrap();
@@ -1019,6 +1025,9 @@ fn new_item_saved_again() {
     let (app, _) = app();
     let a = app.signup(url, "alice".into(), "alice pw".into(), Some("setup-code".into())).unwrap().account.id;
     let personal = app.vaults().into_iter().find(|v| v.is_default).unwrap().id;
+    let mut it = item_template("login".into());
+    (it.title, it.username, it.urls) = ("Example".into(), "alice".into(), vec!["https://example.com".into()]);
+    let login = app.put_item(a.clone(), personal.clone(), None, it).unwrap();
     let id = new_item_id();
     let mut it = item_template("login".into());
     it.title = "Huge".into();
@@ -1030,6 +1039,11 @@ fn new_item_saved_again() {
     assert_eq!(huge.len(), 1, "one item, edited");
     assert_eq!(huge[0].id, id);
     assert_eq!(app.item(a.clone(), personal.clone(), id.clone()).unwrap().history.len(), 1);
+    // A passkey for a login that was sent is refused too: the login stays as it
+    // was, so trying again adds one passkey, not two.
+    assert!(matches!(app.passkey_register(None, "example.com".into(), String::new(), "alice".into(), b"uh".to_vec()), Err(PlaintextError::Server { code: 507, .. })));
+    assert!(app.passkeys_for("example.com".into()).is_empty());
+    assert!(app.item(a.clone(), personal.clone(), login).unwrap().history.is_empty());
     // An editor of an item that isn't there (deleted meanwhile) doesn't make it.
     assert!(matches!(app.put_item(a, personal, Some(new_item_id()), item_template("login".into())), Err(PlaintextError::NotFound { .. })));
 }
@@ -1064,4 +1078,310 @@ fn replaced_session_ended() {
     assert!(matches!(app.resume(url.clone(), new), Err(PlaintextError::SignedOut)));
     other.lock(false);
     assert!(matches!(other.resume(url, third), Err(PlaintextError::SignedOut)));
+}
+
+/// The AutoFill and Safari extensions open the app's folder with `open_local`:
+/// no network to read, nothing written over the app's copies, and passkeys they
+/// make reach the server, where the app picks them up.
+#[test]
+fn extensions_share_the_apps_folder() {
+    let url = server();
+    let (app, dir) = app();
+    let a = app.signup(url.clone(), "alice".into(), "alice pw".into(), Some("setup-code".into())).unwrap().account.id;
+    let personal = app.vaults().into_iter().find(|v| v.is_default).unwrap().id;
+    let mut login = item_template("login".into());
+    (login.title, login.username, login.password, login.urls) = ("Example".into(), "alice".into(), "pw-123".into(), vec!["https://www.example.com/login".into()]);
+    let id = app.put_item(a.clone(), personal.clone(), None, login).unwrap();
+    let unlock = app.unlock_data(a.clone()).unwrap();
+
+    // The extension opens from local copies, even with the server unreachable.
+    let ext = PlaintextApp::new(dir.to_str().unwrap().into(), "test".into());
+    let snapshot = |d: &std::path::Path| {
+        let mut v: Vec<_> = walk(d).into_iter().map(|p| (p.clone(), std::fs::read(&p).unwrap())).collect();
+        v.sort();
+        v
+    };
+    let before = snapshot(&dir);
+    let info = ext.open_local(url.clone(), unlock.clone()).unwrap();
+    assert_eq!(info.id, a);
+    assert_eq!(ext.logins_for("accounts.example.com".into()).len(), 1, "same site");
+    assert!(ext.logins_for("example.org".into()).is_empty());
+    assert!(ext.logins_for("http://example.com".into()).is_empty(), "an https login isn't offered to http");
+    let ids = ext.autofill_identities();
+    assert_eq!(ids.len(), 1);
+    assert_eq!((ids[0].host.as_str(), ids[0].user.as_str(), ids[0].item_id.as_str()), ("example.com", "alice", id.as_str()));
+    let fill = ext.fill_login(a.clone(), personal.clone(), id.clone(), "https://example.com/".into()).unwrap();
+    assert_eq!((fill.username.as_str(), fill.password.as_str()), ("alice", "pw-123"));
+    assert!(ext.fill_login(a.clone(), personal.clone(), id.clone(), "https://evil.example.net/".into()).is_err());
+
+    // A passkey for the saved login goes into it; one for a new site makes a login.
+    let reg = ext.passkey_register(None, "example.com".into(), "Example".into(), "alice".into(), b"uh-1".to_vec()).unwrap();
+    assert_eq!((reg.credential_id.len(), &reg.attestation_object[..2]), (16, &[0xa3, 0x63][..]));
+    ext.passkey_register(Some(a.clone()), "webauthn.io".into(), String::new(), "bob".into(), b"uh-2".to_vec()).unwrap();
+    // Registering again for the same user adds one next to it: the site may never take the new one.
+    let again = ext.passkey_register(None, "example.com".into(), "Example".into(), "alice".into(), b"uh-1".to_vec()).unwrap();
+    let pk = ext.passkeys_for("example.com".into());
+    assert_eq!(pk.iter().map(|k| (k.item_id.as_str(), k.credential_id.clone(), k.user_name.as_str())).collect::<Vec<_>>(), [(id.as_str(), reg.credential_id.clone(), "alice"), (id.as_str(), again.credential_id.clone(), "alice")]);
+    assert_eq!(snapshot(&dir), before, "the extension wrote nothing to the app's folder");
+
+    // Another extension run opens from the copies, without them, then catches up
+    // with the server in memory before the app syncs.
+    let next = PlaintextApp::new(dir.to_str().unwrap().into(), "test".into());
+    next.open_local(url.clone(), unlock.clone()).unwrap();
+    assert!(next.passkeys_for("webauthn.io".into()).is_empty());
+    next.sync(a.clone()).unwrap();
+    assert!(next.passkeys_for("example.com".into()).iter().any(|k| k.credential_id == again.credential_id));
+    assert_eq!(next.passkeys_for("webauthn.io".into()).len(), 1);
+    assert_eq!(snapshot(&dir), before, "nor did that one");
+    assert!(next.item(a.clone(), personal.clone(), id.clone()).unwrap().history.is_empty(), "a passkey adds no version");
+
+    let cdh = core::crypto::sha256(b"client data");
+    let s = ext.passkey_assert(a.clone(), personal.clone(), id.clone(), "example.com".into(), again.credential_id.clone(), cdh.to_vec()).unwrap();
+    assert_eq!((&s.authenticator_data[..32], s.authenticator_data[32], &s.user_handle[..]), (&core::crypto::sha256(b"example.com")[..], 0x1d, &b"uh-1"[..]));
+    assert!(ext.passkey_assert(a.clone(), personal.clone(), id.clone(), "evil.com".into(), again.credential_id.clone(), cdh.to_vec()).is_err(), "only for its own site");
+    assert!(ext.passkey_assert(a.clone(), personal.clone(), id.clone(), "example.com".into(), reg.credential_id, cdh.to_vec()).is_ok(), "the first one still works");
+
+    // The app picks both up from the server.
+    app.sync(a.clone()).unwrap();
+    assert_eq!(app.passkeys_for("example.com".into()).len(), 2);
+    let new = app.passkeys_for("webauthn.io".into());
+    assert_eq!((new.len(), app.item(a.clone(), new[0].vault_id.clone(), new[0].item_id.clone()).unwrap().urls), (1, vec!["https://webauthn.io".to_string()]));
+    assert_eq!(app.autofill_identities().len(), 4, "the login and three passkeys");
+
+    // With the server down, the extension still opens, but a passkey isn't saved anywhere.
+    let down = PlaintextApp::new(dir.to_str().unwrap().into(), "test".into());
+    down.open_local("http://127.0.0.1:9".into(), unlock.clone()).unwrap();
+    assert!(matches!(down.sync(a.clone()), Err(PlaintextError::Network { .. })));
+    assert!(matches!(down.passkey_register(None, "down.example".into(), String::new(), "x".into(), b"x".to_vec()), Err(PlaintextError::Network { .. })));
+    // Nor into a login it has: the login stays as it was, so trying again adds one passkey, not two.
+    assert!(matches!(down.passkey_register(None, "example.com".into(), "Example".into(), "alice".into(), b"uh-1".to_vec()), Err(PlaintextError::Network { .. })));
+    assert_eq!(down.passkeys_for("example.com".into()).len(), 2);
+    app.sync(a.clone()).unwrap();
+    assert!(app.passkeys_for("down.example".into()).is_empty());
+    assert_eq!(app.passkeys_for("example.com".into()).len(), 2);
+
+    // An edit the app couldn't send yet: an extension's sync sends it, the app
+    // sends it again, and the item stays one item, as edited.
+    app.lock(false);
+    app.resume("http://127.0.0.1:9".into(), unlock.clone()).unwrap();
+    let mut edited = app.item(a.clone(), personal.clone(), id.clone()).unwrap();
+    edited.password = "pw-456".into();
+    app.put_item(a.clone(), personal.clone(), Some(id.clone()), edited).unwrap();
+    assert!(app.accounts()[0].pending);
+    let count = app.items(None, None, "".into(), false).len();
+    let ext = PlaintextApp::new(dir.to_str().unwrap().into(), "test".into());
+    ext.open_local(url.clone(), unlock.clone()).unwrap();
+    assert!(ext.accounts()[0].pending);
+    ext.sync(a.clone()).unwrap();
+    assert!(!ext.accounts()[0].pending, "the extension sent the app's edit");
+    app.lock(false);
+    app.resume(url.clone(), unlock).unwrap();
+    app.sync(a.clone()).unwrap();
+    let info = &app.accounts()[0];
+    assert!(!info.pending && info.problems.is_empty(), "{:?}", info.problems);
+    assert_eq!(app.items(None, None, "".into(), false).len(), count, "no conflict copy");
+    assert_eq!(app.item(a, personal, id).unwrap().password, "pw-456");
+}
+
+/// A sign count across extension runs and in a vault we may only view, and
+/// where a new passkey goes when several accounts are open.
+#[test]
+fn passkey_edges() {
+    let url = server();
+    let (alice, adir) = app();
+    let a = alice.signup(url.clone(), "alice".into(), "alice pw".into(), Some("setup-code".into())).unwrap().account.id;
+    let (bob, _) = app();
+    let b = bob.signup(url.clone(), "bob".into(), "bob pw".into(), Some(alice.invite(a.clone()).unwrap())).unwrap().account.id;
+    alice.sync(a.clone()).unwrap();
+    let view = alice.create_vault(a.clone(), "View".into()).unwrap();
+    let mut p = core::passkey::new("counted.example", b"uh", "bob", now_ms());
+    p.counter = 7;
+    let item = Item { kind: "login".into(), title: "Counted".into(), urls: vec!["https://counted.example".into(), "https://other.example".into(), "https://counted.example/x".into()], password: "pw".into(), passkeys: vec![p], ..Item::default() };
+    let vid = hex_id(&view).unwrap();
+    alice.with(&a, |s| Ok(s.put_item(&vid, core::new_item_id(), item)?)).unwrap();
+    assert_eq!(alice.autofill_identities().iter().filter(|i| i.credential_id.is_empty()).count(), 2, "one suggestion per site");
+    // Each extension run opens from the app's copies (still at 7) but counts on
+    // from what the last run saved on the server.
+    let unlock = alice.unlock_data(a.clone()).unwrap();
+    let mine = alice.passkeys_for("counted.example".into())[0].clone();
+    let cdh = core::crypto::sha256(b"client data").to_vec();
+    for want in [8u32, 9] {
+        let ext = PlaintextApp::new(adir.to_str().unwrap().into(), "test".into());
+        ext.open_local(url.clone(), unlock.clone()).unwrap();
+        let s = ext.passkey_assert(a.clone(), mine.vault_id.clone(), mine.item_id.clone(), mine.rp_id.clone(), mine.credential_id.clone(), cdh.clone()).unwrap();
+        assert_eq!(&s.authenticator_data[33..37], &want.to_be_bytes(), "counts on from the server's count");
+    }
+    alice.sync(a.clone()).unwrap();
+    let iid = hex_id(&mine.item_id).unwrap();
+    assert_eq!(alice.peek(&a, |s| get_item(s, &vid, &iid)).unwrap().passkeys[0].counter, 9, "the app gets the count");
+    assert_eq!(alice.items(None, None, "".into(), false).len(), 1, "no conflict copy");
+    alice.share_vault(a.clone(), view.clone(), "bob".into(), Role::Reader, None).unwrap();
+    bob.sync(b.clone()).unwrap();
+    let k = &bob.passkeys_for("counted.example".into())[0];
+    for _ in 0..2 {
+        let s = bob.passkey_assert(b.clone(), k.vault_id.clone(), k.item_id.clone(), k.rp_id.clone(), k.credential_id.clone(), cdh.clone()).unwrap();
+        assert_eq!(&s.authenticator_data[33..37], &10u32.to_be_bytes(), "signs with the next count, unsaved");
+    }
+    assert!(!bob.accounts()[0].pending, "nothing waits to be sent");
+    // An edit the app couldn't send wins the extension's merge but takes the
+    // server's higher count, and the app's own sync does the same: no conflict copy.
+    alice.lock(false);
+    alice.resume("http://127.0.0.1:9".into(), unlock.clone()).unwrap();
+    let mut edited = alice.item(a.clone(), view.clone(), mine.item_id.clone()).unwrap();
+    edited.title = "Counted, edited".into();
+    alice.put_item(a.clone(), view.clone(), Some(mine.item_id.clone()), edited).unwrap();
+    for want in [10u32, 11] {
+        let ext = PlaintextApp::new(adir.to_str().unwrap().into(), "test".into());
+        ext.open_local(url.clone(), unlock.clone()).unwrap();
+        let s = ext.passkey_assert(a.clone(), mine.vault_id.clone(), mine.item_id.clone(), mine.rp_id.clone(), mine.credential_id.clone(), cdh.clone()).unwrap();
+        assert_eq!(&s.authenticator_data[33..37], &want.to_be_bytes(), "counts on past the app's unsent edit");
+    }
+    alice.lock(false);
+    alice.resume(url.clone(), unlock).unwrap();
+    alice.sync(a.clone()).unwrap();
+    let it = alice.peek(&a, |s| get_item(s, &vid, &iid)).unwrap();
+    assert_eq!((it.title.as_str(), it.passkeys[0].counter), ("Counted, edited", 11));
+    assert_eq!(alice.items(Some(a.clone()), Some(view.clone()), "".into(), false).len(), 1, "no conflict copy");
+
+    // Two accounts in one app: the new passkey joins the account that already holds one
+    // for this user, ahead of a login with that username in the first account.
+    let hosted = server_with(plaintext_server::Config { open_signup: true, ..Default::default() });
+    let (operator, _) = app();
+    operator.signup(hosted.clone(), "operator".into(), "op pw".into(), None).unwrap();
+    let c = alice.signup(hosted, "carol".into(), "carol pw".into(), None).unwrap().account.id;
+    let mut login = item_template("login".into());
+    (login.title, login.username, login.urls) = ("Site".into(), "dave".into(), vec!["https://site.example".into()]);
+    let personal = alice.vaults().into_iter().find(|v| v.account_id == a && v.is_default).unwrap().id;
+    alice.put_item(a.clone(), personal, None, login.clone()).unwrap();
+    alice.passkey_register(Some(c.clone()), "site.example".into(), String::new(), "dave".into(), b"uh-d".to_vec()).unwrap();
+    alice.passkey_register(None, "site.example".into(), String::new(), "dave".into(), b"uh-d".to_vec()).unwrap();
+    let keys = alice.passkeys_for("site.example".into());
+    assert_eq!((keys.len(), keys.iter().all(|k| k.account_id == c)), (2, true));
+    // A login in the second account with this username takes it too.
+    (login.username, login.urls) = ("erin".into(), vec!["https://erin.example".into()]);
+    let carols = alice.vaults().into_iter().find(|v| v.account_id == c && v.is_default).unwrap().id;
+    alice.put_item(c.clone(), carols, None, login).unwrap();
+    alice.passkey_register(None, "erin.example".into(), String::new(), "erin".into(), b"uh-e".to_vec()).unwrap();
+    assert_eq!(alice.passkeys_for("erin.example".into())[0].account_id, c);
+    // Nothing for this user anywhere: a new login in the first account.
+    alice.passkey_register(None, "new.example".into(), String::new(), "x".into(), b"uh-x".to_vec()).unwrap();
+    assert_eq!(alice.passkeys_for("new.example".into())[0].account_id, a);
+}
+
+/// A passkey an extension saves into a login the app hasn't sent yet: the app's
+/// next sync keeps it instead of sending its own copy over it.
+#[test]
+fn passkey_into_an_unsent_login() {
+    let url = server();
+    let (desk, dir) = app();
+    let r = desk.signup(url.clone(), "alice".into(), "alice pw".into(), Some("setup-code".into())).unwrap();
+    let (a, unlock) = (r.account.id.clone(), r.unlock.clone().unwrap());
+    let personal = desk.vaults().into_iter().find(|v| v.is_default).unwrap().id;
+    desk.lock(false);
+    desk.resume("http://127.0.0.1:9".into(), unlock.clone()).unwrap();
+    let mut login = item_template("login".into());
+    (login.title, login.username, login.urls) = ("Site".into(), "me".into(), vec!["https://site.example".into()]);
+    desk.put_item(a.clone(), personal, None, login).unwrap();
+    assert!(desk.accounts()[0].pending);
+    let ext = PlaintextApp::new(dir.to_str().unwrap().into(), "test".into());
+    ext.open_local(url.clone(), unlock.clone()).unwrap();
+    ext.passkey_register(None, "site.example".into(), String::new(), "me".into(), b"uh".to_vec()).unwrap();
+    assert_eq!(ext.passkeys_for("site.example".into()).len(), 1);
+    desk.lock(false);
+    desk.resume(url.clone(), unlock.clone()).unwrap();
+    desk.sync(a.clone()).unwrap();
+    assert_eq!((desk.passkeys_for("site.example".into()).len(), desk.items(None, None, "".into(), false).len()), (1, 1), "kept, with no conflict copy");
+    let (phone, _) = app();
+    phone.login(url.clone(), r.secret_key, "alice pw".into()).unwrap();
+    assert_eq!(phone.passkeys_for("site.example".into()).len(), 1, "and on the server");
+
+    // An edit the app hasn't sent of a login the server has: the passkey joins the edit.
+    let k = &desk.passkeys_for("site.example".into())[0];
+    let (vault, id) = (k.vault_id.clone(), k.item_id.clone());
+    desk.lock(false);
+    desk.resume("http://127.0.0.1:9".into(), unlock.clone()).unwrap();
+    let mut edited = desk.item(a.clone(), vault.clone(), id.clone()).unwrap();
+    edited.title = "Edited".into();
+    desk.put_item(a.clone(), vault.clone(), Some(id.clone()), edited).unwrap();
+    let ext = PlaintextApp::new(dir.to_str().unwrap().into(), "test".into());
+    ext.open_local(url.clone(), unlock.clone()).unwrap();
+    ext.passkey_register(None, "site.example".into(), String::new(), "me".into(), b"uh-2".to_vec()).unwrap();
+    desk.lock(false);
+    desk.resume(url, unlock).unwrap();
+    desk.sync(a.clone()).unwrap();
+    let all = desk.items(None, None, "".into(), false);
+    assert_eq!((all.len(), all[0].title.as_str(), desk.passkeys_for("site.example".into()).len()), (1, "Edited", 2), "one item, as edited, with both passkeys");
+}
+
+fn walk(d: &std::path::Path) -> Vec<PathBuf> {
+    std::fs::read_dir(d).map(|r| r.flatten().flat_map(|e| if e.path().is_dir() { walk(&e.path()) } else { vec![e.path()] }).collect()).unwrap_or_default()
+}
+
+#[test]
+fn passkey_register_edits_the_latest_copy() {
+    let url = server();
+    let (desk, dir) = app();
+    let r = desk.signup(url.clone(), "alice".into(), "alice pw".into(), Some("setup-code".into())).unwrap();
+    let (a, unlock) = (r.account.id.clone(), r.unlock.clone().unwrap());
+    let personal = desk.vaults().into_iter().find(|v| v.is_default).unwrap().id;
+    let mut login = item_template("login".into());
+    (login.title, login.username, login.password, login.urls) = ("Site".into(), "me".into(), "pw".into(), vec!["https://site.example".into()]);
+    let id = desk.put_item(a.clone(), personal.clone(), None, login).unwrap();
+    // Another device changes the password; this device's folder doesn't hear of it.
+    let (phone, _) = app();
+    phone.login(url.clone(), r.secret_key, "alice pw".into()).unwrap();
+    let mut rotated = phone.item(a.clone(), personal.clone(), id.clone()).unwrap();
+    rotated.password = "rotated".into();
+    phone.put_item(a.clone(), personal.clone(), Some(id.clone()), rotated).unwrap();
+    let ext = PlaintextApp::new(dir.to_str().unwrap().into(), "test".into());
+    ext.open_local(url, unlock).unwrap();
+    ext.passkey_register(None, "site.example".into(), String::new(), "me".into(), b"uh".to_vec()).unwrap();
+    phone.sync(a.clone()).unwrap();
+    let all = phone.items(None, None, "".into(), false);
+    let got = phone.item(a.clone(), personal.clone(), id.clone()).unwrap();
+    assert_eq!((all.len(), got.password.as_str(), phone.passkeys_for("site.example".into()).len()), (1, "rotated", 1), "the new password and the passkey, no conflict copy");
+
+    // Restoring an earlier version keeps the passkey the site now holds.
+    phone.restore_version(a.clone(), personal.clone(), id.clone(), 0).unwrap();
+    let got = phone.item(a, personal, id).unwrap();
+    assert_eq!((got.password.as_str(), phone.passkeys_for("site.example".into()).len()), ("pw", 1));
+}
+
+/// A shared vault this device can no longer pull doesn't stop a passkey save elsewhere.
+#[test]
+fn passkey_register_past_a_revoked_vault() {
+    let url = server();
+    let (alice, _) = app();
+    let a = alice.signup(url.clone(), "alice".into(), "alice pw".into(), Some("setup-code".into())).unwrap().account.id;
+    let (bob, dir) = app();
+    let r = bob.signup(url.clone(), "bob".into(), "bob pw".into(), Some(alice.invite(a.clone()).unwrap())).unwrap();
+    alice.sync(a.clone()).unwrap();
+    let fam = alice.create_vault(a.clone(), "Family".into()).unwrap();
+    alice.share_vault(a.clone(), fam.clone(), "bob".into(), Role::Writer, None).unwrap();
+    // Bob's login for the site is in Family, which he then loses.
+    let mut login = item_template("login".into());
+    (login.title, login.username, login.urls) = ("Site".into(), "bob".into(), vec!["https://site.example".into()]);
+    bob.sync(r.account.id.clone()).unwrap();
+    bob.put_item(r.account.id.clone(), fam.clone(), None, login).unwrap();
+    alice.revoke(a, fam.clone(), "bob".into()).unwrap();
+    let ext = PlaintextApp::new(dir.to_str().unwrap().into(), "test".into());
+    ext.open_local(url, r.unlock.unwrap()).unwrap();
+    ext.passkey_register(None, "site.example".into(), String::new(), "bob".into(), b"uh".to_vec()).unwrap();
+    let got = ext.passkeys_for("site.example".into());
+    assert!(got.len() == 1 && got[0].vault_id != fam, "saved into a new login in his own vault");
+}
+
+/// A stale QuickType entry can name an item trashed since: it isn't filled.
+#[test]
+fn fill_login_refuses_a_trashed_item() {
+    let url = server();
+    let (app, _dir) = app();
+    let a = app.signup(url, "alice".into(), "alice pw".into(), Some("setup-code".into())).unwrap().account.id;
+    let personal = app.vaults().into_iter().find(|v| v.is_default).unwrap().id;
+    let mut login = item_template("login".into());
+    (login.title, login.password, login.urls) = ("Example".into(), "pw-123".into(), vec!["https://example.com/".into()]);
+    let id = app.put_item(a.clone(), personal.clone(), None, login).unwrap();
+    assert!(app.fill_login(a.clone(), personal.clone(), id.clone(), "https://example.com/".into()).is_ok());
+    app.trash_item(a.clone(), personal.clone(), id.clone()).unwrap();
+    assert!(app.fill_login(a, personal, id, "https://example.com/".into()).is_err());
 }

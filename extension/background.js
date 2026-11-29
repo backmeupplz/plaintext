@@ -12,6 +12,7 @@
 //            signin:<key> a sign-in waiting for the account's security key (holds the Account Unlock Key)
 import init, { Account, PendingSignIn, generate, insecureUrl, strength, totp } from './pkg/plaintext_wasm.js'
 import { send } from './lib/net.js'
+import { fail, fillLogin, fillTab, hostOf, tabPage } from './lib/tabs.js'
 
 const ready = init({ module_or_path: chrome.runtime.getURL('pkg/plaintext_wasm_bg.wasm') })
 const FIREFOX = chrome.runtime.getURL('').startsWith('moz-extension:')
@@ -36,12 +37,6 @@ const local = async (k) => (await chrome.storage.local.get(k))[k]
 const session = async (k) => (await chrome.storage.session.get(k))[k]
 const accounts = async () => (await local('accounts')) ?? []
 const settings = async () => ({ lockMinutes: 10, ...(await local('settings')) })
-
-function fail(name, message) {
-  const e = new Error(message)
-  e.name = name
-  return e
-}
 
 async function save(key, acct) {
   await chrome.storage.local.set({ [`local:${key}`]: acct.localState() })
@@ -223,49 +218,10 @@ async function savePending(tabId, yes) {
 
 // ---------- Pages ----------
 
-async function tabPage(tabId) {
-  const tab = await chrome.tabs.get(tabId)
-  return /^https?:/.test(tab.url ?? '') ? tab.url : null
-}
-
-function hostOf(url) {
-  try {
-    return new URL(url).host
-  } catch {
-    return null
-  }
-}
-
-/** Fill through the content script in the tab's top frame (never an iframe). */
-async function fillTab(tabId, request) {
-  const ask = () => chrome.tabs.sendMessage(tabId, request, { frameId: 0 })
-  try {
-    return await ask()
-  } catch {
-    // Opened before the extension was installed: no content script yet.
-    await chrome.scripting.executeScript({ target: { tabId, frameIds: [0] }, files: ['content.js'] })
-    return ask()
-  }
-}
-
 async function fill(tabId, key, vault, id) {
-  const page = await tabPage(tabId)
-  if (!page) throw fail('refused', "Plaintext fills only web pages (http and https).")
   const [, acct] = (await unlocked()).find(([a]) => a.key === key) ?? []
   if (!acct) throw fail('locked', 'Unlock Plaintext first.')
-  const creds = JSON.parse(acct.fill(vault, id, page))
-  const origin = new URL(page).origin
-  let r = await fillTab(tabId, { action: 'fill', ...creds, origin })
-  // The form posts somewhere else: fill only if the login is saved for that site too.
-  if (r?.needActions) {
-    for (const action of r.needActions) {
-      if (!/^https?:\/\//i.test(action)) throw fail('refused', "This form sends what you type somewhere other than a web page, so Plaintext won't fill it.")
-      acct.fill(vault, id, action)
-    }
-    r = await fillTab(tabId, { action: 'fill', ...creds, origin, allowActions: r.needActions })
-  }
-  if (r?.result === 'moved') throw fail('refused', 'The page changed before Plaintext could fill it. Try again.')
-  if (r?.result !== 'filled') throw fail('no_form', "Plaintext couldn't find a login form on this page.")
+  await fillLogin(tabId, (page) => JSON.parse(acct.fill(vault, id, page)))
   await touch()
   return true
 }

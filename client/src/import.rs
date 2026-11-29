@@ -1012,6 +1012,10 @@ pub(crate) mod tests {
         assert_eq!(hex::encode(&p.credential_id.0), "76c3b5c8d88046e69f57ced060607557");
         assert_eq!(p.user_handle.0, b"rq3h\xd1\xd6q\x82\xb7r\x85\x99\x8e\xfa\x1aWQ\xe3\xf6\t\xc8\xd7i\x8a{gK\xd8vU\x16V");
         assert_eq!((p.private_key.0.len(), &p.private_key.0[..2]), (138, &[0x30, 0x81][..]), "PKCS#8 DER");
+        // The apps sign in with it as it was imported.
+        let (ad, _) = plaintext_core::passkey::assert(&mut p.clone(), &[0; 32]).expect("a usable key");
+        assert_eq!(&ad[..32], &plaintext_core::crypto::sha256(p.rp_id.as_bytes())[..]);
+        assert!(plaintext_core::passkey::attestation(p).is_ok());
         assert_eq!(v[0].items[1].0.passkeys[0].user_handle.0, b"janeSmithUserHandle");
         assert_eq!((p.created, it.created, it.updated), (1_776_780_213_011, 1_776_780_212_740, 1_776_780_213_030));
         assert_eq!((p.extra["rp_name"].as_str(), p.extra["user_display_name"].as_str(), p.extra["key_curve"].as_str()), (Some("webauthn.io"), Some("John Doe"), Some("P-256")));

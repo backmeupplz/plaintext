@@ -8,6 +8,10 @@
 
 /* Begin PBXBuildFile section */
 		B10000000000000000000002 /* PlaintextFFI.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = B10000000000000000000001 /* PlaintextFFI.xcframework */; };
+		B20000000000000000000001 /* PlaintextFFI.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = B10000000000000000000001 /* PlaintextFFI.xcframework */; };
+		B30000000000000000000001 /* PlaintextFFI.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = B10000000000000000000001 /* PlaintextFFI.xcframework */; };
+		B20000000000000000000002 /* PlaintextAutoFill.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = B20000000000000000000003 /* PlaintextAutoFill.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		B30000000000000000000002 /* PlaintextSafari.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = B30000000000000000000003 /* PlaintextSafari.appex */; platformFilters = (macos, ); settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -25,20 +29,54 @@
 			remoteGlobalIDString = B10000000000000000000008;
 			remoteInfo = Plaintext;
 		};
+		B20000000000000000000004 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B10000000000000000000009 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = B20000000000000000000010;
+			remoteInfo = AutoFill;
+		};
+		B30000000000000000000004 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B10000000000000000000009 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = B30000000000000000000010;
+			remoteInfo = Safari;
+		};
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		B20000000000000000000005 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				B20000000000000000000002 /* PlaintextAutoFill.appex in Embed Foundation Extensions */,
+				B30000000000000000000002 /* PlaintextSafari.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		B10000000000000000000041 /* PlaintextUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PlaintextUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		B10000000000000000000001 /* PlaintextFFI.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = PlaintextFFI.xcframework; sourceTree = "<group>"; };
 		B10000000000000000000003 /* Plaintext.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Plaintext.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		B10000000000000000000021 /* PlaintextTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PlaintextTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		B20000000000000000000003 /* PlaintextAutoFill.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = PlaintextAutoFill.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		B30000000000000000000003 /* PlaintextSafari.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = PlaintextSafari.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		B10000000000000000000042 /* PlaintextUITests */ = {isa = PBXFileSystemSynchronizedRootGroup; path = PlaintextUITests; sourceTree = "<group>"; };
 		B10000000000000000000004 /* Plaintext */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Plaintext; sourceTree = "<group>"; };
-		B10000000000000000000030 /* Generated */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (B10000000000000000000031 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); path = Generated; sourceTree = "<group>"; };
+		B10000000000000000000030 /* Generated */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (B10000000000000000000031 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, B20000000000000000000008 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, B30000000000000000000008 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); path = Generated; sourceTree = "<group>"; };
 		B10000000000000000000022 /* PlaintextTests */ = {isa = PBXFileSystemSynchronizedRootGroup; path = PlaintextTests; sourceTree = "<group>"; };
+		B20000000000000000000006 /* AutoFill */ = {isa = PBXFileSystemSynchronizedRootGroup; path = AutoFill; sourceTree = "<group>"; };
+		B20000000000000000000007 /* Shared */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Shared; sourceTree = "<group>"; };
+		B30000000000000000000006 /* Safari */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Safari; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -49,6 +87,22 @@
 				headers/plaintext_ffiFFI.h,
 			);
 			target = B10000000000000000000008 /* Plaintext */;
+		};
+		B20000000000000000000008 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				headers/module.modulemap,
+				headers/plaintext_ffiFFI.h,
+			);
+			target = B20000000000000000000010 /* AutoFill */;
+		};
+		B30000000000000000000008 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				headers/module.modulemap,
+				headers/plaintext_ffiFFI.h,
+			);
+			target = B30000000000000000000010 /* Safari */;
 		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
@@ -75,6 +129,22 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		B20000000000000000000009 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B20000000000000000000001 /* PlaintextFFI.xcframework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B30000000000000000000009 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B30000000000000000000001 /* PlaintextFFI.xcframework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -82,6 +152,9 @@
 			isa = PBXGroup;
 			children = (
 				B10000000000000000000004 /* Plaintext */,
+				B20000000000000000000007 /* Shared */,
+				B20000000000000000000006 /* AutoFill */,
+				B30000000000000000000006 /* Safari */,
 				B10000000000000000000030 /* Generated */,
 				B10000000000000000000022 /* PlaintextTests */,
 				B10000000000000000000042 /* PlaintextUITests */,
@@ -96,6 +169,8 @@
 				B10000000000000000000003 /* Plaintext.app */,
 				B10000000000000000000021 /* PlaintextTests.xctest */,
 				B10000000000000000000041 /* PlaintextUITests.xctest */,
+				B20000000000000000000003 /* PlaintextAutoFill.appex */,
+				B30000000000000000000003 /* PlaintextSafari.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -110,13 +185,17 @@
 				B10000000000000000000011 /* Sources */,
 				B10000000000000000000005 /* Frameworks */,
 				B10000000000000000000012 /* Resources */,
+				B20000000000000000000005 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				B20000000000000000000011 /* PBXTargetDependency */,
+				B30000000000000000000011 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				B10000000000000000000004 /* Plaintext */,
+				B20000000000000000000007 /* Shared */,
 				B10000000000000000000030 /* Generated */,
 			);
 			name = Plaintext;
@@ -164,6 +243,49 @@
 			productReference = B10000000000000000000041 /* PlaintextUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
+		B20000000000000000000010 /* AutoFill */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B20000000000000000000012 /* Build configuration list for PBXNativeTarget "AutoFill" */;
+			buildPhases = (
+				B2000000000000000000000A /* Sources */,
+				B20000000000000000000009 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				B20000000000000000000006 /* AutoFill */,
+				B20000000000000000000007 /* Shared */,
+				B10000000000000000000030 /* Generated */,
+			);
+			name = AutoFill;
+			productName = AutoFill;
+			productReference = B20000000000000000000003 /* PlaintextAutoFill.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		B30000000000000000000010 /* Safari */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B30000000000000000000012 /* Build configuration list for PBXNativeTarget "Safari" */;
+			buildPhases = (
+				B3000000000000000000000A /* Sources */,
+				B30000000000000000000009 /* Frameworks */,
+				B3000000000000000000000C /* Extension files */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				B30000000000000000000006 /* Safari */,
+				B20000000000000000000007 /* Shared */,
+				B10000000000000000000030 /* Generated */,
+			);
+			name = Safari;
+			productName = Safari;
+			productReference = B30000000000000000000003 /* PlaintextSafari.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -199,6 +321,8 @@
 				B10000000000000000000008 /* Plaintext */,
 				B10000000000000000000024 /* PlaintextTests */,
 				B10000000000000000000044 /* PlaintextUITests */,
+				B20000000000000000000010 /* AutoFill */,
+				B30000000000000000000010 /* Safari */,
 			);
 		};
 /* End PBXProject section */
@@ -212,6 +336,28 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		B3000000000000000000000C /* Extension files */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Extension files";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# The web extension's files, shared with Chrome and Firefox (extension/).\nexec /usr/bin/python3 \"$SRCROOT/../extension/package.py\" safari \"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		B10000000000000000000011 /* Sources */ = {
@@ -235,6 +381,20 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		B2000000000000000000000A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B3000000000000000000000A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -247,6 +407,17 @@
 			isa = PBXTargetDependency;
 			target = B10000000000000000000008 /* Plaintext */;
 			targetProxy = B10000000000000000000040 /* PBXContainerItemProxy */;
+		};
+		B20000000000000000000011 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = B20000000000000000000010 /* AutoFill */;
+			targetProxy = B20000000000000000000004 /* PBXContainerItemProxy */;
+		};
+		B30000000000000000000011 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			platformFilters = (macos, );
+			target = B30000000000000000000010 /* Safari */;
+			targetProxy = B30000000000000000000004 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -431,6 +602,124 @@
 			};
 			name = Release;
 		};
+		B20000000000000000000013 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				"CODE_SIGN_ENTITLEMENTS[config=Debug][sdk=macosx*]" = Extension-Debug.entitlements;
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphone*]" = "AutoFill-iOS.entitlements";
+				CODE_SIGN_ENTITLEMENTS = AutoFill.entitlements;
+				INFOPLIST_FILE = "AutoFill-Info.plist";
+				INFOPLIST_KEY_NSFaceIDUsageDescription = "Fill passwords and passkeys from Plaintext after Face ID.";
+				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks @executable_path/../../Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = com.borodutch.plaintext.autofill;
+				PRODUCT_NAME = PlaintextAutoFill;
+				SDKROOT = auto;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = ACWP4F58HZ;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Plaintext;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 0.1.0;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		B20000000000000000000014 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				"CODE_SIGN_ENTITLEMENTS[config=Debug][sdk=macosx*]" = Extension-Debug.entitlements;
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphone*]" = "AutoFill-iOS.entitlements";
+				CODE_SIGN_ENTITLEMENTS = AutoFill.entitlements;
+				INFOPLIST_FILE = "AutoFill-Info.plist";
+				INFOPLIST_KEY_NSFaceIDUsageDescription = "Fill passwords and passkeys from Plaintext after Face ID.";
+				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks @executable_path/../../Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = com.borodutch.plaintext.autofill;
+				PRODUCT_NAME = PlaintextAutoFill;
+				SDKROOT = auto;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = ACWP4F58HZ;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Plaintext;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 0.1.0;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		B30000000000000000000013 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				"CODE_SIGN_ENTITLEMENTS[config=Debug][sdk=macosx*]" = Extension-Debug.entitlements;
+				CODE_SIGN_ENTITLEMENTS = Safari.entitlements;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				INFOPLIST_FILE = "Safari-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks @executable_path/../../../../Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = com.borodutch.plaintext.safari;
+				PRODUCT_NAME = PlaintextSafari;
+				SDKROOT = macosx;
+				SUPPORTED_PLATFORMS = macosx;
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = ACWP4F58HZ;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Plaintext;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 0.1.0;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		B30000000000000000000014 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				"CODE_SIGN_ENTITLEMENTS[config=Debug][sdk=macosx*]" = Extension-Debug.entitlements;
+				CODE_SIGN_ENTITLEMENTS = Safari.entitlements;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				INFOPLIST_FILE = "Safari-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks @executable_path/../../../../Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = com.borodutch.plaintext.safari;
+				PRODUCT_NAME = PlaintextSafari;
+				SDKROOT = macosx;
+				SUPPORTED_PLATFORMS = macosx;
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = ACWP4F58HZ;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Plaintext;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 0.1.0;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -466,6 +755,24 @@
 			buildConfigurations = (
 				B10000000000000000000048 /* Debug */,
 				B10000000000000000000049 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B20000000000000000000012 /* Build configuration list for PBXNativeTarget "AutoFill" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B20000000000000000000013 /* Debug */,
+				B20000000000000000000014 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B30000000000000000000012 /* Build configuration list for PBXNativeTarget "Safari" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B30000000000000000000013 /* Debug */,
+				B30000000000000000000014 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

@@ -22,6 +22,8 @@ zip = { version = "9", default-features = false, features = ["deflate"] }
 js-sys = "0.3"
 
 [dev-dependencies]
+# The import tests sign with imported passkeys.
+plaintext-core = { path = "../core", features = ["passkey"] }
 plaintext-server = { path = "../server" }
 tokio = { version = "1", features = ["rt-multi-thread", "net"] }
 axum = "0.8"
