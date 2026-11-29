@@ -235,8 +235,10 @@ fn origin(cfg: &Config) -> String {
 
 /// Sign in with the password. If the account needs a security key and this
 /// computer isn't trusted yet, the key plugged in answers (a touch); failing
-/// that, the approval page in a browser or a recovery code. The computer is
-/// then trusted, so it isn't asked again, unless the page approved it (which can be phished).
+/// that (or if the server refuses its answer), the approval page in a browser
+/// or a recovery code. An account that refuses the page takes Enter to try the
+/// key again, or a recovery code. The computer is then trusted, so it isn't
+/// asked again, unless the page approved it (which can be phished).
 pub fn sign_in(cfg: &Config, d: &Derived, device: &str, auth: &mut dyn Authenticator, ask: Ask) -> Res<S> {
     let trust = state::entry(cfg, "trust")?.find().unwrap_or_default();
     let mut p = match Session::sign_in(state::http(&cfg.server)?, d, device, trust.as_deref())? {
@@ -285,7 +287,7 @@ pub fn sign_in(cfg: &Config, d: &Derived, device: &str, auth: &mut dyn Authentic
             let code = Some(a.trim()).filter(|c| !c.is_empty());
             if code.is_none() && p.needed.direct_only {
                 if retries == 4 {
-                    return Err("the security key didn't answer and no recovery code was given".into());
+                    return Err("no recovery code was given and the security key didn't sign in".into());
                 }
                 retries += 1;
                 if !retry {
@@ -601,6 +603,9 @@ pub mod tests {
         pub signin: Vec<(String, plaintext_server::SoftKey)>,
         /// How many sign-in touches fail before it answers, as if unplugged.
         pub unplugged: usize,
+        /// The next sign-in answer carries a counter that went back (the server
+        /// refuses it); the one after is right again.
+        pub rewound: bool,
     }
 
     impl Authenticator for Soft {
@@ -665,7 +670,12 @@ pub mod tests {
                 return Err("no security key found".into());
             }
             let (_, k) = self.signin.iter_mut().find(|(r, k)| r == rp && creds.contains(&k.id)).ok_or("the security key plugged in isn't one this account signs in with")?;
+            let count = k.count;
+            if std::mem::take(&mut self.rewound) {
+                k.count = 0;
+            }
             let a = k.sign(rp, client_data.to_vec());
+            k.count = k.count.max(count);
             Ok((a.id.0, a.auth_data.0, a.signature.0))
         }
         fn output(&self, cred: &[u8], salt: &[u8; 32], uv: bool) -> Res<Zeroizing<[u8; 32]>> {
@@ -862,6 +872,14 @@ pub mod tests {
         (yubi.touches, yubi.unplugged) = (0, 1);
         sign_in(&cfg, &d, "test", &mut yubi, &mut enter).unwrap();
         assert_eq!((asked.take().len(), yubi.touches), (1, 2));
+        assert!(state::entry(&cfg, "trust").unwrap().find().unwrap_or_default().is_some(), "a touch earns trust");
+        // So does a key whose answer the server refused (its counter went back) once it answers right; Enter never spends a code.
+        state::entry(&cfg, "trust").unwrap().delete().unwrap();
+        (yubi.touches, yubi.rewound) = (0, true);
+        sign_in(&cfg, &d, "test", &mut yubi, &mut enter).unwrap();
+        let prompts = asked.take();
+        assert_eq!((prompts.len(), yubi.touches, yubi.rewound), (1, 2, false));
+        assert!(prompts[0].contains("Enter") && !prompts[0].contains("/v1/login/key#"), "{prompts:?}");
         assert!(state::entry(&cfg, "trust").unwrap().find().unwrap_or_default().is_some(), "a touch earns trust");
         // Enter alone gives up after five tries in all, without a code.
         state::entry(&cfg, "trust").unwrap().delete().unwrap();
