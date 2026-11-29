@@ -48,6 +48,12 @@ pub struct Keyring {
     /// device can't be shown a vault as it was before someone was removed.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub rosters: BTreeMap<Hex, (u64, B64)>,
+    /// For a vault in `rosters`: the checkpoint it goes with, who created the vault
+    /// and whether we were an owner then, so a device that can't open it can still
+    /// tell ours from others' (`Vault::apply`). Kept apart from `rosters` so older
+    /// clients still read the keyring.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub creators: BTreeMap<Hex, ((u64, B64), String, bool)>,
     #[serde(flatten)]
     pub extra: serde_json::Map<String, serde_json::Value>,
 }
@@ -117,6 +123,7 @@ impl Keyring {
             default_vault: None,
             owner: None,
             rosters: BTreeMap::new(),
+            creators: BTreeMap::new(),
             extra: Default::default(),
         }
     }
@@ -212,11 +219,19 @@ impl Keyring {
                 self.rosters.insert(*id, (*v, h.clone()));
             }
         }
+        // A vault's creator never changes, so a record naming another comes from a
+        // forged chain: keep ours, which then matches no checkpoint, or no record.
+        for (id, c) in &other.creators {
+            if self.creators.get(id).is_none_or(|mine| c.0.0 > mine.0.0 && c.1 == mine.1) {
+                self.creators.insert(*id, c.clone());
+            }
+        }
         self.contacts != other.contacts
             || self.invites != other.invites
             || self.default_vault != other.default_vault
             || self.owner != other.owner
             || self.rosters != other.rosters
+            || self.creators != other.creators
     }
 
     pub fn mark_verified(&mut self, username: &str) -> bool {

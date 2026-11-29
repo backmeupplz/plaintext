@@ -374,12 +374,24 @@ fn lying_server_and_hostile_users() {
     // Dropping its unsent change doesn't make it yours again, though it's the signup vault.
     assert_eq!(a3.discard_changes(&mine).unwrap(), 1);
     a3.sync().unwrap();
-    assert!(a3.problems.iter().any(|p| p.contains(&format!("plaintext vault leave {mine}"))), "{:?}", a3.problems);
+    assert!(a3.problems.iter().any(|p| p.contains(&format!("plaintext vault leave {mine}")) && p.leave == Some(mine)), "{:?}", a3.problems);
     // And when an old copy of it fails to sync.
     a3.t.hide.set(None);
     *a3.t.replay.borrow_mut() = Some((format!("/v1/vaults/{mine}?"), old));
     a3.sync().unwrap();
-    assert!(a3.problems.iter().any(|p| p.contains("older or different copy") && p.contains(&format!("plaintext vault leave {mine}"))), "{:?}", a3.problems);
+    assert!(a3.problems.iter().any(|p| p.contains("older or different copy") && p.contains(&format!("plaintext vault leave {mine}")) && p.leave == Some(mine)), "{:?}", a3.problems);
+    // Made an owner again, as another device of hers verified: hidden from this one,
+    // whose copy still says she was demoted, it's hers again and isn't offered (#1017).
+    *a3.t.replay.borrow_mut() = None;
+    a3.sync().unwrap();
+    bob.sync().unwrap();
+    bob.share_vault(&mine, "alice", Role::Owner, None).unwrap();
+    alice.sync().unwrap();
+    a3.t.hide.set(Some(mine));
+    a3.sync().unwrap();
+    assert_eq!(a3.hidden[&mine].role("alice", now()), Some(Role::Writer));
+    assert!(a3.problems.iter().any(|p| p.vault == Some(mine) && p.contains("counts against your storage")), "{:?}", a3.problems);
+    assert!(!a3.problems.iter().any(|p| p.contains("vault leave") || p.leave == Some(mine)), "{:?}", a3.problems);
     let _ = std::fs::remove_file(&path);
 }
 
@@ -1221,7 +1233,7 @@ fn nobody_is_stuck_paying_for_a_vault() {
     let (url, path) = server_with(plaintext_server::Config { open_signup: true, quota: Some(4 << 20), ..Default::default() });
     let (_, mut mallory) = join(Http::new(&url), "mallory", "mallory pw", None, "t");
     let (_, mut mallory2) = join(Http::new(&url), "mallory2", "mallory2 pw", None, "t");
-    let (_, mut bob) = join(Http::new(&url), "bob", "bob pw", None, "t");
+    let (bsk, mut bob) = join(Http::new(&url), "bob", "bob pw", None, "t");
     let creator = |v: &Hex| {
         plaintext_server::open_db(path.to_str().unwrap())
             .unwrap()
@@ -1260,7 +1272,7 @@ fn nobody_is_stuck_paying_for_a_vault() {
     assert_eq!(creator(&trap), None);
 
     // A creator whose membership expired can still leave.
-    let (_, mut carol) = join(Http::new(&url), "carol", "carol pw", None, "t");
+    let (csk, mut carol) = join(Http::new(&url), "carol", "carol pw", None, "t");
     // (Her own roster says so: a server that only stops listing a vault you created
     // and own can't get you hinted to leave it, which deletes it.)
     let old = carol.create_vault("Old").unwrap();
@@ -1273,6 +1285,11 @@ fn nobody_is_stuck_paying_for_a_vault() {
     assert!(acct.paid.contains(&old) && !acct.vaults.contains(&old), "{acct:?}");
     carol.sync().unwrap();
     assert!(carol.problems.iter().any(|p| p.contains(&format!("plaintext vault leave {old}"))), "{:?}", carol.problems);
+    // A fresh device of hers offers to leave it too: her laptop verified she'd been
+    // demoted in it, and the keyring keeps that with the roster checkpoint (#1017).
+    let mut fresh = Session::login(Http::new(&url), &derive("carol pw", &csk), "tablet").unwrap();
+    fresh.sync().unwrap();
+    assert!(fresh.problems.iter().any(|p| p.contains(&format!("plaintext vault leave {old}")) && p.leave == Some(old)), "{:?}", fresh.problems);
     carol.leave_vault(&old).unwrap();
     assert_eq!(creator(&old).as_deref(), Some("bob"));
 
@@ -1335,8 +1352,44 @@ fn nobody_is_stuck_paying_for_a_vault() {
         named.len() == 1 && named[0].starts_with("vault Stale wasn't updated") && named[0].contains(&format!("it counts against your storage (plaintext vault leave {stale} ")) && named[0].leave == Some(stale),
         "{named:?}"
     );
+    // So does a fresh device of his: a device of his verified that mallory made it.
+    // (A keyring from before that was kept gets it from the copy, though it no longer opens.)
+    bob.keyring.creators.remove(&stale);
+    bob.keyring_dirty = true;
+    bob.save_keyring().unwrap();
+    bob.sync().unwrap();
+    let mut fresh = Session::login(Http::new(&url), &derive("bob pw", &bsk), "tablet").unwrap();
+    fresh.sync().unwrap();
+    assert!(fresh.problems.iter().any(|p| p.contains(&format!("plaintext vault leave {stale}")) && p.leave == Some(stale)), "{:?}", fresh.problems);
+    // Not without that record (a checkpoint an older client made), or with one for another roster.
+    let record = fresh.keyring.creators.remove(&stale).unwrap();
+    fresh.sync().unwrap();
+    assert!(fresh.problems.iter().any(|p| p.contains(&format!("plaintext vault leave {stale}")) && p.leave.is_none()), "{:?}", fresh.problems);
+    fresh.keyring.creators.insert(stale, (((record.0).0, B64(vec![0])), record.1.clone(), record.2));
+    fresh.sync().unwrap();
+    assert!(fresh.problems.iter().any(|p| p.contains(&format!("plaintext vault leave {stale}")) && p.leave.is_none()), "{:?}", fresh.problems);
+    // Nor when mallory's name on it is a chain forged under bob's signup vault id (#1001).
+    fresh.keyring.creators.insert(stale, record);
+    let signup = fresh.keyring.default_vault.replace(stale);
+    fresh.sync().unwrap();
+    assert!(fresh.problems.iter().any(|p| p.contains(&format!("vault {stale} wasn't updated"))), "{:?}", fresh.problems);
+    assert!(!fresh.problems.iter().any(|p| p.contains(&format!("vault leave {stale}")) || p.leave == Some(stale)), "{:?}", fresh.problems);
+    fresh.keyring.default_vault = signup;
     bob.leave_vault(&stale).unwrap();
     assert_eq!(creator(&stale), None);
+
+    // A vault bob left and was added back to, that then fails to verify, is offered too.
+    let back = mallory.create_vault("Back").unwrap();
+    mallory.share_vault(&back, "bob", Role::Writer, None).unwrap();
+    bob.sync().unwrap();
+    bob.leave_vault(&back).unwrap();
+    mallory.sync().unwrap();
+    mallory.share_vault(&back, "bob", Role::Writer, None).unwrap();
+    mallory.put_item(&back, plaintext_core::new_item_id(), item("Later", "x")).unwrap();
+    mallory.sync().unwrap();
+    exec(&path, &format!("UPDATE manifests SET signed = replace(signed, '\"signer\":\"mallory\"', '\"signer\":\"bob\"') WHERE vault_id = x'{back}'"));
+    bob.sync().unwrap();
+    assert!(bob.problems.iter().any(|p| p.contains(&format!("plaintext vault leave {back}")) && p.leave == Some(back)), "{:?}", bob.problems);
 
     // Mallory makes bob's agent the owner of a vault and leaves: it counts against
     // bob, his sync says so, and he takes the agent out, which deletes it.

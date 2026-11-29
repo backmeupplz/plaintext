@@ -177,6 +177,12 @@ impl Vault {
         Ok(Zeroizing::new(k.0.as_slice().try_into().map_err(|_| Error::Tampered)?))
     }
 
+    /// Record in `keyring` who created this vault and whether we own it, if its
+    /// verified roster is the one the keyring checkpoints; true if that's news.
+    pub fn note_creator(&self, keyring: &mut Keyring) -> bool {
+        self.roster.as_ref().is_some_and(|r| note_creator(keyring, r, &self.roster_hash, &self.creator))
+    }
+
     pub fn role(&self, username: &str, now: u64) -> Option<Role> {
         self.roster.as_ref()?.members.iter().find(|m| m.username == username && active(m, now)).map(|m| m.role)
     }
@@ -395,6 +401,7 @@ impl Vault {
             keyring.rosters.insert(self.id, (roster.version, roster_hash.clone()));
             kr_changed = true;
         }
+        kr_changed |= note_creator(keyring, &roster, &roster_hash, &creator);
         // An agent obeys its owner only: a vault counts if its owner signed some
         // version of its roster, which no server can fake.
         if keyring.owner.is_some() && !owner_signed {
@@ -840,6 +847,18 @@ impl Vault {
         let raw = open(&account.account_key, &ad("vault-snapshot", &[&account.id, &id.0]), blob)?;
         serde_json::from_slice(&raw).map_err(|_| Error::BadJson)
     }
+}
+
+/// `Keyring::creators` for `roster` (hashing to `hash`), if it's the checkpointed
+/// roster and not yet recorded. Owners never expire, so no clock is needed.
+fn note_creator(keyring: &mut Keyring, roster: &Roster, hash: &B64, creator: &str) -> bool {
+    let (id, checkpoint) = (roster.vault_id, (roster.version, hash.clone()));
+    if keyring.rosters.get(&id) != Some(&checkpoint) || keyring.creators.get(&id).is_some_and(|c| c.0 == checkpoint) {
+        return false;
+    }
+    let owner = roster.members.iter().any(|m| m.username == keyring.username && m.role == Role::Owner);
+    keyring.creators.insert(id, (checkpoint, creator.to_string(), owner));
+    true
 }
 
 #[cfg(test)]

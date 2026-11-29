@@ -1303,6 +1303,31 @@ fn vault_keys_and_identities_carry_ml_kem() {
     assert!(Keyring::new("bob").pin_identity(&bad).is_err());
 }
 
+/// Who created a vault travels with the roster checkpoint: the newer one wins a
+/// merge unless it names another creator, and a keyring without it (an older
+/// client's) still reads.
+#[test]
+fn keyring_merges_creators_with_checkpoints() {
+    let id = Hex([9; 16]);
+    let at = |v: u64| (v, B64(vec![v as u8]));
+    let mut a = Keyring::new("alice");
+    let mut b = Keyring::new("alice");
+    a.creators.insert(id, (at(1), "alice".into(), true));
+    b.creators.insert(id, (at(2), "alice".into(), false));
+    assert!(!a.merge_from(&b));
+    assert_eq!(a.creators[&id], (at(2), "alice".into(), false));
+    a.creators.insert(id, (at(3), "alice".into(), true));
+    assert!(a.merge_from(&b), "this copy's newer entry wins and gets uploaded");
+    assert_eq!(a.creators[&id].0, at(3));
+    // A vault's creator never changes: a newer record naming another is forged.
+    b.creators.insert(id, (at(9), "mallory".into(), false));
+    assert!(a.merge_from(&b));
+    assert_eq!(a.creators[&id].1, "alice");
+    let mut json = serde_json::to_value(&a).unwrap();
+    json.as_object_mut().unwrap().remove("creators");
+    assert!(serde_json::from_value::<Keyring>(json).unwrap().creators.is_empty());
+}
+
 /// An older app's snapshot with changes pending takes its `base`s from the
 /// latest manifest, fetched on its own, also one an older app wrote (with its
 /// sealed part inside): then it pushes in parts and drops a delete the server

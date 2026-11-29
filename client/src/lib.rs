@@ -505,6 +505,10 @@ impl<T: AsyncTransport> Session<T> {
             let v = self.vaults.remove(&id).expect("listed above");
             self.hidden.insert(id, v);
         }
+        // Copies verified before the keyring kept creators, even ones that don't open any more.
+        for v in self.vaults.values().chain(self.hidden.values()) {
+            self.keyring_dirty |= v.note_creator(&mut self.keyring);
+        }
         self.problems.clear();
         self.unsendable.clear();
         // A vault whose account is out of storage (507) keeps its unpushed changes and
@@ -636,29 +640,47 @@ impl<T: AsyncTransport> Session<T> {
 
     /// Whether a problem may offer to leave vault `id` (`Problem::leave`): never our
     /// own, and with no verified roster here, only a vault none of our devices ever
-    /// verified (an agent's, say). A fresh device can't tell which of the others we
+    /// verified (an agent's, say) or one the keyring's checkpoint says isn't ours
+    /// (`checked_own`). Without that a device can't tell which of the others we
     /// created, and a server can hide one to get it offered.
     // ponytail: a server that also serves a fresh device an older keyring (without the
-    // vault's checkpoint) gets past this; the CLI hint (#998) has the same ceiling.
+    // vault's checkpoint, or from before we were made an owner again) gets past this,
+    // and a forged record it then uploads (with a roster version above the real
+    // checkpoint's) reaches devices that have no record for that vault yet; the CLI
+    // hint (#998) has the same ceiling.
     fn leavable(&self, id: &Hex) -> bool {
         let here = self.vaults.get(id).or_else(|| self.hidden.get(id)).is_some_and(|v| v.roster.is_some());
-        !self.is_own(id) && (here || !self.keyring.rosters.contains_key(id))
+        !self.is_own(id) && (here || self.checked_own(id) == Some(false) || !self.keyring.rosters.contains_key(id))
+    }
+
+    /// `is_own` as of the roster the keyring checkpoints for vault `id`, which some
+    /// device of ours verified (`Keyring::creators`), if it's recorded.
+    fn checked_own(&self, id: &Hex) -> Option<bool> {
+        let (_, creator, owner) = self.keyring.creators.get(id).filter(|c| self.keyring.rosters.get(id) == Some(&c.0))?;
+        Some(if creator == self.username() { *owner } else { self.keyring.default_vault == Some(*id) })
     }
 
     /// Whether vault `id` is our own, as far as this device can tell: one we created
     /// whose roster, as last verified here, lists us as an owner, or the one made at
     /// signup unless we created it and were demoted since (with another creator, or no
-    /// verified roster). Sync never suggests leaving (deleting) it.
+    /// verified roster). The same goes for the roster a device of ours verified last
+    /// (`checked_own`) where that says it's ours, or this device has no copy. Sync never
+    /// suggests leaving (deleting) it.
     fn is_own(&self, id: &Hex) -> bool {
         let me = self.username();
         let signup = self.keyring.default_vault == Some(*id);
+        // Never below what a device of ours verified last: a copy here may be older.
+        if self.checked_own(id) == Some(true) {
+            return true;
+        }
         match self.vaults.get(id).or_else(|| self.hidden.get(id)) {
             // We signed the signup vault's first roster, so a chain under its id that names
             // another creator (served to a device without its checkpoint, #1001) is forged.
             Some(v) if v.roster.is_some() => if v.creator == me { v.role(me, now()) == Some(Role::Owner) } else { signup },
             // A vault reset to its rollback guard (`discard_changes`) names a creator only if
-            // it was ours; the signup vault counts only for a device that never had a copy.
-            v => v.filter(|v| v.counter > 0).map_or(signup, |v| v.creator == me),
+            // it was ours. With no copy, what a device of ours last verified decides, and
+            // failing that, the signup vault counts.
+            v => v.filter(|v| v.counter > 0).map_or_else(|| self.checked_own(id).unwrap_or(signup), |v| v.creator == me),
         }
     }
 
