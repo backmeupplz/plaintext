@@ -55,7 +55,7 @@ async function withPin(rpId) {
 }
 
 async function withoutPin(r) {
-  if (!r.cred) return r
+  if (r.error) return r
   const id = new Uint8Array(r.cred.match(/../g).map((x) => parseInt(x, 16)))
   try { r.noUv = await prf(r.rpId === '(origin)' ? '' : r.rpId, id, 'discouraged', 'a') } catch (e) { r.noUv = { error: err(e) } }
   // Control: the same request without PRF, to tell a browser that asks for the PIN because of PRF.
@@ -68,5 +68,9 @@ async function withoutPin(r) {
 document.getElementById('go').onclick = async () => {
   const out = document.getElementById('out')
   out.textContent = 'Follow your browser’s prompts…'
-  out.textContent = JSON.stringify(await withoutPin(await withPin(document.getElementById('rp').value.trim())), null, 2)
+  try {
+    out.textContent = JSON.stringify(await withoutPin(await withPin(document.getElementById('rp').value.trim())), null, 2)
+  } catch (e) {
+    out.textContent = err(e)
+  }
 }
