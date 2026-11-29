@@ -356,6 +356,7 @@ async function confirmLeave(note, banner, p) {
     c.name ? null : `Vault ${p.vault}.`,
     "This takes you and your agents out of the vault. If nobody else uses it, it's deleted with everything in it.",
     c.only_owner && "You're its only owner: the others keep it, but nobody can add people to it or replace its key any more.",
+    c.may_delete && "It counts against your storage: if none of the others has room for it, it's deleted for everyone.",
     c.unsent && "Changes to it that haven't reached the server yet are lost.",
   ]
   const key = banner.leaveKey

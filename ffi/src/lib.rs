@@ -297,6 +297,10 @@ pub struct LeaveCheck {
     pub only_owner: bool,
     /// Changes to it that haven't reached the server yet, which are lost.
     pub unsent: bool,
+    /// It counts against this account, which didn't create it or whose device
+    /// can't open it: if none of the others has room for it, it's deleted
+    /// for everyone.
+    pub may_delete: bool,
 }
 
 #[derive(uniffi::Record)]
@@ -1826,6 +1830,7 @@ impl PlaintextApp {
                 name: v.filter(|v| v.roster.is_some() && !v.meta.name.is_empty()).map(|v| v.meta.name.clone()),
                 only_owner: s.leaves_ownerless(&id)?,
                 unsent: v.is_some_and(|v| v.has_changes()),
+                may_delete: s.leave_may_delete(&id)?,
             })
         })
     }

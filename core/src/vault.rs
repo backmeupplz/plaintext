@@ -919,14 +919,15 @@ impl Vault {
         let c = keyring.contacts.get(username).ok_or(Error::UnknownUser(username.into()))?;
         let member = Member { username: username.into(), sign_pk: c.sign_pk.clone(), enc_pk: c.enc_pk.clone(), kem_pk: c.kem_pk.clone(), role, expires };
         let mut r = self.next_roster(me, now)?;
-        let old = r.members.iter().find(|m| m.username == username).map(|m| m.role);
+        let old = r.members.iter().find(|m| m.username == username).map(|m| (m.role, m.expires.is_some_and(|e| now >= e)));
         r.members.retain(|m| m.username != username);
         r.members.push(member.clone());
         // A demoted member still holds the key, so demotion replaces it, like removal.
-        if old.is_some_and(|o| role < o) {
-            return self.rotate(me, r);
+        if old.is_some_and(|(o, _)| role < o) {
+            return self.rotate(me, r, now);
         }
-        let keys = if old.is_none() { vec![wrap(&self.key()?, &self.id, r.epoch, &member)?] } else { vec![] };
+        // Newcomers get the key, and so do members whose access had expired: a rotation since may have left them out.
+        let keys = if old.is_none_or(|(_, lapsed)| lapsed && active(&member, now)) { vec![wrap(&self.key()?, &self.id, r.epoch, &member)?] } else { vec![] };
         Ok(RosterUpdate { roster: me.sign_doc("roster", &r), keys, rotation: None })
     }
 
@@ -938,18 +939,21 @@ impl Vault {
         }
         let mut r = self.next_roster(me, now)?;
         r.members.retain(|m| !usernames.contains(&m.username.as_str()));
-        self.rotate(me, r)
+        self.rotate(me, r, now)
     }
 
-    /// A new epoch: fresh key for the members of `r`, every item re-sealed.
-    fn rotate(&self, me: &Me, mut r: Roster) -> Result<RosterUpdate, Error> {
+    /// A new epoch: fresh key for the current members of `r`, every item re-sealed.
+    /// Members whose access expired stay listed only while removing them would move the
+    /// vault's charge to an account with no room (`VaultResponse::keep`); they get no
+    /// new key (`grant` gives them one if extended).
+    fn rotate(&self, me: &Me, mut r: Roster, now: u64) -> Result<RosterUpdate, Error> {
         if self.has_changes() {
             return Err(Error::PendingChanges);
         }
         r.epoch += 1;
         let vk = random_key();
         r.key_check = key_check(&vk, &self.id, r.epoch);
-        let keys = r.members.iter().map(|m| wrap(&vk, &self.id, r.epoch, m)).collect::<Result<_, _>>()?;
+        let keys = r.members.iter().filter(|m| m.expires.is_none_or(|e| now < e)).map(|m| wrap(&vk, &self.id, r.epoch, m)).collect::<Result<_, _>>()?;
         let old = self.key()?;
         let mut upserts = Vec::new();
         let mut items = BTreeMap::new();

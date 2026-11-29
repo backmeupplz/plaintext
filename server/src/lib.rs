@@ -81,6 +81,11 @@ const BAD: StatusCode = StatusCode::BAD_REQUEST;
 const DENIED: (StatusCode, &str) = (StatusCode::FORBIDDEN, "not allowed");
 /// A stage past `STAGE_SLACK` on a server without a quota.
 const TOO_BIG: (StatusCode, &str) = (StatusCode::PAYLOAD_TOO_LARGE, "too much waiting to be added to this vault at once: send fewer changes at a time");
+/// Removing the member a vault counts against moves it onto the remover.
+const TAKES_ON: (StatusCode, &str) = (
+    StatusCode::INSUFFICIENT_STORAGE,
+    "removing this member moves the vault's storage onto your account, which doesn't have room for it: delete items from the vault, or make room in your account, first",
+);
 /// 507, not 413: clients tell a full account from a request that's too big.
 const FULL: (StatusCode, &str) =
     (StatusCode::INSUFFICIENT_STORAGE, "the account this counts against is out of storage: delete items (larger ones first: each deletion stores a small record, so deleting a tiny item may free nothing), share links or sent messages, or leave a vault someone handed you, to make room (attachments are freed about a week later, by a device that syncs the vault)");
@@ -1176,8 +1181,9 @@ fn in_set(col: &str) -> String {
 /// Takes `username` and their agents out of `vault`, which the remaining members'
 /// owners then rekey (`gone` in the vault response). The vault is deleted if
 /// nobody else uses it. With `keep_an_owner`, refused while `username` is its only
-/// owner and others use it.
-fn leave_vault(tx: &Transaction, vault: &[u8], username: &str, why: &str, keep_an_owner: bool) -> R<()> {
+/// owner and others use it. With `give_up`, they'd rather it were deleted than be
+/// held to it (`held_to`): their device can't open it.
+fn leave_vault(tx: &Transaction, cfg: &Config, vault: &[u8], username: &str, why: &str, keep_an_owner: bool, give_up: bool) -> R<()> {
     // Members who keep the vault: current, not disabled, not leaving.
     let rest: Vec<(String, String)> = tx
         .prepare(&format!(
@@ -1206,41 +1212,110 @@ fn leave_vault(tx: &Transaction, vault: &[u8], username: &str, why: &str, keep_a
     if owns && !rest.iter().any(|(_, role)| role == "owner") {
         return Err((StatusCode::CONFLICT, "you're the only owner of a vault others use: make one of them an owner, remove them, or leave it, first"));
     }
+    // Before their rows go.
+    let held = !give_up && held_to(tx, vault, username)?;
     for table in ["members", "vault_keys", "staged"] {
         tx.execute(&format!("DELETE FROM {table} WHERE vault_id = ?2 AND {}", in_set("username")), params![username, vault]).map_err(db_err)?;
     }
-    hand_off(tx, username, Some(vault))?;
+    if hand_off(tx, cfg, username, Some(vault), held)? {
+        return Ok(());
+    }
     audit_log(tx, vault, username, why)
 }
 
 /// Vaults that live on without whoever they count against move to a remaining
-/// member, owners first: every vault `username` created, or just `vault` if
-/// neither its payer nor any agent of theirs is a member any more.
-fn hand_off(tx: &Transaction, username: &str, vault: Option<&[u8]>) -> R<()> {
+/// member, owners first, who has room for them: every vault `username` pays for,
+/// or just `vault` if neither its payer nor any agent of theirs is a member any
+/// more. So nobody stores more than the quota by handing vaults to a second account.
+/// One nobody has room for is deleted, unless `username` is `held_to` the `vault`
+/// they leave (`held`): then they can't walk away from it (409). Returns whether
+/// `vault` was deleted.
+fn hand_off(tx: &Transaction, cfg: &Config, username: &str, vault: Option<&[u8]>, held: bool) -> R<bool> {
     let whose = match vault {
-        Some(_) => "id = ?3 AND creator NOT IN (SELECT COALESCE(a.owner, m.username) FROM members m JOIN accounts a ON a.username = m.username
-                    WHERE m.vault_id = ?3)"
+        Some(_) => "id = ?2 AND creator NOT IN (SELECT COALESCE(a.owner, m.username) FROM members m JOIN accounts a ON a.username = m.username
+                    WHERE m.vault_id = ?2)"
             .to_string(),
-        // ?3 (NULL here) keeps both forms' parameters the same.
-        None => format!("{} AND ?3 IS NULL", in_set("creator")),
+        // ?2 (NULL here) keeps both forms' parameters the same.
+        None => format!("{} AND ?2 IS NULL", in_set("creator")),
     };
-    tx.execute(
-        &format!(
-            "UPDATE vaults SET creator = (SELECT COALESCE(a.owner, m.username) FROM members m JOIN accounts a ON a.username = m.username
-               WHERE m.vault_id = vaults.id AND (m.expires IS NULL OR m.expires > ?2) AND a.disabled = 0
-               ORDER BY m.role = 'owner' DESC, a.owner IS NOT NULL, m.username LIMIT 1)
-             WHERE {whose}"
-        ),
-        params![username, now(), vault],
-    )
-    .map_err(db_err)?;
-    Ok(())
+    let moving: Vec<Vec<u8>> = tx
+        .prepare(&format!("SELECT id FROM vaults WHERE {whose}"))
+        .map_err(db_err)?
+        .query_map(params![username, vault], |r| r.get(0))
+        .map_err(db_err)?
+        .collect::<Result<_, _>>()
+        .map_err(db_err)?;
+    let mut deleted = false;
+    for v in moving {
+        let takers: Vec<Option<String>> = tx
+            .prepare(
+                "SELECT COALESCE(a.owner, m.username) FROM members m JOIN accounts a ON a.username = m.username
+                 WHERE m.vault_id = ?1 AND (m.expires IS NULL OR m.expires > ?2) AND a.disabled = 0
+                 ORDER BY m.role = 'owner' DESC, a.owner IS NOT NULL, m.username",
+            )
+            .map_err(db_err)?
+            .query_map(params![&v, now()], |r| r.get(0))
+            .map_err(db_err)?
+            .collect::<Result<_, _>>()
+            .map_err(db_err)?;
+        // With nobody left who can use it, nobody pays for it.
+        let mut placed = takers.is_empty();
+        tx.execute("UPDATE vaults SET creator = NULL WHERE id = ?", [&v]).map_err(db_err)?;
+        for t in &takers {
+            tx.execute("UPDATE vaults SET creator = ? WHERE id = ?", params![t, &v]).map_err(db_err)?;
+            let fits = match cfg.quota {
+                Some(quota) => usage(tx, t.as_deref())? <= quota,
+                None => true,
+            };
+            if fits {
+                placed = true;
+                break;
+            }
+        }
+        if placed {
+            continue;
+        }
+        if held {
+            return Err((
+                StatusCode::CONFLICT,
+                "nobody else in a vault you created has room for it in their storage: delete items from it until someone does (or they make room), or remove the others first, so that leaving deletes it",
+            ));
+        }
+        tx.execute("DELETE FROM vaults WHERE id = ?", [&v]).map_err(db_err)?;
+        deleted |= vault == Some(v.as_slice());
+    }
+    Ok(deleted)
+}
+
+/// Whether `username` can't walk away from `vault` when none of the others has
+/// room for it (DESIGN "Leaving"): it counts against them, they signed its first
+/// roster with their identity key (not someone who signed up again under a deleted
+/// creator's username), and they themselves (not an agent) are a current owner who
+/// holds its current key. A creator a co-owner shut out of the key couldn't make
+/// room in it or remove the others, so isn't held to it.
+fn held_to(tx: &Transaction, vault: &[u8], username: &str) -> R<bool> {
+    let owner: bool = tx
+        .query_row(
+            "SELECT COUNT(*) FROM members m JOIN vaults v ON v.id = m.vault_id
+             JOIN vault_keys k ON k.vault_id = m.vault_id AND k.username = m.username AND k.epoch = v.epoch
+             WHERE m.vault_id = ?1 AND m.username = ?2 AND m.role = 'owner' AND (m.expires IS NULL OR m.expires > ?3) AND v.creator = ?2",
+            params![vault, username, now()],
+            |r| r.get(0),
+        )
+        .map_err(db_err)?;
+    if !owner {
+        return Ok(false);
+    }
+    let s: String = tx.query_row("SELECT signed FROM rosters WHERE vault_id = ? AND version = 0", [vault], |r| r.get(0)).map_err(db_err)?;
+    let first: Signed = serde_json::from_str(&s).map_err(db_err)?;
+    Ok(first.signer == username && verify(&sign_pk(tx, username)?, "roster", &first.body.0, &first.sig.0).is_ok())
 }
 
 /// Deletes the caller's account and its agents. Their vaults that nobody else
 /// uses go too; shared vaults stop serving them, and the remaining owners'
 /// devices replace the key (`gone` in the vault response). Refused while they
-/// are the only owner of a vault others use, or the admin of a server others use.
+/// are the only owner of a vault others use, the creator (while an owner) of one
+/// nobody else has room for (`hand_off`), or the admin of a server others use.
 async fn delete_account(
     State(db): State<Db>,
     axum::Extension(cfg): axum::Extension<Config>,
@@ -1272,12 +1347,17 @@ async fn delete_account(
         .map_err(db_err)?
         .collect::<Result<_, _>>()
         .map_err(db_err)?;
-    for v in vaults {
-        leave_vault(&tx, &v, &c.username, "account deleted", true)?;
+    // The vaults they're held to go first, so ones they were only handed don't take
+    // the room those need and get the deletion refused.
+    let give_up = |v: &[u8]| req.delete.iter().any(|d| d.0[..] == *v);
+    let mut vaults = vaults.into_iter().map(|v| Ok((give_up(&v) || !held_to(&tx, &v, &c.username)?, v))).collect::<R<Vec<_>>>()?;
+    vaults.sort();
+    for (_, v) in vaults {
+        leave_vault(&tx, &cfg, &v, &c.username, "account deleted", true, give_up(&v))?;
     }
     // Including keys from vaults they were removed from earlier.
     tx.execute(&format!("DELETE FROM vault_keys WHERE {}", in_set("username")), [&c.username]).map_err(db_err)?;
-    hand_off(&tx, &c.username, None)?;
+    hand_off(&tx, &cfg, &c.username, None, false)?;
     // Messages they sent stay with the recipients, but no longer count against the username.
     tx.execute(&format!("UPDATE messages SET sender = NULL WHERE {}", in_set("sender")), [&c.username]).map_err(db_err)?;
     for (table, col) in [("messages", "to_user"), ("links", "creator"), ("invites", "created_by")] {
@@ -1494,7 +1574,7 @@ fn roster_within_quota<T>(tx: &Transaction, cfg: &Config, vault: &[u8], signer: 
     let after = usage(tx, payer.as_deref())?;
     let before = before.iter().find(|(a, _)| *a == payer).map_or(0, |(_, u)| *u);
     if after > quota && after > before {
-        return Err(FULL);
+        return Err(if payer == old { FULL } else { TAKES_ON });
     }
     Ok(out)
 }
@@ -1785,9 +1865,10 @@ async fn get_vault(
     if [Some(q.since), q.roster, q.from, q.at].into_iter().flatten().any(|n| i64::try_from(n).is_err()) {
         return Err((StatusCode::BAD_REQUEST, "bad cursor"));
     }
-    let db = lock(&db);
+    let mut db = lock(&db);
     let c = caller(&db, &h)?;
     need_role(&db, &vault, &c.username, Role::Reader)?;
+    let keep = unaffordable(&mut db, &cfg, &vault, &c.username)?;
     let (counter, epoch): (u64, u64) =
         db.query_row("SELECT counter, epoch FROM vaults WHERE id = ?", [&vault[..]], |r| Ok((r.get(0)?, r.get(1)?))).map_err(db_err)?;
     // The pages of one pull must show one state of the vault: every change to its
@@ -1885,7 +1966,49 @@ async fn get_vault(
             gone.push(m.username);
         }
     }
-    Ok(Json(VaultResponse { counter, manifests, rosters, key, items, gone, more: page.full, sealed }))
+    Ok(Json(VaultResponse { counter, manifests, rosters, key, items, gone, keep, more: page.full, sealed }))
+}
+
+/// Expired members whose removal by `username` would move `vault` onto their
+/// account (`store_roster`), which has no room for it: the payer, if listed and
+/// expired, or else one of the payer's agents if all of theirs listed are expired.
+/// Removing the others leaves the payer paying.
+fn unaffordable(db: &mut Connection, cfg: &Config, vault: &[u8], username: &str) -> R<Vec<String>> {
+    let Some(quota) = cfg.quota else { return Ok(vec![]) };
+    // The payer's own row and their agents': (name, the payer's own, expired).
+    let rows: Vec<(String, bool, bool)> = db
+        .prepare(
+            "SELECT m.username, m.username = v.creator, COALESCE(m.expires <= ?2, 0) FROM members m
+             JOIN accounts a ON a.username = m.username JOIN vaults v ON v.id = m.vault_id
+             WHERE m.vault_id = ?1 AND COALESCE(a.owner, m.username) = v.creator ORDER BY m.username",
+        )
+        .map_err(db_err)?
+        .query_map(params![vault, now()], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+        .map_err(db_err)?
+        .collect::<Result<_, _>>()
+        .map_err(db_err)?;
+    let keep: Vec<String> = match rows.iter().find(|r| r.1) {
+        Some(r) => r.2.then(|| r.0.clone()).into_iter().collect(),
+        None if rows.iter().all(|r| r.2) => rows.first().map(|r| r.0.clone()).into_iter().collect(),
+        None => vec![],
+    };
+    if keep.is_empty() {
+        return Ok(keep);
+    }
+    let me: Option<String> = db.query_row("SELECT COALESCE(owner, username) FROM accounts WHERE username = ?", [username], |r| r.get(0)).map_err(db_err)?;
+    // The removal also stores a roster version and a manifest envelope.
+    let margin: u64 = db
+        .query_row(
+            "SELECT octet_length(signed) + 1024 FROM rosters WHERE vault_id = ?1 AND version = (SELECT roster_version FROM vaults WHERE id = ?1)",
+            [vault],
+            |r| r.get(0),
+        )
+        .map_err(db_err)?;
+    // Measured as if it had moved; dropping the savepoint undoes that.
+    let sp = db.savepoint().map_err(db_err)?;
+    sp.execute("UPDATE vaults SET creator = ?1 WHERE id = ?2 AND creator != ?1", params![me, vault]).map_err(db_err)?;
+    let moved = sp.changes() > 0;
+    Ok(if moved && usage(&sp, me.as_deref())? + margin > quota { keep } else { vec![] })
 }
 
 async fn put_vault(
@@ -1918,9 +2041,11 @@ async fn put_vault(
 /// listed can leave, expired or not, through an agent, and even as its only owner
 /// (the others keep the vault, though its members and key can't change any more):
 /// nobody is asked before being added, so nobody may be stuck paying for a vault.
+/// Only its creator, while an owner, can't leave it to nobody (see `hand_off`),
+/// unless they ask for it to be deleted (`delete`: their device can't open it).
 /// Signed by the caller's identity key, so a stolen session token alone can't
 /// delete a vault nobody else uses.
-async fn leave(State(db): State<Db>, h: HeaderMap, Path(id): Path<String>, Json(s): Json<Signed>) -> R<StatusCode> {
+async fn leave(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Config>, h: HeaderMap, Path(id): Path<String>, Json(s): Json<Signed>) -> R<StatusCode> {
     let vault = hex_id(&id)?;
     let mut db = lock(&db);
     let c = caller(&db, &h)?;
@@ -1936,7 +2061,7 @@ async fn leave(State(db): State<Db>, h: HeaderMap, Path(id): Path<String>, Json(
     if req.vault_id.0 != vault || req.ts.abs_diff(now_ms()) > LOGIN_SKEW_MS {
         return Err((BAD, "the request names another vault or time"));
     }
-    leave_vault(&tx, &vault, &c.username, "left", false)?;
+    leave_vault(&tx, &cfg, &vault, &c.username, "left", false, req.delete)?;
     tx.commit().map_err(db_err)?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -2060,8 +2185,9 @@ async fn update_roster(
             }
         }
         // Every roster version counts against the quota. One that removes or demotes
-        // someone, and adds or promotes nobody, always goes through, as long as the
-        // items don't grow: a vault has only so many of those before it's empty. Any
+        // someone, and adds or promotes nobody, goes through, as long as the items
+        // don't grow and it doesn't move the vault onto a signer without room for it
+        // (by removing its creator): a vault has only so many of those before it's empty. Any
         // other needs room in the account that pays afterwards: for the new version, or
         // for the whole vault if it moves to the signer. Measured after any new key's
         // items are re-sealed, which uses up the staged copies.
@@ -2077,7 +2203,17 @@ async fn update_roster(
             Ok(())
         };
         if narrows(&prev, &r) {
+            let payer = creator(&tx, &vault)?;
             store()?;
+            // Except that removing the creator moves the vault onto the signer, who
+            // takes it on and needs room for it.
+            let now_pays = creator(&tx, &vault)?;
+            if let Some(quota) = cfg.quota
+                && now_pays != payer
+                && usage(&tx, now_pays.as_deref())? > quota
+            {
+                return Err(TAKES_ON);
+            }
         } else {
             roster_within_quota(&tx, &cfg, &vault, &c.username, store)?;
         }

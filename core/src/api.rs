@@ -191,6 +191,11 @@ pub struct VaultResponse {
     /// longer serves them; an owner's device removes them for real (new key).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub gone: Vec<String>,
+    /// Expired members whose removal would move the vault onto the caller's
+    /// account, which has no room for it (507). An owner's device leaves them out
+    /// when it removes expired members.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub keep: Vec<String>,
     /// The rest comes in further pages: rosters, then manifests, then items (by
     /// id), each in order. The client asks again with `roster`, `from` and `after`
     /// set to the last of each it has, and `at` to this page's counter (409 once
@@ -232,6 +237,11 @@ pub struct LeaveVault {
     pub vault_id: Hex,
     /// Unix milliseconds; the server takes it within ±120 s.
     pub ts: u64,
+    /// Delete the vault for everyone if none of the others has room for it, rather
+    /// than be refused as its creator (409): the leaver's device can't open it, so
+    /// can't make room in it or remove the others (DESIGN "Leaving").
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub delete: bool,
 }
 
 /// `POST /v1/vaults/{id}/stage`: part of the items of a push (or a key rotation)
@@ -473,6 +483,10 @@ pub struct PasswordChange {
 pub struct AccountDelete {
     pub ts: u64,
     pub sig: B64,
+    /// Vaults to delete for everyone if none of the others has room for them, as
+    /// with `LeaveVault::delete`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub delete: Vec<Hex>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]

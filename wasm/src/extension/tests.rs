@@ -378,7 +378,7 @@ fn leaving_a_vault_a_problem_names() {
     // Alice is the only owner of a vault bob writes to: she's warned.
     let team = alice.create_vault("Team").unwrap();
     alice.share_vault(&team, "bob", Role::Writer, None).unwrap();
-    assert_eq!(run(leave_check(&alice, &team.to_string())).unwrap(), json!({ "name": "Team", "only_owner": true, "unsent": false }));
+    assert_eq!(run(leave_check(&alice, &team.to_string())).unwrap(), json!({ "name": "Team", "only_owner": true, "unsent": false, "may_delete": false }));
 
     // She makes bob an owner and leaves: his sync names the vault, with its id to leave.
     alice.share_vault(&team, "bob", Role::Owner, None).unwrap();
@@ -394,7 +394,7 @@ fn leaving_a_vault_a_problem_names() {
     // the server stops listing it): the change is warned about.
     s.vaults.get_mut(&team).unwrap().put(plaintext_client::plaintext_core::new_item_id(), Item { title: "Unsent".into(), ..Default::default() });
     s.problems.push(plaintext_client::Problem { text: "vault Team isn't listed for you any more".into(), leave: None, vault: Some(team), unsent: None });
-    assert_eq!(run(leave_check(&s, &team.to_string())).unwrap(), json!({ "name": "Team", "only_owner": false, "unsent": true }));
+    assert_eq!(run(leave_check(&s, &team.to_string())).unwrap(), json!({ "name": "Team", "only_owner": false, "unsent": true, "may_delete": true }));
 
     // Nobody else uses it: leaving deletes it with the change and every problem
     // about it, and the next sync is clean.

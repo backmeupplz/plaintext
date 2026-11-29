@@ -7,7 +7,7 @@ mod state;
 use std::io::{Read, Write};
 
 use clap::{Parser, Subcommand};
-use plaintext_client::plaintext_core::api::{Hex, Kind, Role, SigninKeyAction};
+use plaintext_client::plaintext_core::api::{AccountResponse, Hex, Kind, Role, SigninKeyAction};
 use plaintext_client::plaintext_core::item::{Field, Item, Section};
 use plaintext_client::plaintext_core::tools::{self, Recipe};
 use plaintext_client::plaintext_core::{Content, new_item_id};
@@ -1133,6 +1133,10 @@ fn account_cmd(a: AccountCmd) -> Res<()> {
             let sk = state::secret_key(&cfg)?;
             println!("This deletes {} for good, with its agents, inbox and share links, and every vault nobody else uses.", cfg.name());
             println!("Vaults you share stay with the other members. Nobody can undo this or recover the data.");
+            let acct: AccountResponse = s.call("GET", "/v1/account", None::<&()>)?;
+            if acct.quota.is_some() {
+                println!("A shared vault that counts against your storage is deleted for everyone if none of the others has room for it, unless you created it, still own it and this computer can open it: then your account can't be deleted until one of them has room or you remove them.");
+            }
             let pw = Zeroizing::new(rpassword::prompt_password("Password: ")?);
             print!("Type your username ({}) to confirm: ", s.username());
             std::io::stdout().flush()?;
@@ -1218,6 +1222,9 @@ fn vault_cmd(v: VaultCmd) -> Res<()> {
             }
             if s.leaves_ownerless(&id)? {
                 println!("You're its only owner: the others keep it, but nobody can add people to it or replace its key any more.");
+            }
+            if s.leave_may_delete(&id)? {
+                println!("It counts against your storage: if none of the others has room for it, it's deleted for everyone.");
             }
             if s.vaults.get(&id).or(s.hidden.get(&id)).is_some_and(|v| v.has_changes()) {
                 println!("Changes to it that haven't reached the server yet are lost.");

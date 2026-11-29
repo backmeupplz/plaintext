@@ -236,7 +236,7 @@ pub fn change_password(old: &Derived, account: &Account, sk: &SecretKey, new_pas
 /// Proof for `DELETE /v1/account` that whoever asks knows the password (or agent key).
 pub fn delete_account(d: &Derived, ts_ms: u64, host: &str) -> AccountDelete {
     use ed25519_dalek::Signer;
-    AccountDelete { ts: ts_ms, sig: B64(d.auth.sign(&account_delete_message(&d.account_id, ts_ms, host)).to_bytes().to_vec()) }
+    AccountDelete { ts: ts_ms, sig: B64(d.auth.sign(&account_delete_message(&d.account_id, ts_ms, host)).to_bytes().to_vec()), delete: vec![] }
 }
 
 /// `POST /v1/account/signin-keys`, signed by the login key for the server's host.

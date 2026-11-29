@@ -296,8 +296,9 @@ pub async fn discard_changes<T: AsyncTransport>(s: &mut Session<T>, vault: &str)
 
 /// What leaving a vault would do, to say before it happens: its name (null for
 /// one this device can't open), whether you're its only owner (the others keep
-/// it, but nobody can add people or replace its key any more), and whether it
-/// has changes that haven't reached the server, which are lost.
+/// it, but nobody can add people or replace its key any more), whether it
+/// has changes that haven't reached the server, which are lost, and whether it's
+/// deleted for everyone if none of the others has room for it.
 pub async fn leave_check<T: AsyncTransport>(s: &Session<T>, vault: &str) -> Result<Value, Error> {
     let id = vault_id(vault)?;
     let v = s.vaults.get(&id).or_else(|| s.hidden.get(&id));
@@ -305,6 +306,7 @@ pub async fn leave_check<T: AsyncTransport>(s: &Session<T>, vault: &str) -> Resu
         "name": v.filter(|v| v.roster.is_some() && !v.meta.name.is_empty()).map(|v| &v.meta.name),
         "only_owner": s.leaves_ownerless_async(&id).await?,
         "unsent": v.is_some_and(|v| v.has_changes()),
+        "may_delete": s.leave_may_delete_async(&id).await?,
     }))
 }
 
@@ -507,7 +509,7 @@ impl Account {
         r.map(|v| v.to_string()).map_err(js_err)
     }
 
-    /// See `leave_check`: resolves to `{name, only_owner, unsent}` as JSON.
+    /// See `leave_check`: resolves to `{name, only_owner, unsent, may_delete}` as JSON.
     #[wasm_bindgen(js_name = leaveCheck)]
     pub async fn leave_check(&self, vault: String) -> Result<String, JsValue> {
         let s = self.take()?;

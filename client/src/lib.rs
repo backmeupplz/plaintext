@@ -355,6 +355,8 @@ pub struct Session<T: AsyncTransport> {
     pub hidden: BTreeMap<Hex, Vault>,
     /// Per vault, members whose accounts the server says were deleted.
     gone: BTreeMap<Hex, Vec<String>>,
+    /// Per vault, its `VaultResponse::keep` as of the last pull.
+    keep: BTreeMap<Hex, Vec<String>>,
     /// What the last `sync` couldn't do, for the user to see: vaults that didn't
     /// verify (kept as last verified, or left out if never verified) and invite
     /// conflicts. One bad vault doesn't stop the rest from syncing.
@@ -462,7 +464,7 @@ impl<T: AsyncTransport> Session<T> {
             admin: acct.admin,
             vaults: BTreeMap::new(),
             hidden: BTreeMap::new(),
-            gone: BTreeMap::new(),
+            gone: BTreeMap::new(), keep: BTreeMap::new(),
             problems: Vec::new(),
             unsendable: Vec::new(),
             stage_past: STAGE_PAST,
@@ -476,7 +478,7 @@ impl<T: AsyncTransport> Session<T> {
     pub async fn resume_async(t: T, token: String, account: Account) -> Result<Self> {
         let acct: AccountResponse = call_async(&t, "GET", "/v1/account", Some(&token), NONE).await?;
         let keyring = Keyring::open(&account, &acct.keyring.0)?;
-        Ok(Session { t, token, account, keyring, keyring_counter: Some(acct.keyring_counter), keyring_dirty: false, admin: acct.admin, vaults: BTreeMap::new(), hidden: BTreeMap::new(), gone: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), stage_past: STAGE_PAST, quota: acct.quota.is_some(), files_listed: BTreeMap::new(), clock_offset: None })
+        Ok(Session { t, token, account, keyring, keyring_counter: Some(acct.keyring_counter), keyring_dirty: false, admin: acct.admin, vaults: BTreeMap::new(), hidden: BTreeMap::new(), gone: BTreeMap::new(), keep: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), stage_past: STAGE_PAST, quota: acct.quota.is_some(), files_listed: BTreeMap::new(), clock_offset: None })
     }
 
     /// Pick up a stored session with no network: the token and Account Key plus
@@ -485,7 +487,7 @@ impl<T: AsyncTransport> Session<T> {
     pub fn restore(t: T, token: String, account: Account, keyring_blob: &[u8]) -> Result<Self> {
         let keyring = Keyring::open(&account, keyring_blob)?;
         // No counter yet: the first sync or keyring save merges, so pins this copy never sent go up.
-        Ok(Session { t, token, account, keyring, keyring_counter: None, keyring_dirty: false, admin: false, vaults: BTreeMap::new(), hidden: BTreeMap::new(), gone: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), stage_past: STAGE_PAST, quota: true, files_listed: BTreeMap::new(), clock_offset: None })
+        Ok(Session { t, token, account, keyring, keyring_counter: None, keyring_dirty: false, admin: false, vaults: BTreeMap::new(), hidden: BTreeMap::new(), gone: BTreeMap::new(), keep: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), stage_past: STAGE_PAST, quota: true, files_listed: BTreeMap::new(), clock_offset: None })
     }
 
     pub async fn call_async<R: DeserializeOwned>(&self, method: &str, path: &str, body: Option<&impl Serialize>) -> Result<R> {
@@ -632,6 +634,21 @@ impl<T: AsyncTransport> Session<T> {
             let at = self.problems.iter().position(|p| p.vault == Some(*id)).unwrap_or(self.problems.len());
             self.problems.insert(at, Problem { text, leave: self.leavable(id).then_some(*id), vault: Some(*id), unsent: None });
         }
+        // An expired member left listed because removing them would move the vault onto
+        // this account, which has no room (`keep`), keeps the key they had: only the
+        // server says why, so say so.
+        let me = self.username().to_string();
+        for (id, v) in self.vaults.iter().filter(|(_, v)| v.role(&me, now()) == Some(Role::Owner)) {
+            let keep = self.keep.get(id).map(Vec::as_slice).unwrap_or_default();
+            for m in v.roster.iter().flat_map(|r| &r.members).filter(|m| keep.contains(&m.username) && m.expires.is_some_and(|e| now() >= e)) {
+                self.problems.push(Problem {
+                    text: format!("vault {}: access for {} expired, but removing them would move the vault onto your account, which has no room for it, so they stay listed with the key they had until you make room", v.meta.name, m.username),
+                    leave: None,
+                    vault: Some(*id),
+                    unsent: None,
+                });
+            }
+        }
         // Users who joined with our invites get verified through their proof.
         if !self.keyring.invites.is_empty() {
             let users = self.users_async().await?;
@@ -704,6 +721,7 @@ impl<T: AsyncTransport> Session<T> {
         let v = self.vaults.get_mut(id).expect("checked above");
         self.keyring_dirty |= v.apply(&resp, &mut self.keyring, now())?;
         self.gone.insert(*id, resp.gone.clone());
+        self.keep.insert(*id, resp.keep.clone());
         // An older app's snapshot with changes pending, and no manifest pulled to
         // fix its `base`s: fetch the latest one. If that fails, the push sends
         // everything at once, as that app did; a manifest other than the one
@@ -742,7 +760,7 @@ impl<T: AsyncTransport> Session<T> {
                         a.rosters.extend(page.rosters);
                         a.manifests.extend(page.manifests);
                         a.items.extend(page.items);
-                        (a.key, a.gone, a.more) = (page.key, page.gone, page.more);
+                        (a.key, a.gone, a.keep, a.more) = (page.key, page.gone, page.keep, page.more);
                         a.sealed = page.sealed.or(a.sealed.take());
                         a
                     }
@@ -1076,11 +1094,14 @@ impl<T: AsyncTransport> Session<T> {
             return Ok(());
         }
         let gone = self.gone.get(id).map(Vec::as_slice).unwrap_or_default();
+        // Not the one the vault counts against if we've no room for it: only removing
+        // them on purpose says so (507).
+        let keep = self.keep.get(id).map(Vec::as_slice).unwrap_or_default();
         let mut out: Vec<&str> = v
             .roster
             .iter()
             .flat_map(|r| &r.members)
-            .filter(|m| m.username != me && (m.expires.is_some_and(|e| now() >= e) || gone.contains(&m.username)))
+            .filter(|m| m.username != me && ((m.expires.is_some_and(|e| now() >= e) && !keep.contains(&m.username)) || gone.contains(&m.username)))
             .map(|m| m.username.as_str())
             .collect();
         out.extend(who.filter(|w| !out.contains(w)));
@@ -1361,11 +1382,49 @@ impl<T: AsyncTransport> Session<T> {
         Ok(!keepers.is_empty() && !keepers.contains(&Role::Owner))
     }
 
+    /// Whether leaving vault `id` deletes it for everyone when none of the others
+    /// has room for it: it counts against us on a server that limits storage, and
+    /// isn't our own, or is but this device can't open it (leaving our own is
+    /// refused otherwise, see DESIGN "Leaving").
+    pub async fn leave_may_delete_async(&self, id: &Hex) -> Result<bool> {
+        let acct: AccountResponse = self.call_async("GET", "/v1/account", NONE).await?;
+        if acct.quota.is_none() || !acct.paid.contains(id) {
+            return Ok(false);
+        }
+        Ok(!self.is_own(id) || !self.opens_async(id).await?)
+    }
+
+    /// Whether this device can open vault `id` as the server serves it now. A
+    /// co-owner can leave us out of its key, or seal us or write something that
+    /// doesn't open; then we can't make room in it or remove anyone, so leaving
+    /// our own vault asks for it to be deleted rather than be refused.
+    async fn opens_async(&self, id: &Hex) -> Result<bool> {
+        // On a copy, since this only looks; with no copy here, as a new device would.
+        let mut copy = match self.vaults.get(id) {
+            Some(v) => serde_json::from_slice(&zeroize::Zeroizing::new(serde_json::to_vec(v).expect("serializable"))).expect("just serialized"),
+            None => Vault::new(*id),
+        };
+        let resp = match self.pull_pages_async(&copy).await {
+            Err(Error::Core(_) | Error::Server(403 | 404, _)) => return Ok(false),
+            r => r?,
+        };
+        Ok(copy.apply(&resp, &mut self.keyring.clone(), now()).is_ok())
+    }
+
     /// Stop using a vault, along with your agents. Its owners' devices replace the
     /// key. The vault is deleted if nobody else uses it; as its only owner, you
     /// leave the others a vault whose members and key can't change any more.
     pub async fn leave_vault_async(&mut self, id: &Hex) -> Result<()> {
-        let req = self.me().sign_doc("leave", &LeaveVault { vault_id: *id, ts: now_ms() });
+        // Only a quota holds anyone to a vault, and only the one it counts against
+        // (the server's list: a device without our `creators` record can't tell).
+        // (`self.quota` is a guess until the first sync of a restored session.)
+        let delete = self.quota
+            && {
+                let acct: AccountResponse = self.call_async("GET", "/v1/account", NONE).await?;
+                acct.quota.is_some() && acct.paid.contains(id)
+            }
+            && !self.opens_async(id).await?;
+        let req = self.me().sign_doc("leave", &LeaveVault { vault_id: *id, ts: now_ms(), delete });
         self.call_async::<()>("POST", &format!("/v1/vaults/{id}/leave"), Some(&req)).await?;
         // Kept as a vault this device knows nothing about: unsent changes are
         // gone (also those to one the server stopped listing), and if someone adds
@@ -1464,7 +1523,7 @@ impl<T: Transport> Session<T> {
     pub fn offline(t: T, token: String, account: Account, dir: &Path) -> Result<Self> {
         let blob = std::fs::read(dir.join("keyring.bin")).map_err(|_| Error::NotFound("this device's saved copy".into()))?;
         let keyring = Keyring::open(&account, &blob)?;
-        let mut s = Session { t, token, account, keyring, keyring_counter: None, keyring_dirty: false, admin: false, vaults: BTreeMap::new(), hidden: BTreeMap::new(), gone: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), stage_past: STAGE_PAST, quota: true, files_listed: BTreeMap::new(), clock_offset: None };
+        let mut s = Session { t, token, account, keyring, keyring_counter: None, keyring_dirty: false, admin: false, vaults: BTreeMap::new(), hidden: BTreeMap::new(), gone: BTreeMap::new(), keep: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), stage_past: STAGE_PAST, quota: true, files_listed: BTreeMap::new(), clock_offset: None };
         s.load_vaults(dir);
         Ok(s)
     }
@@ -1651,7 +1710,9 @@ impl<T: Transport> Session<T> {
     /// Vaults nobody else uses are deleted; shared ones stay with the others,
     /// whose owners' devices replace the key. Needs the password again (`d`):
     /// the session token alone can't delete an account. Refused while this
-    /// account is the only owner of a vault others use.
+    /// account is the only owner of a vault others use, or created and still owns
+    /// one that none of the others has room for and that this device can open (one
+    /// it can't open is deleted instead).
     pub fn delete_account(&mut self, d: &Derived) -> Result<()> {
         // A full account (507) or a too-big change (413) can't be sent, so it goes
         // with the account; a 409 is worth a retry first.
@@ -1671,7 +1732,18 @@ impl<T: Transport> Session<T> {
                 blocking.join(", ")
             )));
         }
-        self.call("DELETE", "/v1/account", Some(&plaintext_core::delete_account(d, now_ms(), &self.t.host())))
+        let mut req = plaintext_core::delete_account(d, now_ms(), &self.t.host());
+        // Only a quota holds anyone to a vault. The server's list: one this device
+        // never opened may be missing here.
+        if self.quota {
+            let acct: AccountResponse = self.call("GET", "/v1/account", NONE)?;
+            for id in acct.paid.iter().filter(|_| acct.quota.is_some()) {
+                if !block_on(self.opens_async(id))? {
+                    req.delete.push(*id);
+                }
+            }
+        }
+        self.call("DELETE", "/v1/account", Some(&req))
     }
 
     pub fn logout(&self) -> Result<()> {
@@ -1735,6 +1807,11 @@ impl<T: Transport> Session<T> {
     /// See `leaves_ownerless_async`.
     pub fn leaves_ownerless(&self, id: &Hex) -> Result<bool> {
         block_on(self.leaves_ownerless_async(id))
+    }
+
+    /// See `leave_may_delete_async`.
+    pub fn leave_may_delete(&self, id: &Hex) -> Result<bool> {
+        block_on(self.leave_may_delete_async(id))
     }
 
     /// See `leave_vault_async`.

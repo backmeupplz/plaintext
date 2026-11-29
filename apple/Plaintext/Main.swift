@@ -230,6 +230,7 @@ private struct LeaveDialog: ViewModifier {
         var s = c.name == nil ? "Vault \(r.vault). " : ""
         s += "This takes you and your agents out of the vault. If nobody else uses it, it's deleted with everything in it."
         if c.onlyOwner { s += " You're its only owner: the others keep it, but nobody can add people to it or replace its key any more." }
+        if c.mayDelete { s += " It counts against your storage: if none of the others has room for it, it's deleted for everyone." }
         if c.unsent { s += " Changes to it that haven't reached the server yet are lost." }
         return s
     }

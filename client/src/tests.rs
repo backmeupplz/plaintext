@@ -737,18 +737,17 @@ fn storage_quota() {
     assert_eq!(padded(&mut alice, Role::Reader, 10_000), 200);
     bob.sync().unwrap();
     assert_eq!(stage(&bob, &personal, st, 100), 403, "readers can't stage");
-    // Over the quota, an owner can still remove a vault's creator (adding nobody):
-    // the vault moves onto that owner's account, though it takes them further over.
+    // Over the quota, an owner can't remove a vault's creator, even adding nobody:
+    // the vault would move onto that owner's account (#996).
     cs.sync().unwrap();
     let theirs = cs.default_vault().unwrap();
     cs.share_vault(&theirs, "alice", Role::Owner, None).unwrap();
     let url = server_at(&path, plaintext_server::Config { open_signup: true, quota: Some(1), ..Default::default() });
     let mut alice = login(&url, "alice pw", &ask);
     alice.sync().unwrap();
-    let before: AccountResponse = alice.call("GET", "/v1/account", NONE).unwrap();
-    alice.revoke(&theirs, "carol").unwrap();
+    assert_eq!(status(alice.revoke(&theirs, "carol")), 507);
     let acct: AccountResponse = alice.call("GET", "/v1/account", NONE).unwrap();
-    assert!(acct.paid.contains(&theirs) && acct.usage > before.usage, "{acct:?}");
+    assert!(!acct.paid.contains(&theirs), "{acct:?}");
     // Being out of storage doesn't stop anyone deleting their account.
     bob.delete_account(&derive("bob pw", &bsk)).unwrap();
     let _ = std::fs::remove_file(&path);
@@ -1251,7 +1250,7 @@ fn leaving_a_vault() {
     assert!(bob.vaults.contains_key(&fam));
 
     // Leaving is signed for the vault it names, so a session token alone can't.
-    let other = bob.me().sign_doc("leave", &LeaveVault { vault_id: bob.default_vault().unwrap(), ts: now_ms() });
+    let other = bob.me().sign_doc("leave", &LeaveVault { vault_id: bob.default_vault().unwrap(), ts: now_ms(), delete: false });
     assert_eq!(status(bob.call::<()>("POST", &format!("/v1/vaults/{fam}/leave"), Some(&other))), 400);
     // Bob leaves, his agent with him, and alice's device replaces the key.
     bob.leave_vault(&fam).unwrap();
@@ -1524,8 +1523,8 @@ fn nobody_is_stuck_paying_for_a_vault() {
     alice.share_vault(&alices, "alice-bot", Role::Writer, None).unwrap();
     alice.share_vault(&alices, "bob", Role::Owner, None).unwrap();
     bob.sync().unwrap();
-    // Taking it on needs room in bob's account when he adds someone in the same
-    // change; removing her alone works even when he's full.
+    // Taking it on needs room in bob's account, whether or not he adds someone in
+    // the same change (#996).
     exec(&path, "INSERT INTO links(id, creator, blob, expires, views_left) VALUES(x'00', 'bob', zeroblob(5 << 20), 9999999999, 1)");
     let carol_keys = bob.pin_user("carol").unwrap();
     let u = bob.vaults[&alices].revoke(&bob.me(), &["alice"], now()).unwrap();
@@ -1534,9 +1533,11 @@ fn nobody_is_stuck_paying_for_a_vault() {
     let u = RosterUpdate { roster: bob.me().sign_doc("roster", &r), ..u };
     assert_eq!(status(bob.call::<()>("POST", &format!("/v1/vaults/{alices}/roster"), Some(&u))), 507);
     assert_eq!(creator(&alices).as_deref(), Some("alice"));
+    assert_eq!(status(bob.revoke(&alices, "alice")), 507);
+    assert_eq!(creator(&alices).as_deref(), Some("alice"));
+    exec(&path, "DELETE FROM links WHERE id = x'00'");
     bob.revoke(&alices, "alice").unwrap();
     assert_eq!(creator(&alices).as_deref(), Some("bob"));
-    exec(&path, "DELETE FROM links WHERE id = x'00'");
     let members: String = plaintext_server::open_db(path.to_str().unwrap())
         .unwrap()
         .query_row(&format!("SELECT group_concat(username, ' ' ORDER BY username) FROM members WHERE vault_id = x'{alices}'"), [], |r| r.get(0))
@@ -1575,6 +1576,376 @@ fn nobody_is_stuck_paying_for_a_vault() {
     assert!(!bob.problems.iter().any(|p| p.contains("vault Open") || p.contains(&open.to_string())), "{:?}", bob.problems);
     let named: Vec<_> = bob.problems.iter().filter(|p| p.contains(&gift.to_string())).collect();
     assert!(named.len() == 1 && named[0].contains(&format!("plaintext vault leave {gift}")) && named[0].leave == Some(gift), "{named:?}");
+    let _ = std::fs::remove_file(&path);
+}
+
+/// A vault's charge moves only to an account with room for it (#996), so nobody
+/// stores more than the quota by handing full vaults to a second account. A
+/// creator who is still an owner can't walk away from a vault nobody else has
+/// room for, by leaving or deleting their account; anyone else who leaves it gets
+/// out, and the vault is deleted. An owner who removes the creator takes the vault
+/// on, and needs room for it.
+#[test]
+fn a_vaults_charge_moves_only_to_an_account_with_room() {
+    let (url, path) = server_with(plaintext_server::Config { open_signup: true, quota: Some(400_000), ..Default::default() });
+    // The first account is the admin, who can't delete theirs while others use the server.
+    join(Http::new(&url), "admin", "admin pw", None, "t");
+    let (msk, mut mallory) = join(Http::new(&url), "mallory", "mallory pw", None, "t");
+    let (_, mut mallory2) = join(Http::new(&url), "mallory2", "mallory2 pw", None, "t");
+    let (_, mut bob) = join(Http::new(&url), "bob", "bob pw", None, "t");
+    let (_, mut carol) = join(Http::new(&url), "carol", "carol pw", None, "t");
+    let big = || item("Junk", "x".repeat(250_000).as_str());
+    let creator = |v: &Hex| {
+        plaintext_server::open_db(path.to_str().unwrap()).unwrap().query_row("SELECT creator FROM vaults WHERE id = ?", [&v.0[..]], |r| r.get::<_, String>(0)).ok()
+    };
+
+    // Mallory fills a vault, makes her second account an owner and leaves: it has room.
+    let v1 = mallory.create_vault("One").unwrap();
+    mallory.put_item(&v1, plaintext_core::new_item_id(), big()).unwrap();
+    mallory.share_vault(&v1, "mallory2", Role::Owner, None).unwrap();
+    assert!(!mallory.leave_may_delete(&v1).unwrap(), "her own: leaving it is refused rather than deleting it");
+    mallory.leave_vault(&v1).unwrap();
+    assert_eq!(creator(&v1).as_deref(), Some("mallory2"));
+
+    // Again with a second full vault: her second account has no room for it, so she
+    // can't leave it to nobody, delete her account from under it, or get it to remove her.
+    let v2 = mallory.create_vault("Two").unwrap();
+    let junk = plaintext_core::new_item_id();
+    mallory.put_item(&v2, junk, big()).unwrap();
+    mallory.share_vault(&v2, "mallory2", Role::Owner, None).unwrap();
+    assert_eq!(status(mallory.leave_vault(&v2)), 409);
+    assert!(matches!(mallory.delete_account(&derive("mallory pw", &msk)), Err(Error::Server(409, m)) if m.contains("vault you created")));
+    // Nor from a device with no copy of it yet: it opens there too.
+    let mut fresh = login(&url, "mallory pw", &msk);
+    assert!(!fresh.leave_may_delete(&v2).unwrap());
+    assert_eq!(status(fresh.leave_vault(&v2)), 409);
+    mallory2.sync().unwrap();
+    assert_eq!(status(mallory2.revoke(&v2, "mallory")), 507);
+    assert_eq!(creator(&v2).as_deref(), Some("mallory"));
+    // Once the vault fits, she can.
+    mallory.delete_item(&v2, junk).unwrap();
+    mallory.leave_vault(&v2).unwrap();
+    assert_eq!(creator(&v2).as_deref(), Some("mallory2"));
+    mallory.delete_account(&derive("mallory pw", &msk)).unwrap();
+
+    // Her second account was only handed the first vault, so it can always leave
+    // it, but bob, who's left in it, has no room for it: it's deleted, and the app
+    // said it would be.
+    bob.sync().unwrap();
+    bob.put_item(&bob.default_vault().unwrap(), plaintext_core::new_item_id(), big()).unwrap();
+    mallory2.sync().unwrap();
+    mallory2.share_vault(&v1, "bob", Role::Writer, None).unwrap();
+    bob.sync().unwrap();
+    assert!(bob.vaults.contains_key(&v1));
+    assert!(mallory2.leave_may_delete(&v1).unwrap());
+    mallory2.leave_vault(&v1).unwrap();
+    assert_eq!(count(&path, &format!("SELECT COUNT(*) FROM vaults WHERE id = x'{v1}'")), 0);
+    bob.sync().unwrap();
+    assert!(!bob.vaults.contains_key(&v1));
+
+    // A creator signed down from owner can get out too: bob has no room for her
+    // vault either, so it goes.
+    let v3 = carol.create_vault("Three").unwrap();
+    carol.put_item(&v3, plaintext_core::new_item_id(), big()).unwrap();
+    carol.share_vault(&v3, "bob", Role::Owner, None).unwrap();
+    bob.sync().unwrap();
+    bob.share_vault(&v3, "carol", Role::Writer, None).unwrap();
+    assert_eq!(creator(&v3).as_deref(), Some("carol"));
+    carol.sync().unwrap();
+    carol.leave_vault(&v3).unwrap();
+    assert_eq!(count(&path, &format!("SELECT COUNT(*) FROM vaults WHERE id = x'{v3}'")), 0);
+
+    // The owner who'd come first has no room, so the vault goes to a writer who has.
+    let (_, mut erin) = join(Http::new(&url), "erin", "erin pw", None, "t");
+    let (fsk, mut frank) = join(Http::new(&url), "frank", "frank pw", None, "t");
+    let v4 = erin.create_vault("Four").unwrap();
+    erin.put_item(&v4, plaintext_core::new_item_id(), big()).unwrap();
+    erin.share_vault(&v4, "bob", Role::Owner, None).unwrap();
+    erin.share_vault(&v4, "frank", Role::Writer, None).unwrap();
+    erin.leave_vault(&v4).unwrap();
+    assert_eq!(creator(&v4).as_deref(), Some("frank"));
+    // Frank was handed it, so deleting his account isn't held up by it: bob has no
+    // room for it, so it goes with him.
+    frank.sync().unwrap();
+    frank.delete_account(&derive("frank pw", &fsk)).unwrap();
+    assert_eq!(count(&path, &format!("SELECT COUNT(*) FROM vaults WHERE id = x'{v4}'")), 0);
+
+    let _ = std::fs::remove_file(&path);
+}
+
+/// Who counts as a vault's creator when nobody has room for it (#996): the
+/// identity that signed roster v0 while it's a current owner. And a handed payer
+/// of several vaults gets only those that fit.
+#[test]
+fn only_the_vaults_current_creator_owner_is_held_to_it() {
+    let (url, path) = server_with(plaintext_server::Config { open_signup: true, quota: Some(400_000), ..Default::default() });
+    join(Http::new(&url), "admin", "admin pw", None, "t");
+    let (_, mut bob) = join(Http::new(&url), "bob", "bob pw", None, "t");
+    let big = || item("Junk", "x".repeat(250_000).as_str());
+    let creator = |v: &Hex| {
+        plaintext_server::open_db(path.to_str().unwrap()).unwrap().query_row("SELECT creator FROM vaults WHERE id = ?", [&v.0[..]], |r| r.get::<_, String>(0)).ok()
+    };
+    // Bob has no room for any of these vaults.
+    bob.sync().unwrap();
+    bob.put_item(&bob.default_vault().unwrap(), plaintext_core::new_item_id(), big()).unwrap();
+
+    // The creator is whoever signed the vault's first roster with that identity key,
+    // not someone who signed up again under a deleted creator's username: the new
+    // gina was only handed the vault, so she can leave it, and it goes.
+    let (gsk, mut gina) = join(Http::new(&url), "gina", "gina pw", None, "t");
+    let (_, mut hank) = join(Http::new(&url), "hank", "hank pw", None, "t");
+    let v5 = gina.create_vault("Five").unwrap();
+    gina.put_item(&v5, plaintext_core::new_item_id(), big()).unwrap();
+    gina.share_vault(&v5, "hank", Role::Owner, None).unwrap();
+    gina.delete_account(&derive("gina pw", &gsk)).unwrap();
+    assert_eq!(creator(&v5).as_deref(), Some("hank"));
+    let (_, mut gina) = join(Http::new(&url), "gina", "new gina pw", None, "t");
+    hank.sync().unwrap();
+    hank.verify_fingerprint("gina", &gina.fingerprint("gina").unwrap()).unwrap();
+    hank.share_vault(&v5, "gina", Role::Owner, None).unwrap();
+    hank.share_vault(&v5, "bob", Role::Writer, None).unwrap();
+    hank.leave_vault(&v5).unwrap();
+    assert_eq!(creator(&v5).as_deref(), Some("gina"));
+    // Her device can't take the vault for her own either, so the app warns her.
+    gina.sync().unwrap();
+    assert!(gina.leave_may_delete(&v5).unwrap());
+    gina.leave_vault(&v5).unwrap();
+    assert_eq!(count(&path, &format!("SELECT COUNT(*) FROM vaults WHERE id = x'{v5}'")), 0);
+
+    // A creator who is no longer a member is held to nothing, even while the latest
+    // roster still lists her as an owner. Leaving takes her agents out with her and
+    // owners can't expire, so the API can't get her there (an agent of hers staying
+    // while she's out): the database is set up that way. Then her agent leaves, or
+    // she does (her agent being listed lets her), nobody else has room, and the
+    // vault goes rather than either of them being refused.
+    let (_, mut ivy) = join(Http::new(&url), "ivy", "ivy pw", None, "t");
+    let key = ivy.create_agent("ivy-bot").unwrap();
+    let mut bot = Session::login(Http::new(&url), &derive_agent(&key), "ivy-bot").unwrap();
+    for by_agent in [true, false] {
+        let v = ivy.create_vault("Six").unwrap();
+        ivy.put_item(&v, plaintext_core::new_item_id(), big()).unwrap();
+        ivy.share_vault(&v, "bob", Role::Owner, None).unwrap();
+        ivy.share_vault(&v, "ivy-bot", Role::Writer, None).unwrap();
+        plaintext_server::open_db(path.to_str().unwrap()).unwrap().execute("DELETE FROM members WHERE vault_id = ? AND username = 'ivy'", [&v.0[..]]).unwrap();
+        assert_eq!(creator(&v).as_deref(), Some("ivy"));
+        if by_agent { bot.leave_vault(&v) } else { ivy.leave_vault(&v) }.unwrap();
+        assert_eq!(count(&path, &format!("SELECT COUNT(*) FROM vaults WHERE id = x'{v}'")), 0);
+    }
+
+    // A handed payer of two vaults deletes their account, and the one member left has
+    // room for only one of them: one moves, the other is deleted, and that member
+    // stays within the quota.
+    let (_, mut jack) = join(Http::new(&url), "jack", "jack pw", None, "t");
+    let (ksk, mut kim) = join(Http::new(&url), "kim", "kim pw", None, "t");
+    let (_, mut lena) = join(Http::new(&url), "lena", "lena pw", None, "t");
+    let half = || item("Junk", "x".repeat(150_000).as_str());
+    let pair = [jack.create_vault("Seven").unwrap(), jack.create_vault("Eight").unwrap()];
+    for v in &pair {
+        jack.put_item(v, plaintext_core::new_item_id(), half()).unwrap();
+        jack.share_vault(v, "kim", Role::Owner, None).unwrap();
+        jack.share_vault(v, "lena", Role::Owner, None).unwrap();
+        jack.leave_vault(v).unwrap();
+        assert_eq!(creator(v).as_deref(), Some("kim"));
+    }
+    lena.sync().unwrap();
+    lena.put_item(&lena.default_vault().unwrap(), plaintext_core::new_item_id(), half()).unwrap();
+    kim.sync().unwrap();
+    kim.delete_account(&derive("kim pw", &ksk)).unwrap();
+    let left: Vec<Option<String>> = pair.iter().filter(|v| count(&path, &format!("SELECT COUNT(*) FROM vaults WHERE id = x'{v}'")) == 1).map(creator).collect();
+    assert_eq!(left, [Some("lena".to_string())], "one moved to lena, the other was deleted");
+    let acct: AccountResponse = lena.call("GET", "/v1/account", NONE).unwrap();
+    assert!(acct.usage <= 400_000, "{}", acct.usage);
+    let _ = std::fs::remove_file(&path);
+}
+
+/// A creator a co-owner shut out of the vault's key can always walk away from it,
+/// and an owner without room for a vault isn't jammed by the expiry of the member
+/// it counts against (#996).
+#[test]
+fn a_shut_out_or_expired_payer_jams_nobody() {
+    let (url, path) = server_with(plaintext_server::Config { open_signup: true, quota: Some(400_000), ..Default::default() });
+    join(Http::new(&url), "admin", "admin pw", None, "t");
+    let (_, mut bob) = join(Http::new(&url), "bob", "bob pw", None, "t");
+    let (csk, mut carol) = join(Http::new(&url), "carol", "carol pw", None, "t");
+    join(Http::new(&url), "dave", "dave pw", None, "t");
+    let (esk, mut erin) = join(Http::new(&url), "erin", "erin pw", None, "t");
+    let (_, mut frank) = join(Http::new(&url), "frank", "frank pw", None, "t");
+    join(Http::new(&url), "gina", "gina pw", None, "t");
+    let big = || item("Junk", "x".repeat(250_000).as_str());
+    let creator = |v: &Hex| {
+        plaintext_server::open_db(path.to_str().unwrap()).unwrap().query_row("SELECT creator FROM vaults WHERE id = ?", [&v.0[..]], |r| r.get::<_, String>(0)).ok()
+    };
+    let exists = |v: &Hex| count(&path, &format!("SELECT COUNT(*) FROM vaults WHERE id = x'{v}'")) == 1;
+    // Bob has no room for any of these vaults.
+    bob.sync().unwrap();
+    bob.put_item(&bob.default_vault().unwrap(), plaintext_core::new_item_id(), big()).unwrap();
+
+    // The member it counts against expires, and bob can't take the vault on: his
+    // syncs and other changes still work, and only removing them on purpose says why
+    // it can't be done. Once with the creator, signed down, and once with a writer
+    // the vault was handed to. An agent of the creator's that expired too still goes:
+    // removing it leaves the vault with her.
+    erin.create_agent("erin-bot").unwrap();
+    let handed = frank.create_vault("Handed").unwrap();
+    frank.put_item(&handed, plaintext_core::new_item_id(), big()).unwrap();
+    frank.share_vault(&handed, "bob", Role::Owner, None).unwrap();
+    frank.share_vault(&handed, "gina", Role::Writer, Some(now() + 4)).unwrap();
+    frank.leave_vault(&handed).unwrap();
+    assert_eq!(creator(&handed).as_deref(), Some("gina"));
+    let down = erin.create_vault("Down").unwrap();
+    erin.put_item(&down, plaintext_core::new_item_id(), big()).unwrap();
+    erin.share_vault(&down, "bob", Role::Owner, None).unwrap();
+    erin.share_vault(&down, "erin-bot", Role::Writer, Some(now() + 4)).unwrap();
+    bob.sync().unwrap();
+    bob.share_vault(&down, "erin", Role::Writer, Some(now() + 4)).unwrap();
+    std::thread::sleep(std::time::Duration::from_secs(5));
+    bob.sync().unwrap();
+    assert_eq!(creator(&down).as_deref(), Some("erin"));
+    assert_eq!(creator(&handed).as_deref(), Some("gina"));
+    let listed = |bob: &Session<Http>, v: &Hex, who: &str| bob.vaults[v].roster.as_ref().unwrap().members.iter().any(|m| m.username == who);
+    assert!(!listed(&bob, &down, "erin-bot"));
+    bob.share_vault(&down, "dave", Role::Reader, None).unwrap();
+    bob.revoke(&down, "dave").unwrap();
+    for (v, who) in [(down, "erin"), (handed, "gina")] {
+        assert!(matches!(bob.revoke(&v, who), Err(Error::Server(507, m)) if m.contains("onto your account")), "{who}");
+        assert!(listed(&bob, &v, who));
+    }
+    // Kept listed, erin got none of the keys made since she expired (removing erin-bot,
+    // dave), and bob's syncs name both kept members. Extending her gives her the key.
+    for (who, name) in [("erin", "Down"), ("gina", "Handed")] {
+        assert!(bob.problems.iter().any(|p| p.contains(&format!("vault {name}: access for {who} expired"))), "{:?}", bob.problems);
+    }
+    let has_key = |v: &Hex, who: &str| count(&path, &format!("SELECT COUNT(*) FROM vault_keys WHERE vault_id = x'{v}' AND username = '{who}'")) == 1;
+    assert!(!has_key(&down, "erin") && has_key(&down, "bob"));
+    bob.share_vault(&down, "erin", Role::Writer, Some(now() + 600)).unwrap();
+    assert!(has_key(&down, "erin"));
+    let mut erin2 = login(&url, "erin pw", &esk);
+    erin2.sync().unwrap();
+    assert_eq!(erin2.vaults[&down].items().count(), 1);
+
+    // Carol creates and fills a vault, and her co-owner bob changes its key without
+    // giving her the new one, or gives her one that doesn't open. She can't make room
+    // in it or remove the others, so she isn't held to it: leaving deletes it (bob has
+    // no room), and the app says so. So does deleting her account.
+    let shut_out = |carol: &mut Session<Http>, bob: &mut Session<Http>, garble: bool| {
+        let v = carol.create_vault("Shut out").unwrap();
+        carol.put_item(&v, plaintext_core::new_item_id(), big()).unwrap();
+        carol.share_vault(&v, "bob", Role::Owner, None).unwrap();
+        carol.share_vault(&v, "dave", Role::Reader, None).unwrap();
+        bob.sync().unwrap();
+        let mut u = bob.vaults[&v].revoke(&bob.me(), &["dave"], now()).unwrap();
+        if garble {
+            u.keys.iter_mut().filter(|k| k.username == "carol").for_each(|k| k.key.0.iter_mut().for_each(|b| *b ^= 0xff));
+        } else {
+            u.keys.retain(|k| k.username != "carol");
+        }
+        bob.post_roster(&v, u).unwrap();
+        carol.sync().unwrap();
+        v
+    };
+    for garble in [false, true] {
+        let v = shut_out(&mut carol, &mut bob, garble);
+        assert!(carol.leave_may_delete(&v).unwrap());
+        carol.leave_vault(&v).unwrap();
+        assert!(!exists(&v));
+    }
+    // From a device that never opened it, too.
+    let v = shut_out(&mut carol, &mut bob, true);
+    let mut fresh = login(&url, "carol pw", &csk);
+    fresh.sync().unwrap();
+    // Even with no record that it's hers (an older client's checkpoint).
+    fresh.keyring.creators.remove(&v);
+    fresh.delete_account(&derive("carol pw", &csk)).unwrap();
+    assert!(!exists(&v));
+    let _ = std::fs::remove_file(&path);
+}
+
+/// A creator shut out of her vault on a device with no record that it's hers (an
+/// older client's checkpoint) still asks for it to be deleted: the server's `paid`
+/// says it counts against her (#996).
+#[test]
+fn a_shut_out_creator_leaves_without_her_creator_record() {
+    let (url, path) = server_with(plaintext_server::Config { open_signup: true, quota: Some(400_000), ..Default::default() });
+    join(Http::new(&url), "admin", "admin pw", None, "t");
+    let (_, mut bob) = join(Http::new(&url), "bob", "bob pw", None, "t");
+    let (csk, mut carol) = join(Http::new(&url), "carol", "carol pw", None, "t");
+    join(Http::new(&url), "dave", "dave pw", None, "t");
+    bob.sync().unwrap();
+    bob.put_item(&bob.default_vault().unwrap(), plaintext_core::new_item_id(), item("Junk", "x".repeat(250_000).as_str())).unwrap();
+    let v = carol.create_vault("Shut out").unwrap();
+    carol.put_item(&v, plaintext_core::new_item_id(), item("Junk", "x".repeat(250_000).as_str())).unwrap();
+    carol.share_vault(&v, "bob", Role::Owner, None).unwrap();
+    carol.share_vault(&v, "dave", Role::Reader, None).unwrap();
+    bob.sync().unwrap();
+    let mut u = bob.vaults[&v].revoke(&bob.me(), &["dave"], now()).unwrap();
+    u.keys.iter_mut().filter(|k| k.username == "carol").for_each(|k| k.key.0.iter_mut().for_each(|b| *b ^= 0xff));
+    bob.post_roster(&v, u).unwrap();
+    let mut fresh = login(&url, "carol pw", &csk);
+    fresh.sync().unwrap();
+    fresh.keyring.creators.remove(&v);
+    fresh.leave_vault(&v).unwrap();
+    assert_eq!(count(&path, &format!("SELECT COUNT(*) FROM vaults WHERE id = x'{v}'")), 0);
+    let _ = std::fs::remove_file(&path);
+}
+
+/// Leaving a vault on a server without a quota sends just the leave: no pull to
+/// check it opens, which a busy vault or a dropped link could fail (#996).
+#[test]
+fn leaving_without_a_quota_pulls_nothing() {
+    let (url, path) = server();
+    let (ask, mut alice) = join(Http::new(&url), "alice", "alice pw", Some("first-run-code"), "laptop");
+    let code = alice.invite().unwrap();
+    join(Http::new(&url), "bob", "bob pw", Some(&code), "phone");
+    let flaky = || Flaky(Http::new(&url), Default::default(), Default::default(), Default::default());
+    let (v, w) = (alice.create_vault("Shared").unwrap(), alice.create_vault("Also shared").unwrap());
+    for id in [v, w] {
+        alice.share_vault(&id, "bob", Role::Owner, None).unwrap();
+    }
+    let mut a2 = Session::login(flaky(), &derive("alice pw", &ask), "t").unwrap();
+    a2.sync().unwrap();
+    a2.t.3.set(Some(1));
+    a2.leave_vault(&v).unwrap();
+    // A restored session, before its first sync, asks the server whether there's a quota.
+    let account = Account { id: alice.account.id, account_key: alice.account.account_key.clone() };
+    let mut r = Session::restore(flaky(), alice.token.clone(), account, &alice.keyring_snapshot()).unwrap();
+    r.t.3.set(Some(2));
+    r.leave_vault(&w).unwrap();
+    for id in [v, w] {
+        assert_eq!(count(&path, &format!("SELECT COUNT(*) FROM members WHERE vault_id = x'{id}' AND username = 'alice'")), 0);
+    }
+    let _ = std::fs::remove_file(&path);
+}
+
+/// Account deletion places the vaults its creator is held to before the ones it was
+/// only handed, whatever order their ids come in (#996).
+#[test]
+fn account_deletion_places_held_vaults_first() {
+    let (url, path) = server_with(plaintext_server::Config { open_signup: true, quota: Some(400_000), ..Default::default() });
+    join(Http::new(&url), "admin", "admin pw", None, "t");
+    let (hsk, mut hank) = join(Http::new(&url), "hank", "hank pw", None, "t");
+    let (_, mut ivy) = join(Http::new(&url), "ivy", "ivy pw", None, "t");
+    let (_, mut jill) = join(Http::new(&url), "jill", "jill pw", None, "t");
+    let half = || item("Junk", "x".repeat(150_000).as_str());
+    let creator = |v: &Hex| {
+        plaintext_server::open_db(path.to_str().unwrap()).unwrap().query_row("SELECT creator FROM vaults WHERE id = ?", [&v.0[..]], |r| r.get::<_, String>(0)).ok()
+    };
+    // Hank creates and owns one vault, and was handed another; ivy, in both, has room
+    // for only one of them.
+    let own = hank.create_vault("Own").unwrap();
+    hank.put_item(&own, plaintext_core::new_item_id(), half()).unwrap();
+    hank.share_vault(&own, "ivy", Role::Owner, None).unwrap();
+    let handed = jill.create_vault("Handed").unwrap();
+    jill.put_item(&handed, plaintext_core::new_item_id(), half()).unwrap();
+    jill.share_vault(&handed, "hank", Role::Owner, None).unwrap();
+    jill.share_vault(&handed, "ivy", Role::Owner, None).unwrap();
+    jill.leave_vault(&handed).unwrap();
+    assert_eq!(creator(&handed).as_deref(), Some("hank"));
+    ivy.sync().unwrap();
+    ivy.put_item(&ivy.default_vault().unwrap(), plaintext_core::new_item_id(), half()).unwrap();
+    hank.sync().unwrap();
+    hank.delete_account(&derive("hank pw", &hsk)).unwrap();
+    assert_eq!(creator(&own).as_deref(), Some("ivy"));
+    assert_eq!(count(&path, &format!("SELECT COUNT(*) FROM vaults WHERE id = x'{handed}'")), 0);
     let _ = std::fs::remove_file(&path);
 }
 
