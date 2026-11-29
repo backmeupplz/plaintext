@@ -823,7 +823,7 @@ fn plans() {
 }
 
 /// The checkout link (DESIGN "Plans"): offered, naming the account, only on a
-/// trial or once a plan has lapsed, and never to an account without a plan. A
+/// trial or once a plan has lapsed, never to an account without a plan or to an agent. A
 /// lapsed plan is also a sync problem.
 #[test]
 fn checkout() {
@@ -850,6 +850,13 @@ fn checkout() {
     bob.sync().unwrap();
     assert_eq!(bob.checkout.as_deref(), Some(link.as_str()), "lapsed");
     assert!(bob.problems.iter().any(|p| p.contains("plan for account bob has ended")), "{:?}", bob.problems);
+    // An agent has no plan of its own, and a checkout naming it would tie nobody: even with a lapsed plan row, no link.
+    let key = bob.create_agent("bob-bot").unwrap();
+    let mut bot = Session::login(Http::new(&url), &derive_agent(&key), "ci").unwrap();
+    plaintext_server::open_db(path.to_str().unwrap()).unwrap().execute(&format!("INSERT INTO plans(account_id, name, until) VALUES(x'{}', 'personal', 1)", hex::encode(bot.account.id)), []).unwrap();
+    bot.sync().unwrap();
+    assert_eq!(bot.plan.as_ref().map(|p| p.until), Some(Some(1)), "the forced row is served");
+    assert_eq!(bot.checkout, None, "agents get no checkout link");
     let (url, _path) = server_with(plaintext_server::Config { open_signup: true, trial: Some(3600), ..Default::default() });
     let _ = join(Http::new(&url), "admin", "admin pw", None, "t");
     let (_, mut bob) = join(Http::new(&url), "bob", "bob pw", None, "t");

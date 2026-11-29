@@ -1160,10 +1160,10 @@ async fn account(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Con
         .query_row("SELECT name, quota, until FROM plans WHERE account_id = ?", [&c.id], |r| Ok(Plan { name: r.get(0)?, quota: r.get(1)?, until: r.get(2)? }))
         .optional()
         .map_err(db_err)?;
-    // `client_reference_id` is what the Stripe webhook ties the payment to.
+    // `client_reference_id` is what the Stripe webhook ties the payment to, and only to a person.
     // A trial whose checkout already tied a customer to it is waiting on that payment, not a second one.
     let subscribed = db.query_row("SELECT EXISTS(SELECT 1 FROM billing WHERE account_id = ?)", [&c.id], |r| r.get::<_, bool>(0)).map_err(db_err)?;
-    let checkout = cfg.checkout.as_ref().filter(|_| plan.as_ref().is_some_and(|p| (p.name == "trial" && !subscribed) || p.lapsed(now()))).map(|url| {
+    let checkout = cfg.checkout.as_ref().filter(|_| c.human && plan.as_ref().is_some_and(|p| (p.name == "trial" && !subscribed) || p.lapsed(now()))).map(|url| {
         format!("{url}{}client_reference_id={}", if url.contains('?') { '&' } else { '?' }, hex::encode(&c.id))
     });
     let paid = db
