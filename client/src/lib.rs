@@ -100,6 +100,15 @@ pub fn now_ms() -> u64 {
     js_sys::Date::now() as u64
 }
 
+/// A login's timestamp: the server takes only one signed later than the
+/// account's last login, so two logins in one millisecond mustn't share it.
+fn login_ms() -> u64 {
+    static LAST: std::sync::Mutex<u64> = std::sync::Mutex::new(0);
+    let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+    *last = now_ms().max(*last + 1);
+    *last
+}
+
 /// How requests reach the server. `Http` for real use; tests and embedders may plug in others.
 pub trait Transport {
     fn send(&self, method: &str, path: &str, token: Option<&str>, body: Option<Vec<u8>>) -> Result<(u16, Vec<u8>)>;
@@ -403,7 +412,7 @@ impl<T: AsyncTransport> Session<T> {
     /// Sign in with keys derived from (password, Secret Key) or an agent key.
     /// An account that needs a security key is refused: people's apps use `sign_in_async`.
     pub async fn login_async(t: T, d: &Derived, device: &str) -> Result<Self> {
-        let req = plaintext_core::login_request(d, now_ms(), device, &t.login_host());
+        let req = plaintext_core::login_request(d, login_ms(), device, &t.login_host());
         let resp: LoginResponse = call_async(&t, "POST", "/v1/login", None, Some(&req)).await?;
         Self::open_async(t, &d.account_id, &d.unlock_key, resp.token).await
     }
@@ -412,7 +421,7 @@ impl<T: AsyncTransport> Session<T> {
     /// and `trust` (this device's token from an earlier such sign-in) doesn't
     /// spare it, a `Pending` sign-in comes back for the key to finish.
     pub async fn sign_in_async(t: T, d: &Derived, device: &str, trust: Option<&str>) -> Result<SignIn<T>> {
-        let mut req = plaintext_core::login_request(d, now_ms(), device, &t.login_host());
+        let mut req = plaintext_core::login_request(d, login_ms(), device, &t.login_host());
         req.keys = true;
         req.trust = trust.map(String::from);
         let resp: LoginResponse = call_async(&t, "POST", "/v1/login", None, Some(&req)).await?;

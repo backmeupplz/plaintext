@@ -781,8 +781,6 @@ pub mod tests {
         sign_in(&cfg, &d, "test", &mut Soft::default(), &mut ask).unwrap();
         // Another one: a touch, no PIN. Then it's remembered.
         state::entry(&cfg, "trust").unwrap().delete().unwrap();
-        // A login must be signed later than the last one, and timestamps are in milliseconds.
-        std::thread::sleep(std::time::Duration::from_millis(2));
         sign_in(&cfg, &d, "test", &mut yubi, &mut ask).unwrap();
         assert_eq!((yubi.touches, asked.take().len()), (3, 0));
         sign_in(&cfg, &d, "test", &mut Soft::default(), &mut ask).unwrap();

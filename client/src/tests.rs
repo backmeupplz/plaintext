@@ -898,8 +898,6 @@ fn signup_and_login_rate_limits() {
     // Successful logins don't count (agents sign in on every run).
     let d = derive("alice pw", &sk);
     for _ in 0..35 {
-        // A login must be signed later than the last one, and timestamps are in milliseconds.
-        std::thread::sleep(std::time::Duration::from_millis(2));
         Session::login(Http::new(&url), &d, "t").unwrap();
     }
     assert!((0..9).all(|_| post(&url, "/v1/signup", None) != 429));
@@ -1604,7 +1602,7 @@ fn server_hardening() {
         assert_eq!(st, 403, "{name}");
     }
     let local = format!("localhost:{}", host.rsplit(':').next().unwrap());
-    let ok = serde_json::to_vec(&plaintext_core::login_request(&d, now_ms(), "t", &local)).unwrap();
+    let ok = serde_json::to_vec(&plaintext_core::login_request(&d, login_ms(), "t", &local)).unwrap();
     assert_eq!(raw("POST", "/v1/login", &[json[0], ("host", &local)], &ok).0, 200);
 
     // Every response says not to cache it; HEAD doesn't use up a link's view.
@@ -1689,7 +1687,7 @@ fn server_hardening() {
     assert_eq!(status(Session::login(Http::new(&url), &derive_agent(&key), "ci")), 401);
 
     // Sessions end on the server: a login may ask for less than 30 days.
-    let mut short = plaintext_core::login_request(&d, now_ms(), "t", &host);
+    let mut short = plaintext_core::login_request(&d, login_ms(), "t", &host);
     // 3 s, not 1: expiry is in whole seconds, so a 1 s session can lapse before
     // the first check on a slow runner.
     short.ttl = Some(3);
@@ -2668,15 +2666,6 @@ fn an_older_snapshot_drops_a_delete_the_server_already_applied() {
 #[test]
 fn security_key_for_sign_in() {
     use plaintext_core::crypto::{rp_id, signin_key_add_challenge};
-    // A login must be signed later than the last one, and timestamps are in milliseconds.
-    fn sign_in(h: Http, d: &Derived, device: &str, trust: Option<&str>) -> Result<SignIn<Http>> {
-        std::thread::sleep(std::time::Duration::from_millis(2));
-        Session::sign_in(h, d, device, trust)
-    }
-    fn login(h: Http, d: &Derived, device: &str) -> Result<Session<Http>> {
-        std::thread::sleep(std::time::Duration::from_millis(2));
-        Session::login(h, d, device)
-    }
     let (url, path) = server();
     let (sk, alice) = join(Http::new(&url), "alice", "pw-a", Some("first-run-code"), "laptop");
     let d = derive("pw-a", &sk);
@@ -2698,15 +2687,15 @@ fn security_key_for_sign_in() {
     let codes = added.codes;
     assert_eq!(codes.len(), 10);
     // The device that added it is trusted, as after a sign-in with it.
-    assert!(matches!(sign_in(Http::new(&url), &d, "laptop", added.trust.as_deref()).unwrap(), SignIn::Done(_)));
+    assert!(matches!(Session::sign_in(Http::new(&url), &d, "laptop", added.trust.as_deref()).unwrap(), SignIn::Done(_)));
     assert_eq!(status(add(&mut key, &d, "blue again")), 409);
     assert_eq!(status(add(&mut plaintext_server::SoftKey::new(), &d, "blue")), 409, "names are unique");
     let listed = alice.signin_keys().unwrap();
     assert_eq!((listed.keys.len(), listed.codes_left, listed.keys[0].name.as_str()), (1, 10, "blue"));
 
     // Apps that can't do keys are told so; new ones get a pending sign-in.
-    assert_eq!(status(login(Http::new(&url), &d, "old app")), 403);
-    let pending = |device: &str, trust: Option<&str>| match sign_in(Http::new(&url), &d, device, trust).unwrap() {
+    assert_eq!(status(Session::login(Http::new(&url), &d, "old app")), 403);
+    let pending = |device: &str, trust: Option<&str>| match Session::sign_in(Http::new(&url), &d, device, trust).unwrap() {
         SignIn::Key(p) => p,
         SignIn::Done(_) => panic!("signed in without the key"),
     };
@@ -2732,17 +2721,17 @@ fn security_key_for_sign_in() {
     assert_eq!(status(p3.finish(Some(again), None)), 401);
 
     // The device that used the key isn't asked again; another one is.
-    assert!(matches!(sign_in(Http::new(&url), &d, "phone", Some(&trust)).unwrap(), SignIn::Done(_)));
-    assert!(matches!(sign_in(Http::new(&url), &d, "phone", Some("made-up")).unwrap(), SignIn::Key(_)));
+    assert!(matches!(Session::sign_in(Http::new(&url), &d, "phone", Some(&trust)).unwrap(), SignIn::Done(_)));
+    assert!(matches!(Session::sign_in(Http::new(&url), &d, "phone", Some("made-up")).unwrap(), SignIn::Key(_)));
     // Ending that device's session (a stolen laptop) stops trusting it, even with its token.
-    let SignIn::Done(again) = sign_in(Http::new(&url), &d, "phone", Some(&trust)).unwrap() else { panic!("trusted") };
+    let SignIn::Done(again) = Session::sign_in(Http::new(&url), &d, "phone", Some(&trust)).unwrap() else { panic!("trusted") };
     let id = again.sessions().unwrap().into_iter().find(|x| x.current).unwrap().id;
     alice.end_session(&id).unwrap();
-    let SignIn::Key(mut p) = sign_in(Http::new(&url), &d, "phone", Some(&trust)).unwrap() else { panic!("still trusted after its session ended") };
+    let SignIn::Key(mut p) = Session::sign_in(Http::new(&url), &d, "phone", Some(&trust)).unwrap() else { panic!("still trusted after its session ended") };
     let (_, trust) = p.finish(Some(key.assert(&rp, &p.needed.challenge.0, &url)), None).unwrap();
     // A device ending its own other session, as the CLI does for its unlock keys, stays trusted
     // when it says so (a user signing a session out always revokes: a copied token looks the same).
-    let signed_in = || match sign_in(Http::new(&url), &d, "phone", Some(&trust)).unwrap() {
+    let signed_in = || match Session::sign_in(Http::new(&url), &d, "phone", Some(&trust)).unwrap() {
         SignIn::Done(s) => s,
         SignIn::Key(_) => panic!("no longer trusted"),
     };
@@ -2750,10 +2739,10 @@ fn security_key_for_sign_in() {
     let (one, two) = (signed_in(), signed_in());
     one.end_own_session(&current(&two)).unwrap();
     alice.end_own_session(&current(&one)).unwrap();
-    assert!(matches!(sign_in(Http::new(&url), &d, "phone", Some(&trust)).unwrap(), SignIn::Key(_)), "kept only by the same trust");
-    let SignIn::Key(mut p) = sign_in(Http::new(&url), &d, "phone", None).unwrap() else { panic!("trusted") };
+    assert!(matches!(Session::sign_in(Http::new(&url), &d, "phone", Some(&trust)).unwrap(), SignIn::Key(_)), "kept only by the same trust");
+    let SignIn::Key(mut p) = Session::sign_in(Http::new(&url), &d, "phone", None).unwrap() else { panic!("trusted") };
     let (_, trust) = p.finish(Some(key.assert(&rp, &p.needed.challenge.0, &url)), None).unwrap();
-    let signed_in = || match sign_in(Http::new(&url), &d, "phone", Some(&trust)).unwrap() {
+    let signed_in = || match Session::sign_in(Http::new(&url), &d, "phone", Some(&trust)).unwrap() {
         SignIn::Done(s) => s,
         SignIn::Key(_) => panic!("no longer trusted"),
     };
@@ -2762,9 +2751,9 @@ fn security_key_for_sign_in() {
     // Trust lapses 90 days after the device last signed in.
     let db = plaintext_server::open_db(path.to_str().unwrap()).unwrap();
     db.execute_batch("UPDATE trusted_devices SET used = used - 89 * 86400").unwrap();
-    assert!(matches!(sign_in(Http::new(&url), &d, "phone", Some(&trust)).unwrap(), SignIn::Done(_)), "renewed by that sign-in");
+    assert!(matches!(Session::sign_in(Http::new(&url), &d, "phone", Some(&trust)).unwrap(), SignIn::Done(_)), "renewed by that sign-in");
     db.execute_batch("UPDATE trusted_devices SET used = used - 90 * 86400").unwrap();
-    assert!(matches!(sign_in(Http::new(&url), &d, "phone", Some(&trust)).unwrap(), SignIn::Key(_)), "lapsed");
+    assert!(matches!(Session::sign_in(Http::new(&url), &d, "phone", Some(&trust)).unwrap(), SignIn::Key(_)), "lapsed");
     drop(db);
 
     // The approval page takes the key's answer, then the app finishes.
@@ -2798,14 +2787,14 @@ fn security_key_for_sign_in() {
     // so ending any of them still revokes the device: the token its session came with, and the one
     // it holds (newer, when it has signed in with the key since: a CLI's unlock-key sessions).
     let mut with_key = || {
-        let SignIn::Key(mut p) = sign_in(Http::new(&url), &d, "phone", None).unwrap() else { panic!("trusted") };
+        let SignIn::Key(mut p) = Session::sign_in(Http::new(&url), &d, "phone", None).unwrap() else { panic!("trusted") };
         p.finish(Some(key.assert(&rp, &p.needed.challenge.0, &url)), None).unwrap().1
     };
-    let signed_in = |trust: &str| match sign_in(Http::new(&url), &d, "phone", Some(trust)).unwrap() {
+    let signed_in = |trust: &str| match Session::sign_in(Http::new(&url), &d, "phone", Some(trust)).unwrap() {
         SignIn::Done(s) => s,
         SignIn::Key(_) => panic!("no longer trusted"),
     };
-    let needs_key = |trust: &str| matches!(sign_in(Http::new(&url), &d, "phone", Some(trust)).unwrap(), SignIn::Key(_));
+    let needs_key = |trust: &str| matches!(Session::sign_in(Http::new(&url), &d, "phone", Some(trust)).unwrap(), SignIn::Key(_));
     let old = with_key();
     let (one, two, four) = (signed_in(&old), signed_in(&old), signed_in(&old));
     alice.end_session(&current(&one)).unwrap();
@@ -2827,13 +2816,13 @@ fn security_key_for_sign_in() {
     // A new password: every device needs the key again.
     alice.change_password(&d, &sk, "pw-b").unwrap();
     let d = derive("pw-b", &sk);
-    let SignIn::Key(mut p) = sign_in(Http::new(&url), &d, "phone", Some(&trust)).unwrap() else { panic!("still trusted") };
+    let SignIn::Key(mut p) = Session::sign_in(Http::new(&url), &d, "phone", Some(&trust)).unwrap() else { panic!("still trusted") };
     let (alice, _) = p.finish(Some(key.assert(&rp, &p.needed.challenge.0, &url)), None).unwrap();
 
     // Removing the last key turns it off.
     assert_eq!(status(alice.change_signin_keys(&d, now_ms(), &SigninKeyAction::Remove { id: B64(vec![1]) })), 404);
     assert!(alice.change_signin_keys(&d, now_ms(), &SigninKeyAction::Remove { id: B64(key.id.clone()) }).unwrap().codes.is_empty());
-    assert!(matches!(sign_in(Http::new(&url), &d, "phone", None).unwrap(), SignIn::Done(_)));
+    assert!(matches!(Session::sign_in(Http::new(&url), &d, "phone", None).unwrap(), SignIn::Done(_)));
     assert_eq!(alice.signin_keys().unwrap().codes_left, 0);
     let _ = std::fs::remove_file(&path);
 }
