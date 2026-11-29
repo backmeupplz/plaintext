@@ -16,6 +16,12 @@ struct ItemEditor: View {
     @State private var busy = false
     @State private var tagText: String
     @State private var reveal = true
+    /// A new item's id, made up front: a save the server refused still leaves the
+    /// item on this device, and saving again must edit it rather than add another.
+    @State private var newId = newItemId()
+    /// A failed save still left the new item on this device in this vault, so the
+    /// vault can't change anymore (saving again elsewhere would make a second copy).
+    @State private var tried = false
 
     init(request: EditorRequest) {
         self.request = request
@@ -65,7 +71,7 @@ struct ItemEditor: View {
         Form {
             Section {
                 TextField("Title", text: $d.title).font(.title3.weight(.semibold))
-                if request.item == nil {
+                if request.item == nil && !tried {
                     Picker("Vault", selection: Binding(get: { "\(account)/\(vault)" }, set: { v in
                         let p = v.split(separator: "/").map(String.init)
                         (account, vault) = (p[0], p[1])
@@ -145,16 +151,23 @@ struct ItemEditor: View {
         data.tags = tagText.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         data.title = data.title.trimmingCharacters(in: .whitespaces)
         busy = true
-        let (a, v, id) = (account, vault, request.item)
+        let (a, v, id, newId) = (account, vault, request.item, newId)
         Task {
             defer { busy = false }
             do {
-                let newId = try await model.call { try $0.putItem(account: a, vault: v, id: id, item: data) }
+                if let id {
+                    _ = try await model.call { try $0.putItem(account: a, vault: v, id: id, item: data) }
+                } else {
+                    try await model.call { try $0.addItem(account: a, vault: v, id: newId, item: data) }
+                }
                 model.reload()
-                model.selection = ItemRef(account: a, vault: v, item: newId).id
+                model.selection = ItemRef(account: a, vault: v, item: id ?? newId).id
                 model.flash("Saved")
                 dismiss()
-            } catch { model.show(error) }
+            } catch {
+                if id == nil, (try? model.core.item(account: a, vault: v, id: newId)) != nil { tried = true }
+                model.show(error)
+            }
         }
     }
 }

@@ -11,6 +11,9 @@ struct SettingsView: View {
     @AppStorage(Prefs.sortRecent) private var sortRecent = false
     @State private var adding = false
     @State private var importing = false
+    /// Each server's version (`/v1/info`), by address.
+    @State private var serverVersions: [String: String] = [:]
+    @State private var checked: Set<String> = []
 
     var body: some View {
         Form {
@@ -71,6 +74,9 @@ struct SettingsView: View {
             }
             Section("About") {
                 LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
+                ForEach(servers, id: \.self) { s in
+                    LabeledContent(servers.count > 1 ? "Server \(host(of: s))" : "Server version", value: serverVersions[s] ?? (checked.contains(s) ? "Not reachable" : "Checking…"))
+                }
                 Link("Source code", destination: URL(string: "https://github.com/backmeupplz/plaintext")!)
                 Link("getplaintext.org", destination: URL(string: "https://getplaintext.org")!)
             }
@@ -86,7 +92,22 @@ struct SettingsView: View {
                 #endif
         }
         .sheet(isPresented: $importing) { ImportView() }
+        .task(id: servers) {
+            await withTaskGroup(of: (String, String?).self) { g in
+                for s in servers where serverVersions[s] == nil {
+                    g.addTask { (s, try? await Task.detached { try serverInfo(server: s) }.value.version) }
+                }
+                for await (s, v) in g {
+                    serverVersions[s] = v
+                    checked.insert(s)
+                }
+            }
+        }
     }
+
+    private var servers: [String] { Array(Set(model.known.map(\.server))).sorted() }
+
+    private func host(of server: String) -> String { server.components(separatedBy: "://").last ?? server }
 }
 
 struct AccountSettings: View {
@@ -99,6 +120,7 @@ struct AccountSettings: View {
     @State private var deviceCode: String?
     @State private var kit: Data?
     @State private var savingKit = false
+    @State private var largeKey: String?
     @State private var changing = false
     @State private var confirmSignOut = false
     @State private var password = ""
@@ -133,6 +155,7 @@ struct AccountSettings: View {
                     Button {
                         if let sk = Keychain.secretKey(for: known) { kit = EmergencyKit.pdf(secretKey: sk, server: known.server, username: known.username) }
                     } label: { Label("Emergency Kit", systemImage: "doc.text") }
+                    Button { largeKey = Keychain.secretKey(for: known) } label: { Label("Secret Key in large type", systemImage: "textformat.size") }
                     if let kit {
                         Button { savingKit = true } label: { Label("Save the kit as PDF", systemImage: "square.and.arrow.down") }
                             .kitExporter(isPresented: $savingKit, pdf: kit, username: known.username)
@@ -194,6 +217,7 @@ struct AccountSettings: View {
         .task { await load() }
         .sheet(isPresented: Binding(get: { deviceCode != nil }, set: { if !$0 { deviceCode = nil } })) { AddDeviceSheet(code: deviceCode ?? "") }
         .sheet(isPresented: $changing) { ChangePassword(known: known) }
+        .sheet(isPresented: Binding(get: { largeKey != nil }, set: { if !$0 { largeKey = nil } })) { LargeType(text: largeKey ?? "") }
         .confirmationDialog("Sign out of \(known.name)?", isPresented: $confirmSignOut, titleVisibility: .visible) {
             Button("Sign out", role: .destructive) {
                 model.signOut(known.id)

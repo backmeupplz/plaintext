@@ -78,6 +78,13 @@ enum Prefs {
     }
 
     static var clipboard: Int { UserDefaults.standard.integer(forKey: clipboardSeconds) }
+
+    /// The last account left this device: whoever sets it up next starts from the defaults.
+    static func reset() {
+        for k in [autoLockMinutes, clipboardSeconds, linkPage, biometrics, hideOnShare, recentServers, breachCheck, sortRecent] {
+            UserDefaults.standard.removeObject(forKey: k)
+        }
+    }
 }
 
 @MainActor
@@ -252,18 +259,22 @@ final class AppModel: ObservableObject {
         let k = KnownAccount(id: info.id, server: info.server, username: info.username)
         if known.isEmpty { onboarding = true }
         settingUp = true
-        // Same name, same keychain items: an old account of a reset server is gone.
+        // Same name, same keychain items: an old account of a reset server is gone,
+        // with its stored session (a signup that didn't sign in stores none to replace it).
+        for old in known where old.name == k.name && old.id != k.id { Keychain.forget(old, sessionOnly: true) }
         known.removeAll { $0.id == k.id || $0.name == k.name }
         known.append(k)
         Keychain.saveSecretKey(secretKey, for: k)
     }
 
-    /// Onboarding is done: store what unlocks the account and open it.
-    func added(_ info: AccountInfo, unlock: UnlockData, secretKey: String) {
+    /// Onboarding is done: store what unlocks the account and open it. Without
+    /// `unlock` (signup made the account, but signing in right after failed) it
+    /// stays locked and opens with its password, like any locked account.
+    func added(_ info: AccountInfo, unlock: UnlockData?, secretKey: String) {
         remember(info, secretKey: secretKey)
         onboarding = false
         settingUp = false
-        guard let k = known(info.id) else { return }
+        guard let unlock, let k = known(info.id) else { return }
         saveSession(unlock, for: k)
         locked = false
         reload()
@@ -289,6 +300,29 @@ final class AppModel: ObservableObject {
 
     func saveSession(_ u: UnlockData, for k: KnownAccount) {
         if sessionsStored { Keychain.saveSession(u, for: k, protected: true) } else { Keychain.forget(k, sessionOnly: true) }
+        endReplaced(by: u, for: k)
+    }
+
+    /// This device's sessions of each account are kept by id (`Keychain.sessionIds`).
+    /// A new one ends those it replaces, which nothing could log out: a password
+    /// unlock overwrote the token biometrics kept, or the app quit while one was
+    /// open. Ids it couldn't end yet (offline, locked meanwhile) are tried again
+    /// with the next new session.
+    private func endReplaced(by u: UnlockData, for k: KnownAccount) {
+        let new = sessionId(token: u.token)
+        // ponytail: the 20 newest; older ones lapse with the server's 30-day session expiry.
+        let old = Array(Keychain.sessionIds(for: k).filter { $0 != new }.suffix(20))
+        Keychain.saveSessionIds(old + [new], for: k)
+        guard !old.isEmpty else { return }
+        Task {
+            var left: [String] = []
+            for id in old {
+                do { try await call { try $0.endOwnSession(account: k.id, id: id) } } catch { left.append(id) }
+            }
+            // Not after a sign-out meanwhile, nor over a newer session's list.
+            guard known(k.id) != nil, Keychain.sessionIds(for: k).last == new else { return }
+            Keychain.saveSessionIds(left + [new], for: k)
+        }
     }
 
     /// May a sign-in or signup that started in lock generation `gen` add its
@@ -486,23 +520,27 @@ final class AppModel: ObservableObject {
     func removeFromDevice(_ id: String) {
         guard let k = known(id) else { return }
         known.removeAll { $0.id == id }
+        if known.isEmpty { Prefs.reset() }
         Keychain.forget(k)
     }
 
     func signOut(_ id: String) {
         guard let k = known(id) else { return }
-        let locked = account(id) == nil
+        let wasOpen = account(id) != nil
         known.removeAll { $0.id == id }
+        if known.isEmpty { Prefs.reset() }
         inbox[id] = nil
+        let gen = lockGen
         Task {
             // A locked account's session ends with the token the keychain kept,
             // which asks for Face ID / Touch ID first.
-            let stored = locked && Keychain.hasSession(for: k) ? await Task.detached { Keychain.session(for: k, context: nil) }.value : nil
+            let stored = !wasOpen && Keychain.hasSession(for: k) ? await Task.detached { Keychain.session(for: k, context: nil) }.value : nil
             Keychain.forget(k)
             _ = try? await call { $0.signOut(account: id, server: k.server, stored: stored) }
             reload()
-            // Nothing open any more: back to the lock screen (or first run).
-            if accounts.isEmpty, !locked { lock() }
+            // Nothing open any more: back to the lock screen (or first run). Not after a
+            // lock meanwhile: locking again would drop an unlock or a sign-in sheet since.
+            if gen == lockGen, accounts.isEmpty, !locked { lock() }
         }
     }
 

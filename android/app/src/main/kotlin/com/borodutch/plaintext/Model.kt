@@ -146,7 +146,7 @@ class Model(val context: Context) {
     /** First run, between signup (or sign-in) and the end of onboarding: [known] is no longer empty. */
     var onboarding by mutableStateOf(false)
     /** An account added while unlocked whose onboarding hasn't finished: what [abandonSetup] stores if it never does. */
-    private var pending: Pair<String, UnlockData>? = null
+    private var pending: Pair<String, UnlockData?>? = null
     /** Bumped by every lock that does something; an unlock or signup that sees it change gives up. */
     private var epoch = 0
     /** The lock screen's owner check passed and no lock has happened since: adding an account from there may open the app. */
@@ -194,7 +194,7 @@ class Model(val context: Context) {
     }
 
     /** Right after signup or sign-in, before the Emergency Kit is on screen: keep the account and its Secret Key (the app may be killed there). */
-    fun remember(info: AccountInfo, secretKey: String, unlock: UnlockData) {
+    fun remember(info: AccountInfo, secretKey: String, unlock: UnlockData?) {
         val k = KnownAccount(info.id, info.server, info.username)
         if (known.isEmpty()) onboarding = true
         pending = info.id to unlock
@@ -211,7 +211,7 @@ class Model(val context: Context) {
      * Signup or sign-in that finishes even if the screen that started it goes away, so the Secret Key of an account
      * that now exists is never lost. A lock meanwhile leaves the account stored but closed.
      */
-    suspend fun <T> addAccount(work: (PlaintextApp) -> T, parts: (T) -> Triple<AccountInfo, String, UnlockData>): T {
+    suspend fun <T> addAccount(work: (PlaintextApp) -> T, parts: (T) -> Triple<AccountInfo, String, UnlockData?>): T {
         if (!mayAdd()) throw UserError("Plaintext locked. Unlock it first, then add the account.")
         val e = epoch
         return scope.async {
@@ -234,14 +234,18 @@ class Model(val context: Context) {
     /** The lock screen's sign-in closed: an account it added but didn't finish is kept, closed, as a lock would. */
     fun endOwnerCheck() { if (locked && ownerChecked) lock() }
 
-    /** Onboarding is done: store what unlocks the account and open it. */
-    fun added(info: AccountInfo, unlock: UnlockData, secretKey: String) {
+    /**
+     * Onboarding is done: store what unlocks the account and open it. Without [unlock] (signup made the account, but
+     * signing in right after failed) it stays locked and opens with its password, like any locked account.
+     */
+    fun added(info: AccountInfo, unlock: UnlockData?, secretKey: String) {
         remember(info, secretKey, unlock)
         // Locked since the owner's check (or since unlocking): keep the account, but it doesn't open the app.
         if (!mayAdd()) return abandonSetup()
         ownerChecked = false
         pending = null
         onboarding = false
+        if (unlock == null) return
         saveSession(info.id, unlock)
         unlocked()
     }
@@ -250,7 +254,7 @@ class Model(val context: Context) {
     fun abandonSetup() {
         val (id, u) = pending ?: return
         pending = null
-        saveSession(id, u)
+        u?.let { saveSession(id, it) }
         known(id)?.let { banner = "${it.name} was added. Save its Emergency Kit from Settings → ${it.username}." }
     }
 

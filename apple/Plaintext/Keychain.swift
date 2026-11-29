@@ -3,7 +3,8 @@ import LocalAuthentication
 import Security
 
 /// An account this device knows, signed in or not. Its keychain entries are
-/// keyed `<username>@<host> secret-key` and `<username>@<host> session`.
+/// keyed `<username>@<host> secret-key`, `<username>@<host> session` and
+/// `<username>@<host> session-ids`.
 struct KnownAccount: Codable, Hashable, Identifiable {
     var id: String
     var server: String
@@ -50,6 +51,17 @@ enum Keychain {
         get("\(a.name) session", context: context).flatMap { try? JSONDecoder().decode(StoredSession.self, from: $0) }?.unlock
     }
 
+    /// This device's sessions of the account that still need ending (`AppModel.endReplaced`),
+    /// newest (the current one) last. Ids aren't secret, but they stay on this device:
+    /// a backup restored elsewhere mustn't end this device's sessions.
+    static func sessionIds(for a: KnownAccount) -> [String] {
+        get("\(a.name) session-ids", context: nil).flatMap { String(data: $0, encoding: .utf8) }?.split(separator: ",").map(String.init) ?? []
+    }
+
+    static func saveSessionIds(_ ids: [String], for a: KnownAccount) {
+        set(Data(ids.joined(separator: ",").utf8), key: "\(a.name) session-ids", protected: false)
+    }
+
     static func hasSession(for a: KnownAccount) -> Bool {
         var q = base("\(a.name) session")
         let ctx = LAContext()
@@ -60,7 +72,7 @@ enum Keychain {
     }
 
     static func forget(_ a: KnownAccount, sessionOnly: Bool = false) {
-        for what in sessionOnly ? ["session"] : ["session", "secret-key"] {
+        for what in sessionOnly ? ["session"] : ["session", "secret-key", "session-ids"] {
             SecItemDelete(base("\(a.name) \(what)") as CFDictionary)
             SecItemDelete(base("\(a.name) \(what)", legacy: true) as CFDictionary)
         }

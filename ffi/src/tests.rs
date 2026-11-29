@@ -190,10 +190,10 @@ fn app_end_to_end() {
     // Restart: unlock from the keychain data, also with the server unreachable.
     alice.lock(false);
     assert!(!alice.is_unlocked() && alice.vaults().is_empty() && matches!(alice.sync(a.clone()), Err(PlaintextError::Locked)));
-    alice.resume(url.clone(), r.unlock.clone()).unwrap();
+    alice.resume(url.clone(), r.unlock.clone().unwrap()).unwrap();
     assert!(alice.items(None, None, "github".into(), false).len() == 1);
     alice.lock(false);
-    alice.resume("http://127.0.0.1:9".into(), r.unlock.clone()).unwrap();
+    alice.resume("http://127.0.0.1:9".into(), r.unlock.clone().unwrap()).unwrap();
     assert_eq!(alice.items(None, Some(work.clone()), "".into(), false).len(), 1, "offline from the device's copies");
     // A move that can't reach the server leaves no copy in the target to go out later.
     let plain = alice.items(Some(a.clone()), Some(personal.clone()), "".into(), false).into_iter().find(|i| alice.item(a.clone(), personal.clone(), i.id.clone()).unwrap().files.is_empty()).unwrap();
@@ -203,7 +203,7 @@ fn app_end_to_end() {
     alice.set_flags(a.clone(), work.clone(), moved.clone(), false, true).unwrap();
     assert!(alice.accounts()[0].pending);
     alice.lock(false);
-    alice.resume(url.clone(), r.unlock.clone()).unwrap();
+    alice.resume(url.clone(), r.unlock.clone().unwrap()).unwrap();
     assert!(!alice.accounts()[0].pending, "the offline edit went out");
     bob.sync(b.clone()).unwrap();
     assert!(bob.items(None, Some(work.clone()), "".into(), true)[0].archived);
@@ -277,8 +277,8 @@ fn several_accounts() {
     // Locking forgets both; each unlocks from its own keychain entry. Signing
     // out of one leaves the other.
     app.lock(false);
-    app.resume(family.clone(), home.unlock).unwrap();
-    app.resume(hosted.clone(), cloud.unlock).unwrap();
+    app.resume(family.clone(), home.unlock.unwrap()).unwrap();
+    app.resume(hosted.clone(), cloud.unlock.unwrap()).unwrap();
     assert_eq!(app.items(None, None, "".into(), false).len(), 2);
     app.sign_out(c.clone(), String::new(), None);
     assert_eq!(app.accounts().len(), 1);
@@ -308,7 +308,7 @@ fn unsendable_changes() {
 
     // Offline: an item added to each, and the router deleted.
     bob.lock(false);
-    bob.resume("http://127.0.0.1:9".into(), r.unlock.clone()).unwrap();
+    bob.resume("http://127.0.0.1:9".into(), r.unlock.clone().unwrap()).unwrap();
     for (v, title) in [(&fam, "Bank"), (&work, "Mail")] {
         it.title = title.into();
         bob.put_item(b.clone(), v.clone(), None, it.clone()).unwrap();
@@ -320,7 +320,7 @@ fn unsendable_changes() {
         alice.share_vault(a.clone(), v.clone(), "bob".into(), Role::Reader, None).unwrap();
     }
     bob.lock(false);
-    bob.resume(url.clone(), r.unlock.clone()).unwrap();
+    bob.resume(url.clone(), r.unlock.clone().unwrap()).unwrap();
     let unsent = |app: &PlaintextApp| {
         let info = &app.accounts()[0];
         info.problems.iter().zip(&info.problem_unsent).filter_map(|(p, v)| Some((p.clone(), v.clone()?))).collect::<Vec<_>>()
@@ -351,7 +351,7 @@ fn unsendable_changes() {
     assert_eq!(bob.items(None, Some(fam.clone()), "".into(), false).iter().map(|i| i.title.clone()).collect::<Vec<_>>(), ["Router"]);
     // Kept that way after a restart.
     bob.lock(false);
-    bob.resume(url.clone(), r.unlock).unwrap();
+    bob.resume(url.clone(), r.unlock.unwrap()).unwrap();
     assert!(bob.accounts()[0].problems.is_empty() && bob.items(None, Some(work.clone()), "".into(), false).is_empty());
     let _ = std::fs::remove_dir_all(dir);
 }
@@ -372,13 +372,13 @@ fn unlisted_changes() {
     bob.sync(b.clone()).unwrap();
 
     bob.lock(false);
-    bob.resume("http://127.0.0.1:9".into(), r.unlock.clone()).unwrap();
+    bob.resume("http://127.0.0.1:9".into(), r.unlock.clone().unwrap()).unwrap();
     let mut it = item_template("login".into());
     it.title = "".into();
     bob.put_item(b.clone(), fam.clone(), None, it).unwrap();
     alice.revoke(a.clone(), fam.clone(), "bob".into()).unwrap();
     bob.lock(false);
-    bob.resume(url.clone(), r.unlock.clone()).unwrap();
+    bob.resume(url.clone(), r.unlock.clone().unwrap()).unwrap();
     let info = &bob.accounts()[0];
     assert_eq!(info.problem_unsent, [Some(fam.clone())], "{:?}", info.problems);
     let want = UnsentChanges { name: "Family".into(), unlisted: true, changed: vec!["(untitled)".into()], deleted: 0, renamed: false };
@@ -393,7 +393,7 @@ fn unlisted_changes() {
     assert!(bob.accounts()[0].problems.is_empty());
     // Kept that way after a restart.
     bob.lock(false);
-    bob.resume(url.clone(), r.unlock).unwrap();
+    bob.resume(url.clone(), r.unlock.unwrap()).unwrap();
     assert!(bob.accounts()[0].problems.is_empty(), "{:?}", bob.accounts()[0].problems);
     let _ = std::fs::remove_dir_all(dir);
 }
@@ -407,7 +407,7 @@ fn leaving_a_vault() {
     let a = alice.signup(url.clone(), "alice".into(), "alice pw".into(), Some("setup-code".into())).unwrap().account.id;
     let (bob, _) = app();
     let br = bob.signup(url.clone(), "bob".into(), "bob pw".into(), Some(alice.invite(a.clone()).unwrap())).unwrap();
-    let (b, unlock) = (br.account.id, br.unlock);
+    let (b, unlock) = (br.account.id, br.unlock.unwrap());
     alice.sync(a.clone()).unwrap();
 
     // Alice is the only owner of a vault bob writes to: she's warned.
@@ -556,4 +556,95 @@ fn security_key_sign_in() {
     desk.sign_out(id, server.clone(), None);
     assert!(key_needed(&desk_trust));
     assert!(!desk.trust_file(&server, &d.account_id).exists());
+}
+
+/// Signup whose sign-in right after fails: the account exists, so the Secret Key
+/// comes back in a result (for the app to keep), not in an error's text.
+#[test]
+fn signup_without_sign_in() {
+    use std::io::{Read, Write};
+    let url = server();
+    let upstream = url.trim_start_matches("http://").to_string();
+    // Passes the signup through and refuses everything after it, one request per connection.
+    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let proxy = format!("http://{}", l.local_addr().unwrap());
+    std::thread::spawn(move || {
+        for mut c in l.incoming().flatten() {
+            let mut req = Vec::new();
+            while !req.ends_with(b"\r\n\r\n") {
+                let mut b = [0u8];
+                if c.read_exact(&mut b).is_err() {
+                    break;
+                }
+                req.push(b[0]);
+            }
+            let head = String::from_utf8_lossy(&req).to_ascii_lowercase();
+            if !head.starts_with("post /v1/signup ") {
+                let _ = c.write_all(b"HTTP/1.1 503 Service Unavailable\r\ncontent-length: 0\r\nconnection: close\r\n\r\n");
+                continue;
+            }
+            let len: usize = head.lines().find_map(|l| l.strip_prefix("content-length: ")).unwrap().trim().parse().unwrap();
+            let mut body = vec![0u8; len];
+            c.read_exact(&mut body).unwrap();
+            let mut s = std::net::TcpStream::connect(&upstream).unwrap();
+            s.write_all(&String::from_utf8(req).unwrap().replace("\r\n\r\n", "\r\nconnection: close\r\n\r\n").into_bytes()).unwrap();
+            s.write_all(&body).unwrap();
+            let mut resp = Vec::new();
+            s.read_to_end(&mut resp).unwrap();
+            let _ = c.write_all(&resp);
+        }
+    });
+    let (app, _) = app();
+    let r = app.signup(proxy.clone(), "alice".into(), "alice pw".into(), Some("setup-code".into())).unwrap();
+    assert!(r.unlock.is_none() && !app.is_unlocked());
+    let w = r.warning.unwrap();
+    assert!(w.contains("signing in failed") && !w.contains("invited you"), "a setup code has no inviter to confirm");
+    assert_eq!((r.account.server.as_str(), r.account.username.as_str()), (proxy.as_str(), "alice"));
+    let signed_in = app.login(url, r.secret_key, "alice pw".into()).unwrap();
+    assert_eq!(signed_in.account.id, r.account.id, "the account the result named");
+}
+
+/// A save the server refused leaves the new item on this device: saving again
+/// under the id the editor made edits it instead of making a second one.
+#[test]
+fn new_item_saved_again() {
+    let url = server_with(plaintext_server::Config { setup_code: Some("setup-code".into()), quota: Some(64 << 10), ..Default::default() });
+    let (app, _) = app();
+    let a = app.signup(url, "alice".into(), "alice pw".into(), Some("setup-code".into())).unwrap().account.id;
+    let personal = app.vaults().into_iter().find(|v| v.is_default).unwrap().id;
+    let id = new_item_id();
+    let mut it = item_template("login".into());
+    it.title = "Huge".into();
+    it.notes = "n".repeat(200_000);
+    assert!(matches!(app.add_item(a.clone(), personal.clone(), id.clone(), it.clone()), Err(PlaintextError::Server { code: 507, .. })));
+    it.notes = "n".repeat(100_000);
+    assert!(matches!(app.add_item(a.clone(), personal.clone(), id.clone(), it), Err(PlaintextError::Server { code: 507, .. })));
+    let huge: Vec<_> = app.items(None, None, "huge".into(), false);
+    assert_eq!(huge.len(), 1, "one item, edited");
+    assert_eq!(huge[0].id, id);
+    assert_eq!(app.item(a.clone(), personal.clone(), id.clone()).unwrap().history.len(), 1);
+    // An editor of an item that isn't there (deleted meanwhile) doesn't make it.
+    assert!(matches!(app.put_item(a, personal, Some(new_item_id()), item_template("login".into())), Err(PlaintextError::NotFound { .. })));
+}
+
+/// A password sign-in that replaces a session this device can't log out any
+/// more (biometrics kept its token; the app quit) ends the old one by id.
+#[test]
+fn replaced_session_ended() {
+    let url = server();
+    let (app, _) = app();
+    let r = app.signup(url.clone(), "alice".into(), "alice pw".into(), Some("setup-code".into())).unwrap();
+    let (a, old) = (r.account.id.clone(), r.unlock.unwrap());
+    app.lock(false);
+    let new = app.login(url.clone(), r.secret_key, "alice pw".into()).unwrap().unlock;
+    assert_eq!(app.sessions(a.clone()).unwrap().len(), 2);
+    app.end_own_session(a.clone(), session_id(new.token.clone())).unwrap();
+    assert_eq!(app.sessions(a.clone()).unwrap().len(), 2, "never the current one");
+    app.end_own_session(a.clone(), session_id(old.token.clone())).unwrap();
+    let left = app.sessions(a.clone()).unwrap();
+    assert_eq!((left.len(), left[0].id.clone(), left[0].current), (1, session_id(new.token.clone()), true));
+    app.end_own_session(a.clone(), session_id(old.token.clone())).unwrap();
+    app.lock(false);
+    assert!(matches!(app.resume(url.clone(), old), Err(PlaintextError::SignedOut)));
+    app.resume(url, new).unwrap();
 }

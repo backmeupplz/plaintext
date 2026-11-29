@@ -48,6 +48,7 @@ import uniffi.plaintext_ffi.ItemData
 import uniffi.plaintext_ffi.Recipe
 import uniffi.plaintext_ffi.SectionData
 import uniffi.plaintext_ffi.generatePassword
+import uniffi.plaintext_ffi.newItemId
 import uniffi.plaintext_ffi.totpCode
 
 private val fieldKinds = listOf(
@@ -63,6 +64,9 @@ fun ItemEditor(r: Route.Edit) {
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var confirmDiscard by remember { mutableStateOf(false) }
+    // A new item's id, made up front: a save the server refused still leaves the item on this phone, and saving again
+    // must edit it rather than add another.
+    val newId = remember(r) { newItemId() }
     var scanning by remember { mutableStateOf(false) }
     val loginish = d.kind == "login" || d.kind == "password"
     val vault = model.vault(r.account, r.vault)
@@ -76,10 +80,11 @@ fun ItemEditor(r: Route.Edit) {
         val data = d
         model.act {
             try {
-                val id = model.call { it.putItem(r.account, r.vault, r.item, data) }
+                val item = r.item
+                if (item != null) model.call { it.putItem(r.account, r.vault, item, data) } else model.call { it.addItem(r.account, r.vault, newId, data) }
                 model.reload()
                 close()
-                if (r.item == null) model.push(Route.Item(ItemRef(r.account, r.vault, id)))
+                if (item == null) model.push(Route.Item(ItemRef(r.account, r.vault, newId)))
                 model.flash("Saved")
             } catch (e: Exception) {
                 error = errorText(e)

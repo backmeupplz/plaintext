@@ -360,6 +360,7 @@ struct KitStep: View {
     @EnvironmentObject var model: AppModel
     @State private var pdf: Data?
     @State private var saving = false
+    @State private var largeKey = false
 
     var body: some View {
         let r = flow.signup
@@ -369,10 +370,13 @@ struct KitStep: View {
                     Text("Secret Key").font(.subheadline.weight(.medium)).foregroundStyle(Palette.muted)
                     CodeBlock(text: r.secretKey, size: .title2)
                         .accessibilityLabel("Secret Key \(r.secretKey.map { String($0) }.joined(separator: " "))")
-                    Button { model.copy(r.secretKey, what: "Secret Key") } label: { Label("Copy", systemImage: "doc.on.doc") }
-                        .font(.subheadline.weight(.medium))
-                        .buttonStyle(.plain)
-                        .foregroundStyle(Palette.accent)
+                    HStack(spacing: 20) {
+                        Button { model.copy(r.secretKey, what: "Secret Key") } label: { Label("Copy", systemImage: "doc.on.doc") }
+                        Button { largeKey = true } label: { Label("Large type", systemImage: "textformat.size") }
+                    }
+                    .font(.subheadline.weight(.medium))
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Palette.accent)
                 }
                 LabeledRow(label: "Server", value: r.account.server)
                 LabeledRow(label: "Username", value: r.account.username)
@@ -392,6 +396,7 @@ struct KitStep: View {
             }
         }
         .navigationBarBackButtonHiddenCompat()
+        .sheet(isPresented: $largeKey) { LargeType(text: r?.secretKey ?? "") }
         .task {
             if let r { pdf = EmergencyKit.pdf(secretKey: r.secretKey, server: r.account.server, username: r.account.username) }
         }

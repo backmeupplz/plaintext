@@ -174,7 +174,10 @@ pub struct SignupResult {
     pub account: AccountInfo,
     /// Show once, on the Emergency Kit.
     pub secret_key: String,
-    pub unlock: UnlockData,
+    /// None when the account was made but signing in right after failed: keep
+    /// the account and its Secret Key, show the kit, then sign in with the
+    /// password (`warning` says so). `account` is then not open.
+    pub unlock: Option<UnlockData>,
     /// The server showed keys for whoever sent the invite that don't match the
     /// invite: show it next to the Emergency Kit.
     pub warning: Option<String>,
@@ -728,6 +731,19 @@ pub fn item_kinds() -> Vec<KindInfo> {
     KINDS.iter().map(|(id, name, _)| KindInfo { id: (*id).into(), name: (*name).into() }).collect()
 }
 
+/// The id for a new item, made when its editor opens: see `add_item`.
+#[uniffi::export]
+pub fn new_item_id() -> String {
+    core::new_item_id().to_string()
+}
+
+/// The id the server knows a session by (`SessionData.id`), from its token.
+/// Keep it unprotected to end that session later with `end_own_session`.
+#[uniffi::export]
+pub fn session_id(token: String) -> String {
+    hex::encode(&core::crypto::sha256(token.as_bytes())[..8])
+}
+
 /// A new item of `kind` with its built-in fields (1Password's lists).
 #[uniffi::export]
 pub fn item_template(kind: String) -> ItemData {
@@ -1048,9 +1064,14 @@ impl PlaintextApp {
             Err(e) => match Session::login(Http::new(&server), &derive(&password, &sk), &self.device) {
                 Ok(s) => s,
                 Err(_) => {
-                    return Err(PlaintextError::Invalid {
-                        message: format!("your account was created, but signing in failed ({e}). Write down your Secret Key, {}, then sign in with it and your password", sk.encode()),
-                    });
+                    let id = hex::encode(core::crypto::account_id(&sk));
+                    let account = AccountInfo { id, server, username: username.trim().into(), admin: false, fingerprint: String::new(), pending: false, problems: vec![], problem_vaults: vec![], problem_unsent: vec![] };
+                    let mut warning = format!("Your account was created, but signing in failed ({}). Save your Emergency Kit, then sign in with your password.", PlaintextError::from(e));
+                    // ponytail: the inviter check needs a session, so it's said rather than retried on the next sign-in.
+                    if invite.as_deref().is_some_and(|c| c.contains('.')) {
+                        warning.push_str(" Plaintext couldn't confirm who invited you either: compare fingerprints with them in person before you share anything.");
+                    }
+                    return Ok(SignupResult { account, secret_key: sk.encode(), unlock: None, warning: Some(warning) });
                 }
             },
         };
@@ -1066,7 +1087,7 @@ impl PlaintextApp {
         let unlock = unlock_of(&s);
         let id = hex::encode(s.account.id);
         let account = self.start(s, server).or_else(|_| Ok::<_, PlaintextError>(self.acct(&id)?.info.read().expect("lock").clone()))?;
-        Ok(SignupResult { account, secret_key: sk.encode(), unlock, warning })
+        Ok(SignupResult { account, secret_key: sk.encode(), unlock: Some(unlock), warning })
     }
 
     /// Sign in with the password and Secret Key (a new device, another account,
@@ -1231,8 +1252,7 @@ impl PlaintextApp {
         // so the trust it came with is revoked too. Not when the server just proved unreachable:
         // the apps drop the account only once this returns, so a second timeout would keep it longer.
         if reachable && let Some(t) = &token {
-            let id = hex::encode(&core::crypto::sha256(t.as_bytes())[..8]);
-            let _ = h.send("DELETE", &format!("/v1/sessions/{id}"), Some(t), None);
+            let _ = h.send("DELETE", &format!("/v1/sessions/{}", session_id(t.clone())), Some(t), None);
         }
     }
 
@@ -1345,26 +1365,20 @@ impl PlaintextApp {
     /// previous version and password in the item's history. Offline, the edit
     /// is kept on this device and sent on the next sync. Returns the item id.
     pub fn put_item(&self, account: String, vault: String, id: Option<String>, item: ItemData) -> Res<String> {
-        let vid = hex_id(&vault)?;
-        let (iid, existing) = match &id {
-            Some(i) => (hex_id(i)?, true),
-            None => (core::new_item_id(), false),
+        let iid = match &id {
+            Some(i) => hex_id(i)?,
+            None => core::new_item_id(),
         };
-        self.local_first(&account, &vid, |s| {
-            let next = if existing {
-                let old = get_item(s, &vid, &iid)?;
-                let mut it = old.clone();
-                it.edit(apply(&old, item), now_ms());
-                it
-            } else {
-                s.vaults.get(&vid).ok_or_else(|| not_found("that vault"))?;
-                let mut it = apply(&Item::default(), item);
-                (it.created, it.updated) = (now_ms(), now_ms());
-                it
-            };
-            Ok(s.put_item(&vid, iid, next)?)
-        })?;
+        self.save_item(&account, &vault, iid, id.is_none(), item)?;
         Ok(iid.to_string())
+    }
+
+    /// Save a new item under `id` (from `new_item_id`, made when its editor
+    /// opens) and push it. A save the server refused (a conflict, out of storage)
+    /// still leaves the item on this device: saving again with the same id edits
+    /// that copy instead of making a second item.
+    pub fn add_item(&self, account: String, vault: String, id: String, item: ItemData) -> Res<()> {
+        self.save_item(&account, &vault, hex_id(&id)?, true, item)
     }
 
     /// Favorite or archive without making a new version.
@@ -1834,6 +1848,15 @@ impl PlaintextApp {
     pub fn end_session(&self, account: String, id: String) -> Res<()> {
         self.with(&account, |s| Ok(s.end_session(&id)?))
     }
+
+    /// End an earlier session this device made for the account and can't log
+    /// out any more (its token was replaced, or the app quit while it was open),
+    /// by the id `session_id` gave. Unlike `end_session`, it keeps the trust
+    /// that spares this device the security key at sign-in. An id the server
+    /// no longer knows is fine; the account's current session is never ended.
+    pub fn end_own_session(&self, account: String, id: String) -> Res<()> {
+        self.peek(&account, |s| if id == session_id(s.token.clone()) { Ok(()) } else { Ok(s.end_own_session(&id)?) })
+    }
 }
 
 fn summary(r: &Row) -> ItemSummary {
@@ -1979,6 +2002,28 @@ impl PlaintextApp {
         let a = self.acct(account)?;
         let s = a.session.lock().unwrap_or_else(|e| e.into_inner());
         f(&s)
+    }
+
+    /// `put_item`/`add_item`: a new item (`new`) is made under `iid`, or edits the copy
+    /// an earlier refused save left on this device.
+    fn save_item(&self, account: &str, vault: &str, iid: Hex, new: bool, item: ItemData) -> Res<()> {
+        let vid = hex_id(vault)?;
+        self.local_first(account, &vid, |s| {
+            let next = match s.vaults.get(&vid).ok_or_else(|| not_found("that vault"))?.get(&iid) {
+                Some(old) => {
+                    let mut it = old.clone();
+                    it.edit(apply(old, item), now_ms());
+                    it
+                }
+                None if new => {
+                    let mut it = apply(&Item::default(), item);
+                    (it.created, it.updated) = (now_ms(), now_ms());
+                    it
+                }
+                None => return Err(not_found("that item")),
+            };
+            Ok(s.put_item(&vid, iid, next)?)
+        })
     }
 
     /// Like `with`, but a network failure isn't one: the change is saved on this
