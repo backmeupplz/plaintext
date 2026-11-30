@@ -99,13 +99,15 @@ func kindName(_ kind: String) -> String {
 }
 
 struct PrimaryButtonStyle: ButtonStyle {
+    /// Working: the button stays disabled but keeps its full color, so the spinner in it is plain to see.
+    var busy = false
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.headline)
             .frame(maxWidth: .infinity, minHeight: 50)
             .foregroundStyle(Palette.accentFg)
-            .background(Palette.accent.opacity(enabled ? (configuration.isPressed ? 0.8 : 1) : 0.4), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .background(Palette.accent.opacity(enabled || busy ? (configuration.isPressed ? 0.8 : 1) : 0.4), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 }
 

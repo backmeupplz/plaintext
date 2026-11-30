@@ -129,8 +129,9 @@ fun Monogram(title: String, size: Int = 40) {
 
 @Composable
 fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, busy: Boolean = false, icon: ImageVector? = null) {
+    // Busy keeps the button's colors (a disabled one turns grey and hides the spinner) and ignores taps.
     Button(
-        onClick = onClick, enabled = enabled && !busy, shape = RoundedCornerShape(8.dp),
+        onClick = { if (!busy) onClick() }, enabled = enabled || busy, shape = RoundedCornerShape(8.dp),
         modifier = modifier.fillMaxWidth().heightIn(min = 52.dp),
     ) {
         if (busy) {

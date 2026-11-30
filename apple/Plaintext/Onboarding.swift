@@ -192,7 +192,7 @@ struct ServerStep: View {
             Button(action: next) {
                 if busy { ProgressView().tint(Palette.accentFg) } else { Text("Continue") }
             }
-            .buttonStyle(PrimaryButtonStyle())
+            .buttonStyle(PrimaryButtonStyle(busy: busy))
             .disabled(busy || (!flow.useCloud && flow.custom.trimmingCharacters(in: .whitespaces).isEmpty))
         }
     }
@@ -312,7 +312,7 @@ struct CreateStep: View {
             Button(action: create) {
                 if busy { ProgressView().tint(Palette.accentFg) } else { Text("Create account") }
             }
-            .buttonStyle(PrimaryButtonStyle())
+            .buttonStyle(PrimaryButtonStyle(busy: busy))
             .disabled(!ready || busy)
         }
         .sheet(isPresented: $scanning) {
@@ -543,7 +543,7 @@ struct PasswordStep: View {
             Button(action: signIn) {
                 if busy { ProgressView().tint(Palette.accentFg) } else { Text("Sign in") }
             }
-            .buttonStyle(PrimaryButtonStyle())
+            .buttonStyle(PrimaryButtonStyle(busy: busy))
             .disabled(flow.password.isEmpty || busy)
         }
         .onAppear { focused = true }
