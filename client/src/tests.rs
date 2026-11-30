@@ -590,6 +590,14 @@ fn account_deletion() {
     let _ = std::fs::remove_file(&path);
 }
 
+/// Sends `ev` to the server's Stripe webhook, signed with `key` at `ts`, and gives the status.
+fn send_stripe(url: &str, ev: &serde_json::Value, ts: u64, key: &str) -> u16 {
+    let web: ureq::Agent = ureq::Agent::config_builder().http_status_as_error(false).build().into();
+    let body = serde_json::to_vec(ev).unwrap();
+    let sig = hex::encode(plaintext_core::crypto::hmac(key.as_bytes(), &[format!("{ts}.").as_bytes(), &body].concat()));
+    web.post(format!("{url}/v1/billing/stripe")).header("stripe-signature", format!("t={ts},v1={sig}")).send(body).unwrap().status().as_u16()
+}
+
 /// A stand-in for Stripe's API: hands over each request's head (lowercased) and
 /// answers 200 for `sub_ok`, 500 for anything else.
 fn fake_stripe() -> (String, std::sync::mpsc::Receiver<String>) {
@@ -674,12 +682,7 @@ fn plans() {
 
     // Stripe: the invoice first, then the checkout that names the account.
     assert_eq!(set(Some(lapsed)), 200);
-    let web: ureq::Agent = ureq::Agent::config_builder().http_status_as_error(false).build().into();
-    let send = |ev: serde_json::Value, ts: u64, key: &str| -> u16 {
-        let body = serde_json::to_vec(&ev).unwrap();
-        let sig = hex::encode(plaintext_core::crypto::hmac(key.as_bytes(), &[format!("{ts}.").as_bytes(), &body].concat()));
-        web.post(format!("{url}/v1/billing/stripe")).header("stripe-signature", format!("t={ts},v1={sig}")).send(body).unwrap().status().as_u16()
-    };
+    let send = |ev: serde_json::Value, ts: u64, key: &str| send_stripe(&url, &ev, ts, key);
     // An invoice line names its price as `price.id` (Stripe's API before 2025-03-31) or `pricing.price_details.price`.
     let line = |price: &str, end: u64| match price {
         "price_old" => serde_json::json!({ "price": { "id": price }, "amount": 500, "period": { "start": now(), "end": end } }),
@@ -823,11 +826,23 @@ fn plans() {
 }
 
 /// The checkout link (DESIGN "Plans"): offered, naming the account, only on a
-/// trial or once a plan has lapsed, never to an account without a plan or to an agent. A
-/// lapsed plan is also a sync problem.
+/// trial or once a plan has lapsed (by the server's clock), never to an account
+/// without a plan or to an agent. A lapsed plan is a sync problem, not an error on
+/// every sync, and paying through the link cancels the subscription it replaces.
 #[test]
 fn checkout() {
-    let cfg = plaintext_server::Config { open_signup: true, trial: Some(3600), checkout: Some("https://pay.example/x".into()), ..Default::default() };
+    let secret = "whsec_test";
+    let (stripe_api, stripe_calls) = fake_stripe();
+    let cfg = plaintext_server::Config {
+        open_signup: true,
+        trial: Some(3600),
+        checkout: Some("https://pay.example/x".into()),
+        stripe_secret: Some(secret.into()),
+        stripe_prices: vec!["price_1".into()],
+        stripe_key: Some("rk_test".into()),
+        stripe_api: Some(stripe_api),
+        ..Default::default()
+    };
     let (url, path) = server_with(cfg);
     let (_, mut alice) = join(Http::new(&url), "alice", "alice pw", None, "t");
     let (_, mut bob) = join(Http::new(&url), "bob", "bob pw", None, "t");
@@ -837,9 +852,11 @@ fn checkout() {
     assert_eq!(bob.plan.as_ref().unwrap().name, "trial");
     let link = format!("https://pay.example/x?client_reference_id={}", hex::encode(bob.account.id));
     assert_eq!(bob.checkout.as_deref(), Some(link.as_str()));
-    assert!(bob.problems.is_empty());
+    assert!(bob.problems.is_empty() && !bob.lapsed);
+    let v = bob.default_vault().unwrap();
+    bob.share_vault(&v, "alice", Role::Writer, None).unwrap();
     // A checkout tied a customer to bob (its invoice is still on the way): no second link.
-    plaintext_server::open_db(path.to_str().unwrap()).unwrap().execute(&format!("INSERT INTO billing(customer, account_id) VALUES('cus_1', x'{}')", hex::encode(bob.account.id)), []).unwrap();
+    plaintext_server::open_db(path.to_str().unwrap()).unwrap().execute(&format!("INSERT INTO billing(customer, account_id, subscription) VALUES('cus_1', x'{}', 'sub_old')", hex::encode(bob.account.id)), []).unwrap();
     bob.sync().unwrap();
     assert_eq!(bob.checkout, None, "subscribed, still on the trial");
     let set = |p: Plan| status(alice.call::<()>("PUT", "/v1/users/bob/plan", Some(&Some(p))));
@@ -848,8 +865,55 @@ fn checkout() {
     assert_eq!(bob.checkout, None, "paid up");
     assert_eq!(set(Plan { name: "personal".into(), quota: None, until: Some(1) }), 200);
     bob.sync().unwrap();
-    assert_eq!(bob.checkout.as_deref(), Some(link.as_str()), "lapsed");
-    assert!(bob.problems.iter().any(|p| p.contains("plan for account bob has ended")), "{:?}", bob.problems);
+    assert_eq!(bob.checkout.as_deref(), Some(link.as_str()), "lapsed, though a checkout tied a customer to it");
+    assert!(bob.lapsed && bob.problems.iter().any(|p| p.contains("plan for account bob has ended")), "{:?}", bob.problems);
+    // A change waiting for the renewal isn't an error on every sync: the problem says it.
+    assert_eq!(status(bob.put_item(&v, plaintext_core::new_item_id(), item("New", "n3w"))), 507);
+    bob.sync().unwrap();
+    assert!(bob.vaults[&v].has_changes(), "still waiting");
+    // But one that waits on someone else's lapsed plan is, as it's no problem of yours.
+    alice.sync().unwrap();
+    assert_eq!(status(alice.put_item(&v, plaintext_core::new_item_id(), item("Hers", "h3rs"))), 507);
+    assert!(matches!(alice.sync(), Err(Error::Server(507, m)) if m.contains("plan")));
+
+    // Paying through the link starts a new subscription under a new customer: the one
+    // it replaces, which may still be retrying its renewal, is cancelled and untied.
+    let checkout = serde_json::json!({ "type": "checkout.session.completed", "data": { "object": { "mode": "subscription", "customer": "cus_2", "client_reference_id": hex::encode(bob.account.id), "subscription": "sub_new" } } });
+    assert_eq!(send_stripe(&url, &checkout, now(), secret), 200);
+    let call = stripe_calls.recv_timeout(std::time::Duration::from_secs(5)).unwrap();
+    assert!(call.starts_with("delete /v1/subscriptions/sub_old http/1.1\r\n") && call.contains("\r\nauthorization: bearer rk_test\r\n"), "{call}");
+    assert_eq!(count(&path, "SELECT COUNT(*) FROM billing WHERE customer = 'cus_1' AND account_id IS NULL"), 1);
+    assert_eq!(count(&path, &format!("SELECT COUNT(*) FROM billing WHERE customer = 'cus_2' AND subscription = 'sub_new' AND account_id = x'{}'", hex::encode(bob.account.id))), 1);
+    // Sent again, it cancels nothing more; nor does the replaced checkout's, sent again
+    // late, or one without a subscription.
+    let bob_id = hex::encode(bob.account.id);
+    let late = serde_json::json!({ "type": "checkout.session.completed", "data": { "object": { "mode": "subscription", "customer": "cus_1", "client_reference_id": bob_id, "subscription": "sub_old" } } });
+    let bare = serde_json::json!({ "type": "checkout.session.completed", "data": { "object": { "mode": "subscription", "customer": "cus_3", "client_reference_id": bob_id } } });
+    for ev in [&checkout, &late, &bare] {
+        assert_eq!(send_stripe(&url, ev, now(), secret), 200);
+    }
+    assert!(stripe_calls.recv_timeout(std::time::Duration::from_millis(300)).is_err());
+    assert_eq!(count(&path, &format!("SELECT COUNT(*) FROM billing WHERE customer = 'cus_2' AND subscription = 'sub_new' AND account_id = x'{bob_id}'")), 1, "still tied");
+    assert_eq!(count(&path, "SELECT COUNT(*) FROM billing WHERE customer = 'cus_1' AND account_id IS NULL"), 1, "still untied");
+    // The same customer's new subscription (its first invoice arriving before its checkout)
+    // replaces its own old one, and the customer stays tied.
+    let paid = serde_json::json!({ "type": "invoice.paid", "data": { "object": { "id": "in_2", "customer": "cus_2", "total": 500, "lines": { "data": [{ "price": { "id": "price_1" }, "amount": 500, "period": { "start": now(), "end": now() + 86400 } }] } } } });
+    assert_eq!(send_stripe(&url, &paid, now(), secret), 200);
+    let newer = serde_json::json!({ "type": "checkout.session.completed", "data": { "object": { "mode": "subscription", "customer": "cus_2", "client_reference_id": bob_id, "subscription": "sub_newer" } } });
+    assert_eq!(send_stripe(&url, &newer, now(), secret), 200);
+    assert!(stripe_calls.recv_timeout(std::time::Duration::from_secs(5)).unwrap().starts_with("delete /v1/subscriptions/sub_new "));
+    assert_eq!(count(&path, &format!("SELECT COUNT(*) FROM billing WHERE customer = 'cus_2' AND subscription = 'sub_newer' AND account_id = x'{bob_id}' AND until > 0")), 1);
+    // A checkout by a customer that already pays for bob, naming carol, is refused whole:
+    // carol's own subscription isn't cancelled.
+    let (_, carol) = join(Http::new(&url), "carol", "carol pw", None, "t");
+    let carol_id = hex::encode(carol.account.id);
+    plaintext_server::open_db(path.to_str().unwrap()).unwrap().execute(&format!("INSERT INTO billing(customer, account_id, subscription) VALUES('cus_c', x'{carol_id}', 'sub_c')"), []).unwrap();
+    let stray = serde_json::json!({ "type": "checkout.session.completed", "data": { "object": { "mode": "subscription", "customer": "cus_2", "client_reference_id": carol_id, "subscription": "sub_x" } } });
+    assert_eq!(send_stripe(&url, &stray, now(), secret), 200);
+    assert!(stripe_calls.recv_timeout(std::time::Duration::from_millis(300)).is_err());
+    assert_eq!(count(&path, &format!("SELECT COUNT(*) FROM billing WHERE customer = 'cus_c' AND subscription = 'sub_c' AND account_id = x'{carol_id}'")), 1);
+    assert_eq!(count(&path, &format!("SELECT COUNT(*) FROM billing WHERE customer = 'cus_2' AND subscription = 'sub_newer' AND account_id = x'{bob_id}'")), 1);
+
     // An agent has no plan of its own, and a checkout naming it would tie nobody: even with a lapsed plan row, no link.
     let key = bob.create_agent("bob-bot").unwrap();
     let mut bot = Session::login(Http::new(&url), &derive_agent(&key), "ci").unwrap();
@@ -857,6 +921,16 @@ fn checkout() {
     bot.sync().unwrap();
     assert_eq!(bot.plan.as_ref().map(|p| p.until), Some(Some(1)), "the forced row is served");
     assert_eq!(bot.checkout, None, "agents get no checkout link");
+
+    // Without trials, an account has no plan and no link; a link that has a query already gets `&`.
+    let (url, _path) = server_with(plaintext_server::Config { open_signup: true, checkout: Some("https://pay.example/x?a=1".into()), ..Default::default() });
+    let (_, admin) = join(Http::new(&url), "admin", "admin pw", None, "t");
+    let (_, mut bob) = join(Http::new(&url), "bob", "bob pw", None, "t");
+    bob.sync().unwrap();
+    assert_eq!((bob.plan.clone(), bob.checkout.clone(), bob.lapsed), (None, None, false), "no plan");
+    assert_eq!(status(admin.call::<()>("PUT", "/v1/users/bob/plan", Some(&Some(Plan { name: "personal".into(), quota: None, until: Some(1) })))), 200);
+    bob.sync().unwrap();
+    assert_eq!(bob.checkout, Some(format!("https://pay.example/x?a=1&client_reference_id={}", hex::encode(bob.account.id))));
     let (url, _path) = server_with(plaintext_server::Config { open_signup: true, trial: Some(3600), ..Default::default() });
     let _ = join(Http::new(&url), "admin", "admin pw", None, "t");
     let (_, mut bob) = join(Http::new(&url), "bob", "bob pw", None, "t");

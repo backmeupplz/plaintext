@@ -2544,7 +2544,7 @@ impl PlaintextApp {
             info.problems = s.problems.iter().map(|p| p.text.clone()).collect();
             info.problem_vaults = s.problems.iter().map(|p| p.leave.map(|id| id.to_string())).collect();
             info.problem_unsent = s.problems.iter().map(|p| p.unsent.map(|id| id.to_string())).collect();
-            info.plan = s.plan.as_ref().map(|p| PlanInfo { name: p.name.clone(), until: p.until, lapsed: p.lapsed(now()), checkout: s.checkout.clone() });
+            info.plan = s.plan.as_ref().map(|p| PlanInfo { name: p.name.clone(), until: p.until, lapsed: s.lapsed, checkout: s.checkout.clone() });
         }
         let rows = s.vaults.iter().flat_map(|(vid, v)| {
             v.items().map(move |(id, item)| Row { account: a.id.clone(), vault: *vid, vault_name: v.meta.name.clone(), id: *id, item: item.clone() })

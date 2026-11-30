@@ -484,6 +484,10 @@ pub struct AccountResponse {
     /// has lapsed: the server's checkout page, naming this account (DESIGN "Plans").
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub checkout: Option<String>,
+    /// Its plan has lapsed, by the server's clock, so the account is read-only
+    /// (DESIGN "Plans"). Left out when false.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub lapsed: bool,
     /// Bytes counted against the quota: the vaults in `paid` and the share links and
     /// messages this account and its agents sent (DESIGN "Servers and accounts").
     #[serde(default)]

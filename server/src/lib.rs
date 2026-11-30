@@ -90,7 +90,7 @@ const TAKES_ON: (StatusCode, &str) = (
 const FULL: (StatusCode, &str) =
     (StatusCode::INSUFFICIENT_STORAGE, "the account this counts against is out of storage: delete items (larger ones first: each deletion stores a small record, so deleting a tiny item may free nothing), share links or sent messages, or leave a vault someone handed you, to make room (attachments are freed about a week later, by a device that syncs the vault)");
 /// A lapsed plan's refusal: 507 too, so clients keep the change for later as when full.
-/// The only 507 text that says "plan": the extension words it apart from the others.
+/// The only 507 text that says "plan": the client and the extension tell it apart from the others by that word.
 const LAPSED: (StatusCode, &str) = (
     StatusCode::INSUFFICIENT_STORAGE,
     "the plan of the account this counts against has ended, so it's read-only until the plan is renewed: reading, exporting and deleting items for good still work",
@@ -98,6 +98,12 @@ const LAPSED: (StatusCode, &str) = (
 /// How long a paid invoice keeps a plan going past its period, so a renewal that
 /// takes a while to charge doesn't turn the account read-only meanwhile.
 const BILLING_GRACE: u64 = 3 * 86400;
+
+/// Whether `url` will do as `PLAINTEXT_CHECKOUT_URL` (`Config::checkout`): an
+/// `https://` address without a `#fragment`, which would swallow the account id added to it.
+pub fn checkout_url_ok(url: &str) -> bool {
+    url.starts_with("https://") && !url.contains('#')
+}
 
 pub fn open_db(path: &str) -> rusqlite::Result<Connection> {
     let c = Connection::open(path)?;
@@ -1163,7 +1169,11 @@ async fn account(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Con
     // `client_reference_id` is what the Stripe webhook ties the payment to, and only to a person.
     // A trial whose checkout already tied a customer to it is waiting on that payment, not a second one.
     let subscribed = db.query_row("SELECT EXISTS(SELECT 1 FROM billing WHERE account_id = ?)", [&c.id], |r| r.get::<_, bool>(0)).map_err(db_err)?;
-    let checkout = cfg.checkout.as_ref().filter(|_| c.human && plan.as_ref().is_some_and(|p| (p.name == "trial" && !subscribed) || p.lapsed(now()))).map(|url| {
+    // Sent so clients don't judge it by their own clock.
+    let lapsed = plan.as_ref().is_some_and(|p| p.lapsed(now()));
+    // A lapsed plan's subscription may still be retrying its renewal: the checkout
+    // that ties the account anew cancels it (`stripe`).
+    let checkout = cfg.checkout.as_ref().filter(|_| c.human && plan.as_ref().is_some_and(|p| (p.name == "trial" && !subscribed) || lapsed)).map(|url| {
         format!("{url}{}client_reference_id={}", if url.contains('?') { '&' } else { '?' }, hex::encode(&c.id))
     });
     let paid = db
@@ -1184,6 +1194,7 @@ async fn account(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Con
         plan,
         plans: db.query_row("SELECT EXISTS(SELECT 1 FROM plans)", [], |r| r.get(0)).map_err(db_err)?,
         checkout,
+        lapsed,
         usage,
         paid,
     }))
@@ -1446,27 +1457,27 @@ async fn delete_account(
         customers
     };
     // On a blocking thread of its own, so it finishes (or logs) even if the app hangs up.
-    let _ = tokio::task::spawn_blocking(move || cancel_subscriptions(&cfg, customers)).await;
+    let _ = tokio::task::spawn_blocking(move || cancel_subscriptions(&cfg, customers, "its account was deleted")).await;
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// Cancels the Stripe subscriptions of customers whose account was deleted, with
-/// `stripe_key`. What it can't (no key, no subscription id, Stripe failed) is
-/// logged for the operator; the deletion stands either way.
+/// Cancels the Stripe subscriptions of customers that pay for nothing any more
+/// (`why`), with `stripe_key`. What it can't (no key, no subscription id, Stripe
+/// failed) is logged for the operator; what led here stands either way.
 // ponytail: one subscription per customer (its latest checkout's); renewals of
 // another one are logged as paying for no account.
-fn cancel_subscriptions(cfg: &Config, customers: Vec<(String, Option<String>)>) {
+fn cancel_subscriptions(cfg: &Config, customers: Vec<(String, Option<String>)>, why: &str) {
     // Well inside the apps' own wait for the deletion's answer.
     let web: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(std::time::Duration::from_secs(10))).http_status_as_error(false).build().into();
     for (customer, sub) in customers {
         let (Some(key), Some(sub)) = (&cfg.stripe_key, sub) else {
-            eprintln!("stripe: customer {customer}'s account was deleted: cancel its subscription in Stripe");
+            eprintln!("stripe: customer {customer} pays for nothing now ({why}): cancel its subscription in Stripe");
             continue;
         };
         let url = format!("{}/v1/subscriptions/{sub}", cfg.stripe_api.as_deref().unwrap_or("https://api.stripe.com"));
-        let why = match web.delete(&url).header("authorization", format!("Bearer {key}")).call() {
+        let err = match web.delete(&url).header("authorization", format!("Bearer {key}")).call() {
             Ok(r) if r.status().is_success() => {
-                eprintln!("stripe: cancelled subscription {sub} of customer {customer}, whose account was deleted");
+                eprintln!("stripe: cancelled subscription {sub} of customer {customer} ({why})");
                 continue;
             }
             Ok(mut r) => {
@@ -1476,7 +1487,7 @@ fn cancel_subscriptions(cfg: &Config, customers: Vec<(String, Option<String>)>) 
             }
             Err(e) => e.to_string(),
         };
-        eprintln!("stripe: couldn't cancel subscription {sub} of customer {customer}, whose account was deleted ({why}): cancel it in Stripe");
+        eprintln!("stripe: couldn't cancel subscription {sub} of customer {customer}, though {why} ({err}): check in Stripe that it's cancelled");
     }
 }
 
@@ -1628,7 +1639,8 @@ async fn set_plan(State(db): State<Db>, h: HeaderMap, Path(name): Path<String>, 
 /// `client_reference_id` (its id in hex); a paid invoice for one of the plan's
 /// prices keeps that account's plan going until its period ends, plus
 /// `BILLING_GRACE`. Either may arrive first. A customer stays tied to the first
-/// account a checkout named, and events only ever extend a plan: to end one
+/// account a checkout named until a later checkout with a subscription replaces
+/// it (whose old subscriptions are cancelled), and events only ever extend a plan: to end one
 /// early, cancel it in Stripe and then set it here. What needs the operator
 /// (money that reaches no account) is logged.
 async fn stripe(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Config>, h: HeaderMap, body: Bytes) -> R<StatusCode> {
@@ -1653,12 +1665,41 @@ async fn stripe(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Conf
         Ok(StatusCode::OK)
     };
     let Some(customer) = o["customer"].as_str() else { return unused("no customer") };
-    let db = lock(&db);
+    let mut replaced = vec![];
+    let mut conn = lock(&db);
+    // One transaction, so a failure part way leaves nothing untied whose cancellation a retry would miss.
+    let db = conn.transaction().map_err(db_err)?;
     match kind {
         "checkout.session.completed" => {
             let Some(account) = o["client_reference_id"].as_str().and_then(|s| hex::decode(s).ok()) else { return unused("no client_reference_id") };
             // Its subscription, to cancel if the account is deleted: kept only for the account it's tied to.
             let sub = o["subscription"].as_str().filter(|s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_'));
+            // The account's subscriptions from before, which this one replaces: a lapsed plan's
+            // may still be retrying its renewal, and would charge a second time. A Payment Link
+            // makes a new customer each time, so they're found by account. Read before the upsert
+            // below replaces this customer's own.
+            // A redelivered checkout whose subscription a later one already replaced (its
+            // customer untied, the subscription kept) changes nothing.
+            // ponytail: one by the customer that made the later checkout too would still cancel
+            // the newer subscription; Payment Links make a new customer each time. And an older
+            // checkout whose event first arrives after a newer one's replaces the newer one:
+            // the order they arrive in decides which survives (each replaced one is logged).
+            if let Some(sub) = sub
+                && db.query_row("SELECT 1 FROM billing WHERE customer = ? AND account_id IS NULL AND subscription = ?", [customer, sub], |_| Ok(())).optional().map_err(db_err)?.is_some()
+            {
+                eprintln!("stripe: checkout {id} is for subscription {sub}, which a later checkout replaced or whose account was deleted: ignored");
+                return Ok(StatusCode::OK);
+            }
+            let old: Vec<(String, Option<String>, u64)> = if sub.is_none() {
+                vec![]
+            } else {
+                db.prepare("SELECT customer, subscription, until FROM billing WHERE account_id = ?1 AND (customer != ?2 OR subscription != ?3)")
+                    .map_err(db_err)?
+                    .query_map(params![account, customer, sub], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+                    .map_err(db_err)?
+                    .collect::<Result<_, _>>()
+                    .map_err(db_err)?
+            };
             let bound: Option<Vec<u8>> = db
                 .query_row(
                     "INSERT INTO billing(customer, account_id, subscription) SELECT ?1, id, ?3 FROM accounts WHERE id = ?2 AND kind = 'human'
@@ -1678,6 +1719,24 @@ async fn stripe(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Conf
                     return Ok(StatusCode::OK);
                 }
                 Some(_) => {}
+            }
+            // Its other customers pay for nothing now: a renewal one of them still makes is logged.
+            if sub.is_some() {
+                db.execute("UPDATE billing SET account_id = NULL, until = 0 WHERE account_id = ?1 AND customer != ?2", params![account, customer]).map_err(db_err)?;
+                // Logged before the commit, so a crash before the cancel below still leaves a trace.
+                for (c, s, until) in old {
+                    // A customer's `until` is all its subscriptions': for this checkout's own, it
+                    // may be the new one that paid (its invoice often comes first).
+                    let refund = if c == customer {
+                        ": check in Stripe whether it had paid for time still to come, and refund the overlap"
+                    } else if until.saturating_sub(BILLING_GRACE) > now() {
+                        ", which had paid for time still to come: check whether to refund the overlap in Stripe"
+                    } else {
+                        ""
+                    };
+                    eprintln!("stripe: checkout {id} is replacing subscription {} of customer {c}{refund}", s.as_deref().unwrap_or("(unknown)"));
+                    replaced.push((c, s));
+                }
             }
         }
         "invoice.paid" => {
@@ -1701,7 +1760,7 @@ async fn stripe(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Conf
             // A subscription's first invoice may come before its checkout; a later one
             // with nobody to pay for (the account was deleted) is the operator's to refund.
             if bound.is_none() && o["billing_reason"].as_str() != Some("subscription_create") {
-                eprintln!("stripe: invoice {id} paid by customer {customer}, who pays for no account (deleted?): cancel and refund it in Stripe");
+                eprintln!("stripe: invoice {id} paid by customer {customer}, who pays for no account (deleted, or replaced by a later checkout?): cancel and refund it in Stripe");
             }
         }
         _ => return Ok(StatusCode::OK),
@@ -1721,6 +1780,12 @@ async fn stripe(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Conf
     let planless = || db.query_row("SELECT lower(hex(account_id)) FROM billing WHERE customer = ? AND until > 0 AND account_id IS NOT NULL", [customer], |r| r.get::<_, String>(0));
     if let Some(account) = if n == 0 { planless().optional().map_err(db_err)? } else { None } {
         eprintln!("stripe: customer {customer} pays for account {account}, which has no plan (the server's quota for good)");
+    }
+    db.commit().map_err(db_err)?;
+    drop(conn);
+    // Not waited for: Stripe gets its answer now, and failures are logged.
+    if !replaced.is_empty() {
+        tokio::task::spawn_blocking(move || cancel_subscriptions(&cfg, replaced, "a later checkout for its account replaced it"));
     }
     Ok(StatusCode::OK)
 }
@@ -2769,6 +2834,14 @@ async fn delete_link(State(db): State<Db>, h: HeaderMap, Path(id): Path<String>)
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn checkout_url_ok() {
+        assert!(super::checkout_url_ok("https://buy.stripe.com/x") && super::checkout_url_ok("https://pay.example/x?a=1"));
+        for bad in ["http://pay.example/x", "pay.example/x", "https://pay.example/x#top", ""] {
+            assert!(!super::checkout_url_ok(bad), "{bad}");
+        }
+    }
+
     /// Which lines of an `invoice.paid` extend a plan, and what's logged for the operator.
     #[test]
     fn invoice_pays() {
@@ -2802,7 +2875,7 @@ mod tests {
         assert!(end.is_none() && note.unwrap().contains("more lines than the event carries"));
     }
 
-    /// The extension tells a lapsed plan's 507 from the others by the word "plan".
+    /// The client and the extension tell a lapsed plan's 507 from the others by the word "plan".
     #[test]
     fn only_the_lapsed_507_says_plan() {
         assert!(super::LAPSED.1.contains("plan"));

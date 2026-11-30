@@ -359,6 +359,8 @@ pub struct Session<T: AsyncTransport> {
     pub plan: Option<Plan>,
     /// Where to pay for a plan (`AccountResponse::checkout`), as of the last account fetch.
     pub checkout: Option<String>,
+    /// The plan has lapsed, by the server's clock (`AccountResponse::lapsed`), as of the last account fetch.
+    pub lapsed: bool,
     pub vaults: BTreeMap<Hex, Vault>,
     /// Vaults the server stopped listing. Their verified state is kept, so if
     /// they come back the server can't hand us an older copy as if new. Changes
@@ -482,6 +484,7 @@ impl<T: AsyncTransport> Session<T> {
             admin: acct.admin,
             plan: acct.plan.clone(),
             checkout: acct.checkout.clone(),
+            lapsed: acct.lapsed,
             vaults: BTreeMap::new(),
             hidden: BTreeMap::new(),
             gone: BTreeMap::new(), keep: BTreeMap::new(),
@@ -499,7 +502,7 @@ impl<T: AsyncTransport> Session<T> {
     pub async fn resume_async(t: T, token: String, account: Account) -> Result<Self> {
         let acct: AccountResponse = call_async(&t, "GET", "/v1/account", Some(&token), NONE).await?;
         let keyring = Keyring::open(&account, &acct.keyring.0)?;
-        Ok(Session { t, token, account, keyring, keyring_counter: Some(acct.keyring_counter), keyring_dirty: false, admin: acct.admin, plan: acct.plan.clone(), checkout: acct.checkout.clone(), vaults: BTreeMap::new(), hidden: BTreeMap::new(), gone: BTreeMap::new(), keep: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), stage_past: STAGE_PAST, quota: acct.quota.is_some(), limited: acct.limited(), files_listed: BTreeMap::new(), clock_offset: None })
+        Ok(Session { t, token, account, keyring, keyring_counter: Some(acct.keyring_counter), keyring_dirty: false, admin: acct.admin, plan: acct.plan.clone(), checkout: acct.checkout.clone(), lapsed: acct.lapsed, vaults: BTreeMap::new(), hidden: BTreeMap::new(), gone: BTreeMap::new(), keep: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), stage_past: STAGE_PAST, quota: acct.quota.is_some(), limited: acct.limited(), files_listed: BTreeMap::new(), clock_offset: None })
     }
 
     /// Pick up a stored session with no network: the token and Account Key plus
@@ -508,7 +511,7 @@ impl<T: AsyncTransport> Session<T> {
     pub fn restore(t: T, token: String, account: Account, keyring_blob: &[u8]) -> Result<Self> {
         let keyring = Keyring::open(&account, keyring_blob)?;
         // No counter yet: the first sync or keyring save merges, so pins this copy never sent go up.
-        Ok(Session { t, token, account, keyring, keyring_counter: None, keyring_dirty: false, admin: false, plan: None, checkout: None, vaults: BTreeMap::new(), hidden: BTreeMap::new(), gone: BTreeMap::new(), keep: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), stage_past: STAGE_PAST, quota: true, limited: true, files_listed: BTreeMap::new(), clock_offset: None })
+        Ok(Session { t, token, account, keyring, keyring_counter: None, keyring_dirty: false, admin: false, plan: None, checkout: None, lapsed: false, vaults: BTreeMap::new(), hidden: BTreeMap::new(), gone: BTreeMap::new(), keep: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), stage_past: STAGE_PAST, quota: true, limited: true, files_listed: BTreeMap::new(), clock_offset: None })
     }
 
     pub async fn call_async<R: DeserializeOwned>(&self, method: &str, path: &str, body: Option<&impl Serialize>) -> Result<R> {
@@ -531,6 +534,7 @@ impl<T: AsyncTransport> Session<T> {
         self.limited = acct.limited();
         self.plan = acct.plan.clone();
         self.checkout = acct.checkout.clone();
+        self.lapsed = acct.lapsed;
         // Another device (or this one, restored offline) changed the keyring: fold it in.
         if Some(acct.keyring_counter) != self.keyring_counter {
             self.merge_server_keyring(&acct)?;
@@ -546,8 +550,8 @@ impl<T: AsyncTransport> Session<T> {
         }
         self.problems.clear();
         self.unsendable.clear();
-        if self.plan.as_ref().is_some_and(|p| p.lapsed(now())) {
-            self.problems.push(format!("the plan for account {} has ended, so it's read-only until the plan is renewed: reading, exporting and deleting items for good still work", self.username()).into());
+        if self.lapsed {
+            self.problems.push(format!("the plan for account {} has ended, so it's read-only until the plan is renewed: reading, exporting and deleting items for good still work, and changes made meanwhile wait on this device", self.username()).into());
         }
         // A vault whose account is out of storage (507) keeps its unpushed changes and
         // reports the error at the end, without holding up the other vaults. So does
@@ -565,8 +569,10 @@ impl<T: AsyncTransport> Session<T> {
                 // device may collect that change's own uploads meanwhile; DESIGN "Attachments").
                 Err(e) if e.held_back() => {
                     drop(self.collect_files_due(id).await);
+                    // A vault this lapsed account pays for refuses changes as lapsed: the
+                    // problem above already says so, so it isn't an error on every sync.
                     // A 409 is worth retrying soon, so it's the one reported.
-                    if !matches!(full, Some(Error::Server(409, _))) {
+                    if !(self.lapsed && matches!(&e, Error::Server(507, m) if m.contains("plan")) && acct.paid.contains(id)) && !matches!(full, Some(Error::Server(409, _))) {
                         full = Some(e);
                     }
                 }
@@ -1568,7 +1574,7 @@ impl<T: Transport> Session<T> {
     pub fn offline(t: T, token: String, account: Account, dir: &Path) -> Result<Self> {
         let blob = std::fs::read(dir.join("keyring.bin")).map_err(|_| Error::NotFound("this device's saved copy".into()))?;
         let keyring = Keyring::open(&account, &blob)?;
-        let mut s = Session { t, token, account, keyring, keyring_counter: None, keyring_dirty: false, admin: false, plan: None, checkout: None, vaults: BTreeMap::new(), hidden: BTreeMap::new(), gone: BTreeMap::new(), keep: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), stage_past: STAGE_PAST, quota: true, limited: true, files_listed: BTreeMap::new(), clock_offset: None };
+        let mut s = Session { t, token, account, keyring, keyring_counter: None, keyring_dirty: false, admin: false, plan: None, checkout: None, lapsed: false, vaults: BTreeMap::new(), hidden: BTreeMap::new(), gone: BTreeMap::new(), keep: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), stage_past: STAGE_PAST, quota: true, limited: true, files_listed: BTreeMap::new(), clock_offset: None };
         s.load_vaults(dir);
         Ok(s)
     }

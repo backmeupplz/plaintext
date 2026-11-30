@@ -28,7 +28,7 @@ async fn main() {
         stripe_key: env("PLAINTEXT_STRIPE_API_KEY"),
         stripe_api: None,
         stripe_prices: env("PLAINTEXT_STRIPE_PRICES").map(|v| v.split(',').map(|p| p.trim().to_string()).filter(|p| !p.is_empty()).collect()).unwrap_or_default(),
-        checkout: env("PLAINTEXT_CHECKOUT_URL").inspect(|u| assert!(u.starts_with("https://") && !u.contains('#'), "PLAINTEXT_CHECKOUT_URL is an https:// address without a #fragment")),
+        checkout: env("PLAINTEXT_CHECKOUT_URL").inspect(|u| assert!(plaintext_server::checkout_url_ok(u), "PLAINTEXT_CHECKOUT_URL is an https:// address without a #fragment")),
     };
     if cfg.stripe_secret.is_some() && cfg.stripe_prices.is_empty() {
         eprintln!("PLAINTEXT_STRIPE_WEBHOOK_SECRET needs PLAINTEXT_STRIPE_PRICES too: the Stripe price ids a plan is sold under, comma-separated");

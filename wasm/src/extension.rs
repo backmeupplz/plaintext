@@ -265,7 +265,8 @@ pub async fn sync<T: AsyncTransport>(s: &mut Session<T>) -> Result<Vec<Problem>,
     let mut problems = s.problems.clone();
     match r {
         Ok(()) => {}
-        // A lapsed plan's 507 (DESIGN "Plans") waits for a renewal, not for room.
+        // A lapsed plan's 507 (DESIGN "Plans") waits for a renewal, not for room. Only
+        // another account's comes here: this account's own is already one of `s.problems`.
         Err(Error::Server(507, msg)) if msg.contains("plan") => problems.push(format!("A change is kept on this device: {msg}").into()),
         Err(Error::Server(507, msg)) => problems.push(format!("A change is kept on this device until there's room: {msg}").into()),
         Err(Error::Server(413, msg)) => problems.push(format!("A change is kept on this device, but it's too big to send: {msg}").into()),

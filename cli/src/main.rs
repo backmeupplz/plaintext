@@ -1152,11 +1152,10 @@ fn account_cmd(a: AccountCmd) -> Res<()> {
         }
         AccountCmd::Plan => {
             let s = state::open()?;
-            let day = |t: u64| plaintext_client::import::days_to_date((t / 86400) as i64);
             match &s.plan {
                 None => say!("{} has no plan of its own on this server.", s.username()),
-                Some(p) if p.lapsed(now()) => say!("Your {} plan ended on {}, so the account is read-only until it's renewed: reading, exporting and deleting items for good (plaintext rm --for-good) still work.", p.name, day(p.until.unwrap_or_default())),
-                Some(p) => say!("Your {} plan{}.", p.name, p.until.map(|u| format!(" runs until {}", day(u))).unwrap_or_default()),
+                Some(p) if s.lapsed => say!("Your {} plan ended on {}, so the account is read-only until it's renewed: reading, exporting and deleting items for good (plaintext rm --for-good) still work.", p.name, local_day(p.until.unwrap_or_default())),
+                Some(p) => say!("Your {} plan{}.", p.name, p.until.map(|u| format!(" runs until {}", local_day(u))).unwrap_or_default()),
             }
             if let Some(url) = &s.checkout {
                 say!("Subscribe at {url}");
@@ -1386,6 +1385,22 @@ fn user_cmd(u: UserCmd) -> Res<()> {
     Ok(())
 }
 
+/// The date of `t` (seconds since 1970) where you are, as the apps show it; in UTC (and
+/// saying so) where the CLI can't tell the time zone.
+fn local_day(t: u64) -> String {
+    #[cfg(unix)]
+    {
+        // SAFETY: localtime_r only writes the `tm` it's given.
+        let mut tm: libc::tm = unsafe { std::mem::zeroed() };
+        if let Ok(at) = libc::time_t::try_from(t)
+            && !unsafe { libc::localtime_r(&at, &mut tm) }.is_null()
+        {
+            return format!("{}-{:02}-{:02}", i64::from(tm.tm_year) + 1900, tm.tm_mon + 1, tm.tm_mday);
+        }
+    }
+    format!("{} UTC", import::days_to_date((t / 86400).min(i64::MAX as u64) as i64))
+}
+
 /// Upload `data` as an attachment and push `it` listing it.
 fn attach(s: &mut S, vid: &Hex, id: Hex, mut it: Item, name: &str, data: &[u8]) -> Result<(), plaintext_client::Error> {
     let f = s.upload_file(vid, name, data)?;
@@ -1403,6 +1418,13 @@ fn attach(s: &mut S, vid: &Hex, id: Hex, mut it: Item, name: &str, data: &[u8]) 
 
 #[cfg(test)]
 mod tests {
+    /// 1971-01-01 00:00 UTC is that day or the one before, wherever this runs.
+    #[test]
+    fn local_day() {
+        let d = super::local_day(365 * 86400);
+        assert!(["1970-12-31", "1971-01-01"].iter().any(|day| d.starts_with(day)), "{d}");
+    }
+
     #[test]
     fn totp_is_never_an_argument() {
         use clap::Parser;
