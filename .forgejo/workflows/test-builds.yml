@@ -1,0 +1,44 @@
+# App test builds (the signed Android APK, the browser extension) are made on a developer's machine and attached to a
+# release on git.borodutch.com whose tag doesn't start with v, such as apps-0.1.0-test.94. This copies that release's
+# files and notes to a prerelease with the same tag on the GitHub mirror, where testers and Plain APK download them.
+# Create the release as a draft, attach the files, then publish it, so this run sees all of them:
+#   tea release create --repo backmeupplz/plaintext --tag apps-… --target <sha> --title apps-… --draft --prerelease --asset …
+#   tea release edit --repo backmeupplz/plaintext --draft=false apps-…
+# v* releases are release.yml's. These files aren't in a signed SHA256SUMS: they're test builds, not CI-built releases.
+name: test builds
+on:
+  release:
+    types: [published]
+permissions:
+  contents: read
+jobs:
+  mirror:
+    if: ${{ !startsWith(github.event.release.tag_name, 'v') }}
+    runs-on: ubuntu-24.04
+    steps:
+      - run: command -v gh && command -v jq || { sudo apt-get update && sudo apt-get install -y gh jq; }
+      - name: The release's files, onto a GitHub prerelease with the same tag
+        env:
+          GH_TOKEN: ${{ secrets.GH_MIRROR_TOKEN }}
+          GH_REPO: ${{ github.repository }} # gh talks to github.com/backmeupplz/plaintext, not to the Forgejo remote
+          TAG: ${{ github.event.release.tag_name }}
+          NOTES: ${{ github.event.release.body }}
+          ASSETS: ${{ github.server_url }}/api/v1/repos/${{ github.repository }}/releases/${{ github.event.release.id }}/assets
+        run: |
+          mkdir files
+          for name in $(curl -fsS "$ASSETS" | jq -r '.[].name'); do
+            case "$name" in */* | .*) echo "::error::odd file name $name"; exit 1 ;; esac
+            curl -fsSL -o "files/$name" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TAG/$name"
+          done
+          [ -n "$(ls files)" ] || { echo "::error::$TAG has no files; publish it only after attaching them"; exit 1; }
+          (cd files && sha256sum *)
+          # the push mirror carries the tag over within seconds; wait for it rather than letting GitHub create one
+          for i in $(seq 31); do
+            gh api "repos/$GH_REPO/git/ref/tags/$TAG" >/dev/null 2>&1 && break
+            [ "$i" = 31 ] && { echo "::error::$TAG hasn't reached the GitHub mirror after 5 minutes. Sync the push mirror (POST /repos/$GITHUB_REPOSITORY/push_mirrors-sync), then re-run this job."; exit 1; }
+            sleep 10
+          done
+          gh release view "$TAG" >/dev/null 2>&1 ||
+            gh release create "$TAG" --draft --prerelease --title "$TAG" --notes "$NOTES" --verify-tag
+          gh release upload "$TAG" files/* --clobber
+          gh release edit "$TAG" --draft=false
