@@ -63,7 +63,8 @@ fn derivation_vector() {
     assert_eq!(sk.encode(), "A1-60RK4CS-M6MV3EE-1SC5H66-S35CRKK");
     assert_eq!(hex::encode(d.account_id), "56b207c3195b23dae0bf24712ac02cc7");
     assert_eq!(hex::encode(&d.unlock_key[..]), "fd4d37679f671a8d07d5829c500f74121626736e1bd4eb50eeca35cc0427f572");
-    assert_eq!(hex::encode(d.auth.verifying_key().to_bytes()), "03e592d4a72ee252a9908027fe26d1ec1e0c17fc90f6a1c17dea91c18162cc20");
+    assert_eq!(hex::encode(&d.auth.public()[..32]), "03e592d4a72ee252a9908027fe26d1ec1e0c17fc90f6a1c17dea91c18162cc20");
+    assert_eq!(hex::encode(sha256(&d.auth.public()[32..])), "94488574009070d459d10738fa7fcb186dbcf4c4460db1e9426b23cb54e40c5e");
 }
 
 #[test]
@@ -155,7 +156,7 @@ fn unlock_and_password_change() {
     resp2.account_key = pc.account_key.clone();
     assert!(unlock(&derive("new pass", &sk), &resp2).is_ok());
     assert!(unlock(&derive("hunter2", &sk), &resp2).is_err());
-    assert_eq!(pc.auth_key.0, derive("new pass", &sk).auth.verifying_key().to_bytes().to_vec());
+    assert_eq!(pc.auth_key.0, derive("new pass", &sk).auth.public());
 }
 
 /// Two users who have pinned each other.
@@ -633,7 +634,8 @@ fn pull_query_pages() {
 fn agent_and_fingerprint_vectors() {
     let d = derive_agent(&AgentKey(Zeroizing::new([5u8; 32])));
     assert_eq!(hex::encode(d.account_id), "272662a8c3c49ef130dfea9152628f6a");
-    assert_eq!(hex::encode(d.auth.verifying_key().to_bytes()), "c4fad018f30f508ab8f9d287954471fb8c8fdf4b6a1b028bb6eb9072f8d10bfa");
+    assert_eq!(hex::encode(&d.auth.public()[..32]), "c4fad018f30f508ab8f9d287954471fb8c8fdf4b6a1b028bb6eb9072f8d10bfa");
+    assert_eq!(hex::encode(sha256(&d.auth.public()[32..])), "8c3935e512e6d347fdd2717fd75ddf03b7cd70314a81a3ebec5485c4cdc79598");
     assert_eq!(fingerprint("alice", &[1u8; 32], &[2u8; 32], &[3u8; 1184]), "DZ7P16 RZF157 GMT5E7 4S6SN1");
 }
 
@@ -1795,4 +1797,48 @@ fn a_put_taken_back() {
     let p9 = push(&mut v1, &mut log, new_item_id(), login("g", "7"));
     v2.apply(&delta(&log, &p9), &mut a, 0).unwrap();
     assert!(v2.get(&gone).is_none() && v2.get(&id).is_some());
+}
+
+
+/// A hybrid signature counts only if both halves verify.
+#[test]
+fn hybrid_signature_needs_both_halves() {
+    let a = SignKey::new(&[1; 32], &[2; 32]);
+    let b = SignKey::new(&[1; 32], &[3; 32]); // same Ed25519 key, another ML-DSA key
+    let (pk, sig, other) = (a.public(), sign(&a, "roster", b"m"), sign(&b, "roster", b"m"));
+    assert!(verify(&pk, "roster", b"m", &sig).is_ok());
+    assert!(verify(&pk, "manifest", b"m", &sig).is_err());
+    assert!(verify(&pk, "roster", b"m", &[&sig[..64], &other[64..]].concat()).is_err());
+    assert!(verify(&pk, "roster", b"m", &[&[0u8; 64][..], &sig[64..]].concat()).is_err());
+    assert!(verify(&pk[..32], "roster", b"m", &sig[..64]).is_err());
+    assert_eq!((pk.len(), sig.len()), (SIGN_PK_LEN, SIG_LEN));
+}
+
+/// Signing keys, signatures and the keyring fit in a small stack: iOS gives other
+/// threads 512 KiB, browsers' WebAssembly about 1 MiB.
+#[test]
+fn hybrid_signing_fits_a_small_stack() {
+    std::thread::Builder::new()
+        .stack_size(256 << 10)
+        .spawn(|| {
+            let me = Keyring::new("alice").me();
+            let sig = sign(&me.sign, "roster", b"m");
+            verify(&me.sign_pk().0, "roster", b"m", &sig).unwrap();
+            let d = derive_agent(&AgentKey(Zeroizing::new([5u8; 32])));
+            verify_raw(&d.auth.public(), b"m", &d.auth.sign_raw(b"m")).unwrap();
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+/// A keyring whose keys have the wrong size (one from before hybrid signing keys)
+/// is refused when opened, not a panic later.
+#[test]
+fn old_keyring_is_refused() {
+    let account = Account { id: [1; 16], account_key: random_key() };
+    let mut v = serde_json::to_value(Keyring::new("alice")).unwrap();
+    v["sign_sk"] = serde_json::to_value(B64(vec![7; 32])).unwrap();
+    let blob = crate::seal_json(&account.account_key, &ad("keyring", &[&account.id]), &v);
+    assert!(matches!(Keyring::open(&account, &blob), Err(Error::BadJson)));
 }

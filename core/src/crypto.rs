@@ -5,7 +5,7 @@ use crate::Error;
 use argon2::{Algorithm, Argon2, Params, Version};
 use chacha20poly1305::aead::{Aead, KeyInit, Payload};
 use chacha20poly1305::{XChaCha20Poly1305, XNonce};
-use ed25519_dalek::{Signer, SigningKey};
+use ed25519_dalek::Signer;
 use hkdf::Hkdf;
 use sha2::{Digest, Sha256};
 use unicode_normalization::UnicodeNormalization;
@@ -121,7 +121,7 @@ pub struct Derived {
     /// Account Unlock Key: wraps the Account Key.
     pub unlock_key: Key,
     /// Signs logins. The server only ever sees its public half.
-    pub auth: SigningKey,
+    pub auth: SignKey,
 }
 
 /// The account id depends only on the Secret Key, so a device can find its
@@ -193,9 +193,11 @@ fn security_key_key(output: &[u8; 32]) -> Key {
 fn expand_keys(hk: &Hkdf<Sha256>, account_id: Id) -> Derived {
     let mut unlock_key = Zeroizing::new([0u8; 32]);
     let mut auth_seed = Zeroizing::new([0u8; 32]);
+    let mut auth_dsa_seed = Zeroizing::new([0u8; 32]);
     hk.expand(b"plaintext/v1/unlock", &mut unlock_key[..]).expect("valid length");
     hk.expand(b"plaintext/v1/auth", &mut auth_seed[..]).expect("valid length");
-    Derived { account_id, unlock_key, auth: SigningKey::from_bytes(&auth_seed) }
+    hk.expand(b"plaintext/v1/auth-ml-dsa", &mut auth_dsa_seed[..]).expect("valid length");
+    Derived { account_id, unlock_key, auth: SignKey::new(&auth_seed, &auth_dsa_seed) }
 }
 
 // ---------- Agent keys ----------
@@ -255,17 +257,65 @@ pub fn hmac(key: &[u8], data: &[u8]) -> [u8; 32] {
     m.finalize().into_bytes().into()
 }
 
+/// A signing key, hybrid post-quantum: Ed25519 and ML-DSA-65 (FIPS 204) from two
+/// independent 32-byte seeds. Never derive one seed from the other: a quantum
+/// attacker who recovers the Ed25519 secret from its public key would then get both.
+/// Public key `ed25519 pk (32) ‖ ML-DSA-65 pk (1952)`, signature
+/// `ed25519 sig (64) ‖ ML-DSA-65 sig (3309)`, and a signature counts only if both
+/// halves verify, so it stands unless both are broken.
+pub struct SignKey {
+    ed: ed25519_dalek::SigningKey,
+    dsa: ml_dsa::SigningKey<ml_dsa::MlDsa65>,
+}
+
+pub const SIGN_PK_LEN: usize = 32 + 1952;
+pub const SIG_LEN: usize = 64 + 3309;
+
+impl SignKey {
+    pub fn new(ed_seed: &[u8; 32], dsa_seed: &[u8; 32]) -> Self {
+        Self { ed: ed25519_dalek::SigningKey::from_bytes(ed_seed), dsa: ml_dsa::SigningKey::from_seed(&(*dsa_seed).into()) }
+    }
+
+    pub fn public(&self) -> Vec<u8> {
+        use ml_dsa::signature::Keypair;
+        [&self.ed.verifying_key().to_bytes()[..], &self.dsa.verifying_key().encode()[..]].concat()
+    }
+
+    /// Signs `msg` as it is. ML-DSA is the hedged, randomized variant with an empty
+    /// context (FIPS 204 ML-DSA.Sign: M' = 0 ‖ 0 ‖ msg), fed from getrandom.
+    pub fn sign_raw(&self, msg: &[u8]) -> Vec<u8> {
+        let rnd = Zeroizing::new(random::<32>());
+        let dsa = self.dsa.expanded_key().sign_internal(&[&[0, 0], msg], &(*rnd).into());
+        [&self.ed.sign(msg).to_bytes()[..], &dsa.encode()[..]].concat()
+    }
+}
+
 /// Sign `plaintext/v1/<domain> ‖ msg`, so a signature for one purpose is never valid for another.
-pub fn sign(key: &SigningKey, domain: &str, msg: &[u8]) -> [u8; 64] {
-    key.sign(&[format!("plaintext/v1/{domain}").as_bytes(), msg].concat()).to_bytes()
+pub fn sign(key: &SignKey, domain: &str, msg: &[u8]) -> Vec<u8> {
+    key.sign_raw(&[format!("plaintext/v1/{domain}").as_bytes(), msg].concat())
 }
 
 pub fn verify(pk: &[u8], domain: &str, msg: &[u8], sig: &[u8]) -> Result<(), Error> {
-    let pk: [u8; 32] = pk.try_into().map_err(|_| Error::BadSignature)?;
-    let pk = ed25519_dalek::VerifyingKey::from_bytes(&pk).map_err(|_| Error::BadSignature)?;
-    let sig = ed25519_dalek::Signature::from_slice(sig).map_err(|_| Error::BadSignature)?;
-    pk.verify_strict(&[format!("plaintext/v1/{domain}").as_bytes(), msg].concat(), &sig)
-        .map_err(|_| Error::BadSignature)
+    verify_raw(pk, &[format!("plaintext/v1/{domain}").as_bytes(), msg].concat(), sig)
+}
+
+/// Both halves of a hybrid signature over `msg` as it is.
+pub fn verify_raw(pk: &[u8], msg: &[u8], sig: &[u8]) -> Result<(), Error> {
+    if pk.len() != SIGN_PK_LEN || sig.len() != SIG_LEN {
+        return Err(Error::BadSignature);
+    }
+    let ed_pk = ed25519_dalek::VerifyingKey::from_bytes(pk[..32].try_into().expect("32 bytes")).map_err(|_| Error::BadSignature)?;
+    let ed_sig = ed25519_dalek::Signature::from_slice(&sig[..64]).map_err(|_| Error::BadSignature)?;
+    ed_pk.verify_strict(msg, &ed_sig).map_err(|_| Error::BadSignature)?;
+    let dsa_pk = ml_dsa::VerifyingKey::<ml_dsa::MlDsa65>::decode(pk[32..].try_into().expect("1952 bytes"));
+    let dsa_sig = ml_dsa::Signature::<ml_dsa::MlDsa65>::decode(sig[64..].try_into().expect("3309 bytes")).ok_or(Error::BadSignature)?;
+    if dsa_pk.verify_with_context(msg, &[], &dsa_sig) { Ok(()) } else { Err(Error::BadSignature) }
+}
+
+/// A well-formed hybrid public key: a valid Ed25519 point and the right length
+/// (any 1952 bytes decode as an ML-DSA-65 key).
+pub fn valid_sign_pk(pk: &[u8]) -> bool {
+    pk.len() == SIGN_PK_LEN && ed25519_dalek::VerifyingKey::from_bytes(pk[..32].try_into().expect("32 bytes")).is_ok()
 }
 
 /// The ML-KEM-768 half of an account's encryption key.
@@ -416,8 +466,8 @@ pub fn login_message(account_id: &Id, ts: u64, host: &str) -> Vec<u8> {
     [b"plaintext/v1/login".as_slice(), account_id, &ts.to_be_bytes(), host.as_bytes()].concat()
 }
 
-pub fn sign_login(d: &Derived, ts: u64, host: &str) -> [u8; 64] {
-    d.auth.sign(&login_message(&d.account_id, ts, host)).to_bytes()
+pub fn sign_login(d: &Derived, ts: u64, host: &str) -> Vec<u8> {
+    d.auth.sign_raw(&login_message(&d.account_id, ts, host))
 }
 
 // ---------- Sealed blobs ----------

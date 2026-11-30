@@ -4,7 +4,6 @@
 
 use std::collections::BTreeMap;
 
-use ed25519_dalek::SigningKey;
 use serde::{Deserialize, Serialize};
 use serde::de::DeserializeOwned;
 use x25519_dalek::StaticSecret;
@@ -27,6 +26,7 @@ pub struct Contact {
 #[derive(Serialize, Deserialize, Clone)]
 pub struct Keyring {
     pub username: String,
+    /// Two independent 32-byte seeds: Ed25519 ‖ ML-DSA-65 (crypto::SignKey).
     sign_sk: B64,
     enc_sk: B64,
     /// The ML-KEM-768 seed (d ‖ z), independent of `enc_sk`.
@@ -70,14 +70,14 @@ impl Drop for Keyring {
 /// The unlocked keys of the signed-in account.
 pub struct Me {
     pub username: String,
-    pub sign: SigningKey,
+    pub sign: SignKey,
     pub enc: StaticSecret,
     pub kem: KemKey,
 }
 
 impl Me {
     pub fn sign_pk(&self) -> B64 {
-        B64(self.sign.verifying_key().to_bytes().to_vec())
+        B64(self.sign.public())
     }
     pub fn enc_pk(&self) -> B64 {
         B64(x25519_dalek::PublicKey::from(&self.enc).as_bytes().to_vec())
@@ -95,7 +95,7 @@ impl Me {
     pub fn sign_doc<T: Serialize>(&self, domain: &str, v: &T) -> Signed {
         let body = serde_json::to_vec(v).expect("serializable");
         let sig = sign(&self.sign, domain, &body);
-        Signed { body: B64(body), signer: self.username.clone(), sig: B64(sig.to_vec()) }
+        Signed { body: B64(body), signer: self.username.clone(), sig: B64(sig) }
     }
 }
 
@@ -115,7 +115,7 @@ impl Keyring {
     pub fn new(username: &str) -> Keyring {
         Keyring {
             username: username.into(),
-            sign_sk: B64(random::<32>().to_vec()),
+            sign_sk: B64(random::<64>().to_vec()),
             enc_sk: B64(random::<32>().to_vec()),
             kem_sk: B64(random::<64>().to_vec()),
             contacts: BTreeMap::new(),
@@ -129,10 +129,10 @@ impl Keyring {
     }
 
     pub fn me(&self) -> Me {
-        let s: [u8; 32] = self.sign_sk.0.as_slice().try_into().expect("32-byte key");
+        let s = zeroize::Zeroizing::<[u8; 64]>::new(self.sign_sk.0.as_slice().try_into().expect("64-byte seeds"));
         let e: [u8; 32] = self.enc_sk.0.as_slice().try_into().expect("32-byte key");
         let k = zeroize::Zeroizing::<[u8; 64]>::new(self.kem_sk.0.as_slice().try_into().expect("64-byte seed"));
-        Me { username: self.username.clone(), sign: SigningKey::from_bytes(&s), enc: StaticSecret::from(e), kem: kem_key(&k) }
+        Me { username: self.username.clone(), sign: SignKey::new(s[..32].try_into().expect("32 bytes"), s[32..].try_into().expect("32 bytes")), enc: StaticSecret::from(e), kem: kem_key(&k) }
     }
 
     pub fn seal(&self, account: &crate::Account) -> Vec<u8> {
@@ -141,7 +141,12 @@ impl Keyring {
 
     pub fn open(account: &crate::Account, blob: &[u8]) -> Result<Keyring, Error> {
         let raw = open(&account.account_key, &ad("keyring", &[&account.id]), blob)?;
-        serde_json::from_slice(&raw).map_err(|_| Error::BadJson)
+        let k: Keyring = serde_json::from_slice(&raw).map_err(|_| Error::BadJson)?;
+        // Checked here so `me` can't panic, such as on a keyring from before hybrid signing keys (32-byte `sign_sk`).
+        if k.sign_sk.0.len() != 64 || k.enc_sk.0.len() != 32 || k.kem_sk.0.len() != 64 {
+            return Err(Error::BadJson);
+        }
+        Ok(k)
     }
 
     /// This account's self-signed public identity.
@@ -281,7 +286,7 @@ impl Keyring {
 pub fn check_identity(signed: &Signed) -> Result<Identity, Error> {
     let unverified: Identity = serde_json::from_slice(&signed.body.0).map_err(|_| Error::BadJson)?;
     let id: Identity = verify_doc(signed, "identity", &unverified.sign_pk.0)?;
-    if signed.signer != id.username || !valid_kem_pk(&id.kem_pk.0) {
+    if signed.signer != id.username || !valid_kem_pk(&id.kem_pk.0) || !valid_sign_pk(&id.sign_pk.0) {
         return Err(Error::BadSignature);
     }
     Ok(id)

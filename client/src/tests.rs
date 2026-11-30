@@ -1045,14 +1045,14 @@ fn storage_quota() {
     assert_eq!(acct.quota, None, "unlimited unless set");
     assert!(acct.usage > 300_000);
 
-    // The same database restarted with a 256 KB quota: alice is already over it.
-    let url = server_at(&path, plaintext_server::Config { open_signup: true, quota: Some(256 << 10), ..Default::default() });
+    // The same database restarted with a 320 KB quota: alice is already over it.
+    let url = server_at(&path, plaintext_server::Config { open_signup: true, quota: Some(320 << 10), ..Default::default() });
     let mut alice = login(&url, "alice pw", &ask);
     let mut bob = login(&url, "bob pw", &bsk);
     alice.sync().unwrap();
     bob.sync().unwrap();
     let acct: AccountResponse = alice.call("GET", "/v1/account", NONE).unwrap();
-    assert_eq!(acct.quota, Some(256 << 10));
+    assert_eq!(acct.quota, Some(320 << 10));
     assert_eq!(alice.download_file(&personal, &big).unwrap().len(), 300_000, "reads still work");
     assert_eq!(status(alice.upload_file(&personal, "more.pdf", b"more")), 507);
     assert_eq!(status(alice.create_vault("More")), 507, "a vault's roster and manifest count");
@@ -1083,7 +1083,7 @@ fn storage_quota() {
     assert_eq!(stage(&alice, &personal, st, 2000), 507);
     // A refused part drops the parts before it, which would otherwise keep counting.
     assert_eq!(stage(&bob, &mine, st, 100_000), 200);
-    assert_eq!(stage(&bob, &mine, st, 200_000), 507);
+    assert_eq!(stage(&bob, &mine, st, 250_000), 507);
     assert_eq!(count(&path, "SELECT COUNT(*) FROM staged WHERE username IN ('alice', 'bob')"), 0);
     // Removing the creator and adding someone in one roster change: the signer
     // pays from then on, so the signer needs the room.
@@ -1130,7 +1130,7 @@ fn storage_quota() {
     alice.sync().unwrap();
     assert!(!alice.vaults[&personal].has_changes(), "the room went to the refused change");
     let acct: AccountResponse = alice.call("GET", "/v1/account", NONE).unwrap();
-    assert!(acct.usage < 40_000, "{}", acct.usage);
+    assert!(acct.usage < 130_000, "{}", acct.usage); // history: about 5 KB a push and a roster member (hybrid signatures)
     alice.upload_file(&personal, "small.pdf", &vec![1u8; 100_000]).unwrap();
     alice.share_vault(&personal, "bob", Role::Reader, None).unwrap();
     alice.sync().unwrap();
@@ -2083,7 +2083,7 @@ fn a_vaults_charge_moves_only_to_an_account_with_room() {
 /// of several vaults gets only those that fit.
 #[test]
 fn only_the_vaults_current_creator_owner_is_held_to_it() {
-    let (url, path) = server_with(plaintext_server::Config { open_signup: true, quota: Some(400_000), ..Default::default() });
+    let (url, path) = server_with(plaintext_server::Config { open_signup: true, quota: Some(450_000), ..Default::default() });
     join(Http::new(&url), "admin", "admin pw", None, "t");
     let (_, mut bob) = join(Http::new(&url), "bob", "bob pw", None, "t");
     let big = || item("Junk", "x".repeat(250_000).as_str());
@@ -2159,7 +2159,7 @@ fn only_the_vaults_current_creator_owner_is_held_to_it() {
     let left: Vec<Option<String>> = pair.iter().filter(|v| count(&path, &format!("SELECT COUNT(*) FROM vaults WHERE id = x'{v}'")) == 1).map(creator).collect();
     assert_eq!(left, [Some("lena".to_string())], "one moved to lena, the other was deleted");
     let acct: AccountResponse = lena.call("GET", "/v1/account", NONE).unwrap();
-    assert!(acct.usage <= 400_000, "{}", acct.usage);
+    assert!(acct.usage <= 450_000, "{}", acct.usage);
     let _ = std::fs::remove_file(&path);
 }
 
@@ -2168,7 +2168,7 @@ fn only_the_vaults_current_creator_owner_is_held_to_it() {
 /// it counts against (#996).
 #[test]
 fn a_shut_out_or_expired_payer_jams_nobody() {
-    let (url, path) = server_with(plaintext_server::Config { open_signup: true, quota: Some(400_000), ..Default::default() });
+    let (url, path) = server_with(plaintext_server::Config { open_signup: true, quota: Some(450_000), ..Default::default() });
     join(Http::new(&url), "admin", "admin pw", None, "t");
     let (_, mut bob) = join(Http::new(&url), "bob", "bob pw", None, "t");
     let (csk, mut carol) = join(Http::new(&url), "carol", "carol pw", None, "t");
@@ -2367,7 +2367,7 @@ fn leaving_without_a_quota_pulls_nothing() {
 /// only handed, whatever order their ids come in (#996).
 #[test]
 fn account_deletion_places_held_vaults_first() {
-    let (url, path) = server_with(plaintext_server::Config { open_signup: true, quota: Some(400_000), ..Default::default() });
+    let (url, path) = server_with(plaintext_server::Config { open_signup: true, quota: Some(450_000), ..Default::default() });
     join(Http::new(&url), "admin", "admin pw", None, "t");
     let (hsk, mut hank) = join(Http::new(&url), "hank", "hank pw", None, "t");
     let (_, mut ivy) = join(Http::new(&url), "ivy", "ivy pw", None, "t");
@@ -3371,7 +3371,8 @@ fn manifest_history_stays_small() {
     alice.share_vault(&personal, "bob", Role::Reader, None).unwrap();
     alice.revoke(&personal, "bob").unwrap();
     assert_eq!(count(&path, "SELECT COUNT(*) FROM manifests WHERE length(sealed) > 0"), 2, "one per vault, alice's and bob's");
-    assert!(count(&path, "SELECT MAX(octet_length(signed)) FROM manifests") < 600);
+    // 600 bytes, plus what a hybrid signature adds over an Ed25519 one (in base64).
+    assert!(count(&path, "SELECT MAX(octet_length(signed)) FROM manifests") < 600 + 4 * (plaintext_core::crypto::SIG_LEN as i64 - 64) / 3);
     let acct: AccountResponse = alice.call("GET", "/v1/account", NONE).unwrap();
     let stored = format!(
         "SELECT (SELECT SUM(length(blob)) FROM items WHERE vault_id = x'{personal}') + (SELECT SUM(octet_length(signed)) FROM rosters WHERE vault_id = x'{personal}')
@@ -4147,3 +4148,4 @@ fn recently_deleted() {
     assert!(alice.vaults[&shared].get(&fresh).is_none() && !alice.vaults[&shared].has_changes());
     let _ = std::fs::remove_file(&path);
 }
+

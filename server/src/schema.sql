@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS accounts(
   kind TEXT NOT NULL,                -- human | agent
   owner TEXT,                        -- for agents: the human who controls it
   identity TEXT NOT NULL,            -- self-signed Identity (Signed JSON)
-  auth_key BLOB NOT NULL,            -- Ed25519 login public key
+  auth_key BLOB NOT NULL,            -- login public key: Ed25519 ‖ ML-DSA-65 (crypto::SignKey)
   account_key BLOB NOT NULL,         -- sealed with the Account Unlock Key
   keyring BLOB NOT NULL,             -- sealed with the Account Key
   keyring_counter INTEGER NOT NULL DEFAULT 0,

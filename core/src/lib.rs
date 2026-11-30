@@ -170,7 +170,7 @@ fn new_account(d: &Derived, username: &str, kind: Kind, owner: Option<&Me>, invi
     let invite = invite.map(|code| invite_proof(code, &identity)).transpose()?;
     let request = SignupRequest {
         account_id: Hex(d.account_id),
-        auth_key: B64(d.auth.verifying_key().to_bytes().to_vec()),
+        auth_key: B64(d.auth.public()),
         account_key: B64(seal_key(&d.unlock_key, &ad("account-key", &[&d.account_id]), &account.account_key)),
         identity,
         keyring: B64(keyring.seal(&account)),
@@ -202,7 +202,7 @@ pub fn create_agent(owner: &mut Keyring, name: &str) -> Result<(AgentKey, Signup
 
 /// `host` is `crypto::server_host` of the address the client connects to.
 pub fn login_request(d: &Derived, ts_ms: u64, device: &str, host: &str) -> LoginRequest {
-    LoginRequest { account_id: Hex(d.account_id), ts: ts_ms, sig: B64(sign_login(d, ts_ms, host).to_vec()), device: device.into(), ttl: None, keys: false, trust: None }
+    LoginRequest { account_id: Hex(d.account_id), ts: ts_ms, sig: B64(sign_login(d, ts_ms, host)), device: device.into(), ttl: None, keys: false, trust: None }
 }
 
 /// Decrypt the Account Key and keyring. Fails on a wrong password or Secret Key.
@@ -227,23 +227,20 @@ pub fn unlock_with(account_id: &Id, unlock_key: &Key, resp: &AccountResponse) ->
 pub fn change_password(old: &Derived, account: &Account, sk: &SecretKey, new_password: &str, ts_ms: u64) -> PasswordChange {
     let new = derive(new_password, sk);
     let account_key = seal_key(&new.unlock_key, &ad("account-key", &[&account.id]), &account.account_key);
-    let auth_key = new.auth.verifying_key().to_bytes().to_vec();
+    let auth_key = new.auth.public();
     let msg = password_change_message(&account.id, ts_ms, &auth_key, &account_key);
-    use ed25519_dalek::Signer;
-    PasswordChange { ts: ts_ms, auth_key: B64(auth_key), account_key: B64(account_key), sig: B64(old.auth.sign(&msg).to_bytes().to_vec()) }
+    PasswordChange { ts: ts_ms, auth_key: B64(auth_key), account_key: B64(account_key), sig: B64(old.auth.sign_raw(&msg)) }
 }
 
 /// Proof for `DELETE /v1/account` that whoever asks knows the password (or agent key).
 pub fn delete_account(d: &Derived, ts_ms: u64, host: &str) -> AccountDelete {
-    use ed25519_dalek::Signer;
-    AccountDelete { ts: ts_ms, sig: B64(d.auth.sign(&account_delete_message(&d.account_id, ts_ms, host)).to_bytes().to_vec()), delete: vec![] }
+    AccountDelete { ts: ts_ms, sig: B64(d.auth.sign_raw(&account_delete_message(&d.account_id, ts_ms, host))), delete: vec![] }
 }
 
 /// `POST /v1/account/signin-keys`, signed by the login key for the server's host.
 pub fn signin_keys_change(d: &Derived, ts_ms: u64, host: &str, action: &api::SigninKeyAction) -> api::SigninKeysChange {
-    use ed25519_dalek::Signer;
     let body = serde_json::to_vec(action).expect("serializable");
-    let sig = d.auth.sign(&crypto::signin_keys_message(&d.account_id, ts_ms, host, &body)).to_bytes().to_vec();
+    let sig = d.auth.sign_raw(&crypto::signin_keys_message(&d.account_id, ts_ms, host, &body));
     api::SigninKeysChange { ts: ts_ms, action: B64(body), sig: B64(sig) }
 }
 

@@ -1042,7 +1042,7 @@ fn signup_without_sign_in() {
 /// under the id the editor made edits it instead of making a second one.
 #[test]
 fn new_item_saved_again() {
-    let url = server_with(plaintext_server::Config { setup_code: Some("setup-code".into()), quota: Some(64 << 10), ..Default::default() });
+    let url = server_with(plaintext_server::Config { setup_code: Some("setup-code".into()), quota: Some(192 << 10), ..Default::default() });
     let (app, _) = app();
     let r = app.signup(url.clone(), "alice".into(), "alice pw".into(), Some("setup-code".into())).unwrap();
     let a = r.account.id;
@@ -1053,9 +1053,9 @@ fn new_item_saved_again() {
     let id = new_item_id();
     let mut it = item_template("login".into());
     it.title = "Huge".into();
-    it.notes = "n".repeat(200_000);
+    it.notes = "n".repeat(400_000);
     assert!(matches!(app.add_item(a.clone(), personal.clone(), id.clone(), it.clone()), Err(PlaintextError::Server { code: 507, .. })));
-    it.notes = "n".repeat(100_000);
+    it.notes = "n".repeat(300_000);
     assert!(matches!(app.add_item(a.clone(), personal.clone(), id.clone(), it), Err(PlaintextError::Server { code: 507, .. })));
     let huge: Vec<_> = app.items(None, None, "huge".into(), false);
     assert_eq!(huge.len(), 1, "one item, edited");

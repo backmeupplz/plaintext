@@ -19,6 +19,8 @@ pub use plaintext_core;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub mod import;
+#[cfg(not(target_arch = "wasm32"))]
+mod pqtls;
 
 #[derive(Debug)]
 pub enum Error {
@@ -162,6 +164,8 @@ impl Http {
             .timeout_connect(Some(Duration::from_secs(15)))
             .timeout_recv_response(Some(Duration::from_secs(60)))
             .timeout_global(Some(Duration::from_secs(600)))
+            // Post-quantum key exchange first (pqtls.rs).
+            .tls_config(ureq::tls::TlsConfig::builder().unversioned_rustls_crypto_provider(pqtls::provider()).build())
             .build()
             .into();
         Http { base: base.trim_end_matches('/').into(), agent }

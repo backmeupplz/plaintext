@@ -35,3 +35,6 @@ sha3 = { version = "0.12", default-features = false }
 unicode-normalization = "0.1"
 x25519-dalek = { version = "2", features = ["static_secrets", "zeroize"] }
 zeroize = "1"
+# ML-DSA-65, the post-quantum half of every signature (crypto::SignKey). `alloc` boxes its large keys and
+# signatures, which otherwise sit on the stack and overflow test threads.
+ml-dsa = { version = "0.1.2", default-features = false, features = ["alloc", "zeroize"] }

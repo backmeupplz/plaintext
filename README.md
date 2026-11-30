@@ -1,6 +1,6 @@
 # Plaintext
 
-A self-hosted password manager for a server you don't trust. Every item is encrypted on your devices with a key derived from your password and a 128-bit Secret Key that never leaves them, so a stolen database, a curious admin or a compromised host sees only ciphertext and can't brute-force your password offline. Vaults can be shared with family, teammates and AI agents, with roles, expiry and an audit log, and the server can't swap anyone's keys to read along. Vault keys and shared items are sealed with X25519 and ML-KEM-768 together, so what the server stores stays sealed against a future quantum computer.
+A self-hosted password manager for a server you don't trust. Every item is encrypted on your devices with a key derived from your password and a 128-bit Secret Key that never leaves them, so a stolen database, a curious admin or a compromised host sees only ciphertext and can't brute-force your password offline. Vaults can be shared with family, teammates and AI agents, with roles, expiry and an audit log, and the server can't swap anyone's keys to read along. Vault keys and shared items are sealed with X25519 and ML-KEM-768 together, and everything is signed with Ed25519 and ML-DSA-65 together, so what the server stores stays sealed, and its signatures stand, against a future quantum computer. The apps' and the command line's HTTPS offers the post-quantum X25519MLKEM768 key exchange first.
 
 Site: https://getplaintext.org. Status: the protocol, server, command line and MCP server work and are tested end to end; the iPhone, Mac, Android and browser apps are being built. Read [DESIGN.md](DESIGN.md) for the threat model and protocol, [UI.md](UI.md) for how the apps look and behave, and [PARITY.md](PARITY.md) for coverage of 1Password's features.
 
@@ -94,7 +94,7 @@ Claude Desktop (`claude_desktop_config.json`) and Cursor (`~/.cursor/mcp.json`) 
 
 ```sh
 cargo test                      # core, client end-to-end over HTTP, importers
-python3 tools/kat.py            # independent check of the crypto vectors (argon2-cffi, cryptography, pynacl)
+python3 tools/kat.py            # independent check of the crypto vectors (argon2-cffi, cryptography, pynacl, dilithium-py)
 wasm/build.sh                   # rebuild the browser core into docs/s/ (CI checks it matches)
 ```
 

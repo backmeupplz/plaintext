@@ -16,6 +16,10 @@ zeroize = "1"
 # and has no importers.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 ureq = { version = "3", default-features = false, features = ["rustls"] }
+# X25519MLKEM768 for ureq's TLS (pqtls.rs), from the same ML-KEM and X25519 crates as the core.
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
+ml-kem = { version = "0.3.4", default-features = false }
+x25519-dalek = { version = "2", features = ["static_secrets"] }
 zip = { version = "9", default-features = false, features = ["deflate"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]

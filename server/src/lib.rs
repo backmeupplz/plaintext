@@ -17,6 +17,7 @@ use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use plaintext_core::api::*;
 use plaintext_core::crypto::{
+    valid_sign_pk, verify_raw,
     account_delete_message, insecure_url, login_message, password_change_message, rp_id, server_host, sha256, signin_key_add_challenge, signin_keys_message, verify,
 };
 use plaintext_core::identity::valid_username;
@@ -47,8 +48,8 @@ const LOGIN_SKEW_MS: u64 = 120_000;
 const SESSION_TTL: u64 = 30 * 86400;
 /// A manifest lists every item (~90 bytes each), so it gets more room than an item.
 const MAX_MANIFEST: usize = 16 * MAX_BLOB;
-/// The keyring pins every contact with their ML-KEM key (~1.7 KB each), so
-/// being in a few big vaults outgrows MAX_BLOB.
+/// The keyring pins every contact with their ML-KEM and signing keys (~4.4 KB
+/// each, so about 3,800 contacts), so being in a few big vaults outgrows MAX_BLOB.
 const MAX_KEYRING: usize = 16 * MAX_BLOB;
 const MAX_MEMBERS: usize = 1000;
 /// Largest inbox response; the rest waits until these are deleted.
@@ -583,10 +584,11 @@ fn sign_pk(db: &Connection, username: &str) -> R<Vec<u8>> {
 /// for the rest. Checked before anything is parsed.
 fn max_body(domain: &str) -> usize {
     match domain {
-        // An ML-KEM-768 key is 1184 bytes, 1580 in base64.
-        "identity" => 4 << 10,
-        // Up to 1000 members, each with an ML-KEM key.
-        "roster" => 2 << 20,
+        // An ML-KEM-768 key is 1184 bytes and a signing key (Ed25519 ‖ ML-DSA-65)
+        // 1984, 4228 in base64 together.
+        "identity" => 8 << 10,
+        // Up to 1000 members, each with an ML-KEM key and a signing key.
+        "roster" => 6 << 20,
         "leave" => 256,
         "message" => MAX_BLOB / 3 * 4 + (4 << 10),
         // Only the envelope, which signs the sealed part's hash (that part is kept
@@ -647,8 +649,9 @@ fn insert_account(tx: &Transaction, req: &SignupRequest, kind: Kind, owner: Opti
     if req.identity.body.0.len() > max_body("identity") {
         return Err((BAD, "document too large"));
     }
-    let auth: [u8; 32] = req.auth_key.0.as_slice().try_into().map_err(|_| (BAD, "auth key"))?;
-    ed25519_dalek::VerifyingKey::from_bytes(&auth).map_err(|_| (BAD, "auth key"))?;
+    if !valid_sign_pk(&req.auth_key.0) {
+        return Err((BAD, "auth key"));
+    }
     let id: Identity = parse(&req.identity)?;
     verify(&id.sign_pk.0, "identity", &req.identity.body.0, &req.identity.sig.0).map_err(|_| (BAD, "bad signature"))?;
     if req.identity.signer != id.username
@@ -670,7 +673,7 @@ fn insert_account(tx: &Transaction, req: &SignupRequest, kind: Kind, owner: Opti
                 if kind == Kind::Human { "human" } else { "agent" },
                 owner,
                 json(&req.identity),
-                &auth[..],
+                &req.auth_key.0[..],
                 req.account_key.0,
                 req.keyring.0,
                 admin,
@@ -753,11 +756,9 @@ async fn login(
         .optional()
         .map_err(db_err)?
         .ok_or(denied)?;
-    let key = ed25519_dalek::VerifyingKey::from_bytes(&auth.try_into().map_err(|_| denied)?).map_err(|_| denied)?;
-    let sig = ed25519_dalek::Signature::from_slice(&req.sig.0).map_err(|_| denied)?;
     // Strictly newer timestamps only: a captured login can't be replayed.
     let hosts = own_hosts(&cfg, &h)?;
-    if req.ts <= last || !hosts.iter().any(|host| key.verify_strict(&login_message(&req.account_id.0, req.ts, host), &sig).is_ok()) {
+    if req.ts <= last || !hosts.iter().any(|host| verify_raw(&auth, &login_message(&req.account_id.0, req.ts, host), &req.sig.0).is_ok()) {
         return Err(denied);
     }
     db.execute("UPDATE accounts SET last_login = ? WHERE id = ?", params![req.ts, &req.account_id.0[..]]).map_err(db_err)?;
@@ -1034,12 +1035,10 @@ async fn change_signin_keys(
     let (auth, last): (Vec<u8>, u64) =
         db.query_row("SELECT auth_key, last_signin_change FROM accounts WHERE id = ?", [&c.id], |r| Ok((r.get(0)?, r.get(1)?))).map_err(db_err)?;
     let id: [u8; 16] = c.id.as_slice().try_into().map_err(db_err)?;
-    let key = ed25519_dalek::VerifyingKey::from_bytes(&auth.try_into().map_err(db_err)?).map_err(db_err)?;
-    let sig = ed25519_dalek::Signature::from_slice(&req.sig.0).map_err(|_| (BAD, "bad signature"))?;
     // Strictly newer timestamps only, as for logins: a captured change can't be replayed.
     if req.ts.abs_diff(now_ms()) > LOGIN_SKEW_MS
         || req.ts <= last
-        || !hosts.iter().any(|host| key.verify_strict(&signin_keys_message(&id, req.ts, host, &req.action.0), &sig).is_ok())
+        || !hosts.iter().any(|host| verify_raw(&auth, &signin_keys_message(&id, req.ts, host, &req.action.0), &req.sig.0).is_ok())
     {
         return Err((StatusCode::UNAUTHORIZED, "re-enter your password"));
     }
@@ -1227,15 +1226,15 @@ async fn change_password(State(db): State<Db>, h: HeaderMap, Json(req): Json<Pas
     let auth: Vec<u8> = db.query_row("SELECT auth_key FROM accounts WHERE id = ?", [&c.id], |r| r.get(0)).map_err(db_err)?;
     let id: [u8; 16] = c.id.as_slice().try_into().map_err(db_err)?;
     let msg = password_change_message(&id, req.ts, &req.auth_key.0, &req.account_key.0);
-    let key = ed25519_dalek::VerifyingKey::from_bytes(&auth.try_into().map_err(db_err)?).map_err(db_err)?;
-    let sig = ed25519_dalek::Signature::from_slice(&req.sig.0).map_err(|_| (BAD, "bad signature"))?;
-    let new: [u8; 32] = req.auth_key.0.as_slice().try_into().map_err(|_| (BAD, "auth key"))?;
-    if req.ts.abs_diff(now_ms()) > LOGIN_SKEW_MS || key.verify_strict(&msg, &sig).is_err() {
+    if !valid_sign_pk(&req.auth_key.0) {
+        return Err((BAD, "auth key"));
+    }
+    if req.ts.abs_diff(now_ms()) > LOGIN_SKEW_MS || verify_raw(&auth, &msg, &req.sig.0).is_err() {
         return Err((StatusCode::UNAUTHORIZED, "re-enter your current password"));
     }
     // Otherwise a phished approval could change it first and lock the owner out for good.
     key_let_in(&db, &c)?;
-    db.execute("UPDATE accounts SET auth_key = ?, account_key = ? WHERE id = ?", params![&new[..], req.account_key.0, c.id])
+    db.execute("UPDATE accounts SET auth_key = ?, account_key = ? WHERE id = ?", params![&req.auth_key.0[..], req.account_key.0, c.id])
         .map_err(db_err)?;
     // Every other device signs in again with the new password, and with a security key if the account needs one.
     // This one keeps its trust, which the key just vouched for (`key_let_in`).
@@ -1408,9 +1407,7 @@ async fn delete_account(
         let c = caller(&db, &h)?;
         let auth: Vec<u8> = db.query_row("SELECT auth_key FROM accounts WHERE id = ?", [&c.id], |r| r.get(0)).map_err(db_err)?;
         let id: [u8; 16] = c.id.as_slice().try_into().map_err(db_err)?;
-        let key = ed25519_dalek::VerifyingKey::from_bytes(&auth.try_into().map_err(db_err)?).map_err(db_err)?;
-        let sig = ed25519_dalek::Signature::from_slice(&req.sig.0).map_err(|_| (BAD, "bad signature"))?;
-        if req.ts.abs_diff(now_ms()) > LOGIN_SKEW_MS || !hosts.iter().any(|host| key.verify_strict(&account_delete_message(&id, req.ts, host), &sig).is_ok()) {
+        if req.ts.abs_diff(now_ms()) > LOGIN_SKEW_MS || !hosts.iter().any(|host| verify_raw(&auth, &account_delete_message(&id, req.ts, host), &req.sig.0).is_ok()) {
             return Err((StatusCode::UNAUTHORIZED, "re-enter your password"));
         }
         let tx = db.transaction().map_err(db_err)?;

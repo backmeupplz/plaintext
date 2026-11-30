@@ -3,7 +3,7 @@ members = ["core", "server", "client", "cli", "wasm", "ffi", "android/bindgen"]
 resolver = "3"
 
 [workspace.package]
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 license = "MIT"
 
@@ -12,6 +12,8 @@ opt-level = 3
 [profile.dev.package.blake2]
 opt-level = 3
 [profile.dev.package.ml-kem]
+opt-level = 3
+[profile.dev.package.ml-dsa]
 opt-level = 3
 # Tests push tens of MB through crypto, JSON and SQLite: unoptimized, that alone took minutes. The client stays
 # unoptimized: its test binary is the longest build, and optimizing it doesn't make the tests faster.
