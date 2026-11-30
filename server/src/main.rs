@@ -30,6 +30,12 @@ async fn main() {
         stripe_prices: env("PLAINTEXT_STRIPE_PRICES").map(|v| v.split(',').map(|p| p.trim().to_string()).filter(|p| !p.is_empty()).collect()).unwrap_or_default(),
         checkout: env("PLAINTEXT_CHECKOUT_URL").inspect(|u| assert!(plaintext_server::checkout_url_ok(u), "PLAINTEXT_CHECKOUT_URL is an https:// address without a #fragment")),
     };
+    // The apps show the Subscribe button only for a Stripe page on Stripe's own host (the ffi's `stripe_page`).
+    if let Some(u) = &cfg.checkout
+        && !matches!(u.strip_prefix("https://").and_then(|r| r.split(['/', '?', '#']).next()), Some("buy.stripe.com" | "checkout.stripe.com"))
+    {
+        eprintln!("PLAINTEXT_CHECKOUT_URL isn't on buy.stripe.com or checkout.stripe.com, so the apps offer no Subscribe button for it (plaintext account plan still prints it)");
+    }
     if cfg.stripe_secret.is_some() && cfg.stripe_prices.is_empty() {
         eprintln!("PLAINTEXT_STRIPE_WEBHOOK_SECRET needs PLAINTEXT_STRIPE_PRICES too: the Stripe price ids a plan is sold under, comma-separated");
         std::process::exit(1);

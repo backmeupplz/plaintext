@@ -705,8 +705,11 @@ fn plans() {
     assert_eq!(send(paid("cus_free", 500, vec![coupon, line("price_other", end)]), now(), secret), 200);
     assert_eq!(billed("cus_other") + billed("cus_free"), 0);
     // A checkout that isn't for a subscription, or names no account, ties nobody.
+    // Each made after the one before.
+    let made = std::cell::Cell::new(1000);
     let checkout = |customer: &str, account: &str, mode: &str, sub: Option<&str>| {
-        serde_json::json!({ "type": "checkout.session.completed", "data": { "object": { "mode": mode, "customer": customer, "client_reference_id": account, "subscription": sub } } })
+        made.set(made.get() + 1);
+        serde_json::json!({ "type": "checkout.session.completed", "data": { "object": { "mode": mode, "payment_status": "paid", "created": made.get(), "customer": customer, "client_reference_id": account, "subscription": sub } } })
     };
     let nobody = hex::encode([7u8; 16]);
     assert_eq!(send(checkout("cus_nobody", &nobody, "subscription", None), now(), secret), 200);
@@ -878,7 +881,7 @@ fn checkout() {
 
     // Paying through the link starts a new subscription under a new customer: the one
     // it replaces, which may still be retrying its renewal, is cancelled and untied.
-    let checkout = serde_json::json!({ "type": "checkout.session.completed", "data": { "object": { "mode": "subscription", "customer": "cus_2", "client_reference_id": hex::encode(bob.account.id), "subscription": "sub_new" } } });
+    let checkout = serde_json::json!({ "type": "checkout.session.completed", "data": { "object": { "mode": "subscription", "payment_status": "paid", "created": 200, "customer": "cus_2", "client_reference_id": hex::encode(bob.account.id), "subscription": "sub_new" } } });
     assert_eq!(send_stripe(&url, &checkout, now(), secret), 200);
     let call = stripe_calls.recv_timeout(std::time::Duration::from_secs(5)).unwrap();
     assert!(call.starts_with("delete /v1/subscriptions/sub_old http/1.1\r\n") && call.contains("\r\nauthorization: bearer rk_test\r\n"), "{call}");
@@ -887,8 +890,8 @@ fn checkout() {
     // Sent again, it cancels nothing more; nor does the replaced checkout's, sent again
     // late, or one without a subscription.
     let bob_id = hex::encode(bob.account.id);
-    let late = serde_json::json!({ "type": "checkout.session.completed", "data": { "object": { "mode": "subscription", "customer": "cus_1", "client_reference_id": bob_id, "subscription": "sub_old" } } });
-    let bare = serde_json::json!({ "type": "checkout.session.completed", "data": { "object": { "mode": "subscription", "customer": "cus_3", "client_reference_id": bob_id } } });
+    let late = serde_json::json!({ "type": "checkout.session.completed", "data": { "object": { "mode": "subscription", "payment_status": "paid", "created": 100, "customer": "cus_1", "client_reference_id": bob_id, "subscription": "sub_old" } } });
+    let bare = serde_json::json!({ "type": "checkout.session.completed", "data": { "object": { "mode": "subscription", "payment_status": "paid", "created": 210, "customer": "cus_3", "client_reference_id": bob_id } } });
     for ev in [&checkout, &late, &bare] {
         assert_eq!(send_stripe(&url, ev, now(), secret), 200);
     }
@@ -899,7 +902,7 @@ fn checkout() {
     // replaces its own old one, and the customer stays tied.
     let paid = serde_json::json!({ "type": "invoice.paid", "data": { "object": { "id": "in_2", "customer": "cus_2", "total": 500, "lines": { "data": [{ "price": { "id": "price_1" }, "amount": 500, "period": { "start": now(), "end": now() + 86400 } }] } } } });
     assert_eq!(send_stripe(&url, &paid, now(), secret), 200);
-    let newer = serde_json::json!({ "type": "checkout.session.completed", "data": { "object": { "mode": "subscription", "customer": "cus_2", "client_reference_id": bob_id, "subscription": "sub_newer" } } });
+    let newer = serde_json::json!({ "type": "checkout.session.completed", "data": { "object": { "mode": "subscription", "payment_status": "paid", "created": 300, "customer": "cus_2", "client_reference_id": bob_id, "subscription": "sub_newer" } } });
     assert_eq!(send_stripe(&url, &newer, now(), secret), 200);
     assert!(stripe_calls.recv_timeout(std::time::Duration::from_secs(5)).unwrap().starts_with("delete /v1/subscriptions/sub_new "));
     assert_eq!(count(&path, &format!("SELECT COUNT(*) FROM billing WHERE customer = 'cus_2' AND subscription = 'sub_newer' AND account_id = x'{bob_id}' AND until > 0")), 1);
@@ -908,11 +911,65 @@ fn checkout() {
     let (_, carol) = join(Http::new(&url), "carol", "carol pw", None, "t");
     let carol_id = hex::encode(carol.account.id);
     plaintext_server::open_db(path.to_str().unwrap()).unwrap().execute(&format!("INSERT INTO billing(customer, account_id, subscription) VALUES('cus_c', x'{carol_id}', 'sub_c')"), []).unwrap();
-    let stray = serde_json::json!({ "type": "checkout.session.completed", "data": { "object": { "mode": "subscription", "customer": "cus_2", "client_reference_id": carol_id, "subscription": "sub_x" } } });
+    let stray = serde_json::json!({ "type": "checkout.session.completed", "data": { "object": { "mode": "subscription", "payment_status": "paid", "created": 400, "customer": "cus_2", "client_reference_id": carol_id, "subscription": "sub_x" } } });
     assert_eq!(send_stripe(&url, &stray, now(), secret), 200);
     assert!(stripe_calls.recv_timeout(std::time::Duration::from_millis(300)).is_err());
     assert_eq!(count(&path, &format!("SELECT COUNT(*) FROM billing WHERE customer = 'cus_c' AND subscription = 'sub_c' AND account_id = x'{carol_id}'")), 1);
     assert_eq!(count(&path, &format!("SELECT COUNT(*) FROM billing WHERE customer = 'cus_2' AND subscription = 'sub_newer' AND account_id = x'{bob_id}'")), 1);
+    // An older checkout whose event first arrives now (Stripe retrying it) doesn't replace the
+    // newer one: its own subscription is cancelled, and its customer kept untied, so sending it
+    // again changes nothing. The same customer's older one is cancelled too, its row kept.
+    let older = |customer: &str, sub: &str, created: u64| serde_json::json!({ "type": "checkout.session.completed", "data": { "object": { "mode": "subscription", "payment_status": "paid", "created": created, "customer": customer, "client_reference_id": bob_id, "subscription": sub } } });
+    assert_eq!(send_stripe(&url, &older("cus_5", "sub_late", 250), now(), secret), 200);
+    assert!(stripe_calls.recv_timeout(std::time::Duration::from_secs(5)).unwrap().starts_with("delete /v1/subscriptions/sub_late "));
+    assert_eq!(count(&path, "SELECT COUNT(*) FROM billing WHERE customer = 'cus_5' AND subscription = 'sub_late' AND account_id IS NULL"), 1);
+    assert_eq!(send_stripe(&url, &older("cus_5", "sub_late", 250), now(), secret), 200);
+    assert_eq!(send_stripe(&url, &older("cus_2", "sub_older", 250), now(), secret), 200);
+    assert!(stripe_calls.recv_timeout(std::time::Duration::from_secs(5)).unwrap().starts_with("delete /v1/subscriptions/sub_older "));
+    assert!(stripe_calls.recv_timeout(std::time::Duration::from_millis(300)).is_err(), "nothing more");
+    assert_eq!(count(&path, &format!("SELECT COUNT(*) FROM billing WHERE customer = 'cus_2' AND subscription = 'sub_newer' AND account_id = x'{bob_id}' AND until > 0")), 1);
+    // The stale one's invoice, arriving later still, extends nothing.
+    let until = || count(&path, &format!("SELECT until FROM plans WHERE account_id = x'{bob_id}'"));
+    let before = until();
+    let invoice = |customer: &str| serde_json::json!({ "type": "invoice.paid", "data": { "object": { "id": "in_5", "customer": customer, "total": 500, "lines": { "data": [{ "price": { "id": "price_1" }, "amount": 500, "period": { "start": now(), "end": now() + 90 * 86400 } }] } } } });
+    assert_eq!(send_stripe(&url, &invoice("cus_5"), now(), secret), 200);
+    assert_eq!(until(), before);
+    // Same second: the larger subscription id is the later one, in either order.
+    assert_eq!(send_stripe(&url, &older("cus_6", "sub_newea", 300), now(), secret), 200);
+    assert!(stripe_calls.recv_timeout(std::time::Duration::from_secs(5)).unwrap().starts_with("delete /v1/subscriptions/sub_newea "));
+    assert_eq!(send_stripe(&url, &older("cus_8", "sub_newez", 300), now(), secret), 200);
+    assert!(stripe_calls.recv_timeout(std::time::Duration::from_secs(5)).unwrap().starts_with("delete /v1/subscriptions/sub_newer "));
+    assert_eq!(count(&path, &format!("SELECT COUNT(*) FROM billing WHERE customer = 'cus_8' AND subscription = 'sub_newez' AND account_id = x'{bob_id}'")), 1);
+    // A checkout paid with a method that takes days completes unpaid: nothing changes until it's
+    // paid. One paid through the link meanwhile is the later checkout, so the slow one, paid
+    // only then, is the one replaced, and its invoice extends nothing.
+    let mut slow = older("cus_7", "sub_sepa", 500);
+    slow["data"]["object"]["payment_status"] = "unpaid".into();
+    assert_eq!(send_stripe(&url, &slow, now(), secret), 200);
+    assert!(stripe_calls.recv_timeout(std::time::Duration::from_millis(300)).is_err(), "not yet");
+    assert_eq!(count(&path, "SELECT COUNT(*) FROM billing WHERE customer = 'cus_7'"), 0);
+    assert_eq!(send_stripe(&url, &older("cus_10", "sub_card", 600), now(), secret), 200);
+    assert!(stripe_calls.recv_timeout(std::time::Duration::from_secs(5)).unwrap().starts_with("delete /v1/subscriptions/sub_newez "));
+    slow["type"] = "checkout.session.async_payment_succeeded".into();
+    slow["data"]["object"]["payment_status"] = "paid".into();
+    assert_eq!(send_stripe(&url, &slow, now(), secret), 200);
+    assert!(stripe_calls.recv_timeout(std::time::Duration::from_secs(5)).unwrap().starts_with("delete /v1/subscriptions/sub_sepa "));
+    assert_eq!(count(&path, "SELECT COUNT(*) FROM billing WHERE customer = 'cus_7' AND subscription = 'sub_sepa' AND account_id IS NULL"), 1);
+    assert_eq!(count(&path, &format!("SELECT COUNT(*) FROM billing WHERE customer = 'cus_10' AND subscription = 'sub_card' AND account_id = x'{bob_id}'")), 1);
+    let before = until();
+    assert_eq!(send_stripe(&url, &invoice("cus_7"), now(), secret), 200);
+    assert_eq!(until(), before);
+    assert!(stripe_calls.recv_timeout(std::time::Duration::from_millis(300)).is_err());
+    // A slow payment with no later checkout replaces the earlier ones once it's paid.
+    let mut slower = older("cus_11", "sub_bank", 700);
+    slower["data"]["object"]["payment_status"] = "unpaid".into();
+    assert_eq!(send_stripe(&url, &slower, now(), secret), 200);
+    slower["type"] = "checkout.session.async_payment_succeeded".into();
+    slower["data"]["object"]["payment_status"] = "paid".into();
+    assert_eq!(send_stripe(&url, &slower, now(), secret), 200);
+    assert!(stripe_calls.recv_timeout(std::time::Duration::from_secs(5)).unwrap().starts_with("delete /v1/subscriptions/sub_card "));
+    assert_eq!(count(&path, &format!("SELECT COUNT(*) FROM billing WHERE customer = 'cus_11' AND subscription = 'sub_bank' AND account_id = x'{bob_id}'")), 1);
+    assert_eq!(count(&path, "SELECT COUNT(*) FROM billing WHERE customer = 'cus_10' AND account_id IS NULL"), 1);
 
     // An agent has no plan of its own, and a checkout naming it would tie nobody: even with a lapsed plan row, no link.
     let key = bob.create_agent("bob-bot").unwrap();

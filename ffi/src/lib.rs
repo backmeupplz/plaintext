@@ -2544,7 +2544,7 @@ impl PlaintextApp {
             info.problems = s.problems.iter().map(|p| p.text.clone()).collect();
             info.problem_vaults = s.problems.iter().map(|p| p.leave.map(|id| id.to_string())).collect();
             info.problem_unsent = s.problems.iter().map(|p| p.unsent.map(|id| id.to_string())).collect();
-            info.plan = s.plan.as_ref().map(|p| PlanInfo { name: p.name.clone(), until: p.until, lapsed: s.lapsed, checkout: s.checkout.clone() });
+            info.plan = s.plan.as_ref().map(|p| PlanInfo { name: p.name.clone(), until: p.until, lapsed: s.lapsed, checkout: s.checkout.clone().filter(|u| stripe_page(u)) });
         }
         let rows = s.vaults.iter().flat_map(|(vid, v)| {
             v.items().map(move |(id, item)| Row { account: a.id.clone(), vault: *vid, vault_name: v.meta.name.clone(), id: *id, item: item.clone() })
@@ -2635,6 +2635,15 @@ impl PlaintextApp {
             r => r,
         }
     }
+}
+
+/// Whether a checkout link is a Stripe Checkout or Payment Link page. Any server can send one,
+/// and the apps show it as "Subscribe at <host>", so only Stripe's own hosts get the button.
+/// The whole URL must be plain, so the apps' own URL parsers see the same host.
+// ponytail: Stripe's hosts only; a custom Payment Link domain goes in this list.
+fn stripe_page(url: &str) -> bool {
+    let host = url.strip_prefix("https://").and_then(|r| r.split(['/', '?', '#']).next());
+    matches!(host, Some("buy.stripe.com" | "checkout.stripe.com")) && !url.chars().any(|c| c == '\\' || c == '@' || c.is_whitespace() || c.is_control())
 }
 
 #[cfg(test)]

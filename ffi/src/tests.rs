@@ -1587,3 +1587,24 @@ fn fill_login_refuses_a_trashed_item() {
     app.trash_item(a.clone(), personal.clone(), id.clone()).unwrap();
     assert!(app.fill_login(a, personal, id, "https://example.com/".into()).is_err());
 }
+
+/// Only a Stripe page gets the Subscribe button, whatever the server sends.
+#[test]
+fn stripe_page() {
+    for ok in ["https://buy.stripe.com/x?client_reference_id=ab", "https://checkout.stripe.com/c/pay/cs_1", "https://buy.stripe.com"] {
+        assert!(super::stripe_page(ok), "{ok}");
+    }
+    for bad in [
+        "https://pay.example/x",
+        "http://buy.stripe.com/x",
+        "https://buy.stripe.com.evil.example/x",
+        "https://buy.stripe.com@evil.example/x",
+        "https://evil.example\\@buy.stripe.com/x",
+        "https://buy.stripe.com:8443/x",
+        "https://evil.example/buy.stripe.com",
+        "https://buy.stripe.com/x y",
+        "https://buy.stripe.com\\.evil.example/x",
+    ] {
+        assert!(!super::stripe_page(bad), "{bad}");
+    }
+}

@@ -174,6 +174,10 @@ pub fn open_db(path: &str) -> rusqlite::Result<Connection> {
     if !has_col(&c, "billing", "subscription")? {
         c.execute_batch("ALTER TABLE billing ADD COLUMN subscription TEXT;")?;
     }
+    // When the checkout that tied the customer was made (Stripe's `created`): only an older one's subscription is replaced.
+    if !has_col(&c, "billing", "created")? {
+        c.execute_batch("ALTER TABLE billing ADD COLUMN created INTEGER;")?;
+    }
     // Plans of accounts deleted before deletion dropped them (foreign keys aren't enforced).
     c.execute("DELETE FROM plans WHERE account_id NOT IN (SELECT id FROM accounts)", [])?;
     // Their Stripe customers too: untied, as `delete_account` does now.
@@ -1482,6 +1486,10 @@ fn cancel_subscriptions(cfg: &Config, customers: Vec<(String, Option<String>)>, 
             }
             Ok(mut r) => {
                 let body = r.body_mut().read_to_string().unwrap_or_default();
+                if stripe_gone(r.status().as_u16(), &body) {
+                    eprintln!("stripe: subscription {sub} of customer {customer} was cancelled already ({why}); if it's still live in Stripe, PLAINTEXT_STRIPE_API_KEY is for another Stripe account");
+                    continue;
+                }
                 let msg = serde_json::from_str::<serde_json::Value>(&body).ok().and_then(|v| v["error"]["message"].as_str().map(str::to_owned));
                 format!("Stripe answered {}: {}", r.status().as_u16(), msg.unwrap_or_default())
             }
@@ -1489,6 +1497,14 @@ fn cancel_subscriptions(cfg: &Config, customers: Vec<(String, Option<String>)>, 
         };
         eprintln!("stripe: couldn't cancel subscription {sub} of customer {customer}, though {why} ({err}): check in Stripe that it's cancelled");
     }
+}
+
+/// Whether Stripe's answer to cancelling a subscription says there's no live one by that id: it
+/// answers 404 `resource_missing` ("No such subscription") for one cancelled already (tried in test
+/// mode), as for an id it never had, but names the mode when the key's is the wrong one.
+fn stripe_gone(status: u16, body: &str) -> bool {
+    let e = serde_json::from_str::<serde_json::Value>(body).unwrap_or_default();
+    status == 404 && e["error"]["code"] == "resource_missing" && !e["error"]["message"].as_str().unwrap_or_default().contains(" mode")
 }
 
 async fn sessions(State(db): State<Db>, h: HeaderMap) -> R<Json<Vec<DeviceSession>>> {
@@ -1640,7 +1656,9 @@ async fn set_plan(State(db): State<Db>, h: HeaderMap, Path(name): Path<String>, 
 /// prices keeps that account's plan going until its period ends, plus
 /// `BILLING_GRACE`. Either may arrive first. A customer stays tied to the first
 /// account a checkout named until a later checkout with a subscription replaces
-/// it (whose old subscriptions are cancelled), and events only ever extend a plan: to end one
+/// it (whose old subscriptions are cancelled; "later" by when the checkout was
+/// made, not when its event arrives), and a checkout counts once paid (a slow
+/// payment method's on `async_payment_succeeded`). Events only ever extend a plan: to end one
 /// early, cancel it in Stripe and then set it here. What needs the operator
 /// (money that reaches no account) is logged.
 async fn stripe(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Config>, h: HeaderMap, body: Bytes) -> R<StatusCode> {
@@ -1654,13 +1672,32 @@ async fn stripe(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Conf
     let id = o["id"].as_str().unwrap_or("?");
     // Events this can't use still get 200, or Stripe would send them again.
     let kind = ev["type"].as_str().unwrap_or_default();
+    // A checkout made with a payment method that takes days (SEPA, say) completes unpaid, and
+    // counts only once paid (`async_payment_succeeded`, the same session).
+    let checkout = matches!(kind, "checkout.session.completed" | "checkout.session.async_payment_succeeded");
+    // A Stripe id from the event, for the log.
+    let sid = |v: &serde_json::Value| v.as_str().filter(|s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')).unwrap_or("?").to_owned();
     // Only subscriptions buy a plan: other products' checkouts aren't the operator's concern here.
-    if kind == "checkout.session.completed" && o["mode"] != "subscription" {
+    if checkout && o["mode"] != "subscription" {
+        return Ok(StatusCode::OK);
+    }
+    // A slow payment that failed: nothing counted it, but Stripe may still collect its subscription's
+    // first invoice later (a retry, the hosted invoice page), and that money would reach no account.
+    if kind == "checkout.session.async_payment_failed" && o["mode"] == "subscription" {
+        eprintln!("stripe: checkout {id} of customer {}: its payment failed, so it pays for no account; cancel subscription {} in Stripe unless it is paid after all, then refund it", sid(&o["customer"]), sid(&o["subscription"]));
+        return Ok(StatusCode::OK);
+    }
+    // Until then nothing changes, so the account is still offered the checkout link; one it pays
+    // through meanwhile is the later checkout, and this one's subscription is replaced once paid.
+    if checkout && !matches!(o["payment_status"].as_str(), Some("paid" | "no_payment_required")) {
+        let account = o["client_reference_id"].as_str().and_then(|s| hex::decode(s).ok()).map(hex::encode).unwrap_or_default();
+        let customer = sid(&o["customer"]);
+        eprintln!("stripe: checkout {id} of customer {customer} for account {account} waits for its payment: it counts once checkout.session.async_payment_succeeded comes (the Stripe endpoint must send it)");
         return Ok(StatusCode::OK);
     }
     let unused = |why: &str| -> R<StatusCode> {
-        if kind == "checkout.session.completed" {
-            eprintln!("stripe: checkout {id} paid for no account: {why}");
+        if checkout {
+            eprintln!("stripe: checkout {id} paid for no account ({why}): cancel subscription {} of customer {} in Stripe and refund it", sid(&o["subscription"]), sid(&o["customer"]));
         }
         Ok(StatusCode::OK)
     };
@@ -1670,72 +1707,108 @@ async fn stripe(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Conf
     // One transaction, so a failure part way leaves nothing untied whose cancellation a retry would miss.
     let db = conn.transaction().map_err(db_err)?;
     match kind {
-        "checkout.session.completed" => {
+        _ if checkout => {
             let Some(account) = o["client_reference_id"].as_str().and_then(|s| hex::decode(s).ok()) else { return unused("no client_reference_id") };
             // Its subscription, to cancel if the account is deleted: kept only for the account it's tied to.
             let sub = o["subscription"].as_str().filter(|s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_'));
-            // The account's subscriptions from before, which this one replaces: a lapsed plan's
-            // may still be retrying its renewal, and would charge a second time. A Payment Link
-            // makes a new customer each time, so they're found by account. Read before the upsert
-            // below replaces this customer's own.
+            // When the checkout was made: of an account's subscriptions, the latest checkout's
+            // survives, whatever order their events arrive in (Stripe retries a failed delivery
+            // for days). Two in the same second go by subscription id.
+            let created = o["created"].as_i64().unwrap_or(0);
             // A redelivered checkout whose subscription a later one already replaced (its
             // customer untied, the subscription kept) changes nothing.
-            // ponytail: one by the customer that made the later checkout too would still cancel
-            // the newer subscription; Payment Links make a new customer each time. And an older
-            // checkout whose event first arrives after a newer one's replaces the newer one:
-            // the order they arrive in decides which survives (each replaced one is logged).
             if let Some(sub) = sub
                 && db.query_row("SELECT 1 FROM billing WHERE customer = ? AND account_id IS NULL AND subscription = ?", [customer, sub], |_| Ok(())).optional().map_err(db_err)?.is_some()
             {
                 eprintln!("stripe: checkout {id} is for subscription {sub}, which a later checkout replaced or whose account was deleted: ignored");
                 return Ok(StatusCode::OK);
             }
-            let old: Vec<(String, Option<String>, u64)> = if sub.is_none() {
-                vec![]
-            } else {
-                db.prepare("SELECT customer, subscription, until FROM billing WHERE account_id = ?1 AND (customer != ?2 OR subscription != ?3)")
-                    .map_err(db_err)?
-                    .query_map(params![account, customer, sub], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
-                    .map_err(db_err)?
-                    .collect::<Result<_, _>>()
-                    .map_err(db_err)?
-            };
-            let bound: Option<Vec<u8>> = db
-                .query_row(
-                    "INSERT INTO billing(customer, account_id, subscription) SELECT ?1, id, ?3 FROM accounts WHERE id = ?2 AND kind = 'human'
-                     ON CONFLICT(customer) DO UPDATE SET account_id = COALESCE(account_id, excluded.account_id),
-                       subscription = CASE WHEN account_id IS NULL THEN excluded.subscription
-                         WHEN account_id = excluded.account_id THEN COALESCE(excluded.subscription, subscription) ELSE subscription END
-                     RETURNING account_id",
-                    params![customer, account, sub],
-                    |r| r.get(0),
+            let newer = |db: &rusqlite::Transaction| {
+                db.query_row(
+                    "SELECT 1 FROM billing WHERE account_id = ?1 AND subscription IS NOT NULL AND (customer != ?2 OR subscription != ?3) AND (COALESCE(created, 0), subscription) > (?4, ?3)",
+                    params![account, customer, sub, created],
+                    |_| Ok(()),
                 )
                 .optional()
-                .map_err(db_err)?;
-            match bound {
-                None => return unused("no such account"),
-                Some(b) if b != account => {
-                    eprintln!("stripe: checkout {id} paid for account {}, but customer {customer} already pays for account {}: sort it out by hand", hex::encode(&account), hex::encode(&b));
-                    return Ok(StatusCode::OK);
+                .map(|r| r.is_some())
+            };
+            // A later checkout already pays for the account: this one's subscription is the one
+            // replaced, and its customer is kept untied (unless it's the later one's too).
+            // ponytail: a same-customer redelivery of it cancels (and logs) it again; Payment
+            // Links make a new customer each time.
+            if let Some(sub) = sub
+                && newer(&db).map_err(db_err)?
+            {
+                let tied: Option<Option<Vec<u8>>> = db.query_row("SELECT account_id FROM billing WHERE customer = ?", [customer], |r| r.get(0)).optional().map_err(db_err)?;
+                match tied {
+                    Some(Some(b)) if b != account => {
+                        eprintln!("stripe: checkout {id} paid for account {}, but customer {customer} already pays for account {}: sort it out by hand", hex::encode(&account), hex::encode(&b));
+                        return Ok(StatusCode::OK);
+                    }
+                    Some(Some(_)) => {}
+                    _ => {
+                        db.execute(
+                            "INSERT INTO billing(customer, subscription, created) VALUES(?1, ?2, ?3) ON CONFLICT(customer) DO UPDATE SET subscription = excluded.subscription, created = excluded.created",
+                            params![customer, sub, created],
+                        )
+                        .map_err(db_err)?;
+                    }
                 }
-                Some(_) => {}
-            }
-            // Its other customers pay for nothing now: a renewal one of them still makes is logged.
-            if sub.is_some() {
-                db.execute("UPDATE billing SET account_id = NULL, until = 0 WHERE account_id = ?1 AND customer != ?2", params![account, customer]).map_err(db_err)?;
-                // Logged before the commit, so a crash before the cancel below still leaves a trace.
-                for (c, s, until) in old {
-                    // A customer's `until` is all its subscriptions': for this checkout's own, it
-                    // may be the new one that paid (its invoice often comes first).
-                    let refund = if c == customer {
-                        ": check in Stripe whether it had paid for time still to come, and refund the overlap"
-                    } else if until.saturating_sub(BILLING_GRACE) > now() {
-                        ", which had paid for time still to come: check whether to refund the overlap in Stripe"
-                    } else {
-                        ""
-                    };
-                    eprintln!("stripe: checkout {id} is replacing subscription {} of customer {c}{refund}", s.as_deref().unwrap_or("(unknown)"));
-                    replaced.push((c, s));
+                eprintln!("stripe: checkout {id} is older than the one that pays for account {} now, so its subscription {sub} of customer {customer} is replaced: check in Stripe whether it had paid for time still to come, and refund the overlap", hex::encode(&account));
+                replaced.push((customer.to_owned(), Some(sub.to_owned())));
+            } else {
+                // The account's subscriptions from before, which this one replaces: a lapsed plan's
+                // may still be retrying its renewal, and would charge a second time. A Payment Link
+                // makes a new customer each time, so they're found by account. Read before the upsert
+                // below replaces this customer's own.
+                let old: Vec<(String, Option<String>, u64)> = if sub.is_none() {
+                    vec![]
+                } else {
+                    db.prepare("SELECT customer, subscription, until FROM billing WHERE account_id = ?1 AND (customer != ?2 OR subscription != ?3)")
+                        .map_err(db_err)?
+                        .query_map(params![account, customer, sub], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+                        .map_err(db_err)?
+                        .collect::<Result<_, _>>()
+                        .map_err(db_err)?
+                };
+                let bound: Option<Vec<u8>> = db
+                    .query_row(
+                        "INSERT INTO billing(customer, account_id, subscription, created) SELECT ?1, id, ?3, ?4 FROM accounts WHERE id = ?2 AND kind = 'human'
+                         ON CONFLICT(customer) DO UPDATE SET account_id = COALESCE(account_id, excluded.account_id),
+                           subscription = CASE WHEN account_id IS NULL THEN excluded.subscription
+                             WHEN account_id = excluded.account_id THEN COALESCE(excluded.subscription, subscription) ELSE subscription END,
+                           created = CASE WHEN account_id IS NULL OR (account_id = excluded.account_id AND excluded.subscription IS NOT NULL) THEN excluded.created ELSE created END
+                         RETURNING account_id",
+                        params![customer, account, sub, created],
+                        |r| r.get(0),
+                    )
+                    .optional()
+                    .map_err(db_err)?;
+                match bound {
+                    None => return unused("no such account"),
+                    Some(b) if b != account => {
+                        eprintln!("stripe: checkout {id} paid for account {}, but customer {customer} already pays for account {}: sort it out by hand", hex::encode(&account), hex::encode(&b));
+                        return Ok(StatusCode::OK);
+                    }
+                    Some(_) => {}
+                }
+                // Its other customers pay for nothing now: a renewal one of them still makes is logged.
+                if sub.is_some() {
+                    db.execute("UPDATE billing SET account_id = NULL, until = 0 WHERE account_id = ?1 AND customer != ?2", params![account, customer]).map_err(db_err)?;
+                    // Logged before the commit, so a crash before the cancel below still leaves a trace.
+                    for (c, s, until) in old {
+                        // A customer's `until` is all its subscriptions': for this checkout's own, it
+                        // may be the new one that paid (its invoice often comes first).
+                        let refund = if c == customer {
+                            ": check in Stripe whether it had paid for time still to come, and refund the overlap"
+                        } else if until.saturating_sub(BILLING_GRACE) > now() {
+                            ", which had paid for time still to come: check whether to refund the overlap in Stripe"
+                        } else {
+                            ""
+                        };
+                        eprintln!("stripe: checkout {id} is replacing subscription {} of customer {c}{refund}", s.as_deref().unwrap_or("(unknown)"));
+                        replaced.push((c, s));
+                    }
                 }
             }
         }
@@ -2842,6 +2915,16 @@ mod tests {
         }
     }
 
+    #[test]
+    fn stripe_gone() {
+        let missing = r#"{"error":{"code":"resource_missing","message":"No such subscription: 'sub_1'","type":"invalid_request_error"}}"#;
+        assert!(super::stripe_gone(404, missing));
+        let mode = r#"{"error":{"code":"resource_missing","message":"No such subscription: 'sub_1'; a similar object exists in live mode, but a test mode key was used to make this request."}}"#;
+        for (status, body) in [(404, mode), (500, missing), (404, r#"{"error":{"code":"other"}}"#), (404, "<html>"), (403, r#"{"error":{"code":"approval_required"}}"#)] {
+            assert!(!super::stripe_gone(status, body), "{body}");
+        }
+    }
+
     /// Which lines of an `invoice.paid` extend a plan, and what's logged for the operator.
     #[test]
     fn invoice_pays() {
@@ -3001,6 +3084,7 @@ mod tests {
             assert_eq!(old, 2);
             assert_eq!(super::usage(&db, Some("alice")).unwrap(), rosters + 10, "the latest roster and manifest only");
             assert!(super::has_col(&db, "billing", "subscription").unwrap());
+            assert!(super::has_col(&db, "billing", "created").unwrap());
         }
         let _ = std::fs::remove_file(&path);
     }

@@ -170,7 +170,7 @@ CREATE TABLE IF NOT EXISTS plans(
 
 -- Stripe customers: the account each one paid for (from its checkout) and how
 -- far its paid invoices reach, whichever event arrives first. `open_db` adds
--- `subscription`: the one its checkout started.
+-- `subscription`: the one its checkout started, and `created`: when that checkout was made.
 CREATE TABLE IF NOT EXISTS billing(
   customer TEXT PRIMARY KEY,
   account_id BLOB REFERENCES accounts(id) ON DELETE CASCADE,
