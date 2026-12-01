@@ -28,7 +28,7 @@ enum AppGroup {
     }
 
     /// Open every account whose session the keychain keeps, after one Face ID /
-    /// Touch ID (or passcode) check, from this device's copies (no network: then
+    /// Touch ID / Apple Watch (or passcode) check, from this device's copies (no network: then
     /// `catchUp`). Returns what to tell the person when nothing opened.
     static func unlock(_ core: PlaintextApp, reason: String) async -> String? {
         let known = accounts

@@ -109,6 +109,9 @@ enum Keychain {
         q[kSecValueData as String] = data
         if protected {
             // Fail closed: never store a session without the presence check.
+            // `.userPresence` is the `.deviceOwnerAuthentication` policy itself, so whatever
+            // passes it on this device opens the item: biometrics, the password, and on a Mac
+            // an Apple Watch. (`[.userPresence, .or, .companion]` is rejected with errSecParam.)
             guard let ac = SecAccessControlCreateWithFlags(nil, kSecAttrAccessibleWhenUnlockedThisDeviceOnly, .userPresence, nil) else { return false }
             q[kSecAttrAccessControl as String] = ac
         } else {
@@ -139,16 +142,26 @@ enum Keychain {
 }
 
 enum Biometrics {
-    /// "Face ID", "Touch ID", "Optic ID", or nil when there's none.
+    /// "Face ID", "Touch ID", "Optic ID", "Apple Watch" (a Mac without Touch ID), or nil when there's none.
     static var name: String? {
         let c = LAContext()
-        guard c.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil) else { return nil }
+        guard c.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil) else { return watch ? "Apple Watch" : nil }
         switch c.biometryType {
         case .faceID: return "Face ID"
         case .touchID: return "Touch ID"
         case .opticID: return "Optic ID"
         default: return nil
         }
+    }
+
+    /// A paired Apple Watch can approve `.deviceOwnerAuthentication` on this Mac.
+    private static var watch: Bool {
+        #if os(macOS)
+        if #available(macOS 15, *) { return LAContext().canEvaluatePolicy(.deviceOwnerAuthenticationWithCompanion, error: nil) }
+        return LAContext().canEvaluatePolicy(.deviceOwnerAuthenticationWithWatch, error: nil)
+        #else
+        return false
+        #endif
     }
 
     /// What unlocks when `name` is nil.
@@ -167,6 +180,7 @@ enum Biometrics {
         switch name {
         case "Face ID": return "faceid"
         case "Optic ID": return "opticid"
+        case "Apple Watch": return "applewatch"
         default: return "touchid"
         }
     }

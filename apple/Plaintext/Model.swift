@@ -395,7 +395,7 @@ final class AppModel: ObservableObject {
         }
     }
 
-    /// One Face ID / Touch ID prompt opens every account that has a stored session.
+    /// One Face ID / Touch ID / Apple Watch prompt opens every account that has a stored session.
     func unlockWithBiometrics() async {
         guard locked, !unlocking, known.contains(where: Keychain.hasSession) else { return }
         unlocking = true

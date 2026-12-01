@@ -512,7 +512,7 @@ struct BiometricsStep: View {
             .accessibilityHidden(true)
         } actions: {
             if Biometrics.available {
-                Button("Turn on \(Biometrics.name ?? "unlocking with \(Biometrics.fallback)")") { done(true) }.buttonStyle(PrimaryButtonStyle())
+                Button(["Face ID", "Touch ID", "Optic ID"].contains(name) ? "Turn on \(name)" : "Turn on unlocking with \(name)") { done(true) }.buttonStyle(PrimaryButtonStyle())
             }
             Button("Not now") { done(false) }.buttonStyle(SecondaryButtonStyle())
         }

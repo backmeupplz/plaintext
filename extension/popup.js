@@ -19,7 +19,7 @@ const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })
 const tabId = Number(new URLSearchParams(location.search).get('tab')) || tab?.id
 const openSettings = () => chrome.runtime.openOptionsPage().then(() => close())
 /** In Safari the Plaintext app holds the accounts (safari.js): it signs in,
- *  syncs and keeps the settings, and Touch ID or the Mac password unlocks. */
+ *  syncs and keeps the settings, and Touch ID, an Apple Watch or the Mac password unlocks. */
 let native = false
 /** Safari: the unlock button's label, as the app's setting names it. */
 let nativeUnlock = 'Unlock'
@@ -109,7 +109,7 @@ function locked(accounts) {
   pw.focus()
 }
 
-/** Safari: the app's Touch ID (or Mac password) unlock opens every account it keeps a session for. */
+/** Safari: the app's Touch ID (or Apple Watch, or Mac password) unlock opens every account it keeps a session for. */
 function nativeLocked(accounts) {
   const err = el('p', { class: 'error', role: 'alert' })
   const go = el('button', { class: 'primary', type: 'button' }, icon('lock'), nativeUnlock)
