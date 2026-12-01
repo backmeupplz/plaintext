@@ -36,6 +36,8 @@ button.small { min-height: 28px; padding: 0 10px; font-size: 13px; }
 .value { overflow-wrap: anywhere; }
 .value.mono { font-family: var(--mono); }
 .notes { white-space: pre-wrap; overflow-wrap: anywhere; }
+/* A password or code selects whole, so a double-click doesn't copy only the part between two symbols. */
+.generated, .value.mono { -webkit-user-select: all; user-select: all; }
 .generated { font-size: 18px; padding: 16px 12px; margin-top: 12px; border-radius: 10px; background: var(--code); overflow-wrap: anywhere; min-height: 60px; }
 .meter { height: 4px; border-radius: 2px; background: var(--line); margin: 10px 0 4px; overflow: hidden; }
 .meter span { display: block; height: 100%; width: 0; background: var(--accent); }

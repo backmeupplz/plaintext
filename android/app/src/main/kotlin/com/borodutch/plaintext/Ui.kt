@@ -32,18 +32,21 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -138,10 +141,21 @@ fun Field(
     val secret = kind == Input.Password || kind == Input.Secret
     var show by remember { mutableStateOf(false) }
     val visible = revealed ?: show
+    // The field keeps its own selection, as BasicTextField(String) does: a changed value keeps it, clamped.
+    var state by remember { mutableStateOf(TextFieldValue(value)) }
+    val shown = state.copy(text = value)
+    SideEffect { if (shown.selection != state.selection || shown.composition != state.composition) state = shown }
+    var last by remember(value) { mutableStateOf(value) }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         OutlinedTextField(
-            value = value,
-            onValueChange = onChange,
+            value = shown,
+            onValueChange = {
+                state = if (kind == Input.Password && singleLine) wholeSelection(shown, it) else it
+                if (it.text != last) {
+                    last = it.text
+                    onChange(it.text)
+                }
+            },
             label = { Text(label) },
             placeholder = placeholder?.let { { Text(it, color = P.muted) } },
             singleLine = singleLine,
@@ -178,6 +192,15 @@ fun Field(
         if (note != null) Text(note, color = P.muted, style = MaterialTheme.typography.bodySmall)
     }
 }
+
+/**
+ * A password is copied whole: a double tap picks one "word" of it (a password with symbols has several, split at
+ * them), and its Copy then took only that part. A selection made from a caret selects all of it instead; dragging a
+ * handle afterwards can still narrow it.
+ */
+fun wholeSelection(old: TextFieldValue, new: TextFieldValue) =
+    if (new.selection.collapsed || !old.selection.collapsed || new.text != old.text) new
+    else new.copy(selection = TextRange(0, new.text.length))
 
 /** `alex@vault.example.com` */
 fun accountLabel(server: String, username: String) = "$username@${server.substringAfter("://")}"
