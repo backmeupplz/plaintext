@@ -32,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,6 +40,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.AndroidClipboard
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -141,13 +146,17 @@ fun Field(
     val secret = kind == Input.Password || kind == Input.Secret
     var show by remember { mutableStateOf(false) }
     val visible = revealed ?: show
+    val context = LocalContext.current
+    val base = LocalClipboard.current
+    // Compose's text fields need the platform's AndroidClipboard, so anything else is left alone.
+    val clipboard = remember(base, secret) { if (secret && base is AndroidClipboard) SensitiveClipboard(base, context.applicationContext) else base }
     // The field keeps its own selection, as BasicTextField(String) does: a changed value keeps it, clamped.
     var state by remember { mutableStateOf(TextFieldValue(value)) }
     val shown = state.copy(text = value)
     SideEffect { if (shown.selection != state.selection || shown.composition != state.composition) state = shown }
     var last by remember(value) { mutableStateOf(value) }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        OutlinedTextField(
+        CompositionLocalProvider(LocalClipboard provides clipboard) { OutlinedTextField(
             value = shown,
             onValueChange = {
                 state = if (kind == Input.Password && singleLine) wholeSelection(shown, it) else it
@@ -188,8 +197,18 @@ fun Field(
                 focusedLabelColor = P.accent, unfocusedLabelColor = P.muted,
             ),
             modifier = Modifier.fillMaxWidth(),
-        )
+        ) }
         if (note != null) Text(note, color = P.muted, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+/** A secret field's own Copy and Cut go through [Clipboard.copy], so they're marked sensitive and cleared like the Copy buttons. */
+private class SensitiveClipboard(private val base: AndroidClipboard, private val context: android.content.Context) : AndroidClipboard by base {
+    override suspend fun setClipEntry(clipEntry: ClipEntry?) {
+        val text = clipEntry?.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text
+        if (text == null) return base.setClipEntry(clipEntry)
+        val model = context.model
+        Clipboard.copy(context, text.toString(), sensitive = true, model.vault.clipboardSeconds, model.scope)
     }
 }
 
