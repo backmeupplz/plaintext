@@ -2064,7 +2064,7 @@ checksum = "b4596b6d070b27117e987119b4dac604f3c58cfb0b191112e24771b2faeac1a6"
 
 [[package]]
 name = "plaintext-cli"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -2085,7 +2085,7 @@ dependencies = [
 
 [[package]]
 name = "plaintext-client"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "axum",
  "base64 0.22.1",
@@ -2106,7 +2106,7 @@ dependencies = [
 
 [[package]]
 name = "plaintext-core"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "argon2",
  "base64 0.22.1",
@@ -2133,7 +2133,7 @@ dependencies = [
 
 [[package]]
 name = "plaintext-ffi"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "hex",
  "plaintext-client",
@@ -2148,7 +2148,7 @@ dependencies = [
 
 [[package]]
 name = "plaintext-server"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "axum",
  "base64 0.22.1",
@@ -2169,7 +2169,7 @@ dependencies = [
 
 [[package]]
 name = "plaintext-wasm"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "base64 0.22.1",
  "getrandom 0.3.4",
@@ -3190,7 +3190,7 @@ dependencies = [
 
 [[package]]
 name = "uniffi-bindgen-kotlin"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "uniffi",
 ]
