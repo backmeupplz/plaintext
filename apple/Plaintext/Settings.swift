@@ -99,13 +99,17 @@ struct SettingsView: View {
             } footer: {
                 Text("The page that opens shared links. If you host your own copy, put its address here; never host it on your vault server.")
             }
-            Section("About") {
+            Section {
                 LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
                 ForEach(servers, id: \.self) { s in
                     LabeledContent(servers.count > 1 ? "Server \(host(of: s))" : "Server version", value: serverVersions[s] ?? (checked.contains(s) ? "Not reachable" : "Checking…"))
                 }
                 Link("Source code", destination: URL(string: "https://github.com/backmeupplz/plaintext")!)
                 Link("getplaintext.org", destination: URL(string: "https://getplaintext.org")!)
+            } header: {
+                Text("About")
+            } footer: {
+                Text("Plaintext uses post-quantum cryptography: vault keys are sealed with ML-KEM-768 + X25519, signatures use ML-DSA-65 + Ed25519, and HTTPS offers X25519MLKEM768. Your vaults are encrypted on your devices, and Plaintext Cloud or your own server keeps them only as ciphertext, so nobody who breaks in can read them or crack your password offline. The server does see usernames, device names, IP addresses, who shares which vault, item counts, sizes and timing.")
             }
         }
         .formStyle(.grouped)

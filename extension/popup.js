@@ -75,7 +75,7 @@ function welcome() {
     el(
       'section',
       { class: 'center' },
-      el('p', {}, 'Your passwords, encrypted on your devices. Your server only ever sees ciphertext.'),
+      el('p', {}, 'Your passwords, encrypted on your devices with post-quantum cryptography. Even a breached server sees them only as ciphertext.'),
       el('p', { class: 'muted' }, 'Sign in with your server address, Secret Key and password to fill and save logins here.'),
       el('button', { class: 'primary', onclick: openSettings }, icon('plus'), 'Add your account'),
     ),

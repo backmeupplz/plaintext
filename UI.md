@@ -33,10 +33,10 @@ Plain, warm, specific. Full sentences in explanations; short labels on buttons (
 
 ### First run
 
-1. **Welcome**: wordmark, one sentence ("Your passwords, encrypted on your devices. Your server only ever sees ciphertext."), two buttons: *Create account* and *Sign in*.
+1. **Welcome**: wordmark, a two-sentence tagline ("Your passwords, encrypted on your devices with post-quantum cryptography. Even a breached server sees them only as ciphertext."), two buttons: *Create account* and *Sign in*.
 2. **Server**: two choices.
-   - **Plaintext Cloud**, which we host. It's a preset address, so there's nothing to type.
-   - **My own server**, a field for any address: a domain, an IP or a Tailscale name, with an optional port. The note under it says this is the Plaintext server they or their family run. `http://` is accepted only for localhost, private networks and `.local`/`.ts.net` names, with a one-line warning that anyone on the network can see which server they use.
+   - **Plaintext Cloud**, which we host. It's a preset address, so there's nothing to type. Its note says the vaults reach it already encrypted, so neither we nor anyone who breaks in can read them.
+   - **My own server**, a field for any address: a domain, an IP or a Tailscale name, with an optional port. The note under it says this is the Plaintext server they or their family run, and that the vaults reach it already encrypted too, so nobody who breaks in can read them. `http://` is accepted only for localhost, private networks and `.local`/`.ts.net` names, with a one-line warning that anyone on the network can see which server they use.
 
    Remember recent servers. Call `GET /v1/info` before moving on; it doubles as the reachability check.
 3. **Create account**: username, then password with a live strength meter and a *Suggest one* button (memorable words). What else it asks for depends on `/v1/info`:
@@ -117,7 +117,7 @@ A summary card (counts of weak, reused, breached, unsecured, missing 2FA) and a 
 
 ### Settings
 
-Accounts (each one's username and server), Account (username, fingerprint, its plan on a hosted server, change password, Emergency Kit again, devices/sessions with sign-out), Security (auto-lock time, biometrics, clipboard clear time, hide on screen share), Autofill (enable instructions per platform), Import / Export, Agents, Share links (the link page address, default `getplaintext.org/s/`, for self-hosters who host their own copy), About (server version, open source link). Admins also get People (invite, disable) on the server. On open servers everyone gets *Invite someone*.
+Accounts (each one's username and server), Account (username, fingerprint, its plan on a hosted server, change password, Emergency Kit again, devices/sessions with sign-out), Security (auto-lock time, biometrics, clipboard clear time, hide on screen share), Autofill (enable instructions per platform), Import / Export, Agents, Share links (the link page address, default `getplaintext.org/s/`, for self-hosters who host their own copy), About (server version, open source link, and a short note: Plaintext uses post-quantum cryptography, naming ML-KEM-768 + X25519 for sealing vault keys, ML-DSA-65 + Ed25519 for signatures and X25519MLKEM768 for HTTPS; Plaintext Cloud or your own server keeps the vaults only as ciphertext, so nobody who breaks in can read them or crack the password offline; and the server still sees usernames, device names, IP addresses, who shares which vault, item counts, sizes and timing). The extension's settings page ends with the same note, whose HTTPS sentence says recent Chrome and Firefox offer X25519MLKEM768. Admins also get People (invite, disable) on the server. On open servers everyone gets *Invite someone*.
 
 **Plan.** On a server with plans (Plaintext Cloud), an account that has one shows it under Account: "Trial, until Dec 29, 2026", or "Personal, ended Dec 29, 2026" with a line saying the account is read-only until the plan is renewed, while reading, exporting and deleting items for good still work. Sync names a lapsed plan on the problem banner too, and a change waiting on it doesn't also show the sync as failed. During a trial or after a plan has lapsed, the server hands the app a checkout link naming the account, shown as *Subscribe* with the payment page's host only when it's a Stripe page on Stripe's own host and only where the app store allows paying outside the app: on Apple's US storefront, and on Android when Google Play didn't install the app. Accounts without a plan show nothing about plans.
 

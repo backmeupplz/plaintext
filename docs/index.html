@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Plaintext: a self-hosted password manager your server can't read</title>
-<meta name="description" content="Plaintext is an open-source, self-hosted password manager. Everything is encrypted on your devices with your password and a Secret Key the server never sees, so a stolen or hostile server holds nothing but ciphertext.">
+<meta name="description" content="Plaintext is an open-source, self-hosted, post-quantum password manager. Everything is encrypted on your devices with your password and a Secret Key the server never sees, so a stolen or hostile server holds nothing but ciphertext.">
 <link rel="canonical" href="https://getplaintext.org/">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#fbfbf8" media="(prefers-color-scheme: light)">
@@ -17,7 +17,7 @@
 <meta property="og:locale" content="en_US">
 <meta property="og:url" content="https://getplaintext.org/">
 <meta property="og:title" content="Plaintext: a self-hosted password manager your server can't read">
-<meta property="og:description" content="Open-source and self-hosted. Your vault is encrypted on your devices with your password and a Secret Key the server never sees, so even a stolen server holds only ciphertext.">
+<meta property="og:description" content="Plaintext is open source, self-hosted and post-quantum. Your vault is encrypted on your devices with your password and a Secret Key the server never sees, so even a stolen server holds only ciphertext.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:secure_url" content="https://getplaintext.org/og.png">
 <meta property="og:image:type" content="image/png">
@@ -29,13 +29,13 @@
 <meta name="twitter:site" content="@backmeupplz">
 <meta name="twitter:creator" content="@backmeupplz">
 <meta name="twitter:title" content="Plaintext: a self-hosted password manager your server can't read">
-<meta name="twitter:description" content="Open-source and self-hosted. Your vault is encrypted on your devices with your password and a Secret Key the server never sees, so even a stolen server holds only ciphertext.">
+<meta name="twitter:description" content="Plaintext is open source, self-hosted and post-quantum. Your vault is encrypted on your devices with your password and a Secret Key the server never sees, so even a stolen server holds only ciphertext.">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <meta name="twitter:image:alt" content="Plaintext: go ahead, store your passwords in Plaintext. Your server only ever sees ciphertext.">
 
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Plaintext", "url": "https://getplaintext.org/",
- "description": "Open-source, self-hosted, end-to-end encrypted password manager with a Rust server.",
+ "description": "Open-source, self-hosted, end-to-end encrypted, post-quantum password manager with a Rust server.",
  "applicationCategory": "SecurityApplication", "codeRepository": "https://git.borodutch.com/backmeupplz/plaintext",
  "license": "https://opensource.org/licenses/MIT", "image": "https://getplaintext.org/og.png",
  "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
@@ -115,7 +115,7 @@ footer { border-top: 1px solid var(--line); padding: 34px 0 52px; color: var(--m
 <main>
 <div class="hero">
   <h1>Go ahead, store your passwords in <em>Plaintext</em>.</h1>
-  <p class="lead">Every security guide tells you never to store passwords in plain text, and this is the one exception. Plaintext is an open-source password manager that you host yourself. Your vault is encrypted on your phone and computer with your password and a Secret Key that never leaves them, so the server, and anyone who breaks into it, only ever holds ciphertext.</p>
+  <p class="lead">Every security guide tells you never to store passwords in plain text, and this is the one exception. Plaintext is an open-source password manager that you host yourself. Your vault is encrypted on your phone and computer with your password and a Secret Key that never leaves them, and its keys are sealed and signed with post-quantum cryptography, so the server, and anyone who breaks into it, only ever sees it as ciphertext.</p>
   <div class="ctas">
     <a class="btn primary" href="#cli">Install the command line</a>
     <a class="btn" href="https://git.borodutch.com/backmeupplz/plaintext/src/branch/main/DESIGN.md">Read the design</a>
@@ -132,6 +132,8 @@ footer { border-top: 1px solid var(--line); padding: 34px 0 52px; color: var(--m
     <div class="card"><h3>Nothing for the server to weaken</h3><p>The salt and the Argon2id settings are fixed by the app itself, so a malicious server has no way to talk your devices into weaker encryption. The server doesn't even store your email.</p></div>
     <div class="card"><h3>Each item sealed as a whole</h3><p>Every login is encrypted as one XChaCha20-Poly1305 blob that is bound to its own id, so fields and items can't be swapped around or quietly edited by the server.</p></div>
     <div class="card"><h3>Tampering gets noticed</h3><p>Each vault carries an encrypted index of every item. Your devices refuse a server that drops an item, adds one, or serves an older copy of a vault they have already seen.</p></div>
+    <div class="card"><h3>Post-quantum from the start</h3><p>Vault keys are sealed with ML-KEM-768 and X25519 together, every signature pairs ML-DSA-65 with Ed25519, and the apps' and command line's HTTPS offers the X25519MLKEM768 key exchange first, so what the server stores is protected against a future quantum computer too. The few exceptions, listed in <a href="https://git.borodutch.com/backmeupplz/plaintext/src/branch/main/DESIGN.md#known-limits">DESIGN.md</a>, are security keys, the passkeys you save for websites, fingerprints and the 128-bit Secret Key, which keeps about 64 bits of strength against a quantum attacker on top of your password.</p></div>
+    <div class="card"><h3>A breach finds only ciphertext</h3><p>Whether your account is on Plaintext Cloud, which we host, or on a server you run yourself, your vaults reach it already encrypted. Someone who steals its database, or the admin running it, can't read them or guess your password offline, though they can see usernames, device names, IP addresses, who shares which vault, item counts, sizes and timing.</p></div>
   </div>
 </section>
 

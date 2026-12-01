@@ -157,7 +157,7 @@ private fun Welcome(adding: Boolean, onClose: (() -> Unit)?, flow: Flow) {
         Spacer(Modifier.height(16.dp))
         Text(
             if (adding) "Add an account on any server: your family's, your work's, or Plaintext Cloud."
-            else "Your passwords, encrypted on your devices. Your server only ever sees ciphertext.",
+            else "Your passwords, encrypted on your devices with post-quantum cryptography. Even a breached server sees them only as ciphertext.",
             style = MaterialTheme.typography.titleMedium, color = P.muted, textAlign = TextAlign.Center,
             modifier = Modifier.widthIn(max = 420.dp),
         )
@@ -203,8 +203,8 @@ private fun ServerStep(flow: Flow) {
         onBack = { flow.back() },
         actions = { PrimaryButton("Continue", ::next, enabled = flow.useCloud || flow.custom.isNotBlank(), busy = busy) },
     ) {
-        Choice(flow.useCloud, "Plaintext Cloud", "We run the server for you, so there's nothing to set up.", Icons.Rounded.Cloud) { flow.useCloud = true }
-        Choice(!flow.useCloud, "My own server", "The Plaintext server you or your family run.", Icons.Rounded.Dns) { flow.useCloud = false }
+        Choice(flow.useCloud, "Plaintext Cloud", "We run the server, so there's nothing to set up. Your vaults reach it already encrypted, and neither we nor anyone who breaks in can read them.", Icons.Rounded.Cloud) { flow.useCloud = true }
+        Choice(!flow.useCloud, "My own server", "The Plaintext server you or your family run. Your vaults reach it already encrypted too, so nobody who breaks in can read them.", Icons.Rounded.Dns) { flow.useCloud = false }
         if (!flow.useCloud) {
             Field(
                 "Server address", flow.custom, { flow.custom = it }, kind = Input.Url, placeholder = "vault.example.com",

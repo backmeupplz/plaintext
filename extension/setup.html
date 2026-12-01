@@ -65,6 +65,11 @@
     <p class="muted">Plaintext also locks when you quit the browser. Copied passwords are cleared from the clipboard after 90 seconds.</p>
     <p class="muted" id="shortcut"></p>
   </section>
+
+  <section aria-labelledby="about-h">
+    <h2 id="about-h">About</h2>
+    <p class="muted">Plaintext uses post-quantum cryptography: vault keys are sealed with ML-KEM-768 + X25519, and signatures use ML-DSA-65 + Ed25519. Recent versions of Chrome and Firefox offer X25519MLKEM768 for HTTPS too. Your vaults are encrypted on your devices, and Plaintext Cloud or your own server keeps them only as ciphertext, so nobody who breaks in can read them or crack your password offline. The server does see usernames, device names, IP addresses, who shares which vault, item counts, sizes and timing.</p>
+  </section>
 </main>
 </body>
 </html>

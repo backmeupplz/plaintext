@@ -124,7 +124,7 @@ struct Welcome: View {
             Spacer()
             Image(systemName: "lock.shield").font(.system(size: 44, weight: .light)).foregroundStyle(Palette.accent).accessibilityHidden(true)
             Wordmark(size: 40)
-            Text(adding ? "Add an account on any server: your family's, your work's, or Plaintext Cloud." : "Your passwords, encrypted on your devices. Your server only ever sees ciphertext.")
+            Text(adding ? "Add an account on any server: your family's, your work's, or Plaintext Cloud." : "Your passwords, encrypted on your devices with post-quantum cryptography. Even a breached server sees them only as ciphertext.")
                 .font(.title3)
                 .multilineTextAlignment(.center)
                 .foregroundStyle(Palette.muted)
@@ -164,8 +164,8 @@ struct ServerStep: View {
 
     var body: some View {
         StepPage(title: "Where are your vaults?", subtitle: "Pick the server that keeps your encrypted vaults. You can add accounts on other servers later.") {
-            choice(cloud: true, title: "Plaintext Cloud", detail: "We run the server for you, so there's nothing to set up.", icon: "cloud")
-            choice(cloud: false, title: "My own server", detail: "The Plaintext server you or your family run.", icon: "server.rack")
+            choice(cloud: true, title: "Plaintext Cloud", detail: "We run the server, so there's nothing to set up. Your vaults reach it already encrypted, and neither we nor anyone who breaks in can read them.", icon: "cloud")
+            choice(cloud: false, title: "My own server", detail: "The Plaintext server you or your family run. Your vaults reach it already encrypted too, so nobody who breaks in can read them.", icon: "server.rack")
             if !flow.useCloud {
                 Field(label: "Server address", note: "A domain, an IP address or a Tailscale name, with a port if it needs one.") {
                     TextField("vault.example.com", text: $flow.custom)

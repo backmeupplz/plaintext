@@ -89,7 +89,7 @@ fn set_totp(item: &mut Item, t: &str) -> Res<()> {
 }
 
 #[derive(Parser)]
-#[command(name = "plaintext", version, about = "End-to-end encrypted password manager. Your server only ever sees ciphertext.")]
+#[command(name = "plaintext", version, about = "End-to-end encrypted, post-quantum password manager. Your server only ever sees ciphertext.")]
 struct Cli {
     /// Which account to use when you have several: username@server, a username, or a server
     #[arg(long, global = true, env = "PLAINTEXT_ACCOUNT")]

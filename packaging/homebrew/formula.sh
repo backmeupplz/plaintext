@@ -14,7 +14,7 @@ linux_intel=$(sha x86_64-unknown-linux-musl)
 
 cat <<RB
 class Plaintext < Formula
-  desc "End-to-end encrypted, self-hosted password manager: command line and MCP server"
+  desc "Post-quantum, end-to-end encrypted password manager: CLI and MCP server"
   homepage "https://getplaintext.org"
   version "$version"
   license "MIT"
