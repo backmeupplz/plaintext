@@ -99,27 +99,26 @@ private fun setupError(e: Throwable, typedAddress: Boolean = false) = when {
 
 /**
  * Welcome → Server → Create account → Emergency Kit → biometrics, or Welcome → Server → username → Secret Key
- * (scan or type) → password. Also *Add account* from Settings and the lock screen.
+ * (scan or type) → password. Also *Add account* from Settings, and with [signIn] the lock screen's sign-in, which
+ * starts at Server and leads to signing in, with creating an account as the secondary choice there.
  */
 @Composable
-fun Onboarding(adding: Boolean = false, onClose: (() -> Unit)? = null) {
-    val flow = remember { Flow() }
+fun Onboarding(adding: Boolean = false, signIn: Boolean = false, onClose: (() -> Unit)? = null) {
+    val flow = remember { Flow().apply { if (signIn) go(Step.Server) } }
     val step = flow.path.lastOrNull()
     val model = LocalContext.current.model
     // Gone before finishing (say, the app locked on the kit step): the added account keeps its session.
     DisposableEffect(Unit) { onDispose { model.abandonSetup() } }
+    // The lock screen's sign-in starts at Server: backing out of it closes.
+    val back = { if (flow.path.size > if (signIn) 1 else 0) flow.back() else onClose?.invoke() }
     // The kit and biometrics steps can't be backed out of: the account already exists.
     BackHandler(enabled = step != null || onClose != null) {
-        when {
-            step == Step.Kit || step == Step.Biometrics -> {}
-            step != null -> flow.back()
-            else -> onClose?.invoke()
-        }
+        if (step != Step.Kit && step != Step.Biometrics) back()
     }
     val done = { onClose?.invoke(); Unit }
     when (step) {
         null -> Welcome(adding, onClose, flow)
-        Step.Server -> ServerStep(flow)
+        Step.Server -> ServerStep(flow, signIn, onBack = { back() })
         Step.Create -> CreateStep(flow)
         Step.Kit -> KitStep(flow)
         Step.Biometrics -> BiometricsStep(flow, done)
@@ -128,7 +127,7 @@ fun Onboarding(adding: Boolean = false, onClose: (() -> Unit)? = null) {
         Step.Password -> PasswordStep(flow)
         Step.Scan -> Screen("Scan from another device", onBack = { flow.back() }, close = true) { m ->
             Column(m) {
-                Scanner("On your other device, open Settings → Add a device.") { code ->
+                Scanner("Scan the code on your Emergency Kit, or on a signed-in device under Settings → Add a device.") { code ->
                     val d = parseDeviceCode(code) ?: return@Scanner "That isn't a Plaintext sign-in code."
                     val address = runCatching { serverAddress(d.server) }.getOrElse { return@Scanner errorText(it) }
                     flow.server = address.url
@@ -170,7 +169,7 @@ private fun Welcome(adding: Boolean, onClose: (() -> Unit)?, flow: Flow) {
 }
 
 @Composable
-private fun ServerStep(flow: Flow) {
+private fun ServerStep(flow: Flow, signIn: Boolean, onBack: () -> Unit) {
     val model = LocalContext.current.model
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
@@ -184,8 +183,10 @@ private fun ServerStep(flow: Flow) {
     val recents = model.vault.recentServers.filter { it != cloud }
     val insecure = !flow.useCloud && runCatching { serverAddress(flow.custom).insecure }.getOrDefault(false)
 
-    fun next() {
+    // Continue and Return sign in on the lock screen's sign-in; its secondary button creates.
+    fun next(create: Boolean = !signIn && flow.create) {
         if (busy) return
+        flow.create = create
         error = null
         val address = runCatching { serverAddress(if (flow.useCloud) cloud else flow.custom) }.getOrElse { error = errorText(it); return }
         val a = ++attempt
@@ -207,14 +208,20 @@ private fun ServerStep(flow: Flow) {
         }
     }
 
+    val ready = flow.useCloud || flow.custom.isNotBlank()
     StepPage(
-        "Where are your vaults?", "Pick the server that keeps your encrypted vaults. You can add accounts on other servers later.",
-        onBack = { flow.back() },
+        if (signIn) "Sign in to your account" else "Where are your vaults?",
+        if (signIn) "Start with the server your account is on. Your Emergency Kit names it."
+        else "Pick the server that keeps your encrypted vaults. You can add accounts on other servers later.",
+        onBack = onBack,
         actions = {
-            PrimaryButton("Continue", ::next, enabled = flow.useCloud || flow.custom.isNotBlank(), busy = busy)
+            PrimaryButton("Continue", { next() }, enabled = ready, busy = busy)
+            if (signIn) TextButton(onClick = { next(create = true) }, enabled = ready && !busy, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                Text("Create a new account instead")
+            }
             if (busy && slow) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("Still connecting to $host…", color = P.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                TextButton(onClick = { attempt++; busy = false }) { Text("Cancel") }
+                TextButton(onClick = { attempt++; busy = false }) { Text("Stop waiting") }
             }
         },
     ) {
@@ -223,7 +230,7 @@ private fun ServerStep(flow: Flow) {
         if (!flow.useCloud) {
             Field(
                 "Server address", flow.custom, { flow.custom = it }, kind = Input.Url, placeholder = "vault.example.com",
-                note = "A domain, an IP address or a Tailscale name, with a port if it needs one.", onDone = ::next,
+                note = "A domain, an IP address or a Tailscale name, with a port if it needs one.", onDone = { next() },
             )
             if (insecure) Note("Without https, anyone on your network can see which server you use.")
             if (recents.isNotEmpty()) {
@@ -398,7 +405,7 @@ private fun BiometricsStep(flow: Flow, done: () -> Unit) {
 private fun UsernameStep(flow: Flow) {
     StepPage(
         "Sign in",
-        "On a device where you're already signed in, open Settings → Add a device and scan its code here. Or type your Secret Key from your Emergency Kit.",
+        "Scan the code on your Emergency Kit, or the one under Settings → Add a device on a device where you're already signed in. Or type your Secret Key from the kit.",
         onBack = { flow.back() },
         actions = {
             PrimaryButton("Scan from another device", { flow.go(Step.Scan) }, icon = Icons.Rounded.QrCodeScanner)

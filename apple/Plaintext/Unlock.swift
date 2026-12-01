@@ -22,6 +22,13 @@ struct UnlockView: View {
         VStack(spacing: 24) {
             Spacer()
             Wordmark(size: 36)
+            // Which account this opens; with several, the picker below names each.
+            if model.known.count == 1, let k = target {
+                Text("\(k.username) on \(k.host)")
+                    .font(.headline)
+                    .foregroundStyle(Palette.muted)
+                    .multilineTextAlignment(.center)
+            }
             if canBiometric {
                 Button {
                     Task { await model.unlockWithBiometrics() }
@@ -119,7 +126,7 @@ struct UnlockView: View {
         .onChange(of: model.addAborted) { _, _ in signingIn = false }
         .onChange(of: accountId) { _, _ in keyLost = false; error = nil }
         .sheet(isPresented: $signingIn, onDismiss: model.endOwnerCheck) {
-            Onboarding(adding: true) { signingIn = false }
+            Onboarding(adding: true, signIn: true) { signingIn = false }
                 #if os(macOS)
                 .frame(width: 520, height: 640)
                 #endif

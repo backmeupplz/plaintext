@@ -44,6 +44,7 @@ enum ShotDriver {
             flow.path = path
             await snap(name, size) { Onboarding(flow: flow) }
         }
+        await snap("sign-in", sheet) { Onboarding(adding: true, signIn: true) }
         for scope in [GenScope.account, .item] { UserDefaults.standard.removeObject(forKey: "gen.\(scope.rawValue)") }
         await snap("generator-words", sheet) { GeneratorSheet(scope: .account) { _ in } }
         await snap("generator-characters", sheet) { GeneratorSheet(scope: .item) { _ in } }

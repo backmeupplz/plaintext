@@ -60,6 +60,11 @@ const keyButton = (cls = '', key = '') =>
     icon('key-round'),
     'Use my security key',
   )
+/** "alex on vault.example.com and sam on home.ts.net": which accounts the lock screen opens. */
+const names = (accounts) => {
+  const all = accounts.map((a) => `${a.username} on ${hostOf(a.server)}`)
+  return all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all.at(-1)}` : all[0]
+}
 /** Why an account that was unlocked can't be used now, if it can't. */
 const whyLocked = (a) => (a.error ? `${a.username} on ${hostOf(a.server)}: ${explain(a.error)}` : null)
 
@@ -92,7 +97,7 @@ function locked(accounts) {
   const form = el(
     'form',
     { class: 'center', onsubmit: (e) => unlock(e, pw, go, err) },
-    el('p', {}, accounts.length > 1 ? `Unlock your ${accounts.length} accounts.` : `Unlock ${accounts[0].username} on ${hostOf(accounts[0].server)}.`),
+    el('p', {}, `Unlock ${names(accounts)}.`),
     ...accounts.map(whyLocked).filter(Boolean).map((t) => el('p', { class: 'muted small-text' }, t)),
     el('label', { for: 'pw' }, 'Password'),
     pw,
@@ -122,7 +127,7 @@ function nativeLocked(accounts) {
   }
   main.replaceChildren(
     header(),
-    el('div', { class: 'center' }, el('p', {}, 'Unlock Plaintext to fill from your vaults.'), ...accounts.map(whyLocked).filter(Boolean).map((t) => el('p', { class: 'muted small-text' }, t)), err, go),
+    el('div', { class: 'center' }, el('p', {}, `Unlock ${names(accounts)} to fill from your vaults.`), ...accounts.map(whyLocked).filter(Boolean).map((t) => el('p', { class: 'muted small-text' }, t)), err, go),
   )
   go.focus()
 }

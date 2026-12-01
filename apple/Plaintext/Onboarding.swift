@@ -2,22 +2,37 @@ import SwiftUI
 
 /// Welcome → Server → Create account → Emergency Kit → biometrics, or
 /// Welcome → Server → username → Secret Key (scan or type) → password.
-/// Also the *Add account* flow from Settings.
+/// Also the *Add account* flow from Settings, and with `signIn` the lock
+/// screen's sign-in, which starts at Server and leads to signing in, with
+/// creating an account as the secondary choice there.
 struct Onboarding: View {
     var adding = false
     var onDone: () -> Void = {}
     @EnvironmentObject var model: AppModel
     @StateObject private var flow: Flow
 
-    init(adding: Bool = false, flow: Flow? = nil, onDone: @escaping () -> Void = {}) {
+    init(adding: Bool = false, signIn: Bool = false, flow: Flow? = nil, onDone: @escaping () -> Void = {}) {
         self.adding = adding
         self.onDone = onDone
-        _flow = StateObject(wrappedValue: flow ?? Flow())
+        _flow = StateObject(wrappedValue: flow ?? Flow(signIn: signIn))
     }
 
     var body: some View {
         NavigationStack(path: $flow.path) {
-            Welcome(adding: adding)
+            Group {
+                if flow.signInRoot {
+                    ServerStep()
+                        .frame(maxWidth: 520)
+                        .frame(maxWidth: .infinity)
+                        .background(Palette.bg.ignoresSafeArea())
+                } else {
+                    Welcome(adding: adding)
+                }
+            }
+                .toolbar {
+                    // A sheet (Add account, the lock screen's sign-in): a way out on the Mac too.
+                    if adding { ToolbarItem(placement: .cancellationAction) { Button("Cancel", action: onDone) } }
+                }
                 .navigationDestination(for: Flow.Step.self) { step in
                     Group {
                         switch step {
@@ -52,6 +67,10 @@ final class Flow: ObservableObject {
 
     @Published var path: [Step] = []
     var mode = Mode.create
+    /// The lock screen's sign-in: Server is the root, not a pushed step.
+    let signInRoot: Bool
+
+    init(signIn: Bool = false) { signInRoot = signIn }
     var finish: () -> Void = {}
     /// The sheet went away (cancelled, or a lock took it) with a sign-in under way.
     var closed = false
@@ -157,19 +176,24 @@ struct Welcome: View {
 struct ServerStep: View {
     @EnvironmentObject var flow: Flow
     @State private var busy = false
-    /// The check has waited long enough to say so and offer Cancel.
+    /// The check has waited long enough to say so and offer to stop waiting.
     @State private var slow = false
     @State private var checking = ""
     @State private var error: String?
     @AppStorage(Prefs.recentServers) private var recentsRaw = ""
     private var recents: [String] { recentsRaw.split(separator: "\n").map(String.init).filter { $0 != cloudServer() } }
 
+    private var ready: Bool { flow.useCloud || !flow.custom.trimmingCharacters(in: .whitespaces).isEmpty }
+
     private var insecure: Bool {
         !flow.useCloud && ((try? serverAddress(address: flow.custom))?.insecure ?? false)
     }
 
     var body: some View {
-        StepPage(title: "Where are your vaults?", subtitle: "Pick the server that keeps your encrypted vaults. You can add accounts on other servers later.") {
+        StepPage(
+            title: flow.signInRoot ? "Sign in to your account" : "Where are your vaults?",
+            subtitle: flow.signInRoot ? "Start with the server your account is on. Your Emergency Kit names it." : "Pick the server that keeps your encrypted vaults. You can add accounts on other servers later."
+        ) {
             choice(cloud: true, title: "Plaintext Cloud", detail: "We run the server, so there's nothing to set up. Your vaults reach it already encrypted, and neither we nor anyone who breaks in can read them.", icon: "cloud")
             choice(cloud: false, title: "My own server", detail: "The Plaintext server you or your family run. Your vaults reach it already encrypted too, so nobody who breaks in can read them.", icon: "server.rack")
             if !flow.useCloud {
@@ -177,7 +201,7 @@ struct ServerStep: View {
                     TextField("vault.example.com", text: $flow.custom)
                         .plainInput()
                         .urlKeyboard()
-                        .onSubmit(next)
+                        .onSubmit { next() }
                 }
                 if insecure { Note(text: "Without https, anyone on your network can see which server you use.") }
                 if !recents.isEmpty {
@@ -195,14 +219,23 @@ struct ServerStep: View {
             }
             if let error { Note(text: error, icon: "exclamationmark.circle", color: Palette.danger) }
         } actions: {
-            Button(action: next) {
+            Button {
+                next()
+            } label: {
                 if busy { ProgressView().tint(Palette.accentFg) } else { Text("Continue") }
             }
             .buttonStyle(PrimaryButtonStyle(busy: busy))
-            .disabled(busy || (!flow.useCloud && flow.custom.trimmingCharacters(in: .whitespaces).isEmpty))
+            .disabled(busy || !ready)
+            if flow.signInRoot {
+                Button("Create a new account instead") { next(mode: .create) }
+                .font(.callout)
+                .buttonStyle(.plain)
+                .foregroundStyle(Palette.accent)
+                .disabled(busy || !ready)
+            }
             if busy && slow {
                 Text("Still connecting to \(checking)…").font(.footnote).foregroundStyle(Palette.muted)
-                Button("Cancel", action: cancel).buttonStyle(SecondaryButtonStyle())
+                Button("Stop waiting", action: cancel).buttonStyle(SecondaryButtonStyle())
             }
         }
         // A stalled server holds the check for over a minute: after a few seconds, say so.
@@ -239,9 +272,12 @@ struct ServerStep: View {
         .accessibilityAddTraits(flow.useCloud == cloud ? .isSelected : [])
     }
 
-    private func next() {
+    /// Continue and Return sign in on the lock screen's sign-in; its secondary
+    /// button creates.
+    private func next(mode: Flow.Mode? = nil) {
         // Return in the field doesn't go through the disabled button.
         guard !busy else { return }
+        flow.mode = mode ?? (flow.signInRoot ? .signIn : flow.mode)
         error = nil
         let typed = flow.useCloud ? cloudServer() : flow.custom
         let address: ServerAddress
@@ -260,7 +296,8 @@ struct ServerStep: View {
                 flow.server = address.url
                 flow.info = info
                 recentsRaw = ([address.url] + recents.filter { $0 != address.url }).prefix(5).joined(separator: "\n")
-                if flow.path.last == .server {
+                // Still on this step (the root, for the lock screen's sign-in).
+                if flow.path.last == .server || (flow.signInRoot && flow.path.isEmpty) {
                     flow.path.append(flow.mode == .create ? .create : .username)
                 }
             } catch {
@@ -505,7 +542,7 @@ struct UsernameStep: View {
     @State private var scanning = false
 
     var body: some View {
-        StepPage(title: "Sign in", subtitle: "On a device where you're already signed in, open Settings → Add a device and scan its code here. Or type your Secret Key from your Emergency Kit.") {
+        StepPage(title: "Sign in", subtitle: "Scan the code on your Emergency Kit, or the one under Settings → Add a device on a device where you're already signed in. Or type your Secret Key from the kit.") {
             Field(label: "Username") {
                 TextField("alex", text: $flow.username).plainInput().textContentType(.username)
             }
@@ -517,7 +554,7 @@ struct UsernameStep: View {
                 .disabled(!validUsername(username: flow.username.lowercased()))
         }
         .sheet(isPresented: $scanning) {
-            CodeScanner(title: "Scan from another device", prompt: "On your other device, open Settings → Add a device.") { code in
+            CodeScanner(title: "Scan from another device", prompt: "Scan the code on your Emergency Kit, or on a signed-in device under Settings → Add a device.") { code in
                 guard let d = parseDeviceCode(code: code) else { return "That isn't a Plaintext sign-in code." }
                 (flow.server, flow.username, flow.secretKey) = (d.server, d.username, d.secretKey)
                 scanning = false

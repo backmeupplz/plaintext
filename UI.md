@@ -58,9 +58,9 @@ Plain, warm, specific. Full sentences in explanations; short labels on buttons (
 
 ### Unlock
 
-Biometric prompt immediately on launch; a password field below it as the fallback. Auto-lock after a user-chosen idle time (default 10 minutes) and on device lock. The app switcher snapshot is blurred.
+Biometric prompt immediately on launch; a password field below it as the fallback. The screen names the account it opens ("alex on vault.example.com"), even when there's only one; with several, the account picker names each. Auto-lock after a user-chosen idle time (default 10 minutes) and on device lock. The app switcher snapshot is blurred.
 
-*Sign in with your Emergency Kit* on the unlock screen adds an account (or re-adds one whose Secret Key the device lost), so it first asks for Face ID / Touch ID or the device passcode: whoever opens one account reaches the app-wide settings. Without a device passcode it isn't offered. A lock closes that sheet.
+*Sign in with your Emergency Kit* on the unlock screen adds an account (or re-adds one whose Secret Key the device lost). It goes straight to signing in (server → username → scan the kit's code or type the Secret Key → password), with *Create a new account instead* as the secondary choice on the server step. It first asks for Face ID / Touch ID or the device passcode: whoever opens one account reaches the app-wide settings. Without a device passcode it isn't offered. A lock closes that sheet.
 
 ### Home (item list)
 

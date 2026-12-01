@@ -44,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -136,7 +137,7 @@ fun UnlockScreen() {
     // A lock ends what the owner's check allowed, and closes the sign-in.
     LaunchedEffect(model.ownerChecked) { if (!model.ownerChecked) signingIn = false }
     if (signingIn) {
-        Onboarding(adding = true, onClose = { signingIn = false; model.endOwnerCheck() })
+        Onboarding(adding = true, signIn = true, onClose = { signingIn = false; model.endOwnerCheck() })
         return
     }
 
@@ -146,6 +147,10 @@ fun UnlockScreen() {
     ) {
         Spacer(Modifier.weight(1f))
         Wordmark(36.sp)
+        // Which account this opens; with several, the picker below names each.
+        if (model.known.size == 1) target?.let {
+            Text("${it.username} on ${it.host}", color = P.muted, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+        }
         if (canBiometric) {
             TextButton(onClick = ::biometric, enabled = !model.unlocking) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
