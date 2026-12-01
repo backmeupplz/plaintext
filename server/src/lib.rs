@@ -692,7 +692,7 @@ fn insert_account(tx: &Transaction, req: &SignupRequest, kind: Kind, owner: Opti
 async fn info(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Config>) -> R<Json<ServerInfo>> {
     let db = lock(&db);
     let empty = db.query_row("SELECT COUNT(*) FROM accounts", [], |r| r.get::<_, i64>(0)).map_err(db_err)? == 0;
-    Ok(Json(ServerInfo { version: env!("CARGO_PKG_VERSION").into(), open: cfg.open_signup, setup: empty && cfg.setup_code.is_some() }))
+    Ok(Json(ServerInfo { version: env!("CARGO_PKG_VERSION").into(), open: cfg.open_signup, setup: empty && cfg.setup_code.is_some(), first: empty }))
 }
 
 async fn signup(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Config>, Json(req): Json<SignupRequest>) -> R<StatusCode> {

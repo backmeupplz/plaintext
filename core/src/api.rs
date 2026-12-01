@@ -559,6 +559,9 @@ pub struct ServerInfo {
     pub open: bool,
     /// No accounts yet and the first one needs the setup code.
     pub setup: bool,
+    /// No accounts yet: whoever signs up next becomes the admin, with no invite.
+    #[serde(default)]
+    pub first: bool,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]

@@ -106,7 +106,7 @@ enum Cmd {
         server: String,
         #[arg(long)]
         username: String,
-        /// Invite code from an admin (not needed for the first account)
+        /// Invite code from an admin; for the first account, give the server's setup code here instead (if it has one)
         #[arg(long)]
         invite: Option<String>,
     },

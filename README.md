@@ -8,19 +8,18 @@ Site: https://getplaintext.org. Status: the protocol, server, command line and M
 
 ```sh
 docker run -d --name plaintext -v plaintext:/data -p 127.0.0.1:8080:8080 \
-  -e PLAINTEXT_URL=https://vault.example.com \
-  -e PLAINTEXT_SETUP_CODE=a-long-random-string ghcr.io/backmeupplz/plaintext-server
+  -e PLAINTEXT_URL=https://vault.example.com ghcr.io/backmeupplz/plaintext-server
 ```
 
 The image (amd64 and arm64) holds only the static server binary, and `docker build -t plaintext .` builds an image from source instead. Each [release](https://github.com/backmeupplz/plaintext/releases/latest) also has `plaintext-server` binaries for Linux (static) and macOS, which read the same settings as the image.
 
-Put it behind HTTPS at any address you like (your own domain, a LAN address or a Tailscale name) and set `PLAINTEXT_URL` to that address. The port above only listens on the machine itself, so drop the `127.0.0.1:` if your proxy runs somewhere else. The first account to sign up becomes the admin; everyone after that needs an invite from an admin (`plaintext user invite`). Settings, all optional except `PLAINTEXT_URL` on anything but your own machine:
+Put it behind HTTPS at any address you like (your own domain, a LAN address or a Tailscale name) and set `PLAINTEXT_URL` to that address. The port above only listens on the machine itself, so drop the `127.0.0.1:` if your proxy runs somewhere else. The first account to sign up becomes the admin, with no code to type, so create yours as soon as the server is up; everyone after that needs an invite from an admin (`plaintext user invite`). Settings, all optional except `PLAINTEXT_URL` on anything but your own machine:
 
 | Variable | |
 |---|---|
-| `PLAINTEXT_SETUP_CODE` | On a server reachable from the internet, set it to a random string without dots so nobody can sign up before you, and pass it as `--invite` when you create the first account. |
 | `PLAINTEXT_URL` | The address clients use, such as `https://vault.example.com` (comma-separate several). Logins are signed for the server's address, and the server refuses logins signed for any other. Without it, only `localhost` can sign in. An `https://` address also makes every response send `Strict-Transport-Security`. |
 | `PLAINTEXT_SIGNUP=open` | Anyone can sign up without an invite, for running a hosted service. People are then found by exact username, nobody but admins can list everyone, and each address gets at most 10 signups and 30 failed logins an hour. Needs `PLAINTEXT_SETUP_CODE` too. |
+| `PLAINTEXT_SETUP_CODE` | Only for `PLAINTEXT_SIGNUP=open`, which refuses to start without it while it has no accounts: a random string without dots that the first account must give (`--invite` on the command line, *Setup code* in the apps), so you become the admin rather than the first stranger to find the server. |
 | `PLAINTEXT_TRUST_PROXY=1` | The server sits behind one reverse proxy that sets `X-Forwarded-For`, so rate limits count the address the proxy saw rather than the proxy's own, and the security-key approval page shows where a sign-in started from instead of the proxy's address. Leave it unset if clients can reach the server directly, or they could pick their own address. |
 | `PLAINTEXT_QUOTA_MB` | How much each account may store: items and attachments in the vaults it created (with each vault's current roster and manifest), and the share links and messages it and its agents sent. Writes past it are refused, while reading, deleting and removing people from vaults keep working; a deleted item's attachments are freed about a week later. Unset means unlimited. |
 | `PLAINTEXT_TRIAL_DAYS` | For a paid hosted service: every account after the first starts on a trial plan this many days long (at least 1). Once a plan lapses, the account is read-only until it's renewed, though reading, exporting and deleting items for good still work. The admin sets plans with `plaintext user plan` (`PUT /v1/users/{name}/plan`). Set `PLAINTEXT_QUOTA_MB` too, since it is what trial and paid plans may store. |

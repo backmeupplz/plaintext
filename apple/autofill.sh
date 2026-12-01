@@ -11,7 +11,7 @@ cd "$(dirname "$0")/.."
 sim=$1 out=$2
 tmp=$(mktemp -d)
 cargo build -q -p plaintext-server -p plaintext-cli
-PLAINTEXT_ADDR=127.0.0.1:7984 PLAINTEXT_DB="$tmp/db" PLAINTEXT_SETUP_CODE=setup target/debug/plaintext-server >"$tmp/server.log" 2>&1 &
+PLAINTEXT_ADDR=127.0.0.1:7984 PLAINTEXT_DB="$tmp/db" target/debug/plaintext-server >"$tmp/server.log" 2>&1 &
 server=$!
 # The page: a login form that says whether it got alice's password.
 cat >"$tmp/index.html" <<'HTML'
@@ -80,7 +80,7 @@ lassign [wait] pid spawnid os code
 exit $code
 EXP
 pt() { PT_PW=$pw PLAINTEXT_HOME="$tmp/alice" PLAINTEXT_KEYCHAIN=file expect "$tmp/pt.exp" target/debug/plaintext "$@"; }
-sk=$(pt signup --server $url --username alice --invite setup | grep -o 'A1-[A-Z0-9-]*' | sed -n 1p)
+sk=$(pt signup --server $url --username alice | grep -o 'A1-[A-Z0-9-]*' | sed -n 1p)
 pt add "Local site" --username alice@example.com --password --url http://localhost:7985 >/dev/null
 
 # Enrolled Face ID that matches whenever something asks.

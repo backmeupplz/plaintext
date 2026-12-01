@@ -253,7 +253,8 @@ private fun CreateStep(flow: Flow) {
     // The account may already exist once the server answers: stay until it does.
     BackHandler(enabled = busy) {}
     var reveal by remember { mutableStateOf(false) }
-    val needsInvite = flow.info?.open == false
+    val first = flow.info?.first == true
+    val needsInvite = flow.info?.open == false && !first
     val setup = flow.info?.setup == true
     val ready = validUsername(flow.username.lowercase()) && passwordStrength(flow.password).level >= 1u &&
         (!needsInvite || setup || flow.invite.isNotBlank()) && (!setup || flow.invite.isNotBlank())
@@ -261,7 +262,7 @@ private fun CreateStep(flow: Flow) {
     fun create() {
         error = null
         busy = true
-        val (server, username, password, invite) = listOf(flow.server, flow.username.lowercase().trim(), flow.password, flow.invite.trim())
+        val (server, username, password, invite) = listOf(flow.server, flow.username.lowercase().trim(), flow.password, if (first && !setup) "" else flow.invite.trim()) // a fresh server has no inviters
         scope.launch {
             try {
                 flow.signup = model.addAccount({ it.signup(server, username, password, invite.ifEmpty { null }) }) { Triple(it.account, it.secretKey, it.unlock) }
@@ -305,6 +306,7 @@ private fun CreateStep(flow: Flow) {
         } else if (needsInvite) {
             Field("Invite code", flow.invite, { flow.invite = it }, mono = true, placeholder = "Paste the invite code", note = "From the person who invited you. It also confirms who they are.")
         }
+        if (first) Note("Nobody has an account on this server yet, so yours becomes its admin.", P.muted)
         ErrorNote(error)
     }
 }

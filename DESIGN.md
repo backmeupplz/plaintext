@@ -81,7 +81,7 @@ An account can require a security key to sign in on a new device, on top of the 
 
 Every server is independent and can sit at any address: a family's own domain, an IP on the LAN, a Tailscale name, or a hosted service. Nothing in the protocol names a particular server. One person can hold accounts on several servers. Each account is its own (server, username, Secret Key), and apps hold one `Session` per account and show their vaults side by side. Vaults are shared only within a server. Moving items between accounts is a copy made by a client holding both accounts, which re-encrypts the items.
 
-`GET /v1/info` (no session) tells an app what to ask for before signup: `{version, open, setup}`. `open` means anyone may sign up; `setup` means the server has no accounts yet and the first one needs the setup code.
+`GET /v1/info` (no session) tells an app what to ask for before signup: `{version, open, setup, first}`. `open` means anyone may sign up; `first` means the server has no accounts yet, so the next signup needs no invite and becomes the admin; `setup` means that first one needs the setup code too. A self-hosted server needs no setup code: its first account simply becomes the admin.
 
 A hosted server runs with `PLAINTEXT_SIGNUP=open`, and must also set `PLAINTEXT_SETUP_CODE` while it has no accounts (it refuses to start otherwise), so the operator rather than the first stranger becomes the admin. On such a server:
 - anyone may sign up, and any person may create invites, which still verify both sides;
@@ -227,7 +227,7 @@ Agents are first-class accounts owned by a human, built for automation and AI to
 | `POST /v1/account/password` | signed by the current login key |
 | `DELETE /v1/account` | signed by the current login key (see "Deleting an account") |
 | `GET /v1/sessions`, `DELETE /v1/sessions/{id}` | |
-| `GET /v1/info` | public: version, open signup, setup code needed |
+| `GET /v1/info` | public: version, open signup, no accounts yet, setup code needed |
 | `GET /v1/users`, `GET /v1/users/{name}` | directory (limited on open servers, see "Servers and accounts"); exact lookup |
 | `POST /v1/users/{name}/disable`, `POST /v1/invites` | admin actions (owners may disable their agents; anyone invites on open servers) |
 | `PUT /v1/users/{name}/plan` | the admin sets or removes a person's plan (see "Plans") |

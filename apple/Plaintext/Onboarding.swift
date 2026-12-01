@@ -252,7 +252,8 @@ struct CreateStep: View {
     @State private var error: String?
     @State private var scanning = false
 
-    private var needsInvite: Bool { !(flow.info?.open ?? true) }
+    private var first: Bool { flow.info?.first ?? false }
+    private var needsInvite: Bool { !(flow.info?.open ?? true) && !first }
     private var setup: Bool { flow.info?.setup ?? false }
     private var ready: Bool {
         validUsername(username: flow.username) && passwordStrength(password: flow.password).level >= 1 && (!needsInvite || setup || !flow.invite.isEmpty) && (!setup || !flow.invite.isEmpty)
@@ -291,7 +292,7 @@ struct CreateStep: View {
                 Field(label: "Setup code", note: "The code the person who runs this server set, so nobody else can claim it first.") {
                     TextField("Setup code", text: $flow.invite).plainInput()
                 }
-            } else if needsInvite || flow.hasInvite {
+            } else if needsInvite || (flow.hasInvite && !first) {
                 Field(label: needsInvite ? "Invite code" : "Invite code (optional)", note: "From the person who invited you. It also confirms who they are.") {
                     HStack {
                         TextField("Paste the invite code", text: $flow.invite).plainInput().font(.body.monospaced())
@@ -301,12 +302,13 @@ struct CreateStep: View {
                             .accessibilityLabel("Scan an invite")
                     }
                 }
-            } else {
+            } else if !first {
                 Button { flow.hasInvite = true } label: { Label("I have an invite", systemImage: "envelope.open") }
                     .font(.subheadline.weight(.medium))
                     .buttonStyle(.plain)
                     .foregroundStyle(Palette.accent)
             }
+            if first { Note(text: "Nobody has an account on this server yet, so yours becomes its admin.", icon: "info.circle", color: Palette.muted) }
             if let error { Note(text: error, icon: "exclamationmark.circle", color: Palette.danger) }
         } actions: {
             Button(action: create) {
@@ -331,7 +333,8 @@ struct CreateStep: View {
         error = nil
         busy = true
         let (server, username, password) = (flow.server, flow.username.lowercased(), flow.password)
-        let invite = flow.invite.trimmingCharacters(in: .whitespaces)
+        // A fresh server has no inviters: drop a code typed for another server.
+        let invite = first && !setup ? "" : flow.invite.trimmingCharacters(in: .whitespaces)
         let gen = model.lockGen
         // A lock since the owner's check (the lock screen's sheet) or since unlocking.
         guard model.mayAdd(since: gen) else {

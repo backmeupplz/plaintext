@@ -41,7 +41,8 @@ Plain, warm, specific. Full sentences in explanations; short labels on buttons (
    Remember recent servers. Call `GET /v1/info` before moving on; it doubles as the reachability check.
 3. **Create account**: username, then password with a live strength meter and a *Suggest one* button (memorable words). What else it asks for depends on `/v1/info`:
    - `setup`: a *Setup code* field, with a sentence saying it's the code the person who runs the server set.
-   - Not `open`: an invite-code field, or the code arrives pre-filled from an invite link/QR.
+   - `first`: no invite field, and a sentence saying nobody has an account there yet, so theirs becomes the server's admin.
+   - Not `open` (and not `first`): an invite-code field, or the code arrives pre-filled from an invite link/QR.
    - `open`: an optional invite code, offered only when the user arrived from an invite link.
 4. **Emergency Kit**: the Secret Key in large monospace, server address and username, an explanation in two sentences of why it matters and that nobody can recover it. Actions: *Save as PDF*, *Print*, *I've saved it*. The PDF has a blank line to write the password on. Don't let them continue without one of those taps.
 5. **Unlock with Face ID / Touch ID / fingerprint**: offer it right away, with a one-line explanation.

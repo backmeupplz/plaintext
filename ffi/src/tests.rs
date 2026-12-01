@@ -159,10 +159,26 @@ fn server_addresses() {
     }
 }
 
+/// A self-hosted server with no setup code: the first account needs no code or
+/// invite and is the admin; everyone after it needs an invite.
+#[test]
+fn first_account_on_a_fresh_server() {
+    let url = server_with(plaintext_server::Config::default());
+    let info = server_info(url.clone()).unwrap();
+    assert!(info.first && !info.setup && !info.open);
+    let (alice, dir) = app();
+    let r = alice.signup(url.clone(), "alice".into(), "alice pw".into(), None).unwrap();
+    assert!(r.account.admin && r.warning.is_none());
+    assert!(!server_info(url.clone()).unwrap().first);
+    let (bob, bdir) = app();
+    assert!(bob.signup(url, "bob".into(), "bob pw".into(), None).is_err(), "the second account needs an invite");
+    let _ = (std::fs::remove_dir_all(dir), std::fs::remove_dir_all(bdir));
+}
+
 #[test]
 fn app_end_to_end() {
     let url = server();
-    assert_eq!(server_info(format!("{url}/")).unwrap(), ServerInfo { version: server_info(url.clone()).unwrap().version, open: false, setup: true });
+    assert_eq!(server_info(format!("{url}/")).unwrap(), ServerInfo { version: server_info(url.clone()).unwrap().version, open: false, setup: true, first: true });
     assert!(matches!(server_info("http://127.0.0.1:9".into()), Err(PlaintextError::Network { .. })));
 
     // Signup with the setup code; the account and its default vault are ready.

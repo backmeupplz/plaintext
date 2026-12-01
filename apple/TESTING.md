@@ -21,7 +21,7 @@ It needs rustup, Xcode and the App Store Connect API key in `~/.appstoreconnect/
 
 Use `https://vault.getplaintext.org`. The first account on it needs the setup code, which is in Vaultwarden under "Plaintext: vault.getplaintext.org setup code". After the first account exists, everyone else joins with an invite from someone who already has an account.
 
-To test against a local server instead, run `PLAINTEXT_ADDR=127.0.0.1:7982 PLAINTEXT_URL=http://127.0.0.1:7982 PLAINTEXT_DB=/tmp/pt.db PLAINTEXT_SETUP_CODE=setup cargo run -p plaintext-server`. The Mac reaches it at `http://127.0.0.1:7982`. A phone needs the Mac's LAN address in `PLAINTEXT_ADDR` and `PLAINTEXT_URL` instead.
+To test against a local server instead, run `PLAINTEXT_ADDR=127.0.0.1:7982 PLAINTEXT_URL=http://127.0.0.1:7982 PLAINTEXT_DB=/tmp/pt.db cargo run -p plaintext-server`; its first account needs no code and becomes the admin. The Mac reaches it at `http://127.0.0.1:7982`. A phone needs the Mac's LAN address in `PLAINTEXT_ADDR` and `PLAINTEXT_URL` instead.
 
 ## What to check
 

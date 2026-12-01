@@ -206,6 +206,8 @@ pub struct ServerInfo {
     pub open: bool,
     /// The server has no accounts yet: the first one needs the setup code.
     pub setup: bool,
+    /// The server has no accounts yet: the next signup needs no invite and becomes the admin.
+    pub first: bool,
 }
 
 /// One signed-in account. `id` names it in every call that acts as someone.
@@ -1028,7 +1030,7 @@ fn local_host(name: &str) -> bool {
 #[uniffi::export]
 pub fn server_info(server: String) -> Res<ServerInfo> {
     match plaintext_client::server_info(&Http::new(&normalize_server(&server)?)) {
-        Ok(i) => Ok(ServerInfo { version: i.version, open: i.open, setup: i.setup }),
+        Ok(i) => Ok(ServerInfo { version: i.version, open: i.open, setup: i.setup, first: i.first }),
         Err(ClientError::Network(message)) => Err(PlaintextError::Network { message }),
         Err(_) => Err(PlaintextError::NotFound { message: "a Plaintext server at that address".into() }),
     }

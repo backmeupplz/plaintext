@@ -22,10 +22,10 @@ The debug build installs next to it as `com.borodutch.plaintext.debug`. Debug bu
 ## A local server
 
 ```sh
-PLAINTEXT_URL=http://10.0.2.2:7982,http://127.0.0.1:7982 PLAINTEXT_ADDR=127.0.0.1:7982 PLAINTEXT_DB=/tmp/pt.db PLAINTEXT_SETUP_CODE=setup cargo run -p plaintext-server
+PLAINTEXT_URL=http://10.0.2.2:7982,http://127.0.0.1:7982 PLAINTEXT_ADDR=127.0.0.1:7982 PLAINTEXT_DB=/tmp/pt.db cargo run -p plaintext-server
 ```
 
-The emulator reaches it at `http://10.0.2.2:7982`, and the CLI on the Mac at `http://127.0.0.1:7982`. Sign-in works only at the addresses `PLAINTEXT_URL` lists. The app allows plain http only for local and private addresses, and it says so on screen. Create the first account with the setup code. Use the CLI (`PLAINTEXT_HOME=/tmp/bob PLAINTEXT_KEYCHAIN=file plaintext signup …`) for the people you share with.
+The emulator reaches it at `http://10.0.2.2:7982`, and the CLI on the Mac at `http://127.0.0.1:7982`. Sign-in works only at the addresses `PLAINTEXT_URL` lists. The app allows plain http only for local and private addresses, and it says so on screen. The first account needs no code and becomes the admin. Use the CLI (`PLAINTEXT_HOME=/tmp/bob PLAINTEXT_KEYCHAIN=file plaintext signup …`) for the people you share with.
 
 ## What to check
 

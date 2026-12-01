@@ -45,6 +45,9 @@ async fn main() {
         eprintln!("PLAINTEXT_SIGNUP=open needs PLAINTEXT_SETUP_CODE too while the server has no accounts, or whoever signs up first becomes the admin");
         std::process::exit(1);
     }
+    if empty && cfg.setup_code.is_none() {
+        println!("No accounts yet: whoever signs up first becomes this server's admin, so create yours now");
+    }
     if cfg.hosts.is_empty() {
         eprintln!("warning: PLAINTEXT_URL is not set, so only this machine (localhost) can sign in; set it to the address clients use");
     }
