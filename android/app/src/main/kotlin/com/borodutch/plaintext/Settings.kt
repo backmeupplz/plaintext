@@ -29,11 +29,14 @@ import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Upload
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -333,6 +336,7 @@ private fun ChangePasswordDialog(known: KnownAccount, onDismiss: () -> Unit) {
     val model = LocalContext.current.model
     var old by remember { mutableStateOf("") }
     var new by remember { mutableStateOf("") }
+    var reveal by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     AlertDialog(
@@ -340,10 +344,15 @@ private fun ChangePasswordDialog(known: KnownAccount, onDismiss: () -> Unit) {
         onDismissRequest = { if (!busy) onDismiss() },
         title = { Text("Change password") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Field("Current password", old, { old = it }, kind = Input.Password)
-                Field("New password", new, { new = it }, kind = Input.Password)
+                Field("New password", new, { new = it }, kind = Input.Password, revealed = reveal, trailing = {
+                    IconButton(onClick = { reveal = !reveal }) {
+                        Icon(if (reveal) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility, if (reveal) "Hide password" else "Show password", tint = P.muted)
+                    }
+                })
                 StrengthMeter(new)
+                GenerateOne(GenScope.Account) { new = it; reveal = true }
                 Text("Your other devices sign in again with the new password. Your Secret Key stays the same.", color = P.muted, style = MaterialTheme.typography.bodySmall)
                 ErrorNote(error)
             }

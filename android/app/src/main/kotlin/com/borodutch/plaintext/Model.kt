@@ -29,14 +29,12 @@ import uniffi.plaintext_ffi.LeaveCheck
 import uniffi.plaintext_ffi.LoginResult
 import uniffi.plaintext_ffi.PlaintextApp
 import uniffi.plaintext_ffi.PlaintextException
-import uniffi.plaintext_ffi.Recipe
 import uniffi.plaintext_ffi.Role
 import uniffi.plaintext_ffi.UnlockData
 import uniffi.plaintext_ffi.UnsentChanges
 import uniffi.plaintext_ffi.VaultInfo
 import uniffi.plaintext_ffi.WatchItem
 import uniffi.plaintext_ffi.breachCount
-import uniffi.plaintext_ffi.generatePassword
 import uniffi.plaintext_ffi.itemTemplate
 import uniffi.plaintext_ffi.sessionId
 import uniffi.plaintext_ffi.totpCode
@@ -755,7 +753,7 @@ class Model(val context: Context) {
     fun newItem(kind: String) {
         val (a, v) = newItemTarget() ?: run { banner = "There's no vault you can add items to yet."; return }
         val data = itemTemplate(kind)
-        if (kind == "login" || kind == "password") data.password = generatePassword(Recipe.Random(20u, true, true))
+        if (kind == "login" || kind == "password") data.password = generateFor(context, GenScope.Item, prefill = true)
         push(Route.Edit(a, v, null, data))
     }
 

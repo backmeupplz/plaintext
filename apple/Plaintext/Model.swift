@@ -808,7 +808,7 @@ final class AppModel: ObservableObject {
         }
         var data = itemTemplate(kind: kind)
         if kind == "login" || kind == "password" {
-            data.password = generatePassword(recipe: .random(length: 20, digits: true, symbols: true))
+            data.password = generateFor(.item, prefill: true)
         }
         editor = EditorRequest(account: a, vault: v, item: nil, data: data)
     }

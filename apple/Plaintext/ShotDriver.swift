@@ -44,6 +44,9 @@ enum ShotDriver {
             flow.path = path
             await snap(name, size) { Onboarding(flow: flow) }
         }
+        for scope in [GenScope.account, .item] { UserDefaults.standard.removeObject(forKey: "gen.\(scope.rawValue)") }
+        await snap("generator-words", sheet) { GeneratorSheet(scope: .account) { _ in } }
+        await snap("generator-characters", sheet) { GeneratorSheet(scope: .item) { _ in } }
         if let c = flow.signup { model.core.signOut(account: c.account.id, server: server, stored: nil, replaced: []) }
 
         // bob, signed in, with what alice shared.
@@ -78,6 +81,7 @@ enum ShotDriver {
         await snap("settings", sheet) { NavigationStack { SettingsView() } }
         if let k = model.known.first {
             await snap("account", sheet) { NavigationStack { AccountSettings(known: k) } }
+            await snap("change-password", sheet) { ChangePassword(known: k) }
         }
         model.lock()
         await snap("unlock", size) { UnlockView() }

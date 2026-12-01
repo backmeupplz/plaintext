@@ -39,7 +39,7 @@ Plain, warm, specific. Full sentences in explanations; short labels on buttons (
    - **My own server**, a field for any address: a domain, an IP or a Tailscale name, with an optional port. The note under it says this is the Plaintext server they or their family run, and that the vaults reach it already encrypted too, so nobody who breaks in can read them. `http://` is accepted only for localhost, private networks and `.local`/`.ts.net` names, with a one-line warning that anyone on the network can see which server they use.
 
    Remember recent servers. Call `GET /v1/info` before moving on; it doubles as the reachability check.
-3. **Create account**: username, then password with a live strength meter and a *Suggest one* button (memorable words). What else it asks for depends on `/v1/info`:
+3. **Create account**: username, then password with a live strength meter and a *Generate one* button that opens the generator (memorable words the first time). What else it asks for depends on `/v1/info`:
    - `setup`: a *Setup code* field, with a sentence saying it's the code the person who runs the server set.
    - `first`: no invite field, and a sentence saying nobody has an account there yet, so theirs becomes the server's admin.
    - Not `open` (and not `first`): an invite-code field, or the code arrives pre-filled from an invite link/QR.
@@ -92,7 +92,8 @@ Biometric prompt immediately on launch; a password field below it as the fallbac
 
 - New item starts with a kind picker (grid of icons: Login, Password, Secure Note, Card, Identity, Document, SSH Key, API Credential, Bank Account, Database, Server, Wi-Fi, Passport, Driver License, Membership, Crypto Wallet, more…). Login is preselected; typing a title right away creates a login.
 - Each kind has sensible built-in fields (see PARITY.md for 1Password's lists); *Add field* offers the typed fields; sections can be added and reordered.
-- The password field has the generator inline: a refresh button and a disclosure with length / words / PIN, symbols and digits toggles, and the strength meter. Generated passwords are on by default for new logins.
+- The password field has a refresh button (a new password from the last generator settings), the strength meter and *Generate one*, which opens the generator. Generated passwords are on by default for new logins.
+- **The generator** (signup, change password, item editor) is a sheet with a live preview and its strength, *Another one*, *Copy* and *Use*. It makes random characters (length 8–64, digits and symbols toggles), memorable words (3–10 words, separator, capitalize, add a number) or a PIN (4–12 digits). It remembers the last settings, separately for account passwords (which start on words) and item passwords (which start on random characters; new logins use them too, though never as a PIN). For an account password it offers no PIN, and *Use* stays off, with a note, while the result is weaker than signup and change password accept. The preview isn't selectable, so copies go through the app's clipboard handling.
 - One-time code: paste an `otpauth://` link, type a secret, or scan a QR code (camera on phones, screen region on Mac).
 - Save is always visible; unsaved changes prompt on dismiss.
 

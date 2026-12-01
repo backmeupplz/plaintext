@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Add or edit an item: kind picker for new ones, built-in fields, sections,
-/// the inline generator. Save is always visible; unsaved changes prompt.
+/// the generator. Save is always visible; unsaved changes prompt.
 struct ItemEditor: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.dismiss) private var dismiss
@@ -153,7 +153,7 @@ struct ItemEditor: View {
         d = itemTemplate(kind: kind)
         d.title = title
         if kind == "login" || kind == "password" {
-            d.password = generatePassword(recipe: .random(length: 20, digits: true, symbols: true))
+            d.password = generateFor(.item, prefill: true)
         }
         original = d
         withAnimation { pickingKind = false }
@@ -212,16 +212,11 @@ struct KindPicker: View {
     }
 }
 
-/// The password field with the generator inline.
+/// The password field: refresh makes a new one from the last generator
+/// settings, "Generate one" opens the generator.
 struct PasswordEditor: View {
     @Binding var password: String
     @Binding var reveal: Bool
-    @State private var showOptions = false
-    @AppStorage("gen.mode") private var mode = 0
-    @AppStorage("gen.length") private var length = 20.0
-    @AppStorage("gen.words") private var words = 4.0
-    @AppStorage("gen.digits") private var digits = true
-    @AppStorage("gen.symbols") private var symbols = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -233,46 +228,19 @@ struct PasswordEditor: View {
                 .font(.body.monospaced())
                 Button { reveal.toggle() } label: { Image(systemName: reveal ? "eye.slash" : "eye") }
                     .accessibilityLabel(reveal ? "Hide password" : "Show password")
-                Button(action: generate) { Image(systemName: "arrow.clockwise") }
+                Button {
+                    password = generateFor(.item)
+                    reveal = true
+                } label: { Image(systemName: "arrow.clockwise") }
                     .accessibilityLabel("Generate a new password")
-                Button { withAnimation { showOptions.toggle() } } label: { Image(systemName: "slider.horizontal.3") }
-                    .accessibilityLabel("Generator options")
             }
             .buttonStyle(.borderless)
             StrengthMeter(password: password)
-            if showOptions {
-                Picker("Kind", selection: $mode) {
-                    Text("Random").tag(0)
-                    Text("Words").tag(1)
-                    Text("PIN").tag(2)
-                }
-                .pickerStyle(.segmented)
-                .onChange(of: mode) { _, _ in generate() }
-                if mode == 1 {
-                    Stepper("\(Int(words)) words", value: $words, in: 3...10).onChange(of: words) { _, _ in generate() }
-                } else {
-                    HStack {
-                        Text("Length \(Int(length))").monospacedDigit().frame(width: 96, alignment: .leading)
-                        Slider(value: $length, in: mode == 2 ? 4...12 : 8...64, step: 1).onChange(of: length) { _, _ in generate() }
-                    }
-                }
-                if mode == 0 {
-                    Toggle("Digits", isOn: $digits).onChange(of: digits) { _, _ in generate() }
-                    Toggle("Symbols", isOn: $symbols).onChange(of: symbols) { _, _ in generate() }
-                }
+            GenerateOne(scope: .item) {
+                password = $0
+                reveal = true
             }
         }
-    }
-
-    private func generate() {
-        let recipe: Recipe
-        switch mode {
-        case 1: recipe = .memorable(words: UInt32(words), separator: "-", capitalize: true)
-        case 2: recipe = .pin(length: UInt32(min(length, 12)))
-        default: recipe = .random(length: UInt32(length), digits: digits, symbols: symbols)
-        }
-        password = generatePassword(recipe: recipe)
-        reveal = true
     }
 }
 
@@ -321,6 +289,12 @@ struct FieldEditor: View {
                     Button { reveal.toggle() } label: { Image(systemName: reveal ? "eye.slash" : "eye") }
                         .buttonStyle(.borderless)
                         .accessibilityLabel(reveal ? "Hide" : "Reveal")
+                }
+            }
+            if field.kind == "concealed", field.label.localizedCaseInsensitiveContains("password") {
+                GenerateOne(scope: .item) {
+                    field.value = $0
+                    reveal = true
                 }
             }
         }

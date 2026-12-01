@@ -312,13 +312,10 @@ struct CreateStep: View {
                     }
                 }
                 StrengthMeter(password: flow.password)
-                Button {
-                    flow.password = generatePassword(recipe: .memorable(words: 4, separator: "-", capitalize: false))
+                GenerateOne(scope: .account) {
+                    flow.password = $0
                     reveal = true
-                } label: { Label("Suggest one", systemImage: "wand.and.stars") }
-                    .font(.subheadline.weight(.medium))
-                    .buttonStyle(.plain)
-                    .foregroundStyle(Palette.accent)
+                }
             }
             if setup {
                 Field(label: "Setup code", note: "The code the person who runs this server set, so nobody else can claim it first.") {

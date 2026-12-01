@@ -25,8 +25,15 @@ fn below(n: u32) -> u32 {
 #[serde(tag = "type", rename_all = "lowercase")]
 pub enum Recipe {
     Random { length: u32, digits: bool, symbols: bool },
-    /// Words from the EFF large list (12.9 bits each).
-    Memorable { words: u32, separator: String, capitalize: bool },
+    /// Words from the EFF large list (12.9 bits each). `number` puts a digit
+    /// after one of the words (absent in older recipes, so it defaults to off).
+    Memorable {
+        words: u32,
+        separator: String,
+        capitalize: bool,
+        #[serde(default)]
+        number: bool,
+    },
     Pin { length: u32 },
 }
 
@@ -57,9 +64,9 @@ pub fn generate(r: &Recipe) -> String {
                 }
             }
         }
-        Recipe::Memorable { words, separator, capitalize } => {
+        Recipe::Memorable { words, separator, capitalize, number } => {
             let list: Vec<&str> = WORDS.lines().collect();
-            (0..(*words).clamp(3, 20))
+            let mut out: Vec<String> = (0..(*words).clamp(3, 20))
                 .map(|_| {
                     let w = list[below(list.len() as u32) as usize];
                     if *capitalize {
@@ -69,8 +76,12 @@ pub fn generate(r: &Recipe) -> String {
                         w.to_string()
                     }
                 })
-                .collect::<Vec<_>>()
-                .join(separator)
+                .collect();
+            if *number {
+                let i = below(out.len() as u32) as usize;
+                out[i].push(char::from(b'0' + below(10) as u8));
+            }
+            out.join(separator)
         }
         Recipe::Pin { length } => (0..(*length).clamp(4, 32)).map(|_| char::from(b'0' + below(10) as u8)).collect(),
     }
@@ -228,9 +239,16 @@ mod tests {
         let pw = generate(&Recipe::default());
         assert_eq!(pw.chars().count(), 20);
         assert!(strength_bits(&pw) > 100.0);
-        let m = generate(&Recipe::Memorable { words: 5, separator: "-".into(), capitalize: true });
+        let m = generate(&Recipe::Memorable { words: 5, separator: "-".into(), capitalize: true, number: false });
         assert_eq!(m.split('-').count(), 5);
         assert!(m.split('-').all(|w| w.chars().next().unwrap().is_uppercase()));
+        let n = generate(&Recipe::Memorable { words: 4, separator: " ".into(), capitalize: false, number: true });
+        assert_eq!(n.split(' ').count(), 4);
+        assert_eq!(n.chars().filter(char::is_ascii_digit).count(), 1);
+        assert!(n.split(' ').any(|w| w.ends_with(|c: char| c.is_ascii_digit())));
+        // The extension's older recipes, without `number`, still parse.
+        let old: Recipe = serde_json::from_str(r#"{"type":"memorable","words":4,"separator":"-","capitalize":false}"#).unwrap();
+        assert_eq!(old, Recipe::Memorable { words: 4, separator: "-".into(), capitalize: false, number: false });
         let p = generate(&Recipe::Pin { length: 6 });
         assert!(p.len() == 6 && p.chars().all(|c| c.is_ascii_digit()));
         assert_ne!(generate(&Recipe::default()), generate(&Recipe::default()));

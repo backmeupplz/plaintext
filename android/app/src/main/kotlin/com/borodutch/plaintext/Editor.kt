@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -14,8 +13,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.RemoveCircleOutline
@@ -28,11 +25,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -40,15 +32,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import uniffi.plaintext_ffi.FieldData
 import uniffi.plaintext_ffi.ItemData
-import uniffi.plaintext_ffi.Recipe
 import uniffi.plaintext_ffi.SectionData
-import uniffi.plaintext_ffi.generatePassword
 import uniffi.plaintext_ffi.newItemId
 import uniffi.plaintext_ffi.totpCode
 
@@ -193,61 +182,22 @@ private fun AddField(onAdd: (String, String) -> Unit) {
     }
 }
 
-private enum class Gen { Random, Words, Pin }
-
-/** The password field with the generator inline: refresh, and a disclosure with the options and strength. */
+/** The password field: refresh makes a new one from the last generator settings, "Generate one" opens the generator. */
 @Composable
 fun PasswordEditor(value: String, label: String = "Password", onChange: (String) -> Unit) {
+    val context = LocalContext.current
     var shown by remember { mutableStateOf(false) }
-    var options by remember { mutableStateOf(false) }
-    var gen by remember { mutableStateOf(Gen.Random) }
-    var length by remember { mutableStateOf(20f) }
-    var words by remember { mutableStateOf(4f) }
-    var digits by remember { mutableStateOf(true) }
-    var symbols by remember { mutableStateOf(true) }
-    fun generate() = onChange(
-        generatePassword(
-            when (gen) {
-                Gen.Random -> Recipe.Random(length.toUInt(), digits, symbols)
-                Gen.Words -> Recipe.Memorable(words.toUInt(), "-", false)
-                Gen.Pin -> Recipe.Pin(length.toUInt().coerceAtMost(12u))
-            },
-        ),
-    )
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Field(
             label, value, onChange, kind = Input.Password, revealed = shown,
             trailing = {
                 Row {
                     IconButton(onClick = { shown = !shown }) { Icon(if (shown) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility, if (shown) "Hide password" else "Show password", tint = P.muted) }
-                    IconButton(onClick = ::generate) { Icon(Icons.Rounded.Refresh, "Generate a new password", tint = P.accent) }
+                    IconButton(onClick = { onChange(generateFor(context, GenScope.Item)); shown = true }) { Icon(Icons.Rounded.Refresh, "Generate a new password", tint = P.accent) }
                 }
             },
         )
         StrengthMeter(value)
-        TextButton(onClick = { options = !options }) {
-            Text("Generator options")
-            Icon(if (options) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null)
-        }
-        if (options) {
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                Gen.entries.forEachIndexed { i, g ->
-                    SegmentedButton(gen == g, { gen = g; generate() }, SegmentedButtonDefaults.itemShape(i, Gen.entries.size)) {
-                        Text(when (g) { Gen.Random -> "Random"; Gen.Words -> "Words"; Gen.Pin -> "PIN" })
-                    }
-                }
-            }
-            if (gen == Gen.Words) {
-                Text("Words ${words.toInt()}", color = P.muted)
-                Slider(words, { words = it; generate() }, valueRange = 3f..10f, steps = 6)
-            } else {
-                Text("Length ${length.toInt()}", color = P.muted)
-                Slider(length, { length = it; generate() }, valueRange = if (gen == Gen.Pin) 4f..12f else 8f..64f)
-            }
-            if (gen == Gen.Random) {
-                Row(verticalAlignment = Alignment.CenterVertically) { Text("Digits", Modifier.weight(1f), color = P.fg); Switch(digits, { digits = it; generate() }) }
-                Row(verticalAlignment = Alignment.CenterVertically) { Text("Symbols", Modifier.weight(1f), color = P.fg); Switch(symbols, { symbols = it; generate() }) }
-            }
-        }
+        GenerateOne(GenScope.Item) { onChange(it); shown = true }
     }
 }

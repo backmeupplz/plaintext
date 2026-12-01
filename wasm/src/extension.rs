@@ -663,7 +663,8 @@ pub fn js_open_for_key(account_id: String, output: String, cred: String, sealed:
 }
 
 /// A password from the generator: `{"type":"random","length":20,"digits":true,"symbols":true}`,
-/// `{"type":"memorable","words":4,"separator":"-","capitalize":false}` or `{"type":"pin","length":6}`.
+/// `{"type":"memorable","words":4,"separator":"-","capitalize":false,"number":false}`
+/// (`number` is optional) or `{"type":"pin","length":6}`.
 #[wasm_bindgen]
 pub fn generate(recipe: String) -> Result<String, JsValue> {
     let r = serde_json::from_str(&recipe).map_err(|_| js_err(Error::Refused("bad recipe".into())))?;

@@ -568,7 +568,8 @@ pub struct TotpCode {
 #[derive(uniffi::Enum, Clone, PartialEq, Debug)]
 pub enum Recipe {
     Random { length: u32, digits: bool, symbols: bool },
-    Memorable { words: u32, separator: String, capitalize: bool },
+    /// `number` puts a digit after one of the words.
+    Memorable { words: u32, separator: String, capitalize: bool, number: bool },
     Pin { length: u32 },
 }
 
@@ -770,7 +771,7 @@ fn verify_code(username: &str, fingerprint: &str) -> String {
 pub fn generate_password(recipe: Recipe) -> String {
     tools::generate(&match recipe {
         Recipe::Random { length, digits, symbols } => tools::Recipe::Random { length, digits, symbols },
-        Recipe::Memorable { words, separator, capitalize } => tools::Recipe::Memorable { words, separator, capitalize },
+        Recipe::Memorable { words, separator, capitalize, number } => tools::Recipe::Memorable { words, separator, capitalize, number },
         Recipe::Pin { length } => tools::Recipe::Pin { length },
     })
 }

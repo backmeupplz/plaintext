@@ -155,7 +155,7 @@ fn call(s: &mut S, name: &str, a: &Value) -> Res<String> {
             text.chars().take(20_000).collect()
         }
         "generate_password" => match a.get("words").and_then(Value::as_u64) {
-            Some(w) => tools::generate(&Recipe::Memorable { words: w as u32, separator: "-".into(), capitalize: false }),
+            Some(w) => tools::generate(&Recipe::Memorable { words: w as u32, separator: "-".into(), capitalize: false, number: false }),
             None => tools::generate(&Recipe::Random { length: a.get("length").and_then(Value::as_u64).unwrap_or(20) as u32, digits: true, symbols: true }),
         },
         "create_item" => {

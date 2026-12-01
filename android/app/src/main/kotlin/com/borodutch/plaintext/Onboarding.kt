@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Dns
@@ -59,12 +58,10 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import uniffi.plaintext_ffi.LoginResult
-import uniffi.plaintext_ffi.Recipe
 import uniffi.plaintext_ffi.ServerInfo
 import uniffi.plaintext_ffi.PlaintextException
 import uniffi.plaintext_ffi.SignupResult
 import uniffi.plaintext_ffi.cloudServer
-import uniffi.plaintext_ffi.generatePassword
 import uniffi.plaintext_ffi.normalizeSecretKey
 import uniffi.plaintext_ffi.parseDeviceCode
 import uniffi.plaintext_ffi.passwordStrength
@@ -309,14 +306,7 @@ private fun CreateStep(flow: Flow) {
                     }
                 })
             StrengthMeter(flow.password)
-            TextButton(onClick = {
-                flow.password = generatePassword(Recipe.Memorable(4u, "-", false))
-                reveal = true
-            }) {
-                Icon(Icons.Rounded.AutoAwesome, null, Modifier.size(18.dp))
-                Spacer(Modifier.size(6.dp))
-                Text("Suggest one")
-            }
+            GenerateOne(GenScope.Account) { flow.password = it; reveal = true }
         }
         if (setup) {
             Field("Setup code", flow.invite, { flow.invite = it }, mono = true, note = "The code the person who runs this server set, so nobody else can claim it first.")

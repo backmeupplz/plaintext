@@ -749,7 +749,7 @@ fn run(cli: Cli) -> Res<()> {
         }
         Cmd::Generate { length, no_symbols, words, pin } => {
             let r = match (words, pin) {
-                (Some(w), _) => Recipe::Memorable { words: w, separator: "-".into(), capitalize: false },
+                (Some(w), _) => Recipe::Memorable { words: w, separator: "-".into(), capitalize: false, number: false },
                 (_, Some(p)) => Recipe::Pin { length: p },
                 _ => Recipe::Random { length, digits: true, symbols: !no_symbols },
             };

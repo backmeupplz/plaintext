@@ -436,6 +436,7 @@ struct ChangePassword: View {
     let known: KnownAccount
     @State private var old = ""
     @State private var new = ""
+    @State private var reveal = false
     @State private var busy = false
     @State private var error: String?
 
@@ -444,8 +445,21 @@ struct ChangePassword: View {
             Form {
                 SecureField("Current password", text: $old).textContentType(.password)
                 Section {
-                    SecureField("New password", text: $new).textContentType(.newPassword)
+                    HStack {
+                        Group {
+                            if reveal { TextField("New password", text: $new).plainInput().font(.body.monospaced()) } else { SecureField("New password", text: $new) }
+                        }
+                        .textContentType(.newPassword)
+                        Button { reveal.toggle() } label: { Image(systemName: reveal ? "eye.slash" : "eye") }
+                            .buttonStyle(.borderless)
+                            .foregroundStyle(Palette.muted)
+                            .accessibilityLabel(reveal ? "Hide password" : "Show password")
+                    }
                     StrengthMeter(password: new)
+                    GenerateOne(scope: .account) {
+                        new = $0
+                        reveal = true
+                    }
                 } footer: {
                     Text("Your other devices sign in again with the new password. Your Secret Key stays the same.")
                 }
@@ -468,7 +482,7 @@ struct ChangePassword: View {
         // Not mid-change: whether it worked shows here.
         .interactiveDismissDisabled(busy)
         #if os(macOS)
-        .frame(width: 420, height: 320)
+        .frame(width: 420, height: 360)
         #endif
     }
 
