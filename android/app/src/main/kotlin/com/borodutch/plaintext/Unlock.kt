@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.Face
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
@@ -154,8 +155,9 @@ fun UnlockScreen() {
         if (canBiometric) {
             TextButton(onClick = ::biometric, enabled = !model.unlocking) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (model.unlocking) CircularProgressIndicator(Modifier.size(52.dp)) else Icon(Icons.Rounded.Fingerprint, null, Modifier.size(56.dp), tint = P.accent)
-                    Text("Unlock with fingerprint", color = P.accent, style = MaterialTheme.typography.titleMedium)
+                    val name = Vault.biometricName(context)
+                    if (model.unlocking) CircularProgressIndicator(Modifier.size(52.dp)) else Icon(if (name == "face") Icons.Rounded.Face else Icons.Rounded.Fingerprint, null, Modifier.size(56.dp), tint = P.accent)
+                    Text("Unlock with $name", color = P.accent, style = MaterialTheme.typography.titleMedium)
                 }
             }
         }

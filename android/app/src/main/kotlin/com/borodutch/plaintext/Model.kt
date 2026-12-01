@@ -3,6 +3,7 @@ package com.borodutch.plaintext
 import android.content.Context
 import android.os.Build
 import android.provider.Settings
+import android.util.Log
 import android.security.keystore.KeyPermanentlyInvalidatedException
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -276,8 +277,13 @@ class Model(val context: Context) {
     fun abandonSetup() {
         val (id, u) = pending ?: return
         pending = null
+        val before = banner
         u?.let { saveSession(id, it) }
-        known(id)?.let { banner = "${it.name} was added. Save its Emergency Kit from Settings → ${it.username}." }
+        known(id)?.let {
+            val note = "${it.name} was added. Save its Emergency Kit from Settings → ${it.username}."
+            // After saveSession's own warning, if it just set one; any other banner is replaced as before.
+            banner = if (banner != before) "$banner $note" else note
+        }
     }
 
     /** Nothing on this device can resume a session without the password. */
@@ -286,8 +292,16 @@ class Model(val context: Context) {
     private fun saveSession(id: String, u: UnlockData) {
         // First: a Keystore error storing it mustn't leave the new session unrecorded.
         endReplaced(id, sessionId(u.token))
-        if (sessionsStored) vault.saveSession(id, u) else vault.forgetSession(id)
-        u.accountKey.fill(0)
+        try {
+            if (sessionsStored) vault.saveSession(id, u) else vault.forgetSession(id)
+        } catch (e: Exception) {
+            // A Keystore failure mustn't crash signup or block a password unlock: say so, and the password still works.
+            Log.w("Plaintext", "Couldn't store the session for biometric unlock", e)
+            runCatching { vault.forgetSession(id) }
+            banner = "This phone couldn't set up unlocking with your ${Vault.biometricName(context)}, so use your password for now. Try turning it off and on again in Settings → Security."
+        } finally {
+            u.accountKey.fill(0)
+        }
     }
 
     /**
@@ -342,9 +356,9 @@ class Model(val context: Context) {
                         vault.forgetAllSessions()
                         banner = "Your fingerprints or face changed, so enter your password once to turn biometric unlock back on."
                     } else if (x is BioKeyException && vault.bioKeyFailed()) {
-                        banner = "Fingerprint unlock had to be set up again. Enter your password once to turn it back on."
+                        banner = "Unlocking with your ${Vault.biometricName(context)} had to be set up again. Enter your password once to turn it back on."
                     } else {
-                        banner = "Couldn't open your vaults with your fingerprint. Try again, or use your password."
+                        banner = "Couldn't open your vaults with your ${Vault.biometricName(context)}. Try again, or use your password."
                     }
                     unlocking = false
                     return@launch

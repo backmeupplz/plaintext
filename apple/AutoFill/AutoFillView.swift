@@ -59,7 +59,7 @@ struct AutoFillView: View {
         } else if !model.unlocked {
             Message(icon: Biometrics.icon, text: "Unlock Plaintext to fill") {
                 Button { Task { await model.unlock() } } label: {
-                    if model.unlocking { ProgressView().tint(Palette.accentFg) } else { Text("Unlock with \(Biometrics.name ?? "your passcode")") }
+                    if model.unlocking { ProgressView().tint(Palette.accentFg) } else { Text("Unlock with \(Biometrics.name ?? Biometrics.fallback)") }
                 }
                 .buttonStyle(PrimaryButtonStyle(busy: model.unlocking))
                 .disabled(model.unlocking)

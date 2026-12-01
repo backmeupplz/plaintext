@@ -125,7 +125,7 @@ final class Vaults {
     private func status() -> [String: Any] {
         let open = Set(core.accounts().map(\.id))
         // What the app's setting calls it: a Mac without Touch ID unlocks with its password.
-        let unlock = "Unlock with \(Biometrics.name ?? "device password")"
+        let unlock = "Unlock with \(Biometrics.name ?? Biometrics.fallback)"
         let accounts: [[String: Any]] = AppGroup.accounts.map { k in
             var row: [String: Any] = ["key": k.id, "server": k.server, "username": k.username, "unlocked": open.contains(k.id)]
             if signedOut.contains(k.id), !open.contains(k.id) {

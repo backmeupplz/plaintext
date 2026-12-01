@@ -34,7 +34,7 @@ enum AppGroup {
         let known = accounts
         guard !known.isEmpty else { return "Open Plaintext and sign in first." }
         guard known.contains(where: Keychain.hasSession) else {
-            return "Turn on “Unlock with \(Biometrics.name ?? "device password")” in Plaintext's settings, then unlock Plaintext once."
+            return "Turn on “Unlock with \(Biometrics.name ?? Biometrics.fallback)” in Plaintext's settings, then unlock Plaintext once."
         }
         let ctx = LAContext()
         do {

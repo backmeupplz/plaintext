@@ -296,7 +296,12 @@ final class AppModel: ObservableObject {
     func saveSession(_ u: UnlockData, for k: KnownAccount) {
         // Its id first: an extension removes a session the server ended only while it's the newest id (`AppGroup.catchUp`).
         endReplaced(by: u, for: k)
-        if sessionsStored { Keychain.saveSession(u, for: k, protected: true) } else { Keychain.forget(k, sessionOnly: true) }
+        if !sessionsStored {
+            Keychain.forget(k, sessionOnly: true)
+        } else if !Keychain.saveSession(u, for: k, protected: true) {
+            // The password still works: say why the next unlock asks for it.
+            banner = "This device couldn't set up unlocking with \(Biometrics.name ?? Biometrics.fallback), so use your password for now. Try turning it off and on again in Settings."
+        }
     }
 
     /// This device's sessions of each account are kept by id (`Keychain.sessionIds`).
@@ -379,7 +384,9 @@ final class AppModel: ObservableObject {
 
     private func authenticate(reason: String) async -> LAContext? {
         let ctx = LAContext()
+        #if os(iOS)
         ctx.localizedFallbackTitle = "Use Passcode"
+        #endif
         do {
             try await ctx.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)
             return ctx

@@ -151,6 +151,15 @@ enum Biometrics {
         }
     }
 
+    /// What unlocks when `name` is nil.
+    static var fallback: String {
+        #if os(macOS)
+        "your Mac password"
+        #else
+        "your passcode"
+        #endif
+    }
+
     /// Biometrics, or the device passcode / Mac password.
     static var available: Bool { LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: nil) }
 

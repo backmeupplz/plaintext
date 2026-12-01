@@ -21,6 +21,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Dns
+import androidx.compose.material.icons.rounded.Face
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Print
@@ -377,6 +378,7 @@ private fun KitStep(flow: Flow) {
 private fun BiometricsStep(flow: Flow, done: () -> Unit) {
     val model = LocalContext.current.model
     val available = Vault.biometricsAvailable(LocalContext.current)
+    val name = Vault.biometricName(LocalContext.current)
     fun finish(on: Boolean) {
         model.vault.biometrics = on
         flow.signup?.let { model.added(it.account, it.unlock, it.secretKey) }
@@ -385,8 +387,8 @@ private fun BiometricsStep(flow: Flow, done: () -> Unit) {
         done()
     }
     StepPage(
-        "Unlock with your fingerprint",
-        if (available) "Open Plaintext with your fingerprint or face instead of typing your password each time. Your password is never stored; the keys stay in this phone's secure hardware."
+        if (available) "Unlock with your $name" else "Unlock with your fingerprint or face",
+        if (available) "Open Plaintext with your $name instead of typing your password each time. Your password is never stored; the keys stay in this phone's secure hardware."
         else if (Vault.canPrompt(LocalContext.current)) "Unlocking with a fingerprint or face needs Android 11 or later, so you'll type your password to unlock."
         else "This phone has no fingerprint or face unlock set up, so you'll type your password to unlock. You can turn biometric unlock on later in Settings.",
         onBack = null,
@@ -396,7 +398,7 @@ private fun BiometricsStep(flow: Flow, done: () -> Unit) {
         },
     ) {
         Row(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalArrangement = Arrangement.Center) {
-            Icon(Icons.Rounded.Fingerprint, null, tint = P.accent, modifier = Modifier.size(80.dp))
+            Icon(if (name == "face") Icons.Rounded.Face else Icons.Rounded.Fingerprint, null, tint = P.accent, modifier = Modifier.size(80.dp))
         }
     }
 }

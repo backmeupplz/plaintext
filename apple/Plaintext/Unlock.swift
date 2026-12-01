@@ -36,7 +36,7 @@ struct UnlockView: View {
                     VStack(spacing: 10) {
                         // Past the prompt, opening the accounts can wait on a slow server.
                         if model.unlocking { ProgressView().frame(height: 62) } else { Image(systemName: Biometrics.icon).font(.system(size: 52, weight: .light)) }
-                        Text("Unlock with \(Biometrics.name ?? "passcode")").font(.headline)
+                        Text("Unlock with \(Biometrics.name ?? Biometrics.fallback)").font(.headline)
                     }
                     .foregroundStyle(Palette.accent)
                     .frame(minWidth: 200, minHeight: 120)

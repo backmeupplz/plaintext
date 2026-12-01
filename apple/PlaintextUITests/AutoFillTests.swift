@@ -30,8 +30,8 @@ final class AutoFillTests: XCTestCase {
         return e
     }
 
-    /// Signs alice in, turns on Face ID and AutoFill.
-    func signIn(onlyPlaintext: Bool = false) throws {
+    /// Signs alice in, turns on Face ID and (with `autoFill`) AutoFill.
+    func signIn(onlyPlaintext: Bool = false, autoFill: Bool = true) throws {
         app.launch()
         wait(app.buttons["Sign in"]).tap()
         wait(app.textFields["vault.example.com"]).tap()
@@ -50,8 +50,8 @@ final class AutoFillTests: XCTestCase {
         pw.doubleTap()
         if app.menuItems["Paste"].waitForExistence(timeout: 3) { app.menuItems["Paste"].tap() } else { pw.typeText(env["PT_PASSWORD"]!) }
         app.typeText("\n")
-        let turnOn = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Turn on'")).firstMatch
-        wait(turnOn, 60).tap()
+        wait(app.buttons["Turn on Face ID"], 60).tap()
+        guard autoFill else { _ = wait(app.tabBars.buttons["Settings"], 30); return }
         wait(app.tabBars.buttons["Settings"], 30).tap()
         let use = app.buttons["Use Plaintext for AutoFill"]
         for _ in 0..<4 where !use.isHittable { app.swipeUp() }
@@ -134,6 +134,16 @@ final class AutoFillTests: XCTestCase {
         if !address.waitForExistence(timeout: 5) { safari.buttons.matching(NSPredicate(format: "label CONTAINS 'Address'")).firstMatch.tap() }
         address.tap()
         safari.typeText(url + "\n")
+    }
+
+    /// Face ID right after sign-in, and again once the app starts afresh: the lock
+    /// screen asks by itself, and the matcher's answer opens the vaults with no password.
+    func testFaceIDAfterRelaunch() throws {
+        try signIn(autoFill: false)
+        app.terminate()
+        app.launch()
+        wait(app.tabBars.buttons["Settings"], 30)
+        shot("unlocked-with-face-id")
     }
 
     func testFillsALoginInSafari() throws {

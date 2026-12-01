@@ -49,7 +49,7 @@ struct SettingsView: View {
                 }
                 .onChange(of: autoLock) { _, _ in Prefs.shareWithExtensions() }
                 if Biometrics.available {
-                    Toggle("Unlock with \(Biometrics.name ?? "device password")", isOn: $biometrics)
+                    Toggle("Unlock with \(Biometrics.name ?? Biometrics.fallback)", isOn: $biometrics)
                         .onChange(of: biometrics) { _, _ in model.biometricsChanged() }
                 }
                 Picker("Clear copied secrets", selection: $clipboard) {
@@ -80,7 +80,7 @@ struct SettingsView: View {
             } header: {
                 Text("AutoFill")
             } footer: {
-                Text("Fill passwords and passkeys in Safari and other apps after \(Biometrics.name ?? "your passcode"). It needs “Unlock with \(Biometrics.name ?? "device password")” on.")
+                Text("Fill passwords and passkeys in Safari and other apps after you unlock with \(Biometrics.name ?? Biometrics.fallback). It needs “Unlock with \(Biometrics.name ?? Biometrics.fallback)” on.")
             }
             // Turned on in the system's settings meanwhile.
             .task(id: phase) { autoFillOn = await AutoFillStore.isOn() }

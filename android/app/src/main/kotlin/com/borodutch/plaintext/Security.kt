@@ -295,6 +295,21 @@ class Vault(private val context: Context) {
         fun canPrompt(context: Context) =
             BiometricManager.from(context).canAuthenticate(BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
 
+        /**
+         * What unlocks, for the copy: "fingerprint", "face" or "fingerprint or face", from the phone's sensors.
+         * ponytail: a weak (Class 2) face sensor (Pixel 7, say) is named too though the strong prompt won't take it;
+         * the platform BiometricManager.getStrings (Android 12+) knows exactly, but only as a localized label.
+         */
+        fun biometricName(context: Context): String {
+            val pm = context.packageManager
+            val face = pm.hasSystemFeature(PackageManager.FEATURE_FACE)
+            return when {
+                face && pm.hasSystemFeature(PackageManager.FEATURE_FINGERPRINT) -> "fingerprint or face"
+                face -> "face"
+                else -> "fingerprint"
+            }
+        }
+
         /** Why biometric unlock is off, for settings and onboarding copy; null when it's available. */
         fun biometricsMissing(context: Context) = when {
             !canPrompt(context) -> "Set up a fingerprint or face in Android's settings to unlock with it."

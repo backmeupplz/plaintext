@@ -502,8 +502,8 @@ struct BiometricsStep: View {
     @AppStorage(Prefs.biometrics) private var biometrics = true
 
     var body: some View {
-        let name = Biometrics.name ?? "your device passcode"
-        StepPage(title: Biometrics.name.map { "Unlock with \($0)" } ?? "Unlock with your passcode", subtitle: "Open Plaintext with \(name) instead of typing your password each time. Your password never leaves your head; the keys stay in this device's keychain.") {
+        let name = Biometrics.name ?? Biometrics.fallback
+        StepPage(title: "Unlock with \(name)", subtitle: "Open Plaintext with \(name) instead of typing your Plaintext password each time. Your password never leaves your head; the keys stay in this device's keychain.") {
             HStack {
                 Spacer()
                 Image(systemName: Biometrics.icon).font(.system(size: 72, weight: .light)).foregroundStyle(Palette.accent).padding(.vertical, 24)
@@ -512,7 +512,7 @@ struct BiometricsStep: View {
             .accessibilityHidden(true)
         } actions: {
             if Biometrics.available {
-                Button("Turn on \(Biometrics.name ?? "passcode unlock")") { done(true) }.buttonStyle(PrimaryButtonStyle())
+                Button("Turn on \(Biometrics.name ?? "unlocking with \(Biometrics.fallback)")") { done(true) }.buttonStyle(PrimaryButtonStyle())
             }
             Button("Not now") { done(false) }.buttonStyle(SecondaryButtonStyle())
         }
