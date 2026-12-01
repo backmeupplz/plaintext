@@ -31,6 +31,10 @@ import java.util.Date
  * for a new device. It's drawn straight into the file the person picked or the print job, never a temp file.
  */
 object EmergencyKit {
+    /** The kit as text, for a password manager or a note: everything but the password and the QR code. */
+    fun text(secretKey: String, server: String, username: String) =
+        "Plaintext Emergency Kit\nServer: $server\nUsername: $username\nSecret Key: $secretKey"
+
     private fun write(out: OutputStream, secretKey: String, server: String, username: String) {
         val doc = PdfDocument()
         val page = doc.startPage(PdfDocument.PageInfo.Builder(612, 792, 1).create())

@@ -393,6 +393,7 @@ struct KitStep: View {
     @State private var pdf: Data?
     @State private var saving = false
     @State private var largeKey = false
+    @State private var saved = false
 
     var body: some View {
         let r = flow.signup
@@ -402,13 +403,10 @@ struct KitStep: View {
                     Text("Secret Key").font(.subheadline.weight(.medium)).foregroundStyle(Palette.muted)
                     CodeBlock(text: r.secretKey, size: .title2)
                         .accessibilityLabel("Secret Key \(r.secretKey.map { String($0) }.joined(separator: " "))")
-                    HStack(spacing: 20) {
-                        Button { model.copy(r.secretKey, what: "Secret Key") } label: { Label("Copy", systemImage: "doc.on.doc") }
-                        Button { largeKey = true } label: { Label("Large type", systemImage: "textformat.size") }
-                    }
-                    .font(.subheadline.weight(.medium))
-                    .buttonStyle(.plain)
-                    .foregroundStyle(Palette.accent)
+                    Button { largeKey = true } label: { Label("Large type", systemImage: "textformat.size") }
+                        .font(.subheadline.weight(.medium))
+                        .buttonStyle(.plain)
+                        .foregroundStyle(Palette.accent)
                 }
                 LabeledRow(label: "Server", value: r.account.server)
                 LabeledRow(label: "Username", value: r.account.username)
@@ -419,15 +417,21 @@ struct KitStep: View {
                 HStack(spacing: 12) {
                     Button { saving = true } label: { Label("Save as PDF", systemImage: "square.and.arrow.down") }
                         .buttonStyle(SecondaryButtonStyle())
-                    Button { EmergencyKit.print(pdf) } label: { Label("Print", systemImage: "printer") }
+                    Button { EmergencyKit.print(pdf); saved = true } label: { Label("Print", systemImage: "printer") }
                         .buttonStyle(SecondaryButtonStyle())
                 }
-                .kitExporter(isPresented: $saving, pdf: pdf, username: r.account.username)
+                .kitExporter(isPresented: $saving, pdf: pdf, username: r.account.username) { saved = true }
             }
-            // Also without the PDF (it didn't render): the key above can be copied or written down.
-            if r != nil {
+            // Also without the PDF (it didn't render): the kit can still be copied.
+            if let r {
+                Button { model.copy(EmergencyKit.text(secretKey: r.secretKey, server: r.account.server, username: r.account.username), what: "Emergency Kit"); saved = true } label: { Label("Copy as text", systemImage: "doc.on.doc") }
+                    .buttonStyle(SecondaryButtonStyle())
                 Button("I've saved it") { flow.path.append(.biometrics) }
-                .buttonStyle(PrimaryButtonStyle())
+                    .buttonStyle(PrimaryButtonStyle())
+                    .disabled(!saved)
+                if !saved {
+                    Text("Save, print or copy the kit first.").font(.footnote).foregroundStyle(Palette.muted).frame(maxWidth: .infinity)
+                }
             }
         }
         .navigationBarBackButtonHiddenCompat()

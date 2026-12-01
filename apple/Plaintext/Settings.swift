@@ -227,6 +227,9 @@ struct AccountSettings: View {
                     Button {
                         if let sk = secretKey() { kit = EmergencyKit.pdf(secretKey: sk, server: known.server, username: known.username) }
                     } label: { Label("Emergency Kit", systemImage: "doc.text") }
+                    Button {
+                        if let sk = secretKey() { model.copy(EmergencyKit.text(secretKey: sk, server: known.server, username: known.username), what: "Emergency Kit") }
+                    } label: { Label("Copy the kit as text", systemImage: "doc.on.doc") }
                     Button { largeKey = secretKey() } label: { Label("Secret Key in large type", systemImage: "textformat.size") }
                     if let kit {
                         Button { savingKit = true } label: { Label("Save the kit as PDF", systemImage: "square.and.arrow.down") }

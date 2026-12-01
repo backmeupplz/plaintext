@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Cloud
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.History
@@ -344,8 +345,12 @@ private fun KitStep(flow: Flow) {
                 }, Modifier.weight(1f), icon = Icons.Rounded.Save)
                 SecondaryButton("Print", { EmergencyKit.print(context, r.secretKey, r.account.server, r.account.username); saved = true }, Modifier.weight(1f), icon = Icons.Rounded.Print)
             }
+            SecondaryButton("Copy as text", {
+                context.model.copy(EmergencyKit.text(r.secretKey, r.account.server, r.account.username), "Emergency Kit")
+                saved = true
+            }, Modifier.fillMaxWidth(), icon = Icons.Rounded.ContentCopy)
             PrimaryButton("I've saved it", { flow.go(Step.Biometrics) }, enabled = saved)
-            if (!saved) Text("Save or print the kit first.", color = P.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.align(Alignment.CenterHorizontally))
+            if (!saved) Text("Save, print or copy the kit first.", color = P.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.align(Alignment.CenterHorizontally))
         },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {

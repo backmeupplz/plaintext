@@ -9,6 +9,12 @@ import AppKit
 /// The printable Emergency Kit: Secret Key, server, username, a blank line for
 /// the password, and the sign-in QR for a new device.
 enum EmergencyKit {
+    /// The kit as text, for a password manager or a note: everything but the
+    /// password and the QR code.
+    static func text(secretKey: String, server: String, username: String) -> String {
+        "Plaintext Emergency Kit\nServer: \(server)\nUsername: \(username)\nSecret Key: \(secretKey)"
+    }
+
     /// The kit as PDF, in memory: it holds the Secret Key, so it's never written
     /// to this app's folders, only to where Save puts it.
     @MainActor
@@ -73,8 +79,8 @@ private final class PrintDone: NSObject {
 
 extension View {
     /// Save the kit PDF where the user picks.
-    func kitExporter(isPresented: Binding<Bool>, pdf: Data, username: String) -> some View {
-        modifier(KitExporter(isPresented: isPresented, pdf: pdf, username: username))
+    func kitExporter(isPresented: Binding<Bool>, pdf: Data, username: String, onSaved: @escaping () -> Void = {}) -> some View {
+        modifier(KitExporter(isPresented: isPresented, pdf: pdf, username: username, onSaved: onSaved))
     }
 }
 
@@ -84,12 +90,16 @@ private struct KitExporter: ViewModifier {
     @Binding var isPresented: Bool
     let pdf: Data
     let username: String
+    let onSaved: () -> Void
     @State private var failed: String?
 
     func body(content: Content) -> some View {
         content
             .fileExporter(isPresented: $isPresented, document: ExportFile(name: "", data: pdf), contentType: .pdf, defaultFilename: "Plaintext Emergency Kit - \(username)") { r in
-                if case .failure(let e) = r, (e as? CocoaError)?.code != .userCancelled { failed = e.localizedDescription }
+                switch r {
+                case .success: onSaved()
+                case .failure(let e): if (e as? CocoaError)?.code != .userCancelled { failed = e.localizedDescription }
+                }
             }
             .alert("The Emergency Kit wasn't saved", isPresented: Binding(get: { failed != nil }, set: { if !$0 { failed = nil } })) {} message: {
                 Text("\(failed ?? "") Try saving it again, or print it.")

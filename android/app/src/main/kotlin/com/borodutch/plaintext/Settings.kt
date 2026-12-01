@@ -269,6 +269,7 @@ fun AccountScreen(account: String) {
                     if (sk != null) {
                         NavRow("Save the Emergency Kit as PDF") { model.external = true; saveKit.launch("Plaintext Emergency Kit - ${known.username}.pdf") }
                         NavRow("Print the Emergency Kit") { EmergencyKit.print(context, sk, known.server, known.username) }
+                        NavRow("Copy the Emergency Kit as text", "For a password manager") { model.copy(EmergencyKit.text(sk, known.server, known.username), "Emergency Kit") }
                     }
                     NavRow("Change password") { changing = true }
                     if (info.admin || open) NavRow("People", if (info.admin) "Invite and disable people" else "Invite someone") { model.push(Route.People(account)) }
