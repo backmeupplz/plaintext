@@ -6,6 +6,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
+import android.content.res.Resources
 import android.os.Build
 import android.os.PersistableBundle
 import android.security.keystore.KeyGenParameterSpec
@@ -296,17 +297,31 @@ class Vault(private val context: Context) {
             BiometricManager.from(context).canAuthenticate(BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
 
         /**
-         * What unlocks, for the copy: "fingerprint", "face" or "fingerprint or face", from the phone's sensors.
-         * ponytail: a weak (Class 2) face sensor (Pixel 7, say) is named too though the strong prompt won't take it;
-         * the platform BiometricManager.getStrings (Android 12+) knows exactly, but only as a localized label.
+         * What unlocks, for the copy: "fingerprint", "face" or "fingerprint or face". Android 12+ names exactly what the
+         * strong prompt takes (not a weak face sensor, nor one with nothing enrolled), but as a label in the phone's
+         * language: it's matched against the platform's own labels, so the copy stays in one language. Otherwise (and
+         * when both work) it's read from the phone's sensors.
          */
         fun biometricName(context: Context): String {
             val pm = context.packageManager
             val face = pm.hasSystemFeature(PackageManager.FEATURE_FACE)
-            return when {
+            val sensors = when {
                 face && pm.hasSystemFeature(PackageManager.FEATURE_FINGERPRINT) -> "fingerprint or face"
                 face -> "face"
                 else -> "fingerprint"
+            }
+            // (With nothing usable, the label names any sensor.)
+            if (Build.VERSION.SDK_INT < 31 || !canPrompt(context)) return sensors
+            val label = runCatching {
+                context.getSystemService(android.hardware.biometrics.BiometricManager::class.java)
+                    .getStrings(BIOMETRIC_STRONG).buttonLabel?.toString()
+            }.getOrNull() ?: return sensors
+            @Suppress("DiscouragedApi") // the platform's labels aren't public; a missing one falls back to the sensors
+            fun platform(name: String) = Resources.getSystem().run { getIdentifier(name, "string", "android").takeIf { it != 0 }?.let(::getString) }
+            return when (label) {
+                platform("fingerprint_app_setting_name") -> "fingerprint"
+                platform("face_app_setting_name") -> "face"
+                else -> sensors
             }
         }
 

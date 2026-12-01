@@ -337,7 +337,7 @@ private fun KitStep(flow: Flow) {
             context.model.scope.launch {
                 runCatching { EmergencyKit.save(context, uri, r.secretKey, r.account.server, r.account.username) }
                     .onSuccess { saved = true; context.model.flash("Emergency Kit saved") }
-                    .onFailure { context.model.banner = "Couldn't save the Emergency Kit there. Try another place." }
+                    .onFailure { context.model.say("Couldn't save the Emergency Kit there. Try another place.") }
             }
         }
     }
@@ -378,6 +378,7 @@ private fun KitStep(flow: Flow) {
 private fun BiometricsStep(flow: Flow, done: () -> Unit) {
     val model = LocalContext.current.model
     val available = Vault.biometricsAvailable(LocalContext.current)
+    // Not remembered: read again whenever the step recomposes, so a sensor enrolled meanwhile can be named.
     val name = Vault.biometricName(LocalContext.current)
     fun finish(on: Boolean) {
         model.vault.biometrics = on

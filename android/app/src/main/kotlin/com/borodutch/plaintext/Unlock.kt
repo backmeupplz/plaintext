@@ -37,6 +37,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -101,6 +102,8 @@ fun UnlockScreen() {
     var menu by remember { mutableStateOf(false) }
     // This screen's unlock is waiting for the account's security key.
     var keyStep by rememberSaveable { mutableStateOf(false) }
+    // Bumped each time the app comes to the front: the biometric name is read again (a face removed meanwhile, say).
+    var starts by remember { mutableIntStateOf(0) }
     val target = model.known(accountId) ?: model.lockedAccounts.firstOrNull()
     val canBiometric = model.vault.biometrics && model.vault.anySession() && Vault.biometricsAvailable(context)
 
@@ -129,6 +132,7 @@ fun UnlockScreen() {
     val owner = androidx.compose.ui.platform.LocalLifecycleOwner.current
     androidx.compose.runtime.DisposableEffect(owner) {
         val o = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_START) starts++
             if (e == androidx.lifecycle.Lifecycle.Event.ON_START && canBiometric && !model.unlocking && !signingIn) biometric()
         }
         owner.lifecycle.addObserver(o)
@@ -155,7 +159,7 @@ fun UnlockScreen() {
         if (canBiometric) {
             TextButton(onClick = ::biometric, enabled = !model.unlocking) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val name = Vault.biometricName(context)
+                    val name = remember(starts) { Vault.biometricName(context) }
                     if (model.unlocking) CircularProgressIndicator(Modifier.size(52.dp)) else Icon(if (name == "face") Icons.Rounded.Face else Icons.Rounded.Fingerprint, null, Modifier.size(56.dp), tint = P.accent)
                     Text("Unlock with $name", color = P.accent, style = MaterialTheme.typography.titleMedium)
                 }

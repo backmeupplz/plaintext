@@ -135,6 +135,8 @@ class Model(val context: Context) {
     var banner by mutableStateOf<String?>(null)
     var bannerUnsent by mutableStateOf<Unsent?>(null)
     var bannerLeave by mutableStateOf<Unsent?>(null)
+    /** The last [warn]ing: while the banner still shows it, it isn't replaced. */
+    private var warned: String? = null
     /** How many sync problems the banner has shown ([showProblems]). */
     private var problemTurn = 0
     var reviewing by mutableStateOf<UnsentRequest?>(null)
@@ -187,7 +189,29 @@ class Model(val context: Context) {
         if (e is PlaintextException.SignedOut) reload()
         // Work a lock cut short: the lock screen says nothing about it.
         if (e is PlaintextException.Locked && locked) return
-        banner = errorText(e)
+        banner = afterWarning(errorText(e))
+    }
+
+    /** A [warn]ing is on the banner, maybe with an error after it. */
+    private val warningUp get() = warned.let { it != null && banner?.startsWith(it) == true }
+
+    /** [text] after the warning still up, if any, so it isn't lost. */
+    private fun afterWarning(text: String) = warned?.takeIf { warningUp }?.let { if (text in it) it else "$it $text" } ?: text
+
+    /** An error or note for the banner, after a warning still up. */
+    fun say(text: String) { banner = afterWarning(text) }
+
+    /** The banner's close button: sync problems a warning held back show now. */
+    fun dismissBanner() {
+        val held = warningUp
+        banner = null
+        if (held) showProblems()
+    }
+
+    /** A warning the person must see: another warning or an error joins it, and sync problems wait until it's dismissed. */
+    private fun warn(text: String) {
+        banner = afterWarning(text)
+        warned = banner
     }
 
     fun flash(text: String, undo: (() -> Unit)? = null) {
@@ -223,7 +247,7 @@ class Model(val context: Context) {
         storeKnown(known.filter { it.id != k.id && it.name != k.name } + k)
         // Signup must still reach the Kit, which shows the key: the account exists on the server now.
         runCatching { vault.saveSecretKey(info.id, secretKey) }.onFailure {
-            banner = "This phone couldn't store the Secret Key of ${k.name}. Keep its Emergency Kit: you'll need it to sign in here again."
+            warn("This phone couldn't store the Secret Key of ${k.name}. Keep its Emergency Kit: you'll need it to sign in here again.")
         }
         // Only recorded now (ending the old ones waits for saveSession): if the app is killed on the Kit step,
         // the next new session ends this one.
@@ -277,13 +301,8 @@ class Model(val context: Context) {
     fun abandonSetup() {
         val (id, u) = pending ?: return
         pending = null
-        val before = banner
         u?.let { saveSession(id, it) }
-        known(id)?.let {
-            val note = "${it.name} was added. Save its Emergency Kit from Settings → ${it.username}."
-            // After saveSession's own warning, if it just set one; any other banner is replaced as before.
-            banner = if (banner != before) "$banner $note" else note
-        }
+        known(id)?.let { warn("${it.name} was added. Save its Emergency Kit from Settings → ${it.username}.") }
     }
 
     /** Nothing on this device can resume a session without the password. */
@@ -298,7 +317,7 @@ class Model(val context: Context) {
             // A Keystore failure mustn't crash signup or block a password unlock: say so, and the password still works.
             Log.w("Plaintext", "Couldn't store the session for biometric unlock", e)
             runCatching { vault.forgetSession(id) }
-            banner = "This phone couldn't set up unlocking with your ${Vault.biometricName(context)}, so use your password for now. Try turning it off and on again in Settings → Security."
+            warn("This phone couldn't set up unlocking with your ${Vault.biometricName(context)}, so use your password for now. Try turning it off and on again in Settings → Security.")
         } finally {
             u.accountKey.fill(0)
         }
@@ -351,14 +370,15 @@ class Model(val context: Context) {
                 val sessions = try {
                     withContext(Dispatchers.IO) { vault.sessions() }
                 } catch (x: Exception) {
+                    Log.w("Plaintext", "Couldn't open the stored sessions", x)
                     if (x is KeyPermanentlyInvalidatedException || x is UnrecoverableKeyException) {
                         // A new fingerprint or face was enrolled (or the key is gone): the password is needed once.
                         vault.forgetAllSessions()
-                        banner = "Your fingerprints or face changed, so enter your password once to turn biometric unlock back on."
+                        say("Your fingerprints or face changed, so enter your password once to turn biometric unlock back on.")
                     } else if (x is BioKeyException && vault.bioKeyFailed()) {
-                        banner = "Unlocking with your ${Vault.biometricName(context)} had to be set up again. Enter your password once to turn it back on."
+                        say("Unlocking with your ${Vault.biometricName(context)} had to be set up again. Enter your password once to turn it back on.")
                     } else {
-                        banner = "Couldn't open your vaults with your ${Vault.biometricName(context)}. Try again, or use your password."
+                        say("Couldn't open your vaults with your ${Vault.biometricName(context)}. Try again, or use your password.")
                     }
                     unlocking = false
                     return@launch
@@ -389,7 +409,8 @@ class Model(val context: Context) {
                 if (epoch != e && locked) return@launch core.lock(!sessionsStored)
                 reload()
                 if (accounts.isNotEmpty()) unlocked()
-                banner = errors.firstOrNull()
+                // A warning still up (an account added before the lock, say) stays, with the first error after it.
+                banner = errors.firstOrNull()?.let(::afterWarning) ?: banner?.takeIf { warningUp }
             } finally {
                 opening--
             }
@@ -625,7 +646,8 @@ class Model(val context: Context) {
         val all = accounts.flatMap { a -> a.problems.indices.map { i -> Triple(a.id, a.problems[i], a.problemVaults[i] to a.problemUnsent[i]) } }
         // The banner shows one at a time, each in turn: the same one every time would
         // hide the rest (a vault that didn't verify, or another's Review).
-        if (all.isEmpty()) return
+        // A warning still up goes first: the problems show after it's dismissed, with the next sync.
+        if (all.isEmpty() || warningUp) return
         val (account, p, vaults) = all[problemTurn++ % all.size]
         val text = problemText(p)
         banner = text
@@ -765,7 +787,7 @@ class Model(val context: Context) {
     }
 
     fun newItem(kind: String) {
-        val (a, v) = newItemTarget() ?: run { banner = "There's no vault you can add items to yet."; return }
+        val (a, v) = newItemTarget() ?: run { say("There's no vault you can add items to yet."); return }
         val data = itemTemplate(kind)
         if (kind == "login" || kind == "password") data.password = generateFor(context, GenScope.Item, prefill = true)
         push(Route.Edit(a, v, null, data))

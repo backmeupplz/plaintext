@@ -137,7 +137,7 @@ private fun Banner() {
             Text(text ?: "", color = P.fg, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).padding(vertical = 12.dp))
             model.bannerLeave?.takeIf { it.text == text }?.let { l -> TextButton(onClick = { model.askLeave(l.account, l.vault) }) { Text("Leave…", color = P.accent) } }
             model.bannerUnsent?.takeIf { it.text == text }?.let { u -> TextButton(onClick = { model.review(u) }) { Text("Review…", color = P.accent) } }
-            IconButton(onClick = { model.banner = null }) { Icon(Icons.Rounded.Close, "Dismiss", tint = P.muted) }
+            IconButton(onClick = model::dismissBanner) { Icon(Icons.Rounded.Close, "Dismiss", tint = P.muted) }
         }
     }
     model.reviewing?.let { r ->

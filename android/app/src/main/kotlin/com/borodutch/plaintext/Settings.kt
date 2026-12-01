@@ -210,7 +210,7 @@ fun AccountScreen(account: String) {
     val saveKit = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
         if (uri != null && sk != null) model.scope.launch {
             runCatching { EmergencyKit.save(context, uri, sk, known.server, known.username) }
-                .onSuccess { model.flash("Emergency Kit saved") }.onFailure { model.banner = "Couldn't save the Emergency Kit there. Try another place." }
+                .onSuccess { model.flash("Emergency Kit saved") }.onFailure { model.say("Couldn't save the Emergency Kit there. Try another place.") }
         }
     }
     var loaded by remember { mutableStateOf(false) }
@@ -240,7 +240,7 @@ fun AccountScreen(account: String) {
                     val url = plan.checkout?.takeIf { it.startsWith("https://") }
                     if (url != null && canPay) NavRow("Subscribe", "Pay at ${Uri.parse(url).host}") {
                         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
-                            .onFailure { model.banner = "No app on this phone can open the payment page. Install a web browser, then try again." }
+                            .onFailure { model.say("No app on this phone can open the payment page. Install a web browser, then try again.") }
                     }
                 }
             }
@@ -387,7 +387,7 @@ fun AddDeviceScreen(account: String) {
     var code by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(code) { if (code != null) { delay(60_000); code = null } }
     fun show() {
-        val sk = model.vault.secretKey(account) ?: run { model.banner = "This device lost its copy of the Secret Key. Sign in again with your Emergency Kit."; return }
+        val sk = model.vault.secretKey(account) ?: run { model.say("This device lost its copy of the Secret Key. Sign in again with your Emergency Kit."); return }
         val reveal = { code = runCatching { model.core.addDeviceCode(account, sk) }.getOrElse { model.show(it); null } }
         if (Vault.canPrompt(context)) promptBiometrics(context as FragmentActivity, "Show the sign-in code") { reveal() } else reveal()
     }
@@ -504,7 +504,7 @@ fun ImportScreen() {
                 // The result goes to the main toast and banner, since this screen may be gone by then (locked, or left mid-import).
                 // ponytail: the JSON waits in memory while locked (10 minutes at most); a String can't be wiped anyway.
                 if (model.locked && withTimeoutOrNull(10 * 60_000L) { snapshotFlow { model.locked }.first { !it } } == null) {
-                    model.banner = "Plaintext locked before the other app's items could be imported. Choose Import from another app again."
+                    model.say("Plaintext locked before the other app's items could be imported. Choose Import from another app again.")
                     return@act
                 }
                 val bytes = json.toByteArray()
@@ -517,14 +517,14 @@ fun ImportScreen() {
                     return@act
                 } finally { bytes.fill(0) }
                 model.flash("Imported ${r.items} items.")
-                r.warning?.let { model.banner = it }
+                r.warning?.let(model::say)
                 model.reload()
             } catch (_: ImportCredentialsCancellationException) {
             } catch (_: ImportCredentialsNoExportOptionException) {
                 error = "No app on this phone offers its passwords for import. Update your old password manager, or export a file from it and choose its format above."
             } catch (_: ImportCredentialsException) {
                 // On the main screen: the person may have stayed in the other app past auto-lock, which closes this one.
-                model.banner = "Credential Exchange isn't available right now. Try again, or export a file from your old password manager and import it here."
+                model.say("Credential Exchange isn't available right now. Try again, or export a file from your old password manager and import it here.")
             } catch (e: Exception) {
                 model.show(e)
             } finally { busy = false }
