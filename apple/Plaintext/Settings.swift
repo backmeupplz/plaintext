@@ -450,7 +450,7 @@ struct ChangePassword: View {
                 Section {
                     HStack {
                         Group {
-                            if reveal { TextField("New password", text: $new).plainInput().font(.body.monospaced()) } else { SecureField("New password", text: $new) }
+                            if reveal { RevealedPassword(title: "New password", text: $new, newPassword: true).plainInput().font(.body.monospaced()) } else { SecureField("New password", text: $new) }
                         }
                         .textContentType(.newPassword)
                         Button { reveal.toggle() } label: { Image(systemName: reveal ? "eye.slash" : "eye") }

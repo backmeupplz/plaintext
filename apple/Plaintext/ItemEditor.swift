@@ -222,7 +222,7 @@ struct PasswordEditor: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Group {
-                    if reveal { TextField("Password", text: $password) } else { SecureField("Password", text: $password) }
+                    if reveal { RevealedPassword(title: "Password", text: $password) } else { SecureField("Password", text: $password) }
                 }
                 .plainInput()
                 .font(.body.monospaced())
@@ -279,6 +279,8 @@ struct FieldEditor: View {
                         SecureField("Value", text: $field.value)
                     } else if field.kind == "ssh_key" || field.kind == "address" {
                         TextField("Value", text: $field.value, axis: .vertical)
+                    } else if secret {
+                        RevealedPassword(title: "Value", text: $field.value)
                     } else {
                         TextField("Value", text: $field.value)
                     }

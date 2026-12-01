@@ -136,6 +136,49 @@ final class AutoFillTests: XCTestCase {
         safari.typeText(url + "\n")
     }
 
+    /// A double tap in a revealed password and the menu's Copy take the whole
+    /// password, not the run between two symbols (#1216), in Create your
+    /// account, the item editor and Change password.
+    func testCopyTakesTheWholeRevealedPassword() throws {
+        // The runner can't read the app's pasteboard: clear the field and paste back into it.
+        // The item editor's field already holds a generated password.
+        func copyChecks(_ field: XCUIElement, _ name: String) throws {
+            field.tap()
+            field.typeText("ab-cd!ef-gh#ij")
+            let password = try XCTUnwrap(field.value as? String)
+            field.doubleTap()
+            shot("\(name)-selected")
+            wait(app.menuItems["Copy"], 5).tap()
+            field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: password.count))
+            field.doubleTap()
+            wait(app.menuItems["Paste"], 5).tap()
+            XCTAssertEqual(field.value as? String, password, name)
+        }
+        app.launch()
+        wait(app.buttons["Create account"]).tap()
+        wait(app.textFields["vault.example.com"]).tap()
+        app.typeText(try XCTUnwrap(env["PT_SERVER"]))
+        wait(app.buttons["Continue"]).tap()
+        wait(app.buttons["Show password"]).tap()
+        try copyChecks(wait(app.textFields["A long, memorable password"]), "create-account")
+        app.terminate()
+
+        try signIn(autoFill: false)
+        wait(app.buttons["New item"]).tap()
+        wait(app.staticTexts["Login"]).tap()
+        try copyChecks(wait(app.textFields["Password"]), "item-editor")
+        app.buttons["Cancel"].tap()
+        wait(app.buttons["Discard changes"]).tap()
+
+        wait(app.tabBars.buttons["Settings"]).tap()
+        wait(app.staticTexts["alice"]).tap()
+        let change = app.buttons["Change password"]
+        for _ in 0..<6 where !change.isHittable { app.swipeUp() }
+        change.tap()
+        wait(app.buttons["Show password"]).tap()
+        try copyChecks(wait(app.textFields["New password"]), "change-password")
+    }
+
     /// Face ID right after sign-in, and again once the app starts afresh: the lock
     /// screen asks by itself, and the matcher's answer opens the vaults with no password.
     func testFaceIDAfterRelaunch() throws {

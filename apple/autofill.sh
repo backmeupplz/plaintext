@@ -5,6 +5,7 @@
 # a passkey on a local WebAuthn page instead and signs in with it. With CX=1 it
 # exports a login from Apple's Passwords app to Plaintext (Credential Exchange, iOS 26+).
 # With BIO=1 it checks that Face ID unlocks after sign-in and after a relaunch.
+# With COPY=1 it checks that Copy in a revealed password takes all of it.
 #   apple/autofill.sh <simulator name or id> <output dir>
 # Needs apple/build-rust.sh first. Uses ports 7984 and 7985 and a temporary folder.
 set -eu
@@ -96,6 +97,7 @@ xcrun simctl uninstall "$sim" com.borodutch.plaintext 2>/dev/null || true
 tests=-only-testing:PlaintextUITests/AutoFillTests/testFillsALoginInSafari
 [ "${PASSKEY:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testPasskeyInSafari
 [ "${BIO:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testFaceIDAfterRelaunch
+[ "${COPY:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testCopyTakesTheWholeRevealedPassword
 [ "${CX:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testCredentialExchangeFromPasswords
 # A name means the newest runtime's simulator: pass an id for an older one.
 dest=name; echo "$sim" | grep -Eq '^[0-9A-F-]{36}$' && dest=id

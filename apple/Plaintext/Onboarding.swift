@@ -337,7 +337,7 @@ struct CreateStep: View {
                 Field(label: "Password") {
                     HStack {
                         Group {
-                            if reveal { TextField("A long, memorable password", text: $flow.password) } else { SecureField("A long, memorable password", text: $flow.password) }
+                            if reveal { RevealedPassword(title: "A long, memorable password", text: $flow.password, newPassword: true) } else { SecureField("A long, memorable password", text: $flow.password) }
                         }
                         .plainInput()
                         .textContentType(.newPassword)

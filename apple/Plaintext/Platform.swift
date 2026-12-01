@@ -273,3 +273,104 @@ enum AppBadge {
     }
     #endif
 }
+
+/// A revealed password. A double tap or double-click selects all of it, not
+/// just the run between two symbols, so Copy can't take a fragment (#1208).
+#if os(iOS)
+struct RevealedPassword: UIViewRepresentable {
+    let title: String
+    @Binding var text: String
+    /// A wrapped UIKit field doesn't see `.textContentType` from SwiftUI.
+    var newPassword = false
+
+    /// Copy and Cut select everything first; a double tap's selection widens
+    /// to the whole password as it's made, so the edit menu shows it.
+    final class Field: UITextField, UITextFieldDelegate {
+        var changed: (String) -> Void = { _ in }
+
+        override func copy(_ sender: Any?) {
+            selectedTextRange = textRange(from: beginningOfDocument, to: endOfDocument)
+            super.copy(sender)
+        }
+
+        override func cut(_ sender: Any?) {
+            selectedTextRange = textRange(from: beginningOfDocument, to: endOfDocument)
+            super.cut(sender)
+        }
+
+        func textFieldDidChangeSelection(_ field: UITextField) {
+            // Every text change moves the selection, undo too, which sends no .editingChanged.
+            changed(text ?? "")
+            // Not while a keyboard is composing (marked text): that would commit it mid-word.
+            guard markedTextRange == nil, let r = selectedTextRange, !r.isEmpty,
+                  compare(r.start, to: beginningOfDocument) != .orderedSame || compare(r.end, to: endOfDocument) != .orderedSame
+            else { return }
+            selectedTextRange = textRange(from: beginningOfDocument, to: endOfDocument)
+        }
+
+        @objc func edited() { changed(text ?? "") }
+    }
+
+    func makeUIView(context: Context) -> Field {
+        let f = Field()
+        f.delegate = f
+        f.placeholder = title
+        f.accessibilityLabel = title
+        if newPassword { f.textContentType = .newPassword }
+        f.font = UIFontMetrics(forTextStyle: .body).scaledFont(for: .monospacedSystemFont(ofSize: 17, weight: .regular))
+        f.adjustsFontForContentSizeCategory = true
+        f.autocapitalizationType = .none
+        f.autocorrectionType = .no
+        f.spellCheckingType = .no
+        f.smartDashesType = .no
+        f.smartQuotesType = .no
+        f.smartInsertDeleteType = .no
+        f.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        f.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        f.addTarget(f, action: #selector(Field.edited), for: .editingChanged)
+        f.addTarget(f, action: #selector(UIResponder.resignFirstResponder), for: .editingDidEndOnExit)
+        return f
+    }
+
+    func updateUIView(_ f: Field, context: Context) {
+        f.changed = { if text != $0 { text = $0 } }
+        if f.text != text { f.text = text }
+    }
+}
+#else
+struct RevealedPassword: View {
+    let title: String
+    @Binding var text: String
+    var newPassword = false // the parent's .textContentType reaches a SwiftUI field
+
+    var body: some View {
+        if #available(macOS 15, *) {
+            WholeSelection(title: title, text: $text)
+        } else {
+            // ponytail: macOS 14 has no selection binding and keeps word selection; an NSTextField subclass if it matters.
+            TextField(title, text: $text)
+        }
+    }
+}
+
+/// Any selection widens to the whole password.
+@available(macOS 15, *)
+private struct WholeSelection: View {
+    let title: String
+    @Binding var text: String
+    @State private var selection: TextSelection?
+
+    var body: some View {
+        TextField(title, text: $text, selection: $selection)
+            .onChange(of: selection) { _, new in
+                // SwiftUI reads these indices as UTF-16 offsets: compare and build them
+                // on a UTF-16 copy. A selection from before the password changed may
+                // point past its end.
+                let s = NSString(string: text) as String
+                let all = s.startIndex..<s.endIndex
+                guard case .selection(let r)? = new?.indices, !r.isEmpty, r.upperBound <= s.endIndex, r != all else { return }
+                selection = TextSelection(range: all)
+            }
+    }
+}
+#endif
