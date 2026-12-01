@@ -140,7 +140,7 @@ fun ItemsScreen() {
             }
         },
     ) { pad ->
-        PullToRefreshBox(isRefreshing = model.syncing, onRefresh = { model.syncAll() }, modifier = Modifier.padding(pad).fillMaxSize()) {
+        PullToRefreshBox(isRefreshing = model.syncing, onRefresh = { model.syncAll(asked = true) }, modifier = Modifier.padding(pad).fillMaxSize()) {
             if (model.items.isEmpty()) {
                 Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
                     if (model.query.isEmpty() && model.filter == Filter.All) {
@@ -247,6 +247,8 @@ fun ItemRow(s: ItemSummary, onClick: (() -> Unit)? = null) {
     val multi = model.accounts.size > 1 || model.vaults.size > 1
     val secondary = if (model.filter is Filter.Vault || !multi) s.subtitle else listOf(s.subtitle, s.vaultName).filter { it.isNotEmpty() }.joinToString(" · ")
     val trashed = s.trashed > 0uL
+    // Each flag change sends both flags as they are now: one waits for the other, or it would undo it.
+    val flagging = "flags/${s.ref.key}" in model.running
     val current by rememberUpdatedState(s)
     val state = rememberSwipeToDismissBoxState(confirmValueChange = {
         val s = current
@@ -261,12 +263,12 @@ fun ItemRow(s: ItemSummary, onClick: (() -> Unit)? = null) {
         if (s.hasUsername) add(CustomAccessibilityAction("Copy username") { model.copyField(s.ref, "username"); true })
         if (s.hasPassword) add(CustomAccessibilityAction("Copy password") { model.copyField(s.ref, "password"); true })
         if (s.hasTotp) add(CustomAccessibilityAction("Copy one-time code") { model.copyField(s.ref, "totp"); true })
-        if (!trashed) add(CustomAccessibilityAction(if (s.favorite) "Remove from Favorites" else "Add to Favorites") { model.setFlags(s.ref, !s.favorite, s.archived); true })
+        if (!trashed && !flagging) add(CustomAccessibilityAction(if (s.favorite) "Remove from Favorites" else "Add to Favorites") { model.setFlags(s.ref, !s.favorite, s.archived); true })
     }
     SwipeToDismissBox(
         state = state,
         enableDismissFromStartToEnd = s.hasPassword && onClick == null,
-        enableDismissFromEndToStart = onClick == null && !trashed,
+        enableDismissFromEndToStart = onClick == null && !trashed && !flagging,
         backgroundContent = {
             val toEnd = state.dismissDirection == SwipeToDismissBoxValue.StartToEnd
             Row(
@@ -305,8 +307,8 @@ fun ItemRow(s: ItemSummary, onClick: (() -> Unit)? = null) {
                     if (canWrite) DropdownMenuItem({ Text("Restore") }, { model.restore(s.ref); menu = false })
                     if (canWrite) DropdownMenuItem({ Text("Delete for good", color = P.danger) }, { model.purging = s; menu = false })
                 } else {
-                    DropdownMenuItem({ Text(if (s.favorite) "Remove from Favorites" else "Add to Favorites") }, { model.setFlags(s.ref, !s.favorite, s.archived); menu = false })
-                    DropdownMenuItem({ Text(if (s.archived) "Unarchive" else "Archive") }, { model.setFlags(s.ref, s.favorite, !s.archived); menu = false })
+                    DropdownMenuItem({ Text(if (s.favorite) "Remove from Favorites" else "Add to Favorites") }, { model.setFlags(s.ref, !s.favorite, s.archived); menu = false }, enabled = !flagging)
+                    DropdownMenuItem({ Text(if (s.archived) "Unarchive" else "Archive") }, { model.setFlags(s.ref, s.favorite, !s.archived); menu = false }, enabled = !flagging)
                     DropdownMenuItem({ Text("Edit") }, { model.edit(s.ref); menu = false })
                     DropdownMenuItem({ Text("Delete", color = P.danger) }, { model.delete(s.ref, s.title); menu = false })
                 }

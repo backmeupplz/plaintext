@@ -1,36 +1,51 @@
 // Settings: add and remove accounts and the security keys that unlock them,
 // unlocking with such a key, auto-lock, the fill shortcut.
-import { ask, b64, bytes, el, explain, icon, keyStep, problemText } from './lib/ui.js'
+import { ask, b64, busy, bytes, el, explain, icon, keyStep, problemText } from './lib/ui.js'
 
 const $ = (id) => document.getElementById(id)
 const FIREFOX = chrome.runtime.getURL('').startsWith('moz-extension:')
 
 async function refresh() {
-  const st = await ask('status')
+  let st
+  try {
+    st = await ask('status')
+  } catch (x) {
+    return $('accounts').replaceChildren(el('li', { class: 'error' }, explain(x)))
+  }
   $('lock').value = String(st.lockMinutes)
   $('accounts').replaceChildren(
     ...(st.accounts.length
-      ? st.accounts.map((a, i) =>
-          el(
+      ? st.accounts.map((a, i) => {
+          const err = el('p', { class: 'error', role: 'alert' })
+          return el(
             'li',
             {},
             el(
               'div',
               { class: 'account' },
               el('div', { class: 'who' }, el('div', {}, a.username), el('div', { class: 'muted' }, `${a.server}${a.unlocked ? '' : ' · locked'}`)),
-              el('button', { type: 'button', onclick: () => remove(a) }, 'Sign out'),
+              el('button', { type: 'button', onclick: (e) => remove(a, e.currentTarget, err) }, 'Sign out'),
             ),
+            err,
             keys(a, i),
-          ),
-        )
+          )
+        })
       : [el('li', { class: 'muted' }, 'No accounts yet.')]),
   )
 }
 
-async function remove(a) {
+async function remove(a, btn, err) {
   if (!confirm(`Sign out of ${a.username} on ${a.server}? You'll need its Secret Key to add it again.`)) return
-  await ask('remove', { key: a.key })
-  refresh()
+  busy(btn, true)
+  err.textContent = ''
+  try {
+    await ask('remove', { key: a.key })
+    await refresh()
+  } catch (x) {
+    err.textContent = explain(x)
+  } finally {
+    busy(btn, false)
+  }
 }
 
 // ---------- Security keys (DESIGN "Security keys") ----------
@@ -110,7 +125,7 @@ function keys(a, i) {
       hidden: true,
       onsubmit: async (e) => {
         e.preventDefault()
-        go.disabled = true
+        busy(go, true)
         msg.className = 'muted'
         try {
           if (!got) {
@@ -124,7 +139,7 @@ function keys(a, i) {
           msg.className = 'error'
           msg.textContent = keyError(x)
         } finally {
-          go.disabled = false
+          busy(go, false)
         }
       },
     },
@@ -135,17 +150,20 @@ function keys(a, i) {
     pw,
     go,
   )
-  const remove = async (k) => {
+  const remove = async (k, btn) => {
+    busy(btn, true)
     try {
       // Read now, not from when the list was drawn: the account may have been locked or unlocked since.
       const now = (await ask('status')).accounts.find((x) => x.key === a.key)?.keys.find((x) => x.name === k.name)?.now
       const locks = now ? `, and since ${a.username} is unlocked with it, removing it locks ${a.username} now` : ''
       if (!confirm(`Remove ${k.name}? It won’t unlock ${a.username} here any more${locks}.`)) return
       await ask('removeKey', { key: a.key, name: k.name })
-      refresh()
+      await refresh()
     } catch (x) {
       msg.className = 'error'
       msg.textContent = explain(x)
+    } finally {
+      busy(btn, false)
     }
   }
   return el(
@@ -157,7 +175,7 @@ function keys(a, i) {
         { class: 'key' },
         icon('key-round'),
         el('div', { class: 'who' }, k.name, el('span', { class: 'muted' }, ` · added ${new Date(k.added).toLocaleDateString()}`)),
-        el('button', { type: 'button', 'aria-label': `Remove security key ${k.name}`, onclick: () => remove(k) }, 'Remove'),
+        el('button', { type: 'button', 'aria-label': `Remove security key ${k.name}`, onclick: (e) => remove(k, e.currentTarget) }, 'Remove'),
       ),
     ),
     el('button', { type: 'button', class: 'add-key', onclick: () => ((form.hidden = !form.hidden), form.hidden || name.focus()) }, icon('key-round'), 'Add a security key'),
@@ -187,7 +205,7 @@ document.addEventListener('visibilitychange', offerAgain)
 $('unlock-form').addEventListener('submit', async (e) => {
   e.preventDefault()
   const [msg, btn, pw] = [$('unlock-msg'), $('unlock-btn'), $('unlock-password')]
-  btn.disabled = true
+  busy(btn, true)
   msg.className = 'muted'
   msg.textContent = ''
   try {
@@ -205,7 +223,8 @@ $('unlock-form').addEventListener('submit', async (e) => {
     pw.value = ''
     $('unlock-pw').hidden = true
     btn.textContent = 'Use my security key'
-    const more = (await keyUnlocking()).allow.length > 0
+    // Unlocked either way: not knowing what's left mustn't read as a failure.
+    const more = (await keyUnlocking().catch(() => null))?.allow.length > 0
     const notes = r.problems.map((p) => problemText(p.text)).join(' ')
     msg.className = ''
     msg.textContent = `Unlocked ${r.username} on ${new URL(r.server).host}. ${more ? 'Use your key again for another account, or close this tab.' : 'You can close this tab.'}${notes ? ` ${notes}` : ''}`
@@ -227,7 +246,7 @@ $('unlock-form').addEventListener('submit', async (e) => {
       btn.textContent = 'Use my security key'
     }
   } finally {
-    btn.disabled = false
+    busy(btn, false)
   }
 })
 
@@ -244,7 +263,7 @@ $('add').addEventListener('submit', (e) => {
     msg.textContent = 'Enter the server address, starting with https://.'
     return
   }
-  btn.disabled = true
+  busy(btn, true)
   msg.className = 'muted'
   msg.textContent = 'Signing in… this takes a few seconds.'
   ask('add', { server: url.href, secretKey: $('sk').value, password: $('pw').value })
@@ -263,7 +282,7 @@ $('add').addEventListener('submit', (e) => {
       msg.className = 'error'
       msg.textContent = explain(x)
     })
-    .finally(() => (btn.disabled = false))
+    .finally(() => busy(btn, false))
 })
 
 // The popup hands a sign-in waiting for the security key to this tab, since the
@@ -287,7 +306,14 @@ if (handed) {
     .catch((x) => step.replaceChildren(el('p', { class: 'error' }, explain(x))))
 }
 
-$('lock').addEventListener('change', () => ask('settings', { lockMinutes: $('lock').value }))
+$('lock').addEventListener('change', () => {
+  $('lock-msg').textContent = ''
+  ask('settings', { lockMinutes: $('lock').value }).catch((x) => {
+    $('lock-msg').textContent = explain(x)
+    // Show what's still in effect, not the choice that didn't save.
+    ask('status').then((st) => ($('lock').value = String(st.lockMinutes)), () => {})
+  })
+})
 
 chrome.commands.getAll().then((cmds) => {
   const keys = cmds.find((c) => c.name === 'fill')?.shortcut

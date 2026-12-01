@@ -165,6 +165,10 @@ struct AccountSettings: View {
     @State private var confirmSignOut = false
     @State private var password = ""
     @State private var busy = false
+    /// An unlock waiting for the account's security key, since this lock generation.
+    @State private var keyGen: Int?
+    /// The devices and people loading as the screen opens (apart from `busy`, which guards the buttons).
+    @State private var loading = false
 
     private var info: AccountInfo? { model.account(known.id) }
     @State private var open = false
@@ -199,12 +203,25 @@ struct AccountSettings: View {
             }
             if info == nil {
                 Section("Locked") {
-                    SecureField("Password", text: $password).onSubmit(unlock)
-                    Button("Unlock", action: unlock).disabled(password.isEmpty || busy)
+                    if let g = keyGen, model.keyPage != nil {
+                        KeyStepView { r in
+                            model.unlocked(known, r, since: g)
+                            Task { await load() }
+                        }
+                    } else {
+                        SecureField("Password", text: $password).onSubmit(unlock)
+                        Button(action: unlock) {
+                            if busy { ProgressView().controlSize(.small) } else { Text("Unlock") }
+                        }
+                        .disabled(password.isEmpty || busy)
+                    }
                 }
             } else {
                 Section {
-                    Button { if let sk = secretKey() { deviceCode = try? model.core.addDeviceCode(account: known.id, secretKey: sk) } } label: {
+                    Button {
+                        guard let sk = secretKey() else { return }
+                        do { deviceCode = try model.core.addDeviceCode(account: known.id, secretKey: sk) } catch { model.show(error) }
+                    } label: {
                         Label("Add a device", systemImage: "qrcode")
                     }
                     Button {
@@ -227,14 +244,14 @@ struct AccountSettings: View {
                             }
                             Spacer()
                             if !s.current {
-                                Button("Sign out", role: .destructive) { end(s) }.buttonStyle(.borderless)
+                                Button("Sign out", role: .destructive) { end(s) }.buttonStyle(.borderless).disabled(busy)
                             }
                         }
                     }
                 }
                 if info?.admin == true || open {
                     Section {
-                        Button { makeInvite() } label: { Label("Invite someone", systemImage: "person.badge.plus") }
+                        Button { makeInvite() } label: { Label("Invite someone", systemImage: "person.badge.plus") }.disabled(busy)
                         if let invite {
                             QRImage(text: invite).frame(maxWidth: 200).frame(maxWidth: .infinity)
                             Text(invite).font(.caption.monospaced())
@@ -248,7 +265,7 @@ struct AccountSettings: View {
                                     if u.isAgent { Text("agent of \(u.owner ?? "")").font(.caption).foregroundStyle(Palette.muted) }
                                     Spacer()
                                     if u.disabled { Text("Disabled").font(.caption).foregroundStyle(Palette.muted) } else {
-                                        Button("Disable", role: .destructive) { disable(u.username) }.buttonStyle(.borderless)
+                                        Button("Disable", role: .destructive) { disable(u.username) }.buttonStyle(.borderless).disabled(busy)
                                     }
                                 }
                             }
@@ -267,9 +284,16 @@ struct AccountSettings: View {
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)
         .background(Palette.bg)
+        // Loading, ending a session, inviting or disabling someone (the password unlock has its own).
+        .overlay { if (busy || loading) && info != nil { ProgressView() } }
         .navigationTitle(known.name)
         .inlineTitle()
-        .task { await load() }
+        // The devices and people come from the server.
+        .task {
+            loading = true
+            await load()
+            loading = false
+        }
         .sheet(isPresented: Binding(get: { deviceCode != nil }, set: { if !$0 { deviceCode = nil } })) { AddDeviceSheet(code: deviceCode ?? "") }
         .sheet(isPresented: $changing) { ChangePassword(known: known) }
         .sheet(isPresented: Binding(get: { largeKey != nil }, set: { if !$0 { largeKey = nil } })) { LargeType(text: largeKey ?? "") }
@@ -303,12 +327,17 @@ struct AccountSettings: View {
     private func load() async {
         guard info != nil else { return }
         let server = known.server
+        // Only whether to offer invites: unreachable, the lists below say so.
         open = (try? await Task.detached { try serverInfo(server: server) }.value)?.open ?? false
-        sessions = (try? await model.call { [known] in try $0.sessions(account: known.id) }) ?? []
-        if info?.admin == true { users = (try? await model.call { [known] in try $0.users(account: known.id) }) ?? [] }
+        // Not an empty list: that would read as no other devices.
+        do {
+            sessions = try await model.call { [known] in try $0.sessions(account: known.id) }
+            if info?.admin == true { users = try await model.call { [known] in try $0.users(account: known.id) } }
+        } catch { model.show(error) }
     }
 
     private func unlock() {
+        guard !password.isEmpty, !busy else { return }
         busy = true
         let pw = password
         Task {
@@ -317,25 +346,38 @@ struct AccountSettings: View {
                 try await model.unlock(known, password: pw)
                 password = ""
                 await load()
+            } catch PlaintextError.KeyNeeded {
+                keyGen = model.lockGen
+                password = ""
             } catch { model.show(error) }
         }
     }
 
     private func end(_ s: SessionData) {
-        Task {
-            do { try await model.call { [known] in try $0.endSession(account: known.id, id: s.id) }; await load() } catch { model.show(error) }
+        run { [known] in
+            try await model.call { try $0.endSession(account: known.id, id: s.id) }
+            await load()
         }
     }
 
     private func makeInvite() {
-        Task {
-            do { invite = try await model.call { [known] in try $0.invite(account: known.id) } } catch { model.show(error) }
-        }
+        run { [known] in invite = try await model.call { try $0.invite(account: known.id) } }
     }
 
     private func disable(_ u: String) {
+        run { [known] in
+            try await model.call { try $0.disableUser(account: known.id, username: u) }
+            await load()
+        }
+    }
+
+    /// One server call at a time, with the spinner up meanwhile.
+    private func run(_ work: @escaping @MainActor () async throws -> Void) {
+        guard !busy else { return }
+        busy = true
         Task {
-            do { try await model.call { [known] in try $0.disableUser(account: known.id, username: u) }; await load() } catch { model.show(error) }
+            defer { busy = false }
+            do { try await work() } catch { model.show(error) }
         }
     }
 }
@@ -413,12 +455,18 @@ struct ChangePassword: View {
             .navigationTitle("Change password")
             .inlineTitle()
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(busy) }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Change", action: change).disabled(old.isEmpty || passwordStrength(password: new).level < 1 || busy)
+                    if busy {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Button("Change", action: change).disabled(old.isEmpty || passwordStrength(password: new).level < 1)
+                    }
                 }
             }
         }
+        // Not mid-change: whether it worked shows here.
+        .interactiveDismissDisabled(busy)
         #if os(macOS)
         .frame(width: 420, height: 320)
         #endif
@@ -428,6 +476,7 @@ struct ChangePassword: View {
         guard let sk = Keychain.secretKey(for: known) else { error = lostSecretKey; return }
         let (o, n) = (old, new)
         busy = true
+        error = nil
         Task {
             defer { busy = false }
             do {

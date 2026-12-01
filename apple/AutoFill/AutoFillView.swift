@@ -58,9 +58,11 @@ struct AutoFillView: View {
             }
         } else if !model.unlocked {
             Message(icon: Biometrics.icon, text: "Unlock Plaintext to fill") {
-                Button("Unlock with \(Biometrics.name ?? "your passcode")") { Task { await model.unlock() } }
-                    .buttonStyle(PrimaryButtonStyle())
-                    .disabled(model.unlocking)
+                Button { Task { await model.unlock() } } label: {
+                    if model.unlocking { ProgressView().tint(Palette.accentFg) } else { Text("Unlock with \(Biometrics.name ?? "your passcode")") }
+                }
+                .buttonStyle(PrimaryButtonStyle(busy: model.unlocking))
+                .disabled(model.unlocking)
             }
         } else {
             switch model.request {
@@ -103,6 +105,8 @@ struct AutoFillView: View {
             }
         }
         .disabled(model.busy)
+        // Signing in with a passkey.
+        .overlay { if model.busy { ProgressView() } }
         .searchable(text: $model.query, prompt: "Search logins")
     }
 
@@ -133,9 +137,11 @@ struct AutoFillView: View {
             if !user.isEmpty { Text(user).foregroundStyle(Palette.muted) }
             Text("It goes into your login for this site, or a new one in your default vault, and syncs to your other devices.")
                 .font(.callout).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
-            Button("Save passkey") { Task { await model.register() } }
-                .buttonStyle(PrimaryButtonStyle())
-                .disabled(model.busy)
+            Button { Task { await model.register() } } label: {
+                if model.busy { ProgressView().tint(Palette.accentFg) } else { Text("Save passkey") }
+            }
+            .buttonStyle(PrimaryButtonStyle(busy: model.busy))
+            .disabled(model.busy)
         }
         .padding(24)
         .frame(maxWidth: 420, maxHeight: .infinity)

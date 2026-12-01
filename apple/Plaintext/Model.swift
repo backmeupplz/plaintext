@@ -143,6 +143,8 @@ final class AppModel: ObservableObject {
     /// by the banner, which may go away first; a lock closes it, and so does a
     /// change to its vault's warning (`reload`).
     @Published var reviewing: UnsentRequest?
+    /// The Mac Settings window's banner asked for `reviewing`: its dialog shows there, not on the main window.
+    var reviewInSettings = false
     struct UnsentRequest {
         let account: String
         let vault: String
@@ -151,6 +153,10 @@ final class AppModel: ObservableObject {
         let warning: String
     }
     @Published var syncing = false
+    /// Item changes still on their way to the server (a slow one holds them up).
+    @Published var saving = 0
+    /// A pull to refresh asked while a sync was running: that one reports being offline.
+    private var loud = false
     /// An item in Recently Deleted to delete for good, once the person confirms.
     @Published var purging: ItemSummary?
     /// The item last deleted for good (`ItemRef.id`): the phone's item screen goes back to the list.
@@ -603,10 +609,20 @@ final class AppModel: ObservableObject {
 
     private var autoFillStale = false
 
-    func syncAll() async {
-        guard !locked, !syncing else { return }
+    /// Inbox entries saved or dismissed here: gone from the server, so a sync that
+    /// started before can't bring them back.
+    var droppedInbox = Set<String>()
+
+    /// `quiet` leaves out being offline, which the automatic syncs run into
+    /// all the time; a pull to refresh says so.
+    func syncAll(quiet: Bool = true) async {
+        guard !locked else { return }
+        if !quiet { loud = true }
+        guard !syncing else { return }
         syncing = true
-        defer { syncing = false }
+        // Only a sync that began before a drop can bring its entry back; this one asks the server afresh.
+        droppedInbox.removeAll()
+        defer { (syncing, loud) = (false, false) }
         let ids = accounts.map(\.id)
         let gen = lockGen
         var firstError: Error?
@@ -626,9 +642,9 @@ final class AppModel: ObservableObject {
             for await (id, err, box) in g {
                 // Locked meanwhile: keep nothing decrypted.
                 if gen != lockGen { continue }
-                if let box { inbox[id] = box }
+                if let box { inbox[id] = box.filter { !droppedInbox.contains($0.id) } }
                 if let err, !(err is CancellationError) {
-                    if case PlaintextError.Network = err { continue }
+                    if case PlaintextError.Network = err, !loud { continue }
                     if case PlaintextError.Locked = err { continue }
                     if case PlaintextError.SignedOut = err, let k = known(id) {
                         // Keep this device's copies: they hold the rollback guard and pins.
@@ -809,8 +825,15 @@ final class AppModel: ObservableObject {
             ?? core.trashedItems(query: "").first { $0.key == key }
     }
 
+    /// Items whose favorite/archive change is on its way: both flags go together, so a second
+    /// tap before the first reloads would send a stale one and undo it.
+    @Published var flagging = Set<String>()
+
     func setFlags(_ ref: ItemRef, favorite: Bool, archived: Bool) {
+        guard flagging.insert(ref.id).inserted else { return }
         Task {
+            saving += 1
+            defer { saving -= 1; flagging.remove(ref.id) }
             do {
                 try await call { try $0.setFlags(account: ref.account, vault: ref.vault, id: ref.item, favorite: favorite, archived: archived) }
                 reload()
@@ -823,6 +846,8 @@ final class AppModel: ObservableObject {
         if selection == ref.id { selection = nil }
         let gen = lockGen
         Task {
+            saving += 1
+            defer { saving -= 1 }
             do {
                 try await call { try $0.trashItem(account: ref.account, vault: ref.vault, id: ref.item) }
                 // Locked meanwhile (offline, the call can wait out a timeout): nothing to show.
@@ -836,6 +861,8 @@ final class AppModel: ObservableObject {
     /// Bring an item back from Recently Deleted.
     func restore(_ ref: ItemRef) {
         Task {
+            saving += 1
+            defer { saving -= 1 }
             do {
                 try await call { try $0.restoreItem(account: ref.account, vault: ref.vault, id: ref.item) }
                 reload()
@@ -847,6 +874,8 @@ final class AppModel: ObservableObject {
     func deleteForGood(_ ref: ItemRef) {
         if selection == ref.id { selection = nil }
         Task {
+            saving += 1
+            defer { saving -= 1 }
             do {
                 try await call { try $0.purgeItem(account: ref.account, vault: ref.vault, id: ref.item) }
                 purged = ref.id
@@ -866,7 +895,9 @@ final class AppModel: ObservableObject {
     }
 
     /// The breach check: only five characters of each password's SHA-1 leave the device.
-    func runBreachCheck() async {
+    /// Throws when a lookup fails, rather than report a partial check as clean.
+    func runBreachCheck() async throws {
+        let gen = lockGen
         var found: [String: UInt64] = [:]
         var seen: [String: UInt64] = [:]
         for s in core.items(account: nil, vault: nil, query: "", archived: false) where s.hasPassword {
@@ -874,12 +905,13 @@ final class AppModel: ObservableObject {
             let pw = d.password
             let n: UInt64
             if let cached = seen[pw] { n = cached } else {
-                guard let c = try? await call({ _ in try breachCount(password: pw) }) else { continue }
+                let c = try await call { _ in try breachCount(password: pw) }
                 seen[pw] = c
                 n = c
             }
             if n > 0 { found[s.key] = n }
         }
-        breached = found
+        // Locked meanwhile: the items after the lock were skipped, so this count would be short.
+        if gen == lockGen { breached = found }
     }
 }

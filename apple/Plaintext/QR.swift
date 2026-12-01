@@ -70,9 +70,11 @@ struct CodeScanner: View {
                 #endif
                 if let error { Note(text: error, icon: "exclamationmark.circle", color: Palette.danger) }
                 Spacer()
-                Button("Use this code") { submit(pasted) }
-                    .buttonStyle(PrimaryButtonStyle())
-                    .disabled(pasted.trimmingCharacters(in: .whitespaces).isEmpty)
+                Button { submit(pasted) } label: {
+                    if checking { ProgressView().tint(Palette.accentFg) } else { Text("Use this code") }
+                }
+                .buttonStyle(PrimaryButtonStyle(busy: checking))
+                .disabled(checking || pasted.trimmingCharacters(in: .whitespaces).isEmpty)
             }
             .padding(24)
             .background(Palette.bg.ignoresSafeArea())

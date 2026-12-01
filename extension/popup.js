@@ -1,7 +1,7 @@
 // The toolbar popup: unlock, the current site's logins first, fill, copy, the
 // generator and an item view. Secrets come from the background one item at a
 // time, only when the user opens or copies them.
-import { ask, copy, el, explain, icon, iconButton, keyStep, monogram, problemText } from './lib/ui.js'
+import { ask, busy, copy, el, explain, icon, iconButton, keyStep, monogram, problemText } from './lib/ui.js'
 
 const main = document.getElementById('main')
 const status = document.getElementById('status')
@@ -109,15 +109,15 @@ function nativeLocked(accounts) {
   const err = el('p', { class: 'error', role: 'alert' })
   const go = el('button', { class: 'primary', type: 'button' }, icon('lock'), nativeUnlock)
   go.onclick = async () => {
-    go.disabled = true
+    busy(go, true)
     err.textContent = ''
     try {
       await ask('unlock')
-      landing()
+      await landing()
     } catch (x) {
       err.textContent = explain(x)
     } finally {
-      go.disabled = false
+      busy(go, false)
     }
   }
   main.replaceChildren(
@@ -139,7 +139,7 @@ function keyPanel(waits) {
 
 async function unlock(e, pw, go, err) {
   e.preventDefault()
-  go.disabled = true
+  busy(go, true)
   go.lastChild.textContent = 'Unlocking…'
   err.textContent = ''
   try {
@@ -158,11 +158,12 @@ async function unlock(e, pw, go, err) {
     const notes = [changed && explain({ name: changed.error, message: changed.message }), others && `${others} account${others > 1 ? 's use' : ' uses'} another password and stayed locked.`]
     if (failed.length) say(notes.filter(Boolean).join(' '), 'warn')
     const problems = results.flatMap((r) => r.problems ?? [])
-    return landing(problems)
+    // Busy until the list is up, not just the unlock.
+    return await landing(problems)
   } catch (x) {
     err.textContent = explain(x)
   } finally {
-    go.disabled = false
+    busy(go, false)
     go.lastChild.textContent = 'Unlock'
     pw.select()
   }
@@ -178,7 +179,9 @@ async function home(problems = []) {
   main.replaceChildren(
     header(
       iconButton('wand-sparkles', 'Generate a password', () => generator()),
-      native ? null : iconButton('refresh-cw', 'Sync now', async () => {
+      native ? null : iconButton('refresh-cw', 'Sync now', async (e) => {
+        const b = e.currentTarget
+        busy(b, true)
         say('Syncing…')
         try {
           const p = await ask('sync')
@@ -187,12 +190,22 @@ async function home(problems = []) {
           await render(list)
         } catch (x) {
           say(explain(x), 'error')
+        } finally {
+          busy(b, false)
         }
       }),
       native ? null : iconButton('settings', 'Settings', openSettings),
-      iconButton('lock', 'Lock', async () => {
-        await ask('lock')
-        start()
+      iconButton('lock', 'Lock', async (e) => {
+        const b = e.currentTarget
+        busy(b, true)
+        try {
+          await ask('lock')
+          await start()
+        } catch (x) {
+          say(explain(x), 'error')
+        } finally {
+          busy(b, false)
+        }
       }),
     ),
     el('div', { class: 'search' }, icon('search'), search),
@@ -238,12 +251,14 @@ async function offerSave(note) {
     el(
       'div',
       { class: 'row-actions' },
-      el('button', { class: 'small', type: 'button', onclick: () => decide(false) }, 'Not now'),
-      el('button', { class: 'primary small', type: 'button', onclick: () => decide(true) }, update ? 'Update' : 'Save'),
+      el('button', { class: 'small', type: 'button', onclick: (e) => decide(false, e.currentTarget) }, 'Not now'),
+      el('button', { class: 'primary small', type: 'button', onclick: (e) => decide(true, e.currentTarget) }, update ? 'Update' : 'Save'),
     ),
   )
-  async function decide(yes) {
-    banner.remove()
+  // The offer stays, busy, until the server has the login: saving can take a while.
+  async function decide(yes, btn) {
+    for (const b of banner.querySelectorAll('button')) b.disabled = true
+    busy(btn, true)
     try {
       const r = await ask('savePending', { tabId, save: yes })
       if (r?.queued) say("Saved on this device. It goes to your server at the next sync.", 'warn')
@@ -251,6 +266,9 @@ async function offerSave(note) {
       if (yes) refreshList()
     } catch (e) {
       say(explain(e), 'error')
+    } finally {
+      // Gone either way: the background dropped the offer when asked.
+      banner.remove()
     }
   }
   note.querySelector('.offer:not(.leave)')?.remove()
@@ -272,7 +290,7 @@ async function lockedAccounts(note) {
         hidden: true,
         onsubmit: async (e) => {
           e.preventDefault()
-          go.disabled = true
+          busy(go, true)
           err.textContent = ''
           try {
             const [r] = await ask('unlock', { password: pw.value, key: a.key })
@@ -282,7 +300,7 @@ async function lockedAccounts(note) {
           } catch (x) {
             err.textContent = explain(x)
           } finally {
-            go.disabled = false
+            busy(go, false)
           }
         },
       },
@@ -337,18 +355,21 @@ function problem(note, p) {
   )
   banner.about = p.about && `${p.key} ${p.about}`
   banner.leaveKey = p.vault && `${p.key} ${p.vault}`
-  if (p.vault) banner.append(el('button', { class: 'small', type: 'button', onclick: () => confirmLeave(note, banner, p) }, 'Leave…'))
-  if (p.unsent) banner.append(el('button', { class: 'small', type: 'button', onclick: () => reviewUnsent(note, banner, p) }, 'Review…'))
+  if (p.vault) banner.append(el('button', { class: 'small', type: 'button', onclick: (e) => confirmLeave(note, banner, p, e.currentTarget) }, 'Leave…'))
+  if (p.unsent) banner.append(el('button', { class: 'small', type: 'button', onclick: (e) => reviewUnsent(note, banner, p, e.currentTarget) }, 'Review…'))
   return banner
 }
 
 /** Say what leaving does, as the CLI does, before it happens. */
-async function confirmLeave(note, banner, p) {
+async function confirmLeave(note, banner, p, btn) {
   let c
+  busy(btn, true)
   try {
     c = await ask('leaveCheck', { key: p.key, vault: p.vault })
   } catch (e) {
     return say(explain(e), 'error')
+  } finally {
+    busy(btn, false)
   }
   const name = c.name || 'this vault'
   const warnings = [
@@ -368,7 +389,7 @@ async function confirmLeave(note, banner, p) {
     'div',
     { class: 'banner offer leave', role: 'group', 'aria-label': `Leave ${name}` },
     el('div', { class: 'row-text' }, el('div', {}, `Leave ${name}?`), el('div', { class: 'muted small-text' }, warnings.filter(Boolean).join(' '))),
-    el('div', { class: 'row-actions' }, cancel, el('button', { class: 'primary small', type: 'button', onclick: () => leave() }, 'Leave vault')),
+    el('div', { class: 'row-actions' }, cancel, el('button', { class: 'primary small', type: 'button', onclick: (e) => leave(e.currentTarget) }, 'Leave vault')),
   )
   box.leaveKey = key
   // A sync during the check may have rebuilt the banners: stand in for this vault's current one.
@@ -384,9 +405,10 @@ async function confirmLeave(note, banner, p) {
       b.querySelector('button')?.focus()
     } else box.remove()
   }
-  async function leave() {
+  async function leave(btn) {
     box.busy = true
     for (const b of box.querySelectorAll('button')) b.disabled = true
+    busy(btn, true)
     try {
       await ask('leave', { key: p.key, vault: p.vault })
       box.remove()
@@ -396,6 +418,7 @@ async function confirmLeave(note, banner, p) {
       render(document.getElementById('list'))
     } catch (e) {
       box.busy = false
+      busy(btn, false)
       back()
       say(explain(e), 'error')
     }
@@ -403,12 +426,15 @@ async function confirmLeave(note, banner, p) {
 }
 
 /** What dropping would lose, shown before anything is dropped. */
-async function reviewUnsent(note, banner, p) {
+async function reviewUnsent(note, banner, p, btn) {
   let c
+  busy(btn, true)
   try {
     c = await ask('unsentChanges', { key: p.key, vault: p.unsent })
   } catch (e) {
     return say(explain(e), 'error')
+  } finally {
+    busy(btn, false)
   }
   // A sync that finished meanwhile put up a new banner for it, or none, or one that
   // reads differently (that one has its own Review…).
@@ -447,14 +473,16 @@ async function reviewUnsent(note, banner, p) {
   // Not the button that drops them: Enter shouldn't.
   keep.focus()
   async function discard() {
-    drop.disabled = keep.disabled = true
+    keep.disabled = true
+    busy(drop, true)
     try {
       const n = await ask('discardChanges', { key: p.key, vault: p.unsent })
       box.remove()
       say(n ? `Dropped ${n} unsent change${n > 1 ? 's' : ''} to ${c.name}.` : `Nothing was left to drop in ${c.name}.`)
       refreshList()
     } catch (e) {
-      drop.disabled = keep.disabled = false
+      keep.disabled = false
+      busy(drop, false)
       say(explain(e), 'error')
     }
   }
@@ -497,51 +525,63 @@ async function render(list) {
 function row(r, data) {
   const secondary = [r.username, data.several ? r.account_name || r.account : null].filter(Boolean).join(' · ') || r.vault_name
   const actions = el('div', { class: 'row-actions' })
-  if (r.here && r.has_password) actions.append(el('button', { class: 'primary small', type: 'button', onclick: (e) => (e.stopPropagation(), fillItem(r)) }, 'Fill'))
+  if (r.here && r.has_password) actions.append(el('button', { class: 'primary small', type: 'button', onclick: (e) => (e.stopPropagation(), fillItem(r, e.currentTarget)) }, 'Fill'))
   if (r.username) actions.append(iconButton('user', `Copy username for ${r.title}`, (e) => (e.stopPropagation(), copy(r.username, say))))
-  if (r.has_password) actions.append(iconButton('copy', `Copy password for ${r.title}`, (e) => (e.stopPropagation(), copyField(r, 'password'))))
+  if (r.has_password) actions.append(iconButton('copy', `Copy password for ${r.title}`, (e) => (e.stopPropagation(), copyField(r, 'password', e.currentTarget))))
   const div = el(
     'div',
-    { class: 'row', tabindex: '0', role: 'button', 'aria-label': `${r.title}, ${secondary}`, onclick: () => itemView(r) },
+    { class: 'row', tabindex: '0', role: 'button', 'aria-label': `${r.title}, ${secondary}`, onclick: () => itemView(r, div) },
     monogram(r.title),
     el('div', { class: 'row-text' }, el('div', { class: 'title' }, r.title || 'Untitled'), el('div', { class: 'muted small-text' }, secondary)),
     actions,
   )
   div.addEventListener('keydown', (e) => {
     if (e.target !== div) return
-    if (e.key === 'Enter') r.here && r.has_password ? fillItem(r) : itemView(r)
+    if (e.key === 'Enter') r.here && r.has_password ? fillItem(r, div) : itemView(r, div)
     if (e.key === 'ArrowDown') div.nextElementSibling?.matches('.row') ? div.nextElementSibling.focus() : null
     if (e.key === 'ArrowUp') (div.previousElementSibling?.matches('.row') ? div.previousElementSibling : document.getElementById('search'))?.focus()
   })
   return div
 }
 
-async function fillItem(r) {
+/** `from`: the button or row that started it, busy meanwhile (a row isn't disabled, so it's checked). */
+async function fillItem(r, from) {
+  if (from.hasAttribute('aria-busy')) return
+  busy(from, true)
   try {
     await ask('fill', { tabId, key: r.account, vault: r.vault, id: r.id })
     close()
   } catch (e) {
     say(explain(e), 'error')
+  } finally {
+    busy(from, false)
   }
 }
 
-async function copyField(r, field) {
+async function copyField(r, field, btn) {
+  busy(btn, true)
   try {
     const it = await ask('item', { key: r.account, vault: r.vault, id: r.id })
     await copy(it[field] ?? '', say)
   } catch (e) {
     say(explain(e), 'error')
+  } finally {
+    busy(btn, false)
   }
 }
 
 // ---------- One item ----------
 
-async function itemView(r) {
+async function itemView(r, row) {
+  if (row.hasAttribute('aria-busy')) return
   let it
+  busy(row, true)
   try {
     it = await ask('item', { key: r.account, vault: r.vault, id: r.id })
   } catch (e) {
     return say(explain(e), 'error')
+  } finally {
+    busy(row, false)
   }
   const fields = []
   if (it.username) fields.push(field('Username', it.username))
@@ -561,7 +601,7 @@ async function itemView(r) {
       'header',
       { class: 'bar' },
       iconButton('arrow-left', 'Back', () => home()),
-      el('div', { class: 'bar-actions' }, r.here && r.has_password ? el('button', { class: 'primary small', onclick: () => fillItem(r) }, 'Fill') : null),
+      el('div', { class: 'bar-actions' }, r.here && r.has_password ? el('button', { class: 'primary small', onclick: (e) => fillItem(r, e.currentTarget) }, 'Fill') : null),
     ),
     el('div', { class: 'item-head' }, monogram(it.title), el('div', {}, el('h2', { class: 'item-title' }, it.title || 'Untitled'), el('div', { class: 'muted small-text' }, `${r.vault_name} · ${it.kind || 'item'}`))),
     el('div', { class: 'fields' }, ...fields),
@@ -614,7 +654,11 @@ function exactHostField(r, it) {
     host = new URL(/^https?:\/\//i.test(it.urls[0]) ? it.urls[0] : `https://${it.urls[0]}`).host
   } catch {}
   const box = el('input', { type: 'checkbox', id: 'exact', checked: it.exact_host })
+  const label = el('label', { class: 'check', for: 'exact' }, box, `Fill only on ${host || 'this exact host'}, not the rest of its site`)
   box.addEventListener('change', async () => {
+    // Busy until the server has it, so a second click can't race the first's undo.
+    busy(label, true)
+    box.disabled = true
     try {
       const done = await ask('setExactHost', { key: r.account, vault: r.vault, id: r.id, exact: box.checked })
       const now = box.checked ? `Fills only on ${host} now.` : 'Fills anywhere on this site now.'
@@ -623,9 +667,12 @@ function exactHostField(r, it) {
       // Only these left the item as it was; any other error kept the change on this device.
       if (['refused', 'not_found', 'locked'].includes(e.name)) box.checked = !box.checked
       say(explain(e), 'error')
+    } finally {
+      busy(label, false)
+      box.disabled = false
     }
   })
-  return el('div', { class: 'field' }, el('label', { class: 'check', for: 'exact' }, box, `Fill only on ${host || 'this exact host'}, not the rest of its site`))
+  return el('div', { class: 'field' }, label)
 }
 
 function urlField(u) {
@@ -648,7 +695,12 @@ async function generator() {
   const strengthText = el('span', { class: 'muted small-text' })
   let password = ''
   const regen = async () => {
-    const g = await ask('generate', { recipe })
+    let g
+    try {
+      g = await ask('generate', { recipe })
+    } catch (e) {
+      return say(explain(e), 'error')
+    }
     password = g.password
     out.textContent = password
     const pct = Math.min(100, (g.bits / 128) * 100)
@@ -678,18 +730,24 @@ async function generator() {
       'div',
       { class: 'pad buttons' },
       iconButton('refresh-cw', 'Another one', regen, 'icon-btn bordered'),
-      el('button', { type: 'button', onclick: () => copy(password, say) }, icon('copy'), 'Copy'),
+      el('button', { type: 'button', onclick: () => (password ? copy(password, say) : regen()) }, icon('copy'), 'Copy'),
       el(
         'button',
         {
           class: 'primary',
           type: 'button',
-          onclick: async () => {
+          onclick: async (e) => {
+            // None was made (the generator failed): try again rather than fill nothing.
+            if (!password) return regen()
+            const b = e.currentTarget
+            busy(b, true)
             try {
               await ask('fillPassword', { tabId, password })
               close()
-            } catch (e) {
-              say(explain(e), 'error')
+            } catch (x) {
+              say(explain(x), 'error')
+            } finally {
+              busy(b, false)
             }
           },
         },

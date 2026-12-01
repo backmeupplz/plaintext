@@ -28,8 +28,12 @@ export async function fillTab(tabId, request) {
     return await ask()
   } catch {
     // Opened before the extension was installed: no content script yet.
-    await chrome.scripting.executeScript({ target: { tabId, frameIds: [0] }, files: ['content.js'] })
-    return ask()
+    // A page the browser keeps extensions out of (its own store, say) or a closed tab: not the browser's own words.
+    const no = () => {
+      throw fail('refused', 'The browser doesn’t let Plaintext into this page, so it can’t fill it.')
+    }
+    await chrome.scripting.executeScript({ target: { tabId, frameIds: [0] }, files: ['content.js'] }).catch(no)
+    return ask().catch(no)
   }
 }
 

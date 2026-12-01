@@ -74,7 +74,26 @@ private final class PrintDone: NSObject {
 extension View {
     /// Save the kit PDF where the user picks.
     func kitExporter(isPresented: Binding<Bool>, pdf: Data, username: String) -> some View {
-        fileExporter(isPresented: isPresented, document: ExportFile(name: "", data: pdf), contentType: .pdf, defaultFilename: "Plaintext Emergency Kit - \(username)") { _ in }
+        modifier(KitExporter(isPresented: isPresented, pdf: pdf, username: username))
+    }
+}
+
+/// A save that failed says so where it was asked for: whoever believes the kit
+/// is saved moves on without it.
+private struct KitExporter: ViewModifier {
+    @Binding var isPresented: Bool
+    let pdf: Data
+    let username: String
+    @State private var failed: String?
+
+    func body(content: Content) -> some View {
+        content
+            .fileExporter(isPresented: $isPresented, document: ExportFile(name: "", data: pdf), contentType: .pdf, defaultFilename: "Plaintext Emergency Kit - \(username)") { r in
+                if case .failure(let e) = r, (e as? CocoaError)?.code != .userCancelled { failed = e.localizedDescription }
+            }
+            .alert("The Emergency Kit wasn't saved", isPresented: Binding(get: { failed != nil }, set: { if !$0 { failed = nil } })) {} message: {
+                Text("\(failed ?? "") Try saving it again, or print it.")
+            }
     }
 }
 

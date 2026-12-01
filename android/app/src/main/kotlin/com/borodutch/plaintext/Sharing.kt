@@ -134,7 +134,7 @@ fun VaultsScreen() {
                 TextButton(enabled = name.isNotBlank(), onClick = {
                     creating = null
                     val n = name
-                    model.act { model.call { it.createVault(acct, n) }; model.reload() }
+                    model.act("new-vault/$acct") { model.call { it.createVault(acct, n) }; model.reload() }
                 }) { Text("Create") }
             },
             dismissButton = { TextButton(onClick = { creating = null }) { Text("Cancel") } },
@@ -153,9 +153,11 @@ fun VaultScreen(account: String, id: String) {
     var name by remember { mutableStateOf(v?.name ?: "") }
     var removing by remember { mutableStateOf<MemberInfo?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var loaded by remember { mutableStateOf(false) }
     val owner = v?.role == Role.OWNER
     suspend fun load() {
         members = runCatching { model.call { it.members(account, id) } }.getOrElse { model.show(it); emptyList() }
+        loaded = true
         if (owner) audit = runCatching { model.call { it.audit(account, id) } }.getOrDefault(emptyList())
     }
     LaunchedEffect(account, id, model.vaults) { load() }
@@ -171,6 +173,7 @@ fun VaultScreen(account: String, id: String) {
             }
             Text("Members", color = P.muted, style = MaterialTheme.typography.labelLarge)
             Group {
+                if (!loaded) Loading()
                 members.forEach { mem ->
                     Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
@@ -183,7 +186,7 @@ fun VaultScreen(account: String, id: String) {
                         }
                         if (!mem.isMe) {
                             if (!mem.verified) TextButton(onClick = { model.push(Route.Verify(account, mem.username)) }) { Text("Verify") }
-                            if (owner) TextButton(onClick = { removing = mem }) { Text("Remove", color = P.danger) }
+                            if (owner) TextButton(onClick = { removing = mem }, enabled = !busy) { Text("Remove", color = P.danger) }
                         }
                     }
                 }
@@ -212,7 +215,7 @@ fun VaultScreen(account: String, id: String) {
             TextButton(enabled = name.isNotBlank(), onClick = {
                 renaming = false
                 val n = name
-                model.act { model.call { it.renameVault(account, id, n) }; model.reload() }
+                model.act("rename/$account/$id") { model.call { it.renameVault(account, id, n) }; model.reload() }
             }) { Text("Save") }
         },
         dismissButton = { TextButton(onClick = { renaming = false }) { Text("Cancel") } },
@@ -254,24 +257,30 @@ private fun ShareVaultSheet(account: String, vault: String, onDismiss: () -> Uni
     var busy by remember { mutableStateOf(false) }
     val people = remember { mutableStateOf<List<uniffi.plaintext_ffi.UserData>>(emptyList()) }
     LaunchedEffect(Unit) { people.value = runCatching { model.call { it.users(account) } }.getOrDefault(emptyList()).filter { !it.disabled && it.username != model.account(account)?.username } }
+    val finding = "find/$account" in model.running
     fun find(u: String) {
         error = null
-        model.act {
+        model.track("find/$account") {
             try {
                 model.call { it.fingerprint(account, u) }
-                found = u to model.call { it.isVerified(account, u) }
-            } catch (e: Exception) { error = errorText(e); found = null }
+                val verified = model.call { it.isVerified(account, u) }
+                // The field changed meanwhile: this answer is about someone else.
+                if (username.trim() == u) found = u to verified
+            } catch (e: Exception) { if (username.trim() == u) { error = errorText(e); found = null } }
         }
     }
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = P.bg, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    ModalBottomSheet(onDismissRequest = { if (!busy && !finding) onDismiss() }, containerColor = P.bg, sheetState = heldSheetState { busy || finding }) {
         Column(Modifier.navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 20.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text("Share vault", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = P.fg)
-            Field("Their username", username, { username = it.lowercase(); found = null }, kind = Input.Username, onDone = { find(username.trim()) },
-                trailing = { TextButton(onClick = { find(username.trim()) }, enabled = username.isNotBlank()) { Text("Find") } })
+            Field("Their username", username, { username = it.lowercase(); found = null }, kind = Input.Username, onDone = { if (!finding) find(username.trim()) },
+                trailing = {
+                    if (finding) CircularProgressIndicator(Modifier.padding(end = 12.dp).size(20.dp), strokeWidth = 2.dp)
+                    else TextButton(onClick = { find(username.trim()) }, enabled = username.isNotBlank()) { Text("Find") }
+                })
             if (people.value.isNotEmpty() && found == null) {
                 Text("Everyone on this server", color = P.muted, style = MaterialTheme.typography.labelLarge)
                 people.value.take(30).forEach { u ->
-                    Row(Modifier.fillMaxWidth().clickable { username = u.username; find(u.username) }.heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().clickable(enabled = !finding) { username = u.username; find(u.username) }.heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(u.username, color = P.fg, modifier = Modifier.weight(1f))
                         if (u.verified) Icon(Icons.Rounded.Verified, "Verified", tint = P.accent, modifier = Modifier.size(16.dp))
                     }
@@ -347,7 +356,7 @@ fun VerifyScreen(account: String, username: String) {
             Column(m) {
                 Scanner("Ask $username to open Verify on their device.") { c ->
                     scanning = false
-                    model.act {
+                    model.act("verify/$account") {
                         val who = model.call { it.verifyScanned(account, c) }
                         if (who == username) verified() else { model.reload(); model.flash("$who is verified") }
                     }
@@ -377,7 +386,7 @@ fun VerifyScreen(account: String, username: String) {
             ErrorNote(error)
             PrimaryButton("Scan their code", { scanning = true })
             if (theirs != null) SecondaryButton("The numbers match", {
-                model.act { model.call { it.markVerified(account, username) }; verified() }
+                model.act("verify/$account/$username") { model.call { it.markVerified(account, username) }; verified() }
             })
         }
     }
@@ -397,7 +406,7 @@ fun ShareItemSheet(ref: ItemRef, title: String, onDismiss: () -> Unit) {
     var link by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = P.bg, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    ModalBottomSheet(onDismissRequest = { if (!busy) onDismiss() }, containerColor = P.bg, sheetState = heldSheetState { busy }) {
         Column(Modifier.navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 20.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text("Share $title", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = P.fg)
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {

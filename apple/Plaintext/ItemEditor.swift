@@ -14,6 +14,7 @@ struct ItemEditor: View {
     @State private var confirmDiscard = false
     @State private var scanning = false
     @State private var busy = false
+    @State private var error: String?
     @State private var tagText: String
     @State private var reveal = true
     /// A new item's id, made up front: a save the server refused still leaves the
@@ -46,10 +47,15 @@ struct ItemEditor: View {
             .inlineTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { if dirty && !pickingKind { confirmDiscard = true } else { dismiss() } }
+                    // Not mid-save: its outcome needs this sheet to show in.
+                    Button("Cancel") { if dirty && !pickingKind { confirmDiscard = true } else { dismiss() } }.disabled(busy)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save", action: save).disabled(pickingKind || busy || d.title.trimmingCharacters(in: .whitespaces).isEmpty).keyboardShortcut("s")
+                    if busy {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Button("Save", action: save).disabled(pickingKind || d.title.trimmingCharacters(in: .whitespaces).isEmpty).keyboardShortcut("s")
+                    }
                 }
             }
             .confirmationDialog("Discard your changes?", isPresented: $confirmDiscard, titleVisibility: .visible) {
@@ -57,7 +63,7 @@ struct ItemEditor: View {
                 Button("Keep editing", role: .cancel) {}
             }
         }
-        .interactiveDismissDisabled(dirty)
+        .interactiveDismissDisabled(dirty || busy)
         // Another app is handing its items over: make room for that sheet unless
         // there's something to save. Otherwise it shows after Save or Cancel.
         .onChange(of: model.exchangeToken) { _, t in if t != nil && !busy && !(dirty && !pickingKind) { dismiss() } }
@@ -136,6 +142,10 @@ struct ItemEditor: View {
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)
         .background(Palette.bg)
+        // Here, not on the banner, which this sheet covers; pinned, wherever the form is scrolled.
+        .safeAreaInset(edge: .bottom) {
+            if let error { Note(text: error, icon: "exclamationmark.circle", color: Palette.danger).padding().frame(maxWidth: .infinity, alignment: .leading).background(Palette.bg) }
+        }
     }
 
     private func choose(_ kind: String) {
@@ -154,6 +164,7 @@ struct ItemEditor: View {
         data.tags = tagText.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         data.title = data.title.trimmingCharacters(in: .whitespaces)
         busy = true
+        error = nil
         let (a, v, id, newId) = (account, vault, request.item, newId)
         Task {
             defer { busy = false }
@@ -169,7 +180,7 @@ struct ItemEditor: View {
                 dismiss()
             } catch {
                 if id == nil, (try? model.core.item(account: a, vault: v, id: newId)) != nil { tried = true }
-                model.show(error)
+                self.error = errorText(error)
             }
         }
     }

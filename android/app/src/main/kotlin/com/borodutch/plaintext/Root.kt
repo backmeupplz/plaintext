@@ -28,6 +28,7 @@ import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -40,6 +41,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -56,6 +58,10 @@ fun Root() {
             model.known.isEmpty() || model.onboarding -> Onboarding()
             model.locked -> UnlockScreen()
             else -> Main()
+        }
+        // Work a tap started (a delete, a share) is on its way: some calls wait on a slow server.
+        if (model.running.isNotEmpty() && !model.locked) {
+            LinearProgressIndicator(Modifier.fillMaxWidth().statusBarsPadding(), color = P.accent, trackColor = Color.Transparent)
         }
         Banner()
         LeaveDialog()

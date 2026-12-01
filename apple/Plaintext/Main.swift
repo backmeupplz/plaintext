@@ -71,7 +71,7 @@ struct RootView: View {
         )) {
             if let token = model.exchangeToken { ImportView(exchange: token).environmentObject(model) }
         }
-        .unsentDialog($model.reviewing)
+        .unsentDialog(Binding(get: { model.reviewInSettings ? nil : model.reviewing }, set: { model.reviewing = $0 }))
         .confirmationDialog(
             "Delete \(model.purging.map { $0.title.isEmpty ? "Untitled" : $0.title } ?? "this item") for good?",
             isPresented: Binding(get: { model.purging != nil }, set: { if !$0 { model.purging = nil } }),
@@ -95,6 +95,7 @@ struct RootView: View {
 /// locking tears down its navigation and sheets (Add a device, an agent key).
 struct SettingsRoot: View {
     @EnvironmentObject var model: AppModel
+    @State private var leaving: AppModel.LeaveRequest?
 
     var body: some View {
         if model.locked {
@@ -106,6 +107,10 @@ struct SettingsRoot: View {
             .background(Palette.bg)
         } else {
             NavigationStack { SettingsView() }
+                // The main window's banner is out of sight behind this window.
+                .overlay(alignment: .top) { BannerView(leaving: $leaving, inSettings: true) }
+                .leaveDialog($leaving)
+                .unsentDialog(Binding(get: { model.reviewInSettings ? model.reviewing : nil }, set: { model.reviewing = $0 }))
         }
     }
 }
@@ -273,6 +278,8 @@ private struct UnsentDialog: ViewModifier {
 struct BannerView: View {
     @EnvironmentObject var model: AppModel
     @Binding var leaving: AppModel.LeaveRequest?
+    /// In the Mac Settings window, whose own dialog then asks.
+    var inSettings = false
 
     var body: some View {
         if let text = model.banner {
@@ -287,7 +294,13 @@ struct BannerView: View {
                         .foregroundStyle(Palette.accent)
                 }
                 if let u = model.bannerUnsent, u.text == text {
-                    Button("Review…") { Task { model.reviewing = await model.unsentRequest(account: u.account, vault: u.vault) } }
+                    Button("Review…") {
+                        Task {
+                            let r = await model.unsentRequest(account: u.account, vault: u.vault)
+                            model.reviewInSettings = inSettings
+                            model.reviewing = r
+                        }
+                    }
                         .font(.subheadline.weight(.semibold))
                         .buttonStyle(.plain)
                         .foregroundStyle(Palette.accent)

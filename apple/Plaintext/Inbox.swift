@@ -19,7 +19,9 @@ struct InboxView: View {
                         let entries = model.inbox[a.id] ?? []
                         if !entries.isEmpty {
                             Section(model.accounts.count > 1 ? accountLabel(a) : "") {
-                                ForEach(Array(entries.enumerated()), id: \.offset) { _, e in
+                                // By message id, so a row's busy state stays with its message when a sync reshapes the list
+                                // (unreadable ones have none, and no actions either).
+                                ForEach(entries.enumerated().map { ($0.element.id.isEmpty ? "#\($0.offset)" : $0.element.id, $0.element) }, id: \.0) { _, e in
                                     InboxRow(account: a.id, entry: e).listRowBackground(Palette.surface)
                                 }
                             }
@@ -31,7 +33,7 @@ struct InboxView: View {
             }
         }
         .navigationTitle("Inbox")
-        .refreshable { await model.syncAll() }
+        .refreshable { await model.syncAll(quiet: false) }
         #if os(iOS)
         .task(id: model.inboxCount) { if await AppBadge.ask(model.inboxCount) { model.updateBadge() } }
         #endif
@@ -44,6 +46,7 @@ struct InboxRow: View {
     let entry: InboxEntry
     @State private var granting = false
     @State private var sendingItem = false
+    @State private var busy = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -53,7 +56,7 @@ struct InboxRow: View {
                 if entry.verified { Image(systemName: "checkmark.seal.fill").font(.caption).foregroundStyle(Palette.accent).accessibilityLabel("Verified") }
                 if entry.fromAgentOfMine { Text("your agent").font(.caption).foregroundStyle(Palette.muted) }
                 Spacer()
-                if let e = entry.expires { Text("until \(date(seconds: e))").font(.caption).foregroundStyle(Palette.muted) }
+                if busy { ProgressView().controlSize(.small) } else if let e = entry.expires { Text("until \(date(seconds: e))").font(.caption).foregroundStyle(Palette.muted) }
             }
             switch entry.content {
             case .item(let item):
@@ -93,6 +96,7 @@ struct InboxRow: View {
             }
         }
         .padding(.vertical, 6)
+        .disabled(busy)
         .confirmationDialog("Give \(entry.from) access to", isPresented: $granting) {
             ForEach(model.vaults.filter { $0.accountId == account && $0.role == .owner }, id: \.key) { v in
                 Button("\(v.name) (can view)") { grant(v.id) }
@@ -102,32 +106,45 @@ struct InboxRow: View {
     }
 
     private func save(into vault: String) {
-        Task {
-            do {
-                _ = try await model.call { try $0.saveFromInbox(account: account, message: entry.id, vault: vault) }
-                await model.syncAll()
-                model.flash("Saved")
-            } catch { model.show(error) }
+        run {
+            _ = try await model.call { try $0.saveFromInbox(account: account, message: entry.id, vault: vault) }
+            drop()
+            await model.syncAll()
+            model.flash("Saved")
         }
     }
 
     private func grant(_ vault: String) {
-        Task {
-            do {
-                try await model.call { try $0.shareVault(account: account, vault: vault, username: entry.from, role: .reader, expires: nil) }
-                try await model.call { try $0.dismissMessage(account: account, message: entry.id) }
-                await model.syncAll()
-                model.flash("\(entry.from) can view it now")
-            } catch { model.show(error) }
+        run {
+            try await model.call { try $0.shareVault(account: account, vault: vault, username: entry.from, role: .reader, expires: nil) }
+            try await model.call { try $0.dismissMessage(account: account, message: entry.id) }
+            drop()
+            await model.syncAll()
+            model.flash("\(entry.from) can view it now")
         }
     }
 
     private func dismissMessage() {
+        run {
+            try await model.call { try $0.dismissMessage(account: account, message: entry.id) }
+            drop()
+            await model.syncAll()
+        }
+    }
+
+    /// Gone from the server: off the list now, not after a sync (one already running returns at once).
+    private func drop() {
+        model.droppedInbox.insert(entry.id)
+        model.inbox[account]?.removeAll { $0.id == entry.id }
+    }
+
+    /// One answer at a time: a second tap mustn't save the item twice.
+    private func run(_ work: @escaping @MainActor () async throws -> Void) {
+        guard !busy else { return }
+        busy = true
         Task {
-            do {
-                try await model.call { try $0.dismissMessage(account: account, message: entry.id) }
-                await model.syncAll()
-            } catch { model.show(error) }
+            defer { busy = false }
+            do { try await work() } catch { model.show(error) }
         }
     }
 }
@@ -139,28 +156,44 @@ struct PickItemSheet: View {
     let account: String
     let to: String
     @State private var query = ""
+    @State private var busy = false
+    @State private var error: String?
 
     var body: some View {
         NavigationStack {
             List(model.core.items(account: account, vault: nil, query: query, archived: false), id: \.key) { s in
-                Button {
-                    Task {
-                        do {
-                            try await model.call { try $0.sendItem(account: account, vault: s.vaultId, id: s.id, to: to, expires: nil) }
-                            model.flash("Sent \(s.title) to \(to)")
-                            dismiss()
-                        } catch { model.show(error) }
-                    }
-                } label: { ItemRow(item: s) }
+                Button { send(s) } label: { ItemRow(item: s) }
                 .buttonStyle(.plain)
+            }
+            .disabled(busy)
+            .overlay { if busy { ProgressView() } }
+            // Here, not on the banner, which this sheet covers.
+            .safeAreaInset(edge: .bottom) {
+                if let error { Note(text: error, icon: "exclamationmark.circle", color: Palette.danger).padding().frame(maxWidth: .infinity, alignment: .leading).background(Palette.bg) }
             }
             .searchable(text: $query)
             .navigationTitle("Send to \(to)")
             .inlineTitle()
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(busy) } }
         }
+        // Not mid-send: its outcome needs this sheet to show in.
+        .interactiveDismissDisabled(busy)
         #if os(macOS)
         .frame(width: 420, height: 480)
         #endif
+    }
+
+    private func send(_ s: ItemSummary) {
+        guard !busy else { return }
+        busy = true
+        error = nil
+        Task {
+            defer { busy = false }
+            do {
+                try await model.call { try $0.sendItem(account: account, vault: s.vaultId, id: s.id, to: to, expires: nil) }
+                model.flash("Sent \(s.title) to \(to)")
+                dismiss()
+            } catch { self.error = errorText(error) }
+        }
     }
 }

@@ -86,7 +86,7 @@ object EmergencyKit {
     }
 
     suspend fun save(context: Context, uri: Uri, secretKey: String, server: String, username: String) = withContext(Dispatchers.IO) {
-        context.contentResolver.openOutputStream(uri, "wt")?.use { write(it, secretKey, server, username) }
+        context.contentResolver.openOutputStream(uri, "wt")?.use { write(it, secretKey, server, username) } ?: throw UserError("Couldn't save the Emergency Kit there. Try another place.")
     }
 
     fun print(context: Context, secretKey: String, server: String, username: String) {

@@ -5,6 +5,9 @@ struct AgentsView: View {
     @State private var agents: [String: [AgentInfo]] = [:]
     @State private var creating: String?
     @State private var disabling: (String, String)?
+    @State private var loaded = false
+    /// Turning an agent off.
+    @State private var busy = false
 
     var body: some View {
         List {
@@ -22,7 +25,7 @@ struct AgentsView: View {
                                 Spacer()
                                 Toggle("On", isOn: Binding(get: { !ag.disabled }, set: { if !$0 { disabling = (a.id, ag.name) } }))
                                     .labelsHidden()
-                                    .disabled(ag.disabled)
+                                    .disabled(ag.disabled || busy)
                                     .accessibilityLabel(ag.disabled ? "\(ag.name) is off" : "Turn off \(ag.name)")
                             }
                             ForEach(ag.access, id: \.vaultId) { x in
@@ -41,13 +44,19 @@ struct AgentsView: View {
         .scrollContentBackground(.hidden)
         .background(Palette.bg)
         .navigationTitle("Agents")
-        .task { await load() }
+        .overlay { if !loaded || busy { ProgressView() } }
+        .task {
+            await load()
+            loaded = true
+        }
         .refreshable { await load() }
         .sheet(item: Binding(get: { creating.map { IdBox(id: $0) } }, set: { creating = $0?.id }), onDismiss: { Task { await load() } }) { NewAgent(account: $0.id) }
         .confirmationDialog("Turn off \(disabling?.1 ?? "")?", isPresented: Binding(get: { disabling != nil }, set: { if !$0 { disabling = nil } }), titleVisibility: .visible) {
             Button("Turn off", role: .destructive) {
-                guard let (a, name) = disabling else { return }
+                guard let (a, name) = disabling, !busy else { return }
+                busy = true
                 Task {
+                    defer { busy = false }
                     do { try await model.call { try $0.disableUser(account: a, username: name) }; await load() } catch { model.show(error) }
                 }
             }
@@ -75,6 +84,8 @@ struct NewAgent: View {
     @State private var role = Role.reader
     @State private var expiry = 0
     @State private var key: String?
+    /// The agent was made, but giving it the vault failed.
+    @State private var warning: String?
     @State private var busy = false
     @State private var error: String?
 
@@ -87,6 +98,7 @@ struct NewAgent: View {
                     Section {
                         Text(key).font(.callout.monospaced())
                         Button { model.copy(key, what: "Agent key") } label: { Label("Copy", systemImage: "doc.on.doc") }
+                        if let warning { Note(text: warning) }
                     } header: {
                         Text("Agent key")
                     } footer: {
@@ -124,14 +136,17 @@ struct NewAgent: View {
             .navigationTitle("New agent")
             .inlineTitle()
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(key == nil ? "Cancel" : "Done") { dismiss() } }
+                // Not while creating: the agent's key shows only once, here.
+                ToolbarItem(placement: .cancellationAction) { Button(key == nil ? "Cancel" : "Done") { dismiss() }.disabled(busy) }
                 if key == nil {
-                    ToolbarItem(placement: .confirmationAction) { Button("Create", action: create).disabled(!validUsername(username: name.lowercased()) || vault.isEmpty || busy) }
+                    ToolbarItem(placement: .confirmationAction) {
+                        if busy { ProgressView().controlSize(.small) } else { Button("Create", action: create).disabled(!validUsername(username: name.lowercased()) || vault.isEmpty) }
+                    }
                 }
             }
             .onAppear { vault = model.vaults.first { $0.accountId == account && $0.role == .owner && !$0.isDefault }?.id ?? model.vaults.first { $0.accountId == account && $0.role == .owner }?.id ?? "" }
         }
-        .interactiveDismissDisabled(key != nil)
+        .interactiveDismissDisabled(key != nil || busy)
         #if os(macOS)
         .frame(width: 480, height: 460)
         #endif
@@ -141,12 +156,14 @@ struct NewAgent: View {
         let (n, v, r) = (name, vault, role)
         let exp: UInt64? = expiry == 0 ? nil : UInt64(Date().timeIntervalSince1970) + UInt64(expiry)
         busy = true
+        error = nil
         Task {
             defer { busy = false }
             do {
                 let made = try await model.call { try $0.createAgent(account: account, name: n, vault: v, role: r, expires: exp) }
                 key = made.key
-                if let w = made.warning { model.banner = w }
+                // In this sheet: the banner behind it would be gone before the key is put away.
+                warning = made.warning
                 model.reload()
             } catch { self.error = errorText(error) }
         }

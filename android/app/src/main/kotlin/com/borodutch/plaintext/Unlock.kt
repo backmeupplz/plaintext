@@ -105,7 +105,7 @@ fun UnlockScreen() {
     fun biometric() = promptBiometrics(activity, "Unlock your vaults") { model.unlockWithStoredSessions() }
     fun unlock() {
         val k = target ?: return
-        if (password.isEmpty()) return
+        if (password.isEmpty() || busy) return
         busy = true
         error = null
         val pw = password
@@ -206,6 +206,7 @@ fun KeyStep(finish: suspend (recovery: String?) -> Unit) {
             val page = model.keyPage ?: return@SecondaryButton
             model.external = true
             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(page))) }
+                .onFailure { model.external = false; error = "No app on this phone can open the approval page. Install a web browser, then try again." }
         })
         Text(
             "That opens a page on your server in the browser, which asks your key: hold it to the phone or plug it in. Then come back here and continue. Only approve a sign-in you just started yourself. Because that page could be sent to you by someone else, this phone will ask for the key again at its next sign-in.",

@@ -5,7 +5,8 @@ export { icon }
 
 /** Ask the background. Rejects with an Error whose name is the core's code. */
 export async function ask(action, data = {}) {
-  const r = await chrome.runtime.sendMessage({ action, ...data })
+  // No answer, or none coming (the browser stopped the background meanwhile): not the browser's own words.
+  const r = await chrome.runtime.sendMessage({ action, ...data }).catch(() => null)
   if (!r) throw Object.assign(new Error('Plaintext is restarting. Try again.'), { name: 'busy' })
   if (r.error) throw Object.assign(new Error(r.error.message), { name: r.error.name })
   return r.ok
@@ -21,6 +22,13 @@ export function el(tag, props = {}, ...kids) {
   }
   e.append(...kids.flat().filter((k) => k != null && k !== false))
   return e
+}
+
+/** Mark a button (or row) busy while what it started runs: disabled, with a spinner. */
+export function busy(e, on) {
+  e.disabled = on
+  if (on) e.setAttribute('aria-busy', 'true')
+  else e.removeAttribute('aria-busy')
 }
 
 /** An icon button; the label is what screen readers say. */
@@ -62,13 +70,14 @@ const CLEAR_S = 90
 export async function copy(text, say) {
   try {
     await navigator.clipboard.writeText(text)
-    const s = await ask('copied')
-    say(`Copied. Clears in ${typeof s === 'number' ? s : CLEAR_S} s.`)
-    return true
   } catch {
     say("Couldn't copy. Select the text and copy it yourself.")
     return false
   }
+  // Copied, but nothing will clear it: say so rather than that copying failed.
+  const s = await ask('copied').catch(() => null)
+  say(s == null ? "Copied. Plaintext couldn't set it to clear, so clear the clipboard yourself." : `Copied. Clears in ${typeof s === 'number' ? s : CLEAR_S} s.`)
+  return true
 }
 
 /** A sign-in waiting for the account's security key (DESIGN "Signing in with a
@@ -83,7 +92,7 @@ export function keyStep(w, done) {
   const err = el('p', { class: 'error', role: 'alert' })
   const go = el('button', { type: 'submit' }, 'Continue')
   const finish = async (data, btn) => {
-    btn.disabled = true
+    busy(btn, true)
     err.textContent = ''
     try {
       done(await ask('finishKey', { key: w.key, ...data }))
@@ -92,7 +101,7 @@ export function keyStep(w, done) {
       // Not approved on the page yet, or the server refused the key's answer: the page is the way on.
       if (x?.name === 'not_approved' || x?.name === 'key_refused') page.hidden = false
     } finally {
-      btn.disabled = false
+      busy(btn, false)
     }
   }
   const page = el(
@@ -116,10 +125,13 @@ export function keyStep(w, done) {
           chrome.tabs.create({ url: chrome.runtime.getURL(`setup.html#signin=${encodeURIComponent(w.key)}`) })
           return window.close()
         }
+        // Busy while the browser asks the key: a second click would only cancel the first.
+        busy(touch, true)
         let assertion
         try {
           assertion = await touchKey(w.request)
         } catch (x) {
+          busy(touch, false)
           return fallBack(x?.name === 'NotAllowedError' ? 'Your security key didn’t answer. Try again, or approve on your server’s page.' : 'This browser won’t ask your security key for this server here.')
         }
         await finish({ assertion }, touch)

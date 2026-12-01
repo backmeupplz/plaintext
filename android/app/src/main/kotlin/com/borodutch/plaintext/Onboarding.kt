@@ -38,6 +38,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -55,6 +56,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import uniffi.plaintext_ffi.LoginResult
 import uniffi.plaintext_ffi.Recipe
@@ -175,25 +177,34 @@ private fun ServerStep(flow: Flow) {
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    // Bumped by each check and by Cancel: a check given up on still runs to its timeout in Rust, and its answer is ignored.
+    var attempt by remember { mutableStateOf(0) }
+    var host by remember { mutableStateOf("") }
+    var slow by remember { mutableStateOf(false) }
+    LaunchedEffect(busy) { slow = false; if (busy) { delay(8_000); slow = true } }
     val cloud = cloudServer()
     val recents = model.vault.recentServers.filter { it != cloud }
     val insecure = !flow.useCloud && runCatching { serverAddress(flow.custom).insecure }.getOrDefault(false)
 
     fun next() {
+        if (busy) return
         error = null
         val address = runCatching { serverAddress(if (flow.useCloud) cloud else flow.custom) }.getOrElse { error = errorText(it); return }
+        val a = ++attempt
+        host = address.url.substringAfter("://")
         busy = true
         scope.launch {
             try {
                 val info = model.call { serverInfo(address.url) }
+                if (a != attempt) return@launch
                 flow.server = address.url
                 flow.info = info
                 model.vault.recentServers = listOf(address.url) + model.vault.recentServers.filter { it != address.url }
                 if (flow.path.lastOrNull() == Step.Server) flow.go(if (flow.create) Step.Create else Step.Username)
             } catch (e: Exception) {
-                error = setupError(e, typedAddress = !flow.useCloud)
+                if (a == attempt) error = setupError(e, typedAddress = !flow.useCloud)
             } finally {
-                busy = false
+                if (a == attempt) busy = false
             }
         }
     }
@@ -201,7 +212,13 @@ private fun ServerStep(flow: Flow) {
     StepPage(
         "Where are your vaults?", "Pick the server that keeps your encrypted vaults. You can add accounts on other servers later.",
         onBack = { flow.back() },
-        actions = { PrimaryButton("Continue", ::next, enabled = flow.useCloud || flow.custom.isNotBlank(), busy = busy) },
+        actions = {
+            PrimaryButton("Continue", ::next, enabled = flow.useCloud || flow.custom.isNotBlank(), busy = busy)
+            if (busy && slow) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Still connecting to $host…", color = P.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                TextButton(onClick = { attempt++; busy = false }) { Text("Cancel") }
+            }
+        },
     ) {
         Choice(flow.useCloud, "Plaintext Cloud", "We run the server, so there's nothing to set up. Your vaults reach it already encrypted, and neither we nor anyone who breaks in can read them.", Icons.Rounded.Cloud) { flow.useCloud = true }
         Choice(!flow.useCloud, "My own server", "The Plaintext server you or your family run. Your vaults reach it already encrypted too, so nobody who breaks in can read them.", Icons.Rounded.Dns) { flow.useCloud = false }
@@ -426,7 +443,7 @@ private fun PasswordStep(flow: Flow) {
     BackHandler(enabled = busy) {}
     val insecure = runCatching { serverAddress(flow.server).insecure }.getOrDefault(false)
     fun signIn() {
-        if (flow.password.isEmpty()) return
+        if (flow.password.isEmpty() || busy) return
         error = null
         busy = true
         val (server, sk, pw) = Triple(flow.server, flow.secretKey, flow.password)

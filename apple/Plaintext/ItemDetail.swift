@@ -13,6 +13,8 @@ struct ItemDetail: View {
     @State private var exportFile: ExportFile?
     @State private var attaching = false
     @State private var busy = false
+    /// The attachment being downloaded or removed, or the earlier version being restored: one at a time.
+    @State private var working: String?
 
     private var summary: ItemSummary? { model.summary(ref.id) }
     private var vault: VaultInfo? { model.vault(ref) }
@@ -71,10 +73,15 @@ struct ItemDetail: View {
                                     HStack {
                                         Label(f.name, systemImage: "paperclip").foregroundStyle(Palette.fg)
                                         Spacer()
-                                        Text(ByteCountFormatter.string(fromByteCount: Int64(f.size), countStyle: .file)).foregroundStyle(Palette.muted).font(.caption)
+                                        if working == f.id {
+                                            ProgressView().controlSize(.small)
+                                        } else {
+                                            Text(ByteCountFormatter.string(fromByteCount: Int64(f.size), countStyle: .file)).foregroundStyle(Palette.muted).font(.caption)
+                                        }
                                     }
                                 }
                                 .buttonStyle(.plain)
+                                .disabled(working != nil)
                                 .contextMenu {
                                     if canEdit { Button(role: .destructive) { removeFile(f) } label: { Label("Remove", systemImage: "trash") } }
                                 }
@@ -109,7 +116,11 @@ struct ItemDetail: View {
                                         Text(date(v.updated)).font(.caption).foregroundStyle(Palette.muted)
                                     }
                                     Spacer()
-                                    if canEdit { Button("Restore") { restore(i) }.buttonStyle(.borderless) }
+                                    if working == "version \(i)" {
+                                        ProgressView().controlSize(.small)
+                                    } else if canEdit {
+                                        Button("Restore") { restore(i) }.buttonStyle(.borderless).disabled(working != nil)
+                                    }
                                 }
                             }
                         }
@@ -139,7 +150,10 @@ struct ItemDetail: View {
         .sheet(item: Binding(get: { largeType.map { LargeTypeText(text: $0) } }, set: { largeType = $0?.text })) { LargeType(text: $0.text) }
         .sheet(isPresented: $sharing) { ShareItemSheet(ref: ref, title: data?.title ?? "") }
         .sheet(isPresented: $moving) { MoveSheet(ref: ref) }
-        .fileExporter(isPresented: Binding(get: { exportFile != nil }, set: { if !$0 { exportFile = nil } }), document: exportFile, contentType: .data, defaultFilename: exportFile?.name) { _ in exportFile = nil }
+        .fileExporter(isPresented: Binding(get: { exportFile != nil }, set: { if !$0 { exportFile = nil } }), document: exportFile, contentType: .data, defaultFilename: exportFile?.name) { r in
+            exportFile = nil
+            if case .failure(let e) = r, (e as? CocoaError)?.code != .userCancelled { model.show(e) }
+        }
     }
 
     @ToolbarContentBuilder
@@ -172,7 +186,8 @@ struct ItemDetail: View {
                         }
                     }
                 } label: {
-                    Image(systemName: "ellipsis.circle")
+                    // The phone covers the list and its toolbar spinner: show it here instead.
+                    if Device.isPhone && model.flagging.contains(ref.id) { ProgressView().controlSize(.small) } else { Image(systemName: "ellipsis.circle") }
                 }
                 .accessibilityLabel("More actions")
             }
@@ -200,7 +215,10 @@ struct ItemDetail: View {
     }
 
     private func restore(_ i: Int) {
+        guard working == nil else { return }
+        working = "version \(i)"
         Task {
+            defer { working = nil }
             do {
                 try await model.call { [ref] in try $0.restoreVersion(account: ref.account, vault: ref.vault, id: ref.item, index: UInt32(i)) }
                 model.reload()
@@ -235,7 +253,10 @@ struct ItemDetail: View {
     }
 
     private func removeFile(_ f: FileData) {
+        guard working == nil else { return }
+        working = f.id
         Task {
+            defer { working = nil }
             do {
                 try await model.call { [ref] in try $0.removeFile(account: ref.account, vault: ref.vault, id: ref.item, file: f.id) }
                 model.reload()
@@ -246,7 +267,10 @@ struct ItemDetail: View {
     }
 
     private func download(_ f: FileData) {
+        guard working == nil else { return }
+        working = f.id
         Task {
+            defer { working = nil }
             do {
                 let bytes = try await model.call { [ref] in try $0.downloadFile(account: ref.account, vault: ref.vault, id: ref.item, file: f.id) }
                 exportFile = ExportFile(name: f.name, data: bytes)
@@ -417,10 +441,13 @@ struct MoveSheet: View {
     @Environment(\.dismiss) private var dismiss
     let ref: ItemRef
     @State private var busy = false
+    @State private var error: String?
 
     var body: some View {
         NavigationStack {
             List {
+                // Here, not on the banner, which this sheet covers.
+                if let error { Note(text: error, icon: "exclamationmark.circle", color: Palette.danger) }
                 ForEach(model.accounts, id: \.id) { a in
                     Section(model.accounts.count > 1 ? "\(a.username)@\(a.server.components(separatedBy: "://").last ?? "")" : "") {
                         ForEach(model.vaults.filter { $0.accountId == a.id && $0.role != nil && $0.role != .reader && !($0.accountId == ref.account && $0.id == ref.vault) }, id: \.key) { v in
@@ -433,8 +460,10 @@ struct MoveSheet: View {
             .overlay { if busy { ProgressView() } }
             .navigationTitle("Move to vault")
             .inlineTitle()
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(busy) } }
         }
+        // Not mid-move: its outcome needs this sheet to show in.
+        .interactiveDismissDisabled(busy)
         #if os(macOS)
         .frame(width: 400, height: 420)
         #endif
@@ -442,6 +471,7 @@ struct MoveSheet: View {
 
     private func move(to v: VaultInfo) {
         busy = true
+        error = nil
         Task {
             defer { busy = false }
             do {
@@ -450,7 +480,7 @@ struct MoveSheet: View {
                 model.selection = ItemRef(account: v.accountId, vault: v.id, item: id).id
                 model.flash("Moved to \(v.name)")
                 dismiss()
-            } catch { model.show(error) }
+            } catch { self.error = errorText(error) }
         }
     }
 }

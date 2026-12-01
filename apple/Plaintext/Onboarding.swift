@@ -67,6 +67,9 @@ final class Flow: ObservableObject {
     @Published var secretKey = ""
     var signup: SignupResult?
     var login: LoginResult?
+    /// Bumped by each server check and whatever abandons one (Cancel, Back): a
+    /// check that comes back after that is ignored.
+    var serverCheck = 0
 }
 
 private struct StepPage<Content: View, Actions: View>: View {
@@ -154,6 +157,9 @@ struct Welcome: View {
 struct ServerStep: View {
     @EnvironmentObject var flow: Flow
     @State private var busy = false
+    /// The check has waited long enough to say so and offer Cancel.
+    @State private var slow = false
+    @State private var checking = ""
     @State private var error: String?
     @AppStorage(Prefs.recentServers) private var recentsRaw = ""
     private var recents: [String] { recentsRaw.split(separator: "\n").map(String.init).filter { $0 != cloudServer() } }
@@ -194,7 +200,19 @@ struct ServerStep: View {
             }
             .buttonStyle(PrimaryButtonStyle(busy: busy))
             .disabled(busy || (!flow.useCloud && flow.custom.trimmingCharacters(in: .whitespaces).isEmpty))
+            if busy && slow {
+                Text("Still connecting to \(checking)…").font(.footnote).foregroundStyle(Palette.muted)
+                Button("Cancel", action: cancel).buttonStyle(SecondaryButtonStyle())
+            }
         }
+        // A stalled server holds the check for over a minute: after a few seconds, say so.
+        .task(id: busy) {
+            slow = false
+            guard busy else { return }
+            try? await Task.sleep(for: .seconds(8))
+            if !Task.isCancelled { slow = true }
+        }
+        .onDisappear { if busy { cancel() } }
     }
 
     private func choice(cloud: Bool, title: String, detail: String, icon: String) -> some View {
@@ -222,15 +240,23 @@ struct ServerStep: View {
     }
 
     private func next() {
+        // Return in the field doesn't go through the disabled button.
+        guard !busy else { return }
         error = nil
         let typed = flow.useCloud ? cloudServer() : flow.custom
         let address: ServerAddress
         do { address = try serverAddress(address: typed) } catch { self.error = errorText(error); return }
         busy = true
+        checking = address.url.components(separatedBy: "://").last ?? address.url
+        flow.serverCheck += 1
+        let attempt = flow.serverCheck
         Task {
-            defer { busy = false }
+            let result = await Task.detached { Result { try serverInfo(server: address.url) } }.value
+            // Cancelled or left meanwhile: this answer is for nobody.
+            guard flow.serverCheck == attempt else { return }
+            busy = false
             do {
-                let info = try await Task.detached { try serverInfo(server: address.url) }.value
+                let info = try result.get()
                 flow.server = address.url
                 flow.info = info
                 recentsRaw = ([address.url] + recents.filter { $0 != address.url }).prefix(5).joined(separator: "\n")
@@ -241,6 +267,12 @@ struct ServerStep: View {
                 self.error = errorText(error)
             }
         }
+    }
+
+    /// Stop waiting on the server; the step is as before Continue.
+    private func cancel() {
+        flow.serverCheck += 1
+        busy = false
     }
 }
 
@@ -394,6 +426,9 @@ struct KitStep: View {
                         .buttonStyle(SecondaryButtonStyle())
                 }
                 .kitExporter(isPresented: $saving, pdf: pdf, username: r.account.username)
+            }
+            // Also without the PDF (it didn't render): the key above can be copied or written down.
+            if r != nil {
                 Button("I've saved it") { flow.path.append(.biometrics) }
                 .buttonStyle(PrimaryButtonStyle())
             }
@@ -553,7 +588,7 @@ struct PasswordStep: View {
     }
 
     private func signIn() {
-        guard !flow.password.isEmpty else { return }
+        guard !flow.password.isEmpty, !busy else { return }
         error = nil
         busy = true
         let (server, sk, pw) = (flow.server, flow.secretKey, flow.password)

@@ -97,6 +97,8 @@ fun ItemDetail(ref: ItemRef) {
     var moving by remember { mutableStateOf(false) }
     var large by remember { mutableStateOf<String?>(null) }
     val watch = model.watch.firstOrNull { it.accountId == ref.account && it.vaultId == ref.vault && it.id == ref.item }
+    // Each flag change sends both flags as they are now: one waits for the other, or it would undo it.
+    val flagging = "flags/${ref.key}" in model.running
 
     Screen(
         data.title.ifEmpty { "Untitled" }, onBack = { model.pop() },
@@ -107,7 +109,7 @@ fun ItemDetail(ref: ItemRef) {
                     TextButton(onClick = { model.summary(ref)?.let { model.purging = it } }) { Text("Delete for good", color = P.danger) }
                 }
             } else {
-                IconButton(onClick = { model.setFlags(ref, !data.favorite, data.archived) }) {
+                IconButton(onClick = { model.setFlags(ref, !data.favorite, data.archived) }, enabled = !flagging) {
                     Icon(if (data.favorite) Icons.Rounded.Star else Icons.Rounded.StarBorder, if (data.favorite) "Remove from Favorites" else "Add to Favorites")
                 }
                 if (canEdit) IconButton(onClick = { model.edit(ref) }) { Icon(Icons.Rounded.Edit, "Edit") }
@@ -116,7 +118,7 @@ fun ItemDetail(ref: ItemRef) {
                     DropdownMenu(more, { more = false }) {
                         DropdownMenuItem({ Text("Share…") }, { more = false; sharing = true }, leadingIcon = { Icon(Icons.Rounded.Share, null) })
                         if (canEdit) DropdownMenuItem({ Text("Move to vault…") }, { more = false; moving = true })
-                        if (canEdit) DropdownMenuItem({ Text(if (data.archived) "Unarchive" else "Archive") }, { more = false; model.setFlags(ref, data.favorite, !data.archived) }, leadingIcon = { Icon(Icons.Rounded.Archive, null) })
+                        if (canEdit) DropdownMenuItem({ Text(if (data.archived) "Unarchive" else "Archive") }, { more = false; model.setFlags(ref, data.favorite, !data.archived) }, leadingIcon = { Icon(Icons.Rounded.Archive, null) }, enabled = !flagging)
                         if (canEdit) DropdownMenuItem({ Text("Delete", color = P.danger) }, { more = false; model.delete(ref, data.title) }, leadingIcon = { Icon(Icons.Rounded.Delete, null, tint = P.danger) })
                     }
                 }
@@ -178,7 +180,7 @@ fun ItemDetail(ref: ItemRef) {
                                 Text(dateText(v.updated.toLong()), color = P.muted, style = MaterialTheme.typography.bodySmall)
                             }
                             TextButton(onClick = {
-                                model.act {
+                                model.act("version/${ref.key}") {
                                     model.call { it.restoreVersion(ref.account, ref.vault, ref.item, i.toUInt()) }
                                     model.reload()
                                     model.flash("Version restored")
@@ -337,9 +339,9 @@ private fun Attachments(ref: ItemRef, data: ItemData, canEdit: Boolean) {
         val f = saving ?: return@rememberLauncherForActivityResult
         saving = null
         if (uri == null) return@rememberLauncherForActivityResult
-        model.act {
+        model.act("file/${f.id}") {
             val bytes = model.call { it.downloadFile(ref.account, ref.vault, ref.item, f.id) }
-            withContext(Dispatchers.IO) { context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(bytes) } }
+            withContext(Dispatchers.IO) { context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(bytes) } } ?: throw UserError("Couldn't save the file there. Try another place.")
             model.flash("Saved ${f.name}")
         }
     }
@@ -349,16 +351,18 @@ private fun Attachments(ref: ItemRef, data: ItemData, canEdit: Boolean) {
         data.files.forEach { f ->
             var menu by remember { mutableStateOf(false) }
             Box {
-                Row(Modifier.fillMaxWidth().clickable { menu = true }.heightIn(min = 52.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Icon(Icons.Rounded.AttachFile, null, tint = P.muted)
+                // Not while it downloads or goes: another action on it would be dropped.
+                Row(Modifier.fillMaxWidth().clickable(enabled = "file/${f.id}" !in model.running) { menu = true }.heightIn(min = 52.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if ("file/${f.id}" in model.running) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                    else Icon(Icons.Rounded.AttachFile, null, tint = P.muted)
                     Column(Modifier.weight(1f)) {
                         Text(f.name, color = P.fg)
                         Text(android.text.format.Formatter.formatShortFileSize(context, f.size.toLong()), color = P.muted, style = MaterialTheme.typography.bodySmall)
                     }
                 }
                 DropdownMenu(menu, { menu = false }) {
-                    DropdownMenuItem({ Text("Open") }, { menu = false; model.act { shareFile(context, ref, f, Intent.ACTION_VIEW) } })
-                    DropdownMenuItem({ Text("Share…") }, { menu = false; model.act { shareFile(context, ref, f, Intent.ACTION_SEND) } })
+                    DropdownMenuItem({ Text("Open") }, { menu = false; model.act("file/${f.id}") { shareFile(context, ref, f, Intent.ACTION_VIEW) } })
+                    DropdownMenuItem({ Text("Share…") }, { menu = false; model.act("file/${f.id}") { shareFile(context, ref, f, Intent.ACTION_SEND) } })
                     DropdownMenuItem({ Text("Save to Files…") }, { menu = false; saving = f; model.external = true; save.launch(f.name) })
                     if (canEdit) DropdownMenuItem({ Text("Remove", color = P.danger) }, { menu = false; removing = f })
                 }
@@ -379,7 +383,7 @@ private fun Attachments(ref: ItemRef, data: ItemData, canEdit: Boolean) {
             confirmButton = {
                 TextButton(onClick = {
                     removing = null
-                    model.act { model.call { it.removeFile(ref.account, ref.vault, ref.item, f.id) }; model.reload() }
+                    model.act("file/${f.id}") { model.call { it.removeFile(ref.account, ref.vault, ref.item, f.id) }; model.reload() }
                 }) { Text("Remove", color = P.danger) }
             },
             dismissButton = { TextButton(onClick = { removing = null }) { Text("Cancel") } },
@@ -449,7 +453,7 @@ private fun MoveSheet(ref: ItemRef, onDismiss: () -> Unit) {
                 targets.forEach { v ->
                     Row(Modifier.fillMaxWidth().clickable {
                         onDismiss()
-                        model.act {
+                        model.act("move/${ref.key}") {
                             val nid = model.call { it.moveItem(ref.account, ref.vault, ref.item, v.accountId, v.id) }
                             model.stack.removeAll { it is Route.Item && it.ref == ref }
                             model.reload()

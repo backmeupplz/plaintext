@@ -27,7 +27,8 @@ struct UnlockView: View {
                     Task { await model.unlockWithBiometrics() }
                 } label: {
                     VStack(spacing: 10) {
-                        Image(systemName: Biometrics.icon).font(.system(size: 52, weight: .light))
+                        // Past the prompt, opening the accounts can wait on a slow server.
+                        if model.unlocking { ProgressView().frame(height: 62) } else { Image(systemName: Biometrics.icon).font(.system(size: 52, weight: .light)) }
                         Text("Unlock with \(Biometrics.name ?? "passcode")").font(.headline)
                     }
                     .foregroundStyle(Palette.accent)
@@ -126,7 +127,7 @@ struct UnlockView: View {
     }
 
     private func unlock() {
-        guard let k = target, !password.isEmpty else { return }
+        guard let k = target, !password.isEmpty, !busy else { return }
         busy = true
         error = nil
         let pw = password

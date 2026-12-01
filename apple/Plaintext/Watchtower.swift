@@ -4,6 +4,8 @@ struct WatchtowerView: View {
     @EnvironmentObject var model: AppModel
     @AppStorage(Prefs.breachCheck) private var breachCheck = false
     @State private var checking = false
+    /// Why the last breach check didn't finish.
+    @State private var breachError: String?
     @State private var busy = false
 
     private func items(_ f: Finding) -> [WatchItem] { model.watch.filter { $0.findings.contains(f) } }
@@ -15,7 +17,7 @@ struct WatchtowerView: View {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 10)], spacing: 10) {
                     stat("Weak", items(.weak).count)
                     stat("Reused", items(.reused).count)
-                    stat("Breached", breachCheck ? breachedItems.count : nil)
+                    stat("Breached", breachCheck && breachError == nil && !checking ? breachedItems.count : nil)
                     stat("Unsecured", items(.unsecured).count)
                     stat("No 2FA", items(.noTwoFactor).count)
                 }
@@ -25,7 +27,12 @@ struct WatchtowerView: View {
             Section {
                 Toggle("Check for breached passwords", isOn: $breachCheck)
                     .onChange(of: breachCheck) { _, on in if on { check() } else { model.breached = [:] } }
-                if checking { HStack { ProgressView().controlSize(.small); Text("Checking…").foregroundStyle(Palette.muted) } }
+                if checking {
+                    HStack { ProgressView().controlSize(.small); Text("Checking…").foregroundStyle(Palette.muted) }
+                } else if breachCheck, let breachError {
+                    Note(text: breachError, icon: "exclamationmark.circle", color: Palette.danger)
+                    Button("Try again", action: check)
+                }
             } footer: {
                 Text("Plaintext asks Have I Been Pwned about each password. Only the first 5 characters of its hash leave this device, never the password.")
             }
@@ -35,7 +42,8 @@ struct WatchtowerView: View {
             group("Reused passwords", items(.reused))
             group("Unsecured websites", items(.unsecured))
             group("Two-factor available", items(.noTwoFactor))
-            if model.watch.isEmpty && breachedItems.isEmpty {
+            // Not while the breach check runs or after it failed: it hasn't said so yet.
+            if model.watch.isEmpty && breachedItems.isEmpty && !(breachCheck && (checking || breachError != nil)) {
                 Section {
                     Label("Nothing to fix. Nice.", systemImage: "checkmark.shield").foregroundStyle(Palette.accent)
                 }
@@ -127,10 +135,21 @@ struct WatchtowerView: View {
     }
 
     private func check() {
+        // Toggled off and on mid-check: the one running answers for both.
+        guard !checking else { return }
         checking = true
+        breachError = nil
         Task {
-            await model.runBreachCheck()
-            checking = false
+            defer { checking = false }
+            do {
+                try await model.runBreachCheck()
+            } catch PlaintextError.Network {
+                breachError = "Couldn't reach Have I Been Pwned, so the breach check didn't finish. Check your connection and try again."
+            } catch {
+                breachError = errorText(error)
+            }
+            // Turned off meanwhile.
+            if !breachCheck { model.breached = [:] }
         }
     }
 }

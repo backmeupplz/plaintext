@@ -211,7 +211,7 @@ struct ItemList: View {
             if split { searchField }
         }
         .modifier(PhoneSearch(enabled: !split, query: $model.query))
-        .refreshable { await model.syncAll() }
+        .refreshable { await model.syncAll(quiet: false) }
         .navigationTitle(split ? model.navTitle : "")
         .toolbar {
             #if os(iOS)
@@ -222,7 +222,7 @@ struct ItemList: View {
                     .accessibilityLabel("New item")
                     .disabled(model.accounts.isEmpty)
             }
-            if model.syncing {
+            if model.syncing || model.saving > 0 {
                 ToolbarItem(placement: .status) { ProgressView().controlSize(.small) }
             }
         }

@@ -17,4 +17,6 @@ form button { margin-top: 16px; }
 .keys p:empty { display: none; }
 .key-add p { margin: 12px 0 0; }
 #unlock-msg:empty { display: none; }
+#lock-msg:empty, .accounts li > p:empty { display: none; }
+.accounts li > p { margin: 8px 0 0; }
 [hidden] { display: none !important; }

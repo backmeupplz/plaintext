@@ -20,6 +20,10 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -28,6 +32,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -161,6 +168,23 @@ fun Note(text: String, color: Color = P.warn, icon: ImageVector = Icons.Rounded.
     Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Icon(icon, null, tint = color, modifier = Modifier.size(18.dp).padding(top = 2.dp))
         Text(text, color = color, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+/** A sheet that can't be swiped, tapped or backed away while [held]: its work's answer, or error, shows in it. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun heldSheetState(held: () -> Boolean): SheetState {
+    // One check for the sheet's life: a new one would rebuild the state, and the sheet would hide and slide back.
+    val h by rememberUpdatedState(held)
+    return rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = remember { { v: SheetValue -> v != SheetValue.Hidden || !h() } })
+}
+
+/** A list still loading. */
+@Composable
+fun Loading() {
+    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp); Text("Loading…", color = P.muted)
     }
 }
 

@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -67,6 +68,7 @@ import androidx.credentials.providerevents.exception.ImportCredentialsNoExportOp
 import androidx.credentials.providerevents.transfer.CredentialTypes
 import androidx.credentials.providerevents.transfer.ImportCredentialsRequest
 import uniffi.plaintext_ffi.ImportFormat
+import uniffi.plaintext_ffi.PlaintextException
 import uniffi.plaintext_ffi.PlanInfo
 import uniffi.plaintext_ffi.SessionData
 import uniffi.plaintext_ffi.UserData
@@ -199,6 +201,8 @@ fun AccountScreen(account: String) {
     var confirmSignOut by remember { mutableStateOf(false) }
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    // This screen's unlock is waiting for the account's security key.
+    var keyStep by remember { mutableStateOf(false) }
     val sk = remember(account) { model.vault.secretKey(account) }
     val saveKit = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
         if (uri != null && sk != null) model.scope.launch {
@@ -206,10 +210,12 @@ fun AccountScreen(account: String) {
                 .onSuccess { model.flash("Emergency Kit saved") }.onFailure { model.banner = "Couldn't save the Emergency Kit there. Try another place." }
         }
     }
+    var loaded by remember { mutableStateOf(false) }
     suspend fun load() {
         if (model.account(account) == null) return
         open = runCatching { model.call { serverInfo(known.server) }.open }.getOrDefault(false)
-        sessions = runCatching { model.call { it.sessions(account) } }.getOrDefault(emptyList())
+        sessions = runCatching { model.call { it.sessions(account) } }.getOrElse { model.show(it); emptyList() }
+        loaded = true
     }
     LaunchedEffect(account, info != null) { load() }
     Screen(known.name, onBack = { model.pop() }) { m ->
@@ -231,17 +237,29 @@ fun AccountScreen(account: String) {
                     val url = plan.checkout?.takeIf { it.startsWith("https://") }
                     if (url != null && canPay) NavRow("Subscribe", "Pay at ${Uri.parse(url).host}") {
                         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                            .onFailure { model.banner = "No app on this phone can open the payment page. Install a web browser, then try again." }
                     }
                 }
             }
             if (info == null) {
                 Text("Locked", color = P.muted, style = MaterialTheme.typography.labelLarge)
-                Field("Password", password, { password = it }, kind = Input.Password)
-                PrimaryButton("Unlock", {
-                    busy = true
-                    val pw = password
-                    model.act { try { model.unlock(known, pw); password = "" } finally { busy = false } }
-                }, enabled = password.isNotEmpty(), busy = busy)
+                if (keyStep && model.keyPage != null) KeyStep { model.finishUnlock(it) }
+                else {
+                    Field("Password", password, { password = it }, kind = Input.Password)
+                    PrimaryButton("Unlock", {
+                        busy = true
+                        val pw = password
+                        model.act {
+                            try {
+                                model.unlock(known, pw)
+                                password = ""
+                            } catch (_: PlaintextException.KeyNeeded) {
+                                keyStep = true
+                                password = ""
+                            } finally { busy = false }
+                        }
+                    }, enabled = password.isNotEmpty(), busy = busy)
+                }
             } else {
                 Group {
                     NavRow("Add a device", "Show a code your other device scans to sign in") { model.push(Route.AddDevice(account)) }
@@ -254,13 +272,14 @@ fun AccountScreen(account: String) {
                 }
                 Text("Devices", color = P.muted, style = MaterialTheme.typography.labelLarge)
                 Group {
+                    if (!loaded) Loading()
                     sessions.forEach { s ->
                         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(s.device, color = P.fg)
                                 Text(if (s.current) "This device" else "Since ${dayText(s.created.toLong())}", color = P.muted, style = MaterialTheme.typography.bodySmall)
                             }
-                            if (!s.current) TextButton(onClick = { model.act { model.call { it.endSession(account, s.id) }; load() } }) { Text("Sign out", color = P.danger) }
+                            if (!s.current) TextButton(onClick = { model.act("session/${s.id}") { model.call { it.endSession(account, s.id) }; load() } }) { Text("Sign out", color = P.danger) }
                         }
                     }
                 }
@@ -317,7 +336,8 @@ private fun ChangePasswordDialog(known: KnownAccount, onDismiss: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     AlertDialog(
-        onDismissRequest = onDismiss,
+        // Not while it runs: its error would have nowhere to show.
+        onDismissRequest = { if (!busy) onDismiss() },
         title = { Text("Change password") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -340,9 +360,9 @@ private fun ChangePasswordDialog(known: KnownAccount, onDismiss: () -> Unit) {
                         onDismiss()
                     } catch (e: Exception) { error = errorText(e) } finally { busy = false }
                 }
-            }) { Text("Change") }
+            }) { if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Text("Change") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text("Cancel") } },
     )
 }
 
@@ -382,11 +402,15 @@ fun PeopleScreen(account: String) {
     val info = model.account(account)
     var users by remember { mutableStateOf<List<UserData>>(emptyList()) }
     var invite by remember { mutableStateOf<String?>(null) }
-    suspend fun load() { if (info?.admin == true) users = runCatching { model.call { it.users(account) } }.getOrDefault(emptyList()) }
+    var loaded by remember { mutableStateOf(false) }
+    suspend fun load() {
+        if (info?.admin == true) users = runCatching { model.call { it.users(account) } }.getOrElse { model.show(it); emptyList() }
+        loaded = true
+    }
     LaunchedEffect(account) { load() }
     Screen("People", onBack = { model.pop() }) { m ->
         Column(m.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            PrimaryButton("Invite someone", { model.act { invite = model.call { it.invite(account) } } })
+            PrimaryButton("Invite someone", { model.act("invite/$account") { invite = model.call { it.invite(account) } } }, busy = "invite/$account" in model.running)
             Text("An invite works once. It carries your fingerprint, so the person you invite and you are verified to each other.", color = P.muted, style = MaterialTheme.typography.bodySmall)
             invite?.let { inv ->
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -401,6 +425,7 @@ fun PeopleScreen(account: String) {
             if (info?.admin == true) {
                 Text("Everyone on this server", color = P.muted, style = MaterialTheme.typography.labelLarge)
                 Group {
+                    if (!loaded) Loading()
                     users.filter { it.username != info.username }.forEach { u ->
                         Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
@@ -408,7 +433,7 @@ fun PeopleScreen(account: String) {
                                 if (u.isAgent) Text("agent of ${u.owner ?: ""}", color = P.muted, style = MaterialTheme.typography.bodySmall)
                             }
                             if (u.disabled) Text("Disabled", color = P.muted, modifier = Modifier.padding(end = 12.dp))
-                            else TextButton(onClick = { model.act { model.call { it.disableUser(account, u.username) }; load() } }) { Text("Disable", color = P.danger) }
+                            else TextButton(onClick = { model.act("disable/$account/${u.username}") { model.call { it.disableUser(account, u.username) }; load() } }) { Text("Disable", color = P.danger) }
                         }
                     }
                 }
@@ -431,6 +456,7 @@ fun ImportScreen() {
         if (uri == null) return@rememberLauncherForActivityResult
         busy = true
         error = null
+        done = null
         val (f, a) = format to account
         model.act {
             try {
@@ -573,7 +599,7 @@ fun ExportScreen() {
                         error = errorText(e)
                     }
                 }
-            }, enabled = model.accounts.isNotEmpty() && !busy)
+            }, enabled = model.accounts.isNotEmpty(), busy = busy)
             if (done) Text("Saved.", color = P.accent, fontWeight = FontWeight.SemiBold)
             ErrorNote(error)
             Spacer(Modifier.size(8.dp))

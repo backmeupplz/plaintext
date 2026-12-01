@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -168,7 +169,22 @@ class Model(val context: Context) {
         scope.launch { try { work() } catch (e: Exception) { show(e) } }
     }
 
+    /** Work a tap started, by what it works on: the bar at the top shows progress until it ends. */
+    val running = mutableStateListOf<String>()
+
+    /** Run [work] as [key]; the same key again is ignored until it ends, so a second tap can't do it twice. */
+    fun track(key: String, work: suspend () -> Unit) {
+        if (key in running) return
+        running += key
+        scope.launch { try { work() } finally { running.remove(key) } }
+    }
+
+    /** [act] for a tap's work: shows progress, and ignores the same [key] again while it runs. */
+    fun act(key: String, work: suspend () -> Unit) = track(key) { try { work() } catch (e: Exception) { show(e) } }
+
     fun show(e: Throwable) {
+        // A screen left mid-load cancels its work: nothing went wrong.
+        if (e is CancellationException) return
         if (e is PlaintextException.SignedOut) reload()
         // Work a lock cut short: the lock screen says nothing about it.
         if (e is PlaintextException.Locked && locked) return
@@ -536,12 +552,18 @@ class Model(val context: Context) {
 
     /** A sync was asked for while one ran (an unlock, say): run it again once that one ends. */
     private var syncAgain = false
+    /** A pull to refresh asked for this sync: an unreachable server is said too, not only kept quiet. */
+    private var syncAsked = false
 
-    fun syncAll() {
+    fun syncAll(asked: Boolean = false) {
         if (locked) return
+        if (asked) syncAsked = true
         if (syncing) { syncAgain = true; return }
         syncing = true
+        // Only a sync that began before a drop can bring its entry back; one that begins now asks the server afresh.
+        droppedInbox.clear()
         syncAgain = false
+        val e = epoch
         scope.launch {
             val ids = accounts.map { it.id }
             val results = ids.map { id ->
@@ -558,11 +580,14 @@ class Model(val context: Context) {
                 }
             }.awaitAll()
             var first: Exception? = null
+            val asked = syncAsked
+            syncAsked = false
             val box = inbox.toMutableMap()
             for ((id, err, entries) in results) {
-                if (entries != null) box[id] = entries
+                if (entries != null) box[id] = entries.filter { it.id !in droppedInbox }
                 when (err) {
-                    null, is PlaintextException.Network, is PlaintextException.Locked -> {}
+                    null, is PlaintextException.Locked -> {}
+                    is PlaintextException.Network -> if (asked) first = first ?: err
                     is PlaintextException.SignedOut -> {
                         vault.forgetSession(id)
                         first = first ?: err
@@ -572,11 +597,12 @@ class Model(val context: Context) {
             }
             if (!locked) inbox = box
             syncing = false
-            // Locked meanwhile (the last account signed out, say): the lists stay empty.
+            // Locked meanwhile (by hand, or the last account signed out): nothing shows over the lock screen.
+            val lockedMeanwhile = epoch != e
             if (!locked) reload()
-            // The server signed this device out of its only open account.
+            // The server signed this device out of its only open account: that lock still says why.
             if (accounts.isEmpty() && !locked) lock()
-            if (first != null) show(first!!) else showProblems()
+            if (first != null) { if (!lockedMeanwhile) show(first!!) } else showProblems()
             if (syncAgain) syncAll()
         }
     }
@@ -609,7 +635,7 @@ class Model(val context: Context) {
     /** Ask the server what leaving would do, to confirm (see [leave]). */
     fun askLeave(account: String, vault: String) {
         val e = epoch
-        scope.launch {
+        track("leave/$account/$vault") {
             try {
                 val check = call { it.leaveCheck(account, vault) }
                 // Left meanwhile (a second tap, or a sync since): nothing to ask.
@@ -632,11 +658,11 @@ class Model(val context: Context) {
         // (Or the banner offered this leave, though a sync since cleared its problem.)
         val wasProblem = isProblem(shown) || bannerLeave.let { it != null && it.text == shown && it.account == r.account && it.vault == r.vault }
         val e = epoch
-        scope.launch {
+        track("leave/${r.account}/${r.vault}") {
             try {
                 call { it.leaveVault(r.account, r.vault) }
                 // Locked meanwhile: nothing shows over the lock screen.
-                if (epoch != e) return@launch
+                if (epoch != e) return@track
                 reloadAfterLeave(r)
                 if (wasProblem && banner == shown && !isProblem(shown)) banner = null
                 // (A sync during the leave may have shown its problem anew.)
@@ -644,7 +670,7 @@ class Model(val context: Context) {
                 if (banner == null) showProblems()
                 flash("Left ${r.check.name ?: "the vault"}")
             } catch (x: Exception) {
-                if (epoch != e) return@launch
+                if (epoch != e) return@track
                 // The server may have taken the leave before a local save failed.
                 reloadAfterLeave(r)
                 show(x)
@@ -663,7 +689,7 @@ class Model(val context: Context) {
     /** Show what dropping a vault's unsent changes would lose (see [discard]). */
     fun review(u: Unsent) {
         val e = epoch
-        scope.launch {
+        track("review/${u.account}/${u.vault}") {
             // Locked meanwhile: nothing opens over the lock screen, an error neither.
             try {
                 val changes = call { it.unsentChanges(u.account, u.vault) }
@@ -687,16 +713,16 @@ class Model(val context: Context) {
         // Its banner goes at once, so it can't be confirmed twice.
         if (bannerUnsent.let { it != null && it.account == r.account && it.vault == r.vault && it.text == banner }) banner = null
         val e = epoch
-        scope.launch {
+        track("discard/${r.account}/${r.vault}") {
             try {
                 val n = call { it.discardChanges(r.account, r.vault) }.toInt()
                 // Locked meanwhile: nothing shows over the lock screen.
-                if (epoch != e) return@launch
+                if (epoch != e) return@track
                 reload()
                 if (banner == null) showProblems()
                 flash(if (n == 0) "Nothing was left to drop" else "Dropped $n unsent change${if (n == 1) "" else "s"}")
             } catch (x: Exception) {
-                if (epoch != e) return@launch
+                if (epoch != e) return@track
                 reload()
                 show(x)
             }
@@ -704,6 +730,14 @@ class Model(val context: Context) {
     }
 
     val inboxCount get() = inbox.values.sumOf { l -> l.count { it.id.isNotEmpty() } }
+
+    /** Inbox entries saved or dismissed here: gone from the server, so a sync that started before can't bring them back. */
+    private val droppedInbox = mutableSetOf<String>()
+
+    fun dropInbox(account: String, id: String) {
+        droppedInbox += id
+        inbox = inbox + (account to inbox[account].orEmpty().filter { it.id != id })
+    }
 
     fun vault(account: String, id: String) = vaults.firstOrNull { it.accountId == account && it.id == id }
 
@@ -733,13 +767,13 @@ class Model(val context: Context) {
     fun summary(ref: ItemRef): ItemSummary? =
         (core.items(ref.account, ref.vault, "", false) + core.items(ref.account, ref.vault, "", true) + core.trashedItems("")).firstOrNull { it.ref == ref }
 
-    fun setFlags(ref: ItemRef, favorite: Boolean, archived: Boolean) = act {
+    fun setFlags(ref: ItemRef, favorite: Boolean, archived: Boolean) = act("flags/${ref.key}") {
         call { it.setFlags(ref.account, ref.vault, ref.item, favorite, archived) }
         reload()
     }
 
     /** Deleting moves the item to Recently Deleted, with Undo on the toast instead of asking first. */
-    fun delete(ref: ItemRef, title: String) = act {
+    fun delete(ref: ItemRef, title: String) = act("delete/${ref.key}") {
         val e = epoch
         call { it.trashItem(ref.account, ref.vault, ref.item) }
         // Locked meanwhile (offline, the call can wait out a timeout): nothing to show.
@@ -750,13 +784,13 @@ class Model(val context: Context) {
     }
 
     /** Bring an item back from Recently Deleted. */
-    fun restore(ref: ItemRef) = act {
+    fun restore(ref: ItemRef) = act("restore/${ref.key}") {
         call { it.restoreItem(ref.account, ref.vault, ref.item) }
         reload()
     }
 
     /** Delete an item in Recently Deleted for good ([purging], once confirmed). */
-    fun deleteForGood(ref: ItemRef) = act {
+    fun deleteForGood(ref: ItemRef) = act("purge/${ref.key}") {
         call { it.purgeItem(ref.account, ref.vault, ref.item) }
         stack.removeAll { it is Route.Item && it.ref == ref }
         reload()
@@ -774,14 +808,21 @@ class Model(val context: Context) {
 
     /** Only the first five characters of each password's SHA-1 leave the device. */
     suspend fun runBreachCheck() {
+        val e = epoch
         val found = mutableMapOf<String, ULong>()
         val seen = mutableMapOf<String, ULong>()
         for (s in core.items(null, null, "", false).filter { it.hasPassword }) {
             val pw = runCatching { core.item(s.accountId, s.vaultId, s.id).password }.getOrNull() ?: continue
-            val n = seen[pw] ?: (runCatching { withContext(Dispatchers.IO) { breachCount(pw) } }.getOrNull() ?: continue).also { seen[pw] = it }
+            // Stops at the first failed lookup: offline, each of the rest would wait out its own timeout.
+            val n = seen[pw] ?: try {
+                withContext(Dispatchers.IO) { breachCount(pw) }
+            } catch (_: PlaintextException.Network) {
+                throw UserError("Couldn't reach Have I Been Pwned, so the breach check didn't finish. Check your connection and try again.")
+            }.also { seen[pw] = it }
             if (n > 0u) found[s.ref.key] = n
         }
-        breached = found
+        // Locked meanwhile: the items after the lock were skipped, so this count would be short.
+        if (epoch == e) breached = found
     }
 
     companion object {

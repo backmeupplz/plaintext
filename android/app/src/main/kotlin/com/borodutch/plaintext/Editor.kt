@@ -22,6 +22,7 @@ import androidx.compose.material.icons.rounded.RemoveCircleOutline
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -72,7 +73,8 @@ fun ItemEditor(r: Route.Edit) {
     val vault = model.vault(r.account, r.vault)
 
     fun close() = model.pop()
-    fun back() { if (d != original) confirmDiscard = true else close() }
+    // Not while saving: the save would land with its error nowhere to show.
+    fun back() { if (busy) return; if (d != original) confirmDiscard = true else close() }
     fun save() {
         if (d.totp.isNotBlank() && totpCode(d.totp.trim()) == null) { error = "That isn't a valid one-time code setup."; return }
         busy = true
@@ -83,6 +85,8 @@ fun ItemEditor(r: Route.Edit) {
                 val item = r.item
                 if (item != null) model.call { it.putItem(r.account, r.vault, item, data) } else model.call { it.addItem(r.account, r.vault, newId, data) }
                 model.reload()
+                // Locked meanwhile (a slow server can take a while): the lock closed the editor already.
+                if (model.stack.lastOrNull() != r) return@act
                 close()
                 if (item == null) model.push(Route.Item(ItemRef(r.account, r.vault, newId)))
                 model.flash("Saved")
@@ -109,7 +113,9 @@ fun ItemEditor(r: Route.Edit) {
 
     Screen(
         if (r.item == null) "New ${kindName(d.kind)}" else "Edit", onBack = ::back, close = true,
-        actions = { TextButton(onClick = ::save, enabled = !busy) { Text("Save") } },
+        actions = {
+            TextButton(onClick = ::save, enabled = !busy) { if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Text("Save") }
+        },
     ) { m ->
         Column(m.imePadding().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             ErrorNote(error)
