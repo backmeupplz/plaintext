@@ -479,6 +479,7 @@ fun ImportScreen() {
             } catch (e: Exception) { error = errorText(e) } finally { busy = false }
         }
     }
+    val lockedMidImport = "Plaintext locked before the other app's items could be imported. Choose Import from another app again."
     // Another password manager on this phone hands its items over through the system's sheet, passkeys included.
     fun fromApp() {
         busy = true
@@ -504,7 +505,7 @@ fun ImportScreen() {
                 // The result goes to the main toast and banner, since this screen may be gone by then (locked, or left mid-import).
                 // ponytail: the JSON waits in memory while locked (10 minutes at most); a String can't be wiped anyway.
                 if (model.locked && withTimeoutOrNull(10 * 60_000L) { snapshotFlow { model.locked }.first { !it } } == null) {
-                    model.say("Plaintext locked before the other app's items could be imported. Choose Import from another app again.")
+                    model.warn(lockedMidImport)
                     return@act
                 }
                 val bytes = json.toByteArray()
@@ -512,8 +513,9 @@ fun ImportScreen() {
                     model.call { it.importItems(a, ImportFormat.CXF, bytes, null) }
                 } catch (e: Exception) {
                     // The transfer is spent: the other app has to hand its items over again.
-                    model.show(e)
-                    model.banner += " Choose Import from another app again."
+                    // A lock mid-import: show() says nothing about it then, but the transfer is lost all the same.
+                    if (e is PlaintextException.Locked && model.locked) model.warn(lockedMidImport)
+                    else model.show(e, "Choose Import from another app again.")
                     return@act
                 } finally { bytes.fill(0) }
                 model.flash("Imported ${r.items} items.")

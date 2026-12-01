@@ -105,7 +105,8 @@ fun UnlockScreen() {
     // Bumped each time the app comes to the front: the biometric name is read again (a face removed meanwhile, say).
     var starts by remember { mutableIntStateOf(0) }
     val target = model.known(accountId) ?: model.lockedAccounts.firstOrNull()
-    val canBiometric = model.vault.biometrics && model.vault.anySession() && Vault.biometricsAvailable(context)
+    // A function: the observer below asks again each time, since biometrics may have been turned off or the sessions dropped since.
+    fun canBiometric() = model.vault.biometrics && model.vault.anySession() && Vault.biometricsAvailable(context)
 
     fun biometric() = promptBiometrics(activity, "Unlock your vaults") { model.unlockWithStoredSessions() }
     fun unlock() {
@@ -133,7 +134,7 @@ fun UnlockScreen() {
     androidx.compose.runtime.DisposableEffect(owner) {
         val o = androidx.lifecycle.LifecycleEventObserver { _, e ->
             if (e == androidx.lifecycle.Lifecycle.Event.ON_START) starts++
-            if (e == androidx.lifecycle.Lifecycle.Event.ON_START && canBiometric && !model.unlocking && !signingIn) biometric()
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_START && canBiometric() && !model.unlocking && !signingIn) biometric()
         }
         owner.lifecycle.addObserver(o)
         onDispose { owner.lifecycle.removeObserver(o) }
@@ -156,7 +157,8 @@ fun UnlockScreen() {
         if (model.known.size == 1) target?.let {
             Text("${it.username} on ${it.host}", color = P.muted, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
         }
-        if (canBiometric) {
+        // Reading starts here recomposes on each start, so the button follows what the observer above checks.
+        if (starts >= 0 && canBiometric()) {
             TextButton(onClick = ::biometric, enabled = !model.unlocking) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     val name = remember(starts) { Vault.biometricName(context) }

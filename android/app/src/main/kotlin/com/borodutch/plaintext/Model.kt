@@ -183,13 +183,14 @@ class Model(val context: Context) {
     /** [act] for a tap's work: shows progress, and ignores the same [key] again while it runs. */
     fun act(key: String, work: suspend () -> Unit) = track(key) { try { work() } catch (e: Exception) { show(e) } }
 
-    fun show(e: Throwable) {
+    /** [e] on the banner, with [then] after it (what to do next); nothing when it says nothing. */
+    fun show(e: Throwable, then: String? = null) {
         // A screen left mid-load cancels its work: nothing went wrong.
         if (e is CancellationException) return
         if (e is PlaintextException.SignedOut) reload()
         // Work a lock cut short: the lock screen says nothing about it.
         if (e is PlaintextException.Locked && locked) return
-        banner = afterWarning(errorText(e))
+        banner = afterWarning(listOfNotNull(errorText(e).ifEmpty { null }, then).joinToString(" "))
     }
 
     /** A [warn]ing is on the banner, maybe with an error after it. */
@@ -209,7 +210,7 @@ class Model(val context: Context) {
     }
 
     /** A warning the person must see: another warning or an error joins it, and sync problems wait until it's dismissed. */
-    private fun warn(text: String) {
+    fun warn(text: String) {
         banner = afterWarning(text)
         warned = banner
     }
