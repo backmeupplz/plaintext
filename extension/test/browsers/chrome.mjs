@@ -419,7 +419,8 @@ check(/Green/.test(confirmed) && !/locks/.test(confirmed) && !(await setup.$(`${
 
 // Touch ID / Windows Hello (DESIGN "Security keys"): an emulated platform authenticator
 // with PRF whose passkeys sync, as iCloud Keychain's and Google Password Manager's do.
-const platformName = await setup.evaluate(() => (/^Mac/.test(navigator.platform) ? 'Touch ID' : /^Win/.test(navigator.platform) ? 'Windows Hello' : 'a passkey'))
+// Not "Touch ID" on a Mac: one without a Touch ID keyboard asks for its password.
+const platformName = await setup.evaluate(() => (/^Win/.test(navigator.platform) ? 'Windows Hello' : 'a passkey'))
 // Without one, Settings don't offer it.
 check(await setup.$eval(`${alice} .add-passkey`, (e) => e.hidden), 'no platform authenticator, no passkey button')
 const platform = async (hasPrf) =>
@@ -443,6 +444,16 @@ await setup.click(`${alice} .add-passkey`)
 const intro = await setup.$eval(`${alice} .key-add p`, (e) => e.textContent)
 check(/may sync to your other devices through your/.test(intro), `adding it says the passkey may sync (${intro})`)
 await setup.screenshot({ path: `${shots}/20-settings-add-passkey-${theme}.png` })
+// A wrong password keeps the passkey's answer for a retry; leaving the tab then asks the manager to delete the passkey.
+await setup.type('#key-pw-0', 'wrong password')
+await setup.click(`${alice} .key-add button.primary`)
+await setup.waitForFunction((s) => document.querySelector(`${s} .keys > p`).className === 'error', { timeout: 30000 }, alice).catch(() => {})
+const keptBefore = (await passkeys(touchId)).length
+await setup.reload()
+for (let t = 0; t < 50 && (await passkeys(touchId)).length; t++) await sleep(100)
+check(keptBefore === 1 && (await passkeys(touchId)).length === 0, `a passkey kept for a retry goes when the tab is left (${keptBefore} before)`)
+await setup.waitForSelector(`${alice} .add-passkey:not([hidden])`)
+await setup.click(`${alice} .add-passkey`)
 await setup.type('#key-pw-0', password)
 await setup.click(`${alice} .key-add button.primary`)
 await setup.waitForFunction((s) => document.querySelector(`${s} .key`) || document.querySelector(`${s} .keys > p`).className === 'error', { timeout: 30000 }, alice).catch(() => {})
@@ -457,6 +468,19 @@ const sessionsNow = () =>
     return (await (await fetch('http://localhost:8080/v1/sessions', { headers: { Authorization: `Bearer ${token}` } })).json()).map((s) => s.device)
   })
 check((await sessionsNow()).some((d) => d.endsWith(`(passkey: ${passkeyName})`)), `the server lists the passkey's session as a passkey (${await sessionsNow()})`)
+const storedKeys = () =>
+  setup.evaluate(async () => (await chrome.storage.local.get('accounts')).accounts.find((a) => a.key === 'alice@localhost:8080').seckeys.keys.map((k) => ({ name: k.name, kind: k.kind, transports: k.transports })))
+let stored = await storedKeys()
+check(stored.length === 1 && stored[0].kind === 'passkey' && stored[0].transports?.includes('internal'), `the passkey is stored with its kind and transports (${JSON.stringify(stored)})`)
+// What the tab asks the browser for when unlocking.
+const asked = () => {
+  const get = navigator.credentials.get.bind(navigator.credentials)
+  navigator.credentials.get = (o) => {
+    window.asked = { hints: o.publicKey.hints, transports: o.publicKey.allowCredentials.map((c) => c.transports) }
+    return get(o)
+  }
+}
+const askedFor = () => setup.evaluate(() => JSON.stringify(window.asked))
 
 p = await popup()
 await p.click('[aria-label="Lock"]')
@@ -465,28 +489,43 @@ let labels = await p.$$eval('button', (b) => b.map((x) => x.textContent))
 check(labels.includes(`Use ${platformName}`), `the locked popup offers ${platformName} (${labels})`)
 await p.screenshot({ path: `${shots}/22-popup-locked-passkey-${theme}.png` })
 await p.close().catch(() => {})
-said = await keyUnlock()
+said = await keyUnlock(null, asked)
 check(/Unlocked alice/.test(said) && (await unlockedHere()).includes('alice'), `unlock with ${platformName} (${said})`)
+let request = await askedFor()
+check(request === JSON.stringify({ hints: ['client-device'], transports: [['internal']] }), `unlocking asks for the passkey's authenticator (${request})`)
 check((await setup.$eval('#unlock-h', (e) => e.textContent)) === `Unlock with ${platformName}`, 'the tab is headed for it')
 
 // With a security key too, the popup offers both, and either unlocks.
 await setup.bringToFront()
 await setup.goto(`${base}/setup.html`)
 await setup.waitForSelector(`${alice} .add-key`)
+// bob's form keeps a passkey's answer after a wrong password: adding alice's key redraws the list, which drops it.
+await setup.waitForSelector(`${bob} .add-passkey:not([hidden])`)
+await setup.click(`${bob} .add-passkey`)
+await setup.type('#key-pw-1', 'wrong password')
+await setup.click(`${bob} .key-add button.primary`)
+await setup.waitForFunction((s) => document.querySelector(`${s} .keys > p`).className === 'error', { timeout: 30000 }, bob).catch(() => {})
+const bobKept = (await passkeys(touchId)).length
 await setup.click(`${alice} .add-key`)
 await setup.type('#key-name-0', 'Blue')
 await setup.type('#key-pw-0', password)
 await setup.click(`${alice} .key-add button.primary`)
 await setup.waitForFunction((s) => document.querySelectorAll(`${s} .key`).length === 2, { timeout: 30000 }, alice).catch(() => {})
 check((await setup.$$(`${alice} .key`)).length === 2 && (await passkeys(authenticatorId)).length === onKey + 1, 'add a security key next to the passkey')
+for (let t = 0; t < 50 && (await passkeys(touchId)).length > 1; t++) await sleep(100)
+check(bobKept === 2 && (await passkeys(touchId)).length === 1, `the redraw deletes bob's kept passkey and leaves alice's stored one (${bobKept} before)`)
+stored = await storedKeys()
+check(stored.length === 2 && stored[1].kind === undefined && JSON.stringify(stored[1].transports) === '["usb"]', `the security key is stored without a kind, with its transports (${JSON.stringify(stored)})`)
 p = await popup()
 await p.click('[aria-label="Lock"]')
 await p.waitForSelector('#pw')
 labels = await p.$$eval('button', (b) => b.map((x) => x.textContent))
 check(labels.includes(`Use ${platformName} or my security key`), `the locked popup offers both (${labels})`)
 await p.close().catch(() => {})
-said = await keyUnlock()
+said = await keyUnlock(null, asked)
 check(/Unlocked alice/.test(said), `either unlocks (${said})`)
+request = await askedFor()
+check(request === JSON.stringify({ hints: [], transports: [['internal'], ['usb']] }), `with both, the browser picks, told each one's transports (${request})`)
 
 // Removing the passkey asks the password manager to delete it too.
 await setup.bringToFront()
@@ -503,8 +542,10 @@ p = await popup()
 await p.click('[aria-label="Lock"]')
 await p.waitForSelector('#pw')
 await p.close().catch(() => {})
-said = await keyUnlock()
+said = await keyUnlock(null, asked)
 check(/Unlocked alice/.test(said), `the security key unlocks alone after the passkey is removed (${said})`)
+request = await askedFor()
+check(request === JSON.stringify({ hints: ['security-key'], transports: [['usb']] }), `then it asks for the security key only (${request})`)
 
 // A platform authenticator without PRF (Chrome's own on a Mac, reportedly) can't unlock: said, not stored.
 await cdp.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId: touchId })
@@ -518,7 +559,8 @@ await setup.click(`${alice} .key-add button.primary`)
 await setup.waitForFunction((s) => document.querySelector(`${s} .keys > p`).className === 'error', { timeout: 30000 }, alice).catch(() => {})
 said = await setup.$eval(`${alice} .keys > p`, (e) => e.textContent)
 await sleep(500)
-check(/can’t unlock Plaintext/.test(said) && (await setup.$$(`${alice} .key`)).length === 1 && (await passkeys(touchId)).length === 0, `a passkey without PRF is refused, and deleted (${said})`)
+// Refused as it's made, before the second prompt.
+check(/saved a passkey that can’t unlock Plaintext/.test(said) && (await setup.$$(`${alice} .key`)).length === 1 && (await passkeys(touchId)).length === 0, `a passkey without PRF is refused, and deleted (${said})`)
 
 await browser.close()
 log(failures ? `${failures} FAILED` : 'all passed')

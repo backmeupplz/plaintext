@@ -34,14 +34,16 @@ export function busy(e, on) {
 /** An icon button; the label is what screen readers say. */
 export const iconButton = (name, label, onclick, cls = 'icon-btn') => el('button', { class: cls, type: 'button', 'aria-label': label, title: label, onclick }, icon(name))
 
-/** What this computer's own authenticator is called, and whose account its passkeys may sync through. */
+/** What this computer's own authenticator is called on buttons, how it checks that it's you
+ *  (where that's known), and whose account its passkeys may sync through. Not "Touch ID" on a
+ *  Mac: a Mac mini or Studio without a Touch ID keyboard asks for the Mac's password instead. */
 export const PLATFORM = /^Mac/.test(navigator.platform)
-  ? { name: 'Touch ID', sync: 'Apple or Google account' }
+  ? { name: 'a passkey', how: 'Touch ID or your Mac password', sync: 'Apple or Google account' }
   : /^Win/.test(navigator.platform)
-    ? { name: 'Windows Hello', sync: 'Google or Microsoft account' }
+    ? { name: 'Windows Hello', how: 'Windows Hello', sync: 'Google or Microsoft account' }
     : { name: 'a passkey', sync: 'Google account' }
 
-/** The button that unlocks with keys of these kinds ('key', 'passkey'): "Use Touch ID", say. */
+/** The button that unlocks with keys of these kinds ('key', 'passkey'): "Use Windows Hello", say. */
 export function useKeys(kinds) {
   const passkey = kinds.includes('passkey')
   const key = kinds.includes('key')

@@ -10,8 +10,11 @@ async function refresh() {
   try {
     st = await ask('status')
   } catch (x) {
+    dropUnstored()
     return $('accounts').replaceChildren(el('li', { class: 'error' }, explain(x)))
   }
+  // The forms are about to go, with any passkey answer they kept.
+  dropUnstored()
   $('lock').value = String(st.lockMinutes)
   $('accounts').replaceChildren(
     ...(st.accounts.length
@@ -65,6 +68,11 @@ const KEY_RP = 'plaintext.invalid'
 const platformAuthenticator = globalThis.PublicKeyCredential?.isUserVerifyingPlatformAuthenticatorAvailable?.().catch(() => false) ?? Promise.resolve(false)
 /** Ask the password manager to delete a passkey nothing here uses (best effort: not every browser or manager does). */
 const forgetPasskey = (rpId, cred) => globalThis.PublicKeyCredential?.signalUnknownCredential?.({ rpId, credentialId: url64(cred) }).catch(() => {})
+/** The add forms' drops of passkeys they made but haven't stored: nothing uses those once the form goes. */
+const unstored = new Set()
+const dropUnstored = () => unstored.forEach((drop) => drop())
+// A tab closed or left (best effort: the browser may not send it, and Firefox has no signalUnknownCredential).
+addEventListener('pagehide', dropUnstored)
 
 /** The key's PRF output for `salt`, with its PIN (or Touch ID…), from whichever credential in `allow`
  *  ({cred, salt, kind, transports}) it holds. */
@@ -125,12 +133,16 @@ async function makeKey(req, kind) {
   }
   const cred = b64(c.rawId)
   const transports = c.response.getTransports?.()
+  // Nothing here will use it if the second prompt fails, or the tab goes meanwhile: don't leave it syncing in the password manager.
+  const leave = () => passkey && forgetPasskey(req.rpId, cred)
+  addEventListener('pagehide', leave)
   try {
     return { ...(await keySecret(req.rpId, [{ cred, salt: req.salt, kind, transports }])), transports }
   } catch (x) {
-    // Nothing here will use it: don't leave it syncing in the password manager.
-    if (passkey) forgetPasskey(req.rpId, cred)
+    leave()
     throw x
+  } finally {
+    removeEventListener('pagehide', leave)
   }
 }
 
@@ -159,6 +171,13 @@ function keys(a, i) {
   // What the form adds, and the key's answer, kept so a wrong password (or name) doesn't ask again.
   let kind = 'key'
   let got = null
+  /** Forget a kept passkey answer. Not while adding: the background may be storing it. */
+  const drop = () => {
+    if (go.disabled) return
+    unstored.delete(drop)
+    if (got && kind === 'passkey') forgetPasskey(KEY_RP, got.cred)
+    got = null
+  }
   const form = el(
     'form',
     {
@@ -170,15 +189,22 @@ function keys(a, i) {
         msg.className = 'muted'
         try {
           if (!got) {
-            msg.textContent = kind === 'passkey' ? `Use ${PLATFORM.name} when your browser asks. It asks twice.` : 'Type your security key’s PIN and touch it when your browser asks. It asks twice.'
+            msg.textContent = kind === 'passkey' ? `Use ${PLATFORM.how ?? PLATFORM.name} when your browser asks. It asks twice.` : 'Type your security key’s PIN and touch it when your browser asks. It asks twice.'
             got = await makeKey(await ask('keyAdding', { key: a.key, name: name.value, kind }), kind)
+            if (kind === 'passkey') unstored.add(drop)
           }
           msg.textContent = 'Adding…'
           await ask('addKey', { key: a.key, name: name.value, kind, password: pw.value, ...got })
-          // In use now: switching the form must not forget it.
+          // In use now: switching the form, or a redraw, must not forget it.
           got = null
+          unstored.delete(drop)
           refresh()
         } catch (x) {
+          // No answer from the background, which may have stored it before it stopped: kept, it could be forgotten while in use.
+          if (x?.name === 'busy') {
+            got = null
+            unstored.delete(drop)
+          }
           msg.className = 'error'
           msg.textContent = keyError(x, [kind])
         } finally {
@@ -199,9 +225,8 @@ function keys(a, i) {
     if (go.disabled) return
     if (!form.hidden && kind === k) return (form.hidden = true)
     if (kind !== k) {
-      if (got && kind === 'passkey') forgetPasskey(KEY_RP, got.cred)
+      drop()
       kind = k
-      got = null
       msg.textContent = ''
       name.value = k === 'passkey' ? cap(PLATFORM.name.replace(/^a /, '')) : ''
     }
@@ -209,7 +234,7 @@ function keys(a, i) {
     go.textContent = k === 'passkey' ? `Add ${PLATFORM.name}` : 'Add key'
     intro.textContent =
       k === 'passkey'
-        ? `${cap(PLATFORM.name)} can unlock ${a.username} here instead of the password. Your browser saves a passkey for it, which may sync to your other devices through your ${PLATFORM.sync}. Your password still works, and it’s needed to sign in anywhere else.`
+        ? `Your browser can save a passkey that unlocks ${a.username} here instead of your Plaintext password${PLATFORM.how ? `, with ${PLATFORM.how}` : ''}. It may sync to your other devices through your ${PLATFORM.sync}. Your Plaintext password still works, and it’s needed to sign in anywhere else.`
         : `Your security key can unlock ${a.username} here instead of the password, with its PIN and a touch. Your password still works, and it’s needed to sign in anywhere else.`
     form.hidden = false
     name.focus()
@@ -266,7 +291,7 @@ async function keyUnlocking() {
   const req = await ask('keyUnlocking', { key: unlockOnly || undefined })
   const kinds = req.allow.map((x) => x.kind)
   if (kinds.length) {
-    const passkey = `Use ${PLATFORM.name} when your browser asks.`
+    const passkey = `Use ${PLATFORM.how ?? PLATFORM.name} when your browser asks.`
     const key = 'Type your key’s PIN and touch it when your browser asks.'
     $('unlock-h').textContent = useKeys(kinds).replace(/^Use /, 'Unlock with ').replace('my ', 'your ')
     $('unlock-hint').textContent = kinds.includes('passkey') ? (kinds.includes('key') ? `${passkey} For a security key, type its PIN and touch it.` : passkey) : key
