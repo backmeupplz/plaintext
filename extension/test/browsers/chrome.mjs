@@ -417,6 +417,109 @@ await setup.click(`${bob} .key button`)
 await setup.waitForFunction((s) => !document.querySelector(`${s} .key`), { timeout: 10000 }, bob).catch(() => {})
 check(/Green/.test(confirmed) && !/locks/.test(confirmed) && !(await setup.$(`${bob} .key`)) && (await unlockedHere()).includes('bob'), `removing a key bob isn't unlocked with doesn't warn or lock (${confirmed})`)
 
+// Touch ID / Windows Hello (DESIGN "Security keys"): an emulated platform authenticator
+// with PRF whose passkeys sync, as iCloud Keychain's and Google Password Manager's do.
+const platformName = await setup.evaluate(() => (/^Mac/.test(navigator.platform) ? 'Touch ID' : /^Win/.test(navigator.platform) ? 'Windows Hello' : 'a passkey'))
+// Without one, Settings don't offer it.
+check(await setup.$eval(`${alice} .add-passkey`, (e) => e.hidden), 'no platform authenticator, no passkey button')
+const platform = async (hasPrf) =>
+  (
+    await cdp.send('WebAuthn.addVirtualAuthenticator', {
+      options: { protocol: 'ctap2', ctap2Version: 'ctap2_1', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, hasPrf, defaultBackupEligibility: true, defaultBackupState: true, automaticPresenceSimulation: true },
+    })
+  ).authenticatorId
+const passkeys = (id) => cdp.send('WebAuthn.getCredentials', { authenticatorId: id }).then((r) => r.credentials)
+let touchId = await platform(true)
+// The emulated security key keeps the credentials it made above, stored on it or not.
+const onKey = (await passkeys(authenticatorId)).length
+await setup.evaluate(() => chrome.runtime.sendMessage({ action: 'unlock', password: 'correct horse battery staple', key: 'alice@localhost:8080' }))
+// WebAuthn answers only a focused page.
+await setup.bringToFront()
+await setup.goto(`${base}/setup.html`)
+await setup.reload()
+await setup.waitForSelector(`${alice} .add-passkey:not([hidden])`)
+check((await setup.$eval(`${alice} .add-passkey`, (e) => e.textContent)) === `Add ${platformName}`, `settings offer ${platformName} next to a security key`)
+await setup.click(`${alice} .add-passkey`)
+const intro = await setup.$eval(`${alice} .key-add p`, (e) => e.textContent)
+check(/may sync to your other devices through your/.test(intro), `adding it says the passkey may sync (${intro})`)
+await setup.screenshot({ path: `${shots}/20-settings-add-passkey-${theme}.png` })
+await setup.type('#key-pw-0', password)
+await setup.click(`${alice} .key-add button.primary`)
+await setup.waitForFunction((s) => document.querySelector(`${s} .key`) || document.querySelector(`${s} .keys > p`).className === 'error', { timeout: 30000 }, alice).catch(() => {})
+const passkeyName = await setup.$eval(`${alice} .key .who`, (e) => e.firstChild.textContent).catch(async () => setup.$eval(`${alice} .keys > p`, (e) => e.textContent))
+const made = await passkeys(touchId)
+check(made.length === 1 && made[0].isResidentCredential && (await passkeys(authenticatorId)).length === onKey, `add ${platformName}: a passkey on the computer, not on the security key (${passkeyName})`)
+await setup.screenshot({ path: `${shots}/21-settings-passkey-added-${theme}.png` })
+const sessionsNow = () =>
+  setup.evaluate(async () => {
+    const key = 'alice@localhost:8080'
+    const { token } = JSON.parse((await chrome.storage.session.get(`session:${key}`))[`session:${key}`])
+    return (await (await fetch('http://localhost:8080/v1/sessions', { headers: { Authorization: `Bearer ${token}` } })).json()).map((s) => s.device)
+  })
+check((await sessionsNow()).some((d) => d.endsWith(`(passkey: ${passkeyName})`)), `the server lists the passkey's session as a passkey (${await sessionsNow()})`)
+
+p = await popup()
+await p.click('[aria-label="Lock"]')
+await p.waitForSelector('#pw')
+let labels = await p.$$eval('button', (b) => b.map((x) => x.textContent))
+check(labels.includes(`Use ${platformName}`), `the locked popup offers ${platformName} (${labels})`)
+await p.screenshot({ path: `${shots}/22-popup-locked-passkey-${theme}.png` })
+await p.close().catch(() => {})
+said = await keyUnlock()
+check(/Unlocked alice/.test(said) && (await unlockedHere()).includes('alice'), `unlock with ${platformName} (${said})`)
+check((await setup.$eval('#unlock-h', (e) => e.textContent)) === `Unlock with ${platformName}`, 'the tab is headed for it')
+
+// With a security key too, the popup offers both, and either unlocks.
+await setup.bringToFront()
+await setup.goto(`${base}/setup.html`)
+await setup.waitForSelector(`${alice} .add-key`)
+await setup.click(`${alice} .add-key`)
+await setup.type('#key-name-0', 'Blue')
+await setup.type('#key-pw-0', password)
+await setup.click(`${alice} .key-add button.primary`)
+await setup.waitForFunction((s) => document.querySelectorAll(`${s} .key`).length === 2, { timeout: 30000 }, alice).catch(() => {})
+check((await setup.$$(`${alice} .key`)).length === 2 && (await passkeys(authenticatorId)).length === onKey + 1, 'add a security key next to the passkey')
+p = await popup()
+await p.click('[aria-label="Lock"]')
+await p.waitForSelector('#pw')
+labels = await p.$$eval('button', (b) => b.map((x) => x.textContent))
+check(labels.includes(`Use ${platformName} or my security key`), `the locked popup offers both (${labels})`)
+await p.close().catch(() => {})
+said = await keyUnlock()
+check(/Unlocked alice/.test(said), `either unlocks (${said})`)
+
+// Removing the passkey asks the password manager to delete it too.
+await setup.bringToFront()
+await setup.goto(`${base}/setup.html`)
+await setup.waitForSelector(`${alice} .key button`)
+await setup.click(`[aria-label="Remove passkey ${passkeyName}"]`)
+await setup.waitForFunction((s) => document.querySelectorAll(`${s} .key`).length === 1, { timeout: 10000 }, alice).catch(() => {})
+await sleep(500)
+const left = await passkeys(touchId)
+check((await setup.$$(`${alice} .key`)).length === 1 && left.length === 0, 'remove the passkey, which asks the password manager to delete it')
+
+// The security key still unlocks on its own.
+p = await popup()
+await p.click('[aria-label="Lock"]')
+await p.waitForSelector('#pw')
+await p.close().catch(() => {})
+said = await keyUnlock()
+check(/Unlocked alice/.test(said), `the security key unlocks alone after the passkey is removed (${said})`)
+
+// A platform authenticator without PRF (Chrome's own on a Mac, reportedly) can't unlock: said, not stored.
+await cdp.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId: touchId })
+touchId = await platform(false)
+await setup.bringToFront()
+await setup.reload()
+await setup.waitForSelector(`${alice} .add-passkey:not([hidden])`)
+await setup.click(`${alice} .add-passkey`)
+await setup.type('#key-pw-0', password)
+await setup.click(`${alice} .key-add button.primary`)
+await setup.waitForFunction((s) => document.querySelector(`${s} .keys > p`).className === 'error', { timeout: 30000 }, alice).catch(() => {})
+said = await setup.$eval(`${alice} .keys > p`, (e) => e.textContent)
+await sleep(500)
+check(/can’t unlock Plaintext/.test(said) && (await setup.$$(`${alice} .key`)).length === 1 && (await passkeys(touchId)).length === 0, `a passkey without PRF is refused, and deleted (${said})`)
+
 await browser.close()
 log(failures ? `${failures} FAILED` : 'all passed')
 process.exit(failures ? 1 : 0)

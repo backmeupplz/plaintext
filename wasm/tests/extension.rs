@@ -17,6 +17,10 @@ fn wasm_bridge_under_node() {
         return;
     }
     let path = std::env::temp_dir().join(format!("plaintext-node-{}.db", std::process::id()));
+    // A reused pid on a shared runner can leave an old database here; start empty.
+    for ext in ["", "-wal", "-shm"] {
+        let _ = std::fs::remove_file(format!("{}{ext}", path.display()));
+    }
     let db = plaintext_server::open_db(path.to_str().unwrap()).unwrap();
     let (tx, rx) = std::sync::mpsc::channel();
     std::thread::spawn(move || {

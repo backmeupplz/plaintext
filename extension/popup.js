@@ -1,7 +1,7 @@
 // The toolbar popup: unlock, the current site's logins first, fill, copy, the
 // generator and an item view. Secrets come from the background one item at a
 // time, only when the user opens or copies them.
-import { ask, busy, copy, el, explain, icon, iconButton, keyStep, monogram, problemText } from './lib/ui.js'
+import { ask, busy, copy, el, explain, icon, iconButton, keyStep, monogram, problemText, useKeys } from './lib/ui.js'
 
 const main = document.getElementById('main')
 const status = document.getElementById('status')
@@ -53,12 +53,12 @@ async function landing(problems = []) {
 const hostOf = (server) => new URL(server).host
 /** Unlocking with a security key happens in a settings tab: the browser's prompt for the key would close the popup.
  *  With `key`, the tab unlocks only that account. */
-const keyButton = (cls = '', key = '') =>
+const keyButton = (keys, cls = '', key = '') =>
   el(
     'button',
     { class: cls, type: 'button', onclick: () => chrome.tabs.create({ url: chrome.runtime.getURL(`setup.html#unlock${key && `=${encodeURIComponent(key)}`}`) }).then(() => close()) },
     icon('key-round'),
-    'Use my security key',
+    useKeys(keys.map((k) => k.kind)),
   )
 /** "alex on vault.example.com and sam on home.ts.net": which accounts the lock screen opens. */
 const names = (accounts) => {
@@ -103,7 +103,7 @@ function locked(accounts) {
     pw,
     err,
     go,
-    accounts.some((a) => !a.unlocked && a.keys.length) && keyButton(),
+    accounts.some((a) => !a.unlocked && a.keys.length) && keyButton(accounts.filter((a) => !a.unlocked).flatMap((a) => a.keys)),
   )
   main.replaceChildren(header(iconButton('settings', 'Settings', openSettings)), form)
   pw.focus()
@@ -310,7 +310,7 @@ async function lockedAccounts(note) {
         },
       },
       el('div', { class: 'unlock-row' }, pw, go),
-      a.keys.length > 0 && keyButton('small', a.key),
+      a.keys.length > 0 && keyButton(a.keys, 'small', a.key),
       err,
     )
     const banner = el(

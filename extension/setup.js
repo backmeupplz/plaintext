@@ -1,6 +1,6 @@
-// Settings: add and remove accounts and the security keys that unlock them,
-// unlocking with such a key, auto-lock, the fill shortcut.
-import { ask, b64, busy, bytes, el, explain, icon, keyStep, problemText } from './lib/ui.js'
+// Settings: add and remove accounts and the security keys and passkeys that
+// unlock them, unlocking with those, auto-lock, the fill shortcut.
+import { PLATFORM, ask, b64, busy, bytes, el, explain, icon, keyStep, problemText, useKeys } from './lib/ui.js'
 
 const $ = (id) => document.getElementById(id)
 const FIREFOX = chrome.runtime.getURL('').startsWith('moz-extension:')
@@ -39,7 +39,8 @@ async function remove(a, btn, err) {
   busy(btn, true)
   err.textContent = ''
   try {
-    await ask('remove', { key: a.key })
+    const gone = await ask('remove', { key: a.key })
+    for (const cred of gone?.passkeys ?? []) forgetPasskey(gone.rpId, cred)
     await refresh()
   } catch (x) {
     err.textContent = explain(x)
@@ -48,34 +49,53 @@ async function remove(a, btn, err) {
   }
 }
 
-// ---------- Security keys (DESIGN "Security keys") ----------
+// ---------- Security keys and passkeys (DESIGN "Security keys") ----------
+// A key's kind is 'key', a security key, or 'passkey', one the computer keeps
+// itself (Touch ID, Windows Hello), which may sync through the user's account.
 
 const random = (n) => crypto.getRandomValues(new Uint8Array(n))
 const url64 = (s) => s.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 const named = (name, message) => Object.assign(new Error(message), { name })
+/** What keys of these kinds are called in messages. */
+const noun = (kinds) => (kinds.includes('passkey') ? (kinds.includes('key') ? 'security key or passkey' : 'passkey') : 'security key')
+const cap = (s) => s[0].toUpperCase() + s.slice(1)
+/** The extension's RP ID (background.js KEY_RP), for passkeys the background no longer names. */
+const KEY_RP = 'plaintext.invalid'
+// globalThis: a browser with WebAuthn turned off has no PublicKeyCredential, and the rest of Settings must still work.
+const platformAuthenticator = globalThis.PublicKeyCredential?.isUserVerifyingPlatformAuthenticatorAvailable?.().catch(() => false) ?? Promise.resolve(false)
+/** Ask the password manager to delete a passkey nothing here uses (best effort: not every browser or manager does). */
+const forgetPasskey = (rpId, cred) => globalThis.PublicKeyCredential?.signalUnknownCredential?.({ rpId, credentialId: url64(cred) }).catch(() => {})
 
-/** The key's PRF output for `salt`, with its PIN, from whichever credential in `allow` ({cred, salt}) it holds. */
+/** The key's PRF output for `salt`, with its PIN (or Touch ID…), from whichever credential in `allow`
+ *  ({cred, salt, kind, transports}) it holds. */
 async function keySecret(rpId, allow) {
+  const kinds = [...new Set(allow.map((x) => x.kind))]
   const a = await navigator.credentials.get({
     publicKey: {
       rpId,
       challenge: random(32),
-      allowCredentials: allow.map((x) => ({ type: 'public-key', id: bytes(x.cred) })),
+      // The transports send the browser to the authenticator that holds each credential.
+      allowCredentials: allow.map((x) => ({ type: 'public-key', id: bytes(x.cred), ...(x.transports && { transports: x.transports }) })),
       userVerification: 'required',
-      hints: ['security-key'],
+      // Only a hint: with both kinds, the browser picks.
+      hints: kinds.length > 1 ? [] : kinds[0] === 'passkey' ? ['client-device'] : ['security-key'],
       timeout: 120_000,
       extensions: { prf: { evalByCredential: Object.fromEntries(allow.map((x) => [url64(x.cred), { first: bytes(x.salt) }])) } },
     },
   })
+  const kind = allow.find((x) => x.cred === b64(a.rawId))?.kind
   const out = a.getClientExtensionResults().prf?.results?.first
-  if (!out) throw named('no_prf', 'This security key can’t unlock Plaintext. A FIDO2 key with a PIN, such as a YubiKey 5, can.')
-  // authenticatorData's flags byte: 0x04 is "user verified", the PIN.
-  if (!(new Uint8Array(a.response.authenticatorData)[32] & 4)) throw named('no_uv', 'Your security key didn’t check its PIN, so it can’t unlock Plaintext.')
+  if (!out) throw named('no_prf', kind === 'passkey' ? 'This passkey can’t unlock Plaintext in this browser.' : 'This security key can’t unlock Plaintext. A FIDO2 key with a PIN, such as a YubiKey 5, can.')
+  // authenticatorData's flags byte: 0x04 is "user verified", the PIN (or Touch ID…).
+  if (!(new Uint8Array(a.response.authenticatorData)[32] & 4))
+    throw named('no_uv', kind === 'passkey' ? 'Your passkey didn’t check that it’s you, so it can’t unlock Plaintext.' : 'Your security key didn’t check its PIN, so it can’t unlock Plaintext.')
   return { cred: b64(a.rawId), output: b64(out) }
 }
 
-/** A credential that isn't stored on the key, then its output (two touches, with the PIN). */
-async function makeKey(req) {
+/** A credential of `kind`, then its output (two prompts). A security key's isn't stored on
+ *  the key; a passkey is (the platform's managers keep only those). */
+async function makeKey(req, kind) {
+  const passkey = kind === 'passkey'
   const c = await navigator.credentials.create({
     publicKey: {
       rp: { id: req.rpId, name: 'Plaintext' },
@@ -84,39 +104,60 @@ async function makeKey(req) {
       pubKeyCredParams: [
         { type: 'public-key', alg: -7 },
         { type: 'public-key', alg: -8 },
+        // Some Windows Hello TPMs make only RS256; only the PRF output is used here.
+        { type: 'public-key', alg: -257 },
       ],
-      authenticatorSelection: { authenticatorAttachment: 'cross-platform', residentKey: 'discouraged', userVerification: 'required' },
+      authenticatorSelection: {
+        authenticatorAttachment: passkey ? 'platform' : 'cross-platform',
+        residentKey: passkey ? 'required' : 'discouraged',
+        userVerification: 'required',
+      },
       excludeCredentials: req.exclude.map((id) => ({ type: 'public-key', id: bytes(id) })),
-      hints: ['security-key'],
+      hints: [passkey ? 'client-device' : 'security-key'],
       timeout: 120_000,
       extensions: { prf: {} },
     },
   })
-  if (c.getClientExtensionResults().prf?.enabled !== true) throw named('no_prf', 'This security key can’t unlock Plaintext. A FIDO2 key with a PIN, such as a YubiKey 5, can.')
-  return keySecret(req.rpId, [{ cred: b64(c.rawId), salt: req.salt }])
+  if (c.getClientExtensionResults().prf?.enabled !== true) {
+    if (!passkey) throw named('no_prf', 'This security key can’t unlock Plaintext. A FIDO2 key with a PIN, such as a YubiKey 5, can.')
+    forgetPasskey(req.rpId, b64(c.rawId))
+    throw named('no_prf', `Your browser saved a passkey that can’t unlock Plaintext. A security key can. If your password manager lists a passkey for ${req.rpId}, you can delete it there.`)
+  }
+  const cred = b64(c.rawId)
+  const transports = c.response.getTransports?.()
+  try {
+    return { ...(await keySecret(req.rpId, [{ cred, salt: req.salt, kind, transports }])), transports }
+  } catch (x) {
+    // Nothing here will use it: don't leave it syncing in the password manager.
+    if (passkey) forgetPasskey(req.rpId, cred)
+    throw x
+  }
 }
 
-function keyError(x) {
+function keyError(x, kinds) {
+  const what = noun(kinds)
   switch (x?.name) {
     case 'NotAllowedError':
-      return 'Your security key didn’t answer, or the request was cancelled. Try again.'
+      return `Your ${what} didn’t answer, or the request was cancelled. Try again.`
     case 'InvalidStateError':
-      return 'This security key already unlocks this account here.'
+      return `This ${what} already unlocks this account here.`
     case 'SecurityError':
     case 'NotSupportedError':
-      return 'This browser won’t let Plaintext use a security key. Firefox needs version 150 or later, and Plaintext needs access to all sites (in the browser’s settings for the extension).'
+      return `This browser won’t let Plaintext use a ${what}. Firefox needs version 150 or later, and Plaintext needs access to all sites (in the browser’s settings for the extension).`
     default:
       return explain(x)
   }
 }
 
-/** An account's security keys, with Remove, and a form to add one. */
+/** An account's security keys and passkeys, with Remove, and a form to add either. */
 function keys(a, i) {
   const msg = el('p', { class: 'muted', role: 'status', 'aria-live': 'polite' })
-  const name = el('input', { type: 'text', id: `key-name-${i}`, autocomplete: 'off', spellcheck: 'false', placeholder: 'YubiKey', maxlength: 64, required: true })
+  const name = el('input', { type: 'text', id: `key-name-${i}`, autocomplete: 'off', spellcheck: 'false', maxlength: 64, required: true })
   const pw = el('input', { type: 'password', id: `key-pw-${i}`, autocomplete: 'current-password', required: true })
-  const go = el('button', { class: 'primary', type: 'submit' }, 'Add key')
-  // The key's answer, kept so a wrong password (or name) doesn't ask the key again.
+  const go = el('button', { class: 'primary', type: 'submit' })
+  const intro = el('p', { class: 'muted' })
+  // What the form adds, and the key's answer, kept so a wrong password (or name) doesn't ask again.
+  let kind = 'key'
   let got = null
   const form = el(
     'form',
@@ -129,27 +170,53 @@ function keys(a, i) {
         msg.className = 'muted'
         try {
           if (!got) {
-            msg.textContent = 'Type your security key’s PIN and touch it when your browser asks. It asks twice.'
-            got = await makeKey(await ask('keyAdding', { key: a.key, name: name.value }))
+            msg.textContent = kind === 'passkey' ? `Use ${PLATFORM.name} when your browser asks. It asks twice.` : 'Type your security key’s PIN and touch it when your browser asks. It asks twice.'
+            got = await makeKey(await ask('keyAdding', { key: a.key, name: name.value, kind }), kind)
           }
           msg.textContent = 'Adding…'
-          await ask('addKey', { key: a.key, name: name.value, password: pw.value, ...got })
+          await ask('addKey', { key: a.key, name: name.value, kind, password: pw.value, ...got })
+          // In use now: switching the form must not forget it.
+          got = null
           refresh()
         } catch (x) {
           msg.className = 'error'
-          msg.textContent = keyError(x)
+          msg.textContent = keyError(x, [kind])
         } finally {
           busy(go, false)
         }
       },
     },
-    el('p', { class: 'muted' }, `Your security key can unlock ${a.username} here instead of the password, with its PIN and a touch. Your password still works, and it’s needed to sign in anywhere else.`),
+    intro,
     el('label', { for: name.id }, 'Name for this key'),
     name,
     el('label', { for: pw.id }, `Password for ${a.username}`),
     pw,
     go,
   )
+  /** Open the form for `k`, or close it if it's open for `k` already. */
+  const open = (k) => {
+    // Not while adding: the kept answer is about to be stored, and must be neither dropped nor forgotten.
+    if (go.disabled) return
+    if (!form.hidden && kind === k) return (form.hidden = true)
+    if (kind !== k) {
+      if (got && kind === 'passkey') forgetPasskey(KEY_RP, got.cred)
+      kind = k
+      got = null
+      msg.textContent = ''
+      name.value = k === 'passkey' ? cap(PLATFORM.name.replace(/^a /, '')) : ''
+    }
+    name.placeholder = k === 'passkey' ? '' : 'YubiKey'
+    go.textContent = k === 'passkey' ? `Add ${PLATFORM.name}` : 'Add key'
+    intro.textContent =
+      k === 'passkey'
+        ? `${cap(PLATFORM.name)} can unlock ${a.username} here instead of the password. Your browser saves a passkey for it, which may sync to your other devices through your ${PLATFORM.sync}. Your password still works, and it’s needed to sign in anywhere else.`
+        : `Your security key can unlock ${a.username} here instead of the password, with its PIN and a touch. Your password still works, and it’s needed to sign in anywhere else.`
+    form.hidden = false
+    name.focus()
+  }
+  // Offered only where the browser has an authenticator of the computer's own.
+  const addPasskey = el('button', { type: 'button', class: 'add-passkey', hidden: true, onclick: () => open('passkey') }, icon('key-round'), `Add ${PLATFORM.name}`)
+  platformAuthenticator.then((ok) => (addPasskey.hidden = !ok))
   const remove = async (k, btn) => {
     busy(btn, true)
     try {
@@ -157,7 +224,8 @@ function keys(a, i) {
       const now = (await ask('status')).accounts.find((x) => x.key === a.key)?.keys.find((x) => x.name === k.name)?.now
       const locks = now ? `, and since ${a.username} is unlocked with it, removing it locks ${a.username} now` : ''
       if (!confirm(`Remove ${k.name}? It won’t unlock ${a.username} here any more${locks}.`)) return
-      await ask('removeKey', { key: a.key, name: k.name })
+      const gone = await ask('removeKey', { key: a.key, name: k.name })
+      if (gone?.kind === 'passkey') forgetPasskey(gone.rpId, gone.cred)
       await refresh()
     } catch (x) {
       msg.className = 'error'
@@ -175,22 +243,39 @@ function keys(a, i) {
         { class: 'key' },
         icon('key-round'),
         el('div', { class: 'who' }, k.name, el('span', { class: 'muted' }, ` · added ${new Date(k.added).toLocaleDateString()}`)),
-        el('button', { type: 'button', 'aria-label': `Remove security key ${k.name}`, onclick: (e) => remove(k, e.currentTarget) }, 'Remove'),
+        el('button', { type: 'button', 'aria-label': `Remove ${noun([k.kind])} ${k.name}`, onclick: (e) => remove(k, e.currentTarget) }, 'Remove'),
       ),
     ),
-    el('button', { type: 'button', class: 'add-key', onclick: () => ((form.hidden = !form.hidden), form.hidden || name.focus()) }, icon('key-round'), 'Add a security key'),
+    addPasskey,
+    el('button', { type: 'button', class: 'add-key', onclick: () => open('key') }, icon('key-round'), 'Add a security key'),
     form,
     msg,
   )
 }
 
-// The popup hands unlocking with a security key to this tab (#unlock, or
-// #unlock=<account> for one account), since the browser's prompt for the key
-// would close the popup.
+// The popup hands unlocking with a key to this tab (#unlock, or #unlock=<account>
+// for one account), since the browser's prompt for the key would close the popup.
 let unlockGot = null
+// The kinds of key unlockGot came from, for an error after a renewal.
+let unlockKinds = []
 const unlockOnly = new URLSearchParams(location.hash.slice(1)).get('unlock')
 $('unlock').hidden = unlockOnly === null
-const keyUnlocking = () => ask('keyUnlocking', { key: unlockOnly || undefined })
+let use = useKeys([])
+/** What's left to unlock here with a key, with the tab's wording to match its kinds. */
+async function keyUnlocking() {
+  const req = await ask('keyUnlocking', { key: unlockOnly || undefined })
+  const kinds = req.allow.map((x) => x.kind)
+  if (kinds.length) {
+    const passkey = `Use ${PLATFORM.name} when your browser asks.`
+    const key = 'Type your key’s PIN and touch it when your browser asks.'
+    $('unlock-h').textContent = useKeys(kinds).replace(/^Use /, 'Unlock with ').replace('my ', 'your ')
+    $('unlock-hint').textContent = kinds.includes('passkey') ? (kinds.includes('key') ? `${passkey} For a security key, type its PIN and touch it.` : passkey) : key
+    use = useKeys(kinds)
+    if ($('unlock-pw').hidden) $('unlock-btn').textContent = use
+  }
+  return req
+}
+if (unlockOnly !== null) keyUnlocking().catch(() => {})
 // Once nothing was left to unlock the button went; back here after a lock, it returns.
 async function offerAgain() {
   const btn = $('unlock-btn')
@@ -208,13 +293,15 @@ $('unlock-form').addEventListener('submit', async (e) => {
   busy(btn, true)
   msg.className = 'muted'
   msg.textContent = ''
+  let kinds = unlockKinds
   try {
     // A saved answer may only renew the key's session (with the password): if
     // another tab renewed it meanwhile, it must not unlock without the PIN.
     const renew = !!unlockGot
     if (!unlockGot) {
       const req = await keyUnlocking()
-      if (!req.allow.length) throw named('none', unlockOnly ? 'This account is unlocked already, or no security key unlocks it here.' : 'No locked account here unlocks with a security key.')
+      kinds = unlockKinds = req.allow.map((x) => x.kind)
+      if (!req.allow.length) throw named('none', unlockOnly ? 'This account is unlocked already, or no key unlocks it here.' : 'No locked account here unlocks with a security key or passkey.')
       unlockGot = await keySecret(req.rpId, req.allow)
     }
     msg.textContent = 'Unlocking…'
@@ -222,17 +309,17 @@ $('unlock-form').addEventListener('submit', async (e) => {
     unlockGot = null
     pw.value = ''
     $('unlock-pw').hidden = true
-    btn.textContent = 'Use my security key'
+    btn.textContent = use
     // Unlocked either way: not knowing what's left mustn't read as a failure.
     const more = (await keyUnlocking().catch(() => null))?.allow.length > 0
     const notes = r.problems.map((p) => problemText(p.text)).join(' ')
     msg.className = ''
-    msg.textContent = `Unlocked ${r.username} on ${new URL(r.server).host}. ${more ? 'Use your key again for another account, or close this tab.' : 'You can close this tab.'}${notes ? ` ${notes}` : ''}`
+    msg.textContent = `Unlocked ${r.username} on ${new URL(r.server).host}. ${more ? 'Unlock another account the same way, or close this tab.' : 'You can close this tab.'}${notes ? ` ${notes}` : ''}`
     btn.hidden = !more
     refresh()
   } catch (x) {
     msg.className = 'error'
-    msg.textContent = keyError(x)
+    msg.textContent = keyError(x, kinds)
     // Kept only for the password the renewal needs: kept after anything else, the key's
     // answer would let a later click unlock without the PIN.
     if (x?.name === 'password_needed' || (!$('unlock-pw').hidden && x?.name === 'tampered')) {
@@ -243,7 +330,7 @@ $('unlock-form').addEventListener('submit', async (e) => {
       unlockGot = null
       pw.value = ''
       $('unlock-pw').hidden = true
-      btn.textContent = 'Use my security key'
+      btn.textContent = use
     }
   } finally {
     busy(btn, false)

@@ -270,7 +270,7 @@ async function fromPage(msg) {
         // `now`: the key this account is unlocked with, whose removal locks it.
         const state = row.unlocked && a.seckeys?.keys.length && (await session(`session:${a.key}`))
         const id = state && (await sessionId(JSON.parse(state).token))
-        row.keys = (a.seckeys?.keys ?? []).map((k) => ({ name: k.name, added: k.added, now: k.session === id }))
+        row.keys = (a.seckeys?.keys ?? []).map((k) => ({ name: k.name, added: k.added, kind: kind(k), now: k.session === id }))
         list.push(row)
       }
       return { accounts: list, ...(await settings()) }
@@ -286,7 +286,7 @@ async function fromPage(msg) {
     case 'lock':
       return lock()
     case 'keyAdding':
-      return keyAdding(msg.key, msg.name)
+      return keyAdding(msg.key, msg.name, msg.kind)
     case 'addKey':
       return addKey(msg)
     case 'keyUnlocking':
@@ -298,6 +298,8 @@ async function fromPage(msg) {
     case 'remove': {
       const all = await accounts()
       const a = all.find((x) => x.key === msg.key)
+      // So the tab can ask the password manager to delete its passkeys, which nothing here uses now.
+      const passkeys = (a?.seckeys?.keys ?? []).filter((k) => kind(k) === 'passkey').map((k) => k.cred)
       if (a) {
         // Ending its session, not just logging out, revokes the trust that spares this browser the key.
         const state = await session(`session:${a.key}`)
@@ -326,7 +328,7 @@ async function fromPage(msg) {
           await badge(Number(k.slice(8)), false)
         }
       }
-      return true
+      return { rpId: KEY_RP, passkeys }
     }
     case 'settings':
       await chrome.storage.local.set({ settings: { lockMinutes: Number(msg.lockMinutes) || 10 } })
@@ -645,24 +647,28 @@ async function unlock(password, key) {
 
 const b64 = (bytes) => btoa(String.fromCharCode(...bytes))
 
+/** A key's kind: 'key' for a security key (keys added before passkeys have none), or
+ *  'passkey' for one the computer itself keeps (Touch ID, Windows Hello), which may sync. */
+const kind = (k) => (k.kind === 'passkey' ? 'passkey' : 'key')
+
 /** The session name a key gets on the server, which refuses one over 200 bytes. */
-const keyDevice = (name) => `${DEVICE} (security key: ${name})`
+const keyDevice = (name, k) => `${DEVICE} (${k === 'passkey' ? 'passkey' : 'security key'}: ${name})`
 
 /** `name`, trimmed, if a new key of `a` can take it. */
-function keyName(a, name) {
+function keyName(a, name, k) {
   name = String(name ?? '').trim()
   if (!name) throw fail('refused', 'Give the key a name.')
-  if (new TextEncoder().encode(keyDevice(name)).length > 200) throw fail('refused', 'That name is too long. Pick a shorter one.')
-  if (a.seckeys?.keys.some((k) => k.name === name)) throw fail('refused', `There's already a security key named ${name} here. Pick another name.`)
+  if (new TextEncoder().encode(keyDevice(name, k)).length > 200) throw fail('refused', 'That name is too long. Pick a shorter one.')
+  if (a.seckeys?.keys.some((k) => k.name === name)) throw fail('refused', `There's already a key named ${name} here. Pick another name.`)
   return name
 }
 
 /** What the tab needs to make a credential for `key`'s account, checked before the key is asked. */
-async function keyAdding(key, name) {
+async function keyAdding(key, name, k) {
   const all = await accounts()
   const a = all.find((x) => x.key === key)
   if (!a) throw fail('refused', REMOVED)
-  keyName(a, name)
+  keyName(a, name, k)
   if (!a.seckeys) {
     a.seckeys = { salt: b64(crypto.getRandomValues(new Uint8Array(32))), account_id: '', keys: [] }
     await chrome.storage.local.set({ accounts: all })
@@ -673,9 +679,9 @@ async function keyAdding(key, name) {
 /** A session of the key's own, named after it in the account's session list,
  *  sealed under its output. An account that needs its sign-in key here (this
  *  browser no longer remembered) is refused rather than asked. */
-async function keySession(a, name, password, cred, output) {
+async function keySession(a, name, k, password, cred, output) {
   if (!password) throw fail('password_needed', 'Type your password.')
-  const r = await Account.unlock(send, a.server, password, a.sealed, keyDevice(name), a.trust)
+  const r = await Account.unlock(send, a.server, password, a.sealed, keyDevice(name, k), a.trust)
   const pending = r.pending()
   if (pending) {
     pending.free()
@@ -698,13 +704,14 @@ async function keySession(a, name, password, cred, output) {
   }
 }
 
-async function addKey({ key, name, password, cred, output }) {
+async function addKey({ key, name, kind: k, transports, password, cred, output }) {
   await ready
   let a = (await accounts()).find((x) => x.key === key)
   if (!a?.seckeys) throw fail('refused', REMOVED)
-  name = keyName(a, name)
+  k = kind({ kind: k })
+  name = keyName(a, name, k)
   const server = a.server
-  const s = await keySession(a, name, password, cred, output)
+  const s = await keySession(a, name, k, password, cred, output)
   s.acct.free()
   // Read again: the account may have changed (or gone) while the server answered.
   const all = await accounts()
@@ -714,7 +721,8 @@ async function addKey({ key, name, password, cred, output }) {
     throw fail('refused', REMOVED)
   }
   a.seckeys.account_id = s.account_id
-  a.seckeys.keys.push({ name, cred, session: s.session, sealed: s.sealed, added: Date.now() })
+  const t = Array.isArray(transports) ? transports.filter((x) => typeof x === 'string').slice(0, 8) : []
+  a.seckeys.keys.push({ name, cred, ...(k === 'passkey' && { kind: k }), ...(t.length && { transports: t }), session: s.session, sealed: s.sealed, added: Date.now() })
   await chrome.storage.local.set({ accounts: all })
   return { name }
 }
@@ -727,7 +735,7 @@ async function keyUnlocking(key) {
     if (key && a.key !== key) continue
     // Unlocked counts as the popup counts it (this background may have restarted while the PIN was typed).
     if (!a.seckeys?.account_id || (await account(a).catch(() => null))) continue
-    for (const k of a.seckeys.keys) allow.push({ cred: k.cred, salt: a.seckeys.salt })
+    for (const k of a.seckeys.keys) allow.push({ cred: k.cred, salt: a.seckeys.salt, kind: kind(k), transports: k.transports })
   }
   return { rpId: KEY_RP, allow }
 }
@@ -741,28 +749,28 @@ async function unlockKey({ cred, output, password, renew }) {
   await ready
   const all = await accounts()
   const a = all.find((x) => x.seckeys?.keys.some((k) => k.cred === cred))
-  if (!a) throw fail('refused', 'This security key isn’t set up to unlock an account here.')
+  if (!a) throw fail('refused', 'This key isn’t set up to unlock an account here.')
   if (await account(a).catch(() => null)) return { username: a.username, server: a.server, problems: [] }
   const k = a.seckeys.keys.find((k) => k.cred === cred)
   let acct, copy
   try {
     copy = openForKey(a.seckeys.account_id, output, cred, k.sealed)
   } catch (e) {
-    if (e.name === 'tampered') throw fail('refused', `This security key doesn’t open its copy here. Remove ${k.name} in Settings and add it again.`)
+    if (e.name === 'tampered') throw fail('refused', `${k.name} doesn’t open its copy here. Remove it in Settings and add it again.`)
     throw e
   }
   try {
     acct = await Account.resume(send, a.server, copy)
     if (renew) {
       acct.free()
-      throw fail('stale', 'This key’s session was renewed in another tab. Use your security key again.')
+      throw fail('stale', 'This key’s session was renewed in another tab. Use the key again.')
     }
   } catch (e) {
     // The server's keyring didn't verify: not the key's fault, nor the password's.
     if (e.name === 'tampered') throw fail('server', 'The server’s data for this account didn’t verify, so nothing was unlocked. Try again later.')
     if (e.name !== 'signed_out') throw e
     if (!password) throw fail('password_needed', `This key’s session for ${a.username} on ${hostOf(a.server)} has ended: they last 30 days, and changing the password ends them. Type the password for ${a.username} to renew it.`)
-    const s = await keySession(a, k.name, password, cred, output)
+    const s = await keySession(a, k.name, kind(k), password, cred, output)
     acct = s.acct
     const old = k.session
     Object.assign(k, { session: s.session, sealed: s.sealed })
@@ -805,7 +813,8 @@ async function removeKey({ key, name }) {
   await chrome.storage.local.set({ accounts: all })
   // Unlocked with this very key: that session just ended.
   if ((await sessionId(token)) === k.session) await forget(a.key)
-  return true
+  // So the tab can ask the password manager to delete a passkey.
+  return { rpId: KEY_RP, cred: k.cred, kind: kind(k) }
 }
 
 // ---------- Messages from content scripts (untrusted pages) ----------

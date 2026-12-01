@@ -13,7 +13,8 @@ form button { margin-top: 16px; }
 .keys { margin-top: 8px; }
 .keys .key { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
 .keys .key .who { flex: 1; }
-.keys .add-key { margin-top: 4px; }
+.keys .add-key, .keys .add-passkey { margin-top: 4px; }
+.keys .add-passkey { margin-right: 8px; }
 .keys p:empty { display: none; }
 .key-add p { margin: 12px 0 0; }
 #unlock-msg:empty { display: none; }

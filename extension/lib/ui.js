@@ -34,6 +34,20 @@ export function busy(e, on) {
 /** An icon button; the label is what screen readers say. */
 export const iconButton = (name, label, onclick, cls = 'icon-btn') => el('button', { class: cls, type: 'button', 'aria-label': label, title: label, onclick }, icon(name))
 
+/** What this computer's own authenticator is called, and whose account its passkeys may sync through. */
+export const PLATFORM = /^Mac/.test(navigator.platform)
+  ? { name: 'Touch ID', sync: 'Apple or Google account' }
+  : /^Win/.test(navigator.platform)
+    ? { name: 'Windows Hello', sync: 'Google or Microsoft account' }
+    : { name: 'a passkey', sync: 'Google account' }
+
+/** The button that unlocks with keys of these kinds ('key', 'passkey'): "Use Touch ID", say. */
+export function useKeys(kinds) {
+  const passkey = kinds.includes('passkey')
+  const key = kinds.includes('key')
+  return passkey && key ? `Use ${PLATFORM.name} or my security key` : passkey ? `Use ${PLATFORM.name}` : 'Use my security key'
+}
+
 /** People-facing wording for what went wrong. */
 export function explain(e) {
   switch (e?.name) {
