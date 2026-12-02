@@ -988,6 +988,8 @@ fn run(cli: Cli) -> Res<()> {
             say!("{}", serde_json::to_string_pretty(&import::to_bitwarden(&items))?);
         }
         Cmd::Passwd => {
+            // The signup login isn't edited automatically (#1248).
+            const REMIND_LOGIN: &str = "If your Personal vault has a login for this Plaintext account, update its password there too.";
             let s = state::open()?;
             let cfg = state::load_config()?;
             let sk = state::secret_key(&cfg)?;
@@ -999,8 +1001,8 @@ fn run(cli: Cli) -> Res<()> {
             for k in seckey::load(&cfg).map(|k| k.keys).unwrap_or_default() {
                 let _ = s.end_own_session(&k.session);
             }
-            state::forget(&cfg, true).map_err(|e| format!("changed the password, but couldn't forget this terminal's session on this computer ({e}); run `plaintext lock`"))?;
-            say!("Password changed. Other devices need to sign in again.");
+            state::forget(&cfg, true).map_err(|e| format!("changed the password, but couldn't forget this terminal's session on this computer ({e}); run `plaintext lock`. {REMIND_LOGIN}"))?;
+            say!("Password changed. Other devices need to sign in again. {REMIND_LOGIN}");
         }
         Cmd::Sessions { end } => {
             let s = state::open()?;

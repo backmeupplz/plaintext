@@ -370,6 +370,8 @@ private fun ChangePasswordDialog(known: KnownAccount, onDismiss: () -> Unit) {
                     try {
                         model.call { it.changePassword(known.id, sk, o, n) }
                         model.flash("Password changed")
+                        // The signup login isn't edited automatically (#1248).
+                        model.warn("If your Personal vault has a login for this Plaintext account, update its password there too.")
                         onDismiss()
                     } catch (e: Exception) { error = errorText(e) } finally { busy = false }
                 }

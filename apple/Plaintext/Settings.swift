@@ -499,6 +499,8 @@ struct ChangePassword: View {
             do {
                 try await model.call { [known] in try $0.changePassword(account: known.id, secretKey: sk, oldPassword: o, newPassword: n) }
                 model.flash("Password changed")
+                // The signup login isn't edited automatically (#1248).
+                model.banner = "If your Personal vault has a login for this Plaintext account, update its password there too."
                 dismiss()
             } catch { self.error = errorText(error) }
         }
