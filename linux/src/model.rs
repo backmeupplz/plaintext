@@ -1,0 +1,884 @@
+//! The app's state, one per process. Rust's `PlaintextApp` holds the keys and the vaults; this keeps what GTK shows,
+//! re-read after every change, and the lock, unlock and sign-in rules the Android app's `Model` follows.
+
+use crate::fprint;
+use crate::store::{Keychain, Known, Settings};
+use gtk::gdk;
+use gtk::glib;
+use gtk::prelude::*;
+use plaintext_ffi::{AccountInfo, ItemSummary, LoginResult, PlaintextApp, PlaintextError, Role, UnlockData, VaultInfo, WatchItem};
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
+use std::sync::Arc;
+use std::time::Duration;
+
+/// The sentence to show: written in Rust, so every app says the same.
+pub fn error_text(e: &PlaintextError) -> String {
+    e.to_string()
+}
+
+/// Points at one item of one account.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ItemRef {
+    pub account: String,
+    pub vault: String,
+    pub item: String,
+}
+
+impl ItemRef {
+    pub fn of(s: &ItemSummary) -> ItemRef {
+        ItemRef { account: s.account_id.clone(), vault: s.vault_id.clone(), item: s.id.clone() }
+    }
+}
+
+/// What the item list shows.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Filter {
+    All,
+    Favorites,
+    Archive,
+    Trash,
+    Vault(String, String),
+}
+
+/// What the window shows: first run, the lock screen or the vaults.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Screen {
+    Onboarding,
+    Locked,
+    Main,
+}
+
+/// How the window hears about changes.
+#[derive(Default)]
+pub struct Hooks {
+    /// The screen changed (locked, unlocked, onboarding over).
+    pub screen: Option<Box<dyn Fn()>>,
+    /// Lists changed: redraw them.
+    pub data: Option<Box<dyn Fn()>>,
+    /// A short confirmation, with an Undo action maybe.
+    pub toast: Option<Box<dyn Fn(&str, Option<Box<dyn Fn()>>)>>,
+    /// An error or warning at the top until dismissed; None hides it.
+    pub banner: Option<Box<dyn Fn(Option<&str>)>>,
+}
+
+pub struct Model {
+    pub core: Arc<PlaintextApp>,
+    pub keys: Keychain,
+    pub settings: RefCell<Settings>,
+    pub hooks: RefCell<Hooks>,
+
+    pub locked: Cell<bool>,
+    pub unlocking: Cell<bool>,
+    /// First run, between signup (or sign-in) and the end of onboarding: `known` is no longer empty.
+    pub onboarding: Cell<bool>,
+    /// An account added while unlocked whose onboarding hasn't finished: what `abandon_setup` stores if it never does.
+    pending: RefCell<Option<(String, Option<UnlockData>)>>,
+    /// Bumped by every lock that does something; an unlock or signup that sees it change gives up.
+    epoch: Cell<u64>,
+    /// Unlocks in flight: a lock must still go through while one runs.
+    opening: Cell<u32>,
+    /// Signups and sign-ins in flight: quitting waits for them, or a new account's Secret Key could be lost.
+    pub adding: Cell<u32>,
+    /// The lock screen's owner check (a fingerprint) passed and no lock has happened since.
+    pub owner_checked: Cell<bool>,
+    /// A sign-in waiting for the account's security key: the server's approval page.
+    pub key_page: RefCell<Option<String>>,
+    after_key: RefCell<Option<Box<dyn FnOnce(&Rc<Model>, LoginResult)>>>,
+
+    pub accounts: RefCell<Vec<AccountInfo>>,
+    pub vaults: RefCell<Vec<VaultInfo>>,
+    pub items: RefCell<Vec<ItemSummary>>,
+    pub watch: RefCell<Vec<WatchItem>>,
+    pub filter: RefCell<Filter>,
+    pub query: RefCell<String>,
+    pub selected: RefCell<Option<ItemRef>>,
+    /// Bumped on every reload, so views reading Rust directly (item detail) re-read too.
+    pub version: Cell<u64>,
+
+    syncing: Cell<bool>,
+    sync_again: Cell<bool>,
+    /// `now()`: counts the time asleep too.
+    last_touch: Cell<Duration>,
+    banner_text: RefCell<Option<String>>,
+    /// The fingerprint reader as last checked.
+    pub fingerprint: Cell<Option<bool>>,
+    clipboard: RefCell<Option<Rc<crate::clip::Copied>>>,
+}
+
+impl Model {
+    pub fn new() -> Rc<Model> {
+        let dir = crate::store::data_dir();
+        let _ = std::fs::create_dir_all(&dir);
+        let _ = std::fs::set_permissions(&dir, std::os::unix::fs::PermissionsExt::from_mode(0o700));
+        let device = glib::host_name().to_string();
+        let device = if device.is_empty() || device == "localhost" { "Linux".to_string() } else { device };
+        Rc::new(Model {
+            core: Arc::new(PlaintextApp::new(dir.to_string_lossy().into_owned(), device)),
+            keys: Keychain::new(),
+            settings: RefCell::new(Settings::load()),
+            hooks: RefCell::default(),
+            locked: Cell::new(true),
+            unlocking: Cell::new(false),
+            onboarding: Cell::new(false),
+            pending: RefCell::default(),
+            epoch: Cell::new(0),
+            opening: Cell::new(0),
+            adding: Cell::new(0),
+            owner_checked: Cell::new(false),
+            key_page: RefCell::default(),
+            after_key: RefCell::default(),
+            accounts: RefCell::default(),
+            vaults: RefCell::default(),
+            items: RefCell::default(),
+            watch: RefCell::default(),
+            filter: RefCell::new(Filter::All),
+            query: RefCell::default(),
+            selected: RefCell::default(),
+            version: Cell::new(0),
+            syncing: Cell::new(false),
+            sync_again: Cell::new(false),
+            last_touch: Cell::new(now()),
+            banner_text: RefCell::default(),
+            fingerprint: Cell::new(None),
+            clipboard: RefCell::default(),
+        })
+    }
+
+    /// Run a blocking Rust call off the main thread.
+    pub async fn call<T: Send + 'static>(&self, work: impl FnOnce(&PlaintextApp) -> T + Send + 'static) -> T {
+        let core = self.core.clone();
+        match gtk::gio::spawn_blocking(move || work(&core)).await {
+            Ok(v) => v,
+            Err(panic) => std::panic::resume_unwind(panic),
+        }
+    }
+
+    pub fn screen(&self) -> Screen {
+        if self.known().is_empty() || self.onboarding.get() {
+            Screen::Onboarding
+        } else if self.locked.get() {
+            Screen::Locked
+        } else {
+            Screen::Main
+        }
+    }
+
+    fn screen_changed(&self) {
+        if let Some(f) = &self.hooks.borrow().screen {
+            f();
+        }
+    }
+
+    pub fn toast(&self, text: &str) {
+        if let Some(f) = &self.hooks.borrow().toast {
+            f(text, None);
+        }
+    }
+
+    pub fn toast_undo(&self, text: &str, undo: impl Fn() + 'static) {
+        if let Some(f) = &self.hooks.borrow().toast {
+            f(text, Some(Box::new(undo)));
+        }
+    }
+
+    /// An error or warning on the banner.
+    pub fn say(&self, text: &str) {
+        *self.banner_text.borrow_mut() = Some(text.to_string());
+        if let Some(f) = &self.hooks.borrow().banner {
+            f(Some(text));
+        }
+    }
+
+    pub fn show(&self, e: &PlaintextError) {
+        // Work a lock cut short: the lock screen says nothing about it.
+        if matches!(e, PlaintextError::Locked) && self.locked.get() {
+            return;
+        }
+        self.say(&error_text(e));
+    }
+
+    pub fn dismiss_banner(&self) {
+        *self.banner_text.borrow_mut() = None;
+        if let Some(f) = &self.hooks.borrow().banner {
+            f(None);
+        }
+    }
+
+    pub fn copy(&self, text: &str, what: &str, sensitive: bool) {
+        let seconds = if sensitive { self.settings.borrow().clipboard_seconds } else { 0 };
+        *self.clipboard.borrow_mut() = Some(crate::clip::copy(text, seconds, sensitive));
+        self.toast(&format!("{what} copied"));
+    }
+
+    /// Clear what Plaintext put on the clipboard, if it's still there.
+    pub fn clear_clipboard(&self) {
+        if let Some(c) = self.clipboard.borrow_mut().take() {
+            c.clear();
+        }
+    }
+
+    // ----- Accounts -----
+
+    pub fn known(&self) -> Vec<Known> {
+        self.settings.borrow().accounts.clone()
+    }
+
+    pub fn known_one(&self, id: &str) -> Option<Known> {
+        self.settings.borrow().accounts.iter().find(|k| k.id == id).cloned()
+    }
+
+    pub fn account(&self, id: &str) -> Option<AccountInfo> {
+        self.accounts.borrow().iter().find(|a| a.id == id).cloned()
+    }
+
+    pub fn locked_accounts(&self) -> Vec<Known> {
+        let open = self.accounts.borrow();
+        self.known().into_iter().filter(|k| !open.iter().any(|a| a.id == k.id)).collect()
+    }
+
+    pub fn save_settings(&self) {
+        self.settings.borrow().save();
+    }
+
+    fn store_known(&self, v: Vec<Known>) {
+        self.settings.borrow_mut().accounts = v;
+        self.save_settings();
+    }
+
+    /// Fingerprint unlock can work here: sessions have somewhere to live and a finger is enrolled.
+    pub fn fingerprint_ready(&self) -> bool {
+        self.keys.has_secret_service() && self.fingerprint.get() == Some(true)
+    }
+
+    /// Sessions are kept for fingerprint unlock (so a lock mustn't end them on the server).
+    /// Not yet looked at (startup): whatever sessions are there.
+    pub fn sessions_stored(&self) -> bool {
+        self.settings.borrow().biometrics
+            && self.keys.has_secret_service()
+            && match self.fingerprint.get() {
+                Some(ready) => ready,
+                None => self.any_session(),
+            }
+    }
+
+    /// Changes with every lock.
+    pub fn epoch(&self) -> u64 {
+        self.epoch.get()
+    }
+
+    /// An added account whose onboarding hasn't finished yet.
+    pub fn setup_pending(&self) -> bool {
+        self.pending.borrow().is_some()
+    }
+
+    /// Look at the reader again (it may have been plugged in, or a finger enrolled, since).
+    pub async fn check_fingerprint(&self) -> fprint::Status {
+        let s = fprint::status().await;
+        self.fingerprint.set(Some(s == fprint::Status::Ready));
+        s
+    }
+
+    pub fn any_session(&self) -> bool {
+        self.known().iter().any(|k| self.keys.has_session(&k.id))
+    }
+
+    /// Right after signup or sign-in, before the Emergency Kit is on screen: keep the account and its Secret Key.
+    pub fn remember(&self, info: &AccountInfo, secret_key: &str, unlock: Option<&UnlockData>) {
+        let k = Known { id: info.id.clone(), server: info.server.clone(), username: info.username.clone() };
+        if self.known().is_empty() {
+            self.onboarding.set(true);
+        }
+        *self.pending.borrow_mut() = Some((info.id.clone(), unlock.cloned()));
+        // Same name on the same server: an old account of a reset server is gone.
+        let known = self.known();
+        for old in known.iter().filter(|o| o.id != k.id && o.name() == k.name()) {
+            self.keys.forget(&old.id);
+        }
+        let mut next: Vec<Known> = known.into_iter().filter(|o| o.id != k.id && o.name() != k.name()).collect();
+        next.push(k.clone());
+        self.store_known(next);
+        if let Err(e) = self.keys.save_secret_key(&info.id, secret_key) {
+            eprintln!("plaintext: couldn't store a Secret Key: {e}");
+            self.say(&format!("This computer couldn't store the Secret Key of {}. Keep its Emergency Kit: you'll need it to sign in here again.", k.name()));
+        }
+        if let Some(u) = unlock {
+            self.record_session(&info.id, &plaintext_ffi::session_id(u.token.clone()));
+        }
+    }
+
+    /// First run, unlocked, or the owner's check on the lock screen with no lock since.
+    pub fn may_add(&self) -> bool {
+        self.known().is_empty() || self.onboarding.get() || !self.locked.get() || self.owner_checked.get()
+    }
+
+    /// Signup or sign-in that keeps the account (and its Secret Key) even if a lock happens meanwhile.
+    pub async fn add_account<T: Send + 'static>(
+        self: &Rc<Self>,
+        work: impl FnOnce(&PlaintextApp) -> Result<T, PlaintextError> + Send + 'static,
+        parts: impl FnOnce(&T) -> (AccountInfo, String, Option<UnlockData>),
+    ) -> Result<T, PlaintextError> {
+        if !self.may_add() {
+            return Err(PlaintextError::Invalid { message: "Plaintext locked. Unlock it first, then add the account".into() });
+        }
+        let e = self.epoch.get();
+        self.adding.set(self.adding.get() + 1);
+        let r = self.call(work).await;
+        self.adding.set(self.adding.get() - 1);
+        let r = r?;
+        let (info, sk, u) = parts(&r);
+        self.remember(&info, &sk, u.as_ref());
+        if self.epoch.get() != e {
+            self.abandon_setup();
+            if self.locked.get() {
+                self.core.lock(!self.sessions_stored());
+            } else {
+                self.reload();
+            }
+        }
+        Ok(r)
+    }
+
+    /// Onboarding is done: store what unlocks the account and open it. False when a lock meanwhile closed the screen.
+    pub fn added(self: &Rc<Self>, info: &AccountInfo, unlock: Option<UnlockData>, secret_key: &str) -> bool {
+        let e = self.epoch.get();
+        self.remember(info, secret_key, unlock.as_ref());
+        if !self.may_add() {
+            self.abandon_setup();
+            return false;
+        }
+        *self.pending.borrow_mut() = None;
+        if let Some(u) = &unlock {
+            self.save_session(&info.id, u);
+        }
+        if self.epoch.get() != e {
+            self.onboarding.set(false);
+            return false;
+        }
+        self.owner_checked.set(false);
+        self.onboarding.set(false);
+        if unlock.is_some() {
+            self.unlocked();
+        } else {
+            self.screen_changed();
+        }
+        true
+    }
+
+    /// An added account's onboarding ended early (a lock on the kit step, say): keep its session as onboarding would.
+    pub fn abandon_setup(self: &Rc<Self>) {
+        let Some((id, u)) = self.pending.borrow_mut().take() else { return };
+        if let Some(u) = u {
+            self.save_session(&id, &u);
+        }
+        if let Some(k) = self.known_one(&id) {
+            self.say(&format!("{} was added. Save its Emergency Kit from Settings → Accounts.", k.name()));
+        }
+    }
+
+    /// Keep `u` for fingerprint unlock (or forget the stored one, with it off).
+    fn save_session(self: &Rc<Self>, id: &str, u: &UnlockData) {
+        self.end_replaced(id, &plaintext_ffi::session_id(u.token.clone()));
+        if !self.sessions_stored() || self.known_one(id).is_none() {
+            self.keys.forget_session(id);
+            return;
+        }
+        if let Err(e) = self.keys.save_session(id, u) {
+            eprintln!("plaintext: couldn't store a session for fingerprint unlock: {e}");
+            self.keys.forget_session(id);
+            self.say("This computer couldn't set up unlocking with your fingerprint, so use your password for now. Try turning it off and on again in Settings.");
+        }
+    }
+
+    /// A new session ends the ones it replaces, which nothing could sign out otherwise.
+    fn end_replaced(self: &Rc<Self>, account: &str, new: &str) {
+        let old = self.record_session(account, new);
+        if old.is_empty() {
+            return;
+        }
+        let this = self.clone();
+        let (account, new) = (account.to_string(), new.to_string());
+        glib::spawn_future_local(async move {
+            let mut left = vec![];
+            for sid in old {
+                let (a, s) = (account.clone(), sid.clone());
+                if this.call(move |c| c.end_own_session(a, s)).await.is_err() {
+                    left.push(sid);
+                }
+            }
+            // Not after a sign-out meanwhile, nor over a newer session's list.
+            if this.known_one(&account).is_none() || this.settings.borrow().session_ids.get(&account).and_then(|l| l.last()) != Some(&new) {
+                return;
+            }
+            left.push(new);
+            this.settings.borrow_mut().session_ids.insert(account, left);
+            this.save_settings();
+        });
+    }
+
+    /// Keeps `new` as the account's newest session; returns the earlier ones.
+    fn record_session(&self, account: &str, new: &str) -> Vec<String> {
+        let mut s = self.settings.borrow_mut();
+        let ids = s.session_ids.entry(account.to_string()).or_default();
+        // ponytail: the 20 newest; older ones lapse with the server's 30-day session expiry.
+        let mut old: Vec<String> = ids.iter().filter(|i| *i != new).cloned().collect();
+        let skip = old.len().saturating_sub(20);
+        old.drain(..skip);
+        *ids = old.clone();
+        ids.push(new.to_string());
+        drop(s);
+        self.save_settings();
+        old
+    }
+
+    /// The fingerprint setting changed: store every open account's session, or forget them all.
+    pub fn biometrics_changed(self: &Rc<Self>, on: bool) {
+        self.settings.borrow_mut().biometrics = on;
+        self.save_settings();
+        let ids: Vec<String> = self.accounts.borrow().iter().map(|a| a.id.clone()).collect();
+        for id in ids {
+            if on {
+                if let Ok(u) = self.core.unlock_data(id.clone()) {
+                    self.save_session(&id, &u);
+                }
+            } else {
+                self.keys.forget_session(&id);
+            }
+        }
+        if !on {
+            for k in self.known() {
+                self.keys.forget_session(&k.id);
+            }
+        }
+    }
+
+    /// After a fingerprint matched: open every account with a stored session.
+    pub fn unlock_with_stored_sessions(self: &Rc<Self>) {
+        if !self.locked.get() || self.unlocking.get() {
+            return;
+        }
+        self.unlocking.set(true);
+        self.opening.set(self.opening.get() + 1);
+        let e = self.epoch.get();
+        let this = self.clone();
+        glib::spawn_future_local(async move {
+            let known = this.known();
+            let newest: Vec<Option<String>> = known.iter().map(|k| this.settings.borrow().session_ids.get(&k.id).and_then(|l| l.last().cloned())).collect();
+            let mut errors = vec![];
+            let mut any = false;
+            for (k, newest) in known.iter().zip(newest) {
+                if this.epoch.get() != e {
+                    break;
+                }
+                let Some(u) = this.keys.session(&k.id) else { continue };
+                any = true;
+                if this.account(&k.id).is_some() {
+                    continue;
+                }
+                let (server, uu) = (k.server.clone(), u.clone());
+                match this.call(move |c| c.resume(server, uu)).await {
+                    Ok(_) => {}
+                    Err(PlaintextError::SignedOut) => {
+                        this.keys.forget_session(&k.id);
+                        errors.push(format!("{} was signed out. Enter its password to sign in again.", k.name()));
+                    }
+                    Err(x) => errors.push(error_text(&x)),
+                }
+                if this.core.accounts().iter().any(|a| a.id == k.id) && this.settings.borrow().session_ids.get(&k.id).and_then(|l| l.last().cloned()) == newest {
+                    this.end_replaced(&k.id, &plaintext_ffi::session_id(u.token.clone()));
+                }
+            }
+            this.unlocking.set(false);
+            this.opening.set(this.opening.get() - 1);
+            if !any && this.epoch.get() == e {
+                this.say("Unlocking with your fingerprint had to be set up again. Enter your password once to turn it back on.");
+                this.screen_changed();
+                return;
+            }
+            // Locked again while opening, and still locked: stay that way.
+            if this.epoch.get() != e && this.locked.get() {
+                this.core.lock(!this.sessions_stored());
+                return;
+            }
+            this.reload();
+            if !this.accounts.borrow().is_empty() {
+                this.unlocked();
+            } else {
+                this.screen_changed();
+            }
+            if let Some(first) = errors.first() {
+                this.say(first);
+            }
+        });
+    }
+
+    /// Unlock one account with its password; the Secret Key is kept on this computer.
+    pub async fn unlock(self: &Rc<Self>, k: &Known, password: String) -> Result<(), PlaintextError> {
+        let sk = self.keys.secret_key(&k.id).ok_or(PlaintextError::Invalid {
+            message: "This computer lost its copy of the Secret Key. Sign in again with your Emergency Kit".into(),
+        })?;
+        let e = self.epoch.get();
+        self.opening.set(self.opening.get() + 1);
+        let (server, sk) = (k.server.clone(), sk.to_string());
+        let r = self.call(move |c| c.login(server, sk, password)).await;
+        self.opening.set(self.opening.get() - 1);
+        match r {
+            Ok(r) => {
+                self.unlocked_with(&k.id, r, e);
+                Ok(())
+            }
+            Err(PlaintextError::KeyNeeded) => {
+                *self.key_page.borrow_mut() = self.core.pending_key_page();
+                let id = k.id.clone();
+                *self.after_key.borrow_mut() = Some(Box::new(move |m: &Rc<Model>, r| m.unlocked_with(&id, r, e)));
+                Err(PlaintextError::KeyNeeded)
+            }
+            Err(x) => Err(x),
+        }
+    }
+
+    fn unlocked_with(self: &Rc<Self>, id: &str, r: LoginResult, e: u64) {
+        self.save_session(id, &r.unlock);
+        if self.epoch.get() != e && self.locked.get() {
+            self.core.lock(!self.sessions_stored());
+            return;
+        }
+        self.unlocked();
+    }
+
+    /// Finish an unlock that needed the security key: once the approval page has its answer, or with a recovery code.
+    pub async fn finish_unlock(self: &Rc<Self>, recovery: Option<String>) -> Result<(), PlaintextError> {
+        let r = self.call(move |c| c.finish_login(recovery)).await?;
+        *self.key_page.borrow_mut() = None;
+        if let Some(f) = self.after_key.borrow_mut().take() {
+            f(self, r);
+        }
+        Ok(())
+    }
+
+    pub fn cancel_key_step(&self) {
+        self.core.cancel_login();
+        *self.key_page.borrow_mut() = None;
+        *self.after_key.borrow_mut() = None;
+    }
+
+    fn unlocked(self: &Rc<Self>) {
+        let was = self.screen();
+        self.locked.set(false);
+        self.touch();
+        self.reload();
+        if self.screen() != was {
+            self.screen_changed();
+        }
+        self.sync_all(false);
+    }
+
+    /// Any key press or pointer move counts as activity for auto-lock.
+    pub fn touch(&self) {
+        self.last_touch.set(now());
+    }
+
+    /// Called every few seconds: lock after the idle time.
+    pub fn idle_check(self: &Rc<Self>) {
+        let minutes = self.settings.borrow().auto_lock_minutes;
+        if minutes > 0 && (!self.locked.get() || self.owner_checked.get()) && now().saturating_sub(self.last_touch.get()) > Duration::from_secs(minutes as u64 * 60) {
+            self.lock();
+        }
+    }
+
+    pub fn lock(self: &Rc<Self>) {
+        self.cancel_key_step();
+        let owner = self.owner_checked.replace(false);
+        if self.locked.get() && self.accounts.borrow().is_empty() && self.opening.get() == 0 && !owner {
+            return;
+        }
+        self.epoch.set(self.epoch.get() + 1);
+        self.abandon_setup();
+        // Without a stored session the next unlock signs in again, so end these.
+        self.core.lock(!self.sessions_stored());
+        self.clear_screen();
+        self.screen_changed();
+    }
+
+    /// What a lock leaves: nothing open, nothing shown.
+    fn clear_screen(&self) {
+        self.accounts.borrow_mut().clear();
+        self.items.borrow_mut().clear();
+        self.vaults.borrow_mut().clear();
+        self.watch.borrow_mut().clear();
+        *self.selected.borrow_mut() = None;
+        *self.filter.borrow_mut() = Filter::All;
+        self.query.borrow_mut().clear();
+        self.clear_clipboard();
+        crate::files::wipe(None);
+        self.locked.set(true);
+    }
+
+    /// Sign out of one account.
+    pub fn sign_out(self: &Rc<Self>, id: &str) {
+        let Some(k) = self.known_one(id) else { return };
+        let replaced = self.settings.borrow_mut().session_ids.remove(id).unwrap_or_default();
+        // A locked account's session is ended with its stored copy; it never leaves this call.
+        let stored = if self.account(id).is_none() { self.keys.session(id).map(token_only) } else { None };
+        // Forgotten here first: the server may take a while, and the app may be closed meanwhile.
+        self.keys.forget(id);
+        self.store_known(self.known().into_iter().filter(|o| o.id != id).collect());
+        crate::files::wipe(Some(id));
+        if self.known().is_empty() {
+            self.epoch.set(self.epoch.get() + 1);
+            self.clear_screen();
+            self.screen_changed();
+        }
+        let this = self.clone();
+        let (id, server) = (id.to_string(), k.server.clone());
+        glib::spawn_future_local(async move {
+            this.call(move |c| c.sign_out(id, server, stored, replaced)).await;
+            if this.locked.get() {
+                return;
+            }
+            this.reload();
+            if !this.known().is_empty() && this.accounts.borrow().is_empty() {
+                this.lock();
+            }
+        });
+    }
+
+    // ----- Data -----
+
+    /// Re-read lists from Rust's in-memory copies: cheap, no network.
+    pub fn reload(&self) {
+        // Nothing points at an account signed out of (its vaults stay listed until the server answered).
+        let gone = |a: &str| self.known_one(a).is_none();
+        if matches!(&*self.filter.borrow(), Filter::Vault(a, _) if gone(a)) {
+            *self.filter.borrow_mut() = Filter::All;
+        }
+        if self.selected.borrow().as_ref().is_some_and(|r| gone(&r.account)) {
+            *self.selected.borrow_mut() = None;
+        }
+        *self.accounts.borrow_mut() = self.core.accounts();
+        *self.vaults.borrow_mut() = self.core.vaults();
+        *self.watch.borrow_mut() = self.core.watchtower();
+        let q = self.query.borrow().clone();
+        let filter = self.filter.borrow().clone();
+        let all = |archived: bool| self.core.items(None, None, q.clone(), archived);
+        let mut list = match &filter {
+            Filter::Vault(a, v) => self.core.items(Some(a.clone()), Some(v.clone()), q.clone(), false),
+            Filter::Archive => all(true),
+            Filter::Trash => self.core.trashed_items(q.clone()),
+            Filter::Favorites => all(false).into_iter().filter(|i| i.favorite).collect(),
+            Filter::All => all(false),
+        };
+        if self.settings.borrow().sort_recent && filter != Filter::Trash {
+            list.sort_by_key(|i| std::cmp::Reverse(i.updated));
+        }
+        *self.items.borrow_mut() = list;
+        self.version.set(self.version.get() + 1);
+        if let Some(f) = &self.hooks.borrow().data {
+            f();
+        }
+    }
+
+    /// Sync every open account; `asked` (a refresh by hand) also says when the server can't be reached.
+    pub fn sync_all(self: &Rc<Self>, asked: bool) {
+        if self.locked.get() {
+            return;
+        }
+        if self.syncing.get() {
+            self.sync_again.set(true);
+            return;
+        }
+        self.syncing.set(true);
+        self.sync_again.set(false);
+        let e = self.epoch.get();
+        let ids: Vec<String> = self.accounts.borrow().iter().map(|a| a.id.clone()).collect();
+        let this = self.clone();
+        glib::spawn_future_local(async move {
+            let results = this
+                .call(move |c| {
+                    ids.into_iter()
+                        .map(|id| {
+                            let r = c.sync(id.clone());
+                            // The server ended this session: drop it here too (the password signs in again).
+                            if let Err(PlaintextError::SignedOut) = r {
+                                c.forget(id.clone());
+                            }
+                            (id, r)
+                        })
+                        .collect::<Vec<_>>()
+                })
+                .await;
+            this.syncing.set(false);
+            let mut first: Option<PlaintextError> = None;
+            for (id, r) in results {
+                match r {
+                    Ok(()) | Err(PlaintextError::Locked) => {}
+                    Err(PlaintextError::Network { .. }) if !asked => {}
+                    Err(PlaintextError::SignedOut) => {
+                        this.keys.forget_session(&id);
+                        first.get_or_insert(PlaintextError::SignedOut);
+                    }
+                    Err(x) => {
+                        first.get_or_insert(x);
+                    }
+                }
+            }
+            if this.locked.get() {
+                return;
+            }
+            if this.epoch.get() != e {
+                // Locked and unlocked again meanwhile: the newer unlock's sync may have been turned away.
+                if this.sync_again.get() {
+                    this.sync_all(false);
+                }
+                return;
+            }
+            this.reload();
+            if this.accounts.borrow().is_empty() {
+                this.lock();
+            }
+            match first {
+                Some(x) => this.show(&x),
+                None => this.show_problems(),
+            }
+            if this.sync_again.get() {
+                this.sync_all(false);
+            }
+        });
+    }
+
+    /// What the sync couldn't do (a vault that didn't verify, a damaged copy).
+    fn show_problems(&self) {
+        let first = self.accounts.borrow().iter().flat_map(|a| a.problems.clone()).next();
+        if let Some(p) = first {
+            // The client's text can end with a CLI hint.
+            let p = p.split(" (plaintext ").next().unwrap_or(&p).to_string();
+            let mut c = p.chars();
+            let p: String = c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default();
+            self.say(&p);
+        }
+    }
+
+    pub fn vault(&self, account: &str, id: &str) -> Option<VaultInfo> {
+        self.vaults.borrow().iter().find(|v| v.account_id == account && v.id == id).cloned()
+    }
+
+    pub fn can_write(&self, account: &str, vault: &str) -> bool {
+        self.vault(account, vault).is_some_and(|v| matches!(v.role, Some(Role::Writer | Role::Owner)))
+    }
+
+    /// Where a new item goes: the selected vault if writable, else the default vault of its (or the first) account.
+    pub fn new_item_target(&self) -> Option<(String, String)> {
+        let filter = self.filter.borrow().clone();
+        if let Filter::Vault(a, v) = &filter
+            && self.can_write(a, v)
+        {
+            return Some((a.clone(), v.clone()));
+        }
+        let acct = match &filter {
+            Filter::Vault(a, _) => a.clone(),
+            _ => self.accounts.borrow().first()?.id.clone(),
+        };
+        let v = self.vaults.borrow().iter().find(|v| v.account_id == acct && v.is_default).map(|v| v.id.clone())?;
+        Some((acct, v))
+    }
+
+    /// Run a change, then reload; its error goes on the banner.
+    pub fn act<T: Send + 'static>(
+        self: &Rc<Self>,
+        work: impl FnOnce(&PlaintextApp) -> Result<T, PlaintextError> + Send + 'static,
+        then: impl FnOnce(&Rc<Model>, T) + 'static,
+    ) {
+        let this = self.clone();
+        let e = self.epoch.get();
+        glib::spawn_future_local(async move {
+            let r = this.call(work).await;
+            // Locked meanwhile: nothing shows over the lock screen.
+            if this.epoch.get() != e {
+                return;
+            }
+            this.reload();
+            match r {
+                Ok(v) => then(&this, v),
+                Err(x) => this.show(&x),
+            }
+        });
+    }
+
+    pub fn set_flags(self: &Rc<Self>, r: &ItemRef, favorite: bool, archived: bool) {
+        let r = r.clone();
+        self.act(move |c| c.set_flags(r.account, r.vault, r.item, favorite, archived), |_, _| {});
+    }
+
+    /// Deleting moves the item to Recently Deleted, with Undo on the toast instead of asking first.
+    pub fn delete(self: &Rc<Self>, r: &ItemRef, title: &str) {
+        let (r2, title) = (r.clone(), if title.is_empty() { "Untitled".to_string() } else { title.to_string() });
+        let rr = r.clone();
+        self.act(move |c| c.trash_item(r2.account, r2.vault, r2.item), move |m, _| {
+            if m.selected.borrow().as_ref() == Some(&rr) {
+                *m.selected.borrow_mut() = None;
+                m.reload();
+            }
+            let m2 = m.clone();
+            m.toast_undo(&format!("Moved {title} to Recently Deleted"), move || m2.restore(&rr));
+        });
+    }
+
+    pub fn restore(self: &Rc<Self>, r: &ItemRef) {
+        let r = r.clone();
+        self.act(move |c| c.restore_item(r.account, r.vault, r.item), |_, _| {});
+    }
+
+    pub fn delete_for_good(self: &Rc<Self>, r: &ItemRef) {
+        let r2 = r.clone();
+        self.act(move |c| c.purge_item(r2.account, r2.vault, r2.item), |m, _| {
+            *m.selected.borrow_mut() = None;
+            m.reload();
+        });
+    }
+
+    /// Copy one field of an item from the list or a shortcut.
+    pub fn copy_field(&self, r: &ItemRef, which: &str) {
+        let Ok(d) = self.core.item(r.account.clone(), r.vault.clone(), r.item.clone()) else { return };
+        match which {
+            "username" if !d.username.is_empty() => self.copy(&d.username, "Username", false),
+            "totp" => {
+                if let Some(c) = plaintext_ffi::totp_code(d.totp.clone()) {
+                    self.copy(&c.code, "One-time code", true);
+                }
+            }
+            "password" if !d.password.is_empty() => self.copy(&d.password, "Password", true),
+            _ => {}
+        }
+    }
+}
+
+/// Time since boot, the time asleep included (`Instant` stops while suspended; the wall clock can be set back).
+fn now() -> Duration {
+    let mut t = libc::timespec { tv_sec: 0, tv_nsec: 0 };
+    // SAFETY: `t` is a valid timespec to write to; CLOCK_BOOTTIME exists on every Linux GTK 4 runs on.
+    unsafe { libc::clock_gettime(libc::CLOCK_BOOTTIME, &mut t) };
+    Duration::new(t.tv_sec as u64, t.tv_nsec as u32)
+}
+
+/// Only what ending a session needs.
+fn token_only(mut u: UnlockData) -> UnlockData {
+    use zeroize::Zeroize;
+    u.account_key.zeroize();
+    u.account_id.clear();
+    u
+}
+
+/// `alex@vault.example.com`.
+pub fn account_label(server: &str, username: &str) -> String {
+    format!("{username}@{}", server.split_once("://").map_or(server, |(_, h)| h))
+}
+
+/// A date as the person's locale writes it.
+pub fn date_text(ms: u64) -> String {
+    glib::DateTime::from_unix_local((ms / 1000) as i64).and_then(|d| d.format("%x %H:%M")).map(|s| s.to_string()).unwrap_or_default()
+}
+
+/// The clipboard as GDK sees it.
+pub fn clipboard() -> Option<gdk::Clipboard> {
+    gdk::Display::default().map(|d| d.clipboard())
+}

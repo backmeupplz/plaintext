@@ -1,0 +1,730 @@
+//! The vaults: a sidebar (categories and each account's vaults), the item list with search, and the item's detail.
+//! Three panes when wide; the sidebar folds away first, then list and detail become one page at a time.
+
+use crate::editor::{self, kind_name};
+use crate::model::{Filter, ItemRef, Model, account_label, date_text};
+use crate::ui::{self, boxed_list, hbox, label, vbox};
+use adw::prelude::*;
+use gtk::{glib, pango};
+use plaintext_ffi::{Finding, ItemSummary, Role};
+use std::cell::RefCell;
+use std::rc::Rc;
+
+/// The widgets the window's actions reach (find, copy, edit).
+pub struct Home {
+    pub root: gtk::Widget,
+    pub search: gtk::SearchEntry,
+    refresh: Rc<dyn Fn()>,
+}
+
+impl Home {
+    pub fn refresh(&self) {
+        (self.refresh)()
+    }
+}
+
+pub fn home(model: &Rc<Model>) -> Home {
+    // ---- Sidebar.
+    let sidebar_list = gtk::ListBox::new();
+    sidebar_list.add_css_class("navigation-sidebar");
+    let sidebar_tv = adw::ToolbarView::new();
+    let sb_header = adw::HeaderBar::new();
+    sb_header.set_title_widget(Some(&ui::wordmark(13)));
+    let menu = gio_menu();
+    let menu_button = gtk::MenuButton::new();
+    menu_button.set_icon_name("open-menu-symbolic");
+    menu_button.set_tooltip_text(Some("Main menu"));
+    menu_button.set_menu_model(Some(&menu));
+    menu_button.set_primary(true);
+    sb_header.pack_end(&menu_button);
+    sidebar_tv.add_top_bar(&sb_header);
+    let sw = gtk::ScrolledWindow::new();
+    sw.set_child(Some(&sidebar_list));
+    sw.set_vexpand(true);
+    sidebar_tv.set_content(Some(&sw));
+
+    // ---- List.
+    let search = gtk::SearchEntry::new();
+    search.set_placeholder_text(Some("Search"));
+    search.set_hexpand(true);
+    let list = gtk::ListBox::new();
+    list.add_css_class("navigation-sidebar");
+    list.set_selection_mode(gtk::SelectionMode::Single);
+    let list_sw = gtk::ScrolledWindow::new();
+    list_sw.set_child(Some(&list));
+    list_sw.set_vexpand(true);
+    let empty = adw::StatusPage::new();
+    let list_stack = gtk::Stack::new();
+    list_stack.add_named(&list_sw, Some("list"));
+    list_stack.add_named(&empty, Some("empty"));
+    let list_tv = adw::ToolbarView::new();
+    let list_header = adw::HeaderBar::new();
+    let list_title = adw::WindowTitle::new("All items", "");
+    list_header.set_title_widget(Some(&list_title));
+    let show_sidebar = gtk::ToggleButton::new();
+    show_sidebar.set_icon_name("sidebar-show-symbolic");
+    show_sidebar.set_tooltip_text(Some("Vaults"));
+    list_header.pack_start(&show_sidebar);
+    let add = ui::icon_button("list-add-symbolic", "New item");
+    add.set_action_name(Some("win.new-item"));
+    list_header.pack_end(&add);
+    let syncing = ui::icon_button("view-refresh-symbolic", "Sync now");
+    syncing.set_action_name(Some("win.sync"));
+    list_header.pack_end(&syncing);
+    list_tv.add_top_bar(&list_header);
+    let search_bar = hbox(0);
+    search_bar.set_margin_start(8);
+    search_bar.set_margin_end(8);
+    search_bar.set_margin_bottom(6);
+    search_bar.append(&search);
+    list_tv.add_top_bar(&search_bar);
+    list_tv.set_content(Some(&list_stack));
+    let list_page = adw::NavigationPage::new(&list_tv, "Items");
+
+    // ---- Detail.
+    let detail_page = adw::NavigationPage::new(&placeholder(), "Item");
+    let inner = adw::NavigationSplitView::new();
+    inner.set_sidebar(Some(&list_page));
+    inner.set_content(Some(&detail_page));
+    inner.set_min_sidebar_width(300.0);
+    inner.set_max_sidebar_width(420.0);
+    let outer = adw::OverlaySplitView::new();
+    outer.set_sidebar(Some(&sidebar_tv));
+    outer.set_content(Some(&inner));
+    outer.set_min_sidebar_width(220.0);
+    outer.set_max_sidebar_width(280.0);
+    outer.bind_property("show-sidebar", &show_sidebar, "active").bidirectional().sync_create().build();
+    outer.bind_property("collapsed", &show_sidebar, "visible").sync_create().build();
+
+    let bin = adw::BreakpointBin::new();
+    bin.set_size_request(360, 400);
+    bin.set_child(Some(&outer));
+    let wide = adw::Breakpoint::new(adw::BreakpointCondition::parse("max-width: 900sp").expect("condition"));
+    wide.add_setter(&outer, "collapsed", Some(&true.to_value()));
+    bin.add_breakpoint(wide);
+    let narrow = adw::Breakpoint::new(adw::BreakpointCondition::parse("max-width: 600sp").expect("condition"));
+    narrow.add_setter(&outer, "collapsed", Some(&true.to_value()));
+    narrow.add_setter(&inner, "collapsed", Some(&true.to_value()));
+    bin.add_breakpoint(narrow);
+
+    // ---- Data into widgets.
+    let refs: Rc<RefCell<Vec<ItemRef>>> = Rc::default();
+    let filters: Rc<RefCell<Vec<Filter>>> = Rc::default();
+    let shown_detail: Rc<RefCell<Option<(ItemRef, u64)>>> = Rc::default();
+    let filling = Rc::new(std::cell::Cell::new(false));
+
+    let fill_sidebar = {
+        let (m, sidebar_list, filters, filling) = (model.clone(), sidebar_list.clone(), filters.clone(), filling.clone());
+        move || {
+            filling.set(true);
+            while let Some(c) = sidebar_list.first_child() {
+                sidebar_list.remove(&c);
+            }
+            let mut fs = vec![];
+            let row = |icon: &str, text: &str, count: Option<u32>| {
+                let h = hbox(10);
+                h.set_margin_top(4);
+                h.set_margin_bottom(4);
+                h.append(&gtk::Image::from_icon_name(icon));
+                let l = label(text, &[]);
+                l.set_ellipsize(pango::EllipsizeMode::End);
+                l.set_hexpand(true);
+                h.append(&l);
+                if let Some(n) = count {
+                    h.append(&label(&n.to_string(), &["muted", "caption"]));
+                }
+                let r = gtk::ListBoxRow::new();
+                r.set_child(Some(&h));
+                r
+            };
+            for (f, icon, text) in [
+                (Filter::All, "view-list-symbolic", "All items"),
+                (Filter::Favorites, "starred-symbolic", "Favorites"),
+                (Filter::Archive, "folder-symbolic", "Archive"),
+                (Filter::Trash, "user-trash-symbolic", "Recently Deleted"),
+            ] {
+                sidebar_list.append(&row(icon, text, None));
+                fs.push(f);
+            }
+            let accounts = m.accounts.borrow().clone();
+            let vaults = m.vaults.borrow().clone();
+            for a in &accounts {
+                let h = label(if accounts.len() > 1 { &a.username } else { "Vaults" }, &["heading", "muted"]);
+                h.set_margin_top(12);
+                h.set_margin_start(6);
+                if accounts.len() > 1 {
+                    h.set_text(&account_label(&a.server, &a.username));
+                    h.set_ellipsize(pango::EllipsizeMode::End);
+                }
+                let r = gtk::ListBoxRow::new();
+                r.set_child(Some(&h));
+                r.set_activatable(false);
+                r.set_selectable(false);
+                sidebar_list.append(&r);
+                fs.push(Filter::All); // placeholder for the header
+                for v in vaults.iter().filter(|v| v.account_id == a.id) {
+                    let name = if v.name.is_empty() { "Untitled vault" } else { &v.name };
+                    sidebar_list.append(&row(if v.role == Some(Role::Reader) { "view-reveal-symbolic" } else { "drive-harddisk-symbolic" }, name, Some(v.item_count)));
+                    fs.push(Filter::Vault(v.account_id.clone(), v.id.clone()));
+                }
+            }
+            let current = m.filter.borrow().clone();
+            let idx = fs.iter().position(|f| *f == current).unwrap_or(0);
+            *filters.borrow_mut() = fs;
+            sidebar_list.select_row(sidebar_list.row_at_index(idx as i32).as_ref());
+            filling.set(false);
+        }
+    };
+
+    let fill_detail = {
+        let (m, detail_page, shown) = (model.clone(), detail_page.clone(), shown_detail.clone());
+        move || {
+            let sel = m.selected.borrow().clone();
+            let v = m.version.get();
+            if let (Some(s), Some((r, ver))) = (&sel, shown.borrow().as_ref())
+                && s == r
+                && *ver == v
+            {
+                return;
+            }
+            match &sel {
+                Some(r) => {
+                    let (w, title) = detail(&m, r);
+                    detail_page.set_child(Some(&w));
+                    detail_page.set_title(&title);
+                }
+                None => {
+                    detail_page.set_child(Some(&placeholder()));
+                    detail_page.set_title("Item");
+                }
+            }
+            *shown.borrow_mut() = sel.map(|r| (r, v));
+        }
+    };
+
+    let fill_list = {
+        let (m, list, refs, list_stack, empty, list_title, filling) = (model.clone(), list.clone(), refs.clone(), list_stack.clone(), empty.clone(), list_title.clone(), filling.clone());
+        move || {
+            filling.set(true);
+            while let Some(c) = list.first_child() {
+                list.remove(&c);
+            }
+            let items = m.items.borrow().clone();
+            let filter = m.filter.borrow().clone();
+            let mut rs = vec![];
+            // Favorites first, as their own section, in the full list.
+            let (favs, rest): (Vec<&ItemSummary>, Vec<&ItemSummary>) =
+                if filter == Filter::All { items.iter().partition(|i| i.favorite) } else { (vec![], items.iter().collect()) };
+            for (heading, group) in [("Favorites", favs), ("", rest)] {
+                if group.is_empty() {
+                    continue;
+                }
+                if !heading.is_empty() || (filter == Filter::All && !rs.is_empty()) {
+                    let h = label(if heading.is_empty() { "All items" } else { heading }, &["heading", "muted"]);
+                    h.set_margin_top(8);
+                    h.set_margin_start(6);
+                    let r = gtk::ListBoxRow::new();
+                    r.set_child(Some(&h));
+                    r.set_activatable(false);
+                    r.set_selectable(false);
+                    list.append(&r);
+                    rs.push(None);
+                }
+                for s in group {
+                    list.append(&item_row(&m, s));
+                    rs.push(Some(ItemRef::of(s)));
+                }
+            }
+            let sel = m.selected.borrow().clone();
+            if let Some(i) = sel.as_ref().and_then(|s| rs.iter().position(|r| r.as_ref() == Some(s))) {
+                list.select_row(list.row_at_index(i as i32).as_ref());
+            }
+            *refs.borrow_mut() = rs.into_iter().map(|r| r.unwrap_or(ItemRef { account: String::new(), vault: String::new(), item: String::new() })).collect();
+            let (title, sub) = match &filter {
+                Filter::All => ("All items".to_string(), String::new()),
+                Filter::Favorites => ("Favorites".into(), String::new()),
+                Filter::Archive => ("Archive".into(), String::new()),
+                Filter::Trash => ("Recently Deleted".into(), "Deleted items stay here for 30 days".into()),
+                Filter::Vault(a, v) => (
+                    m.vault(a, v).map(|v| v.name).unwrap_or_default(),
+                    if m.accounts.borrow().len() > 1 { m.account(a).map(|a| account_label(&a.server, &a.username)).unwrap_or_default() } else { String::new() },
+                ),
+            };
+            list_title.set_title(&title);
+            list_title.set_subtitle(&sub);
+            if items.is_empty() {
+                let searching = !m.query.borrow().is_empty();
+                empty.set_icon_name(Some(if searching { "system-search-symbolic" } else { "dialog-password-symbolic" }));
+                let (t, d) = match (&filter, searching) {
+                    (_, true) => ("No matches", "Nothing matches that search in this list."),
+                    (Filter::Favorites, _) => ("No favorites yet", "Star an item to keep it here."),
+                    (Filter::Archive, _) => ("Nothing archived", "Archived items stay out of the way, but they're still here and in search."),
+                    (Filter::Trash, _) => ("Nothing deleted", "Deleted items stay here for 30 days."),
+                    _ => ("No items yet", "Add your first login with the + button."),
+                };
+                empty.set_title(t);
+                empty.set_description(Some(d));
+                list_stack.set_visible_child_name("empty");
+            } else {
+                list_stack.set_visible_child_name("list");
+            }
+            filling.set(false);
+        }
+    };
+
+    let refresh: Rc<dyn Fn()> = {
+        let (fs, fl, fd) = (fill_sidebar.clone(), fill_list.clone(), fill_detail.clone());
+        Rc::new(move || {
+            fs();
+            fl();
+            fd();
+        })
+    };
+
+    {
+        // Weak: the panes hold these lists, and a lock must free them (and the secrets they show).
+        let (m, filters, filling, outer, inner) = (model.clone(), filters.clone(), filling.clone(), outer.downgrade(), inner.downgrade());
+        sidebar_list.connect_row_selected(move |_, row| {
+            let (Some(outer), Some(inner)) = (outer.upgrade(), inner.upgrade()) else { return };
+            if filling.get() {
+                return;
+            }
+            let Some(row) = row else { return };
+            let Some(f) = filters.borrow().get(row.index() as usize).cloned() else { return };
+            if *m.filter.borrow() == f {
+                return;
+            }
+            *m.filter.borrow_mut() = f;
+            *m.selected.borrow_mut() = None;
+            if outer.is_collapsed() {
+                outer.set_show_sidebar(false);
+            }
+            inner.set_show_content(false);
+            m.reload();
+        });
+    }
+    {
+        let (m, refs, filling, fd) = (model.clone(), refs.clone(), filling.clone(), fill_detail.clone());
+        list.connect_row_selected(move |_, row| {
+            if filling.get() {
+                return;
+            }
+            let Some(row) = row else { return };
+            let Some(r) = refs.borrow().get(row.index() as usize).cloned() else { return };
+            if r.item.is_empty() {
+                return;
+            }
+            *m.selected.borrow_mut() = Some(r);
+            fd();
+        });
+        let inner2 = inner.downgrade();
+        list.connect_row_activated(move |_, _| {
+            if let Some(i) = inner2.upgrade() {
+                i.set_show_content(true);
+            }
+        });
+    }
+    {
+        let m = model.clone();
+        search.connect_search_changed(move |s| {
+            *m.query.borrow_mut() = s.text().to_string();
+            m.reload();
+        });
+        // ↓ from the search field goes to the list.
+        let l = list.downgrade();
+        search.connect_activate(move |_| {
+            if let Some(r) = l.upgrade().and_then(|l| l.row_at_index(0)) {
+                let Some(l) = r.parent().and_downcast::<gtk::ListBox>() else { return };
+                l.select_row(Some(&r));
+                r.grab_focus();
+                // Narrow, that opens the item too.
+                r.emit_activate();
+            }
+        });
+    }
+    refresh();
+    ui::focus_when_shown(&bin, &search);
+    Home { root: bin.upcast(), search, refresh }
+}
+
+fn gio_menu() -> gtk::gio::Menu {
+    let menu = gtk::gio::Menu::new();
+    let s1 = gtk::gio::Menu::new();
+    s1.append(Some("New item"), Some("win.new-item"));
+    s1.append(Some("Sync now"), Some("win.sync"));
+    menu.append_section(None, &s1);
+    let s2 = gtk::gio::Menu::new();
+    s2.append(Some("Settings"), Some("win.settings"));
+    s2.append(Some("Lock"), Some("win.lock"));
+    menu.append_section(None, &s2);
+    let s3 = gtk::gio::Menu::new();
+    s3.append(Some("About Plaintext"), Some("win.about"));
+    s3.append(Some("Quit"), Some("app.quit"));
+    menu.append_section(None, &s3);
+    menu
+}
+
+fn placeholder() -> gtk::Widget {
+    let tv = adw::ToolbarView::new();
+    tv.add_top_bar(&adw::HeaderBar::new());
+    let s = adw::StatusPage::new();
+    s.set_icon_name(Some("dialog-password-symbolic"));
+    s.set_title("No item selected");
+    s.set_description(Some("Pick an item to see it here."));
+    tv.set_content(Some(&s));
+    tv.upcast()
+}
+
+/// A list row: monogram, title, the secondary line, and copy buttons on hover.
+fn item_row(model: &Rc<Model>, s: &ItemSummary) -> gtk::ListBoxRow {
+    let row = gtk::ListBoxRow::new();
+    row.add_css_class("item-row");
+    let h = hbox(12);
+    h.set_margin_top(6);
+    h.set_margin_bottom(6);
+    h.append(&ui::monogram(&s.title, 36));
+    let v = vbox(2);
+    v.set_hexpand(true);
+    v.set_valign(gtk::Align::Center);
+    let t = label(if s.title.is_empty() { "Untitled" } else { &s.title }, &["heading"]);
+    t.set_ellipsize(pango::EllipsizeMode::End);
+    t.set_wrap(false);
+    v.append(&t);
+    let multi = model.accounts.borrow().len() > 1 || model.vaults.borrow().len() > 1;
+    let sub = if s.trashed > 0 {
+        format!("Deleted {}", date_text(s.trashed))
+    } else if multi && *model.filter.borrow() == Filter::All && s.subtitle.is_empty() {
+        s.vault_name.clone()
+    } else {
+        s.subtitle.clone()
+    };
+    if !sub.is_empty() {
+        let l = label(&sub, &["muted", "caption"]);
+        l.set_ellipsize(pango::EllipsizeMode::End);
+        l.set_wrap(false);
+        v.append(&l);
+    }
+    h.append(&v);
+    if s.favorite {
+        let star = gtk::Image::from_icon_name("starred-symbolic");
+        star.add_css_class("accent");
+        star.update_property(&[gtk::accessible::Property::Label("Favorite")]);
+        h.append(&star);
+    }
+    let r = ItemRef::of(s);
+    // Shown on hover and on the selected row, so titles get the width otherwise.
+    let quick = hbox(0);
+    quick.set_visible(false);
+    for (show, icon, tip, which) in [
+        (s.has_username, "avatar-default-symbolic", "Copy username", "username"),
+        (s.has_password, "dialog-password-symbolic", "Copy password", "password"),
+        (s.has_totp, "preferences-system-time-symbolic", "Copy one-time code", "totp"),
+    ] {
+        if show && s.trashed == 0 {
+            let b = ui::icon_button(icon, tip);
+            let (m, r) = (model.clone(), r.clone());
+            b.connect_clicked(move |_| m.copy_field(&r, which));
+            quick.append(&b);
+        }
+    }
+    h.append(&quick);
+    row.set_child(Some(&h));
+    let hover = gtk::EventControllerMotion::new();
+    let (q1, q2) = (quick.clone(), quick.clone());
+    hover.connect_enter(move |_, _, _| q1.set_visible(true));
+    hover.connect_leave(move |c| q2.set_visible(c.widget().and_downcast::<gtk::ListBoxRow>().is_some_and(|r| r.is_selected())));
+    row.add_controller(hover);
+    row.connect_state_flags_changed(move |row, _| {
+        if row.is_selected() {
+            quick.set_visible(true);
+        } else if !row.state_flags().contains(gtk::StateFlags::PRELIGHT) {
+            quick.set_visible(false);
+        }
+    });
+    row
+}
+
+/// The item's page: its header actions and every field.
+fn detail(model: &Rc<Model>, r: &ItemRef) -> (gtk::Widget, String) {
+    let tv = adw::ToolbarView::new();
+    let header = adw::HeaderBar::new();
+    tv.add_top_bar(&header);
+    let Ok(d) = model.core.item(r.account.clone(), r.vault.clone(), r.item.clone()) else {
+        let s = adw::StatusPage::new();
+        s.set_title("This item is no longer here.");
+        tv.set_content(Some(&s));
+        return (tv.upcast(), "Item".into());
+    };
+    let title = if d.title.is_empty() { "Untitled".to_string() } else { d.title.clone() };
+    let vault = model.vault(&r.account, &r.vault);
+    let can_write = model.can_write(&r.account, &r.vault);
+    let trashed = d.trashed > 0;
+    let can_edit = can_write && !trashed;
+
+    if trashed {
+        if can_write {
+            let restore = ui::button("Restore", &[]);
+            let (m, rr) = (model.clone(), r.clone());
+            restore.connect_clicked(move |_| m.restore(&rr));
+            header.pack_end(&restore);
+            let purge = ui::button("Delete for good", &["destructive-action"]);
+            let (m, rr, t) = (model.clone(), r.clone(), title.clone());
+            purge.connect_clicked(move |b| {
+                let (m, rr) = (m.clone(), rr.clone());
+                ui::confirm(
+                    b,
+                    &format!("Delete {t} for good?"),
+                    "It's gone from every device, with its attachments and history. This can't be undone.",
+                    "Delete for good",
+                    move || m.delete_for_good(&rr),
+                );
+            });
+            header.pack_end(&purge);
+        }
+    } else {
+        let more = gtk::MenuButton::new();
+        more.set_icon_name("view-more-symbolic");
+        more.set_tooltip_text(Some("More actions"));
+        let pop = gtk::Popover::new();
+        let pv = vbox(0);
+        let add_action = |text: &str, classes: &[&str], f: Box<dyn Fn(&gtk::Button)>| {
+            let b = ui::button(text, &[&["flat"], classes].concat());
+            b.set_halign(gtk::Align::Fill);
+            let p = pop.downgrade();
+            b.connect_clicked(move |b| {
+                if let Some(p) = p.upgrade() {
+                    p.popdown();
+                }
+                f(b);
+            });
+            pv.append(&b);
+        };
+        if can_edit {
+            let (m, rr) = (model.clone(), r.clone());
+            let more2 = more.downgrade();
+            add_action(
+                "Move to vault…",
+                &[],
+                Box::new(move |_| {
+                    if let Some(more) = more2.upgrade() {
+                        move_dialog(&more, &m, &rr)
+                    }
+                }),
+            );
+            let (m, rr, fav, arch) = (model.clone(), r.clone(), d.favorite, d.archived);
+            add_action(if d.archived { "Unarchive" } else { "Archive" }, &[], Box::new(move |_| m.set_flags(&rr, fav, !arch)));
+            let (m, rr, t) = (model.clone(), r.clone(), d.title.clone());
+            add_action("Delete", &["error"], Box::new(move |_| m.delete(&rr, &t)));
+        }
+        pop.set_child(Some(&pv));
+        more.set_popover(Some(&pop));
+        if can_edit {
+            header.pack_end(&more);
+        }
+        if can_edit {
+            let edit = ui::icon_button("document-edit-symbolic", "Edit");
+            edit.set_action_name(Some("win.edit"));
+            header.pack_end(&edit);
+        }
+        let star = ui::icon_button(
+            if d.favorite { "starred-symbolic" } else { "non-starred-symbolic" },
+            if d.favorite { "Remove from Favorites" } else { "Add to Favorites" },
+        );
+        let (m, rr, fav, arch) = (model.clone(), r.clone(), d.favorite, d.archived);
+        star.connect_clicked(move |_| m.set_flags(&rr, !fav, arch));
+        header.pack_end(&star);
+    }
+
+    let body = vbox(12);
+    let top = hbox(14);
+    top.append(&ui::monogram(&d.title, 56));
+    let tv2 = vbox(2);
+    tv2.set_valign(gtk::Align::Center);
+    tv2.append(&label(&title, &["title-2"]));
+    let mut info = vec![];
+    if let Some(v) = &vault {
+        info.push(v.name.clone());
+    }
+    info.push(kind_name(&d.kind));
+    tv2.append(&label(&info.join(" · "), &["muted"]));
+    top.append(&tv2);
+    body.append(&top);
+    if trashed {
+        body.append(&label(&format!("Deleted {}. It's deleted for good 30 days after that.", date_text(d.trashed)), &["muted"]));
+    }
+    if let Some(w) = model.watch.borrow().iter().find(|w| w.account_id == r.account && w.vault_id == r.vault && w.id == r.item) {
+        let notes = vbox(6);
+        notes.add_css_class("card");
+        let inner = vbox(6);
+        inner.set_margin_top(12);
+        inner.set_margin_bottom(12);
+        inner.set_margin_start(12);
+        inner.set_margin_end(12);
+        for f in &w.findings {
+            let text = match f {
+                Finding::Weak => "This password is easy to guess. Change it.".to_string(),
+                Finding::Reused => format!("This password is reused in {} other {}. Change it.", w.reused_with, if w.reused_with == 1 { "item" } else { "items" }),
+                Finding::Unsecured => "This website address doesn't use https.".to_string(),
+                Finding::NoTwoFactor => "This site offers two-factor authentication. Add a one-time code.".to_string(),
+            };
+            inner.append(&label(&text, &["warning-note"]));
+        }
+        notes.append(&inner);
+        body.append(&notes);
+    }
+    if !d.username.is_empty() || !d.password.is_empty() || !d.totp.is_empty() || !d.urls.is_empty() {
+        let g = boxed_list();
+        if !d.username.is_empty() {
+            g.append(&ui::field_row(model, "Username", &d.username, false, false));
+        }
+        if !d.password.is_empty() {
+            g.append(&ui::field_row(model, "Password", &d.password, true, true));
+        }
+        if !d.totp.is_empty() {
+            g.append(&ui::totp_row(model, &d.totp, "One-time code"));
+        }
+        for u in &d.urls {
+            g.append(&ui::url_row(model, "Website", u));
+        }
+        body.append(&g);
+    }
+    for s in &d.sections {
+        let fields: Vec<_> = s.fields.iter().filter(|f| !f.value.is_empty()).collect();
+        if fields.is_empty() {
+            continue;
+        }
+        if !s.title.is_empty() {
+            let h = label(&s.title, &["heading"]);
+            h.set_margin_top(8);
+            body.append(&h);
+        }
+        let g = boxed_list();
+        for f in fields {
+            let l = if f.label.is_empty() { "Field" } else { &f.label };
+            g.append(&match f.kind.as_str() {
+                "otp" => ui::totp_row(model, &f.value, l),
+                "url" => ui::url_row(model, l, &f.value),
+                k => ui::field_row(model, l, &f.value, ui::concealed(k), ui::concealed(k) || k == "card_number"),
+            });
+        }
+        body.append(&g);
+    }
+    if !d.notes.is_empty() {
+        let g = boxed_list();
+        let row = gtk::ListBoxRow::new();
+        row.set_activatable(false);
+        let v = vbox(4);
+        v.set_margin_top(10);
+        v.set_margin_bottom(10);
+        v.set_margin_start(12);
+        v.set_margin_end(12);
+        v.append(&label("Notes", &["field-label"]));
+        // Plain text only: links in notes are never live.
+        let n = label(&d.notes, &[]);
+        n.set_selectable(true);
+        v.append(&n);
+        row.set_child(Some(&v));
+        g.append(&row);
+        body.append(&g);
+    }
+    if !d.tags.is_empty() {
+        let flow = gtk::FlowBox::new();
+        flow.set_selection_mode(gtk::SelectionMode::None);
+        flow.set_max_children_per_line(8);
+        for t in &d.tags {
+            flow.insert(&label(&format!("#{t}"), &["tag"]), -1);
+        }
+        body.append(&flow);
+    }
+    crate::files::attachments(model, r, &d, can_edit, &body);
+    if !d.password_history.is_empty() {
+        let h = label("Password history", &["heading"]);
+        h.set_margin_top(8);
+        body.append(&h);
+        let g = boxed_list();
+        for p in &d.password_history {
+            g.append(&ui::field_row(model, &date_text(p.changed), &p.password, true, true));
+        }
+        body.append(&g);
+    }
+    if !d.history.is_empty() && can_edit {
+        let h = label("Earlier versions", &["heading"]);
+        h.set_margin_top(8);
+        body.append(&h);
+        let g = boxed_list();
+        for (i, v) in d.history.iter().enumerate() {
+            let row = adw::ActionRow::new();
+            row.set_title(&glib::markup_escape_text(if v.title.is_empty() { "Untitled" } else { &v.title }));
+            row.set_subtitle(&date_text(v.updated));
+            let b = ui::button("Restore", &["flat"]);
+            b.set_valign(gtk::Align::Center);
+            let (m, rr) = (model.clone(), r.clone());
+            b.connect_clicked(move |_| {
+                let rr = rr.clone();
+                m.act(move |c| c.restore_version(rr.account, rr.vault, rr.item, i as u32), |m, _| m.toast("Version restored"));
+            });
+            row.add_suffix(&b);
+            g.append(&row);
+        }
+        body.append(&g);
+    }
+    let dates = label(&format!("Created {} · Updated {}", date_text(d.created), date_text(d.updated)), &["muted", "caption"]);
+    dates.set_margin_top(12);
+    body.append(&dates);
+    tv.set_content(Some(&ui::page_body(&body, 640)));
+    (tv.upcast(), title)
+}
+
+fn move_dialog(parent: &gtk::MenuButton, model: &Rc<Model>, r: &ItemRef) {
+    let targets: Vec<_> = model
+        .vaults
+        .borrow()
+        .iter()
+        .filter(|v| matches!(v.role, Some(Role::Writer | Role::Owner)) && !(v.account_id == r.account && v.id == r.vault))
+        .cloned()
+        .collect();
+    let d = adw::Dialog::new();
+    d.set_title("Move to vault");
+    d.set_content_width(400);
+    let body = vbox(12);
+    if targets.is_empty() {
+        body.append(&label("There's no other vault you can move it to.", &["muted"]));
+    }
+    let list = boxed_list();
+    let multi = model.accounts.borrow().len() > 1;
+    for v in targets {
+        let row = adw::ActionRow::new();
+        row.set_title(&glib::markup_escape_text(if v.name.is_empty() { "Untitled vault" } else { &v.name }));
+        if multi && let Some(a) = model.account(&v.account_id) {
+            row.set_subtitle(&glib::markup_escape_text(&account_label(&a.server, &a.username)));
+        }
+        row.set_activatable(true);
+        let (m, rr, dd) = (model.clone(), r.clone(), d.downgrade());
+        row.connect_activated(move |_| {
+            if let Some(dd) = dd.upgrade() {
+                dd.close();
+            }
+            let (rr, va, vi, name) = (rr.clone(), v.account_id.clone(), v.id.clone(), v.name.clone());
+            let (va2, vi2) = (va.clone(), vi.clone());
+            m.act(move |c| c.move_item(rr.account, rr.vault, rr.item, va2, vi2), move |m, nid| {
+                *m.selected.borrow_mut() = Some(ItemRef { account: va, vault: vi, item: nid });
+                m.reload();
+                m.toast(&format!("Moved to {name}"));
+            });
+        });
+        list.append(&row);
+    }
+    body.append(&list);
+    let tv = adw::ToolbarView::new();
+    tv.add_top_bar(&adw::HeaderBar::new());
+    tv.set_content(Some(&ui::page_body(&body, 400)));
+    d.set_child(Some(&tv));
+    d.present(Some(parent));
+}
+
+/// Edit the selected item (⌃E).
+pub fn edit_selected(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>) {
+    if let Some(r) = model.selected.borrow().clone() {
+        editor::edit(parent, model, &r);
+    }
+}

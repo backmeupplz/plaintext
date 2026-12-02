@@ -91,6 +91,16 @@ claude mcp add plaintext -e PLAINTEXT_SERVER=https://vault.example.com -e PLAINT
 
 Claude Desktop (`claude_desktop_config.json`) and Cursor (`~/.cursor/mcp.json`) take the same server under `mcpServers`: `{"plaintext": {"command": "plaintext", "args": ["mcp"], "env": {"PLAINTEXT_SERVER": "https://vault.example.com", "PLAINTEXT_AGENT_KEY": "ptk_…"}}}`. Use the full path to `plaintext` if the app doesn't see your shell's PATH.
 
+## Linux desktop app
+
+`linux/` is the GTK4 + libadwaita app: onboarding, unlock with your password or fingerprint (fprintd), several accounts, every kind of item, the generator, one-time codes and attachments, in three panes that fold up on narrow windows. Build it with GTK 4.14 and libadwaita 1.5 or later (`gtk4 libadwaita` on Arch, `libgtk-4-dev libadwaita-1-dev libdbus-1-dev` on Debian and Ubuntu):
+
+```sh
+cd linux && cargo build --release && ./target/release/plaintext-desktop
+```
+
+Shortcuts follow the Mac app with Ctrl: Ctrl+F search, Ctrl+N new item, Ctrl+E edit, Ctrl+C copies the selected item's password (unless text is selected), Ctrl+Shift+C its username, Ctrl+Alt+C its one-time code, Ctrl+S saves in the editor, Ctrl+L locks, F5 syncs, Ctrl+, opens Settings.
+
 ## Develop
 
 ```sh

@@ -2426,6 +2426,19 @@ impl PlaintextApp {
 }
 
 impl PlaintextApp {
+    /// `lock(true)` for an app about to exit (the Linux app's window closing): locked on return, with the logouts
+    /// on a thread to wait for, since one left running would be cut short with the process.
+    pub fn lock_for_exit(&self) -> std::thread::JoinHandle<()> {
+        let gone = std::mem::take(&mut *self.accounts.write().expect("lock"));
+        self.rows.write().expect("lock").clear();
+        self.vaults.write().expect("lock").clear();
+        std::thread::spawn(move || {
+            for a in gone {
+                let _ = a.session.lock().unwrap_or_else(|e| e.into_inner()).logout();
+            }
+        })
+    }
+
     fn logged_in(&self, mut s: S, server: String) -> Res<LoginResult> {
         let loaded = s.load_local(&self.dir_for(&s.account));
         // Signed in either way: what this sync couldn't do (a full account, a

@@ -1,0 +1,213 @@
+//! Fingerprint checks through fprintd on the system bus (net.reactivated.Fprint), the service behind `fprintd-enroll`,
+//! GNOME's and KDE's fingerprint settings and Omarchy's `omarchy-setup-fingerprint`. Its polkit rule lets the user at
+//! the computer verify their own finger without a password.
+//!
+//! A match is a yes or no from fprintd: nothing here is sealed to the finger the way Android's Keystore and Apple's
+//! Secure Enclave seal keys. DESIGN.md says what that means.
+
+use gtk::gio;
+use gtk::glib;
+use gtk::prelude::*;
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
+
+const BUS: &str = "net.reactivated.Fprint";
+const TIMEOUT: i32 = 10_000;
+
+/// What this computer offers.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Status {
+    /// fprintd isn't running, or no reader is plugged in.
+    NoReader,
+    /// A reader, but no finger enrolled for this user.
+    NotEnrolled,
+    Ready,
+}
+
+async fn proxy(path: &str, iface: &str) -> Result<gio::DBusProxy, glib::Error> {
+    gio::DBusProxy::for_bus_future(gio::BusType::System, gio::DBusProxyFlags::DO_NOT_AUTO_START_AT_CONSTRUCTION, None, BUS, path, iface).await
+}
+
+async fn device() -> Option<gio::DBusProxy> {
+    let manager = proxy("/net/reactivated/Fprint/Manager", "net.reactivated.Fprint.Manager").await.ok()?;
+    // Starts fprintd on demand (it's D-Bus activated and exits when idle).
+    let r = manager.call_future("GetDefaultDevice", None, gio::DBusCallFlags::NONE, TIMEOUT).await.ok()?;
+    let path: glib::variant::ObjectPath = r.child_value(0).get()?;
+    proxy(path.as_str(), "net.reactivated.Fprint.Device").await.ok()
+}
+
+pub async fn status() -> Status {
+    let Some(dev) = device().await else { return Status::NoReader };
+    // "" is the user calling; no claim is needed to list.
+    match dev.call_future("ListEnrolledFingers", Some(&("",).to_variant()), gio::DBusCallFlags::NONE, TIMEOUT).await {
+        Ok(v) => match v.child_value(0).get::<Vec<String>>() {
+            Some(f) if !f.is_empty() => Status::Ready,
+            _ => Status::NotEnrolled,
+        },
+        Err(_) => Status::NotEnrolled,
+    }
+}
+
+/// How a check ended.
+#[derive(Debug, PartialEq)]
+pub enum Outcome {
+    Matched,
+    /// Too many fingers that didn't match, the reader went away, or fprintd refused: use the password.
+    Failed(String),
+    Cancelled,
+}
+
+/// A check in progress. Dropping it doesn't stop it: call [`Verify::cancel`] (the reader stays claimed until then,
+/// and `sudo` can't use it meanwhile).
+#[derive(Clone)]
+pub struct Verify {
+    state: Rc<VerifyState>,
+}
+
+struct VerifyState {
+    device: RefCell<Option<gio::DBusProxy>>,
+    done: Cell<bool>,
+    signal: RefCell<Option<glib::SignalHandlerId>>,
+    progress: Box<dyn Fn(&str)>,
+    on_done: RefCell<Option<Box<dyn FnOnce(Outcome)>>>,
+}
+
+/// Wrong fingers allowed before it gives up, like a phone's prompt.
+const TRIES: u32 = 5;
+
+thread_local! {
+    /// Checks that claimed the reader (or are claiming it) and haven't released it yet. fprintd lets one claim at a
+    /// time, and a cancelled check releases it asynchronously, so the next one waits for that.
+    static HELD: Cell<u32> = const { Cell::new(0) };
+}
+
+fn held(change: i32) -> u32 {
+    HELD.with(|h| {
+        h.set(h.get().saturating_add_signed(change));
+        h.get()
+    })
+}
+
+impl Verify {
+    /// Claim the reader and wait for a finger. `progress` gets a sentence to show ("Lift your finger and try again");
+    /// `on_done` gets the outcome once (a check cancelled mid-Claim may report before its delayed release; the next check waits for it).
+    pub fn start(progress: impl Fn(&str) + 'static, on_done: impl FnOnce(Outcome) + 'static) -> Verify {
+        let v = Verify {
+            state: Rc::new(VerifyState {
+                device: RefCell::new(None),
+                done: Cell::new(false),
+                signal: RefCell::new(None),
+                progress: Box::new(progress),
+                on_done: RefCell::new(Some(Box::new(on_done))),
+            }),
+        };
+        let this = v.clone();
+        glib::spawn_future_local(async move {
+            let Some(dev) = device().await else { return this.finish(Outcome::Failed("The fingerprint reader isn't available. Use your password.".into())).await };
+            // An earlier check still letting go of the reader (bounded: each of its calls times out).
+            while held(0) > 0 && !this.state.done.get() {
+                glib::timeout_future(std::time::Duration::from_millis(50)).await;
+            }
+            if this.state.done.get() {
+                return;
+            }
+            held(1);
+            if let Err(e) = dev.call_future("Claim", Some(&("",).to_variant()), gio::DBusCallFlags::NONE, TIMEOUT).await {
+                held(-1);
+                let busy = e.message().contains("AlreadyInUse") || e.to_string().contains("AlreadyInUse");
+                let text = if busy { "Another app is using the fingerprint reader. Use your password, or try again." } else { "Couldn't use the fingerprint reader. Use your password." };
+                return this.finish(Outcome::Failed(text.into())).await;
+            }
+            *this.state.device.borrow_mut() = Some(dev.clone());
+            // Cancelled while claiming: let it go again.
+            if this.state.done.get() {
+                return this.release().await;
+            }
+            let tries = Rc::new(Cell::new(0u32));
+            let me = this.clone();
+            let id = dev.connect_local("g-signal", false, move |args| {
+                let name: String = args[2].get().unwrap_or_default();
+                let params: glib::Variant = args[3].get().ok()?;
+                if name != "VerifyStatus" {
+                    return None;
+                }
+                let (result, done): (String, bool) = params.get()?;
+                let me = me.clone();
+                let tries = tries.clone();
+                let progress_text = match result.as_str() {
+                    "verify-retry-scan" => Some("Try again."),
+                    "verify-swipe-too-short" => Some("That swipe was too short. Try again."),
+                    "verify-finger-not-centered" => Some("Center your finger on the reader and try again."),
+                    "verify-remove-and-retry" => Some("Lift your finger and try again."),
+                    _ => None,
+                };
+                if let Some(t) = progress_text {
+                    (me.state.progress)(t);
+                }
+                if done {
+                    glib::spawn_future_local(async move {
+                        match result.as_str() {
+                            "verify-match" => me.finish(Outcome::Matched).await,
+                            "verify-no-match" if tries.get() + 1 < TRIES => {
+                                tries.set(tries.get() + 1);
+                                (me.state.progress)("That finger didn't match. Try again.");
+                                me.restart().await;
+                            }
+                            "verify-no-match" => me.finish(Outcome::Failed("Too many fingers didn't match. Use your password.".into())).await,
+                            "verify-disconnected" => me.finish(Outcome::Failed("The fingerprint reader went away. Use your password.".into())).await,
+                            _ => me.finish(Outcome::Failed("The fingerprint reader couldn't check your finger. Use your password.".into())).await,
+                        }
+                    });
+                }
+                None
+            });
+            *this.state.signal.borrow_mut() = Some(id);
+            if dev.call_future("VerifyStart", Some(&("any",).to_variant()), gio::DBusCallFlags::NONE, TIMEOUT).await.is_err() {
+                this.finish(Outcome::Failed("Couldn't use the fingerprint reader. Use your password.".into())).await;
+            }
+        });
+        v
+    }
+
+    async fn restart(&self) {
+        let dev = self.state.device.borrow().clone();
+        if let Some(dev) = dev {
+            let _ = dev.call_future("VerifyStop", None, gio::DBusCallFlags::NONE, TIMEOUT).await;
+            if !self.state.done.get() && dev.call_future("VerifyStart", Some(&("any",).to_variant()), gio::DBusCallFlags::NONE, TIMEOUT).await.is_err() {
+                self.finish(Outcome::Failed("Couldn't use the fingerprint reader. Use your password.".into())).await;
+            }
+        }
+    }
+
+    /// Stop waiting for a finger and let the reader go.
+    pub fn cancel(&self) {
+        let this = self.clone();
+        glib::spawn_future_local(async move { this.finish(Outcome::Cancelled).await });
+    }
+
+    pub fn running(&self) -> bool {
+        !self.state.done.get()
+    }
+
+    async fn release(&self) {
+        let dev = self.state.device.borrow_mut().take();
+        if let Some(dev) = dev {
+            if let Some(id) = self.state.signal.borrow_mut().take() {
+                dev.disconnect(id);
+            }
+            let _ = dev.call_future("VerifyStop", None, gio::DBusCallFlags::NONE, TIMEOUT).await;
+            let _ = dev.call_future("Release", None, gio::DBusCallFlags::NONE, TIMEOUT).await;
+            held(-1);
+        }
+    }
+
+    async fn finish(&self, outcome: Outcome) {
+        if self.state.done.replace(true) {
+            return;
+        }
+        self.release().await;
+        if let Some(f) = self.state.on_done.borrow_mut().take() {
+            f(outcome);
+        }
+    }
+}
