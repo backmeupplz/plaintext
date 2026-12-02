@@ -756,7 +756,8 @@ fn several_accounts() {
 
     // On the hosted server nobody browses the customers, but your agents show up.
     assert!(app.users(c.clone()).unwrap().is_empty());
-    app.create_agent(c.clone(), "ci".into(), vaults[1].id.clone(), Role::Reader, None).unwrap();
+    let ci = app.create_vault(c.clone(), "CI".into()).unwrap();
+    app.create_agent(c.clone(), "ci".into(), ci, Role::Reader, None).unwrap();
     assert_eq!(app.agents(c.clone()).unwrap()[0].name, "ci");
     // People are found by exact username, within one server.
     assert!(matches!(app.fingerprint(c.clone(), "nobody".into()), Err(PlaintextError::NotFound { .. })));
@@ -936,8 +937,14 @@ fn leaving_a_vault() {
 
     // A vault only bob's agent is in: his device can't open it, so the problem
     // names it by id, and he leaves it by that id.
+    // Never into Personal, which holds the account's own login: refused before the agent is made.
     let bob_default = bob.vaults().into_iter().find(|v| v.is_default).unwrap().id;
-    bob.create_agent(b.clone(), "bob-bot".into(), bob_default, Role::Reader, None).unwrap();
+    let refused = bob.create_agent(b.clone(), "bob-bot".into(), bob_default.clone(), Role::Reader, None);
+    assert!(matches!(refused, Err(PlaintextError::Invalid { .. })), "{:?}", refused.err());
+    assert!(bob.agents(b.clone()).unwrap().is_empty());
+    assert!(matches!(bob.share_vault(b.clone(), bob_default, "alice".into(), Role::Reader, None), Err(PlaintextError::Invalid { .. })));
+    let work = bob.create_vault(b.clone(), "Work".into()).unwrap();
+    bob.create_agent(b.clone(), "bob-bot".into(), work, Role::Reader, None).unwrap();
     let gift = alice.create_vault(a.clone(), "Gift".into()).unwrap();
     alice.share_vault(a.clone(), gift.clone(), "bob-bot".into(), Role::Owner, None).unwrap();
     alice.leave_vault(a.clone(), gift.clone()).unwrap();

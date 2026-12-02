@@ -93,6 +93,9 @@ fn family_agent_and_sharing() {
     alice.sync().unwrap();
     assert_eq!(alice.vaults[&fam].get(&nid).unwrap().notes, "shared login, don't change");
     assert!(bob.one("bank of nowhere", None).is_err(), "bob can't see alice's personal vault");
+    // Personal holds the account's own login, so it's never shared with anyone new.
+    assert!(matches!(alice.share_vault(&personal, "bob", Role::Reader, None), Err(Error::Refused(_))));
+    assert!(alice.vaults[&personal].role("bob", now()).is_none());
 
     // Removing bob replaces the key; he loses the vault and can't fetch it.
     alice.revoke(&fam, "bob").unwrap();
@@ -228,6 +231,25 @@ impl Transport for Evil {
     }
 }
 
+#[test]
+fn personal_is_never_shared_with_anyone_new() {
+    let (url, _path) = server();
+    let (_, mut alice) = join(Http::new(&url), "alice", "alice pw", Some("first-run-code"), "laptop");
+    let code = alice.invite().unwrap();
+    let (_, mut bob) = join(Http::new(&url), "bob", "bob pw", Some(&code), "phone");
+    alice.sync().unwrap();
+    let personal = alice.default_vault().unwrap();
+    // A member from before the rule can have their role changed.
+    alice.grant_vault(&personal, "bob", Role::Reader, None, false).unwrap();
+    alice.share_vault(&personal, "bob", Role::Writer, None).unwrap();
+    // Once he's left, a copy that still lists him doesn't let him back in.
+    bob.sync().unwrap();
+    bob.leave_vault(&personal).unwrap();
+    assert!(alice.vaults[&personal].role("bob", now()).is_some(), "alice hasn't synced");
+    assert!(matches!(alice.share_vault(&personal, "bob", Role::Writer, None), Err(Error::Refused(_))));
+    assert!(alice.vaults[&personal].role("bob", now()).is_none());
+}
+
 fn evil(url: &str) -> Evil {
     Evil { inner: Http::new(url), old_keyring: Default::default(), hide: Default::default(), replay: Default::default(), files_now: Default::default(), listings: Default::default() }
 }
@@ -345,7 +367,7 @@ fn lying_server_and_hostile_users() {
     // A fresh device has no copy to compare with, but the keyring's roster checkpoint
     // catches the replay, and the default vault isn't hinted at either, nor when hidden.
     *a3.t.replay.borrow_mut() = None;
-    a3.share_vault(&mine, "bob", Role::Reader, None).unwrap();
+    a3.grant_vault(&mine, "bob", Role::Reader, None, false).unwrap();
     a3.sync().unwrap();
     let mut a4 = Session::login(evil(&url), &derive("alice pw", &ask), "tablet").unwrap();
     *a4.t.replay.borrow_mut() = Some((format!("/v1/vaults/{mine}?"), old.clone()));
@@ -655,7 +677,7 @@ fn plans() {
     bob.put_item(&v, keep, item("Bank", "b4nk")).unwrap();
     bob.put_item(&v, gone, item("Mail", "m4il")).unwrap();
     let bot = bob.create_agent("bob-bot").unwrap();
-    bob.share_vault(&v, "bob-bot", Role::Writer, None).unwrap();
+    bob.grant_vault(&v, "bob-bot", Role::Writer, None, false).unwrap();
     let items = || count(&path, &format!("SELECT COUNT(*) FROM items WHERE vault_id = x'{v}'"));
 
     let set = |p: Option<Plan>| status(alice.call::<()>("PUT", "/v1/users/bob/plan", Some(&p)));
@@ -857,7 +879,7 @@ fn checkout() {
     assert_eq!(bob.checkout.as_deref(), Some(link.as_str()));
     assert!(bob.problems.is_empty() && !bob.lapsed);
     let v = bob.default_vault().unwrap();
-    bob.share_vault(&v, "alice", Role::Writer, None).unwrap();
+    bob.grant_vault(&v, "alice", Role::Writer, None, false).unwrap();
     // A checkout tied a customer to bob (its invoice is still on the way): no second link.
     plaintext_server::open_db(path.to_str().unwrap()).unwrap().execute(&format!("INSERT INTO billing(customer, account_id, subscription) VALUES('cus_1', x'{}', 'sub_old')", hex::encode(bob.account.id)), []).unwrap();
     bob.sync().unwrap();
@@ -1008,7 +1030,7 @@ fn storage_quota() {
     let big = alice.upload_file(&personal, "scan.pdf", &vec![7u8; 300_000]).unwrap();
     let id = plaintext_core::new_item_id();
     alice.put_item(&personal, id, Item { files: vec![big.clone()], ..item("Bank", "b4nk") }).unwrap();
-    alice.share_vault(&personal, "bob", Role::Writer, None).unwrap();
+    alice.grant_vault(&personal, "bob", Role::Writer, None, false).unwrap();
     // An item another client sealed more compactly (without `kind` and `title`):
     // this client's copy of it would take a padding step more.
     let compact = plaintext_core::new_item_id();
@@ -1088,7 +1110,7 @@ fn storage_quota() {
     // Removing the creator and adding someone in one roster change: the signer
     // pays from then on, so the signer needs the room.
     let (_, mut cs) = join(Http::new(&url), "carol", "carol pw", None, "t");
-    bob.share_vault(&mine, "alice", Role::Owner, None).unwrap();
+    bob.grant_vault(&mine, "alice", Role::Owner, None, false).unwrap();
     alice.sync().unwrap();
     let carol = alice.pin_user("carol").unwrap();
     let take_over = |s: &mut Session<Http>| {
@@ -1107,11 +1129,11 @@ fn storage_quota() {
     // re-seals each item's stored bytes, so none takes more room.
     assert_eq!(padded(&mut alice, Role::Reader, 2000), 507);
     assert_eq!(padded(&mut alice, Role::Reader, 1000), 200);
-    assert_eq!(status(alice.share_vault(&personal, "bob", Role::Writer, None)), 507);
+    assert_eq!(status(alice.grant_vault(&personal, "bob", Role::Writer, None, false)), 507);
     alice.revoke(&personal, "bob").unwrap();
     assert_eq!(compact_len(), 256 + 41);
     assert_eq!(alice.vaults[&personal].get(&compact).unwrap().notes.len(), 240);
-    assert_eq!(status(alice.share_vault(&personal, "bob", Role::Reader, None)), 507);
+    assert_eq!(status(alice.grant_vault(&personal, "bob", Role::Reader, None, false)), 507);
 
     // Deleting an item leaves its attachment until the grace has passed, then
     // collecting it makes room.
@@ -1132,7 +1154,7 @@ fn storage_quota() {
     let acct: AccountResponse = alice.call("GET", "/v1/account", NONE).unwrap();
     assert!(acct.usage < 130_000, "{}", acct.usage); // history: about 5 KB a push and a roster member (hybrid signatures)
     alice.upload_file(&personal, "small.pdf", &vec![1u8; 100_000]).unwrap();
-    alice.share_vault(&personal, "bob", Role::Reader, None).unwrap();
+    alice.grant_vault(&personal, "bob", Role::Reader, None, false).unwrap();
     alice.sync().unwrap();
     assert_eq!(take_over(&mut alice), 200, "an owner with room");
     let acct: AccountResponse = alice.call("GET", "/v1/account", NONE).unwrap();
@@ -1146,7 +1168,7 @@ fn storage_quota() {
     // the vault would move onto that owner's account (#996).
     cs.sync().unwrap();
     let theirs = cs.default_vault().unwrap();
-    cs.share_vault(&theirs, "alice", Role::Owner, None).unwrap();
+    cs.grant_vault(&theirs, "alice", Role::Owner, None, false).unwrap();
     let url = server_at(&path, plaintext_server::Config { open_signup: true, quota: Some(1), ..Default::default() });
     let mut alice = login(&url, "alice pw", &ask);
     alice.sync().unwrap();
@@ -1570,7 +1592,7 @@ fn large_pushes() {
     alice2.sync().unwrap();
     assert_eq!(alice2.vaults[&personal].items().count(), 30);
     // Removing someone re-seals every item under a new key.
-    alice.share_vault(&personal, "bob", Role::Reader, None).unwrap();
+    alice.grant_vault(&personal, "bob", Role::Reader, None, false).unwrap();
     alice.revoke(&personal, "bob").unwrap();
     alice2.sync().unwrap();
     assert_eq!(alice2.vaults[&personal].roster.as_ref().unwrap().epoch, 1);
@@ -3277,8 +3299,8 @@ fn paged_pulls() {
         }
     }
     alice.sync_vault(&personal).unwrap();
-    alice.share_vault(&personal, "carol", Role::Reader, None).unwrap();
-    alice.share_vault(&personal, "bob", Role::Reader, None).unwrap();
+    alice.grant_vault(&personal, "carol", Role::Reader, None, false).unwrap();
+    alice.grant_vault(&personal, "bob", Role::Reader, None, false).unwrap();
     alice.share_vault(&personal, "bob", Role::Writer, None).unwrap();
     bob.sync().unwrap();
 
@@ -3336,7 +3358,7 @@ fn paged_pulls() {
     assert_eq!(v.items().count(), 47);
     // An agent's read is audited once per pull, whichever page the server is asked for.
     let key = alice.create_agent("bot").unwrap();
-    alice.share_vault(&personal, "bot", Role::Reader, None).unwrap();
+    alice.grant_vault(&personal, "bot", Role::Reader, None, false).unwrap();
     let mut bot = Session::login(Http::new(&url), &derive_agent(&key), "t").unwrap();
     bot.sync().unwrap();
     let reads = "SELECT COUNT(*) FROM audit WHERE username = 'bot' AND action = 'read'";
@@ -3368,7 +3390,7 @@ fn manifest_history_stays_small() {
     for i in 0..5 {
         alice.put_item(&personal, plaintext_core::new_item_id(), item(&format!("Site {i}"), "pw")).unwrap();
     }
-    alice.share_vault(&personal, "bob", Role::Reader, None).unwrap();
+    alice.grant_vault(&personal, "bob", Role::Reader, None, false).unwrap();
     alice.revoke(&personal, "bob").unwrap();
     assert_eq!(count(&path, "SELECT COUNT(*) FROM manifests WHERE length(sealed) > 0"), 2, "one per vault, alice's and bob's");
     // 600 bytes, plus what a hybrid signature adds over an Ed25519 one (in base64).
@@ -3617,7 +3639,7 @@ fn over_the_quota_deletes_the_server_has_done_are_dropped() {
     roomy.put_item(&v, b, item("B", "b")).unwrap();
     roomy.put_item(&v, plaintext_core::new_item_id(), item("C", "c")).unwrap();
     let _ = join(Http::new(&url), "bob", "bob pw", None, "t");
-    roomy.share_vault(&v, "bob", Role::Writer, None).unwrap();
+    roomy.grant_vault(&v, "bob", Role::Writer, None, false).unwrap();
     let full = server_at(&path, plaintext_server::Config { open_signup: true, quota: Some(1), ..Default::default() });
     let mut d1 = login(&full, "alice pw", &ask);
     let mut d2 = login(&full, "alice pw", &ask);
@@ -3727,7 +3749,7 @@ fn an_older_snapshot_drops_a_delete_the_server_already_applied() {
     roomy.put_item(&v, a, item("A", "a")).unwrap();
     roomy.put_item(&v, plaintext_core::new_item_id(), item("C", "c")).unwrap();
     let _ = join(Http::new(&url), "bob", "bob pw", None, "t");
-    roomy.share_vault(&v, "bob", Role::Writer, None).unwrap();
+    roomy.grant_vault(&v, "bob", Role::Writer, None, false).unwrap();
     let full = server_at(&path, plaintext_server::Config { open_signup: true, quota: Some(1), ..Default::default() });
     let mut d1 = login(&full, "alice pw", &ask);
     let mut d2 = login(&full, "alice pw", &ask);

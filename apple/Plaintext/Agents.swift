@@ -74,6 +74,9 @@ struct AgentsView: View {
 
 struct IdBox: Identifiable { let id: String }
 
+/// Shown where a vault to share is picked and there is none but Personal.
+let noShareableVault = "Make another vault to share first. The one made when you signed up can't be shared: it holds the login for your Plaintext account."
+
 /// Name → vault and role → expiry → the key, shown once.
 struct NewAgent: View {
     @EnvironmentObject var model: AppModel
@@ -90,6 +93,8 @@ struct NewAgent: View {
     @State private var error: String?
 
     private var server: String { model.account(account)?.server ?? "" }
+    /// Never Personal: it holds this account's own login.
+    private var shareable: [VaultInfo] { model.vaults.filter { $0.accountId == account && $0.role == .owner && !$0.isDefault } }
 
     var body: some View {
         NavigationStack {
@@ -115,8 +120,12 @@ struct NewAgent: View {
                         TextField("deploy-bot", text: $name).plainInput()
                     }
                     Section("Access") {
-                        Picker("Vault", selection: $vault) {
-                            ForEach(model.vaults.filter { $0.accountId == account && $0.role == .owner }, id: \.id) { Text($0.name).tag($0.id) }
+                        if shareable.isEmpty {
+                            Text(noShareableVault).foregroundStyle(Palette.muted)
+                        } else {
+                            Picker("Vault", selection: $vault) {
+                                ForEach(shareable, id: \.id) { Text($0.name).tag($0.id) }
+                            }
                         }
                         Picker("Role", selection: $role) {
                             Text("Can view").tag(Role.reader)
@@ -144,7 +153,7 @@ struct NewAgent: View {
                     }
                 }
             }
-            .onAppear { vault = model.vaults.first { $0.accountId == account && $0.role == .owner && !$0.isDefault }?.id ?? model.vaults.first { $0.accountId == account && $0.role == .owner }?.id ?? "" }
+            .onAppear { vault = shareable.first?.id ?? "" }
         }
         .interactiveDismissDisabled(key != nil || busy)
         #if os(macOS)

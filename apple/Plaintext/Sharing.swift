@@ -155,8 +155,11 @@ struct VaultDetail: View {
                         if owner && !m.isMe { Button("Remove from vault", role: .destructive) { removing = m } }
                     }
                 }
-                if owner {
+                if owner && info?.isDefault == false {
                     Button { sharing = true } label: { Label("Share vault", systemImage: "person.badge.plus") }.listRowBackground(Palette.surface)
+                } else if owner {
+                    Text("This vault can't be shared: it was made when you signed up and holds the login for your Plaintext account.")
+                        .foregroundStyle(Palette.muted).listRowBackground(Palette.surface)
                 }
             } header: {
                 Text("Members")

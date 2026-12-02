@@ -803,6 +803,7 @@ fn run(cli: Cli) -> Res<()> {
                     if s.vaults[&vid].role(s.username(), now()) != Some(Role::Owner) {
                         return Err(format!("only an owner of {v} can give an agent access to it").into());
                     }
+                    s.check_share(&vid, &name)?;
                     Some((vid, v.clone(), role(&r)?, expires.as_deref().map(duration).transpose()?.map(|d| now() + d)))
                 }
                 None => None,

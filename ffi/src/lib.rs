@@ -2075,6 +2075,8 @@ impl PlaintextApp {
         let vid = hex_id(&vault)?;
         let name = name.trim().to_lowercase();
         self.with(&account, |s| {
+            // Before the agent exists: one left with no vault is just litter.
+            s.check_share(&vid, &name)?;
             let key = s.create_agent(&name)?.encode();
             let warning = s.share_vault(&vid, &name, role.into(), expires).err().map(|e| {
                 format!("{name} was made, but giving it the vault failed ({}). Share the vault with {name} to try again.", PlaintextError::from(e))

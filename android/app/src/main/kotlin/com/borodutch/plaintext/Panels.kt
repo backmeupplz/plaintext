@@ -170,7 +170,10 @@ private fun InboxRow(account: String, e: InboxEntry) {
         title = { Text("Give ${e.from} access to") },
         text = {
             Column {
-                model.vaults.filter { it.accountId == account && it.role == Role.OWNER }.forEach { v ->
+                // Never Personal: it holds this account's own login.
+                val shareable = model.vaults.filter { it.accountId == account && it.role == Role.OWNER && !it.isDefault }
+                if (shareable.isEmpty()) Text(NO_SHAREABLE_VAULT, color = P.muted)
+                shareable.forEach { v ->
                     Text("${v.name} (can view)", color = P.fg, modifier = Modifier.fillMaxWidth().clickable {
                         grant = false
                         model.act(key) {
@@ -275,14 +278,17 @@ fun AgentsScreen() {
     }
 }
 
+private const val NO_SHAREABLE_VAULT = "Make another vault to share first. The one made when you signed up can't be shared: it holds the login for your Plaintext account."
+
 /** Name → vault and role → expiry → the key, shown once. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun NewAgentSheet(account: String, onDismiss: () -> Unit) {
     val model = LocalContext.current.model
-    val owned = model.vaults.filter { it.accountId == account && it.role == Role.OWNER }
+    // Never Personal: it holds this account's own login.
+    val owned = model.vaults.filter { it.accountId == account && it.role == Role.OWNER && !it.isDefault }
     var name by remember { mutableStateOf("") }
-    var vault by remember { mutableStateOf(owned.firstOrNull { !it.isDefault }?.id ?: owned.firstOrNull()?.id ?: "") }
+    var vault by remember { mutableStateOf(owned.firstOrNull()?.id ?: "") }
     var role by remember { mutableStateOf(Role.READER) }
     var expiry by remember { mutableStateOf(0L) }
     var key by remember { mutableStateOf<String?>(null) }
@@ -309,7 +315,7 @@ private fun NewAgentSheet(account: String, onDismiss: () -> Unit) {
             } else {
                 Field("Name", name, { name = it.lowercase() }, kind = Input.Username, placeholder = "deploy-bot")
                 Text("Vault", color = P.muted, style = MaterialTheme.typography.labelLarge)
-                Box {
+                if (owned.isEmpty()) Text(NO_SHAREABLE_VAULT, color = P.muted) else Box {
                     SecondaryButton(owned.firstOrNull { it.id == vault }?.name ?: "Choose a vault", { vaultMenu = true })
                     DropdownMenu(vaultMenu, { vaultMenu = false }) { owned.forEach { v -> DropdownMenuItem({ Text(v.name) }, { vault = v.id; vaultMenu = false }) } }
                 }

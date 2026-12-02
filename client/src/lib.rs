@@ -80,6 +80,9 @@ pub struct ImportReport {
 /// items); more go in further pushes.
 const STAGE_PAST: usize = 16 << 20;
 
+/// Why `share_vault` refused the vault made at signup (`check_share`).
+const PERSONAL_UNSHARED: &str =
+    "Your Personal vault (the one made when you signed up) can't be shared: it holds the login for your Plaintext account. Make another vault to share.";
 /// Why a pull gave up: the vault kept changing between its pages (`pull_pages_async`).
 const BUSY: &str = "it kept changing while it was pulled (someone kept writing to it); try again in a moment";
 
@@ -1846,8 +1849,28 @@ impl<T: Transport> Session<T> {
         block_on(self.change_async(id, |v| v.set_meta(meta)))
     }
 
+    /// Refused for the vault made at signup when `username` isn't in it already:
+    /// it holds the account's own login (password and Secret Key), so sharing it
+    /// would hand over the account. Members it has (shared before this check)
+    /// can still have their role changed or be removed.
+    pub fn check_share(&self, id: &Hex, username: &str) -> Result<()> {
+        let member = self.vaults.get(id).is_some_and(|v| v.role(username, now()).is_some());
+        if self.keyring.default_vault == Some(*id) && !member {
+            return Err(Error::Refused(PERSONAL_UNSHARED.into()));
+        }
+        Ok(())
+    }
+
     /// Give `username` access to a vault. Pins them first if they're new to us.
+    /// Never the vault made at signup (`check_share`).
     pub fn share_vault(&mut self, id: &Hex, username: &str, role: Role, expires: Option<u64>) -> Result<()> {
+        self.check_share(id, username)?;
+        self.grant_vault(id, username, role, expires, true)
+    }
+
+    /// `share_vault`, which without `check` skips `check_share`: tests use that for
+    /// a signup vault shared before the check existed.
+    pub(crate) fn grant_vault(&mut self, id: &Hex, username: &str, role: Role, expires: Option<u64>, check: bool) -> Result<()> {
         if !self.keyring.contacts.contains_key(username) {
             self.pin_user(username)?;
         }
@@ -1865,6 +1888,10 @@ impl<T: Transport> Session<T> {
                 "{who} left {} (or was deleted); its key has to change first, which needs your unsent changes to it sent (make room) or deleted",
                 v.meta.name
             )));
+        }
+        // Again on the roster as synced: a member this device still listed may have left meanwhile.
+        if check {
+            self.check_share(id, username)?;
         }
         let update = v.grant(&self.me(), &self.keyring, username, role, expires, now())?;
         self.post_roster(id, update)?;
