@@ -300,6 +300,9 @@ pub struct Config {
     /// the server makes a Stripe Checkout Session for each person it offers one to
     /// (`checkout_session`), with `stripe_key` (which may then create Checkout Sessions too).
     pub stripe_success: Option<String>,
+    /// Sell those sessions through Stripe's Managed Payments (`managed_payments[enabled]`):
+    /// Stripe is the merchant of record and handles sales tax (`PLAINTEXT_STRIPE_MANAGED_PAYMENTS=1`).
+    pub stripe_managed: bool,
 }
 
 /// Whether any comma-separated `PLAINTEXT_URL` entry is an `https://` address
@@ -1277,6 +1280,9 @@ fn checkout_session(cfg: &Config, account: &str, trial_end: Option<u64>) -> Opti
     ];
     if let Some(t) = trial_end {
         form.push(("subscription_data[trial_end]", t.to_string()));
+    }
+    if cfg.stripe_managed {
+        form.push(("managed_payments[enabled]", "true".into()));
     }
     let web: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(std::time::Duration::from_secs(5))).http_status_as_error(false).build().into();
     let url = format!("{}/v1/checkout/sessions", cfg.stripe_api.as_deref().unwrap_or("https://api.stripe.com"));

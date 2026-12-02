@@ -1048,6 +1048,7 @@ fn checkout_sessions() {
         stripe_key: Some("rk_test".into()),
         stripe_api: Some(stripe_api.clone()),
         stripe_success: Some("https://getplaintext.org/subscribed/".into()),
+        stripe_managed: true,
         ..Default::default()
     };
     let (url, _path) = server_with(cfg.clone());

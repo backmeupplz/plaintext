@@ -37,6 +37,7 @@ async fn main() {
         web: env("PLAINTEXT_WEB").is_some_and(|v| v == "1"),
         checkout: env("PLAINTEXT_CHECKOUT_URL").inspect(|u| assert!(plaintext_server::checkout_url_ok(u), "PLAINTEXT_CHECKOUT_URL is an https:// address without a #fragment")),
         stripe_success: env("PLAINTEXT_STRIPE_SUCCESS_URL").inspect(|u| assert!(plaintext_server::checkout_url_ok(u), "PLAINTEXT_STRIPE_SUCCESS_URL is an https:// address without a #fragment")),
+        stripe_managed: env("PLAINTEXT_STRIPE_MANAGED_PAYMENTS").is_some_and(|v| v == "1"),
     };
     if cfg.stripe_success.is_some() && (cfg.checkout.is_some() || cfg.stripe_key.is_none() || cfg.stripe_prices.is_empty()) {
         eprintln!("PLAINTEXT_STRIPE_SUCCESS_URL makes Stripe Checkout Sessions itself: it needs PLAINTEXT_STRIPE_API_KEY and PLAINTEXT_STRIPE_PRICES, and replaces PLAINTEXT_CHECKOUT_URL");
