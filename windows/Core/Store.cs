@@ -42,14 +42,24 @@ internal sealed class Store
         path = Path.Combine(dir, "plaintext.json");
         this.protector = protector;
         // Only a missing file starts empty. One that doesn't parse is moved aside, not overwritten: it holds the sealed
-        // Secret Keys. Any other read error stops here rather than let the next write replace the file.
-        try { o = JsonNode.Parse(File.ReadAllText(path)) as JsonObject ?? throw new JsonException("Not an object."); }
+        // Secret Keys. Any other read error stops here rather than let the next write replace the file, after a few
+        // tries: a backup, sync or antivirus tool may hold it for a moment.
+        try { o = JsonNode.Parse(Read(path)) as JsonObject ?? throw new JsonException("Not an object."); }
         catch (FileNotFoundException) { o = new JsonObject(); }
         catch (JsonException)
         {
             MovedAside = $"{path}.damaged-{DateTime.UtcNow:yyyyMMddHHmmss}";
             File.Move(path, MovedAside);
             o = new JsonObject();
+        }
+    }
+
+    static string Read(string path)
+    {
+        for (var i = 0; ; i++)
+        {
+            try { return File.ReadAllText(path); }
+            catch (Exception e) when (e is (IOException or UnauthorizedAccessException) and not FileNotFoundException && i < 4) { Thread.Sleep(500); }
         }
     }
 
@@ -65,11 +75,14 @@ internal sealed class Store
         }
     }
 
-    void Set(string key, JsonNode? value)
+    void Set(string key, JsonNode? value) => Set((key, value));
+
+    /// <summary>Several values in one write, so a failed one changes none of them on disk.</summary>
+    void Set(params (string Key, JsonNode? Value)[] values)
     {
         lock (gate)
         {
-            if (value is null) o.Remove(key); else o[key] = value;
+            foreach (var (key, value) in values) if (value is null) o.Remove(key); else o[key] = value;
             // Written whole, then moved over the old file: a crash mid-write never leaves half a file.
             var tmp = path + ".tmp";
             using (var f = new FileStream(tmp, FileMode.Create, FileAccess.Write))
@@ -157,14 +170,15 @@ internal sealed class Store
 
     /// <summary>
     /// The account's sealed session, or null when none is stored. Throws <see cref="CryptographicException"/> when
-    /// <paramref name="key"/> doesn't open it: Windows Hello was reset since, so its key is a different one.
+    /// <paramref name="key"/> doesn't open it: Windows Hello was reset since, so its key is a different one. Throws
+    /// <see cref="FormatException"/> when the stored value is damaged.
     /// </summary>
     public UnlockData? Session(string account, byte[] key)
     {
         var s = Get<string?>("session." + account, null);
         if (s == null) return null;
         var raw = Convert.FromBase64String(s);
-        if (raw.Length < 28) throw new CryptographicException("A stored session is damaged.");
+        if (raw.Length < 28) throw new FormatException("A stored session is damaged."); // not a reset Windows Hello
         var body = new byte[raw.Length - 28];
         using (var gcm = new AesGcm(key, 16)) gcm.Decrypt(raw.AsSpan(0, 12), raw.AsSpan(28), raw.AsSpan(12, 16), body, Encoding.UTF8.GetBytes(account));
         try
@@ -181,9 +195,9 @@ internal sealed class Store
     public void ForgetSession(string account)
     {
         // The session it kept is now one like any other: the next new one ends it.
-        if (HelloSessionId(account) is string id) SaveSessionIds(account, [id, .. SessionIds(account).Where(x => x != id)]);
-        Set("session." + account, null);
-        Set("helloSession." + account, null);
+        var id = HelloSessionId(account);
+        Set(("session." + account, null), ("helloSession." + account, null),
+            ("sessionIds." + account, id == null ? Get("sessionIds." + account, "") : string.Join(',', [id, .. SessionIds(account).Where(x => x != id)])));
     }
 
     public void ForgetAllSessions()
@@ -191,13 +205,8 @@ internal sealed class Store
         foreach (var k in Known) ForgetSession(k.Id);
     }
 
-    public void Forget(string account)
-    {
-        Set("session." + account, null);
-        Set("helloSession." + account, null);
-        Set("sk." + account, null);
-        Set("sessionIds." + account, null);
-    }
+    public void Forget(string account) =>
+        Set(("session." + account, null), ("helloSession." + account, null), ("sk." + account, null), ("sessionIds." + account, null));
 
     /// <summary>This device's sessions of the account that still need ending, newest (the current one) last.</summary>
     public IReadOnlyList<string> SessionIds(string account) => Get("sessionIds." + account, "").Split(',', StringSplitOptions.RemoveEmptyEntries);

@@ -138,4 +138,7 @@ static class Native
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
     [DllImport("user32.dll")] public static extern bool AllowSetForegroundWindow(int pid);
     public const int ASFW_ANY = -1;
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int MessageBox(IntPtr h, string text, string caption, uint type);
+    public const uint MB_ICONERROR = 0x10;
 }

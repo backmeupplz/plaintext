@@ -213,7 +213,15 @@ internal sealed class Model
     public AccountInfo? Account(string id) => Accounts.FirstOrDefault(a => a.Id == id);
     public IEnumerable<KnownAccount> LockedAccounts => Known.Where(k => Accounts.All(a => a.Id != k.Id));
 
-    void StoreKnown(IReadOnlyList<KnownAccount> v) { Known = v; Store.Known = v; }
+    /// <summary>
+    /// A settings write that may fail (a full disk) without stopping what comes after it. The store keeps the value in
+    /// memory either way, and the next write that works saves it.
+    /// </summary>
+    static bool Saved(Action write)
+    {
+        try { write(); return true; }
+        catch (Exception) { return false; }
+    }
 
     /// <summary>Right after signup or sign-in, before the Emergency Kit is on screen: keep the account and its Secret Key.</summary>
     public void Remember(AccountInfo info, string secretKey, UnlockData? unlock)
@@ -222,14 +230,14 @@ internal sealed class Model
         if (Known.Count == 0) Onboarding = true;
         pending = (info.Id, unlock);
         // Same name on the same server: an old account of a reset server is gone.
-        foreach (var old in Known.Where(x => x.Id != k.Id && x.Name == k.Name)) Store.Forget(old.Id);
-        StoreKnown([.. Known.Where(x => x.Id != k.Id && x.Name != k.Name), k]);
-        try { Store.SaveSecretKey(info.Id, secretKey); }
-        catch (Exception)
-        {
-            Warn($"This PC couldn't store the Secret Key of {k.Name}. Keep its Emergency Kit: you'll need it to sign in here again.");
-        }
-        if (unlock != null) RecordSession(info.Id, Ffi.SessionId(unlock.Token));
+        var old = Known.Where(x => x.Id != k.Id && x.Name == k.Name).ToList();
+        Known = [.. Known.Where(x => x.Id != k.Id && x.Name != k.Name), k];
+        // The account exists on the server now: a failed write (a full disk) still leaves the kit step to show.
+        var saved = Saved(() => Store.Known = Known);
+        foreach (var o in old) saved &= Saved(() => Store.Forget(o.Id));
+        saved &= Saved(() => Store.SaveSecretKey(info.Id, secretKey));
+        if (unlock != null) saved &= Saved(() => RecordSession(info.Id, Ffi.SessionId(unlock.Token)));
+        if (!saved) Warn($"This PC couldn't store the Secret Key of {k.Name}. Keep its Emergency Kit: you'll need it to sign in here again.");
         Notify();
     }
 
@@ -278,7 +286,7 @@ internal sealed class Model
         var mine = pending != null;
         if (!MayAdd) { AbandonSetup(); return false; }
         pending = null;
-        Store.Hello = useHello;
+        Saved(() => Store.Hello = useHello); // kept in memory either way
         if (unlock != null && mine) EndReplaced(info.Id, Ffi.SessionId(unlock.Token));
         if (unlock != null && mine && useHello && HelloAvailable)
         {
@@ -327,7 +335,7 @@ internal sealed class Model
         }
         catch (Exception)
         {
-            Store.ForgetSession(account);
+            Saved(() => Store.ForgetSession(account));
             Warn("This PC couldn't set up unlocking with Windows Hello, so use your password for now. Try turning it off and on again in Settings → Security.");
             return false;
         }
@@ -345,7 +353,7 @@ internal sealed class Model
         {
             var left = old.Where(sid => { try { Core.EndOwnSession(account, sid); return false; } catch (Exception) { return true; } }).ToList();
             if (KnownAccount(account) == null || Store.SessionIds(account).LastOrDefault() != newId) return;
-            Store.SaveSessionIds(account, [.. left, newId]);
+            Saved(() => Store.SaveSessionIds(account, [.. left, newId]));
         });
     }
 
@@ -355,7 +363,8 @@ internal sealed class Model
         // ponytail: the 20 newest; older ones lapse with the server's 30-day session expiry.
         var hold = Store.HelloSessionId(account);
         var old = Store.SessionIds(account).Where(x => x != newId && x != hold).TakeLast(20).ToList();
-        Store.SaveSessionIds(account, [.. old, newId]);
+        // A failed write (a full disk) keeps them in memory, and mustn't stop the unlock or sign-in that called this.
+        Saved(() => Store.SaveSessionIds(account, [.. old, newId]));
         return old;
     }
 
@@ -394,7 +403,7 @@ internal sealed class Model
             void Reset()
             {
                 // Windows Hello was reset (a new PIN, say): its key is a new one, and these never open again.
-                Store.ForgetAllSessions();
+                foreach (var k in Known) Saved(() => Store.ForgetSession(k.Id));
                 Say("Windows Hello was set up again on this PC, so enter your password once to turn unlocking with it back on.");
             }
             try { key = await hello.Key(create: false); }
@@ -402,19 +411,25 @@ internal sealed class Model
             if (key == null) return;
             var errors = new List<string>();
             var opened = 0;
+            var keyWorks = false; // a session opened with it, so it isn't a reset Windows Hello's old key
+            var unopened = new List<KnownAccount>();
             foreach (var k in Known)
             {
                 if (epoch != e) break;
                 if (Account(k.Id) != null) continue;
                 UnlockData? u;
                 try { u = Store.Session(k.Id, key); }
-                catch (CryptographicException)
+                // The key doesn't open it: a reset Windows Hello, unless another session opens (decided after the loop).
+                catch (CryptographicException) { unopened.Add(k); continue; }
+                catch (Exception x) when (x is FormatException or KeyNotFoundException or System.Text.Json.JsonException)
                 {
-                    Wipe(ref key);
-                    Reset();
-                    return;
+                    // Only this account's stored session is damaged: the others still open.
+                    Saved(() => Store.ForgetSession(k.Id));
+                    errors.Add($"{k.Name} couldn't open with Windows Hello. Enter its password to turn it back on.");
+                    continue;
                 }
                 if (u == null) continue;
+                keyWorks = true;
                 try
                 {
                     await Call(c => c.Resume(k.Server, u));
@@ -422,11 +437,23 @@ internal sealed class Model
                 }
                 catch (PlaintextException.SignedOut)
                 {
-                    Store.ForgetSession(k.Id);
+                    Saved(() => Store.ForgetSession(k.Id));
                     errors.Add($"{k.Name} was signed out. Enter its password to sign in again.");
                 }
                 catch (Exception x) { errors.Add(Text.Error(x)); }
                 finally { CryptographicOperations.ZeroMemory(u.AccountKey); }
+            }
+            if (unopened.Count > 0 && !keyWorks)
+            {
+                Wipe(ref key);
+                Reset();
+                return;
+            }
+            foreach (var k in unopened)
+            {
+                // Sealed under another key (one from before a Windows Hello reset) or damaged: only that one is dropped.
+                Saved(() => Store.ForgetSession(k.Id));
+                errors.Add($"{k.Name} couldn't open with Windows Hello. Enter its password to turn it back on.");
             }
             if (opened == 0)
             {
@@ -595,23 +622,45 @@ internal sealed class Model
         key = null;
     }
 
-    /// <summary>Sign out of one account.</summary>
+    /// <summary>Sign out of one account. A locked one's Windows Hello session opens first (one prompt), so it ends on the server too.</summary>
     public async Task SignOut(string id)
     {
-        var server = KnownAccount(id)?.Server;
-        if (server == null) return;
-        var replaced = Store.SessionIds(id).ToList();
-        if (Store.HelloSessionId(id) is string h) replaced.Add(h);
-        // Forgotten here first: the server may take a while, and the app may be closed meanwhile.
-        Store.Forget(id);
-        StoreKnown([.. Known.Where(k => k.Id != id)]);
-        if (Known.Count == 0)
+        if (KnownAccount(id) is not { } account) return;
+        var server = account.Server;
+        UnlockData? stored = null;
+        try
         {
-            Toast = null;
-            epoch++;
-            ClearScreen();
+            if (Account(id) == null && Store.HasSession(id) && HelloAvailable)
+            {
+                var key = helloKey;
+                try
+                {
+                    key ??= await hello.Key(create: false);
+                    if (key != null) stored = Store.Session(id, key);
+                }
+                // A cancel, a reset or broken Windows Hello, a damaged session: signed out here all the same, as Android's "Skip".
+                catch (Exception) { }
+                finally { if (!ReferenceEquals(key, helloKey)) Wipe(ref key); }
+                if (KnownAccount(id) == null) return; // signed out meanwhile
+            }
+            var replaced = Store.SessionIds(id).ToList();
+            if (Store.HelloSessionId(id) is string h) replaced.Add(h);
+            // Forgotten here first: the server may take a while, and the app may be closed meanwhile. A failed write still
+            // ends the sessions, which a retry couldn't: the store has already dropped their ids in memory.
+            var saved = Saved(() => Store.Forget(id));
+            Known = [.. Known.Where(k => k.Id != id)];
+            saved &= Saved(() => Store.Known = Known);
+            if (!saved) Warn($"This PC couldn't save that it signed out of {account.Name}, so it may show the account again after a restart. If it does, free some disk space and sign out of it again.");
+            if (Known.Count == 0)
+            {
+                Toast = null;
+                epoch++;
+                ClearScreen();
+            }
+            // Only its token: the Account Key stays here, where it's zeroed.
+            await Call(c => c.SignOut(id, server, stored == null ? null : stored with { AccountId = [], AccountKey = [] }, [.. replaced]));
         }
-        await Call(c => c.SignOut(id, server, null, [.. replaced]));
+        finally { if (stored != null) CryptographicOperations.ZeroMemory(stored.AccountKey); }
         if (Locked) { Notify(); return; }
         Reload();
         if (Known.Count > 0 && Accounts.Length == 0) Lock();
@@ -676,7 +725,7 @@ internal sealed class Model
             {
                 case null or PlaintextException.Locked: break;
                 case PlaintextException.Network: if (wasAsked) first ??= err; break;
-                case PlaintextException.SignedOut: Store.ForgetSession(id); first ??= err; break;
+                case PlaintextException.SignedOut: Saved(() => Store.ForgetSession(id)); first ??= err; break;
                 default: first ??= err; break;
             }
         }

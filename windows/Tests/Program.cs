@@ -99,6 +99,12 @@ Check(!m.Locked && m.Store.HasSession(m.Known[0].Id), "the password turns it bac
 m.Lock();
 await m.UnlockWithHello();
 Check(!m.Locked, "with the new key");
+m.Lock();
+m.Store.SetRaw("session." + m.Known[0].Id, "not base64!");
+await m.UnlockWithHello();
+Check(m.Locked && !m.Store.HasSession(m.Known[0].Id) && m.Banner?.Contains("couldn't open with Windows Hello") == true, "a damaged Windows Hello session is dropped, with a note");
+await m.Unlock(m.Known[0], password);
+Check(!m.Locked && m.Store.HasSession(m.Known[0].Id), "and the password seals it again");
 
 // ----- Settings -----
 m.HelloChanged(false);
@@ -132,9 +138,55 @@ Check(Directory.GetFiles(settingsDir, "plaintext.json.damaged-*").Select(File.Re
     "a file that doesn't parse is moved aside, not overwritten");
 Check(s4.MovedAside?.Contains(".damaged-") == true, "and says where it went");
 
+// A settings write that fails (a full disk) right after signup: the account is kept in memory and the kit step still shows.
+var dir2 = Path.Combine(dir, "full");
+var m2 = new Model(dir2, "test PC", new FakeProtector(), new FakeHello(), new FakeClipboard());
+Directory.CreateDirectory(Path.Combine(dir2, "plaintext.json.tmp")); // where every write goes first
+m2.Remember(signup.Account, signup.SecretKey, signup.Unlock);
+Check(m2.Known.Count == 1 && m2.Banner?.Contains("couldn't store the Secret Key") == true, "a failed write after signup warns instead of throwing");
+Check(m2.Store.SecretKey(signup.Account.Id) == signup.SecretKey, "and the Secret Key is still at hand for the kit");
+Directory.Delete(Path.Combine(dir2, "plaintext.json.tmp"));
+m2.Store.AutoLockMinutes = 3;
+var s5 = new Store(dir2, new FakeProtector());
+Check(s5.Known.Count == 1 && s5.SecretKey(signup.Account.Id) == signup.SecretKey, "the next write that works saves them");
+
 // ----- Sign out -----
-await m.SignOut(m.Known[0].Id);
+// A Windows Hello that fails (not a cancel) doesn't keep a locked account from signing out on another PC.
+var hello3 = new FakeHello();
+var m3 = new Model(Path.Combine(dir, "third"), "test PC 3", new FakeProtector(), hello3, new FakeClipboard()) { HelloAvailable = true };
+var login = await m3.AddAccount(c => c.Login(server, signup.SecretKey, password), r => (r.Account, signup.SecretKey, (UnlockData?)r.Unlock));
+Check(await m3.Added(login.Account, login.Unlock, signup.SecretKey, useHello: true) && m3.Store.AnySession(), "signed in on another PC with Windows Hello");
+// Listed first, a session another Windows Hello key sealed doesn't pass for a reset: the next one still opens.
+var ghost = new KnownAccount("00112233445566778899aabbccddeeff", login.Account.Server, "ghost");
+m3.Lock();
+var s3b = new Store(Path.Combine(dir, "third"), new FakeProtector());
+s3b.Known = [ghost, .. s3b.Known];
+s3b.SaveSession(ghost.Id, new UnlockData("token", [1, 2], [3, 4]), RandomNumberGenerator.GetBytes(32));
+var m3b = new Model(Path.Combine(dir, "third"), "test PC 3", new FakeProtector(), hello3, new FakeClipboard()) { HelloAvailable = true };
+Check(m3b.Known[0] == ghost, "the other key's session comes first");
+await m3b.UnlockWithHello();
+Check(!m3b.Locked && m3b.Store.HasSession(login.Account.Id) && !m3b.Store.HasSession(ghost.Id) && m3b.Banner?.Contains("ghost@") == true
+    && m3b.Banner.Contains("couldn't open with Windows Hello"), "a session another key sealed is dropped alone, with a note");
+m3b.Lock();
+m3 = m3b;
+hello3.Fail = true;
+Directory.CreateDirectory(Path.Combine(dir, "third", "plaintext.json.tmp")); // and a failed write: still signed out, with a note
+await m3.SignOut(login.Account.Id);
+Check(m3.Banner?.Contains("couldn't save that it signed out") == true, "a sign-out the PC couldn't save says so");
+Directory.Delete(Path.Combine(dir, "third", "plaintext.json.tmp"));
+Check(m3.Known.All(k => k.Id != login.Account.Id) && m3.Store.SecretKey(login.Account.Id) == null && hello3.Prompts == 3, "a failing Windows Hello still lets a locked account sign out");
+
+m.HelloChanged(true);
+await Until(() => !m.Running.Contains(Model.HelloWork) && m.Store.AnySession(), "Windows Hello on again");
+var signedOut = m.Known[0];
+m.Lock();
+var held = m.Store.Session(signedOut.Id, hello.Current)!;
+var asked = hello.Prompts;
+await m.SignOut(signedOut.Id);
 Check(m.Known.Count == 0 && m.Locked, "signing out of the last account brings back first run");
+Check(hello.Prompts == asked + 1, "a locked account's sign-out asks Windows Hello once");
+try { await m.Call(c => c.Resume(signedOut.Server, held)); Check(false, "and ends its Windows Hello session on the server"); }
+catch (PlaintextException.SignedOut) { Check(true, "and ends its Windows Hello session on the server"); }
 Check(m.Store.SecretKey(signup.Account.Id) == null, "and forgets its Secret Key");
 
 Console.WriteLine(failures == 0 ? "All passed" : $"{failures} failed");
@@ -157,10 +209,16 @@ sealed class FakeHello : IHello
     byte[] key = RandomNumberGenerator.GetBytes(32);
     public int Prompts;
     public bool Deleted;
-    public Task<byte[]?> Key(bool create) { Prompts++; return Task.FromResult<byte[]?>((byte[])key.Clone()); }
+    public bool Fail;
+    public Task<byte[]?> Key(bool create)
+    {
+        Prompts++;
+        return Fail ? throw new InvalidOperationException("Windows Hello broke.") : Task.FromResult<byte[]?>((byte[])key.Clone());
+    }
     public Task<bool> Confirm(string message) => Task.FromResult(true);
     public Task Delete() { Deleted = true; return Task.CompletedTask; }
     public void Reset() => key = RandomNumberGenerator.GetBytes(32);
+    public byte[] Current => (byte[])key.Clone();
 }
 
 sealed class FakeClipboard : IClipboard

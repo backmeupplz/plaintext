@@ -33,8 +33,26 @@ public partial class App : Application
             Exit();
             return;
         }
-        var w = new MainWindow();
+        MainWindow w;
+        try { w = new MainWindow(); }
+        catch (Exception e)
+        {
+            // Most likely the settings file, held by another app past Store's retries: say so rather than vanish.
+            Native.MessageBox(IntPtr.Zero, $"Plaintext couldn't start: {e.Message}\n\nIf a backup, sync or antivirus tool is using Plaintext's files in {MainWindow.DataDir}, wait a moment and start Plaintext again.", "Plaintext", Native.MB_ICONERROR);
+            Exit();
+            return;
+        }
         window = w;
+        // A settings write nothing else caught (a full disk, say) goes on the banner instead of closing the app. Anything
+        // else still ends it, rather than leave the window in a state nothing expected (a lock cut short, say). Only
+        // synchronous event handlers (Settings' lists and switches) reach this: an async void one ends the process before
+        // it, so async work goes through Model.Act, which catches its own errors.
+        UnhandledException += (_, e) =>
+        {
+            if (e.Exception is not (IOException or UnauthorizedAccessException)) return;
+            e.Handled = true;
+            w.Model.Show(new UserError("Plaintext couldn't save its settings. Check that the disk has free space, then try again."));
+        };
         instance.Activated += (_, _) => w.DispatcherQueue.TryEnqueue(w.Raise);
         w.Activate();
     }

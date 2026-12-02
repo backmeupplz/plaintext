@@ -13,10 +13,10 @@ BINDGEN_REV=2c6ddb8bb28ff3f5d22b2c9f8ecf7fb71493d551
 PATH="$HOME/.cargo/bin:$PATH"
 if command -v rustup >/dev/null 2>&1; then PATH="$(dirname "$(rustup which cargo)"):$PATH"; fi
 target_dir="${CARGO_TARGET_DIR:-target}"
-bindgen="$target_dir/uniffi-bindgen-cs/bin/uniffi-bindgen-cs"
-if ! "$bindgen" --version 2>/dev/null | grep -q '+v0.33'; then
-  cargo install --locked --quiet --git "$BINDGEN_REPO" --rev "$BINDGEN_REV" uniffi-bindgen-cs --root "$target_dir/uniffi-bindgen-cs"
-fi
+# One install root per revision, so a new BINDGEN_REV installs anew.
+root="$target_dir/uniffi-bindgen-cs-$BINDGEN_REV"
+bindgen="$root/bin/uniffi-bindgen-cs"
+[ -x "$bindgen" ] || cargo install --locked --quiet --git "$BINDGEN_REPO" --rev "$BINDGEN_REV" uniffi-bindgen-cs --root "$root"
 
 out=windows/Generated
 mkdir -p "$out"

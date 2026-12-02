@@ -42,14 +42,16 @@ jobs:
           "$CARGO_HOME/bin/rustup" update stable --no-self-update >/dev/null
           printf 'CARGO_HOME=%s\nRUSTUP_HOME=%s\nSRC=%s\n' "$CARGO_HOME" "$RUSTUP_HOME" "$ci/src" >> "$GITHUB_ENV"
           echo "$CARGO_HOME/bin" >> "$GITHUB_PATH"
-      # A pinned .NET SDK that stays per runner.
+      # A pinned .NET SDK that stays per runner, checked against the SHA-512 in Microsoft's release metadata
+      # (builds.dotnet.microsoft.com/dotnet/release-metadata/10.0/releases.json).
       - name: .NET
         run: |
-          dotnet="${PWD%%/work/*}/dotnet-10.0.400"
+          dotnet="${PWD%%/work/*}/dotnet-10.0.400-verified" # a new name: older runners kept an unchecked one
           if [ ! -x "$dotnet/dotnet" ]; then
-            rm -rf "$dotnet.tmp" && mkdir -p "$dotnet.tmp"
-            curl -fsSL -o "$dotnet.tmp/install.sh" https://dot.net/v1/dotnet-install.sh
-            bash "$dotnet.tmp/install.sh" --version 10.0.400 --install-dir "$dotnet.tmp/sdk" --no-path >/dev/null
+            rm -rf "$dotnet.tmp" && mkdir -p "$dotnet.tmp/sdk"
+            curl -fsSL -o "$dotnet.tmp/sdk.tgz" https://builds.dotnet.microsoft.com/dotnet/Sdk/10.0.400/dotnet-sdk-10.0.400-osx-arm64.tar.gz
+            echo "e440e9a58d4ff7741c8342ac3e086fa9ee2dadc25e01c0449a88317a74cfbd63625b8092c3b2a131ae14b16ab3401e9cc470e578e4c65a72a0b5786bd2308cde  $dotnet.tmp/sdk.tgz" | shasum -a 512 -c || exit 1
+            tar xzf "$dotnet.tmp/sdk.tgz" -C "$dotnet.tmp/sdk"
             mv "$dotnet.tmp/sdk" "$dotnet" && rm -rf "$dotnet.tmp"
           fi
           echo "$dotnet" >> "$GITHUB_PATH"
@@ -72,5 +74,10 @@ jobs:
         with:
           toolchain: stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-      - run: curl -fsSL https://dot.net/v1/dotnet-install.sh | bash -s -- --version 10.0.400 --install-dir "$HOME/dotnet" && echo "$HOME/dotnet" >> "$GITHUB_PATH"
+      - name: .NET
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/sdk.tgz" https://builds.dotnet.microsoft.com/dotnet/Sdk/10.0.400/dotnet-sdk-10.0.400-linux-x64.tar.gz
+          echo "1033977dd837150e0814cf0c5d5b17ceb63925fda7ba2158b47258a4bd7c048cf82eac3bc1166f3146f53124a3f5fba09db1de1260d2ce96399860303b404b48  $RUNNER_TEMP/sdk.tgz" | sha512sum -c || exit 1
+          mkdir -p "$HOME/dotnet" && tar xzf "$RUNNER_TEMP/sdk.tgz" -C "$HOME/dotnet"
+          echo "$HOME/dotnet" >> "$GITHUB_PATH"
       - run: windows/test.sh

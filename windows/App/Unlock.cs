@@ -20,6 +20,8 @@ sealed class UnlockScreen : IScreen
     OnboardingScreen? signingIn;
     readonly PasswordBox pw;
     DateTime prompted;
+    /// <summary>The owner check before "Sign in with your Emergency Kit" is on screen: no unlock prompt over or after it.</summary>
+    bool confirming;
     /// <summary>The lock screen on show, which the window coming back to the front prompts for Windows Hello.</summary>
     static UnlockScreen? live;
     static bool watching;
@@ -52,10 +54,20 @@ sealed class UnlockScreen : IScreen
     /// <summary>Windows Hello as the lock screen comes up or the window comes back to the front, at most every few seconds.</summary>
     public void AutoPrompt()
     {
-        if (!CanHello || model.Unlocking || signingIn != null || DateTime.UtcNow - prompted < TimeSpan.FromSeconds(10)) return;
+        if (!CanHello || model.Unlocking || confirming || signingIn != null || DateTime.UtcNow - prompted < TimeSpan.FromSeconds(10)) return;
         if (GetForegroundWindow() != MainWindow.Instance.Hwnd) return;
+        _ = Hello();
+    }
+
+    /// <summary>
+    /// The throttle counts from when the prompt closes too: the window comes back to the front as a cancelled prompt goes,
+    /// and that mustn't ask again. While it's open, <see cref="Model.Unlocking"/> holds the next one off.
+    /// </summary>
+    async Task Hello()
+    {
         prompted = DateTime.UtcNow;
-        _ = model.UnlockWithHello();
+        try { await model.UnlockWithHello(); }
+        finally { prompted = DateTime.UtcNow; }
     }
 
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
@@ -108,7 +120,7 @@ sealed class UnlockScreen : IScreen
                     T("Unlock with Windows Hello", 16, P.Accent).Also(t => t.HorizontalAlignment = HorizontalAlignment.Center)),
             };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(hello, "Unlock with Windows Hello");
-            hello.Click += (_, _) => { prompted = DateTime.UtcNow; _ = model.UnlockWithHello(); };
+            hello.Click += (_, _) => _ = Hello();
             col.Children.Add(hello);
         }
         if (model.Known.Count > 1)
@@ -136,8 +148,13 @@ sealed class UnlockScreen : IScreen
         {
             col.Children.Add(Link("Sign in with your Emergency Kit", async () =>
             {
+                if (confirming) return;
                 if (model.KeyPage != null) model.CancelKeyStep();
-                if (!await model.ConfirmOwner()) return;
+                confirming = true;
+                bool ok;
+                try { ok = await model.ConfirmOwner(); }
+                finally { confirming = false; prompted = DateTime.UtcNow; }
+                if (!ok) return;
                 signingIn = new OnboardingScreen(model, adding: true, signIn: true, onClose: () => { signingIn = null; model.EndOwnerCheck(); Show(); });
                 Show();
             }).Also(l => l.Margin = new Thickness(0, 24, 0, 0)));

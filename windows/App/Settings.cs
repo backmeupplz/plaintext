@@ -93,7 +93,7 @@ sealed class SettingsPage
         col.Children.Add(Switch("Unlock with Windows Hello", s.Hello && model.HelloAvailable, model.HelloChanged,
             enabled: model.HelloAvailable && !model.Running.Contains(Model.HelloWork)));
         col.Children.Add(Choice("Clear copied secrets", s.ClipboardSeconds, [(30, "After 30 seconds"), (90, "After 90 seconds"), (300, "After 5 minutes")], v => s.ClipboardSeconds = v));
-        col.Children.Add(Switch("Hide from screenshots and screen sharing", s.HideFromCapture, on => { s.HideFromCapture = on; MainWindow.Instance.ApplyCapture(); }));
+        col.Children.Add(Switch("Hide from screenshots and screen sharing", s.HideFromCapture, on => { try { s.HideFromCapture = on; } finally { MainWindow.Instance.ApplyCapture(); } }));
         col.Children.Add(Muted(
             "Plaintext also locks when Windows locks. Copied passwords and codes stay out of clipboard history and aren't synced to your other devices." +
             (model.HelloAvailable ? "" : " Set up Windows Hello (a face, a fingerprint or a PIN) in Windows Settings to unlock with it."), 12));
