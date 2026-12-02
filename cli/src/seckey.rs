@@ -744,14 +744,23 @@ pub mod tests {
         (format!("http://{}", rx.recv().unwrap()), path)
     }
 
+    /// The PLAINTEXT_HOME (with a file keychain) the tests share: the environment is
+    /// set once, before a test reads it, so tests running at the same time agree on it.
+    pub fn home() -> &'static std::path::Path {
+        static HOME: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
+        HOME.get_or_init(|| {
+            let home = std::env::temp_dir().join(format!("plaintext-cli-home-{}", hex::encode(random::<8>())));
+            unsafe {
+                std::env::set_var("PLAINTEXT_KEYCHAIN", "file");
+                std::env::set_var("PLAINTEXT_HOME", &home);
+            }
+            home
+        })
+    }
+
     #[test]
     fn a_touch_unlocks_instead_of_the_password() {
-        let home = std::env::temp_dir().join(format!("plaintext-cli-home-{}", hex::encode(random::<8>())));
-        // The only test that touches the environment.
-        unsafe {
-            std::env::set_var("PLAINTEXT_KEYCHAIN", "file");
-            std::env::set_var("PLAINTEXT_HOME", &home);
-        }
+        let home = home();
         let (url, db) = server();
         let (sk, s) = Session::signup(state::http(&url).unwrap(), "alice", "correct horse", None, "test").unwrap();
         let first = s.unwrap();
@@ -996,7 +1005,8 @@ pub mod tests {
         state::remove_account(&cfg).unwrap();
         assert!(state::load_accounts().unwrap().accounts.is_empty());
         assert!(matches!(Session::sign_in(state::http(&cfg.server).unwrap(), &d, "test", Some(&trust)).unwrap(), SignIn::Key(_)));
-        let _ = std::fs::remove_dir_all(home);
+        // Only what this test made: others save in `home` too.
+        let _ = (std::fs::remove_dir_all(home.join("secrets")), std::fs::remove_file(home.join("config.json")));
         let _ = std::fs::remove_file(db);
     }
 }

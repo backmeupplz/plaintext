@@ -716,8 +716,8 @@ fn run(cli: Cli) -> Res<()> {
             let mut item = Item { kind: "login".into(), title, created: now_ms(), updated: now_ms(), ..Default::default() };
             apply_fields(&mut item, &fields)?;
             let id = new_item_id();
-            s.put_item(&vid, id, item)?;
-            state::save(&s)?;
+            let r = s.put_item(&vid, id, item);
+            kept(&s, r)?;
             say!("Added {} to {}.", &id.to_string()[..8], s.vaults[&vid].meta.name);
         }
         Cmd::Edit { item, title, fields, vault } => {
@@ -731,8 +731,8 @@ fn run(cli: Cli) -> Res<()> {
             apply_fields(&mut next, &fields)?;
             let mut it = old;
             it.edit(next, now_ms());
-            s.put_item(&vid, id, it)?;
-            state::save(&s)?;
+            let r = s.put_item(&vid, id, it);
+            kept(&s, r)?;
             say!("Saved.");
         }
         Cmd::Rm { item, vault, for_good } => {
@@ -740,21 +740,21 @@ fn run(cli: Cli) -> Res<()> {
             let v = vault_opt(&s, &vault)?;
             if for_good {
                 let (vid, id, it) = s.one_anywhere(&item, v.as_ref())?;
-                s.delete_item(&vid, id)?;
-                state::save(&s)?;
+                let r = s.delete_item(&vid, id);
+                kept(&s, r)?;
                 say!("Deleted {} for good.", it.title);
             } else {
                 let (vid, id, it) = s.one(&item, v.as_ref())?;
-                s.set_trashed(&vid, id, true)?;
-                state::save(&s)?;
+                let r = s.set_trashed(&vid, id, true);
+                kept(&s, r)?;
                 say!("Moved {} to Recently Deleted (plaintext restore {} brings it back within 30 days).", it.title, &id.to_string()[..8]);
             }
         }
         Cmd::Restore { item, vault } => {
             let mut s = state::open()?;
             let (vid, id, it) = s.one_in(&item, vault_opt(&s, &vault)?.as_ref(), true)?;
-            s.set_trashed(&vid, id, false)?;
-            state::save(&s)?;
+            let r = s.set_trashed(&vid, id, false);
+            kept(&s, r)?;
             say!("Restored {}.", it.title);
         }
         Cmd::Generate { length, no_symbols, words, pin } => {
@@ -1222,7 +1222,8 @@ fn vault_cmd(v: VaultCmd) -> Res<()> {
             let id = s.vault(&vault)?;
             let mut meta = s.vaults[&id].meta.clone();
             meta.name = name;
-            s.rename_vault(&id, meta)?;
+            let r = s.rename_vault(&id, meta);
+            kept(&s, r)?;
             say!("Renamed.");
         }
         VaultCmd::Members { vault } => {
@@ -1414,6 +1415,32 @@ fn local_day(t: u64) -> String {
     format!("{} UTC", import::days_to_date((t / 86400).min(i64::MAX as u64) as i64))
 }
 
+/// Whether a change the server didn't take still waits on this device for the next
+/// sync: held back (a full or lapsed account, another device first; DESIGN "Plans")
+/// or not answered (offline, a proxy's 5xx), as in the apps.
+fn waits(e: &plaintext_client::Error) -> bool {
+    e.held_back() || matches!(e, plaintext_client::Error::Network(_) | plaintext_client::Error::Server(500..=599, _))
+}
+
+/// Save the session after a change, sent or waiting; the command still fails if the
+/// server doesn't have it yet. Any other refusal is dropped, as before: one the
+/// server will never take (a 400) would otherwise fail every sync after it. A
+/// refusal as read-only is saved too, since the client already took the change back out.
+fn kept(s: &S, r: Result<(), plaintext_client::Error>) -> Res<()> {
+    let saved = match &r {
+        Err(e) => waits(e) || matches!(e, plaintext_client::Error::Core(plaintext_client::plaintext_core::Error::ReadOnly)),
+        Ok(()) => true,
+    };
+    if saved {
+        state::save(s)?;
+    }
+    // Agents keep nothing on the device (`state::save`), so theirs is lost.
+    r.map_err(|e| match waits(&e) && std::env::var("PLAINTEXT_AGENT_KEY").is_err() {
+        true => format!("{e}; the change is saved on this device and goes out with the next sync").into(),
+        false => e.into(),
+    })
+}
+
 /// Upload `data` as an attachment and push `it` listing it.
 fn attach(s: &mut S, vid: &Hex, id: Hex, mut it: Item, name: &str, data: &[u8]) -> Result<(), plaintext_client::Error> {
     let f = s.upload_file(vid, name, data)?;
@@ -1488,6 +1515,40 @@ mod tests {
         super::attach(&mut s, &vid, id, ok, "scan.pdf", b"%PDF").unwrap();
         assert_eq!(s.files(&vid).unwrap().files.len(), 1);
         let _ = std::fs::remove_file(db);
+    }
+
+    /// An item added while the plan has lapsed is kept on disk and goes out once it's renewed.
+    #[test]
+    fn a_change_refused_as_lapsed_waits_for_renewal() {
+        use plaintext_client::plaintext_core::crypto::derive;
+        use plaintext_client::{Error, Session};
+        crate::seckey::tests::home();
+        let (url, db) = crate::seckey::tests::server();
+        let http = || crate::state::http(&url).unwrap();
+        let (sk, s) = Session::signup(http(), "alice", "correct horse", None, "test").unwrap();
+        let mut s = s.unwrap();
+        s.sync().unwrap();
+        let vid = s.default_vault().unwrap();
+        let plan = |s: &super::S, until| s.call::<()>("PUT", "/v1/users/alice/plan", Some(&Some(super::Plan { name: "personal".into(), quota: None, until })));
+        let _ = plan(&s, Some(1));
+        let id = super::new_item_id();
+        let err = s.put_item(&vid, id, super::Item { title: "Lapse test".into(), ..Default::default() }).unwrap_err();
+        assert!(matches!(&err, Error::Server(507, m) if m.contains("plan")), "{err}");
+        // `kept` saves it for the next run and still fails the command (exit 1).
+        let msg = super::kept(&s, Err(err)).unwrap_err().to_string();
+        assert!(msg.contains("saved on this device"), "{msg}");
+        let dir = crate::state::snapshot_dir(&s);
+        // The next run: a new session from what's on disk.
+        let mut s = Session::login(http(), &derive("correct horse", &sk), "test").unwrap();
+        s.load_local(&dir).unwrap();
+        let _ = plan(&s, None);
+        s.sync().unwrap();
+        let mut fresh = Session::login(http(), &derive("correct horse", &sk), "test").unwrap();
+        fresh.sync().unwrap();
+        assert_eq!(fresh.vaults[&vid].get(&id).map(|i| i.title.as_str()), Some("Lapse test"), "the waiting item went through");
+        // A change the server will never take isn't kept: it would fail every sync.
+        assert!(!super::waits(&Error::Server(400, "blob size".into())));
+        let _ = (std::fs::remove_file(db), std::fs::remove_dir_all(dir));
     }
 
     #[test]
