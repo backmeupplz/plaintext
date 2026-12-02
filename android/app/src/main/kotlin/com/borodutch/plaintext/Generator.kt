@@ -5,15 +5,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Refresh
@@ -21,6 +19,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SegmentedButton
@@ -116,15 +115,11 @@ fun generateFor(context: Context, scope: GenScope, prefill: Boolean = false) = g
     GenOptions.load(context, scope).let { if (prefill && it.kind == GenKind.Pin) it.copy(kind = GenKind.Random) else it }.recipe(),
 )
 
-/** "Generate one": opens the generator, and [onUse] gets the password the person picked. */
+/** The wand in a password field: opens the generator, and [onUse] gets the password the person picked. */
 @Composable
 fun GenerateOne(scope: GenScope, onUse: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    TextButton(onClick = { open = true }) {
-        Icon(Icons.Rounded.AutoAwesome, null, Modifier.size(18.dp))
-        Spacer(Modifier.size(6.dp))
-        Text("Generate one")
-    }
+    IconButton(onClick = { open = true }) { Icon(Icons.Rounded.AutoFixHigh, "Generate a password", tint = P.accent) }
     if (open) GeneratorSheet(scope, onDismiss = { open = false }) { open = false; onUse(it) }
 }
 

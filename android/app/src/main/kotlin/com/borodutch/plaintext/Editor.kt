@@ -182,7 +182,7 @@ private fun AddField(onAdd: (String, String) -> Unit) {
     }
 }
 
-/** The password field: refresh makes a new one from the last generator settings, "Generate one" opens the generator. */
+/** The password field: refresh makes a new one from the last generator settings, the wand opens the generator. */
 @Composable
 fun PasswordEditor(value: String, label: String = "Password", onChange: (String) -> Unit) {
     val context = LocalContext.current
@@ -193,11 +193,11 @@ fun PasswordEditor(value: String, label: String = "Password", onChange: (String)
             trailing = {
                 Row {
                     IconButton(onClick = { shown = !shown }) { Icon(if (shown) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility, if (shown) "Hide password" else "Show password", tint = P.muted) }
-                    IconButton(onClick = { onChange(generateFor(context, GenScope.Item)); shown = true }) { Icon(Icons.Rounded.Refresh, "Generate a new password", tint = P.accent) }
+                    IconButton(onClick = { onChange(generateFor(context, GenScope.Item)); shown = true }) { Icon(Icons.Rounded.Refresh, "Replace with a new password", tint = P.accent) }
+                    GenerateOne(GenScope.Item) { onChange(it); shown = true }
                 }
             },
         )
         StrengthMeter(value)
-        GenerateOne(GenScope.Item) { onChange(it); shown = true }
     }
 }

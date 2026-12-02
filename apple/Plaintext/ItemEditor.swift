@@ -213,7 +213,7 @@ struct KindPicker: View {
 }
 
 /// The password field: refresh makes a new one from the last generator
-/// settings, "Generate one" opens the generator.
+/// settings, the wand opens the generator.
 struct PasswordEditor: View {
     @Binding var password: String
     @Binding var reveal: Bool
@@ -232,14 +232,14 @@ struct PasswordEditor: View {
                     password = generateFor(.item)
                     reveal = true
                 } label: { Image(systemName: "arrow.clockwise") }
-                    .accessibilityLabel("Generate a new password")
+                    .accessibilityLabel("Replace with a new password")
+                GenerateOne(scope: .item) {
+                    password = $0
+                    reveal = true
+                }
             }
             .buttonStyle(.borderless)
             StrengthMeter(password: password)
-            GenerateOne(scope: .item) {
-                password = $0
-                reveal = true
-            }
         }
     }
 }
@@ -292,11 +292,11 @@ struct FieldEditor: View {
                         .buttonStyle(.borderless)
                         .accessibilityLabel(reveal ? "Hide" : "Reveal")
                 }
-            }
-            if field.kind == "concealed", field.label.localizedCaseInsensitiveContains("password") {
-                GenerateOne(scope: .item) {
-                    field.value = $0
-                    reveal = true
+                if field.kind == "concealed", field.label.localizedCaseInsensitiveContains("password") {
+                    GenerateOne(scope: .item) {
+                        field.value = $0
+                        reveal = true
+                    }
                 }
             }
         }

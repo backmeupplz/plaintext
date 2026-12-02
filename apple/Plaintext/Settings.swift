@@ -457,12 +457,12 @@ struct ChangePassword: View {
                             .buttonStyle(.borderless)
                             .foregroundStyle(Palette.muted)
                             .accessibilityLabel(reveal ? "Hide password" : "Show password")
+                        GenerateOne(scope: .account) {
+                            new = $0
+                            reveal = true
+                        }
                     }
                     StrengthMeter(password: new)
-                    GenerateOne(scope: .account) {
-                        new = $0
-                        reveal = true
-                    }
                 } footer: {
                     Text("Your other devices sign in again with the new password. Your Secret Key stays the same.")
                 }

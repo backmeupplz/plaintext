@@ -349,12 +349,14 @@ private fun ChangePasswordDialog(known: KnownAccount, onDismiss: () -> Unit) {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Field("Current password", old, { old = it }, kind = Input.Password)
                 Field("New password", new, { new = it }, kind = Input.Password, revealed = reveal, trailing = {
-                    IconButton(onClick = { reveal = !reveal }) {
-                        Icon(if (reveal) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility, if (reveal) "Hide password" else "Show password", tint = P.muted)
+                    Row {
+                        IconButton(onClick = { reveal = !reveal }) {
+                            Icon(if (reveal) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility, if (reveal) "Hide password" else "Show password", tint = P.muted)
+                        }
+                        GenerateOne(GenScope.Account) { new = it; reveal = true }
                     }
                 })
                 StrengthMeter(new)
-                GenerateOne(GenScope.Account) { new = it; reveal = true }
                 Text("Your other devices sign in again with the new password. Your Secret Key stays the same.", color = P.muted, style = MaterialTheme.typography.bodySmall)
                 ErrorNote(error)
             }

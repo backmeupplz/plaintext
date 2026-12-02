@@ -51,7 +51,7 @@ final class AutoFillTests: XCTestCase {
         if app.menuItems["Paste"].waitForExistence(timeout: 3) { app.menuItems["Paste"].tap() } else { pw.typeText(env["PT_PASSWORD"]!) }
         app.typeText("\n")
         wait(app.buttons["Turn on Face ID"], 60).tap()
-        guard autoFill else { _ = wait(app.tabBars.buttons["Settings"], 30); return }
+        guard autoFill else { _ = wait(app.buttons["New item"], 30); return } // on iPhone and iPad alike (iPad has no tab bar)
         wait(app.tabBars.buttons["Settings"], 30).tap()
         let use = app.buttons["Use Plaintext for AutoFill"]
         for _ in 0..<4 where !use.isHittable { app.swipeUp() }
@@ -177,6 +177,33 @@ final class AutoFillTests: XCTestCase {
         change.tap()
         wait(app.buttons["Show password"]).tap()
         try copyChecks(wait(app.textFields["New password"]), "change-password")
+    }
+
+    /// Screenshots of the password generator's button in Create your account
+    /// and the item editor, and the sheet it opens (#1242).
+    func testGeneratorScreens() throws {
+        let generate = app.buttons["Generate a password"]
+        app.launch()
+        wait(app.buttons["Create account"]).tap()
+        wait(app.textFields["vault.example.com"]).tap()
+        app.typeText(try XCTUnwrap(env["PT_SERVER"]))
+        wait(app.buttons["Continue"]).tap()
+        _ = wait(app.secureTextFields["A long, memorable password"])
+        shot("create-account")
+        wait(generate).tap()
+        shot("create-account-generator")
+        wait(app.buttons["Use"]).tap()
+        shot("create-account-generated")
+        app.terminate()
+
+        try signIn(autoFill: false)
+        wait(app.buttons["New item"]).tap()
+        wait(app.staticTexts["Login"]).tap()
+        _ = wait(generate)
+        shot("item-editor")
+        generate.tap()
+        _ = wait(app.buttons["Use"])
+        shot("item-editor-generator")
     }
 
     /// Face ID right after sign-in, and again once the app starts afresh: the lock

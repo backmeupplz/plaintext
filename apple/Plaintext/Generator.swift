@@ -63,17 +63,20 @@ func generateFor(_ scope: GenScope, prefill: Bool = false) -> String {
     return generatePassword(recipe: o.recipe)
 }
 
-/// "Generate one": opens the generator, and `use` gets the password the person picked.
+/// The wand in a password field: opens the generator, and `use` gets the password the person picked.
 struct GenerateOne: View {
     let scope: GenScope
     let use: (String) -> Void
     @State private var open = false
 
     var body: some View {
-        Button { open = true } label: { Label("Generate one", systemImage: "wand.and.stars") }
-            .font(.subheadline.weight(.medium))
+        Button { open = true } label: { Image(systemName: "wand.and.stars") }
             .buttonStyle(.borderless)
             .foregroundStyle(Palette.accent)
+            .accessibilityLabel("Generate a password")
+            #if os(macOS)
+            .help("Generate a password") // a tooltip; on iOS it would only repeat the label to VoiceOver
+            #endif
             .sheet(isPresented: $open) { GeneratorSheet(scope: scope, use: use) }
     }
 }

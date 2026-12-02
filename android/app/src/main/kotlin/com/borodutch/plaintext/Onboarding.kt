@@ -332,12 +332,15 @@ private fun CreateStep(flow: Flow) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Field("Password", flow.password, { flow.password = it }, kind = Input.Password, placeholder = "A long, memorable password", revealed = reveal,
                 trailing = {
-                    IconButton(onClick = { reveal = !reveal }) {
-                        Icon(if (reveal) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility, if (reveal) "Hide password" else "Show password", tint = P.muted)
+                    Row {
+                        IconButton(onClick = { reveal = !reveal }) {
+                            Icon(if (reveal) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility, if (reveal) "Hide password" else "Show password", tint = P.muted)
+                        }
+                        GenerateOne(GenScope.Account) { flow.password = it; reveal = true }
                     }
                 })
             StrengthMeter(flow.password)
-            GenerateOne(GenScope.Account) { flow.password = it; reveal = true }
+            Text("Not sure? The wand next to the eye suggests one that's easy to remember.", color = P.muted, style = MaterialTheme.typography.bodySmall)
         }
         if (setup) {
             Field("Setup code", flow.invite, { flow.invite = it }, mono = true, note = "The code the person who runs this server set, so nobody else can claim it first.")

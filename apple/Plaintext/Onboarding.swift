@@ -351,13 +351,14 @@ struct CreateStep: View {
                             .buttonStyle(.plain)
                             .foregroundStyle(Palette.muted)
                             .accessibilityLabel(reveal ? "Hide password" : "Show password")
+                        GenerateOne(scope: .account) {
+                            flow.password = $0
+                            reveal = true
+                        }
                     }
                 }
                 StrengthMeter(password: flow.password)
-                GenerateOne(scope: .account) {
-                    flow.password = $0
-                    reveal = true
-                }
+                Text("Not sure? The wand next to the eye suggests one that's easy to remember.").font(.footnote).foregroundStyle(Palette.muted)
             }
             if setup {
                 Field(label: "Setup code", note: "The code the person who runs this server set, so nobody else can claim it first.") {
