@@ -1924,14 +1924,15 @@ async fn stripe(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Conf
     // replaces only a trial (and the trial's quota with the server's), so a plan the
     // admin set keeps its name and quota. An account without a plan has the server's
     // quota for good, and one that never lapses (NULL) stays that way (MAX of a NULL
-    // is NULL): paying changes neither. A checkout that ties a customer counts before
-    // anything is paid (a Stripe trial's first invoice is free), keeping the trial's end.
+    // is NULL): paying changes neither. Only money counts: a checkout during a Stripe
+    // trial (its first invoice free) ties the customer but leaves the trial and its
+    // quota until the first paid invoice.
     let n = db
         .execute(
             "UPDATE plans SET name = CASE name WHEN 'trial' THEN 'personal' ELSE name END, quota = CASE name WHEN 'trial' THEN NULL ELSE quota END,
                until = MAX(until, (SELECT until FROM billing WHERE customer = ?1))
-             WHERE account_id = (SELECT account_id FROM billing WHERE customer = ?1 AND (until > 0 OR ?2))",
-            params![customer, checkout],
+             WHERE account_id = (SELECT account_id FROM billing WHERE customer = ?1 AND until > 0)",
+            [customer],
         )
         .map_err(db_err)?;
     // Harmless, but a sign the server was meant to start accounts on a trial (PLAINTEXT_TRIAL_DAYS).

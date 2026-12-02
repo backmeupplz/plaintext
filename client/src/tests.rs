@@ -1030,8 +1030,9 @@ fn checkout() {
 
 /// Checkout Sessions the server makes (DESIGN "Plans"): a trial gets its own quota, and
 /// a session whose Stripe trial ends 2 hours before the plan's, made once and reused;
-/// with under 2 days left, or once lapsed, none. Subscribing, before anything is paid,
-/// lifts the quota to the server's and keeps the trial's end. Stripe failing: no link.
+/// with under 2 days left, or once lapsed, none. Subscribing during the trial keeps the
+/// trial and its quota (no second checkout offered) until the first paid invoice, which
+/// lifts the quota to the server's. Stripe failing: no link.
 #[test]
 fn checkout_sessions() {
     const MB: u64 = 1 << 20;
@@ -1080,21 +1081,23 @@ fn checkout_sessions() {
     assert!(bob.lapsed && bob.checkout == session);
     assert!(calls.recv_timeout(std::time::Duration::from_millis(300)).is_err(), "the same session");
 
-    // A Stripe trial's checkout costs nothing yet, but ties the customer: the paid plan's quota, the trial's end.
+    // A Stripe trial's checkout costs nothing yet: it ties the customer (no second checkout), but the trial stays.
     assert_eq!(set(trial.clone()), 200);
     let checkout = serde_json::json!({ "type": "checkout.session.completed", "data": { "object": { "mode": "subscription", "payment_status": "no_payment_required", "created": 100, "customer": "cus_t", "client_reference_id": bob_id, "subscription": "sub_t" } } });
     assert_eq!(send_stripe(&url, &checkout, now(), secret), 200);
     bob.sync().unwrap();
-    assert_eq!(bob.plan, Some(Plan { name: "personal".into(), quota: None, until: trial.until }));
-    assert_eq!((bob.checkout.clone(), quota(&bob)), (None, Some(10 * MB)));
-    // Its free first invoice extends nothing; the first paid one does.
+    assert_eq!(bob.plan, Some(trial.clone()));
+    assert_eq!((bob.checkout.clone(), quota(&bob)), (None, Some(MB)));
+    // Its free first invoice changes nothing; the first paid one makes it the paid plan.
     let invoice = |total: i64, end: u64| serde_json::json!({ "type": "invoice.paid", "data": { "object": { "id": "in_t", "customer": "cus_t", "total": total, "lines": { "data": [{ "price": { "id": "price_month" }, "amount": total, "period": { "start": now(), "end": end } }] } } } });
     assert_eq!(send_stripe(&url, &invoice(0, trial.until.unwrap() - 7200), now(), secret), 200);
     bob.sync().unwrap();
-    assert_eq!(bob.plan.as_ref().unwrap().until, trial.until);
+    assert_eq!(bob.plan, Some(trial.clone()));
     assert_eq!(send_stripe(&url, &invoice(99, now() + 40 * 86400), now(), secret), 200);
     bob.sync().unwrap();
-    assert!(bob.plan.as_ref().unwrap().until.unwrap() > now() + 40 * 86400);
+    let paid = bob.plan.clone().unwrap();
+    assert!(paid.name == "personal" && paid.quota.is_none() && paid.until.unwrap() > now() + 40 * 86400);
+    assert_eq!(quota(&bob), Some(10 * MB));
 
     // Stripe failing: no link at all, never a static one.
     let (url, _path) = server_with(plaintext_server::Config { stripe_prices: vec!["price_down".into()], ..cfg });
