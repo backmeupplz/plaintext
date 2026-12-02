@@ -424,7 +424,8 @@ footer {
   margin: 0 0 1.1rem;
 }
 
-.act .note {
+.act .note,
+article .note {
   color: var(--muted);
   font-size: 0.92rem;
 }
@@ -453,6 +454,73 @@ footer {
 
 .coda {
   text-align: left;
+}
+
+.plans {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 1rem;
+  margin: 1.8rem 0 0;
+}
+
+.plan {
+  display: flex;
+  flex-direction: column;
+  padding: 1.4rem 1.4rem 1.5rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.plan h3 {
+  margin: 0;
+  font-size: 1.6rem;
+  line-height: 1.2;
+}
+
+.act .price {
+  margin: 0.4rem 0 1rem;
+  color: var(--fg);
+  font: 400 2.4rem/1.1 var(--serif);
+}
+
+.price span {
+  color: var(--muted);
+  font: 400 0.9rem/1.4 var(--sans);
+}
+
+.plan ul {
+  margin: 0 0 1.2rem;
+  padding-left: 1.1rem;
+}
+
+.plan li {
+  margin: 0 0 0.4rem;
+}
+
+.plan li::marker {
+  color: var(--accent);
+}
+
+.plan .button {
+  align-self: flex-start;
+  margin-top: auto;
+}
+
+.plan .note {
+  margin: auto 0 1.2rem;
+}
+
+.plan .note + .button {
+  margin-top: 0;
+}
+
+/* The field's rows can't run through what you read, even when a phone's
+   browser draws it a beat behind the scroll. */
+.lede,
+.act .text {
+  background: var(--bg);
+  box-shadow: 0 0 1.5rem 0.75rem var(--bg);
 }
 
 footer {

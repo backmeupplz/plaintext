@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy policy · Plaintext</title>
+<meta name="description" content="What Plaintext Cloud can and can&#x27;t see: your vaults stay ciphertext, no email is stored, Stripe handles payments, and there are no ads, analytics or trackers.">
+<link rel="canonical" href="https://getplaintext.org/privacy/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfbf8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111110" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" href="/fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/instrument-serif-italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css?v=2">
+<script type="module" src="/field.js?v=1"></script>
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Plaintext">
+<meta property="og:url" content="https://getplaintext.org/privacy/">
+<meta property="og:title" content="Privacy policy · Plaintext">
+<meta property="og:description" content="What Plaintext Cloud can and can&#x27;t see: your vaults stay ciphertext, no email is stored, Stripe handles payments, and there are no ads, analytics or trackers.">
+<meta property="og:image" content="https://getplaintext.org/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Rows of ciphertext running across a dark page resolve into the words: the server only ever sees ciphertext.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://getplaintext.org/og.png">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<div class="sky band" aria-hidden="true" data-density="0.8"></div>
+
+<header class="top" data-calm>
+  <a class="mark" href="/" aria-label="Plaintext home">plain<span>text</span></a>
+  <nav aria-label="Site">
+    <a href="/docs/">docs</a>
+    <a href="/docs/self-hosting/">self-host</a>
+    <a href="/#pricing">pricing</a>
+    <a href="https://git.borodutch.com/backmeupplz/plaintext">source</a>
+  </nav>
+</header>
+
+<main id="main" class="docs" data-say="the server only ever sees ciphertext|no email, no name, no phone number|no ads, analytics or trackers|Stripe is the merchant of record|delete your account with one command">
+  <div class="dochead">
+    <p class="kicker" data-calm><b>cloud</b> &middot; privacy</p>
+    <h1 data-calm>Privacy policy</h1>
+    <p data-calm>Your vaults reach us already encrypted, so this page is mostly about the little we can see around them: usernames, sizes, times and who shares what.</p>
+  </div>
+  <nav class="toc" aria-label="Legal">
+    <ol>
+      <li><a href="/terms/">Terms of use</a></li>
+      <li><a href="/privacy/" aria-current="page">Privacy policy</a></li>
+    </ol>
+  </nav>
+  <article>
+<p class="note">This policy comes from Borodutch Labs Inc. and was last updated on December 2, 2026.</p>
+<p>Plaintext is built so that the server stores your vaults only as ciphertext, and Plaintext Cloud is that same open-source server, run by us at <code>vault.getplaintext.org</code>. This page lists what we can see or keep when you use it, and what goes to anyone else. There are no ads, analytics or trackers in the apps, the extension, the web app or this site.</p>
+
+<h2 id="cannot">What we can't see</h2>
+<p>Every item, title, username, password, URL, note, passkey, vault name, inbox message and attachment is encrypted on your devices with keys that come from your password and your 128-bit Secret Key, and we never receive either of them. A copy of our whole database, whether stolen or handed over, holds your vaults only as ciphertext that nobody can read or crack without them. <a href="/docs/security/">The security model</a> explains how.</p>
+
+<h2 id="server">What our server keeps</h2>
+<ul>
+<li>Your username, your public keys, your encrypted keyring, who invited you if someone did, and when your account was created and last signed in. We don't ask for your name, email address or phone number.</li>
+<li>The name of each device you sign in on and its session. The apps take that name from the device itself, so on a Mac, an Android phone or a computer running the command line, it's often something like "Anna's MacBook".</li>
+<li>Which devices may sign in without your security key, and when each last did. We also keep the names you give your agents, the names and public keys of security keys you add for signing in, and hashes of your recovery codes.</li>
+<li>Your vaults as encrypted blobs, with who is in each one and their roles, how many items it has, their padded sizes and when they were written, and each vault's audit log of who did what and when.</li>
+<li>Messages are kept as encrypted blobs with who sent them to whom and when, until they're deleted or expire. Share links are kept as encrypted blobs with who made them, when they expire and how many views are left. A share link's key stays in the part of the link after <code>#</code>, which browsers never send to a server.</li>
+<li>Your plan: its name, its storage quota and when it ends. If you subscribe, also Stripe's ids for you as a customer and for your subscription, when you checked out, and how far your payments reach.</li>
+</ul>
+<p>Your IP address is used in memory to limit how often each address may sign up or fail to sign in. A sign-in that waits for your security key keeps the address it came from until the sign-in finishes, or for up to about 15 minutes if it doesn't, so you can see where it came from when you approve it. Like the rest of the database, that address can end up in a backup. Neither the server nor the proxy in front of it logs requests. The server's own log records billing events by account id and Stripe's ids, so we can fix a payment that went wrong, and those lines are kept until we clear them by hand.</p>
+
+<h2 id="where">Where it's kept</h2>
+<p>The server runs on a dedicated machine we rent from Hetzner in a data center in Germany. Its data is backed up every night, encrypted, to Amazon S3, which can be in another country, and we keep the last 14 of those backups. The server also keeps an hourly copy of its database on the same disk.</p>
+
+<h2 id="payments">Payments</h2>
+<p>When you subscribe, Stripe sells you the subscription as the merchant of record, so it collects your email address, your payment details and your billing address, uses them to charge you, work out tax and send your receipts and reminders, and keeps them under <a href="https://stripe.com/privacy">Stripe's privacy policy</a>. We can see the customer record in our Stripe account to answer questions about a charge, but none of it is stored on the Plaintext server, which only knows Stripe's ids.</p>
+
+<h2 id="site">This site and the web app</h2>
+<p>getplaintext.org, including the web app at <a href="/app/">getplaintext.org/app</a> and the page that opens share links, is a static site served by GitHub Pages through Cloudflare, so both of them see the requests for its pages, including your IP address, as any web host does. Cloudflare may also ask your browser to report pages that failed to load. We set no cookies, though Cloudflare may set its own to keep bots out. The web app keeps your Secret Key, sealed under your password, and its encrypted copies of your vaults in your browser's own storage, and talks only to the server you sign in to.</p>
+
+<h2 id="apps">The apps</h2>
+<p>The apps, the extension and the command line talk only to the server you sign in to, with the one exception below. They don't fetch website icons or send us crash reports, though the app store you install from may share crash reports with us if your settings allow it. If you turn on <em>Check for breached passwords</em> in Watchtower, or run <code>plaintext watchtower --breaches</code>, your device asks Have I Been Pwned's Pwned Passwords service about each password by sending only the first five characters of its SHA-1 hash, never the password itself.</p>
+
+<h2 id="deleting">Deleting your data</h2>
+<p>Run <code>plaintext account delete</code>. It needs your password, so we can't delete your account for you on request. It removes the account from the server for good, with its devices, agents, inbox, share links, plan and the vaults nobody else uses, and cancels its subscription in Stripe right away, so any paid time left on it ends there too. Some traces stay where others need them: in a vault you shared, the other members keep their copy and its history and audit log still name you, messages you sent stay in their recipients' inboxes, still signed with your username, and Stripe's ids for your old subscription are kept so a late charge can be caught and refunded. After about two weeks, deleted data is no longer in any backup we would restore from, though encrypted pieces of it can linger in the backup storage, and Stripe keeps its payment records for as long as the law requires.</p>
+
+<h2 id="children">Children</h2>
+<p>Plaintext Cloud isn't meant for children under 16.</p>
+
+<h2 id="contact">Changes and contact</h2>
+<p>When this policy changes, the date at the top changes with it. Since we keep no email address or name, we can't tell from a message who owns an account, so you see, export and delete your data yourself while signed in, and we're glad to help at <a href="mailto:support@borodutch.com">support@borodutch.com</a>. Plaintext Cloud is run by Borodutch Labs Inc. in Canada.</p>
+  </article>
+</main>
+
+<footer>
+  <p>Plaintext is MIT-licensed and made by <a href="https://borodutch.com">Borodutch</a>. Plaintext Cloud is run by Borodutch Labs Inc.</p>
+  <nav aria-label="Footer">
+    <a href="/">home</a>
+    <a href="/docs/">docs</a>
+    <a href="https://git.borodutch.com/backmeupplz/plaintext">source</a>
+    <a href="/terms/">terms</a>
+    <a href="/privacy/" aria-current="page">privacy</a>
+  </nav>
+</footer>
+</body>
+</html>

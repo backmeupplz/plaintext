@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="/fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/instrument-serif-italic.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css?v=1">
+<link rel="stylesheet" href="/style.css?v=2">
 <script type="module" src="/field.js?v=1"></script>
 
 <meta property="og:type" content="website">
@@ -40,6 +40,11 @@
  "applicationCategory": "SecurityApplication", "operatingSystem": "Linux, macOS, Windows",
  "codeRepository": "https://git.borodutch.com/backmeupplz/plaintext",
  "license": "https://opensource.org/licenses/MIT", "image": "https://getplaintext.org/og.png",
+ "offers": [{"@type": "Offer", "name": "Self-hosted", "price": "0", "priceCurrency": "USD"},
+            {"@type": "Offer", "name": "Plaintext Cloud, yearly", "price": "3.49", "priceCurrency": "USD",
+             "priceSpecification": {"@type": "UnitPriceSpecification", "price": "3.49", "priceCurrency": "USD", "billingDuration": "P1Y"}},
+            {"@type": "Offer", "name": "Plaintext Cloud, monthly", "price": "0.99", "priceCurrency": "USD",
+             "priceSpecification": {"@type": "UnitPriceSpecification", "price": "0.99", "priceCurrency": "USD", "billingDuration": "P1M"}}],
  "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}}
 </script>
 </head>
@@ -52,6 +57,7 @@
   <nav aria-label="Site">
     <a href="/docs/">docs</a>
     <a href="/docs/self-hosting/">self-host</a>
+    <a href="#pricing">pricing</a>
     <a href="/docs/security/">security</a>
     <a href="https://git.borodutch.com/backmeupplz/plaintext">source</a>
   </nav>
@@ -64,6 +70,7 @@
       <p>Every item is encrypted on your devices with your password and a 128-bit Secret Key that the server never sees, so the server keeps your vaults only as ciphertext, whether it's a box in your closet or Plaintext Cloud, which we host. Vault keys are sealed with X25519 and ML-KEM-768 together and everything is signed with Ed25519 and ML-DSA-65 together, so what a server stores today stays sealed against a quantum computer tomorrow.</p>
       <div class="actions">
         <a class="button primary" href="/docs/self-hosting/">Run your own server</a>
+        <a class="button" href="#pricing">Try Plaintext Cloud</a>
         <a class="button" href="/docs/">Read the docs</a>
         <button class="copy" type="button" data-copy="curl -fsSL https://getplaintext.org/install | sh"><code>curl -fsSL https://getplaintext.org/install | sh</code></button>
       </div>
@@ -75,7 +82,6 @@
   <section class="act flip" aria-labelledby="pq" data-say="X25519 + ML-KEM-768|Ed25519 + ML-DSA-65|FIPS 203 and FIPS 204|both halves must verify|X25519MLKEM768 offered first|XChaCha20-Poly1305, 256-bit keys|SHA3-256 combiner, as in X-Wing">
     <div class="stage"></div>
     <div class="text" data-calm>
-      <p class="kicker"><b>01</b> &middot; post-quantum</p>
       <h2 id="pq">What a server stores today stays sealed against a quantum computer tomorrow.</h2>
       <p>Someone who copies an encrypted database can keep it for years and wait for a quantum computer that breaks the keys guarding it. Plaintext seals every vault key and every item shared with someone with X25519 and ML-KEM-768 together, and every signature pairs Ed25519 with ML-DSA-65, so a seal holds unless both halves are broken, and a flaw in the newer algorithm still leaves the classical one standing. Everything else is symmetric encryption with 256-bit keys, which Grover's algorithm only halves.</p>
       <table>
@@ -94,7 +100,6 @@
 
   <section class="act" aria-labelledby="self-host" data-say="docker run ghcr.io/backmeupplz/plaintext-server|PLAINTEXT_URL=https://vault.example.com|your own domain, your LAN or a Tailscale name|one static binary on SQLite|amd64 and arm64|the first account becomes the admin|/data/backup/plaintext.db, every hour">
     <div class="text" data-calm>
-      <p class="kicker"><b>02</b> &middot; self-hosted</p>
       <h2 id="self-host">Your server can be one Docker command on a box at home.</h2>
       <p>The server is a single static Rust binary on SQLite that stores sealed blobs and checks who may fetch them, so a small VPS or a computer at home is plenty, and the image runs on amd64 and arm64. Give it any address you like, whether that's your own domain, an address on your LAN or a Tailscale name, put it behind HTTPS and tell it that address.</p>
 <pre><code>docker run -d --name plaintext -v plaintext:/data -p 127.0.0.1:8080:8080 \
@@ -109,7 +114,6 @@
   <section class="act flip" aria-labelledby="hostile" data-say="it can't read any item, title, URL or note|it can't brute-force a password offline|it can't roll a device back unnoticed|it can't swap the keys of someone you verified|there is no prelogin to downgrade|there is no key escrow and no recovery backdoor">
     <div class="stage"></div>
     <div class="text" data-calm>
-      <p class="kicker"><b>03</b> &middot; a server you don't trust</p>
       <h2 id="hostile">A breach of the server finds nothing in your vaults it can read or crack.</h2>
       <p>Most password managers guard your vault from outsiders and trust their own server. Plaintext assumes the server itself may lie in any response, replay old data, hand out the wrong public keys or leak its whole database, and it is built so that none of that reaches your secrets.</p>
       <table>
@@ -126,7 +130,6 @@
 
   <section class="act" aria-labelledby="apps" data-say="Face ID and Touch ID|AutoFill and passkeys on Apple devices|Android Keystore, StrongBox when present|one Rust core gives one implementation to audit|UniFFI for Swift and Kotlin|WebAssembly in the browser">
     <div class="text" data-calm>
-      <p class="kicker"><b>04</b> &middot; apps</p>
       <h2 id="apps">Every app is native, and all of them share one Rust core for their cryptography.</h2>
       <p>There is exactly one implementation of the protocol to audit: the command line uses the Rust core directly, the iPhone, iPad, Mac and Android apps call it through UniFFI, and the browser extension runs it compiled to WebAssembly, so every client verifies, merges and guards against rollback in the same way.</p>
       <dl class="platforms">
@@ -143,7 +146,6 @@
   <section class="act flip" aria-labelledby="cli" data-say="plaintext get github|plaintext add GitHub --generate|plaintext vault share Family bob --role writer|plaintext import 1pux export.1pux|plaintext unlock|plaintext key add yubikey">
     <div class="stage"></div>
     <div class="text" data-calm>
-      <p class="kicker"><b>05</b> &middot; command line</p>
       <h2 id="cli">Your whole vault is also one command away in the terminal.</h2>
       <p>The <code>plaintext</code> command keeps your Secret Key and session in the operating system's keychain, and on macOS and Linux an unlock lasts 12 hours in the terminal you typed it in, the way <code>sudo</code> does, so scripts and AI tools can't ride along on it. It can hold accounts on several servers at once, imports from 1Password, Bitwarden, Credential Exchange and CSV files, and can unlock with a FIDO2 security key instead of your password.</p>
 <pre><code>curl -fsSL https://getplaintext.org/install | sh   <span class="c"># or: brew install backmeupplz/tap/plaintext</span>
@@ -157,7 +159,6 @@ plaintext import 1pux ~/Downloads/export.1pux</code></pre>
 
   <section class="act" aria-labelledby="agents" data-say="pt://Infra/Prod DB/password|plaintext run -- ./migrate|plaintext mcp|run_with_secrets|request_access|every agent read is in the audit log">
     <div class="text" data-calm>
-      <p class="kicker"><b>06</b> &middot; agents and MCP</p>
       <h2 id="agents">AI agents get accounts of their own, so they can use a secret without borrowing yours.</h2>
       <p>An agent is an account you own that reaches only the vaults you give it, each with a role and an expiry, and every read it makes lands in the vault's audit log. It uses a secret by running a command with the secret injected, so the value doesn't end up in the model's context or transcripts by accident, and <code>plaintext mcp</code> gives coding agents and chat apps the same tools over the Model Context Protocol without handing secret values to the model.</p>
 <pre><code><span class="c"># on your computer, which prints a ptk_… key once</span>
@@ -175,7 +176,6 @@ claude mcp add plaintext -e PLAINTEXT_SERVER=https://vault.example.com \
   <section class="act flip" aria-labelledby="sharing" data-say="reader, writer, owner|--expires 30d|signed, hash-chained rosters|removing someone rotates the key|getplaintext.org/s/#...|the key stays in the link's fragment|passkeys live inside your items">
     <div class="stage"></div>
     <div class="text" data-calm>
-      <p class="kicker"><b>07</b> &middot; sharing and passkeys</p>
       <h2 id="sharing">You can share vaults with family and teammates without trusting the server to keep the list honest.</h2>
       <p>Each vault has its own owners, writers and readers, and anyone but an owner can be given access that expires. Its member list is a signed, hash-chained roster that every device checks for itself, so the server can't slip someone in or let a removed member read what's written next. Removing someone rotates the vault key and re-seals every item. You can also send a single item to someone's inbox, or make a link that expires within 30 days and opens on a static page that decrypts in the browser, with the key in the link's fragment, which never reaches the server.</p>
       <p>Passkeys live inside your items next to the password and sync like any other field. The Rust core makes and uses them, behind the AutoFill provider on iPhone, iPad and Mac, and passkeys on Android are still to come.</p>
@@ -183,7 +183,38 @@ claude mcp add plaintext -e PLAINTEXT_SERVER=https://vault.example.com \
     </div>
   </section>
 
-  <section class="act coda" aria-labelledby="start" data-say="go ahead, store your passwords in plaintext|the server only ever sees ciphertext|bring your 1Password or Bitwarden export">
+  <section class="act" id="pricing" aria-labelledby="price" data-say="free and open source, forever|MIT-licensed|$0.99 a month|$3.49 a year|10 GB for your vaults and files|14 days free|read-only, never deleted">
+    <div class="text" data-calm>
+      <h2 id="price">Running your own server is free, and Plaintext Cloud costs less than a coffee a year.</h2>
+      <p>Both run the same open-source server and see your vaults only as ciphertext. The only difference is who keeps the server running.</p>
+      <div class="plans">
+        <div class="plan">
+          <h3>Self-hosted</h3>
+          <p class="price">Free <span>forever</span></p>
+          <ul>
+            <li>You get every feature, every app and the command line.</li>
+            <li>Your server holds as many accounts and as much as its disk can fit.</li>
+            <li>The code is MIT-licensed and stays open source.</li>
+          </ul>
+          <a class="button" href="/docs/self-hosting/">Run your own server</a>
+        </div>
+        <div class="plan">
+          <h3>Plaintext Cloud</h3>
+          <p class="price">$3.49 <span>a year, or $0.99 a month</span></p>
+          <ul>
+            <li>We run the server and back it up every night.</li>
+            <li>Your vaults and attachments get 10 GB.</li>
+            <li>The first 14 days are free with 1 GB, and you don't need a card to start.</li>
+          </ul>
+          <p class="note">If a plan lapses, the account turns read-only until it's renewed. Nothing is deleted, and you can always read and export everything. The <a href="/terms/">terms</a> and the <a href="/privacy/">privacy policy</a> cover the details.</p>
+          <a class="button primary" href="/app/">Try it free in your browser</a>
+        </div>
+      </div>
+    </div>
+    <div class="stage"></div>
+  </section>
+
+  <section class="act flip coda" aria-labelledby="start" data-say="go ahead, store your passwords in plaintext|the server only ever sees ciphertext|bring your 1Password or Bitwarden export">
     <div class="text" data-calm>
       <h2 id="start">Start a server, install the command line, and bring your old vault along.</h2>
 <pre><code>docker run -d --name plaintext -v plaintext:/data -p 127.0.0.1:8080:8080 \
@@ -208,6 +239,8 @@ plaintext import bitwarden ~/Downloads/bitwarden_export.json</code></pre>
     <a href="/docs/security/">security</a>
     <a href="https://github.com/backmeupplz/plaintext/releases/latest">releases</a>
     <a href="https://git.borodutch.com/backmeupplz/plaintext">source</a>
+    <a href="/terms/">terms</a>
+    <a href="/privacy/">privacy</a>
   </nav>
 </footer>
 </body>
