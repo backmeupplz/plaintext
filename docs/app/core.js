@@ -9,7 +9,7 @@
 //             which the server only takes with the account's password)
 //   local:<key>  this device's vault and keyring copies, sealed with the Account Key
 //   settings  {lockMinutes}
-// Memory only: each unlocked account's session (token and Account Key), so reloading locks.
+// Memory only: each unlocked account's session (token and Account Key, the key only inside the core), so reloading locks.
 import init, { Account, generate, insecureUrl, itemKinds, itemTemplate, newItemId, strength, totp } from './pkg/plaintext_wasm.js'
 import { send } from './lib/net.js'
 import { useBackend } from './lib/ui.js'
@@ -86,6 +86,13 @@ function serial(fn) {
 
 const fail = (name, message) => Object.assign(new Error(message), { name })
 const hostOf = (url) => new URL(url).host
+/** An account's key: its username at its server, so two servers on one host (another path,
+ *  or http://) are two accounts. Never one of the `username@host` keys kept before, which have no `://`. */
+function keyOf(username, server) {
+  const u = new URL(server)
+  return `${username}@${u.protocol}//${u.host}${u.pathname.replace(/\/+$/, '')}`
+}
+const TAKEN_OVER = 'Plaintext was opened in another tab while this was saving, so the change may not have been kept. Check it there.'
 const base = (server) => server.trim().replace(/\/+$/, '')
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1)
 
@@ -130,7 +137,7 @@ async function syncOne(key, acct) {
  *  has locked since, or another tab took over: its session ends instead. */
 function stillOurs(at, server, account) {
   if (locks === at && held) return
-  endSession(server, JSON.parse(account.sessionState()).token)
+  endSession(server, account.token())
   account.free()
   throw fail('signed_out', held ? 'Plaintext locked meanwhile. Unlock it again.' : 'Plaintext was opened in another tab meanwhile.')
 }
@@ -148,7 +155,7 @@ async function settle(key, acct, at, server) {
   // Once it's in `open`, a lock signs it out like any other.
   stillOurs(at, server, acct)
   open.set(key, acct)
-  tokens.set(key, JSON.parse(acct.sessionState()).token)
+  tokens.set(key, acct.token())
   await save(key, acct)
   try {
     problems.push(...(await syncOne(key, acct)))
@@ -161,8 +168,9 @@ async function settle(key, acct, at, server) {
 async function addAccount(acct, server, sealed, at, trust) {
   stillOurs(at, server, acct)
   const username = acct.username()
-  const key = `${username}@${hostOf(server)}`
   const all = await accounts()
+  // An account kept under an older key keeps it, and its copies here.
+  const key = all.find((x) => keyOf(x.username, x.server) === keyOf(username, server))?.key ?? keyOf(username, server)
   stillOurs(at, server, acct) // again: no wait from here to the write
   trust ||= all.find((x) => x.key === key)?.trust
   await saveAccounts([...all.filter((x) => x.key !== key), { key, server, username, sealed, ...(trust && { trust }) }])
@@ -215,6 +223,8 @@ function acct(key) {
 
 /** Run `f` on an unlocked account and keep its copies after. */
 async function change(key, f) {
+  // Taken over while this waited its turn.
+  if (!held) throw fail('busy', TAKEN_OVER)
   const a = acct(key)
   try {
     return await f(a)
@@ -231,6 +241,9 @@ async function change(key, f) {
     // Also when it was locked meanwhile: the change is in this copy, which is freed only after this
     // (unless another tab took over, which keeps the copies from then on).
     await save(key, a)
+    // Another tab took over meanwhile, so this copy wasn't kept here: unless the change reached the
+    // server (which this can't tell), that tab doesn't have it. Said instead of whatever came back.
+    if (!held) throw fail('busy', TAKEN_OVER)
   }
 }
 
@@ -396,7 +409,7 @@ const handlers = {
       p.free()
       throw fail('signed_out', 'Plaintext locked meanwhile. Unlock it again.')
     }
-    if (p) return keyStepFor(`new@${hostOf(server)}`, server, p, added.sealedSecretKey())
+    if (p) return keyStepFor(keyOf('new', server), server, p, added.sealedSecretKey())
     return { ok: true, ...(await serial(() => addAccount(added.account(), server, added.sealedSecretKey(), at))) }
   },
 
@@ -506,8 +519,28 @@ const handlers = {
       return { item: JSON.parse(a.item(vault, id)), vault_name: v?.name ?? '', writable: !!v?.writable }
     })
   },
-  putItem({ key, vault, id, fresh, item }) {
-    return serial(() => change(key, (a) => a.putItem(vault, id ?? null, !!fresh, JSON.stringify(item))))
+  /** `was`: the item as the editor opened it (as `item` gave it), if it may only replace that copy. Checked
+   *  in the same turn as the write, so no sync gets in between. */
+  putItem({ key, vault, id, fresh, item, was }) {
+    return serial(() =>
+      change(key, async (a) => {
+        const now = () => JSON.stringify(JSON.parse(a.item(vault, id)))
+        // The refusal carries what the item is now: the copy a Save after the confirm may replace (a change after that asks again).
+        const cur = was && now()
+        if (was && cur !== was) throw Object.assign(fail('changed', 'This item was changed on another device while you were editing it.'), { was: cur })
+        try {
+          return await a.putItem(vault, id ?? null, !!fresh, JSON.stringify(item))
+        } catch (x) {
+          // What the next Save compares with (a refusal may still have kept the change here), read in
+          // this turn too, so a sync can't slip another device's change in as already seen.
+          if (!fresh && x instanceof Error)
+            try {
+              x.was = now()
+            } catch {}
+          throw x
+        }
+      }),
+    )
   },
   setFlags({ key, vault, id, favorite, archived }) {
     return serial(() => change(key, (a) => a.setFlags(vault, id, favorite, archived)))
@@ -555,6 +588,7 @@ let clearTimer
  *  while it has the focus, so a clear that comes while it hasn't waits for it. */
 function clearLater() {
   clearTimeout(clearTimer)
+  removeEventListener('focus', clearNow) // an earlier copy's clear, waiting for the focus
   clearTimer = setTimeout(clearNow, CLEAR_S * 1000)
 }
 function clearNow() {

@@ -28,7 +28,8 @@ async function newPage(ctx) {
   // WebKit's screenshots add a stylesheet of Playwright's own, which the CSP rightly refuses.
   page.on('console', (m) => m.type() === 'error' && !(name === 'webkit' && m.text().startsWith('Refused to apply a stylesheet')) && errors.push(m.text()))
   page.on('pageerror', (e) => errors.push(e.message))
-  page.on('dialog', (d) => d.accept())
+  page.dialogs = [] // what each confirm() asked, all accepted
+  page.on('dialog', (d) => (page.dialogs.push(d.message()), d.accept()))
   return page
 }
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 820 }, ...(name !== 'webkit' && { permissions: ['clipboard-read', 'clipboard-write'] }) })
@@ -169,7 +170,19 @@ try {
   for (let i = 0; i < 30 && sessions() >= before; i++) await page.waitForTimeout(100)
   check(sessions() === before - 1, 'reloading locks, and ends the session on the server as the page goes')
 
-  // One tab at a time.
+  // One tab at a time. A change still being saved when the other tab takes over (its push failing,
+  // as offline) isn't kept in this tab's copies, and the person is told.
+  await page.getByLabel('Password', { exact: true }).fill(PASSWORD)
+  await page.getByRole('button', { name: 'Unlock' }).click()
+  await page.locator('.row', { hasText: 'Visa' }).click()
+  await page.getByRole('button', { name: 'Edit' }).click()
+  await ed.getByLabel('Title').fill('Visa, changed while taken over')
+  let release
+  const gate = new Promise((r) => (release = r))
+  await page.route(`${server}/v1/vaults/**`, async (r) => (r.request().method() === 'GET' ? r.continue() : (await gate, r.abort())))
+  const pushing = page.waitForRequest((r) => r.url().includes('/v1/vaults/') && r.method() !== 'GET')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await pushing
   const second = await newPage(ctx)
   await second.goto(APP)
   await second.getByRole('heading', { name: 'Plaintext is open in another tab' }).waitFor()
@@ -177,6 +190,12 @@ try {
   await second.getByRole('heading', { name: 'Unlock Plaintext' }).waitFor()
   await page.getByRole('heading', { name: 'Plaintext is open in another tab' }).waitFor()
   check(true, 'a second tab takes over and the first steps back')
+  release()
+  await page.getByText('the change may not have been kept').waitFor()
+  check(true, 'a change the other tab took over from is said to be maybe not kept, not saved')
+  await page.unroute(`${server}/v1/vaults/**`)
+  // The aborted push, as a browser reports a request that failed.
+  for (let i = errors.length - 1; i >= 0; i--) if (/net::ERR_FAILED|Failed to fetch/.test(errors[i])) errors.splice(i, 1)
   await second.close()
 
   // ---------- Another browser signs in with the kit ----------
@@ -266,6 +285,21 @@ try {
   await d2.getByRole('button', { name: 'Save' }).click()
   await d2.locator('.item h2', { hasText: 'renamed' }).waitFor()
   check(await d2.locator('.item', { hasText: 'changed-elsewhere' }).isVisible(), 'editing after a sync keeps the other device’s change')
+  // Changed on another device while the editor is open: Save asks before writing over that change.
+  check(!d2.dialogs.length, 'a save with nothing changed underneath asks nothing')
+  await d2.getByRole('button', { name: 'Edit' }).click()
+  await cross.clock.fastForward('05:01') // its copy catches up with the rename first, so its own change wins
+  await cross.locator('.item h2', { hasText: 'renamed' }).waitFor()
+  await cross.getByRole('button', { name: 'Edit' }).click()
+  await cross.locator('form.editor').getByLabel('Title').fill('Changed again')
+  await cross.getByRole('button', { name: 'Save' }).click()
+  await cross.locator('.item h2', { hasText: 'Changed again' }).waitFor()
+  await d2.clock.fastForward('05:01')
+  await d2.locator('.row', { hasText: 'Changed again' }).waitFor() // the list behind the editor synced
+  await d2.locator('form.editor').getByLabel('Username').fill('from-the-editor')
+  await d2.getByRole('button', { name: 'Save' }).click()
+  await d2.locator('.item', { hasText: 'from-the-editor' }).waitFor()
+  check(d2.dialogs.some((m) => m.includes('changed on another device')), 'saving an item another device changed under the editor asks first')
   await dev2.close()
 
   // Idle lock: nothing but time passes (10 minutes by default), and the timer locks it.

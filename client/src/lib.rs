@@ -1451,7 +1451,7 @@ impl<T: AsyncTransport> Session<T> {
 
     /// See `signup`.
     pub async fn signup_async(t: T, username: &str, password: &str, invite: Option<&str>, device: &str) -> Result<(SecretKey, Result<Self>)> {
-        // Invite codes are `id.secret`; anything else is the server's setup code.
+        // Invite codes are `id.secret`; anything else is the server's setup code (which has no dot: the server won't start with one).
         let setup = invite.filter(|c| !c.contains('.'));
         let (sk, mut s) = plaintext_core::signup(username, password, invite.filter(|c| c.contains('.')))?;
         s.request.setup = setup.map(String::from);

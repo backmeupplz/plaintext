@@ -27,9 +27,11 @@ function toast(text, action) {
 toastBox.hidden = true
 
 const wordmark = (cls = '') => el('div', { class: `wordmark ${cls}` }, 'plain', el('span', {}, 'text'))
+/** A server as people read it: its host, and its path if it has one (two servers can share a host). */
 const hostOf = (url) => {
   try {
-    return new URL(url).host
+    const u = new URL(url)
+    return u.host + u.pathname.replace(/\/+$/, '')
   } catch {
     return url
   }
@@ -842,7 +844,8 @@ function editLatest(sel) {
 }
 
 function edit(s, it) {
-  ui.editing = { item: structuredClone(it), key: s.key, vault: s.vault, id: s.id, fresh: false, dirty: false }
+  // `was`: the item as the editor opened it, to tell at Save whether another device changed it meanwhile.
+  ui.editing = { item: structuredClone(it), was: JSON.stringify(it), key: s.key, vault: s.vault, id: s.id, fresh: false, dirty: false }
   renderDetail()
 }
 
@@ -888,7 +891,7 @@ function editor(e) {
           (vaultSel = el(
             'select',
             // A save that failed still left the item in its vault here: saving it elsewhere would make a second copy.
-            { disabled: e.kept, onchange: (x) => ([e.key, e.vault] = x.target.value.split('|')) },
+            { disabled: e.kept, onchange: (x) => ([e.key, e.vault] = x.target.value.split(/\|(?=[^|]*$)/)) },
             vs.map((v) => el('option', { value: `${v.key}|${v.id}`, selected: v.key === e.key && v.id === e.vault }, several ? `${v.name} (${v.account})` : v.name || 'Unnamed vault')),
           )),
         ),
@@ -952,12 +955,23 @@ function editor(e) {
     const at = { key: e.key, vault: e.vault, id: e.id } // where this save went, should the picker change meanwhile
     try {
       it.urls = (it.urls ?? []).filter((u) => u.trim())
-      const id = await ask('putItem', { ...at, fresh: e.fresh, item: it })
+      // `was`: the core refuses it if a sync changed the item under the editor.
+      const id = await ask('putItem', { ...at, fresh: e.fresh, item: it, was: e.fresh ? null : e.was })
       ui.selected = { key: at.key, vault: at.vault, id }
       ui.editing = null
       refresh()
     } catch (x) {
+      // A save writes every field, so the other device's change would survive only in the item's history.
+      if (x.name === 'changed') {
+        if (!confirm('This item was changed on another device while you were editing it. Save your version over that change? It stays in the item’s history.')) return
+        e.was = x.was
+        return await save()
+      }
       err.textContent = explain(x)
+      // Off the screen (another tab took over meanwhile): said where it's still seen.
+      if (!form.isConnected) say(explain(x))
+      // A refusal may still have kept the change here: what to compare the next Save with (read by the core in the save's own turn).
+      if (!e.fresh && x.was) e.was = x.was
       if (e.fresh && !e.kept && (await ask('item', at).then(() => true, () => false))) {
         Object.assign(e, at)
         vaultSel.value = `${at.key}|${at.vault}`

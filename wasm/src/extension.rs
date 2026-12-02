@@ -627,6 +627,12 @@ impl Account {
         self.with(|s| session_state(s).to_string())
     }
 
+    /// Just the session token, for the web app's logout: `sessionState` also
+    /// carries the Account Key, which mustn't linger in JS strings.
+    pub fn token(&self) -> Result<String, JsValue> {
+        self.with(|s| s.token.clone())
+    }
+
     #[wasm_bindgen(js_name = localState)]
     pub fn local_state(&self) -> Result<String, JsValue> {
         self.with(|s| local_state(s).to_string())

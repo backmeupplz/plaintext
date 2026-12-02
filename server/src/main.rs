@@ -61,6 +61,12 @@ async fn main() {
         eprintln!("PLAINTEXT_SIGNUP=open needs PLAINTEXT_SETUP_CODE too while the server has no accounts, or whoever signs up first becomes the admin");
         std::process::exit(1);
     }
+    // Clients take a code with a dot for an invite (`id.secret`). Only while it's still needed, so an
+    // upgrade never stops a server that's past it.
+    if empty && cfg.setup_code.as_ref().is_some_and(|c| c.contains('.')) {
+        eprintln!("PLAINTEXT_SETUP_CODE can't contain a dot: apps would take it for an invite code");
+        std::process::exit(1);
+    }
     if empty && cfg.setup_code.is_none() {
         println!("No accounts yet: whoever signs up first becomes this server's admin, so create yours now");
     }
