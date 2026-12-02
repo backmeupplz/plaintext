@@ -636,6 +636,16 @@ fn run(cli: Cli) -> Res<()> {
             state::remember(&cfg, &s, false)?;
             say!("Welcome, {username}.{}", if s.admin { " You're this server's admin." } else { "" });
             say!("Your Secret Key is saved on this computer.\nYour fingerprint: {}", s.me().fingerprint());
+            // Best effort: the account is made either way. Not saved on failure, so a
+            // copy that didn't reach the server never goes out later.
+            let item = plaintext_client::account_login(&cfg.server, &username, &pw, &sk.encode());
+            match s.default_vault().or_else(|_| s.sync().and_then(|()| s.default_vault())).and_then(|v| s.put_item(&v, new_item_id(), item)) {
+                Ok(()) => {
+                    let _ = state::save(&s);
+                    say!("A login for this account, with your Secret Key, is in your Personal vault. Keep the Secret Key outside it too: a copy in the vault can't open the vault.");
+                }
+                Err(e) => note!("\nCouldn't save a login for this account in your Personal vault ({e}). Your account is ready anyway."),
+            }
             // Checked after the account exists, so a mismatch never costs the Secret Key.
             if let Some(e) = invite.as_deref().filter(|c| c.contains('.')).and_then(|c| s.trust_inviter(c).err()) {
                 note!("\nWarning: couldn't confirm who invited you ({e}).");

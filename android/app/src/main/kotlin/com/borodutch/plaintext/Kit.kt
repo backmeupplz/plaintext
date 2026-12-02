@@ -89,6 +89,10 @@ object EmergencyKit {
         doc.close()
     }
 
+    /** The kit as PDF bytes, for the login saved in the vault at signup. */
+    fun pdf(secretKey: String, server: String, username: String): ByteArray =
+        java.io.ByteArrayOutputStream().also { write(it, secretKey, server, username) }.toByteArray()
+
     suspend fun save(context: Context, uri: Uri, secretKey: String, server: String, username: String) = withContext(Dispatchers.IO) {
         context.contentResolver.openOutputStream(uri, "wt")?.use { write(it, secretKey, server, username) } ?: throw UserError("Couldn't save the Emergency Kit there. Try another place.")
     }

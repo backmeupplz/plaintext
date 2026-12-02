@@ -175,6 +175,43 @@ fn first_account_on_a_fresh_server() {
     let _ = (std::fs::remove_dir_all(dir), std::fs::remove_dir_all(bdir));
 }
 
+/// Right after signup the app saves a login for the account in its Personal vault,
+/// with the Emergency Kit attached; a refused save leaves nothing behind.
+#[test]
+fn account_login_after_signup() {
+    let url = server_with(plaintext_server::Config::default());
+    let (alice, dir) = app();
+    let r = alice.signup(url.clone(), "alice".into(), "alice pw".into(), None).unwrap();
+    let a = r.account.id.clone();
+    let set = |base: String| alice.acct(&a).unwrap().session.lock().unwrap().t.base = base;
+    // Pushes refused: an error, and no copy waits to go out with the next sync.
+    set(failing(&url, "PUT "));
+    assert!(alice.save_account_login(a.clone(), "alice pw".into(), r.secret_key.clone(), Some(b"%PDF kit".to_vec())).is_err());
+    set(url.clone());
+    alice.sync(a.clone()).unwrap();
+    assert!(alice.items(None, None, "".into(), false).is_empty());
+
+    assert!(alice.save_account_login(a.clone(), "alice pw".into(), r.secret_key.clone(), Some(b"%PDF kit".to_vec())).unwrap());
+    let rows = alice.items(None, None, "".into(), false);
+    let host = url.trim_start_matches("http://");
+    assert!(rows.len() == 1 && rows[0].title == format!("Plaintext ({host})"), "{:?}", rows.iter().map(|r| &r.title).collect::<Vec<_>>());
+    let personal = alice.vaults().into_iter().find(|v| v.is_default).unwrap().id;
+    assert_eq!(rows[0].vault_id, personal);
+    let it = alice.item(a.clone(), personal.clone(), rows[0].id.clone()).unwrap();
+    assert_eq!((it.kind.as_str(), it.username.as_str(), it.password.as_str()), ("login", "alice", "alice pw"));
+    assert_eq!(it.urls, vec![url.clone()]);
+    // Offered on the server's own host only, not elsewhere on its site.
+    let (vid, iid) = (hex_id(&personal).unwrap(), hex_id(&rows[0].id).unwrap());
+    assert!(alice.acct(&a).unwrap().session.lock().unwrap().vaults[&vid].get(&iid).unwrap().exact_host);
+    let f = &it.sections[0].fields[0];
+    assert_eq!((f.label.as_str(), f.kind.as_str(), f.value.as_str()), ("Secret Key", "concealed", r.secret_key.as_str()));
+    assert_eq!(it.files[0].name, "Plaintext Emergency Kit - alice.pdf");
+    assert_eq!(alice.download_file(a.clone(), personal.clone(), rows[0].id.clone(), it.files[0].id.clone()).unwrap(), b"%PDF kit");
+    // No kit (it didn't render): the login alone.
+    assert!(!alice.save_account_login(a.clone(), "alice pw".into(), r.secret_key, None).unwrap());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 #[test]
 fn app_end_to_end() {
     let url = server();

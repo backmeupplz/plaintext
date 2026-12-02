@@ -86,6 +86,8 @@ private class Flow {
     var invite by mutableStateOf("")
     var secretKey by mutableStateOf("")
     var signup: SignupResult? = null
+    /** Saving the new account's login in its Personal vault: whether the kit got attached, or why it failed. */
+    var accountLogin by mutableStateOf<Result<Boolean>?>(null)
     var login: LoginResult? = null
     fun go(s: Step) = path.add(s)
     fun back() { if (path.isNotEmpty()) path.removeAt(path.lastIndex) }
@@ -288,7 +290,27 @@ private fun CreateStep(flow: Flow) {
         val (server, username, password, invite) = listOf(flow.server, flow.username.lowercase().trim(), flow.password, if (first && !setup) "" else flow.invite.trim()) // a fresh server has no inviters
         scope.launch {
             try {
-                flow.signup = model.addAccount({ it.signup(server, username, password, invite.ifEmpty { null }) }) { Triple(it.account, it.secretKey, it.unlock) }
+                val r = model.addAccount({ it.signup(server, username, password, invite.ifEmpty { null }) }) { Triple(it.account, it.secretKey, it.unlock) }
+                flow.signup = r
+                // Best effort, with the password still at hand: signup has succeeded either way,
+                // and the kit shows meanwhile. In the model's scope, so leaving the step doesn't cut it short.
+                if (r.unlock == null) {
+                    flow.accountLogin = Result.failure(UserError("Not signed in"))
+                } else {
+                    model.scope.launch {
+                        val res = runCatching {
+                            model.call {
+                                val kit = runCatching { EmergencyKit.pdf(r.secretKey, r.account.server, r.account.username) }.getOrNull()
+                                it.saveAccountLogin(r.account.id, password, r.secretKey, kit)
+                            }
+                        }
+                        // Locked mid-save: it may have been pushed, so say nothing rather than "couldn't".
+                        if (res.exceptionOrNull() is PlaintextException.Locked) return@launch
+                        flow.accountLogin = res
+                        // Past the kit step already: its note isn't there to say so (and nothing over the lock screen).
+                        if (res.isFailure && !model.locked && flow.path.lastOrNull() != Step.Kit) model.say("Plaintext couldn't save a login for this account in your Personal vault. You can add it yourself.")
+                    }
+                }
                 flow.password = ""
                 flow.go(Step.Kit)
             } catch (e: Exception) {
@@ -371,6 +393,10 @@ private fun KitStep(flow: Flow) {
         LabeledValue("Server", r.account.server)
         LabeledValue("Username", r.account.username)
         r.warning?.let { Note(it, icon = Icons.Rounded.Warning) }
+        flow.accountLogin?.fold(
+            { attached -> Note("Your password and Secret Key are also in a login in your Personal vault${if (attached) ", with this kit attached" else ", but the kit couldn't be attached to it"}. Keep the kit outside the vault too: a copy inside can't open it.", P.muted) },
+            { Note("Plaintext couldn't save a login for this account in your Personal vault. Save the kit as usual; you can add the login yourself later.", icon = Icons.Rounded.Warning) },
+        )
     }
 }
 
@@ -389,7 +415,7 @@ private fun BiometricsStep(flow: Flow, done: () -> Unit) {
     }
     StepPage(
         if (available) "Unlock with your $name" else "Unlock with your fingerprint or face",
-        if (available) "Open Plaintext with your $name instead of typing your password each time. Your password is never stored; the keys stay in this phone's secure hardware."
+        if (available) "Open Plaintext with your $name instead of typing your password each time. This doesn't store your password; the keys stay in this phone's secure hardware."
         else if (Vault.canPrompt(LocalContext.current)) "Unlocking with a fingerprint or face needs Android 11 or later, so you'll type your password to unlock."
         else "This phone has no fingerprint or face unlock set up, so you'll type your password to unlock. You can turn biometric unlock on later in Settings.",
         onBack = null,

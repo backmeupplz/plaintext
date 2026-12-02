@@ -102,6 +102,29 @@ pub fn now_ms() -> u64 {
     js_sys::Date::now() as u64
 }
 
+/// The login a new account saves for itself in its Personal vault right after
+/// signup, like 1Password's own account item: username, password, the server as
+/// its website (that host only) and the Secret Key in a concealed field (the apps attach the
+/// Emergency Kit PDF too). A copy in the vault can't open the vault, so the kit
+/// still has to be kept outside it.
+pub fn account_login(server: &str, username: &str, password: &str, secret_key: &str) -> Item {
+    use plaintext_core::item::{Field, Section};
+    let field = Field { label: "Secret Key".into(), kind: "concealed".into(), value: secret_key.into(), extra: Default::default() };
+    Item {
+        kind: "login".into(),
+        title: format!("Plaintext ({})", plaintext_core::crypto::server_host(server)),
+        username: username.into(),
+        password: password.into(),
+        urls: vec![server.into()],
+        // Only on the server's own host, never elsewhere on its site (the landing page, a blog).
+        exact_host: true,
+        sections: vec![Section { title: String::new(), fields: vec![field] }],
+        created: now_ms(),
+        updated: now_ms(),
+        ..Default::default()
+    }
+}
+
 /// A login's timestamp: the server takes only one signed later than the
 /// account's last login, so two logins in one millisecond mustn't share it.
 fn login_ms() -> u64 {

@@ -1666,6 +1666,30 @@ impl PlaintextApp {
         Ok(nid.to_string())
     }
 
+    /// Right after `signup`, while the password is still at hand: save a login for
+    /// the new account in its Personal vault (username, password, server, the Secret
+    /// Key in a concealed field), with `kit`, the Emergency Kit PDF, attached. Returns
+    /// whether the kit got attached: a failed upload still saves the login. On an
+    /// error nothing is saved, here or later, except `Locked`: a lock mid-save may
+    /// come after the push, so it may be there. Signup has succeeded either way.
+    pub fn save_account_login(&self, account: String, password: String, secret_key: String, kit: Option<Vec<u8>>) -> Res<bool> {
+        let (password, secret_key, kit) = (Zeroizing::new(password), Zeroizing::new(secret_key), kit.map(Zeroizing::new));
+        let server = self.acct(&account)?.info.read().expect("lock").server.clone();
+        self.with(&account, |s| {
+            // Signup's own sync may have failed: one more try before giving up.
+            let vid = match s.default_vault() {
+                Ok(v) => v,
+                Err(_) => s.sync().and_then(|()| s.default_vault())?,
+            };
+            let mut it = plaintext_client::account_login(&server, s.username(), &password, &secret_key);
+            let name = format!("Plaintext Emergency Kit - {}.pdf", s.username());
+            it.files.extend(kit.and_then(|k| s.upload_file(&vid, &name, &k).ok()));
+            let attached = !it.files.is_empty();
+            put_new(s, &vid, core::new_item_id(), it)?;
+            Ok(attached)
+        })
+    }
+
     pub fn attach_file(&self, account: String, vault: String, id: String, name: String, data: Vec<u8>) -> Res<()> {
         let (vid, iid) = (hex_id(&vault)?, hex_id(&id)?);
         self.with(&account, |s| {

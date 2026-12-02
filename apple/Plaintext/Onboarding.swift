@@ -85,6 +85,11 @@ final class Flow: ObservableObject {
     @Published var hasInvite = false
     @Published var secretKey = ""
     var signup: SignupResult?
+    /// Saving the new account's login in its Personal vault: whether the kit got
+    /// attached, or why it failed.
+    @Published var accountLogin: Result<Bool, Error>?
+    /// The kit rendered for that login, reused by the kit step.
+    var kitPDF: Data?
     var login: LoginResult?
     /// Bumped by each server check and whatever abandons one (Cancel, Back): a
     /// check that comes back after that is ignored.
@@ -415,6 +420,26 @@ struct CreateStep: View {
                 flow.signup = r
                 model.remember(r.account, secretKey: r.secretKey, unlock: r.unlock)
                 if model.addInterrupted(flow, since: gen) { return }
+                // Best effort, with the password still at hand: signup has succeeded
+                // either way, and the kit shows meanwhile.
+                if r.unlock == nil {
+                    flow.accountLogin = .failure(PlaintextError.SignedOut(message: ""))
+                } else {
+                    let kit = EmergencyKit.pdf(secretKey: r.secretKey, server: r.account.server, username: r.account.username)
+                    flow.kitPDF = kit
+                    let flow = flow
+                    Task {
+                        do {
+                            flow.accountLogin = .success(try await model.call { try $0.saveAccountLogin(account: r.account.id, password: password, secretKey: r.secretKey, kit: kit) })
+                        } catch PlaintextError.Locked {
+                            // Locked mid-save: it may have been pushed, so say nothing rather than "couldn't".
+                        } catch {
+                            flow.accountLogin = .failure(error)
+                            // Past the kit step already: its note isn't there to say so (and nothing over the lock screen).
+                            if flow.path.last != .kit && !model.locked { model.banner = "Plaintext couldn't save a login for this account in your Personal vault. You can add it yourself." }
+                        }
+                    }
+                }
                 flow.password = ""
                 flow.path.append(.kit)
             } catch {
@@ -448,6 +473,14 @@ struct KitStep: View {
                 LabeledRow(label: "Server", value: r.account.server)
                 LabeledRow(label: "Username", value: r.account.username)
                 if let w = r.warning { Note(text: w, icon: "exclamationmark.triangle", color: Palette.warn) }
+                switch flow.accountLogin {
+                case .success(let attached):
+                    Note(text: "Your password and Secret Key are also in a login in your Personal vault\(attached ? ", with this kit attached" : ", but the kit couldn't be attached to it"). Keep the kit outside the vault too: a copy inside can't open it.", icon: "info.circle", color: Palette.muted)
+                case .failure:
+                    Note(text: "Plaintext couldn't save a login for this account in your Personal vault. Save the kit as usual; you can add the login yourself later.")
+                case nil:
+                    EmptyView()
+                }
             }
         } actions: {
             if let pdf, let r {
@@ -474,7 +507,7 @@ struct KitStep: View {
         .navigationBarBackButtonHiddenCompat()
         .sheet(isPresented: $largeKey) { LargeType(text: r?.secretKey ?? "") }
         .task {
-            if let r { pdf = EmergencyKit.pdf(secretKey: r.secretKey, server: r.account.server, username: r.account.username) }
+            if let r { pdf = flow.kitPDF ?? EmergencyKit.pdf(secretKey: r.secretKey, server: r.account.server, username: r.account.username) }
         }
     }
 }
@@ -503,7 +536,7 @@ struct BiometricsStep: View {
 
     var body: some View {
         let name = Biometrics.name ?? Biometrics.fallback
-        StepPage(title: "Unlock with \(name)", subtitle: "Open Plaintext with \(name) instead of typing your Plaintext password each time. Your password never leaves your head; the keys stay in this device's keychain.") {
+        StepPage(title: "Unlock with \(name)", subtitle: "Open Plaintext with \(name) instead of typing your Plaintext password each time. This doesn't store your password; the keys stay in this device's keychain.") {
             HStack {
                 Spacer()
                 Image(systemName: Biometrics.icon).font(.system(size: 72, weight: .light)).foregroundStyle(Palette.accent).padding(.vertical, 24)
