@@ -400,18 +400,24 @@ private fun KitStep(flow: Flow) {
     }
 }
 
+/** The [Model.running] key of finishing onboarding. */
+private const val FINISH = "onboarding/finish"
+
 @Composable
 private fun BiometricsStep(flow: Flow, done: () -> Unit) {
     val model = LocalContext.current.model
     val available = Vault.biometricsAvailable(LocalContext.current)
     // Not remembered: read again whenever the step recomposes, so a sensor enrolled meanwhile can be named.
     val name = Vault.biometricName(LocalContext.current)
-    fun finish(on: Boolean) {
+    // Storing the session makes the biometric key the first time, which can take many seconds in StrongBox.
+    val busy = FINISH in model.running
+    fun finish(on: Boolean) = model.act(FINISH) {
         model.vault.biometrics = on
-        flow.signup?.let { model.added(it.account, it.unlock, it.secretKey) }
-        flow.login?.let { model.added(it.account, it.unlock, flow.secretKey) }
+        val open = flow.signup?.let { model.added(it.account, it.unlock, it.secretKey) }
+            ?: flow.login?.let { model.added(it.account, it.unlock, flow.secretKey) } ?: true
         flow.secretKey = ""
-        done()
+        // Not after a lock meanwhile: it closed this screen, and whatever is open now isn't this one's to close.
+        if (open) done()
     }
     StepPage(
         if (available) "Unlock with your $name" else "Unlock with your fingerprint or face",
@@ -420,8 +426,10 @@ private fun BiometricsStep(flow: Flow, done: () -> Unit) {
         else "This phone has no fingerprint or face unlock set up, so you'll type your password to unlock. You can turn biometric unlock on later in Settings.",
         onBack = null,
         actions = {
-            if (available) PrimaryButton("Turn on biometric unlock", { finish(true) })
-            SecondaryButton(if (available) "Not now" else "Continue", { finish(false) })
+            // The spinner only for turning it on: "Not now" just waits briefly, with both buttons off.
+            val turningOn = busy && model.vault.biometrics
+            if (available) PrimaryButton("Turn on biometric unlock", { finish(true) }, enabled = !busy || turningOn, busy = turningOn)
+            SecondaryButton(if (available) "Not now" else "Continue", { finish(false) }, enabled = !busy)
         },
     ) {
         Row(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalArrangement = Arrangement.Center) {

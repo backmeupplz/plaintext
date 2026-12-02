@@ -162,6 +162,12 @@ class Model(val context: Context) {
     private var lastTouch = System.currentTimeMillis()
     private var idleJob: Job? = null
 
+    /**
+     * The biometric key's work, one call at a time and off the main thread: making the key can take many seconds in
+     * StrongBox, and two saves at once could each make one.
+     */
+    private val keystore = Dispatchers.IO.limitedParallelism(1)
+
     /** Run a blocking Rust call off the main thread. */
     suspend fun <T> call(work: (PlaintextApp) -> T): T = withContext(Dispatchers.IO) { work(core) }
 
@@ -239,7 +245,7 @@ class Model(val context: Context) {
     }
 
     /** Right after signup or sign-in, before the Emergency Kit is on screen: keep the account and its Secret Key (the app may be killed there). */
-    fun remember(info: AccountInfo, secretKey: String, unlock: UnlockData?) {
+    suspend fun remember(info: AccountInfo, secretKey: String, unlock: UnlockData?) {
         val k = KnownAccount(info.id, info.server, info.username)
         if (known.isEmpty()) onboarding = true
         pending = info.id to unlock
@@ -247,7 +253,8 @@ class Model(val context: Context) {
         known.filter { it.id != k.id && it.name == k.name }.forEach { vault.forget(it.id) }
         storeKnown(known.filter { it.id != k.id && it.name != k.name } + k)
         // Signup must still reach the Kit, which shows the key: the account exists on the server now.
-        runCatching { vault.saveSecretKey(info.id, secretKey) }.onFailure {
+        // Off the main thread: the first one makes this phone's key, in StrongBox when it has one.
+        runCatching { withContext(Dispatchers.IO) { vault.saveSecretKey(info.id, secretKey) } }.onFailure {
             warn("This phone couldn't store the Secret Key of ${k.name}. Keep its Emergency Kit: you'll need it to sign in here again.")
         }
         // Only recorded now (ending the old ones waits for saveSession): if the app is killed on the Kit step,
@@ -284,18 +291,28 @@ class Model(val context: Context) {
 
     /**
      * Onboarding is done: store what unlocks the account and open it. Without [unlock] (signup made the account, but
-     * signing in right after failed) it stays locked and opens with its password, like any locked account.
+     * signing in right after failed) it stays locked and opens with its password, like any locked account. False when
+     * a lock while storing it already closed the screen that added it.
      */
-    fun added(info: AccountInfo, unlock: UnlockData?, secretKey: String) {
+    suspend fun added(info: AccountInfo, unlock: UnlockData?, secretKey: String): Boolean {
+        val e = epoch
         remember(info, secretKey, unlock)
+        // abandonSetup (a lock, or the screen going away) ran while the Secret Key was stored and already stores the
+        // session: storing it again would seal the account key that store wipes, so it could never open.
+        val mine = pending != null
         // Locked since the owner's check (or since unlocking): keep the account, but it doesn't open the app.
-        if (!mayAdd()) return abandonSetup()
-        ownerChecked = false
+        if (!mayAdd()) { abandonSetup(); return false }
         pending = null
+        if (unlock != null && mine) {
+            opening++ // a lock while the session is stored must still go through
+            try { saveSession(info.id, unlock).join() } finally { opening-- }
+        }
+        // Locked meanwhile: the account is kept, closed, and opens from the lock screen.
+        if (epoch != e) { onboarding = false; return false }
+        ownerChecked = false
         onboarding = false
-        if (unlock == null) return
-        saveSession(info.id, unlock)
-        unlocked()
+        if (unlock != null) unlocked()
+        return true
     }
 
     /** An added account's onboarding ended early (a lock, say, on the kit step): keep its session as onboarding would have. */
@@ -309,11 +326,22 @@ class Model(val context: Context) {
     /** Nothing on this device can resume a session without the password. */
     private val sessionsStored get() = vault.biometrics && Vault.biometricsAvailable(context)
 
-    private fun saveSession(id: String, u: UnlockData) {
+    /** Store [u] for biometric unlock (or forget the stored one, with it off), in the background; join to wait for it. */
+    private fun saveSession(id: String, u: UnlockData): Job {
         // First: a Keystore error storing it mustn't leave the new session unrecorded.
         endReplaced(id, sessionId(u.token))
+        return scope.launch { storeSession(id, u) }
+    }
+
+    private suspend fun storeSession(id: String, u: UnlockData) {
         try {
-            if (sessionsStored) vault.saveSession(id, u) else vault.forgetSession(id)
+            // The setting as it is now, not when this was queued: turning it off meanwhile wins.
+            withContext(keystore) {
+                // Nor for an account signed out meanwhile.
+                if (!sessionsStored || vault.known.none { it.id == id }) return@withContext vault.forgetSession(id)
+                vault.saveSession(id, u)
+                Log.i("Plaintext", "Stored a session for biometric unlock")
+            }
         } catch (e: Exception) {
             // A Keystore failure mustn't crash signup or block a password unlock: say so, and the password still works.
             Log.w("Plaintext", "Couldn't store the session for biometric unlock", e)
@@ -348,14 +376,11 @@ class Model(val context: Context) {
         return old
     }
 
-    /** Re-store every open account's session after the biometrics setting changes. */
-    fun biometricsChanged(on: Boolean) {
+    /** Re-store every open account's session after the biometrics setting changes; Settings shows it as [BIOMETRICS] work. */
+    fun biometricsChanged(on: Boolean) = act(BIOMETRICS) {
         vault.biometrics = on
-        if (!on) return vault.forgetAllSessions()
-        val ids = accounts.map { it.id }
-        scope.launch {
-            for (id in ids) runCatching { call { it.unlockData(id) } }.onSuccess { saveSession(id, it) }
-        }
+        if (!on) return@act withContext(keystore) { vault.forgetAllSessions() }
+        for (id in accounts.map { it.id }) runCatching { call { it.unlockData(id) } }.onSuccess { saveSession(id, it).join() }
     }
 
     /** After a successful biometric prompt: open every account with a stored session. */
@@ -369,18 +394,25 @@ class Model(val context: Context) {
                 // Each account's newest recorded session, as of the tokens read below: see the resume.
                 val newest = known.associate { it.id to vault.sessionIds(it.id).lastOrNull() }
                 val sessions = try {
-                    withContext(Dispatchers.IO) { vault.sessions() }
+                    withContext(keystore) { vault.sessions() }
                 } catch (x: Exception) {
                     Log.w("Plaintext", "Couldn't open the stored sessions", x)
                     if (x is KeyPermanentlyInvalidatedException || x is UnrecoverableKeyException) {
                         // A new fingerprint or face was enrolled (or the key is gone): the password is needed once.
-                        vault.forgetAllSessions()
+                        withContext(keystore) { vault.forgetAllSessions() }
                         say("Your fingerprints or face changed, so enter your password once to turn biometric unlock back on.")
-                    } else if (x is BioKeyException && vault.bioKeyFailed()) {
+                    } else if (x is BioKeyException && withContext(keystore) { vault.bioKeyFailed() }) {
                         say("Unlocking with your ${Vault.biometricName(context)} had to be set up again. Enter your password once to turn it back on.")
                     } else {
                         say("Couldn't open your vaults with your ${Vault.biometricName(context)}. Try again, or use your password.")
                     }
+                    unlocking = false
+                    return@launch
+                }
+                // Stored sessions, but none opened: their key is gone, so they never will.
+                if (sessions.isEmpty()) {
+                    withContext(keystore) { vault.forgetAllSessions() }
+                    say("Unlocking with your ${Vault.biometricName(context)} had to be set up again. Enter your password once to turn it back on.")
                     unlocking = false
                     return@launch
                 }
@@ -420,7 +452,7 @@ class Model(val context: Context) {
 
     /** Unlock one account with its password; the Secret Key is kept on this device. */
     suspend fun unlock(k: KnownAccount, password: String) {
-        val sk = vault.secretKey(k.id) ?: throw UserError("This device lost its copy of the Secret Key. Sign in again with your Emergency Kit.")
+        val sk = withContext(Dispatchers.IO) { vault.secretKey(k.id) } ?: throw UserError("This device lost its copy of the Secret Key. Sign in again with your Emergency Kit.")
         val e = epoch
         opening++
         val r = try {
@@ -541,6 +573,8 @@ class Model(val context: Context) {
         // Forgotten here first: the server may take a while, and the app may be killed meanwhile.
         vault.forget(id)
         storeKnown(known.filter { it.id != id })
+        // Again after a store still running (making the key can take seconds), which would put the session back.
+        launch { withContext(keystore) { vault.forgetSession(id) } }
         // The last one: the app is locked from here, as on first run, while the call below still uses the open
         // account. Not with lock(), which would close it, and later would cut short a sign-in started meanwhile.
         // Work started before (a leave, a discard, a sign-in) is cut short as by a lock, so nothing it shows lands here.
@@ -861,6 +895,9 @@ class Model(val context: Context) {
     }
 
     companion object {
+        /** The [running] key of a biometrics setting change. */
+        const val BIOMETRICS = "biometrics"
+
         fun deviceName(c: Context): String =
             Settings.Global.getString(c.contentResolver, Settings.Global.DEVICE_NAME)?.takeIf { it.isNotBlank() } ?: Build.MODEL
     }

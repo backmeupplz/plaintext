@@ -176,7 +176,8 @@ fun SecurityScreen() {
                 ChoiceRow("Auto-lock", autoLock, listOf(0 to "Immediately", 1 to "After 1 minute", 5 to "After 5 minutes", 10 to "After 10 minutes", 60 to "After 1 hour", 480 to "After 8 hours")) {
                     autoLock = it; model.vault.autoLockMinutes = it
                 }
-                SwitchRow("Unlock with ${Vault.biometricName(context)}", bio, enabled = Vault.biometricsAvailable(context)) { on -> bio = on; model.biometricsChanged(on) }
+                // Off while a change is stored: turning it on makes the biometric key, which can take seconds.
+                SwitchRow("Unlock with ${Vault.biometricName(context)}", bio, enabled = Vault.biometricsAvailable(context) && Model.BIOMETRICS !in model.running) { on -> bio = on; model.biometricsChanged(on) }
                 ChoiceRow("Clear copied secrets", clip, listOf(30 to "After 30 seconds", 90 to "After 90 seconds", 300 to "After 5 minutes")) {
                     clip = it; model.vault.clipboardSeconds = it
                 }

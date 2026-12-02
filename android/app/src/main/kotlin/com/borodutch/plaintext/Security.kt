@@ -110,7 +110,7 @@ class Vault(private val context: Context) {
     fun hasSession(account: String) = prefs.contains("session.$account")
     fun anySession() = known.any { hasSession(it.id) }
 
-    /** Seal a session to the biometric key's public half: no prompt. */
+    /** Seal a session to the biometric key's public half: no prompt, but making the key can take seconds, so not on the main thread. */
     fun saveSession(account: String, u: UnlockData) {
         val body = JSONObject()
             .put("token", u.token)
@@ -134,8 +134,9 @@ class Vault(private val context: Context) {
 
     /** One stored session, under the same rules as [sessions]. */
     fun session(account: String): UnlockData? {
-        val key = ks.getKey(BIO, null) as? java.security.PrivateKey ?: return null
         val raw = prefs.getString("session.$account", null) ?: return null
+        val key = ks.getKey(BIO, null) as? java.security.PrivateKey
+            ?: return null.also { Log.w("Plaintext", "A stored session's biometric key is gone") }
         val (wrapped, sealed) = raw.split(".", limit = 2).let { unb64(it[0]) to it[1] }
         val dataKey = try {
             Cipher.getInstance(RSA).apply { init(Cipher.DECRYPT_MODE, key, OAEP) }.doFinal(wrapped)
@@ -235,15 +236,17 @@ class Vault(private val context: Context) {
      * [probe]. A real problem still surfaces from the TEE attempt.
      */
     private fun <T> strongBoxOrNot(alias: String, allowed: Boolean = true, probe: (T) -> Unit = {}, make: (Boolean) -> T): T {
+        val start = System.currentTimeMillis()
         if (allowed && context.packageManager.hasSystemFeature(PackageManager.FEATURE_STRONGBOX_KEYSTORE)) {
             try {
-                return make(true).also(probe)
+                return make(true).also(probe).also { Log.i("Plaintext", "Made $alias in StrongBox in ${System.currentTimeMillis() - start} ms") }
             } catch (e: Exception) {
-                Log.w("Plaintext", "StrongBox refused $alias, using the TEE: ${e.javaClass.simpleName}")
+                Log.w("Plaintext", "StrongBox refused $alias after ${System.currentTimeMillis() - start} ms, using the TEE: ${e.javaClass.simpleName}")
                 runCatching { ks.deleteEntry(alias) }
             }
         }
-        return make(false)
+        val tee = System.currentTimeMillis()
+        return make(false).also { Log.i("Plaintext", "Made $alias in the TEE in ${System.currentTimeMillis() - tee} ms") }
     }
 
     /**
