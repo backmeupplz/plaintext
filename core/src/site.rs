@@ -90,10 +90,22 @@ fn parts(url: &str) -> Option<(String, String, Option<u16>)> {
     Some((scheme, host, port))
 }
 
+/// The package of `androidapp://<package>`, as written: package names are
+/// case-sensitive, so not through the lowercased host.
+fn app(url: &str) -> Option<&str> {
+    let (scheme, rest) = url.trim().split_once("://")?;
+    scheme.eq_ignore_ascii_case("androidapp").then(|| rest.split(['/', '?', '#']).next().unwrap_or_default())
+}
+
 /// Whether a login saved for `saved` may be offered on `page`. Only http(s)
 /// pages qualify, and a login saved for https is never offered to a plain http
-/// page, where anyone on the network could read what gets filled.
+/// page, where anyone on the network could read what gets filled. An Android
+/// app (`androidapp://com.example.app`, which the system names) matches only a
+/// login saved for that same app.
 pub fn matches(saved: &str, page: &str, exact_host: bool) -> bool {
+    if let Some(p_app) = app(page) {
+        return app(saved).is_some_and(|s| !s.is_empty() && s == p_app);
+    }
     let (Some((s_scheme, s_host, s_port)), Some((p_scheme, p_host, p_port))) = (parts(saved), parts(page)) else { return false };
     let web = |s: &str| matches!(s, "http" | "https");
     if !web(&p_scheme) || !web(&s_scheme) || (p_scheme == "http" && s_scheme != "http") {
@@ -155,6 +167,14 @@ mod tests {
         // App links and other schemes never fill web pages.
         assert!(!matches("androidapp://com.google.android.gm", "https://android.gm", false));
         assert!(!matches("ftp://example.com", "https://example.com", false));
+        // An app gets only its own logins, never a site's or another app's.
+        assert!(matches("androidapp://com.google.android.gm", "androidapp://com.google.android.gm", false));
+        assert!(!matches("androidapp://com.google.android.gm", "androidapp://com.google.android", false));
+        assert!(!matches("https://gm.com", "androidapp://gm.com", false));
+        assert!(!matches("gm.com", "androidapp://gm.com", false));
+        assert!(!matches("androidapp://com.Example.app", "androidapp://com.example.app", false));
+        assert!(matches("androidapp://com.Example.app/", "androidapp://com.Example.app", false));
+        assert!(!matches("androidapp://", "androidapp://", false));
         assert_eq!(host("https://www.example.com/login").as_deref(), Some("example.com"));
     }
 }

@@ -53,6 +53,7 @@ import uniffi.plaintext_ffi.UnsentChanges
 @Composable
 fun Root() {
     val model = LocalContext.current.model
+    LaunchedEffect(model.locked, model.autofillSave, model.version) { model.openAutofillSave() }
     Box(Modifier.fillMaxSize().background(P.bg)) {
         when {
             model.known.isEmpty() || model.onboarding -> Onboarding()
@@ -124,7 +125,7 @@ private fun Main() {
 
 /** Errors, at the top until dismissed. */
 @Composable
-private fun Banner() {
+fun Banner() {
     val model = LocalContext.current.model
     val text = model.banner
     AnimatedVisibility(text != null, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.statusBarsPadding().padding(12.dp)) {
@@ -209,7 +210,7 @@ private fun unsentSummary(c: UnsentChanges): String {
 
 /** Short confirmations ("Password copied"), with Undo where it applies. */
 @Composable
-private fun ToastBar() {
+fun ToastBar() {
     val model = LocalContext.current.model
     val t = model.toast
     LaunchedEffect(t?.id) {

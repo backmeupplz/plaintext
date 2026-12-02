@@ -34,6 +34,6 @@ class MainActivity : FragmentActivity() {
 
     override fun onStop() {
         super.onStop()
-        if (!isChangingConfigurations) model.backgrounded()
+        model.backgrounded(isChangingConfigurations)
     }
 }

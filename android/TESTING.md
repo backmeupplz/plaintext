@@ -36,7 +36,9 @@ The emulator reaches it at `http://10.0.2.2:7982`, and the CLI on the Mac at `ht
 - **Leaving a vault:** Leave vault at the bottom of a vault's screen (not on the default vault). When a sync names a vault that counts against your storage (someone made you an owner and left, with `PLAINTEXT_QUOTA_MB` set on the server), the banner and Settings → Vaults and sharing offer Leave…. The confirmation warns as the CLI does.
 - **Inbox, Agents, Watchtower, Import** (1PUX, Bitwarden JSON, CSV, and Import from another app, which needs a password manager on the phone that offers Credential Exchange export), plus several accounts on one or more servers.
 
-AutoFill and passkeys aren't in this version.
+- **Autofill:** Settings → Autofill picks Plaintext as the phone's Autofill service. Firefox and its forks fill natively. Chrome, Vanadium and other Chromium browsers fill only once Settings → Autofill services → Autofill using another service is on (Chrome 131 and later), and Chrome autofills only https pages. Browsers that reach Autofill only through compatibility mode (older Chromium forks without that setting) get nothing, since Plaintext doesn't declare it. Locked, a login field offers only *Unlock Plaintext*; unlocked, it lists the logins saved for the site or app and *Search Plaintext*. Submitting a new login offers to save it, which opens the editor; a new password for a saved login opens that login. Picking a login saved for another site asks first and can remember the app for it.
+
+Passkeys aren't in this version.
 
 ## Emulator tips
 

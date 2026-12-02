@@ -1,0 +1,355 @@
+package com.borodutch.plaintext
+
+import android.app.PendingIntent
+import android.app.assist.AssistStructure
+import android.content.Context
+import android.content.Intent
+import android.content.IntentSender
+import android.net.Uri
+import android.os.Bundle
+import android.os.CancellationSignal
+import android.service.autofill.AutofillService
+import android.service.autofill.Dataset
+import android.service.autofill.FillCallback
+import android.service.autofill.FillRequest
+import android.service.autofill.FillResponse
+import android.service.autofill.SaveCallback
+import android.service.autofill.SaveInfo
+import android.service.autofill.SaveRequest
+import android.text.InputType
+import android.view.View
+import android.view.WindowManager
+import android.view.autofill.AutofillId
+import android.view.autofill.AutofillManager
+import android.view.autofill.AutofillValue
+import android.widget.RemoteViews
+import android.widget.Toast
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.fragment.app.FragmentActivity
+import uniffi.plaintext_ffi.ItemSummary
+
+/**
+ * The fields of a screen Autofill asked about, and what they belong to: a web page (only when a
+ * known browser says so) or the app itself, named `androidapp://<package>` as saved logins name apps.
+ */
+class Form(
+    val target: String, val label: String, val username: AutofillId?, val password: AutofillId?, val usernameValue: String?, val passwordValue: String?,
+    /** A sign-up or change-password form's new password: saved, never filled. */
+    val newPassword: AutofillId?, val newPasswordValue: String?,
+    /** Whether [target] is what the site really is, so it may be saved: not when a browser left out the scheme. */
+    val exact: Boolean,
+) {
+    /** The fields a saved login fills. */
+    val ids get() = listOfNotNull(username, password).toTypedArray()
+
+    /** [label] as shown when asking which login to fill: an app also by its package, since any app can call itself "Google". */
+    val shown get() = target.removePrefix("androidapp://").let { pkg -> if (pkg == target || pkg == label) label else "$label ($pkg)" }
+
+    companion object {
+        /**
+         * Browsers whose web domain we believe. Any other app could claim any domain in its views, so
+         * a domain from it means nothing: it gets the logins saved for the app itself. Only maintained
+         * browsers: a discontinued one's package (or a generic Chromium build's) could be published by anyone.
+         * ponytail: trusted by package name alone; pinning each browser's signing certificate
+         * (PackageManager.hasSigningCertificate) is the upgrade, for a sideloaded app that takes a listed name.
+         */
+        val BROWSERS = setOf(
+            "com.android.chrome", "com.chrome.beta", "com.chrome.dev", "com.chrome.canary", "app.vanadium.browser",
+            "com.brave.browser", "com.microsoft.emmx", "com.sec.android.app.sbrowser",
+            "com.duckduckgo.mobile.android", "com.opera.browser", "com.vivaldi.browser",
+            "org.mozilla.firefox", "org.mozilla.firefox_beta", "org.mozilla.fenix", "org.mozilla.focus", "org.mozilla.klar",
+            "org.torproject.torbrowser", "org.ironfoxoss.ironfox", "io.github.forkmaintainers.iceraven",
+        )
+
+        /** The page or app to match logins against. A browser without a scheme counts as http, so https logins stay out. */
+        fun target(pkg: String, domain: String?, scheme: String?): String =
+            if (domain != null && pkg in BROWSERS) "${scheme ?: "http"}://$domain" else "androidapp://$pkg"
+
+        fun parse(context: Context, s: AssistStructure): Form? {
+            val pkg = s.activityComponent.packageName
+            if (pkg == context.packageName) return null
+            // Each field with the page (or frame) it sits in: the nearest web domain above it.
+            class F(val node: AssistStructure.ViewNode, val domain: String?, val scheme: String?)
+            var user: F? = null
+            var pass: F? = null
+            var newPass: F? = null
+            var lastText: F? = null
+            fun walk(n: AssistStructure.ViewNode, domain: String?, scheme: String?) {
+                val (d, sch) = if (!n.webDomain.isNullOrEmpty()) n.webDomain to n.webScheme else domain to scheme
+                val f = F(n, d, sch)
+                if (n.autofillId != null && n.autofillType == View.AUTOFILL_TYPE_TEXT && n.visibility == View.VISIBLE) when (kind(n)) {
+                    Kind.Password -> if (pass == null) { pass = f; if (user == null) user = lastText }
+                    Kind.NewPassword -> if (newPass == null) { newPass = f; if (user == null) user = lastText }
+                    Kind.Username -> if (user == null || user == lastText) user = f
+                    Kind.Text -> if (pass == null && newPass == null) lastText = f
+                    null -> {}
+                }
+                for (i in 0 until n.childCount) walk(n.getChildAt(i), d, sch)
+            }
+            for (i in 0 until s.windowNodeCount) walk(s.getWindowNodeAt(i).rootViewNode, null, null)
+            val main = pass ?: newPass ?: user ?: return null
+            // Fields in another frame than the password: no telling which site they belong to.
+            if (user?.domain != main.domain) user = null
+            if (newPass?.domain != main.domain) newPass = null
+            val target = target(pkg, main.domain, main.scheme)
+            val app = target.startsWith("androidapp://")
+            val label = if (app) appLabel(context, pkg) else main.domain!!.removePrefix("www.")
+            fun text(f: F?) = f?.node?.autofillValue?.takeIf { it.isText }?.textValue?.toString()?.takeIf { it.isNotEmpty() }
+            return Form(
+                target, label, user?.node?.autofillId, pass?.node?.autofillId, text(user), text(pass),
+                newPass?.node?.autofillId, text(newPass), app || main.scheme != null,
+            )
+        }
+
+        private enum class Kind { Username, Password, NewPassword, Text }
+
+        private val USERISH = Regex("user|mail|login|account|e-mail|phone", RegexOption.IGNORE_CASE)
+        private val NEWISH = Regex("new|confirm|repeat|retype", RegexOption.IGNORE_CASE)
+
+        private fun kind(n: AssistStructure.ViewNode): Kind? {
+            val hints = n.autofillHints.orEmpty().map { it.lowercase() }
+            val a = n.htmlInfo?.attributes.orEmpty().associate { it.first.lowercase() to it.second.orEmpty() }
+            // A new password (autocomplete="new-password", the newPassword hint, or a field named so) is never filled with a saved one.
+            val new = hints.any { "new" in it && "password" in it } || "new-password" in a["autocomplete"].orEmpty().lowercase() ||
+                NEWISH.containsMatchIn(if (n.htmlInfo != null) "${a["name"]} ${a["id"]}" else "${n.idEntry} ${n.hint}")
+            val password = if (new) Kind.NewPassword else Kind.Password
+            if (hints.any { "password" in it }) return password
+            if (hints.any { it == "username" || "email" in it }) return Kind.Username
+            n.htmlInfo?.let { h ->
+                if (h.tag != "input") return null
+                return when (a["type"]?.lowercase()) {
+                    "password" -> password
+                    "email" -> Kind.Username
+                    "text", "tel", null, "" -> if (Regex("username|email").containsMatchIn(a["autocomplete"].orEmpty()) || USERISH.containsMatchIn("${a["name"]} ${a["id"]}")) Kind.Username else Kind.Text
+                    else -> null
+                }
+            }
+            val t = n.inputType
+            if (t and InputType.TYPE_MASK_CLASS != InputType.TYPE_CLASS_TEXT) return null
+            return when (t and InputType.TYPE_MASK_VARIATION) {
+                InputType.TYPE_TEXT_VARIATION_PASSWORD, InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD, InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD -> password
+                InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS, InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS -> Kind.Username
+                else -> if (USERISH.containsMatchIn("${n.idEntry} ${n.hint}")) Kind.Username else Kind.Text
+            }
+        }
+
+        private fun appLabel(context: Context, pkg: String) = runCatching {
+            context.packageManager.run { getApplicationLabel(getApplicationInfo(pkg, 0)).toString() }
+        }.getOrDefault(pkg)
+    }
+}
+
+private fun row(context: Context, text: String) = RemoteViews(context.packageName, android.R.layout.simple_list_item_1).apply { setTextViewText(android.R.id.text1, text) }
+
+/** A dataset that fills [username] and [password] into the form. */
+@Suppress("DEPRECATION") // The Presentations/Field builders need API 33; these work on 29+.
+fun dataset(context: Context, f: Form, title: String, username: String, password: String): Dataset {
+    val shown = row(context, listOf(title, username).filter { it.isNotEmpty() }.joinToString(" · "))
+    return Dataset.Builder(shown).apply {
+        f.username?.let { setValue(it, AutofillValue.forText(username)) }
+        f.password?.let { setValue(it, AutofillValue.forText(password)) }
+    }.build()
+}
+
+/**
+ * Plaintext as the system's Autofill service. While locked it offers only "Unlock Plaintext", which
+ * opens [AutofillActivity]; nothing secret leaves the app before that. Unlocked, it offers the logins
+ * saved for this site or app, plus a search of every login.
+ * ponytail: apps match by package name only, as Bitwarden does; checking the signing certificate (Digital Asset Links) is the upgrade if a look-alike sideloaded app matters. Browsers likewise, see [Form.BROWSERS].
+ */
+class PlaintextAutofill : AutofillService() {
+    /**
+     * Mutable: the system adds the screen's structure to it. One per request, so an earlier form's still works.
+     * The target is pinned in the data, which the app that launches it can't replace (no FILL_IN_DATA), so a
+     * structure it makes up can't open the picker for another site: see [AutofillActivity].
+     */
+    private fun picker(request: Int, f: Form): IntentSender = PendingIntent.getActivity(
+        this, request, Intent(this, AutofillActivity::class.java).setData(Uri.parse(f.target)),
+        PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_MUTABLE,
+    ).intentSender
+
+    @Suppress("DEPRECATION")
+    override fun onFillRequest(request: FillRequest, cancellationSignal: CancellationSignal, callback: FillCallback) {
+        val f = request.fillContexts.lastOrNull()?.structure?.let { Form.parse(this, it) } ?: return callback.onSuccess(null)
+        model.lockIfIdle()
+        val locked = model.locked || model.outOfSight
+        val r = FillResponse.Builder()
+        // Nothing to fill on a form with only a new password: it may still be saved.
+        val fills = f.ids.isNotEmpty()
+        if (fills && !locked) {
+            val core = model.core
+            core.loginsFor(f.target).filter { it.hasPassword }.take(5).forEach { s ->
+                runCatching { core.fillLogin(s.accountId, s.vaultId, s.id, f.target) }.onSuccess { r.addDataset(dataset(this, f, s.title, it.username, it.password)) }
+            }
+        }
+        // Both open the picker, which hands back one dataset (a dataset's authentication, not the response's: that one wants a whole response back).
+        val open = if (locked) "Unlock Plaintext" else "Search Plaintext"
+        if (fills) r.addDataset(Dataset.Builder(row(this, open)).apply { f.ids.forEach { setValue(it, null) } }.setAuthentication(picker(request.id, f)).build())
+        // The current password when there is one (a sign-in, or a change-password form whose new one is saved), else the new one (sign-up).
+        val save = (f.password ?: f.newPassword)?.takeIf { f.exact }
+        save?.let { pw ->
+            val type = SaveInfo.SAVE_DATA_TYPE_PASSWORD or (if (f.username != null) SaveInfo.SAVE_DATA_TYPE_USERNAME else 0)
+            val optional = listOfNotNull(f.username, f.newPassword.takeIf { it != pw }).toTypedArray()
+            r.setSaveInfo(SaveInfo.Builder(type, arrayOf(pw)).apply { if (optional.isNotEmpty()) setOptionalIds(optional) }.setFlags(SaveInfo.FLAG_SAVE_ON_ALL_VIEWS_INVISIBLE).build())
+        }
+        callback.onSuccess(if (fills || save != null) r.build() else null)
+    }
+
+    /** The person tapped Save in the system's prompt: the login opens in Plaintext's editor (after an unlock if locked). */
+    override fun onSaveRequest(request: SaveRequest, callback: SaveCallback) {
+        val f = request.fillContexts.lastOrNull()?.structure?.let { Form.parse(this, it) } ?: return callback.onFailure("Plaintext didn't find a password to save.")
+        // A changed or new password is the one to keep; the current one tells which login it was.
+        val password = f.newPasswordValue ?: f.passwordValue ?: return callback.onFailure("Plaintext didn't find a password to save.")
+        // Before the save is kept: a lock afterwards would drop it.
+        model.lockIfIdle()
+        model.autofillSave = AutofillSave(f.target, f.label, f.usernameValue.orEmpty(), password, f.passwordValue.takeIf { f.newPasswordValue != null })
+        val app = PendingIntent.getActivity(this, 1, Intent(this, MainActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        callback.onSuccess(app.intentSender)
+    }
+}
+
+/** A login the system's Autofill asked Plaintext to save. */
+data class AutofillSave(val target: String, val title: String, val username: String, val password: String, val old: String? = null)
+
+/** Unlocks if needed, then lets the person pick a login to fill. */
+class AutofillActivity : FragmentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (!BuildConfig.DEBUG) window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
+        enableEdgeToEdge()
+        @Suppress("DEPRECATION")
+        // The structure comes from the app that launched this (a made-up one mustn't crash it); only the target the service pinned in the data counts.
+        val form = runCatching { intent.getParcelableExtra<AssistStructure>(AutofillManager.EXTRA_ASSIST_STRUCTURE)?.let { Form.parse(this, it) } }.getOrNull()
+        if (form == null || form.ids.isEmpty() || intent.data?.toString() != form.target) return finish()
+        // Not while an unlock or sign-in waits on its security key in the browser: this screen's lock would cancel it.
+        if (model.external && model.keyPage != null) {
+            Toast.makeText(this, "Finish signing in to Plaintext first.", Toast.LENGTH_LONG).show()
+            return finish()
+        }
+        // Asked while out of sight (see [Model.outOfSight]): it locks now, so the person unlocks first.
+        if (model.outOfSight) model.lock()
+        setContent {
+            PlaintextTheme {
+                val model = LocalContext.current.model
+                Box(Modifier.fillMaxSize().background(P.bg)) {
+                    when {
+                        model.known.isEmpty() -> Screen("Plaintext", onBack = ::finish, close = true) { m ->
+                            Text("Open Plaintext and sign in first.", color = P.fg, modifier = m.padding(16.dp))
+                        }
+                        model.locked -> UnlockScreen()
+                        else -> Picker(form) { title, username, password ->
+                            setResult(RESULT_OK, Intent().putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT, dataset(this@AutofillActivity, form, title, username, password)))
+                            finish()
+                        }
+                    }
+                    Banner()
+                    ToastBar()
+                }
+            }
+        }
+    }
+
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        model.touch()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        model.foregrounded()
+    }
+
+    // Back from a permission dialog (the camera's, for the Emergency Kit), which never stops the activity.
+    override fun onResume() {
+        super.onResume()
+        model.external = false
+    }
+
+    override fun onStop() {
+        super.onStop()
+        model.backgrounded(isChangingConfigurations)
+    }
+}
+
+@Composable
+private fun Picker(form: Form, fill: (title: String, username: String, password: String) -> Unit) {
+    val context = LocalContext.current
+    val model = context.model
+    val activity = context as FragmentActivity
+    var query by rememberSaveable { mutableStateOf("") }
+    var other by remember { mutableStateOf<ItemSummary?>(null) }
+    val saved = remember(model.version) { model.core.loginsFor(form.target).filter { it.hasPassword } }
+    val found = remember(model.version, query) {
+        if (query.isBlank()) emptyList() else model.core.items(null, null, query, false).filter { it.hasPassword && saved.none { s -> s.ref == it.ref } }
+    }
+
+    fun pickSaved(s: ItemSummary) = runCatching { model.core.fillLogin(s.accountId, s.vaultId, s.id, form.target) }
+        .onSuccess { fill(s.title, it.username, it.password) }.onFailure { model.show(it) }
+
+    /** A login not saved for this site or app: fill it once, or also add the site or app to it. */
+    fun pickOther(s: ItemSummary, remember: Boolean) = model.act("autofill/${s.ref.key}") {
+        val d = model.call { it.item(s.accountId, s.vaultId, s.id) }
+        if (remember) {
+            d.urls = d.urls + form.target
+            model.call { it.putItem(s.accountId, s.vaultId, s.id, d) }
+        }
+        fill(s.title, d.username, d.password)
+    }
+
+    Screen("Fill into ${form.shown}", onBack = activity::finish, close = true) { m ->
+        Column(m.fillMaxSize().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.widthIn(max = 640.dp).fillMaxWidth()) {
+                Field("Search all logins", query, { query = it }, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                LazyColumn(Modifier.fillMaxWidth()) {
+                    if (saved.isEmpty() && query.isBlank()) item {
+                        Text("Nothing is saved for ${form.shown} yet. Search to fill another login.", color = P.muted, modifier = Modifier.padding(16.dp))
+                    }
+                    items(saved, key = { it.ref.key }) { s -> ItemRow(s) { pickSaved(s) } }
+                    if (found.isNotEmpty()) item {
+                        Text("Other logins", color = P.muted, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(16.dp, 12.dp, 16.dp, 4.dp))
+                    }
+                    items(found, key = { "o/" + it.ref.key }) { s -> ItemRow(s) { other = s } }
+                }
+            }
+        }
+    }
+
+    other?.let { s ->
+        val writable = form.exact && model.vault(s.accountId, s.vaultId)?.role.let { it != null && it != uniffi.plaintext_ffi.Role.READER }
+        AlertDialog(
+            onDismissRequest = { other = null },
+            title = { Text("Fill ${s.title.ifEmpty { "this login" }}?") },
+            text = { Text("It isn't saved for ${form.shown}. Fill it only if this is where you use it.") },
+            confirmButton = {
+                if (writable) TextButton(onClick = { other = null; pickOther(s, true) }) { Text("Fill and remember") }
+                TextButton(onClick = { other = null; pickOther(s, false) }) { Text("Fill once") }
+            },
+            dismissButton = { TextButton(onClick = { other = null }) { Text("Cancel") } },
+        )
+    }
+}

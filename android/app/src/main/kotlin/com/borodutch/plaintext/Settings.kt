@@ -3,6 +3,7 @@ package com.borodutch.plaintext
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.material.icons.rounded.Password
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -134,6 +135,7 @@ fun SettingsScreen() {
             }
             Group {
                 NavRow("Security", "Auto-lock, biometrics, clipboard", Icons.Rounded.Security) { model.push(Route.Security) }
+                AutofillRow()
                 NavRow("Vaults and sharing", icon = Icons.Rounded.Group) { model.push(Route.Vaults) }
                 NavRow("Agents", icon = Icons.Rounded.Memory) { model.push(Route.Agents) }
                 NavRow("Import from 1Password, Bitwarden or CSV", icon = Icons.Rounded.Download) { model.push(Route.Import) }
@@ -160,6 +162,26 @@ fun SettingsScreen() {
             Text("Plaintext uses post-quantum cryptography: vault keys are sealed with ML-KEM-768 + X25519, signatures use ML-DSA-65 + Ed25519, and HTTPS offers X25519MLKEM768. Your vaults are encrypted on your devices, and Plaintext Cloud or your own server keeps them only as ciphertext, so nobody who breaks in can read them or crack your password offline. The server does see usernames, device names, IP addresses, who shares which vault, item counts, sizes and timing.", color = P.muted, style = MaterialTheme.typography.bodySmall)
             PrimaryButton("Lock now", { model.lock() }, icon = Icons.Rounded.Lock, modifier = Modifier.padding(vertical = 16.dp))
         }
+    }
+}
+
+/** Plaintext as the system's Autofill service: tapping asks Android to pick it. */
+@Composable
+private fun AutofillRow() {
+    val context = LocalContext.current
+    val model = context.model
+    val af = context.getSystemService(android.view.autofill.AutofillManager::class.java)?.takeIf { it.isAutofillSupported } ?: return
+    var on by remember { mutableStateOf(af.hasEnabledAutofillServices()) }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { on = af.hasEnabledAutofillServices() }
+    NavRow(
+        "Autofill",
+        if (on) "On. In Chrome and other Chromium browsers, also turn on Settings → Autofill services → Autofill using another service" else "Fill passwords in apps and browsers",
+        Icons.Rounded.Password,
+    ) {
+        model.external = true
+        // Some phones' builds lack the screen.
+        runCatching { pick.launch(Intent(android.provider.Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE, Uri.parse("package:${context.packageName}"))) }
+            .onFailure { model.external = false; model.say("This phone doesn't let apps turn on Autofill. Look for Autofill service in the system settings.") }
     }
 }
 

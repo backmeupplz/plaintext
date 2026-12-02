@@ -514,16 +514,43 @@ class Model(val context: Context) {
     /** Set while a file picker, share sheet or print dialog is up, so "lock immediately" doesn't fire for it. */
     var external = false
 
+    /** Plaintext's activities on screen: the main one, the Autofill picker, or both side by side in split screen. */
+    private var started = 0
+
     /** The app went to the background: lock now if set to, or if it's been idle long enough on return. */
-    fun backgrounded() { if (vault.autoLockMinutes == 0 && !external) lock() }
+    fun backgrounded(changing: Boolean) {
+        started = maxOf(0, started - 1)
+        // Rotated, or the other activity is still on screen: not in the background yet.
+        if (changing || started > 0) return
+        // A save from Autofill left unfinished: its password doesn't stay in memory. Not while the unlock waits on the browser (security key).
+        if (!external) autofillSave = null
+        if (vault.autoLockMinutes == 0 && !external) lock()
+    }
     fun foregrounded() {
         external = false
-        // "Immediately" skips the lock while a picker or share sheet is up; back after more than 5 minutes locks anyway.
-        val minutes = vault.autoLockMinutes.takeIf { it > 0 } ?: 5
-        if ((!locked || ownerChecked) && System.currentTimeMillis() - lastTouch > minutes * 60_000L) lock()
+        lockIfIdle()
+        started++
         // Back from the browser after paying for a plan, say: pick up what changed meanwhile.
         syncAll()
     }
+
+    /**
+     * Lock if idle for longer than the auto-lock time. The idle timer doesn't tick while the process
+     * is frozen, so anything that hands out secrets from the background (Autofill) checks this first.
+     */
+    fun lockIfIdle() {
+        // "Immediately" never idle-locks a Plaintext screen still in sight (split screen, say): it locks once out of sight.
+        if (vault.autoLockMinutes == 0 && started > 0) return
+        // "Immediately" skips the lock while a picker or share sheet is up; back after more than 5 minutes locks anyway.
+        val minutes = vault.autoLockMinutes.takeIf { it > 0 } ?: 5
+        if ((!locked || ownerChecked) && System.currentTimeMillis() - lastTouch > minutes * 60_000L) lock()
+    }
+
+    /**
+     * "Immediately", skipped for a picker or share sheet, and another app asks Autofill: Plaintext is out of
+     * sight, so it answers as locked. Not locked here: that would wipe a shared file before the app reads it.
+     */
+    val outOfSight get() = vault.autoLockMinutes == 0 && external && !locked
 
     fun lock() {
         cancelKeyStep()
@@ -541,6 +568,7 @@ class Model(val context: Context) {
 
     /** What a lock leaves on screen: nothing open, nothing shown. */
     private fun clearScreen() {
+        autofillSave = null
         reviewing = null
         leaving = null
         purging = null
@@ -826,6 +854,29 @@ class Model(val context: Context) {
         val data = itemTemplate(kind)
         if (kind == "login" || kind == "password") data.password = generateFor(context, GenScope.Item, prefill = true)
         push(Route.Edit(a, v, null, data))
+    }
+
+    /** A login the system's Autofill asked to save: it opens in the editor once unlocked (see [Root]). */
+    var autofillSave by mutableStateOf<AutofillSave?>(null)
+
+    fun openAutofillSave() {
+        val s = autofillSave ?: return
+        if (locked || vaults.isEmpty()) return
+        autofillSave = null
+        // A new password for a login saved here (with the same username, in a vault we may change) updates that one.
+        val same = core.loginsFor(s.target).filter { it.kind == "login" && vault(it.accountId, it.vaultId)?.role.let { r -> r != null && r != Role.READER } }
+            .mapNotNull { i -> runCatching { core.item(i.accountId, i.vaultId, i.id) }.getOrNull()?.let { i to it } }
+            // A change-password form often has no username: its current password tells the login apart.
+            .filter { (_, d) -> d.username == s.username || (s.username.isEmpty() && s.old != null && d.password == s.old) }
+        // Sibling hosts (staging and prod) can share a username: any of them already holding the password counts.
+        if (same.any { (_, d) -> d.password == s.password }) return flash("Already saved in Plaintext")
+        same.firstOrNull()?.let { (i, d) ->
+            d.password = s.password
+            push(Route.Edit(i.accountId, i.vaultId, i.id, d))
+            return
+        }
+        val (a, v) = newItemTarget() ?: return say("There's no vault you can add items to yet.")
+        push(Route.Edit(a, v, null, itemTemplate("login").apply { title = s.title; username = s.username; password = s.password; urls = listOf(s.target) }))
     }
 
     fun edit(ref: ItemRef) {
