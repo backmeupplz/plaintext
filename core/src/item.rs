@@ -277,6 +277,57 @@ impl Item {
         self.urls.iter().any(|u| crate::site::matches(u, page, self.exact_host))
     }
 
+    /// A list row's second line: a card's last four digits, a note's first line,
+    /// an identity's name, else the username, the website's host or the first
+    /// field that isn't secret.
+    pub fn subtitle(&self) -> String {
+        let i = self;
+        let field = |name: &str| i.field(name).filter(|v| !v.is_empty()).map(String::from);
+        match i.kind.as_str() {
+            "card" => field("number").map(|n| {
+                let digits: String = n.chars().filter(char::is_ascii_digit).collect();
+                format!("•••• {}", &digits[digits.len().saturating_sub(4)..])
+            }),
+            "note" => i.notes.lines().find(|l| !l.trim().is_empty()).map(|l| l.chars().take(80).collect()),
+            "identity" => {
+                let name = [field("first name"), field("last name")].into_iter().flatten().collect::<Vec<_>>().join(" ");
+                (!name.is_empty()).then_some(name).or(field("email"))
+            }
+            _ => None,
+        }
+        .or_else(|| (!i.username.is_empty()).then(|| i.username.clone()))
+        .or_else(|| i.urls.first().map(|u| host(u)))
+        .or_else(|| {
+            let concealed = |k: &str| matches!(k, "concealed" | "ssh_key" | "otp");
+            i.sections.iter().flat_map(|s| &s.fields).find(|f| !concealed(&f.kind) && !f.value.is_empty()).map(|f| f.value.chars().take(80).collect())
+        })
+        .unwrap_or_default()
+    }
+
+    /// What an editor's save makes of this item: its editable fields from
+    /// `next` (URLs and tags trimmed, empty ones and empty sections dropped),
+    /// and everything else (attachments, passkeys, unknown fields, the exact-host
+    /// setting, Recently Deleted) as it is here. Attachments change only on their own, so an
+    /// editor open meanwhile can't drop a file another device just attached.
+    /// Pass the result to `edit` to keep this version in the history.
+    pub fn edited(&self, next: Item) -> Item {
+        let mut it = self.clone();
+        let archived = next.was_archived();
+        it.history.clear();
+        it.kind = next.kind;
+        it.title = next.title;
+        it.username = next.username;
+        it.password = next.password;
+        it.urls = next.urls.into_iter().map(|u| u.trim().to_string()).filter(|u| !u.is_empty()).collect();
+        it.totp = next.totp.trim().to_string();
+        it.notes = next.notes;
+        it.sections = next.sections.into_iter().filter(|s| !s.fields.is_empty() || !s.title.is_empty()).collect();
+        it.tags = next.tags.into_iter().map(|t| t.trim().to_string()).filter(|t| !t.is_empty()).collect();
+        it.favorite = next.favorite;
+        it.set_archived(archived);
+        it
+    }
+
     /// A field by label (case-insensitive), or one of the built-ins.
     pub fn field(&self, name: &str) -> Option<&str> {
         match name.to_lowercase().as_str() {
@@ -289,6 +340,138 @@ impl Item {
             n => self.sections.iter().flat_map(|s| &s.fields).find(|f| f.label.to_lowercase() == n).map(|f| f.value.as_str()),
         }
     }
+}
+
+pub type Template = &'static [(&'static str, &'static str, &'static str)];
+
+/// (id, name, [(section, label, type)]). Logins and passwords use the built-in
+/// username/password/URL/one-time code fields instead of sections.
+pub const KINDS: &[(&str, &str, Template)] = &[
+    ("login", "Login", &[]),
+    ("password", "Password", &[]),
+    ("note", "Secure Note", &[]),
+    (
+        "card",
+        "Credit Card",
+        &[
+            ("", "Cardholder name", "text"),
+            ("", "Type", "card_type"),
+            ("", "Number", "card_number"),
+            ("", "Verification number", "concealed"),
+            ("", "Expiry date", "month_year"),
+            ("", "Valid from", "month_year"),
+            ("", "PIN", "concealed"),
+        ],
+    ),
+    (
+        "identity",
+        "Identity",
+        &[
+            ("Identification", "First name", "text"),
+            ("Identification", "Last name", "text"),
+            ("Identification", "Birth date", "date"),
+            ("Identification", "Occupation", "text"),
+            ("Address", "Address", "address"),
+            ("Contact", "Email", "email"),
+            ("Contact", "Phone", "phone"),
+        ],
+    ),
+    ("document", "Document", &[]),
+    ("ssh_key", "SSH Key", &[("", "Private key", "ssh_key"), ("", "Public key", "text"), ("", "Fingerprint", "text")]),
+    (
+        "api_credential",
+        "API Credential",
+        &[("", "Username", "text"), ("", "Credential", "concealed"), ("", "Type", "menu"), ("", "Hostname", "text"), ("", "Expires", "date")],
+    ),
+    (
+        "bank",
+        "Bank Account",
+        &[
+            ("", "Bank name", "text"),
+            ("", "Name on account", "text"),
+            ("", "Type", "menu"),
+            ("", "Routing number", "text"),
+            ("", "Account number", "concealed"),
+            ("", "SWIFT", "text"),
+            ("", "IBAN", "concealed"),
+            ("", "PIN", "concealed"),
+        ],
+    ),
+    (
+        "database",
+        "Database",
+        &[
+            ("", "Type", "menu"),
+            ("", "Server", "text"),
+            ("", "Port", "text"),
+            ("", "Database", "text"),
+            ("", "Username", "text"),
+            ("", "Password", "concealed"),
+        ],
+    ),
+    ("server", "Server", &[("", "URL", "url"), ("", "Username", "text"), ("", "Password", "concealed")]),
+    ("wifi", "Wi-Fi", &[("", "Network name", "text"), ("", "Wireless password", "concealed"), ("", "Security", "menu")]),
+    (
+        "passport",
+        "Passport",
+        &[
+            ("", "Full name", "text"),
+            ("", "Number", "text"),
+            ("", "Issuing country", "text"),
+            ("", "Nationality", "text"),
+            ("", "Date of birth", "date"),
+            ("", "Issued on", "date"),
+            ("", "Expiry date", "date"),
+        ],
+    ),
+    (
+        "driver_license",
+        "Driver License",
+        &[
+            ("", "Full name", "text"),
+            ("", "Number", "text"),
+            ("", "License class", "text"),
+            ("", "State", "text"),
+            ("", "Country", "text"),
+            ("", "Date of birth", "date"),
+            ("", "Expiry date", "date"),
+        ],
+    ),
+    (
+        "membership",
+        "Membership",
+        &[("", "Group", "text"), ("", "Member name", "text"), ("", "Member ID", "text"), ("", "Member since", "month_year"), ("", "PIN", "concealed")],
+    ),
+    (
+        "crypto_wallet",
+        "Crypto Wallet",
+        &[("", "Recovery phrase", "concealed"), ("", "Password", "concealed"), ("", "Wallet address", "text")],
+    ),
+    (
+        "software_license",
+        "Software License",
+        &[("", "License key", "concealed"), ("", "Licensed to", "text"), ("", "Registered email", "email"), ("", "Version", "text")],
+    ),
+];
+
+/// A new item of `kind` with its built-in fields (`KINDS`), empty.
+pub fn template(kind: &str) -> Item {
+    let fields = KINDS.iter().find(|(id, _, _)| *id == kind).map_or(&[][..], |(_, _, f)| *f);
+    let mut sections: Vec<Section> = Vec::new();
+    for (section, label, ty) in fields {
+        if sections.last().is_none_or(|s| s.title != *section) {
+            sections.push(Section { title: (*section).into(), fields: vec![] });
+        }
+        let f = Field { label: (*label).into(), kind: (*ty).into(), value: String::new(), extra: Map::new() };
+        sections.last_mut().expect("pushed above").fields.push(f);
+    }
+    Item { kind: kind.into(), sections, ..Default::default() }
+}
+
+/// `https://www.example.com/login` → `www.example.com`.
+fn host(url: &str) -> String {
+    let rest = url.split_once("://").map_or(url, |(_, r)| r);
+    rest.split(['/', '?', '#']).next().unwrap_or(rest).to_string()
 }
 
 #[cfg(test)]

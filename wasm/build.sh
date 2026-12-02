@@ -5,6 +5,8 @@
 #                            version is pinned here.
 #   wasm/build.sh extension  into extension/pkg/, the browser extension's core
 #                            (with the `extension` feature; built, not committed).
+#   wasm/build.sh web        the same core into docs/app/pkg/, the web app's
+#                            (committed and checked like docs/s), then wasm/web.sh.
 #
 # The committed build is linux/amd64's: Cargo mixes the host triple into symbol
 # hashes, so other hosts produce different (equally valid) bytes. Apple-silicon
@@ -21,7 +23,8 @@ mode=${1:-viewer}
 case $mode in
 viewer) out="$root/docs/s" features=--no-default-features ;;
 extension) out="$root/extension/pkg" features= ;;
-*) echo "usage: wasm/build.sh [extension]" >&2 && exit 2 ;;
+web) out="$root/docs/app/pkg" features= ;;
+*) echo "usage: wasm/build.sh [extension|web]" >&2 && exit 2 ;;
 esac
 
 host="$(uname -s)-$(uname -m)"
@@ -72,3 +75,4 @@ RUSTFLAGS="--remap-path-prefix=$cargo_home=/cargo --remap-path-prefix=$root=/src
 "$wasm_opt" -Oz --strip-debug --strip-producers "$out/plaintext_wasm_bg.wasm" -o "$out/plaintext_wasm_bg.wasm"
 sha256sum "$out/plaintext_wasm_bg.wasm"
 wc -c <"$out/plaintext_wasm_bg.wasm"
+[ "$mode" != web ] || "$root/wasm/web.sh"

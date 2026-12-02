@@ -29,6 +29,12 @@ async fn main() {
         stripe_key: env("PLAINTEXT_STRIPE_API_KEY"),
         stripe_api: None,
         stripe_prices: env("PLAINTEXT_STRIPE_PRICES").map(|v| v.split(',').map(|p| p.trim().to_string()).filter(|p| !p.is_empty()).collect()).unwrap_or_default(),
+        web_origins: std::iter::once(plaintext_server::WEB_ORIGIN.to_string())
+            .chain(env("PLAINTEXT_WEB_ORIGINS").into_iter().flat_map(|v| v.split(',').map(|o| o.trim().trim_end_matches('/').to_string()).collect::<Vec<_>>()))
+            .filter(|o| !o.is_empty())
+            .inspect(|o| assert!(plaintext_server::web_origin_ok(o), "PLAINTEXT_WEB_ORIGINS lists origins as a browser sends them, lowercase scheme://host[:port] with nothing after it: {o:?} isn't one"))
+            .collect(),
+        web: env("PLAINTEXT_WEB").is_some_and(|v| v == "1"),
         checkout: env("PLAINTEXT_CHECKOUT_URL").inspect(|u| assert!(plaintext_server::checkout_url_ok(u), "PLAINTEXT_CHECKOUT_URL is an https:// address without a #fragment")),
         stripe_success: env("PLAINTEXT_STRIPE_SUCCESS_URL").inspect(|u| assert!(plaintext_server::checkout_url_ok(u), "PLAINTEXT_STRIPE_SUCCESS_URL is an https:// address without a #fragment")),
     };

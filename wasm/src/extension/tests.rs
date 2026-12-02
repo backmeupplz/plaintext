@@ -445,3 +445,75 @@ fn security_key_sign_in() {
     assert!(matches!(run(super::unlock(Later(Http::new(&url)), "pw", &sealed, "Firefox", Some(&trust))).unwrap(), SignIn::Done(_)));
     assert!(matches!(run(super::unlock(Later(Http::new(&url)), "pw", &sealed, "Firefox", None)).unwrap(), SignIn::Key(_)));
 }
+
+#[test]
+fn the_web_app_signs_up_and_edits_items() {
+    let url = server();
+    let t = || Later(Http::new(&url));
+    let r = run(signup(t, " alice ", "pw", None, "Web")).unwrap();
+    assert!(r.secret_key.starts_with("A1-") && r.warning.is_none());
+    let mut s = r.session.unwrap();
+    assert_eq!(s.username(), "alice");
+    run(save_account_login(&mut s, &url, "pw", &r.secret_key)).unwrap();
+
+    let vs = vaults(&s);
+    assert_eq!(vs.len(), 1);
+    assert_eq!((vs[0]["default"].as_bool(), vs[0]["role"].as_str(), vs[0]["writable"].as_bool(), vs[0]["items"].as_u64()), (Some(true), Some("owner"), Some(true), Some(1)));
+    let vault = vs[0]["id"].as_str().unwrap().to_string();
+    let own = &items(&s, "", "all", None)[0];
+    assert_eq!((own["title"].as_str(), own["subtitle"].as_str()), (Some(format!("Plaintext ({})", crypto::server_host(&url)).as_str()), Some("alice")));
+    assert!(own.get("password").is_none());
+
+    // A new card from its template, then an edit that keeps the old version.
+    let mut card: Item = serde_json::from_str(&crate::extension::item_template("card".into())).unwrap();
+    card.title = "Visa".into();
+    card.urls = vec!["  ".into()];
+    card.sections[0].fields.iter_mut().find(|f| f.kind == "card_number").unwrap().value = "4111 1111 1111 1234".into();
+    let id = run(put_item(&mut s, &vault, None, true, &serde_json::to_string(&card).unwrap())).unwrap();
+    let got: Item = serde_json::from_value(item(&s, &vault, &id).unwrap()).unwrap();
+    assert!(got.urls.is_empty() && got.created > 0);
+    assert_eq!(items(&s, "visa", "all", None)[0]["subtitle"], "•••• 1234");
+    let edited = Item { title: "Visa Gold".into(), ..got.clone() };
+    assert_eq!(run(put_item(&mut s, &vault, Some(&id), false, &serde_json::to_string(&edited).unwrap())).unwrap(), id);
+    let got: Item = serde_json::from_value(item(&s, &vault, &id).unwrap()).unwrap();
+    assert_eq!((got.title.as_str(), got.history.len(), got.created), ("Visa Gold", 1, edited.created));
+    assert!(run(put_item(&mut s, &vault, None, true, "not json")).is_err());
+
+    // Favorite, archive, Recently Deleted, and back; then for good.
+    run(set_flags(&mut s, &vault, &id, true, false)).unwrap();
+    assert_eq!(items(&s, "", "all", None)[0]["id"], id);
+    run(set_flags(&mut s, &vault, &id, true, true)).unwrap();
+    assert_eq!(items(&s, "", "archive", None).len(), 1);
+    run(set_trashed(&mut s, &vault, &id, true)).unwrap();
+    assert_eq!((items(&s, "", "archive", None).len(), items(&s, "", "deleted", Some(&vault)).len()), (0, 1));
+    run(set_trashed(&mut s, &vault, &id, false)).unwrap();
+    assert_eq!(items(&s, "", "archive", None)[0]["id"], id);
+    assert!(matches!(run(purge(&mut s, &vault, &id)), Err(Error::NotFound(_))));
+    run(set_trashed(&mut s, &vault, &id, true)).unwrap();
+    run(purge(&mut s, &vault, &id)).unwrap();
+    assert_eq!(items(&s, "", "deleted", None).len(), 0);
+    // An edit to an item that's gone (another device deleted it for good) never brings it back.
+    assert!(matches!(run(put_item(&mut s, &vault, Some(&id), false, &serde_json::to_string(&edited).unwrap())), Err(Error::NotFound(_))));
+    assert_eq!(items(&s, "", "all", None).len(), 1);
+    // A new item's editor saves under the id it made up front.
+    let fresh = plaintext_client::plaintext_core::new_item_id().to_string();
+    assert_eq!(run(put_item(&mut s, &vault, Some(&fresh), true, r#"{"kind":"note","title":"Fresh"}"#)).unwrap(), fresh);
+    run(set_trashed(&mut s, &vault, &fresh, true)).unwrap();
+    run(purge(&mut s, &vault, &fresh)).unwrap();
+
+    // What the server has, from another device.
+    let (mut other, _) = run(add(Later(Http::new(&url)), "pw", &r.secret_key, "CLI")).unwrap();
+    run(sync(&mut other)).unwrap();
+    assert_eq!(items(&other, "", "all", None).len(), 1);
+
+    // Offline, an edit stays on this device and goes out with the next sync.
+    let mut off = restore(Later(Http::new("http://127.0.0.1:9")), &session_state(&s), &local_state(&s)).unwrap();
+    let id = run(put_item(&mut off, &vault, None, true, r#"{"kind":"note","title":"Offline","notes":"hi"}"#)).unwrap();
+    assert_eq!(items(&off, "offline", "all", None)[0]["id"], id);
+
+    // The first account needs the setup code when the server has one.
+    let url = server_with(plaintext_server::Config { setup_code: Some("letmein".into()), ..Default::default() });
+    let t = || Later(Http::new(&url));
+    assert!(run(signup(t, "bob", "pw", None, "Web")).is_err());
+    assert!(run(signup(t, "bob", "pw", Some("letmein"), "Web")).unwrap().session.is_ok());
+}

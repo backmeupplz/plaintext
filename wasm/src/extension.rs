@@ -320,6 +320,189 @@ pub async fn leave<T: AsyncTransport>(s: &mut Session<T>, vault: &str) -> Result
     s.leave_vault_async(&id).await
 }
 
+// ---------- The web app (docs/app; DESIGN "The web app") ----------
+
+/// What signing up hands back: the Secret Key always, once the account exists,
+/// even if signing in right after failed (`session` is then that error and
+/// `warning` says so); also when Plaintext couldn't confirm who sent the invite.
+pub struct Signup<T: AsyncTransport> {
+    pub secret_key: String,
+    pub session: Result<Session<T>, Error>,
+    pub warning: Option<String>,
+}
+
+/// Make an account (`invite`: an invite code, or the server's setup code for the
+/// first account), sign in and sync, as the apps do. `t` makes a transport: a
+/// failed sign-in right after signup is tried once more.
+pub async fn signup<T: AsyncTransport>(t: impl Fn() -> T, username: &str, password: &str, invite: Option<&str>, device: &str) -> Result<Signup<T>, Error> {
+    let invite = invite.map(str::trim).filter(|c| !c.is_empty());
+    let (sk, s) = Session::signup_async(t(), username.trim(), password, invite, device).await?;
+    let secret_key = sk.encode();
+    let mut s = match s {
+        Ok(s) => s,
+        Err(_) => match Session::login_async(t(), &crypto::derive(password, &sk), device).await {
+            Ok(s) => s,
+            Err(e) => {
+                let mut warning = format!("Your account was created, but signing in failed ({e}). Save your Emergency Kit, then sign in with your password.");
+                if invite.is_some_and(|c| c.contains('.')) {
+                    warning.push_str(" Plaintext couldn't confirm who invited you either: compare fingerprints with them in person before you share anything.");
+                }
+                return Ok(Signup { secret_key, session: Err(e), warning: Some(warning) });
+            }
+        },
+    };
+    // Checked after the account exists, so a mismatch never costs the Secret Key.
+    let warning = match invite.filter(|c| c.contains('.')) {
+        Some(c) => s.trust_inviter_async(c).await.err().map(|e| {
+            format!("Plaintext couldn't confirm who invited you ({e}). Someone may be listening in: compare fingerprints in person before you share anything with them.")
+        }),
+        None => None,
+    };
+    let _ = s.sync_async().await;
+    Ok(Signup { secret_key, session: Ok(s), warning })
+}
+
+/// Right after signup, while the password is still in hand: a login for the
+/// account in its Personal vault (UI.md "First run"), without the kit's PDF,
+/// which the web app doesn't make (it prints the kit instead).
+pub async fn save_account_login<T: AsyncTransport>(s: &mut Session<T>, server: &str, password: &str, secret_key: &str) -> Result<(), Error> {
+    // Signup's own sync may have failed: one more try before giving up.
+    let vid = match s.default_vault() {
+        Ok(v) => v,
+        Err(_) => {
+            s.sync_async().await?;
+            s.default_vault()?
+        }
+    };
+    let it = plaintext_client::account_login(server, s.username(), password, secret_key);
+    s.put_item_async(&vid, core::new_item_id(), it).await
+}
+
+/// Every vault this device can open: `{id, name, role, writable, items, default}`,
+/// the default vault first, then by name.
+pub fn vaults<T: AsyncTransport>(s: &Session<T>) -> Vec<Value> {
+    let default = s.default_vault().ok();
+    let mut out: Vec<_> = s.vaults.values().collect();
+    out.sort_by_cached_key(|v| (Some(v.id) != default, v.meta.name.to_lowercase()));
+    out.into_iter()
+        .map(|v| {
+            let role = v.role(s.username(), now());
+            let items = v.items().filter(|(_, it)| !it.archived).count(); // as the list counts: not archived or deleted
+            json!({ "id": v.id.to_string(), "name": v.meta.name, "role": role, "writable": writable(s, v), "items": items, "default": Some(v.id) == default })
+        })
+        .collect()
+}
+
+/// The web app's list (no secrets). `which`: `all` (not archived), `archive`,
+/// or `deleted` (Recently Deleted, latest first); `vault`: one vault's only.
+/// Favorites come first, then by title.
+pub fn items<T: AsyncTransport>(s: &Session<T>, query: &str, which: &str, vault: Option<&str>) -> Vec<Value> {
+    let mut out: Vec<(&Item, Value)> = Vec::new();
+    for (vid, v) in &s.vaults {
+        if vault.is_some_and(|id| id != vid.to_string()) {
+            continue;
+        }
+        let writable = writable(s, v);
+        for (iid, it) in v.items() {
+            let shown = match which {
+                "deleted" => it.is_trashed(),
+                "archive" => !it.is_trashed() && it.archived,
+                _ => !it.archived,
+            };
+            if !shown || (!query.is_empty() && !it.matches(query)) {
+                continue;
+            }
+            let row = json!({
+                "vault": vid.to_string(), "id": iid.to_string(), "vault_name": v.meta.name, "kind": it.kind, "title": it.title,
+                "subtitle": it.subtitle(), "username": it.username, "url": it.urls.first(), "favorite": it.favorite, "writable": writable,
+                "has_password": !it.password.is_empty(), "has_totp": !it.totp.is_empty(), "trashed": it.trashed, "updated": it.updated,
+            });
+            out.push((it, row));
+        }
+    }
+    if which == "deleted" {
+        out.sort_by_key(|(it, _)| std::cmp::Reverse(it.trashed));
+    } else {
+        out.sort_by_cached_key(|(it, _)| (!it.favorite, it.title.to_lowercase()));
+    }
+    out.into_iter().map(|(_, v)| v).collect()
+}
+
+fn writable_vault<T: AsyncTransport>(s: &Session<T>, vault: &str) -> Result<Hex, Error> {
+    let vid = vault_id(vault)?;
+    match s.vaults.get(&vid) {
+        Some(v) if writable(s, v) => Ok(vid),
+        Some(_) => Err(Error::Refused("you can only view this vault, so its items can't be changed".into())),
+        None => Err(Error::NotFound("vault".into())),
+    }
+}
+
+/// A change that didn't reach the server because of the network or the server
+/// itself (not a refusal) stays on this device and goes out with the next sync,
+/// as in the apps; out of storage (507) is said, though the change waits too.
+fn kept(r: Result<(), Error>) -> Result<(), Error> {
+    match r {
+        Err(Error::Network(_) | Error::Server(500..=506 | 508.., _)) => Ok(()),
+        r => r,
+    }
+}
+
+/// Save an item from the editor (the whole item as JSON, as `item` gave it, or
+/// a `template` for a new one) and push it. Editing keeps the previous version
+/// and password in its history. A new item's `id` comes from `newItemId` when
+/// its editor opens, so saving again after a refusal that kept the change here
+/// (out of storage, say) edits that copy instead of adding a second: `new` says
+/// it's that editor's, so a missing item is made rather than not found (as the
+/// ffi's `add_item`; an edit to an item another device deleted is refused).
+/// Gives the item's id.
+pub async fn put_item<T: AsyncTransport>(s: &mut Session<T>, vault: &str, id: Option<&str>, new: bool, json: &str) -> Result<String, Error> {
+    let vid = writable_vault(s, vault)?;
+    let next: Item = serde_json::from_str(json).map_err(|_| Error::Refused("that item is malformed".into()))?;
+    let iid = match id {
+        Some(i) => i.parse().map_err(|_| Error::NotFound("item".into()))?,
+        None => core::new_item_id(),
+    };
+    let item = match s.vaults[&vid].get(&iid) {
+        Some(old) => {
+            let mut it = old.clone();
+            it.edit(old.edited(next), now_ms());
+            it
+        }
+        None if !new && id.is_some() => return Err(Error::NotFound("item".into())),
+        None => {
+            let mut it = Item::default().edited(next);
+            (it.created, it.updated) = (now_ms(), now_ms());
+            it
+        }
+    };
+    kept(s.put_item_async(&vid, iid, item).await)?;
+    Ok(iid.to_string())
+}
+
+/// Favorite or archive without making a new version.
+pub async fn set_flags<T: AsyncTransport>(s: &mut Session<T>, vault: &str, id: &str, favorite: bool, archived: bool) -> Result<(), Error> {
+    let vid = writable_vault(s, vault)?;
+    let (_, iid, it) = find(s, vault, id)?;
+    let mut it = it.clone();
+    it.favorite = favorite;
+    it.set_archived(archived);
+    kept(s.put_item_async(&vid, iid, it).await)
+}
+
+/// Move to Recently Deleted (`trashed`), or back to the list (or Archive) it was in.
+pub async fn set_trashed<T: AsyncTransport>(s: &mut Session<T>, vault: &str, id: &str, trashed: bool) -> Result<(), Error> {
+    let vid = writable_vault(s, vault)?;
+    let (_, iid, _) = find(s, vault, id)?;
+    kept(s.set_trashed_async(&vid, iid, trashed).await)
+}
+
+/// Delete for good an item in Recently Deleted.
+pub async fn purge<T: AsyncTransport>(s: &mut Session<T>, vault: &str, id: &str) -> Result<(), Error> {
+    let vid = writable_vault(s, vault)?;
+    let (_, iid, _) = find(s, vault, id)?;
+    kept(s.purge_item_async(&vid, iid).await)
+}
+
 /// A short code JavaScript can branch on, next to the message for people.
 pub fn code(e: &Error) -> &'static str {
     match e {
@@ -642,6 +825,115 @@ impl PendingSignIn {
     pub fn trust(&self) -> String {
         self.trust.borrow().clone()
     }
+}
+
+/// The web app's side of an account (see "The web app" above).
+#[wasm_bindgen]
+impl Account {
+    /// Make an account and sign in (see `signup`). `secretKey()` always gives the
+    /// Secret Key; `account()` is null if signing in right after failed, and
+    /// `warning()` then says why.
+    pub async fn signup(fetch: js_sys::Function, server: String, username: String, password: String, invite: Option<String>, device: String) -> Result<SignupResult, JsValue> {
+        let r = signup(|| transport(&server, fetch.clone()), &username, &password, invite.as_deref(), &device).await.map_err(js_err)?;
+        let sealed = STANDARD.encode(crypto::seal_secret_key(&password, &SecretKey::parse(&r.secret_key).map_err(|e| js_err(e.into()))?));
+        Ok(SignupResult { account: r.session.ok().map(|s| Account(Rc::new(RefCell::new(Some(s))))), secret_key: r.secret_key, sealed, warning: r.warning })
+    }
+
+    /// See `save_account_login`.
+    #[wasm_bindgen(js_name = saveAccountLogin)]
+    pub async fn save_account_login(&self, server: String, password: String, secret_key: String) -> Result<(), JsValue> {
+        let mut s = self.take()?;
+        let r = save_account_login(&mut s, &server, &password, &secret_key).await;
+        *self.0.borrow_mut() = Some(s);
+        r.map_err(js_err)
+    }
+
+    /// See `vaults`, as JSON.
+    pub fn vaults(&self) -> Result<String, JsValue> {
+        self.with(|s| json!(vaults(s)).to_string())
+    }
+
+    /// See `items`, as JSON.
+    pub fn items(&self, query: String, which: String, vault: Option<String>) -> Result<String, JsValue> {
+        self.with(|s| json!(items(s, &query, &which, vault.as_deref())).to_string())
+    }
+
+    /// See `put_item`.
+    #[wasm_bindgen(js_name = putItem)]
+    pub async fn put_item(&self, vault: String, id: Option<String>, new: bool, item: String) -> Result<String, JsValue> {
+        let mut s = self.take()?;
+        let r = put_item(&mut s, &vault, id.as_deref(), new, &item).await;
+        *self.0.borrow_mut() = Some(s);
+        r.map_err(js_err)
+    }
+
+    #[wasm_bindgen(js_name = setFlags)]
+    pub async fn set_flags(&self, vault: String, id: String, favorite: bool, archived: bool) -> Result<(), JsValue> {
+        let mut s = self.take()?;
+        let r = set_flags(&mut s, &vault, &id, favorite, archived).await;
+        *self.0.borrow_mut() = Some(s);
+        r.map_err(js_err)
+    }
+
+    #[wasm_bindgen(js_name = setTrashed)]
+    pub async fn set_trashed(&self, vault: String, id: String, trashed: bool) -> Result<(), JsValue> {
+        let mut s = self.take()?;
+        let r = set_trashed(&mut s, &vault, &id, trashed).await;
+        *self.0.borrow_mut() = Some(s);
+        r.map_err(js_err)
+    }
+
+    pub async fn purge(&self, vault: String, id: String) -> Result<(), JsValue> {
+        let mut s = self.take()?;
+        let r = purge(&mut s, &vault, &id).await;
+        *self.0.borrow_mut() = Some(s);
+        r.map_err(js_err)
+    }
+}
+
+#[wasm_bindgen]
+pub struct SignupResult {
+    account: Option<Account>,
+    secret_key: String,
+    sealed: String,
+    warning: Option<String>,
+}
+
+#[wasm_bindgen]
+impl SignupResult {
+    /// The signed-in account, unless signing in right after signup failed; can be taken once.
+    pub fn account(&mut self) -> Option<Account> {
+        self.account.take()
+    }
+    #[wasm_bindgen(js_name = secretKey)]
+    pub fn secret_key(&self) -> String {
+        self.secret_key.clone()
+    }
+    #[wasm_bindgen(js_name = sealedSecretKey)]
+    pub fn sealed_secret_key(&self) -> String {
+        self.sealed.clone()
+    }
+    pub fn warning(&self) -> Option<String> {
+        self.warning.clone()
+    }
+}
+
+/// The item kinds the editor offers, in picker order: `[[id, name]]` as JSON.
+#[wasm_bindgen(js_name = itemKinds)]
+pub fn item_kinds() -> String {
+    json!(core::item::KINDS.iter().map(|(id, name, _)| [id, name]).collect::<Vec<_>>()).to_string()
+}
+
+/// The id for a new item, made when its editor opens: see `put_item`.
+#[wasm_bindgen(js_name = newItemId)]
+pub fn new_item_id() -> String {
+    core::new_item_id().to_string()
+}
+
+/// A new, empty item of `kind` with its built-in fields, as JSON.
+#[wasm_bindgen(js_name = itemTemplate)]
+pub fn item_template(kind: String) -> String {
+    serde_json::to_string(&core::item::template(&kind)).expect("serializable")
 }
 
 fn b64(s: &str) -> Result<Vec<u8>, JsValue> {

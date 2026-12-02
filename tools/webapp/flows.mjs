@@ -1,0 +1,336 @@
+// The web app's main flows in one browser, against a fresh server (see run.sh).
+//   node flows.mjs chrome|webkit <server> <shots dir> <the app on another origin>
+import { chromium, webkit } from 'playwright-core'
+import { mkdirSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+
+const [name, server, shots, elsewhere] = process.argv.slice(2)
+mkdirSync(shots, { recursive: true })
+const APP = `${server}/app/`
+const HOST = new URL(server).host
+/** Sessions the server holds (run.sh's PLAINTEXT_DB for it). */
+const sessions = () => +execFileSync('sqlite3', [process.env.SERVER_DB, 'SELECT count(*) FROM sessions']).toString()
+const PASSWORD = 'correct horse battery staple'
+let failures = 0
+const log = (...a) => console.log(`[${name}]`, ...a)
+function check(cond, what) {
+  if (cond) log('ok  ', what)
+  else {
+    failures++
+    log('FAIL', what)
+  }
+}
+
+const browser = name === 'webkit' ? await webkit.launch() : await chromium.launch({ channel: 'chrome', headless: !process.env.HEADFUL })
+const errors = []
+async function newPage(ctx) {
+  const page = await ctx.newPage()
+  // WebKit's screenshots add a stylesheet of Playwright's own, which the CSP rightly refuses.
+  page.on('console', (m) => m.type() === 'error' && !(name === 'webkit' && m.text().startsWith('Refused to apply a stylesheet')) && errors.push(m.text()))
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('dialog', (d) => d.accept())
+  return page
+}
+const ctx = await browser.newContext({ viewport: { width: 1280, height: 820 }, ...(name !== 'webkit' && { permissions: ['clipboard-read', 'clipboard-write'] }) })
+const page = await newPage(ctx)
+/** How many elements are still alive (in the page or detached, after a garbage
+ *  collection) that show `text` or a one-time code. Chrome only. */
+async function liveElements(p, text) {
+  const cdp = await p.context().newCDPSession(p)
+  await cdp.send('HeapProfiler.collectGarbage')
+  const { result } = await cdp.send('Runtime.evaluate', { expression: 'HTMLElement.prototype' })
+  const { objects } = await cdp.send('Runtime.queryObjects', { prototypeObjectId: result.objectId })
+  const { result: n } = await cdp.send('Runtime.callFunctionOn', {
+    objectId: objects.objectId,
+    functionDeclaration: 'function (t) { const m = this.filter((e) => { try { return e.classList.contains("otp") || e.textContent.includes(t) } catch { return false } }); /* prototypes throw */ return m.length }',
+    arguments: [{ value: text }],
+    returnByValue: true,
+  })
+  await cdp.detach()
+  return n.value
+}
+// No caret: hiding it injects a stylesheet, which the app's CSP refuses (and WebKit reports).
+const shot = (p, file) => p.screenshot({ path: `${shots}/${file}.png`, caret: 'initial' })
+
+try {
+  // ---------- Signing up ----------
+  await page.goto(APP)
+  await page.getByRole('heading', { name: 'Welcome to Plaintext' }).waitFor()
+  await shot(page, '01-welcome')
+  await page.getByRole('button', { name: 'Create account' }).click()
+  check(await page.getByText(`This server (${HOST})`).isVisible(), 'a self-hosted copy offers its own server')
+  await page.getByRole('button', { name: 'Continue' }).click()
+  await page.getByRole('heading', { name: 'Create your account' }).waitFor()
+  check(await page.getByText('Nobody has an account on this server yet').isVisible(), 'the first account is told it becomes the admin')
+  await page.getByLabel('Username').fill('alice')
+  // The generator: words for an account password, never a PIN.
+  await page.getByRole('button', { name: 'Generate a password' }).click()
+  const dialog = page.locator('dialog[open]')
+  check((await dialog.getByRole('radio').count()) === 2, 'no PIN for an account password')
+  const generated = await dialog.locator('output').textContent()
+  check(generated.split('-').length >= 4, `the generator suggests words (${generated})`)
+  await shot(page, '02-generator')
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await page.getByLabel('Password', { exact: true }).fill('short')
+  await page.getByRole('button', { name: 'Create account' }).click()
+  check(await page.getByText('too easy to guess').isVisible(), 'a weak password is refused')
+  await page.getByLabel('Password', { exact: true }).fill(PASSWORD)
+  await page.getByRole('button', { name: 'Create account' }).click()
+
+  // ---------- The Emergency Kit ----------
+  await page.getByRole('heading', { name: 'Save your Emergency Kit' }).waitFor()
+  const secretKey = (await page.locator('.secret-key').textContent()).trim()
+  check(/^A1-/.test(secretKey), 'the kit shows the Secret Key')
+  const done = page.getByRole('button', { name: 'I’ve saved it' })
+  check(await done.isDisabled(), 'the kit must be saved before going on')
+  await page.getByText('also in a login in your Personal vault').waitFor()
+  await shot(page, '03-kit')
+  if (name === 'webkit') await page.evaluate(() => (window.print = () => {}))
+  await page.getByRole('button', { name: 'Print or save as PDF' }).click()
+  check(await done.isEnabled(), 'printing the kit lets you go on')
+  await done.click()
+
+  // ---------- Items ----------
+  await page.locator('.row').first().waitFor()
+  check(await page.locator('.row', { hasText: `Plaintext (${HOST})` }).isVisible(), 'the account’s own login is in the vault')
+  // N makes a new item, unless you're typing (the search has the focus at first).
+  await page.locator('.row').first().focus()
+  await page.keyboard.press('n')
+  await page.getByRole('heading', { name: 'New item' }).waitFor()
+  const ed = page.locator('form.editor')
+  const generatedItemPw = await ed.getByLabel('Password', { exact: true }).inputValue()
+  check(generatedItemPw.length >= 16, 'a new login starts with a generated password')
+  await ed.getByLabel('Title').fill('GitHub')
+  await ed.getByLabel('Username').fill('alice@example.com')
+  await ed.getByLabel('Website 1').fill('https://github.com')
+  await ed.getByLabel('One-time code').fill('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ')
+  await shot(page, '04-editor')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await page.locator('.item h2', { hasText: 'GitHub' }).waitFor()
+  check(/^\d{3} \d{3}$/.test((await page.locator('.otp').textContent()).trim()), 'the one-time code shows')
+  await shot(page, '05-detail')
+
+  // A card from its template.
+  await page.getByRole('button', { name: /New item/ }).first().click()
+  await ed.locator('select').first().selectOption('card')
+  await ed.getByLabel('Title').fill('Visa')
+  await ed.getByRole('textbox', { name: 'Number', exact: true }).fill('4111 1111 1111 1234')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await page.locator('.row', { hasText: '•••• 1234' }).waitFor()
+  check(true, 'a card shows its last four digits')
+
+  // Search, then edit, favorite, delete and undo, then delete for good.
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+f' : 'Control+f')
+  await page.keyboard.type('git')
+  await page.waitForFunction(() => document.querySelectorAll('.row').length === 1)
+  check(true, 'search narrows the list')
+  await page.locator('.row', { hasText: 'GitHub' }).click()
+  await page.getByRole('button', { name: 'Edit' }).click()
+  await ed.getByLabel('Title').fill('GitHub work')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await page.locator('.item h2', { hasText: 'GitHub work' }).waitFor()
+  await page.getByRole('button', { name: 'Favorite', exact: true }).click()
+  await page.getByRole('button', { name: 'Unfavorite' }).waitFor()
+  // Archived, it leaves the list but stays editable.
+  await page.locator('.item-actions').getByRole('button', { name: 'Archive', exact: true }).click()
+  await page.getByRole('button', { name: 'Unarchive' }).click()
+  await page.locator('.item-actions').getByRole('button', { name: 'Archive', exact: true }).waitFor()
+  check(true, 'an item you archived can be brought back from its page')
+  await page.getByRole('button', { name: 'Delete', exact: true }).click()
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await page.locator('.row', { hasText: 'GitHub work' }).waitFor()
+  check(true, 'undo brings a deleted item back')
+  await page.locator('.row', { hasText: 'GitHub work' }).click()
+  await page.getByRole('button', { name: 'Delete', exact: true }).click()
+  await page.getByRole('button', { name: 'Recently Deleted' }).click()
+  await page.locator('.row', { hasText: 'GitHub work' }).click()
+  await page.getByRole('button', { name: 'Delete for good' }).click()
+  await page.getByText('Nothing matches “git”.').waitFor()
+  check(true, 'Recently Deleted deletes for good')
+  await page.getByRole('button', { name: 'All items' }).click()
+  await page.getByRole('searchbox').fill('')
+
+  // ---------- Locking ----------
+  await page.getByRole('button', { name: 'Lock', exact: true }).click()
+  await page.getByRole('heading', { name: 'Unlock Plaintext' }).waitFor()
+  check(await page.getByText(`alice on ${HOST}`).isVisible(), 'the lock screen names the account')
+  await page.getByLabel('Password', { exact: true }).fill('wrong password')
+  await page.getByRole('button', { name: 'Unlock' }).click()
+  await page.locator('.error:not(:empty)').waitFor()
+  check(true, 'a wrong password is refused')
+  await page.getByLabel('Password', { exact: true }).fill(PASSWORD)
+  await page.getByRole('button', { name: 'Unlock' }).click()
+  await page.locator('.row', { hasText: 'Visa' }).waitFor()
+  check(true, 'unlocking brings the items back')
+  // The logout a closing page sends outlives it, out of Playwright's sight: count the server's sessions instead.
+  const before = sessions()
+  await page.reload()
+  await page.getByRole('heading', { name: 'Unlock Plaintext' }).waitFor()
+  for (let i = 0; i < 30 && sessions() >= before; i++) await page.waitForTimeout(100)
+  check(sessions() === before - 1, 'reloading locks, and ends the session on the server as the page goes')
+
+  // One tab at a time.
+  const second = await newPage(ctx)
+  await second.goto(APP)
+  await second.getByRole('heading', { name: 'Plaintext is open in another tab' }).waitFor()
+  await second.getByRole('button', { name: 'Use Plaintext here' }).click()
+  await second.getByRole('heading', { name: 'Unlock Plaintext' }).waitFor()
+  await page.getByRole('heading', { name: 'Plaintext is open in another tab' }).waitFor()
+  check(true, 'a second tab takes over and the first steps back')
+  await second.close()
+
+  // ---------- Another browser signs in with the kit ----------
+  const other = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'dark', isMobile: name !== 'webkit', hasTouch: true })
+  const phone = await newPage(other)
+  await phone.goto(APP)
+  await phone.getByRole('button', { name: 'Sign in' }).click()
+  await phone.getByRole('button', { name: 'Continue' }).click()
+  await phone.getByLabel('Secret Key').fill(secretKey)
+  await phone.getByLabel('Password', { exact: true }).fill(PASSWORD)
+  await phone.getByRole('button', { name: 'Sign in' }).click()
+  await phone.locator('.row', { hasText: 'Visa' }).waitFor()
+  check((await phone.locator('.row').count()) === 2, 'the other browser has the same items')
+  await shot(phone, '06-phone-list-dark')
+  await phone.locator('.row', { hasText: 'Visa' }).click()
+  await phone.locator('.item h2', { hasText: 'Visa' }).waitFor()
+  check(!(await phone.locator('.pane').isVisible()), 'on a phone an item takes the whole screen')
+  await shot(phone, '07-phone-detail-dark')
+  await phone.getByRole('button', { name: 'Back to the list' }).click()
+  await phone.getByRole('button', { name: 'Vaults' }).click()
+  await phone.getByRole('button', { name: 'Recently Deleted' }).waitFor()
+  await phone.waitForTimeout(400)
+  await shot(phone, '08-phone-vaults-dark')
+  await other.close()
+
+  // ---------- The app on another origin, as getplaintext.org is to a vault server (CORS) ----------
+  const away = await browser.newContext({ viewport: { width: 1280, height: 820 } })
+  // A clock the test can move: time still flows, but it can jump as it does for a tab that slept.
+  await away.clock.install()
+  const cross = await newPage(away)
+  await cross.goto(`${elsewhere}/app/`)
+  await cross.getByRole('button', { name: 'Create account' }).click()
+  await cross.getByText('Another server').click()
+  await cross.getByLabel('Server address').fill(server)
+  await cross.getByRole('button', { name: 'Continue' }).click()
+  await cross.getByRole('heading', { name: 'Create your account' }).waitFor()
+  await cross.getByLabel('Invite code').waitFor()
+  check(true, 'another origin reaches the server (its preflights pass) and sees it needs an invite')
+  // No invite: the API refuses, through CORS, with its own words.
+  await cross.getByLabel('Username').fill('carol')
+  await cross.getByLabel('Password', { exact: true }).fill(PASSWORD)
+  await cross.getByLabel('Invite code').fill('nope.nope')
+  await cross.getByRole('button', { name: 'Create account' }).click()
+  await cross.locator('.error:not(:empty)').waitFor()
+  check(!/reach/i.test(await cross.locator('.error').textContent()), 'the server’s refusal comes back across origins')
+  // Sign in there with alice's kit and save an item.
+  await cross.getByRole('button', { name: 'Back' }).click()
+  await cross.getByRole('button', { name: 'Back' }).click()
+  await cross.getByRole('button', { name: 'Sign in' }).click()
+  await cross.getByText('Another server').click()
+  await cross.getByLabel('Server address').fill(server)
+  await cross.getByRole('button', { name: 'Continue' }).click()
+  await cross.getByLabel('Secret Key').fill(secretKey)
+  await cross.getByLabel('Password', { exact: true }).fill(PASSWORD)
+  await cross.getByRole('button', { name: 'Sign in' }).click()
+  await cross.locator('.row', { hasText: 'Visa' }).waitFor()
+  await cross.locator('.row').first().focus()
+  await cross.keyboard.press('n')
+  await cross.locator('form.editor').getByLabel('Title').fill('Saved across origins')
+  await cross.locator('form.editor').getByLabel('One-time code').fill('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ')
+  await cross.getByRole('button', { name: 'Save' }).click()
+  await cross.locator('.item h2', { hasText: 'Saved across origins' }).waitFor()
+  check(true, 'an app on another origin signs in and saves through CORS')
+
+  // Another browser has the item open when this one changes it; after its background sync, Edit there
+  // must start from that change, not from the copy drawn before it (a save writes every field back).
+  const dev2 = await browser.newContext({ viewport: { width: 1280, height: 820 } })
+  await dev2.clock.install()
+  const d2 = await newPage(dev2)
+  await d2.goto(APP)
+  await d2.getByRole('button', { name: 'Sign in' }).click()
+  await d2.getByRole('button', { name: 'Continue' }).click()
+  await d2.getByLabel('Secret Key').fill(secretKey)
+  await d2.getByLabel('Password', { exact: true }).fill(PASSWORD)
+  await d2.getByRole('button', { name: 'Sign in' }).click()
+  await d2.locator('.row', { hasText: 'Saved across origins' }).click()
+  await d2.locator('.item h2', { hasText: 'Saved across origins' }).waitFor()
+  await cross.getByRole('button', { name: 'Edit' }).click()
+  await cross.locator('form.editor').getByLabel('Username').fill('changed-elsewhere')
+  await cross.getByRole('button', { name: 'Save' }).click()
+  await cross.locator('.item', { hasText: 'changed-elsewhere' }).waitFor()
+  await d2.clock.fastForward('05:01')
+  await d2.locator('.item', { hasText: 'changed-elsewhere' }).waitFor()
+  check(true, 'a sync redraws the item that’s open when another device changed it')
+  await d2.getByRole('button', { name: 'Edit' }).click()
+  await d2.locator('form.editor').getByLabel('Title').fill('Saved across origins, renamed')
+  await d2.getByRole('button', { name: 'Save' }).click()
+  await d2.locator('.item h2', { hasText: 'renamed' }).waitFor()
+  check(await d2.locator('.item', { hasText: 'changed-elsewhere' }).isVisible(), 'editing after a sync keeps the other device’s change')
+  await dev2.close()
+
+  // Idle lock: nothing but time passes (10 minutes by default), and the timer locks it.
+  const logout = cross.waitForResponse((r) => r.url().endsWith('/v1/logout'))
+  await cross.clock.fastForward('10:30')
+  await cross.getByRole('heading', { name: 'Unlock Plaintext' }).waitFor()
+  check(true, 'Plaintext locks by itself when left alone')
+  check((await logout).status() === 204, 'locking ends the session on the server, across origins (a request that outlives the tab)')
+  // Back to the real time: the server refuses a sign-in from a clock that's off.
+  await cross.clock.setSystemTime(Date.now())
+  await cross.getByLabel('Password', { exact: true }).fill(PASSWORD)
+  await cross.getByRole('button', { name: 'Unlock' }).click()
+  await cross.locator('.row', { hasText: 'Saved across origins' }).click()
+  await cross.locator('.otp').waitFor()
+  // A tab that slept, so no timer ran: the first touch locks instead of counting as use. The last thing
+  // this browser does, since its clock is off from here on.
+  await cross.clock.setSystemTime(Date.now() + 11 * 60_000)
+  // A plain click: Playwright would retry one whose row went away with the lock.
+  const box = await cross.locator('.row', { hasText: 'Visa' }).boundingBox()
+  await cross.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+  await cross.getByRole('heading', { name: 'Unlock Plaintext' }).waitFor()
+  check(!(await cross.locator('.item h2').count()), 'after a sleep, the first touch locks rather than opening anything')
+  // Chrome itself keeps the node last pressed (the row the lock took away) until the next click.
+  await cross.mouse.click(5, 5)
+  await cross.waitForTimeout(300)
+  if (name !== 'webkit') check((await liveElements(cross, 'Saved across origins')) === 0, 'nothing the vault showed outlives the lock, even detached')
+  await away.close()
+
+  // ---------- The Emergency Kit stays until it's saved ----------
+  // A fresh server, so its first account needs no invite.
+  const kitCtx = await browser.newContext({ viewport: { width: 1280, height: 820 }, ...(name !== 'webkit' && { permissions: ['clipboard-read', 'clipboard-write'] }) })
+  await kitCtx.clock.install()
+  const kp = await newPage(kitCtx)
+  await kp.goto(`${elsewhere}/app/`)
+  await kp.getByRole('button', { name: 'Create account' }).click()
+  await kp.getByRole('button', { name: 'Continue' }).click()
+  await kp.getByLabel('Username').fill('dana')
+  await kp.getByLabel('Password', { exact: true }).fill(PASSWORD)
+  await kp.getByRole('button', { name: 'Create account' }).click()
+  await kp.getByText('also in a login in your Personal vault').waitFor()
+  // A copied kit may be the only copy of the Secret Key: neither the 90 s clear nor locking wipes it.
+  if (name !== 'webkit') await kp.getByRole('button', { name: 'Copy as text' }).click()
+  // Left alone far past the lock time, timers and a touch: the account locks, but the kit stays.
+  await kp.clock.fastForward('11:00')
+  await kp.waitForTimeout(500)
+  await kp.locator('.kit').click()
+  check(await kp.getByRole('heading', { name: 'Save your Emergency Kit' }).isVisible(), 'idling never takes the Emergency Kit away before it’s saved')
+  if (name !== 'webkit') check((await kp.evaluate(() => navigator.clipboard.readText())).includes('Secret Key: A1-'), 'a copied kit stays on the clipboard past the clear time and the lock')
+  await kp.evaluate(() => (window.print = () => {}))
+  await kp.getByRole('button', { name: 'Print or save as PDF' }).click()
+  await kp.getByRole('button', { name: 'I’ve saved it' }).click()
+  await kp.getByRole('heading', { name: 'Unlock Plaintext' }).waitFor()
+  check(true, 'once it’s saved, the account it was left on is locked')
+  await kitCtx.close()
+
+  check(!errors.length, `no errors in the console${errors.length ? `: ${errors.join(' | ')}` : ''}`)
+} catch (e) {
+  failures++
+  log('FAIL', e.message)
+  for (const [i, p] of ctx.pages().entries()) await shot(p, `failure-${i}`).catch(() => {})
+} finally {
+  await browser.close()
+}
+if (failures) {
+  log(`${failures} failed`)
+  process.exit(1)
+}
+log('all passed')

@@ -3,8 +3,15 @@ import { icon } from './icons.js'
 
 export { icon }
 
+let backend = null
+/** Where `ask` goes instead of the background: the web app's own core (docs/app/core.js). */
+export function useBackend(f) {
+  backend = f
+}
+
 /** Ask the background. Rejects with an Error whose name is the core's code. */
 export async function ask(action, data = {}) {
+  if (backend) return backend(action, data)
   // No answer, or none coming (the browser stopped the background meanwhile): not the browser's own words.
   const r = await chrome.runtime.sendMessage({ action, ...data }).catch(() => null)
   if (!r) throw Object.assign(new Error('Plaintext is restarting. Try again.'), { name: 'busy' })
@@ -92,7 +99,7 @@ export async function copy(text, say) {
   }
   // Copied, but nothing will clear it: say so rather than that copying failed.
   const s = await ask('copied').catch(() => null)
-  say(s == null ? "Copied. Plaintext couldn't set it to clear, so clear the clipboard yourself." : `Copied. Clears in ${typeof s === 'number' ? s : CLEAR_S} s.`)
+  say(s == null ? "Copied. Plaintext couldn't set it to clear, so clear the clipboard yourself." : typeof s === 'string' ? s : `Copied. Clears in ${typeof s === 'number' ? s : CLEAR_S} s.`)
   return true
 }
 
@@ -123,7 +130,7 @@ export function keyStep(w, done) {
   const page = el(
     'div',
     { hidden: true },
-    el('button', { type: 'button', onclick: () => chrome.tabs.create({ url: w.page }) }, 'Approve on my server’s page instead'),
+    el('button', { type: 'button', onclick: () => (globalThis.chrome?.tabs ? chrome.tabs.create({ url: w.page }) : open(w.page, '_blank', 'noopener')) }, 'Approve on my server’s page instead'),
     el('p', { class: 'muted small-text' }, 'That page asks your key on your server’s own site. Touch the key there, then come back here and continue. Only approve a sign-in you just started yourself.'),
   )
   const fallBack = (why) => {

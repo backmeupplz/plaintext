@@ -470,64 +470,27 @@ fn item_data(i: &Item) -> ItemData {
 /// `d` applied onto `base` (the stored item, or a new one): everything the
 /// record doesn't carry is kept from `base`.
 fn apply(base: &Item, d: ItemData) -> Item {
-    let mut next = base.clone();
-    next.history.clear();
-    next.kind = d.kind;
-    next.title = d.title;
-    next.username = d.username;
-    next.password = d.password;
-    next.urls = d.urls.into_iter().map(|u| u.trim().to_string()).filter(|u| !u.is_empty()).collect();
-    next.totp = d.totp.trim().to_string();
-    next.notes = d.notes;
-    next.sections = d
-        .sections
-        .into_iter()
-        .map(|s| Section {
-            title: s.title,
-            fields: s
-                .fields
-                .into_iter()
-                .map(|f| Field { label: f.label, kind: f.kind, value: f.value, extra: serde_json::from_str(&f.extra_json).unwrap_or_default() })
-                .collect(),
-        })
-        .filter(|s| !s.fields.is_empty() || !s.title.is_empty())
-        .collect();
-    next.tags = d.tags.into_iter().map(|t| t.trim().to_string()).filter(|t| !t.is_empty()).collect();
-    next.favorite = d.favorite;
-    next.set_archived(d.archived);
-    // Attachments change only through `attach_file` and `remove_file`: an editor
-    // open meanwhile mustn't drop a file another device just attached.
-    next
+    let sections = d.sections.into_iter().map(|s| Section {
+        title: s.title,
+        fields: s.fields.into_iter().map(|f| Field { label: f.label, kind: f.kind, value: f.value, extra: serde_json::from_str(&f.extra_json).unwrap_or_default() }).collect(),
+    });
+    let next = Item {
+        kind: d.kind,
+        title: d.title,
+        username: d.username,
+        password: d.password,
+        urls: d.urls,
+        totp: d.totp,
+        notes: d.notes,
+        sections: sections.collect(),
+        tags: d.tags,
+        favorite: d.favorite,
+        archived: d.archived,
+        ..Default::default()
+    };
+    base.edited(next)
 }
 
-fn subtitle(i: &Item) -> String {
-    let field = |name: &str| i.field(name).filter(|v| !v.is_empty()).map(String::from);
-    match i.kind.as_str() {
-        "card" => field("number").map(|n| {
-            let digits: String = n.chars().filter(char::is_ascii_digit).collect();
-            format!("•••• {}", &digits[digits.len().saturating_sub(4)..])
-        }),
-        "note" => i.notes.lines().find(|l| !l.trim().is_empty()).map(|l| l.chars().take(80).collect()),
-        "identity" => {
-            let name = [field("first name"), field("last name")].into_iter().flatten().collect::<Vec<_>>().join(" ");
-            (!name.is_empty()).then_some(name).or(field("email"))
-        }
-        _ => None,
-    }
-    .or_else(|| (!i.username.is_empty()).then(|| i.username.clone()))
-    .or_else(|| i.urls.first().map(|u| host(u)))
-    .or_else(|| {
-        let concealed = |k: &str| matches!(k, "concealed" | "ssh_key" | "otp");
-        i.sections.iter().flat_map(|s| &s.fields).find(|f| !concealed(&f.kind) && !f.value.is_empty()).map(|f| f.value.chars().take(80).collect())
-    })
-    .unwrap_or_default()
-}
-
-/// `https://www.example.com/login` → `www.example.com`.
-fn host(url: &str) -> String {
-    let rest = url.split_once("://").map_or(url, |(_, r)| r);
-    rest.split(['/', '?', '#']).next().unwrap_or(rest).to_string()
-}
 
 #[derive(uniffi::Record)]
 pub struct KindInfo {
@@ -813,7 +776,7 @@ pub fn valid_username(username: String) -> bool {
 /// The item kinds the app offers, in picker order.
 #[uniffi::export]
 pub fn item_kinds() -> Vec<KindInfo> {
-    KINDS.iter().map(|(id, name, _)| KindInfo { id: (*id).into(), name: (*name).into() }).collect()
+    core::item::KINDS.iter().map(|(id, name, _)| KindInfo { id: (*id).into(), name: (*name).into() }).collect()
 }
 
 /// The id for a new item, made when its editor opens: see `add_item`.
@@ -832,131 +795,9 @@ pub fn session_id(token: String) -> String {
 /// A new item of `kind` with its built-in fields (1Password's lists).
 #[uniffi::export]
 pub fn item_template(kind: String) -> ItemData {
-    let fields = KINDS.iter().find(|(id, _, _)| *id == kind).map(|(_, _, f)| *f).unwrap_or(&[]);
-    let mut sections: Vec<SectionData> = Vec::new();
-    for (section, label, ty) in fields {
-        if sections.last().is_none_or(|s| s.title != *section) {
-            sections.push(SectionData { title: (*section).into(), fields: vec![] });
-        }
-        let f = FieldData { label: (*label).into(), kind: (*ty).into(), value: String::new(), extra_json: String::new() };
-        sections.last_mut().expect("pushed above").fields.push(f);
-    }
-    let mut i = item_data(&Item { kind: kind.clone(), ..Default::default() });
-    i.sections = sections;
-    i
+    item_data(&core::item::template(&kind))
 }
 
-type Template = &'static [(&'static str, &'static str, &'static str)];
-
-/// (id, name, [(section, label, type)]). Logins and passwords use the built-in
-/// username/password/URL/one-time code fields instead of sections.
-const KINDS: &[(&str, &str, Template)] = &[
-    ("login", "Login", &[]),
-    ("password", "Password", &[]),
-    ("note", "Secure Note", &[]),
-    (
-        "card",
-        "Credit Card",
-        &[
-            ("", "Cardholder name", "text"),
-            ("", "Type", "card_type"),
-            ("", "Number", "card_number"),
-            ("", "Verification number", "concealed"),
-            ("", "Expiry date", "month_year"),
-            ("", "Valid from", "month_year"),
-            ("", "PIN", "concealed"),
-        ],
-    ),
-    (
-        "identity",
-        "Identity",
-        &[
-            ("Identification", "First name", "text"),
-            ("Identification", "Last name", "text"),
-            ("Identification", "Birth date", "date"),
-            ("Identification", "Occupation", "text"),
-            ("Address", "Address", "address"),
-            ("Contact", "Email", "email"),
-            ("Contact", "Phone", "phone"),
-        ],
-    ),
-    ("document", "Document", &[]),
-    ("ssh_key", "SSH Key", &[("", "Private key", "ssh_key"), ("", "Public key", "text"), ("", "Fingerprint", "text")]),
-    (
-        "api_credential",
-        "API Credential",
-        &[("", "Username", "text"), ("", "Credential", "concealed"), ("", "Type", "menu"), ("", "Hostname", "text"), ("", "Expires", "date")],
-    ),
-    (
-        "bank",
-        "Bank Account",
-        &[
-            ("", "Bank name", "text"),
-            ("", "Name on account", "text"),
-            ("", "Type", "menu"),
-            ("", "Routing number", "text"),
-            ("", "Account number", "concealed"),
-            ("", "SWIFT", "text"),
-            ("", "IBAN", "concealed"),
-            ("", "PIN", "concealed"),
-        ],
-    ),
-    (
-        "database",
-        "Database",
-        &[
-            ("", "Type", "menu"),
-            ("", "Server", "text"),
-            ("", "Port", "text"),
-            ("", "Database", "text"),
-            ("", "Username", "text"),
-            ("", "Password", "concealed"),
-        ],
-    ),
-    ("server", "Server", &[("", "URL", "url"), ("", "Username", "text"), ("", "Password", "concealed")]),
-    ("wifi", "Wi-Fi", &[("", "Network name", "text"), ("", "Wireless password", "concealed"), ("", "Security", "menu")]),
-    (
-        "passport",
-        "Passport",
-        &[
-            ("", "Full name", "text"),
-            ("", "Number", "text"),
-            ("", "Issuing country", "text"),
-            ("", "Nationality", "text"),
-            ("", "Date of birth", "date"),
-            ("", "Issued on", "date"),
-            ("", "Expiry date", "date"),
-        ],
-    ),
-    (
-        "driver_license",
-        "Driver License",
-        &[
-            ("", "Full name", "text"),
-            ("", "Number", "text"),
-            ("", "License class", "text"),
-            ("", "State", "text"),
-            ("", "Country", "text"),
-            ("", "Date of birth", "date"),
-            ("", "Expiry date", "date"),
-        ],
-    ),
-    (
-        "membership",
-        "Membership",
-        &[("", "Group", "text"), ("", "Member name", "text"), ("", "Member ID", "text"), ("", "Member since", "month_year"), ("", "PIN", "concealed")],
-    ),
-    (
-        "crypto_wallet",
-        "Crypto Wallet",
-        &[("", "Recovery phrase", "concealed"), ("", "Password", "concealed"), ("", "Wallet address", "text")],
-    ),
-    (
-        "software_license",
-        "Software License",
-        &[("", "License key", "concealed"), ("", "Licensed to", "text"), ("", "Registered email", "email"), ("", "Version", "text")],
-    ),
-];
 
 // ---------- Servers ----------
 
@@ -1742,7 +1583,7 @@ impl PlaintextApp {
                     vault_id: r.vault.to_string(),
                     id: r.id.to_string(),
                     title: r.item.title.clone(),
-                    subtitle: subtitle(&r.item),
+                    subtitle: r.item.subtitle(),
                     findings: f
                         .iter()
                         .map(|x| match x {
@@ -2156,7 +1997,7 @@ fn summary(r: &Row) -> ItemSummary {
         id: r.id.to_string(),
         kind: i.kind.clone(),
         title: i.title.clone(),
-        subtitle: subtitle(i),
+        subtitle: i.subtitle(),
         favorite: i.favorite,
         archived: i.was_archived(),
         trashed: trashed(i),

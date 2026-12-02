@@ -3,8 +3,8 @@ name: CI
 on:
   push:
     branches: [main]
-    # docs/s holds the built wasm, which the wasm job checks.
-    paths: ["**", "!*.md", "!docs/**", docs/s/**]
+    # docs/s and docs/app hold the built wasm, which the wasm job checks.
+    paths: ["**", "!*.md", "!docs/**", docs/s/**, docs/app/**]
   pull_request:
 
 concurrency:
@@ -65,6 +65,41 @@ jobs:
         run: |
           key=$(sed -n "s/^key='\(.*\)'$/\1/p" docs/install)
           [ -n "$key" ] && grep -qF "$key" docs/docs/cli/index.html
+      - name: Nothing on getplaintext.org loads from another origin
+        working-directory: ${{ env.SRC }}
+        run: tools/same-origin.sh
+
+  # The web app's flows in Chrome against a local server (tools/webapp/run.sh): the only test of the idle lock, tab
+  # takeover, CORS from another origin and the CSP. WebKit runs locally (run.sh without BROWSERS).
+  webapp:
+    if: github.event_name != 'pull_request' || contains(fromJSON('["backmeupplz","renovate","claude","radiant"]'), github.event.pull_request.user.login)
+    runs-on: macos-latest
+    timeout-minutes: 30
+    env:
+      CARGO_INCREMENTAL: 1 # see check
+    steps:
+      - name: Sources and Rust
+        run: |
+          ci="${PWD%%/work/*}/ci/plaintext.noindex" # .noindex keeps Spotlight out of the builds
+          mkdir -p "$ci" && cd "$ci"
+          rm -f src/.git/index.lock src/.git/shallow.lock # left by a cancelled run
+          [ -d src/.git ] || git init -q src
+          git -C src cat-file -e "$GITHUB_SHA^{commit}" 2>/dev/null ||
+            git -C src fetch -q --no-tags "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "+$GITHUB_SHA:refs/ci/head" # a ref: the next fetch only gets what is new
+          git -C src checkout -q -f "$GITHUB_SHA"
+          git -C src clean -fdq # untracked leftovers; target/ and other ignored files stay
+          export CARGO_HOME="$ci/cargo" RUSTUP_HOME="$ci/rustup"
+          [ -x "$CARGO_HOME/bin/rustup" ] || curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --no-modify-path --profile minimal --default-toolchain stable -c clippy
+          "$CARGO_HOME/bin/rustup" update stable --no-self-update >/dev/null
+          printf 'CARGO_HOME=%s\nRUSTUP_HOME=%s\nSRC=%s\n' "$CARGO_HOME" "$RUSTUP_HOME" "$ci/src" >> "$GITHUB_ENV"
+          echo "$CARGO_HOME/bin" >> "$GITHUB_PATH"
+      # Ports of its own: runners on this Mac run side by side.
+      - name: The web app in Chrome
+        working-directory: ${{ env.SRC }}
+        run: |
+          ulimit -n 4096
+          npm ci --prefix tools/webapp --no-audit --no-fund >/dev/null
+          BROWSERS=chrome PORT=$((20000 + $(od -An -N2 -tu2 /dev/urandom) % 20000)) tools/webapp/run.sh # screenshots in tools/webapp/shots, replaced each run
 
   # The extension's core, driven under Node through the extension's own fetch glue against a real server, then both
   # packages. That build is tested and linted, never shipped: no whole-program LTO, which takes several times longer.
@@ -136,12 +171,14 @@ jobs:
           printf 'CARGO_HOME=%s\nRUSTUP_HOME=%s\nSRC=%s\n' "$CARGO_HOME" "$RUSTUP_HOME" "$ci/src" >> "$GITHUB_ENV"
           echo "$CARGO_HOME/bin" >> "$GITHUB_PATH"
       # The Mac builds the same bytes as linux/amd64 (see wasm/build.sh).
-      - name: docs/s matches the source
+      - name: docs/s and docs/app match the source
         working-directory: ${{ env.SRC }}
         run: |
           wasm/build.sh
-          git status --porcelain docs/s
+          wasm/build.sh web
+          git status --porcelain docs/s docs/app
           test -z "$(git status --porcelain docs/s)" || { echo "Run wasm/build.sh and commit docs/s/"; exit 1; }
+          test -z "$(git status --porcelain docs/app)" || { echo "Run wasm/build.sh web and commit docs/app/"; exit 1; }
 
   # Also on every push to main, outside the PR time budget: our own PRs build and test on macOS only, and this is the
   # Linux build (the CLI's Linux-only security-key code, glibc) that would otherwise only show up at release.
@@ -167,6 +204,7 @@ jobs:
         run: |
           key=$(sed -n "s/^key='\(.*\)'$/\1/p" docs/install)
           [ -n "$key" ] && grep -qF "$key" docs/docs/cli/index.html
+      - run: tools/same-origin.sh
 
   wasm-outside:
     if: github.event_name == 'pull_request' && !contains(fromJSON('["backmeupplz","renovate","claude","radiant"]'), github.event.pull_request.user.login)
@@ -179,11 +217,12 @@ jobs:
         with:
           toolchain: 1.99.1 # RUST in wasm/build.sh
           targets: wasm32-unknown-unknown
-      - run: wasm/build.sh
-      - name: docs/s matches the source
+      - run: wasm/build.sh && wasm/build.sh web
+      - name: docs/s and docs/app match the source
         run: |
-          git status --porcelain docs/s
+          git status --porcelain docs/s docs/app
           test -z "$(git status --porcelain docs/s)" || { echo "Run wasm/build.sh and commit docs/s/"; exit 1; }
+          test -z "$(git status --porcelain docs/app)" || { echo "Run wasm/build.sh web and commit docs/app/"; exit 1; }
       - run: wasm/build.sh extension
       - run: PLAINTEXT_REQUIRE_PKG=1 cargo test --locked -p plaintext-wasm --test extension
       - run: python3 extension/package.py

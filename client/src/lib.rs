@@ -1436,6 +1436,75 @@ impl<T: AsyncTransport> Session<T> {
         self.put_item_async(vault, id, it).await
     }
 
+    /// See `purge_item`.
+    pub async fn purge_item_async(&mut self, vault: &Hex, id: Hex) -> Result<()> {
+        if !self.vaults.get(vault).and_then(|v| v.get(&id)).is_some_and(Item::is_trashed) {
+            return Err(Error::NotFound("that item in Recently Deleted".into()));
+        }
+        self.delete_item_async(vault, id).await
+    }
+
+    /// See `delete_item`.
+    pub async fn delete_item_async(&mut self, vault: &Hex, id: Hex) -> Result<()> {
+        self.change_async(vault, |v| v.delete(id)).await
+    }
+
+    /// See `signup`.
+    pub async fn signup_async(t: T, username: &str, password: &str, invite: Option<&str>, device: &str) -> Result<(SecretKey, Result<Self>)> {
+        // Invite codes are `id.secret`; anything else is the server's setup code.
+        let setup = invite.filter(|c| !c.contains('.'));
+        let (sk, mut s) = plaintext_core::signup(username, password, invite.filter(|c| c.contains('.')))?;
+        s.request.setup = setup.map(String::from);
+        call_async::<_, ()>(&t, "POST", "/v1/signup", None, Some(&s.request)).await?;
+        let session = Self::login_async(t, &derive(password, &sk), device).await;
+        Ok((sk, session))
+    }
+
+    /// See `trust_inviter`.
+    pub async fn trust_inviter_async(&mut self, invite: &str) -> Result<()> {
+        let Some((inviter, fp)) = plaintext_core::identity::invite_sender(invite) else { return Ok(()) };
+        self.verify_fingerprint_async(&inviter, &fp).await.map(|_| ())
+    }
+
+    /// See `verify_fingerprint`.
+    pub async fn verify_fingerprint_async(&mut self, username: &str, fingerprint: &str) -> Result<bool> {
+        let want = fingerprint.replace([' ', '-'], "").to_uppercase();
+        if self.fingerprint(username).is_some_and(|f| f.replace(' ', "") == want) {
+            self.mark_verified_async(username).await?;
+            return Ok(false);
+        }
+        let u = self.lookup_async(username).await?;
+        let id = plaintext_core::identity::check_identity(&u.identity)?;
+        if plaintext_core::crypto::fingerprint(&id.username, &id.sign_pk.0, &id.enc_pk.0, &id.kem_pk.0).replace(' ', "") != want {
+            return Err(plaintext_core::Error::KeyChanged(username.into()).into());
+        }
+        let replaced = self.keyring.contacts.contains_key(username);
+        self.keyring.repin_verified(&u.identity)?;
+        self.keyring_dirty = true;
+        self.save_keyring_async().await?;
+        Ok(replaced)
+    }
+
+    async fn lookup_async(&self, username: &str) -> Result<UserInfo> {
+        if !plaintext_core::identity::valid_username(username) {
+            return Err(Error::NotFound(format!("user {username}")));
+        }
+        let u: UserInfo = match self.call_async("GET", &format!("/v1/users/{username}"), NONE).await {
+            Err(Error::Server(404, _)) => return Err(Error::NotFound(format!("user {username}"))),
+            r => r?,
+        };
+        if u.identity.signer != username {
+            return Err(plaintext_core::Error::KeyChanged(username.into()).into());
+        }
+        Ok(u)
+    }
+
+    /// See `mark_verified`.
+    pub async fn mark_verified_async(&mut self, username: &str) -> Result<()> {
+        self.keyring_dirty |= self.keyring.mark_verified(username);
+        self.save_keyring_async().await
+    }
+
     pub async fn logout_async(&self) -> Result<()> {
         self.call_async("POST", "/v1/logout", NONE).await
     }
@@ -1528,13 +1597,7 @@ impl<T: Transport> Session<T> {
     /// The outer error means no account was made. Once it exists the Secret Key
     /// always comes back, even if signing in right after fails (the inner error).
     pub fn signup(t: T, username: &str, password: &str, invite: Option<&str>, device: &str) -> Result<(SecretKey, Result<Self>)> {
-        // Invite codes are `id.secret`; anything else is the server's setup code.
-        let setup = invite.filter(|c| !c.contains('.'));
-        let (sk, mut s) = plaintext_core::signup(username, password, invite.filter(|c| c.contains('.')))?;
-        s.request.setup = setup.map(String::from);
-        call::<_, ()>(&t, "POST", "/v1/signup", None, Some(&s.request))?;
-        let session = Self::login(t, &derive(password, &sk), device);
-        Ok((sk, session))
+        block_on(Self::signup_async(t, username, password, invite, device))
     }
 
     /// The invite code names who sent it and their fingerprint: pin and verify
@@ -1542,8 +1605,7 @@ impl<T: Transport> Session<T> {
     /// this fails with `KeyChanged`: someone may be in the middle. Setup codes
     /// name nobody and are ignored.
     pub fn trust_inviter(&mut self, invite: &str) -> Result<()> {
-        let Some((inviter, fp)) = plaintext_core::identity::invite_sender(invite) else { return Ok(()) };
-        self.verify_fingerprint(&inviter, &fp).map(|_| ())
+        block_on(self.trust_inviter_async(invite))
     }
 
     /// Confirm `username`'s keys against a fingerprint obtained out of band (read
@@ -1552,21 +1614,7 @@ impl<T: Transport> Session<T> {
     /// one; otherwise nothing changes and this fails with `KeyChanged`. Returns
     /// true if an earlier, different pin was replaced.
     pub fn verify_fingerprint(&mut self, username: &str, fingerprint: &str) -> Result<bool> {
-        let want = fingerprint.replace([' ', '-'], "").to_uppercase();
-        if self.fingerprint(username).is_some_and(|f| f.replace(' ', "") == want) {
-            self.mark_verified(username)?;
-            return Ok(false);
-        }
-        let u = self.lookup(username)?;
-        let id = plaintext_core::identity::check_identity(&u.identity)?;
-        if plaintext_core::crypto::fingerprint(&id.username, &id.sign_pk.0, &id.enc_pk.0, &id.kem_pk.0).replace(' ', "") != want {
-            return Err(plaintext_core::Error::KeyChanged(username.into()).into());
-        }
-        let replaced = self.keyring.contacts.contains_key(username);
-        self.keyring.repin_verified(&u.identity)?;
-        self.keyring_dirty = true;
-        self.save_keyring()?;
-        Ok(replaced)
+        block_on(self.verify_fingerprint_async(username, fingerprint))
     }
 
     /// Sign in with keys derived from (password, Secret Key) or an agent key.
@@ -1729,22 +1777,11 @@ impl<T: Transport> Session<T> {
 
     /// A user's directory entry, by exact username.
     fn lookup(&self, username: &str) -> Result<UserInfo> {
-        if !plaintext_core::identity::valid_username(username) {
-            return Err(Error::NotFound(format!("user {username}")));
-        }
-        let u: UserInfo = match self.call("GET", &format!("/v1/users/{username}"), NONE) {
-            Err(Error::Server(404, _)) => return Err(Error::NotFound(format!("user {username}"))),
-            r => r?,
-        };
-        if u.identity.signer != username {
-            return Err(plaintext_core::Error::KeyChanged(username.into()).into());
-        }
-        Ok(u)
+        block_on(self.lookup_async(username))
     }
 
     pub fn mark_verified(&mut self, username: &str) -> Result<()> {
-        self.keyring_dirty |= self.keyring.mark_verified(username);
-        self.save_keyring()
+        block_on(self.mark_verified_async(username))
     }
 
     /// An invite code for a new user (admins; anyone on open servers). Send it to them yourself.
@@ -1947,17 +1984,14 @@ impl<T: Transport> Session<T> {
     /// Delete an item in Recently Deleted for good and push. One that isn't there
     /// (restored on another device, and merged here since the caller looked) stays.
     pub fn purge_item(&mut self, vault: &Hex, id: Hex) -> Result<()> {
-        if !self.vaults.get(vault).and_then(|v| v.get(&id)).is_some_and(Item::is_trashed) {
-            return Err(Error::NotFound("that item in Recently Deleted".into()));
-        }
-        self.delete_item(vault, id)
+        block_on(self.purge_item_async(vault, id))
     }
 
     /// Delete an item for good and push. Its attachments stay on the server until a later
     /// sync collects them (`collect_files`), so another device that brings the item
     /// back with an edit it hadn't pushed doesn't find its files gone.
     pub fn delete_item(&mut self, vault: &Hex, id: Hex) -> Result<()> {
-        block_on(self.change_async(vault, |v| v.delete(id)))
+        block_on(self.delete_item_async(vault, id))
     }
 
     /// Save imported items: each source vault goes to our own vault of that name

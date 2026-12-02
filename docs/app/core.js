@@ -1,0 +1,579 @@
+// The web app's core: the unlocked accounts, this browser's copies, locking.
+// Plaintext's own code (Rust, as WebAssembly) does every key, seal, signature
+// and sync decision, as in the extension; this file only keeps things and
+// answers the page through `ask` (lib/ui.js), like the extension's background.
+//
+// Storage (IndexedDB, this origin only):
+//   accounts  [{key, server, username, sealed, trust}]  (the Secret Key sealed under the password;
+//             trust: the token that spares this browser the account's security key, if it needs one,
+//             which the server only takes with the account's password)
+//   local:<key>  this device's vault and keyring copies, sealed with the Account Key
+//   settings  {lockMinutes}
+// Memory only: each unlocked account's session (token and Account Key), so reloading locks.
+import init, { Account, generate, insecureUrl, itemKinds, itemTemplate, newItemId, strength, totp } from './pkg/plaintext_wasm.js'
+import { send } from './lib/net.js'
+import { useBackend } from './lib/ui.js'
+
+export { generate, insecureUrl, itemKinds, itemTemplate, newItemId, strength, totp }
+
+/** Plaintext Cloud, or the server this copy of the app came from (a self-hosted one). */
+export const DEFAULT_SERVER = location.hostname === 'getplaintext.org' ? 'https://vault.getplaintext.org' : location.origin
+export const CLEAR_S = 90
+const BROWSER = /Firefox\//.test(navigator.userAgent) ? 'Firefox' : /Edg\//.test(navigator.userAgent) ? 'Edge' : /Chrome\//.test(navigator.userAgent) ? 'Chrome' : /Safari\//.test(navigator.userAgent) ? 'Safari' : 'a browser'
+const DEVICE = `Web app in ${BROWSER}`
+/** The server forgets a sign-in waiting for its security key after 5 minutes. */
+const SIGNIN_FOR_MS = 5 * 60_000
+
+/** Load the core, after checking its bytes against the hash index.html pins. */
+export const ready = (async () => {
+  if (!crypto.subtle) throw new Error('Plaintext needs a secure connection: open this page over https://.')
+  const want = document.querySelector('meta[name=plaintext-wasm]').content
+  const bytes = await (await fetch(new URL('pkg/plaintext_wasm_bg.wasm', import.meta.url), { cache: 'no-store' })).arrayBuffer()
+  const got = `sha256-${btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))))}`
+  if (got !== want) throw new Error("Plaintext's code didn't match its published hash, so it wasn't started. Reload the page; if this keeps happening, tell us.")
+  await init({ module_or_path: bytes })
+})()
+
+// ---------- Storage ----------
+
+const db = new Promise((resolve, reject) => {
+  const r = indexedDB.open('plaintext', 1)
+  r.onupgradeneeded = () => r.result.createObjectStore('kv')
+  r.onsuccess = () => resolve(r.result)
+  r.onerror = () => reject(r.error)
+})
+function store(mode, f) {
+  return db.then(
+    (d) =>
+      new Promise((resolve, reject) => {
+        const t = d.transaction('kv', mode)
+        const req = f(t.objectStore('kv'))
+        t.oncomplete = () => resolve(req.result)
+        t.onerror = t.onabort = () => reject(t.error)
+      }),
+  )
+}
+const get = (k) => store('readonly', (s) => s.get(k))
+/** The accounts, kept in memory too for the calls that can't wait for storage. */
+let accountsCache = []
+async function saveAccounts(list) {
+  if (!held) throw fail('busy', 'Plaintext is open in another tab.')
+  accountsCache = list
+  await set('accounts', list)
+}
+const set = (k, v) => store('readwrite', (s) => s.put(v, k))
+const del = (k) => store('readwrite', (s) => s.delete(k))
+
+export const accounts = async () => (await get('accounts')) ?? []
+export async function settings() {
+  const s = { lockMinutes: 10, ...(await get('settings')) }
+  lockMs = s.lockMinutes * 60_000
+  return s
+}
+
+// ---------- Accounts ----------
+
+const open = new Map() // key -> Account (wasm)
+const tokens = new Map() // key -> session token, so locking never has to ask an account that's busy
+const pending = new Map() // key -> {p: PendingSignIn, server, sealed, at}
+let chain = Promise.resolve()
+/** One core call at a time: a Rust session can't serve two at once. */
+function serial(fn) {
+  const run = chain.then(fn)
+  chain = run.catch(() => {})
+  return run
+}
+
+const fail = (name, message) => Object.assign(new Error(message), { name })
+const hostOf = (url) => new URL(url).host
+const base = (server) => server.trim().replace(/\/+$/, '')
+const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1)
+
+function checkServer(server) {
+  let u
+  try {
+    u = new URL(server)
+  } catch {
+    throw fail('refused', "That doesn't look like a server address. It looks like https://vault.example.com.")
+  }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') throw fail('refused', 'A server address starts with https://.')
+  // Browsers let an https:// page reach plain http:// only on this computer.
+  if (insecureUrl(server) || (u.protocol === 'http:' && !['localhost', '127.0.0.1'].includes(u.hostname))) {
+    throw fail('refused', "That address isn't https://. The web app reaches plain http:// only on this computer; for a server on your network, give it an https:// address (a Tailscale name gets one for free).")
+  }
+}
+
+/** Accounts whose copies here couldn't be merged: never saved over, so what they hold isn't lost. */
+const unmerged = new Set()
+/** Keep this device's copies of an account, sealed with its Account Key: only
+ *  while it's still signed in here, and never over copies that couldn't be merged. */
+async function save(key, acct) {
+  // A tab another one took over never writes: that tab keeps the copies now.
+  if (held && accountsCache.some((x) => x.key === key) && !unmerged.has(key)) await set(`local:${key}`, acct.localState())
+}
+
+/** Sync, keep the copies, and say what the user should know: `[{text, key}]`. */
+async function syncOne(key, acct) {
+  let problems
+  try {
+    problems = JSON.parse(await acct.sync()).map((p) => ({ text: cap(p.text), key }))
+  } catch (e) {
+    // Not one this page locked meanwhile, whose logout is what the server answered.
+    if (e.name === 'signed_out' && open.get(key) === acct) ended(key)
+    throw e
+  }
+  await save(key, acct)
+  return problems
+}
+
+/** A sign-in started when Plaintext had locked `at` times mustn't open its account if it
+ *  has locked since, or another tab took over: its session ends instead. */
+function stillOurs(at, server, account) {
+  if (locks === at && held) return
+  endSession(server, JSON.parse(account.sessionState()).token)
+  account.free()
+  throw fail('signed_out', held ? 'Plaintext locked meanwhile. Unlock it again.' : 'Plaintext was opened in another tab meanwhile.')
+}
+
+/** A freshly signed-in account: merge this device's copies, then sync. */
+async function settle(key, acct, at, server) {
+  const problems = []
+  const copies = await get(`local:${key}`)
+  unmerged.delete(key)
+  if (copies)
+    await acct.loadLocal(copies).catch((e) => {
+      unmerged.add(key)
+      problems.push({ key, text: `This device's saved copy couldn't be merged, so changes you make here aren't kept on this device: ${e.message}` })
+    })
+  // Once it's in `open`, a lock signs it out like any other.
+  stillOurs(at, server, acct)
+  open.set(key, acct)
+  tokens.set(key, JSON.parse(acct.sessionState()).token)
+  await save(key, acct)
+  try {
+    problems.push(...(await syncOne(key, acct)))
+  } catch (e) {
+    problems.push({ key, text: e.name === 'network' ? "Couldn't reach the server to sync; showing what this device has." : `Couldn't sync: ${e.message}` })
+  }
+  return problems
+}
+
+async function addAccount(acct, server, sealed, at, trust) {
+  stillOurs(at, server, acct)
+  const username = acct.username()
+  const key = `${username}@${hostOf(server)}`
+  const all = await accounts()
+  stillOurs(at, server, acct) // again: no wait from here to the write
+  trust ||= all.find((x) => x.key === key)?.trust
+  await saveAccounts([...all.filter((x) => x.key !== key), { key, server, username, sealed, ...(trust && { trust }) }])
+  signOut(key)
+  const problems = await settle(key, acct, at, server)
+  lastActive = Date.now()
+  return { key, username, problems }
+}
+
+/** End an account's session on the server too, so a copied token stops
+ *  working. Not waited for: an unreachable server mustn't hold anything up,
+ *  and `keepalive` lets it go out while the tab closes. */
+function signOut(key) {
+  const token = tokens.get(key)
+  const a = accountsCache.find((x) => x.key === key)
+  if (token && a) endSession(a.server, token)
+  forget(key)
+}
+
+function endSession(server, token) {
+  const headers = { 'content-type': 'application/json', authorization: `Bearer ${token}` }
+  const logout = (keepalive) => fetch(`${server}/v1/logout`, { method: 'POST', headers, keepalive, redirect: 'error', credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer' })
+  // A browser that can't keep a cross-origin request alive refuses it at once.
+  logout(true).catch(() => logout(false)).catch(() => {})
+}
+
+/** Drop an account's session here. One still busy with a call is freed once that call ends. */
+function forget(key) {
+  const acct = open.get(key)
+  open.delete(key)
+  tokens.delete(key)
+  // `unmerged` stays: a change still running saves after this, and settle() clears it at the next unlock.
+  if (acct) chain.then(() => acct.free()).catch(() => {})
+}
+
+accounts().then((a) => (accountsCache = a))
+
+/** The server ended an account's session: lock it, and the page once none is left open. */
+function ended(key) {
+  forget(key)
+  if (!open.size) lock()
+}
+
+/** The account `key` names, unlocked. */
+function acct(key) {
+  const a = open.get(key)
+  if (!a) throw fail('signed_out', 'That account is locked. Unlock Plaintext again.')
+  return a
+}
+
+/** Run `f` on an unlocked account and keep its copies after. */
+async function change(key, f) {
+  const a = acct(key)
+  try {
+    return await f(a)
+  } catch (e) {
+    // The server ended the session: keep the change here first (it goes out after
+    // unlocking), then lock that account. Not one this page locked or removed meanwhile,
+    // whose logout is what the server answered.
+    if (e.name === 'signed_out' && open.get(key) === a) {
+      await save(key, a)
+      ended(key)
+    }
+    throw e
+  } finally {
+    // Also when it was locked meanwhile: the change is in this copy, which is freed only after this
+    // (unless another tab took over, which keeps the copies from then on).
+    await save(key, a)
+  }
+}
+
+/** Free the sign-ins waiting for a security key that the server has forgotten:
+ *  each holds the Account Unlock Key. */
+function dropExpired() {
+  for (const [key, w] of pending) {
+    if (Date.now() - w.at <= SIGNIN_FOR_MS) continue
+    pending.delete(key)
+    w.p.free()
+  }
+}
+
+function keyStepFor(key, server, p, sealed) {
+  pending.get(key)?.p.free()
+  pending.set(key, { p, server, sealed, at: Date.now() })
+  // A web page can't ask a key for the server's own RP ID: the approval page or a recovery code it is.
+  return { key, server, page: p.page(), request: { ...JSON.parse(p.request()), allow: [] }, ok: false, error: 'key_needed' }
+}
+
+// ---------- Locking ----------
+
+let lastActive = Date.now()
+let lockMs = 10 * 60_000 // settings' lockMinutes, kept here for the checks that can't wait for storage
+let onLock = () => {}
+/** `f` runs whenever Plaintext locks (idle, another tab took over, or by hand). */
+export const whenLocked = (f) => (onLock = f)
+
+/** Lock if Plaintext has been left alone too long; says whether it did. Timers
+ *  don't run in a frozen or background tab, or while the computer sleeps, so
+ *  this also runs on the first touch and whenever the page comes back. */
+function idleCheck() {
+  dropExpired()
+  if (!open.size || Date.now() - lastActive <= lockMs) return false
+  lock()
+  return true
+}
+/** Only what people do counts as use: a background sync mustn't keep Plaintext unlocked.
+ *  A touch that locks goes no further: not to the view it was aimed at, nor (as the
+ *  click a tap makes) to whatever the unlock page puts under the finger. */
+function touch(e) {
+  if (!idleCheck()) return (lastActive = Date.now())
+  e.stopPropagation()
+  if (e.type !== 'pointerdown' && e.type !== 'touchstart') return
+  const until = Date.now() + 1000
+  addEventListener('click', function swallow(c) {
+    removeEventListener('click', swallow, true)
+    if (Date.now() < until) c.stopPropagation(), c.preventDefault()
+  }, true)
+}
+for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchstart']) addEventListener(ev, touch, { passive: true, capture: true })
+for (const ev of ['focus', 'pageshow']) addEventListener(ev, idleCheck)
+document.addEventListener('visibilitychange', idleCheck)
+// Reloading or closing the tab locks, and locking ends the server sessions; a page
+// kept in the back/forward cache comes back locked.
+addEventListener('pagehide', () => (open.size || pending.size) && lock())
+
+let locks = 0 // how many times Plaintext has locked, so a call that outlived a lock can tell
+/** Lock every account; `quiet`: without showing the unlock page (another tab took over). */
+export function lock(quiet = false) {
+  locks++
+  for (const key of [...open.keys()]) signOut(key)
+  // Only a copy of ours that's still waiting to be cleared.
+  if (clearTimer && document.hasFocus()) {
+    navigator.clipboard.writeText('').catch(() => {})
+    clearTimeout(clearTimer)
+    clearTimer = null
+  }
+  for (const { p } of pending.values()) p.free()
+  pending.clear()
+  if (!quiet) onLock()
+}
+
+setInterval(async () => {
+  if (!open.size && !pending.size) return
+  await settings()
+  idleCheck()
+}, 15_000)
+
+/** Only one tab at a time holds the accounts: two would overwrite each other's
+ *  copies and lose changes. `onLost` runs if another tab takes over. */
+let held = false
+/** Whether this tab holds the accounts (no other tab took over). */
+export const holding = () => held
+export function holdTab(onLost, steal = false) {
+  if (!navigator.locks) return Promise.resolve((held = true))
+  return new Promise((resolve) => {
+    navigator.locks
+      .request('plaintext-app', steal ? { steal: true } : { ifAvailable: true }, (l) => {
+        held = !!l
+        resolve(held)
+        return l ? new Promise(() => {}) : null
+      })
+      .catch(() => {
+        held = false
+        lock(true)
+        onLost()
+      })
+  })
+}
+
+// ---------- What the page asks (lib/ui.js `ask`) ----------
+
+const handlers = {
+  async state() {
+    await ready
+    accountsCache = await accounts()
+    return { accounts: accountsCache.map((a) => ({ key: a.key, server: a.server, username: a.username, unlocked: open.has(a.key) })), settings: await settings() }
+  },
+
+  /** `GET /v1/info`, which also checks the server can be reached. */
+  async info({ server }) {
+    await ready
+    server = base(server)
+    checkServer(server)
+    let r
+    try {
+      r = await send('GET', `${server}/v1/info`)
+    } catch {
+      throw fail('network', `Couldn't reach ${hostOf(server)}. Check the address and your connection. A server of your own needs a Plaintext release newer than 0.1.2 to work with the web app.`)
+    }
+    if (r[0] !== 200) throw fail('server', `${hostOf(server)} doesn't look like a Plaintext server.`)
+    return { ...JSON.parse(new TextDecoder().decode(r[1])), server }
+  },
+
+  async signup({ server, username, password, invite }) {
+    await ready
+    server = base(server)
+    checkServer(server)
+    const at = locks
+    const code = invite?.trim().startsWith('plaintext:invite:') ? invite.trim().slice(17).split(':')[0] : invite
+    const r = await serial(() => Account.signup(send, server, username, password, code || null, DEVICE))
+    const secretKey = r.secretKey()
+    const account = r.account()
+    let added = null
+    let warning = r.warning() ?? null
+    // The account exists now: whatever fails here, the Secret Key still reaches the kit.
+    if (account) added = await serial(() => addAccount(account, server, r.sealedSecretKey(), at)).catch((e) => ((warning = `Your account was created, but this browser couldn't keep it (${e.message}). Save your Emergency Kit, then sign in with it.`), null))
+    return { secretKey, server, username: username.trim(), key: added?.key ?? null, warning }
+  },
+
+  /** Right after signup, the account's own login in its Personal vault (UI.md "First run"). */
+  saveAccountLogin({ key, password, secretKey }) {
+    const a = accountsCache.find((x) => x.key === key)
+    return serial(() => change(key, (acct) => acct.saveAccountLogin(a.server, password, secretKey)))
+  },
+
+  async signIn({ server, secretKey, password }) {
+    await ready
+    server = base(server)
+    checkServer(server)
+    const at = locks
+    let added
+    try {
+      added = await serial(() => Account.add(send, server, password, secretKey, DEVICE))
+    } catch (e) {
+      // The account is found by the Secret Key alone, so a wrong password comes back as a 401.
+      if (e.name === 'tampered' || e.name === 'signed_out') throw fail('tampered', "That password and Secret Key don't match an account on this server. Check both, then try again.")
+      throw e
+    }
+    const p = added.pending()
+    if (p && (locks !== at || !held)) {
+      p.free()
+      throw fail('signed_out', 'Plaintext locked meanwhile. Unlock it again.')
+    }
+    if (p) return keyStepFor(`new@${hostOf(server)}`, server, p, added.sealedSecretKey())
+    return { ok: true, ...(await serial(() => addAccount(added.account(), server, added.sealedSecretKey(), at))) }
+  },
+
+  /** Finish a sign-in that needed the account's security key: after its approval page, or with a recovery code. */
+  async finishKey({ key, recovery }) {
+    const w = pending.get(key)
+    if (!w || Date.now() - w.at > SIGNIN_FOR_MS) throw fail('expired', 'This sign-in took too long. Start over.')
+    // Out of `pending` first: locking or expiring mustn't free it while `finish` still uses it.
+    pending.delete(key)
+    const at = locks
+    let account, trust
+    try {
+      account = await serial(() => w.p.finish(recovery || null, null))
+      trust = w.p.trust()
+    } catch (e) {
+      // Not approved yet, say: it waits again, for what's left of its time, unless Plaintext locked meanwhile.
+      if (locks === at && e.name !== 'expired') pending.set(key, w)
+      else w.p.free()
+      throw e
+    }
+    w.p.free()
+    stillOurs(at, w.server, account)
+    if (!w.sealed) return { ok: true, ...(await serial(() => settleUnlocked(key, account, w.server, at, trust))) }
+    return { ok: true, ...(await serial(() => addAccount(account, w.server, w.sealed, at, trust))) }
+  },
+
+  /** Give up on a sign-in waiting for its security key. */
+  dropKey({ key }) {
+    pending.get(key)?.p.free()
+    pending.delete(key)
+  },
+
+  /** Unlock every account this password opens. */
+  async unlock({ password }) {
+    await ready
+    const at = locks
+    const results = []
+    for (const a of await accounts()) {
+      if (locks !== at || !held) break
+      if (open.has(a.key)) {
+        results.push({ key: a.key, ok: true })
+        continue
+      }
+      try {
+        const r = await serial(() => Account.unlock(send, a.server, password, a.sealed, DEVICE, a.trust ?? null))
+        const p = r.pending()
+        if (p) {
+          results.push(keyStepFor(a.key, a.server, p, null))
+          continue
+        }
+        results.push({ key: a.key, ok: true, problems: await serial(() => settle(a.key, r.account(), at, a.server)) })
+      } catch (e) {
+        results.push({ key: a.key, ok: false, error: e.name, message: e.message })
+      }
+    }
+    // Locked meanwhile, or another tab took over: what opened is locked again, and nothing waits for a key.
+    if (locks !== at || !held) {
+      for (const r of results) if (r.error === 'key_needed') handlers.dropKey(r)
+      throw fail('signed_out', 'Plaintext locked meanwhile. Unlock it again.')
+    }
+    if (results.some((r) => r.ok)) lastActive = Date.now()
+    return results
+  },
+
+  lock() {
+    lock()
+  },
+
+  /** Sync every unlocked account. */
+  async sync() {
+    // A background sync that finds Plaintext left alone too long locks instead: no use of keys that should be gone.
+    if (idleCheck()) return []
+    const problems = []
+    for (const key of open.keys()) {
+      try {
+        problems.push(...(await serial(() => syncOne(key, acct(key)))))
+      } catch (e) {
+        problems.push({ key, text: e.name === 'network' ? "Couldn't reach the server to sync; showing what this device has." : `Couldn't sync: ${e.message}` })
+      }
+    }
+    return problems
+  },
+
+  // Reads wait their turn too: an account is busy (and can't answer) while a call runs.
+
+  /** Every unlocked account's vaults: `[{key, username, server, vaults}]`. */
+  vaults() {
+    return serial(() => accountsCache.filter((a) => open.has(a.key)).map((a) => ({ key: a.key, username: a.username, server: a.server, vaults: JSON.parse(open.get(a.key).vaults()) })))
+  },
+
+  /** Rows from every unlocked account (or one vault), each with its account's `key`. */
+  items({ query = '', which = 'all', key, vault }) {
+    return serial(() => {
+      const rows = []
+      for (const [k, a] of open) if (!key || k === key) rows.push(...JSON.parse(a.items(query, which, vault ?? null)).map((r) => ({ ...r, key: k })))
+      if (which === 'deleted') rows.sort((a, b) => b.trashed - a.trashed)
+      else rows.sort((a, b) => b.favorite - a.favorite || a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }))
+      return rows
+    })
+  },
+
+  /** An item, with its vault's name and whether you may change it: `{item, vault_name, writable}`. */
+  item({ key, vault, id }) {
+    return serial(() => {
+      const a = acct(key)
+      const v = JSON.parse(a.vaults()).find((x) => x.id === vault)
+      return { item: JSON.parse(a.item(vault, id)), vault_name: v?.name ?? '', writable: !!v?.writable }
+    })
+  },
+  putItem({ key, vault, id, fresh, item }) {
+    return serial(() => change(key, (a) => a.putItem(vault, id ?? null, !!fresh, JSON.stringify(item))))
+  },
+  setFlags({ key, vault, id, favorite, archived }) {
+    return serial(() => change(key, (a) => a.setFlags(vault, id, favorite, archived)))
+  },
+  setTrashed({ key, vault, id, trashed }) {
+    return serial(() => change(key, (a) => a.setTrashed(vault, id, trashed)))
+  },
+  purge({ key, vault, id }) {
+    return serial(() => change(key, (a) => a.purge(vault, id)))
+  },
+
+  /** Sign out of an account on this browser: its session ends and its copies here go. */
+  async remove({ key }) {
+    signOut(key)
+    // Before any wait: a sync that ends meanwhile mustn't keep its copies again.
+    accountsCache = accountsCache.filter((a) => a.key !== key)
+    await saveAccounts((await accounts()).filter((a) => a.key !== key))
+    await del(`local:${key}`)
+  },
+
+  async setSettings(s) {
+    await set('settings', { ...(await settings()), ...s })
+    await settings()
+  },
+
+  /** What to say after a copy (lib/ui.js `copy`). */
+  copied() {
+    clearLater()
+    // Only Chromium lets a page write the clipboard later, without a click.
+    return navigator.userAgentData
+      ? `Copied. Clears in ${CLEAR_S} s, or when Plaintext locks, while this page stays open.`
+      : "Copied. This browser doesn't let Plaintext clear it later, so clear the clipboard yourself when you're done."
+  },
+}
+
+async function settleUnlocked(key, account, server, at, trust) {
+  const all = await accounts()
+  stillOurs(at, server, account)
+  if (trust) await saveAccounts(all.map((a) => (a.key === key ? { ...a, trust } : a)))
+  return { key, problems: await settle(key, account, at, server) }
+}
+
+let clearTimer
+/** Clear the clipboard 90 seconds after a copy. Browsers let a page write it only
+ *  while it has the focus, so a clear that comes while it hasn't waits for it. */
+function clearLater() {
+  clearTimeout(clearTimer)
+  clearTimer = setTimeout(clearNow, CLEAR_S * 1000)
+}
+function clearNow() {
+  if (!document.hasFocus()) return addEventListener('focus', clearNow, { once: true })
+  navigator.clipboard.writeText('').catch(() => {})
+  clearTimer = null
+}
+/** Copy what must stay on the clipboard (the Emergency Kit): no clear, and none still waiting from an earlier copy. */
+export async function copyToKeep(text) {
+  await navigator.clipboard.writeText(text)
+  clearTimeout(clearTimer)
+  removeEventListener('focus', clearNow)
+  clearTimer = null
+}
+
+useBackend(async (action, data) => {
+  const h = handlers[action]
+  if (!h) throw fail('refused', `Unknown action ${action}`)
+  // A tab that another one took over does nothing until it takes it back.
+  if (!held && action !== 'state') throw fail('busy', 'Plaintext is open in another tab.')
+  return h(data)
+})

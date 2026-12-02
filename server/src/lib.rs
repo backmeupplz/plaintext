@@ -25,9 +25,11 @@ use rusqlite::{Connection, OptionalExtension, Transaction, params};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 
+mod web;
 mod webauthn;
 #[doc(hidden)]
 pub use webauthn::soft::SoftKey;
+pub use web::{ORIGIN as WEB_ORIGIN, origin_ok as web_origin_ok};
 
 // ponytail: one connection behind a mutex; a self-hosted vault server is nowhere
 // near SQLite's single-writer limit. Pool readers if that ever changes.
@@ -289,6 +291,11 @@ pub struct Config {
     pub stripe_key: Option<String>,
     /// Where Stripe's API is. `None`: `https://api.stripe.com` (tests run their own).
     pub stripe_api: Option<String>,
+    /// Origins the web app is served from, which may call the API (CORS):
+    /// `WEB_ORIGIN` and any the operator adds (DESIGN "The web app").
+    pub web_origins: Vec<String>,
+    /// Serve the web app's static bundle at `/app/` (`PLAINTEXT_WEB=1`).
+    pub web: bool,
     /// Where Stripe sends people once they've paid. With it, instead of `checkout`,
     /// the server makes a Stripe Checkout Session for each person it offers one to
     /// (`checkout_session`), with `stripe_key` (which may then create Checkout Sessions too).
@@ -319,6 +326,8 @@ fn app(db: Connection, cfg: Config) -> Router {
         }
     });
     let hsts = cfg.hsts;
+    let web = cfg.web;
+    let origins = Arc::new(cfg.web_origins.clone());
     let limiter = Arc::new(Limiter::new(cfg.limit_clock.unwrap_or(now)));
     let limits = axum::middleware::from_fn(rate_limit);
     let big = |n: usize| (axum::middleware::from_fn_with_state(db.clone(), signed_in), DefaultBodyLimit::max(n));
@@ -367,6 +376,9 @@ fn app(db: Connection, cfg: Config) -> Router {
         .layer(axum::Extension(cfg))
         .layer(axum::Extension(limiter))
         .with_state(db)
+        .merge(web::routes(web))
+        // Outer, so preflights never reach the routes, and refusals carry it too.
+        .layer(axum::middleware::from_fn_with_state(origins, web::cors))
         // Outermost, so 404s and body-limit refusals carry it too.
         .layer(axum::middleware::map_response(move |mut r: Response| async move {
             if hsts {
