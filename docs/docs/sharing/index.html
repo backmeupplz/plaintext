@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sharing · Plaintext docs</title>
+<meta name="description" content="Share Plaintext vaults with roles and expiry under signed, hash-chained rosters, verify people by fingerprint or invite, send single items to an inbox, and make share links that decrypt in the browser.">
+<link rel="canonical" href="https://getplaintext.org/docs/sharing/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfbf8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111110" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" href="/fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/instrument-serif-italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css?v=1">
+<script type="module" src="/field.js?v=1"></script>
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Plaintext">
+<meta property="og:url" content="https://getplaintext.org/docs/sharing/">
+<meta property="og:title" content="Sharing · Plaintext docs">
+<meta property="og:description" content="Share Plaintext vaults with roles and expiry under signed, hash-chained rosters, verify people by fingerprint or invite, send single items to an inbox, and make share links that decrypt in the browser.">
+<meta property="og:image" content="https://getplaintext.org/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Rows of ciphertext running across a dark page resolve into the words: the server only ever sees ciphertext.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://getplaintext.org/og.png">
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/"}, {"@type": "ListItem", "position": 2, "name": "Docs", "item": "https://getplaintext.org/docs/"}, {"@type": "ListItem", "position": 3, "name": "Sharing", "item": "https://getplaintext.org/docs/sharing/"}]}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<div class="sky band" aria-hidden="true" data-density="0.8"></div>
+
+<header class="top" data-calm>
+  <a class="mark" href="/" aria-label="Plaintext home">plain<span>text</span></a>
+  <nav aria-label="Site">
+    <a href="/docs/">docs</a>
+    <a href="/docs/self-hosting/">self-host</a>
+    <a href="/docs/security/">security</a>
+    <a href="https://git.borodutch.com/backmeupplz/plaintext">source</a>
+  </nav>
+</header>
+
+<main id="main" class="docs" data-say="reader, writer, owner|--expires 30d|signed, hash-chained rosters|compare fingerprints|the key stays in the fragment">
+  <div class="dochead">
+    <p class="kicker" data-calm><b>docs</b> &middot; sharing</p>
+    <h1 data-calm>You can share without trusting the server</h1>
+    <p data-calm>Plaintext shares vaults, single items and links so that the server passes sealed data along without being able to add anyone, swap the keys of anyone you've verified or read what it carries.</p>
+  </div>
+  <nav class="toc" aria-label="Docs">
+    <ol>
+      <li><a href="/docs/">Overview</a></li>
+      <li><a href="/docs/self-hosting/">Self-hosting</a></li>
+      <li><a href="/docs/apps/">Apps</a></li>
+      <li><a href="/docs/extension/">Extension</a></li>
+      <li><a href="/docs/cli/">Command line</a></li>
+      <li><a href="/docs/sharing/" aria-current="page">Sharing</a></li>
+      <li><a href="/docs/agents/">Agents and MCP</a></li>
+      <li><a href="/docs/security/">Security model</a></li>
+    </ol>
+  </nav>
+  <article>
+<h2 id="vaults">Vaults and roles</h2>
+<p>Each vault has its own members, each a reader, a writer or an owner, and readers and writers can have an expiry. Vaults are shared within one server.</p>
+<pre><code>plaintext vault create Family
+plaintext vault share Family bob --role writer
+plaintext vault share Family carol --role reader --expires 30d
+plaintext vault members Family
+plaintext vault revoke Family carol</code></pre>
+<p>A vault's membership is a roster: a signed, hash-chained document that every device checks from its first version, where each new version must be signed by an owner of the previous one. The server can't add anyone to a vault, and every manifest of a vault's items must be signed by someone who could write at the time, so a reader or a removed member can't make other members accept a change.</p>
+<ul>
+<li><strong>Granting</strong> someone access gives them the current vault key, so they can read the vault's history.</li>
+<li><strong>Removing or demoting</strong> someone starts a new epoch: a fresh vault key, sealed to the remaining members, with every item re-sealed in the same change, so nothing written afterwards is readable with the old key.</li>
+<li><strong>Expiry</strong> makes a member count as removed after that time, and the first owner's device that syncs afterwards rotates the key for real.</li>
+<li><strong>Leaving.</strong> Anyone listed can leave a vault with <code>plaintext vault leave</code>.</li>
+</ul>
+<p>Your Personal vault, made at signup, can't be shared, because it holds your account's own login, much as 1Password's Private vault can't be.</p>
+
+<h2 id="verifying">Verifying people</h2>
+<p>A client pins someone's keys the first time it sees them and refuses any later change, and the pins sync in your encrypted keyring. To be sure the first keys were really theirs, compare fingerprints, four groups of six characters, in person or by QR code, and mark them verified with <code>plaintext user verify NAME --yes</code>, or re-pin someone whose key the server swapped with <code>--fingerprint</code> and the fingerprint they read to you. An invite does this for you: the code carries a secret, and the new account proves its keys with it, so the inviter's devices can check the new person's keys without trusting the server, and the new person's client checks the inviter's fingerprint from the code. The apps show "not verified" next to anyone unverified wherever it matters.</p>
+
+<h2 id="send">Sending one item</h2>
+<p><code>plaintext send ITEM --to USER --expires 7d</code> seals a copy of the item's current fields to the recipient's pinned keys, signs it and drops it in their inbox, where they can save it into a vault with <code>plaintext inbox --save ID</code> or delete it. Later edits don't follow the copy.</p>
+
+<h2 id="links">Share links</h2>
+<p>For someone without an account, <code>plaintext link ITEM --expires 7d --views N</code> makes a link. The item's current fields, without password history, passkeys or attachments, are sealed with a random key that exists only in the link's fragment, the part after <code>#</code> that browsers never send to a server. The server stores the sealed copy for at most 30 days, counts views down if you set a limit, and serves it without a login, and the link opens a static page at <code>getplaintext.org/s/</code> that decrypts in the browser. Self-hosters can serve their own copy of that page, as <a href="/docs/self-hosting/#links">the self-hosting guide</a> explains. <code>plaintext open LINK</code> opens a link in the terminal.</p>
+
+<h2 id="agents">Agents and requests</h2>
+<p>AI agents and scripts are members of vaults like people, with their own accounts, roles and expiry. When one needs more, it sends you a signed, sealed access request that lands in your inbox, and you grant it with <code>vault share</code> or send it the item. <a href="/docs/agents/">The agents page</a> covers them.</p>
+
+<h2 id="audit">Audit log</h2>
+<p><code>plaintext vault audit VAULT</code> shows a vault's owners the last thousand entries of its audit log, including every agent read and every write.</p>
+    <nav class="next" aria-label="Previous and next"><a href="/docs/cli/">&larr; Command line</a><a href="/docs/agents/">Agents and MCP &rarr;</a></nav>
+  </article>
+</main>
+
+<footer>
+  <p>Plaintext is MIT-licensed and made by <a href="https://borodutch.com">Borodutch</a>. These docs are drawn from <a href="https://git.borodutch.com/backmeupplz/plaintext/src/branch/main/README.md">README.md</a> and <a href="https://git.borodutch.com/backmeupplz/plaintext/src/branch/main/DESIGN.md">DESIGN.md</a>, which have every detail.</p>
+  <nav aria-label="Footer">
+    <a href="/">home</a>
+    <a href="https://github.com/backmeupplz/plaintext/releases/latest">releases</a>
+    <a href="https://git.borodutch.com/backmeupplz/plaintext">source</a>
+  </nav>
+</footer>
+</body>
+</html>

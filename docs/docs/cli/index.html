@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The command line · Plaintext docs</title>
+<meta name="description" content="Install the plaintext command line on macOS, Linux or Windows, verify a release, sign up, manage items, vaults and accounts, unlock per terminal and use a FIDO2 security key.">
+<link rel="canonical" href="https://getplaintext.org/docs/cli/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfbf8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111110" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" href="/fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/instrument-serif-italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css?v=1">
+<script type="module" src="/field.js?v=1"></script>
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Plaintext">
+<meta property="og:url" content="https://getplaintext.org/docs/cli/">
+<meta property="og:title" content="The command line · Plaintext docs">
+<meta property="og:description" content="Install the plaintext command line on macOS, Linux or Windows, verify a release, sign up, manage items, vaults and accounts, unlock per terminal and use a FIDO2 security key.">
+<meta property="og:image" content="https://getplaintext.org/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Rows of ciphertext running across a dark page resolve into the words: the server only ever sees ciphertext.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://getplaintext.org/og.png">
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/"}, {"@type": "ListItem", "position": 2, "name": "Docs", "item": "https://getplaintext.org/docs/"}, {"@type": "ListItem", "position": 3, "name": "The command line", "item": "https://getplaintext.org/docs/cli/"}]}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<div class="sky band" aria-hidden="true" data-density="0.8"></div>
+
+<header class="top" data-calm>
+  <a class="mark" href="/" aria-label="Plaintext home">plain<span>text</span></a>
+  <nav aria-label="Site">
+    <a href="/docs/">docs</a>
+    <a href="/docs/self-hosting/">self-host</a>
+    <a href="/docs/security/">security</a>
+    <a href="https://git.borodutch.com/backmeupplz/plaintext">source</a>
+  </nav>
+</header>
+
+<main id="main" class="docs" data-say="plaintext get github|plaintext unlock|plaintext key add yubikey|ssh-keygen -Y verify|SHA256SUMS.sig">
+  <div class="dochead">
+    <p class="kicker" data-calm><b>docs</b> &middot; command line</p>
+    <h1 data-calm>Your vault works from the terminal with the plaintext command</h1>
+    <p data-calm>The command line is the most complete Plaintext client today, covering everything from signing up and sharing vaults to agents and imports, and it keeps your Secret Key and session in the operating system's keychain.</p>
+  </div>
+  <nav class="toc" aria-label="Docs">
+    <ol>
+      <li><a href="/docs/">Overview</a></li>
+      <li><a href="/docs/self-hosting/">Self-hosting</a></li>
+      <li><a href="/docs/apps/">Apps</a></li>
+      <li><a href="/docs/extension/">Extension</a></li>
+      <li><a href="/docs/cli/" aria-current="page">Command line</a></li>
+      <li><a href="/docs/sharing/">Sharing</a></li>
+      <li><a href="/docs/agents/">Agents and MCP</a></li>
+      <li><a href="/docs/security/">Security model</a></li>
+    </ol>
+  </nav>
+  <article>
+<h2 id="install">Install</h2>
+<pre><code>curl -fsSL https://getplaintext.org/install | sh   <span class="c"># macOS and Linux</span>
+brew install backmeupplz/tap/plaintext            <span class="c"># or with Homebrew</span></code></pre>
+<p>Before the installer unpacks anything, it checks that the release's checksums are signed by the Plaintext release key and that the download matches them. Windows builds are on the <a href="https://github.com/backmeupplz/plaintext/releases/latest">releases page</a>, and <code>cargo install --locked --path cli</code> in the repository builds it from source.</p>
+
+<h3 id="verify">Checking a release yourself</h3>
+<p>Every release has a <code>SHA256SUMS</code> file signed with the release key, so you can check anything you download from it. Download the archive you want together with <code>SHA256SUMS</code> and <code>SHA256SUMS.sig</code> into one folder and put the key in a file there. Then ask <code>ssh-keygen</code>, which comes with macOS and with OpenSSH on Linux, whether the signature is good, and check that your archive matches the sums with <code>shasum</code>, or with <code>sha256sum -c --ignore-missing SHA256SUMS</code> on a Linux system that doesn't have <code>shasum</code> (on Alpine, install coreutils first).</p>
+<pre><code>echo "release@getplaintext.org ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIN/TcFdPnP6bWhdxrnNt1Ef2hEAmCgB+kRyGWOmpZqQC" > signers
+ssh-keygen -Y verify -f signers -I release@getplaintext.org -n plaintext-release -s SHA256SUMS.sig &lt; SHA256SUMS
+shasum -a 256 -c --ignore-missing SHA256SUMS</code></pre>
+
+<h2 id="start">First steps</h2>
+<pre><code><span class="c"># CODE is the invite an admin sent you; the first account on a new server needs none</span>
+plaintext signup --server https://vault.example.com --username alice --invite CODE
+plaintext add GitHub --username alice --generate --url https://github.com
+plaintext get github
+plaintext vault create Family &amp;&amp; plaintext vault share Family bob --role writer
+plaintext import 1pux ~/Downloads/export.1pux    <span class="c"># also: bitwarden, cxf, csv</span></code></pre>
+<p><code>signup</code> prints your Secret Key once and also saves a login for the new account in its Personal vault, holding the password and Secret Key, like 1Password's own account item. Keep the Secret Key outside the vault too, since a copy inside can't open it.</p>
+
+<h2 id="accounts">Several accounts</h2>
+<p>You can have accounts on several servers, such as your family's and a work one. Each <code>signup</code> or <code>signin</code> adds an account and makes it the default. <code>plaintext account ls</code> lists them, <code>plaintext account use NAME</code> switches, and <code>--account alice@vault.example.com</code> (or <code>PLAINTEXT_ACCOUNT</code>) picks one for a single command. <code>plaintext account delete</code> deletes the account from its server for good, after asking for your password and username; vaults you share stay with the others.</p>
+
+<h2 id="unlocking">Unlocking and locking</h2>
+<p>Your Secret Key and unlocked session live in the OS keychain: the macOS Keychain, Windows Credential Manager or the Linux Secret Service. On machines without a keychain, <code>PLAINTEXT_KEYCHAIN=file</code> keeps them in 0600 files instead.</p>
+<ul>
+<li><strong>Per terminal.</strong> Unlocking lasts 12 hours, and on macOS and Linux only in the terminal you unlocked in, like <code>sudo</code>. A command with no terminal, such as a script, a background job or anything an AI tool runs, can't use it and should use an <a href="/docs/agents/">agent key</a>. On Windows the session is shared by all of your user's programs for now.</li>
+<li><strong>Locking.</strong> <code>plaintext lock</code> ends the session on the server too, except a security key's, which stays with the key.</li>
+<li><strong>Sessions.</strong> <code>plaintext sessions</code> lists your devices' sessions, and <code>--end</code> signs one out.</li>
+</ul>
+
+<h2 id="security-keys">Security keys</h2>
+<p>On a computer that's already signed in, <code>plaintext key add NAME</code> sets up the FIDO2 security key plugged in, such as a YubiKey. After that, <code>plaintext unlock</code> (or any command) in a new terminal asks for the key's PIN and a touch instead of your password. The key needs a FIDO2 PIN, so a touch alone never unlocks; on a YubiKey, <code>ykman fido access change-pin</code> sets one. Losing a key costs nothing, because your password still unlocks, and a new device still needs your password and Secret Key. <code>plaintext key ls</code> lists the keys and <code>plaintext key remove NAME</code> removes one.</p>
+<p>This works on macOS, Windows and Linux. Building from source on Linux needs libudev and pkg-config, and your user needs access to <code>/dev/hidraw*</code>, which systemd gives to whoever is logged in at the computer. The <a href="https://git.borodutch.com/backmeupplz/plaintext/src/branch/main/README.md#the-command-line">README</a> has the details for Windows and older keys.</p>
+
+<h3 id="signin-keys">A security key to sign in</h3>
+<p><code>plaintext signin-key add NAME</code> makes the key plugged in one that signing in to your account on a new device needs, on top of your password and Secret Key, so a stolen password and Secret Key aren't enough. It shows ten recovery codes once, which you should keep apart from your keys. The command line and the extension ask the key themselves; the apps open a page on your server that asks the key in the browser, and you should approve there only a sign-in you just started yourself. <code>plaintext signin-key direct-only on</code> turns that page off for your account. Encryption doesn't change: the key guards who gets a session, never the vault keys.</p>
+
+<h2 id="secrets">Keeping secrets out of arguments</h2>
+<p><code>--password</code>, <code>--totp</code> and <code>--concealed LABEL</code> without a value ask for the secret, or, when stdin is piped, read one line each in that order, because other users of the computer can see a command's arguments.</p>
+
+<h2 id="commands">What else it does</h2>
+<table>
+<thead><tr><th scope="col">area</th><th scope="col">commands</th></tr></thead>
+<tbody>
+<tr><th scope="row">Items</th><td><code>ls</code>, <code>get</code>, <code>add</code>, <code>edit</code>, <code>rm</code>, <code>totp</code>, <code>attach</code>, <code>download</code></td></tr>
+<tr><th scope="row">Vaults</th><td><code>vault create</code>, <code>rename</code>, <code>members</code>, <code>share</code>, <code>revoke</code>, <code>audit</code>, <code>leave</code></td></tr>
+<tr><th scope="row">People</th><td><code>user ls</code>, <code>invite</code>, <code>verify</code>, <code>disable</code>, <code>plan</code></td></tr>
+<tr><th scope="row">Sharing</th><td><code>send</code>, <code>link</code>, <code>open</code>, <code>inbox</code>, <code>request</code></td></tr>
+<tr><th scope="row">Agents</th><td><code>agent create</code>, <code>run</code>, <code>inject</code>, <code>mcp</code></td></tr>
+<tr><th scope="row">Moving in and out</th><td><code>import</code> (1PUX, Bitwarden JSON, Credential Exchange, CSV) and <code>export</code> (Bitwarden JSON)</td></tr>
+<tr><th scope="row">Account</th><td><code>passwd</code>, <code>sessions</code>, <code>account plan</code>, <code>lock</code>, <code>unlock</code></td></tr>
+</tbody>
+</table>
+<p>Each command has <code>--help</code>. When you change your password with <code>plaintext passwd</code>, update the login saved in your Personal vault too, since it isn't updated for you.</p>
+    <nav class="next" aria-label="Previous and next"><a href="/docs/extension/">&larr; Extension</a><a href="/docs/sharing/">Sharing &rarr;</a></nav>
+  </article>
+</main>
+
+<footer>
+  <p>Plaintext is MIT-licensed and made by <a href="https://borodutch.com">Borodutch</a>. These docs are drawn from <a href="https://git.borodutch.com/backmeupplz/plaintext/src/branch/main/README.md">README.md</a> and <a href="https://git.borodutch.com/backmeupplz/plaintext/src/branch/main/DESIGN.md">DESIGN.md</a>, which have every detail.</p>
+  <nav aria-label="Footer">
+    <a href="/">home</a>
+    <a href="https://github.com/backmeupplz/plaintext/releases/latest">releases</a>
+    <a href="https://git.borodutch.com/backmeupplz/plaintext">source</a>
+  </nav>
+</footer>
+</body>
+</html>

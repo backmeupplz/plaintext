@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Security model · Plaintext docs</title>
+<meta name="description" content="Plaintext&#x27;s threat model and cryptography: a hostile server, password plus 128-bit Secret Key, hybrid X25519 + ML-KEM-768 sealing, Ed25519 + ML-DSA-65 signatures, XChaCha20-Poly1305, and the known limits.">
+<link rel="canonical" href="https://getplaintext.org/docs/security/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfbf8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111110" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" href="/fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/instrument-serif-italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css?v=1">
+<script type="module" src="/field.js?v=1"></script>
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Plaintext">
+<meta property="og:url" content="https://getplaintext.org/docs/security/">
+<meta property="og:title" content="Security model · Plaintext docs">
+<meta property="og:description" content="Plaintext&#x27;s threat model and cryptography: a hostile server, password plus 128-bit Secret Key, hybrid X25519 + ML-KEM-768 sealing, Ed25519 + ML-DSA-65 signatures, XChaCha20-Poly1305, and the known limits.">
+<meta property="og:image" content="https://getplaintext.org/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Rows of ciphertext running across a dark page resolve into the words: the server only ever sees ciphertext.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://getplaintext.org/og.png">
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/"}, {"@type": "ListItem", "position": 2, "name": "Docs", "item": "https://getplaintext.org/docs/"}, {"@type": "ListItem", "position": 3, "name": "Security model", "item": "https://getplaintext.org/docs/security/"}]}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<div class="sky band" aria-hidden="true" data-density="0.8"></div>
+
+<header class="top" data-calm>
+  <a class="mark" href="/" aria-label="Plaintext home">plain<span>text</span></a>
+  <nav aria-label="Site">
+    <a href="/docs/">docs</a>
+    <a href="/docs/self-hosting/">self-host</a>
+    <a href="/docs/security/" aria-current="page">security</a>
+    <a href="https://git.borodutch.com/backmeupplz/plaintext">source</a>
+  </nav>
+</header>
+
+<main id="main" class="docs" data-say="X25519 + ML-KEM-768|Ed25519 + ML-DSA-65|Argon2id(m=64 MiB, t=3, p=1)|XChaCha20-Poly1305|HKDF-SHA256|there is no prelogin to downgrade">
+  <div class="dochead">
+    <p class="kicker" data-calm><b>docs</b> &middot; security model</p>
+    <h1 data-calm>Plaintext is built for a server you don't trust</h1>
+    <p data-calm>Plaintext assumes the server is hostile, not merely that its database might leak. It can lie in any response, replay old data, drop or reorder items, hand out wrong public keys and log everything it receives, and none of that should reach your secrets.</p>
+  </div>
+  <nav class="toc" aria-label="Docs">
+    <ol>
+      <li><a href="/docs/">Overview</a></li>
+      <li><a href="/docs/self-hosting/">Self-hosting</a></li>
+      <li><a href="/docs/apps/">Apps</a></li>
+      <li><a href="/docs/extension/">Extension</a></li>
+      <li><a href="/docs/cli/">Command line</a></li>
+      <li><a href="/docs/sharing/">Sharing</a></li>
+      <li><a href="/docs/agents/">Agents and MCP</a></li>
+      <li><a href="/docs/security/" aria-current="page">Security model</a></li>
+    </ol>
+  </nav>
+  <article>
+<h2 id="threat-model">What the server can and can't do</h2>
+<table>
+<thead><tr><th scope="col">the server can</th><th scope="col">the server cannot</th></tr></thead>
+<tbody>
+<tr><td>see usernames, who is in which vault with which role, item counts, padded sizes, write times, device names and IP addresses</td><td>read any item, title, URL, note, vault name, inbox message or attachment</td></tr>
+<tr><td>refuse service or delete everything</td><td>brute-force a password offline, because it would also need the 128-bit Secret Key</td></tr>
+<tr><td>serve a brand-new device an old but genuine vault, or keep two devices on different branches</td><td>swap, drop, add or alter items, roll a device back, or splice two branches, without the client detecting it</td></tr>
+<tr><td>introduce a fake user to someone who hasn't verified anyone yet</td><td>replace the keys of someone you have pinned or verified, or give you a vault key the owner didn't commit to</td></tr>
+<tr><td>let a reader or a removed member write on its own side</td><td>make other members accept that write, because manifests are signed and checked against the roster</td></tr>
+</tbody>
+</table>
+<p>The clients are trusted: native apps and signed builds. The server never serves code that touches keys, so there is no web vault it could tamper with, and the share-link viewer is a static page on this site.</p>
+
+<h2 id="keys">Your keys</h2>
+<pre><code>password ──► Argon2id(64 MiB, t=3, p=1, salt from the Secret Key) ─┐
+Secret Key (128 random bits) ──────────────────────► HKDF-SHA256
+                                        ├─► Account Unlock Key
+                                        └─► login key (Ed25519 + ML-DSA-65)
+
+Account Unlock Key ─seals─► Account Key ─seals─► keyring (identity keys, pins)
+identity key ◄─sealed to── Vault Key (per vault and epoch) ─seals─► items</code></pre>
+<ul>
+<li><strong>The Secret Key</strong> is 128 random bits made on your first device and kept in its keychain and your Emergency Kit. It leaves the device only sealed inside your own vault, so a stolen database can't be cracked by guessing passwords.</li>
+<li><strong>Nothing the server chooses feeds a key.</strong> The salt and Argon2id settings are fixed per protocol version, and there is no prelogin call for a server to lie in, so it can't talk your devices into weaker encryption.</li>
+<li><strong>Logging in</strong> signs a timestamp and the server's address with the login key, so the server stores only a public key, a captured login can't be replayed, and a look-alike server can't relay it to the real one.</li>
+<li><strong>Identity keys are random</strong>, not derived from the password, so a password change keeps your identity, the pins others made of it and every vault.</li>
+<li><strong>There is no recovery.</strong> Lose the password, or the Secret Key along with every device, and the data is gone, because admin or family recovery would be key escrow.</li>
+</ul>
+
+<h2 id="post-quantum">Post-quantum</h2>
+<p>An attacker who records ciphertext today can wait for a quantum computer to break it later, so Plaintext pairs each public-key operation with a post-quantum one.</p>
+<ul>
+<li><strong>Sealing to someone</strong>, which covers vault keys and inbox messages, uses an ephemeral X25519 key and ML-KEM-768 (FIPS 203) together. The blob key is X-Wing's combiner, a SHA3-256 hash of both shared secrets and the ephemeral and recipient X25519 public keys, then HKDF-SHA256. It stays sealed unless both X25519 and ML-KEM-768 are broken, so a flaw in the newer ML-KEM still leaves X25519.</li>
+<li><strong>Signatures</strong> on identities, rosters, manifests, messages and logins are Ed25519 and ML-DSA-65 (FIPS 204) over the same bytes, and a signature counts only if both halves verify.</li>
+<li><strong>Everything else</strong> is symmetric with 256-bit keys, which Grover's algorithm only halves.</li>
+<li><strong>Connections</strong> from the apps and the command line offer the X25519MLKEM768 key exchange first, and browsers do the same for the extension; whether a connection gets it is up to the server's TLS.</li>
+</ul>
+<p>There are four exceptions:</p>
+<ul>
+<li><strong>The Secret Key</strong> has about 64 bits of security under Grover's algorithm against someone who also holds the server's database, on top of your password and an Argon2id run for every guess, like any 128-bit secret.</li>
+<li><strong>Security keys</strong> answer with ECDSA or Ed25519 made in their hardware. That only stands in for possession of the key; it never gets anyone a key to the vaults.</li>
+<li><strong>Passkeys</strong> saved for websites use the algorithm each site asks for, which is P-256 today.</li>
+<li><strong>Fingerprints</strong> are 120 bits of SHA-256, short enough to read aloud; matching one takes about 2<sup>60</sup> quantum hash evaluations, each with a key generation inside.</li>
+</ul>
+
+<h2 id="blobs">One construction everywhere</h2>
+<p>Every sealed blob is <code>0x01 ‖ nonce(24) ‖ XChaCha20-Poly1305(plaintext)</code>, with the version byte in the associated data and no second cipher or legacy path. Each item is one blob, bound by its associated data to its vault and its own id, so the server can't swap fields or items around. Item JSON is padded to a multiple of 256 bytes and attachments to Padmé steps, so the server sees a file's size only to within about six percent.</p>
+
+<h2 id="tamper">Noticing tampering</h2>
+<p>Each vault has a signed manifest that commits to every item, and each device keeps a counter per vault, so it refuses a server that drops an item, adds one, or serves an older copy of a vault it has already seen. Membership is a signed, hash-chained roster, and every wrapped vault key is checked against a value the owner signed, so the server can't hand you a key the owner didn't commit to. Contacts' keys are pinned the first time a client sees them and verified by fingerprint or invite; <a href="/docs/sharing/#verifying">the sharing page</a> explains how.</p>
+
+<h2 id="bitwarden">Lessons from Bitwarden and Vaultwarden</h2>
+<p>Scarlata et al., in <a href="https://eprint.iacr.org/2026/058"><em>Zero Knowledge (About) Encryption: A Comparative Security Analysis of Four Cloud-based Password Managers</em></a> (USENIX Security 2026), found protocol attacks in four cloud password managers. Plaintext's design answers these attacks they found in Bitwarden and Vaultwarden:</p>
+<table>
+<thead><tr><th scope="col">attack</th><th scope="col">what Plaintext does</th></tr></thead>
+<tbody>
+<tr><th scope="row">KDF downgrade at prelogin</th><td>There is no prelogin; the parameters are pinned and the salt comes from the Secret Key.</td></tr>
+<tr><th scope="row">Offline guessing from a leaked database</th><td>The verifier is a hybrid public key that also needs the 128-bit Secret Key.</td></tr>
+<tr><th scope="row">Swapping fields and items</th><td>One AEAD blob per item, ids in the associated data, and every blob committed to by a signed manifest.</td></tr>
+<tr><th scope="row">Server switching off per-item keys</th><td>There are no crypto settings the server controls.</td></tr>
+<tr><th scope="row">Legacy unauthenticated ciphers</th><td>One AEAD and a version byte, with no legacy path.</td></tr>
+<tr><th scope="row">Key escrow and injected keys</th><td>Pinned identities, invite proofs and fingerprints, owner-signed rosters, a check on every wrapped key, and no escrow or admin recovery.</td></tr>
+<tr><th scope="row">Malicious web vault code</th><td>No server-hosted vault; the link viewer is static on getplaintext.org.</td></tr>
+</tbody>
+</table>
+
+<h2 id="limits">Known limits</h2>
+<ul>
+<li><strong>Metadata</strong> such as usernames, memberships, item counts, sizes, timing, device names and IP addresses is visible to the server.</li>
+<li><strong>A new device trusts its first sync</strong>, and someone who hasn't verified anyone trusts the directory on first use; invites and fingerprints close the second gap.</li>
+<li><strong>Forks between devices.</strong> The server can keep one device's writes from another indefinitely. Neither branch can be spliced into the other, but they stay split until the server reunites them.</li>
+<li><strong>History is kept in full</strong>, so a vault used for years carries its signed history in its storage quota.</li>
+</ul>
+<p>DESIGN.md's <a href="https://git.borodutch.com/backmeupplz/plaintext/src/branch/main/DESIGN.md#known-limits">Known limits</a> section lists every one in detail, along with the full protocol.</p>
+    <nav class="next" aria-label="Previous and next"><a href="/docs/agents/">&larr; Agents and MCP</a><span></span></nav>
+  </article>
+</main>
+
+<footer>
+  <p>Plaintext is MIT-licensed and made by <a href="https://borodutch.com">Borodutch</a>. These docs are drawn from <a href="https://git.borodutch.com/backmeupplz/plaintext/src/branch/main/README.md">README.md</a> and <a href="https://git.borodutch.com/backmeupplz/plaintext/src/branch/main/DESIGN.md">DESIGN.md</a>, which have every detail.</p>
+  <nav aria-label="Footer">
+    <a href="/">home</a>
+    <a href="https://github.com/backmeupplz/plaintext/releases/latest">releases</a>
+    <a href="https://git.borodutch.com/backmeupplz/plaintext">source</a>
+  </nav>
+</footer>
+</body>
+</html>

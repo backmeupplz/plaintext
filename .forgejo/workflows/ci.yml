@@ -60,11 +60,11 @@ jobs:
           trap 'trap "" TERM; kill 0' EXIT # the step's process group: whatever is left, once it ends
           cargo nextest run --locked --all-targets --cargo-quiet -E 'not binary_id(plaintext-wasm::extension)'
           wait $clippy
-      - name: The landing page shows the release key docs/install checks
+      - name: The CLI docs show the release key docs/install checks
         working-directory: ${{ env.SRC }}
         run: |
           key=$(sed -n "s/^key='\(.*\)'$/\1/p" docs/install)
-          [ -n "$key" ] && grep -qF "$key" docs/index.html
+          [ -n "$key" ] && grep -qF "$key" docs/docs/cli/index.html
 
   # The extension's core, driven under Node through the extension's own fetch glue against a real server, then both
   # packages. That build is tested and linted, never shipped: no whole-program LTO, which takes several times longer.
@@ -163,10 +163,10 @@ jobs:
           $s apt-get update -qq && $s apt-get install -y -qq libudev-dev pkg-config
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
-      - name: The landing page shows the release key docs/install checks
+      - name: The CLI docs show the release key docs/install checks
         run: |
           key=$(sed -n "s/^key='\(.*\)'$/\1/p" docs/install)
-          [ -n "$key" ] && grep -qF "$key" docs/index.html
+          [ -n "$key" ] && grep -qF "$key" docs/docs/cli/index.html
 
   wasm-outside:
     if: github.event_name == 'pull_request' && !contains(fromJSON('["backmeupplz","renovate","claude","radiant"]'), github.event.pull_request.user.login)

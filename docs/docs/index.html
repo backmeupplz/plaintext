@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plaintext documentation</title>
+<meta name="description" content="How Plaintext works and where to start: run your own server, install the command line, use the apps and the browser extension, give AI agents their own access, and read the security model.">
+<link rel="canonical" href="https://getplaintext.org/docs/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfbf8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111110" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" href="/fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/instrument-serif-italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css?v=1">
+<script type="module" src="/field.js?v=1"></script>
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Plaintext">
+<meta property="og:url" content="https://getplaintext.org/docs/">
+<meta property="og:title" content="Plaintext documentation">
+<meta property="og:description" content="How Plaintext works and where to start: run your own server, install the command line, use the apps and the browser extension, give AI agents their own access, and read the security model.">
+<meta property="og:image" content="https://getplaintext.org/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Rows of ciphertext running across a dark page resolve into the words: the server only ever sees ciphertext.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://getplaintext.org/og.png">
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/"}, {"@type": "ListItem", "position": 2, "name": "Docs", "item": "https://getplaintext.org/docs/"}]}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<div class="sky band" aria-hidden="true" data-density="0.8"></div>
+
+<header class="top" data-calm>
+  <a class="mark" href="/" aria-label="Plaintext home">plain<span>text</span></a>
+  <nav aria-label="Site">
+    <a href="/docs/" aria-current="page">docs</a>
+    <a href="/docs/self-hosting/">self-host</a>
+    <a href="/docs/security/">security</a>
+    <a href="https://git.borodutch.com/backmeupplz/plaintext">source</a>
+  </nav>
+</header>
+
+<main id="main" class="docs" data-say="the server only ever sees ciphertext|password + Secret Key|one Rust core in every client|self-hosted or Plaintext Cloud">
+  <div class="dochead">
+    <p class="kicker" data-calm><b>docs</b> &middot; overview</p>
+    <h1 data-calm>Plaintext documentation</h1>
+    <p data-calm>Plaintext is a post-quantum, end-to-end encrypted password manager for a server you don't have to trust. These pages explain how to run it, how to use each client and how it keeps your vaults safe.</p>
+  </div>
+  <nav class="toc" aria-label="Docs">
+    <ol>
+      <li><a href="/docs/" aria-current="page">Overview</a></li>
+      <li><a href="/docs/self-hosting/">Self-hosting</a></li>
+      <li><a href="/docs/apps/">Apps</a></li>
+      <li><a href="/docs/extension/">Extension</a></li>
+      <li><a href="/docs/cli/">Command line</a></li>
+      <li><a href="/docs/sharing/">Sharing</a></li>
+      <li><a href="/docs/agents/">Agents and MCP</a></li>
+      <li><a href="/docs/security/">Security model</a></li>
+    </ol>
+  </nav>
+  <article>
+<h2 id="how-it-works">How it works</h2>
+<p>Every item is encrypted on your devices with a key derived from your password and a 128-bit Secret Key that is made on your first device and never sent to the server in the clear. The server stores sealed blobs, checks who may fetch them and passes them along, so a stolen database, a curious admin or a compromised host sees only ciphertext and can't guess your password offline. Vault keys are sealed with X25519 and ML-KEM-768 together and everything is signed with Ed25519 and ML-DSA-65 together, so what the server stores stays sealed against a future quantum computer as well.</p>
+<p>Your account can live on a server you run yourself, at any address you like, or on Plaintext Cloud, which we host, and the same holds for both: either one keeps your vaults only as ciphertext. One person can have accounts on several servers, such as a family one and a work one, and the clients show them side by side.</p>
+
+<h2 id="status">Where things stand</h2>
+<p>Plaintext is in early development. The protocol, the server, the command line and the MCP server for AI agents work and are tested end to end. The apps for iPhone, iPad, Mac and Android and the browser extension are being built and tested, and they aren't in the App Store or Google Play yet. Native desktop apps for Linux and Windows are on the way; until then, those systems have the command line.</p>
+
+<h2 id="start">Where to start</h2>
+<ul class="cards">
+  <li><a href="/docs/self-hosting/"><b>Self-hosting</b>Run the server with one Docker command, give it an address, and back it up.</a></li>
+  <li><a href="/docs/cli/"><b>Command line</b>Install <code>plaintext</code>, sign up, add and find items, and unlock with a security key.</a></li>
+  <li><a href="/docs/apps/"><b>Apps</b>What the iPhone, iPad, Mac and Android apps do, and how they unlock.</a></li>
+  <li><a href="/docs/extension/"><b>Browser extension</b>Filling logins in Chrome and Firefox, and what the extension keeps.</a></li>
+  <li><a href="/docs/sharing/"><b>Sharing</b>Vaults with roles and expiry, verifying people, inbox items and links.</a></li>
+  <li><a href="/docs/agents/"><b>Agents and MCP</b>Accounts for scripts and AI agents, secret references and the MCP server.</a></li>
+  <li><a href="/docs/security/"><b>Security model</b>The threat model, the keys, the post-quantum design and the known limits.</a></li>
+</ul>
+
+<h2 id="quick-start">The quickest way to try it</h2>
+<p>Start a server on your own machine, install the command line and create the first account, which becomes the server's admin. Without <code>PLAINTEXT_URL</code>, the server accepts sign-ins only for <code>localhost</code>, which is exactly right for a first try.</p>
+<pre><code>docker run -d --name plaintext -v plaintext:/data -p 127.0.0.1:8080:8080 ghcr.io/backmeupplz/plaintext-server
+curl -fsSL https://getplaintext.org/install | sh
+plaintext signup --server http://localhost:8080 --username alice
+plaintext add GitHub --username alice --generate --url https://github.com
+plaintext get github</code></pre>
+<p>When you want to use it from your phone or other computers, follow <a href="/docs/self-hosting/">the self-hosting guide</a> to put the server behind HTTPS at a real address.</p>
+
+<h2 id="more">Going deeper</h2>
+<p>The full protocol, with every construction, attack and limit, is in <a href="https://git.borodutch.com/backmeupplz/plaintext/src/branch/main/DESIGN.md">DESIGN.md</a>. How the apps should look and behave is in <a href="https://git.borodutch.com/backmeupplz/plaintext/src/branch/main/UI.md">UI.md</a>, and a feature-by-feature comparison with 1Password is in <a href="https://git.borodutch.com/backmeupplz/plaintext/src/branch/main/PARITY.md">PARITY.md</a>.</p>
+    <nav class="next" aria-label="Previous and next"><span></span><a href="/docs/self-hosting/">Self-hosting &rarr;</a></nav>
+  </article>
+</main>
+
+<footer>
+  <p>Plaintext is MIT-licensed and made by <a href="https://borodutch.com">Borodutch</a>. These docs are drawn from <a href="https://git.borodutch.com/backmeupplz/plaintext/src/branch/main/README.md">README.md</a> and <a href="https://git.borodutch.com/backmeupplz/plaintext/src/branch/main/DESIGN.md">DESIGN.md</a>, which have every detail.</p>
+  <nav aria-label="Footer">
+    <a href="/">home</a>
+    <a href="https://github.com/backmeupplz/plaintext/releases/latest">releases</a>
+    <a href="https://git.borodutch.com/backmeupplz/plaintext">source</a>
+  </nav>
+</footer>
+</body>
+</html>

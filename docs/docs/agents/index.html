@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agents and MCP · Plaintext docs</title>
+<meta name="description" content="Give scripts and AI agents their own Plaintext accounts with per-vault roles and expiry, inject secrets with plaintext run and inject, and connect Claude Code, Claude Desktop or Cursor through the MCP server.">
+<link rel="canonical" href="https://getplaintext.org/docs/agents/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfbf8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111110" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" href="/fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/instrument-serif-italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css?v=1">
+<script type="module" src="/field.js?v=1"></script>
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Plaintext">
+<meta property="og:url" content="https://getplaintext.org/docs/agents/">
+<meta property="og:title" content="Agents and MCP · Plaintext docs">
+<meta property="og:description" content="Give scripts and AI agents their own Plaintext accounts with per-vault roles and expiry, inject secrets with plaintext run and inject, and connect Claude Code, Claude Desktop or Cursor through the MCP server.">
+<meta property="og:image" content="https://getplaintext.org/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Rows of ciphertext running across a dark page resolve into the words: the server only ever sees ciphertext.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://getplaintext.org/og.png">
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/"}, {"@type": "ListItem", "position": 2, "name": "Docs", "item": "https://getplaintext.org/docs/"}, {"@type": "ListItem", "position": 3, "name": "Agents and MCP", "item": "https://getplaintext.org/docs/agents/"}]}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<div class="sky band" aria-hidden="true" data-density="0.8"></div>
+
+<header class="top" data-calm>
+  <a class="mark" href="/" aria-label="Plaintext home">plain<span>text</span></a>
+  <nav aria-label="Site">
+    <a href="/docs/">docs</a>
+    <a href="/docs/self-hosting/">self-host</a>
+    <a href="/docs/security/">security</a>
+    <a href="https://git.borodutch.com/backmeupplz/plaintext">source</a>
+  </nav>
+</header>
+
+<main id="main" class="docs" data-say="pt://Infra/Prod DB/password|plaintext run -- ./migrate|plaintext mcp|run_with_secrets|request_access">
+  <div class="dochead">
+    <p class="kicker" data-calm><b>docs</b> &middot; agents and mcp</p>
+    <h1 data-calm>Scripts and AI agents get accounts of their own</h1>
+    <p data-calm>Agents are first-class accounts owned by a person, with access to only the vaults you give them. They use secrets by running commands with the secrets injected, so the values don't end up in the model's context or transcripts by accident. That is not a wall against a model set on reading them; the boundary is which vaults the agent can read.</p>
+  </div>
+  <nav class="toc" aria-label="Docs">
+    <ol>
+      <li><a href="/docs/">Overview</a></li>
+      <li><a href="/docs/self-hosting/">Self-hosting</a></li>
+      <li><a href="/docs/apps/">Apps</a></li>
+      <li><a href="/docs/extension/">Extension</a></li>
+      <li><a href="/docs/cli/">Command line</a></li>
+      <li><a href="/docs/sharing/">Sharing</a></li>
+      <li><a href="/docs/agents/" aria-current="page">Agents and MCP</a></li>
+      <li><a href="/docs/security/">Security model</a></li>
+    </ol>
+  </nav>
+  <article>
+<h2 id="create">Create an agent</h2>
+<pre><code>plaintext agent create deploy-bot --vault Infra --role reader --expires 30d   <span class="c"># prints a ptk_… key once</span></code></pre>
+<p>This makes the account, pins and verifies it for you, gives it access to the vault and prints its 256-bit <code>ptk_…</code> key once. Access is per vault, with a role and an expiry, and it is enforced by keys, because an agent only ever receives the keys of vaults it's in. Agents can't create vaults, invite people or create other agents, and you or an admin can disable one instantly with <code>plaintext user disable</code>.</p>
+<p>An agent trusts only its owner: it accepts a vault only if you signed some version of that vault's roster, so a server can't show it a vault of its own making and feed it secrets or collect the passwords it generates.</p>
+
+<h2 id="run">Use secrets without seeing them</h2>
+<pre><code>export PLAINTEXT_SERVER=https://vault.example.com PLAINTEXT_AGENT_KEY=ptk_…
+DATABASE_URL="pt://Infra/Prod DB/password" plaintext run -- ./migrate
+plaintext inject -i config.tpl -o config.yml       <span class="c"># {{ pt://Infra/Prod DB/password }}</span></code></pre>
+<p>A reference <code>pt://Vault/Item/field</code> finds the item by title or id and the field by label, or a built-in field: <code>password</code>, <code>username</code>, <code>url</code>, <code>notes</code> or <code>totp</code>. <code>plaintext run</code> replaces every reference in the environment, also from an env file with <code>--env-file</code>, and removes <code>PLAINTEXT_AGENT_KEY</code> from the command it starts. <code>plaintext inject</code> renders a template's <code>{{ pt://… }}</code> references into a file. A vault per project or stage, with an env file of <code>KEY=pt://…</code> lines checked into the repository, gives you per-environment secrets without anything new.</p>
+
+<h2 id="mcp">The MCP server</h2>
+<p><code>plaintext mcp</code> is a Model Context Protocol server for AI agents, and it runs only with an agent key, never with your own session. It gives the model these tools:</p>
+<table>
+<thead><tr><th scope="col">tool</th><th scope="col">what it does</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>list_vaults</code>, <code>search_items</code></th><td>Find vaults and items.</td></tr>
+<tr><th scope="row"><code>get_item</code></th><td>Read an item's non-secret fields; passwords, hidden fields, keys, card numbers and notes come back as <code>pt://</code> references.</td></tr>
+<tr><th scope="row"><code>run_with_secrets</code></th><td>Run a command with secrets in its environment, with their plain, base64 and percent-encoded forms scrubbed from the output.</td></tr>
+<tr><th scope="row"><code>generate_password</code></th><td>Generate a password and return it.</td></tr>
+<tr><th scope="row"><code>create_item</code></th><td>Save a new login; with <code>generate=true</code> it stores a generated password the model never sees.</td></tr>
+<tr><th scope="row"><code>request_access</code></th><td>Ask the owner for access; the request lands in their inbox and expires after seven days.</td></tr>
+</tbody>
+</table>
+<p>It doesn't hand secret values to the model unless you set <code>PLAINTEXT_MCP_REVEAL=1</code>, which adds a <code>read_secret</code> tool.</p>
+
+<h3 id="clients">Adding it to Claude Code, Claude Desktop or Cursor</h3>
+<pre><code>claude mcp add plaintext -e PLAINTEXT_SERVER=https://vault.example.com -e PLAINTEXT_AGENT_KEY=ptk_… -- plaintext mcp</code></pre>
+<p>Claude Desktop reads the same entry from <code>claude_desktop_config.json</code>, and Cursor reads it from <code>~/.cursor/mcp.json</code>. Desktop apps don't always see your shell's PATH, so if one of them can't find <code>plaintext</code>, put the full path that <code>command -v plaintext</code> prints into <code>command</code>.</p>
+<pre><code>{
+  "mcpServers": {
+    "plaintext": {
+      "command": "plaintext",
+      "args": ["mcp"],
+      "env": {
+        "PLAINTEXT_SERVER": "https://vault.example.com",
+        "PLAINTEXT_AGENT_KEY": "ptk_…"
+      }
+    }
+  }
+}</code></pre>
+
+<h2 id="boundary">Where the boundary is</h2>
+<p>Keeping secrets out of the model's replies prevents leaks by accident; it is not a wall against a model that wants a secret, because a command can transform a secret before printing it. The real boundary is which vaults the agent account can read, so give each agent only the vaults it needs, with an expiry. Every agent read and every write is in the vault's audit log (<code>plaintext vault audit Infra</code>).</p>
+<p>An agent never borrows your session. Your unlocked command line works only in the terminal you unlocked it in, so commands an AI tool runs, which have no terminal, can't reach your vaults through it. A model with a shell on the same machine as the same user can still read that user's keychain and files, so run agents under their own OS user or in a container.</p>
+    <nav class="next" aria-label="Previous and next"><a href="/docs/sharing/">&larr; Sharing</a><a href="/docs/security/">Security model &rarr;</a></nav>
+  </article>
+</main>
+
+<footer>
+  <p>Plaintext is MIT-licensed and made by <a href="https://borodutch.com">Borodutch</a>. These docs are drawn from <a href="https://git.borodutch.com/backmeupplz/plaintext/src/branch/main/README.md">README.md</a> and <a href="https://git.borodutch.com/backmeupplz/plaintext/src/branch/main/DESIGN.md">DESIGN.md</a>, which have every detail.</p>
+  <nav aria-label="Footer">
+    <a href="/">home</a>
+    <a href="https://github.com/backmeupplz/plaintext/releases/latest">releases</a>
+    <a href="https://git.borodutch.com/backmeupplz/plaintext">source</a>
+  </nav>
+</footer>
+</body>
+</html>

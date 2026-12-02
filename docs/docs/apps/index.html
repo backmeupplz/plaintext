@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The apps · Plaintext docs</title>
+<meta name="description" content="The Plaintext apps for iPhone, iPad, Mac and Android: native SwiftUI and Compose apps on one Rust core, with AutoFill and passkeys on Apple devices and biometric unlock. Linux and Windows apps are coming.">
+<link rel="canonical" href="https://getplaintext.org/docs/apps/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfbf8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111110" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" href="/fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/instrument-serif-italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css?v=1">
+<script type="module" src="/field.js?v=1"></script>
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Plaintext">
+<meta property="og:url" content="https://getplaintext.org/docs/apps/">
+<meta property="og:title" content="The apps · Plaintext docs">
+<meta property="og:description" content="The Plaintext apps for iPhone, iPad, Mac and Android: native SwiftUI and Compose apps on one Rust core, with AutoFill and passkeys on Apple devices and biometric unlock. Linux and Windows apps are coming.">
+<meta property="og:image" content="https://getplaintext.org/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Rows of ciphertext running across a dark page resolve into the words: the server only ever sees ciphertext.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://getplaintext.org/og.png">
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/"}, {"@type": "ListItem", "position": 2, "name": "Docs", "item": "https://getplaintext.org/docs/"}, {"@type": "ListItem", "position": 3, "name": "The apps", "item": "https://getplaintext.org/docs/apps/"}]}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<div class="sky band" aria-hidden="true" data-density="0.8"></div>
+
+<header class="top" data-calm>
+  <a class="mark" href="/" aria-label="Plaintext home">plain<span>text</span></a>
+  <nav aria-label="Site">
+    <a href="/docs/">docs</a>
+    <a href="/docs/self-hosting/">self-host</a>
+    <a href="/docs/security/">security</a>
+    <a href="https://git.borodutch.com/backmeupplz/plaintext">source</a>
+  </nav>
+</header>
+
+<main id="main" class="docs" data-say="Face ID and Touch ID|AutoFill and passkeys on Apple devices|Android Keystore|UniFFI for Swift and Kotlin">
+  <div class="dochead">
+    <p class="kicker" data-calm><b>docs</b> &middot; apps</p>
+    <h1 data-calm>Every app is native and shares one Rust core</h1>
+    <p data-calm>Every Plaintext app is native to its platform and reaches the same Rust core for all of its cryptography, through UniFFI on iPhone, iPad, Mac and Android, so there is exactly one implementation of the protocol to audit.</p>
+  </div>
+  <nav class="toc" aria-label="Docs">
+    <ol>
+      <li><a href="/docs/">Overview</a></li>
+      <li><a href="/docs/self-hosting/">Self-hosting</a></li>
+      <li><a href="/docs/apps/" aria-current="page">Apps</a></li>
+      <li><a href="/docs/extension/">Extension</a></li>
+      <li><a href="/docs/cli/">Command line</a></li>
+      <li><a href="/docs/sharing/">Sharing</a></li>
+      <li><a href="/docs/agents/">Agents and MCP</a></li>
+      <li><a href="/docs/security/">Security model</a></li>
+    </ol>
+  </nav>
+  <article>
+<h2 id="status">Status</h2>
+<p>The apps are being built and tested, and they aren't in the App Store or Google Play yet. Until they are out, the command line is the most complete client.</p>
+
+<h2 id="platforms">Platforms</h2>
+<table>
+<thead><tr><th scope="col">platform</th><th scope="col">app</th><th scope="col">unlock</th></tr></thead>
+<tbody>
+<tr><th scope="row">iPhone and iPad</th><td>SwiftUI, with an AutoFill credential provider and passkey provider</td><td>Face ID or Touch ID releases the Account Key from the Keychain</td></tr>
+<tr><th scope="row">Mac</th><td>SwiftUI, hosting the Safari extension and the AutoFill provider</td><td>Touch ID or the Mac's password, through the Keychain</td></tr>
+<tr><th scope="row">Android</th><td>Compose; the Autofill service and a Credential Manager passkey provider are still to come</td><td>a strong fingerprint or face through BiometricPrompt and the Android Keystore</td></tr>
+<tr><th scope="row">Linux and Windows</th><td>native desktop apps are on the way; the command line works today</td><td>Secret Service on Linux and Credential Manager on Windows for the command line</td></tr>
+</tbody>
+</table>
+
+<h2 id="signup">Signing up and adding devices</h2>
+<p>Signing up makes your Secret Key on the device and gives you an Emergency Kit, a printable PDF with a QR code, along with a plain warning that nothing can be recovered without it. The app also saves a login for the account in its Personal vault, with the password, the Secret Key and the kit, sealed like any other item. Keep the Secret Key outside the vault too, since a copy inside can't open it. Because that vault holds the account's own login, the apps never share it with anyone.</p>
+<p>To add a device, you give it the server address, your Secret Key and your password. A brand-new device always needs the Secret Key, which is what keeps a stolen password alone from opening your account anywhere.</p>
+
+<h2 id="unlock">Unlocking</h2>
+<p>Quick unlock always means the Account Key sits in the operating system's keychain behind biometrics; your password is never stored for it. On iPhone and iPad that is Face ID, Touch ID or the passcode, and on the Mac Touch ID or the Mac's password, because the keychain item asks for the same system check the lock screen does. Android keeps sessions only behind a strong fingerprint or face, so a phone with only a screen lock PIN unlocks with your Plaintext password instead. The apps ask for your password again when the session runs out.</p>
+
+<h2 id="autofill">AutoFill and passkeys on iPhone, iPad and Mac</h2>
+<p>The app carries two extensions: the AutoFill provider, which fills passwords and passkeys from the system's AutoFill sheet on iPhone, iPad and Mac, and the Safari extension on the Mac. Neither keeps a copy of its own. They open the sealed vault copies the app already keeps, so the list shows up right away without the network, and they read the app's session only after their own Face ID or Touch ID check, which the AutoFill sheet asks for every time it opens.</p>
+<ul>
+<li>A login that isn't saved for the site asking for it needs a confirmation first, so a look-alike domain gets nothing with one tap.</li>
+<li>The system's suggestion list gets only sites, usernames and passkey ids, never a password or key, and it is cleared whenever an account leaves the device.</li>
+<li>Passkeys live inside your items next to the password, and the Rust core makes and uses them. A new passkey goes into the item that already holds one for that user, or else the site's login with that username.</li>
+</ul>
+
+<h2 id="android">Android</h2>
+<p>The Android app keeps sessions behind a strong fingerprint or face in the Android Keystore, using StrongBox when the phone has it. Autofill and a Credential Manager passkey provider are still to come. Settings already offers importing from another app through Credential Exchange, which brings passkeys over too.</p>
+
+<h2 id="everyday">Everyday features</h2>
+<ul>
+<li>Recently Deleted, which keeps deleted items for 30 days before every writer's sync deletes them for good, and an archive for items you want out of the way.</li>
+<li>Export to unencrypted Bitwarden JSON from Settings.</li>
+<li>Your Plaintext Cloud plan under Account, with a way to subscribe where the store allows it.</li>
+</ul>
+<p>PARITY.md lists, feature by feature, what is done in the apps and what is still to come, compared with 1Password.</p>
+    <nav class="next" aria-label="Previous and next"><a href="/docs/self-hosting/">&larr; Self-hosting</a><a href="/docs/extension/">Extension &rarr;</a></nav>
+  </article>
+</main>
+
+<footer>
+  <p>Plaintext is MIT-licensed and made by <a href="https://borodutch.com">Borodutch</a>. These docs are drawn from <a href="https://git.borodutch.com/backmeupplz/plaintext/src/branch/main/README.md">README.md</a> and <a href="https://git.borodutch.com/backmeupplz/plaintext/src/branch/main/DESIGN.md">DESIGN.md</a>, which have every detail.</p>
+  <nav aria-label="Footer">
+    <a href="/">home</a>
+    <a href="https://github.com/backmeupplz/plaintext/releases/latest">releases</a>
+    <a href="https://git.borodutch.com/backmeupplz/plaintext">source</a>
+  </nav>
+</footer>
+</body>
+</html>

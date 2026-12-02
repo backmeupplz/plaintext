@@ -3,224 +3,212 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Plaintext: a self-hosted password manager your server can't read</title>
-<meta name="description" content="Plaintext is an open-source, self-hosted, post-quantum password manager. Everything is encrypted on your devices with your password and a Secret Key the server never sees, so a stolen or hostile server holds nothing but ciphertext.">
+<title>Plaintext: a post-quantum password manager you can host yourself</title>
+<meta name="description" content="Plaintext is an open-source, post-quantum, end-to-end encrypted password manager that runs on your own server with one Docker command, or on Plaintext Cloud. The server only ever stores ciphertext.">
 <link rel="canonical" href="https://getplaintext.org/">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#fbfbf8" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#111110" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" href="/fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/instrument-serif-italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css?v=1">
+<script type="module" src="/field.js?v=1"></script>
 
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Plaintext">
 <meta property="og:locale" content="en_US">
 <meta property="og:url" content="https://getplaintext.org/">
-<meta property="og:title" content="Plaintext: a self-hosted password manager your server can't read">
-<meta property="og:description" content="Plaintext is open source, self-hosted and post-quantum. Your vault is encrypted on your devices with your password and a Secret Key the server never sees, so even a stolen server holds only ciphertext.">
+<meta property="og:title" content="Plaintext: a post-quantum password manager you can host yourself">
+<meta property="og:description" content="Your vault is encrypted on your devices with your password and a Secret Key the server never sees, and its keys are sealed and signed with post-quantum cryptography, so your own server or ours only ever holds ciphertext.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
-<meta property="og:image:secure_url" content="https://getplaintext.org/og.png">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Plaintext: go ahead, store your passwords in Plaintext. Your server only ever sees ciphertext.">
-
+<meta property="og:image:alt" content="Rows of ciphertext running across a dark page resolve into the words: the server only ever sees ciphertext.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:site" content="@backmeupplz">
 <meta name="twitter:creator" content="@backmeupplz">
-<meta name="twitter:title" content="Plaintext: a self-hosted password manager your server can't read">
-<meta name="twitter:description" content="Plaintext is open source, self-hosted and post-quantum. Your vault is encrypted on your devices with your password and a Secret Key the server never sees, so even a stolen server holds only ciphertext.">
+<meta name="twitter:title" content="Plaintext: a post-quantum password manager you can host yourself">
+<meta name="twitter:description" content="Your vault is encrypted on your devices with your password and a Secret Key the server never sees, and its keys are sealed and signed with post-quantum cryptography, so your own server or ours only ever holds ciphertext.">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
-<meta name="twitter:image:alt" content="Plaintext: go ahead, store your passwords in Plaintext. Your server only ever sees ciphertext.">
-
+<meta name="twitter:image:alt" content="Rows of ciphertext running across a dark page resolve into the words: the server only ever sees ciphertext.">
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Plaintext", "url": "https://getplaintext.org/",
- "description": "Open-source, self-hosted, end-to-end encrypted, post-quantum password manager with a Rust server.",
- "applicationCategory": "SecurityApplication", "codeRepository": "https://git.borodutch.com/backmeupplz/plaintext",
+ "description": "Open-source, self-hosted, end-to-end encrypted, post-quantum password manager with a Rust server, a command line, an MCP server for AI agents and native apps.",
+ "applicationCategory": "SecurityApplication", "operatingSystem": "Linux, macOS, Windows",
+ "codeRepository": "https://git.borodutch.com/backmeupplz/plaintext",
  "license": "https://opensource.org/licenses/MIT", "image": "https://getplaintext.org/og.png",
- "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
  "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}}
 </script>
-<style>
-:root {
-  --bg: #fbfbf8; --fg: #1b1b19; --muted: #66665f; --line: #e4e3dc; --card: #f3f2ec;
-  --code: #efeee7; --accent: #1f7a4d; --accent-fg: #ffffff;
-  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-}
-@media (prefers-color-scheme: dark) {
-  :root { --bg: #111110; --fg: #ecebe5; --muted: #9a9991; --line: #282825; --card: #191917;
-    --code: #1d1d1b; --accent: #4cc38a; --accent-fg: #0d1f16; }
-}
-* { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
-body { margin: 0; background: var(--bg); color: var(--fg); font: 17px/1.6 var(--sans); }
-a { color: inherit; text-decoration-color: var(--muted); text-underline-offset: 3px; }
-a:hover { color: var(--accent); }
-code, pre { font-family: var(--mono); }
-.wrap { max-width: 880px; margin: 0 auto; padding: 0 20px; }
-header { display: flex; align-items: center; justify-content: space-between; padding: 22px 0; }
-.mark { font: 700 22px var(--mono); letter-spacing: -0.5px; text-decoration: none; }
-.mark span { color: var(--accent); }
-nav a { white-space: nowrap; margin-left: 22px; font-size: 15px; color: var(--muted); text-decoration: none; }
-nav a:hover { color: var(--fg); }
-.hero { padding: 64px 0 48px; }
-h1 { font-size: clamp(34px, 6vw, 54px); line-height: 1.08; letter-spacing: -1.5px; margin: 0 0 22px; font-weight: 750; }
-h1 em { font-style: normal; color: var(--accent); }
-.lead { font-size: 20px; color: var(--muted); max-width: 720px; margin: 0 0 30px; }
-.ctas { display: flex; flex-wrap: wrap; gap: 12px; }
-.btn { display: inline-block; font: 600 15px var(--sans); border-radius: 10px; padding: 11px 18px; text-decoration: none;
-  border: 1px solid var(--line); background: var(--card); }
-.btn.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
-.btn.primary:hover { color: var(--accent-fg); opacity: .9; }
-.status { margin: 26px 0 0; max-width: 720px; font-size: 15px; color: var(--muted); border-left: 3px solid var(--accent); padding: 2px 0 2px 14px; }
-section { padding: 56px 0; border-top: 1px solid var(--line); }
-h2 { font-size: clamp(26px, 4vw, 34px); line-height: 1.15; letter-spacing: -0.8px; margin: 0 0 14px; }
-.sub { color: var(--muted); max-width: 720px; margin: 0 0 30px; }
-.cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
-.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 22px 22px 20px; }
-.card h3 { margin: 0 0 8px; font-size: 18px; }
-.card p { margin: 0; color: var(--muted); font-size: 15.5px; }
-pre { background: var(--code); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px;
-  font-size: 14px; line-height: 1.7; overflow-x: auto; margin: 0; max-width: 720px; }
-pre .c { color: var(--muted); }
-pre .g { color: var(--accent); font-weight: 650; }
-table { border-collapse: collapse; width: 100%; max-width: 720px; font-size: 15.5px; }
-td, th { text-align: left; padding: 11px 12px 11px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
-th { font-weight: 600; white-space: nowrap; }
-td { color: var(--muted); }
-ul.plain { padding-left: 20px; margin: 0; max-width: 720px; }
-ul.plain li { margin: 0 0 12px; }
-footer { border-top: 1px solid var(--line); padding: 34px 0 52px; color: var(--muted); font-size: 15px; }
-@media (max-width: 640px) {
-  body { font-size: 16px; }
-  .hero { padding: 36px 0 32px; }
-  .lead { font-size: 18px; }
-  .cards { grid-template-columns: 1fr; }
-  header { flex-wrap: wrap; gap: 6px 0; }
-  nav { display: flex; flex-wrap: wrap; gap: 4px 16px; }
-  nav a { margin-left: 0; font-size: 14px; }
-  pre { font-size: 12.5px; }
-  th { white-space: normal; }
-}
-</style>
 </head>
 <body>
-<div class="wrap">
-<header>
-  <a class="mark" href="/">plain<span>text</span></a>
-  <nav><a href="#how">How it works</a><a href="#cli">Command line</a><a href="#agents">Agents</a><a href="#self-host">Self-host</a><a href="https://git.borodutch.com/backmeupplz/plaintext">Source</a></nav>
+<a class="skip" href="#main">Skip to the content</a>
+<div class="sky" aria-hidden="true"></div>
+
+<header class="top" data-calm>
+  <a class="mark" href="/" aria-label="Plaintext home">plain<span>text</span></a>
+  <nav aria-label="Site">
+    <a href="/docs/">docs</a>
+    <a href="/docs/self-hosting/">self-host</a>
+    <a href="/docs/security/">security</a>
+    <a href="https://git.borodutch.com/backmeupplz/plaintext">source</a>
+  </nav>
 </header>
 
-<main>
-<div class="hero">
-  <h1>Go ahead, store your passwords in <em>Plaintext</em>.</h1>
-  <p class="lead">Every security guide tells you never to store passwords in plain text, and this is the one exception. Plaintext is an open-source password manager that you host yourself. Your vault is encrypted on your phone and computer with your password and a Secret Key that your server never sees, and its keys are sealed and signed with post-quantum cryptography, so the server, and anyone who breaks into it, only ever sees it as ciphertext.</p>
-  <div class="ctas">
-    <a class="btn primary" href="#cli">Install the command line</a>
-    <a class="btn" href="https://git.borodutch.com/backmeupplz/plaintext/src/branch/main/DESIGN.md">Read the design</a>
-    <a class="btn" href="https://git.borodutch.com/backmeupplz/plaintext">Browse the source</a>
-  </div>
-  <p class="status">Plaintext is in early development. The encryption core, the server, the command line and the MCP server for AI agents work and are tested today, and the apps for iPhone, Mac, Android and the browser extensions are being built next.</p>
-</div>
+<main id="main">
+  <section class="hero" data-say="the server only ever sees ciphertext|go ahead, store your passwords in plaintext|password + Secret Key, on your devices only|a stolen database is only ciphertext|sealed before it leaves your device">
+    <div class="lede" data-calm>
+      <h1>Plaintext is a <em class="nowrap">post-quantum</em> password manager you can run on your own server.</h1>
+      <p>Every item is encrypted on your devices with your password and a 128-bit Secret Key that the server never sees, so the server keeps your vaults only as ciphertext, whether it's a box in your closet or Plaintext Cloud, which we host. Vault keys are sealed with X25519 and ML-KEM-768 together and everything is signed with Ed25519 and ML-DSA-65 together, so what a server stores today stays sealed against a quantum computer tomorrow.</p>
+      <div class="actions">
+        <a class="button primary" href="/docs/self-hosting/">Run your own server</a>
+        <a class="button" href="/docs/">Read the docs</a>
+        <button class="copy" type="button" data-copy="curl -fsSL https://getplaintext.org/install | sh"><code>curl -fsSL https://getplaintext.org/install | sh</code></button>
+      </div>
+      <p class="status">Plaintext is in early development. The protocol, the server, the command line and the MCP server work and are tested end to end, and the apps for iPhone, iPad, Mac, Android and the browser are being built.</p>
+    </div>
+    <div class="stage"></div>
+  </section>
 
-<section id="how">
-  <h2>Built for a server you don't trust</h2>
-  <p class="sub">Most password managers protect your vault from outsiders but trust their own server. Plaintext assumes the server itself may be hostile, which also covers a stolen backup, a curious host and a breach you never hear about.</p>
-  <div class="cards">
-    <div class="card"><h3>Two secrets, not one</h3><p>Your keys come from your password combined with a 128-bit Secret Key that is created on your first device and kept in its keychain. A stolen database can't be cracked by guessing passwords, because the Secret Key was never in it.</p></div>
-    <div class="card"><h3>Nothing for the server to weaken</h3><p>The salt and the Argon2id settings are fixed by the app itself, so a malicious server has no way to talk your devices into weaker encryption. The server doesn't even store your email.</p></div>
-    <div class="card"><h3>Each item sealed as a whole</h3><p>Every login is encrypted as one XChaCha20-Poly1305 blob that is bound to its own id, so fields and items can't be swapped around or quietly edited by the server.</p></div>
-    <div class="card"><h3>Tampering gets noticed</h3><p>Each vault carries an encrypted index of every item. Your devices refuse a server that drops an item, adds one, or serves an older copy of a vault they have already seen.</p></div>
-    <div class="card"><h3>Post-quantum from the start</h3><p>Vault keys are sealed with ML-KEM-768 and X25519 together, every signature pairs ML-DSA-65 with Ed25519, and the apps' and command line's HTTPS offers the X25519MLKEM768 key exchange first, so what the server stores is protected against a future quantum computer too. The few exceptions, listed in <a href="https://git.borodutch.com/backmeupplz/plaintext/src/branch/main/DESIGN.md#known-limits">DESIGN.md</a>, are security keys, the passkeys you save for websites, fingerprints and the 128-bit Secret Key, which keeps about 64 bits of strength against a quantum attacker on top of your password.</p></div>
-    <div class="card"><h3>A breach finds only ciphertext</h3><p>Whether your account is on Plaintext Cloud, which we host, or on a server you run yourself, your vaults reach it already encrypted. Someone who steals its database, or the admin running it, can't read them or guess your password offline, though they can see usernames, device names, IP addresses, who shares which vault, item counts, sizes and timing.</p></div>
-  </div>
-</section>
+  <section class="act flip" aria-labelledby="pq" data-say="X25519 + ML-KEM-768|Ed25519 + ML-DSA-65|FIPS 203 and FIPS 204|both halves must verify|X25519MLKEM768 offered first|XChaCha20-Poly1305, 256-bit keys|SHA3-256 combiner, as in X-Wing">
+    <div class="stage"></div>
+    <div class="text" data-calm>
+      <p class="kicker"><b>01</b> &middot; post-quantum</p>
+      <h2 id="pq">What a server stores today stays sealed against a quantum computer tomorrow.</h2>
+      <p>Someone who copies an encrypted database can keep it for years and wait for a quantum computer that breaks the keys guarding it. Plaintext seals every vault key and every item shared with someone with X25519 and ML-KEM-768 together, and every signature pairs Ed25519 with ML-DSA-65, so a seal holds unless both halves are broken, and a flaw in the newer algorithm still leaves the classical one standing. Everything else is symmetric encryption with 256-bit keys, which Grover's algorithm only halves.</p>
+      <table>
+        <thead><tr><th scope="col">what</th><th scope="col">how</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Keys sealed to people</th><td>X25519 and ML-KEM-768 (FIPS 203), combined as in X-Wing</td></tr>
+          <tr><th scope="row">Signatures</th><td>Ed25519 and ML-DSA-65 (FIPS 204), and both must verify</td></tr>
+          <tr><th scope="row">Items and files</th><td>XChaCha20-Poly1305 with 256-bit keys, one sealed blob per item</td></tr>
+          <tr><th scope="row">Your password</th><td>Argon2id (64 MiB, three passes) mixed with the 128-bit Secret Key</td></tr>
+          <tr><th scope="row">Connections</th><td>the X25519MLKEM768 key exchange offered first over HTTPS</td></tr>
+        </tbody>
+      </table>
+      <p class="note">There are four exceptions, and <a href="/docs/security/#post-quantum">the security docs</a> explain each one: FIDO2 security keys and the passkeys you save for websites use the classical algorithms that their hardware and sites ask for, fingerprints are kept short enough to read aloud, and the 128-bit Secret Key keeps about 64 bits of strength against a quantum attacker, on top of your password.</p>
+    </div>
+  </section>
 
-<section>
-  <h2>How your keys fit together</h2>
-  <p class="sub">The design follows what the 2026 ETH Zurich study of cloud password managers found broken elsewhere, and <a href="https://git.borodutch.com/backmeupplz/plaintext/src/branch/main/DESIGN.md">DESIGN.md</a> walks through every attack it describes and what Plaintext does about it.</p>
-<pre><span class="c"># on your device only</span>
-password + <span class="g">Secret Key</span>
-  └─► Argon2id + HKDF
-        ├─► unlock key ─► account key ─► vault keys ─► items
-        └─► login key (the server keeps only its public half)
+  <section class="act" aria-labelledby="self-host" data-say="docker run ghcr.io/backmeupplz/plaintext-server|PLAINTEXT_URL=https://vault.example.com|your own domain, your LAN or a Tailscale name|one static binary on SQLite|amd64 and arm64|the first account becomes the admin|/data/backup/plaintext.db, every hour">
+    <div class="text" data-calm>
+      <p class="kicker"><b>02</b> &middot; self-hosted</p>
+      <h2 id="self-host">Your server can be one Docker command on a box at home.</h2>
+      <p>The server is a single static Rust binary on SQLite that stores sealed blobs and checks who may fetch them, so a small VPS or a computer at home is plenty, and the image runs on amd64 and arm64. Give it any address you like, whether that's your own domain, an address on your LAN or a Tailscale name, put it behind HTTPS and tell it that address.</p>
+<pre><code>docker run -d --name plaintext -v plaintext:/data -p 127.0.0.1:8080:8080 \
+  -e PLAINTEXT_URL=https://vault.example.com \
+  ghcr.io/backmeupplz/plaintext-server</code></pre>
+      <p>The first account to sign up becomes the admin without any code to type, and everyone after that joins with an invite. The server also writes a consistent copy of its database every hour, so an ordinary backup of the volume always holds a whole database. If you'd rather not run anything, an account on Plaintext Cloud, which we host, keeps your vaults the same way, only as ciphertext.</p>
+      <p><a href="/docs/self-hosting/">The self-hosting guide</a> covers HTTPS, every setting, running a hosted service, backups and restoring.</p>
+    </div>
+    <div class="stage"></div>
+  </section>
 
-<span class="c"># on the server</span>
-a public login key, sealed keys, sealed items
-and one counter per vault</pre>
-</section>
+  <section class="act flip" aria-labelledby="hostile" data-say="it can't read any item, title, URL or note|it can't brute-force a password offline|it can't roll a device back unnoticed|it can't swap the keys of someone you verified|there is no prelogin to downgrade|there is no key escrow and no recovery backdoor">
+    <div class="stage"></div>
+    <div class="text" data-calm>
+      <p class="kicker"><b>03</b> &middot; a server you don't trust</p>
+      <h2 id="hostile">A breach of the server finds nothing in your vaults it can read or crack.</h2>
+      <p>Most password managers guard your vault from outsiders and trust their own server. Plaintext assumes the server itself may lie in any response, replay old data, hand out the wrong public keys or leak its whole database, and it is built so that none of that reaches your secrets.</p>
+      <table>
+        <thead><tr><th scope="col">the server can</th><th scope="col">the server cannot</th></tr></thead>
+        <tbody>
+          <tr><td>see usernames, who shares which vault, item counts, padded sizes, timing, device names and IP addresses</td><td>read any item, title, URL, note, vault name, message or attachment</td></tr>
+          <tr><td>refuse service or delete everything</td><td>guess your password offline, because it would also need your 128-bit Secret Key</td></tr>
+          <tr><td>introduce a fake user to someone who hasn't verified anyone yet</td><td>swap, drop or alter items, or roll a device back to an older vault, without your devices noticing</td></tr>
+        </tbody>
+      </table>
+      <p>The design answers several of the protocol attacks that Scarlata et al. found in Bitwarden and Vaultwarden in their USENIX Security 2026 study of cloud password managers: there is no server-chosen setting that could weaken your encryption, no legacy cipher, no key escrow or admin recovery, and no web vault served by the server. <a href="/docs/security/">The security model</a> walks through all of it, including the limits.</p>
+    </div>
+  </section>
 
-<section id="cli">
-  <h2>Your vault in the terminal</h2>
-  <p class="sub">The <code>plaintext</code> command line keeps your Secret Key and unlocked session in your operating system's keychain. Unlocking lasts 12 hours and, on macOS and Linux, only in the terminal you unlocked in, the way <code>sudo</code> does, so scripts and AI tools use agent keys of their own instead. The installer works on macOS and Linux, and Homebrew works too. Before the installer unpacks anything, it checks that the release's checksums are signed by the Plaintext release key and that the download matches them.</p>
-<pre>curl -fsSL https://getplaintext.org/install | sh
-<span class="c"># or</span>
-brew install backmeupplz/tap/plaintext</pre>
-  <p class="sub" style="margin-top:18px">Windows builds and the server binaries are on the <a href="https://github.com/backmeupplz/plaintext/releases/latest">releases page</a>. Once the command line is installed, you can create your account on your server, add logins with generated passwords, share a vault with your family and bring everything over from 1Password or Bitwarden.</p>
-<pre><span class="c"># CODE is the invite an admin sent you; the first account on a new server needs none</span>
-plaintext signup --server https://vault.example.com --username alice --invite CODE
+  <section class="act" aria-labelledby="apps" data-say="Face ID and Touch ID|AutoFill and passkeys on Apple devices|Android Keystore, StrongBox when present|one Rust core gives one implementation to audit|UniFFI for Swift and Kotlin|WebAssembly in the browser">
+    <div class="text" data-calm>
+      <p class="kicker"><b>04</b> &middot; apps</p>
+      <h2 id="apps">Every app is native, and all of them share one Rust core for their cryptography.</h2>
+      <p>There is exactly one implementation of the protocol to audit: the command line uses the Rust core directly, the iPhone, iPad, Mac and Android apps call it through UniFFI, and the browser extension runs it compiled to WebAssembly, so every client verifies, merges and guards against rollback in the same way.</p>
+      <dl class="platforms">
+        <div><dt>iPhone, iPad and Mac</dt><dd>A SwiftUI app with the system AutoFill sheet and passkeys, unlocked with Face ID or Touch ID, which on the Mac also carries the Safari extension.</dd></div>
+        <div><dt>Android</dt><dd>A Compose app unlocked with your fingerprint or face through the Android Keystore, with Autofill and passkeys still to come.</dd></div>
+        <div><dt>Chrome and Firefox</dt><dd>An extension that fills a login only into the top frame of a page on that login's site, and is built to unlock with a security key, or with Touch ID or Windows Hello through a passkey, instead of your password.</dd></div>
+        <div><dt>Linux and Windows</dt><dd>The command line works on both today, the browser extension is being built along with the other apps, and native desktop apps for both are on the way.</dd></div>
+      </dl>
+      <p><a href="/docs/apps/">The apps</a> and <a href="/docs/extension/">the extension</a> have their own pages in the docs.</p>
+    </div>
+    <div class="stage"></div>
+  </section>
+
+  <section class="act flip" aria-labelledby="cli" data-say="plaintext get github|plaintext add GitHub --generate|plaintext vault share Family bob --role writer|plaintext import 1pux export.1pux|plaintext unlock|plaintext key add yubikey">
+    <div class="stage"></div>
+    <div class="text" data-calm>
+      <p class="kicker"><b>05</b> &middot; command line</p>
+      <h2 id="cli">Your whole vault is also one command away in the terminal.</h2>
+      <p>The <code>plaintext</code> command keeps your Secret Key and session in the operating system's keychain, and on macOS and Linux an unlock lasts 12 hours in the terminal you typed it in, the way <code>sudo</code> does, so scripts and AI tools can't ride along on it. It can hold accounts on several servers at once, imports from 1Password, Bitwarden, Credential Exchange and CSV files, and can unlock with a FIDO2 security key instead of your password.</p>
+<pre><code>curl -fsSL https://getplaintext.org/install | sh   <span class="c"># or: brew install backmeupplz/tap/plaintext</span>
+plaintext signup --server https://vault.example.com --username alice
 plaintext add GitHub --username alice --generate --url https://github.com
 plaintext get github
-plaintext vault create Family && plaintext vault share Family bob --role writer
-plaintext import 1pux ~/Downloads/export.1pux   <span class="c"># also bitwarden and csv</span></pre>
-  <p class="sub" style="margin-top:18px">Every release has a <code>SHA256SUMS</code> file signed with the release key, so you can check anything you download from it yourself. Download the archive you want together with <code>SHA256SUMS</code> and <code>SHA256SUMS.sig</code> into one folder and put the key in a file there. Then ask <code>ssh-keygen</code>, which comes with macOS and with OpenSSH on Linux, whether the signature is good, and check that your archive matches the sums with <code>shasum</code>, or with <code>sha256sum -c --ignore-missing SHA256SUMS</code> on a Linux system that doesn't have <code>shasum</code> (on Alpine, install coreutils first).</p>
-<pre>echo "release@getplaintext.org ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIN/TcFdPnP6bWhdxrnNt1Ef2hEAmCgB+kRyGWOmpZqQC" > signers
-ssh-keygen -Y verify -f signers -I release@getplaintext.org -n plaintext-release -s SHA256SUMS.sig &lt; SHA256SUMS
-shasum -a 256 -c --ignore-missing SHA256SUMS</pre>
-</section>
+plaintext import 1pux ~/Downloads/export.1pux</code></pre>
+      <p>Before the installer unpacks anything, it checks that the release's checksums are signed by the Plaintext release key and that the download matches them. <a href="/docs/cli/">The command line docs</a> show how to check a release yourself.</p>
+    </div>
+  </section>
 
-<section id="agents">
-  <h2>Secrets for AI agents, without handing them over</h2>
-  <p class="sub">An agent gets its own account that you own, which can reach only the vaults you share with it and loses a vault when that share expires. It uses a secret by running a command with that secret injected, so the value stays out of prompts and shell history, and every read shows up in the vault's audit log. A model that runs commands can still print whatever it injects, though, so give each agent only the vaults it needs.</p>
-<pre><span class="c"># on your computer, which prints a ptk_… key once</span>
+  <section class="act" aria-labelledby="agents" data-say="pt://Infra/Prod DB/password|plaintext run -- ./migrate|plaintext mcp|run_with_secrets|request_access|every agent read is in the audit log">
+    <div class="text" data-calm>
+      <p class="kicker"><b>06</b> &middot; agents and MCP</p>
+      <h2 id="agents">AI agents get accounts of their own, so they can use a secret without borrowing yours.</h2>
+      <p>An agent is an account you own that reaches only the vaults you give it, each with a role and an expiry, and every read it makes lands in the vault's audit log. It uses a secret by running a command with the secret injected, so the value doesn't end up in the model's context or transcripts by accident, and <code>plaintext mcp</code> gives coding agents and chat apps the same tools over the Model Context Protocol without handing secret values to the model.</p>
+<pre><code><span class="c"># on your computer, which prints a ptk_… key once</span>
 plaintext agent create deploy-bot --vault Infra --role reader --expires 30d
 
-<span class="c"># on the agent's machine</span>
-export PLAINTEXT_SERVER=https://vault.example.com PLAINTEXT_AGENT_KEY=ptk_…
-DATABASE_URL="pt://Infra/Prod DB/password" plaintext run -- ./migrate</pre>
-  <p class="sub" style="margin-top:18px">For coding agents and chat apps, <code>plaintext mcp</code> is a Model Context Protocol server. The model can search items and read their non-secret fields, run commands with secrets injected and scrubbed from the output, save new logins with generated passwords and ask you for more access, and it doesn't get secret values back unless you set <code>PLAINTEXT_MCP_REVEAL=1</code>. That keeps them out of transcripts by accident, but a model that can run commands can still reach anything in the vaults its agent account can read. In Claude Code, one command adds it:</p>
-<pre>claude mcp add plaintext -e PLAINTEXT_SERVER=https://vault.example.com \
-  -e PLAINTEXT_AGENT_KEY=ptk_… -- plaintext mcp</pre>
-  <p class="sub" style="margin-top:18px">Claude Desktop reads the same entry from <code>claude_desktop_config.json</code>, which Settings › Developer › Edit Config opens for you, and Cursor reads it from <code>~/.cursor/mcp.json</code>. Desktop apps don't always see your shell's PATH, so if one of them can't find <code>plaintext</code>, put the full path that <code>command -v plaintext</code> prints into <code>command</code>.</p>
-<pre>{
-  "mcpServers": {
-    "plaintext": {
-      "command": "plaintext",
-      "args": ["mcp"],
-      "env": {
-        "PLAINTEXT_SERVER": "https://vault.example.com",
-        "PLAINTEXT_AGENT_KEY": "ptk_…"
-      }
-    }
-  }
-}</pre>
-</section>
+<span class="c"># wherever the agent runs</span>
+DATABASE_URL="pt://Infra/Prod DB/password" plaintext run -- ./migrate
+claude mcp add plaintext -e PLAINTEXT_SERVER=https://vault.example.com \
+  -e PLAINTEXT_AGENT_KEY=ptk_… -- plaintext mcp</code></pre>
+      <p>A model that can run commands can still reach anything in the vaults its agent account can read, so give each agent only the vaults it needs. <a href="/docs/agents/">The agents docs</a> cover the details.</p>
+    </div>
+    <div class="stage"></div>
+  </section>
 
-<section id="self-host">
-  <h2>Run your own server</h2>
-  <p class="sub">The server is one small Rust binary on SQLite that stores sealed blobs and checks who may read them. It needs no other services, so a small VPS or a box at home is enough, and the image runs on both amd64 and arm64.</p>
-<pre>docker run -d --name plaintext -v plaintext:/data -p 127.0.0.1:8080:8080 \
-  -e PLAINTEXT_URL=https://vault.example.com \
-  ghcr.io/backmeupplz/plaintext-server</pre>
-  <p class="sub" style="margin-top:18px">The port above only listens on the machine itself, so put an HTTPS proxy in front of it (or drop the <code>127.0.0.1:</code> if the proxy runs on another machine) and set <code>PLAINTEXT_URL</code> to the address that proxy serves, because the server only accepts logins signed for the address your apps use to reach it. Then create the first account, in an app or with <code>plaintext signup</code>, right away. It needs no code, and whoever signs up first becomes the server's admin. Everyone after that joins with an invite code from an admin, which <code>plaintext user invite</code> makes. If you'd rather skip Docker, each release also has a <code>plaintext-server</code> binary for Linux and macOS that keeps its database wherever <code>PLAINTEXT_DB</code> points.</p>
-</section>
+  <section class="act flip" aria-labelledby="sharing" data-say="reader, writer, owner|--expires 30d|signed, hash-chained rosters|removing someone rotates the key|getplaintext.org/s/#...|the key stays in the link's fragment|passkeys live inside your items">
+    <div class="stage"></div>
+    <div class="text" data-calm>
+      <p class="kicker"><b>07</b> &middot; sharing and passkeys</p>
+      <h2 id="sharing">You can share vaults with family and teammates without trusting the server to keep the list honest.</h2>
+      <p>Each vault has its own owners, writers and readers, and anyone but an owner can be given access that expires. Its member list is a signed, hash-chained roster that every device checks for itself, so the server can't slip someone in or let a removed member read what's written next. Removing someone rotates the vault key and re-seals every item. You can also send a single item to someone's inbox, or make a link that expires within 30 days and opens on a static page that decrypts in the browser, with the key in the link's fragment, which never reaches the server.</p>
+      <p>Passkeys live inside your items next to the password and sync like any other field. The Rust core makes and uses them, behind the AutoFill provider on iPhone, iPad and Mac, and passkeys on Android are still to come.</p>
+      <p><a href="/docs/sharing/">The sharing docs</a> explain roles, verifying people and links.</p>
+    </div>
+  </section>
 
-<section>
-  <h2>Where it's going</h2>
-  <p class="sub">Every app is native and shares one Rust core for all of its cryptography, so there is exactly one implementation to audit.</p>
-  <table>
-    <tr><th>iPhone and iPad</th><td>A SwiftUI app with AutoFill and passkeys, unlocked with Face ID through the Keychain.</td></tr>
-    <tr><th>Mac and Safari</th><td>A native app that carries the Safari extension and unlocks with Touch ID.</td></tr>
-    <tr><th>Android</th><td>A Compose app with the system Autofill service and passkeys, unlocked through the Android Keystore.</td></tr>
-    <tr><th>Chrome and Firefox</th><td>Lightweight extensions that unlock through your operating system's keychain on Windows, macOS and Linux.</td></tr>
-  </table>
-</section>
+  <section class="act coda" aria-labelledby="start" data-say="go ahead, store your passwords in plaintext|the server only ever sees ciphertext|bring your 1Password or Bitwarden export">
+    <div class="text" data-calm>
+      <h2 id="start">Start a server, install the command line, and bring your old vault along.</h2>
+<pre><code>docker run -d --name plaintext -v plaintext:/data -p 127.0.0.1:8080:8080 \
+  -e PLAINTEXT_URL=https://vault.example.com ghcr.io/backmeupplz/plaintext-server
+curl -fsSL https://getplaintext.org/install | sh
+plaintext signup --server https://vault.example.com --username alice
+plaintext import bitwarden ~/Downloads/bitwarden_export.json</code></pre>
+      <p>Windows builds and the server binaries are on the <a href="https://github.com/backmeupplz/plaintext/releases/latest">releases page</a>, and the design itself, with every attack it answers and every limit it has, is in <a href="https://git.borodutch.com/backmeupplz/plaintext/src/branch/main/DESIGN.md">DESIGN.md</a>.</p>
+      <div class="actions">
+        <a class="button primary" href="/docs/">Read the docs</a>
+        <a class="button" href="https://git.borodutch.com/backmeupplz/plaintext">Browse the source</a>
+      </div>
+    </div>
+    <div class="stage"></div>
+  </section>
 </main>
 
-<footer>
-  Plaintext is MIT-licensed and made by <a href="https://borodutch.com">Borodutch</a>. The code lives on <a href="https://git.borodutch.com/backmeupplz/plaintext">git.borodutch.com</a> with a mirror on <a href="https://github.com/backmeupplz/plaintext">GitHub</a>.
+<footer data-calm>
+  <p>Plaintext is MIT-licensed and made by <a href="https://borodutch.com">Borodutch</a>. The code lives on <a href="https://git.borodutch.com/backmeupplz/plaintext">git.borodutch.com</a> with a mirror on <a href="https://github.com/backmeupplz/plaintext">GitHub</a>.</p>
+  <nav aria-label="Footer">
+    <a href="/docs/">docs</a>
+    <a href="/docs/security/">security</a>
+    <a href="https://github.com/backmeupplz/plaintext/releases/latest">releases</a>
+    <a href="https://git.borodutch.com/backmeupplz/plaintext">source</a>
+  </nav>
 </footer>
-</div>
 </body>
 </html>

@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Self-hosting the server · Plaintext docs</title>
+<meta name="description" content="Run the Plaintext server with one Docker command or a static binary, put it behind HTTPS at your own domain, a LAN address or a Tailscale name, configure it, and back it up and restore it.">
+<link rel="canonical" href="https://getplaintext.org/docs/self-hosting/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfbf8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111110" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" href="/fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/instrument-serif-italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css?v=1">
+<script type="module" src="/field.js?v=1"></script>
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Plaintext">
+<meta property="og:url" content="https://getplaintext.org/docs/self-hosting/">
+<meta property="og:title" content="Self-hosting the server · Plaintext docs">
+<meta property="og:description" content="Run the Plaintext server with one Docker command or a static binary, put it behind HTTPS at your own domain, a LAN address or a Tailscale name, configure it, and back it up and restore it.">
+<meta property="og:image" content="https://getplaintext.org/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Rows of ciphertext running across a dark page resolve into the words: the server only ever sees ciphertext.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://getplaintext.org/og.png">
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/"}, {"@type": "ListItem", "position": 2, "name": "Docs", "item": "https://getplaintext.org/docs/"}, {"@type": "ListItem", "position": 3, "name": "Self-hosting the server", "item": "https://getplaintext.org/docs/self-hosting/"}]}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<div class="sky band" aria-hidden="true" data-density="0.8"></div>
+
+<header class="top" data-calm>
+  <a class="mark" href="/" aria-label="Plaintext home">plain<span>text</span></a>
+  <nav aria-label="Site">
+    <a href="/docs/">docs</a>
+    <a href="/docs/self-hosting/" aria-current="page">self-host</a>
+    <a href="/docs/security/">security</a>
+    <a href="https://git.borodutch.com/backmeupplz/plaintext">source</a>
+  </nav>
+</header>
+
+<main id="main" class="docs" data-say="docker run ghcr.io/backmeupplz/plaintext-server|PLAINTEXT_URL=https://vault.example.com|a LAN address or a Tailscale name|/data/backup/plaintext.db">
+  <div class="dochead">
+    <p class="kicker" data-calm><b>docs</b> &middot; self-hosting</p>
+    <h1 data-calm>Run your own Plaintext server</h1>
+    <p data-calm>The server is a single static Rust binary on SQLite that stores sealed blobs and checks who may fetch them. It needs no other services, so a small VPS or a computer at home is enough.</p>
+  </div>
+  <nav class="toc" aria-label="Docs">
+    <ol>
+      <li><a href="/docs/">Overview</a></li>
+      <li><a href="/docs/self-hosting/" aria-current="page">Self-hosting</a></li>
+      <li><a href="/docs/apps/">Apps</a></li>
+      <li><a href="/docs/extension/">Extension</a></li>
+      <li><a href="/docs/cli/">Command line</a></li>
+      <li><a href="/docs/sharing/">Sharing</a></li>
+      <li><a href="/docs/agents/">Agents and MCP</a></li>
+      <li><a href="/docs/security/">Security model</a></li>
+    </ol>
+  </nav>
+  <article>
+<h2 id="run">Start the server</h2>
+<pre><code>docker run -d --name plaintext -v plaintext:/data -p 127.0.0.1:8080:8080 \
+  -e PLAINTEXT_URL=https://vault.example.com ghcr.io/backmeupplz/plaintext-server</code></pre>
+<p>The image runs on amd64 and arm64 and holds only the static server binary, and <code>docker build -t plaintext .</code> in the repository builds an image from source. If you'd rather skip Docker, each <a href="https://github.com/backmeupplz/plaintext/releases/latest">release</a> also has <code>plaintext-server</code> binaries for Linux (static) and macOS, which read the same settings and keep their database wherever <code>PLAINTEXT_DB</code> points.</p>
+
+<h2 id="address">Give it an address</h2>
+<p>Put the server behind HTTPS at any address you like, whether that's your own domain, an address on your LAN or a Tailscale name, and set <code>PLAINTEXT_URL</code> to that address. Clients sign each login for the address they typed, and the server refuses logins signed for any other, so a look-alike server can't relay your login to the real one. Without <code>PLAINTEXT_URL</code>, only <code>localhost</code> can sign in. If clients reach the server under several names, separate them with commas.</p>
+<p>The command above publishes the port only on the machine itself, so a reverse proxy on the same machine can reach it. If your proxy runs somewhere else, drop the <code>127.0.0.1:</code>. An <code>https://</code> address also makes every response send <code>Strict-Transport-Security</code>. The command line refuses plain <code>http://</code> except on your own machine and private networks.</p>
+
+<h2 id="first-account">Create the first account</h2>
+<p>The first account to sign up becomes the admin, with no code to type, so create yours as soon as the server is up, in an app or with <code>plaintext signup</code>. Everyone after that needs a one-use invite from an admin, which <code>plaintext user invite</code> makes and which lasts seven days. An invite also verifies both people to each other, so neither has to trust the server about the other's keys. The server stores no email addresses.</p>
+
+<h2 id="settings">Settings</h2>
+<p>Everything is optional except <code>PLAINTEXT_URL</code> on anything but your own machine.</p>
+<table>
+<thead><tr><th scope="col">variable</th><th scope="col">what it does</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>PLAINTEXT_URL</code></th><td>The address clients use, such as <code>https://vault.example.com</code> (comma-separate several). Logins are signed for it, and the server refuses logins signed for any other address.</td></tr>
+<tr><th scope="row"><code>PLAINTEXT_ADDR</code></th><td>The listen address, <code>0.0.0.0:8080</code> by default.</td></tr>
+<tr><th scope="row"><code>PLAINTEXT_DB</code></th><td>The database path, <code>plaintext.db</code>, or <code>/data/plaintext.db</code> in the image.</td></tr>
+<tr><th scope="row"><code>PLAINTEXT_TRUST_PROXY=1</code></th><td>The server sits behind one reverse proxy that sets <code>X-Forwarded-For</code>, so rate limits count the address the proxy saw. Leave it unset if clients can reach the server directly, or they could pick their own address.</td></tr>
+<tr><th scope="row"><code>PLAINTEXT_QUOTA_MB</code></th><td>How much each account may store. Writes past it are refused, while reading, deleting and removing people from vaults keep working. Unset means unlimited.</td></tr>
+<tr><th scope="row"><code>PLAINTEXT_LINK_PAGE</code></th><td>Read by the command line, not the server: where share links open, if you host your own copy of the viewer (see <a href="#links">share links</a>).</td></tr>
+</tbody>
+</table>
+
+<h3 id="hosted">Running a hosted service</h3>
+<p>The same server can run a service for people you don't know, the way Plaintext Cloud does. These settings are only for that:</p>
+<table>
+<thead><tr><th scope="col">variable</th><th scope="col">what it does</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>PLAINTEXT_SIGNUP=open</code></th><td>Anyone can sign up without an invite. People are then found by exact username, only admins can list everyone, and each address gets at most 10 signups and 30 failed logins an hour.</td></tr>
+<tr><th scope="row"><code>PLAINTEXT_SETUP_CODE</code></th><td>Required with open signup while the server has no accounts: a random string without dots that the first account must give, so you become the admin rather than the first stranger to find the server.</td></tr>
+<tr><th scope="row"><code>PLAINTEXT_TRIAL_DAYS</code></th><td>Every account after the first starts on a trial plan this many days long. Once a plan lapses, the account is read-only until it's renewed, though reading, exporting and deleting still work. The admin sets plans with <code>plaintext user plan</code>. Set <code>PLAINTEXT_QUOTA_MB</code> too, since that is what trial and paid plans may store.</td></tr>
+<tr><th scope="row"><code>PLAINTEXT_STRIPE_WEBHOOK_SECRET</code>, <code>PLAINTEXT_STRIPE_PRICES</code></th><td>Let Stripe's checkout and invoice events keep paying accounts' plans going, for the listed price ids only.</td></tr>
+<tr><th scope="row"><code>PLAINTEXT_STRIPE_API_KEY</code></th><td>A restricted key with Subscriptions: write, so deleting an account cancels its subscription. It's the server's only outgoing connection.</td></tr>
+<tr><th scope="row"><code>PLAINTEXT_CHECKOUT_URL</code></th><td>Where people pay for a plan, such as a Stripe Payment Link. People on a trial or a lapsed plan get it, and the apps offer it only when it's on Stripe's own host.</td></tr>
+</tbody>
+</table>
+<p>The <a href="https://git.borodutch.com/backmeupplz/plaintext/src/branch/main/README.md#run-the-server">README</a> describes each of these in full, and DESIGN.md's "Plans" section explains how plans and Stripe events work.</p>
+
+<h2 id="links">Share links</h2>
+<p>Share links open on a static page at <code>getplaintext.org/s/</code> that decrypts in the browser, and your server never sees the key, which travels only in the link's fragment. To use your own domain for that page too, host a copy of <code>docs/s/</code> from the repository anywhere except the vault server itself and set <code>PLAINTEXT_LINK_PAGE=https://your.page/s/</code>, keeping the trailing slash, since the page loads its files from next to itself. It must not be the vault server, because whoever serves that page's script could read the key.</p>
+
+<h2 id="backups">Backups</h2>
+<p>Back up the <code>plaintext</code> volume. Copying a live SQLite database file by file can catch it halfway through a write, so the server also writes a consistent copy of itself to <code>/data/backup/plaintext.db</code> when it starts and every hour after that, replacing the previous copy in one step. Every backup of the volume therefore holds a whole database that is at most an hour old, even if the live files in it don't match. Your vaults are in it only as ciphertext, but it also holds what the server can see, such as usernames, memberships, device names and IP addresses, so keep it as private as the server itself.</p>
+
+<h3 id="restore">Restoring</h3>
+<p>Stop the server first and keep it stopped until the copy is in place, because a running server would overwrite the good copy with one of the restored live files. Put the volume back from your backup, then replace the live database with the copy and delete the live write-ahead log next to it, since SQLite would otherwise replay the old log onto the restored file:</p>
+<pre><code>docker stop plaintext
+<span class="c"># restore the plaintext volume from your backup here</span>
+docker run --rm -v plaintext:/data busybox sh -c 'rm -f /data/plaintext.db-wal /data/plaintext.db-shm && cp /data/backup/plaintext.db /data/plaintext.db && chown -R 65532:65532 /data'
+docker start plaintext</code></pre>
+
+<h2 id="admin">Looking after people</h2>
+<p>An admin invites people with <code>plaintext user invite</code>, lists them with <code>plaintext user ls</code> and can disable an account with <code>plaintext user disable</code>, which ends its sessions and disables the agents it owns. Nobody, including the admin, can recover an account or read a vault: a lost password, or a lost Secret Key together with every device, means that account's data is gone, because any recovery would be a copy of the keys somewhere else.</p>
+    <nav class="next" aria-label="Previous and next"><a href="/docs/">&larr; Overview</a><a href="/docs/apps/">Apps &rarr;</a></nav>
+  </article>
+</main>
+
+<footer>
+  <p>Plaintext is MIT-licensed and made by <a href="https://borodutch.com">Borodutch</a>. These docs are drawn from <a href="https://git.borodutch.com/backmeupplz/plaintext/src/branch/main/README.md">README.md</a> and <a href="https://git.borodutch.com/backmeupplz/plaintext/src/branch/main/DESIGN.md">DESIGN.md</a>, which have every detail.</p>
+  <nav aria-label="Footer">
+    <a href="/">home</a>
+    <a href="https://github.com/backmeupplz/plaintext/releases/latest">releases</a>
+    <a href="https://git.borodutch.com/backmeupplz/plaintext">source</a>
+  </nav>
+</footer>
+</body>
+</html>

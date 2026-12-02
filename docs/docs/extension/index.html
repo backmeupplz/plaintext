@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The browser extension · Plaintext docs</title>
+<meta name="description" content="The Plaintext extension for Chrome and Firefox runs the Rust core in WebAssembly, fills logins only on the matching site, and unlocks with your password, a security key, Touch ID or Windows Hello.">
+<link rel="canonical" href="https://getplaintext.org/docs/extension/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfbf8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111110" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" href="/fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/instrument-serif-italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css?v=1">
+<script type="module" src="/field.js?v=1"></script>
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Plaintext">
+<meta property="og:url" content="https://getplaintext.org/docs/extension/">
+<meta property="og:title" content="The browser extension · Plaintext docs">
+<meta property="og:description" content="The Plaintext extension for Chrome and Firefox runs the Rust core in WebAssembly, fills logins only on the matching site, and unlocks with your password, a security key, Touch ID or Windows Hello.">
+<meta property="og:image" content="https://getplaintext.org/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Rows of ciphertext running across a dark page resolve into the words: the server only ever sees ciphertext.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://getplaintext.org/og.png">
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/"}, {"@type": "ListItem", "position": 2, "name": "Docs", "item": "https://getplaintext.org/docs/"}, {"@type": "ListItem", "position": 3, "name": "The browser extension", "item": "https://getplaintext.org/docs/extension/"}]}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<div class="sky band" aria-hidden="true" data-density="0.8"></div>
+
+<header class="top" data-calm>
+  <a class="mark" href="/" aria-label="Plaintext home">plain<span>text</span></a>
+  <nav aria-label="Site">
+    <a href="/docs/">docs</a>
+    <a href="/docs/self-hosting/">self-host</a>
+    <a href="/docs/security/">security</a>
+    <a href="https://git.borodutch.com/backmeupplz/plaintext">source</a>
+  </nav>
+</header>
+
+<main id="main" class="docs" data-say="WebAssembly, the same core|top frame only|eTLD+1 matching|https logins never fill on http|storage.session">
+  <div class="dochead">
+    <p class="kicker" data-calm><b>docs</b> &middot; extension</p>
+    <h1 data-calm>The extension fills your logins in Chrome and Firefox</h1>
+    <p data-calm>The extension runs the same Plaintext client as the command line, compiled to WebAssembly, so it verifies, merges and guards against rollback exactly as every other client does. JavaScript only moves bytes and draws the popup.</p>
+  </div>
+  <nav class="toc" aria-label="Docs">
+    <ol>
+      <li><a href="/docs/">Overview</a></li>
+      <li><a href="/docs/self-hosting/">Self-hosting</a></li>
+      <li><a href="/docs/apps/">Apps</a></li>
+      <li><a href="/docs/extension/" aria-current="page">Extension</a></li>
+      <li><a href="/docs/cli/">Command line</a></li>
+      <li><a href="/docs/sharing/">Sharing</a></li>
+      <li><a href="/docs/agents/">Agents and MCP</a></li>
+      <li><a href="/docs/security/">Security model</a></li>
+    </ol>
+  </nav>
+  <article>
+<h2 id="status">Status</h2>
+<p>The extension is being built and tested alongside the apps and isn't in the Chrome Web Store or Firefox Add-ons yet. You sign in to it with an account you already have, since the extension doesn't create accounts. On the Mac, Safari gets the same extension inside the Plaintext app.</p>
+
+<h2 id="filling">Filling</h2>
+<ul>
+<li><strong>Matching.</strong> A login is offered on the same registrable domain as the one it's saved for, using a bundled Public Suffix List, or only on the exact host when the item asks for that. An <code>https://</code> login is never offered to a plain <code>http://</code> page.</li>
+<li><strong>Where fills happen.</strong> A fill goes only into the tab's top frame, never into frames. The extension takes the page's address from the browser, never from the page, and a form that sends the password to another site gets nothing unless the login is saved for that site too, checked against the form's action and every submit button's target.</li>
+<li><strong>When fills happen.</strong> Secrets reach a page only when you pick a login in the popup or press the fill shortcut. The small mark in login fields just opens the popup, so a page can't restyle or cover the thing that fills.</li>
+<li><strong>Saving.</strong> After you submit a login form, the toolbar button shows a badge and the popup asks whether to save the login or update its password. The page sees nothing either way. New logins go to the account's default vault.</li>
+</ul>
+
+<h2 id="unlock">Unlocking</h2>
+<p>You unlock with your password, or with a FIDO2 security key and its PIN, or with the computer's own authenticator, such as Touch ID or Windows Hello, through a passkey. Keys and passkeys have been tried only on emulated authenticators so far. Such a passkey may sync to your other devices through your Apple, Google or Microsoft account, and the extension's settings say so before making one. A key or passkey only releases a copy of the Account Key that already sits in this browser, sealed under the key's PRF output; it never stands in for the Secret Key or for your password on a new device. Losing it costs nothing, because your password still unlocks. Adding one happens in the extension's settings tab, because the toolbar popup closes when the browser's prompt takes the focus.</p>
+
+<h2 id="storage">What it keeps</h2>
+<ul>
+<li><strong>In <code>storage.local</code>:</strong> each account's server, username and Secret Key, sealed under your password with Argon2id, and the account's vault copies and keyring, sealed with the Account Key, so rollback guards and pins survive restarts.</li>
+<li><strong>In <code>storage.session</code>:</strong> the session token and Account Key while unlocked. That storage lives in memory only and is gone when the browser quits.</li>
+<li><strong>The trade-off.</strong> A browser profile has no OS keychain, so someone who copies the profile can guess your password offline at Argon2 speed, which is the same position as holding the server's database together with your Secret Key.</li>
+</ul>
+
+<h2 id="locking">Locking</h2>
+<p>The extension locks after the idle time you choose, ten minutes by default, and when the browser closes. Locking from the extension ends the server session too. Closing the browser can't, so that token lapses on the server's schedule, but no copy of it survives on the device. The exception is a security key's own session, which locking leaves alone and whose token stays in the extension's storage, sealed under the key's output, until you remove the key or the account from the extension.</p>
+    <nav class="next" aria-label="Previous and next"><a href="/docs/apps/">&larr; Apps</a><a href="/docs/cli/">Command line &rarr;</a></nav>
+  </article>
+</main>
+
+<footer>
+  <p>Plaintext is MIT-licensed and made by <a href="https://borodutch.com">Borodutch</a>. These docs are drawn from <a href="https://git.borodutch.com/backmeupplz/plaintext/src/branch/main/README.md">README.md</a> and <a href="https://git.borodutch.com/backmeupplz/plaintext/src/branch/main/DESIGN.md">DESIGN.md</a>, which have every detail.</p>
+  <nav aria-label="Footer">
+    <a href="/">home</a>
+    <a href="https://github.com/backmeupplz/plaintext/releases/latest">releases</a>
+    <a href="https://git.borodutch.com/backmeupplz/plaintext">source</a>
+  </nav>
+</footer>
+</body>
+</html>
