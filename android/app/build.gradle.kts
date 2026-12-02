@@ -62,4 +62,5 @@ dependencies {
     implementation("androidx.camera:camera-view:1.5.1")
     implementation("com.google.zxing:core:3.5.4") // QR codes: draw and decode, no Play Services
     implementation("net.java.dev.jna:jna:5.18.1@aar") // what UniFFI's Kotlin bindings call Rust through
+    testImplementation("junit:junit:4.13.2")
 }

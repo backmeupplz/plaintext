@@ -11,6 +11,7 @@ import android.os.CancellationSignal
 import android.service.autofill.AutofillService
 import android.service.autofill.Dataset
 import android.service.autofill.FillCallback
+import android.service.autofill.FillContext
 import android.service.autofill.FillRequest
 import android.service.autofill.FillResponse
 import android.service.autofill.SaveCallback
@@ -95,23 +96,16 @@ class Form(
             if (pkg == context.packageName) return null
             // Each field with the page (or frame) it sits in: the nearest web domain above it.
             class F(val node: AssistStructure.ViewNode, val domain: String?, val scheme: String?)
-            var user: F? = null
-            var pass: F? = null
-            var newPass: F? = null
-            var lastText: F? = null
+            val fields = Fields<F>()
             fun walk(n: AssistStructure.ViewNode, domain: String?, scheme: String?) {
                 val (d, sch) = if (!n.webDomain.isNullOrEmpty()) n.webDomain to n.webScheme else domain to scheme
-                val f = F(n, d, sch)
-                if (n.autofillId != null && n.autofillType == View.AUTOFILL_TYPE_TEXT && n.visibility == View.VISIBLE) when (kind(n)) {
-                    Kind.Password -> if (pass == null) { pass = f; if (user == null) user = lastText }
-                    Kind.NewPassword -> if (newPass == null) { newPass = f; if (user == null) user = lastText }
-                    Kind.Username -> if (user == null || user == lastText) user = f
-                    Kind.Text -> if (pass == null && newPass == null) lastText = f
-                    null -> {}
-                }
+                if (n.autofillId != null && n.autofillType == View.AUTOFILL_TYPE_TEXT && n.visibility == View.VISIBLE) fields.add(kind(n), F(n, d, sch))
                 for (i in 0 until n.childCount) walk(n.getChildAt(i), d, sch)
             }
             for (i in 0 until s.windowNodeCount) walk(s.getWindowNodeAt(i).rootViewNode, null, null)
+            var user = fields.user
+            val pass = fields.pass
+            var newPass = fields.newPass
             val main = pass ?: newPass ?: user ?: return null
             // Fields in another frame than the password: no telling which site they belong to.
             if (user?.domain != main.domain) user = null
@@ -126,10 +120,12 @@ class Form(
             )
         }
 
-        private enum class Kind { Username, Password, NewPassword, Text }
-
         private val USERISH = Regex("user|mail|login|account|e-mail|phone", RegexOption.IGNORE_CASE)
         private val NEWISH = Regex("new|confirm|repeat|retype", RegexOption.IGNORE_CASE)
+        private val SEARCHISH = Regex("(^|[^a-z])(search|query)|(^|[^a-z0-9])q([^a-z0-9]|$)", RegexOption.IGNORE_CASE)
+
+        /** A search box, never a username: `q` is the usual name of one on the web. camelCase words count (`etSearch`). */
+        internal fun searchish(s: String) = SEARCHISH.containsMatchIn(s.replace(Regex("([a-z])([A-Z])"), "$1 $2"))
 
         private fun kind(n: AssistStructure.ViewNode): Kind? {
             val hints = n.autofillHints.orEmpty().map { it.lowercase() }
@@ -145,7 +141,12 @@ class Form(
                 return when (a["type"]?.lowercase()) {
                     "password" -> password
                     "email" -> Kind.Username
-                    "text", "tel", null, "" -> if (Regex("username|email").containsMatchIn(a["autocomplete"].orEmpty()) || USERISH.containsMatchIn("${a["name"]} ${a["id"]}")) Kind.Username else Kind.Text
+                    "text", "tel", null, "" -> when {
+                        Regex("username|email").containsMatchIn(a["autocomplete"].orEmpty()) -> Kind.Username
+                        searchish("${a["name"]} ${a["id"]} ${a["placeholder"]} ${a["aria-label"]}") -> null
+                        USERISH.containsMatchIn("${a["name"]} ${a["id"]}") -> Kind.Username
+                        else -> Kind.Text
+                    }
                     else -> null
                 }
             }
@@ -154,7 +155,12 @@ class Form(
             return when (t and InputType.TYPE_MASK_VARIATION) {
                 InputType.TYPE_TEXT_VARIATION_PASSWORD, InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD, InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD -> password
                 InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS, InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS -> Kind.Username
-                else -> if (USERISH.containsMatchIn("${n.idEntry} ${n.hint}")) Kind.Username else Kind.Text
+                InputType.TYPE_TEXT_VARIATION_FILTER -> null
+                else -> when {
+                    searchish("${n.idEntry} ${n.hint}") -> null
+                    USERISH.containsMatchIn("${n.idEntry} ${n.hint}") -> Kind.Username
+                    else -> Kind.Text
+                }
             }
         }
 
@@ -163,6 +169,36 @@ class Form(
         }.getOrDefault(pkg)
     }
 }
+
+internal enum class Kind { Username, Password, NewPassword, Text }
+
+/**
+ * The login fields of a screen, from its fields in order. With no field named a username, the text
+ * field just before the password is taken for one. Pure, so the guess can be tested (AutofillTest).
+ */
+internal class Fields<T> {
+    var user: T? = null
+    var pass: T? = null
+    var newPass: T? = null
+    private var lastText: T? = null
+
+    fun add(kind: Kind?, f: T) {
+        val afterPassword = pass != null || newPass != null
+        when (kind) {
+            Kind.Password -> if (pass == null) { pass = f; if (user == null) user = lastText }
+            Kind.NewPassword -> if (newPass == null) { newPass = f; if (user == null) user = lastText }
+            // One after the password is something else, such as a newsletter's email.
+            Kind.Username -> if (user == null && !afterPassword) user = f
+            Kind.Text -> if (!afterPassword) lastText = f
+            null -> {}
+        }
+    }
+}
+
+/** A URL's host, `www.` dropped; a saved URL may leave out the scheme, which means https (as core reads it). */
+internal fun hostOf(url: String): String? = runCatching {
+    java.net.URI(if ("://" in url) url.trim() else "https://${url.trim()}").host?.lowercase()?.trimEnd('.')?.removePrefix("www.")
+}.getOrNull()
 
 private fun row(context: Context, text: String) = RemoteViews(context.packageName, android.R.layout.simple_list_item_1).apply { setTextViewText(android.R.id.text1, text) }
 
@@ -193,9 +229,14 @@ class PlaintextAutofill : AutofillService() {
         PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_MUTABLE,
     ).intentSender
 
+    /** The screen asked about (always the newest: an earlier one may be another site's), and the session's earlier screens. */
+    private fun forms(contexts: List<FillContext>) =
+        contexts.lastOrNull()?.let { Form.parse(this, it.structure) } to contexts.dropLast(1).mapNotNull { Form.parse(this, it.structure) }
+
     @Suppress("DEPRECATION")
     override fun onFillRequest(request: FillRequest, cancellationSignal: CancellationSignal, callback: FillCallback) {
-        val f = request.fillContexts.lastOrNull()?.structure?.let { Form.parse(this, it) } ?: return callback.onSuccess(null)
+        val (form, earlier) = forms(request.fillContexts)
+        val f = form ?: return callback.onSuccess(null)
         model.lockIfIdle()
         val locked = model.locked || model.outOfSight
         val r = FillResponse.Builder()
@@ -213,24 +254,40 @@ class PlaintextAutofill : AutofillService() {
         // The current password when there is one (a sign-in, or a change-password form whose new one is saved), else the new one (sign-up).
         val save = (f.password ?: f.newPassword)?.takeIf { f.exact }
         save?.let { pw ->
-            val type = SaveInfo.SAVE_DATA_TYPE_PASSWORD or (if (f.username != null) SaveInfo.SAVE_DATA_TYPE_USERNAME else 0)
+            val type = SaveInfo.SAVE_DATA_TYPE_PASSWORD or (if (f.username != null || earlier.any { it.target == f.target && it.username != null }) SaveInfo.SAVE_DATA_TYPE_USERNAME else 0)
             val optional = listOfNotNull(f.username, f.newPassword.takeIf { it != pw }).toTypedArray()
             r.setSaveInfo(SaveInfo.Builder(type, arrayOf(pw)).apply { if (optional.isNotEmpty()) setOptionalIds(optional) }.setFlags(SaveInfo.FLAG_SAVE_ON_ALL_VIEWS_INVISIBLE).build())
         }
+        // A username on its own screen (the password comes on the next): kept for that screen's save, see [username].
+        if (save == null && f.exact) f.username?.let { r.setSaveInfo(SaveInfo.Builder(SaveInfo.SAVE_DATA_TYPE_USERNAME, arrayOf(it)).setFlags(SaveInfo.FLAG_DELAY_SAVE).build()) }
         callback.onSuccess(if (fills || save != null) r.build() else null)
     }
 
     /** The person tapped Save in the system's prompt: the login opens in Plaintext's editor (after an unlock if locked). */
     override fun onSaveRequest(request: SaveRequest, callback: SaveCallback) {
-        val f = request.fillContexts.lastOrNull()?.structure?.let { Form.parse(this, it) } ?: return callback.onFailure("Plaintext didn't find a password to save.")
+        val (form, earlier) = forms(request.fillContexts)
+        val f = form ?: return callback.onFailure("Plaintext didn't find a password to save.")
         // A changed or new password is the one to keep; the current one tells which login it was.
         val password = f.newPasswordValue ?: f.passwordValue ?: return callback.onFailure("Plaintext didn't find a password to save.")
         // Before the save is kept: a lock afterwards would drop it.
         model.lockIfIdle()
-        model.autofillSave = AutofillSave(f.target, f.label, f.usernameValue.orEmpty(), password, f.passwordValue.takeIf { f.newPasswordValue != null })
+        model.autofillSave = AutofillSave(f.target, f.label, username(f, earlier).orEmpty(), password, f.passwordValue.takeIf { f.newPasswordValue != null })
         val app = PendingIntent.getActivity(this, 1, Intent(this, MainActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         callback.onSuccess(app.intentSender)
     }
+}
+
+/**
+ * The username for [f]: its own, else, when it has no username field, the one typed on an [earlier] screen of
+ * the same site or app (a sign-in that asks for the username first; [SaveInfo.FLAG_DELAY_SAVE] keeps that screen).
+ * Only when those screens agree on one: the system keeps every such screen of the task, unordered, so with two
+ * usernames there's no telling which goes with this password.
+ * Never for a change-password form: its current password tells the login apart (see [Model.openAutofillSave]).
+ */
+internal fun username(f: Form, earlier: List<Form>): String? {
+    // A sign-up's password and its confirmation aren't a change.
+    if (f.username != null || (f.passwordValue != null && f.newPasswordValue != null && f.passwordValue != f.newPasswordValue)) return f.usernameValue
+    return earlier.filter { it.target == f.target }.mapNotNull { it.usernameValue }.distinct().singleOrNull()
 }
 
 /** A login the system's Autofill asked Plaintext to save. */

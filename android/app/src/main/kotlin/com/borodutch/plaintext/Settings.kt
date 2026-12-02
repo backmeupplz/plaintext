@@ -7,6 +7,7 @@ import androidx.compose.material.icons.rounded.Password
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -172,12 +173,19 @@ private fun AutofillRow() {
     val model = context.model
     val af = context.getSystemService(android.view.autofill.AutofillManager::class.java)?.takeIf { it.isAutofillSupported } ?: return
     var on by remember { mutableStateOf(af.hasEnabledAutofillServices()) }
+    // Also after a trip to the system's settings, where another service may have been picked.
+    LifecycleResumeEffect(af) {
+        on = af.hasEnabledAutofillServices()
+        onPauseOrDispose {}
+    }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { on = af.hasEnabledAutofillServices() }
     NavRow(
         "Autofill",
         if (on) "On. In Chrome and other Chromium browsers, also turn on Settings → Autofill services → Autofill using another service" else "Fill passwords in apps and browsers",
         Icons.Rounded.Password,
     ) {
+        // Asking again would return at once, with nothing on screen.
+        if (on) return@NavRow model.say("Plaintext is your Autofill service. To switch to another one, look for Autofill service in the system settings.")
         model.external = true
         // Some phones' builds lack the screen.
         runCatching { pick.launch(Intent(android.provider.Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE, Uri.parse("package:${context.packageName}"))) }
