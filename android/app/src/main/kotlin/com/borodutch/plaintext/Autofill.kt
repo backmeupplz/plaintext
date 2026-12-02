@@ -18,6 +18,7 @@ import android.service.autofill.FillResponse
 import android.service.autofill.SaveCallback
 import android.service.autofill.SaveInfo
 import android.service.autofill.SaveRequest
+import android.service.autofill.TextValueSanitizer
 import android.text.InputType
 import android.view.View
 import android.view.WindowManager
@@ -53,6 +54,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
+import java.util.regex.Pattern
 import uniffi.plaintext_ffi.ItemSummary
 
 /**
@@ -251,40 +253,52 @@ class PlaintextAutofill : AutofillService() {
 
     @Suppress("DEPRECATION")
     override fun onFillRequest(request: FillRequest, cancellationSignal: CancellationSignal, callback: FillCallback) {
-        // The screen asked about is always the newest: an earlier one may be another site's.
-        val f = request.fillContexts.lastOrNull()?.let { Form.parse(this, it.structure) } ?: return callback.onSuccess(null)
-        val earlier = lent(screens(request.fillContexts.dropLast(1))) { recent(it) }
-        model.lockIfIdle()
-        val locked = model.locked || model.outOfSight
+        // The screen asked about is always the newest: an earlier one may be another site's. Null when it has no login field.
+        val f = request.fillContexts.lastOrNull()?.let { Form.parse(this, it.structure) }
+        val before = screens(request.fillContexts.dropLast(1))
         val r = FillResponse.Builder()
         // Nothing to fill on a form with only a new password: it may still be saved.
-        val fills = f.ids.isNotEmpty()
-        if (fills && !locked) {
-            val core = model.core
-            core.loginsFor(f.target).filter { it.hasPassword }.take(5).forEach { s ->
-                runCatching { core.fillLogin(s.accountId, s.vaultId, s.id, f.target) }.onSuccess { r.addDataset(dataset(this, f, s.title, it.username, it.password)) }
+        val fills = f != null && f.ids.isNotEmpty()
+        if (f != null && fills) {
+            model.lockIfIdle()
+            val locked = model.locked || model.outOfSight
+            if (!locked) {
+                val core = model.core
+                core.loginsFor(f.target).filter { it.hasPassword }.take(5).forEach { s ->
+                    runCatching { core.fillLogin(s.accountId, s.vaultId, s.id, f.target) }.onSuccess { r.addDataset(dataset(this, f, s.title, it.username, it.password)) }
+                }
             }
+            // Both open the picker, which hands back one dataset (a dataset's authentication, not the response's: that one wants a whole response back).
+            val open = if (locked) "Unlock Plaintext" else "Search Plaintext"
+            r.addDataset(Dataset.Builder(row(this, open)).apply { f.ids.forEach { setValue(it, null) } }.setAuthentication(picker(request.id, f)).build())
         }
-        // Both open the picker, which hands back one dataset (a dataset's authentication, not the response's: that one wants a whole response back).
-        val open = if (locked) "Unlock Plaintext" else "Search Plaintext"
-        if (fills) r.addDataset(Dataset.Builder(row(this, open)).apply { f.ids.forEach { setValue(it, null) } }.setAuthentication(picker(request.id, f)).build())
+        val forms = before.map { it.second } + f
+        val i = signIn(forms)
+        val p = i?.let { forms[it] }?.takeIf { it.exact }
         // The current password when there is one (a sign-in, or a change-password form whose new one is saved), else the new one (sign-up).
-        val save = (f.password ?: f.newPassword)?.takeIf { f.exact }
-        save?.let { pw ->
-            val type = SaveInfo.SAVE_DATA_TYPE_PASSWORD or (if (f.username != null || earlier.any { it.target == f.target && it.username != null }) SaveInfo.SAVE_DATA_TYPE_USERNAME else 0)
-            val optional = listOfNotNull(f.username, f.newPassword.takeIf { it != pw }).toTypedArray()
-            r.setSaveInfo(SaveInfo.Builder(type, arrayOf(pw)).apply { if (optional.isNotEmpty()) setOptionalIds(optional) }.setFlags(SaveInfo.FLAG_SAVE_ON_ALL_VIEWS_INVISIBLE).build())
+        p?.let { p ->
+            val pw = p.password ?: p.newPassword!!
+            val type = SaveInfo.SAVE_DATA_TYPE_PASSWORD or (if (p.username != null || lent(before.take(i)) { recent(it) }.any { it.target == p.target && it.username != null }) SaveInfo.SAVE_DATA_TYPE_USERNAME else 0)
+            // An earlier screen's fields are out of sight: with only those tracked, the session would end at once and hide a
+            // save prompt already up for them. This screen's fields, still on screen, hold the save until it goes too. A
+            // sanitizer that takes nothing keeps them out of the save: a code typed there is no change to an autofilled login.
+            val here = if (p === f) emptyList() else listOfNotNull(request.fillContexts.last().focusedId, f?.username).distinct() - setOf(pw, p.username, p.newPassword)
+            val optional = (listOfNotNull(p.username, p.newPassword.takeIf { it != pw }) + here).toTypedArray()
+            r.setSaveInfo(SaveInfo.Builder(type, arrayOf(pw)).apply {
+                if (optional.isNotEmpty()) setOptionalIds(optional)
+                if (here.isNotEmpty()) addSanitizer(TextValueSanitizer(Pattern.compile("(?!)"), ""), *here.toTypedArray())
+            }.setFlags(SaveInfo.FLAG_SAVE_ON_ALL_VIEWS_INVISIBLE).build())
         }
         // A username on its own screen (the password comes on the next): kept for that screen's save, see [username].
-        if (save == null && f.exact) f.username?.let { r.setSaveInfo(SaveInfo.Builder(SaveInfo.SAVE_DATA_TYPE_USERNAME, arrayOf(it)).setFlags(SaveInfo.FLAG_DELAY_SAVE).build()) }
+        if (p == null && f != null && f.exact) f.username?.let { r.setSaveInfo(SaveInfo.Builder(SaveInfo.SAVE_DATA_TYPE_USERNAME, arrayOf(it)).setFlags(SaveInfo.FLAG_DELAY_SAVE).build()) }
         // Every screen with a username, not only those: a sign-in's own username then disagrees with a later screen's
         // code field taken for one, so that code is never lent alone.
-        if (f.exact && f.username != null) {
+        if (f != null && f.exact && f.username != null) {
             val now = SystemClock.elapsedRealtime()
             usernameScreens.values.removeAll { now - it >= LEND_MS }
             usernameScreens[request.id] = now
         }
-        callback.onSuccess(if (fills || save != null) r.build() else null)
+        callback.onSuccess(if (fills || p != null) r.build() else null)
     }
 
     /** The person tapped Save in the system's prompt: the login opens in Plaintext's editor (after an unlock if locked). */
@@ -312,6 +326,17 @@ class PlaintextAutofill : AutofillService() {
 
         private fun recent(request: Int) = usernameScreens[request]?.let { SystemClock.elapsedRealtime() - it < LEND_MS } == true
     }
+}
+
+/**
+ * The screen whose password the save prompt keeps, as an index into the session's [screens] (oldest first, the one asked
+ * about last, null when it didn't parse): the last one's own, else, on a later screen of the same site or app (a 2FA
+ * code's; of any when the last didn't parse), the newest earlier one's. The system shows only the newest response's
+ * SaveInfo, and ends the session on a null response, so that later screen names the sign-in's password again.
+ */
+internal fun signIn(screens: List<Form?>): Int? {
+    val last = screens.lastOrNull()
+    return screens.indexOfLast { it != null && (it.password ?: it.newPassword) != null && (last == null || it.target == last.target) }.takeIf { it >= 0 }
 }
 
 /** The [screens] (fill request id and form) that may lend a username: those asked about [recent]ly. */

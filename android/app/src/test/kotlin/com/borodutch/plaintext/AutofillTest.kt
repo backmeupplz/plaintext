@@ -72,6 +72,26 @@ class AutofillTest {
     }
 
     @Test
+    fun laterScreenKeepsTheSignInSave() {
+        val site = "https://example.com"
+        fun pw(target: String) = Form(target, "", fieldId, fieldId, null, null, null, null, true)
+        val name = form(site, "me")
+        val login = pw(site)
+        val code = form(site, "123456")
+        // A 2FA code taken for a username, or a screen with no login field: the sign-in's password is named again.
+        assertEquals(1, signIn(listOf(name, login, code)))
+        assertEquals(1, signIn(listOf(name, login, null)))
+        // A screen that didn't parse has no site to tell: any earlier sign-in's (its save is filed under that sign-in's own).
+        assertEquals(0, signIn(listOf(pw("https://other.com"), null)))
+        // A screen with a password of its own keeps it.
+        assertEquals(2, signIn(listOf(login, code, pw(site))))
+        // Another site's later screen, or a username screen with no sign-in before it, names none.
+        assertNull(signIn(listOf(login, form("https://other.com", "me"))))
+        assertNull(signIn(listOf(name, code)))
+        assertNull(signIn(listOf(null)))
+    }
+
+    @Test
     fun saveIntoSiblingHost() {
         val prod = listOf("https://example.com") to "prod"
         val staging = listOf("https://staging.example.com") to "stage"
