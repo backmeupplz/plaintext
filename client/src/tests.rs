@@ -623,7 +623,7 @@ fn send_stripe(url: &str, ev: &serde_json::Value, ts: u64, key: &str) -> u16 {
 /// A stand-in for Stripe's API: hands over each request's head (lowercased) and
 /// answers 200 for `sub_ok`, 500 for anything else.
 fn fake_stripe() -> (String, std::sync::mpsc::Receiver<String>) {
-    use std::io::{BufRead, Write};
+    use std::io::{BufRead, Read, Write};
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
     let (tx, rx) = std::sync::mpsc::channel();
@@ -632,8 +632,19 @@ fn fake_stripe() -> (String, std::sync::mpsc::Receiver<String>) {
             let mut head = String::new();
             let mut r = std::io::BufReader::new(&conn);
             while r.read_line(&mut head).unwrap_or(0) > 2 && !head.ends_with("\r\n\r\n") {}
-            let head = head.to_lowercase();
-            let (status, body) = if head.contains("/sub_ok ") { ("200 OK", "{}") } else { ("500 Internal Server Error", r#"{"error":{"message":"down"}}"#) };
+            let mut head = head.to_lowercase();
+            // A form's body follows, as it was sent; a Checkout Session for `price_down` fails.
+            let len = head.lines().find_map(|l| l.strip_prefix("content-length:")?.trim().parse().ok()).unwrap_or(0);
+            let mut form = vec![0; len];
+            let _ = r.read_exact(&mut form);
+            head += &String::from_utf8_lossy(&form);
+            let (status, body) = if head.contains("/sub_ok ") {
+                ("200 OK", "{}")
+            } else if head.starts_with("post /v1/checkout/sessions ") && !head.contains("price_down") {
+                ("200 OK", r#"{"url":"https://checkout.stripe.com/c/pay/cs_test_1"}"#)
+            } else {
+                ("500 Internal Server Error", r#"{"error":{"message":"down"}}"#)
+            };
             let _ = write!(conn, "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
             let _ = tx.send(head);
         }
@@ -1015,6 +1026,82 @@ fn checkout() {
     let (_, mut bob) = join(Http::new(&url), "bob", "bob pw", None, "t");
     bob.sync().unwrap();
     assert!(bob.plan.is_some() && bob.checkout.is_none(), "no checkout configured");
+}
+
+/// Checkout Sessions the server makes (DESIGN "Plans"): a trial gets its own quota, and
+/// a session whose Stripe trial ends 2 hours before the plan's, made once and reused;
+/// with under 2 days left, or once lapsed, none. Subscribing, before anything is paid,
+/// lifts the quota to the server's and keeps the trial's end. Stripe failing: no link.
+#[test]
+fn checkout_sessions() {
+    const MB: u64 = 1 << 20;
+    let secret = "whsec_test";
+    let (stripe_api, calls) = fake_stripe();
+    let cfg = plaintext_server::Config {
+        open_signup: true,
+        trial: Some(14 * 86400),
+        quota: Some(10 * MB),
+        trial_quota: Some(MB),
+        stripe_secret: Some(secret.into()),
+        stripe_prices: vec!["price_month".into(), "price_year".into()],
+        stripe_key: Some("rk_test".into()),
+        stripe_api: Some(stripe_api.clone()),
+        stripe_success: Some("https://getplaintext.org/subscribed/".into()),
+        ..Default::default()
+    };
+    let (url, _path) = server_with(cfg.clone());
+    let (_, alice) = join(Http::new(&url), "alice", "alice pw", None, "t");
+    let (_, mut bob) = join(Http::new(&url), "bob", "bob pw", None, "t");
+    let bob_id = hex::encode(bob.account.id);
+    let quota = |s: &Session<Http>| s.call::<AccountResponse>("GET", "/v1/account", NONE).unwrap().quota;
+    bob.sync().unwrap();
+    let trial = bob.plan.clone().unwrap();
+    assert_eq!((trial.name.as_str(), trial.quota), ("trial", Some(MB)));
+    let session = Some("https://checkout.stripe.com/c/pay/cs_test_1".to_owned());
+    assert_eq!(bob.checkout, session);
+    let call = calls.recv_timeout(std::time::Duration::from_secs(5)).unwrap();
+    assert!(call.starts_with("post /v1/checkout/sessions ") && call.contains("\r\nauthorization: bearer rk_test\r\n"), "{call}");
+    let trial_end = format!("subscription_data%5Btrial_end%5D={}", trial.until.unwrap() - 7200);
+    for p in ["mode=subscription", "line_items%5B0%5D%5Bprice%5D=price_month", &format!("client_reference_id={bob_id}"), "success_url=https%3A%2F%2Fgetplaintext.org%2Fsubscribed%2F", &trial_end] {
+        assert!(call.contains(p), "{p}: {call}");
+    }
+    bob.sync().unwrap();
+    assert_eq!(bob.checkout, session);
+    assert!(calls.recv_timeout(std::time::Duration::from_millis(300)).is_err(), "reused");
+
+    // Under 2 days left: Stripe allows no trial, so it charges at once; a lapsed plan reuses that one.
+    let set = |p: Plan| status(alice.call::<()>("PUT", "/v1/users/bob/plan", Some(&Some(p))));
+    assert_eq!(set(Plan { until: Some(now() + 86400), ..trial.clone() }), 200);
+    bob.sync().unwrap();
+    assert_eq!(bob.checkout, session);
+    assert!(!calls.recv_timeout(std::time::Duration::from_secs(5)).unwrap().contains("trial_end"));
+    assert_eq!(set(Plan { until: Some(1), ..trial.clone() }), 200);
+    bob.sync().unwrap();
+    assert!(bob.lapsed && bob.checkout == session);
+    assert!(calls.recv_timeout(std::time::Duration::from_millis(300)).is_err(), "the same session");
+
+    // A Stripe trial's checkout costs nothing yet, but ties the customer: the paid plan's quota, the trial's end.
+    assert_eq!(set(trial.clone()), 200);
+    let checkout = serde_json::json!({ "type": "checkout.session.completed", "data": { "object": { "mode": "subscription", "payment_status": "no_payment_required", "created": 100, "customer": "cus_t", "client_reference_id": bob_id, "subscription": "sub_t" } } });
+    assert_eq!(send_stripe(&url, &checkout, now(), secret), 200);
+    bob.sync().unwrap();
+    assert_eq!(bob.plan, Some(Plan { name: "personal".into(), quota: None, until: trial.until }));
+    assert_eq!((bob.checkout.clone(), quota(&bob)), (None, Some(10 * MB)));
+    // Its free first invoice extends nothing; the first paid one does.
+    let invoice = |total: i64, end: u64| serde_json::json!({ "type": "invoice.paid", "data": { "object": { "id": "in_t", "customer": "cus_t", "total": total, "lines": { "data": [{ "price": { "id": "price_month" }, "amount": total, "period": { "start": now(), "end": end } }] } } } });
+    assert_eq!(send_stripe(&url, &invoice(0, trial.until.unwrap() - 7200), now(), secret), 200);
+    bob.sync().unwrap();
+    assert_eq!(bob.plan.as_ref().unwrap().until, trial.until);
+    assert_eq!(send_stripe(&url, &invoice(99, now() + 40 * 86400), now(), secret), 200);
+    bob.sync().unwrap();
+    assert!(bob.plan.as_ref().unwrap().until.unwrap() > now() + 40 * 86400);
+
+    // Stripe failing: no link at all, never a static one.
+    let (url, _path) = server_with(plaintext_server::Config { stripe_prices: vec!["price_down".into()], ..cfg });
+    let _ = join(Http::new(&url), "admin", "admin pw", None, "t");
+    let (_, mut bob) = join(Http::new(&url), "bob", "bob pw", None, "t");
+    bob.sync().unwrap();
+    assert!(bob.plan.is_some() && bob.checkout.is_none());
 }
 
 /// `PLAINTEXT_QUOTA_MB` counts items, files, every roster and manifest of the

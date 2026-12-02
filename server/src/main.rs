@@ -24,12 +24,21 @@ async fn main() {
         pull_page: None,
         stage_slack: None,
         trial: env("PLAINTEXT_TRIAL_DAYS").map(|v| v.parse::<u64>().ok().filter(|&d| d > 0).and_then(|d| d.checked_mul(86400)).expect("PLAINTEXT_TRIAL_DAYS is a whole number of days, at least 1")),
+        trial_quota: env("PLAINTEXT_TRIAL_QUOTA_MB").map(|v| v.parse::<u64>().ok().and_then(|mb| mb.checked_mul(1 << 20)).expect("PLAINTEXT_TRIAL_QUOTA_MB is a whole number of megabytes")),
         stripe_secret: env("PLAINTEXT_STRIPE_WEBHOOK_SECRET"),
         stripe_key: env("PLAINTEXT_STRIPE_API_KEY"),
         stripe_api: None,
         stripe_prices: env("PLAINTEXT_STRIPE_PRICES").map(|v| v.split(',').map(|p| p.trim().to_string()).filter(|p| !p.is_empty()).collect()).unwrap_or_default(),
         checkout: env("PLAINTEXT_CHECKOUT_URL").inspect(|u| assert!(plaintext_server::checkout_url_ok(u), "PLAINTEXT_CHECKOUT_URL is an https:// address without a #fragment")),
+        stripe_success: env("PLAINTEXT_STRIPE_SUCCESS_URL").inspect(|u| assert!(plaintext_server::checkout_url_ok(u), "PLAINTEXT_STRIPE_SUCCESS_URL is an https:// address without a #fragment")),
     };
+    if cfg.stripe_success.is_some() && (cfg.checkout.is_some() || cfg.stripe_key.is_none() || cfg.stripe_prices.is_empty()) {
+        eprintln!("PLAINTEXT_STRIPE_SUCCESS_URL makes Stripe Checkout Sessions itself: it needs PLAINTEXT_STRIPE_API_KEY and PLAINTEXT_STRIPE_PRICES, and replaces PLAINTEXT_CHECKOUT_URL");
+        std::process::exit(1);
+    }
+    if cfg.trial_quota.is_some() && cfg.trial.is_none() {
+        eprintln!("warning: PLAINTEXT_TRIAL_QUOTA_MB does nothing without PLAINTEXT_TRIAL_DAYS");
+    }
     // The apps show the Subscribe button only for a Stripe page on Stripe's own host (the ffi's `stripe_page`).
     if let Some(u) = &cfg.checkout
         && !matches!(u.strip_prefix("https://").and_then(|r| r.split(['/', '?', '#']).next()), Some("buy.stripe.com" | "checkout.stripe.com"))

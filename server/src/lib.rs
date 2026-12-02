@@ -273,6 +273,9 @@ pub struct Config {
     /// Seconds of the "trial" plan every account but the first starts on (DESIGN
     /// "Plans"). `None`: new accounts get no plan, so the server's quota for good.
     pub trial: Option<u64>,
+    /// Bytes the trial plan may store (its `plans.quota`). `None`: the server's
+    /// quota. Paying replaces it with the server's (`stripe`).
+    pub trial_quota: Option<u64>,
     /// Stripe's webhook signing secret: `POST /v1/billing/stripe` works only with it.
     pub stripe_secret: Option<String>,
     /// The Stripe price ids a plan is sold under: only invoice lines for these extend one.
@@ -286,6 +289,10 @@ pub struct Config {
     pub stripe_key: Option<String>,
     /// Where Stripe's API is. `None`: `https://api.stripe.com` (tests run their own).
     pub stripe_api: Option<String>,
+    /// Where Stripe sends people once they've paid. With it, instead of `checkout`,
+    /// the server makes a Stripe Checkout Session for each person it offers one to
+    /// (`checkout_session`), with `stripe_key` (which may then create Checkout Sessions too).
+    pub stripe_success: Option<String>,
 }
 
 /// Whether any comma-separated `PLAINTEXT_URL` entry is an `https://` address
@@ -717,7 +724,10 @@ async fn signup(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Conf
     }
     let id = insert_account(&tx, &req, Kind::Human, None, first)?;
     if !first && let Some(trial) = cfg.trial {
-        tx.execute("INSERT INTO plans(account_id, name, until) SELECT id, 'trial', ? FROM accounts WHERE username = ?", params![now().saturating_add(trial).min(i64::MAX as u64), id.username])
+        tx.execute(
+            "INSERT INTO plans(account_id, name, quota, until) SELECT id, 'trial', ?, ? FROM accounts WHERE username = ?",
+            params![cfg.trial_quota, now().saturating_add(trial).min(i64::MAX as u64), id.username],
+        )
             .map_err(db_err)?;
     }
     insert_vault(&tx, req.vault.as_ref().ok_or((BAD, "a personal vault is required"))?, &id.username)?;
@@ -1149,8 +1159,18 @@ async fn logout(State(db): State<Db>, h: HeaderMap) -> R<StatusCode> {
 }
 
 async fn account(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Config>, h: HeaderMap) -> R<Json<AccountResponse>> {
-    let db = lock(&db);
-    let c = caller(&db, &h)?;
+    let (mut res, session) = account_now(&lock(&db), &cfg, &h)?;
+    // Stripe is called with the database let go.
+    if let Some((account, trial_end)) = session {
+        res.checkout = tokio::task::spawn_blocking(move || checkout_session(&cfg, &account, trial_end)).await.ok().flatten();
+    }
+    Ok(Json(res))
+}
+
+/// `GET /v1/account`, and the account and Stripe trial end to make a Checkout Session for
+/// in its `checkout` (`checkout_session`).
+fn account_now(db: &Connection, cfg: &Config, h: &HeaderMap) -> R<(AccountResponse, Option<CheckoutFor>)> {
+    let c = caller(db, h)?;
     let (account_key, keyring, keyring_counter) = db
         .query_row("SELECT account_key, keyring, keyring_counter FROM accounts WHERE id = ?", [&c.id], |r| {
             Ok((r.get(0)?, r.get(1)?, r.get(2)?))
@@ -1164,7 +1184,7 @@ async fn account(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Con
         .map_err(db_err)?
         .filter_map(|v| v.ok()?.try_into().ok().map(Hex))
         .collect();
-    let usage = usage(&db, Some(&c.username))?;
+    let usage = usage(db, Some(&c.username))?;
     let plan = db
         .query_row("SELECT name, quota, until FROM plans WHERE account_id = ?", [&c.id], |r| Ok(Plan { name: r.get(0)?, quota: r.get(1)?, until: r.get(2)? }))
         .optional()
@@ -1176,8 +1196,15 @@ async fn account(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Con
     let lapsed = plan.as_ref().is_some_and(|p| p.lapsed(now()));
     // A lapsed plan's subscription may still be retrying its renewal: the checkout
     // that ties the account anew cancels it (`stripe`).
-    let checkout = cfg.checkout.as_ref().filter(|_| c.human && plan.as_ref().is_some_and(|p| (p.name == "trial" && !subscribed) || lapsed)).map(|url| {
+    let offer = c.human && plan.as_ref().is_some_and(|p| (p.name == "trial" && !subscribed) || lapsed);
+    let checkout = cfg.checkout.as_ref().filter(|_| offer).map(|url| {
         format!("{url}{}client_reference_id={}", if url.contains('?') { '&' } else { '?' }, hex::encode(&c.id))
+    });
+    // Stripe's trial ends a little before the plan does, so its first invoice is paid before the
+    // plan lapses, and only when Stripe allows one (2 days out at least); otherwise it charges now.
+    let session = (offer && cfg.stripe_success.is_some()).then(|| {
+        let trial_end = plan.as_ref().filter(|p| p.name == "trial" && !lapsed).and_then(|p| p.until).map(|u| u.saturating_sub(STRIPE_TRIAL_EARLY));
+        (hex::encode(&c.id), trial_end.filter(|&t| t >= now() + STRIPE_TRIAL_MIN))
     });
     let paid = db
         .prepare("SELECT id FROM vaults WHERE creator = ?")
@@ -1186,7 +1213,7 @@ async fn account(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Con
         .map_err(db_err)?
         .filter_map(|v| v.ok()?.try_into().ok().map(Hex))
         .collect();
-    Ok(Json(AccountResponse {
+    let res = AccountResponse {
         username: c.username,
         admin: c.admin,
         account_key: B64(account_key),
@@ -1200,7 +1227,65 @@ async fn account(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Con
         lapsed,
         usage,
         paid,
-    }))
+    };
+    Ok((res, session))
+}
+
+/// How long before the plan's trial ends a Stripe trial does, so its first invoice is paid in time.
+const STRIPE_TRIAL_EARLY: u64 = 2 * 3600;
+/// How far out a Checkout Session's trial must end: Stripe asks for 2 days, and an hour's margin.
+const STRIPE_TRIAL_MIN: u64 = 2 * 86400 + 3600;
+
+/// Whom a Checkout Session is for: the account (hex) and its Stripe trial's end, if any.
+type CheckoutFor = (String, Option<u64>);
+
+/// Checkout Sessions made so far: their address and when they expire.
+// ponytail: in memory, so a restart makes new ones; shared by every server in the process (tests), whose account ids differ.
+static SESSIONS: Mutex<std::collections::BTreeMap<CheckoutFor, (String, u64)>> = Mutex::new(std::collections::BTreeMap::new());
+
+/// A Stripe Checkout Session selling the plan's first price (`stripe_prices`; Stripe's
+/// upsell on it offers the others) to `account`, its trial ending at `trial_end` if any,
+/// made with `stripe_key` and reused until an hour before it expires. `None` (logged) if
+/// Stripe fails: never a link that would charge at once instead of after the trial.
+fn checkout_session(cfg: &Config, account: &str, trial_end: Option<u64>) -> Option<String> {
+    let key = (account.to_owned(), trial_end);
+    if let Some((url, _)) = lock(&SESSIONS).get(&key).filter(|(_, exp)| *exp > now() + 3600) {
+        return Some(url.clone());
+    }
+    // Stripe allows 24 hours at most, by its clock.
+    let expires = now() + 23 * 3600;
+    let (Some(api_key), Some(price), Some(success)) = (&cfg.stripe_key, cfg.stripe_prices.first(), &cfg.stripe_success) else { return None };
+    let mut form = vec![
+        ("mode", "subscription".to_owned()),
+        ("line_items[0][price]", price.clone()),
+        ("line_items[0][quantity]", "1".into()),
+        ("client_reference_id", account.to_owned()),
+        ("success_url", success.clone()),
+        ("expires_at", expires.to_string()),
+    ];
+    if let Some(t) = trial_end {
+        form.push(("subscription_data[trial_end]", t.to_string()));
+    }
+    let web: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(std::time::Duration::from_secs(5))).http_status_as_error(false).build().into();
+    let url = format!("{}/v1/checkout/sessions", cfg.stripe_api.as_deref().unwrap_or("https://api.stripe.com"));
+    let err = match web.post(&url).header("authorization", format!("Bearer {api_key}")).send_form(form) {
+        Ok(mut r) => {
+            let ok = r.status().is_success();
+            let body: serde_json::Value = serde_json::from_str(&r.body_mut().read_to_string().unwrap_or_default()).unwrap_or_default();
+            match body["url"].as_str() {
+                Some(url) if ok => {
+                    let mut sessions = lock(&SESSIONS);
+                    sessions.retain(|_, (_, exp)| *exp > now());
+                    sessions.insert(key, (url.to_owned(), expires));
+                    return Some(url.to_owned());
+                }
+                _ => format!("Stripe answered {}: {}", r.status().as_u16(), body["error"]["message"].as_str().unwrap_or_default()),
+            }
+        }
+        Err(e) => e.to_string(),
+    };
+    eprintln!("stripe: couldn't make a checkout for account {account} ({err}), so it's offered none");
+    None
 }
 
 async fn put_keyring(State(db): State<Db>, h: HeaderMap, Json(req): Json<KeyringPut>) -> R<StatusCode> {
@@ -1836,14 +1921,17 @@ async fn stripe(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Conf
         _ => return Ok(StatusCode::OK),
     }
     // ponytail: one paid plan ("personal") until there are more to tell apart; it
-    // replaces only a trial, so a plan the admin set keeps its name and quota.
-    // An account without a plan has the server's quota for good, and one that
-    // never lapses (NULL) stays that way (MAX of a NULL is NULL): paying changes neither.
+    // replaces only a trial (and the trial's quota with the server's), so a plan the
+    // admin set keeps its name and quota. An account without a plan has the server's
+    // quota for good, and one that never lapses (NULL) stays that way (MAX of a NULL
+    // is NULL): paying changes neither. A checkout that ties a customer counts before
+    // anything is paid (a Stripe trial's first invoice is free), keeping the trial's end.
     let n = db
         .execute(
-            "UPDATE plans SET name = CASE name WHEN 'trial' THEN 'personal' ELSE name END, until = MAX(until, (SELECT until FROM billing WHERE customer = ?1))
-             WHERE account_id = (SELECT account_id FROM billing WHERE customer = ?1 AND until > 0)",
-            [customer],
+            "UPDATE plans SET name = CASE name WHEN 'trial' THEN 'personal' ELSE name END, quota = CASE name WHEN 'trial' THEN NULL ELSE quota END,
+               until = MAX(until, (SELECT until FROM billing WHERE customer = ?1))
+             WHERE account_id = (SELECT account_id FROM billing WHERE customer = ?1 AND (until > 0 OR ?2))",
+            params![customer, checkout],
         )
         .map_err(db_err)?;
     // Harmless, but a sign the server was meant to start accounts on a trial (PLAINTEXT_TRIAL_DAYS).
