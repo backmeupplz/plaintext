@@ -1,0 +1,780 @@
+using System.Security.Cryptography;
+using uniffi.plaintext_ffi;
+
+namespace Plaintext;
+
+/// <summary>Windows Hello: one prompt gives the key that opens every stored session.</summary>
+internal interface IHello
+{
+    /// <summary>
+    /// Ask Windows Hello and return the 32-byte key its signature gives, the same every time for this Windows user;
+    /// null when the person cancelled. <paramref name="create"/> makes the Hello key the first time.
+    /// </summary>
+    Task<byte[]?> Key(bool create);
+    /// <summary>A yes/no check that the person at the PC is its owner (face, fingerprint or PIN), opening nothing.</summary>
+    Task<bool> Confirm(string message);
+    /// <summary>Remove the Hello key, so nothing sealed under it opens again.</summary>
+    Task Delete();
+}
+
+/// <summary>The system clipboard.</summary>
+internal interface IClipboard
+{
+    /// <summary>Put <paramref name="text"/> there; a sensitive copy stays out of clipboard history and cloud sync.</summary>
+    void Copy(string text, bool sensitive);
+    /// <summary>Clear it, unless something else was copied since Plaintext's copy.</summary>
+    void ClearIfOurs();
+}
+
+/// <summary>Points at one item of one account.</summary>
+internal sealed record ItemRef(string Account, string Vault, string Item)
+{
+    public string Key => $"{Account}/{Vault}/{Item}";
+}
+
+/// <summary>What the item list shows.</summary>
+internal abstract record Filter
+{
+    public sealed record All : Filter;
+    public sealed record Favorites : Filter;
+    public sealed record Archive : Filter;
+    public sealed record Trash : Filter;
+    public sealed record Vault(string Account, string Id) : Filter;
+}
+
+internal sealed record Toast(string Message, Action? Undo, long Id);
+
+/// <summary>
+/// The app's state, one per process. Rust holds the keys and the vaults; this keeps the lists the window draws, re-read
+/// after every change, and raises <see cref="Changed"/>. Its calls into Rust block, so they run on the thread pool and
+/// come back to the caller's thread (the UI thread in the app).
+/// </summary>
+internal sealed class Model
+{
+    public readonly PlaintextApp Core;
+    public readonly Store Store;
+    readonly IHello hello;
+    readonly IClipboard clipboard;
+
+    public Model(string dir, string device, IProtector protector, IHello hello, IClipboard clipboard)
+    {
+        Store = new Store(dir, protector);
+        Core = new PlaintextApp(Directory.CreateDirectory(Path.Combine(dir, "data")).FullName, device);
+        this.hello = hello;
+        this.clipboard = clipboard;
+        Known = Store.Known;
+        if (Store.MovedAside != null)
+            Warn($"Plaintext's settings file was damaged, so it starts afresh. The old file is kept as {Path.GetFileName(Store.MovedAside)} in {Path.GetDirectoryName(Store.MovedAside)}.");
+    }
+
+    /// <summary>Something on screen may have changed.</summary>
+    public event Action? Changed;
+    void Notify() => Changed?.Invoke();
+
+    public IReadOnlyList<KnownAccount> Known { get; private set; }
+    public AccountInfo[] Accounts { get; private set; } = [];
+    public bool Locked { get; private set; } = true;
+    public bool Unlocking { get; private set; }
+    /// <summary>A sign-in waiting for the account's security key: the server's approval page.</summary>
+    public string? KeyPage { get; set; }
+    Action<LoginResult>? afterKey;
+
+    public VaultInfo[] Vaults { get; private set; } = [];
+    public ItemSummary[] Items { get; private set; } = [];
+    public WatchItem[] Watch { get; private set; } = [];
+    public Filter Filter { get; private set; } = new Filter.All();
+    public string Query { get; private set; } = "";
+    public string? Banner { get; private set; }
+    public Toast? Toast { get; private set; }
+    public bool Syncing { get; private set; }
+    /// <summary>Bumped on every reload, so views reading Rust directly (item detail) re-read too.</summary>
+    public int Version { get; private set; }
+    /// <summary>First run, between signup (or sign-in) and the end of onboarding.</summary>
+    public bool Onboarding { get; private set; }
+    /// <summary>Windows Hello is set up on this PC (a PIN at least); read once at start.</summary>
+    public bool HelloAvailable { get; set; }
+    /// <summary>The lock screen's owner check passed and no lock has happened since: adding an account from there may open the app.</summary>
+    public bool OwnerChecked { get; private set; }
+
+    /// <summary>The last warning: while the banner still shows it, it isn't replaced.</summary>
+    string? warned;
+    int problemTurn;
+    /// <summary>An account added while unlocked whose onboarding hasn't finished.</summary>
+    (string Id, UnlockData? Unlock)? pending;
+    /// <summary>Bumped by every lock that does something; an unlock or signup that sees it change gives up.</summary>
+    int epoch;
+    int opening;
+    DateTime lastTouch = DateTime.UtcNow;
+    CancellationTokenSource? idle;
+    /// <summary>The Hello key while unlocked with it, so an account added meanwhile is sealed without asking again.</summary>
+    byte[]? helloKey;
+    long clearAt;
+    long toastId;
+
+    /// <summary>Run a blocking Rust call off the UI thread.</summary>
+    public Task<T> Call<T>(Func<PlaintextApp, T> work) => Task.Run(() => work(Core));
+    public Task Call(Action<PlaintextApp> work) => Task.Run(() => work(Core));
+
+    /// <summary>Work a click started, by what it works on: the window shows progress until it ends.</summary>
+    public readonly HashSet<string> Running = [];
+
+    /// <summary>Run <paramref name="work"/> as <paramref name="key"/>, showing its error; the same key again is ignored until it ends.</summary>
+    public async void Act(string key, Func<Task> work)
+    {
+        if (!Running.Add(key)) return;
+        Notify();
+        try { await work(); }
+        catch (Exception e) { Show(e); }
+        finally { Running.Remove(key); Notify(); }
+    }
+
+    // ----- The banner and toasts -----
+
+    /// <summary><paramref name="e"/> on the banner, with <paramref name="then"/> after it.</summary>
+    public void Show(Exception e, string? then = null)
+    {
+        if (e is OperationCanceledException) return;
+        if (e is PlaintextException.SignedOut) Reload();
+        // Work a lock cut short: the lock screen says nothing about it.
+        if (e is PlaintextException.Locked && Locked) return;
+        Say(string.Join(" ", new[] { Text.Error(e), then }.Where(s => !string.IsNullOrEmpty(s))));
+    }
+
+    bool WarningUp => warned != null && Banner?.StartsWith(warned) == true;
+    string AfterWarning(string text) => WarningUp ? (warned!.Contains(text) ? warned! : $"{warned} {text}") : text;
+
+    /// <summary>An error or note for the banner, after a warning still up.</summary>
+    public void Say(string text) { Banner = AfterWarning(text); Notify(); }
+
+    /// <summary>A warning the person must see: sync problems wait until it's dismissed.</summary>
+    public void Warn(string text) { Banner = AfterWarning(text); warned = Banner; Notify(); }
+
+    public void DismissBanner()
+    {
+        var held = WarningUp;
+        Banner = null;
+        if (held) ShowProblems();
+        Notify();
+    }
+
+    public void Flash(string text, Action? undo = null) { Toast = new Toast(text, undo, ++toastId); Notify(); }
+    public void DismissToast(long id) { if (Toast?.Id == id) { Toast = null; Notify(); } }
+
+    /// <summary>Copy <paramref name="text"/>; a secret is kept out of clipboard history and cleared after the set time.</summary>
+    public void Copy(string text, string what, bool sensitive = true)
+    {
+        try { clipboard.Copy(text, sensitive); }
+        catch (Exception)
+        {
+            // Another app (a clipboard manager, a remote desktop) holds the clipboard for a moment.
+            Flash("Couldn't copy. Another app is using the clipboard, so try again.");
+            return;
+        }
+        Flash($"{what} copied");
+        var seconds = Store.ClipboardSeconds;
+        if (!sensitive || seconds <= 0) return;
+        var at = DateTime.UtcNow.Ticks;
+        clearAt = at;
+        _ = ClearLater(at, seconds);
+    }
+
+    async Task ClearLater(long at, int seconds)
+    {
+        await Task.Delay(TimeSpan.FromSeconds(seconds));
+        if (clearAt == at) ClearClipboard();
+    }
+
+    /// <summary>Clear a copied secret now (the time ran out, a lock, the window closing).</summary>
+    public void ClearClipboard()
+    {
+        if (clearAt == 0) return;
+        try { clipboard.ClearIfOurs(); clearAt = 0; }
+        catch (Exception)
+        {
+            // Another app holds the clipboard for a moment: again in a second (one retry loop at a time).
+            if (retrying) return;
+            retrying = true;
+            _ = Retry();
+        }
+    }
+
+    bool retrying;
+
+    async Task Retry()
+    {
+        await Task.Delay(TimeSpan.FromSeconds(1));
+        retrying = false;
+        ClearClipboard(); // whatever secret is pending now, a newer copy's included
+    }
+
+    // ----- Accounts -----
+
+    public KnownAccount? KnownAccount(string id) => Known.FirstOrDefault(k => k.Id == id);
+    public AccountInfo? Account(string id) => Accounts.FirstOrDefault(a => a.Id == id);
+    public IEnumerable<KnownAccount> LockedAccounts => Known.Where(k => Accounts.All(a => a.Id != k.Id));
+
+    void StoreKnown(IReadOnlyList<KnownAccount> v) { Known = v; Store.Known = v; }
+
+    /// <summary>Right after signup or sign-in, before the Emergency Kit is on screen: keep the account and its Secret Key.</summary>
+    public void Remember(AccountInfo info, string secretKey, UnlockData? unlock)
+    {
+        var k = new KnownAccount(info.Id, info.Server, info.Username);
+        if (Known.Count == 0) Onboarding = true;
+        pending = (info.Id, unlock);
+        // Same name on the same server: an old account of a reset server is gone.
+        foreach (var old in Known.Where(x => x.Id != k.Id && x.Name == k.Name)) Store.Forget(old.Id);
+        StoreKnown([.. Known.Where(x => x.Id != k.Id && x.Name != k.Name), k]);
+        try { Store.SaveSecretKey(info.Id, secretKey); }
+        catch (Exception)
+        {
+            Warn($"This PC couldn't store the Secret Key of {k.Name}. Keep its Emergency Kit: you'll need it to sign in here again.");
+        }
+        if (unlock != null) RecordSession(info.Id, Ffi.SessionId(unlock.Token));
+        Notify();
+    }
+
+    /// <summary>Signup or sign-in that keeps the Secret Key of an account that now exists, even if a lock comes meanwhile.</summary>
+    public async Task<T> AddAccount<T>(Func<PlaintextApp, T> work, Func<T, (AccountInfo, string, UnlockData?)> parts)
+    {
+        if (!MayAdd) throw new UserError("Plaintext locked. Unlock it first, then add the account.");
+        var e = epoch;
+        var r = await Call(work);
+        var (info, sk, u) = parts(r);
+        Remember(info, sk, u);
+        if (epoch != e)
+        {
+            AbandonSetup();
+            if (Locked) Core.Lock(!SessionsStored); else Reload();
+        }
+        return r;
+    }
+
+    /// <summary>First run, unlocked, or the owner's check on the lock screen with no lock since.</summary>
+    public bool MayAdd => Known.Count == 0 || Onboarding || !Locked || OwnerChecked;
+
+    /// <summary>The lock screen's "Sign in with your Emergency Kit": Windows Hello confirms the PC's owner first.</summary>
+    public async Task<bool> ConfirmOwner()
+    {
+        if (!await hello.Confirm("Confirm it's you to add an account")) return false;
+        OwnerChecked = true;
+        Touch();
+        WatchIdle();
+        Notify();
+        return true;
+    }
+
+    /// <summary>The lock screen's sign-in closed: an account it added but didn't finish is kept, closed, as a lock would.</summary>
+    public void EndOwnerCheck() { if (Locked && OwnerChecked) Lock(); }
+
+    /// <summary>
+    /// Onboarding is done: open the account, sealing its session for Windows Hello when <paramref name="useHello"/>.
+    /// Without <paramref name="unlock"/> (signup made the account, but signing in right after failed) it stays locked
+    /// and opens with its password. False when a lock meanwhile closed the screen that added it.
+    /// </summary>
+    public async Task<bool> Added(AccountInfo info, UnlockData? unlock, string secretKey, bool useHello)
+    {
+        var e = epoch;
+        Remember(info, secretKey, unlock);
+        var mine = pending != null;
+        if (!MayAdd) { AbandonSetup(); return false; }
+        pending = null;
+        Store.Hello = useHello;
+        if (unlock != null && mine) EndReplaced(info.Id, Ffi.SessionId(unlock.Token));
+        if (unlock != null && mine && useHello && HelloAvailable)
+        {
+            opening++;
+            try { await Seal(info.Id, unlock, create: true); }
+            finally { opening--; }
+        }
+        if (epoch != e) { Onboarding = false; Notify(); return false; }
+        OwnerChecked = false;
+        Onboarding = false;
+        if (unlock != null) Unlocked();
+        Notify();
+        return true;
+    }
+
+    /// <summary>An added account's onboarding ended early (a lock on the kit step, say).</summary>
+    public void AbandonSetup()
+    {
+        if (pending is not var (id, _)) return;
+        pending = null;
+        if (KnownAccount(id) is { } k) Warn($"{k.Name} was added. Save its Emergency Kit from Settings → {k.Username}.");
+    }
+
+    /// <summary>A lock leaves Windows Hello's sessions open on the server, so the next unlock needs no password.</summary>
+    bool SessionsStored => Store.Hello && HelloAvailable && Store.AnySession();
+
+    /// <summary>
+    /// Seal <paramref name="u"/> for Windows Hello, asking Hello for its key unless it's at hand. False when the person
+    /// cancelled or it failed; the password still works either way.
+    /// </summary>
+    async Task<bool> Seal(string account, UnlockData u, bool create)
+    {
+        try
+        {
+            var key = helloKey ?? await hello.Key(create);
+            if (key == null)
+            {
+                Say("Windows Hello didn't confirm it's you, so use your password to unlock for now. Turn Windows Hello on again in Settings → Security.");
+                return false;
+            }
+            helloKey = key;
+            // Not for an account signed out meanwhile, nor with Hello turned off meanwhile.
+            if (!Store.Hello || KnownAccount(account) == null) return false;
+            Store.SaveSession(account, u, key);
+            return true;
+        }
+        catch (Exception)
+        {
+            Store.ForgetSession(account);
+            Warn("This PC couldn't set up unlocking with Windows Hello, so use your password for now. Try turning it off and on again in Settings → Security.");
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// This PC's sessions of each account are kept by id. A new one ends those it replaces, which nothing could log out
+    /// otherwise; the one Windows Hello keeps isn't among them. Ids it couldn't end yet are tried again with the next one.
+    /// </summary>
+    void EndReplaced(string account, string newId)
+    {
+        var old = RecordSession(account, newId);
+        if (old.Count == 0) return;
+        _ = Task.Run(() =>
+        {
+            var left = old.Where(sid => { try { Core.EndOwnSession(account, sid); return false; } catch (Exception) { return true; } }).ToList();
+            if (KnownAccount(account) == null || Store.SessionIds(account).LastOrDefault() != newId) return;
+            Store.SaveSessionIds(account, [.. left, newId]);
+        });
+    }
+
+    /// <summary>Keeps <paramref name="newId"/> as the account's newest session; returns the earlier ones.</summary>
+    List<string> RecordSession(string account, string newId)
+    {
+        // ponytail: the 20 newest; older ones lapse with the server's 30-day session expiry.
+        var hold = Store.HelloSessionId(account);
+        var old = Store.SessionIds(account).Where(x => x != newId && x != hold).TakeLast(20).ToList();
+        Store.SaveSessionIds(account, [.. old, newId]);
+        return old;
+    }
+
+    /// <summary>Settings → Security's switch: seal every open account for Windows Hello, or forget them all.</summary>
+    public void HelloChanged(bool on) => Act(HelloWork, async () =>
+    {
+        Store.Hello = on;
+        if (!on)
+        {
+            Store.ForgetAllSessions();
+            Wipe(ref helloKey);
+            await hello.Delete();
+            return;
+        }
+        foreach (var a in Accounts)
+        {
+            var u = await Call(c => c.UnlockData(a.Id));
+            try { if (!await Seal(a.Id, u, create: true)) { Store.Hello = false; return; } }
+            finally { CryptographicOperations.ZeroMemory(u.AccountKey); }
+        }
+    });
+
+    public const string HelloWork = "hello";
+
+    /// <summary>The lock screen's Windows Hello button: one prompt opens every account with a stored session.</summary>
+    public async Task UnlockWithHello()
+    {
+        if (!Locked || Unlocking) return;
+        Unlocking = true;
+        Notify();
+        var e = epoch;
+        opening++;
+        byte[]? key = null;
+        try
+        {
+            void Reset()
+            {
+                // Windows Hello was reset (a new PIN, say): its key is a new one, and these never open again.
+                Store.ForgetAllSessions();
+                Say("Windows Hello was set up again on this PC, so enter your password once to turn unlocking with it back on.");
+            }
+            try { key = await hello.Key(create: false); }
+            catch (CryptographicException) { Reset(); return; }
+            if (key == null) return;
+            var errors = new List<string>();
+            var opened = 0;
+            foreach (var k in Known)
+            {
+                if (epoch != e) break;
+                if (Account(k.Id) != null) continue;
+                UnlockData? u;
+                try { u = Store.Session(k.Id, key); }
+                catch (CryptographicException)
+                {
+                    Wipe(ref key);
+                    Reset();
+                    return;
+                }
+                if (u == null) continue;
+                try
+                {
+                    await Call(c => c.Resume(k.Server, u));
+                    opened++;
+                }
+                catch (PlaintextException.SignedOut)
+                {
+                    Store.ForgetSession(k.Id);
+                    errors.Add($"{k.Name} was signed out. Enter its password to sign in again.");
+                }
+                catch (Exception x) { errors.Add(Text.Error(x)); }
+                finally { CryptographicOperations.ZeroMemory(u.AccountKey); }
+            }
+            if (opened == 0)
+            {
+                // Nothing opened: the key isn't kept, and the lock screen says why.
+                Wipe(ref key);
+                if (epoch != e) return;
+                if (errors.Count > 0) Banner = AfterWarning(errors[0]);
+                else Say("Nothing here opens with Windows Hello yet. Enter your password once to turn it on.");
+                return;
+            }
+            helloKey = key;
+            // Locked again while opening, and still locked: stay that way.
+            if (epoch != e && Locked) { Core.Lock(!SessionsStored); Wipe(ref helloKey); return; }
+            Unlocking = false;
+            Reload();
+            if (Accounts.Length > 0) Unlocked();
+            Banner = errors.Count > 0 ? AfterWarning(errors[0]) : WarningUp ? Banner : null;
+        }
+        catch (Exception x)
+        {
+            if (!ReferenceEquals(key, helloKey)) Wipe(ref key);
+            Show(x);
+        }
+        finally
+        {
+            opening--;
+            Unlocking = false;
+            Notify();
+        }
+    }
+
+    /// <summary>Unlock one account with its password; the Secret Key is kept on this PC.</summary>
+    public async Task Unlock(KnownAccount k, string password)
+    {
+        var sk = Store.SecretKey(k.Id) ?? throw new UserError("This PC lost its copy of the Secret Key. Sign in again with your Emergency Kit.");
+        var e = epoch;
+        opening++;
+        LoginResult r;
+        try { r = await Call(c => c.Login(k.Server, sk, password)); }
+        catch (PlaintextException.KeyNeeded)
+        {
+            KeyPage = Core.PendingKeyPage();
+            afterKey = res => _ = AfterPassword(k, res, e);
+            Notify();
+            throw;
+        }
+        finally { opening--; }
+        await AfterPassword(k, r, e);
+    }
+
+    async Task AfterPassword(KnownAccount k, LoginResult r, int e)
+    {
+        EndReplaced(k.Id, Ffi.SessionId(r.Unlock.Token));
+        if (epoch != e && Locked) { Core.Lock(!SessionsStored); return; }
+        Unlocked();
+        // Hello is on but this account has no session for it (Hello was reset, or the server signed it out): one prompt
+        // turns it back on.
+        if (Store.Hello && HelloAvailable && !Store.HasSession(k.Id)) await Seal(k.Id, r.Unlock, create: true);
+    }
+
+    /// <summary>Finish an unlock that needed the security key: once the approval page has its answer, or with a recovery code.</summary>
+    public async Task FinishUnlock(string? recovery)
+    {
+        var e = epoch;
+        LoginResult r;
+        // Counted as opening, so a lock meanwhile goes through (and moves the epoch).
+        opening++;
+        try { r = await Call(c => c.FinishLogin(recovery)); }
+        finally { opening--; }
+        // Locked or cancelled meanwhile: what just opened in Rust closes again.
+        if (epoch != e || afterKey == null) { if (Locked) Core.Lock(!SessionsStored); return; }
+        KeyPage = null;
+        afterKey?.Invoke(r);
+        afterKey = null;
+        Notify();
+    }
+
+    public void CancelKeyStep()
+    {
+        Approving = false;
+        Core.CancelLogin();
+        KeyPage = null;
+        afterKey = null;
+        Notify();
+    }
+
+    void Unlocked()
+    {
+        Locked = false;
+        Touch();
+        Reload();
+        WatchIdle();
+        SyncAll();
+    }
+
+    /// <summary>Auto-lock after the idle time, while unlocked or in the lock screen's sign-in.</summary>
+    void WatchIdle()
+    {
+        idle?.Cancel();
+        var cts = idle = new CancellationTokenSource();
+        _ = Loop();
+        async Task Loop()
+        {
+            while (!cts.IsCancellationRequested)
+            {
+                try { await Task.Delay(15_000, cts.Token); } catch (OperationCanceledException) { return; }
+                var minutes = Store.AutoLockMinutes;
+                if (minutes > 0 && DateTime.UtcNow - lastTouch > TimeSpan.FromMinutes(minutes)) Lock();
+            }
+        }
+    }
+
+    /// <summary>Any click or key press counts as activity for auto-lock.</summary>
+    public void Touch() => lastTouch = DateTime.UtcNow;
+
+    /// <summary>Set while a Windows Hello prompt or a file dialog is up, so "lock immediately" doesn't fire for it.</summary>
+    public bool External { get; set; }
+
+    /// <summary>The window is in front again: pick up what changed meanwhile (on the phone, say), at most every half minute.</summary>
+    public void Foregrounded()
+    {
+        Approving = false;
+        if (!Locked && DateTime.UtcNow - lastSync > TimeSpan.FromSeconds(30)) SyncAll();
+    }
+
+    /// <summary>The window was minimized or lost the focus: lock now if set to.</summary>
+    /// <remarks>
+    /// Not while a sign-in waits for a security key and its approval page was opened in the browser (or, on the lock
+    /// screen, at all): locking would drop that sign-in.
+    /// </remarks>
+    public void Backgrounded() { if (Store.AutoLockMinutes == 0 && !External && !(KeyPage != null && (Approving || Locked))) Lock(); }
+
+    /// <summary>The person opened a security key's approval page in the browser; it lasts until the window is back in front.</summary>
+    public bool Approving { get; set; }
+
+    public void Lock()
+    {
+        if (KeyPage != null) CancelKeyStep();
+        var owner = OwnerChecked;
+        OwnerChecked = false;
+        Toast = null;
+        if (Locked && Accounts.Length == 0 && opening == 0 && !owner) return;
+        epoch++;
+        AbandonSetup();
+        // Without a stored session the next unlock signs in again, so end these.
+        Core.Lock(!SessionsStored);
+        ClearScreen();
+    }
+
+    /// <summary>What a lock leaves on screen: nothing open, nothing shown.</summary>
+    void ClearScreen()
+    {
+        idle?.Cancel();
+        Accounts = []; Items = []; Vaults = []; Watch = [];
+        Filter = new Filter.All();
+        Query = "";
+        Wipe(ref helloKey);
+        ClearClipboard();
+        Locked = true;
+        Notify();
+    }
+
+    static void Wipe(ref byte[]? key)
+    {
+        if (key != null) CryptographicOperations.ZeroMemory(key);
+        key = null;
+    }
+
+    /// <summary>Sign out of one account.</summary>
+    public async Task SignOut(string id)
+    {
+        var server = KnownAccount(id)?.Server;
+        if (server == null) return;
+        var replaced = Store.SessionIds(id).ToList();
+        if (Store.HelloSessionId(id) is string h) replaced.Add(h);
+        // Forgotten here first: the server may take a while, and the app may be closed meanwhile.
+        Store.Forget(id);
+        StoreKnown([.. Known.Where(k => k.Id != id)]);
+        if (Known.Count == 0)
+        {
+            Toast = null;
+            epoch++;
+            ClearScreen();
+        }
+        await Call(c => c.SignOut(id, server, null, [.. replaced]));
+        if (Locked) { Notify(); return; }
+        Reload();
+        if (Known.Count > 0 && Accounts.Length == 0) Lock();
+    }
+
+    // ----- Data -----
+
+    public void SetFilter(Filter f) { Filter = f; Reload(); }
+    public void SetQuery(string q) { Query = q; Reload(); }
+
+    /// <summary>Re-read lists from Rust's in-memory copies: cheap, no network.</summary>
+    public void Reload()
+    {
+        Accounts = Core.Accounts();
+        Vaults = Core.Vaults();
+        Watch = Core.Watchtower();
+        ItemSummary[] All(bool archived) => Core.Items(null, null, Query, archived);
+        IEnumerable<ItemSummary> list = Filter switch
+        {
+            Filter.Vault v => Core.Items(v.Account, v.Id, Query, false),
+            Filter.Archive => All(true),
+            Filter.Trash => Core.TrashedItems(Query),
+            Filter.Favorites => All(false).Where(i => i.Favorite),
+            _ => All(false),
+        };
+        if (Store.SortRecent && Filter is not Filter.Trash) list = list.OrderByDescending(i => i.Updated);
+        Items = [.. list];
+        Version++;
+        Notify();
+    }
+
+    bool syncAgain;
+    bool syncAsked;
+    DateTime lastSync;
+
+    public async void SyncAll(bool asked = false)
+    {
+        if (Locked) return;
+        if (asked) syncAsked = true;
+        if (Syncing) { syncAgain = true; return; }
+        Syncing = true;
+        lastSync = DateTime.UtcNow;
+        syncAgain = false;
+        Notify();
+        var e = epoch;
+        var results = await Task.WhenAll(Accounts.Select(a => a.Id).Select(id => Task.Run(() =>
+        {
+            try { Core.Sync(id); return (id, (Exception?)null); }
+            catch (Exception x)
+            {
+                // The server ended this session: drop it here too (the password signs in again).
+                if (x is PlaintextException.SignedOut) Core.Forget(id);
+                return (id, x);
+            }
+        })));
+        Exception? first = null;
+        var wasAsked = syncAsked;
+        syncAsked = false;
+        foreach (var (id, err) in results)
+        {
+            switch (err)
+            {
+                case null or PlaintextException.Locked: break;
+                case PlaintextException.Network: if (wasAsked) first ??= err; break;
+                case PlaintextException.SignedOut: Store.ForgetSession(id); first ??= err; break;
+                default: first ??= err; break;
+            }
+        }
+        Syncing = false;
+        var lockedMeanwhile = epoch != e;
+        if (!Locked) Reload();
+        if (Accounts.Length == 0 && !Locked) Lock();
+        if (first != null) { if (!lockedMeanwhile) Show(first); }
+        else ShowProblems();
+        Notify();
+        if (syncAgain) SyncAll();
+    }
+
+    /// <summary>What the sync couldn't do (vaults that didn't verify, a damaged copy, a vault to leave), one at a time.</summary>
+    void ShowProblems()
+    {
+        var all = Accounts.SelectMany(a => a.Problems).ToList();
+        if (all.Count == 0 || WarningUp) return;
+        Banner = Text.Problem(all[problemTurn++ % all.Count]);
+    }
+
+    public VaultInfo? Vault(string account, string id) => Vaults.FirstOrDefault(v => v.AccountId == account && v.Id == id);
+    public bool CanWrite(string account, string vault) => Vault(account, vault)?.Role is Role r && r != Role.Reader;
+
+    /// <summary>Where a new item goes: the selected vault if writable, else the default vault of its (or the first) account.</summary>
+    public (string Account, string Vault)? NewItemTarget()
+    {
+        if (Filter is Filter.Vault f && CanWrite(f.Account, f.Id)) return (f.Account, f.Id);
+        var acct = (Filter as Filter.Vault)?.Account ?? Accounts.FirstOrDefault()?.Id;
+        if (acct == null) return null;
+        var d = Vaults.FirstOrDefault(v => v.AccountId == acct && v.IsDefault);
+        return d == null ? null : (acct, d.Id);
+    }
+
+    public ItemData? Item(ItemRef r)
+    {
+        try { return Core.Item(r.Account, r.Vault, r.Item); }
+        catch (PlaintextException) { return null; }
+    }
+
+    public ItemSummary? Summary(ItemRef r) =>
+        Core.Items(r.Account, r.Vault, "", false).Concat(Core.Items(r.Account, r.Vault, "", true)).Concat(Core.TrashedItems(""))
+            .FirstOrDefault(s => s.AccountId == r.Account && s.VaultId == r.Vault && s.Id == r.Item);
+
+    /// <summary>Save an edited item, or add a new one under <paramref name="newId"/> (made up front, so saving again after a refused push edits it rather than adding another).</summary>
+    public async Task Save(string account, string vault, string? id, string newId, ItemData data)
+    {
+        if (id != null) await Call(c => c.PutItem(account, vault, id, data));
+        else await Call(c => c.AddItem(account, vault, newId, data));
+        Reload();
+    }
+
+    public void SetFlags(ItemRef r, bool favorite, bool archived) => Act("flags/" + r.Key, async () =>
+    {
+        await Call(c => c.SetFlags(r.Account, r.Vault, r.Item, favorite, archived));
+        Reload();
+    });
+
+    /// <summary>Deleting moves the item to Recently Deleted, with Undo on the toast instead of asking first.</summary>
+    public void Delete(ItemRef r, string title, Action? closed = null) => Act("delete/" + r.Key, async () =>
+    {
+        var e = epoch;
+        await Call(c => c.TrashItem(r.Account, r.Vault, r.Item));
+        if (epoch != e) return;
+        closed?.Invoke();
+        Reload();
+        Flash($"Moved {Text.Untitled(title)} to Recently Deleted", () => Restore(r));
+    });
+
+    public void Restore(ItemRef r) => Act("restore/" + r.Key, async () =>
+    {
+        await Call(c => c.RestoreItem(r.Account, r.Vault, r.Item));
+        Reload();
+    });
+
+    public void DeleteForGood(ItemRef r) => Act("purge/" + r.Key, async () =>
+    {
+        await Call(c => c.PurgeItem(r.Account, r.Vault, r.Item));
+        Reload();
+    });
+
+    public void RestoreVersion(ItemRef r, uint index) => Act("version/" + r.Key, async () =>
+    {
+        await Call(c => c.RestoreVersion(r.Account, r.Vault, r.Item, index));
+        Reload();
+        Flash("Version restored");
+    });
+
+    /// <summary>Copy one field of an item from the list: "username", "password" or "totp".</summary>
+    public void CopyField(ItemRef r, string which)
+    {
+        var d = Item(r);
+        if (d == null) return;
+        switch (which)
+        {
+            case "username": if (d.Username.Length > 0) Copy(d.Username, "Username", sensitive: false); break;
+            case "totp": if (Ffi.TotpCode(d.Totp) is { } t) Copy(t.Code, "One-time code"); break;
+            default: if (d.Password.Length > 0) Copy(d.Password, "Password"); break;
+        }
+    }
+}

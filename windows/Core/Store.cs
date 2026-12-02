@@ -1,0 +1,205 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using uniffi.plaintext_ffi;
+
+namespace Plaintext;
+
+/// <summary>An account this device knows, signed in or not.</summary>
+internal sealed record KnownAccount(string Id, string Server, string Username)
+{
+    /// <summary><c>vault.example.com:8443</c> for <c>https://vault.example.com:8443</c>.</summary>
+    public string Host => Text.Host(Server);
+    public string Name => $"{Username}@{Host}";
+}
+
+/// <summary>Seals bytes to this Windows user (DPAPI in the app, a stand-in in tests).</summary>
+internal interface IProtector
+{
+    byte[] Protect(byte[] data);
+    byte[] Unprotect(byte[] data);
+}
+
+/// <summary>
+/// What this device keeps, in one JSON file in the user's local app data (never roamed):
+/// - the known accounts (id, server, username) and the settings, in the clear;
+/// - each account's Secret Key, sealed with DPAPI to this Windows user, so the password alone unlocks here
+///   (like Android's Keystore key that needs no authentication);
+/// - each account's Windows Hello session (token and Account Key), sealed with AES-GCM under a key only a Windows
+///   Hello signature recreates, so opening it needs the face, fingerprint or PIN. The password itself is never stored.
+/// </summary>
+internal sealed class Store
+{
+    readonly string path;
+    readonly IProtector protector;
+    readonly JsonObject o;
+    readonly object gate = new();
+
+    public Store(string dir, IProtector protector)
+    {
+        Directory.CreateDirectory(dir);
+        path = Path.Combine(dir, "plaintext.json");
+        this.protector = protector;
+        // Only a missing file starts empty. One that doesn't parse is moved aside, not overwritten: it holds the sealed
+        // Secret Keys. Any other read error stops here rather than let the next write replace the file.
+        try { o = JsonNode.Parse(File.ReadAllText(path)) as JsonObject ?? throw new JsonException("Not an object."); }
+        catch (FileNotFoundException) { o = new JsonObject(); }
+        catch (JsonException)
+        {
+            MovedAside = $"{path}.damaged-{DateTime.UtcNow:yyyyMMddHHmmss}";
+            File.Move(path, MovedAside);
+            o = new JsonObject();
+        }
+    }
+
+    /// <summary>Where a settings file that didn't parse was moved at start, or null.</summary>
+    public string? MovedAside { get; }
+
+    T Get<T>(string key, T fallback)
+    {
+        lock (gate)
+        {
+            try { return o[key] is JsonNode n ? n.GetValue<T>() : fallback; }
+            catch (Exception e) when (e is InvalidOperationException or FormatException) { return fallback; }
+        }
+    }
+
+    void Set(string key, JsonNode? value)
+    {
+        lock (gate)
+        {
+            if (value is null) o.Remove(key); else o[key] = value;
+            // Written whole, then moved over the old file: a crash mid-write never leaves half a file.
+            var tmp = path + ".tmp";
+            using (var f = new FileStream(tmp, FileMode.Create, FileAccess.Write))
+            {
+                f.Write(Encoding.UTF8.GetBytes(o.ToJsonString()));
+                f.Flush(flushToDisk: true); // on disk before the move, so a power cut leaves the old file or the new one
+            }
+            File.Move(tmp, path, overwrite: true);
+        }
+    }
+
+    // ----- Accounts and settings -----
+
+    public IReadOnlyList<KnownAccount> Known
+    {
+        get
+        {
+            lock (gate)
+            {
+                if (o["accounts"] is not JsonArray a) return [];
+                return a.OfType<JsonObject>().Select(x => new KnownAccount(
+                    (string?)x["id"] ?? "", (string?)x["server"] ?? "", (string?)x["username"] ?? "")).Where(k => k.Id != "").ToList();
+            }
+        }
+        set => Set("accounts", new JsonArray(value.Select(k => (JsonNode)new JsonObject { ["id"] = k.Id, ["server"] = k.Server, ["username"] = k.Username }).ToArray()));
+    }
+
+    public int AutoLockMinutes { get => Get("autoLockMinutes", 10); set => Set("autoLockMinutes", value); }
+    public int ClipboardSeconds { get => Get("clipboardSeconds", 90); set => Set("clipboardSeconds", value); }
+    /// <summary>Unlocking with Windows Hello, when this PC has it.</summary>
+    public bool Hello { get => Get("hello", true); set => Set("hello", value); }
+    public bool SortRecent { get => Get("sortRecent", false); set => Set("sortRecent", value); }
+    /// <summary>Keep the window out of screenshots, recordings and screen sharing.</summary>
+    public bool HideFromCapture { get => Get("hideFromCapture", true); set => Set("hideFromCapture", value); }
+    public string LinkPage { get => Get("linkPage", ""); set => Set("linkPage", value); }
+
+    public IReadOnlyList<string> RecentServers
+    {
+        get => Get("recentServers", "").Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        set => Set("recentServers", string.Join('\n', value.Take(5)));
+    }
+
+    public string? Raw(string key) => Get<string?>(key, null);
+    public void SetRaw(string key, string? value) => Set(key, value);
+
+    // ----- Secret Keys (DPAPI, no prompt) -----
+
+    public void SaveSecretKey(string account, string secretKey) =>
+        Set("sk." + account, Convert.ToBase64String(protector.Protect(Encoding.UTF8.GetBytes(secretKey))));
+
+    public string? SecretKey(string account)
+    {
+        var s = Get<string?>("sk." + account, null);
+        if (s == null) return null;
+        try { return Encoding.UTF8.GetString(protector.Unprotect(Convert.FromBase64String(s))); }
+        catch (Exception e) when (e is CryptographicException or FormatException) { return null; }
+    }
+
+    // ----- Windows Hello sessions -----
+
+    public bool HasSession(string account) => Get<string?>("session." + account, null) != null;
+    public bool AnySession() => Known.Any(k => HasSession(k.Id));
+
+    /// <summary>Seal a session under <paramref name="key"/>, the 32 bytes a Windows Hello signature gives.</summary>
+    public void SaveSession(string account, UnlockData u, byte[] key)
+    {
+        var body = JsonSerializer.SerializeToUtf8Bytes(new Dictionary<string, string>
+        {
+            ["token"] = u.Token,
+            ["accountId"] = Convert.ToBase64String(u.AccountId),
+            ["accountKey"] = Convert.ToBase64String(u.AccountKey),
+        });
+        var nonce = RandomNumberGenerator.GetBytes(12);
+        var sealedBody = new byte[body.Length];
+        var tag = new byte[16];
+        using (var gcm = new AesGcm(key, 16)) gcm.Encrypt(nonce, body, sealedBody, tag, Encoding.UTF8.GetBytes(account));
+        CryptographicOperations.ZeroMemory(body);
+        Set("session." + account, Convert.ToBase64String([.. nonce, .. tag, .. sealedBody]));
+        // This session outlives locks and password unlocks now; one it replaces is ended by the next new session.
+        var id = Ffi.SessionId(u.Token);
+        var old = HelloSessionId(account);
+        SaveSessionIds(account, [.. (old != null && old != id ? [old] : Array.Empty<string>()), .. SessionIds(account).Where(x => x != id)]);
+        Set("helloSession." + account, id);
+    }
+
+    /// <summary>
+    /// The account's sealed session, or null when none is stored. Throws <see cref="CryptographicException"/> when
+    /// <paramref name="key"/> doesn't open it: Windows Hello was reset since, so its key is a different one.
+    /// </summary>
+    public UnlockData? Session(string account, byte[] key)
+    {
+        var s = Get<string?>("session." + account, null);
+        if (s == null) return null;
+        var raw = Convert.FromBase64String(s);
+        if (raw.Length < 28) throw new CryptographicException("A stored session is damaged.");
+        var body = new byte[raw.Length - 28];
+        using (var gcm = new AesGcm(key, 16)) gcm.Decrypt(raw.AsSpan(0, 12), raw.AsSpan(28), raw.AsSpan(12, 16), body, Encoding.UTF8.GetBytes(account));
+        try
+        {
+            var d = JsonSerializer.Deserialize<Dictionary<string, string>>(body)!;
+            return new UnlockData(d["token"], Convert.FromBase64String(d["accountId"]), Convert.FromBase64String(d["accountKey"]));
+        }
+        finally { CryptographicOperations.ZeroMemory(body); }
+    }
+
+    /// <summary>The id of the session Windows Hello keeps for the account: no new session ends it.</summary>
+    public string? HelloSessionId(string account) => Get<string?>("helloSession." + account, null);
+
+    public void ForgetSession(string account)
+    {
+        // The session it kept is now one like any other: the next new one ends it.
+        if (HelloSessionId(account) is string id) SaveSessionIds(account, [id, .. SessionIds(account).Where(x => x != id)]);
+        Set("session." + account, null);
+        Set("helloSession." + account, null);
+    }
+
+    public void ForgetAllSessions()
+    {
+        foreach (var k in Known) ForgetSession(k.Id);
+    }
+
+    public void Forget(string account)
+    {
+        Set("session." + account, null);
+        Set("helloSession." + account, null);
+        Set("sk." + account, null);
+        Set("sessionIds." + account, null);
+    }
+
+    /// <summary>This device's sessions of the account that still need ending, newest (the current one) last.</summary>
+    public IReadOnlyList<string> SessionIds(string account) => Get("sessionIds." + account, "").Split(',', StringSplitOptions.RemoveEmptyEntries);
+    public void SaveSessionIds(string account, IEnumerable<string> ids) => Set("sessionIds." + account, string.Join(',', ids));
+}

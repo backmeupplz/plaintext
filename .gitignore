@@ -8,3 +8,9 @@ target/
 /apple/build/
 xcuserdata/
 *.xcuserstate
+
+# Windows app: built by windows/build-rust.sh and windows/build.ps1
+/windows/Generated/
+/windows/**/bin/
+/windows/**/obj/
+/windows/dist/

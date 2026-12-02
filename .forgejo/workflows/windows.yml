@@ -1,0 +1,76 @@
+name: Windows
+# The Windows app's Core (accounts, unlock, Windows Hello sessions, items, the Emergency Kit) through the C# bindings,
+# against a local server: windows/test.sh. The WinUI windows themselves build only on Windows (windows/build.ps1), so a
+# Windows runner is #1283.
+on:
+  pull_request:
+    paths: ['windows/**', 'ffi/**', 'client/**', 'core/**', 'server/**', 'Cargo.lock', 'Cargo.toml', '.forgejo/workflows/windows.yml']
+  push:
+    branches: [main]
+    paths: ['windows/**', 'ffi/**', 'client/**', 'core/**', 'server/**', 'Cargo.lock', 'Cargo.toml', '.forgejo/workflows/windows.yml']
+permissions:
+  contents: read
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+jobs:
+  windows:
+    # Our own pushes and PRs: the Mac runners, from the checkout, Rust toolchain and target/ ci.yml's jobs keep there.
+    # Outsiders' PRs run in windows-outside below.
+    if: github.event_name != 'pull_request' || contains(fromJSON('["backmeupplz","renovate","claude","radiant"]'), github.event.pull_request.user.login)
+    runs-on: macos-latest
+    timeout-minutes: 30
+    env:
+      CARGO_PROFILE_DEV_DEBUG: 0
+      CARGO_INCREMENTAL: 1 # see ci.yml's check job
+    steps:
+      - name: Sources and Rust
+        run: |
+          ci="${PWD%%/work/*}/ci/plaintext.noindex" # .noindex keeps Spotlight out of the builds
+          mkdir -p "$ci" && cd "$ci"
+          rm -f src/.git/index.lock src/.git/shallow.lock # left by a cancelled run
+          [ -d src/.git ] || git init -q src
+          git -C src cat-file -e "$GITHUB_SHA^{commit}" 2>/dev/null ||
+            git -C src fetch -q --no-tags "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "+$GITHUB_SHA:refs/ci/head" # a ref: the next fetch only gets what is new
+          git -C src checkout -q -f "$GITHUB_SHA"
+          git -C src clean -fdq # untracked leftovers; target/ and other ignored files stay
+          export CARGO_HOME="$ci/cargo" RUSTUP_HOME="$ci/rustup"
+          [ -x "$CARGO_HOME/bin/rustup" ] || curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --no-modify-path --profile minimal --default-toolchain stable -c clippy
+          "$CARGO_HOME/bin/rustup" update stable --no-self-update >/dev/null
+          printf 'CARGO_HOME=%s\nRUSTUP_HOME=%s\nSRC=%s\n' "$CARGO_HOME" "$RUSTUP_HOME" "$ci/src" >> "$GITHUB_ENV"
+          echo "$CARGO_HOME/bin" >> "$GITHUB_PATH"
+      # A pinned .NET SDK that stays per runner.
+      - name: .NET
+        run: |
+          dotnet="${PWD%%/work/*}/dotnet-10.0.400"
+          if [ ! -x "$dotnet/dotnet" ]; then
+            rm -rf "$dotnet.tmp" && mkdir -p "$dotnet.tmp"
+            curl -fsSL -o "$dotnet.tmp/install.sh" https://dot.net/v1/dotnet-install.sh
+            bash "$dotnet.tmp/install.sh" --version 10.0.400 --install-dir "$dotnet.tmp/sdk" --no-path >/dev/null
+            mv "$dotnet.tmp/sdk" "$dotnet" && rm -rf "$dotnet.tmp"
+          fi
+          echo "$dotnet" >> "$GITHUB_PATH"
+      - name: Test
+        working-directory: ${{ env.SRC }}
+        run: ulimit -n 4096 && windows/test.sh
+
+  # Outsiders' PRs: Linux, which downloads everything each time.
+  windows-outside:
+    if: github.event_name == 'pull_request' && !contains(fromJSON('["backmeupplz","renovate","claude","radiant"]'), github.event.pull_request.user.login)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      CARGO_PROFILE_DEV_DEBUG: 0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - run: curl -fsSL https://dot.net/v1/dotnet-install.sh | bash -s -- --version 10.0.400 --install-dir "$HOME/dotnet" && echo "$HOME/dotnet" >> "$GITHUB_PATH"
+      - run: windows/test.sh
