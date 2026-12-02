@@ -868,13 +868,10 @@ class Model(val context: Context) {
             .mapNotNull { i -> runCatching { core.item(i.accountId, i.vaultId, i.id) }.getOrNull()?.let { i to it } }
             // A change-password form often has no username: its current password tells the login apart.
             .filter { (_, d) -> d.username == s.username || (s.username.isEmpty() && s.old != null && d.password == s.old) }
-        // A site's logins include its sibling hosts' (staging and prod can share a username): one saved for this
-        // very host is the one to check and update, a sibling's only when there's none.
-        val host = hostOf(s.target)
-        val pick = same.filter { (_, d) -> host != null && d.urls.any { hostOf(it) == host } }.ifEmpty { same }
-        if (pick.any { (_, d) -> d.password == s.password }) return flash("Already saved in Plaintext")
-        pick.firstOrNull()?.let { (i, d) ->
+        val (login, sibling) = saveInto(s, same, { it.second.urls }, { it.second.password }) ?: return flash("Already saved in Plaintext")
+        login?.let { (i, d) ->
             d.password = s.password
+            if (sibling) d.urls = d.urls + s.target
             push(Route.Edit(i.accountId, i.vaultId, i.id, d))
             return
         }

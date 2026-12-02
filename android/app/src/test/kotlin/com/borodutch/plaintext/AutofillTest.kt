@@ -3,6 +3,7 @@ package com.borodutch.plaintext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -55,10 +56,59 @@ class AutofillTest {
     }
 
     @Test
+    fun saveKeepsTheNewestPasswordScreen() {
+        val site = "https://example.com"
+        val name = form(site, "me")
+        val pw = form(site, null, current = "pw")
+        // A later screen without a password (a code field taken for a username): the password screen is saved, never lent that code.
+        val code = form(site, "123456")
+        val (f, earlier) = saved(listOf(1 to name, 2 to pw, 3 to code)) { true }!!
+        assertSame(pw, f)
+        assertEquals(listOf(name), earlier)
+        assertEquals("me", username(f, earlier))
+        // An old username screen, no longer remembered, lends nothing.
+        assertEquals(emptyList<Form>(), saved(listOf(1 to name, 2 to pw)) { it != 1 }!!.second)
+        assertNull(saved(listOf(1 to name, 3 to code)) { true })
+    }
+
+    @Test
+    fun saveIntoSiblingHost() {
+        val prod = listOf("https://example.com") to "prod"
+        val staging = listOf("https://staging.example.com") to "stage"
+        fun into(target: String, password: String, old: String?, vararg same: Pair<List<String>, String>) =
+            saveInto(AutofillSave(target, "", "me", password, old), same.toList(), { it.first }, { it.second })
+        // This very host's login is the one updated, a sibling's never.
+        assertEquals(staging to false, into("https://staging.example.com", "new", null, prod, staging))
+        assertNull(into("https://staging.example.com", "stage", null, prod, staging))
+        // Only a sibling saved: a new login, unless the current password proves it's that one (it then gets this host).
+        assertEquals(null to true, into("https://staging.example.com", "new", null, prod))
+        assertEquals(prod to true, into("https://staging.example.com", "new", "prod", prod))
+        // An app's own login, its package with an underscore, is never taken for a sibling's.
+        val app = listOf("androidapp://com.my_bank.app") to "old"
+        assertEquals(app to false, into("androidapp://com.my_bank.app", "new", null, app))
+        // Two logins for this host: the one with the form's current password is the one changed.
+        val other = listOf("https://example.com") to "other"
+        assertEquals(prod to false, into("https://example.com", "new", "prod", other, prod))
+        // A sibling with this very password already fills here.
+        assertNull(into("https://staging.example.com", "prod", null, prod))
+    }
+
+    @Test
     fun hosts() {
         assertEquals("example.com", hostOf("https://www.Example.com./login"))
         assertEquals("example.com", hostOf("example.com"))
         assertEquals("staging.example.com", hostOf("staging.example.com:8443/x"))
         assertEquals("com.example.app", hostOf("androidapp://com.example.app"))
+        // URI finds no host in a name with an underscore.
+        assertEquals("com.my_bank.app", hostOf("androidapp://com.my_bank.app"))
+        assertEquals("my_site.example.com", hostOf("https://me@my_site.example.com:8443/x"))
+        // As core reads them: what java.net.URI rejects, a Unicode name in punycode, IPv6 with its port dropped.
+        assertEquals("example.com", hostOf("https://example.com/login?r=a b&p=100%"))
+        assertEquals("example.com", hostOf("https://example.com\\login"))
+        assertEquals("xn--bcher-kva.de", hostOf("https://bücher.de"))
+        assertEquals("[::1]", hostOf("http://user@[::1]:80/x"))
+        assertEquals("example.com", hostOf("example.com/?next=https://other.com"))
+        assertNull(hostOf("https://"))
+        assertNull(hostOf("https://:8443/x"))
     }
 }

@@ -8,6 +8,7 @@ import android.content.IntentSender
 import android.net.Uri
 import android.os.Bundle
 import android.os.CancellationSignal
+import android.os.SystemClock
 import android.service.autofill.AutofillService
 import android.service.autofill.Dataset
 import android.service.autofill.FillCallback
@@ -195,10 +196,26 @@ internal class Fields<T> {
     }
 }
 
-/** A URL's host, `www.` dropped; a saved URL may leave out the scheme, which means https (as core reads it). */
-internal fun hostOf(url: String): String? = runCatching {
-    java.net.URI(if ("://" in url) url.trim() else "https://${url.trim()}").host?.lowercase()?.trimEnd('.')?.removePrefix("www.")
-}.getOrNull()
+/**
+ * A URL's host, `www.` dropped, read as core's `site::host` reads it (so it agrees with [uniffi.plaintext_ffi.Core.loginsFor]):
+ * a saved URL may leave out the scheme, and may hold what java.net.URI rejects (a space or `%` in its path, `_` in a name).
+ * ponytail: java.net.IDN is IDNA 2003, core's is UTS 46: a saved Unicode name with ß, ς or a ZWNJ gets other punycode,
+ * so its login looks like a sibling host's (a duplicate on save); core's `site::host` through the FFI is the upgrade.
+ */
+internal fun hostOf(url: String): String? {
+    val u = url.trim()
+    val scheme = u.substringBefore("://", "")
+    var a = (if (Regex("[a-zA-Z][a-zA-Z0-9+.-]*").matches(scheme)) u.substring(scheme.length + 3) else u)
+        .split('/', '?', '#', '\\').first().substringAfterLast('@')
+    val port = a.substringAfterLast(':', "")
+    val h = a.substringBeforeLast(':')
+    if (port.isNotEmpty() && port.all { it in '0'..'9' } && (':' !in h || h.endsWith(']'))) a = h
+    val ascii = if (a.startsWith('[')) a else runCatching { java.net.IDN.toASCII(a, java.net.IDN.ALLOW_UNASSIGNED) }.getOrNull()
+        ?: a.takeIf { it.all { c -> c.code < 128 } && '%' !in it } ?: return null
+    val host = ascii.lowercase().trimEnd('.')
+    if (host.split('.').any { it.isEmpty() } || host.any { it.isWhitespace() }) return null
+    return host.removePrefix("www.")
+}
 
 private fun row(context: Context, text: String) = RemoteViews(context.packageName, android.R.layout.simple_list_item_1).apply { setTextViewText(android.R.id.text1, text) }
 
@@ -229,14 +246,14 @@ class PlaintextAutofill : AutofillService() {
         PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_MUTABLE,
     ).intentSender
 
-    /** The screen asked about (always the newest: an earlier one may be another site's), and the session's earlier screens. */
-    private fun forms(contexts: List<FillContext>) =
-        contexts.lastOrNull()?.let { Form.parse(this, it.structure) } to contexts.dropLast(1).mapNotNull { Form.parse(this, it.structure) }
+    /** The session's screens, its own last and in order (earlier sessions' kept by [SaveInfo.FLAG_DELAY_SAVE] come first), each with its fill request's id. */
+    private fun screens(contexts: List<FillContext>) = contexts.mapNotNull { c -> Form.parse(this, c.structure)?.let { c.requestId to it } }
 
     @Suppress("DEPRECATION")
     override fun onFillRequest(request: FillRequest, cancellationSignal: CancellationSignal, callback: FillCallback) {
-        val (form, earlier) = forms(request.fillContexts)
-        val f = form ?: return callback.onSuccess(null)
+        // The screen asked about is always the newest: an earlier one may be another site's.
+        val f = request.fillContexts.lastOrNull()?.let { Form.parse(this, it.structure) } ?: return callback.onSuccess(null)
+        val earlier = lent(screens(request.fillContexts.dropLast(1))) { recent(it) }
         model.lockIfIdle()
         val locked = model.locked || model.outOfSight
         val r = FillResponse.Builder()
@@ -260,34 +277,82 @@ class PlaintextAutofill : AutofillService() {
         }
         // A username on its own screen (the password comes on the next): kept for that screen's save, see [username].
         if (save == null && f.exact) f.username?.let { r.setSaveInfo(SaveInfo.Builder(SaveInfo.SAVE_DATA_TYPE_USERNAME, arrayOf(it)).setFlags(SaveInfo.FLAG_DELAY_SAVE).build()) }
+        // Every screen with a username, not only those: a sign-in's own username then disagrees with a later screen's
+        // code field taken for one, so that code is never lent alone.
+        if (f.exact && f.username != null) {
+            val now = SystemClock.elapsedRealtime()
+            usernameScreens.values.removeAll { now - it >= LEND_MS }
+            usernameScreens[request.id] = now
+        }
         callback.onSuccess(if (fills || save != null) r.build() else null)
     }
 
     /** The person tapped Save in the system's prompt: the login opens in Plaintext's editor (after an unlock if locked). */
     override fun onSaveRequest(request: SaveRequest, callback: SaveCallback) {
-        val (form, earlier) = forms(request.fillContexts)
-        val f = form ?: return callback.onFailure("Plaintext didn't find a password to save.")
+        val (f, earlier) = saved(screens(request.fillContexts)) { recent(it) } ?: return callback.onFailure("Plaintext didn't find a password to save.")
         // A changed or new password is the one to keep; the current one tells which login it was.
-        val password = f.newPasswordValue ?: f.passwordValue ?: return callback.onFailure("Plaintext didn't find a password to save.")
+        val password = f.newPasswordValue ?: f.passwordValue!!
         // Before the save is kept: a lock afterwards would drop it.
         model.lockIfIdle()
         model.autofillSave = AutofillSave(f.target, f.label, username(f, earlier).orEmpty(), password, f.passwordValue.takeIf { f.newPasswordValue != null })
         val app = PendingIntent.getActivity(this, 1, Intent(this, MainActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         callback.onSuccess(app.intentSender)
     }
+
+    companion object {
+        /** How long a username screen lends its username to a later password screen of the same site or app. */
+        private const val LEND_MS = 10 * 60_000L
+
+        /**
+         * Screens with a username asked about (fill request id → when): the system keeps every [SaveInfo.FLAG_DELAY_SAVE]
+         * screen of a task, so an old one would otherwise lend its username to a much later password page.
+         * ponytail: in memory, so once the process dies nothing is lent and the person types the username in the editor.
+         */
+        private val usernameScreens = mutableMapOf<Int, Long>()
+
+        private fun recent(request: Int) = usernameScreens[request]?.let { SystemClock.elapsedRealtime() - it < LEND_MS } == true
+    }
+}
+
+/** The [screens] (fill request id and form) that may lend a username: those asked about [recent]ly. */
+internal fun lent(screens: List<Pair<Int, Form>>, recent: (Int) -> Boolean) = screens.filter { recent(it.first) }.map { it.second }
+
+/**
+ * The form a save keeps, from the session's [screens] (fill request id and form, oldest first): the newest with a
+ * password typed in, since a later screen (a 2FA code's, say) may have none. With the screens before it that may lend
+ * it a username (see [lent], [username]); never a later one, whose code field may pass for a username.
+ */
+internal fun saved(screens: List<Pair<Int, Form>>, recent: (Int) -> Boolean): Pair<Form, List<Form>>? {
+    val i = screens.indexOfLast { (_, f) -> f.passwordValue != null || f.newPasswordValue != null }
+    return if (i < 0) null else screens[i].second to lent(screens.take(i), recent)
 }
 
 /**
  * The username for [f]: its own, else, when it has no username field, the one typed on an [earlier] screen of
  * the same site or app (a sign-in that asks for the username first; [SaveInfo.FLAG_DELAY_SAVE] keeps that screen).
- * Only when those screens agree on one: the system keeps every such screen of the task, unordered, so with two
- * usernames there's no telling which goes with this password.
+ * Only when those screens agree on one: with two recent usernames there's no telling which goes with this password.
  * Never for a change-password form: its current password tells the login apart (see [Model.openAutofillSave]).
  */
 internal fun username(f: Form, earlier: List<Form>): String? {
     // A sign-up's password and its confirmation aren't a change.
     if (f.username != null || (f.passwordValue != null && f.newPasswordValue != null && f.passwordValue != f.newPasswordValue)) return f.usernameValue
     return earlier.filter { it.target == f.target }.mapNotNull { it.usernameValue }.distinct().singleOrNull()
+}
+
+/**
+ * What a save does with [same], the logins saved for its site with its username (`urls` and `password` of each): null
+ * when one already has this password, else the login to update (none: a new one) and whether it's a sibling host's.
+ * A site's logins include its sibling hosts' (staging and prod can share a username): one saved for this very host is
+ * the one to check and update. A sibling's only when there's none and the form's current password is that login's (a
+ * change of that very password); it then gets this host too. Else a new login: staging's password never replaces prod's.
+ */
+internal fun <T> saveInto(s: AutofillSave, same: List<T>, urls: (T) -> List<String>, password: (T) -> String): Pair<T?, Boolean>? {
+    val host = hostOf(s.target)
+    val exact = same.filter { l -> host != null && urls(l).any { hostOf(it) == host } }
+    if (exact.ifEmpty { same }.any { password(it) == s.password }) return null
+    // A change-password form without a username: the login with its current password, not any other with no username.
+    if (exact.isNotEmpty()) return (exact.firstOrNull { s.old != null && password(it) == s.old } ?: exact.first()) to false
+    return same.firstOrNull { s.old != null && password(it) == s.old } to true
 }
 
 /** A login the system's Autofill asked Plaintext to save. */
