@@ -2707,5 +2707,7 @@ fn activity(action: &str) -> String {
     }
 }
 
+pub mod webauthn;
+
 #[cfg(test)]
 mod tests;

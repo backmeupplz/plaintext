@@ -39,6 +39,14 @@ thread_local! {
     /// One prompt at a time: a second dialog would hide the first, and the reader takes one check.
     static ASKING: Cell<bool> = const { Cell::new(false) };
     static CONNECTIONS: Cell<u32> = const { Cell::new(0) };
+    /// The dialog up now, so a passkey request the page gave up on can close it.
+    static PROMPT: RefCell<glib::WeakRef<adw::AlertDialog>> = RefCell::default();
+    /// The passkey request whose prompt is up (or about to be), and whether the page gave up on it. Set only while it
+    /// holds the prompt, so `PROMPT` is its dialog.
+    static PASSKEY: RefCell<Option<(String, bool)>> = const { RefCell::new(None) };
+    /// Requests the page gave up on before they got here (each message has its own connection, so a cancel can
+    /// overtake its request); the last few.
+    static GONE: RefCell<std::collections::VecDeque<String>> = RefCell::default();
 }
 
 pub fn socket_path() -> std::path::PathBuf {
@@ -254,6 +262,15 @@ async fn ask(model: &Rc<Model>, window: &glib::WeakRef<adw::ApplicationWindow>, 
             return Ok(json!(true));
         }
         "session" if p.cli => return session(model, window, &p, &str("server"), &str("username")).await,
+        // Every sign-in and every new passkey asks the person, naming the browser and the site.
+        "passkeyGet" if !p.cli => return passkey_get(model, window, &p, msg).await,
+        "passkeyCreate" if !p.cli => return passkey_create(model, window, &p, msg).await,
+        "passkeyCancel" if !p.cli => {
+            cancel(&str("request"));
+            return Ok(json!(true));
+        }
+        // Whether the page should offer passkeys: the browser's own prompt answers while the app is locked.
+        "passkeyAvailable" if !p.cli => return Ok(json!(app_unlocked(model))),
         "generate" => {
             let r = &msg["recipe"];
             let length = r["length"].as_u64().unwrap_or(20).clamp(8, 64) as u32;
@@ -387,13 +404,13 @@ async fn turn() -> Result<Turn, Fail> {
 }
 
 /// Ask the person, unless `done` already holds once it's this question's turn; then check the app hasn't locked meanwhile.
-async fn allowed(model: &Rc<Model>, window: &glib::WeakRef<adw::ApplicationWindow>, message: &str, epoch: u64, done: impl Fn() -> bool) -> Result<(), Fail> {
+async fn allowed(model: &Rc<Model>, window: &glib::WeakRef<adw::ApplicationWindow>, message: &str, detail: &str, extra: Option<&gtk::Widget>, epoch: u64, done: impl Fn() -> bool) -> Result<(), Fail> {
     let turn = turn().await?;
     if !app_unlocked(model) || model.epoch() != epoch {
         return Err(locked_meanwhile());
     }
     if !done() {
-        ask_allow(model, &shown(window)?, message, epoch).await?;
+        ask_allow(model, &shown(window)?, message, detail, extra, epoch).await?;
     }
     drop(turn);
     if !app_unlocked(model) || model.epoch() != epoch {
@@ -406,7 +423,7 @@ async fn unlock(model: &Rc<Model>, window: &glib::WeakRef<adw::ApplicationWindow
     if !open(model, p) {
         let epoch = unlocked(model, window).await?;
         // Asked only if another of its questions didn't unlock it meanwhile.
-        allowed(model, window, &format!("Let {} fill from your Plaintext vaults until Plaintext locks?", p.name), epoch, || open(model, p)).await?;
+        allowed(model, window, &format!("Let {} fill from your Plaintext vaults until Plaintext locks?", p.name), "", None, epoch, || open(model, p)).await?;
         still(model, p)?;
         UNLOCKED.with(|u| u.borrow_mut().insert(p.id.clone(), epoch));
     }
@@ -426,7 +443,7 @@ async fn session(model: &Rc<Model>, window: &glib::WeakRef<adw::ApplicationWindo
     let Some(k) = matching().filter(|k| model.account(&k.id).is_some()) else {
         return Err(fail("locked", format!("{username} on {host} is locked in Plaintext. Unlock it there, then try again.")));
     };
-    allowed(model, window, &format!("Let {} unlock {}? It stays unlocked there for 12 hours.", p.name, k.name()), epoch, || false).await?;
+    allowed(model, window, &format!("Let {} unlock {}? It stays unlocked there for 12 hours.", p.name, k.name()), "", None, epoch, || false).await?;
     still(model, p)?;
     let id = k.id.clone();
     let mut u = model.call(move |c| c.unlock_data(id)).await?;
@@ -436,6 +453,255 @@ async fn session(model: &Rc<Model>, window: &glib::WeakRef<adw::ApplicationWindo
     // Removed in Settings while it read: nothing goes out.
     still(model, p)?;
     out.ok_or_else(locked_meanwhile)
+}
+
+// ----- Passkeys (DESIGN "Passkeys in the browser") -----
+// The extension wraps the page's `navigator.credentials` and asks here; the keys never leave the app. Until a prompt
+// shows, an error lets the browser's own prompt answer instead (locked, no passkey here, a site Plaintext can't
+// serve), so sites that call on load never bring up the window. Once one has shown, the window has the focus, so the
+// browser would refuse the page anyway: every error from then on is `not_allowed`, which the page gets as
+// NotAllowedError.
+
+fn b64(b: &[u8]) -> String {
+    use base64::Engine;
+    base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(b)
+}
+
+/// A request's bytes, base64url as the extension sends them.
+fn bytes(v: &Value) -> Option<Vec<u8>> {
+    use base64::Engine;
+    base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(v.as_str()?.trim_end_matches('=')).ok()
+}
+
+fn ids(v: &Value) -> Vec<Vec<u8>> {
+    v.as_array().map(|a| a.iter().filter_map(bytes).collect()).unwrap_or_default()
+}
+
+/// The relying party and origin, checked as the browser would against the page it reported (DESIGN), and the
+/// request's challenge.
+fn request(msg: &Value, rp_id: &Value) -> Result<(String, String, Vec<u8>), Fail> {
+    let page = msg["page"].as_str().unwrap_or_default();
+    let (rp, origin) = plaintext_ffi::webauthn::relying_party(rp_id.as_str().unwrap_or_default(), page).ok_or_else(|| fail("refused", "This page can't use passkeys for that site."))?;
+    let challenge = bytes(&msg["challenge"]).filter(|c| !c.is_empty() && c.len() <= 1024).ok_or_else(|| fail("refused", "That passkey request is malformed."))?;
+    Ok((rp, origin, challenge))
+}
+
+/// After a prompt showed: the page is told no (a removed pairing still says so, for the extension to forget it).
+fn not_allowed(f: Fail) -> Fail {
+    if f.0 == "unpaired" { f } else { Fail("not_allowed", f.1) }
+}
+
+/// This passkey request's turn to ask, until dropped; none while another prompt is up, since the browser lets a page
+/// have one request at a time and the person is answering something else.
+struct Asking(String);
+
+impl Asking {
+    async fn start(request: &str) -> Result<Asking, Fail> {
+        // A request the page just gave up on is closing its prompt, or about to: its cancel travels on its own
+        // connection and can arrive after this retry. A retry waits for that, briefly.
+        for _ in 0..20 {
+            if !(ASKING.with(Cell::get) && PASSKEY.with(|p| p.borrow().is_some())) {
+                break;
+            }
+            glib::timeout_future(Duration::from_millis(50)).await;
+        }
+        if ASKING.with(Cell::get) {
+            return Err(fail("not_allowed", "Plaintext is asking about something else. Answer it there, then try again."));
+        }
+        if request.is_empty() || GONE.with(|g| g.borrow().contains(&request.to_string())) {
+            return Err(stopped());
+        }
+        PASSKEY.with(|p| p.replace(Some((request.into(), false))));
+        Ok(Asking(request.into()))
+    }
+
+    fn cancelled(&self) -> bool {
+        PASSKEY.with(|p| p.borrow().as_ref().is_some_and(|(r, gone)| *r == self.0 && *gone))
+    }
+
+    /// The prompt is over: from here a cancel closes nothing, and the answer stands unless the page gave up meanwhile.
+    fn asked(&self) -> Result<(), Fail> {
+        let gone = self.cancelled();
+        self.clear();
+        if gone { Err(stopped()) } else { Ok(()) }
+    }
+
+    fn clear(&self) {
+        PASSKEY.with(|p| {
+            let mut p = p.borrow_mut();
+            if p.as_ref().is_some_and(|(r, _)| *r == self.0) {
+                *p = None;
+            }
+        });
+    }
+}
+
+impl Drop for Asking {
+    fn drop(&mut self) {
+        self.clear();
+    }
+}
+
+fn stopped() -> Fail {
+    fail("not_allowed", "The page stopped asking.")
+}
+
+/// The page gave up on `request` (it aborted, closed or went elsewhere): its prompt closes, and nothing is saved
+/// unless the person already allowed it.
+fn cancel(request: &str) {
+    if request.is_empty() || request.len() > 64 {
+        return;
+    }
+    let now = PASSKEY.with(|p| match p.borrow_mut().as_mut() {
+        Some((r, gone)) if r == request => {
+            *gone = true;
+            true
+        }
+        _ => false,
+    });
+    if !now {
+        GONE.with(|g| {
+            let mut g = g.borrow_mut();
+            g.push_back(request.into());
+            if g.len() > 16 {
+                g.pop_front();
+            }
+        });
+    } else if let Some(d) = PROMPT.with(|p| p.borrow().upgrade()) {
+        d.force_close();
+    }
+}
+
+/// Shown in prompts: one short line, without the characters that could reorder the rest of it.
+fn short(s: &str, n: usize) -> String {
+    let bidi = |c: char| matches!(c, '\u{061c}' | '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}' | '\u{feff}');
+    let s: String = s.chars().filter(|c| !c.is_control() && !bidi(*c)).collect();
+    let s = s.trim();
+    if s.chars().count() > n { format!("{}…", s.chars().take(n).collect::<String>()) } else { s.into() }
+}
+
+fn who(k: &plaintext_ffi::PasskeyInfo) -> String {
+    if k.user_name.trim().is_empty() { short(&k.title, 60) } else { short(&k.user_name, 60) }
+}
+
+async fn passkey_get(model: &Rc<Model>, window: &glib::WeakRef<adw::ApplicationWindow>, p: &Paired, msg: &Value) -> Result<Value, Fail> {
+    if !app_unlocked(model) {
+        return Err(fail("locked", "Plaintext is locked."));
+    }
+    let (rp, origin, challenge) = request(msg, &msg["rpId"])?;
+    let allow = ids(&msg["allow"]);
+    let r = rp.clone();
+    let mut found = model.call(move |c| c.passkeys_for(r)).await;
+    found.retain(|k| allow.is_empty() || allow.contains(&k.credential_id));
+    if found.is_empty() {
+        return Err(fail("none", "Plaintext has no passkey for this site."));
+    }
+    let asking = Asking::start(msg["request"].as_str().unwrap_or_default()).await?;
+    let epoch = model.epoch();
+    let pick = Rc::new(Cell::new(0));
+    let (message, extra) = if let [k] = found.as_slice() {
+        (format!("Sign in to {rp} as {}?", who(k)), None)
+    } else {
+        // Which one, when Plaintext has several for this site.
+        let col = crate::ui::vbox(6);
+        let mut first: Option<gtk::CheckButton> = None;
+        for (i, k) in found.iter().enumerate() {
+            let b = gtk::CheckButton::with_label(&format!("{} ({})", who(k), short(&k.title, 40)));
+            b.set_group(first.as_ref());
+            b.set_active(i == 0);
+            let pick = pick.clone();
+            b.connect_toggled(move |b| {
+                if b.is_active() {
+                    pick.set(i);
+                }
+            });
+            col.append(&b);
+            first.get_or_insert(b);
+        }
+        (format!("Sign in to {rp}?"), Some(col.upcast::<gtk::Widget>()))
+    };
+    let detail = format!("{} asks to sign in with a passkey from Plaintext.", p.name);
+    let signed = async {
+        let r = allowed(model, window, &message, &detail, extra.as_ref(), epoch, || asking.cancelled()).await;
+        asking.asked()?;
+        r?;
+        still(model, p)?;
+        let k = found.swap_remove(pick.get().min(found.len() - 1));
+        let id = k.credential_id.clone();
+        let client_data = plaintext_ffi::webauthn::client_data("webauthn.get", &challenge, &origin);
+        let hash = Sha256::digest(&client_data).to_vec();
+        let a = model.call(move |c| c.passkey_assert(k.account_id, k.vault_id, k.item_id, k.rp_id, k.credential_id, hash)).await?;
+        // Locked or removed while it signed: nothing goes out.
+        still(model, p)?;
+        if !app_unlocked(model) || model.epoch() != epoch {
+            return Err(locked_meanwhile());
+        }
+        let mut out = json!({ "credentialId": b64(&id), "clientDataJSON": b64(&client_data), "authenticatorData": b64(&a.authenticator_data), "signature": b64(&a.signature) });
+        if !a.user_handle.is_empty() {
+            out["userHandle"] = json!(b64(&a.user_handle));
+        }
+        Ok(out)
+    };
+    signed.await.map_err(not_allowed)
+}
+
+async fn passkey_create(model: &Rc<Model>, window: &glib::WeakRef<adw::ApplicationWindow>, p: &Paired, msg: &Value) -> Result<Value, Fail> {
+    if !app_unlocked(model) {
+        return Err(fail("locked", "Plaintext is locked."));
+    }
+    let (rp, origin, challenge) = request(msg, &msg["rp"]["id"])?;
+    let user_handle = bytes(&msg["user"]["id"]).filter(|u| !u.is_empty() && u.len() <= 64).ok_or_else(|| fail("refused", "That passkey request is malformed."))?;
+    let text = |v: &Value| short(v.as_str().unwrap_or_default(), 256);
+    let user_name = Some(text(&msg["user"]["name"])).filter(|n| !n.is_empty()).unwrap_or_else(|| text(&msg["user"]["displayName"]));
+    let rp_name = text(&msg["rp"]["name"]);
+    // ES256 only (core::passkey), and a site that asks for a security key gets the browser's prompt.
+    let es256 = msg["algs"].as_array().is_some_and(|a| a.iter().any(|x| x.as_i64() == Some(-7)));
+    if !es256 || msg["attachment"] == "cross-platform" {
+        return Err(fail("none", "Plaintext can't make the kind of passkey this site asks for."));
+    }
+    let (exclude, r) = (ids(&msg["exclude"]), rp.clone());
+    let exists = model.call(move |c| c.passkeys_for(r)).await.iter().any(|k| exclude.contains(&k.credential_id));
+    let asking = Asking::start(msg["request"].as_str().unwrap_or_default()).await?;
+    let epoch = model.epoch();
+    let user = if user_name.is_empty() { String::new() } else { format!("{} on ", short(&user_name, 60)) };
+    if exists {
+        // The site learns Plaintext holds one only after the person sees it (WebAuthn asks for that consent).
+        let seen = async {
+            let _turn = turn().await?;
+            if !app_unlocked(model) || model.epoch() != epoch {
+                return Err(locked_meanwhile());
+            }
+            if asking.cancelled() {
+                return Err(stopped());
+            }
+            let d = adw::AlertDialog::new(Some(&format!("Plaintext already has a passkey for {user}{rp}")), Some(&format!("{} asked to make another one. Sign in with the one you have.", p.name)));
+            d.add_response("ok", "OK");
+            d.set_close_response("close");
+            let r = chosen(&shown(window)?, &d).await;
+            asking.asked()?;
+            still(model, p)?;
+            if r == "ok" { Ok(()) } else { Err(fail("not_allowed", "Plaintext didn't make a passkey.")) }
+        };
+        seen.await.map_err(not_allowed)?;
+        return Err(fail("exists", "Plaintext already has a passkey for this account on this site."));
+    }
+    let message = format!("Save a passkey for {user}{rp}?");
+    let detail = format!("{} asks to make a passkey. Plaintext keeps it with your logins.", p.name);
+    let made = async {
+        let r = allowed(model, window, &message, &detail, None, epoch, || asking.cancelled()).await;
+        asking.asked()?;
+        r?;
+        still(model, p)?;
+        let reg = model.call(move |c| c.passkey_register(None, rp, rp_name, user_name, user_handle)).await?;
+        plaintext_ffi::webauthn::registration_parts(&reg.attestation_object).map(|parts| (reg, parts)).ok_or_else(|| fail("refused", "Plaintext couldn't make a passkey."))
+    };
+    let (reg, (ad, spki)) = made.await.map_err(not_allowed)?;
+    // Saved already, and nothing secret goes out: answered even if the app locked meanwhile.
+    let client_data = plaintext_ffi::webauthn::client_data("webauthn.create", &challenge, &origin);
+    Ok(json!({
+        "credentialId": b64(&reg.credential_id), "clientDataJSON": b64(&client_data), "attestationObject": b64(&reg.attestation_object),
+        "authenticatorData": b64(&ad), "publicKey": b64(&spki), "publicKeyAlgorithm": -7, "transports": ["internal"],
+    }))
 }
 
 /// The page's logins first, then everything matching the search, as many as fit in one message.
@@ -476,6 +742,7 @@ async fn chosen(w: &adw::ApplicationWindow, d: &adw::AlertDialog) -> String {
             d.force_close();
         }
     });
+    PROMPT.with(|p| p.replace(d.downgrade()));
     let r = d.clone().choose_future(Some(w)).await.to_string();
     done.set(true);
     r
@@ -503,14 +770,16 @@ async fn ask_pair(w: &adw::ApplicationWindow, name: &str, code: &str) -> bool {
 
 /// Allowed in the app's dialog, then with a finger or the system's prompt when those unlock the app. The person
 /// chooses Allow first either way, so a finger on the reader never says yes to a prompt nobody saw.
-async fn ask_allow(model: &Rc<Model>, w: &adw::ApplicationWindow, message: &str, epoch: u64) -> Result<(), Fail> {
+async fn ask_allow(model: &Rc<Model>, w: &adw::ApplicationWindow, message: &str, detail: &str, extra: Option<&gtk::Widget>, epoch: u64) -> Result<(), Fail> {
     let (finger, face) = {
         let s = model.settings.borrow();
         (s.biometrics && model.fingerprint_ready(), s.face_unlock && model.face_ready())
     };
     let face = face && !finger;
-    let next = if finger { Some("Plaintext asks for your fingerprint next.") } else if face { Some("Your system asks who you are next.") } else { None };
-    let d = adw::AlertDialog::new(Some(message), next);
+    let next = if finger { "Plaintext asks for your fingerprint next." } else if face { "Your system asks who you are next." } else { "" };
+    let body = [detail, next].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join("\n\n");
+    let d = adw::AlertDialog::new(Some(message), (!body.is_empty()).then_some(body.as_str()));
+    d.set_extra_child(extra);
     d.add_response("cancel", "Don't allow");
     d.add_response("allow", "Allow");
     d.set_response_appearance("allow", adw::ResponseAppearance::Suggested);

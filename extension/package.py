@@ -45,7 +45,7 @@ if build == "safari":
         shutil.copytree(src, dst, dirs_exist_ok=True) if src.is_dir() else shutil.copy2(src, dst)
     (out / "manifest.json").write_text(json.dumps(safari(json.loads((here / "manifest.json").read_text())), indent=2) + "\n")
     sys.exit(0)
-FILES = ["manifest.json", "background.js", "content.js", "popup.html", "popup.js", "popup.css", "setup.html", "setup.js",
+FILES = ["manifest.json", "background.js", "content.js", "passkeys.js", "passkeys-relay.js", "popup.html", "popup.js", "popup.css", "setup.html", "setup.js",
          "setup.css", "offscreen.html", "offscreen.js", "lib", "icons", "pkg/plaintext_wasm.js", "pkg/plaintext_wasm_bg.wasm"]
 
 if not (here / "pkg/plaintext_wasm_bg.wasm").exists():

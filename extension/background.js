@@ -962,9 +962,96 @@ async function pairing(msg) {
 
 const PAIRING = new Set(['appState', 'pairCode', 'pairApp', 'unpairApp'])
 
+// ---------- Passkeys through the Linux app (DESIGN "Passkeys in the browser") ----------
+// Only while paired with the app on Linux are pages wrapped at all: elsewhere the system's passkey provider answers,
+// and no page can tell the extension is here.
+
+const PASSKEY_PAGES = ['https://*/*', 'http://localhost/*', 'http://*.localhost/*']
+const PASSKEY_SCRIPTS = [
+  { id: 'passkeys-relay', js: ['passkeys-relay.js'], matches: PASSKEY_PAGES, runAt: 'document_start' },
+  { id: 'passkeys', js: ['passkeys.js'], matches: PASSKEY_PAGES, runAt: 'document_start', world: 'MAIN' },
+]
+
+let scriptsSynced = Promise.resolve()
+/** One at a time: a quick unpair and pair again must end registered. */
+function passkeyScripts() {
+  const sync = () => syncPasskeyScripts().catch(() => {})
+  return (scriptsSynced = scriptsSynced.then(sync, sync))
+}
+
+async function syncPasskeyScripts() {
+  const want = Boolean(await local('app')) && (await chrome.runtime.getPlatformInfo()).os === 'linux'
+  const have = (await chrome.scripting.getRegisteredContentScripts({ ids: PASSKEY_SCRIPTS.map((s) => s.id) })).length > 0
+  if (want && !have) await chrome.scripting.registerContentScripts(PASSKEY_SCRIPTS)
+  if (!want && have) await chrome.scripting.unregisterContentScripts({ ids: PASSKEY_SCRIPTS.map((s) => s.id) })
+}
+passkeyScripts()
+// Also wakes Firefox's background at startup, so the scripts are there even if they didn't persist.
+chrome.runtime.onStartup.addListener(passkeyScripts)
+chrome.storage.onChanged.addListener((changes, area) => area === 'local' && 'app' in changes && passkeyScripts())
+
+/** Tab → the request the app is asking about for it: one at a time, as the browser allows. */
+const passkeyAsking = new Map()
+/** `tab:id` of requests the page gave up on before they were asked (the two messages can cross). */
+const passkeyGone = new Set()
+
+/** The page gave up (it aborted, closed or went elsewhere): the app closes its prompt and saves nothing. */
+function passkeyCancel(tabId, id) {
+  const a = passkeyAsking.get(tabId)
+  if (a && (id == null || a.id === id)) {
+    // A retry may start right away.
+    passkeyAsking.delete(tabId)
+    toApp('passkeyCancel', { request: a.request }).catch(() => {})
+  } else if (id != null) {
+    passkeyGone.add(`${tabId}:${id}`)
+    // The latest few: a page can send any number.
+    if (passkeyGone.size > 64) passkeyGone.delete(passkeyGone.values().next().value)
+  }
+}
+
+/** Whether the app would answer: asked once for every page that wants to know within a few seconds. */
+let availability = null
+function passkeyAvailable() {
+  if (!availability || Date.now() - availability.at > 5000) availability = { at: Date.now(), answer: toApp('passkeyAvailable').then((yes) => yes === true, () => false) }
+  return availability.answer
+}
+
+/** A page's passkey call (passkeys.js), answered by the app. Null lets the browser's own prompt answer: the app is
+ *  locked or has no passkey for the site, say. The app checks the site against `page`, which is the browser's word
+ *  for the frame, never the page's. */
+async function passkey(msg, sender) {
+  const tab = sender.tab
+  if (tab?.id == null || sender.frameId !== 0 || !/^https?:/.test(sender.url ?? '')) return null
+  // A sandboxed page's origin is opaque, whatever its address (Chrome says; the relay checks in Firefox).
+  if (sender.origin && sender.origin !== new URL(sender.url).origin) return null
+  if (msg.op === 'cancel') {
+    passkeyCancel(tab.id, msg.id)
+    return null
+  }
+  if (!(await local('app'))) return null
+  if (msg.op === 'available') return passkeyAvailable()
+  if ((msg.op !== 'get' && msg.op !== 'create') || !tab.active) return null
+  if (passkeyGone.delete(`${tab.id}:${msg.id}`)) return { error: 'AbortError', message: 'The page stopped asking.' }
+  if (passkeyAsking.has(tab.id)) return { error: 'NotAllowedError', message: 'A request is already pending.' }
+  const request = crypto.randomUUID()
+  passkeyAsking.set(tab.id, { request, id: msg.id })
+  try {
+    return { credential: await toApp(msg.op === 'get' ? 'passkeyGet' : 'passkeyCreate', { ...msg.data, page: sender.url, request }) }
+  } catch (e) {
+    // Fixed words: the app's own may name a contact or quote the server, which the page mustn't read.
+    if (e.name === 'not_allowed') return { error: 'NotAllowedError' }
+    if (e.name === 'exists') return { error: 'InvalidStateError', message: 'The authenticator already holds a passkey for this account.' }
+    return null
+  } finally {
+    if (passkeyAsking.get(tab.id)?.request === request) passkeyAsking.delete(tab.id)
+  }
+}
+
 async function answer(msg, sender) {
   const mine = (sender.url ?? '').startsWith(chrome.runtime.getURL(''))
   if (mine && PAIRING.has(msg?.action)) return pairing(msg)
+  // Not one at a time: the app's prompt may wait for the person.
+  if (!mine && msg?.action === 'passkey') return passkey(msg, sender)
   if (mine && (await local('app'))) return msg?.action === 'status' ? { ...(await viaApp.fromPage(msg)), app: true } : viaApp.fromPage(msg)
   return serial(() => (mine ? fromPage(msg) : fromContent(msg, sender)))
 }
@@ -992,7 +1079,10 @@ chrome.commands.onCommand.addListener(async (command, tab) => {
   }).catch(() => {})
 })
 
-chrome.tabs.onRemoved.addListener((tabId) => chrome.storage.session.remove(`pending:${tabId}`))
+chrome.tabs.onRemoved.addListener((tabId) => {
+  chrome.storage.session.remove(`pending:${tabId}`)
+  passkeyCancel(tabId)
+})
 
 // First install: straight to adding an account.
 chrome.runtime.onInstalled.addListener(({ reason }) => reason === 'install' && chrome.runtime.openOptionsPage())

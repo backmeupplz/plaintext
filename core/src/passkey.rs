@@ -69,6 +69,34 @@ pub fn attestation(p: &Passkey) -> Result<Vec<u8>, BadKey> {
     Ok(out)
 }
 
+/// The authenticatorData and the public key (SubjectPublicKeyInfo DER, ES256) inside an attestation object
+/// `attestation` made, for the browser extension: what sites read through
+/// `getAuthenticatorData()` and `getPublicKey()`.
+pub fn registration_parts(attestation_object: &[u8]) -> Option<(Vec<u8>, Vec<u8>)> {
+    let head = [&[0xa3, 0x63][..], b"fmt", &[0x64], b"none", &[0x67], b"attStmt", &[0xa0, 0x68], b"authData"].concat();
+    let rest = attestation_object.strip_prefix(&head[..])?;
+    let (len, ad) = match *rest.first()? {
+        n @ 0x40..=0x57 => (usize::from(n - 0x40), &rest[1..]),
+        0x58 => (usize::from(*rest.get(1)?), rest.get(2..)?),
+        0x59 => (usize::from(u16::from_be_bytes([*rest.get(1)?, *rest.get(2)?])), rest.get(3..)?),
+        _ => return None,
+    };
+    if ad.len() != len {
+        return None;
+    }
+    // rpIdHash 32, flags 1, count 4, AAGUID 16, then the credential id's length and the id.
+    let id_len = usize::from(u16::from_be_bytes([*ad.get(53)?, *ad.get(54)?]));
+    let cose = ad.get(55 + id_len..)?;
+    // {1: 2, 3: -7, -1: 1, -2: x, -3: y}
+    if cose.len() != 77 || cose[..10] != [0xa5, 0x01, 0x02, 0x03, 0x26, 0x20, 0x01, 0x21, 0x58, 0x20] || cose[42..45] != [0x22, 0x58, 0x20] {
+        return None;
+    }
+    // SEQUENCE { SEQUENCE { id-ecPublicKey, prime256v1 }, BIT STRING 04 || x || y }
+    let spki_head = [0x30, 0x59, 0x30, 0x13, 0x06, 0x07, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01, 0x06, 0x08, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07, 0x03, 0x42, 0x00, 0x04];
+    let spki = [&spki_head[..], &cose[10..42], &cose[45..77]].concat();
+    Some((ad.to_vec(), spki))
+}
+
 fn cbor_bytes_header(n: usize) -> Vec<u8> {
     match n {
         0..=23 => vec![0x40 | n as u8],
@@ -111,6 +139,22 @@ mod tests {
             created: 0,
             extra: Default::default(),
         }
+    }
+
+    #[test]
+    fn registration_parts_for_the_extension() {
+        use p256::pkcs8::DecodePublicKey;
+        let mut p = new("a.com", b"u", "alice", 0);
+        let att = attestation(&p).unwrap();
+        let (ad, spki) = registration_parts(&att).unwrap();
+        assert_eq!(&ad[..32], &sha256(b"a.com")[..]);
+        assert_eq!(&ad[55..71], &p.credential_id.0[..]);
+        // The key a site gets from getPublicKey() checks the passkey's sign-ins.
+        let key = VerifyingKey::from_public_key_der(&spki).unwrap();
+        let (sad, sig) = assert(&mut p, &[1; 32]).unwrap();
+        key.verify(&[&sad[..], &[1; 32]].concat(), &Signature::from_der(&sig).unwrap()).unwrap();
+        assert_eq!(registration_parts(&att[..att.len() - 1]), None);
+        assert_eq!(registration_parts(b"\xa3"), None);
     }
 
     #[test]

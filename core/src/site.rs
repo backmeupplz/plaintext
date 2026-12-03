@@ -63,7 +63,7 @@ fn ascii_host(host: &str) -> Option<String> {
 
 /// `(scheme, host, port)` of a URL as people save them: `https://a.com/x`,
 /// `a.com:8443`, `http://user@[::1]:80`. A missing scheme means https.
-fn parts(url: &str) -> Option<(String, String, Option<u16>)> {
+pub fn parts(url: &str) -> Option<(String, String, Option<u16>)> {
     let url = url.trim();
     // A scheme only at the very start: `a.com/?next=https://b.com` is a.com.
     let scheme = url.split_once("://").map(|(s, _)| s).filter(|s| {
