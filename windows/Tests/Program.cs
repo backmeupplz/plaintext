@@ -184,6 +184,53 @@ Check(m.Locked && !m.Store.HasSession(m.Known[0].Id) && m.Banner?.Contains("coul
 await m.Unlock(m.Known[0], password);
 Check(!m.Locked && m.Store.HasSession(m.Known[0].Id), "and the password seals it again");
 
+// ----- Passkeys (the Windows provider's CTAP2 messages) -----
+// Requests as Windows 11 25H2 sent them to the plugin on a test PC.
+var mc = Ctap.ParseMakeCredential(Convert.FromHexString("A5015820D8A9C0D3BB6693D04405A190C1101BA121881742F9F2FF83892080D820C3C42F02A26269646B776562617574686E2E696F646E616D656B576562417574686E2E696F03A36269645818616C6963652D363339333138333939393734363333333333646E616D656B77313331342D616C6963656B646973706C61794E616D656B77313331342D616C6963650481A263616C672664747970656A7075626C69632D6B657907A262726BF5627576F5"));
+Check(mc.RpId == "webauthn.io" && mc.RpName == "WebAuthn.io" && mc.UserName == "w1314-alice" && Encoding.UTF8.GetString(mc.UserId) == "alice-639318399974633333"
+    && mc.ClientDataHash.Length == 32 && mc.Es256 && mc.Exclude.Count == 0, "Windows' authenticatorMakeCredential parses");
+var excluded = Ctap.ParseMakeCredential(Convert.FromHexString("A6015820D86C820D661DE3949A8DA760DBA7BDFAE4A9EE7052AF83C08F806DB15C1D798802A26269646B776562617574686E2E696F646E616D656B576562417574686E2E696F03A36269645818616C6963652D363339333138343334363038313637393334646E616D656B77313331342D616C6963656B646973706C61794E616D656B77313331342D616C6963650481A263616C672664747970656A7075626C69632D6B65790581A2626964507E607F54D863AA8F2EB4D126A49A5B1864747970656A7075626C69632D6B657907A262726BF5627576F5"));
+Check(excluded.Exclude.Count == 1 && Convert.ToHexString(excluded.Exclude[0]) == "7E607F54D863AA8F2EB4D126A49A5B18", "with its exclude list");
+var ga = Ctap.ParseGetAssertion(Convert.FromHexString("A4016B776562617574686E2E696F02582023FB7E4CA4B352B27BB4DBB2B1A3653901F2D4E9C8C194BCC638B554961CA5490381A262696450D208F5139F6CD9901CFAF92272F347B564747970656A7075626C69632D6B657905A2627570F5627576F5"));
+Check(ga.RpId == "webauthn.io" && ga.ClientDataHash.Length == 32 && ga.Allow.Count == 1 && Convert.ToHexString(ga.Allow[0]) == "D208F5139F6CD9901CFAF92272F347B5", "Windows' authenticatorGetAssertion parses, allow list included");
+Check(Ctap.ParseGetAssertion(Convert.FromHexString("A3016B776562617574686E2E696F025820E72908CE942EDFAB444DA9A1AECEE8DC72852972A7B57A7D05CBF29EAD50E4F005A2627570F5627576F5")).Allow.Count == 0, "and without one (a discoverable sign-in)");
+var rs256Only = new System.Formats.Cbor.CborWriter();
+rs256Only.WriteStartMap(4);
+rs256Only.WriteInt32(1); rs256Only.WriteByteString(new byte[32]);
+rs256Only.WriteInt32(2); rs256Only.WriteStartMap(1); rs256Only.WriteTextString("id"); rs256Only.WriteTextString("example.com"); rs256Only.WriteEndMap();
+rs256Only.WriteInt32(3); rs256Only.WriteStartMap(1); rs256Only.WriteTextString("id"); rs256Only.WriteByteString([1]); rs256Only.WriteEndMap();
+rs256Only.WriteInt32(4); rs256Only.WriteStartArray(1); rs256Only.WriteStartMap(2); rs256Only.WriteTextString("alg"); rs256Only.WriteInt32(-257); rs256Only.WriteTextString("type"); rs256Only.WriteTextString("public-key"); rs256Only.WriteEndMap(); rs256Only.WriteEndArray();
+rs256Only.WriteEndMap();
+Check(!Ctap.ParseMakeCredential(rs256Only.Encode()).Es256, "a site that takes only RS256 isn't offered ES256");
+try { Ctap.ParseGetAssertion([0xa0]); Check(false, "a request without its rpId is refused"); }
+catch (System.Formats.Cbor.CborContentException) { Check(true, "a request without its rpId is refused"); }
+Check(Convert.ToHexString(Ctap.Info(Guid.Empty)) == "A50182684649444F5F325F30684649444F5F325F3103500000000000000000000000000000000004A362726BF5627570F5627576F5098168696E7465726E616C0A81A263616C672664747970656A7075626C69632D6B6579",
+    "authenticatorGetInfo, as Windows took it");
+
+// Replies from real passkeys, checked as a site would.
+var made = await m.Call(c => c.PasskeyRegister(null, "webauthn.io", "WebAuthn.io", "alice", "uh-1"u8.ToArray()));
+var mcReply = new System.Formats.Cbor.CborReader(Ctap.MakeCredentialReply(made.AttestationObject), System.Formats.Cbor.CborConformanceMode.Ctap2Canonical);
+mcReply.ReadStartMap();
+Check(mcReply.ReadInt32() == 1 && mcReply.ReadTextString() == "none" && mcReply.ReadInt32() == 2, "the makeCredential reply is {1: \"none\", 2: authData, 3: {}} in CTAP2 canonical form");
+var authData = mcReply.ReadByteString();
+Check(mcReply.ReadInt32() == 3 && mcReply.ReadStartMap() == 0, "with an empty attStmt");
+var credId = authData[55..(55 + made.CredentialId.Length)];
+Check(credId.SequenceEqual(made.CredentialId) && authData[..32].SequenceEqual(SHA256.HashData("webauthn.io"u8)), "its authData holds the new credential for the site");
+var cose = authData[(55 + credId.Length)..];
+using var site = ECDsa.Create(new ECParameters { Curve = ECCurve.NamedCurves.nistP256, Q = new ECPoint { X = cose[10..42], Y = cose[45..77] } });
+var pk = m.Core.PasskeysFor("webauthn.io").Single(p => p.CredentialId.SequenceEqual(made.CredentialId));
+var cdh = SHA256.HashData("{\"type\":\"webauthn.get\"}"u8);
+var signed = await m.Call(c => c.PasskeyAssert(pk.AccountId, pk.VaultId, pk.ItemId, "webauthn.io", pk.CredentialId, cdh));
+var gaReply = new System.Formats.Cbor.CborReader(Ctap.GetAssertionReply(pk.CredentialId, signed.AuthenticatorData, signed.Signature, signed.UserHandle, pk.UserName), System.Formats.Cbor.CborConformanceMode.Ctap2Canonical);
+gaReply.ReadStartMap();
+gaReply.ReadInt32(); gaReply.ReadStartMap(); gaReply.ReadTextString(); var replyId = gaReply.ReadByteString(); gaReply.ReadTextString(); var type = gaReply.ReadTextString(); gaReply.ReadEndMap();
+gaReply.ReadInt32(); var replyAd = gaReply.ReadByteString();
+gaReply.ReadInt32(); var sig = gaReply.ReadByteString();
+gaReply.ReadInt32(); gaReply.ReadStartMap(); gaReply.ReadTextString(); var handle = gaReply.ReadByteString(); gaReply.ReadTextString(); var name = gaReply.ReadTextString(); gaReply.ReadEndMap();
+gaReply.ReadEndMap();
+Check(replyId.SequenceEqual(made.CredentialId) && type == "public-key" && Encoding.UTF8.GetString(handle) == "uh-1" && name == "alice", "the getAssertion reply names the credential and the user");
+Check(site.VerifyData((byte[])[.. replyAd, .. cdh], sig, HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence), "and its signature verifies with the key the site saved");
+
 // ----- Settings -----
 m.HelloChanged(false);
 await Until(() => !m.Running.Contains(Model.HelloWork), "turning Windows Hello off");

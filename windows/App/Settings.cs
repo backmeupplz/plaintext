@@ -28,11 +28,15 @@ sealed class SettingsPage
     /// <summary>Drawn again only when what it shows changed, so a sync doesn't close an open menu.</summary>
     public void Refresh()
     {
-        var now = string.Join("|", model.Known.Select(k => k.Name + (model.Account(k.Id)?.Pending ?? null))) + model.HelloAvailable + model.Store.Hello + model.Running.Contains(Model.HelloWork);
+        var now = Key();
         if (adding != null) adding.Refresh();
         else if (account != null) account.Refresh();
         else if (now != shown) Build();
     }
+
+    string Key() => string.Join("|", model.Known.Select(k => k.Name + (model.Account(k.Id)?.Pending ?? null))) + model.HelloAvailable + model.Store.Hello + model.Running.Contains(Model.HelloWork) + Passkeys.State + model.Running.Contains(PasskeyWork);
+
+    const string PasskeyWork = "passkeys";
 
     static ComboBox Choice(string header, int value, (int Value, string Name)[] options, Action<int> onChange)
     {
@@ -51,7 +55,7 @@ sealed class SettingsPage
 
     void Build()
     {
-        shown = string.Join("|", model.Known.Select(k => k.Name + (model.Account(k.Id)?.Pending ?? null))) + model.HelloAvailable + model.Store.Hello + model.Running.Contains(Model.HelloWork);
+        shown = Key();
         if (adding != null) { host.Child = adding.View; return; }
         if (account != null) { host.Child = account.View; return; }
         var col = Col(12, Title("Settings", 26));
@@ -98,6 +102,16 @@ sealed class SettingsPage
             enabled: model.HelloAvailable && !model.Running.Contains(Model.HelloWork)));
         col.Children.Add(Choice("Clear copied secrets", s.ClipboardSeconds, [(30, "After 30 seconds"), (90, "After 90 seconds"), (300, "After 5 minutes")], v => s.ClipboardSeconds = v));
         col.Children.Add(Switch("Hide from screenshots and screen sharing", s.HideFromCapture, on => { try { s.HideFromCapture = on; } finally { MainWindow.Instance.ApplyCapture(); } }));
+        if (Passkeys.Supported)
+        {
+            col.Children.Add(Switch("Save and use passkeys with Plaintext", Passkeys.State != null,
+                on => model.Act(PasskeyWork, on ? Passkeys.TurnOn : Passkeys.TurnOff), enabled: !model.Running.Contains(PasskeyWork)));
+            if (Passkeys.State == false)
+                col.Children.Add(Col(0, Muted("To finish, turn on Plaintext in Windows Settings under Accounts, Passkeys, Advanced options.", 12),
+                    new HyperlinkButton { Content = "Open Windows Settings", Padding = new Thickness(0, 4, 0, 4) }.Also(b => b.Click += (_, _) => _ = Passkeys.OpenWindowsSettings())));
+            else if (Passkeys.State == true)
+                col.Children.Add(Muted("Edge, Chrome and other apps save new passkeys to your vaults and sign in with them.", 12));
+        }
         col.Children.Add(Muted(
             "Plaintext also locks when Windows locks. Copied passwords and codes stay out of clipboard history and aren't synced to your other devices." +
             (model.HelloAvailable ? "" : " Set up Windows Hello (a face, a fingerprint or a PIN) in Windows Settings to unlock with it."), 12));

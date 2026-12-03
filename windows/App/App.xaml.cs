@@ -71,6 +71,9 @@ public partial class App : Application
             w.Model.Show(new UserError("Plaintext couldn't save its settings. Check that the disk has free space, then try again."));
         };
         instance.Activated += (_, _) => w.DispatcherQueue.TryEnqueue(w.Raise);
-        w.Activate();
+        // Started by Windows for a passkey: the window shows only if the operation needs it.
+        var forPasskey = Environment.GetCommandLineArgs().Contains("-PluginActivated");
+        Passkeys.Start(w, forPasskey);
+        if (!forPasskey) w.Activate();
     }
 }

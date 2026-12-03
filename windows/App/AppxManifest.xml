@@ -1,14 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Package identity for the app folder windows/build.ps1 makes: `build.ps1 -Msix N` packs that folder into the MSIX
      (as version <Version in Plaintext.csproj>.N), and a test PC in developer mode can register the folder as it is
-     (`Add-AppxPackage -Register dist\Plaintext\AppxManifest.xml`). Keep Version in step with Plaintext.csproj. Publisher
-     must be the signing certificate's subject: it's part of the app's identity, so a new one makes a different app. -->
+     (`Add-AppxPackage -Register dist\Plaintext\AppxManifest.xml`). Keep Version in step with Plaintext.csproj, and the
+     Class Id below (the passkey provider's COM class) with Passkeys.Clsid. Publisher must be the signing certificate's
+     subject: it's part of the app's identity, so a new one makes a different app. -->
 <Package
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
   xmlns:desktop6="http://schemas.microsoft.com/appx/manifest/desktop/windows10/6"
-  IgnorableNamespaces="uap rescap desktop6">
+  IgnorableNamespaces="uap rescap com desktop6">
   <Identity Name="Plaintext" Publisher="CN=Plaintext" Version="0.1.4.0" ProcessorArchitecture="x64" />
   <Properties>
     <DisplayName>Plaintext</DisplayName>
@@ -27,6 +29,15 @@
     <Application Id="Plaintext" Executable="Plaintext.exe" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements DisplayName="Plaintext" Description="Plaintext password manager" BackgroundColor="transparent"
         Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png" />
+      <Extensions>
+        <com:Extension Category="windows.comServer">
+          <com:ComServer>
+            <com:ExeServer Executable="Plaintext.exe" Arguments="-PluginActivated" DisplayName="Plaintext">
+              <com:Class Id="5f0fdb70-1158-457a-b0ba-ef847539c84f" DisplayName="Plaintext" />
+            </com:ExeServer>
+          </com:ComServer>
+        </com:Extension>
+      </Extensions>
     </Application>
   </Applications>
   <Capabilities>

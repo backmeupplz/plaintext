@@ -14,6 +14,7 @@
     <Compile Include="../Generated/plaintext_ffi.cs" />
     <None Include="../Generated/libplaintext_ffi.*" CopyToOutputDirectory="PreserveNewest" />
     <PackageReference Include="QRCoder" Version="1.8.1" />
+    <PackageReference Include="System.Formats.Cbor" Version="10.0.15" />
     <PackageReference Include="ZXing.Net" Version="0.16.11" />
   </ItemGroup>
 </Project>

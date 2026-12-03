@@ -64,6 +64,14 @@ artifact for 30 days, and a pull request's `Windows / app` check on git.borodutc
 On main a run can be cancelled by the next push, so not every commit there gets a zip. Outsiders' pull requests
 aren't branches here, so the mirror doesn't carry them and they get no app build.
 
+## Passkeys
+
+On Windows 11 24H2 or 25H2 (build .6725 or later), Plaintext can be a passkey manager: Edge, Chrome and other apps save
+passkeys to your vaults and sign in with them. Turn it on in Plaintext's Settings → Security, then in Windows Settings
+→ Accounts → Passkeys → Advanced options. Windows calls the COM class `AppxManifest.xml` declares (`App/Passkeys.cs`),
+which needs package identity, so the portable zip doesn't offer it. A PC in developer mode registers a built folder as
+it is: `Add-AppxPackage -Register windows\dist\Plaintext\AppxManifest.xml`.
+
 ## Layout
 
 - `Core/`: everything but the windows (accounts, unlock, Windows Hello sessions, items, the generator, the Emergency
