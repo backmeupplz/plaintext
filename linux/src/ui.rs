@@ -500,7 +500,7 @@ pub fn large_type(parent: &impl IsA<gtk::Widget>, text: &str) {
 }
 
 /// Ask before something that can't be undone; `on_yes` runs on the destructive answer.
-pub fn confirm(parent: &impl IsA<gtk::Widget>, heading: &str, body: &str, yes: &str, on_yes: impl Fn() + 'static) {
+pub fn confirm(parent: &impl IsA<gtk::Widget>, heading: &str, body: &str, yes: &str, on_yes: impl Fn() + 'static) -> adw::AlertDialog {
     let d = adw::AlertDialog::new(Some(heading), Some(body));
     d.add_response("cancel", "Cancel");
     d.add_response("yes", yes);
@@ -513,4 +513,5 @@ pub fn confirm(parent: &impl IsA<gtk::Widget>, heading: &str, body: &str, yes: &
         }
     });
     d.present(Some(parent));
+    d
 }

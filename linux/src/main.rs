@@ -68,10 +68,7 @@ fn build(app: &adw::Application) {
             let screen = m.screen();
             if screen != Screen::Main {
                 if let Some(win) = win.upgrade() {
-                    for _ in 0..16 {
-                        let Some(d) = win.visible_dialog() else { break };
-                        d.force_close();
-                    }
+                    close_dialogs(&win);
                 }
                 for t in st.borrow_mut().drain(..) {
                     if let Some(t) = t.upgrade() {
@@ -220,40 +217,78 @@ fn build(app: &adw::Application) {
             m.check_face().await;
         }
     });
-    // Closing the window quits: lock first, so the clipboard is cleared and sessions nothing can resume end.
+    guard_exit(app, &window, &model);
     // Quit was chosen over a Secret Key kept only in memory; asked again once the window is shown again.
     let quit_anyway = Rc::new(std::cell::Cell::new(false));
     let q = quit_anyway.clone();
     window.connect_show(move |_| q.set(false));
+    // Ask before quitting would lose an account; true while it asks. A dialog in front takes the window's close
+    // (libadwaita closes the dialog instead), so a second Ctrl+Q dismisses it; a second SIGTERM leaves it up.
+    let asking = Rc::new(std::cell::Cell::new(false));
+    let ask_first: Rc<dyn Fn(&adw::ApplicationWindow) -> bool> = {
+        let (m, quit_anyway, asking) = (model.clone(), quit_anyway.clone(), asking.clone());
+        Rc::new(move |w| {
+            // A signup or sign-in still waiting for the server: its account (and Emergency Kit) must not be lost.
+            let adding = m.adding.get() > 0;
+            // A Secret Key this computer couldn't store is gone once Plaintext quits: its Emergency Kit is the only copy.
+            let unsaved: Vec<_> = m.known().into_iter().filter(|k| unsaved_kit(&m, &k.id)).collect();
+            if !adding && (unsaved.is_empty() || quit_anyway.get()) {
+                return false;
+            }
+            if asking.get() {
+                return true;
+            }
+            let d = if adding {
+                // A dialog, as the Add account dialog would cover a toast.
+                let a = adw::AlertDialog::new(Some("Still adding your account"), Some("Close Plaintext once that's done, so this computer keeps its Secret Key."));
+                a.add_response("ok", "OK");
+                a.present(Some(w));
+                a
+            } else {
+                // The signup still on its kit step, or an account past it or added before (Settings has the kit then).
+                let on_kit_step = m.kit_step.borrow().as_ref().is_some_and(|id| m.setup_account().as_ref() == Some(id) && unsaved.iter().any(|k| &k.id == id));
+                let where_ = if on_kit_step { "with Save as PDF or Print, on the Emergency Kit step or later in Settings → Accounts" } else { "from Settings → Accounts while the account is unlocked" };
+                let body = format!(
+                    "This computer couldn't store the Secret Key of {}, so it's gone once Plaintext quits and you'll need the Emergency Kit to sign in again. Save the kit first, {where_}.",
+                    unsaved.iter().map(|k| k.name()).collect::<Vec<_>>().join(", ")
+                );
+                let (q, w2) = (quit_anyway.clone(), w.clone());
+                ui::confirm(w, "Quit without saving the Emergency Kit?", &body, "Quit", move || {
+                    q.set(true);
+                    // Once the dialog is done with its response; a dialog SIGTERM asked over would take the close.
+                    let w2 = w2.clone();
+                    glib::idle_add_local_once(move || {
+                        close_dialogs(&w2);
+                        w2.close();
+                    });
+                })
+            };
+            asking.set(true);
+            let a = asking.clone();
+            d.connect_closed(move |_| a.set(false));
+            // Asked by SIGTERM, it may be behind other windows.
+            w.present();
+            true
+        })
+    };
+    // SIGTERM (a logout or shutdown that doesn't wait, `kill`) closes as Ctrl+Q does, over any dialog that's up.
+    let (w, ask) = (window.downgrade(), ask_first.clone());
+    glib_unix::unix_signal_add_local(libc::SIGTERM, move || {
+        let Some(w) = w.upgrade() else { return glib::ControlFlow::Continue };
+        // Hidden, it's quitting and waits for the server with nothing left to lose: no waiting for it then.
+        if !w.is_visible() {
+            std::process::exit(0);
+        }
+        if !ask(&w) {
+            close_dialogs(&w);
+            w.close();
+        }
+        glib::ControlFlow::Continue
+    });
+    // Closing the window quits: lock first, so the clipboard is cleared and sessions nothing can resume end.
     let (m, app) = (model.clone(), app.clone());
     window.connect_close_request(move |w| {
-        // A signup or sign-in still waiting for the server: its account (and Emergency Kit) must not be lost.
-        if m.adding.get() > 0 {
-            // A dialog, as the Add account dialog would cover a toast.
-            let a = adw::AlertDialog::new(Some("Still adding your account"), Some("Close Plaintext once that's done, so this computer keeps its Secret Key."));
-            a.add_response("ok", "OK");
-            a.present(Some(w));
-            return glib::Propagation::Stop;
-        }
-        // A Secret Key this computer couldn't store is gone once Plaintext quits: its Emergency Kit is the only copy.
-        let unsaved: Vec<String> = m
-            .known()
-            .iter()
-            .filter(|k| m.keys.unstored_secret_key(&k.id).is_some_and(|sk| !kit::saved(&sk)))
-            .map(|k| k.name())
-            .collect();
-        if !unsaved.is_empty() && !quit_anyway.get() {
-            let body = format!(
-                "This computer couldn't store the Secret Key of {}, so it's gone once Plaintext quits and you'll need the Emergency Kit to sign in again. Save the kit first: it's in Settings → Accounts while the account is unlocked.",
-                unsaved.join(", ")
-            );
-            let (q, w2) = (quit_anyway.clone(), w.clone());
-            ui::confirm(w, "Quit without saving the Emergency Kit?", &body, "Quit", move || {
-                q.set(true);
-                // Once the dialog is done with its response.
-                let w2 = w2.clone();
-                glib::idle_add_local_once(move || w2.close());
-            });
+        if ask_first(w) {
             return glib::Propagation::Stop;
         }
         // An unlock or a sign-out still waiting for the server: hidden, the window closes once it's done, so the session
@@ -306,6 +341,76 @@ fn build(app: &adw::Application) {
         glib::Propagation::Stop
     });
     window.present();
+}
+
+fn close_dialogs(w: &adw::ApplicationWindow) {
+    for _ in 0..16 {
+        let Some(d) = w.visible_dialog() else { break };
+        d.force_close();
+    }
+}
+
+/// This computer couldn't store the account's Secret Key and its Emergency Kit wasn't saved or printed: quitting loses
+/// the key.
+fn unsaved_kit(m: &Model, id: &str) -> bool {
+    m.keys.unstored_secret_key(id).is_some_and(|sk| !kit::saved(&sk))
+}
+
+/// Ending the session or the process skips `close_request`, so while quitting would lose an account (a signup or
+/// sign-in in flight, or a Secret Key kept only in memory with its kit unsaved) Plaintext asks the session manager to
+/// hold off a logout or shutdown (GNOME's, which names it and the reason) and holds a logind block inhibitor (`systemctl
+/// poweroff` refuses with the reason); SIGTERM asks as closing does (`build`). A compositor that just exits, SIGKILL or
+/// a forced shutdown still end it.
+fn guard_exit(app: &adw::Application, window: &adw::ApplicationWindow, model: &Rc<Model>) {
+    // The reason held, the session manager's cookie (0: none) and logind's lock.
+    let held: Rc<std::cell::Cell<Option<&'static str>>> = Rc::default();
+    let cookie = Rc::new(std::cell::Cell::new(0u32));
+    let fd: Rc<RefCell<Option<std::os::fd::OwnedFd>>> = Rc::default();
+    let check = {
+        let (m, app, w) = (Rc::downgrade(model), app.clone(), window.downgrade());
+        move || {
+            let (Some(m), Some(w)) = (m.upgrade(), w.upgrade()) else { return };
+            // Hidden, it's quitting: Quit was chosen, or nothing was at risk.
+            let want = if !w.is_visible() {
+                None
+            } else if m.adding.get() > 0 {
+                Some("Adding an account: its Secret Key isn't stored yet")
+            } else if m.known().iter().any(|k| unsaved_kit(&m, &k.id)) {
+                Some("Save the Emergency Kit first: the Secret Key is only in memory")
+            } else {
+                None
+            };
+            if want == held.get() {
+                return;
+            }
+            held.set(want);
+            // The new locks are taken before the old ones go, so nothing is unguarded in between.
+            let old = cookie.replace(want.map_or(0, |why| app.inhibit(Some(&w), gtk::ApplicationInhibitFlags::LOGOUT, Some(why))));
+            if old != 0 {
+                app.uninhibit(old);
+            }
+            let Some(why) = want else {
+                fd.borrow_mut().take();
+                return;
+            };
+            let (held, fd) = (held.clone(), fd.clone());
+            glib::spawn_future_local(async move {
+                let got = logind_inhibit("shutdown", why, "block").await;
+                // Only while still wanted for this reason: a lock that lands after the risk passed would block shutdowns.
+                if got.is_some() && held.get() == Some(why) {
+                    *fd.borrow_mut() = got;
+                }
+            });
+        }
+    };
+    let check = Rc::new(check);
+    let c = check.clone();
+    model.hooks.borrow_mut().at_risk = Some(Box::new(move || c()));
+    // ponytail: polled, not hooked into every place a Secret Key or kit changes; a second at most behind.
+    glib::timeout_add_seconds_local(1, move || {
+        check();
+        glib::ControlFlow::Continue
+    });
 }
 
 fn add_actions(app: &adw::Application, window: &adw::ApplicationWindow, model: &Rc<Model>, home: &Rc<RefCell<Option<home::Home>>>) {
@@ -409,10 +514,8 @@ fn watch_screen_lock(model: &Rc<Model>) {
             move || {
                 let (p, held) = (p.clone(), held.clone());
                 glib::spawn_future_local(async move {
-                    let args = ("sleep", "Plaintext", "Locking before the computer sleeps", "delay").to_variant();
-                    let Ok((v, Some(fds))) = p.call_with_unix_fd_list_future("Inhibit", Some(&args), gio::DBusCallFlags::NONE, 5000, None::<&gio::UnixFDList>).await else { return };
-                    if let Some(h) = v.get::<(glib::variant::Handle,)>() {
-                        *held.borrow_mut() = fds.get(h.0.0).ok();
+                    if let Some(fd) = inhibit_with(&p, "sleep", "Locking before the computer sleeps", "delay").await {
+                        *held.borrow_mut() = Some(fd);
                     }
                 });
             }
@@ -459,6 +562,18 @@ fn watch_screen_lock(model: &Rc<Model>) {
 }
 
 const LOGIN1: &str = "org.freedesktop.login1";
+
+/// A logind inhibitor lock, held until the fd is dropped. None when logind isn't there or polkit says no.
+async fn logind_inhibit(what: &str, why: &str, mode: &str) -> Option<std::os::fd::OwnedFd> {
+    let p = gio::DBusProxy::for_bus_future(gio::BusType::System, gio::DBusProxyFlags::NONE, None, LOGIN1, "/org/freedesktop/login1", "org.freedesktop.login1.Manager").await.ok()?;
+    inhibit_with(&p, what, why, mode).await
+}
+
+async fn inhibit_with(manager: &gio::DBusProxy, what: &str, why: &str, mode: &str) -> Option<std::os::fd::OwnedFd> {
+    let args = (what, "Plaintext", why, mode).to_variant();
+    let (v, fds) = manager.call_with_unix_fd_list_future("Inhibit", Some(&args), gio::DBusCallFlags::NONE, 5000, None::<&gio::UnixFDList>).await.ok()?;
+    fds?.get(v.get::<(glib::variant::Handle,)>()?.0.0).ok()
+}
 
 /// This session's object path (signals come from it, not from the `auto` alias).
 async fn login_session() -> Option<String> {

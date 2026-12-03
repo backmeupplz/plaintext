@@ -62,6 +62,8 @@ pub struct Hooks {
     pub banner: Option<Box<dyn Fn(Option<&str>)>>,
     /// A notice from an account's server to show once (`Model::show_notice`).
     pub notice: Option<Box<dyn Fn(&AccountInfo, &NoticeInfo)>>,
+    /// What quitting now would lose may have changed (`guard_exit` in main.rs).
+    pub at_risk: Option<Box<dyn Fn()>>,
 }
 
 pub struct Model {
@@ -82,6 +84,8 @@ pub struct Model {
     opening: Cell<u32>,
     /// Signups and sign-ins in flight: quitting waits for them, or a new account's Secret Key could be lost.
     pub adding: Cell<u32>,
+    /// The signup whose Emergency Kit step is on screen (sign-ins have none).
+    pub kit_step: RefCell<Option<String>>,
     /// Sign-outs waiting for the server: quitting waits for them (`busy`).
     signing_out: Cell<u32>,
     /// A lock came while a first-run signup was in flight: `add_account` finishes it, and no other add starts meanwhile.
@@ -143,6 +147,7 @@ impl Model {
             epoch: Cell::new(0),
             opening: Cell::new(0),
             adding: Cell::new(0),
+            kit_step: RefCell::default(),
             signing_out: Cell::new(0),
             lock_waiting: Cell::new(false),
             closing: Cell::new(false),
@@ -323,6 +328,10 @@ impl Model {
         self.pending.borrow().is_some()
     }
 
+    pub fn setup_account(&self) -> Option<String> {
+        self.pending.borrow().as_ref().map(|p| p.0.clone())
+    }
+
     /// Look at the reader again (it may have been plugged in, or a finger enrolled, since).
     pub async fn check_fingerprint(&self) -> fprint::Status {
         let s = fprint::status().await;
@@ -384,6 +393,10 @@ impl Model {
         }
         let e = self.epoch.get();
         self.adding.set(self.adding.get() + 1);
+        // Guarded from the start: a signup can finish before a timer looks.
+        if let Some(f) = &self.hooks.borrow().at_risk {
+            f();
+        }
         let r = self.call(work).await;
         self.adding.set(self.adding.get() - 1);
         if self.adding.get() == 0 {

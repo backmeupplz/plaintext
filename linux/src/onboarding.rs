@@ -542,6 +542,7 @@ fn kit_page(flow: &Rc<Flow>) -> adw::NavigationPage {
     let signup = flow.signup.borrow();
     let r = signup.as_ref().expect("signed up");
     let (sk, server, username) = (r.secret_key.clone(), r.account.server.clone(), r.account.username.clone());
+    *flow.model.kit_step.borrow_mut() = Some(r.account.id.clone());
     let content = vbox(14);
     let v = vbox(6);
     v.append(&label("Secret Key", &["heading"]));
@@ -625,6 +626,8 @@ fn kit_page(flow: &Rc<Flow>) -> adw::NavigationPage {
     let f = flow.clone();
     done.connect_clicked(move |_| {
         f.kit_note.borrow_mut().take();
+        // The fingerprint step can't go back to it.
+        f.model.kit_step.borrow_mut().take();
         f.push(&fingerprint_page(&f));
     });
     step(
