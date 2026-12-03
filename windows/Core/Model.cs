@@ -71,7 +71,7 @@ internal sealed partial class Model
 
     /// <summary>Something on screen may have changed.</summary>
     public event Action? Changed;
-    void Notify() => Changed?.Invoke();
+    public void Notify() => Changed?.Invoke();
 
     public IReadOnlyList<KnownAccount> Known { get; private set; }
     public AccountInfo[] Accounts { get; private set; } = [];
@@ -112,6 +112,8 @@ internal sealed partial class Model
     (string Id, UnlockData? Unlock)? pending;
     /// <summary>Bumped by every lock that does something; an unlock or signup that sees it change gives up.</summary>
     int epoch;
+    /// <summary>Changes with every lock: something unlocked in one epoch is locked in the next.</summary>
+    public int Epoch => epoch;
     int opening;
     DateTime lastTouch = DateTime.UtcNow;
     CancellationTokenSource? idle;
@@ -279,6 +281,9 @@ internal sealed partial class Model
     /// <summary>First run, unlocked, or the owner's check on the lock screen with no lock since.</summary>
     public bool MayAdd => Known.Count == 0 || Onboarding || !Locked || OwnerChecked;
 
+    /// <summary>Windows Hello's yes/no check that the PC's owner is there, showing <paramref name="message"/>.</summary>
+    public Task<bool> Verify(string message) => hello.Confirm(message);
+
     /// <summary>The lock screen's "Sign in with your Emergency Kit": Windows Hello confirms the PC's owner first.</summary>
     public async Task<bool> ConfirmOwner()
     {
@@ -331,6 +336,8 @@ internal sealed partial class Model
 
     /// <summary>A lock leaves Windows Hello's sessions open on the server, so the next unlock needs no password.</summary>
     bool SessionsStored => Store.Hello && HelloAvailable && Store.AnySession();
+    /// <summary>A lock leaves the open sessions running on the server (Windows Hello keeps them).</summary>
+    public bool KeepsSessions => SessionsStored;
 
     /// <summary>
     /// Seal <paramref name="u"/> for Windows Hello, asking Hello for its key unless it's at hand. False when the person

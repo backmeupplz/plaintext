@@ -43,6 +43,16 @@ asks Windows Hello. Closing the main window locks Plaintext and leaves it runnin
 Settings → Quick Access says otherwise; Quit is in the icon's menu. Windows doesn't let Auto-Type reach an app that runs as
 administrator.
 
+## The browser extension and the CLI
+
+Plaintext registers itself with Chrome, Edge and Firefox each time it starts, so the Plaintext extension can fill from
+the app's vaults instead of signing in on its own: in the extension's settings, choose **Use the Plaintext app**, check
+that the app shows the same code, and choose **Pair** there. The extension then unlocks with Windows Hello through the
+app and stays unlocked until Plaintext locks; no password or key is kept in the browser. The `plaintext` CLI pairs the
+same way with `plaintext pair`, and `plaintext unlock` then asks Windows Hello through the app. Settings → Browsers and
+the CLI lists what's paired, and **Remove** unpairs it. Plaintext has to be running (closed to the notification area
+counts).
+
 ## Sharing, the Inbox and agents
 
 The sidebar's **Vaults and sharing** lists each account's vaults. A vault you manage can be shared with a person, who

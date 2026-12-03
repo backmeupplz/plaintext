@@ -34,7 +34,7 @@ jobs:
           base=$(git merge-base origin/main HEAD) || base= # no common history: build
           [ "$GITHUB_REF" = refs/heads/main ] && base=$BEFORE
           if git cat-file -e "$base^{commit}" 2>/dev/null &&
-            [ -z "$(git diff --name-only "$base" HEAD -- windows ffi client core server Cargo.lock Cargo.toml \
+            [ -z "$(git diff --name-only "$base" HEAD -- windows ffi client core server host Cargo.lock Cargo.toml \
               .forgejo/workflows/windows.yml .github/workflows/windows-app.yml)" ]; then
             echo "Nothing the app is built from changed since $base: no build."
             echo build=false >> "$GITHUB_OUTPUT"
@@ -91,7 +91,7 @@ jobs:
         shell: pwsh
         run: |
           windows\build.ps1
-          foreach ($f in 'Plaintext.exe', 'plaintext_ffi.dll') {
+          foreach ($f in 'Plaintext.exe', 'plaintext_ffi.dll', 'plaintext-native-host.exe') {
             if (-not (Test-Path "windows\dist\Plaintext\$f")) { throw "$f is missing from windows\dist\Plaintext" }
           }
           Get-FileHash windows\dist\plaintext-windows-x64.zip

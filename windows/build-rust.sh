@@ -1,6 +1,7 @@
 #!/bin/sh
-# Builds plaintext_ffi.dll for Windows (x86_64-pc-windows-gnu, cross-compiled with zig as release.yml builds the CLI)
-# and its C# bindings into windows/Generated, which windows/build.ps1 then builds the app from on Windows.
+# Builds plaintext_ffi.dll and plaintext-native-host.exe (the browsers' native-messaging host) for Windows
+# (x86_64-pc-windows-gnu, cross-compiled with zig as release.yml builds the CLI) and the DLL's C# bindings into
+# windows/Generated, which windows/build.ps1 then builds the app from on Windows.
 #   windows/build-rust.sh          release DLL + bindings
 #   HOST=1 windows/build-rust.sh   this machine's library instead of the DLL, for windows/test.sh
 # Needs: rustup, zig, cargo-zigbuild (`cargo install --locked cargo-zigbuild`). The bindings generator,
@@ -30,6 +31,6 @@ if [ "${HOST:-}" = 1 ]; then
   exit
 fi
 rustup target add x86_64-pc-windows-gnu >/dev/null
-cargo zigbuild --locked -q --release -p plaintext-ffi --lib --target x86_64-pc-windows-gnu
-cp "$target_dir/x86_64-pc-windows-gnu/release/plaintext_ffi.dll" "$out/"
-echo "Built $out/plaintext_ffi.dll and $out/plaintext_ffi.cs"
+cargo zigbuild --locked -q --release -p plaintext-ffi --lib -p plaintext-host --bin plaintext-native-host --target x86_64-pc-windows-gnu
+cp "$target_dir/x86_64-pc-windows-gnu/release/plaintext_ffi.dll" "$target_dir/x86_64-pc-windows-gnu/release/plaintext-native-host.exe" "$out/"
+echo "Built $out/plaintext_ffi.dll, $out/plaintext-native-host.exe and $out/plaintext_ffi.cs"

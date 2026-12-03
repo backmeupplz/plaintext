@@ -23,6 +23,8 @@ const openSettings = () => chrome.runtime.openOptionsPage().then(() => close())
 let native = false
 /** Safari: the unlock button's label, as the app's setting names it. */
 let nativeUnlock = 'Unlock'
+/** Chrome and Firefox paired with the Plaintext app (background.js): native, but Settings can unpair. */
+let app = false
 const header = (...right) =>
   el('header', { class: 'bar' }, el('h1', { class: 'wordmark' }, 'plain', el('span', {}, 'text')), el('div', { class: 'bar-actions' }, ...right))
 
@@ -31,9 +33,11 @@ async function start() {
   try {
     st = await ask('status')
   } catch (e) {
-    return main.replaceChildren(el('p', { class: 'error pad' }, explain(e)))
+    // Settings stays at hand: it's where a browser paired with an app that's gone stops using it.
+    return main.replaceChildren(header(iconButton('settings', 'Settings', openSettings)), el('p', { class: 'error pad' }, explain(e)))
   }
   native = Boolean(st.native)
+  app = Boolean(st.app)
   nativeUnlock = st.unlock || 'Unlock'
   if (!st.accounts.length) return welcome()
   // A sign-in left waiting for its security key (the popup closed meanwhile).
@@ -72,7 +76,7 @@ function welcome() {
   if (native) {
     return main.replaceChildren(
       header(),
-      el('section', { class: 'center' }, el('p', {}, 'Sign in to the Plaintext app on this Mac first. Safari fills from the same vaults.')),
+      el('section', { class: 'center' }, el('p', {}, app ? 'Sign in to the Plaintext app on this computer first. The browser fills from the same vaults.' : 'Sign in to the Plaintext app on this Mac first. Safari fills from the same vaults.')),
     )
   }
   main.replaceChildren(
@@ -126,7 +130,7 @@ function nativeLocked(accounts) {
     }
   }
   main.replaceChildren(
-    header(),
+    header(app ? iconButton('settings', 'Settings', openSettings) : null),
     el('div', { class: 'center' }, el('p', {}, `Unlock ${names(accounts)} to fill from your vaults.`), ...accounts.map(whyLocked).filter(Boolean).map((t) => el('p', { class: 'muted small-text' }, t)), err, go),
   )
   go.focus()
@@ -199,7 +203,7 @@ async function home(problems = []) {
           busy(b, false)
         }
       }),
-      native ? null : iconButton('settings', 'Settings', openSettings),
+      native && !app ? null : iconButton('settings', 'Settings', openSettings),
       iconButton('lock', 'Lock', async (e) => {
         const b = e.currentTarget
         busy(b, true)

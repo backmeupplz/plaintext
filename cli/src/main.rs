@@ -1,5 +1,6 @@
 //! `plaintext`: the command line for people and agents, and an MCP server.
 
+mod app;
 mod mcp;
 mod seckey;
 mod state;
@@ -121,6 +122,12 @@ enum Cmd {
     Unlock,
     /// Forget the unlocked session (the Secret Key stays in the keychain)
     Lock,
+    /// Pair with the Plaintext app on this computer, so `plaintext unlock` asks it (Windows Hello) instead of the password
+    Pair {
+        /// Forget the pairing here instead (remove it from the app in its Settings)
+        #[arg(long)]
+        remove: bool,
+    },
     /// Security keys (FIDO2, such as a YubiKey) that unlock this computer instead of the password
     #[command(subcommand)]
     Key(KeyCmd),
@@ -671,6 +678,16 @@ fn run(cli: Cli) -> Res<()> {
         Cmd::Unlock => {
             let s = state::open()?;
             say!("Unlocked as {} in this terminal until you run `plaintext lock` (or 12 hours pass).", s.username());
+            if app::could_pair() {
+                say!("Tip: run `plaintext pair` to unlock through the Plaintext app on this computer next time.");
+            }
+        }
+        Cmd::Pair { remove: false } => {
+            app::pair()?;
+            say!("Paired. `plaintext unlock` now asks the Plaintext app.");
+        }
+        Cmd::Pair { remove: true } => {
+            say!("{}", if app::unpair()? { "Unpaired. If the app wasn't running, also remove the CLI in its Settings, under Browsers and the CLI." } else { "This CLI isn't paired with the app." });
         }
         Cmd::Key(k) => key_cmd(k)?,
         Cmd::SigninKey(k) => signin_key_cmd(k)?,

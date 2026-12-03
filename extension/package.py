@@ -27,7 +27,7 @@ SAFARI = ["safari.js", "content.js", "popup.html", "popup.js", "popup.css", "lib
 
 def safari(m):
     m = json.loads(json.dumps(m))
-    for k in ("minimum_chrome_version", "version_name", "options_ui"):
+    for k in ("minimum_chrome_version", "version_name", "options_ui", "optional_permissions"):
         m.pop(k, None)
     m["background"] = {"scripts": ["safari.js"], "type": "module", "persistent": False}
     # activeTab: Safari grants hosts per site, so opening the popup grants this tab.

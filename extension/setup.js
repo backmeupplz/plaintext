@@ -6,6 +6,8 @@ const $ = (id) => document.getElementById(id)
 const FIREFOX = chrome.runtime.getURL('').startsWith('moz-extension:')
 
 async function refresh() {
+  // Paired with the app, which keeps the accounts: nothing of this browser's own to show.
+  if (await appSection().catch(() => false)) return
   let st
   try {
     st = await ask('status')
@@ -47,6 +49,67 @@ async function remove(a, btn, err) {
     await refresh()
   } catch (x) {
     err.textContent = explain(x)
+  } finally {
+    busy(btn, false)
+  }
+}
+
+// ---------- The Plaintext app on this computer (DESIGN "Unlocking through the desktop app") ----------
+
+/** This browser's own accounts: hidden while the app's vaults fill instead. */
+const ownSections = () => ['add-h', 'acc-h', 'sec-h'].map((id) => $(id).parentElement)
+
+/** Draws the app's section; true when paired. */
+async function appSection() {
+  const { paired } = await ask('appState')
+  // Only the Windows app answers so far (DESIGN "Unlocking through the desktop app").
+  $('app').hidden = !paired && (await chrome.runtime.getPlatformInfo()).os !== 'win'
+  for (const s of ownSections()) s.hidden = paired
+  $('app-text').textContent = paired
+    ? 'Plaintext fills from the vaults of the Plaintext app on this computer, which asks you before this browser unlocks. No password or key is kept in the browser.'
+    : 'With the Plaintext app on this computer, Plaintext can fill from its vaults instead of signing in here. The app asks you before this browser unlocks, with Windows Hello where it can, and no password or key is kept in the browser.'
+  $('app-btn').textContent = paired ? 'Stop using the app' : 'Use the Plaintext app'
+  $('app-btn').onclick = paired ? unpairApp : pairApp
+  return paired
+}
+
+async function pairApp() {
+  const [btn, msg, code] = [$('app-btn'), $('app-msg'), $('app-code')]
+  msg.className = ''
+  msg.textContent = ''
+  // Right in the click: browsers grant a permission only to one.
+  if (!(await chrome.permissions.request({ permissions: ['nativeMessaging'] }).catch(() => false))) {
+    msg.className = 'error'
+    msg.textContent = 'Plaintext needs your permission to talk to the app.'
+    return
+  }
+  busy(btn, true)
+  try {
+    code.textContent = await ask('pairCode')
+    code.hidden = false
+    msg.textContent = 'The Plaintext app asks whether to pair with this browser. Choose Pair there only if it shows this code.'
+    await ask('pairApp')
+    code.hidden = true
+    msg.textContent = 'Paired. Unlock from the toolbar button.'
+    await refresh()
+  } catch (x) {
+    code.hidden = true
+    msg.className = 'error'
+    msg.textContent = explain(x)
+  } finally {
+    busy(btn, false)
+  }
+}
+
+async function unpairApp() {
+  if (!confirm('Stop using the Plaintext app? This browser then fills only from accounts you sign in to here.')) return
+  const btn = $('app-btn')
+  busy(btn, true)
+  try {
+    await ask('unpairApp')
+    await chrome.permissions.remove({ permissions: ['nativeMessaging'] }).catch(() => {})
+    $('app-msg').textContent = ''
+    await refresh()
   } finally {
     busy(btn, false)
   }

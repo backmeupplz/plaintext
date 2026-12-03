@@ -1,0 +1,231 @@
+using System.IO.Pipes;
+using System.Security.Principal;
+using System.Text;
+using System.Text.Json.Nodes;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.Win32;
+using static Plaintext.Ui;
+
+namespace Plaintext;
+
+/// <summary>
+/// Where the browser extension (through plaintext-native-host.exe, which the browser starts) and the CLI reach the app:
+/// a named pipe only this Windows user may open, named after the user's SID, as host/src/lib.rs looks for it. Each
+/// connection carries questions and answers in native messaging's framing (a little-endian u32 length, then JSON),
+/// which <see cref="Clients"/> answers on the UI thread. At every start the app also registers the host with Chrome,
+/// Edge and Firefox for this user.
+/// </summary>
+sealed class ClientPipe : IClientPrompts
+{
+    const string HostName = "com.borodutch.plaintext";
+    /// <summary>The extension's ids: Chrome's comes from the `key` extension/package.py pins, Firefox's is its gecko id.</summary>
+    const string ChromeOrigin = "chrome-extension://oiedliedmgidafknmdphlncdppjdiapb/";
+    const string FirefoxId = "plaintext@getplaintext.org";
+    /// <summary>Questions are small; anything bigger is refused unread.</summary>
+    const int MaxAsk = 64 * 1024;
+
+    readonly MainWindow window;
+    public readonly Clients Clients;
+
+    ClientPipe(MainWindow window)
+    {
+        this.window = window;
+        Clients = new Clients(window.Model, this);
+    }
+
+    public static ClientPipe Start(MainWindow window)
+    {
+        var pipe = new ClientPipe(window);
+        try { Register(); }
+        catch (Exception) { /* a locked file or a policy-locked key: the extension then just doesn't find the host */ }
+        _ = Task.Run(pipe.Listen);
+        return pipe;
+    }
+
+    async Task Listen()
+    {
+        var name = $"{HostName}-{WindowsIdentity.GetCurrent().User!.Value}";
+        // The first instance must be the pipe's first: one that someone else (another Windows user) made first would
+        // let them in. A listening instance is always open from then on, so the name stays the app's.
+        var first = PipeOptions.FirstPipeInstance;
+        NamedPipeServerStream? failed = null; // kept until its replacement holds the name
+        while (true)
+        {
+            NamedPipeServerStream server;
+            try { server = new NamedPipeServerStream(name, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly | first); }
+            catch (Exception)
+            {
+                // Taken, or a passing failure: the clients don't talk to another user's pipe anyway, so start over as
+                // the first instance once the app's own connections have closed.
+                failed?.Dispose();
+                failed = null;
+                first = PipeOptions.FirstPipeInstance;
+                await Task.Delay(TimeSpan.FromSeconds(5));
+                continue;
+            }
+            failed?.Dispose();
+            failed = null;
+            first = PipeOptions.None;
+            try { await server.WaitForConnectionAsync(); }
+            catch (Exception) { failed = server; continue; } // a client that left before it was taken
+            _ = Talk(server);
+        }
+    }
+
+    async Task Talk(NamedPipeServerStream pipe)
+    {
+        using var _ = pipe;
+        try
+        {
+            while (true)
+            {
+                // A connection that says nothing for a while is dropped, so idle ones don't pile up.
+                using var idle = new CancellationTokenSource(TimeSpan.FromMinutes(5));
+                var len = new byte[4];
+                await pipe.ReadExactlyAsync(len, idle.Token);
+                var n = BitConverter.ToInt32(len);
+                if (n < 0 || n > MaxAsk) return;
+                var body = new byte[n];
+                await pipe.ReadExactlyAsync(body, idle.Token);
+                JsonNode? msg;
+                try { msg = JsonNode.Parse(body); }
+                catch (Exception) { msg = null; }
+                var reply = Encoding.UTF8.GetBytes((await OnUi(msg)).ToJsonString());
+                if (reply.Length > Clients.MaxReply - 4)
+                    reply = Encoding.UTF8.GetBytes(Clients.Error("refused", "That's too big to send to the browser. Open it in the Plaintext app.").ToJsonString());
+                await pipe.WriteAsync((byte[])[.. BitConverter.GetBytes(reply.Length), .. reply]);
+                await pipe.FlushAsync();
+            }
+        }
+        catch (Exception) { /* the client went away */ }
+    }
+
+    Task<JsonObject> OnUi(JsonNode? msg)
+    {
+        // The pipe's work after the answer doesn't run on the UI thread.
+        var done = new TaskCompletionSource<JsonObject>(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (!window.DispatcherQueue.TryEnqueue(async () =>
+        {
+            try { done.SetResult(await Clients.Answer(msg)); }
+            catch (Exception e) { done.SetResult(Clients.Error("refused", e.Message)); }
+        }))
+            done.SetResult(Clients.Error("no_app", "Plaintext is closing. Open it again, then try again."));
+        return done.Task;
+    }
+
+    // ----- The prompts (UI thread) -----
+
+    XamlRoot? Root => window.Content?.XamlRoot;
+
+    /// <summary>The window was in the notification area when a request brought it up: it goes back there once answered.</summary>
+    bool fromTray;
+
+    void Up()
+    {
+        if (!window.AppWindow.IsVisible) fromTray = true;
+        window.Raise();
+    }
+
+    /// <summary>Hidden again rather than left for the person to close, which would lock Plaintext and the browser with it.</summary>
+    void Down()
+    {
+        if (!fromTray) return;
+        fromTray = false;
+        window.AppWindow.Hide();
+    }
+
+    public void ShowUnlock() => Up();
+
+    public void KeepShown() => fromTray = false;
+
+    public async Task<bool> Pair(string name, string code)
+    {
+        Up();
+        try { return await Answered(PairDialog(name, code)); }
+        finally { Down(); }
+    }
+
+    ContentDialog PairDialog(string name, string code)
+    {
+        var d = new ContentDialog
+        {
+            XamlRoot = Root,
+            Title = $"Pair {name} with Plaintext?",
+            Content = Col(12,
+                T($"{name} shows a pairing code. Pair only if it's this one:"),
+                T(code, 28, semibold: true, mono: true),
+                Muted($"Once paired, {name} can ask to use your vaults, and Plaintext asks you each time it unlocks. Remove it any time in Settings.")),
+            PrimaryButtonText = "Pair",
+            CloseButtonText = "Don't pair",
+            DefaultButton = ContentDialogButton.Close,
+        };
+        return d;
+    }
+
+    /// <summary>The dialog's answer; one left open goes away after <see cref="Clients.Wait"/>, as a no, so other requests don't wait forever.</summary>
+    static async Task<bool> Answered(ContentDialog d)
+    {
+        // Another dialog is open: one can't open over it.
+        Task<ContentDialogResult> shown;
+        try { shown = d.ShowAsync().AsTask(); }
+        catch (Exception) { return false; }
+        if (await Task.WhenAny(shown, Task.Delay(Clients.Wait)) != shown) d.Hide();
+        try { return await shown == ContentDialogResult.Primary; }
+        catch (Exception) { return false; }
+    }
+
+    public async Task<bool> Allow(string message)
+    {
+        Up();
+        try
+        {
+            if (window.Model.HelloAvailable) return await window.Model.Verify(message);
+            // No Windows Hello on this PC: the app asks itself, in its own window.
+            if (Root == null) return false;
+            return await Answered(new ContentDialog
+            {
+                XamlRoot = Root,
+                Title = message,
+                PrimaryButtonText = "Allow",
+                CloseButtonText = "Don't allow",
+                DefaultButton = ContentDialogButton.Close,
+            });
+        }
+        finally { Down(); }
+    }
+
+    // ----- Registration -----
+
+    /// <summary>
+    /// The host and its two manifests in %LOCALAPPDATA%\Plaintext\native, where every browser may run it (an MSIX's own
+    /// folder may not be), and the browsers' registry keys for this user pointing at them. Written only when they'd change.
+    /// </summary>
+    static void Register()
+    {
+        var dir = Directory.CreateDirectory(Path.Combine(MainWindow.DataDir, "native")).FullName;
+        var src = Path.Combine(AppContext.BaseDirectory, "plaintext-native-host.exe");
+        var host = Path.Combine(dir, "plaintext-native-host.exe");
+        if (!File.Exists(src)) return;
+        // A browser still running the old copy holds it open: the next start tries again.
+        if (!File.Exists(host) || !File.ReadAllBytes(host).AsSpan().SequenceEqual(File.ReadAllBytes(src))) File.Copy(src, host, overwrite: true);
+        static JsonObject Manifest(string host, string key, JsonNode ids) => new()
+        {
+            ["name"] = HostName, ["description"] = "Plaintext for Windows", ["path"] = host, ["type"] = "stdio", [key] = new JsonArray(ids),
+        };
+        var chrome = Path.Combine(dir, $"{HostName}.chrome.json");
+        var firefox = Path.Combine(dir, $"{HostName}.firefox.json");
+        Write(chrome, Manifest(host, "allowed_origins", ChromeOrigin).ToJsonString());
+        Write(firefox, Manifest(host, "allowed_extensions", FirefoxId).ToJsonString());
+        foreach (var (key, file) in new[] { (@"Software\Google\Chrome", chrome), (@"Software\Microsoft\Edge", chrome), (@"Software\Mozilla", firefox) })
+        {
+            using var k = Registry.CurrentUser.CreateSubKey($@"{key}\NativeMessagingHosts\{HostName}");
+            if (k.GetValue(null) as string != file) k.SetValue(null, file);
+        }
+    }
+
+    static void Write(string path, string text)
+    {
+        if (!File.Exists(path) || File.ReadAllText(path) != text) File.WriteAllText(path, text);
+    }
+}

@@ -9,16 +9,23 @@
 //            keys that unlock it here, each sealing a session of its own (DESIGN "Security keys"))
 //            local:<key>  this device's vault and keyring copies, sealed with the Account Key
 //            settings {lockMinutes}
+//            app {id, secret}  the pairing with the Plaintext app on this computer: while it's set, every page
+//            question goes to the app instead (lib/app.js, DESIGN "Unlocking through the desktop app")
 //   session  session:<key>  token + Account Key while unlocked (memory only, gone when the browser closes)
 //            lockAt, lastSync, pending:<tabId> (a submitted login waiting for the user to save it)
 //            signin:<key> a sign-in waiting for the account's security key (holds the Account Unlock Key)
+//            pairing {id, secret} a pairing with the app whose code is showing in Settings
 import init, { Account, PendingSignIn, generate, insecureUrl, openForKey, sealForKey, strength, totp } from './pkg/plaintext_wasm.js'
+import { appMode, pairingCode } from './lib/app.js'
 import { send } from './lib/net.js'
 import { fail, fillLogin, fillTab, hostOf, tabPage } from './lib/tabs.js'
 
 const ready = init({ module_or_path: chrome.runtime.getURL('pkg/plaintext_wasm_bg.wasm') })
 const FIREFOX = chrome.runtime.getURL('').startsWith('moz-extension:')
 const DEVICE = `${FIREFOX ? 'Firefox' : 'Chrome'} extension`
+/** What the Plaintext app calls this browser in its prompts. */
+const BROWSER = FIREFOX ? 'Firefox' : navigator.userAgentData?.brands?.some((b) => b.brand === 'Microsoft Edge') ? 'Edge' : 'Chrome'
+const HOST = 'com.borodutch.plaintext'
 const CLEAR_AFTER_S = 90
 const PENDING_FOR_MS = 3 * 60_000
 /** The server forgets a sign-in waiting for its security key after 5 minutes. */
@@ -846,6 +853,8 @@ async function fromContent(msg, sender) {
   const tabId = sender.tab?.id
   // Top frames only, and the page is whatever the browser says, not the message.
   if (tabId == null || sender.frameId !== 0 || !/^https?:/.test(sender.url ?? '')) return null
+  // Paired with the app, which saves logins itself.
+  if (msg.action === 'submitted' && (await local('app'))) return null
   await lockIfIdle()
   const page = sender.url
   switch (msg.action) {
@@ -885,10 +894,84 @@ async function fromContent(msg, sender) {
   return null
 }
 
+// ---------- The Plaintext app on this computer ----------
+// Paired, every page question goes to the app through its native-messaging host
+// (the app answers them as Safari's handler does), so no token, key or vault copy
+// is kept here. Not one at a time: the app answers in turn, and an unlock that
+// waits for Windows Hello mustn't hold up the popup.
+
+async function toApp(action, args = {}) {
+  const client = await local('app')
+  if (!client) throw fail('unpaired', 'Plaintext is no longer paired with the app.')
+  let r
+  try {
+    r = await chrome.runtime.sendNativeMessage(HOST, { ...args, action, client })
+  } catch {
+    // No host registered (the app isn't installed for this user), or the permission is gone.
+    throw fail('no_app', "Plaintext can't reach the Plaintext app on this computer. Open the app, or stop using it in Plaintext's settings.")
+  }
+  if (r?.error?.name === 'unpaired') {
+    // Removed in the app's Settings: back to this browser's own accounts (unless it paired again meanwhile).
+    if ((await local('app'))?.id === client.id) await chrome.storage.local.remove('app')
+    throw fail('unpaired', "The Plaintext app no longer knows this browser. Pair them again in Plaintext's settings.")
+  }
+  if (r?.error) throw fail(r.error.name, r.error.message)
+  return r?.ok
+}
+
+const viaApp = appMode(toApp, async () => {
+  // The app keeps the time; the browser copied, so it clears.
+  const { seconds } = await toApp('copied')
+  if (seconds > 0) chrome.alarms.create('clear-clipboard', { delayInMinutes: seconds / 60 })
+  return seconds
+})
+
+/** Settings' "Use the Plaintext app": the code to compare with the app's, then the pairing itself. */
+async function pairing(msg) {
+  switch (msg.action) {
+    case 'appState':
+      return { paired: Boolean(await local('app')) }
+    case 'pairCode': {
+      const hex = (n) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => b.toString(16).padStart(2, '0')).join('')
+      const p = { id: hex(16), secret: hex(32) }
+      await chrome.storage.session.set({ pairing: p })
+      return pairingCode(p.secret)
+    }
+    case 'pairApp': {
+      const client = await session('pairing')
+      if (!client) throw fail('refused', 'Start pairing again.')
+      let r
+      try {
+        r = await chrome.runtime.sendNativeMessage(HOST, { action: 'pair', name: BROWSER, kind: 'browser', client })
+      } catch {
+        throw fail('no_app', "Plaintext couldn't find the Plaintext app on this computer. Install it and open it once, then try again.")
+      }
+      if (r?.error) throw fail(r.error.name, r.error.message)
+      await chrome.storage.session.remove('pairing')
+      // This browser's own accounts lock: from now on the app's vaults fill.
+      await serial(lock)
+      await chrome.storage.local.set({ app: client })
+      return true
+    }
+    case 'unpairApp':
+      await toApp('unpair').catch(() => {})
+      await chrome.storage.local.remove('app')
+      return true
+  }
+}
+
+const PAIRING = new Set(['appState', 'pairCode', 'pairApp', 'unpairApp'])
+
+async function answer(msg, sender) {
+  const mine = (sender.url ?? '').startsWith(chrome.runtime.getURL(''))
+  if (mine && PAIRING.has(msg?.action)) return pairing(msg)
+  if (mine && (await local('app'))) return msg?.action === 'status' ? { ...(await viaApp.fromPage(msg)), app: true } : viaApp.fromPage(msg)
+  return serial(() => (mine ? fromPage(msg) : fromContent(msg, sender)))
+}
+
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (sender.id !== chrome.runtime.id || msg?.action === 'wipe-clipboard') return false
-  const mine = (sender.url ?? '').startsWith(chrome.runtime.getURL(''))
-  serial(() => (mine ? fromPage(msg) : fromContent(msg, sender))).then(
+  answer(msg, sender).then(
     (ok) => reply({ ok }),
     (e) => reply({ error: { name: e?.name ?? 'error', message: e?.message ?? String(e) } }),
   )
@@ -897,8 +980,9 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
 
 // ---------- Keyboard shortcut ----------
 
-chrome.commands.onCommand.addListener((command, tab) => {
+chrome.commands.onCommand.addListener(async (command, tab) => {
   if (command !== 'fill' || !tab?.id) return
+  if (await local('app')) return viaApp.fillBest(tab.id).catch(() => chrome.action.openPopup().catch(() => {}))
   serial(async () => {
     await lockIfIdle()
     const { rows } = await list(tab.id, '')

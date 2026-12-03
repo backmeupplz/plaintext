@@ -1,0 +1,349 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using uniffi.plaintext_ffi;
+
+namespace Plaintext;
+
+/// <summary>What the app asks the person when a paired program wants something (the window's side).</summary>
+internal interface IClientPrompts
+{
+    /// <summary>"Pair <paramref name="name"/>?", showing <paramref name="code"/>; true when the person chose Pair.</summary>
+    Task<bool> Pair(string name, string code);
+    /// <summary>Windows Hello (or, without it, the app's own dialog) showing <paramref name="message"/>; true when allowed.</summary>
+    Task<bool> Allow(string message);
+    /// <summary>Bring up the window, locked, so the person can unlock Plaintext.</summary>
+    void ShowUnlock();
+    /// <summary>The request the window came up for ended without a prompt: it stays up, as the person may use it now.</summary>
+    void KeepShown();
+}
+
+/// <summary>
+/// A program paired with the app: the browser extension in one browser profile (<see cref="Cli"/> false), which may
+/// only ask questions, or the CLI, which may only ask for a session.
+/// </summary>
+internal sealed record Paired(string Id, string Name, string Hash, long Added, bool Cli = false);
+
+/// <summary>
+/// The other programs on this PC that use the app's vaults (DESIGN "Unlocking through the desktop app"): the browser
+/// extension through its native-messaging host, and the CLI. Each pairs once, both sides showing the same code, and
+/// every message then carries its pairing secret; an unpaired program gets nothing but a pairing prompt. A paired
+/// one unlocks after Windows Hello (or the app's own prompt) names it, and stays unlocked until the app locks. The
+/// extension only asks questions (the shapes of Safari's handler: status, list, fill, item, totp), so no key or token
+/// reaches the browser; the CLI asks for the app's session of one account, with a prompt every time.
+/// </summary>
+internal sealed class Clients(Model model, IClientPrompts prompts)
+{
+    /// <summary>Browsers take at most 1 MB from a host in one message.</summary>
+    public const int MaxReply = 1024 * 1024;
+    /// <summary>How long a question waits for the person to unlock the app or answer a prompt.</summary>
+    public static TimeSpan Wait = TimeSpan.FromMinutes(2);
+    const string Key = "pairedClients";
+
+    /// <summary>Pairing id → the lock epoch it was unlocked in: any lock since locks it again.</summary>
+    readonly Dictionary<string, int> unlocked = [];
+    /// <summary>One prompt at a time: Windows Hello shows one, and a second dialog can't open over the first.</summary>
+    readonly SemaphoreSlim asking = new(1, 1);
+
+    public IReadOnlyList<Paired> Paired
+    {
+        get
+        {
+            try { return model.Store.Raw(Key) is string s ? JsonSerializer.Deserialize<Paired[]>(s) ?? [] : []; }
+            catch (JsonException) { return []; }
+        }
+    }
+
+    void Save(IEnumerable<Paired> list)
+    {
+        model.Store.SetRaw(Key, JsonSerializer.Serialize(list.ToArray()));
+        model.Notify();
+    }
+
+    /// <summary>Settings' Remove: the program gets nothing from now on, and pairs again to come back.</summary>
+    public void Remove(string id)
+    {
+        unlocked.Remove(id);
+        Save(Paired.Where(p => p.Id != id));
+    }
+
+    /// <summary>The 8 digits both sides show while pairing: the first 32 bits of the secret's SHA-256, as cli/src/app.rs makes them.</summary>
+    public static string Code(string secret)
+    {
+        var h = SHA256.HashData(Encoding.UTF8.GetBytes(secret));
+        var n = ((uint)h[0] << 24 | (uint)h[1] << 16 | (uint)h[2] << 8 | h[3]) % 100_000_000;
+        return $"{n / 10_000:D4} {n % 10_000:D4}";
+    }
+
+    static string Hash(string secret) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(secret)));
+
+    static bool Hex(string? s, int bytes) => s?.Length == bytes * 2 && s.All(Uri.IsHexDigit);
+
+    Paired? Find(string? id, string? secret)
+    {
+        if (!Hex(id, 16) || !Hex(secret, 32)) return null;
+        var p = Paired.FirstOrDefault(p => p.Id == id);
+        var hash = Encoding.ASCII.GetBytes(Hash(secret!));
+        return p != null && CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(p.Hash), hash) ? p : null;
+    }
+
+    bool Open(Paired p) => !model.Locked && unlocked.TryGetValue(p.Id, out var e) && e == model.Epoch;
+
+    /// <summary>The answer to one message, as the channel sends it back: <c>{"ok": …}</c> or <c>{"error": {name, message}}</c>.</summary>
+    public async Task<JsonObject> Answer(JsonNode? msg)
+    {
+        try { return new JsonObject { ["ok"] = await Ask(msg) }; }
+        catch (Refusal r) { return Error(r.Name, r.Message); }
+        catch (PlaintextException e) { return Error(Name(e), Text.Error(e)); }
+    }
+
+    public static JsonObject Error(string name, string message) => new() { ["error"] = new JsonObject { ["name"] = name, ["message"] = message } };
+
+    static string Name(PlaintextException e) => e switch
+    {
+        PlaintextException.Locked => "locked",
+        PlaintextException.Network => "network",
+        PlaintextException.SignedOut => "signed_out",
+        PlaintextException.NotFound => "not_found",
+        _ => "refused",
+    };
+
+    sealed class Refusal(string name, string message) : Exception(message)
+    {
+        public string Name { get; } = name;
+    }
+
+    static string Str(JsonNode? msg, string key) => msg?[key] is JsonValue v && v.TryGetValue<string>(out var s) ? s : "";
+
+    async Task<JsonNode?> Ask(JsonNode? msg)
+    {
+        var action = Str(msg, "action");
+        var (id, secret) = (Str(msg?["client"], "id"), Str(msg?["client"], "secret"));
+        if (action == "pair") return await Pair(Str(msg, "name"), id, secret, Str(msg, "kind") == "cli");
+        // Nothing, not even which accounts are here, for a program that isn't paired.
+        var p = Find(id, secret) ?? throw new Refusal("unpaired", "This isn't paired with the Plaintext app. Pair it again.");
+        switch (action)
+        {
+            case "status": return Status(p);
+            // A browser's secret sits in its profile: it never gets a session, and the CLI never reads items.
+            case "unlock" when !p.Cli: return await Unlock(p);
+            case "lock": unlocked.Remove(p.Id); return true; // this program only: the app stays as it is
+            case "unpair": Remove(p.Id); return true;
+            case "session" when p.Cli: return await Session(p, Str(msg, "server"), Str(msg, "username"));
+            case "generate":
+                {
+                    var r = msg?["recipe"];
+                    bool Flag(string k) => r?[k] is JsonValue v && v.TryGetValue<bool>(out var b) ? b : true;
+                    var length = (uint)Math.Clamp(r?["length"] is JsonValue l && l.TryGetValue<int>(out var n) ? n : 20, 8, 64);
+                    var pw = Ffi.GeneratePassword(new Recipe.Random(length, Flag("digits"), Flag("symbols")));
+                    return new JsonObject { ["password"] = pw, ["bits"] = Ffi.PasswordStrength(pw).Bits };
+                }
+            case "totp": return Ffi.TotpCode(Str(msg, "spec")) is { } t ? new JsonArray(t.Code, t.Remaining) : null;
+            // The browser copies and clears what it copied after this time: another app's clipboard isn't the app's to clear.
+            case "copied": return new JsonObject { ["count"] = 0, ["seconds"] = model.Store.ClipboardSeconds };
+            case "clearClipboard": return false;
+        }
+        // Everything below reads the vaults. None of it counts as activity: a program could otherwise keep the app
+        // from locking itself.
+        if (p.Cli) throw new Refusal("refused", "Do this in the Plaintext app.");
+        if (!Open(p)) throw new Refusal("locked", "Unlock Plaintext first.");
+        var (account, vault, item) = (Str(msg, "key"), Str(msg, "vault"), Str(msg, "id"));
+        switch (action)
+        {
+            case "list": return await List(msg?["page"] is JsonValue pv && pv.TryGetValue<string>(out var at) ? at : null, Str(msg, "query"));
+            case "item":
+                {
+                    var d = await model.Call(c => c.Item(account, vault, item));
+                    return new JsonObject
+                    {
+                        ["title"] = d.Title, ["kind"] = d.Kind, ["username"] = d.Username, ["password"] = d.Password, ["totp"] = d.Totp,
+                        ["urls"] = new JsonArray([.. d.Urls.Select(u => (JsonNode?)u)]), ["notes"] = d.Notes,
+                        ["sections"] = new JsonArray([.. d.Sections.Select(s => (JsonNode?)new JsonObject
+                        {
+                            ["title"] = s.Title,
+                            ["fields"] = new JsonArray([.. s.Fields.Select(f => (JsonNode?)new JsonObject { ["label"] = f.Label, ["value"] = f.Value, ["type"] = f.Kind })]),
+                        })]),
+                    };
+                }
+            case "fill":
+                {
+                    var page = Str(msg, "page");
+                    var f = await model.Call(c => c.FillLogin(account, vault, item, page));
+                    return new JsonObject { ["username"] = f.Username, ["password"] = f.Password };
+                }
+        }
+        throw new Refusal("refused", "Do this in the Plaintext app.");
+    }
+
+    async Task<JsonNode?> Pair(string name, string id, string secret, bool cli)
+    {
+        if (!Hex(id, 16) || !Hex(secret, 32)) throw new Refusal("refused", "That pairing request is malformed.");
+        // Shown in the app's prompts: one short line of printable text. A CLI pairing gets sessions, so it can't
+        // call itself "Chrome" in them.
+        name = cli ? "Plaintext CLI" : new string([.. name.Where(c => !char.IsControl(c))]).Trim();
+        name = name.Length == 0 ? "A program on this PC" : name.Length > 40 ? name[..40] : name;
+        await Turn();
+        try
+        {
+            if (!await prompts.Pair(name, Code(secret))) throw new Refusal("refused", "Plaintext didn't pair with it.");
+        }
+        finally { asking.Release(); }
+        // A new pairing under an old id starts locked: whoever holds it now hasn't unlocked yet.
+        unlocked.Remove(id);
+        Save(Paired.Where(p => p.Id != id).Append(new Paired(id, name, Hash(secret), DateTimeOffset.UtcNow.ToUnixTimeSeconds(), cli)));
+        return true;
+    }
+
+    JsonObject Status(Paired p)
+    {
+        var open = Open(p);
+        return new JsonObject
+        {
+            ["native"] = true,
+            ["accounts"] = new JsonArray([.. model.Known.Select(k => (JsonNode?)new JsonObject
+            {
+                ["key"] = k.Id, ["server"] = k.Server, ["username"] = k.Username, ["unlocked"] = open && model.Account(k.Id) != null,
+            })]),
+            ["unlock"] = "Unlock with Plaintext",
+        };
+    }
+
+    /// <summary>The app unlocked, after asking for the window if it's locked; the epoch it's unlocked in.</summary>
+    async Task<int> Unlocked()
+    {
+        if (model.Locked) prompts.ShowUnlock();
+        var until = DateTime.UtcNow + Wait;
+        while (model.Locked && DateTime.UtcNow < until) await Task.Delay(250);
+        if (model.Locked)
+        {
+            prompts.KeepShown();
+            throw new Refusal("locked", "Unlock Plaintext in its window, then try again.");
+        }
+        return model.Epoch;
+    }
+
+    /// <summary>Wait for any other prompt to close, up to <see cref="Wait"/>.</summary>
+    async Task Turn()
+    {
+        if (!await asking.WaitAsync(Wait)) throw new Refusal("refused", "Plaintext is asking about something else. Answer it there, then try again.");
+    }
+
+    /// <summary>Ask the person, unless <paramref name="done"/> already holds once it's this question's turn; then check the app hasn't locked meanwhile.</summary>
+    async Task Allowed(string message, int epoch, Func<bool>? done = null)
+    {
+        await Turn();
+        var asked = false;
+        try
+        {
+            if (model.Locked || model.Epoch != epoch) throw new Refusal("locked", "Plaintext locked meanwhile. Try again.");
+            if (done?.Invoke() != true)
+            {
+                asked = true;
+                if (!await prompts.Allow(message)) throw new Refusal("refused", "Plaintext didn't allow it.");
+            }
+        }
+        finally
+        {
+            // No prompt took the window back down: a window that came up for this stays up for the person.
+            if (!asked) prompts.KeepShown();
+            asking.Release();
+        }
+        if (model.Locked || model.Epoch != epoch) throw new Refusal("locked", "Plaintext locked meanwhile. Try again.");
+    }
+
+    async Task<JsonNode?> Unlock(Paired p)
+    {
+        // The app locks whenever another window comes to the front, the browser's included: nothing could ever fill.
+        if (model.Store.AutoLockMinutes == 0)
+            throw new Refusal("refused", $"Plaintext locks as soon as you switch apps, so {p.Name} can't fill from it. In Plaintext's Settings, set Auto-lock to a time instead of Immediately.");
+        if (!Open(p))
+        {
+            var epoch = await Unlocked();
+            // Asked only if another of its questions didn't unlock it meanwhile.
+            await Allowed($"Let {p.Name} fill from your Plaintext vaults until Plaintext locks?", epoch, () => Open(p));
+            Still(p);
+            unlocked[p.Id] = epoch;
+        }
+        return new JsonArray([.. model.Accounts.Select(a => (JsonNode?)new JsonObject { ["key"] = a.Id, ["ok"] = true })]);
+    }
+
+    /// <summary>The app's own session of one open account (token and Account Key), after a prompt every time.</summary>
+    async Task<JsonNode?> Session(Paired p, string server, string username)
+    {
+        static string Norm(string s) => s.Trim().TrimEnd('/').ToLowerInvariant();
+        KnownAccount? Match() => model.Known.FirstOrDefault(k => Norm(k.Server) == Norm(server) && k.Username == username);
+        if (Match() == null) throw new Refusal("not_found", $"The Plaintext app isn't signed in to {username} on {Text.Host(server)}.");
+        // Without Windows Hello's stored sessions every lock ends the app's sessions, and with "Immediately" it locks
+        // as soon as the terminal comes to the front.
+        if (model.Store.AutoLockMinutes == 0 && !model.KeepsSessions)
+            throw new Refusal("refused", "Plaintext ends its session as soon as you switch apps (Auto-lock: Immediately, without Windows Hello), so it can't lend it to the CLI.");
+        var epoch = await Unlocked();
+        if (Match() is not { } k || model.Account(k.Id) == null)
+        {
+            prompts.KeepShown();
+            throw new Refusal("locked", $"{username} on {Text.Host(server)} is locked in Plaintext. Unlock it there, then try again.");
+        }
+        // Taken before the prompt: the window going back to the notification area after it may lock the app (Auto-lock:
+        // Immediately), which would refuse this. It's handed over only once allowed in this same epoch, and wiped as
+        // soon as the app locks while the prompt is up.
+        UnlockData u;
+        try { u = await model.Call(c => c.UnlockData(k.Id)); }
+        catch (Exception)
+        {
+            prompts.KeepShown();
+            throw;
+        }
+        void Wipe()
+        {
+            if (model.Locked || model.Epoch != epoch) CryptographicOperations.ZeroMemory(u.AccountKey);
+        }
+        model.Changed += Wipe;
+        try
+        {
+            await Allowed($"Let {p.Name} unlock {k.Name}? It stays unlocked there for 12 hours.", epoch);
+            Still(p);
+            return new JsonObject
+            {
+                ["token"] = u.Token,
+                ["account_id"] = Convert.ToHexStringLower(u.AccountId),
+                ["account_key"] = Convert.ToHexStringLower(u.AccountKey),
+            };
+        }
+        finally
+        {
+            model.Changed -= Wipe;
+            CryptographicOperations.ZeroMemory(u.AccountKey);
+        }
+    }
+
+    /// <summary>Still paired as it was when it asked: not removed, nor paired again under its id, while its prompt was up.</summary>
+    void Still(Paired p)
+    {
+        if (!Paired.Contains(p)) throw new Refusal("unpaired", "This isn't paired with the Plaintext app. Pair it again.");
+    }
+
+    /// <summary>The page's logins first, then everything matching the search, as many as fit in one message.</summary>
+    async Task<JsonNode> List(string? page, string query)
+    {
+        var names = model.Known.ToDictionary(k => k.Id, k => k.Name);
+        var (all, here) = await model.Call(c => (c.Items(null, null, query, false), page == null ? [] : c.LoginsFor(page)));
+        var mine = here.Select(s => (s.AccountId, s.VaultId, s.Id)).ToHashSet();
+        var rows = all.Select(s => (Here: mine.Contains((s.AccountId, s.VaultId, s.Id)), S: s)).OrderBy(r => r.Here ? 0 : 1);
+        var list = new JsonArray();
+        var size = 1024;
+        foreach (var (isHere, s) in rows)
+        {
+            var row = new JsonObject
+            {
+                ["account"] = s.AccountId, ["account_name"] = names.GetValueOrDefault(s.AccountId, ""), ["vault"] = s.VaultId, ["id"] = s.Id,
+                ["vault_name"] = s.VaultName, ["kind"] = s.Kind, ["title"] = s.Title, ["username"] = s.Subtitle, ["favorite"] = s.Favorite,
+                ["here"] = isHere, ["has_password"] = s.HasPassword, ["has_totp"] = s.HasTotp, ["writable"] = false,
+            };
+            size += Encoding.UTF8.GetByteCount(row.ToJsonString()) + 1;
+            if (size >= MaxReply) break;
+            list.Add(row);
+        }
+        return new JsonObject { ["rows"] = list, ["several"] = model.Accounts.Length > 1 };
+    }
+}

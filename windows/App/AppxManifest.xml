@@ -18,6 +18,8 @@
     <Logo>Assets\StoreLogo.png</Logo>
     <!-- The same %LOCALAPPDATA%\Plaintext as the portable zip, not a per-package copy of it. -->
     <desktop6:FileSystemWriteVirtualization>disabled</desktop6:FileSystemWriteVirtualization>
+    <!-- The browsers' native-messaging keys (ClientPipe.Register) in the real HKCU, where Chrome, Edge and Firefox look. -->
+    <desktop6:RegistryWriteVirtualization>disabled</desktop6:RegistryWriteVirtualization>
   </Properties>
   <Dependencies>
     <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26200.0" />

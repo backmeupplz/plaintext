@@ -21,3 +21,4 @@ form button { margin-top: 16px; }
 #lock-msg:empty, .accounts li > p:empty { display: none; }
 .accounts li > p { margin: 8px 0 0; }
 [hidden] { display: none !important; }
+.pair-code { font-size: 28px; font-weight: 600; letter-spacing: 0.05em; margin: 8px 0; }

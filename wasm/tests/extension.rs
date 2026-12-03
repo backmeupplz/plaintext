@@ -49,6 +49,7 @@ fn wasm_bridge_under_node() {
     assert_eq!(r["crossSite"], "refused");
     assert_eq!(r["offer"], "new");
     assert_eq!(r["overlap"], "busy");
+    assert_eq!(r["pairingCode"], "2039 5772");
     assert_eq!(r["afterResume"], 1);
     assert_eq!(r["wrongPassword"], "tampered");
     assert_eq!(r["unlocked"], "alice");

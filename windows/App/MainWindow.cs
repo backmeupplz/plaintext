@@ -40,6 +40,8 @@ sealed class MainWindow : Window
     readonly TaskbarBadge badge;
     QuickAccessWindow? quick;
     bool quitting;
+    /// <summary>The browser extension's host and the CLI reach the app here.</summary>
+    public readonly ClientPipe Pipe;
 
     /// <summary>
     /// Where the data lives: PLAINTEXT_HOME moves it (a second profile, a test run); by default it's in the user's local,
@@ -129,6 +131,7 @@ sealed class MainWindow : Window
         Native.WTSRegisterSessionNotification(Hwnd, 0);
         tray = new Tray(this);
         ApplyCapture();
+        Pipe = ClientPipe.Start(this);
 
         // Many changes in a row draw once.
         var queued = false;

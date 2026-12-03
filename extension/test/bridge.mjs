@@ -5,6 +5,7 @@
 import { readFile } from 'node:fs/promises'
 import { initSync, Account, generate, strength } from '../pkg/plaintext_wasm.js'
 import { send } from '../lib/net.js'
+import { pairingCode } from '../lib/app.js'
 
 const [server, password, secretKey] = process.argv.slice(2)
 initSync({ module: await readFile(new URL('../pkg/plaintext_wasm_bg.wasm', import.meta.url)) })
@@ -57,4 +58,6 @@ out.logout = status
 
 out.generated = generate(JSON.stringify({ type: 'random', length: 24, digits: true, symbols: true })).length
 out.strong = strength('correct horse battery staple') > 40
+// The code the Plaintext app and the CLI show for the same secret (cli/src/app.rs, windows/Tests).
+out.pairingCode = await pairingCode('ab')
 console.log(JSON.stringify(out))

@@ -34,7 +34,8 @@ sealed class SettingsPage
         else if (now != shown) Build();
     }
 
-    string Key() => string.Join("|", model.Known.Select(k => k.Name + (model.Account(k.Id)?.Pending ?? null))) + model.HelloAvailable + model.Store.Hello + model.Running.Contains(Model.HelloWork) + Passkeys.State + model.Running.Contains(PasskeyWork);
+    string Key() => string.Join("|", model.Known.Select(k => k.Name + (model.Account(k.Id)?.Pending ?? null))) + model.HelloAvailable + model.Store.Hello + model.Running.Contains(Model.HelloWork) + Passkeys.State + model.Running.Contains(PasskeyWork)
+        + string.Join(",", MainWindow.Instance.Pipe.Clients.Paired.Select(p => p.Id));
 
     const string PasskeyWork = "passkeys";
 
@@ -130,6 +131,13 @@ sealed class SettingsPage
                 : $"Press {s.QuickAccessKey} in any app to open Quick Access.") +
             " It searches your items above the app you're in. Enter types a login's username and password into that app, and Ctrl+C copies the password.", 12));
         col.Children.Add(Switch("Keep Plaintext in the notification area when its window closes", s.KeepInTray, on => s.KeepInTray = on));
+
+        col.Children.Add(Label("Browsers and the CLI").Also(l => l.Margin = new Thickness(0, 16, 0, 0)));
+        col.Children.Add(Muted("The Plaintext extension in Chrome, Edge or Firefox can fill from your vaults through this app, and the plaintext CLI can unlock through it. Pair the extension in its settings, or run plaintext pair. Plaintext asks you each time one of them unlocks.", 12));
+        var clients = MainWindow.Instance.Pipe.Clients;
+        foreach (var p in clients.Paired)
+            col.Children.Add(Spread(Col(0, T(p.Name, 15), Muted("Paired " + Text.Day((ulong)p.Added), 12)).Also(c => c.VerticalAlignment = VerticalAlignment.Center),
+                Secondary("Remove", () => clients.Remove(p.Id)).Also(b => AutomationProperties.SetName(b, "Remove " + p.Name))));
 
         col.Children.Add(Label("Items").Also(l => l.Margin = new Thickness(0, 16, 0, 0)));
         col.Children.Add(Switch("Sort by recently changed", s.SortRecent, on => { s.SortRecent = on; model.Reload(); }));

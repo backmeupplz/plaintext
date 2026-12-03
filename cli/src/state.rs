@@ -53,6 +53,10 @@ struct Stored {
     /// locking forgets it here but doesn't end it, or the key would stop working.
     #[serde(default)]
     keyed: bool,
+    /// The desktop app's own session, handed over by it (see `app`): never ended
+    /// here, not even when signing out, or the app's Windows Hello unlock would stop working.
+    #[serde(default)]
+    app: bool,
 }
 
 /// The terminal this process runs in: the terminal device on stdin, stdout or
@@ -226,7 +230,7 @@ pub fn remove_account(cfg: &Config) -> Res<()> {
     {
         eprintln!("plaintext: this computer's trust (sparing it the sign-in key) couldn't be revoked on the server. It lapses after 90 days without a sign-in; a password change revokes it now.");
     }
-    if let Some(id) = &own
+    if let Some(id) = own.as_ref().filter(|_| !st.as_ref().is_some_and(|st| st.app))
         // A 401: it had ended already.
         && !send("DELETE", &format!("/v1/sessions/{id}"), None).is_some_and(|code| code < 300 || code == 401)
     {
@@ -260,6 +264,10 @@ pub fn secret_key(cfg: &Config) -> Res<SecretKey> {
 /// (unlocked in another terminal, say) so no older token stays live. `keyed`:
 /// the token is a security key's (see `Stored::keyed`).
 pub fn remember(cfg: &Config, s: &S, keyed: bool) -> Res<()> {
+    keep(cfg, s, keyed, false)
+}
+
+fn keep(cfg: &Config, s: &S, keyed: bool, app: bool) -> Res<()> {
     let _ = forget(cfg, false); // the `set` below overwrites it, or says why it can't
     let stored = Stored {
         token: s.token.clone(),
@@ -268,6 +276,7 @@ pub fn remember(cfg: &Config, s: &S, keyed: bool) -> Res<()> {
         until: now() + UNLOCKED_FOR,
         terminal: terminal(),
         keyed,
+        app,
     };
     entry(cfg, "session")?.set(&serde_json::to_string(&stored)?)?;
     Ok(())
@@ -276,11 +285,12 @@ pub fn remember(cfg: &Config, s: &S, keyed: bool) -> Res<()> {
 /// Forget the unlocked session on this computer and end it on the server, so the
 /// token stops working even if a copy of it survives somewhere.
 /// A security key's session is only forgotten here, since its key still holds
-/// it, unless `end_keyed` (signing out, a password change). An error only if
-/// the local copy (with its Account Key) couldn't be deleted.
+/// it, unless `end_keyed` (signing out, a password change). The desktop app's
+/// session is only ever forgotten. An error only if the local copy (with its
+/// Account Key) couldn't be deleted.
 pub fn forget(cfg: &Config, end_keyed: bool) -> Res<()> {
     let e = entry(cfg, "session")?;
-    if let Some(st) = stored(cfg).filter(|st| end_keyed || !st.keyed)
+    if let Some(st) = stored(cfg).filter(|st| !st.app && (end_keyed || !st.keyed))
         && let Ok(h) = http(&cfg.server)
     {
         // Best effort: an unreachable server still gets the local copy removed.
@@ -388,10 +398,21 @@ pub fn sign_in(cfg: &Config) -> Res<S> {
     Ok(s)
 }
 
-/// Unlock this terminal: with a security key when one is added here, else (or
-/// if that fails) the password. Never without a terminal: a touch asked for by
-/// a command nobody is watching, an AI tool's say, must not open the vaults.
+/// Unlock this terminal: through the desktop app when this CLI is paired with it,
+/// else with a security key when one is added here, else (or if those fail) the
+/// password. Never without a terminal: a prompt or touch asked for by a command
+/// nobody is watching, an AI tool's say, must not open the vaults.
 pub fn unlock(cfg: &Config) -> Res<S> {
+    if terminal().is_some() {
+        match crate::app::session(cfg) {
+            Ok(Some(s)) => {
+                keep(cfg, &s, false, true)?;
+                return Ok(s);
+            }
+            Ok(None) => {}
+            Err(e) => eprintln!("plaintext: {}; unlocking without the app instead", crate::clean(&e.to_string())),
+        }
+    }
     if terminal().is_some() && !crate::seckey::load(cfg).map(|k| k.keys).unwrap_or_default().is_empty() {
         match crate::seckey::unlock(cfg, &mut crate::seckey::Hid::default(), &mut |m: &str| prompt(m)) {
             Ok(s) => return Ok(s),

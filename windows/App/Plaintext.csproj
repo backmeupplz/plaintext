@@ -27,6 +27,7 @@
     <Compile Include="../Core/*.cs" />
     <Compile Include="../Generated/plaintext_ffi.cs" />
     <None Include="../Generated/plaintext_ffi.dll" CopyToOutputDirectory="PreserveNewest" Link="plaintext_ffi.dll" />
+    <None Include="../Generated/plaintext-native-host.exe" CopyToOutputDirectory="PreserveNewest" Link="plaintext-native-host.exe" />
     <Content Include="plaintext.ico" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="AppxManifest.xml;Assets/*" CopyToOutputDirectory="PreserveNewest" />
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.6.5" />

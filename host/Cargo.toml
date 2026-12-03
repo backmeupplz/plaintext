@@ -1,0 +1,16 @@
+[package]
+name = "plaintext-host"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Plaintext's native-messaging host and the local channel to the desktop app"
+
+[[bin]]
+name = "plaintext-native-host"
+path = "src/main.rs"
+
+[dependencies]
+serde_json = "1"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Authorization", "Win32_Storage_FileSystem", "Win32_System_Pipes", "Win32_System_Threading"] }

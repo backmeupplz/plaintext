@@ -5,10 +5,10 @@ name: Windows
 # (.github/workflows/windows-app.yml), and the app job below waits for that build of the pull request's commit.
 on:
   pull_request:
-    paths: ['windows/**', 'ffi/**', 'client/**', 'core/**', 'server/**', 'Cargo.lock', 'Cargo.toml', '.forgejo/workflows/windows.yml', '.github/workflows/windows-app.yml']
+    paths: ['windows/**', 'ffi/**', 'client/**', 'core/**', 'server/**', 'host/**', 'Cargo.lock', 'Cargo.toml', '.forgejo/workflows/windows.yml', '.github/workflows/windows-app.yml']
   push:
     branches: [main]
-    paths: ['windows/**', 'ffi/**', 'client/**', 'core/**', 'server/**', 'Cargo.lock', 'Cargo.toml', '.forgejo/workflows/windows.yml', '.github/workflows/windows-app.yml']
+    paths: ['windows/**', 'ffi/**', 'client/**', 'core/**', 'server/**', 'host/**', 'Cargo.lock', 'Cargo.toml', '.forgejo/workflows/windows.yml', '.github/workflows/windows-app.yml']
 permissions:
   contents: read
 concurrency:
