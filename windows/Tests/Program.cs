@@ -275,6 +275,59 @@ m2.Store.AutoLockMinutes = 3;
 var s5 = new Store(dir2, new FakeProtector());
 Check(s5.Known.Count == 1 && s5.SecretKey(signup.Account.Id) == signup.SecretKey, "the next write that works saves them");
 
+// ----- Sharing, the Inbox and agents -----
+var invite = await m.Call(c => c.Invite(acct));
+var mb = new Model(Path.Combine(dir, "bob"), "bob's PC", new FakeProtector(), new FakeHello(), new FakeClipboard());
+var bs = await mb.AddAccount(c => c.Signup(server, "bob", "a long password for bob", invite), r => (r.Account, r.SecretKey, r.Unlock));
+Check(await mb.Added(bs.Account, bs.Unlock, bs.SecretKey, useHello: false), "bob signs up with alex's invite");
+var bob = bs.Account.Id;
+var bobCode = await mb.Call(c => c.MyVerifyCode(bob));
+await m.Call(c => c.Sync(acct)); // picks up the invite's proof
+Check(m.Shareable(acct).Length == 0, "the vault made at signup can't be shared");
+var family = await m.Call(c => c.CreateVault(acct, "Family"));
+m.Reload();
+Check(m.Shareable(acct).Select(v => v.Id).SequenceEqual([family]), "a new vault can");
+await m.Call(c => c.ShareVault(acct, family, "bob", Role.Writer, Model.ExpiresAt(86_400)));
+var members = await m.Call(c => c.Members(acct, family));
+Check(members.Any(x => x.Username == "bob" && x.Role == Role.Writer && x.Verified && x.Expires > 0) && members.Any(x => x.IsMe),
+    "shared with bob, until tomorrow, and verified through the invite");
+await m.Call(c => c.SendItem(acct, vault, id, "bob", null));
+mb.SyncAll();
+await Until(() => !mb.Syncing && mb.InboxCount == 1, "an item sent to bob is in his Inbox after a sync");
+var entry = mb.Inbox(bob)[0];
+Check(entry.From == "alex" && entry.Verified && !Model.FromMyAgent(entry) && entry.Content is InboxContent.Item { ItemValue.Title: "GitHub" }, "from alex, verified");
+Check(mb.Writable(bob).Any(v => v.Id == family), "bob can save it to the shared vault");
+await mb.Call(c => c.SaveFromInbox(bob, entry.Id, family));
+mb.DropInbox(bob, entry.Id);
+Check(mb.InboxCount == 0, "saved, it leaves the Inbox at once");
+mb.SyncAll();
+await Until(() => !mb.Syncing && mb.Core.Items(bob, family, "GitHub", false).Length == 1 && mb.InboxCount == 0, "and is in the vault, not back in the Inbox");
+await m.Call(c => c.SendItem(acct, vault, id, "bob", Model.ExpiresAt(3_600)));
+mb.SyncAll();
+await Until(() => !mb.Syncing && mb.InboxCount == 1, "another one");
+await mb.Call(c => c.DismissMessage(bob, mb.Inbox(bob)[0].Id));
+mb.DropInbox(bob, mb.Inbox(bob)[0].Id);
+mb.SyncAll();
+await Until(() => !mb.Syncing && mb.InboxCount == 0, "dismissed, it's gone");
+await m.Call(c => c.SendItem(acct, vault, id, "bob", null));
+mb.SyncAll();
+await Until(() => !mb.Syncing && mb.InboxCount == 1, "and a third");
+mb.Lock();
+Check(mb.InboxCount == 0 && mb.Inbox(bob).Length == 0, "a lock empties the Inbox");
+mb.Flash("Saved Netflix");
+Check(mb.Toast == null, "work that ends after a lock shows no toast over the lock screen");
+Check(await m.Call(c => c.VerifyScanned(acct, bobCode)) == "bob", "scanning bob's code verifies him");
+await m.Call(c => c.Revoke(acct, family, "bob"));
+Check((await m.Call(c => c.Members(acct, family))).All(x => x.Username != "bob"), "removing bob takes him off the vault");
+var made = await m.Call(c => c.CreateAgent(acct, "deploy-bot", family, Role.Reader, Model.ExpiresAt(604_800)));
+Check(made.Key.StartsWith("ptk_") && made.Warning == null, "a new agent's key, shown once");
+var agents = await m.Call(c => c.Agents(acct));
+Check(agents.Length == 1 && agents[0].Name == "deploy-bot" && !agents[0].Disabled && agents[0].Access[0].VaultId == family && agents[0].Access[0].Role == Role.Reader,
+    "the agent can view the vault it was given");
+await m.Call(c => c.DisableUser(acct, "deploy-bot"));
+Check((await m.Call(c => c.Agents(acct)))[0].Disabled, "turned off, its key stops working");
+Check(Text.RoleName(Role.Owner) == "Can manage" && Text.RoleName(null) == "Access ended", "roles as the apps word them");
+
 // ----- Sign out -----
 // A Windows Hello that fails (not a cancel) doesn't keep a locked account from signing out on another PC.
 var hello3 = new FakeHello();

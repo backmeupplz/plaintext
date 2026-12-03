@@ -49,7 +49,7 @@ internal sealed record Toast(string Message, Action? Undo, long Id);
 /// after every change, and raises <see cref="Changed"/>. Its calls into Rust block, so they run on the thread pool and
 /// come back to the caller's thread (the UI thread in the app).
 /// </summary>
-internal sealed class Model
+internal sealed partial class Model
 {
     public readonly PlaintextApp Core;
     public readonly Store Store;
@@ -157,7 +157,11 @@ internal sealed class Model
         Notify();
     }
 
-    public void Flash(string text, Action? undo = null) { Toast = new Toast(text, undo, ++toastId); Notify(); }
+    /// <summary>
+    /// A toast, unless the lock screen is up (work that ended after a lock): nothing shows over it. First run and the
+    /// lock screen's sign-in still get theirs ("Emergency Kit copied", or that the copy failed).
+    /// </summary>
+    public void Flash(string text, Action? undo = null) { if (!MayAdd) return; Toast = new Toast(text, undo, ++toastId); Notify(); }
     public void DismissToast(long id) { if (Toast?.Id == id) { Toast = null; Notify(); } }
 
     public const string CopyFailed = "Couldn't copy. Another app is using the clipboard, so try again.";
@@ -240,7 +244,7 @@ internal sealed class Model
         Known = (KnownAccount[])[.. Known.Where(x => x.Id != k.Id && x.Name != k.Name), k];
         // The account exists on the server now: a failed write (a full disk) still leaves the kit step to show.
         var saved = Saved(() => Store.Known = Known);
-        foreach (var o in old) saved &= Saved(() => Store.Forget(o.Id));
+        foreach (var o in old) { inbox.Remove(o.Id); saved &= Saved(() => Store.Forget(o.Id)); }
         saved &= Saved(() => Store.SaveSecretKey(info.Id, secretKey));
         if (unlock != null) saved &= Saved(() => RecordSession(info.Id, Ffi.SessionId(unlock.Token)));
         if (!saved) Warn($"This PC couldn't store the Secret Key of {k.Name}. Keep its Emergency Kit: you'll need it to sign in here again.");
@@ -630,6 +634,7 @@ internal sealed class Model
     {
         idle?.Cancel();
         Accounts = []; Items = []; Vaults = []; Watch = [];
+        inbox.Clear();
         Filter = new Filter.All();
         Query = "";
         Wipe(ref helloKey);
@@ -671,6 +676,7 @@ internal sealed class Model
             // ends the sessions, which a retry couldn't: the store has already dropped their ids in memory.
             var saved = Saved(() => Store.Forget(id));
             Known = (KnownAccount[])[.. Known.Where(k => k.Id != id)];
+            inbox.Remove(id);
             saved &= Saved(() => Store.Known = Known);
             if (!saved) Warn($"This PC couldn't save that it signed out of {account.Name}, so it may show the account again after a restart. If it does, free some disk space and sign out of it again.");
             if (Known.Count == 0)
@@ -766,28 +772,37 @@ internal sealed class Model
         Syncing = true;
         lastSync = DateTime.UtcNow;
         syncAgain = false;
+        // Only a sync that began before a drop can bring its entry back; one that begins now asks the server afresh.
+        droppedInbox.Clear();
         Notify();
         var e = epoch;
         var results = await Task.WhenAll(Accounts.Select(a => a.Id).Select(id => Task.Run(() =>
         {
-            try { Core.Sync(id); return (id, (Exception?)null); }
+            try
+            {
+                Core.Sync(id);
+                InboxEntry[]? box = null;
+                try { box = Core.Inbox(id); } catch (Exception) { } // the Inbox keeps what it had
+                return (id, (Exception?)null, box);
+            }
             catch (Exception x)
             {
                 // The server ended this session: drop it here too (the password signs in again).
                 if (x is PlaintextException.SignedOut) Core.Forget(id);
-                return (id, x);
+                return (id, x, (InboxEntry[]?)null);
             }
         })));
         Exception? first = null;
         var wasAsked = syncAsked;
         syncAsked = false;
-        foreach (var (id, err) in results)
+        foreach (var (id, err, box) in results)
         {
+            if (box != null && epoch == e && Known.Any(k => k.Id == id)) inbox[id] = [.. box.Where(x => !droppedInbox.Contains(x.Id))];
             switch (err)
             {
                 case null or PlaintextException.Locked: break;
                 case PlaintextException.Network: if (wasAsked) first ??= err; break;
-                case PlaintextException.SignedOut: Saved(() => Store.ForgetSession(id)); first ??= err; break;
+                case PlaintextException.SignedOut: Saved(() => Store.ForgetSession(id)); inbox.Remove(id); first ??= err; break;
                 default: first ??= err; break;
             }
         }

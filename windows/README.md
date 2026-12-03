@@ -41,6 +41,15 @@ asks Windows Hello. Closing the main window locks Plaintext and leaves it runnin
 Settings → Quick Access says otherwise; Quit is in the icon's menu. Windows doesn't let Auto-Type reach an app that runs as
 administrator.
 
+## Sharing, the Inbox and agents
+
+The sidebar's **Vaults and sharing** lists each account's vaults. A vault you manage can be shared with a person, who
+can view, edit or manage it, for good or until a date, and its members show who is verified. **Verify** compares
+fingerprints, shows your code for them to scan, and reads theirs from the webcam, the screen, an image or a paste.
+Admins (and everyone on an open server) also get **Invite someone** there. An item's **Share** sends it to a person's
+Inbox or makes a link. The **Inbox** (Ctrl+I) shows what people sent you and your agents' requests for access, and
+**Agents** makes agents, gives and takes their vaults, and turns them off.
+
 ## Build
 
 On a Mac or Linux, with rustup, [zig](https://ziglang.org) and `cargo install --locked cargo-zigbuild`:
@@ -78,7 +87,7 @@ it is: `Add-AppxPackage -Register windows\dist\Plaintext\AppxManifest.xml`.
   Kit PDF). `Tests/` runs it on any OS against a real server.
 - `App/`: the WinUI windows, built in code. `Platform.cs` holds the Windows parts: Windows Hello, DPAPI, the
   clipboard, and Auto-Type's keys and window checks. `Tray.cs` is the notification-area icon and the global shortcut,
-  and `QuickAccess.cs` is the Quick Access window. `Core/AutoType.cs` decides what Auto-Type presses and what Quick
+  and `QuickAccess.cs` is the Quick Access window. `Sharing.cs`, `Inbox.cs` and `Agents.cs` are the sharing pages. `Core/AutoType.cs` decides what Auto-Type presses and what Quick
   Access lists first. `Account.cs` is Settings → an account (its plan, Add a device, the Emergency Kit again, the
   password and its devices), and `Scan.cs` reads a sign-in QR code from the webcam, the screen or an image, with
   `Core/Qr.cs` (ZXing) decoding it.

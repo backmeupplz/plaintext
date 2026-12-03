@@ -8,7 +8,7 @@ namespace Plaintext;
 internal sealed class UserError(string message) : Exception(message);
 
 /// <summary>The words the app shows, shared by every screen (and worded as the Android and Apple apps word them).</summary>
-internal static class Text
+internal static partial class Text
 {
     /// <summary>The sentence to show: written in Rust, so every app says the same.</summary>
     public static string Error(Exception e) => e switch

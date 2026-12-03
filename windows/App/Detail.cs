@@ -35,6 +35,7 @@ sealed class ItemDetail
         var trashed = data.Trashed > 0;
         var canEdit = canWrite && !trashed;
         var flagging = model.Running.Contains("flags/" + r.Key);
+        var title = data.Title;
 
         // Actions: Edit, Favorite, and the rest in a menu.
         var actions = Row(4);
@@ -51,6 +52,7 @@ sealed class ItemDetail
             actions.Children.Add(Icon(data.Favorite ? Symbol.SolidStar : Symbol.OutlineStar, data.Favorite ? "Remove from Favorites" : "Add to Favorites",
                 () => model.SetFlags(r, !data.Favorite, data.Archived), data.Favorite ? new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 0xE0, 0xA8, 0)) : null).Also(b => b.IsEnabled = !flagging));
             if (canEdit) actions.Children.Add(Icon(Symbol.Edit, "Edit (Ctrl+E)", () => home.Edit(r)));
+            actions.Children.Add(Icon(Symbol.Share, "Share", () => _ = ShareItem.Show(model, View!.XamlRoot, r, title)));
             if (canEdit)
             {
                 var more = new MenuFlyout();

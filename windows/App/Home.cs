@@ -27,11 +27,14 @@ sealed class HomeScreen : IScreen
     readonly ProgressRing syncing = new() { IsActive = true, Width = 16, Height = 16, Visibility = Visibility.Collapsed };
     readonly Border listHost = new();
 
-    enum Pane { None, Item, Edit, Settings }
+    enum Pane { None, Item, Edit, Settings, Inbox, Sharing, Agents }
     Pane pane;
     ItemRef? selected;
     Editor? editor;
     SettingsPage? settings;
+    InboxPage? inbox;
+    SharingPage? sharing;
+    AgentsPage? agents;
     ItemDetail? detail;
     int shownVersion = -1;
     bool shownDark = P.Dark;
@@ -128,6 +131,9 @@ sealed class HomeScreen : IScreen
             if (pane == Pane.Item) ShowPane();
         }
         if (pane == Pane.Settings) settings?.Refresh();
+        if (pane == Pane.Inbox) inbox?.Refresh();
+        if (pane == Pane.Sharing) sharing?.Refresh();
+        if (pane == Pane.Agents) agents?.Refresh();
     }
 
     string FilterName(Filter f) => f switch
@@ -172,6 +178,10 @@ sealed class HomeScreen : IScreen
             if (f == model.Filter) sideList.SelectedItem = item;
         }
         updatingList = false;
+        var inboxCount = model.InboxCount;
+        var inboxRow = NavButton("\uE715", "Inbox", () => Show(Pane.Inbox), inboxCount > 0 ? inboxCount.ToString() : null);
+        var sharingRow = NavButton("\uE716", "Vaults and sharing", () => Show(Pane.Sharing));
+        var agentsRow = NavButton("\uE99A", "Agents", () => Show(Pane.Agents));
         var settingsRow = NavButton("\uE713", "Settings", ShowSettings);
         var lockRow = NavButton("\uE72E", "Lock (Ctrl+L)", model.Lock);
         var g = new Grid();
@@ -181,24 +191,24 @@ sealed class HomeScreen : IScreen
         g.Children.Add(Wordmark(22).Also(w => w.Margin = new Thickness(12, 4, 0, 16)));
         Grid.SetRow(sideList, 1);
         g.Children.Add(sideList.Detach());
-        var bottom = Col(2, settingsRow, lockRow);
+        var bottom = Col(2, inboxRow, sharingRow, agentsRow, settingsRow, lockRow);
         Grid.SetRow(bottom, 2);
         g.Children.Add(bottom);
         return g;
     }
 
-    static Button NavButton(string glyph, string name, Action onClick)
+    static Button NavButton(string glyph, string name, Action onClick, string? count = null)
     {
         var b = new Button
         {
-            Content = Row(12, Glyph(glyph, 16, P.Muted), T(name, 14)),
+            Content = Spread(Row(12, Glyph(glyph, 16, P.Muted), T(name, 14)), count == null ? null : T(count, 12, P.Accent, semibold: true).Also(t => t.VerticalAlignment = VerticalAlignment.Center)),
             HorizontalAlignment = HorizontalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Left,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
             Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent),
             BorderThickness = new Thickness(0),
             Padding = new Thickness(12, 10, 12, 10),
         };
-        AutomationProperties.SetName(b, name);
+        AutomationProperties.SetName(b, count == null ? name : $"{name}, {count}");
         b.Click += (_, _) => onClick();
         return b;
     }
@@ -214,6 +224,13 @@ sealed class HomeScreen : IScreen
             menu.Items.Add(i);
         }
         menu.Items.Add(new MenuFlyoutSeparator());
+        var unread = model.InboxCount;
+        foreach (var (text, glyph, p) in new[] { (unread > 0 ? $"Inbox ({unread})" : "Inbox", "\uE715", Pane.Inbox), ("Vaults and sharing", "\uE716", Pane.Sharing), ("Agents", "\uE99A", Pane.Agents) })
+        {
+            var i = new MenuFlyoutItem { Text = text, Icon = new FontIcon { Glyph = glyph } };
+            i.Click += (_, _) => Show(p);
+            menu.Items.Add(i);
+        }
         var s = new MenuFlyoutItem { Text = "Settings", Icon = new FontIcon { Glyph = "\uE713" } };
         s.Click += (_, _) => ShowSettings();
         menu.Items.Add(s);
@@ -420,6 +437,9 @@ sealed class HomeScreen : IScreen
             Pane.Item when selected != null => (detail = new ItemDetail(model, this, selected)).View,
             Pane.Edit when editor != null => editor.View,
             Pane.Settings => (settings ??= new SettingsPage(model, this)).View,
+            Pane.Inbox => (inbox ??= new InboxPage(model)).View,
+            Pane.Sharing => (sharing ??= new SharingPage(model)).View,
+            Pane.Agents => (agents ??= new AgentsPage(model)).View,
             _ => NothingOpen(),
         };
         content.Detach(); // the settings page and the editor are kept across layouts
@@ -446,6 +466,19 @@ sealed class HomeScreen : IScreen
         if (AskFirst(ShowSettings)) return;
         pane = Pane.Settings;
         settings = null;
+        ShowPane();
+        Layout(view.ActualWidth);
+    }
+
+    /// <summary>The Inbox, Vaults and sharing, or Agents, in the detail pane, opened afresh. No item stays selected, so Ctrl+C copies nothing hidden.</summary>
+    void Show(Pane p)
+    {
+        if (AskFirst(() => Show(p))) return;
+        selected = null;
+        editor = null;
+        list.SelectedItem = null;
+        (inbox, sharing, agents) = (null, null, null);
+        pane = p;
         ShowPane();
         Layout(view.ActualWidth);
     }
@@ -511,6 +544,9 @@ sealed class HomeScreen : IScreen
                 return true;
             case VirtualKey.N when ctrl:
                 PickKind();
+                return true;
+            case VirtualKey.I when ctrl && !alt && !shift:
+                Show(Pane.Inbox);
                 return true;
             case VirtualKey.L when ctrl && !alt: // AltGr+L types ł on Polish keyboards
                 model.Lock();

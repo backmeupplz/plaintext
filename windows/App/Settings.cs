@@ -134,6 +134,11 @@ sealed class SettingsPage
         col.Children.Add(Label("Items").Also(l => l.Margin = new Thickness(0, 16, 0, 0)));
         col.Children.Add(Switch("Sort by recently changed", s.SortRecent, on => { s.SortRecent = on; model.Reload(); }));
 
+        col.Children.Add(Label("Share links").Also(l => l.Margin = new Thickness(0, 16, 0, 0)));
+        var defaultPage = Ffi.DefaultLinkPage();
+        col.Children.Add(Field("Link page", s.LinkPage.Length == 0 ? defaultPage : s.LinkPage, v => s.LinkPage = v.Trim() == defaultPage ? "" : v.Trim(), mono: true));
+        col.Children.Add(Muted("The page that opens shared links. If you host your own copy, put its address here; never host it on your vault server.", 12));
+
         col.Children.Add(Label("About").Also(l => l.Margin = new Thickness(0, 16, 0, 0)));
         var version = typeof(SettingsPage).Assembly.GetName().Version;
         col.Children.Add(Spread(T("Version"), Muted($"{version?.Major}.{version?.Minor}.{version?.Build}")));
