@@ -1,6 +1,6 @@
 //! Settings: accounts (each opens its own page: the plan, unlocking it, Add a device, the Emergency Kit, changing the
 //! password, its devices, signing out), vaults (new, rename, leave), security (fingerprint, face, auto-lock,
-//! clipboard), the list's order, and import and export. Sharing and agents follow the other apps here.
+//! clipboard), the list's order, import and export, and the share links' page. Sharing and agents are in the sidebar.
 
 use crate::editor::{GenScope, generator};
 use crate::fprint::{Outcome, Verify};
@@ -169,6 +169,24 @@ pub fn settings(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>) {
     items.add(&recent);
     page.add(&items);
 
+    let links = adw::PreferencesGroup::new();
+    links.set_title("Share links");
+    links.set_description(Some("If you host your own copy of the page that opens share links, put its address here."));
+    let link_page = adw::EntryRow::new();
+    link_page.set_title("Link page");
+    link_page.add_css_class("monospace");
+    let default_page = plaintext_ffi::default_link_page();
+    let current = model.settings.borrow().link_page.clone();
+    link_page.set_text(if current.is_empty() { &default_page } else { &current });
+    let m = model.clone();
+    link_page.connect_changed(move |e| {
+        let v = e.text().trim().to_string();
+        m.settings.borrow_mut().link_page = if v == default_page { String::new() } else { v };
+        m.save_settings();
+    });
+    links.add(&link_page);
+    page.add(&links);
+
     let data = adw::PreferencesGroup::new();
     data.set_title("Import and export");
     data.set_description(Some("Bring your items over from 1Password, Bitwarden, KeePass or a browser, or save them as a file another password manager can import."));
@@ -308,7 +326,7 @@ fn fill_vaults(model: &Rc<Model>, list: &gtk::ListBox, refresh: &Rc<dyn Fn()>) {
 }
 
 /// A name for a vault (and its account, when `accounts` lists more than one); `done` gets the account id and the name.
-fn name_dialog(parent: &impl IsA<gtk::Widget>, title: &str, yes: &str, current: &str, accounts: Option<Vec<(String, String)>>, done: impl Fn(String, String) + 'static) {
+pub fn name_dialog(parent: &impl IsA<gtk::Widget>, title: &str, yes: &str, current: &str, accounts: Option<Vec<(String, String)>>, done: impl Fn(String, String) + 'static) {
     let d = adw::AlertDialog::new(Some(title), None);
     let list = boxed_list();
     let name = adw::EntryRow::new();

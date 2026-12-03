@@ -3,16 +3,19 @@
 // GTK callbacks kept in cells read as long types; spelling each out as an alias says no more.
 #![allow(clippy::type_complexity)]
 
+mod agents;
 mod clip;
 mod editor;
 mod face;
 mod files;
 mod fprint;
 mod home;
+mod inbox;
 mod kit;
 mod model;
 mod onboarding;
 mod settings;
+mod sharing;
 mod store;
 mod ui;
 mod unlock;
@@ -450,12 +453,16 @@ fn add_actions(app: &adw::Application, window: &adw::ApplicationWindow, model: &
     action("new-item", &["<Control>n"], Box::new(move || if u() { editor::new_item(&w, &m) }));
     let (m, w, u) = (model.clone(), window.clone(), unlocked.clone());
     action("edit", &["<Control>e"], Box::new(move || if u() { home::edit_selected(&w, &m) }));
-    let (h, u) = (home.clone(), unlocked.clone());
+    let (h, u, m) = (home.clone(), unlocked.clone(), model.clone());
     action(
         "find",
         &["<Control>f"],
         Box::new(move || {
             if u() && let Some(h) = h.borrow().as_ref() {
+                // On a page (the Inbox, say): back to the items first.
+                if m.page.get().is_some() {
+                    h.open(None);
+                }
                 h.search.grab_focus();
             }
         }),
@@ -490,6 +497,16 @@ fn add_actions(app: &adw::Application, window: &adw::ApplicationWindow, model: &
     action("copy-username", &["<Control><Shift>c"], Box::new(move || if u() && let Some(r) = m.selected.borrow().clone() { m.copy_field(&r, "username") }));
     let (m, u) = (model.clone(), unlocked.clone());
     action("copy-code", &["<Control><Alt>c"], Box::new(move || if u() && let Some(r) = m.selected.borrow().clone() { m.copy_field(&r, "totp") }));
+    let (h, u) = (home.clone(), unlocked.clone());
+    action(
+        "inbox",
+        &["<Control>i"],
+        Box::new(move || {
+            if u() && let Some(h) = h.borrow().as_ref() {
+                h.open(Some(model::Page::Inbox));
+            }
+        }),
+    );
     let m = model.clone();
     action("lock", &["<Control>l"], Box::new(move || m.lock()));
     let (m, u) = (model.clone(), unlocked.clone());

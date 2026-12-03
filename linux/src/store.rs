@@ -84,6 +84,8 @@ pub struct Settings {
     pub gen_item: GenOptions,
     /// This computer's sessions of each account still to end, newest (the current one) last. Ids aren't secret.
     pub session_ids: HashMap<String, Vec<String>>,
+    /// Where share links point; empty is getplaintext.org's page.
+    pub link_page: String,
     /// The file on disk couldn't be read nor moved aside: never overwrite it.
     #[serde(skip)]
     pub read_only: bool,
@@ -103,6 +105,7 @@ impl Default for Settings {
             gen_account: GenOptions { kind: GenKind::Words, ..Default::default() },
             gen_item: GenOptions::default(),
             session_ids: HashMap::new(),
+            link_page: String::new(),
             read_only: false,
         }
     }

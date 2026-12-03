@@ -6,10 +6,10 @@ use crate::store::{Keychain, Known, Settings};
 use gtk::gdk;
 use gtk::glib;
 use gtk::prelude::*;
-use plaintext_ffi::{AccountInfo, ImportFormat, ItemData, ItemSummary, LoginResult, NoticeInfo, PlaintextApp, PlaintextError, Role, UnlockData, VaultInfo, WatchItem};
+use plaintext_ffi::{AccountInfo, ImportFormat, InboxEntry, ItemData, ItemSummary, LoginResult, NoticeInfo, PlaintextApp, PlaintextError, Role, UnlockData, VaultInfo, WatchItem};
 use std::cell::{Cell, RefCell};
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
-use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
@@ -46,6 +46,14 @@ pub enum Filter {
     Trash,
     Watchtower,
     Vault(String, String),
+}
+
+/// The sidebar's pages that aren't item lists: they take the list and detail panes' place.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Page {
+    Inbox,
+    Sharing,
+    Agents,
 }
 
 /// What the window shows: first run, the lock screen or the vaults.
@@ -133,6 +141,15 @@ pub struct Model {
     pub filter: RefCell<Filter>,
     pub query: RefCell<String>,
     pub selected: RefCell<Option<ItemRef>>,
+    /// The Inbox, Vaults and sharing or Agents in place of the item list, or None.
+    pub page: Cell<Option<Page>>,
+    /// Each unlocked account's Inbox, newest first, as the last sync read it.
+    pub inbox: RefCell<HashMap<String, Vec<InboxEntry>>>,
+    /// Inbox entries saved or dismissed since the last sync started: gone from the server, so the sync running
+    /// meanwhile can't bring them back.
+    dropped_inbox: RefCell<HashSet<String>>,
+    /// Work in flight by key (`act_key`): a second click can't start it again, and pages show it as busy.
+    pub running: RefCell<HashSet<String>>,
     /// Bumped on every reload, so views reading Rust directly (item detail) re-read too.
     pub version: Cell<u64>,
 
@@ -197,6 +214,10 @@ impl Model {
             filter: RefCell::new(Filter::All),
             query: RefCell::default(),
             selected: RefCell::default(),
+            page: Cell::new(None),
+            inbox: RefCell::default(),
+            dropped_inbox: RefCell::default(),
+            running: RefCell::default(),
             version: Cell::new(0),
             syncing: Cell::new(false),
             sync_again: Cell::new(false),
@@ -773,6 +794,8 @@ impl Model {
         self.forget_breach_lookups();
         *self.selected.borrow_mut() = None;
         *self.filter.borrow_mut() = Filter::All;
+        self.page.set(None);
+        self.inbox.borrow_mut().clear();
         self.query.borrow_mut().clear();
         self.clear_clipboard();
         crate::files::wipe(None);
@@ -789,6 +812,7 @@ impl Model {
         // Forgotten here first: the server may take a while, and the app may be closed meanwhile.
         self.keys.forget(id);
         self.store_known(self.known().into_iter().filter(|o| o.id != id).collect());
+        self.inbox.borrow_mut().remove(id);
         crate::files::wipe(Some(id));
         if self.known().is_empty() {
             self.epoch.set(self.epoch.get() + 1);
@@ -869,6 +893,8 @@ impl Model {
         self.sync_again.set(false);
         let e = self.epoch.get();
         let ids: Vec<String> = self.accounts.borrow().iter().map(|a| a.id.clone()).collect();
+        // Saved or dismissed before now: what this sync reads is without them.
+        self.dropped_inbox.borrow_mut().clear();
         let this = self.clone();
         glib::spawn_future_local(async move {
             let results = this
@@ -880,19 +906,27 @@ impl Model {
                             if let Err(PlaintextError::SignedOut) = r {
                                 c.forget(id.clone());
                             }
-                            (id, r)
+                            // Not read: the Inbox keeps what it had.
+                            let inbox = if r.is_ok() { c.inbox(id.clone()).ok() } else { None };
+                            (id, r, inbox)
                         })
                         .collect::<Vec<_>>()
                 })
                 .await;
             this.syncing.set(false);
             let mut first: Option<PlaintextError> = None;
-            for (id, r) in results {
+            let fresh = this.epoch.get() == e && !this.locked.get();
+            for (id, r, inbox) in results {
+                if let Some(entries) = inbox.filter(|_| fresh && this.known_one(&id).is_some()) {
+                    let dropped = this.dropped_inbox.borrow();
+                    this.inbox.borrow_mut().insert(id.clone(), entries.into_iter().filter(|x| !dropped.contains(&x.id)).collect());
+                }
                 match r {
                     Ok(()) | Err(PlaintextError::Locked) => {}
                     Err(PlaintextError::Network { .. }) if !asked => {}
                     Err(PlaintextError::SignedOut) => {
                         this.keys.forget_session(&id);
+                        this.inbox.borrow_mut().remove(&id);
                         first.get_or_insert(PlaintextError::SignedOut);
                     }
                     Err(x) => {
@@ -999,6 +1033,70 @@ impl Model {
                 Err(x) => this.show(&x),
             }
         });
+    }
+
+    /// `act`, at most one at a time per `key`; pages show it as busy meanwhile (`is_running`).
+    pub fn act_key<T: Send + 'static>(
+        self: &Rc<Self>,
+        key: &str,
+        work: impl FnOnce(&PlaintextApp) -> Result<T, PlaintextError> + Send + 'static,
+        then: impl FnOnce(&Rc<Model>, T) + 'static,
+    ) {
+        if !self.running.borrow_mut().insert(key.to_string()) {
+            return;
+        }
+        self.changed();
+        let (this, e, key) = (self.clone(), self.epoch.get(), key.to_string());
+        glib::spawn_future_local(async move {
+            let r = this.call(work).await;
+            this.running.borrow_mut().remove(&key);
+            if this.epoch.get() != e {
+                // Unlocked again meanwhile: the new page drew it busy.
+                this.changed();
+                return;
+            }
+            this.reload();
+            match r {
+                Ok(v) => then(&this, v),
+                Err(x) => this.show(&x),
+            }
+        });
+    }
+
+    pub fn is_running(&self, key: &str) -> bool {
+        self.running.borrow().contains(key)
+    }
+
+    /// Redraw without reading Rust again.
+    pub fn changed(&self) {
+        if let Some(f) = &self.hooks.borrow().data {
+            f();
+        }
+    }
+
+    /// The Inbox's badge: what can be acted on (an unreadable entry has no id), over the unlocked accounts.
+    pub fn inbox_count(&self) -> usize {
+        inbox_count(&self.inbox.borrow())
+    }
+
+    /// Saved or dismissed: off the Inbox now, not after the next sync.
+    pub fn drop_inbox(&self, account: &str, id: &str) {
+        self.dropped_inbox.borrow_mut().insert(id.to_string());
+        if let Some(l) = self.inbox.borrow_mut().get_mut(account) {
+            l.retain(|x| x.id != id);
+        }
+        self.changed();
+    }
+
+    /// Vaults an account can share, or give an agent: ones it manages, never the one made at signup (it holds the
+    /// account's own login).
+    pub fn shareable(&self, account: &str) -> Vec<VaultInfo> {
+        self.vaults.borrow().iter().filter(|v| v.account_id == account && v.role == Some(Role::Owner) && !v.is_default).cloned().collect()
+    }
+
+    /// Vaults an account can add items to (an Inbox item saved there, say).
+    pub fn writable(&self, account: &str) -> Vec<VaultInfo> {
+        self.vaults.borrow().iter().filter(|v| v.account_id == account && matches!(v.role, Some(Role::Writer | Role::Owner))).cloned().collect()
     }
 
     pub fn set_flags(self: &Rc<Self>, r: &ItemRef, favorite: bool, archived: bool) {
@@ -1348,6 +1446,15 @@ pub fn account_label(server: &str, username: &str) -> String {
     format!("{username}@{}", server.split_once("://").map_or(server, |(_, h)| h))
 }
 
+fn inbox_count(inbox: &HashMap<String, Vec<InboxEntry>>) -> usize {
+    inbox.values().flatten().filter(|x| !x.id.is_empty()).count()
+}
+
+/// A day as the person's locale writes it, from Unix seconds (an expiry).
+pub fn day_text(secs: u64) -> String {
+    glib::DateTime::from_unix_local(secs as i64).and_then(|d| d.format("%x")).map(|s| s.to_string()).unwrap_or_default()
+}
+
 /// A date as the person's locale writes it.
 pub fn date_text(ms: u64) -> String {
     glib::DateTime::from_unix_local((ms / 1000) as i64).and_then(|d| d.format("%x %H:%M")).map(|s| s.to_string()).unwrap_or_default()
@@ -1395,6 +1502,17 @@ mod tests {
         let shown: Vec<_> = (0..3).filter_map(|_| next_problem(&all, &turn)).collect();
         assert_eq!(shown, ["Vault to leave", "Read-only", "Vault to leave"]);
         assert_eq!(next_problem(&[], &turn), None);
+    }
+
+    #[test]
+    fn inbox_badge_counts_what_can_be_acted_on() {
+        let entry = |id: &str| InboxEntry { id: id.into(), from: "sam".into(), verified: true, from_agent_of_mine: false, content: plaintext_ffi::InboxContent::Request { text: "hi".into() }, expires: None };
+        let mut inbox = HashMap::new();
+        inbox.insert("a".to_string(), vec![entry("1"), entry("")]);
+        inbox.insert("b".to_string(), vec![entry("2")]);
+        // An unreadable entry has no id: nothing to save or dismiss.
+        assert_eq!(inbox_count(&inbox), 2);
+        assert_eq!(inbox_count(&HashMap::new()), 0);
     }
 
     #[test]

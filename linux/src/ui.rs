@@ -38,6 +38,7 @@ const CSS: &str = "
 .warning-note { color: @warning_color; }
 .tag { background: @card_bg_color; border-radius: 6px; padding: 4px 8px; color: @pt_muted; }
 .choice { padding: 6px; }
+.navigation-sidebar > row.sidebar-gap { min-height: 12px; padding: 0; background: none; }
 ";
 
 /// Icons Adwaita doesn't have, as unthemed symbolic icons (GTK recolors them with the text).
@@ -514,4 +515,88 @@ pub fn confirm(parent: &impl IsA<gtk::Widget>, heading: &str, body: &str, yes: &
     });
     d.present(Some(parent));
     d
+}
+
+/// A button opening a list of choices; each closes it and runs. Insensitive with none.
+pub fn menu_button(text: &str, choices: Vec<(String, Box<dyn Fn()>)>) -> gtk::MenuButton {
+    let mb = gtk::MenuButton::new();
+    mb.set_label(text);
+    mb.set_halign(gtk::Align::Start);
+    let pop = gtk::Popover::new();
+    let col = vbox(0);
+    mb.set_sensitive(!choices.is_empty());
+    for (name, f) in choices {
+        let b = button(&name, &["flat"]);
+        b.set_halign(gtk::Align::Fill);
+        if let Some(l) = b.child().and_downcast::<gtk::Label>() {
+            l.set_xalign(0.0);
+        }
+        let p = pop.downgrade();
+        b.connect_clicked(move |_| {
+            if let Some(p) = p.upgrade() {
+                p.popdown();
+            }
+            f();
+        });
+        col.append(&b);
+    }
+    pop.set_child(Some(&col));
+    mb.set_popover(Some(&pop));
+    mb
+}
+
+/// A QR code to scan from the screen, black on white whatever the theme.
+pub fn qr(text: &str, size: i32, name: &str) -> gtk::DrawingArea {
+    let d = gtk::DrawingArea::new();
+    d.set_content_width(size);
+    d.set_content_height(size);
+    d.set_halign(gtk::Align::Start);
+    d.set_accessible_role(gtk::AccessibleRole::Img);
+    d.update_property(&[gtk::accessible::Property::Label(name)]);
+    let text = text.to_string();
+    d.set_draw_func(move |_, cr, w, _| crate::kit::draw_qr(cr, &text, 0.0, 0.0, w as f64));
+    d
+}
+
+/// A dialog with a header bar (its close button) over a scrolled body.
+pub fn dialog(title: &str, width: i32, body: &gtk::Box) -> adw::Dialog {
+    dialog_with_header(title, width, body).0
+}
+
+pub fn dialog_with_header(title: &str, width: i32, body: &gtk::Box) -> (adw::Dialog, adw::HeaderBar) {
+    let d = adw::Dialog::new();
+    d.set_title(title);
+    d.set_content_width(width);
+    let tv = adw::ToolbarView::new();
+    let header = adw::HeaderBar::new();
+    tv.add_top_bar(&header);
+    tv.set_content(Some(&page_body(body, width)));
+    d.set_child(Some(&tv));
+    (d, header)
+}
+
+/// Remove every child of `b`.
+pub fn clear(b: &gtk::Box) {
+    while let Some(c) = b.first_child() {
+        b.remove(&c);
+    }
+}
+
+/// Before drawing `b` again: clears it, and says whether the keyboard focus was in there (for `refocus`).
+pub fn begin_refill(b: &gtk::Box) -> bool {
+    let had = b.root().and_then(|r| r.focus()).is_some_and(|f| f.is_ancestor(b));
+    clear(b);
+    had
+}
+
+/// After drawing `b` again: the focus, if it was in there, goes to the first thing it can reach in the new content
+/// (or the window's first), so Tab keeps working after a redraw took the focused widget away.
+pub fn refocus(b: &gtk::Box, had: bool) {
+    if had
+        && !b.child_focus(gtk::DirectionType::TabForward)
+        && let Some(r) = b.root()
+    {
+        r.set_focus(None::<&gtk::Widget>);
+        r.child_focus(gtk::DirectionType::TabForward);
+    }
 }

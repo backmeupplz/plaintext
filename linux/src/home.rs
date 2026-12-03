@@ -2,7 +2,7 @@
 //! Three panes when wide; the sidebar folds away first, then list and detail become one page at a time.
 
 use crate::editor::{self, kind_name};
-use crate::model::{Filter, ItemRef, Model, account_label, count, date_text};
+use crate::model::{Filter, ItemRef, Model, Page, account_label, count, date_text};
 use crate::ui::{self, boxed_list, hbox, label, vbox};
 use adw::prelude::*;
 use gtk::{glib, pango};
@@ -15,12 +15,32 @@ pub struct Home {
     pub root: gtk::Widget,
     pub search: gtk::SearchEntry,
     refresh: Rc<dyn Fn()>,
+    open: Rc<dyn Fn(Option<Page>)>,
 }
 
 impl Home {
     pub fn refresh(&self) {
         (self.refresh)()
     }
+
+    /// Show a page (the Inbox, say) in place of the list and the item, or the items again.
+    pub fn open(&self, page: Option<Page>) {
+        (self.open)(page)
+    }
+}
+
+/// What a sidebar row shows.
+#[derive(Clone, PartialEq)]
+enum Nav {
+    Items(Filter),
+    Page(Page),
+    Heading,
+}
+
+/// A page shown in place of the list and the item: its widget, and what redraws it when the data changed.
+pub struct Pane {
+    pub root: gtk::Widget,
+    pub refresh: Box<dyn Fn()>,
 }
 
 pub fn home(model: &Rc<Model>) -> Home {
@@ -103,11 +123,18 @@ pub fn home(model: &Rc<Model>) -> Home {
     inner.set_max_sidebar_width(420.0);
     let outer = adw::OverlaySplitView::new();
     outer.set_sidebar(Some(&sidebar_tv));
-    outer.set_content(Some(&inner));
     outer.set_min_sidebar_width(220.0);
     outer.set_max_sidebar_width(280.0);
     outer.bind_property("show-sidebar", &show_sidebar, "active").bidirectional().sync_create().build();
     outer.bind_property("collapsed", &show_sidebar, "visible").sync_create().build();
+
+    // Pages (the Inbox, Vaults and sharing, Agents) take the list and detail panes' place, a page at a time.
+    let content = gtk::Stack::new();
+    content.add_named(&inner, Some("items"));
+    let page_host = adw::Bin::new();
+    content.add_named(&page_host, Some("page"));
+    outer.set_content(Some(&content));
+    let pane: Rc<RefCell<Option<Pane>>> = Rc::default();
 
     let bin = adw::BreakpointBin::new();
     bin.set_size_request(360, 400);
@@ -122,71 +149,115 @@ pub fn home(model: &Rc<Model>) -> Home {
 
     // ---- Data into widgets.
     let refs: Rc<RefCell<Vec<ItemRef>>> = Rc::default();
-    let filters: Rc<RefCell<Vec<Filter>>> = Rc::default();
+    let filters: Rc<RefCell<Vec<Nav>>> = Rc::default();
     let shown_detail: Rc<RefCell<Option<(ItemRef, u64)>>> = Rc::default();
     let filling = Rc::new(std::cell::Cell::new(false));
 
     let fill_sidebar = {
         let (m, sidebar_list, filters, filling) = (model.clone(), sidebar_list.clone(), filters.clone(), filling.clone());
+        let drawn = RefCell::new(String::new());
         move || {
             filling.set(true);
-            while let Some(c) = sidebar_list.first_child() {
-                sidebar_list.remove(&c);
-            }
-            let mut fs = vec![];
-            let row = |icon: &str, text: &str, count: Option<u32>| {
-                let h = hbox(10);
-                h.set_margin_top(4);
-                h.set_margin_bottom(4);
-                h.append(&gtk::Image::from_icon_name(icon));
-                let l = label(text, &[]);
-                l.set_ellipsize(pango::EllipsizeMode::End);
-                l.set_hexpand(true);
-                h.append(&l);
-                if let Some(n) = count {
-                    h.append(&label(&n.to_string(), &["muted", "caption"]));
-                }
-                let r = gtk::ListBoxRow::new();
-                r.set_child(Some(&h));
-                r
-            };
-            for (f, icon, text) in [
-                (Filter::All, "view-list-symbolic", "All items"),
-                (Filter::Favorites, "starred-symbolic", "Favorites"),
-                (Filter::Archive, "folder-symbolic", "Archive"),
-                (Filter::Trash, "user-trash-symbolic", "Recently Deleted"),
-                (Filter::Watchtower, "security-high-symbolic", "Watchtower"),
-            ] {
-                let n = if f == Filter::Watchtower { Some(m.watch_count()).filter(|n| *n > 0) } else { None };
-                sidebar_list.append(&row(icon, text, n));
-                fs.push(f);
-            }
             let accounts = m.accounts.borrow().clone();
             let vaults = m.vaults.borrow().clone();
-            for a in &accounts {
-                let h = label(if accounts.len() > 1 { &a.username } else { "Vaults" }, &["heading", "muted"]);
-                h.set_margin_top(12);
-                h.set_margin_start(6);
-                if accounts.len() > 1 {
-                    h.set_text(&account_label(&a.server, &a.username));
-                    h.set_ellipsize(pango::EllipsizeMode::End);
+            let unread = m.inbox_count();
+            let watch = m.watch_count();
+            // Drawn again only when the rows change: a selection alone keeps them (and the keyboard's place in them).
+            let sig = format!(
+                "{:?}|{:?}|{unread}|{watch}",
+                accounts.iter().map(|a| (&a.id, &a.server, &a.username)).collect::<Vec<_>>(),
+                vaults.iter().map(|v| (&v.account_id, &v.id, &v.name, v.role == Some(Role::Reader), v.item_count)).collect::<Vec<_>>()
+            );
+            let focused = sidebar_list.root().and_then(|r| r.focus()).is_some_and(|f| f.is_ancestor(&sidebar_list));
+            if *drawn.borrow() != sig {
+                *drawn.borrow_mut() = sig;
+                while let Some(c) = sidebar_list.first_child() {
+                    sidebar_list.remove(&c);
                 }
-                let r = gtk::ListBoxRow::new();
-                r.set_child(Some(&h));
-                r.set_activatable(false);
-                r.set_selectable(false);
-                sidebar_list.append(&r);
-                fs.push(Filter::All); // placeholder for the header
-                for v in vaults.iter().filter(|v| v.account_id == a.id) {
-                    let name = if v.name.is_empty() { "Untitled vault" } else { &v.name };
-                    sidebar_list.append(&row(if v.role == Some(Role::Reader) { "view-reveal-symbolic" } else { "drive-harddisk-symbolic" }, name, Some(v.item_count)));
-                    fs.push(Filter::Vault(v.account_id.clone(), v.id.clone()));
+                let mut fs = vec![];
+                let row_with = |icon: &str, text: &str, count: Option<u32>, class: &str| {
+                    let h = hbox(10);
+                    h.set_margin_top(4);
+                    h.set_margin_bottom(4);
+                    h.append(&gtk::Image::from_icon_name(icon));
+                    let l = label(text, &[]);
+                    l.set_ellipsize(pango::EllipsizeMode::End);
+                    l.set_hexpand(true);
+                    h.append(&l);
+                    if let Some(n) = count {
+                        h.append(&label(&n.to_string(), &[class, "caption"]));
+                    }
+                    let r = gtk::ListBoxRow::new();
+                    r.set_child(Some(&h));
+                    r
+                };
+                let row = |icon: &str, text: &str, count: Option<u32>| row_with(icon, text, count, "muted");
+                for (f, icon, text) in [
+                    (Filter::All, "view-list-symbolic", "All items"),
+                    (Filter::Favorites, "starred-symbolic", "Favorites"),
+                    (Filter::Archive, "folder-symbolic", "Archive"),
+                    (Filter::Trash, "user-trash-symbolic", "Recently Deleted"),
+                    (Filter::Watchtower, "security-high-symbolic", "Watchtower"),
+                ] {
+                    let n = if f == Filter::Watchtower { Some(watch).filter(|n| *n > 0) } else { None };
+                    sidebar_list.append(&row(icon, text, n));
+                    fs.push(Nav::Items(f));
                 }
+                for a in &accounts {
+                    let h = label(if accounts.len() > 1 { &a.username } else { "Vaults" }, &["heading", "muted"]);
+                    h.set_margin_top(12);
+                    h.set_margin_start(6);
+                    if accounts.len() > 1 {
+                        h.set_text(&account_label(&a.server, &a.username));
+                        h.set_ellipsize(pango::EllipsizeMode::End);
+                    }
+                    let r = gtk::ListBoxRow::new();
+                    r.set_child(Some(&h));
+                    r.set_activatable(false);
+                    r.set_selectable(false);
+                    sidebar_list.append(&r);
+                    fs.push(Nav::Heading);
+                    for v in vaults.iter().filter(|v| v.account_id == a.id) {
+                        let name = if v.name.is_empty() { "Untitled vault" } else { &v.name };
+                        sidebar_list.append(&row(if v.role == Some(Role::Reader) { "view-reveal-symbolic" } else { "drive-harddisk-symbolic" }, name, Some(v.item_count)));
+                        fs.push(Nav::Items(Filter::Vault(v.account_id.clone(), v.id.clone())));
+                    }
+                }
+                let gap = gtk::ListBoxRow::new();
+                gap.set_child(Some(&gtk::Box::new(gtk::Orientation::Horizontal, 0)));
+                gap.set_activatable(false);
+                gap.set_selectable(false);
+                gap.set_can_focus(false);
+                gap.add_css_class("sidebar-gap");
+                sidebar_list.append(&gap);
+                fs.push(Nav::Heading);
+                // The Inbox's count is news, in the accent.
+                let inbox = row_with("mail-unread-symbolic", "Inbox", (unread > 0).then_some(unread as u32), "accent");
+                inbox.update_property(&[gtk::accessible::Property::Label(&if unread > 0 { format!("Inbox, {unread} new") } else { "Inbox".into() })]);
+                sidebar_list.append(&inbox);
+                fs.push(Nav::Page(Page::Inbox));
+                sidebar_list.append(&row("system-users-symbolic", "Vaults and sharing", None));
+                fs.push(Nav::Page(Page::Sharing));
+                sidebar_list.append(&row("application-x-executable-symbolic", "Agents", None));
+                fs.push(Nav::Page(Page::Agents));
+                *filters.borrow_mut() = fs;
             }
-            let current = m.filter.borrow().clone();
-            let idx = fs.iter().position(|f| *f == current).unwrap_or(0);
-            *filters.borrow_mut() = fs;
-            sidebar_list.select_row(sidebar_list.row_at_index(idx as i32).as_ref());
+            let current = match m.page.get() {
+                Some(p) => Nav::Page(p),
+                None => Nav::Items(m.filter.borrow().clone()),
+            };
+            let idx = filters.borrow().iter().position(|f| *f == current).unwrap_or(0);
+            let row = sidebar_list.row_at_index(idx as i32);
+            if sidebar_list.selected_row() != row {
+                sidebar_list.select_row(row.as_ref());
+            }
+            // Drawn again with the keyboard in it: back to the selected row, so arrow keys keep moving.
+            if focused
+                && sidebar_list.focus_child().is_none()
+                && let Some(r) = row
+            {
+                r.grab_focus();
+            }
             filling.set(false);
         }
     };
@@ -312,25 +383,87 @@ pub fn home(model: &Rc<Model>) -> Home {
     };
 
     let refresh: Rc<dyn Fn()> = {
-        let (fs, fl, fd) = (fill_sidebar.clone(), fill_list.clone(), fill_detail.clone());
+        let (fs, fl, fd, pane) = (fill_sidebar.clone(), fill_list.clone(), fill_detail.clone(), pane.clone());
         Rc::new(move || {
             fs();
             fl();
             fd();
+            if let Some(p) = pane.borrow().as_ref() {
+                (p.refresh)();
+            }
+        })
+    };
+
+    // A page built afresh each time it's opened; the items again with None.
+    let open: Rc<dyn Fn(Option<Page>)> = {
+        let (m, content, page_host, pane, outer_w, fs) = (model.clone(), content.downgrade(), page_host.downgrade(), pane.clone(), outer.downgrade(), fill_sidebar.clone());
+        Rc::new(move |p: Option<Page>| {
+            let (Some(content), Some(page_host), Some(outer)) = (content.upgrade(), page_host.upgrade(), outer_w.upgrade()) else { return };
+            m.page.set(p);
+            let Some(p) = p else {
+                pane.borrow_mut().take();
+                page_host.set_child(None::<&gtk::Widget>);
+                content.set_visible_child_name("items");
+                fs();
+                return;
+            };
+            // No item stays selected behind a page, so the copy and edit shortcuts reach nothing hidden.
+            *m.selected.borrow_mut() = None;
+            let toggle = gtk::ToggleButton::new();
+            toggle.set_icon_name("sidebar-show-symbolic");
+            toggle.set_tooltip_text(Some("Vaults"));
+            outer.bind_property("show-sidebar", &toggle, "active").bidirectional().sync_create().build();
+            outer.bind_property("collapsed", &toggle, "visible").sync_create().build();
+            let built = match p {
+                Page::Inbox => crate::inbox::pane(&m, toggle.upcast()),
+                Page::Sharing => crate::sharing::pane(&m, toggle.upcast()),
+                Page::Agents => crate::agents::pane(&m, toggle.upcast()),
+            };
+            page_host.set_child(Some(&built.root));
+            *pane.borrow_mut() = Some(built);
+            content.set_visible_child_name("page");
+            if outer.is_collapsed() {
+                outer.set_show_sidebar(false);
+            }
+            m.reload();
         })
     };
 
     {
         // Weak: the panes hold these lists, and a lock must free them (and the secrets they show).
-        let (m, filters, filling, outer, inner) = (model.clone(), filters.clone(), filling.clone(), outer.downgrade(), inner.downgrade());
+        let (m, filters, filling, outer, inner, open) = (model.clone(), filters.clone(), filling.clone(), outer.downgrade(), inner.downgrade(), Rc::downgrade(&open));
+        // Return on a page's row goes into the page (Tab walks the sidebar's rows).
+        let (filters2, page_host2) = (filters.clone(), page_host.downgrade());
+        sidebar_list.connect_row_activated(move |_, row| {
+            if matches!(filters2.borrow().get(row.index() as usize), Some(Nav::Page(_)))
+                && let Some(p) = page_host2.upgrade()
+            {
+                p.child_focus(gtk::DirectionType::TabForward);
+            }
+        });
         sidebar_list.connect_row_selected(move |_, row| {
-            let (Some(outer), Some(inner)) = (outer.upgrade(), inner.upgrade()) else { return };
+            let (Some(outer), Some(inner), Some(open)) = (outer.upgrade(), inner.upgrade(), open.upgrade()) else { return };
             if filling.get() {
                 return;
             }
             let Some(row) = row else { return };
-            let Some(f) = filters.borrow().get(row.index() as usize).cloned() else { return };
-            if *m.filter.borrow() == f {
+            // Not borrowed while it runs: opening a page draws the sidebar again.
+            let nav = filters.borrow().get(row.index() as usize).cloned();
+            let f = match nav {
+                Some(Nav::Items(f)) => f,
+                Some(Nav::Page(p)) => {
+                    if m.page.get() != Some(p) {
+                        open(Some(p));
+                    }
+                    return;
+                }
+                _ => return,
+            };
+            let was_page = m.page.get().is_some();
+            if was_page {
+                open(None);
+            }
+            if *m.filter.borrow() == f && !was_page {
                 return;
             }
             let watchtower = f == Filter::Watchtower;
@@ -387,7 +520,7 @@ pub fn home(model: &Rc<Model>) -> Home {
     }
     refresh();
     ui::focus_when_shown(&bin, &search);
-    Home { root: bin.upcast(), search, refresh }
+    Home { root: bin.upcast(), search, refresh, open }
 }
 
 fn gio_menu() -> gtk::gio::Menu {
@@ -569,6 +702,10 @@ fn detail(model: &Rc<Model>, r: &ItemRef) -> (gtk::Widget, String) {
             edit.set_action_name(Some("win.edit"));
             header.pack_end(&edit);
         }
+        let share = ui::icon_button("send-to-symbolic", "Share");
+        let (m, rr, t) = (model.clone(), r.clone(), d.title.clone());
+        share.connect_clicked(move |b| crate::sharing::share_item(b, &m, &rr, &t));
+        header.pack_end(&share);
         let star = ui::icon_button(
             if d.favorite { "starred-symbolic" } else { "non-starred-symbolic" },
             if d.favorite { "Remove from Favorites" } else { "Add to Favorites" },

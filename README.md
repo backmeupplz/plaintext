@@ -98,7 +98,7 @@ Claude Desktop (`claude_desktop_config.json`) and Cursor (`~/.cursor/mcp.json`) 
 
 ## Linux desktop app
 
-`linux/` is the GTK4 + libadwaita app: onboarding, unlock with your password, fingerprint (fprintd) or face (Howdy), several accounts, every kind of item, the generator, one-time codes and attachments, in three panes that fold up on narrow windows. Build it with GTK 4.14 and libadwaita 1.5 or later (`gtk4 libadwaita` on Arch, `libgtk-4-dev libadwaita-1-dev libdbus-1-dev` on Debian and Ubuntu):
+`linux/` is the GTK4 + libadwaita app: onboarding, unlock with your password, fingerprint (fprintd) or face (Howdy), several accounts, every kind of item, the generator, one-time codes and attachments, sharing (new vaults, renaming, sharing them with roles and expiry, verifying people, sending items, share links, invites), the Inbox and agents, in three panes that fold up on narrow windows. Build it with GTK 4.14 and libadwaita 1.5 or later (`gtk4 libadwaita` on Arch, `libgtk-4-dev libadwaita-1-dev libdbus-1-dev` on Debian and Ubuntu):
 
 ```sh
 cd linux && cargo build --release && ./target/release/plaintext-desktop
@@ -112,7 +112,7 @@ sudo install -Dm644 linux/com.borodutch.Plaintext.policy /usr/share/polkit-1/act
 
 The lock screen then shows your desktop's authentication prompt while Howdy looks for your face. With polkit 127 or later, Howdy needs camera access in the prompt's helper service: the AUR `howdy` package adds it, elsewhere see [boltgolt/howdy#1077](https://github.com/boltgolt/howdy/issues/1077).
 
-Shortcuts follow the Mac app with Ctrl: Ctrl+F search, Ctrl+N new item, Ctrl+E edit, Ctrl+C copies the selected item's password (unless text is selected), Ctrl+Shift+C its username, Ctrl+Alt+C its one-time code, Ctrl+S saves in the editor, Ctrl+L locks, F5 syncs, Ctrl+, opens Settings.
+Shortcuts follow the Mac app with Ctrl: Ctrl+F search, Ctrl+N new item, Ctrl+E edit, Ctrl+C copies the selected item's password (unless text is selected), Ctrl+Shift+C its username, Ctrl+Alt+C its one-time code, Ctrl+I opens the Inbox, Ctrl+S saves in the editor, Ctrl+L locks, F5 syncs, Ctrl+, opens Settings.
 
 ## Develop
 
