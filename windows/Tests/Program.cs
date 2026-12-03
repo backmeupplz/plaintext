@@ -319,8 +319,8 @@ Check(mb.Toast == null, "work that ends after a lock shows no toast over the loc
 Check(await m.Call(c => c.VerifyScanned(acct, bobCode)) == "bob", "scanning bob's code verifies him");
 await m.Call(c => c.Revoke(acct, family, "bob"));
 Check((await m.Call(c => c.Members(acct, family))).All(x => x.Username != "bob"), "removing bob takes him off the vault");
-var made = await m.Call(c => c.CreateAgent(acct, "deploy-bot", family, Role.Reader, Model.ExpiresAt(604_800)));
-Check(made.Key.StartsWith("ptk_") && made.Warning == null, "a new agent's key, shown once");
+var newAgent = await m.Call(c => c.CreateAgent(acct, "deploy-bot", family, Role.Reader, Model.ExpiresAt(604_800)));
+Check(newAgent.Key.StartsWith("ptk_") && newAgent.Warning == null, "a new agent's key, shown once");
 var agents = await m.Call(c => c.Agents(acct));
 Check(agents.Length == 1 && agents[0].Name == "deploy-bot" && !agents[0].Disabled && agents[0].Access[0].VaultId == family && agents[0].Access[0].Role == Role.Reader,
     "the agent can view the vault it was given");
