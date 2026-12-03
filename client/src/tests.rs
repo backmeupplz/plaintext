@@ -901,6 +901,15 @@ fn plans() {
     // Just that one: cus_4 has no subscription, so it isn't called, nor the cancelled sub_ok again.
     assert!(stripe_calls.recv_timeout(std::time::Duration::from_millis(300)).is_err());
     assert_eq!(count(&path, "SELECT COUNT(*) FROM accounts WHERE username = 'dave'"), 0);
+    // Disabling an account cancels its subscription too: it can't sign in to do that itself.
+    let _ = join(Http::new(&url), "erin", "erin pw", None, "t");
+    let erin_id: String = plaintext_server::open_db(path.to_str().unwrap())
+        .unwrap()
+        .query_row("SELECT lower(hex(id)) FROM accounts WHERE username = 'erin'", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(send(checkout("cus_5", &erin_id, "subscription", Some("sub_ok")), now(), secret), 200);
+    alice.disable_user("erin").unwrap();
+    assert!(stripe_calls.recv_timeout(std::time::Duration::from_secs(5)).unwrap().starts_with("delete /v1/subscriptions/sub_ok "));
     // A customer still tied to an account deleted before deletion untied them is untied on start.
     let db = plaintext_server::open_db(path.to_str().unwrap()).unwrap();
     // (Foreign keys were off then.)

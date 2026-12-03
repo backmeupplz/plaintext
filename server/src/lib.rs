@@ -185,6 +185,10 @@ pub fn open_db(path: &str) -> rusqlite::Result<Connection> {
     if !has_col(&c, "accounts", "notice_seen")? {
         c.execute_batch("ALTER TABLE accounts ADD COLUMN notice_seen TEXT;")?;
     }
+    // When `purge` emailed that the account will be deleted (seconds; 0: never).
+    if !has_col(&c, "accounts", "purge_notice")? {
+        c.execute_batch("ALTER TABLE accounts ADD COLUMN purge_notice INTEGER NOT NULL DEFAULT 0;")?;
+    }
     // Plans of accounts deleted before deletion dropped them (foreign keys aren't enforced).
     c.execute("DELETE FROM plans WHERE account_id NOT IN (SELECT id FROM accounts)", [])?;
     // Their Stripe customers too: untied, as `delete_account` does now.
@@ -220,8 +224,15 @@ fn cleanup(db: &Connection) -> rusqlite::Result<()> {
 /// 12 months or more.
 const PURGE_AFTER: u64 = 366 * 86400;
 
-/// Who `purge` deletes as of `?1` (the cutoff), all of them or just account `?2`.
-const PURGE_DUE: &str = "SELECT a.id, a.username FROM accounts a JOIN plans p ON p.account_id = a.id
+/// How long before deleting an account Stripe has a customer for `purge` emails the
+/// address it paid with (Quebec's Consumer Protection Act, s. 11.3, asks for 60 days).
+const PURGE_NOTICE: u64 = 60 * 86400;
+
+/// Who `purge` deletes as of `?1` (the cutoff), all of them or just account `?2`, with
+/// when it emailed them (`accounts.purge_notice`) and their latest Stripe customer.
+const PURGE_DUE: &str = "SELECT a.id, a.username, a.purge_notice,
+       (SELECT b.customer FROM billing b WHERE b.account_id = a.id ORDER BY b.created DESC LIMIT 1)
+     FROM accounts a JOIN plans p ON p.account_id = a.id
      WHERE a.kind = 'human' AND a.admin = 0 AND a.disabled = 0 AND p.until <= ?1 AND a.created <= ?1
        AND NOT EXISTS (SELECT 1 FROM accounts s WHERE (s.id = a.id OR s.owner = a.username) AND s.last_login > ?1 * 1000)
        AND NOT EXISTS (SELECT 1 FROM billing b WHERE b.account_id = a.id AND b.until > ?1)
@@ -230,34 +241,77 @@ const PURGE_DUE: &str = "SELECT a.id, a.username FROM accounts a JOIN plans p ON
 /// Deletes the accounts whose plan lapsed `PURGE_AFTER` ago, with no sign-in since
 /// by them or their agents, once `purge_since` is that long ago too (DESIGN
 /// "Plans"). Never the admin's or a disabled one, nor one Stripe has paid for
-/// since. An account whose deletion would be refused, or would take a vault from
-/// others (`erase_account`), stays. Locks `db` per account, so requests aren't held
-/// up for the whole run. Logs only counts, when something was deleted or the number
-/// kept changed. Returns the Stripe customers to cancel.
+/// since. One Stripe has a customer for is first emailed (`purge_mail`), and
+/// deleted only `PURGE_NOTICE` after that email, if it's still due; one that can't
+/// be emailed stays. An account whose deletion would be refused, or would take a
+/// vault from others (`erase_account`), stays. Locks `db` per account, so requests
+/// aren't held up for the whole run. Logs only counts (and why emails failed), when
+/// something was deleted or emailed or the numbers kept changed. Returns the Stripe
+/// customers to cancel.
 // ponytail: accounts kept that way are tried again every run, and the agent check
 // scans `accounts` per candidate; remember them, or index `owner`, if there are ever many.
 fn purge(db: &Mutex<Connection>, cfg: &Config) -> Vec<(String, Option<String>)> {
-    let Some(cutoff) = cfg.purge_since.and_then(|since| now().checked_sub(PURGE_AFTER).filter(|&c| c >= since)) else {
+    let t = now();
+    let Some(cutoff) = cfg.purge_since.and_then(|since| t.checked_sub(PURGE_AFTER).filter(|&c| c >= since)) else {
         return vec![];
     };
-    let due = |c: &Connection, id: Option<&[u8]>| -> rusqlite::Result<Vec<(Vec<u8>, String)>> {
-        c.prepare(PURGE_DUE)?.query_map(params![cutoff as i64, id], |r| Ok((r.get(0)?, r.get(1)?)))?.collect()
+    type Due = (Vec<u8>, String, u64, Option<String>);
+    let due = |c: &Connection, id: Option<&[u8]>| -> rusqlite::Result<Vec<Due>> {
+        c.prepare(PURGE_DUE)?.query_map(params![cutoff as i64, id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?.collect()
     };
-    let all = match due(&lock(db), None) {
-        Ok(all) => all,
-        Err(e) => {
+    // An email counts if it came after the plan lapsed and the last sign-in, which is
+    // the client's clock, so up to `LOGIN_SKEW_MS` behind ours.
+    let fresh = |notice: u64| notice > cutoff + LOGIN_SKEW_MS / 1000;
+    // Deletable: nobody to email, or emailed long enough ago.
+    let ready = |notice: u64, customer: &Option<String>| customer.is_none() || (fresh(notice) && notice + PURGE_NOTICE <= t);
+    let (all, when) = {
+        let conn = lock(db);
+        (due(&conn, None), conn.query_row("SELECT date(?, 'unixepoch')", [(t + PURGE_NOTICE) as i64], |r| r.get::<_, String>(0)))
+    };
+    let (all, when) = match (all, when) {
+        (Ok(all), Ok(when)) => (all, when),
+        (Err(e), _) | (_, Err(e)) => {
             eprintln!("purge failed: {e}");
             return vec![];
         }
     };
-    static KEPT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-    let (mut gone, mut kept, mut customers) = (0, 0, vec![]);
-    for (id, username) in &all {
+    static LAST: Mutex<(usize, usize)> = Mutex::new((0, 0));
+    let (mut gone, mut kept, mut mailed, mut unmailed, mut why, mut customers) = (0, 0, 0, 0, vec![], vec![]);
+    for (id, username, notice, customer) in &all {
+        if let Some(customer) = customer.as_deref().filter(|_| !fresh(*notice)) {
+            if cfg.mailgun.is_none() || cfg.stripe_key.is_none() {
+                unmailed += 1;
+                continue;
+            }
+            // Nobody is told of a deletion that would be refused: a trial run, rolled back.
+            let refused = lock(db).transaction().map_err(db_err).and_then(|tx| erase_account(&tx, cfg, id, username, &|_| false, true));
+            if let Err((code, e)) = refused {
+                match code {
+                    StatusCode::CONFLICT => kept += 1,
+                    _ => eprintln!("purge failed: {e}"),
+                }
+                continue;
+            }
+            match purge_mail(cfg, customer, username, &when) {
+                Ok(()) => match lock(db).execute("UPDATE accounts SET purge_notice = ? WHERE id = ?", params![now() as i64, id]) {
+                    Ok(_) => mailed += 1,
+                    Err(e) => eprintln!("purge: emailed Stripe customer {customer} that its account will be deleted, but couldn't note it, so it will be emailed again: {e}"),
+                },
+                Err(e) => {
+                    unmailed += 1;
+                    why.extend(e.map(|e| format!("purge: couldn't email Stripe customer {customer} that its account will be deleted ({e}), so the account stays")));
+                }
+            }
+            continue;
+        }
+        if !ready(*notice, customer) {
+            continue;
+        }
         let mut conn = lock(db);
         // Dropping the transaction on a refusal rolls it back. It may have signed in,
         // or been paid for, since the list was made.
         let done = conn.transaction().map_err(db_err).and_then(|tx| {
-            if due(&tx, Some(id)).map_err(db_err)?.is_empty() {
+            if !due(&tx, Some(id)).map_err(db_err)?.first().is_some_and(|(_, _, n, c)| ready(*n, c)) {
                 return Ok(None);
             }
             let c = erase_account(&tx, cfg, id, username, &|_| false, true)?;
@@ -274,11 +328,59 @@ fn purge(db: &Mutex<Connection>, cfg: &Config) -> Vec<(String, Option<String>)> 
             Err((_, e)) => eprintln!("purge failed: {e}"),
         }
     }
-    let changed = KEPT.swap(kept, std::sync::atomic::Ordering::Relaxed) != kept;
-    if gone > 0 || changed {
-        eprintln!("purge: accounts read-only for 12 months with no sign-in: {gone} deleted, {kept} kept as others would lose a vault");
+    let changed = std::mem::replace(&mut *lock(&LAST), (kept, unmailed)) != (kept, unmailed);
+    if gone > 0 || mailed > 0 || changed {
+        why.iter().for_each(|w| eprintln!("{w}"));
+        eprintln!(
+            "purge: accounts read-only for 12 months with no sign-in: {gone} deleted, {mailed} emailed that they will be on or after {when}, {kept} kept as others would lose a vault, {unmailed} kept as they couldn't be emailed"
+        );
     }
     customers
+}
+
+/// Emails the address Stripe customer `customer` paid with that account `username`
+/// will be deleted on or after `when` (`purge`). The address comes from the
+/// customer's latest complete Checkout Session (the restricted key can read those,
+/// not customers) and is neither stored nor logged. `Err(None)`: there's no Mailgun
+/// or Stripe key to do it with.
+fn purge_mail(cfg: &Config, customer: &str, username: &str, when: &str) -> Result<(), Option<String>> {
+    use base64::Engine;
+    let (Some((mail_key, domain)), Some(stripe_key)) = (&cfg.mailgun, &cfg.stripe_key) else { return Err(None) };
+    let web: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(std::time::Duration::from_secs(10))).http_status_as_error(false).build().into();
+    let url = format!("{}/v1/checkout/sessions", cfg.stripe_api.as_deref().unwrap_or("https://api.stripe.com"));
+    let mut r = web
+        .get(&url)
+        .query("customer", customer)
+        .query("status", "complete")
+        .query("limit", "1")
+        .header("authorization", format!("Bearer {stripe_key}"))
+        .call()
+        .map_err(|e| Some(e.to_string()))?;
+    let body: serde_json::Value = serde_json::from_str(&r.body_mut().read_to_string().unwrap_or_default()).unwrap_or_default();
+    let Some(to) = body["data"][0]["customer_details"]["email"].as_str().filter(|_| r.status().is_success()) else {
+        return Err(Some(format!("Stripe answered {} with no email address: {}", r.status().as_u16(), body["error"]["message"].as_str().unwrap_or_default())));
+    };
+    let text = format!(
+        "Hello,\n\n\
+         The Plaintext Cloud account {username} has been read-only for more than a year, since its plan ended, and nobody has signed in to it in that time. As our terms say (https://getplaintext.org/terms/#lapsed), we'll delete it on or after {when}, along with the vaults nobody else uses.\n\n\
+         To keep it, sign in to it in any Plaintext app before then, or renew its plan. To keep your items but not the account, sign in, export them and then delete the account.\n\n\
+         We're writing to the email address you paid with, which Stripe keeps for us and our server doesn't store. If you have a question, just reply.\n\n\
+         Plaintext Cloud\n"
+    );
+    let url = format!("{}/v3/{domain}/messages", cfg.mailgun_api.as_deref().unwrap_or("https://api.mailgun.net"));
+    let auth = base64::engine::general_purpose::STANDARD.encode(format!("api:{mail_key}"));
+    let form = [
+        ("from", format!("Plaintext Cloud <plaintext@{domain}>")),
+        ("h:Reply-To", "support@borodutch.com".into()),
+        ("to", to.into()),
+        ("subject", format!("Your Plaintext Cloud account {username} will be deleted on or after {when}")),
+        ("text", text),
+    ];
+    match web.post(&url).header("authorization", format!("Basic {auth}")).send_form(form) {
+        Ok(r) if r.status().is_success() => Ok(()),
+        Ok(r) => Err(Some(format!("Mailgun answered {}", r.status().as_u16()))),
+        Err(e) => Err(Some(e.to_string())),
+    }
 }
 
 /// Writes a consistent copy of the database at `db_path` to `<dir>/backup/<name>`,
@@ -378,6 +480,12 @@ pub struct Config {
     /// counting those 12 months from here at the earliest. `None`: it never runs
     /// (`PLAINTEXT_PURGE_SINCE`, unset on self-hosted servers).
     pub purge_since: Option<u64>,
+    /// A Mailgun API key and sending domain (`PLAINTEXT_MAILGUN_API_KEY`,
+    /// `PLAINTEXT_MAILGUN_DOMAIN`): `purge` emails an account Stripe has a customer
+    /// for `PURGE_NOTICE` before deleting it. `None`: it never deletes such an account.
+    pub mailgun: Option<(String, String)>,
+    /// Where Mailgun's API is. `None`: `https://api.mailgun.net` (tests run their own).
+    pub mailgun_api: Option<String>,
 }
 
 /// The longest notice text (`PLAINTEXT_NOTICE`), in bytes: room to quote an old and a
@@ -1825,21 +1933,32 @@ fn user_rows(db: &Connection, sql: &str, arg: &str) -> R<Vec<UserInfo>> {
     Ok(list)
 }
 
-async fn disable_user(State(db): State<Db>, h: HeaderMap, Path(name): Path<String>) -> R<StatusCode> {
-    let db = lock(&db);
-    let c = caller(&db, &h)?;
+/// Their Stripe subscriptions are cancelled (`cancel_subscriptions`): they can't sign
+/// in to cancel them, and the terms refund the time paid for and not yet used.
+async fn disable_user(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Config>, h: HeaderMap, Path(name): Path<String>) -> R<StatusCode> {
+    let customers = disable(&lock(&db), &h, &name)?;
+    if !customers.is_empty() {
+        let _ = tokio::task::spawn_blocking(move || cancel_subscriptions(&cfg, customers, "its account was disabled, so refund the time it paid for and hadn't used")).await;
+    }
+    Ok(StatusCode::NO_CONTENT)
+}
+
+fn disable(db: &Connection, h: &HeaderMap, name: &str) -> R<Vec<(String, Option<String>)>> {
+    let c = caller(db, h)?;
     // Admins disable anyone but themselves; humans disable the agents they own.
     let owner: Option<Option<String>> =
-        db.query_row("SELECT owner FROM accounts WHERE username = ?", [&name], |r| r.get(0)).optional().map_err(db_err)?;
+        db.query_row("SELECT owner FROM accounts WHERE username = ?", [name], |r| r.get(0)).optional().map_err(db_err)?;
     let Some(owner) = owner else { return Err((StatusCode::NOT_FOUND, "no such user")) };
     if name == c.username || !(c.admin || owner.as_deref() == Some(c.username.as_str())) {
         return Err(DENIED);
     }
     // Their agents go with them: the person still holds the agents' keys.
-    db.execute(&format!("UPDATE accounts SET disabled = 1 WHERE {}", in_set("username")), [&name]).map_err(db_err)?;
-    db.execute(&format!("DELETE FROM sessions WHERE account_id IN (SELECT id FROM accounts WHERE {})", in_set("username")), [&name])
+    db.execute(&format!("UPDATE accounts SET disabled = 1 WHERE {}", in_set("username")), [name]).map_err(db_err)?;
+    db.execute(&format!("DELETE FROM sessions WHERE account_id IN (SELECT id FROM accounts WHERE {})", in_set("username")), [name])
         .map_err(db_err)?;
-    Ok(StatusCode::NO_CONTENT)
+    db.prepare("SELECT customer, subscription FROM billing WHERE account_id = (SELECT id FROM accounts WHERE username = ?)")
+        .and_then(|mut st| st.query_map([name], |r| Ok((r.get(0)?, r.get(1)?)))?.collect())
+        .map_err(db_err)
 }
 
 // ---------- Plans ----------
@@ -2049,6 +2168,10 @@ async fn stripe(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Conf
             // with nobody to pay for (the account was deleted) is the operator's to refund.
             if bound.is_none() && o["billing_reason"].as_str() != Some("subscription_create") {
                 eprintln!("stripe: invoice {id} paid by customer {customer}, who pays for no account (deleted, or replaced by a later checkout?): cancel and refund it in Stripe");
+            } else if let Some(a) = &bound
+                && db.query_row("SELECT disabled FROM accounts WHERE id = ?", [a], |r| r.get(0)).unwrap_or(false)
+            {
+                eprintln!("stripe: invoice {id} paid by customer {customer}, whose account is disabled: cancel and refund it in Stripe");
             }
         }
         _ => return Ok(StatusCode::OK),
@@ -3187,7 +3310,8 @@ mod tests {
 
     /// Who `purge` deletes: lapsed a year ago with no sign-in since, theirs or their
     /// agents', once the apps have warned for a year; never the only owner of a vault
-    /// others use, nor an account Stripe has paid for since.
+    /// others use, nor an account Stripe has paid for since; one Stripe has a customer
+    /// for only 60 days after emailing the address it paid with.
     #[test]
     fn purge() {
         let db = super::open_db(":memory:").unwrap();
@@ -3201,7 +3325,7 @@ mod tests {
             .unwrap();
         };
         account(1, "root", None, old, true);
-        for (id, name, login) in [(1, "root", old), (2, "gone", old), (3, "fresh", now), (4, "botty", old), (6, "solo", old), (7, "renewed", old), (8, "full", old), (9, "off", old), (10, "paid", old)] {
+        for (id, name, login) in [(1, "root", old), (2, "gone", old), (3, "fresh", now), (4, "botty", old), (6, "solo", old), (7, "renewed", old), (8, "full", old), (9, "off", old), (10, "paid", old), (12, "trial", old)] {
             if id > 1 {
                 account(id, name, None, login, false);
             }
@@ -3211,7 +3335,7 @@ mod tests {
         account(5, "botty-bot", Some("botty"), now, false);
         account(11, "gone-bot", Some("gone"), old, false);
         db.execute_batch(&format!(
-            "INSERT INTO billing(customer, account_id, until, subscription) VALUES ('cus_gone', x'02', {old}, 'sub_gone'), ('cus_paid', x'0a', {}, NULL)",
+            "INSERT INTO billing(customer, account_id, until, subscription) VALUES ('cus_gone', x'02', {old}, 'sub_gone'), ('cus_paid', x'0a', {}, NULL), ('cus_solo', x'06', {old}, NULL)",
             now + 1000
         ))
         .unwrap();
@@ -3240,11 +3364,82 @@ mod tests {
             assert!(super::purge(&db, &super::Config { purge_since: since, quota: Some(0), ..Default::default() }).is_empty());
             assert_eq!(names(&db.lock().unwrap(), "SELECT username FROM accounts ORDER BY id"), all, "off, or the apps haven't warned for a year");
         }
-        let customers = super::purge(&db, &super::Config { purge_since: Some(old), quota: Some(0), ..Default::default() });
+        // Never paid: deleted. gone has a Stripe customer, but no way to email it.
+        let cfg = super::Config { purge_since: Some(old), quota: Some(0), ..Default::default() };
+        assert!(super::purge(&db, &cfg).is_empty());
+        let left = ["root", "gone", "fresh", "botty", "botty-bot", "solo", "renewed", "full", "off", "paid", "gone-bot"];
+        assert_eq!(names(&db.lock().unwrap(), "SELECT username FROM accounts ORDER BY id"), left);
+        // Stripe hands the address its checkout took, and Mailgun sends the email; solo
+        // paid too, but isn't told of a deletion that would be refused.
+        let fail = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let (api, calls) = {
+            use std::io::{BufRead, Read, Write};
+            let fail = fail.clone();
+            let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+            let api = format!("http://{}", listener.local_addr().unwrap());
+            let (tx, rx) = std::sync::mpsc::channel();
+            std::thread::spawn(move || {
+                for mut conn in listener.incoming().flatten() {
+                    let (mut head, mut r) = (String::new(), std::io::BufReader::new(&conn));
+                    while r.read_line(&mut head).unwrap_or(0) > 2 && !head.ends_with("\r\n\r\n") {}
+                    let len = head.to_lowercase().lines().find_map(|l| l.strip_prefix("content-length:")?.trim().parse().ok()).unwrap_or(0);
+                    let mut form = vec![0; len];
+                    let _ = r.read_exact(&mut form);
+                    head += &String::from_utf8_lossy(&form);
+                    let (status, body) = if fail.load(std::sync::atomic::Ordering::Relaxed) {
+                        ("500 Internal Server Error", r#"{"error":{"message":"down"}}"#)
+                    } else if head.starts_with("GET /v1/checkout/sessions?customer=cus_") {
+                        ("200 OK", r#"{"data":[{"customer_details":{"email":"gone@example.org"}}]}"#)
+                    } else {
+                        ("200 OK", "{}")
+                    };
+                    // Before answering, so the test sees it once `purge` returns.
+                    let _ = tx.send(head);
+                    let _ = write!(conn, "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+                }
+            });
+            (api, rx)
+        };
+        let cfg = super::Config {
+            stripe_key: Some("rk_test".into()),
+            stripe_api: Some(api.clone()),
+            mailgun: Some(("key".into(), "mg.example".into())),
+            mailgun_api: Some(api),
+            ..cfg
+        };
+        let notice = |db: &std::sync::Mutex<rusqlite::Connection>| -> u64 { db.lock().unwrap().query_row("SELECT purge_notice FROM accounts WHERE username = 'gone'", [], |r| r.get(0)).unwrap() };
+        let mailed = |calls: &std::sync::mpsc::Receiver<String>| {
+            let (lookup, mail) = (calls.try_recv().unwrap(), calls.try_recv().unwrap());
+            assert!(lookup.contains("status=complete") && lookup.contains("limit=1") && lookup.contains("authorization: Bearer rk_test"), "{lookup}");
+            assert!(mail.starts_with("POST /v3/mg.example/messages ") && mail.contains("authorization: Basic ") && mail.contains("to=gone%40example.org") && mail.contains("+gone+will+be+deleted+on+"), "{mail}");
+            assert!(calls.try_recv().is_err());
+        };
+        // A failed lookup sends nothing, and the account stays, untold, for the next run.
+        fail.store(true, std::sync::atomic::Ordering::Relaxed);
+        assert!(super::purge(&db, &cfg).is_empty());
+        assert!(calls.try_recv().unwrap().starts_with("GET /v1/checkout/sessions?") && calls.try_recv().is_err());
+        assert_eq!(notice(&db), 0);
+        assert_eq!(names(&db.lock().unwrap(), "SELECT username FROM accounts ORDER BY id"), left);
+        fail.store(false, std::sync::atomic::Ordering::Relaxed);
+        for _ in 0..2 {
+            assert!(super::purge(&db, &cfg).is_empty(), "emailed, not deleted");
+            mailed(&calls);
+            assert!(notice(&db) >= now);
+            assert!(super::purge(&db, &cfg).is_empty() && calls.try_recv().is_err(), "emailed once, and kept for 60 days");
+            assert_eq!(names(&db.lock().unwrap(), "SELECT username FROM accounts ORDER BY id"), left);
+            // An email from before the year without a sign-in doesn't count.
+            db.lock().unwrap().execute("UPDATE accounts SET purge_notice = ? WHERE username = 'gone'", [old - 1]).unwrap();
+        }
+        db.lock().unwrap().execute("UPDATE accounts SET purge_notice = ? WHERE username = 'gone'", [now - 59 * 86400]).unwrap();
+        assert!(super::purge(&db, &cfg).is_empty() && calls.try_recv().is_err(), "kept until the email is 60 days old");
+        assert_eq!(names(&db.lock().unwrap(), "SELECT username FROM accounts ORDER BY id"), left);
+        db.lock().unwrap().execute("UPDATE accounts SET purge_notice = ? WHERE username = 'gone'", [now - 61 * 86400]).unwrap();
+        let customers = super::purge(&db, &cfg);
         assert_eq!(customers, [("cus_gone".to_owned(), Some("sub_gone".to_owned()))]);
+        assert!(calls.try_recv().is_err());
         let db = db.into_inner().unwrap();
         assert_eq!(names(&db, "SELECT username FROM accounts ORDER BY id"), ["root", "fresh", "botty", "botty-bot", "solo", "renewed", "full", "off", "paid"]);
-        assert_eq!(names(&db, "SELECT customer FROM billing WHERE account_id IS NOT NULL"), ["cus_paid"]);
+        assert_eq!(names(&db, "SELECT customer FROM billing WHERE account_id IS NOT NULL ORDER BY customer"), ["cus_paid", "cus_solo"]);
         assert_eq!(names(&db, "SELECT hex(id) FROM vaults ORDER BY id"), ["00", "02", "03", "04"], "only the vault nobody else uses goes; a refusal rolls back");
         assert_eq!(names(&db, "SELECT username FROM members WHERE vault_id = x'02'"), ["fresh"]);
     }

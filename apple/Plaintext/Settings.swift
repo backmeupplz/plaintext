@@ -530,7 +530,7 @@ struct DeleteAccount: View {
                 Section {
                     Text("This deletes \(known.name) for good, with its agents, inbox and share links, and every vault nobody else uses. Vaults you share stay with the other members. Nobody can undo this or recover the data.")
                     if model.account(known.id)?.plan != nil {
-                        Text("Its plan ends with it. A subscription is cancelled right away, so any paid time left on it ends there too.")
+                        Text("Its plan ends with it, and a subscription is cancelled right away. On Plaintext Cloud, the paid time it had left is refunded if you write to support@borodutch.com from the email address you paid with.")
                     }
                     if limited {
                         Text("A shared vault that counts against your storage is deleted for everyone if none of the others has room for it, unless you created it, still own it and this device can open it: then your account can't be deleted until one of them has room or you remove them.")
