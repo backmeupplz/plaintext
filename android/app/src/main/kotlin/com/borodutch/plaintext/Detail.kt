@@ -70,6 +70,7 @@ import uniffi.plaintext_ffi.FileData
 import uniffi.plaintext_ffi.ItemData
 import uniffi.plaintext_ffi.Role
 import uniffi.plaintext_ffi.TotpCode
+import uniffi.plaintext_ffi.maxAttachment
 import uniffi.plaintext_ffi.totpCode
 import java.io.File
 import java.util.UUID
@@ -391,8 +392,6 @@ private fun Attachments(ref: ItemRef, data: ItemData, canEdit: Boolean) {
     }
 }
 
-private const val MAX_FILE = 64 * 1024 * 1024
-
 /** Core's safe name is cut by characters; Android file names are limited to 255 bytes. Keeps the extension. */
 fun diskName(name: String): String {
     if (name.toByteArray().size <= 200) return name
@@ -407,18 +406,19 @@ fun readUri(context: Context, uri: Uri): Pair<String, ByteArray> {
     val name = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
         if (c.moveToFirst()) c.getString(0) else null
     } ?: "attachment"
+    val max = maxAttachment().toInt()
     // Read at most one byte past the limit, so a huge (or unknown-size) file never fills memory.
     val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
         val out = java.io.ByteArrayOutputStream()
         val buf = ByteArray(64 * 1024)
-        while (out.size() <= MAX_FILE) {
+        while (out.size() <= max) {
             val n = input.read(buf)
             if (n < 0) break
             out.write(buf, 0, n)
         }
         out.toByteArray()
     } ?: throw UserError("Couldn't read that file.")
-    if (bytes.size > MAX_FILE) throw UserError("Attachments can be up to 64 MB.")
+    if (bytes.size > max) throw UserError("Attachments can be up to 64 MB.")
     return name to bytes
 }
 

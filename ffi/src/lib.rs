@@ -838,6 +838,12 @@ pub fn item_template(kind: String) -> ItemData {
 /// The hosted server's address. One constant until the final one is decided.
 pub const CLOUD: &str = "https://vault.getplaintext.org";
 
+/// The largest file `attach_file` takes (the server's limit is on the sealed file, a little bigger).
+#[uniffi::export]
+pub fn max_attachment() -> u64 {
+    core::MAX_ATTACHMENT as u64
+}
+
 #[uniffi::export]
 pub fn cloud_server() -> String {
     CLOUD.into()

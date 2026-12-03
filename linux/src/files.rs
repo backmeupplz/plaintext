@@ -9,9 +9,6 @@ use std::io::Read;
 use std::path::PathBuf;
 use std::rc::Rc;
 
-/// The server takes attachments up to 64 MB.
-const MAX_FILE: u64 = 64 * 1024 * 1024;
-
 /// Where opened attachments go: memory-backed on systemd systems, readable only by this user.
 fn open_dir() -> PathBuf {
     crate::store::runtime_dir().join("open")
@@ -141,9 +138,10 @@ fn add_file(w: &adw::ActionRow, model: &Rc<Model>, r: &ItemRef) {
         m.act(
             move |c| {
                 // At most one byte past the limit, so a huge file never fills memory.
+                let max = plaintext_ffi::max_attachment();
                 let mut bytes = vec![];
-                std::fs::File::open(&path)?.take(MAX_FILE + 1).read_to_end(&mut bytes)?;
-                if bytes.len() as u64 > MAX_FILE {
+                std::fs::File::open(&path)?.take(max + 1).read_to_end(&mut bytes)?;
+                if bytes.len() as u64 > max {
                     return Err(PlaintextError::Invalid { message: "attachments can be up to 64 MB".into() });
                 }
                 c.attach_file(rr.account, rr.vault, rr.item, n2, bytes)

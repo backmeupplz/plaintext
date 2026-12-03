@@ -1049,8 +1049,8 @@ internal sealed partial class Model
 
     // ----- Attachments -----
 
-    /// <summary>The largest attachment the server takes: its 64 MB limit is on the sealed file, a version byte, nonce and tag more (core's MAX_FILE and SEAL_OVERHEAD).</summary>
-    public const long MaxFile = (64 << 20) - (1 + 24 + 16);
+    /// <summary>The largest attachment the server takes: its 64 MB limit is on the sealed file, a little bigger.</summary>
+    public static readonly long MaxFile = (long)Ffi.MaxAttachment();
 
     /// <summary>Where opened attachments are decrypted for another app: one folder per account, wiped on lock and sign-out.</summary>
     public readonly string OpenDir;

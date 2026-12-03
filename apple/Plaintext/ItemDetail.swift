@@ -230,8 +230,8 @@ struct ItemDetail: View {
 
     private func attach(_ url: URL) {
         let ok = url.startAccessingSecurityScopedResource()
-        // The server takes files up to 64 MiB.
-        guard let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size <= 64 << 20 else {
+        // The server takes files up to 64 MiB, sealed.
+        guard let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize, UInt64(size) <= maxAttachment() else {
             if ok { url.stopAccessingSecurityScopedResource() }
             model.banner = "Attachments can be up to 64 MB."
             return

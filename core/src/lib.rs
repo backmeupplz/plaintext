@@ -87,18 +87,20 @@ pub(crate) fn pad(json: &mut Vec<u8>) {
 /// The largest sealed attachment a server stores (its `MAX_FILE`).
 pub const MAX_FILE: usize = 64 << 20;
 const SEAL_OVERHEAD: usize = 1 + 24 + 16;
+/// The largest attachment a server takes: `MAX_FILE` less the sealing.
+pub const MAX_ATTACHMENT: usize = MAX_FILE - SEAL_OVERHEAD;
 
 /// An attachment's length after padding: Padmé (under 1/16 bigger, and only
 /// O(log log n) bits of the size show), at least `PAD` bytes, and never past
 /// what the server stores.
 pub fn padded_file_len(len: usize) -> usize {
-    if len >= MAX_FILE - SEAL_OVERHEAD {
+    if len >= MAX_ATTACHMENT {
         return len; // and no overflow for a hostile FileRef.size
     }
     let l = len.max(PAD);
     let e = l.ilog2();
     let mask = (1usize << (e - e.ilog2() - 1)) - 1;
-    ((l + mask) & !mask).min(MAX_FILE - SEAL_OVERHEAD).max(len)
+    ((l + mask) & !mask).min(MAX_ATTACHMENT).max(len)
 }
 
 /// Seal an attachment zero-padded to `padded_file_len`. Its real size travels

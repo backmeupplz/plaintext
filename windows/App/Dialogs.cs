@@ -164,8 +164,8 @@ static class Dialogs
         return m.Items.Count > 0 ? m : null;
     }
 
-    /// <summary>Move to vault: the writable vaults of every account but the item's own.</summary>
-    public static async Task Move(Model model, XamlRoot root, ItemRef r, Action<ItemRef>? moved)
+    /// <summary>Move to vault: the writable vaults of every account but the item's own. Null when none was chosen.</summary>
+    public static async Task<VaultInfo?> Move(Model model, XamlRoot root, ItemRef r)
     {
         var targets = model.MoveTargets(r).ToList();
         var list = new ListView { SelectionMode = ListViewSelectionMode.None, IsItemClickEnabled = true, MaxHeight = 360, MinWidth = 320 };
@@ -184,7 +184,7 @@ static class Dialogs
         VaultInfo? chosen = null;
         list.ItemClick += (_, e) => { if (e.ClickedItem is FrameworkElement { Tag: VaultInfo v }) { chosen = v; d.Hide(); } };
         await d.ShowAsync();
-        if (chosen != null) model.Move(r, chosen, moved);
+        return chosen;
     }
 
     static readonly (ImportFormat Format, string Name)[] Formats =

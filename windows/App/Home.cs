@@ -389,8 +389,17 @@ sealed class HomeScreen : IScreen
         return true;
     }
 
-    /// <summary>Moving or deleting the item being edited asks first too; on Discard the item shows, and <paramref name="then"/> runs.</summary>
-    bool AskFirst(ItemRef r, Action then) => editor?.Ref == r && AskFirst(() => { EditorClosed(null); then(); });
+    /// <summary>
+    /// Moving or deleting the item being edited asks first too; on Discard the item shows, and <paramref name="then"/> runs.
+    /// An unchanged editor just closes, so nothing typed while the call runs is dropped unasked.
+    /// </summary>
+    bool AskFirst(ItemRef r, Action then)
+    {
+        if (pane != Pane.Edit || editor?.Ref != r) return false;
+        if (AskFirst(() => { EditorClosed(null); then(); })) return true;
+        EditorClosed(null);
+        return false;
+    }
 
     public void Open(ItemRef r)
     {
@@ -416,7 +425,7 @@ sealed class HomeScreen : IScreen
     /// <summary>Edit an item; <paramref name="changed"/> opens it with that already changed (Watchtower's new password).</summary>
     public void Edit(ItemRef r, ItemData? changed = null)
     {
-        if (!model.CanWrite(r.Account, r.Vault) || model.Item(r) is not { } data || data.Trashed > 0) return;
+        if (!model.CanWrite(r.Account, r.Vault) || model.Item(r) is not { } data || data.Trashed > 0 || Leaving(r)) return;
         if (AskFirst(() => Edit(r, changed))) return;
         selected = r;
         editor = new Editor(model, this, r.Account, r.Vault, r.Item, changed ?? data, data);
@@ -438,11 +447,15 @@ sealed class HomeScreen : IScreen
         Layout(view.ActualWidth);
     }
 
-    /// <summary>Move to vault; the item stays open where it went.</summary>
+    /// <summary>Being deleted or moved: Edit doesn't open it meanwhile, or Gone would drop the changes without asking.</summary>
+    public bool Leaving(ItemRef r) => model.Running.Contains("delete/" + r.Key) || model.Running.Contains("move/" + r.Key);
+
+    /// <summary>Move to vault; the item stays open where it went. Its editor's changes are asked about once a vault is chosen.</summary>
     public async Task Move(ItemRef r)
     {
-        if (AskFirst(r, () => Dialogs.Run(model, () => Move(r)))) return;
-        await Dialogs.Move(model, view.XamlRoot, r, moved => Gone(r, moved));
+        if (await Dialogs.Move(model, view.XamlRoot, r) is not { } to) return;
+        void Go() => model.Move(r, to, moved => Gone(r, moved));
+        if (!AskFirst(r, Go)) Go();
     }
 
     /// <summary>
