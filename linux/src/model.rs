@@ -103,6 +103,8 @@ pub struct Model {
     /// `now()`: counts the time asleep too.
     last_touch: Cell<Duration>,
     banner_text: RefCell<Option<String>>,
+    /// The banner as `warn` last set it: sync problems wait while it's up.
+    warned: RefCell<Option<String>>,
     /// The fingerprint reader as last checked.
     pub fingerprint: Cell<Option<bool>>,
     clipboard: RefCell<Option<Rc<crate::clip::Copied>>>,
@@ -143,6 +145,7 @@ impl Model {
             problem_turn: Cell::new(0),
             last_touch: Cell::new(now()),
             banner_text: RefCell::default(),
+            warned: RefCell::default(),
             fingerprint: Cell::new(None),
             clipboard: RefCell::default(),
         })
@@ -185,12 +188,27 @@ impl Model {
         }
     }
 
-    /// An error or warning on the banner.
-    pub fn say(&self, text: &str) {
-        *self.banner_text.borrow_mut() = Some(text.to_string());
+    fn set_banner(&self, text: Option<String>) {
+        *self.banner_text.borrow_mut() = text.clone();
         if let Some(f) = &self.hooks.borrow().banner {
-            f(Some(text));
+            f(text.as_deref());
         }
+    }
+
+    /// An error or note on the banner, after a warning still up.
+    pub fn say(&self, text: &str) {
+        let t = after_warning(self.banner_text.borrow().as_deref(), self.warned.borrow().as_deref(), text);
+        self.set_banner(Some(t));
+    }
+
+    /// A warning the person must see: sync problems wait until it's dismissed.
+    pub fn warn(&self, text: &str) {
+        self.say(text);
+        *self.warned.borrow_mut() = self.banner_text.borrow().clone();
+    }
+
+    fn warning_up(&self) -> bool {
+        warning_up(self.banner_text.borrow().as_deref(), self.warned.borrow().as_deref())
     }
 
     pub fn show(&self, e: &PlaintextError) {
@@ -202,9 +220,10 @@ impl Model {
     }
 
     pub fn dismiss_banner(&self) {
-        *self.banner_text.borrow_mut() = None;
-        if let Some(f) = &self.hooks.borrow().banner {
-            f(None);
+        let held = self.warning_up();
+        self.set_banner(None);
+        if held {
+            self.show_problems();
         }
     }
 
@@ -303,7 +322,7 @@ impl Model {
         self.store_known(next);
         if let Err(e) = self.keys.save_secret_key(&info.id, secret_key) {
             eprintln!("plaintext: couldn't store a Secret Key: {e}");
-            self.say(&format!("This computer couldn't store the Secret Key of {}. Keep its Emergency Kit: you'll need it to sign in here again.", k.name()));
+            self.warn(&format!("This computer couldn't store the Secret Key of {}. Keep its Emergency Kit: you'll need it to sign in here again.", k.name()));
         }
         if let Some(u) = unlock {
             self.record_session(&info.id, &plaintext_ffi::session_id(u.token.clone()));
@@ -375,7 +394,7 @@ impl Model {
             self.save_session(&id, &u);
         }
         if let Some(k) = self.known_one(&id) {
-            self.say(&format!("{} was added. Save its Emergency Kit from Settings → Accounts.", k.name()));
+            self.warn(&format!("{} was added. Save its Emergency Kit from Settings → Accounts.", k.name()));
         }
     }
 
@@ -389,7 +408,7 @@ impl Model {
         if let Err(e) = self.keys.save_session(id, u) {
             eprintln!("plaintext: couldn't store a session for fingerprint unlock: {e}");
             self.keys.forget_session(id);
-            self.say("This computer couldn't set up unlocking with your fingerprint, so use your password for now. Try turning it off and on again in Settings.");
+            self.warn("This computer couldn't set up unlocking with your fingerprint, so use your password for now. Try turning it off and on again in Settings.");
         }
     }
 
@@ -751,6 +770,9 @@ impl Model {
 
     /// What the sync couldn't do (a vault that didn't verify, a damaged copy, a vault to leave).
     fn show_problems(&self) {
+        if self.warning_up() {
+            return;
+        }
         let all: Vec<String> = self.accounts.borrow().iter().flat_map(|a| a.problems.clone()).collect();
         if let Some(p) = next_problem(&all, &self.problem_turn) {
             self.say(&p);
@@ -882,6 +904,18 @@ pub fn clipboard() -> Option<gdk::Clipboard> {
     gdk::Display::default().map(|d| d.clipboard())
 }
 
+fn warning_up(banner: Option<&str>, warned: Option<&str>) -> bool {
+    matches!((banner, warned), (Some(b), Some(w)) if b.starts_with(w))
+}
+
+/// Text said while a warning is up joins it instead of replacing it.
+fn after_warning(banner: Option<&str>, warned: Option<&str>, text: &str) -> String {
+    match warned {
+        Some(w) if warning_up(banner, warned) => if w.contains(text) { w.to_string() } else { format!("{w} {text}") },
+        _ => text.to_string(),
+    }
+}
+
 /// The banner shows one problem at a time, each in turn: the same one every time would
 /// hide the rest (another account's read-only notice behind a vault to leave, say).
 fn next_problem(all: &[String], turn: &Cell<usize>) -> Option<String> {
@@ -907,5 +941,16 @@ mod tests {
         let shown: Vec<_> = (0..3).filter_map(|_| next_problem(&all, &turn)).collect();
         assert_eq!(shown, ["Vault to leave", "Read-only", "Vault to leave"]);
         assert_eq!(next_problem(&[], &turn), None);
+    }
+
+    #[test]
+    fn warnings_hold() {
+        let w = Some("Save its Emergency Kit.");
+        assert_eq!(after_warning(w, w, "Offline."), "Save its Emergency Kit. Offline.");
+        assert_eq!(after_warning(w, w, "Save its Emergency Kit."), "Save its Emergency Kit.");
+        assert!(warning_up(Some("Save its Emergency Kit. Offline."), w));
+        // Dismissed: the next text replaces it.
+        assert!(!warning_up(None, w));
+        assert_eq!(after_warning(None, w, "Offline."), "Offline.");
     }
 }

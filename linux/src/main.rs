@@ -137,7 +137,7 @@ fn build(app: &adw::Application) {
     banner.connect_button_clicked(move |_| m.dismiss_banner());
     show_screen();
     if model.settings.borrow().read_only {
-        model.say(&format!("Plaintext couldn't read {}, so it won't change it this time. Check that file's owner and permissions.", store::config_dir().join("settings.json").display()));
+        model.warn(&format!("Plaintext couldn't read {}, so it won't change it this time. Check that file's owner and permissions.", store::config_dir().join("settings.json").display()));
     }
 
     add_actions(app, &window, &model, &home);
