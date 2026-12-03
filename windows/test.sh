@@ -1,6 +1,6 @@
 #!/bin/sh
-# Runs windows/Tests: the Windows app's Core (accounts, unlock, Windows Hello sessions, items, the kit) against a
-# local server, on this machine's build of the FFI. Needs the .NET 10 SDK.
+# Runs windows/Tests: the Windows app's Core (accounts, unlock, Windows Hello sessions, items, vaults, attachments,
+# import and export, the kit) against a local server, on this machine's build of the FFI. Needs the .NET 10 SDK.
 set -eu
 cd "$(dirname "$0")/.."
 HOST=1 windows/build-rust.sh >/dev/null

@@ -134,6 +134,11 @@ sealed class SettingsPage
         col.Children.Add(Label("Items").Also(l => l.Margin = new Thickness(0, 16, 0, 0)));
         col.Children.Add(Switch("Sort by recently changed", s.SortRecent, on => { s.SortRecent = on; model.Reload(); }));
 
+        col.Children.Add(Label("Import and export").Also(l => l.Margin = new Thickness(0, 16, 0, 0)));
+        col.Children.Add(Muted("Bring your items over from 1Password, Bitwarden or a browser, or save them as a file another password manager can import.", 12));
+        col.Children.Add(Row(8,
+            Secondary("Import…", () => Dialogs.Run(model, () => Dialogs.Import(model, host.XamlRoot))).Also(b => b.MinWidth = 120),
+            Secondary("Export…", () => Dialogs.Run(model, () => Dialogs.Export(model, host.XamlRoot))).Also(b => b.MinWidth = 120)));
         col.Children.Add(Label("Share links").Also(l => l.Margin = new Thickness(0, 16, 0, 0)));
         var defaultPage = Ffi.DefaultLinkPage();
         col.Children.Add(Field("Link page", s.LinkPage.Length == 0 ? defaultPage : s.LinkPage, v => s.LinkPage = v.Trim() == defaultPage ? "" : v.Trim(), mono: true));

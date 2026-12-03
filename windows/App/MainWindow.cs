@@ -101,6 +101,7 @@ sealed class MainWindow : Window
         Closed += (_, _) =>
         {
             Model.ClearClipboard();
+            Model.WipeOpened();
             tray?.Dispose();
             Application.Current.Exit();
         };
@@ -116,6 +117,8 @@ sealed class MainWindow : Window
         subclass = (h, msg, w, l, id, data) =>
         {
             if (msg == Native.WM_WTSSESSION_CHANGE && (int)w == Native.WTS_SESSION_LOCK) DispatcherQueue.TryEnqueue(() => { quick?.Hide(); Away?.Invoke(); Model.Lock(); });
+            // Signing out of Windows or shutting down may end the process before Closed runs: nothing decrypted stays.
+            if (msg == Native.WM_ENDSESSION && w != IntPtr.Zero) { Model.ClearClipboard(); Model.WipeOpened(); }
             return Native.DefSubclassProc(h, msg, w, l);
         };
         Native.SetWindowSubclass(Hwnd, subclass, 1, 0);
@@ -207,6 +210,17 @@ sealed class MainWindow : Window
         progress.Visibility = Model.Running.Count > 0 && !Model.Locked ? Visibility.Visible : Visibility.Collapsed;
         banner.Message = Model.Banner ?? "";
         banner.IsOpen = Model.Banner != null;
+        // A sync problem about one vault (one this account can't open, say) offers to leave it.
+        if (Model.BannerVault() is var (account, vault))
+        {
+            if (banner.ActionButton?.Tag as string != account + "/" + vault)
+            {
+                var leave = new Button { Content = "Leave…", Tag = account + "/" + vault };
+                leave.Click += (_, _) => Dialogs.Leave(Model, root.XamlRoot!, account, vault);
+                banner.ActionButton = leave;
+            }
+        }
+        else banner.ActionButton = null;
         ShowToast(Model.Toast);
         // Only one dialog can be open at a time: the notice waits for the others.
         if (root.XamlRoot != null && VisualTreeHelper.GetOpenPopupsForXamlRoot(root.XamlRoot).Count == 0 && Model.TakeNotice() is { } notice) _ = ShowNotice(notice.Account, notice.Notice);

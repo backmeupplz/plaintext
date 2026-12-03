@@ -24,10 +24,11 @@ sealed class HomeScreen : IScreen
     readonly AutoSuggestBox search = new() { PlaceholderText = "Search", QueryIcon = new SymbolIcon(Symbol.Find), Margin = new Thickness(12, 4, 12, 8) };
     readonly TextBlock listTitle = T("All items", 20, semibold: true, wrap: false);
     readonly DropDownButton vaultMenu = new() { Visibility = Visibility.Collapsed };
+    readonly Button vaultMore = Icon(Symbol.More, "Vault actions", () => { });
     readonly ProgressRing syncing = new() { IsActive = true, Width = 16, Height = 16, Visibility = Visibility.Collapsed };
     readonly Border listHost = new();
 
-    enum Pane { None, Item, Edit, Settings, Inbox, Sharing, Agents }
+    enum Pane { None, Item, Edit, Settings, Watchtower, Inbox, Sharing, Agents }
     Pane pane;
     ItemRef? selected;
     Editor? editor;
@@ -63,7 +64,7 @@ sealed class HomeScreen : IScreen
         listPane.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         listPane.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         listPane.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        var header = Spread(Row(8, vaultMenu, listTitle).Also(r => r.VerticalAlignment = VerticalAlignment.Center), syncing, add);
+        var header = Spread(Row(8, vaultMenu, listTitle).Also(r => r.VerticalAlignment = VerticalAlignment.Center), syncing, vaultMore, add);
         header.Margin = new Thickness(16, 12, 8, 0);
         listPane.Children.Add(header);
         Grid.SetRow(search, 1);
@@ -120,6 +121,8 @@ sealed class HomeScreen : IScreen
         sidebar.Child = Sidebar();
         BuildVaultMenu();
         listTitle.Text = FilterName(model.Filter);
+        vaultMore.Flyout = model.Filter is Filter.Vault fv && model.Vault(fv.Account, fv.Id) is { } shownVault ? Dialogs.VaultActions(model, () => view.XamlRoot, shownVault) : null;
+        vaultMore.Visibility = vaultMore.Flyout != null ? Visibility.Visible : Visibility.Collapsed;
         syncing.Visibility = model.Syncing ? Visibility.Visible : Visibility.Collapsed;
         BuildList();
         // A light/dark switch redraws the open item too (its monogram's colors are made for the theme).
@@ -127,8 +130,10 @@ sealed class HomeScreen : IScreen
         {
             shownVersion = model.Version;
             shownDark = P.Dark;
+            // An item of a vault that's gone (left, or its account signed out) closes with it.
+            if (pane == Pane.Item && selected != null && model.Vault(selected.Account, selected.Vault) == null) { selected = null; pane = Pane.None; ShowPane(); Layout(view.ActualWidth); }
             // An open item is drawn again from Rust; one that's gone closes. The editor keeps what's typed.
-            if (pane == Pane.Item) ShowPane();
+            if (pane is Pane.Item or Pane.Watchtower) ShowPane();
         }
         if (pane == Pane.Settings) settings?.Refresh();
         if (pane == Pane.Inbox) inbox?.Refresh();
@@ -174,10 +179,13 @@ sealed class HomeScreen : IScreen
             var row = Spread(Row(12, Glyph(glyph, 16, P.Accent), T(name, 14, wrap: false)), count == null ? null : Muted(count, 12));
             var item = new ListViewItem { Content = row, Tag = f, MinHeight = 40, HorizontalContentAlignment = HorizontalAlignment.Stretch };
             AutomationProperties.SetName(item, name);
+            if (f is Filter.Vault fv && model.Vault(fv.Account, fv.Id) is { } v) item.ContextFlyout = Dialogs.VaultActions(model, () => view.XamlRoot, v);
             sideList.Items.Add(item);
             if (f == model.Filter) sideList.SelectedItem = item;
         }
         updatingList = false;
+        var newVaultRow = NavButton("\uE710", "New vault", () => Dialogs.Run(model, () => Dialogs.NewVault(model, view.XamlRoot)));
+        var watchRow = NavButton("\uEA18", "Watchtower", ShowWatchtower, model.Watch.Length > 0 ? model.Watch.Length.ToString() : null);
         var inboxCount = model.InboxCount;
         var inboxRow = NavButton("\uE715", "Inbox", () => Show(Pane.Inbox), inboxCount > 0 ? inboxCount.ToString() : null);
         var sharingRow = NavButton("\uE716", "Vaults and sharing", () => Show(Pane.Sharing));
@@ -191,7 +199,7 @@ sealed class HomeScreen : IScreen
         g.Children.Add(Wordmark(22).Also(w => w.Margin = new Thickness(12, 4, 0, 16)));
         Grid.SetRow(sideList, 1);
         g.Children.Add(sideList.Detach());
-        var bottom = Col(2, inboxRow, sharingRow, agentsRow, settingsRow, lockRow);
+        var bottom = Col(2, newVaultRow, watchRow, inboxRow, sharingRow, agentsRow, settingsRow, lockRow);
         Grid.SetRow(bottom, 2);
         g.Children.Add(bottom);
         return g;
@@ -224,6 +232,12 @@ sealed class HomeScreen : IScreen
             menu.Items.Add(i);
         }
         menu.Items.Add(new MenuFlyoutSeparator());
+        var nv = new MenuFlyoutItem { Text = "New vault…", Icon = new FontIcon { Glyph = "\uE710" } };
+        nv.Click += (_, _) => Dialogs.Run(model, () => Dialogs.NewVault(model, view.XamlRoot));
+        menu.Items.Add(nv);
+        var wt = new MenuFlyoutItem { Text = model.Watch.Length > 0 ? $"Watchtower ({model.Watch.Length})" : "Watchtower", Icon = new FontIcon { Glyph = "\uEA18" } };
+        wt.Click += (_, _) => ShowWatchtower();
+        menu.Items.Add(wt);
         var unread = model.InboxCount;
         foreach (var (text, glyph, p) in new[] { (unread > 0 ? $"Inbox ({unread})" : "Inbox", "\uE715", Pane.Inbox), ("Vaults and sharing", "\uE716", Pane.Sharing), ("Agents", "\uE99A", Pane.Agents) })
         {
@@ -277,8 +291,8 @@ sealed class HomeScreen : IScreen
         if (model.Query.Length == 0 && model.Filter is Filter.All)
         {
             glyph = "\uE8D7";
-            text = "Add your first login.";
-            actions = Col(10, Primary("Add a login", () => NewItem("login")));
+            text = "Add your first login, or import from 1Password or Bitwarden.";
+            actions = Col(10, Primary("Add a login", () => NewItem("login")), Secondary("Import", () => Dialogs.Run(model, () => Dialogs.Import(model, view.XamlRoot))));
         }
         else if (model.Query.Length == 0 && model.Filter is Filter.Trash) (glyph, text) = ("\uE74D", TrashNote);
         else (glyph, text) = ("\uE721", model.Query.Length == 0 ? "Nothing here yet." : $"Nothing matches “{model.Query}”.");
@@ -347,8 +361,9 @@ sealed class HomeScreen : IScreen
             {
                 Add(s.Archived ? "Unarchive" : "Archive", () => model.SetFlags(r, s.Favorite, !s.Archived), enabled: !flagging);
                 Add("Edit", () => Edit(r), "Ctrl+E");
+                Add("Move to vault…", () => Dialogs.Run(model, () => Move(r)));
                 // Deleting the item being edited drops the edit: the person chose Delete.
-                Add("Delete", () => model.Delete(r, s.Title, () => { if (selected == r) { editor = null; Close(); } }), danger: true);
+                Add("Delete", () => model.Delete(r, s.Title, () => Gone(r, null)), danger: true);
             }
         }
         return m;
@@ -358,7 +373,7 @@ sealed class HomeScreen : IScreen
     {
         if (await Confirm(view.XamlRoot, $"Delete {Text.Untitled(s.Title)} for good?", "It's gone from every device, with its attachments and history. This can't be undone.", "Delete for good"))
         {
-            if (selected == r) { editor = null; Close(); }
+            Gone(r, null);
             model.DeleteForGood(r);
         }
     }
@@ -394,12 +409,13 @@ sealed class HomeScreen : IScreen
         Layout(view.ActualWidth);
     }
 
-    public void Edit(ItemRef r)
+    /// <summary>Edit an item; <paramref name="changed"/> opens it with that already changed (Watchtower's new password).</summary>
+    public void Edit(ItemRef r, ItemData? changed = null)
     {
         if (!model.CanWrite(r.Account, r.Vault) || model.Item(r) is not { } data || data.Trashed > 0) return;
-        if (AskFirst(() => Edit(r))) return;
+        if (AskFirst(() => Edit(r, changed))) return;
         selected = r;
-        editor = new Editor(model, this, r.Account, r.Vault, r.Item, data);
+        editor = new Editor(model, this, r.Account, r.Vault, r.Item, changed ?? data, data);
         pane = Pane.Edit;
         ShowPane();
         Layout(view.ActualWidth);
@@ -415,6 +431,27 @@ sealed class HomeScreen : IScreen
         pane = Pane.Edit;
         list.SelectedItem = null;
         ShowPane();
+        Layout(view.ActualWidth);
+    }
+
+    /// <summary>Move to vault; the item stays open where it went (an edit of it is dropped: the person chose Move).</summary>
+    public async Task Move(ItemRef r) => await Dialogs.Move(model, view.XamlRoot, r, moved => Gone(r, moved));
+
+    /// <summary>
+    /// <paramref name="r"/> was deleted, or moved to <paramref name="moved"/>: what was open of it follows (or closes).
+    /// A new item being written meanwhile stays, and so does its draft.
+    /// </summary>
+    void Gone(ItemRef r, ItemRef? moved)
+    {
+        // Settings or Watchtower over it: they stay.
+        if (selected != r || pane is not (Pane.Item or Pane.Edit)) return;
+        if (pane == Pane.Edit && editor?.Ref != r) { selected = moved; return; }
+        editor = null;
+        if (moved == null) { Close(); return; }
+        pane = Pane.Item;
+        selected = moved;
+        ShowPane();
+        BuildList();
         Layout(view.ActualWidth);
     }
 
@@ -437,6 +474,7 @@ sealed class HomeScreen : IScreen
             Pane.Item when selected != null => (detail = new ItemDetail(model, this, selected)).View,
             Pane.Edit when editor != null => editor.View,
             Pane.Settings => (settings ??= new SettingsPage(model, this)).View,
+            Pane.Watchtower => WatchtowerPage.Build(model, this),
             Pane.Inbox => (inbox ??= new InboxPage(model)).View,
             Pane.Sharing => (sharing ??= new SharingPage(model)).View,
             Pane.Agents => (agents ??= new AgentsPage(model)).View,
@@ -466,6 +504,18 @@ sealed class HomeScreen : IScreen
         if (AskFirst(ShowSettings)) return;
         pane = Pane.Settings;
         settings = null;
+        ShowPane();
+        Layout(view.ActualWidth);
+    }
+
+    public void ShowWatchtower()
+    {
+        if (AskFirst(ShowWatchtower)) return;
+        selected = null;
+        list.SelectedItem = null;
+        pane = Pane.Watchtower;
+        // Turned on earlier (a lock forgets what it found): check again.
+        if (model.Store.BreachCheck && model.Breached.Count == 0) model.CheckBreaches();
         ShowPane();
         Layout(view.ActualWidth);
     }

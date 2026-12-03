@@ -60,4 +60,49 @@ internal static partial class Text
     public static string Grouped(string code) => code.Length == 6 ? code[..3] + " " + code[3..] : code;
 
     public static string Untitled(string title) => title.Length == 0 ? "Untitled" : title;
+    public static string VaultName(string name) => name.Length == 0 ? "Untitled vault" : name;
+
+    /// <summary>"1 item", "3 items".</summary>
+    public static string Count(long n, string one, string many) => $"{n} {(n == 1 ? one : many)}";
+
+    public static string Size(ulong bytes) => bytes switch
+    {
+        < 1024 => $"{bytes} B",
+        < 1024 * 1024 => $"{bytes / 1024.0:0.#} KB",
+        _ => $"{bytes / (1024.0 * 1024):0.#} MB",
+    };
+
+    /// <summary>What leaving a vault does, as the CLI warns.</summary>
+    public static string LeaveWarning(string vault, LeaveCheck c)
+    {
+        // A vault this PC can't open has no name here: say which one by its id.
+        var s = c.Name == null ? $"Vault {vault}. " : "";
+        s += "This takes you and your agents out of the vault. If nobody else uses it, it's deleted with everything in it.";
+        if (c.OnlyOwner) s += " You're its only owner: the others keep it, but nobody can add people to it or replace its key any more.";
+        if (c.MayDelete) s += " It counts against your storage: if none of the others has room for it, it's deleted for everyone.";
+        if (c.Unsent) s += " Changes to it that haven't reached the server yet are lost.";
+        return s;
+    }
+
+    /// <summary>
+    /// An attachment's name as a Windows file name: no path or stream separators (it comes from whoever shares the
+    /// vault), no device name, no trailing dot or space, and short enough for the folder it goes in. Keeps the extension.
+    /// </summary>
+    public static string FileName(string name)
+    {
+        // Bidirectional controls go too: they'd show "invoice\u202Efdp.exe" as "invoiceexe.pdf".
+        var s = new string([.. name.Where(c => c is not ('\u200E' or '\u200F' or (>= '\u202A' and <= '\u202E') or (>= '\u2066' and <= '\u2069')))
+            .Select(c => c < 32 || "<>:\"/\\|?*".Contains(c) ? '_' : c)]).Trim().TrimEnd('.', ' ');
+        if (s.Length == 0) s = "attachment";
+        var dot = s.LastIndexOf('.');
+        var (stem, ext) = dot > 0 && s.Length - dot <= 17 ? (s[..dot], s[dot..]) : (s, "");
+        // CON, NUL, COM1… name devices, also with an extension.
+        if (System.Text.RegularExpressions.Regex.IsMatch(stem.Split('.')[0].TrimEnd(' '), @"^(CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|(COM|LPT)[0-9¹²³])$", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+            stem = "_" + stem;
+        // ponytail: 100 characters; the folder is short, so the whole path stays under Windows' 260.
+        if (stem.Length + ext.Length > 100) stem = stem[..(100 - ext.Length)];
+        if (char.IsHighSurrogate(stem[^1])) stem = stem[..^1];
+        stem = stem.TrimEnd('.', ' ');
+        return (stem.Length == 0 ? "attachment" : stem) + ext;
+    }
 }

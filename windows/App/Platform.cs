@@ -127,7 +127,7 @@ static class Native
     public const uint WDA_NONE = 0, WDA_EXCLUDEFROMCAPTURE = 0x11;
 
     [DllImport("wtsapi32.dll")] public static extern bool WTSRegisterSessionNotification(IntPtr h, int flags);
-    public const int WM_WTSSESSION_CHANGE = 0x2B1, WTS_SESSION_LOCK = 0x7;
+    public const int WM_WTSSESSION_CHANGE = 0x2B1, WTS_SESSION_LOCK = 0x7, WM_ENDSESSION = 0x16;
 
     public delegate IntPtr SubclassProc(IntPtr h, uint msg, IntPtr w, IntPtr l, IntPtr id, IntPtr data);
     [DllImport("comctl32.dll")] public static extern bool SetWindowSubclass(IntPtr h, SubclassProc proc, IntPtr id, IntPtr data);

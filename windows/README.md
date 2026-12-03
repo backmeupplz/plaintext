@@ -27,7 +27,9 @@ different apps, which may each get a Windows Hello key of their own, so after a 
 password once to turn unlocking with Windows Hello back on. Uninstalling the MSIX keeps the data.
 
 Your data stays in `%LOCALAPPDATA%\Plaintext`: `plaintext.json` (accounts, settings, and sessions sealed with your
-Windows Hello key) and `data\` (each account's encrypted copy of its vaults). Secret Keys are sealed with DPAPI, which opens them only
+Windows Hello key), `data\` (each account's encrypted copy of its vaults) and, while one is open in another app, `open\`
+(an attachment decrypted for it, deleted when Plaintext locks or starts, and a minute after switching apps with
+"lock immediately" set). Secret Keys are sealed with DPAPI, which opens them only
 for your Windows user on this PC. Deleting the folder signs this PC out of every account.
 
 ## Quick Access and Auto-Type
@@ -83,14 +85,16 @@ it is: `Add-AppxPackage -Register windows\dist\Plaintext\AppxManifest.xml`.
 
 ## Layout
 
-- `Core/`: everything but the windows (accounts, unlock, Windows Hello sessions, items, the generator, the Emergency
-  Kit PDF). `Tests/` runs it on any OS against a real server.
+- `Core/`: everything but the windows (accounts, unlock, Windows Hello sessions, items, vaults, attachments, import and
+  export, Watchtower's breach check, the generator, the Emergency Kit PDF). `Tests/` runs it on any OS against a real server.
 - `App/`: the WinUI windows, built in code. `Platform.cs` holds the Windows parts: Windows Hello, DPAPI, the
   clipboard, and Auto-Type's keys and window checks. `Tray.cs` is the notification-area icon and the global shortcut,
-  and `QuickAccess.cs` is the Quick Access window. `Sharing.cs`, `Inbox.cs` and `Agents.cs` are the sharing pages. `Core/AutoType.cs` decides what Auto-Type presses and what Quick
-  Access lists first. `Account.cs` is Settings → an account (its plan, Add a device, the Emergency Kit again, the
-  password, its devices and, for an admin, everyone on the server with Disable), and `Scan.cs` reads a sign-in QR code from the webcam, the screen or an image, with
-  `Core/Qr.cs` (ZXing) decoding it.
+  `QuickAccess.cs` is the Quick Access window, `Watchtower.cs` the Watchtower page, and `Dialogs.cs` the dialogs for
+  vaults, Move to vault, import and export, with Windows' Open and Save dialogs. `Sharing.cs`, `Inbox.cs` and
+  `Agents.cs` are the sharing pages. `Core/AutoType.cs` decides what Auto-Type presses and what Quick Access lists
+  first. `Account.cs` is Settings → an account (its plan, Add a device, the Emergency Kit again, the password, its
+  devices and, for an admin, everyone on the server with Disable), and `Scan.cs` reads a sign-in QR code from the
+  webcam, the screen or an image, with `Core/Qr.cs` (ZXing) decoding it.
 
 For checking the UI: `PLAINTEXT_HOME=<dir>` keeps the data elsewhere, `PLAINTEXT_THEME=light|dark` overrides Windows'
 app mode, and, in a build made with `build.ps1 -Screenshots` (never one to ship), `PLAINTEXT_SCREENSHOTS=<dir>` makes a file `shot.txt` (`quick.txt` for Quick Access) appearing there save the window as the PNG it

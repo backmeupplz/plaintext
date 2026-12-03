@@ -58,9 +58,12 @@ sealed class ItemDetail
                 var more = new MenuFlyout();
                 var archive = new MenuFlyoutItem { Text = data.Archived ? "Unarchive" : "Archive", IsEnabled = !flagging, Icon = new FontIcon { Glyph = "\uE7B8" } };
                 archive.Click += (_, _) => model.SetFlags(r, data.Favorite, !data.Archived);
+                var move = new MenuFlyoutItem { Text = "Move to vault…", Icon = new SymbolIcon(Symbol.MoveToFolder) };
+                move.Click += (_, _) => Dialogs.Run(model, () => home.Move(r));
                 var delete = new MenuFlyoutItem { Text = "Delete", Foreground = P.Danger, Icon = new FontIcon { Glyph = "\uE74D" } };
                 delete.Click += (_, _) => model.Delete(r, data.Title, home.Close);
                 more.Items.Add(archive);
+                more.Items.Add(move);
                 more.Items.Add(delete);
                 var moreButton = Icon(Symbol.More, "More actions", () => { });
                 moreButton.Flyout = more;
@@ -74,7 +77,9 @@ sealed class ItemDetail
             Muted(string.Join(" · ", new[] { vault?.Name, Text.KindName(data.Kind) }.Where(x => !string.IsNullOrEmpty(x)))))
             .Also(c => c.VerticalAlignment = VerticalAlignment.Center)), actions.Also(a => a.VerticalAlignment = VerticalAlignment.Center)));
         if (trashed) col.Children.Add(Muted($"Deleted {Text.Date(data.Trashed)}. It's deleted for good 30 days after that."));
-        if (model.Watch.FirstOrDefault(w => w.AccountId == r.Account && w.VaultId == r.Vault && w.Id == r.Item) is { } watch) col.Children.Add(WatchNotes(watch));
+        var watch = model.Watch.FirstOrDefault(w => w.AccountId == r.Account && w.VaultId == r.Vault && w.Id == r.Item);
+        ulong? breaches = model.Breached.TryGetValue(r.Key, out var n) ? n : null;
+        if (watch != null || breaches != null) col.Children.Add(WatchNotes(watch, breaches));
 
         var main = Group();
         if (data.Username.Length > 0) main.Children.Add(FieldRow("Username", data.Username, secret: false, mono: false));
@@ -107,13 +112,7 @@ sealed class ItemDetail
             foreach (var t in data.Tags) tags.Children.Add(new Border { Child = Muted("#" + t), Background = P.Surface, CornerRadius = new CornerRadius(6), Padding = new Thickness(8, 4, 8, 4) });
             col.Children.Add(tags);
         }
-        if (data.Files.Length > 0)
-        {
-            col.Children.Add(Label("Attachments").Also(l => l.Margin = new Thickness(0, 8, 0, 0)));
-            var g = Group();
-            foreach (var f in data.Files) g.Children.Add(Row(10, Glyph("\uE723", 16, P.Muted), Col(0, T(f.Name), Muted(Size(f.Size), 12))).Also(x => x.Padding = new Thickness(12, 10, 12, 10)));
-            col.Children.Add(Card(g, 4));
-        }
+        if (data.Files.Length > 0 || canEdit) col.Children.Add(Attachments(data, canEdit));
         if (data.PasswordHistory.Length > 0)
         {
             col.Children.Add(Label("Password history").Also(l => l.Margin = new Thickness(0, 8, 0, 0)));
@@ -141,12 +140,33 @@ sealed class ItemDetail
 
     static StackPanel Group() => new() { Spacing = 0 };
 
-    static string Size(ulong bytes) => bytes switch
+    /// <summary>Each file with Open, Save and (when it can be edited) Remove; then Add attachment.</summary>
+    UIElement Attachments(ItemData data, bool canEdit)
     {
-        < 1024 => $"{bytes} B",
-        < 1024 * 1024 => $"{bytes / 1024.0:0.#} KB",
-        _ => $"{bytes / (1024.0 * 1024):0.#} MB",
-    };
+        var g = Group();
+        foreach (var file in data.Files)
+        {
+            // Shown as it's saved: no characters that reorder it (a shared vault's "invoice\u202Efdp.exe").
+            var f = file with { Name = Text.FileName(file.Name) };
+            var row = Spread(Row(10, Glyph("\uE723", 16, P.Muted).Also(x => x.VerticalAlignment = VerticalAlignment.Center), Col(0, T(f.Name), Muted(Text.Size(f.Size), 12))),
+                Icon(Symbol.OpenFile, $"Open {f.Name}", () => { if (Files.Openable(f.Name)) model.OpenFile(r, f, path => Files.Launch(model, path)); else model.Say(Files.NotOpened); }),
+                Icon(Symbol.Save, $"Save {f.Name}", () => Dialogs.Run(model, async () => { if (await Files.Save(model, Text.FileName(f.Name)) is string path) model.SaveFile(r, f, path); })),
+                canEdit ? Icon(Symbol.Delete, $"Remove {f.Name}", () => Dialogs.Run(model, async () =>
+                {
+                    if (await Confirm(View.XamlRoot, $"Remove {f.Name}?", "It's taken off this item on all your devices.", "Remove")) model.RemoveFile(r, f);
+                })) : null);
+            row.Padding = new Thickness(12, 6, 4, 6);
+            g.Children.Add(row);
+        }
+        if (canEdit)
+        {
+            var add = Link("Add attachment", () => Dialogs.Run(model, async () => { if (await Files.Open(model) is string path) model.Attach(r, path); }));
+            add.HorizontalAlignment = HorizontalAlignment.Left;
+            add.Margin = new Thickness(4, 2, 0, 2);
+            g.Children.Add(add);
+        }
+        return Col(4, Label("Attachments").Also(l => l.Margin = new Thickness(0, 8, 0, 0)), Card(g, 4));
+    }
 
     /// <summary>Label above value. Clicking copies; secrets show dots with reveal and large-type buttons.</summary>
     UIElement FieldRow(string label, string value, bool secret, bool mono, bool large = true)
@@ -182,7 +202,7 @@ sealed class ItemDetail
         return Clickable(row, () => _ = OpenUrl(url));
     }
 
-    static async Task OpenUrl(string url)
+    public static async Task OpenUrl(string url)
     {
         var u = url.Contains("://") ? url : "https://" + url;
         if (!u.StartsWith("https://") && !u.StartsWith("http://")) return;
@@ -229,15 +249,16 @@ sealed class ItemDetail
         return b;
     }
 
-    UIElement WatchNotes(WatchItem w)
+    UIElement WatchNotes(WatchItem? w, ulong? breaches)
     {
         var col = Col(6);
-        foreach (var f in w.Findings)
+        if (breaches != null) col.Children.Add(Note($"This password appeared in {Text.Count((long)breaches, "data breach", "data breaches")}. Change it."));
+        foreach (var f in w?.Findings ?? [])
         {
             col.Children.Add(Note(f switch
             {
                 Finding.Weak => "This password is easy to guess. Change it.",
-                Finding.Reused => $"This password is reused in {w.ReusedWith} other {(w.ReusedWith == 1 ? "item" : "items")}. Change it.",
+                Finding.Reused => $"This password is reused in {w!.ReusedWith} other {(w.ReusedWith == 1 ? "item" : "items")}. Change it.",
                 Finding.Unsecured => "This website address doesn't use https.",
                 _ => "This site offers two-factor authentication. Add a one-time code.",
             }));

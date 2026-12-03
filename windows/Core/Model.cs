@@ -59,6 +59,9 @@ internal sealed partial class Model
     public Model(string dir, string device, IProtector protector, IHello hello, IClipboard clipboard)
     {
         Store = new Store(dir, protector);
+        OpenDir = Path.Combine(Path.GetFullPath(dir), "open");
+        WipeOpened(); // left over if Plaintext was killed while unlocked
+        _ = WipeLater(++wipeAt); // and again for one the app it was opened in still holds
         Core = new PlaintextApp(Directory.CreateDirectory(Path.Combine(dir, "data")).FullName, device);
         this.hello = hello;
         this.clipboard = clipboard;
@@ -82,6 +85,11 @@ internal sealed partial class Model
     public VaultInfo[] Vaults { get; private set; } = [];
     public ItemSummary[] Items { get; private set; } = [];
     public WatchItem[] Watch { get; private set; } = [];
+    /// <summary>Passwords found in breaches, by <see cref="ItemRef.Key"/>, once Watchtower's check ran.</summary>
+    public IReadOnlyDictionary<string, ulong> Breached { get; private set; } = new Dictionary<string, ulong>();
+    public bool BreachChecking { get; private set; }
+    /// <summary>Why the last breach check didn't finish: its count would be wrong, so Watchtower says this instead.</summary>
+    public string? BreachError { get; private set; }
     public Filter Filter { get; private set; } = new Filter.All();
     public string Query { get; private set; } = "";
     public string? Banner { get; private set; }
@@ -566,6 +574,8 @@ internal sealed partial class Model
         Reload();
         WatchIdle();
         SyncAll();
+        // In place of the lock screen's "unlock it for a note".
+        if (heldWarning is var (account, text) && Account(account) != null) { heldWarning = null; Banner = null; warned = null; Warn(text); }
     }
 
     /// <summary>Auto-lock after the idle time, while unlocked or in the lock screen's sign-in.</summary>
@@ -619,8 +629,9 @@ internal sealed partial class Model
         var owner = OwnerChecked;
         OwnerChecked = false;
         Toast = null;
-        // Already locked by switching apps, which kept a copied secret: any other lock (Windows locking) clears it now.
-        if (!keepClipboard) ClearClipboard();
+        // Already locked by switching apps, which kept a copied secret and opened attachments: any other lock (Windows
+        // locking) clears them now.
+        if (!keepClipboard) { ClearClipboard(); WipeOpened(); }
         if (Locked && Accounts.Length == 0 && opening == 0 && !owner) return;
         epoch++;
         AbandonSetup();
@@ -634,6 +645,13 @@ internal sealed partial class Model
     {
         idle?.Cancel();
         Accounts = []; Items = []; Vaults = []; Watch = [];
+        Breached = new Dictionary<string, ulong>();
+        BreachError = null;
+        breachRun++; // a check still running stops, and the next unlock may start its own
+        BreachChecking = false;
+        // Opened attachments go with any lock but switching apps, which is how one gets opened (as a copied secret stays).
+        if (!keepClipboard) WipeOpened();
+        _ = WipeLater(++wipeAt); // what was kept, or what an app held so the wipe failed
         inbox.Clear();
         Filter = new Filter.All();
         Query = "";
@@ -675,6 +693,8 @@ internal sealed partial class Model
             // Forgotten here first: the server may take a while, and the app may be closed meanwhile. A failed write still
             // ends the sessions, which a retry couldn't: the store has already dropped their ids in memory.
             var saved = Saved(() => Store.Forget(id));
+            WipeOpened(id);
+            if (heldWarning?.Account == id) heldWarning = null;
             Known = (KnownAccount[])[.. Known.Where(k => k.Id != id)];
             inbox.Remove(id);
             saved &= Saved(() => Store.Known = Known);
@@ -911,6 +931,357 @@ internal sealed partial class Model
         await Call(c => c.RestoreVersion(r.Account, r.Vault, r.Item, index));
         Reload();
         Flash("Version restored");
+    });
+
+    // ----- Vaults -----
+
+    /// <summary>A new vault in <paramref name="account"/>, shown once it's made.</summary>
+    public void CreateVault(string account, string name) => Act("vault/new/" + account, async () =>
+    {
+        var e = epoch;
+        var id = await Call(c => c.CreateVault(account, name));
+        if (epoch != e) return;
+        SetFilter(new Filter.Vault(account, id));
+        Flash($"Created {Text.VaultName(name.Trim())}");
+    });
+
+    public void RenameVault(string account, string vault, string name) => Act($"vault/{account}/{vault}", async () =>
+    {
+        await Call(c => c.RenameVault(account, vault, name));
+        Reload();
+    });
+
+    /// <summary>
+    /// What leaving would do, to confirm (see <see cref="Leave"/>); null when locked meanwhile, when the vault is gone (a
+    /// second click, a sync), or while the same check already runs.
+    /// </summary>
+    public async Task<LeaveCheck?> LeaveCheck(string account, string vault)
+    {
+        var key = $"leave/{account}/{vault}";
+        if (!Running.Add(key)) return null;
+        Notify();
+        var e = epoch;
+        try
+        {
+            var c = await Call(c => c.LeaveCheck(account, vault));
+            var here = Vault(account, vault) != null || Account(account)?.ProblemVaults.Contains(vault) == true;
+            return epoch == e && here ? c : null;
+        }
+        finally { Running.Remove(key); Notify(); }
+    }
+
+    /// <summary>Stop using a vault, with your agents. The server deletes it if nobody else uses it.</summary>
+    public void Leave(string account, string vault, string? name) => Act($"vault/{account}/{vault}", async () =>
+    {
+        var e = epoch;
+        // A problem about the vault on the banner goes with it (the client drops them all).
+        var shown = Banner;
+        bool IsProblem(string? b) => b != null && Accounts.Any(a => a.Problems.Any(p => Text.Problem(p) == b));
+        var wasProblem = IsProblem(shown);
+        try { await Call(c => c.LeaveVault(account, vault)); }
+        catch (Exception) when (epoch == e)
+        {
+            // The server may have taken the leave before a local save failed.
+            AfterLeave();
+            throw;
+        }
+        if (epoch != e) return;
+        AfterLeave();
+        if (wasProblem && Banner == shown && !IsProblem(shown)) { Banner = null; ShowProblems(); }
+        Flash($"Left {(name == null ? "the vault" : Text.VaultName(name))}");
+
+        void AfterLeave()
+        {
+            Reload();
+            if (Filter is Filter.Vault v && v.Account == account && v.Id == vault && Vault(account, vault) == null) SetFilter(new Filter.All());
+        }
+    });
+
+    /// <summary>The vault the banner's sync problem is about, which the banner then offers to leave.</summary>
+    public (string Account, string Vault)? BannerVault()
+    {
+        if (Banner == null) return null;
+        foreach (var a in Accounts)
+            for (var i = 0; i < a.Problems.Length && i < a.ProblemVaults.Length; i++)
+                if (a.ProblemVaults[i] is string v && Text.Problem(a.Problems[i]) == Banner) return (a.Id, v);
+        return null;
+    }
+
+    /// <summary>Vaults an item in <paramref name="r"/> can move to: writable ones, of any account, but its own.</summary>
+    public IEnumerable<VaultInfo> MoveTargets(ItemRef r) =>
+        Vaults.Where(v => v.Role is Role role && role != Role.Reader && !(v.AccountId == r.Account && v.Id == r.Vault));
+
+    /// <summary>Move an item to another vault (another account's too); <paramref name="moved"/> gets where it is now.</summary>
+    public void Move(ItemRef r, VaultInfo to, Action<ItemRef>? moved = null) => Act("move/" + r.Key, async () =>
+    {
+        var e = epoch;
+        string nid;
+        try { nid = await Call(c => c.MoveItem(r.Account, r.Vault, r.Item, to.AccountId, to.Id)); }
+        catch (Exception) when (epoch == e)
+        {
+            // The new copy may have landed before removing the old one failed.
+            Reload();
+            throw;
+        }
+        if (epoch != e) return;
+        Reload();
+        moved?.Invoke(new ItemRef(to.AccountId, to.Id, nid));
+        Flash($"Moved to {Text.VaultName((Vault(to.AccountId, to.Id) ?? to).Name)}");
+    });
+
+    // ----- Attachments -----
+
+    /// <summary>The server takes attachments up to 64 MB.</summary>
+    public const long MaxFile = 64 * 1024 * 1024;
+
+    /// <summary>Where opened attachments are decrypted for another app: one folder per account, wiped on lock and sign-out.</summary>
+    public readonly string OpenDir;
+
+    /// <summary>
+    /// How long opened attachments outlast a lock that kept them (switching apps with "lock immediately"): the shortest
+    /// timed auto-lock, so the strictest setting never keeps a decrypted file longer than "after 1 minute" would.
+    /// </summary>
+    public TimeSpan KeepOpened { get; set; } = TimeSpan.FromMinutes(1);
+
+    long wipeAt;
+
+    /// <summary>
+    /// After a lock, wipe opened attachments once <see cref="KeepOpened"/> is up, then again as often for any an app
+    /// still holds open, until they're gone, Plaintext unlocks, or a newer lock takes over. It runs even if nobody
+    /// comes back to Plaintext.
+    /// </summary>
+    async Task WipeLater(long at)
+    {
+        while (true)
+        {
+            await Task.Delay(KeepOpened);
+            if (wipeAt != at || !Locked) return;
+            WipeOpened();
+            if (!Directory.Exists(OpenDir)) return;
+        }
+    }
+
+    /// <summary>Delete opened attachments, one account's or all; one an app still holds open stays until the next wipe.</summary>
+    public void WipeOpened(string? account = null)
+    {
+        var dir = account == null ? OpenDir : Path.Combine(OpenDir, account);
+        // Never throws: a lock runs this before it locks, and an unreadable folder mustn't stop that.
+        try
+        {
+            if (!Directory.Exists(dir)) return;
+            foreach (var f in Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories)) try { File.Delete(f); } catch (Exception) { }
+            foreach (var d in Directory.EnumerateDirectories(dir, "*", SearchOption.AllDirectories).Reverse().Append(dir)) try { Directory.Delete(d); } catch (Exception) { }
+        }
+        catch (Exception) { }
+    }
+
+    public void Attach(ItemRef r, string path) => Act("attach/" + r.Key, async () =>
+    {
+        var name = Path.GetFileName(path);
+        var bytes = await Task.Run(() =>
+        {
+            try
+            {
+                if (new FileInfo(path).Length > MaxFile) throw new UserError("Attachments can be up to 64 MB.");
+                return File.ReadAllBytes(path);
+            }
+            catch (Exception x) when (x is IOException or UnauthorizedAccessException) { throw new UserError("Couldn't read that file. Check that no other app has it open, then try again."); }
+        });
+        var e = epoch;
+        try { await Call(c => c.AttachFile(r.Account, r.Vault, r.Item, name, bytes)); }
+        finally { CryptographicOperations.ZeroMemory(bytes); }
+        if (epoch != e) return;
+        Reload();
+        Flash($"Attached {name}");
+    });
+
+    public void RemoveFile(ItemRef r, FileData f) => Act("file/" + f.Id, async () =>
+    {
+        await Call(c => c.RemoveFile(r.Account, r.Vault, r.Item, f.Id));
+        Reload();
+    });
+
+    /// <summary>Decrypt an attachment into its own new folder and hand its path to <paramref name="open"/>.</summary>
+    public void OpenFile(ItemRef r, FileData f, Action<string> open) => Act("open/" + f.Id, async () =>
+    {
+        var e = epoch;
+        var bytes = await Call(c => c.DownloadFile(r.Account, r.Vault, r.Item, f.Id));
+        try
+        {
+            // Locked or signed out while downloading: nothing goes on disk.
+            if (epoch != e || Locked || KnownAccount(r.Account) == null) return;
+            var path = Path.Combine(OpenDir, r.Account, Ffi.NewItemId(), Text.FileName(f.Name));
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                await WriteFile(path, bytes);
+            }
+            catch (Exception x) when (x is IOException or UnauthorizedAccessException) { throw new UserError("Couldn't open the attachment on this PC."); }
+            // Locked or signed out while writing: the wipe may have run before the file was there.
+            if (epoch != e || Locked || KnownAccount(r.Account) == null) { try { File.Delete(path); } catch (Exception) { } return; }
+            open(path);
+        }
+        finally { CryptographicOperations.ZeroMemory(bytes); }
+    });
+
+    /// <summary>Save an attachment where the person chose.</summary>
+    public void SaveFile(ItemRef r, FileData f, string path) => Act("save/" + f.Id, async () =>
+    {
+        var e = epoch;
+        var bytes = await Call(c => c.DownloadFile(r.Account, r.Vault, r.Item, f.Id));
+        try
+        {
+            if (epoch != e || Locked) return;
+            try { await WriteFile(path, bytes); }
+            catch (Exception x) when (x is IOException or UnauthorizedAccessException) { throw new UserError("Couldn't save the file there. Try another place."); }
+            Flash($"Saved {f.Name}");
+        }
+        finally { CryptographicOperations.ZeroMemory(bytes); }
+    });
+
+    /// <summary>
+    /// Write a file that came from a vault, marked as downloaded from the internet (it may come from whoever shares the
+    /// vault), so Windows checks it before it runs and Office opens it in Protected View.
+    /// </summary>
+    static async Task WriteFile(string path, byte[] bytes)
+    {
+        await File.WriteAllBytesAsync(path, bytes);
+        if (OperatingSystem.IsWindows()) try { await File.WriteAllTextAsync(path + ":Zone.Identifier", "[ZoneTransfer]\r\nZoneId=3\r\n"); } catch (Exception) { }
+    }
+
+    // ----- Import and export -----
+
+    /// <summary>An import's warning that came back while locked, for after its account unlocks.</summary>
+    (string Account, string Text)? heldWarning;
+
+    /// <summary>Import a 1Password, Bitwarden or CSV export into <paramref name="account"/>; its vaults keep their names.</summary>
+    public void Import(string account, ImportFormat format, string path) => Act("import", async () =>
+    {
+        var e = epoch;
+        var bytes = await Task.Run(() =>
+        {
+            try { return File.ReadAllBytes(path); }
+            catch (Exception x) when (x is IOException or UnauthorizedAccessException) { throw new UserError("Couldn't read that file. Check that no other app has it open, then try again."); }
+        });
+        ImportResult r;
+        try
+        {
+            if (epoch != e) return; // locked before anything was sent
+            r = await Call(c => c.ImportItems(account, format, bytes, null));
+        }
+        // A lock doesn't stop an import already sent: say so, as the lock screen otherwise says nothing about it.
+        catch (PlaintextException.Locked) when (epoch != e)
+        {
+            if (!Locked) Reload();
+            Warn("Plaintext locked during the import, so some of it may be missing. Check your items before importing that file again, and keep the file until then.");
+            return;
+        }
+        finally { CryptographicOperations.ZeroMemory(bytes); }
+        var n = Text.Count(r.Items, "item", "items");
+        if (epoch != e)
+        {
+            if (!Locked) Reload();
+            // The lock screen names nothing from the vault, so the warning (which may name attachments) waits for the unlock.
+            if (Locked && r.Warning != null) heldWarning = (account, r.Warning);
+            Warn(r.Warning == null ? $"Plaintext imported {n} before it locked."
+                : Locked ? $"Plaintext imported {n} before it locked. Unlock it for a note about the import, and keep that file until then."
+                : $"Plaintext imported {n} before it locked. {r.Warning}");
+            return;
+        }
+        Reload();
+        Flash($"Imported {n}");
+        if (r.Warning != null) Warn(r.Warning);
+    });
+
+    /// <summary>
+    /// Unencrypted Bitwarden JSON of one vault, one account or every open one, written where <paramref name="pick"/>
+    /// says. Made before the Save dialog opens, so a failure never leaves a file; a lock meanwhile drops it.
+    /// </summary>
+    public void Export(string? account, string? vault, Func<Task<string?>> pick) => Act("export", async () =>
+    {
+        var e = epoch;
+        var bytes = await Call(c => c.ExportItems(account, vault));
+        try
+        {
+            var path = await pick();
+            if (path == null || epoch != e || Locked) return;
+            try { await File.WriteAllBytesAsync(path, bytes); }
+            catch (Exception x) when (x is IOException or UnauthorizedAccessException) { throw new UserError("Couldn't save the file there. Try another place."); }
+            Flash("Exported");
+        }
+        finally { CryptographicOperations.ZeroMemory(bytes); }
+    });
+
+    // ----- Watchtower -----
+
+    int breachRun;
+
+    public void SetBreachCheck(bool on)
+    {
+        Store.BreachCheck = on;
+        breachRun++;
+        BreachChecking = false;
+        Breached = new Dictionary<string, ulong>();
+        BreachError = null;
+        Version++;
+        Notify();
+        if (on) CheckBreaches();
+    }
+
+    /// <summary>Ask Have I Been Pwned about every password: only the first 5 characters of each one's SHA-1 leave this PC.</summary>
+    public async void CheckBreaches()
+    {
+        if (BreachChecking || Locked) return;
+        var run = ++breachRun;
+        BreachChecking = true;
+        BreachError = null;
+        Version++; // Watchtower redraws with its spinner
+        Notify();
+        var e = epoch;
+        try
+        {
+            var found = new Dictionary<string, ulong>();
+            var seen = new Dictionary<string, ulong>();
+            foreach (var s in Core.Items(null, null, "", false).Where(s => s.HasPassword))
+            {
+                if (run != breachRun) return; // locked, or turned off and on again
+                var r = new ItemRef(s.AccountId, s.VaultId, s.Id);
+                if (Item(r)?.Password is not { Length: > 0 } pw) continue;
+                if (!seen.TryGetValue(pw, out var n))
+                {
+                    // Stops at the first failed lookup: offline, each of the rest would wait out its own timeout.
+                    try { n = seen[pw] = await Task.Run(() => Ffi.BreachCount(pw)); }
+                    catch (PlaintextException.Network) { throw new UserError("Couldn't reach Have I Been Pwned, so the breach check didn't finish. Check your connection and try again."); }
+                }
+                if (n > 0) found[r.Key] = n;
+            }
+            // Locked meanwhile, or turned off: the count would be short or unwanted.
+            if (run == breachRun && epoch == e && Store.BreachCheck) Breached = found;
+        }
+        catch (Exception x) { if (run == breachRun && epoch == e) BreachError = Text.Error(x); }
+        finally
+        {
+            if (run == breachRun)
+            {
+                BreachChecking = false;
+                Version++;
+                Notify();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Watchtower's "Change": a new password goes into the item's history first (so leaving for the site, which can
+    /// lock Plaintext, can't lose it), then <paramref name="edit"/> opens the editor with it.
+    /// </summary>
+    public void ChangePassword(ItemRef r, Action<ItemData> edit) => Act("change/" + r.Key, async () =>
+    {
+        var e = epoch;
+        var pw = GenOptions.For(Store, GenScope.Item, prefill: true);
+        await Call(c => c.KeepPassword(r.Account, r.Vault, r.Item, pw));
+        if (epoch != e) return;
+        Reload();
+        if (Item(r) is { } data) edit(data with { Password = pw });
     });
 
     /// <summary>Copy one field of an item from the list: "username", "password" or "totp". False when the clipboard didn't take it.</summary>

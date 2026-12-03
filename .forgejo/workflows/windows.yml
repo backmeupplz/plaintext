@@ -1,8 +1,8 @@
 name: Windows
-# The Windows app's Core (accounts, unlock, Windows Hello sessions, items, the Emergency Kit) through the C# bindings,
-# against a local server: windows/test.sh. The WinUI app itself builds only on Windows (windows/build.ps1), which no
-# Forgejo runner runs: GitHub's Windows runners build it from the mirror (.github/workflows/windows-app.yml), and the app
-# job below waits for that build of the pull request's commit.
+# The Windows app's Core (accounts, unlock, Windows Hello sessions, items, vaults, attachments, import and export, the
+# Emergency Kit) through the C# bindings, against a local server: windows/test.sh. The WinUI app itself builds only on
+# Windows (windows/build.ps1), which no Forgejo runner runs: GitHub's Windows runners build it from the mirror
+# (.github/workflows/windows-app.yml), and the app job below waits for that build of the pull request's commit.
 on:
   pull_request:
     paths: ['windows/**', 'ffi/**', 'client/**', 'core/**', 'server/**', 'Cargo.lock', 'Cargo.toml', '.forgejo/workflows/windows.yml', '.github/workflows/windows-app.yml']

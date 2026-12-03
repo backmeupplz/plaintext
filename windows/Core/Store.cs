@@ -122,6 +122,8 @@ internal sealed class Store
     /// <summary>Quick Access's shortcut in every app: "Ctrl+Shift+Space", "Ctrl+Alt+Space" or "Off".</summary>
     public string QuickAccessKey { get => Get("quickAccessKey", "Ctrl+Shift+Space"); set => Set("quickAccessKey", value); }
     public string LinkPage { get => Get("linkPage", ""); set => Set("linkPage", value); }
+    /// <summary>Watchtower asks Have I Been Pwned about each password (opt-in).</summary>
+    public bool BreachCheck { get => Get("breachCheck", false); set => Set("breachCheck", value); }
 
     public IReadOnlyList<string> RecentServers
     {

@@ -33,7 +33,8 @@ sealed class Editor
     readonly TextBlock error = new() { TextWrapping = TextWrapping.Wrap, FontSize = 13 };
     readonly Button save;
 
-    public Editor(Model model, HomeScreen home, string account, string vault, string? item, ItemData data)
+    /// <summary><paramref name="original"/>, when given, is what's stored: <paramref name="data"/> then starts as an unsaved change of it.</summary>
+    public Editor(Model model, HomeScreen home, string account, string vault, string? item, ItemData data, ItemData? original = null)
     {
         this.model = model;
         this.home = home;
@@ -41,7 +42,8 @@ sealed class Editor
         this.vault = vault;
         this.item = item;
         Ref = item == null ? null : new ItemRef(account, vault, item);
-        original = d = data;
+        this.original = original ?? data;
+        d = data;
         error.Foreground = P.Danger;
         save = Primary("Save", () => _ = Save());
         save.HorizontalAlignment = HorizontalAlignment.Right;

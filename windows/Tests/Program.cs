@@ -184,6 +184,103 @@ Check(m.Locked && !m.Store.HasSession(m.Known[0].Id) && m.Banner?.Contains("coul
 await m.Unlock(m.Known[0], password);
 Check(!m.Locked && m.Store.HasSession(m.Known[0].Id), "and the password seals it again");
 
+// ----- Vaults, moving, attachments, import and export, Watchtower -----
+m.CreateVault(acct, "Work");
+await Until(() => m.Vaults.Any(v => v.Name == "Work"), "a new vault");
+var work = m.Vaults.First(v => v.Name == "Work");
+Check(m.Filter is Filter.Vault { Id: var shownVault } && shownVault == work.Id, "and it's what the list shows");
+m.RenameVault(acct, work.Id, "Office");
+await Until(() => m.Vault(acct, work.Id)?.Name == "Office", "renaming it");
+var doc = new ItemRef(acct, vault, Ffi.NewItemId());
+await m.Save(acct, vault, null, doc.Item, Ffi.ItemTemplate("note") with { Title = "Lease" });
+Check(m.MoveTargets(doc).Any(v => v.Id == work.Id) && m.MoveTargets(doc).All(v => v.Id != vault), "Move offers the other vault, not its own");
+ItemRef? moved = null;
+m.Move(doc, work, r => moved = r);
+await Until(() => !m.Running.Contains("move/" + doc.Key), "moving an item");
+Check(m.Item(doc) == null, "it's gone from its vault");
+Check(moved != null && m.Item(moved)?.Title == "Lease" && m.Toast?.Message == "Moved to Office", "and in the other one");
+doc = moved!;
+
+var plain = Path.Combine(dir, "lease.txt");
+File.WriteAllText(plain, "signed in March");
+m.Attach(doc, plain);
+await Until(() => m.Item(doc)?.Files.Length == 1, "attaching a file");
+var file = m.Item(doc)!.Files[0];
+Check(file.Name == "lease.txt" && m.Toast?.Message == "Attached lease.txt", "named after it");
+string? opened = null;
+m.OpenFile(doc, file, p => opened = p);
+await Until(() => opened != null, "opening it");
+Check(opened!.StartsWith(m.OpenDir) && File.ReadAllText(opened) == "signed in March", "decrypts it into Plaintext's folder for opened files");
+var savedTo = Path.Combine(dir, "saved.txt");
+m.SaveFile(doc, file, savedTo);
+await Until(() => File.Exists(savedTo) && !m.Running.Contains("save/" + file.Id), "saving it");
+Check(File.ReadAllText(savedTo) == "signed in March", "with its contents");
+var huge = Path.Combine(dir, "huge.bin");
+using (var fs = File.Create(huge)) fs.SetLength(Model.MaxFile + 1);
+m.Attach(doc, huge);
+await Until(() => !m.Running.Contains("attach/" + doc.Key), "a file over 64 MB");
+Check(m.Banner?.Contains("64 MB") == true && m.Item(doc)!.Files.Length == 1, "is refused before it's read");
+m.DismissBanner();
+m.Store.AutoLockMinutes = 0;
+m.Backgrounded(); // switching to the app that opens it locks Plaintext, but leaves the file for that app
+Check(m.Locked && File.Exists(opened), "locking on switching apps keeps an opened attachment");
+m.Lock();
+Check(!Directory.Exists(m.OpenDir), "a lock after that (Windows locking) wipes it");
+await m.Unlock(m.Known[0], password);
+opened = null;
+m.OpenFile(doc, file, p => opened = p);
+await Until(() => opened != null, "opening it again");
+m.KeepOpened = TimeSpan.FromMilliseconds(300);
+m.Backgrounded();
+Check(m.Locked && File.Exists(opened), "switching apps keeps it for a while");
+await Until(() => !Directory.Exists(m.OpenDir), "then wipes it even if nobody comes back to Plaintext");
+m.Store.AutoLockMinutes = 10;
+await m.Unlock(m.Known[0], password);
+m.RemoveFile(doc, file);
+await Until(() => m.Item(doc)?.Files.Length == 0, "removing the attachment");
+Check(Text.FileName("../a:b.txt") == ".._a_b.txt" && Text.FileName("CON.txt") == "_CON.txt" && Text.FileName("nul") == "_nul"
+    && Text.FileName("report. ") == "report" && Text.FileName("invoice\u202Efdp.exe") == "invoicefdp.exe" && Text.FileName(" ") == "attachment" && Text.FileName(new string('x', 300) + ".pdf") is { Length: 100 } longName && longName.EndsWith(".pdf"),
+    "attachment names become safe Windows file names");
+
+var export = Path.Combine(dir, "export.json");
+m.Export(acct, null, () => Task.FromResult<string?>(export));
+await Until(() => !m.Running.Contains("export"), "exporting");
+Check(File.ReadAllText(export).Contains("GitHub") && m.Toast?.Message == "Exported", "the export has the items");
+var dropped = Path.Combine(dir, "dropped.json");
+m.Export(acct, null, () => { m.Lock(); return Task.FromResult<string?>(dropped); });
+await Until(() => !m.Running.Contains("export"), "an export locked while its Save dialog is open");
+Check(!File.Exists(dropped), "writes nothing");
+await m.Unlock(m.Known[0], password);
+var count = m.Core.Items(null, null, "", false).Length;
+m.Import(acct, ImportFormat.Bitwarden, export);
+await Until(() => !m.Running.Contains("import"), "importing it");
+Check(m.Core.Items(null, null, "", false).Length > count && m.Toast?.Message.StartsWith("Imported ") == true && m.Banner == null, "brings the items back in");
+m.Import(acct, ImportFormat.Bitwarden, export);
+m.Lock();
+await Until(() => !m.Running.Contains("import"), "an import cut short by a lock");
+// Locked while the file is read, nothing is sent and nothing said; once sent, the lock screen says what happened.
+Check(m.Banner == null || m.Banner.Contains("locked during the import") || m.Banner.Contains("before it locked"), "never shows an error for it");
+m.DismissBanner();
+await m.Unlock(m.Known[0], password);
+
+await m.Save(acct, vault, null, Ffi.NewItemId(), Ffi.ItemTemplate("login") with { Title = "Forum", Password = "password1" });
+var weak = new ItemRef(acct, vault, Ffi.NewItemId());
+await m.Save(acct, vault, null, weak.Item, Ffi.ItemTemplate("login") with { Title = "Shop", Password = "password1", Urls = ["http://shop.example"] });
+var w = m.Watch.FirstOrDefault(x => x.Id == weak.Item);
+Check(w != null && w.Findings.Contains(Finding.Weak) && w.Findings.Contains(Finding.Reused) && w.Findings.Contains(Finding.Unsecured) && w.ReusedWith == 1, "Watchtower finds a weak, reused password on an http site");
+ItemData? editing = null;
+m.ChangePassword(weak, d => editing = d);
+await Until(() => editing != null, "Change");
+Check(editing!.Password != "password1" && m.Item(weak)!.Password == "password1" && m.Item(weak)!.PasswordHistory.Any(p => p.Password == editing.Password),
+    "keeps a new password in the item's history before the editor opens with it");
+
+m.SetFilter(new Filter.Vault(acct, work.Id));
+var check = await m.LeaveCheck(acct, work.Id);
+Check(check?.Name == "Office" && Text.LeaveWarning(work.Id, check).Contains("deleted with everything in it"), "leaving asks first, saying what goes");
+m.Leave(acct, work.Id, check!.Name);
+await Until(() => m.Vault(acct, work.Id) == null, "leaving the vault");
+Check(m.Filter is Filter.All && m.Toast?.Message == "Left Office" && m.Item(doc) == null, "the list goes back to all items, without its items");
+
 // ----- Passkeys (the Windows provider's CTAP2 messages) -----
 // Requests as Windows 11 25H2 sent them to the plugin on a test PC.
 var mc = Ctap.ParseMakeCredential(Convert.FromHexString("A5015820D8A9C0D3BB6693D04405A190C1101BA121881742F9F2FF83892080D820C3C42F02A26269646B776562617574686E2E696F646E616D656B576562417574686E2E696F03A36269645818616C6963652D363339333138333939393734363333333333646E616D656B77313331342D616C6963656B646973706C61794E616D656B77313331342D616C6963650481A263616C672664747970656A7075626C69632D6B657907A262726BF5627576F5"));
