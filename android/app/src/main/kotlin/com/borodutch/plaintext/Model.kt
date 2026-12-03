@@ -28,6 +28,7 @@ import uniffi.plaintext_ffi.ItemData
 import uniffi.plaintext_ffi.ItemSummary
 import uniffi.plaintext_ffi.LeaveCheck
 import uniffi.plaintext_ffi.LoginResult
+import uniffi.plaintext_ffi.NoticeInfo
 import uniffi.plaintext_ffi.PlaintextApp
 import uniffi.plaintext_ffi.PlaintextException
 import uniffi.plaintext_ffi.Role
@@ -133,6 +134,18 @@ class Model(val context: Context) {
 
     var toast by mutableStateOf<Toast?>(null)
     var banner by mutableStateOf<String?>(null)
+    /** Server notices dismissed in this run ([dismissNotice]), as "account/notice": one the server didn't hear about
+     *  (offline, say) doesn't keep coming back until the next launch. */
+    private var dismissedNotices by mutableStateOf(setOf<String>())
+    /** The first account's server notice (a change to its terms, say) the person hasn't dismissed. */
+    val notice: Pair<AccountInfo, NoticeInfo>?
+        get() = accounts.firstNotNullOfOrNull { a -> a.notice?.takeIf { "${a.id}/${it.id}" !in dismissedNotices }?.let { a to it } }
+
+    /** The person has read the server's notice: no device shows it again. */
+    fun dismissNotice(account: String, id: String) {
+        dismissedNotices = dismissedNotices + "$account/$id"
+        act { call { it.dismissNotice(account, id) } }
+    }
     var bannerUnsent by mutableStateOf<Unsent?>(null)
     var bannerLeave by mutableStateOf<Unsent?>(null)
     /** The last [warn]ing: while the banner still shows it, it isn't replaced. */

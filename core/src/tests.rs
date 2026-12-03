@@ -137,6 +137,7 @@ fn account_response(s: &Signup) -> AccountResponse {
         plans: false,
         checkout: None,
         lapsed: false,
+        notice: None,
         usage: 0,
         paid: vec![],
     }

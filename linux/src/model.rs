@@ -6,7 +6,7 @@ use crate::store::{Keychain, Known, Settings};
 use gtk::gdk;
 use gtk::glib;
 use gtk::prelude::*;
-use plaintext_ffi::{AccountInfo, ItemSummary, LoginResult, PlaintextApp, PlaintextError, Role, UnlockData, VaultInfo, WatchItem};
+use plaintext_ffi::{AccountInfo, ItemSummary, LoginResult, NoticeInfo, PlaintextApp, PlaintextError, Role, UnlockData, VaultInfo, WatchItem};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -60,6 +60,8 @@ pub struct Hooks {
     pub toast: Option<Box<dyn Fn(&str, Option<Box<dyn Fn()>>)>>,
     /// An error or warning at the top until dismissed; None hides it.
     pub banner: Option<Box<dyn Fn(Option<&str>)>>,
+    /// A notice from an account's server to show once (`Model::show_notice`).
+    pub notice: Option<Box<dyn Fn(&AccountInfo, &NoticeInfo)>>,
 }
 
 pub struct Model {
@@ -103,6 +105,9 @@ pub struct Model {
     /// `now()`: counts the time asleep too.
     last_touch: Cell<Duration>,
     banner_text: RefCell<Option<String>>,
+    /// Server notices shown since the last unlock, as "account/notice": one the server didn't
+    /// hear dismissed (offline, say) doesn't come back until then. A lock clears it, so one it closed unread comes back.
+    notices_shown: RefCell<std::collections::HashSet<String>>,
     /// The banner as `warn` last set it: sync problems wait while it's up.
     warned: RefCell<Option<String>>,
     /// The fingerprint reader as last checked.
@@ -145,6 +150,7 @@ impl Model {
             problem_turn: Cell::new(0),
             last_touch: Cell::new(now()),
             banner_text: RefCell::default(),
+            notices_shown: RefCell::default(),
             warned: RefCell::default(),
             fingerprint: Cell::new(None),
             clipboard: RefCell::default(),
@@ -633,6 +639,7 @@ impl Model {
         self.query.borrow_mut().clear();
         self.clear_clipboard();
         crate::files::wipe(None);
+        self.notices_shown.borrow_mut().clear();
         self.locked.set(true);
     }
 
@@ -762,8 +769,28 @@ impl Model {
                 Some(x) => this.show(&x),
                 None => this.show_problems(),
             }
+            this.show_notice();
             if this.sync_again.get() {
                 this.sync_all(false);
+            }
+        });
+    }
+
+    /// The first account's server notice (a change to its terms, say) not shown in this run.
+    fn show_notice(&self) {
+        let next = self.accounts.borrow().iter().find_map(|a| a.notice.clone().filter(|n| !self.notices_shown.borrow().contains(&format!("{}/{}", a.id, n.id))).map(|n| (a.clone(), n)));
+        if let (Some((a, n)), Some(f)) = (next, &self.hooks.borrow().notice) {
+            self.notices_shown.borrow_mut().insert(format!("{}/{}", a.id, n.id));
+            f(&a, &n);
+        }
+    }
+
+    /// The person has read the server's notice: no device shows it again.
+    pub fn dismiss_notice(self: &Rc<Self>, account: String, id: String) {
+        let this = self.clone();
+        glib::spawn_future_local(async move {
+            if let Err(e) = this.call(move |c| c.dismiss_notice(account, id)).await {
+                this.show(&e);
             }
         });
     }

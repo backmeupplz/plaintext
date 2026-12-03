@@ -118,6 +118,13 @@ final class AppModel: ObservableObject {
     @Published var editor: EditorRequest?
     @Published var toast: Toast?
     @Published var banner: String?
+    /// Server notices dismissed in this run (`dismissNotice`), as "account/notice": one the
+    /// server didn't hear about (offline, say) doesn't keep coming back until the next launch.
+    @Published private var dismissedNotices: Set<String> = []
+    /// The first account's server notice (a change to its terms, say) the person hasn't dismissed.
+    var notice: (account: AccountInfo, notice: NoticeInfo)? {
+        accounts.lazy.compactMap { a in a.notice.flatMap { self.dismissedNotices.contains("\(a.id)/\($0.id)") ? nil : (a, $0) } }.first
+    }
     /// A sign-in waiting for the account's security key (DESIGN "Signing in with a
     /// security key"): the server's approval page, which `KeyStepView` opens.
     @Published var keyPage: String?
@@ -219,6 +226,14 @@ final class AppModel: ObservableObject {
     nonisolated func call<T>(_ work: @escaping (PlaintextApp) throws -> T) async throws -> T {
         let core = self.core
         return try await Task.detached(priority: .userInitiated) { try work(core) }.value
+    }
+
+    /// The person has read the server's notice: no device shows it again.
+    func dismissNotice(account: String, id: String) {
+        dismissedNotices.insert("\(account)/\(id)")
+        Task {
+            do { try await call { try $0.dismissNotice(account: account, id: id) } } catch { show(error) }
+        }
     }
 
     func show(_ e: Error) {

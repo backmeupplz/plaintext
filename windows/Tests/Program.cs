@@ -40,6 +40,14 @@ Check(!m.Locked && !m.Onboarding && hello.Prompts == 1, "turning on Windows Hell
 Check(m.Store.HasSession(signup.Account.Id), "the session is sealed for Windows Hello");
 Check(m.Items.Any(i => i.Title.StartsWith("Plaintext")), "the account's own login is in the list");
 
+// ----- The server's notice (test.sh sets one) -----
+var notice = m.TakeNotice();
+Check(notice?.Notice.Text == "Our terms change" && notice?.Notice.Url == "https://example.org/terms/", "the server's notice is offered");
+Check(m.TakeNotice() == null, "only once in a run");
+await m.DismissNotice(notice!.Value.Account.Id, notice.Value.Notice.Id);
+await m.Call(c => { c.Sync(notice.Value.Account.Id); return true; });
+Check(m.Core.Accounts().All(a => a.Notice == null), "dismissed, the server stops sending it");
+
 // ----- Items -----
 var target = m.NewItemTarget();
 Check(target != null, "new items have a vault");

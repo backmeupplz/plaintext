@@ -269,6 +269,21 @@ const FILE_LIST_EVERY: u64 = 3600;
 /// Why the apps can't drop changes a sync said it couldn't send: it can now.
 const WRITER_AGAIN: &str = "You can write to this vault again, so these changes go out with the next sync.";
 
+/// The longest notice text apps show, in characters (the server's `NOTICE_MAX` is in bytes).
+const NOTICE_CHARS: usize = 4000;
+
+/// The server's notice (`AccountResponse::notice`), made safe to show as plain text, since
+/// the server is untrusted: no control or direction-changing characters, at most
+/// `NOTICE_CHARS`, and a link only to a plain `https://` address (`notice_link_ok`). Empty, or with
+/// an id the server would refuse to dismiss (over 64 bytes), it's no notice.
+fn safe_notice(n: Option<&Notice>) -> Option<Notice> {
+    let n = n.filter(|n| n.id.len() <= 64)?;
+    let bidi = |c: char| matches!(c, '\u{061c}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}');
+    let text: String = n.text.chars().filter(|&c| c == '\n' || !(c.is_control() || bidi(c))).take(NOTICE_CHARS).collect();
+    let url = n.url.clone().filter(|u| notice_link_ok(u));
+    (!text.trim().is_empty()).then(|| Notice { id: n.id.clone(), text: text.trim().into(), url })
+}
+
 /// A vault by id prefix or name (case-insensitive). A full id wins over a vault
 /// someone named like it.
 fn find<'a>(name: &str, vaults: impl Iterator<Item = (&'a Hex, &'a Vault)> + Clone) -> Result<Hex> {
@@ -391,6 +406,9 @@ pub struct Session<T: AsyncTransport> {
     pub checkout: Option<String>,
     /// The plan has lapsed, by the server's clock (`AccountResponse::lapsed`), as of the last account fetch.
     pub lapsed: bool,
+    /// The server operator's notice this account hasn't dismissed (`AccountResponse::notice`),
+    /// as of the last account fetch, made safe to show (`safe_notice`). `dismiss_notice` clears it.
+    pub notice: Option<Notice>,
     pub vaults: BTreeMap<Hex, Vault>,
     /// Vaults the server stopped listing. Their verified state is kept, so if
     /// they come back the server can't hand us an older copy as if new. Changes
@@ -515,6 +533,7 @@ impl<T: AsyncTransport> Session<T> {
             plan: acct.plan.clone(),
             checkout: acct.checkout.clone(),
             lapsed: acct.lapsed,
+            notice: safe_notice(acct.notice.as_ref()),
             vaults: BTreeMap::new(),
             hidden: BTreeMap::new(),
             gone: BTreeMap::new(), keep: BTreeMap::new(),
@@ -532,7 +551,7 @@ impl<T: AsyncTransport> Session<T> {
     pub async fn resume_async(t: T, token: String, account: Account) -> Result<Self> {
         let acct: AccountResponse = call_async(&t, "GET", "/v1/account", Some(&token), NONE).await?;
         let keyring = Keyring::open(&account, &acct.keyring.0)?;
-        Ok(Session { t, token, account, keyring, keyring_counter: Some(acct.keyring_counter), keyring_dirty: false, admin: acct.admin, plan: acct.plan.clone(), checkout: acct.checkout.clone(), lapsed: acct.lapsed, vaults: BTreeMap::new(), hidden: BTreeMap::new(), gone: BTreeMap::new(), keep: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), stage_past: STAGE_PAST, quota: acct.quota.is_some(), limited: acct.limited(), files_listed: BTreeMap::new(), clock_offset: None })
+        Ok(Session { t, token, account, keyring, keyring_counter: Some(acct.keyring_counter), keyring_dirty: false, admin: acct.admin, plan: acct.plan.clone(), checkout: acct.checkout.clone(), lapsed: acct.lapsed, notice: safe_notice(acct.notice.as_ref()), vaults: BTreeMap::new(), hidden: BTreeMap::new(), gone: BTreeMap::new(), keep: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), stage_past: STAGE_PAST, quota: acct.quota.is_some(), limited: acct.limited(), files_listed: BTreeMap::new(), clock_offset: None })
     }
 
     /// Pick up a stored session with no network: the token and Account Key plus
@@ -541,7 +560,7 @@ impl<T: AsyncTransport> Session<T> {
     pub fn restore(t: T, token: String, account: Account, keyring_blob: &[u8]) -> Result<Self> {
         let keyring = Keyring::open(&account, keyring_blob)?;
         // No counter yet: the first sync or keyring save merges, so pins this copy never sent go up.
-        Ok(Session { t, token, account, keyring, keyring_counter: None, keyring_dirty: false, admin: false, plan: None, checkout: None, lapsed: false, vaults: BTreeMap::new(), hidden: BTreeMap::new(), gone: BTreeMap::new(), keep: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), stage_past: STAGE_PAST, quota: true, limited: true, files_listed: BTreeMap::new(), clock_offset: None })
+        Ok(Session { t, token, account, keyring, keyring_counter: None, keyring_dirty: false, admin: false, plan: None, checkout: None, lapsed: false, notice: None, vaults: BTreeMap::new(), hidden: BTreeMap::new(), gone: BTreeMap::new(), keep: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), stage_past: STAGE_PAST, quota: true, limited: true, files_listed: BTreeMap::new(), clock_offset: None })
     }
 
     pub async fn call_async<R: DeserializeOwned>(&self, method: &str, path: &str, body: Option<&impl Serialize>) -> Result<R> {
@@ -565,6 +584,7 @@ impl<T: AsyncTransport> Session<T> {
         self.plan = acct.plan.clone();
         self.checkout = acct.checkout.clone();
         self.lapsed = acct.lapsed;
+        self.notice = safe_notice(acct.notice.as_ref());
         // Another device (or this one, restored offline) changed the keyring: fold it in.
         if Some(acct.keyring_counter) != self.keyring_counter {
             self.merge_server_keyring(&acct)?;
@@ -1509,6 +1529,13 @@ impl<T: AsyncTransport> Session<T> {
         self.call_async("POST", "/v1/logout", NONE).await
     }
 
+    /// The person has read the server's notice (`notice`): no device shows it again.
+    pub async fn dismiss_notice_async(&mut self, id: &str) -> Result<()> {
+        self.call_async::<()>("POST", "/v1/account/notice", Some(&NoticeSeen { id: id.into() })).await?;
+        self.notice = self.notice.take().filter(|n| n.id != id);
+        Ok(())
+    }
+
     /// Whether we're the only owner of vault `id` and others would keep using it
     /// without us, as the server counts them: current members other than us, our
     /// agents, and disabled or deleted accounts.
@@ -1652,7 +1679,7 @@ impl<T: Transport> Session<T> {
     pub fn offline(t: T, token: String, account: Account, dir: &Path) -> Result<Self> {
         let blob = std::fs::read(dir.join("keyring.bin")).map_err(|_| Error::NotFound("this device's saved copy".into()))?;
         let keyring = Keyring::open(&account, &blob)?;
-        let mut s = Session { t, token, account, keyring, keyring_counter: None, keyring_dirty: false, admin: false, plan: None, checkout: None, lapsed: false, vaults: BTreeMap::new(), hidden: BTreeMap::new(), gone: BTreeMap::new(), keep: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), stage_past: STAGE_PAST, quota: true, limited: true, files_listed: BTreeMap::new(), clock_offset: None };
+        let mut s = Session { t, token, account, keyring, keyring_counter: None, keyring_dirty: false, admin: false, plan: None, checkout: None, lapsed: false, notice: None, vaults: BTreeMap::new(), hidden: BTreeMap::new(), gone: BTreeMap::new(), keep: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), stage_past: STAGE_PAST, quota: true, limited: true, files_listed: BTreeMap::new(), clock_offset: None };
         s.load_vaults(dir);
         Ok(s)
     }
@@ -1875,6 +1902,10 @@ impl<T: Transport> Session<T> {
 
     pub fn logout(&self) -> Result<()> {
         block_on(self.logout_async())
+    }
+
+    pub fn dismiss_notice(&mut self, id: &str) -> Result<()> {
+        block_on(self.dismiss_notice_async(id))
     }
 
     // ---------- Vaults ----------

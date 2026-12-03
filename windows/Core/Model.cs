@@ -760,6 +760,28 @@ internal sealed class Model
         if (syncAgain) SyncAll();
     }
 
+    /// <summary>Server notices shown in this run, as "account/notice": one the server didn't hear dismissed (offline, say) doesn't come back until the next launch.</summary>
+    readonly HashSet<string> noticesShown = [];
+
+    /// <summary>The first account's server notice (a change to its terms, say) not shown in this run, for the window to show once.</summary>
+    public (AccountInfo Account, NoticeInfo Notice)? TakeNotice()
+    {
+        if (Locked || Onboarding) return null;
+        foreach (var a in Accounts)
+            if (a.Notice is { } n && noticesShown.Add($"{a.Id}/{n.Id}")) return (a, n);
+        return null;
+    }
+
+    /// <summary>The window couldn't show it after all (another dialog was open): it's offered again.</summary>
+    public void NoticeNotShown(string account, string id) => noticesShown.Remove($"{account}/{id}");
+
+    /// <summary>The person has read the server's notice: no device shows it again.</summary>
+    public async Task DismissNotice(string account, string id)
+    {
+        try { await Call(c => { c.DismissNotice(account, id); return true; }); }
+        catch (Exception e) { Show(e); }
+    }
+
     /// <summary>What the sync couldn't do (vaults that didn't verify, a damaged copy, a vault to leave), one at a time.</summary>
     void ShowProblems()
     {

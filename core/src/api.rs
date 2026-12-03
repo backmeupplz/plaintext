@@ -499,6 +499,42 @@ pub struct AccountResponse {
     /// `POST /v1/vaults/{id}/leave` takes it and its agents out of any of them.
     #[serde(default)]
     pub paid: Vec<Hex>,
+    /// A notice from the server's operator this account hasn't dismissed yet, such
+    /// as an announced change to the server's terms (DESIGN "Plans"). Only people get one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notice: Option<Notice>,
+}
+
+/// A notice from the server's operator (`AccountResponse::notice`). The server is
+/// untrusted, so apps say it's from the server, show `text` as plain text and open
+/// only an `https://` `url`.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Notice {
+    /// Changes whenever the text does. `POST /v1/account/notice` with it dismisses the notice.
+    pub id: String,
+    pub text: String,
+    /// Where to read more (the terms, say).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+}
+
+/// An `https://` address every app reads the same way, so the host its button names is
+/// the one it opens: printable ASCII that needs no escaping, no `\` or `@` (a user
+/// part, or a host that parsers split differently), and a host of letters, digits,
+/// dots and hyphens, with a port (1 to 65535) maybe.
+pub fn notice_link_ok(u: &str) -> bool {
+    let Some(rest) = u.strip_prefix("https://") else { return false };
+    let host = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    let name = host.split_once(':').map_or(host, |(h, port)| if port.bytes().all(|b| b.is_ascii_digit()) && port.parse::<u16>().is_ok_and(|p| p > 0) { h } else { "" });
+    !name.is_empty()
+        && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'-')
+        && u.bytes().all(|b| b.is_ascii_graphic() && !b"\\@<>\"^`{|}".contains(&b))
+}
+
+/// `POST /v1/account/notice`: the person has read this notice, so it isn't shown again.
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct NoticeSeen {
+    pub id: String,
 }
 
 impl AccountResponse {

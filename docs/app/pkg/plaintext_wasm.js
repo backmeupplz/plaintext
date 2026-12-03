@@ -65,6 +65,17 @@ export class Account {
         return ret;
     }
     /**
+     * The person has read the notice: no device shows it again.
+     * @param {string} id
+     * @returns {Promise<void>}
+     */
+    dismissNotice(id) {
+        const ptr0 = passStringToWasm0(id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.account_dismissNotice(this.__wbg_ptr, ptr0, len0);
+        return ret;
+    }
+    /**
      * @param {string} vault
      * @param {string} id
      * @param {string} page
@@ -249,6 +260,30 @@ export class Account {
         let deferred2_1;
         try {
             const ret = wasm.account_localState(this.__wbg_ptr);
+            var ptr1 = ret[0];
+            var len1 = ret[1];
+            if (ret[3]) {
+                ptr1 = 0; len1 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred2_0 = ptr1;
+            deferred2_1 = len1;
+            return getStringFromWasm0(ptr1, len1);
+        } finally {
+            wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+        }
+    }
+    /**
+     * The server's notice as of the last sync, `{id, text, url}` (`url` may be
+     * null), or null: show it once, as plain text from the server, and
+     * `dismissNotice` when the person has read it.
+     * @returns {string}
+     */
+    notice() {
+        let deferred2_0;
+        let deferred2_1;
+        try {
+            const ret = wasm.account_notice(this.__wbg_ptr);
             var ptr1 = ret[0];
             var len1 = ret[1];
             if (ret[3]) {

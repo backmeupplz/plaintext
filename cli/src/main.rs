@@ -36,7 +36,7 @@ pub fn clean(s: &str) -> String {
     s.chars()
         .map(|c| match c {
             '\n' | '\t' => c.to_string(),
-            c if c.is_control() || matches!(c, '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}') => c.escape_unicode().to_string(),
+            c if c.is_control() || matches!(c, '\u{061c}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}') => c.escape_unicode().to_string(),
             c => c.to_string(),
         })
         .collect()
@@ -380,6 +380,11 @@ enum AccountCmd {
     Delete,
     /// Your plan on a hosted server, and where to pay for it
     Plan,
+    /// Your server's notice, such as a coming change to its terms; --ok stops every device showing it
+    Notice {
+        #[arg(long)]
+        ok: bool,
+    },
 }
 
 #[derive(Subcommand)]
@@ -1172,6 +1177,27 @@ fn account_cmd(a: AccountCmd) -> Res<()> {
             }
             if let Some(url) = &s.checkout {
                 say!("Subscribe at {url}");
+            }
+        }
+        AccountCmd::Notice { ok } => {
+            let mut s = state::open()?;
+            // The session's own server: an agent's comes from PLAINTEXT_SERVER, not the saved account.
+            let host = plaintext_client::Transport::host(&s.t);
+            match s.notice.clone() {
+                None => say!("{host} has no notice for you."),
+                Some(n) => {
+                    // What --ok dismisses is printed too: the server may have reworded it since.
+                    say!("A notice from {host}:\n\n{}\n", n.text);
+                    if let Some(u) = &n.url {
+                        say!("More: {u}\n");
+                    }
+                    if ok {
+                        s.dismiss_notice(&n.id)?;
+                        say!("Done: no device shows this notice again.");
+                    } else {
+                        say!("Once you've read it, plaintext account notice --ok stops every device showing it.");
+                    }
+                }
             }
         }
         AccountCmd::Delete => {

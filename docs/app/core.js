@@ -124,6 +124,7 @@ async function syncOne(key, acct) {
   let problems
   try {
     problems = JSON.parse(await acct.sync()).map((p) => ({ text: cap(p.text), key }))
+    problems.unshift(...notice(key, acct))
   } catch (e) {
     // Not one this page locked meanwhile, whose logout is what the server answered.
     if (e.name === 'signed_out' && open.get(key) === acct) ended(key)
@@ -140,6 +141,13 @@ function stillOurs(at, server, account) {
   endSession(server, account.token())
   account.free()
   throw fail('signed_out', held ? 'Plaintext locked meanwhile. Unlock it again.' : 'Plaintext was opened in another tab meanwhile.')
+}
+
+/** The server's notice, until it's dismissed (`dismissNotice`): said to be from the server, as plain text. */
+function notice(key, acct) {
+  const n = JSON.parse(acct.notice())
+  const server = accountsCache.find((a) => a.key === key)?.server
+  return n ? [{ key, text: `A notice from ${server ? hostOf(server) : 'your server'}: ${n.text}`, notice: n.id, url: n.url }] : []
 }
 
 /** A freshly signed-in account: merge this device's copies, then sync. */
@@ -491,6 +499,11 @@ const handlers = {
       }
     }
     return problems
+  },
+
+  /** The person read an account's notice: no device shows it again. */
+  dismissNotice({ key, id }) {
+    return serial(() => acct(key).dismissNotice(id))
   },
 
   // Reads wait their turn too: an account is busy (and can't answer) while a call runs.

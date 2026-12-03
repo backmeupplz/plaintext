@@ -416,6 +416,11 @@ fn sync(s: &mut S) -> Result<(), Error> {
         let name = s.vaults.get(id).or(s.hidden.get(id)).map_or("", |v| &v.meta.name);
         eprintln!("plaintext: warning: to see or drop the unsent changes to vault {}, run plaintext vault reset {id}", crate::clean(name));
     }
+    // The server operator's notice, to a person at a terminal, until they say they've read it
+    // (`plaintext account notice --ok`): printing it alone doesn't count, as it may scroll past.
+    if s.notice.is_some() && std::io::IsTerminal::is_terminal(&std::io::stderr()) {
+        eprintln!("plaintext: your server has a notice for you: run plaintext account notice to read it");
+    }
     Ok(())
 }
 

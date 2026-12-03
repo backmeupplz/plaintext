@@ -233,6 +233,20 @@ pub struct AccountInfo {
     /// Its plan on a hosted server (DESIGN "Plans"); `None` on servers without
     /// plans and for accounts that have none, which show nothing about plans.
     pub plan: Option<PlanInfo>,
+    /// A notice from the account's server, such as a change to its terms, until
+    /// the person dismisses it (`dismiss_notice`) on any device. Show it once, as
+    /// from the server: plain text, with a button opening `url` if there is one.
+    pub notice: Option<NoticeInfo>,
+}
+
+/// A notice from the server's operator, as of the last sync: its text has no
+/// control or direction-changing characters, and its link is `https://`.
+#[derive(uniffi::Record, Clone, Debug, PartialEq)]
+pub struct NoticeInfo {
+    /// What `dismiss_notice` takes.
+    pub id: String,
+    pub text: String,
+    pub url: Option<String>,
 }
 
 /// An account's plan, as of its last sync.
@@ -1025,7 +1039,7 @@ impl PlaintextApp {
                 Ok(s) => s,
                 Err(_) => {
                     let id = hex::encode(core::crypto::account_id(&sk));
-                    let account = AccountInfo { id, server, username: username.trim().into(), admin: false, fingerprint: String::new(), pending: false, problems: vec![], problem_vaults: vec![], problem_unsent: vec![], plan: None };
+                    let account = AccountInfo { id, server, username: username.trim().into(), admin: false, fingerprint: String::new(), pending: false, problems: vec![], problem_vaults: vec![], problem_unsent: vec![], plan: None, notice: None };
                     let mut warning = format!("Your account was created, but signing in failed ({}). Save your Emergency Kit, then sign in with your password.", PlaintextError::from(e));
                     // ponytail: the inviter check needs a session, so it's said rather than retried on the next sign-in.
                     if invite.as_deref().is_some_and(|c| c.contains('.')) {
@@ -1252,6 +1266,12 @@ impl PlaintextApp {
         let sk = SecretKey::parse(&secret_key)?;
         let old = Zeroizing::new(old_password);
         self.with(&account, |s| s.change_password(&derive(&old, &sk), &sk, &new_password).map_err(password_error))
+    }
+
+    /// The person has read the account's notice (`AccountInfo::notice`): it isn't
+    /// shown again, on this device or any other.
+    pub fn dismiss_notice(&self, account: String, id: String) -> Res<()> {
+        self.with(&account, |s| Ok(s.dismiss_notice(&id)?))
     }
 
     /// Whether the account's server limits storage: then deleting the account
@@ -2430,7 +2450,7 @@ impl PlaintextApp {
 
     fn start_with(&self, s: S, server: String, saves: bool) -> Res<AccountInfo> {
         let id = hex::encode(s.account.id);
-        let info = AccountInfo { id: id.clone(), server: server.clone(), username: s.username().into(), admin: s.admin, fingerprint: s.me().fingerprint(), pending: false, problems: vec![], problem_vaults: vec![], problem_unsent: vec![], plan: None };
+        let info = AccountInfo { id: id.clone(), server: server.clone(), username: s.username().into(), admin: s.admin, fingerprint: s.me().fingerprint(), pending: false, problems: vec![], problem_vaults: vec![], problem_unsent: vec![], plan: None, notice: None };
         let a = Arc::new(Acct { id: id.clone(), server, saves, info: RwLock::new(info), session: Mutex::new(s) });
         {
             let mut accounts = self.accounts.write().expect("lock");
@@ -2465,6 +2485,7 @@ impl PlaintextApp {
             info.problems = s.problems.iter().map(|p| p.text.clone()).collect();
             info.problem_vaults = s.problems.iter().map(|p| p.leave.map(|id| id.to_string())).collect();
             info.problem_unsent = s.problems.iter().map(|p| p.unsent.map(|id| id.to_string())).collect();
+            info.notice = s.notice.as_ref().map(|n| NoticeInfo { id: n.id.clone(), text: n.text.clone(), url: n.url.clone() });
             info.plan = s.plan.as_ref().map(|p| PlanInfo { name: p.name.clone(), until: p.until, lapsed: s.lapsed, checkout: s.checkout.clone().filter(|u| stripe_page(u)) });
         }
         let rows = s.vaults.iter().flat_map(|(vid, v)| {

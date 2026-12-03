@@ -337,7 +337,7 @@ $('unlock-form').addEventListener('submit', async (e) => {
     btn.textContent = use
     // Unlocked either way: not knowing what's left mustn't read as a failure.
     const more = (await keyUnlocking().catch(() => null))?.allow.length > 0
-    const notes = r.problems.map((p) => problemText(p.text)).join(' ')
+    const notes = notesOf(r).join(' ')
     msg.className = ''
     msg.textContent = `Unlocked ${r.username} on ${new URL(r.server).host}. ${more ? 'Unlock another account the same way, or close this tab.' : 'You can close this tab.'}${notes ? ` ${notes}` : ''}`
     btn.hidden = !more
@@ -386,7 +386,7 @@ $('add').addEventListener('submit', (e) => {
         msg.textContent = ''
         return $('key-step').replaceChildren(keyStep(r, (done) => ($('key-step').replaceChildren(), signedIn(done))))
       }
-      msg.textContent = `Signed in as ${r.username}.${r.problems.length ? ` ${r.problems.map((p) => problemText(p.text)).join(' ')}` : ''}`
+      msg.textContent = `Signed in as ${r.username}.${notesOf(r).length ? ` ${notesOf(r).join(' ')}` : ''}`
       $('add').reset()
       refresh()
     })
@@ -409,7 +409,7 @@ if (handed) {
       if (!w) return step.replaceChildren(el('p', { class: 'error' }, 'This sign-in took too long. Unlock Plaintext again to start over.'))
       step.replaceChildren(
         keyStep(w, (r) => {
-          const notes = r.problems.map((p) => problemText(p.text)).join(' ')
+          const notes = notesOf(r).join(' ')
           step.replaceChildren(el('p', {}, `Signed in as ${r.username}. You can close this tab.${notes ? ` ${notes}` : ''}`))
           refresh()
         }),
@@ -436,3 +436,8 @@ chrome.commands.getAll().then((cmds) => {
 })
 
 refresh()
+
+/** What sign-in or unlock said, without the server's notice: the popup shows that, with its OK. */
+function notesOf(r) {
+  return r.problems.filter((p) => !p.notice).map((p) => problemText(p.text))
+}

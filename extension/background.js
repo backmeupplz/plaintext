@@ -62,6 +62,9 @@ async function sync(a, acct) {
     // The client's text starts lower case ("vault Team wasn't updated…"); other
     // problems (one starting with a username, say) are shown as they are.
     problems = JSON.parse(await acct.sync()).map((p) => ({ text: p.text.charAt(0).toUpperCase() + p.text.slice(1), key: a.key, vault: p.leave, about: p.vault, unsent: p.unsent }))
+    // The server's notice, until it's dismissed: said to be from the server, as plain text.
+    const n = JSON.parse(acct.notice())
+    if (n) problems.unshift({ text: `A notice from ${hostOf(a.server)}: ${n.text}`, key: a.key, notice: n.id, url: n.url })
   } catch (e) {
     // The server ended the session (expired, or signed out elsewhere): unlock again.
     if (e.name === 'signed_out') await forget(a.key)
@@ -358,6 +361,9 @@ async function fromPage(msg) {
       await save(msg.key, acct)
       return n
     }
+    case 'dismissNotice':
+      await withAccount(msg.key, (acct) => acct.dismissNotice(msg.id))
+      return true
     case 'leaveCheck':
       return JSON.parse(await withAccount(msg.key, (acct) => acct.leaveCheck(msg.vault)))
     case 'leave': {

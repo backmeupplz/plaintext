@@ -194,6 +194,33 @@ sealed class MainWindow : Window
         banner.Message = Model.Banner ?? "";
         banner.IsOpen = Model.Banner != null;
         ShowToast(Model.Toast);
+        // Only one dialog can be open at a time: the notice waits for the others.
+        if (root.XamlRoot != null && VisualTreeHelper.GetOpenPopupsForXamlRoot(root.XamlRoot).Count == 0 && Model.TakeNotice() is { } notice) _ = ShowNotice(notice.Account, notice.Notice);
+    }
+
+    /// <summary>A notice from an account's server (a change to its terms, say), once: said to be from the server, as plain text.</summary>
+    async Task ShowNotice(uniffi.plaintext_ffi.AccountInfo a, uniffi.plaintext_ffi.NoticeInfo n)
+    {
+        Uri? url = n.Url != null && Uri.TryCreate(n.Url, UriKind.Absolute, out var u) && u.Scheme == "https" ? u : null;
+        var host = a.Server.Contains("://") ? a.Server[(a.Server.IndexOf("://") + 3)..] : a.Server;
+        var d = new ContentDialog
+        {
+            XamlRoot = root.XamlRoot,
+            Title = $"A notice from {host}",
+            // Focusable, so the dialog focuses the text rather than OK, and the arrow keys scroll it.
+            Content = new ScrollViewer { IsTabStop = true, Content = new TextBlock { Text = n.Text, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true }, MaxHeight = 400 },
+            // No close button and no default one: it pops up after a render, and an Enter or Escape
+            // meant for something else mustn't dismiss it unread. Escaped, it's offered again.
+            PrimaryButtonText = "OK",
+            SecondaryButtonText = url != null ? $"Read more on {url.Host}" : "",
+        };
+        ContentDialogResult r;
+        try { r = await d.ShowAsync(); }
+        catch (Exception) { Model.NoticeNotShown(a.Id, n.Id); return; } // another dialog is open: the next render offers it again
+        // A lock or Escape closed it unread: it's offered again (after the unlock).
+        if (Model.Locked || r == ContentDialogResult.None) { Model.NoticeNotShown(a.Id, n.Id); return; }
+        _ = Model.DismissNotice(a.Id, n.Id);
+        if (r == ContentDialogResult.Secondary && url != null) await Launcher.LaunchUriAsync(url);
     }
 
     void ClosePopups()

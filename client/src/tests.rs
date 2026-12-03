@@ -652,6 +652,51 @@ fn fake_stripe() -> (String, std::sync::mpsc::Receiver<String>) {
     (url, rx)
 }
 
+/// A server's notice (DESIGN "Notices"): plain text, people only, dismissed once for every device.
+#[test]
+fn operator_notice() {
+    let text = "Our terms change on 1 March:\n\u{202e}old \"10 GB\", new \"5 GB\".\u{7}";
+    let n = plaintext_server::notice(text, Some("https://example.org/terms/#changes"));
+    let cfg = plaintext_server::Config { open_signup: true, notice: Some(n.clone()), ..Default::default() };
+    let (url, _) = server_with(cfg);
+    let (_, mut alice) = join(Http::new(&url), "alice", "alice pw", None, "t");
+    let (bsk, mut bob) = join(Http::new(&url), "bob", "bob pw", None, "t");
+    // Shown as plain text: no control or direction-changing characters.
+    let shown = alice.notice.clone().expect("sent on sign-in");
+    assert_eq!(shown.text, "Our terms change on 1 March:\nold \"10 GB\", new \"5 GB\".");
+    assert_eq!((shown.id.as_str(), shown.url.as_deref()), (n.id.as_str(), Some("https://example.org/terms/#changes")));
+    let key = AgentKey::parse(&alice.create_agent("alice-bot").unwrap().encode()).unwrap();
+    let agent = Session::login(Http::new(&url), &derive_agent(&key), "ci").unwrap();
+    assert_eq!(agent.notice, None, "agents get none");
+
+    // Dismissed once, it's gone on every device and stays gone; others still get it.
+    let mut again = login(&url, "bob pw", &bsk);
+    bob.dismiss_notice(&n.id).unwrap();
+    assert_eq!(bob.notice, None);
+    again.sync().unwrap();
+    assert_eq!(again.notice, None);
+    alice.sync().unwrap();
+    assert!(alice.notice.is_some());
+    assert_eq!(status(alice.call::<()>("POST", "/v1/account/notice", Some(&NoticeSeen { id: "x".repeat(65) }))), 400);
+
+    // A reworded notice shows again; an unsafe link is dropped.
+    let (url, _) = server_with(plaintext_server::Config { open_signup: true, notice: Some(plaintext_server::notice("Reworded", Some("javascript:alert(1)"))), ..Default::default() });
+    let (_, carol) = join(Http::new(&url), "carol", "carol pw", None, "t");
+    assert_eq!(carol.notice.as_ref().map(|n| (n.text.as_str(), n.url.is_none())), Some(("Reworded", true)));
+    // One the server wouldn't let anyone dismiss isn't shown at all.
+    assert_eq!(safe_notice(Some(&Notice { id: "x".repeat(65), text: "Stuck".into(), url: None })), None);
+}
+
+#[test]
+fn notice_links() {
+    for ok in ["https://example.org/terms/#changes", "https://a.example:8443/x?y=1"] {
+        assert!(plaintext_core::api::notice_link_ok(ok), "{ok}");
+    }
+    for bad in ["https://evil.example\\@good.example/", "https://good.example@evil.example/", "https://a<b/", "https://[", "https://a^b", "https://", "https://:443/", "https://a.example:x/", "https://a.example:99999/", "https://a.example:0/", "https://a.example:+1/", "http://a.example/", "https://a.example/\u{202e}"] {
+        assert!(!plaintext_core::api::notice_link_ok(bad), "{bad}");
+    }
+}
+
 /// Plans (DESIGN "Plans"): every account but the admin's starts on a trial, the
 /// admin sets plans, and a lapsed one makes its account read-only: reading and
 /// deleting for good still work, its agents can't add either, and a renewal lets the

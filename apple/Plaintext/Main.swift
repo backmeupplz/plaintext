@@ -72,6 +72,11 @@ struct RootView: View {
             if let token = model.exchangeToken { ImportView(exchange: token).environmentObject(model) }
         }
         .unsentDialog(Binding(get: { model.reviewInSettings ? nil : model.reviewing }, set: { model.reviewing = $0 }))
+        // A notice from an account's server (a change to its terms, say), once: said to be from the server.
+        // A sheet, not an alert: a long one scrolls on the Mac too.
+        .sheet(isPresented: Binding(get: { model.notice != nil && !model.locked && !model.onboarding }, set: { _ in })) {
+            if let n = model.notice { NoticeSheet(account: n.account, notice: n.notice).environmentObject(model) }
+        }
         .confirmationDialog(
             "Delete \(model.purging.map { $0.title.isEmpty ? "Untitled" : $0.title } ?? "this item") for good?",
             isPresented: Binding(get: { model.purging != nil }, set: { if !$0 { model.purging = nil } }),
@@ -87,6 +92,42 @@ struct RootView: View {
         .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { _ in
             if phase == .active { Task { await model.syncAll() } }
         }
+    }
+}
+
+/// A server's notice (`AppModel.notice`), as plain text; either button dismisses it on every device.
+struct NoticeSheet: View {
+    @EnvironmentObject var model: AppModel
+    @Environment(\.openURL) private var openURL
+    let account: AccountInfo
+    let notice: NoticeInfo
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("A notice from \(account.server.components(separatedBy: "://").last ?? account.server)").font(.headline)
+            ScrollView {
+                Text(verbatim: notice.text).frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
+            }
+            HStack {
+                Spacer()
+                if let url = notice.url.flatMap(URL.init(string:)), let host = url.host() {
+                    Button("Read more on \(host)") {
+                        model.dismissNotice(account: account.id, id: notice.id)
+                        openURL(url)
+                    }
+                }
+                // No keyboard shortcut: it pops up after a sync, and a Return meant for something else mustn't dismiss it unread.
+                Button("OK") { model.dismissNotice(account: account.id, id: notice.id) }
+                    .buttonStyle(.borderedProminent)
+            }
+        }
+        .padding(24)
+        #if os(macOS)
+        .frame(width: 480, height: 420)
+        #else
+        .presentationDetents([.medium, .large])
+        #endif
+        .interactiveDismissDisabled()
     }
 }
 

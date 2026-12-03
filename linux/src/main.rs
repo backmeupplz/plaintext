@@ -132,6 +132,35 @@ fn build(app: &adw::Application) {
             b.set_title(text.unwrap_or(""));
             b.set_revealed(text.is_some());
         }));
+        // Said to be from the server, as plain text; either answer dismisses it everywhere.
+        let (m, w) = (Rc::downgrade(&model), window.downgrade());
+        h.notice = Some(Box::new(move |a, n| {
+            let (Some(m), Some(w)) = (m.upgrade(), w.upgrade()) else { return };
+            let d = adw::AlertDialog::new(Some(&format!("A notice from {}", a.server.split("://").last().unwrap_or(&a.server))), None);
+            // A selectable label, not the body: the dialog focuses it rather than OK, so Return doesn't press OK.
+            let text = gtk::Label::builder().label(n.text.as_str()).selectable(true).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).xalign(0.0).build();
+            d.set_extra_child(Some(&text));
+            let url = n.url.clone().filter(|u| u.starts_with("https://"));
+            if let Some(host) = url.as_deref().and_then(|u| u["https://".len()..].split(['/', '?', '#']).next()) {
+                d.add_response("more", &format!("Read more on {host}"));
+            }
+            d.add_response("ok", "OK");
+            // No default response, and Escape isn't OK: it pops up after a sync, and a key meant
+            // for something else mustn't dismiss it unread. Escaped, it comes back after the next unlock.
+            d.set_close_response("later");
+            let (account, id, w2) = (a.id.clone(), n.id.clone(), w.downgrade());
+            d.connect_response(None, move |_, r| {
+                // Closed by a lock, unread: it's offered again after the unlock (`Model::lock`).
+                if m.locked.get() || r == "later" {
+                    return;
+                }
+                m.dismiss_notice(account.clone(), id.clone());
+                if let (Some(u), "more", Some(w)) = (&url, r, w2.upgrade()) {
+                    ui::open_url(&w, u);
+                }
+            });
+            d.present(Some(&w));
+        }));
     }
     let m = model.clone();
     banner.connect_button_clicked(move |_| m.dismiss_banner());

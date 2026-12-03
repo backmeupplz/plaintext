@@ -1,5 +1,7 @@
 package com.borodutch.plaintext
 
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -15,6 +17,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
@@ -67,6 +71,7 @@ fun Root() {
         Banner()
         LeaveDialog()
         PurgeDialog()
+        if (!model.locked && !model.onboarding) NoticeDialog()
         ToastBar()
     }
 }
@@ -150,6 +155,29 @@ fun Banner() {
             dismissButton = { TextButton(onClick = { model.reviewing = null }) { Text("Cancel") } },
         )
     }
+}
+
+/** A notice from an account's server (a change to its terms, say), once: said to be from the server. */
+@Composable
+private fun NoticeDialog() {
+    val model = LocalContext.current.model
+    val context = LocalContext.current
+    val (a, n) = model.notice ?: return
+    val url = n.url?.let(Uri::parse)
+    AlertDialog(
+        onDismissRequest = {},
+        title = { Text("A notice from ${a.server.substringAfter("://")}") },
+        text = { Text(n.text, Modifier.verticalScroll(rememberScrollState())) },
+        confirmButton = { TextButton(onClick = { model.dismissNotice(a.id, n.id) }) { Text("OK") } },
+        dismissButton = url?.host?.let { host ->
+            {
+                TextButton(onClick = {
+                    model.dismissNotice(a.id, n.id)
+                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, url)) }
+                }) { Text("Read more on $host") }
+            }
+        },
+    )
 }
 
 /** Confirm deleting an item in Recently Deleted for good. */

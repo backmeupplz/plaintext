@@ -38,8 +38,19 @@ async fn main() {
         checkout: env("PLAINTEXT_CHECKOUT_URL").inspect(|u| assert!(plaintext_server::checkout_url_ok(u), "PLAINTEXT_CHECKOUT_URL is an https:// address without a #fragment")),
         stripe_success: env("PLAINTEXT_STRIPE_SUCCESS_URL").inspect(|u| assert!(plaintext_server::checkout_url_ok(u), "PLAINTEXT_STRIPE_SUCCESS_URL is an https:// address without a #fragment")),
         stripe_managed: env("PLAINTEXT_STRIPE_MANAGED_PAYMENTS").is_some_and(|v| v == "1"),
+        // `\n` starts a new line: env files and single-line editors can't hold a real one.
+        notice: env("PLAINTEXT_NOTICE").map(|t| plaintext_server::notice(&t.replace("\\n", "\n"), env("PLAINTEXT_NOTICE_URL").as_deref())),
         purge_since: env("PLAINTEXT_PURGE_SINCE").map(|v| v.parse().expect("PLAINTEXT_PURGE_SINCE is a time in seconds since 1970")),
     };
+    if let Some(n) = &cfg.notice
+        && (n.text.len() > plaintext_server::NOTICE_MAX || n.url.as_ref().is_some_and(|u| !plaintext_core::api::notice_link_ok(u)))
+    {
+        eprintln!("PLAINTEXT_NOTICE is at most {} bytes, and PLAINTEXT_NOTICE_URL a plain https:// address the apps can show (no @, \\, spaces or other characters that need escaping)", plaintext_server::NOTICE_MAX);
+        std::process::exit(1);
+    }
+    if cfg.notice.is_none() && env("PLAINTEXT_NOTICE_URL").is_some() {
+        eprintln!("warning: PLAINTEXT_NOTICE_URL does nothing without PLAINTEXT_NOTICE");
+    }
     if cfg.stripe_success.is_some() && (cfg.checkout.is_some() || cfg.stripe_key.is_none() || cfg.stripe_prices.is_empty()) {
         eprintln!("PLAINTEXT_STRIPE_SUCCESS_URL makes Stripe Checkout Sessions itself: it needs PLAINTEXT_STRIPE_API_KEY and PLAINTEXT_STRIPE_PRICES, and replaces PLAINTEXT_CHECKOUT_URL");
         std::process::exit(1);

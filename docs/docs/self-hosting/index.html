@@ -101,6 +101,7 @@
 <tr><th scope="row"><code>PLAINTEXT_STRIPE_WEBHOOK_SECRET</code>, <code>PLAINTEXT_STRIPE_PRICES</code></th><td>Let Stripe's checkout and invoice events keep paying accounts' plans going, for the listed price ids only.</td></tr>
 <tr><th scope="row"><code>PLAINTEXT_STRIPE_API_KEY</code></th><td>A restricted key with Subscriptions: write, so deleting an account cancels its subscription. It's the server's only outgoing connection.</td></tr>
 <tr><th scope="row"><code>PLAINTEXT_CHECKOUT_URL</code></th><td>Where people pay for a plan, such as a Stripe Payment Link. People on a trial or a lapsed plan get it, and the apps offer it only when it's on Stripe's own host.</td></tr>
+<tr><th scope="row"><code>PLAINTEXT_NOTICE</code>, <code>PLAINTEXT_NOTICE_URL</code></th><td>A notice every app shows each person until they dismiss it, such as a coming change to your terms (<code>\n</code> starts a new line), with a button opening the plain <code>https://</code> address if you give one.</td></tr>
 </tbody>
 </table>
 <p>The <a href="https://git.borodutch.com/backmeupplz/plaintext/src/branch/main/README.md#run-the-server">README</a> describes each of these in full, and DESIGN.md's "Plans" section explains how plans and Stripe events work.</p>

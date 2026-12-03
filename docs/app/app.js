@@ -564,8 +564,31 @@ async function syncNow() {
 }
 
 function renderProblems() {
-  banner.replaceChildren(...ui.problems.map((p) => el('p', {}, icon('triangle-alert'), problemText(p.text))))
+  banner.replaceChildren(...ui.problems.map((p) => (p.notice ? notice(p) : el('p', {}, icon('triangle-alert'), problemText(p.text)))))
   banner.hidden = !ui.problems.length
+}
+
+/** The server's notice (core.js `notice`), until OK: no device shows it again. */
+function notice(p) {
+  const ok = el('button', { type: 'button' }, 'OK')
+  ok.onclick = async () => {
+    busy(ok, true)
+    try {
+      await ask('dismissNotice', { key: p.key, id: p.notice })
+      // By key and id: a sync that ran meanwhile made new problem objects.
+      ui.problems = ui.problems.filter((x) => x.key !== p.key || x.notice !== p.notice)
+      renderProblems()
+    } catch (x) {
+      toast(explain(x))
+      busy(ok, false)
+    }
+  }
+  let more = null
+  try {
+    // The client lets only plain https:// links through; one a browser can't read anyway is left out.
+    if (p.url) more = el('a', { href: p.url, target: '_blank', rel: 'noopener noreferrer' }, `Read more on ${new URL(p.url).host}`)
+  } catch {}
+  return el('div', { class: 'notice' }, el('p', {}, p.text), el('p', {}, ...[more, ok].filter(Boolean)))
 }
 
 function renderSide() {

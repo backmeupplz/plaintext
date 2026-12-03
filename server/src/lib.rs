@@ -181,6 +181,10 @@ pub fn open_db(path: &str) -> rusqlite::Result<Connection> {
     if !has_col(&c, "billing", "created")? {
         c.execute_batch("ALTER TABLE billing ADD COLUMN created INTEGER;")?;
     }
+    // The last operator notice the account dismissed (`Config::notice`).
+    if !has_col(&c, "accounts", "notice_seen")? {
+        c.execute_batch("ALTER TABLE accounts ADD COLUMN notice_seen TEXT;")?;
+    }
     // Plans of accounts deleted before deletion dropped them (foreign keys aren't enforced).
     c.execute("DELETE FROM plans WHERE account_id NOT IN (SELECT id FROM accounts)", [])?;
     // Their Stripe customers too: untied, as `delete_account` does now.
@@ -367,11 +371,24 @@ pub struct Config {
     /// Sell those sessions through Stripe's Managed Payments (`managed_payments[enabled]`):
     /// Stripe is the merchant of record and handles sales tax (`PLAINTEXT_STRIPE_MANAGED_PAYMENTS=1`).
     pub stripe_managed: bool,
+    /// What `GET /v1/account` shows each person until they dismiss it (`notice`).
+    pub notice: Option<Notice>,
     /// When every app started warning that an account read-only for 12 months with
     /// no sign-in may be deleted (seconds since 1970): `purge` deletes such accounts,
     /// counting those 12 months from here at the earliest. `None`: it never runs
     /// (`PLAINTEXT_PURGE_SINCE`, unset on self-hosted servers).
     pub purge_since: Option<u64>,
+}
+
+/// The longest notice text (`PLAINTEXT_NOTICE`), in bytes: room to quote an old and a
+/// new paragraph of the terms, still short enough to read in a dialog.
+pub const NOTICE_MAX: usize = 4000;
+
+/// `Config::notice` from `PLAINTEXT_NOTICE` and `PLAINTEXT_NOTICE_URL`: its id is
+/// the hash of both, so a notice that's reworded shows again, even to those who dismissed it.
+pub fn notice(text: &str, url: Option<&str>) -> Notice {
+    let id = hex::encode(&sha256(format!("{text}\0{}", url.unwrap_or_default()).as_bytes())[..16]);
+    Notice { id, text: text.into(), url: url.map(Into::into) }
 }
 
 /// Whether any comma-separated `PLAINTEXT_URL` entry is an `https://` address
@@ -420,6 +437,7 @@ fn app(db: Connection, cfg: Config) -> Router {
         .route("/v1/logout", post(logout))
         .route("/v1/account/trust/revoke", post(revoke_trust))
         .route("/v1/account", get(account).delete(delete_account))
+        .route("/v1/account/notice", post(dismiss_notice))
         .route("/v1/account/keyring", put(put_keyring.layer(big(VAULT_BODY))))
         .route("/v1/account/password", post(change_password))
         .route("/v1/sessions", get(sessions))
@@ -1260,9 +1278,9 @@ async fn account(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Con
 /// in its `checkout` (`checkout_session`).
 fn account_now(db: &Connection, cfg: &Config, h: &HeaderMap) -> R<(AccountResponse, Option<CheckoutFor>)> {
     let c = caller(db, h)?;
-    let (account_key, keyring, keyring_counter) = db
-        .query_row("SELECT account_key, keyring, keyring_counter FROM accounts WHERE id = ?", [&c.id], |r| {
-            Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+    let (account_key, keyring, keyring_counter, notice_seen) = db
+        .query_row("SELECT account_key, keyring, keyring_counter, notice_seen FROM accounts WHERE id = ?", [&c.id], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get::<_, Option<String>>(3)?))
         })
         .map_err(db_err)?;
     let mut q = db
@@ -1316,8 +1334,21 @@ fn account_now(db: &Connection, cfg: &Config, h: &HeaderMap) -> R<(AccountRespon
         lapsed,
         usage,
         paid,
+        // The terms are the people's: an agent's notices go to its owner.
+        notice: cfg.notice.clone().filter(|n| c.human && notice_seen.as_ref() != Some(&n.id)),
     };
     Ok((res, session))
+}
+
+/// `POST /v1/account/notice`: the person read the notice, so `GET /v1/account` stops sending it.
+async fn dismiss_notice(State(db): State<Db>, h: HeaderMap, Json(req): Json<NoticeSeen>) -> R<StatusCode> {
+    if req.id.len() > 64 {
+        return Err((BAD, "not a notice id"));
+    }
+    let db = lock(&db);
+    let c = caller(&db, &h)?;
+    db.execute("UPDATE accounts SET notice_seen = ? WHERE id = ?", params![req.id, c.id]).map_err(db_err)?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 /// How long before the plan's trial ends a Stripe trial does, so its first invoice is paid in time.

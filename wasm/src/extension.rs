@@ -658,6 +658,22 @@ impl Account {
         r.map(|p| json!(p).to_string()).map_err(js_err)
     }
 
+    /// The server's notice as of the last sync, `{id, text, url}` (`url` may be
+    /// null), or null: show it once, as plain text from the server, and
+    /// `dismissNotice` when the person has read it.
+    pub fn notice(&self) -> Result<String, JsValue> {
+        self.with(|s| json!(s.notice.as_ref().map(|n| json!({"id": n.id, "text": n.text, "url": n.url}))).to_string())
+    }
+
+    /// The person has read the notice: no device shows it again.
+    #[wasm_bindgen(js_name = dismissNotice)]
+    pub async fn dismiss_notice(&self, id: String) -> Result<(), JsValue> {
+        let mut s = self.take()?;
+        let r = s.dismiss_notice_async(&id).await;
+        *self.0.borrow_mut() = Some(s);
+        r.map_err(js_err)
+    }
+
     #[wasm_bindgen(js_name = unsentChanges)]
     pub fn unsent_changes(&self, vault: String) -> Result<String, JsValue> {
         self.with(|s| unsent_changes(s, &vault).map(|v| v.to_string()))?.map_err(js_err)

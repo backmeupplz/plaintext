@@ -362,7 +362,32 @@ function problem(note, p) {
   banner.leaveKey = p.vault && `${p.key} ${p.vault}`
   if (p.vault) banner.append(el('button', { class: 'small', type: 'button', onclick: (e) => confirmLeave(note, banner, p, e.currentTarget) }, 'Leave…'))
   if (p.unsent) banner.append(el('button', { class: 'small', type: 'button', onclick: (e) => reviewUnsent(note, banner, p, e.currentTarget) }, 'Review…'))
+  if (p.notice) noticeBanner(banner, p)
   return banner
+}
+
+/** The server's notice (background.js `sync`): in full, as plain text, until OK, and then no device shows it again. */
+function noticeBanner(banner, p) {
+  banner.classList.replace('warn', 'notice')
+  banner.firstChild.replaceWith(icon('file-text'))
+  banner.querySelector('.row-text').textContent = p.text
+  const ok = el('button', { class: 'small', type: 'button' }, 'OK')
+  ok.onclick = async () => {
+    busy(ok, true)
+    try {
+      await ask('dismissNotice', { key: p.key, id: p.notice })
+      banner.remove()
+    } catch (e) {
+      say(explain(e), 'error')
+      busy(ok, false)
+    }
+  }
+  let more = null
+  try {
+    // The client lets only plain https:// links through; one a browser can't read anyway is left out.
+    if (p.url) more = el('button', { class: 'small', type: 'button', onclick: () => chrome.tabs.create({ url: p.url }) }, `Read more on ${new URL(p.url).host}`)
+  } catch {}
+  banner.append(el('div', { class: 'row-actions' }, ...[more, ok].filter(Boolean)))
 }
 
 /** Say what leaving does, as the CLI does, before it happens. */
