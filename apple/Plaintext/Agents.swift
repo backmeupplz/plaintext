@@ -110,9 +110,9 @@ struct NewAgent: View {
                         Text("This is the only time it's shown. Store it where the agent runs; anyone with it acts as \(name.lowercased()).")
                     }
                     Section("Use it") {
-                        Text("PLAINTEXT_SERVER=\(server) PLAINTEXT_AGENT_KEY=… plaintext run --env API_TOKEN=\"Item/password\" -- ./deploy.sh")
+                        Text("PLAINTEXT_SERVER=\(server) PLAINTEXT_AGENT_KEY=… API_TOKEN=\"pt://Vault/Item/password\" plaintext run -- ./deploy.sh")
                             .font(.caption.monospaced()).textSelection(.enabled)
-                        Text("For an AI assistant, add the MCP server: command plaintext, argument mcp, with the same two variables.")
+                        Text("For an AI assistant, add the MCP server: command plaintext, argument mcp, with the first two variables.")
                             .font(.caption).foregroundStyle(Palette.muted)
                     }
                 } else {

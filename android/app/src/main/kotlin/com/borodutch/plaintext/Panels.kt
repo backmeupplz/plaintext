@@ -309,8 +309,8 @@ private fun NewAgentSheet(account: String, onDismiss: () -> Unit) {
                 keyWarning?.let { Note(it) }
                 Text("This is the only time it's shown. Store it where the agent runs; anyone with it acts as ${name.lowercase()}.", color = P.muted, style = MaterialTheme.typography.bodySmall)
                 Text("Use it", color = P.muted, style = MaterialTheme.typography.labelLarge)
-                CodeBlock("PLAINTEXT_SERVER=$server PLAINTEXT_AGENT_KEY=… plaintext run --env API_TOKEN=\"Item/password\" -- ./deploy.sh", style = MaterialTheme.typography.bodySmall)
-                Text("For an AI assistant, add the MCP server: command plaintext, argument mcp, with the same two variables.", color = P.muted, style = MaterialTheme.typography.bodySmall)
+                CodeBlock("PLAINTEXT_SERVER=$server PLAINTEXT_AGENT_KEY=… API_TOKEN=\"pt://Vault/Item/password\" plaintext run -- ./deploy.sh", style = MaterialTheme.typography.bodySmall)
+                Text("For an AI assistant, add the MCP server: command plaintext, argument mcp, with the first two variables.", color = P.muted, style = MaterialTheme.typography.bodySmall)
                 PrimaryButton("Done", onDismiss)
             } else {
                 Field("Name", name, { name = it.lowercase() }, kind = Input.Username, placeholder = "deploy-bot")
