@@ -2,8 +2,9 @@
 //! - the known accounts and the settings, in the clear, in `~/.config/plaintext-desktop/settings.json` (0600);
 //! - each account's Secret Key, in the Secret Service (GNOME Keyring, KWallet) so the password alone unlocks here,
 //!   or, on a desktop without one, in a 0600 file next to the settings;
-//! - with fingerprint unlock on, each account's session token and Account Key in the Secret Service, read to unlock
-//!   only after fprintd matched a finger (and on sign-out, to end the session). Never in a file: without a Secret Service there's no fingerprint unlock.
+//! - with fingerprint or face unlock on, each account's session token and Account Key in the Secret Service, read to
+//!   unlock only after fprintd matched a finger or the system's prompt (Howdy, through polkit) passed (and on sign-out,
+//!   to end the session). Never in a file: without a Secret Service there's no fingerprint or face unlock.
 //!
 //! The password itself is never stored.
 
@@ -73,6 +74,8 @@ pub struct Settings {
     pub auto_lock_minutes: u32,
     pub clipboard_seconds: u32,
     pub biometrics: bool,
+    /// Face unlock through Howdy and polkit: its own opt-in, off unless turned on.
+    pub face_unlock: bool,
     pub recent_servers: Vec<String>,
     pub sort_recent: bool,
     pub gen_account: GenOptions,
@@ -91,6 +94,7 @@ impl Default for Settings {
             auto_lock_minutes: 10,
             clipboard_seconds: 90,
             biometrics: true,
+            face_unlock: false,
             recent_servers: vec![],
             sort_recent: false,
             gen_account: GenOptions { kind: GenKind::Words, ..Default::default() },
@@ -219,7 +223,7 @@ impl Keychain {
         Keychain { forced_file, secret_service: std::cell::Cell::new(false), probed: std::cell::Cell::new(None), kept: Default::default() }
     }
 
-    /// Fingerprint unlock keeps sessions only here.
+    /// Fingerprint and face unlock keep sessions only here.
     pub fn has_secret_service(&self) -> bool {
         self.probe(30)
     }
@@ -277,7 +281,7 @@ impl Keychain {
         self.kept.borrow().get(account).cloned()
     }
 
-    /// Keep a session for fingerprint unlock.
+    /// Keep a session for fingerprint or face unlock.
     pub fn save_session(&self, account: &str, u: &UnlockData) -> Result<(), String> {
         if !self.probe(0) {
             return Err("no Secret Service".into());
@@ -288,7 +292,7 @@ impl Keychain {
         Self::entry(account, "session").and_then(|e| e.set_password(&body)).map_err(|e| e.to_string())
     }
 
-    /// To unlock, only after a fingerprint matched; sign-out also reads it, to end a locked account's session.
+    /// To unlock, only after a fingerprint matched or the face check passed; sign-out also reads it, to end a locked account's session.
     pub fn session(&self, account: &str) -> Option<UnlockData> {
         if !self.probe(2) {
             return None;

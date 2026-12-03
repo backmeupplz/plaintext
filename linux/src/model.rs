@@ -119,6 +119,8 @@ pub struct Model {
     warned: RefCell<Option<String>>,
     /// The fingerprint reader as last checked.
     pub fingerprint: Cell<Option<bool>>,
+    /// Face unlock (Howdy through polkit) as last checked.
+    pub face: Cell<Option<bool>>,
     clipboard: RefCell<Option<Rc<crate::clip::Copied>>>,
 }
 
@@ -163,6 +165,7 @@ impl Model {
             notices_shown: RefCell::default(),
             warned: RefCell::default(),
             fingerprint: Cell::new(None),
+            face: Cell::new(None),
             clipboard: RefCell::default(),
         })
     }
@@ -289,15 +292,20 @@ impl Model {
         self.keys.has_secret_service() && self.fingerprint.get() == Some(true)
     }
 
-    /// Sessions are kept for fingerprint unlock (so a lock mustn't end them on the server).
+    /// Face unlock can work here: sessions have somewhere to live, and Howdy and polkit's action are set up.
+    pub fn face_ready(&self) -> bool {
+        self.keys.has_secret_service() && self.face.get() == Some(true)
+    }
+
+    /// Sessions are kept for fingerprint or face unlock (so a lock mustn't end them on the server).
     /// Not yet looked at (startup): whatever sessions are there.
     pub fn sessions_stored(&self) -> bool {
-        self.settings.borrow().biometrics
-            && self.keys.has_secret_service()
-            && match self.fingerprint.get() {
-                Some(ready) => ready,
-                None => self.any_session(),
-            }
+        let (finger, face) = {
+            let s = self.settings.borrow();
+            (s.biometrics, s.face_unlock)
+        };
+        let on = |wanted: bool, ready: Option<bool>| wanted && ready.unwrap_or_else(|| self.any_session());
+        self.keys.has_secret_service() && (on(finger, self.fingerprint.get()) || on(face, self.face.get()))
     }
 
     /// Changes with every lock.
@@ -320,6 +328,16 @@ impl Model {
         let s = fprint::status().await;
         self.fingerprint.set(Some(s == fprint::Status::Ready));
         s
+    }
+
+    /// Look at Howdy and polkit again: the reason face unlock can't work, or None. polkit not answering changes
+    /// nothing (it may be restarting): turning face unlock off here would end the stored sessions.
+    pub async fn check_face(&self) -> Option<&'static str> {
+        let why = crate::face::missing().await;
+        if why != Some(crate::face::NO_ANSWER) {
+            self.face.set(Some(why.is_none()));
+        }
+        why
     }
 
     pub fn any_session(&self) -> bool {
@@ -438,7 +456,7 @@ impl Model {
         }
     }
 
-    /// Keep `u` for fingerprint unlock (or forget the stored one, with it off).
+    /// Keep `u` for fingerprint or face unlock (or forget the stored one, with both off).
     fn save_session(self: &Rc<Self>, id: &str, u: &UnlockData) {
         self.end_replaced(id, &plaintext_ffi::session_id(u.token.clone()));
         if !self.sessions_stored() || self.known_one(id).is_none() {
@@ -446,9 +464,9 @@ impl Model {
             return;
         }
         if let Err(e) = self.keys.save_session(id, u) {
-            eprintln!("plaintext: couldn't store a session for fingerprint unlock: {e}");
+            eprintln!("plaintext: couldn't store a session for fingerprint or face unlock: {e}");
             self.keys.forget_session(id);
-            self.warn("This computer couldn't set up unlocking with your fingerprint, so use your password for now. Try turning it off and on again in Settings.");
+            self.warn("This computer couldn't set up unlocking without your password, so use it for now. Try turning fingerprint or face unlock off and on again in Settings.");
         }
     }
 
@@ -493,28 +511,36 @@ impl Model {
         old
     }
 
-    /// The fingerprint setting changed: store every open account's session, or forget them all.
+    /// The fingerprint setting changed.
     pub fn biometrics_changed(self: &Rc<Self>, on: bool) {
         self.settings.borrow_mut().biometrics = on;
+        self.unlock_changed();
+    }
+
+    /// The face setting changed.
+    pub fn face_changed(self: &Rc<Self>, on: bool) {
+        self.settings.borrow_mut().face_unlock = on;
+        self.unlock_changed();
+    }
+
+    /// Store every open account's session while fingerprint or face unlock is on, or forget them all.
+    fn unlock_changed(self: &Rc<Self>) {
         self.save_settings();
-        let ids: Vec<String> = self.accounts.borrow().iter().map(|a| a.id.clone()).collect();
-        for id in ids {
-            if on {
+        if self.sessions_stored() {
+            let ids: Vec<String> = self.accounts.borrow().iter().map(|a| a.id.clone()).collect();
+            for id in ids {
                 if let Ok(u) = self.core.unlock_data(id.clone()) {
                     self.save_session(&id, &u);
                 }
-            } else {
-                self.keys.forget_session(&id);
             }
-        }
-        if !on {
+        } else {
             for k in self.known() {
                 self.keys.forget_session(&k.id);
             }
         }
     }
 
-    /// After a fingerprint matched: open every account with a stored session.
+    /// After a fingerprint matched or the face check passed: open every account with a stored session.
     pub fn unlock_with_stored_sessions(self: &Rc<Self>) {
         if !self.locked.get() || self.unlocking.get() {
             return;
@@ -553,7 +579,7 @@ impl Model {
             this.unlocking.set(false);
             this.opening.set(this.opening.get() - 1);
             if !any && this.epoch.get() == e {
-                this.say("Unlocking with your fingerprint had to be set up again. Enter your password once to turn it back on.");
+                this.say("Unlocking without your password had to be set up again. Enter your password once to turn it back on.");
                 this.screen_changed();
                 return;
             }

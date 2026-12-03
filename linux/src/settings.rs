@@ -112,6 +112,37 @@ pub fn settings(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>) {
             f.connect_active_notify(move |f| m.biometrics_changed(f.is_active()));
         });
     }
+    let face = adw::SwitchRow::new();
+    face.set_title("Unlock with face");
+    face.set_active(model.settings.borrow().face_unlock);
+    face.set_sensitive(false);
+    security.add(&face);
+    {
+        let (m, f) = (model.clone(), face.clone());
+        glib::spawn_future_local(async move {
+            let why = m.check_face().await;
+            let why = why.or((!m.keys.has_secret_service()).then_some("This computer has no keyring (Secret Service, such as GNOME Keyring or KWallet) to keep your session in."));
+            match why {
+                None => {
+                    f.set_sensitive(true);
+                    f.set_subtitle("Your system asks who you are: Howdy looks for your face, and the same prompt also takes your computer's password. Your session waits in your keyring until then.");
+                }
+                // Still shown when on, so it can be turned off.
+                Some(why) => {
+                    f.set_sensitive(f.is_active());
+                    f.set_subtitle(&format!("Uses Howdy. {why}"));
+                }
+            }
+            let off = why.is_some();
+            f.connect_active_notify(move |f| {
+                m.face_changed(f.is_active());
+                // Turned off where it can't work: it can't come back on until it can.
+                if off && !f.is_active() {
+                    f.set_sensitive(false);
+                }
+            });
+        });
+    }
     let lock = adw::ComboRow::new();
     lock.set_title("Lock when idle");
     lock.set_subtitle("Plaintext also locks when you lock the screen.");

@@ -5,6 +5,7 @@
 
 mod clip;
 mod editor;
+mod face;
 mod files;
 mod fprint;
 mod home;
@@ -215,6 +216,9 @@ fn build(app: &adw::Application) {
     let m = model.clone();
     glib::spawn_future_local(async move {
         m.check_fingerprint().await;
+        if m.settings.borrow().face_unlock {
+            m.check_face().await;
+        }
     });
     // Closing the window quits: lock first, so the clipboard is cleared and sessions nothing can resume end.
     // Quit was chosen over a Secret Key kept only in memory; asked again once the window is shown again.

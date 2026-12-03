@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1.0/policyconfig.dtd">
+<!-- Face unlock in the Linux app: Plaintext asks for this action, and the desktop's polkit agent asks who you are
+     (Howdy, when it's in the polkit-1 PAM stack). Install: sudo install -Dm644 com.borodutch.Plaintext.policy
+     /usr/share/polkit-1/actions/com.borodutch.Plaintext.policy -->
+<policyconfig>
+  <vendor>Plaintext</vendor>
+  <vendor_url>https://getplaintext.org</vendor_url>
+  <action id="com.borodutch.Plaintext.unlock">
+    <description>Unlock Plaintext</description>
+    <message>Plaintext wants to confirm it's you to unlock</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+  </action>
+</policyconfig>

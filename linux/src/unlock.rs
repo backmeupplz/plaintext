@@ -1,6 +1,8 @@
-//! The lock screen: the fingerprint right away when it's set up, the password below it, and *Sign in with your
-//! Emergency Kit* behind a fingerprint when there's a reader (whoever opens one account reaches the app-wide settings).
+//! The lock screen: the fingerprint right away when it's set up, the face (Howdy, through the system's prompt) on a
+//! click, the password below them, and *Sign in with your Emergency Kit* behind a fingerprint when there's a reader
+//! (whoever opens one account reaches the app-wide settings).
 
+use crate::face;
 use crate::fprint::{Outcome, Verify};
 use crate::model::{Model, error_text};
 use crate::onboarding::{KeyFinish, key_step, onboarding};
@@ -49,20 +51,32 @@ pub fn unlock_screen(model: &Rc<Model>) -> gtk::Widget {
         list.append(&row);
     }
 
-    // The fingerprint, when it can open something.
+    // The fingerprint and the face, when they can open something.
     let finger = vbox(8);
     finger.set_visible(false);
-    let finger_button = gtk::Button::new();
-    finger_button.add_css_class("flat");
-    finger_button.set_halign(gtk::Align::Center);
-    let fb = vbox(8);
-    let icon = gtk::Image::from_icon_name("auth-fingerprint-symbolic");
-    icon.set_pixel_size(56);
-    icon.add_css_class("accent");
-    fb.append(&icon);
-    fb.append(&label("Unlock with fingerprint", &["title-4", "accent"]));
-    finger_button.set_child(Some(&fb));
-    finger.append(&finger_button);
+    let big_button = |icon_name: &str, text: &str| {
+        let b = gtk::Button::new();
+        b.add_css_class("flat");
+        b.set_visible(false);
+        let content = vbox(8);
+        let icon = gtk::Image::from_icon_name(icon_name);
+        icon.set_pixel_size(56);
+        icon.add_css_class("accent");
+        content.append(&icon);
+        let l = label(text, &["title-4", "accent"]);
+        l.set_xalign(0.5);
+        l.set_justify(gtk::Justification::Center);
+        content.append(&l);
+        b.set_child(Some(&content));
+        b
+    };
+    let finger_button = big_button("auth-fingerprint-symbolic", "Unlock with fingerprint");
+    let face_button = big_button("auth-face-symbolic", "Unlock with face");
+    let buttons = ui::hbox(24);
+    buttons.set_halign(gtk::Align::Center);
+    buttons.append(&finger_button);
+    buttons.append(&face_button);
+    finger.append(&buttons);
     let finger_status = label("", &["muted"]);
     finger_status.set_xalign(0.5);
     finger_status.set_justify(gtk::Justification::Center);
@@ -97,16 +111,28 @@ pub fn unlock_screen(model: &Rc<Model>) -> gtk::Widget {
         let m = model.clone();
         move || m.settings.borrow().biometrics && m.fingerprint_ready() && m.any_session()
     };
+    // The face check: the system's prompt, which keeps it open while it takes the focus (only a click starts it, so
+    // closing the prompt doesn't bring it back).
+    let face_check: Rc<RefCell<Option<face::Check>>> = Rc::default();
+    let face_running = {
+        let f = face_check.clone();
+        move || f.borrow().as_ref().is_some_and(face::Check::running)
+    };
+    let can_face = {
+        let m = model.clone();
+        move || m.settings.borrow().face_unlock && m.face_ready() && m.any_session()
+    };
     let start = {
-        let (m, verify, status, can, st) = (model.clone(), verify.clone(), finger_status.clone(), can_finger.clone(), stack.downgrade());
+        let (m, verify, status, can, st, fr) = (model.clone(), verify.clone(), finger_status.clone(), can_finger.clone(), stack.downgrade(), face_running.clone());
         Rc::new(move || {
-            // Not behind the Emergency Kit sign-in: a match there would drop it half-done.
+            // Not behind the Emergency Kit sign-in: a match there would drop it half-done. Not under the face
+            // prompt either: its stack may want the reader.
             let on_lock = st.upgrade().is_some_and(|s| s.visible_child_name().as_deref() == Some("lock"));
-            if !on_lock || !can() || m.unlocking.get() || verify.borrow().as_ref().is_some_and(Verify::running) {
+            if !on_lock || !can() || fr() || m.unlocking.get() || verify.borrow().as_ref().is_some_and(Verify::running) {
                 return;
             }
             status.set_text("Touch the fingerprint reader.");
-            let (s1, s2, m2, newer) = (status.clone(), status.clone(), m.clone(), Rc::downgrade(&verify));
+            let (s1, s2, m2, newer, fr) = (status.clone(), status.clone(), m.clone(), Rc::downgrade(&verify), fr.clone());
             let v = Verify::start(
                 move |t| s1.set_text(t),
                 move |o| match o {
@@ -122,9 +148,9 @@ pub fn unlock_screen(model: &Rc<Model>) -> gtk::Widget {
                             m3.check_fingerprint().await;
                         });
                     }
-                    // Not over the prompt of the check that replaced this one.
+                    // Not over the prompt of the check that replaced this one, or of the face check that stopped it.
                     Outcome::Cancelled => {
-                        if !newer.upgrade().is_some_and(|v| v.borrow().as_ref().is_some_and(Verify::running)) {
+                        if !fr() && !newer.upgrade().is_some_and(|v| v.borrow().as_ref().is_some_and(Verify::running)) {
                             s2.set_text("");
                         }
                     }
@@ -141,16 +167,95 @@ pub fn unlock_screen(model: &Rc<Model>) -> gtk::Widget {
             }
         }
     };
+    let stop_face = {
+        let f = face_check.clone();
+        move || {
+            if let Some(c) = f.borrow_mut().take() {
+                c.cancel();
+            }
+        }
+    };
     let s = start.clone();
     finger_button.connect_clicked(move |_| s());
     {
-        let (m, finger, kit, start, can, stack) = (model.clone(), finger.clone(), kit.clone(), start.clone(), can_finger.clone(), stack.clone());
+        let (m, status, st, stop, f, fr, can, start, pw, verify) = (
+            model.clone(),
+            finger_status.clone(),
+            stack.downgrade(),
+            stop.clone(),
+            face_check.clone(),
+            face_running.clone(),
+            can_face.clone(),
+            start.clone(),
+            password.downgrade(),
+            Rc::downgrade(&verify),
+        );
+        face_button.connect_clicked(move |b| {
+            let on_lock = st.upgrade().is_some_and(|s| s.visible_child_name().as_deref() == Some("lock"));
+            // Not while a password unlock is waiting for the server either.
+            let typed = pw.upgrade().is_some_and(|p| !p.is_sensitive());
+            if !on_lock || !can() || fr() || typed || m.unlocking.get() {
+                return;
+            }
+            stop();
+            status.set_text("Look at your camera, or answer your system's prompt.");
+            let (s, m2, st, e, start, pw, newer_face, verify, button, can) =
+                (status.clone(), m.clone(), st.clone(), m.epoch(), start.clone(), pw.clone(), Rc::downgrade(&f), verify.clone(), b.downgrade(), can.clone());
+            let c = face::Check::start(move |o: Outcome| {
+                let up = st.upgrade().is_some_and(|s| s.is_mapped() && s.visible_child_name().as_deref() == Some("lock"));
+                match o {
+                    // Only while this lock screen is still up and nothing locked since.
+                    Outcome::Matched if up && m2.epoch() == e => {
+                        s.set_text("Opening your vaults…");
+                        m2.unlock_with_stored_sessions();
+                        return;
+                    }
+                    Outcome::Matched => return,
+                    Outcome::Failed(_) | Outcome::Cancelled => {}
+                }
+                // The fingerprint again, unless a password unlock cancelled the prompt (it shows the window's focus
+                // came back before polkit answered; `start` skips a check already running).
+                let active = st.upgrade().and_then(|s| s.root()).and_downcast::<gtk::Window>().is_some_and(|w| w.is_active());
+                if up && active && pw.upgrade().is_some_and(|p| p.is_sensitive()) {
+                    start();
+                }
+                if matches!(o, Outcome::Failed(_)) {
+                    // Howdy or the action may be gone, or a rule may now let it through without asking.
+                    let (m3, button, can) = (m2.clone(), button.clone(), can.clone());
+                    glib::spawn_future_local(async move {
+                        m3.check_face().await;
+                        if let Some(b) = button.upgrade() {
+                            b.set_visible(can());
+                        }
+                    });
+                }
+                match o {
+                    Outcome::Failed(t) => s.set_text(&t),
+                    // Not over the prompt of a newer face or fingerprint check (the Emergency Kit's, say).
+                    _ if newer_face.upgrade().is_some_and(|f| f.borrow().as_ref().is_some_and(face::Check::running))
+                        || verify.upgrade().is_some_and(|v| v.borrow().as_ref().is_some_and(Verify::running)) => {}
+                    _ => s.set_text(""),
+                }
+            });
+            *f.borrow_mut() = Some(c);
+        });
+    }
+    {
+        let (m, finger, finger_button, face_button, kit, start, can, can_face, stack) =
+            (model.clone(), finger.clone(), finger_button.clone(), face_button.clone(), kit.clone(), start.clone(), can_finger.clone(), can_face.clone(), stack.clone());
         glib::spawn_future_local(async move {
             m.check_fingerprint().await;
+            finger_button.set_visible(can());
             finger.set_visible(can());
             kit.set_visible(true);
             if stack.root().and_downcast::<gtk::Window>().is_some_and(|w| w.is_active()) {
                 start();
+            }
+            // After the fingerprint: polkit may take a while to answer.
+            if m.settings.borrow().face_unlock {
+                m.check_face().await;
+                face_button.set_visible(can_face());
+                finger.set_visible(can() || can_face());
             }
         });
     }
@@ -163,19 +268,21 @@ pub fn unlock_screen(model: &Rc<Model>) -> gtk::Widget {
             let id = win.connect_is_active_notify(move |win| if win.is_active() { start() } else { stop() });
             *ah.borrow_mut() = Some((win, id));
         });
-        let stop = stop.clone();
+        let (stop, stop_face) = (stop.clone(), stop_face.clone());
         stack.connect_unmap(move |_| {
             if let Some((win, id)) = active_handler.borrow_mut().take() {
                 win.disconnect(id);
             }
             stop();
+            stop_face();
         });
     }
 
     // ---- The password.
     let unlock = {
         // Weak: the field (in the list) holds this through its button.
-        let (m, password, error, target, list, key_slot, stop) = (model.clone(), password.downgrade(), error.clone(), target.clone(), list.downgrade(), key_slot.clone(), stop.clone());
+        let (m, password, error, target, list, key_slot, stop, stop_face) =
+            (model.clone(), password.downgrade(), error.clone(), target.clone(), list.downgrade(), key_slot.clone(), stop.clone(), stop_face.clone());
         Rc::new(move || {
             let (Some(password), Some(list)) = (password.upgrade(), list.upgrade()) else { return };
             let Some(k) = target.borrow().as_ref().and_then(|id| m.known_one(id)) else { return };
@@ -183,6 +290,7 @@ pub fn unlock_screen(model: &Rc<Model>) -> gtk::Widget {
                 return;
             }
             stop();
+            stop_face();
             set_note(&error, None);
             password.set_sensitive(false);
             let pw = Zeroizing::new(password.text().to_string());
@@ -255,6 +363,7 @@ pub fn unlock_screen(model: &Rc<Model>) -> gtk::Widget {
         let (m, status, stop) = (model.clone(), finger_status.clone(), stop.clone());
         kit.connect_clicked(move |_| {
             stop();
+            stop_face();
             if !m.fingerprint_ready() {
                 return open_signin();
             }
