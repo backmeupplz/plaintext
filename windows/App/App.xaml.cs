@@ -8,6 +8,7 @@ namespace Plaintext;
 public partial class App : Application
 {
     Window? window;
+    static Mutex? folderLock; // held for the app's lifetime by the UI thread that took it
 
     public App()
     {
@@ -30,6 +31,22 @@ public partial class App : Application
         {
             Native.AllowSetForegroundWindow(Native.ASFW_ANY);
             await instance.RedirectActivationToAsync(AppInstance.GetCurrent().GetActivatedEventArgs());
+            Exit();
+            return;
+        }
+        // That key only finds this same app: the installed MSIX and each folder the zip was unpacked to are different
+        // apps to Windows, so a mutex named after the folder catches them too.
+        bool owned;
+        try
+        {
+            folderLock = new Mutex(false, @"Local\" + key);
+            owned = folderLock.WaitOne(0);
+        }
+        catch (AbandonedMutexException) { owned = true; } // the other copy ended without letting go
+        catch (UnauthorizedAccessException) { owned = false; } // the other copy runs as administrator
+        if (!owned)
+        {
+            Native.MessageBox(IntPtr.Zero, "Plaintext is already open in another copy of the app on this PC, with the same data. Close that one, then start Plaintext again.", "Plaintext", Native.MB_ICONERROR);
             Exit();
             return;
         }

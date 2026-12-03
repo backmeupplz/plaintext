@@ -28,6 +28,7 @@
     <Compile Include="../Generated/plaintext_ffi.cs" />
     <None Include="../Generated/plaintext_ffi.dll" CopyToOutputDirectory="PreserveNewest" Link="plaintext_ffi.dll" />
     <Content Include="plaintext.ico" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="AppxManifest.xml;Assets/*" CopyToOutputDirectory="PreserveNewest" />
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.6.5" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.1839" />
     <PackageReference Include="QRCoder" Version="1.8.1" />

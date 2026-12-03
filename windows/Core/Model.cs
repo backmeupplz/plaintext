@@ -415,9 +415,10 @@ internal sealed class Model
         {
             void Reset()
             {
-                // Windows Hello was reset (a new PIN, say): its key is a new one, and these never open again.
+                // No Hello key: Windows Hello was reset (a new PIN, say), or the other build sealed these (the MSIX and the
+                // zip are different apps to Windows, which can each get a Hello key of their own). They never open here.
                 foreach (var k in Known) Saved(() => Store.ForgetSession(k.Id));
-                Say("Windows Hello was set up again on this PC, so enter your password once to turn unlocking with it back on.");
+                Say("Enter your password once to turn unlocking with Windows Hello back on. That's needed after Windows Hello is set up again, or after switching between the installed and the portable Plaintext.");
             }
             try { key = await hello.Key(create: false); }
             catch (CryptographicException) { Reset(); return; }

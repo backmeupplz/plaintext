@@ -6,9 +6,25 @@ same Rust core as the other apps through the `ffi` crate, with C# bindings from
 
 ## Install a test build
 
-Test builds are portable zips on the `apps-*` prereleases: unzip `plaintext-windows-x64.zip` anywhere and run
-`Plaintext.exe`. It brings its own .NET and Windows App SDK, so nothing else needs installing. The build isn't
-signed yet, so SmartScreen says "Windows protected your PC": choose **More info**, then **Run anyway**.
+Test builds are on the `apps-*` prereleases in two forms. Both bring their own .NET and Windows App SDK, so nothing
+else needs installing.
+
+- **The MSIX** (`plaintext-windows-….msix`) installs Plaintext like any app, with a Start menu entry, and a newer one
+  installs over it. It's signed with a test certificate of our own, not one Windows already knows, so trust that
+  certificate once (this needs an administrator):
+  1. Download `plaintext-test-builds.cer` from the same release. In its **Details**, the thumbprint must be
+     `6784c3f945038a213d8eee0c7d745c803629c070`.
+  2. In PowerShell run as administrator, in the download folder:
+     `Import-Certificate -FilePath plaintext-test-builds.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople`.
+     (Or open the file, choose **Install Certificate**, **Local Machine**, and place it in **Trusted People**.) Put it
+     only there, never in the trusted root authorities.
+  3. Open the `.msix` and choose **Install**, or run `Add-AppxPackage <file>.msix`.
+- **The portable zip** (`plaintext-windows-….zip`): unzip it anywhere and run `Plaintext.exe`. It isn't signed, so
+  SmartScreen says "Windows protected your PC": choose **More info**, then **Run anyway**.
+
+Both use the same data, so you can switch from one to the other, but run only one at a time. To Windows they're two
+different apps, which may each get a Windows Hello key of their own, so after a switch Plaintext can ask for your
+password once to turn unlocking with Windows Hello back on. Uninstalling the MSIX keeps the data.
 
 Your data stays in `%LOCALAPPDATA%\Plaintext`: `plaintext.json` (accounts, settings, and sessions sealed with your
 Windows Hello key) and `data\` (each account's encrypted copy of its vaults). Secret Keys are sealed with DPAPI, which opens them only
@@ -36,7 +52,11 @@ windows/test.sh         # the app's Core against a local server (needs the .NET 
 
 Then, on Windows with the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (no Visual Studio needed),
 copy `windows/` over and run `windows\build.ps1`. It writes the app to `windows\dist\Plaintext` and the zip to
-`windows\dist\plaintext-windows-x64.zip`.
+`windows\dist\plaintext-windows-x64.zip`. `build.ps1 -Msix N` also packs that folder as
+`windows\dist\plaintext-windows-x64.msix`, version `<Version in App/Plaintext.csproj>.N` (use the test build's number, so
+each one installs over the last), signed with the PFX file named by `PLAINTEXT_MSIX_PFX` (its password in
+`PLAINTEXT_MSIX_PASSWORD`), whose subject must be the `Publisher` in `App/AppxManifest.xml`, and exports that certificate as
+`windows\dist\plaintext-test-builds.cer` to attach next to the MSIX.
 
 ## Layout
 
