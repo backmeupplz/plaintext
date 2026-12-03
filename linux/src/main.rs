@@ -216,6 +216,14 @@ fn build(app: &adw::Application) {
             settings::leave(b, &m, &a, &v, Rc::new(|| {}));
         }
     });
+    // Before the first screen, so a dialog it puts up is watched too.
+    watch_input(&window, &model);
+    let m = model.clone();
+    window.connect_visible_dialog_notify(move |w| {
+        if let Some(d) = w.visible_dialog() {
+            watch_input(&d, &m);
+        }
+    });
     show_screen();
     if model.settings.borrow().read_only {
         model.warn(&format!("Plaintext couldn't read {}, so it won't change it this time. Check that file's owner and permissions.", store::config_dir().join("settings.json").display()));
@@ -223,19 +231,6 @@ fn build(app: &adw::Application) {
 
     add_actions(app, &window, &model, &home);
 
-    // Activity for auto-lock: any key or pointer move in the window.
-    let keys = gtk::EventControllerKey::new();
-    keys.set_propagation_phase(gtk::PropagationPhase::Capture);
-    let m = model.clone();
-    keys.connect_key_pressed(move |_, _, _, _| {
-        m.touch();
-        glib::Propagation::Proceed
-    });
-    window.add_controller(keys);
-    let motion = gtk::EventControllerMotion::new();
-    let m = model.clone();
-    motion.connect_motion(move |_, _, _| m.touch());
-    window.add_controller(motion);
     let m = model.clone();
     glib::timeout_add_seconds_local(15, move || {
         m.idle_check();
@@ -381,6 +376,33 @@ fn build(app: &adw::Application) {
         glib::Propagation::Stop
     });
     window.present();
+}
+
+/// Activity for auto-lock (any key or pointer move) and Ctrl+L, on the window and on each dialog as it shows: an
+/// adw::Dialog that's up keeps both from the window's own controllers and shortcuts. Once per widget (a dialog shows
+/// again when the one over it closes).
+fn watch_input(w: &impl IsA<gtk::Widget>, model: &Rc<Model>) {
+    let watched = w.observe_controllers().iter::<glib::Object>().any(|c| c.is_ok_and(|c| c.downcast_ref::<gtk::EventController>().is_some_and(|c| c.name().as_deref() == Some("activity"))));
+    if watched {
+        return;
+    }
+    let keys = gtk::EventControllerKey::new();
+    keys.set_name(Some("activity"));
+    keys.set_propagation_phase(gtk::PropagationPhase::Capture);
+    let m = model.clone();
+    keys.connect_key_pressed(move |_, _, _, _| {
+        m.touch();
+        glib::Propagation::Proceed
+    });
+    w.add_controller(keys);
+    let motion = gtk::EventControllerMotion::new();
+    let m = model.clone();
+    motion.connect_motion(move |_, _, _| m.touch());
+    w.add_controller(motion);
+    let lock = gtk::ShortcutController::new();
+    lock.set_propagation_phase(gtk::PropagationPhase::Capture);
+    lock.add_shortcut(gtk::Shortcut::new(gtk::ShortcutTrigger::parse_string("<Control>l"), Some(gtk::NamedAction::new("win.lock"))));
+    w.add_controller(lock);
 }
 
 fn close_dialogs(w: &adw::ApplicationWindow) {
