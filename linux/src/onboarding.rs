@@ -592,13 +592,15 @@ fn kit_page(flow: &Rc<Flow>) -> adw::NavigationPage {
 
     let (m, s2, sv2, u2, sd) = (flow.model.clone(), sk.clone(), server.clone(), username.clone(), saved.clone());
     save.connect_clicked(move |b| {
+        let epoch = m.epoch();
         let d = gtk::FileDialog::new();
         d.set_initial_name(Some(&format!("Plaintext Emergency Kit - {u2}.pdf")));
         let win = b.root().and_downcast::<gtk::Window>();
         let (m, s2, sv2, u2, sd) = (m.clone(), s2.clone(), sv2.clone(), u2.clone(), sd.clone());
         d.save(win.as_ref(), gtk::gio::Cancellable::NONE, move |r| {
-            let Ok(file) = r else { return };
-            let ok = file.path().is_some_and(|p| crate::kit::save(&p, &s2, &sv2, &u2));
+            // Not after a lock meanwhile (on first run `locked` is still set, so the epoch says it).
+            let Some(path) = r.ok().and_then(|f| f.path()).filter(|_| m.epoch() == epoch) else { return };
+            let ok = crate::kit::save(&path, &s2, &sv2, &u2);
             if ok {
                 sd();
                 m.toast("Emergency Kit saved");

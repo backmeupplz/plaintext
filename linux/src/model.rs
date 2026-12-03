@@ -82,6 +82,13 @@ pub struct Model {
     opening: Cell<u32>,
     /// Signups and sign-ins in flight: quitting waits for them, or a new account's Secret Key could be lost.
     pub adding: Cell<u32>,
+    /// Sign-outs waiting for the server: quitting waits for them (`busy`).
+    signing_out: Cell<u32>,
+    /// A lock came while a first-run signup was in flight: `add_account` finishes it, and no other add starts meanwhile.
+    lock_waiting: Cell<bool>,
+    /// The window is closed and waits, hidden, for `busy` to end; a lock meanwhile would end the session it waits
+    /// for on a thread the exit cuts short, so it's left to the close.
+    pub closing: Cell<bool>,
     /// The lock screen's owner check (a fingerprint) passed and no lock has happened since.
     pub owner_checked: Cell<bool>,
     /// A sign-in waiting for the account's security key: the server's approval page.
@@ -134,6 +141,9 @@ impl Model {
             epoch: Cell::new(0),
             opening: Cell::new(0),
             adding: Cell::new(0),
+            signing_out: Cell::new(0),
+            lock_waiting: Cell::new(false),
+            closing: Cell::new(false),
             owner_checked: Cell::new(false),
             key_page: RefCell::default(),
             after_key: RefCell::default(),
@@ -295,6 +305,11 @@ impl Model {
         self.epoch.get()
     }
 
+    /// An unlock or a sign-out still waiting for the server: quitting now would leave its session open there.
+    pub fn busy(&self) -> bool {
+        self.opening.get() > 0 || self.signing_out.get() > 0
+    }
+
     /// An added account whose onboarding hasn't finished yet.
     pub fn setup_pending(&self) -> bool {
         self.pending.borrow().is_some()
@@ -337,7 +352,7 @@ impl Model {
 
     /// First run, unlocked, or the owner's check on the lock screen with no lock since.
     pub fn may_add(&self) -> bool {
-        self.known().is_empty() || self.onboarding.get() || !self.locked.get() || self.owner_checked.get()
+        !self.lock_waiting.get() && (self.known().is_empty() || self.onboarding.get() || !self.locked.get() || self.owner_checked.get())
     }
 
     /// Signup or sign-in that keeps the account (and its Secret Key) even if a lock happens meanwhile.
@@ -353,6 +368,14 @@ impl Model {
         self.adding.set(self.adding.get() + 1);
         let r = self.call(work).await;
         self.adding.set(self.adding.get() - 1);
+        if self.adding.get() == 0 {
+            self.lock_waiting.set(false);
+        }
+        // Locked meanwhile: a security-key step the sign-in asks for mustn't start behind the lock either.
+        if matches!(r, Err(PlaintextError::KeyNeeded)) && self.epoch.get() != e && self.locked.get() {
+            self.cancel_key_step();
+            return Err(PlaintextError::Locked);
+        }
         let r = r?;
         let (info, sk, u) = parts(&r);
         self.remember(&info, &sk, u.as_ref());
@@ -360,6 +383,12 @@ impl Model {
             self.abandon_setup();
             if self.locked.get() {
                 self.core.lock(!self.sessions_stored());
+                // A first run's signup: `remember` started onboarding again, but the lock screen shows, not the kit.
+                if self.onboarding.replace(false) {
+                    self.screen_changed();
+                }
+                // The caller mustn't go on to the kit (its Secret Key) while the lock screen is still queued.
+                return Err(PlaintextError::Locked);
             } else {
                 self.reload();
             }
@@ -576,10 +605,19 @@ impl Model {
 
     /// Finish an unlock that needed the security key: once the approval page has its answer, or with a recovery code.
     pub async fn finish_unlock(self: &Rc<Self>, recovery: Option<String>) -> Result<(), PlaintextError> {
-        let r = self.call(move |c| c.finish_login(recovery)).await?;
+        self.opening.set(self.opening.get() + 1);
+        let r = self.call(move |c| c.finish_login(recovery)).await;
+        self.opening.set(self.opening.get() - 1);
+        let r = r?;
         *self.key_page.borrow_mut() = None;
-        if let Some(f) = self.after_key.borrow_mut().take() {
-            f(self, r);
+        match self.after_key.borrow_mut().take() {
+            Some(f) => f(self, r),
+            // Locked (or cancelled) while the server answered: the account it opened mustn't stay open behind the lock screen.
+            None if self.locked.get() => {
+                self.save_session(&r.account.id, &r.unlock);
+                self.core.lock(!self.sessions_stored());
+            }
+            None => {}
         }
         Ok(())
     }
@@ -609,15 +647,27 @@ impl Model {
     /// Called every few seconds: lock after the idle time.
     pub fn idle_check(self: &Rc<Self>) {
         let minutes = self.settings.borrow().auto_lock_minutes;
-        if minutes > 0 && (!self.locked.get() || self.owner_checked.get()) && now().saturating_sub(self.last_touch.get()) > Duration::from_secs(minutes as u64 * 60) {
+        if minutes > 0 && (!self.locked.get() || self.owner_checked.get() || self.onboarding.get()) && now().saturating_sub(self.last_touch.get()) > Duration::from_secs(minutes as u64 * 60) {
             self.lock();
         }
     }
 
     pub fn lock(self: &Rc<Self>) {
+        if self.closing.get() {
+            return;
+        }
         self.cancel_key_step();
         let owner = self.owner_checked.replace(false);
-        if self.locked.get() && self.accounts.borrow().is_empty() && self.opening.get() == 0 && !owner {
+        // First run: the new account is open (though not in `accounts` before onboarding ends) and its Secret Key on
+        // screen. Off to the lock screen, as any other lock.
+        let setup = self.onboarding.replace(false);
+        if self.locked.get() && self.accounts.borrow().is_empty() && self.opening.get() == 0 && !owner && !setup {
+            // A first run's signup in flight: nothing is open yet, and `add_account` sends it to the lock screen once
+            // the server answers (redrawing onboarding now would let a second signup start meanwhile).
+            if self.adding.get() > 0 {
+                self.epoch.set(self.epoch.get() + 1);
+                self.lock_waiting.set(true);
+            }
             return;
         }
         self.epoch.set(self.epoch.get() + 1);
@@ -660,8 +710,10 @@ impl Model {
         }
         let this = self.clone();
         let (id, server) = (id.to_string(), k.server.clone());
+        self.signing_out.set(self.signing_out.get() + 1);
         glib::spawn_future_local(async move {
             this.call(move |c| c.sign_out(id, server, stored, replaced)).await;
+            this.signing_out.set(this.signing_out.get() - 1);
             if this.locked.get() {
                 return;
             }

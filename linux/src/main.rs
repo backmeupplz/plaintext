@@ -221,6 +221,32 @@ fn build(app: &adw::Application) {
             a.present(Some(w));
             return glib::Propagation::Stop;
         }
+        // An unlock or a sign-out still waiting for the server: hidden, the window closes once it's done, so the session
+        // it opened is ended (or kept) below and the one it ends doesn't stay open on the server.
+        if m.busy() {
+            // Locks are skipped while it waits, so what a lock would wipe goes now.
+            m.clear_clipboard();
+            crate::files::wipe(None);
+            m.closing.set(true);
+            w.set_visible(false);
+            let (m, w, mut hold) = (m.clone(), w.clone(), Some(app.hold()));
+            glib::timeout_add_local(std::time::Duration::from_millis(100), move || {
+                // Opened again meanwhile: it stays, locked (closing locks, and a screen lock or suspend meanwhile was skipped).
+                let reopened = w.is_visible();
+                if m.busy() && !reopened {
+                    return glib::ControlFlow::Continue;
+                }
+                m.closing.set(false);
+                if reopened {
+                    m.lock();
+                } else {
+                    w.close();
+                }
+                hold.take();
+                glib::ControlFlow::Break
+            });
+            return glib::Propagation::Stop;
+        }
         // An onboarding left on the kit step keeps (or ends) its session as a lock would.
         m.abandon_setup();
         // The core, not `locked`: a sign-in or onboarding not finished yet has an account open too.

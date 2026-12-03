@@ -138,10 +138,8 @@ pub fn pdf(secret_key: &str, server: &str, username: &str) -> Option<Vec<u8>> {
 
 /// Save the kit's PDF where the person picked, readable only by them (it holds the Secret Key).
 pub fn save(path: &std::path::Path, secret_key: &str, server: &str, username: &str) -> bool {
-    use std::io::Write;
-    use std::os::unix::fs::OpenOptionsExt;
     let Some(bytes) = pdf(secret_key, server, username) else { return false };
-    std::fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(path).and_then(|mut f| f.write_all(&bytes)).is_ok()
+    crate::store::write_owner_only(path, &bytes).is_ok()
 }
 
 /// The system's print dialog, drawing the kit straight into the job (no file in between).

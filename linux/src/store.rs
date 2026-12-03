@@ -133,6 +133,15 @@ fn private_dir(p: &PathBuf) -> std::io::Result<()> {
     std::fs::set_permissions(p, std::fs::Permissions::from_mode(0o700))
 }
 
+/// Write `bytes` to a file the person picked, readable only by them: one that was there already keeps none of its
+/// old mode (`mode` only applies to a new file), and gets it before the bytes go in. Best effort: a phone or a
+/// network share (gvfs) may refuse modes, and the save still goes through there.
+pub fn write_owner_only(path: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
+    let mut f = std::fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(path)?;
+    let _ = f.set_permissions(std::fs::Permissions::from_mode(0o600));
+    f.write_all(bytes)
+}
+
 /// Write `bytes` to `path` as 0600, through a temporary file so a crash never leaves half a file.
 fn write_private(path: &PathBuf, bytes: &[u8]) -> std::io::Result<()> {
     private_dir(&path.parent().expect("a file in a folder").to_path_buf())?;
@@ -320,6 +329,17 @@ mod tests {
         assert!(!path.exists());
         assert!(config_dir().join("settings.json.bad").exists());
         let _ = std::fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn picked_files_end_up_owner_only() {
+        let path = std::env::temp_dir().join(format!("plaintext-owner-only-{}", std::process::id()));
+        std::fs::write(&path, "an older, longer file").unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+        write_owner_only(&path, b"kit").unwrap();
+        assert_eq!(std::fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
+        assert_eq!(std::fs::read(&path).unwrap(), b"kit");
+        let _ = std::fs::remove_file(&path);
     }
 
     #[test]

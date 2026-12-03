@@ -122,7 +122,7 @@ fn save_file(w: &gtk::Button, model: &Rc<Model>, r: &ItemRef, f: &FileData) {
     d.save(win.as_ref(), gio::Cancellable::NONE, move |res| {
         let Some(path) = res.ok().and_then(|f| f.path()) else { return };
         let name = ff.name.clone();
-        download(&m, &rr, &ff, move |m, bytes| match std::fs::write(&path, bytes) {
+        download(&m, &rr, &ff, move |m, bytes| match crate::store::write_owner_only(&path, &bytes) {
             Ok(()) => m.toast(&format!("Saved {name}")),
             Err(_) => m.say("Couldn't save the file there. Try another place."),
         });

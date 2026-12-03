@@ -172,6 +172,10 @@ class Model(val context: Context) {
         private set
     /** Unlocks in flight: a lock must still go through while one runs. */
     private var opening = 0
+    /** Signups and sign-ins in flight: a lock meanwhile bumps [epoch], so [addAccount] closes what they open. */
+    private var adding = 0
+    /** A lock came while a first-run signup was in flight: [addAccount] finishes it, and no other add starts meanwhile. */
+    private var lockWaiting = false
     private var lastTouch = System.currentTimeMillis()
     private var idleJob: Job? = null
 
@@ -260,7 +264,8 @@ class Model(val context: Context) {
     /** Right after signup or sign-in, before the Emergency Kit is on screen: keep the account and its Secret Key (the app may be killed there). */
     suspend fun remember(info: AccountInfo, secretKey: String, unlock: UnlockData?) {
         val k = KnownAccount(info.id, info.server, info.username)
-        if (known.isEmpty()) onboarding = true
+        // First run: the new account is open from here, so the idle lock watches too.
+        if (known.isEmpty()) { onboarding = true; touch(); watchIdle() }
         pending = info.id to unlock
         // Same name on the same server: an old account of a reset server is gone.
         known.filter { it.id != k.id && it.name == k.name }.forEach { vault.forget(it.id) }
@@ -283,19 +288,27 @@ class Model(val context: Context) {
         if (!mayAdd()) throw UserError("Plaintext locked. Unlock it first, then add the account.")
         val e = epoch
         return scope.async {
-            val r = call(work)
+            adding++
+            val r = try {
+                call(work)
+            } catch (x: PlaintextException.KeyNeeded) {
+                // Locked meanwhile: a security-key step the sign-in asks for mustn't start behind the lock either.
+                if (epoch != e && locked) { cancelKeyStep(); throw UserError("Plaintext locked meanwhile. Sign in again.") }
+                throw x
+            } finally { if (--adding == 0) lockWaiting = false }
             val (info, sk, u) = parts(r)
             remember(info, sk, u)
             if (epoch != e) {
                 abandonSetup()
-                if (locked) core.lock(!sessionsStored) else reload()
+                // A first run's signup: [remember] started onboarding again, but the lock screen shows, not the kit.
+                if (locked) { core.lock(!sessionsStored); onboarding = false } else reload()
             }
             r
         }.await()
     }
 
     /** First run, unlocked, or the owner's check on the lock screen with no lock since. */
-    fun mayAdd() = known.isEmpty() || onboarding || !locked || ownerChecked
+    fun mayAdd() = !lockWaiting && (known.isEmpty() || onboarding || !locked || ownerChecked)
 
     /** The lock screen's "Sign in with your Emergency Kit" passed a biometric prompt. */
     fun ownerConfirmed() { ownerChecked = true; touch(); watchIdle() }
@@ -509,14 +522,14 @@ class Model(val context: Context) {
         syncAll()
     }
 
-    /** Auto-lock after the idle time, while unlocked or in the lock screen's sign-in. */
+    /** Auto-lock after the idle time, while unlocked, in the lock screen's sign-in or in first-run onboarding. */
     private fun watchIdle() {
         idleJob?.cancel()
         idleJob = scope.launch {
             while (isActive) {
                 delay(15_000)
                 val minutes = vault.autoLockMinutes
-                if (minutes > 0 && System.currentTimeMillis() - lastTouch > minutes * 60_000L) lock()
+                if (minutes > 0 && (!locked || ownerChecked || onboarding) && System.currentTimeMillis() - lastTouch > minutes * 60_000L) lock()
             }
         }
     }
@@ -556,7 +569,7 @@ class Model(val context: Context) {
         if (vault.autoLockMinutes == 0 && started > 0) return
         // "Immediately" skips the lock while a picker or share sheet is up; back after more than 5 minutes locks anyway.
         val minutes = vault.autoLockMinutes.takeIf { it > 0 } ?: 5
-        if ((!locked || ownerChecked) && System.currentTimeMillis() - lastTouch > minutes * 60_000L) lock()
+        if ((!locked || ownerChecked || onboarding) && System.currentTimeMillis() - lastTouch > minutes * 60_000L) lock()
     }
 
     /**
@@ -571,7 +584,15 @@ class Model(val context: Context) {
         val owner = ownerChecked
         ownerChecked = false
         toast = null
-        if (locked && accounts.isEmpty() && opening == 0 && !owner) return
+        // First run: the new account is open (not in [accounts] before onboarding ends) and its Secret Key on screen.
+        // Off to the lock screen, as any other lock.
+        val setup = onboarding
+        onboarding = false
+        if (locked && accounts.isEmpty() && opening == 0 && !owner && !setup) {
+            // A first run's signup in flight: nothing is open yet, and [addAccount] sends it to the lock screen once it's back.
+            if (adding > 0) { epoch++; lockWaiting = true }
+            return
+        }
         epoch++
         abandonSetup()
         // Without a stored session the next unlock signs in again, so end these.
