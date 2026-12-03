@@ -1956,7 +1956,7 @@ checksum = "b4596b6d070b27117e987119b4dac604f3c58cfb0b191112e24771b2faeac1a6"
 
 [[package]]
 name = "plaintext-client"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "base64 0.22.1",
  "hex",
@@ -1974,7 +1974,7 @@ dependencies = [
 
 [[package]]
 name = "plaintext-core"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "argon2",
  "base64 0.22.1",
@@ -2001,7 +2001,7 @@ dependencies = [
 
 [[package]]
 name = "plaintext-desktop"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "base64 0.22.1",
  "cairo-rs",
@@ -2020,7 +2020,7 @@ dependencies = [
 
 [[package]]
 name = "plaintext-ffi"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "hex",
  "plaintext-client",
