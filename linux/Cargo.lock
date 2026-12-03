@@ -2034,6 +2034,7 @@ dependencies = [
  "libc",
  "pangocairo",
  "plaintext-ffi",
+ "plaintext-host",
  "qrcode",
  "rqrr",
  "serde",
@@ -2052,6 +2053,14 @@ dependencies = [
  "serde_json",
  "uniffi",
  "zeroize",
+]
+
+[[package]]
+name = "plaintext-host"
+version = "0.1.4"
+dependencies = [
+ "serde_json",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

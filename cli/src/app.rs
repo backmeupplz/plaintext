@@ -1,6 +1,6 @@
 //! Unlocking through the Plaintext desktop app on this computer (DESIGN "Unlocking through the desktop app"). The CLI
 //! pairs with the app once (`plaintext pair`: both show the same code), and after that `plaintext unlock` asks the app
-//! for its session of the account, which the app hands over once Windows Hello (or the app's own prompt) says yes.
+//! for its session of the account, which the app hands over once Windows Hello, a fingerprint or the app's own prompt says yes.
 //! The CLI keeps it as it keeps its own (12 hours, this terminal) but never ends it: it's the app's.
 
 use crate::state::{Config, Res, S, home};

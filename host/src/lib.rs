@@ -81,7 +81,11 @@ fn conn() -> io::Result<Conn> {
     let var = |v: &str| std::env::var_os(v).map(PathBuf::from).filter(|p| p.is_absolute());
     let home = || PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
     let path = var("XDG_RUNTIME_DIR").or_else(|| var("XDG_CACHE_HOME")).unwrap_or_else(|| home().join(".cache")).join("plaintext-desktop/native.sock");
-    std::os::unix::net::UnixStream::connect(path)
+    let s = std::os::unix::net::UnixStream::connect(path)?;
+    // An app that stopped answering doesn't hold a host or the CLI forever. Longer than the most a question waits
+    // there: its turn, an unlock and a prompt or two, 2 minutes each.
+    s.set_read_timeout(Some(std::time::Duration::from_secs(15 * 60)))?;
+    Ok(s)
 }
 
 #[cfg(windows)]

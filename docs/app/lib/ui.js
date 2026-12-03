@@ -99,7 +99,8 @@ export async function copy(text, say) {
   }
   // Copied, but nothing will clear it: say so rather than that copying failed.
   const s = await ask('copied').catch(() => null)
-  say(s == null ? "Copied. Plaintext couldn't set it to clear, so clear the clipboard yourself." : typeof s === 'string' ? s : `Copied. Clears in ${typeof s === 'number' ? s : CLEAR_S} s.`)
+  // 0: the app is set never to clear it.
+  say(s == null ? "Copied. Plaintext couldn't set it to clear, so clear the clipboard yourself." : typeof s === 'string' ? s : s === 0 ? 'Copied.' : `Copied. Clears in ${typeof s === 'number' ? s : CLEAR_S} s.`)
   return true
 }
 

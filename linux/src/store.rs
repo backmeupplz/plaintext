@@ -37,6 +37,19 @@ impl Known {
     }
 }
 
+/// A program paired with the app (src/native.rs): the browser extension in one browser profile, which may only ask
+/// questions, or the CLI (`cli`), which may only ask for a session. Only the secret's SHA-256 is kept.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Paired {
+    pub id: String,
+    pub name: String,
+    pub hash: String,
+    /// Unix seconds.
+    pub added: u64,
+    #[serde(default)]
+    pub cli: bool,
+}
+
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum GenKind {
     #[default]
@@ -86,6 +99,8 @@ pub struct Settings {
     pub session_ids: HashMap<String, Vec<String>>,
     /// Where share links point; empty is getplaintext.org's page.
     pub link_page: String,
+    /// The browsers and CLIs paired with the app.
+    pub paired: Vec<Paired>,
     /// The file on disk couldn't be read nor moved aside: never overwrite it.
     #[serde(skip)]
     pub read_only: bool,
@@ -106,6 +121,7 @@ impl Default for Settings {
             gen_item: GenOptions::default(),
             session_ids: HashMap::new(),
             link_page: String::new(),
+            paired: vec![],
             read_only: false,
         }
     }

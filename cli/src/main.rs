@@ -122,7 +122,7 @@ enum Cmd {
     Unlock,
     /// Forget the unlocked session (the Secret Key stays in the keychain)
     Lock,
-    /// Pair with the Plaintext app on this computer, so `plaintext unlock` asks it (Windows Hello) instead of the password
+    /// Pair with the Plaintext app on this computer, so `plaintext unlock` asks it (Windows Hello, or a fingerprint where it can) instead of the password
     Pair {
         /// Forget the pairing here instead (remove it from the app in its Settings)
         #[arg(long)]

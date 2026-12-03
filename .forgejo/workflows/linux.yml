@@ -1,13 +1,13 @@
 name: Linux app
 # The GTK4 + libadwaita app in linux/ (its own Cargo workspace): clippy and its tests, on Linux, since GTK isn't on the
-# Mac runners. PRs run it only when linux/ changes, so the other PRs keep their fast checks; pushes to main also run
+# Mac runners. PRs run it only when linux/ (or the host/ it builds) changes, so the other PRs keep their fast checks; pushes to main also run
 # it when the Rust it builds on (ffi, client, core) changes.
 on:
   pull_request:
-    paths: ['linux/**', '.forgejo/workflows/linux.yml']
+    paths: ['linux/**', 'host/**', '.forgejo/workflows/linux.yml']
   push:
     branches: [main]
-    paths: ['linux/**', 'ffi/**', 'client/**', 'core/**', '.forgejo/workflows/linux.yml']
+    paths: ['linux/**', 'host/**', 'ffi/**', 'client/**', 'core/**', '.forgejo/workflows/linux.yml']
 permissions:
   contents: read
 concurrency:

@@ -1222,7 +1222,8 @@ impl Model {
         }
     }
 
-    fn redraw(&self) {
+    /// Redraw the lists and Settings without reading Rust again.
+    pub fn redraw(&self) {
         let h = self.hooks.borrow();
         for f in [&h.data, &h.settings].into_iter().flatten() {
             f();

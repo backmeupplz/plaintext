@@ -34,20 +34,28 @@ pub fn settings(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>) {
     let vault_list = boxed_list();
     vaults.add(&vault_list);
     page.add(&vaults);
-    // Drawn again after what changes them here (an unlock, a sign-out, a new vault).
+    let clients = adw::PreferencesGroup::new();
+    clients.set_title("Browsers and the CLI");
+    clients.set_description(Some(
+        "The Plaintext extension in Chrome, Chromium, Brave, Edge, Vivaldi or Firefox can fill from your vaults through this app, and the plaintext CLI can unlock through it. Pair the extension in its settings, or run plaintext pair. Plaintext asks you each time one of them unlocks.",
+    ));
+    let client_list = boxed_list();
+    clients.add(&client_list);
+    // Drawn again after what changes them here (an unlock, a sign-out, a new vault, a pairing).
     let refresh: Rc<RefCell<Option<Rc<dyn Fn()>>>> = Rc::default();
     let r2 = Rc::downgrade(&refresh);
-    let (m, dd, al, vl) = (model.clone(), d.downgrade(), account_list.downgrade(), vault_list.downgrade());
+    let (m, dd, al, vl, cl) = (model.clone(), d.downgrade(), account_list.downgrade(), vault_list.downgrade(), client_list.downgrade());
     let shown = RefCell::new(String::new());
     *refresh.borrow_mut() = Some(Rc::new(move || {
-        let (Some(d), Some(al), Some(vl), Some(again)) = (dd.upgrade(), al.upgrade(), vl.upgrade(), r2.upgrade()) else { return };
+        let (Some(d), Some(al), Some(vl), Some(cl), Some(again)) = (dd.upgrade(), al.upgrade(), vl.upgrade(), cl.upgrade(), r2.upgrade()) else { return };
         // Drawn again only when what the lists show changed, so a sync doesn't take the focus from a row.
         let key = format!(
-            "{:?}{:?}{:?}",
+            "{:?}{:?}{:?}{:?}",
             m.known().iter().map(|k| (&k.id, m.account(&k.id).map(|a| a.pending))).collect::<Vec<_>>(),
             // New vault, Rename and Leave are greyed out while they run.
             m.running.borrow().iter().filter(|k| k.starts_with("vault")).collect::<std::collections::BTreeSet<_>>(),
-            m.vaults.borrow().iter().map(|v| (&v.account_id, &v.id, &v.name, v.item_count, v.role, v.members.len(), v.is_default)).collect::<Vec<_>>()
+            m.vaults.borrow().iter().map(|v| (&v.account_id, &v.id, &v.name, v.item_count, v.role, v.members.len(), v.is_default)).collect::<Vec<_>>(),
+            m.settings.borrow().paired.iter().map(|p| (&p.id, &p.name, p.added)).collect::<Vec<_>>()
         );
         if *shown.borrow() == key {
             return;
@@ -61,6 +69,7 @@ pub fn settings(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>) {
         });
         fill_accounts(&d, &m, &al, &again);
         fill_vaults(&m, &vl, &again);
+        fill_clients(&m, &cl);
     }));
     let f = refresh.borrow().clone();
     if let Some(f) = f {
@@ -156,6 +165,7 @@ pub fn settings(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>) {
     });
     security.add(&clip);
     page.add(&security);
+    page.add(&clients);
 
     let items = adw::PreferencesGroup::new();
     items.set_title("Items");
@@ -258,6 +268,29 @@ fn fill_accounts(d: &adw::PreferencesDialog, model: &Rc<Model>, list: &gtk::List
         a.present(Some(r));
     });
     list.append(&add);
+}
+
+/// The paired browsers and CLIs, each with Remove; hidden when there are none.
+fn fill_clients(model: &Rc<Model>, list: &gtk::ListBox) {
+    while let Some(c) = list.first_child() {
+        list.remove(&c);
+    }
+    let paired = model.settings.borrow().paired.clone();
+    list.set_visible(!paired.is_empty());
+    for p in paired {
+        let row = adw::ActionRow::new();
+        // Named by the program itself: plain text.
+        row.set_use_markup(false);
+        row.set_title(&p.name);
+        row.set_subtitle(&format!("Paired {}", day(p.added)));
+        let remove = gtk::Button::with_label("Remove");
+        remove.set_valign(gtk::Align::Center);
+        remove.update_property(&[gtk::accessible::Property::Label(&format!("Remove {}", p.name))]);
+        let m = model.clone();
+        remove.connect_clicked(move |_| crate::native::remove(&m, &p.id));
+        row.add_suffix(&remove);
+        list.append(&row);
+    }
 }
 
 fn vault_name(name: &str) -> &str {
