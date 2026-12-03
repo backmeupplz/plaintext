@@ -89,7 +89,7 @@ it is: `Add-AppxPackage -Register windows\dist\Plaintext\AppxManifest.xml`.
   clipboard, and Auto-Type's keys and window checks. `Tray.cs` is the notification-area icon and the global shortcut,
   and `QuickAccess.cs` is the Quick Access window. `Sharing.cs`, `Inbox.cs` and `Agents.cs` are the sharing pages. `Core/AutoType.cs` decides what Auto-Type presses and what Quick
   Access lists first. `Account.cs` is Settings → an account (its plan, Add a device, the Emergency Kit again, the
-  password and its devices), and `Scan.cs` reads a sign-in QR code from the webcam, the screen or an image, with
+  password, its devices and, for an admin, everyone on the server with Disable), and `Scan.cs` reads a sign-in QR code from the webcam, the screen or an image, with
   `Core/Qr.cs` (ZXing) decoding it.
 
 For checking the UI: `PLAINTEXT_HOME=<dir>` keeps the data elsewhere, `PLAINTEXT_THEME=light|dark` overrides Windows'

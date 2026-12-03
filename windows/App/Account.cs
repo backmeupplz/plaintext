@@ -10,7 +10,7 @@ namespace Plaintext;
 
 /// <summary>
 /// Settings → an account, as Android's account screen: who it is, its plan, Add a device, the Emergency Kit again,
-/// changing the password, its devices, and signing out. A locked account opens here with its password (and its security
+/// changing the password, its devices, everyone on the server for an admin (with Disable), and signing out. A locked account opens here with its password (and its security
 /// key, when it asks for one).
 /// </summary>
 sealed class AccountPage
@@ -21,7 +21,8 @@ sealed class AccountPage
     readonly Border host = new();
     readonly PasswordBox pw;
     SessionData[]? sessions;
-    string? sessionsError, error, code;
+    UserData[]? users;
+    string? sessionsError, usersError, error, code;
     bool busy, keyStep;
     int codeShown;
     /// <summary>Change password, kept while it's open so a sync redrawing the page doesn't clear what's typed.</summary>
@@ -34,8 +35,8 @@ sealed class AccountPage
         this.known = known;
         this.close = close;
         pw = Password("Password", "", _ => { }, () => _ = Unlock());
-        // Devices are read again whenever the page comes back on screen.
-        host.Loaded += (_, _) => { if (Info != null && sessions != null) _ = Load(); };
+        // Devices (and people) are read again whenever the page comes back on screen, after a failed read too.
+        host.Loaded += (_, _) => { if (Info != null && (sessions != null || sessionsError != null)) _ = Load(); };
         Refresh();
     }
 
@@ -48,7 +49,7 @@ sealed class AccountPage
     {
         if (model.KnownAccount(known.Id) == null) { close(); return; }
         var info = Info;
-        var now = $"{info != null}|{info?.Admin}|{info?.Fingerprint}|{info?.Plan}|{keyStep && model.KeyPage != null}|{busy}|{error}|{code}|{(sessions == null ? "" : string.Join(",", sessions.Select(x => x.Id)))}|{sessionsError}|{model.Running.Count(r => r.StartsWith("session/"))}";
+        var now = $"{info != null}|{info?.Admin}|{info?.Fingerprint}|{info?.Plan}|{keyStep && model.KeyPage != null}|{busy}|{error}|{code}|{(sessions == null ? "" : string.Join(",", sessions.Select(x => x.Id)))}|{sessionsError}|{model.Running.Count(r => r.StartsWith("session/"))}|{(users == null ? "" : string.Join(",", users.Select(u => u.Username + (u.Disabled ? "-" : ""))))}|{usersError}|{model.Running.Count(r => r.StartsWith($"disable/{known.Id}/"))}";
         if (now == shown) return;
         var opened = info != null && !shown.StartsWith("True");
         shown = now;
@@ -60,6 +61,11 @@ sealed class AccountPage
     {
         try { sessions = [.. await model.Call(c => c.Sessions(known.Id))]; sessionsError = null; }
         catch (Exception e) { sessionsError = Text.Error(e); }
+        if (Info?.Admin == true)
+        {
+            try { users = [.. await model.Call(c => c.Users(known.Id))]; usersError = null; }
+            catch (Exception e) { usersError = Text.Error(e); }
+        }
         Refresh();
     }
 
@@ -180,6 +186,8 @@ sealed class AccountPage
                 }
                 col.Children.Add(Card(list, 12));
             }
+
+            if (info.Admin) People(col, info);
         }
 
         var signOut = new Button
@@ -197,6 +205,49 @@ sealed class AccountPage
         col.Children.Add(signOut);
         AutomationProperties.SetName(col, known.Name);
         host.Child = Ui.Page(col, 640);
+    }
+
+    /// <summary>Everyone else on the server, as Android's People: an admin disables anyone but themselves.</summary>
+    void People(StackPanel col, AccountInfo info)
+    {
+        col.Children.Add(Label("Everyone on this server").Also(l => l.Margin = new Thickness(0, 8, 0, 0)));
+        if (usersError != null) { col.Children.Add(ErrorNote(usersError)); return; }
+        if (users == null) { col.Children.Add(new ProgressRing { IsActive = true, Width = 24, Height = 24, HorizontalAlignment = HorizontalAlignment.Left }); return; }
+        var others = users.Where(u => u.Username != info.Username).ToArray();
+        if (others.Length == 0) { col.Children.Add(Muted("Nobody else has an account here yet.")); return; }
+        var list = Col(0);
+        foreach (var u in others)
+        {
+            var key = $"disable/{known.Id}/{u.Username}";
+            var who = Col(0, T(u.Username, 15, u.Disabled ? P.Muted : null)).Also(c => c.VerticalAlignment = VerticalAlignment.Center);
+            if (u.IsAgent) who.Children.Add(Muted(u.Owner is { } o ? $"Agent of {o}" : "Agent", 12));
+            var row = Spread(who, u.Disabled
+                ? Muted("Disabled", 14).Also(t => { t.VerticalAlignment = VerticalAlignment.Center; t.Margin = new Thickness(0, 0, 12, 0); })
+                : new Button
+                {
+                    Content = T("Disable", 14, P.Danger),
+                    IsEnabled = !model.Running.Contains(key),
+                    Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent),
+                    BorderThickness = new Thickness(0),
+                }.Also(b =>
+                {
+                    AutomationProperties.SetName(b, $"Disable {u.Username}");
+                    b.Click += async (_, _) =>
+                    {
+                        if (!await Confirm(host.XamlRoot, $"Disable {u.Username}?",
+                            u.IsAgent ? "The agent can't sign in any more, and its sessions end. This can't be undone." : "They can't sign in any more, their devices are signed out, and their agents are disabled with them. This can't be undone.",
+                            "Disable")) return;
+                        model.Act(key, async () =>
+                        {
+                            try { await model.Call(c => c.DisableUser(known.Id, u.Username)); }
+                            finally { await Load(); }
+                        });
+                    };
+                }));
+            row.MinHeight = 52;
+            list.Children.Add(row);
+        }
+        col.Children.Add(Card(list, 12));
     }
 
     /// <summary>Back to Settings. An unlock waiting for the security key ends here, or a later sign-in could finish it.</summary>
