@@ -41,7 +41,7 @@
   </nav>
 </header>
 
-<main id="main" class="docs" data-say="14 days free, no card needed|$3.49 a year or $0.99 a month|read-only, never deleted|cancel any time|we never have your password">
+<main id="main" class="docs" data-say="14 days free, no card needed|$3.49 a year or $0.99 a month|read-only until you renew|cancel any time|we never have your password">
   <div class="dochead">
     <p class="kicker" data-calm><b>cloud</b> &middot; terms</p>
     <h1 data-calm>Terms of use</h1>
@@ -68,9 +68,10 @@
 <p>Plaintext Cloud costs $3.49 a year or $0.99 a month in US dollars, and Stripe may show you the equivalent in your own currency. A paid plan gives you 10 GB for your vaults and attachments. The price you see at checkout is what you pay, and any sales tax or VAT is already included in it.</p>
 <p>Payments go through Stripe, which sells the subscription to you as the merchant of record. It charges your card, works out and pays the tax, sends your receipts and reminders, and its own terms apply to the payment. We never see your card, and our server only learns which account a subscription pays for.</p>
 <p>A subscription renews on its own at the end of each month or year until you cancel it. You can cancel at any time, and change your card or download invoices, in <a href="https://billing.stripe.com/p/login/eVq5kC9yy9Ky5in9lSdwc00">Stripe's customer portal</a> with the email address you subscribed with, or through the link in any receipt. When you cancel, your plan keeps running to the end of the period you've paid for and isn't renewed after that. For anything about a charge, write to us at <a href="mailto:support@borodutch.com">support@borodutch.com</a>.</p>
+<p id="refunds">Whatever the reason, if you write to us within 14 days of a charge, from the email address you paid with, we'll refund it in full and cancel the subscription, so the time it paid for ends right away. This comes on top of any right to cancel or get your money back that consumer protection law gives you, such as your province's law if you live in Canada.</p>
 
 <h2 id="lapsed">When a plan ends</h2>
-<p>When a trial or a paid plan ends without being renewed, the account becomes read-only: you can't store anything new in your own vaults, create share links or send messages, and the apps keep your changes waiting until you renew. You can still open, read, export and delete everything, leave vaults and delete the account, and nothing is deleted because a plan ended. When you subscribe again, the waiting changes go through on the next sync. A new attachment that waits for more than a week may need adding again.</p>
+<p>When a trial or a paid plan ends without being renewed, the account becomes read-only: you can't store anything new in your own vaults, create share links or send messages, and the apps keep your changes waiting until you renew. You can still open, read, export and delete everything, leave vaults and delete the account, and nothing is deleted just because a plan ended. When you subscribe again, the waiting changes go through on the next sync. A new attachment that waits for more than a week may need adding again. If an account stays read-only for 12 months and no one signs in to it in that time, we may delete it, with the vaults nobody else uses, after the apps have warned you. <a href="/privacy/#deleting">The privacy policy</a> explains what that removes.</p>
 
 <h2 id="use">Using it fairly</h2>
 <p>Don't use Plaintext Cloud for anything illegal, to store or share material you have no right to, to send spam or abuse through share links and messages, or to attack, overload or probe the service or other people's accounts. The server limits how often each address may sign up or fail to sign in, and we may disable an account that breaks these terms. Since we can't read your vaults, that judgement rests on how an account uses the service rather than on what it stores.</p>
@@ -80,7 +81,7 @@
 <p>Plaintext and Plaintext Cloud are provided "as is", without warranty of any kind. To the extent the law allows, Borodutch Labs Inc. isn't liable for any loss arising from their use.</p>
 
 <h2 id="ending">Leaving</h2>
-<p>You can delete your account with <code>plaintext account delete</code>, which asks for your password, so we can't delete it for you on request. If you're the only owner of a vault other people use, make someone else an owner or leave it first, and the command tells you if anything else stands in the way, such as a shared vault you created that nobody else has room for. Deleting the account removes it from the server for good, along with the vaults nobody else uses, and cancels its subscription right away, so any paid time left on it ends there too. <a href="/privacy/#deleting">The privacy policy</a> explains what that removes.</p>
+<p>You can delete your account with <code>plaintext account delete</code>, which asks for your password. That's the only proof that an account is yours, so we don't delete accounts on request. If you're the only owner of a vault other people use, make someone else an owner or leave it first, and the command tells you if anything else stands in the way, such as a shared vault you created that nobody else has room for. Deleting the account removes it from the server for good, along with the vaults nobody else uses, and cancels its subscription right away, so any paid time left on it ends there too, though a charge from the last 14 days can still be <a href="#refunds">refunded</a>. <a href="/privacy/#deleting">The privacy policy</a> explains what deleting removes.</p>
 
 <h2 id="changes">Changes and contact</h2>
 <p>We may update these terms, and the date at the top says when they last changed. A new price never applies to time you've already paid for. Questions go to <a href="mailto:support@borodutch.com">support@borodutch.com</a>.</p>
