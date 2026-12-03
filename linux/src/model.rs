@@ -6,10 +6,12 @@ use crate::store::{Keychain, Known, Settings};
 use gtk::gdk;
 use gtk::glib;
 use gtk::prelude::*;
-use plaintext_ffi::{AccountInfo, ItemSummary, LoginResult, NoticeInfo, PlaintextApp, PlaintextError, Role, UnlockData, VaultInfo, WatchItem};
+use plaintext_ffi::{AccountInfo, ImportFormat, ItemData, ItemSummary, LoginResult, NoticeInfo, PlaintextApp, PlaintextError, Role, UnlockData, VaultInfo, WatchItem};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 /// The sentence to show: written in Rust, so every app says the same.
@@ -29,6 +31,10 @@ impl ItemRef {
     pub fn of(s: &ItemSummary) -> ItemRef {
         ItemRef { account: s.account_id.clone(), vault: s.vault_id.clone(), item: s.id.clone() }
     }
+
+    pub fn key(&self) -> String {
+        format!("{}/{}/{}", self.account, self.vault, self.item)
+    }
 }
 
 /// What the item list shows.
@@ -38,6 +44,7 @@ pub enum Filter {
     Favorites,
     Archive,
     Trash,
+    Watchtower,
     Vault(String, String),
 }
 
@@ -56,6 +63,8 @@ pub struct Hooks {
     pub screen: Option<Box<dyn Fn()>>,
     /// Lists changed: redraw them.
     pub data: Option<Box<dyn Fn()>>,
+    /// The same for Settings, while it's open.
+    pub settings: Option<Box<dyn Fn()>>,
     /// A short confirmation, with an Undo action maybe.
     pub toast: Option<Box<dyn Fn(&str, Option<Box<dyn Fn()>>)>>,
     /// An error or warning at the top until dismissed; None hides it.
@@ -103,6 +112,24 @@ pub struct Model {
     pub vaults: RefCell<Vec<VaultInfo>>,
     pub items: RefCell<Vec<ItemSummary>>,
     pub watch: RefCell<Vec<WatchItem>>,
+    /// Watchtower's breach check: how many breaches each item's password was seen in (`ItemRef::key`), when > 0.
+    pub breached: RefCell<HashMap<String, u64>>,
+    pub breach_checking: Cell<bool>,
+    /// `breached` is a finished check's (none found is a result too).
+    pub breach_checked: Cell<bool>,
+    pub breach_error: RefCell<Option<String>>,
+    /// The passwords the last check started on (`password_items`): an import, a sync or another account unlocked
+    /// changes it, and the check is out of date.
+    breach_items: Cell<u64>,
+    /// Bumped by a lock or a new check: a check still running stops.
+    breach_run: Arc<AtomicU64>,
+    /// Counts looked up since the last lock, by the password's SHA-256, so checking again after an edit asks only
+    /// about the new password.
+    breach_seen: Arc<Mutex<HashMap<[u8; 32], u64>>>,
+    /// Watchtower's Change is keeping a new password: a second click waits for it.
+    changing: Cell<bool>,
+    /// An import is on its way to the server: importing the file again would add its items twice.
+    pub importing: Cell<bool>,
     pub filter: RefCell<Filter>,
     pub query: RefCell<String>,
     pub selected: RefCell<Option<ItemRef>>,
@@ -158,6 +185,15 @@ impl Model {
             vaults: RefCell::default(),
             items: RefCell::default(),
             watch: RefCell::default(),
+            breached: RefCell::default(),
+            breach_checking: Cell::new(false),
+            breach_checked: Cell::new(false),
+            breach_error: RefCell::default(),
+            breach_items: Cell::new(0),
+            breach_run: Arc::default(),
+            breach_seen: Arc::default(),
+            changing: Cell::new(false),
+            importing: Cell::new(false),
             filter: RefCell::new(Filter::All),
             query: RefCell::default(),
             selected: RefCell::default(),
@@ -732,6 +768,9 @@ impl Model {
         self.items.borrow_mut().clear();
         self.vaults.borrow_mut().clear();
         self.watch.borrow_mut().clear();
+        self.reset_breaches();
+        // After the run counter moved on, so a lookup finishing now can't put its count back.
+        self.forget_breach_lookups();
         *self.selected.borrow_mut() = None;
         *self.filter.borrow_mut() = Filter::All;
         self.query.borrow_mut().clear();
@@ -778,15 +817,20 @@ impl Model {
     pub fn reload(&self) {
         // Nothing points at an account signed out of (its vaults stay listed until the server answered).
         let gone = |a: &str| self.known_one(a).is_none();
-        if matches!(&*self.filter.borrow(), Filter::Vault(a, _) if gone(a)) {
+        *self.accounts.borrow_mut() = self.core.accounts();
+        *self.vaults.borrow_mut() = self.core.vaults();
+        // A vault left or an account signed out of: back to every item.
+        if matches!(&*self.filter.borrow(), Filter::Vault(a, v) if gone(a) || self.vault(a, v).is_none()) {
             *self.filter.borrow_mut() = Filter::All;
         }
         if self.selected.borrow().as_ref().is_some_and(|r| gone(&r.account)) {
             *self.selected.borrow_mut() = None;
         }
-        *self.accounts.borrow_mut() = self.core.accounts();
-        *self.vaults.borrow_mut() = self.core.vaults();
         *self.watch.borrow_mut() = self.core.watchtower();
+        // Items came or changed since the breach check: it no longer counts as finished (Watchtower checks again).
+        if self.breach_checked.get() && self.password_items() != self.breach_items.get() {
+            self.breach_checked.set(false);
+        }
         let q = self.query.borrow().clone();
         let filter = self.filter.borrow().clone();
         let all = |archived: bool| self.core.items(None, None, q.clone(), archived);
@@ -795,6 +839,13 @@ impl Model {
             Filter::Archive => all(true),
             Filter::Trash => self.core.trashed_items(q.clone()),
             Filter::Favorites => all(false).into_iter().filter(|i| i.favorite).collect(),
+            Filter::Watchtower => {
+                let (watch, breached) = (self.watch.borrow(), self.breached.borrow());
+                all(false)
+                    .into_iter()
+                    .filter(|i| breached.contains_key(&ItemRef::of(i).key()) || watch.iter().any(|w| w.account_id == i.account_id && w.vault_id == i.vault_id && w.id == i.id))
+                    .collect()
+            }
             Filter::All => all(false),
         };
         if self.settings.borrow().sort_recent && filter != Filter::Trash {
@@ -802,9 +853,7 @@ impl Model {
         }
         *self.items.borrow_mut() = list;
         self.version.set(self.version.get() + 1);
-        if let Some(f) = &self.hooks.borrow().data {
-            f();
-        }
+        self.redraw();
     }
 
     /// Sync every open account; `asked` (a refresh by hand) also says when the server can't be reached.
@@ -998,6 +1047,284 @@ impl Model {
             _ => {}
         }
     }
+
+    fn redraw(&self) {
+        let h = self.hooks.borrow();
+        for f in [&h.data, &h.settings].into_iter().flatten() {
+            f();
+        }
+    }
+
+    // ----- Watchtower -----
+
+    /// Items Watchtower lists, for the sidebar.
+    pub fn watch_count(&self) -> u32 {
+        let watch = self.watch.borrow();
+        let extra = self.live_breaches().iter().filter(|k| !watch.iter().any(|w| format!("{}/{}/{}", w.account_id, w.vault_id, w.id) == **k)).count();
+        (watch.len() + extra) as u32
+    }
+
+    /// The breached items still listed: not deleted, archived, left or signed out of since the check.
+    pub fn live_breaches(&self) -> Vec<String> {
+        let b = self.breached.borrow();
+        if b.is_empty() {
+            return Vec::new();
+        }
+        self.core.items(None, None, String::new(), false).iter().map(|i| ItemRef::of(i).key()).filter(|k| b.contains_key(k)).collect()
+    }
+
+    fn forget_breach_lookups(&self) {
+        self.breach_seen.lock().unwrap_or_else(|e| e.into_inner()).clear();
+    }
+
+    /// Forget every breach count; a check still running stops.
+    fn reset_breaches(&self) {
+        self.breach_run.fetch_add(1, Ordering::SeqCst);
+        self.breach_checking.set(false);
+        self.breach_checked.set(false);
+        *self.breach_error.borrow_mut() = None;
+        self.breached.borrow_mut().clear();
+    }
+
+    pub fn set_breach_check(self: &Rc<Self>, on: bool) {
+        self.settings.borrow_mut().breach_check = on;
+        self.save_settings();
+        self.reset_breaches();
+        self.forget_breach_lookups();
+        self.reload();
+        if on {
+            self.check_breaches();
+        }
+    }
+
+    /// Which items have a password, and when each last changed, as one number.
+    fn password_items(&self) -> u64 {
+        use std::hash::{Hash, Hasher};
+        let mut h = std::hash::DefaultHasher::new();
+        for i in self.core.items(None, None, String::new(), false).iter().filter(|i| i.has_password) {
+            (&i.account_id, &i.vault_id, &i.id, i.updated).hash(&mut h);
+        }
+        h.finish()
+    }
+
+    /// Watchtower is on screen: check for breaches if it's on and no check has finished since the last lock, edit or
+    /// change to the items.
+    pub fn breaches_wanted(self: &Rc<Self>) {
+        if self.settings.borrow().breach_check && !self.breach_checked.get() && self.breach_error.borrow().is_none() {
+            self.check_breaches();
+        }
+    }
+
+    /// Ask Have I Been Pwned about every password: only the first 5 characters of each one's SHA-1 leave this computer.
+    pub fn check_breaches(self: &Rc<Self>) {
+        if self.breach_checking.get() || self.locked.get() || !self.settings.borrow().breach_check {
+            return;
+        }
+        let run = self.breach_run.fetch_add(1, Ordering::SeqCst) + 1;
+        self.breach_items.set(self.password_items());
+        self.breach_checking.set(true);
+        self.breach_checked.set(false);
+        *self.breach_error.borrow_mut() = None;
+        self.redraw();
+        let (this, counter, seen) = (self.clone(), self.breach_run.clone(), self.breach_seen.clone());
+        glib::spawn_future_local(async move {
+            let c2 = counter.clone();
+            let r = this.call(move |c| breach_counts(c, &c2, run, &seen)).await;
+            // Locked, turned off or started again meanwhile: whatever did that has reset the state already.
+            if counter.load(Ordering::SeqCst) != run {
+                return;
+            }
+            this.breach_checking.set(false);
+            match r {
+                Some(Ok(found)) => {
+                    *this.breached.borrow_mut() = found;
+                    this.breach_checked.set(true);
+                }
+                Some(Err(e)) => *this.breach_error.borrow_mut() = Some(e),
+                None => {}
+            }
+            this.reload();
+        });
+    }
+
+    /// An item's password changed: its breach count is out of date, so Watchtower checks again.
+    pub fn password_changed(self: &Rc<Self>, r: &ItemRef) {
+        if !self.settings.borrow().breach_check {
+            return;
+        }
+        let kept: HashMap<String, u64> = self.breached.borrow().iter().filter(|(k, _)| **k != r.key()).map(|(k, v)| (k.clone(), *v)).collect();
+        self.reset_breaches();
+        *self.breached.borrow_mut() = kept;
+        if *self.filter.borrow() == Filter::Watchtower {
+            self.check_breaches();
+        }
+    }
+
+    /// Watchtower's Change: a new password goes into the item's history first (so leaving for the site, which can
+    /// lock Plaintext, can't lose it), then `edit` opens the editor with it.
+    pub fn change_item_password(self: &Rc<Self>, r: &ItemRef, edit: impl FnOnce(&Rc<Model>, ItemData) + 'static) {
+        if self.changing.replace(true) {
+            return;
+        }
+        let pw = crate::editor::generate_for(self, crate::editor::GenScope::Item, true);
+        let (r2, rr, p2) = (r.clone(), r.clone(), pw.clone());
+        let (this, e) = (self.clone(), self.epoch.get());
+        glib::spawn_future_local(async move {
+            let r = this.call(move |c| c.keep_password(r2.account, r2.vault, r2.item, p2)).await;
+            this.changing.set(false);
+            if this.epoch.get() != e {
+                return;
+            }
+            this.reload();
+            match r {
+                Ok(()) => {
+                    if let Ok(mut d) = this.core.item(rr.account, rr.vault, rr.item) {
+                        d.password = pw;
+                        edit(&this, d);
+                    }
+                }
+                Err(x) => this.show(&x),
+            }
+        });
+    }
+
+    // ----- Vaults -----
+
+    pub fn create_vault(self: &Rc<Self>, account: &str, name: &str, then: impl FnOnce(&Rc<Model>) + 'static) {
+        let (a, n) = (account.to_string(), name.trim().to_string());
+        let (a2, n2) = (a.clone(), n.clone());
+        self.act(move |c| c.create_vault(a2, n2), move |m, id| {
+            *m.filter.borrow_mut() = Filter::Vault(a, id);
+            *m.selected.borrow_mut() = None;
+            m.reload();
+            m.toast(&format!("Created {n}"));
+            then(m);
+        });
+    }
+
+    pub fn rename_vault(self: &Rc<Self>, account: &str, vault: &str, name: &str, then: impl FnOnce(&Rc<Model>) + 'static) {
+        let (a, v, n) = (account.to_string(), vault.to_string(), name.trim().to_string());
+        self.act(move |c| c.rename_vault(a, v, n), move |m, _| then(m));
+    }
+
+    /// Stop using a vault, with your agents. The server deletes it if nobody else uses it.
+    pub fn leave_vault(self: &Rc<Self>, account: &str, vault: &str, name: &str, then: impl FnOnce(&Rc<Model>) + 'static) {
+        let (a, v, n) = (account.to_string(), vault.to_string(), name.to_string());
+        let gone = (a.clone(), v.clone());
+        self.act(move |c| c.leave_vault(a, v), move |m, _| {
+            if m.selected.borrow().as_ref().is_some_and(|r| (&r.account, &r.vault) == (&gone.0, &gone.1)) {
+                *m.selected.borrow_mut() = None;
+                m.reload();
+            }
+            m.toast(&format!("Left {n}"));
+            then(m);
+        });
+    }
+
+    // ----- Import and export -----
+
+    /// Import a 1Password, Bitwarden or CSV export into `account`; its vaults keep their names. A lock doesn't stop an
+    /// import already sent, so it says what happened rather than dropping the result, since importing again adds the
+    /// items twice.
+    pub fn import(self: &Rc<Self>, account: String, format: ImportFormat, path: std::path::PathBuf) {
+        if self.importing.replace(true) {
+            return self.toast("Still importing the last file");
+        }
+        self.toast("Importing…");
+        let e = self.epoch.get();
+        let this = self.clone();
+        glib::spawn_future_local(async move {
+            let r = this.call(move |c| std::fs::read(&path).map(|data| c.import_items(account, format, data, None))).await;
+            this.importing.set(false);
+            let Ok(r) = r else {
+                if !this.locked.get() {
+                    this.say("Couldn't read that file. Check that you can open it, then try again.");
+                }
+                return;
+            };
+            let locked = this.epoch.get() != e;
+            if !this.locked.get() {
+                this.reload();
+            }
+            match r {
+                Ok(r) if !locked => {
+                    this.toast(&format!("Imported {}", count(r.items, "item", "items")));
+                    if let Some(w) = r.warning {
+                        this.warn(&w);
+                    }
+                }
+                // Said on the lock screen too, which names nothing from the vaults (the warning may name files).
+                Ok(r) => this.warn(&format!(
+                    "Plaintext imported {} before it locked.{}",
+                    count(r.items, "item", "items"),
+                    if r.warning.is_some() { " Some of it may not have reached the server. Check your items before importing that file again, and keep the file until then." } else { "" }
+                )),
+                Err(_) if locked => this.warn("Plaintext locked during the import, so some of it may be missing. Check your items before importing that file again, and keep the file until then."),
+                Err(x) => this.show(&x),
+            }
+        });
+    }
+
+    /// Unencrypted Bitwarden JSON of one vault or every open one, made before the Save dialog opens.
+    pub async fn export(&self, account: Option<String>, vault: Option<String>) -> Result<zeroize::Zeroizing<Vec<u8>>, PlaintextError> {
+        self.call(move |c| c.export_items(account, vault)).await.map(zeroize::Zeroizing::new)
+    }
+}
+
+/// "1 item", "3 items", "9,644,130 breaches".
+pub fn count(n: impl Into<u64>, one: &str, many: &str) -> String {
+    let n: u64 = n.into();
+    let digits = n.to_string();
+    let mut grouped = String::new();
+    for (i, c) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+            grouped.push(',');
+        }
+        grouped.push(c);
+    }
+    format!("{grouped} {}", if n == 1 { one } else { many })
+}
+
+/// How many breaches each item's password was seen in (those seen at all), asking only about passwords not in `seen`;
+/// `None` when `run` was superseded (a lock, the check turned off, or a newer check). Stops at the first failed lookup:
+/// offline, each of the rest would wait out its own timeout.
+fn breach_counts(c: &PlaintextApp, now: &AtomicU64, run: u64, seen: &Mutex<HashMap<[u8; 32], u64>>) -> Option<Result<HashMap<String, u64>, String>> {
+    use sha2::{Digest, Sha256};
+    let mut found = HashMap::new();
+    for s in c.items(None, None, String::new(), false).into_iter().filter(|s| s.has_password) {
+        if now.load(Ordering::SeqCst) != run {
+            return None;
+        }
+        let r = ItemRef::of(&s);
+        // Signed out of meanwhile (a lock moves `run` on): the rest still counts.
+        let Ok(d) = c.item(r.account.clone(), r.vault.clone(), r.item.clone()) else { continue };
+        let pw = zeroize::Zeroizing::new(d.password);
+        if pw.is_empty() {
+            continue;
+        }
+        let hash: [u8; 32] = Sha256::digest(pw.as_bytes()).into();
+        let known = seen.lock().unwrap_or_else(|e| e.into_inner()).get(&hash).copied();
+        let n = match known {
+            Some(n) => n,
+            None => match plaintext_ffi::breach_count(pw.to_string()) {
+                Ok(n) => {
+                    // Checked under the lock a lock's clearing takes, after moving `run` on: nothing outlasts it.
+                    let mut g = seen.lock().unwrap_or_else(|e| e.into_inner());
+                    if now.load(Ordering::SeqCst) != run {
+                        return None;
+                    }
+                    g.insert(hash, n);
+                    n
+                }
+                Err(PlaintextError::Network { .. }) => return Some(Err("Couldn't reach Have I Been Pwned, so the breach check didn't finish. Check your connection and try again.".to_string())),
+                Err(e) => return Some(Err(error_text(&e))),
+            },
+        };
+        if n > 0 {
+            found.insert(r.key(), n);
+        }
+    }
+    (now.load(Ordering::SeqCst) == run).then_some(Ok(found))
 }
 
 /// Time since boot, the time asleep included (`Instant` stops while suspended; the wall clock can be set back).
@@ -1068,6 +1395,14 @@ mod tests {
         let shown: Vec<_> = (0..3).filter_map(|_| next_problem(&all, &turn)).collect();
         assert_eq!(shown, ["Vault to leave", "Read-only", "Vault to leave"]);
         assert_eq!(next_problem(&[], &turn), None);
+    }
+
+    #[test]
+    fn counts() {
+        assert_eq!(count(1u32, "item", "items"), "1 item");
+        assert_eq!(count(0u32, "item", "items"), "0 items");
+        assert_eq!(count(9_644_130u64, "breach", "breaches"), "9,644,130 breaches");
+        assert_eq!(count(100u64, "breach", "breaches"), "100 breaches");
     }
 
     #[test]

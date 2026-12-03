@@ -111,7 +111,7 @@ fn build(app: &adw::Application) {
                 h.refresh();
             }
         }));
-        let (t, st) = (toasts.clone(), shown_toasts.clone());
+        let (t, st, win) = (toasts.clone(), shown_toasts.clone(), window.downgrade());
         h.toast = Some(Box::new(move |text, undo| {
             let toast = adw::Toast::new(&glib::markup_escape_text(text));
             if let Some(undo) = undo {
@@ -123,12 +123,34 @@ fn build(app: &adw::Application) {
             }
             st.borrow_mut().retain(|w| w.upgrade().is_some());
             st.borrow_mut().push(toast.downgrade());
-            t.add_toast(toast);
+            // Over Settings, where its import, export and vault changes happen: the window's would be hidden under it.
+            match win.upgrade().and_then(|w| w.visible_dialog()).and_downcast::<adw::PreferencesDialog>() {
+                Some(d) => d.add_toast(toast),
+                None => t.add_toast(toast),
+            }
         }));
-        let b = banner.clone();
+        let (b, st, win) = (banner.clone(), shown_toasts.clone(), window.downgrade());
+        let over: RefCell<glib::WeakRef<adw::Toast>> = RefCell::default();
         h.banner = Some(Box::new(move |text| {
             b.set_title(text.unwrap_or(""));
             b.set_revealed(text.is_some());
+            // One at a time, gone with the banner: a toast up blocks the ones after it.
+            if let Some(t) = over.borrow().upgrade() {
+                t.dismiss();
+            }
+            // Under Settings the banner can't be seen: said there too for a while; the banner stays.
+            if let Some(text) = text
+                && let Some(d) = win.upgrade().and_then(|w| w.visible_dialog()).and_downcast::<adw::PreferencesDialog>()
+            {
+                // Wrapped: a toast's own title cuts off a long message.
+                let l = gtk::Label::builder().label(text).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).xalign(0.0).build();
+                let toast = adw::Toast::new("");
+                toast.set_custom_title(Some(&l));
+                toast.set_timeout(10);
+                st.borrow_mut().push(toast.downgrade());
+                *over.borrow_mut() = toast.downgrade();
+                d.add_toast(toast);
+            }
         }));
         // Said to be from the server, as plain text; either answer dismisses it everywhere.
         let (m, w) = (Rc::downgrade(&model), window.downgrade());
@@ -474,6 +496,8 @@ fn add_actions(app: &adw::Application, window: &adw::ApplicationWindow, model: &
     action("sync", &["F5", "<Control>r"], Box::new(move || if u() { m.sync_all(true) }));
     let (m, w, u) = (model.clone(), window.clone(), unlocked.clone());
     action("settings", &["<Control>comma"], Box::new(move || if u() { settings::settings(&w, &m) }));
+    let (m, w, u) = (model.clone(), window.clone(), unlocked.clone());
+    action("import", &[], Box::new(move || if u() { settings::import_dialog(w.upcast_ref(), &m) }));
     let w = window.clone();
     action("about", &[], Box::new(move || about(&w)));
     let quit = gio::SimpleAction::new("quit", None);

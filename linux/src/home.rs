@@ -2,7 +2,7 @@
 //! Three panes when wide; the sidebar folds away first, then list and detail become one page at a time.
 
 use crate::editor::{self, kind_name};
-use crate::model::{Filter, ItemRef, Model, account_label, date_text};
+use crate::model::{Filter, ItemRef, Model, account_label, count, date_text};
 use crate::ui::{self, boxed_list, hbox, label, vbox};
 use adw::prelude::*;
 use gtk::{glib, pango};
@@ -51,9 +51,22 @@ pub fn home(model: &Rc<Model>) -> Home {
     list.add_css_class("navigation-sidebar");
     list.set_selection_mode(gtk::SelectionMode::Single);
     let list_sw = gtk::ScrolledWindow::new();
-    list_sw.set_child(Some(&list));
+    let watch = WatchHeader::new(model);
+    let list_box = vbox(0);
+    list_box.append(&watch.root);
+    list_box.append(&list);
+    list_sw.set_child(Some(&list_box));
     list_sw.set_vexpand(true);
     let empty = adw::StatusPage::new();
+    let empty_actions = hbox(10);
+    empty_actions.set_halign(gtk::Align::Center);
+    let first = ui::pill("New item", true);
+    first.set_action_name(Some("win.new-item"));
+    let import = ui::pill("Import…", false);
+    import.set_action_name(Some("win.import"));
+    empty_actions.append(&first);
+    empty_actions.append(&import);
+    empty.set_child(Some(&empty_actions));
     let list_stack = gtk::Stack::new();
     list_stack.add_named(&list_sw, Some("list"));
     list_stack.add_named(&empty, Some("empty"));
@@ -142,8 +155,10 @@ pub fn home(model: &Rc<Model>) -> Home {
                 (Filter::Favorites, "starred-symbolic", "Favorites"),
                 (Filter::Archive, "folder-symbolic", "Archive"),
                 (Filter::Trash, "user-trash-symbolic", "Recently Deleted"),
+                (Filter::Watchtower, "security-high-symbolic", "Watchtower"),
             ] {
-                sidebar_list.append(&row(icon, text, None));
+                let n = if f == Filter::Watchtower { Some(m.watch_count()).filter(|n| *n > 0) } else { None };
+                sidebar_list.append(&row(icon, text, n));
                 fs.push(f);
             }
             let accounts = m.accounts.borrow().clone();
@@ -203,7 +218,8 @@ pub fn home(model: &Rc<Model>) -> Home {
     };
 
     let fill_list = {
-        let (m, list, refs, list_stack, empty, list_title, filling) = (model.clone(), list.clone(), refs.clone(), list_stack.clone(), empty.clone(), list_title.clone(), filling.clone());
+        let (m, list, refs, list_stack, empty, list_title, filling, watch) = (model.clone(), list.clone(), refs.clone(), list_stack.clone(), empty.clone(), list_title.clone(), filling.clone(), watch.clone());
+        let empty_actions = empty_actions.clone();
         move || {
             filling.set(true);
             while let Some(c) = list.first_child() {
@@ -212,22 +228,43 @@ pub fn home(model: &Rc<Model>) -> Home {
             let items = m.items.borrow().clone();
             let filter = m.filter.borrow().clone();
             let mut rs = vec![];
+            let heading = |text: &str| {
+                let h = label(text, &["heading", "muted"]);
+                h.set_margin_top(8);
+                h.set_margin_start(6);
+                let r = gtk::ListBoxRow::new();
+                r.set_child(Some(&h));
+                r.set_activatable(false);
+                r.set_selectable(false);
+                r
+            };
+            watch.fill(&m, filter == Filter::Watchtower);
+            if filter == Filter::Watchtower {
+                // Items changed under a finished check (an import, a sync): check again, once this redraw is over.
+                let m2 = m.clone();
+                glib::idle_add_local_once(move || m2.breaches_wanted());
+                for (title, group) in watch_groups(&m, &items) {
+                    if group.is_empty() {
+                        continue;
+                    }
+                    list.append(&heading(title));
+                    rs.push(None);
+                    for (s, sub, fixable) in group {
+                        list.append(&watch_row(&m, &s, &sub, fixable));
+                        rs.push(Some(ItemRef::of(&s)));
+                    }
+                }
+            }
             // Favorites first, as their own section, in the full list.
             let (favs, rest): (Vec<&ItemSummary>, Vec<&ItemSummary>) =
                 if filter == Filter::All { items.iter().partition(|i| i.favorite) } else { (vec![], items.iter().collect()) };
-            for (heading, group) in [("Favorites", favs), ("", rest)] {
+            let groups = if filter == Filter::Watchtower { vec![] } else { vec![("Favorites", favs), ("", rest)] };
+            for (h, group) in groups {
                 if group.is_empty() {
                     continue;
                 }
-                if !heading.is_empty() || (filter == Filter::All && !rs.is_empty()) {
-                    let h = label(if heading.is_empty() { "All items" } else { heading }, &["heading", "muted"]);
-                    h.set_margin_top(8);
-                    h.set_margin_start(6);
-                    let r = gtk::ListBoxRow::new();
-                    r.set_child(Some(&h));
-                    r.set_activatable(false);
-                    r.set_selectable(false);
-                    list.append(&r);
+                if !h.is_empty() || (filter == Filter::All && !rs.is_empty()) {
+                    list.append(&heading(if h.is_empty() { "All items" } else { h }));
                     rs.push(None);
                 }
                 for s in group {
@@ -245,6 +282,7 @@ pub fn home(model: &Rc<Model>) -> Home {
                 Filter::Favorites => ("Favorites".into(), String::new()),
                 Filter::Archive => ("Archive".into(), String::new()),
                 Filter::Trash => ("Recently Deleted".into(), "Deleted items stay here for 30 days".into()),
+                Filter::Watchtower => ("Watchtower".into(), String::new()),
                 Filter::Vault(a, v) => (
                     m.vault(a, v).map(|v| v.name).unwrap_or_default(),
                     if m.accounts.borrow().len() > 1 { m.account(a).map(|a| account_label(&a.server, &a.username)).unwrap_or_default() } else { String::new() },
@@ -252,7 +290,7 @@ pub fn home(model: &Rc<Model>) -> Home {
             };
             list_title.set_title(&title);
             list_title.set_subtitle(&sub);
-            if items.is_empty() {
+            if items.is_empty() && filter != Filter::Watchtower {
                 let searching = !m.query.borrow().is_empty();
                 empty.set_icon_name(Some(if searching { "system-search-symbolic" } else { "dialog-password-symbolic" }));
                 let (t, d) = match (&filter, searching) {
@@ -260,10 +298,11 @@ pub fn home(model: &Rc<Model>) -> Home {
                     (Filter::Favorites, _) => ("No favorites yet", "Star an item to keep it here."),
                     (Filter::Archive, _) => ("Nothing archived", "Archived items stay out of the way, but they're still here and in search."),
                     (Filter::Trash, _) => ("Nothing deleted", "Deleted items stay here for 30 days."),
-                    _ => ("No items yet", "Add your first login with the + button."),
+                    _ => ("No items yet", "Add your first login, or import from 1Password or Bitwarden."),
                 };
                 empty.set_title(t);
                 empty.set_description(Some(d));
+                empty_actions.set_visible(!searching && matches!(filter, Filter::All | Filter::Vault(..)));
                 list_stack.set_visible_child_name("empty");
             } else {
                 list_stack.set_visible_child_name("list");
@@ -294,6 +333,7 @@ pub fn home(model: &Rc<Model>) -> Home {
             if *m.filter.borrow() == f {
                 return;
             }
+            let watchtower = f == Filter::Watchtower;
             *m.filter.borrow_mut() = f;
             *m.selected.borrow_mut() = None;
             if outer.is_collapsed() {
@@ -301,6 +341,9 @@ pub fn home(model: &Rc<Model>) -> Home {
             }
             inner.set_show_content(false);
             m.reload();
+            if watchtower {
+                m.breaches_wanted();
+            }
         });
     }
     {
@@ -552,7 +595,19 @@ fn detail(model: &Rc<Model>, r: &ItemRef) -> (gtk::Widget, String) {
     if trashed {
         body.append(&label(&format!("Deleted {}. It's deleted for good 30 days after that.", date_text(d.trashed)), &["muted"]));
     }
+    let mut texts = vec![];
+    if let Some(n) = model.breached.borrow().get(&r.key()) {
+        texts.push(format!("This password appeared in {}. Change it.", count(*n, "data breach", "data breaches")));
+    }
     if let Some(w) = model.watch.borrow().iter().find(|w| w.account_id == r.account && w.vault_id == r.vault && w.id == r.item) {
+        texts.extend(w.findings.iter().map(|f| match f {
+            Finding::Weak => "This password is easy to guess. Change it.".to_string(),
+            Finding::Reused => format!("This password is reused in {} other {}. Change it.", w.reused_with, if w.reused_with == 1 { "item" } else { "items" }),
+            Finding::Unsecured => "This website address doesn't use https.".to_string(),
+            Finding::NoTwoFactor => "This site offers two-factor authentication. Add a one-time code.".to_string(),
+        }));
+    }
+    if !texts.is_empty() {
         let notes = vbox(6);
         notes.add_css_class("card");
         let inner = vbox(6);
@@ -560,13 +615,7 @@ fn detail(model: &Rc<Model>, r: &ItemRef) -> (gtk::Widget, String) {
         inner.set_margin_bottom(12);
         inner.set_margin_start(12);
         inner.set_margin_end(12);
-        for f in &w.findings {
-            let text = match f {
-                Finding::Weak => "This password is easy to guess. Change it.".to_string(),
-                Finding::Reused => format!("This password is reused in {} other {}. Change it.", w.reused_with, if w.reused_with == 1 { "item" } else { "items" }),
-                Finding::Unsecured => "This website address doesn't use https.".to_string(),
-                Finding::NoTwoFactor => "This site offers two-factor authentication. Add a one-time code.".to_string(),
-            };
+        for text in texts {
             inner.append(&label(&text, &["warning-note"]));
         }
         notes.append(&inner);
@@ -774,4 +823,178 @@ pub fn edit_selected(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>) {
     if let Some(r) = model.selected.borrow().clone() {
         editor::edit(parent, model, &r);
     }
+}
+
+/// What Watchtower shows above its lists: the counts and the opt-in breach check. Kept across redraws, so the switch
+/// keeps the focus while it's toggled.
+#[derive(Clone)]
+struct WatchHeader {
+    root: gtk::Box,
+    counts: Vec<(gtk::Label, gtk::Box)>,
+    breach: adw::SwitchRow,
+    status: gtk::Label,
+    spinner: gtk::Spinner,
+    retry: gtk::Button,
+    fine: gtk::Label,
+}
+
+const STATS: [&str; 5] = ["Breached", "Weak", "Reused", "Unsecured", "No 2FA"];
+
+impl WatchHeader {
+    fn new(model: &Rc<Model>) -> WatchHeader {
+        let root = vbox(10);
+        root.set_margin_top(6);
+        root.set_margin_bottom(6);
+        root.set_margin_start(8);
+        root.set_margin_end(8);
+        let flow = gtk::FlowBox::new();
+        flow.set_selection_mode(gtk::SelectionMode::None);
+        flow.set_homogeneous(true);
+        flow.set_min_children_per_line(3);
+        flow.set_max_children_per_line(5);
+        flow.set_column_spacing(6);
+        flow.set_row_spacing(6);
+        let counts = STATS
+            .iter()
+            .map(|name| {
+                let card = vbox(0);
+                card.add_css_class("card");
+                card.set_focusable(true);
+                let n = label("", &["title-3"]);
+                n.set_xalign(0.5);
+                n.set_margin_top(8);
+                let l = label(name, &["muted", "caption"]);
+                l.set_xalign(0.5);
+                l.set_margin_bottom(8);
+                card.append(&n);
+                card.append(&l);
+                flow.insert(&card, -1);
+                (n, card)
+            })
+            .collect();
+        root.append(&flow);
+        let list = boxed_list();
+        let breach = adw::SwitchRow::new();
+        breach.set_title("Check for breached passwords");
+        breach.set_subtitle("Plaintext asks Have I Been Pwned about each password. Only the first 5 characters of its hash leave this computer, never the password.");
+        breach.set_active(model.settings.borrow().breach_check);
+        let m = model.clone();
+        breach.connect_active_notify(move |s| {
+            if s.is_active() != m.settings.borrow().breach_check {
+                m.set_breach_check(s.is_active());
+            }
+        });
+        list.append(&breach);
+        root.append(&list);
+        let line = hbox(8);
+        let spinner = gtk::Spinner::new();
+        line.append(&spinner);
+        let status = label("", &[]);
+        status.set_hexpand(true);
+        line.append(&status);
+        let retry = ui::button("Try again", &["flat"]);
+        retry.set_valign(gtk::Align::Center);
+        let m = model.clone();
+        retry.connect_clicked(move |_| m.check_breaches());
+        line.append(&retry);
+        root.append(&line);
+        let fine = label("Nothing to fix. Nice.", &["accent", "heading"]);
+        fine.set_margin_top(12);
+        root.append(&fine);
+        WatchHeader { root, counts, breach, status, spinner, retry, fine }
+    }
+
+    fn fill(&self, m: &Model, shown: bool) {
+        self.root.set_visible(shown);
+        if !shown {
+            return;
+        }
+        let on = m.settings.borrow().breach_check;
+        if self.breach.is_active() != on {
+            self.breach.set_active(on);
+        }
+        let known = on && m.breach_checked.get() && !m.breach_checking.get();
+        let watch = m.watch.borrow();
+        let with = |f: Finding| watch.iter().filter(|w| w.findings.contains(&f)).count();
+        let breached = m.live_breaches().len();
+        let ns = [known.then_some(breached), Some(with(Finding::Weak)), Some(with(Finding::Reused)), Some(with(Finding::Unsecured)), Some(with(Finding::NoTwoFactor))];
+        for ((l, card), (n, name)) in self.counts.iter().zip(ns.iter().zip(STATS)) {
+            l.set_text(&n.map_or("–".to_string(), |n| n.to_string()));
+            if n.is_some_and(|n| n > 0) {
+                l.add_css_class("warning");
+            } else {
+                l.remove_css_class("warning");
+            }
+            card.update_property(&[gtk::accessible::Property::Label(&format!("{name}: {}", n.map_or("not checked".to_string(), |n| n.to_string())))]);
+        }
+        let error = m.breach_error.borrow().clone().filter(|_| on && !m.breach_checking.get());
+        let checking = on && m.breach_checking.get();
+        self.spinner.set_visible(checking);
+        self.spinner.set_spinning(checking);
+        self.retry.set_visible(error.is_some());
+        self.status.set_text(if checking { "Checking…" } else { error.as_deref().unwrap_or("") });
+        self.status.set_css_classes(if error.is_some() { &["error"] } else { &["muted"] });
+        self.status.set_wrap(true);
+        self.status.set_xalign(0.0);
+        self.status.parent().expect("line").set_visible(checking || error.is_some());
+        self.fine.set_visible(watch.is_empty() && breached == 0 && (!on || known));
+    }
+}
+
+/// Watchtower's lists, each item with the line saying why, and whether Change fixes it (a new password does).
+fn watch_groups(m: &Model, items: &[ItemSummary]) -> Vec<(&'static str, Vec<(ItemSummary, String, bool)>)> {
+    let watch = m.watch.borrow();
+    let breached = m.breached.borrow();
+    let find = |s: &ItemSummary| watch.iter().find(|w| w.account_id == s.account_id && w.vault_id == s.vault_id && w.id == s.id);
+    let with = |f: Finding, fixable: bool| -> Vec<(ItemSummary, String, bool)> {
+        items
+            .iter()
+            .filter_map(|s| {
+                let w = find(s).filter(|w| w.findings.contains(&f))?;
+                let sub = if f == Finding::Reused { format!("Used in {}", count(w.reused_with, "other item", "other items")) } else { w.subtitle.clone() };
+                Some((s.clone(), sub, fixable))
+            })
+            .collect()
+    };
+    let gone: Vec<_> = items
+        .iter()
+        .filter_map(|s| breached.get(&ItemRef::of(s).key()).map(|n| (s.clone(), format!("Seen in {}", count(*n, "breach", "breaches")), true)))
+        .collect();
+    vec![
+        ("Breached", gone),
+        ("Weak passwords", with(Finding::Weak, true)),
+        ("Reused passwords", with(Finding::Reused, true)),
+        ("Unsecured websites", with(Finding::Unsecured, false)),
+        ("Two-factor available", with(Finding::NoTwoFactor, false)),
+    ]
+}
+
+/// An item in a Watchtower list: why it's there, and Change where a new password fixes it and the vault takes edits.
+fn watch_row(model: &Rc<Model>, s: &ItemSummary, sub: &str, fixable: bool) -> gtk::ListBoxRow {
+    let mut shown = s.clone();
+    shown.subtitle = sub.to_string();
+    let row = item_row(model, &shown);
+    if fixable && model.can_write(&s.account_id, &s.vault_id) {
+        let title = if s.title.is_empty() { "Untitled" } else { &s.title };
+        let change = ui::button("Change", &["flat"]);
+        change.set_valign(gtk::Align::Center);
+        change.set_tooltip_text(Some(&format!("Change the password of {title}")));
+        let (m, r) = (model.clone(), ItemRef::of(s));
+        change.connect_clicked(move |b| {
+            // The window: this row is drawn again once the new password is kept.
+            let Some(win) = b.root().and_downcast::<gtk::Window>() else { return };
+            let r2 = r.clone();
+            m.change_item_password(&r, move |m, d| {
+                let url = d.urls.first().cloned();
+                editor::editor(&win, m, r2.account, r2.vault, Some(r2.item), d);
+                if let Some(u) = url {
+                    ui::open_url(&win, &u);
+                }
+            });
+        });
+        if let Some(h) = row.child().and_downcast::<gtk::Box>() {
+            h.append(&change);
+        }
+    }
+    row
 }

@@ -846,18 +846,20 @@ fn csv_rows(text: &str) -> Vec<Vec<String>> {
     rows
 }
 
-/// A CSV export from 1Password, Bitwarden, Chrome, Firefox, Safari or anything
-/// with recognizable headers (title/name, username, password, url, notes, totp).
+/// A CSV export from 1Password, Bitwarden, Chrome, Firefox, Safari, KeePass,
+/// KeePassXC or anything with recognizable headers (title/name, username,
+/// password, url, notes, totp).
 pub fn csv(text: &str) -> Result<Vec<Imported>, ImportError> {
     let rows = csv_rows(text);
     let (header, body) = rows.split_first().ok_or_else(|| err("the file is empty"))?;
     let h: Vec<String> = header.iter().map(|c| c.trim().to_lowercase().replace([' ', '-'], "_")).collect();
     let col = |names: &[&str]| names.iter().find_map(|n| h.iter().position(|c| c == n));
-    let title = col(&["title", "name"]);
-    let user = col(&["username", "login_username", "user", "login", "email"]);
+    // KeePass 2's own CSV says Account, Login Name, Web Site and Comments.
+    let title = col(&["title", "name", "account"]);
+    let user = col(&["username", "login_username", "user", "login", "email", "login_name"]);
     let pass = col(&["password", "login_password"]);
-    let url = col(&["url", "login_uri", "website", "uri", "origin_url"]);
-    let notes = col(&["notes", "note", "extra", "comment"]);
+    let url = col(&["url", "login_uri", "website", "uri", "origin_url", "web_site"]);
+    let notes = col(&["notes", "note", "extra", "comment", "comments"]);
     let totp = col(&["otpauth", "totp", "login_totp", "otp", "otp_auth"]);
     let tags = col(&["tags", "folder", "grouping"]);
     // Bitwarden's custom fields: "name: value" lines. The CSV doesn't say which
@@ -921,6 +923,27 @@ pub(crate) mod tests {
         assert_eq!(it.field("PIN"), Some("4831"));
         assert_eq!(it.field("Security answer"), Some("tuesday"));
         assert_eq!(it.sections[0].fields[0].kind, "concealed");
+    }
+
+    #[test]
+    fn csv_from_keepassxc() {
+        // KeePassXC's "Export to CSV" header, which the apps offer for KeePass.
+        let t = "\"Group\",\"Title\",\"Username\",\"Password\",\"URL\",\"Notes\",\"TOTP\",\"Icon\",\"Last Modified\",\"Created\"\n\"Root\",\"Mail\",\"me@example.com\",\"s3cret\",\"https://mail.example\",\"a note\",\"otpauth://totp/x?secret=JBSWY3DPEHPK3PXP\",\"0\",\"2026-01-01T00:00:00Z\",\"2026-01-01T00:00:00Z\"\n";
+        let it = &csv(t).unwrap()[0].items[0].0;
+        assert_eq!((it.title.as_str(), it.username.as_str(), it.password.as_str()), ("Mail", "me@example.com", "s3cret"));
+        assert_eq!(it.urls, ["https://mail.example"]);
+        assert_eq!(it.notes, "a note");
+        assert!(it.totp.starts_with("otpauth://"));
+    }
+
+    #[test]
+    fn csv_from_keepass2() {
+        // KeePass 2's own "KeePass CSV (1.x)" export.
+        let t = "\"Account\",\"Login Name\",\"Password\",\"Web Site\",\"Comments\"\n\"Mail\",\"me@example.com\",\"s3cret\",\"https://mail.example\",\"a note\"\n";
+        let it = &csv(t).unwrap()[0].items[0].0;
+        assert_eq!((it.title.as_str(), it.username.as_str(), it.password.as_str()), ("Mail", "me@example.com", "s3cret"));
+        assert_eq!(it.urls, ["https://mail.example"]);
+        assert_eq!(it.notes, "a note");
     }
 
     #[test]

@@ -699,9 +699,15 @@ pub fn editor(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>, account: String
             glib::spawn_future_local(async move {
                 let (a2, v2, it2, nid2) = (a.clone(), v.clone(), item.clone(), new_id.clone());
                 let r = m
-                    .call(move |c| match it2 {
-                        Some(id) => c.put_item(a2, v2, Some(id), data).map(|_| ()),
-                        None => c.add_item(a2, v2, nid2, data),
+                    .call(move |c| {
+                        // Watchtower's breach count for the old password goes with it.
+                        let before = it2.as_ref().and_then(|id| c.item(a2.clone(), v2.clone(), id.clone()).ok()).map(|d| d.password).unwrap_or_default();
+                        let changed = before != data.password;
+                        match it2 {
+                            Some(id) => c.put_item(a2, v2, Some(id), data).map(|_| ()),
+                            None => c.add_item(a2, v2, nid2, data),
+                        }
+                        .map(|_| changed)
                     })
                     .await;
                 // Locked meanwhile: the dialog is gone and nothing shows over the lock screen.
@@ -711,9 +717,13 @@ pub fn editor(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>, account: String
                 busy.set(false);
                 ui::set_busy(&save, false, "Save");
                 match r {
-                    Ok(()) => {
+                    Ok(changed) => {
                         let id = item.unwrap_or(new_id);
-                        *m.selected.borrow_mut() = Some(ItemRef { account: a, vault: v, item: id });
+                        let r = ItemRef { account: a, vault: v, item: id };
+                        if changed {
+                            m.password_changed(&r);
+                        }
+                        *m.selected.borrow_mut() = Some(r);
                         m.reload();
                         dialog.force_close();
                         m.toast("Saved");
