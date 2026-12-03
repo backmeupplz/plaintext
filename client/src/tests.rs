@@ -82,11 +82,11 @@ fn family_agent_and_sharing() {
     assert_eq!(alice2.one("bank of nowhere", None).unwrap().2.password, "SuperSecret-9431");
 
     // A family vault shared with bob as a writer.
-    let fam = alice.create_vault("Family").unwrap();
+    let fam = alice.create_vault("Family vault").unwrap();
     alice.put_item(&fam, plaintext_core::new_item_id(), item("Netflix", "n3tfl1x-pass")).unwrap();
     alice.share_vault(&fam, "bob", Role::Writer, None).unwrap();
     bob.sync().unwrap();
-    assert_eq!(bob.vaults[&fam].meta.name, "Family");
+    assert_eq!(bob.vaults[&fam].meta.name, "Family vault");
     let (_, nid, mut netflix) = bob.one("netflix", None).unwrap();
     netflix.notes = "shared login, don't change".into();
     bob.put_item(&fam, nid, netflix).unwrap();
@@ -139,7 +139,7 @@ fn family_agent_and_sharing() {
     alice.delete_message(&m.id).unwrap();
 
     // Alice shares one item with bob's inbox, and makes a link for anyone.
-    alice.send("bob", &Content::Item(Box::new(item("Wifi", "hunter2hunter2"))), Some(now() + 60)).unwrap();
+    alice.send("bob", &Content::Item(Box::new(item("Home Wifi", "hunter2hunter2"))), Some(now() + 60)).unwrap();
     let got = bob.inbox().unwrap();
     assert!(matches!(&got[0].1, Ok((_, Content::Item(i))) if i.password == "hunter2hunter2"));
     let link = alice.create_link(LINK_PAGE, &url, &item("Door code", "4711-door"), now() + 600, Some(1)).unwrap();
@@ -167,13 +167,15 @@ fn family_agent_and_sharing() {
     assert_eq!(status(agent.sync()), 401);
     let _ = bsk;
 
-    // The database holds nothing readable.
+    // The database holds nothing readable. It also holds ~150k distinct characters of
+    // base64, where a short alphanumeric needle turns up by chance ("Wifi" did, ~1% of runs):
+    // each needle has a space or punctuation, or at least 7 alphanumerics.
     let mut raw = std::fs::read(&path).unwrap();
     raw.extend(std::fs::read(path.with_extension("db-wal")).unwrap_or_default());
     assert!(raw.windows(5).any(|w| w == b"alice"), "positive control: usernames are stored");
     for needle in [
-        "SuperSecret", "Bank of Nowhere", "Netflix", "n3tfl1x", "shared login", "Family", "Deploy token", "ghp_deploy",
-        "after-revoke", "prod DB password", "hunter2", "Wifi", "4711-door", "passport", "alice pw",
+        "SuperSecret", "Bank of Nowhere", "Netflix", "n3tfl1x", "shared login", "Family vault", "Deploy token", "ghp_deploy",
+        "after-revoke", "prod DB password", "hunter2", "Home Wifi", "Door code", "4711-door", "New after bob", "passport", "alice pw",
     ] {
         assert!(!raw.windows(needle.len()).any(|w| w == needle.as_bytes()), "found {needle:?} in the database");
     }
