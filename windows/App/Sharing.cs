@@ -508,7 +508,7 @@ sealed class QrInput
             model.External = true;
             Windows.Storage.StorageFile? file;
             try { file = await picker.PickSingleFileAsync(); }
-            finally { model.External = false; }
+            finally { Files.Returned(model); }
             return file == null ? "" : await Scan.FromFile(file);
         }, "There's no QR code in that image.", "Plaintext can't read that image. Choose a PNG or JPEG of the code."), icon: Symbol.Pictures);
         Button go = null!;

@@ -212,6 +212,7 @@ string? opened = null;
 m.OpenFile(doc, file, p => opened = p);
 await Until(() => opened != null, "opening it");
 Check(opened!.StartsWith(m.OpenDir) && File.ReadAllText(opened) == "signed in March", "decrypts it into Plaintext's folder for opened files");
+Check(File.GetAttributes(opened).HasFlag(FileAttributes.ReadOnly), "read-only, so no edit is saved where the next wipe deletes it");
 var savedTo = Path.Combine(dir, "saved.txt");
 m.SaveFile(doc, file, savedTo);
 await Until(() => File.Exists(savedTo) && !m.Running.Contains("save/" + file.Id), "saving it");
@@ -222,6 +223,12 @@ m.Attach(doc, huge);
 await Until(() => !m.Running.Contains("attach/" + doc.Key), "a file over 64 MB");
 Check(m.Banner?.Contains("64 MB") == true && m.Item(doc)!.Files.Length == 1, "is refused before it's read");
 m.DismissBanner();
+using (var fs = File.Create(huge)) fs.SetLength(Model.MaxFile);
+m.Attach(doc, huge);
+for (var i = 0; i < 1200 && m.Running.Contains("attach/" + doc.Key); i++) await Task.Delay(100); // sealing 64 MB in a debug build takes a while
+Check(m.Banner == null && m.Item(doc)!.Files.Length == 2, "fits the server's limit once sealed");
+m.RemoveFile(doc, m.Item(doc)!.Files.First(f => f.Name == "huge.bin"));
+await Until(() => m.Item(doc)?.Files.Length == 1, "removing it");
 m.Store.AutoLockMinutes = 0;
 m.Backgrounded(); // switching to the app that opens it locks Plaintext, but leaves the file for that app
 Check(m.Locked && File.Exists(opened), "locking on switching apps keeps an opened attachment");
@@ -248,7 +255,7 @@ m.Export(acct, null, () => Task.FromResult<string?>(export));
 await Until(() => !m.Running.Contains("export"), "exporting");
 Check(File.ReadAllText(export).Contains("GitHub") && m.Toast?.Message == "Exported", "the export has the items");
 var dropped = Path.Combine(dir, "dropped.json");
-m.Export(acct, null, () => { m.Lock(); return Task.FromResult<string?>(dropped); });
+m.Export(acct, null, () => { File.WriteAllBytes(dropped, []); m.Lock(); return Task.FromResult<string?>(dropped); }); // the Save dialog may make the file
 await Until(() => !m.Running.Contains("export"), "an export locked while its Save dialog is open");
 Check(!File.Exists(dropped), "writes nothing");
 await m.Unlock(m.Known[0], password);
@@ -280,7 +287,8 @@ var check = await m.LeaveCheck(acct, work.Id);
 Check(check?.Name == "Office" && Text.LeaveWarning(work.Id, check).Contains("deleted with everything in it"), "leaving asks first, saying what goes");
 m.Leave(acct, work.Id, check!.Name);
 await Until(() => m.Vault(acct, work.Id) == null, "leaving the vault");
-Check(m.Filter is Filter.All && m.Toast?.Message == "Left Office" && m.Item(doc) == null, "the list goes back to all items, without its items");
+// The toast comes after the reload that drops the vault, so wait for it rather than check it once.
+await Until(() => m.Filter is Filter.All && m.Toast?.Message == "Left Office" && m.Item(doc) == null, "the list goes back to all items, without its items");
 
 // ----- Passkeys (the Windows provider's CTAP2 messages) -----
 // Requests as Windows 11 25H2 sent them to the plugin on a test PC.

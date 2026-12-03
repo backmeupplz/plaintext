@@ -185,7 +185,8 @@ sealed class HomeScreen : IScreen
         }
         updatingList = false;
         var newVaultRow = NavButton("\uE710", "New vault", () => Dialogs.Run(model, () => Dialogs.NewVault(model, view.XamlRoot)));
-        var watchRow = NavButton("\uEA18", "Watchtower", ShowWatchtower, model.Watch.Length > 0 ? model.Watch.Length.ToString() : null);
+        // Findings in the warning color (the Inbox's count is news, in the accent), named for what they count.
+        var watchRow = NavButton("\uEA18", "Watchtower", ShowWatchtower, model.Watch.Length > 0 ? model.Watch.Length.ToString() : null, P.Warn, Text.Count(model.Watch.Length, "item to check", "items to check"));
         var inboxCount = model.InboxCount;
         var inboxRow = NavButton("\uE715", "Inbox", () => Show(Pane.Inbox), inboxCount > 0 ? inboxCount.ToString() : null);
         var sharingRow = NavButton("\uE716", "Vaults and sharing", () => Show(Pane.Sharing));
@@ -205,18 +206,18 @@ sealed class HomeScreen : IScreen
         return g;
     }
 
-    static Button NavButton(string glyph, string name, Action onClick, string? count = null)
+    static Button NavButton(string glyph, string name, Action onClick, string? count = null, Microsoft.UI.Xaml.Media.Brush? countColor = null, string? countName = null)
     {
         var b = new Button
         {
-            Content = Spread(Row(12, Glyph(glyph, 16, P.Muted), T(name, 14)), count == null ? null : T(count, 12, P.Accent, semibold: true).Also(t => t.VerticalAlignment = VerticalAlignment.Center)),
+            Content = Spread(Row(12, Glyph(glyph, 16, P.Muted), T(name, 14)), count == null ? null : T(count, 12, countColor ?? P.Accent, semibold: true).Also(t => t.VerticalAlignment = VerticalAlignment.Center)),
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent),
             BorderThickness = new Thickness(0),
             Padding = new Thickness(12, 10, 12, 10),
         };
-        AutomationProperties.SetName(b, count == null ? name : $"{name}, {count}");
+        AutomationProperties.SetName(b, count == null ? name : $"{name}, {countName ?? count}");
         b.Click += (_, _) => onClick();
         return b;
     }
@@ -362,8 +363,8 @@ sealed class HomeScreen : IScreen
                 Add(s.Archived ? "Unarchive" : "Archive", () => model.SetFlags(r, s.Favorite, !s.Archived), enabled: !flagging);
                 Add("Edit", () => Edit(r), "Ctrl+E");
                 Add("Move to vault…", () => Dialogs.Run(model, () => Move(r)));
-                // Deleting the item being edited drops the edit: the person chose Delete.
-                Add("Delete", () => model.Delete(r, s.Title, () => Gone(r, null)), danger: true);
+                void Delete() => model.Delete(r, s.Title, () => Gone(r, null));
+                Add("Delete", () => { if (!AskFirst(r, Delete)) Delete(); }, danger: true);
             }
         }
         return m;
@@ -387,6 +388,9 @@ sealed class HomeScreen : IScreen
         _ = e.AskDiscard(() => { editor = null; then(); });
         return true;
     }
+
+    /// <summary>Moving or deleting the item being edited asks first too; on Discard the item shows, and <paramref name="then"/> runs.</summary>
+    bool AskFirst(ItemRef r, Action then) => editor?.Ref == r && AskFirst(() => { EditorClosed(null); then(); });
 
     public void Open(ItemRef r)
     {
@@ -434,16 +438,20 @@ sealed class HomeScreen : IScreen
         Layout(view.ActualWidth);
     }
 
-    /// <summary>Move to vault; the item stays open where it went (an edit of it is dropped: the person chose Move).</summary>
-    public async Task Move(ItemRef r) => await Dialogs.Move(model, view.XamlRoot, r, moved => Gone(r, moved));
+    /// <summary>Move to vault; the item stays open where it went.</summary>
+    public async Task Move(ItemRef r)
+    {
+        if (AskFirst(r, () => Dialogs.Run(model, () => Move(r)))) return;
+        await Dialogs.Move(model, view.XamlRoot, r, moved => Gone(r, moved));
+    }
 
     /// <summary>
     /// <paramref name="r"/> was deleted, or moved to <paramref name="moved"/>: what was open of it follows (or closes).
     /// A new item being written meanwhile stays, and so does its draft.
     /// </summary>
-    void Gone(ItemRef r, ItemRef? moved)
+    public void Gone(ItemRef r, ItemRef? moved)
     {
-        // Settings or Watchtower over it: they stay.
+        // Another page opened meanwhile (Settings, Watchtower, Inbox, Vaults and sharing, Agents): it stays.
         if (selected != r || pane is not (Pane.Item or Pane.Edit)) return;
         if (pane == Pane.Edit && editor?.Ref != r) { selected = moved; return; }
         editor = null;
@@ -515,7 +523,7 @@ sealed class HomeScreen : IScreen
         list.SelectedItem = null;
         pane = Pane.Watchtower;
         // Turned on earlier (a lock forgets what it found): check again.
-        if (model.Store.BreachCheck && model.Breached.Count == 0) model.CheckBreaches();
+        if (model.Store.BreachCheck && !model.BreachChecked) model.CheckBreaches();
         ShowPane();
         Layout(view.ActualWidth);
     }

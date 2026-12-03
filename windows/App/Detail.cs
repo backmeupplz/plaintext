@@ -61,7 +61,7 @@ sealed class ItemDetail
                 var move = new MenuFlyoutItem { Text = "Move to vault…", Icon = new SymbolIcon(Symbol.MoveToFolder) };
                 move.Click += (_, _) => Dialogs.Run(model, () => home.Move(r));
                 var delete = new MenuFlyoutItem { Text = "Delete", Foreground = P.Danger, Icon = new FontIcon { Glyph = "\uE74D" } };
-                delete.Click += (_, _) => model.Delete(r, data.Title, home.Close);
+                delete.Click += (_, _) => model.Delete(r, data.Title, () => home.Gone(r, null));
                 more.Items.Add(archive);
                 more.Items.Add(move);
                 more.Items.Add(delete);

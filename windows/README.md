@@ -28,8 +28,8 @@ password once to turn unlocking with Windows Hello back on. Uninstalling the MSI
 
 Your data stays in `%LOCALAPPDATA%\Plaintext`: `plaintext.json` (accounts, settings, and sessions sealed with your
 Windows Hello key), `data\` (each account's encrypted copy of its vaults) and, while one is open in another app, `open\`
-(an attachment decrypted for it, deleted when Plaintext locks or starts, and a minute after switching apps with
-"lock immediately" set). Secret Keys are sealed with DPAPI, which opens them only
+(an attachment decrypted for it, read-only, deleted when Plaintext locks or starts, and a minute after switching apps
+with "lock immediately" set). Plaintext opens only documents, pictures and media that way; save other files instead. Secret Keys are sealed with DPAPI, which opens them only
 for your Windows user on this PC. Deleting the folder signs this PC out of every account.
 
 ## Quick Access and Auto-Type

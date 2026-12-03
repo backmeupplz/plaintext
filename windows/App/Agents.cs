@@ -18,35 +18,54 @@ sealed class AgentsPage
     /// <summary>Agents this account has verified (one it makes is pinned then, on any of its devices). Only these are given vaults: the server alone could list a stranger as yours.</summary>
     readonly Dictionary<string, HashSet<string>> verified = [];
     readonly Dictionary<string, string> errors = [];
+    /// <summary>Each account's latest read: an older one finishing after it doesn't overwrite what it read.</summary>
+    readonly Dictionary<string, int> reads = [];
     string shown = "";
+    /// <summary>The vaults when the agents were read: leaving one (from the sidebar, say) takes it from them too, so they're read again.</summary>
+    string vaults;
 
     public AgentsPage(Model model)
     {
         this.model = model;
+        vaults = Vaults();
         foreach (var a in model.Accounts) _ = Load(a.Id);
         Refresh();
     }
+
+    string Vaults() => string.Join(",", model.Vaults.Select(v => v.AccountId + "/" + v.Id));
 
     public UIElement View => host;
 
     async Task Load(string account)
     {
+        var read = reads[account] = reads.GetValueOrDefault(account) + 1;
         try
         {
-            (agents[account], verified[account]) = await model.Call(c =>
+            var got = await model.Call(c =>
             {
                 var l = c.Agents(account);
                 return (l, l.Where(x => c.IsVerified(account, x.Name)).Select(x => x.Name).ToHashSet());
             });
+            if (reads[account] != read) return;
+            (agents[account], verified[account]) = got;
             errors.Remove(account);
         }
-        catch (Exception e) { errors[account] = Text.Error(e); }
+        catch (Exception e)
+        {
+            if (reads[account] != read) return;
+            errors[account] = Text.Error(e);
+        }
         Refresh();
     }
 
     /// <summary>Drawn again only when what it shows changed, so a sync doesn't close an open menu.</summary>
     public void Refresh()
     {
+        if (Vaults() is var vs && vs != vaults)
+        {
+            vaults = vs;
+            foreach (var a in model.Accounts) _ = Load(a.Id);
+        }
         var now = string.Join("|", model.Accounts.Select(a => a.Id + ":" + (agents.TryGetValue(a.Id, out var l)
                 ? string.Join(",", l.Select(x => $"{x.Name}{x.Disabled}{verified.GetValueOrDefault(a.Id)?.Contains(x.Name)}{x.LastActive}{string.Join(";", x.Access.Select(y => $"{y.VaultId}{y.Role}{y.Expires}"))}")) : "-") + errors.GetValueOrDefault(a.Id)))
             + string.Join(",", model.Vaults.Select(v => v.Id + v.Name + v.Role)) + string.Join(",", model.Running.Where(r => r.StartsWith("agent/")));

@@ -17,7 +17,7 @@ static class Files
         WinRT.Interop.InitializeWithWindow.Initialize(p, MainWindow.Instance.Hwnd);
         model.External = true;
         try { return (await p.PickSingleFileAsync())?.Path; }
-        finally { model.External = false; }
+        finally { Returned(model); }
     }
 
     /// <summary>Where to save <paramref name="name"/>; its extension (or "All files") is the only choice offered.</summary>
@@ -30,19 +30,35 @@ static class Files
         WinRT.Interop.InitializeWithWindow.Initialize(p, MainWindow.Instance.Hwnd);
         model.External = true;
         try { return (await p.PickSaveFileAsync())?.Path; }
-        finally { model.External = false; }
+        finally { Returned(model); }
     }
 
-    [System.Runtime.InteropServices.DllImport("shlwapi.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
-    static extern bool AssocIsDangerous(string type);
+    /// <summary>
+    /// A file or Print dialog that was up (<see cref="Model.External"/>) is closed: if Plaintext isn't in front once
+    /// it has had the chance to come back, the person left meanwhile, and "lock immediately" locks now.
+    /// </summary>
+    public static async void Returned(Model model)
+    {
+        model.External = false;
+        await Task.Delay(500);
+        if (!model.External && !Native.OursInFront()) model.Backgrounded();
+    }
 
     /// <summary>
-    /// Whether Plaintext opens an attachment named <paramref name="name"/> itself: never a program, script or shortcut
-    /// (whatever Windows counts as dangerous to open), since someone who shares the vault could have put it there.
+    /// What Plaintext opens itself: documents, pictures and media, never a program, script or shortcut, since someone
+    /// who shares the vault could have put it there. An allow-list, as a script type an interpreter registers may not
+    /// be on Windows' list of dangerous ones. A file without an extension only gets Windows' "open with" question.
     /// </summary>
-    public static bool Openable(string name) => Path.GetExtension(Text.FileName(name)) is var ext && (ext.Length == 0 || !AssocIsDangerous(ext));
+    static readonly HashSet<string> Documents = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".pdf", ".txt", ".md", ".log", ".csv", ".json", ".rtf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".odt", ".ods", ".odp", ".epub",
+        ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp", ".heic", ".heif", ".tif", ".tiff",
+        ".mp3", ".m4a", ".wav", ".flac", ".ogg", ".mp4", ".m4v", ".mov", ".mkv", ".webm", ".avi",
+    };
 
-    public const string NotOpened = "Plaintext doesn't open files that could run as a program. Save it instead, and open it from there only if you trust it.";
+    public static bool Openable(string name) => Path.GetExtension(Text.FileName(name)) is var ext && (ext.Length == 0 || Documents.Contains(ext));
+
+    public const string NotOpened = "Plaintext opens only documents, pictures and media itself. Save this file instead, and open it from there only if you trust it.";
 
     /// <summary>Open a decrypted attachment in its app.</summary>
     public static async void Launch(Model model, string path)

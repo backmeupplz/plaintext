@@ -60,8 +60,7 @@ internal sealed partial class Model
     {
         Store = new Store(dir, protector);
         OpenDir = Path.Combine(Path.GetFullPath(dir), "open");
-        WipeOpened(); // left over if Plaintext was killed while unlocked
-        _ = WipeLater(++wipeAt); // and again for one the app it was opened in still holds
+        WipeOpened(); // left over if Plaintext was killed while unlocked (one an app still holds is tried again)
         Core = new PlaintextApp(Directory.CreateDirectory(Path.Combine(dir, "data")).FullName, device);
         this.hello = hello;
         this.clipboard = clipboard;
@@ -87,6 +86,8 @@ internal sealed partial class Model
     public WatchItem[] Watch { get; private set; } = [];
     /// <summary>Passwords found in breaches, by <see cref="ItemRef.Key"/>, once Watchtower's check ran.</summary>
     public IReadOnlyDictionary<string, ulong> Breached { get; private set; } = new Dictionary<string, ulong>();
+    /// <summary><see cref="Breached"/> is a finished check's (none found is a result too), so Watchtower needn't check again.</summary>
+    public bool BreachChecked { get; private set; }
     public bool BreachChecking { get; private set; }
     /// <summary>Why the last breach check didn't finish: its count would be wrong, so Watchtower says this instead.</summary>
     public string? BreachError { get; private set; }
@@ -646,12 +647,14 @@ internal sealed partial class Model
         idle?.Cancel();
         Accounts = []; Items = []; Vaults = []; Watch = [];
         Breached = new Dictionary<string, ulong>();
+        BreachChecked = false;
+        breachSeen.Clear();
         BreachError = null;
         breachRun++; // a check still running stops, and the next unlock may start its own
         BreachChecking = false;
-        // Opened attachments go with any lock but switching apps, which is how one gets opened (as a copied secret stays).
-        if (!keepClipboard) WipeOpened();
-        _ = WipeLater(++wipeAt); // what was kept, or what an app held so the wipe failed
+        // Opened attachments go with any lock but switching apps, which is how one gets opened (as a copied secret stays),
+        // and then a little later.
+        if (keepClipboard) _ = WipeLater(++wipeAt); else WipeOpened();
         inbox.Clear();
         Filter = new Filter.All();
         Query = "";
@@ -892,9 +895,20 @@ internal sealed partial class Model
     /// <summary>Save an edited item, or add a new one under <paramref name="newId"/> (made up front, so saving again after a refused push edits it rather than adding another).</summary>
     public async Task Save(string account, string vault, string? id, string newId, ItemData data)
     {
+        var before = id == null ? "" : Item(new ItemRef(account, vault, id))?.Password ?? "";
         if (id != null) await Call(c => c.PutItem(account, vault, id, data));
         else await Call(c => c.AddItem(account, vault, newId, data));
         Reload();
+        // Watchtower's breach count for that password is out of date: check again (the other passwords' counts are kept).
+        if (data.Password != before && Store.BreachCheck)
+        {
+            // Gone at once, so a check that fails (or failed already) doesn't leave the old count on it.
+            Breached = Breached.Where(b => b.Key != new ItemRef(account, vault, id ?? newId).Key).ToDictionary();
+            if (!BreachChecked && !BreachChecking && BreachError == null) return; // not checked yet: Watchtower will
+            breachRun++;
+            BreachChecking = false;
+            CheckBreaches();
+        }
     }
 
     public void SetFlags(ItemRef r, bool favorite, bool archived) => Act("flags/" + r.Key, async () =>
@@ -1007,9 +1021,13 @@ internal sealed partial class Model
         return null;
     }
 
-    /// <summary>Vaults an item in <paramref name="r"/> can move to: writable ones, of any account, but its own.</summary>
+    /// <summary>
+    /// Vaults an item in <paramref name="r"/> can move to: writable ones, of any account, but its own. A vault shared
+    /// with two of your accounts shows once, through the item's account if it can.
+    /// </summary>
     public IEnumerable<VaultInfo> MoveTargets(ItemRef r) =>
-        Vaults.Where(v => v.Role is Role role && role != Role.Reader && !(v.AccountId == r.Account && v.Id == r.Vault));
+        Vaults.Where(v => v.Role is Role role && role != Role.Reader && v.Id != r.Vault)
+            .GroupBy(v => v.Id).Select(g => g.FirstOrDefault(v => v.AccountId == r.Account) ?? g.First());
 
     /// <summary>Move an item to another vault (another account's too); <paramref name="moved"/> gets where it is now.</summary>
     public void Move(ItemRef r, VaultInfo to, Action<ItemRef>? moved = null) => Act("move/" + r.Key, async () =>
@@ -1031,8 +1049,8 @@ internal sealed partial class Model
 
     // ----- Attachments -----
 
-    /// <summary>The server takes attachments up to 64 MB.</summary>
-    public const long MaxFile = 64 * 1024 * 1024;
+    /// <summary>The largest attachment the server takes: its 64 MB limit is on the sealed file, a version byte, nonce and tag more (core's MAX_FILE and SEAL_OVERHEAD).</summary>
+    public const long MaxFile = (64 << 20) - (1 + 24 + 16);
 
     /// <summary>Where opened attachments are decrypted for another app: one folder per account, wiped on lock and sign-out.</summary>
     public readonly string OpenDir;
@@ -1046,33 +1064,76 @@ internal sealed partial class Model
     long wipeAt;
 
     /// <summary>
-    /// After a lock, wipe opened attachments once <see cref="KeepOpened"/> is up, then again as often for any an app
-    /// still holds open, until they're gone, Plaintext unlocks, or a newer lock takes over. It runs even if nobody
-    /// comes back to Plaintext.
+    /// After a lock that kept opened attachments, wipe them once <see cref="KeepOpened"/> is up, unless Plaintext
+    /// unlocked or a newer lock took over. It runs even if nobody comes back to Plaintext.
     /// </summary>
     async Task WipeLater(long at)
     {
-        while (true)
-        {
-            await Task.Delay(KeepOpened);
-            if (wipeAt != at || !Locked) return;
-            WipeOpened();
-            if (!Directory.Exists(OpenDir)) return;
-        }
+        await Task.Delay(KeepOpened);
+        if (wipeAt == at && Locked) WipeOpened();
     }
 
-    /// <summary>Delete opened attachments, one account's or all; one an app still holds open stays until the next wipe.</summary>
+    /// <summary>Opened attachments an app held open when they were wiped: tried again as often as <see cref="KeepOpened"/>, locked or not, until they're gone.</summary>
+    readonly HashSet<string> held = [];
+    bool wiping;
+
+    /// <summary>Delete opened attachments, one account's or all; one an app still holds open is tried again until it's gone.</summary>
     public void WipeOpened(string? account = null)
     {
         var dir = account == null ? OpenDir : Path.Combine(OpenDir, account);
         // Never throws: a lock runs this before it locks, and an unreadable folder mustn't stop that.
         try
         {
-            if (!Directory.Exists(dir)) return;
-            foreach (var f in Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories)) try { File.Delete(f); } catch (Exception) { }
-            foreach (var d in Directory.EnumerateDirectories(dir, "*", SearchOption.AllDirectories).Reverse().Append(dir)) try { Directory.Delete(d); } catch (Exception) { }
+            if (Directory.Exists(dir))
+            {
+                foreach (var f in Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories)) if (!DeleteOpened(f)) held.Add(f);
+                foreach (var d in Directory.EnumerateDirectories(dir, "*", SearchOption.AllDirectories).Reverse().Append(dir)) try { Directory.Delete(d); } catch (Exception) { }
+            }
         }
         catch (Exception) { }
+        if (held.Count > 0 && !wiping) _ = RetryHeld();
+    }
+
+    /// <summary>Delete one opened attachment now, or as soon as whatever holds it (an antivirus scan, say) lets go.</summary>
+    void WipeOpenedFile(string path)
+    {
+        if (DeleteOpened(path)) return;
+        held.Add(path);
+        if (!wiping) _ = RetryHeld();
+    }
+
+    async Task RetryHeld()
+    {
+        wiping = true;
+        try
+        {
+            while (held.Count > 0)
+            {
+                await Task.Delay(KeepOpened);
+                foreach (var f in held.ToList())
+                {
+                    if (!DeleteOpened(f)) continue;
+                    held.Remove(f);
+                    // Its own folder; the account's stays for the next wipe, as an attachment may be opening there now.
+                    try { Directory.Delete(Path.GetDirectoryName(f)!); } catch (Exception) { }
+                }
+            }
+        }
+        finally { wiping = false; }
+    }
+
+    /// <summary>False while an app holds it open. Opened attachments are read-only, which Windows' delete refuses.</summary>
+    static bool DeleteOpened(string path)
+    {
+        try
+        {
+            File.SetAttributes(path, FileAttributes.Normal);
+            File.Delete(path);
+        }
+        catch (Exception) { }
+        if (!File.Exists(path)) return true;
+        try { File.SetAttributes(path, FileAttributes.ReadOnly); } catch (Exception) { } // still not for editing
+        return false;
     }
 
     public void Attach(ItemRef r, string path) => Act("attach/" + r.Key, async () =>
@@ -1115,10 +1176,12 @@ internal sealed partial class Model
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(path)!);
                 await WriteFile(path, bytes);
+                // Read-only, as Android grants only reading: an edit saved here would go with the next wipe, unannounced.
+                File.SetAttributes(path, FileAttributes.ReadOnly);
             }
             catch (Exception x) when (x is IOException or UnauthorizedAccessException) { throw new UserError("Couldn't open the attachment on this PC."); }
             // Locked or signed out while writing: the wipe may have run before the file was there.
-            if (epoch != e || Locked || KnownAccount(r.Account) == null) { try { File.Delete(path); } catch (Exception) { } return; }
+            if (epoch != e || Locked || KnownAccount(r.Account) == null) { WipeOpenedFile(path); return; }
             open(path);
         }
         finally { CryptographicOperations.ZeroMemory(bytes); }
@@ -1128,12 +1191,14 @@ internal sealed partial class Model
     public void SaveFile(ItemRef r, FileData f, string path) => Act("save/" + f.Id, async () =>
     {
         var e = epoch;
-        var bytes = await Call(c => c.DownloadFile(r.Account, r.Vault, r.Item, f.Id));
+        byte[] bytes;
+        try { bytes = await Call(c => c.DownloadFile(r.Account, r.Vault, r.Item, f.Id)); }
+        catch (Exception) { Unpicked(path); throw; }
         try
         {
-            if (epoch != e || Locked) return;
+            if (epoch != e || Locked) { Unpicked(path); return; }
             try { await WriteFile(path, bytes); }
-            catch (Exception x) when (x is IOException or UnauthorizedAccessException) { throw new UserError("Couldn't save the file there. Try another place."); }
+            catch (Exception x) when (x is IOException or UnauthorizedAccessException) { Unpicked(path); throw new UserError("Couldn't save the file there. Try another place."); }
             Flash($"Saved {f.Name}");
         }
         finally { CryptographicOperations.ZeroMemory(bytes); }
@@ -1147,6 +1212,13 @@ internal sealed partial class Model
     {
         await File.WriteAllBytesAsync(path, bytes);
         if (OperatingSystem.IsWindows()) try { await File.WriteAllTextAsync(path + ":Zone.Identifier", "[ZoneTransfer]\r\nZoneId=3\r\n"); } catch (Exception) { }
+    }
+
+    /// <summary>A save dropped after its Save dialog: Windows may have made the file already, empty, so it goes.</summary>
+    static void Unpicked(string path)
+    {
+        try { if (new FileInfo(path) is { Exists: true, Length: 0 }) File.Delete(path); }
+        catch (Exception) { }
     }
 
     // ----- Import and export -----
@@ -1204,9 +1276,10 @@ internal sealed partial class Model
         try
         {
             var path = await pick();
-            if (path == null || epoch != e || Locked) return;
+            if (path == null) return;
+            if (epoch != e || Locked) { Unpicked(path); return; }
             try { await File.WriteAllBytesAsync(path, bytes); }
-            catch (Exception x) when (x is IOException or UnauthorizedAccessException) { throw new UserError("Couldn't save the file there. Try another place."); }
+            catch (Exception x) when (x is IOException or UnauthorizedAccessException) { Unpicked(path); throw new UserError("Couldn't save the file there. Try another place."); }
             Flash("Exported");
         }
         finally { CryptographicOperations.ZeroMemory(bytes); }
@@ -1215,6 +1288,8 @@ internal sealed partial class Model
     // ----- Watchtower -----
 
     int breachRun;
+    /// <summary>Counts already looked up since the last lock, by the password's SHA-256, so checking again after an edit asks only about the new password.</summary>
+    readonly System.Collections.Concurrent.ConcurrentDictionary<string, ulong> breachSeen = new();
 
     public void SetBreachCheck(bool on)
     {
@@ -1222,6 +1297,8 @@ internal sealed partial class Model
         breachRun++;
         BreachChecking = false;
         Breached = new Dictionary<string, ulong>();
+        BreachChecked = false;
+        breachSeen.Clear();
         BreachError = null;
         Version++;
         Notify();
@@ -1234,6 +1311,7 @@ internal sealed partial class Model
         if (BreachChecking || Locked) return;
         var run = ++breachRun;
         BreachChecking = true;
+        BreachChecked = false; // until this one finishes: a failed one is tried again on the next visit
         BreachError = null;
         Version++; // Watchtower redraws with its spinner
         Notify();
@@ -1241,22 +1319,24 @@ internal sealed partial class Model
         try
         {
             var found = new Dictionary<string, ulong>();
-            var seen = new Dictionary<string, ulong>();
             foreach (var s in Core.Items(null, null, "", false).Where(s => s.HasPassword))
             {
                 if (run != breachRun) return; // locked, or turned off and on again
                 var r = new ItemRef(s.AccountId, s.VaultId, s.Id);
                 if (Item(r)?.Password is not { Length: > 0 } pw) continue;
-                if (!seen.TryGetValue(pw, out var n))
+                var hash = Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(pw)));
+                if (!breachSeen.TryGetValue(hash, out var n))
                 {
                     // Stops at the first failed lookup: offline, each of the rest would wait out its own timeout.
-                    try { n = seen[pw] = await Task.Run(() => Ffi.BreachCount(pw)); }
+                    try { n = await Task.Run(() => Ffi.BreachCount(pw)); }
                     catch (PlaintextException.Network) { throw new UserError("Couldn't reach Have I Been Pwned, so the breach check didn't finish. Check your connection and try again."); }
+                    if (run != breachRun) return; // and a lock meanwhile cleared what was seen: nothing outlasts it
+                    breachSeen[hash] = n;
                 }
                 if (n > 0) found[r.Key] = n;
             }
             // Locked meanwhile, or turned off: the count would be short or unwanted.
-            if (run == breachRun && epoch == e && Store.BreachCheck) Breached = found;
+            if (run == breachRun && epoch == e && Store.BreachCheck) (Breached, BreachChecked) = (found, true);
         }
         catch (Exception x) { if (run == breachRun && epoch == e) BreachError = Text.Error(x); }
         finally
