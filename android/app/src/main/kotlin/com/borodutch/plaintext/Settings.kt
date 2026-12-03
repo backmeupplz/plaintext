@@ -267,7 +267,7 @@ fun AccountScreen(account: String) {
                 Group {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         LabeledValue("Plan", planText(plan), mono = false)
-                        if (plan.lapsed) Text("This account is read-only until its plan is renewed. You can still read and export items and delete them for good, and new changes wait on this device until then.", color = P.muted, style = MaterialTheme.typography.bodySmall)
+                        if (plan.lapsed) Text("This account is read-only until its plan is renewed. You can still read and export items and delete them for good, and new changes wait on this device until then. If it stays read-only for 12 months with no sign-in, it may be deleted, along with the vaults nobody else uses.", color = P.muted, style = MaterialTheme.typography.bodySmall)
                     }
                     val url = plan.checkout?.takeIf { it.startsWith("https://") }
                     if (url != null && canPay) NavRow("Subscribe", "Pay at ${Uri.parse(url).host}") {

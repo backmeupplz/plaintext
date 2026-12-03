@@ -581,7 +581,7 @@ impl<T: AsyncTransport> Session<T> {
         self.problems.clear();
         self.unsendable.clear();
         if self.lapsed {
-            self.problems.push(format!("the plan for account {} has ended, so it's read-only until the plan is renewed: reading, exporting and deleting items for good still work, and changes made meanwhile wait on this device", self.username()).into());
+            self.problems.push(format!("the plan for account {} has ended, so it's read-only until the plan is renewed: reading, exporting and deleting items for good still work, and changes made meanwhile wait on this device; an account read-only for 12 months with no sign-in may be deleted, along with the vaults nobody else uses", self.username()).into());
         }
         // A vault whose account is out of storage (507) keeps its unpushed changes and
         // reports the error at the end, without holding up the other vaults. So does

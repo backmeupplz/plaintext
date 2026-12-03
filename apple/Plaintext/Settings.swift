@@ -197,7 +197,7 @@ struct AccountSettings: View {
                     }
                 } footer: {
                     if plan.lapsed {
-                        Text("This account is read-only until its plan is renewed. You can still read and export items and delete them for good, and new changes wait on this device until then.")
+                        Text("This account is read-only until its plan is renewed. You can still read and export items and delete them for good, and new changes wait on this device until then. If it stays read-only for 12 months with no sign-in, it may be deleted, along with the vaults nobody else uses.")
                     }
                 }
                 .task { linkOut = await Storefront.current?.countryCode == "USA" }

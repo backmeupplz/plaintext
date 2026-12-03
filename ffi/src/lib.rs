@@ -244,6 +244,7 @@ pub struct PlanInfo {
     pub until: Option<u64>,
     /// It has ended, so the account is read-only until it's renewed: reading,
     /// exporting and deleting items for good still work, and new changes wait on this device.
+    /// Read-only for 12 months with no sign-in, it may be deleted (DESIGN "Plans").
     pub lapsed: bool,
     /// Where to pay for a plan, naming this account (only during a trial or once
     /// the plan has lapsed). Offer it only where the app store allows linking out.

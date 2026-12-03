@@ -714,7 +714,10 @@ fn plans() {
     assert_eq!(items(), 2, "the waiting item went through");
 
     // Stripe: the invoice first, then the checkout that names the account.
+    let before = now();
     assert_eq!(set(Some(lapsed)), 200);
+    let ended = plan(&bob).unwrap().until;
+    assert!(ended.is_some_and(|u| (before..=now()).contains(&u)), "a plan set to end in the past ends now");
     let send = |ev: serde_json::Value, ts: u64, key: &str| send_stripe(&url, &ev, ts, key);
     // An invoice line names its price as `price.id` (Stripe's API before 2025-03-31) or `pricing.price_details.price`.
     let line = |price: &str, end: u64| match price {
@@ -748,13 +751,13 @@ fn plans() {
     assert_eq!(send(checkout("cus_nobody", &nobody, "subscription", None), now(), secret), 200);
     assert_eq!(billed("cus_nobody"), 0);
     assert_eq!(send(invoice, now(), secret), 200);
-    assert_eq!(plan(&bob).unwrap().until, Some(1), "not yet tied to an account");
+    assert_eq!(plan(&bob).unwrap().until, ended, "not yet tied to an account");
     let id: String = plaintext_server::open_db(path.to_str().unwrap())
         .unwrap()
         .query_row("SELECT lower(hex(id)) FROM accounts WHERE username = 'bob'", [], |r| r.get(0))
         .unwrap();
     assert_eq!(send(checkout("cus_1", &id, "payment", Some("sub_p")), now(), secret), 200);
-    assert_eq!(plan(&bob).unwrap().until, Some(1), "a one-off payment's checkout ties nobody");
+    assert_eq!(plan(&bob).unwrap().until, ended, "a one-off payment's checkout ties nobody");
     assert_eq!(send(checkout("cus_1", &id, "subscription", Some("sub_1")), now(), secret), 200);
     assert_eq!(plan(&bob).unwrap(), Plan { name: "personal".into(), quota: None, until: Some(end + 3 * 86400) });
     bob.put_item(&v, plaintext_core::new_item_id(), item("Paid", "p4id")).unwrap();

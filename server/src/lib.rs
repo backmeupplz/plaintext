@@ -213,6 +213,70 @@ fn cleanup(db: &Connection) -> rusqlite::Result<()> {
     Ok(())
 }
 
+/// 12 months or more.
+const PURGE_AFTER: u64 = 366 * 86400;
+
+/// Who `purge` deletes as of `?1` (the cutoff), all of them or just account `?2`.
+const PURGE_DUE: &str = "SELECT a.id, a.username FROM accounts a JOIN plans p ON p.account_id = a.id
+     WHERE a.kind = 'human' AND a.admin = 0 AND a.disabled = 0 AND p.until <= ?1 AND a.created <= ?1
+       AND NOT EXISTS (SELECT 1 FROM accounts s WHERE (s.id = a.id OR s.owner = a.username) AND s.last_login > ?1 * 1000)
+       AND NOT EXISTS (SELECT 1 FROM billing b WHERE b.account_id = a.id AND b.until > ?1)
+       AND (?2 IS NULL OR a.id = ?2)";
+
+/// Deletes the accounts whose plan lapsed `PURGE_AFTER` ago, with no sign-in since
+/// by them or their agents, once `purge_since` is that long ago too (DESIGN
+/// "Plans"). Never the admin's or a disabled one, nor one Stripe has paid for
+/// since. An account whose deletion would be refused, or would take a vault from
+/// others (`erase_account`), stays. Locks `db` per account, so requests aren't held
+/// up for the whole run. Logs only counts, when something was deleted or the number
+/// kept changed. Returns the Stripe customers to cancel.
+// ponytail: accounts kept that way are tried again every run, and the agent check
+// scans `accounts` per candidate; remember them, or index `owner`, if there are ever many.
+fn purge(db: &Mutex<Connection>, cfg: &Config) -> Vec<(String, Option<String>)> {
+    let Some(cutoff) = cfg.purge_since.and_then(|since| now().checked_sub(PURGE_AFTER).filter(|&c| c >= since)) else {
+        return vec![];
+    };
+    let due = |c: &Connection, id: Option<&[u8]>| -> rusqlite::Result<Vec<(Vec<u8>, String)>> {
+        c.prepare(PURGE_DUE)?.query_map(params![cutoff as i64, id], |r| Ok((r.get(0)?, r.get(1)?)))?.collect()
+    };
+    let all = match due(&lock(db), None) {
+        Ok(all) => all,
+        Err(e) => {
+            eprintln!("purge failed: {e}");
+            return vec![];
+        }
+    };
+    static KEPT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let (mut gone, mut kept, mut customers) = (0, 0, vec![]);
+    for (id, username) in &all {
+        let mut conn = lock(db);
+        // Dropping the transaction on a refusal rolls it back. It may have signed in,
+        // or been paid for, since the list was made.
+        let done = conn.transaction().map_err(db_err).and_then(|tx| {
+            if due(&tx, Some(id)).map_err(db_err)?.is_empty() {
+                return Ok(None);
+            }
+            let c = erase_account(&tx, cfg, id, username, &|_| false, true)?;
+            tx.commit().map_err(db_err)?;
+            Ok(Some(c))
+        });
+        match done {
+            Ok(None) => {}
+            Ok(Some(c)) => {
+                gone += 1;
+                customers.extend(c);
+            }
+            Err((StatusCode::CONFLICT, _)) => kept += 1,
+            Err((_, e)) => eprintln!("purge failed: {e}"),
+        }
+    }
+    let changed = KEPT.swap(kept, std::sync::atomic::Ordering::Relaxed) != kept;
+    if gone > 0 || changed {
+        eprintln!("purge: accounts read-only for 12 months with no sign-in: {gone} deleted, {kept} kept as others would lose a vault");
+    }
+    customers
+}
+
 /// Writes a consistent copy of the database at `db_path` to `<dir>/backup/<name>`,
 /// for volume backups that copy files one by one while the server writes. Uses
 /// its own connection (WAL lets it read while requests write) and replaces the
@@ -303,6 +367,11 @@ pub struct Config {
     /// Sell those sessions through Stripe's Managed Payments (`managed_payments[enabled]`):
     /// Stripe is the merchant of record and handles sales tax (`PLAINTEXT_STRIPE_MANAGED_PAYMENTS=1`).
     pub stripe_managed: bool,
+    /// When every app started warning that an account read-only for 12 months with
+    /// no sign-in may be deleted (seconds since 1970): `purge` deletes such accounts,
+    /// counting those 12 months from here at the earliest. `None`: it never runs
+    /// (`PLAINTEXT_PURGE_SINCE`, unset on self-hosted servers).
+    pub purge_since: Option<u64>,
 }
 
 /// Whether any comma-separated `PLAINTEXT_URL` entry is an `https://` address
@@ -319,12 +388,17 @@ pub async fn serve(listener: tokio::net::TcpListener, db: Connection, cfg: Confi
 fn app(db: Connection, cfg: Config) -> Router {
     let db: Db = Arc::new(Mutex::new(db));
     let weak = Arc::downgrade(&db);
+    let purge_cfg = cfg.clone();
     std::thread::spawn(move || {
         while let Some(db) = weak.upgrade() {
             if let Err(e) = cleanup(&lock(&db)) {
                 eprintln!("cleanup failed: {e}");
             }
+            let customers = purge(&db, &purge_cfg);
             drop(db);
+            if !customers.is_empty() {
+                cancel_subscriptions(&purge_cfg, customers, "its account was deleted after a year read-only with no sign-in");
+            }
             std::thread::sleep(std::time::Duration::from_secs(600));
         }
     });
@@ -1356,9 +1430,10 @@ fn in_set(col: &str) -> String {
 /// Takes `username` and their agents out of `vault`, which the remaining members'
 /// owners then rekey (`gone` in the vault response). The vault is deleted if
 /// nobody else uses it. With `keep_an_owner`, refused while `username` is its only
-/// owner and others use it. With `give_up`, they'd rather it were deleted than be
-/// held to it (`held_to`): their device can't open it.
-fn leave_vault(tx: &Transaction, cfg: &Config, vault: &[u8], username: &str, why: &str, keep_an_owner: bool, give_up: bool) -> R<()> {
+/// owner and others use it. With `held`, refused rather than deleted for the others
+/// when none of them has room for it (`hand_off`): `held_to`, unless they'd rather it
+/// were deleted (their device can't open it).
+fn leave_vault(tx: &Transaction, cfg: &Config, vault: &[u8], username: &str, why: &str, keep_an_owner: bool, held: bool) -> R<()> {
     // Members who keep the vault: current, not disabled, not leaving.
     let rest: Vec<(String, String)> = tx
         .prepare(&format!(
@@ -1387,8 +1462,6 @@ fn leave_vault(tx: &Transaction, cfg: &Config, vault: &[u8], username: &str, why
     if owns && !rest.iter().any(|(_, role)| role == "owner") {
         return Err((StatusCode::CONFLICT, "you're the only owner of a vault others use: make one of them an owner, remove them, or leave it, first"));
     }
-    // Before their rows go.
-    let held = !give_up && held_to(tx, vault, username)?;
     for table in ["members", "vault_keys", "staged"] {
         tx.execute(&format!("DELETE FROM {table} WHERE vault_id = ?2 AND {}", in_set("username")), params![username, vault]).map_err(db_err)?;
     }
@@ -1402,8 +1475,8 @@ fn leave_vault(tx: &Transaction, cfg: &Config, vault: &[u8], username: &str, why
 /// member, owners first, who has room for them: every vault `username` pays for,
 /// or just `vault` if neither its payer nor any agent of theirs is a member any
 /// more. So nobody stores more than the quota by handing vaults to a second account.
-/// One nobody has room for is deleted, unless `username` is `held_to` the `vault`
-/// they leave (`held`): then they can't walk away from it (409). Returns whether
+/// One nobody has room for is deleted, unless `held` (`username` is `held_to` the
+/// `vault` they leave, or `purge` deletes them): then they can't walk away from it (409). Returns whether
 /// `vault` was deleted.
 fn hand_off(tx: &Transaction, cfg: &Config, username: &str, vault: Option<&[u8]>, held: bool) -> R<bool> {
     let whose = match vault {
@@ -1521,48 +1594,58 @@ async fn delete_account(
         {
             return Err((StatusCode::CONFLICT, "you're this server's admin, and others still use it"));
         }
-        let vaults: Vec<Vec<u8>> = tx
-            .prepare(&format!("SELECT DISTINCT vault_id FROM members WHERE {}", in_set("username")))
-            .map_err(db_err)?
-            .query_map([&c.username], |r| r.get(0))
-            .map_err(db_err)?
-            .collect::<Result<_, _>>()
-            .map_err(db_err)?;
-        // The vaults they're held to go first, so ones they were only handed don't take
-        // the room those need and get the deletion refused.
         let give_up = |v: &[u8]| req.delete.iter().any(|d| d.0[..] == *v);
-        let mut vaults = vaults.into_iter().map(|v| Ok((give_up(&v) || !held_to(&tx, &v, &c.username)?, v))).collect::<R<Vec<_>>>()?;
-        vaults.sort();
-        for (_, v) in vaults {
-            leave_vault(&tx, &cfg, &v, &c.username, "account deleted", true, give_up(&v))?;
-        }
-        // Including keys from vaults they were removed from earlier.
-        tx.execute(&format!("DELETE FROM vault_keys WHERE {}", in_set("username")), [&c.username]).map_err(db_err)?;
-        hand_off(&tx, &cfg, &c.username, None, false)?;
-        // Messages they sent stay with the recipients, but no longer count against the username.
-        tx.execute(&format!("UPDATE messages SET sender = NULL WHERE {}", in_set("sender")), [&c.username]).map_err(db_err)?;
-        for (table, col) in [("messages", "to_user"), ("links", "creator"), ("invites", "created_by")] {
-            tx.execute(&format!("DELETE FROM {table} WHERE {}", in_set(col)), [&c.username]).map_err(db_err)?;
-        }
-        tx.execute(&format!("DELETE FROM sessions WHERE account_id IN (SELECT id FROM accounts WHERE {})", in_set("username")), [&c.username])
-            .map_err(db_err)?;
-        // Its plan goes, and its Stripe customer pays for nothing any more: its
-        // subscription is cancelled once this is committed.
-        tx.execute("DELETE FROM plans WHERE account_id = ?", [&c.id]).map_err(db_err)?;
-        let customers: Vec<(String, Option<String>)> = tx
-            .prepare("UPDATE billing SET account_id = NULL, until = 0 WHERE account_id = ? RETURNING customer, subscription")
-            .map_err(db_err)?
-            .query_map([&c.id], |r| Ok((r.get(0)?, r.get(1)?)))
-            .map_err(db_err)?
-            .collect::<Result<_, _>>()
-            .map_err(db_err)?;
-        tx.execute("DELETE FROM accounts WHERE owner = ?1 OR username = ?1", [&c.username]).map_err(db_err)?;
+        let customers = erase_account(&tx, &cfg, &c.id, &c.username, &give_up, false)?;
         tx.commit().map_err(db_err)?;
         customers
     };
     // On a blocking thread of its own, so it finishes (or logs) even if the app hangs up.
     let _ = tokio::task::spawn_blocking(move || cancel_subscriptions(&cfg, customers, "its account was deleted")).await;
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// Deletes account `id` (`username`) and its agents for `delete_account`, or for
+/// `purge`: then refused (409) rather than deleting a vault others use when none
+/// of them has room for it, so only the vaults nobody else uses go. `give_up`: the
+/// vaults they'd rather were deleted than be held to (`held_to`). Returns the
+/// Stripe customers to cancel once it's committed.
+fn erase_account(tx: &Transaction, cfg: &Config, id: &[u8], username: &str, give_up: &dyn Fn(&[u8]) -> bool, purge: bool) -> R<Vec<(String, Option<String>)>> {
+    let vaults: Vec<Vec<u8>> = tx
+        .prepare(&format!("SELECT DISTINCT vault_id FROM members WHERE {}", in_set("username")))
+        .map_err(db_err)?
+        .query_map([username], |r| r.get(0))
+        .map_err(db_err)?
+        .collect::<Result<_, _>>()
+        .map_err(db_err)?;
+    // The vaults they're held to go first, so ones they were only handed don't take
+    // the room those need and get the deletion refused.
+    let mut vaults = vaults.into_iter().map(|v| Ok((!purge && (give_up(&v) || !held_to(tx, &v, username)?), v))).collect::<R<Vec<_>>>()?;
+    vaults.sort();
+    for (free, v) in vaults {
+        leave_vault(tx, cfg, &v, username, "account deleted", true, !free)?;
+    }
+    // Including keys from vaults they were removed from earlier.
+    tx.execute(&format!("DELETE FROM vault_keys WHERE {}", in_set("username")), [username]).map_err(db_err)?;
+    hand_off(tx, cfg, username, None, purge)?;
+    // Messages they sent stay with the recipients, but no longer count against the username.
+    tx.execute(&format!("UPDATE messages SET sender = NULL WHERE {}", in_set("sender")), [username]).map_err(db_err)?;
+    for (table, col) in [("messages", "to_user"), ("links", "creator"), ("invites", "created_by")] {
+        tx.execute(&format!("DELETE FROM {table} WHERE {}", in_set(col)), [username]).map_err(db_err)?;
+    }
+    tx.execute(&format!("DELETE FROM sessions WHERE account_id IN (SELECT id FROM accounts WHERE {})", in_set("username")), [username])
+        .map_err(db_err)?;
+    // Its plan goes, and its Stripe customer pays for nothing any more: its
+    // subscription is cancelled once this is committed.
+    tx.execute("DELETE FROM plans WHERE account_id = ?", [id]).map_err(db_err)?;
+    let customers: Vec<(String, Option<String>)> = tx
+        .prepare("UPDATE billing SET account_id = NULL, until = 0 WHERE account_id = ? RETURNING customer, subscription")
+        .map_err(db_err)?
+        .query_map([id], |r| Ok((r.get(0)?, r.get(1)?)))
+        .map_err(db_err)?
+        .collect::<Result<_, _>>()
+        .map_err(db_err)?;
+    tx.execute("DELETE FROM accounts WHERE owner = ?1 OR username = ?1", [username]).map_err(db_err)?;
+    Ok(customers)
 }
 
 /// Cancels the Stripe subscriptions of customers that pay for nothing any more
@@ -1744,7 +1827,8 @@ async fn set_plan(State(db): State<Db>, h: HeaderMap, Path(name): Path<String>, 
         .ok_or((StatusCode::NOT_FOUND, "no such person"))?;
     match plan {
         Some(p) if [p.quota, p.until].into_iter().flatten().any(|n| n > i64::MAX as u64) => return Err((BAD, "bad plan")),
-        Some(p) => db.execute("INSERT OR REPLACE INTO plans(account_id, name, quota, until) VALUES(?,?,?,?)", params![id, p.name, p.quota, p.until]),
+        // A plan ended in the past ends now, so `purge` counts its year from here.
+        Some(p) => db.execute("INSERT OR REPLACE INTO plans(account_id, name, quota, until) VALUES(?,?,?,?)", params![id, p.name, p.quota, p.until.map(|u| u.max(now()))]),
         None => db.execute("DELETE FROM plans WHERE account_id = ?", [&id]),
     }
     .map_err(db_err)?;
@@ -2619,7 +2703,8 @@ async fn leave(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Confi
     if req.vault_id.0 != vault || req.ts.abs_diff(now_ms()) > LOGIN_SKEW_MS {
         return Err((BAD, "the request names another vault or time"));
     }
-    leave_vault(&tx, &cfg, &vault, &c.username, "left", false, req.delete)?;
+    let held = !req.delete && held_to(&tx, &vault, &c.username)?;
+    leave_vault(&tx, &cfg, &vault, &c.username, "left", false, held)?;
     tx.commit().map_err(db_err)?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -3067,6 +3152,70 @@ mod tests {
     fn only_the_lapsed_507_says_plan() {
         assert!(super::LAPSED.1.contains("plan"));
         assert!(!super::FULL.1.contains("plan") && !super::TAKES_ON.1.contains("plan"));
+    }
+
+    /// Who `purge` deletes: lapsed a year ago with no sign-in since, theirs or their
+    /// agents', once the apps have warned for a year; never the only owner of a vault
+    /// others use, nor an account Stripe has paid for since.
+    #[test]
+    fn purge() {
+        let db = super::open_db(":memory:").unwrap();
+        let (now, old) = (super::now(), super::now() - 400 * 86400);
+        let account = |id: u8, name: &str, owner: Option<&str>, login: u64, admin: bool| {
+            db.execute(
+                "INSERT INTO accounts(id, username, kind, owner, identity, auth_key, account_key, keyring, admin, last_login, created)
+                 VALUES (?1, ?2, ?3, ?4, '', x'', x'', x'', ?5, ?6, ?7)",
+                rusqlite::params![vec![id], name, if owner.is_some() { "agent" } else { "human" }, owner, admin, login * 1000, old],
+            )
+            .unwrap();
+        };
+        account(1, "root", None, old, true);
+        for (id, name, login) in [(1, "root", old), (2, "gone", old), (3, "fresh", now), (4, "botty", old), (6, "solo", old), (7, "renewed", old), (8, "full", old), (9, "off", old), (10, "paid", old)] {
+            if id > 1 {
+                account(id, name, None, login, false);
+            }
+            let until = if name == "renewed" { now + 1000 } else { old };
+            db.execute("INSERT INTO plans(account_id, name, until) VALUES (?, 'personal', ?)", rusqlite::params![vec![id], until]).unwrap();
+        }
+        account(5, "botty-bot", Some("botty"), now, false);
+        account(11, "gone-bot", Some("gone"), old, false);
+        db.execute_batch(&format!(
+            "INSERT INTO billing(customer, account_id, until, subscription) VALUES ('cus_gone', x'02', {old}, 'sub_gone'), ('cus_paid', x'0a', {}, NULL)",
+            now + 1000
+        ))
+        .unwrap();
+        db.execute_batch("UPDATE accounts SET disabled = 1 WHERE username = 'off'").unwrap();
+        // gone's own vault, fresh's vault gone reads, solo's vault fresh reads, and full's
+        // vault fresh co-owns but has no room for (with full's own vault, left first).
+        for (vault, creator, members) in [
+            (1u8, "gone", vec![("gone", "owner")]),
+            (2, "fresh", vec![("fresh", "owner"), ("gone", "reader")]),
+            (3, "solo", vec![("solo", "owner"), ("fresh", "reader")]),
+            (0, "full", vec![("full", "owner")]),
+            (4, "full", vec![("full", "owner"), ("fresh", "owner")]),
+        ] {
+            db.execute("INSERT INTO vaults(id, counter, epoch, roster_version, creator) VALUES (?, 0, 0, 0, ?)", rusqlite::params![vec![vault], creator]).unwrap();
+            for (m, role) in members {
+                db.execute("INSERT INTO members(vault_id, username, role) VALUES (?, ?, ?)", rusqlite::params![vec![vault], m, role]).unwrap();
+            }
+        }
+        db.execute_batch("INSERT INTO items(vault_id, id, blob, counter) VALUES (x'04', x'01', zeroblob(10), 0)").unwrap();
+        let names = |db: &rusqlite::Connection, sql: &str| -> Vec<String> {
+            db.prepare(sql).unwrap().query_map([], |r| r.get::<_, String>(0)).unwrap().map(Result::unwrap).collect()
+        };
+        let all = names(&db, "SELECT username FROM accounts ORDER BY id");
+        let db = std::sync::Mutex::new(db);
+        for since in [None, Some(now - 300 * 86400)] {
+            assert!(super::purge(&db, &super::Config { purge_since: since, quota: Some(0), ..Default::default() }).is_empty());
+            assert_eq!(names(&db.lock().unwrap(), "SELECT username FROM accounts ORDER BY id"), all, "off, or the apps haven't warned for a year");
+        }
+        let customers = super::purge(&db, &super::Config { purge_since: Some(old), quota: Some(0), ..Default::default() });
+        assert_eq!(customers, [("cus_gone".to_owned(), Some("sub_gone".to_owned()))]);
+        let db = db.into_inner().unwrap();
+        assert_eq!(names(&db, "SELECT username FROM accounts ORDER BY id"), ["root", "fresh", "botty", "botty-bot", "solo", "renewed", "full", "off", "paid"]);
+        assert_eq!(names(&db, "SELECT customer FROM billing WHERE account_id IS NOT NULL"), ["cus_paid"]);
+        assert_eq!(names(&db, "SELECT hex(id) FROM vaults ORDER BY id"), ["00", "02", "03", "04"], "only the vault nobody else uses goes; a refusal rolls back");
+        assert_eq!(names(&db, "SELECT username FROM members WHERE vault_id = x'02'"), ["fresh"]);
     }
 
     /// Over the quota, adding someone with a new key whose items were staged first:

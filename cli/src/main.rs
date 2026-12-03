@@ -1167,7 +1167,7 @@ fn account_cmd(a: AccountCmd) -> Res<()> {
             let s = state::open()?;
             match &s.plan {
                 None => say!("{} has no plan of its own on this server.", s.username()),
-                Some(p) if s.lapsed => say!("Your {} plan ended on {}, so the account is read-only until it's renewed: reading, exporting and deleting items for good (plaintext rm --for-good) still work.", p.name, local_day(p.until.unwrap_or_default())),
+                Some(p) if s.lapsed => say!("Your {} plan ended on {}, so the account is read-only until it's renewed: reading, exporting and deleting items for good (plaintext rm --for-good) still work. If it stays read-only for 12 months with no sign-in, it may be deleted, along with the vaults nobody else uses.", p.name, local_day(p.until.unwrap_or_default())),
                 Some(p) => say!("Your {} plan{}.", p.name, p.until.map(|u| format!(" runs until {}", local_day(u))).unwrap_or_default()),
             }
             if let Some(url) = &s.checkout {
