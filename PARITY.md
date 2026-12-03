@@ -157,14 +157,15 @@ None of this needs server work. It is app and extension work on top of the core 
 
 ## 7. Passkeys
 
-`Item.passkeys` stores `rp_id`, `credential_id`, `user_handle`, `user_name`, a PKCS#8 `private_key`, `counter`, `created`, and anything else in `extra` (such as `rp_name`, `user_display_name` and `discoverable`). The Bitwarden JSON and Credential Exchange importers bring passkeys over; one they can't read is kept as it was in the item's `extra.bitwarden_passkeys` or `extra.cxf_credentials`. 1Password's export files have none. Core has no WebAuthn code yet: no key generation, no authenticatorData or attestation building, and no assertion signing.
+`Item.passkeys` stores `rp_id`, `credential_id`, `user_handle`, `user_name`, a PKCS#8 `private_key`, `counter`, `created`, and anything else in `extra` (such as `rp_name`, `user_display_name` and `discoverable`). The Bitwarden JSON and Credential Exchange importers bring passkeys over; one they can't read is kept as it was in the item's `extra.bitwarden_passkeys` or `extra.cxf_credentials`. 1Password's export files have none. Core makes and uses passkeys (`core::passkey`: P-256 keys, authenticatorData, `none` attestation, assertions), which `ffi` exposes as `passkey_register` and `passkey_assert`.
 
 | Feature | 1Password | Plaintext status | Tier | Notes |
 |---|---|---|---|---|
-| Save and sign in with passkeys | Extension, iOS, Android 14+, Windows; passkeys are shareable items | Planned | v1 | Storage exists, and passkeys sync and share like any other item field. Core needs WebAuthn create and get (ES256 key generation, authenticatorData, counter handling) exposed through UniFFI and WASM. The apps need the iOS/macOS credential provider, the Android Credential Manager provider and extension interception of `navigator.credentials`. |
-| Fallback to another authenticator | Switch to a security key or the browser's own manager | Planned | v2 | The extension can offer this once it intercepts WebAuthn calls, which needs the core passkey work first. |
-| Windows passkey provider | Third-party passkey provider on Windows 11 | Planned | v2 | Needs the core WebAuthn work and the Windows plugin API. |
-| Cross-device sign-in | Phone scans a QR code shown on another device | Planned | v2 | The OS hybrid transport calls the phone's credential provider, so this comes with the mobile passkey providers and the core WebAuthn work. |
+| Save and sign in with passkeys | Extension, iOS, Android 14+, Windows; passkeys are shareable items | Planned | v1 | Storage exists, and passkeys sync and share like any other item field. Core does WebAuthn create and get (`passkey_register` and `passkey_assert` in `ffi`; the WASM build leaves them out). The apps need the iOS/macOS credential provider, the Android Credential Manager provider and extension interception of `navigator.credentials`. |
+| See and delete passkeys | An item lists its passkeys; delete one | Done in the Linux app; the other apps need app UI | v1 | `item_passkeys` lists an item's passkeys (site, user name, created) and how many a Bitwarden or Credential Exchange import couldn't read; `remove_passkey` deletes one from the server's latest copy, without a new version, since passkeys aren't versioned. The CLI's `get` shows the sites and the unreadable counts, and can't delete one. |
+| Fallback to another authenticator | Switch to a security key or the browser's own manager | Planned | v2 | The extension can offer this once it intercepts WebAuthn calls. |
+| Windows passkey provider | Third-party passkey provider on Windows 11 | Planned | v2 | Needs the Windows plugin API; core's WebAuthn calls are ready. |
+| Cross-device sign-in | Phone scans a QR code shown on another device | Planned | v2 | The OS hybrid transport calls the phone's credential provider, so this comes with the mobile passkey providers. |
 | Related-origin passkeys | A passkey for one domain works on a related one | Planned | v2 | Core has to fetch and check the RP's `.well-known/webauthn` file. |
 | Post-quantum passkeys | Save and use PQ passkeys | Planned | v2 | ML-DSA-65 is in core (account signatures); passkeys still need a `Passkey` algorithm field (item schema). |
 | Search and filter | `=passkey` filter | Protocol ready, needs app UI | v2 | The app can filter on items with a non-empty `passkeys` list once passkeys exist. |
@@ -329,7 +330,7 @@ Every native app (iOS, Android, macOS with Safari, and the Chrome and Firefox ex
 - The password generator (random, memorable, PIN) with a strength meter.
 - One-time codes: showing, copying, filling, and adding by QR scan.
 - Autofill for logins and OTP: the iOS and macOS credential provider, the Android Autofill service, and the Safari, Chrome and Firefox extensions with eTLD+1 matching.
-- Passkeys: saving and signing in through the same providers and extensions (needs the core WebAuthn work).
+- Passkeys: saving and signing in through the same providers and extensions.
 - Copying with clipboard clearing, and showing password and item history.
 - Uploading and downloading attachments.
 - Watchtower: weak, reused, unsecured, missing 2FA and HIBP breach checks, shown as per-item banners.

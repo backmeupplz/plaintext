@@ -395,6 +395,25 @@ pub struct FileData {
     pub size: u64,
 }
 
+/// A passkey saved in an item, as the item's view lists it.
+#[derive(uniffi::Record, Clone, Debug, PartialEq)]
+pub struct PasskeyData {
+    /// What `remove_passkey` takes.
+    pub credential_id: Vec<u8>,
+    /// The site it signs in to.
+    pub rp_id: String,
+    pub user_name: String,
+    /// When it was made (Unix ms), or 0 when an import didn't say.
+    pub created: u64,
+}
+
+/// An item's passkeys, and how many a Bitwarden or Credential Exchange import kept but couldn't read.
+#[derive(uniffi::Record, Clone, Debug, PartialEq)]
+pub struct ItemPasskeys {
+    pub passkeys: Vec<PasskeyData>,
+    pub unreadable: u32,
+}
+
 #[derive(uniffi::Record, Clone, Debug, PartialEq)]
 pub struct OldPasswordData {
     pub password: String,
@@ -1606,6 +1625,46 @@ impl PlaintextApp {
         self.local_first(&account, &vid, |s| {
             let mut it = get_item(s, &vid, &iid)?;
             it.files.retain(|f| f.id.to_string() != file);
+            Ok(s.put_item(&vid, iid, it)?)
+        })
+    }
+
+    pub fn item_passkeys(&self, account: String, vault: String, id: String) -> Res<ItemPasskeys> {
+        let rows = self.rows.read().expect("lock");
+        let r = rows.iter().find(|r| r.account == account && r.vault.to_string() == vault && r.id.to_string() == id).ok_or_else(|| not_found("that item"))?;
+        Ok(ItemPasskeys {
+            passkeys: r.item.passkeys.iter().map(|p| PasskeyData { credential_id: p.credential_id.0.clone(), rp_id: p.rp_id.clone(), user_name: p.user_name.clone(), created: p.created }).collect(),
+            unreadable: r.item.extra.get("bitwarden_passkeys").and_then(|v| v.as_array()).map_or(0, |a| a.len() as u32)
+                + r.item.extra.get("cxf_credentials").and_then(|v| v.as_array()).map_or(0, |a| a.iter().filter(|c| c["type"] == "passkey").count() as u32),
+        })
+    }
+
+    /// Delete a passkey from an item. Passkeys aren't versioned, so it's gone for
+    /// good, and the site won't take it again.
+    pub fn remove_passkey(&self, account: String, vault: String, id: String, credential_id: Vec<u8>) -> Res<()> {
+        let (vid, iid) = (hex_id(&vault)?, hex_id(&id)?);
+        self.local_first(&account, &vid, |s| {
+            // From the server's latest copy: a stale one would be a change made before
+            // another device's, and the merge gives back the passkeys such a change lacks.
+            // Offline it waits here, and comes back only if the item changes elsewhere first.
+            match s.pull(&vid) {
+                Err(ClientError::Network(_) | ClientError::Server(500..=506 | 508.., _)) => {}
+                r => r?,
+            }
+            let mut it = get_item(s, &vid, &iid)?;
+            let before = it.passkeys.len();
+            it.passkeys.retain(|p| p.credential_id.0 != credential_id);
+            if it.passkeys.len() == before {
+                return Ok(());
+            }
+            // Earlier versions hold whole items, private keys included, and restoring
+            // never brings passkeys back: drop the key from them too.
+            let cid = serde_json::to_value(core::api::B64(credential_id)).expect("JSON");
+            for h in &mut it.history {
+                if let Some(a) = h.get_mut("passkeys").and_then(|v| v.as_array_mut()) {
+                    a.retain(|p| p["credential_id"] != cid);
+                }
+            }
             Ok(s.put_item(&vid, iid, it)?)
         })
     }

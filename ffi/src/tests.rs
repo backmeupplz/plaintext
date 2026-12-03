@@ -1710,3 +1710,61 @@ fn deleting_an_account() {
     alice.delete_account(a.clone(), ar.secret_key.clone(), "alice pw".into()).unwrap();
     assert!(alice.accounts().is_empty());
 }
+
+/// Removing a passkey reaches the other devices, and a sync doesn't bring it back,
+/// whether it was sent at once or waited offline.
+#[test]
+fn passkey_removed() {
+    let url = server();
+    let (desk, _) = app();
+    let r = desk.signup(url.clone(), "alice".into(), "alice pw".into(), Some("setup-code".into())).unwrap();
+    let (a, unlock) = (r.account.id.clone(), r.unlock.clone().unwrap());
+    let (phone, _) = app();
+    phone.login(url.clone(), r.secret_key, "alice pw".into()).unwrap();
+    let first = desk.passkey_register(None, "site.example".into(), String::new(), "dave".into(), b"uh".to_vec()).unwrap().credential_id;
+    let second = desk.passkey_register(None, "site.example".into(), String::new(), "dave".into(), b"uh".to_vec()).unwrap().credential_id;
+    let k = desk.passkeys_for("site.example".into()).remove(0);
+    let (v, i) = (k.vault_id, k.item_id);
+    let listed = desk.item_passkeys(a.clone(), v.clone(), i.clone()).unwrap();
+    assert_eq!(listed.passkeys.iter().map(|p| p.credential_id.clone()).collect::<Vec<_>>(), vec![first.clone(), second.clone()], "both in one login");
+    assert!(listed.passkeys.iter().all(|p| p.rp_id == "site.example" && p.user_name == "dave" && p.created > 0));
+    assert_eq!(listed.unreadable, 0);
+    let ids = |app: &PlaintextApp| app.passkeys_for("site.example".into()).into_iter().map(|p| p.credential_id).collect::<Vec<_>>();
+    phone.sync(a.clone()).unwrap();
+    assert_eq!(ids(&phone).len(), 2);
+
+    // The phone renames the item, and the desk removes one from its older copy.
+    let mut renamed = phone.item(a.clone(), v.clone(), i.clone()).unwrap();
+    renamed.title = "Site, renamed".into();
+    phone.put_item(a.clone(), v.clone(), Some(i.clone()), renamed).unwrap();
+    desk.remove_passkey(a.clone(), v.clone(), i.clone(), first).unwrap();
+    assert_eq!(ids(&desk), vec![second.clone()]);
+    assert_eq!(desk.item(a.clone(), v.clone(), i.clone()).unwrap().title, "Site, renamed");
+    assert_eq!(desk.item(a.clone(), v.clone(), i.clone()).unwrap().history.len(), 1, "only the rename's version");
+    let kept = desk.with(&a, |s| get_item(s, &hex_id(&v)?, &hex_id(&i)?)).unwrap().history[0]["passkeys"].as_array().unwrap().len();
+    assert_eq!(kept, 1, "the rename's version keeps no copy of the deleted key");
+    desk.sync(a.clone()).unwrap();
+    phone.sync(a.clone()).unwrap();
+    assert_eq!((ids(&desk), ids(&phone)), (vec![second.clone()], vec![second.clone()]));
+
+    // Offline: the removal waits, and the server's copy (the one it started from) doesn't bring it back.
+    desk.lock(false);
+    desk.resume("http://127.0.0.1:9".into(), unlock.clone()).unwrap();
+    desk.remove_passkey(a.clone(), v.clone(), i.clone(), second).unwrap();
+    assert!(desk.accounts()[0].pending);
+    desk.lock(false);
+    desk.resume(url, unlock).unwrap();
+    desk.sync(a.clone()).unwrap();
+    phone.sync(a.clone()).unwrap();
+    assert!(ids(&desk).is_empty() && ids(&phone).is_empty());
+    assert_eq!(desk.items(None, None, "".into(), false).len(), 1, "no conflict copy");
+
+    // Passkeys an import couldn't read are counted.
+    let mut it = Item { kind: "login".into(), title: "Imported".into(), ..Item::default() };
+    it.extra.insert("bitwarden_passkeys".into(), serde_json::json!([{ "rpId": "a.example" }, { "rpId": "b.example" }]));
+    it.extra.insert("cxf_credentials".into(), serde_json::json!([{ "type": "passkey" }, { "type": "file" }]));
+    let (vid, iid) = (hex_id(&v).unwrap(), core::new_item_id());
+    desk.with(&a, |s| Ok(s.put_item(&vid, iid, it)?)).unwrap();
+    let got = desk.item_passkeys(a.clone(), v.clone(), iid.to_string()).unwrap();
+    assert_eq!((got.passkeys.len(), got.unreadable), (0, 3), "Bitwarden's two and Credential Exchange's passkey, not its file");
+}

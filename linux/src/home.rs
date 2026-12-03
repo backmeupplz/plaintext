@@ -637,6 +637,7 @@ fn detail(model: &Rc<Model>, r: &ItemRef) -> (gtk::Widget, String) {
         body.append(&flow);
     }
     crate::files::attachments(model, r, &d, can_edit, &body);
+    passkeys(model, r, can_edit, &body);
     if !d.password_history.is_empty() {
         let h = label("Password history", &["heading"]);
         h.set_margin_top(8);
@@ -673,6 +674,52 @@ fn detail(model: &Rc<Model>, r: &ItemRef) -> (gtk::Widget, String) {
     body.append(&dates);
     tv.set_content(Some(&ui::page_body(&body, 640)));
     (tv.upcast(), title)
+}
+
+/// The item's passkeys, each with Delete where the item can be edited. Sites and
+/// user names come from websites and imports, so they're escaped.
+fn passkeys(model: &Rc<Model>, r: &ItemRef, can_edit: bool, body: &gtk::Box) {
+    let Ok(p) = model.core.item_passkeys(r.account.clone(), r.vault.clone(), r.item.clone()) else { return };
+    if p.passkeys.is_empty() && p.unreadable == 0 {
+        return;
+    }
+    let h = label("Passkeys", &["heading"]);
+    h.set_margin_top(8);
+    body.append(&h);
+    if !p.passkeys.is_empty() {
+        let g = boxed_list();
+        for k in p.passkeys {
+            let row = adw::ActionRow::new();
+            row.set_title(&glib::markup_escape_text(&k.rp_id));
+            let sub: Vec<String> = [k.user_name.clone(), if k.created > 0 { format!("Created {}", date_text(k.created)) } else { String::new() }].into_iter().filter(|s| !s.is_empty()).collect();
+            row.set_subtitle(&glib::markup_escape_text(&sub.join(" · ")));
+            row.add_prefix(&gtk::Image::from_icon_name("dialog-password-symbolic"));
+            if can_edit {
+                let rm = ui::icon_button("user-trash-symbolic", &format!("Delete the passkey for {}", k.rp_id));
+                let (m, rr) = (model.clone(), r.clone());
+                rm.connect_clicked(move |b| {
+                    let (m, rr, id) = (m.clone(), rr.clone(), k.credential_id.clone());
+                    ui::confirm(
+                        b,
+                        &format!("Delete the passkey for {}?", k.rp_id),
+                        "You won't be able to sign in to that site with it on any of your devices. This can't be undone.",
+                        "Delete",
+                        move || {
+                            let (rr, id) = (rr.clone(), id.clone());
+                            m.act(move |c| c.remove_passkey(rr.account, rr.vault, rr.item, id), |m, _| m.toast("Passkey deleted"));
+                        },
+                    );
+                });
+                row.add_suffix(&rm);
+            }
+            g.append(&row);
+        }
+        body.append(&g);
+    }
+    if p.unreadable > 0 {
+        let n = p.unreadable;
+        body.append(&label(&if n == 1 { "1 passkey couldn't be imported.".to_string() } else { format!("{n} passkeys couldn't be imported.") }, &["muted"]));
+    }
 }
 
 fn move_dialog(parent: &gtk::MenuButton, model: &Rc<Model>, r: &ItemRef) {
