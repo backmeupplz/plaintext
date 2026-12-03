@@ -36,6 +36,9 @@ sealed class MainWindow : Window
     IScreen? screen;
     long shownToast;
     readonly Native.SubclassProc subclass; // kept alive: Windows calls it for the window's lifetime
+    readonly Tray? tray;
+    QuickAccessWindow? quick;
+    bool quitting;
 
     /// <summary>
     /// Where the data lives: PLAINTEXT_HOME moves it (a second profile, a test run); by default it's in the user's local,
@@ -47,6 +50,7 @@ sealed class MainWindow : Window
     /// <summary>Bring the window to the front, restored if it was minimized (Plaintext started again, say).</summary>
     public void Raise()
     {
+        AppWindow.Show(); // closed to the notification area
         if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } op) op.Restore();
         Activate();
         Native.SetForegroundWindow(Hwnd);
@@ -76,23 +80,39 @@ sealed class MainWindow : Window
         root.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler((_, _) => Model.Touch()), true);
         root.AddHandler(UIElement.KeyDownEvent, new KeyEventHandler(OnKey), true);
 
-        // "Lock immediately": when another window comes to the front or this one is minimized.
+        // "Lock immediately": when another app's window comes to the front (Quick Access opening isn't one) or this one
+        // is minimized.
         Activated += (_, e) =>
         {
-            if (e.WindowActivationState == WindowActivationState.Deactivated) Model.Backgrounded();
+            if (e.WindowActivationState == WindowActivationState.Deactivated) DispatcherQueue.TryEnqueue(() => { if (!Native.OursInFront()) Model.Backgrounded(); });
             else Model.Foregrounded();
         };
-        // A copied secret isn't left behind for the next app.
-        Closed += (_, _) => Model.ClearClipboard();
+        // Closing leaves Plaintext, locked, in the notification area (Settings → Quick Access), unless it's quitting.
+        AppWindow.Closing += (_, e) =>
+        {
+            if (quitting || !Model.Store.KeepInTray || tray?.Shown != true) return;
+            e.Cancel = true;
+            quick?.Hide();
+            AppWindow.Hide();
+            Model.Lock(); // as quitting did: closing still ends the session, and Quick Access asks Windows Hello
+        };
+        // A copied secret isn't left behind for the next app. Quick Access, hidden, would keep the app running.
+        Closed += (_, _) =>
+        {
+            Model.ClearClipboard();
+            tray?.Dispose();
+            Application.Current.Exit();
+        };
         AppWindow.Changed += (_, e) => { if (e.DidPresenterChange || e.DidSizeChange) if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized }) Model.Backgrounded(); };
         // Locking Windows (Win+L, the lid, a screen saver with a password) locks Plaintext too.
         subclass = (h, msg, w, l, id, data) =>
         {
-            if (msg == Native.WM_WTSSESSION_CHANGE && (int)w == Native.WTS_SESSION_LOCK) DispatcherQueue.TryEnqueue(Model.Lock);
+            if (msg == Native.WM_WTSSESSION_CHANGE && (int)w == Native.WTS_SESSION_LOCK) DispatcherQueue.TryEnqueue(() => { quick?.Hide(); Model.Lock(); });
             return Native.DefSubclassProc(h, msg, w, l);
         };
         Native.SetWindowSubclass(Hwnd, subclass, 1, 0);
         Native.WTSRegisterSessionNotification(Hwnd, 0);
+        tray = new Tray(this);
         ApplyCapture();
 
         // Many changes in a row draw once.
@@ -105,7 +125,37 @@ sealed class MainWindow : Window
         };
         Render();
         _ = Init();
-        Screenshots.Watch(root);
+        Screenshots.Watch(root, "shot.txt");
+    }
+
+    /// <summary>Another app holds the chosen shortcut, so Quick Access opens only from the notification-area icon.</summary>
+    public bool HotkeyTaken => tray?.HotkeyTaken ?? true;
+
+    /// <summary>Settings → Quick Access chose another shortcut (or none).</summary>
+    public void BindHotkey() => tray?.Bind();
+
+    /// <summary>Quick Access over <paramref name="front"/>, the app in front when its shortcut was pressed or before the notification-area icon was clicked.</summary>
+    public void ShowQuickAccess(IntPtr front) => (quick ??= new QuickAccessWindow(Model, this)).Show(front);
+
+    /// <summary>Quick Access's "Open in Plaintext".</summary>
+    public void OpenItem(ItemRef r)
+    {
+        Raise();
+        if (screen is HomeScreen h) h.Open(r);
+    }
+
+    /// <summary>The icon's "Quit Plaintext": closes for real, whatever closing the window is set to do.</summary>
+    public void Quit()
+    {
+        quitting = true;
+        Close();
+    }
+
+    /// <summary>Something to tell the person while no Plaintext window may be showing: a Windows notification from the icon.</summary>
+    public void Notify(string text)
+    {
+        if (tray != null) tray.Notify(text);
+        else Model.Say(text);
     }
 
     async Task Init()
@@ -117,7 +167,11 @@ sealed class MainWindow : Window
     }
 
     /// <summary>Settings → Security's "Hide from screen capture": screenshots, recordings and screen sharing show it black.</summary>
-    public void ApplyCapture() => Native.SetWindowDisplayAffinity(Hwnd, Model.Store.HideFromCapture ? Native.WDA_EXCLUDEFROMCAPTURE : Native.WDA_NONE);
+    public void ApplyCapture()
+    {
+        Native.SetWindowDisplayAffinity(Hwnd, Model.Store.HideFromCapture ? Native.WDA_EXCLUDEFROMCAPTURE : Native.WDA_NONE);
+        quick?.ApplyCapture();
+    }
 
     void Render()
     {

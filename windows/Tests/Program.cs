@@ -77,7 +77,32 @@ Check(m.Items.Any(i => i.Id == id), "back in the list");
 await m.Save(acct, vault, id, id, m.Item(gh)! with { Password = "a new one" });
 Check(m.Item(gh)!.PasswordHistory.Length == 1, "the old password is kept in its history");
 
+// ----- Quick Access and Auto-Type -----
+var ranked = AutoType.Rank(m.Core.Items(null, null, "", false), "alex/plaintext: GitHub - Google Chrome");
+Check(ranked[0].Id == id && ranked.Count == m.Items.Length, "Quick Access puts the item named in the window's title first, and keeps the rest");
+Check(AutoType.Rank(m.Core.Items(null, null, "", false), "GitHubber news - Google Chrome").Select(i => i.Id).SequenceEqual(m.Core.Items(null, null, "", false).Select(i => i.Id)), "only a whole word of the title counts");
+Check(AutoType.Rank(m.Core.Items(null, null, "", false), "Untitled - Notepad").Select(i => i.Id).SequenceEqual(m.Core.Items(null, null, "", false).Select(i => i.Id)), "and the usual order when none is");
+// A title of invisible characters (culture rules match them anywhere) is just never named by a window title.
+await m.Save(acct, vault, null, Ffi.NewItemId(), Ffi.ItemTemplate("login") with { Title = "\u200B\u200B\u200B" });
+Check(AutoType.Rank(m.Core.Items(null, null, "", false), "Mail - Inbox")[^1].Title.Length > 0, "an invisible title doesn't break the order");
+Check(AutoType.Strokes("al", "pé😀").Select(k => k.Vk == 0 ? k.Char.ToString() : $"<{k.Vk}>").SequenceEqual(["a", "l", "<9>", "p", "é", "\ud83d", "\ude00"]),
+    "Auto-Type types the username, Tab, then the password as characters, without Enter");
+Check(AutoType.Strokes("", "a\r\nb\tc").Select(k => k.Vk).SequenceEqual([(ushort)0, AutoType.Enter, (ushort)0, AutoType.Tab, (ushort)0]), "a line break or tab in it presses the key, and a password alone has no Tab first");
+Check(AutoType.Strokes("", "a\rb").Select(k => k.Vk).SequenceEqual([(ushort)0, AutoType.Enter, (ushort)0]), "so does a lone carriage return");
+Check(AutoType.Strokes("alex", "").Count == 4, "a username alone has no Tab after it");
+
 // ----- Lock and unlock -----
+// "Lock immediately" locks on switching to another app, which is how a copied secret gets pasted: it stays until its time is up.
+m.Store.AutoLockMinutes = 0;
+m.Copy("pasted elsewhere", "Password");
+m.Backgrounded();
+Check(m.Locked && clip.Text == "pasted elsewhere", "switching apps with Lock immediately keeps a copied secret on the clipboard");
+await Until(() => clip.Text == null, "until its time is up");
+m.Copy("pasted elsewhere", "Password");
+m.Backgrounded();
+m.Lock();
+Check(clip.Text == null, "and a lock after that (Windows locking) clears it");
+m.Store.AutoLockMinutes = 10;
 m.Lock();
 Check(m.Locked && m.Accounts.Length == 0 && m.Items.Length == 0, "lock empties the window");
 await m.UnlockWithHello();

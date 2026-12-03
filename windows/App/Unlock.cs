@@ -19,7 +19,6 @@ sealed class UnlockScreen : IScreen
     bool busy, keyStep;
     OnboardingScreen? signingIn;
     readonly PasswordBox pw;
-    DateTime prompted;
     /// <summary>The owner check before "Sign in with your Emergency Kit" is on screen: no unlock prompt over or after it.</summary>
     bool confirming;
     /// <summary>The lock screen on show, which the window coming back to the front prompts for Windows Hello.</summary>
@@ -54,7 +53,7 @@ sealed class UnlockScreen : IScreen
     /// <summary>Windows Hello as the lock screen comes up or the window comes back to the front, at most every few seconds.</summary>
     public void AutoPrompt()
     {
-        if (!CanHello || model.Unlocking || confirming || signingIn != null || DateTime.UtcNow - prompted < TimeSpan.FromSeconds(10)) return;
+        if (!CanHello || model.Unlocking || confirming || signingIn != null || DateTime.UtcNow - model.HelloAsked < TimeSpan.FromSeconds(10)) return;
         if (GetForegroundWindow() != MainWindow.Instance.Hwnd) return;
         _ = Hello();
     }
@@ -65,9 +64,7 @@ sealed class UnlockScreen : IScreen
     /// </summary>
     async Task Hello()
     {
-        prompted = DateTime.UtcNow;
-        try { await model.UnlockWithHello(); }
-        finally { prompted = DateTime.UtcNow; }
+        await model.UnlockWithHello();
     }
 
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
@@ -153,7 +150,7 @@ sealed class UnlockScreen : IScreen
                 confirming = true;
                 bool ok;
                 try { ok = await model.ConfirmOwner(); }
-                finally { confirming = false; prompted = DateTime.UtcNow; }
+                finally { confirming = false; model.HelloAsked = DateTime.UtcNow; }
                 if (!ok) return;
                 signingIn = new OnboardingScreen(model, adding: true, signIn: true, onClose: () => { signingIn = null; model.EndOwnerCheck(); Show(); });
                 Show();

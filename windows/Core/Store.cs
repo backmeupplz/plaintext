@@ -117,6 +117,10 @@ internal sealed class Store
     public bool SortRecent { get => Get("sortRecent", false); set => Set("sortRecent", value); }
     /// <summary>Keep the window out of screenshots, recordings and screen sharing.</summary>
     public bool HideFromCapture { get => Get("hideFromCapture", true); set => Set("hideFromCapture", value); }
+    /// <summary>Closing the window leaves Plaintext in the notification area, so Quick Access still opens.</summary>
+    public bool KeepInTray { get => Get("keepInTray", true); set => Set("keepInTray", value); }
+    /// <summary>Quick Access's shortcut in every app: "Ctrl+Shift+Space", "Ctrl+Alt+Space" or "Off".</summary>
+    public string QuickAccessKey { get => Get("quickAccessKey", "Ctrl+Shift+Space"); set => Set("quickAccessKey", value); }
     public string LinkPage { get => Get("linkPage", ""); set => Set("linkPage", value); }
 
     public IReadOnlyList<string> RecentServers

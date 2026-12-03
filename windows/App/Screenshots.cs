@@ -21,16 +21,18 @@ static class Screenshots
     public static readonly string? Dir = null;
 #endif
 
-    static FileSystemWatcher? watcher;
+    static readonly List<FileSystemWatcher> watchers = [];
 
-    public static void Watch(UIElement root)
+    /// <summary>Each window watches its own trigger file: shot.txt for the main window, quick.txt for Quick Access.</summary>
+    public static void Watch(UIElement root, string trigger)
     {
         if (Dir == null) return;
         var queue = root.DispatcherQueue;
-        watcher = new FileSystemWatcher(Dir, "shot.txt") { EnableRaisingEvents = true };
+        var watcher = new FileSystemWatcher(Dir, trigger) { EnableRaisingEvents = true };
+        watchers.Add(watcher);
         watcher.Created += (_, _) => queue.TryEnqueue(async () =>
         {
-            var file = Path.Combine(Dir, "shot.txt");
+            var file = Path.Combine(Dir, trigger);
             try
             {
                 await Task.Delay(100);

@@ -160,22 +160,28 @@ internal sealed class Model
     public void Flash(string text, Action? undo = null) { Toast = new Toast(text, undo, ++toastId); Notify(); }
     public void DismissToast(long id) { if (Toast?.Id == id) { Toast = null; Notify(); } }
 
-    /// <summary>Copy <paramref name="text"/>; a secret is kept out of clipboard history and cleared after the set time.</summary>
-    public void Copy(string text, string what, bool sensitive = true)
+    public const string CopyFailed = "Couldn't copy. Another app is using the clipboard, so try again.";
+
+    /// <summary>
+    /// Copy <paramref name="text"/>; a secret is kept out of clipboard history and cleared after the set time. False
+    /// when the clipboard didn't take it (the toast says so).
+    /// </summary>
+    public bool Copy(string text, string what, bool sensitive = true)
     {
         try { clipboard.Copy(text, sensitive); }
         catch (Exception)
         {
             // Another app (a clipboard manager, a remote desktop) holds the clipboard for a moment.
-            Flash("Couldn't copy. Another app is using the clipboard, so try again.");
-            return;
+            Flash(CopyFailed);
+            return false;
         }
         Flash($"{what} copied");
         var seconds = Store.ClipboardSeconds;
-        if (!sensitive || seconds <= 0) return;
+        if (!sensitive || seconds <= 0) return true;
         var at = DateTime.UtcNow.Ticks;
         clearAt = at;
         _ = ClearLater(at, seconds);
+        return true;
     }
 
     async Task ClearLater(long at, int seconds)
@@ -389,10 +395,17 @@ internal sealed class Model
 
     public const string HelloWork = "hello";
 
+    /// <summary>
+    /// When a Windows Hello prompt last opened or closed, from the lock screen or Quick Access: the lock screen's own
+    /// prompt waits a few seconds after it, so a cancelled prompt isn't followed by another as the window comes back.
+    /// </summary>
+    public DateTime HelloAsked { get; set; }
+
     /// <summary>The lock screen's Windows Hello button: one prompt opens every account with a stored session.</summary>
     public async Task UnlockWithHello()
     {
         if (!Locked || Unlocking) return;
+        HelloAsked = DateTime.UtcNow;
         Unlocking = true;
         Notify();
         var e = epoch;
@@ -481,6 +494,7 @@ internal sealed class Model
         {
             opening--;
             Unlocking = false;
+            HelloAsked = DateTime.UtcNow;
             Notify();
         }
     }
@@ -584,34 +598,41 @@ internal sealed class Model
     /// Not while a sign-in waits for a security key and its approval page was opened in the browser (or, on the lock
     /// screen, at all): locking would drop that sign-in.
     /// </remarks>
-    public void Backgrounded() { if (Store.AutoLockMinutes == 0 && !External && !(KeyPage != null && (Approving || Locked))) Lock(); }
+    /// <remarks>
+    /// A secret just copied stays until its time is up, though: switching to another app is how it gets pasted.
+    /// </remarks>
+    public void Backgrounded() { if (Store.AutoLockMinutes == 0 && !External && !(KeyPage != null && (Approving || Locked))) Lock(keepClipboard: true); }
 
     /// <summary>The person opened a security key's approval page in the browser; it lasts until the window is back in front.</summary>
     public bool Approving { get; set; }
 
-    public void Lock()
+    public void Lock() => Lock(keepClipboard: false);
+
+    void Lock(bool keepClipboard)
     {
         if (KeyPage != null) CancelKeyStep();
         var owner = OwnerChecked;
         OwnerChecked = false;
         Toast = null;
+        // Already locked by switching apps, which kept a copied secret: any other lock (Windows locking) clears it now.
+        if (!keepClipboard) ClearClipboard();
         if (Locked && Accounts.Length == 0 && opening == 0 && !owner) return;
         epoch++;
         AbandonSetup();
         // Without a stored session the next unlock signs in again, so end these.
         Core.Lock(!SessionsStored);
-        ClearScreen();
+        ClearScreen(keepClipboard);
     }
 
     /// <summary>What a lock leaves on screen: nothing open, nothing shown.</summary>
-    void ClearScreen()
+    void ClearScreen(bool keepClipboard = false)
     {
         idle?.Cancel();
         Accounts = []; Items = []; Vaults = []; Watch = [];
         Filter = new Filter.All();
         Query = "";
         Wipe(ref helloKey);
-        ClearClipboard();
+        if (!keepClipboard) ClearClipboard();
         Locked = true;
         Notify();
     }
@@ -814,16 +835,16 @@ internal sealed class Model
         Flash("Version restored");
     });
 
-    /// <summary>Copy one field of an item from the list: "username", "password" or "totp".</summary>
-    public void CopyField(ItemRef r, string which)
+    /// <summary>Copy one field of an item from the list: "username", "password" or "totp". False when the clipboard didn't take it.</summary>
+    public bool CopyField(ItemRef r, string which)
     {
         var d = Item(r);
-        if (d == null) return;
-        switch (which)
+        if (d == null) return true;
+        return which switch
         {
-            case "username": if (d.Username.Length > 0) Copy(d.Username, "Username", sensitive: false); break;
-            case "totp": if (Ffi.TotpCode(d.Totp) is { } t) Copy(t.Code, "One-time code"); break;
-            default: if (d.Password.Length > 0) Copy(d.Password, "Password"); break;
-        }
+            "username" => d.Username.Length == 0 || Copy(d.Username, "Username", sensitive: false),
+            "totp" => Ffi.TotpCode(d.Totp) is not { } t || Copy(t.Code, "One-time code"),
+            _ => d.Password.Length == 0 || Copy(d.Password, "Password"),
+        };
     }
 }

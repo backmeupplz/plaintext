@@ -98,6 +98,21 @@ sealed class SettingsPage
             "Plaintext also locks when Windows locks. Copied passwords and codes stay out of clipboard history and aren't synced to your other devices." +
             (model.HelloAvailable ? "" : " Set up Windows Hello (a face, a fingerprint or a PIN) in Windows Settings to unlock with it."), 12));
 
+        col.Children.Add(Label("Quick Access").Also(l => l.Margin = new Thickness(0, 16, 0, 0)));
+        var keys = Tray.Shortcuts.Select(k => k.Name).Append("Off").ToArray();
+        col.Children.Add(Choice("Shortcut", Math.Max(0, Array.IndexOf(keys, s.QuickAccessKey)), [.. keys.Select((k, i) => (i, k == "Off" ? "None" : k))], v =>
+        {
+            s.QuickAccessKey = keys[v];
+            MainWindow.Instance.BindHotkey();
+            Build();
+        }));
+        col.Children.Add(Muted(
+            (s.QuickAccessKey == "Off" ? "Open Quick Access from Plaintext's icon in the notification area."
+                : MainWindow.Instance.HotkeyTaken ? $"Another app already uses {s.QuickAccessKey}, so pick another shortcut or open Quick Access from Plaintext's icon in the notification area."
+                : $"Press {s.QuickAccessKey} in any app to open Quick Access.") +
+            " It searches your items above the app you're in. Enter types a login's username and password into that app, and Ctrl+C copies the password.", 12));
+        col.Children.Add(Switch("Keep Plaintext in the notification area when its window closes", s.KeepInTray, on => s.KeepInTray = on));
+
         col.Children.Add(Label("Items").Also(l => l.Margin = new Thickness(0, 16, 0, 0)));
         col.Children.Add(Switch("Sort by recently changed", s.SortRecent, on => { s.SortRecent = on; model.Reload(); }));
 
