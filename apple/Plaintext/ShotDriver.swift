@@ -83,6 +83,7 @@ enum ShotDriver {
         if let k = model.known.first {
             await snap("account", sheet) { NavigationStack { AccountSettings(known: k) } }
             await snap("change-password", sheet) { ChangePassword(known: k) }
+            await snap("delete-account", sheet) { DeleteAccount(known: k) }
         }
         model.lock()
         await snap("unlock", size) { UnlockView() }

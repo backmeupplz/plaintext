@@ -549,7 +549,8 @@ final class AppModel: ObservableObject {
         Keychain.forget(k)
     }
 
-    func signOut(_ id: String) {
+    /// `deleted`: the core deleted the account and its copies already, so the server has nothing left to end.
+    func signOut(_ id: String, deleted: Bool = false) {
         guard let k = known(id) else { return }
         let wasOpen = account(id) != nil
         known.removeAll { $0.id == id }
@@ -559,11 +560,11 @@ final class AppModel: ObservableObject {
         Task {
             // A locked account's session ends with the token the keychain kept,
             // which asks for Face ID / Touch ID first.
-            let stored = !wasOpen && Keychain.hasSession(for: k) ? await Task.detached { Keychain.session(for: k, context: nil) }.value : nil
+            let stored = !deleted && !wasOpen && Keychain.hasSession(for: k) ? await Task.detached { Keychain.session(for: k, context: nil) }.value : nil
             // Replaced sessions not ended yet go too.
             let replaced = Keychain.sessionIds(for: k)
             Keychain.forget(k)
-            _ = try? await call { $0.signOut(account: id, server: k.server, stored: stored, replaced: replaced) }
+            if !deleted { _ = try? await call { $0.signOut(account: id, server: k.server, stored: stored, replaced: replaced) } }
             reload()
             // Its inbox left before the account did, when the badge couldn't update yet.
             updateBadge()

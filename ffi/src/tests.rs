@@ -1668,3 +1668,45 @@ fn stripe_page() {
         assert!(!super::stripe_page(bad), "{bad}");
     }
 }
+
+/// DESIGN "Deleting an account", as the apps' Settings → Account → Delete account does it.
+#[test]
+fn deleting_an_account() {
+    let url = server_with(plaintext_server::Config { setup_code: Some("setup-code".into()), quota: Some(64 << 20), ..Default::default() });
+    let (alice, _) = app();
+    let ar = alice.signup(url.clone(), "alice".into(), "alice pw".into(), Some("setup-code".into())).unwrap();
+    let a = ar.account.id;
+    let (bob, bob_dir) = app();
+    let br = bob.signup(url.clone(), "bob".into(), "bob pw".into(), Some(alice.invite(a.clone()).unwrap())).unwrap();
+    let b = br.account.id;
+    assert!(bob.storage_limited(b.clone()).unwrap());
+
+    // Bob is the only owner of a vault alice uses: refused before anything is sent, naming it.
+    let team = bob.create_vault(b.clone(), "Team".into()).unwrap();
+    bob.share_vault(b.clone(), team.clone(), "alice".into(), Role::Writer, None).unwrap();
+    let refused = bob.delete_account(b.clone(), br.secret_key.clone(), "bob pw".into());
+    assert!(matches!(&refused, Err(PlaintextError::Invalid { message }) if message.contains("only owner of Team")), "{refused:?}");
+
+    // A wrong password is just that: the account stays open.
+    bob.share_vault(b.clone(), team.clone(), "alice".into(), Role::Owner, None).unwrap();
+    let wrong = bob.delete_account(b.clone(), br.secret_key.clone(), "guess".into());
+    assert!(matches!(wrong, Err(PlaintextError::WrongPassword)), "{wrong:?}");
+    assert_eq!(bob.accounts().len(), 1);
+
+    // The admin can't go while bob uses the server: the server's words, without wrapping.
+    let admin = alice.delete_account(a.clone(), ar.secret_key.clone(), "alice pw".into());
+    assert!(matches!(&admin, Err(PlaintextError::Invalid { message }) if message == "you're this server's admin, and others still use it"), "{admin:?}");
+    assert_eq!(admin.unwrap_err().to_string(), "You're this server's admin, and others still use it.");
+
+    // Bob goes, and this device forgets him; alice keeps Team.
+    bob.delete_account(b.clone(), br.secret_key.clone(), "bob pw".into()).unwrap();
+    assert!(bob.accounts().is_empty() && bob.vaults().is_empty());
+    assert!(!bob_dir.join("vaults").join(&b[..16]).exists());
+    assert!(matches!(bob.login(url.clone(), br.secret_key.clone(), "bob pw".into()), Err(PlaintextError::WrongPassword)));
+    alice.sync(a.clone()).unwrap();
+    assert!(alice.vaults().iter().any(|v| v.id == team));
+
+    // Now the last account may go.
+    alice.delete_account(a.clone(), ar.secret_key.clone(), "alice pw".into()).unwrap();
+    assert!(alice.accounts().is_empty());
+}

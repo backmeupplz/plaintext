@@ -592,8 +592,11 @@ class Model(val context: Context) {
         File(context.cacheDir, "open").deleteRecursively()
     }
 
-    /** Sign out of one account. A locked one's server session ends too when [withStored] (right after a biometric prompt). */
-    fun signOut(id: String, withStored: Boolean = false) = scope.launch {
+    /**
+     * Sign out of one account. A locked one's server session ends too when [withStored] (right after a biometric prompt).
+     * [deleted]: the core deleted the account and its copies already, so the server has nothing left to end.
+     */
+    fun signOut(id: String, withStored: Boolean = false, deleted: Boolean = false) = scope.launch {
         val server = known(id)?.server ?: return@launch
         // Replaced sessions not ended yet go too.
         val replaced = vault.sessionIds(id)
@@ -612,7 +615,7 @@ class Model(val context: Context) {
             clearScreen()
         }
         withContext(Dispatchers.IO) {
-            core.signOut(id, server, stored, replaced)
+            if (!deleted) core.signOut(id, server, stored, replaced)
             stored?.accountKey?.fill(0)
         }
         inbox = inbox - id

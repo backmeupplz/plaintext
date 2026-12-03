@@ -163,6 +163,7 @@ struct AccountSettings: View {
     @State private var lostKey = false
     @State private var changing = false
     @State private var confirmSignOut = false
+    @State private var deleting = false
     @State private var password = ""
     @State private var busy = false
     /// An unlock waiting for the account's security key, since this lock generation.
@@ -282,6 +283,9 @@ struct AccountSettings: View {
             }
             Section {
                 Button("Sign out of this account", role: .destructive) { confirmSignOut = true }
+                if info != nil {
+                    Button("Delete account", role: .destructive) { if secretKey() != nil { deleting = true } }
+                }
             }
         }
         .formStyle(.grouped)
@@ -299,6 +303,8 @@ struct AccountSettings: View {
         }
         .sheet(isPresented: Binding(get: { deviceCode != nil }, set: { if !$0 { deviceCode = nil } })) { AddDeviceSheet(code: deviceCode ?? "") }
         .sheet(isPresented: $changing) { ChangePassword(known: known) }
+        // Deleted: this screen has nothing left to show.
+        .sheet(isPresented: $deleting, onDismiss: { if model.known(known.id) == nil { dismiss() } }) { DeleteAccount(known: known) }
         .sheet(isPresented: Binding(get: { largeKey != nil }, set: { if !$0 { largeKey = nil } })) { LargeType(text: largeKey ?? "") }
         .alert("No Secret Key", isPresented: $lostKey) {} message: { Text(lostSecretKey) }
         .confirmationDialog("Sign out of \(known.name)?", isPresented: $confirmSignOut, titleVisibility: .visible) {
@@ -501,6 +507,77 @@ struct ChangePassword: View {
                 model.flash("Password changed")
                 // The signup login isn't edited automatically (#1248).
                 model.banner = "If your Personal vault has a login for this Plaintext account, update its password there too."
+                dismiss()
+            } catch { self.error = errorText(error) }
+        }
+    }
+}
+
+/// Deletes the account on its server for good, as `plaintext account delete` does
+/// (DESIGN "Deleting an account"), then forgets it on this device.
+struct DeleteAccount: View {
+    @EnvironmentObject var model: AppModel
+    @Environment(\.dismiss) private var dismiss
+    let known: KnownAccount
+    @State private var password = ""
+    @State private var limited = false
+    @State private var busy = false
+    @State private var error: String?
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Text("This deletes \(known.name) for good, with its agents, inbox and share links, and every vault nobody else uses. Vaults you share stay with the other members. Nobody can undo this or recover the data.")
+                    if model.account(known.id)?.plan != nil {
+                        Text("Its plan ends with it. A subscription is cancelled right away, so any paid time left on it ends there too.")
+                    }
+                    if limited {
+                        Text("A shared vault that counts against your storage is deleted for everyone if none of the others has room for it, unless you created it, still own it and this device can open it: then your account can't be deleted until one of them has room or you remove them.")
+                            .foregroundStyle(Palette.muted)
+                    }
+                }
+                Section {
+                    SecureField("Password", text: $password).textContentType(.password).onSubmit(delete)
+                } footer: {
+                    Text("Enter this account's password to confirm.")
+                }
+                if let error { Note(text: error, icon: "exclamationmark.circle", color: Palette.danger) }
+            }
+            .formStyle(.grouped)
+            .navigationTitle("Delete account")
+            .inlineTitle()
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(busy) }
+                ToolbarItem(placement: .confirmationAction) {
+                    if busy {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Button("Delete", role: .destructive, action: delete).disabled(password.isEmpty)
+                    }
+                }
+            }
+            .task { limited = (try? await model.call { [known] in try $0.storageLimited(account: known.id) }) ?? false }
+        }
+        // Not mid-deletion: whether it worked shows here.
+        .interactiveDismissDisabled(busy)
+        #if os(macOS)
+        .frame(width: 440, height: 420)
+        #endif
+    }
+
+    private func delete() {
+        guard !password.isEmpty, !busy else { return }
+        guard let sk = Keychain.secretKey(for: known) else { error = lostSecretKey; return }
+        let pw = password
+        busy = true
+        error = nil
+        Task {
+            defer { busy = false }
+            do {
+                try await model.call { [known] in try $0.deleteAccount(account: known.id, secretKey: sk, password: pw) }
+                model.signOut(known.id, deleted: true)
+                model.flash("Deleted \(known.name)")
                 dismiss()
             } catch { self.error = errorText(error) }
         }

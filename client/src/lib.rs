@@ -1836,6 +1836,8 @@ impl<T: Transport> Session<T> {
         // with the account; a 409 is worth a retry first.
         match self.sync() {
             Ok(()) | Err(Error::Server(413 | 507, _)) => {}
+            // Not the deletion's own 409s (below), which say what stands in the way.
+            Err(Error::Server(409, _)) => return Err(Error::Refused("another device changed a vault just now, so nothing was deleted: try again".into())),
             Err(e) => return Err(e),
         }
         let mut blocking = Vec::new();
@@ -1862,6 +1864,13 @@ impl<T: Transport> Session<T> {
             }
         }
         self.call("DELETE", "/v1/account", Some(&req))
+    }
+
+    /// Whether the server limits storage (`AccountResponse::limited`), as of the
+    /// last account fetch: then deleting the account can delete a shared vault
+    /// it pays for, or be refused over one (`delete_account`).
+    pub fn limited(&self) -> bool {
+        self.limited
     }
 
     pub fn logout(&self) -> Result<()> {

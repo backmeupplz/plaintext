@@ -7,6 +7,7 @@
 # With BIO=1 it checks that Face ID unlocks after sign-in and after a relaunch.
 # With COPY=1 it checks that Copy in a revealed password takes all of it.
 # With SHOTS=1 it takes screenshots of the password generator's button and sheet.
+# With DELETE=1 it deletes alice from Settings → her account → Delete account.
 #   apple/autofill.sh <simulator name or id> <output dir>
 # Needs apple/build-rust.sh first. Uses ports 7984 and 7985 and a temporary folder.
 set -eu
@@ -101,6 +102,7 @@ tests=-only-testing:PlaintextUITests/AutoFillTests/testFillsALoginInSafari
 [ "${COPY:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testCopyTakesTheWholeRevealedPassword
 [ "${SHOTS:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testGeneratorScreens
 [ "${CX:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testCredentialExchangeFromPasswords
+[ "${DELETE:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testDeleteAccount
 # A name means the newest runtime's simulator: pass an id for an older one.
 dest=name; echo "$sim" | grep -Eq '^[0-9A-F-]{36}$' && dest=id
 TEST_RUNNER_PT_SERVER=$url TEST_RUNNER_PT_SECRET_KEY=$sk TEST_RUNNER_PT_PASSWORD=$pw TEST_RUNNER_PT_SITE=http://localhost:7985/ \

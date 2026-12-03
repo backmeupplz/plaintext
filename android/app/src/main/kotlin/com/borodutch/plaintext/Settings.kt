@@ -233,6 +233,7 @@ fun AccountScreen(account: String) {
     var invite by remember { mutableStateOf<String?>(null) }
     var changing by remember { mutableStateOf(false) }
     var confirmSignOut by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     // This screen's unlock is waiting for the account's security key.
@@ -320,9 +321,13 @@ fun AccountScreen(account: String) {
                 }
             }
             TextButton(onClick = { confirmSignOut = true }) { Text("Sign out of this account", color = P.danger) }
+            if (info != null) TextButton(onClick = {
+                if (sk == null) model.say("This device lost its copy of the Secret Key. Sign in again with your Emergency Kit.") else deleting = true
+            }) { Text("Delete account", color = P.danger) }
         }
     }
     if (changing) ChangePasswordDialog(known) { changing = false }
+    if (deleting && sk != null) DeleteAccountDialog(known, sk, info?.plan != null) { deleting = false }
     if (confirmSignOut) AlertDialog(
         onDismissRequest = { confirmSignOut = false },
         title = { Text("Sign out of ${known.name}?") },
@@ -406,6 +411,53 @@ private fun ChangePasswordDialog(known: KnownAccount, onDismiss: () -> Unit) {
                     } catch (e: Exception) { error = errorText(e) } finally { busy = false }
                 }
             }) { if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Text("Change") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text("Cancel") } },
+    )
+}
+
+/** Deletes the account on its server for good, as `plaintext account delete` does (DESIGN "Deleting an account"), then forgets it here. */
+@Composable
+private fun DeleteAccountDialog(known: KnownAccount, sk: String, hasPlan: Boolean, onDismiss: () -> Unit) {
+    val model = LocalContext.current.model
+    var password by remember { mutableStateOf("") }
+    var limited by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(known.id) { limited = runCatching { model.call { it.storageLimited(known.id) } }.getOrDefault(false) }
+    fun delete() {
+        if (busy || password.isEmpty()) return
+        busy = true
+        error = null
+        val pw = password
+        model.act {
+            try {
+                model.call { it.deleteAccount(known.id, sk, pw) }
+                onDismiss()
+                // Its screen closes itself once the account is gone.
+                model.signOut(known.id, deleted = true)
+                model.flash("Deleted ${known.name}")
+            } catch (e: Exception) { error = errorText(e) } finally { busy = false }
+        }
+    }
+    AlertDialog(
+        // Not while it runs: its error would have nowhere to show.
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = { Text("Delete account") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("This deletes ${known.name} for good, with its agents, inbox and share links, and every vault nobody else uses. Vaults you share stay with the other members. Nobody can undo this or recover the data.", color = P.fg)
+                if (hasPlan) Text("Its plan ends with it. A subscription is cancelled right away, so any paid time left on it ends there too.", color = P.fg)
+                if (limited) Text("A shared vault that counts against your storage is deleted for everyone if none of the others has room for it, unless you created it, still own it and this device can open it: then your account can't be deleted until one of them has room or you remove them.", color = P.muted, style = MaterialTheme.typography.bodySmall)
+                Field("Password", password, { password = it }, kind = Input.Password, onDone = { delete() })
+                Text("Enter this account's password to confirm.", color = P.muted, style = MaterialTheme.typography.bodySmall)
+                ErrorNote(error)
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = !busy && password.isNotEmpty(), onClick = { delete() }) {
+                if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Text("Delete", color = P.danger)
+            }
         },
         dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text("Cancel") } },
     )

@@ -6,7 +6,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, RwLock};
 
-use plaintext_client::plaintext_core::api::{Hex, Identity, Kind, Role as CoreRole};
+use plaintext_client::plaintext_core::api::{AccountResponse, Hex, Identity, Kind, Role as CoreRole};
 use plaintext_client::plaintext_core::crypto::{SecretKey, derive};
 use plaintext_client::plaintext_core::item::{Field, Item, Section};
 use plaintext_client::plaintext_core::{self as core, Account, Content, tools};
@@ -1251,6 +1251,43 @@ impl PlaintextApp {
         let sk = SecretKey::parse(&secret_key)?;
         let old = Zeroizing::new(old_password);
         self.with(&account, |s| s.change_password(&derive(&old, &sk), &sk, &new_password).map_err(password_error))
+    }
+
+    /// Whether the account's server limits storage: then deleting the account
+    /// deletes a shared vault it pays for when none of the others has room for it,
+    /// or is refused over one it created (say so before `delete_account`). Asked
+    /// fresh, as the CLI does: a restored session guesses `true` until its first sync.
+    pub fn storage_limited(&self, account: String) -> Res<bool> {
+        self.peek(&account, |s| Ok(s.call::<AccountResponse>("GET", "/v1/account", None::<&()>).map_or(s.limited(), |a| a.limited())))
+    }
+
+    /// Delete this account on its server for good (DESIGN "Deleting an account"),
+    /// with its agents and every vault nobody else uses, then forget it on this
+    /// device as `sign_out` does. The server ends its sessions and cancels its
+    /// subscription itself. Needs the password again. A refusal (the only owner of
+    /// a vault others use, the admin while others use the server, a vault nobody
+    /// else has room for) is `Invalid`, saying why.
+    pub fn delete_account(&self, account: String, secret_key: String, password: String) -> Res<()> {
+        let sk = SecretKey::parse(&secret_key)?;
+        let pw = Zeroizing::new(password);
+        let a = self.acct(&account)?;
+        let mut s = a.session.lock().unwrap_or_else(|e| e.into_inner());
+        if let Err(e) = s.delete_account(&derive(&pw, &sk)) {
+            // What its sync pulled first is kept, as by any call.
+            let _ = self.persist(&a, &s);
+            return Err(match e {
+                // A dead session fails the sync before it with a 401 of its own.
+                ClientError::Server(401, m) if server_message(&m) == "re-enter your password" => PlaintextError::WrongPassword,
+                // The deletion's own refusals (a sync's conflict is `Refused` already).
+                ClientError::Server(409, m) => PlaintextError::Invalid { message: server_message(&m) },
+                e => e.into(),
+            });
+        }
+        // Not through `with`: a deleted account's copies aren't saved again.
+        self.drop_account(&account);
+        let _ = std::fs::remove_dir_all(self.dir_for(&s.account));
+        let _ = std::fs::remove_file(self.trust_file(&a.server, &s.account.id));
+        Ok(())
     }
 
     /// The QR another device scans to sign in (needs this account's Secret Key).

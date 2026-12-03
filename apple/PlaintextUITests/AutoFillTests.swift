@@ -216,6 +216,35 @@ final class AutoFillTests: XCTestCase {
         shot("unlocked-with-face-id")
     }
 
+    /// Settings → alice → Delete account, on iPhone and iPad: a wrong password is
+    /// refused in the sheet, the right one deletes her, and the app is back at first run.
+    func testDeleteAccount() throws {
+        try signIn(autoFill: false)
+        let tab = app.tabBars.buttons["Settings"]
+        if tab.exists { tab.tap() } else { wait(app.buttons["Settings"].firstMatch).tap() } // iPad: the sidebar's gear
+        wait(app.staticTexts["alice"]).tap()
+        let delete = app.buttons["Delete account"]
+        for _ in 0..<6 where !(delete.exists && delete.isHittable) { app.swipeUp() }
+        shot("account")
+        wait(delete).tap()
+        let pw = wait(app.secureTextFields["Password"])
+        shot("delete-account")
+        pw.tap()
+        pw.typeText("wrong")
+        wait(app.buttons["Delete"]).tap()
+        _ = wait(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'That password didn'")).firstMatch, 60)
+        shot("wrong-password")
+        pw.tap()
+        pw.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 5))
+        UIPasteboard.general.string = try XCTUnwrap(env["PT_PASSWORD"])
+        pw.doubleTap()
+        if app.menuItems["Paste"].waitForExistence(timeout: 3) { app.menuItems["Paste"].tap() } else { pw.typeText(env["PT_PASSWORD"]!) }
+        app.buttons["Delete"].tap()
+        // Her only account: the app is back where it started.
+        _ = wait(app.buttons["Create account"], 60)
+        shot("deleted")
+    }
+
     func testFillsALoginInSafari() throws {
         try signIn()
         openInSafari(try XCTUnwrap(env["PT_SITE"]))
