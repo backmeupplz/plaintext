@@ -1,13 +1,14 @@
 name: Windows
 # The Windows app's Core (accounts, unlock, Windows Hello sessions, items, the Emergency Kit) through the C# bindings,
-# against a local server: windows/test.sh. The WinUI windows themselves build only on Windows (windows/build.ps1), so a
-# Windows runner is #1283.
+# against a local server: windows/test.sh. The WinUI app itself builds only on Windows (windows/build.ps1), which no
+# Forgejo runner runs: GitHub's Windows runners build it from the mirror (.github/workflows/windows-app.yml), and the app
+# job below waits for that build of the pull request's commit.
 on:
   pull_request:
-    paths: ['windows/**', 'ffi/**', 'client/**', 'core/**', 'server/**', 'Cargo.lock', 'Cargo.toml', '.forgejo/workflows/windows.yml']
+    paths: ['windows/**', 'ffi/**', 'client/**', 'core/**', 'server/**', 'Cargo.lock', 'Cargo.toml', '.forgejo/workflows/windows.yml', '.github/workflows/windows-app.yml']
   push:
     branches: [main]
-    paths: ['windows/**', 'ffi/**', 'client/**', 'core/**', 'server/**', 'Cargo.lock', 'Cargo.toml', '.forgejo/workflows/windows.yml']
+    paths: ['windows/**', 'ffi/**', 'client/**', 'core/**', 'server/**', 'Cargo.lock', 'Cargo.toml', '.forgejo/workflows/windows.yml', '.github/workflows/windows-app.yml']
 permissions:
   contents: read
 concurrency:
@@ -58,6 +59,47 @@ jobs:
       - name: Test
         working-directory: ${{ env.SRC }}
         run: ulimit -n 4096 && windows/test.sh
+
+  # The WinUI app and its portable zip, built on GitHub by .github/workflows/windows-app.yml once the push mirror carries
+  # the commit over: this waits for that run and passes or fails with it. The zip is on the run's page. Outsiders' pull
+  # requests aren't branches here, so the mirror doesn't carry them and they get no app build.
+  app:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && contains(fromJSON('["backmeupplz","renovate","claude","radiant"]'), github.event.pull_request.user.login)
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    steps:
+      - run: command -v gh || { sudo apt-get update && sudo apt-get install -y gh; }
+      - name: The GitHub build of this commit
+        env:
+          # This step only reads, but the token can write (see release.yml). Unauthenticated calls from the shared runner
+          # hit GitHub's rate limits.
+          GH_TOKEN: ${{ secrets.GH_MIRROR_TOKEN }}
+          GH_REPO: ${{ github.repository }} # gh talks to github.com/backmeupplz/plaintext, not to the Forgejo remote
+          SHA: ${{ github.event.pull_request.head.sha }}
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+        run: |
+          seen=
+          for i in $(seq 160); do # 20 s apart: about 55 minutes
+            run=$(gh api -X GET repos/$GH_REPO/actions/workflows/windows-app.yml/runs -f head_sha="$SHA" -f branch="$BRANCH" -f event=push -f per_page=1 \
+              --jq '.workflow_runs[0] // empty | "\(.id) \(.status) \(.conclusion) \(.html_url)"') || run= # a failed call: ask again
+            set -- $run
+            if [ -z "$run" ]; then
+              [ -z "$seen" ] && [ "$i" -ge 30 ] && { echo "::error::No GitHub run for $SHA after 10 minutes. Sync the push mirror (POST /repos/$GITHUB_REPOSITORY/push_mirrors-sync), check the commit is on github.com's $BRANCH and that GH_MIRROR_TOKEN still works, then re-run this job."; exit 1; }
+            elif [ "$2" = completed ] && [ "$3" = cancelled ] && [ "$i" -lt 30 ]; then
+              : # an older run of this SHA, cancelled by a later push: a re-push of it gets a new run
+            elif [ "$2" = completed ]; then
+              echo "$4: $3"
+              [ "$3" = success ] || { echo "::error::The Windows app build $3: $4"; exit 1; }
+              zip=$(gh api "repos/$GH_REPO/actions/runs/$1/artifacts" --jq '[.artifacts[] | select(.name == "plaintext-windows-x64.zip") | .id][0] // empty') || zip=
+              if [ -n "$zip" ]; then echo "The zip: https://github.com/$GH_REPO/actions/runs/$1/artifacts/$zip"
+              else echo "No zip found on the run: nothing the app is built from changed, or the lookup failed."; fi
+              exit 0
+            elif [ -z "$seen" ]; then
+              echo "Waiting for $4"; seen=1
+            fi
+            sleep 20
+          done
+          echo "::error::The GitHub build of $SHA didn't finish in time"; exit 1
 
   # Outsiders' PRs: Linux, which downloads everything each time.
   windows-outside:

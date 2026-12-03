@@ -168,7 +168,7 @@ internal sealed class Store
         // This session outlives locks and password unlocks now; one it replaces is ended by the next new session.
         var id = Ffi.SessionId(u.Token);
         var old = HelloSessionId(account);
-        SaveSessionIds(account, [.. (old != null && old != id ? [old] : Array.Empty<string>()), .. SessionIds(account).Where(x => x != id)]);
+        SaveSessionIds(account, (string[])[.. (old != null && old != id ? [old] : Array.Empty<string>()), .. SessionIds(account).Where(x => x != id)]);
         Set("helloSession." + account, id);
     }
 

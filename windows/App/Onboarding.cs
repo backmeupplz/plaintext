@@ -193,7 +193,7 @@ sealed class OnboardingScreen : IScreen
                     if (mine != attempt) return;
                     server = a.Url;
                     info = i;
-                    model.Store.RecentServers = [a.Url, .. model.Store.RecentServers.Where(x => x != a.Url)];
+                    model.Store.RecentServers = (string[])[a.Url, .. model.Store.RecentServers.Where(x => x != a.Url)];
                     busy = false;
                     if (step == Step.Server) Go(create ? Step.Create : Step.Username);
                 }

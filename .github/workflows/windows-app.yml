@@ -1,0 +1,103 @@
+# The Windows app itself, on GitHub's Windows runners: no Forgejo runner runs Windows, and the WinUI build needs it (the
+# XAML compiler is a .NET Framework program, makepri a Windows one). Every branch push the mirror carries over runs this; Forgejo
+# ignores this directory. .forgejo/workflows/windows.yml's app job waits for this run of the pull request's commit and
+# fails with it. The portable zip is the run's plaintext-windows-x64.zip artifact. No secrets: the repo is public here.
+name: windows app
+on:
+  push:
+    branches: ['**'] # not tags
+permissions:
+  contents: read
+concurrency:
+  group: windows-app-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  # plaintext_ffi.dll and its C# bindings, cross-built on Linux by windows/build-rust.sh as everywhere else.
+  rust:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      build: ${{ steps.changes.outputs.build }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          filter: blob:none
+      - name: Whether the push touches what the app is built from
+        id: changes
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          # The paths of .forgejo/workflows/windows.yml. A branch compares with where it left main, as its pull request
+          # does, so each commit Forgejo runs the app job for has a run here that builds. Main compares with the push before.
+          base=$(git merge-base origin/main HEAD) || base= # no common history: build
+          [ "$GITHUB_REF" = refs/heads/main ] && base=$BEFORE
+          if git cat-file -e "$base^{commit}" 2>/dev/null &&
+            [ -z "$(git diff --name-only "$base" HEAD -- windows ffi client core server Cargo.lock Cargo.toml \
+              .forgejo/workflows/windows.yml .github/workflows/windows-app.yml)" ]; then
+            echo "Nothing the app is built from changed since $base: no build."
+            echo build=false >> "$GITHUB_OUTPUT"
+          else
+            echo build=true >> "$GITHUB_OUTPUT"
+          fi
+      - name: zig and cargo-zigbuild
+        if: steps.changes.outputs.build == 'true'
+        env:
+          ZIG_URL: https://ziglang.org/download/0.17.1/zig-x86_64-linux-0.17.1.tar.xz
+          ZIG_SHA256: 3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a
+          ZIGBUILD_URL: https://github.com/rust-cross/cargo-zigbuild/releases/download/v0.24.1/cargo-zigbuild-x86_64-unknown-linux-musl.tar.xz
+          ZIGBUILD_SHA256: f09b180a517af0e4dd4bffc921bb88e5ab705452a9dd948c61e489b3020c68c2
+        run: |
+          t="$RUNNER_TEMP/tools"
+          mkdir -p "$t/zig"
+          curl -sSfL "$ZIG_URL" -o "$t/zig.tar.xz"
+          curl -sSfL "$ZIGBUILD_URL" -o "$t/zigbuild.tar.xz"
+          printf '%s  %s\n' "$ZIG_SHA256" "$t/zig.tar.xz" "$ZIGBUILD_SHA256" "$t/zigbuild.tar.xz" | sha256sum -c
+          tar -xJf "$t/zig.tar.xz" -C "$t/zig" --strip-components 1
+          tar -xJf "$t/zigbuild.tar.xz" -C "$t" --strip-components 1 cargo-zigbuild-x86_64-unknown-linux-musl/cargo-zigbuild
+          echo "$t/zig" >> "$GITHUB_PATH"
+          echo "$t" >> "$GITHUB_PATH"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: steps.changes.outputs.build == 'true'
+      - if: steps.changes.outputs.build == 'true'
+        run: windows/build-rust.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.changes.outputs.build == 'true'
+        with:
+          name: generated
+          path: windows/Generated
+          retention-days: 1
+          if-no-files-found: error
+
+  # windows\build.ps1, as on a developer's Windows PC: the self-contained app and its portable zip.
+  app:
+    needs: rust
+    if: needs.rust.outputs.build == 'true'
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: generated
+          path: windows/Generated
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.400
+      - name: Build
+        shell: pwsh
+        run: |
+          windows\build.ps1
+          foreach ($f in 'Plaintext.exe', 'plaintext_ffi.dll') {
+            if (-not (Test-Path "windows\dist\Plaintext\$f")) { throw "$f is missing from windows\dist\Plaintext" }
+          }
+          Get-FileHash windows\dist\plaintext-windows-x64.zip
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: windows/dist/plaintext-windows-x64.zip
+          archive: false # the zip as it is; the artifact takes the file's name
+          retention-days: 30
+          if-no-files-found: error

@@ -58,6 +58,12 @@ each one installs over the last), signed with the PFX file named by `PLAINTEXT_M
 `PLAINTEXT_MSIX_PASSWORD`), whose subject must be the `Publisher` in `App/AppxManifest.xml`, and exports that certificate as
 `windows\dist\plaintext-test-builds.cer` to attach next to the MSIX.
 
+CI does the same on GitHub's Windows runners for every push the mirror carries over
+(`.github/workflows/windows-app.yml`). A run that changes the app keeps the zip as its `plaintext-windows-x64.zip`
+artifact for 30 days, and a pull request's `Windows / app` check on git.borodutch.com passes or fails with that run.
+On main a run can be cancelled by the next push, so not every commit there gets a zip. Outsiders' pull requests
+aren't branches here, so the mirror doesn't carry them and they get no app build.
+
 ## Layout
 
 - `Core/`: everything but the windows (accounts, unlock, Windows Hello sessions, items, the generator, the Emergency

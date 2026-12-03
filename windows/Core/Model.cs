@@ -237,7 +237,7 @@ internal sealed class Model
         pending = (info.Id, unlock);
         // Same name on the same server: an old account of a reset server is gone.
         var old = Known.Where(x => x.Id != k.Id && x.Name == k.Name).ToList();
-        Known = [.. Known.Where(x => x.Id != k.Id && x.Name != k.Name), k];
+        Known = (KnownAccount[])[.. Known.Where(x => x.Id != k.Id && x.Name != k.Name), k];
         // The account exists on the server now: a failed write (a full disk) still leaves the kit step to show.
         var saved = Saved(() => Store.Known = Known);
         foreach (var o in old) saved &= Saved(() => Store.Forget(o.Id));
@@ -359,7 +359,7 @@ internal sealed class Model
         {
             var left = old.Where(sid => { try { Core.EndOwnSession(account, sid); return false; } catch (Exception) { return true; } }).ToList();
             if (KnownAccount(account) == null || Store.SessionIds(account).LastOrDefault() != newId) return;
-            Saved(() => Store.SaveSessionIds(account, [.. left, newId]));
+            Saved(() => Store.SaveSessionIds(account, (string[])[.. left, newId]));
         });
     }
 
@@ -370,7 +370,7 @@ internal sealed class Model
         var hold = Store.HelloSessionId(account);
         var old = Store.SessionIds(account).Where(x => x != newId && x != hold).TakeLast(20).ToList();
         // A failed write (a full disk) keeps them in memory, and mustn't stop the unlock or sign-in that called this.
-        Saved(() => Store.SaveSessionIds(account, [.. old, newId]));
+        Saved(() => Store.SaveSessionIds(account, (string[])[.. old, newId]));
         return old;
     }
 
@@ -670,7 +670,7 @@ internal sealed class Model
             // Forgotten here first: the server may take a while, and the app may be closed meanwhile. A failed write still
             // ends the sessions, which a retry couldn't: the store has already dropped their ids in memory.
             var saved = Saved(() => Store.Forget(id));
-            Known = [.. Known.Where(k => k.Id != id)];
+            Known = (KnownAccount[])[.. Known.Where(k => k.Id != id)];
             saved &= Saved(() => Store.Known = Known);
             if (!saved) Warn($"This PC couldn't save that it signed out of {account.Name}, so it may show the account again after a restart. If it does, free some disk space and sign out of it again.");
             if (Known.Count == 0)
