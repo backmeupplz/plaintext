@@ -71,8 +71,11 @@ aren't branches here, so the mirror doesn't carry them and they get no app build
 - `App/`: the WinUI windows, built in code. `Platform.cs` holds the Windows parts: Windows Hello, DPAPI, the
   clipboard, and Auto-Type's keys and window checks. `Tray.cs` is the notification-area icon and the global shortcut,
   and `QuickAccess.cs` is the Quick Access window. `Core/AutoType.cs` decides what Auto-Type presses and what Quick
-  Access lists first.
+  Access lists first. `Account.cs` is Settings → an account (its plan, Add a device, the Emergency Kit again, the
+  password and its devices), and `Scan.cs` reads a sign-in QR code from the webcam, the screen or an image, with
+  `Core/Qr.cs` (ZXing) decoding it.
 
 For checking the UI: `PLAINTEXT_HOME=<dir>` keeps the data elsewhere, `PLAINTEXT_THEME=light|dark` overrides Windows'
 app mode, and, in a build made with `build.ps1 -Screenshots` (never one to ship), `PLAINTEXT_SCREENSHOTS=<dir>` makes a file `shot.txt` (`quick.txt` for Quick Access) appearing there save the window as the PNG it
-names (XAML draws it, so it works where screen capture of WinUI windows comes out black).
+names (XAML draws it, so it works where screen capture of WinUI windows comes out black), and `PLAINTEXT_NO_HELLO=1`
+makes Windows Hello count as not set up, for a PC where nobody can answer its prompts.

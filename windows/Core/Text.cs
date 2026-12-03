@@ -38,6 +38,16 @@ internal static class Text
 
     public static string Date(ulong ms) => DateTimeOffset.FromUnixTimeMilliseconds((long)ms).LocalDateTime.ToString("g", CultureInfo.CurrentCulture);
 
+    /// <summary>"Dec 29, 2026", from seconds since 1970.</summary>
+    public static string Day(ulong seconds) => DateTimeOffset.FromUnixTimeSeconds((long)seconds).LocalDateTime.ToString("MMM d, yyyy", CultureInfo.InvariantCulture);
+
+    /// <summary>"Trial, until Dec 29, 2026" or "Personal, ended Dec 29, 2026".</summary>
+    public static string Plan(PlanInfo p)
+    {
+        var name = p.Name.Length == 0 ? p.Name : char.ToUpperInvariant(p.Name[0]) + p.Name[1..];
+        return p.Until is ulong until ? $"{name}, {(p.Lapsed ? "ended" : "until")} {Day(until)}" : name;
+    }
+
     public static string KindName(string kind) =>
         Ffi.ItemKinds().FirstOrDefault(k => k.Id == kind)?.Name ?? (kind.Length == 0 ? kind : char.ToUpperInvariant(kind[0]) + kind[1..].Replace('_', ' '));
 

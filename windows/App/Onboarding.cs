@@ -1,20 +1,26 @@
+using System.Runtime.InteropServices.WindowsRuntime;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media.Imaging;
+using Microsoft.UI.Xaml.Printing;
 using uniffi.plaintext_ffi;
+using Windows.Data.Pdf;
+using Windows.Graphics.Printing;
 using Windows.Storage.Pickers;
+using Windows.Storage.Streams;
 using static Plaintext.Ui;
 
 namespace Plaintext;
 
 /// <summary>
-/// Welcome → Server → Create account → Emergency Kit → Windows Hello, or Welcome → Server → username → Secret Key →
-/// password. Also Settings → Add account, and with <c>signIn</c> the lock screen's sign-in, which starts at Server and
+/// Welcome → Server → Create account → Emergency Kit → Windows Hello, or Welcome → Server → username → the sign-in code
+/// (scanned) or the Secret Key (typed) → password. Also Settings → Add account, and with <c>signIn</c> the lock screen's sign-in, which starts at Server and
 /// leads to signing in, with creating an account as the secondary choice there. It holds the password only while typed.
 /// </summary>
 sealed class OnboardingScreen : IScreen
 {
-    enum Step { Welcome, Server, Create, Kit, Hello, Username, SecretKey, Password }
+    enum Step { Welcome, Server, Create, Kit, Hello, Username, Scan, SecretKey, Password }
 
     readonly Model model;
     readonly bool adding, signIn;
@@ -40,6 +46,8 @@ sealed class OnboardingScreen : IScreen
         this.adding = adding;
         this.signIn = signIn;
         this.onClose = onClose;
+        // The camera goes off with the screen (a lock, Settings closing), and comes back only when asked.
+        view.Unloaded += (_, _) => _ = StopCamera();
         if (signIn) Go(Step.Server); else Show();
     }
 
@@ -72,7 +80,13 @@ sealed class OnboardingScreen : IScreen
         Show();
     }
 
-    void Show() => view.Child = step switch
+    void Show()
+    {
+        if (step != Step.Scan && camera != null) _ = StopCamera();
+        view.Child = Draw();
+    }
+
+    UIElement Draw() => step switch
     {
         Step.Welcome => Welcome(),
         Step.Server => ServerStep(),
@@ -80,6 +94,7 @@ sealed class OnboardingScreen : IScreen
         Step.Kit => KitStep(),
         Step.Hello => HelloStep(),
         Step.Username => UsernameStep(),
+        Step.Scan => ScanStep(),
         Step.SecretKey => SecretKeyStep(),
         _ => PasswordStep(),
     };
@@ -226,51 +241,17 @@ sealed class OnboardingScreen : IScreen
         var setup = info?.Setup == true;
         var needsInvite = info?.Open == false && !first;
         var errorText = new TextBlock { Foreground = P.Danger, TextWrapping = TextWrapping.Wrap, FontSize = 13 };
-        var meter = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch };
         Button? go = null;
         bool Ready() => Ffi.ValidUsername(username.ToLowerInvariant()) && Ffi.PasswordStrength(password).Level >= 1
             && (!needsInvite || setup || invite.Trim().Length > 0) && (!setup || invite.Trim().Length > 0);
-        void Update() { meter.Content = Strength(password); if (go != null) go.IsEnabled = Ready() && !busy; }
+        void Update() { if (go != null) go.IsEnabled = Ready() && !busy; }
 
         var user = Field("Username", username, v => { username = v.ToLowerInvariant(); Update(); }, "alex");
         user.CharacterCasing = CharacterCasing.Lower;
-        var pw = new TextBox { Header = Header("Password"), Text = password, PlaceholderText = "A long, memorable password", FontFamily = Mono, CornerRadius = new CornerRadius(8) };
-        var hidden = new PasswordBox { Header = Header("Password"), Password = password, PlaceholderText = "A long, memorable password", FontFamily = Mono, CornerRadius = new CornerRadius(8) };
-        AutomationProperties.SetName(pw, "Password");
-        AutomationProperties.SetName(hidden, "Password");
-        var revealed = false;
-        var pwHost = new ContentControl { Content = hidden, HorizontalContentAlignment = HorizontalAlignment.Stretch };
-        void SetPassword(string v, bool fromBox)
-        {
-            password = v;
-            if (!fromBox) { pw.Text = v; hidden.Password = v; }
-            Update();
-        }
-        pw.TextChanged += (_, _) => { if (pw.Text != password) { password = pw.Text; hidden.Password = password; Update(); } };
-        hidden.PasswordChanged += (_, _) => { if (hidden.Password != password) { password = hidden.Password; pw.Text = password; Update(); } };
-        Button eye = null!;
-        void Reveal(bool on)
-        {
-            revealed = on;
-            pwHost.Content = on ? pw : hidden;
-            AutomationProperties.SetName(eye, on ? "Hide password" : "Show password");
-            ToolTipService.SetToolTip(eye, on ? "Hide password" : "Show password");
-        }
-        eye = Icon(Symbol.View, "Show password", () => Reveal(!revealed));
-        var wand = Icon(Symbol.Edit, "Generate a password", async () =>
-        {
-            if (await GeneratorDialog.Show(view.XamlRoot, model, GenScope.Account) is string g)
-            {
-                SetPassword(g, false);
-                Reveal(true);
-            }
-        }, P.Accent);
-        wand.Content = Glyph("\uE945", 16, P.Accent); // the wand
-        eye.VerticalAlignment = wand.VerticalAlignment = VerticalAlignment.Bottom;
         var body = new List<UIElement?>
         {
             Col(6, user, Muted("Lowercase letters, digits, dots, dashes or underscores. People share vaults with you by this name.", 12)),
-            Col(8, Spread(pwHost, eye, wand), meter, Muted("Not sure? The wand next to the eye suggests one that's easy to remember.", 12)),
+            Col(8, NewPassword(model, () => view.XamlRoot, "Password", password, v => { password = v; Update(); }), Muted("Not sure? The wand next to the eye suggests one that's easy to remember.", 12)),
         };
         if (setup)
         {
@@ -307,6 +288,50 @@ sealed class OnboardingScreen : IScreen
         }
         Update();
         return Page("Create your account", $"on {Text.Host(server)}", true, [.. body], go);
+    }
+
+    /// <summary>A new password: the field with its eye and the generator's wand, and the strength meter under it.</summary>
+    public static UIElement NewPassword(Model model, Func<XamlRoot> root, string header, string value, Action<string> changed)
+    {
+        var password = value;
+        var meter = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch, Content = Strength(value) };
+        var pw = new TextBox { Header = Header(header), Text = value, PlaceholderText = "A long, memorable password", FontFamily = Mono, CornerRadius = new CornerRadius(8) };
+        var hidden = new PasswordBox { Header = Header(header), Password = value, PlaceholderText = "A long, memorable password", FontFamily = Mono, CornerRadius = new CornerRadius(8) };
+        AutomationProperties.SetName(pw, header);
+        AutomationProperties.SetName(hidden, header);
+        var revealed = false;
+        var pwHost = new ContentControl { Content = hidden, HorizontalContentAlignment = HorizontalAlignment.Stretch };
+        void Set(string v)
+        {
+            if (v == password) return;
+            password = v;
+            if (pw.Text != v) pw.Text = v;
+            if (hidden.Password != v) hidden.Password = v;
+            meter.Content = Strength(v);
+            changed(v);
+        }
+        pw.TextChanged += (_, _) => Set(pw.Text);
+        hidden.PasswordChanged += (_, _) => Set(hidden.Password);
+        Button eye = null!;
+        void Reveal(bool on)
+        {
+            revealed = on;
+            pwHost.Content = on ? pw : hidden;
+            AutomationProperties.SetName(eye, on ? "Hide password" : "Show password");
+            ToolTipService.SetToolTip(eye, on ? "Hide password" : "Show password");
+        }
+        eye = Icon(Symbol.View, "Show password", () => Reveal(!revealed));
+        var wand = Icon(Symbol.Edit, "Generate a password", async () =>
+        {
+            if (await GeneratorDialog.Show(root(), model, GenScope.Account) is string g)
+            {
+                Set(g);
+                Reveal(true);
+            }
+        }, P.Accent);
+        wand.Content = Glyph("\uE945", 16, P.Accent); // the wand
+        eye.VerticalAlignment = wand.VerticalAlignment = VerticalAlignment.Bottom;
+        return Col(8, Spread(pwHost, eye, wand), meter);
     }
 
     async Task SaveLogin(SignupResult r, string pass)
@@ -354,15 +379,24 @@ sealed class OnboardingScreen : IScreen
         var buttons = new Grid { ColumnSpacing = 12 };
         buttons.ColumnDefinitions.Add(new ColumnDefinition());
         buttons.ColumnDefinitions.Add(new ColumnDefinition());
+        buttons.ColumnDefinitions.Add(new ColumnDefinition());
         var save = Secondary("Save as PDF", () => _ = SaveKit(r.SecretKey, r.Account.Server, r.Account.Username), icon: Symbol.Save);
+        var print = Secondary("Print", async () =>
+        {
+            if (!await PrintKit(model, r.SecretKey, r.Account.Server, r.Account.Username)) return;
+            kitSaved = true;
+            Show();
+        }, icon: Symbol.Print);
         var copy = Secondary("Copy as text", () =>
         {
             model.Copy(Kit.AsText(r.SecretKey, r.Account.Server, r.Account.Username), "Emergency Kit");
             kitSaved = true;
             Show();
         }, icon: Symbol.Copy);
-        Grid.SetColumn(copy, 1);
+        Grid.SetColumn(print, 1);
+        Grid.SetColumn(copy, 2);
         buttons.Children.Add(save);
+        buttons.Children.Add(print);
         buttons.Children.Add(copy);
         return Page(
             "Save your Emergency Kit",
@@ -370,7 +404,7 @@ sealed class OnboardingScreen : IScreen
             false, [.. body],
             buttons,
             Primary("I've saved it", () => Go(Step.Hello), kitSaved),
-            kitSaved ? null : Muted("Save or copy the kit first.", 12).Also(t => t.HorizontalAlignment = HorizontalAlignment.Center));
+            kitSaved ? null : Muted("Save, print or copy the kit first.", 12).Also(t => t.HorizontalAlignment = HorizontalAlignment.Center));
     }
 
     async Task SaveKit(string sk, string srv, string user)
@@ -407,6 +441,86 @@ sealed class OnboardingScreen : IScreen
         }
     }
 
+    /// <summary>
+    /// Windows' Print dialog for the kit: the same page as its PDF, drawn by Windows' own PDF renderer in memory (no file
+    /// in between). True once it went to the printer.
+    /// </summary>
+    public static async Task<bool> PrintKit(Model model, string sk, string srv, string user)
+    {
+        if (printing) return false; // one Print dialog at a time
+        printing = true;
+        try { return await Print(model, sk, srv, user); }
+        finally { printing = false; }
+    }
+
+    static bool printing;
+
+    static async Task<bool> Print(Model model, string sk, string srv, string user)
+    {
+        var hwnd = MainWindow.Instance.Hwnd;
+        var image = new Image { Stretch = Microsoft.UI.Xaml.Media.Stretch.Uniform };
+        try
+        {
+            using var pdf = new InMemoryRandomAccessStream();
+            await pdf.WriteAsync(Kit.Pdf(sk, srv, user).AsBuffer());
+            pdf.Seek(0);
+            var doc = await PdfDocument.LoadFromStreamAsync(pdf);
+            using var page = doc.GetPage(0);
+            using var png = new InMemoryRandomAccessStream();
+            await page.RenderToStreamAsync(png, new PdfPageRenderOptions { DestinationWidth = 2550 }); // 300 dpi on Letter
+            png.Seek(0);
+            var bmp = new BitmapImage();
+            await bmp.SetSourceAsync(png);
+            image.Source = bmp;
+        }
+        catch (Exception)
+        {
+            model.Say("Couldn't print the Emergency Kit. Save it as PDF and print that instead.");
+            return false;
+        }
+        var sheet = new Grid { Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.White), Children = { image } };
+        var job = new PrintDocument();
+        var source = job.DocumentSource;
+        job.Paginate += (_, e) =>
+        {
+            // The whole page, inside what the printer can reach, on whatever paper it has.
+            var d = e.PrintTaskOptions.GetPageDescription(0);
+            sheet.Width = d.PageSize.Width;
+            sheet.Height = d.PageSize.Height;
+            var r = d.ImageableRect;
+            image.Margin = new Thickness(r.Left, r.Top, Math.Max(0, d.PageSize.Width - r.Right), Math.Max(0, d.PageSize.Height - r.Bottom));
+            job.SetPreviewPageCount(1, PreviewPageCountType.Final);
+        };
+        job.GetPreviewPage += (_, e) => job.SetPreviewPage(e.PageNumber, sheet);
+        job.AddPages += (_, _) => { job.AddPage(sheet); job.AddPagesComplete(); };
+        var done = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        void Requested(PrintManager _, PrintTaskRequestedEventArgs e)
+        {
+            var task = e.Request.CreatePrintTask("Plaintext Emergency Kit", r => r.SetSource(source));
+            task.Completed += (_, c) => done.TrySetResult(c.Completion == PrintTaskCompletion.Submitted);
+        }
+        PrintManager? manager = null;
+        // The dialog takes the focus: "lock immediately" waits for it.
+        model.External = true;
+        try
+        {
+            manager = PrintManagerInterop.GetForWindow(hwnd);
+            manager.PrintTaskRequested += Requested;
+            if (!await PrintManagerInterop.ShowPrintUIForWindowAsync(hwnd)) return false;
+            return await done.Task;
+        }
+        catch (Exception)
+        {
+            model.Say("Windows couldn't open its Print dialog. Save the Emergency Kit as PDF and print that instead.");
+            return false;
+        }
+        finally
+        {
+            if (manager != null) manager.PrintTaskRequested -= Requested;
+            model.External = false;
+        }
+    }
+
     const string Finish = "onboarding/finish";
 
     UIElement HelloStep()
@@ -438,12 +552,109 @@ sealed class OnboardingScreen : IScreen
 
     UIElement UsernameStep()
     {
-        Button next = null!;
-        var user = Field("Username", username, v => { username = v.ToLowerInvariant(); next.IsEnabled = Ffi.ValidUsername(username); }, "alex");
+        Button typed = null!;
+        var user = Field("Username", username, v => { username = v.ToLowerInvariant(); typed.IsEnabled = Ffi.ValidUsername(username); }, "alex");
         user.CharacterCasing = CharacterCasing.Lower;
-        next = Primary("Continue", () => { if (Ffi.ValidUsername(username)) Go(Step.SecretKey); }, Ffi.ValidUsername(username));
+        typed = Secondary("Enter Secret Key", () => { if (Ffi.ValidUsername(username)) Go(Step.SecretKey); }, Ffi.ValidUsername(username));
         OnEnter(user, () => { if (Ffi.ValidUsername(username)) Go(Step.SecretKey); });
-        return Page("Sign in", "Type the username on your Emergency Kit. Next, you'll type its Secret Key.", true, [user], next);
+        return Page("Sign in",
+            "Scan the code on your Emergency Kit, or the one under Settings → Add a device on a device where you're already signed in. Or type your Secret Key from the kit.",
+            true, [user],
+            Primary("Scan from another device", () => Go(Step.Scan)),
+            typed);
+    }
+
+    QrCamera? camera;
+    string pasted = "";
+    /// <summary>The Scan step's error line on screen now: the camera reports to it, though it started on an earlier one.</summary>
+    TextBlock scanError = new();
+    bool scanning;
+
+    async Task StopCamera()
+    {
+        var c = camera;
+        camera = null;
+        if (c == null) return;
+        MainWindow.Instance.Away -= CameraAway;
+        await c.Stop();
+        if (step == Step.Scan) Show();
+    }
+
+    void CameraAway() => _ = StopCamera();
+
+    /// <summary>The sign-in code, from the webcam, the screen, an image, or pasted. It holds the server, username and Secret Key.</summary>
+    UIElement ScanStep()
+    {
+        var errorText = scanError = new TextBlock { Foreground = P.Danger, TextWrapping = TextWrapping.Wrap, FontSize = 13 };
+        AutomationProperties.SetLiveSetting(errorText, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
+        bool Use(string code)
+        {
+            if (step != Step.Scan) return false;
+            if (Ffi.ParseDeviceCode(code.Trim()) is not { } d) { scanError.Text = "That isn't a Plaintext sign-in code."; return false; }
+            try { server = Ffi.ServerAddress(d.Server).Url; }
+            catch (Exception e) { scanError.Text = Text.Error(e); return false; }
+            username = d.Username;
+            secretKey = d.SecretKey;
+            pasted = "";
+            _ = StopCamera();
+            // Back from the password leads to the username, as after typing the key.
+            step = path[^1];
+            path.RemoveAt(path.Count - 1);
+            Go(Step.Password);
+            return true;
+        }
+        // scanError, not errorText: the step can be drawn again (the camera stopping) while a scan runs.
+        async Task Try(Func<Task<string?>> read, string none, string failed)
+        {
+            if (scanning) return; // one screen capture or picker at a time
+            scanning = true;
+            scanError.Text = "";
+            string? code;
+            try { code = await read(); }
+            catch (Exception) { scanError.Text = failed; return; }
+            finally { scanning = false; }
+            if (code == null) scanError.Text = none;
+            else if (code.Length > 0) Use(code); // "": the picker was cancelled
+        }
+
+        var preview = new Border { CornerRadius = new CornerRadius(12), Background = P.Code, Height = 280, Visibility = Visibility.Collapsed };
+        if (camera != null) { preview.Child = camera.Preview.Detach(); preview.Visibility = Visibility.Visible; }
+        Button cam = null!;
+        cam = Secondary(camera == null ? "Use the camera" : "Turn the camera off", async () =>
+        {
+            if (camera != null) { await StopCamera(); return; }
+            cam.IsEnabled = false;
+            errorText.Text = "";
+            QrCamera c;
+            try { c = await QrCamera.Start(code => Use(code)); }
+            catch (Exception e) { errorText.Text = Text.Error(e); cam.IsEnabled = true; return; }
+            // Left the step meanwhile, or another start won.
+            if (step != Step.Scan || !view.IsLoaded || camera != null || MainWindow.Instance.OutOfSight) { await c.Stop(); return; }
+            camera = c;
+            MainWindow.Instance.Away += CameraAway;
+            Show();
+        }, icon: Symbol.Camera);
+        var screen = Secondary("Scan the screen", () => _ = Try(() => Scan.FromScreen(MainWindow.Instance.Hwnd),
+            "There's no QR code on the screen. Open the code on this screen, then try again.",
+            "Plaintext couldn't look at the screen. Choose an image of the code instead."), icon: Symbol.FullScreen);
+        var image = Secondary("Choose an image", () => _ = Try(async () =>
+        {
+            var picker = new FileOpenPicker { SuggestedStartLocation = PickerLocationId.PicturesLibrary, ViewMode = PickerViewMode.Thumbnail };
+            foreach (var t in new[] { ".png", ".jpg", ".jpeg", ".bmp", ".gif", ".tif", ".tiff", ".heic", ".webp" }) picker.FileTypeFilter.Add(t);
+            WinRT.Interop.InitializeWithWindow.Initialize(picker, MainWindow.Instance.Hwnd);
+            model.External = true;
+            Windows.Storage.StorageFile? file;
+            try { file = await picker.PickSingleFileAsync(); }
+            finally { model.External = false; }
+            return file == null ? "" : await Scan.FromFile(file);
+        }, "There's no QR code in that image.", "Plaintext can't read that image. Choose a PNG or JPEG of the code."), icon: Symbol.Pictures);
+        Button go = null!;
+        var paste = Field("Or paste the code", pasted, v => { pasted = v; go.IsEnabled = v.Trim().Length > 0; }, "plaintext:device:…", mono: true);
+        OnEnter(paste, () => Use(pasted));
+        go = Primary("Use this code", () => Use(pasted), pasted.Trim().Length > 0);
+        return Page("Scan from another device",
+            "Use the code on your Emergency Kit, or the one under Settings → Add a device on a device where you're already signed in. Hold it up to this PC's camera, open it on this screen, or choose a photo or screenshot of it.",
+            true, [preview, Col(10, cam, screen, image), paste, errorText], go);
     }
 
     UIElement SecretKeyStep()

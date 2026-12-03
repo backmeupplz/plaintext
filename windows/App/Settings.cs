@@ -5,13 +5,14 @@ using static Plaintext.Ui;
 
 namespace Plaintext;
 
-/// <summary>Settings: accounts (Emergency Kit, sign out, add one), security, the list's order, about.</summary>
+/// <summary>Settings: accounts (each opens its own page; add one), security, Quick Access, the list's order, about.</summary>
 sealed class SettingsPage
 {
     readonly Model model;
     readonly HomeScreen home;
     readonly Border host = new();
     OnboardingScreen? adding;
+    AccountPage? account;
 
     public SettingsPage(Model model, HomeScreen home)
     {
@@ -29,6 +30,7 @@ sealed class SettingsPage
     {
         var now = string.Join("|", model.Known.Select(k => k.Name + (model.Account(k.Id)?.Pending ?? null))) + model.HelloAvailable + model.Store.Hello + model.Running.Contains(Model.HelloWork);
         if (adding != null) adding.Refresh();
+        else if (account != null) account.Refresh();
         else if (now != shown) Build();
     }
 
@@ -51,6 +53,7 @@ sealed class SettingsPage
     {
         shown = string.Join("|", model.Known.Select(k => k.Name + (model.Account(k.Id)?.Pending ?? null))) + model.HelloAvailable + model.Store.Hello + model.Running.Contains(Model.HelloWork);
         if (adding != null) { host.Child = adding.View; return; }
+        if (account != null) { host.Child = account.View; return; }
         var col = Col(12, Title("Settings", 26));
 
         col.Children.Add(Label("Accounts").Also(l => l.Margin = new Thickness(0, 8, 0, 0)));
@@ -58,26 +61,27 @@ sealed class SettingsPage
         {
             var info = model.Account(k.Id);
             var status = info == null ? " · Locked" : info.Pending ? " · Changes waiting to sync" : "";
-            var sk = model.Store.SecretKey(k.Id);
-            var kitMenu = new MenuFlyout();
-            var savePdf = new MenuFlyoutItem { Text = "Save Emergency Kit as PDF", IsEnabled = sk != null };
-            savePdf.Click += (_, _) => _ = OnboardingScreen.SaveKitFile(model, sk!, k.Server, k.Username);
-            var copyText = new MenuFlyoutItem { Text = "Copy Emergency Kit as text", IsEnabled = sk != null };
-            copyText.Click += (_, _) => model.Copy(Kit.AsText(sk!, k.Server, k.Username), "Emergency Kit");
-            var signOut = new MenuFlyoutItem { Text = "Sign out of this account", Foreground = P.Danger };
-            signOut.Click += async (_, _) =>
+            var row = Spread(Row(12, Glyph("\uE77B", 18, P.Accent), Col(0, T(k.Username, 15), Muted(k.Host + status, 12))).Also(r => r.VerticalAlignment = VerticalAlignment.Center),
+                Glyph("\uE76C", 12, P.Muted).Also(g => g.VerticalAlignment = VerticalAlignment.Center)); // the chevron
+            var open = new Button
             {
-                if (await Confirm(host.XamlRoot, $"Sign out of {k.Name}?", "This PC forgets the account and its Secret Key. To use it here again, sign in with its Emergency Kit.", "Sign out"))
-                    model.Act("signout/" + k.Id, () => model.SignOut(k.Id));
+                Content = row,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                Background = P.Surface,
+                BorderBrush = P.Line,
+                CornerRadius = new CornerRadius(12),
+                Padding = new Thickness(12, 10, 12, 10),
             };
-            kitMenu.Items.Add(savePdf);
-            kitMenu.Items.Add(copyText);
-            kitMenu.Items.Add(new MenuFlyoutSeparator());
-            kitMenu.Items.Add(signOut);
-            var more = Icon(Symbol.More, $"{k.Username}: more", () => { });
-            more.Flyout = kitMenu;
-            var row = Spread(Row(12, Glyph("\uE77B", 18, P.Accent), Col(0, T(k.Username, 15), Muted(k.Host + status, 12))).Also(r => r.VerticalAlignment = VerticalAlignment.Center), more);
-            col.Children.Add(Card(row, 10));
+            AutomationProperties.SetName(open, k.Name + status);
+            open.Click += (_, _) =>
+            {
+                AccountPage? page = null;
+                // A page that's gone (its account signed out, a timer of its own) never closes the one open now.
+                page = account = new AccountPage(model, k, () => { if (account == page) { account = null; Build(); } });
+                Build();
+            };
+            col.Children.Add(open);
         }
         col.Children.Add(Secondary("Add account", () =>
         {

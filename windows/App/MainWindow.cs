@@ -94,6 +94,7 @@ sealed class MainWindow : Window
             e.Cancel = true;
             quick?.Hide();
             AppWindow.Hide();
+            Away?.Invoke();
             Model.Lock(); // as quitting did: closing still ends the session, and Quick Access asks Windows Hello
         };
         // A copied secret isn't left behind for the next app. Quick Access, hidden, would keep the app running.
@@ -103,11 +104,18 @@ sealed class MainWindow : Window
             tray?.Dispose();
             Application.Current.Exit();
         };
-        AppWindow.Changed += (_, e) => { if (e.DidPresenterChange || e.DidSizeChange) if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized }) Model.Backgrounded(); };
+        AppWindow.Changed += (_, e) =>
+        {
+            if ((e.DidPresenterChange || e.DidSizeChange) && AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized })
+            {
+                Away?.Invoke();
+                Model.Backgrounded();
+            }
+        };
         // Locking Windows (Win+L, the lid, a screen saver with a password) locks Plaintext too.
         subclass = (h, msg, w, l, id, data) =>
         {
-            if (msg == Native.WM_WTSSESSION_CHANGE && (int)w == Native.WTS_SESSION_LOCK) DispatcherQueue.TryEnqueue(() => { quick?.Hide(); Model.Lock(); });
+            if (msg == Native.WM_WTSSESSION_CHANGE && (int)w == Native.WTS_SESSION_LOCK) DispatcherQueue.TryEnqueue(() => { quick?.Hide(); Away?.Invoke(); Model.Lock(); });
             return Native.DefSubclassProc(h, msg, w, l);
         };
         Native.SetWindowSubclass(Hwnd, subclass, 1, 0);
@@ -127,6 +135,12 @@ sealed class MainWindow : Window
         _ = Init();
         Screenshots.Watch(root, "shot.txt");
     }
+
+    /// <summary>The window went out of sight: hidden in the notification area, minimized, or Windows locked. The camera stops.</summary>
+    public event Action? Away;
+
+    /// <summary>Hidden in the notification area or minimized.</summary>
+    public bool OutOfSight => !AppWindow.IsVisible || AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized };
 
     /// <summary>Another app holds the chosen shortcut, so Quick Access opens only from the notification-area icon.</summary>
     public bool HotkeyTaken => tray?.HotkeyTaken ?? true;
@@ -160,7 +174,7 @@ sealed class MainWindow : Window
 
     async Task Init()
     {
-        Model.HelloAvailable = await WindowsHello.Available();
+        Model.HelloAvailable = await WindowsHello.Available() && !Screenshots.NoHello;
         Render();
         // Windows Hello asks as Plaintext opens; the lock screen couldn't before it knew Hello is there.
         if (screen is UnlockScreen u) u.AutoPrompt();

@@ -32,5 +32,6 @@
   <Capabilities>
     <rescap:Capability Name="runFullTrust" />
     <rescap:Capability Name="unvirtualizedResources" />
+    <DeviceCapability Name="webcam" /><!-- Scan from another device -->
   </Capabilities>
 </Package>

@@ -35,6 +35,17 @@ var german = Encoding.Latin1.GetString(Kit.Pdf(signup.SecretKey, signup.Account.
 System.Globalization.CultureInfo.CurrentCulture = culture;
 Check(!System.Text.RegularExpressions.Regex.IsMatch(german[german.IndexOf("stream")..german.IndexOf("endstream")], @"\d,\d"), "the kit's numbers don't take a comma-decimal locale's commas");
 Check(Kit.AsText("A1-X", "https://s", "alex") == "Plaintext Emergency Kit\nServer: https://s\nUsername: alex\nSecret Key: A1-X", "the kit as text");
+var kitCode = Ffi.DeviceCode(signup.Account.Server, "alex", signup.SecretKey);
+Check(Qr.Read(QrPixels(kitCode, dark: false, clear: false), QrSide(kitCode), QrSide(kitCode)) == kitCode, "the kit's QR code reads back");
+Check(Qr.Read(QrPixels(kitCode, dark: true, clear: false), QrSide(kitCode), QrSide(kitCode)) == kitCode, "light on dark too");
+Check(Qr.Read(QrPixels(kitCode, dark: false, clear: true), QrSide(kitCode), QrSide(kitCode)) == kitCode, "and on a transparent background");
+Check(Qr.Read(new byte[64 * 64 * 4], 64, 64) == null, "a picture without a code reads as none");
+Check(Ffi.ParseDeviceCode(kitCode) is { Username: "alex" } d0 && d0.SecretKey == signup.SecretKey && d0.Server == signup.Account.Server, "and it signs in to that account");
+var culture0 = System.Globalization.CultureInfo.CurrentCulture;
+System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.InvariantCulture;
+Check(Text.Plan(new PlanInfo("trial", 1798545600, false, null)) == "Trial, until Dec 29, 2026" && Text.Plan(new PlanInfo("personal", 1798545600, true, null)) == "Personal, ended Dec 29, 2026"
+    && Text.Plan(new PlanInfo("family", null, false, null)) == "Family", "a plan's name and date");
+System.Globalization.CultureInfo.CurrentCulture = culture0;
 Check(await m.Added(signup.Account, signup.Unlock, signup.SecretKey, useHello: true), "onboarding opens the account");
 Check(!m.Locked && !m.Onboarding && hello.Prompts == 1, "turning on Windows Hello asked it once");
 Check(m.Store.HasSession(signup.Account.Id), "the session is sealed for Windows Hello");
@@ -122,6 +133,40 @@ catch (PlaintextException.WrongPassword) { Check(m.Locked, "a wrong password fai
 await m.Unlock(m.Known[0], password);
 Check(!m.Locked, "the password opens it");
 Check(hello.Prompts == 2, "and doesn't ask Windows Hello, which still has its session");
+
+// ----- Settings → the account -----
+var me = m.Known[0];
+var devices = await m.Call(c => c.Sessions(me.Id));
+Check(devices.Count(x => x.Current) == 1 && devices.Length >= 2, "Devices lists this PC's sessions, with this one marked");
+var shown = await m.DeviceCode(me.Id);
+Check(shown == kitCode, "Add a device shows the same code as the kit, after Windows Hello");
+hello.Refuse = true;
+Check(await m.DeviceCode(me.Id) == null, "and nothing when Windows Hello doesn't confirm it's you");
+hello.Refuse = false;
+const string password2 = "a different horse battery staple";
+try { await m.ChangePassword(me.Id, "wrong", password2); Check(false, "changing the password needs the current one"); }
+catch (PlaintextException.WrongPassword) { Check(true, "changing the password needs the current one"); }
+await m.ChangePassword(me.Id, password, password2);
+m.Lock();
+await m.UnlockWithHello();
+Check(!m.Locked, "Windows Hello still opens it after the password changed (the server ended its session, so this one took its place)");
+m.Lock();
+try { await m.Unlock(me, password); Check(false, "the old password no longer opens it"); }
+catch (PlaintextException.WrongPassword) { Check(true, "the old password no longer opens it"); }
+await m.Unlock(me, password2);
+Check(!m.Locked, "the new one does");
+await m.ChangePassword(me.Id, password2, password);
+Check(!m.Locked, "and back again");
+m.Lock();
+await m.Unlock(me, password);
+hello.Refuse = true;
+await m.ChangePassword(me.Id, password, password2);
+Check(!m.Store.HasSession(me.Id), "a change Windows Hello doesn't confirm still goes through, and drops the session the server ended");
+hello.Refuse = false;
+await m.ChangePassword(me.Id, password2, password);
+m.Lock();
+await m.Unlock(me, password);
+Check(!m.Locked && m.Store.HasSession(me.Id), "and the next password unlock seals it again");
 m.Lock();
 hello.Reset();
 await m.UnlockWithHello();
@@ -225,6 +270,33 @@ Check(m.Store.SecretKey(signup.Account.Id) == null, "and forgets its Secret Key"
 Console.WriteLine(failures == 0 ? "All passed" : $"{failures} failed");
 return failures == 0 ? 0 : 1;
 
+/// <summary>The QR code QRCoder draws (as the kit and Add a device do), as BGRA pixels at 4 per module.</summary>
+static int QrSide(string text) => QrMatrix(text).Count * 4;
+
+static List<System.Collections.BitArray> QrMatrix(string text)
+{
+    using var gen = new QRCoder.QRCodeGenerator();
+    return gen.CreateQrCode(text, QRCoder.QRCodeGenerator.ECCLevel.M).ModuleMatrix;
+}
+
+static byte[] QrPixels(string text, bool dark, bool clear)
+{
+    var m = QrMatrix(text);
+    var side = m.Count * 4;
+    var px = new byte[side * side * 4];
+    for (var y = 0; y < side; y++)
+        for (var x = 0; x < side; x++)
+        {
+            var on = m[y / 4][x / 4] != dark;
+            var p = (y * side + x) * 4;
+            // Premultiplied: a clear pixel is all zeros.
+            if (clear && !on) continue;
+            px[p] = px[p + 1] = px[p + 2] = on ? (byte)0 : (byte)255;
+            px[p + 3] = 255;
+        }
+    return px;
+}
+
 static bool PdfOffsetsOk(byte[] pdf)
 {
     var s = Encoding.Latin1.GetString(pdf);
@@ -246,9 +318,10 @@ sealed class FakeHello : IHello
     public Task<byte[]?> Key(bool create)
     {
         Prompts++;
-        return Fail ? throw new InvalidOperationException("Windows Hello broke.") : Task.FromResult<byte[]?>((byte[])key.Clone());
+        return Fail ? throw new InvalidOperationException("Windows Hello broke.") : Task.FromResult(Refuse ? null : (byte[]?)key.Clone());
     }
-    public Task<bool> Confirm(string message) => Task.FromResult(true);
+    public bool Refuse;
+    public Task<bool> Confirm(string message) => Task.FromResult(!Refuse);
     public Task Delete() { Deleted = true; return Task.CompletedTask; }
     public void Reset() => key = RandomNumberGenerator.GetBytes(32);
     public byte[] Current => (byte[])key.Clone();

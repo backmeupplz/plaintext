@@ -91,6 +91,7 @@ sealed class HomeScreen : IScreen
 
     void Layout(double width)
     {
+        var was = narrow;
         narrow = width < 720;
         wide = width >= 1080;
         sidebar.Visibility = wide ? Visibility.Visible : Visibility.Collapsed;
@@ -103,7 +104,9 @@ sealed class HomeScreen : IScreen
         Grid.SetColumnSpan(listPane, narrow ? 2 : 1);
         if (narrow) Grid.SetColumn(detailPane, 1); else Grid.SetColumn(detailPane, 2);
         Grid.SetColumnSpan(detailPane, narrow ? 2 : 1);
-        ShowPane(); // Back appears in narrow windows
+        // Back appears in narrow windows. Not on every resize: that would take a page down and up again (an account page
+        // reading its devices, the camera on the sign-in step).
+        if (narrow != was || detailPane.Child == null) ShowPane();
     }
 
     /// <summary>Back, in a narrow window, to the list.</summary>

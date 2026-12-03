@@ -503,7 +503,7 @@ internal sealed class Model
     /// <summary>Unlock one account with its password; the Secret Key is kept on this PC.</summary>
     public async Task Unlock(KnownAccount k, string password)
     {
-        var sk = Store.SecretKey(k.Id) ?? throw new UserError("This PC lost its copy of the Secret Key. Sign in again with your Emergency Kit.");
+        var sk = Store.SecretKey(k.Id) ?? throw new UserError(LostKey);
         var e = epoch;
         opening++;
         LoginResult r;
@@ -686,6 +686,46 @@ internal sealed class Model
         if (Locked) { Notify(); return; }
         Reload();
         if (Known.Count > 0 && Accounts.Length == 0) Lock();
+    }
+
+    public const string LostKey = "This PC lost its copy of the Secret Key. Sign in again with your Emergency Kit.";
+
+    /// <summary>
+    /// Change an open account's password. The server ends every other session, so when Windows Hello keeps another one
+    /// (this one was opened with the password), this one is sealed in its place, or Windows Hello wouldn't open it again.
+    /// </summary>
+    public async Task ChangePassword(string id, string old, string password)
+    {
+        var sk = Store.SecretKey(id) ?? throw new UserError(LostKey);
+        await Call(c => c.ChangePassword(id, sk, old, password));
+        if (!Store.Hello || !HelloAvailable || Store.HelloSessionId(id) is not { } held) return;
+        // The password changed whatever happens next. Re-sealing is best effort: where it doesn't happen, the session
+        // the server just ended is forgotten, so the next unlock asks for the password and seals again.
+        var e = epoch;
+        try
+        {
+            var u = await Call(c => c.UnlockData(id));
+            try
+            {
+                if (Ffi.SessionId(u.Token) == held) return;
+                if (!await Seal(id, u, create: false)) Saved(() => Store.ForgetSession(id));
+            }
+            finally { CryptographicOperations.ZeroMemory(u.AccountKey); }
+        }
+        catch (Exception) { Saved(() => Store.ForgetSession(id)); }
+        // Locked while Windows Hello asked: the lock wiped its key, so it doesn't stay in memory now.
+        if (epoch != e) Wipe(ref helloKey);
+    }
+
+    /// <summary>
+    /// Settings → Add a device: the sign-in code another device scans (server, username and Secret Key), once Windows
+    /// Hello confirms it's the PC's owner where it's set up. Null when it didn't.
+    /// </summary>
+    public async Task<string?> DeviceCode(string id)
+    {
+        var sk = Store.SecretKey(id) ?? throw new UserError(LostKey);
+        if (HelloAvailable && !await hello.Confirm("Confirm it's you to show the sign-in code")) return null;
+        return Core.AddDeviceCode(id, sk);
     }
 
     // ----- Data -----

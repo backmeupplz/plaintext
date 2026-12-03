@@ -21,6 +21,9 @@ static class Screenshots
     public static readonly string? Dir = null;
 #endif
 
+    /// <summary>PLAINTEXT_NO_HELLO=1, in a screenshots build only: Windows Hello counts as not set up, for a PC where nobody can answer its prompts.</summary>
+    public static bool NoHello => Dir != null && Environment.GetEnvironmentVariable("PLAINTEXT_NO_HELLO") == "1";
+
     static readonly List<FileSystemWatcher> watchers = [];
 
     /// <summary>Each window watches its own trigger file: shot.txt for the main window, quick.txt for Quick Access.</summary>
