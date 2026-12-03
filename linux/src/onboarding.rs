@@ -647,6 +647,7 @@ pub fn fingerprint_missing(model: &Model, s: &fprint::Status) -> Option<&'static
         fprint::Status::NotEnrolled => Some(
             "No fingerprint is set up on this computer yet, so you'll type your password to unlock. Add one in your system's settings (or with fprintd-enroll), then turn fingerprint unlock on in Plaintext's settings.",
         ),
+        fprint::Status::NoAnswer => Some("The fingerprint reader didn't answer, so fingerprint unlock can't be turned on right now. Open Plaintext's settings again in a moment to try again."),
         fprint::Status::Ready if !model.keys.has_secret_service() => Some(
             "This computer has no keyring (Secret Service, such as GNOME Keyring or KWallet) to keep your session in, so you'll type your password to unlock.",
         ),

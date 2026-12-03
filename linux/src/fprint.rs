@@ -22,29 +22,46 @@ pub enum Status {
     /// A reader, but no finger enrolled for this user.
     NotEnrolled,
     Ready,
+    /// fprintd didn't answer (a timeout, or it's restarting): there may well be a reader, so look again later.
+    NoAnswer,
+}
+
+/// What a failed fprintd call says: only these names are a definite answer.
+fn status_of(e: &glib::Error) -> Status {
+    match gio::DBusError::remote_error(e).as_deref() {
+        Some("net.reactivated.Fprint.Error.NoSuchDevice" | "org.freedesktop.DBus.Error.ServiceUnknown") => Status::NoReader,
+        Some("net.reactivated.Fprint.Error.NoEnrolledPrints") => Status::NotEnrolled,
+        // PermissionDenied included: fprintd says it too when polkit itself fails (restarting, say).
+        _ => Status::NoAnswer,
+    }
 }
 
 async fn proxy(path: &str, iface: &str) -> Result<gio::DBusProxy, glib::Error> {
     gio::DBusProxy::for_bus_future(gio::BusType::System, gio::DBusProxyFlags::DO_NOT_AUTO_START_AT_CONSTRUCTION, None, BUS, path, iface).await
 }
 
-async fn device() -> Option<gio::DBusProxy> {
-    let manager = proxy("/net/reactivated/Fprint/Manager", "net.reactivated.Fprint.Manager").await.ok()?;
+/// The reader, or why not. No system bus at all (a sandbox, say) counts as no reader.
+async fn device() -> Result<gio::DBusProxy, Status> {
+    let manager = proxy("/net/reactivated/Fprint/Manager", "net.reactivated.Fprint.Manager").await.map_err(|_| Status::NoReader)?;
     // Starts fprintd on demand (it's D-Bus activated and exits when idle).
-    let r = manager.call_future("GetDefaultDevice", None, gio::DBusCallFlags::NONE, TIMEOUT).await.ok()?;
-    let path: glib::variant::ObjectPath = r.child_value(0).get()?;
-    proxy(path.as_str(), "net.reactivated.Fprint.Device").await.ok()
+    let r = manager.call_future("GetDefaultDevice", None, gio::DBusCallFlags::NONE, TIMEOUT).await.map_err(|e| status_of(&e))?;
+    let path: glib::variant::ObjectPath = r.child_value(0).get().ok_or(Status::NoAnswer)?;
+    proxy(path.as_str(), "net.reactivated.Fprint.Device").await.map_err(|_| Status::NoAnswer)
 }
 
 pub async fn status() -> Status {
-    let Some(dev) = device().await else { return Status::NoReader };
+    let dev = match device().await {
+        Ok(d) => d,
+        Err(s) => return s,
+    };
     // "" is the user calling; no claim is needed to list.
     match dev.call_future("ListEnrolledFingers", Some(&("",).to_variant()), gio::DBusCallFlags::NONE, TIMEOUT).await {
         Ok(v) => match v.child_value(0).get::<Vec<String>>() {
             Some(f) if !f.is_empty() => Status::Ready,
             _ => Status::NotEnrolled,
         },
-        Err(_) => Status::NotEnrolled,
+        // fprintd says NoEnrolledPrints rather than an empty list; a timeout or a restart is no answer.
+        Err(e) => status_of(&e),
     }
 }
 
@@ -55,6 +72,11 @@ pub enum Outcome {
     /// Too many fingers that didn't match, the reader went away, or fprintd refused: use the password.
     Failed(String),
     Cancelled,
+}
+
+/// A failed check's reason without "Use your password", for a place that has no password to fall back on.
+pub fn reason(text: &str) -> &str {
+    text.split(" Use your password").next().unwrap_or(text)
 }
 
 /// A check in progress. Dropping it doesn't stop it: call [`Verify::cancel`] (the reader stays claimed until then,
@@ -103,7 +125,7 @@ impl Verify {
         };
         let this = v.clone();
         glib::spawn_future_local(async move {
-            let Some(dev) = device().await else { return this.finish(Outcome::Failed("The fingerprint reader isn't available. Use your password.".into())).await };
+            let Ok(dev) = device().await else { return this.finish(Outcome::Failed("The fingerprint reader isn't available. Use your password.".into())).await };
             // An earlier check still letting go of the reader (bounded: each of its calls times out).
             while held(0) > 0 && !this.state.done.get() {
                 glib::timeout_future(std::time::Duration::from_millis(50)).await;
@@ -209,5 +231,23 @@ impl Verify {
         if let Some(f) = self.state.on_done.borrow_mut().take() {
             f(outcome);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_definite_errors_say_no_reader() {
+        let remote = |name: &str| status_of(&gio::DBusError::new_for_dbus_error(name, "x"));
+        assert_eq!(remote("net.reactivated.Fprint.Error.NoEnrolledPrints"), Status::NotEnrolled);
+        assert_eq!(remote("net.reactivated.Fprint.Error.NoSuchDevice"), Status::NoReader);
+        assert_eq!(remote("org.freedesktop.DBus.Error.ServiceUnknown"), Status::NoReader);
+        // fprintd restarting, or a timeout: the Show button stays behind the reader.
+        assert_eq!(remote("org.freedesktop.DBus.Error.NoReply"), Status::NoAnswer);
+        assert_eq!(remote("net.reactivated.Fprint.Error.PermissionDenied"), Status::NoAnswer);
+        assert_eq!(status_of(&glib::Error::new(gio::IOErrorEnum::TimedOut, "x")), Status::NoAnswer);
+        assert_eq!(reason("Another app is using the fingerprint reader. Use your password, or try again."), "Another app is using the fingerprint reader.");
     }
 }

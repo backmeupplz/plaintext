@@ -862,6 +862,9 @@ pub fn csv(text: &str) -> Result<Vec<Imported>, ImportError> {
     let notes = col(&["notes", "note", "extra", "comment", "comments"]);
     let totp = col(&["otpauth", "totp", "login_totp", "otp", "otp_auth"]);
     let tags = col(&["tags", "folder", "grouping"]);
+    // KeePassXC's Group is the path from the database's root group ("Root/Work/Email"), whatever it's called:
+    // what's below the root is the tag, so entries in the root itself get none.
+    let group = col(&["group"]);
     // Bitwarden's custom fields: "name: value" lines. The CSV doesn't say which
     // are secret, so they all come in concealed.
     let custom = col(&["fields"]);
@@ -885,6 +888,12 @@ pub fn csv(text: &str) -> Result<Vec<Imported>, ImportError> {
             tags: get(r, tags).split([',', ';']).map(str::trim).filter(|t| !t.is_empty()).map(String::from).collect(),
             ..Default::default()
         };
+        if let Some((_, g)) = get(r, group).split_once('/')
+            && !g.trim().is_empty()
+            && !it.tags.iter().any(|t| t == g.trim())
+        {
+            it.tags.push(g.trim().to_string());
+        }
         if it.title.is_empty() {
             it.title = url_v.split("//").nth(1).unwrap_or(&url_v).split('/').next().unwrap_or_default().to_string();
         }
@@ -934,6 +943,9 @@ pub(crate) mod tests {
         assert_eq!(it.urls, ["https://mail.example"]);
         assert_eq!(it.notes, "a note");
         assert!(it.totp.starts_with("otpauth://"));
+        assert!(it.tags.is_empty(), "the root group is no tag");
+        let nested = format!("{}\"Passwords/Work/Ops\",\"VPN\",\"me\",\"pw\",\"\",\"\",\"\",\"0\",\"\",\"\"\n", t);
+        assert_eq!(csv(&nested).unwrap()[0].items[1].0.tags, ["Work/Ops"], "below a renamed root, as a nested tag");
     }
 
     #[test]

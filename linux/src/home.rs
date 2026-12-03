@@ -1053,10 +1053,12 @@ impl WatchHeader {
         if self.breach.is_active() != on {
             self.breach.set_active(on);
         }
-        let known = on && m.breach_checked.get() && !m.breach_checking.get();
         let watch = m.watch.borrow();
         let with = |f: Finding| watch.iter().filter(|w| w.findings.contains(&f)).count();
         let breached = m.live_breaches().len();
+        // The count the Breached list shows: a finished check's, or what an edit, a change to the items or a check
+        // that didn't finish left of the last one while the next one runs.
+        let known = on && (m.breach_checked.get() || breached > 0);
         let ns = [known.then_some(breached), Some(with(Finding::Weak)), Some(with(Finding::Reused)), Some(with(Finding::Unsecured)), Some(with(Finding::NoTwoFactor))];
         for ((l, card), (n, name)) in self.counts.iter().zip(ns.iter().zip(STATS)) {
             l.set_text(&n.map_or("–".to_string(), |n| n.to_string()));

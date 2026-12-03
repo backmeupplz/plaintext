@@ -925,6 +925,7 @@ pub fn server_info(server: String) -> Res<ServerInfo> {
 /// characters of its SHA-1 hash leave the device.
 #[uniffi::export]
 pub fn breach_count(password: String) -> Res<u64> {
+    let password = Zeroizing::new(password);
     let (prefix, suffix) = tools::breach_prefix(&password);
     let (status, body) = Http::new("https://api.pwnedpasswords.com").send("GET", &format!("/range/{prefix}"), None, None)?;
     if status != 200 {

@@ -144,11 +144,37 @@ fn private_dir(p: &PathBuf) -> std::io::Result<()> {
 }
 
 /// Write `bytes` to a file the person picked, readable only by them: one that was there already keeps none of its
-/// old mode (`mode` only applies to a new file), and gets it before the bytes go in. Best effort: a phone or a
-/// network share (gvfs) may refuse modes, and the save still goes through there.
+/// old mode (`mode` only applies to a new file), and gets it before the bytes go in. Someone else's file there (a
+/// 0664 one in a shared group folder, say) can't be chmodded, so it's replaced with a new one of theirs, or nothing is
+/// written (and it's left as it was) when that isn't allowed. A phone or a network share (gvfs) may refuse modes for
+/// files that are theirs, and the save still goes through there.
 pub fn write_owner_only(path: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
-    let mut f = std::fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(path)?;
-    let _ = f.set_permissions(std::fs::Permissions::from_mode(0o600));
+    use std::os::unix::fs::MetadataExt;
+    let owner_only = || std::fs::Permissions::from_mode(0o600);
+    // A new file is ours whatever owner the mount reports (vfat shows them all as someone's): only one that was
+    // there already gets the owner check after the open.
+    let mut fresh = std::fs::symlink_metadata(path).is_err();
+    if let Ok(m) = std::fs::metadata(path)
+        && std::fs::set_permissions(path, owner_only()).is_err()
+        && m.mode() & 0o077 != 0
+        && m.uid() != unsafe { libc::geteuid() }
+        // One they could write to anyway: someone's read-only file stays theirs (the open below fails on it).
+        && std::fs::OpenOptions::new().write(true).open(path).is_ok()
+    {
+        std::fs::remove_file(path)?;
+        fresh = true;
+    }
+    // Truncated on open (an ftruncate later is something a phone's mount may not do): a file of someone else's
+    // swapped in since the look above comes out empty, but none of the export goes into it.
+    let mut f = std::fs::OpenOptions::new().write(true).create(true).truncate(true).create_new(fresh).mode(0o600).open(path)?;
+    if f.set_permissions(owner_only()).is_err()
+        && !fresh
+        && let Ok(m) = f.metadata()
+        && m.mode() & 0o077 != 0
+        && m.uid() != unsafe { libc::geteuid() }
+    {
+        return Err(std::io::ErrorKind::PermissionDenied.into());
+    }
     f.write_all(bytes)
 }
 

@@ -378,7 +378,7 @@ pub fn unlock_screen(model: &Rc<Model>) -> gtk::Widget {
                     }
                     Outcome::Failed(t) => {
                         s2.set_text(&t);
-                        // Gone, the reader stops gating this.
+                        // Gone, the reader stops gating this (fprintd not answering doesn't count as gone).
                         let m3 = m3.clone();
                         glib::spawn_future_local(async move {
                             m3.check_fingerprint().await;

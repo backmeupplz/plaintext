@@ -705,10 +705,15 @@ fn device_group(model: &Rc<Model>, k: &Known, verify: &Rc<RefCell<Option<Verify>
         Rc::new(move || {
             text.borrow_mut().take();
             if let (Some(c), Some(h), Some(s)) = (code.upgrade(), hide_row.upgrade(), show.upgrade()) {
+                // Hide it now from the keyboard, or the minute ran out while its button had the focus: the focus moves
+                // to Show. Not when it's somewhere else, such as a dialog opened over Settings.
+                let had = h.root().and_then(|r| r.focus()).is_some_and(|f| f.is_ancestor(&h));
                 c.set_visible(false);
                 h.set_visible(false);
                 s.set_visible(true);
-                s.grab_focus();
+                if had {
+                    s.grab_focus();
+                }
             }
         })
     };
@@ -749,31 +754,53 @@ fn device_group(model: &Rc<Model>, k: &Known, verify: &Rc<RefCell<Option<Verify>
         })
     };
     let (m, verify, status) = (model.clone(), verify.clone(), status.downgrade());
-    show.connect_clicked(move |_| {
-        let Some(status) = status.upgrade() else { return };
-        if verify.borrow().as_ref().is_some_and(Verify::running) {
+    let asking = Rc::new(std::cell::Cell::new(false));
+    show.connect_clicked(move |b| {
+        if asking.get() || verify.borrow().as_ref().is_some_and(Verify::running) {
             return;
         }
-        if m.fingerprint.get() != Some(true) {
-            return reveal();
-        }
-        status.set_visible(true);
-        status.set_text("Touch the fingerprint reader to show the code.");
-        let (s1, s2, reveal, m2) = (status.clone(), status.clone(), reveal.clone(), m.clone());
-        *verify.borrow_mut() = Some(Verify::start(
-            move |t| s1.set_text(t),
-            move |o| match o {
-                Outcome::Matched => reveal(),
-                Outcome::Failed(t) => {
-                    s2.set_text(&t);
-                    // Gone, the reader stops gating it.
-                    glib::spawn_future_local(async move {
-                        m2.check_fingerprint().await;
-                    });
+        asking.set(true);
+        let (m, verify, status, reveal, asking, b) = (m.clone(), verify.clone(), status.clone(), reveal.clone(), asking.clone(), b.downgrade());
+        glib::spawn_future_local(async move {
+            // Not looked at yet, or fprintd didn't answer last time: ask now.
+            if m.fingerprint.get().is_none() {
+                if let Some(s) = status.upgrade() {
+                    s.set_visible(true);
+                    s.set_text("Checking the fingerprint reader…");
                 }
-                Outcome::Cancelled => s2.set_visible(false),
-            },
-        ));
+                m.check_fingerprint().await;
+            }
+            asking.set(false);
+            if let Some(s) = status.upgrade() {
+                s.set_visible(false);
+            }
+            // Settings closed or the app locked meanwhile: a check started now would hold the reader with nothing to stop it.
+            if m.locked.get() || !b.upgrade().is_some_and(|b| b.is_mapped()) {
+                return;
+            }
+            let Some(status) = status.upgrade() else { return };
+            // Only a definite no reader (or no finger) opens it without one: fprintd not answering keeps it gated.
+            if m.fingerprint.get() == Some(false) {
+                return reveal();
+            }
+            status.set_visible(true);
+            status.set_text("Touch the fingerprint reader to show the code.");
+            let (s1, s2, m2) = (status.clone(), status.clone(), m.clone());
+            *verify.borrow_mut() = Some(Verify::start(
+                move |t| s1.set_text(t),
+                move |o| match o {
+                    Outcome::Matched => reveal(),
+                    Outcome::Failed(t) => {
+                        s2.set_text(&format!("{} Try again, or type the Secret Key from your Emergency Kit on the new device.", crate::fprint::reason(&t)));
+                        // Gone, the reader stops gating it (an error from fprintd doesn't count as gone).
+                        glib::spawn_future_local(async move {
+                            m2.check_fingerprint().await;
+                        });
+                    }
+                    Outcome::Cancelled => s2.set_visible(false),
+                },
+            ));
+        });
     });
     g
 }

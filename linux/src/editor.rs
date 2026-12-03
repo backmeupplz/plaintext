@@ -701,8 +701,11 @@ pub fn editor(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>, account: String
                 let r = m
                     .call(move |c| {
                         // Watchtower's breach count for the old password goes with it.
-                        let before = it2.as_ref().and_then(|id| c.item(a2.clone(), v2.clone(), id.clone()).ok()).map(|d| d.password).unwrap_or_default();
-                        let changed = before != data.password;
+                        let before = it2.as_ref().and_then(|id| c.item(a2.clone(), v2.clone(), id.clone()).ok());
+                        let changed = before.as_ref().map_or("", |d| &d.password) != data.password;
+                        if let Some(b) = before {
+                            crate::model::scrub(b);
+                        }
                         match it2 {
                             Some(id) => c.put_item(a2, v2, Some(id), data).map(|_| ()),
                             None => c.add_item(a2, v2, nid2, data),

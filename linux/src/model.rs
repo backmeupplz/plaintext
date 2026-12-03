@@ -130,6 +130,8 @@ pub struct Model {
     /// The passwords the last check started on (`password_items`): an import, a sync or another account unlocked
     /// changes it, and the check is out of date.
     breach_items: Cell<u64>,
+    /// `breached` keys whose items were listed at the last reload: `live_breaches` without a pass over every item.
+    live_breached: RefCell<Vec<String>>,
     /// Bumped by a lock or a new check: a check still running stops.
     breach_run: Arc<AtomicU64>,
     /// Counts looked up since the last lock, by the password's SHA-256, so checking again after an edit asks only
@@ -212,6 +214,7 @@ impl Model {
             breach_checked: Cell::new(false),
             breach_error: RefCell::default(),
             breach_items: Cell::new(0),
+            live_breached: RefCell::default(),
             breach_run: Arc::default(),
             breach_seen: Arc::default(),
             changing: Cell::new(false),
@@ -413,10 +416,13 @@ impl Model {
         self.pending.borrow().as_ref().map(|p| p.0.clone())
     }
 
-    /// Look at the reader again (it may have been plugged in, or a finger enrolled, since).
+    /// Look at the reader again (it may have been plugged in, or a finger enrolled, since). fprintd not answering
+    /// changes nothing (it may be restarting): that's no sign the reader is gone.
     pub async fn check_fingerprint(&self) -> fprint::Status {
         let s = fprint::status().await;
-        self.fingerprint.set(Some(s == fprint::Status::Ready));
+        if s != fprint::Status::NoAnswer {
+            self.fingerprint.set(Some(s == fprint::Status::Ready));
+        }
         s
     }
 
@@ -878,10 +884,20 @@ impl Model {
             *self.selected.borrow_mut() = None;
         }
         *self.watch.borrow_mut() = self.core.watchtower();
+        // One pass over every item for the breach check, only while there's one to look after.
+        let breached = !self.breached.borrow().is_empty();
+        let every = (breached || self.breach_checked.get()).then(|| self.core.items(None, None, String::new(), false));
         // Items came or changed since the breach check: it no longer counts as finished (Watchtower checks again).
-        if self.breach_checked.get() && self.password_items() != self.breach_items.get() {
+        if self.breach_checked.get() && every.as_deref().map(password_hash) != Some(self.breach_items.get()) {
             self.breach_checked.set(false);
         }
+        *self.live_breached.borrow_mut() = match every.filter(|_| breached) {
+            Some(every) => {
+                let b = self.breached.borrow();
+                every.iter().map(|i| ItemRef::of(i).key()).filter(|k| b.contains_key(k)).collect()
+            }
+            None => Vec::new(),
+        };
         let q = self.query.borrow().clone();
         let filter = self.filter.borrow().clone();
         let all = |archived: bool| self.core.items(None, None, q.clone(), archived);
@@ -1222,13 +1238,11 @@ impl Model {
         (watch.len() + extra) as u32
     }
 
-    /// The breached items still listed: not deleted, archived, left or signed out of since the check.
+    /// The breached items still listed: not deleted, archived, left or signed out of since the check (as of the last
+    /// reload, which every change to the items is followed by).
     pub fn live_breaches(&self) -> Vec<String> {
         let b = self.breached.borrow();
-        if b.is_empty() {
-            return Vec::new();
-        }
-        self.core.items(None, None, String::new(), false).iter().map(|i| ItemRef::of(i).key()).filter(|k| b.contains_key(k)).collect()
+        self.live_breached.borrow().iter().filter(|k| b.contains_key(*k)).cloned().collect()
     }
 
     fn forget_breach_lookups(&self) {
@@ -1257,12 +1271,7 @@ impl Model {
 
     /// Which items have a password, and when each last changed, as one number.
     fn password_items(&self) -> u64 {
-        use std::hash::{Hash, Hasher};
-        let mut h = std::hash::DefaultHasher::new();
-        for i in self.core.items(None, None, String::new(), false).iter().filter(|i| i.has_password) {
-            (&i.account_id, &i.vault_id, &i.id, i.updated).hash(&mut h);
-        }
-        h.finish()
+        password_hash(&self.core.items(None, None, String::new(), false))
     }
 
     /// Watchtower is on screen: check for breaches if it's on and no check has finished since the last lock, edit or
@@ -1325,8 +1334,8 @@ impl Model {
         if self.changing.replace(true) {
             return;
         }
-        let pw = crate::editor::generate_for(self, crate::editor::GenScope::Item, true);
-        let (r2, rr, p2) = (r.clone(), r.clone(), pw.clone());
+        let mut pw = zeroize::Zeroizing::new(crate::editor::generate_for(self, crate::editor::GenScope::Item, true));
+        let (r2, rr, p2) = (r.clone(), r.clone(), pw.to_string());
         let (this, e) = (self.clone(), self.epoch.get());
         glib::spawn_future_local(async move {
             let r = this.call(move |c| c.keep_password(r2.account, r2.vault, r2.item, p2)).await;
@@ -1338,7 +1347,8 @@ impl Model {
             match r {
                 Ok(()) => {
                     if let Ok(mut d) = this.core.item(rr.account, rr.vault, rr.item) {
-                        d.password = pw;
+                        // The old password, now in the item's history: this copy goes.
+                        drop(zeroize::Zeroizing::new(std::mem::replace(&mut d.password, std::mem::take(&mut *pw))));
                         edit(&this, d);
                     }
                 }
@@ -1415,13 +1425,15 @@ impl Model {
         let e = self.epoch.get();
         let this = self.clone();
         glib::spawn_future_local(async move {
-            let r = this.call(move |c| std::fs::read(&path).map(|data| c.import_items(account, format, data, None))).await;
+            let r = this.call(move |c| read_import(&path).map(|data| c.import_items(account, format, data, None))).await;
             this.importing.set(false);
-            let Ok(r) = r else {
-                if !this.locked.get() {
-                    this.say("Couldn't read that file. Check that you can open it, then try again.");
+            let r = match r {
+                Ok(r) => r,
+                Err(_) if this.locked.get() => return,
+                Err(e) if e.kind() == std::io::ErrorKind::FileTooLarge => {
+                    return this.say("That file is over 1 GB, too big to be an export. Check that you picked the right one.");
                 }
-                return;
+                Err(_) => return this.say("Couldn't read that file. Check that you can open it, then try again."),
             };
             let locked = this.epoch.get() != e;
             if !this.locked.get() {
@@ -1466,6 +1478,45 @@ pub fn count(n: impl Into<u64>, one: &str, many: &str) -> String {
     format!("{grouped} {}", if n == 1 { one } else { many })
 }
 
+/// Wipe an item read only to look at: its password, old passwords, notes, one-time code setup and fields.
+pub fn scrub(mut d: ItemData) {
+    use zeroize::Zeroize;
+    d.password.zeroize();
+    d.notes.zeroize();
+    d.totp.zeroize();
+    d.password_history.iter_mut().for_each(|p| p.password.zeroize());
+    d.sections.iter_mut().flat_map(|s| &mut s.fields).for_each(|f| f.value.zeroize());
+}
+
+/// Which of `items` have a password, and when each last changed, as one number, whatever order they come in.
+fn password_hash(items: &[ItemSummary]) -> u64 {
+    use std::hash::{BuildHasher, BuildHasherDefault};
+    let h = BuildHasherDefault::<std::hash::DefaultHasher>::default();
+    items.iter().filter(|i| i.has_password).fold(0u64, |acc, i| acc.wrapping_add(h.hash_one((&i.account_id, &i.vault_id, &i.id, i.updated))))
+}
+
+/// The largest file Import reads: exports with attachments (1PUX) can be big, but not this big.
+const MAX_IMPORT: u64 = 1 << 30;
+
+/// An export to import, unless it's bigger than any export (a file picked by mistake, say).
+fn read_import(path: &std::path::Path) -> std::io::Result<Vec<u8>> {
+    use std::io::Read;
+    let f = std::fs::File::open(path)?;
+    let too_big = || std::io::Error::from(std::io::ErrorKind::FileTooLarge);
+    let len = f.metadata()?.len();
+    if len > MAX_IMPORT {
+        return Err(too_big());
+    }
+    // Room for all of it up front, so no unzeroized copy is left behind by growing. The size can be wrong (a pipe,
+    // /proc): the read stops past the limit anyway.
+    let mut data = zeroize::Zeroizing::new(Vec::with_capacity(len as usize));
+    f.take(MAX_IMPORT + 1).read_to_end(&mut data)?;
+    if data.len() as u64 > MAX_IMPORT {
+        return Err(too_big());
+    }
+    Ok(std::mem::take(&mut *data))
+}
+
 /// How many breaches each item's password was seen in (those seen at all), asking only about passwords not in `seen`;
 /// `None` when `run` was superseded (a lock, the check turned off, or a newer check). Stops at the first failed lookup:
 /// offline, each of the rest would wait out its own timeout.
@@ -1478,8 +1529,9 @@ fn breach_counts(c: &PlaintextApp, now: &AtomicU64, run: u64, seen: &Mutex<HashM
         }
         let r = ItemRef::of(&s);
         // Signed out of meanwhile (a lock moves `run` on): the rest still counts.
-        let Ok(d) = c.item(r.account.clone(), r.vault.clone(), r.item.clone()) else { continue };
-        let pw = zeroize::Zeroizing::new(d.password);
+        let Ok(mut d) = c.item(r.account.clone(), r.vault.clone(), r.item.clone()) else { continue };
+        let pw = zeroize::Zeroizing::new(std::mem::take(&mut d.password));
+        scrub(d);
         if pw.is_empty() {
             continue;
         }
@@ -1585,6 +1637,41 @@ fn next_problem(all: &[String], turn: &Cell<usize>) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn breach_staleness_ignores_order() {
+        let item = |id: &str, updated| ItemSummary {
+            account_id: "acc".into(),
+            vault_id: "v".into(),
+            vault_name: String::new(),
+            id: id.into(),
+            kind: "login".into(),
+            title: String::new(),
+            subtitle: String::new(),
+            favorite: false,
+            archived: false,
+            trashed: 0,
+            has_username: false,
+            has_password: true,
+            has_totp: false,
+            tags: vec![],
+            updated,
+        };
+        let (a, b) = (item("a", 1), item("b", 2));
+        assert_eq!(password_hash(&[a.clone(), b.clone()]), password_hash(&[b.clone(), a.clone()]));
+        assert_ne!(password_hash(&[a.clone(), b]), password_hash(&[a, item("b", 3)]), "an edit counts");
+    }
+
+    #[test]
+    fn import_stops_at_a_gigabyte() {
+        let path = std::env::temp_dir().join(format!("plaintext-import-{}", std::process::id()));
+        let f = std::fs::File::create(&path).unwrap();
+        f.set_len(MAX_IMPORT + 1).unwrap();
+        assert_eq!(read_import(&path).unwrap_err().kind(), std::io::ErrorKind::FileTooLarge);
+        f.set_len(3).unwrap();
+        assert_eq!(read_import(&path).unwrap(), [0, 0, 0]);
+        let _ = std::fs::remove_file(&path);
+    }
 
     #[test]
     fn problems_take_turns() {
