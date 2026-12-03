@@ -20,7 +20,7 @@ const copy = (text) => copyText(text, say)
 let toastTimer
 function toast(text, action) {
   clearTimeout(toastTimer)
-  toastBox.replaceChildren(el('span', {}, text), action && el('button', { type: 'button', onclick: () => (toastBox.hidden = true, action.run()) }, action.label))
+  toastBox.replaceChildren(el('span', {}, text), action ? el('button', { type: 'button', onclick: () => (toastBox.hidden = true, action.run()) }, action.label) : '')
   toastBox.hidden = false
   toastTimer = setTimeout(() => (toastBox.hidden = true), action ? 8000 : 4000)
 }
