@@ -98,6 +98,8 @@ pub struct Model {
 
     syncing: Cell<bool>,
     sync_again: Cell<bool>,
+    /// How many sync problems the banner has shown (`show_problems`).
+    problem_turn: Cell<usize>,
     /// `now()`: counts the time asleep too.
     last_touch: Cell<Duration>,
     banner_text: RefCell<Option<String>>,
@@ -138,6 +140,7 @@ impl Model {
             version: Cell::new(0),
             syncing: Cell::new(false),
             sync_again: Cell::new(false),
+            problem_turn: Cell::new(0),
             last_touch: Cell::new(now()),
             banner_text: RefCell::default(),
             fingerprint: Cell::new(None),
@@ -746,14 +749,10 @@ impl Model {
         });
     }
 
-    /// What the sync couldn't do (a vault that didn't verify, a damaged copy).
+    /// What the sync couldn't do (a vault that didn't verify, a damaged copy, a vault to leave).
     fn show_problems(&self) {
-        let first = self.accounts.borrow().iter().flat_map(|a| a.problems.clone()).next();
-        if let Some(p) = first {
-            // The client's text can end with a CLI hint.
-            let p = p.split(" (plaintext ").next().unwrap_or(&p).to_string();
-            let mut c = p.chars();
-            let p: String = c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default();
+        let all: Vec<String> = self.accounts.borrow().iter().flat_map(|a| a.problems.clone()).collect();
+        if let Some(p) = next_problem(&all, &self.problem_turn) {
             self.say(&p);
         }
     }
@@ -881,4 +880,32 @@ pub fn date_text(ms: u64) -> String {
 /// The clipboard as GDK sees it.
 pub fn clipboard() -> Option<gdk::Clipboard> {
     gdk::Display::default().map(|d| d.clipboard())
+}
+
+/// The banner shows one problem at a time, each in turn: the same one every time would
+/// hide the rest (another account's read-only notice behind a vault to leave, say).
+fn next_problem(all: &[String], turn: &Cell<usize>) -> Option<String> {
+    if all.is_empty() {
+        return None;
+    }
+    let p = &all[turn.get() % all.len()];
+    turn.set(turn.get() + 1);
+    // The client's text can end with a CLI hint.
+    let p = p.split(" (plaintext ").next().unwrap_or(p);
+    let mut c = p.chars();
+    Some(c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn problems_take_turns() {
+        let turn = Cell::new(0);
+        let all = ["vault to leave (plaintext vault leave x)".to_string(), "read-only".to_string()];
+        let shown: Vec<_> = (0..3).filter_map(|_| next_problem(&all, &turn)).collect();
+        assert_eq!(shown, ["Vault to leave", "Read-only", "Vault to leave"]);
+        assert_eq!(next_problem(&[], &turn), None);
+    }
 }
