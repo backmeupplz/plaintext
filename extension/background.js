@@ -52,6 +52,12 @@ async function remember(a, acct) {
   await chrome.storage.session.set({ [`session:${a.key}`]: acct.sessionState() })
 }
 
+/** The server's notice, until it's dismissed: said to be from the server, as plain text. No network. */
+function notice(a, acct) {
+  const n = JSON.parse(acct.notice())
+  return n && { text: `A notice from ${hostOf(a.server)}: ${n.text}`, key: a.key, notice: n.id, url: n.url }
+}
+
 /** Sync, keep this device's copies, and return what the user should know:
  *  `{ text, key, vault, about, unsent }`, where `vault` is one the problem offers
  *  to leave, `about` the vault it's about, and `unsent` a vault whose changes
@@ -62,9 +68,10 @@ async function sync(a, acct) {
     // The client's text starts lower case ("vault Team wasn't updated…"); other
     // problems (one starting with a username, say) are shown as they are.
     problems = JSON.parse(await acct.sync()).map((p) => ({ text: p.text.charAt(0).toUpperCase() + p.text.slice(1), key: a.key, vault: p.leave, about: p.vault, unsent: p.unsent }))
-    // The server's notice, until it's dismissed: said to be from the server, as plain text.
-    const n = JSON.parse(acct.notice())
-    if (n) problems.unshift({ text: `A notice from ${hostOf(a.server)}: ${n.text}`, key: a.key, notice: n.id, url: n.url })
+    const n = notice(a, acct)
+    if (n) problems.unshift(n)
+    // Kept for `notices`: an account picked up again after the browser suspended us has none until a sync.
+    await chrome.storage.session.set({ [`notice:${a.key}`]: n })
   } catch (e) {
     // The server ended the session (expired, or signed out elsewhere): unlock again.
     if (e.name === 'signed_out') await forget(a.key)
@@ -95,7 +102,7 @@ async function logout(a, token) {
 async function forget(key) {
   open.get(key)?.free()
   open.delete(key)
-  await chrome.storage.session.remove(`session:${key}`)
+  await chrome.storage.session.remove([`session:${key}`, `notice:${key}`])
 }
 
 /** An unlocked account, picked up again if the browser suspended us: from
@@ -361,8 +368,18 @@ async function fromPage(msg) {
       await save(msg.key, acct)
       return n
     }
+    case 'notices': {
+      // For a popup that opens between syncs: the notice stays until its OK.
+      const out = []
+      for (const [a, acct] of await unlocked()) {
+        const n = notice(a, acct) ?? (await session(`notice:${a.key}`))
+        if (n) out.push(n)
+      }
+      return out
+    }
     case 'dismissNotice':
       await withAccount(msg.key, (acct) => acct.dismissNotice(msg.id))
+      await chrome.storage.session.remove(`notice:${msg.key}`)
       return true
     case 'leaveCheck':
       return JSON.parse(await withAccount(msg.key, (acct) => acct.leaveCheck(msg.vault)))

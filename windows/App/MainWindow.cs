@@ -221,8 +221,9 @@ sealed class MainWindow : Window
         {
             XamlRoot = root.XamlRoot,
             Title = $"A notice from {host}",
-            // Focusable, so the dialog focuses the text rather than OK, and the arrow keys scroll it.
-            Content = new ScrollViewer { IsTabStop = true, Content = new TextBlock { Text = n.Text, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true }, MaxHeight = 400 },
+            // Focusable, so the dialog focuses the text rather than OK, and the arrow keys scroll it. The margin keeps
+            // the focus outline off the first letters and the overlay scrollbar off the last.
+            Content = new ScrollViewer { IsTabStop = true, Content = new TextBlock { Text = n.Text, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true, Margin = new Thickness(6, 4, 18, 4) }, MaxHeight = 400 },
             // No close button and no default one: it pops up after a render, and an Enter or Escape
             // meant for something else mustn't dismiss it unread. Escaped, it's offered again.
             PrimaryButtonText = "OK",

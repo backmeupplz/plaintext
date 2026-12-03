@@ -228,7 +228,7 @@ function kitStep(r, password) {
     Object.assign(kit, { open: false, later: null })
     if (later) later()
     else if (!holding()) otherTab()
-    else if (r.key) route()
+    else if (r.key) signedIn(r)
     else signInStep(r.server, false)
   }
   const done = el('button', { class: 'primary', type: 'button', disabled: true, onclick: leave }, 'I’ve saved it')
@@ -315,7 +315,8 @@ function signInStep(server, adding) {
 }
 
 function signedIn(r) {
-  ui.problems = r.problems ?? []
+  // Added to what the other unlocked accounts showed, such as a notice still waiting for its OK.
+  ui.problems = [...(r.problems ?? []), ...ui.problems.filter((p) => p.key !== r.key)]
   route()
 }
 

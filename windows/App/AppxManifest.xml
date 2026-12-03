@@ -9,7 +9,7 @@
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
   xmlns:desktop6="http://schemas.microsoft.com/appx/manifest/desktop/windows10/6"
   IgnorableNamespaces="uap rescap desktop6">
-  <Identity Name="Plaintext" Publisher="CN=Plaintext" Version="0.1.3.0" ProcessorArchitecture="x64" />
+  <Identity Name="Plaintext" Publisher="CN=Plaintext" Version="0.1.4.0" ProcessorArchitecture="x64" />
   <Properties>
     <DisplayName>Plaintext</DisplayName>
     <PublisherDisplayName>Plaintext</PublisherDisplayName>

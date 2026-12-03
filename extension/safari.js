@@ -49,6 +49,7 @@ async function fromPage(msg) {
     }
     // The app syncs and saves logins; nothing waits for a security key here.
     case 'sync':
+    case 'notices':
     case 'awaitingKey':
       return []
     case 'pending':

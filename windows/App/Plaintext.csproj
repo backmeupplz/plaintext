@@ -19,7 +19,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <ApplicationIcon>plaintext.ico</ApplicationIcon>
-    <Version>0.1.3</Version>
+    <Version>0.1.4</Version>
     <Product>Plaintext</Product>
     <DefineConstants Condition="'$(Screenshots)' == 'true'">$(DefineConstants);SCREENSHOTS</DefineConstants>
   </PropertyGroup>

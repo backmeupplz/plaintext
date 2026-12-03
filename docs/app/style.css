@@ -96,8 +96,8 @@ form > button.primary, .card > button.primary { width: 100%; margin-top: 8px; }
 .search .icon { color: var(--muted); }
 .banner { padding: 8px 12px; background: var(--code); border-bottom: 1px solid var(--line); color: var(--warn); font-size: 13px; }
 .banner p { display: flex; gap: 8px; margin: 4px 0; }
-.banner .notice { color: var(--fg); max-height: 40vh; overflow-y: auto; }
-.banner .notice p:first-child { display: block; white-space: pre-line; overflow-wrap: anywhere; }
+.banner .notice { color: var(--fg); }
+.banner .notice p:first-child { display: block; white-space: pre-line; overflow-wrap: anywhere; max-height: 40vh; overflow-y: auto; }
 .banner .notice p:last-child { align-items: center; justify-content: flex-end; gap: 12px; }
 .list { flex: 1; overflow-y: auto; padding: 6px; }
 .row { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 10px; border-radius: 10px; cursor: pointer; }

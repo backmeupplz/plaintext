@@ -235,7 +235,15 @@ async function home(problems = []) {
   search.focus()
   // A quiet refresh if the last sync is a while ago.
   ask('sync', { ifOlderThan: 5 * 60_000 })
-    .then((p) => p && (showProblems(note, p), offerSave(note), render(list)))
+    .then((p) => p && ((problems = p), showProblems(note, p), offerSave(note), render(list)))
+    .catch(() => {})
+  // The server's notice stays until its OK, also in a popup opened between syncs (whatever showed it before
+  // closed with the popup: Read more, Escape, a click outside).
+  ask('notices')
+    .then((ns) => {
+      const fresh = ns.filter((n) => !problems.some((p) => p.key === n.key && p.notice === n.notice))
+      if (fresh.length) showProblems(note, (problems = [...fresh, ...problems]))
+    })
     .catch(() => {})
 }
 

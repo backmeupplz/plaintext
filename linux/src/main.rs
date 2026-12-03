@@ -137,7 +137,7 @@ fn build(app: &adw::Application) {
         h.notice = Some(Box::new(move |a, n| {
             let (Some(m), Some(w)) = (m.upgrade(), w.upgrade()) else { return };
             let d = adw::AlertDialog::new(Some(&format!("A notice from {}", a.server.split("://").last().unwrap_or(&a.server))), None);
-            // A selectable label, not the body: the dialog focuses it rather than OK, so Return doesn't press OK.
+            // A selectable label, not the body, so it can take the focus from OK (below).
             let text = gtk::Label::builder().label(n.text.as_str()).selectable(true).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).xalign(0.0).build();
             d.set_extra_child(Some(&text));
             let url = n.url.clone().filter(|u| u.starts_with("https://"));
@@ -160,6 +160,15 @@ fn build(app: &adw::Application) {
                 }
             });
             d.present(Some(&w));
+            // AlertDialog falls back to focusing the last response (OK), so Return or Space would dismiss it
+            // unread, and it opens scrolled to the end: focus the text and start at the top.
+            glib::idle_add_local_once(move || {
+                text.grab_focus();
+                text.select_region(0, 0);
+                if let Some(s) = text.ancestor(gtk::ScrolledWindow::static_type()).and_downcast::<gtk::ScrolledWindow>() {
+                    s.vadjustment().set_value(0.0);
+                }
+            });
         }));
     }
     let m = model.clone();

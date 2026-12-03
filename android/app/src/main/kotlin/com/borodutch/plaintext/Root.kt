@@ -46,6 +46,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key as KeyCode
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -164,17 +167,20 @@ private fun NoticeDialog() {
     val context = LocalContext.current
     val (a, n) = model.notice ?: return
     val url = n.url?.let(Uri::parse)
+    // Return doesn't press either button (DESIGN "Notices"): it pops up while the person may be typing, and two
+    // Returns would focus a button and press it. Space, D-pad centre and touch still do.
+    val noEnter = Modifier.onPreviewKeyEvent { it.key == KeyCode.Enter || it.key == KeyCode.NumPadEnter }
     AlertDialog(
         onDismissRequest = {},
         title = { Text("A notice from ${a.server.substringAfter("://")}") },
         text = { Text(n.text, Modifier.verticalScroll(rememberScrollState())) },
-        confirmButton = { TextButton(onClick = { model.dismissNotice(a.id, n.id) }) { Text("OK") } },
+        confirmButton = { TextButton(onClick = { model.dismissNotice(a.id, n.id) }, noEnter) { Text("OK") } },
         dismissButton = url?.host?.let { host ->
             {
                 TextButton(onClick = {
                     model.dismissNotice(a.id, n.id)
                     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, url)) }
-                }) { Text("Read more on $host") }
+                }, noEnter) { Text("Read more on $host") }
             }
         },
     )

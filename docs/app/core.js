@@ -390,7 +390,7 @@ const handlers = {
     let warning = r.warning() ?? null
     // The account exists now: whatever fails here, the Secret Key still reaches the kit.
     if (account) added = await serial(() => addAccount(account, server, r.sealedSecretKey(), at)).catch((e) => ((warning = `Your account was created, but this browser couldn't keep it (${e.message}). Save your Emergency Kit, then sign in with it.`), null))
-    return { secretKey, server, username: username.trim(), key: added?.key ?? null, warning }
+    return { secretKey, server, username: username.trim(), key: added?.key ?? null, problems: added?.problems ?? [], warning }
   },
 
   /** Right after signup, the account's own login in its Personal vault (UI.md "First run"). */
