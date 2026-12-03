@@ -311,9 +311,12 @@ pub fn home(model: &Rc<Model>) -> Home {
             };
             watch.fill(&m, filter == Filter::Watchtower);
             if filter == Filter::Watchtower {
-                // Items changed under a finished check (an import, a sync): check again, once this redraw is over.
-                let m2 = m.clone();
-                glib::idle_add_local_once(move || m2.breaches_wanted());
+                // Items changed under a finished check (an import, a sync): check again, once this redraw is over. Not
+                // behind a sidebar page: going back to Watchtower does.
+                if m.page.get().is_none() {
+                    let m2 = m.clone();
+                    glib::idle_add_local_once(move || m2.breaches_wanted());
+                }
                 for (title, group) in watch_groups(&m, &items) {
                     if group.is_empty() {
                         continue;

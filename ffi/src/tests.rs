@@ -901,6 +901,11 @@ fn leaving_a_vault() {
     // Alice is the only owner of a vault bob writes to: she's warned.
     let team = alice.create_vault(a.clone(), "Team".into()).unwrap();
     alice.share_vault(a.clone(), team.clone(), "bob".into(), Role::Writer, None).unwrap();
+    // Its activity comes newest first (the apps show the first 50), in the apps' words.
+    alice.put_item(a.clone(), team.clone(), None, item_template("login".into())).unwrap();
+    let log = alice.audit(a.clone(), team.clone()).unwrap();
+    assert_eq!(log.iter().map(|e| e.action.as_str()).position(|x| x == "saved 1 item"), Some(0), "{:?}", log.iter().map(|e| &e.action).collect::<Vec<_>>());
+    assert!(log[1..].iter().any(|e| e.action == "changed who has access"));
     let c = alice.leave_check(a.clone(), team.clone()).unwrap();
     assert!(c.only_owner && !c.unsent && c.name.as_deref() == Some("Team"));
 
@@ -1767,4 +1772,17 @@ fn passkey_removed() {
     desk.with(&a, |s| Ok(s.put_item(&vid, iid, it)?)).unwrap();
     let got = desk.item_passkeys(a.clone(), v.clone(), iid.to_string()).unwrap();
     assert_eq!((got.passkeys.len(), got.unreadable), (0, 3), "Bitwarden's two and Credential Exchange's passkey, not its file");
+}
+
+#[test]
+fn activity_in_plain_words() {
+    assert_eq!(activity("write 2 items, delete 0"), "saved 2 items");
+    assert_eq!(activity("write 1 items, delete 0"), "saved 1 item");
+    assert_eq!(activity("write 0 items, delete 3"), "deleted 3 items");
+    assert_eq!(activity("write 0 items, delete 0"), "updated the vault");
+    assert_eq!(activity("write 1 items, delete 1"), "saved 1 item and deleted 1 item");
+    assert_eq!(activity("roster v3"), "changed who has access");
+    assert_eq!(activity("read file"), "downloaded an attachment");
+    assert_eq!(activity("left"), "left the vault");
+    assert_eq!(activity("something_new"), "something new");
 }

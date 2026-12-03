@@ -311,7 +311,7 @@ struct ShareVaultSheet: View {
                 // Its answer, or error, shows here: not closed while it works.
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(busy) }
                 ToolbarItem(placement: .confirmationAction) {
-                    if busy { ProgressView().controlSize(.small) } else { Button("Share", action: share).disabled(username.isEmpty) }
+                    if busy { ProgressView().controlSize(.small) } else { Button("Share", action: share).disabled(found == nil) }
                 }
             }
             .interactiveDismissDisabled(busy)
@@ -350,6 +350,8 @@ struct ShareVaultSheet: View {
     }
 
     private func share() {
+        // Only whom Find found: a typo can be someone else.
+        guard found != nil else { return }
         let (u, r) = (username.lowercased().trimmingCharacters(in: .whitespaces), role)
         let exp: UInt64? = expiry == 0 ? nil : UInt64(Date().timeIntervalSince1970) + UInt64(expiry)
         busy = true
@@ -481,6 +483,8 @@ struct ShareItemSheet: View {
     let title: String
     @State private var mode = 0
     @State private var username = ""
+    /// Who Find found and whether they're verified: Send goes only to them, as a typo can be someone else.
+    @State private var found: (name: String, verified: Bool)?
     @State private var personExpiry = 0
     @State private var linkExpiry = 86_400
     @State private var oneView = false
@@ -499,7 +503,18 @@ struct ShareItemSheet: View {
                 .listRowBackground(Color.clear)
                 if mode == 0 {
                     Section {
-                        TextField("Their username", text: $username).plainInput()
+                        HStack {
+                            TextField("Their username", text: $username).plainInput().onSubmit(lookUp)
+                            Button("Find", action: lookUp).disabled(username.isEmpty || busy)
+                        }
+                        if let found {
+                            HStack(spacing: 6) {
+                                Text(found.name).fontWeight(.semibold).foregroundStyle(Palette.fg)
+                                Label(found.verified ? "Verified" : "Not verified yet", systemImage: "checkmark.seal")
+                                    .foregroundStyle(found.verified ? Palette.accent : Palette.warn)
+                                    .font(.subheadline)
+                            }
+                        }
                         Picker("Expires", selection: $personExpiry) {
                             Text("Never").tag(0)
                             Text("In a day").tag(86_400)
@@ -540,21 +555,46 @@ struct ShareItemSheet: View {
                     if busy {
                         ProgressView().controlSize(.small)
                     } else if mode == 0 {
-                        Button("Send", action: send).disabled(username.isEmpty)
+                        Button("Send", action: send).disabled(found == nil)
                     } else if link == nil {
                         Button("Create", action: create)
                     }
                 }
             }
             .interactiveDismissDisabled(busy)
+            // A changed name isn't the person found.
+            .onChange(of: username) { found = nil }
         }
         #if os(macOS)
         .frame(width: 460, height: 380)
         #endif
     }
 
-    private func send() {
+    private func lookUp() {
         let u = username.lowercased().trimmingCharacters(in: .whitespaces)
+        // Return in the field doesn't go through the disabled button.
+        guard !u.isEmpty, !busy else { return }
+        busy = true
+        error = nil
+        Task {
+            defer { busy = false }
+            do {
+                _ = try await model.call { try $0.fingerprint(account: ref.account, username: u) } // pins their key on first sight
+                let v = (try? await model.call { $0.isVerified(account: ref.account, username: u) }) ?? false
+                // The field changed meanwhile: this answer is about someone else.
+                guard username.lowercased().trimmingCharacters(in: .whitespaces) == u else { return }
+                found = (u, v)
+            } catch {
+                guard username.lowercased().trimmingCharacters(in: .whitespaces) == u else { return }
+                found = nil
+                self.error = errorText(error)
+            }
+        }
+    }
+
+    private func send() {
+        // Sealed to the key Find pinned.
+        guard let u = found?.name else { return }
         let exp: UInt64? = personExpiry == 0 ? nil : UInt64(Date().timeIntervalSince1970) + UInt64(personExpiry)
         busy = true
         error = nil

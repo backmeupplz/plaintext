@@ -135,8 +135,11 @@ fn build(app: &adw::Application) {
         }));
         let (b, st, win) = (banner.clone(), shown_toasts.clone(), window.downgrade());
         let over: RefCell<glib::WeakRef<adw::Toast>> = RefCell::default();
-        h.banner = Some(Box::new(move |text| {
+        h.banner = Some(Box::new(move |text, leave| {
             b.set_title(text.unwrap_or(""));
+            // A sync problem naming a vault offers to leave it (the only way to, for one that's no longer listed);
+            // Cancel there dismisses it too.
+            b.set_button_label(Some(if leave { "Leave…" } else { "Dismiss" }));
             b.set_revealed(text.is_some());
             // One at a time, gone with the banner: a toast up blocks the ones after it.
             if let Some(t) = over.borrow().upgrade() {
@@ -202,7 +205,17 @@ fn build(app: &adw::Application) {
         }));
     }
     let m = model.clone();
-    banner.connect_button_clicked(move |_| m.dismiss_banner());
+    banner.connect_button_clicked(move |b| {
+        let leave = m.banner_leave();
+        // A check, leave or rename of that vault is still running: keep the banner, as Leave… would do nothing now.
+        if leave.as_ref().is_some_and(|(a, v)| m.is_running(&model::vault_key(a, v))) {
+            return m.toast("Still busy with this vault. Try again in a moment.");
+        }
+        m.dismiss_banner();
+        if let Some((a, v)) = leave {
+            settings::leave(b, &m, &a, &v, Rc::new(|| {}));
+        }
+    });
     show_screen();
     if model.settings.borrow().read_only {
         model.warn(&format!("Plaintext couldn't read {}, so it won't change it this time. Check that file's owner and permissions.", store::config_dir().join("settings.json").display()));
@@ -464,6 +477,10 @@ fn add_actions(app: &adw::Application, window: &adw::ApplicationWindow, model: &
                 // On a page (the Inbox, say): back to the items first.
                 if m.page.get().is_some() {
                     h.open(None);
+                    // Back to Watchtower: its check waited while the page was up (the sidebar's rows do the same).
+                    if *m.filter.borrow() == model::Filter::Watchtower {
+                        m.breaches_wanted();
+                    }
                 }
                 h.search.grab_focus();
             }

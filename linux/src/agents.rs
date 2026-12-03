@@ -143,6 +143,27 @@ impl State {
         ui::refocus(b, had);
     }
 
+    /// The vault page's Verify, in a dialog: an agent made elsewhere can be verified here, not only from a vault it's in.
+    fn verify(self: &Rc<Self>, parent: &gtk::Button, account: &str, name: &str) {
+        let dw: Rc<RefCell<glib::WeakRef<adw::Dialog>>> = Rc::default();
+        let (w, a, d2) = (Rc::downgrade(self), account.to_string(), dw.clone());
+        let done: Rc<dyn Fn(&str)> = Rc::new(move |who: &str| {
+            let Some(st) = w.upgrade() else { return };
+            st.model.toast(&format!("{who} is verified"));
+            st.model.reload();
+            st.load(&a);
+            if let Some(d) = d2.borrow().upgrade() {
+                d.close();
+            }
+        });
+        let body = sharing::verify_body(&self.model, account, name, true, done);
+        let d = ui::dialog(&format!("Verify {name}"), 520, &body);
+        // Room for both fingerprints: a dialog doesn't grow once it's up.
+        d.set_content_height(420);
+        dw.borrow().set(Some(&d));
+        d.present(Some(parent));
+    }
+
     fn agent(self: &Rc<Self>, account: &str, ag: &AgentInfo, mine: bool) -> gtk::Widget {
         let m = &self.model;
         let key = format!("agent/{account}/{}", ag.name);
@@ -228,7 +249,20 @@ impl State {
             col.append(&line);
         }
         if !ag.disabled && !mine {
-            col.append(&label("This agent isn't verified, so it can't be given a vault.", &["warning-note", "caption"]));
+            let line = hbox(8);
+            let l = label("This agent isn't verified, so it can't be given a vault.", &["warning-note", "caption"]);
+            l.set_hexpand(true);
+            line.append(&l);
+            let vb = ui::button("Verify", &["flat"]);
+            vb.set_valign(gtk::Align::Center);
+            let (w, a, n) = (Rc::downgrade(self), account.to_string(), ag.name.clone());
+            vb.connect_clicked(move |b| {
+                if let Some(st) = w.upgrade() {
+                    st.verify(b, &a, &n);
+                }
+            });
+            line.append(&vb);
+            col.append(&line);
         }
         if !ag.disabled && mine {
             let mut choices: Vec<(String, Box<dyn Fn()>)> = vec![];
@@ -333,6 +367,13 @@ fn new_agent(parent: &gtk::Button, st: &Rc<State>, a: &AccountInfo) {
                 let (a2, n2) = (a.clone(), n.clone());
                 let made = m.call(move |c| c.create_agent(a2, n2, vid, r, until)).await;
                 if m.epoch() != e {
+                    // The server may have made it (the answer is Locked then, as nothing could be saved here), with the
+                    // vault, and its key can't be shown again: say so once unlocked. So may a lost answer; a refusal
+                    // made nothing (a taken name is an agent that was already there, not one to turn off).
+                    use plaintext_ffi::PlaintextError::*;
+                    if matches!(made, Ok(_) | Err(Locked | Network { .. } | Server { code: 500.., .. })) {
+                        m.after_unlock(format!("Plaintext locked while it made the agent {n}, so its key was never shown. If {n} is on the Agents page, turn it off there, and make a new agent if you need one."));
+                    }
                     return;
                 }
                 if let Some(b) = b.upgrade() {

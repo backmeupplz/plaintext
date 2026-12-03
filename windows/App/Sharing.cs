@@ -200,7 +200,7 @@ sealed class SharingPage
             col.Children.Add(Label("Activity").Also(l => l.Margin = new Thickness(0, 8, 0, 0)));
             var list = Col(0);
             foreach (var e in audit.Take(50))
-                list.Children.Add(Col(0, T($"{e.Username} {e.Action.Replace('_', ' ')}"), Muted(Text.When(e.Ts), 12)).Also(c => c.Padding = new Thickness(12, 6, 12, 6)));
+                list.Children.Add(Col(0, T($"{e.Username} {e.Action}"), Muted(Text.When(e.Ts), 12)).Also(c => c.Padding = new Thickness(12, 6, 12, 6)));
             col.Children.Add(Card(list, 4));
         }
         col.Children.Add(new Border { Height = 24 });
@@ -594,9 +594,15 @@ static class ShareItem
         var error = SharingPage.ErrorText();
         var mode = new RadioButtons { MaxColumns = 2, Items = { "Send to a person", "Create a link" }, SelectedIndex = 0 };
         AutomationProperties.SetName(mode, "How to share");
-        var to = new TextBox { Header = "Their username", CornerRadius = new CornerRadius(8) };
+        var to = new TextBox { CornerRadius = new CornerRadius(8) };
+        AutomationProperties.SetName(to, "Their username");
         var expiry = SharingPage.Choice("Expires", Model.Expiries, e => e.Name);
-        var person = Col(12, Muted("It lands in their Inbox, encrypted to their key. Attachments stay in your vault."), to, expiry.Box);
+        // Who Find found: Send goes only to them, as a typo can be someone else.
+        string? found = null;
+        var sending = false; // a Find answering or a mode switch meanwhile doesn't turn Send or Create back on under it
+        string? finding = null; // the name the latest lookup is for: not looked up twice at once
+        var who = Col(6);
+        var person = Col(12, Muted("It lands in their Inbox, encrypted to their key. Attachments stay in your vault."), to, who, expiry.Box);
         var linkExpiry = SharingPage.Choice("Expires", Model.LinkExpiries, e => e.Name);
         linkExpiry.Box.SelectedIndex = 1;
         var oneView = new ToggleSwitch { Header = "Only one view" };
@@ -611,15 +617,18 @@ static class ShareItem
             if (mode.SelectedIndex == 0)
             {
                 // Read here: the controls belong to this thread, the calls run on another.
-                var u = to.Text.Trim().ToLowerInvariant();
-                var until = Model.ExpiresAt(expiry.Value.Seconds);
-                await model.Call(c => c.Fingerprint(r.Account, u)); // pins them on first sight
-                await model.Call(c => c.SendItem(r.Account, r.Vault, r.Item, u, until));
+                var (u, until) = (found, Model.ExpiresAt(expiry.Value.Seconds));
+                if (u == null) return false;
+                sending = true;
+                try { await model.Call(c => c.SendItem(r.Account, r.Vault, r.Item, u, until)); } // sealed to the key Find pinned
+                finally { sending = false; }
                 model.Flash($"Sent to {u}");
                 return true;
             }
             var (page, seconds, once) = (model.Store.LinkPage, (ulong)linkExpiry.Value.Seconds, oneView.IsOn);
-            url = await model.Call(c => c.CreateLink(r.Account, r.Vault, r.Item, page, seconds, once));
+            sending = true;
+            try { url = await model.Call(c => c.CreateLink(r.Account, r.Vault, r.Item, page, seconds, once)); }
+            finally { sending = false; }
             mode.Visibility = link.Visibility = person.Visibility = Visibility.Collapsed; // (switched to a person meanwhile)
             made.Children.Add(Muted("Anyone with this link can see this item until it expires."));
             made.Children.Add(Card(T(url, 13, mono: true).Also(t => t.IsTextSelectionEnabled = true), 12));
@@ -627,17 +636,45 @@ static class ShareItem
             d.PrimaryButtonText = "Copy link";
             d.CloseButtonText = "Done";
             return false;
-        }, () => url != null || mode.SelectedIndex == 1 || to.Text.Trim().Length > 0);
+        }, () => url != null || mode.SelectedIndex == 1 || found != null);
+        async Task Find(string u)
+        {
+            u = u.Trim().ToLowerInvariant();
+            if (u.Length == 0 || finding == u) return;
+            error.Text = "";
+            finding = u;
+            try
+            {
+                await model.Call(c => c.Fingerprint(r.Account, u)); // pins their key on first sight
+                var verified = await model.Call(c => c.IsVerified(r.Account, u));
+                if (to.Text.Trim().ToLowerInvariant() != u) return; // the field changed meanwhile: this answer is about someone else
+                found = u;
+                who.Children.Clear();
+                who.Children.Add(Row(6, T(u, 15, semibold: true), verified ? Glyph("", 14, P.Accent).Also(g => AutomationProperties.SetName(g, "Verified")) : T("Not verified yet", 12, P.Warn).Also(t => t.VerticalAlignment = VerticalAlignment.Center)));
+                Update();
+            }
+            catch (Exception e) { if (to.Text.Trim().ToLowerInvariant() == u) error.Text = Text.Error(e); }
+            finally { if (finding == u) finding = null; }
+        }
         void Update()
         {
             if (url != null) return;
             person.Visibility = mode.SelectedIndex == 0 ? Visibility.Visible : Visibility.Collapsed;
             link.Visibility = mode.SelectedIndex == 1 ? Visibility.Visible : Visibility.Collapsed;
+            who.Visibility = found != null ? Visibility.Visible : Visibility.Collapsed;
             d.PrimaryButtonText = mode.SelectedIndex == 0 ? "Send" : "Create a link";
-            d.IsPrimaryButtonEnabled = mode.SelectedIndex == 1 || to.Text.Trim().Length > 0;
+            d.IsPrimaryButtonEnabled = !sending && (mode.SelectedIndex == 1 || found != null);
         }
         mode.SelectionChanged += (_, _) => Update();
-        to.TextChanged += (_, _) => Update();
+        to.TextChanged += (_, _) =>
+        {
+            if (found != null && to.Text.Trim().ToLowerInvariant() == found) return;
+            found = null;
+            Update();
+        };
+        // Enter finds; once found, it's the dialog's Send.
+        to.KeyDown += (_, e) => { if (e.Key == Windows.System.VirtualKey.Enter && found == null) { e.Handled = true; _ = Find(to.Text); } };
+        to.Header = Spread(T("Their username"), Link("Find", () => _ = Find(to.Text)).Also(l => l.Padding = new Thickness(4, 0, 4, 0)));
         Update();
         await d.ShowAsync();
     }

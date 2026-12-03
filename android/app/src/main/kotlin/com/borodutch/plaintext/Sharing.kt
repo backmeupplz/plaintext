@@ -197,7 +197,7 @@ fun VaultScreen(account: String, id: String) {
                 Group {
                     audit.take(50).forEach { e ->
                         Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
-                            Text("${e.username} ${e.action.replace('_', ' ')}", color = P.fg)
+                            Text("${e.username} ${e.action}", color = P.fg)
                             Text(dateText(e.ts.toLong() * 1000), color = P.muted, style = MaterialTheme.typography.bodySmall)
                         }
                     }
@@ -407,7 +407,22 @@ fun ShareItemSheet(ref: ItemRef, title: String, onDismiss: () -> Unit) {
     var link by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    ModalBottomSheet(onDismissRequest = { if (!busy) onDismiss() }, containerColor = P.bg, sheetState = heldSheetState { busy }) {
+    // Who Find found (and whether they're verified): Send goes only to them, as a typo can be someone else.
+    var found by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+    val finding = "find/${ref.account}" in model.running
+    fun find(u: String) {
+        if (u.isEmpty()) return
+        error = null
+        model.track("find/${ref.account}") {
+            try {
+                model.call { it.fingerprint(ref.account, u) } // pins their key on first sight
+                val verified = model.call { it.isVerified(ref.account, u) }
+                // The field changed meanwhile: this answer is about someone else.
+                if (to.trim() == u) found = u to verified
+            } catch (e: Exception) { if (to.trim() == u) { error = errorText(e); found = null } }
+        }
+    }
+    ModalBottomSheet(onDismissRequest = { if (!busy && !finding) onDismiss() }, containerColor = P.bg, sheetState = heldSheetState { busy || finding }) {
         Column(Modifier.navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 20.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text("Share $title", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = P.fg)
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
@@ -416,22 +431,33 @@ fun ShareItemSheet(ref: ItemRef, title: String, onDismiss: () -> Unit) {
             }
             if (mode == 0) {
                 Text("It lands in their Inbox, encrypted to their key. Attachments stay in your vault.", color = P.muted)
-                Field("Their username", to, { to = it.lowercase() }, kind = Input.Username)
+                Field("Their username", to, { to = it.lowercase(); if (found?.first != to.trim()) found = null }, kind = Input.Username, onDone = { if (!finding && found == null) find(to.trim()) },
+                    trailing = {
+                        if (finding) CircularProgressIndicator(Modifier.padding(end = 12.dp).size(20.dp), strokeWidth = 2.dp)
+                        else TextButton(onClick = { find(to.trim()) }, enabled = to.isNotBlank() && !busy) { Text("Find") }
+                    })
+                found?.let { (u, verified) ->
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(u, color = P.fg, fontWeight = FontWeight.SemiBold)
+                        if (verified) Icon(Icons.Rounded.Verified, "Verified", tint = P.accent, modifier = Modifier.size(16.dp))
+                        else Text("Not verified yet", color = P.warn, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
                 Text("Expires", color = P.muted, style = MaterialTheme.typography.labelLarge)
                 ExpiryPicker(expiry) { expiry = it }
                 PrimaryButton("Send", {
+                    val u = found?.first ?: return@PrimaryButton
                     busy = true
                     error = null
-                    val u = to.trim()
                     model.act {
                         try {
-                            model.call { it.fingerprint(ref.account, u) } // pins them on first sight
+                            // Sealed to the key Find pinned.
                             model.call { it.sendItem(ref.account, ref.vault, ref.item, u, expiresAt(expiry)) }
                             model.flash("Sent to $u")
                             onDismiss()
                         } catch (e: Exception) { error = errorText(e) } finally { busy = false }
                     }
-                }, enabled = to.isNotBlank(), busy = busy)
+                }, enabled = found != null && !finding, busy = busy)
             } else if (link == null) {
                 Text("Anyone with this link can see this item until it expires. The key is in the link itself, so the server can't read it.", color = P.muted)
                 Text("Expires", color = P.muted, style = MaterialTheme.typography.labelLarge)

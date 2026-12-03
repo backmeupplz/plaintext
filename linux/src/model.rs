@@ -76,7 +76,8 @@ pub struct Hooks {
     /// A short confirmation, with an Undo action maybe.
     pub toast: Option<Box<dyn Fn(&str, Option<Box<dyn Fn()>>)>>,
     /// An error or warning at the top until dismissed; None hides it.
-    pub banner: Option<Box<dyn Fn(Option<&str>)>>,
+    /// The banner's text, and whether it offers to leave the vault it names (`banner_leave`).
+    pub banner: Option<Box<dyn Fn(Option<&str>, bool)>>,
     /// A notice from an account's server to show once (`Model::show_notice`).
     pub notice: Option<Box<dyn Fn(&AccountInfo, &NoticeInfo)>>,
     /// What quitting now would lose may have changed (`guard_exit` in main.rs).
@@ -160,6 +161,10 @@ pub struct Model {
     /// `now()`: counts the time asleep too.
     last_touch: Cell<Duration>,
     banner_text: RefCell<Option<String>>,
+    /// The sync problem the banner shows as (text, account, vault) when it names a vault to leave.
+    leave_offer: RefCell<Option<(String, String, String)>>,
+    /// Said on the banner after the next unlock: what a lock cut short (an agent made, its key never shown).
+    after_unlock: RefCell<Vec<String>>,
     /// Server notices shown since the last unlock, as "account/notice": one the server didn't
     /// hear dismissed (offline, say) doesn't come back until then. A lock clears it, so one it closed unread comes back.
     notices_shown: RefCell<std::collections::HashSet<String>>,
@@ -224,6 +229,8 @@ impl Model {
             problem_turn: Cell::new(0),
             last_touch: Cell::new(now()),
             banner_text: RefCell::default(),
+            leave_offer: RefCell::default(),
+            after_unlock: RefCell::default(),
             notices_shown: RefCell::default(),
             warned: RefCell::default(),
             fingerprint: Cell::new(None),
@@ -271,8 +278,25 @@ impl Model {
 
     fn set_banner(&self, text: Option<String>) {
         *self.banner_text.borrow_mut() = text.clone();
+        let leave = self.banner_leave().is_some();
         if let Some(f) = &self.hooks.borrow().banner {
-            f(text.as_deref());
+            f(text.as_deref(), leave);
+        }
+    }
+
+    /// The vault (account, id) the banner's sync problem offers to leave.
+    pub fn banner_leave(&self) -> Option<(String, String)> {
+        let o = self.leave_offer.borrow();
+        let (t, a, v) = o.as_ref()?;
+        (self.banner_text.borrow().as_deref() == Some(t.as_str())).then(|| (a.clone(), v.clone()))
+    }
+
+    /// Said now if unlocked again already, or else after the next unlock (not over the lock screen).
+    pub fn after_unlock(&self, text: String) {
+        if self.locked.get() {
+            self.after_unlock.borrow_mut().push(text);
+        } else {
+            self.warn(&text);
         }
     }
 
@@ -741,6 +765,9 @@ impl Model {
         if self.screen() != was {
             self.screen_changed();
         }
+        for t in self.after_unlock.take() {
+            self.warn(&t);
+        }
         self.sync_all(false);
     }
 
@@ -980,12 +1007,30 @@ impl Model {
 
     /// What the sync couldn't do (a vault that didn't verify, a damaged copy, a vault to leave).
     fn show_problems(&self) {
+        self.drop_stale_leave();
         if self.warning_up() {
             return;
         }
-        let all: Vec<String> = self.accounts.borrow().iter().flat_map(|a| a.problems.clone()).collect();
+        let (all, leave): (Vec<String>, Vec<Option<(String, String)>>) =
+            self.accounts.borrow().iter().flat_map(|a| a.problems.iter().zip(&a.problem_vaults).map(|(p, v)| (p.clone(), v.clone().map(|v| (a.id.clone(), v))))).unzip();
+        let i = self.problem_turn.get() % all.len().max(1);
         if let Some(p) = next_problem(&all, &self.problem_turn) {
+            *self.leave_offer.borrow_mut() = leave[i].clone().map(|(a, v)| (p.clone(), a, v));
             self.say(&p);
+        }
+    }
+
+    /// A sync problem names this vault (one this device may not be able to open).
+    pub fn is_problem_vault(&self, account: &str, vault: &str) -> bool {
+        self.accounts.borrow().iter().any(|x| x.id == account && x.problem_vaults.iter().flatten().any(|p| p == vault))
+    }
+
+    /// A banner offering to leave a vault that's no longer a problem (left, here or elsewhere) goes.
+    pub fn drop_stale_leave(&self) {
+        let Some((a, v)) = self.banner_leave() else { return };
+        if !self.is_problem_vault(&a, &v) {
+            self.leave_offer.borrow_mut().take();
+            self.set_banner(None);
         }
     }
 
@@ -1045,14 +1090,14 @@ impl Model {
         if !self.running.borrow_mut().insert(key.to_string()) {
             return;
         }
-        self.changed();
+        self.redraw();
         let (this, e, key) = (self.clone(), self.epoch.get(), key.to_string());
         glib::spawn_future_local(async move {
             let r = this.call(work).await;
             this.running.borrow_mut().remove(&key);
             if this.epoch.get() != e {
                 // Unlocked again meanwhile: the new page drew it busy.
-                this.changed();
+                this.redraw();
                 return;
             }
             this.reload();
@@ -1061,6 +1106,21 @@ impl Model {
                 Err(x) => this.show(&x),
             }
         });
+    }
+
+    /// Mark `key` running (pages grey out what it covers) for work that isn't an `act_key`; false if it already is.
+    pub fn hold(&self, key: &str) -> bool {
+        let new = self.running.borrow_mut().insert(key.to_string());
+        if new {
+            self.redraw();
+        }
+        new
+    }
+
+    pub fn release(&self, key: &str) {
+        if self.running.borrow_mut().remove(key) {
+            self.redraw();
+        }
     }
 
     pub fn is_running(&self, key: &str) -> bool {
@@ -1253,7 +1313,8 @@ impl Model {
         let kept: HashMap<String, u64> = self.breached.borrow().iter().filter(|(k, _)| **k != r.key()).map(|(k, v)| (k.clone(), *v)).collect();
         self.reset_breaches();
         *self.breached.borrow_mut() = kept;
-        if *self.filter.borrow() == Filter::Watchtower {
+        // Not behind a sidebar page (Inbox, say): going back to Watchtower checks then.
+        if *self.filter.borrow() == Filter::Watchtower && self.page.get().is_none() {
             self.check_breaches();
         }
     }
@@ -1290,8 +1351,12 @@ impl Model {
 
     pub fn create_vault(self: &Rc<Self>, account: &str, name: &str, then: impl FnOnce(&Rc<Model>) + 'static) {
         let (a, n) = (account.to_string(), name.trim().to_string());
+        // A name dialog opened before the last one started still gets here: say why nothing happens.
+        if self.is_running(NEW_VAULT) {
+            return self.toast("Still creating the last vault. Try again in a moment.");
+        }
         let (a2, n2) = (a.clone(), n.clone());
-        self.act(move |c| c.create_vault(a2, n2), move |m, id| {
+        self.act_key(NEW_VAULT, move |c| c.create_vault(a2, n2), move |m, id| {
             *m.filter.borrow_mut() = Filter::Vault(a, id);
             *m.selected.borrow_mut() = None;
             m.reload();
@@ -1301,15 +1366,33 @@ impl Model {
     }
 
     pub fn rename_vault(self: &Rc<Self>, account: &str, vault: &str, name: &str, then: impl FnOnce(&Rc<Model>) + 'static) {
+        let key = vault_key(account, vault);
+        if self.is_running(&key) {
+            return self.toast("Still busy with this vault. Try again in a moment.");
+        }
         let (a, v, n) = (account.to_string(), vault.to_string(), name.trim().to_string());
-        self.act(move |c| c.rename_vault(a, v, n), move |m, _| then(m));
+        self.act_key(&key, move |c| c.rename_vault(a, v, n), move |m, _| then(m));
     }
 
     /// Stop using a vault, with your agents. The server deletes it if nobody else uses it.
     pub fn leave_vault(self: &Rc<Self>, account: &str, vault: &str, name: &str, then: impl FnOnce(&Rc<Model>) + 'static) {
+        let key = vault_key(account, vault);
+        // A second confirm dialog (the vault page's and Settings', say) while the first leave or a rename runs.
+        if self.is_running(&key) {
+            return self.toast("Still busy with this vault. Try again in a moment.");
+        }
+        // Left already (that other dialog, or a sync): nothing to do.
+        if self.vault(account, vault).is_none() && !self.is_problem_vault(account, vault) {
+            return;
+        }
         let (a, v, n) = (account.to_string(), vault.to_string(), name.to_string());
         let gone = (a.clone(), v.clone());
-        self.act(move |c| c.leave_vault(a, v), move |m, _| {
+        self.act_key(&key, move |c| c.leave_vault(a, v), move |m, _| {
+            // Its sync problem went with it: the others show, as on Android.
+            m.drop_stale_leave();
+            if m.banner_text.borrow().is_none() {
+                m.show_problems();
+            }
             if m.selected.borrow().as_ref().is_some_and(|r| (&r.account, &r.vault) == (&gone.0, &gone.1)) {
                 *m.selected.borrow_mut() = None;
                 m.reload();
@@ -1475,6 +1558,14 @@ fn after_warning(banner: Option<&str>, warned: Option<&str>, text: &str) -> Stri
         Some(w) if warning_up(banner, warned) => if w.contains(text) { w.to_string() } else { format!("{w} {text}") },
         _ => text.to_string(),
     }
+}
+
+/// `act_key` for New vault: one at a time.
+pub const NEW_VAULT: &str = "vault-new";
+
+/// `act_key` for renaming or leaving a vault.
+pub fn vault_key(account: &str, vault: &str) -> String {
+    format!("vault/{account}/{vault}")
 }
 
 /// The banner shows one problem at a time, each in turn: the same one every time would

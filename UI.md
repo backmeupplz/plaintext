@@ -104,7 +104,7 @@ Biometric prompt immediately on launch; a password field below it as the fallbac
 - **Share vault** sheet: find people by username (on invite-only servers, also browse everyone), pick a role (*Can view*, *Can edit*, *Can manage*), optional expiry. Members list shows each person's role, expiry and a verified badge or a *Verify* button.
 - **Verify** screen: both people's fingerprints in large monospace plus a QR to scan; scanning the other person's QR marks them verified. Copy explains why in one sentence ("This makes sure your server can't swap their key for its own.").
 - Removing someone explains that the vault key will be replaced and runs it with a progress indicator.
-- **Share item** sheet: *Send to a person* (search, sealed to their key, optional expiry) or *Create a link* (expiry 1 hour – 30 days, *Only one view* toggle), then the system share sheet. Links show "Anyone with this link can see this item until it expires."
+- **Share item** sheet: *Send to a person* (Find by exact username, which shows who was found and whether they're verified before *Send* is enabled; sealed to their key, optional expiry) or *Create a link* (expiry 1 hour – 30 days, *Only one view* toggle), then the system share sheet. Links show "Anyone with this link can see this item until it expires."
 
 ### Inbox
 

@@ -4,7 +4,7 @@
 
 use crate::editor::{GenScope, generator};
 use crate::fprint::{Outcome, Verify};
-use crate::model::{Model, account_label, count, error_text};
+use crate::model::{Model, NEW_VAULT, account_label, count, error_text, vault_key};
 use crate::onboarding::{KeyFinish, fingerprint_missing, key_step, onboarding};
 use crate::store::Known;
 use crate::ui::{self, boxed_list, label, vbox};
@@ -43,8 +43,10 @@ pub fn settings(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>) {
         let (Some(d), Some(al), Some(vl), Some(again)) = (dd.upgrade(), al.upgrade(), vl.upgrade(), r2.upgrade()) else { return };
         // Drawn again only when what the lists show changed, so a sync doesn't take the focus from a row.
         let key = format!(
-            "{:?}{:?}",
+            "{:?}{:?}{:?}",
             m.known().iter().map(|k| (&k.id, m.account(&k.id).map(|a| a.pending))).collect::<Vec<_>>(),
+            // New vault, Rename and Leave are greyed out while they run.
+            m.running.borrow().iter().filter(|k| k.starts_with("vault")).collect::<std::collections::BTreeSet<_>>(),
             m.vaults.borrow().iter().map(|v| (&v.account_id, &v.id, &v.name, v.item_count, v.role, v.members.len(), v.is_default)).collect::<Vec<_>>()
         );
         if *shown.borrow() == key {
@@ -289,6 +291,7 @@ fn fill_vaults(model: &Rc<Model>, list: &gtk::ListBox, refresh: &Rc<dyn Fn()>) {
         if v.role == Some(Role::Owner) {
             let b = ui::icon_button("document-edit-symbolic", &format!("Rename {}", vault_name(&v.name)));
             b.set_valign(gtk::Align::Center);
+            b.set_sensitive(!model.is_running(&vault_key(&v.account_id, &v.id)));
             let (m, v2, r) = (model.clone(), v.clone(), refresh.clone());
             b.connect_clicked(move |b| {
                 let (m2, v3, r2) = (m.clone(), v2.clone(), r.clone());
@@ -303,7 +306,8 @@ fn fill_vaults(model: &Rc<Model>, list: &gtk::ListBox, refresh: &Rc<dyn Fn()>) {
             let b = ui::icon_button("application-exit-symbolic", &format!("Leave {}", vault_name(&v.name)));
             b.set_valign(gtk::Align::Center);
             let (m, v2, r) = (model.clone(), v.clone(), refresh.clone());
-            b.connect_clicked(move |b| leave(b, &m, &v2.account_id, &v2.id, &v2.name, &r));
+            b.set_sensitive(!model.is_running(&vault_key(&v.account_id, &v.id)));
+            b.connect_clicked(move |b| leave(b, &m, &v2.account_id, &v2.id, r.clone()));
             row.add_suffix(&b);
         }
         list.append(&row);
@@ -312,7 +316,7 @@ fn fill_vaults(model: &Rc<Model>, list: &gtk::ListBox, refresh: &Rc<dyn Fn()>) {
     add.set_title("New vault");
     add.add_prefix(&gtk::Image::from_icon_name("list-add-symbolic"));
     add.set_activatable(true);
-    add.set_sensitive(!model.accounts.borrow().is_empty());
+    add.set_sensitive(!model.accounts.borrow().is_empty() && !model.is_running(NEW_VAULT));
     let (m, r) = (model.clone(), refresh.clone());
     add.connect_activated(move |row| {
         let accounts: Vec<(String, String)> = m.accounts.borrow().iter().map(|a| (a.id.clone(), account_label(&a.server, &a.username))).collect();
@@ -363,24 +367,38 @@ pub fn name_dialog(parent: &impl IsA<gtk::Widget>, title: &str, yes: &str, curre
     name.grab_focus();
 }
 
-/// Ask what leaving would do, then confirm in the CLI's words.
-fn leave(parent: &gtk::Button, model: &Rc<Model>, account: &str, vault: &str, name: &str, refresh: &Rc<dyn Fn()>) {
-    let (m, a, v, n, r, p) = (model.clone(), account.to_string(), vault.to_string(), vault_name(name).to_string(), refresh.clone(), parent.downgrade());
+/// Ask what leaving would do, then confirm in the CLI's words. Also on the vault's page and on a sync problem naming
+/// it (`parent` there is the banner).
+pub fn leave(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>, account: &str, vault: &str, refresh: Rc<dyn Fn()>) {
+    // The button is redrawn meanwhile (greyed out, below, or as the vault page's members load): the dialog goes on
+    // the window then.
+    let (m, a, v, r, p, root) = (model.clone(), account.to_string(), vault.to_string(), refresh, parent.upcast_ref::<gtk::Widget>().downgrade(), parent.root().map(|w| w.upcast::<gtk::Widget>().downgrade()));
+    // Greys out its Leave and Rename buttons meanwhile (not the banner: another message may come up on it).
+    let key = vault_key(account, vault);
+    if !model.hold(&key) {
+        return;
+    }
     let e = model.epoch();
-    parent.set_sensitive(false);
     glib::spawn_future_local(async move {
         let (a2, v2) = (a.clone(), v.clone());
         let c = m.call(move |c| c.leave_check(a2, v2)).await;
-        let Some(p) = p.upgrade() else { return };
-        p.set_sensitive(true);
+        m.release(&key);
         if m.epoch() != e {
             return;
         }
+        let Some(p) = p.upgrade().filter(|p| p.root().is_some()).or_else(|| root.and_then(|w| w.upgrade())) else { return };
         let c = match c {
             Ok(c) => c,
             Err(x) => return m.show(&x),
         };
-        let mut text = "This takes you and your agents out of the vault. If nobody else uses it, it's deleted with everything in it.".to_string();
+        // Left or gone meanwhile (a sync, or a Leave from elsewhere): nothing to ask about, as on Android.
+        if m.vault(&a, &v).is_none() && !m.is_problem_vault(&a, &v) {
+            return;
+        }
+        // None for a vault this device can't open: its id says which one (the banner that offered it is gone).
+        let n = c.name.as_deref().map_or("this vault", vault_name).to_string();
+        let mut text = if c.name.is_none() { format!("Vault {v}. ") } else { String::new() };
+        text += "This takes you and your agents out of the vault. If nobody else uses it, it's deleted with everything in it.";
         if c.only_owner {
             text += " You're its only owner: the others keep it, but nobody can add people to it or replace its key any more.";
         }

@@ -318,6 +318,8 @@ pub struct VaultInfo {
     /// None when access expired.
     pub role: Option<Role>,
     pub members: Vec<String>,
+    /// Goes up with every change to who has access, their roles and expiry.
+    pub roster_version: u64,
     /// Made by this account (the only kind new items go to by default).
     pub own: bool,
     pub is_default: bool,
@@ -615,6 +617,7 @@ pub struct AgentInfo {
 pub struct AuditData {
     pub ts: u64,
     pub username: String,
+    /// What they did, in the apps' words ("saved 2 items"), to follow their name.
     pub action: String,
 }
 
@@ -1851,9 +1854,10 @@ impl PlaintextApp {
         self.with(&account, |s| Ok(s.leave_vault(&id)?))
     }
 
+    /// A vault's activity, newest first, as the server keeps it (the last 1000).
     pub fn audit(&self, account: String, vault: String) -> Res<Vec<AuditData>> {
         let id = hex_id(&vault)?;
-        self.peek(&account, |s| Ok(s.audit(&id)?.into_iter().rev().map(|e| AuditData { ts: e.ts, username: e.username, action: e.action }).collect()))
+        self.peek(&account, |s| Ok(s.audit(&id)?.into_iter().map(|e| AuditData { ts: e.ts, username: e.username, action: activity(&e.action) }).collect()))
     }
 
     /// The people this account may browse: everyone for admins and on
@@ -2564,6 +2568,7 @@ impl PlaintextApp {
             item_count: v.items().filter(|(_, i)| !i.archived).count() as u32,
             role: v.role(&me, now()).map(Role::from),
             members: v.roster.iter().flat_map(|r| &r.members).map(|m| m.username.clone()).collect(),
+            roster_version: v.roster.as_ref().map_or(0, |r| r.version),
             own: v.creator == me,
             is_default: default == Some(*id),
         });
@@ -2651,6 +2656,34 @@ impl PlaintextApp {
 fn stripe_page(url: &str) -> bool {
     let host = url.strip_prefix("https://").and_then(|r| r.split(['/', '?', '#']).next());
     matches!(host, Some("buy.stripe.com" | "checkout.stripe.com")) && !url.chars().any(|c| c == '\\' || c == '@' || c.is_whitespace() || c.is_control())
+}
+
+/// An entry of a vault's activity, from the server's wording ("write 2 items, delete 0"), in the apps' words.
+fn activity(action: &str) -> String {
+    let n = |s: &str| s.trim().parse::<u64>().ok();
+    let items = |k: u64| format!("{k} {}", if k == 1 { "item" } else { "items" });
+    if let Some((w, d)) = action.strip_prefix("write ").and_then(|r| r.split_once(" items, delete "))
+        && let (Some(w), Some(d)) = (n(w), n(d))
+    {
+        return match (w, d) {
+            // A rename, say.
+            (0, 0) => "updated the vault".into(),
+            (0, d) => format!("deleted {}", items(d)),
+            (w, 0) => format!("saved {}", items(w)),
+            (w, d) => format!("saved {} and deleted {}", items(w), items(d)),
+        };
+    }
+    if action.starts_with("roster v") {
+        return "changed who has access".into();
+    }
+    match action {
+        "read" => "read the vault".into(),
+        "read file" => "downloaded an attachment".into(),
+        "staging a big push" => "started saving a large change".into(),
+        "left" => "left the vault".into(),
+        "account deleted" => "deleted their account".into(),
+        other => other.replace('_', " "),
+    }
 }
 
 #[cfg(test)]
