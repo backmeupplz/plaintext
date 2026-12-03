@@ -139,7 +139,33 @@ pub fn pdf(secret_key: &str, server: &str, username: &str) -> Option<Vec<u8>> {
 /// Save the kit's PDF where the person picked, readable only by them (it holds the Secret Key).
 pub fn save(path: &std::path::Path, secret_key: &str, server: &str, username: &str) -> bool {
     let Some(bytes) = pdf(secret_key, server, username) else { return false };
-    crate::store::write_owner_only(path, &bytes).is_ok()
+    let ok = crate::store::write_owner_only(path, &bytes).is_ok();
+    if ok {
+        mark_saved(secret_key);
+    }
+    ok
+}
+
+thread_local! {
+    /// Kits saved or printed since Plaintext started, by a hash of their Secret Key (a same-named account made again
+    /// has a new one).
+    static SAVED: std::cell::RefCell<std::collections::HashSet<u64>> = Default::default();
+}
+
+fn key_hash(secret_key: &str) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    secret_key.hash(&mut h);
+    h.finish()
+}
+
+fn mark_saved(secret_key: &str) {
+    SAVED.with_borrow_mut(|s| s.insert(key_hash(secret_key)));
+}
+
+/// Saved as a PDF or printed since Plaintext started (copied as text doesn't count: the clipboard is cleared).
+pub fn saved(secret_key: &str) -> bool {
+    SAVED.with_borrow(|s| s.contains(&key_hash(secret_key)))
 }
 
 /// The system's print dialog, drawing the kit straight into the job (no file in between).
@@ -148,15 +174,27 @@ pub fn print(parent: &impl IsA<gtk::Window>, secret_key: &str, server: &str, use
     op.set_n_pages(1);
     op.set_job_name("Plaintext Emergency Kit");
     op.set_unit(gtk::Unit::Points);
-    let (sk, server, username) = (secret_key.to_string(), server.to_string(), username.to_string());
+    let (sk, sv, u) = (secret_key.to_string(), server.to_string(), username.to_string());
     op.connect_draw_page(move |_, ctx, _| {
         let cr = ctx.cairo_context();
         // Scale the Letter page to whatever paper the printer has.
         let s = (ctx.width() / W).min(ctx.height() / H);
         cr.scale(s, s);
-        draw(&cr, &sk, &server, &username);
+        draw(&cr, &sk, &sv, &u);
     });
-    matches!(op.run(gtk::PrintOperationAction::PrintDialog, Some(parent)), Ok(gtk::PrintOperationResult::Apply))
+    // Preview also ends the dialog with Apply, but nothing was printed.
+    let previewed = std::rc::Rc::new(std::cell::Cell::new(false));
+    let p = previewed.clone();
+    op.connect_preview(move |_, _, _, _| {
+        p.set(true);
+        false
+    });
+    let ok = matches!(op.run(gtk::PrintOperationAction::PrintDialog, Some(parent)), Ok(gtk::PrintOperationResult::Apply))
+        && !previewed.get();
+    if ok {
+        mark_saved(secret_key);
+    }
+    ok
 }
 
 /// The text of the first QR code in an image file, if any.
@@ -178,6 +216,17 @@ pub fn read_qr(texture: &gdk::Texture) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_saved_kit_is_remembered_for_its_secret_key_only() {
+        let path = std::env::temp_dir().join(format!("plaintext-kit-test-{}.pdf", std::process::id()));
+        let (sk, other) = ("A1-ABCDEF-GHIJKL-MNOPQR-STUVWX-YZ2345-6789AB", "A1-ZZZZZZ-GHIJKL-MNOPQR-STUVWX-YZ2345-6789AB");
+        assert!(!super::saved(sk));
+        assert!(super::save(&path, sk, "https://vault.example.com", "sam"));
+        let _ = std::fs::remove_file(&path);
+        assert!(super::saved(sk));
+        assert!(!super::saved(other));
+    }
+
     #[test]
     fn kit_pdf_draws_and_its_qr_reads_back() {
         let pdf = super::pdf("A1-ABCDEF-GHIJKL-MNOPQR-STUVWX-YZ2345-6789AB", "https://vault.example.com", "alex").unwrap();

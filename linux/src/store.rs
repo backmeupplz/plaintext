@@ -272,6 +272,11 @@ impl Keychain {
         self.kept.borrow().contains_key(account)
     }
 
+    /// The in-memory copy of a Secret Key that couldn't be stored (no keyring call, unlike `secret_key`).
+    pub fn unstored_secret_key(&self, account: &str) -> Option<Zeroizing<String>> {
+        self.kept.borrow().get(account).cloned()
+    }
+
     /// Keep a session for fingerprint unlock.
     pub fn save_session(&self, account: &str, u: &UnlockData) -> Result<(), String> {
         if !self.probe(0) {

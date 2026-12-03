@@ -217,6 +217,10 @@ fn build(app: &adw::Application) {
         m.check_fingerprint().await;
     });
     // Closing the window quits: lock first, so the clipboard is cleared and sessions nothing can resume end.
+    // Quit was chosen over a Secret Key kept only in memory; asked again once the window is shown again.
+    let quit_anyway = Rc::new(std::cell::Cell::new(false));
+    let q = quit_anyway.clone();
+    window.connect_show(move |_| q.set(false));
     let (m, app) = (model.clone(), app.clone());
     window.connect_close_request(move |w| {
         // A signup or sign-in still waiting for the server: its account (and Emergency Kit) must not be lost.
@@ -225,6 +229,27 @@ fn build(app: &adw::Application) {
             let a = adw::AlertDialog::new(Some("Still adding your account"), Some("Close Plaintext once that's done, so this computer keeps its Secret Key."));
             a.add_response("ok", "OK");
             a.present(Some(w));
+            return glib::Propagation::Stop;
+        }
+        // A Secret Key this computer couldn't store is gone once Plaintext quits: its Emergency Kit is the only copy.
+        let unsaved: Vec<String> = m
+            .known()
+            .iter()
+            .filter(|k| m.keys.unstored_secret_key(&k.id).is_some_and(|sk| !kit::saved(&sk)))
+            .map(|k| k.name())
+            .collect();
+        if !unsaved.is_empty() && !quit_anyway.get() {
+            let body = format!(
+                "This computer couldn't store the Secret Key of {}, so it's gone once Plaintext quits and you'll need the Emergency Kit to sign in again. Save the kit first: it's in Settings → Accounts while the account is unlocked.",
+                unsaved.join(", ")
+            );
+            let (q, w2) = (quit_anyway.clone(), w.clone());
+            ui::confirm(w, "Quit without saving the Emergency Kit?", &body, "Quit", move || {
+                q.set(true);
+                // Once the dialog is done with its response.
+                let w2 = w2.clone();
+                glib::idle_add_local_once(move || w2.close());
+            });
             return glib::Propagation::Stop;
         }
         // An unlock or a sign-out still waiting for the server: hidden, the window closes once it's done, so the session
