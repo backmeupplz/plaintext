@@ -1826,10 +1826,19 @@ impl<T: Transport> Session<T> {
 
     /// Make an agent and pin it. Once the server has it, its key comes back even
     /// when uploading the keyring fails: that error comes with it, and the pin
-    /// goes out with the next keyring save (a sync makes one).
+    /// goes out with the next keyring save (a sync makes one). The pin is kept
+    /// only once the server has the agent: a refused name may be a user's we
+    /// haven't pinned, who mustn't end up verified with keys nobody holds.
     pub fn create_agent(&mut self, name: &str) -> Result<(plaintext_core::crypto::AgentKey, Result<()>)> {
-        let (key, s) = plaintext_core::create_agent(&mut self.keyring, name)?;
-        self.call::<()>("POST", "/v1/agents", Some(&s.request))?;
+        let mut keyring = self.keyring.clone();
+        let (key, s) = plaintext_core::create_agent(&mut keyring, name)?;
+        if let Err(e) = self.call::<()>("POST", "/v1/agents", Some(&s.request)) {
+            // The request may have landed with only the answer lost: the server's entry says.
+            if !self.lookup(name).is_ok_and(|u| u.identity == s.request.identity) {
+                return Err(e);
+            }
+        }
+        self.keyring = keyring;
         self.keyring_dirty = true;
         Ok((key, self.save_keyring()))
     }

@@ -4321,3 +4321,43 @@ fn recently_deleted() {
     let _ = std::fs::remove_file(&path);
 }
 
+
+/// Answers `POST /v1/agents` with a network error after the server took it.
+struct LostAnswer(Http);
+
+impl Transport for LostAnswer {
+    fn send(&self, method: &str, path: &str, token: Option<&str>, body: Option<Vec<u8>>) -> Result<(u16, Vec<u8>)> {
+        let r = self.0.send(method, path, token, body)?;
+        if method == "POST" && path == "/v1/agents" {
+            return Err(Error::Network("connection reset".into()));
+        }
+        Ok(r)
+    }
+    fn host(&self) -> String {
+        self.0.host()
+    }
+}
+
+#[test]
+fn a_refused_agent_leaves_no_pin() {
+    let (url, _path) = server();
+    let (ask, mut alice) = join(Http::new(&url), "alice", "alice pw", Some("first-run-code"), "laptop");
+    let (code1, code2) = (alice.invite().unwrap(), alice.invite().unwrap());
+    let (_, mut bob) = join(Http::new(&url), "bob", "bob pw", Some(&code1), "phone");
+    join(Http::new(&url), "carol", "carol pw", Some(&code2), "phone");
+    assert!(!bob.keyring.contacts.contains_key("carol"));
+
+    // Carol's name is taken: no pin for her, so sharing with her still works.
+    assert_eq!(status(bob.create_agent("carol")), 409);
+    assert!(!bob.keyring.contacts.contains_key("carol"));
+    assert!(!bob.keyring_dirty);
+    let v = bob.create_vault("Shared").unwrap();
+    bob.share_vault(&v, "carol", Role::Reader, None).unwrap();
+    assert!(!bob.keyring.contacts["carol"].verified);
+
+    // The server made the agent but its answer was lost: the key still comes back, pinned.
+    let mut alice = Session::login(LostAnswer(Http::new(&url)), &derive("alice pw", &ask), "t").unwrap();
+    let key = alice.create_agent("ci-bot").unwrap().0;
+    assert!(alice.keyring.contacts["ci-bot"].verified);
+    Session::login(Http::new(&url), &derive_agent(&key), "ci").unwrap();
+}
