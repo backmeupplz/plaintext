@@ -159,16 +159,22 @@ fn build(app: &adw::Application) {
                     ui::open_url(&w, u);
                 }
             });
+            // GTK selects a focused label's whole text, and the dialog grabs the text's focus again as it opens and
+            // after a dialog over it closes, so a selection cleared afterwards comes back: no select-on-focus while it's up.
+            // Notices stack and close top first, so each puts back what it found.
+            if let Some(s) = gtk::Settings::default() {
+                let was = s.is_gtk_label_select_on_focus();
+                s.set_gtk_label_select_on_focus(false);
+                d.connect_closed(move |_| s.set_gtk_label_select_on_focus(was));
+            }
+            // The text has the focus (below), and the viewport would scroll to its end to show it: start at the top.
+            if let Some(v) = text.ancestor(gtk::Viewport::static_type()).and_downcast::<gtk::Viewport>() {
+                v.set_scroll_to_focus(false);
+            }
             d.present(Some(&w));
             // AlertDialog falls back to focusing the last response (OK), so Return or Space would dismiss it
-            // unread, and it opens scrolled to the end: focus the text and start at the top.
-            glib::idle_add_local_once(move || {
-                text.grab_focus();
-                text.select_region(0, 0);
-                if let Some(s) = text.ancestor(gtk::ScrolledWindow::static_type()).and_downcast::<gtk::ScrolledWindow>() {
-                    s.vadjustment().set_value(0.0);
-                }
-            });
+            // unread: the dialog's own grab as it opens gives the text the focus instead.
+            d.set_focus(Some(&text));
         }));
     }
     let m = model.clone();
