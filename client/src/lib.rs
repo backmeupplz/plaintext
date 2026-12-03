@@ -1824,12 +1824,14 @@ impl<T: Transport> Session<T> {
         self.call("POST", &format!("/v1/users/{username}/disable"), NONE)
     }
 
-    pub fn create_agent(&mut self, name: &str) -> Result<plaintext_core::crypto::AgentKey> {
+    /// Make an agent and pin it. Once the server has it, its key comes back even
+    /// when uploading the keyring fails: that error comes with it, and the pin
+    /// goes out with the next keyring save (a sync makes one).
+    pub fn create_agent(&mut self, name: &str) -> Result<(plaintext_core::crypto::AgentKey, Result<()>)> {
         let (key, s) = plaintext_core::create_agent(&mut self.keyring, name)?;
         self.call::<()>("POST", "/v1/agents", Some(&s.request))?;
         self.keyring_dirty = true;
-        self.save_keyring()?;
-        Ok(key)
+        Ok((key, self.save_keyring()))
     }
 
     pub fn sessions(&self) -> Result<Vec<DeviceSession>> {

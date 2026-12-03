@@ -1272,6 +1272,40 @@ fn replaced_session_ended() {
     assert!(matches!(other.resume(url, third), Err(PlaintextError::SignedOut)));
 }
 
+/// An agent the server has made keeps its key, whatever fails after: the
+/// keyring upload or the save on this device is a warning, not an error.
+#[test]
+fn agent_made_before_a_failed_save() {
+    let url = server();
+    let (app, _) = app();
+    let r = app.signup(url.clone(), "alice".into(), "alice pw".into(), Some("setup-code".into())).unwrap();
+    let a = r.account.id;
+    let work = app.create_vault(a.clone(), "Work".into()).unwrap();
+    let set_base = |base: String| app.acct(&a).unwrap().session.lock().unwrap().t.base = base;
+
+    // The keyring upload fails, in `create_agent` and again at the end of sharing.
+    set_base(failing(&url, "PUT /v1/account/keyring"));
+    let made = app.create_agent(a.clone(), "ci".into(), work.clone(), Role::Reader, None).unwrap();
+    let w = made.warning.unwrap();
+    assert!(made.key.starts_with("ptk_") && w.contains("given the vault") && w.contains("next sync"), "{w}");
+    set_base(url.clone());
+    assert_eq!(app.agents(a.clone()).unwrap()[0].access[0].vault_id, work);
+    app.sync(a.clone()).unwrap();
+    let (phone, _) = self::app();
+    let p = phone.login(url.clone(), r.secret_key.clone(), "alice pw".into()).unwrap().account.id;
+    assert!(phone.is_verified(p, "ci".into()), "the keyring went out with the sync");
+
+    // Saving on this device fails: a file where the account's folder goes.
+    let dir = { let acct = app.acct(&a).unwrap(); let s = acct.session.lock().unwrap(); app.dir_for(&s.account) };
+    std::fs::remove_dir_all(&dir).unwrap();
+    std::fs::write(&dir, b"").unwrap();
+    let made = app.create_agent(a.clone(), "deploy".into(), work.clone(), Role::Reader, None).unwrap();
+    let w = made.warning.unwrap();
+    assert!(made.key.starts_with("ptk_") && w.starts_with("deploy was made. Saving it on this device failed"), "{w}");
+    std::fs::remove_file(&dir).unwrap();
+    assert_eq!(app.agents(a.clone()).unwrap().len(), 2);
+}
+
 /// The AutoFill and Safari extensions open the app's folder with `open_local`:
 /// no network to read, nothing written over the app's copies, and passkeys they
 /// make reach the server, where the app picks them up.

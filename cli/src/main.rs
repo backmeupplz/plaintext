@@ -830,8 +830,14 @@ fn run(cli: Cli) -> Res<()> {
                 }
                 None => None,
             };
-            let key = s.create_agent(&name)?;
+            let (key, saved) = s.create_agent(&name)?;
             say!("\nAgent key (shown once; store it in the agent's secret store):\n{}\n", key.encode());
+            // Keep its pin here too: an upload that failed goes out with the next one.
+            let _ = state::save(&s);
+            // Sharing saves the keyring again; without it, a failed save is said now.
+            if grant.is_none() {
+                saved?;
+            }
             if let Some((vid, v, role, exp)) = grant {
                 s.share_vault(&vid, &name, role, exp)?;
                 say!("{name} can now {} {v}{}.", if role == Role::Reader { "read" } else { "use" }, if exp.is_some() { " until it expires" } else { "" });

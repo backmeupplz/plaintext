@@ -107,7 +107,7 @@ fn family_agent_and_sharing() {
     // An agent with read-only, expiring access to one vault.
     let ci = alice.create_vault("CI").unwrap();
     alice.put_item(&ci, plaintext_core::new_item_id(), item("Deploy token", "ghp_deploy_token_123")).unwrap();
-    let key = alice.create_agent("ci-bot").unwrap();
+    let key = alice.create_agent("ci-bot").unwrap().0;
     alice.share_vault(&ci, "ci-bot", Role::Reader, Some(now() + 3600)).unwrap();
     let key = AgentKey::parse(&key.encode()).unwrap();
     let mut agent = Session::login(Http::new(&url), &derive_agent(&key), "ci").unwrap();
@@ -438,7 +438,7 @@ fn hosted_server_and_several_servers() {
     assert!(!carol.admin);
     assert_eq!(admin.users().unwrap().len(), 3);
     assert!(carol.users().unwrap().is_empty(), "no customer list on an open server");
-    carol.create_agent("carol-bot").unwrap();
+    carol.create_agent("carol-bot").unwrap().1.unwrap();
     assert_eq!(carol.users().unwrap().len(), 1, "but your own agents are listed");
     carol.pin_user("dave").unwrap();
     assert!(matches!(carol.pin_user("nobody"), Err(Error::NotFound(_))));
@@ -525,7 +525,7 @@ fn account_deletion() {
     let fam = alice.create_vault("Family").unwrap();
     alice.put_item(&fam, plaintext_core::new_item_id(), item("Netflix", "n3tfl1x")).unwrap();
     alice.share_vault(&fam, "bob", Role::Writer, None).unwrap();
-    let bot_key = bob.create_agent("bob-bot").unwrap();
+    let bot_key = bob.create_agent("bob-bot").unwrap().0;
     alice.share_vault(&fam, "bob-bot", Role::Reader, None).unwrap();
     // Bob's vault with carol as a second owner, and one only bob and his agent use.
     let kept = bob.create_vault("Shared").unwrap();
@@ -600,7 +600,7 @@ fn account_deletion() {
     assert!(matches!(alice.pin_user("bob"), Err(Error::Core(plaintext_core::Error::KeyChanged(_)))));
 
     // An agent may delete itself; its owner's device removes it from the vault.
-    let key = alice.create_agent("ci").unwrap();
+    let key = alice.create_agent("ci").unwrap().0;
     alice.share_vault(&fam, "ci", Role::Reader, None).unwrap();
     let mut ci = Session::login(Http::new(&url), &derive_agent(&key), "ci").unwrap();
     ci.delete_account(&derive_agent(&key)).unwrap();
@@ -667,7 +667,7 @@ fn operator_notice() {
     let shown = alice.notice.clone().expect("sent on sign-in");
     assert_eq!(shown.text, "Our terms change on 1 March:\nold \"10 GB\", new \"5 GB\".");
     assert_eq!((shown.id.as_str(), shown.url.as_deref()), (n.id.as_str(), Some("https://example.org/terms/#changes")));
-    let key = AgentKey::parse(&alice.create_agent("alice-bot").unwrap().encode()).unwrap();
+    let key = AgentKey::parse(&alice.create_agent("alice-bot").unwrap().0.encode()).unwrap();
     let agent = Session::login(Http::new(&url), &derive_agent(&key), "ci").unwrap();
     assert_eq!(agent.notice, None, "agents get none");
 
@@ -734,7 +734,7 @@ fn plans() {
     let (keep, gone) = (plaintext_core::new_item_id(), plaintext_core::new_item_id());
     bob.put_item(&v, keep, item("Bank", "b4nk")).unwrap();
     bob.put_item(&v, gone, item("Mail", "m4il")).unwrap();
-    let bot = bob.create_agent("bob-bot").unwrap();
+    let bot = bob.create_agent("bob-bot").unwrap().0;
     bob.grant_vault(&v, "bob-bot", Role::Writer, None, false).unwrap();
     let items = || count(&path, &format!("SELECT COUNT(*) FROM items WHERE vault_id = x'{v}'"));
 
@@ -1064,7 +1064,7 @@ fn checkout() {
     assert_eq!(count(&path, "SELECT COUNT(*) FROM billing WHERE customer = 'cus_10' AND account_id IS NULL"), 1);
 
     // An agent has no plan of its own, and a checkout naming it would tie nobody: even with a lapsed plan row, no link.
-    let key = bob.create_agent("bob-bot").unwrap();
+    let key = bob.create_agent("bob-bot").unwrap().0;
     let mut bot = Session::login(Http::new(&url), &derive_agent(&key), "ci").unwrap();
     plaintext_server::open_db(path.to_str().unwrap()).unwrap().execute(&format!("INSERT INTO plans(account_id, name, until) VALUES(x'{}', 'personal', 1)", hex::encode(bot.account.id)), []).unwrap();
     bot.sync().unwrap();
@@ -1821,7 +1821,7 @@ fn leaving_a_vault() {
     let fam = alice.create_vault("Family").unwrap();
     alice.put_item(&fam, plaintext_core::new_item_id(), item("Netflix", "n3tfl1x")).unwrap();
     alice.share_vault(&fam, "bob", Role::Writer, None).unwrap();
-    let bot_key = bob.create_agent("bob-bot").unwrap();
+    let bot_key = bob.create_agent("bob-bot").unwrap().0;
     alice.share_vault(&fam, "bob-bot", Role::Reader, None).unwrap();
     bob.sync().unwrap();
     assert!(bob.vaults.contains_key(&fam));
@@ -2049,7 +2049,7 @@ fn nobody_is_stuck_paying_for_a_vault() {
 
     // Mallory makes bob's agent the owner of a vault and leaves: it counts against
     // bob, his sync says so, and he takes the agent out, which deletes it.
-    bob.create_agent("bob-bot").unwrap();
+    bob.create_agent("bob-bot").unwrap().1.unwrap();
     let gift = mallory.create_vault("Gift").unwrap();
     mallory.share_vault(&gift, "bob-bot", Role::Owner, None).unwrap();
     mallory.leave_vault(&gift).unwrap();
@@ -2095,7 +2095,7 @@ fn nobody_is_stuck_paying_for_a_vault() {
     // Bob removes the creator of a vault but keeps her agent: her device can't see
     // the vault any more, so it counts against bob from then on, not her.
     let (_, mut alice) = join(Http::new(&url), "alice", "alice pw", None, "t");
-    alice.create_agent("alice-bot").unwrap();
+    alice.create_agent("alice-bot").unwrap().1.unwrap();
     let alices = alice.create_vault("Kept").unwrap();
     alice.share_vault(&alices, "alice-bot", Role::Writer, None).unwrap();
     alice.share_vault(&alices, "bob", Role::Owner, None).unwrap();
@@ -2139,7 +2139,7 @@ fn nobody_is_stuck_paying_for_a_vault() {
     let (url, path) = server_with(plaintext_server::Config { open_signup: true, ..Default::default() });
     let (_, mut mallory) = join(Http::new(&url), "mallory", "mallory pw", None, "t");
     let (_, mut bob) = join(Http::new(&url), "bob", "bob pw", None, "t");
-    bob.create_agent("bob-bot").unwrap();
+    bob.create_agent("bob-bot").unwrap().1.unwrap();
     let open = mallory.create_vault("Open").unwrap();
     mallory.share_vault(&open, "bob", Role::Owner, None).unwrap();
     mallory.leave_vault(&open).unwrap();
@@ -2296,7 +2296,7 @@ fn only_the_vaults_current_creator_owner_is_held_to_it() {
     // she does (her agent being listed lets her), nobody else has room, and the
     // vault goes rather than either of them being refused.
     let (_, mut ivy) = join(Http::new(&url), "ivy", "ivy pw", None, "t");
-    let key = ivy.create_agent("ivy-bot").unwrap();
+    let key = ivy.create_agent("ivy-bot").unwrap().0;
     let mut bot = Session::login(Http::new(&url), &derive_agent(&key), "ivy-bot").unwrap();
     for by_agent in [true, false] {
         let v = ivy.create_vault("Six").unwrap();
@@ -2362,7 +2362,7 @@ fn a_shut_out_or_expired_payer_jams_nobody() {
     // it can't be done. Once with the creator, signed down, and once with a writer
     // the vault was handed to. An agent of the creator's that expired too still goes:
     // removing it leaves the vault with her.
-    erin.create_agent("erin-bot").unwrap();
+    erin.create_agent("erin-bot").unwrap().1.unwrap();
     let handed = frank.create_vault("Handed").unwrap();
     frank.put_item(&handed, plaintext_core::new_item_id(), big()).unwrap();
     frank.share_vault(&handed, "bob", Role::Owner, None).unwrap();
@@ -2613,7 +2613,7 @@ fn audit_agent_session_trusts_a_vault_the_server_made() {
     let (_, mut alice) = join(Http::new(&url), "alice", "alice pw", Some("first-run-code"), "laptop");
     let ci = alice.create_vault("CI").unwrap();
     alice.put_item(&ci, plaintext_core::new_item_id(), item("Deploy token", "real-deploy-token")).unwrap();
-    let key = alice.create_agent("ci-bot").unwrap();
+    let key = alice.create_agent("ci-bot").unwrap().0;
     alice.share_vault(&ci, "ci-bot", Role::Writer, None).unwrap();
 
     // The server builds its own "alice" and its own "CI" vault with the real agent as a writer.
@@ -2725,7 +2725,7 @@ fn a_stranger_s_vault_doesnt_jam_an_agent() {
     let (_, mut alice) = join(Http::new(&url), "alice", "alice pw", Some("first-run-code"), "laptop");
     let ci = alice.create_vault("CI").unwrap();
     alice.put_item(&ci, plaintext_core::new_item_id(), item("Deploy token", "real-deploy-token")).unwrap();
-    let key = alice.create_agent("ci-bot").unwrap();
+    let key = alice.create_agent("ci-bot").unwrap().0;
     alice.share_vault(&ci, "ci-bot", Role::Reader, None).unwrap();
     let code = alice.invite().unwrap();
     let (_, mut bob) = join(Http::new(&url), "bob", "bob pw", Some(&code), "phone");
@@ -2848,10 +2848,10 @@ fn server_hardening() {
     }
     assert_eq!(seen, 20);
 
-    let bob_ci = bob.create_agent("bob-ci").unwrap();
+    let bob_ci = bob.create_agent("bob-ci").unwrap().0;
 
     // Disabling a person disables their agents, whose keys they still hold.
-    let key = carol.create_agent("carol-ci").unwrap();
+    let key = carol.create_agent("carol-ci").unwrap().0;
     let ci = Session::login(Http::new(&url), &derive_agent(&key), "ci").unwrap();
     alice.disable_user("carol").unwrap();
     assert_eq!(status(ci.sessions()), 401);
@@ -3507,7 +3507,7 @@ fn paged_pulls() {
     assert!(v.counter > guard && v.items().any(|(_, i)| i.title == "After reset"));
     assert_eq!(v.items().count(), 47);
     // An agent's read is audited once per pull, whichever page the server is asked for.
-    let key = alice.create_agent("bot").unwrap();
+    let key = alice.create_agent("bot").unwrap().0;
     alice.grant_vault(&personal, "bot", Role::Reader, None, false).unwrap();
     let mut bot = Session::login(Http::new(&url), &derive_agent(&key), "t").unwrap();
     bot.sync().unwrap();

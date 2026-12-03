@@ -2038,19 +2038,39 @@ impl PlaintextApp {
 
     /// Make an agent with access to one vault. Returns its `ptk_…` key: show it
     /// once. The agent exists once it's made, so its key comes back even when
-    /// sharing the vault with it fails (the warning says so).
+    /// sharing the vault with it or saving the change fails (the warning says so).
     pub fn create_agent(&self, account: String, name: String, vault: String, role: Role, expires: Option<u64>) -> Res<NewAgentKey> {
         let vid = hex_id(&vault)?;
         let name = name.trim().to_lowercase();
-        self.with(&account, |s| {
+        let mut made = None;
+        let r = self.with(&account, |s| {
             // Before the agent exists: one left with no vault is just litter.
             s.check_share(&vid, &name)?;
-            let key = s.create_agent(&name)?.encode();
+            // Sharing saves the keyring again, so its own failure is the one to tell.
+            let key = s.create_agent(&name)?.0.encode();
             let warning = s.share_vault(&vid, &name, role.into(), expires).err().map(|e| {
-                format!("{name} was made, but giving it the vault failed ({}). Share the vault with {name} to try again.", PlaintextError::from(e))
+                let e = PlaintextError::from(e);
+                // The roster may have gone out before the failure: read it again.
+                let _ = s.pull(&vid);
+                if s.vaults.get(&vid).and_then(|v| v.role(&name, now())).is_some() {
+                    format!("{name} was made and given the vault, but finishing the share failed ({e}). The rest goes out with the next sync.")
+                } else {
+                    format!("{name} was made, but giving it the vault failed ({e}). Share the vault with {name} to try again.")
+                }
             });
-            Ok(NewAgentKey { key, warning })
-        })
+            made = Some(NewAgentKey { key, warning });
+            Ok(())
+        });
+        // Past this point an error is only the save on this device.
+        let Some(mut made) = made else { return Err(r.expect_err("no agent without an error")) };
+        if let Err(e) = r {
+            let w = format!("Saving it on this device failed ({e}).");
+            made.warning = Some(match made.warning {
+                Some(old) => format!("{old} {w}"),
+                None => format!("{name} was made. {w}"),
+            });
+        }
+        Ok(made)
     }
 
     /// This account's agents, their access and last activity.
