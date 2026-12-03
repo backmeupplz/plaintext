@@ -273,7 +273,7 @@ class Model(val context: Context) {
         // Signup must still reach the Kit, which shows the key: the account exists on the server now.
         // Off the main thread: the first one makes this phone's key, in StrongBox when it has one.
         runCatching { withContext(Dispatchers.IO) { vault.saveSecretKey(info.id, secretKey) } }.onFailure {
-            warn("This phone couldn't store the Secret Key of ${k.name}. Keep its Emergency Kit: you'll need it to sign in here again.")
+            warn("This phone couldn't store the Secret Key of ${k.name}, so it's kept only until Plaintext stops running. Save its Emergency Kit now: you'll need it to sign in here again.")
         }
         // Only recorded now (ending the old ones waits for saveSession): if the app is killed on the Kit step,
         // the next new session ends this one.
@@ -346,7 +346,13 @@ class Model(val context: Context) {
         val (id, u) = pending ?: return
         pending = null
         u?.let { saveSession(id, it) }
-        known(id)?.let { warn("${it.name} was added. Save its Emergency Kit from Settings → ${it.username}.") }
+        known(id)?.let {
+            // Its Secret Key only in memory: the kit is the only copy left once the app is closed.
+            warn(
+                if (vault.secretKeyUnstored(id)) "${it.name} was added. Save its Emergency Kit from Settings → ${it.username} now."
+                else "${it.name} was added. Save its Emergency Kit from Settings → ${it.username}."
+            )
+        }
     }
 
     /** Nothing on this device can resume a session without the password. */
@@ -478,7 +484,10 @@ class Model(val context: Context) {
 
     /** Unlock one account with its password; the Secret Key is kept on this device. */
     suspend fun unlock(k: KnownAccount, password: String) {
-        val sk = withContext(Dispatchers.IO) { vault.secretKey(k.id) } ?: throw UserError("This device lost its copy of the Secret Key. Sign in again with your Emergency Kit.")
+        val sk = withContext(Dispatchers.IO) {
+            // Kept only in memory since storing it failed (a lock on the kit step, say): try again.
+            vault.secretKey(k.id)?.also { if (vault.secretKeyUnstored(k.id)) runCatching { vault.saveSecretKey(k.id, it) } }
+        } ?: throw UserError("This device lost its copy of the Secret Key. Sign in again with your Emergency Kit.")
         val e = epoch
         opening++
         val r = try {

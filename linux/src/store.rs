@@ -206,6 +206,9 @@ pub struct Keychain {
     /// Seen working; until then it's asked again now and then, since it may start after Plaintext does.
     secret_service: std::cell::Cell<bool>,
     probed: std::cell::Cell<Option<std::time::Instant>>,
+    /// Secret Keys that couldn't be stored (a keyring prompt dismissed, say): kept until Plaintext quits, so a lock
+    /// before the Emergency Kit is saved doesn't lose the account.
+    kept: std::cell::RefCell<HashMap<String, Zeroizing<String>>>,
 }
 
 const SERVICE: &str = "plaintext-desktop";
@@ -213,7 +216,7 @@ const SERVICE: &str = "plaintext-desktop";
 impl Keychain {
     pub fn new() -> Keychain {
         let forced_file = std::env::var("PLAINTEXT_KEYCHAIN").is_ok_and(|v| v == "file");
-        Keychain { forced_file, secret_service: std::cell::Cell::new(false), probed: std::cell::Cell::new(None) }
+        Keychain { forced_file, secret_service: std::cell::Cell::new(false), probed: std::cell::Cell::new(None), kept: Default::default() }
     }
 
     /// Fingerprint unlock keeps sessions only here.
@@ -245,17 +248,28 @@ impl Keychain {
     }
 
     pub fn save_secret_key(&self, account: &str, sk: &str) -> Result<(), String> {
-        if self.probe(0) {
+        let r = if self.probe(0) {
             Self::entry(account, "secret-key").and_then(|e| e.set_password(sk)).map_err(|e| e.to_string())
         } else {
             write_private(&Self::file(account), sk.as_bytes()).map_err(|e| e.to_string())
-        }
+        };
+        let mut kept = self.kept.borrow_mut();
+        match r {
+            Ok(()) => kept.remove(account),
+            Err(_) => kept.insert(account.to_string(), Zeroizing::new(sk.to_string())),
+        };
+        r
     }
 
-    /// From the Secret Service, or the file kept while there was none.
+    /// From the Secret Service, the file kept while there was none, or memory when neither could store it.
     pub fn secret_key(&self, account: &str) -> Option<Zeroizing<String>> {
-        let kept = if self.probe(2) { Self::entry(account, "secret-key").and_then(|e| e.get_password()).ok() } else { None };
-        kept.or_else(|| std::fs::read_to_string(Self::file(account)).ok()).map(Zeroizing::new)
+        let stored = if self.probe(2) { Self::entry(account, "secret-key").and_then(|e| e.get_password()).ok() } else { None };
+        stored.or_else(|| std::fs::read_to_string(Self::file(account)).ok()).map(Zeroizing::new).or_else(|| self.kept.borrow().get(account).cloned())
+    }
+
+    /// Only in memory: it's gone once Plaintext quits.
+    pub fn secret_key_unstored(&self, account: &str) -> bool {
+        self.kept.borrow().contains_key(account)
     }
 
     /// Keep a session for fingerprint unlock.
@@ -293,6 +307,7 @@ impl Keychain {
 
     /// Sign-out: the Secret Key and the session go.
     pub fn forget(&self, account: &str) {
+        self.kept.borrow_mut().remove(account);
         self.forget_session(account);
         if self.probe(2) {
             let _ = Self::entry(account, "secret-key").and_then(|e| e.delete_credential());
@@ -345,5 +360,16 @@ mod tests {
     #[test]
     fn file_names_stay_in_their_folder() {
         assert!(Keychain::file("../../etc/passwd").ends_with("secret-keys/etcpasswd"));
+    }
+
+    #[test]
+    fn an_unstored_secret_key_stays_in_memory_until_forgotten() {
+        let k = Keychain { forced_file: true, ..Keychain::new() };
+        let id = format!("unstored-test-{}", std::process::id());
+        k.kept.borrow_mut().insert(id.clone(), Zeroizing::new("A3-KEY".into()));
+        assert_eq!(k.secret_key(&id).as_deref().map(String::as_str), Some("A3-KEY"));
+        assert!(k.secret_key_unstored(&id));
+        k.forget(&id);
+        assert!(k.secret_key(&id).is_none());
     }
 }

@@ -26,6 +26,7 @@ import java.security.KeyStore
 import java.security.SecureRandom
 import java.security.spec.MGF1ParameterSpec
 import java.security.spec.X509EncodedKeySpec
+import java.util.concurrent.ConcurrentHashMap
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -97,13 +98,28 @@ class Vault(private val context: Context) {
 
     // ----- Secret Keys (device key, no authentication) -----
 
+    /**
+     * Secret Keys this phone couldn't store (a Keystore error): kept until the app is closed, so a lock before the
+     * Emergency Kit is saved doesn't lose the account. Stored and read off the main thread too.
+     */
+    private val unstored = ConcurrentHashMap<String, String>()
+
     fun saveSecretKey(account: String, sk: String) {
-        prefs.edit().putString("sk.$account", seal(deviceKey(), sk.toByteArray())).apply()
+        try {
+            prefs.edit().putString("sk.$account", seal(deviceKey(), sk.toByteArray())).apply()
+        } catch (x: Throwable) {
+            unstored[account] = sk
+            throw x
+        }
+        unstored.remove(account)
     }
 
     fun secretKey(account: String): String? = runCatching {
         prefs.getString("sk.$account", null)?.let { String(open(deviceKey(), it)) }
-    }.getOrNull()
+    }.getOrNull() ?: unstored[account]
+
+    /** Only in memory: it's gone once the app is closed. */
+    fun secretKeyUnstored(account: String) = unstored.containsKey(account)
 
     // ----- Sessions (biometric key) -----
 
@@ -163,6 +179,7 @@ class Vault(private val context: Context) {
     }
 
     fun forget(account: String) {
+        unstored.remove(account)
         prefs.edit().remove("session.$account").remove("sk.$account").remove("sessionIds.$account").apply()
     }
 

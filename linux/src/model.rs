@@ -343,7 +343,7 @@ impl Model {
         self.store_known(next);
         if let Err(e) = self.keys.save_secret_key(&info.id, secret_key) {
             eprintln!("plaintext: couldn't store a Secret Key: {e}");
-            self.warn(&format!("This computer couldn't store the Secret Key of {}. Keep its Emergency Kit: you'll need it to sign in here again.", k.name()));
+            self.warn(&format!("This computer couldn't store the Secret Key of {}, so it's kept only until you quit Plaintext. Save its Emergency Kit: you'll need it to sign in here again.", k.name()));
         }
         if let Some(u) = unlock {
             self.record_session(&info.id, &plaintext_ffi::session_id(u.token.clone()));
@@ -429,7 +429,12 @@ impl Model {
             self.save_session(&id, &u);
         }
         if let Some(k) = self.known_one(&id) {
-            self.warn(&format!("{} was added. Save its Emergency Kit from Settings → Accounts.", k.name()));
+            // Its Secret Key only in memory: the kit is the only copy left once Plaintext quits.
+            self.warn(&if self.keys.secret_key_unstored(&id) {
+                format!("{} was added. Save its Emergency Kit from Settings → Accounts before you quit Plaintext.", k.name())
+            } else {
+                format!("{} was added. Save its Emergency Kit from Settings → Accounts.", k.name())
+            });
         }
     }
 
@@ -574,6 +579,10 @@ impl Model {
         let sk = self.keys.secret_key(&k.id).ok_or(PlaintextError::Invalid {
             message: "This computer lost its copy of the Secret Key. Sign in again with your Emergency Kit".into(),
         })?;
+        // Kept only in memory since storing it failed (a lock on the kit step, say): try again.
+        if self.keys.secret_key_unstored(&k.id) {
+            let _ = self.keys.save_secret_key(&k.id, &sk);
+        }
         let e = self.epoch.get();
         self.opening.set(self.opening.get() + 1);
         let (server, sk) = (k.server.clone(), sk.to_string());
