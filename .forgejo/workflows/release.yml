@@ -2,7 +2,7 @@
 # the tag must match the version in Cargo.toml) builds the command line (`plaintext`) and the server (`plaintext-server`)
 # for every platform docs/install supports, and attaches them with SHA256SUMS and its signature SHA256SUMS.sig to that
 # release and to the same release on the GitHub mirror, where the installer and Homebrew download from. Then:
-#   Homebrew  Formula/plaintext.rb in backmeupplz/homebrew-tap on git.borodutch.com     (secret FJ_PUSH_TOKEN)
+#   Homebrew  Formula/plaintext.rb in backmeupplz/homebrew-tap on git.borodutch.com     (secrets FJ_PUSH_TOKEN, GH_READ_TOKEN)
 #   Docker    ghcr.io/backmeupplz/plaintext-server:<version> and :latest, amd64 + arm64   (secret GH_MIRROR_TOKEN)
 # Pre-releases get the binaries only.
 #
@@ -12,6 +12,8 @@
 # key is the secret RELEASE_SIGNING_KEY and is only used by the release job, which runs in a fresh container.
 # GH_MIRROR_TOKEN is a GitHub PAT (repo, write:packages): it creates the GitHub Release, since the repo there is a
 # read-only mirror, and pushes the image to GHCR (Forgejo's own registry is turned off on git.borodutch.com).
+# GH_READ_TOKEN is a fine-grained GitHub token that can only read public repositories: the Homebrew job downloads the
+# release with it, and windows.yml's app job polls the GitHub build with it.
 #
 # Linux builds are static musl binaries (the CLI links libudev-zero, for security keys, built from source by the same
 # zig) and Windows is the GNU target, all cross-compiled with zig; the image is the Linux server binary alone on an
@@ -237,7 +239,7 @@ jobs:
       - run: command -v ssh-keygen && command -v gh || { sudo apt-get update && sudo apt-get install -y openssh-client gh; }
       - name: Formula/plaintext.rb in backmeupplz/homebrew-tap, from the signed SHA256SUMS
         env:
-          GH_TOKEN: ${{ secrets.GH_MIRROR_TOKEN }}
+          GH_TOKEN: ${{ secrets.GH_READ_TOKEN }} # only reads the public release; the tap is pushed on Forgejo
           FJ_PUSH_TOKEN: ${{ secrets.FJ_PUSH_TOKEN }}
         run: |
           gh release download "$TAG" -p SHA256SUMS -p SHA256SUMS.sig

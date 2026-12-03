@@ -71,9 +71,9 @@ jobs:
       - run: command -v gh || { sudo apt-get update && sudo apt-get install -y gh; }
       - name: The GitHub build of this commit
         env:
-          # This step only reads, but the token can write (see release.yml). Unauthenticated calls from the shared runner
-          # hit GitHub's rate limits.
-          GH_TOKEN: ${{ secrets.GH_MIRROR_TOKEN }}
+          # A fine-grained GitHub token that can only read public repositories: unauthenticated calls from the shared
+          # runner hit GitHub's rate limits.
+          GH_TOKEN: ${{ secrets.GH_READ_TOKEN }}
           GH_REPO: ${{ github.repository }} # gh talks to github.com/backmeupplz/plaintext, not to the Forgejo remote
           SHA: ${{ github.event.pull_request.head.sha }}
           BRANCH: ${{ github.event.pull_request.head.ref }}
@@ -84,7 +84,7 @@ jobs:
               --jq '.workflow_runs[0] // empty | "\(.id) \(.status) \(.conclusion) \(.html_url)"') || run= # a failed call: ask again
             set -- $run
             if [ -z "$run" ]; then
-              [ -z "$seen" ] && [ "$i" -ge 30 ] && { echo "::error::No GitHub run for $SHA after 10 minutes. Sync the push mirror (POST /repos/$GITHUB_REPOSITORY/push_mirrors-sync), check the commit is on github.com's $BRANCH and that GH_MIRROR_TOKEN still works, then re-run this job."; exit 1; }
+              [ -z "$seen" ] && [ "$i" -ge 30 ] && { echo "::error::No GitHub run for $SHA after 10 minutes. Sync the push mirror (POST /repos/$GITHUB_REPOSITORY/push_mirrors-sync), check the commit is on github.com's $BRANCH and that GH_READ_TOKEN still works, then re-run this job."; exit 1; }
             elif [ "$2" = completed ] && [ "$3" = cancelled ] && [ "$i" -lt 30 ]; then
               : # an older run of this SHA, cancelled by a later push: a re-push of it gets a new run
             elif [ "$2" = completed ]; then
