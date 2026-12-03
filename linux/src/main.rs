@@ -13,6 +13,7 @@ mod home;
 mod inbox;
 mod kit;
 mod model;
+mod native;
 mod onboarding;
 mod settings;
 mod sharing;
@@ -235,6 +236,7 @@ fn build(app: &adw::Application) {
         }
     });
     watch_screen_lock(&model);
+    native::serve(&model, &window);
     let m = model.clone();
     glib::spawn_future_local(async move {
         m.check_fingerprint().await;

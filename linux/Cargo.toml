@@ -8,10 +8,18 @@ version = "0.1.4"
 edition = "2024"
 license = "MIT"
 description = "Plaintext for Linux"
+# `cargo run` runs the app, not the host.
+default-run = "plaintext-desktop"
 
 [[bin]]
 name = "plaintext-desktop"
 path = "src/main.rs"
+
+# The browsers' native-messaging host (src/host.rs): installed next to plaintext-desktop, which writes its manifests
+# once the host is switched on (`ENABLED` in src/native.rs).
+[[bin]]
+name = "plaintext-native-host"
+path = "src/host.rs"
 
 [dependencies]
 plaintext-ffi = { path = "../ffi" }

@@ -287,7 +287,7 @@ None of this needs server work. It is app and extension work on top of the core 
 | Labs & betas | Labs toggles; beta and nightly channels | Won't do | won't | Release channels belong to the app stores (TestFlight, Play beta). There is no in-app Labs. |
 | Guided Setup | Onboarding: autofill, import, practice | Protocol ready, needs app UI | v1 | v1 onboarding covers the Emergency Kit, turning on AutoFill or the extension, and import. |
 | Default start screen | Choose the section shown at launch | Protocol ready, needs app UI | v2 | It is a local app setting with no protocol dependency. |
-| Browser extension hardening | Sandboxed background, iframe menus, strict CSP, native-messaging link to the app | Protocol ready, needs app UI | v1 | The plan is MV3 with no remote code, plus a native-messaging host so the extension unlocks through the desktop app's keychain. The server never serves code that touches keys. |
+| Browser extension hardening | Sandboxed background, iframe menus, strict CSP, native-messaging link to the app | Protocol ready, needs app UI | v1 | The plan is MV3 with no remote code, plus a native-messaging host so the extension unlocks through the desktop app's keychain. The Linux app has the host (`plaintext-native-host`, DESIGN "The Linux desktop app"), switched off until the extension pairs with it and asks it. The server never serves code that touches keys. |
 | Daily server backups | Vaults and items backed up daily | Planned | v1 | The server is one SQLite file of ciphertext, so an operator can store backups anywhere. v1 only needs documentation (`sqlite3 .backup` or the host's snapshots), not code. |
 
 ## 12. Notable 2025–2026 additions

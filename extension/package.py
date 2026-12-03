@@ -52,6 +52,10 @@ if not (here / "pkg/plaintext_wasm_bg.wasm").exists():
     sys.exit("extension/pkg is missing: run wasm/build.sh extension first")
 
 base = json.loads((here / "manifest.json").read_text())
+# Pins the Chrome build's id (oiedliedmgidafknmdphlncdppjdiapb) wherever it's loaded from, so the desktop apps'
+# native-messaging manifests can name it (allowed_origins takes no wildcards). Firefox has its gecko id below.
+# The Web Store refuses a `key` and gives its own id: drop it from that upload and add that id to the manifests.
+CHROME_KEY = "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAueReBc2w/fiFd754HaKPVr/pNMMKtGUMnUJB89BqGVD+6YP3rvnUIZ9EtxITXq5V+rN1YUXsUA7JhJvdQSlgKGZE/ANY1cJf5l+//2SUXu7K9GEPJiVFJop6kfuH3n0tkb5uHS7OBsuvi3f3IJflT3ScQVzwLsCHD6gduGNqyyErkfP0y558DBs8u1Y1e07zxVzNh2O8P5QssqLczVn2QgvEI9VT/sXHrwsAYJ1Ykp9lsGZpNkPpu+h5F3XzMcWTDHkEqBFCJOnZ3nHldY/GkD10yXKxK4QXwnJneM+ykMxhM7MsEAYhzvtCvAX+SfPtVyOn/NpNlBO9Yu4/J+t6DwIDAQAB"
 if build:
     base["version"] = f"{base['version']}.{int(build)}"
     base["version_name"] = f"{base['version'].rsplit('.', 1)[0]}-test.{int(build)}"
@@ -71,7 +75,7 @@ def firefox(m):
 
 
 version = base.get("version_name", base["version"])
-for name, manifest, skip, ext in [("chrome", base, set(), "zip"), ("firefox", firefox(base), {"offscreen.html", "offscreen.js"}, "xpi")]:
+for name, manifest, skip, ext in [("chrome", {**base, "key": CHROME_KEY}, set(), "zip"), ("firefox", firefox(base), {"offscreen.html", "offscreen.js"}, "xpi")]:
     out = dist / name
     shutil.rmtree(out, ignore_errors=True)
     for f in FILES:
