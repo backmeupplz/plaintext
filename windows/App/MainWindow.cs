@@ -37,6 +37,7 @@ sealed class MainWindow : Window
     long shownToast;
     readonly Native.SubclassProc subclass; // kept alive: Windows calls it for the window's lifetime
     readonly Tray? tray;
+    readonly TaskbarBadge badge;
     QuickAccessWindow? quick;
     bool quitting;
 
@@ -61,6 +62,7 @@ sealed class MainWindow : Window
         Instance = this;
         Title = "Plaintext";
         Hwnd = WindowNative.GetWindowHandle(this);
+        badge = new TaskbarBadge(Hwnd);
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "plaintext.ico"));
         AppWindow.Resize(new Windows.Graphics.SizeInt32(1200, 800));
         if (AppWindow.Presenter is OverlappedPresenter op) { op.PreferredMinimumWidth = 360; op.PreferredMinimumHeight = 480; }
@@ -117,11 +119,13 @@ sealed class MainWindow : Window
         subclass = (h, msg, w, l, id, data) =>
         {
             if (msg == Native.WM_WTSSESSION_CHANGE && (int)w == Native.WTS_SESSION_LOCK) DispatcherQueue.TryEnqueue(() => { quick?.Hide(); Away?.Invoke(); Model.Lock(); });
+            else if (msg == TaskbarBadge.ButtonCreated) DispatcherQueue.TryEnqueue(badge.Recreated);
             // Signing out of Windows or shutting down may end the process before Closed runs: nothing decrypted stays.
             if (msg == Native.WM_ENDSESSION && w != IntPtr.Zero) { Model.ClearClipboard(); Model.WipeOpened(); }
             return Native.DefSubclassProc(h, msg, w, l);
         };
         Native.SetWindowSubclass(Hwnd, subclass, 1, 0);
+        badge.Listen();
         Native.WTSRegisterSessionNotification(Hwnd, 0);
         tray = new Tray(this);
         ApplyCapture();
@@ -208,6 +212,7 @@ sealed class MainWindow : Window
         else next.Refresh();
 
         progress.Visibility = Model.Running.Count > 0 && !Model.Locked ? Visibility.Visible : Visibility.Collapsed;
+        badge.Show(Model.Locked ? 0 : Model.InboxCount);
         banner.Message = Model.Banner ?? "";
         banner.IsOpen = Model.Banner != null;
         // A sync problem about one vault (one this account can't open, say) offers to leave it.

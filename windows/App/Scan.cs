@@ -57,21 +57,21 @@ static class Scan
     {
         int x = GetSystemMetrics(76), y = GetSystemMetrics(77), w = GetSystemMetrics(78), h = GetSystemMetrics(79); // the virtual screen
         var screen = GetDC(IntPtr.Zero);
-        var dc = CreateCompatibleDC(screen);
+        var dc = Native.CreateCompatibleDC(screen);
         var bmp = CreateCompatibleBitmap(screen, w, h);
-        var old = SelectObject(dc, bmp);
+        var old = Native.SelectObject(dc, bmp);
         var px = new byte[w * h * 4];
         try
         {
             BitBlt(dc, 0, 0, w, h, screen, x, y, SRCCOPY | CAPTUREBLT);
-            SelectObject(dc, old); // GetDIBits wants the bitmap out of the DC
-            var info = new BITMAPINFOHEADER { biSize = 40, biWidth = w, biHeight = -h, biPlanes = 1, biBitCount = 32 };
+            Native.SelectObject(dc, old); // GetDIBits wants the bitmap out of the DC
+            var info = new Native.BITMAPINFOHEADER { biSize = 40, biWidth = w, biHeight = -h, biPlanes = 1, biBitCount = 32 };
             if (GetDIBits(dc, bmp, 0, (uint)h, px, ref info, 0) == 0) throw new InvalidOperationException("GetDIBits failed");
         }
         finally
         {
-            DeleteObject(bmp);
-            DeleteDC(dc);
+            Native.DeleteObject(bmp);
+            Native.DeleteDC(dc);
             ReleaseDC(IntPtr.Zero, screen);
         }
         for (var i = 3; i < px.Length; i += 4) px[i] = 255; // GDI leaves alpha at 0
@@ -80,27 +80,12 @@ static class Scan
 
     const uint SRCCOPY = 0x00CC0020, CAPTUREBLT = 0x40000000;
 
-    [StructLayout(LayoutKind.Sequential)]
-    struct BITMAPINFOHEADER
-    {
-        public uint biSize;
-        public int biWidth, biHeight;
-        public ushort biPlanes, biBitCount;
-        public uint biCompression, biSizeImage;
-        public int biXPelsPerMeter, biYPelsPerMeter;
-        public uint biClrUsed, biClrImportant;
-    }
-
     [DllImport("user32.dll")] static extern int GetSystemMetrics(int index);
     [DllImport("user32.dll")] static extern IntPtr GetDC(IntPtr h);
     [DllImport("user32.dll")] static extern int ReleaseDC(IntPtr h, IntPtr dc);
-    [DllImport("gdi32.dll")] static extern IntPtr CreateCompatibleDC(IntPtr dc);
     [DllImport("gdi32.dll")] static extern IntPtr CreateCompatibleBitmap(IntPtr dc, int w, int h);
-    [DllImport("gdi32.dll")] static extern IntPtr SelectObject(IntPtr dc, IntPtr obj);
     [DllImport("gdi32.dll")] static extern bool BitBlt(IntPtr dst, int x, int y, int w, int h, IntPtr src, int sx, int sy, uint rop);
-    [DllImport("gdi32.dll")] static extern int GetDIBits(IntPtr dc, IntPtr bmp, uint start, uint lines, byte[] bits, ref BITMAPINFOHEADER info, uint usage);
-    [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr obj);
-    [DllImport("gdi32.dll")] static extern bool DeleteDC(IntPtr dc);
+    [DllImport("gdi32.dll")] static extern int GetDIBits(IntPtr dc, IntPtr bmp, uint start, uint lines, byte[] bits, ref Native.BITMAPINFOHEADER info, uint usage);
 }
 
 /// <summary>

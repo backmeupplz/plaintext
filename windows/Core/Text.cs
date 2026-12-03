@@ -25,6 +25,10 @@ internal static partial class Text
         _ => "Couldn't reach the server. Check your connection and try again.",
     };
 
+    /// <summary>The taskbar's Inbox badge for <paramref name="count"/> entries (none at 0): what it shows, and what Narrator says.</summary>
+    public static (string Label, string Description)? TaskbarBadge(int count) =>
+        count <= 0 ? null : (count > 9 ? "9+" : count.ToString(CultureInfo.InvariantCulture), $"Inbox, {count}");
+
     public static string Host(string server) => server.Contains("://") ? server[(server.IndexOf("://") + 3)..] : server;
     public static string AccountLabel(string server, string username) => $"{username}@{Host(server)}";
 

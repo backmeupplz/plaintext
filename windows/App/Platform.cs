@@ -231,4 +231,166 @@ static class Native
     }
 
     [DllImport("user32.dll", SetLastError = true)] static extern uint SendInput(uint count, INPUT[] inputs, int size);
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct BITMAPINFOHEADER
+    {
+        public uint biSize;
+        public int biWidth, biHeight;
+        public ushort biPlanes, biBitCount;
+        public uint biCompression, biSizeImage;
+        public int biXPelsPerMeter, biYPelsPerMeter;
+        public uint biClrUsed, biClrImportant;
+    }
+
+    [DllImport("gdi32.dll")] public static extern IntPtr CreateCompatibleDC(IntPtr dc);
+    [DllImport("gdi32.dll")] public static extern IntPtr SelectObject(IntPtr dc, IntPtr obj);
+    [DllImport("gdi32.dll")] public static extern bool DeleteObject(IntPtr obj);
+    [DllImport("gdi32.dll")] public static extern bool DeleteDC(IntPtr dc);
+}
+
+/// <summary>
+/// The Inbox count on the taskbar button (UI.md's badge on the app icon), as an overlay icon: a white number on a
+/// circle of Plaintext's green. ITaskbarList3 works for the MSIX and the portable zip alike, being the same program.
+/// Windows drops the overlay whenever it makes the button again (the window back from the notification area, Explorer
+/// restarted) and announces that with TaskbarButtonCreated, which <see cref="Recreated"/> answers.
+/// </summary>
+sealed class TaskbarBadge(IntPtr hwnd)
+{
+    public static readonly uint ButtonCreated = RegisterWindowMessage("TaskbarButtonCreated");
+
+    /// <summary>Lets Explorer's TaskbarButtonCreated through to a Plaintext run as administrator, which Windows would otherwise filter out.</summary>
+    public void Listen() => ChangeWindowMessageFilterEx(hwnd, ButtonCreated, 1 /* MSGFLT_ALLOW */, IntPtr.Zero);
+    ITaskbarList3? list; // made on the first TaskbarButtonCreated: before it there's no button to badge
+    int want, shown;
+
+    /// <summary>Show <paramref name="count"/> (0 takes the badge off).</summary>
+    public void Show(int count)
+    {
+        want = count;
+        if (list == null || count == shown) return;
+        try
+        {
+            var badge = Text.TaskbarBadge(count);
+            var icon = badge is { } b ? Draw(b.Label) : IntPtr.Zero;
+            if (badge != null && icon == IntPtr.Zero) return; // not drawn: leave what's there, the next render tries again
+            try { list.SetOverlayIcon(hwnd, icon, badge?.Description); }
+            finally { if (icon != IntPtr.Zero) DestroyIcon(icon); } // the taskbar keeps its own copy
+            shown = count;
+        }
+        catch (Exception) { /* no badge this time; the next change tries again */ }
+    }
+
+    /// <summary>The button is new (and bare): badge it again, through a fresh ITaskbarList3 in case Explorer restarted.</summary>
+    public void Recreated()
+    {
+        try
+        {
+            var l = (ITaskbarList3)new CTaskbarList();
+            l.HrInit();
+            list = l;
+        }
+        catch (Exception) { return; }
+        shown = 0;
+        Show(want);
+    }
+
+    /// <summary>The label, white on a green circle, as a small icon at the window's DPI.</summary>
+    IntPtr Draw(string label)
+    {
+        var size = GetSystemMetricsForDpi(49 /* SM_CXSMICON */, Native.GetDpiForWindow(hwnd));
+        var info = new Native.BITMAPINFOHEADER { biSize = 40, biWidth = size, biHeight = -size, biPlanes = 1, biBitCount = 32 };
+        var dc = Native.CreateCompatibleDC(IntPtr.Zero);
+        var color = CreateDIBSection(dc, ref info, 0, out var bits, IntPtr.Zero, 0);
+        var mask = CreateBitmap(size, size, 1, 1, new byte[(size + 15) / 16 * 2 * size]); // all clear: the alpha decides
+        var font = CreateFont(-(int)(size * (label.Length > 1 ? 0.62 : 0.78)), 0, 0, 0, 700 /* bold */, 0, 0, 0, 1 /* DEFAULT_CHARSET */,
+            0, 0, 4 /* ANTIALIASED_QUALITY: grey edges, no ClearType colours */, 0, "Segoe UI");
+        try
+        {
+            if (color == IntPtr.Zero || mask == IntPtr.Zero || font == IntPtr.Zero) return IntPtr.Zero;
+            var oldBmp = Native.SelectObject(dc, color);
+            var oldFont = Native.SelectObject(dc, font);
+            SetTextColor(dc, 0xFFFFFF);
+            SetBkMode(dc, 1 /* TRANSPARENT */);
+            var r = new RECT { Right = size, Bottom = size };
+            DrawText(dc, label, -1, ref r, 0x1 | 0x4 | 0x20 /* DT_CENTER | DT_VCENTER | DT_SINGLELINE */);
+            GdiFlush();
+            Native.SelectObject(dc, oldFont);
+            Native.SelectObject(dc, oldBmp);
+
+            // GDI drew the text's coverage as grey on black; the circle's coverage becomes the (straight) alpha.
+            var px = new int[size * size];
+            Marshal.Copy(bits, px, 0, px.Length);
+            var c = size / 2.0;
+            for (var y = 0; y < size; y++)
+                for (var x = 0; x < size; x++)
+                {
+                    var i = y * size + x;
+                    var alpha = Math.Clamp(c - Math.Sqrt((x + 0.5 - c) * (x + 0.5 - c) + (y + 0.5 - c) * (y + 0.5 - c)), 0, 1);
+                    var text = ((px[i] >> 8) & 0xFF) / 255.0;
+                    int Mix(int channel) => (int)Math.Round(channel + (255 - channel) * text);
+                    px[i] = (int)Math.Round(alpha * 255) << 24 | Mix(0x1f) << 16 | Mix(0x7a) << 8 | Mix(0x4d); // UI.md's accent, #1f7a4d
+                }
+            Marshal.Copy(px, 0, bits, px.Length);
+            var ii = new ICONINFO { fIcon = true, hbmMask = mask, hbmColor = color };
+            return CreateIconIndirect(ref ii);
+        }
+        finally
+        {
+            if (font != IntPtr.Zero) Native.DeleteObject(font);
+            if (mask != IntPtr.Zero) Native.DeleteObject(mask);
+            if (color != IntPtr.Zero) Native.DeleteObject(color);
+            Native.DeleteDC(dc);
+        }
+    }
+
+    [ComImport, Guid("ea1afb91-9e28-4b86-90e9-9e9f8a5eefaf"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface ITaskbarList3
+    {
+        // ITaskbarList, ITaskbarList2 and ITaskbarList3 in vtable order; only HrInit and SetOverlayIcon are called.
+        void HrInit();
+        void AddTab(IntPtr hwnd);
+        void DeleteTab(IntPtr hwnd);
+        void ActivateTab(IntPtr hwnd);
+        void SetActiveAlt(IntPtr hwnd);
+        void MarkFullscreenWindow(IntPtr hwnd, [MarshalAs(UnmanagedType.Bool)] bool fullscreen);
+        void SetProgressValue(IntPtr hwnd, ulong completed, ulong total);
+        void SetProgressState(IntPtr hwnd, int flags);
+        void RegisterTab(IntPtr tab, IntPtr mdi);
+        void UnregisterTab(IntPtr tab);
+        void SetTabOrder(IntPtr tab, IntPtr insertBefore);
+        void SetTabActive(IntPtr tab, IntPtr mdi, uint reserved);
+        void ThumbBarAddButtons(IntPtr hwnd, uint count, IntPtr buttons);
+        void ThumbBarUpdateButtons(IntPtr hwnd, uint count, IntPtr buttons);
+        void ThumbBarSetImageList(IntPtr hwnd, IntPtr images);
+        void SetOverlayIcon(IntPtr hwnd, IntPtr icon, [MarshalAs(UnmanagedType.LPWStr)] string? description);
+    }
+
+    [ComImport, Guid("56fdf344-fd6d-11d0-958a-006097c9a090"), ClassInterface(ClassInterfaceType.None)]
+    class CTaskbarList { }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct RECT { public int Left, Top, Right, Bottom; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct ICONINFO
+    {
+        [MarshalAs(UnmanagedType.Bool)] public bool fIcon;
+        public int xHotspot, yHotspot;
+        public IntPtr hbmMask, hbmColor;
+    }
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern uint RegisterWindowMessage(string name);
+    [DllImport("user32.dll")] static extern bool ChangeWindowMessageFilterEx(IntPtr hwnd, uint msg, uint action, IntPtr info);
+    [DllImport("user32.dll")] static extern int GetSystemMetricsForDpi(int index, uint dpi);
+    [DllImport("user32.dll")] static extern IntPtr CreateIconIndirect(ref ICONINFO info);
+    [DllImport("user32.dll")] static extern bool DestroyIcon(IntPtr icon);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "DrawTextW")] static extern int DrawText(IntPtr dc, string text, int length, ref RECT r, uint format);
+    [DllImport("gdi32.dll")] static extern IntPtr CreateDIBSection(IntPtr dc, ref Native.BITMAPINFOHEADER info, uint usage, out IntPtr bits, IntPtr section, uint offset);
+    [DllImport("gdi32.dll")] static extern IntPtr CreateBitmap(int w, int h, uint planes, uint bitsPerPixel, byte[] bits);
+    [DllImport("gdi32.dll", CharSet = CharSet.Unicode, EntryPoint = "CreateFontW")] static extern IntPtr CreateFont(int height, int width, int escapement, int orientation, int weight,
+        uint italic, uint underline, uint strikeOut, uint charSet, uint outPrecision, uint clipPrecision, uint quality, uint pitchAndFamily, string face);
+    [DllImport("gdi32.dll")] static extern uint SetTextColor(IntPtr dc, uint color);
+    [DllImport("gdi32.dll")] static extern int SetBkMode(IntPtr dc, int mode);
+    [DllImport("gdi32.dll")] static extern bool GdiFlush();
 }

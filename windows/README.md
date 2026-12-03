@@ -50,7 +50,8 @@ can view, edit or manage it, for good or until a date, and its members show who 
 fingerprints, shows your code for them to scan, and reads theirs from the webcam, the screen, an image or a paste.
 Admins (and everyone on an open server) also get **Invite someone** there. An item's **Share** sends it to a person's
 Inbox or makes a link. The **Inbox** (Ctrl+I) shows what people sent you and your agents' requests for access, and
-**Agents** makes agents, gives and takes their vaults, and turns them off.
+its count also shows on Plaintext's taskbar button while it's unlocked. **Agents** makes agents, gives and takes their
+vaults, and turns them off.
 
 ## Build
 

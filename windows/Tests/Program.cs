@@ -412,6 +412,7 @@ mb.SyncAll();
 await Until(() => !mb.Syncing && mb.InboxCount == 1, "and a third");
 mb.Lock();
 Check(mb.InboxCount == 0 && mb.Inbox(bob).Length == 0, "a lock empties the Inbox");
+Check(Text.TaskbarBadge(0) == null && Text.TaskbarBadge(1) == ("1", "Inbox, 1") && Text.TaskbarBadge(9)?.Label == "9" && Text.TaskbarBadge(12) == ("9+", "Inbox, 12"), "the taskbar badge: none at 0, the count up to 9, then 9+");
 mb.Flash("Saved Netflix");
 Check(mb.Toast == null, "work that ends after a lock shows no toast over the lock screen");
 Check(await m.Call(c => c.VerifyScanned(acct, bobCode)) == "bob", "scanning bob's code verifies him");
