@@ -86,7 +86,8 @@ Check(m.Items.Length == 1, "the Favorites filter shows it");
 m.SetFilter(new Filter.All());
 m.Delete(gh, "GitHub");
 await Until(() => m.Items.All(i => i.Id != id), "delete takes it out of the list");
-Check(m.Toast?.Message == "Moved GitHub to Recently Deleted" && m.Toast.Undo != null, "the toast offers Undo");
+// Delete reloads the list before it sets the toast, so the toast can land a moment later.
+await Until(() => m.Toast?.Message == "Moved GitHub to Recently Deleted" && m.Toast.Undo != null, "the toast offers Undo");
 m.SetFilter(new Filter.Trash());
 Check(m.Items.Any(i => i.Id == id), "it's in Recently Deleted");
 m.Toast!.Undo!();
