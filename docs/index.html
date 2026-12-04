@@ -123,9 +123,9 @@
           <div class="op" aria-hidden="true">+</div>
           <div class="half quantum card"><strong>Post-quantum: ML-KEM-768 + ML-DSA-65</strong><svg class="lock" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
           <div class="op" aria-hidden="true">=</div>
-          <div class="half result card"><span class="k">your vault</span><strong>One hybrid seal that holds unless both halves break</strong><svg class="lock" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
+          <div class="half result card"><strong>Your vault stays sealed unless both halves break</strong><svg class="lock" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
         </div>
-        <button class="btn attack" type="button" aria-pressed="false" data-off="Send in a quantum computer" data-on="Take the quantum computer away"><span>Send in a quantum computer</span></button>
+        <button class="btn attack" type="button" data-off="Send in a quantum computer" data-on="Take the quantum computer away"><span>Send in a quantum computer</span></button>
       </div>
       <details class="algos" data-calm>
         <summary>See every algorithm Plaintext uses</summary>
@@ -167,7 +167,7 @@
         <div class="card can"><h3>The server can</h3><ul><li>It can see usernames, who shares which vault, item counts, padded sizes, timing, device names, and IP addresses.</li><li>It can refuse service or delete everything it stores.</li><li>It can introduce a fake user to someone who has not verified anyone yet.</li></ul></div>
         <div class="card cannot"><h3>The server cannot</h3><ul><li>It cannot read any item, title, URL, note, vault name, message, or attachment.</li><li>It cannot guess your password offline, because it would also need your 128-bit Secret Key.</li><li>It cannot swap, drop, or alter items, or roll a device back to an older vault, without your devices catching it.</li></ul></div>
       </div>
-      <p class="after" data-calm>This design answers protocol attacks that Scarlata et al. found in Bitwarden and Vaultwarden in their USENIX Security 2026 study. The vault server cannot pick weaker settings, fall back to a legacy cipher, escrow or recover keys, or serve web vault code. <a href="/docs/security/">Read the security model</a></p>
+      <p class="after" data-calm>This design answers protocol attacks that Scarlata et al. found in Bitwarden and Vaultwarden in their USENIX Security 2026 study. The vault server cannot pick weaker settings, fall back to a legacy cipher, or escrow and recover keys, and it never serves the web app unless its operator turns that on. <a href="/docs/security/">Read the security model</a></p>
     </div>
     <div class="stage band"></div>
   </section>
@@ -202,7 +202,7 @@
         </div>
         <div class="split" role="tabpanel" id="panel-cli" aria-labelledby="tab-cli">
           <div class="prose">
-            <p class="lead">The plaintext command keeps your Secret Key and session in the system keychain, and on macOS and Linux each 12-hour unlock stays scoped to that terminal like sudo so scripts cannot ride along. It handles multiple servers, FIDO2 security keys, and signed releases.</p>
+            <p class="lead">The <code>plaintext</code> command keeps your Secret Key and session in the system keychain, and on macOS and Linux each 12-hour unlock stays scoped to that terminal like sudo so scripts cannot ride along. It works with several servers and FIDO2 security keys, and the installer checks that each release is signed before it unpacks anything.</p>
             <p><a href="/docs/cli/">The command line docs</a></p>
           </div>
           <div class="term card">
@@ -216,7 +216,7 @@
         </div>
         <div class="split" role="tabpanel" id="panel-agents" aria-labelledby="tab-agents">
           <div class="prose">
-            <p class="lead">Give each AI agent its own account with roles, expiry dates, and audit-logged reads. Secret injection and plaintext mcp let tools run with secrets without putting values in model context. A model that runs commands can still reach anything its vaults hold, so only share the vaults it needs.</p>
+            <p class="lead">Give each AI agent its own account with roles, expiry dates, and audit-logged reads. Secret injection and <code>plaintext mcp</code> let tools run with secrets without putting values in model context. A model that runs commands can still reach anything its vaults hold, so only share the vaults it needs.</p>
             <p><a href="/docs/agents/">The agents docs</a></p>
           </div>
           <div class="term card">
@@ -240,7 +240,7 @@
         <h2>Native apps are in the works, all built on one shared Rust core.</h2>
         <p>There is one implementation of the protocol to audit. The CLI uses the Rust core directly, Apple and Android apps use UniFFI, and the extension runs it in WebAssembly, so every client checks vaults the same way. <a href="/docs/apps/">The apps</a> and <a href="/docs/extension/">the extension</a> have their own pages.</p>
       </div>
-      <div class="apps" data-calm data-reveal><div class="app card"><h3>iPhone, iPad and Mac</h3><span class="badge">in testing</span><p>Our SwiftUI app brings Face ID, Touch ID, AutoFill, passkeys, and a Mac Safari extension, and is not in the App Store yet.</p></div><div class="app card"><h3>Android</h3><span class="badge">in testing</span><p>Our Compose app unlocks with Android Keystore biometrics, is not on Google Play yet, with Autofill and passkeys still to come.</p></div><div class="app card"><h3>Chrome and Firefox</h3><span class="badge">in testing</span><p>The extension fills logins only in a matching site&#x27;s top frame, built to unlock with a security key, Touch ID, or Windows Hello.</p></div><div class="app card"><h3>Linux and Windows</h3><span class="badge live">command line today</span><p>The command line works on both platforms right now, while the browser extension and native desktop apps are being built.</p></div></div>
+      <div class="apps" data-calm data-reveal><div class="app card"><h3>iPhone, iPad and Mac</h3><span class="badge">in testing</span><p>Our SwiftUI app brings Face ID, Touch ID, AutoFill, passkeys, and a Mac Safari extension, and is not in the App Store yet.</p></div><div class="app card"><h3>Android</h3><span class="badge">in testing</span><p>Our Compose app unlocks with Android Keystore biometrics and brings Autofill and passkeys, and is not on Google Play yet.</p></div><div class="app card"><h3>Chrome and Firefox</h3><span class="badge">in testing</span><p>The extension fills logins only in a matching site&#x27;s top frame, built to unlock with a security key, Touch ID, or Windows Hello.</p></div><div class="app card"><h3>Linux and Windows</h3><span class="badge live">command line today</span><p>The command line works on both platforms right now, while the browser extension and native desktop apps are being built.</p></div></div>
     </div>
   </section>
 
@@ -274,13 +274,13 @@
         <div class="plan card">
           <h3>Self-hosted</h3>
           <p class="price">Free <span>forever</span></p>
-          <ul><li>It is free forever, with every feature, every client, and the command line included.</li><li>Your server holds as many accounts and as much data as your own disk can fit.</li><li>The entire codebase is MIT-licensed and stays open source.</li></ul>
+          <ul><li>Every feature and every client is included, along with the command line.</li><li>Your server holds as many accounts and as much data as your own disk can fit.</li><li>The entire codebase is MIT-licensed and stays open source.</li></ul>
           <a class="btn lg" href="/docs/self-hosting/">Run your own server</a>
         </div>
         <div class="plan card featured">
           <h3>Plaintext Cloud</h3>
           <p class="price">$3.49 <span>a year, or $0.99 a month</span></p>
-          <ul><li>Plans cost $3.49 a year or $0.99 a month, and we run the server with nightly backups.</li><li>You get 10 GB of storage for your encrypted vaults, items, and file attachments.</li><li>Your first 14 days are free with 1 GB of storage, and no card is needed to start.</li></ul>
+          <ul><li>We run the server for you and back it up every night.</li><li>You get 10 GB of storage for your encrypted vaults, items, and file attachments.</li><li>Your first 14 days are free with 1 GB of storage, and no card is needed to start.</li></ul>
           <a class="btn primary lg" href="/app/">Try it free in your browser <span class="arrow" aria-hidden="true">→</span></a>
         </div>
       </div>

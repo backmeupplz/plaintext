@@ -33,7 +33,7 @@ if (demo) {
     for (const b of buttons) b.setAttribute('aria-pressed', String(b.dataset.view === view));
     for (const el of slots) {
       const plain = el.dataset.plain;
-      scramble(el, view === 'you' ? plain : (el.dataset.prefix || '') + noise(Math.max(12, Math.round(plain.length * 1.4))));
+      scramble(el, view === 'you' ? plain : noise(Math.max(12, Math.round(plain.length * 1.4))));
     }
   };
   for (const b of buttons) b.addEventListener('click', () => { auto = false; clearTimeout(timer); show(b.dataset.view); });
@@ -52,7 +52,6 @@ if (attack) {
   attack.addEventListener('click', () => {
     const on = halves.dataset.attack !== 'on';
     halves.dataset.attack = on ? 'on' : 'off';
-    attack.setAttribute('aria-pressed', String(on));
     label.textContent = on ? attack.dataset.on : attack.dataset.off;
   });
 }
@@ -71,8 +70,8 @@ for (const tabs of document.querySelectorAll('.tabs')) {
   list.forEach((tab, i) => {
     tab.addEventListener('click', () => select(tab));
     tab.addEventListener('keydown', (e) => {
-      const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
-      if (d) select(list[(i + d + list.length) % list.length], true);
+      const n = list.length, j = { ArrowRight: i + 1, ArrowLeft: i - 1 + n, Home: 0, End: n - 1 }[e.key];
+      if (j !== undefined) { e.preventDefault(); select(list[j % n], true); }
     });
   });
   tabs.classList.add('js');

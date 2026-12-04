@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The apps · Plaintext docs</title>
-<meta name="description" content="The Plaintext apps for iPhone, iPad, Mac and Android: native SwiftUI and Compose apps on one Rust core, with AutoFill and passkeys on Apple devices and biometric unlock. Linux and Windows apps are coming.">
+<meta name="description" content="The Plaintext apps for iPhone, iPad, Mac and Android: native SwiftUI and Compose apps on one Rust core, with AutoFill, passkeys and biometric unlock. Linux and Windows apps are coming.">
 <link rel="canonical" href="https://getplaintext.org/docs/apps/">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#fbfbf8" media="(prefers-color-scheme: light)">
@@ -20,7 +20,7 @@
 <meta property="og:site_name" content="Plaintext">
 <meta property="og:url" content="https://getplaintext.org/docs/apps/">
 <meta property="og:title" content="The apps · Plaintext docs">
-<meta property="og:description" content="The Plaintext apps for iPhone, iPad, Mac and Android: native SwiftUI and Compose apps on one Rust core, with AutoFill and passkeys on Apple devices and biometric unlock. Linux and Windows apps are coming.">
+<meta property="og:description" content="The Plaintext apps for iPhone, iPad, Mac and Android: native SwiftUI and Compose apps on one Rust core, with AutoFill, passkeys and biometric unlock. Linux and Windows apps are coming.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -73,7 +73,7 @@
 <tbody>
 <tr><th scope="row">iPhone and iPad</th><td>SwiftUI, with an AutoFill credential provider and passkey provider</td><td>Face ID or Touch ID releases the Account Key from the Keychain</td></tr>
 <tr><th scope="row">Mac</th><td>SwiftUI, hosting the Safari extension and the AutoFill provider</td><td>Touch ID or the Mac's password, through the Keychain</td></tr>
-<tr><th scope="row">Android</th><td>Compose; the Autofill service and a Credential Manager passkey provider are still to come</td><td>a strong fingerprint or face through BiometricPrompt and the Android Keystore</td></tr>
+<tr><th scope="row">Android</th><td>Compose, with an Autofill service and a Credential Manager passkey provider</td><td>a strong fingerprint or face through BiometricPrompt and the Android Keystore</td></tr>
 <tr><th scope="row">Linux and Windows</th><td>native desktop apps are on the way; the command line works today</td><td>Secret Service on Linux and Credential Manager on Windows for the command line</td></tr>
 </tbody>
 </table>
@@ -94,7 +94,7 @@
 </ul>
 
 <h2 id="android">Android</h2>
-<p>The Android app keeps sessions behind a strong fingerprint or face in the Android Keystore, using StrongBox when the phone has it. Autofill and a Credential Manager passkey provider are still to come. Settings already offers importing from another app through Credential Exchange, which brings passkeys over too.</p>
+<p>The Android app keeps sessions behind a strong fingerprint or face in the Android Keystore, using StrongBox when the phone has it. It fills logins and one-time codes through the Autofill service, and signs in with and creates passkeys as a Credential Manager provider. Settings also offers importing from another app through Credential Exchange, which brings passkeys over too.</p>
 
 <h2 id="everyday">Everyday features</h2>
 <ul>
