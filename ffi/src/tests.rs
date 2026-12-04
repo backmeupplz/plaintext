@@ -1345,7 +1345,7 @@ fn extensions_share_the_apps_folder() {
     assert_eq!(ids.len(), 1);
     assert_eq!((ids[0].host.as_str(), ids[0].user.as_str(), ids[0].item_id.as_str()), ("example.com", "alice", id.as_str()));
     let fill = ext.fill_login(a.clone(), personal.clone(), id.clone(), "https://example.com/".into()).unwrap();
-    assert_eq!((fill.username.as_str(), fill.password.as_str()), ("alice", "pw-123"));
+    assert_eq!((fill.username.as_str(), fill.password.as_str(), fill.code), ("alice", "pw-123", None));
     assert!(ext.fill_login(a.clone(), personal.clone(), id.clone(), "https://evil.example.net/".into()).is_err());
 
     // A passkey for the saved login goes into it; one for a new site makes a login.
@@ -1689,8 +1689,11 @@ fn fill_login_refuses_a_trashed_item() {
     let personal = app.vaults().into_iter().find(|v| v.is_default).unwrap().id;
     let mut login = item_template("login".into());
     (login.title, login.password, login.urls) = ("Example".into(), "pw-123".into(), vec!["https://example.com/".into()]);
+    login.totp = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ".into();
     let id = app.put_item(a.clone(), personal.clone(), None, login).unwrap();
-    assert!(app.fill_login(a.clone(), personal.clone(), id.clone(), "https://example.com/".into()).is_ok());
+    // With the login's current one-time code.
+    let code = app.fill_login(a.clone(), personal.clone(), id.clone(), "https://example.com/".into()).unwrap().code.unwrap();
+    assert!(code.len() == 6 && code.chars().all(|c| c.is_ascii_digit()));
     app.trash_item(a.clone(), personal.clone(), id.clone()).unwrap();
     assert!(app.fill_login(a, personal, id, "https://example.com/".into()).is_err());
 }

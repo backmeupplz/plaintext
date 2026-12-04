@@ -725,6 +725,8 @@ pub struct PasskeyRegistration {
 pub struct LoginFill {
     pub username: String,
     pub password: String,
+    /// The current one-time code, when the login has a valid `totp`.
+    pub code: Option<String>,
 }
 
 #[uniffi::export]
@@ -2012,15 +2014,15 @@ impl PlaintextApp {
         out
     }
 
-    /// The username and password to fill into `page`, only when the item is
-    /// saved for that site (the browser extension's rule).
+    /// The username, password and current one-time code to fill into `page`,
+    /// only when the item is saved for that site (the browser extension's rule).
     pub fn fill_login(&self, account: String, vault: String, id: String, page: String) -> Res<LoginFill> {
         let rows = self.rows.read().expect("lock");
         let r = rows.iter().find(|r| r.account == account && r.vault.to_string() == vault && r.id.to_string() == id && !r.item.archived).ok_or_else(|| not_found("that item"))?;
         if !r.item.matches_page(&page) {
             return Err(PlaintextError::Invalid { message: format!("{} isn't saved for this site", r.item.title) });
         }
-        Ok(LoginFill { username: r.item.username.clone(), password: r.item.password.clone() })
+        Ok(LoginFill { username: r.item.username.clone(), password: r.item.password.clone(), code: tools::totp(&r.item.totp, now()).map(|(c, _)| c) })
     }
 
     /// Passkeys for the relying party `rp_id`.

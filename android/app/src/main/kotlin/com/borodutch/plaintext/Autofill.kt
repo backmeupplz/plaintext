@@ -61,6 +61,7 @@ import java.net.URLDecoder
 import java.net.URLEncoder
 import java.util.regex.Pattern
 import uniffi.plaintext_ffi.ItemSummary
+import uniffi.plaintext_ffi.totpCode
 
 /**
  * The fields of a screen Autofill asked about, and what they belong to: a web page (only when a
@@ -72,9 +73,14 @@ class Form(
     val newPassword: AutofillId?, val newPasswordValue: String?,
     /** Whether [target] is what the site really is, so it may be saved: not when a browser left out the scheme. */
     val exact: Boolean,
+    /** A one-time code field: filled with a saved login's current code, never saved. */
+    val code: AutofillId? = null,
 ) {
     /** The fields a saved login fills. */
-    val ids get() = listOfNotNull(username, password).toTypedArray()
+    val ids get() = listOfNotNull(username, password, code).toTypedArray()
+
+    /** Whether [s] has something to fill here: a password into the login fields, a one-time code into the code field. */
+    fun fills(s: ItemSummary) = s.hasPassword && (username ?: password) != null || s.hasTotp && code != null
 
     /** [label] as shown when asking which login to fill: an app also by its package, since any app can call itself "Google". */
     val shown get() = target.removePrefix("androidapp://").let { pkg -> if (pkg == target || pkg == label) label else "$label ($pkg)" }
@@ -102,17 +108,20 @@ class Form(
             var user = fields.user
             val pass = fields.pass
             var newPass = fields.newPass
-            val main = pass ?: newPass ?: user ?: return null
+            var code = fields.code
+            // A 2FA step's screen may have nothing but the code field.
+            val main = pass ?: newPass ?: user ?: code ?: return null
             // Fields in another frame than the password: no telling which site they belong to.
             if (user?.domain != main.domain) user = null
             if (newPass?.domain != main.domain) newPass = null
+            if (code?.domain != main.domain) code = null
             val target = target(pkg, main.domain, main.scheme, main.domain != null && Browsers.trusted(context, pkg))
             val app = target.startsWith("androidapp://")
             val label = if (app) appLabel(context, pkg) else main.domain!!.removePrefix("www.")
             fun text(f: F?) = f?.node?.autofillValue?.takeIf { it.isText }?.textValue?.toString()?.takeIf { it.isNotEmpty() }
             return Form(
                 target, label, user?.node?.autofillId, pass?.node?.autofillId, text(user), text(pass),
-                newPass?.node?.autofillId, text(newPass), app || main.scheme != null,
+                newPass?.node?.autofillId, text(newPass), app || main.scheme != null, code?.node?.autofillId,
             )
         }
 
@@ -123,9 +132,20 @@ class Form(
         /** A search box, never a username: `q` is the usual name of one on the web. camelCase words count (`etSearch`). */
         internal fun searchish(s: String) = SEARCHISH.containsMatchIn(s.replace(Regex("([a-z])([A-Z])"), "$1 $2"))
 
+        /**
+         * A field for a one-time code, by its Autofill hints or its html `autocomplete`, whatever its input type (often a
+         * number). Not the per-digit hints (`smsOTPCode1`…); a page's per-digit boxes all marked so are left out by [Fields].
+         */
+        internal fun codeish(hints: List<String>, autocomplete: String?) =
+            hints.any { it.lowercase() in CODE_HINTS } || autocomplete.orEmpty().lowercase().split(' ').contains("one-time-code")
+
+        private val CODE_HINTS = setOf("smsotpcode", "2faappotpcode", "one-time-code")
+
         private fun kind(n: AssistStructure.ViewNode): Kind? {
             val hints = n.autofillHints.orEmpty().map { it.lowercase() }
             val a = n.htmlInfo?.attributes.orEmpty().associate { it.first.lowercase() to it.second.orEmpty() }
+            // One box per digit marked on the first box only (maxlength 1): left alone, as the whole code doesn't fit in it.
+            if (codeish(hints, a["autocomplete"])) return Kind.Code.takeIf { (a["maxlength"]?.toIntOrNull() ?: n.maxTextLength) !in 1..5 }
             // A new password (autocomplete="new-password", the newPassword hint, or a field named so) is never filled with a saved one.
             val new = hints.any { "new" in it && "password" in it } || "new-password" in a["autocomplete"].orEmpty().lowercase() ||
                 NEWISH.containsMatchIn(if (n.htmlInfo != null) "${a["name"]} ${a["id"]}" else "${n.idEntry} ${n.hint}")
@@ -166,7 +186,7 @@ class Form(
     }
 }
 
-internal enum class Kind { Username, Password, NewPassword, Text }
+internal enum class Kind { Username, Password, NewPassword, Text, Code }
 
 /**
  * The login fields of a screen, from its fields in order. With no field named a username, the text
@@ -176,6 +196,9 @@ internal class Fields<T> {
     var user: T? = null
     var pass: T? = null
     var newPass: T? = null
+    /** The one code field; null when there are several, one box per digit, where the whole code doesn't fit in the first. */
+    val code get() = codes.singleOrNull()
+    private val codes = mutableListOf<T>()
     private var lastText: T? = null
 
     fun add(kind: Kind?, f: T) {
@@ -186,6 +209,7 @@ internal class Fields<T> {
             // One after the password is something else, such as a newsletter's email.
             Kind.Username -> if (user == null && !afterPassword) user = f
             Kind.Text -> if (!afterPassword) lastText = f
+            Kind.Code -> codes += f
             null -> {}
         }
     }
@@ -216,13 +240,17 @@ private fun row(context: Context, text: String) = RemoteViews(context.packageNam
 
 private fun row(context: Context, title: String, username: String) = row(context, listOf(title, username).filter { it.isNotEmpty() }.joinToString(" · "))
 
-/** A dataset that fills [username] and [password] into the form. */
+/**
+ * A dataset that fills [username], [password] and the one-time [code] into the form's fields for them, skipping empty
+ * ones (a typed username stays). Null when there's nothing to fill: a login with no valid code on a code-only screen.
+ */
 @Suppress("DEPRECATION") // The Presentations/Field builders need API 33; these work on 29+.
-fun dataset(context: Context, f: Form, title: String, username: String, password: String): Dataset =
-    Dataset.Builder(row(context, title, username)).apply {
-        f.username?.let { setValue(it, AutofillValue.forText(username)) }
-        f.password?.let { setValue(it, AutofillValue.forText(password)) }
-    }.build()
+fun dataset(context: Context, f: Form, title: String, username: String, password: String, code: String?): Dataset? {
+    val values = listOf(f.username to username, f.password to password, f.code to code.orEmpty())
+        .mapNotNull { (id, v) -> if (id != null && v.isNotEmpty()) id to v else null }
+    if (values.isEmpty()) return null
+    return Dataset.Builder(row(context, title, username)).apply { values.forEach { (id, v) -> setValue(id, AutofillValue.forText(v)) } }.build()
+}
 
 /**
  * Matches what's typed so far when it starts [s], so a saved login's row stays up while its username is typed,
@@ -264,15 +292,16 @@ private fun Activity.autofillRequest(): Pair<Form, ItemRef?>? {
 /** The login [ref] to fill into [form], or null when it's gone or no longer saved for the form's site or app. Only while unlocked. */
 private fun loginDataset(context: Context, form: Form, ref: ItemRef): Dataset? {
     val core = context.model.core
-    val s = core.loginsFor(form.target).firstOrNull { it.ref == ref && it.hasPassword } ?: return null
-    return runCatching { core.fillLogin(ref.account, ref.vault, ref.item, form.target) }.getOrNull()?.let { dataset(context, form, s.title, it.username, it.password) }
+    val s = core.loginsFor(form.target).firstOrNull { it.ref == ref && form.fills(it) } ?: return null
+    return runCatching { core.fillLogin(ref.account, ref.vault, ref.item, form.target) }.getOrNull()?.let { dataset(context, form, s.title, it.username, it.password, it.code) }
 }
 
 /**
  * Hands [d] back to the system to fill, once. Ephemeral, so it doesn't take the tapped row's place in the session's
  * cached response, which the system shows again on a later focus without asking: after an auto-lock, that row still
  * asks Plaintext first. ponytail: the flag is Android 13's; on 10–12 the login just filled stays in the session (same
- * screen) after a lock, as it stays typed in the field. Nothing fixes that there short of filling with no row at all.
+ * screen) after a lock, as it stays typed in the field, and its one-time code fills again unchanged once it's expired.
+ * Nothing fixes that there short of filling with no row at all.
  */
 @SuppressLint("InlinedApi") // A string constant: older versions ignore it.
 private fun Activity.fillWith(d: Dataset) {
@@ -285,6 +314,7 @@ private fun Activity.fillWith(d: Dataset) {
  * opens [AutofillActivity]; nothing secret leaves the app before that. Unlocked, it offers the logins
  * saved for this site or app (title and username only: each fills through [AutofillLoginActivity], which
  * checks the lock again, since the system re-offers a response later without asking), plus a search of every login.
+ * A one-time code field (a 2FA step's) gets the current code of a login saved there, worked out only when its row is tapped.
  * The app being filled holds each row's IntentSender, so while unlocked it can fire one itself and get that login
  * without a tap: only one saved for that very app (or, from a listed browser signed with its key, for the site it asked about).
  * ponytail: apps match by package name only, as Bitwarden does; checking the signing certificate (Digital Asset Links) is the upgrade if a look-alike sideloaded app matters.
@@ -320,11 +350,13 @@ class PlaintextAutofill : AutofillService() {
         if (f != null && fills) {
             model.lockIfIdle()
             val locked = model.locked || model.outOfSight
-            if (!locked) model.core.loginsFor(f.target).filter { it.hasPassword }.take(5).forEach { s ->
+            if (!locked) model.core.loginsFor(f.target).filter { f.fills(it) }.take(5).forEach { s ->
                 val username = if (s.hasUsername && s.kind == "login") s.subtitle else ""
+                // Only the fields it fills: no code here, which would be stale by the time a cached row is tapped.
                 r.addDataset(Dataset.Builder(row(this, s.title, username)).apply {
                     f.username?.let { setValue(it, null, prefixes(username)) }
-                    f.password?.let { setValue(it, null) }
+                    if (s.hasPassword) f.password?.let { setValue(it, null) }
+                    if (s.hasTotp) f.code?.let { setValue(it, null) }
                 }.setAuthentication(login(request.id, f, s)).build())
             }
             // Both open the picker, which hands back one dataset (a dataset's authentication, not the response's: that one wants a whole response back).
@@ -341,7 +373,7 @@ class PlaintextAutofill : AutofillService() {
             // An earlier screen's fields are out of sight: with only those tracked, the session would end at once and hide a
             // save prompt already up for them. This screen's fields, still on screen, hold the save until it goes too. A
             // sanitizer that takes nothing keeps them out of the save: a code typed there is no change to an autofilled login.
-            val here = if (p === f) emptyList() else listOfNotNull(request.fillContexts.last().focusedId, f?.username).distinct() - setOf(pw, p.username, p.newPassword)
+            val here = if (p === f) emptyList() else listOfNotNull(request.fillContexts.last().focusedId, f?.username, f?.code).distinct() - setOf(pw, p.username, p.newPassword)
             val optional = (listOfNotNull(p.username, p.newPassword.takeIf { it != pw }) + here).toTypedArray()
             r.setSaveInfo(SaveInfo.Builder(type, arrayOf(pw)).apply {
                 if (optional.isNotEmpty()) setOptionalIds(optional)
@@ -390,11 +422,12 @@ class PlaintextAutofill : AutofillService() {
 /**
  * The screen whose password the save prompt keeps, as an index into the session's [screens] (oldest first, the one asked
  * about last, null when it didn't parse): the last one's own, else, on a later screen of the same site or app (a 2FA
- * code's; of any when the last didn't parse), the newest earlier one's. The system shows only the newest response's
- * SaveInfo, and ends the session on a null response, so that later screen names the sign-in's password again.
+ * code's; of any when the last didn't parse or has only a code field, which may be another host's), the newest earlier
+ * one's. The system shows only the newest response's SaveInfo, and ends the session on a null response, so that later
+ * screen names the sign-in's password again.
  */
 internal fun signIn(screens: List<Form?>): Int? {
-    val last = screens.lastOrNull()
+    val last = screens.lastOrNull()?.takeIf { (it.username ?: it.password ?: it.newPassword) != null }
     return screens.indexOfLast { it != null && (it.password ?: it.newPassword) != null && (last == null || it.target == last.target) }.takeIf { it >= 0 }
 }
 
@@ -484,7 +517,10 @@ class AutofillActivity : FragmentActivity() {
                         else -> {
                             val login = remember { ref?.let { loginDataset(this@AutofillActivity, form, it) } }
                             if (login != null) LaunchedEffect(Unit) { fillWith(login) }
-                            else Picker(form) { title, username, password -> fillWith(dataset(this@AutofillActivity, form, title, username, password)) }
+                            else Picker(form) { title, username, password, code ->
+                                dataset(this@AutofillActivity, form, title, username, password, code)?.let(::fillWith)
+                                    ?: model.say("${title.ifEmpty { "This login" }} has nothing to fill here.")
+                            }
                         }
                     }
                     Banner()
@@ -517,28 +553,31 @@ class AutofillActivity : FragmentActivity() {
 }
 
 @Composable
-private fun Picker(form: Form, fill: (title: String, username: String, password: String) -> Unit) {
+private fun Picker(form: Form, fill: (title: String, username: String, password: String, code: String?) -> Unit) {
     val context = LocalContext.current
     val model = context.model
     val activity = context as FragmentActivity
     var query by rememberSaveable { mutableStateOf("") }
     var other by remember { mutableStateOf<ItemSummary?>(null) }
-    val saved = remember(model.version) { model.core.loginsFor(form.target).filter { it.hasPassword } }
+    val saved = remember(model.version) { model.core.loginsFor(form.target).filter { form.fills(it) } }
     val found = remember(model.version, query) {
-        if (query.isBlank()) emptyList() else model.core.items(null, null, query, false).filter { it.hasPassword && saved.none { s -> s.ref == it.ref } }
+        if (query.isBlank()) emptyList() else model.core.items(null, null, query, false).filter { form.fills(it) && saved.none { s -> s.ref == it.ref } }
     }
 
     fun pickSaved(s: ItemSummary) = runCatching { model.core.fillLogin(s.accountId, s.vaultId, s.id, form.target) }
-        .onSuccess { fill(s.title, it.username, it.password) }.onFailure { model.show(it) }
+        .onSuccess { fill(s.title, it.username, it.password, it.code) }.onFailure { model.show(it) }
 
     /** A login not saved for this site or app: fill it once, or also add the site or app to it. */
     fun pickOther(s: ItemSummary, remember: Boolean) = model.act("autofill/${s.ref.key}") {
         val d = model.call { it.item(s.accountId, s.vaultId, s.id) }
+        val code = totpCode(d.totp)?.code
+        // A code-only screen and a login whose code doesn't work: nothing to fill, so it isn't remembered for this site either.
+        if (form.username == null && form.password == null && code == null) return@act model.say("${s.title.ifEmpty { "This login" }} has no one-time code to fill.")
         if (remember) {
             d.urls = d.urls + form.target
             model.call { it.putItem(s.accountId, s.vaultId, s.id, d) }
         }
-        fill(s.title, d.username, d.password)
+        fill(s.title, d.username, d.password, code)
     }
 
     Screen("Fill into ${form.shown}", onBack = activity::finish, close = true) { m ->
@@ -547,7 +586,8 @@ private fun Picker(form: Form, fill: (title: String, username: String, password:
                 Field("Search all logins", query, { query = it }, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                 LazyColumn(Modifier.fillMaxWidth()) {
                     if (saved.isEmpty() && query.isBlank()) item {
-                        Text("Nothing is saved for ${form.shown} yet. Search to fill another login.", color = P.muted, modifier = Modifier.padding(16.dp))
+                        val what = if (form.username == null && form.password == null) "No login with a one-time code is" else "Nothing is"
+                        Text("$what saved for ${form.shown} yet. Search to fill another login.", color = P.muted, modifier = Modifier.padding(16.dp))
                     }
                     items(saved, key = { it.ref.key }) { s -> ItemRow(s) { pickSaved(s) } }
                     if (found.isNotEmpty()) item {

@@ -26,6 +26,22 @@ class AutofillTest {
     }
 
     @Test
+    fun codeFields() {
+        fun fields(vararg kinds: Kind?) = Fields<Int>().apply { kinds.forEachIndexed { i, k -> add(k, i) } }
+        // The code field; never the username, which is still the text before the password.
+        assertEquals(2, fields(Kind.Text, Kind.Password, Kind.Code).code)
+        assertEquals(0, fields(Kind.Text, Kind.Password, Kind.Code).user)
+        // One box per digit: none, so the whole code never goes into the first.
+        assertNull(fields(Kind.Code, Kind.Code, Kind.Code, Kind.Code, Kind.Code, Kind.Code).code)
+        assertNull(user(Kind.Code, Kind.Password))
+        assertTrue(Form.codeish(listOf("smsOTPCode"), null))
+        assertTrue(Form.codeish(listOf("2faAppOTPCode"), null))
+        assertTrue(Form.codeish(emptyList(), "section-2fa One-Time-Code"))
+        assertFalse(Form.codeish(listOf("smsOTPCode1"), "off"))
+        assertFalse(Form.codeish(listOf("password"), "current-password"))
+    }
+
+    @Test
     fun searchBoxes() {
         for (s in listOf("q null", "search_src_text null", "null null Search the site", "query", "etSearch null", "toolbarSearchInput")) assertTrue(s, Form.searchish(s))
         for (s in listOf("username null", "login_email email", "quantity null", "qr null", "researcher_id null", "jquery null")) assertFalse(s, Form.searchish(s))
@@ -107,6 +123,10 @@ class AutofillTest {
         assertNull(signIn(listOf(login, form("https://other.com", "me"))))
         assertNull(signIn(listOf(name, code)))
         assertNull(signIn(listOf(null)))
+        // A screen with only a one-time code field counts as one that didn't parse: its 2FA page may be on another host.
+        fun codeOnly(target: String) = Form(target, "", null, null, null, null, null, null, true, fieldId)
+        assertEquals(1, signIn(listOf(name, login, codeOnly(site))))
+        assertEquals(1, signIn(listOf(name, login, codeOnly("https://auth.example.net"))))
     }
 
     @Test
