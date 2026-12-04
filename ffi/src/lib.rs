@@ -1689,26 +1689,8 @@ impl PlaintextApp {
         let into = vault.as_deref().map(hex_id).transpose()?;
         self.with(&account, |s| {
             let r = s.import(imported, into)?;
-            let mut warning = Vec::new();
-            if let Some(e) = r.sync_error {
-                warning.push(format!("{} The items are saved on this device and go to the server with the next sync.", PlaintextError::from(e)));
-            }
-            if let Some(e) = r.upload_error {
-                warning.push(format!("{} These attachments weren't uploaded; add them to their items: {}.", PlaintextError::from(e), r.skipped.join(", ")));
-            }
-            if !warning.is_empty() {
-                warning.push(if cxf { "Don't import from that app again: it would add the items twice." } else { "Don't import this file again: it would add the items twice." }.into());
-            }
-            if unread > 0 {
-                let what = match (cxf, unread) {
-                    (true, 1) => "1 credential couldn't be imported: an attachment, whose contents don't come along, or a passkey or other kind Plaintext can't read.".to_string(),
-                    (true, n) => format!("{n} credentials couldn't be imported: attachments, whose contents don't come along, or passkeys and other kinds Plaintext can't read."),
-                    (false, 1) => "1 passkey couldn't be read.".to_string(),
-                    (false, n) => format!("{n} passkeys couldn't be read."),
-                };
-                warning.push(format!("{what} What {} kept with {} item's data.", if unread == 1 { "it holds is" } else { "they hold is" }, if unread == 1 { "its" } else { "each" }));
-            }
-            Ok(ImportResult { items: r.items as u32, warning: (!warning.is_empty()).then(|| warning.join("\n")) })
+            let items = r.items as u32;
+            Ok(ImportResult { items, warning: r.warning(unread, cxf, |e| PlaintextError::from(e).to_string()) })
         })
     }
 

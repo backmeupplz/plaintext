@@ -253,3 +253,9 @@ dialog.sheet::backdrop { background: rgb(0 0 0 / 0.4); }
   .two { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: no-preference) { .side { transition: transform 200ms, visibility 200ms; } }
+.empty .actions { justify-content: center; margin-top: 0; }
+/* Import: what a push or upload that failed says, a line each. */
+.import-warning { white-space: pre-line; overflow-wrap: anywhere; font-size: 13px; }
+input[type=file] { max-width: 100%; }
+dialog.port > h2 { margin-bottom: 16px; }
+input[type=file]::file-selector-button { font: inherit; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; min-height: 36px; padding: 0 14px; margin-right: 10px; cursor: pointer; }

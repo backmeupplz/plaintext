@@ -16,7 +16,7 @@ use plaintext_client::plaintext_core::api::{Hex, Role, stripe_page};
 use plaintext_client::plaintext_core::crypto::{self, SecretKey};
 use plaintext_client::plaintext_core::item::Item;
 use plaintext_client::plaintext_core::{self as core, Account as Keys, Vault, site};
-use plaintext_client::{AsyncTransport, Error, Pending, Problem, Session, SignIn, now, now_ms};
+use plaintext_client::{AsyncTransport, Error, Pending, Problem, Session, SignIn, import, now, now_ms};
 use serde_json::{Value, json};
 use wasm_bindgen::prelude::*;
 use zeroize::Zeroizing;
@@ -740,6 +740,55 @@ pub fn read_qr(width: usize, height: usize, luma: &[u8]) -> Option<String> {
     img.detect_grids().into_iter().find_map(|g| g.decode().ok().map(|(_, text)| text))
 }
 
+/// Import a file the person picked, as the apps do (`client::import`): `format` is
+/// `1pux`, `bitwarden` or `csv`. Everything goes into `vault`, or with none into our
+/// vaults named as in the file (made if needed). The items are in this device's
+/// copy before anything is pushed, so a push or upload that fails is a `warning`
+/// to show, not an error: `{items, warning}`.
+pub async fn import_items<T: AsyncTransport>(s: &mut Session<T>, format: &str, data: &[u8], vault: Option<&str>) -> Result<Value, Error> {
+    let parsed = match format {
+        "1pux" => import::onepux(data),
+        "bitwarden" => import::bitwarden(data),
+        "csv" => import::csv(&Zeroizing::new(String::from_utf8_lossy(data).into_owned())),
+        _ => return Err(Error::Refused("Plaintext can't import that kind of file.".into())),
+    };
+    let parsed = parsed.map_err(|e| Error::Refused(format!("Couldn't import that file: {}.", e.0)))?;
+    let into = vault.map(|v| writable_vault(s, v)).transpose()?;
+    let unread = import::unread(&parsed);
+    let r = s.import_async(parsed, into).await?;
+    let items = r.items;
+    Ok(json!({"items": items, "warning": r.warning(unread, false, sentence)}))
+}
+
+/// An error as a sentence for people, as the apps word it before an import's advice.
+fn sentence(e: Error) -> String {
+    match e {
+        Error::Network(_) => return "Couldn't reach your Plaintext server.".into(),
+        Error::Server(401, _) => return "Your session ended.".into(),
+        // Only the server's own words: a proxy's error page or an empty answer would say nothing useful.
+        Error::Server(code, m) => {
+            let ours = serde_json::from_str::<Value>(&m).is_ok_and(|v| v["error"].as_str().is_some_and(|e| !e.trim().is_empty()));
+            return if ours { server_words(&m) } else { format!("Your Plaintext server answered {code}.") };
+        }
+        _ => {}
+    }
+    let s = e.to_string();
+    let mut c = s.chars();
+    let first: String = c.next().map(|f| f.to_uppercase().collect()).unwrap_or_default();
+    format!("{first}{}{}", c.as_str(), if s.ends_with('.') { "" } else { "." })
+}
+
+/// One vault's items, or every vault's, outside Recently Deleted (archived ones
+/// too), as unencrypted Bitwarden JSON, like `plaintext export`.
+pub fn export_items<T: AsyncTransport>(s: &Session<T>, vault: Option<&str>) -> Result<String, Error> {
+    let vault = vault.map(vault_id).transpose()?;
+    if vault.is_some_and(|v| !s.vaults.contains_key(&v)) {
+        return Err(Error::NotFound("vault".into()));
+    }
+    let items: Vec<&Item> = s.items(vault.as_ref(), false).map(|(_, _, i)| i).collect();
+    Ok(serde_json::to_string_pretty(&import::to_bitwarden(&items)).expect("JSON"))
+}
+
 /// A short code JavaScript can branch on, next to the message for people.
 pub fn code(e: &Error) -> &'static str {
     match e {
@@ -1152,6 +1201,22 @@ impl Account {
         let r = purge(&mut s, &vault, &id).await;
         *self.0.borrow_mut() = Some(s);
         r.map_err(js_err)
+    }
+
+    /// See `import_items`, as JSON. The file's bytes are wiped here once it's read.
+    #[wasm_bindgen(js_name = importItems)]
+    pub async fn import_items(&self, format: String, data: Vec<u8>, vault: Option<String>) -> Result<String, JsValue> {
+        let data = Zeroizing::new(data);
+        let mut s = self.take()?;
+        let r = import_items(&mut s, &format, &data, vault.as_deref()).await;
+        *self.0.borrow_mut() = Some(s);
+        r.map(|v| v.to_string()).map_err(js_err)
+    }
+
+    /// See `export_items`.
+    #[wasm_bindgen(js_name = exportItems)]
+    pub fn export_items(&self, vault: Option<String>) -> Result<String, JsValue> {
+        self.with(|s| export_items(s, vault.as_deref()))?.map_err(js_err)
     }
 
     /// See `keep_password`.

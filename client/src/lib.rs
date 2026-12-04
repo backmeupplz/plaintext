@@ -17,7 +17,6 @@ use serde::de::DeserializeOwned;
 
 pub use plaintext_core;
 
-#[cfg(not(target_arch = "wasm32"))]
 pub mod import;
 #[cfg(not(target_arch = "wasm32"))]
 mod pqtls;
@@ -71,6 +70,35 @@ pub struct ImportReport {
     pub upload_error: Option<Error>,
     /// The first push that failed; the items go out with the next sync.
     pub sync_error: Option<Error>,
+}
+
+impl ImportReport {
+    /// What to tell the person after an import, if anything: a push or an upload
+    /// that failed (`say` words the error as the app does), and the credentials it
+    /// couldn't read (`unread`, from `import::unread`). `cxf`: the items came
+    /// from another app (Credential Exchange), not a file.
+    pub fn warning(self, unread: usize, cxf: bool, say: impl Fn(Error) -> String) -> Option<String> {
+        let mut warning = Vec::new();
+        if let Some(e) = self.sync_error {
+            warning.push(format!("{} The items are saved on this device and go to the server with the next sync.", say(e)));
+        }
+        if let Some(e) = self.upload_error {
+            warning.push(format!("{} These attachments weren't uploaded; add them to their items: {}.", say(e), self.skipped.join(", ")));
+        }
+        if !warning.is_empty() {
+            warning.push(if cxf { "Don't import from that app again: it would add the items twice." } else { "Don't import this file again: it would add the items twice." }.into());
+        }
+        if unread > 0 {
+            let what = match (cxf, unread) {
+                (true, 1) => "1 credential couldn't be imported: an attachment, whose contents don't come along, or a passkey or other kind Plaintext can't read.".to_string(),
+                (true, n) => format!("{n} credentials couldn't be imported: attachments, whose contents don't come along, or passkeys and other kinds Plaintext can't read."),
+                (false, 1) => "1 passkey couldn't be read.".to_string(),
+                (false, n) => format!("{n} passkeys couldn't be read."),
+            };
+            warning.push(format!("{what} What {} kept with {} item's data.", if unread == 1 { "it holds is" } else { "they hold is" }, if unread == 1 { "its" } else { "each" }));
+        }
+        (!warning.is_empty()).then(|| warning.join("\n"))
+    }
 }
 
 /// Past this many bytes of items (and manifest), a push or key rotation stages its
@@ -1701,6 +1729,90 @@ impl<T: AsyncTransport> Session<T> {
         r
     }
 
+    /// Make a vault of ours named `name`.
+    pub async fn create_vault_async(&mut self, name: &str) -> Result<Hex> {
+        let (v, nv) = Vault::create(&self.me(), name)?;
+        self.call_async::<()>("POST", "/v1/vaults", Some(&nv)).await?;
+        let id = v.id;
+        self.vaults.insert(id, v);
+        // Record it in the keyring now, so this account's new devices know it's a vault
+        // of ours and never offer to leave (delete) it (`leavable`). Best effort: the
+        // vault exists either way, and the next sync saves the keyring.
+        if self.pull_async(&id).await.is_ok() {
+            drop(self.save_keyring_async().await);
+        }
+        Ok(id)
+    }
+
+    /// Save imported items: each source vault goes to our own vault of that name
+    /// (made if needed; "Personal" and unnamed ones to the default vault), or all
+    /// to `into`. Every item goes into this device's copy
+    /// before anything is pushed, so a failed push loses nothing: the report
+    /// carries that error, and the items go out with the next sync. Once an upload
+    /// fails, the remaining attachments are left out and listed. Refused before
+    /// anything changes if we may only read an existing target (see `writable`).
+    pub async fn import_async(&mut self, imported: Vec<import::Imported>, into: Option<Hex>) -> Result<ImportReport> {
+        // Where each part goes: a vault we have, or (Err) one to make. Kept, so a
+        // pull here that renames a vault can't send items to an unchecked one.
+        let mut targets = Vec::new();
+        let mut checked = Vec::new();
+        for v in imported {
+            let to = match into {
+                Some(id) => Ok(id),
+                None if v.name.is_empty() || v.name.eq_ignore_ascii_case("personal") => Ok(self.default_vault()?),
+                None => self.own_vault(&v.name).ok_or(v.name),
+            };
+            if let Ok(id) = to
+                && !checked.contains(&id)
+            {
+                self.check_async(&id).await.map(drop)?;
+                checked.push(id);
+            }
+            targets.push((to, v.items));
+        }
+        // The vaults first: if one can't be made, nothing is imported yet.
+        let mut made = Vec::new();
+        for (to, items) in targets {
+            let vid = match to {
+                Ok(id) => id,
+                Err(name) => match self.own_vault(&name) {
+                    Some(id) => id,
+                    None => self.create_vault_async(&name).await?,
+                },
+            };
+            made.push((vid, items));
+        }
+        let mut r = ImportReport::default();
+        let mut vids = Vec::new();
+        for (vid, items) in made {
+            for (mut it, files) in items {
+                for (name, bytes) in files {
+                    if r.upload_error.is_none() {
+                        match self.upload_file_async(&vid, &name, &bytes).await {
+                            Ok(f) => {
+                                it.files.push(f);
+                                continue;
+                            }
+                            Err(e) => r.upload_error = Some(e),
+                        }
+                    }
+                    r.skipped.push(format!("{}: {name}", it.title));
+                }
+                self.vaults.get_mut(&vid).ok_or(Error::NotFound("vault".into()))?.put(plaintext_core::new_item_id(), it);
+                r.items += 1;
+            }
+            if !vids.contains(&vid) {
+                vids.push(vid);
+            }
+        }
+        for vid in &vids {
+            if let Err(e) = self.sync_vault_async(vid).await {
+                r.sync_error.get_or_insert(e);
+            }
+        }
+        Ok(r)
+    }
+
     /// See `upload_file`.
     pub async fn upload_file_async(&self, vault: &Hex, name: &str, data: &[u8]) -> Result<FileRef> {
         let id = plaintext_core::new_item_id();
@@ -2087,16 +2199,9 @@ impl<T: Transport> Session<T> {
 
     // ---------- Vaults ----------
 
+    /// See `create_vault_async`.
     pub fn create_vault(&mut self, name: &str) -> Result<Hex> {
-        let (v, nv) = Vault::create(&self.me(), name)?;
-        self.call::<()>("POST", "/v1/vaults", Some(&nv))?;
-        let id = v.id;
-        self.vaults.insert(id, v);
-        // Record it in the keyring now, so this account's new devices know it's a vault
-        // of ours and never offer to leave (delete) it (`leavable`). Best effort: the
-        // vault exists either way, and the next sync saves the keyring.
-        drop(self.pull(&id).and_then(|()| self.save_keyring()));
-        Ok(id)
+        block_on(self.create_vault_async(name))
     }
 
     pub fn rename_vault(&mut self, id: &Hex, meta: VaultMeta) -> Result<()> {
@@ -2211,74 +2316,9 @@ impl<T: Transport> Session<T> {
         block_on(self.delete_item_async(vault, id))
     }
 
-    /// Save imported items: each source vault goes to our own vault of that name
-    /// (made if needed; "Personal" and unnamed ones to the default vault), or all
-    /// to `into`. Every item goes into this device's copy
-    /// before anything is pushed, so a failed push loses nothing: the report
-    /// carries that error, and the items go out with the next sync. Once an upload
-    /// fails, the remaining attachments are left out and listed. Refused before
-    /// anything changes if we may only read an existing target (see `writable`).
-    #[cfg(not(target_arch = "wasm32"))]
+    /// See `import_async`.
     pub fn import(&mut self, imported: Vec<import::Imported>, into: Option<Hex>) -> Result<ImportReport> {
-        // Where each part goes: a vault we have, or (Err) one to make. Kept, so a
-        // pull here that renames a vault can't send items to an unchecked one.
-        let mut targets = Vec::new();
-        let mut checked = Vec::new();
-        for v in imported {
-            let to = match into {
-                Some(id) => Ok(id),
-                None if v.name.is_empty() || v.name.eq_ignore_ascii_case("personal") => Ok(self.default_vault()?),
-                None => self.own_vault(&v.name).ok_or(v.name),
-            };
-            if let Ok(id) = to
-                && !checked.contains(&id)
-            {
-                self.writable(&id)?;
-                checked.push(id);
-            }
-            targets.push((to, v.items));
-        }
-        // The vaults first: if one can't be made, nothing is imported yet.
-        let mut made = Vec::new();
-        for (to, items) in targets {
-            let vid = match to {
-                Ok(id) => id,
-                Err(name) => match self.own_vault(&name) {
-                    Some(id) => id,
-                    None => self.create_vault(&name)?,
-                },
-            };
-            made.push((vid, items));
-        }
-        let mut r = ImportReport::default();
-        let mut vids = Vec::new();
-        for (vid, items) in made {
-            for (mut it, files) in items {
-                for (name, bytes) in files {
-                    if r.upload_error.is_none() {
-                        match self.upload_file(&vid, &name, &bytes) {
-                            Ok(f) => {
-                                it.files.push(f);
-                                continue;
-                            }
-                            Err(e) => r.upload_error = Some(e),
-                        }
-                    }
-                    r.skipped.push(format!("{}: {name}", it.title));
-                }
-                self.vaults.get_mut(&vid).ok_or(Error::NotFound("vault".into()))?.put(plaintext_core::new_item_id(), it);
-                r.items += 1;
-            }
-            if !vids.contains(&vid) {
-                vids.push(vid);
-            }
-        }
-        for vid in &vids {
-            if let Err(e) = self.sync_vault(vid) {
-                r.sync_error.get_or_insert(e);
-            }
-        }
-        Ok(r)
+        block_on(self.import_async(imported, into))
     }
 
     // ---------- Files ----------

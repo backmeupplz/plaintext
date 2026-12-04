@@ -57,17 +57,27 @@ function step(title, subtitle, ...body) {
   return el('div', { class: 'step' }, el('div', { class: 'card' }, wordmark('small'), el('h1', {}, title), subtitle && el('p', { class: 'muted' }, subtitle), ...body))
 }
 
-/** A sheet (a modal dialog) titled `title`, gone once closed. `d.hold(true)` keeps it open (Escape, and its
- *  `.cancel` buttons) while what it started runs, so nobody thinks they backed out of it. */
+/** A sheet (a modal dialog) titled `title`, gone once closed, giving the focus back to what opened it.
+ *  `d.hold(true)` keeps it open (Escape, and its `.cancel` buttons) while what it started runs, so nobody
+ *  thinks they backed out of it. */
 function sheet(title, ...body) {
   const id = `s${Math.random().toString(36).slice(2, 8)}`
+  const opener = document.activeElement
   const d = el('dialog', { class: 'sheet', 'aria-labelledby': id }, el('h2', { id }, title), ...body)
   d.hold = (on) => {
     d.busy = on
     for (const b of d.querySelectorAll('.cancel')) b.disabled = on
   }
   d.addEventListener('cancel', (e) => d.busy && e.preventDefault())
-  d.addEventListener('close', () => d.remove())
+  d.addEventListener('close', () => {
+    if (!d.isConnected) return // removed at a lock
+    // Chrome lets a second Escape close it even after refusing the first: open again while it's held.
+    if (d.busy) return d.showModal()
+    // Only if nothing else took the focus meanwhile (what closed it may have moved on to another sheet).
+    const lost = d.contains(document.activeElement) || document.activeElement === document.body
+    d.remove()
+    if (lost && opener?.isConnected) opener.focus()
+  })
   document.body.append(d)
   d.showModal()
   return d
@@ -96,6 +106,7 @@ function qr(text, label) {
 const kit = { open: false, later: null }
 
 whenLocked(() => {
+  dropExport() // even while the kit holds the page
   if (kit.open) return (kit.later = () => (forgetPage(), route()))
   forgetPage()
   route()
@@ -110,6 +121,7 @@ function forgetPage() {
   stopCamera?.()
   // Sheets live outside the page, so a password in Large type mustn't outlast the lock.
   for (const d of document.querySelectorAll('dialog')) d.remove()
+  dropExport()
   show()
   shell = side = listBox = detail = search = banner = drawn = drawnWatch = null
   breachRun++ // a breach check still running is dropped
@@ -857,8 +869,9 @@ async function renderList() {
     ui.query ? `Nothing matches “${ui.query}”.`
     : ui.which === 'deleted' ? 'Nothing here. Deleted items stay here for 30 days, then they’re gone for good.'
     : ui.which === 'archive' ? 'Nothing archived. Archived items stay out of your list and autofill.'
-    : 'Add your first login, or import from 1Password or Bitwarden in the Plaintext app.'
-  listBox.replaceChildren(el('div', { class: 'empty' }, el('p', { class: 'muted' }, empty), !ui.query && ui.which === 'all' && el('button', { class: 'primary', type: 'button', onclick: () => newItem() }, icon('plus'), 'New item')))
+    : 'Add your first login, or import from 1Password or Bitwarden.'
+  const start = !ui.query && ui.which === 'all' && el('div', { class: 'actions' }, el('button', { class: 'primary', type: 'button', onclick: () => newItem() }, icon('plus'), 'New item'), el('button', { type: 'button', onclick: importSheet }, 'Import…'))
+  listBox.replaceChildren(el('div', { class: 'empty' }, el('p', { class: 'muted' }, empty), start))
 }
 
 async function copySecret(r, what) {
@@ -1557,6 +1570,9 @@ function settingsPage() {
     el('button', { type: 'button', onclick: () => welcome(true) }, icon('plus'), 'Add account'),
     el('h3', {}, 'Security'),
     field('Lock Plaintext', lockSel, 'When you haven’t used it for this long. Reloading or closing the page locks it too.'),
+    el('h3', {}, 'Import and export'),
+    el('p', { class: 'note' }, 'Bring your items over from 1Password, Bitwarden, KeePass or a browser, or save them as a file another password manager can import.'),
+    el('div', { class: 'actions' }, el('button', { type: 'button', onclick: importSheet }, 'Import…'), el('button', { type: 'button', onclick: exportSheet }, 'Export…')),
     el('h3', {}, 'Keyboard'),
     el('dl', { class: 'keys' }, keys.flatMap(([k, d]) => [el('dt', {}, el('kbd', {}, k)), el('dd', {}, d)])),
     el('h3', {}, 'About'),
@@ -1867,10 +1883,157 @@ function planLines(p) {
       el(
         'p',
         { class: 'note' },
-        'This account is read-only until its plan is renewed. You can still read items and delete them for good, and new changes wait in this browser until then. If it stays read-only for 12 months with no sign-in, it may be deleted, along with the vaults nobody else uses.',
+        'This account is read-only until its plan is renewed. You can still read and export items and delete them for good, and new changes wait in this browser until then. If it stays read-only for 12 months with no sign-in, it may be deleted, along with the vaults nobody else uses.',
       ),
     pay && el('p', {}, pay),
   ].filter(Boolean)
+}
+
+// ---------- Import and export (UI.md "Import / Export") ----------
+
+const FORMATS = [
+  // No `accept` for .1pux: iOS greys out files of a type it doesn't know.
+  ['1pux', '1Password (.1pux)', ''],
+  ['bitwarden', 'Bitwarden (.json)', '.json,application/json'],
+  ['csv', 'CSV (Chrome, Firefox, Safari, KeePass, others)', '.csv,text/csv'],
+]
+/** A bigger file would take more of the browser's memory than importing here can count on. */
+const IMPORT_MAX_MB = 256
+const countItems = (n) => `${n.toLocaleString()} item${n === 1 ? '' : 's'}`
+
+/** The unlocked accounts to choose from (none, if Plaintext locked meanwhile), and a picker when there are several. */
+let choosing = false // an Import… or Export… click waiting for the vaults, so a second one opens no second sheet
+async function accountChoice(onchange) {
+  if (choosing) return { list: [] }
+  choosing = true
+  const list = await ask('vaults')
+    .catch(() => [])
+    .finally(() => (choosing = false))
+  const pick = el('select', { onchange }, list.map((a, i) => el('option', { value: i }, `${a.username} on ${hostOf(a.server)}`)))
+  return { list, pick, chosen: () => list[+pick.value || 0], field: list.length > 1 && field('Account', pick) }
+}
+
+/** Import: the format, the account and where the items go, then the file (UI.md "Import / Export"). */
+async function importSheet() {
+  const a = await accountChoice(() => fillInto())
+  if (!a.list.length) return
+  const format = el('select', { onchange: () => (file.accept = FORMATS.find((f) => f[0] === format.value)[2]) }, FORMATS.map(([v, label]) => el('option', { value: v }, label)))
+  const into = el('select')
+  const fillInto = () =>
+    into.replaceChildren(el('option', { value: '' }, 'Vaults with the same names'), ...a.chosen().vaults.filter((v) => v.writable).map((v) => el('option', { value: v.id }, v.name || 'Unnamed vault')))
+  fillInto()
+  const file = el('input', { type: 'file', accept: FORMATS[0][2] })
+  const err = el('p', { class: 'error', role: 'alert' })
+  const done = el('div', { role: 'status' })
+  const go = el('button', { class: 'primary', type: 'button', onclick: run }, 'Import')
+  const close = el('button', { type: 'button', class: 'cancel', onclick: () => d.close() }, 'Cancel')
+  const form = el(
+    'div',
+    {},
+    field('From', format, 'From KeePass, KeePassXC, Dashlane, Keeper or LastPass, export a CSV file.'),
+    a.field,
+    field('Into', into),
+    field('File', file),
+    el('p', { class: 'note warn' }, 'Export unencrypted from your old password manager, import here, then delete the export file.'),
+  )
+  const d = sheet('Import', form, done, err, el('div', { class: 'actions' }, go, close))
+  d.classList.add('port')
+
+  async function run() {
+    err.textContent = ''
+    const f = file.files[0]
+    if (!f) return (err.textContent = 'Choose the file to import.')
+    if (f.size > IMPORT_MAX_MB << 20) return (err.textContent = `That file is over ${IMPORT_MAX_MB} MB, too big to import in a browser. Import it with the Plaintext app instead.`)
+    const fmt = format.value
+    d.hold(true)
+    busy(go, true)
+    for (const c of form.querySelectorAll('select, input')) c.disabled = true
+    let data
+    try {
+      data = new Uint8Array(await f.arrayBuffer())
+      if (!d.isConnected) return // locked while the file was read: nothing was imported
+      const r = await ask('importItems', { key: a.chosen().key, format: fmt, data, vault: into.value || null })
+      // Locked meanwhile: said on the unlock page, which names nothing from the vaults (the warning may name files).
+      if (!d.isConnected)
+        return say(
+          `Plaintext imported ${countItems(r.items)} before it locked.` +
+            (r.warning ? ' Some of it may not have reached the server. Check your items before importing that file again, and keep the file until then.' : ' Delete the export file now: it holds your passwords unencrypted.'),
+        )
+      form.hidden = go.hidden = true
+      close.textContent = 'Done'
+      done.replaceChildren(
+        el('p', {}, icon('check'), ` Imported ${countItems(r.items)}.`),
+        fmt === '1pux' && el('p', { class: 'note' }, '1Password’s export file doesn’t include passkeys. The Plaintext apps on iPhone, iPad and Android can take them straight from 1Password; otherwise create new ones on the sites where you used them.'),
+        r.warning ? el('p', { class: 'warn import-warning' }, r.warning) : el('p', { class: 'note warn' }, 'Delete the export file now: it holds your passwords unencrypted.'),
+      )
+      d.hold(false)
+      close.focus()
+      refresh()
+    } catch (x) {
+      // Signed out before it started (a push that fails later is a warning, not an error): nothing came in.
+      if (!d.isConnected)
+        return say(
+          x.name === 'busy' ? explain(x)
+          : x.name === 'signed_out' ? 'Plaintext locked before the import started, so nothing was imported.'
+          : 'Plaintext locked during the import, so some of it may be missing. Check your items before importing that file again, and keep the file until then.',
+        )
+      err.textContent = data ? explain(x) : 'Couldn’t read that file. Check that you can open it, then try again.'
+      for (const c of form.querySelectorAll('select, input')) c.disabled = false
+      d.hold(false)
+      busy(go, false)
+      go.focus()
+    } finally {
+      data?.fill(0)
+      d.hold(false)
+      busy(go, false)
+    }
+  }
+}
+
+let exported = null // the last export's link, until the next export or Plaintext locks
+function dropExport() {
+  if (exported) URL.revokeObjectURL(exported)
+  exported = null
+}
+
+/** Export: an account's every vault or one, as unencrypted Bitwarden JSON, like `plaintext export`. */
+async function exportSheet() {
+  const a = await accountChoice(() => fillWhich())
+  if (!a.list.length) return
+  const which = el('select')
+  const fillWhich = () => which.replaceChildren(el('option', { value: '' }, 'Every vault'), ...a.chosen().vaults.map((v) => el('option', { value: v.id }, v.name || 'Unnamed vault')))
+  fillWhich()
+  const err = el('p', { class: 'error', role: 'alert' })
+  const go = el('button', { class: 'primary', type: 'button', onclick: save }, 'Save file')
+  const d = sheet(
+    'Export',
+    a.field,
+    field('Export', which),
+    el('p', { class: 'note' }, 'A Bitwarden JSON file, which most password managers can import. It leaves out attachments, passkeys, tags, password history, earlier versions and vault names. Archived items come out like the rest, and cards, identities and other kinds become logins that keep their fields but not their section headings.'),
+    el('p', { class: 'note warn' }, 'The file isn’t encrypted: anyone who opens it can read every password in it. Import it where you need it, then delete it.'),
+    err,
+    el('div', { class: 'actions' }, go, el('button', { type: 'button', onclick: () => d.close() }, 'Cancel')),
+  )
+  d.classList.add('port')
+
+  async function save() {
+    err.textContent = ''
+    busy(go, true)
+    try {
+      const json = await ask('exportItems', { key: a.chosen().key, vault: which.value || null })
+      if (!d.isConnected) return
+      dropExport()
+      const url = (exported = URL.createObjectURL(new Blob([json], { type: 'application/json' })))
+      // Kept until the next export or the lock: Safari on iPhone asks before it downloads, however long that takes.
+      el('a', { href: url, download: 'Plaintext export.json' }).click()
+      d.close()
+      say('Exported. Delete the file once it’s imported where you need it.')
+    } catch (x) {
+      err.textContent = explain(x)
+    } finally {
+      busy(go, false)
+    }
+  }
 }
 
 // ---------- Keyboard (UI.md "Home") ----------

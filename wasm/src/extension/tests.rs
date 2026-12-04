@@ -656,6 +656,99 @@ fn the_plan_and_where_to_pay() {
     assert_eq!((plan(&bob)["name"].as_str(), plan(&bob)["checkout"].as_str()), (Some("trial"), None));
 }
 
+/// Import and export as the web app does them (UI.md "Import"): a real 1PUX with an attachment into
+/// vaults named as in the file (made if needed), a CSV into a chosen vault, and back out as
+/// Bitwarden JSON, every vault or one, never what's in Recently Deleted.
+#[test]
+fn the_web_app_imports_and_exports() {
+    use std::io::Write;
+    let url = server();
+    let t = || Later(Http::new(&url));
+    let r = run(signup(t, "alice", "pw", None, "Web")).unwrap();
+    let sk = r.secret_key.clone();
+    let mut s = r.session.unwrap();
+    let mut pux = Vec::new();
+    {
+        let mut z = zip::ZipWriter::new(std::io::Cursor::new(&mut pux));
+        let o = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+        z.start_file("export.data", o).unwrap();
+        z.write_all(include_bytes!("../../../client/tests/fixtures/export.data")).unwrap();
+        z.start_file("files/oakiw7lqbp53fgqrxrk63su2gu__keepassxc.png", o).unwrap();
+        z.write_all(b"\x89PNG not really").unwrap();
+        z.finish().unwrap();
+    }
+    let r = run(import_items(&mut s, "1pux", &pux, None)).unwrap();
+    assert_eq!(r, json!({"items": 8, "warning": null}));
+    let vs = vaults(&s);
+    let names: Vec<&str> = vs.iter().map(|v| v["name"].as_str().unwrap()).collect();
+    assert_eq!(names, ["Personal", "Shared"], "Personal goes to the default vault, Shared is made");
+    let shared = vs[1]["id"].as_str().unwrap().to_string();
+    let logo = &items(&s, "KeePassXC Logo", "all", None)[0];
+    let logo: Item = serde_json::from_value(item(&s, logo["vault"].as_str().unwrap(), logo["id"].as_str().unwrap()).unwrap()).unwrap();
+    assert_eq!((logo.files.len(), logo.files[0].name.as_str()), (1, "keepassxc.png"), "the attachment is uploaded");
+
+    // Into a chosen vault, and on the server for the next device.
+    let csv = b"name,url,username,password\nMail,https://mail.example,me@example.com,s3cret\n";
+    assert_eq!(run(import_items(&mut s, "csv", csv, Some(&shared))).unwrap()["items"], 1);
+    let (mut two, _) = run(add(t(), "pw", &sk, "Web 2")).unwrap();
+    run(sync(&mut two)).unwrap();
+    assert_eq!(items(&two, "", "all", None).len(), 8, "7 from the file and the one in Shared (the archived one isn't listed)");
+    assert_eq!(items(&two, "", "archive", Some(&shared)).len(), 1, "archived stays archived");
+
+    // Out again: every vault (archived too), one vault, and never Recently Deleted.
+    let count = |s: &Session<Later>, v: Option<&str>| serde_json::from_str::<Value>(&export_items(s, v).unwrap()).unwrap()["items"].as_array().unwrap().len();
+    assert_eq!((count(&s, None), count(&s, Some(&shared)), count(&two, None)), (9, 2, 9));
+    let mail = items(&s, "Mail", "all", Some(&shared))[0]["id"].as_str().unwrap().to_string();
+    run(set_trashed(&mut s, &shared, &mail, true)).unwrap();
+    assert_eq!((count(&s, None), count(&s, Some(&shared))), (8, 1));
+    let out: Value = serde_json::from_str(&export_items(&s, Some(&shared)).unwrap()).unwrap();
+    assert_eq!(out["items"][0]["name"], "Login item archived");
+    assert!(matches!(export_items(&s, Some(&"00".repeat(16))), Err(Error::NotFound(_))));
+
+    // Files it can't read, and kinds it doesn't know, change nothing.
+    for (format, data, says) in [
+        ("bitwarden", &b"not json"[..], "Couldn't import that file: not JSON"),
+        ("bitwarden", br#"{"encrypted":true}"#, "Couldn't import that file: this is an encrypted Bitwarden export"),
+        ("1pux", b"PK nothing", "Couldn't import that file: not a .1pux file"),
+        ("csv", b"", "Couldn't import that file: the file is empty."),
+        ("keepass", b"x", "Plaintext can't import that kind of file."),
+    ] {
+        let e = run(import_items(&mut s, format, data, None)).unwrap_err().to_string();
+        assert!(e.starts_with(says), "{e}");
+    }
+    assert_eq!(count(&s, None), 8);
+
+    // What a push or upload that failed says, in the same words as the apps.
+    let r = plaintext_client::ImportReport { items: 2, skipped: vec!["Logo: a.png".into()], upload_error: Some(Error::Network("offline".into())), sync_error: Some(Error::Network("offline".into())) };
+    let w = r.warning(0, false, sentence).unwrap();
+    assert_eq!(w.lines().count(), 3, "{w}");
+    assert!(w.starts_with("Couldn't reach your Plaintext server. The items are saved"), "{w}");
+    assert_eq!(sentence(Error::Refused("vault is full".into())), "Vault is full.");
+    assert_eq!(sentence(Error::Server(507, r#"{"error":"your storage is full"}"#.into())), "Your storage is full.");
+    assert_eq!(sentence(Error::Server(413, "<html>Request Entity Too Large</html>".into())), "Your Plaintext server answered 413.");
+    assert!(w.contains("Logo: a.png") && w.ends_with("Don't import this file again: it would add the items twice."), "{w}");
+}
+
+/// A vault you can only read is never an import target: the web app leaves it out of Into, and the core refuses it.
+#[test]
+fn imports_never_go_into_a_vault_you_only_read() {
+    let url = server();
+    let (_, alice) = Session::signup(Http::new(&url), "gus", "pw", None, "cli").unwrap();
+    let mut alice = alice.unwrap();
+    let invite = alice.invite().unwrap();
+    let (sk, bob) = Session::signup(Http::new(&url), "hal", "pw", Some(&invite), "cli").unwrap();
+    bob.unwrap().trust_inviter(&invite).unwrap();
+    alice.sync().unwrap();
+    let fam = alice.create_vault("Family").unwrap();
+    alice.share_vault(&fam, "hal", Role::Reader, None).unwrap();
+    let (mut s, _) = run(add(Later(Http::new(&url)), "pw", &sk.encode(), "Web")).unwrap();
+    run(sync(&mut s)).unwrap();
+    assert_eq!(vaults(&s).iter().find(|v| v["name"] == "Family").unwrap()["writable"], false);
+    let csv = b"name,url,username,password\nMail,https://mail.example,me,pw\n";
+    assert_eq!(code(&run(import_items(&mut s, "csv", csv, Some(&fam.to_string()))).unwrap_err()), "refused");
+    assert!(items(&s, "", "all", Some(&fam.to_string())).is_empty(), "nothing was saved there");
+}
+
 /// Have I Been Pwned, as the breach check sees it: it has seen "hunter2" 7 times. Keeps what was asked.
 struct Pwned(RefCell<Vec<String>>, u16);
 

@@ -286,6 +286,7 @@ function keyStepFor(key, server, p, sealed) {
 // ---------- Locking ----------
 
 let lastActive = Date.now()
+let importing = 0 // imports running: one the person started counts as use while it runs (see the 15 s check)
 let lockMs = 10 * 60_000 // settings' lockMinutes, kept here for the checks that can't wait for storage
 let onLock = () => {}
 /** `f` runs whenever Plaintext locks (idle, another tab took over, or by hand). */
@@ -338,8 +339,14 @@ export function lock(quiet = false) {
   if (!quiet) onLock()
 }
 
+let lastTick = Date.now() // the 15 s check's last run: a much later one means the page was frozen or the computer slept
 setInterval(async () => {
+  const now = Date.now()
+  const awake = now - lastTick < 90_000 // a hidden tab's timers may run only once a minute
+  lastTick = now
   if (!open.size && !pending.size) return
+  // An import the person started counts as use while it runs, so idle can't cut it short, but never across a sleep.
+  if (importing && awake) lastActive = now
   await settings()
   idleCheck()
 }, 15_000)
@@ -725,6 +732,17 @@ const handlers = {
         }
       })
     })
+  },
+
+  /** Import a file's bytes into an account (UI.md "Import"): `{items, warning}`. Its copies here are kept
+   *  even when a push fails, so the items go out with the next sync. */
+  importItems({ key, format, data, vault }) {
+    importing++
+    return serial(() => change(key, async (a) => JSON.parse(await a.importItems(format, data, vault ?? null)))).finally(() => importing--)
+  },
+  /** An account's items, every vault's or one's, as unencrypted Bitwarden JSON. */
+  exportItems({ key, vault }) {
+    return serial(() => acct(key).exportItems(vault ?? null))
   },
 
   /** Sign out of an account on this browser: its session ends and its copies here go. */

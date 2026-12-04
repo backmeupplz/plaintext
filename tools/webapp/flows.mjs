@@ -1,8 +1,9 @@
 // The web app's main flows in one browser, against a fresh server (see run.sh).
 //   node flows.mjs chrome|webkit <server> <shots dir> <the app on another origin>
 import { chromium, webkit } from 'playwright-core'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
+import { crc32, deflateRawSync } from 'node:zlib'
 import { createHash } from 'node:crypto'
 
 const [name, server, shots, elsewhere] = process.argv.slice(2)
@@ -16,6 +17,36 @@ const sql = (q) => execFileSync('sqlite3', ['-cmd', '.timeout 5000', process.env
 /** The Stripe page run.sh gives the server as PLAINTEXT_CHECKOUT_URL. */
 const CHECKOUT = 'https://buy.stripe.com/test_webapp'
 const PASSWORD = 'correct horse battery staple'
+/** A zip of `files` ({name: bytes}), deflated, as 1Password writes a .1pux. */
+function zip(files) {
+  const parts = [], dir = []
+  let at = 0
+  for (const [name, data] of Object.entries(files)) {
+    const n = Buffer.from(name), z = deflateRawSync(data), crc = crc32(data)
+    const head = (sig, size) => {
+      const h = Buffer.alloc(size)
+      h.writeUInt32LE(sig, 0)
+      return h
+    }
+    // Version 2.0, deflate, 1980-01-01, the sizes and the name; a central entry also says where its file starts.
+    const l = head(0x04034b50, 30)
+    l.writeUInt16LE(20, 4), l.writeUInt16LE(8, 8), l.writeUInt16LE(0x21, 12), l.writeUInt32LE(crc, 14), l.writeUInt32LE(z.length, 18), l.writeUInt32LE(data.length, 22), l.writeUInt16LE(n.length, 26)
+    const c = head(0x02014b50, 46)
+    c.writeUInt16LE(20, 4), c.writeUInt16LE(20, 6), c.writeUInt16LE(8, 10), c.writeUInt16LE(0x21, 14), c.writeUInt32LE(crc, 16), c.writeUInt32LE(z.length, 20), c.writeUInt32LE(data.length, 24), c.writeUInt16LE(n.length, 28), c.writeUInt32LE(at, 42)
+    parts.push(l, n, z)
+    dir.push(c, n)
+    at += 30 + n.length + z.length
+  }
+  const cd = Buffer.concat(dir)
+  const end = Buffer.alloc(22)
+  end.writeUInt32LE(0x06054b50, 0), end.writeUInt16LE(dir.length / 2, 8), end.writeUInt16LE(dir.length / 2, 10), end.writeUInt32LE(cd.length, 12), end.writeUInt32LE(at, 16)
+  return Buffer.concat([...parts, cd, end])
+}
+/** A real 1Password export (the client's test fixture): 7 items in Personal, an archived one in Shared, and a picture. */
+const PUX = zip({
+  'export.data': readFileSync(new URL('../../client/tests/fixtures/export.data', import.meta.url)),
+  'files/oakiw7lqbp53fgqrxrk63su2gu__keepassxc.png': Buffer.from('\x89PNG not really a picture'),
+})
 let failures = 0
 const log = (...a) => console.log(`[${name}]`, ...a)
 function check(cond, what) {
@@ -435,6 +466,98 @@ try {
   await relock()
   await settings()
   check(!(await phone.getByText('Plan:').count()) && !(await phone.locator('.banner').getByText('read-only').count()), 'without a plan, nothing about plans is left')
+
+  // ---------- Import and export (UI.md "Import / Export") ----------
+  await phone.emulateMedia({ colorScheme: 'dark' })
+  await phone.setViewportSize({ width: 390, height: 844 })
+  const sheetOf = (title) => phone.locator('dialog[open]', { has: phone.getByRole('heading', { name: title }) })
+  const imp = sheetOf('Import')
+  /** Settings, unless it's open already. */
+  const inSettings = async () => (await phone.locator('.settings').count()) || settings()
+  const importFile = async (format, into, file) => {
+    await inSettings()
+    await phone.getByRole('button', { name: 'Import…' }).click()
+    await imp.getByLabel('From').selectOption(format)
+    await imp.getByLabel('Into').selectOption({ label: into })
+    await imp.getByLabel('File').setInputFiles(file)
+  }
+  // A 1PUX into vaults named as in the file: Personal is the default vault, Shared is made, the picture is uploaded.
+  await importFile('1pux', 'Vaults with the same names', { name: 'export.1pux', mimeType: 'application/zip', buffer: PUX })
+  check(!(await imp.getByLabel('Account').count()), 'one account: no account to choose')
+  await shot(phone, '12-phone-import-dark')
+  await imp.getByRole('button', { name: 'Import', exact: true }).click()
+  await imp.getByText('Imported 8 items.').waitFor()
+  check(await imp.getByText('1Password’s export file doesn’t include passkeys').isVisible() && (await imp.getByText('Delete the export file now').isVisible()), 'a 1PUX import says passkeys don’t come along and to delete the file')
+  await shot(phone, '13-phone-imported-dark')
+  await imp.getByRole('button', { name: 'Done' }).click()
+  await phone.getByRole('button', { name: 'Back', exact: true }).click()
+  await phone.locator('.row', { hasText: 'KeePassXC Logo' }).click()
+  await phone.getByText('keepassxc.png').waitFor()
+  check(true, 'the 1PUX’s attachment came along')
+  await phone.getByRole('button', { name: 'Back to the list' }).click()
+  await side()
+  await phone.locator('.side .nav', { hasText: 'Shared' }).waitFor({ timeout: 5000 }).catch(async () => log(await phone.locator('.side').innerText()))
+  check(await phone.locator('.side .nav', { hasText: 'Shared' }).isVisible(), 'the file’s Shared vault was made')
+  await phone.keyboard.press('Escape')
+  // A file it can't read says why, and the sheet stays to try another.
+  await importFile('bitwarden', 'Personal', { name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('not json') })
+  await imp.getByRole('button', { name: 'Import', exact: true }).click()
+  await imp.getByText("Couldn't import that file: not JSON").waitFor()
+  check(await imp.getByRole('button', { name: 'Import', exact: true }).isEnabled(), 'a file it can’t read is refused, and the sheet stays')
+  await imp.getByRole('button', { name: 'Cancel' }).click()
+  // A CSV into a chosen vault while the server can't be reached: kept here, said so, and sent with the next sync.
+  const onServer = () => +sql('SELECT count(*) FROM items').toString()
+  const stored = onServer()
+  let releasePush
+  const held = new Promise((r) => (releasePush = r))
+  await phone.route(`${server}/v1/vaults/*`, async (r) => (r.request().method() === 'PUT' ? (await held, r.abort()) : r.continue()))
+  await importFile('csv', 'Shared', { name: 'x.csv', mimeType: 'text/csv', buffer: Buffer.from('name,url,username,password\nMail,https://mail.example,me@example.com,s3cret\n') })
+  const pushed = phone.waitForRequest((r) => r.url().includes('/v1/vaults/') && r.method() === 'PUT')
+  await imp.getByRole('button', { name: 'Import', exact: true }).click()
+  await pushed
+  // While it runs, Esc (twice: Chrome lets the second one through) leaves the sheet open for the result.
+  await phone.keyboard.press('Escape')
+  await phone.keyboard.press('Escape')
+  await phone.waitForTimeout(200) // a close comes as its own event, after the key
+  check(await imp.isVisible(), 'the sheet stays while the import runs, even after Esc twice')
+  releasePush()
+  await imp.getByText('Imported 1 item.').waitFor()
+  check(await imp.getByText('go to the server with the next sync').isVisible() && (await imp.getByText('Don\'t import this file again').isVisible()), 'a push that failed is said, with not to import the file again')
+  check(onServer() === stored, 'the import that couldn’t reach the server is only in this browser')
+  await phone.unroute(`${server}/v1/vaults/*`)
+  for (let i = errors.length - 1; i >= 0; i--) if (/net::ERR_FAILED|Failed to fetch|Load failed|cancelled/.test(errors[i])) errors.splice(i, 1)
+  await imp.getByRole('button', { name: 'Done' }).click()
+  await phone.keyboard.press('Escape') // out of Settings
+  await relock()
+  check(onServer() === stored + 1, 'the next sync sends it')
+  // Export: every vault as Bitwarden JSON (archived items too), or one vault, never Recently Deleted.
+  const exportFile = async (which) => {
+    await inSettings()
+    await phone.getByRole('button', { name: 'Export…' }).click()
+    const ex = sheetOf('Export')
+    await ex.getByLabel('Export').selectOption({ label: which })
+    const download = phone.waitForEvent('download')
+    await ex.getByRole('button', { name: 'Save file' }).click()
+    const d = await download
+    check(d.suggestedFilename() === 'Plaintext export.json', `the export is saved as Plaintext export.json (${which})`)
+    return JSON.parse(readFileSync(await d.path(), 'utf8')).items.map((i) => i.name)
+  }
+  const every = await exportFile('Every vault')
+  check(every.includes('Mail') && every.includes('Login item archived') && every.includes('Visa') && !every.some((n) => n.startsWith('GitHub')), `every vault comes out, archived too, never Recently Deleted (${every.length} items)`)
+  await phone.getByText('Exported.').waitFor()
+  check(!(await phone.locator('dialog[open]').count()), 'the sheet closes once the file is saved')
+  check((await exportFile('Shared')).sort().join() === 'Login item archived,Mail', 'one vault comes out alone')
+  await phone.emulateMedia({ colorScheme: 'light' })
+  await phone.setViewportSize({ width: 1280, height: 820 })
+  await phone.waitForTimeout(400) // the side menu slides into place
+  await inSettings()
+  await phone.getByRole('button', { name: 'Export…' }).click()
+  await sheetOf('Export').waitFor()
+  await shot(phone, '14-export-light')
+  await phone.keyboard.press('Escape')
+  check(!(await phone.locator('dialog[open]').count()), 'Esc closes the sheet')
+  // Safari doesn't focus a button it clicks, so there the focus was never on it.
+  if (name !== 'webkit') check(await phone.evaluate(() => document.activeElement?.textContent === 'Export…'), 'closing it gives the focus back to its button')
   await other.close()
 
   // ---------- The app on another origin, as getplaintext.org is to a vault server (CORS) ----------

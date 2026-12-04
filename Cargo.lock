@@ -2231,6 +2231,7 @@ dependencies = [
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "zeroize",
+ "zip",
 ]
 
 [[package]]

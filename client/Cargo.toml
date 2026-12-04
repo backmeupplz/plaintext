@@ -11,16 +11,16 @@ hex = "0.4"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 zeroize = "1"
+# 1PUX files are zip archives.
+zip = { version = "9", default-features = false, features = ["deflate"] }
 
-# The browser build (wasm/) sends through fetch, reads the clock from JavaScript
-# and has no importers.
+# The browser build (wasm/) sends through fetch and reads the clock from JavaScript.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 ureq = { version = "3", default-features = false, features = ["rustls"] }
 # X25519MLKEM768 for ureq's TLS (pqtls.rs), from the same ML-KEM and X25519 crates as the core.
 rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
 ml-kem = { version = "0.3.4", default-features = false }
 x25519-dalek = { version = "2", features = ["static_secrets"] }
-zip = { version = "9", default-features = false, features = ["deflate"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 js-sys = "0.3"
