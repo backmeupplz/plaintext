@@ -1,8 +1,10 @@
 #!/bin/sh
 # Rebuild the browser core:
-#   wasm/build.sh            into docs/s/, the share-link viewer. CI runs this and
-#                            fails if the committed files differ, so every tool
-#                            version is pinned here.
+#   wasm/build.sh            into docs/s/, the share-link viewer: written afresh
+#                            from viewer/ and the wasm, every file but the page
+#                            and its icon under a name carrying its content's
+#                            hash. CI runs this and fails if the committed files
+#                            differ, so every tool version is pinned here.
 #   wasm/build.sh extension  into extension/pkg/, the browser extension's core
 #                            (with the `extension` feature; built, not committed).
 #   wasm/build.sh web        the same core into docs/app/pkg/, the web app's
@@ -21,7 +23,7 @@ BINARYEN=133
 root=$(cd "$(dirname "$0")/.." && pwd)
 mode=${1:-viewer}
 case $mode in
-viewer) out="$root/docs/s" features=--no-default-features ;;
+viewer) out="$root/target/wasm-viewer" features=--no-default-features && rm -rf "$out" ;;
 extension) out="$root/extension/pkg" features= ;;
 web) out="$root/docs/app/pkg" features= ;;
 *) echo "usage: wasm/build.sh [extension|web]" >&2 && exit 2 ;;
@@ -76,3 +78,32 @@ RUSTFLAGS="--remap-path-prefix=$cargo_home=/cargo --remap-path-prefix=$root=/src
 sha256sum "$out/plaintext_wasm_bg.wasm"
 wc -c <"$out/plaintext_wasm_bg.wasm"
 [ "$mode" != web ] || "$root/wasm/web.sh"
+[ "$mode" = viewer ] || exit 0
+
+# docs/s: a page a cache still holds from before a deploy must never meet another
+# deploy's files (DESIGN.md, "Share links"), so each file's name carries the hash
+# of its final content, leaves first, and the page names them.
+s="$root/docs/s"
+# Emptied rather than recreated, so a run in the root container doesn't leave
+# the folder itself owned by root.
+mkdir -p "$s" && find "$s" -mindepth 1 -delete && cp "$root/viewer/favicon.svg" "$s/"
+put() { # file in $out -> moved into docs/s under its hashed name, which it prints
+  b=$(basename "$1") && p="${b%.*}.$(sha256sum "$1" | cut -c1-16).${b##*.}"
+  mv "$1" "$s/$p" && printf '%s' "$p"
+}
+swap() { # file from to -> from replaced by to, failing unless it was there
+  grep -qF -- "$2" "$1" || { echo "wasm/build.sh: $2 not found in $1" >&2; exit 1; }
+  sed "s|$2|$3|" "$1" >"$1.tmp" && mv "$1.tmp" "$1"
+}
+wasm=$(put "$out/plaintext_wasm_bg.wasm")
+glue=$(put "$out/plaintext_wasm.js")
+cp "$root/viewer/viewer.js" "$root/viewer/style.css" "$root/viewer/index.html" "$out/"
+swap "$out/viewer.js" "'./plaintext_wasm.js'" "'./$glue'"
+swap "$out/viewer.js" "'plaintext_wasm_bg.wasm'" "'$wasm'"
+js=$(put "$out/viewer.js")
+css=$(put "$out/style.css")
+swap "$out/index.html" 'src="viewer.js"' "src=\"$js\""
+swap "$out/index.html" 'href="style.css"' "href=\"$css\""
+mv "$out/index.html" "$s/"
+# Anything else wasm-bindgen wrote (snippets/, say) would be missing from docs/s.
+[ -z "$(ls -A "$out")" ] || { echo "wasm/build.sh: $out holds files docs/s doesn't publish" >&2; exit 1; }
