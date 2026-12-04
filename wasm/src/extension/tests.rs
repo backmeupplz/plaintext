@@ -616,6 +616,45 @@ fn the_web_app_manages_its_account() {
 }
 
 #[test]
+fn the_web_app_manages_sign_in_keys() {
+    let url = server_with(plaintext_server::Config { open_signup: true, ..Default::default() });
+    let r = run(signup(|| Later(Http::new(&url)), "erin", "pw", None, "Web")).unwrap();
+    let s = r.session.unwrap();
+    let sealed = crypto::seal_secret_key("pw", &SecretKey::parse(&r.secret_key).unwrap());
+    let keys = run(signin_keys(&s)).unwrap();
+    assert_eq!((keys["keys"].as_array().unwrap().len(), &keys["codes_left"], &keys["direct_only"]), (0, &json!(0), &json!(false)));
+
+    // Adding: the key answers the challenge for `ts`, and the same `ts` is signed.
+    let ch = signin_key_challenge(&s, now_ms());
+    let rp = ch["rpId"].as_str().unwrap().to_string();
+    assert_eq!(rp, "127.0.0.1");
+    let mut key = plaintext_server::SoftKey::new();
+    let registration = STANDARD.encode(key.register(&rp));
+    let proof = key.assert(&rp, &STANDARD.decode(ch["challenge"].as_str().unwrap()).unwrap(), &url);
+    let add = json!({ "do": "add", "name": "blue", "rp_id": rp, "registration": registration, "proof": proof }).to_string();
+    let ts = ch["ts"].as_u64().unwrap();
+    assert_eq!(code(&run(change_signin_keys(&s, "wrong", &sealed, ts, &add)).unwrap_err()), "tampered");
+    assert_eq!(code(&run(change_signin_keys(&s, "pw", &sealed, ts, r#"{"do":"nope"}"#)).unwrap_err()), "refused");
+    let got = run(change_signin_keys(&s, "pw", &sealed, ts, &add)).unwrap();
+    assert_eq!(got["codes"].as_array().unwrap().len(), 10);
+    let trust = got["trust"].as_str().unwrap().to_string();
+    let keys = run(signin_keys(&s)).unwrap();
+    assert_eq!((keys["keys"][0]["name"].as_str(), &keys["codes_left"]), (Some("blue"), &json!(10)));
+    // The token it gave spares this browser the key; without it, signing in needs the key.
+    assert!(matches!(run(super::unlock(Later(Http::new(&url)), "pw", &sealed, "Web", Some(&trust))).unwrap(), SignIn::Done(_)));
+    assert!(matches!(run(super::unlock(Later(Http::new(&url)), "pw", &sealed, "Web", None)).unwrap(), SignIn::Key(_)));
+
+    // New codes, direct-only, then removing the last key turns it all off (each signed later than the last).
+    assert_eq!(run(change_signin_keys(&s, "pw", &sealed, ts + 1, r#"{"do":"codes"}"#)).unwrap()["codes"].as_array().unwrap().len(), 10);
+    run(change_signin_keys(&s, "pw", &sealed, ts + 2, r#"{"do":"direct_only","on":true}"#)).unwrap();
+    assert_eq!(run(signin_keys(&s)).unwrap()["direct_only"], true);
+    let remove = json!({ "do": "remove", "id": keys["keys"][0]["id"] }).to_string();
+    run(change_signin_keys(&s, "pw", &sealed, ts + 3, &remove)).unwrap();
+    let keys = run(signin_keys(&s)).unwrap();
+    assert_eq!((keys["keys"].as_array().unwrap().len(), &keys["codes_left"], &keys["direct_only"]), (0, &json!(0), &json!(false)));
+}
+
+#[test]
 fn sign_in_codes_draw_and_read_back() {
     let text = plaintext_client::device_code("https://vault.example.com", "alice", "A1-ABCDEFG-HJKMNPQ-RSTVWXY-Z234567-89ABCDE");
     let (size, path) = qr_path(&text).unwrap();

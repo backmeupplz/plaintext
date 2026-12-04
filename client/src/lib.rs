@@ -1696,6 +1696,20 @@ impl<T: AsyncTransport> Session<T> {
         self.call_async("DELETE", &format!("/v1/sessions/{id}"), NONE).await
     }
 
+    /// The account's security keys for sign-in (any at all means signing in needs one).
+    pub async fn signin_keys_async(&self) -> Result<SigninKeys> {
+        self.call_async("GET", "/v1/account/signin-keys", NONE).await
+    }
+
+    /// Add or remove a security key for sign-in, or replace the recovery codes:
+    /// signed by the login key, so the password is needed. Returns new recovery
+    /// codes (adding the first key, or `Codes`) to show once, and after adding a
+    /// key a token that spares this device the key at sign-in.
+    pub async fn change_signin_keys_async(&self, d: &Derived, ts: u64, action: &SigninKeyAction) -> Result<RecoveryCodes> {
+        let req = plaintext_core::signin_keys_change(d, ts, &self.t.login_host(), action);
+        self.call_async("POST", "/v1/account/signin-keys", Some(&req)).await
+    }
+
     /// See `change_password`.
     pub async fn change_password_async(&self, old: &Derived, sk: &SecretKey, new_password: &str) -> Result<()> {
         let pc = plaintext_core::change_password(old, &self.account, sk, new_password, now_ms());
@@ -2475,18 +2489,14 @@ impl<T: Transport> Session<T> {
         block_on(Self::sign_in_async(t, d, device, trust))
     }
 
-    /// The account's security keys for sign-in (any at all means signing in needs one).
+    /// See `signin_keys_async`.
     pub fn signin_keys(&self) -> Result<SigninKeys> {
-        self.call("GET", "/v1/account/signin-keys", NONE)
+        block_on(self.signin_keys_async())
     }
 
-    /// Add or remove a security key for sign-in, or replace the recovery codes:
-    /// signed by the login key, so the password is needed. Returns new recovery
-    /// codes (adding the first key, or `Codes`) to show once, and after adding a
-    /// key a token that spares this device the key at sign-in.
+    /// See `change_signin_keys_async`.
     pub fn change_signin_keys(&self, d: &Derived, ts: u64, action: &SigninKeyAction) -> Result<RecoveryCodes> {
-        let req = plaintext_core::signin_keys_change(d, ts, &self.t.host(), action);
-        self.call("POST", "/v1/account/signin-keys", Some(&req))
+        block_on(self.change_signin_keys_async(d, ts, action))
     }
 
     /// Pick up a stored session (token + Account Key, e.g. from the OS keychain)

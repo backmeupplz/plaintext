@@ -44,7 +44,9 @@ export const iconButton = (name, label, onclick, cls = 'icon-btn') => el('button
 /** What this computer's own authenticator is called on buttons, how it checks that it's you
  *  (where that's known), and whose account its passkeys may sync through. Not "Touch ID" on a
  *  Mac: a Mac mini or Studio without a Touch ID keyboard asks for the Mac's password instead. */
-export const PLATFORM = /^Mac/.test(navigator.platform)
+export const PLATFORM = /^(iPhone|iPad)/.test(navigator.platform) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) // iPadOS says it's a Mac
+  ? { name: 'a passkey', how: 'Face ID or Touch ID', sync: 'Apple account' }
+  : /^Mac/.test(navigator.platform)
   ? { name: 'a passkey', how: 'Touch ID or your Mac password', sync: 'Apple or Google account' }
   : /^Win/.test(navigator.platform)
     ? { name: 'Windows Hello', how: 'Windows Hello', sync: 'Google or Microsoft account' }
@@ -183,7 +185,7 @@ export const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)))
 export const bytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0))
 
 /** The key's answer to a sign-in's `request` ({rpId, challenge, allow}), as the server takes it. */
-async function touchKey(req) {
+export async function touchKey(req) {
   const cred = await navigator.credentials.get({
     publicKey: {
       rpId: req.rpId,
@@ -195,4 +197,108 @@ async function touchKey(req) {
   })
   const r = cred.response
   return { id: b64(cred.rawId), client_data: b64(r.clientDataJSON), auth_data: b64(r.authenticatorData), signature: b64(r.signature) }
+}
+
+// ---------- Unlocking with a security key or passkey (DESIGN "Security keys") ----------
+// Shared by the extension's settings tab and the web app. A key's kind is 'key', a security
+// key, or 'passkey', one the computer keeps itself (Touch ID, Windows Hello), which may sync
+// through the user's account.
+
+const random = (n) => crypto.getRandomValues(new Uint8Array(n))
+const url64 = (s) => s.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+export const named = (name, message) => Object.assign(new Error(message), { name })
+/** What keys of these kinds are called in messages. */
+export const noun = (kinds) => (kinds.includes('passkey') ? (kinds.includes('key') ? 'security key or passkey' : 'passkey') : 'security key')
+/** Whether the browser has an authenticator of the computer's own. globalThis: a browser with
+ *  WebAuthn turned off has no PublicKeyCredential, and the rest of the page must still work. */
+export const platformAuthenticator = () => globalThis.PublicKeyCredential?.isUserVerifyingPlatformAuthenticatorAvailable?.().catch(() => false) ?? Promise.resolve(false)
+/** Ask the password manager to delete a passkey nothing here uses (best effort: not every browser or manager does). */
+export const forgetPasskey = (rpId, cred) => globalThis.PublicKeyCredential?.signalUnknownCredential?.({ rpId, credentialId: url64(cred) }).catch(() => {})
+
+/** The key's PRF output for `salt`, with its PIN (or Touch ID…), from whichever credential in `allow`
+ *  ({cred, salt, kind, transports}) it holds. */
+export async function keySecret(rpId, allow) {
+  const kinds = [...new Set(allow.map((x) => x.kind))]
+  const a = await navigator.credentials.get({
+    publicKey: {
+      rpId,
+      challenge: random(32),
+      // The transports send the browser to the authenticator that holds each credential.
+      allowCredentials: allow.map((x) => ({ type: 'public-key', id: bytes(x.cred), ...(x.transports && { transports: x.transports }) })),
+      userVerification: 'required',
+      // Only a hint: with both kinds, the browser picks.
+      hints: kinds.length > 1 ? [] : kinds[0] === 'passkey' ? ['client-device'] : ['security-key'],
+      timeout: 120_000,
+      extensions: { prf: { evalByCredential: Object.fromEntries(allow.map((x) => [url64(x.cred), { first: bytes(x.salt) }])) } },
+    },
+  })
+  const kind = allow.find((x) => x.cred === b64(a.rawId))?.kind
+  const out = a.getClientExtensionResults().prf?.results?.first
+  if (!out) throw named('no_prf', kind === 'passkey' ? 'This passkey can’t unlock Plaintext in this browser.' : 'This security key can’t unlock Plaintext. A FIDO2 key with a PIN, such as a YubiKey 5, can.')
+  // authenticatorData's flags byte: 0x04 is "user verified", the PIN (or Touch ID…).
+  if (!(new Uint8Array(a.response.authenticatorData)[32] & 4))
+    throw named('no_uv', kind === 'passkey' ? 'Your passkey didn’t check that it’s you, so it can’t unlock Plaintext.' : 'Your security key didn’t check its PIN, so it can’t unlock Plaintext.')
+  return { cred: b64(a.rawId), output: b64(out) }
+}
+
+/** A credential of `kind` for `req` ({rpId, user, salt, exclude}), then its output (two prompts).
+ *  A security key's isn't stored on the key; a passkey is (the platform's managers keep only those). */
+export async function makeKey(req, kind) {
+  const passkey = kind === 'passkey'
+  const c = await navigator.credentials.create({
+    publicKey: {
+      rp: { id: req.rpId, name: 'Plaintext' },
+      user: { id: random(16), name: req.user, displayName: req.user },
+      challenge: random(32),
+      pubKeyCredParams: [
+        { type: 'public-key', alg: -7 },
+        { type: 'public-key', alg: -8 },
+        // Some Windows Hello TPMs make only RS256; only the PRF output is used here.
+        { type: 'public-key', alg: -257 },
+      ],
+      authenticatorSelection: {
+        authenticatorAttachment: passkey ? 'platform' : 'cross-platform',
+        residentKey: passkey ? 'required' : 'discouraged',
+        userVerification: 'required',
+      },
+      excludeCredentials: req.exclude.map((id) => ({ type: 'public-key', id: bytes(id) })),
+      hints: [passkey ? 'client-device' : 'security-key'],
+      timeout: 120_000,
+      extensions: { prf: {} },
+    },
+  })
+  if (c.getClientExtensionResults().prf?.enabled !== true) {
+    if (!passkey) throw named('no_prf', 'This security key can’t unlock Plaintext. A FIDO2 key with a PIN, such as a YubiKey 5, can.')
+    forgetPasskey(req.rpId, b64(c.rawId))
+    throw named('no_prf', `Your browser saved a passkey that can’t unlock Plaintext. A security key can. If your password manager lists a passkey for ${req.rpId}, you can delete it there.`)
+  }
+  const cred = b64(c.rawId)
+  const transports = c.response.getTransports?.()
+  // Nothing here will use it if the second prompt fails, or the tab goes meanwhile: don't leave it syncing in the password manager.
+  const leave = () => passkey && forgetPasskey(req.rpId, cred)
+  addEventListener('pagehide', leave)
+  try {
+    return { ...(await keySecret(req.rpId, [{ cred, salt: req.salt, kind, transports }])), transports }
+  } catch (x) {
+    leave()
+    throw x
+  } finally {
+    removeEventListener('pagehide', leave)
+  }
+}
+
+/** What went wrong asking a key of these kinds; `why`: what to say when the browser refuses to ask. */
+export function keyError(x, kinds, why = '') {
+  const what = noun(kinds)
+  switch (x?.name) {
+    case 'NotAllowedError':
+      return `Your ${what} didn’t answer, or the request was cancelled. Try again.`
+    case 'InvalidStateError':
+      return `This ${what} already unlocks this account here.`
+    case 'SecurityError':
+    case 'NotSupportedError':
+      return `This browser won’t let Plaintext use a ${what}.${why}`
+    default:
+      return explain(x)
+  }
 }

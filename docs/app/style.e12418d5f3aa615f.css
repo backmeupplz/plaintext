@@ -316,3 +316,9 @@ dialog.sheet .segmented { margin-bottom: 14px; }
 input[type=file] { max-width: 100%; }
 dialog.port > h2 { margin-bottom: 16px; }
 input[type=file]::file-selector-button { font: inherit; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; min-height: 36px; padding: 0 14px; margin-right: 10px; cursor: pointer; }
+
+/* Keys that unlock, and sign-in keys: their recovery codes. */
+.unlock-keys .key-add { margin-top: 12px; }
+.codes { list-style: none; padding: 14px; margin: 14px 0; background: var(--code); border-radius: 8px; columns: 2 24ch; column-gap: 16px; white-space: nowrap; font-size: 14px; line-height: 1.8; }
+.key-unlock { width: 100%; margin-top: 8px; }
+.settings .check { min-height: 44px; margin-top: 8px; }

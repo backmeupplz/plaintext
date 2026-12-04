@@ -1,7 +1,7 @@
 // The web app's pages (DESIGN "The web app", UI.md). Everything that touches a
 // key happens in Plaintext's core through core.js; this file draws and asks.
-import { CLEAR_S, copyToKeep, DEFAULT_SERVER, deviceCode, generate, holdTab, holding, isVerifyCode, itemKinds, itemTemplate, maxAttachment, newItemId, parseDeviceCode, qrCode, readQr, ready, strength, totp, whenLocked } from './core.js'
-import { ask, busy, copy as copyText, el, explain, icon, iconButton, keyStep, monogram, problemText } from './lib/ui.js'
+import { CLEAR_S, copyToKeep, DEFAULT_SERVER, deviceCode, generate, holdTab, holding, isVerifyCode, itemKinds, itemTemplate, KEY_RP, KEYS, maxAttachment, newItemId, parseDeviceCode, qrCode, readQr, ready, strength, totp, whenLocked } from './core.js'
+import { PLATFORM, ask, b64, busy, bytes, copy as copyText, el, explain, forgetPasskey, icon, iconButton, keyError, keySecret, keyStep, makeKey, monogram, named, noun, platformAuthenticator, problemText, touchKey, useKeys } from './lib/ui.js'
 
 const app = document.getElementById('app')
 const toastBox = document.getElementById('toast')
@@ -117,6 +117,7 @@ whenLocked(() => {
 function forgetPage() {
   clearInterval(otpTimer)
   clearInterval(syncTimer)
+  dropKeyAnswers()
   hideCode?.()
   stopCamera?.()
   // Sheets live outside the page, so a password in Large type mustn't outlast the lock.
@@ -534,11 +535,74 @@ function unlockPage() {
   const err = el('p', { class: 'error', role: 'alert' })
   const go = el('button', { class: 'primary', type: 'submit' }, icon('lock'), 'Unlock')
   const names = ui.accounts.map((a) => `${a.username} on ${hostOf(a.server)}`)
+  // The locked accounts' passkeys and security keys (DESIGN "The web app"): one ask opens whichever answered.
+  const kinds = [...new Set(ui.accounts.filter((a) => !a.unlocked).flatMap((a) => a.keys.map((k) => k.kind)))]
+  const use = useKeys(kinds)
+  // The key's answer, kept only for the password a renewal needs: kept after anything else, it would let a later click unlock without the PIN.
+  let got = null
+  let gotTimer
+  const forget = () => {
+    got = null
+    clearTimeout(gotTimer)
+    gotTimer = null
+    keptKeys.delete(forget)
+    keyBtn.lastChild.textContent = use
+    go.hidden = false
+    back.hidden = true
+  }
+  // While renewing a key's session, the password is for that: Unlock steps aside, with a way back to it.
+  const back = el('button', { type: 'button', class: 'link', hidden: true, onclick: () => (forget(), (err.textContent = ''), pw.input.focus()) }, 'Unlock with the password instead')
+  const keyBtn =
+    KEYS &&
+    kinds.length > 0 &&
+    el(
+      'button',
+      {
+        type: 'button',
+        class: 'key-unlock',
+        onclick: async () => {
+          err.textContent = ''
+          busy(keyBtn, true)
+          busy(back, true)
+          const renew = !!got
+          try {
+            if (!got) {
+              const req = await ask('keyUnlocking')
+              if (!req.allow.length) throw named('none', 'No locked account here unlocks with a security key or passkey.')
+              got = await keySecret(req.rpId, req.allow)
+            }
+            const r = await ask('unlockKey', { ...got, password: pw.input.value, renew })
+            forget()
+            ui.problems = r.problems ?? []
+            route()
+          } catch (x) {
+            err.textContent = keyError(x, kinds)
+            // (Unless the 2 minutes ran out meanwhile.)
+            if (got && (x?.name === 'password_needed' || (renew && x?.name === 'tampered'))) {
+              keyBtn.lastChild.textContent = 'Renew with the password'
+              go.hidden = true
+              back.hidden = false
+              // For the renewal only, and not for long: the page is already locked, so no lock drops it.
+              keptKeys.add(forget)
+              gotTimer ??= setTimeout(() => forget(), 120_000) // from the first ask, not each retry
+              pw.input.focus()
+            } else forget()
+          } finally {
+            busy(keyBtn, false)
+            busy(back, false)
+          }
+        },
+      },
+      icon('key-round'),
+      el('span', {}, use),
+    )
   const form = el(
     'form',
     {
       onsubmit: async (e) => {
         e.preventDefault()
+        // The key's session is being renewed: the password is for that.
+        if (got) return keyBtn.click()
         err.textContent = ''
         busy(go, true)
         try {
@@ -572,6 +636,8 @@ function unlockPage() {
     field('Password', pw.box),
     err,
     go,
+    keyBtn,
+    keyBtn && back,
     el('div', { class: 'actions links' }, el('button', { type: 'button', class: 'link', onclick: () => serverStep('signin', true) }, 'Sign in with your Emergency Kit'), el('button', { type: 'button', class: 'link', onclick: () => serverStep('create', true) }, 'Create a new account')),
   )
   show(step('Unlock Plaintext', null, form))
@@ -2417,6 +2483,8 @@ function accountPage(key) {
     }
     const devices = el('div', { class: 'devices' })
     drawSessions(devices, a)
+    const signinKeys = el('div', { class: 'signin-keys' })
+    drawSigninKeys(signinKeys, a)
     const mine = el('div', {}, el('p', { class: 'note' }, 'Looking it up…'))
     const people = el('div', { class: 'people-box' })
     parts.push(
@@ -2435,6 +2503,9 @@ function accountPage(key) {
         } }, icon('file-text'), 'Emergency Kit'),
         el('button', { type: 'button', onclick: () => changePassword(a) }, icon('key-round'), 'Change password'),
       ),
+      ...(KEYS ? [el('h3', {}, 'Unlock with a passkey or security key'), unlockKeys(a)] : []),
+      el('h3', {}, 'Security keys for signing in'),
+      signinKeys,
       el('h3', {}, 'Devices'),
       devices,
       el('h3', {}, 'Your fingerprint'),
@@ -2460,7 +2531,7 @@ function accountPage(key) {
           onclick: async () => {
             if (!confirm(`Sign out of ${who} in this browser? Changes that haven’t synced yet are lost. You’ll need your Emergency Kit to sign in again.`)) return
             ui.account = null
-            await ask('remove', { key: a.key })
+            forgetPasskeys(await ask('remove', { key: a.key }))
             route()
           },
         },
@@ -2473,10 +2544,15 @@ function accountPage(key) {
 }
 
 /** The account's password, before something that shows its Secret Key: `{secretKey, server, username}`, or null. */
-function withSecretKey(a, title, why) {
+const withSecretKey = (a, title, why) => withPassword(a, title, why, (password) => ask('secretKey', { key: a.key, password }))
+
+/** Ask for the account's password and run `act` with it: what it gives, or null if the sheet was closed.
+ *  A refusal shows in the sheet, which stays for another try. */
+function withPassword(a, title, why, act) {
   return new Promise((resolve) => {
     const pw = passwordField({ autocomplete: 'current-password' })
     const err = el('p', { class: 'error', role: 'alert' })
+    const go = el('button', { class: 'primary', type: 'submit' }, 'Continue')
     let done = false
     const form = el(
       'form',
@@ -2484,21 +2560,27 @@ function withSecretKey(a, title, why) {
         onsubmit: async (e) => {
           e.preventDefault()
           err.textContent = ''
+          busy(go, true)
+          d.hold(true)
           try {
-            const r = await ask('secretKey', { key: a.key, password: pw.input.value })
+            const r = await act(pw.input.value)
             done = true
+            d.hold(false)
             d.close()
             resolve(r)
           } catch (x) {
             err.textContent = explain(x)
             pw.input.select()
+          } finally {
+            d.hold(false)
+            busy(go, false)
           }
         },
       },
       el('p', { class: 'note' }, why),
       field(`Password for ${a.username}`, pw.box),
       err,
-      el('div', { class: 'actions' }, el('button', { class: 'primary', type: 'submit' }, 'Continue'), el('button', { type: 'button', onclick: () => d.close() }, 'Cancel')),
+      el('div', { class: 'actions' }, go, el('button', { type: 'button', class: 'cancel', onclick: () => d.close() }, 'Cancel')),
     )
     const d = sheet(title, form)
     d.addEventListener('close', () => done || resolve(null))
@@ -2519,6 +2601,285 @@ function kitDialog(r) {
       // Never cleared later, as at signup: it's meant to be pasted somewhere safe.
       el('button', { type: 'button', onclick: () => copyToKeep(kitText(r)).then(() => say('Copied. Paste it somewhere safe outside Plaintext.'), () => say('Couldn’t copy. Select the text and copy it yourself.')) }, icon('copy'), 'Copy as text'),
       el('button', { type: 'button', onclick: () => largeType(r.secretKey) }, icon('keyboard'), 'Large type'),
+      el('button', { class: 'primary', type: 'button', onclick: () => d.close() }, 'Done'),
+    ),
+  )
+}
+
+// ---------- Passkeys and security keys (DESIGN "The web app", "Security keys") ----------
+
+/** The add forms' drops of key answers they keep (a passkey made but not stored yet): nothing uses
+ *  those once the form goes, at a lock, or when the page goes. */
+const keptKeys = new Set()
+const dropKeyAnswers = () => keptKeys.forEach((drop) => drop())
+addEventListener('pagehide', dropKeyAnswers)
+const forgetPasskeys = (gone) => gone?.passkeys?.forEach((cred) => forgetPasskey(gone.rpId, cred))
+/** Settings again, with the accounts' keys as they are now, the focus on `where` if it was lost. */
+async function redrawAccount(where = '.unlock-keys button') {
+  ui.accounts = (await ask('state')).accounts
+  renderDetail()
+  if (document.activeElement === document.body) detail?.querySelector(where)?.focus()
+}
+
+/** The passkeys and security keys that unlock `a` in this browser, with Remove, and a form to add either. */
+function unlockKeys(a) {
+  const msg = el('p', { class: 'note', role: 'status', 'aria-live': 'polite' })
+  const name = input({ maxlength: 64, required: true })
+  const pw = passwordField({ autocomplete: 'current-password' })
+  const go = el('button', { class: 'primary', type: 'submit' })
+  const intro = el('p', { class: 'note' })
+  // What the form adds, and the key's answer, kept so a wrong password (or name) doesn't ask again.
+  let kind = 'key'
+  let got = null
+  /** Forget a kept passkey answer. Not while adding: it's about to be stored. */
+  const drop = () => {
+    if (go.disabled) return
+    keptKeys.delete(drop)
+    if (got && kind === 'passkey') forgetPasskey(KEY_RP, got.cred)
+    got = null
+  }
+  const form = el(
+    'form',
+    {
+      class: 'key-add',
+      hidden: true,
+      onsubmit: async (e) => {
+        e.preventDefault()
+        busy(go, true)
+        msg.className = 'note'
+        try {
+          if (!got) {
+            msg.textContent = kind === 'passkey' ? `Use ${PLATFORM.how ?? PLATFORM.name} when your browser asks. It asks twice.` : 'Type your security key’s PIN and touch it when your browser asks. It asks twice.'
+            got = await makeKey(await ask('keyAdding', { key: a.key, name: name.value, kind }), kind)
+            keptKeys.add(drop)
+          }
+          msg.textContent = 'Adding…'
+          await ask('addKey', { key: a.key, name: name.value, kind, password: pw.input.value, ...got })
+          // In use now: a redraw, or a lock, must not forget it.
+          got = null
+          keptKeys.delete(drop)
+          say(`${name.value.trim()} unlocks ${a.username} in this browser now.`)
+          redrawAccount()
+        } catch (x) {
+          msg.className = 'error'
+          msg.textContent = keyError(x, [kind])
+        } finally {
+          busy(go, false)
+          // Locked meanwhile: nothing will use what it kept.
+          if (!form.isConnected) drop()
+        }
+      },
+    },
+    intro,
+    field('Name for this key', name),
+    field(`Password for ${a.username}`, pw.box),
+    el('div', { class: 'actions' }, go, el('button', { type: 'button', onclick: () => (drop(), (form.hidden = true)) }, 'Cancel')),
+  )
+  /** Open the form for `k`, or close it if it's open for `k` already. */
+  const open = (k) => {
+    // Not while adding: the kept answer is about to be stored, and must be neither dropped nor forgotten.
+    if (go.disabled) return
+    if (!form.hidden && kind === k) return (form.hidden = true)
+    if (kind !== k) {
+      drop()
+      kind = k
+      msg.textContent = ''
+      name.value = k === 'passkey' ? cap(PLATFORM.name.replace(/^a /, '')) : ''
+    }
+    name.placeholder = k === 'passkey' ? '' : 'YubiKey'
+    go.textContent = k === 'passkey' ? `Add ${PLATFORM.name}` : 'Add key'
+    intro.textContent =
+      k === 'passkey'
+        ? `Your browser can save a passkey that unlocks ${a.username} here instead of your Plaintext password${PLATFORM.how ? `, with ${PLATFORM.how}` : ''}. It may sync to your other devices through your ${PLATFORM.sync}. Your Plaintext password still works, and it’s needed to sign in anywhere else.`
+        : `Your security key can unlock ${a.username} here instead of the password, with its PIN and a touch. Your password still works, and it’s needed to sign in anywhere else.`
+    form.hidden = false
+    name.focus()
+  }
+  // Offered only where the browser has an authenticator of the computer's own.
+  const addPasskey = el('button', { type: 'button', hidden: true, onclick: () => open('passkey') }, icon('key-round'), `Add ${PLATFORM.name}`)
+  platformAuthenticator().then((ok) => (addPasskey.hidden = !ok))
+  const remove = async (k, btn) => {
+    const locks = k.now ? `, and since ${a.username} is unlocked with it, removing it locks ${a.username} now` : ''
+    if (!confirm(`Remove ${k.name}? It won’t unlock ${a.username} in this browser any more${locks}.`)) return
+    busy(btn, true)
+    try {
+      const gone = await ask('removeKey', { key: a.key, name: k.name })
+      if (gone?.kind === 'passkey') forgetPasskey(gone.rpId, gone.cred)
+      say(`Removed ${k.name}.`)
+      // Unlocked with it, the account locked (and Plaintext with it, if it was the only one open).
+      if (detail?.isConnected) redrawAccount()
+    } catch (x) {
+      msg.className = 'error'
+      msg.textContent = explain(x)
+      busy(btn, false)
+    }
+  }
+  return el(
+    'div',
+    { class: 'unlock-keys' },
+    !a.keys.length && el('p', { class: 'note' }, `A passkey or a security key can unlock ${a.username} in this browser instead of the password. It works only here, on ${KEY_RP}.`),
+    a.keys.length > 0 &&
+      el(
+        'ul',
+        { class: 'accounts' },
+        a.keys.map((k) =>
+          el(
+            'li',
+            {},
+            el('span', { class: 'device' }, icon('key-round'), el('span', {}, el('strong', {}, k.name), el('span', { class: 'note' }, `${cap(noun([k.kind]))} · added ${new Date(k.added).toLocaleDateString()}${k.now ? ' · unlocked with it now' : ''}`))),
+            el('button', { type: 'button', class: 'danger', 'aria-label': `Remove ${noun([k.kind])} ${k.name}`, onclick: (e) => remove(k, e.currentTarget) }, 'Remove'),
+          ),
+        ),
+      ),
+    el('div', { class: 'actions' }, addPasskey, el('button', { type: 'button', onclick: () => open('key') }, icon('key-round'), 'Add a security key')),
+    form,
+    msg,
+  )
+}
+
+/** The account's security keys for signing in (DESIGN "Signing in with a security key"), its recovery
+ *  codes and whether it refuses the approval page. Every change is signed with the password. */
+async function drawSigninKeys(box, a) {
+  box.replaceChildren(el('p', { class: 'note' }, 'Looking up your security keys…'))
+  let k
+  try {
+    k = await ask('signinKeys', { key: a.key })
+  } catch (x) {
+    return box.isConnected && box.replaceChildren(el('p', { class: 'note' }, explain(x)), el('button', { type: 'button', onclick: () => drawSigninKeys(box, a) }, 'Try again'))
+  }
+  if (!box.isConnected) return
+  const redraw = async () => {
+    if (!box.isConnected) return
+    await drawSigninKeys(box, a)
+    if (document.activeElement === document.body) box.querySelector('button, input')?.focus()
+  }
+  /** Sign `action` with the password, then show new codes or say `done`. */
+  const change = async (title, why, action, done) => {
+    const r = await withPassword(a, title, why, (password) => ask('changeSigninKeys', { key: a.key, password, action }))
+    // Locked meanwhile: nothing shows over the unlock page (new codes can be made again).
+    if (!detail) return
+    if (r?.codes.length) recoveryCodes(r.codes)
+    else if (r) say(done)
+    redraw()
+  }
+  // A web page can ask a key only for its own host: only a copy on the server's own address adds one.
+  const here = KEYS && new URL(a.server).origin === location.origin
+  const add = here && el('button', { type: 'button', 'aria-label': 'Add a security key for signing in', onclick: () => addSigninKey(a, k.keys, redraw) }, icon('key-round'), 'Add a security key')
+  const last = k.keys.length === 1 ? ' It’s the last one, so signing in won’t need a key any more, and the recovery codes stop working.' : ''
+  const direct = el('input', {
+    type: 'checkbox',
+    checked: k.direct_only,
+    onchange: () => {
+      const on = direct.checked
+      direct.checked = !on // until the server has it
+      change(on ? 'Refuse the approval page' : 'Allow the approval page', `Type your password to ${on ? 'refuse' : 'allow'} sign-ins approved on ${hostOf(a.server)}’s page.`, { do: 'direct_only', on }, on ? 'Sign-ins approved on the server’s page are refused now.' : 'Sign-ins can be approved on the server’s page again.')
+    },
+  })
+  const parts = [
+    el('p', { class: 'note' }, k.keys.length ? 'Signing in on a new device needs one of these keys, besides the password and Secret Key.' : 'Signing in on a new device needs only the password and Secret Key. With a security key added, it needs the key too.'),
+    k.keys.length > 0 &&
+      el(
+        'ul',
+        { class: 'accounts' },
+        k.keys.map((s) =>
+          el(
+            'li',
+            {},
+            el('span', { class: 'device' }, icon('key-round'), el('span', {}, el('strong', {}, s.name), el('span', { class: 'note' }, `For ${s.rp_id} · added ${new Date(s.added * 1000).toLocaleDateString()}`))),
+            el('button', { type: 'button', class: 'danger', 'aria-label': `Remove sign-in key ${s.name}`, onclick: () => change(`Remove ${s.name}`, `Type your password to remove ${s.name}.${last}`, { do: 'remove', id: s.id }, `Removed ${s.name}.`) }, 'Remove'),
+          ),
+        ),
+      ),
+    add || el('p', { class: 'note' }, 'Add one with the Plaintext CLI: plaintext signin-key add NAME.'),
+    k.keys.length > 0 && [
+      el('p', { class: 'note' }, `${k.codes_left} recovery code${k.codes_left === 1 ? '' : 's'} left. Each one signs in once in place of a key.`),
+      el('div', { class: 'actions' }, el('button', { type: 'button', onclick: () => change('New recovery codes', 'Type your password to make new recovery codes. The ones you have now stop working.', { do: 'codes' }, '') }, 'New recovery codes')),
+      el('label', { class: 'check' }, direct, 'Refuse sign-ins approved on the server’s page'),
+      el('p', { class: 'note' }, 'Then only a key asked by the device signing in, or a recovery code, finishes a sign-in, so nobody can trick you into approving theirs. The apps, and this web app away from your server’s own address, can then sign in only with a recovery code.'),
+    ],
+  ]
+  box.replaceChildren(...parts.flat().filter(Boolean))
+}
+
+/** Add the plugged-in security key for signing in: its name and the password, then two touches. */
+function addSigninKey(a, existing, done) {
+  const name = input({ maxlength: 64, placeholder: 'YubiKey' })
+  const pw = passwordField({ autocomplete: 'current-password' })
+  const err = el('p', { class: 'error', role: 'alert' })
+  const msg = el('p', { class: 'note', role: 'status', 'aria-live': 'polite' })
+  const go = el('button', { class: 'primary', type: 'submit' }, 'Add key')
+  const form = el(
+    'form',
+    {
+      onsubmit: async (e) => {
+        e.preventDefault()
+        err.textContent = ''
+        if (!name.value.trim()) return (err.textContent = 'Give the key a name.')
+        busy(go, true)
+        d.hold(true)
+        try {
+          const req = await ask('signinKeyChallenge', { key: a.key, password: pw.input.value })
+          msg.textContent = 'Touch your security key when your browser asks. It asks twice.'
+          const c = await navigator.credentials.create({
+            publicKey: {
+              rp: { id: req.rpId, name: 'Plaintext' },
+              user: { id: crypto.getRandomValues(new Uint8Array(16)), name: req.user, displayName: req.user },
+              challenge: crypto.getRandomValues(new Uint8Array(32)),
+              // What the server checks: ES256 and EdDSA.
+              pubKeyCredParams: [
+                { type: 'public-key', alg: -7 },
+                { type: 'public-key', alg: -8 },
+              ],
+              authenticatorSelection: { authenticatorAttachment: 'cross-platform', residentKey: 'discouraged', userVerification: 'discouraged' },
+              excludeCredentials: existing.filter((x) => x.rp_id === req.rpId).map((x) => ({ type: 'public-key', id: bytes(x.id) })),
+              hints: ['security-key'],
+              timeout: 120_000,
+            },
+          })
+          // It proves it works before it's stored, so a key that would lock you out never is. Asked
+          // only now, since the change must reach the server within 2 minutes of the challenge.
+          const ch = await ask('signinKeyChallenge', { key: a.key })
+          const proof = await touchKey({ rpId: ch.rpId, challenge: ch.challenge, allow: [b64(c.rawId)] })
+          msg.textContent = 'Adding…'
+          const r = await ask('changeSigninKeys', { key: a.key, password: pw.input.value, ts: ch.ts, action: { do: 'add', name: name.value.trim(), rp_id: ch.rpId, registration: b64(c.response.getAuthenticatorData()), proof } })
+          // Locked meanwhile: nothing shows over the unlock page (new codes can be made again).
+          if (!detail) return
+          d.hold(false)
+          d.close()
+          if (r.codes.length) recoveryCodes(r.codes)
+          else say(`Added ${name.value.trim()}.`)
+          done()
+        } catch (x) {
+          msg.textContent = ''
+          err.textContent = x?.name === 'NotAllowedError' ? 'Your security key didn’t answer, or the request was cancelled. Try again.' : x?.name === 'InvalidStateError' ? 'This security key is already added.' : explain(x)
+        } finally {
+          d.hold(false)
+          busy(go, false)
+        }
+      },
+    },
+    el('p', { class: 'note' }, `Signing in to ${a.username} on a new device will need this key or another one you add, besides the password and Secret Key.`),
+    field('Name for this key', name),
+    field(`Password for ${a.username}`, pw.box),
+    msg,
+    err,
+    el('div', { class: 'actions' }, go, el('button', { type: 'button', class: 'cancel', onclick: () => d.close() }, 'Cancel')),
+  )
+  const d = sheet('Add a security key for signing in', form)
+  name.focus()
+}
+
+/** New recovery codes, shown this once. */
+function recoveryCodes(codes) {
+  const d = sheet(
+    'Recovery codes',
+    el('p', { class: 'note' }, 'Each code signs in once in place of your security key. Keep them somewhere safe outside Plaintext: they’re shown only now.'),
+    el('ul', { class: 'codes mono' }, codes.map((c) => el('li', {}, c))),
+    el(
+      'div',
+      { class: 'actions' },
+      // Never cleared later, as the Emergency Kit: they're meant to be pasted somewhere safe.
+      el('button', { type: 'button', onclick: () => copyToKeep(codes.join('\n')).then(() => say('Copied. Paste them somewhere safe outside Plaintext.'), () => say('Couldn’t copy. Select the codes and copy them yourself.')) }, icon('copy'), 'Copy'),
       el('button', { class: 'primary', type: 'button', onclick: () => d.close() }, 'Done'),
     ),
   )
@@ -2619,7 +2980,8 @@ async function drawSessions(box, a) {
       { class: 'accounts' },
       list.map((s) => {
         const b = !s.current && el('button', { type: 'button', class: 'danger', 'aria-label': `Sign out ${s.device}`, onclick: () => out(s, b) }, 'Sign out')
-        return el('li', {}, el('span', { class: 'device' }, icon(s.current ? 'monitor' : 'smartphone'), el('span', {}, el('strong', {}, s.device), el('span', { class: 'note' }, s.current ? 'This browser' : `Since ${date(s.created * 1000)}`))), b)
+        const note = s.current ? 'This browser' : s.key ? `${s.key} unlocks this browser with it` : `Since ${date(s.created * 1000)}`
+        return el('li', {}, el('span', { class: 'device' }, icon(s.current ? 'monitor' : 'smartphone'), el('span', {}, el('strong', {}, s.device), el('span', { class: 'note' }, note))), b)
       }),
     ),
   )
@@ -2684,7 +3046,7 @@ function deleteAccount(a) {
         busy(go, true)
         d.hold(true)
         try {
-          await ask('deleteAccount', { key: a.key, password: pw.input.value, username: name.value })
+          forgetPasskeys(await ask('deleteAccount', { key: a.key, password: pw.input.value, username: name.value }))
           d.hold(false)
           d.close()
           ui.account = null

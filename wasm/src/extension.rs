@@ -763,6 +763,29 @@ fn from_server(e: Error) -> Error {
     }
 }
 
+/// The account's security keys for sign-in (DESIGN "Signing in with a security
+/// key"): `{keys: [{id, name, rp_id, added}], codes_left, direct_only}`.
+pub async fn signin_keys<T: AsyncTransport>(s: &Session<T>) -> Result<Value, Error> {
+    Ok(json!(s.signin_keys_async().await?))
+}
+
+/// What a new sign-in key is asked, before `change_signin_keys` adds it with the
+/// same `ts`: the RP ID this server's address gives (never the server's word),
+/// and the challenge its proof answers.
+pub fn signin_key_challenge<T: AsyncTransport>(s: &Session<T>, ts: u64) -> Value {
+    json!({ "rpId": crypto::rp_id(&s.t.login_host()), "ts": ts, "challenge": STANDARD.encode(crypto::signin_key_add_challenge(&s.account.id, ts)) })
+}
+
+/// Add or remove a sign-in key, make new recovery codes or set direct-only
+/// (`action`: a `SigninKeyAction` as JSON), signed by the login key that
+/// `password` and the Secret Key it opens from `sealed` give: `{codes, trust}`,
+/// the codes to show once and, after adding a key, this browser's new token.
+pub async fn change_signin_keys<T: AsyncTransport>(s: &Session<T>, password: &str, sealed: &[u8], ts: u64, action: &str) -> Result<Value, Error> {
+    let action: core::api::SigninKeyAction = serde_json::from_str(action).map_err(|_| Error::Refused("that change to the security keys is malformed".into()))?;
+    let sk = crypto::open_secret_key(password, sealed)?;
+    Ok(json!(s.change_signin_keys_async(&crypto::derive(password, &sk), ts, &action).await.map_err(from_server)?))
+}
+
 /// What to say before deleting the account: whether the server limits storage
 /// (then a shared vault it pays for may go with it) and whether it has a plan.
 pub async fn delete_check<T: AsyncTransport>(s: &Session<T>) -> Value {
@@ -1551,6 +1574,31 @@ impl Account {
         let r = change_password(&s, &old, &new, &sealed).await;
         *self.0.borrow_mut() = Some(s);
         r.map_err(password_err)
+    }
+
+    /// See `signin_keys`, as JSON.
+    #[wasm_bindgen(js_name = signinKeys)]
+    pub async fn signin_keys(&self) -> Result<String, JsValue> {
+        let s = self.take()?;
+        let r = signin_keys(&s).await;
+        *self.0.borrow_mut() = Some(s);
+        r.map(|v| v.to_string()).map_err(js_err)
+    }
+
+    /// See `signin_key_challenge`, as JSON `{rpId, ts, challenge}`.
+    #[wasm_bindgen(js_name = signinKeyChallenge)]
+    pub fn signin_key_challenge(&self) -> Result<String, JsValue> {
+        self.with(|s| signin_key_challenge(s, now_ms()).to_string())
+    }
+
+    /// See `change_signin_keys` (`sealed`: base64), as JSON `{codes, trust}`.
+    #[wasm_bindgen(js_name = changeSigninKeys)]
+    pub async fn change_signin_keys(&self, password: String, sealed: String, ts: f64, action: String) -> Result<String, JsValue> {
+        let sealed = b64(&sealed)?;
+        let s = self.take()?;
+        let r = change_signin_keys(&s, &password, &sealed, ts as u64, &action).await;
+        *self.0.borrow_mut() = Some(s);
+        r.map(|v| v.to_string()).map_err(password_err)
     }
 
     /// See `delete_check`, as JSON `{limited, plan}`.

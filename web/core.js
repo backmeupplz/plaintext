@@ -4,16 +4,19 @@
 // answers the page through `ask` (lib/ui.js), like the extension's background.
 //
 // Storage (IndexedDB, this origin only):
-//   accounts  [{key, server, username, sealed, trust, next}]  (the Secret Key sealed under the password;
+//   accounts  [{key, server, username, sealed, trust, next, seckeys}]  (the Secret Key sealed under the password;
 //             trust: the token that spares this browser the account's security key, if it needs one,
 //             which the server only takes with the account's password; next: sealed under a new
-//             password while changing it, until an unlock shows which one the server has)
+//             password while changing it, until an unlock shows which one the server has;
+//             seckeys: {salt, account_id, keys: [{name, cred, kind, transports, session, sealed, trust, added}]},
+//             the passkeys and security keys that unlock it here, each sealing a session of its own
+//             under its PRF output, as the extension keeps them (DESIGN "Security keys"))
 //   local:<key>  this device's vault and keyring copies, sealed with the Account Key
 //   settings  {lockMinutes, breachCheck}  (breachCheck: the person turned the breach check on)
 // Memory only: each unlocked account's session (token and Account Key, the key only inside the core), so reloading locks.
-import init, { Account, deviceCode, generate, insecureUrl, isVerifyCode, itemKinds, itemTemplate, maxAttachment, newItemId, openSecretKey, parseDeviceCode, qrCode, readQr, resealSecretKey, strength, totp, Watchtower } from './pkg/plaintext_wasm.js'
+import init, { Account, deviceCode, generate, insecureUrl, isVerifyCode, itemKinds, itemTemplate, maxAttachment, newItemId, openForKey, openSecretKey, parseDeviceCode, qrCode, readQr, resealSecretKey, sealForKey, strength, totp, Watchtower } from './pkg/plaintext_wasm.js'
 import { send } from './lib/net.js'
-import { useBackend } from './lib/ui.js'
+import { b64, useBackend } from './lib/ui.js'
 
 export { deviceCode, generate, insecureUrl, isVerifyCode, itemKinds, itemTemplate, maxAttachment, newItemId, parseDeviceCode, qrCode, readQr, strength, totp }
 
@@ -22,6 +25,11 @@ export const DEFAULT_SERVER = location.hostname === 'getplaintext.org' ? 'https:
 export const CLEAR_S = 90
 const BROWSER = /Firefox\//.test(navigator.userAgent) ? 'Firefox' : /Edg\//.test(navigator.userAgent) ? 'Edge' : /Chrome\//.test(navigator.userAgent) ? 'Chrome' : /Safari\//.test(navigator.userAgent) ? 'Safari' : 'a browser'
 const DEVICE = `Web app in ${BROWSER}`
+/** The RP ID of the passkeys and security keys that unlock accounts here: this page's own host, so
+ *  they're this origin's alone (the extension's are `plaintext.invalid`). Never an IP address,
+ *  which WebAuthn refuses, so there `KEYS` is false and nothing offers them. */
+export const KEY_RP = location.hostname
+export const KEYS = !!globalThis.PublicKeyCredential && !/^[\d.]+$|^\[/.test(KEY_RP)
 /** The server forgets a sign-in waiting for its security key after 5 minutes. */
 const SIGNIN_FOR_MS = 5 * 60_000
 
@@ -82,6 +90,7 @@ export async function settings() {
 
 const open = new Map() // key -> Account (wasm)
 const tokens = new Map() // key -> session token, so locking never has to ask an account that's busy
+const sessionIds = new Map() // key -> the session id of the key it was unlocked with, if it was
 const pending = new Map() // key -> {p: PendingSignIn, server, sealed, at}
 let chain = Promise.resolve()
 /** Aborted at every lock (and when another tab takes over), so an attachment still going up or down
@@ -170,6 +179,12 @@ function notice(key, acct) {
 
 /** A freshly signed-in account: merge this device's copies, then sync. */
 async function settle(key, acct, at, server) {
+  // Another unlock opened it meanwhile (the password while a key's session renewed, say): that one stays.
+  if (open.has(key)) {
+    endSession(server, acct.token())
+    acct.free()
+    return []
+  }
   const problems = []
   const copies = await get(`local:${key}`)
   unmerged.delete(key)
@@ -198,8 +213,11 @@ async function addAccount(acct, server, sealed, at, trust) {
   // An account kept under an older key keeps it, and its copies here.
   const key = all.find((x) => keyOf(x.username, x.server) === keyOf(username, server))?.key ?? keyOf(username, server)
   stillOurs(at, server, acct) // again: no wait from here to the write
-  trust ||= all.find((x) => x.key === key)?.trust
-  await saveAccounts([...all.filter((x) => x.key !== key), { key, server, username, sealed, ...(trust && { trust }) }])
+  const old = all.find((x) => x.key === key)
+  trust ||= old?.trust
+  // Added again (with the Emergency Kit, say): its keys stay, if it's the same account.
+  const seckeys = old?.seckeys?.account_id && old.seckeys.account_id === JSON.parse(acct.sessionState()).account_id ? old.seckeys : null
+  await saveAccounts([...all.filter((x) => x.key !== key), { key, server, username, sealed, ...(trust && { trust }), ...(seckeys && { seckeys }) }])
   signOut(key)
   const problems = await settle(key, acct, at, server)
   lastActive = Date.now()
@@ -216,7 +234,20 @@ function signOut(key) {
   forget(key)
 }
 
-function endSession(server, token) {
+/** Tokens of the open sessions a key's copy holds (opened or renewed with it here): locking leaves
+ *  those alone, or the key would stop working. A set the logout as the page goes can check at once;
+ *  each goes with its account's session here (`forget`). */
+const keyTokens = new Map() // token -> how many holders (an unlock that outlived a lock, and the one after it)
+const holdToken = (t) => keyTokens.set(t, (keyTokens.get(t) ?? 0) + 1)
+function dropToken(t) {
+  const n = keyTokens.get(t) ?? 0
+  if (n > 1) keyTokens.set(t, n - 1)
+  else keyTokens.delete(t)
+}
+
+/** `force`: even a key's own session (removing the account, or a session nothing will keep). */
+function endSession(server, token, force = false) {
+  if (!force && keyTokens.has(token)) return
   const headers = { 'content-type': 'application/json', authorization: `Bearer ${token}` }
   const logout = (keepalive) => fetch(`${server}/v1/logout`, { method: 'POST', headers, keepalive, redirect: 'error', credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer' })
   // A browser that can't keep a cross-origin request alive refuses it at once.
@@ -229,7 +260,9 @@ function forget(key) {
   dropWatch()
   const acct = open.get(key)
   open.delete(key)
+  if (sessionIds.has(key)) dropToken(tokens.get(key))
   tokens.delete(key)
+  sessionIds.delete(key)
   // `unmerged` stays: a change still running saves after this, and settle() clears it at the next unlock.
   if (acct) chain.then(() => acct.free()).catch(() => {})
 }
@@ -299,8 +332,10 @@ function dropExpired() {
 function keyStepFor(key, server, p, sealed) {
   pending.get(key)?.p.free()
   pending.set(key, { p, server, sealed, at: Date.now() })
-  // A web page can't ask a key for the server's own RP ID: the approval page or a recovery code it is.
-  return { key, server, page: p.page(), request: { ...JSON.parse(p.request()), allow: [] }, ok: false, error: 'key_needed' }
+  // A web page can ask a key only for its own host: a copy on the server's own address asks it here,
+  // others go to the approval page or take a recovery code.
+  const request = JSON.parse(p.request())
+  return { key, server, page: p.page(), request: { ...request, allow: KEYS && request.rpId === KEY_RP && new URL(server).origin === location.origin ? request.allow : [] }, ok: false, error: 'key_needed' }
 }
 
 // ---------- Locking ----------
@@ -401,7 +436,16 @@ const handlers = {
   async state() {
     await ready
     accountsCache = await accounts()
-    return { accounts: accountsCache.map((a) => ({ key: a.key, server: a.server, username: a.username, unlocked: open.has(a.key) })), settings: await settings() }
+    return {
+      accounts: accountsCache.map((a) => ({
+        key: a.key,
+        server: a.server,
+        username: a.username,
+        unlocked: open.has(a.key),
+        keys: (a.seckeys?.keys ?? []).map((k) => ({ name: k.name, added: k.added, kind: kind(k), now: k.session === sessionIds.get(a.key) })),
+      })),
+      settings: await settings(),
+    }
   },
 
   /** `GET /v1/info`, which also checks the server can be reached. */
@@ -466,8 +510,9 @@ const handlers = {
     return { ok: true, ...(await serial(() => addAccount(added.account(), server, added.sealedSecretKey(), at))) }
   },
 
-  /** Finish a sign-in that needed the account's security key: after its approval page, or with a recovery code. */
-  async finishKey({ key, recovery }) {
+  /** Finish a sign-in that needed the account's security key: with its answer (`assertion`, on a copy
+   *  the server serves itself), after its approval page, or with a recovery code. */
+  async finishKey({ key, recovery, assertion }) {
     const w = pending.get(key)
     if (!w || Date.now() - w.at > SIGNIN_FOR_MS) throw fail('expired', 'This sign-in took too long. Start over.')
     // Out of `pending` first: locking or expiring mustn't free it while `finish` still uses it.
@@ -475,7 +520,7 @@ const handlers = {
     const at = locks
     let account, trust
     try {
-      account = await serial(() => w.p.finish(recovery || null, null))
+      account = await serial(() => w.p.finish(recovery || null, assertion ? JSON.stringify(assertion) : null))
       trust = w.p.trust()
     } catch (e) {
       // Not approved yet, say: it waits again, for what's left of its time, unless Plaintext locked meanwhile.
@@ -692,10 +737,25 @@ const handlers = {
 
   /** The account's devices: `[{id, device, created, current}]`. */
   sessions({ key }) {
-    return serial(() => change(key, (a) => a.sessions())).then(JSON.parse)
+    const keys = accountsCache.find((x) => x.key === key)?.seckeys?.keys ?? []
+    return serial(() => change(key, (a) => a.sessions())).then((list) => JSON.parse(list).map((s) => ({ ...s, key: keys.find((k) => k.session === s.id)?.name })))
   },
-  endSession({ key, id }) {
-    return serial(() => change(key, (a) => a.endSession(id)))
+  async endSession({ key, id }) {
+    const a = accountsCache.find((x) => x.key === key)
+    if (!a?.seckeys?.keys.some((k) => k.session === id)) return serial(() => change(key, (acc) => acc.endSession(id)))
+    // One of this browser's keys: its session goes, and this browser's trust stays, as removing the key keeps it.
+    const token = tokens.get(key)
+    if (!token) throw fail('signed_out', 'That account is locked. Unlock Plaintext again.')
+    const [status] = await send('DELETE', `${a.server}/v1/sessions/${id}?keep_trust=1`, token).catch(() => {
+      throw fail('network', "Couldn't reach the server. Try again.")
+    })
+    if (status === 401) {
+      if (tokens.get(key) === token) ended(key)
+      throw fail('signed_out', 'Your session ended. Unlock Plaintext again.')
+    }
+    if (status >= 300) throw fail('server', `The server didn’t sign it out (error ${status}). Try again.`)
+    // The one it's unlocked with: that session just ended.
+    if (sessionIds.get(key) === id) ended(key)
   },
 
   // ---------- Agents and the audit log (UI.md "Agents") ----------
@@ -776,11 +836,13 @@ const handlers = {
       }
     })
     // The server ended its sessions with it: nothing to log out.
+    const gone = passkeysOf(accountsCache.find((a) => a.key === key))
     forget(key)
     accountsCache = accountsCache.filter((a) => a.key !== key)
     // Gone on the server, so gone here even if another tab took over meanwhile.
     await set('accounts', (await accounts()).filter((a) => a.key !== key))
     await del(`local:${key}`)
+    return gone
   },
 
   /** Bring back an earlier version (`index` into the item's `history`), only if the item is still as the
@@ -910,13 +972,227 @@ const handlers = {
     return serial(() => acct(key).exportItems(vault ?? null))
   },
 
-  /** Sign out of an account on this browser: its session ends and its copies here go. */
+  // ---------- Unlocking with a passkey or security key (DESIGN "The web app") ----------
+  // The page asks the key (lib/ui.js makeKey, keySecret): a credential for KEY_RP with the PIN (or
+  // Touch ID…) required, and its PRF output for a salt random per browser and account. That output
+  // seals a session of the key's own, which locking leaves alone. The page keeps the output until
+  // it's done, so a wrong or needed password doesn't ask the key again.
+
+  /** What the page needs to make a credential for `key`'s account, checked before the key is asked. */
+  async keyAdding({ key, name, kind: k }) {
+    const all = await accounts()
+    const a = all.find((x) => x.key === key)
+    if (!a) throw fail('refused', GONE)
+    keyName(a, name, kind({ kind: k }))
+    if (!a.seckeys) {
+      a.seckeys = { salt: b64(crypto.getRandomValues(new Uint8Array(32))), account_id: '', keys: [] }
+      await saveAccounts(all)
+    }
+    return { rpId: KEY_RP, salt: a.seckeys.salt, exclude: a.seckeys.keys.map((x) => x.cred), user: `${a.username}@${hostOf(a.server)}` }
+  },
+
+  /** Sign in for the key's own session and keep it here, sealed under the key's output. */
+  async addKey({ key, name, kind: k, transports, password, cred, output }) {
+    await ready
+    let a = (await accounts()).find((x) => x.key === key)
+    if (!a?.seckeys) throw fail('refused', GONE)
+    k = kind({ kind: k })
+    name = keyName(a, name, k)
+    const s = await keySession(a, name, k, password, cred, output)
+    s.acct.free()
+    try {
+      // Read again: the account may have changed (or gone) while the server answered.
+      const all = await accounts()
+      a = all.find((x) => x.key === key)
+      if (!a?.seckeys) throw fail('refused', GONE)
+      a.seckeys.account_id = s.account_id
+      const t = Array.isArray(transports) ? transports.filter((x) => typeof x === 'string').slice(0, 8) : []
+      a.seckeys.keys.push({ name, cred, ...(k === 'passkey' && { kind: k }), ...(t.length && { transports: t }), session: s.session, sealed: s.sealed, ...(s.trust && { trust: s.trust }), added: Date.now() })
+      await saveAccounts(all)
+    } catch (e) {
+      // Kept nowhere: a session nothing here can name again.
+      endSession(a?.server ?? s.server, s.token, true)
+      throw e
+    }
+    return { name }
+  },
+
+  /** What the page asks the key to unlock: every locked account's credentials, each with its account's salt. */
+  async keyUnlocking() {
+    const allow = []
+    for (const a of await accounts()) {
+      if (!a.seckeys?.account_id || open.has(a.key)) continue
+      for (const k of a.seckeys.keys) allow.push({ cred: k.cred, salt: a.seckeys.salt, kind: kind(k), ...(k.transports && { transports: k.transports }) })
+    }
+    return { rpId: KEY_RP, allow }
+  },
+
+  /** Unlock the account whose credential answered with its output. If the key's session has ended
+   *  (30 days, or a password change ended it), `password` renews it under the same output. `renew`
+   *  marks an answer the page kept for that renewal: it only renews, so a page left open can't
+   *  unlock without the PIN once the session was renewed meanwhile. */
+  async unlockKey({ cred, output, password, renew }) {
+    await ready
+    const at = locks
+    const a = (await accounts()).find((x) => x.seckeys?.keys.some((k) => k.cred === cred))
+    if (!a) throw fail('refused', 'This key isn’t set up to unlock an account here.')
+    if (open.has(a.key)) return { key: a.key, username: a.username, server: a.server, problems: [] }
+    const k = a.seckeys.keys.find((x) => x.cred === cred)
+    let copy, acct, session = k.session
+    try {
+      copy = openForKey(a.seckeys.account_id, output, cred, k.sealed)
+    } catch (e) {
+      if (e.name === 'tampered') throw fail('refused', `${k.name} doesn’t open its copy here. Remove it in Settings and add it again.`)
+      throw e
+    }
+    const mine = [JSON.parse(copy).token]
+    holdToken(mine[0])
+    try {
+      // Its session came with another trust token than this browser holds now (none, before the account's
+      // first sign-in key): the server would refuse it changes to the keys and the password. It ends, and
+      // the password renews it under this browser's token.
+      if ((k.trust ?? null) !== (a.trust ?? null)) {
+        endSession(a.server, mine[0], true)
+        throw fail('signed_out', 'untrusted')
+      }
+      acct = await serial(() => (fresh(), Account.resume(net, a.server, copy)))
+      if (renew) {
+        acct.free()
+        throw fail('stale', 'This key’s session was renewed meanwhile. Use the key again.')
+      }
+    } catch (e) {
+      dropToken(mine.shift())
+      // The server's keyring didn't verify: not the key's fault, nor the password's.
+      if (e.name === 'tampered') throw fail('server', 'The server’s data for this account didn’t verify, so nothing was unlocked. Try again later.')
+      if (e.name !== 'signed_out') throw e
+      if (!password)
+        throw fail(
+          'password_needed',
+          e.message === 'untrusted'
+            ? `This key needs your password once more, since this browser’s sign-in security key settings changed. Type the password for ${a.username} to renew it.`
+            : `This key’s session for ${a.username} on ${hostOf(a.server)} has ended: they last 30 days, and changing the password ends them. Type the password for ${a.username} to renew it.`,
+        )
+      const s = await keySession(a, k.name, kind(k), password, cred, output)
+      acct = s.acct
+      session = s.session
+      // Saved over a fresh read, in case another key was added or removed meanwhile. Kept nowhere,
+      // it's a session nothing here can name again.
+      const now = await accounts()
+      const n = now.find((x) => x.key === a.key)?.seckeys?.keys.find((x) => x.cred === cred)
+      try {
+        if (!n) throw fail('refused', GONE)
+        Object.assign(n, { session: s.session, sealed: s.sealed, trust: s.trust })
+        await saveAccounts(now)
+      } catch (e) {
+        acct.free()
+        endSession(a.server, s.token, true)
+        throw e
+      }
+      mine.push(s.token)
+      holdToken(s.token)
+    }
+    let problems
+    try {
+      problems = await serial(() => settle(a.key, acct, at, a.server))
+    } finally {
+      // Not opened (locked meanwhile, say): the session stays the key's, and its token isn't kept here.
+      if (open.get(a.key) !== acct) mine.forEach(dropToken)
+      // Also when settling failed after opening it, so a lock or removing this key still finds its session.
+      else sessionIds.set(a.key, session)
+    }
+    lastActive = Date.now()
+    return { key: a.key, username: a.username, server: a.server, problems }
+  },
+
+  /** Delete a key's copy here and end its session (keeping the trust that spares this browser the
+   *  sign-in key). Gives what the page needs to tell the password manager a passkey went. */
+  async removeKey({ key, name }) {
+    const a = accountsCache.find((x) => x.key === key)
+    const k = a?.seckeys?.keys.find((x) => x.name === name)
+    if (!k) return null
+    const token = tokens.get(key)
+    if (!token) throw fail('locked', `Unlock ${a.username} first, so the key’s session on the server ends too.`)
+    // Kept here until the server has ended the session: a copy deleted first would leave a session nothing here can name again.
+    const [status] = await send('DELETE', `${a.server}/v1/sessions/${k.session}?keep_trust=1`, token).catch(() => {
+      throw fail('network', "Couldn't reach the server, so the key stays. Try again.")
+    })
+    if (status === 401) {
+      if (tokens.get(key) === token) ended(key)
+      throw fail('signed_out', `Your session ended. Unlock ${a.username} again, then remove the key.`)
+    }
+    if (status >= 300) throw fail('server', `The server didn’t end the key’s session (error ${status}), so the key stays. Try again.`)
+    const all = await accounts()
+    const n = all.find((x) => x.key === key)
+    if (n?.seckeys) n.seckeys.keys = n.seckeys.keys.filter((x) => x.cred !== k.cred)
+    await saveAccounts(all)
+    // Unlocked with this very key: that session just ended.
+    if (sessionIds.get(key) === k.session) ended(key)
+    return { rpId: KEY_RP, cred: k.cred, kind: kind(k) }
+  },
+
+  // ---------- Security keys for signing in (DESIGN "Signing in with a security key") ----------
+
+  /** `{keys: [{id, name, rp_id, added}], codes_left, direct_only}`. */
+  signinKeys({ key }) {
+    return serial(() => change(key, (a) => a.signinKeys())).then(JSON.parse)
+  },
+
+  /** What a new sign-in key answers: `{rpId, ts, challenge, user}`, after checking `password` if given
+   *  (before the key is asked). Asked again right before the proof, since the change must reach the
+   *  server within 2 minutes of `ts`. */
+  signinKeyChallenge({ key, password }) {
+    const a = accountsCache.find((x) => x.key === key)
+    acct(key)
+    if (password !== undefined) openSecretKey(password, sealedFor(a, password))
+    return serial(() => ({ ...JSON.parse(acct(key).signinKeyChallenge()), user: `${a.username}@${hostOf(a.server)}` }))
+  },
+
+  /** Change the sign-in keys (`action`, a `SigninKeyAction`), signed with the password: the new
+   *  recovery codes, if any, to show once. Adding a key keeps the token the server gives this browser. */
+  changeSigninKeys({ key, password, ts, action }) {
+    return serial(async () => {
+      const a = accountsCache.find((x) => x.key === key)
+      const cur = sessionIds.get(key) // before the wait: a lock meanwhile clears it
+      if (action.do === 'add' && a?.trust) action = { ...action, trust: a.trust }
+      let r
+      try {
+        r = JSON.parse(await change(key, (acc) => acc.changeSigninKeys(password, sealedFor(a, password), ts ?? Date.now(), JSON.stringify(action))))
+      } catch (e) {
+        if (action.do === 'add' && e.name === 'password_refused') throw fail('refused', 'The server didn’t take it: using the key took over 2 minutes, this computer’s clock is off, or the password was changed on another device. Try again, or lock Plaintext and unlock it with the newest password.')
+        throw e
+      }
+      if (r.trust) {
+        // The server moved the sessions that came with the old token onto the new one, so the keys'
+        // sessions that did come with it have the new one now. Not after the first key (new codes):
+        // nothing had a live token, and those keys renew under the new one (`unlockKey`).
+        // The session adding it gets the new one too, the key's own if it's unlocked with one.
+        const moved = (k) => ((!r.codes.length && a?.trust && k.trust === a.trust) || k.session === cur ? { ...k, trust: r.trust } : k)
+        await saveAccounts(accountsCache.map((x) => (x.key === key ? { ...x, trust: r.trust, ...(x.seckeys && { seckeys: { ...x.seckeys, keys: x.seckeys.keys.map(moved) } }) } : x)))
+      }
+      return { codes: r.codes }
+    })
+  },
+
+  /** Sign out of an account on this browser: its session ends and its copies here go, with its keys'
+   *  sessions while it's unlocked (locked, their copies just go, and the sessions lapse within 30 days).
+   *  Gives its passkeys, for the page to tell the password manager nothing uses them now. */
   async remove({ key }) {
-    signOut(key)
+    const a = accountsCache.find((x) => x.key === key)
+    const token = tokens.get(key)
+    forget(key)
     // Before any wait: a sync that ends meanwhile mustn't keep its copies again.
-    accountsCache = accountsCache.filter((a) => a.key !== key)
-    await saveAccounts((await accounts()).filter((a) => a.key !== key))
+    accountsCache = accountsCache.filter((x) => x.key !== key)
+    // Revoked by value, which needs no session (DESIGN "Trusted devices"), so this works locked too. Not waited for.
+    if (a?.trust) send('POST', `${a.server}/v1/account/trust/revoke`, token ?? null, JSON.stringify({ trust: a.trust })).catch(() => {})
+    if (a && token) {
+      const own = await sessionId(token)
+      const ends = (a.seckeys?.keys ?? []).filter((k) => k.session !== own).map((k) => send('DELETE', `${a.server}/v1/sessions/${k.session}`, token).catch(() => {}))
+      // Not waited for, as a logout isn't; its own session last, since the others are ended with it.
+      Promise.all(ends).then(() => endSession(a.server, token, true))
+    }
+    await saveAccounts((await accounts()).filter((x) => x.key !== key))
     await del(`local:${key}`)
+    return passkeysOf(a)
   },
 
   async setSettings(s) {
@@ -969,11 +1245,62 @@ function sealedFor(a, password) {
   }
 }
 
+// ---------- Keys that unlock (DESIGN "Security keys") ----------
+
+const GONE = 'This account was signed out of in this browser meanwhile.'
+/** A key's kind: 'key' for a security key, or 'passkey' for one the computer keeps (Touch ID, Windows Hello), which may sync. */
+const kind = (k) => (k.kind === 'passkey' ? 'passkey' : 'key')
+/** The session name a key gets on the server, which refuses one over 200 bytes. */
+const keyDevice = (name, k) => `${DEVICE} (${k === 'passkey' ? 'passkey' : 'security key'}: ${name})`
+/** An account's passkeys, which nothing here uses once it goes: `{rpId, passkeys}`. */
+const passkeysOf = (a) => ({ rpId: KEY_RP, passkeys: (a?.seckeys?.keys ?? []).filter((k) => kind(k) === 'passkey').map((k) => k.cred) })
+
+/** The id the server lists a session under. */
+async function sessionId(token) {
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token)))
+  return Array.from(hash.slice(0, 8), (b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+/** `name`, trimmed, if a new key of `a` can take it. */
+function keyName(a, name, k) {
+  name = String(name ?? '').trim()
+  if (!name) throw fail('refused', 'Give the key a name.')
+  if (new TextEncoder().encode(keyDevice(name, k)).length > 200) throw fail('refused', 'That name is too long. Pick a shorter one.')
+  if (a.seckeys?.keys.some((x) => x.name === name)) throw fail('refused', `There's already a key named ${name} here. Pick another name.`)
+  return name
+}
+
+/** A session of the key's own, named after it in the account's devices, sealed under its output.
+ *  An account that needs its sign-in key on this browser is refused rather than asked. */
+async function keySession(a, name, k, password, cred, output) {
+  if (!password) throw fail('password_needed', 'Type your password.')
+  const r = await unlockWith(a, password, keyDevice(name, k))
+  const p = r.pending()
+  if (p) {
+    p.free()
+    throw fail('refused', `${a.username} needs its security key to sign in on this browser again, and a sign-in approved on the server’s page isn’t remembered. Lock Plaintext, unlock with your password and finish with a recovery code (or with your key, where this page asks it itself), then try this again.`)
+  }
+  const acct = r.account()
+  const state = acct.sessionState()
+  const { token, account_id } = JSON.parse(state)
+  const bail = (e) => {
+    endSession(a.server, token, true)
+    acct.free()
+    throw e
+  }
+  if (a.seckeys.account_id && account_id !== a.seckeys.account_id) bail(fail('refused', 'That password signs in to a different account.'))
+  try {
+    return { acct, token, account_id, server: a.server, session: await sessionId(token), sealed: sealForKey(state, output, cred), trust: a.trust }
+  } catch (e) {
+    bail(e)
+  }
+}
+
 /** Unlock an account with its sealed Secret Key, or, after a password change whose outcome this browser
  *  never heard (a lost answer, a lock, another tab), with the one sealed under the new password. Whichever
  *  the server took (it has checked the password even when a security key comes next) is kept from then on. */
-async function unlockWith(a, password) {
-  const go = (sealed) => serial(() => (fresh(), Account.unlock(net, a.server, password, sealed, DEVICE, a.trust ?? null)))
+async function unlockWith(a, password, device = DEVICE) {
+  const go = (sealed) => serial(() => (fresh(), Account.unlock(net, a.server, password, sealed, device, a.trust ?? null)))
   let r, sealed = a.sealed
   try {
     r = await go(sealed)

@@ -1,6 +1,6 @@
 // Settings: add and remove accounts and the security keys and passkeys that
 // unlock them, unlocking with those, auto-lock, the fill shortcut.
-import { PLATFORM, ask, b64, busy, bytes, el, explain, icon, keyStep, problemText, useKeys } from './lib/ui.js'
+import { PLATFORM, ask, busy, el, explain, forgetPasskey, icon, keyError as sharedKeyError, keySecret, keyStep, makeKey, named, noun, platformAuthenticator, problemText, useKeys } from './lib/ui.js'
 
 const $ = (id) => document.getElementById(id)
 const FIREFOX = chrome.runtime.getURL('').startsWith('moz-extension:')
@@ -119,110 +119,17 @@ async function unpairApp() {
 // A key's kind is 'key', a security key, or 'passkey', one the computer keeps
 // itself (Touch ID, Windows Hello), which may sync through the user's account.
 
-const random = (n) => crypto.getRandomValues(new Uint8Array(n))
-const url64 = (s) => s.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
-const named = (name, message) => Object.assign(new Error(message), { name })
-/** What keys of these kinds are called in messages. */
-const noun = (kinds) => (kinds.includes('passkey') ? (kinds.includes('key') ? 'security key or passkey' : 'passkey') : 'security key')
 const cap = (s) => s[0].toUpperCase() + s.slice(1)
 /** The extension's RP ID (background.js KEY_RP), for passkeys the background no longer names. */
 const KEY_RP = 'plaintext.invalid'
-// globalThis: a browser with WebAuthn turned off has no PublicKeyCredential, and the rest of Settings must still work.
-const platformAuthenticator = globalThis.PublicKeyCredential?.isUserVerifyingPlatformAuthenticatorAvailable?.().catch(() => false) ?? Promise.resolve(false)
-/** Ask the password manager to delete a passkey nothing here uses (best effort: not every browser or manager does). */
-const forgetPasskey = (rpId, cred) => globalThis.PublicKeyCredential?.signalUnknownCredential?.({ rpId, credentialId: url64(cred) }).catch(() => {})
+const passkeyOffered = platformAuthenticator()
 /** The add forms' drops of passkeys they made but haven't stored: nothing uses those once the form goes. */
 const unstored = new Set()
 const dropUnstored = () => unstored.forEach((drop) => drop())
 // A tab closed or left (best effort: the browser may not send it, and Firefox has no signalUnknownCredential).
 addEventListener('pagehide', dropUnstored)
 
-/** The key's PRF output for `salt`, with its PIN (or Touch ID…), from whichever credential in `allow`
- *  ({cred, salt, kind, transports}) it holds. */
-async function keySecret(rpId, allow) {
-  const kinds = [...new Set(allow.map((x) => x.kind))]
-  const a = await navigator.credentials.get({
-    publicKey: {
-      rpId,
-      challenge: random(32),
-      // The transports send the browser to the authenticator that holds each credential.
-      allowCredentials: allow.map((x) => ({ type: 'public-key', id: bytes(x.cred), ...(x.transports && { transports: x.transports }) })),
-      userVerification: 'required',
-      // Only a hint: with both kinds, the browser picks.
-      hints: kinds.length > 1 ? [] : kinds[0] === 'passkey' ? ['client-device'] : ['security-key'],
-      timeout: 120_000,
-      extensions: { prf: { evalByCredential: Object.fromEntries(allow.map((x) => [url64(x.cred), { first: bytes(x.salt) }])) } },
-    },
-  })
-  const kind = allow.find((x) => x.cred === b64(a.rawId))?.kind
-  const out = a.getClientExtensionResults().prf?.results?.first
-  if (!out) throw named('no_prf', kind === 'passkey' ? 'This passkey can’t unlock Plaintext in this browser.' : 'This security key can’t unlock Plaintext. A FIDO2 key with a PIN, such as a YubiKey 5, can.')
-  // authenticatorData's flags byte: 0x04 is "user verified", the PIN (or Touch ID…).
-  if (!(new Uint8Array(a.response.authenticatorData)[32] & 4))
-    throw named('no_uv', kind === 'passkey' ? 'Your passkey didn’t check that it’s you, so it can’t unlock Plaintext.' : 'Your security key didn’t check its PIN, so it can’t unlock Plaintext.')
-  return { cred: b64(a.rawId), output: b64(out) }
-}
-
-/** A credential of `kind`, then its output (two prompts). A security key's isn't stored on
- *  the key; a passkey is (the platform's managers keep only those). */
-async function makeKey(req, kind) {
-  const passkey = kind === 'passkey'
-  const c = await navigator.credentials.create({
-    publicKey: {
-      rp: { id: req.rpId, name: 'Plaintext' },
-      user: { id: random(16), name: req.user, displayName: req.user },
-      challenge: random(32),
-      pubKeyCredParams: [
-        { type: 'public-key', alg: -7 },
-        { type: 'public-key', alg: -8 },
-        // Some Windows Hello TPMs make only RS256; only the PRF output is used here.
-        { type: 'public-key', alg: -257 },
-      ],
-      authenticatorSelection: {
-        authenticatorAttachment: passkey ? 'platform' : 'cross-platform',
-        residentKey: passkey ? 'required' : 'discouraged',
-        userVerification: 'required',
-      },
-      excludeCredentials: req.exclude.map((id) => ({ type: 'public-key', id: bytes(id) })),
-      hints: [passkey ? 'client-device' : 'security-key'],
-      timeout: 120_000,
-      extensions: { prf: {} },
-    },
-  })
-  if (c.getClientExtensionResults().prf?.enabled !== true) {
-    if (!passkey) throw named('no_prf', 'This security key can’t unlock Plaintext. A FIDO2 key with a PIN, such as a YubiKey 5, can.')
-    forgetPasskey(req.rpId, b64(c.rawId))
-    throw named('no_prf', `Your browser saved a passkey that can’t unlock Plaintext. A security key can. If your password manager lists a passkey for ${req.rpId}, you can delete it there.`)
-  }
-  const cred = b64(c.rawId)
-  const transports = c.response.getTransports?.()
-  // Nothing here will use it if the second prompt fails, or the tab goes meanwhile: don't leave it syncing in the password manager.
-  const leave = () => passkey && forgetPasskey(req.rpId, cred)
-  addEventListener('pagehide', leave)
-  try {
-    return { ...(await keySecret(req.rpId, [{ cred, salt: req.salt, kind, transports }])), transports }
-  } catch (x) {
-    leave()
-    throw x
-  } finally {
-    removeEventListener('pagehide', leave)
-  }
-}
-
-function keyError(x, kinds) {
-  const what = noun(kinds)
-  switch (x?.name) {
-    case 'NotAllowedError':
-      return `Your ${what} didn’t answer, or the request was cancelled. Try again.`
-    case 'InvalidStateError':
-      return `This ${what} already unlocks this account here.`
-    case 'SecurityError':
-    case 'NotSupportedError':
-      return `This browser won’t let Plaintext use a ${what}. Firefox needs version 150 or later, and Plaintext needs access to all sites (in the browser’s settings for the extension).`
-    default:
-      return explain(x)
-  }
-}
+const keyError = (x, kinds) => sharedKeyError(x, kinds, ' Firefox needs version 150 or later, and Plaintext needs access to all sites (in the browser’s settings for the extension).')
 
 /** An account's security keys and passkeys, with Remove, and a form to add either. */
 function keys(a, i) {
@@ -304,7 +211,7 @@ function keys(a, i) {
   }
   // Offered only where the browser has an authenticator of the computer's own.
   const addPasskey = el('button', { type: 'button', class: 'add-passkey', hidden: true, onclick: () => open('passkey') }, icon('key-round'), `Add ${PLATFORM.name}`)
-  platformAuthenticator.then((ok) => (addPasskey.hidden = !ok))
+  passkeyOffered.then((ok) => (addPasskey.hidden = !ok))
   const remove = async (k, btn) => {
     busy(btn, true)
     try {
