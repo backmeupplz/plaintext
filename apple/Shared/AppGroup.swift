@@ -13,7 +13,13 @@ enum AppGroup {
     static func dataDirectory() -> URL {
         let fm = FileManager.default
         // A build without the app-group entitlement gets a group path it can't write to.
-        for base in [fm.containerURL(forSecurityApplicationGroupIdentifier: id), fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first] {
+        #if DEBUG && os(macOS)
+        // An unsandboxed Debug build (apple/mac-store-shots.sh) stays out of the release app's group container.
+        let group = ProcessInfo.processInfo.environment["APP_SANDBOX_CONTAINER_ID"] == nil ? nil : fm.containerURL(forSecurityApplicationGroupIdentifier: id)
+        #else
+        let group = fm.containerURL(forSecurityApplicationGroupIdentifier: id)
+        #endif
+        for base in [group, fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first] {
             guard let dir = base?.appendingPathComponent("Plaintext", isDirectory: true) else { continue }
             try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
             if fm.isWritableFile(atPath: dir.path) { return dir }

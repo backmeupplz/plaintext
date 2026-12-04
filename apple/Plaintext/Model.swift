@@ -621,6 +621,10 @@ final class AppModel: ObservableObject {
     /// writes it even if unchanged: AutoFill may have been turned off and on
     /// meanwhile. Asked while locked, that waits for the unlock.
     func refreshAutoFill(again: Bool = false) {
+        #if DEBUG && os(macOS)
+        // The store screenshots' Debug build has the release app's bundle id: its demo logins stay out of AutoFill.
+        if ProcessInfo.processInfo.environment["PT_SIGNIN"] != nil { return }
+        #endif
         autoFillStale = autoFillStale || again
         let open = Set(core.accounts().map(\.id))
         let ids = Set(known.map(\.id))

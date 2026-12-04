@@ -21,6 +21,41 @@ enum ShotDriver {
         }
     }
 
+    /// PT_SIGNIN="server<TAB>secret key<TAB>password": the app signs in to that account at
+    /// launch, sizes its window for the Mac App Store (1440×900) and steps through the screens
+    /// of its screenshots, logging "PT_SIGNIN <screen>" when each is ready to capture (apple/TESTING.md).
+    static func signIn(_ model: AppModel) async {
+        let login = (ProcessInfo.processInfo.environment["PT_SIGNIN"] ?? "").components(separatedBy: "\t")
+        guard login.count == 3 else { return }
+        guard model.known.isEmpty else { return NSLog("PT_SIGNIN failed: the app already knows an account") }
+        UserDefaults.standard.set(false, forKey: Prefs.biometrics)
+        UserDefaults.standard.set(false, forKey: Prefs.hideOnShare)
+        do {
+            let r = try await model.call { try $0.login(server: login[0], secretKey: login[1], password: login[2]) }
+            model.added(r.account, unlock: r.unlock, secretKey: login[1])
+        } catch {
+            return NSLog("PT_SIGNIN failed: %@", errorText(error))
+        }
+        await model.syncAll()
+        if let window = NSApp.windows.first(where: { $0.isVisible }) {
+            window.setFrame(NSRect(x: 120, y: 120, width: 1440, height: 900), display: true)
+            window.orderFrontRegardless()
+        }
+        NSApp.activate()
+        NoCapture.apply()
+        var screens: [(String, Nav)] = [("items", .all)]
+        if let v = model.vaults.first(where: { $0.name == "Family" }) { screens.append(("shared-vault", .vault(account: v.accountId, id: v.id))) }
+        screens.append(("watchtower", .watchtower))
+        for (name, nav) in screens {
+            model.nav = nav
+            model.selection = model.items.first { $0.hasTotp }?.key ?? model.items.first?.key
+            try? await Task.sleep(for: .seconds(3))
+            NSLog("PT_SIGNIN %@", name)
+            try? await Task.sleep(for: .seconds(5))
+        }
+        NSLog("PT_SIGNIN done")
+    }
+
     static func run(_ model: AppModel) async {
         Self.model = model
         let env = ProcessInfo.processInfo.environment

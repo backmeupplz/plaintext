@@ -27,6 +27,11 @@ To test against a local server instead, run `PLAINTEXT_ADDR=127.0.0.1:7982 PLAIN
 
 The App Store sells `com.borodutch.plaintext.cloud.monthly` and `.yearly` (subscription group "Plaintext Cloud" on the App Store Connect app 6840159660), and the server lists them (`PLAINTEXT_APPLE_PRODUCTS`). During a trial Settings → your account shows "Subscribe for … a month / a year" and *Restore Purchases*. Development builds and TestFlight buy in the sandbox, which is free: on vault.getplaintext.org it ties the subscription without paying for a plan, and only a server with `PLAINTEXT_STORE_TESTS=1` (never vault.getplaintext.org) turns it into one. Until that sandbox subscription stops renewing, the account is offered nothing more. App Review buys in the sandbox too, so its demo account needs a trial that hasn't run out: after the purchase its plan stays a trial, with *Manage subscription* in place of the Subscribe buttons. Sign in to a sandbox account under Settings → Developer (iOS) or App Store → Settings (Mac). On the US storefront the Stripe link shows next to them.
 
+## Store screenshots
+
+- **iPhone and iPad:** `STORE=1 apple/autofill.sh <simulator> <dir>` on an iPhone 6.9" and a 13" iPad simulator. The plan shot is also the subscriptions' App Review screenshot.
+- **Mac:** after `apple/build-rust.sh`, `apple/mac-store-shots.sh <dir>` takes 01-items, 02-shared-vault and 03-watchtower at 1440×900 (2880×1800 on a Retina display), sizes the Mac App Store takes. The Debug app signs in to a local demo account (`PT_SIGNIN`, ShotDriver.swift) and its real window shows on screen for about half a minute, in the system's light or dark appearance.
+
 ## What to check
 
 - **First run:** pick the server, create an account, save the Emergency Kit, then turn on Face ID or Touch ID. Sign in on a second device with the Secret Key, or scan the code from Settings → your account → Add a device.

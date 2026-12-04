@@ -59,6 +59,9 @@ struct RootView: View {
         .overlay(alignment: .bottom) { ToastView() }
         .overlay(alignment: .top) { BannerView(leaving: $leaving) }
         .task { Purchases.listen(model) }
+        #if DEBUG && os(macOS)
+        .task { await ShotDriver.signIn(model) }
+        #endif
         .leaveDialog($leaving)
         // Another password manager moving its items here (Credential Exchange, iOS and macOS 26).
         // The literal is ASCredentialExchangeActivity, named here so older systems need no check.
