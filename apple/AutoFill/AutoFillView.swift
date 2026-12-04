@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The sheet: unlock, then the site's passkeys and logins first, every login
-/// under search, and the generator one tap away (UI.md "Autofill").
+/// The sheet: unlock, then the site's passkeys and logins (or one-time codes)
+/// first, every one under search, and the generator one tap away (UI.md "Autofill").
 struct AutoFillView: View {
     @ObservedObject var model: AutoFillModel
     @State private var generating = false
@@ -66,9 +66,9 @@ struct AutoFillView: View {
             }
         } else {
             switch model.request {
-            case .list: list
+            case .list, .codes: list
             case .register(let rp, let user, _, _): register(rp: rp, user: user)
-            case .login, .passkey: ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            case .login, .code, .passkey: ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
     }
@@ -95,10 +95,10 @@ struct AutoFillView: View {
                     rows(model.suggested, saved: true)
                 }
             }
-            Section(model.query.isEmpty ? "All logins" : "Results") {
+            Section(model.query.isEmpty ? (model.wantsCode ? "All one-time codes" : "All logins") : "Results") {
                 let all = model.all
                 if all.isEmpty {
-                    Text(model.query.isEmpty ? "No logins yet." : "Nothing matches “\(model.query)”.").foregroundStyle(Palette.muted)
+                    Text(model.query.isEmpty ? (model.wantsCode ? "No one-time codes yet." : "No logins yet.") : "Nothing matches “\(model.query)”.").foregroundStyle(Palette.muted)
                 }
                 // Without a site (an app that names none) there's nothing to check against.
                 rows(all, saved: model.sites.isEmpty)
@@ -107,10 +107,10 @@ struct AutoFillView: View {
         .disabled(model.busy)
         // Signing in with a passkey.
         .overlay { if model.busy { ProgressView() } }
-        .searchable(text: $model.query, prompt: "Search logins")
+        .searchable(text: $model.query, prompt: model.wantsCode ? "Search one-time codes" : "Search logins")
     }
 
-    /// Logins to fill; ones not `saved` for this site ask first (a look-alike
+    /// Logins (or their one-time codes) to fill; ones not `saved` for this site ask first (a look-alike
     /// domain gets nothing with one tap).
     private func rows(_ items: [ItemSummary], saved: Bool) -> some View {
         // Keyed by account and vault too: two accounts can open the same vault.

@@ -1423,6 +1423,31 @@ fn extensions_share_the_apps_folder() {
     assert_eq!(app.item(a, personal, id).unwrap().password, "pw-456");
 }
 
+/// A one-time code is suggested for each of its item's sites, with or without a
+/// password, labeled by the username or else the title; a broken one isn't.
+#[test]
+fn autofill_one_time_codes() {
+    let url = server();
+    let (app, _dir) = app();
+    let a = app.signup(url, "alice".into(), "alice pw".into(), Some("setup-code".into())).unwrap().account.id;
+    let personal = app.vaults().into_iter().find(|v| v.is_default).unwrap().id;
+    let secret = "otpauth://totp/x?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
+    for (title, user, password, totp, urls) in [
+        ("Example", "alice", "pw", secret, vec!["https://example.com/login", "https://www.example.com"]),
+        ("Codes only", "", "", secret, vec!["https://codes.example.net"]),
+        ("Broken", "bob", "", "otpauth://totp/x?secret=0189", vec!["https://broken.example"]),
+        ("No site", "carol", "", secret, vec![]),
+    ] {
+        let mut i = item_template("login".into());
+        (i.title, i.username, i.password, i.totp, i.urls) = (title.into(), user.into(), password.into(), totp.into(), urls.into_iter().map(String::from).collect());
+        app.put_item(a.clone(), personal.clone(), None, i).unwrap();
+    }
+    let mut ids: Vec<_> = app.autofill_identities().into_iter().map(|i| (i.host, i.user, i.one_time_code)).collect();
+    ids.sort();
+    let s = |h: &str, u: &str, c| (h.to_string(), u.to_string(), c);
+    assert_eq!(ids, [s("codes.example.net", "Codes only", true), s("example.com", "alice", false), s("example.com", "alice", true)]);
+}
+
 /// A sign count across extension runs and in a vault we may only view, and
 /// where a new passkey goes when several accounts are open.
 #[test]

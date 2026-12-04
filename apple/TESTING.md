@@ -36,7 +36,8 @@ To test against a local server instead, run `PLAINTEXT_ADDR=127.0.0.1:7982 PLAIN
 - **AutoFill and passkeys:** turn on Face ID or Touch ID unlock, then "Use Plaintext for AutoFill" in Plaintext's Settings → AutoFill. It asks the system to switch Plaintext on (iOS 18 and macOS 15) or opens the system settings (Settings → Passwords → Password Options on iOS 17, and System Settings → Passwords → Password Options on macOS 14). Then:
   - on the iPhone, fill a login in Safari and in another app from the keyboard's Passwords button or the QuickType bar; on the Mac, from the suggestions under a login field;
   - save a passkey on a WebAuthn test site such as webauthn.io and sign in with it;
-  - sign in with a passkey imported from an unencrypted Bitwarden JSON export.
+  - sign in with a passkey imported from an unencrypted Bitwarden JSON export;
+  - on iOS 18 or macOS 15 and later, give a login a one-time code, then open a page of its site with a code field (`autocomplete="one-time-code"`): the QuickType bar (on the Mac, the suggestions under the field) offers the code from Plaintext and fills it after Face ID or Touch ID. The simulator never asks a provider for codes, so only a device can check this.
 - **Safari on the Mac:** open the Mac app once, turn on the Plaintext extension under Safari → Settings → Extensions and allow it on the site when Safari asks. Then open its toolbar button on a login page and fill. It uses the same Touch ID unlock.
 
 The extensions' App IDs need the `group.com.borodutch.plaintext` App Group in the developer account (Certificates, Identifiers & Profiles → Identifiers → `com.borodutch.plaintext.autofill` and `com.borodutch.plaintext.safari` → App Groups). The API key can't assign it, so without it the export fails with "doesn't support the group.com.borodutch.plaintext App Group".

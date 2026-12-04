@@ -2,9 +2,9 @@ import AuthenticationServices
 import os
 
 /// Keeps the system's AutoFill suggestions (the QuickType bar, the passkey sheet)
-/// in step with the unlocked vaults. It holds sites, usernames and passkey ids
-/// only, never a password or key: those come from the extension after Face ID /
-/// Touch ID.
+/// in step with the unlocked vaults. It holds sites, usernames, item titles and
+/// passkey ids only, never a password, key or one-time code: those come from the
+/// extension after Face ID / Touch ID.
 @MainActor
 enum AutoFillStore {
     private static let log = Logger(subsystem: "com.borodutch.plaintext", category: "autofill")
@@ -24,8 +24,13 @@ enum AutoFillStore {
     static func update(_ ids: [AutofillIdentity], again: Bool = false) {
         guard again || ids != (wanted ?? saved) else { return }
         wanted = ids
-        let list: [ASCredentialIdentity] = ids.map { i in
+        let list: [ASCredentialIdentity] = ids.compactMap { i in
             let record = "\(i.accountId)/\(i.vaultId)/\(i.itemId)"
+            if i.oneTimeCode {
+                // The system fills one-time codes from iOS 18 and macOS 15.
+                guard #available(iOS 18, macOS 15, *) else { return nil }
+                return ASOneTimeCodeCredentialIdentity(serviceIdentifier: ASCredentialServiceIdentifier(identifier: i.host, type: .domain), label: i.user, recordIdentifier: record)
+            }
             if i.credentialId.isEmpty {
                 return ASPasswordCredentialIdentity(serviceIdentifier: ASCredentialServiceIdentifier(identifier: i.host, type: .domain), user: i.user, recordIdentifier: record)
             }

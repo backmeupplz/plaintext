@@ -2,7 +2,7 @@ import AuthenticationServices
 import SwiftUI
 
 /// Plaintext in the system's AutoFill sheet (iPhone, iPad and Mac): logins,
-/// passkeys and the generator. Nothing is handed out before Face ID / Touch ID
+/// passkeys, one-time codes (iOS 18, macOS 15) and the generator. Nothing is handed out before Face ID / Touch ID
 /// in this sheet, and the extension never writes the app's copies of the vaults.
 final class CredentialProviderViewController: ASCredentialProviderViewController {
     private lazy var model = AutoFillModel(context: extensionContext)
@@ -32,6 +32,11 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
         show(.list(sites: serviceIdentifiers.map(\.identifier), passkeys: p))
     }
 
+    @available(iOS 18, macOS 15, *)
+    override func prepareOneTimeCodeCredentialList(for serviceIdentifiers: [ASCredentialServiceIdentifier]) {
+        show(.codes(sites: serviceIdentifiers.map(\.identifier)))
+    }
+
     /// Every secret waits for Face ID / Touch ID in the sheet, even one picked
     /// from the QuickType bar.
     override func provideCredentialWithoutUserInteraction(for credentialRequest: ASCredentialRequest) {
@@ -41,6 +46,8 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
     override func prepareInterfaceToProvideCredential(for credentialRequest: ASCredentialRequest) {
         if let r = credentialRequest as? ASPasskeyCredentialRequest, let id = r.credentialIdentity as? ASPasskeyCredentialIdentity {
             show(.passkey(record: id.recordIdentifier ?? "", rp: id.relyingPartyIdentifier, credentialID: id.credentialID, clientDataHash: r.clientDataHash))
+        } else if #available(iOS 18, macOS 15, *), credentialRequest.type == .oneTimeCode {
+            show(.code(record: credentialRequest.credentialIdentity.recordIdentifier ?? ""))
         } else {
             show(.login(record: credentialRequest.credentialIdentity.recordIdentifier ?? ""))
         }
@@ -75,8 +82,12 @@ final class AutoFillModel: ObservableObject {
     enum Request {
         /// Pick a login, or a passkey when the site asked for one.
         case list(sites: [String], passkeys: PasskeyRequest?)
+        /// Pick a one-time code.
+        case codes(sites: [String])
         /// A login picked from the QuickType bar.
         case login(record: String)
+        /// A one-time code picked from the QuickType bar.
+        case code(record: String)
         /// A passkey picked from the system's sheet.
         case passkey(record: String, rp: String, credentialID: Data, clientDataHash: Data)
         case register(rp: String, user: String, userHandle: Data, clientDataHash: Data)
@@ -124,7 +135,7 @@ final class AutoFillModel: ObservableObject {
         // Picked from the QuickType bar or the passkey sheet: hand it over right
         // away, unless it was saved since the app's copies (it's on the server).
         switch request {
-        case .login(let record):
+        case .login(let record), .code(let record):
             guard let (a, v, i) = Self.parse(record) else { return missing() }
             if (try? core.item(account: a, vault: v, id: i)) == nil { await caughtUp.value }
             fill(account: a, vault: v, item: i)
@@ -144,23 +155,33 @@ final class AutoFillModel: ObservableObject {
         return p.count == 3 ? (p[0], p[1], p[2]) : nil
     }
 
-    private func missing(_ what: String = "login") {
-        problem = problem ?? "That \(what) isn't in Plaintext any more."
+    private func missing(_ what: String? = nil) {
+        problem = problem ?? "That \(what ?? (wantsCode ? "one-time code" : "login")) isn't in Plaintext any more."
     }
 
-    /// The list or the save screen; the others hand their answer over unseen.
+    /// The lists or the save screen; the others hand their answer over unseen.
     var hasScreen: Bool {
         switch request {
-        case .list, .register: return true
-        case .login, .passkey: return false
+        case .list, .codes, .register: return true
+        case .login, .code, .passkey: return false
+        }
+    }
+
+    /// A one-time code to fill, not a password.
+    var wantsCode: Bool {
+        switch request {
+        case .codes, .code: return true
+        default: return false
         }
     }
 
     // MARK: Lists
 
     var sites: [String] {
-        if case .list(let s, _) = request { return s }
-        return []
+        switch request {
+        case .list(let s, _), .codes(let s): return s
+        default: return []
+        }
     }
 
     var passkeyRequest: PasskeyRequest? {
@@ -174,15 +195,18 @@ final class AutoFillModel: ObservableObject {
         return core.passkeysFor(rpId: p.rp).filter { p.allowed.isEmpty || p.allowed.contains($0.credentialId) }
     }
 
-    /// Logins with a password saved for the page's site.
+    /// What can fill this field: a password, or a one-time code.
+    private func fills(_ s: ItemSummary) -> Bool { wantsCode ? s.hasTotp : s.hasPassword }
+
+    /// Logins saved for the page's site that can fill it.
     var suggested: [ItemSummary] {
         var seen = Set<String>()
-        return sites.flatMap { core.loginsFor(page: $0) }.filter { $0.hasPassword && seen.insert("\($0.accountId)/\($0.vaultId)/\($0.id)").inserted }
+        return sites.flatMap { core.loginsFor(page: $0) }.filter { fills($0) && seen.insert("\($0.accountId)/\($0.vaultId)/\($0.id)").inserted }
     }
 
-    /// Every login with a password matching the search.
+    /// Every item that can fill it, matching the search.
     var all: [ItemSummary] {
-        core.items(account: nil, vault: nil, query: query, archived: false).filter(\.hasPassword)
+        core.items(account: nil, vault: nil, query: query, archived: false).filter(fills)
     }
 
     // MARK: Answers
@@ -190,7 +214,15 @@ final class AutoFillModel: ObservableObject {
     func fill(account: String, vault: String, item: String) {
         // Not one archived or trashed since the QuickType list was made.
         guard let d = try? core.item(account: account, vault: vault, id: item), !d.archived else { return missing() }
-        context.completeRequest(withSelectedCredential: ASPasswordCredential(user: d.username, password: d.password))
+        guard wantsCode else {
+            return context.completeRequest(withSelectedCredential: ASPasswordCredential(user: d.username, password: d.password))
+        }
+        guard #available(iOS 18, macOS 15, *), !d.totp.isEmpty else { return missing() }
+        guard let c = totpCode(spec: d.totp) else {
+            problem = "Plaintext can't work out the one-time code for \(d.title). Check its setup in the app."
+            return
+        }
+        context.completeOneTimeCodeRequest(using: ASOneTimeCodeCredential(code: c.code), completionHandler: nil)
     }
 
     func fill(password: String) {

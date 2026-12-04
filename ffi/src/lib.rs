@@ -678,8 +678,9 @@ pub struct InviteLink {
 
 // ---------- Shared formats (QR codes and links; Android must match) ----------
 
-/// What the system's AutoFill keeps so it can offer a login or passkey before
-/// Plaintext opens: names only, never a password or key.
+/// What the system's AutoFill keeps so it can offer a login, passkey or
+/// one-time code before Plaintext opens: names only, never a password, key or
+/// code.
 #[derive(uniffi::Record, Clone, Debug, PartialEq)]
 pub struct AutofillIdentity {
     pub account_id: String,
@@ -691,6 +692,9 @@ pub struct AutofillIdentity {
     /// A passkey's credential id and user handle; empty for a login.
     pub credential_id: Vec<u8>,
     pub user_handle: Vec<u8>,
+    /// The item's one-time code, not its password: `user` is then the label the
+    /// suggestion shows (the username, or the title without one).
+    pub one_time_code: bool,
 }
 
 #[derive(uniffi::Record, Clone, Debug, PartialEq)]
@@ -1988,13 +1992,13 @@ impl PlaintextApp {
         self.start_with(s, server, false)
     }
 
-    /// Every login with a password and every passkey, for the system's
-    /// AutoFill suggestions. Archived items are left out.
+    /// Every login with a password, every passkey and every one-time code saved
+    /// for a site, for the system's AutoFill suggestions. Archived items are left out.
     pub fn autofill_identities(&self) -> Vec<AutofillIdentity> {
         let rows = self.rows.read().expect("lock");
         let mut out = Vec::new();
         for r in rows.iter().filter(|r| !r.item.archived) {
-            let id = |host: String, user: &str, cred: &[u8], handle: &[u8]| AutofillIdentity {
+            let id = |host: String, user: &str, cred: &[u8], handle: &[u8], one_time_code: bool| AutofillIdentity {
                 account_id: r.account.clone(),
                 vault_id: r.vault.to_string(),
                 item_id: r.id.to_string(),
@@ -2002,14 +2006,19 @@ impl PlaintextApp {
                 user: user.to_string(),
                 credential_id: cred.to_vec(),
                 user_handle: handle.to_vec(),
+                one_time_code,
             };
+            let mut hosts: Vec<String> = r.item.urls.iter().filter_map(|u| core::site::host(u)).collect();
+            hosts.sort();
+            hosts.dedup();
             if !r.item.password.is_empty() {
-                let mut hosts: Vec<String> = r.item.urls.iter().filter_map(|u| core::site::host(u)).collect();
-                hosts.sort();
-                hosts.dedup();
-                out.extend(hosts.into_iter().map(|h| id(h, &r.item.username, &[], &[])));
+                out.extend(hosts.iter().map(|h| id(h.clone(), &r.item.username, &[], &[], false)));
             }
-            out.extend(r.item.passkeys.iter().map(|p| id(p.rp_id.clone(), &p.user_name, &p.credential_id.0, &p.user_handle.0)));
+            if tools::totp(&r.item.totp, 0).is_some() {
+                let label = if r.item.username.is_empty() { &r.item.title } else { &r.item.username };
+                out.extend(hosts.iter().map(|h| id(h.clone(), label, &[], &[], true)));
+            }
+            out.extend(r.item.passkeys.iter().map(|p| id(p.rp_id.clone(), &p.user_name, &p.credential_id.0, &p.user_handle.0, false)));
         }
         out
     }
