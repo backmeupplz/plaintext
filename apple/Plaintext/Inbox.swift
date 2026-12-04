@@ -98,11 +98,11 @@ struct InboxRow: View {
         .padding(.vertical, 6)
         .disabled(busy)
         .confirmationDialog("Give \(entry.from) access to", isPresented: $granting) {
-            ForEach(shareable, id: \.key) { v in
+            ForEach(offered, id: \.key) { v in
                 Button("\(v.name) (can view)") { grant(v.id) }
             }
         } message: {
-            if shareable.isEmpty { Text(noShareableVault) }
+            if shareable.isEmpty { Text(noShareableVault) } else if offered.isEmpty { Text(alreadyInAll(entry.from)) }
         }
         .sheet(isPresented: $sendingItem) { PickItemSheet(account: account, to: entry.from) }
     }
@@ -118,6 +118,8 @@ struct InboxRow: View {
 
     /// Never Personal: it holds this account's own login.
     private var shareable: [VaultInfo] { model.vaults.filter { $0.accountId == account && $0.role == .owner && !$0.isDefault } }
+    /// Not the ones it's in already: giving it view access there would lower a writer and replace the vault key.
+    private var offered: [VaultInfo] { shareable.filter { !$0.withAccess.contains(entry.from) } }
 
     private func grant(_ vault: String) {
         run {

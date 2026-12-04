@@ -31,7 +31,7 @@ sealed class InboxPage
     public void Refresh()
     {
         var now = string.Join("|", model.Accounts.Select(a => a.Id + ":" + string.Join(",", model.Inbox(a.Id).Select(e => e.Id + e.Verified))))
-            + string.Join(",", model.Vaults.Select(v => v.Id + v.Name + v.Role)) + string.Join(",", model.Running.Where(r => r.StartsWith("inbox/")));
+            + string.Join(",", model.Vaults.Select(v => v.Id + v.Name + v.Role + string.Join("/", v.WithAccess))) + string.Join(",", model.Running.Where(r => r.StartsWith("inbox/")));
         if (refresh != null) refresh.IsEnabled = !model.Syncing; // in place: redrawing would close an open menu
         if (now == shown) return;
         shown = now;
@@ -104,7 +104,9 @@ sealed class InboxPage
                 else
                 {
                     var grant = new MenuFlyout();
-                    foreach (var v in model.Shareable(account))
+                    var shareable = model.Shareable(account);
+                    // Not the ones it's in already: giving it view access there would lower a writer and replace the vault key.
+                    foreach (var v in shareable.Where(v => !v.WithAccess.Contains(e.From)))
                     {
                         var name = Text.VaultName(v);
                         var i = new MenuFlyoutItem { Text = $"{name} (can view)" };
@@ -118,7 +120,8 @@ sealed class InboxPage
                         });
                         grant.Items.Add(i);
                     }
-                    if (grant.Items.Count == 0) col.Children.Add(Muted(NoShareableVault));
+                    if (shareable.Length == 0) col.Children.Add(Muted(NoShareableVault));
+                    else if (grant.Items.Count == 0) col.Children.Add(Muted($"{e.From} already has access to every vault you can share. To change what it can do, share that vault with it again from the vault's Members."));
                     else actions.Children.Add(new DropDownButton { Content = "Give access to a vault…", Flyout = grant, IsEnabled = !busy, MinHeight = 40, CornerRadius = new CornerRadius(8) });
                     actions.Children.Add(Secondary("Send an item…", () => _ = PickItem(account, e.From)).Also(b => b.HorizontalAlignment = HorizontalAlignment.Left));
                 }

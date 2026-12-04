@@ -345,6 +345,14 @@ fn app_end_to_end() {
     assert!(!bob.acct(&b).unwrap().session.lock().unwrap().vaults[&hex_id(&view).unwrap()].has_changes(), "a refused save queues nothing");
     bob.save_from_inbox(b.clone(), inbox[0].id.clone(), None).unwrap();
     assert!(bob.inbox(b.clone()).unwrap().is_empty());
+    // Who has access, for the Inbox to skip vaults an agent is in already: access that ran out doesn't count.
+    let has = |v: &str| alice.vaults().into_iter().find(|x| x.id == v).unwrap().with_access.contains(&"bob".to_string());
+    assert!(has(&work) && has(&view));
+    alice.share_vault(a.clone(), view.clone(), "bob".into(), Role::Reader, Some(now() + 2)).unwrap();
+    assert!(has(&view), "access that hasn't run out yet counts");
+    std::thread::sleep(std::time::Duration::from_millis(3100));
+    alice.inbox(a.clone()).unwrap(); // a fresh snapshot; a sync would remove bob
+    assert!(has(&work) && !has(&view) && alice.vaults().iter().any(|v| v.id == view && v.members.contains(&"bob".to_string())));
     let link = alice.create_link(a.clone(), work.clone(), moved.clone(), "https://vault.family.org/s/".into(), 3600, true).unwrap();
     assert!(link.starts_with(&format!("https://vault.family.org/s/#{url}/")), "{link}");
     assert!(alice.create_link(a.clone(), work.clone(), moved.clone(), "".into(), 3600, true).unwrap().starts_with("https://getplaintext.org/s/#"));

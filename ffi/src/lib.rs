@@ -318,6 +318,8 @@ pub struct VaultInfo {
     /// None when access expired.
     pub role: Option<Role>,
     pub members: Vec<String>,
+    /// The members whose access hasn't expired.
+    pub with_access: Vec<String>,
     /// Goes up with every change to who has access, their roles and expiry.
     pub roster_version: u64,
     /// Made by this account (the only kind new items go to by default).
@@ -2384,6 +2386,7 @@ impl PlaintextApp {
             item_count: v.items().filter(|(_, i)| !i.archived).count() as u32,
             role: v.role(&me, now()).map(Role::from),
             members: v.roster.iter().flat_map(|r| &r.members).map(|m| m.username.clone()).collect(),
+            with_access: v.roster.iter().flat_map(|r| &r.members).filter(|m| m.expires.is_none_or(|e| now() < e)).map(|m| m.username.clone()).collect(),
             roster_version: v.roster.as_ref().map_or(0, |r| r.version),
             own: v.creator == me,
             is_default: default == Some(*id),

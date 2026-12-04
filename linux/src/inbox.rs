@@ -36,7 +36,7 @@ pub fn pane(model: &Rc<Model>, start: gtk::Widget) -> Pane {
 fn signature(m: &Model) -> String {
     let inbox = m.inbox.borrow();
     let accounts: Vec<String> = m.accounts.borrow().iter().map(|a| format!("{}:{}", a.id, inbox.get(&a.id).map_or(String::new(), |l| l.iter().map(|e| format!("{}{}", e.id, e.verified)).collect::<Vec<_>>().join(",")))).collect();
-    let vaults: Vec<String> = m.vaults.borrow().iter().map(|v| format!("{}{}{:?}{}", v.id, v.name, v.role, v.is_default)).collect();
+    let vaults: Vec<String> = m.vaults.borrow().iter().map(|v| format!("{}{}{:?}{}{}", v.id, v.name, v.role, v.is_default, v.with_access.join(","))).collect();
     let busy: Vec<String> = m.running.borrow().iter().filter(|k| k.starts_with("inbox/")).cloned().collect();
     format!("{}|{}|{}", accounts.join(";"), vaults.join(","), busy.join(","))
 }
@@ -161,10 +161,14 @@ fn entry(m: &Rc<Model>, account: &str, e: &InboxEntry) -> gtk::Widget {
                 col.append(&label("Only your own agents can ask for access, so this request can't be granted here.", &["muted"]));
             } else {
                 let shareable = m.shareable(account);
+                // Not the ones it's in already: giving it view access there would lower a writer and replace the vault key.
+                let offered: Vec<_> = shareable.iter().filter(|v| !v.with_access.contains(&e.from)).cloned().collect();
                 if shareable.is_empty() {
                     col.append(&label(NO_SHAREABLE_VAULT, &["muted"]));
+                } else if offered.is_empty() {
+                    col.append(&label(&already_in_all(&e.from), &["muted"]));
                 } else {
-                    let choices: Vec<(String, Box<dyn Fn()>)> = shareable
+                    let choices: Vec<(String, Box<dyn Fn()>)> = offered
                         .into_iter()
                         .map(|v| {
                             let name = vault_name(&v.name).to_string();
@@ -306,4 +310,8 @@ fn pick_item(parent: &gtk::Button, m: &Rc<Model>, account: &str, to: &str) {
     });
     ui::focus_when_shown(&body, &search);
     d.present(Some(parent));
+}
+
+fn already_in_all(name: &str) -> String {
+    format!("{name} already has access to every vault you can share. To change what it can do, share that vault with it again from the vault's Members.")
 }

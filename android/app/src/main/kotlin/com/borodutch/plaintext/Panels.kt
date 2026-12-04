@@ -172,8 +172,11 @@ private fun InboxRow(account: String, e: InboxEntry) {
             Column {
                 // Never Personal: it holds this account's own login.
                 val shareable = model.vaults.filter { it.accountId == account && it.role == Role.OWNER && !it.isDefault }
+                // Not the ones it's in already: giving it view access there would lower a writer and replace the vault key.
+                val offered = shareable.filter { e.from !in it.withAccess }
                 if (shareable.isEmpty()) Text(NO_SHAREABLE_VAULT, color = P.muted)
-                shareable.forEach { v ->
+                else if (offered.isEmpty()) Text(alreadyInAll(e.from), color = P.muted)
+                offered.forEach { v ->
                     Text("${v.name} (can view)", color = P.fg, modifier = Modifier.fillMaxWidth().clickable {
                         grant = false
                         model.act(key) {
@@ -279,6 +282,7 @@ fun AgentsScreen() {
 }
 
 private const val NO_SHAREABLE_VAULT = "Make another vault to share first. The one made when you signed up can't be shared: it holds the login for your Plaintext account."
+private fun alreadyInAll(name: String) = "$name already has access to every vault you can share. To change what it can do, share that vault with it again from the vault's Members."
 
 /** Name → vault and role → expiry → the key, shown once. */
 @OptIn(ExperimentalMaterial3Api::class)
