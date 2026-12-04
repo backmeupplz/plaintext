@@ -1,0 +1,1177 @@
+// The web app's pages (DESIGN "The web app", UI.md). Everything that touches a
+// key happens in Plaintext's core through core.js; this file draws and asks.
+import { CLEAR_S, copyToKeep, DEFAULT_SERVER, generate, holdTab, holding, itemKinds, itemTemplate, newItemId, ready, strength, totp, whenLocked } from './core.js'
+import { ask, busy, copy as copyText, el, explain, icon, iconButton, keyStep, monogram, problemText } from './lib/ui.js'
+
+const app = document.getElementById('app')
+const toastBox = document.getElementById('toast')
+const MAC = /^Mac|iPhone|iPad/.test(navigator.platform)
+const MOD = MAC ? '⌘' : 'Ctrl+'
+const KINDS = new Map()
+const SECRET = new Set(['concealed', 'password', 'ssh_key', 'card_number', 'otp', 'pin'])
+
+/** What the home page shows: which list, the search, the selected item, and sync problems. */
+const ui = { accounts: [], which: 'all', key: null, vault: null, query: '', selected: null, rows: [], problems: [], editing: null }
+
+const show = (...nodes) => app.replaceChildren(...nodes)
+const say = (text) => toast(text)
+const copy = (text) => copyText(text, say)
+
+let toastTimer
+function toast(text, action) {
+  clearTimeout(toastTimer)
+  toastBox.replaceChildren(el('span', {}, text), action ? el('button', { type: 'button', onclick: () => (toastBox.hidden = true, action.run()) }, action.label) : '')
+  toastBox.hidden = false
+  toastTimer = setTimeout(() => (toastBox.hidden = true), action ? 8000 : 4000)
+}
+toastBox.hidden = true
+
+const wordmark = (cls = '') => el('div', { class: `wordmark ${cls}` }, 'plain', el('span', {}, 'text'))
+/** A server as people read it: its host, and its path if it has one (two servers can share a host). */
+const hostOf = (url) => {
+  try {
+    const u = new URL(url)
+    return u.host + u.pathname.replace(/\/+$/, '')
+  } catch {
+    return url
+  }
+}
+const date = (ms) => new Date(ms).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+
+/** A labelled field: label, control, and an optional note under it. */
+function field(label, control, note) {
+  const target = control.matches('input, select, textarea') ? control : control.querySelector('input, select, textarea')
+  const id = target.id || (target.id = `f${Math.random().toString(36).slice(2, 8)}`)
+  return el('div', { class: 'field' }, el('label', { for: id }, label), control, note && el('p', { class: 'note' }, note))
+}
+const input = (props) => el('input', { type: 'text', autocomplete: 'off', spellcheck: 'false', ...props })
+
+/** One step of signing up or in: a centered card. */
+function step(title, subtitle, ...body) {
+  return el('div', { class: 'step' }, el('div', { class: 'card' }, wordmark('small'), el('h1', {}, title), subtitle && el('p', { class: 'muted' }, subtitle), ...body))
+}
+
+// ---------- Starting ----------
+
+/** The Emergency Kit is on screen and not dismissed yet: nothing takes it away (`later` runs once it is). */
+const kit = { open: false, later: null }
+
+whenLocked(() => {
+  if (kit.open) return (kit.later = () => (forgetPage(), route()))
+  forgetPage()
+  route()
+})
+
+/** Drop everything the page showed or kept from the vaults, right away: nothing
+ *  of it may outlive a lock, not even in a detached view a module still points at. */
+function forgetPage() {
+  clearInterval(otpTimer)
+  clearInterval(syncTimer)
+  // Sheets live outside the page, so a password in Large type mustn't outlast the lock.
+  for (const d of document.querySelectorAll('dialog')) d.remove()
+  show()
+  shell = side = listBox = detail = search = banner = drawn = null
+  Object.assign(ui, { which: 'all', key: null, vault: null, query: '', selected: null, rows: [], vaults: null, problems: [], editing: null })
+}
+
+start()
+
+async function start() {
+  // Never inside another page, which could cover or restyle what you type into.
+  if (top !== self) return show(el('p', { class: 'center' }, "Plaintext doesn't open inside another page. Open getplaintext.org/app/ itself."))
+  try {
+    await ready
+    KINDS.clear()
+    for (const [id, name] of JSON.parse(itemKinds())) KINDS.set(id, name)
+  } catch (e) {
+    return show(step("Plaintext couldn't start", e.message))
+  }
+  if (!(await holdTab(otherTab))) return otherTab()
+  route()
+}
+
+function otherTab() {
+  if (kit.open) return (kit.later = otherTab)
+  forgetPage()
+  const use = el('button', { class: 'primary', type: 'button', onclick: async () => (await holdTab(otherTab, true)) && route() }, 'Use Plaintext here')
+  show(step('Plaintext is open in another tab', 'It works in one tab at a time, so two tabs never overwrite each other’s changes. Using it here locks the other tab.', use))
+}
+
+async function route() {
+  const st = await ask('state')
+  // Another tab took over while this asked.
+  if (!holding()) return otherTab()
+  ui.accounts = st.accounts
+  ui.settings = st.settings
+  if (!st.accounts.length) return welcome()
+  if (!st.accounts.some((a) => a.unlocked)) return unlockPage()
+  home()
+}
+
+// ---------- Welcome, server, create, Emergency Kit, sign in ----------
+
+function welcome(adding = false) {
+  show(
+    step(
+      adding ? 'Add an account' : 'Welcome to Plaintext',
+      adding
+        ? 'Add an account on any server: your family’s, your work’s, or Plaintext Cloud.'
+        : 'Your passwords, encrypted on your devices with post-quantum cryptography. Even a breached server sees them only as ciphertext.',
+      el(
+        'div',
+        { class: 'actions' },
+        el('button', { class: 'primary', type: 'button', onclick: () => serverStep('create', adding) }, 'Create account'),
+        el('button', { type: 'button', onclick: () => serverStep('signin', adding) }, 'Sign in'),
+        adding && el('button', { type: 'button', onclick: route }, 'Cancel'),
+      ),
+    ),
+  )
+}
+
+function serverStep(next, adding) {
+  const own = location.hostname !== 'getplaintext.org'
+  const address = input({ type: 'url', inputmode: 'url', placeholder: 'vault.example.com', autocomplete: 'url' })
+  const choice = (value, title, detail, checked) =>
+    el('label', { class: 'choice' }, el('input', { type: 'radio', name: 'server', value, checked, onchange: sync }), el('span', {}, el('strong', {}, title), el('span', { class: 'note' }, detail)))
+  const ownBox = field('Server address', address, 'A domain, an IP address or a Tailscale name, with a port if it needs one.')
+  function sync() {
+    ownBox.hidden = form.server.value !== 'own'
+    if (!ownBox.hidden) address.focus()
+  }
+  const err = el('p', { class: 'error', role: 'alert' })
+  const go = el('button', { class: 'primary', type: 'submit' }, 'Continue')
+  const form = el(
+    'form',
+    {
+      onsubmit: async (e) => {
+        e.preventDefault()
+        let server = form.server.value === 'own' ? address.value.trim() : DEFAULT_SERVER
+        if (!server) return (err.textContent = 'Type your server’s address.')
+        if (!/^https?:\/\//i.test(server)) server = `https://${server}`
+        err.textContent = ''
+        busy(go, true)
+        try {
+          const info = await ask('info', { server })
+          next === 'create' ? createStep(info, adding) : signInStep(info.server, adding)
+        } catch (x) {
+          err.textContent = explain(x)
+        } finally {
+          busy(go, false)
+        }
+      },
+    },
+    el(
+      'fieldset',
+      { class: 'choices' },
+      el('legend', { class: 'sr-only' }, 'Server'),
+      own
+        ? choice('default', `This server (${location.host})`, 'The Plaintext server this page came from. Your vaults reach it already encrypted, so nobody who breaks in can read them.', true)
+        : choice('default', 'Plaintext Cloud', 'We run the server, so there’s nothing to set up. Your vaults reach it already encrypted, and neither we nor anyone who breaks in can read them.', true),
+      choice('own', own ? 'Another server' : 'My own server', 'The Plaintext server you or your family run. Your vaults reach it already encrypted too, so nobody who breaks in can read them.', false),
+    ),
+    ownBox,
+    err,
+    el('div', { class: 'actions' }, go, el('button', { type: 'button', onclick: () => welcome(adding) }, 'Back')),
+  )
+  ownBox.hidden = true
+  show(step(next === 'create' ? 'Where should your account live?' : 'Which server is your account on?', null, form))
+}
+
+function createStep(info, adding) {
+  const username = input({ autocomplete: 'username', autocapitalize: 'none', placeholder: 'alex', required: true })
+  const pw = passwordField({ scope: 'account', autocomplete: 'new-password', placeholder: 'A long, memorable password' })
+  const needsInvite = !info.open && !info.first
+  const code = input({ class: 'mono', placeholder: info.setup ? 'Setup code' : 'Paste the invite code' })
+  const codeField = info.setup
+    ? field('Setup code', code, 'The code the person who runs this server set, so nobody else can claim it first.')
+    : !info.first && field(needsInvite ? 'Invite code' : 'Invite code (optional)', code, 'From the person who invited you. It also confirms who they are.')
+  const err = el('p', { class: 'error', role: 'alert' })
+  const go = el('button', { class: 'primary', type: 'submit' }, 'Create account')
+  const form = el(
+    'form',
+    {
+      onsubmit: async (e) => {
+        e.preventDefault()
+        err.textContent = ''
+        if (!/^[a-z0-9._-]{1,64}$/.test(username.value.trim())) return (err.textContent = 'A username is lowercase letters, digits, dots, dashes or underscores.')
+        if (strength(pw.input.value) < 50) return (err.textContent = 'That password is too easy to guess. Make it longer, or let the wand suggest one.')
+        if ((info.setup || needsInvite) && !code.value.trim()) return (err.textContent = info.setup ? 'Type the setup code.' : 'Paste the invite code you were sent.')
+        busy(go, true)
+        try {
+          const r = await ask('signup', { server: info.server, username: username.value, password: pw.input.value, invite: code.value })
+          kitStep(r, pw.input.value)
+        } catch (x) {
+          err.textContent = explain(x)
+        } finally {
+          busy(go, false)
+        }
+      },
+    },
+    field('Username', username, 'Lowercase letters, digits, dots, dashes or underscores. People share vaults with you by this name.'),
+    field('Password', pw.box, 'Not sure? The wand next to the eye suggests one that’s easy to remember.'),
+    codeField,
+    info.first && el('p', { class: 'note' }, 'Nobody has an account on this server yet, so yours becomes its admin.'),
+    err,
+    el('div', { class: 'actions' }, go, el('button', { type: 'button', onclick: () => serverStep('create', adding) }, 'Back')),
+  )
+  show(step('Create your account', `on ${hostOf(info.server)}`, form))
+  username.focus()
+}
+
+/** The Emergency Kit (UI.md "First run"): it can't be skipped without saving, printing or copying it. */
+function kitStep(r, password) {
+  // It may be the only place the Secret Key shows: locking (idle, say) or another tab never takes it away
+  // unsaved; that waits until it's dismissed.
+  Object.assign(kit, { open: true, saved: false, later: null })
+  const leave = () => {
+    const later = kit.later
+    Object.assign(kit, { open: false, later: null })
+    if (later) later()
+    else if (!holding()) otherTab()
+    else if (r.key) signedIn(r)
+    else signInStep(r.server, false)
+  }
+  const done = el('button', { class: 'primary', type: 'button', disabled: true, onclick: leave }, 'I’ve saved it')
+  const hint = el('p', { class: 'note center' }, 'Save, print or copy the kit first.')
+  const mark = () => {
+    kit.saved = true
+    done.disabled = false
+    hint.hidden = true
+  }
+  // Never cleared later: it may be the only copy of the Secret Key until it's pasted somewhere safe.
+  const copyKit = () =>
+    copyToKeep(text).then(
+      () => (say('Copied. Paste it somewhere safe outside Plaintext.'), mark()),
+      () => say('Couldn’t copy. Select the text and copy it yourself.'),
+    )
+  const loginNote = el('p', { class: 'note' })
+  if (r.key) {
+    // While the kit shows: a slow network never holds it back.
+    ask('saveAccountLogin', { key: r.key, password, secretKey: r.secretKey })
+      .then(() => (loginNote.textContent = 'Your password and Secret Key are also in a login in your Personal vault. Keep the kit outside the vault too: a copy inside can’t open it.'))
+      .catch(() => (loginNote.textContent = 'Plaintext couldn’t save a login for this account in your Personal vault. Save the kit as usual; you can add the login yourself later.'))
+  }
+  const text = `Plaintext Emergency Kit\nServer: ${r.server}\nUsername: ${r.username}\nSecret Key: ${r.secretKey}`
+  const sheet = el(
+    'section',
+    { class: 'kit', 'aria-label': 'Emergency Kit' },
+    el('div', { class: 'kit-head' }, wordmark(), el('span', {}, 'Emergency Kit')),
+    el('div', { class: 'kit-row' }, el('span', { class: 'label' }, 'Secret Key'), el('code', { class: 'secret-key' }, r.secretKey)),
+    el('div', { class: 'kit-row' }, el('span', { class: 'label' }, 'Server'), el('code', {}, r.server)),
+    el('div', { class: 'kit-row' }, el('span', { class: 'label' }, 'Username'), el('code', {}, r.username)),
+    el('div', { class: 'kit-row print-only' }, el('span', { class: 'label' }, 'Password'), el('span', { class: 'blank' })),
+    el('p', { class: 'note print-only' }, 'Keep this kit somewhere safe. With your password, it opens your account on any device, and nobody can recover either one for you.'),
+  )
+  show(
+    step(
+      'Save your Emergency Kit',
+      'Your Secret Key and your password together open your account. Nobody can recover them for you, not even whoever runs your server, so keep this kit somewhere safe.',
+      sheet,
+      el('button', { type: 'button', class: 'link', onclick: () => largeType(r.secretKey) }, 'Large type'),
+      r.warning && el('p', { class: 'warn' }, r.warning),
+      loginNote,
+      el(
+        'div',
+        { class: 'actions' },
+        el('button', { type: 'button', onclick: () => (window.print(), mark()) }, icon('printer'), 'Print or save as PDF'),
+        el('button', { type: 'button', onclick: copyKit }, icon('copy'), 'Copy as text'),
+      ),
+      done,
+      hint,
+    ),
+  )
+}
+
+function signInStep(server, adding) {
+  const sk = input({ class: 'mono', placeholder: 'A1-XXXXXXX-XXXXXXX-XXXXXXX-XXXXXXX', autocapitalize: 'characters' })
+  const pw = passwordField({ autocomplete: 'current-password' })
+  const err = el('p', { class: 'error', role: 'alert' })
+  const go = el('button', { class: 'primary', type: 'submit' }, 'Sign in')
+  const form = el(
+    'form',
+    {
+      onsubmit: async (e) => {
+        e.preventDefault()
+        err.textContent = ''
+        busy(go, true)
+        try {
+          const r = await ask('signIn', { server, secretKey: sk.value, password: pw.input.value })
+          if (r.error === 'key_needed') return show(step('Use your security key', null, keyStep(r, signedIn)))
+          signedIn(r)
+        } catch (x) {
+          err.textContent = explain(x)
+        } finally {
+          busy(go, false)
+        }
+      },
+    },
+    field('Secret Key', sk, 'It starts with A1 and is on your Emergency Kit.'),
+    field('Password', pw.box),
+    err,
+    el('div', { class: 'actions' }, go, el('button', { type: 'button', onclick: () => serverStep('signin', adding) }, 'Back')),
+  )
+  show(step('Sign in', `on ${hostOf(server)}`, form))
+  sk.focus()
+}
+
+function signedIn(r) {
+  // Added to what the other unlocked accounts showed, such as a notice still waiting for its OK.
+  ui.problems = [...(r.problems ?? []), ...ui.problems.filter((p) => p.key !== r.key)]
+  route()
+}
+
+function unlockPage() {
+  const pw = passwordField({ autocomplete: 'current-password' })
+  const err = el('p', { class: 'error', role: 'alert' })
+  const go = el('button', { class: 'primary', type: 'submit' }, icon('lock'), 'Unlock')
+  const names = ui.accounts.map((a) => `${a.username} on ${hostOf(a.server)}`)
+  const form = el(
+    'form',
+    {
+      onsubmit: async (e) => {
+        e.preventDefault()
+        err.textContent = ''
+        busy(go, true)
+        try {
+          const results = await ask('unlock', { password: pw.input.value })
+          const opened = results.filter((r) => r.ok)
+          ui.problems = opened.flatMap((r) => r.problems ?? [])
+          const keys = results.filter((r) => r.error === 'key_needed')
+          // Each account that needs its security key in turn; one you skip stays locked.
+          let shown = null
+          const next = (done, from = shown) => {
+            // Once per prompt: "Not now" and a finish that was already running both end it.
+            if (from !== shown) return
+            if (done) ui.problems.push(...(done.problems ?? []))
+            const k = (shown = keys.shift())
+            if (!k) return route()
+            const skip = () => ask('dropKey', { key: k.key }).finally(() => next(null, k))
+            show(step('Use your security key', null, keyStep(k, (r) => next(r, k)), el('button', { type: 'button', class: 'link', onclick: skip }, 'Not now')))
+          }
+          if (keys.length) return next()
+          if (opened.length) return home()
+          err.textContent = explain(Object.assign(new Error(results[0]?.message), { name: results[0]?.error }))
+        } catch (x) {
+          err.textContent = explain(x)
+        } finally {
+          busy(go, false)
+        }
+      },
+    },
+    el('ul', { class: 'accounts-list' }, names.map((n) => el('li', {}, n))),
+    field('Password', pw.box),
+    err,
+    go,
+    el('div', { class: 'actions links' }, el('button', { type: 'button', class: 'link', onclick: () => serverStep('signin', true) }, 'Sign in with your Emergency Kit'), el('button', { type: 'button', class: 'link', onclick: () => serverStep('create', true) }, 'Create a new account')),
+  )
+  show(step('Unlock Plaintext', null, form))
+  pw.input.focus()
+}
+
+// ---------- Passwords and the generator ----------
+
+/** A password input with its eye and, with `scope`, the generator's wand and a strength meter. */
+function passwordField({ scope, value = '', onInput, ...props }) {
+  const inp = el('input', { type: 'password', spellcheck: 'false', autocapitalize: 'none', class: 'mono', ...props })
+  inp.value = value
+  const meter = scope && el('div', { class: 'meter', 'aria-live': 'polite' })
+  const update = () => {
+    if (meter) strengthMeter(meter, inp.value)
+    onInput?.(inp.value)
+  }
+  inp.addEventListener('input', update)
+  const eye = iconButton('eye', 'Show password', () => {
+    const shown = inp.type === 'text'
+    inp.type = shown ? 'password' : 'text'
+    eye.replaceChildren(icon(shown ? 'eye' : 'eye-off'))
+    eye.setAttribute('aria-label', shown ? 'Show password' : 'Hide password')
+  })
+  const wand =
+    scope &&
+    iconButton('wand-sparkles', 'Generate a password', async () => {
+      const p = await generator(scope)
+      if (p == null) return
+      inp.value = p
+      inp.type = 'text'
+      eye.replaceChildren(icon('eye-off'))
+      update()
+    })
+  update()
+  return { input: inp, box: el('div', { class: 'pw' }, el('div', { class: 'pw-row' }, inp, eye, wand), meter), set: (v) => ((inp.value = v), update()) }
+}
+
+const LEVELS = ['Weak', 'Fair', 'Good', 'Strong']
+function level(bits) {
+  return bits < 50 ? 0 : bits < 70 ? 1 : bits < 100 ? 2 : 3
+}
+function strengthMeter(box, pw) {
+  const l = level(strength(pw))
+  box.dataset.level = pw ? l : ''
+  box.replaceChildren(el('span', { class: 'bar' }, el('span')), el('span', { class: 'note' }, pw ? LEVELS[l] : ''))
+}
+
+const RECIPES = {
+  account: { type: 'memorable', words: 5, separator: '-', capitalize: false, number: false, length: 20, digits: true, symbols: true },
+  item: { type: 'random', length: 20, digits: true, symbols: true, words: 4, separator: '-', capitalize: false, number: false },
+}
+function recipe(scope) {
+  try {
+    return { ...RECIPES[scope], ...JSON.parse(localStorage.getItem(`generator:${scope}`)) }
+  } catch {
+    return { ...RECIPES[scope] }
+  }
+}
+function make(r) {
+  const spec = r.type === 'random' ? { type: 'random', length: +r.length, digits: r.digits, symbols: r.symbols } : r.type === 'pin' ? { type: 'pin', length: +r.pinLength || 6 } : { type: 'memorable', words: +r.words, separator: r.separator, capitalize: r.capitalize, number: r.number }
+  return generate(JSON.stringify(spec))
+}
+/** A new password from the last settings, for the editor's refresh button. */
+const quickPassword = () => {
+  const r = recipe('item')
+  return make(r.type === 'pin' ? { ...r, type: 'random' } : r)
+}
+
+/** The generator sheet (UI.md "Add / edit"). Resolves to the password to use, or null. */
+function generator(scope) {
+  return new Promise((resolve) => {
+    const r = recipe(scope)
+    const d = el('dialog', { class: 'sheet', 'aria-labelledby': 'gen-title' })
+    const preview = el('output', { class: 'preview mono', 'aria-live': 'polite' })
+    const meter = el('div', { class: 'meter' })
+    const note = el('p', { class: 'note' })
+    const use = el('button', { class: 'primary', type: 'button' }, 'Use')
+    let pw = ''
+    const opts = el('div', { class: 'gen-opts' })
+    const types = el(
+      'div',
+      { class: 'segmented', role: 'radiogroup', 'aria-label': 'Kind of password' },
+      [['random', 'Random'], ['memorable', 'Words'], ...(scope === 'account' ? [] : [['pin', 'PIN']])].map(([v, label]) =>
+        el('label', {}, el('input', { type: 'radio', name: 'gen-type', value: v, checked: r.type === v, onchange: () => ((r.type = v), draw()) }), label),
+      ),
+    )
+    const num = (k, label, min, max) => {
+      const out = el('span', { class: 'mono' }, String(r[k]))
+      const i = el('input', { type: 'range', min, max, value: r[k], 'aria-label': label, oninput: () => ((r[k] = +i.value), (out.textContent = i.value), regen()) })
+      return el('label', { class: 'range' }, el('span', {}, label), i, out)
+    }
+    const check = (k, label) => el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: r[k], onchange: (e) => ((r[k] = e.target.checked), regen()) }), label)
+    function draw() {
+      r.pinLength ||= 6
+      opts.replaceChildren(
+        ...(r.type === 'random'
+          ? [num('length', 'Length', 8, 64), check('digits', 'Digits'), check('symbols', 'Symbols')]
+          : r.type === 'pin'
+            ? [num('pinLength', 'Digits', 4, 12)]
+            : [
+                num('words', 'Words', 3, 10),
+                el('label', { class: 'range' }, el('span', {}, 'Separator'), el('select', { 'aria-label': 'Separator', onchange: (e) => ((r.separator = e.target.value), regen()) }, ['-', '.', '_', ' ', ','].map((s) => el('option', { value: s, selected: s === r.separator }, s === ' ' ? 'Space' : s)))),
+                check('capitalize', 'Capitalize'),
+                check('number', 'Add a number'),
+              ]),
+      )
+      regen()
+    }
+    function regen() {
+      pw = make(r)
+      preview.textContent = pw
+      strengthMeter(meter, pw)
+      // An account password must be one signup and changing it accept.
+      const weak = scope === 'account' && strength(pw) < 50
+      use.disabled = weak
+      note.textContent = weak ? 'Too weak for an account password: add words or length.' : ''
+    }
+    const close = (v) => {
+      try {
+        localStorage.setItem(`generator:${scope}`, JSON.stringify(r))
+      } catch {}
+      d.close()
+      d.remove()
+      resolve(v)
+    }
+    use.onclick = () => close(pw)
+    d.addEventListener('cancel', (e) => (e.preventDefault(), close(null)))
+    d.append(
+      el('h2', { id: 'gen-title' }, 'Generate a password'),
+      types,
+      preview,
+      meter,
+      opts,
+      note,
+      el('div', { class: 'actions' }, use, el('button', { type: 'button', onclick: regen }, icon('refresh-cw'), 'Another one'), el('button', { type: 'button', onclick: () => copy(pw) }, icon('copy'), 'Copy'), el('button', { type: 'button', onclick: () => close(null) }, 'Cancel')),
+    )
+    document.body.append(d)
+    draw()
+    d.showModal()
+  })
+}
+
+/** A secret one character per box, digits and symbols tinted (UI.md "Item detail"). */
+function largeType(text) {
+  const d = el('dialog', { class: 'sheet large-type', 'aria-label': 'Large type' })
+  d.append(
+    el('div', { class: 'chars' }, [...text].map((c, i) => el('span', { class: /\d/.test(c) ? 'digit' : /[^\p{L}]/u.test(c) ? 'symbol' : '' }, c, el('small', {}, String(i + 1))))),
+    el('div', { class: 'actions' }, el('button', { class: 'primary', type: 'button', onclick: () => (d.close(), d.remove()) }, 'Done')),
+  )
+  d.addEventListener('close', () => d.remove())
+  document.body.append(d)
+  d.showModal()
+}
+
+// ---------- Home: vaults, the list, an item ----------
+
+let shell, side, listBox, detail, search, banner
+let syncTimer
+function home() {
+  search = el('input', { type: 'search', placeholder: 'Search', 'aria-label': 'Search', autocomplete: 'off', spellcheck: 'false', oninput: () => ((ui.query = search.value), renderList()), onkeydown: listKeys })
+  search.value = ui.query
+  side = el('nav', { class: 'side', 'aria-label': 'Vaults' })
+  listBox = el('div', { class: 'list', role: 'listbox', 'aria-label': 'Items', onkeydown: listKeys })
+  detail = el('section', { class: 'detail', 'aria-label': 'Item' })
+  banner = el('div', { class: 'banner', role: 'alert' })
+  shell = el(
+    'div',
+    { class: 'shell' },
+    side,
+    el(
+      'section',
+      { class: 'pane' },
+      el('header', { class: 'bar' }, iconButton('menu', 'Vaults', () => shell.classList.toggle('side-open'), 'icon-btn only-narrow'), el('div', { class: 'search' }, icon('search'), search), iconButton('plus', `New item (${MOD}N)`, () => newItem())),
+      banner,
+      listBox,
+    ),
+    detail,
+    el('div', { class: 'scrim', onclick: () => shell.classList.remove('side-open') }),
+  )
+  show(shell)
+  renderSide()
+  renderList()
+  renderDetail()
+  renderProblems()
+  clearInterval(syncTimer)
+  syncTimer = setInterval(() => document.visibilityState === 'visible' && syncNow(), 5 * 60_000)
+  if (matchMedia('(min-width: 760px)').matches) search.focus()
+}
+
+async function syncNow() {
+  if (!shell?.isConnected) return
+  ui.problems = await ask('sync').catch(() => ui.problems)
+  if (!shell?.isConnected) return
+  renderSide()
+  renderList()
+  renderProblems()
+  // An item a sync changed is drawn again, unless it's being edited.
+  const s = ui.selected
+  if (s && !ui.editing && ui.which !== 'settings') ask('item', s).then((r) => ui.selected === s && !ui.editing && JSON.stringify(r.item) !== drawn && renderDetail(), () => renderDetail())
+}
+
+function renderProblems() {
+  banner.replaceChildren(...ui.problems.map((p) => (p.notice ? notice(p) : el('p', {}, icon('triangle-alert'), problemText(p.text)))))
+  banner.hidden = !ui.problems.length
+}
+
+/** The server's notice (core.js `notice`), until OK: no device shows it again. */
+function notice(p) {
+  const ok = el('button', { type: 'button' }, 'OK')
+  ok.onclick = async () => {
+    busy(ok, true)
+    try {
+      await ask('dismissNotice', { key: p.key, id: p.notice })
+      // By key and id: a sync that ran meanwhile made new problem objects.
+      ui.problems = ui.problems.filter((x) => x.key !== p.key || x.notice !== p.notice)
+      renderProblems()
+    } catch (x) {
+      toast(explain(x))
+      busy(ok, false)
+    }
+  }
+  let more = null
+  try {
+    // The client lets only plain https:// links through; one a browser can't read anyway is left out.
+    if (p.url) more = el('a', { href: p.url, target: '_blank', rel: 'noopener noreferrer' }, `Read more on ${new URL(p.url).host}`)
+  } catch {}
+  return el('div', { class: 'notice' }, el('p', {}, p.text), el('p', {}, ...[more, ok].filter(Boolean)))
+}
+
+function renderSide() {
+  const accts = ask('vaults')
+  accts.then((list) => {
+    if (!side) return
+    ui.vaults = list
+    const several = list.length > 1
+    const entry = (label, ico, sel, extra) => {
+      const on = ui.which === sel.which && ui.key === (sel.key ?? null) && ui.vault === (sel.vault ?? null)
+      return el(
+        'button',
+        {
+          type: 'button',
+          class: `nav${on ? ' on' : ''}`,
+          'aria-current': on ? 'page' : null,
+          onclick: () => {
+            Object.assign(ui, { which: 'all', key: null, vault: null }, sel)
+            ui.selected = ui.editing = null
+            shell.classList.remove('side-open')
+            renderSide()
+            renderList()
+            renderDetail()
+          },
+        },
+        icon(ico),
+        el('span', {}, label),
+        extra != null && el('span', { class: 'count' }, extra),
+      )
+    }
+    side.replaceChildren(
+      wordmark('side-mark'),
+      entry('All items', 'layers', { which: 'all' }),
+      ...list.map((a) =>
+        el(
+          'div',
+          { class: 'group' },
+          several && el('p', { class: 'group-label' }, `${a.username} on ${hostOf(a.server)}`),
+          a.vaults.map((v) => entry(v.name || 'Unnamed vault', 'folder', { which: 'all', key: a.key, vault: v.id }, v.items)),
+        ),
+      ),
+      el('div', { class: 'group' }, entry('Archive', 'archive', { which: 'archive' }), entry('Recently Deleted', 'trash-2', { which: 'deleted' })),
+      el('div', { class: 'side-foot' }, entry('Settings', 'settings', { which: 'settings' }), el('button', { type: 'button', class: 'nav', onclick: () => ask('lock') }, icon('lock'), el('span', {}, 'Lock'))),
+    )
+  })
+}
+
+async function renderList() {
+  if (!listBox) return
+  if (ui.which === 'settings') {
+    listBox.replaceChildren()
+    shell.classList.add('wide-detail')
+    return renderDetail()
+  }
+  shell.classList.remove('wide-detail')
+  const rows0 = await ask('items', { query: ui.query, which: ui.which, key: ui.key, vault: ui.vault })
+  if (!listBox) return
+  ui.rows = rows0
+  const rows = ui.rows.map((r) => {
+    const on = ui.selected && r.id === ui.selected.id && r.vault === ui.selected.vault
+    const quick = el(
+      'span',
+      { class: 'quick' },
+      r.username && iconButton('user', 'Copy username', (e) => (e.stopPropagation(), copy(r.username))),
+      r.has_password && iconButton('copy', 'Copy password', (e) => (e.stopPropagation(), copySecret(r, 'password'))),
+      r.has_totp && iconButton('clock', 'Copy one-time code', (e) => (e.stopPropagation(), copySecret(r, 'totp'))),
+    )
+    return el(
+      'div',
+      { class: `row${on ? ' on' : ''}`, role: 'option', 'aria-selected': on ? 'true' : 'false', tabindex: on || (!ui.selected && r === ui.rows[0]) ? '0' : '-1', onclick: () => select(r), onkeydown: (e) => e.key === 'Enter' && select(r) },
+      monogram(r.title),
+      el('span', { class: 'row-text' }, el('span', { class: 'title' }, r.title || 'Untitled', r.favorite && el('span', { class: 'star', 'aria-label': 'Favorite' }, icon('star'))), el('span', { class: 'sub' }, r.subtitle || KINDS.get(r.kind) || '')),
+      quick,
+    )
+  })
+  if (rows.length) return listBox.replaceChildren(...rows)
+  const empty =
+    ui.query ? `Nothing matches “${ui.query}”.`
+    : ui.which === 'deleted' ? 'Nothing here. Deleted items stay here for 30 days, then they’re gone for good.'
+    : ui.which === 'archive' ? 'Nothing archived. Archived items stay out of your list and autofill.'
+    : 'Add your first login, or import from 1Password or Bitwarden in the Plaintext app.'
+  listBox.replaceChildren(el('div', { class: 'empty' }, el('p', { class: 'muted' }, empty), !ui.query && ui.which === 'all' && el('button', { class: 'primary', type: 'button', onclick: () => newItem() }, icon('plus'), 'New item')))
+}
+
+async function copySecret(r, what) {
+  const { item: it } = await ask('item', r)
+  if (what === 'totp') {
+    const t = totp(it.totp, Date.now() / 1000)
+    return t ? copy(JSON.parse(t)[0]) : say('That one-time code setting isn’t valid.')
+  }
+  copy(it.password)
+}
+
+function select(r) {
+  if (ui.editing && !confirmLeave()) return
+  ui.selected = { key: r.key, vault: r.vault, id: r.id }
+  ui.editing = null
+  shell.classList.add('detail-open')
+  renderList().then(() => listBox?.querySelector('.row.on')?.focus({ preventScroll: true }))
+  renderDetail()
+}
+
+function back() {
+  ui.selected = ui.editing = null
+  shell?.classList.remove('detail-open')
+  renderDetail()
+}
+
+let otpTimer
+let drawn // the item the detail shows, as JSON, so a sync can tell whether it changed
+async function renderDetail() {
+  clearInterval(otpTimer)
+  if (!detail) return
+  if (ui.which === 'settings') return detail.replaceChildren(settingsPage())
+  if (ui.editing) return detail.replaceChildren(editor(ui.editing))
+  if (!ui.selected) return detail.replaceChildren(el('div', { class: 'empty' }, el('p', { class: 'muted' }, ui.rows?.length ? 'Pick an item to see it here.' : '')))
+  const s = ui.selected
+  let it, vaultName, writable
+  try {
+    ;({ item: it, vault_name: vaultName, writable } = await ask('item', s))
+  } catch {
+    if (ui.selected !== s) return
+    ui.selected = null
+    return renderDetail()
+  }
+  // Another item was picked (or an editor opened) while this one loaded: never show, or act on, a stale one.
+  if (!detail || ui.selected !== s || ui.editing || ui.which === 'settings') return
+  const trashed = it.trashed > 0 && it.archived
+  const act = (label, ico, run, cls = '') => el('button', { type: 'button', class: cls, onclick: run }, icon(ico), label)
+  // The other flag as this device has it now: a sync may have changed it since this was drawn.
+  const flags = (want) =>
+    ask('item', s)
+      .then((r) => (r.item.trashed > 0 && r.item.archived ? say('This item was deleted on another device.') : ask('setFlags', { ...s, favorite: !!r.item.favorite, archived: !!r.item.archived, ...want })))
+      .then(refresh, (e) => say(explain(e)))
+  const actions = !writable
+    ? [el('p', { class: 'note' }, 'You can only view this vault.')]
+    : trashed
+      ? [act('Restore', 'archive-restore', () => ask('setTrashed', { ...s, trashed: false }).then(refresh, (e) => say(explain(e)))), act('Delete for good', 'trash-2', () => purge(s, it), 'danger')]
+      : [
+          act('Edit', 'pen-line', () => editLatest(s)),
+          act(it.favorite ? 'Unfavorite' : 'Favorite', 'star', () => flags({ favorite: !it.favorite })),
+          act(it.archived ? 'Unarchive' : 'Archive', 'archive', () => flags({ archived: !it.archived })),
+          act('Delete', 'trash-2', () => trash(s), 'danger'),
+        ]
+  const fields = []
+  if (it.username) fields.push(valueRow('Username', it.username))
+  if (it.password) fields.push(secretRow('Password', it.password))
+  if (it.totp) fields.push(otpRow(it.totp))
+  for (const u of it.urls ?? []) fields.push(urlRow(u))
+  for (const sec of it.sections ?? []) {
+    const rows = sec.fields.filter((f) => f.value).map((f) => (SECRET.has(f.type) ? secretRow(f.label, f.value, f.type === 'ssh_key') : f.type === 'url' ? urlRow(f.value, f.label) : valueRow(f.label, f.value)))
+    if (rows.length) fields.push(el('div', { class: 'section' }, sec.title && el('h3', {}, sec.title), rows))
+  }
+  if (it.notes) fields.push(el('div', { class: 'field-view' }, el('span', { class: 'label' }, 'Notes'), el('p', { class: 'notes' }, it.notes)))
+  if (it.tags?.length) fields.push(el('div', { class: 'field-view' }, el('span', { class: 'label' }, 'Tags'), el('p', { class: 'tags' }, it.tags.map((t) => el('span', { class: 'tag' }, t)))))
+  if (it.files?.length) fields.push(el('div', { class: 'field-view' }, el('span', { class: 'label' }, 'Attachments'), el('ul', { class: 'files' }, it.files.map((f) => el('li', {}, `${f.name} (${Math.ceil(f.size / 1024)} KB)`)))))
+  if (it.password_history?.length)
+    fields.push(el('details', { class: 'history' }, el('summary', {}, `Password history (${it.password_history.length})`), it.password_history.map((p) => secretRow(date(p.changed), p.password))))
+  drawn = JSON.stringify(it)
+  detail.replaceChildren(
+    el(
+      'article',
+      { class: 'item' },
+      el('header', { class: 'item-head' }, iconButton('arrow-left', 'Back to the list', back, 'icon-btn only-narrow'), monogram(it.title), el('div', {}, el('h2', {}, it.title || 'Untitled'), el('p', { class: 'muted' }, `${vaultName} · ${KINDS.get(it.kind) ?? it.kind ?? 'Item'}`))),
+      trashed && el('p', { class: 'note' }, `Deleted ${date(it.trashed)}. It’s deleted for good 30 days after that.`),
+      el('div', { class: 'item-actions' }, actions),
+      fields,
+      el('p', { class: 'note dates' }, it.created ? `Created ${date(it.created)}` : '', it.updated ? ` · Updated ${date(it.updated)}` : ''),
+    ),
+  )
+}
+
+const refresh = () => (renderList(), renderDetail(), renderSide())
+
+function valueRow(label, value) {
+  return el('div', { class: 'field-view' }, el('span', { class: 'label' }, label), el('div', { class: 'value-row' }, el('span', { class: 'value' }, value), iconButton('copy', `Copy ${label.toLowerCase()}`, () => copy(value))))
+}
+
+function secretRow(label, value, multiline = false) {
+  const v = el('span', { class: `value mono${multiline ? ' multiline' : ''}` }, '••••••••••••')
+  let shown = false
+  const eye = iconButton('eye', `Show ${label.toLowerCase()}`, () => {
+    shown = !shown
+    v.textContent = shown ? value : '••••••••••••'
+    eye.replaceChildren(icon(shown ? 'eye-off' : 'eye'))
+    eye.setAttribute('aria-label', `${shown ? 'Hide' : 'Show'} ${label.toLowerCase()}`)
+  })
+  return el(
+    'div',
+    { class: 'field-view' },
+    el('span', { class: 'label' }, label),
+    el('div', { class: 'value-row' }, v, eye, !multiline && iconButton('keyboard', 'Large type', () => largeType(value)), iconButton('copy', `Copy ${label.toLowerCase()}`, () => copy(value))),
+  )
+}
+
+function urlRow(url, label = 'Website') {
+  const safe = /^https?:\/\//i.test(url)
+  return el(
+    'div',
+    { class: 'field-view' },
+    el('span', { class: 'label' }, label),
+    el('div', { class: 'value-row' }, safe ? el('a', { href: url, target: '_blank', rel: 'noopener noreferrer', class: 'value' }, url) : el('span', { class: 'value' }, url), iconButton('copy', 'Copy website', () => copy(url))),
+  )
+}
+
+function otpRow(spec) {
+  const code = el('span', { class: 'value mono otp' })
+  const left = el('span', { class: 'note' })
+  const ring = el('span', { class: 'ring', 'aria-hidden': 'true' })
+  let current = ''
+  const tick = () => {
+    const t = totp(spec, Date.now() / 1000)
+    if (!t) return (code.textContent = 'This one-time code setting isn’t valid.')
+    const [c, s] = JSON.parse(t)
+    current = c
+    code.textContent = `${c.slice(0, c.length / 2)} ${c.slice(c.length / 2)}`
+    left.textContent = `${s} s`
+    ring.style.setProperty('--left', s / 30)
+  }
+  tick()
+  // Two views drawn at once (a refresh while one loads) keep one timer, never a stray one that outlives its view.
+  clearInterval(otpTimer)
+  otpTimer = setInterval(tick, 1000)
+  return el('div', { class: 'field-view' }, el('span', { class: 'label' }, 'One-time code'), el('div', { class: 'value-row' }, code, ring, left, iconButton('copy', 'Copy one-time code', () => copy(current))))
+}
+
+async function trash(s) {
+  try {
+    await ask('setTrashed', { ...s, trashed: true })
+  } catch (e) {
+    return say(explain(e))
+  }
+  back()
+  refresh()
+  toast('Moved to Recently Deleted.', { label: 'Undo', run: () => ask('setTrashed', { ...s, trashed: false }).then(refresh, (e) => say(explain(e))) })
+}
+
+async function purge(s, it) {
+  if (!confirm(`Delete “${it.title || 'Untitled'}” for good? This can’t be undone.`)) return
+  try {
+    await ask('purge', s)
+    back()
+    refresh()
+  } catch (e) {
+    say(explain(e))
+  }
+}
+
+// ---------- Add and edit ----------
+
+function writableVaults() {
+  return (ui.vaults ?? []).flatMap((a) => a.vaults.filter((v) => v.writable).map((v) => ({ ...v, key: a.key, account: `${a.username} on ${hostOf(a.server)}` })))
+}
+
+function newItem() {
+  if (ui.editing && !confirmLeave()) return
+  const vs = writableVaults()
+  if (!vs.length) return say('None of your vaults can take new items here.')
+  const into = vs.find((v) => v.key === ui.key && v.id === ui.vault) ?? vs.find((v) => v.default) ?? vs[0]
+  const it = JSON.parse(itemTemplate('login'))
+  it.password = quickPassword()
+  // Its id now, so saving again after a save that was kept here edits it instead of adding another.
+  ui.editing = { item: it, key: into.key, vault: into.id, id: newItemId(), fresh: true, dirty: false }
+  ui.selected = null
+  if (ui.which === 'settings') ui.which = 'all'
+  shell.classList.add('detail-open')
+  refresh()
+}
+
+/** Edit what this device has now, never a copy drawn before a sync changed it: a save writes every field back. */
+function editLatest(sel) {
+  return ask('item', sel).then(
+    (r) => (ui.selected !== sel || ui.editing ? null : r.writable && !(r.item.trashed > 0 && r.item.archived) ? edit(sel, r.item) : say('This item can’t be edited here.')),
+    (e) => say(explain(e)),
+  )
+}
+
+function edit(s, it) {
+  // `was`: the item as the editor opened it, to tell at Save whether another device changed it meanwhile.
+  ui.editing = { item: structuredClone(it), was: JSON.stringify(it), key: s.key, vault: s.vault, id: s.id, fresh: false, dirty: false }
+  renderDetail()
+}
+
+function confirmLeave() {
+  return !ui.editing?.dirty || confirm('Discard your changes to this item?')
+}
+
+/** The editor: built-in fields for the kind, its sections' fields, notes and tags. */
+function editor(e) {
+  const it = e.item
+  const dirty = () => (e.dirty = true)
+  const form = el('form', { class: 'item editor', oninput: dirty, onsubmit: (ev) => (ev.preventDefault(), save()) })
+  const err = el('p', { class: 'error', role: 'alert' })
+  const saveBtn = el('button', { class: 'primary', type: 'submit' }, 'Save')
+  const title = input({ value: it.title, placeholder: 'Title', 'aria-label': 'Title', class: 'title-input', oninput: (x) => (it.title = x.target.value) })
+  const parts = []
+  let vaultSel
+  if (e.fresh) {
+    const vs = writableVaults()
+    const several = new Set(vs.map((v) => v.key)).size > 1
+    parts.push(
+      el(
+        'div',
+        { class: 'two' },
+        field(
+          'Kind',
+          el(
+            'select',
+            {
+              onchange: (x) => {
+                const next = JSON.parse(itemTemplate(x.target.value))
+                for (const k of ['title', 'notes', 'tags']) next[k] = it[k]
+                if (['login', 'password'].includes(next.kind)) Object.assign(next, { username: it.username, password: it.password || quickPassword(), urls: it.urls, totp: it.totp })
+                e.item = next
+                renderDetail()
+              },
+            },
+            [...KINDS].map(([id, name]) => el('option', { value: id, selected: id === it.kind }, name)),
+          ),
+        ),
+        field(
+          'Vault',
+          (vaultSel = el(
+            'select',
+            // A save that failed still left the item in its vault here: saving it elsewhere would make a second copy.
+            { disabled: e.kept, onchange: (x) => ([e.key, e.vault] = x.target.value.split(/\|(?=[^|]*$)/)) },
+            vs.map((v) => el('option', { value: `${v.key}|${v.id}`, selected: v.key === e.key && v.id === e.vault }, several ? `${v.name} (${v.account})` : v.name || 'Unnamed vault')),
+          )),
+        ),
+      ),
+    )
+  }
+  parts.push(field('Title', title))
+  const login = it.kind === 'login'
+  if (login) parts.push(field('Username', input({ value: it.username ?? '', autocomplete: 'off', oninput: (x) => (it.username = x.target.value) })))
+  if (login || it.kind === 'password' || it.password) {
+    const pw = passwordField({ scope: 'item', value: it.password ?? '', autocomplete: 'new-password', onInput: (v) => (it.password = v) })
+    pw.box.querySelector('.pw-row').append(iconButton('refresh-cw', 'New password', () => (pw.set(quickPassword()), dirty())))
+    parts.push(field('Password', pw.box))
+  }
+  if (login || it.urls?.length) {
+    it.urls = it.urls?.length ? it.urls : ['']
+    const list = el('div', { class: 'stack' })
+    const drawUrls = () =>
+      list.replaceChildren(
+        ...it.urls.map((u, i) => el('div', { class: 'inline' }, input({ type: 'url', value: u, placeholder: 'https://example.com', 'aria-label': `Website ${i + 1}`, oninput: (x) => (it.urls[i] = x.target.value) }), it.urls.length > 1 && iconButton('x', 'Remove this website', () => (it.urls.splice(i, 1), dirty(), drawUrls())))),
+        el('button', { type: 'button', class: 'link', onclick: () => (it.urls.push(''), drawUrls()) }, icon('plus'), 'Add a website'),
+      )
+    drawUrls()
+    parts.push(el('div', { class: 'field' }, el('span', { class: 'label' }, 'Websites'), list))
+  }
+  if (login || it.totp) parts.push(field('One-time code', input({ class: 'mono', value: it.totp ?? '', placeholder: 'otpauth:// link or secret', oninput: (x) => (it.totp = x.target.value) }), 'Paste the otpauth:// link or the secret the site shows when you turn on two-factor sign-in.'))
+  const sections = el('div', { class: 'stack' })
+  const drawSections = () => sections.replaceChildren(...(it.sections ?? []).map((sec, si) => sectionEditor(it, sec, si, drawSections, dirty)))
+  drawSections()
+  parts.push(sections)
+  const addType = el('select', { 'aria-label': 'Type of the new field' }, FIELD_TYPES.map(([v, l]) => el('option', { value: v }, l)))
+  parts.push(
+    el(
+      'div',
+      { class: 'inline add-field' },
+      addType,
+      el(
+        'button',
+        {
+          type: 'button',
+          onclick: () => {
+            it.sections ||= []
+            if (!it.sections.length) it.sections.push({ fields: [] })
+            it.sections.at(-1).fields.push({ label: FIELD_TYPES.find(([v]) => v === addType.value)[1], type: addType.value, value: '' })
+            dirty()
+            drawSections()
+            sections.querySelector('.field-edit:last-of-type input')?.focus()
+          },
+        },
+        icon('plus'),
+        'Add field',
+      ),
+    ),
+  )
+  parts.push(field('Notes', el('textarea', { rows: 5, oninput: (x) => (it.notes = x.target.value) }, it.notes ?? '')))
+  parts.push(field('Tags', input({ value: (it.tags ?? []).join(', '), placeholder: 'work, family', oninput: (x) => (it.tags = x.target.value.split(',')) }), 'Separate tags with commas.'))
+
+  async function save() {
+    err.textContent = ''
+    busy(saveBtn, true)
+    const at = { key: e.key, vault: e.vault, id: e.id } // where this save went, should the picker change meanwhile
+    try {
+      it.urls = (it.urls ?? []).filter((u) => u.trim())
+      // `was`: the core refuses it if a sync changed the item under the editor.
+      const id = await ask('putItem', { ...at, fresh: e.fresh, item: it, was: e.fresh ? null : e.was })
+      ui.selected = { key: at.key, vault: at.vault, id }
+      ui.editing = null
+      refresh()
+    } catch (x) {
+      // A save writes every field, so the other device's change would survive only in the item's history.
+      if (x.name === 'changed') {
+        if (!confirm('This item was changed on another device while you were editing it. Save your version over that change? It stays in the item’s history.')) return
+        e.was = x.was
+        return await save()
+      }
+      err.textContent = explain(x)
+      // Off the screen (another tab took over meanwhile): said where it's still seen.
+      if (!form.isConnected) say(explain(x))
+      // A refusal may still have kept the change here: what to compare the next Save with (read by the core in the save's own turn).
+      if (!e.fresh && x.was) e.was = x.was
+      if (e.fresh && !e.kept && (await ask('item', at).then(() => true, () => false))) {
+        Object.assign(e, at)
+        vaultSel.value = `${at.key}|${at.vault}`
+        e.kept = vaultSel.disabled = true
+        // Redrawn meanwhile (the Kind changed): the picker on screen is a new one.
+        if (ui.editing === e && !vaultSel.isConnected) renderDetail()
+      }
+    } finally {
+      busy(saveBtn, false)
+    }
+  }
+  const cancel = () => {
+    if (!confirmLeave()) return
+    ui.editing = null
+    if (e.fresh) back()
+    else renderDetail()
+  }
+  form.append(
+    el('header', { class: 'item-head' }, el('h2', {}, e.fresh ? 'New item' : `Edit ${it.title || 'item'}`)),
+    ...parts,
+    el('div', { class: 'editor-foot' }, err, el('div', { class: 'actions' }, saveBtn, el('button', { type: 'button', onclick: cancel }, 'Cancel'))),
+  )
+  queueMicrotask(() => title.focus())
+  return form
+}
+
+const FIELD_TYPES = [
+  ['text', 'Text'],
+  ['concealed', 'Password'],
+  ['email', 'Email'],
+  ['url', 'URL'],
+  ['phone', 'Phone'],
+  ['date', 'Date'],
+  ['month_year', 'Month and year'],
+  ['address', 'Address'],
+  ['otp', 'One-time code'],
+]
+
+function sectionEditor(it, sec, si, redraw, dirty) {
+  return el(
+    'fieldset',
+    { class: 'section-edit' },
+    el('legend', {}, input({ value: sec.title ?? '', placeholder: 'Section (optional)', 'aria-label': 'Section name', oninput: (x) => (sec.title = x.target.value) })),
+    sec.fields.map((f, fi) => {
+      const kind = f.type
+      const props = { value: f.value, 'aria-label': f.label || 'Value', oninput: (x) => (f.value = x.target.type === 'checkbox' ? String(x.target.checked) : x.target.value) }
+      const control =
+        kind === 'ssh_key' || kind === 'address'
+          ? el('textarea', { rows: kind === 'ssh_key' ? 4 : 3, class: kind === 'ssh_key' ? 'mono' : '', 'aria-label': props['aria-label'], oninput: props.oninput }, f.value)
+          : SECRET.has(kind)
+            ? passwordField({ value: f.value, autocomplete: 'off', 'aria-label': props['aria-label'], onInput: (v) => (f.value = v) }).box
+            : input({ ...props, type: { email: 'email', url: 'url', phone: 'tel', date: 'date', month_year: 'month' }[kind] ?? 'text' })
+      return el(
+        'div',
+        { class: 'field-edit' },
+        input({ class: 'label-input', value: f.label, 'aria-label': 'Field name', oninput: (x) => (f.label = x.target.value) }),
+        el('div', { class: 'inline' }, control, iconButton('x', `Remove ${f.label || 'this field'}`, () => (sec.fields.splice(fi, 1), sec.fields.length || sec.title || it.sections.splice(si, 1), dirty(), redraw()))),
+      )
+    }),
+  )
+}
+
+// ---------- Settings ----------
+
+function settingsPage() {
+  const lockSel = el(
+    'select',
+    { onchange: async (x) => (await ask('setSettings', { lockMinutes: +x.target.value }), say('Saved.')) },
+    [1, 5, 10, 30, 60, 240].map((m) => el('option', { value: m, selected: m === ui.settings?.lockMinutes }, m < 60 ? `After ${m} minute${m > 1 ? 's' : ''}` : `After ${m / 60} hour${m > 60 ? 's' : ''}`)),
+  )
+  const keys = [
+    [`${MOD}F`, 'Search'],
+    ['↑ ↓', 'Move through the list'],
+    [`${MOD}C`, 'Copy the password of the selected item'],
+    [`${MOD}⇧C`, 'Copy its username'],
+    [`${MOD}E`, 'Edit it'],
+    ['N', 'New item'],
+    ['Esc', 'Back'],
+  ]
+  return el(
+    'article',
+    { class: 'item settings' },
+    el('header', { class: 'item-head' }, iconButton('arrow-left', 'Back', () => ((ui.which = 'all'), refresh()), 'icon-btn only-narrow'), el('h2', {}, 'Settings')),
+    el('h3', {}, 'Accounts'),
+    el(
+      'ul',
+      { class: 'accounts' },
+      ui.accounts.map((a) =>
+        el(
+          'li',
+          {},
+          el('span', {}, el('strong', {}, a.username), el('span', { class: 'muted' }, ` on ${hostOf(a.server)}`)),
+          el(
+            'button',
+            {
+              type: 'button',
+              class: 'danger',
+              onclick: async () => {
+                if (!confirm(`Sign out of ${a.username} on ${hostOf(a.server)} in this browser? Changes that haven’t synced yet are lost. You’ll need your Emergency Kit to sign in again.`)) return
+                await ask('remove', { key: a.key })
+                route()
+              },
+            },
+            'Sign out of this account',
+          ),
+        ),
+      ),
+    ),
+    el('button', { type: 'button', onclick: () => welcome(true) }, icon('plus'), 'Add account'),
+    el('h3', {}, 'Security'),
+    field('Lock Plaintext', lockSel, 'When you haven’t used it for this long. Reloading or closing the page locks it too.'),
+    el('h3', {}, 'Keyboard'),
+    el('dl', { class: 'keys' }, keys.flatMap(([k, d]) => [el('dt', {}, el('kbd', {}, k)), el('dd', {}, d)])),
+    el('h3', {}, 'About'),
+    el(
+      'p',
+      { class: 'note' },
+      'Plaintext uses post-quantum cryptography: ML-KEM-768 with X25519 to seal vault keys, and ML-DSA-65 with Ed25519 for signatures. Your server keeps the vaults only as ciphertext, so nobody who breaks in can read them or crack your password offline. It still sees usernames, device names, IP addresses, who shares which vault, item counts, sizes and timing.',
+    ),
+    el(
+      'p',
+      { class: 'note' },
+      'This web app is the same open-source code on every server, built reproducibly from the Plaintext repository, and it runs only in your browser. Copied secrets clear from the clipboard after ',
+      String(CLEAR_S),
+      ' seconds.',
+    ),
+  )
+}
+
+// ---------- Keyboard (UI.md "Home") ----------
+
+function listKeys(e) {
+  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
+  e.preventDefault()
+  const rows = [...listBox.querySelectorAll('.row')]
+  if (!rows.length) return
+  const at = rows.indexOf(document.activeElement)
+  const next = rows[Math.max(0, Math.min(rows.length - 1, at < 0 ? 0 : at + (e.key === 'ArrowDown' ? 1 : -1)))]
+  next.focus()
+  next.click()
+}
+
+addEventListener('keydown', (e) => {
+  if (!shell?.isConnected || document.querySelector('dialog[open]')) return
+  const mod = MAC ? e.metaKey : e.ctrlKey
+  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)
+  const k = e.key.toLowerCase()
+  if (mod && k === 'f') {
+    e.preventDefault()
+    search.focus()
+    search.select()
+  } else if (mod && k === 'c' && !typing && !getSelection().toString() && ui.selected) {
+    const r = ui.rows.find((x) => x.id === ui.selected.id && x.vault === ui.selected.vault)
+    if (!r) return
+    e.preventDefault()
+    if (e.shiftKey) r.username && copy(r.username)
+    else if (r.has_password) copySecret(r, 'password')
+  } else if (mod && k === 'e' && ui.selected && !ui.editing) {
+    e.preventDefault()
+    editLatest(ui.selected)
+  } else if ((mod && k === 'n') || (k === 'n' && !typing && !mod && !e.altKey)) {
+    e.preventDefault()
+    newItem()
+  } else if (k === 'escape' && !typing) {
+    if (ui.editing) {
+      if (!confirmLeave()) return
+      ui.editing = null
+      return ui.selected ? renderDetail() : back()
+    }
+    if (shell.classList.contains('side-open')) return shell.classList.remove('side-open')
+    back()
+    search.focus()
+  }
+})
+
+// Leaving with an editor open would lose its changes.
+addEventListener('beforeunload', (e) => {
+  if (ui.editing?.dirty || (kit.open && !kit.saved)) e.preventDefault()
+})

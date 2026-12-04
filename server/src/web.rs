@@ -28,24 +28,12 @@ pub fn origin_ok(o: &str) -> bool {
 }
 
 /// `docs/app/`, built by `wasm/build.sh web` and committed, so the server's copy
-/// is byte for byte the one getplaintext.org serves. A test checks the list is whole.
+/// is byte for byte the one getplaintext.org serves. `wasm/web.sh` writes the list
+/// (`web_bundle.rs`), and a test checks it's whole.
 macro_rules! bundle {
     ($($path:literal),* $(,)?) => { &[$(($path, include_bytes!(concat!("../../docs/app/", $path)))),*] };
 }
-const FILES: &[(&str, &[u8])] = bundle![
-    "index.html",
-    "app.js",
-    "core.js",
-    "style.css",
-    "favicon.svg",
-    "SHA256SUMS",
-    "lib/icons.js",
-    "lib/net.js",
-    "lib/style.css",
-    "lib/ui.js",
-    "pkg/plaintext_wasm.js",
-    "pkg/plaintext_wasm_bg.wasm",
-];
+const FILES: &[(&str, &[u8])] = include!("web_bundle.rs");
 
 pub fn routes(on: bool) -> Router {
     if !on {
@@ -182,10 +170,15 @@ mod tests {
         assert_eq!(r.headers()["content-type"], "text/html; charset=utf-8");
         assert_eq!(r.headers()["x-frame-options"], "DENY");
         assert_eq!(r.headers()["content-security-policy"], "frame-ancestors 'none'");
-        let wasm = send(&agent, "GET", &format!("{url}/app/pkg/plaintext_wasm_bg.wasm"), &[]);
+        // Under the hashed name index.html gives it, whatever the query.
+        let name = super::FILES.iter().map(|(p, _)| *p).find(|p| p.ends_with(".wasm")).unwrap();
+        let html = send(&agent, "GET", &format!("{url}/app/"), &[]).into_body().read_to_string().unwrap();
+        assert!(html.contains(&format!("data-src=\"{name}\"")), "{name}");
+        let wasm = send(&agent, "GET", &format!("{url}/app/{name}?x"), &[]);
         assert_eq!(wasm.headers()["content-type"], "application/wasm");
         let bytes = wasm.into_body().read_to_vec().unwrap();
-        assert_eq!(bytes, std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../docs/app/pkg/plaintext_wasm_bg.wasm")).unwrap());
+        assert_eq!(bytes, std::fs::read(format!("{}/../docs/app/{name}", env!("CARGO_MANIFEST_DIR"))).unwrap());
+        assert_eq!(send(&agent, "GET", &format!("{url}/app/app.js"), &[]).status(), 404);
         assert_eq!(send(&agent, "GET", &format!("{url}/app/../Cargo.toml"), &[]).status(), 404);
         assert_eq!(send(&agent, "GET", &format!("{url}/app/nope.js"), &[]).status(), 404);
         let r = send(&agent, "GET", &format!("{url}/app"), &[]);
@@ -219,6 +212,6 @@ mod tests {
         found.sort();
         let mut listed: Vec<String> = super::FILES.iter().map(|(p, _)| p.to_string()).collect();
         listed.sort();
-        assert_eq!(found, listed, "server/src/web.rs FILES must list every file in docs/app");
+        assert_eq!(found, listed, "rerun wasm/web.sh: server/src/web_bundle.rs must list every file in docs/app");
     }
 }

@@ -7,7 +7,7 @@
 #                            differ, so every tool version is pinned here.
 #   wasm/build.sh extension  into extension/pkg/, the browser extension's core
 #                            (with the `extension` feature; built, not committed).
-#   wasm/build.sh web        the same core into docs/app/pkg/, the web app's
+#   wasm/build.sh web        the same core into web/pkg/, the web app's
 #                            (committed and checked like docs/s), then wasm/web.sh.
 #
 # The committed build is linux/amd64's: Cargo mixes the host triple into symbol
@@ -25,7 +25,7 @@ mode=${1:-viewer}
 case $mode in
 viewer) out="$root/target/wasm-viewer" features=--no-default-features && rm -rf "$out" ;;
 extension) out="$root/extension/pkg" features= ;;
-web) out="$root/docs/app/pkg" features= ;;
+web) out="$root/web/pkg" features= ;;
 *) echo "usage: wasm/build.sh [extension|web]" >&2 && exit 2 ;;
 esac
 

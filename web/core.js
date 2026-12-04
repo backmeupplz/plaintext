@@ -27,10 +27,16 @@ const SIGNIN_FOR_MS = 5 * 60_000
 /** Load the core, after checking its bytes against the hash index.html pins. */
 export const ready = (async () => {
   if (!crypto.subtle) throw new Error('Plaintext needs a secure connection: open this page over https://.')
-  const want = document.querySelector('meta[name=plaintext-wasm]').content
-  const bytes = await (await fetch(new URL('pkg/plaintext_wasm_bg.wasm', import.meta.url), { cache: 'no-store' })).arrayBuffer()
-  const got = `sha256-${btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))))}`
-  if (got !== want) throw new Error("Plaintext's code didn't match its published hash, so it wasn't started. Reload the page; if this keeps happening, tell us.")
+  // Its file's name carries its hash (wasm/web.sh), so no cache can hand this page another build's.
+  const { content: want, dataset } = document.querySelector('meta[name=plaintext-wasm]')
+  const load = async (cache) => {
+    const bytes = await (await fetch(new URL(dataset.src, import.meta.url), { cache })).arrayBuffer()
+    const got = `sha256-${btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))))}`
+    return got === want ? bytes : null
+  }
+  // A cache holding bad bytes under that name would outlive a reload, so ask the server itself once.
+  const bytes = (await load('default')) ?? (await load('reload'))
+  if (!bytes) throw new Error("Plaintext's code didn't match its published hash, so it wasn't started. Reload the page; if this keeps happening, tell us.")
   await init({ module_or_path: bytes })
 })()
 

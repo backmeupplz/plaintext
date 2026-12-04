@@ -320,7 +320,7 @@ pub async fn leave<T: AsyncTransport>(s: &mut Session<T>, vault: &str) -> Result
     s.leave_vault_async(&id).await
 }
 
-// ---------- The web app (docs/app; DESIGN "The web app") ----------
+// ---------- The web app (web/; DESIGN "The web app") ----------
 
 /// What signing up hands back: the Secret Key always, once the account exists,
 /// even if signing in right after failed (`session` is then that error and

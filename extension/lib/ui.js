@@ -4,7 +4,7 @@ import { icon } from './icons.js'
 export { icon }
 
 let backend = null
-/** Where `ask` goes instead of the background: the web app's own core (docs/app/core.js). */
+/** Where `ask` goes instead of the background: the web app's own core (web/core.js). */
 export function useBackend(f) {
   backend = f
 }

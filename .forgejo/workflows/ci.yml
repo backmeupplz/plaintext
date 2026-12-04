@@ -3,7 +3,7 @@ name: CI
 on:
   push:
     branches: [main]
-    # docs/s and docs/app hold the built wasm, which the wasm job checks.
+    # docs/s, docs/app and web/pkg hold the built wasm, which the wasm job checks.
     paths: ["**", "!*.md", "!docs/**", docs/s/**, docs/app/**]
   pull_request:
 
@@ -176,9 +176,9 @@ jobs:
         run: |
           wasm/build.sh
           wasm/build.sh web
-          git status --porcelain docs/s docs/app
+          git status --porcelain docs/s docs/app web server/src/web_bundle.rs
           test -z "$(git status --porcelain docs/s)" || { echo "Run wasm/build.sh and commit docs/s/"; exit 1; }
-          test -z "$(git status --porcelain docs/app)" || { echo "Run wasm/build.sh web and commit docs/app/"; exit 1; }
+          test -z "$(git status --porcelain docs/app web server/src/web_bundle.rs)" || { echo "Run wasm/build.sh web and commit docs/app/, web/pkg/ and server/src/web_bundle.rs"; exit 1; }
 
   # Also on every push to main, outside the PR time budget: our own PRs build and test on macOS only, and this is the
   # Linux build (the CLI's Linux-only security-key code, glibc) that would otherwise only show up at release.
@@ -220,9 +220,9 @@ jobs:
       - run: wasm/build.sh && wasm/build.sh web
       - name: docs/s and docs/app match the source
         run: |
-          git status --porcelain docs/s docs/app
+          git status --porcelain docs/s docs/app web server/src/web_bundle.rs
           test -z "$(git status --porcelain docs/s)" || { echo "Run wasm/build.sh and commit docs/s/"; exit 1; }
-          test -z "$(git status --porcelain docs/app)" || { echo "Run wasm/build.sh web and commit docs/app/"; exit 1; }
+          test -z "$(git status --porcelain docs/app web server/src/web_bundle.rs)" || { echo "Run wasm/build.sh web and commit docs/app/, web/pkg/ and server/src/web_bundle.rs"; exit 1; }
       - run: wasm/build.sh extension
       - run: PLAINTEXT_REQUIRE_PKG=1 cargo test --locked -p plaintext-wasm --test extension
       - run: python3 extension/package.py
