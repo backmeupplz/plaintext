@@ -42,6 +42,10 @@ The emulator reaches it at `http://10.0.2.2:7982`, and the CLI on the Mac at `ht
 
 On a busy machine the emulator's Chrome may draw pages black (or the emulator hang while it starts its GPU). The page still works underneath: `adb shell am set-debug-app --persistent com.android.chrome`, `adb forward tcp:9222 localabstract:chrome_devtools_remote`, and read it through `http://localhost:9222/json` with the DevTools protocol. `adb shell 'echo "_ --disable-fre --no-first-run" > /data/local/tmp/chrome-command-line'` skips Chrome's first-run screens (`--disable-gpu` crashes it).
 
+## Buying a plan
+
+Google Play's billing only runs in a build Google Play installed: the internal testing track of the Play Console app "Plaintext Passwords" (com.borodutch.plaintext; testers are the account's license testers). A downloaded or `adb install`ed APK offers Stripe's checkout instead. The server lists the products (`PLAINTEXT_PLAY_PRODUCTS=cloud`, base plans `monthly` and `yearly`); during a trial Settings → your account shows "Subscribe for … a month / a year". A license tester's purchase is free: on vault.getplaintext.org it ties the subscription without paying for a plan, and only a server with `PLAINTEXT_STORE_TESTS=1` (never vault.getplaintext.org) turns it into one. After paying, the plan turns into Personal and *Manage subscription* opens Google Play's subscriptions page.
+
 ## Emulator tips
 
 `adb emu finger touch 1` acts as a fingerprint once one is enrolled (Settings → Security → Fingerprint). Biometric unlock needs a screen lock PIN.

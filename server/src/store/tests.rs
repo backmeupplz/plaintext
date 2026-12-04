@@ -172,8 +172,9 @@ fn apple_transactions() {
     assert!(apple_tx(&a, &with("bundleId", json!("com.example.other")), false).is_err());
     assert!(apple_tx(&a, &with("productId", json!("lifetime")), false).is_err());
     let sandbox = with("environment", json!("Sandbox"));
-    assert!(apple_tx(&a, &sandbox, false).is_err());
-    assert!(apple_tx(&a, &sandbox, true).is_ok());
+    // A sandbox purchase (TestFlight, App Review) ties the subscription and pays for nothing, unless the server takes tests.
+    assert_eq!(apple_tx(&a, &sandbox, false).unwrap().2, Paid::Free(NOW + 30 * 86400));
+    assert_eq!(apple_tx(&a, &sandbox, true).unwrap().2, Paid::Until(NOW + 30 * 86400));
     assert!(apple_tx(&a, &with("environment", json!("Xcode")), true).is_err());
     assert_eq!(apple_tx(&a, &with("appAccountToken", Value::Null), false).unwrap().1, None);
 }
@@ -215,14 +216,15 @@ fn play_states() {
         assert_eq!((st.paid, st.ack), (Some(Paid::Ended(None)), None), "{s}");
     }
     assert_eq!(play_state(&p, &purchase("SUBSCRIPTION_STATE_PENDING", &ALICE, later), false, NOW).unwrap().paid, None);
+    assert_eq!(play_state(&p, &purchase("SUBSCRIPTION_STATE_PENDING_PURCHASE_CANCELED", &ALICE, later), false, NOW).unwrap().paid, Some(Paid::Ended(None)));
     let mut v = purchase("SUBSCRIPTION_STATE_ACTIVE", &ALICE, later);
     v["acknowledgementState"] = json!("ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED");
     v["linkedPurchaseToken"] = json!("old-token");
     let st = play_state(&p, &v, false, NOW).unwrap();
     assert_eq!((st.ack, st.linked.as_deref()), (None, Some("old-token")));
     v["testPurchase"] = json!({});
-    assert!(play_state(&p, &v, false, NOW).is_err());
-    assert!(play_state(&p, &v, true, NOW).is_ok());
+    assert_eq!(play_state(&p, &v, false, NOW).unwrap().paid, Some(Paid::Free(NOW + 30 * 86400)), "a license tester's pays for nothing");
+    assert_eq!(play_state(&p, &v, true, NOW).unwrap().paid, Some(Paid::Until(NOW + 30 * 86400)));
     v["lineItems"][0]["productId"] = json!("lifetime");
     assert!(play_state(&p, &v, true, NOW).is_err());
     v = purchase("SUBSCRIPTION_STATE_ACTIVE", &ALICE, later);
@@ -394,11 +396,14 @@ fn play_purchases() {
     assert_eq!(lock(&db).query_row("SELECT COUNT(*) FROM store_subs WHERE id = 'tok-pending'", [], |r| r.get::<_, i64>(0)).unwrap(), 0);
     play_refresh(&cfg, &db, "tok-pending", Some(&ALICE)).unwrap();
     let row: (u64, bool) = lock(&db).query_row("SELECT until, paid FROM store_subs WHERE id = 'tok-pending'", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
-    assert_eq!(row, (0, false));
-    // It bills nothing yet: an account with only a pending one is billed nowhere, and offered Stripe's checkout.
+    assert!(!row.1 && row.0 > now() && row.0 <= now() + PENDING_HOLD, "{row:?}");
+    // It pays for nothing yet, but holds back other sales for a few days: billed by Play, which may yet charge.
     lock(&db).execute("UPDATE store_subs SET account_id = ? WHERE id = 'tok-pending'", [&BOB[..]]).unwrap();
-    assert_eq!(billed(&lock(&db), &cfg, &BOB).unwrap().0, Some("play".into()));
     lock(&db).execute("DELETE FROM store_subs WHERE id = 'tok-bob'", []).unwrap();
+    assert_eq!(billed(&lock(&db), &cfg, &BOB).unwrap().0, Some("play".into()));
+    assert!(billed(&lock(&db), &cfg, &BOB).unwrap().2);
+    // One abandoned after that bills nothing: an account with only that is billed nowhere, and offered Stripe's checkout.
+    lock(&db).execute("UPDATE store_subs SET until = 0 WHERE id = 'tok-pending'", []).unwrap();
     assert_eq!(billed(&lock(&db), &cfg, &BOB).unwrap(), (None, None, false));
     assert_eq!(lock(&db).query_row("SELECT until FROM store_subs WHERE id = 'tok-alice-2'", [], |r| r.get::<_, u64>(0)).unwrap(), year);
     // A purchase paying for alice already can't be tied to bob too.
@@ -412,4 +417,32 @@ fn bad_service_account() {
     for sa in ["", "{}", r#"{"client_email":"a@b","private_key":"-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----\n"}"#] {
         assert!(Play::new("p".into(), vec![], sa, None).is_err(), "{sa}");
     }
+}
+
+/// A store payment ends the account's Stripe subscription, once: a lapsed one
+/// Stripe still retries mustn't charge again for time the store sold. A free one
+/// (a store trial, a test purchase) doesn't, nor does another account's.
+#[test]
+fn store_payment_replaces_stripe() {
+    let mut db = db();
+    let t = now();
+    db.execute("INSERT INTO billing(customer, account_id, subscription, until) VALUES ('cus_a', ?, 'sub_a', 0), ('cus_b', ?, 'sub_b', 0)", params![&ALICE[..], &BOB[..]]).unwrap();
+    let replaced = |db: &mut Connection, id: &str| {
+        let tx = db.transaction().unwrap();
+        let r = stripe_replaced(&tx, "apple", id).unwrap();
+        tx.commit().unwrap();
+        r
+    };
+    assert_eq!(rec(&mut db, "apple", "free", Some(&ALICE), true, Paid::Free(t + 86400)), Took::Yes);
+    assert!(replaced(&mut db, "free").is_empty());
+    assert_eq!(rec(&mut db, "apple", "paid", Some(&ALICE), true, Paid::Until(t + 86400)), Took::Yes);
+    assert_eq!(replaced(&mut db, "paid"), vec![("cus_a".to_owned(), Some("sub_a".to_owned()))]);
+    // Kept until Stripe has cancelled it, so a failed cancel is tried again; then forgotten.
+    assert_eq!(replaced(&mut db, "paid").len(), 1, "tried again");
+    let db = Mutex::new(db);
+    stripe_forget(&db, vec![("cus_a".into(), "sub_a".into())]);
+    let mut db = db.into_inner().unwrap();
+    assert!(replaced(&mut db, "paid").is_empty(), "cancelled once");
+    let bob: Option<String> = db.query_row("SELECT subscription FROM billing WHERE customer = 'cus_b'", [], |r| r.get(0)).unwrap();
+    assert_eq!(bob.as_deref(), Some("sub_b"));
 }

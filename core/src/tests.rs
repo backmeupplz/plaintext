@@ -139,6 +139,8 @@ fn account_response(s: &Signup) -> AccountResponse {
         lapsed: false,
         billed: None,
         manage: None,
+        play: vec![],
+        apple: vec![],
         notice: None,
         usage: 0,
         paid: vec![],

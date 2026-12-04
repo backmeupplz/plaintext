@@ -107,6 +107,8 @@ class Model(val context: Context) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val vault = Vault(context)
     val core = PlaintextApp(File(context.noBackupFilesDir, "plaintext").apply { mkdirs() }.path, deviceName(context))
+    /** Google Play's billing, in an app Google Play installed (anywhere else the app links out to pay). */
+    val play: Play? by lazy { if (linksOut(context)) null else Play(this) }
 
     // Left over if the process died while unlocked.
     init { File(context.cacheDir, "open").deleteRecursively() }
@@ -782,6 +784,8 @@ class Model(val context: Context) {
             // Locked meanwhile (by hand, or the last account signed out): nothing shows over the lock screen.
             val lockedMeanwhile = epoch != e
             if (!locked) reload()
+            // Now that the plans are fresh, purchases its server hasn't heard of yet can find their accounts.
+            if (!locked) play?.resend()
             // The server signed this device out of its only open account: that lock still says why.
             if (accounts.isEmpty() && !locked) lock()
             if (first != null) { if (!lockedMeanwhile) show(first!!) } else showProblems()

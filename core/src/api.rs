@@ -497,6 +497,12 @@ pub struct AccountResponse {
     /// Open it only if `manage_page` says it's one of those.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub manage: Option<String>,
+    /// The Google Play and App Store subscription products an app may sell this
+    /// account now, as for `checkout` (empty: none, or this server doesn't sell there).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub play: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub apple: Vec<String>,
     /// Bytes counted against the quota: the vaults in `paid` and the share links and
     /// messages this account and its agents sent (DESIGN "Servers and accounts").
     #[serde(default)]

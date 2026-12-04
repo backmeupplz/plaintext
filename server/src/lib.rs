@@ -1594,6 +1594,8 @@ fn account_now(db: &Connection, cfg: &Config, h: &HeaderMap) -> R<(AccountRespon
         lapsed,
         billed,
         manage,
+        play: cfg.play.as_ref().filter(|_| offer).map(|p| p.products.clone()).unwrap_or_default(),
+        apple: cfg.apple.as_ref().filter(|_| offer).map(|a| a.products.clone()).unwrap_or_default(),
         usage,
         paid,
         // The terms are the people's: an agent's notices go to its owner.
@@ -1949,24 +1951,33 @@ fn erase_account(tx: &Transaction, cfg: &Config, id: &[u8], username: &str, give
 /// failed) is logged for the operator; what led here stands either way.
 // ponytail: one subscription per customer (its latest checkout's); renewals of
 // another one are logged as paying for no account.
-fn cancel_subscriptions(cfg: &Config, customers: Vec<(String, Option<String>)>, why: &str) {
+/// Returns the subscriptions Stripe has cancelled (or had already).
+fn cancel_subscriptions(cfg: &Config, customers: Vec<(String, Option<String>)>, why: &str) -> Vec<(String, String)> {
+    let mut settled = vec![];
     // Well inside the apps' own wait for the deletion's answer.
     let web: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(std::time::Duration::from_secs(10))).http_status_as_error(false).build().into();
     for (customer, sub) in customers {
-        let (Some(key), Some(sub)) = (&cfg.stripe_key, sub) else {
+        let (Some(key), Some(sub)) = (&cfg.stripe_key, &sub) else {
             eprintln!("stripe: customer {customer} pays for nothing now ({why}): cancel its subscription in Stripe");
+            // No key: the operator cancels it by hand, told once.
+            if let Some(sub) = sub {
+                settled.push((customer, sub));
+            }
             continue;
         };
+        let sub = sub.clone();
         let url = format!("{}/v1/subscriptions/{sub}", cfg.stripe_api.as_deref().unwrap_or("https://api.stripe.com"));
         let err = match web.delete(&url).header("authorization", format!("Bearer {key}")).call() {
             Ok(r) if r.status().is_success() => {
                 eprintln!("stripe: cancelled subscription {sub} of customer {customer} ({why})");
+                settled.push((customer, sub));
                 continue;
             }
             Ok(mut r) => {
                 let body = r.body_mut().read_to_string().unwrap_or_default();
                 if stripe_gone(r.status().as_u16(), &body) {
                     eprintln!("stripe: subscription {sub} of customer {customer} was cancelled already ({why}); if it's still live in Stripe, PLAINTEXT_STRIPE_API_KEY is for another Stripe account");
+                    settled.push((customer, sub));
                     continue;
                 }
                 let msg = serde_json::from_str::<serde_json::Value>(&body).ok().and_then(|v| v["error"]["message"].as_str().map(str::to_owned));
@@ -1976,6 +1987,7 @@ fn cancel_subscriptions(cfg: &Config, customers: Vec<(String, Option<String>)>, 
         };
         eprintln!("stripe: couldn't cancel subscription {sub} of customer {customer}, though {why} ({err}): check in Stripe that it's cancelled");
     }
+    settled
 }
 
 /// Whether Stripe's answer to cancelling a subscription says there's no live one by that id: it
@@ -2224,11 +2236,14 @@ async fn stripe(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Conf
                 .map(|r| r.is_some())
             };
             // A later checkout already pays for the account: this one's subscription is the one
-            // replaced, and its customer is kept untied (unless it's the later one's too).
+            // replaced, and its customer is kept untied (unless it's the later one's too). So is it
+            // when a store subscription pays for the account, or may yet bill it (this checkout's
+            // link was handed out before): one subscription at a time.
             // ponytail: a same-customer redelivery of it cancels (and logs) it again; Payment
             // Links make a new customer each time.
+            let store = sub.is_some() && store::store_holds(&db, &account)?;
             if let Some(sub) = sub
-                && newer(&db).map_err(db_err)?
+                && (store || newer(&db).map_err(db_err)?)
             {
                 let tied: Option<Option<Vec<u8>>> = db.query_row("SELECT account_id FROM billing WHERE customer = ?", [customer], |r| r.get(0)).optional().map_err(db_err)?;
                 match tied {
@@ -2245,7 +2260,12 @@ async fn stripe(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Conf
                         .map_err(db_err)?;
                     }
                 }
-                eprintln!("stripe: checkout {id} is older than the one that pays for account {} now, so its subscription {sub} of customer {customer} is replaced: check in Stripe whether it had paid for time still to come, and refund the overlap", hex::encode(&account));
+                if store {
+                    let refund = if o["payment_status"] == "no_payment_required" { "" } else { ": refund what it charged in Stripe" };
+                    eprintln!("stripe: checkout {id} completed while a store subscription pays for account {}, so its subscription {sub} of customer {customer} is cancelled{refund}", hex::encode(&account));
+                } else {
+                    eprintln!("stripe: checkout {id} is older than the one that pays for account {} now, so its subscription {sub} of customer {customer} is replaced: check in Stripe whether it had paid for time still to come, and refund the overlap", hex::encode(&account));
+                }
                 replaced.push((customer.to_owned(), Some(sub.to_owned())));
             } else {
                 // The account's subscriptions from before, which this one replaces: a lapsed plan's

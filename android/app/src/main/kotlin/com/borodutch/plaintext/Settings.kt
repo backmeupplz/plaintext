@@ -1,5 +1,6 @@
 package com.borodutch.plaintext
 
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -50,6 +51,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -292,6 +294,14 @@ fun AccountScreen(account: String) {
                         LabeledValue("Plan", planText(plan), mono = false)
                         if (plan.lapsed) Text("This account is read-only until its plan is renewed. You can still read and export items and delete them for good, and new changes wait on this device until then. If it stays read-only for 12 months with no sign-in, it may be deleted, along with the vaults nobody else uses.", color = P.muted, style = MaterialTheme.typography.bodySmall)
                     }
+                    val play = model.play
+                    if (play != null && plan.play.isNotEmpty()) {
+                        val offers by produceState<List<Play.Offer>?>(null, plan.play) { value = play.offers(plan.play) }
+                        offers?.forEach { o ->
+                            NavRow("Subscribe for ${o.price} ${o.per}", "With Google Play") { model.act("play/buy") { play.buy(context as Activity, o, plan.buyer) } }
+                        }
+                        if (offers?.isEmpty() == true) Text("Google Play can't sell the plan on this device right now. Check that the Play Store is signed in and up to date, then open this screen again.", color = P.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 12.dp))
+                    }
                     val url = plan.checkout?.takeIf { it.startsWith("https://") }
                     if (url != null && canPay) NavRow("Subscribe", "Pay at ${Uri.parse(url).host}") {
                         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
@@ -395,7 +405,7 @@ private fun deletePlanText(billed: String?): String = when (billed) {
 }
 
 /** Google Play requires its own billing in apps it installed, so the link to pay outside the app shows only in other installs (F-Droid, a downloaded APK). */
-private fun linksOut(context: Context): Boolean {
+fun linksOut(context: Context): Boolean {
     val pm = context.packageManager
     val from = runCatching {
         if (Build.VERSION.SDK_INT >= 30) pm.getInstallSourceInfo(context.packageName).installingPackageName

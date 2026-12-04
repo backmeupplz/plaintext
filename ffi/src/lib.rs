@@ -6,7 +6,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, RwLock};
 
-use plaintext_client::plaintext_core::api::{AccountResponse, Hex, Role as CoreRole, manage_page, stripe_page};
+use plaintext_client::plaintext_core::api::{AccountResponse, ApplePurchase, Hex, PlayPurchase, Role as CoreRole, app_account_token, manage_page, stripe_page};
 use plaintext_client::plaintext_core::crypto::{SecretKey, derive};
 use plaintext_client::plaintext_core::item::{Field, Item, Section};
 use plaintext_client::plaintext_core::{self as core, Account, Content, tools};
@@ -270,6 +270,17 @@ pub struct PlanInfo {
     /// portal, or Google Play's or the App Store's subscriptions page. Offer
     /// Stripe's only where the app store allows linking out.
     pub manage: Option<String>,
+    /// The Google Play subscription products this account may buy now (empty:
+    /// none, or its server doesn't sell through Google Play), with `buyer` as the
+    /// `obfuscatedAccountId`; hand the purchase to `buy_play`.
+    pub play: Vec<String>,
+    /// The App Store's, as for `play`, with `app_account_token` as the
+    /// `appAccountToken`; hand the transaction to `buy_apple`.
+    pub apple: Vec<String>,
+    /// The account's id on its server, in hex.
+    pub buyer: String,
+    /// The account's id written as a UUID.
+    pub app_account_token: String,
 }
 
 /// This device's changes to a vault that haven't reached the server, to show
@@ -1279,6 +1290,34 @@ impl PlaintextApp {
     /// shown again, on this device or any other.
     pub fn dismiss_notice(&self, account: String, id: String) -> Res<()> {
         self.with(&account, |s| Ok(s.dismiss_notice(&id)?))
+    }
+
+    /// Hand the account's server a Google Play subscription bought for it
+    /// (`PlanInfo::play`), by its `purchaseToken`, then sync (as best it can) to show
+    /// the plan it pays for. The server acknowledges it; a purchase still pending succeeds and
+    /// pays once Google Play says it's paid. Sending one again is fine.
+    pub fn buy_play(&self, account: String, token: String) -> Res<()> {
+        self.with(&account, |s| {
+            s.call::<()>("POST", "/v1/billing/play", Some(&PlayPurchase { token }))?;
+            // The server has it: a failed sync only shows the plan later.
+            let _ = s.sync();
+            Ok(())
+        })
+    }
+
+    /// `buy_play` for the App Store: a transaction's `jwsRepresentation`. The server
+    /// refusing it for good (not this account's, not one it sells) is `Invalid`, so the
+    /// app may finish the transaction; anything else may work if it's sent again (a 409:
+    /// the subscription still pays for another account, and moves here once it doesn't).
+    pub fn buy_apple(&self, account: String, transaction: String) -> Res<()> {
+        self.with(&account, |s| {
+            s.call::<()>("POST", "/v1/billing/apple", Some(&ApplePurchase { transaction })).map_err(|e| match e {
+                ClientError::Server(400 | 403 | 404, m) => PlaintextError::Invalid { message: server_message(&m) },
+                e => e.into(),
+            })?;
+            let _ = s.sync();
+            Ok(())
+        })
     }
 
     /// Whether the account's server limits storage: then deleting the account
@@ -2401,7 +2440,9 @@ impl PlaintextApp {
             info.problem_vaults = s.problems.iter().map(|p| p.leave.map(|id| id.to_string())).collect();
             info.problem_unsent = s.problems.iter().map(|p| p.unsent.map(|id| id.to_string())).collect();
             info.notice = s.notice.as_ref().map(|n| NoticeInfo { id: n.id.clone(), text: n.text.clone(), url: n.url.clone() });
-            info.plan = s.plan.as_ref().map(|p| PlanInfo { name: p.name.clone(), until: p.until, lapsed: s.lapsed, checkout: s.checkout.clone().filter(|u| stripe_page(u)), billed: s.billed.clone(), manage: s.manage.clone().filter(|u| manage_page(u)) });
+            info.plan = s.plan.as_ref().map(|p| PlanInfo { name: p.name.clone(), until: p.until, lapsed: s.lapsed, checkout: s.checkout.clone().filter(|u| stripe_page(u)), billed: s.billed.clone(), manage: s.manage.clone().filter(|u| manage_page(u)),
+                play: s.play.clone(), apple: s.apple.clone(), buyer: hex::encode(s.account.id), app_account_token: app_account_token(&s.account.id),
+            });
         }
         let rows = s.vaults.iter().flat_map(|(vid, v)| {
             v.items().map(move |(id, item)| Row { account: a.id.clone(), vault: *vid, vault_name: v.meta.name.clone(), id: *id, item: item.clone() })

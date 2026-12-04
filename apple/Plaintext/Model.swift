@@ -685,6 +685,8 @@ final class AppModel: ObservableObject {
             return
         }
         reload()
+        // Now that the plans are fresh, transactions their servers haven't heard of yet can find their accounts.
+        Task { await Purchases.resend(self) }
         // Also when the count didn't change: the icon may still show one from before a relaunch.
         updateBadge()
         // The server signed this device out of its only open account.

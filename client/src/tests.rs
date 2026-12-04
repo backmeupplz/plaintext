@@ -1211,6 +1211,7 @@ fn app_store_jws(payload: &serde_json::Value) -> String {
 #[test]
 fn store_billing() {
     const MB: u64 = 1 << 20;
+    let (stripe_api, stripe_calls) = fake_stripe();
     let cfg = plaintext_server::Config {
         open_signup: true,
         trial: Some(14 * 86400),
@@ -1219,6 +1220,10 @@ fn store_billing() {
         checkout: Some("https://buy.stripe.com/x".into()),
         apple: Some(plaintext_server::Apple { bundle_id: "org.getplaintext.app".into(), products: vec!["cloud.monthly".into()] }),
         apple_root: Some(include_bytes!("../../server/src/store/testdata/root.der").to_vec()),
+        stripe_secret: Some("whsec_test".into()),
+        stripe_prices: vec!["price_1".into()],
+        stripe_key: Some("rk_test".into()),
+        stripe_api: Some(stripe_api),
         ..Default::default()
     };
     let (url, path) = server_with(cfg);
@@ -1227,6 +1232,8 @@ fn store_billing() {
     let (_, mut alice) = join(Http::new(&url), "alice", "alice pw", None, "t");
     bob.sync().unwrap();
     assert!(bob.checkout.is_some() && bob.billed.is_none() && bob.manage.is_none());
+    // Sold in the App Store alongside the checkout, and not in Google Play here.
+    assert!(bob.apple == ["cloud.monthly"] && bob.play.is_empty());
     let expires = now() + 30 * 86400;
     let tx = |account: &[u8; 16], extra: serde_json::Value| {
         let mut t = serde_json::json!({
@@ -1248,6 +1255,18 @@ fn store_billing() {
     let plan = bob.plan.clone().unwrap();
     assert!(plan.name == "personal" && plan.quota.is_none() && plan.until.unwrap() > expires);
     assert_eq!((bob.billed.as_deref(), bob.manage.as_deref(), bob.checkout.as_deref()), (Some("apple"), Some("https://apps.apple.com/account/subscriptions"), None));
+    assert!(bob.apple.is_empty(), "no second subscription");
+    // A Stripe checkout from a link handed out before is cancelled once it completes: one subscription at a time.
+    // Its customer stays untied, so what it paid (refunded by the operator) buys no time.
+    let bob_hex = hex::encode(bob.account.id);
+    let stripe_checkout = |customer: &str, sub: &str| serde_json::json!({ "type": "checkout.session.completed", "data": { "object": { "mode": "subscription", "payment_status": "paid", "created": 1, "customer": customer, "client_reference_id": bob_hex, "subscription": sub } } });
+    assert_eq!(send_stripe(&url, &stripe_checkout("cus_late", "sub_ok"), now(), "whsec_test"), 200);
+    assert!(stripe_calls.recv_timeout(std::time::Duration::from_secs(5)).unwrap().starts_with("delete /v1/subscriptions/sub_ok "));
+    let line = serde_json::json!({ "price": { "id": "price_1" }, "amount": 99, "period": { "start": now(), "end": expires + 60 * 86400 } });
+    let invoice = serde_json::json!({ "type": "invoice.paid", "data": { "object": { "id": "in_late", "customer": "cus_late", "total": 99, "lines": { "data": [line] } } } });
+    assert_eq!(send_stripe(&url, &invoice, now(), "whsec_test"), 200);
+    bob.sync().unwrap();
+    assert!(bob.plan.clone().unwrap().until == plan.until && bob.billed.as_deref() == Some("apple"));
     // A refund ends it now.
     let notify = |kind: &str, jws: String, renewal: serde_json::Value| {
         let mut n = serde_json::json!({ "notificationType": kind, "signedDate": now_ms(), "data": { "bundleId": "org.getplaintext.app", "environment": "Production", "signedTransactionInfo": jws } });
@@ -1261,12 +1280,16 @@ fn store_billing() {
     bob.sync().unwrap();
     assert!(bob.lapsed && bob.billed.as_deref() == Some("apple"));
     assert!(bob.checkout.is_some(), "refunded, so nothing more to bill");
+    // A checkout then stands.
+    assert_eq!(send_stripe(&url, &stripe_checkout("cus_after", "sub_after"), now(), "whsec_test"), 200);
+    assert!(stripe_calls.recv_timeout(std::time::Duration::from_millis(300)).is_err());
+    assert_eq!(count(&path, "SELECT COUNT(*) FROM billing WHERE customer = 'cus_after' AND account_id IS NOT NULL"), 1);
     // While the App Store retries a failed renewal, it's renewed there, not billed twice.
     let failed = tx(&bob.account.id, serde_json::json!({ "expiresDate": (now() - 4 * 86400) * 1000 }));
     std::thread::sleep(std::time::Duration::from_millis(2));
     assert_eq!(notify("DID_FAIL_TO_RENEW", failed, serde_json::json!({ "isInBillingRetryPeriod": true, "originalTransactionId": "2000000812345678" })), 200);
     bob.sync().unwrap();
-    assert!(bob.lapsed && bob.checkout.is_none());
+    assert!(bob.lapsed && bob.checkout.is_none() && bob.apple.is_empty());
     // A renewal the app sends ends the retrying.
     assert_eq!(buy(&bob, tx(&bob.account.id, serde_json::json!({ "signedDate": now_ms() + 1000 }))), 200);
     assert_eq!(count(&path, "SELECT COUNT(*) FROM store_subs WHERE retrying = 1"), 0);

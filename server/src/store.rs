@@ -12,6 +12,9 @@ use serde_json::{Value, json};
 
 use super::*;
 
+/// How long a Play payment still pending holds back other sales (`play_refresh`).
+const PENDING_HOLD: u64 = 3 * 86400;
+
 /// What a store says a subscription pays for.
 #[derive(Debug, PartialEq)]
 pub(crate) enum Paid {
@@ -175,6 +178,41 @@ pub(crate) fn record(db: &Transaction, store: &str, id: &str, named: Option<&[u8
     Ok(Took::Yes)
 }
 
+/// The Stripe subscriptions of the account store subscription `id` pays for now,
+/// forgotten here so `cancel_subscriptions` cancels them once (after the commit):
+/// one subscription at a time, so a Stripe renewal still retrying after its plan
+/// lapsed doesn't charge again for time the store sold. Each is forgotten once Stripe
+/// has cancelled it (`stripe_forget`), so a cancel that failed is tried again with the store's next word.
+pub(crate) fn stripe_replaced(db: &Transaction, store: &str, id: &str) -> R<Vec<(String, Option<String>)>> {
+    db.prepare(
+        "SELECT customer, subscription FROM billing WHERE subscription IS NOT NULL
+           AND account_id = (SELECT account_id FROM store_subs WHERE store = ?1 AND id = ?2 AND paid = 1 AND until > ?3)",
+    )
+    .map_err(db_err)?
+    .query_map(params![store, id, now()], |r| Ok((r.get(0)?, r.get(1)?)))
+    .map_err(db_err)?
+    .collect::<Result<_, _>>()
+    .map_err(db_err)
+}
+
+/// Whether a store subscription pays for account `id` now, or may yet bill it (retrying a
+/// charge, a free trial or a pending Play payment): then a Stripe checkout completed from a
+/// link handed out before is cancelled, one subscription at a time.
+pub(crate) fn store_holds(db: &Connection, id: &[u8]) -> R<bool> {
+    db.query_row("SELECT EXISTS(SELECT 1 FROM store_subs WHERE account_id = ? AND (retrying = 1 OR until > ?))", params![id, now()], |r| r.get(0))
+        .map_err(db_err)
+}
+
+/// `stripe_replaced`'s subscriptions that `cancel_subscriptions` settled, forgotten.
+fn stripe_forget(db: &Mutex<Connection>, settled: Vec<(String, String)>) {
+    let conn = lock(db);
+    for (customer, sub) in settled {
+        if let Err(e) = conn.execute("UPDATE billing SET subscription = NULL WHERE customer = ? AND subscription = ?", [&customer, &sub]) {
+            eprintln!("stripe: couldn't forget cancelled subscription {sub} of customer {customer} ({e}): it's cancelled again with the store's next word");
+        }
+    }
+}
+
 /// Whether the store is retrying subscription `id`'s failed renewal (Play's grace
 /// period or account hold, the App Store's billing retry), as of the word `record` just took.
 pub(crate) fn set_retrying(db: &Transaction, store: &str, id: &str, retrying: bool) -> R<()> {
@@ -261,9 +299,8 @@ pub(crate) struct PlayState {
 /// period or cancelled (but not yet expired), or free until then in a free-trial
 /// phase (`offerPhase.freeTrial`); ended once expired, on hold or paused.
 pub(crate) fn play_state(p: &Play, v: &Value, tests: bool, now: u64) -> Result<PlayState, &'static str> {
-    if v["testPurchase"].is_object() && !tests {
-        return Err("a test purchase, which this server doesn't take");
-    }
+    // A license tester's purchase costs nothing: without `tests` it ties the subscription and pays for nothing.
+    let test = v["testPurchase"].is_object() && !tests;
     let lines: Vec<&Value> = v["lineItems"].as_array().into_iter().flatten().filter(|l| l["productId"].as_str().is_some_and(|id| p.products.iter().any(|x| x == id))).collect();
     let Some(product) = lines.first().and_then(|l| l["productId"].as_str()) else { return Err("not a subscription this server sells") };
     let expiry = lines.iter().filter_map(|l| rfc3339(l["expiryTime"].as_str()?)).max();
@@ -272,9 +309,11 @@ pub(crate) fn play_state(p: &Play, v: &Value, tests: bool, now: u64) -> Result<P
     let paid = match (state, expiry) {
         // Active ones just past their end keep it (and the grace after it) until Play says otherwise.
         ("SUBSCRIPTION_STATE_ACTIVE" | "SUBSCRIPTION_STATE_IN_GRACE_PERIOD", Some(t)) | ("SUBSCRIPTION_STATE_CANCELED", Some(t)) if t > now || state != "SUBSCRIPTION_STATE_CANCELED" => {
-            Some(if free { Paid::Free(t) } else { Paid::Until(t) })
+            Some(if free || test { Paid::Free(t) } else { Paid::Until(t) })
         }
-        ("SUBSCRIPTION_STATE_ACTIVE" | "SUBSCRIPTION_STATE_IN_GRACE_PERIOD" | "SUBSCRIPTION_STATE_CANCELED" | "SUBSCRIPTION_STATE_EXPIRED" | "SUBSCRIPTION_STATE_ON_HOLD" | "SUBSCRIPTION_STATE_PAUSED", _) => Some(Paid::Ended(None)),
+        ("SUBSCRIPTION_STATE_ACTIVE" | "SUBSCRIPTION_STATE_IN_GRACE_PERIOD" | "SUBSCRIPTION_STATE_CANCELED" | "SUBSCRIPTION_STATE_EXPIRED" | "SUBSCRIPTION_STATE_ON_HOLD" | "SUBSCRIPTION_STATE_PAUSED" | "SUBSCRIPTION_STATE_PENDING_PURCHASE_CANCELED", _) => {
+            Some(Paid::Ended(None))
+        }
         // Pending: nothing paid yet.
         _ => None,
     };
@@ -355,8 +394,10 @@ pub(crate) fn play_refresh(cfg: &Config, db: &Mutex<Connection>, token: &str, ex
     }
     // A pending payment is tied once the app sends it (paying for nothing yet), so Play's
     // notification that it went through records and acknowledges it.
-    let pending = st.paid.is_none();
-    let Some(paid) = st.paid.or(expect.map(|_| Paid::Free(0))) else { return Ok(()) };
+    // It holds back other sales (Stripe's checkout, the App Store) for a few days meanwhile, as a store retrying a charge does.
+    let replaces = matches!(st.paid, Some(Paid::Until(_) | Paid::Free(_)));
+    let Some(paid) = st.paid.or(expect.map(|_| Paid::Free(now() + PENDING_HOLD))) else { return Ok(()) };
+    let mut replaced = vec![];
     {
         let mut conn = lock(db);
         let tx = conn.transaction().map_err(db_err)?;
@@ -370,14 +411,18 @@ pub(crate) fn play_refresh(cfg: &Config, db: &Mutex<Connection>, token: &str, ex
         match record(&tx, "play", token, named.as_deref(), may_tie, fetched, paid)? {
             Took::No => return if expect.is_some() { Err((StatusCode::CONFLICT, "this subscription pays for another account")) } else { Ok(()) },
             Took::Stale => {}
-            Took::Yes => set_retrying(&tx, "play", token, st.retrying)?,
+            Took::Yes => {
+                set_retrying(&tx, "play", token, st.retrying)?;
+                replaced = stripe_replaced(&tx, "play", token)?;
+            }
         }
         // The purchase it replaces pays for nothing more, and ending it mustn't end the plan.
-        if let Some(old) = st.linked.as_ref().filter(|_| !pending) {
+        if let Some(old) = st.linked.as_ref().filter(|_| replaces) {
             tx.execute("UPDATE store_subs SET until = 0 WHERE store = 'play' AND id = ?", [old]).map_err(db_err)?;
         }
         tx.commit().map_err(db_err)?;
     }
+    stripe_forget(db, cancel_subscriptions(cfg, replaced, "a Google Play subscription pays for its account now; check whether it had paid for time still to come, and refund the overlap"));
     // Play refunds a purchase nobody acknowledges within three days. A failure is
     // answered as one, so the app (or Play's next notification) tries again.
     if let Some(product) = st.ack {
@@ -523,21 +568,31 @@ pub(crate) fn apple_tx(a: &Apple, v: &Value, tests: bool) -> Result<(String, Opt
     if v["bundleId"] != a.bundle_id.as_str() || !v["productId"].as_str().is_some_and(|p| a.products.iter().any(|x| x == p)) {
         return Err("not a subscription this server sells");
     }
-    // Sandbox purchases are free: TestFlight's, and App Review's.
-    if v["environment"] != "Production" && !(tests && v["environment"] == "Sandbox") {
-        return Err("a test purchase, which this server doesn't take");
-    }
+    // Sandbox purchases are free (TestFlight's, and App Review's): without `tests` they tie the
+    // subscription and pay for nothing, so App Review still sees its purchase go through.
+    let test = match v["environment"].as_str() {
+        Some("Production") => false,
+        Some("Sandbox") => !tests,
+        _ => return Err("a test purchase, which this server doesn't take"),
+    };
     let id = v["originalTransactionId"].as_str().filter(|s| !s.is_empty() && s.len() <= 64).ok_or("no transaction id")?.to_owned();
     let account = v["appAccountToken"].as_str().and_then(|t| hex::decode(t.replace('-', "")).ok()).filter(|a| a.len() == 16);
     let end = v["expiresDate"].as_u64().ok_or("not a subscription")? / 1000;
     let paid = if v["revocationDate"].is_u64() {
         Paid::Ended(Some(end))
-    } else if v["offerDiscountType"] == "FREE_TRIAL" || v["price"] == 0 {
+    } else if test || v["offerDiscountType"] == "FREE_TRIAL" || v["price"] == 0 {
         Paid::Free(end)
     } else {
         Paid::Until(end)
     };
     Ok((id, account, paid))
+}
+
+/// `cancel_subscriptions` for an App Store payment, off the async runtime.
+async fn cancel_stripe(cfg: Config, db: Db, replaced: Vec<(String, Option<String>)>) {
+    if !replaced.is_empty() {
+        let _ = tokio::task::spawn_blocking(move || stripe_forget(&db, cancel_subscriptions(&cfg, replaced, "an App Store subscription pays for its account now; check whether it had paid for time still to come, and refund the overlap"))).await;
+    }
 }
 
 fn apple_root(cfg: &Config) -> &[u8] {
@@ -549,31 +604,36 @@ pub(crate) async fn apple(State(db): State<Db>, axum::Extension(cfg): axum::Exte
     let a = cfg.apple.as_ref().ok_or((StatusCode::NOT_FOUND, "no App Store billing on this server"))?;
     let v = apple_jws(&req.transaction, apple_root(&cfg), now()).map_err(|e| (BAD, e))?;
     let (id, account, paid) = apple_tx(a, &v, cfg.store_tests).map_err(|e| (BAD, e))?;
-    let mut conn = lock(&db);
-    let c = caller(&conn, &h)?;
-    if !c.human {
-        return Err(DENIED);
-    }
-    if account.as_deref() != Some(&c.id[..]) {
-        return Err((StatusCode::FORBIDDEN, "this purchase was made for another account"));
-    }
-    let tx = conn.transaction().map_err(db_err)?;
-    let ended = matches!(paid, Paid::Ended(_));
-    // Only a new period: Apple retries a renewal from a day before the current one ends.
-    let renewed = match paid {
-        Paid::Until(e) if e > now() => {
-            let old: Option<u64> = tx.query_row("SELECT until FROM store_subs WHERE store = 'apple' AND id = ?", [&id], |r| r.get(0)).optional().map_err(db_err)?;
-            old.is_none_or(|o| e.saturating_add(BILLING_GRACE) > o)
+    let replaced = {
+        let mut conn = lock(&db);
+        let c = caller(&conn, &h)?;
+        if !c.human {
+            return Err(DENIED);
         }
-        _ => false,
+        if account.as_deref() != Some(&c.id[..]) {
+            return Err((StatusCode::FORBIDDEN, "this purchase was made for another account"));
+        }
+        let tx = conn.transaction().map_err(db_err)?;
+        let ended = matches!(paid, Paid::Ended(_));
+        // Only a new period: Apple retries a renewal from a day before the current one ends.
+        let renewed = match paid {
+            Paid::Until(e) if e > now() => {
+                let old: Option<u64> = tx.query_row("SELECT until FROM store_subs WHERE store = 'apple' AND id = ?", [&id], |r| r.get(0)).optional().map_err(db_err)?;
+                old.is_none_or(|o| e.saturating_add(BILLING_GRACE) > o)
+            }
+            _ => false,
+        };
+        match record(&tx, "apple", &id, account.as_deref(), true, v["signedDate"].as_u64().unwrap_or(0), paid)? {
+            Took::No => return Err((StatusCode::CONFLICT, "this subscription pays for another account")),
+            // A revoked one retries nothing, nor one paid ahead; otherwise the transaction doesn't say (its notifications do).
+            Took::Yes if ended || renewed => set_retrying(&tx, "apple", &id, false)?,
+            _ => {}
+        }
+        let replaced = stripe_replaced(&tx, "apple", &id)?;
+        tx.commit().map_err(db_err)?;
+        replaced
     };
-    match record(&tx, "apple", &id, account.as_deref(), true, v["signedDate"].as_u64().unwrap_or(0), paid)? {
-        Took::No => return Err((StatusCode::CONFLICT, "this subscription pays for another account")),
-        // A revoked one retries nothing, nor one paid ahead; otherwise the transaction doesn't say (its notifications do).
-        Took::Yes if ended || renewed => set_retrying(&tx, "apple", &id, false)?,
-        _ => {}
-    }
-    tx.commit().map_err(db_err)?;
+    cancel_stripe(cfg, db, replaced).await;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -615,13 +675,19 @@ pub(crate) async fn apple_notify(State(db): State<Db>, axum::Extension(cfg): axu
     }
     // Apple retries a failed renewal for up to 60 days; a refund or revocation ends that.
     let retrying = renewal["isInBillingRetryPeriod"] == true && !matches!(paid, Paid::Ended(_));
-    let mut conn = lock(&db);
-    let dbt = conn.transaction().map_err(db_err)?;
-    // Ties nothing: the app sends its purchase itself (`apple`). The notice's own signing time orders them.
-    if record(&dbt, "apple", &id, account.as_deref(), false, v["signedDate"].as_u64().unwrap_or(0), paid)? == Took::Yes {
-        set_retrying(&dbt, "apple", &id, retrying)?;
-    }
-    dbt.commit().map_err(db_err)?;
+    let replaced = {
+        let mut conn = lock(&db);
+        let dbt = conn.transaction().map_err(db_err)?;
+        let mut replaced = vec![];
+        // Ties nothing: the app sends its purchase itself (`apple`). The notice's own signing time orders them.
+        if record(&dbt, "apple", &id, account.as_deref(), false, v["signedDate"].as_u64().unwrap_or(0), paid)? == Took::Yes {
+            set_retrying(&dbt, "apple", &id, retrying)?;
+            replaced = stripe_replaced(&dbt, "apple", &id)?;
+        }
+        dbt.commit().map_err(db_err)?;
+        replaced
+    };
+    cancel_stripe(cfg, db, replaced).await;
     Ok(StatusCode::OK)
 }
 

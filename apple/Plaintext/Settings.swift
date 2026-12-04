@@ -192,6 +192,7 @@ struct AccountSettings: View {
             if let plan = info?.plan {
                 Section {
                     LabeledContent("Plan", value: planText(plan))
+                    if !plan.apple.isEmpty { AppStoreRows(plan: plan) }
                     if linkOut, let url = plan.checkout.flatMap({ $0.hasPrefix("https://") ? URL(string: $0) : nil }) {
                         Link(destination: url) { Label("Subscribe at \(url.host() ?? "")", systemImage: "creditcard") }
                     }

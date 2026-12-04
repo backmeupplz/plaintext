@@ -23,6 +23,10 @@ Use `https://vault.getplaintext.org`. The first account on it needs the setup co
 
 To test against a local server instead, run `PLAINTEXT_ADDR=127.0.0.1:7982 PLAINTEXT_URL=http://127.0.0.1:7982 PLAINTEXT_DB=/tmp/pt.db cargo run -p plaintext-server`; its first account needs no code and becomes the admin. The Mac reaches it at `http://127.0.0.1:7982`. A phone needs the Mac's LAN address in `PLAINTEXT_ADDR` and `PLAINTEXT_URL` instead.
 
+## Buying a plan
+
+The App Store sells `com.borodutch.plaintext.cloud.monthly` and `.yearly` (subscription group "Plaintext Cloud" on the App Store Connect app 6840159660), and the server lists them (`PLAINTEXT_APPLE_PRODUCTS`). During a trial Settings → your account shows "Subscribe for … a month / a year" and *Restore Purchases*. Development builds and TestFlight buy in the sandbox, which is free: on vault.getplaintext.org it ties the subscription without paying for a plan, and only a server with `PLAINTEXT_STORE_TESTS=1` (never vault.getplaintext.org) turns it into one. Until that sandbox subscription stops renewing, the account is offered nothing more. App Review buys in the sandbox too, so its demo account needs a trial that hasn't run out: after the purchase its plan stays a trial, with *Manage subscription* in place of the Subscribe buttons. Sign in to a sandbox account under Settings → Developer (iOS) or App Store → Settings (Mac). On the US storefront the Stripe link shows next to them.
+
 ## What to check
 
 - **First run:** pick the server, create an account, save the Emergency Kit, then turn on Face ID or Touch ID. Sign in on a second device with the Secret Key, or scan the code from Settings → your account → Add a device.
