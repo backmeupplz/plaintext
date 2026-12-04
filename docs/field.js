@@ -90,7 +90,8 @@ function field(sky) {
   const sections = [...document.querySelectorAll('[data-say]')].map((el) => ({
     el,
     stage: el.querySelector('.stage'),
-    say: el.dataset.say.split('|'),
+    // The glyphs are ASCII: é is drawn as e and ’ as '.
+    say: el.dataset.say.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/’/g, "'").split('|'),
     y0: 0,
     y1: 0,
     s: null,

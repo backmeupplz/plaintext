@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="fr-CA">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Politique de confidentialité · Plaintext</title>
+<meta name="description" content="Ce que Plaintext Cloud peut voir et ne peut pas voir&nbsp;: vos coffres restent chiffrés, aucune adresse courriel n’est conservée, Stripe s’occupe des paiements, et il n’y a ni publicité, ni outil d’analyse, ni traceur.">
+<link rel="canonical" href="https://getplaintext.org/fr/privacy/">
+<link rel="alternate" hreflang="en" href="https://getplaintext.org/privacy/">
+<link rel="alternate" hreflang="fr" href="https://getplaintext.org/fr/privacy/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfbf8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111110" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" href="/fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/instrument-serif-italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css?v=2">
+<script type="module" src="/field.js?v=2"></script>
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Plaintext">
+<meta property="og:locale" content="fr_CA">
+<meta property="og:url" content="https://getplaintext.org/fr/privacy/">
+<meta property="og:title" content="Politique de confidentialité · Plaintext">
+<meta property="og:description" content="Ce que Plaintext Cloud peut voir et ne peut pas voir&nbsp;: vos coffres restent chiffrés, aucune adresse courriel n’est conservée, Stripe s’occupe des paiements, et il n’y a ni publicité, ni outil d’analyse, ni traceur.">
+<meta property="og:image" content="https://getplaintext.org/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Des rangées de texte chiffré défilent sur une page sombre et forment les mots : the server only ever sees ciphertext.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://getplaintext.org/og.png">
+</head>
+<body>
+<a class="skip" href="#main">Aller au contenu</a>
+<div class="sky band" aria-hidden="true" data-density="0.8"></div>
+
+<header class="top" data-calm>
+  <a class="mark" href="/" aria-label="Accueil de Plaintext">plain<span>text</span></a>
+  <nav aria-label="Site">
+    <a href="/docs/">documentation</a>
+    <a href="/docs/self-hosting/">auto-hébergement</a>
+    <a href="/#pricing">tarifs</a>
+    <a href="https://git.borodutch.com/backmeupplz/plaintext">code source</a>
+  </nav>
+</header>
+
+<main id="main" class="docs" data-say="le serveur ne voit que du texte chiffré|ni courriel, ni nom, ni téléphone|ni publicité, ni analyse, ni traceur|Stripe est le marchand officiel|supprimez votre compte en une commande">
+  <div class="dochead">
+    <p class="kicker" data-calm><b>cloud</b> &middot; confidentialité</p>
+    <h1 data-calm>Politique de confidentialité</h1>
+    <p data-calm>Vos coffres nous parviennent déjà chiffrés, alors cette page porte surtout sur le peu que nous pouvons voir autour d’eux&nbsp;: noms d’utilisateur, tailles, dates et heures, et qui partage quoi.</p>
+  </div>
+  <nav class="toc" aria-label="Documents juridiques">
+    <ol>
+      <li><a href="/fr/terms/">Conditions d’utilisation</a></li>
+      <li><a href="/fr/privacy/" aria-current="page">Politique de confidentialité</a></li>
+      <li><a href="/privacy/" lang="en" hreflang="en">English version</a></li>
+    </ol>
+  </nav>
+  <article>
+<p class="note">Cette politique est celle de Borodutch Labs Inc. et a été mise à jour le 4&nbsp;décembre 2026.</p>
+<p>Plaintext est conçu pour que le serveur ne stocke vos coffres que sous forme chiffrée, et Plaintext Cloud est ce même serveur libre (open source), que nous exploitons à <code>vault.getplaintext.org</code>. Cette page énumère ce que nous pouvons voir ou conserver quand vous l’utilisez, et ce qui est transmis à qui que ce soit d’autre. Il n’y a ni publicité, ni outil d’analyse, ni traceur dans les applications, l’extension, l’application Web ou ce site.</p>
+
+<h2 id="cannot">Ce que nous ne pouvons pas voir</h2>
+<p>Chaque élément, titre, nom d’utilisateur, mot de passe, URL, note, clé d’accès (<em>passkey</em>), nom de coffre, message de boîte de réception et pièce jointe est chiffré sur vos appareils avec des clés tirées de votre mot de passe et de votre clé secrète de 128&nbsp;bits (<em>Secret Key</em>), et nous ne recevons jamais ni l’un ni l’autre. Une copie de toute notre base de données, qu’elle soit volée ou remise à quelqu’un, ne contient vos coffres que sous forme chiffrée, que personne ne peut lire ni casser sans eux. <a href="/docs/security/">Le modèle de sécurité</a> (en anglais) explique comment.</p>
+
+<h2 id="server">Ce que notre serveur conserve</h2>
+<ul>
+<li>Votre nom d’utilisateur, vos clés publiques, votre trousseau chiffré, l’auteur de votre invitation s’il y en a un, la date de création de votre compte et celle de votre dernière connexion, et, si nous vous avons écrit pour vous annoncer sa suppression, la date de cet envoi. Nous ne vous demandons ni votre nom, ni votre adresse courriel, ni votre numéro de téléphone.</li>
+<li>Le nom de chaque appareil sur lequel vous vous connectez et sa session. Les applications tirent ce nom de l’appareil lui-même; sur un Mac, un téléphone Android ou un ordinateur qui utilise la ligne de commande, c’est donc souvent quelque chose comme «&nbsp;MacBook d’Anna&nbsp;».</li>
+<li>Les appareils autorisés à se connecter sans votre clé de sécurité, et la date de la dernière connexion de chacun. Nous conservons aussi les noms que vous donnez à vos agents, les noms et les clés publiques des clés de sécurité que vous ajoutez pour vous connecter, et des hachages de vos codes de récupération.</li>
+<li>Vos coffres sous forme de blocs chiffrés, avec les membres de chaque coffre et leurs rôles, le nombre d’éléments qu’il contient, leurs tailles après remplissage et la date de leur écriture, ainsi que le journal d’audit de chaque coffre, qui indique qui a fait quoi et quand.</li>
+<li>Les messages sont conservés sous forme de blocs chiffrés, avec leur expéditeur, leur destinataire et leur date, jusqu’à ce qu’ils soient supprimés ou qu’ils expirent. Les liens de partage sont conservés sous forme de blocs chiffrés, avec leur auteur, leur date d’expiration et le nombre de consultations qui restent. La clé d’un lien de partage reste dans la partie du lien qui suit le <code>#</code>, que les navigateurs n’envoient jamais à un serveur.</li>
+<li>Votre forfait&nbsp;: son nom, son quota de stockage et sa date de fin. Si vous vous abonnez, aussi les identifiants que Stripe vous attribue en tant que client et attribue à votre abonnement, la date de votre commande et la date jusqu’à laquelle vos paiements vous couvrent.</li>
+</ul>
+<p>Votre adresse IP est utilisée en mémoire pour limiter la fréquence à laquelle chaque adresse peut créer un compte ou échouer à se connecter. Une connexion qui attend votre clé de sécurité garde l’adresse d’où elle vient jusqu’à ce qu’elle aboutisse, ou jusqu’à environ 15 minutes si elle n’aboutit pas, pour que vous puissiez voir d’où elle vient quand vous l’approuvez. Comme le reste de la base de données, cette adresse peut se retrouver dans une sauvegarde. Ni le serveur ni le serveur mandataire (proxy) placé devant lui ne journalisent les requêtes. Le journal du serveur lui-même consigne les événements de facturation par identifiant de compte et par identifiants Stripe, pour que nous puissions corriger un paiement qui a mal tourné, et ces lignes sont conservées environ 30 jours.</p>
+
+<h2 id="where">Où les données sont conservées</h2>
+<p>Le serveur fonctionne sur une machine dédiée que nous louons à Hetzner, dans un centre de données en Allemagne. Ses données sont sauvegardées chaque nuit, chiffrées, sur Amazon S3 à Francfort, en Allemagne, et nous gardons les 14 dernières de ces sauvegardes. Le serveur garde aussi sur le même disque une copie de sa base de données faite toutes les heures.</p>
+
+<h2 id="payments">Paiements</h2>
+<p>Quand vous vous abonnez, Stripe vous vend l’abonnement en tant que marchand officiel (<em>merchant of record</em>); Stripe recueille donc votre adresse courriel, vos informations de paiement et votre adresse de facturation, les utilise pour vous facturer, calculer les taxes et vous envoyer vos reçus et vos rappels, et les conserve selon <a href="https://stripe.com/privacy">la politique de confidentialité de Stripe</a>. Nous pouvons voir la fiche client dans notre compte Stripe pour répondre aux questions sur un paiement, mais rien de tout cela n’est stocké sur le serveur Plaintext, qui ne connaît que les identifiants Stripe. Si un compte que vous avez payé est en lecture seule depuis 12 mois sans aucune connexion, le serveur relit votre adresse courriel chez Stripe pour vous prévenir au moins 60 jours à l’avance qu’il supprimera le compte, et réessaie jusqu’à ce que ce courriel soit envoyé. Il envoie ce courriel, qui nomme le compte, par l’intermédiaire de Mailgun, aux États-Unis, qui conserve ses propres traces de cet envoi selon <a href="https://www.mailgun.com/legal/privacy-policy/">la politique de confidentialité de Mailgun</a>. Le serveur ne stocke pas l’adresse et ne la consigne pas dans son journal.</p>
+
+<h2 id="site">Ce site et l’application Web</h2>
+<p>getplaintext.org, y compris l’application Web à <a href="/app/">getplaintext.org/app</a> et la page qui ouvre les liens de partage, est un site statique servi par GitHub Pages au travers de Cloudflare; les deux voient donc les requêtes visant ses pages, y compris votre adresse IP, comme tout hébergeur Web. Nous ne plaçons aucun témoin (cookie), mais Cloudflare peut placer les siens pour bloquer les robots. L’application Web garde votre clé secrète, scellée par votre mot de passe, et ses copies chiffrées de vos coffres dans le stockage de votre navigateur, et ne communique qu’avec le serveur auquel vous vous connectez.</p>
+
+<h2 id="apps">Les applications</h2>
+<p>Les applications, l’extension et la ligne de commande ne communiquent qu’avec le serveur auquel vous vous connectez, à la seule exception décrite ci-dessous. Elles ne téléchargent pas les icônes des sites Web et ne nous envoient pas de rapports de plantage, mais la boutique d’applications d’où vous les installez peut nous transmettre des rapports de plantage si vos réglages le permettent. Si vous activez <em>Check for breached passwords</em> (vérifier les mots de passe divulgués) dans Watchtower, ou si vous lancez <code>plaintext watchtower --breaches</code>, votre appareil interroge le service Pwned Passwords de Have I Been Pwned au sujet de chaque mot de passe en n’envoyant que les cinq premiers caractères de son empreinte SHA-1, jamais le mot de passe lui-même.</p>
+
+<h2 id="deleting">Supprimer vos données</h2>
+<p>Dans l’application iPhone, iPad, Mac ou Android, ouvrez <em>Settings</em> (réglages), choisissez votre compte et touchez <em>Delete account</em> (supprimer le compte), ou lancez <code>plaintext account delete</code>. Dans les deux cas, votre mot de passe est nécessaire, car c’est la seule preuve qu’un compte vous appartient; nous ne supprimons donc pas de comptes sur demande. La suppression retire définitivement le compte du serveur, avec ses appareils, ses agents, sa boîte de réception, ses liens de partage, son forfait et les coffres que personne d’autre n’utilise, et annule immédiatement son abonnement chez Stripe. <a href="/fr/terms/#ending">Les conditions</a> expliquent comment vous faire rembourser le temps payé qui lui restait. Nous pouvons aussi supprimer nous-mêmes un compte une fois qu’il est en lecture seule depuis 12 mois sans aucune connexion pendant cette période, ce qui retire les mêmes choses. Les applications en avertissent, et si le compte a été payé, nous vous écrivons d’abord, comme l’explique la section <a href="#payments">Paiements</a>. Certaines traces restent là où d’autres personnes en ont besoin&nbsp;: dans un coffre que vous avez partagé, les autres membres gardent leur copie, et son historique et son journal d’audit vous nomment toujours, et les messages que vous avez envoyés restent dans la boîte de réception de leurs destinataires, toujours signés de votre nom d’utilisateur. Les identifiants Stripe de votre ancien abonnement sont conservés pour qu’un paiement tardif puisse être repéré et remboursé, et les lignes de facturation qui concernent le compte restent dans le journal du serveur pendant environ 30 jours. Après environ deux semaines, les données supprimées ne figurent plus dans aucune sauvegarde que nous restaurerions, même si des fragments chiffrés peuvent subsister dans le stockage des sauvegardes, et Stripe conserve ses registres de paiement aussi longtemps que la loi l’exige.</p>
+
+<h2 id="children">Enfants</h2>
+<p>Plaintext Cloud n’est pas destiné aux enfants de moins de 16 ans.</p>
+
+<h2 id="contact">Modifications et contact</h2>
+<p>Quand cette politique change, la date en haut de la page change avec elle. Comme nous ne conservons ni adresse courriel ni nom, nous ne pouvons pas savoir, à partir d’un message, à qui appartient un compte; c’est donc vous qui consultez, exportez et supprimez vos données, depuis votre session, et nous vous aiderons volontiers à <a href="mailto:support@borodutch.com">support@borodutch.com</a>. Plaintext Cloud est exploité par Borodutch Labs Inc., au Canada.</p>
+  </article>
+</main>
+
+<footer>
+  <p>Plaintext est publié sous licence MIT et créé par <a href="https://borodutch.com">Borodutch</a>. Plaintext Cloud est exploité par Borodutch Labs Inc.</p>
+  <nav aria-label="Pied de page">
+    <a href="/">accueil</a>
+    <a href="/docs/">documentation</a>
+    <a href="https://git.borodutch.com/backmeupplz/plaintext">code source</a>
+    <a href="/fr/terms/">conditions</a>
+    <a href="/fr/privacy/" aria-current="page">confidentialité</a>
+    <a href="/privacy/" lang="en" hreflang="en">English</a>
+  </nav>
+</footer>
+</body>
+</html>

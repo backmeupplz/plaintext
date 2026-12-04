@@ -68,6 +68,9 @@ jobs:
       - name: Nothing on getplaintext.org loads from another origin
         working-directory: ${{ env.SRC }}
         run: tools/same-origin.sh
+      - name: The French terms and privacy policy match the English ones
+        working-directory: ${{ env.SRC }}
+        run: python3 tools/legal-fr.py
 
   # The web app's flows in Chrome against a local server (tools/webapp/run.sh): the only test of the idle lock, tab
   # takeover, CORS from another origin and the CSP. WebKit runs locally (run.sh without BROWSERS).
@@ -205,6 +208,7 @@ jobs:
           key=$(sed -n "s/^key='\(.*\)'$/\1/p" docs/install)
           [ -n "$key" ] && grep -qF "$key" docs/docs/cli/index.html
       - run: tools/same-origin.sh
+      - run: python3 tools/legal-fr.py
 
   wasm-outside:
     if: github.event_name == 'pull_request' && !contains(fromJSON('["backmeupplz","renovate","claude","radiant"]'), github.event.pull_request.user.login)
