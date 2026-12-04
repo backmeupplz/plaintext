@@ -98,7 +98,7 @@ h1, h2, h3 {
 }
 h1 { font-size: clamp(2.5rem, 5.2vw, 4.4rem); line-height: 1; }
 h2 { font-size: clamp(2rem, 4.4vw, 3.4rem); line-height: 1.02; }
-h3 { font-size: 1.2rem; line-height: 1.25; letter-spacing: -0.015em; font-weight: 680; }
+h3, .pillar h2 { font-size: 1.2rem; line-height: 1.25; letter-spacing: -0.015em; font-weight: 680; }
 h1 em, h2 em { white-space: nowrap; font-style: normal; color: var(--accent-ink); text-shadow: var(--glow); }
 p { margin: 0; text-wrap: pretty; }
 
@@ -180,7 +180,7 @@ section { padding: clamp(4.5rem, 9vw, 8rem) 0; }
 .hero .sub { margin-top: 1.5rem; font-size: clamp(1.1rem, 1.6vw, 1.3rem); line-height: 1.55; max-width: 36rem; }
 .ctas { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 2rem; }
 .cta-note { margin-top: 0.9rem; color: var(--muted); font-size: 0.95rem; }
-.cta-note::before { content: '✓ ' / ''; color: var(--accent-ink); font-weight: 700; }
+.cta-note::before { content: '✓ '; content: '✓ ' / ''; color: var(--accent-ink); font-weight: 700; }
 .proof { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1.75rem 0 0; padding: 0; list-style: none; }
 .proof li {
   padding: 0.35rem 0.75rem;
@@ -206,8 +206,8 @@ section { padding: clamp(4.5rem, 9vw, 8rem) 0; }
   text-align: left;
 }
 .copy code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1em; }
-.copy::after { content: 'copy' / ''; flex: none; color: var(--accent-ink); font-size: 0.78rem; }
-.copy.copied::after { content: 'copied' / ''; }
+.copy::after { content: 'copy'; content: 'copy' / ''; flex: none; color: var(--accent-ink); font-size: 0.78rem; }
+.copy.copied::after { content: 'copied'; content: 'copied' / ''; }
 .copy:hover { border-style: solid; border-color: var(--accent); }
 
 .status {
@@ -352,10 +352,10 @@ tbody th { color: var(--fg); font-weight: 600; width: 34%; }
 .ledger ul { margin: 1rem 0 0; padding: 0; list-style: none; }
 .ledger li { position: relative; padding: 0.7rem 0 0.7rem 1.9rem; border-top: 1px solid var(--line); }
 .ledger li::before { position: absolute; left: 0; top: 0.7rem; font: 700 1rem/1.5 var(--mono); }
-.ledger .can li::before { content: '~' / ''; color: var(--muted); }
+.ledger .can li::before { content: '~'; content: '~' / ''; color: var(--muted); }
 .ledger .cannot { border-color: var(--accent); }
 .ledger .cannot h3 { color: var(--accent-ink); }
-.ledger .cannot li::before { content: '✕' / ''; color: var(--accent-ink); }
+.ledger .cannot li::before { content: '✕'; content: '✕' / ''; color: var(--accent-ink); }
 .after { margin-top: 1.5rem; max-width: 52rem; }
 
 /* Two columns with code */
@@ -364,8 +364,8 @@ tbody th { color: var(--fg); font-weight: 600; width: 34%; }
 .term { overflow: hidden; }
 .term-bar { display: flex; align-items: center; gap: 0.45rem; padding: 0.75rem 1rem; border-bottom: 1px solid var(--line); color: var(--muted); font: 0.78rem/1 var(--mono); }
 .term-bar i { width: 0.65rem; height: 0.65rem; border-radius: 50%; background: var(--line); }
-.term-bar span { margin-left: 0.4rem; }
-.term-bar .copy { margin-left: auto; padding: 0.3rem 0.6rem; border: 0; }
+.term-bar span { margin-left: 0.4rem; white-space: nowrap; }
+.term-bar .copy { width: auto; margin-left: auto; padding: 0.3rem 0.6rem; border: 0; }
 .term-bar .copy::after { font-size: 0.75rem; }
 pre { margin: 0; padding: 1.1rem 1.2rem 1.3rem; overflow-x: auto; color: var(--fg); font-size: 0.85rem; line-height: 1.7; background: var(--code); }
 pre .c { color: var(--muted); }
@@ -405,7 +405,7 @@ pre .p { color: var(--accent-ink); user-select: none; }
 .price span { color: var(--muted); font-size: 1rem; font-weight: 500; letter-spacing: 0; }
 .plan ul { flex: 1; margin: 1.5rem 0; padding: 0; list-style: none; }
 .plan li { position: relative; padding: 0.45rem 0 0.45rem 1.6rem; }
-.plan li::before { content: '✓' / ''; position: absolute; left: 0; color: var(--accent-ink); font-weight: 700; }
+.plan li::before { content: '✓'; content: '✓' / ''; position: absolute; left: 0; color: var(--accent-ink); font-weight: 700; }
 .plan .btn { align-self: flex-start; }
 .plans + .note { margin-top: 1.5rem; max-width: 52rem; }
 
