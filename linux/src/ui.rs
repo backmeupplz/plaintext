@@ -391,8 +391,52 @@ pub fn open_url(w: &impl IsA<gtk::Widget>, url: &str) {
     if !(u.starts_with("https://") || u.starts_with("http://")) {
         return;
     }
+    if appimage_launch(&u) {
+        return;
+    }
     let win = w.root().and_downcast::<gtk::Window>();
     gtk::UriLauncher::new(&u).launch(win.as_ref(), gtk::gio::Cancellable::NONE, |_| {});
+}
+
+/// What the AppImage's AppRun hook sets (linux/packaging/build.sh) or its runtime does, pointing GTK at the bundle.
+const APPIMAGE_ENV: [&str; 10] =
+    ["APPDIR", "APPIMAGE", "ARGV0", "OWD", "GTK_DATA_PREFIX", "GTK_EXE_PREFIX", "GTK_PATH", "GDK_PIXBUF_MODULE_FILE", "GSETTINGS_SCHEMA_DIR", "GI_TYPELIB_PATH"];
+
+/// In an AppImage, GTK's launchers would hand the app that opens a link or a file this process's environment, which
+/// points GTK at the bundle's modules, schemas and data: gone once Plaintext quits, and not that app's own (where there's
+/// no OpenURI portal to start it instead). So there this has the system's xdg-open open it without them, and says it
+/// did; elsewhere, or without xdg-open, it leaves it to GTK. Not GIO's own launcher: the bundle's GLib looks for its
+/// gio-launch-desktop helper where Ubuntu keeps it.
+pub fn appimage_launch(uri: &str) -> bool {
+    let Some(appdir) = std::env::var("APPDIR").ok().filter(|_| std::env::var_os("APPIMAGE").is_some()) else {
+        return false;
+    };
+    let mut cmd = std::process::Command::new("xdg-open");
+    cmd.arg(uri);
+    for var in APPIMAGE_ENV {
+        cmd.env_remove(var);
+    }
+    match data_dirs_outside(&std::env::var("XDG_DATA_DIRS").unwrap_or_default(), &appdir) {
+        Some(dirs) => cmd.env("XDG_DATA_DIRS", dirs),
+        None => cmd.env_remove("XDG_DATA_DIRS"),
+    };
+    match cmd.spawn() {
+        Ok(mut child) => {
+            // xdg-open hands over and quits; wait for it so it doesn't linger as a zombie.
+            std::thread::spawn(move || child.wait());
+            true
+        }
+        Err(_) => false,
+    }
+}
+
+/// XDG_DATA_DIRS as it was before the hook put the bundle's folders and /usr/share in front, or None for unset.
+fn data_dirs_outside(dirs: &str, appdir: &str) -> Option<String> {
+    let before = match dirs.strip_prefix(&format!("{appdir}/usr/share:/usr/share:")) {
+        Some(rest) => rest.to_string(),
+        None => dirs.split(':').filter(|d| !d.is_empty() && !std::path::Path::new(d).starts_with(appdir)).collect::<Vec<_>>().join(":"),
+    };
+    (!before.is_empty()).then_some(before)
 }
 
 /// The current code with the seconds left; the next code shows in the last five seconds.
@@ -598,5 +642,19 @@ pub fn refocus(b: &gtk::Box, had: bool) {
     {
         r.set_focus(None::<&gtk::Widget>);
         r.child_focus(gtk::DirectionType::TabForward);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn data_dirs_lose_only_the_bundle() {
+        let appdir = "/tmp/.mount_PlainXy";
+        // what the hook makes of an unset XDG_DATA_DIRS, and of a set one
+        assert_eq!(super::data_dirs_outside("/tmp/.mount_PlainXy/usr/share:/usr/share:", appdir), None);
+        assert_eq!(super::data_dirs_outside("/tmp/.mount_PlainXy/usr/share:/usr/share:/usr/local/share:/usr/share", appdir).as_deref(), Some("/usr/local/share:/usr/share"));
+        // something else changed it since: only the bundle's folders go, and another AppImage's mount with a longer name stays
+        assert_eq!(super::data_dirs_outside("/opt/x/share:/tmp/.mount_PlainXy/usr/share:/tmp/.mount_PlainXyz/usr/share", appdir).as_deref(), Some("/opt/x/share:/tmp/.mount_PlainXyz/usr/share"));
+        assert_eq!(super::data_dirs_outside("/tmp/.mount_PlainXy/usr/share", appdir), None);
     }
 }

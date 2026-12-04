@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Plaintext
+GenericName=Password Manager
+Comment=A password manager that encrypts your vaults on your devices before any server sees them
+Exec=plaintext-desktop
+Icon=com.borodutch.Plaintext
+Terminal=false
+Categories=Utility;Security;
+Keywords=password;passwords;vault;login;2fa;totp;passkey;secret;
+StartupNotify=true
+StartupWMClass=com.borodutch.Plaintext

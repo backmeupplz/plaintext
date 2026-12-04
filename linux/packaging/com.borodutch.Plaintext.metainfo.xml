@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- AppStream metadata for software centres. build.sh fills in the release (@VERSION@, @DATE@). -->
+<component type="desktop-application">
+  <id>com.borodutch.Plaintext</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>Plaintext</name>
+  <summary>Passwords encrypted on your devices before any server sees them</summary>
+  <description>
+    <p>
+      Plaintext is a password manager for a server you don't trust. Every item is encrypted on your devices with a key
+      derived from your password and a Secret Key that the server never sees, so a stolen database, a curious admin or a
+      compromised host sees only ciphertext. Use Plaintext Cloud or run the server yourself.
+    </p>
+    <p>
+      Keep logins, notes, cards, files and one-time codes in vaults you can share with family, teammates and AI agents,
+      with roles, expiry and an audit log. Unlock with your fingerprint, fill logins in your browser through the Plaintext
+      extension, and copy secrets to a clipboard that clears itself. Plaintext locks when your screen locks.
+    </p>
+  </description>
+  <launchable type="desktop-id">com.borodutch.Plaintext.desktop</launchable>
+  <provides>
+    <binary>plaintext-desktop</binary>
+  </provides>
+  <developer id="org.getplaintext">
+    <name>Plaintext</name>
+  </developer>
+  <url type="homepage">https://getplaintext.org</url>
+  <url type="bugtracker">https://github.com/backmeupplz/plaintext/issues</url>
+  <url type="vcs-browser">https://github.com/backmeupplz/plaintext</url>
+  <categories>
+    <category>Utility</category>
+    <category>Security</category>
+  </categories>
+  <keywords>
+    <keyword>password</keyword>
+    <keyword>password manager</keyword>
+    <keyword>vault</keyword>
+    <keyword>2FA</keyword>
+    <keyword>passkey</keyword>
+  </keywords>
+  <requires>
+    <display_length compare="ge">360</display_length>
+  </requires>
+  <supports>
+    <control>keyboard</control>
+    <control>pointing</control>
+    <control>touch</control>
+  </supports>
+  <screenshots>
+    <screenshot type="default">
+      <caption>Your vaults and items</caption>
+      <image>https://raw.githubusercontent.com/backmeupplz/plaintext/main/linux/packaging/screenshots/vault.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Locked, it asks for your password, fingerprint or face</caption>
+      <image>https://raw.githubusercontent.com/backmeupplz/plaintext/main/linux/packaging/screenshots/unlock.png</image>
+    </screenshot>
+  </screenshots>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="@VERSION@" date="@DATE@"/>
+  </releases>
+</component>

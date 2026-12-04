@@ -1,19 +1,161 @@
-# App test builds (the signed Android APK, the browser extension) are made on a developer's machine and attached to a
-# release on git.borodutch.com whose tag doesn't start with v, such as apps-0.1.0-test.94. This copies that release's
-# files and notes to a prerelease with the same tag on the GitHub mirror, where testers and Plain APK download them.
+# App test builds (the signed Android APK, the browser extension, Windows) are made on a developer's machine and attached
+# to a release on git.borodutch.com whose tag doesn't start with v, such as apps-0.1.0-test.94. This copies the release's
+# files and notes to a prerelease with the same tag on the GitHub mirror, where testers and Plain APK download them. For
+# apps-* releases it also builds the Linux app (linux/packaging/build.sh: a tarball and an AppImage, about 25 minutes),
+# attaches it to both releases and updates the AUR package plaintext-desktop-bin to the new tarball. A re-run keeps the Linux files an
+# earlier run attached, so the AUR's checksum stays right; to rebuild them, delete them from the release first.
 # Create the release as a draft, attach the files, then publish it, so this run sees all of them:
 #   tea release create --repo backmeupplz/plaintext --tag apps-… --target <sha> --title apps-… --draft --prerelease --asset …
 #   tea release edit --repo backmeupplz/plaintext --draft=false apps-…
 # v* releases are release.yml's. These files aren't in a signed SHA256SUMS: they're test builds, not CI-built releases.
+# Pull requests that change the Linux packaging build it and install it on Arch, without publishing anything.
 name: test builds
 on:
   release:
     types: [published]
+  pull_request:
+    paths: [linux/**, host/**, .forgejo/workflows/test-builds.yml]
 permissions:
   contents: read
+# a new push to a pull request replaces its run; each release has a ref of its own (the aur job copes with two at once)
+concurrency:
+  group: test-builds-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
+  linux:
+    if: ${{ github.event_name == 'pull_request' || startsWith(github.event.release.tag_name, 'apps-') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      sha256: ${{ steps.build.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master; the stable branch is rebuilt on top of it, so its commits get orphaned
+        with:
+          toolchain: stable
+      # Only for pull requests: what's published is built from scratch.
+      - if: github.event_name == 'pull_request'
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: linux
+      # Ubuntu 24.04's GTK 4.14 and libadwaita 1.5 are the oldest the app supports, and its glibc 2.39 the oldest the
+      # AppImage runs on.
+      - name: GTK 4, libadwaita, and what the packages carry or are checked with
+        run: |
+          s=; [ "$(id -u)" = 0 ] || s=sudo
+          $s apt-get update -qq
+          $s apt-get install -y -qq libgtk-4-dev libadwaita-1-dev libdbus-1-dev pkg-config librsvg2-common \
+            adwaita-icon-theme libglib2.0-bin desktop-file-utils appstream patchelf file curl jq
+      - id: version
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          if [ -n "$TAG" ]; then v=${TAG#apps-}; else v=$(sed -n 's/^version = "\(.*\)"$/\1/p' linux/Cargo.toml | head -1)-pr.$PR; fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+      - name: The Linux files an earlier run attached, if there are any
+        id: attached
+        if: github.event_name == 'release'
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+          VERSION: ${{ steps.version.outputs.version }}
+          ASSETS: ${{ github.server_url }}/api/v1/repos/${{ github.repository }}/releases/${{ github.event.release.id }}/assets
+        run: |
+          json=$(curl -fsS "$ASSETS") # on its own, so a failed request fails the step
+          names=$(printf '%s' "$json" | jq -r '.[].name' | grep '^plaintext-linux-' || true)
+          [ -z "$names" ] && exit 0
+          want=$(printf '%s\n' "plaintext-linux-$VERSION-x86_64.AppImage" "plaintext-linux-$VERSION-x86_64.tar.gz")
+          [ "$(printf '%s\n' "$names" | sort)" = "$want" ] ||
+            { echo "::error::$TAG has some Linux files but not the right two: delete them from the release and re-run"; exit 1; }
+          mkdir dist
+          for name in $names; do
+            curl -fsSL -o "dist/$name" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TAG/$name"
+          done
+          echo "reused=true" >> "$GITHUB_OUTPUT"
+      - if: steps.attached.outputs.reused != 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: linux/packaging/build.sh "$VERSION" dist
+      - id: build
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: echo "sha256=$(sha256sum "dist/plaintext-linux-$VERSION-x86_64.tar.gz" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: https://code.forgejo.org/forgejo/upload-artifact@16871d9e8cfcf27ff31822cac382bbb5450f1e1e # v4
+        with:
+          name: linux
+          path: dist/plaintext-linux-*
+
+  # A job of its own, so the build, which runs the pull request's code, never holds a token that can write.
+  attach:
+    needs: [linux, arch] # only files that passed the Arch checks get published
+    if: github.event_name == 'release'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # the release's files
+    steps:
+      - uses: https://code.forgejo.org/forgejo/download-artifact@d8d0a99033603453ad2255e58720b460a0555e1e # v4
+        with:
+          name: linux
+          path: dist
+      - name: Attach them to the release, unless they're the ones already there
+        env:
+          FJ_TOKEN: ${{ github.token }}
+          ASSETS: ${{ github.server_url }}/api/v1/repos/${{ github.repository }}/releases/${{ github.event.release.id }}/assets
+        run: |
+          json=$(curl -fsS -H "Authorization: token $FJ_TOKEN" "$ASSETS") # on its own, so a failed request fails the step
+          existing=$(printf '%s' "$json" | jq -r '.[].name')
+          for f in dist/plaintext-linux-*; do
+            name=$(basename "$f")
+            printf '%s\n' "$existing" | grep -qxF "$name" && continue
+            curl -fsS -o /dev/null -H "Authorization: token $FJ_TOKEN" -F "attachment=@$f" "$ASSETS?name=$name"
+          done
+
+  # The tarball as the AUR package installs it, on Arch; the AppImage on an Arch with no GTK.
+  arch:
+    needs: linux
+    runs-on: ubuntu-24.04
+    container: archlinux:latest
+    env:
+      VERSION: ${{ needs.linux.outputs.version }}
+      SHA256: ${{ needs.linux.outputs.sha256 }}
+    steps:
+      - run: pacman -Syu --noconfirm --needed nodejs # for the actions below
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: https://code.forgejo.org/forgejo/download-artifact@d8d0a99033603453ad2255e58720b460a0555e1e # v4
+        with:
+          name: linux
+          path: dist
+      - name: The AppImage starts without GTK on the system
+        run: |
+          # what every desktop has, and AppImages leave out, and a compositor to start it in
+          pacman -S --noconfirm --needed fontconfig freetype2 harfbuzz fribidi e2fsprogs libglvnd mesa libx11 wayland sway
+          if pacman -Q gtk4; then echo 'GTK is installed, so this proves nothing'; exit 1; fi
+          chmod +x "dist/plaintext-linux-$VERSION-x86_64.AppImage"
+          linux/packaging/smoke.sh "dist/plaintext-linux-$VERSION-x86_64.AppImage" --appimage-extract-and-run
+      - name: The AUR package builds, passes namcap, installs and starts
+        run: |
+          pacman -S --noconfirm --needed base-devel namcap
+          useradd -m builder
+          mkdir pkg
+          sed -e "s/@PKGVER@/${VERSION//-/_}/" -e "s/@SHA256@/$SHA256/" linux/packaging/aur/PKGBUILD > pkg/PKGBUILD
+          cp "dist/plaintext-linux-$VERSION-x86_64.tar.gz" "pkg/plaintext-linux-$VERSION-1-x86_64.tar.gz" # makepkg takes it from here rather than downloading it
+          chown -R builder pkg
+          su builder -c 'cd pkg && makepkg --nodeps --noconfirm && makepkg --printsrcinfo > .SRCINFO'
+          pacman -U --noconfirm pkg/*.pkg.tar.zst
+          # after installing, so it sees which packages the libraries come from
+          namcap pkg/PKGBUILD pkg/*.pkg.tar.zst | tee namcap.txt
+          if grep ' E: ' namcap.txt; then exit 1; fi
+          if ldd /usr/bin/plaintext-desktop /usr/bin/plaintext-native-host | grep 'not found'; then exit 1; fi
+          linux/packaging/smoke.sh plaintext-desktop
+
+  # Right away, without waiting for the Linux build, so the other apps reach testers as soon as the release is out.
   mirror:
-    if: ${{ !startsWith(github.event.release.tag_name, 'v') }}
+    if: ${{ github.event_name == 'release' && !startsWith(github.event.release.tag_name, 'v') }}
     runs-on: ubuntu-24.04
     steps:
       - run: command -v gh && command -v jq || { sudo apt-get update && sudo apt-get install -y gh jq; }
@@ -42,3 +184,80 @@ jobs:
             gh release create "$TAG" --draft --prerelease --title "$TAG" --notes "$NOTES" --verify-tag
           gh release upload "$TAG" files/* --clobber
           gh release edit "$TAG" --draft=false
+
+  # The Linux files, onto the GitHub prerelease mirror made.
+  mirror-linux:
+    needs: [attach, mirror]
+    if: github.event_name == 'release'
+    runs-on: ubuntu-24.04
+    steps:
+      - run: command -v gh || { sudo apt-get update && sudo apt-get install -y gh; }
+      - uses: https://code.forgejo.org/forgejo/download-artifact@d8d0a99033603453ad2255e58720b460a0555e1e # v4
+        with:
+          name: linux
+          path: dist
+      - env:
+          GH_TOKEN: ${{ secrets.GH_MIRROR_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" dist/plaintext-linux-* --clobber
+
+  # The AUR package, once its tarball is on GitHub and installs on Arch. Secret AUR_SSH_PRIVATE_KEY: a key of the AUR
+  # account borodutch (Vaultwarden has it).
+  aur:
+    needs: [linux, arch, mirror-linux]
+    if: github.event_name == 'release' && startsWith(github.event.release.tag_name, 'apps-')
+    runs-on: ubuntu-24.04
+    container: archlinux:latest
+    env:
+      VERSION: ${{ needs.linux.outputs.version }}
+      SHA256: ${{ needs.linux.outputs.sha256 }}
+    steps:
+      - run: pacman -Syu --noconfirm --needed git openssh
+      - name: PKGBUILD and .SRCINFO for the tarball on GitHub
+        env:
+          PKGBUILD_URL: ${{ github.server_url }}/${{ github.repository }}/raw/commit/${{ github.sha }}/linux/packaging/aur/PKGBUILD
+        run: |
+          curl -fsSL -o template "$PKGBUILD_URL"
+          useradd -m builder
+          mkdir pkg
+          sed -e "s/@PKGVER@/${VERSION//-/_}/" -e "s/@SHA256@/$SHA256/" template > pkg/PKGBUILD
+          chown -R builder pkg
+          su builder -c 'cd pkg && makepkg --printsrcinfo > .SRCINFO'
+          # what AUR users will download is what this run built and checked
+          url=$(sed -n 's/^\tsource_x86_64 = .*:://p' pkg/.SRCINFO)
+          curl -fsSL --retry 5 -o tarball "$url"
+          echo "$SHA256  tarball" | sha256sum -c
+      - name: Push to the AUR
+        env:
+          AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$AUR_SSH_PRIVATE_KEY" > ~/.ssh/aur
+          chmod 600 ~/.ssh/aur
+          echo 'aur.archlinux.org ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEuBKrPzbawxA/k2g6NcyV5jmqwJ2s+zpgZGZ7tpLIcN' > ~/.ssh/known_hosts
+          # ssh finds ~ through the user database, not $HOME, so it's named outright
+          export GIT_SSH_COMMAND="ssh -i $HOME/.ssh/aur -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$HOME/.ssh/known_hosts"
+          # Another release's run can push in between (a rejected push): then it looks again. An older release, or a re-run
+          # of one, never takes the AUR back. vercmp ranks 0.1.4 below 0.1.4_test.N, so apps-* tags keep their -test.N.
+          for try in 1 2 3; do
+            rm -rf aur
+            git clone ssh://aur@aur.archlinux.org/plaintext-desktop-bin.git aur
+            old=$(sed -n 's/^pkgver=//p' aur/PKGBUILD 2>/dev/null || true) # none in a new package
+            if [ -n "$old" ] && [ "$(vercmp "${VERSION//-/_}" "$old")" -lt 0 ]; then echo "the AUR has $old already"; exit 0; fi
+            # a rebuild of the version the AUR has (its files deleted from the release) gets the next pkgrel, so users update
+            rel=1
+            if [ "$old" = "${VERSION//-/_}" ]; then
+              rel=$(sed -n 's/^pkgrel=//p' aur/PKGBUILD)
+              grep -qF "$SHA256" aur/PKGBUILD || rel=$((rel + 1))
+            fi
+            sed -i "s/^pkgrel=.*/pkgrel=$rel/" pkg/PKGBUILD
+            su builder -c 'cd pkg && makepkg --printsrcinfo > .SRCINFO'
+            cp pkg/PKGBUILD pkg/.SRCINFO aur/
+            git -C aur add PKGBUILD .SRCINFO
+            git -C aur diff --cached --quiet && exit 0
+            git -C aur -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -m "plaintext-desktop-bin $VERSION"
+            git -C aur push origin HEAD:master && exit 0
+          done
+          exit 1

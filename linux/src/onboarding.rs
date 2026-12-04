@@ -974,6 +974,9 @@ pub fn key_step(model: &Rc<Model>, finish: KeyFinish, on_cancel: Rc<dyn Fn()>) -
     let m = model.clone();
     approve.connect_clicked(move |b| {
         if let Some(page) = m.key_page.borrow().clone() {
+            if crate::ui::appimage_launch(&page) {
+                return;
+            }
             let win = b.root().and_downcast::<gtk::Window>();
             gtk::UriLauncher::new(&page).launch(win.as_ref(), gtk::gio::Cancellable::NONE, |_| {});
         }

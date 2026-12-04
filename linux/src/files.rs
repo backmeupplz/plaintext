@@ -104,8 +104,12 @@ fn open_file(w: &gtk::Button, model: &Rc<Model>, r: &ItemRef, f: &FileData) {
         if written.is_err() {
             return m.say("Couldn't open the attachment on this computer.");
         }
+        let file = gio::File::for_path(&path);
+        if crate::ui::appimage_launch(&file.uri()) {
+            return;
+        }
         let win = w.root().and_downcast::<gtk::Window>();
-        gtk::FileLauncher::new(Some(&gio::File::for_path(&path))).launch(win.as_ref(), gio::Cancellable::NONE, |_| {});
+        gtk::FileLauncher::new(Some(&file)).launch(win.as_ref(), gio::Cancellable::NONE, |_| {});
     });
 }
 

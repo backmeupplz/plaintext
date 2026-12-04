@@ -575,6 +575,8 @@ fn about(w: &adw::ApplicationWindow) {
     a.set_website("https://getplaintext.org");
     a.set_issue_url("https://github.com/backmeupplz/plaintext/issues");
     a.set_license_type(gtk::License::MitX11);
+    // its links too, in an AppImage (ui::appimage_launch)
+    a.connect_activate_link(|_, uri| ui::appimage_launch(uri));
     a.set_comments(
         "Plaintext uses post-quantum cryptography: ML-KEM-768 with X25519 to seal vault keys, ML-DSA-65 with Ed25519 for signatures, and X25519MLKEM768 for HTTPS. Plaintext Cloud or your own server keeps your vaults only as ciphertext, so nobody who breaks in can read them or crack your password offline. The server still sees usernames, device names, IP addresses, who shares which vault, item counts, sizes and timing.",
     );
