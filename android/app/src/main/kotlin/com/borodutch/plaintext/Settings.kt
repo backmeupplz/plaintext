@@ -3,6 +3,7 @@ package com.borodutch.plaintext
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Password
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -137,6 +138,7 @@ fun SettingsScreen() {
             Group {
                 NavRow("Security", "Auto-lock, biometrics, clipboard", Icons.Rounded.Security) { model.push(Route.Security) }
                 AutofillRow()
+                PasskeysRow()
                 NavRow("Vaults and sharing", icon = Icons.Rounded.Group) { model.push(Route.Vaults) }
                 NavRow("Agents", icon = Icons.Rounded.Memory) { model.push(Route.Agents) }
                 NavRow("Import from 1Password, Bitwarden or CSV", icon = Icons.Rounded.Download) { model.push(Route.Import) }
@@ -190,6 +192,27 @@ private fun AutofillRow() {
         // Some phones' builds lack the screen.
         runCatching { pick.launch(Intent(android.provider.Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE, Uri.parse("package:${context.packageName}"))) }
             .onFailure { model.external = false; model.say("This phone doesn't let apps turn on Autofill. Look for Autofill service in the system settings.") }
+    }
+}
+
+/** Plaintext as a passkey provider (Android 14 and later): tapping opens the system's list of providers. */
+@Composable
+private fun PasskeysRow() {
+    if (Build.VERSION.SDK_INT < 34) return
+    val context = LocalContext.current
+    val model = context.model
+    val cm = context.getSystemService(android.credentials.CredentialManager::class.java) ?: return
+    val me = android.content.ComponentName(context, PlaintextCredentials::class.java)
+    var on by remember { mutableStateOf(cm.isEnabledCredentialProviderService(me)) }
+    LifecycleResumeEffect(cm) {
+        on = cm.isEnabledCredentialProviderService(me)
+        onPauseOrDispose {}
+    }
+    NavRow("Passkeys", if (on) "On. Sign in with passkeys from Plaintext, and save new ones in it" else "Sign in with passkeys in apps and browsers", Icons.Rounded.Key) {
+        if (on) return@NavRow model.say("Plaintext gives your passkeys to apps and browsers. To turn it off, look for Passwords, passkeys and accounts in the system settings.")
+        model.external = true
+        runCatching { context.startActivity(Intent(android.provider.Settings.ACTION_CREDENTIAL_PROVIDER, Uri.parse("package:${context.packageName}"))) }
+            .onFailure { model.external = false; model.say("Look for Passwords, passkeys and accounts in the system settings, and turn on Plaintext there.") }
     }
 }
 

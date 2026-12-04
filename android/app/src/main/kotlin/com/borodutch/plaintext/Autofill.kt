@@ -399,6 +399,8 @@ class PlaintextAutofill : AutofillService() {
         val password = f.newPasswordValue ?: f.passwordValue!!
         // Before the save is kept: a lock afterwards would drop it.
         model.lockIfIdle()
+        // A passkey sheet's hand-off left waiting locks now, not once the editor opens (that lock would drop this save).
+        model.takeHandOff(null)
         model.autofillSave = AutofillSave(f.target, f.label, username(f, earlier).orEmpty(), password, f.passwordValue.takeIf { f.newPasswordValue != null })
         val app = PendingIntent.getActivity(this, 1, Intent(this, MainActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         callback.onSuccess(app.intentSender)
@@ -492,19 +494,38 @@ class AutofillLoginActivity : Activity() {
 }
 
 /** Unlocks if needed, then fills the login whose row was tapped, or lets the person pick one. */
-class AutofillActivity : FragmentActivity() {
+class AutofillActivity : UnlockingActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val (form, ref) = autofillRequest() ?: return finish()
+        unlockThen {
+            val login = remember { ref?.let { loginDataset(this@AutofillActivity, form, it) } }
+            if (login != null) LaunchedEffect(Unit) { fillWith(login) }
+            else Picker(form) { title, username, password, code ->
+                dataset(this@AutofillActivity, form, title, username, password, code)?.let(::fillWith)
+                    ?: model.say("${title.ifEmpty { "This login" }} has nothing to fill here.")
+            }
+        }
+    }
+}
+
+/**
+ * A Plaintext screen another app's request opens (Autofill's picker, a passkey): secure, unlocks first, and counts as
+ * Plaintext in sight for auto-lock, as the app's own screen does.
+ */
+open class UnlockingActivity : FragmentActivity() {
+    /** Shows [unlocked] once Plaintext is unlocked, after its lock screen when it's locked; [handoff]: see [Model.handOff]. */
+    protected fun unlockThen(handoff: String? = null, unlocked: @Composable () -> Unit) {
         if (!BuildConfig.DEBUG) window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
         enableEdgeToEdge()
-        val (form, ref) = autofillRequest() ?: return finish()
         // Not while an unlock or sign-in waits on its security key in the browser: this screen's lock would cancel it.
         if (model.external && model.keyPage != null) {
             Toast.makeText(this, "Finish signing in to Plaintext first.", Toast.LENGTH_LONG).show()
             return finish()
         }
         // Asked while out of sight (see [Model.outOfSight]): it locks now, so the person unlocks first.
-        if (model.outOfSight) model.lock()
+        val handed = model.takeHandOff(handoff)
+        if (model.outOfSight && !handed) model.lock()
         setContent {
             PlaintextTheme {
                 val model = LocalContext.current.model
@@ -514,14 +535,7 @@ class AutofillActivity : FragmentActivity() {
                             Text("Open Plaintext and sign in first.", color = P.fg, modifier = m.padding(16.dp))
                         }
                         model.locked -> UnlockScreen()
-                        else -> {
-                            val login = remember { ref?.let { loginDataset(this@AutofillActivity, form, it) } }
-                            if (login != null) LaunchedEffect(Unit) { fillWith(login) }
-                            else Picker(form) { title, username, password, code ->
-                                dataset(this@AutofillActivity, form, title, username, password, code)?.let(::fillWith)
-                                    ?: model.say("${title.ifEmpty { "This login" }} has nothing to fill here.")
-                            }
-                        }
+                        else -> unlocked()
                     }
                     Banner()
                     ToastBar()

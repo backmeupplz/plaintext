@@ -52,6 +52,14 @@ object Browsers {
         "io.github.forkmaintainers.iceraven" to listOf("9C:0D:22:37:9F:48:7B:70:A4:F9:F8:BE:C0:17:3C:F9:1A:16:44:F0:8F:93:38:5B:5B:78:2C:E3:76:60:BA:81"),
     )
 
+    /** [CERTS] as Credential Manager's list of privileged apps, for `CallingAppInfo.getOrigin`. */
+    val allowlist: String by lazy {
+        CERTS.entries.joinToString(",", """{"apps":[""", "]}") { (pkg, certs) ->
+            val signatures = certs.joinToString(",") { """{"build":"release","cert_fingerprint_sha256":"$it"}""" }
+            """{"type":"android","info":{"package_name":"$pkg","signatures":[$signatures]}}"""
+        }
+    }
+
     internal fun bytes(digest: String) = digest.split(':').map { it.toInt(16).toByte() }.toByteArray()
 
     /** Whether [pkg] is a listed browser signed with its key. A certificate it rotated away from still counts, as Android counts it. */

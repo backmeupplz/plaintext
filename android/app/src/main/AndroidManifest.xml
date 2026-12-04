@@ -62,6 +62,25 @@
             android:taskAffinity=""
             android:configChanges="uiMode|orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|density|fontScale|fontWeightAdjustment|locale|layoutDirection"
             android:windowSoftInputMode="adjustResize" />
+        <!-- Credential Manager (Android 14+): passkeys and logins in the system's sign-in sheet. Locked, it only offers to unlock. -->
+        <service
+            android:name=".PlaintextCredentials"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:icon="@mipmap/ic_launcher"
+            android:permission="android.permission.BIND_CREDENTIAL_PROVIDER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.credentials.CredentialProviderService" />
+            </intent-filter>
+            <meta-data android:name="android.credentials.provider" android:resource="@xml/credentials" />
+        </service>
+        <activity
+            android:name=".CredentialActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:configChanges="uiMode|orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|density|fontScale|fontWeightAdjustment|locale|layoutDirection|colorMode|touchscreen|mcc|mnc"
+            android:windowSoftInputMode="adjustResize" />
         <!-- Opened attachments, decrypted into cache/open (wiped on lock and sign-out). -->
         <provider
             android:name="androidx.core.content.FileProvider"

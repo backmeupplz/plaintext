@@ -562,6 +562,8 @@ class Model(val context: Context) {
         if (vault.autoLockMinutes == 0 && !external) lock()
     }
     fun foregrounded() {
+        // Another screen than the one a hand-off waits for (the app itself, say): lock first.
+        if (handoff != null) dropHandOff()
         external = false
         lockIfIdle()
         started++
@@ -574,6 +576,8 @@ class Model(val context: Context) {
      * is frozen, so anything that hands out secrets from the background (Autofill) checks this first.
      */
     fun lockIfIdle() {
+        // A hand-off the timer didn't end (the process was frozen).
+        if (handoff != null && android.os.SystemClock.elapsedRealtime() >= handoffUntil) dropHandOff()
         // "Immediately" never idle-locks a Plaintext screen still in sight (split screen, say): it locks once out of sight.
         if (vault.autoLockMinutes == 0 && started > 0) return
         // "Immediately" skips the lock while a picker or share sheet is up; back after more than 5 minutes locks anyway.
@@ -586,6 +590,42 @@ class Model(val context: Context) {
      * sight, so it answers as locked. Not locked here: that would wipe a shared file before the app reads it.
      */
     val outOfSight get() = vault.autoLockMinutes == 0 && external && !locked
+
+    /** The [handOff] waiting for the passkey sheet's next screen, and until when (elapsed realtime). */
+    private var handoff: String? = null
+    private var handoffUntil = 0L
+
+    /**
+     * "Immediately", and the passkey sheet's unlock hands its list back to the system: an entry picked from that list
+     * (its pin carries [nonce]) opens Plaintext again, so it stays unlocked, out of sight, for that screen only, a minute
+     * at most. Any other screen of Plaintext's opening first locks it (see [takeHandOff], [foregrounded]).
+     */
+    fun handOff(nonce: String) {
+        // Another Plaintext screen still up (split screen) keeps it unlocked anyway: no hand-off, so a dropped one can always lock.
+        if (vault.autoLockMinutes != 0 || locked || started > 1) return
+        external = true
+        autofillSave = null
+        handoff = nonce
+        handoffUntil = android.os.SystemClock.elapsedRealtime() + 60_000
+        scope.launch {
+            delay(60_000)
+            if (handoff == nonce) dropHandOff()
+        }
+    }
+
+    /** Whether the [handOff] waits for the screen an entry pinned [nonce] opens. Taken (or dropped, locking) either way. */
+    fun takeHandOff(nonce: String?): Boolean {
+        val ok = handoff != null && nonce == handoff && android.os.SystemClock.elapsedRealtime() < handoffUntil
+        if (ok) handoff = null else if (handoff != null) dropHandOff()
+        return ok
+    }
+
+    /** A [handOff] nobody took: lock, as "Immediately" would have when the sheet's unlock screen closed. */
+    private fun dropHandOff() {
+        handoff = null
+        external = false
+        lock()
+    }
 
     fun lock() {
         cancelKeyStep()
