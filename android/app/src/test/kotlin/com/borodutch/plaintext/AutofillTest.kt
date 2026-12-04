@@ -131,4 +131,32 @@ class AutofillTest {
         assertNull(hostOf("https://"))
         assertNull(hostOf("https://:8443/x"))
     }
+
+    @Test
+    fun pinnedLogins() {
+        // The picker's data is the target itself.
+        assertEquals("https://example.com" to null, pinned("https://example.com"))
+        assertEquals("androidapp://com.example" to null, pinned("androidapp://com.example"))
+        // A login's round-trips, whatever its ids hold.
+        val ref = ItemRef("acc/1", "v%2F", "it em:é")
+        val data = loginData("https://example.com", ref)
+        assertEquals("https://example.com" to ref, pinned(data))
+        assertEquals("androidapp://com.example" to ItemRef("a", "b", "c"), pinned(loginData("androidapp://com.example", ItemRef("a", "b", "c"))))
+        // Anything else that claims to be one fills nothing.
+        assertNull(pinned("plaintext-fill://evil"))
+        assertNull(pinned("plaintext-fill:a/b/c/d/e"))
+        assertNull(pinned("plaintext-fill:a/b/c/%"))
+    }
+
+    @Test
+    fun usernamePrefixes() {
+        val p = prefixes("Bob.1+x")
+        for (t in listOf("", "b", "BO", "bob.1+x")) assertTrue(t, p.matcher(t).matches())
+        for (t in listOf("o", "bx", "bob?1", "bob.1+xy")) assertFalse(t, p.matcher(t).matches())
+        assertTrue(prefixes("").matcher("").matches())
+        assertTrue(prefixes("a😀b").matcher("a😀").matches())
+        val long = "x".repeat(300)
+        assertTrue(prefixes(long).matcher(long).matches())
+        assertFalse(prefixes(long).matcher("y").matches())
+    }
 }

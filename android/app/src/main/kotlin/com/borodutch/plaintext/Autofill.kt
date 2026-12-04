@@ -1,5 +1,7 @@
 package com.borodutch.plaintext
 
+import android.annotation.SuppressLint
+import android.app.Activity
 import android.app.PendingIntent
 import android.app.assist.AssistStructure
 import android.content.Context
@@ -44,6 +46,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,6 +57,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
+import java.net.URLDecoder
+import java.net.URLEncoder
 import java.util.regex.Pattern
 import uniffi.plaintext_ffi.ItemSummary
 
@@ -221,20 +226,79 @@ internal fun hostOf(url: String): String? {
 
 private fun row(context: Context, text: String) = RemoteViews(context.packageName, android.R.layout.simple_list_item_1).apply { setTextViewText(android.R.id.text1, text) }
 
+private fun row(context: Context, title: String, username: String) = row(context, listOf(title, username).filter { it.isNotEmpty() }.joinToString(" · "))
+
 /** A dataset that fills [username] and [password] into the form. */
 @Suppress("DEPRECATION") // The Presentations/Field builders need API 33; these work on 29+.
-fun dataset(context: Context, f: Form, title: String, username: String, password: String): Dataset {
-    val shown = row(context, listOf(title, username).filter { it.isNotEmpty() }.joinToString(" · "))
-    return Dataset.Builder(shown).apply {
+fun dataset(context: Context, f: Form, title: String, username: String, password: String): Dataset =
+    Dataset.Builder(row(context, title, username)).apply {
         f.username?.let { setValue(it, AutofillValue.forText(username)) }
         f.password?.let { setValue(it, AutofillValue.forText(password)) }
     }.build()
+
+/**
+ * Matches what's typed so far when it starts [s], so a saved login's row stays up while its username is typed,
+ * as it did when the row held the username itself (a row with no value and no filter goes at the first letter).
+ */
+internal fun prefixes(s: String): Pattern = Pattern.compile(
+    // By code point, so an emoji isn't split; the first 64 (nested groups recurse when compiled), past which anything typed matches.
+    s.codePoints().toArray().let { cps -> cps.take(64).foldRight(if (cps.size > 64) ".*" else "") { c, rest -> "(?:${Pattern.quote(String(Character.toChars(c)))}$rest)?" } },
+    Pattern.CASE_INSENSITIVE or Pattern.UNICODE_CASE or Pattern.DOTALL,
+)
+
+private const val LOGIN = "plaintext-fill:"
+
+/** The data that pins a saved login's row to [target] and the login [ref], each part encoded so none holds the `/` between them. */
+internal fun loginData(target: String, ref: ItemRef) = LOGIN + listOf(target, ref.account, ref.vault, ref.item).joinToString("/") { URLEncoder.encode(it, "UTF-8") }
+
+/**
+ * The site or app an Autofill authentication is for and the login it fills (null: the picker), from the data the service
+ * pinned: a login's from [loginData], else the target itself. Null when it doesn't read as either.
+ */
+internal fun pinned(data: String): Pair<String, ItemRef?>? {
+    if (!data.startsWith(LOGIN)) return data to null
+    val p = data.removePrefix(LOGIN).split('/').map { runCatching { URLDecoder.decode(it, "UTF-8") }.getOrNull() ?: return null }
+    return if (p.size == 4) p[0] to ItemRef(p[1], p[2], p[3]) else null
+}
+
+/**
+ * The form an Autofill authentication is for, and the login its row pins (null: the picker). Null unless the screen's
+ * structure (from the app that launched this; a made-up one mustn't crash it) is the target the service pinned in the
+ * data, which that app can't replace (no FILL_IN_DATA), as it can the extras.
+ */
+@Suppress("DEPRECATION")
+private fun Activity.autofillRequest(): Pair<Form, ItemRef?>? {
+    val (target, ref) = intent.data?.toString()?.let(::pinned) ?: return null
+    val form = runCatching { intent.getParcelableExtra<AssistStructure>(AutofillManager.EXTRA_ASSIST_STRUCTURE)?.let { Form.parse(this, it) } }.getOrNull()
+    return if (form == null || form.ids.isEmpty() || form.target != target) null else form to ref
+}
+
+/** The login [ref] to fill into [form], or null when it's gone or no longer saved for the form's site or app. Only while unlocked. */
+private fun loginDataset(context: Context, form: Form, ref: ItemRef): Dataset? {
+    val core = context.model.core
+    val s = core.loginsFor(form.target).firstOrNull { it.ref == ref && it.hasPassword } ?: return null
+    return runCatching { core.fillLogin(ref.account, ref.vault, ref.item, form.target) }.getOrNull()?.let { dataset(context, form, s.title, it.username, it.password) }
+}
+
+/**
+ * Hands [d] back to the system to fill, once. Ephemeral, so it doesn't take the tapped row's place in the session's
+ * cached response, which the system shows again on a later focus without asking: after an auto-lock, that row still
+ * asks Plaintext first. ponytail: the flag is Android 13's; on 10–12 the login just filled stays in the session (same
+ * screen) after a lock, as it stays typed in the field. Nothing fixes that there short of filling with no row at all.
+ */
+@SuppressLint("InlinedApi") // A string constant: older versions ignore it.
+private fun Activity.fillWith(d: Dataset) {
+    setResult(Activity.RESULT_OK, Intent().putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT, d).putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT_EPHEMERAL_DATASET, true))
+    finish()
 }
 
 /**
  * Plaintext as the system's Autofill service. While locked it offers only "Unlock Plaintext", which
  * opens [AutofillActivity]; nothing secret leaves the app before that. Unlocked, it offers the logins
- * saved for this site or app, plus a search of every login.
+ * saved for this site or app (title and username only: each fills through [AutofillLoginActivity], which
+ * checks the lock again, since the system re-offers a response later without asking), plus a search of every login.
+ * The app being filled holds each row's IntentSender, so while unlocked it can fire one itself and get that login
+ * without a tap: only one saved for that very app (or, from a listed browser, for the site it asked about).
  * ponytail: apps match by package name only, as Bitwarden does; checking the signing certificate (Digital Asset Links) is the upgrade if a look-alike sideloaded app matters. Browsers likewise, see [Form.BROWSERS].
  */
 class PlaintextAutofill : AutofillService() {
@@ -245,6 +309,12 @@ class PlaintextAutofill : AutofillService() {
      */
     private fun picker(request: Int, f: Form): IntentSender = PendingIntent.getActivity(
         this, request, Intent(this, AutofillActivity::class.java).setData(Uri.parse(f.target)),
+        PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_MUTABLE,
+    ).intentSender
+
+    /** A saved login's row: [AutofillLoginActivity] fills it, pinned to the target and the login as [picker] pins the target. */
+    private fun login(request: Int, f: Form, s: ItemSummary): IntentSender = PendingIntent.getActivity(
+        this, request, Intent(this, AutofillLoginActivity::class.java).setData(Uri.parse(loginData(f.target, s.ref))),
         PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_MUTABLE,
     ).intentSender
 
@@ -262,11 +332,12 @@ class PlaintextAutofill : AutofillService() {
         if (f != null && fills) {
             model.lockIfIdle()
             val locked = model.locked || model.outOfSight
-            if (!locked) {
-                val core = model.core
-                core.loginsFor(f.target).filter { it.hasPassword }.take(5).forEach { s ->
-                    runCatching { core.fillLogin(s.accountId, s.vaultId, s.id, f.target) }.onSuccess { r.addDataset(dataset(this, f, s.title, it.username, it.password)) }
-                }
+            if (!locked) model.core.loginsFor(f.target).filter { it.hasPassword }.take(5).forEach { s ->
+                val username = if (s.hasUsername && s.kind == "login") s.subtitle else ""
+                r.addDataset(Dataset.Builder(row(this, s.title, username)).apply {
+                    f.username?.let { setValue(it, null, prefixes(username)) }
+                    f.password?.let { setValue(it, null) }
+                }.setAuthentication(login(request.id, f, s)).build())
             }
             // Both open the picker, which hands back one dataset (a dataset's authentication, not the response's: that one wants a whole response back).
             val open = if (locked) "Unlock Plaintext" else "Search Plaintext"
@@ -383,16 +454,29 @@ internal fun <T> saveInto(s: AutofillSave, same: List<T>, urls: (T) -> List<Stri
 /** A login the system's Autofill asked Plaintext to save. */
 data class AutofillSave(val target: String, val title: String, val username: String, val password: String, val old: String? = null)
 
-/** Unlocks if needed, then lets the person pick a login to fill. */
+/**
+ * A saved login's row tapped: fills it at once while unlocked, with no window of its own (Theme.NoDisplay), else hands
+ * over to [AutofillActivity] to unlock first (or to pick another login when this one is gone).
+ */
+class AutofillLoginActivity : Activity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val (form, ref) = autofillRequest() ?: return finish()
+        // The service's own check: the idle timer doesn't tick while the process is frozen, and this never starts (no foregrounded()).
+        model.lockIfIdle()
+        if (ref != null && !model.locked && !model.outOfSight) loginDataset(this, form, ref)?.let { return fillWith(it) }
+        startActivity(Intent(this, AutofillActivity::class.java).setData(intent.data).putExtras(intent).addFlags(Intent.FLAG_ACTIVITY_FORWARD_RESULT))
+        finish()
+    }
+}
+
+/** Unlocks if needed, then fills the login whose row was tapped, or lets the person pick one. */
 class AutofillActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (!BuildConfig.DEBUG) window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
         enableEdgeToEdge()
-        @Suppress("DEPRECATION")
-        // The structure comes from the app that launched this (a made-up one mustn't crash it); only the target the service pinned in the data counts.
-        val form = runCatching { intent.getParcelableExtra<AssistStructure>(AutofillManager.EXTRA_ASSIST_STRUCTURE)?.let { Form.parse(this, it) } }.getOrNull()
-        if (form == null || form.ids.isEmpty() || intent.data?.toString() != form.target) return finish()
+        val (form, ref) = autofillRequest() ?: return finish()
         // Not while an unlock or sign-in waits on its security key in the browser: this screen's lock would cancel it.
         if (model.external && model.keyPage != null) {
             Toast.makeText(this, "Finish signing in to Plaintext first.", Toast.LENGTH_LONG).show()
@@ -409,9 +493,10 @@ class AutofillActivity : FragmentActivity() {
                             Text("Open Plaintext and sign in first.", color = P.fg, modifier = m.padding(16.dp))
                         }
                         model.locked -> UnlockScreen()
-                        else -> Picker(form) { title, username, password ->
-                            setResult(RESULT_OK, Intent().putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT, dataset(this@AutofillActivity, form, title, username, password)))
-                            finish()
+                        else -> {
+                            val login = remember { ref?.let { loginDataset(this@AutofillActivity, form, it) } }
+                            if (login != null) LaunchedEffect(Unit) { fillWith(login) }
+                            else Picker(form) { title, username, password -> fillWith(dataset(this@AutofillActivity, form, title, username, password)) }
                         }
                     }
                     Banner()
