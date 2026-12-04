@@ -27,6 +27,9 @@ SAFARI = ["safari.js", "content.js", "popup.html", "popup.js", "popup.css", "lib
 
 def safari(m):
     m = json.loads(json.dumps(m))
+    # App Store Connect refuses the Mac app's upload over a longer one.
+    if len(m["description"]) > 112:
+        sys.exit("the Safari extension's description must be 112 characters or fewer")
     for k in ("minimum_chrome_version", "version_name", "options_ui", "optional_permissions"):
         m.pop(k, None)
     m["background"] = {"scripts": ["safari.js"], "type": "module", "persistent": False}

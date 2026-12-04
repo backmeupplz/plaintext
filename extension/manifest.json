@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Plaintext",
   "version": "0.1.0",
-  "description": "Fills and saves logins from Plaintext vaults, which your devices encrypt with post-quantum cryptography before any server sees them.",
+  "description": "Fills and saves logins from Plaintext vaults, post-quantum encrypted on your devices before servers see them.",
   "homepage_url": "https://getplaintext.org",
   "minimum_chrome_version": "127",
   "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" },
