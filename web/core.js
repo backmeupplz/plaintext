@@ -11,11 +11,11 @@
 //   local:<key>  this device's vault and keyring copies, sealed with the Account Key
 //   settings  {lockMinutes, breachCheck}  (breachCheck: the person turned the breach check on)
 // Memory only: each unlocked account's session (token and Account Key, the key only inside the core), so reloading locks.
-import init, { Account, deviceCode, generate, insecureUrl, isVerifyCode, itemKinds, itemTemplate, newItemId, openSecretKey, parseDeviceCode, qrCode, readQr, resealSecretKey, strength, totp, Watchtower } from './pkg/plaintext_wasm.js'
+import init, { Account, deviceCode, generate, insecureUrl, isVerifyCode, itemKinds, itemTemplate, maxAttachment, newItemId, openSecretKey, parseDeviceCode, qrCode, readQr, resealSecretKey, strength, totp, Watchtower } from './pkg/plaintext_wasm.js'
 import { send } from './lib/net.js'
 import { useBackend } from './lib/ui.js'
 
-export { deviceCode, generate, insecureUrl, isVerifyCode, itemKinds, itemTemplate, newItemId, parseDeviceCode, qrCode, readQr, strength, totp }
+export { deviceCode, generate, insecureUrl, isVerifyCode, itemKinds, itemTemplate, maxAttachment, newItemId, parseDeviceCode, qrCode, readQr, strength, totp }
 
 /** Plaintext Cloud, or the server this copy of the app came from (a self-hosted one). */
 export const DEFAULT_SERVER = location.hostname === 'getplaintext.org' ? 'https://vault.getplaintext.org' : location.origin
@@ -84,6 +84,15 @@ const open = new Map() // key -> Account (wasm)
 const tokens = new Map() // key -> session token, so locking never has to ask an account that's busy
 const pending = new Map() // key -> {p: PendingSignIn, server, sealed, at}
 let chain = Promise.resolve()
+/** Aborted at every lock (and when another tab takes over), so an attachment still going up or down
+ *  never holds the next unlock behind it, nor keeps a locked account's keys in memory meanwhile. It stays
+ *  aborted until an unlock, sign-in or signup makes a new one (`fresh`, in its turn in the queue), so a call
+ *  that outlives the lock between two files (a move taking its attachments along) sends no more of them. */
+let cut = new AbortController()
+const net = (method, url, token, body) => send(method, url, token, body, cut.signal)
+const fresh = () => cut.signal.aborted && (cut = new AbortController())
+/** Attachments going up or down: what the person started counts as use while it runs (see the 15 s check). */
+let transfers = 0
 /** One core call at a time: a Rust session can't serve two at once. */
 function serial(fn) {
   const run = chain.then(fn)
@@ -266,6 +275,17 @@ async function change(key, f) {
   }
 }
 
+/** Run an upload or download: Plaintext doesn't lock for idleness while it runs, as long as the page stays awake
+ *  (the 15 s check). Locking by hand (or another tab) still cuts it off (`cut`). */
+async function transfer(f) {
+  transfers++
+  try {
+    return await f()
+  } finally {
+    transfers--
+  }
+}
+
 /** Free the sign-ins waiting for a security key that the server has forgotten:
  *  each holds the Account Unlock Key. */
 function dropExpired() {
@@ -325,6 +345,7 @@ let locks = 0 // how many times Plaintext has locked, so a call that outlived a 
 /** Lock every account; `quiet`: without showing the unlock page (another tab took over). */
 export function lock(quiet = false) {
   locks++
+  cut.abort()
   handlers.stopBreaches()
   dropWatch()
   for (const key of [...open.keys()]) signOut(key)
@@ -345,8 +366,9 @@ setInterval(async () => {
   const awake = now - lastTick < 90_000 // a hidden tab's timers may run only once a minute
   lastTick = now
   if (!open.size && !pending.size) return
-  // An import the person started counts as use while it runs, so idle can't cut it short, but never across a sleep.
-  if (importing && awake) lastActive = now
+  // An import or attachment the person started counts as use while it runs, so idle can't cut it short,
+  // but never across a sleep or a frozen tab.
+  if ((importing || transfers) && awake) lastActive = now
   await settings()
   idleCheck()
 }, 15_000)
@@ -403,7 +425,7 @@ const handlers = {
     checkServer(server)
     const at = locks
     const code = invite?.trim().startsWith('plaintext:invite:') ? invite.trim().slice(17).split(':')[0] : invite
-    const r = await serial(() => Account.signup(send, server, username, password, code || null, DEVICE))
+    const r = await serial(() => (fresh(), Account.signup(net, server, username, password, code || null, DEVICE)))
     const secretKey = r.secretKey()
     const account = r.account()
     let added = null
@@ -413,10 +435,13 @@ const handlers = {
     return { secretKey, server, username: username.trim(), key: added?.key ?? null, problems: added?.problems ?? [], warning }
   },
 
-  /** Right after signup, the account's own login in its Personal vault (UI.md "First run"). */
+  /** Right after signup, the account's own login in its Personal vault (UI.md "First run"), with the
+   *  kit's PDF attached. Gives whether the kit got attached. */
   saveAccountLogin({ key, password, secretKey }) {
-    const a = accountsCache.find((x) => x.key === key)
-    return serial(() => change(key, (acct) => acct.saveAccountLogin(a.server, password, secretKey)))
+    // As URL writes it: a host typed in another script in its ASCII form, which the kit's PDF can print.
+    const server = new URL(accountsCache.find((x) => x.key === key).server).href.replace(/\/+$/, '')
+    const date = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
+    return serial(() => change(key, (acct) => acct.saveAccountLogin(server, password, secretKey, date)))
   },
 
   async signIn({ server, secretKey, password }) {
@@ -426,7 +451,7 @@ const handlers = {
     const at = locks
     let added
     try {
-      added = await serial(() => Account.add(send, server, password, secretKey, DEVICE))
+      added = await serial(() => (fresh(), Account.add(net, server, password, secretKey, DEVICE)))
     } catch (e) {
       // The account is found by the Secret Key alone, so a wrong password comes back as a 401.
       if (e.name === 'tampered' || e.name === 'signed_out') throw fail('tampered', "That password and Secret Key don't match an account on this server. Check both, then try again.")
@@ -576,6 +601,29 @@ const handlers = {
               x.was = now()
             } catch {}
           throw x
+        }
+      }),
+    )
+  },
+  // ponytail: one queue for every account, so a long upload or download holds up everything behind it
+  // (as a move does) until it ends or a lock cuts it off; per-account queues if that's ever felt.
+  /** Attach `data` (a Uint8Array) as `name` to an item. */
+  attachFile({ key, vault, id, name, data }) {
+    return serial(() => transfer(() => change(key, (a) => a.attachFile(vault, id, name, data))))
+  },
+  removeFile({ key, vault, id, file }) {
+    return serial(() => change(key, (a) => a.removeFile(vault, id, file)))
+  },
+  /** An attachment's contents, as a Uint8Array. Changes nothing, so nothing to keep after. */
+  downloadFile({ key, vault, id, file }) {
+    return serial(() =>
+      transfer(async () => {
+        const a = acct(key)
+        try {
+          return await a.downloadFile(vault, id, file)
+        } catch (e) {
+          if (e.name === 'signed_out' && open.get(key) === a) ended(key)
+          throw e
         }
       }),
     )
@@ -925,7 +973,7 @@ function sealedFor(a, password) {
  *  never heard (a lost answer, a lock, another tab), with the one sealed under the new password. Whichever
  *  the server took (it has checked the password even when a security key comes next) is kept from then on. */
 async function unlockWith(a, password) {
-  const go = (sealed) => serial(() => Account.unlock(send, a.server, password, sealed, DEVICE, a.trust ?? null))
+  const go = (sealed) => serial(() => (fresh(), Account.unlock(net, a.server, password, sealed, DEVICE, a.trust ?? null)))
   let r, sealed = a.sealed
   try {
     r = await go(sealed)

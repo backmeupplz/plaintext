@@ -63,6 +63,35 @@ export class Account {
         return ret;
     }
     /**
+     * See `attach_file`.
+     * @param {string} vault
+     * @param {string} id
+     * @param {string} name
+     * @param {Uint8Array | number[]} data
+     * @returns {Promise<string | undefined>}
+     */
+    attachFile(vault, id, name, data) {
+        let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3;
+        try {
+            ptr0 = passStringToWasm0(vault, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = passStringToWasm0(name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len2 = WASM_VECTOR_LEN;
+            ptr3 = passArray8ToWasm0(data, wasm.__wbindgen_malloc);
+            len3 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr3) { wasm.__wbindgen_free(ptr3, len3 * 1, 1); }
+            if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.account_attachFile(this.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3);
+        return ret;
+    }
+    /**
      * See `audit`, as JSON.
      * @param {string} vault
      * @returns {Promise<string>}
@@ -223,6 +252,31 @@ export class Account {
         const ptr0 = passStringToWasm0(id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
         const len0 = WASM_VECTOR_LEN;
         const ret = wasm.account_dismissNotice(this.__wbg_ptr, ptr0, len0);
+        return ret;
+    }
+    /**
+     * See `download_file`.
+     * @param {string} vault
+     * @param {string} id
+     * @param {string} file
+     * @returns {Promise<Uint8Array>}
+     */
+    downloadFile(vault, id, file) {
+        let ptr0, len0, ptr1, len1, ptr2, len2;
+        try {
+            ptr0 = passStringToWasm0(vault, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = passStringToWasm0(file, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len2 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.account_downloadFile(this.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2);
         return ret;
     }
     /**
@@ -755,6 +809,31 @@ export class Account {
         return ret;
     }
     /**
+     * See `remove_file`.
+     * @param {string} vault
+     * @param {string} id
+     * @param {string} file
+     * @returns {Promise<void>}
+     */
+    removeFile(vault, id, file) {
+        let ptr0, len0, ptr1, len1, ptr2, len2;
+        try {
+            ptr0 = passStringToWasm0(vault, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = passStringToWasm0(file, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len2 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.account_removeFile(this.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2);
+        return ret;
+    }
+    /**
      * @param {string} vault
      * @param {string} name
      * @returns {Promise<void>}
@@ -868,14 +947,15 @@ export class Account {
         return ret;
     }
     /**
-     * See `save_account_login`.
+     * See `save_account_login`: with the kit's PDF, dated `date` (as people read it).
      * @param {string} server
      * @param {string} password
      * @param {string} secret_key
-     * @returns {Promise<void>}
+     * @param {string} date
+     * @returns {Promise<boolean>}
      */
-    saveAccountLogin(server, password, secret_key) {
-        let ptr0, len0, ptr1, len1, ptr2, len2;
+    saveAccountLogin(server, password, secret_key, date) {
+        let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3;
         try {
             ptr0 = passStringToWasm0(server, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
             len0 = WASM_VECTOR_LEN;
@@ -883,13 +963,16 @@ export class Account {
             len1 = WASM_VECTOR_LEN;
             ptr2 = passStringToWasm0(secret_key, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
             len2 = WASM_VECTOR_LEN;
+            ptr3 = passStringToWasm0(date, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len3 = WASM_VECTOR_LEN;
         } catch (e) {
+            if (ptr3) { wasm.__wbindgen_free(ptr3, len3 * 1, 1); }
             if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
             if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
             if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
             throw e;
         }
-        const ret = wasm.account_saveAccountLogin(this.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2);
+        const ret = wasm.account_saveAccountLogin(this.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3);
         return ret;
     }
     /**
@@ -1807,6 +1890,15 @@ export function itemTemplate(kind) {
 }
 
 /**
+ * The largest file `attachFile` takes, in bytes.
+ * @returns {number}
+ */
+export function maxAttachment() {
+    const ret = wasm.maxAttachment();
+    return ret;
+}
+
+/**
  * The id for a new item, made when its editor opens: see `put_item`.
  * @returns {string}
  */
@@ -2276,7 +2368,7 @@ function __wbg_get_imports() {
             return ret;
         },
         __wbindgen_generic_0000000000000001: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 50, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 52, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
             const ret = makeMutClosure(arg0, arg1, wasm_bindgen_f6ec4a5e3a83ab8b___convert__closures_____invoke___wasm_bindgen_f6ec4a5e3a83ab8b___JsValue__core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_f6ec4a5e3a83ab8b___JsError___true_);
             return ret;
         },

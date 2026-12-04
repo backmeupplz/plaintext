@@ -129,7 +129,10 @@ header.bar { display: flex; align-items: center; gap: 6px; padding: 10px; border
 .notes { white-space: pre-wrap; margin: 4px 0 0; overflow-wrap: anywhere; }
 .section h3 { margin-top: 20px; }
 .tag { display: inline-block; background: var(--code); border-radius: 6px; padding: 2px 8px; margin: 0 6px 6px 0; font-size: 13px; }
-.files { margin: 4px 0 0; padding-left: 18px; }
+.files { margin: 4px 0 0; padding: 0; list-style: none; }
+.files > li { gap: 10px; }
+.files > li > .icon { flex: none; color: var(--muted); }
+.add-file { display: inline-flex; align-items: center; gap: 8px; margin-top: 4px; }
 .history { margin-top: 16px; }
 .history summary { cursor: pointer; color: var(--muted); min-height: 32px; }
 .dates { margin-top: 20px; }

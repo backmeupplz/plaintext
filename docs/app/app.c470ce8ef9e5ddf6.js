@@ -1,6 +1,6 @@
 // The web app's pages (DESIGN "The web app", UI.md). Everything that touches a
 // key happens in Plaintext's core through core.js; this file draws and asks.
-import { CLEAR_S, copyToKeep, DEFAULT_SERVER, deviceCode, generate, holdTab, holding, isVerifyCode, itemKinds, itemTemplate, newItemId, parseDeviceCode, qrCode, readQr, ready, strength, totp, whenLocked } from './core.js'
+import { CLEAR_S, copyToKeep, DEFAULT_SERVER, deviceCode, generate, holdTab, holding, isVerifyCode, itemKinds, itemTemplate, maxAttachment, newItemId, parseDeviceCode, qrCode, readQr, ready, strength, totp, whenLocked } from './core.js'
 import { ask, busy, copy as copyText, el, explain, icon, iconButton, keyStep, monogram, problemText } from './lib/ui.js'
 
 const app = document.getElementById('app')
@@ -121,6 +121,10 @@ function forgetPage() {
   stopCamera?.()
   // Sheets live outside the page, so a password in Large type mustn't outlast the lock.
   for (const d of document.querySelectorAll('dialog')) d.remove()
+  // A toast may name an item or a file.
+  clearTimeout(toastTimer)
+  toastBox.hidden = true
+  toastBox.replaceChildren()
   dropExport()
   show()
   shell = side = listBox = detail = search = banner = vaultBar = drawn = drawnWatch = null
@@ -147,6 +151,7 @@ async function start() {
 }
 
 function otherTab() {
+  dropExport() // even while the kit holds the page
   if (kit.open) return (kit.later = otherTab)
   forgetPage()
   const use = el('button', { class: 'primary', type: 'button', onclick: async () => (await holdTab(otherTab, true)) && route() }, 'Use Plaintext here')
@@ -307,7 +312,7 @@ function kitStep(r, password) {
   if (r.key) {
     // While the kit shows: a slow network never holds it back.
     ask('saveAccountLogin', { key: r.key, password, secretKey: r.secretKey })
-      .then(() => (loginNote.textContent = 'Your password and Secret Key are also in a login in your Personal vault. Keep the kit outside the vault too: a copy inside can’t open it.'))
+      .then((attached) => (loginNote.textContent = `Your password and Secret Key are also in a login in your Personal vault${attached ? ', with this kit attached' : ', but the kit couldn’t be attached to it'}. Keep the kit outside the vault too: a copy inside can’t open it.`))
       .catch(() => (loginNote.textContent = 'Plaintext couldn’t save a login for this account in your Personal vault. Save the kit as usual; you can add the login yourself later.'))
   }
   const text = kitText(r)
@@ -972,7 +977,7 @@ async function renderDetail() {
   }
   if (it.notes) fields.push(el('div', { class: 'field-view' }, el('span', { class: 'label' }, 'Notes'), el('p', { class: 'notes' }, it.notes)))
   if (it.tags?.length) fields.push(el('div', { class: 'field-view' }, el('span', { class: 'label' }, 'Tags'), el('p', { class: 'tags' }, it.tags.map((t) => el('span', { class: 'tag' }, t)))))
-  if (it.files?.length) fields.push(el('div', { class: 'field-view' }, el('span', { class: 'label' }, 'Attachments'), el('ul', { class: 'files' }, it.files.map((f) => el('li', {}, `${f.name} (${Math.ceil(f.size / 1024)} KB)`)))))
+  fields.push(attachments(s, it, writable && !trashed))
   if (it.password_history?.length)
     fields.push(el('details', { class: 'history' }, el('summary', {}, `Password history (${it.password_history.length})`), it.password_history.map((p) => secretRow(date(p.changed), p.password))))
   drawn = JSON.stringify(it)
@@ -1012,6 +1017,99 @@ async function renderDetail() {
 }
 
 const refresh = () => (renderList(), renderDetail(), renderSide())
+
+/** What went wrong, as a sentence after another ("Couldn’t attach x. …"): the core's own words are lowercase. */
+const sentence = (e) => {
+  const t = explain(e)
+  return t.charAt(0).toUpperCase() + t.slice(1) + (/[.!?]$/.test(t) ? '' : '.')
+}
+const fileSize = (n) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`)
+
+/** An item's attachments (UI.md "Item detail"): each can be downloaded, and where the item can be changed,
+ *  removed, and more added (up to 64 MB each). */
+function attachments(s, it, editable) {
+  const files = it.files ?? []
+  if (!files.length && !editable) return null
+  // Locked (or taken over by another tab) since: nothing from the vault comes out after that, not even a file's name.
+  const view = detail
+  const gone = () => detail !== view
+  /** Redraw, then put the focus back where it was (the whole page is drawn again), unless it has moved on
+   *  meanwhile (an upload can take minutes): to the search, say, or another item. */
+  const redraw = () => {
+    const here = document.activeElement === document.body || detail?.contains(document.activeElement)
+    return Promise.all([renderList(), renderDetail(), renderSide()]).then(() => here && !gone() && ui.selected?.id === s.id && detail.querySelector('.add-file')?.focus())
+  }
+  const download = async (f, b) => {
+    busy(b, true)
+    try {
+      const data = await ask('downloadFile', { ...s, file: f.id })
+      if (!gone()) saveFile(f.name, data)
+    } catch (e) {
+      if (!gone()) say(`Couldn’t download ${f.name}. ${sentence(e)}`)
+    } finally {
+      busy(b, false)
+    }
+  }
+  const remove = async (f, b) => {
+    if (!confirm(`Remove ${f.name}? It’s taken off this item on all your devices.`)) return
+    busy(b, true)
+    try {
+      await ask('removeFile', { ...s, file: f.id })
+      if (!gone()) redraw()
+    } catch (e) {
+      busy(b, false)
+      if (!gone()) say(`Couldn’t remove ${f.name}. ${sentence(e)}`)
+    }
+  }
+  const rows = files.map((f) => {
+    const get = iconButton('download', `Download ${f.name}`, () => download(f, get))
+    const off = editable && iconButton('x', `Remove ${f.name}`, () => remove(f, off))
+    return el('li', { class: 'value-row' }, icon('paperclip'), el('span', { class: 'value' }, f.name, el('span', { class: 'note' }, ` · ${fileSize(f.size)}`)), get, off)
+  })
+  let add = null
+  let pick = null
+  if (editable) {
+    pick = el('input', { type: 'file', hidden: true, 'aria-hidden': 'true', tabindex: '-1' })
+    const label = el('span', {}, 'Add attachment')
+    add = el('button', { type: 'button', class: 'link add-file', onclick: () => pick.click() }, icon('paperclip'), label)
+    pick.onchange = async () => {
+      const file = pick.files[0]
+      pick.value = ''
+      if (!file) return
+      // Checked before reading it, so a huge file never fills memory.
+      if (file.size > maxAttachment()) return say(`${file.name} is too big: attachments can be up to 64 MB.`)
+      busy(add, true)
+      label.textContent = `Attaching ${file.name}…`
+      try {
+        // Something to say when it's attached only on this device: the file filled the account.
+        const data = new Uint8Array(await file.arrayBuffer())
+        // Locked meanwhile (a slow read): never onto the next unlock's session.
+        if (gone()) return
+        const only = await ask('attachFile', { ...s, name: file.name, data })
+        if (gone()) return
+        say(only ? `Attached ${file.name} on this device. ${only}` : `Attached ${file.name}.`)
+        redraw()
+      } catch (e) {
+        if (gone()) return
+        say(`Couldn’t attach ${file.name}. ${sentence(e)}`)
+        redraw()
+      }
+    }
+  }
+  return el('div', { class: 'field-view' }, el('span', { class: 'label', id: 'files-label' }, 'Attachments'), files.length ? el('ul', { class: 'files', 'aria-labelledby': 'files-label' }, rows) : null, add, pick)
+}
+
+/** Save bytes as a file through the browser's downloads, never shown in the page: a blob URL shares the
+ *  app's origin, so a web page opened from one could read everything the app keeps. Its URL is kept as an
+ *  export's is (`exported`), until the next download or export, or the lock: Safari on iPhone asks first. */
+function saveFile(name, data) {
+  dropExport()
+  const url = (exported = URL.createObjectURL(new Blob([data], { type: 'application/octet-stream' })))
+  const a = el('a', { href: url, download: name, hidden: true })
+  document.body.append(a)
+  a.click()
+  a.remove()
+}
 
 function valueRow(label, value) {
   return el('div', { class: 'field-view' }, el('span', { class: 'label' }, label), el('div', { class: 'value-row' }, el('span', { class: 'value' }, value), iconButton('copy', `Copy ${label.toLowerCase()}`, () => copy(value))))
@@ -2968,7 +3066,7 @@ async function importSheet() {
   }
 }
 
-let exported = null // the last export's link, until the next export or Plaintext locks
+let exported = null // the last export's or download's link, until the next one or Plaintext locks
 function dropExport() {
   if (exported) URL.revokeObjectURL(exported)
   exported = null

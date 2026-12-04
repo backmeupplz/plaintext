@@ -1,13 +1,13 @@
 // The web app's main flows in one browser, against a fresh server (see run.sh).
 //   node flows.mjs chrome|webkit <server> <shots dir> <the app on another origin>
 import { chromium, webkit } from 'playwright-core'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { closeSync, ftruncateSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createHash, randomBytes } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { crc32, deflateRawSync } from 'node:zlib'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { createHash } from 'node:crypto'
 
 const [name, server, shots, elsewhere] = process.argv.slice(2)
 mkdirSync(shots, { recursive: true })
@@ -157,7 +157,7 @@ try {
   check(/^A1-/.test(secretKey), 'the kit shows the Secret Key')
   const done = page.getByRole('button', { name: 'I’ve saved it' })
   check(await done.isDisabled(), 'the kit must be saved before going on')
-  await page.getByText('also in a login in your Personal vault').waitFor()
+  await page.getByText('also in a login in your Personal vault, with this kit attached').waitFor()
   await shot(page, '03-kit')
   if (name === 'webkit') await page.evaluate(() => (window.print = () => {}))
   await page.getByRole('button', { name: 'Print or save as PDF' }).click()
@@ -193,6 +193,75 @@ try {
   await page.locator('.row', { hasText: '•••• 1234' }).waitFor()
   check(true, 'a card shows its last four digits')
 
+  // ---------- Attachments (UI.md "Item detail") ----------
+  const files = `${shots}/files`
+  mkdirSync(files, { recursive: true })
+  /** Download an attachment from its row: the file's bytes, as the browser saved them. */
+  const fetched = async (p, file) => {
+    const [d] = await Promise.all([p.waitForEvent('download'), p.locator('.files li', { hasText: file }).getByRole('button', { name: `Download ${file}` }).click()])
+    const to = `${files}/got-${d.suggestedFilename()}`
+    await d.saveAs(to)
+    return readFileSync(to)
+  }
+  await page.locator('.item h2', { hasText: 'Visa' }).waitFor()
+  writeFileSync(`${files}/receipt.txt`, 'paid in full')
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Add attachment' }).click()])
+  await chooser.setFiles(`${files}/receipt.txt`)
+  await page.getByText('Attached receipt.txt.').waitFor()
+  check(await page.getByRole('button', { name: 'Add attachment' }).evaluate((b) => b === document.activeElement), 'the focus stays on Add attachment after the page redraws')
+  const pick = page.locator('.item input[type=file]')
+  check((await fetched(page, 'receipt.txt')).toString() === 'paid in full', 'an attachment goes up and comes back as it was')
+  // Exactly the 64 MB limit, from disk (Playwright caps files it passes from memory), then a byte over it.
+  const MAX = (64 << 20) - 41
+  const big = randomBytes(MAX)
+  writeFileSync(`${files}/big.bin`, big)
+  await pick.setInputFiles(`${files}/big.bin`)
+  await page.getByText('Attached big.bin.').waitFor({ timeout: 300_000 })
+  const back = await fetched(page, 'big.bin')
+  const sha256 = (b) => createHash('sha256').update(b).digest('hex')
+  check(back.length === MAX && sha256(back) === sha256(big), 'a 64 MB attachment goes up and comes back whole')
+  const fd = openSync(`${files}/huge.bin`, 'w')
+  ftruncateSync(fd, MAX + 1)
+  closeSync(fd)
+  await pick.setInputFiles(`${files}/huge.bin`)
+  await page.getByText('huge.bin is too big: attachments can be up to 64 MB.').waitFor()
+  check(!(await page.locator('.files li', { hasText: 'huge.bin' }).count()), 'a file over 64 MB is refused before it’s read')
+  await page.locator('.files li', { hasText: 'big.bin' }).getByRole('button', { name: 'Remove big.bin' }).click()
+  await page.locator('.files li', { hasText: 'big.bin' }).waitFor({ state: 'detached' })
+  check(page.dialogs.at(-1)?.startsWith('Remove big.bin?') && (await page.locator('.files li').count()) === 1, 'an attachment comes off after asking')
+  await shot(page, '05-attachments')
+  // Locking cuts an upload off: unlocking doesn't wait for it, and nothing after the lock names the file.
+  // Chrome's uplink slowed to 1 MB/s, so the lock surely comes mid-upload (WebKit has no throttling).
+  const cdp = name !== 'webkit' && (await ctx.newCDPSession(page))
+  if (cdp) await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: 1 << 20 })
+  await pick.setInputFiles(`${files}/big.bin`)
+  await page.getByText('Attaching big.bin…').waitFor()
+  if (cdp) await page.waitForTimeout(2000)
+  await page.getByRole('button', { name: 'Lock', exact: true }).click()
+  await page.getByLabel('Password', { exact: true }).fill(PASSWORD)
+  const unlockedAt = Date.now()
+  await page.getByRole('button', { name: 'Unlock' }).click()
+  await page.locator('.row').first().waitFor()
+  const took = Date.now() - unlockedAt
+  const said = await page.locator('#toast').textContent()
+  check(took < 20_000 && !said.includes('big.bin'), `locking mid-upload neither holds up the unlock nor names the file after (${took} ms, “${said}”)`)
+  if (cdp) {
+    await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 })
+    await cdp.detach()
+  }
+  await page.locator('.row', { hasText: 'Visa' }).click()
+  await page.locator('.files li', { hasText: 'receipt.txt' }).waitFor()
+  if (cdp) check(!(await page.locator('.files li', { hasText: 'big.bin' }).count()), 'an upload the lock cut off isn’t attached')
+  // On a fast machine it may have gone up before the lock.
+  if (await page.locator('.files li', { hasText: 'big.bin' }).count()) {
+    await page.getByRole('button', { name: 'Remove big.bin' }).click()
+    await page.locator('.files li', { hasText: 'big.bin' }).waitFor({ state: 'detached' })
+  }
+  // The kit's PDF, attached to the account's own login at signup.
+  await page.locator('.row', { hasText: `Plaintext (${HOST})` }).click()
+  const pdf = (await fetched(page, 'Plaintext Emergency Kit - alice.pdf')).toString('latin1')
+  check(pdf.startsWith('%PDF-') && pdf.includes(`(${secretKey}) Tj`), 'the account’s login has the Emergency Kit’s PDF attached')
+
   // Search, then edit, favorite, delete and undo, then delete for good.
   await page.keyboard.press(process.platform === 'darwin' ? 'Meta+f' : 'Control+f')
   await page.keyboard.type('git')
@@ -218,6 +287,8 @@ try {
   await page.getByRole('button', { name: 'Delete', exact: true }).click()
   await page.getByRole('button', { name: 'Recently Deleted' }).click()
   await page.locator('.row', { hasText: 'GitHub work' }).click()
+  await page.getByRole('button', { name: 'Delete for good' }).waitFor()
+  check(!(await page.getByRole('button', { name: 'Add attachment' }).count()), 'nothing can be attached to a deleted item')
   await page.getByRole('button', { name: 'Delete for good' }).click()
   await page.getByText('Nothing matches “git”.').waitFor()
   check(true, 'Recently Deleted deletes for good')
@@ -412,6 +483,7 @@ try {
   await phone.locator('.row', { hasText: 'Visa' }).click()
   await phone.locator('.item h2', { hasText: 'Visa' }).waitFor()
   check(!(await phone.locator('.pane').isVisible()), 'on a phone an item takes the whole screen')
+  check((await fetched(phone, 'receipt.txt')).toString() === 'paid in full', 'another browser downloads the attachment')
   await shot(phone, '07-phone-detail-dark')
   await phone.getByRole('button', { name: 'Back to the list' }).click()
   await phone.getByRole('button', { name: 'Vaults' }).click()
@@ -690,6 +762,31 @@ try {
   await cross.getByRole('button', { name: 'Unlock' }).click()
   await cross.locator('.row', { hasText: 'Saved across origins' }).click()
   await cross.locator('.otp').waitFor()
+  // An upload holds off the idle lock only while the page is awake: one still going when the computer
+  // sleeps (no timer runs, so the clock just jumps) locks as soon as the page comes back.
+  let freeUpload
+  const heldUpload = new Promise((r) => (freeUpload = r))
+  const onSleepFile = async (r) => (r.request().method() === 'PUT' ? (await heldUpload, r.abort().catch(() => {})) : r.continue())
+  await cross.route(`${server}/v1/vaults/*/files/*`, onSleepFile)
+  // Picked in the page itself: DevTools keeps a file input it fills alive, and with it the page the lock took away.
+  await cross.locator('.item input[type=file]').evaluate((i) => {
+    const d = new DataTransfer()
+    d.items.add(new File(['paid in full'], 'receipt.txt'))
+    i.files = d.files
+    i.dispatchEvent(new Event('change'))
+  })
+  await cross.getByText('Attaching receipt.txt…').waitFor()
+  await cross.clock.setSystemTime(Date.now() + 11 * 60_000)
+  await cross.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await cross.getByRole('heading', { name: 'Unlock Plaintext' }).waitFor({ timeout: 5000 })
+  check(true, 'an upload running across a sleep doesn’t keep Plaintext unlocked')
+  freeUpload()
+  await cross.unroute(`${server}/v1/vaults/*/files/*`, onSleepFile)
+  await cross.clock.setSystemTime(Date.now())
+  await cross.getByLabel('Password', { exact: true }).fill(PASSWORD)
+  await cross.getByRole('button', { name: 'Unlock' }).click()
+  await cross.locator('.row', { hasText: 'Saved across origins' }).click()
+  await cross.locator('.otp').waitFor()
   // A tab that slept, so no timer ran: the first touch locks instead of counting as use. The last thing
   // this browser does, since its clock is off from here on.
   await cross.clock.setSystemTime(Date.now() + 11 * 60_000)
@@ -839,11 +936,12 @@ try {
   await ap.getByRole('button', { name: /^Restore the version from/ }).first().click()
   await ap.locator('.item h2', { hasText: /^Visa$/ }).waitFor()
   check(true, 'an earlier version comes back, and the one it replaced is kept')
-  await ap.getByRole('button', { name: 'Move' }).click()
+  await ap.getByRole('button', { name: 'Move', exact: true }).click()
   await shot(ap, '13-move')
   await ap.locator('dialog[open] .target', { hasText: `dana on ${new URL(elsewhere).host}` }).click()
   await ap.getByText('Moved to').waitFor()
   check((await ap.locator('.item p.muted').textContent()).startsWith('Personal') && (await ap.locator('.row', { hasText: 'Visa' }).count()) === 1, 'an item moves to another account’s vault, once')
+  check((await fetched(ap, 'receipt.txt')).toString() === 'paid in full', 'a moved item’s attachment comes along')
 
   // Deleting dana: the password and the username typed out.
   await ap.getByRole('button', { name: 'Settings' }).click()

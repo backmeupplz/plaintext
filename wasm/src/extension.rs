@@ -372,9 +372,10 @@ pub async fn signup<T: AsyncTransport>(t: impl Fn() -> T, username: &str, passwo
 }
 
 /// Right after signup, while the password is still in hand: a login for the
-/// account in its Personal vault (UI.md "First run"), without the kit's PDF,
-/// which the web app doesn't make (it prints the kit instead).
-pub async fn save_account_login<T: AsyncTransport>(s: &mut Session<T>, server: &str, password: &str, secret_key: &str) -> Result<(), Error> {
+/// account in its Personal vault (UI.md "First run"), with `kit`, the Emergency
+/// Kit's PDF (`kit::pdf`), attached. Gives whether the kit got attached: a failed
+/// upload still saves the login, as in the apps.
+pub async fn save_account_login<T: AsyncTransport>(s: &mut Session<T>, server: &str, password: &str, secret_key: &str, kit: Option<&[u8]>) -> Result<bool, Error> {
     // Signup's own sync may have failed: one more try before giving up.
     let vid = match s.default_vault() {
         Ok(v) => v,
@@ -383,8 +384,14 @@ pub async fn save_account_login<T: AsyncTransport>(s: &mut Session<T>, server: &
             s.default_vault()?
         }
     };
-    let it = plaintext_client::account_login(server, s.username(), password, secret_key);
-    s.put_item_async(&vid, core::new_item_id(), it).await
+    let mut it = plaintext_client::account_login(server, s.username(), password, secret_key);
+    if let Some(k) = kit {
+        let name = format!("Plaintext Emergency Kit - {}.pdf", s.username());
+        it.files.extend(s.upload_file_async(&vid, &name, k).await.ok());
+    }
+    let attached = !it.files.is_empty();
+    s.put_item_async(&vid, core::new_item_id(), it).await?;
+    Ok(attached)
 }
 
 /// Every vault this device can open: `{id, name, role, writable, items, default, members}`,
@@ -589,6 +596,67 @@ pub async fn restore_version<T: AsyncTransport>(s: &mut Session<T>, vault: &str,
     let vid = writable_vault(s, vault)?;
     let (_, iid, _) = find(s, vault, id)?;
     kept(s.restore_version_async(&vid, iid, index).await)
+}
+
+/// Attach a file to an item, as the apps do: up to the server first, then into the
+/// item, without a new version (attachments change only on their own; see
+/// `Item::edited`). Once the file is up, the item's change is `kept` like any edit.
+/// Gives what to say when it's attached only on this device: the file filled the account.
+pub async fn attach_file<T: AsyncTransport>(s: &mut Session<T>, vault: &str, id: &str, name: &str, data: &[u8]) -> Result<Option<String>, Error> {
+    let vid = writable_vault(s, vault)?;
+    let (_, iid, it) = find(s, vault, id)?;
+    if it.is_trashed() {
+        return Err(Error::Refused("it's in Recently Deleted: restore it first".into()));
+    }
+    if data.len() > core::MAX_ATTACHMENT {
+        return Err(Error::Refused("attachments can be up to 64 MB".into()));
+    }
+    let f = s.upload_file_async(&vid, name, data).await.map_err(|e| match e {
+        // A proxy in front of the server (nginx takes 1 MB by default) answers in a page of its own.
+        Error::Server(413, m) if serde_json::from_str::<Value>(&m).is_err() => Error::Refused("the server won't take a file this big".into()),
+        // Too big for the server, the account full, or anything else it answered: in the server's words,
+        // never a proxy's page. A 401 stays one: the session ended.
+        e @ Error::Server(code, _) if code != 401 => Error::Refused(sentence(e)),
+        e => e,
+    })?;
+    // The latest copy: the upload took a while, and a sync may have changed the item meanwhile.
+    let (_, _, it) = find(s, vault, id)?;
+    let mut it = it.clone();
+    it.files.push(f);
+    match kept(s.put_item_async(&vid, iid, it).await) {
+        // Held back (the file itself filled the account, say): the item waits here with it, as any such change does.
+        Err(e) if e.held_back() => Ok(Some(match e {
+            Error::Server(507, _) => format!("{} It goes to the server once there's room.", sentence(e)),
+            Error::Server(409, _) => "Another device kept changing this vault. It goes to the server with a later sync.".into(),
+            _ => "The server won't take this vault's changes in one request, so it stays here until it does.".into(),
+        })),
+        r => r.map(|()| None),
+    }
+}
+
+/// Take an attachment (by its id) off an item. The file stays on the server until
+/// a later sync collects it, since another device may still bring the item back with it.
+pub async fn remove_file<T: AsyncTransport>(s: &mut Session<T>, vault: &str, id: &str, file: &str) -> Result<(), Error> {
+    let vid = writable_vault(s, vault)?;
+    let (_, iid, it) = find(s, vault, id)?;
+    if !it.files.iter().any(|f| f.id.to_string() == file) {
+        return Err(Error::NotFound("that attachment".into()));
+    }
+    let mut it = it.clone();
+    it.files.retain(|f| f.id.to_string() != file);
+    kept(s.put_item_async(&vid, iid, it).await)
+}
+
+/// An attachment's contents, checked against the hash its item holds.
+pub async fn download_file<T: AsyncTransport>(s: &Session<T>, vault: &str, id: &str, file: &str) -> Result<Vec<u8>, Error> {
+    let (vid, _, it) = find(s, vault, id)?;
+    let f = it.files.iter().find(|f| f.id.to_string() == file).ok_or_else(|| Error::NotFound("that attachment".into()))?;
+    s.download_file_async(&vid, f).await.map_err(|e| match e {
+        // Not a password matter, whatever the core's words say.
+        Error::Core(core::Error::Tampered) => Error::Refused("this file isn't what its item expects: it may have been changed on the server".into()),
+        e @ Error::Server(code, _) if code != 401 => Error::Refused(sentence(e)),
+        e => e,
+    })
 }
 
 /// Move an item to another vault, also another account's (`to`; `None`: this
@@ -1313,11 +1381,12 @@ impl Account {
         Ok(SignupResult { account: r.session.ok().map(|s| Account(Rc::new(RefCell::new(Some(s))))), secret_key: r.secret_key, sealed, warning: r.warning })
     }
 
-    /// See `save_account_login`.
+    /// See `save_account_login`: with the kit's PDF, dated `date` (as people read it).
     #[wasm_bindgen(js_name = saveAccountLogin)]
-    pub async fn save_account_login(&self, server: String, password: String, secret_key: String) -> Result<(), JsValue> {
+    pub async fn save_account_login(&self, server: String, password: String, secret_key: String, date: String) -> Result<bool, JsValue> {
         let mut s = self.take()?;
-        let r = save_account_login(&mut s, &server, &password, &secret_key).await;
+        let pdf = Zeroizing::new(kit::pdf(&secret_key, &server, s.username(), &date));
+        let r = save_account_login(&mut s, &server, &password, &secret_key, Some(&pdf)).await;
         *self.0.borrow_mut() = Some(s);
         r.map_err(js_err)
     }
@@ -1396,6 +1465,35 @@ impl Account {
         let r = restore_version(&mut s, &vault, &id, index as usize).await;
         *self.0.borrow_mut() = Some(s);
         r.map_err(js_err)
+    }
+
+    /// See `attach_file`.
+    #[wasm_bindgen(js_name = attachFile)]
+    pub async fn attach_file(&self, vault: String, id: String, name: String, data: Vec<u8>) -> Result<Option<String>, JsValue> {
+        let data = Zeroizing::new(data);
+        let mut s = self.take()?;
+        let r = attach_file(&mut s, &vault, &id, &name, &data).await;
+        *self.0.borrow_mut() = Some(s);
+        r.map_err(js_err)
+    }
+
+    /// See `remove_file`.
+    #[wasm_bindgen(js_name = removeFile)]
+    pub async fn remove_file(&self, vault: String, id: String, file: String) -> Result<(), JsValue> {
+        let mut s = self.take()?;
+        let r = remove_file(&mut s, &vault, &id, &file).await;
+        *self.0.borrow_mut() = Some(s);
+        r.map_err(js_err)
+    }
+
+    /// See `download_file`.
+    #[wasm_bindgen(js_name = downloadFile)]
+    pub async fn download_file(&self, vault: String, id: String, file: String) -> Result<js_sys::Uint8Array, JsValue> {
+        let s = self.take()?;
+        let r = download_file(&s, &vault, &id, &file).await;
+        *self.0.borrow_mut() = Some(s);
+        // Copied out for JavaScript, then wiped here: wasm memory outlives a lock.
+        r.map(|d| js_sys::Uint8Array::from(&Zeroizing::new(d)[..])).map_err(js_err)
     }
 
     /// See `move_item`: `to` is the account whose vault `toVault` is (this one, or another).
@@ -1849,6 +1947,12 @@ pub fn qr_code(text: String) -> Option<String> {
     qr_path(&text).map(|(size, path)| json!({ "size": size, "path": path }).to_string())
 }
 
+/// The largest file `attachFile` takes, in bytes.
+#[wasm_bindgen(js_name = maxAttachment)]
+pub fn max_attachment() -> f64 {
+    core::MAX_ATTACHMENT as f64
+}
+
 /// Whether `code` is a verification code (`plaintext_client::verify_code`), for the scanner.
 #[wasm_bindgen(js_name = isVerifyCode)]
 pub fn is_verify_code(code: String) -> bool {
@@ -1861,5 +1965,6 @@ pub fn js_read_qr(width: u32, height: u32, luma: Vec<u8>) -> Option<String> {
     read_qr(width as usize, height as usize, &luma)
 }
 
+mod kit;
 #[cfg(test)]
 mod tests;

@@ -28,6 +28,12 @@ async fn unlock<T: AsyncTransport>(t: T, password: &str, sealed: &[u8], device: 
 /// Like the browser: every request is still pending on the first poll.
 struct Later(Http);
 
+thread_local! {
+    /// A proxy's page (HTML, with this status) in place of the server's answer to file requests
+    /// (`Some((true, _))`) or item pushes (`Some((false, _))`), for this thread's tests.
+    static PROXY: std::cell::Cell<Option<(bool, u16)>> = const { std::cell::Cell::new(None) };
+}
+
 impl AsyncTransport for Later {
     async fn fetch(&self, method: &str, path: &str, token: Option<&str>, body: Option<Vec<u8>>) -> Result<(u16, Vec<u8>), Error> {
         let mut yielded = false;
@@ -40,6 +46,12 @@ impl AsyncTransport for Later {
             Poll::Pending
         })
         .await;
+        if let Some((files, status)) = PROXY.get()
+            && files == path.contains("/files/")
+            && (files || method == "PUT")
+        {
+            return Ok((status, format!("<html><body>{status}</body></html>").into_bytes()));
+        }
         self.0.send(method, path, token, body)
     }
     fn login_host(&self) -> String {
@@ -454,7 +466,8 @@ fn the_web_app_signs_up_and_edits_items() {
     assert!(r.secret_key.starts_with("A1-") && r.warning.is_none());
     let mut s = r.session.unwrap();
     assert_eq!(s.username(), "alice");
-    run(save_account_login(&mut s, &url, "pw", &r.secret_key)).unwrap();
+    let kit = super::kit::pdf(&r.secret_key, &url, "alice", "December 3, 2026");
+    assert!(run(save_account_login(&mut s, &url, "pw", &r.secret_key, Some(&kit))).unwrap(), "the kit is attached");
 
     let vs = vaults(&s);
     assert_eq!(vs.len(), 1);
@@ -463,6 +476,9 @@ fn the_web_app_signs_up_and_edits_items() {
     let own = &items(&s, "", "all", None)[0];
     assert_eq!((own["title"].as_str(), own["subtitle"].as_str()), (Some(format!("Plaintext ({})", crypto::server_host(&url)).as_str()), Some("alice")));
     assert!(own.get("password").is_none());
+    let login: Item = serde_json::from_value(item(&s, &vault, own["id"].as_str().unwrap()).unwrap()).unwrap();
+    assert_eq!(login.files[0].name, "Plaintext Emergency Kit - alice.pdf");
+    assert_eq!(run(download_file(&s, &vault, own["id"].as_str().unwrap(), &login.files[0].id.to_string())).unwrap(), kit);
 
     // A new card from its template, then an edit that keeps the old version.
     let mut card: Item = serde_json::from_str(&crate::extension::item_template("card".into())).unwrap();
@@ -654,6 +670,123 @@ fn the_plan_and_where_to_pay() {
     let mut bob = run(signup(t, "bob", "pw", None, "Web")).unwrap().session.unwrap();
     run(sync(&mut bob)).unwrap();
     assert_eq!((plan(&bob)["name"].as_str(), plan(&bob)["checkout"].as_str()), (Some("trial"), None));
+}
+
+/// Attachments in the web app (UI.md "Item detail"): up, down and off, without a new version,
+/// never past 64 MB or the account's room, and only where you can write.
+#[test]
+fn attachments_go_up_come_down_and_come_off() {
+    let url = server_with(plaintext_server::Config { open_signup: true, quota: Some(400 << 10), ..Default::default() });
+    let t = || Later(Http::new(&url));
+    let r = run(signup(t, "alice", "pw", None, "Web")).unwrap();
+    let mut s = r.session.unwrap();
+    let vault = vaults(&s)[0]["id"].as_str().unwrap().to_string();
+    let id = run(put_item(&mut s, &vault, None, true, r#"{"kind":"document","title":"Passport"}"#)).unwrap();
+
+    assert_eq!(run(attach_file(&mut s, &vault, &id, "scan.pdf", b"%PDF scan")).unwrap(), None);
+    let it: Item = serde_json::from_value(item(&s, &vault, &id).unwrap()).unwrap();
+    assert_eq!((it.files.len(), it.files[0].name.as_str(), it.files[0].size, it.history.len()), (1, "scan.pdf", 9, 0));
+    let file = it.files[0].id.to_string();
+    assert_eq!(run(download_file(&s, &vault, &id, &file)).unwrap(), b"%PDF scan");
+    // On the server, so another device sees it.
+    let mut other = done(run(super::unlock(t(), "pw", &crypto::seal_secret_key("pw", &SecretKey::parse(&r.secret_key).unwrap()), "Other", None)).unwrap());
+    run(sync(&mut other)).unwrap();
+    assert_eq!(run(download_file(&other, &vault, &id, &file)).unwrap(), b"%PDF scan");
+
+    assert!(matches!(run(download_file(&s, &vault, &id, &"00".repeat(16))), Err(Error::NotFound(_))));
+    assert!(matches!(run(attach_file(&mut s, &vault, &"00".repeat(16), "x", b"x")), Err(Error::NotFound(_))));
+    assert!(matches!(run(remove_file(&mut s, &vault, &id, &"00".repeat(16))), Err(Error::NotFound(_))));
+    let too_big = vec![0u8; core::MAX_ATTACHMENT + 1];
+    assert!(matches!(run(attach_file(&mut s, &vault, &id, "big.bin", &too_big)), Err(Error::Refused(m)) if m.contains("64 MB")));
+    // Out of room: refused in the server's words, and the item is as it was.
+    match run(attach_file(&mut s, &vault, &id, "photo.jpg", &vec![7u8; 500 << 10])) {
+        Err(Error::Refused(m)) => assert!(!m.contains('{') && m.ends_with('.') && m.len() > 1, "{m}"),
+        r => panic!("{r:?}"),
+    }
+    let it: Item = serde_json::from_value(item(&s, &vault, &id).unwrap()).unwrap();
+    assert_eq!(it.files.len(), 1);
+
+    // Nothing goes onto an item in Recently Deleted (a page drawn before it was deleted elsewhere, say).
+    run(set_trashed(&mut s, &vault, &id, true)).unwrap();
+    assert!(matches!(run(attach_file(&mut s, &vault, &id, "late.txt", b"x")), Err(Error::Refused(m)) if m.contains("Recently Deleted")));
+    run(set_trashed(&mut s, &vault, &id, false)).unwrap();
+
+    run(remove_file(&mut s, &vault, &id, &file)).unwrap();
+    let it: Item = serde_json::from_value(item(&s, &vault, &id).unwrap()).unwrap();
+    assert!(it.files.is_empty() && it.history.is_empty());
+    run(sync(&mut other)).unwrap();
+    let it: Item = serde_json::from_value(item(&other, &vault, &id).unwrap()).unwrap();
+    assert!(it.files.is_empty());
+
+    // A vault you may only view: its files come down, but nothing goes up or comes off.
+    let mut cli = Session::login(Http::new(&url), &crypto::derive("pw", &SecretKey::parse(&r.secret_key).unwrap()), "CLI").unwrap();
+    let invite = cli.invite().unwrap();
+    let (bsk, bob) = Session::signup(Http::new(&url), "bob", "pw", Some(&invite), "cli").unwrap();
+    bob.unwrap().trust_inviter(&invite).unwrap();
+    cli.sync().unwrap();
+    let fam = cli.create_vault("Family").unwrap();
+    let f = cli.upload_file(&fam, "deed.pdf", b"the deed").unwrap();
+    let deed = core::new_item_id();
+    cli.put_item(&fam, deed, Item { title: "House".into(), files: vec![f.clone()], ..Default::default() }).unwrap();
+    cli.share_vault(&fam, "bob", Role::Reader, None).unwrap();
+    let (mut bob, _) = run(add(t(), "pw", &bsk.encode(), "Web")).unwrap();
+    run(sync(&mut bob)).unwrap();
+    let (fam, deed, f) = (fam.to_string(), deed.to_string(), f.id.to_string());
+    assert_eq!(run(download_file(&bob, &fam, &deed, &f)).unwrap(), b"the deed");
+    assert!(matches!(run(attach_file(&mut bob, &fam, &deed, "x", b"x")), Err(Error::Refused(m)) if m.contains("only view")));
+    assert!(matches!(run(remove_file(&mut bob, &fam, &deed, &f)), Err(Error::Refused(_))));
+
+    // A proxy's page never shows. Refused on the way up...
+    let proxied = |s: &mut Session<Later>, to: (bool, u16), name: &str| {
+        PROXY.set(Some(to));
+        let r = run(attach_file(s, &vault, &id, name, name.as_bytes()));
+        PROXY.set(None);
+        r
+    };
+    for status in [507, 502] {
+        let r = proxied(&mut s, (true, status), "a.txt");
+        assert!(matches!(&r, Err(Error::Refused(m)) if *m == format!("Your Plaintext server answered {status}.")), "{r:?}");
+    }
+    // ...or, once the file is up, attached on this device only, said as such.
+    let r = proxied(&mut s, (false, 507), "b.txt");
+    assert_eq!(r.unwrap().as_deref(), Some("Your Plaintext server answered 507. It goes to the server once there's room."));
+    let r = proxied(&mut s, (false, 409), "c.txt");
+    assert_eq!(r.unwrap().as_deref(), Some("Another device kept changing this vault. It goes to the server with a later sync."));
+    let it: Item = serde_json::from_value(item(&s, &vault, &id).unwrap()).unwrap();
+    assert_eq!(it.files.iter().map(|f| f.name.as_str()).collect::<Vec<_>>(), ["b.txt", "c.txt"]);
+    // Coming down: a proxy's error page, or one it answers 200 with, which fails the file's check.
+    let b = it.files[0].id.to_string();
+    for (status, says) in [(502, "Your Plaintext server answered 502."), (200, "this file isn't what its item expects: it may have been changed on the server")] {
+        PROXY.set(Some((true, status)));
+        let r = run(download_file(&s, &vault, &id, &b));
+        PROXY.set(None);
+        assert!(matches!(&r, Err(Error::Refused(m)) if m == says), "{r:?}");
+    }
+    assert_eq!(run(download_file(&s, &vault, &id, &b)).unwrap(), b"b.txt");
+}
+
+/// The kit's PDF holds what the printed kit does, with every cross-reference pointing at its object.
+#[test]
+fn the_kit_pdf_is_a_well_formed_page() {
+    let server = format!("https://vault.example.com/a/very/long/path/(with)/parens/{}", "x".repeat(120));
+    let pdf = super::kit::pdf("A1-ABCDEFG-HJKMNPQ-RSTVWXY-Z234567-89ABCDE", &server, "alice", "December 3, 2026");
+    let text = String::from_utf8(pdf.clone()).expect("ASCII only");
+    assert!(text.starts_with("%PDF-1.4\n") && text.ends_with("%%EOF\n"));
+    assert!(text.contains("(A1-ABCDEFG-HJKMNPQ-RSTVWXY-Z234567-89ABCDE) Tj"));
+    assert!(text.contains("(Created for alice on December 3, 2026.) Tj"));
+    assert!(text.contains("\\(with\\)"), "parentheses are escaped");
+    assert!(!text.contains(&"x".repeat(120)), "a long address wraps");
+    let start: usize = text.rsplit("startxref\n").next().unwrap().lines().next().unwrap().parse().unwrap();
+    assert!(text[start..].starts_with("xref\n0 10\n"));
+    for (i, line) in text[start..].lines().skip(3).take(9).enumerate() {
+        let at: usize = line[..10].parse().unwrap();
+        assert!(text[at..].starts_with(&format!("{} 0 obj\n", i + 1)), "object {}", i + 1);
+    }
+    let len: usize = text.split("/Length ").nth(1).unwrap().split(' ').next().unwrap().parse().unwrap();
+    let at = text.find(">>\nstream\n").unwrap() + 10;
+    assert_eq!(&text[at + len..at + len + 10], "endstream\n");
+    // Anything but ASCII would need an encoding the built-in fonts lack.
+    assert!(String::from_utf8(super::kit::pdf("A1", "https://é.example", "a", "d")).unwrap().contains("(https://?.example) Tj"));
 }
 
 /// Sharing, people and the Inbox as the web app does them (UI.md "Vaults and sharing", "Inbox"):
