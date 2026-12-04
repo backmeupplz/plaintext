@@ -923,12 +923,11 @@ pub fn server_info(server: String) -> Res<ServerInfo> {
 #[uniffi::export]
 pub fn breach_count(password: String) -> Res<u64> {
     let password = Zeroizing::new(password);
-    let (prefix, suffix) = tools::breach_prefix(&password);
-    let (status, body) = Http::new("https://api.pwnedpasswords.com").send("GET", &format!("/range/{prefix}"), None, None)?;
-    if status != 200 {
-        return Err(PlaintextError::Server { code: status, message: "the breach check isn't available right now".into() });
-    }
-    Ok(tools::breach_count(&String::from_utf8_lossy(&body), &suffix))
+    plaintext_client::breach_count(&Http::new(plaintext_client::BREACH_API), &password).map_err(|e| match e {
+        // Have I Been Pwned's refusal, never the vault server's (no signing out on its 401).
+        ClientError::Server(code, message) => PlaintextError::Server { code, message },
+        e => e.into(),
+    })
 }
 
 fn normalize_server(server: &str) -> Res<String> {
@@ -1448,7 +1447,7 @@ impl PlaintextApp {
         let (vid, iid) = (hex_id(&vault)?, hex_id(&id)?);
         self.local_first(&account, &vid, |s| {
             let mut it = get_item(s, &vid, &iid)?;
-            it.password_history.insert(0, core::item::OldPassword { password, changed: now_ms() });
+            it.keep_password(password, now_ms());
             Ok(s.put_item(&vid, iid, it)?)
         })
     }
@@ -1649,41 +1648,28 @@ impl PlaintextApp {
     /// Local Watchtower checks over every account's vaults (archived items skipped).
     pub fn watchtower(&self) -> Vec<WatchItem> {
         let all = self.rows.read().expect("lock");
-        // A vault shared between two of your accounts counts once.
-        let mut seen = std::collections::BTreeSet::new();
-        let rows: Vec<&Row> = all.iter().filter(|r| seen.insert((r.vault, r.id))).collect();
-        let found = tools::watchtower(rows.iter().map(|r| (r.id, &r.item)));
-        let mut out: Vec<WatchItem> = rows
-            .iter()
-            .filter_map(|r| {
-                let f = found.get(&r.id)?;
-                let reused_with = rows
+        // A vault shared between two of your accounts counts once (`tools::watch`).
+        tools::watch(all.iter().map(|r| (&r.account, r.vault, r.id, &r.item)))
+            .into_iter()
+            .map(|f| WatchItem {
+                account_id: f.key.clone(),
+                vault_id: f.vault.to_string(),
+                id: f.id.to_string(),
+                title: f.item.title.clone(),
+                subtitle: f.item.subtitle(),
+                findings: f
+                    .findings
                     .iter()
-                    .filter(|o| o.id != r.id && !o.item.archived && !r.item.password.is_empty() && o.item.password == r.item.password)
-                    .map(|o| o.id)
-                    .collect::<std::collections::BTreeSet<_>>()
-                    .len() as u32;
-                Some(WatchItem {
-                    account_id: r.account.clone(),
-                    vault_id: r.vault.to_string(),
-                    id: r.id.to_string(),
-                    title: r.item.title.clone(),
-                    subtitle: r.item.subtitle(),
-                    findings: f
-                        .iter()
-                        .map(|x| match x {
-                            tools::Finding::Weak => Finding::Weak,
-                            tools::Finding::Reused => Finding::Reused,
-                            tools::Finding::Unsecured => Finding::Unsecured,
-                            tools::Finding::NoTwoFactor => Finding::NoTwoFactor,
-                        })
-                        .collect(),
-                    reused_with,
-                })
+                    .map(|x| match x {
+                        tools::Finding::Weak => Finding::Weak,
+                        tools::Finding::Reused => Finding::Reused,
+                        tools::Finding::Unsecured => Finding::Unsecured,
+                        tools::Finding::NoTwoFactor => Finding::NoTwoFactor,
+                    })
+                    .collect(),
+                reused_with: f.reused_with,
             })
-            .collect();
-        out.sort_by_key(|w| w.title.to_lowercase());
-        out
+            .collect()
     }
 
     /// Parse and save imported data into one account. Source vaults land in its

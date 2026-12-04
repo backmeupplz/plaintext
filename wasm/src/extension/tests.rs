@@ -655,3 +655,83 @@ fn the_plan_and_where_to_pay() {
     run(sync(&mut bob)).unwrap();
     assert_eq!((plan(&bob)["name"].as_str(), plan(&bob)["checkout"].as_str()), (Some("trial"), None));
 }
+
+/// Have I Been Pwned, as the breach check sees it: it has seen "hunter2" 7 times. Keeps what was asked.
+struct Pwned(RefCell<Vec<String>>, u16);
+
+impl AsyncTransport for Pwned {
+    async fn fetch(&self, method: &str, path: &str, token: Option<&str>, body: Option<Vec<u8>>) -> Result<(u16, Vec<u8>), Error> {
+        assert!(token.is_none() && body.is_none());
+        self.0.borrow_mut().push(format!("{method} {path}"));
+        let (_, suffix) = core::tools::breach_prefix("hunter2");
+        Ok((self.1, format!("0018A45C4D1DEF81644B54AB7F969B88D65:1\r\n{suffix}:7\r\n").into_bytes()))
+    }
+    fn login_host(&self) -> String {
+        String::new()
+    }
+}
+
+/// Watchtower over two accounts unlocked in one browser (UI.md "Watchtower"): a vault they share
+/// counts once, as the account that may change it; reuse is found across accounts; Change keeps
+/// the new password in the item's history first; the breach check asks once per password, with
+/// only 5 characters of its hash.
+#[test]
+fn watchtower_across_accounts_change_and_breaches() {
+    let url = server();
+    let (_, gus) = Session::signup(Http::new(&url), "gus", "pw", None, "cli").unwrap();
+    let mut gus = gus.unwrap();
+    let invite = gus.invite().unwrap();
+    let (sk, hal) = Session::signup(Http::new(&url), "hal", "pw", Some(&invite), "cli").unwrap();
+    hal.unwrap().trust_inviter(&invite).unwrap();
+    gus.sync().unwrap();
+    let fam = gus.create_vault("Family").unwrap();
+    gus.share_vault(&fam, "hal", Role::Reader, None).unwrap();
+    let shared = core::new_item_id();
+    gus.put_item(&fam, shared, Item { kind: "login".into(), title: "Shared".into(), password: "hunter2".into(), ..Default::default() }).unwrap();
+    let (mut hal, _) = run(add(Later(Http::new(&url)), "pw", &sk.encode(), "x")).unwrap();
+    run(sync(&mut hal)).unwrap();
+    let mine = hal.default_vault().unwrap().to_string();
+    let own = run(put_item(&mut hal, &mine, None, true, r#"{"kind":"login","title":"Own","password":"hunter2","urls":["http://own.example"]}"#)).unwrap();
+    run(put_item(&mut hal, &mine, None, true, r#"{"kind":"login","title":"Old","password":"hunter2","archived":true}"#)).unwrap();
+    run(put_item(&mut hal, &mine, None, true, r#"{"kind":"note","title":"Note"}"#)).unwrap();
+    run(put_item(&mut hal, &mine, None, true, r#"{"kind":"password","title":"Unseen","password":"x7#Lq-never-breached-Vb2"}"#)).unwrap();
+
+    // hal (a reader of Family) comes first, but the shared item is gus's to change.
+    macro_rules! rows {
+        () => {
+            watch_rows(&hal).map(|(v, i, it, w)| ("hal", v, i, it, w)).chain(watch_rows(&gus).map(|(v, i, it, w)| ("gus", v, i, it, w)))
+        };
+    }
+    let r = watchtower(rows!());
+    let brief: Vec<_> = r.iter().map(|w| (w["title"].as_str().unwrap(), w["key"].as_str().unwrap(), w["writable"].as_bool().unwrap(), w["reused_with"].as_u64().unwrap())).collect();
+    assert_eq!(brief, [("Own", "hal", true, 1), ("Shared", "gus", true, 1)]);
+    assert_eq!(r[0]["findings"], json!(["weak", "reused", "unsecured", "no_two_factor"]));
+    assert_eq!(r[1]["findings"], json!(["weak", "reused"]));
+
+    // Change: the new password goes to the top of the history, and the current one stays.
+    let f = fam.to_string();
+    run(keep_password(&mut gus, &f, &shared.to_string(), "n3w-Pa55-word")).unwrap();
+    let it: Item = serde_json::from_value(item(&gus, &f, &shared.to_string()).unwrap()).unwrap();
+    assert_eq!((it.password.as_str(), it.password_history[0].password.as_str(), it.history.len()), ("hunter2", "n3w-Pa55-word", 0));
+    assert_eq!(code(&run(keep_password(&mut hal, &f, &shared.to_string(), "x")).unwrap_err()), "refused");
+    assert_eq!(code(&run(keep_password(&mut hal, &mine, "nope", "x")).unwrap_err()), "not_found");
+
+    // The breach check: one request per password, archived items skipped, the shared item once,
+    // a password it hasn't seen left out.
+    let hibp = Pwned(RefCell::default(), 200);
+    let b = run(breaches(&hibp, rows!())).unwrap();
+    let mut asked = hibp.0.borrow().clone();
+    asked.sort();
+    let mut want: Vec<_> = ["hunter2", "x7#Lq-never-breached-Vb2"].map(|p| format!("GET /range/{}", core::tools::breach_prefix(p).0)).into();
+    want.sort();
+    assert_eq!(asked, want);
+    let brief: Vec<_> = b.iter().map(|w| (w["title"].as_str().unwrap(), w["key"].as_str().unwrap(), w["count"].as_u64().unwrap())).collect();
+    assert_eq!(brief, [("Own", "hal", 7), ("Shared", "gus", 7)]);
+    assert_eq!(b[0]["id"], own);
+    assert!(b[0]["updated"].as_u64().unwrap() > 0);
+    // A deleted item's password can't be changed from Watchtower.
+    run(set_trashed(&mut hal, &mine, &own, true)).unwrap();
+    assert_eq!(code(&run(keep_password(&mut hal, &mine, &own, "x")).unwrap_err()), "refused");
+    // Not available: said, not taken for "nothing found".
+    assert!(matches!(run(breaches(&Pwned(RefCell::default(), 503), rows!())), Err(Error::Server(503, _))));
+}

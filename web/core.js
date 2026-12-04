@@ -9,9 +9,9 @@
 //             which the server only takes with the account's password; next: sealed under a new
 //             password while changing it, until an unlock shows which one the server has)
 //   local:<key>  this device's vault and keyring copies, sealed with the Account Key
-//   settings  {lockMinutes}
+//   settings  {lockMinutes, breachCheck}  (breachCheck: the person turned the breach check on)
 // Memory only: each unlocked account's session (token and Account Key, the key only inside the core), so reloading locks.
-import init, { Account, deviceCode, generate, insecureUrl, itemKinds, itemTemplate, newItemId, openSecretKey, parseDeviceCode, qrCode, readQr, resealSecretKey, strength, totp } from './pkg/plaintext_wasm.js'
+import init, { Account, deviceCode, generate, insecureUrl, itemKinds, itemTemplate, newItemId, openSecretKey, parseDeviceCode, qrCode, readQr, resealSecretKey, strength, totp, Watchtower } from './pkg/plaintext_wasm.js'
 import { send } from './lib/net.js'
 import { useBackend } from './lib/ui.js'
 
@@ -73,7 +73,7 @@ const del = (k) => store('readwrite', (s) => s.delete(k))
 
 export const accounts = async () => (await get('accounts')) ?? []
 export async function settings() {
-  const s = { lockMinutes: 10, ...(await get('settings')) }
+  const s = { lockMinutes: 10, breachCheck: false, ...(await get('settings')) }
   lockMs = s.lockMinutes * 60_000
   return s
 }
@@ -122,12 +122,14 @@ const unmerged = new Set()
 /** Keep this device's copies of an account, sealed with its Account Key: only
  *  while it's still signed in here, and never over copies that couldn't be merged. */
 async function save(key, acct) {
+  dropWatch()
   // A tab another one took over never writes: that tab keeps the copies now.
   if (held && accountsCache.some((x) => x.key === key) && !unmerged.has(key)) await set(`local:${key}`, acct.localState())
 }
 
 /** Sync, keep the copies, and say what the user should know: `[{text, key}]`. */
 async function syncOne(key, acct) {
+  dropWatch() // a sync that fails partway may still have changed items
   let problems
   try {
     problems = JSON.parse(await acct.sync()).map((p) => ({ text: cap(p.text), key }))
@@ -214,6 +216,8 @@ function endSession(server, token) {
 
 /** Drop an account's session here. One still busy with a call is freed once that call ends. */
 function forget(key) {
+  handlers.stopBreaches() // its items go no further, to Have I Been Pwned either
+  dropWatch()
   const acct = open.get(key)
   open.delete(key)
   tokens.delete(key)
@@ -320,6 +324,8 @@ let locks = 0 // how many times Plaintext has locked, so a call that outlived a 
 /** Lock every account; `quiet`: without showing the unlock page (another tab took over). */
 export function lock(quiet = false) {
   locks++
+  handlers.stopBreaches()
+  dropWatch()
   for (const key of [...open.keys()]) signOut(key)
   // Only a copy of ours that's still waiting to be cleared.
   if (clearTimer && document.hasFocus()) {
@@ -576,6 +582,56 @@ const handlers = {
   purge({ key, vault, id }) {
     return serial(() => change(key, (a) => a.purge(vault, id)))
   },
+  /** Watchtower's Change: the new password at the top of the item's history first, the current one left as it is. */
+  keepPassword({ key, vault, id, password }) {
+    return serial(() => change(key, (a) => a.keepPassword(vault, id, password)))
+  },
+
+  /** Watchtower over every unlocked account (UI.md "Watchtower"): `[{key, vault, id, title, subtitle,
+   *  findings, reused_with, writable}]`, a vault two of them share counted once. Kept until an account
+   *  changes (`dropWatch`), so showing an item doesn't run it again. */
+  watchtower() {
+    return serial(() => {
+      if (watchReport) return watchReport
+      const w = watch()
+      try {
+        return (watchReport = JSON.parse(w.report()))
+      } finally {
+        w.free()
+      }
+    })
+  },
+
+  /** The opt-in breach check: `[{key, vault, id, title, subtitle, count, writable, updated}]` for every
+   *  password Have I Been Pwned has seen. Only the first 5 characters of each one's SHA-1 leave this
+   *  browser. The requests wait outside the accounts' queue, so syncing and saving go on meanwhile;
+   *  locking, turning it off (`stopBreaches`) or starting another stops it, mid-request too. */
+  async breaches() {
+    handlers.stopBreaches()
+    const run = (breachCheck = new AbortController())
+    const w = await serial(watch)
+    const hibp = (method, url) => {
+      if (run.signal.aborted) throw fail('stopped', 'The breach check was stopped.')
+      return pwned(url, run.signal)
+    }
+    try {
+      const found = JSON.parse(await w.breaches(hibp))
+      if (run.signal.aborted) throw fail('stopped', 'The breach check was stopped.')
+      return found
+    } catch (e) {
+      // A stop reaches the core as a failed request (`network`): say what it was.
+      throw run.signal.aborted ? fail('stopped', 'The breach check was stopped.') : e
+    } finally {
+      w.free()
+      if (breachCheck === run) breachCheck = null
+    }
+  },
+
+  /** Stop a breach check that's running: nothing more goes to Have I Been Pwned. */
+  stopBreaches() {
+    breachCheck?.abort()
+    breachCheck = null
+  },
 
   // ---------- An account's settings (UI.md "Settings") ----------
 
@@ -693,6 +749,29 @@ const handlers = {
       ? `Copied. Clears in ${CLEAR_S} s, or when Plaintext locks, while this page stays open.`
       : "Copied. This browser doesn't let Plaintext clear it later, so clear the clipboard yourself when you're done."
   },
+}
+
+/** Every unlocked account's items, for Watchtower (free it once done). */
+function watch() {
+  const w = new Watchtower()
+  try {
+    for (const [key, a] of open) w.add(key, a)
+  } catch (e) {
+    w.free()
+    throw e
+  }
+  return w
+}
+
+let watchReport = null // the last Watchtower report, until an account changes
+let breachCheck = null // the running breach check's AbortController
+/** An account changed (a sync, a save, a lock): the next Watchtower report is made afresh. */
+const dropWatch = () => (watchReport = null)
+
+/** A range query to Have I Been Pwned: a plain GET with no headers of ours (no preflight), no cookies, no referrer. */
+async function pwned(url, signal) {
+  const r = await fetch(url, { redirect: 'error', credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer', signal: AbortSignal.any?.([signal, AbortSignal.timeout(30_000)]) ?? signal }) // `any`: Safari 17.4 and later
+  return [r.status, new Uint8Array(await r.arrayBuffer())]
 }
 
 /** The copy of the Secret Key `password` opens: the one kept, or the one sealed under the new password while

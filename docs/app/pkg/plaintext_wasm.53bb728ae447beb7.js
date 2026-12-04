@@ -258,6 +258,31 @@ export class Account {
         }
     }
     /**
+     * See `keep_password`.
+     * @param {string} vault
+     * @param {string} id
+     * @param {string} password
+     * @returns {Promise<void>}
+     */
+    keepPassword(vault, id, password) {
+        let ptr0, len0, ptr1, len1, ptr2, len2;
+        try {
+            ptr0 = passStringToWasm0(vault, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = passStringToWasm0(password, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len2 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.account_keepPassword(this.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2);
+        return ret;
+    }
+    /**
      * See `leave_check`: resolves to `{name, only_owner, unsent, may_delete}` as JSON.
      * @param {string} vault
      * @returns {Promise<string>}
@@ -1201,6 +1226,72 @@ export class SignupResult {
 if (Symbol.dispose) SignupResult.prototype[Symbol.dispose] = SignupResult.prototype.free;
 
 /**
+ * Watchtower over every unlocked account (UI.md "Watchtower"): `add` each one,
+ * then `report`, or `breaches` for the opt-in breach check. It holds a copy of
+ * their items, so `free` it once done; it never holds an account, so a breach
+ * check doesn't keep the accounts busy while it waits on the network.
+ */
+export class Watchtower {
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        WatchtowerFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_watchtower_free(ptr, 0);
+    }
+    /**
+     * An account's items, under its `key`.
+     * @param {string} key
+     * @param {Account} account
+     */
+    add(key, account) {
+        _assertClass(account, Account);
+        const ptr0 = passStringToWasm0(key, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.watchtower_add(this.__wbg_ptr, ptr0, len0, account.__wbg_ptr);
+        if (ret[1]) {
+            throw takeFromExternrefTable0(ret[0]);
+        }
+    }
+    /**
+     * See `breaches`, as JSON. `fetch` is `fetch(method, url)` resolving to
+     * `[status, Uint8Array]`; one that throws (Plaintext locked) stops it.
+     * @param {Function} fetch
+     * @returns {Promise<string>}
+     */
+    breaches(fetch) {
+        const ret = wasm.watchtower_breaches(this.__wbg_ptr, fetch);
+        return ret;
+    }
+    constructor() {
+        const ret = wasm.watchtower_new();
+        this.__wbg_ptr = ret;
+        WatchtowerFinalization.register(this, this.__wbg_ptr, this);
+        return this;
+    }
+    /**
+     * See `watchtower`, as JSON.
+     * @returns {string}
+     */
+    report() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.watchtower_report(this.__wbg_ptr);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
+}
+if (Symbol.dispose) Watchtower.prototype[Symbol.dispose] = Watchtower.prototype.free;
+
+/**
  * The sign-in code another device scans: see `plaintext_client::device_code`.
  * @param {string} server
  * @param {string} username
@@ -1834,6 +1925,9 @@ const SignInResultFinalization = (typeof FinalizationRegistry === 'undefined')
 const SignupResultFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_signupresult_free(ptr, 1));
+const WatchtowerFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_watchtower_free(ptr, 1));
 
 function addToExternrefTable0(obj) {
     const idx = wasm.__externref_table_alloc();

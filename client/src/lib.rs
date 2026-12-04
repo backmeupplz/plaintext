@@ -253,6 +253,25 @@ pub const LINK_PAGE: &str = "https://getplaintext.org/s/";
 
 pub use plaintext_core::crypto::insecure_url;
 
+/// Have I Been Pwned's password range API, which `breach_count` asks.
+pub const BREACH_API: &str = "https://api.pwnedpasswords.com";
+
+/// How many times a password appears in Have I Been Pwned, asked through `t`
+/// (a transport for `BREACH_API`). Only the first five characters of its SHA-1
+/// hash leave the device.
+pub async fn breach_count_async<T: AsyncTransport>(t: &T, password: &str) -> Result<u64> {
+    let (prefix, suffix) = plaintext_core::tools::breach_prefix(password);
+    let (status, body) = t.fetch("GET", &format!("/range/{prefix}"), None, None).await?;
+    if status != 200 {
+        return Err(Error::Server(status, "the breach check isn't available right now".into()));
+    }
+    Ok(plaintext_core::tools::breach_count(&String::from_utf8_lossy(&body), &suffix))
+}
+
+pub fn breach_count<T: Transport>(t: &T, password: &str) -> Result<u64> {
+    block_on(breach_count_async(t, password))
+}
+
 /// What the server allows before anyone signs in (open signup, setup code).
 pub fn server_info<T: Transport>(t: &T) -> Result<ServerInfo> {
     call(t, "GET", "/v1/info", None, NONE)

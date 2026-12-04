@@ -3,6 +3,7 @@
 import { chromium, webkit } from 'playwright-core'
 import { mkdirSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 
 const [name, server, shots, elsewhere] = process.argv.slice(2)
 mkdirSync(shots, { recursive: true })
@@ -163,6 +164,124 @@ try {
   await shot(page, '05-settings')
   await page.getByRole('button', { name: 'All items' }).click()
 
+  // ---------- Watchtower (UI.md "Watchtower") ----------
+  // Two logins sharing a weak password, one on plain http://.
+  for (const [title, site] of [['Forum', 'https://forum.example'], ['Shop', 'http://shop.example']]) {
+    await page.getByRole('button', { name: /New item/ }).first().click()
+    await ed.getByLabel('Title').fill(title)
+    await ed.getByLabel('Password', { exact: true }).fill('hunter2')
+    await ed.getByLabel('Website 1').fill(site)
+    await page.getByRole('button', { name: 'Save' }).click()
+    await page.locator('.item h2', { hasText: title }).waitFor()
+  }
+  // Have I Been Pwned, stubbed: it has seen hunter2 42 times. Down at first, to show the check failing.
+  const sha = createHash('sha1').update('hunter2').digest('hex').toUpperCase()
+  const asked = []
+  const leaked = []
+  let hibpUp = false
+  let hold = null // a promise each request waits on before it's answered
+  await page.route('https://api.pwnedpasswords.com/**', async (r) => {
+    asked.push(r.request().url())
+    const h = await r.request().allHeaders()
+    for (const k of ['referer', 'cookie', 'authorization', 'content-type']) if (h[k]) leaked.push(k)
+    await hold
+    const headers = { 'access-control-allow-origin': '*' }
+    await r.fulfill(hibpUp ? { status: 200, headers, body: `0018A45C4D1DEF81644B54AB7F969B88D65:1\r\n${sha.slice(5)}:42\r\n` } : { status: 503, headers, body: '' }).catch(() => {}) // one the app stopped
+  })
+  await page.getByRole('button', { name: 'Watchtower' }).click()
+  await page.getByRole('heading', { name: 'Watchtower' }).waitFor()
+  const stat = async (label) => (await page.locator('.stats li', { hasText: label }).locator('strong').textContent()).trim()
+  check((await stat('Weak')) === '2' && (await stat('Reused')) === '2' && (await stat('Breached')) === '–', 'Watchtower counts the weak and reused passwords, and no breaches before the check is on')
+  check(+(await stat('Unsecured')) >= 1 && (await page.locator('.watch-group', { hasText: 'Unsecured websites' }).getByText('Shop').isVisible()), 'a login on plain http:// is unsecured')
+  check(await page.locator('.watch-group', { hasText: 'Reused passwords' }).getByText('Used in 1 other item').first().isVisible(), 'a reused password says how many other items share it')
+  check(!asked.length, 'nothing goes to Have I Been Pwned until the breach check is turned on')
+  // Turned off while its first request waits: nothing more goes out, though that one is answered.
+  hibpUp = true
+  let letGo
+  hold = new Promise((r) => (letGo = r))
+  await page.getByLabel('Check for breached passwords').check()
+  await page.waitForFunction(() => document.querySelector('.breach-check [role=status]'))
+  for (let i = 0; i < 50 && !asked.length; i++) await page.waitForTimeout(100)
+  await page.getByLabel('Check for breached passwords').uncheck()
+  letGo()
+  hold = null
+  await page.waitForTimeout(800)
+  check(asked.length === 1 && (await stat('Breached')) === '–', `turning the breach check off stops it at once (${asked.length} request)`)
+  asked.length = 0
+  // Locked while a request waits: nothing more goes out either, and after unlocking it starts afresh.
+  hold = new Promise((r) => (letGo = r))
+  await page.getByLabel('Check for breached passwords').check()
+  for (let i = 0; i < 50 && !asked.length; i++) await page.waitForTimeout(100)
+  await page.getByRole('button', { name: 'Lock', exact: true }).click()
+  await page.getByRole('heading', { name: 'Unlock Plaintext' }).waitFor()
+  letGo()
+  hold = null
+  await page.waitForTimeout(800)
+  check(asked.length === 1, `locking stops the breach check (${asked.length} request)`)
+  await page.getByLabel('Password', { exact: true }).fill(PASSWORD)
+  await page.getByRole('button', { name: 'Unlock' }).click()
+  await page.getByRole('button', { name: 'Watchtower' }).click()
+  await page.locator('.watch-group', { hasText: 'Breached' }).waitFor()
+  check((await stat('Breached')) === '2', 'after unlocking, the breach check runs again on its own')
+  await page.getByLabel('Check for breached passwords').uncheck()
+  asked.length = 0
+  hibpUp = false
+  await page.getByLabel('Check for breached passwords').check()
+  await page.getByRole('button', { name: 'Try again' }).waitFor()
+  check(await page.getByText('Have I Been Pwned isn’t answering right now').isVisible(), 'a breach check that couldn’t finish says so, with Try again')
+  // The failed request, as the browser reports it.
+  for (let i = errors.length - 1; i >= 0; i--) if (errors[i].includes('status of 503')) errors.splice(i, 1)
+  hibpUp = true
+  asked.length = 0
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await page.locator('.watch-group', { hasText: 'Breached' }).getByText('Seen in 42 breaches').first().waitFor()
+  check((await stat('Breached')) === '2', 'the breach check finds both items with that password')
+  check(asked.length > 0 && asked.every((u) => /^https:\/\/api\.pwnedpasswords\.com\/range\/[0-9A-F]{5}$/.test(u)), `only 5 characters of each hash leave the browser (${asked.length} requests)`)
+  check(new Set(asked).size === asked.length, 'each password is asked about once')
+  check(!leaked.length, `no referrer, cookie or header of ours goes with them${leaked.length ? `: ${leaked.join(', ')}` : ''}`)
+  await shot(page, '05b-watchtower')
+  // Change: a fresh password, kept in the item's history first, then the editor with it and a link to the site.
+  const dialogsBefore = page.dialogs.length
+  await page.locator('.watch-group', { hasText: 'Weak passwords' }).getByRole('button', { name: 'Change the password of Forum' }).click()
+  await page.getByRole('heading', { name: 'Edit Forum' }).waitFor()
+  const fresh = await ed.getByLabel('Password', { exact: true }).inputValue()
+  check(fresh !== 'hunter2' && fresh.length >= 16, 'Change opens the editor with a new generated password')
+  const open = ed.getByRole('link', { name: 'Open forum.example' })
+  check((await open.getAttribute('href')) === 'https://forum.example' && (await open.getAttribute('target')) === '_blank' && (await open.getAttribute('rel')).includes('noopener'), 'the editor links to the site, in a new tab')
+  await shot(page, '05c-change')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await page.getByRole('heading', { name: 'Forum', exact: true }).waitFor()
+  check(page.dialogs.length === dialogsBefore, 'saving the change asks nothing (the kept password isn’t taken for another device’s change)')
+  check(await page.getByText('Password history (2)').isVisible(), 'the history has the kept new password and the old one')
+  const kept = page.locator('.history', { hasText: 'Password history' }) // not Earlier versions
+  await kept.locator('summary').click()
+  await kept.locator('button[aria-label^="Show"]').nth(1).click()
+  check(await kept.getByText(fresh).isVisible(), 'the new password was kept in the history before the website had it')
+  const forumNotes = page.locator('.watch-notes')
+  await forumNotes.getByText('two-factor sign-in').waitFor()
+  check(!(await forumNotes.getByText('easy to guess').count()) && !(await forumNotes.getByText('data breach').count()) && !(await forumNotes.getByRole('button', { name: 'Change password' }).count()), 'a changed password isn’t weak any more, and the breach check’s word on the old one is gone')
+  // The notes on an item.
+  await page.locator('.row', { hasText: 'Shop' }).click()
+  const notes = page.locator('.watch-notes')
+  await notes.waitFor()
+  check(
+    (await notes.getByText('appeared in 42 data breaches').isVisible()) && (await notes.getByText('easy to guess').isVisible()) && (await notes.getByText('doesn’t use https').isVisible()) && !(await notes.getByText('reused').count()),
+    'an item shows its breach, weak and http notes inline, and is no longer reused',
+  )
+  check(await notes.getByRole('button', { name: 'Change password' }).isVisible(), 'the notes offer Change')
+  await shot(page, '05d-item-notes')
+  // Deleted, it has nothing to change: no notes in Recently Deleted.
+  await page.getByRole('button', { name: 'Delete', exact: true }).click()
+  await page.getByRole('button', { name: 'Recently Deleted' }).click()
+  await page.locator('.row', { hasText: 'Shop' }).click()
+  await page.getByRole('button', { name: 'Restore' }).waitFor()
+  check(!(await page.locator('.watch-notes').count()), 'a deleted item shows no Watchtower notes')
+  await page.getByRole('button', { name: 'Restore' }).click()
+  await page.getByRole('button', { name: 'All items' }).click()
+  await page.locator('.row', { hasText: 'Shop' }).waitFor()
+  // WebKit drops a closing page's logout while requests are routed.
+  await page.unroute('https://api.pwnedpasswords.com/**')
+
   // ---------- Locking ----------
   await page.getByRole('button', { name: 'Lock', exact: true }).click()
   await page.getByRole('heading', { name: 'Unlock Plaintext' }).waitFor()
@@ -220,7 +339,7 @@ try {
   await phone.getByLabel('Password', { exact: true }).fill(PASSWORD)
   await phone.getByRole('button', { name: 'Sign in' }).click()
   await phone.locator('.row', { hasText: 'Visa' }).waitFor()
-  check((await phone.locator('.row').count()) === 2, 'the other browser has the same items')
+  check((await phone.locator('.row').count()) === 4, 'the other browser has the same items')
   await shot(phone, '06-phone-list-dark')
   await phone.locator('.row', { hasText: 'Visa' }).click()
   await phone.locator('.item h2', { hasText: 'Visa' }).waitFor()
@@ -231,6 +350,14 @@ try {
   await phone.getByRole('button', { name: 'Recently Deleted' }).waitFor()
   await phone.waitForTimeout(400)
   await shot(phone, '08-phone-vaults-dark')
+  await phone.getByRole('button', { name: 'Watchtower' }).click()
+  await phone.getByRole('heading', { name: 'Watchtower' }).waitFor()
+  await phone.waitForTimeout(400)
+  check(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Watchtower fits a phone’s width')
+  check(!(await phone.getByLabel('Check for breached passwords').isChecked()), 'the breach check is off until it’s turned on in this browser')
+  await shot(phone, '08b-phone-watchtower-dark')
+  await phone.getByRole('button', { name: 'Back', exact: true }).click()
+  await phone.getByRole('heading', { name: 'Watchtower' }).waitFor({ state: 'detached' })
 
   // ---------- The plan (UI.md "Plan") ----------
   // Unlocking syncs, so it brings what the server now says about the plan; locking leaves the list showing.

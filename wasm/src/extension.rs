@@ -512,6 +512,77 @@ pub async fn purge<T: AsyncTransport>(s: &mut Session<T>, vault: &str, id: &str)
     kept(s.purge_item_async(&vid, iid).await)
 }
 
+/// Watchtower's Change (UI.md "Watchtower"): put a new password at the top of
+/// the item's history, leaving the current one as it is, so going to the website
+/// to change it can't lose it. The editor then opens with it.
+pub async fn keep_password<T: AsyncTransport>(s: &mut Session<T>, vault: &str, id: &str, password: &str) -> Result<(), Error> {
+    let vid = writable_vault(s, vault)?;
+    let (_, iid, it) = find(s, vault, id)?;
+    if it.is_trashed() {
+        return Err(Error::Refused("this item is in Recently Deleted, so its password can't be changed".into()));
+    }
+    let mut it = it.clone();
+    it.keep_password(password.into(), now_ms());
+    kept(s.put_item_async(&vid, iid, it).await)
+}
+
+/// What Watchtower looks at in a session: every item it can see, with whether
+/// you may change it. `watchtower` and `breaches` take these from every account.
+pub fn watch_rows<T: AsyncTransport>(s: &Session<T>) -> impl Iterator<Item = (Hex, Hex, &Item, bool)> {
+    s.vaults.iter().flat_map(move |(vid, v)| {
+        let w = writable(s, v);
+        v.items().map(move |(iid, it)| (*vid, *iid, it, w))
+    })
+}
+
+/// Watchtower over every account's rows (`key` says whose; `core::tools::watch`):
+/// `[{key, vault, id, title, subtitle, kind, findings, reused_with, writable}]`, by
+/// title. `findings` are `weak`, `reused`, `unsecured` and `no_two_factor`.
+pub fn watchtower<'a>(rows: impl IntoIterator<Item = (&'a str, Hex, Hex, &'a Item, bool)>) -> Vec<Value> {
+    core::tools::watch(writable_first(rows).map(|(k, v, i, it, w)| ((k, w), v, i, it)))
+        .into_iter()
+        .map(|f| {
+            json!({
+                "key": f.key.0, "vault": f.vault.to_string(), "id": f.id.to_string(), "title": f.item.title, "subtitle": f.item.subtitle(),
+                "kind": f.item.kind, "findings": f.findings, "reused_with": f.reused_with, "writable": f.key.1,
+            })
+        })
+        .collect()
+}
+
+/// An item two accounts see (a vault they share) counts as the first one's, so
+/// the one that may change it comes first: Change goes through that account.
+fn writable_first<'a>(rows: impl IntoIterator<Item = (&'a str, Hex, Hex, &'a Item, bool)>) -> impl Iterator<Item = (&'a str, Hex, Hex, &'a Item, bool)> {
+    let mut rows: Vec<_> = rows.into_iter().collect();
+    rows.sort_by_key(|r| !r.4);
+    rows.into_iter()
+}
+
+/// The opt-in breach check over those rows (archived ones skipped), through `t`
+/// (Have I Been Pwned, `plaintext_client::BREACH_API`): `[{key, vault, id, title,
+/// subtitle, count, writable, updated}]` for each item whose password it has seen, by
+/// title. `updated` tells a result from a password changed since (an edit sets it).
+/// Each password is asked about once, and only 5 characters of its hash leave.
+pub async fn breaches<'a, T: AsyncTransport>(t: &T, rows: impl IntoIterator<Item = (&'a str, Hex, Hex, &'a Item, bool)>) -> Result<Vec<Value>, Error> {
+    let mut seen = std::collections::BTreeSet::new();
+    let mut counts: BTreeMap<&str, u64> = BTreeMap::new();
+    let mut out = Vec::new();
+    for (key, vid, iid, it, writable) in writable_first(rows) {
+        if it.archived || it.password.is_empty() || !seen.insert((vid, iid)) {
+            continue;
+        }
+        let n = match counts.get(it.password.as_str()) {
+            Some(n) => *n,
+            None => *counts.entry(&it.password).or_insert(plaintext_client::breach_count_async(t, &it.password).await?),
+        };
+        if n > 0 {
+            out.push((it.title.to_lowercase(), json!({ "key": key, "vault": vid.to_string(), "id": iid.to_string(), "title": it.title, "subtitle": it.subtitle(), "count": n, "writable": writable, "updated": it.updated })));
+        }
+    }
+    out.sort_by(|a, b| a.0.cmp(&b.0));
+    Ok(out.into_iter().map(|(_, v)| v).collect())
+}
+
 /// Bring back an earlier version of an item (`index` into its `history`); the
 /// current one goes into the history in turn. Offline, as any edit, it waits here.
 pub async fn restore_version<T: AsyncTransport>(s: &mut Session<T>, vault: &str, id: &str, index: usize) -> Result<(), Error> {
@@ -1083,6 +1154,15 @@ impl Account {
         r.map_err(js_err)
     }
 
+    /// See `keep_password`.
+    #[wasm_bindgen(js_name = keepPassword)]
+    pub async fn keep_password(&self, vault: String, id: String, password: String) -> Result<(), JsValue> {
+        let mut s = self.take()?;
+        let r = keep_password(&mut s, &vault, &id, &password).await;
+        *self.0.borrow_mut() = Some(s);
+        r.map_err(js_err)
+    }
+
     /// See `restore_version`.
     #[wasm_bindgen(js_name = restoreVersion)]
     pub async fn restore_version(&self, vault: String, id: String, index: u32) -> Result<(), JsValue> {
@@ -1167,6 +1247,50 @@ impl Account {
         let r = delete_account(&mut s, &password, &sealed, &username).await;
         *self.0.borrow_mut() = Some(s);
         r.map_err(password_err)
+    }
+}
+
+/// Watchtower over every unlocked account (UI.md "Watchtower"): `add` each one,
+/// then `report`, or `breaches` for the opt-in breach check. It holds a copy of
+/// their items, so `free` it once done; it never holds an account, so a breach
+/// check doesn't keep the accounts busy while it waits on the network.
+#[wasm_bindgen]
+#[derive(Default)]
+pub struct Watchtower(Vec<(String, Hex, Hex, Item, bool)>);
+
+#[wasm_bindgen]
+impl Watchtower {
+    #[wasm_bindgen(constructor)]
+    pub fn new() -> Watchtower {
+        Watchtower::default()
+    }
+
+    /// An account's items, under its `key`.
+    pub fn add(&mut self, key: String, account: &Account) -> Result<(), JsValue> {
+        let rows: Vec<_> = account.with(|s| watch_rows(s).map(|(v, i, it, w)| (key.clone(), v, i, it.clone(), w)).collect())?;
+        self.0.extend(rows);
+        Ok(())
+    }
+
+    fn rows(&self) -> impl Iterator<Item = (&str, Hex, Hex, &Item, bool)> {
+        self.0.iter().map(|(k, v, i, it, w)| (k.as_str(), *v, *i, it, *w))
+    }
+
+    /// See `watchtower`, as JSON.
+    pub fn report(&self) -> String {
+        json!(watchtower(self.rows())).to_string()
+    }
+
+    /// See `breaches`, as JSON. `fetch` is `fetch(method, url)` resolving to
+    /// `[status, Uint8Array]`; one that throws (Plaintext locked) stops it.
+    pub async fn breaches(&self, fetch: js_sys::Function) -> Result<String, JsValue> {
+        let t = transport(plaintext_client::BREACH_API, fetch);
+        breaches(&t, self.rows()).await.map(|v| json!(v).to_string()).map_err(|e| {
+            // Have I Been Pwned's refusal, never the vault server's: no signing out on its 401.
+            let err = js_sys::Error::new(&e.to_string());
+            err.set_name(if matches!(e, Error::Server(..)) { "server" } else { code(&e) });
+            err.into()
+        })
     }
 }
 

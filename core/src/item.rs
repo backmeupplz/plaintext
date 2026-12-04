@@ -246,6 +246,13 @@ impl Item {
         *self = next;
     }
 
+    /// Put `password` at the top of the password history and leave the current
+    /// one as it is: Watchtower's Change keeps a new password safe before the
+    /// website has it (UI.md "Watchtower").
+    pub fn keep_password(&mut self, password: String, now_ms: u64) {
+        self.password_history.insert(0, OldPassword { password, changed: now_ms });
+    }
+
     /// The files this item refers to, in its current fields and its earlier versions.
     pub fn file_ids(&self) -> impl Iterator<Item = crate::api::Hex> + '_ {
         let earlier = self.history.iter().flat_map(|h| h.get("files").and_then(Value::as_array).into_iter().flatten());

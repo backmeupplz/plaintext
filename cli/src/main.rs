@@ -800,9 +800,7 @@ fn run(cli: Cli) -> Res<()> {
             for (vid, id, it) in &all {
                 let mut f: Vec<String> = found.get(id).map(|f| f.iter().map(|x| format!("{x:?}").to_lowercase()).collect()).unwrap_or_default();
                 if breaches && !it.password.is_empty() {
-                    let (prefix, suffix) = tools::breach_prefix(&it.password);
-                    let (_, body) = plaintext_client::Transport::send(&Http::new("https://api.pwnedpasswords.com"), "GET", &format!("/range/{prefix}"), None, None)?;
-                    let n = tools::breach_count(&String::from_utf8_lossy(&body), &suffix);
+                    let n = plaintext_client::breach_count(&Http::new(plaintext_client::BREACH_API), &it.password)?;
                     if n > 0 {
                         f.insert(0, format!("breached ({n} times)"));
                     }

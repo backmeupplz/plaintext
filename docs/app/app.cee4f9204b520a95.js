@@ -11,7 +11,9 @@ const KINDS = new Map()
 const SECRET = new Set(['concealed', 'password', 'ssh_key', 'card_number', 'otp', 'pin'])
 
 /** What the home page shows: which list, the search, the selected item, and sync problems. */
-const ui = { accounts: [], which: 'all', key: null, vault: null, query: '', selected: null, rows: [], problems: [], editing: null, account: null, changed: null }
+const ui = { accounts: [], which: 'all', key: null, vault: null, query: '', selected: null, rows: [], problems: [], editing: null, account: null, changed: null, breached: null, breachError: null, checking: false }
+/** Settings and Watchtower: pages of their own, with no list beside them. */
+const page = () => ui.which === 'settings' || ui.which === 'watchtower'
 
 /** What stops the camera (`scanCode`) and hides a sign-in code on screen (`accountPage`), which a lock does too. */
 let stopCamera = null
@@ -109,8 +111,9 @@ function forgetPage() {
   // Sheets live outside the page, so a password in Large type mustn't outlast the lock.
   for (const d of document.querySelectorAll('dialog')) d.remove()
   show()
-  shell = side = listBox = detail = search = banner = drawn = null
-  Object.assign(ui, { which: 'all', key: null, vault: null, query: '', selected: null, rows: [], vaults: null, problems: [], editing: null, account: null, changed: null })
+  shell = side = listBox = detail = search = banner = drawn = drawnWatch = null
+  breachRun++ // a breach check still running is dropped
+  Object.assign(ui, { which: 'all', key: null, vault: null, query: '', selected: null, rows: [], vaults: null, problems: [], editing: null, account: null, changed: null, breached: null, breachError: null, checking: false })
 }
 
 start()
@@ -744,7 +747,7 @@ async function syncNow() {
   renderProblems()
   // An item a sync changed is drawn again, unless it's being edited.
   const s = ui.selected
-  if (s && !ui.editing && ui.which !== 'settings') ask('item', s).then((r) => ui.selected === s && !ui.editing && JSON.stringify(r.item) !== drawn && renderDetail(), () => renderDetail())
+  if (s && !ui.editing && !page()) ask('item', s).then((r) => ui.selected === s && !ui.editing && JSON.stringify(r.item) !== drawn && renderDetail(), () => renderDetail())
 }
 
 function renderProblems() {
@@ -814,7 +817,7 @@ function renderSide() {
           a.vaults.map((v) => entry(v.name || 'Unnamed vault', 'folder', { which: 'all', key: a.key, vault: v.id }, v.items)),
         ),
       ),
-      el('div', { class: 'group' }, entry('Archive', 'archive', { which: 'archive' }), entry('Recently Deleted', 'trash-2', { which: 'deleted' })),
+      el('div', { class: 'group' }, entry('Watchtower', 'shield-check', { which: 'watchtower' }), entry('Archive', 'archive', { which: 'archive' }), entry('Recently Deleted', 'trash-2', { which: 'deleted' })),
       el('div', { class: 'side-foot' }, entry('Settings', 'settings', { which: 'settings' }), el('button', { type: 'button', class: 'nav', onclick: () => ask('lock') }, icon('lock'), el('span', {}, 'Lock'))),
     )
   })
@@ -822,10 +825,11 @@ function renderSide() {
 
 async function renderList() {
   if (!listBox) return
-  if (ui.which === 'settings') {
+  if (page()) {
     listBox.replaceChildren()
     shell.classList.add('wide-detail')
-    return renderDetail()
+    // Watchtower is drawn again only if what it shows changed (a sync calls this), keeping your place.
+    return ui.which === 'watchtower' ? renderWatch(true) : renderDetail()
   }
   shell.classList.remove('wide-detail')
   const rows0 = await ask('items', { query: ui.query, which: ui.which, key: ui.key, vault: ui.vault })
@@ -890,19 +894,20 @@ async function renderDetail() {
     detail.replaceChildren(ui.account ? accountPage(ui.account) : settingsPage())
     return renderPlans()
   }
+  if (ui.which === 'watchtower' && !ui.editing) return renderWatch()
   if (ui.editing) return detail.replaceChildren(editor(ui.editing))
   if (!ui.selected) return detail.replaceChildren(el('div', { class: 'empty' }, el('p', { class: 'muted' }, ui.rows?.length ? 'Pick an item to see it here.' : '')))
   const s = ui.selected
-  let it, vaultName, writable
+  let it, vaultName, writable, watched
   try {
-    ;({ item: it, vault_name: vaultName, writable } = await ask('item', s))
+    ;[{ item: it, vault_name: vaultName, writable }, watched] = await Promise.all([ask('item', s), ask('watchtower').catch(() => [])])
   } catch {
     if (ui.selected !== s) return
     ui.selected = null
     return renderDetail()
   }
   // Another item was picked (or an editor opened) while this one loaded: never show, or act on, a stale one.
-  if (!detail || ui.selected !== s || ui.editing || ui.which === 'settings') return
+  if (!detail || ui.selected !== s || ui.editing || page()) return
   const trashed = it.trashed > 0 && it.archived
   const act = (label, ico, run, cls = '') => el('button', { type: 'button', class: cls, onclick: run }, icon(ico), label)
   // The other flag as this device has it now: a sync may have changed it since this was drawn.
@@ -964,6 +969,7 @@ async function renderDetail() {
       el('header', { class: 'item-head' }, iconButton('arrow-left', 'Back to the list', back, 'icon-btn only-narrow'), monogram(it.title), el('div', {}, el('h2', {}, it.title || 'Untitled'), el('p', { class: 'muted' }, `${vaultName} · ${KINDS.get(it.kind) ?? it.kind ?? 'Item'}`))),
       trashed && el('p', { class: 'note' }, `Deleted ${date(it.trashed)}. It’s deleted for good 30 days after that.`),
       el('div', { class: 'item-actions' }, actions),
+      watchNotes(s, writable, watched.find((w) => w.vault === s.vault && w.id === s.id), !it.archived && ui.breached?.find((b) => b.vault === s.vault && b.id === s.id && b.updated === it.updated)),
       fields,
       el('p', { class: 'note dates' }, it.created ? `Created ${date(it.created)}` : '', it.updated ? ` · Updated ${date(it.updated)}` : ''),
     ),
@@ -1110,7 +1116,7 @@ function newItem() {
   // Its id now, so saving again after a save that was kept here edits it instead of adding another.
   ui.editing = { item: it, key: into.key, vault: into.id, id: newItemId(), fresh: true, dirty: false }
   ui.selected = null
-  if (ui.which === 'settings') ui.which = 'all'
+  if (page()) ui.which = 'all'
   shell.classList.add('detail-open')
   refresh()
 }
@@ -1175,6 +1181,18 @@ function editor(e) {
             vs.map((v) => el('option', { value: `${v.key}|${v.id}`, selected: v.key === e.key && v.id === e.vault }, several ? `${v.name} (${v.account})` : v.name || 'Unnamed vault')),
           )),
         ),
+      ),
+    )
+  }
+  if (e.change) {
+    const site = (it.urls ?? []).find((u) => /^https?:\/\//i.test(u))
+    parts.push(
+      el(
+        'div',
+        { class: 'change-note', role: 'status' },
+        el('p', {}, 'Here’s a new password. It’s already in this item’s password history, so it isn’t lost if you leave. Change it on the website, then save it here.'),
+        // A link, not a tab opened for you: a browser blocks a page that opens tabs on its own.
+        site && el('a', { href: site, target: '_blank', rel: 'noopener noreferrer' }, `Open ${hostOf(site)}`, icon('external-link')),
       ),
     )
   }
@@ -1312,6 +1330,188 @@ function sectionEditor(it, sec, si, redraw, dirty) {
       )
     }),
   )
+}
+
+// ---------- Watchtower (UI.md "Watchtower") ----------
+
+let drawnWatch // the findings Watchtower shows, as JSON, so a sync redraws it only when they changed
+let breachRun = 0 // which breach check is the current one: locking or turning it off drops the others
+
+/** The summary, the opt-in breach check and a list per finding, with Change for the passwords. */
+async function renderWatch(quiet = false) {
+  let list = null
+  let live = []
+  let failed = null
+  try {
+    ;[list, live] = await Promise.all([ask('watchtower'), ask('items', { which: 'all' })])
+  } catch (e) {
+    failed = explain(e)
+  }
+  if (!detail || ui.which !== 'watchtower' || ui.editing) return
+  const on = !!ui.settings?.breachCheck
+  // Only what the check said of passwords still there and unchanged (an edit moves `updated`), not archived or deleted.
+  const breached = (ui.breached ?? []).filter((b) => live.some((r) => r.vault === b.vault && r.id === b.id && r.updated === b.updated))
+  const shown = JSON.stringify([list, breached, on, ui.checking, ui.breachError, failed])
+  if (quiet && shown === drawnWatch) return
+  drawnWatch = shown
+  if (on && !ui.breached && !ui.checking && !ui.breachError) checkBreaches()
+  const of = (f) => (list ?? []).filter((w) => w.findings.includes(f))
+  const known = on && ui.breached
+  const stat = (label, n) => el('li', n == null ? { 'aria-label': `${label}: not checked` } : {}, el('strong', { class: n ? 'warn' : '' }, n == null ? '–' : String(n)), el('span', {}, label))
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
+  const sub = (w) => (w.count ? `Seen in ${plural(w.count, 'breach', 'breaches')}` : w.reused_with ? `Used in ${plural(w.reused_with, 'other item', 'other items')}` : w.subtitle || '')
+  const group = (title, rows, fixable) =>
+    rows.length > 0 &&
+    el(
+      'section',
+      { class: 'watch-group' },
+      el('h3', {}, title),
+      el(
+        'ul',
+        { class: 'watch-list' },
+        rows.map((w) => {
+          const fix = fixable && w.writable && el('button', { type: 'button', 'aria-label': `Change the password of ${w.title || 'Untitled'}`, 'data-k': `change ${title} ${w.vault} ${w.id}` }, 'Change')
+          if (fix) fix.onclick = () => changeItemPassword(w, fix)
+          return el(
+            'li',
+            {},
+            el('button', { type: 'button', class: 'watch-open', 'data-k': `open ${title} ${w.vault} ${w.id}`, onclick: () => openFrom(w) }, monogram(w.title), el('span', { class: 'row-text' }, el('span', { class: 'title' }, w.title || 'Untitled'), el('span', { class: 'sub' }, sub(w)))),
+            fix,
+          )
+        }),
+      ),
+    )
+  const toggle = el('input', {
+    type: 'checkbox',
+    checked: on,
+    'data-k': 'toggle',
+    onchange: async (x) => {
+      const want = x.target.checked
+      // Off means off at once: nothing more goes to Have I Been Pwned.
+      if (!want) ask('stopBreaches')
+      breachRun++
+      Object.assign(ui, { breached: null, breachError: null, checking: false })
+      // Before the wait, so a redraw meanwhile doesn't start a check that was just turned off.
+      ui.settings = { ...ui.settings, breachCheck: want }
+      await ask('setSettings', { breachCheck: want })
+      renderWatch()
+    },
+  })
+  const status = !on
+    ? null
+    : ui.checking
+      ? el('p', { class: 'note', role: 'status' }, 'Checking…')
+      : ui.breachError && el('div', { role: 'alert' }, el('p', { class: 'error' }, ui.breachError), el('button', { type: 'button', 'data-k': 'retry', onclick: () => (ui.breachError = null, renderWatch()) }, 'Try again'))
+  const clean = list && !list.length && !breached.length && !(on && (ui.checking || ui.breachError))
+  // Drawn again under the person: their place and the focus stay (a control's `data-k` names it).
+  const back = iconButton('arrow-left', 'Back', () => ((ui.which = 'all'), refresh()), 'icon-btn only-narrow')
+  back.dataset.k = 'back'
+  const focus = document.activeElement?.closest?.('.watchtower [data-k]')?.dataset.k
+  const top = detail.scrollTop
+  detail.replaceChildren(
+    el(
+      'article',
+      { class: 'item watchtower' },
+      el('header', { class: 'item-head' }, back, el('h2', {}, 'Watchtower')),
+      el('ul', { class: 'stats', 'aria-label': 'Summary' }, stat('Weak', of('weak').length), stat('Reused', of('reused').length), stat('Breached', known ? breached.length : null), stat('Unsecured', of('unsecured').length), stat('No 2FA', of('no_two_factor').length)),
+      el(
+        'div',
+        { class: 'breach-check' },
+        el('label', { class: 'check' }, toggle, 'Check for breached passwords'),
+        el('p', { class: 'note' }, 'Plaintext asks Have I Been Pwned about each password. Only the first 5 characters of its hash leave this browser, never the password.'),
+        status,
+      ),
+      failed && el('p', { class: 'error', role: 'alert' }, `Watchtower couldn’t look at your items: ${failed}`),
+      clean && el('p', { class: 'all-clear' }, icon('shield-check'), 'Nothing to fix. Nice.'),
+      known && group('Breached', breached, true),
+      group('Weak passwords', of('weak'), true),
+      group('Reused passwords', of('reused'), true),
+      group('Unsecured websites', of('unsecured'), false),
+      group('Two-factor available', of('no_two_factor'), false),
+    ),
+  )
+  detail.scrollTop = top
+  if (focus) detail.querySelector(`[data-k="${CSS.escape(focus)}"]`)?.focus()
+}
+
+/** The opt-in breach check, on Watchtower's first showing once it's turned on. Its results stay until Plaintext locks. */
+async function checkBreaches() {
+  const run = ++breachRun
+  Object.assign(ui, { checking: true, breached: null, breachError: null })
+  try {
+    const found = await ask('breaches')
+    if (run === breachRun) ui.breached = found
+  } catch (e) {
+    // An account signed out meanwhile stopped it: the next showing checks the ones still open.
+    if (run === breachRun && e.name !== 'stopped')
+      ui.breachError =
+        e.name === 'network' ? 'Couldn’t reach Have I Been Pwned, so the breach check didn’t finish. Check your connection and try again.'
+        : e.name === 'server' ? 'Have I Been Pwned isn’t answering right now, so the breach check didn’t finish. Try again in a while.'
+        : explain(e)
+  }
+  if (run !== breachRun) return
+  ui.checking = false
+  if (ui.which === 'watchtower') renderWatch()
+}
+
+/** An item from Watchtower, in the list of all items. */
+function openFrom(w) {
+  Object.assign(ui, { which: 'all', key: null, vault: null, query: '' })
+  search.value = ''
+  renderSide()
+  select(w)
+}
+
+/** The notes on an item Watchtower flags (UI.md "Item detail"), with Change for its password. */
+function watchNotes(s, writable, w, b) {
+  // A vault two of your accounts share: Change goes through the one that may write to it.
+  const through = writable ? s : [w, b].find((x) => x?.writable)
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
+  const lines = [
+    b && `This password appeared in ${plural(b.count, 'data breach', 'data breaches')}. Change it.`,
+    ...(w?.findings ?? []).map(
+      (f) =>
+        ({
+          weak: 'This password is easy to guess. Change it.',
+          reused: `This password is reused in ${plural(w.reused_with, 'other item', 'other items')}. Change it.`,
+          unsecured: 'This website address doesn’t use https, so anyone on the network can see what you send it.',
+          no_two_factor: 'If this site offers two-factor sign-in, add its one-time code here.',
+        })[f],
+    ),
+  ].filter(Boolean)
+  if (!lines.length) return null
+  const fix = through && (b || w.findings.some((f) => f === 'weak' || f === 'reused')) && el('button', { type: 'button' }, icon('refresh-cw'), 'Change password')
+  if (fix) fix.onclick = () => changeItemPassword(through, fix)
+  return el('div', { class: 'watch-notes', role: 'note', 'aria-label': 'Watchtower' }, lines.map((t) => el('p', {}, icon('triangle-alert'), t)), fix)
+}
+
+/** Change (UI.md "Watchtower"): a fresh password, first kept in the item's history so going to the
+ *  website can't lose it, then the item in its editor with that password and a link to the site. */
+async function changeItemPassword(w, btn) {
+  if (ui.editing && !confirmLeave()) return
+  const sel = { key: w.key, vault: w.vault, id: w.id }
+  const pw = quickPassword()
+  // What's on screen now: if you go elsewhere (another item, a new one) while this saves, it stays there.
+  const at = { shell, editing: ui.editing, selected: ui.selected, which: ui.which }
+  busy(btn, true)
+  let r
+  try {
+    await ask('keepPassword', { ...sel, password: pw })
+    // What it is now, history and all: the editor's Save compares with it.
+    r = await ask('item', sel)
+  } catch (e) {
+    return say(explain(e))
+  } finally {
+    busy(btn, false)
+  }
+  // Locked (or taken over) meanwhile: the password is in the history, and nothing opens.
+  if (!shell || shell !== at.shell) return
+  if (ui.editing !== at.editing || ui.selected !== at.selected || ui.which !== at.which) return say(`A new password for ${r.item.title || 'that item'} is in its password history.`)
+  Object.assign(ui, { which: 'all', key: null, vault: null, query: '', selected: sel })
+  search.value = ''
+  ui.editing = { item: { ...structuredClone(r.item), password: pw }, was: JSON.stringify(r.item), ...sel, fresh: false, dirty: true, change: true }
+  shell.classList.add('detail-open')
+  refresh()
 }
 
 // ---------- Settings ----------
@@ -1714,8 +1914,8 @@ addEventListener('keydown', (e) => {
       return ui.selected ? renderDetail() : back()
     }
     if (shell.classList.contains('side-open')) return shell.classList.remove('side-open')
-    // Esc leaves Settings too, as its keyboard list says.
-    if (ui.which === 'settings') {
+    // Esc leaves Settings (and Watchtower) too, as its keyboard list says.
+    if (page()) {
       ui.which = 'all'
       refresh()
       return search.focus()

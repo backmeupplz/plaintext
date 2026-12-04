@@ -230,6 +230,43 @@ pub fn watchtower<'a>(items: impl IntoIterator<Item = (Hex, &'a Item)>) -> BTree
     out
 }
 
+/// An item Watchtower flags, from `watch`.
+pub struct Flagged<'a, K> {
+    pub key: K,
+    pub vault: Hex,
+    pub id: Hex,
+    pub item: &'a Item,
+    pub findings: Vec<Finding>,
+    /// For a reused password: how many other items share it.
+    pub reused_with: u32,
+}
+
+/// Watchtower over several accounts' items (`key` says whose): an item two of
+/// them see (the same vault and id, a vault they share) counts once, as the
+/// first one's, so it isn't "reused" with itself. By title.
+pub fn watch<'a, K>(rows: impl IntoIterator<Item = (K, Hex, Hex, &'a Item)>) -> Vec<Flagged<'a, K>> {
+    let mut seen = std::collections::BTreeSet::new();
+    let rows: Vec<_> = rows.into_iter().filter(|(_, v, i, _)| seen.insert((*v, *i))).collect();
+    let found = watchtower(rows.iter().map(|(_, _, i, it)| (*i, *it)));
+    // Each password's items (not archived), by id.
+    let mut sharing: BTreeMap<&str, std::collections::BTreeSet<Hex>> = BTreeMap::new();
+    for (_, _, id, it) in &rows {
+        if !it.archived && !it.password.is_empty() {
+            sharing.entry(it.password.as_str()).or_default().insert(*id);
+        }
+    }
+    let mut out: Vec<_> = rows
+        .into_iter()
+        .filter_map(|(key, vault, id, item)| {
+            let findings = found.get(&id)?.clone();
+            let reused_with = sharing.get(item.password.as_str()).map_or(0, |s| s.len() as u32 - 1);
+            Some(Flagged { key, vault, id, item, findings, reused_with })
+        })
+        .collect();
+    out.sort_by_cached_key(|f| f.item.title.to_lowercase());
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -296,5 +333,19 @@ mod tests {
         assert_eq!(r[&Hex([1; 16])], vec![Finding::Weak, Finding::Reused, Finding::Unsecured, Finding::NoTwoFactor]);
         assert_eq!(r[&Hex([2; 16])], vec![Finding::Weak, Finding::Reused]);
         assert!(!r.contains_key(&Hex([3; 16])));
+    }
+
+    #[test]
+    fn watch_counts_a_shared_item_once() {
+        let a = Item { kind: "login".into(), title: "b".into(), password: "hunter2".into(), ..Default::default() };
+        let b = Item { title: "A".into(), ..a.clone() };
+        let c = Item { title: "c".into(), archived: true, ..a.clone() };
+        let (v, w) = (Hex([9; 16]), Hex([8; 16]));
+        // `a` through two accounts (a vault both see), `b` in another vault, `c` archived.
+        let r = watch([("one", v, Hex([1; 16]), &a), ("two", v, Hex([1; 16]), &a), ("two", w, Hex([2; 16]), &b), ("two", w, Hex([3; 16]), &c)]);
+        assert_eq!(r.iter().map(|f| (f.key, f.id, f.reused_with)).collect::<Vec<_>>(), [("two", Hex([2; 16]), 1), ("one", Hex([1; 16]), 1)]);
+        assert_eq!(r[0].findings, [Finding::Weak, Finding::Reused]);
+        // Alone, it isn't reused.
+        assert_eq!(watch([("one", v, Hex([1; 16]), &a), ("two", v, Hex([1; 16]), &a)])[0].findings, [Finding::Weak]);
     }
 }

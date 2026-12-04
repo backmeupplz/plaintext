@@ -97,7 +97,7 @@ The item `kind` is a free string (`core/src/item.rs`). The 1PUX importer maps al
 
 ## 5. Watchtower
 
-All checks run on the device (`tools::watchtower`). Archived items are skipped.
+All checks run on the device (`tools::watchtower`; `tools::watch` counts an item two of your accounts share once and says how many others reuse a password). Archived items are skipped. Every app and the web app show the summary, a list per finding with *Change*, and notes on each item (UI.md "Watchtower"); the web app runs the same core through WebAssembly over every account unlocked in the browser, with the opt-in breach check asked from the browser itself.
 
 | Feature | 1Password | Plaintext status | Tier | Notes |
 |---|---|---|---|---|
@@ -115,7 +115,7 @@ All checks run on the device (`tools::watchtower`). Archived items are skipped.
 | Developer secrets on disk | Plaintext SSH keys and .env files on disk | Planned | v2 | This fits agent-first use: `plaintext` could scan `~/.ssh` and `.env` files and offer to import them. It is client-only work. |
 | Recovery code card | Prompts to set up a recovery code | Won't do | won't | There are no recovery codes. An app card reminding users to save the Emergency Kit replaces it (v1 scope). |
 | Watchtower score / Share My Score | A shareable security score | Won't do | won't | This is a marketing feature, and per-item findings say more. |
-| Per-item alert banners | A banner on each affected item | Protocol ready, needs app UI | v1 | `tools::watchtower` already returns findings keyed by item id, so the app only has to show them. |
+| Per-item alert banners | A banner on each affected item | Done (apps and the web app) | v1 | Notes on the item ("This password is reused in 3 other items. Change it."), from `tools::watchtower`'s findings keyed by item id, with *Change password* for a weak, reused or breached one. |
 | Breach alerts in browser | Warn on breached sites and weak passwords | Protocol ready, needs app UI | v2 | The extension can run the same core checks through WASM. |
 | Ignore / exclude | Ignore on the 2FA banner | Planned | v2 | This needs an item-schema field (see the next row). |
 | Per-item Watchtower exclusions (data model) | Seven per-item booleans in `overview.watchtowerExclusions` | Planned | v2 | This needs `watchtower_exclusions` on `Item`. The 1PUX importer doesn't carry the flags over yet. |
