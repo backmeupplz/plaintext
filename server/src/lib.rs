@@ -25,10 +25,12 @@ use rusqlite::{Connection, OptionalExtension, Transaction, params};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 
+mod s3;
 mod web;
 mod webauthn;
 #[doc(hidden)]
 pub use webauthn::soft::SoftKey;
+pub use s3::S3;
 pub use web::{ORIGIN as WEB_ORIGIN, origin_ok as web_origin_ok};
 
 // ponytail: one connection behind a mutex; a self-hosted vault server is nowhere
@@ -44,7 +46,7 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 type R<T> = Result<T, (StatusCode, &'static str)>;
 
 const MAX_BLOB: usize = 1 << 20;
-const MAX_FILE: usize = 64 << 20;
+pub(crate) const MAX_FILE: usize = 64 << 20;
 const LOGIN_SKEW_MS: u64 = 120_000;
 /// The longest a session lasts, in seconds; a login may ask for less.
 const SESSION_TTL: u64 = 30 * 86400;
@@ -109,7 +111,10 @@ pub fn checkout_url_ok(url: &str) -> bool {
 }
 
 pub fn open_db(path: &str) -> rusqlite::Result<Connection> {
-    let c = Connection::open(path)?;
+    let mut c = Connection::open(path)?;
+    // A transaction that reads and then writes takes the write lock up front, so
+    // another writer (`move-files-to-s3`) makes it wait rather than fail.
+    c.set_transaction_behavior(rusqlite::TransactionBehavior::Immediate);
     c.execute_batch(include_str!("schema.sql"))?;
     // Who a vault's storage counts against. Added after v1 shipped, so every
     // database (new ones too) gets it here: roster v0's signer if still a current
@@ -189,6 +194,25 @@ pub fn open_db(path: &str) -> rusqlite::Result<Connection> {
     if !has_col(&c, "accounts", "purge_notice")? {
         c.execute_batch("ALTER TABLE accounts ADD COLUMN purge_notice INTEGER NOT NULL DEFAULT 0;")?;
     }
+    // Attachments may live in a bucket (`Config::s3`): `object` is its key there
+    // and `size` its sealed size (`blob` is then x''). Both come after `blob` in
+    // the row, so `FILE_SIZE` reads a size from the row's header alone.
+    if !has_col(&c, "files", "size")? {
+        c.execute_batch(
+            "BEGIN;
+             ALTER TABLE files ADD COLUMN size INTEGER NOT NULL DEFAULT 0;
+             ALTER TABLE files ADD COLUMN object TEXT;
+             COMMIT;",
+        )?;
+    }
+    // Objects to delete from the bucket once `after` has passed (`sweep`): every
+    // deleted file's, however it went (a vault's deletion cascades here too), and
+    // each upload's until its row is written, so a failed or interrupted one leaves nothing.
+    c.execute_batch(
+        "CREATE TABLE IF NOT EXISTS gone_objects(object TEXT PRIMARY KEY, after INTEGER NOT NULL);
+         CREATE TRIGGER IF NOT EXISTS files_gone AFTER DELETE ON files WHEN OLD.object IS NOT NULL
+           BEGIN INSERT OR REPLACE INTO gone_objects(object, after) VALUES(OLD.object, 0); END;",
+    )?;
     // Plans of accounts deleted before deletion dropped them (foreign keys aren't enforced).
     c.execute("DELETE FROM plans WHERE account_id NOT IN (SELECT id FROM accounts)", [])?;
     // Their Stripe customers too: untied, as `delete_account` does now.
@@ -206,6 +230,96 @@ pub fn open_db(path: &str) -> rusqlite::Result<Connection> {
 
 fn has_col(c: &Connection, table: &str, col: &str) -> rusqlite::Result<bool> {
     c.query_row("SELECT COUNT(*) FROM pragma_table_info(?1) WHERE name = ?2", [table, col], |r| r.get(0))
+}
+
+/// A file's sealed size, wherever it's kept. A size column after the blob would
+/// make SQLite read the whole blob to get at it; `object` (NULL) and the blob's
+/// length come from the row's header.
+const FILE_SIZE: &str = "CASE WHEN object IS NULL THEN length(blob) ELSE size END";
+
+const SWEEP_EVERY: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// Deletes the objects `gone_objects` has due from the bucket, locking `db` only
+/// between requests to it. Logs a failure once, until it changes or goes away.
+fn sweep(db: &Mutex<Connection>, s3: &S3) {
+    static LAST: Mutex<Option<String>> = Mutex::new(None);
+    let due: rusqlite::Result<Vec<String>> =
+        lock(db).prepare("SELECT object FROM gone_objects WHERE after <= ? ORDER BY after LIMIT 1000").and_then(|mut st| st.query_map([now()], |r| r.get(0))?.collect());
+    let mut failed = None;
+    for object in due.unwrap_or_else(|e| {
+        failed = Some(e.to_string());
+        vec![]
+    }) {
+        match s3.delete(&object) {
+            Ok(()) => {
+                if let Err(e) = lock(db).execute("DELETE FROM gone_objects WHERE object = ?", [&object]) {
+                    failed = Some(e.to_string());
+                }
+            }
+            // The bucket is down or refuses this one: it goes to the back of the
+            // queue, and the rest waits for the next sweep.
+            Err(e) => {
+                let _ = lock(db).execute("UPDATE gone_objects SET after = ? WHERE object = ?", params![now(), object]);
+                failed = Some(e);
+                break;
+            }
+        }
+    }
+    let mut last = lock(&LAST);
+    if failed.is_some() && *last != failed {
+        eprintln!("deleting files from the bucket failed, will retry: {}", failed.as_deref().unwrap_or_default());
+    }
+    *last = failed;
+}
+
+/// Moves the attachments still in database `db` to `s3`, one at a
+/// time, while the server runs (`plaintext-server move-files-to-s3`). Each is
+/// uploaded, then its row points at the object instead, unless it changed in
+/// the meantime. Returns how many files and bytes moved.
+pub fn move_files_to_s3(db: &Connection, s3: &S3) -> Result<(u64, u64), String> {
+    let (mut n, mut bytes, mut last) = (0, 0, 0i64);
+    loop {
+        // A file replaced meanwhile goes to the bucket itself, with the server
+        // running with `PLAINTEXT_S3_*` as it should.
+        let next = db
+            .query_row("SELECT rowid, vault_id, id, blob FROM files WHERE object IS NULL AND rowid > ? ORDER BY rowid LIMIT 1", [last], |r| {
+                Ok((r.get::<_, i64>(0)?, r.get::<_, Vec<u8>>(1)?, r.get::<_, Vec<u8>>(2)?, r.get::<_, Vec<u8>>(3)?))
+            })
+            .optional()
+            .map_err(|e| e.to_string())?;
+        let Some((rowid, vault, file, blob)) = next else {
+            return Ok((n, bytes));
+        };
+        last = rowid;
+        let object = new_object(&vault, &file).map_err(|(_, e)| e.to_string())?;
+        db.execute("INSERT INTO gone_objects(object, after) VALUES(?, ?)", params![object, now() + UPLOAD_TTL]).map_err(|e| e.to_string())?;
+        let moved = s3.put(&object, &blob).and_then(|()| {
+            let tx = db.unchecked_transaction().map_err(|e| e.to_string())?;
+            let moved = tx
+                .execute(
+                    "UPDATE files SET object = ?1, size = length(blob), blob = x'' WHERE vault_id = ?2 AND id = ?3 AND object IS NULL AND blob = ?4",
+                    params![object, vault, file, blob],
+                )
+                .map_err(|e| e.to_string())?;
+            if moved == 0 {
+                tx.execute("UPDATE gone_objects SET after = 0 WHERE object = ?", [&object]).map_err(|e| e.to_string())?;
+            // Already due: the server's sweep may be deleting it as an abandoned upload.
+            } else if tx.execute("DELETE FROM gone_objects WHERE object = ? AND after > ?", params![object, now()]).map_err(|e| e.to_string())? != 1 {
+                return Err("an upload took over an hour".into());
+            }
+            tx.commit().map_err(|e| e.to_string())?;
+            Ok(moved == 1)
+        });
+        match moved {
+            Ok(true) => (n, bytes) = (n + 1, bytes + blob.len() as u64),
+            // Replaced or deleted meanwhile: its upload goes, and the loop sees what's there now.
+            Ok(false) => {}
+            Err(e) => {
+                let _ = db.execute("UPDATE gone_objects SET after = 0 WHERE object = ?", [&object]);
+                return Err(e);
+            }
+        }
+    }
 }
 
 /// Deletes expired links, messages and sessions. Requests skip expired rows
@@ -486,6 +600,9 @@ pub struct Config {
     pub mailgun: Option<(String, String)>,
     /// Where Mailgun's API is. `None`: `https://api.mailgun.net` (tests run their own).
     pub mailgun_api: Option<String>,
+    /// The bucket attachments are kept in (`PLAINTEXT_S3_*`). `None`: the
+    /// database, as files that are already there stay until `move_files_to_s3`.
+    pub s3: Option<S3>,
 }
 
 /// The longest notice text (`PLAINTEXT_NOTICE`), in bytes: room to quote an old and a
@@ -527,6 +644,16 @@ fn app(db: Connection, cfg: Config) -> Router {
             std::thread::sleep(std::time::Duration::from_secs(600));
         }
     });
+    if let Some(s3) = cfg.s3.clone() {
+        let weak = Arc::downgrade(&db);
+        std::thread::spawn(move || {
+            while let Some(db) = weak.upgrade() {
+                sweep(&db, &s3);
+                drop(db);
+                std::thread::sleep(SWEEP_EVERY);
+            }
+        });
+    }
     let hsts = cfg.hsts;
     let web = cfg.web;
     let origins = Arc::new(cfg.web_origins.clone());
@@ -2287,7 +2414,7 @@ fn usage(db: &Connection, account: Option<&str>) -> R<u64> {
     db.query_row(
         &format!(
             "SELECT (SELECT COALESCE(SUM(length(blob)), 0) FROM items WHERE vault_id IN (SELECT id FROM vaults WHERE creator = ?1))
-                  + (SELECT COALESCE(SUM(length(blob)), 0) FROM files WHERE vault_id IN (SELECT id FROM vaults WHERE creator = ?1))
+                  + (SELECT COALESCE(SUM({FILE_SIZE}), 0) FROM files WHERE vault_id IN (SELECT id FROM vaults WHERE creator = ?1))
                   + (SELECT COALESCE(SUM(length(blob)), 0) FROM staged WHERE vault_id IN (SELECT id FROM vaults WHERE creator = ?1))
                   + (SELECT COALESCE(SUM(octet_length(r.signed)), 0) FROM rosters r JOIN vaults v ON v.id = r.vault_id
                      WHERE v.creator = ?1 AND (r.counted OR r.version = v.roster_version))
@@ -2332,7 +2459,7 @@ fn quota(db: &Connection, cfg: &Config, account: Option<&str>) -> R<(Option<u64>
 /// Runs a write and keeps it only if `account` stays within the quota or the
 /// write doesn't add anything, so deleting and re-sealing always work.
 // ponytail: sums the account's storage on every write; keep a running total if accounts get big.
-fn within_quota<T>(tx: &Transaction, cfg: &Config, account: Option<&str>, write: impl FnOnce() -> R<T>) -> R<T> {
+fn within_quota<T>(tx: &Connection, cfg: &Config, account: Option<&str>, write: impl FnOnce() -> R<T>) -> R<T> {
     let Some((quota, full)) = limit(tx, cfg, account)? else { return write() };
     let before = usage(tx, account)?;
     let out = write()?;
@@ -3048,27 +3175,79 @@ async fn audit(State(db): State<Db>, h: HeaderMap, Path(id): Path<String>) -> R<
     Ok(Json(list))
 }
 
-async fn put_file(
-    State(db): State<Db>,
-    axum::Extension(cfg): axum::Extension<Config>,
-    h: HeaderMap,
-    Path((id, fid)): Path<(String, String)>,
-    body: Bytes,
-) -> R<StatusCode> {
+async fn put_file(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Config>, h: HeaderMap, Path((id, fid)): Path<(String, String)>, body: Bytes) -> R<StatusCode> {
     let (vault, file) = (hex_id(&id)?, hex_id(&fid)?);
     if body.is_empty() || body.len() > MAX_FILE {
         return Err((BAD, "file size"));
     }
-    let mut db = lock(&db);
-    let c = caller(&db, &h)?;
-    let tx = db.transaction().map_err(db_err)?;
-    need_role(&tx, &vault, &c.username, Role::Writer)?;
-    within_quota(&tx, &cfg, creator(&tx, &vault)?.as_deref(), || {
-        tx.execute("INSERT OR REPLACE INTO files(vault_id, id, blob) VALUES(?,?,?)", params![&vault[..], &file[..], &body[..]])
+    // Replaces the file, if it fits: within the same quota check, so replacing one
+    // with one no bigger works over the quota too.
+    let store = |c: &Connection, object: Option<&str>| {
+        within_quota(c, &cfg, creator(c, &vault)?.as_deref(), || {
+            c.execute("DELETE FROM files WHERE vault_id = ? AND id = ?", params![&vault[..], &file[..]]).map_err(db_err)?;
+            c.execute(
+                "INSERT INTO files(vault_id, id, blob, size, object) VALUES(?,?,?,?,?)",
+                params![&vault[..], &file[..], if object.is_some() { &[][..] } else { &body[..] }, body.len(), object],
+            )
             .map_err(db_err)
-    })?;
-    tx.commit().map_err(db_err)?;
-    Ok(StatusCode::NO_CONTENT)
+        })
+    };
+    let Some(s3) = cfg.s3.clone() else {
+        let mut db = lock(&db);
+        let c = caller(&db, &h)?;
+        let tx = db.transaction().map_err(db_err)?;
+        need_role(&tx, &vault, &c.username, Role::Writer)?;
+        store(&tx, None)?;
+        tx.commit().map_err(db_err)?;
+        return Ok(StatusCode::NO_CONTENT);
+    };
+    // A new object for every upload, so a refused or failed one never touches the
+    // file it would replace. Checked (and rolled back) before uploading, so a
+    // refusal costs no upload; noted as gone until its row is written.
+    let object = new_object(&vault, &file)?;
+    {
+        let mut db = lock(&db);
+        let c = caller(&db, &h)?;
+        let mut tx = db.transaction().map_err(db_err)?;
+        need_role(&tx, &vault, &c.username, Role::Writer)?;
+        let dry = tx.savepoint().map_err(db_err)?;
+        store(&dry, Some(&object))?;
+        drop(dry);
+        tx.execute("INSERT INTO gone_objects(object, after) VALUES(?, ?)", params![object, now() + UPLOAD_TTL]).map_err(db_err)?;
+        tx.commit().map_err(db_err)?;
+    }
+    let (o, b) = (object.clone(), body.clone());
+    let up = tokio::task::spawn_blocking(move || s3.put(&o, &b)).await.unwrap_or_else(|e| Err(e.to_string()));
+    let done = up
+        .map_err(|e| {
+            eprintln!("storing a file: {e}");
+            STORE_DOWN
+        })
+        .and_then(|()| {
+            let mut db = lock(&db);
+            let c = caller(&db, &h)?;
+            let tx = db.transaction().map_err(db_err)?;
+            need_role(&tx, &vault, &c.username, Role::Writer)?;
+            store(&tx, Some(&object))?;
+            // Already due: an upload this slow (over `UPLOAD_TTL`) may be swept as abandoned.
+            if tx.execute("DELETE FROM gone_objects WHERE object = ? AND after > ?", params![object, now()]).map_err(db_err)? != 1 {
+                return Err(STORE_DOWN);
+            }
+            tx.commit().map_err(db_err)
+        });
+    if done.is_err() {
+        let _ = lock(&db).execute("UPDATE gone_objects SET after = 0 WHERE object = ?", [&object]);
+    }
+    done.map(|()| StatusCode::NO_CONTENT)
+}
+
+/// How long an upload to the bucket may take before `sweep` deletes what it left, in seconds.
+const UPLOAD_TTL: u64 = 3600;
+const STORE_DOWN: (StatusCode, &str) = (StatusCode::BAD_GATEWAY, "the server couldn't reach its file storage: try again later");
+
+/// A fresh key for a file's object in the bucket.
+fn new_object(vault: &[u8], file: &[u8]) -> R<String> {
+    Ok(format!("{}/{}-{}", hex::encode(vault), hex::encode(file), hex::encode(random::<16>()?)))
 }
 
 #[derive(Deserialize)]
@@ -3091,7 +3270,7 @@ async fn list_files(
     // Pages of about a pull page's bytes (an entry is under 64 bytes of JSON), so
     // a vault of many tiny files doesn't hold the database for one huge answer.
     let page = (cfg.pull_page.unwrap_or(PULL_PAGE) / 64).max(1);
-    let mut st = db.prepare("SELECT id, length(blob) FROM files WHERE vault_id = ? AND id > ? ORDER BY id LIMIT ?").map_err(db_err)?;
+    let mut st = db.prepare(&format!("SELECT id, {FILE_SIZE} FROM files WHERE vault_id = ? AND id > ? ORDER BY id LIMIT ?")).map_err(db_err)?;
     let mut files: Vec<FileInfo> = st
         .query_map(params![&vault[..], after.as_ref().map_or(&[][..], |a| &a[..]), page as i64 + 1], |r| {
             Ok(FileInfo { id: Hex(r.get(0)?), size: r.get(1)? })
@@ -3104,18 +3283,42 @@ async fn list_files(
     Ok(Json(FileList { now: now(), files, more }))
 }
 
-async fn get_file(State(db): State<Db>, h: HeaderMap, Path((id, fid)): Path<(String, String)>) -> R<Vec<u8>> {
+async fn get_file(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Config>, h: HeaderMap, Path((id, fid)): Path<(String, String)>) -> R<Vec<u8>> {
     let (vault, file) = (hex_id(&id)?, hex_id(&fid)?);
-    let db = lock(&db);
-    let c = caller(&db, &h)?;
-    need_role(&db, &vault, &c.username, Role::Reader)?;
-    if !c.human {
-        audit_log(&db, &vault, &c.username, "read file")?;
+    let row = |audit: bool| -> R<(Vec<u8>, Option<String>)> {
+        let db = lock(&db);
+        let c = caller(&db, &h)?;
+        need_role(&db, &vault, &c.username, Role::Reader)?;
+        if audit && !c.human {
+            audit_log(&db, &vault, &c.username, "read file")?;
+        }
+        db.query_row("SELECT blob, object FROM files WHERE vault_id = ? AND id = ?", params![&vault[..], &file[..]], |r| Ok((r.get(0)?, r.get(1)?)))
+            .optional()
+            .map_err(db_err)?
+            .ok_or((StatusCode::NOT_FOUND, "no such file"))
+    };
+    let (mut blob, mut object) = row(true)?;
+    // A replace between reading the row and fetching its object deletes that
+    // object (`sweep`): a missing object whose row now names another is fetched again.
+    for _ in 0..2 {
+        let Some(o) = object else {
+            return Ok(blob);
+        };
+        let s3 = cfg.s3.clone().ok_or(STORE_DOWN)?;
+        let get = o.clone();
+        match tokio::task::spawn_blocking(move || s3.get(&get)).await.unwrap_or_else(|e| Err(e.to_string())) {
+            Ok(Some(b)) => return Ok(b),
+            Ok(None) => match row(false)? {
+                (b, now) if now.as_ref() != Some(&o) => (blob, object) = (b, now),
+                _ => break,
+            },
+            Err(e) => {
+                eprintln!("reading a file: {e}");
+                return Err(STORE_DOWN);
+            }
+        }
     }
-    db.query_row("SELECT blob FROM files WHERE vault_id = ? AND id = ?", params![&vault[..], &file[..]], |r| r.get(0))
-        .optional()
-        .map_err(db_err)?
-        .ok_or((StatusCode::NOT_FOUND, "no such file"))
+    Err((StatusCode::NOT_FOUND, "no such file"))
 }
 
 async fn delete_file(State(db): State<Db>, h: HeaderMap, Path((id, fid)): Path<(String, String)>) -> R<StatusCode> {

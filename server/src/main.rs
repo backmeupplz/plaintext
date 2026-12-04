@@ -3,6 +3,33 @@ async fn main() {
     let addr = std::env::var("PLAINTEXT_ADDR").unwrap_or_else(|_| "0.0.0.0:8080".into());
     let db_path = std::env::var("PLAINTEXT_DB").unwrap_or_else(|_| "plaintext.db".into());
     let db = plaintext_server::open_db(&db_path).expect("open database");
+    let env = |k: &str| std::env::var(k).ok().filter(|s| !s.is_empty());
+    let s3 = plaintext_server::S3::from_env(env).unwrap_or_else(|e| {
+        eprintln!("{e}");
+        std::process::exit(1);
+    });
+    if std::env::args().nth(1).as_deref() == Some("move-files-to-s3") {
+        let Some(s3) = &s3 else {
+            eprintln!("move-files-to-s3 moves attachments to the bucket PLAINTEXT_S3_BUCKET names: set it, and the rest of PLAINTEXT_S3_*, as the server has them");
+            std::process::exit(1);
+        };
+        match plaintext_server::move_files_to_s3(&db, s3) {
+            Ok((n, bytes)) => {
+                println!("moved {n} files ({bytes} bytes) to the bucket");
+                // Only a server writing to the database, without PLAINTEXT_S3_*, leaves any.
+                let left: i64 = db.query_row("SELECT COUNT(*) FROM files WHERE object IS NULL", [], |r| r.get(0)).expect("read database");
+                if left > 0 {
+                    eprintln!("{left} files are still in the database: restart the server with PLAINTEXT_S3_* set, then run this again");
+                    std::process::exit(1);
+                }
+            }
+            Err(e) => {
+                eprintln!("moving files to the bucket stopped: {e} (run it again to carry on)");
+                std::process::exit(1);
+            }
+        }
+        return;
+    }
     let backup_db = db_path.clone();
     std::thread::spawn(move || {
         loop {
@@ -12,7 +39,6 @@ async fn main() {
             std::thread::sleep(std::time::Duration::from_secs(3600));
         }
     });
-    let env = |k: &str| std::env::var(k).ok().filter(|s| !s.is_empty());
     let cfg = plaintext_server::Config {
         setup_code: env("PLAINTEXT_SETUP_CODE"),
         open_signup: env("PLAINTEXT_SIGNUP").is_some_and(|v| v == "open"),
@@ -43,7 +69,15 @@ async fn main() {
         purge_since: env("PLAINTEXT_PURGE_SINCE").map(|v| v.parse().expect("PLAINTEXT_PURGE_SINCE is a time in seconds since 1970")),
         mailgun: env("PLAINTEXT_MAILGUN_API_KEY").zip(env("PLAINTEXT_MAILGUN_DOMAIN")),
         mailgun_api: None,
+        s3,
     };
+    if cfg.s3.is_none() && db.query_row("SELECT EXISTS(SELECT 1 FROM files WHERE object IS NOT NULL)", [], |r| r.get::<_, bool>(0)).expect("read database") {
+        eprintln!("this database keeps attachments in a bucket: set PLAINTEXT_S3_BUCKET and the rest of PLAINTEXT_S3_* as before");
+        std::process::exit(1);
+    }
+    if cfg.s3.is_none() && db.query_row("SELECT EXISTS(SELECT 1 FROM gone_objects)", [], |r| r.get::<_, bool>(0)).expect("read database") {
+        eprintln!("warning: deleted attachments are still waiting to be deleted from a bucket, which only happens with PLAINTEXT_S3_* set");
+    }
     if env("PLAINTEXT_MAILGUN_API_KEY").is_some() != env("PLAINTEXT_MAILGUN_DOMAIN").is_some() {
         eprintln!("warning: PLAINTEXT_MAILGUN_API_KEY and PLAINTEXT_MAILGUN_DOMAIN work only together: with one unset, accounts Stripe has a customer for are never deleted");
     }

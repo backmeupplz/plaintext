@@ -4407,3 +4407,140 @@ fn activity_in_plain_words() {
     assert_eq!(activity("left"), "left the vault");
     assert_eq!(activity("something_new"), "something new");
 }
+
+type Objects = std::sync::Arc<std::sync::Mutex<std::collections::HashMap<String, Vec<u8>>>>;
+
+/// A stand-in for an S3 bucket at `/b`: keeps objects in memory, and answers 500
+/// to every request while `down` is set. Requests must carry a SigV4 signature for key `k`.
+fn fake_s3() -> (String, Objects, std::sync::Arc<std::sync::atomic::AtomicBool>) {
+    use std::io::{BufRead, Read, Write};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let (objects, down): (Objects, _) = Default::default();
+    let down: std::sync::Arc<std::sync::atomic::AtomicBool> = down;
+    let (o, d) = (objects.clone(), down.clone());
+    std::thread::spawn(move || {
+        for mut conn in listener.incoming().flatten() {
+            let mut head = String::new();
+            let mut r = std::io::BufReader::new(&conn);
+            while r.read_line(&mut head).unwrap_or(0) > 2 && !head.ends_with("\r\n\r\n") {}
+            let lower = head.to_lowercase();
+            let len = lower.lines().find_map(|l| l.strip_prefix("content-length:")?.trim().parse().ok()).unwrap_or(0);
+            let mut body = vec![0; len];
+            let _ = r.read_exact(&mut body);
+            let mut words = head.split(' ');
+            let (method, path) = (words.next().unwrap_or_default(), words.next().unwrap_or_default());
+            let signed = lower.contains("\r\nauthorization: aws4-hmac-sha256 credential=k/")
+                && lower.contains("/auto/s3/aws4_request, signedheaders=host;x-amz-content-sha256;x-amz-date, signature=");
+            let key = path.strip_prefix("/b/").map(str::to_string);
+            let (status, out) = match (key, method) {
+                _ if d.load(std::sync::atomic::Ordering::SeqCst) || !signed => ("500 Internal Server Error", vec![]),
+                (Some(k), "PUT") => {
+                    o.lock().unwrap().insert(k, body);
+                    ("200 OK", vec![])
+                }
+                (Some(k), "GET") => match o.lock().unwrap().get(&k) {
+                    Some(b) => ("200 OK", b.clone()),
+                    None => ("404 Not Found", b"<Error><Code>NoSuchKey</Code></Error>".to_vec()),
+                },
+                (Some(k), "DELETE") => {
+                    o.lock().unwrap().remove(&k);
+                    ("204 No Content", vec![])
+                }
+                _ => ("404 Not Found", b"<Error><Code>NoSuchBucket</Code></Error>".to_vec()),
+            };
+            let _ = write!(conn, "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", out.len());
+            let _ = conn.write_all(&out);
+        }
+    });
+    (url, objects, down)
+}
+
+/// Attachments in a bucket (`PLAINTEXT_S3_*`): the database keeps each one's size,
+/// which the quota counts as before, and the bucket its sealed bytes. Files already
+/// in the database move there with `move_files_to_s3`. However a file goes (deleted,
+/// replaced, its vault or its account deleted), its object goes too; a refused or
+/// failed upload leaves none.
+#[test]
+fn files_in_a_bucket() {
+    let (s3_url, objects, down) = fake_s3();
+    let s3 = plaintext_server::S3 { bucket: "b".into(), region: "auto".into(), endpoint: Some(s3_url), key_id: "k".into(), secret: "s".into() };
+    let n = || objects.lock().unwrap().len();
+    // Deleted objects go within a sweep or two.
+    let settles = |want: usize| {
+        for _ in 0..100 {
+            if n() == want {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(200));
+        }
+        panic!("{} objects in the bucket, not {want}", n());
+    };
+    let (url, path) = server_with(plaintext_server::Config { open_signup: true, ..Default::default() });
+    let (ask, mut alice) = join(Http::new(&url), "alice", "alice pw", None, "t");
+    alice.sync().unwrap();
+    let personal = alice.default_vault().unwrap();
+    let old = alice.upload_file(&personal, "old.pdf", b"kept in the database").unwrap();
+
+    // The same database with a bucket: the old file is read from the database until it moves.
+    let cfg = plaintext_server::Config { open_signup: true, quota: Some(100_000), s3: Some(s3.clone()), ..Default::default() };
+    let url = server_at(&path, cfg);
+    let mut alice = login(&url, "alice pw", &ask);
+    alice.sync().unwrap();
+    assert_eq!(alice.download_file(&personal, &old).unwrap(), b"kept in the database");
+    let sealed = count(&path, "SELECT SUM(length(blob)) FROM files");
+    let db = plaintext_server::open_db(path.to_str().unwrap()).unwrap();
+    let (moved, bytes) = plaintext_server::move_files_to_s3(&db, &s3).unwrap();
+    assert_eq!((moved, bytes as i64, n()), (1, sealed, 1));
+    assert_eq!(plaintext_server::move_files_to_s3(&db, &s3).unwrap(), (0, 0), "nothing left to move");
+    // A missing object is no error; a missing bucket is, so nothing it should delete is forgotten.
+    assert_eq!(s3.get("nothing/here").unwrap(), None);
+    let wrong = plaintext_server::S3 { bucket: "nope".into(), ..s3.clone() };
+    assert!(wrong.get("nothing/here").is_err() && wrong.delete("nothing/here").is_err());
+    assert_eq!(count(&path, "SELECT SUM(length(blob)) FROM files"), 0);
+    assert_eq!(count(&path, "SELECT SUM(size) FROM files"), sealed);
+    assert_eq!(alice.download_file(&personal, &old).unwrap(), b"kept in the database");
+
+    // New files go to the bucket and count against the quota by their size.
+    let a = alice.upload_file(&personal, "a.pdf", &vec![1u8; 60_000]).unwrap();
+    assert_eq!(n(), 2);
+    let acct: AccountResponse = alice.call("GET", "/v1/account", NONE).unwrap();
+    assert!(acct.usage > 60_000, "{}", acct.usage);
+    assert!(alice.files(&personal).unwrap().files.iter().any(|f| f.size > 60_000), "listed by its size");
+    // Over the quota, refused before anything is uploaded.
+    assert_eq!(status(alice.upload_file(&personal, "b.pdf", &vec![2u8; 60_000])), 507);
+    assert_eq!(n(), 2);
+    // With the bucket down, nothing is stored and nothing is left behind.
+    down.store(true, std::sync::atomic::Ordering::SeqCst);
+    assert_eq!(status(alice.upload_file(&personal, "c.pdf", b"c")), 502);
+    assert_eq!(status(alice.download_file(&personal, &a)), 502);
+    down.store(false, std::sync::atomic::Ordering::SeqCst);
+    assert_eq!(count(&path, "SELECT COUNT(*) FROM files"), 2);
+    assert_eq!(alice.download_file(&personal, &a).unwrap().len(), 60_000);
+
+    // Replacing a file swaps its object; deleting it deletes it.
+    let web: ureq::Agent = ureq::Agent::config_builder().http_status_as_error(false).build().into();
+    let put = |body: &[u8]| {
+        web.put(format!("{url}/v1/vaults/{personal}/files/{}", a.id)).header("authorization", format!("Bearer {}", alice.token)).send(body).unwrap().status().as_u16()
+    };
+    assert_eq!(put(b"replaced"), 204);
+    settles(2);
+    assert!(objects.lock().unwrap().values().any(|b| b == b"replaced"));
+    // Replacing it with something bigger than the room left is refused, and the file stays as it was.
+    assert_eq!(put(&vec![3u8; 99_000]), 507);
+    assert!(objects.lock().unwrap().values().any(|b| b == b"replaced"));
+    alice.delete_file(&personal, &a.id).unwrap();
+    settles(1);
+
+    // A vault deleted with its last member takes its files' objects along.
+    let other = alice.create_vault("Other").unwrap();
+    alice.upload_file(&other, "o.pdf", b"other").unwrap();
+    assert_eq!(n(), 2);
+    alice.leave_vault(&other).unwrap();
+    settles(1);
+    // And so does a deleted account.
+    alice.delete_account(&derive("alice pw", &ask)).unwrap();
+    settles(0);
+    assert_eq!(count(&path, "SELECT COUNT(*) FROM gone_objects"), 0);
+    let _ = std::fs::remove_file(&path);
+}
