@@ -11,11 +11,11 @@
 //   local:<key>  this device's vault and keyring copies, sealed with the Account Key
 //   settings  {lockMinutes, breachCheck}  (breachCheck: the person turned the breach check on)
 // Memory only: each unlocked account's session (token and Account Key, the key only inside the core), so reloading locks.
-import init, { Account, deviceCode, generate, insecureUrl, itemKinds, itemTemplate, newItemId, openSecretKey, parseDeviceCode, qrCode, readQr, resealSecretKey, strength, totp, Watchtower } from './pkg/plaintext_wasm.js'
+import init, { Account, deviceCode, generate, insecureUrl, isVerifyCode, itemKinds, itemTemplate, newItemId, openSecretKey, parseDeviceCode, qrCode, readQr, resealSecretKey, strength, totp, Watchtower } from './pkg/plaintext_wasm.js'
 import { send } from './lib/net.js'
 import { useBackend } from './lib/ui.js'
 
-export { deviceCode, generate, insecureUrl, itemKinds, itemTemplate, newItemId, parseDeviceCode, qrCode, readQr, strength, totp }
+export { deviceCode, generate, insecureUrl, isVerifyCode, itemKinds, itemTemplate, newItemId, parseDeviceCode, qrCode, readQr, strength, totp }
 
 /** Plaintext Cloud, or the server this copy of the app came from (a self-hosted one). */
 export const DEFAULT_SERVER = location.hostname === 'getplaintext.org' ? 'https://vault.getplaintext.org' : location.origin
@@ -767,6 +767,90 @@ const handlers = {
     })
   },
 
+  // ---------- Vaults, people and the Inbox (UI.md "Vaults and sharing", "Inbox") ----------
+  // Through `change` even when they only read: they can pin someone's keys, and a session the server
+  // ended locks that account.
+
+  createVault({ key, name }) {
+    return serial(() => change(key, (a) => a.createVault(name)))
+  },
+  renameVault({ key, vault, name }) {
+    return serial(() => change(key, (a) => a.renameVault(vault, name)))
+  },
+  /** `[{username, role, expires, verified, fingerprint, me}]`, you first. */
+  members({ key, vault }) {
+    return serial(() => JSON.parse(acct(key).members(vault)))
+  },
+  /** `role`: reader, writer or owner; `expires`: seconds since 1970, or null. */
+  shareVault({ key, vault, username, role, expires }) {
+    return serial(() => change(key, (a) => a.shareVault(vault, username, role, expires ?? null)))
+  },
+  revoke({ key, vault, username }) {
+    return serial(() => change(key, (a) => a.revoke(vault, username)))
+  },
+  /** What leaving says first: `{name, only_owner, unsent, may_delete}`. */
+  leaveCheck({ key, vault }) {
+    return serial(() => change(key, (a) => a.leaveCheck(vault))).then(JSON.parse)
+  },
+  leaveVault({ key, vault }) {
+    return serial(() => change(key, (a) => a.leaveVault(vault)))
+  },
+  /** Someone by exact username: `{username, fingerprint, verified}`. */
+  findPerson({ key, username }) {
+    return serial(() => change(key, (a) => a.findPerson(username))).then(JSON.parse)
+  },
+  markVerified({ key, username }) {
+    return serial(() => change(key, (a) => a.markVerified(username)))
+  },
+  /** Someone's scanned verification code: gives their username once it matches. */
+  verifyScanned({ key, code }) {
+    return serial(() => change(key, (a) => a.verifyScanned(code)))
+  },
+  /** `{username, fingerprint, code, admin}`: what others compare and scan to verify you. */
+  me({ key }) {
+    return serial(() => JSON.parse(acct(key).me()))
+  },
+  /** `[{username, agent, owner, admin, disabled, verified}]`. */
+  people({ key }) {
+    return serial(() => change(key, (a) => a.people())).then(JSON.parse)
+  },
+  invite({ key }) {
+    const server = accountsCache.find((x) => x.key === key)?.server
+    return serial(() => change(key, (a) => a.invite(server)))
+  },
+  disableUser({ key, username }) {
+    return serial(() => change(key, (a) => a.disableUser(username)))
+  },
+  sendItem({ key, vault, id, to, expires }) {
+    return serial(() => change(key, (a) => a.sendItem(vault, id, to, expires ?? null)))
+  },
+  /** A link anyone can open for `expiresIn` seconds (at most 30 days), once if `oneView`. */
+  linkItem({ key, vault, id, expiresIn, oneView }) {
+    const server = accountsCache.find((x) => x.key === key)?.server
+    return serial(() => change(key, (a) => a.linkItem(server, vault, id, expiresIn, !!oneView)))
+  },
+  /** Every unlocked account's Inbox, newest first, each entry with its account's `key`. An account
+   *  whose Inbox couldn't be fetched adds `{key, error}` instead. */
+  async inbox() {
+    const out = []
+    for (const key of [...open.keys()]) {
+      try {
+        out.push(...JSON.parse(await serial(() => change(key, (a) => a.inbox()))).map((m) => ({ ...m, key })))
+      } catch (e) {
+        if (e.name === 'busy' && !held) throw e
+        out.push({ key, error: e.message, name: e.name })
+      }
+    }
+    // Not the messages of an account whose session ended while the others were fetched.
+    return out.filter((m) => m.error || open.has(m.key))
+  },
+  /** Save an inbox item into `vault` (null: the default one) and drop the message. Gives the new item's id. */
+  saveMessage({ key, id, vault }) {
+    return serial(() => change(key, (a) => a.saveMessage(id, vault ?? null)))
+  },
+  dismissMessage({ key, id }) {
+    return serial(() => change(key, (a) => a.dismissMessage(id)))
+  },
   /** Import a file's bytes into an account (UI.md "Import"): `{items, warning}`. Its copies here are kept
    *  even when a push fails, so the items go out with the next sync. */
   importItems({ key, format, data, vault }) {

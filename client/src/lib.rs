@@ -173,6 +173,75 @@ pub fn parse_device_code(code: &str) -> Option<(String, String, String)> {
     plaintext_core::identity::valid_username(username).then(|| (server.into(), username.into(), sk.encode()))
 }
 
+const VERIFY: &str = "plaintext:verify:";
+const INVITE: &str = "plaintext:invite:";
+
+/// The code someone scans to verify you: `plaintext:verify:<username>:<fingerprint
+/// without spaces>`. Android reads it too.
+pub fn verify_code(username: &str, fingerprint: &str) -> String {
+    format!("{VERIFY}{username}:{}", fingerprint.replace(' ', ""))
+}
+
+/// `verify_code`'s username and fingerprint, if it's one.
+pub fn parse_verify_code(code: &str) -> Option<(String, String)> {
+    let (username, fp) = code.trim().strip_prefix(VERIFY)?.split_once(':')?;
+    (plaintext_core::identity::valid_username(username) && !fp.is_empty()).then(|| (username.into(), fp.into()))
+}
+
+/// An invite as a link or QR: `plaintext:invite:<code>:<server>`.
+pub fn invite_link(server: &str, code: &str) -> String {
+    format!("{INVITE}{code}:{server}")
+}
+
+/// `invite_link`'s server (if it names one) and code. A bare code (or a server
+/// setup code) parses too, without a server.
+pub fn parse_invite_link(link: &str) -> Option<(Option<String>, String)> {
+    let link = link.trim();
+    if let Some(rest) = link.strip_prefix(INVITE) {
+        let (code, server) = rest.split_once(':')?;
+        return Some((Some(server.into()), code.into()));
+    }
+    (!link.is_empty() && !link.contains(char::is_whitespace)).then(|| (None, link.into()))
+}
+
+/// A vault member, as `Session::members` lists them.
+#[derive(Debug, Clone, PartialEq)]
+pub struct VaultMember {
+    pub username: String,
+    pub role: Role,
+    /// Unix seconds; `None` never.
+    pub expires: Option<u64>,
+    pub verified: bool,
+    /// Empty if their keys aren't pinned here yet.
+    pub fingerprint: String,
+    pub is_me: bool,
+}
+
+/// Someone on the server, as `Session::people_async` lists them.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Person {
+    pub username: String,
+    pub is_agent: bool,
+    /// An agent's human.
+    pub owner: Option<String>,
+    pub admin: bool,
+    pub disabled: bool,
+    pub verified: bool,
+}
+
+/// An inbox message as the apps show it (`Session::inbox_entries_async`).
+#[derive(Debug)]
+pub struct InboxEntry {
+    /// `None` for a message that couldn't be opened.
+    pub id: Option<Hex>,
+    pub from: String,
+    pub verified: bool,
+    pub from_agent_of_mine: bool,
+    /// What it holds, or why it couldn't be opened (it failed verification or expired).
+    pub content: std::result::Result<Content, String>,
+    pub expires: Option<u64>,
+}
+
 /// What a move keeps of the original (`delete_original`): whether it changed since it was copied.
 pub fn item_hash(it: &Item) -> String {
     hex::encode(plaintext_core::crypto::sha256(&serde_json::to_vec(it).unwrap_or_default()))
@@ -1424,12 +1493,6 @@ impl<T: AsyncTransport> Session<T> {
         Some(plaintext_core::crypto::fingerprint(username, &c.sign_pk.0, &c.enc_pk.0, &c.kem_pk.0))
     }
 
-    /// Everyone on the server for admins and on invite-only servers; on open
-    /// (hosted) servers, only the people who joined with your invites.
-    async fn users_async(&self) -> Result<Vec<UserInfo>> {
-        self.call_async("GET", "/v1/users", NONE).await
-    }
-
     /// Find a vault by id prefix or name (case-insensitive).
     pub fn vault(&self, name: &str) -> Result<Hex> {
         find(name, self.vaults.iter())
@@ -1729,21 +1792,6 @@ impl<T: AsyncTransport> Session<T> {
         r
     }
 
-    /// Make a vault of ours named `name`.
-    pub async fn create_vault_async(&mut self, name: &str) -> Result<Hex> {
-        let (v, nv) = Vault::create(&self.me(), name)?;
-        self.call_async::<()>("POST", "/v1/vaults", Some(&nv)).await?;
-        let id = v.id;
-        self.vaults.insert(id, v);
-        // Record it in the keyring now, so this account's new devices know it's a vault
-        // of ours and never offer to leave (delete) it (`leavable`). Best effort: the
-        // vault exists either way, and the next sync saves the keyring.
-        if self.pull_async(&id).await.is_ok() {
-            drop(self.save_keyring_async().await);
-        }
-        Ok(id)
-    }
-
     /// Save imported items: each source vault goes to our own vault of that name
     /// (made if needed; "Personal" and unnamed ones to the default vault), or all
     /// to `into`. Every item goes into this device's copy
@@ -1757,10 +1805,12 @@ impl<T: AsyncTransport> Session<T> {
         let mut targets = Vec::new();
         let mut checked = Vec::new();
         for v in imported {
+            // As vaults are named (`create_vault_async` trims), so a second import finds the first's.
+            let name = v.name.trim().to_string();
             let to = match into {
                 Some(id) => Ok(id),
-                None if v.name.is_empty() || v.name.eq_ignore_ascii_case("personal") => Ok(self.default_vault()?),
-                None => self.own_vault(&v.name).ok_or(v.name),
+                None if name.is_empty() || name.eq_ignore_ascii_case("personal") => Ok(self.default_vault()?),
+                None => self.own_vault(&name).ok_or(name),
             };
             if let Ok(id) = to
                 && !checked.contains(&id)
@@ -1917,14 +1967,39 @@ impl<T: AsyncTransport> Session<T> {
         Ok(())
     }
 
-    /// See `pin_user`.
-    pub async fn pin_user_async(&mut self, username: &str) -> Result<Identity> {
-        let u = self.lookup_async(username).await?;
-        let before = self.keyring.contacts.contains_key(username);
-        let id = self.keyring.pin_identity(&u.identity)?;
-        self.keyring_dirty |= !before;
-        self.save_keyring_async().await?;
+    // ---------- Vaults and people ----------
+
+    /// Make a vault of ours named `name` (trimmed; not empty).
+    pub async fn create_vault_async(&mut self, name: &str) -> Result<Hex> {
+        if name.trim().is_empty() {
+            return Err(Error::Refused("a vault needs a name".into()));
+        }
+        let (v, nv) = Vault::create(&self.me(), name.trim())?;
+        self.call_async::<()>("POST", "/v1/vaults", Some(&nv)).await?;
+        let id = v.id;
+        self.vaults.insert(id, v);
+        // Record it in the keyring now, so this account's new devices know it's a vault
+        // of ours and never offer to leave (delete) it (`leavable`). Best effort: the
+        // vault exists either way, and the next sync saves the keyring.
+        if self.pull_async(&id).await.is_ok() {
+            let _ = self.save_keyring_async().await;
+        }
         Ok(id)
+    }
+
+    /// See `rename_vault`.
+    pub async fn rename_vault_async(&mut self, id: &Hex, meta: VaultMeta) -> Result<()> {
+        self.change_async(id, |v| v.set_meta(meta)).await
+    }
+
+    /// Give a vault a new name (trimmed), keeping the rest of its details.
+    pub async fn rename_vault_to_async(&mut self, id: &Hex, name: &str) -> Result<()> {
+        if name.trim().is_empty() {
+            return Err(Error::Refused("a vault needs a name".into()));
+        }
+        let mut meta = self.vaults.get(id).ok_or(Error::NotFound("that vault".into()))?.meta.clone();
+        meta.name = name.trim().into();
+        self.rename_vault_async(id, meta).await
     }
 
     /// Refused for the vault made at signup when `username` isn't in it already:
@@ -1975,6 +2050,106 @@ impl<T: AsyncTransport> Session<T> {
         // Record the new roster in the keyring now, so this account's other
         // devices (and new ones) can't be shown the vault from before it.
         self.save_keyring_async().await
+    }
+
+    /// See `revoke`.
+    pub async fn revoke_async(&mut self, id: &Hex, username: &str) -> Result<()> {
+        self.sync_vault_async(id).await?;
+        self.vaults.get(id).ok_or(Error::NotFound("vault".into()))?;
+        self.remove_members_async(id, Some(username)).await?;
+        self.save_keyring_async().await
+    }
+
+    /// A vault's members, as its verified roster lists them: you first, then by
+    /// role (owners first) and name.
+    pub fn members(&self, id: &Hex) -> Result<Vec<VaultMember>> {
+        let v = self.vaults.get(id).ok_or(Error::NotFound("that vault".into()))?;
+        let me = self.username();
+        let mut out: Vec<VaultMember> = v
+            .roster
+            .iter()
+            .flat_map(|r| &r.members)
+            .map(|m| VaultMember {
+                username: m.username.clone(),
+                role: m.role,
+                expires: m.expires,
+                verified: m.username == me || self.is_verified(&m.username),
+                fingerprint: self.fingerprint(&m.username).unwrap_or_default(),
+                is_me: m.username == me,
+            })
+            .collect();
+        out.sort_by_key(|m| (!m.is_me, std::cmp::Reverse(m.role), m.username.clone()));
+        Ok(out)
+    }
+
+    /// Whether `username`'s keys are pinned and were compared (by fingerprint, a
+    /// scanned code or an invite).
+    pub fn is_verified(&self, username: &str) -> bool {
+        self.keyring.contacts.get(username).is_some_and(|c| c.verified)
+    }
+
+    /// See `pin_user`.
+    pub async fn pin_user_async(&mut self, username: &str) -> Result<Identity> {
+        let u = self.lookup_async(username).await?;
+        let before = self.keyring.contacts.contains_key(username);
+        let id = self.keyring.pin_identity(&u.identity)?;
+        self.keyring_dirty |= !before;
+        self.save_keyring_async().await?;
+        Ok(id)
+    }
+
+    /// Someone's fingerprint by exact username (trimmed, lowercased), pinning
+    /// their keys on first sight: what Find shows before sharing or sending.
+    pub async fn person_fingerprint_async(&mut self, username: &str) -> Result<String> {
+        let username = username.trim().to_lowercase();
+        if username != self.username() && !self.keyring.contacts.contains_key(&username) {
+            self.pin_user_async(&username).await?;
+        }
+        self.fingerprint(&username).ok_or(Error::NotFound(format!("user {username}")))
+    }
+
+    /// The code others scan to verify you (`verify_code`).
+    pub fn my_verify_code(&self) -> String {
+        verify_code(self.username(), &self.me().fingerprint())
+    }
+
+    /// Someone's scanned verification code (`verify_code`): if it matches the keys
+    /// the server has for them, they're pinned and verified; a mismatch changes
+    /// nothing (`KeyChanged`). Gives their username.
+    pub async fn verify_scanned_async(&mut self, code: &str) -> Result<String> {
+        let (username, fp) = parse_verify_code(code).ok_or_else(|| Error::Refused("that isn't a Plaintext verification code".into()))?;
+        self.verify_fingerprint_async(&username, &fp).await?;
+        Ok(username)
+    }
+
+    /// See `users`.
+    pub async fn users_async(&self) -> Result<Vec<UserInfo>> {
+        self.call_async("GET", "/v1/users", NONE).await
+    }
+
+    /// The people this account may browse (`users`), by name: everyone for admins
+    /// and on invite-only servers; on open servers, your invitees and agents.
+    pub async fn people_async(&self) -> Result<Vec<Person>> {
+        let mut out: Vec<Person> = self
+            .users_async()
+            .await?
+            .into_iter()
+            .filter_map(|u| {
+                let id: Identity = serde_json::from_slice(&u.identity.body.0).ok()?;
+                Some(Person { verified: self.is_verified(&id.username), is_agent: id.kind == plaintext_core::api::Kind::Agent, username: id.username, owner: id.owner, admin: u.admin, disabled: u.disabled })
+            })
+            .collect();
+        out.sort_by(|a, b| a.username.cmp(&b.username));
+        Ok(out)
+    }
+
+    /// See `invite`.
+    pub async fn invite_async(&mut self) -> Result<String> {
+        let (id, code) = self.keyring.new_invite();
+        self.keyring_dirty = true;
+        self.save_keyring_async().await?;
+        self.call_async::<()>("POST", "/v1/invites", Some(&NewInvite { id })).await?;
+        Ok(code)
     }
 
     /// See `create_agent`.
@@ -2031,6 +2206,128 @@ impl<T: AsyncTransport> Session<T> {
     /// See `disable_user`.
     pub async fn disable_user_async(&self, username: &str) -> Result<()> {
         self.call_async("POST", &format!("/v1/users/{username}/disable"), NONE).await
+    }
+
+    // ---------- Sharing one item ----------
+
+    /// See `send`.
+    pub async fn send_async(&mut self, to: &str, content: &Content, expires: Option<u64>) -> Result<()> {
+        if !self.keyring.contacts.contains_key(to) {
+            self.pin_user_async(to).await?;
+        }
+        let msg = plaintext_core::send(&self.me(), &self.keyring, to, content, expires)?;
+        self.call_async("POST", "/v1/messages", Some(&msg)).await
+    }
+
+    /// Send an item to someone's inbox (exact username), sealed to their key,
+    /// without its attachments (their keys alone wouldn't open them) or earlier versions.
+    pub async fn send_item_async(&mut self, vault: &Hex, id: &Hex, to: &str, expires: Option<u64>) -> Result<()> {
+        let mut it = self.vaults.get(vault).and_then(|v| v.get(id)).cloned().ok_or(Error::NotFound("that item".into()))?;
+        it.files.clear();
+        it.history.clear();
+        self.send_async(&to.trim().to_lowercase(), &Content::Item(Box::new(it)), expires).await
+    }
+
+    /// See `inbox`.
+    pub async fn inbox_async(&mut self) -> Result<Vec<(String, Received)>> {
+        let list: Vec<Signed> = self.call_async("GET", "/v1/messages", NONE).await?;
+        let mut out = Vec::new();
+        for s in list {
+            if !self.keyring.contacts.contains_key(&s.signer) && s.signer != self.username() {
+                let _ = self.pin_user_async(&s.signer).await;
+            }
+            out.push((s.signer.clone(), plaintext_core::receive(&self.keyring, &s, now())));
+        }
+        Ok(out)
+    }
+
+    /// The Inbox as the apps show it, newest first: who sent each message, whether
+    /// they're verified, and whether it's from one of your own agents: its identity
+    /// says so, is signed by its own key, and has the keys you pinned and verified
+    /// when you made it, so a server can't dress a person up as your agent.
+    pub async fn inbox_entries_async(&mut self) -> Result<Vec<InboxEntry>> {
+        let messages = self.inbox_async().await?;
+        let me = self.username().to_string();
+        // Only someone verified can count as your agent: the directory is asked only then.
+        let asks = messages.iter().any(|(from, _)| self.is_verified(from));
+        // Without the directory (it failed), none counts as your agent; the messages still show.
+        let agents: Vec<String> = if !asks {
+            Vec::new()
+        } else {
+            self.users_async()
+                .await
+                .unwrap_or_default()
+                .into_iter()
+                .filter_map(|u| plaintext_core::identity::check_identity(&u.identity).ok())
+                .filter(|i| i.kind == plaintext_core::api::Kind::Agent && i.owner.as_deref() == Some(&me))
+                .filter(|i| self.keyring.contacts.get(&i.username).is_some_and(|c| c.sign_pk == i.sign_pk && c.enc_pk == i.enc_pk && c.kem_pk == i.kem_pk))
+                .map(|i| i.username)
+                .collect()
+        };
+        let mut out: Vec<InboxEntry> = messages
+            .into_iter()
+            .map(|(from, r)| {
+                let verified = self.is_verified(&from);
+                let from_agent_of_mine = verified && agents.contains(&from);
+                match r {
+                    Ok((m, c)) => InboxEntry { id: Some(m.id), from, verified, from_agent_of_mine, content: Ok(c), expires: m.expires },
+                    Err(e) => InboxEntry { id: None, from, verified, from_agent_of_mine, content: Err(e.to_string()), expires: None },
+                }
+            })
+            .collect();
+        out.reverse();
+        Ok(out)
+    }
+
+    /// Save a shared item from the inbox into a vault (the default one when
+    /// `None`) as a new item, then remove the message. Gives the new item's id.
+    pub async fn save_message_async(&mut self, message: &Hex, into: Option<Hex>) -> Result<Hex> {
+        let mut item = self
+            .inbox_async()
+            .await?
+            .into_iter()
+            .find_map(|(_, r)| match r {
+                Ok((m, Content::Item(i))) if m.id == *message => Some(*i),
+                _ => None,
+            })
+            .ok_or(Error::NotFound("that message".into()))?;
+        let vid = match into {
+            Some(v) => v,
+            None => self.default_vault()?,
+        };
+        let iid = plaintext_core::new_item_id();
+        (item.created, item.updated) = (now_ms(), now_ms());
+        // An older app sends the whole item, from Recently Deleted too.
+        item.untrash();
+        self.put_new_async(&vid, iid, item).await?;
+        // Saved either way: a message left behind can still be dismissed.
+        let _ = self.delete_message_async(message).await;
+        Ok(iid)
+    }
+
+    /// See `delete_message`.
+    pub async fn delete_message_async(&self, id: &Hex) -> Result<()> {
+        self.call_async("DELETE", &format!("/v1/messages/{id}"), NONE).await
+    }
+
+    /// See `create_link`.
+    pub async fn create_link_async(&self, page: &str, server: &str, item: &Item, expires: u64, max_views: Option<u32>) -> Result<String> {
+        let (link, fragment) = plaintext_core::create_link(item, expires, max_views);
+        self.call_async::<()>("POST", "/v1/links", Some(&link)).await?;
+        Ok(format!("{}#{}/{}/{}", page.split('#').next().unwrap_or_default(), server.trim_end_matches('/'), link.id, fragment))
+    }
+
+    /// A link to an item that anyone can open until it expires (`expires_in`
+    /// seconds, at most 30 days), for one view only if `one_view`. It carries no
+    /// attachments, earlier versions or old passwords. `page`: the link page
+    /// (empty: `LINK_PAGE`).
+    pub async fn link_item_async(&self, page: &str, server: &str, vault: &Hex, id: &Hex, expires_in: u64, one_view: bool) -> Result<String> {
+        let mut it = self.vaults.get(vault).and_then(|v| v.get(id)).cloned().ok_or(Error::NotFound("that item".into()))?;
+        it.files.clear();
+        it.history.clear();
+        it.password_history.clear();
+        let page = if page.trim().is_empty() { LINK_PAGE } else { page.trim() };
+        self.create_link_async(page, server, &it, now() + expires_in.min(30 * 86400), one_view.then_some(1)).await
     }
 
     /// This account's agents, as the directory lists them: `(name, disabled)`.
@@ -2303,15 +2600,6 @@ impl<T: Transport> Session<T> {
         block_on(self.discard_unsendable_async(id))
     }
 
-    fn remove_members(&mut self, id: &Hex, who: Option<&str>) -> Result<()> {
-        block_on(self.remove_members_async(id, who))
-    }
-
-    #[cfg(test)]
-    fn post_roster(&self, id: &Hex, update: RosterUpdate) -> Result<()> {
-        block_on(self.post_roster_async(id, update))
-    }
-
     /// Fold in this device's own copy of the keyring (saved after the last run):
     /// pins it holds can't be erased by a server serving an older keyring.
     pub fn merge_local_keyring(&mut self, local_blob: &[u8]) -> Result<()> {
@@ -2344,15 +2632,26 @@ impl<T: Transport> Session<T> {
 
     /// An invite code for a new user (admins; anyone on open servers). Send it to them yourself.
     pub fn invite(&mut self) -> Result<String> {
-        let (id, code) = self.keyring.new_invite();
-        self.keyring_dirty = true;
-        self.save_keyring()?;
-        self.call::<()>("POST", "/v1/invites", Some(&NewInvite { id }))?;
-        Ok(code)
+        block_on(self.invite_async())
     }
 
     pub fn disable_user(&self, username: &str) -> Result<()> {
         block_on(self.disable_user_async(username))
+    }
+
+    /// See `people_async`.
+    pub fn people(&self) -> Result<Vec<Person>> {
+        block_on(self.people_async())
+    }
+
+    /// See `person_fingerprint_async`.
+    pub fn person_fingerprint(&mut self, username: &str) -> Result<String> {
+        block_on(self.person_fingerprint_async(username))
+    }
+
+    /// See `verify_scanned_async`.
+    pub fn verify_scanned(&mut self, code: &str) -> Result<String> {
+        block_on(self.verify_scanned_async(code))
     }
 
     /// Make an agent and pin it. Once the server has it, its key comes back even
@@ -2419,13 +2718,28 @@ impl<T: Transport> Session<T> {
     }
 
     pub fn rename_vault(&mut self, id: &Hex, meta: VaultMeta) -> Result<()> {
-        block_on(self.change_async(id, |v| v.set_meta(meta)))
+        block_on(self.rename_vault_async(id, meta))
+    }
+
+    /// See `rename_vault_to_async`.
+    pub fn rename_vault_to(&mut self, id: &Hex, name: &str) -> Result<()> {
+        block_on(self.rename_vault_to_async(id, name))
     }
 
     /// Give `username` access to a vault. Pins them first if they're new to us.
     /// Never the vault made at signup (`check_share`).
     pub fn share_vault(&mut self, id: &Hex, username: &str, role: Role, expires: Option<u64>) -> Result<()> {
         block_on(self.share_vault_async(id, username, role, expires))
+    }
+
+    #[cfg(test)]
+    pub(crate) fn remove_members(&mut self, id: &Hex, who: Option<&str>) -> Result<()> {
+        block_on(self.remove_members_async(id, who))
+    }
+
+    #[cfg(test)]
+    pub(crate) fn post_roster(&self, id: &Hex, update: RosterUpdate) -> Result<()> {
+        block_on(self.post_roster_async(id, update))
     }
 
     /// `share_vault`, which without `check` skips `check_share`: tests use that for
@@ -2437,10 +2751,7 @@ impl<T: Transport> Session<T> {
 
     /// Remove someone and replace the vault key.
     pub fn revoke(&mut self, id: &Hex, username: &str) -> Result<()> {
-        self.sync_vault(id)?;
-        self.vaults.get(id).ok_or(Error::NotFound("vault".into()))?;
-        self.remove_members(id, Some(username))?;
-        self.save_keyring()
+        block_on(self.revoke_async(id, username))
     }
 
     /// See `leaves_ownerless_async`.
@@ -2526,37 +2837,43 @@ impl<T: Transport> Session<T> {
 
     /// Send an item (or an access request) to one user's inbox, sealed to their pinned key.
     pub fn send(&mut self, to: &str, content: &Content, expires: Option<u64>) -> Result<()> {
-        if !self.keyring.contacts.contains_key(to) {
-            self.pin_user(to)?;
-        }
-        let msg = plaintext_core::send(&self.me(), &self.keyring, to, content, expires)?;
-        self.call("POST", "/v1/messages", Some(&msg))
+        block_on(self.send_async(to, content, expires))
+    }
+
+    /// See `send_item_async`.
+    pub fn send_item(&mut self, vault: &Hex, id: &Hex, to: &str, expires: Option<u64>) -> Result<()> {
+        block_on(self.send_item_async(vault, id, to, expires))
     }
 
     /// Messages for us. Ones that fail verification come back as errors rather than
     /// being dropped silently. Senders we haven't seen are pinned on first use.
     pub fn inbox(&mut self) -> Result<Vec<(String, Received)>> {
-        let list: Vec<Signed> = self.call("GET", "/v1/messages", NONE)?;
-        let mut out = Vec::new();
-        for s in list {
-            if !self.keyring.contacts.contains_key(&s.signer) && s.signer != self.username() {
-                let _ = self.pin_user(&s.signer);
-            }
-            out.push((s.signer.clone(), plaintext_core::receive(&self.keyring, &s, now())));
-        }
-        Ok(out)
+        block_on(self.inbox_async())
+    }
+
+    /// See `inbox_entries_async`.
+    pub fn inbox_entries(&mut self) -> Result<Vec<InboxEntry>> {
+        block_on(self.inbox_entries_async())
+    }
+
+    /// See `save_message_async`.
+    pub fn save_message(&mut self, message: &Hex, into: Option<Hex>) -> Result<Hex> {
+        block_on(self.save_message_async(message, into))
     }
 
     pub fn delete_message(&self, id: &Hex) -> Result<()> {
-        self.call("DELETE", &format!("/v1/messages/{id}"), NONE)
+        block_on(self.delete_message_async(id))
     }
 
     /// A link anyone can open, and the full URL to send them. The key is only in
     /// the URL fragment, which browsers never send; `page` is usually `LINK_PAGE`.
     pub fn create_link(&self, page: &str, server: &str, item: &Item, expires: u64, max_views: Option<u32>) -> Result<String> {
-        let (link, fragment) = plaintext_core::create_link(item, expires, max_views);
-        self.call::<()>("POST", "/v1/links", Some(&link))?;
-        Ok(format!("{}#{}/{}/{}", page.split('#').next().unwrap_or_default(), server.trim_end_matches('/'), link.id, fragment))
+        block_on(self.create_link_async(page, server, item, expires, max_views))
+    }
+
+    /// See `link_item_async`.
+    pub fn link_item(&self, page: &str, server: &str, vault: &Hex, id: &Hex, expires_in: u64, one_view: bool) -> Result<String> {
+        block_on(self.link_item_async(page, server, vault, id, expires_in, one_view))
     }
 }
 

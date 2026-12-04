@@ -191,7 +191,7 @@ kbd { font-family: var(--mono); font-size: 12px; padding: 2px 6px; border: 1px s
 .device > span { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
 .device .note { margin: 0; }
 .qr { display: block; width: 220px; max-width: 100%; height: auto; border-radius: 8px; }
-.device-code { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 12px; }
+.device-code, .verify-code { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 12px; }
 .device-code:empty { display: none; }
 .kit-qr { display: flex; align-items: center; gap: 14px; margin-top: 14px; }
 .kit-qr .qr { width: 132px; flex: none; }
@@ -241,6 +241,44 @@ dialog.sheet::backdrop { background: rgb(0 0 0 / 0.4); }
 .large-type .chars span.digit { color: var(--accent); }
 .large-type .chars span.symbol { color: var(--warn); }
 .large-type small { font-size: 10px; color: var(--muted); }
+
+/* Vaults and sharing, people and the Inbox (UI.md "Vaults and sharing", "Inbox"). */
+.nav .count.badge { color: var(--accent-fg); background: var(--accent); border-radius: 999px; min-width: 20px; padding: 1px 6px; text-align: center; font-weight: 600; }
+.nav.add { color: var(--muted); }
+.vault-bar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+.vault-bar .title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vault-bar .sub { color: var(--muted); font-size: 13px; }
+.vault-bar button { min-height: 40px; flex: none; }
+.people { list-style: none; padding: 0; margin: 0; }
+.people li, .messages li { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.person { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; margin: 0; }
+.person > span { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.person .note { margin: 0; }
+.verified { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); font-size: 13px; font-weight: 600; }
+.verified .icon { width: 16px; height: 16px; }
+.verified.big { font-size: 16px; flex-basis: 100%; }
+.verified.big .icon { width: 20px; height: 20px; }
+button.warn { color: var(--warn); }
+.found:empty { display: none; }
+.found { margin: -4px 0 14px; }
+.found p { margin: 6px 0 0; }
+.found .person { gap: 8px; }
+.fingerprint { font-size: 18px; letter-spacing: 0.04em; background: var(--code); padding: 10px 12px; border-radius: 8px; margin: 0; overflow-wrap: anywhere; }
+.invite { display: block; font-size: 13px; background: var(--code); padding: 8px 10px; border-radius: 8px; overflow-wrap: anywhere; max-width: 100%; }
+.messages { list-style: none; padding: 0; margin: 0; }
+.messages li { display: block; padding: 14px 0; }
+.msg-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
+.msg-head .note { margin: 0; }
+.msg-head > .icon { color: var(--muted); }
+.msg-item { display: flex; align-items: center; gap: 12px; }
+.msg-item .title { font-weight: 600; overflow-wrap: anywhere; }
+.msg-item .sub { color: var(--muted); font-size: 13px; }
+.messages .actions select { width: auto; flex: 1; min-width: 160px; }
+.request { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--surface); border-radius: 10px; padding: 10px 12px; margin: 0; }
+.target .tile { width: 28px; height: 28px; font-size: 13px; border-radius: 8px; flex: none; }
+dialog.sheet h3 { margin-top: 18px; }
+dialog.sheet > h2 + form { margin-top: 14px; }
+dialog.sheet .segmented { margin-bottom: 14px; }
 
 #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 10px 16px; border-radius: 10px; display: flex; gap: 14px; align-items: center; max-width: calc(100vw - 32px); z-index: 10; }
 #toast button { min-height: 32px; background: none; border: 0; color: inherit; font-weight: 700; text-decoration: underline; }

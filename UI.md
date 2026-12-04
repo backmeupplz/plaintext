@@ -108,7 +108,7 @@ Biometric prompt immediately on launch; a password field below it as the fallbac
 
 ### Inbox
 
-Shared items and agents' access requests, newest first. An item shows who sent it (verified badge) with *Save to vault* and *Dismiss*. A request shows the agent, its owner (you), the text, and actions *Give access to a vault…*, *Send an item…*, *Dismiss*. Badge count on the Inbox entry and the app icon. The Mac's Dock shows it without asking, and Windows shows it on the taskbar button while Plaintext is unlocked; iOS asks to badge the icon when the Inbox first has something in it. Android launchers badge only from notifications, which Plaintext doesn't send, so Android has the Inbox badge only, and so does Linux, which has no desktop entry to badge yet.
+Shared items and agents' access requests, newest first. An item shows who sent it (verified badge) with *Save to vault* and *Dismiss*. A request shows the agent, its owner (you), the text, and actions *Give access to a vault…*, *Send an item…*, *Dismiss*. Badge count on the Inbox entry and the app icon. The web app shows it on the Inbox entry and in the tab's title (and on the icon of an installed copy). The Mac's Dock shows it without asking, and Windows shows it on the taskbar button while Plaintext is unlocked; iOS asks to badge the icon when the Inbox first has something in it. Android launchers badge only from notifications, which Plaintext doesn't send, so Android has the Inbox badge only, and so does Linux, which has no desktop entry to badge yet.
 
 ### Agents
 

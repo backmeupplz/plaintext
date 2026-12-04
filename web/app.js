@@ -1,6 +1,6 @@
 // The web app's pages (DESIGN "The web app", UI.md). Everything that touches a
 // key happens in Plaintext's core through core.js; this file draws and asks.
-import { CLEAR_S, copyToKeep, DEFAULT_SERVER, deviceCode, generate, holdTab, holding, itemKinds, itemTemplate, newItemId, parseDeviceCode, qrCode, readQr, ready, strength, totp, whenLocked } from './core.js'
+import { CLEAR_S, copyToKeep, DEFAULT_SERVER, deviceCode, generate, holdTab, holding, isVerifyCode, itemKinds, itemTemplate, newItemId, parseDeviceCode, qrCode, readQr, ready, strength, totp, whenLocked } from './core.js'
 import { ask, busy, copy as copyText, el, explain, icon, iconButton, keyStep, monogram, problemText } from './lib/ui.js'
 
 const app = document.getElementById('app')
@@ -11,9 +11,9 @@ const KINDS = new Map()
 const SECRET = new Set(['concealed', 'password', 'ssh_key', 'card_number', 'otp', 'pin'])
 
 /** What the home page shows: which list, the search, the selected item, and sync problems. */
-const ui = { accounts: [], which: 'all', key: null, vault: null, query: '', selected: null, rows: [], problems: [], editing: null, account: null, changed: null, breached: null, breachError: null, checking: false }
-/** Settings, Watchtower and Agents: pages of their own, with no list beside them. */
-const page = () => ui.which === 'settings' || ui.which === 'watchtower' || ui.which === 'agents'
+const ui = { accounts: [], which: 'all', key: null, vault: null, query: '', selected: null, rows: [], problems: [], editing: null, account: null, changed: null, breached: null, breachError: null, checking: false, inbox: [] }
+/** Settings, Watchtower, Agents and the Inbox: pages of their own, with no list beside them. */
+const page = () => ui.which === 'settings' || ui.which === 'watchtower' || ui.which === 'agents' || ui.which === 'inbox'
 
 /** What stops the camera (`scanCode`) and hides a sign-in code on screen (`accountPage`), which a lock does too. */
 let stopCamera = null
@@ -123,9 +123,11 @@ function forgetPage() {
   for (const d of document.querySelectorAll('dialog')) d.remove()
   dropExport()
   show()
-  shell = side = listBox = detail = search = banner = drawn = drawnWatch = null
+  shell = side = listBox = detail = search = banner = vaultBar = drawn = drawnWatch = null
   breachRun++ // a breach check still running is dropped
-  Object.assign(ui, { which: 'all', key: null, vault: null, query: '', selected: null, rows: [], vaults: null, problems: [], editing: null, account: null, changed: null, breached: null, breachError: null, checking: false })
+  // The Inbox holds items people sent, secrets and all.
+  Object.assign(ui, { which: 'all', key: null, vault: null, query: '', selected: null, rows: [], vaults: null, problems: [], editing: null, account: null, changed: null, breached: null, breachError: null, checking: false, inbox: [] })
+  badge()
 }
 
 start()
@@ -156,6 +158,9 @@ async function route() {
   // Another tab took over while this asked.
   if (!holding()) return otherTab()
   ui.accounts = st.accounts
+  // A locked account's messages (whole items) go with it.
+  ui.inbox = ui.inbox.filter((m) => st.accounts.some((a) => a.key === m.key && a.unlocked))
+  badge()
   ui.settings = st.settings
   if (!st.accounts.length) return welcome()
   if (!st.accounts.some((a) => a.unlocked)) return unlockPage()
@@ -392,8 +397,10 @@ async function scanned(adding, err) {
   }
 }
 
-/** Read a sign-in code from the camera, a picture of it, or pasted. Resolves to its text, or null. */
-function scanCode() {
+/** Read a sign-in code (or, with `o`, another kind: a verification code) from the camera, a picture of it, or
+ *  pasted. Only a code `o.ok` takes ends a camera scan. Resolves to its text, or null. */
+function scanCode(o = {}) {
+  const { title = 'Scan a sign-in code', note = 'Use the code on your Emergency Kit, or the one under Settings → Add a device on a device where you’re signed in.', placeholder = 'plaintext:device:…', ok = parseDeviceCode, none = 'There’s no sign-in code in that picture. Try a sharper one, or paste the code.' } = o
   return new Promise((resolve) => {
     let stream = null
     let timer = null
@@ -458,7 +465,7 @@ function scanCode() {
                   return (err.textContent = 'Plaintext couldn’t read the camera. Pick a picture of the code, or paste it, instead.')
                 }
                 // Only a sign-in code ends the scan; a stray QR code in view (a poster, a Wi-Fi code) doesn't.
-                if (t && parseDeviceCode(t)) finish(t)
+                if (t && ok(t)) finish(t)
               }, 300)
             } catch {
               stop()
@@ -487,13 +494,13 @@ function scanCode() {
           img.close()
         } catch {}
         if (t) finish(t)
-        else err.textContent = 'There’s no sign-in code in that picture. Try a sharper one, or paste the code.'
+        else err.textContent = none
       },
     })
-    const pasted = input({ class: 'mono', placeholder: 'plaintext:device:…', 'aria-label': 'Or paste the code' })
+    const pasted = input({ class: 'mono', placeholder, 'aria-label': 'Or paste the code' })
     const d = sheet(
-      'Scan a sign-in code',
-      el('p', { class: 'note' }, 'Use the code on your Emergency Kit, or the one under Settings → Add a device on a device where you’re signed in.'),
+      title,
+      el('p', { class: 'note' }, note),
       el('div', { class: 'actions' }, camera, el('button', { type: 'button', onclick: () => file.click() }, icon('image'), 'Pick a picture'), file),
       video,
       el(
@@ -717,7 +724,7 @@ function largeType(text) {
 
 // ---------- Home: vaults, the list, an item ----------
 
-let shell, side, listBox, detail, search, banner
+let shell, side, listBox, detail, search, banner, vaultBar
 let syncTimer
 function home() {
   search = el('input', { type: 'search', placeholder: 'Search', 'aria-label': 'Search', autocomplete: 'off', spellcheck: 'false', oninput: () => ((ui.query = search.value), renderList()), onkeydown: listKeys })
@@ -726,6 +733,7 @@ function home() {
   listBox = el('div', { class: 'list', role: 'listbox', 'aria-label': 'Items', onkeydown: listKeys })
   detail = el('section', { class: 'detail', 'aria-label': 'Item' })
   banner = el('div', { class: 'banner', role: 'alert' })
+  vaultBar = el('div', { class: 'vault-bar', hidden: true })
   shell = el(
     'div',
     { class: 'shell' },
@@ -735,6 +743,7 @@ function home() {
       { class: 'pane' },
       el('header', { class: 'bar' }, iconButton('menu', 'Vaults', () => shell.classList.toggle('side-open'), 'icon-btn only-narrow'), el('div', { class: 'search' }, icon('search'), search), iconButton('plus', `New item (${MOD}N)`, () => newItem())),
       banner,
+      vaultBar,
       listBox,
     ),
     detail,
@@ -745,6 +754,7 @@ function home() {
   renderList()
   renderDetail()
   renderProblems()
+  loadInbox()
   clearInterval(syncTimer)
   syncTimer = setInterval(() => document.visibilityState === 'visible' && syncNow(), 5 * 60_000)
   if (matchMedia('(min-width: 760px)').matches) search.focus()
@@ -757,6 +767,7 @@ async function syncNow() {
   renderSide()
   renderList()
   renderProblems()
+  loadInbox()
   // An item a sync changed is drawn again, unless it's being edited.
   const s = ui.selected
   if (s && !ui.editing && !page()) ask('item', s).then((r) => ui.selected === s && !ui.editing && JSON.stringify(r.item) !== drawn && renderDetail(), () => renderDetail())
@@ -796,7 +807,7 @@ function renderSide() {
     if (!side) return
     ui.vaults = list
     const several = list.length > 1
-    const entry = (label, ico, sel, extra) => {
+    const entry = (label, ico, sel, extra, cls = 'count') => {
       const on = ui.which === sel.which && ui.key === (sel.key ?? null) && ui.vault === (sel.vault ?? null)
       return el(
         'button',
@@ -811,32 +822,37 @@ function renderSide() {
             renderSide()
             renderList()
             renderDetail()
+            if (sel.which === 'inbox') loadInbox()
           },
         },
         icon(ico),
         el('span', {}, label),
-        extra != null && el('span', { class: 'count' }, extra),
+        extra != null && el('span', { class: cls }, extra),
       )
     }
     side.replaceChildren(
       wordmark('side-mark'),
       entry('All items', 'layers', { which: 'all' }),
+      entry('Inbox', 'inbox', { which: 'inbox' }, badge() || null, 'count badge'),
       ...list.map((a) =>
         el(
           'div',
           { class: 'group' },
           several && el('p', { class: 'group-label' }, `${a.username} on ${hostOf(a.server)}`),
           a.vaults.map((v) => entry(v.name || 'Unnamed vault', 'folder', { which: 'all', key: a.key, vault: v.id }, v.items)),
+          el('button', { type: 'button', class: 'nav add', onclick: () => (shell.classList.remove('side-open'), newVault(a)) }, icon('folder-plus'), el('span', {}, several ? `New vault for ${a.username}` : 'New vault')),
         ),
       ),
       el('div', { class: 'group' }, entry('Watchtower', 'shield-check', { which: 'watchtower' }), entry('Archive', 'archive', { which: 'archive' }), entry('Recently Deleted', 'trash-2', { which: 'deleted' })),
       el('div', { class: 'side-foot' }, entry('Agents', 'bot', { which: 'agents' }), entry('Settings', 'settings', { which: 'settings' }), el('button', { type: 'button', class: 'nav', onclick: () => ask('lock') }, icon('lock'), el('span', {}, 'Lock'))),
     )
+    renderVaultBar()
   })
 }
 
 async function renderList() {
   if (!listBox) return
+  renderVaultBar()
   if (page()) {
     listBox.replaceChildren()
     shell.classList.add('wide-detail')
@@ -910,6 +926,7 @@ async function renderDetail() {
     detail.replaceChildren(ui.account ? accountPage(ui.account) : settingsPage())
     return renderPlans()
   }
+  if (ui.which === 'inbox') return detail.replaceChildren(inboxPage())
   if (ui.which === 'watchtower' && !ui.editing) return renderWatch()
   if (ui.editing) return detail.replaceChildren(editor(ui.editing))
   if (!ui.selected) return detail.replaceChildren(el('div', { class: 'empty' }, el('p', { class: 'muted' }, ui.rows?.length ? 'Pick an item to see it here.' : '')))
@@ -931,14 +948,16 @@ async function renderDetail() {
     ask('item', s)
       .then((r) => (r.item.trashed > 0 && r.item.archived ? say('This item was deleted on another device.') : ask('setFlags', { ...s, favorite: !!r.item.favorite, archived: !!r.item.archived, ...want })))
       .then(refresh, (e) => say(explain(e)))
+  const share = act('Share', 'share-2', () => shareItem(s, it))
   const actions = !writable
-    ? [el('p', { class: 'note' }, 'You can only view this vault.')]
+    ? [share, el('p', { class: 'note' }, 'You can only view this vault.')]
     : trashed
       ? [act('Restore', 'archive-restore', () => ask('setTrashed', { ...s, trashed: false }).then(refresh, (e) => say(explain(e)))), act('Delete for good', 'trash-2', () => purge(s, it), 'danger')]
       : [
           act('Edit', 'pen-line', () => editLatest(s)),
           act(it.favorite ? 'Unfavorite' : 'Favorite', 'star', () => flags({ favorite: !it.favorite })),
           act(it.archived ? 'Unarchive' : 'Archive', 'archive', () => flags({ archived: !it.archived })),
+          share,
           act('Move', 'folder-input', () => moveDialog(s, it)),
           act('Delete', 'trash-2', () => trash(s), 'danger'),
         ]
@@ -1348,6 +1367,677 @@ function sectionEditor(it, sec, si, redraw, dirty) {
   )
 }
 
+// ---------- Vaults and sharing (UI.md "Vaults and sharing") ----------
+
+const ROLES = { reader: 'Can view', writer: 'Can edit', owner: 'Can manage' }
+const day = (s) => new Date(s * 1000).toLocaleDateString(undefined, { dateStyle: 'medium' })
+const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1)
+const EXPIRY = [['', 'Never'], ['86400', 'In a day'], ['604800', 'In a week'], ['2592000', 'In 30 days']]
+const LINK_EXPIRY = [['3600', 'In an hour'], ['86400', 'In a day'], ['604800', 'In a week'], ['2592000', 'In 30 days']]
+/** A `<select>` of `[value, label]` options. */
+const choose = (opts, value, label) => el('select', { 'aria-label': label }, opts.map(([v, l]) => el('option', { value: v, selected: v === value }, l)))
+/** Seconds since 1970 an expiry choice ends at, or null for never. */
+const until = (sel) => (sel.value ? Math.floor(Date.now() / 1000) + +sel.value : null)
+const verifiedBadge = () => el('span', { class: 'verified' }, icon('shield-check'), 'Verified')
+/** A fingerprint in groups, large and monospace. */
+const fingerprint = (fp) => el('p', { class: 'fingerprint mono' }, fp)
+/** `replaceChildren`, leaving out false and null as `el` does (the DOM would write them out as text). */
+const fill = (node, ...kids) => node.replaceChildren(...kids.flat().filter((k) => k != null && k !== false))
+const vaultOf = (key, id) => ui.vaults?.find((a) => a.key === key)?.vaults.find((v) => v.id === id)
+const members = (n) => `${n} member${n === 1 ? '' : 's'}`
+
+/** What's above the list when one vault is picked: its name, your role and its people. */
+function renderVaultBar() {
+  if (!vaultBar) return
+  const v = ui.which === 'all' && ui.vault && vaultOf(ui.key, ui.vault)
+  vaultBar.hidden = !v
+  if (!v) return vaultBar.replaceChildren()
+  const shareable = v.role === 'owner' && !v.default
+  fill(
+    vaultBar,
+    el('span', { class: 'row-text' }, el('span', { class: 'title' }, v.name || 'Unnamed vault'), el('span', { class: 'sub' }, `${ROLES[v.role] ?? 'No access'} · ${members(v.members)}`)),
+    shareable && el('button', { type: 'button', onclick: () => shareSheet(ui.key, v.id) }, icon('user-plus'), 'Share'),
+    el('button', { type: 'button', onclick: () => vaultSheet(ui.key, v.id) }, icon('users'), 'Members'),
+  )
+}
+
+/** A name for a new vault or a vault's new name; `run(name)` saves it, and its error shows in the sheet. */
+function nameSheet(title, value, go, run) {
+  const name = input({ value, required: true, maxlength: 100 })
+  const err = el('p', { class: 'error', role: 'alert' })
+  const ok = el('button', { class: 'primary', type: 'submit' }, go)
+  const form = el(
+    'form',
+    {
+      onsubmit: async (e) => {
+        e.preventDefault()
+        if (!name.value.trim()) return (err.textContent = 'Give it a name.')
+        busy(ok, true)
+        d.hold(true)
+        err.textContent = ''
+        try {
+          await run(name.value.trim())
+          d.hold(false)
+          d.close()
+        } catch (x) {
+          err.textContent = explain(x)
+        } finally {
+          d.hold(false)
+          busy(ok, false)
+        }
+      },
+    },
+    field('Name', name),
+    err,
+    el('div', { class: 'actions' }, ok, el('button', { type: 'button', class: 'cancel', onclick: () => d.close() }, 'Cancel')),
+  )
+  const d = sheet(title, form)
+  name.select()
+}
+
+function newVault(a) {
+  nameSheet(`New vault${ui.vaults?.length > 1 ? ` for ${a.username}` : ''}`, '', 'Create', async (name) => {
+    const id = await ask('createVault', { key: a.key, name })
+    Object.assign(ui, { which: 'all', key: a.key, vault: id, selected: null, editing: null })
+    refresh()
+    say(`Made ${name}.`)
+  })
+}
+
+/** A vault's members, with Verify, Remove, Share, Rename and Leave. */
+function vaultSheet(key, id) {
+  const v = vaultOf(key, id)
+  if (!v) return
+  const owner = v.role === 'owner'
+  const list = el('ul', { class: 'people' })
+  const status = el('p', { class: 'note', role: 'status' })
+  const err = el('p', { class: 'error', role: 'alert' })
+  const title = el('span', {}, v.name || 'Unnamed vault')
+  const draw = async () => {
+    let ms
+    try {
+      ms = await ask('members', { key, vault: id })
+    } catch (x) {
+      return (err.textContent = explain(x))
+    }
+    if (d.isConnected) list.replaceChildren(...ms.map(row))
+  }
+  /** Nothing else in the sheet while a removal or leaving runs: one change to the vault at a time. */
+  const freeze = (on) => {
+    d.hold(on)
+    for (const b of d.querySelectorAll('button')) b.disabled = on
+  }
+  const row = (m) => {
+    const remove = owner && !m.me && el('button', { type: 'button', class: 'danger', 'aria-label': `Remove ${m.username}` }, 'Remove')
+    if (remove)
+      remove.onclick = async () => {
+        if (!confirm(`Remove ${m.username} from ${v.name}? The vault gets a new key, so they can’t open anything added from now on. Anything they already saw may still be on their devices.`)) return
+        freeze(true)
+        busy(remove, true)
+        err.textContent = ''
+        status.textContent = `Removing ${m.username} and replacing the vault key…`
+        try {
+          await ask('revoke', { key, vault: id, username: m.username })
+          await draw()
+          renderSide()
+          say(`Removed ${m.username}. The vault has a new key.`)
+        } catch (x) {
+          err.textContent = explain(x)
+        } finally {
+          busy(remove, false)
+          freeze(false)
+          status.textContent = ''
+        }
+      }
+    return el(
+      'li',
+      {},
+      el('span', { class: 'person' }, icon('user'), el('span', {}, el('strong', {}, m.username, m.me ? ' (you)' : ''), el('span', { class: 'note' }, [ROLES[m.role], m.expires && (m.expires > Date.now() / 1000 ? `until ${day(m.expires)}` : `expired ${day(m.expires)}`)].filter(Boolean).join(' · ')))),
+      m.me ? null : m.verified ? verifiedBadge() : el('button', { type: 'button', class: 'warn', 'aria-label': `Verify ${m.username}`, onclick: () => verifySheet(key, m.username, draw) }, 'Verify'),
+      remove,
+    )
+  }
+  const rename = () =>
+    nameSheet('Rename vault', v.name, 'Save', async (name) => {
+      await ask('renameVault', { key, vault: id, name })
+      title.textContent = v.name = name
+      renderSide()
+    })
+  const leave = async (b) => {
+    err.textContent = ''
+    busy(b, true)
+    let c
+    try {
+      c = await ask('leaveCheck', { key, vault: id })
+    } catch (x) {
+      return (err.textContent = explain(x))
+    } finally {
+      busy(b, false)
+    }
+    const warning = [
+      `Leave ${c.name || v.name || 'this vault'}?`,
+      'This takes you and your agents out of the vault. If nobody else uses it, it’s deleted with everything in it.',
+      c.only_owner && 'You’re its only owner: the others keep it, but nobody can add people to it or replace its key any more.',
+      c.may_delete && 'It counts against your storage: if none of the others has room for it, it’s deleted for everyone.',
+      c.unsent && 'Changes to it that haven’t reached the server yet are lost.',
+    ]
+    if (!confirm(warning.filter(Boolean).join(' '))) return
+    freeze(true)
+    busy(b, true)
+    try {
+      await ask('leaveVault', { key, vault: id })
+      freeze(false)
+      d.close()
+      if (ui.vault === id) Object.assign(ui, { key: null, vault: null, selected: null })
+      refresh()
+      say(`You left ${v.name || 'the vault'}.`)
+    } catch (x) {
+      err.textContent = explain(x)
+    } finally {
+      busy(b, false)
+      freeze(false)
+    }
+  }
+  const d = sheet(
+    title,
+    el('p', { class: 'note' }, `${ROLES[v.role] ?? 'No access'} · ${v.items} item${v.items === 1 ? '' : 's'}`),
+    v.default && el('p', { class: 'note' }, 'This vault can’t be shared: it was made when you signed up and holds the login for your Plaintext account.'),
+    el('h3', {}, 'Members'),
+    list,
+    status,
+    err,
+    el(
+      'div',
+      { class: 'actions' },
+      owner && !v.default && el('button', { type: 'button', class: 'primary', onclick: () => shareSheet(key, id, { done: draw }) }, icon('user-plus'), 'Share vault'),
+      owner && el('button', { type: 'button', onclick: rename }, icon('pen-line'), 'Rename'),
+      !v.default && el('button', { type: 'button', class: 'danger', onclick: (e) => leave(e.currentTarget) }, icon('log-out'), 'Leave vault'),
+      el('button', { type: 'button', class: 'cancel', onclick: () => d.close() }, 'Done'),
+    ),
+  )
+  draw()
+}
+
+/** Find someone by exact username, as Share vault and Send to a person do: shows who was found and
+ *  whether they're verified. `onFound(person or null)` runs whenever that changes. */
+function finder(key, onFound, value = '') {
+  const a = ui.accounts.find((x) => x.key === key)
+  const name = input({ autocapitalize: 'none', placeholder: 'Their username', value })
+  const who = el('div', { class: 'found', 'aria-live': 'polite' })
+  const go = el('button', { type: 'button' }, icon('search'), 'Find')
+  const set = (p) => ((box.found = p), onFound(p))
+  let asked = 0
+  const look = async () => {
+    const u = name.value.trim().toLowerCase()
+    if (!u) return
+    const n = ++asked
+    // Only the latest lookup counts, and only while the field still names who it asked about.
+    const stale = () => n !== asked || name.value.trim().toLowerCase() !== u
+    set(null)
+    busy(go, true)
+    who.replaceChildren()
+    try {
+      const p = await ask('findPerson', { key, username: u })
+      if (stale()) return
+      if (p.username === a?.username) return who.replaceChildren(el('p', { class: 'error' }, 'That’s you.'))
+      const draw = () =>
+        fill(
+          who,
+          el('p', { class: 'person' }, icon('user'), el('strong', {}, p.username), p.verified ? verifiedBadge() : el('span', { class: 'warn' }, 'Not verified')),
+          !p.verified &&
+            el(
+              'p',
+              { class: 'note' },
+              'Verify them first if you can, so your server can’t swap their key for its own. ',
+              el('button', { type: 'button', class: 'link', onclick: () => verifySheet(key, p.username, () => ((p.verified = true), draw())) }, `Verify ${p.username}`),
+            ),
+        )
+      draw()
+      set(p)
+    } catch (x) {
+      if (stale()) return
+      fill(
+        who,
+        el('p', { class: 'error' }, x.name === 'not_found' ? `Nobody on ${hostOf(a?.server ?? '')} is called “${u}”. It has to be their exact username.` : cap(explain(x))),
+        x.name === 'key_changed' && el('button', { type: 'button', class: 'link', onclick: () => verifySheet(key, u, () => look()) }, `Verify ${u} again`),
+      )
+    } finally {
+      if (n === asked) busy(go, false)
+    }
+  }
+  go.onclick = look
+  name.oninput = () => (asked++, busy(go, false), box.found && set(null), who.replaceChildren())
+  name.onkeydown = (e) => e.key === 'Enter' && (e.preventDefault(), look())
+  const box = el('div', {}, field('Username', el('div', { class: 'inline' }, name, go), `People are found by their exact username on ${hostOf(a?.server ?? '')}.`), who)
+  box.look = look
+  box.input = name
+  box.found = null
+  return box
+}
+
+/** Share a vault (UI.md "Share vault"): find someone, or pick them from the people this account may
+ *  browse, then a role and an optional expiry. `username`/`role`: what's filled in (an agent's request). */
+function shareSheet(key, vault, { username = '', role = 'writer', done } = {}) {
+  const v = vaultOf(key, vault)
+  const me = ui.accounts.find((x) => x.key === key)?.username
+  const share = el('button', { class: 'primary', type: 'submit', disabled: true }, 'Share')
+  const f = finder(key, (p) => (share.disabled = !p), username)
+  const roleSel = choose(Object.entries(ROLES), role, 'Access')
+  const exp = choose(EXPIRY, '', 'Access ends')
+  // An owner's access never ends (the roster refuses an expiring one).
+  roleSel.onchange = () => (exp.disabled = roleSel.value === 'owner') && (exp.value = '')
+  roleSel.onchange()
+  const browse = el('div')
+  const err = el('p', { class: 'error', role: 'alert' })
+  ask('people', { key }).then(
+    (ps) => {
+      const pick = ps.filter((p) => p.username !== me && !p.disabled)
+      if (!pick.length || !d.isConnected) return
+      browse.replaceChildren(
+        el(
+          'details',
+          { class: 'history' },
+          el('summary', {}, 'People on this server'),
+          el('div', { class: 'stack targets' }, pick.map((p) => el('button', { type: 'button', class: 'target', onclick: () => ((f.input.value = p.username), f.look()) }, icon(p.agent ? 'key-round' : 'user'), el('span', {}, p.username, p.agent && el('span', { class: 'note' }, `agent of ${p.owner}`))))),
+        ),
+      )
+    },
+    () => {},
+  )
+  const form = el(
+    'form',
+    {
+      onsubmit: async (e) => {
+        e.preventDefault()
+        const p = f.found
+        if (!p) return
+        busy(share, true)
+        d.hold(true)
+        err.textContent = ''
+        try {
+          await ask('shareVault', { key, vault, username: p.username, role: roleSel.value, expires: until(exp) })
+          d.hold(false)
+          d.close()
+          say(`${p.username} can ${{ reader: 'view', writer: 'edit', owner: 'manage' }[roleSel.value]} ${v?.name ?? 'the vault'} now.`)
+          renderSide()
+          done?.()
+        } catch (x) {
+          err.textContent = explain(x)
+        } finally {
+          d.hold(false)
+          busy(share, false)
+          share.disabled = !f.found
+        }
+      },
+    },
+    f,
+    browse,
+    el('div', { class: 'two' }, field('Access', roleSel), field('Access ends', exp)),
+    el('p', { class: 'note' }, 'Lowering someone’s access replaces the vault key, as removing them does.'),
+    err,
+    el('div', { class: 'actions' }, share, el('button', { type: 'button', class: 'cancel', onclick: () => d.close() }, 'Cancel')),
+  )
+  const d = sheet(`Share ${v?.name || 'vault'}`, form)
+  f.input.focus()
+  if (username) f.look()
+}
+
+/** Verify someone (UI.md "Verify"): both fingerprints and your code; scanning theirs, or saying the numbers
+ *  match, marks them verified. `done` runs once they are. */
+async function verifySheet(key, username, done) {
+  const box = el('div', {}, el('p', { class: 'note' }, 'Looking them up…'))
+  const err = el('p', { class: 'error', role: 'alert' })
+  const cancel = el('button', { type: 'button', class: 'cancel', onclick: () => d.close() }, 'Cancel')
+  const actions = el('div', { class: 'actions' }, cancel)
+  const d = sheet(`Verify ${username}`, el('p', { class: 'note' }, 'This makes sure your server can’t swap their key for its own. Compare the numbers in person or on a call, or scan each other’s code.'), box, err, actions)
+  const verified = () => {
+    const ok = el('button', { type: 'button', class: 'primary', onclick: () => d.close() }, 'Done')
+    actions.replaceChildren(el('p', { class: 'verified big' }, icon('shield-check'), `${username} is verified`), ok)
+    ok.focus()
+    renderSide()
+    done?.()
+  }
+  let them = null, me
+  try {
+    me = await ask('me', { key })
+    them = await ask('findPerson', { key, username })
+  } catch (x) {
+    if (!me) return (box.replaceChildren(), (err.textContent = explain(x)))
+    // Their keys changed: only their own code can show the new ones are theirs.
+    err.textContent = cap(explain(x))
+  }
+  if (!d.isConnected) return
+  fill(
+    box,
+    them && el('h3', {}, `${username}’s fingerprint`),
+    them && fingerprint(them.fingerprint),
+    el('h3', {}, 'Your fingerprint'),
+    fingerprint(me.fingerprint),
+    el('div', { class: 'verify-code' }, qr(me.code, 'Your verification code'), el('p', { class: 'note' }, `Let ${username} scan this.`)),
+  )
+  if (them?.verified) return verified()
+  const scan = el('button', { type: 'button', class: 'primary' }, icon('scan-line'), 'Scan their code')
+  scan.onclick = async () => {
+    const code = await scanCode({ title: `Scan ${username}’s code`, note: `It’s on their Verify screen for you, next to their fingerprint.`, placeholder: 'plaintext:verify:…', ok: isVerifyCode, none: 'There’s no verification code in that picture. Try a sharper one, or paste the code.' })
+    if (code == null) return
+    busy(scan, true)
+    err.textContent = ''
+    try {
+      const who = await ask('verifyScanned', { key, code })
+      if (who !== username) return (err.textContent = `That code is ${who}’s, not ${username}’s. ${who} is verified now; scan ${username}’s code for them.`)
+      verified()
+    } catch (x) {
+      err.textContent = cap(explain(x))
+    } finally {
+      busy(scan, false)
+    }
+  }
+  const match = them && el('button', { type: 'button' }, 'The numbers match')
+  if (match)
+    match.onclick = async () => {
+      busy(match, true)
+      try {
+        await ask('markVerified', { key, username })
+        verified()
+      } catch (x) {
+        err.textContent = explain(x)
+        busy(match, false)
+      }
+    }
+  fill(actions, scan, match, cancel)
+}
+
+/** Share one item (UI.md "Share item"): send it to a person's Inbox, or make a link. */
+function shareItem(s, it) {
+  const err = el('p', { class: 'error', role: 'alert' })
+  // Send to a person.
+  const send = el('button', { class: 'primary', type: 'submit', disabled: true }, icon('send'), 'Send')
+  const f = finder(s.key, (p) => (send.disabled = !p))
+  const sendExp = choose(EXPIRY, '', 'It expires')
+  const person = el(
+    'form',
+    {
+      onsubmit: async (e) => {
+        e.preventDefault()
+        const p = f.found
+        if (!p) return
+        busy(send, true)
+        d.hold(true)
+        err.textContent = ''
+        try {
+          await ask('sendItem', { ...s, to: p.username, expires: until(sendExp) })
+          d.hold(false)
+          d.close()
+          say(`Sent to ${p.username}. It’s in their Inbox now.`)
+        } catch (x) {
+          err.textContent = explain(x)
+        } finally {
+          d.hold(false)
+          busy(send, false)
+          send.disabled = !f.found
+        }
+      },
+    },
+    f,
+    field('It expires', sendExp),
+    el('p', { class: 'note' }, 'It lands in their Inbox, encrypted to their key. Attachments stay in your vault.'),
+    el('div', { class: 'actions' }, send, el('button', { type: 'button', class: 'cancel', onclick: () => d.close() }, 'Cancel')),
+  )
+  // Create a link.
+  const linkExp = choose(LINK_EXPIRY, '86400', 'The link expires')
+  const once = el('input', { type: 'checkbox' })
+  const out = el('div', { class: 'stack' })
+  const create = el('button', { class: 'primary', type: 'submit' }, icon('link'), 'Create link')
+  const link = el(
+    'form',
+    {
+      onsubmit: async (e) => {
+        e.preventDefault()
+        busy(create, true)
+        d.hold(true)
+        err.textContent = ''
+        try {
+          const url = await ask('linkItem', { ...s, expiresIn: +linkExp.value, oneView: once.checked })
+          if (!d.isConnected) return
+          const shown = input({ class: 'mono', value: url, readonly: true, 'aria-label': 'Link' })
+          out.replaceChildren(
+            shown,
+            el(
+              'div',
+              { class: 'actions' },
+              el('button', { type: 'button', class: 'primary', onclick: () => copy(url) }, icon('copy'), 'Copy link'),
+              navigator.share && el('button', { type: 'button', onclick: () => navigator.share({ url }).catch(() => {}) }, icon('share-2'), 'Share link'),
+            ),
+          )
+          create.hidden = true
+        } catch (x) {
+          err.textContent = explain(x)
+        } finally {
+          d.hold(false)
+          busy(create, false)
+        }
+      },
+    },
+    field('The link expires', linkExp),
+    el('label', { class: 'check' }, once, 'Only one view'),
+    el('p', { class: 'note' }, 'Anyone with this link can see this item until it expires. The key is in the link itself, so the server can’t read it. Attachments and old passwords stay out of it.'),
+    out,
+    el('div', { class: 'actions' }, create, el('button', { type: 'button', class: 'cancel', onclick: () => d.close() }, 'Done')),
+  )
+  link.hidden = true
+  const tab = (v, label, checked) => el('label', {}, el('input', { type: 'radio', name: 'share-how', value: v, checked, onchange: () => ((person.hidden = v !== 'person'), (link.hidden = v !== 'link'), err.replaceChildren()) }), label)
+  const d = sheet(`Share “${it.title || 'Untitled'}”`, el('div', { class: 'segmented', role: 'radiogroup', 'aria-label': 'How to share' }, tab('person', 'Send to a person', true), tab('link', 'Create a link', false)), person, link, err)
+  f.input.focus()
+}
+
+// ---------- Inbox (UI.md "Inbox") ----------
+
+const TITLE = document.title
+/** Messages saved or dismissed here: a fetch that started before that doesn't bring them back. */
+const gone = new Set()
+let inboxRun = 0
+/** Fetch every unlocked account's Inbox, and show its count on the Inbox entry and the tab. */
+async function loadInbox() {
+  const run = ++inboxRun
+  let list = await ask('inbox').catch(() => null)
+  // Only the latest fetch counts: an older one may predate a save or dismiss.
+  if (run !== inboxRun || !list || !shell?.isConnected) return
+  // An account whose Inbox couldn't be fetched (offline) keeps what it showed, if anything.
+  list = list.flatMap((m) => (m.error && m.name !== 'signed_out' && ui.inbox.some((x) => x.key === m.key && x.id) ? ui.inbox.filter((x) => x.key === m.key) : [m]))
+  // Nothing from an account whose session ended while this fetch ran.
+  const open = new Set(ui.accounts.filter((a) => a.unlocked).map((a) => a.key))
+  list = list.filter((m) => open.has(m.key) && !gone.has(`${m.key} ${m.id}`))
+  const sig = (l) => l.map((m) => `${m.key} ${m.id} ${m.verified} ${m.error ?? ''}`).join()
+  const changed = sig(list) !== sig(ui.inbox)
+  ui.inbox = list
+  badge()
+  if (!changed) return
+  renderSide()
+  if (ui.which === 'inbox') renderDetail()
+}
+
+function badge() {
+  const n = ui.inbox.filter((m) => m.id).length
+  document.title = n ? `(${n}) ${TITLE}` : TITLE
+  // Only an installed app has an icon to badge.
+  ;(n ? navigator.setAppBadge?.(n) : navigator.clearAppBadge?.())?.catch(() => {})
+  return n
+}
+
+function inboxPage() {
+  const several = ui.accounts.filter((a) => a.unlocked).length > 1
+  return el(
+    'article',
+    { class: 'item settings inbox' },
+    el('header', { class: 'item-head' }, iconButton('arrow-left', 'Back', () => ((ui.which = 'all'), refresh()), 'icon-btn only-narrow'), el('h2', {}, 'Inbox')),
+    ui.inbox.length ? el('ul', { class: 'messages' }, ui.inbox.map((m) => message(m, several))) : el('p', { class: 'note' }, 'Items people send you and your agents’ requests show up here.'),
+  )
+}
+
+/** One message: who sent it (verified or not, your agent or not) and what you can do with it. */
+function message(m, several) {
+  const a = ui.accounts.find((x) => x.key === m.key)
+  if (m.error) return el('li', {}, el('p', { class: 'note' }, `Couldn’t load the Inbox${several && a ? ` of ${a.username}` : ''}: ${m.error}`))
+  const err = el('p', { class: 'error', role: 'alert' })
+  const li = el('li', { 'aria-label': `From ${m.from}` })
+  const run = async (b, f) => {
+    const all = [...li.querySelectorAll('button, select')]
+    for (const x of all) x.disabled = true
+    busy(b, true)
+    err.textContent = ''
+    try {
+      await f()
+    } catch (x) {
+      err.textContent = explain(x)
+      for (const x of all) x.disabled = false
+    } finally {
+      busy(b, false)
+    }
+  }
+  /** Gone from the server: off the list now, not after the next fetch. */
+  const drop = () => {
+    const at = ui.inbox.findIndex((x) => x.key === m.key && x.id === m.id)
+    gone.add(`${m.key} ${m.id}`)
+    ui.inbox = ui.inbox.filter((x) => !(x.key === m.key && x.id === m.id))
+    badge()
+    renderSide()
+    renderDetail()
+    // The focus goes to the next message (or the heading), not lost with this one.
+    const next = document.querySelectorAll('.inbox .messages > li')[Math.min(at, ui.inbox.length - 1)]
+    const h = document.querySelector('.inbox h2')
+    h?.setAttribute('tabindex', '-1')
+    ;(next?.querySelector('button, select') ?? h)?.focus()
+  }
+  const dismiss = m.id && el('button', { type: 'button', class: 'danger' }, 'Dismiss')
+  if (dismiss) dismiss.onclick = () => run(dismiss, async () => (await ask('dismissMessage', { key: m.key, id: m.id }), drop()))
+  const head = el(
+    'p',
+    { class: 'msg-head' },
+    icon(m.agent ? 'key-round' : 'user'),
+    el('strong', {}, m.from),
+    m.verified && verifiedBadge(),
+    m.agent && el('span', { class: 'note' }, 'your agent'),
+    several && a && el('span', { class: 'note' }, `to ${a.username} on ${hostOf(a.server)}`),
+    m.expires && el('span', { class: 'note' }, `until ${day(m.expires)}`),
+  )
+  let body
+  if (m.unreadable != null) body = [el('p', { class: 'warn' }, cap(m.unreadable))]
+  else if (m.item) {
+    const vs = writableVaults().filter((v) => v.key === m.key)
+    const to = choose(vs.map((v) => [v.id, v.name || 'Unnamed vault']), vs.find((v) => v.default)?.id, 'Vault to save it in')
+    const save = el('button', { type: 'button', class: 'primary' }, 'Save to vault')
+    save.onclick = () =>
+      run(save, async () => {
+        const name = vs.find((v) => v.id === to.value)?.name
+        await ask('saveMessage', { key: m.key, id: m.id, vault: to.value })
+        drop()
+        renderList()
+        say(`Saved to ${name || 'your vault'}.`)
+      })
+    body = [
+      el('div', { class: 'msg-item' }, monogram(m.item.title), el('span', { class: 'row-text' }, el('span', { class: 'title' }, m.item.title || 'Untitled'), el('span', { class: 'sub' }, KINDS.get(m.item.kind) ?? m.item.kind ?? ''))),
+      el('div', { class: 'actions' }, vs.length ? [to, save] : el('p', { class: 'note' }, 'None of this account’s vaults can take new items.'), dismiss),
+    ]
+  } else {
+    const give = el('button', { type: 'button' }, icon('users'), 'Give access to a vault…')
+    give.onclick = () => grantDialog(m, drop)
+    const sendOne = el('button', { type: 'button' }, icon('send'), 'Send an item…')
+    sendOne.onclick = () => pickItem(m)
+    body = [
+      el('p', { class: 'request' }, m.text),
+      // Only your own agents ask for access; from anyone else it's a lure.
+      m.agent ? el('div', { class: 'actions' }, give, sendOne, dismiss) : [el('p', { class: 'note' }, 'Only your own agents ask for access here, and this isn’t one of them. If you know them, answer outside Plaintext.'), el('div', { class: 'actions' }, dismiss)],
+    ]
+  }
+  li.append(head, ...body.flat(), err)
+  return li
+}
+
+/** Give the agent that asked access to one of your vaults (never Personal: it holds your account's own login). */
+function grantDialog(m, drop) {
+  const vs = (ui.vaults?.find((a) => a.key === m.key)?.vaults ?? []).filter((v) => v.role === 'owner' && !v.default)
+  const err = el('p', { class: 'error', role: 'alert' })
+  const go = async (v, b) => {
+    for (const x of d.querySelectorAll('.target')) x.disabled = true
+    busy(b, true)
+    d.hold(true)
+    err.textContent = ''
+    try {
+      await ask('shareVault', { key: m.key, vault: v.id, username: m.from, role: 'reader' })
+      // Access is given either way; a request that couldn't be dismissed stays to dismiss by hand.
+      const dismissed = await ask('dismissMessage', { key: m.key, id: m.id }).then(() => true, () => false)
+      d.hold(false)
+      d.close()
+      if (dismissed) drop()
+      say(`${m.from} can view ${v.name} now.`)
+    } catch (x) {
+      err.textContent = explain(x)
+      for (const x of d.querySelectorAll('.target')) x.disabled = !!x.dataset.has
+    } finally {
+      d.hold(false)
+      busy(b, false)
+    }
+  }
+  const targets = vs.map((v) => {
+    // Off until its members say the agent isn't one: giving it view access then would lower a writer and replace the vault key.
+    const b = el('button', { type: 'button', class: 'target', disabled: true, 'data-has': '1', onclick: () => go(v, b) }, icon('folder'), el('span', {}, v.name || 'Unnamed vault'))
+    ask('members', { key: m.key, vault: v.id })
+      .then((ms) => {
+        if (ms.some((x) => x.username === m.from && !(x.expires && x.expires <= Date.now() / 1000))) return b.append(el('span', { class: 'note' }, 'already has access'))
+        delete b.dataset.has
+        b.disabled = !!d.busy // a grant running for another vault turns it back on when it fails
+      })
+      .catch((x) => (err.textContent = explain(x)))
+    return b
+  })
+  const d = sheet(
+    `Give ${m.from} access to`,
+    vs.length ? el('p', { class: 'note' }, 'It can view the vault you pick. Change that, or take it back, from the vault’s Members.') : el('p', { class: 'note' }, 'You don’t manage a vault you can share. Make a new vault first: your Personal vault holds your account’s own login, so it can’t be shared.'),
+    el('div', { class: 'stack targets' }, targets),
+    err,
+    el('div', { class: 'actions' }, el('button', { type: 'button', class: 'cancel', onclick: () => d.close() }, 'Cancel')),
+  )
+}
+
+/** Send the agent that asked one of this account's items. */
+function pickItem(m) {
+  const q = el('input', { type: 'search', placeholder: 'Search', 'aria-label': 'Search', autocomplete: 'off', spellcheck: 'false' })
+  const list = el('div', { class: 'stack targets' })
+  const err = el('p', { class: 'error', role: 'alert' })
+  const draw = async () => {
+    const rows = await ask('items', { query: q.value, which: 'all', key: m.key })
+    if (!d.isConnected) return
+    list.replaceChildren(
+      ...rows.slice(0, 50).map((r) => {
+        const b = el('button', { type: 'button', class: 'target' }, monogram(r.title), el('span', {}, r.title || 'Untitled', el('span', { class: 'note' }, r.subtitle || KINDS.get(r.kind) || '')))
+        b.onclick = async () => {
+          for (const x of list.querySelectorAll('button')) x.disabled = true
+          busy(b, true)
+          d.hold(true)
+          err.textContent = ''
+          try {
+            await ask('sendItem', { key: m.key, vault: r.vault, id: r.id, to: m.from })
+            d.hold(false)
+            d.close()
+            say(`Sent ${r.title || 'it'} to ${m.from}.`)
+          } catch (x) {
+            err.textContent = explain(x)
+            for (const x of list.querySelectorAll('button')) x.disabled = false
+          } finally {
+            d.hold(false)
+            busy(b, false)
+          }
+        }
+        return b
+      }),
+    )
+  }
+  q.oninput = draw
+  const d = sheet(`Send to ${m.from}`, el('p', { class: 'note' }, 'It lands in its Inbox, encrypted to its key. Attachments stay in your vault.'), q, list, err, el('div', { class: 'actions' }, el('button', { type: 'button', class: 'cancel', onclick: () => d.close() }, 'Cancel')))
+  q.focus()
+  draw()
+}
+
 // ---------- Watchtower (UI.md "Watchtower") ----------
 
 let drawnWatch // the findings Watchtower shows, as JSON, so a sync redraws it only when they changed
@@ -1629,6 +2319,8 @@ function accountPage(key) {
     }
     const devices = el('div', { class: 'devices' })
     drawSessions(devices, a)
+    const mine = el('div', {}, el('p', { class: 'note' }, 'Looking it up…'))
+    const people = el('div', { class: 'people-box' })
     parts.push(
       el('h3', {}, 'Add a device'),
       el('p', { class: 'note' }, 'On the new device, choose Sign in, then Scan a sign-in code. This code holds your Secret Key, so only show it to your own devices.'),
@@ -1647,7 +2339,11 @@ function accountPage(key) {
       ),
       el('h3', {}, 'Devices'),
       devices,
+      el('h3', {}, 'Your fingerprint'),
+      mine,
+      people,
     )
+    drawPeople(mine, people, a)
   }
   return el(
     'article',
@@ -1728,6 +2424,78 @@ function kitDialog(r) {
       el('button', { class: 'primary', type: 'button', onclick: () => d.close() }, 'Done'),
     ),
   )
+}
+
+/** Your fingerprint, and People (UI.md "Settings"): admins see everyone, with Disable, and invite; on open
+ *  servers everyone can invite. */
+async function drawPeople(mine, box, a) {
+  let me, info
+  try {
+    ;[me, info] = await Promise.all([ask('me', { key: a.key }), ask('info', { server: a.server }).catch(() => ({}))])
+  } catch (x) {
+    return mine.isConnected && mine.replaceChildren(el('p', { class: 'note' }, explain(x)))
+  }
+  if (!mine.isConnected) return
+  mine.replaceChildren(
+    fingerprint(me.fingerprint),
+    el('div', { class: 'verify-code' }, qr(me.code, 'Your verification code')),
+    el('p', { class: 'note' }, 'People who verify you compare this with what their Plaintext shows for you, or scan this code from their Verify screen.'),
+  )
+  if (!me.admin && !info.open) return
+  const inviteBtn = el('button', { type: 'button' }, icon('user-plus'), 'Invite someone')
+  const shown = el('div', { class: 'device-code' })
+  inviteBtn.onclick = async () => {
+    busy(inviteBtn, true)
+    try {
+      const link = await ask('invite', { key: a.key })
+      if (!shown.isConnected) return
+      fill(
+        shown,
+        qr(link, 'Invite code'),
+        el('code', { class: 'invite mono' }, link),
+        el('div', { class: 'actions' }, el('button', { type: 'button', class: 'primary', onclick: () => copy(link) }, icon('copy'), 'Copy invite'), navigator.share && el('button', { type: 'button', onclick: () => navigator.share({ text: link }).catch(() => {}) }, icon('share-2'), 'Share invite')),
+      )
+    } catch (x) {
+      say(explain(x))
+    } finally {
+      busy(inviteBtn, false)
+    }
+  }
+  const list = el('ul', { class: 'accounts' })
+  fill(box, el('h3', {}, 'People'), inviteBtn, shown, el('p', { class: 'note' }, 'An invite works once. It carries your fingerprint, so the person you invite and you are verified to each other.'), me.admin && list)
+  if (!me.admin) return
+  const draw = async () => {
+    let ps
+    try {
+      ps = await ask('people', { key: a.key })
+    } catch (x) {
+      return list.replaceChildren(el('li', {}, el('p', { class: 'note' }, explain(x))))
+    }
+    if (!list.isConnected) return
+    list.replaceChildren(
+      ...ps
+        .filter((p) => p.username !== me.username)
+        .map((p) => {
+          const off = !p.disabled && el('button', { type: 'button', class: 'danger', 'aria-label': `Disable ${p.username}` }, 'Disable')
+          if (off)
+            off.onclick = async () => {
+              if (!confirm(`Disable ${p.username}? They can’t sign in or sync any more, on any device. Plaintext can’t undo this.`)) return
+              busy(off, true)
+              try {
+                await ask('disableUser', { key: a.key, username: p.username })
+                say(`Disabled ${p.username}.`)
+                draw()
+              } catch (x) {
+                say(explain(x))
+                busy(off, false)
+              }
+            }
+          const about = [p.agent && `agent of ${p.owner}`, p.admin && 'admin', p.disabled && 'disabled'].filter(Boolean).join(' · ')
+          return el('li', {}, el('span', { class: 'person' }, icon(p.agent ? 'key-round' : 'user'), el('span', {}, el('strong', {}, p.username), about && el('span', { class: 'note' }, cap(about)))), p.verified && verifiedBadge(), off)
+        }),
+    )
+  }
+  draw()
 }
 
 /** This account's devices, each but this browser with Sign out. */
@@ -1897,8 +2665,9 @@ function planLines(p) {
 
 // ---------- Agents and the audit log (UI.md "Agents") ----------
 
-const ROLES = { reader: 'can view', writer: 'can edit', owner: 'owner' }
-const NO_SHAREABLE = 'Make another vault to share first, in Plaintext on another device: the one made when you signed up can’t be shared, since it holds the login for your Plaintext account.'
+/** A role mid-sentence ("Backups: can edit"). */
+const ACCESS = { reader: 'can view', writer: 'can edit', owner: 'owner' }
+const NO_SHAREABLE = 'Make another vault to share first, with New vault in the sidebar: the one made when you signed up can’t be shared, since it holds the login for your Plaintext account.'
 
 /** Every unlocked account's agents, with their access, last activity and an off switch; New agent; and a vault's activity. */
 function agentsPage() {
@@ -1972,7 +2741,7 @@ async function drawAgents(box, a) {
       }
     }
     const now = Date.now() / 1000
-    const access = ag.access.map((x) => el('span', { class: 'note' }, `${x.vault_name || 'Unnamed vault'}: ${ROLES[x.role] ?? x.role}${x.expires == null ? '' : x.expires > now ? `, until ${day(x.expires)}` : `, expired ${day(x.expires)}`}`))
+    const access = ag.access.map((x) => el('span', { class: 'note' }, `${x.vault_name || 'Unnamed vault'}: ${ACCESS[x.role] ?? x.role}${x.expires == null ? '' : x.expires > now ? `, until ${day(x.expires)}` : `, expired ${day(x.expires)}`}`))
     return el(
       'li',
       { 'data-name': ag.name, tabindex: '-1' },
@@ -2286,7 +3055,7 @@ addEventListener('keydown', (e) => {
       return ui.selected ? renderDetail() : back()
     }
     if (shell.classList.contains('side-open')) return shell.classList.remove('side-open')
-    // Esc leaves Settings (and Watchtower and Agents) too, as its keyboard list says.
+    // Esc leaves Settings, Watchtower, Agents and the Inbox too, as its keyboard list says.
     if (page()) {
       ui.which = 'all'
       refresh()

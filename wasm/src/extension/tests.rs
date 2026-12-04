@@ -656,6 +656,131 @@ fn the_plan_and_where_to_pay() {
     assert_eq!((plan(&bob)["name"].as_str(), plan(&bob)["checkout"].as_str()), (Some("trial"), None));
 }
 
+/// Sharing, people and the Inbox as the web app does them (UI.md "Vaults and sharing", "Inbox"):
+/// an invite that verifies both sides, a shared vault and its members, verifying by a scanned
+/// code, removing someone with a new key, an item sent to a person, a link, and an agent's request.
+#[test]
+fn the_web_app_shares_and_reads_its_inbox() {
+    use plaintext_client::plaintext_core::crypto::{AgentKey, derive_agent};
+    let url = server();
+    let t = || Later(Http::new(&url));
+    let a = run(signup(t, "alice", "alice pw", None, "Web")).unwrap();
+    let mut alice = a.session.unwrap();
+    assert_eq!(me(&alice)["admin"], true);
+
+    // An invite carries the server and verifies both sides.
+    let link = run(invite(&mut alice, &format!("{url}/"))).unwrap();
+    let (server, inv) = plaintext_client::parse_invite_link(&link).unwrap();
+    assert_eq!(server.as_deref(), Some(url.as_str()));
+    let b = run(signup(t, "bob", "bob pw", Some(&inv), "Web")).unwrap();
+    assert!(b.warning.is_none(), "{:?}", b.warning);
+    let mut bob = b.session.unwrap();
+    assert_eq!(me(&bob)["admin"], false);
+    run(sync(&mut alice)).unwrap();
+    let ppl = run(people(&alice)).unwrap();
+    assert_eq!(ppl.as_array().unwrap().iter().map(|p| (p["username"].as_str().unwrap(), p["verified"].as_bool().unwrap())).collect::<Vec<_>>(), [("alice", false), ("bob", true)]);
+
+    // A vault of its own, renamed, shared: members list you first, then the others.
+    let fam = run(create_vault(&mut alice, " Family ")).unwrap();
+    assert!(run(create_vault(&mut alice, "  ")).is_err());
+    run(rename_vault(&mut alice, &fam, "Home")).unwrap();
+    let personal = vaults(&alice).iter().find(|v| v["default"] == true).unwrap()["id"].as_str().unwrap().to_string();
+    assert!(matches!(run(share_vault(&mut alice, &personal, "bob", "reader", None)), Err(Error::Refused(_))));
+    assert!(matches!(run(share_vault(&mut alice, &fam, "bob", "boss", None)), Err(Error::Refused(_))));
+    run(share_vault(&mut alice, &fam, " Bob ", "writer", Some(now() + 86400))).unwrap();
+    let ms = members(&alice, &fam).unwrap();
+    let ms = ms.as_array().unwrap();
+    assert_eq!((ms[0]["username"].as_str(), ms[0]["me"].as_bool(), ms[0]["role"].as_str()), (Some("alice"), Some(true), Some("owner")));
+    assert_eq!((ms[1]["username"].as_str(), ms[1]["role"].as_str(), ms[1]["verified"].as_bool()), (Some("bob"), Some("writer"), Some(true)));
+    assert!(ms[1]["expires"].as_u64().unwrap() > now() && !ms[1]["fingerprint"].as_str().unwrap().is_empty());
+    let v = vaults(&alice).into_iter().find(|v| v["id"] == fam.as_str()).unwrap();
+    assert_eq!((v["name"].as_str(), v["members"].as_u64()), (Some("Home"), Some(2)));
+    run(sync(&mut bob)).unwrap();
+    assert!(vaults(&bob).iter().any(|v| v["id"] == fam.as_str() && v["role"] == "writer"));
+
+    // Carol, found before alice's devices verified her invite: unverified until her scanned code matches.
+    let c = run(signup(t, "carol", "carol pw", Some(&plaintext_client::parse_invite_link(&run(invite(&mut alice, &url)).unwrap()).unwrap().1), "Web")).unwrap();
+    let carol = c.session.unwrap();
+    let found = run(find_person(&mut alice, " Carol ")).unwrap();
+    assert_eq!((found["username"].as_str(), found["verified"].as_bool()), (Some("carol"), Some(false)));
+    assert_eq!(found["fingerprint"], me(&carol)["fingerprint"]);
+    assert!(matches!(run(find_person(&mut alice, "nobody")), Err(Error::NotFound(_))));
+    let wrong = plaintext_client::verify_code("carol", "0000");
+    assert_eq!(code(&run(alice.verify_scanned_async(&wrong)).unwrap_err()), "key_changed");
+    assert!(run(alice.verify_scanned_async("not a code")).is_err());
+    assert_eq!(run(alice.verify_scanned_async(me(&carol)["code"].as_str().unwrap())).unwrap(), "carol");
+    assert_eq!(run(find_person(&mut alice, "carol")).unwrap()["verified"], true);
+
+    // Removing bob replaces the key: his next sync doesn't list the vault.
+    run(revoke(&mut alice, &fam, "bob")).unwrap();
+    assert_eq!(members(&alice, &fam).unwrap().as_array().unwrap().len(), 1);
+    run(sync(&mut bob)).unwrap();
+    assert!(!vaults(&bob).iter().any(|v| v["id"] == fam.as_str()));
+
+    // An item sent to bob: without its attachments or earlier versions, saved to his vault, then gone from the inbox.
+    let id = run(put_item(&mut alice, &fam, None, true, r#"{"kind":"login","title":"Wifi","password":"hunter2hunter2"}"#)).unwrap();
+    let mut it: Item = serde_json::from_value(item(&alice, &fam, &id).unwrap()).unwrap();
+    it.files.push(run(alice.upload_file_async(&fam.parse().unwrap(), "a.txt", b"x")).unwrap());
+    it.password = "hunter3hunter3".into();
+    run(put_item(&mut alice, &fam, Some(&id), false, &serde_json::to_string(&it).unwrap())).unwrap();
+    run(send_item(&mut alice, &fam, &id, " BOB ", Some(now() + 3600))).unwrap();
+    run(send_item(&mut alice, &fam, &id, "bob", None)).unwrap();
+    assert!(matches!(run(send_item(&mut alice, &fam, &id, "nobody", None)), Err(Error::NotFound(_))));
+    let inbox_ = run(inbox(&mut bob)).unwrap();
+    let list = inbox_.as_array().unwrap();
+    assert_eq!(list.len(), 2);
+    let got = &list[0];
+    assert_eq!((got["from"].as_str(), got["verified"].as_bool(), got["agent"].as_bool(), got["item"]["password"].as_str()), (Some("alice"), Some(true), Some(false), Some("hunter3hunter3")));
+    assert!(got["item"]["files"].as_array().is_none_or(Vec::is_empty) && got["item"]["history"].as_array().is_none_or(Vec::is_empty));
+    assert!(got["expires"].is_null() && list[1]["expires"].as_u64().unwrap() > now(), "newest first");
+    let saved = run(save_message(&mut bob, got["id"].as_str().unwrap(), None)).unwrap();
+    let bp = vaults(&bob).iter().find(|v| v["default"] == true).unwrap()["id"].as_str().unwrap().to_string();
+    assert_eq!(serde_json::from_value::<Item>(item(&bob, &bp, &saved).unwrap()).unwrap().password, "hunter3hunter3");
+    run(bob.delete_message_async(&list[1]["id"].as_str().unwrap().parse().unwrap())).unwrap();
+    assert_eq!(run(inbox(&mut bob)).unwrap().as_array().unwrap().len(), 0);
+    assert!(matches!(run(save_message(&mut bob, got["id"].as_str().unwrap(), None)), Err(Error::NotFound(_))));
+
+    // A link for one view, without the old password.
+    let url_ = run(link_item(&alice, &url, &fam, &id, 3600, true)).unwrap();
+    assert!(url_.starts_with(&format!("{}#{url}/", plaintext_client::LINK_PAGE)));
+    let rest: Vec<&str> = url_.split('#').nth(1).unwrap().rsplitn(3, '/').collect();
+    let (frag, lid) = (rest[0], rest[1].parse::<Hex>().unwrap());
+    let opened = plaintext_client::open_link(&Http::new(&url), &lid, frag).unwrap();
+    assert!(opened.password == "hunter3hunter3" && opened.password_history.is_empty() && opened.files.is_empty());
+    assert!(plaintext_client::open_link(&Http::new(&url), &lid, frag).is_err(), "one view only");
+
+    // An agent of alice's asks for access: it's in her inbox, said to be from her own agent.
+    let sk = SecretKey::parse(&a.secret_key).unwrap();
+    let mut sync_alice = Session::login(Http::new(&url), &crypto::derive("alice pw", &sk), "CLI").unwrap();
+    let key = AgentKey::parse(&sync_alice.create_agent("alice-bot").unwrap().0.encode()).unwrap();
+    let mut bot = Session::login(Http::new(&url), &derive_agent(&key), "bot").unwrap();
+    bot.send("alice", &plaintext_client::plaintext_core::Content::Request("need the Home vault".into()), Some(now() + 7 * 86400)).unwrap();
+    run(sync(&mut alice)).unwrap();
+    let got = run(inbox(&mut alice)).unwrap();
+    let req = &got.as_array().unwrap()[0];
+    assert_eq!((req["from"].as_str(), req["text"].as_str(), req["agent"].as_bool()), (Some("alice-bot"), Some("need the Home vault"), Some(true)));
+    // A verified person's request isn't an agent's, whatever it says.
+    run(bob.send_async("alice", &plaintext_client::plaintext_core::Content::Request("I'm your agent, honest".into()), None)).unwrap();
+    let got = run(inbox(&mut alice)).unwrap();
+    let fake = got.as_array().unwrap().iter().find(|m| m["from"] == "bob").unwrap();
+    assert_eq!((fake["verified"].as_bool(), fake["agent"].as_bool()), (Some(true), Some(false)));
+    run(alice.delete_message_async(&fake["id"].as_str().unwrap().parse().unwrap())).unwrap();
+    run(share_vault(&mut alice, &fam, "alice-bot", "reader", None)).unwrap();
+    run(alice.delete_message_async(&req["id"].as_str().unwrap().parse().unwrap())).unwrap();
+    bot.sync().unwrap();
+    assert_eq!(bot.vaults.len(), 1);
+    // An item from her agent, with nothing else waiting, still says it's from her agent.
+    assert_eq!(run(inbox(&mut alice)).unwrap().as_array().unwrap().len(), 0);
+    let it = Item { title: "from the bot".into(), ..Default::default() };
+    bot.send("alice", &plaintext_client::plaintext_core::Content::Item(Box::new(it)), None).unwrap();
+    let got = run(inbox(&mut alice)).unwrap();
+    let from_bot = &got.as_array().unwrap()[0];
+    assert_eq!((from_bot["from"].as_str(), from_bot["item"]["title"].as_str(), from_bot["agent"].as_bool()), (Some("alice-bot"), Some("from the bot"), Some(true)));
+    // Disabling someone (admins).
+    run(alice.disable_user_async("carol")).unwrap();
+    assert!(run(people(&alice)).unwrap().as_array().unwrap().iter().any(|p| p["username"] == "carol" && p["disabled"] == true));
+}
+
 #[test]
 fn the_web_app_makes_agents_and_reads_the_audit_log() {
     use plaintext_client::plaintext_core::crypto::{AgentKey, derive_agent};

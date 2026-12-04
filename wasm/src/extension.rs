@@ -387,7 +387,7 @@ pub async fn save_account_login<T: AsyncTransport>(s: &mut Session<T>, server: &
     s.put_item_async(&vid, core::new_item_id(), it).await
 }
 
-/// Every vault this device can open: `{id, name, role, writable, items, default}`,
+/// Every vault this device can open: `{id, name, role, writable, items, default, members}`,
 /// the default vault first, then by name.
 pub fn vaults<T: AsyncTransport>(s: &Session<T>) -> Vec<Value> {
     let default = s.default_vault().ok();
@@ -397,7 +397,7 @@ pub fn vaults<T: AsyncTransport>(s: &Session<T>) -> Vec<Value> {
         .map(|v| {
             let role = v.role(s.username(), now());
             let items = v.items().filter(|(_, it)| !it.archived).count(); // as the list counts: not archived or deleted
-            json!({ "id": v.id.to_string(), "name": v.meta.name, "role": role, "writable": writable(s, v), "items": items, "default": Some(v.id) == default })
+            json!({ "id": v.id.to_string(), "name": v.meta.name, "role": role, "writable": writable(s, v), "items": items, "default": Some(v.id) == default, "members": v.roster.as_ref().map_or(0, |r| r.members.len()) })
         })
         .collect()
 }
@@ -715,6 +715,109 @@ pub async fn delete_account<T: AsyncTransport>(s: &mut Session<T>, password: &st
     s.delete_account_async(&crypto::derive(password, &sk)).await.map_err(from_server)
 }
 
+// ---------- Sharing, people and the Inbox (UI.md "Vaults and sharing", "Inbox") ----------
+
+fn role_of(role: &str) -> Result<Role, Error> {
+    match role {
+        "reader" => Ok(Role::Reader),
+        "writer" => Ok(Role::Writer),
+        "owner" => Ok(Role::Owner),
+        _ => Err(Error::Refused("that isn't a role: reader, writer or owner".into())),
+    }
+}
+
+fn item_id(id: &str) -> Result<Hex, Error> {
+    id.parse().map_err(|_| Error::NotFound("that item".into()))
+}
+
+/// A new vault of your own. Gives its id.
+pub async fn create_vault<T: AsyncTransport>(s: &mut Session<T>, name: &str) -> Result<String, Error> {
+    Ok(s.create_vault_async(name).await?.to_string())
+}
+
+pub async fn rename_vault<T: AsyncTransport>(s: &mut Session<T>, vault: &str, name: &str) -> Result<(), Error> {
+    s.rename_vault_to_async(&vault_id(vault)?, name).await
+}
+
+/// A vault's members (`Session::members`): `[{username, role, expires, verified, fingerprint, me}]`.
+pub fn members<T: AsyncTransport>(s: &Session<T>, vault: &str) -> Result<Value, Error> {
+    let list = s.members(&vault_id(vault)?)?;
+    Ok(json!(list.iter().map(|m| json!({"username": m.username, "role": m.role, "expires": m.expires, "verified": m.verified, "fingerprint": m.fingerprint, "me": m.is_me})).collect::<Vec<_>>()))
+}
+
+/// Give someone access (`role`: reader, writer or owner; `expires`: seconds since 1970).
+/// Lowering a role replaces the vault key, as removing them does.
+pub async fn share_vault<T: AsyncTransport>(s: &mut Session<T>, vault: &str, username: &str, role: &str, expires: Option<u64>) -> Result<(), Error> {
+    let role = role_of(role)?;
+    s.share_vault_async(&vault_id(vault)?, &username.trim().to_lowercase(), role, expires).await
+}
+
+/// Remove someone and replace the vault key.
+pub async fn revoke<T: AsyncTransport>(s: &mut Session<T>, vault: &str, username: &str) -> Result<(), Error> {
+    s.revoke_async(&vault_id(vault)?, username).await
+}
+
+/// Find someone by exact username before sharing or sending: `{username, fingerprint,
+/// verified}`, pinning their keys on first sight. `KeyChanged` if the server's keys
+/// for them differ from the pinned ones.
+pub async fn find_person<T: AsyncTransport>(s: &mut Session<T>, username: &str) -> Result<Value, Error> {
+    let username = username.trim().to_lowercase();
+    let fingerprint = s.person_fingerprint_async(&username).await?;
+    Ok(json!({ "username": username, "fingerprint": fingerprint, "verified": username == s.username() || s.is_verified(&username) }))
+}
+
+/// Your own fingerprint and the code others scan to verify you: `{fingerprint, code}`.
+pub fn me<T: AsyncTransport>(s: &Session<T>) -> Value {
+    json!({ "username": s.username(), "fingerprint": s.me().fingerprint(), "code": s.my_verify_code(), "admin": s.admin })
+}
+
+/// The people this account may browse (`Session::people_async`).
+pub async fn people<T: AsyncTransport>(s: &Session<T>) -> Result<Value, Error> {
+    let list = s.people_async().await?;
+    Ok(json!(list.iter().map(|p| json!({"username": p.username, "agent": p.is_agent, "owner": p.owner, "admin": p.admin, "disabled": p.disabled, "verified": p.verified})).collect::<Vec<_>>()))
+}
+
+/// An invite link (admins; anyone on open servers) that carries `server` and
+/// verifies both sides (`plaintext_client::invite_link`).
+pub async fn invite<T: AsyncTransport>(s: &mut Session<T>, server: &str) -> Result<String, Error> {
+    Ok(plaintext_client::invite_link(server.trim().trim_end_matches('/'), &s.invite_async().await?))
+}
+
+/// Send an item to someone's inbox (`Session::send_item_async`).
+pub async fn send_item<T: AsyncTransport>(s: &mut Session<T>, vault: &str, id: &str, to: &str, expires: Option<u64>) -> Result<(), Error> {
+    s.send_item_async(&vault_id(vault)?, &item_id(id)?, to, expires).await
+}
+
+/// A link to an item (`Session::link_item_async`), on the default link page.
+pub async fn link_item<T: AsyncTransport>(s: &Session<T>, server: &str, vault: &str, id: &str, expires_in: u64, one_view: bool) -> Result<String, Error> {
+    s.link_item_async("", server.trim().trim_end_matches('/'), &vault_id(vault)?, &item_id(id)?, expires_in, one_view).await
+}
+
+/// The Inbox, newest first (`Session::inbox_entries_async`): `[{id, from, verified, agent, expires,
+/// item | text | unreadable}]`; `agent`: it's from one of your own agents.
+pub async fn inbox<T: AsyncTransport>(s: &mut Session<T>) -> Result<Value, Error> {
+    let list = s.inbox_entries_async().await?;
+    Ok(json!(
+        list.into_iter()
+            .map(|e| {
+                let mut v = json!({"id": e.id.map(|i| i.to_string()), "from": e.from, "verified": e.verified, "agent": e.from_agent_of_mine, "expires": e.expires});
+                match e.content {
+                    Ok(plaintext_client::plaintext_core::Content::Item(i)) => v["item"] = serde_json::to_value(*i).expect("serializable"),
+                    Ok(plaintext_client::plaintext_core::Content::Request(t)) => v["text"] = json!(t),
+                    Err(why) => v["unreadable"] = json!(why),
+                }
+                v
+            })
+            .collect::<Vec<_>>()
+    ))
+}
+
+/// Save an inbox item into `vault` (the default vault when `None`) and remove the message. Gives the new id.
+pub async fn save_message<T: AsyncTransport>(s: &mut Session<T>, id: &str, vault: Option<&str>) -> Result<String, Error> {
+    let into = vault.map(vault_id).transpose()?;
+    Ok(s.save_message_async(&item_id(id)?, into).await?.to_string())
+}
+
 // ---------- Agents and the audit log (UI.md "Agents") ----------
 
 /// This account's agents: `[{name, disabled, access: [{vault, vault_name, role, expires}], last_active}]`,
@@ -851,6 +954,7 @@ pub fn code(e: &Error) -> &'static str {
     match e {
         Error::Core(core::Error::Tampered) => "tampered",
         Error::Core(core::Error::BadSecretKey) => "bad_secret_key",
+        Error::Core(core::Error::KeyChanged(_)) => "key_changed",
         Error::Core(_) => "core",
         Error::Server(401, _) => "signed_out",
         Error::Server(..) => "server",
@@ -1370,6 +1474,146 @@ impl Account {
         *self.0.borrow_mut() = Some(s);
         r.map_err(password_err)
     }
+
+    /// See `create_vault`.
+    #[wasm_bindgen(js_name = createVault)]
+    pub async fn create_vault(&self, name: String) -> Result<String, JsValue> {
+        let mut s = self.take()?;
+        let r = create_vault(&mut s, &name).await;
+        *self.0.borrow_mut() = Some(s);
+        r.map_err(js_err)
+    }
+
+    #[wasm_bindgen(js_name = renameVault)]
+    pub async fn rename_vault(&self, vault: String, name: String) -> Result<(), JsValue> {
+        let mut s = self.take()?;
+        let r = rename_vault(&mut s, &vault, &name).await;
+        *self.0.borrow_mut() = Some(s);
+        r.map_err(js_err)
+    }
+
+    /// See `members`, as JSON.
+    pub fn members(&self, vault: String) -> Result<String, JsValue> {
+        self.with(|s| members(s, &vault).map(|v| v.to_string()))?.map_err(js_err)
+    }
+
+    /// See `share_vault` (`expires`: seconds since 1970, or null).
+    #[wasm_bindgen(js_name = shareVault)]
+    pub async fn share_vault(&self, vault: String, username: String, role: String, expires: Option<f64>) -> Result<(), JsValue> {
+        let mut s = self.take()?;
+        let r = share_vault(&mut s, &vault, &username, &role, expires.map(|e| e as u64)).await;
+        *self.0.borrow_mut() = Some(s);
+        r.map_err(js_err)
+    }
+
+    pub async fn revoke(&self, vault: String, username: String) -> Result<(), JsValue> {
+        let mut s = self.take()?;
+        let r = revoke(&mut s, &vault, &username).await;
+        *self.0.borrow_mut() = Some(s);
+        r.map_err(js_err)
+    }
+
+    /// See `find_person`, as JSON.
+    #[wasm_bindgen(js_name = findPerson)]
+    pub async fn find_person(&self, username: String) -> Result<String, JsValue> {
+        let mut s = self.take()?;
+        let r = find_person(&mut s, &username).await;
+        *self.0.borrow_mut() = Some(s);
+        r.map(|v| v.to_string()).map_err(js_err)
+    }
+
+    /// After comparing fingerprints in person.
+    #[wasm_bindgen(js_name = markVerified)]
+    pub async fn mark_verified(&self, username: String) -> Result<(), JsValue> {
+        let mut s = self.take()?;
+        let r = s.mark_verified_async(&username).await;
+        *self.0.borrow_mut() = Some(s);
+        r.map_err(js_err)
+    }
+
+    /// Someone's scanned code (`Session::verify_scanned_async`). Gives their username.
+    #[wasm_bindgen(js_name = verifyScanned)]
+    pub async fn verify_scanned(&self, code: String) -> Result<String, JsValue> {
+        let mut s = self.take()?;
+        let r = s.verify_scanned_async(&code).await;
+        *self.0.borrow_mut() = Some(s);
+        r.map_err(js_err)
+    }
+
+    /// See `me`, as JSON.
+    pub fn me(&self) -> Result<String, JsValue> {
+        self.with(|s| me(s).to_string())
+    }
+
+    /// See `people`, as JSON.
+    pub async fn people(&self) -> Result<String, JsValue> {
+        let s = self.take()?;
+        let r = people(&s).await;
+        *self.0.borrow_mut() = Some(s);
+        r.map(|v| v.to_string()).map_err(js_err)
+    }
+
+    /// See `invite`.
+    pub async fn invite(&self, server: String) -> Result<String, JsValue> {
+        let mut s = self.take()?;
+        let r = invite(&mut s, &server).await;
+        *self.0.borrow_mut() = Some(s);
+        r.map_err(js_err)
+    }
+
+    /// Admins disable anyone; owners disable their agents.
+    #[wasm_bindgen(js_name = disableUser)]
+    pub async fn disable_user(&self, username: String) -> Result<(), JsValue> {
+        let s = self.take()?;
+        let r = s.disable_user_async(&username).await;
+        *self.0.borrow_mut() = Some(s);
+        r.map_err(js_err)
+    }
+
+    /// See `send_item` (`expires`: seconds since 1970, or null).
+    #[wasm_bindgen(js_name = sendItem)]
+    pub async fn send_item(&self, vault: String, id: String, to: String, expires: Option<f64>) -> Result<(), JsValue> {
+        let mut s = self.take()?;
+        let r = send_item(&mut s, &vault, &id, &to, expires.map(|e| e as u64)).await;
+        *self.0.borrow_mut() = Some(s);
+        r.map_err(js_err)
+    }
+
+    /// See `link_item` (`expires_in`: seconds from now).
+    #[wasm_bindgen(js_name = linkItem)]
+    pub async fn link_item(&self, server: String, vault: String, id: String, expires_in: f64, one_view: bool) -> Result<String, JsValue> {
+        let s = self.take()?;
+        let r = link_item(&s, &server, &vault, &id, expires_in as u64, one_view).await;
+        *self.0.borrow_mut() = Some(s);
+        r.map_err(js_err)
+    }
+
+    /// See `inbox`, as JSON.
+    pub async fn inbox(&self) -> Result<String, JsValue> {
+        let mut s = self.take()?;
+        let r = inbox(&mut s).await;
+        *self.0.borrow_mut() = Some(s);
+        r.map(|v| v.to_string()).map_err(js_err)
+    }
+
+    /// See `save_message`.
+    #[wasm_bindgen(js_name = saveMessage)]
+    pub async fn save_message(&self, id: String, vault: Option<String>) -> Result<String, JsValue> {
+        let mut s = self.take()?;
+        let r = save_message(&mut s, &id, vault.as_deref()).await;
+        *self.0.borrow_mut() = Some(s);
+        r.map_err(js_err)
+    }
+
+    /// Dismiss an inbox message.
+    #[wasm_bindgen(js_name = dismissMessage)]
+    pub async fn dismiss_message(&self, id: String) -> Result<(), JsValue> {
+        let id = item_id(&id).map_err(js_err)?;
+        let s = self.take()?;
+        let r = s.delete_message_async(&id).await;
+        *self.0.borrow_mut() = Some(s);
+        r.map_err(js_err)
+    }
 }
 
 /// Agents and the audit log (see "Agents and the audit log" above).
@@ -1603,6 +1847,12 @@ pub fn parse_device_code(code: String) -> Option<String> {
 #[wasm_bindgen(js_name = qrCode)]
 pub fn qr_code(text: String) -> Option<String> {
     qr_path(&text).map(|(size, path)| json!({ "size": size, "path": path }).to_string())
+}
+
+/// Whether `code` is a verification code (`plaintext_client::verify_code`), for the scanner.
+#[wasm_bindgen(js_name = isVerifyCode)]
+pub fn is_verify_code(code: String) -> bool {
+    plaintext_client::parse_verify_code(&code).is_some()
 }
 
 /// See `read_qr`.

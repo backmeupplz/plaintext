@@ -127,6 +127,17 @@ export class Account {
         return ret;
     }
     /**
+     * See `create_vault`.
+     * @param {string} name
+     * @returns {Promise<string>}
+     */
+    createVault(name) {
+        const ptr0 = passStringToWasm0(name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.account_createVault(this.__wbg_ptr, ptr0, len0);
+        return ret;
+    }
+    /**
      * See `delete_account` (`sealed`: base64). The server's refusals (the only
      * owner of a vault others use, say) come as `refused`, in its words.
      * @param {string} password
@@ -172,6 +183,17 @@ export class Account {
         return ret;
     }
     /**
+     * Admins disable anyone; owners disable their agents.
+     * @param {string} username
+     * @returns {Promise<void>}
+     */
+    disableUser(username) {
+        const ptr0 = passStringToWasm0(username, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.account_disableUser(this.__wbg_ptr, ptr0, len0);
+        return ret;
+    }
+    /**
      * @param {string} vault
      * @returns {Promise<number>}
      */
@@ -179,6 +201,17 @@ export class Account {
         const ptr0 = passStringToWasm0(vault, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
         const len0 = WASM_VECTOR_LEN;
         const ret = wasm.account_discardChanges(this.__wbg_ptr, ptr0, len0);
+        return ret;
+    }
+    /**
+     * Dismiss an inbox message.
+     * @param {string} id
+     * @returns {Promise<void>}
+     */
+    dismissMessage(id) {
+        const ptr0 = passStringToWasm0(id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.account_dismissMessage(this.__wbg_ptr, ptr0, len0);
         return ret;
     }
     /**
@@ -267,6 +300,17 @@ export class Account {
         }
     }
     /**
+     * See `find_person`, as JSON.
+     * @param {string} username
+     * @returns {Promise<string>}
+     */
+    findPerson(username) {
+        const ptr0 = passStringToWasm0(username, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.account_findPerson(this.__wbg_ptr, ptr0, len0);
+        return ret;
+    }
+    /**
      * See `import_items`, as JSON. The file's bytes are wiped here once it's read.
      * @param {string} format
      * @param {Uint8Array | number[]} data
@@ -289,6 +333,25 @@ export class Account {
             throw e;
         }
         const ret = wasm.account_importItems(this.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2);
+        return ret;
+    }
+    /**
+     * See `inbox`, as JSON.
+     * @returns {Promise<string>}
+     */
+    inbox() {
+        const ret = wasm.account_inbox(this.__wbg_ptr);
+        return ret;
+    }
+    /**
+     * See `invite`.
+     * @param {string} server
+     * @returns {Promise<string>}
+     */
+    invite(server) {
+        const ptr0 = passStringToWasm0(server, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.account_invite(this.__wbg_ptr, ptr0, len0);
         return ret;
     }
     /**
@@ -412,6 +475,35 @@ export class Account {
         return ret;
     }
     /**
+     * See `link_item` (`expires_in`: seconds from now).
+     * @param {string} server
+     * @param {string} vault
+     * @param {string} id
+     * @param {number} expires_in
+     * @param {boolean} one_view
+     * @returns {Promise<string>}
+     */
+    linkItem(server, vault, id, expires_in, one_view) {
+        const val4 = +expires_in;
+        const val5 = +one_view;
+        let ptr0, len0, ptr1, len1, ptr2, len2;
+        try {
+            ptr0 = passStringToWasm0(server, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(vault, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = passStringToWasm0(id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len2 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.account_linkItem(this.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2, val4, val5);
+        return ret;
+    }
+    /**
      * @param {string | null | undefined} page
      * @param {string} query
      * @returns {string}
@@ -477,6 +569,64 @@ export class Account {
         }
     }
     /**
+     * After comparing fingerprints in person.
+     * @param {string} username
+     * @returns {Promise<void>}
+     */
+    markVerified(username) {
+        const ptr0 = passStringToWasm0(username, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.account_markVerified(this.__wbg_ptr, ptr0, len0);
+        return ret;
+    }
+    /**
+     * See `me`, as JSON.
+     * @returns {string}
+     */
+    me() {
+        let deferred2_0;
+        let deferred2_1;
+        try {
+            const ret = wasm.account_me(this.__wbg_ptr);
+            var ptr1 = ret[0];
+            var len1 = ret[1];
+            if (ret[3]) {
+                ptr1 = 0; len1 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred2_0 = ptr1;
+            deferred2_1 = len1;
+            return getStringFromWasm0(ptr1, len1);
+        } finally {
+            wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+        }
+    }
+    /**
+     * See `members`, as JSON.
+     * @param {string} vault
+     * @returns {string}
+     */
+    members(vault) {
+        let deferred3_0;
+        let deferred3_1;
+        try {
+            const ptr0 = passStringToWasm0(vault, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            const len0 = WASM_VECTOR_LEN;
+            const ret = wasm.account_members(this.__wbg_ptr, ptr0, len0);
+            var ptr2 = ret[0];
+            var len2 = ret[1];
+            if (ret[3]) {
+                ptr2 = 0; len2 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred3_0 = ptr2;
+            deferred3_1 = len2;
+            return getStringFromWasm0(ptr2, len2);
+        } finally {
+            wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+        }
+    }
+    /**
      * See `move_item`: `to` is the account whose vault `toVault` is (this one, or another).
      * @param {string} vault
      * @param {string} id
@@ -526,6 +676,14 @@ export class Account {
         } finally {
             wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
         }
+    }
+    /**
+     * See `people`, as JSON.
+     * @returns {Promise<string>}
+     */
+    people() {
+        const ret = wasm.account_people(this.__wbg_ptr);
+        return ret;
     }
     /**
      * See `plan`, as JSON.
@@ -594,6 +752,26 @@ export class Account {
             throw e;
         }
         const ret = wasm.account_putItem(this.__wbg_ptr, ptr0, len0, ptr1, len1, val4, ptr2, len2);
+        return ret;
+    }
+    /**
+     * @param {string} vault
+     * @param {string} name
+     * @returns {Promise<void>}
+     */
+    renameVault(vault, name) {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(vault, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.account_renameVault(this.__wbg_ptr, ptr0, len0, ptr1, len1);
         return ret;
     }
     /**
@@ -670,6 +848,26 @@ export class Account {
         return ret;
     }
     /**
+     * @param {string} vault
+     * @param {string} username
+     * @returns {Promise<void>}
+     */
+    revoke(vault, username) {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(vault, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(username, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.account_revoke(this.__wbg_ptr, ptr0, len0, ptr1, len1);
+        return ret;
+    }
+    /**
      * See `save_account_login`.
      * @param {string} server
      * @param {string} password
@@ -716,6 +914,27 @@ export class Account {
             throw e;
         }
         const ret = wasm.account_saveLogin(this.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2);
+        return ret;
+    }
+    /**
+     * See `save_message`.
+     * @param {string} id
+     * @param {string | null} [vault]
+     * @returns {Promise<string>}
+     */
+    saveMessage(id, vault) {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = isLikeNone(vault) ? 0 : passStringToWasm0(vault, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.account_saveMessage(this.__wbg_ptr, ptr0, len0, ptr1, len1);
         return ret;
     }
     /**
@@ -783,6 +1002,33 @@ export class Account {
             wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
         }
         return v3;
+    }
+    /**
+     * See `send_item` (`expires`: seconds since 1970, or null).
+     * @param {string} vault
+     * @param {string} id
+     * @param {string} to
+     * @param {number | null} [expires]
+     * @returns {Promise<void>}
+     */
+    sendItem(vault, id, to, expires) {
+        const val4 = +(isLikeNone(expires) ? 0 : expires);
+        let ptr0, len0, ptr1, len1, ptr2, len2;
+        try {
+            ptr0 = passStringToWasm0(vault, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = passStringToWasm0(to, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len2 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.account_sendItem(this.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2, !isLikeNone(expires), val4);
+        return ret;
     }
     /**
      * @returns {string}
@@ -879,6 +1125,33 @@ export class Account {
             throw e;
         }
         const ret = wasm.account_setTrashed(this.__wbg_ptr, ptr0, len0, ptr1, len1, val3);
+        return ret;
+    }
+    /**
+     * See `share_vault` (`expires`: seconds since 1970, or null).
+     * @param {string} vault
+     * @param {string} username
+     * @param {string} role
+     * @param {number | null} [expires]
+     * @returns {Promise<void>}
+     */
+    shareVault(vault, username, role, expires) {
+        const val4 = +(isLikeNone(expires) ? 0 : expires);
+        let ptr0, len0, ptr1, len1, ptr2, len2;
+        try {
+            ptr0 = passStringToWasm0(vault, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(username, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = passStringToWasm0(role, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len2 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.account_shareVault(this.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2, !isLikeNone(expires), val4);
         return ret;
     }
     /**
@@ -1050,6 +1323,17 @@ export class Account {
         } finally {
             wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
         }
+    }
+    /**
+     * Someone's scanned code (`Session::verify_scanned_async`). Gives their username.
+     * @param {string} code
+     * @returns {Promise<string>}
+     */
+    verifyScanned(code) {
+        const ptr0 = passStringToWasm0(code, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.account_verifyScanned(this.__wbg_ptr, ptr0, len0);
+        return ret;
     }
 }
 if (Symbol.dispose) Account.prototype[Symbol.dispose] = Account.prototype.free;
@@ -1470,6 +1754,18 @@ export function insecureUrl(url) {
     const ptr0 = passStringToWasm0(url, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
     const len0 = WASM_VECTOR_LEN;
     const ret = wasm.insecureUrl(ptr0, len0);
+    return ret !== 0;
+}
+
+/**
+ * Whether `code` is a verification code (`plaintext_client::verify_code`), for the scanner.
+ * @param {string} code
+ * @returns {boolean}
+ */
+export function isVerifyCode(code) {
+    const ptr0 = passStringToWasm0(code, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.isVerifyCode(ptr0, len0);
     return ret !== 0;
 }
 

@@ -6,7 +6,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, RwLock};
 
-use plaintext_client::plaintext_core::api::{AccountResponse, Hex, Identity, Kind, Role as CoreRole, stripe_page};
+use plaintext_client::plaintext_core::api::{AccountResponse, Hex, Role as CoreRole, stripe_page};
 use plaintext_client::plaintext_core::crypto::{SecretKey, derive};
 use plaintext_client::plaintext_core::item::{Field, Item, Section};
 use plaintext_client::plaintext_core::{self as core, Account, Content, tools};
@@ -676,9 +676,6 @@ pub struct InviteLink {
 
 // ---------- Shared formats (QR codes and links; Android must match) ----------
 
-const VERIFY: &str = "plaintext:verify:";
-const INVITE: &str = "plaintext:invite:";
-
 /// What the system's AutoFill keeps so it can offer a login or passkey before
 /// Plaintext opens: names only, never a password or key.
 #[derive(uniffi::Record, Clone, Debug, PartialEq)]
@@ -745,21 +742,13 @@ pub fn parse_device_code(code: String) -> Option<DeviceCode> {
 /// (or a server setup code) parses too, without a server.
 #[uniffi::export]
 pub fn invite_link(server: String, code: String) -> String {
-    format!("{INVITE}{code}:{server}")
+    plaintext_client::invite_link(&server, &code)
 }
 
 #[uniffi::export]
 pub fn parse_invite_link(link: String) -> Option<InviteLink> {
-    let link = link.trim();
-    if let Some(rest) = link.strip_prefix(INVITE) {
-        let (code, server) = rest.split_once(':')?;
-        return Some(InviteLink { server: Some(server.into()), code: code.into() });
-    }
-    (!link.is_empty() && !link.contains(char::is_whitespace)).then(|| InviteLink { server: None, code: link.into() })
-}
-
-fn verify_code(username: &str, fingerprint: &str) -> String {
-    format!("{VERIFY}{username}:{}", fingerprint.replace(' ', ""))
+    let (server, code) = plaintext_client::parse_invite_link(&link)?;
+    Some(InviteLink { server, code })
 }
 
 // ---------- Tools (no account needed) ----------
@@ -1353,16 +1342,12 @@ impl PlaintextApp {
     }
 
     pub fn create_vault(&self, account: String, name: String) -> Res<String> {
-        self.with(&account, |s| Ok(s.create_vault(name.trim())?.to_string()))
+        self.with(&account, |s| Ok(s.create_vault(&name)?.to_string()))
     }
 
     pub fn rename_vault(&self, account: String, vault: String, name: String) -> Res<()> {
         let id = hex_id(&vault)?;
-        self.with(&account, |s| {
-            let mut meta = s.vaults.get(&id).ok_or_else(|| not_found("that vault"))?.meta.clone();
-            meta.name = name.trim().into();
-            Ok(s.rename_vault(&id, meta)?)
-        })
+        self.with(&account, |s| Ok(s.rename_vault_to(&id, &name)?))
     }
 
     /// Items of one account and vault, or all of them, matching `query` (title,
@@ -1726,23 +1711,10 @@ impl PlaintextApp {
     pub fn members(&self, account: String, vault: String) -> Res<Vec<MemberInfo>> {
         let id = hex_id(&vault)?;
         self.peek(&account, |s| {
-            let v = s.vaults.get(&id).ok_or_else(|| not_found("that vault"))?;
-            let me = s.username();
-            let mut out: Vec<MemberInfo> = v
-                .roster
-                .iter()
-                .flat_map(|r| &r.members)
-                .map(|m| MemberInfo {
-                    username: m.username.clone(),
-                    role: m.role.into(),
-                    expires: m.expires,
-                    verified: m.username == me || s.keyring.contacts.get(&m.username).is_some_and(|c| c.verified),
-                    fingerprint: s.fingerprint(&m.username).unwrap_or_default(),
-                    is_me: m.username == me,
-                })
-                .collect();
-            out.sort_by_key(|m| (!m.is_me, std::cmp::Reverse(m.role as u8), m.username.clone()));
-            Ok(out)
+            Ok(s.members(&id)?
+                .into_iter()
+                .map(|m| MemberInfo { username: m.username, role: m.role.into(), expires: m.expires, verified: m.verified, fingerprint: m.fingerprint, is_me: m.is_me })
+                .collect())
         })
     }
 
@@ -1791,39 +1763,20 @@ impl PlaintextApp {
     /// invite-only servers; on open servers, your invitees and agents.
     pub fn users(&self, account: String) -> Res<Vec<UserData>> {
         self.peek(&account, |s| {
-            let mut out: Vec<UserData> = s
-                .users()?
+            Ok(s.people()?
                 .into_iter()
-                .filter_map(|u| {
-                    let id: Identity = serde_json::from_slice(&u.identity.body.0).ok()?;
-                    Some(UserData {
-                        verified: s.keyring.contacts.get(&id.username).is_some_and(|c| c.verified),
-                        is_agent: id.kind == Kind::Agent,
-                        username: id.username,
-                        owner: id.owner,
-                        admin: u.admin,
-                        disabled: u.disabled,
-                    })
-                })
-                .collect();
-            out.sort_by(|a, b| a.username.cmp(&b.username));
-            Ok(out)
+                .map(|p| UserData { username: p.username, is_agent: p.is_agent, owner: p.owner, admin: p.admin, disabled: p.disabled, verified: p.verified })
+                .collect())
         })
     }
 
     /// A user's fingerprint by exact username, pinning their keys on first sight.
     pub fn fingerprint(&self, account: String, username: String) -> Res<String> {
-        let username = username.trim().to_lowercase();
-        self.with(&account, |s| {
-            if username != s.username() && !s.keyring.contacts.contains_key(&username) {
-                s.pin_user(&username)?;
-            }
-            s.fingerprint(&username).ok_or_else(|| not_found(&format!("user {username}")))
-        })
+        self.with(&account, |s| Ok(s.person_fingerprint(&username)?))
     }
 
     pub fn is_verified(&self, account: String, username: String) -> bool {
-        self.peek(&account, |s| Ok(s.keyring.contacts.get(&username).is_some_and(|c| c.verified))).unwrap_or(false)
+        self.peek(&account, |s| Ok(s.is_verified(&username))).unwrap_or(false)
     }
 
     /// After comparing fingerprints in person.
@@ -1834,19 +1787,17 @@ impl PlaintextApp {
     /// The QR others scan to verify you.
     pub fn my_verify_code(&self, account: String) -> Res<String> {
         let info = self.acct(&account)?.info.read().expect("lock").clone();
-        Ok(verify_code(&info.username, &info.fingerprint))
+        Ok(plaintext_client::verify_code(&info.username, &info.fingerprint))
     }
 
     /// Scanned someone's verify QR: if it matches the keys pinned for them, they're
     /// verified. Returns their username.
     pub fn verify_scanned(&self, account: String, code: String) -> Res<String> {
-        let bad = || PlaintextError::Invalid { message: "that isn't a Plaintext verification code".into() };
-        let (username, fp) = code.trim().strip_prefix(VERIFY).and_then(|r| r.split_once(':')).ok_or_else(bad)?;
+        if plaintext_client::parse_verify_code(&code).is_none() {
+            return Err(PlaintextError::Invalid { message: "that isn't a Plaintext verification code".into() });
+        }
         // Pins and verifies only keys that match the scan; a mismatch changes nothing.
-        self.with(&account, |s| {
-            s.verify_fingerprint(username, fp)?;
-            Ok(username.to_string())
-        })
+        self.with(&account, |s| Ok(s.verify_scanned(&code)?))
     }
 
     /// An invite link (admins; anyone on open servers) that carries the server
@@ -1864,13 +1815,9 @@ impl PlaintextApp {
     /// Send one item to someone's inbox, sealed to their key.
     pub fn send_item(&self, account: String, vault: String, id: String, to: String, expires: Option<u64>) -> Res<()> {
         let (vid, iid) = (hex_id(&vault)?, hex_id(&id)?);
-        let to = to.trim().to_lowercase();
         self.with(&account, |s| {
-            let mut it = get_item(s, &vid, &iid)?;
-            // Attachments stay in the vault: their keys alone would not open them.
-            it.files.clear();
-            it.history.clear();
-            Ok(s.send(&to, &Content::Item(Box::new(it)), expires)?)
+            get_item(s, &vid, &iid)?;
+            Ok(s.send_item(&vid, &iid, &to, expires)?)
         })
     }
 
@@ -1879,51 +1826,29 @@ impl PlaintextApp {
     pub fn create_link(&self, account: String, vault: String, id: String, page: String, expires_in: u64, one_view: bool) -> Res<String> {
         let (vid, iid) = (hex_id(&vault)?, hex_id(&id)?);
         let server = self.acct(&account)?.server.clone();
-        let page = if page.trim().is_empty() { plaintext_client::LINK_PAGE.to_string() } else { page.trim().to_string() };
         self.with(&account, |s| {
-            let mut it = get_item(s, &vid, &iid)?;
-            it.files.clear();
-            it.history.clear();
-            it.password_history.clear();
-            Ok(s.create_link(&page, &server, &it, now() + expires_in.min(30 * 86400), one_view.then_some(1))?)
+            get_item(s, &vid, &iid)?;
+            Ok(s.link_item(&page, &server, &vid, &iid, expires_in, one_view)?)
         })
     }
 
     pub fn inbox(&self, account: String) -> Res<Vec<InboxEntry>> {
         self.with(&account, |s| {
-            let me = s.username().to_string();
-            let agents: Vec<String> = s
-                .users()?
+            Ok(s.inbox_entries()?
                 .into_iter()
-                .filter_map(|u| serde_json::from_slice::<Identity>(&u.identity.body.0).ok())
-                .filter(|i| i.kind == Kind::Agent && i.owner.as_deref() == Some(&me))
-                .map(|i| i.username)
-                .collect();
-            let mut out: Vec<InboxEntry> = s
-                .inbox()?
-                .into_iter()
-                .map(|(from, r)| {
-                    let verified = s.keyring.contacts.get(&from).is_some_and(|c| c.verified);
-                    // An agent's owner claim is its own; the owner pinned and verified it when making it.
-                    let from_agent_of_mine = verified && agents.contains(&from);
-                    match r {
-                        Ok((m, c)) => InboxEntry {
-                            id: m.id.to_string(),
-                            content: match c {
-                                Content::Item(i) => InboxContent::Item { item: item_data(&i) },
-                                Content::Request(text) => InboxContent::Request { text },
-                            },
-                            expires: m.expires,
-                            from,
-                            verified,
-                            from_agent_of_mine,
-                        },
-                        Err(e) => InboxEntry { id: String::new(), from, verified, from_agent_of_mine, content: InboxContent::Unreadable { reason: capitalize(&e.to_string()) }, expires: None },
-                    }
+                .map(|e| InboxEntry {
+                    id: e.id.map(|i| i.to_string()).unwrap_or_default(),
+                    content: match e.content {
+                        Ok(Content::Item(i)) => InboxContent::Item { item: item_data(&i) },
+                        Ok(Content::Request(text)) => InboxContent::Request { text },
+                        Err(reason) => InboxContent::Unreadable { reason: capitalize(&reason) },
+                    },
+                    from: e.from,
+                    verified: e.verified,
+                    from_agent_of_mine: e.from_agent_of_mine,
+                    expires: e.expires,
                 })
-                .collect();
-            out.reverse();
-            Ok(out)
+                .collect())
         })
     }
 
@@ -1932,28 +1857,7 @@ impl PlaintextApp {
     pub fn save_from_inbox(&self, account: String, message: String, vault: Option<String>) -> Res<String> {
         let mid = hex_id(&message)?;
         let into = vault.as_deref().map(hex_id).transpose()?;
-        self.with(&account, |s| {
-            let mut item = s
-                .inbox()?
-                .into_iter()
-                .find_map(|(_, r)| match r {
-                    Ok((m, Content::Item(i))) if m.id == mid => Some(*i),
-                    _ => None,
-                })
-                .ok_or_else(|| not_found("that message"))?;
-            let vid = match into {
-                Some(v) => v,
-                None => s.default_vault()?,
-            };
-            let iid = core::new_item_id();
-            (item.created, item.updated) = (now_ms(), now_ms());
-            // An older app sends the whole item, from Recently Deleted too.
-            item.untrash();
-            put_new(s, &vid, iid, item)?;
-            // Saved either way: a message left behind can still be dismissed.
-            let _ = s.delete_message(&mid);
-            Ok(iid.to_string())
-        })
+        self.with(&account, |s| Ok(s.save_message(&mid, into)?.to_string()))
     }
 
     pub fn dismiss_message(&self, account: String, message: String) -> Res<()> {
@@ -2561,7 +2465,6 @@ impl PlaintextApp {
     }
 }
 
-/// An entry of a vault's activity, from the server's wording ("write 2 items, delete 0"), in the apps' words.
 pub mod webauthn;
 
 #[cfg(test)]

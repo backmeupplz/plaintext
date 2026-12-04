@@ -334,7 +334,7 @@ fn app_end_to_end() {
     assert!(!carol.is_verified(c.clone(), "alice".into()));
     assert_eq!(carol.verify_scanned(c.clone(), alice.my_verify_code(a.clone()).unwrap()).unwrap(), "alice");
     assert!(carol.is_verified(c.clone(), "alice".into()));
-    assert!(matches!(carol.verify_scanned(c.clone(), format!("{VERIFY}bob:000000000000000000000000")), Err(PlaintextError::KeyChanged { .. })));
+    assert!(matches!(carol.verify_scanned(c.clone(), "plaintext:verify:bob:000000000000000000000000".to_string()), Err(PlaintextError::KeyChanged { .. })));
     assert!(!carol.acct(&c).unwrap().session.lock().unwrap().keyring.contacts.contains_key("bob"), "a mismatched scan pins nothing");
 
     // Inbox and links.
