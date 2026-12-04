@@ -4,7 +4,7 @@
 @font-face {
   font-family: 'Plex Mono';
   src: url(/fonts/plex-mono.woff2) format('woff2');
-  font-display: swap;
+  font-display: optional;
 }
 
 :root {
@@ -445,9 +445,13 @@ footer a { color: var(--body); }
   .op { padding: 0.1rem 0; font-size: 1.3rem; }
 }
 
-@media (max-width: 860px) {
+@media (max-width: 720px) {
   .top nav { display: none; }
   .top .btn { margin-left: auto; }
+}
+
+@media (max-width: 860px) {
+  .top nav { gap: 1rem; }
   .hero .wrap, .split, .ledger, .plans { grid-template-columns: 1fr; }
   .grid3, .steps ol { grid-template-columns: 1fr; }
   .demo { max-width: 32rem; }
