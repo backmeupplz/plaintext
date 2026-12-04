@@ -538,6 +538,10 @@ pub struct Session<T: AsyncTransport> {
     pub plan: Option<Plan>,
     /// Where to pay for a plan (`AccountResponse::checkout`), as of the last account fetch.
     pub checkout: Option<String>,
+    /// Where the plan's subscription was bought (`AccountResponse::billed`), as of the last account fetch.
+    pub billed: Option<String>,
+    /// Where to manage that subscription (`AccountResponse::manage`), as of the last account fetch.
+    pub manage: Option<String>,
     /// The plan has lapsed, by the server's clock (`AccountResponse::lapsed`), as of the last account fetch.
     pub lapsed: bool,
     /// The server operator's notice this account hasn't dismissed (`AccountResponse::notice`),
@@ -666,6 +670,8 @@ impl<T: AsyncTransport> Session<T> {
             admin: acct.admin,
             plan: acct.plan.clone(),
             checkout: acct.checkout.clone(),
+            billed: acct.billed.clone(),
+            manage: acct.manage.clone(),
             lapsed: acct.lapsed,
             notice: safe_notice(acct.notice.as_ref()),
             vaults: BTreeMap::new(),
@@ -685,7 +691,7 @@ impl<T: AsyncTransport> Session<T> {
     pub async fn resume_async(t: T, token: String, account: Account) -> Result<Self> {
         let acct: AccountResponse = call_async(&t, "GET", "/v1/account", Some(&token), NONE).await?;
         let keyring = Keyring::open(&account, &acct.keyring.0)?;
-        Ok(Session { t, token, account, keyring, keyring_counter: Some(acct.keyring_counter), keyring_dirty: false, admin: acct.admin, plan: acct.plan.clone(), checkout: acct.checkout.clone(), lapsed: acct.lapsed, notice: safe_notice(acct.notice.as_ref()), vaults: BTreeMap::new(), hidden: BTreeMap::new(), gone: BTreeMap::new(), keep: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), stage_past: STAGE_PAST, quota: acct.quota.is_some(), limited: acct.limited(), files_listed: BTreeMap::new(), clock_offset: None })
+        Ok(Session { t, token, account, keyring, keyring_counter: Some(acct.keyring_counter), keyring_dirty: false, admin: acct.admin, plan: acct.plan.clone(), checkout: acct.checkout.clone(), billed: acct.billed.clone(), manage: acct.manage.clone(), lapsed: acct.lapsed, notice: safe_notice(acct.notice.as_ref()), vaults: BTreeMap::new(), hidden: BTreeMap::new(), gone: BTreeMap::new(), keep: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), stage_past: STAGE_PAST, quota: acct.quota.is_some(), limited: acct.limited(), files_listed: BTreeMap::new(), clock_offset: None })
     }
 
     /// Pick up a stored session with no network: the token and Account Key plus
@@ -694,7 +700,7 @@ impl<T: AsyncTransport> Session<T> {
     pub fn restore(t: T, token: String, account: Account, keyring_blob: &[u8]) -> Result<Self> {
         let keyring = Keyring::open(&account, keyring_blob)?;
         // No counter yet: the first sync or keyring save merges, so pins this copy never sent go up.
-        Ok(Session { t, token, account, keyring, keyring_counter: None, keyring_dirty: false, admin: false, plan: None, checkout: None, lapsed: false, notice: None, vaults: BTreeMap::new(), hidden: BTreeMap::new(), gone: BTreeMap::new(), keep: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), stage_past: STAGE_PAST, quota: true, limited: true, files_listed: BTreeMap::new(), clock_offset: None })
+        Ok(Session { t, token, account, keyring, keyring_counter: None, keyring_dirty: false, admin: false, plan: None, checkout: None, billed: None, manage: None, lapsed: false, notice: None, vaults: BTreeMap::new(), hidden: BTreeMap::new(), gone: BTreeMap::new(), keep: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), stage_past: STAGE_PAST, quota: true, limited: true, files_listed: BTreeMap::new(), clock_offset: None })
     }
 
     pub async fn call_async<R: DeserializeOwned>(&self, method: &str, path: &str, body: Option<&impl Serialize>) -> Result<R> {
@@ -717,6 +723,8 @@ impl<T: AsyncTransport> Session<T> {
         self.limited = acct.limited();
         self.plan = acct.plan.clone();
         self.checkout = acct.checkout.clone();
+        self.billed = acct.billed.clone();
+        self.manage = acct.manage.clone();
         self.lapsed = acct.lapsed;
         self.notice = safe_notice(acct.notice.as_ref());
         // Another device (or this one, restored offline) changed the keyring: fold it in.
@@ -2525,7 +2533,7 @@ impl<T: Transport> Session<T> {
     pub fn offline(t: T, token: String, account: Account, dir: &Path) -> Result<Self> {
         let blob = std::fs::read(dir.join("keyring.bin")).map_err(|_| Error::NotFound("this device's saved copy".into()))?;
         let keyring = Keyring::open(&account, &blob)?;
-        let mut s = Session { t, token, account, keyring, keyring_counter: None, keyring_dirty: false, admin: false, plan: None, checkout: None, lapsed: false, notice: None, vaults: BTreeMap::new(), hidden: BTreeMap::new(), gone: BTreeMap::new(), keep: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), stage_past: STAGE_PAST, quota: true, limited: true, files_listed: BTreeMap::new(), clock_offset: None };
+        let mut s = Session { t, token, account, keyring, keyring_counter: None, keyring_dirty: false, admin: false, plan: None, checkout: None, billed: None, manage: None, lapsed: false, notice: None, vaults: BTreeMap::new(), hidden: BTreeMap::new(), gone: BTreeMap::new(), keep: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), stage_past: STAGE_PAST, quota: true, limited: true, files_listed: BTreeMap::new(), clock_offset: None };
         s.load_vaults(dir);
         Ok(s)
     }

@@ -1199,6 +1199,9 @@ fn account_cmd(a: AccountCmd) -> Res<()> {
             if let Some(url) = &s.checkout {
                 say!("Subscribe at {url}");
             }
+            if let Some(url) = &s.manage {
+                say!("Manage your subscription at {url}");
+            }
         }
         AccountCmd::Notice { ok } => {
             let mut s = state::open()?;

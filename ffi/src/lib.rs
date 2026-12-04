@@ -6,7 +6,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, RwLock};
 
-use plaintext_client::plaintext_core::api::{AccountResponse, Hex, Role as CoreRole, stripe_page};
+use plaintext_client::plaintext_core::api::{AccountResponse, Hex, Role as CoreRole, manage_page, stripe_page};
 use plaintext_client::plaintext_core::crypto::{SecretKey, derive};
 use plaintext_client::plaintext_core::item::{Field, Item, Section};
 use plaintext_client::plaintext_core::{self as core, Account, Content, tools};
@@ -263,6 +263,13 @@ pub struct PlanInfo {
     /// Where to pay for a plan, naming this account (only during a trial or once
     /// the plan has lapsed). Offer it only where the app store allows linking out.
     pub checkout: Option<String>,
+    /// Where its subscription was bought: "stripe", "play" or "apple" (`None`: nobody
+    /// pays for it). Sell no second one.
+    pub billed: Option<String>,
+    /// Where to manage (cancel, change) that subscription: Stripe's customer
+    /// portal, or Google Play's or the App Store's subscriptions page. Offer
+    /// Stripe's only where the app store allows linking out.
+    pub manage: Option<String>,
 }
 
 /// This device's changes to a vault that haven't reached the server, to show
@@ -2394,7 +2401,7 @@ impl PlaintextApp {
             info.problem_vaults = s.problems.iter().map(|p| p.leave.map(|id| id.to_string())).collect();
             info.problem_unsent = s.problems.iter().map(|p| p.unsent.map(|id| id.to_string())).collect();
             info.notice = s.notice.as_ref().map(|n| NoticeInfo { id: n.id.clone(), text: n.text.clone(), url: n.url.clone() });
-            info.plan = s.plan.as_ref().map(|p| PlanInfo { name: p.name.clone(), until: p.until, lapsed: s.lapsed, checkout: s.checkout.clone().filter(|u| stripe_page(u)) });
+            info.plan = s.plan.as_ref().map(|p| PlanInfo { name: p.name.clone(), until: p.until, lapsed: s.lapsed, checkout: s.checkout.clone().filter(|u| stripe_page(u)), billed: s.billed.clone(), manage: s.manage.clone().filter(|u| manage_page(u)) });
         }
         let rows = s.vaults.iter().flat_map(|(vid, v)| {
             v.items().map(move |(id, item)| Row { account: a.id.clone(), vault: *vid, vault_name: v.meta.name.clone(), id: *id, item: item.clone() })

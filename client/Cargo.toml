@@ -31,3 +31,5 @@ plaintext-core = { path = "../core", features = ["passkey"] }
 plaintext-server = { path = "../server" }
 tokio = { version = "1", features = ["rt-multi-thread", "net"] }
 axum = "0.8"
+# Signs App Store transactions with the server's test chain (store_billing).
+ring = "0.17"

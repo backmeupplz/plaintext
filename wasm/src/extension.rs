@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use base64::{Engine, engine::general_purpose::STANDARD};
-use plaintext_client::plaintext_core::api::{Hex, Role, stripe_page};
+use plaintext_client::plaintext_core::api::{Hex, Role, manage_page, stripe_page};
 use plaintext_client::plaintext_core::crypto::{self, SecretKey};
 use plaintext_client::plaintext_core::item::Item;
 use plaintext_client::plaintext_core::{self as core, Account as Keys, Vault, site};
@@ -281,8 +281,14 @@ pub async fn sync<T: AsyncTransport>(s: &mut Session<T>) -> Result<Vec<Problem>,
 /// plans. `until` is seconds since 1970 or null (never ends); `lapsed`: read-only until it's
 /// renewed, by the server's clock. `checkout` is where to pay, naming the account, only when
 /// it's a Stripe page (`stripe_page`), since any server can send one and the app names its host.
+/// `billed` says where its subscription was bought ("stripe", "play" or "apple", or null), and
+/// `manage` where to manage it, only when it's Stripe's portal or a store's page (`manage_page`).
 pub fn plan<T: AsyncTransport>(s: &Session<T>) -> Value {
-    json!(s.plan.as_ref().map(|p| json!({"name": p.name, "until": p.until, "lapsed": s.lapsed, "checkout": s.checkout.as_deref().filter(|u| stripe_page(u))})))
+    json!(s.plan.as_ref().map(|p| json!({
+        "name": p.name, "until": p.until, "lapsed": s.lapsed,
+        "checkout": s.checkout.as_deref().filter(|u| stripe_page(u)),
+        "billed": s.billed, "manage": s.manage.as_deref().filter(|u| manage_page(u)),
+    })))
 }
 
 fn vault_id(vault: &str) -> Result<Hex, Error> {
@@ -787,12 +793,13 @@ pub async fn change_signin_keys<T: AsyncTransport>(s: &Session<T>, password: &st
 }
 
 /// What to say before deleting the account: whether the server limits storage
-/// (then a shared vault it pays for may go with it) and whether it has a plan.
+/// (then a shared vault it pays for may go with it), whether it has a plan, and where
+/// that plan is billed (a store's subscription isn't cancelled with the account).
 pub async fn delete_check<T: AsyncTransport>(s: &Session<T>) -> Value {
     // Asked fresh, as the apps do; the last sync's word if that fails.
     match s.call_async::<core::api::AccountResponse>("GET", "/v1/account", None::<&()>).await {
-        Ok(a) => json!({ "limited": a.limited(), "plan": a.plan.is_some() }),
-        Err(_) => json!({ "limited": s.limited(), "plan": s.plan.is_some() }),
+        Ok(a) => json!({ "limited": a.limited(), "plan": a.plan.is_some(), "billed": a.billed }),
+        Err(_) => json!({ "limited": s.limited(), "plan": s.plan.is_some(), "billed": s.billed }),
     }
 }
 
@@ -1608,7 +1615,7 @@ impl Account {
         r.map(|v| v.to_string()).map_err(password_err)
     }
 
-    /// See `delete_check`, as JSON `{limited, plan}`.
+    /// See `delete_check`, as JSON `{limited, plan, billed}`.
     #[wasm_bindgen(js_name = deleteCheck)]
     pub async fn delete_check(&self) -> Result<String, JsValue> {
         let s = self.take()?;

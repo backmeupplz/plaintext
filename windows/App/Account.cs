@@ -111,6 +111,9 @@ sealed class AccountPage
             // Rust passes on only a Stripe page on Stripe's own host. Windows has no app store between us and paying.
             if (plan.Checkout is { } url && Uri.TryCreate(url, UriKind.Absolute, out var page) && page.Scheme == "https")
                 p.Children.Add(new HyperlinkButton { Content = $"Subscribe at {page.Host}", NavigateUri = page, Padding = new Thickness(0, 4, 0, 4) });
+            // Rust passes on only Stripe's portal or a store's subscriptions page.
+            if (plan.Manage is { } m && Uri.TryCreate(m, UriKind.Absolute, out var manage) && manage.Scheme == "https")
+                p.Children.Add(new HyperlinkButton { Content = $"Manage subscription at {manage.Host}", NavigateUri = manage, Padding = new Thickness(0, 4, 0, 4) });
             col.Children.Add(Card(p, 14));
         }
 

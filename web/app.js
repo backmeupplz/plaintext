@@ -3085,7 +3085,14 @@ function deleteAccount(a) {
     (c) =>
       more.replaceChildren(
         ...[
-          c.plan && el('p', {}, 'Its plan ends with it, and a subscription is cancelled right away. On Plaintext Cloud, the paid time it had left is refunded if you write to support@borodutch.com from the email address you paid with.'),
+          c.plan &&
+            el(
+              'p',
+              {},
+              c.billed === 'play' || c.billed === 'apple'
+                ? `Its plan ends with it, but its ${c.billed === 'play' ? 'Google Play' : 'App Store'} subscription doesn’t: cancel it first under Manage subscription, or it keeps renewing.`
+                : 'Its plan ends with it, and a subscription is cancelled right away. On Plaintext Cloud, the paid time it had left is refunded if you write to support@borodutch.com from the email address you paid with.',
+            ),
           c.limited && el('p', { class: 'note' }, 'A shared vault that counts against your storage is deleted for everyone if none of the others has room for it, unless you created it, still own it and this browser can open it: then your account can’t be deleted until one of them has room or you remove them.'),
         ].filter(Boolean),
       ),
@@ -3107,7 +3114,8 @@ async function renderPlans() {
 }
 
 /** "Trial, until Dec 29, 2026" or "Personal, ended Dec 29, 2026", a trial's days left, the read-only
- *  note once it has lapsed, and where to pay: only ever a Stripe page (the core drops any other). */
+ *  note once it has lapsed, where to pay: only ever a Stripe page (the core drops any other), and where
+ *  to manage the subscription: Stripe's portal or a store's page. */
 function planLines(p) {
   const name = p.name.charAt(0).toUpperCase() + p.name.slice(1)
   // A date past what JavaScript holds (any server can send one) shows as no end at all.
@@ -3118,8 +3126,10 @@ function planLines(p) {
   const days = day ? Math.round((midnight(end) - midnight(new Date())) / 86_400_000) : -1 // -1: no end to count to
   const left = p.name === 'trial' && !p.lapsed && days >= 0 ? (days ? ` · ${days} day${days > 1 ? 's' : ''} left` : ' · ends today') : ''
   let pay = null
+  let manage = null
   try {
     if (p.checkout) pay = el('a', { href: p.checkout, target: '_blank', rel: 'noopener noreferrer' }, `Subscribe at ${new URL(p.checkout).host}`, icon('external-link'))
+    if (p.manage) manage = el('a', { href: p.manage, target: '_blank', rel: 'noopener noreferrer' }, `Manage subscription at ${new URL(p.manage).host}`, icon('external-link'))
   } catch {}
   return [
     el('p', {}, el('span', { class: 'muted' }, 'Plan: '), day ? `${name}, ${p.lapsed ? 'ended' : 'until'} ${day}` : name, el('span', { class: 'muted' }, left)),
@@ -3130,6 +3140,7 @@ function planLines(p) {
         'This account is read-only until its plan is renewed. You can still read and export items and delete them for good, and new changes wait in this browser until then. If it stays read-only for 12 months with no sign-in, it may be deleted, along with the vaults nobody else uses.',
       ),
     pay && el('p', {}, pay),
+    manage && el('p', {}, manage),
   ].filter(Boolean)
 }
 

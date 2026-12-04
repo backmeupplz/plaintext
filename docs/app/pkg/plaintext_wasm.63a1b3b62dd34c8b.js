@@ -245,7 +245,7 @@ export class Account {
         return ret;
     }
     /**
-     * See `delete_check`, as JSON `{limited, plan}`.
+     * See `delete_check`, as JSON `{limited, plan, billed}`.
      * @returns {Promise<string>}
      */
     deleteCheck() {

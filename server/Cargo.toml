@@ -14,6 +14,11 @@ getrandom = "0.3"
 hex = "0.4"
 # Security keys for sign-in (webauthn.rs): pure Rust, like the rest of the server.
 p256 = { version = "0.13", default-features = false, features = ["ecdsa", "std"] }
+# Google Play's service-account sign-in (RS256), and App Store JWS chains (store.rs):
+# both already come with ureq's rustls.
+ring = "0.17"
+rustls-pki-types = "1"
+rustls-webpki = { version = "0.103", features = ["ring"] }
 rusqlite = { version = "0.43", features = ["bundled", "fallible_uint"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

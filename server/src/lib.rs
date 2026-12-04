@@ -26,8 +26,11 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 
 mod s3;
+mod store;
 mod web;
 mod webauthn;
+
+pub use store::{Apple, Play};
 #[doc(hidden)]
 pub use webauthn::soft::SoftKey;
 pub use s3::S3;
@@ -350,6 +353,7 @@ const PURGE_DUE: &str = "SELECT a.id, a.username, a.purge_notice,
      WHERE a.kind = 'human' AND a.admin = 0 AND a.disabled = 0 AND p.until <= ?1 AND a.created <= ?1
        AND NOT EXISTS (SELECT 1 FROM accounts s WHERE (s.id = a.id OR s.owner = a.username) AND s.last_login > ?1 * 1000)
        AND NOT EXISTS (SELECT 1 FROM billing b WHERE b.account_id = a.id AND b.until > ?1)
+       AND NOT EXISTS (SELECT 1 FROM store_subs s WHERE s.account_id = a.id AND s.paid = 1)
        AND (?2 IS NULL OR a.id = ?2)";
 
 /// Deletes the accounts whose plan lapsed `PURGE_AFTER` ago, with no sign-in since
@@ -587,6 +591,20 @@ pub struct Config {
     /// Sell those sessions through Stripe's Managed Payments (`managed_payments[enabled]`):
     /// Stripe is the merchant of record and handles sales tax (`PLAINTEXT_STRIPE_MANAGED_PAYMENTS=1`).
     pub stripe_managed: bool,
+    /// Stripe's customer portal (its login link), where people paying through Stripe
+    /// manage their subscription: `GET /v1/account`'s `manage` for them.
+    pub stripe_portal: Option<String>,
+    /// Google Play billing (`store::play`): the app, its products and the service account.
+    pub play: Option<Play>,
+    /// Where Google's Play Developer API is. `None`: Google's (tests run their own).
+    pub play_api: Option<String>,
+    /// App Store billing (`store::apple`): the app and its products.
+    pub apple: Option<Apple>,
+    /// The root App Store JWS chains lead to (DER). `None`: Apple Root CA - G3 (tests make their own).
+    pub apple_root: Option<Vec<u8>>,
+    /// Take the stores' test purchases too (Play's license testers, the App Store's
+    /// sandbox: TestFlight and App Review), which cost nothing.
+    pub store_tests: bool,
     /// What `GET /v1/account` shows each person until they dismiss it (`notice`).
     pub notice: Option<Notice>,
     /// When every app started warning that an account read-only for 12 months with
@@ -683,6 +701,10 @@ fn app(db: Connection, cfg: Config) -> Router {
         .route("/v1/users/{name}/disable", post(disable_user))
         .route("/v1/users/{name}/plan", put(set_plan))
         .route("/v1/billing/stripe", post(stripe.layer(DefaultBodyLimit::max(BLOB_BODY))))
+        .route("/v1/billing/play", post(store::play))
+        .route("/v1/billing/play/rtdn", post(store::play_rtdn))
+        .route("/v1/billing/apple", post(store::apple))
+        .route("/v1/billing/apple/notify", post(store::apple_notify.layer(DefaultBodyLimit::max(BLOB_BODY))))
         .route("/v1/invites", post(create_invite))
         .route("/v1/vaults", post(create_vault.layer(big(VAULT_BODY))))
         .route("/v1/vaults/{id}", get(get_vault).put(put_vault.layer(big(VAULT_BODY))))
@@ -1533,12 +1555,15 @@ fn account_now(db: &Connection, cfg: &Config, h: &HeaderMap) -> R<(AccountRespon
         .map_err(db_err)?;
     // `client_reference_id` is what the Stripe webhook ties the payment to, and only to a person.
     // A trial whose checkout already tied a customer to it is waiting on that payment, not a second one.
-    let subscribed = db.query_row("SELECT EXISTS(SELECT 1 FROM billing WHERE account_id = ?)", [&c.id], |r| r.get::<_, bool>(0)).map_err(db_err)?;
+    let (billed, manage, retrying) = if c.human { store::billed(db, cfg, &c.id)? } else { (None, None, false) };
+    let subscribed = billed.is_some();
     // Sent so clients don't judge it by their own clock.
     let lapsed = plan.as_ref().is_some_and(|p| p.lapsed(now()));
     // A lapsed plan's subscription may still be retrying its renewal: the checkout
-    // that ties the account anew cancels it (`stripe`).
-    let offer = c.human && plan.as_ref().is_some_and(|p| (p.name == "trial" && !subscribed) || lapsed);
+    // that ties the account anew cancels it (`stripe`). A store's can't be cancelled
+    // here, so while one may yet bill it (retrying, or in its free trial) the person
+    // renews it there (`manage`).
+    let offer = c.human && !retrying && plan.as_ref().is_some_and(|p| (p.name == "trial" && !subscribed) || lapsed);
     let checkout = cfg.checkout.as_ref().filter(|_| offer).map(|url| {
         format!("{url}{}client_reference_id={}", if url.contains('?') { '&' } else { '?' }, hex::encode(&c.id))
     });
@@ -1567,6 +1592,8 @@ fn account_now(db: &Connection, cfg: &Config, h: &HeaderMap) -> R<(AccountRespon
         plans: db.query_row("SELECT EXISTS(SELECT 1 FROM plans)", [], |r| r.get(0)).map_err(db_err)?,
         checkout,
         lapsed,
+        billed,
+        manage,
         usage,
         paid,
         // The terms are the people's: an agent's notices go to its owner.
@@ -1910,6 +1937,9 @@ fn erase_account(tx: &Transaction, cfg: &Config, id: &[u8], username: &str, give
         .map_err(db_err)?
         .collect::<Result<_, _>>()
         .map_err(db_err)?;
+    // The server can't cancel a store's subscription: the person does, in the store.
+    // Forgotten, so the same subscription can pay for an account they make later.
+    tx.execute("DELETE FROM store_subs WHERE account_id = ?", [id]).map_err(db_err)?;
     tx.execute("DELETE FROM accounts WHERE owner = ?1 OR username = ?1", [username]).map_err(db_err)?;
     Ok(customers)
 }

@@ -137,6 +137,8 @@ fn account_response(s: &Signup) -> AccountResponse {
         plans: false,
         checkout: None,
         lapsed: false,
+        billed: None,
+        manage: None,
         notice: None,
         usage: 0,
         paid: vec![],
@@ -1862,5 +1864,16 @@ fn stripe_page() {
         "https://buy.stripe.com\\.evil.example/x",
     ] {
         assert!(!crate::api::stripe_page(bad), "{bad}");
+    }
+}
+
+/// Only Stripe's portal or a store's subscriptions page gets Manage subscription.
+#[test]
+fn manage_page() {
+    for ok in ["https://billing.stripe.com/p/login/x", "https://play.google.com/store/account/subscriptions?package=com.borodutch.plaintext", "https://apps.apple.com/account/subscriptions"] {
+        assert!(crate::api::manage_page(ok), "{ok}");
+    }
+    for bad in ["https://buy.stripe.com/x", "http://apps.apple.com/x", "https://apps.apple.com.evil.example/x", "https://play.google.com@evil.example/", "https://evil.example\\@play.google.com/", "https://billing.stripe.com/x y"] {
+        assert!(!crate::api::manage_page(bad), "{bad}");
     }
 }

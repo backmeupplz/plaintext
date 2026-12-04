@@ -45,8 +45,8 @@ Check(Qr.Read(new byte[64 * 64 * 4], 64, 64) == null, "a picture without a code 
 Check(Ffi.ParseDeviceCode(kitCode) is { Username: "alex" } d0 && d0.SecretKey == signup.SecretKey && d0.Server == signup.Account.Server, "and it signs in to that account");
 var culture0 = System.Globalization.CultureInfo.CurrentCulture;
 System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.InvariantCulture;
-Check(Text.Plan(new PlanInfo("trial", 1798545600, false, null)) == "Trial, until Dec 29, 2026" && Text.Plan(new PlanInfo("personal", 1798545600, true, null)) == "Personal, ended Dec 29, 2026"
-    && Text.Plan(new PlanInfo("family", null, false, null)) == "Family", "a plan's name and date");
+Check(Text.Plan(new PlanInfo("trial", 1798545600, false, null, null, null)) == "Trial, until Dec 29, 2026" && Text.Plan(new PlanInfo("personal", 1798545600, true, null, null, null)) == "Personal, ended Dec 29, 2026"
+    && Text.Plan(new PlanInfo("family", null, false, null, null, null)) == "Family", "a plan's name and date");
 System.Globalization.CultureInfo.CurrentCulture = culture0;
 Check(await m.Added(signup.Account, signup.Unlock, signup.SecretKey, useHello: true), "onboarding opens the account");
 Check(!m.Locked && !m.Onboarding && hello.Prompts == 1, "turning on Windows Hello asked it once");

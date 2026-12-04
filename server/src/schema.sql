@@ -175,3 +175,18 @@ CREATE TABLE IF NOT EXISTS billing(
   customer TEXT PRIMARY KEY,
   account_id BLOB REFERENCES accounts(id) ON DELETE CASCADE,
   until INTEGER NOT NULL DEFAULT 0);
+
+-- Subscriptions bought in Google Play (`id`: the purchase token) and the App Store
+-- (its originalTransactionId): the account each pays for (deleted with it), how far
+-- it pays (when it stopped, once refunded, revoked, expired or on hold, or a free
+-- trial's end), whether it ever paid, and when the store said so last (ms). DESIGN "Plans".
+CREATE TABLE IF NOT EXISTS store_subs(
+  store TEXT NOT NULL,               -- play | apple
+  id TEXT NOT NULL,
+  account_id BLOB NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  until INTEGER NOT NULL DEFAULT 0,
+  paid INTEGER NOT NULL DEFAULT 0,
+  signed INTEGER NOT NULL DEFAULT 0,
+  retrying INTEGER NOT NULL DEFAULT 0, -- the store is retrying a failed renewal
+  PRIMARY KEY(store, id));
+CREATE INDEX IF NOT EXISTS store_subs_account ON store_subs(account_id);

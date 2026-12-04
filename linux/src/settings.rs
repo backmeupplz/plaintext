@@ -566,6 +566,17 @@ fn account_content(
             row.connect_activated(move |r| ui::open_url(r, &url));
             g.add(&row);
         }
+        // Rust passes on only Stripe's portal or a store's subscriptions page.
+        if let Some(url) = plan.manage {
+            let host = url.trim_start_matches("https://").split(['/', '?', '#']).next().unwrap_or_default().to_string();
+            let row = adw::ActionRow::new();
+            row.set_title("Manage subscription");
+            row.set_subtitle(&glib::markup_escape_text(&format!("At {host}")));
+            row.add_suffix(&gtk::Image::from_icon_name("adw-external-link-symbolic"));
+            row.set_activatable(true);
+            row.connect_activated(move |r| ui::open_url(r, &url));
+            g.add(&row);
+        }
         page.add(&g);
     }
 

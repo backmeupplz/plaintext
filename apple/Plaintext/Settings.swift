@@ -195,6 +195,10 @@ struct AccountSettings: View {
                     if linkOut, let url = plan.checkout.flatMap({ $0.hasPrefix("https://") ? URL(string: $0) : nil }) {
                         Link(destination: url) { Label("Subscribe at \(url.host() ?? "")", systemImage: "creditcard") }
                     }
+                    // Stripe's portal only where linking out is allowed, like Subscribe.
+                    if plan.billed != "stripe" || linkOut, let url = plan.manage.flatMap({ $0.hasPrefix("https://") ? URL(string: $0) : nil }) {
+                        Link(destination: url) { Label("Manage subscription", systemImage: "creditcard") }
+                    }
                 } footer: {
                     if plan.lapsed {
                         Text("This account is read-only until its plan is renewed. You can still read and export items and delete them for good, and new changes wait on this device until then. If it stays read-only for 12 months with no sign-in, it may be deleted, along with the vaults nobody else uses.")
@@ -529,8 +533,12 @@ struct DeleteAccount: View {
             Form {
                 Section {
                     Text("This deletes \(known.name) for good, with its agents, inbox and share links, and every vault nobody else uses. Vaults you share stay with the other members. Nobody can undo this or recover the data.")
-                    if model.account(known.id)?.plan != nil {
-                        Text("Its plan ends with it, and a subscription is cancelled right away. On Plaintext Cloud, the paid time it had left is refunded if you write to support@borodutch.com from the email address you paid with.")
+                    if let plan = model.account(known.id)?.plan {
+                        switch plan.billed {
+                        case "play": Text("Its plan ends with it, but its Google Play subscription doesn't: cancel it first under Manage subscription, or it keeps renewing.")
+                        case "apple": Text("Its plan ends with it, but its App Store subscription doesn't: cancel it first under Manage subscription, or it keeps renewing.")
+                        default: Text("Its plan ends with it, and a subscription is cancelled right away. On Plaintext Cloud, the paid time it had left is refunded if you write to support@borodutch.com from the email address you paid with.")
+                        }
                     }
                     if limited {
                         Text("A shared vault that counts against your storage is deleted for everyone if none of the others has room for it, unless you created it, still own it and this device can open it: then your account can't be deleted until one of them has room or you remove them.")

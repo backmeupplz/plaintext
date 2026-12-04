@@ -1191,6 +1191,117 @@ fn checkout_sessions() {
     assert!(bob.plan.is_some() && bob.checkout.is_none());
 }
 
+/// An App Store transaction (DESIGN "Plans") signed by the server's test chain.
+fn app_store_jws(payload: &serde_json::Value) -> String {
+    use base64::Engine;
+    use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
+    let chain = [&include_bytes!("../../server/src/store/testdata/leaf.der")[..], include_bytes!("../../server/src/store/testdata/ca.der"), include_bytes!("../../server/src/store/testdata/root.der")];
+    let header = serde_json::json!({ "alg": "ES256", "x5c": chain.map(|c| STANDARD.encode(c)) });
+    let msg = format!("{}.{}", URL_SAFE_NO_PAD.encode(header.to_string()), URL_SAFE_NO_PAD.encode(payload.to_string()));
+    let rng = ring::rand::SystemRandom::new();
+    let key = ring::signature::EcdsaKeyPair::from_pkcs8(&ring::signature::ECDSA_P256_SHA256_FIXED_SIGNING, include_bytes!("../../server/src/store/testdata/leaf.p8"), &rng).unwrap();
+    format!("{msg}.{}", URL_SAFE_NO_PAD.encode(key.sign(&rng, msg.as_bytes()).unwrap()))
+}
+
+/// Subscriptions bought in the App Store, over HTTP (DESIGN "Plans"): only for the
+/// person who bought it (not their agent), lifting the trial; `billed` and `manage`
+/// say where it's managed, and no Stripe checkout is offered; a refund
+/// notification ends the plan, still without a checkout while the store may be
+/// retrying. Deleting the account forgets the subscription. Play's routes are off here.
+#[test]
+fn store_billing() {
+    const MB: u64 = 1 << 20;
+    let cfg = plaintext_server::Config {
+        open_signup: true,
+        trial: Some(14 * 86400),
+        quota: Some(10 * MB),
+        trial_quota: Some(MB),
+        checkout: Some("https://buy.stripe.com/x".into()),
+        apple: Some(plaintext_server::Apple { bundle_id: "org.getplaintext.app".into(), products: vec!["cloud.monthly".into()] }),
+        apple_root: Some(include_bytes!("../../server/src/store/testdata/root.der").to_vec()),
+        ..Default::default()
+    };
+    let (url, path) = server_with(cfg);
+    let _ = join(Http::new(&url), "admin", "admin pw", None, "t");
+    let (bob_sk, mut bob) = join(Http::new(&url), "bob", "bob pw", None, "t");
+    let (_, mut alice) = join(Http::new(&url), "alice", "alice pw", None, "t");
+    bob.sync().unwrap();
+    assert!(bob.checkout.is_some() && bob.billed.is_none() && bob.manage.is_none());
+    let expires = now() + 30 * 86400;
+    let tx = |account: &[u8; 16], extra: serde_json::Value| {
+        let mut t = serde_json::json!({
+            "originalTransactionId": "2000000812345678", "transactionId": "2000000812345678", "bundleId": "org.getplaintext.app",
+            "productId": "cloud.monthly", "type": "Auto-Renewable Subscription", "environment": "Production",
+            "appAccountToken": plaintext_core::api::app_account_token(account), "expiresDate": expires * 1000, "signedDate": now() * 1000
+        });
+        t.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+        app_store_jws(&t)
+    };
+    let buy = |s: &Session<Http>, jws: String| status(s.call::<()>("POST", "/v1/billing/apple", Some(&ApplePurchase { transaction: jws })));
+    // Alice can't use bob's purchase, nor a forged one.
+    assert_eq!(buy(&alice, tx(&bob.account.id, serde_json::json!({}))), 403);
+    let mut forged = tx(&bob.account.id, serde_json::json!({}));
+    forged.insert(forged.rfind('.').unwrap() + 1, 'A');
+    assert_eq!(buy(&bob, forged), 400);
+    assert_eq!(buy(&bob, tx(&bob.account.id, serde_json::json!({}))), 200);
+    bob.sync().unwrap();
+    let plan = bob.plan.clone().unwrap();
+    assert!(plan.name == "personal" && plan.quota.is_none() && plan.until.unwrap() > expires);
+    assert_eq!((bob.billed.as_deref(), bob.manage.as_deref(), bob.checkout.as_deref()), (Some("apple"), Some("https://apps.apple.com/account/subscriptions"), None));
+    // A refund ends it now.
+    let notify = |kind: &str, jws: String, renewal: serde_json::Value| {
+        let mut n = serde_json::json!({ "notificationType": kind, "signedDate": now_ms(), "data": { "bundleId": "org.getplaintext.app", "environment": "Production", "signedTransactionInfo": jws } });
+        if !renewal.is_null() {
+            n["data"]["signedRenewalInfo"] = app_store_jws(&renewal).into();
+        }
+        let web: ureq::Agent = ureq::Agent::config_builder().http_status_as_error(false).build().into();
+        web.post(format!("{url}/v1/billing/apple/notify")).header("content-type", "application/json").send(serde_json::json!({ "signedPayload": app_store_jws(&n) }).to_string()).unwrap().status().as_u16()
+    };
+    assert_eq!(notify("REFUND", tx(&bob.account.id, serde_json::json!({ "revocationDate": now() * 1000 })), serde_json::Value::Null), 200);
+    bob.sync().unwrap();
+    assert!(bob.lapsed && bob.billed.as_deref() == Some("apple"));
+    assert!(bob.checkout.is_some(), "refunded, so nothing more to bill");
+    // While the App Store retries a failed renewal, it's renewed there, not billed twice.
+    let failed = tx(&bob.account.id, serde_json::json!({ "expiresDate": (now() - 4 * 86400) * 1000 }));
+    std::thread::sleep(std::time::Duration::from_millis(2));
+    assert_eq!(notify("DID_FAIL_TO_RENEW", failed, serde_json::json!({ "isInBillingRetryPeriod": true, "originalTransactionId": "2000000812345678" })), 200);
+    bob.sync().unwrap();
+    assert!(bob.lapsed && bob.checkout.is_none());
+    // A renewal the app sends ends the retrying.
+    assert_eq!(buy(&bob, tx(&bob.account.id, serde_json::json!({ "signedDate": now_ms() + 1000 }))), 200);
+    assert_eq!(count(&path, "SELECT COUNT(*) FROM store_subs WHERE retrying = 1"), 0);
+    // A refund in the billing grace period ends the grace period too.
+    let alice_id = alice.account.id;
+    let at = |extra: serde_json::Value| {
+        let mut e = serde_json::json!({ "originalTransactionId": "2000000855555555", "expiresDate": (now() - 86400) * 1000 });
+        e.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+        tx(&alice_id, e)
+    };
+    assert_eq!(buy(&alice, at(serde_json::json!({}))), 200);
+    let grace = serde_json::json!({ "gracePeriodExpiresDate": (now() + 16 * 86400) * 1000, "isInBillingRetryPeriod": true, "originalTransactionId": "2000000855555555" });
+    std::thread::sleep(std::time::Duration::from_millis(2));
+    assert_eq!(notify("DID_FAIL_TO_RENEW", at(serde_json::json!({})), grace.clone()), 200);
+    alice.sync().unwrap();
+    assert!(!alice.lapsed && alice.plan.clone().unwrap().until.unwrap() > now() + 16 * 86400);
+    std::thread::sleep(std::time::Duration::from_millis(2));
+    assert_eq!(notify("REFUND", at(serde_json::json!({ "revocationDate": now() * 1000 })), grace), 200);
+    alice.sync().unwrap();
+    assert!(alice.lapsed);
+    // Agents use their owner's plan.
+    let key = AgentKey::parse(&alice.create_agent("alice-bot").unwrap().0.encode()).unwrap();
+    let mut bot = Session::login(Http::new(&url), &derive_agent(&key), "ci").unwrap();
+    assert_eq!(buy(&bot, tx(&alice.account.id, serde_json::json!({ "originalTransactionId": "2000000899999999" }))), 403);
+    bot.sync().unwrap();
+    assert!(bot.billed.is_none() && bot.manage.is_none());
+    // Deleting the account forgets its subscription (only the person can cancel it in the store), so it can pay for another.
+    bob.delete_account(&derive("bob pw", &bob_sk)).unwrap();
+    assert_eq!(count(&path, "SELECT COUNT(*) FROM store_subs WHERE id = '2000000812345678'"), 0);
+    // Play isn't set up here, and its notifications need the push secret.
+    let web: ureq::Agent = ureq::Agent::config_builder().http_status_as_error(false).build().into();
+    assert_eq!(web.post(format!("{url}/v1/billing/play/rtdn?secret=x")).send("{}").unwrap().status().as_u16(), 404);
+    assert_eq!(status(alice.call::<()>("POST", "/v1/billing/play", Some(&PlayPurchase { token: "t".into() }))), 404);
+}
+
 /// `PLAINTEXT_QUOTA_MB` counts items, files, every roster and manifest of the
 /// vaults an account created. Writes that would add past it get 507; reads,
 /// deletes and key replacement always work.

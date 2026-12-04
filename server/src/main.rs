@@ -39,6 +39,7 @@ async fn main() {
             std::thread::sleep(std::time::Duration::from_secs(3600));
         }
     });
+    let list = |v: Option<String>| -> Vec<String> { v.map(|v| v.split(',').map(|p| p.trim().to_string()).filter(|p| !p.is_empty()).collect()).unwrap_or_default() };
     let cfg = plaintext_server::Config {
         setup_code: env("PLAINTEXT_SETUP_CODE"),
         open_signup: env("PLAINTEXT_SIGNUP").is_some_and(|v| v == "open"),
@@ -54,7 +55,7 @@ async fn main() {
         stripe_secret: env("PLAINTEXT_STRIPE_WEBHOOK_SECRET"),
         stripe_key: env("PLAINTEXT_STRIPE_API_KEY"),
         stripe_api: None,
-        stripe_prices: env("PLAINTEXT_STRIPE_PRICES").map(|v| v.split(',').map(|p| p.trim().to_string()).filter(|p| !p.is_empty()).collect()).unwrap_or_default(),
+        stripe_prices: list(env("PLAINTEXT_STRIPE_PRICES")),
         web_origins: std::iter::once(plaintext_server::WEB_ORIGIN.to_string())
             .chain(env("PLAINTEXT_WEB_ORIGINS").into_iter().flat_map(|v| v.split(',').map(|o| o.trim().trim_end_matches('/').to_string()).collect::<Vec<_>>()))
             .filter(|o| !o.is_empty())
@@ -70,7 +71,21 @@ async fn main() {
         mailgun: env("PLAINTEXT_MAILGUN_API_KEY").zip(env("PLAINTEXT_MAILGUN_DOMAIN")),
         mailgun_api: None,
         s3,
+        stripe_portal: env("PLAINTEXT_STRIPE_PORTAL_URL")
+            .inspect(|u| assert!(plaintext_core::api::manage_page(u) && u.starts_with("https://billing.stripe.com/"), "PLAINTEXT_STRIPE_PORTAL_URL is Stripe's customer portal login link, https://billing.stripe.com/p/login/...")),
+        play: env("PLAINTEXT_PLAY_PACKAGE").map(|package| {
+            let sa = env("PLAINTEXT_PLAY_SERVICE_ACCOUNT").expect("PLAINTEXT_PLAY_PACKAGE needs PLAINTEXT_PLAY_SERVICE_ACCOUNT: the JSON key of a service account that may read the app's purchases");
+            plaintext_server::Play::new(package, list(env("PLAINTEXT_PLAY_PRODUCTS")), &sa, env("PLAINTEXT_PLAY_RTDN_SECRET")).unwrap_or_else(|e| panic!("{e}"))
+        }),
+        play_api: None,
+        apple: env("PLAINTEXT_APPLE_BUNDLE_ID").map(|bundle_id| plaintext_server::Apple { bundle_id, products: list(env("PLAINTEXT_APPLE_PRODUCTS")) }),
+        apple_root: None,
+        store_tests: env("PLAINTEXT_STORE_TESTS").is_some_and(|v| v == "1"),
     };
+    if cfg.play.as_ref().is_some_and(|p| p.products.is_empty()) || cfg.apple.as_ref().is_some_and(|a| a.products.is_empty()) {
+        eprintln!("PLAINTEXT_PLAY_PACKAGE needs PLAINTEXT_PLAY_PRODUCTS, and PLAINTEXT_APPLE_BUNDLE_ID needs PLAINTEXT_APPLE_PRODUCTS: the subscription product ids a plan is sold under, comma-separated");
+        std::process::exit(1);
+    }
     if cfg.s3.is_none() && db.query_row("SELECT EXISTS(SELECT 1 FROM files WHERE object IS NOT NULL)", [], |r| r.get::<_, bool>(0)).expect("read database") {
         eprintln!("this database keeps attachments in a bucket: set PLAINTEXT_S3_BUCKET and the rest of PLAINTEXT_S3_* as before");
         std::process::exit(1);

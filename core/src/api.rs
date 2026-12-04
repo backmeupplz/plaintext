@@ -488,6 +488,15 @@ pub struct AccountResponse {
     /// (DESIGN "Plans"). Left out when false.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub lapsed: bool,
+    /// Where the subscription paying for the plan was bought: "stripe", "play" or
+    /// "apple" (DESIGN "Plans"). An app sells no second one, and offers `manage`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub billed: Option<String>,
+    /// Where the person manages (cancels, changes) that subscription: Stripe's
+    /// customer portal, Google Play's or the App Store's subscriptions page.
+    /// Open it only if `manage_page` says it's one of those.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub manage: Option<String>,
     /// Bytes counted against the quota: the vaults in `paid` and the share links and
     /// messages this account and its agents sent (DESIGN "Servers and accounts").
     #[serde(default)]
@@ -538,6 +547,36 @@ pub fn notice_link_ok(u: &str) -> bool {
 pub fn stripe_page(url: &str) -> bool {
     let host = url.strip_prefix("https://").and_then(|r| r.split(['/', '?', '#']).next());
     matches!(host, Some("buy.stripe.com" | "checkout.stripe.com")) && !url.chars().any(|c| c == '\\' || c == '@' || c.is_whitespace() || c.is_control())
+}
+
+/// Whether a `manage` link is Stripe's customer portal or Google Play's or the App
+/// Store's subscriptions page, on exactly that host and plain, as for `stripe_page`.
+pub fn manage_page(url: &str) -> bool {
+    let host = url.strip_prefix("https://").and_then(|r| r.split(['/', '?', '#']).next());
+    matches!(host, Some("billing.stripe.com" | "play.google.com" | "apps.apple.com")) && !url.chars().any(|c| c == '\\' || c == '@' || c.is_whitespace() || c.is_control())
+}
+
+/// The `appAccountToken` an App Store purchase for account `id` carries, so the
+/// server knows whom it pays for: the id itself, written as a UUID.
+pub fn app_account_token(id: &crate::crypto::Id) -> String {
+    let h = hex::encode(id);
+    format!("{}-{}-{}-{}-{}", &h[..8], &h[8..12], &h[12..16], &h[16..20], &h[20..])
+}
+
+/// `POST /v1/billing/play`: a Google Play subscription bought with the
+/// account id (hex) as its `obfuscatedAccountId`.
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct PlayPurchase {
+    /// The purchase's `purchaseToken`.
+    pub token: String,
+}
+
+/// `POST /v1/billing/apple`: an App Store subscription bought with
+/// `app_account_token` as its `appAccountToken`.
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct ApplePurchase {
+    /// The transaction's JWS (StoreKit 2's `jwsRepresentation`).
+    pub transaction: String,
 }
 
 /// `POST /v1/account/notice`: the person has read this notice, so it isn't shown again.
