@@ -31,6 +31,24 @@ class AutofillTest {
         for (s in listOf("username null", "login_email email", "quantity null", "qr null", "researcher_id null", "jquery null")) assertFalse(s, Form.searchish(s))
     }
 
+    @Test
+    fun browserTargets() {
+        assertEquals("https://example.com", Form.target("com.android.chrome", "example.com", "https", true))
+        assertEquals("http://example.com", Form.target("com.android.chrome", "example.com", null, true))
+        // A listed name without its key, or no page at all: the app's own logins.
+        assertEquals("androidapp://com.android.chrome", Form.target("com.android.chrome", "example.com", "https", false))
+        assertEquals("androidapp://com.android.chrome", Form.target("com.android.chrome", null, null, true))
+    }
+
+    @Test
+    fun browserCerts() {
+        for ((pkg, certs) in Browsers.CERTS) for (c in certs) {
+            assertTrue("$pkg $c", c.matches(Regex("([0-9A-F]{2}:){31}[0-9A-F]{2}")))
+            assertEquals(32, Browsers.bytes(c).size)
+        }
+        assertEquals(0xF0.toByte(), Browsers.bytes(Browsers.CERTS.getValue("com.android.chrome")[0])[0])
+    }
+
     /** AutofillId has no public constructor (and android.jar's stubs throw): one made without running any. */
     private val fieldId = sun.misc.Unsafe::class.java.getDeclaredField("theUnsafe").run { isAccessible = true; get(null) as sun.misc.Unsafe }
         .allocateInstance(android.view.autofill.AutofillId::class.java) as android.view.autofill.AutofillId

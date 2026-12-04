@@ -64,7 +64,7 @@ import uniffi.plaintext_ffi.ItemSummary
 
 /**
  * The fields of a screen Autofill asked about, and what they belong to: a web page (only when a
- * known browser says so) or the app itself, named `androidapp://<package>` as saved logins name apps.
+ * known browser, see [Browsers], says so) or the app itself, named `androidapp://<package>` as saved logins name apps.
  */
 class Form(
     val target: String, val label: String, val username: AutofillId?, val password: AutofillId?, val usernameValue: String?, val passwordValue: String?,
@@ -81,23 +81,11 @@ class Form(
 
     companion object {
         /**
-         * Browsers whose web domain we believe. Any other app could claim any domain in its views, so
-         * a domain from it means nothing: it gets the logins saved for the app itself. Only maintained
-         * browsers: a discontinued one's package (or a generic Chromium build's) could be published by anyone.
-         * ponytail: trusted by package name alone; pinning each browser's signing certificate
-         * (PackageManager.hasSigningCertificate) is the upgrade, for a sideloaded app that takes a listed name.
+         * The page or app to match logins against: the page only when [browser] (see [Browsers]), since any other app
+         * can claim any domain in its views. A browser without a scheme counts as http, so https logins stay out.
          */
-        val BROWSERS = setOf(
-            "com.android.chrome", "com.chrome.beta", "com.chrome.dev", "com.chrome.canary", "app.vanadium.browser",
-            "com.brave.browser", "com.microsoft.emmx", "com.sec.android.app.sbrowser",
-            "com.duckduckgo.mobile.android", "com.opera.browser", "com.vivaldi.browser",
-            "org.mozilla.firefox", "org.mozilla.firefox_beta", "org.mozilla.fenix", "org.mozilla.focus", "org.mozilla.klar",
-            "org.torproject.torbrowser", "org.ironfoxoss.ironfox", "io.github.forkmaintainers.iceraven",
-        )
-
-        /** The page or app to match logins against. A browser without a scheme counts as http, so https logins stay out. */
-        fun target(pkg: String, domain: String?, scheme: String?): String =
-            if (domain != null && pkg in BROWSERS) "${scheme ?: "http"}://$domain" else "androidapp://$pkg"
+        fun target(pkg: String, domain: String?, scheme: String?, browser: Boolean): String =
+            if (domain != null && browser) "${scheme ?: "http"}://$domain" else "androidapp://$pkg"
 
         fun parse(context: Context, s: AssistStructure): Form? {
             val pkg = s.activityComponent.packageName
@@ -118,7 +106,7 @@ class Form(
             // Fields in another frame than the password: no telling which site they belong to.
             if (user?.domain != main.domain) user = null
             if (newPass?.domain != main.domain) newPass = null
-            val target = target(pkg, main.domain, main.scheme)
+            val target = target(pkg, main.domain, main.scheme, main.domain != null && Browsers.trusted(context, pkg))
             val app = target.startsWith("androidapp://")
             val label = if (app) appLabel(context, pkg) else main.domain!!.removePrefix("www.")
             fun text(f: F?) = f?.node?.autofillValue?.takeIf { it.isText }?.textValue?.toString()?.takeIf { it.isNotEmpty() }
@@ -298,8 +286,8 @@ private fun Activity.fillWith(d: Dataset) {
  * saved for this site or app (title and username only: each fills through [AutofillLoginActivity], which
  * checks the lock again, since the system re-offers a response later without asking), plus a search of every login.
  * The app being filled holds each row's IntentSender, so while unlocked it can fire one itself and get that login
- * without a tap: only one saved for that very app (or, from a listed browser, for the site it asked about).
- * ponytail: apps match by package name only, as Bitwarden does; checking the signing certificate (Digital Asset Links) is the upgrade if a look-alike sideloaded app matters. Browsers likewise, see [Form.BROWSERS].
+ * without a tap: only one saved for that very app (or, from a listed browser signed with its key, for the site it asked about).
+ * ponytail: apps match by package name only, as Bitwarden does; checking the signing certificate (Digital Asset Links) is the upgrade if a look-alike sideloaded app matters.
  */
 class PlaintextAutofill : AutofillService() {
     /**
