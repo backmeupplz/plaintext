@@ -2031,11 +2031,18 @@ impl<T: AsyncTransport> Session<T> {
     /// See `share_vault`.
     pub async fn share_vault_async(&mut self, id: &Hex, username: &str, role: Role, expires: Option<u64>) -> Result<()> {
         self.check_share(id, username)?;
-        self.grant_vault_async(id, username, role, expires, true).await
+        self.grant_vault_async(id, username, role, expires, true, false).await
     }
 
-    /// See `grant_vault`.
-    pub(crate) async fn grant_vault_async(&mut self, id: &Hex, username: &str, role: Role, expires: Option<u64>, check: bool) -> Result<()> {
+    /// See `add_member`.
+    pub async fn add_member_async(&mut self, id: &Hex, username: &str, role: Role) -> Result<()> {
+        self.check_share(id, username)?;
+        self.grant_vault_async(id, username, role, None, true, true).await
+    }
+
+    /// See `grant_vault`. With `add_only`, refused when the synced roster gives
+    /// `username` access already.
+    pub(crate) async fn grant_vault_async(&mut self, id: &Hex, username: &str, role: Role, expires: Option<u64>, check: bool, add_only: bool) -> Result<()> {
         if !self.keyring.contacts.contains_key(username) {
             self.pin_user_async(username).await?;
         }
@@ -2057,6 +2064,13 @@ impl<T: AsyncTransport> Session<T> {
         // Again on the roster as synced: a member this device still listed may have left meanwhile.
         if check {
             self.check_share(id, username)?;
+        }
+        // Checked on the synced roster, not this device's snapshot: another device may have added them meanwhile.
+        if add_only && v.role(username, now()).is_some() {
+            return Err(Error::Refused(format!(
+                "{username} already has access to {}. To change what it can do, share the vault with it again from the vault's Members.",
+                v.meta.name
+            )));
         }
         let update = v.grant(&self.me(), &self.keyring, username, role, expires, now())?;
         self.post_roster_async(id, update).await?;
@@ -2742,6 +2756,13 @@ impl<T: Transport> Session<T> {
         block_on(self.share_vault_async(id, username, role, expires))
     }
 
+    /// `share_vault` that only adds: refused, changing nothing, when `username`
+    /// has unexpired access already, so it never lowers a role (which would
+    /// replace the vault key) or shortens access. For answering an agent's request.
+    pub fn add_member(&mut self, id: &Hex, username: &str, role: Role) -> Result<()> {
+        block_on(self.add_member_async(id, username, role))
+    }
+
     #[cfg(test)]
     pub(crate) fn remove_members(&mut self, id: &Hex, who: Option<&str>) -> Result<()> {
         block_on(self.remove_members_async(id, who))
@@ -2756,7 +2777,7 @@ impl<T: Transport> Session<T> {
     /// a signup vault shared before the check existed.
     #[cfg(test)]
     pub(crate) fn grant_vault(&mut self, id: &Hex, username: &str, role: Role, expires: Option<u64>, check: bool) -> Result<()> {
-        block_on(self.grant_vault_async(id, username, role, expires, check))
+        block_on(self.grant_vault_async(id, username, role, expires, check, false))
     }
 
     /// Remove someone and replace the vault key.

@@ -869,6 +869,10 @@ fn the_web_app_shares_and_reads_its_inbox() {
     assert_eq!((v["name"].as_str(), v["members"].as_u64()), (Some("Home"), Some(2)));
     run(sync(&mut bob)).unwrap();
     assert!(vaults(&bob).iter().any(|v| v["id"] == fam.as_str() && v["role"] == "writer"));
+    // The Inbox's grant only adds: a writer stays one.
+    assert!(matches!(run(add_member(&mut alice, &fam, "Bob", "reader")), Err(Error::Refused(m)) if m.contains("bob already has access to Home")));
+    assert!(matches!(run(add_member(&mut alice, &fam, "bob", "boss")), Err(Error::Refused(_))));
+    assert_eq!(members(&alice, &fam).unwrap()[1]["role"].as_str(), Some("writer"));
 
     // Carol, found before alice's devices verified her invite: unverified until her scanned code matches.
     let c = run(signup(t, "carol", "carol pw", Some(&plaintext_client::parse_invite_link(&run(invite(&mut alice, &url)).unwrap()).unwrap().1), "Web")).unwrap();

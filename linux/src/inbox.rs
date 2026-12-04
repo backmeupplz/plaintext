@@ -178,7 +178,8 @@ fn entry(m: &Rc<Model>, account: &str, e: &InboxEntry) -> gtk::Widget {
                                 m.act_key(
                                     &key,
                                     move |c| {
-                                        c.share_vault(a2.clone(), vid, from2, Role::Reader, None)?;
+                                        // Only adds: refused when another device gave it access since this one synced.
+                                        c.add_member(a2.clone(), vid, from2, Role::Reader)?;
                                         c.dismiss_message(a2, id2)
                                     },
                                     move |m, _| {

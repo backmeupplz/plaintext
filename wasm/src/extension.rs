@@ -843,6 +843,13 @@ pub async fn share_vault<T: AsyncTransport>(s: &mut Session<T>, vault: &str, use
     s.share_vault_async(&vault_id(vault)?, &username.trim().to_lowercase(), role, expires).await
 }
 
+/// `share_vault` that only adds, without expiry (`Session::add_member`): refused
+/// when the synced roster gives `username` access already.
+pub async fn add_member<T: AsyncTransport>(s: &mut Session<T>, vault: &str, username: &str, role: &str) -> Result<(), Error> {
+    let role = role_of(role)?;
+    s.add_member_async(&vault_id(vault)?, &username.trim().to_lowercase(), role).await
+}
+
 /// Remove someone and replace the vault key.
 pub async fn revoke<T: AsyncTransport>(s: &mut Session<T>, vault: &str, username: &str) -> Result<(), Error> {
     s.revoke_async(&vault_id(vault)?, username).await
@@ -1648,6 +1655,15 @@ impl Account {
     pub async fn share_vault(&self, vault: String, username: String, role: String, expires: Option<f64>) -> Result<(), JsValue> {
         let mut s = self.take()?;
         let r = share_vault(&mut s, &vault, &username, &role, expires.map(|e| e as u64)).await;
+        *self.0.borrow_mut() = Some(s);
+        r.map_err(js_err)
+    }
+
+    /// See `add_member`.
+    #[wasm_bindgen(js_name = addMember)]
+    pub async fn add_member(&self, vault: String, username: String, role: String) -> Result<(), JsValue> {
+        let mut s = self.take()?;
+        let r = add_member(&mut s, &vault, &username, &role).await;
         *self.0.borrow_mut() = Some(s);
         r.map_err(js_err)
     }

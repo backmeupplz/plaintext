@@ -1730,6 +1730,16 @@ impl PlaintextApp {
         self.with(&account, |s| Ok(s.share_vault(&id, &username, role.into(), expires)?))
     }
 
+    /// `share_vault` that only adds, without expiry: refused, changing nothing,
+    /// when the vault's roster (synced first) already gives `username` access.
+    /// The Inbox answers an agent's request with this, so a device that hasn't
+    /// seen another one make the agent a writer can't lower it to a reader.
+    pub fn add_member(&self, account: String, vault: String, username: String, role: Role) -> Res<()> {
+        let id = hex_id(&vault)?;
+        let username = username.trim().to_lowercase();
+        self.with(&account, |s| Ok(s.add_member(&id, &username, role.into())?))
+    }
+
     /// Remove someone and replace the vault key.
     pub fn revoke(&self, account: String, vault: String, username: String) -> Res<()> {
         let id = hex_id(&vault)?;

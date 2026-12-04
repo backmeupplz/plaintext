@@ -112,7 +112,8 @@ sealed class InboxPage
                         var i = new MenuFlyoutItem { Text = $"{name} (can view)" };
                         i.Click += (_, _) => model.Act(key, async () =>
                         {
-                            await model.Call(c => c.ShareVault(account, v.Id, e.From, Role.Reader, null));
+                            // Only adds: refused when another device gave it access since this one synced, which then shows.
+                            try { await model.Call(c => c.AddMember(account, v.Id, e.From, Role.Reader)); } catch { model.Reload(); throw; }
                             await model.Call(c => c.DismissMessage(account, e.Id));
                             model.DropInbox(account, e.Id);
                             model.SyncAll();

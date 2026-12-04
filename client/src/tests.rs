@@ -252,6 +252,30 @@ fn personal_is_never_shared_with_anyone_new() {
     assert!(alice.vaults[&personal].role("bob", now()).is_none());
 }
 
+#[test]
+fn add_member_never_lowers() {
+    let (url, _path) = server();
+    let (ask, mut alice) = join(Http::new(&url), "alice", "alice pw", Some("first-run-code"), "laptop");
+    let code = alice.invite().unwrap();
+    let (_, mut bob) = join(Http::new(&url), "bob", "bob pw", Some(&code), "phone");
+    let team = alice.create_vault("Team").unwrap();
+    let mut alice2 = login(&url, "alice pw", &ask);
+    alice2.sync().unwrap();
+    // The laptop makes bob a writer; the second device hasn't seen it when it answers his request.
+    alice.share_vault(&team, "bob", Role::Writer, None).unwrap();
+    let r = |s: &Session<Http>| s.vaults[&team].roster.as_ref().map(|r| (r.version, r.epoch)).unwrap();
+    let before = r(&alice);
+    assert!(alice2.vaults[&team].role("bob", now()).is_none());
+    let err = alice2.add_member(&team, "bob", Role::Reader).unwrap_err();
+    assert!(matches!(&err, Error::Refused(m) if m.contains("bob already has access to Team")), "{err}");
+    // Nothing changed: he's still a writer, under the same roster and key.
+    alice.sync().unwrap();
+    assert_eq!(alice2.vaults[&team].role("bob", now()), Some(Role::Writer));
+    assert_eq!((r(&alice), r(&alice2)), (before, before));
+    bob.sync().unwrap();
+    assert_eq!(bob.vaults[&team].role("bob", now()), Some(Role::Writer));
+}
+
 fn evil(url: &str) -> Evil {
     Evil { inner: Http::new(url), old_keyring: Default::default(), hide: Default::default(), replay: Default::default(), files_now: Default::default(), listings: Default::default() }
 }

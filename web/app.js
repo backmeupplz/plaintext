@@ -2127,7 +2127,8 @@ function grantDialog(m, drop) {
     d.hold(true)
     err.textContent = ''
     try {
-      await ask('shareVault', { key: m.key, vault: v.id, username: m.from, role: 'reader' })
+      // Only adds: refused when another device gave it access since this one looked.
+      await ask('addMember', { key: m.key, vault: v.id, username: m.from, role: 'reader' })
       // Access is given either way; a request that couldn't be dismissed stays to dismiss by hand.
       const dismissed = await ask('dismissMessage', { key: m.key, id: m.id }).then(() => true, () => false)
       d.hold(false)
@@ -2137,21 +2138,30 @@ function grantDialog(m, drop) {
     } catch (x) {
       err.textContent = explain(x)
       for (const x of d.querySelectorAll('.target')) x.disabled = !!x.dataset.has
+      await mark(v, b) // the grant synced its members: a refusal shows here too
     } finally {
       d.hold(false)
       busy(b, false)
+      if (b.dataset.has) b.disabled = true
     }
   }
-  const targets = vs.map((v) => {
-    // Off until its members say the agent isn't one: giving it view access then would lower a writer and replace the vault key.
-    const b = el('button', { type: 'button', class: 'target', disabled: true, 'data-has': '1', onclick: () => go(v, b) }, icon('folder'), el('span', {}, v.name || 'Unnamed vault'))
+  const mark = (v, b) =>
     ask('members', { key: m.key, vault: v.id })
       .then((ms) => {
-        if (ms.some((x) => x.username === m.from && !(x.expires && x.expires <= Date.now() / 1000))) return b.append(el('span', { class: 'note' }, 'already has access'))
+        if (ms.some((x) => x.username === m.from && !(x.expires && x.expires <= Date.now() / 1000))) {
+          b.dataset.has = '1'
+          b.disabled = true
+          if (!b.querySelector('.note')) b.append(el('span', { class: 'note' }, 'already has access'))
+          return
+        }
         delete b.dataset.has
         b.disabled = !!d.busy // a grant running for another vault turns it back on when it fails
       })
-      .catch((x) => (err.textContent = explain(x)))
+      .catch((x) => (err.textContent ||= explain(x))) // keeps a refusal shown above it
+  const targets = vs.map((v) => {
+    // Off until its members say the agent isn't one: giving it view access then would lower a writer and replace the vault key.
+    const b = el('button', { type: 'button', class: 'target', disabled: true, 'data-has': '1', onclick: () => go(v, b) }, icon('folder'), el('span', {}, v.name || 'Unnamed vault'))
+    mark(v, b)
     return b
   })
   const d = sheet(

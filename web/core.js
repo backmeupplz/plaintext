@@ -895,6 +895,10 @@ const handlers = {
   shareVault({ key, vault, username, role, expires }) {
     return serial(() => change(key, (a) => a.shareVault(vault, username, role, expires ?? null)))
   },
+  /** `shareVault` that only adds: refused when the synced roster gives `username` access already. */
+  addMember({ key, vault, username, role }) {
+    return serial(() => change(key, (a) => a.addMember(vault, username, role)))
+  },
   revoke({ key, vault, username }) {
     return serial(() => change(key, (a) => a.revoke(vault, username)))
   },

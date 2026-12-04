@@ -123,7 +123,8 @@ struct InboxRow: View {
 
     private func grant(_ vault: String) {
         run {
-            try await model.call { try $0.shareVault(account: account, vault: vault, username: entry.from, role: .reader, expires: nil) }
+            // Only adds: refused when another device gave it access since this one synced, which then shows.
+            do { try await model.call { try $0.addMember(account: account, vault: vault, username: entry.from, role: .reader) } } catch { model.reload(); throw error }
             try await model.call { try $0.dismissMessage(account: account, message: entry.id) }
             drop()
             await model.syncAll()

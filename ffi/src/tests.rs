@@ -353,6 +353,12 @@ fn app_end_to_end() {
     std::thread::sleep(std::time::Duration::from_millis(3100));
     alice.inbox(a.clone()).unwrap(); // a fresh snapshot; a sync would remove bob
     assert!(has(&work) && !has(&view) && alice.vaults().iter().any(|v| v.id == view && v.members.contains(&"bob".to_string())));
+    // The Inbox's grant only adds: a writer stays one, and access that ran out is given again.
+    let role = |v: &str| alice.members(a.clone(), v.into()).unwrap().into_iter().find(|m| m.username == "bob").map(|m| m.role);
+    assert!(matches!(alice.add_member(a.clone(), work.clone(), "bob".into(), Role::Reader), Err(PlaintextError::Invalid { message }) if message.contains("already has access to Work")));
+    assert_eq!(role(&work), Some(Role::Writer));
+    alice.add_member(a.clone(), view.clone(), " Bob ".into(), Role::Reader).unwrap();
+    assert!(has(&view) && role(&view) == Some(Role::Reader));
     let link = alice.create_link(a.clone(), work.clone(), moved.clone(), "https://vault.family.org/s/".into(), 3600, true).unwrap();
     assert!(link.starts_with(&format!("https://vault.family.org/s/#{url}/")), "{link}");
     assert!(alice.create_link(a.clone(), work.clone(), moved.clone(), "".into(), 3600, true).unwrap().starts_with("https://getplaintext.org/s/#"));

@@ -180,7 +180,8 @@ private fun InboxRow(account: String, e: InboxEntry) {
                     Text("${v.name} (can view)", color = P.fg, modifier = Modifier.fillMaxWidth().clickable {
                         grant = false
                         model.act(key) {
-                            model.call { it.shareVault(account, v.id, e.from, Role.READER, null) }
+                            // Only adds: refused when another device gave it access since this one synced, which then shows.
+                            try { model.call { it.addMember(account, v.id, e.from, Role.READER) } } catch (x: Exception) { model.reload(); throw x }
                             model.call { it.dismissMessage(account, e.id) }
                             drop()
                             model.syncAll()
