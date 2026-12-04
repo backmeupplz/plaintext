@@ -55,6 +55,66 @@ export class Account {
         return ret;
     }
     /**
+     * See `change_password` (`sealed`: base64). The server's refusal of the
+     * current password is `wrong_password`, never `signed_out`: the session lives on.
+     * @param {string} old
+     * @param {string} _new
+     * @param {string} sealed
+     * @returns {Promise<void>}
+     */
+    changePassword(old, _new, sealed) {
+        let ptr0, len0, ptr1, len1, ptr2, len2;
+        try {
+            ptr0 = passStringToWasm0(old, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(_new, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = passStringToWasm0(sealed, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len2 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.account_changePassword(this.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2);
+        return ret;
+    }
+    /**
+     * See `delete_account` (`sealed`: base64). The server's refusals (the only
+     * owner of a vault others use, say) come as `refused`, in its words.
+     * @param {string} password
+     * @param {string} sealed
+     * @param {string} username
+     * @returns {Promise<void>}
+     */
+    deleteAccount(password, sealed, username) {
+        let ptr0, len0, ptr1, len1, ptr2, len2;
+        try {
+            ptr0 = passStringToWasm0(password, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(sealed, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = passStringToWasm0(username, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len2 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.account_deleteAccount(this.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2);
+        return ret;
+    }
+    /**
+     * See `delete_check`, as JSON `{limited, plan}`.
+     * @returns {Promise<string>}
+     */
+    deleteCheck() {
+        const ret = wasm.account_deleteCheck(this.__wbg_ptr);
+        return ret;
+    }
+    /**
      * @param {string} vault
      * @returns {Promise<number>}
      */
@@ -73,6 +133,17 @@ export class Account {
         const ptr0 = passStringToWasm0(id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
         const len0 = WASM_VECTOR_LEN;
         const ret = wasm.account_dismissNotice(this.__wbg_ptr, ptr0, len0);
+        return ret;
+    }
+    /**
+     * Sign out another device (an id from `sessions`).
+     * @param {string} id
+     * @returns {Promise<void>}
+     */
+    endSession(id) {
+        const ptr0 = passStringToWasm0(id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.account_endSession(this.__wbg_ptr, ptr0, len0);
         return ret;
     }
     /**
@@ -274,6 +345,33 @@ export class Account {
         }
     }
     /**
+     * See `move_item`: `to` is the account whose vault `toVault` is (this one, or another).
+     * @param {string} vault
+     * @param {string} id
+     * @param {Account} to
+     * @param {string} to_vault
+     * @returns {Promise<string>}
+     */
+    moveItem(vault, id, to, to_vault) {
+        _assertClass(to, Account);
+        let ptr0, len0, ptr1, len1, ptr2, len2;
+        try {
+            ptr0 = passStringToWasm0(vault, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = passStringToWasm0(to_vault, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len2 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.account_moveItem(this.__wbg_ptr, ptr0, len0, ptr1, len1, to.__wbg_ptr, ptr2, len2);
+        return ret;
+    }
+    /**
      * The server's notice as of the last sync, `{id, text, url}` (`url` may be
      * null), or null: show it once, as plain text from the server, and
      * `dismissNotice` when the person has read it.
@@ -364,6 +462,29 @@ export class Account {
             throw e;
         }
         const ret = wasm.account_putItem(this.__wbg_ptr, ptr0, len0, ptr1, len1, val4, ptr2, len2);
+        return ret;
+    }
+    /**
+     * See `restore_version`.
+     * @param {string} vault
+     * @param {string} id
+     * @param {number} index
+     * @returns {Promise<void>}
+     */
+    restoreVersion(vault, id, index) {
+        const val3 = +index;
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(vault, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.account_restoreVersion(this.__wbg_ptr, ptr0, len0, ptr1, len1, val3);
         return ret;
     }
     /**
@@ -551,6 +672,14 @@ export class Account {
         } finally {
             wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
         }
+    }
+    /**
+     * See `sessions`, as JSON.
+     * @returns {Promise<string>}
+     */
+    sessions() {
+        const ret = wasm.account_sessions(this.__wbg_ptr);
+        return ret;
     }
     /**
      * @param {string} vault
@@ -1072,6 +1201,40 @@ export class SignupResult {
 if (Symbol.dispose) SignupResult.prototype[Symbol.dispose] = SignupResult.prototype.free;
 
 /**
+ * The sign-in code another device scans: see `plaintext_client::device_code`.
+ * @param {string} server
+ * @param {string} username
+ * @param {string} secret_key
+ * @returns {string}
+ */
+export function deviceCode(server, username, secret_key) {
+    let deferred4_0;
+    let deferred4_1;
+    try {
+        let ptr0, len0, ptr1, len1, ptr2, len2;
+        try {
+            ptr0 = passStringToWasm0(server, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(username, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = passStringToWasm0(secret_key, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len2 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.deviceCode(ptr0, len0, ptr1, len1, ptr2, len2);
+        deferred4_0 = ret[0];
+        deferred4_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
+    }
+}
+
+/**
  * A password from the generator: `{"type":"random","length":20,"digits":true,"symbols":true}`,
  * `{"type":"memorable","words":4,"separator":"-","capitalize":false,"number":false}`
  * (`number` is optional) or `{"type":"pin","length":6}`.
@@ -1212,6 +1375,42 @@ export function openForKey(account_id, output, cred, sealed) {
 }
 
 /**
+ * See `open_secret_key` (`sealed`: base64).
+ * @param {string} password
+ * @param {string} sealed
+ * @returns {string}
+ */
+export function openSecretKey(password, sealed) {
+    let deferred4_0;
+    let deferred4_1;
+    try {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(password, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(sealed, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.openSecretKey(ptr0, len0, ptr1, len1);
+        var ptr3 = ret[0];
+        var len3 = ret[1];
+        if (ret[3]) {
+            ptr3 = 0; len3 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred4_0 = ptr3;
+        deferred4_1 = len3;
+        return getStringFromWasm0(ptr3, len3);
+    } finally {
+        wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
+    }
+}
+
+/**
  * @param {string} id_hex
  * @param {string} blob_b64
  * @param {string} key_hex
@@ -1236,6 +1435,101 @@ export function open_link(id_hex, blob_b64, key_hex) {
             throw e;
         }
         const ret = wasm.open_link(ptr0, len0, ptr1, len1, ptr2, len2);
+        var ptr4 = ret[0];
+        var len4 = ret[1];
+        if (ret[3]) {
+            ptr4 = 0; len4 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred5_0 = ptr4;
+        deferred5_1 = len4;
+        return getStringFromWasm0(ptr4, len4);
+    } finally {
+        wasm.__wbindgen_free(deferred5_0, deferred5_1, 1);
+    }
+}
+
+/**
+ * A sign-in code's `{server, username, secret_key}` as JSON, or null if it isn't one.
+ * @param {string} code
+ * @returns {string | undefined}
+ */
+export function parseDeviceCode(code) {
+    const ptr0 = passStringToWasm0(code, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.parseDeviceCode(ptr0, len0);
+    let v2;
+    if (ret[0] !== 0) {
+        v2 = getStringFromWasm0(ret[0], ret[1]);
+        wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+    }
+    return v2;
+}
+
+/**
+ * See `qr_path`: `{size, path}` as JSON, or null if the text doesn't fit a QR code.
+ * @param {string} text
+ * @returns {string | undefined}
+ */
+export function qrCode(text) {
+    const ptr0 = passStringToWasm0(text, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.qrCode(ptr0, len0);
+    let v2;
+    if (ret[0] !== 0) {
+        v2 = getStringFromWasm0(ret[0], ret[1]);
+        wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+    }
+    return v2;
+}
+
+/**
+ * See `read_qr`.
+ * @param {number} width
+ * @param {number} height
+ * @param {Uint8Array | number[]} luma
+ * @returns {string | undefined}
+ */
+export function readQr(width, height, luma) {
+    const val2 = +width;
+    const val3 = +height;
+    const ptr0 = passArray8ToWasm0(luma, wasm.__wbindgen_malloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.readQr(val2, val3, ptr0, len0);
+    let v4;
+    if (ret[0] !== 0) {
+        v4 = getStringFromWasm0(ret[0], ret[1]);
+        wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+    }
+    return v4;
+}
+
+/**
+ * See `reseal_secret_key`, in base64.
+ * @param {string} old
+ * @param {string} _new
+ * @param {string} sealed
+ * @returns {string}
+ */
+export function resealSecretKey(old, _new, sealed) {
+    let deferred5_0;
+    let deferred5_1;
+    try {
+        let ptr0, len0, ptr1, len1, ptr2, len2;
+        try {
+            ptr0 = passStringToWasm0(old, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(_new, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = passStringToWasm0(sealed, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len2 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.resealSecretKey(ptr0, len0, ptr1, len1, ptr2, len2);
         var ptr4 = ret[0];
         var len4 = ret[1];
         if (ret[3]) {
@@ -1488,7 +1782,7 @@ function __wbg_get_imports() {
             return ret;
         },
         __wbindgen_generic_0000000000000001: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 36, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 41, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
             const ret = makeMutClosure(arg0, arg1, wasm_bindgen_f6ec4a5e3a83ab8b___convert__closures_____invoke___wasm_bindgen_f6ec4a5e3a83ab8b___JsValue__core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_f6ec4a5e3a83ab8b___JsError___true_);
             return ret;
         },
@@ -1545,6 +1839,12 @@ function addToExternrefTable0(obj) {
     const idx = wasm.__externref_table_alloc();
     wasm.__wbindgen_externrefs.set(idx, obj);
     return idx;
+}
+
+function _assertClass(instance, klass) {
+    if (!(instance instanceof klass)) {
+        throw new Error(`expected instance of ${klass.name}`);
+    }
 }
 
 const CLOSURE_DTORS = (typeof FinalizationRegistry === 'undefined')
@@ -1616,6 +1916,13 @@ function makeMutClosure(arg0, arg1, f) {
     };
     CLOSURE_DTORS.register(real, state, state);
     return real;
+}
+
+function passArray8ToWasm0(arg, malloc) {
+    const ptr = malloc(arg.length * 1, 1) >>> 0;
+    getUint8ArrayMemory0().set(arg, ptr / 1);
+    WASM_VECTOR_LEN = arg.length;
+    return ptr;
 }
 
 function passStringToWasm0(arg, malloc, realloc) {

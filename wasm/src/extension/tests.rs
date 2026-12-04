@@ -518,6 +518,108 @@ fn the_web_app_signs_up_and_edits_items() {
     assert!(run(signup(t, "bob", "pw", Some("letmein"), "Web")).unwrap().session.is_ok());
 }
 
+#[test]
+fn the_web_app_manages_its_account() {
+    let url = server_with(plaintext_server::Config { open_signup: true, ..Default::default() });
+    let t = || Later(Http::new(&url));
+    let r = run(signup(t, "carol", "old password", None, "Web")).unwrap();
+    let mut s = r.session.unwrap();
+    let sealed = crypto::seal_secret_key("old password", &SecretKey::parse(&r.secret_key).unwrap());
+    let (mut phone, _) = run(add(Later(Http::new(&url)), "old password", &r.secret_key, "Phone")).unwrap();
+
+    // The kit and Add a device open the Secret Key with the password, and only with it.
+    assert_eq!(open_secret_key("old password", &sealed).unwrap(), r.secret_key);
+    assert_eq!(code(&open_secret_key("wrong", &sealed).unwrap_err()), "tampered");
+    let dc = plaintext_client::device_code(&url, "carol", &r.secret_key);
+    assert_eq!(plaintext_client::parse_device_code(&dc), Some((url.clone(), "carol".into(), r.secret_key.clone())));
+    assert_eq!(plaintext_client::parse_device_code("plaintext:device:carol:A1-nope:https://x"), None);
+
+    // Devices: both, this one current; signing the phone out ends its session.
+    let list = run(sessions(&s)).unwrap();
+    let list = list.as_array().unwrap();
+    assert_eq!(list.len(), 2);
+    let other = list.iter().find(|x| x["current"] == false).unwrap();
+    assert_eq!(other["device"], "Phone");
+    run(s.end_session_async(other["id"].as_str().unwrap())).unwrap();
+    assert!(matches!(run(sync(&mut phone)), Err(Error::Server(401, _))));
+
+    // A wrong current password changes nothing; the right one signs the other devices out, not this one.
+    let (mut phone, _) = run(add(Later(Http::new(&url)), "old password", &r.secret_key, "Phone")).unwrap();
+    assert_eq!(code(&run(change_password(&s, "wrong", "new password", &sealed)).unwrap_err()), "tampered");
+    let next = reseal_secret_key("old password", "new password", &sealed).unwrap();
+    run(change_password(&s, "old password", "new password", &sealed)).unwrap();
+    run(sync(&mut s)).unwrap();
+    assert!(matches!(run(sync(&mut phone)), Err(Error::Server(401, _))));
+    assert!(run(unlock(Later(Http::new(&url)), "new password", &next, "Web")).is_ok());
+    // Tried again with the old one (its answer lost, say): the server's refusal, which the page tells from a dead session.
+    assert!(matches!(run(change_password(&s, "old password", "newer password", &sealed)), Err(Error::Server(401, m)) if m.contains("re-enter")));
+
+    // Earlier versions: an edit keeps the old one, and restoring it keeps the edit in turn.
+    let vault = vaults(&s)[0]["id"].as_str().unwrap().to_string();
+    let id = run(put_item(&mut s, &vault, None, true, r#"{"kind":"login","title":"Mail","password":"one"}"#)).unwrap();
+    let got: Item = serde_json::from_value(item(&s, &vault, &id).unwrap()).unwrap();
+    run(put_item(&mut s, &vault, Some(&id), false, &serde_json::to_string(&Item { password: "two".into(), ..got }).unwrap())).unwrap();
+    run(restore_version(&mut s, &vault, &id, 0)).unwrap();
+    let got: Item = serde_json::from_value(item(&s, &vault, &id).unwrap()).unwrap();
+    assert_eq!((got.password.as_str(), got.history.len()), ("one", 2));
+    assert!(matches!(run(restore_version(&mut s, &vault, &id, 9)), Err(Error::NotFound(_))));
+
+    // Move to another vault of this account, then to another account's, with its attachment.
+    let sk = SecretKey::parse(&r.secret_key).unwrap();
+    Session::login(Http::new(&url), &crypto::derive("new password", &sk), "CLI").unwrap().create_vault("Work").unwrap();
+    run(sync(&mut s)).unwrap();
+    let work = vaults(&s).iter().find(|v| v["name"] == "Work").unwrap()["id"].as_str().unwrap().to_string();
+    assert!(matches!(run(move_item(&mut s, None, &vault, &id, &vault)), Err((false, Error::Refused(_)))));
+    let wid: Hex = work.parse().unwrap();
+    let mut with_file: Item = serde_json::from_value(item(&s, &vault, &id).unwrap()).unwrap();
+    with_file.files.push(run(s.upload_file_async(&vault.parse().unwrap(), "note.txt", b"hello")).unwrap());
+    run(s.put_item_async(&vault.parse().unwrap(), id.parse().unwrap(), with_file)).unwrap();
+    let moved = run(move_item(&mut s, None, &vault, &id, &work)).unwrap();
+    assert!(item(&s, &vault, &id).is_err());
+    let it: Item = serde_json::from_value(item(&s, &work, &moved).unwrap()).unwrap();
+    assert_eq!(run(s.download_file_async(&wid, &it.files[0])).unwrap(), b"hello");
+
+    let d = run(signup(t, "dave", "dave password", None, "Web")).unwrap();
+    let mut dave = d.session.unwrap();
+    let dv = vaults(&dave)[0]["id"].as_str().unwrap().to_string();
+    // An error on the other account's side says so.
+    assert!(matches!(run(move_item(&mut s, Some(&mut dave), &work, &moved, &work)), Err((true, Error::NotFound(_)))));
+    let there = run(move_item(&mut s, Some(&mut dave), &work, &moved, &dv)).unwrap();
+    assert!(item(&s, &work, &moved).is_err());
+    let it: Item = serde_json::from_value(item(&dave, &dv, &there).unwrap()).unwrap();
+    assert_eq!((it.title.as_str(), it.password.as_str()), ("Mail", "one"));
+    assert_eq!(run(dave.download_file_async(&dv.parse().unwrap(), &it.files[0])).unwrap(), b"hello");
+
+    // Deleting: the username as typed and the password, or nothing goes.
+    assert_eq!(run(delete_check(&dave))["plan"], false);
+    let dsealed = crypto::seal_secret_key("dave password", &SecretKey::parse(&d.secret_key).unwrap());
+    assert!(matches!(run(delete_account(&mut dave, "dave password", &dsealed, "carol")), Err(Error::Refused(_))));
+    assert_eq!(code(&run(delete_account(&mut dave, "wrong", &dsealed, "dave")).unwrap_err()), "tampered");
+    run(delete_account(&mut dave, "dave password", &dsealed, " dave ")).unwrap();
+    assert!(run(add(Later(Http::new(&url)), "dave password", &d.secret_key, "Web")).is_err());
+}
+
+#[test]
+fn sign_in_codes_draw_and_read_back() {
+    let text = plaintext_client::device_code("https://vault.example.com", "alice", "A1-ABCDEFG-HJKMNPQ-RSTVWXY-Z234567-89ABCDE");
+    let (size, path) = qr_path(&text).unwrap();
+    // Drawn 4 pixels a module, with a quiet zone of 4 modules, as a page shows it.
+    let (scale, pad) = (4, 4);
+    let w = (size + 2 * pad) * scale;
+    let mut luma = vec![255u8; w * w];
+    for sq in path.split('M').filter(|p| !p.is_empty()) {
+        let xy: Vec<usize> = sq.split('h').next().unwrap().split(' ').map(|n| n.parse().unwrap()).collect();
+        for dy in 0..scale {
+            for dx in 0..scale {
+                luma[((xy[1] + pad) * scale + dy) * w + (xy[0] + pad) * scale + dx] = 0;
+            }
+        }
+    }
+    assert_eq!(read_qr(w, w, &luma).as_deref(), Some(text.as_str()));
+    assert_eq!(read_qr(w, w, &vec![255; w * w]), None);
+    assert_eq!(read_qr(3, 3, &[0; 4]), None);
+}
+
 /// The plan the web app shows under Account (UI.md "Plan"): nothing for an account without one,
 /// a trial with its end and a checkout link only when it's a Stripe page, and once it has
 /// lapsed (by the server's clock) read-only, with the link to renew.

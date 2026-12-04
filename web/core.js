@@ -4,17 +4,18 @@
 // answers the page through `ask` (lib/ui.js), like the extension's background.
 //
 // Storage (IndexedDB, this origin only):
-//   accounts  [{key, server, username, sealed, trust}]  (the Secret Key sealed under the password;
+//   accounts  [{key, server, username, sealed, trust, next}]  (the Secret Key sealed under the password;
 //             trust: the token that spares this browser the account's security key, if it needs one,
-//             which the server only takes with the account's password)
+//             which the server only takes with the account's password; next: sealed under a new
+//             password while changing it, until an unlock shows which one the server has)
 //   local:<key>  this device's vault and keyring copies, sealed with the Account Key
 //   settings  {lockMinutes}
 // Memory only: each unlocked account's session (token and Account Key, the key only inside the core), so reloading locks.
-import init, { Account, generate, insecureUrl, itemKinds, itemTemplate, newItemId, strength, totp } from './pkg/plaintext_wasm.js'
+import init, { Account, deviceCode, generate, insecureUrl, itemKinds, itemTemplate, newItemId, openSecretKey, parseDeviceCode, qrCode, readQr, resealSecretKey, strength, totp } from './pkg/plaintext_wasm.js'
 import { send } from './lib/net.js'
 import { useBackend } from './lib/ui.js'
 
-export { generate, insecureUrl, itemKinds, itemTemplate, newItemId, strength, totp }
+export { deviceCode, generate, insecureUrl, itemKinds, itemTemplate, newItemId, parseDeviceCode, qrCode, readQr, strength, totp }
 
 /** Plaintext Cloud, or the server this copy of the app came from (a self-hosted one). */
 export const DEFAULT_SERVER = location.hostname === 'getplaintext.org' ? 'https://vault.getplaintext.org' : location.origin
@@ -468,7 +469,7 @@ const handlers = {
         continue
       }
       try {
-        const r = await serial(() => Account.unlock(send, a.server, password, a.sealed, DEVICE, a.trust ?? null))
+        const r = await unlockWith(a, password)
         const p = r.pending()
         if (p) {
           results.push(keyStepFor(a.key, a.server, p, null))
@@ -576,6 +577,100 @@ const handlers = {
     return serial(() => change(key, (a) => a.purge(vault, id)))
   },
 
+  // ---------- An account's settings (UI.md "Settings") ----------
+
+  /** The account's devices: `[{id, device, created, current}]`. */
+  sessions({ key }) {
+    return serial(() => change(key, (a) => a.sessions())).then(JSON.parse)
+  },
+  endSession({ key, id }) {
+    return serial(() => change(key, (a) => a.endSession(id)))
+  },
+
+  /** What the Emergency Kit and Add a device show, only for the account's own password. */
+  secretKey({ key, password }) {
+    acct(key)
+    const a = accountsCache.find((x) => x.key === key)
+    return { secretKey: openSecretKey(password, sealedFor(a, password)), server: a.server, username: a.username }
+  },
+
+  async changePassword({ key, old, password }) {
+    if (strength(password) < 50) throw fail('refused', 'That password is too easy to guess. Make it longer, or let the wand suggest one.')
+    return serial(async () => {
+      acct(key)
+      const a = accountsCache.find((x) => x.key === key)
+      // An earlier change whose answer never came: only an unlock tells which password the server has, and
+      // another change now could leave this browser with neither.
+      if (a.next) throw fail('refused', 'Plaintext didn’t hear whether your last password change went through. Lock Plaintext and unlock it (with the new password, or the old one if that doesn’t work), then try again.')
+      // Kept before the server has it, so whatever happens to the answer, the next unlock takes either password.
+      // A wrong current password never gets this far: it doesn't open the Secret Key.
+      const next = resealSecretKey(old, password, a.sealed)
+      await saveAccounts(accountsCache.map((x) => (x.key === key ? { ...x, next } : x)))
+      // Once it's gone out, only an unlock drops either copy: a refusal may come from a change that landed.
+      await change(key, (acc) => acc.changePassword(old, password, a.sealed))
+      await saveAccounts(accountsCache.map((x) => (x.key === key ? { ...x, sealed: next, next: undefined } : x)))
+    })
+  },
+
+  /** `{limited, plan}`, for what deleting the account says first. */
+  deleteCheck({ key }) {
+    return serial(() => acct(key).deleteCheck()).then(JSON.parse)
+  },
+
+  /** Delete the account on its server for good, then forget it here as signing out does. */
+  async deleteAccount({ key, password, username }) {
+    await serial(async () => {
+      if (!held) throw fail('busy', TAKEN_OVER)
+      const a = acct(key)
+      try {
+        await a.deleteAccount(password, sealedFor(accountsCache.find((x) => x.key === key), password), username)
+      } catch (e) {
+        // What its sync pulled first is kept, as after any call; a session the server ended locks.
+        await save(key, a)
+        if (e.name === 'signed_out' && open.get(key) === a) ended(key)
+        throw e
+      }
+    })
+    // The server ended its sessions with it: nothing to log out.
+    forget(key)
+    accountsCache = accountsCache.filter((a) => a.key !== key)
+    // Gone on the server, so gone here even if another tab took over meanwhile.
+    await set('accounts', (await accounts()).filter((a) => a.key !== key))
+    await del(`local:${key}`)
+  },
+
+  /** Bring back an earlier version (`index` into the item's `history`), only if the item is still as the
+   *  page showed it (`was`, as `item` gave it): checked in the write's own turn, as `putItem` does. */
+  restoreVersion({ key, vault, id, index, was }) {
+    return serial(() =>
+      change(key, async (a) => {
+        if (JSON.stringify(JSON.parse(a.item(vault, id))) !== was) throw fail('changed', 'This item was changed on another device just now. Look at its versions again.')
+        await a.restoreVersion(vault, id, index)
+      }),
+    )
+  },
+
+  /** Move an item to a vault of this account or another unlocked one (`toKey`). Gives the new id. */
+  moveItem({ key, vault, id, toKey, toVault }) {
+    return serial(() => {
+      const to = acct(toKey)
+      return change(key, async (a) => {
+        try {
+          return await a.moveItem(vault, id, to, toVault)
+        } catch (e) {
+          // The other account's session ended, not this one's: that one locks.
+          if (e.name === 'target_signed_out' && open.get(toKey) === to) {
+            await save(toKey, to)
+            ended(toKey)
+          }
+          throw e
+        } finally {
+          if (toKey !== key) await save(toKey, to)
+        }
+      })
+    })
+  },
+
   /** Sign out of an account on this browser: its session ends and its copies here go. */
   async remove({ key }) {
     signOut(key)
@@ -598,6 +693,41 @@ const handlers = {
       ? `Copied. Clears in ${CLEAR_S} s, or when Plaintext locks, while this page stays open.`
       : "Copied. This browser doesn't let Plaintext clear it later, so clear the clipboard yourself when you're done."
   },
+}
+
+/** The copy of the Secret Key `password` opens: the one kept, or the one sealed under the new password while
+ *  a change waits for an unlock to settle it (`changePassword`). If neither opens, both refuse it alike. */
+function sealedFor(a, password) {
+  if (!a.next) return a.sealed
+  try {
+    openSecretKey(password, a.sealed)
+    return a.sealed
+  } catch {
+    return a.next
+  }
+}
+
+/** Unlock an account with its sealed Secret Key, or, after a password change whose outcome this browser
+ *  never heard (a lost answer, a lock, another tab), with the one sealed under the new password. Whichever
+ *  the server took (it has checked the password even when a security key comes next) is kept from then on. */
+async function unlockWith(a, password) {
+  const go = (sealed) => serial(() => Account.unlock(send, a.server, password, sealed, DEVICE, a.trust ?? null))
+  let r, sealed = a.sealed
+  try {
+    r = await go(sealed)
+  } catch (e) {
+    if (!a.next) throw e
+    r = await go((sealed = a.next)).catch((e2) => {
+      // The old password, which the server no longer takes: the change went through.
+      if (e.name === 'password_changed' && e2.name === 'tampered') throw fail('password_changed', 'You changed this account’s password in this browser. Unlock with the new one. If neither password works, it was changed on another device: sign in again with your Emergency Kit (Settings → Add account, or Sign in with your Emergency Kit here) and the newest password.')
+      // The new password, which the server never got: the change didn't go through.
+      if (e.name === 'tampered' && e2.name === 'password_changed') throw fail('password_changed', 'The server didn’t take this password: your last change in this browser didn’t go through. Unlock with the password from before it. If neither password works, it was changed on another device: sign in again with your Emergency Kit (Settings → Add account, or Sign in with your Emergency Kit here) and the newest password.')
+      // The new one, which only the second copy opens: what went wrong with it (offline, say).
+      throw e.name === 'tampered' ? e2 : e
+    })
+  }
+  if (a.next && held) await saveAccounts((await accounts()).map((x) => (x.key === a.key ? { ...x, sealed, next: undefined } : x))).catch(() => {})
+  return r
 }
 
 async function settleUnlocked(key, account, server, at, trust) {

@@ -74,6 +74,7 @@ form > button.primary, .card > button.primary { width: 100%; margin-top: 8px; }
   .kit { position: absolute; inset: 0 auto auto 0; width: 100%; border: 0; background: none; color: #000; }
   .kit .secret-key { background: none; border: 1px solid #000; }
   .print-only { display: block; }
+  dialog.sheet { position: static; inset: auto; margin: 0; padding: 0; border: 0; width: 100%; max-height: none; overflow: visible; background: none; }
 }
 
 /* Home: vaults, the list and an item side by side on wide screens, one at a time on phones. */
@@ -89,7 +90,7 @@ form > button.primary, .card > button.primary { width: 100%; margin-top: 8px; }
 .group-label { font-size: 12px; color: var(--muted); margin: 0 10px 4px; overflow-wrap: anywhere; }
 .side-foot { margin-top: auto; padding-top: 14px; }
 .pane { display: flex; flex-direction: column; min-width: 0; border-right: 1px solid var(--line); }
-.bar { display: flex; align-items: center; gap: 6px; padding: 10px; border-bottom: 1px solid var(--line); }
+header.bar { display: flex; align-items: center; gap: 6px; padding: 10px; border-bottom: 1px solid var(--line); }
 .search { flex: 1; display: flex; align-items: center; gap: 8px; padding: 0 10px; border-radius: 8px; background: var(--surface); border: 1px solid var(--line); }
 .search:focus-within { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
 .search input { border: 0; background: none; padding: 0; outline: none; }
@@ -160,6 +161,27 @@ form > button.primary, .card > button.primary { width: 100%; margin-top: 8px; }
 .keys { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; margin: 0; }
 .keys dd { margin: 0; color: var(--muted); }
 kbd { font-family: var(--mono); font-size: 12px; padding: 2px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+
+/* An account's page: the sign-in code, devices, and deleting it. */
+.settings .accounts .nav { flex: 1; min-height: 44px; padding: 0 4px; }
+.settings .accounts .nav span strong { font-weight: 600; }
+.device { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.device > span { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.device .note { margin: 0; }
+.qr { display: block; width: 220px; max-width: 100%; height: auto; border-radius: 8px; }
+.device-code { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 12px; }
+.device-code:empty { display: none; }
+.kit-qr { display: flex; align-items: center; gap: 14px; margin-top: 14px; }
+.kit-qr .qr { width: 132px; flex: none; }
+button.primary.danger-fill { background: var(--danger); border-color: var(--danger); color: #fff; }
+.scan-btn { width: 100%; margin-bottom: 14px; }
+video.scan { display: block; width: 100%; max-height: 50vh; border-radius: 10px; background: #000; margin-top: 12px; object-fit: cover; }
+.targets { margin-top: 12px; }
+.target { justify-content: flex-start; gap: 10px; text-align: left; }
+.target > span { display: flex; flex-direction: column; }
+.target .note { margin: 0; }
+dialog.sheet { max-height: calc(100dvh - 32px); overflow-y: auto; }
+dialog.sheet h2 + .note, dialog.sheet form > .note:first-child { margin: 8px 0 14px; }
 
 /* Sheets: the generator and Large type. */
 dialog.sheet { border: 1px solid var(--line); border-radius: 14px; background: var(--bg); color: var(--fg); padding: 20px; width: min(480px, calc(100vw - 32px)); }

@@ -128,6 +128,28 @@ pub fn account_login(server: &str, username: &str, password: &str, secret_key: &
     }
 }
 
+const DEVICE: &str = "plaintext:device:";
+
+/// The code another device scans (or the Emergency Kit's QR) to sign in:
+/// `plaintext:device:<username>:<Secret Key>:<server>`. Android reads it too.
+pub fn device_code(server: &str, username: &str, secret_key: &str) -> String {
+    format!("{DEVICE}{username}:{secret_key}:{server}")
+}
+
+/// `device_code`'s server (as written: check it as a typed address), username and
+/// Secret Key, if it's one with a valid username and Secret Key.
+pub fn parse_device_code(code: &str) -> Option<(String, String, String)> {
+    let mut parts = code.trim().strip_prefix(DEVICE)?.splitn(3, ':');
+    let (username, sk, server) = (parts.next()?, parts.next()?, parts.next()?);
+    let sk = SecretKey::parse(sk).ok()?;
+    plaintext_core::identity::valid_username(username).then(|| (server.into(), username.into(), sk.encode()))
+}
+
+/// What a move keeps of the original (`delete_original`): whether it changed since it was copied.
+pub fn item_hash(it: &Item) -> String {
+    hex::encode(plaintext_core::crypto::sha256(&serde_json::to_vec(it).unwrap_or_default()))
+}
+
 /// A login's timestamp: the server takes only one signed later than the
 /// account's last login, so two logins in one millisecond mustn't share it.
 fn login_ms() -> u64 {
@@ -238,10 +260,6 @@ pub fn server_info<T: Transport>(t: &T) -> Result<ServerInfo> {
 
 fn call<T: Transport, R: DeserializeOwned>(t: &T, method: &str, path: &str, token: Option<&str>, body: Option<&impl Serialize>) -> Result<R> {
     block_on(call_async(t, method, path, token, body))
-}
-
-fn raw<T: Transport>(t: &T, method: &str, path: &str, token: Option<&str>, body: Option<Vec<u8>>) -> Result<(u16, Vec<u8>)> {
-    block_on(raw_async(t, method, path, token, body))
 }
 
 async fn call_async<T: AsyncTransport, R: DeserializeOwned>(t: &T, method: &str, path: &str, token: Option<&str>, body: Option<&impl Serialize>) -> Result<R> {
@@ -793,7 +811,8 @@ impl<T: AsyncTransport> Session<T> {
         }
     }
 
-    async fn pull_async(&mut self, id: &Hex) -> Result<()> {
+    /// See `pull`.
+    pub async fn pull_async(&mut self, id: &Hex) -> Result<()> {
         self.pull_kept_async(id).await.map(drop)
     }
 
@@ -1550,6 +1569,144 @@ impl<T: AsyncTransport> Session<T> {
         Ok(())
     }
 
+    /// Whether the server limits storage (`AccountResponse::limited`), as of the
+    /// last account fetch: then deleting the account can delete a shared vault
+    /// it pays for, or be refused over one (`delete_account`).
+    pub fn limited(&self) -> bool {
+        self.limited
+    }
+
+    /// See `sessions`.
+    pub async fn sessions_async(&self) -> Result<Vec<DeviceSession>> {
+        self.call_async("GET", "/v1/sessions", NONE).await
+    }
+
+    /// See `end_session`.
+    pub async fn end_session_async(&self, id: &str) -> Result<()> {
+        self.call_async("DELETE", &format!("/v1/sessions/{id}"), NONE).await
+    }
+
+    /// See `change_password`.
+    pub async fn change_password_async(&self, old: &Derived, sk: &SecretKey, new_password: &str) -> Result<()> {
+        let pc = plaintext_core::change_password(old, &self.account, sk, new_password, now_ms());
+        self.call_async("POST", "/v1/account/password", Some(&pc)).await
+    }
+
+    /// See `delete_account`.
+    pub async fn delete_account_async(&mut self, d: &Derived) -> Result<()> {
+        // A full account (507) or a too-big change (413) can't be sent, so it goes
+        // with the account; a 409 is worth a retry first.
+        match self.sync_async().await {
+            Ok(()) | Err(Error::Server(413 | 507, _)) => {}
+            // Not the deletion's own 409s (below), which say what stands in the way.
+            Err(Error::Server(409, _)) => return Err(Error::Refused("another device changed a vault just now, so nothing was deleted: try again".into())),
+            Err(e) => return Err(e),
+        }
+        let mut blocking = Vec::new();
+        for (id, v) in &self.vaults {
+            if self.leaves_ownerless_async(id).await? {
+                blocking.push(v.meta.name.clone());
+            }
+        }
+        if !blocking.is_empty() {
+            return Err(Error::Refused(format!(
+                "you're the only owner of {}, which others use: make one of them an owner, remove them, or leave it, first",
+                blocking.join(", ")
+            )));
+        }
+        let mut req = plaintext_core::delete_account(d, now_ms(), &self.t.login_host());
+        // Only a limit holds anyone to a vault. The server's list: one this device
+        // never opened may be missing here.
+        if self.limited {
+            let acct: AccountResponse = self.call_async("GET", "/v1/account", NONE).await?;
+            for id in acct.paid.iter().filter(|_| acct.limited()) {
+                if !self.opens_async(id).await? {
+                    req.delete.push(*id);
+                }
+            }
+        }
+        self.call_async("DELETE", "/v1/account", Some(&req)).await
+    }
+
+    /// See `writable`.
+    pub async fn writable_async(&mut self, id: &Hex) -> Result<()> {
+        self.check_async(id).await.map(drop)
+    }
+
+    /// Bring back an earlier version of an item (`index` into its `history`) and
+    /// push; the current one goes into the history in turn. Attachments and
+    /// passkeys aren't versioned, so today's stay (a site may hold only the newest
+    /// passkey). Nor is Recently Deleted: an old version from while it was there
+    /// mustn't send it back, and one from before mustn't take it out.
+    pub async fn restore_version_async(&mut self, vault: &Hex, id: Hex, index: usize) -> Result<()> {
+        let cur = self.vaults.get(vault).and_then(|v| v.get(&id)).cloned().ok_or(Error::NotFound("that item".into()))?;
+        let old = cur.history.get(index).cloned().ok_or(Error::NotFound("that version".into()))?;
+        let mut old: Item = serde_json::from_value(old).map_err(|_| Error::Refused("that version is unreadable".into()))?;
+        old.files = cur.files.clone();
+        old.passkeys = cur.passkeys.clone();
+        let archived = old.was_archived();
+        (old.trashed, old.trashed_archived, old.archived) = (0, false, archived);
+        if cur.is_trashed() {
+            old.trash(cur.trashed);
+        }
+        let mut it = cur;
+        it.edit(old, now_ms());
+        self.put_item_async(vault, id, it).await
+    }
+
+    /// Add a new item and push it. If that fails, take it back out (its delete is
+    /// harmless if the put did arrive), so trying again doesn't leave a second copy.
+    pub async fn put_new_async(&mut self, vault: &Hex, id: Hex, it: Item) -> Result<()> {
+        let r = self.put_item_async(vault, id, it).await;
+        // A refused put changed nothing: a delete would queue a change of its own.
+        if r.is_err()
+            && let Some(v) = self.vaults.get_mut(vault)
+            && v.get(&id).is_some()
+        {
+            v.delete(id);
+        }
+        r
+    }
+
+    /// Delete a moved item's original now, or not at all. Unlike someone's own
+    /// delete, one whose push doesn't land is taken back: a later sync would send
+    /// it without the move's checks, maybe after the new copy is gone.
+    pub async fn delete_original_async(&mut self, vault: &Hex, id: Hex) -> Result<()> {
+        let before = self.vaults.get(vault).and_then(|v| Vault::restore(&self.account, *vault, &v.snapshot(&self.account)).ok());
+        let r = self.delete_item_async(vault, id).await;
+        if r.is_err()
+            && let (Some(b), Some(v)) = (before, self.vaults.get_mut(vault))
+        {
+            v.take_back(id, &b);
+        }
+        r
+    }
+
+    /// See `upload_file`.
+    pub async fn upload_file_async(&self, vault: &Hex, name: &str, data: &[u8]) -> Result<FileRef> {
+        let id = plaintext_core::new_item_id();
+        let key = plaintext_core::crypto::random_key();
+        let blob = plaintext_core::seal_file(&key, &vault.0, &id.0, data);
+        raw_async(&self.t, "PUT", &format!("/v1/vaults/{vault}/files/{id}"), Some(&self.token), Some(blob.clone())).await?;
+        Ok(FileRef {
+            id,
+            name: plaintext_core::item::safe_file_name(name),
+            size: data.len() as u64,
+            key: B64(key.to_vec()),
+            hash: B64(plaintext_core::crypto::sha256(&blob).to_vec()),
+        })
+    }
+
+    /// See `download_file`.
+    pub async fn download_file_async(&self, vault: &Hex, f: &FileRef) -> Result<Vec<u8>> {
+        let (_, blob) = raw_async(&self.t, "GET", &format!("/v1/vaults/{vault}/files/{}", f.id), Some(&self.token), None).await?;
+        if plaintext_core::crypto::sha256(&blob)[..] != f.hash.0[..] {
+            return Err(plaintext_core::Error::Tampered.into());
+        }
+        let key: plaintext_core::crypto::Key = zeroize_key(&f.key.0).ok_or(Error::Core(plaintext_core::Error::Tampered))?;
+        Ok(plaintext_core::open_file(&key, &vault.0, &f.id.0, f.size, &blob)?.to_vec())
+    }
+
     /// Whether we're the only owner of vault `id` and others would keep using it
     /// without us, as the server counts them: current members other than us, our
     /// agents, and disabled or deleted accounts.
@@ -1759,7 +1916,22 @@ impl<T: Transport> Session<T> {
 
     /// Pull a vault and refuse if we may only read it (`check_async`).
     pub fn writable(&mut self, id: &Hex) -> Result<()> {
-        block_on(self.check_async(id)).map(drop)
+        block_on(self.writable_async(id))
+    }
+
+    /// See `restore_version_async`.
+    pub fn restore_version(&mut self, vault: &Hex, id: Hex, index: usize) -> Result<()> {
+        block_on(self.restore_version_async(vault, id, index))
+    }
+
+    /// See `put_new_async`.
+    pub fn put_new(&mut self, vault: &Hex, id: Hex, it: Item) -> Result<()> {
+        block_on(self.put_new_async(vault, id, it))
+    }
+
+    /// See `delete_original_async`.
+    pub fn delete_original(&mut self, vault: &Hex, id: Hex) -> Result<()> {
+        block_on(self.delete_original_async(vault, id))
     }
 
     /// Pull, verify and merge a vault, without pushing.
@@ -1858,11 +2030,11 @@ impl<T: Transport> Session<T> {
     }
 
     pub fn sessions(&self) -> Result<Vec<DeviceSession>> {
-        self.call("GET", "/v1/sessions", NONE)
+        block_on(self.sessions_async())
     }
 
     pub fn end_session(&self, id: &str) -> Result<()> {
-        self.call("DELETE", &format!("/v1/sessions/{id}"), NONE)
+        block_on(self.end_session_async(id))
     }
 
     /// End another session of this same device (one it made itself), keeping the
@@ -1872,8 +2044,7 @@ impl<T: Transport> Session<T> {
     }
 
     pub fn change_password(&self, old: &Derived, sk: &SecretKey, new_password: &str) -> Result<()> {
-        let pc = plaintext_core::change_password(old, &self.account, sk, new_password, now_ms());
-        self.call("POST", "/v1/account/password", Some(&pc))
+        block_on(self.change_password_async(old, sk, new_password))
     }
 
     /// Delete this account for good, with its agents, inbox and share links.
@@ -1884,45 +2055,7 @@ impl<T: Transport> Session<T> {
     /// one that none of the others has room for and that this device can open (one
     /// it can't open is deleted instead).
     pub fn delete_account(&mut self, d: &Derived) -> Result<()> {
-        // A full account (507) or a too-big change (413) can't be sent, so it goes
-        // with the account; a 409 is worth a retry first.
-        match self.sync() {
-            Ok(()) | Err(Error::Server(413 | 507, _)) => {}
-            // Not the deletion's own 409s (below), which say what stands in the way.
-            Err(Error::Server(409, _)) => return Err(Error::Refused("another device changed a vault just now, so nothing was deleted: try again".into())),
-            Err(e) => return Err(e),
-        }
-        let mut blocking = Vec::new();
-        for (id, v) in &self.vaults {
-            if self.leaves_ownerless(id)? {
-                blocking.push(v.meta.name.clone());
-            }
-        }
-        if !blocking.is_empty() {
-            return Err(Error::Refused(format!(
-                "you're the only owner of {}, which others use: make one of them an owner, remove them, or leave it, first",
-                blocking.join(", ")
-            )));
-        }
-        let mut req = plaintext_core::delete_account(d, now_ms(), &self.t.host());
-        // Only a limit holds anyone to a vault. The server's list: one this device
-        // never opened may be missing here.
-        if self.limited {
-            let acct: AccountResponse = self.call("GET", "/v1/account", NONE)?;
-            for id in acct.paid.iter().filter(|_| acct.limited()) {
-                if !block_on(self.opens_async(id))? {
-                    req.delete.push(*id);
-                }
-            }
-        }
-        self.call("DELETE", "/v1/account", Some(&req))
-    }
-
-    /// Whether the server limits storage (`AccountResponse::limited`), as of the
-    /// last account fetch: then deleting the account can delete a shared vault
-    /// it pays for, or be refused over one (`delete_account`).
-    pub fn limited(&self) -> bool {
-        self.limited
+        block_on(self.delete_account_async(d))
     }
 
     pub fn logout(&self) -> Result<()> {
@@ -2132,17 +2265,7 @@ impl<T: Transport> Session<T> {
     // ---------- Files ----------
 
     pub fn upload_file(&self, vault: &Hex, name: &str, data: &[u8]) -> Result<FileRef> {
-        let id = plaintext_core::new_item_id();
-        let key = plaintext_core::crypto::random_key();
-        let blob = plaintext_core::seal_file(&key, &vault.0, &id.0, data);
-        raw(&self.t, "PUT", &format!("/v1/vaults/{vault}/files/{id}"), Some(&self.token), Some(blob.clone()))?;
-        Ok(FileRef {
-            id,
-            name: plaintext_core::item::safe_file_name(name),
-            size: data.len() as u64,
-            key: B64(key.to_vec()),
-            hash: B64(plaintext_core::crypto::sha256(&blob).to_vec()),
-        })
+        block_on(self.upload_file_async(vault, name, data))
     }
 
     /// The files uploaded to a vault, with their sealed sizes, whether or not an item lists them (writers).
@@ -2162,13 +2285,7 @@ impl<T: Transport> Session<T> {
     }
 
     pub fn download_file(&self, vault: &Hex, f: &FileRef) -> Result<Vec<u8>> {
-        let (_, blob) = raw(&self.t, "GET", &format!("/v1/vaults/{vault}/files/{}", f.id), Some(&self.token), None)?;
-        if plaintext_core::crypto::sha256(&blob)[..] != f.hash.0[..] {
-            return Err(plaintext_core::Error::Tampered.into());
-        }
-        let key: plaintext_core::crypto::Key =
-            zeroize_key(&f.key.0).ok_or(Error::Core(plaintext_core::Error::Tampered))?;
-        Ok(plaintext_core::open_file(&key, &vault.0, &f.id.0, f.size, &blob)?.to_vec())
+        block_on(self.download_file_async(vault, f))
     }
 
     // ---------- Sharing one item ----------

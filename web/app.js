@@ -1,6 +1,6 @@
 // The web app's pages (DESIGN "The web app", UI.md). Everything that touches a
 // key happens in Plaintext's core through core.js; this file draws and asks.
-import { CLEAR_S, copyToKeep, DEFAULT_SERVER, generate, holdTab, holding, itemKinds, itemTemplate, newItemId, ready, strength, totp, whenLocked } from './core.js'
+import { CLEAR_S, copyToKeep, DEFAULT_SERVER, deviceCode, generate, holdTab, holding, itemKinds, itemTemplate, newItemId, parseDeviceCode, qrCode, readQr, ready, strength, totp, whenLocked } from './core.js'
 import { ask, busy, copy as copyText, el, explain, icon, iconButton, keyStep, monogram, problemText } from './lib/ui.js'
 
 const app = document.getElementById('app')
@@ -11,7 +11,11 @@ const KINDS = new Map()
 const SECRET = new Set(['concealed', 'password', 'ssh_key', 'card_number', 'otp', 'pin'])
 
 /** What the home page shows: which list, the search, the selected item, and sync problems. */
-const ui = { accounts: [], which: 'all', key: null, vault: null, query: '', selected: null, rows: [], problems: [], editing: null }
+const ui = { accounts: [], which: 'all', key: null, vault: null, query: '', selected: null, rows: [], problems: [], editing: null, account: null, changed: null }
+
+/** What stops the camera (`scanCode`) and hides a sign-in code on screen (`accountPage`), which a lock does too. */
+let stopCamera = null
+let hideCode = null
 
 const show = (...nodes) => app.replaceChildren(...nodes)
 const say = (text) => toast(text)
@@ -51,6 +55,39 @@ function step(title, subtitle, ...body) {
   return el('div', { class: 'step' }, el('div', { class: 'card' }, wordmark('small'), el('h1', {}, title), subtitle && el('p', { class: 'muted' }, subtitle), ...body))
 }
 
+/** A sheet (a modal dialog) titled `title`, gone once closed. `d.hold(true)` keeps it open (Escape, and its
+ *  `.cancel` buttons) while what it started runs, so nobody thinks they backed out of it. */
+function sheet(title, ...body) {
+  const id = `s${Math.random().toString(36).slice(2, 8)}`
+  const d = el('dialog', { class: 'sheet', 'aria-labelledby': id }, el('h2', { id }, title), ...body)
+  d.hold = (on) => {
+    d.busy = on
+    for (const b of d.querySelectorAll('.cancel')) b.disabled = on
+  }
+  d.addEventListener('cancel', (e) => d.busy && e.preventDefault())
+  d.addEventListener('close', () => d.remove())
+  document.body.append(d)
+  d.showModal()
+  return d
+}
+
+const SVG = 'http://www.w3.org/2000/svg'
+/** A QR code (drawn by the core) as inline SVG: dark on white with its quiet zone, in either theme. */
+function qr(text, label) {
+  const q = JSON.parse(qrCode(text) ?? 'null')
+  if (!q) return null // too long for a QR code: left out
+  const n = q.size + 8
+  const svg = document.createElementNS(SVG, 'svg')
+  for (const [k, v] of Object.entries({ viewBox: `-4 -4 ${n} ${n}`, class: 'qr', role: 'img', 'aria-label': label, 'shape-rendering': 'crispEdges' })) svg.setAttribute(k, v)
+  const bg = document.createElementNS(SVG, 'rect')
+  for (const [k, v] of Object.entries({ x: -4, y: -4, width: n, height: n, fill: '#fff' })) bg.setAttribute(k, v)
+  const dots = document.createElementNS(SVG, 'path')
+  dots.setAttribute('d', q.path)
+  dots.setAttribute('fill', '#000')
+  svg.append(bg, dots)
+  return svg
+}
+
 // ---------- Starting ----------
 
 /** The Emergency Kit is on screen and not dismissed yet: nothing takes it away (`later` runs once it is). */
@@ -67,11 +104,13 @@ whenLocked(() => {
 function forgetPage() {
   clearInterval(otpTimer)
   clearInterval(syncTimer)
+  hideCode?.()
+  stopCamera?.()
   // Sheets live outside the page, so a password in Large type mustn't outlast the lock.
   for (const d of document.querySelectorAll('dialog')) d.remove()
   show()
   shell = side = listBox = detail = search = banner = drawn = null
-  Object.assign(ui, { which: 'all', key: null, vault: null, query: '', selected: null, rows: [], vaults: null, problems: [], editing: null })
+  Object.assign(ui, { which: 'all', key: null, vault: null, query: '', selected: null, rows: [], vaults: null, problems: [], editing: null, account: null, changed: null })
 }
 
 start()
@@ -251,22 +290,12 @@ function kitStep(r, password) {
       .then(() => (loginNote.textContent = 'Your password and Secret Key are also in a login in your Personal vault. Keep the kit outside the vault too: a copy inside can’t open it.'))
       .catch(() => (loginNote.textContent = 'Plaintext couldn’t save a login for this account in your Personal vault. Save the kit as usual; you can add the login yourself later.'))
   }
-  const text = `Plaintext Emergency Kit\nServer: ${r.server}\nUsername: ${r.username}\nSecret Key: ${r.secretKey}`
-  const sheet = el(
-    'section',
-    { class: 'kit', 'aria-label': 'Emergency Kit' },
-    el('div', { class: 'kit-head' }, wordmark(), el('span', {}, 'Emergency Kit')),
-    el('div', { class: 'kit-row' }, el('span', { class: 'label' }, 'Secret Key'), el('code', { class: 'secret-key' }, r.secretKey)),
-    el('div', { class: 'kit-row' }, el('span', { class: 'label' }, 'Server'), el('code', {}, r.server)),
-    el('div', { class: 'kit-row' }, el('span', { class: 'label' }, 'Username'), el('code', {}, r.username)),
-    el('div', { class: 'kit-row print-only' }, el('span', { class: 'label' }, 'Password'), el('span', { class: 'blank' })),
-    el('p', { class: 'note print-only' }, 'Keep this kit somewhere safe. With your password, it opens your account on any device, and nobody can recover either one for you.'),
-  )
+  const text = kitText(r)
   show(
     step(
       'Save your Emergency Kit',
       'Your Secret Key and your password together open your account. Nobody can recover them for you, not even whoever runs your server, so keep this kit somewhere safe.',
-      sheet,
+      kitSheet(r),
       el('button', { type: 'button', class: 'link', onclick: () => largeType(r.secretKey) }, 'Large type'),
       r.warning && el('p', { class: 'warn' }, r.warning),
       loginNote,
@@ -282,8 +311,26 @@ function kitStep(r, password) {
   )
 }
 
-function signInStep(server, adding) {
+const kitText = (r) => `Plaintext Emergency Kit\nServer: ${r.server}\nUsername: ${r.username}\nSecret Key: ${r.secretKey}`
+
+/** The Emergency Kit (`{secretKey, server, username}`), on screen and printed on its own, with the code a new device scans. */
+function kitSheet(r) {
+  return el(
+    'section',
+    { class: 'kit', 'aria-label': 'Emergency Kit' },
+    el('div', { class: 'kit-head' }, wordmark(), el('span', {}, 'Emergency Kit')),
+    el('div', { class: 'kit-row' }, el('span', { class: 'label' }, 'Secret Key'), el('code', { class: 'secret-key' }, r.secretKey)),
+    el('div', { class: 'kit-row' }, el('span', { class: 'label' }, 'Server'), el('code', {}, r.server)),
+    el('div', { class: 'kit-row' }, el('span', { class: 'label' }, 'Username'), el('code', {}, r.username)),
+    el('div', { class: 'kit-row print-only' }, el('span', { class: 'label' }, 'Password'), el('span', { class: 'blank' })),
+    el('div', { class: 'kit-qr' }, qr(deviceCode(r.server, r.username, r.secretKey), 'Sign-in code'), el('p', { class: 'note' }, 'To sign in on a new device, scan this code there with Plaintext, then type your password.')),
+    el('p', { class: 'note print-only' }, 'Keep this kit somewhere safe. With your password, it opens your account on any device, and nobody can recover either one for you.'),
+  )
+}
+
+function signInStep(server, adding, code = null) {
   const sk = input({ class: 'mono', placeholder: 'A1-XXXXXXX-XXXXXXX-XXXXXXX-XXXXXXX', autocapitalize: 'characters' })
+  if (code) sk.value = code.secret_key
   const pw = passwordField({ autocomplete: 'current-password' })
   const err = el('p', { class: 'error', role: 'alert' })
   const go = el('button', { class: 'primary', type: 'submit' }, 'Sign in')
@@ -305,13 +352,148 @@ function signInStep(server, adding) {
         }
       },
     },
+    code ? el('p', { class: 'note' }, `The code is for ${code.username}. Type that account’s password.`) : el('button', { type: 'button', class: 'scan-btn', onclick: () => scanned(adding, err) }, icon('scan-line'), 'Scan a sign-in code'),
     field('Secret Key', sk, 'It starts with A1 and is on your Emergency Kit.'),
     field('Password', pw.box),
     err,
     el('div', { class: 'actions' }, go, el('button', { type: 'button', onclick: () => serverStep('signin', adding) }, 'Back')),
   )
   show(step('Sign in', `on ${hostOf(server)}`, form))
-  sk.focus()
+  ;(code ? pw.input : sk).focus()
+}
+
+/** Sign in with a code from the Emergency Kit or another device's Add a device: on the server it names. */
+async function scanned(adding, err) {
+  const text = await scanCode()
+  if (text == null) return
+  const c = JSON.parse(parseDeviceCode(text) ?? 'null')
+  if (!c) return (err.textContent = 'That isn’t a Plaintext sign-in code. It’s on your Emergency Kit, and under Settings → Add a device where you’re signed in.')
+  try {
+    // Checked like a typed address: https://, or this computer.
+    const info = await ask('info', { server: c.server })
+    signInStep(info.server, adding, c)
+  } catch (x) {
+    err.textContent = explain(x)
+  }
+}
+
+/** Read a sign-in code from the camera, a picture of it, or pasted. Resolves to its text, or null. */
+function scanCode() {
+  return new Promise((resolve) => {
+    let stream = null
+    let timer = null
+    let done = false
+    let starting = false
+    const stop = () => {
+      clearInterval(timer)
+      for (const t of stream?.getTracks() ?? []) t.stop()
+      stream = stopCamera = timer = null
+    }
+    const finish = (text) => {
+      done = true
+      stop()
+      d.close()
+      resolve(text)
+    }
+    const err = el('p', { class: 'error', role: 'alert' })
+    const canvas = document.createElement('canvas')
+    // Greyscale, at most `max` pixels across, for the core's reader.
+    const read = (src, w, h, max) => {
+      const f = Math.min(1, max / Math.max(w, h))
+      canvas.width = Math.round(w * f)
+      canvas.height = Math.round(h * f)
+      const c = canvas.getContext('2d', { willReadFrequently: true })
+      c.drawImage(src, 0, 0, canvas.width, canvas.height)
+      const px = c.getImageData(0, 0, canvas.width, canvas.height).data
+      const luma = new Uint8Array(canvas.width * canvas.height)
+      for (let i = 0; i < luma.length; i++) luma[i] = (px[i * 4] * 77 + px[i * 4 + 1] * 150 + px[i * 4 + 2] * 29) >> 8
+      return readQr(canvas.width, canvas.height, luma)
+    }
+    const video = el('video', { class: 'scan', playsinline: true, hidden: true, 'aria-label': 'Camera' })
+    video.muted = true
+    const camera =
+      navigator.mediaDevices?.getUserMedia &&
+      el(
+        'button',
+        {
+          type: 'button',
+          onclick: async () => {
+            if (starting || stream) return
+            err.textContent = ''
+            starting = true
+            try {
+              const got = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }).finally(() => (starting = false))
+              // The sheet closed (or a lock took it) while the browser asked: the camera goes off again.
+              if (done || !d.isConnected || !d.open) return got.getTracks().forEach((t) => t.stop())
+              stream = got
+              stopCamera = stop
+              video.srcObject = stream
+              video.hidden = false
+              await video.play()
+              // Closed (or locked) while the video started.
+              if (!stream) return
+              timer ??= setInterval(() => {
+                let t
+                try {
+                  t = video.videoWidth && read(video, video.videoWidth, video.videoHeight, 640)
+                } catch {
+                  // A frame the reader chokes on: no more tries every 300 ms.
+                  stop()
+                  video.hidden = true
+                  return (err.textContent = 'Plaintext couldn’t read the camera. Pick a picture of the code, or paste it, instead.')
+                }
+                // Only a sign-in code ends the scan; a stray QR code in view (a poster, a Wi-Fi code) doesn't.
+                if (t && parseDeviceCode(t)) finish(t)
+              }, 300)
+            } catch {
+              stop()
+              video.hidden = true
+              err.textContent = 'Plaintext couldn’t use the camera. Pick a picture of the code, or paste it, instead.'
+            }
+          },
+        },
+        icon('camera'),
+        'Use the camera',
+      )
+    const file = el('input', {
+      type: 'file',
+      accept: 'image/*',
+      hidden: true,
+      'aria-label': 'A picture of the code',
+      onchange: async () => {
+        err.textContent = ''
+        const f = file.files[0]
+        file.value = ''
+        if (!f) return
+        let t = null
+        try {
+          const img = await createImageBitmap(f)
+          t = read(img, img.width, img.height, 1600)
+          img.close()
+        } catch {}
+        if (t) finish(t)
+        else err.textContent = 'There’s no sign-in code in that picture. Try a sharper one, or paste the code.'
+      },
+    })
+    const pasted = input({ class: 'mono', placeholder: 'plaintext:device:…', 'aria-label': 'Or paste the code' })
+    const d = sheet(
+      'Scan a sign-in code',
+      el('p', { class: 'note' }, 'Use the code on your Emergency Kit, or the one under Settings → Add a device on a device where you’re signed in.'),
+      el('div', { class: 'actions' }, camera, el('button', { type: 'button', onclick: () => file.click() }, icon('image'), 'Pick a picture'), file),
+      video,
+      el(
+        'form',
+        { onsubmit: (e) => (e.preventDefault(), pasted.value.trim() && finish(pasted.value.trim())) },
+        field('Or paste the code', pasted),
+        err,
+        el('div', { class: 'actions' }, el('button', { class: 'primary', type: 'submit' }, 'Continue'), el('button', { type: 'button', onclick: () => d.close() }, 'Cancel')),
+      ),
+    )
+    d.addEventListener('close', () => {
+      stop()
+      if (!done) resolve(null)
+    })
+  })
 }
 
 function signedIn(r) {
@@ -349,7 +531,8 @@ function unlockPage() {
             show(step('Use your security key', null, keyStep(k, (r) => next(r, k)), el('button', { type: 'button', class: 'link', onclick: skip }, 'Not now')))
           }
           if (keys.length) return next()
-          if (opened.length) return home()
+          // Through route(), so Settings knows which accounts opened.
+          if (opened.length) return route()
           err.textContent = explain(Object.assign(new Error(results[0]?.message), { name: results[0]?.error }))
         } catch (x) {
           err.textContent = explain(x)
@@ -607,7 +790,7 @@ function renderSide() {
           class: `nav${on ? ' on' : ''}`,
           'aria-current': on ? 'page' : null,
           onclick: () => {
-            Object.assign(ui, { which: 'all', key: null, vault: null }, sel)
+            Object.assign(ui, { which: 'all', key: null, vault: null, account: null }, sel)
             ui.selected = ui.editing = null
             shell.classList.remove('side-open')
             renderSide()
@@ -704,7 +887,7 @@ async function renderDetail() {
   clearInterval(otpTimer)
   if (!detail) return
   if (ui.which === 'settings') {
-    detail.replaceChildren(settingsPage())
+    detail.replaceChildren(ui.account ? accountPage(ui.account) : settingsPage())
     return renderPlans()
   }
   if (ui.editing) return detail.replaceChildren(editor(ui.editing))
@@ -735,6 +918,7 @@ async function renderDetail() {
           act('Edit', 'pen-line', () => editLatest(s)),
           act(it.favorite ? 'Unfavorite' : 'Favorite', 'star', () => flags({ favorite: !it.favorite })),
           act(it.archived ? 'Unarchive' : 'Archive', 'archive', () => flags({ archived: !it.archived })),
+          act('Move', 'folder-input', () => moveDialog(s, it)),
           act('Delete', 'trash-2', () => trash(s), 'danger'),
         ]
   const fields = []
@@ -752,6 +936,27 @@ async function renderDetail() {
   if (it.password_history?.length)
     fields.push(el('details', { class: 'history' }, el('summary', {}, `Password history (${it.password_history.length})`), it.password_history.map((p) => secretRow(date(p.changed), p.password))))
   drawn = JSON.stringify(it)
+  if (it.history?.length && writable && !trashed) {
+    const was = drawn
+    const restore = (i, b) => {
+      busy(b, true)
+      ask('restoreVersion', { ...s, index: i, was }).then(
+        () => (refresh(), say('Version restored. The one it replaced is under Earlier versions.')),
+        (e) => (busy(b, false), say(explain(e))),
+      )
+    }
+    fields.push(
+      el(
+        'details',
+        { class: 'history' },
+        el('summary', {}, `Earlier versions (${it.history.length})`),
+        it.history.map((v, i) => {
+          const b = el('button', { type: 'button', 'aria-label': `Restore the version from ${date(v.updated)}`, onclick: () => restore(i, b) }, 'Restore')
+          return el('div', { class: 'field-view' }, el('div', { class: 'value-row' }, el('span', { class: 'value' }, v.title || 'Untitled', el('span', { class: 'note' }, ` · ${date(v.updated)}`)), b))
+        }),
+      ),
+    )
+  }
   detail.replaceChildren(
     el(
       'article',
@@ -839,6 +1044,54 @@ async function purge(s, it) {
   } catch (e) {
     say(explain(e))
   }
+}
+
+/** Move to another vault, also another account's (UI.md "Item detail"). */
+function moveDialog(s, it) {
+  const all = writableVaults()
+  const targets = all.filter((v) => !(v.key === s.key && v.id === s.vault))
+  const several = new Set(all.map((v) => v.key)).size > 1
+  const err = el('p', { class: 'error', role: 'alert' })
+  const go = async (v, b) => {
+    for (const x of d.querySelectorAll('.target')) x.disabled = true
+    busy(b, true)
+    d.hold(true)
+    err.textContent = ''
+    try {
+      const id = await ask('moveItem', { ...s, toKey: v.key, toVault: v.id })
+      d.hold(false)
+      d.close()
+      ui.selected = { key: v.key, vault: v.id, id }
+      refresh()
+      say(`Moved to ${v.name || 'Unnamed vault'}.`)
+    } catch (x) {
+      err.textContent = explain(x)
+      // An account's session ended (this one's or the other's): Settings and the list learn which.
+      if (/signed_out/.test(x?.name)) (d.hold(false), d.close(), say(explain(x)), route())
+      else refresh()
+    } finally {
+      d.hold(false)
+      busy(b, false)
+      // Not after an error: it may have been copied already, and another try would copy it again.
+      // Closing and opening Move again (with the list as it now is) is the retry.
+    }
+  }
+  const d = sheet(
+    `Move “${it.title || 'Untitled'}”`,
+    targets.length
+      ? el('p', { class: 'note' }, several ? 'Everyone who shares the vault you pick sees it there. In another account’s vault it’s encrypted again for that account.' : 'Everyone who shares the vault you pick sees it there.')
+      : el('p', { class: 'note' }, 'There’s no other vault you can move it to.'),
+    el(
+      'div',
+      { class: 'stack targets' },
+      targets.map((v) => {
+        const b = el('button', { type: 'button', class: 'target', onclick: () => go(v, b) }, icon('folder'), el('span', {}, v.name || 'Unnamed vault', several && el('span', { class: 'note' }, v.account)))
+        return b
+      }),
+    ),
+    err,
+    el('div', { class: 'actions' }, el('button', { type: 'button', class: 'cancel', onclick: () => d.close() }, 'Cancel')),
+  )
 }
 
 // ---------- Add and edit ----------
@@ -1090,19 +1343,11 @@ function settingsPage() {
         el(
           'li',
           {},
-          el('span', {}, el('strong', {}, a.username), el('span', { class: 'muted' }, ` on ${hostOf(a.server)}`)),
           el(
             'button',
-            {
-              type: 'button',
-              class: 'danger',
-              onclick: async () => {
-                if (!confirm(`Sign out of ${a.username} on ${hostOf(a.server)} in this browser? Changes that haven’t synced yet are lost. You’ll need your Emergency Kit to sign in again.`)) return
-                await ask('remove', { key: a.key })
-                route()
-              },
-            },
-            'Sign out of this account',
+            { type: 'button', class: 'nav', onclick: () => ((ui.account = a.key), renderDetail()) },
+            icon('user'),
+            el('span', {}, el('strong', {}, a.username), el('span', { class: 'muted' }, ` on ${hostOf(a.server)}`), !a.unlocked && el('span', { class: 'muted' }, ' · Locked')),
           ),
           // Filled by renderPlans: only an unlocked account's plan is known.
           el('div', { class: 'plan', 'data-plan': a.key, hidden: true }),
@@ -1127,6 +1372,264 @@ function settingsPage() {
       String(CLEAR_S),
       ' seconds.',
     ),
+  )
+}
+
+/** An account's page (UI.md "Settings"): Add a device, the Emergency Kit, the password, devices, signing out and deleting. */
+function accountPage(key) {
+  const a = ui.accounts.find((x) => x.key === key)
+  if (!a) return (ui.account = null), settingsPage()
+  const who = `${a.username} on ${hostOf(a.server)}`
+  const parts = []
+  if (!a.unlocked) parts.push(el('p', { class: 'note' }, 'This account is locked. Lock Plaintext, then unlock it with this account’s password to change its settings.'))
+  else {
+    const code = el('div', { class: 'device-code' })
+    const showCode = el('button', { type: 'button' }, icon('qr-code'), 'Show the code')
+    showCode.onclick = async () => {
+      const r = await withSecretKey(a, 'Show the sign-in code', 'Type your password to show the code. It holds your Secret Key.')
+      if (!r || !code.isConnected) return
+      hideCode?.()
+      const hide = el('button', { type: 'button' }, 'Hide it now')
+      const h = () => {
+        clearTimeout(timer)
+        if (hideCode === h) hideCode = null
+        const had = code.contains(document.activeElement)
+        code.replaceChildren()
+        showCode.hidden = false
+        if (had) showCode.focus()
+      }
+      hideCode = h
+      const timer = setTimeout(h, 60_000)
+      hide.onclick = h
+      showCode.hidden = true
+      code.replaceChildren(...[qr(deviceCode(r.server, r.username, r.secretKey), 'Sign-in code')].filter(Boolean), el('p', { class: 'note' }, 'It hides itself in a minute.'), hide)
+      hide.focus()
+    }
+    const devices = el('div', { class: 'devices' })
+    drawSessions(devices, a)
+    parts.push(
+      el('h3', {}, 'Add a device'),
+      el('p', { class: 'note' }, 'On the new device, choose Sign in, then Scan a sign-in code. This code holds your Secret Key, so only show it to your own devices.'),
+      showCode,
+      code,
+      el('h3', {}, 'Emergency Kit and password'),
+      ui.changed === key && el('p', { class: 'warn' }, 'Your password changed. If your Personal vault has a login for this Plaintext account, update its password there too.'),
+      el(
+        'div',
+        { class: 'actions' },
+        el('button', { type: 'button', onclick: async () => {
+          const r = await withSecretKey(a, 'Emergency Kit', 'Type your password to see your Emergency Kit.')
+          if (r) kitDialog(r)
+        } }, icon('file-text'), 'Emergency Kit'),
+        el('button', { type: 'button', onclick: () => changePassword(a) }, icon('key-round'), 'Change password'),
+      ),
+      el('h3', {}, 'Devices'),
+      devices,
+    )
+  }
+  return el(
+    'article',
+    { class: 'item settings' },
+    el('header', { class: 'item-head' }, iconButton('arrow-left', 'Back to Settings', () => ((ui.account = null), renderDetail())), el('div', {}, el('h2', {}, a.username), el('p', { class: 'muted' }, `on ${hostOf(a.server)}`))),
+    parts,
+    el('h3', {}, 'Sign out'),
+    el(
+      'div',
+      { class: 'actions' },
+      el(
+        'button',
+        {
+          type: 'button',
+          class: 'danger',
+          onclick: async () => {
+            if (!confirm(`Sign out of ${who} in this browser? Changes that haven’t synced yet are lost. You’ll need your Emergency Kit to sign in again.`)) return
+            ui.account = null
+            await ask('remove', { key: a.key })
+            route()
+          },
+        },
+        icon('log-out'),
+        'Sign out of this account',
+      ),
+      a.unlocked && el('button', { type: 'button', class: 'danger', onclick: () => deleteAccount(a) }, icon('user-x'), 'Delete account'),
+    ),
+  )
+}
+
+/** The account's password, before something that shows its Secret Key: `{secretKey, server, username}`, or null. */
+function withSecretKey(a, title, why) {
+  return new Promise((resolve) => {
+    const pw = passwordField({ autocomplete: 'current-password' })
+    const err = el('p', { class: 'error', role: 'alert' })
+    let done = false
+    const form = el(
+      'form',
+      {
+        onsubmit: async (e) => {
+          e.preventDefault()
+          err.textContent = ''
+          try {
+            const r = await ask('secretKey', { key: a.key, password: pw.input.value })
+            done = true
+            d.close()
+            resolve(r)
+          } catch (x) {
+            err.textContent = explain(x)
+            pw.input.select()
+          }
+        },
+      },
+      el('p', { class: 'note' }, why),
+      field(`Password for ${a.username}`, pw.box),
+      err,
+      el('div', { class: 'actions' }, el('button', { class: 'primary', type: 'submit' }, 'Continue'), el('button', { type: 'button', onclick: () => d.close() }, 'Cancel')),
+    )
+    const d = sheet(title, form)
+    d.addEventListener('close', () => done || resolve(null))
+    pw.input.focus()
+  })
+}
+
+/** The Emergency Kit again (UI.md "Settings"): save as PDF, print, or copy as text. */
+function kitDialog(r) {
+  const d = sheet(
+    'Emergency Kit',
+    el('p', { class: 'note' }, 'Your Secret Key and your password together open your account, and nobody can recover them for you. Keep this kit somewhere safe outside Plaintext.'),
+    kitSheet(r),
+    el(
+      'div',
+      { class: 'actions' },
+      el('button', { type: 'button', onclick: () => window.print() }, icon('printer'), 'Print or save as PDF'),
+      // Never cleared later, as at signup: it's meant to be pasted somewhere safe.
+      el('button', { type: 'button', onclick: () => copyToKeep(kitText(r)).then(() => say('Copied. Paste it somewhere safe outside Plaintext.'), () => say('Couldn’t copy. Select the text and copy it yourself.')) }, icon('copy'), 'Copy as text'),
+      el('button', { type: 'button', onclick: () => largeType(r.secretKey) }, icon('keyboard'), 'Large type'),
+      el('button', { class: 'primary', type: 'button', onclick: () => d.close() }, 'Done'),
+    ),
+  )
+}
+
+/** This account's devices, each but this browser with Sign out. */
+async function drawSessions(box, a) {
+  box.replaceChildren(el('p', { class: 'note' }, 'Looking up your devices…'))
+  let list
+  try {
+    list = await ask('sessions', { key: a.key })
+  } catch (x) {
+    return box.isConnected && box.replaceChildren(el('p', { class: 'note' }, explain(x)), el('button', { type: 'button', onclick: () => drawSessions(box, a) }, 'Try again'))
+  }
+  if (!box.isConnected) return
+  const out = (s, b) => {
+    busy(b, true)
+    ask('endSession', { key: a.key, id: s.id }).then(
+      () => (drawSessions(box, a), say(`Signed out ${s.device}.`)),
+      (x) => (busy(b, false), say(explain(x))),
+    )
+  }
+  box.replaceChildren(
+    el(
+      'ul',
+      { class: 'accounts' },
+      list.map((s) => {
+        const b = !s.current && el('button', { type: 'button', class: 'danger', 'aria-label': `Sign out ${s.device}`, onclick: () => out(s, b) }, 'Sign out')
+        return el('li', {}, el('span', { class: 'device' }, icon(s.current ? 'monitor' : 'smartphone'), el('span', {}, el('strong', {}, s.device), el('span', { class: 'note' }, s.current ? 'This browser' : `Since ${date(s.created * 1000)}`))), b)
+      }),
+    ),
+  )
+}
+
+/** Change the account's password: the current one, then a new one as strong as signup asks. */
+function changePassword(a) {
+  const old = passwordField({ autocomplete: 'current-password' })
+  const pw = passwordField({ scope: 'account', autocomplete: 'new-password' })
+  const err = el('p', { class: 'error', role: 'alert' })
+  const go = el('button', { class: 'primary', type: 'submit' }, 'Change password')
+  const form = el(
+    'form',
+    {
+      onsubmit: async (e) => {
+        e.preventDefault()
+        err.textContent = ''
+        if (strength(pw.input.value) < 50) return (err.textContent = 'That password is too easy to guess. Make it longer, or let the wand suggest one.')
+        busy(go, true)
+        d.hold(true)
+        try {
+          await ask('changePassword', { key: a.key, old: old.input.value, password: pw.input.value })
+          d.hold(false)
+          d.close()
+          ui.changed = a.key
+          renderDetail()
+          say('Password changed. Your other devices sign in again with it.')
+        } catch (x) {
+          err.textContent = explain(x)
+        } finally {
+          d.hold(false)
+          busy(go, false)
+        }
+      },
+    },
+    el('p', { class: 'muted' }, `${a.username} on ${hostOf(a.server)}`),
+    field('Current password', old.box),
+    field('New password', pw.box),
+    el('p', { class: 'note' }, 'Your other devices sign in again with the new password. Your Secret Key stays the same.'),
+    err,
+    el('div', { class: 'actions' }, go, el('button', { type: 'button', class: 'cancel', onclick: () => d.close() }, 'Cancel')),
+  )
+  const d = sheet('Change password', form)
+  old.input.focus()
+}
+
+/** Delete the account for good, with its password and its username typed out, as the CLI asks. */
+function deleteAccount(a) {
+  const who = `${a.username} on ${hostOf(a.server)}`
+  const pw = passwordField({ autocomplete: 'current-password' })
+  const name = input({ autocapitalize: 'none' })
+  const more = el('div')
+  const err = el('p', { class: 'error', role: 'alert' })
+  const go = el('button', { class: 'primary danger-fill', type: 'submit' }, 'Delete account')
+  const form = el(
+    'form',
+    {
+      onsubmit: async (e) => {
+        e.preventDefault()
+        err.textContent = ''
+        if (name.value.trim() !== a.username) return (err.textContent = `Type ${a.username} to confirm.`)
+        busy(go, true)
+        d.hold(true)
+        try {
+          await ask('deleteAccount', { key: a.key, password: pw.input.value, username: name.value })
+          d.hold(false)
+          d.close()
+          ui.account = null
+          say(`Deleted ${who}.`)
+          route()
+        } catch (x) {
+          err.textContent = explain(x)
+          // Its session ended: it's locked now, so its page goes too.
+          if (x.name === 'signed_out') (d.hold(false), d.close(), say(explain(x)), (ui.account = null), route())
+        } finally {
+          d.hold(false)
+          busy(go, false)
+        }
+      },
+    },
+    el('p', {}, `This deletes ${who} for good, with its agents, inbox and share links, and every vault nobody else uses. Vaults you share stay with the other members. Nobody can undo this or recover the data.`),
+    more,
+    field('Password', pw.box),
+    field(`Type ${a.username} to confirm`, name),
+    err,
+    el('div', { class: 'actions' }, go, el('button', { type: 'button', class: 'cancel', onclick: () => d.close() }, 'Cancel')),
+  )
+  const d = sheet('Delete account', form)
+  pw.input.focus()
+  ask('deleteCheck', { key: a.key }).then(
+    (c) =>
+      more.replaceChildren(
+        ...[
+          c.plan && el('p', {}, 'Its plan ends with it, and a subscription is cancelled right away. On Plaintext Cloud, the paid time it had left is refunded if you write to support@borodutch.com from the email address you paid with.'),
+          c.limited && el('p', { class: 'note' }, 'A shared vault that counts against your storage is deleted for everyone if none of the others has room for it, unless you created it, still own it and this browser can open it: then your account can’t be deleted until one of them has room or you remove them.'),
+        ].filter(Boolean),
+      ),
+    () => {},
   )
 }
 

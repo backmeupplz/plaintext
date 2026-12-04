@@ -512,6 +512,163 @@ pub async fn purge<T: AsyncTransport>(s: &mut Session<T>, vault: &str, id: &str)
     kept(s.purge_item_async(&vid, iid).await)
 }
 
+/// Bring back an earlier version of an item (`index` into its `history`); the
+/// current one goes into the history in turn. Offline, as any edit, it waits here.
+pub async fn restore_version<T: AsyncTransport>(s: &mut Session<T>, vault: &str, id: &str, index: usize) -> Result<(), Error> {
+    let vid = writable_vault(s, vault)?;
+    let (_, iid, _) = find(s, vault, id)?;
+    kept(s.restore_version_async(&vid, iid, index).await)
+}
+
+/// Move an item to another vault, also another account's (`to`; `None`: this
+/// one's), as the apps do: its attachments go up to the new vault again, the new
+/// copy is pushed, and only then is the original deleted, if a pull shows it as
+/// it was copied (an edit on another device meanwhile keeps both). Never `kept`:
+/// the copy has to be on the server before the original goes. Gives the new id;
+/// an error comes with `true` when it's the other account's (`to`), whose
+/// session may have ended rather than this one's.
+// ponytail: no record of a move cut short (the apps' `finish_moves`): a lock or a lost
+// connection between the copy and the delete leaves both copies, never neither.
+pub async fn move_item<T: AsyncTransport>(from: &mut Session<T>, to: Option<&mut Session<T>>, vault: &str, id: &str, to_vault: &str) -> Result<String, (bool, Error)> {
+    let (nid, vid, iid, hash) = copy_for_move(from, to, vault, id, to_vault).await?;
+    let gone = async {
+        from.pull_async(&vid).await?;
+        // false: another device changed it since the copy, so it stays.
+        match from.vaults.get(&vid).and_then(|v| v.get(&iid)).map(|i| plaintext_client::item_hash(i) == hash) {
+            Some(true) => from.delete_original_async(&vid, iid).await.map(|_| true),
+            Some(false) => Ok(false),
+            None => Ok(true),
+        }
+    };
+    match gone.await {
+        Ok(true) => Ok(nid.to_string()),
+        Ok(false) => Err((
+            false,
+            Error::Refused("another device changed it while it was being moved, so it's in both vaults now: the one here has the latest change".into()),
+        )),
+        // This account's session ended: said as such (it locks), the copy stays.
+        Err(e @ Error::Server(401, _)) => Err((false, e)),
+        Err(e) => {
+            let why = match &e {
+                Error::Server(_, m) => server_text(m),
+                e => e.to_string(),
+            };
+            Err((false, Error::Refused(format!("it was copied there, but the original couldn't be deleted ({why}), so it's in both vaults now. Delete this one once you've checked the copy"))))
+        }
+    }
+}
+
+/// `move_item` up to the new copy being on the server: its id, and the original's vault, id and hash.
+async fn copy_for_move<T: AsyncTransport>(from: &mut Session<T>, to: Option<&mut Session<T>>, vault: &str, id: &str, to_vault: &str) -> Result<(Hex, Hex, Hex, String), (bool, Error)> {
+    let mine = |e: Error| (false, e);
+    let (vid, iid, _) = find(from, vault, id).map_err(mine)?;
+    let tid = vault_id(to_vault).map_err(mine)?;
+    if to.is_none() && tid == vid {
+        return Err(mine(Error::Refused("it's in that vault already".into())));
+    }
+    // The freshest roster, so a writer removed meanwhile isn't left with a copy in each place.
+    from.writable_async(&vid).await.map_err(mine)?;
+    let mut it = find(from, vault, id).map_err(mine)?.2.clone();
+    let hash = plaintext_client::item_hash(&it);
+    let mut files = Vec::new();
+    for f in &it.files {
+        files.push((f.name.clone(), Zeroizing::new(from.download_file_async(&vid, f).await.map_err(mine)?)));
+    }
+    it.files.clear();
+    let nid = core::new_item_id();
+    let other = to.is_some();
+    let t = match to {
+        Some(t) => t,
+        None => &mut *from,
+    };
+    let theirs = |e: Error| (other, e);
+    if !t.vaults.contains_key(&tid) {
+        return Err(theirs(Error::NotFound("vault".into())));
+    }
+    t.writable_async(&tid).await.map_err(theirs)?;
+    for (name, data) in &files {
+        it.files.push(t.upload_file_async(&tid, name, data).await.map_err(theirs)?);
+    }
+    t.put_new_async(&tid, nid, it).await.map_err(theirs)?;
+    Ok((nid, vid, iid, hash))
+}
+
+/// The account's devices: `[{id, device, created, current}]`.
+pub async fn sessions<T: AsyncTransport>(s: &Session<T>) -> Result<Value, Error> {
+    Ok(json!(s.sessions_async().await?))
+}
+
+/// The Secret Key, from the copy sealed under the password that the web app
+/// keeps: for the Emergency Kit and Add a device. `Tampered`: not the password.
+pub fn open_secret_key(password: &str, sealed: &[u8]) -> Result<String, Error> {
+    Ok(crypto::open_secret_key(password, sealed)?.encode())
+}
+
+/// The sealed Secret Key, sealed under `new` instead of `old`: what to keep once
+/// the password is changed (`change_password`).
+pub fn reseal_secret_key(old: &str, new: &str, sealed: &[u8]) -> Result<Vec<u8>, Error> {
+    Ok(crypto::seal_secret_key(new, &crypto::open_secret_key(old, sealed)?))
+}
+
+/// Change the account's password (DESIGN "Changing the password"). `sealed` is the
+/// Secret Key sealed under `old`, so a wrong `old` changes nothing (`Tampered`).
+/// The server signs out every other device; this one stays signed in.
+pub async fn change_password<T: AsyncTransport>(s: &Session<T>, old: &str, new: &str, sealed: &[u8]) -> Result<(), Error> {
+    let sk = crypto::open_secret_key(old, sealed)?;
+    s.change_password_async(&crypto::derive(old, &sk), &sk, new).await.map_err(from_server)
+}
+
+/// A session's error past the password check: a `Tampered` there is the server's
+/// (a damaged keyring, say), which `password_err` mustn't take for a wrong password.
+fn from_server(e: Error) -> Error {
+    match e {
+        Error::Core(core::Error::Tampered) => Error::Refused("something the server sent doesn't check out, so nothing was changed".into()),
+        e => e,
+    }
+}
+
+/// What to say before deleting the account: whether the server limits storage
+/// (then a shared vault it pays for may go with it) and whether it has a plan.
+pub async fn delete_check<T: AsyncTransport>(s: &Session<T>) -> Value {
+    // Asked fresh, as the apps do; the last sync's word if that fails.
+    match s.call_async::<core::api::AccountResponse>("GET", "/v1/account", None::<&()>).await {
+        Ok(a) => json!({ "limited": a.limited(), "plan": a.plan.is_some() }),
+        Err(_) => json!({ "limited": s.limited(), "plan": s.plan.is_some() }),
+    }
+}
+
+/// Delete the account for good (`Session::delete_account`), once `username` is
+/// typed as it is, as the CLI asks, and the password opens `sealed`.
+pub async fn delete_account<T: AsyncTransport>(s: &mut Session<T>, password: &str, sealed: &[u8], username: &str) -> Result<(), Error> {
+    if username.trim() != s.username() {
+        return Err(Error::Refused("that isn't this account's username, so nothing was deleted".into()));
+    }
+    let sk = crypto::open_secret_key(password, sealed)?;
+    s.delete_account_async(&crypto::derive(password, &sk)).await.map_err(from_server)
+}
+
+/// A QR code as one SVG path of unit squares on a `size` grid (no quiet zone).
+pub fn qr_path(text: &str) -> Option<(usize, String)> {
+    let code = qrcode::QrCode::with_error_correction_level(text, qrcode::EcLevel::M).ok()?;
+    let size = code.width();
+    let mut d = String::new();
+    for (i, c) in code.to_colors().iter().enumerate() {
+        if *c == qrcode::Color::Dark {
+            d.push_str(&format!("M{} {}h1v1h-1z", i % size, i / size));
+        }
+    }
+    Some((size, d))
+}
+
+/// The text of the first QR code in a greyscale picture (`width` × `height` bytes).
+pub fn read_qr(width: usize, height: usize, luma: &[u8]) -> Option<String> {
+    if width == 0 || luma.len() != width * height {
+        return None;
+    }
+    let mut img = rqrr::PreparedImage::prepare_from_greyscale(width, height, |x, y| luma[y * width + x]);
+    img.detect_grids().into_iter().find_map(|g| g.decode().ok().map(|(_, text)| text))
+}
+
 /// A short code JavaScript can branch on, next to the message for people.
 pub fn code(e: &Error) -> &'static str {
     match e {
@@ -925,6 +1082,127 @@ impl Account {
         *self.0.borrow_mut() = Some(s);
         r.map_err(js_err)
     }
+
+    /// See `restore_version`.
+    #[wasm_bindgen(js_name = restoreVersion)]
+    pub async fn restore_version(&self, vault: String, id: String, index: u32) -> Result<(), JsValue> {
+        let mut s = self.take()?;
+        let r = restore_version(&mut s, &vault, &id, index as usize).await;
+        *self.0.borrow_mut() = Some(s);
+        r.map_err(js_err)
+    }
+
+    /// See `move_item`: `to` is the account whose vault `toVault` is (this one, or another).
+    #[wasm_bindgen(js_name = moveItem)]
+    pub async fn move_item(&self, vault: String, id: String, to: &Account, to_vault: String) -> Result<String, JsValue> {
+        // The other account's session ended: `target_signed_out`, so the page ends that one, not this.
+        let err = |(other, e): (bool, Error)| match e {
+            Error::Server(401, _) if other => {
+                let err = js_sys::Error::new("The session of the account you moved it to ended. Unlock Plaintext again.");
+                err.set_name("target_signed_out");
+                JsValue::from(err)
+            }
+            e => js_err(e),
+        };
+        if Rc::ptr_eq(&self.0, &to.0) {
+            let mut s = self.take()?;
+            let r = move_item(&mut s, None, &vault, &id, &to_vault).await;
+            *self.0.borrow_mut() = Some(s);
+            return r.map_err(err);
+        }
+        let mut s = self.take()?;
+        let Some(mut t) = to.0.borrow_mut().take() else {
+            *self.0.borrow_mut() = Some(s);
+            return Err(busy());
+        };
+        let r = move_item(&mut s, Some(&mut t), &vault, &id, &to_vault).await;
+        *self.0.borrow_mut() = Some(s);
+        *to.0.borrow_mut() = Some(t);
+        r.map_err(err)
+    }
+
+    /// See `sessions`, as JSON.
+    pub async fn sessions(&self) -> Result<String, JsValue> {
+        let s = self.take()?;
+        let r = sessions(&s).await;
+        *self.0.borrow_mut() = Some(s);
+        r.map(|v| v.to_string()).map_err(js_err)
+    }
+
+    /// Sign out another device (an id from `sessions`).
+    #[wasm_bindgen(js_name = endSession)]
+    pub async fn end_session(&self, id: String) -> Result<(), JsValue> {
+        let s = self.take()?;
+        let r = s.end_session_async(&id).await;
+        *self.0.borrow_mut() = Some(s);
+        r.map_err(js_err)
+    }
+
+    /// See `change_password` (`sealed`: base64). The server's refusal of the
+    /// current password is `wrong_password`, never `signed_out`: the session lives on.
+    #[wasm_bindgen(js_name = changePassword)]
+    pub async fn change_password(&self, old: String, new: String, sealed: String) -> Result<(), JsValue> {
+        let sealed = b64(&sealed)?;
+        let s = self.take()?;
+        let r = change_password(&s, &old, &new, &sealed).await;
+        *self.0.borrow_mut() = Some(s);
+        r.map_err(password_err)
+    }
+
+    /// See `delete_check`, as JSON `{limited, plan}`.
+    #[wasm_bindgen(js_name = deleteCheck)]
+    pub async fn delete_check(&self) -> Result<String, JsValue> {
+        let s = self.take()?;
+        let r = delete_check(&s).await;
+        *self.0.borrow_mut() = Some(s);
+        Ok(r.to_string())
+    }
+
+    /// See `delete_account` (`sealed`: base64). The server's refusals (the only
+    /// owner of a vault others use, say) come as `refused`, in its words.
+    #[wasm_bindgen(js_name = deleteAccount)]
+    pub async fn delete_account(&self, password: String, sealed: String, username: String) -> Result<(), JsValue> {
+        let sealed = b64(&sealed)?;
+        let mut s = self.take()?;
+        let r = delete_account(&mut s, &password, &sealed, &username).await;
+        *self.0.borrow_mut() = Some(s);
+        r.map_err(password_err)
+    }
+}
+
+/// A server's error body (`{"error": "..."}`) as its plain words.
+fn server_text(raw: &str) -> String {
+    serde_json::from_str::<Value>(raw).ok().and_then(|v| v["error"].as_str().map(String::from)).unwrap_or_else(|| raw.trim().into())
+}
+
+/// `server_text`, capitalized, as a sentence.
+fn server_words(raw: &str) -> String {
+    let m = server_text(raw);
+    let mut c = m.chars();
+    c.next().map_or_else(String::new, |f| f.to_uppercase().chain(c).collect::<String>() + ".")
+}
+
+/// Changing the password or deleting the account: a password the sealed Secret
+/// Key doesn't open is `wrong_password`; one it opens but the server refuses
+/// (changed already, here or elsewhere) is `password_refused`; any other 401 is
+/// the session ending, `signed_out`. The server's refusals (409: the only owner of
+/// a vault others use, say; 403: a session the security key didn't approve itself)
+/// come as `refused`, in its words.
+fn password_err(e: Error) -> JsValue {
+    let named = |name: &str, text: &str| {
+        let err = js_sys::Error::new(text);
+        err.set_name(name);
+        JsValue::from(err)
+    };
+    match e {
+        Error::Core(core::Error::Tampered) => named("wrong_password", "That's not this account's password. Check it, then try again."),
+        Error::Server(401, m) if m.contains("re-enter") => named(
+            "password_refused",
+            "The server didn't take this password: it may have been changed already, here or on another device, or this computer's clock is off. Lock Plaintext, then unlock it with the newest password.",
+        ),
+        Error::Server(403 | 409, m) => js_err(Error::Refused(server_words(&m))),
+        e => js_err(e),
+    }
 }
 
 #[wasm_bindgen]
@@ -1010,6 +1288,43 @@ pub fn strength(password: String) -> f64 {
 #[wasm_bindgen(js_name = insecureUrl)]
 pub fn insecure_url(url: String) -> bool {
     plaintext_client::insecure_url(&url)
+}
+
+/// See `open_secret_key` (`sealed`: base64).
+#[wasm_bindgen(js_name = openSecretKey)]
+pub fn js_open_secret_key(password: String, sealed: String) -> Result<String, JsValue> {
+    open_secret_key(&password, &b64(&sealed)?).map_err(password_err)
+}
+
+/// See `reseal_secret_key`, in base64.
+#[wasm_bindgen(js_name = resealSecretKey)]
+pub fn js_reseal_secret_key(old: String, new: String, sealed: String) -> Result<String, JsValue> {
+    Ok(STANDARD.encode(reseal_secret_key(&old, &new, &b64(&sealed)?).map_err(password_err)?))
+}
+
+/// The sign-in code another device scans: see `plaintext_client::device_code`.
+#[wasm_bindgen(js_name = deviceCode)]
+pub fn device_code(server: String, username: String, secret_key: String) -> String {
+    plaintext_client::device_code(&server, &username, &secret_key)
+}
+
+/// A sign-in code's `{server, username, secret_key}` as JSON, or null if it isn't one.
+#[wasm_bindgen(js_name = parseDeviceCode)]
+pub fn parse_device_code(code: String) -> Option<String> {
+    let (server, username, secret_key) = plaintext_client::parse_device_code(&code)?;
+    Some(json!({ "server": server, "username": username, "secret_key": secret_key }).to_string())
+}
+
+/// See `qr_path`: `{size, path}` as JSON, or null if the text doesn't fit a QR code.
+#[wasm_bindgen(js_name = qrCode)]
+pub fn qr_code(text: String) -> Option<String> {
+    qr_path(&text).map(|(size, path)| json!({ "size": size, "path": path }).to_string())
+}
+
+/// See `read_qr`.
+#[wasm_bindgen(js_name = readQr)]
+pub fn js_read_qr(width: u32, height: u32, luma: Vec<u8>) -> Option<String> {
+    read_qr(width as usize, height as usize, &luma)
 }
 
 #[cfg(test)]

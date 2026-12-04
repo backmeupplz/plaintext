@@ -12,7 +12,7 @@ crate-type = ["cdylib"]
 default = ["extension"]
 # The browser extension's exports: accounts, sync and autofill over fetch. The
 # share-link viewer (docs/s) builds without them (wasm/build.sh).
-extension = ["dep:plaintext-client", "dep:js-sys", "dep:wasm-bindgen-futures", "dep:zeroize", "dep:hex"]
+extension = ["dep:plaintext-client", "dep:js-sys", "dep:wasm-bindgen-futures", "dep:zeroize", "dep:hex", "dep:qrcode", "dep:rqrr"]
 
 [dependencies]
 base64 = "0.22"
@@ -26,6 +26,9 @@ js-sys = { version = "0.3", optional = true }
 wasm-bindgen-futures = { version = "0.4", optional = true }
 zeroize = { version = "1", optional = true }
 hex = { version = "0.4", optional = true }
+# The web app's sign-in codes (Add a device, the Emergency Kit): drawn, and read from the camera or a picture.
+qrcode = { version = "0.15", default-features = false, optional = true }
+rqrr = { version = "0.11", default-features = false, optional = true }
 
 [dev-dependencies]
 plaintext-server = { path = "../server" }

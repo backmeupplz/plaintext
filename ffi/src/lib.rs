@@ -676,7 +676,6 @@ pub struct InviteLink {
 
 // ---------- Shared formats (QR codes and links; Android must match) ----------
 
-const DEVICE: &str = "plaintext:device:";
 const VERIFY: &str = "plaintext:verify:";
 const INVITE: &str = "plaintext:invite:";
 
@@ -731,17 +730,15 @@ pub struct LoginFill {
 
 #[uniffi::export]
 pub fn device_code(server: String, username: String, secret_key: String) -> String {
-    format!("{DEVICE}{username}:{secret_key}:{server}")
+    plaintext_client::device_code(&server, &username, &secret_key)
 }
 
 #[uniffi::export]
 pub fn parse_device_code(code: String) -> Option<DeviceCode> {
-    let mut parts = code.trim().strip_prefix(DEVICE)?.splitn(3, ':');
-    let (username, sk, server) = (parts.next()?, parts.next()?, parts.next()?);
-    let sk = SecretKey::parse(sk).ok()?;
+    let (server, username, secret_key) = plaintext_client::parse_device_code(&code)?;
     // The same address rules as typing it: no plain http:// to public hosts.
-    let server = server_address(server.into()).ok()?.url;
-    core::identity::valid_username(username).then(|| DeviceCode { server, username: username.into(), secret_key: sk.encode() })
+    let server = server_address(server).ok()?.url;
+    Some(DeviceCode { server, username, secret_key })
 }
 
 /// An invite as a link or QR: `plaintext:invite:<code>:<server>`. A bare code
@@ -994,18 +991,9 @@ fn writable(s: &S, vid: &Hex) -> Res<()> {
     }
 }
 
-/// Add a new item and push it. If that fails, take it back out (its delete is
-/// harmless if the put did arrive), so trying again doesn't leave a second copy.
+/// `Session::put_new_async`.
 fn put_new(s: &mut S, vid: &Hex, iid: Hex, it: Item) -> Res<()> {
-    s.put_item(vid, iid, it).map_err(|e| {
-        // A refused put changed nothing: a delete would queue a change of its own.
-        if let Some(v) = s.vaults.get_mut(vid)
-            && v.get(&iid).is_some()
-        {
-            v.delete(iid);
-        }
-        e.into()
-    })
+    Ok(s.put_new(vid, iid, it)?)
 }
 
 /// What seals the records of moves still to finish (`move_item`).
@@ -1013,14 +1001,8 @@ fn move_ad(a: &Account) -> Vec<u8> {
     core::crypto::ad("pending-move", &[&a.id])
 }
 
-/// What a move's record keeps of the original, to tell whether it changed since.
-fn item_hash(it: &Item) -> String {
-    hex::encode(core::crypto::sha256(&serde_json::to_vec(it).unwrap_or_default()))
-}
-
-/// Delete a move's original now, or not at all. Unlike someone's own delete, one
-/// whose push doesn't land is taken back: a later sync would send it without the
-/// checks, maybe after the new copy is gone (`finish_moves` checks again instead).
+/// Delete a move's original now, or not at all (`Session::delete_original_async`;
+/// `finish_moves` checks again instead).
 fn delete_original(s: &mut S, vid: &Hex, iid: Hex) -> Result<(), ClientError> {
     #[cfg(test)]
     {
@@ -1028,14 +1010,7 @@ fn delete_original(s: &mut S, vid: &Hex, iid: Hex) -> Result<(), ClientError> {
             f(s);
         }
     }
-    let before = s.vaults.get(vid).and_then(|v| core::Vault::restore(&s.account, *vid, &v.snapshot(&s.account)).ok());
-    let r = s.delete_item(vid, iid);
-    if r.is_err()
-        && let (Some(b), Some(v)) = (before, s.vaults.get_mut(vid))
-    {
-        v.take_back(iid, &b);
-    }
-    r
+    s.delete_original(vid, iid)
 }
 
 fn get_item(s: &S, vid: &Hex, iid: &Hex) -> Res<Item> {
@@ -1482,24 +1457,7 @@ impl PlaintextApp {
     /// current one goes into history in turn.
     pub fn restore_version(&self, account: String, vault: String, id: String, index: u32) -> Res<()> {
         let (vid, iid) = (hex_id(&vault)?, hex_id(&id)?);
-        self.local_first(&account, &vid, |s| {
-            let cur = get_item(s, &vid, &iid)?;
-            let old = cur.history.get(index as usize).cloned().ok_or_else(|| not_found("that version"))?;
-            let mut old: Item = serde_json::from_value(old).map_err(|_| PlaintextError::Invalid { message: "that version is unreadable".into() })?;
-            // Attachments and passkeys aren't versioned: keep today's (a site may
-            // hold only the newest passkey). Nor is Recently Deleted: an old
-            // version from while it was there mustn't send it back.
-            old.files = cur.files.clone();
-            old.passkeys = cur.passkeys.clone();
-            let archived = old.was_archived();
-            (old.trashed, old.trashed_archived, old.archived) = (0, false, archived);
-            if cur.is_trashed() {
-                old.trash(cur.trashed);
-            }
-            let mut it = cur;
-            it.edit(old, now_ms());
-            Ok(s.put_item(&vid, iid, it)?)
-        })
+        self.local_first(&account, &vid, |s| Ok(s.restore_version(&vid, iid, index as usize)?))
     }
 
     /// Move to Recently Deleted, where it's kept for 30 days. Offline, it
@@ -1543,7 +1501,7 @@ impl PlaintextApp {
             for f in &it.files {
                 files.push((f.name.clone(), Zeroizing::new(s.download_file(&vid, f)?)));
             }
-            let hash = item_hash(&it);
+            let hash = plaintext_client::item_hash(&it);
             let text = format!("{vid} {iid} {to_account} {to} {nid} {hash}");
             let record = core::crypto::seal(&s.account.account_key, &move_ad(&s.account), text.as_bytes());
             // Named after the target account too, so `finish_moves` skips other accounts' records unopened.
@@ -1578,7 +1536,7 @@ impl PlaintextApp {
                 // Edited elsewhere since it was copied: both stay (`delete_item`'s own
                 // pull gives way to an edit landing after this one, though not to a sign
                 // count alone, which the new copy then has lower; see DESIGN.md "Merge").
-                if get_item(s, &vid, &iid).is_ok_and(|i| item_hash(&i) == hash) {
+                if get_item(s, &vid, &iid).is_ok_and(|i| plaintext_client::item_hash(&i) == hash) {
                     delete_original(s, &vid, iid)?;
                 }
                 Ok(())
@@ -2515,7 +2473,7 @@ impl PlaintextApp {
             copy
         };
         let mut s = session(a);
-        let original = pulled(&mut s, &vid).map(|ok| ok && s.vaults.get(&vid).and_then(|v| v.get(&iid)).is_some_and(|it| item_hash(it) == *hash));
+        let original = pulled(&mut s, &vid).map(|ok| ok && s.vaults.get(&vid).and_then(|v| v.get(&iid)).is_some_and(|it| plaintext_client::item_hash(it) == *hash));
         let mut done = original.is_some();
         if original.is_some_and(|o| o && copy)
             && let Err(e) = delete_original(&mut s, &vid, iid)
