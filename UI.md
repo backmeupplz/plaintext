@@ -71,6 +71,7 @@ Biometric prompt immediately on launch; a password field below it as the fallbac
 - Swipe actions on phones: copy password (leading), favorite / archive (trailing).
 - Empty states teach: "Add your first login, or import from 1Password or Bitwarden." with both buttons.
 - Mac and iPad: three-column layout (sidebar: vaults, categories, tags, Watchtower, Inbox; list; detail). Keyboard: ⌘F search, ↑↓ move, ⌘C copies password of the selected item, ⌘⇧C username, ⌘N new item, ⌘E edit.
+- Android tablets, unfolded foldables and any window 600 dp or wider (a phone on its side, split screen): a navigation rail with the four tabs, the tab's list on the left and what it opens (an item, a settings page) in a pane beside it. The editor opens in a dialog over them, or takes the window when it's under 480 dp tall. An open item and a half-filled editor stay put through rotation, folding and unfolding.
 
 ### Item detail
 

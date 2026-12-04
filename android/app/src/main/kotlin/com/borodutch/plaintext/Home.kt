@@ -84,6 +84,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -147,7 +148,7 @@ fun ItemsScreen() {
                         EmptyState(Icons.Rounded.Key, "Add your first login, or import from 1Password or Bitwarden.") {
                             Column(Modifier.widthIn(max = 280.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 PrimaryButton("Add a login", { model.newItem("login") })
-                                SecondaryButton("Import", { model.push(Route.Import) })
+                                SecondaryButton("Import", { model.open(Route.Import) })
                             }
                         }
                     } else if (model.query.isEmpty() && model.filter == Filter.Trash) {
@@ -159,13 +160,15 @@ fun ItemsScreen() {
             } else {
                 val favorites = if (model.filter == Filter.Favorites || model.filter == Filter.Trash || model.vault.sortRecent) emptyList() else model.items.filter { it.favorite }
                 val rest = model.items.filter { it !in favorites }
+                // The item open beside the list on a wide window (under the editor, if one is open over it).
+                val open = (model.stack.lastOrNull { it !is Route.Edit } as? Route.Item)?.ref
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 96.dp)) {
                     if (favorites.isNotEmpty()) {
                         item { SectionTitle("Favorites") }
-                        items(favorites, key = { "f/" + it.ref.key }) { ItemRow(it) }
+                        items(favorites, key = { "f/" + it.ref.key }) { ItemRow(it, selected = it.ref == open) }
                         item { SectionTitle("All items") }
                     }
-                    items(rest, key = { it.ref.key }) { ItemRow(it) }
+                    items(rest, key = { it.ref.key }) { ItemRow(it, selected = it.ref == open) }
                     if (model.filter == Filter.Trash) item { Text(TRASH_NOTE, color = P.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(16.dp)) }
                 }
             }
@@ -241,7 +244,7 @@ private fun SearchField() {
  */
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
-fun ItemRow(s: ItemSummary, onClick: (() -> Unit)? = null) {
+fun ItemRow(s: ItemSummary, selected: Boolean = false, onClick: (() -> Unit)? = null) {
     val model = LocalContext.current.model
     var menu by remember { mutableStateOf(false) }
     val multi = model.accounts.size > 1 || model.vaults.size > 1
@@ -282,9 +285,9 @@ fun ItemRow(s: ItemSummary, onClick: (() -> Unit)? = null) {
     ) {
         Box {
             Row(
-                Modifier.fillMaxWidth().background(P.bg)
-                    .combinedClickable(onClick = { onClick?.invoke() ?: model.push(Route.Item(s.ref)) }, onLongClick = { if (onClick == null) menu = true })
-                    .semantics { customActions = actions }
+                Modifier.fillMaxWidth().background(if (selected) P.code else P.bg)
+                    .combinedClickable(onClick = { onClick?.invoke() ?: model.open(Route.Item(s.ref)) }, onLongClick = { if (onClick == null) menu = true })
+                    .semantics { customActions = actions; if (selected) this.selected = true }
                     .heightIn(min = 60.dp).padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {

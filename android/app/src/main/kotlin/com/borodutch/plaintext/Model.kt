@@ -38,6 +38,7 @@ import uniffi.plaintext_ffi.VaultInfo
 import uniffi.plaintext_ffi.WatchItem
 import uniffi.plaintext_ffi.breachCount
 import uniffi.plaintext_ffi.itemTemplate
+import uniffi.plaintext_ffi.newItemId
 import uniffi.plaintext_ffi.sessionId
 import uniffi.plaintext_ffi.totpCode
 import java.io.File
@@ -74,7 +75,15 @@ enum class Tab { Items, Watchtower, Inbox, Settings }
 /** Screens pushed over the tabs. */
 sealed interface Route {
     data class Item(val ref: ItemRef) : Route
-    data class Edit(val account: String, val vault: String, val item: String?, val data: ItemData) : Route
+    data class Edit(val account: String, val vault: String, val item: String?, val data: ItemData) : Route {
+        /** The half-filled form and a new item's id, kept here rather than in the editor so a rotation or a fold that
+         *  moves the editor between a dialog and the screen keeps them. In memory only, never in saved state. */
+        var draft by mutableStateOf(data)
+        val newId: String by lazy { newItemId() }
+        /** A save on its way, and the last one's error. */
+        var busy by mutableStateOf(false)
+        var error by mutableStateOf<String?>(null)
+    }
     data object Vaults : Route
     data class Vault(val account: String, val id: String) : Route
     data class Verify(val account: String, val username: String) : Route
@@ -250,6 +259,10 @@ class Model(val context: Context) {
     }
 
     fun push(r: Route) = stack.add(r)
+    /** A screen opened from the list or Settings: on a wide screen they stay beside it, so it replaces what the
+     *  other pane shows rather than piling up (on a phone the stack is empty whenever the list shows). */
+    fun open(r: Route) { stack.clear(); stack.add(r) }
+    fun select(t: Tab) { tab = t; stack.clear() }
     fun pop() { if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) }
 
     // ----- Accounts -----

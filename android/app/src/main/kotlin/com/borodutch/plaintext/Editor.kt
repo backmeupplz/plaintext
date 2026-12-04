@@ -28,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,7 +39,6 @@ import androidx.compose.ui.unit.dp
 import uniffi.plaintext_ffi.FieldData
 import uniffi.plaintext_ffi.ItemData
 import uniffi.plaintext_ffi.SectionData
-import uniffi.plaintext_ffi.newItemId
 import uniffi.plaintext_ffi.totpCode
 
 private val fieldKinds = listOf(
@@ -49,17 +49,20 @@ private val fieldKinds = listOf(
 @Composable
 fun ItemEditor(r: Route.Edit) {
     val model = LocalContext.current.model
-    val original = remember(r) { r.data }
-    var d by remember(r) { mutableStateOf(r.data) }
-    var busy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
+    val original = r.data
+    var d by r::draft
+    var busy by r::busy
+    var error by r::error
     var confirmDiscard by remember { mutableStateOf(false) }
     // A new item's id, made up front: a save the server refused still leaves the item on this phone, and saving again
     // must edit it rather than add another.
-    val newId = remember(r) { newItemId() }
+    val newId = r.newId
     var scanning by remember { mutableStateOf(false) }
     val loginish = d.kind == "login" || d.kind == "password"
     val vault = model.vault(r.account, r.vault)
+    val wide = LocalWide.current
+    // Typing on the on-screen keyboard isn't input the activity sees: it keeps the app from locking all the same.
+    LaunchedEffect(d) { model.touch() }
 
     fun close() = model.pop()
     // Not while saving: the save would land with its error nowhere to show.
@@ -77,7 +80,12 @@ fun ItemEditor(r: Route.Edit) {
                 // Locked meanwhile (a slow server can take a while): the lock closed the editor already.
                 if (model.stack.lastOrNull() != r) return@act
                 close()
-                if (item == null) model.push(Route.Item(ItemRef(r.account, r.vault, newId)))
+                // Not over another editor (an Autofill save landed while editing): that one comes back, draft and all.
+                // On a wide window the new item takes the place of one open beside the list; on a phone Back returns to it.
+                if (item == null && model.stack.lastOrNull() !is Route.Edit) {
+                    if (wide && model.stack.lastOrNull() is Route.Item) model.pop()
+                    model.push(Route.Item(ItemRef(r.account, r.vault, newId)))
+                }
                 model.flash("Saved")
             } catch (e: Exception) {
                 error = errorText(e)

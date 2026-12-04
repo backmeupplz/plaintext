@@ -433,7 +433,7 @@ fun WatchtowerScreen() {
                 items(list, key = { title + it.accountId + it.vaultId + it.id }) { w ->
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(P.surface)
-                            .clickable { model.push(Route.Item(ItemRef(w.accountId, w.vaultId, w.id))) }.heightIn(min = 60.dp).padding(horizontal = 12.dp),
+                            .clickable { model.open(Route.Item(ItemRef(w.accountId, w.vaultId, w.id))) }.heightIn(min = 60.dp).padding(horizontal = 12.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Monogram(w.title, 34)

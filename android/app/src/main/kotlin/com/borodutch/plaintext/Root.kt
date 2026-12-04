@@ -10,6 +10,23 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -42,6 +59,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.key
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -79,6 +101,20 @@ fun Root() {
     }
 }
 
+/** Wide windows (tablets, unfolded foldables, phones on their side, split screen) get a rail and two panes. */
+private const val WIDE_DP = 600
+/** The editor opens in a dialog when the window has room for one; otherwise it takes the window, as on a phone. */
+private const val DIALOG_HEIGHT_DP = 480
+/** Whether the window is wide enough for the panes, for screens that act on it (the editor, after a save). */
+val LocalWide = compositionLocalOf { false }
+
+/** What a wide window draws: the screen in the detail pane, and the editor in a dialog over it. */
+private fun panes(stack: List<Route>, dialog: Boolean): Pair<Route?, Route.Edit?> {
+    val edit = (stack.lastOrNull() as? Route.Edit)?.takeIf { dialog } ?: return stack.lastOrNull() to null
+    // An editor under this one (an Autofill save landed while editing) waits for it, out of sight.
+    return stack.lastOrNull { it !is Route.Edit } to edit
+}
+
 @Composable
 private fun Main() {
     val model = LocalContext.current.model
@@ -86,37 +122,103 @@ private fun Main() {
     BackHandler(enabled = top != null || model.tab != Tab.Items) {
         if (top != null) model.pop() else model.tab = Tab.Items
     }
-    if (top != null) {
-        when (top) {
-            is Route.Item -> ItemDetail(top.ref)
-            is Route.Edit -> ItemEditor(top)
-            Route.Vaults -> VaultsScreen()
-            is Route.Vault -> VaultScreen(top.account, top.id)
-            is Route.Verify -> VerifyScreen(top.account, top.username)
-            Route.Agents -> AgentsScreen()
-            Route.Import -> ImportScreen()
-            Route.Export -> ExportScreen()
-            is Route.AddDevice -> AddDeviceScreen(top.account)
-            is Route.Account -> AccountScreen(top.account)
-            Route.Security -> SecurityScreen()
-            Route.AddAccount -> Onboarding(adding = true, onClose = { model.pop() })
-            is Route.People -> PeopleScreen(top.account)
+    // The window's size, not the screen's: split screen and freeform windows count.
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val wide = maxWidth >= WIDE_DP.dp
+        val (page, dialog) = panes(model.stack, wide && maxHeight >= DIALOG_HEIGHT_DP.dp)
+        // One pane at a time: a phone, the editor on a window too short for a dialog, or adding an account (its
+        // steps hold the window until the server answers, and the rail would let you leave halfway).
+        val single = !wide || page is Route.Edit || page == Route.AddAccount
+        val listWidth = ((maxWidth - 80.dp) * 0.4f).coerceIn(260.dp, 400.dp)
+        // The panes keep their places in both layouts, so what a screen remembers survives a rotation or a fold.
+        Row(Modifier.fillMaxSize()) {
+            if (!single) Rail()
+            if (!single || page == null) {
+                val list = if (single) Modifier.weight(1f) else Modifier.width(listWidth)
+                // Beside the rail and the detail pane, the window's side insets (a cutout, side nav buttons) are theirs.
+                val sides = if (single) Modifier else Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                Box(list.fillMaxHeight().then(sides)) { Tabs(bar = single) }
+            }
+            if (!single) VerticalDivider(color = P.surface)
+            if (!single || page != null) {
+                val sides = if (single) Modifier else Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Start))
+                Box(Modifier.weight(1f).fillMaxHeight().then(sides)) {
+                    // Keyed, so the next item or account opened here starts afresh rather than with this one's state.
+                    if (page != null) key(page) { CompositionLocalProvider(LocalWide provides wide) { Page(page) } } else Placeholder()
+                }
+            }
         }
-        return
+        if (dialog != null) {
+            // The dialog takes the window's insets itself, so it shrinks above the keyboard (keeping Save in sight)
+            // rather than sliding up under it.
+            Dialog(onDismissRequest = {}, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false, dismissOnBackPress = false, decorFitsSystemWindows = false)) {
+                // Input here goes to the dialog's window, never the activity's, so it's counted for auto-lock here.
+                val active = Modifier
+                    .pointerInput(Unit) { awaitPointerEventScope { while (true) { awaitPointerEvent(PointerEventPass.Initial); model.touch() } } }
+                    .onPreviewKeyEvent { model.touch(); false }
+                Box(Modifier.fillMaxSize().safeDrawingPadding().then(active), contentAlignment = Alignment.Center) {
+                    Box(Modifier.widthIn(max = 640.dp).fillMaxWidth(0.9f).fillMaxHeight(0.94f).clip(RoundedCornerShape(16.dp))) {
+                        key(dialog) { CompositionLocalProvider(LocalWide provides wide) { ItemEditor(dialog) } }
+                    }
+                }
+            }
+        }
     }
+}
+
+@Composable
+private fun Page(top: Route) {
+    val model = LocalContext.current.model
+    when (top) {
+        is Route.Item -> ItemDetail(top.ref)
+        is Route.Edit -> ItemEditor(top)
+        Route.Vaults -> VaultsScreen()
+        is Route.Vault -> VaultScreen(top.account, top.id)
+        is Route.Verify -> VerifyScreen(top.account, top.username)
+        Route.Agents -> AgentsScreen()
+        Route.Import -> ImportScreen()
+        Route.Export -> ExportScreen()
+        is Route.AddDevice -> AddDeviceScreen(top.account)
+        is Route.Account -> AccountScreen(top.account)
+        Route.Security -> SecurityScreen()
+        Route.AddAccount -> Onboarding(adding = true, onClose = { model.pop() })
+        is Route.People -> PeopleScreen(top.account)
+    }
+}
+
+private val tabs = listOf(Tab.Items to "Items", Tab.Watchtower to "Watchtower", Tab.Inbox to "Inbox", Tab.Settings to "Settings")
+
+@Composable
+private fun TabIcon(t: Tab) {
+    val model = LocalContext.current.model
+    when (t) {
+        Tab.Items -> Icon(Icons.Rounded.Key, null)
+        Tab.Watchtower -> BadgedBox(badge = { if (model.watch.isNotEmpty()) Badge { Text("${model.watch.size}") } }) { Icon(Icons.Rounded.Visibility, null) }
+        Tab.Inbox -> BadgedBox(badge = { if (model.inboxCount > 0) Badge { Text("${model.inboxCount}") } }) { Icon(Icons.Rounded.Inbox, null) }
+        Tab.Settings -> Icon(Icons.Rounded.Settings, null)
+    }
+}
+
+@Composable
+private fun Rail() {
+    val model = LocalContext.current.model
+    val colors = NavigationRailItemDefaults.colors(selectedIconColor = P.accent, selectedTextColor = P.accent, indicatorColor = P.code)
+    NavigationRail(Modifier.fillMaxHeight(), containerColor = P.surface, windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.Start)) {
+        Spacer(Modifier.weight(1f))
+        tabs.forEach { (t, label) -> NavigationRailItem(model.tab == t, { model.select(t) }, { TabIcon(t) }, label = { Text(label) }, colors = colors) }
+        Spacer(Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun Tabs(bar: Boolean) {
+    val model = LocalContext.current.model
     Scaffold(
         containerColor = P.bg,
         bottomBar = {
-            NavigationBar(containerColor = P.surface) {
+            if (bar) NavigationBar(containerColor = P.surface) {
                 val colors = NavigationBarItemDefaults.colors(selectedIconColor = P.accent, selectedTextColor = P.accent, indicatorColor = P.code)
-                NavigationBarItem(model.tab == Tab.Items, { model.tab = Tab.Items }, { Icon(Icons.Rounded.Key, null) }, label = { Text("Items") }, colors = colors)
-                NavigationBarItem(model.tab == Tab.Watchtower, { model.tab = Tab.Watchtower }, {
-                    BadgedBox(badge = { if (model.watch.isNotEmpty()) Badge { Text("${model.watch.size}") } }) { Icon(Icons.Rounded.Visibility, null) }
-                }, label = { Text("Watchtower") }, colors = colors)
-                NavigationBarItem(model.tab == Tab.Inbox, { model.tab = Tab.Inbox }, {
-                    BadgedBox(badge = { if (model.inboxCount > 0) Badge { Text("${model.inboxCount}") } }) { Icon(Icons.Rounded.Inbox, null) }
-                }, label = { Text("Inbox") }, colors = colors)
-                NavigationBarItem(model.tab == Tab.Settings, { model.tab = Tab.Settings }, { Icon(Icons.Rounded.Settings, null) }, label = { Text("Settings") }, colors = colors)
+                tabs.forEach { (t, label) -> NavigationBarItem(model.tab == t, { model.select(t) }, { TabIcon(t) }, label = { Text(label) }, colors = colors) }
             }
         },
     ) { pad ->
@@ -127,6 +229,19 @@ private fun Main() {
                 Tab.Inbox -> InboxScreen()
                 Tab.Settings -> SettingsScreen()
             }
+        }
+    }
+}
+
+/** The detail pane before anything is open in it. */
+@Composable
+private fun Placeholder() {
+    val model = LocalContext.current.model
+    Column(Modifier.fillMaxSize().background(P.bg), verticalArrangement = Arrangement.Center) {
+        when (model.tab) {
+            Tab.Items, Tab.Watchtower -> EmptyState(Icons.Rounded.Key, "Choose an item to see it here.")
+            Tab.Inbox -> EmptyState(Icons.Rounded.Inbox, "Save what people send you to a vault, or dismiss it.")
+            Tab.Settings -> EmptyState(Icons.Rounded.Settings, "Choose a setting to open it here.")
         }
     }
 }
@@ -253,8 +368,9 @@ fun ToastBar() {
             if (model.toast?.id == t.id) model.toast = null
         }
     }
-    Box(Modifier.fillMaxSize().navigationBarsPadding().padding(bottom = 88.dp), contentAlignment = Alignment.BottomCenter) {
-        AnimatedVisibility(t != null, enter = fadeIn(), exit = fadeOut()) {
+    // Above the phone's tab bar; a wide window has none.
+    BoxWithConstraints(Modifier.fillMaxSize().navigationBarsPadding(), contentAlignment = Alignment.BottomCenter) {
+        AnimatedVisibility(t != null, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.padding(bottom = if (maxWidth >= WIDE_DP.dp) 24.dp else 88.dp)) {
             Row(
                 Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(12.dp)).background(P.fg)
                     .semantics { liveRegion = LiveRegionMode.Polite }.clickable { model.toast = null }

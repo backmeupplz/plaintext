@@ -133,18 +133,18 @@ fun SettingsScreen() {
             Group {
                 model.known.forEach { k ->
                     val info = model.account(k.id)
-                    NavRow(k.username, k.host + when { info == null -> " · Locked"; info.pending -> " · Changes waiting to sync"; else -> "" }, Icons.Rounded.Person) { model.push(Route.Account(k.id)) }
+                    NavRow(k.username, k.host + when { info == null -> " · Locked"; info.pending -> " · Changes waiting to sync"; else -> "" }, Icons.Rounded.Person) { model.open(Route.Account(k.id)) }
                 }
-                NavRow("Add account", icon = Icons.Rounded.Add) { model.push(Route.AddAccount) }
+                NavRow("Add account", icon = Icons.Rounded.Add) { model.open(Route.AddAccount) }
             }
             Group {
-                NavRow("Security", "Auto-lock, biometrics, clipboard", Icons.Rounded.Security) { model.push(Route.Security) }
+                NavRow("Security", "Auto-lock, biometrics, clipboard", Icons.Rounded.Security) { model.open(Route.Security) }
                 AutofillRow()
                 PasskeysRow()
-                NavRow("Vaults and sharing", icon = Icons.Rounded.Group) { model.push(Route.Vaults) }
-                NavRow("Agents", icon = Icons.Rounded.Memory) { model.push(Route.Agents) }
-                NavRow("Import from 1Password, Bitwarden or CSV", icon = Icons.Rounded.Download) { model.push(Route.Import) }
-                NavRow("Export to a Bitwarden file", icon = Icons.Rounded.Upload) { model.push(Route.Export) }
+                NavRow("Vaults and sharing", icon = Icons.Rounded.Group) { model.open(Route.Vaults) }
+                NavRow("Agents", icon = Icons.Rounded.Memory) { model.open(Route.Agents) }
+                NavRow("Import from 1Password, Bitwarden or CSV", icon = Icons.Rounded.Download) { model.open(Route.Import) }
+                NavRow("Export to a Bitwarden file", icon = Icons.Rounded.Upload) { model.open(Route.Export) }
             }
             Group {
                 var recent by remember { mutableStateOf(model.vault.sortRecent) }
@@ -205,9 +205,11 @@ private fun PasskeysRow() {
     val model = context.model
     val cm = context.getSystemService(android.credentials.CredentialManager::class.java) ?: return
     val me = android.content.ComponentName(context, PlaintextCredentials::class.java)
-    var on by remember { mutableStateOf(cm.isEnabledCredentialProviderService(me)) }
+    // Android 14's service throws (a NullPointerException inside it) when no provider was ever picked.
+    fun enabled() = runCatching { cm.isEnabledCredentialProviderService(me) }.getOrDefault(false)
+    var on by remember { mutableStateOf(enabled()) }
     LifecycleResumeEffect(cm) {
-        on = cm.isEnabledCredentialProviderService(me)
+        on = enabled()
         onPauseOrDispose {}
     }
     NavRow("Passkeys", if (on) "On. Sign in with passkeys from Plaintext, and save new ones in it" else "Sign in with passkeys in apps and browsers", Icons.Rounded.Key) {
