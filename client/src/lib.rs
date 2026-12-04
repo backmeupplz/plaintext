@@ -1916,6 +1916,229 @@ impl<T: AsyncTransport> Session<T> {
         self.problems.retain(|p| p.vault != Some(*id));
         Ok(())
     }
+
+    /// See `pin_user`.
+    pub async fn pin_user_async(&mut self, username: &str) -> Result<Identity> {
+        let u = self.lookup_async(username).await?;
+        let before = self.keyring.contacts.contains_key(username);
+        let id = self.keyring.pin_identity(&u.identity)?;
+        self.keyring_dirty |= !before;
+        self.save_keyring_async().await?;
+        Ok(id)
+    }
+
+    /// Refused for the vault made at signup when `username` isn't in it already:
+    /// it holds the account's own login (password and Secret Key), so sharing it
+    /// would hand over the account. Members it has (shared before this check)
+    /// can still have their role changed or be removed.
+    pub fn check_share(&self, id: &Hex, username: &str) -> Result<()> {
+        let member = self.vaults.get(id).is_some_and(|v| v.role(username, now()).is_some());
+        if self.keyring.default_vault == Some(*id) && !member {
+            return Err(Error::Refused(PERSONAL_UNSHARED.into()));
+        }
+        Ok(())
+    }
+
+    /// See `share_vault`.
+    pub async fn share_vault_async(&mut self, id: &Hex, username: &str, role: Role, expires: Option<u64>) -> Result<()> {
+        self.check_share(id, username)?;
+        self.grant_vault_async(id, username, role, expires, true).await
+    }
+
+    /// See `grant_vault`.
+    pub(crate) async fn grant_vault_async(&mut self, id: &Hex, username: &str, role: Role, expires: Option<u64>, check: bool) -> Result<()> {
+        if !self.keyring.contacts.contains_key(username) {
+            self.pin_user_async(username).await?;
+        }
+        // A change the server holds back (the account is full) waits; promoting
+        // someone doesn't need it sent first.
+        match self.sync_vault_async(id).await {
+            Err(e) if !e.held_back() => return Err(e),
+            _ => {}
+        }
+        self.remove_members_async(id, None).await?;
+        let v = self.vaults.get(id).ok_or(Error::NotFound("vault".into()))?;
+        // Members who left have to go first, with a new key, which waits for the unsent changes.
+        if let Some(who) = self.gone.get(id).and_then(|g| g.first()).filter(|_| v.has_changes()) {
+            return Err(Error::Refused(format!(
+                "{who} left {} (or was deleted); its key has to change first, which needs your unsent changes to it sent (make room) or deleted",
+                v.meta.name
+            )));
+        }
+        // Again on the roster as synced: a member this device still listed may have left meanwhile.
+        if check {
+            self.check_share(id, username)?;
+        }
+        let update = v.grant(&self.me(), &self.keyring, username, role, expires, now())?;
+        self.post_roster_async(id, update).await?;
+        self.pull_async(id).await?;
+        // Record the new roster in the keyring now, so this account's other
+        // devices (and new ones) can't be shown the vault from before it.
+        self.save_keyring_async().await
+    }
+
+    /// See `create_agent`.
+    pub async fn create_agent_async(&mut self, name: &str) -> Result<(plaintext_core::crypto::AgentKey, Result<()>)> {
+        let mut keyring = self.keyring.clone();
+        let (key, s) = plaintext_core::create_agent(&mut keyring, name)?;
+        if let Err(e) = self.call_async::<()>("POST", "/v1/agents", Some(&s.request)).await {
+            // The request may have landed with only the answer lost: the server's entry says.
+            if !self.lookup_async(name).await.is_ok_and(|u| u.identity == s.request.identity) {
+                return Err(e);
+            }
+        }
+        self.keyring = keyring;
+        self.keyring_dirty = true;
+        Ok((key, self.save_keyring_async().await))
+    }
+
+    /// Make an agent named `name` (lowercased) with access to one vault, as the
+    /// apps do. Gives its `ptk_…` key (show it once) and, when giving it the vault
+    /// failed after the agent was made, a warning that says so, with `words` for
+    /// the error: the agent exists then, so its key comes back all the same.
+    /// Never the vault made at signup (`check_share`), checked before the agent exists:
+    /// one left with no vault is just litter.
+    pub async fn new_agent_async(&mut self, name: &str, vault: &Hex, role: Role, expires: Option<u64>, words: impl Fn(Error) -> String) -> Result<(String, Option<String>)> {
+        let name = name.trim().to_lowercase();
+        self.check_share(vault, &name)?;
+        // Only an owner can share, so anyone else would make an agent with no vault.
+        if self.vaults.get(vault).and_then(|v| v.role(self.username(), now())) != Some(Role::Owner) {
+            return Err(Error::Refused("only the vault's owners can give it to an agent".into()));
+        }
+        // Someone we know (one of our agents, say), whose keys pinned here an agent can't take over.
+        if name == self.username() || self.keyring.contacts.contains_key(&name) {
+            return Err(Error::Refused(format!("{name} is taken: pick another name")));
+        }
+        // Sharing saves the keyring again, so its own failure is the one to tell.
+        let key = self.create_agent_async(&name).await?.0.encode();
+        let Err(e) = self.share_vault_async(vault, &name, role, expires).await else { return Ok((key, None)) };
+        let e = words(e);
+        // The roster may have gone out before the failure: read it again.
+        let _ = self.pull_async(vault).await;
+        let warning = if self.vaults.get(vault).and_then(|v| v.role(&name, now())).is_some() {
+            format!("{name} was made and given the vault, but finishing the share failed ({e}). The rest goes out with the next sync.")
+        } else {
+            format!("{name} was made, but giving it the vault failed ({e}). Share the vault with {name} to try again.")
+        };
+        Ok((key, Some(warning)))
+    }
+
+    /// See `audit`.
+    pub async fn audit_async(&self, id: &Hex) -> Result<Vec<AuditEntry>> {
+        self.call_async("GET", &format!("/v1/vaults/{id}/audit"), NONE).await
+    }
+
+    /// See `disable_user`.
+    pub async fn disable_user_async(&self, username: &str) -> Result<()> {
+        self.call_async("POST", &format!("/v1/users/{username}/disable"), NONE).await
+    }
+
+    /// This account's agents, as the directory lists them: `(name, disabled)`.
+    async fn my_agents_async(&self) -> Result<Vec<(String, bool)>> {
+        let me = self.username();
+        Ok(self
+            .users_async()
+            .await?
+            .into_iter()
+            .filter_map(|u| Some((serde_json::from_slice::<Identity>(&u.identity.body.0).ok()?, u.disabled)))
+            .filter(|(i, _)| i.kind == Kind::Agent && i.owner.as_deref() == Some(me))
+            .map(|(i, d)| (i.username, d))
+            .collect())
+    }
+
+    /// Turn off one of this account's own agents for good: its key stops working
+    /// everywhere. Anyone else is refused here, even for an admin, who could
+    /// disable them on the server (`disable_user`).
+    pub async fn disable_agent_async(&self, name: &str) -> Result<()> {
+        if !self.my_agents_async().await?.iter().any(|(n, _)| n == name) {
+            return Err(Error::Refused(format!("{name} isn't one of your agents")));
+        }
+        self.disable_user_async(name).await
+    }
+
+    /// This account's agents, each with its access to the vaults this device
+    /// has and its last activity: the latest audit entry by it in a vault we own.
+    /// That's best effort: a vault whose log the server won't give (we stopped
+    /// owning it on another device, say) never hides the list and its off switches.
+    pub async fn agents_async(&self) -> Result<Vec<AgentInfo>> {
+        let me = self.username().to_string();
+        let mine = self.my_agents_async().await?;
+        let mut audits = Vec::new();
+        for (id, v) in &self.vaults {
+            if v.role(&me, now()) == Some(Role::Owner) && v.roster.iter().flat_map(|r| &r.members).any(|m| mine.iter().any(|(n, _)| *n == m.username)) {
+                match self.audit_async(id).await {
+                    Ok(log) => audits.extend(log),
+                    // The session ended: said, as everywhere.
+                    Err(e @ Error::Server(401, _)) => return Err(e),
+                    Err(_) => {}
+                }
+            }
+        }
+        Ok(mine
+            .into_iter()
+            .map(|(name, disabled)| AgentInfo {
+                access: self
+                    .vaults
+                    .iter()
+                    .filter_map(|(id, v)| {
+                        let m = v.roster.as_ref()?.members.iter().find(|m| m.username == name)?;
+                        Some(AgentAccess { vault: *id, vault_name: v.meta.name.clone(), role: m.role, expires: m.expires })
+                    })
+                    .collect(),
+                last_active: audits.iter().filter(|e| e.username == name).map(|e| e.ts).max(),
+                name,
+                disabled,
+            })
+            .collect())
+    }
+}
+
+/// An agent's access to one vault (`Session::agents`).
+#[derive(Serialize, Clone, Debug)]
+pub struct AgentAccess {
+    pub vault: Hex,
+    pub vault_name: String,
+    pub role: Role,
+    /// Unix seconds.
+    pub expires: Option<u64>,
+}
+
+/// One of this account's agents (`Session::agents`).
+#[derive(Serialize, Clone, Debug)]
+pub struct AgentInfo {
+    pub name: String,
+    pub disabled: bool,
+    pub access: Vec<AgentAccess>,
+    /// The latest audit entry by the agent in a vault you own (Unix seconds).
+    pub last_active: Option<u64>,
+}
+
+/// An audit entry's action in the apps' words ("saved 2 items"), to follow the username.
+pub fn activity(action: &str) -> String {
+    let n = |s: &str| s.trim().parse::<u64>().ok();
+    let items = |k: u64| format!("{k} {}", if k == 1 { "item" } else { "items" });
+    if let Some((w, d)) = action.strip_prefix("write ").and_then(|r| r.split_once(" items, delete "))
+        && let (Some(w), Some(d)) = (n(w), n(d))
+    {
+        return match (w, d) {
+            // A rename, say.
+            (0, 0) => "updated the vault".into(),
+            (0, d) => format!("deleted {}", items(d)),
+            (w, 0) => format!("saved {}", items(w)),
+            (w, d) => format!("saved {} and deleted {}", items(w), items(d)),
+        };
+    }
+    if action.starts_with("roster v") {
+        return "changed who has access".into();
+    }
+    match action {
+        "read" => "read the vault".into(),
+        "read file" => "downloaded an attachment".into(),
+        "staging a big push" => "started saving a large change".into(),
+        "left" => "left the vault".into(),
+        "account deleted" => "deleted their account".into(),
+        other => other.replace('_', " "),
+    }
 }
 
 impl<T: Transport> Session<T> {
@@ -2084,6 +2307,7 @@ impl<T: Transport> Session<T> {
         block_on(self.remove_members_async(id, who))
     }
 
+    #[cfg(test)]
     fn post_roster(&self, id: &Hex, update: RosterUpdate) -> Result<()> {
         block_on(self.post_roster_async(id, update))
     }
@@ -2111,17 +2335,7 @@ impl<T: Transport> Session<T> {
     /// Look a user up in the server directory and pin their keys (trust on first
     /// use; compare fingerprints to verify). Fails if they differ from a pin.
     pub fn pin_user(&mut self, username: &str) -> Result<Identity> {
-        let u = self.lookup(username)?;
-        let before = self.keyring.contacts.contains_key(username);
-        let id = self.keyring.pin_identity(&u.identity)?;
-        self.keyring_dirty |= !before;
-        self.save_keyring()?;
-        Ok(id)
-    }
-
-    /// A user's directory entry, by exact username.
-    fn lookup(&self, username: &str) -> Result<UserInfo> {
-        block_on(self.lookup_async(username))
+        block_on(self.pin_user_async(username))
     }
 
     pub fn mark_verified(&mut self, username: &str) -> Result<()> {
@@ -2138,7 +2352,7 @@ impl<T: Transport> Session<T> {
     }
 
     pub fn disable_user(&self, username: &str) -> Result<()> {
-        self.call("POST", &format!("/v1/users/{username}/disable"), NONE)
+        block_on(self.disable_user_async(username))
     }
 
     /// Make an agent and pin it. Once the server has it, its key comes back even
@@ -2147,17 +2361,17 @@ impl<T: Transport> Session<T> {
     /// only once the server has the agent: a refused name may be a user's we
     /// haven't pinned, who mustn't end up verified with keys nobody holds.
     pub fn create_agent(&mut self, name: &str) -> Result<(plaintext_core::crypto::AgentKey, Result<()>)> {
-        let mut keyring = self.keyring.clone();
-        let (key, s) = plaintext_core::create_agent(&mut keyring, name)?;
-        if let Err(e) = self.call::<()>("POST", "/v1/agents", Some(&s.request)) {
-            // The request may have landed with only the answer lost: the server's entry says.
-            if !self.lookup(name).is_ok_and(|u| u.identity == s.request.identity) {
-                return Err(e);
-            }
-        }
-        self.keyring = keyring;
-        self.keyring_dirty = true;
-        Ok((key, self.save_keyring()))
+        block_on(self.create_agent_async(name))
+    }
+
+    /// See `new_agent_async`.
+    pub fn new_agent(&mut self, name: &str, vault: &Hex, role: Role, expires: Option<u64>, words: impl Fn(Error) -> String) -> Result<(String, Option<String>)> {
+        block_on(self.new_agent_async(name, vault, role, expires, words))
+    }
+
+    /// See `agents_async`.
+    pub fn agents(&self) -> Result<Vec<AgentInfo>> {
+        block_on(self.agents_async())
     }
 
     pub fn sessions(&self) -> Result<Vec<DeviceSession>> {
@@ -2208,56 +2422,17 @@ impl<T: Transport> Session<T> {
         block_on(self.change_async(id, |v| v.set_meta(meta)))
     }
 
-    /// Refused for the vault made at signup when `username` isn't in it already:
-    /// it holds the account's own login (password and Secret Key), so sharing it
-    /// would hand over the account. Members it has (shared before this check)
-    /// can still have their role changed or be removed.
-    pub fn check_share(&self, id: &Hex, username: &str) -> Result<()> {
-        let member = self.vaults.get(id).is_some_and(|v| v.role(username, now()).is_some());
-        if self.keyring.default_vault == Some(*id) && !member {
-            return Err(Error::Refused(PERSONAL_UNSHARED.into()));
-        }
-        Ok(())
-    }
-
     /// Give `username` access to a vault. Pins them first if they're new to us.
     /// Never the vault made at signup (`check_share`).
     pub fn share_vault(&mut self, id: &Hex, username: &str, role: Role, expires: Option<u64>) -> Result<()> {
-        self.check_share(id, username)?;
-        self.grant_vault(id, username, role, expires, true)
+        block_on(self.share_vault_async(id, username, role, expires))
     }
 
     /// `share_vault`, which without `check` skips `check_share`: tests use that for
     /// a signup vault shared before the check existed.
+    #[cfg(test)]
     pub(crate) fn grant_vault(&mut self, id: &Hex, username: &str, role: Role, expires: Option<u64>, check: bool) -> Result<()> {
-        if !self.keyring.contacts.contains_key(username) {
-            self.pin_user(username)?;
-        }
-        // A change the server holds back (the account is full) waits; promoting
-        // someone doesn't need it sent first.
-        match self.sync_vault(id) {
-            Err(e) if !e.held_back() => return Err(e),
-            _ => {}
-        }
-        self.remove_members(id, None)?;
-        let v = self.vaults.get(id).ok_or(Error::NotFound("vault".into()))?;
-        // Members who left have to go first, with a new key, which waits for the unsent changes.
-        if let Some(who) = self.gone.get(id).and_then(|g| g.first()).filter(|_| v.has_changes()) {
-            return Err(Error::Refused(format!(
-                "{who} left {} (or was deleted); its key has to change first, which needs your unsent changes to it sent (make room) or deleted",
-                v.meta.name
-            )));
-        }
-        // Again on the roster as synced: a member this device still listed may have left meanwhile.
-        if check {
-            self.check_share(id, username)?;
-        }
-        let update = v.grant(&self.me(), &self.keyring, username, role, expires, now())?;
-        self.post_roster(id, update)?;
-        self.pull(id)?;
-        // Record the new roster in the keyring now, so this account's other
-        // devices (and new ones) can't be shown the vault from before it.
-        self.save_keyring()
+        block_on(self.grant_vault_async(id, username, role, expires, check))
     }
 
     /// Remove someone and replace the vault key.
@@ -2284,7 +2459,7 @@ impl<T: Transport> Session<T> {
     }
 
     pub fn audit(&self, id: &Hex) -> Result<Vec<AuditEntry>> {
-        self.call("GET", &format!("/v1/vaults/{id}/audit"), NONE)
+        block_on(self.audit_async(id))
     }
 
     /// Add or replace an item and push it.

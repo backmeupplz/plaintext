@@ -4370,3 +4370,16 @@ fn a_refused_agent_leaves_no_pin() {
     assert!(alice.keyring.contacts["ci-bot"].verified);
     Session::login(Http::new(&url), &derive_agent(&key), "ci").unwrap();
 }
+
+#[test]
+fn activity_in_plain_words() {
+    assert_eq!(activity("write 2 items, delete 0"), "saved 2 items");
+    assert_eq!(activity("write 1 items, delete 0"), "saved 1 item");
+    assert_eq!(activity("write 0 items, delete 3"), "deleted 3 items");
+    assert_eq!(activity("write 0 items, delete 0"), "updated the vault");
+    assert_eq!(activity("write 1 items, delete 1"), "saved 1 item and deleted 1 item");
+    assert_eq!(activity("roster v3"), "changed who has access");
+    assert_eq!(activity("read file"), "downloaded an attachment");
+    assert_eq!(activity("left"), "left the vault");
+    assert_eq!(activity("something_new"), "something new");
+}

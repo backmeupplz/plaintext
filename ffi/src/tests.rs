@@ -1786,16 +1786,3 @@ fn passkey_removed() {
     let got = desk.item_passkeys(a.clone(), v.clone(), iid.to_string()).unwrap();
     assert_eq!((got.passkeys.len(), got.unreadable), (0, 3), "Bitwarden's two and Credential Exchange's passkey, not its file");
 }
-
-#[test]
-fn activity_in_plain_words() {
-    assert_eq!(activity("write 2 items, delete 0"), "saved 2 items");
-    assert_eq!(activity("write 1 items, delete 0"), "saved 1 item");
-    assert_eq!(activity("write 0 items, delete 3"), "deleted 3 items");
-    assert_eq!(activity("write 0 items, delete 0"), "updated the vault");
-    assert_eq!(activity("write 1 items, delete 1"), "saved 1 item and deleted 1 item");
-    assert_eq!(activity("roster v3"), "changed who has access");
-    assert_eq!(activity("read file"), "downloaded an attachment");
-    assert_eq!(activity("left"), "left the vault");
-    assert_eq!(activity("something_new"), "something new");
-}

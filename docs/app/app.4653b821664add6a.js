@@ -12,8 +12,8 @@ const SECRET = new Set(['concealed', 'password', 'ssh_key', 'card_number', 'otp'
 
 /** What the home page shows: which list, the search, the selected item, and sync problems. */
 const ui = { accounts: [], which: 'all', key: null, vault: null, query: '', selected: null, rows: [], problems: [], editing: null, account: null, changed: null, breached: null, breachError: null, checking: false }
-/** Settings and Watchtower: pages of their own, with no list beside them. */
-const page = () => ui.which === 'settings' || ui.which === 'watchtower'
+/** Settings, Watchtower and Agents: pages of their own, with no list beside them. */
+const page = () => ui.which === 'settings' || ui.which === 'watchtower' || ui.which === 'agents'
 
 /** What stops the camera (`scanCode`) and hides a sign-in code on screen (`accountPage`), which a lock does too. */
 let stopCamera = null
@@ -830,7 +830,7 @@ function renderSide() {
         ),
       ),
       el('div', { class: 'group' }, entry('Watchtower', 'shield-check', { which: 'watchtower' }), entry('Archive', 'archive', { which: 'archive' }), entry('Recently Deleted', 'trash-2', { which: 'deleted' })),
-      el('div', { class: 'side-foot' }, entry('Settings', 'settings', { which: 'settings' }), el('button', { type: 'button', class: 'nav', onclick: () => ask('lock') }, icon('lock'), el('span', {}, 'Lock'))),
+      el('div', { class: 'side-foot' }, entry('Agents', 'bot', { which: 'agents' }), entry('Settings', 'settings', { which: 'settings' }), el('button', { type: 'button', class: 'nav', onclick: () => ask('lock') }, icon('lock'), el('span', {}, 'Lock'))),
     )
   })
 }
@@ -840,7 +840,9 @@ async function renderList() {
   if (page()) {
     listBox.replaceChildren()
     shell.classList.add('wide-detail')
-    // Watchtower is drawn again only if what it shows changed (a sync calls this), keeping your place.
+    // Watchtower is drawn again only if what it shows changed (a sync calls this), keeping your place. Agents is
+    // drawn by whoever opened it, never again by a sync: that would ask the server for everything once more.
+    if (ui.which === 'agents') return
     return ui.which === 'watchtower' ? renderWatch(true) : renderDetail()
   }
   shell.classList.remove('wide-detail')
@@ -903,6 +905,7 @@ let drawn // the item the detail shows, as JSON, so a sync can tell whether it c
 async function renderDetail() {
   clearInterval(otpTimer)
   if (!detail) return
+  if (ui.which === 'agents') return detail.replaceChildren(agentsPage())
   if (ui.which === 'settings') {
     detail.replaceChildren(ui.account ? accountPage(ui.account) : settingsPage())
     return renderPlans()
@@ -1568,6 +1571,9 @@ function settingsPage() {
       ),
     ),
     el('button', { type: 'button', onclick: () => welcome(true) }, icon('plus'), 'Add account'),
+    el('h3', {}, 'Agents'),
+    el('p', { class: 'note' }, 'Accounts for scripts and AI assistants, the vaults they reach, and what they did there.'),
+    el('button', { type: 'button', onclick: () => ((ui.which = 'agents'), refresh()) }, icon('bot'), 'Open Agents'),
     el('h3', {}, 'Security'),
     field('Lock Plaintext', lockSel, 'When you haven’t used it for this long. Reloading or closing the page locks it too.'),
     el('h3', {}, 'Import and export'),
@@ -1889,6 +1895,209 @@ function planLines(p) {
   ].filter(Boolean)
 }
 
+// ---------- Agents and the audit log (UI.md "Agents") ----------
+
+const ROLES = { reader: 'can view', writer: 'can edit', owner: 'owner' }
+const NO_SHAREABLE = 'Make another vault to share first, in Plaintext on another device: the one made when you signed up can’t be shared, since it holds the login for your Plaintext account.'
+
+/** Every unlocked account's agents, with their access, last activity and an off switch; New agent; and a vault's activity. */
+function agentsPage() {
+  const several = ui.accounts.length > 1
+  const activity = el('div', {}, el('p', { class: 'note' }, 'Looking up your vaults…'))
+  // The vaults as the client knows them now: the sidebar's copy may be from before a sync.
+  ask('vaults')
+    .catch(() => ui.vaults ?? [])
+    .then((list) => {
+      if (!activity.isConnected) return
+      const owned = list.flatMap((a) => a.vaults.filter((v) => v.role === 'owner').map((v) => ({ ...v, key: a.key, label: several ? `${v.name} (${a.username} on ${hostOf(a.server)})` : v.name })))
+      const timeline = el('div', { class: 'timeline-box' })
+      // First a vault others (or agents) may use: the one made at signup is the account's own.
+      const first = Math.max(0, owned.findIndex((v) => !v.default))
+      const pick = el(
+        'select',
+        { onchange: () => drawAudit(timeline, owned[pick.selectedIndex]) },
+        owned.map((v, i) => el('option', { selected: i === first }, v.label || 'Unnamed vault')),
+      )
+      if (owned.length) drawAudit(timeline, owned[first])
+      activity.replaceChildren(
+        ...(owned.length
+          ? [el('p', { class: 'note' }, 'What each member and agent did in a vault you own, newest first, as the server logs it: reads by agents, changes by everyone.'), field('Vault', pick), timeline]
+          : [el('p', { class: 'note' }, 'Only a vault’s owners see its activity, and you don’t own a vault here.')]),
+      )
+    })
+  return el(
+    'article',
+    { class: 'item settings agents' },
+    el('header', { class: 'item-head' }, iconButton('arrow-left', 'Back', () => ((ui.which = 'all'), refresh()), 'icon-btn only-narrow'), el('h2', {}, 'Agents')),
+    el('p', { class: 'note' }, 'An agent is an account for a script or an AI assistant. It reaches only the vaults you give it, until its access expires or you turn it off.'),
+    ui.accounts.map((a) => {
+      const box = el('div', { class: 'agents-box' })
+      if (a.unlocked) drawAgents(box, a)
+      else box.append(el('p', { class: 'note' }, 'This account is locked. Lock Plaintext, then unlock it with this account’s password to see its agents.'))
+      return el('section', { 'aria-label': several ? `${a.username} on ${hostOf(a.server)}` : 'Your agents' }, el('h3', {}, several ? `${a.username} on ${hostOf(a.server)}` : 'Your agents'), box)
+    }),
+    el('h3', {}, 'Activity'),
+    activity,
+  )
+}
+
+/** Focus is nowhere else (on the page itself, or in `box`, which a redraw replaced): a slow redraw mustn't pull it away. */
+const idle = (box) => document.activeElement === document.body || box.contains(document.activeElement)
+
+/** One account's agents, each with its access, when it was last active and the off switch, then New agent. */
+async function drawAgents(box, a) {
+  box.replaceChildren(el('p', { class: 'note' }, 'Looking up your agents…'))
+  let list
+  try {
+    list = await ask('agents', { key: a.key })
+  } catch (x) {
+    return box.isConnected && box.replaceChildren(el('p', { class: 'note' }, explain(x)), el('button', { type: 'button', onclick: () => drawAgents(box, a) }, 'Try again'))
+  }
+  if (!box.isConnected) return
+  const day = (s) => new Date(s * 1000).toLocaleDateString(undefined, { dateStyle: 'medium' })
+  const row = (ag) => {
+    const sw = el('input', { type: 'checkbox', role: 'switch', class: 'switch', checked: !ag.disabled, disabled: ag.disabled, 'aria-label': ag.name })
+    sw.onchange = async () => {
+      sw.checked = true
+      if (!confirm(`Turn off ${ag.name}? Its key stops working everywhere. This can’t be undone: make a new agent if you need one again.`)) return
+      sw.disabled = true
+      try {
+        await ask('disableAgent', { key: a.key, name: ag.name })
+        say(`Turned off ${ag.name}.`)
+        // Its switch is off for good now, so focus goes to its row.
+        drawAgents(box, a).then(() => idle(box) && [...box.querySelectorAll('.agent-list li')].find((li) => li.dataset.name === ag.name)?.focus())
+      } catch (x) {
+        sw.disabled = false
+        say(explain(x))
+      }
+    }
+    const now = Date.now() / 1000
+    const access = ag.access.map((x) => el('span', { class: 'note' }, `${x.vault_name || 'Unnamed vault'}: ${ROLES[x.role] ?? x.role}${x.expires == null ? '' : x.expires > now ? `, until ${day(x.expires)}` : `, expired ${day(x.expires)}`}`))
+    return el(
+      'li',
+      { 'data-name': ag.name, tabindex: '-1' },
+      el(
+        'span',
+        { class: 'device' },
+        icon('bot'),
+        el(
+          'span',
+          {},
+          el('strong', {}, ag.name, ag.disabled && el('span', { class: 'muted' }, ' · Off')),
+          access.length ? access : el('span', { class: 'note' }, 'No vaults'),
+          el('span', { class: 'note' }, ag.last_active ? `Last active ${date(ag.last_active * 1000)}` : 'Not used yet'),
+        ),
+      ),
+      sw,
+    )
+  }
+  box.replaceChildren(
+    list.length ? el('ul', { class: 'accounts agent-list' }, list.map(row)) : el('p', { class: 'note' }, 'No agents yet.'),
+    el('button', { type: 'button', class: 'new-agent', onclick: (e) => newAgent(a, box, e.currentTarget, () => box.isConnected && drawAgents(box, a).then(() => idle(box) && box.querySelector('.new-agent')?.focus())) }, icon('plus'), 'New agent'),
+  )
+}
+
+/** New agent (UI.md "Agents"): name, vault and role, expiry, then its key, shown once, with how to use it. */
+async function newAgent(a, box, button, done) {
+  // The vaults as the client knows them after its last sync (see agentsPage), and never the vault made at signup:
+  // it holds this account's own login. A second click while they come opens no second sheet.
+  if (button.disabled) return
+  button.disabled = true
+  const list = await ask('vaults')
+    .catch(() => ui.vaults ?? [])
+    .finally(() => (button.disabled = false))
+  // Locked, or another page opened, meanwhile: the Agents page this opened from is gone.
+  if (!box.isConnected) return
+  const vs = list.find((x) => x.key === a.key)?.vaults.filter((v) => v.role === 'owner' && !v.default) ?? []
+  const name = input({ autocapitalize: 'none', placeholder: 'deploy-bot', required: true })
+  const vault = el('select', {}, vs.map((v) => el('option', { value: v.id }, v.name || 'Unnamed vault')))
+  const role = el('select', {}, el('option', { value: 'reader' }, 'Can view'), el('option', { value: 'writer' }, 'Can edit'))
+  const expires = el(
+    'select',
+    {},
+    [['', 'Never'], [86_400, 'In a day'], [604_800, 'In a week'], [2_592_000, 'In 30 days']].map(([v, l]) => el('option', { value: v }, l)),
+  )
+  const err = el('p', { class: 'error', role: 'alert' })
+  const go = el('button', { class: 'primary', type: 'submit', disabled: !vs.length }, 'Create')
+  const form = el(
+    'form',
+    {
+      onsubmit: async (e) => {
+        e.preventDefault()
+        err.textContent = ''
+        busy(go, true)
+        d.hold(true)
+        try {
+          const made = await ask('createAgent', { key: a.key, name: name.value, vault: vault.value, role: role.value, expiresIn: expires.value ? +expires.value : null })
+          // Locked meanwhile (another tab took over, say): the sheet went with it, and the key mustn't come back.
+          if (!d.isConnected) return toast(`${name.value.trim().toLowerCase()} was made, but Plaintext locked before its key showed. Turn it off in Agents and make another.`, { label: 'OK', run: () => {} })
+          showKey(made, name.value.trim().toLowerCase(), vault.selectedOptions[0].textContent)
+        } catch (x) {
+          // Locked while it was being made: it may exist, with a key nobody has.
+          if (!d.isConnected) return toast(`Plaintext locked while ${name.value.trim().toLowerCase()} was being made. If it shows in Agents, turn it off and make another.`, { label: 'OK', run: () => {} })
+          err.textContent = explain(x)
+          d.hold(false)
+          busy(go, false)
+        }
+      },
+    },
+    el('p', { class: 'muted' }, `${a.username} on ${hostOf(a.server)}`),
+    field('Name', name, 'Lowercase letters, digits, dots, dashes or underscores. It signs in under this name.'),
+    vs.length ? [field('Vault', vault), field('Role', role), field('Access expires', expires)] : el('p', { class: 'note' }, NO_SHAREABLE),
+    err,
+    el('div', { class: 'actions' }, go, el('button', { type: 'button', class: 'cancel', onclick: () => d.close() }, 'Cancel')),
+  )
+  const d = sheet('New agent', form)
+  d.addEventListener('close', done)
+  name.focus()
+
+  // The key, once: held open (Escape doesn't close it) until Done, so it isn't lost by accident.
+  function showKey(made, who, vaultName) {
+    const snippet = (text) => el('pre', { class: 'snippet' }, text)
+    const fin = el('button', { class: 'primary', type: 'button', onclick: () => (d.hold(false), d.close()) }, 'Done')
+    const once = `n${Math.random().toString(36).slice(2, 8)}`
+    // Focus on Copy, never on Done, which a second Enter would press; it reads out the note too.
+    const copyKey = el('button', { type: 'button', 'aria-describedby': once, onclick: () => copy(made.key) }, icon('copy'), 'Copy')
+    form.replaceWith(
+      el(
+        'div',
+        { class: 'agent-made' },
+        made.warning && el('p', { class: 'warn', role: 'alert' }, made.warning),
+        el('p', { class: 'note', id: once }, `This is the only time ${who}’s key is shown, and locking Plaintext takes it away too, so store it where the agent runs now. Anyone with it acts as ${who}.`),
+        el('div', { class: 'field-view' }, el('span', { class: 'label' }, 'Agent key'), el('code', { class: 'agent-key' }, made.key)),
+        el('div', { class: 'actions' }, copyKey),
+        el('h3', {}, 'Use it'),
+        el('p', { class: 'note' }, 'Run a command with secrets from the vault, as pt:// references in its environment:'),
+        snippet(`PLAINTEXT_SERVER=${a.server} PLAINTEXT_AGENT_KEY=… API_TOKEN="pt://${vaultName || 'Vault'}/Item/password" plaintext run -- ./deploy.sh`),
+        el('p', { class: 'note' }, 'Or give an AI assistant the MCP server, which never hands it secret values:'),
+        snippet(`{\n  "mcpServers": {\n    "plaintext": {\n      "command": "plaintext",\n      "args": ["mcp"],\n      "env": { "PLAINTEXT_SERVER": ${JSON.stringify(a.server)}, "PLAINTEXT_AGENT_KEY": "…" }\n    }\n  }\n}`),
+        el('div', { class: 'actions' }, fin),
+      ),
+    )
+    d.hold(true)
+    copyKey.focus()
+  }
+}
+
+/** A vault's activity (owners only), newest first: who did what, and when. */
+async function drawAudit(box, v) {
+  box.replaceChildren(el('p', { class: 'note' }, 'Looking up its activity…'))
+  // A slower answer for a vault picked before mustn't replace this one's.
+  const mine = (box.asking = {})
+  let log
+  try {
+    log = await ask('audit', { key: v.key, vault: v.id })
+  } catch (x) {
+    return box.isConnected && box.asking === mine && box.replaceChildren(el('p', { class: 'note' }, explain(x)), el('button', { type: 'button', onclick: () => drawAudit(box, v) }, 'Try again'))
+  }
+  if (!box.isConnected || box.asking !== mine) return
+  box.replaceChildren(
+    log.length
+      ? el('ol', { class: 'timeline', 'aria-label': `Activity in ${v.name || 'the vault'}` }, log.map((e) => el('li', {}, el('span', {}, el('strong', {}, e.username), ` ${e.action}`), el('time', { class: 'note', datetime: new Date(e.ts * 1000).toISOString() }, date(e.ts * 1000)))))
+      : el('p', { class: 'note' }, 'Nothing yet.'),
+  )
+}
+
 // ---------- Import and export (UI.md "Import / Export") ----------
 
 const FORMATS = [
@@ -2077,7 +2286,7 @@ addEventListener('keydown', (e) => {
       return ui.selected ? renderDetail() : back()
     }
     if (shell.classList.contains('side-open')) return shell.classList.remove('side-open')
-    // Esc leaves Settings (and Watchtower) too, as its keyboard list says.
+    // Esc leaves Settings (and Watchtower and Agents) too, as its keyboard list says.
     if (page()) {
       ui.which = 'all'
       refresh()

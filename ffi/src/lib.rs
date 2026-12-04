@@ -1784,7 +1784,7 @@ impl PlaintextApp {
     /// A vault's activity, newest first, as the server keeps it (the last 1000).
     pub fn audit(&self, account: String, vault: String) -> Res<Vec<AuditData>> {
         let id = hex_id(&vault)?;
-        self.peek(&account, |s| Ok(s.audit(&id)?.into_iter().map(|e| AuditData { ts: e.ts, username: e.username, action: activity(&e.action) }).collect()))
+        self.peek(&account, |s| Ok(s.audit(&id)?.into_iter().map(|e| AuditData { ts: e.ts, username: e.username, action: plaintext_client::activity(&e.action) }).collect()))
     }
 
     /// The people this account may browse: everyone for admins and on
@@ -1971,20 +1971,7 @@ impl PlaintextApp {
         let name = name.trim().to_lowercase();
         let mut made = None;
         let r = self.with(&account, |s| {
-            // Before the agent exists: one left with no vault is just litter.
-            s.check_share(&vid, &name)?;
-            // Sharing saves the keyring again, so its own failure is the one to tell.
-            let key = s.create_agent(&name)?.0.encode();
-            let warning = s.share_vault(&vid, &name, role.into(), expires).err().map(|e| {
-                let e = PlaintextError::from(e);
-                // The roster may have gone out before the failure: read it again.
-                let _ = s.pull(&vid);
-                if s.vaults.get(&vid).and_then(|v| v.role(&name, now())).is_some() {
-                    format!("{name} was made and given the vault, but finishing the share failed ({e}). The rest goes out with the next sync.")
-                } else {
-                    format!("{name} was made, but giving it the vault failed ({e}). Share the vault with {name} to try again.")
-                }
-            });
+            let (key, warning) = s.new_agent(&name, &vid, role.into(), expires, |e| PlaintextError::from(e).to_string())?;
             made = Some(NewAgentKey { key, warning });
             Ok(())
         });
@@ -2003,35 +1990,13 @@ impl PlaintextApp {
     /// This account's agents, their access and last activity.
     pub fn agents(&self, account: String) -> Res<Vec<AgentInfo>> {
         self.with(&account, |s| {
-            let me = s.username().to_string();
-            let mine: Vec<(String, bool)> = s
-                .users()?
+            Ok(s.agents()?
                 .into_iter()
-                .filter_map(|u| Some((serde_json::from_slice::<Identity>(&u.identity.body.0).ok()?, u.disabled)))
-                .filter(|(i, _)| i.kind == Kind::Agent && i.owner.as_deref() == Some(&me))
-                .map(|(i, d)| (i.username, d))
-                .collect();
-            let owned: Vec<Hex> = s.vaults.iter().filter(|(_, v)| v.role(&me, now()) == Some(CoreRole::Owner)).map(|(id, _)| *id).collect();
-            let mut audits = Vec::new();
-            for id in &owned {
-                if s.vaults[id].roster.iter().flat_map(|r| &r.members).any(|m| mine.iter().any(|(n, _)| *n == m.username)) {
-                    audits.extend(s.audit(id)?);
-                }
-            }
-            Ok(mine
-                .into_iter()
-                .map(|(name, disabled)| AgentInfo {
-                    access: s
-                        .vaults
-                        .iter()
-                        .filter_map(|(id, v)| {
-                            let m = v.roster.as_ref()?.members.iter().find(|m| m.username == name)?;
-                            Some(AgentAccess { vault_id: id.to_string(), vault_name: v.meta.name.clone(), role: m.role.into(), expires: m.expires })
-                        })
-                        .collect(),
-                    last_active: audits.iter().filter(|e| e.username == name).map(|e| e.ts).max(),
-                    name,
-                    disabled,
+                .map(|a| AgentInfo {
+                    name: a.name,
+                    disabled: a.disabled,
+                    access: a.access.into_iter().map(|x| AgentAccess { vault_id: x.vault.to_string(), vault_name: x.vault_name, role: x.role.into(), expires: x.expires }).collect(),
+                    last_active: a.last_active,
                 })
                 .collect())
         })
@@ -2597,33 +2562,6 @@ impl PlaintextApp {
 }
 
 /// An entry of a vault's activity, from the server's wording ("write 2 items, delete 0"), in the apps' words.
-fn activity(action: &str) -> String {
-    let n = |s: &str| s.trim().parse::<u64>().ok();
-    let items = |k: u64| format!("{k} {}", if k == 1 { "item" } else { "items" });
-    if let Some((w, d)) = action.strip_prefix("write ").and_then(|r| r.split_once(" items, delete "))
-        && let (Some(w), Some(d)) = (n(w), n(d))
-    {
-        return match (w, d) {
-            // A rename, say.
-            (0, 0) => "updated the vault".into(),
-            (0, d) => format!("deleted {}", items(d)),
-            (w, 0) => format!("saved {}", items(w)),
-            (w, d) => format!("saved {} and deleted {}", items(w), items(d)),
-        };
-    }
-    if action.starts_with("roster v") {
-        return "changed who has access".into();
-    }
-    match action {
-        "read" => "read the vault".into(),
-        "read file" => "downloaded an attachment".into(),
-        "staging a big push" => "started saving a large change".into(),
-        "left" => "left the vault".into(),
-        "account deleted" => "deleted their account".into(),
-        other => other.replace('_', " "),
-    }
-}
-
 pub mod webauthn;
 
 #[cfg(test)]

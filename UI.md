@@ -112,7 +112,7 @@ Shared items and agents' access requests, newest first. An item shows who sent i
 
 ### Agents
 
-A section under Settings (and the sidebar on desktop): list of your agents with their vault access, expiry, last activity (from the audit log) and an off switch. *New agent* walks through name → vault(s) and role → expiry → shows the `ptk_…` key once with *Copy* and a short "how to use it" with the `plaintext run` and MCP snippets. The audit log per vault is a simple timeline.
+A section under Settings (and the sidebar on desktop): list of your agents with their vault access, expiry, last activity (from the audit log) and an off switch. *New agent* walks through name → vault(s) and role → expiry → shows the `ptk_…` key once with *Copy* and a short "how to use it" with the `plaintext run` and MCP snippets. The audit log per vault is a simple timeline. The web app has it all on one page, Agents in the sidebar (and *Open Agents* under Settings), with Activity at the end for the vaults you own; there an agent gets one vault, as in the apps, and the off switch is offered only for your own agents, even to an admin.
 
 ### Watchtower
 

@@ -650,6 +650,39 @@ const handlers = {
     return serial(() => change(key, (a) => a.endSession(id)))
   },
 
+  // ---------- Agents and the audit log (UI.md "Agents") ----------
+
+  /** The account's agents: `[{name, disabled, access: [{vault, vault_name, role, expires}], last_active}]`, times in seconds. */
+  agents({ key }) {
+    return serial(() => change(key, (a) => a.agents())).then(JSON.parse)
+  },
+
+  /** Make an agent: `{key, warning}`. Once the server has it, its key always comes back, whatever fails after. */
+  createAgent({ key, name, vault, role, expiresIn }) {
+    return serial(async () => {
+      let made = null
+      try {
+        await change(key, async (a) => (made = JSON.parse(await a.createAgent(name, vault, role, expiresIn ?? null))))
+      } catch (e) {
+        if (!made) throw e
+        // The server has it, but keeping the change here failed: the key still shows, with that said.
+        const w = `Saving it in this browser failed (${e.message}).`
+        made.warning = made.warning ? `${made.warning} ${w}` : `${name.trim().toLowerCase()} was made. ${w}`
+      }
+      return made
+    })
+  },
+
+  /** Turn one of the account's agents off for good. */
+  disableAgent({ key, name }) {
+    return serial(() => change(key, (a) => a.disableAgent(name)))
+  },
+
+  /** A vault's activity, newest first (owners only): `[{ts, username, action}]`. */
+  audit({ key, vault }) {
+    return serial(() => change(key, (a) => a.audit(vault))).then(JSON.parse)
+  },
+
   /** What the Emergency Kit and Add a device show, only for the account's own password. */
   secretKey({ key, password }) {
     acct(key)

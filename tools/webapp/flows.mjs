@@ -1,9 +1,12 @@
 // The web app's main flows in one browser, against a fresh server (see run.sh).
 //   node flows.mjs chrome|webkit <server> <shots dir> <the app on another origin>
 import { chromium, webkit } from 'playwright-core'
-import { mkdirSync, readFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { crc32, deflateRawSync } from 'node:zlib'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
 
 const [name, server, shots, elsewhere] = process.argv.slice(2)
@@ -17,6 +20,34 @@ const sql = (q) => execFileSync('sqlite3', ['-cmd', '.timeout 5000', process.env
 /** The Stripe page run.sh gives the server as PLAINTEXT_CHECKOUT_URL. */
 const CHECKOUT = 'https://buy.stripe.com/test_webapp'
 const PASSWORD = 'correct horse battery staple'
+/** The CLI run.sh builds, with a home of its own. */
+const CLI = fileURLToPath(new URL('../../target/debug/plaintext', import.meta.url))
+const cliHome = mkdtempSync(join(tmpdir(), 'plaintext-webapp-cli-'))
+/** Sign alice in with the CLI and run `plaintext <args>` in the same terminal: it asks for her Secret Key and password
+ *  only on a terminal, so this gives it one (a pty) and answers each prompt as it shows. */
+const PTY = `import os, pty, sys
+cli, server, sk, pw, *args = sys.argv[1:]
+pid, fd = pty.fork()
+if pid == 0:
+    os.execv('/bin/sh', ['sh', '-c', '"$0" signin --server "$1" --username alice && shift && "$0" "$@"', cli, server, *args])
+out, pos, answers = b'', 0, [(b'Secret Key', sk), (b'Password', pw)]
+while True:
+    try:
+        chunk = os.read(fd, 1024)
+    except OSError:
+        break
+    if not chunk:
+        break
+    out += chunk
+    if answers and answers[0][0] in out[pos:]:
+        pos = len(out)
+        os.write(fd, answers.pop(0)[1].encode() + b'\\n')
+status = os.waitpid(pid, 0)[1]
+if os.waitstatus_to_exitcode(status):
+    sys.exit(out.decode(errors='replace'))
+`
+const cliEnv = (more = {}) => ({ ...process.env, PLAINTEXT_HOME: cliHome, PLAINTEXT_KEYCHAIN: 'file', ...more })
+const asAlice = (secretKey, password, ...args) => execFileSync('python3', ['-c', PTY, CLI, server, secretKey, password, ...args], { env: cliEnv(), stdio: 'pipe', timeout: 60_000 })
 /** A zip of `files` ({name: bytes}), deflated, as 1Password writes a .1pux. */
 function zip(files) {
   const parts = [], dir = []
@@ -864,6 +895,76 @@ try {
   await ap.getByRole('button', { name: 'Unlock' }).click()
   await ap.locator('.row').first().waitFor()
   check(true, 'after a lost answer, the new password unlocks and the old one says why not')
+
+  // ---------- Agents and the audit log (UI.md "Agents") ----------
+  // A vault alice can share (the web app makes none yet), with the CLI, then a sync to bring it here.
+  asAlice(secretKey, LAST_PASSWORD, 'vault', 'create', 'Deploy')
+  await ap.getByRole('button', { name: 'Lock', exact: true }).click()
+  await ap.getByLabel('Password', { exact: true }).fill(LAST_PASSWORD)
+  await ap.getByRole('button', { name: 'Unlock' }).click()
+  await ap.locator('.row').first().waitFor()
+  await ap.getByRole('button', { name: 'Agents', exact: true }).click()
+  await ap.getByText('No agents yet.').waitFor()
+  await ap.getByRole('button', { name: 'New agent' }).click()
+  const na = ap.locator('dialog[open]')
+  await na.getByLabel('Name').waitFor()
+  // Shared is the one the 1PUX import made.
+  check(JSON.stringify((await na.getByLabel('Vault').locator('option').allTextContents()).sort()) === '["Deploy","Shared"]', 'New agent offers the vaults alice owns, never Personal')
+  await na.getByLabel('Name').fill('Deploy-Bot')
+  await na.getByLabel('Vault').selectOption({ label: 'Deploy' })
+  await na.getByLabel('Access expires').selectOption({ label: 'In a week' })
+  await shot(ap, '15-new-agent')
+  await na.getByRole('button', { name: 'Create' }).click()
+  const keyBox = na.locator('.agent-key')
+  await keyBox.waitFor()
+  const agentKey = (await keyBox.textContent()).trim()
+  check(agentKey.startsWith('ptk_'), 'the new agent’s key shows')
+  check((await na.locator('pre', { hasText: 'plaintext run' }).count()) === 1 && (await na.locator('pre', { hasText: '"mcpServers"' }).count()) === 1, 'with the plaintext run and MCP snippets')
+  await shot(ap, '16-agent-key')
+  await ap.keyboard.press('Escape')
+  check(await keyBox.isVisible(), 'Escape doesn’t take the key away before Done')
+  await na.getByRole('button', { name: 'Done' }).click()
+  const bot = ap.locator('.agent-list li', { hasText: 'deploy-bot' })
+  await bot.waitFor()
+  check((await bot.getByText('Deploy: can view, until').isVisible()) && (await bot.getByText('Not used yet').isVisible()), 'the list shows its vault, role, expiry, and that it hasn’t been used')
+  // The agent reads the vault with its key (the CLI, as a script would): its last activity, and the vault's timeline.
+  execFileSync(CLI, ['ls'], { env: cliEnv({ PLAINTEXT_SERVER: server, PLAINTEXT_AGENT_KEY: agentKey }), stdio: 'pipe', timeout: 60_000 })
+  await ap.getByRole('button', { name: 'Settings', exact: true }).click()
+  await ap.getByRole('button', { name: 'Open Agents' }).click()
+  await bot.getByText(/^Last active/).waitFor()
+  await ap.locator('.timeline li', { hasText: 'deploy-bot read the vault' }).waitFor()
+  check((await ap.locator('.timeline li', { hasText: 'alice changed who has access' }).count()) > 0, 'its read shows as its last activity and on the vault’s timeline, with alice’s change')
+  await shot(ap, '17-agents')
+  await ap.emulateMedia({ colorScheme: 'dark' })
+  await ap.setViewportSize({ width: 390, height: 844 })
+  await ap.waitForTimeout(300)
+  check(await ap.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Agents fits a phone, with no sideways scrolling')
+  await shot(ap, '18-phone-agents-dark')
+  await ap.setViewportSize({ width: 1280, height: 820 })
+  await ap.emulateMedia({ colorScheme: 'light' })
+  // The off switch asks first, then the key stops working.
+  await bot.getByRole('switch').click()
+  await bot.getByText('· Off').waitFor()
+  check(ap.dialogs.some((m) => m.startsWith('Turn off deploy-bot?')), 'turning an agent off asks first')
+  let works = true
+  try {
+    execFileSync(CLI, ['ls'], { env: cliEnv({ PLAINTEXT_SERVER: server, PLAINTEXT_AGENT_KEY: agentKey }), stdio: 'pipe', timeout: 60_000 })
+  } catch {
+    works = false
+  }
+  check(!works && (await bot.getByRole('switch').isDisabled()), 'a turned-off agent’s key stops working, for good')
+  // A key on screen goes when Plaintext locks: here another tab takes it over.
+  await ap.getByRole('button', { name: 'New agent' }).click()
+  await na.getByLabel('Name').fill('ci')
+  await na.getByRole('button', { name: 'Create' }).click()
+  await keyBox.waitFor()
+  const ciKey = (await keyBox.textContent()).trim()
+  const tab = await newPage(acc)
+  await tab.goto(`${elsewhere}/app/`)
+  await tab.getByRole('button', { name: 'Use Plaintext here' }).click()
+  await ap.getByRole('heading', { name: 'Plaintext is open in another tab' }).waitFor()
+  check(!(await ap.locator('dialog').count()), 'locking takes a new agent’s key off the screen')
+  if (name !== 'webkit') check((await liveElements(ap, ciKey)) === 0, 'nothing that showed an agent’s key outlives the lock, even detached')
   for (let i = errors.length - 1; i >= 0; i--) if (/net::ERR_FAILED|Failed to fetch|Load failed|access control|status of 401/i.test(errors[i])) errors.splice(i, 1)
   await acc.close()
 
@@ -874,6 +975,7 @@ try {
   for (const [i, p] of browser.contexts().flatMap((c) => c.pages()).entries()) await shot(p, `failure-${i}`).catch(() => {})
 } finally {
   await browser.close()
+  rmSync(cliHome, { recursive: true, force: true }) // it holds alice's Secret Key
 }
 if (failures) {
   log(`${failures} failed`)

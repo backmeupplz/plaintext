@@ -656,6 +656,85 @@ fn the_plan_and_where_to_pay() {
     assert_eq!((plan(&bob)["name"].as_str(), plan(&bob)["checkout"].as_str()), (Some("trial"), None));
 }
 
+#[test]
+fn the_web_app_makes_agents_and_reads_the_audit_log() {
+    use plaintext_client::plaintext_core::crypto::{AgentKey, derive_agent};
+    let url = server_with(plaintext_server::Config { open_signup: true, ..Default::default() });
+    let t = || Later(Http::new(&url));
+    let r = run(signup(t, "alice", "pw", None, "Web")).unwrap();
+    let mut s = r.session.unwrap();
+    let personal = vaults(&s)[0]["id"].as_str().unwrap().to_string();
+
+    // Never the vault made at signup, refused before the agent exists; nor a role or name an agent can't have.
+    assert!(matches!(run(create_agent(&mut s, "ci", &personal, "reader", None)), Err(Error::Refused(_))));
+    assert!(matches!(run(create_agent(&mut s, "ci", &personal, "owner", None)), Err(Error::Refused(_))));
+    assert!(matches!(run(create_agent(&mut s, "not a name", &personal, "reader", None)), Err(Error::Refused(_))));
+    assert_eq!(run(agents(&s)).unwrap(), json!([]));
+
+    let sk = SecretKey::parse(&r.secret_key).unwrap();
+    Session::login(Http::new(&url), &crypto::derive("pw", &sk), "CLI").unwrap().create_vault("Work").unwrap();
+    run(sync(&mut s)).unwrap();
+    let work = vaults(&s).iter().find(|v| v["name"] == "Work").unwrap()["id"].as_str().unwrap().to_string();
+    let made = run(create_agent(&mut s, " Deploy-Bot ", &work, "reader", Some(3600))).unwrap();
+    let key = made["key"].as_str().unwrap().to_string();
+    assert!(key.starts_with("ptk_") && made["warning"].is_null(), "{made}");
+    let list = run(agents(&s)).unwrap();
+    let a = &list[0];
+    assert_eq!((a["name"].as_str(), a["disabled"].as_bool(), a["access"][0]["vault"].as_str(), a["access"][0]["vault_name"].as_str(), a["access"][0]["role"].as_str()), (Some("deploy-bot"), Some(false), Some(work.as_str()), Some("Work"), Some("reader")));
+    assert!(a["access"][0]["expires"].as_u64().unwrap().abs_diff(now() + 3600) < 60 && a["last_active"].is_null(), "{a}");
+    // A name that's taken is the server's refusal, in its words.
+    assert!(matches!(run(create_agent(&mut s, "deploy-bot", &work, "writer", None)), Err(Error::Refused(m)) if m.contains("taken")));
+
+    // The agent reads the vault: its last activity, and the vault's timeline in the apps' words.
+    let ak = AgentKey::parse(&key).unwrap();
+    Session::login(Http::new(&url), &derive_agent(&ak), "ci").unwrap().sync().unwrap();
+    assert!(run(agents(&s)).unwrap()[0]["last_active"].as_u64().is_some_and(|t| t.abs_diff(now()) < 60));
+    let log = run(audit(&s, &work)).unwrap();
+    assert!(log.as_array().unwrap().iter().any(|e| e["username"] == "deploy-bot" && e["action"] == "read the vault"), "{log}");
+    assert!(log.as_array().unwrap().iter().any(|e| e["username"] == "alice" && e["action"] == "changed who has access"), "{log}");
+
+    // Someone else's vault: alice may only edit it, so no agent is made for it, and its timeline is the
+    // owner's alone. An agent made while she owns it keeps its key, with a warning, when the share fails.
+    let b = run(signup(t, "bob", "pw", None, "Web")).unwrap();
+    let mut bob = Session::login(Http::new(&url), &crypto::derive("pw", &SecretKey::parse(&b.secret_key).unwrap()), "CLI").unwrap();
+    let team = bob.create_vault("Team").unwrap();
+    bob.share_vault(&team, "alice", Role::Writer, None).unwrap();
+    run(sync(&mut s)).unwrap();
+    drop(run(signup(|| Later(Http::new(&url)), "eve", "pw", None, "Web")).unwrap());
+    let taken = run(create_agent(&mut s, "eve", &work, "reader", None));
+    assert!(matches!(&taken, Err(Error::Refused(m)) if !m.contains("server said")), "{taken:?}");
+    let refused = run(create_agent(&mut s, "helper", &team.to_string(), "reader", None));
+    assert!(matches!(&refused, Err(Error::Refused(m)) if m.contains("owners")), "{refused:?}");
+    assert!(!run(agents(&s)).unwrap().as_array().unwrap().iter().any(|a| a["name"] == "helper"));
+    assert!(matches!(run(audit(&s, &team.to_string())), Err(Error::Refused(_))));
+    // Made an owner, alice makes helper; bob takes ownership back before this tab syncs, so the share fails
+    // after the agent exists: its key still comes back, with a warning.
+    bob.share_vault(&team, "alice", Role::Owner, None).unwrap();
+    run(sync(&mut s)).unwrap();
+    bob.sync().unwrap();
+    bob.share_vault(&team, "alice", Role::Writer, None).unwrap();
+    let made = run(create_agent(&mut s, "helper", &team.to_string(), "reader", None)).unwrap();
+    assert!(made["key"].as_str().unwrap().starts_with("ptk_") && made["warning"].as_str().unwrap().contains("giving it the vault failed"), "{made}");
+    assert!(run(agents(&s)).unwrap().as_array().unwrap().iter().any(|a| a["name"] == "helper" && a["access"] == json!([])));
+    // Made an owner again, alice gives helper the vault; bob takes ownership back before this tab syncs. The
+    // vault's log is refused now, but the list (and its off switches) still shows, without that vault's activity.
+    bob.share_vault(&team, "alice", Role::Owner, None).unwrap();
+    run(sync(&mut s)).unwrap();
+    run(s.share_vault_async(&team, "helper", Role::Reader, None)).unwrap();
+    bob.sync().unwrap();
+    bob.share_vault(&team, "alice", Role::Writer, None).unwrap();
+    assert!(run(audit(&s, &team.to_string())).is_err());
+    let list = run(agents(&s)).unwrap();
+    assert!(list.as_array().unwrap().iter().any(|a| a["name"] == "helper" && a["access"][0]["role"] == "reader"), "{list}");
+
+    // The off switch: only for this account's own agents, even for the server's admin.
+    assert!(matches!(run(disable_agent(&s, "bob")), Err(Error::Refused(_))));
+    run(disable_agent(&s, "deploy-bot")).unwrap();
+    assert!(run(agents(&s)).unwrap().as_array().unwrap().iter().any(|a| a["name"] == "deploy-bot" && a["disabled"] == true));
+    assert!(Session::login(Http::new(&url), &derive_agent(&ak), "ci").is_err(), "its key stops working");
+    assert!(run(sync(&mut s)).is_ok());
+}
+
 /// Import and export as the web app does them (UI.md "Import"): a real 1PUX with an attachment into
 /// vaults named as in the file (made if needed), a CSV into a chosen vault, and back out as
 /// Bitwarden JSON, every vault or one, never what's in Recently Deleted.

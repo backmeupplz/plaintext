@@ -620,10 +620,7 @@ pub async fn move_item<T: AsyncTransport>(from: &mut Session<T>, to: Option<&mut
         // This account's session ended: said as such (it locks), the copy stays.
         Err(e @ Error::Server(401, _)) => Err((false, e)),
         Err(e) => {
-            let why = match &e {
-                Error::Server(_, m) => server_text(m),
-                e => e.to_string(),
-            };
+            let why = said(&e);
             Err((false, Error::Refused(format!("it was copied there, but the original couldn't be deleted ({why}), so it's in both vaults now. Delete this one once you've checked the copy"))))
         }
     }
@@ -716,6 +713,66 @@ pub async fn delete_account<T: AsyncTransport>(s: &mut Session<T>, password: &st
     }
     let sk = crypto::open_secret_key(password, sealed)?;
     s.delete_account_async(&crypto::derive(password, &sk)).await.map_err(from_server)
+}
+
+// ---------- Agents and the audit log (UI.md "Agents") ----------
+
+/// This account's agents: `[{name, disabled, access: [{vault, vault_name, role, expires}], last_active}]`,
+/// times in seconds since 1970 (`Session::agents_async`).
+pub async fn agents<T: AsyncTransport>(s: &Session<T>) -> Result<Value, Error> {
+    Ok(json!(s.agents_async().await.map_err(server_said)?))
+}
+
+/// Make an agent with `role` (`reader` or `writer`) in one vault, for `expires_in`
+/// seconds or for good, as the apps do (`Session::new_agent_async`): `{key, warning}`,
+/// the key shown once. Once the agent exists its key always comes back; what failed
+/// after that is the warning.
+pub async fn create_agent<T: AsyncTransport>(s: &mut Session<T>, name: &str, vault: &str, role: &str, expires_in: Option<u32>) -> Result<Value, Error> {
+    let role = match role {
+        "reader" => Role::Reader,
+        "writer" => Role::Writer,
+        _ => return Err(Error::Refused("an agent can view or edit a vault, nothing else".into())),
+    };
+    let vid = vault_id(vault)?;
+    if !core::identity::valid_username(&name.trim().to_lowercase()) {
+        return Err(Error::Refused("a name has lowercase letters, digits, dots, dashes or underscores".into()));
+    }
+    let expires = expires_in.map(|e| now() + u64::from(e));
+    let (key, warning) = s.new_agent_async(name, &vid, role, expires, |e| said(&e)).await.map_err(|e| match e {
+        // Its answer may be what got lost, with the agent made: the list says.
+        Error::Network(_) => Error::Refused(format!("Couldn't reach your Plaintext server, so it may or may not have made {}. Look for it in your agents before you try again.", name.trim().to_lowercase())),
+        e => server_said(e),
+    })?;
+    Ok(json!({ "key": key, "warning": warning }))
+}
+
+/// Turn off one of this account's agents for good (`Session::disable_agent_async`).
+pub async fn disable_agent<T: AsyncTransport>(s: &Session<T>, name: &str) -> Result<(), Error> {
+    s.disable_agent_async(name).await.map_err(server_said)
+}
+
+/// A vault's activity, newest first, as the server keeps it (the last 1,000; owners
+/// only): `[{ts, username, action}]`, `ts` in seconds and `action` in the apps' words.
+pub async fn audit<T: AsyncTransport>(s: &Session<T>, vault: &str) -> Result<Value, Error> {
+    let log = s.audit_async(&vault_id(vault)?).await.map_err(server_said)?;
+    Ok(json!(log.into_iter().map(|e| json!({ "ts": e.ts, "username": e.username, "action": plaintext_client::activity(&e.action) })).collect::<Vec<_>>()))
+}
+
+/// An error for people: a server's in its own words.
+fn said(e: &Error) -> String {
+    match e {
+        Error::Server(_, m) => server_text(m),
+        e => e.to_string(),
+    }
+}
+
+/// A server's refusal (a name that's taken, a vault you don't own) as `refused`, in its words;
+/// its session ending (401) and its own failures stay what they are.
+fn server_said(e: Error) -> Error {
+    match e {
+        Error::Server(code @ 400..500, m) if code != 401 => Error::Refused(server_words(&m)),
+        e => e,
+    }
 }
 
 /// A QR code as one SVG path of unit squares on a `size` grid (no quiet zone).
@@ -1312,6 +1369,44 @@ impl Account {
         let r = delete_account(&mut s, &password, &sealed, &username).await;
         *self.0.borrow_mut() = Some(s);
         r.map_err(password_err)
+    }
+}
+
+/// Agents and the audit log (see "Agents and the audit log" above).
+#[wasm_bindgen]
+impl Account {
+    /// See `agents`, as JSON.
+    pub async fn agents(&self) -> Result<String, JsValue> {
+        let s = self.take()?;
+        let r = agents(&s).await;
+        *self.0.borrow_mut() = Some(s);
+        r.map(|v| v.to_string()).map_err(js_err)
+    }
+
+    /// See `create_agent`: `{key, warning}` as JSON.
+    #[wasm_bindgen(js_name = createAgent)]
+    pub async fn create_agent(&self, name: String, vault: String, role: String, expires_in: Option<u32>) -> Result<String, JsValue> {
+        let mut s = self.take()?;
+        let r = create_agent(&mut s, &name, &vault, &role, expires_in).await;
+        *self.0.borrow_mut() = Some(s);
+        r.map(|v| v.to_string()).map_err(js_err)
+    }
+
+    /// See `disable_agent`.
+    #[wasm_bindgen(js_name = disableAgent)]
+    pub async fn disable_agent(&self, name: String) -> Result<(), JsValue> {
+        let s = self.take()?;
+        let r = disable_agent(&s, &name).await;
+        *self.0.borrow_mut() = Some(s);
+        r.map_err(js_err)
+    }
+
+    /// See `audit`, as JSON.
+    pub async fn audit(&self, vault: String) -> Result<String, JsValue> {
+        let s = self.take()?;
+        let r = audit(&s, &vault).await;
+        *self.0.borrow_mut() = Some(s);
+        r.map(|v| v.to_string()).map_err(js_err)
     }
 }
 
