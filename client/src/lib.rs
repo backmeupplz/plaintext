@@ -1210,7 +1210,21 @@ impl<T: AsyncTransport> Session<T> {
             return Ok(());
         }
         let update = v.revoke(&self.me(), &out, now())?;
-        self.post_roster_async(id, update).await?;
+        let (out, name): (Vec<String>, String) = (out.into_iter().map(String::from).collect(), v.meta.name.clone());
+        match self.post_roster_async(id, update).await {
+            // `keep` came from a pull made before the payer expired, or the server's
+            // clock is behind ours. The pull learns that they stay once the server
+            // sees them expired (until then each sync tries again, and says so), and
+            // the next sync removes the others.
+            Err(Error::Server(507, m)) if who.is_none() && m.contains("onto your account") => {
+                self.pull_async(id).await?;
+                if !self.keep.get(id).is_some_and(|k| out.iter().any(|w| k.contains(w))) {
+                    self.problems.push(Problem { text: format!("vault {name}: access for {} expired, but they weren't removed: {m}", out.join(", ")), leave: None, vault: Some(*id), unsent: None });
+                }
+                return Ok(());
+            }
+            r => r?,
+        }
         self.pull_async(id).await
     }
 

@@ -2366,7 +2366,9 @@ fn a_shut_out_or_expired_payer_jams_nobody() {
     let handed = frank.create_vault("Handed").unwrap();
     frank.put_item(&handed, plaintext_core::new_item_id(), big()).unwrap();
     frank.share_vault(&handed, "bob", Role::Owner, None).unwrap();
-    frank.share_vault(&handed, "gina", Role::Writer, Some(now() + 4)).unwrap();
+    // Long enough that she's still there when frank leaves, however slow the runner.
+    let gina_until = now() + 8;
+    frank.share_vault(&handed, "gina", Role::Writer, Some(gina_until)).unwrap();
     frank.leave_vault(&handed).unwrap();
     assert_eq!(creator(&handed).as_deref(), Some("gina"));
     let down = erin.create_vault("Down").unwrap();
@@ -2374,13 +2376,20 @@ fn a_shut_out_or_expired_payer_jams_nobody() {
     erin.share_vault(&down, "bob", Role::Owner, None).unwrap();
     erin.share_vault(&down, "erin-bot", Role::Writer, Some(now() + 4)).unwrap();
     bob.sync().unwrap();
-    bob.share_vault(&down, "erin", Role::Writer, Some(now() + 4)).unwrap();
-    std::thread::sleep(std::time::Duration::from_secs(5));
+    let erin_until = now() + 4;
+    bob.share_vault(&down, "erin", Role::Writer, Some(erin_until)).unwrap();
+    std::thread::sleep(std::time::Duration::from_secs((gina_until.max(erin_until) + 1).saturating_sub(now())));
     bob.sync().unwrap();
     assert_eq!(creator(&down).as_deref(), Some("erin"));
     assert_eq!(creator(&handed).as_deref(), Some("gina"));
     let listed = |bob: &Session<Http>, v: &Hex, who: &str| bob.vaults[v].roster.as_ref().unwrap().members.iter().any(|m| m.username == who);
     assert!(!listed(&bob, &down, "erin-bot"));
+    // Gina expired after the pull that said whether bob can afford her (or bob's clock
+    // runs ahead of the server's): the tidy-up still leaves her, and learns why.
+    bob.keep.remove(&handed);
+    bob.remove_members(&handed, None).unwrap();
+    assert!(listed(&bob, &handed, "gina") && bob.keep[&handed] == ["gina"]);
+    assert!(!bob.problems.iter().any(|p| p.contains("weren't removed")), "{:?}", bob.problems);
     bob.share_vault(&down, "dave", Role::Reader, None).unwrap();
     bob.revoke(&down, "dave").unwrap();
     for (v, who) in [(down, "erin"), (handed, "gina")] {
