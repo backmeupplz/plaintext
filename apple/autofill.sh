@@ -8,6 +8,9 @@
 # With COPY=1 it checks that Copy in a revealed password takes all of it.
 # With SHOTS=1 it takes screenshots of the password generator's button and sheet.
 # With DELETE=1 it deletes alice from Settings → her account → Delete account.
+# With STORE=1 it takes the App Store screenshots: alice joins an admin's server on a trial with the App
+# Store's plans and some demo items. The Simulator's StoreKit shows the plans' real prices, so the plan shot is also
+# the subscriptions' App Review screenshot.
 #   apple/autofill.sh <simulator name or id> <output dir>
 # Needs apple/build-rust.sh first. Uses ports 7984 and 7985 and a temporary folder.
 set -eu
@@ -15,6 +18,8 @@ cd "$(dirname "$0")/.."
 sim=$1 out=$2
 tmp=$(mktemp -d)
 cargo build -q -p plaintext-server -p plaintext-cli
+[ "${STORE:-}" = 1 ] && export PLAINTEXT_TRIAL_DAYS=14 PLAINTEXT_TRIAL_QUOTA_MB=1024 PLAINTEXT_APPLE_BUNDLE_ID=com.borodutch.plaintext \
+  PLAINTEXT_APPLE_PRODUCTS=com.borodutch.plaintext.cloud.monthly,com.borodutch.plaintext.cloud.yearly
 PLAINTEXT_ADDR=127.0.0.1:7984 PLAINTEXT_DB="$tmp/db" target/debug/plaintext-server >"$tmp/server.log" 2>&1 &
 server=$!
 # The page: a login form that says whether it got alice's password.
@@ -84,8 +89,25 @@ lassign [wait] pid spawnid os code
 exit $code
 EXP
 pt() { PT_PW=$pw PLAINTEXT_HOME="$tmp/alice" PLAINTEXT_KEYCHAIN=file expect "$tmp/pt.exp" target/debug/plaintext "$@"; }
-sk=$(pt signup --server $url --username alice | grep -o 'A1-[A-Z0-9-]*' | sed -n 1p)
-pt add "Local site" --username alice@example.com --password --url http://localhost:7985 >/dev/null
+if [ "${STORE:-}" = 1 ]; then
+  # The first account is the admin and has no plan: alice joins on an invite, so she's on the trial.
+  admin() { PT_PW=$pw PLAINTEXT_HOME="$tmp/admin" PLAINTEXT_KEYCHAIN=file expect "$tmp/pt.exp" target/debug/plaintext "$@"; }
+  admin signup --server $url --username admin >/dev/null
+  invite=$(admin user invite | grep -o -- '--invite [^ ]*' | cut -d' ' -f2 | tr -d '\r')
+  [ -n "$invite" ] || { echo "admin's invite didn't come out of plaintext user invite" >&2; exit 1; }
+  sk=$(pt signup --server $url --username alice --invite "$invite" | grep -o 'A1-[A-Z0-9-]*' | sed -n 1p)
+  pt add GitHub --username octo.alice --url https://github.com --generate --tag work >/dev/null
+  pt add "Google" --username alice.martin@gmail.com --url https://accounts.google.com --generate >/dev/null
+  pt add "Northwind Bank" --username alice.martin --url https://northwind.example --generate --tag finance >/dev/null
+  pt add "Netflix" --username alice.martin@gmail.com --url https://netflix.com --generate >/dev/null
+  pt add "Figma" --username alice@studio.example --url https://figma.com --generate --tag work >/dev/null
+  pt add "Home Wi-Fi" --kind wifi --notes "The router is in the hall cupboard." >/dev/null
+  pt add "Old forum" --username alice --url http://forum.example --password >/dev/null
+  pt rm "Plaintext (127.0.0.1:7984)" >/dev/null # the login signup saved: a local address doesn't belong in the shots
+else
+  sk=$(pt signup --server $url --username alice | grep -o 'A1-[A-Z0-9-]*' | sed -n 1p)
+  pt add "Local site" --username alice@example.com --password --url http://localhost:7985 >/dev/null
+fi
 
 # Enrolled Face ID that matches whenever something asks.
 xcrun simctl spawn "$sim" notifyutil -s com.apple.BiometricKit.enrollmentChanged 1
@@ -103,6 +125,7 @@ tests=-only-testing:PlaintextUITests/AutoFillTests/testFillsALoginInSafari
 [ "${SHOTS:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testGeneratorScreens
 [ "${CX:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testCredentialExchangeFromPasswords
 [ "${DELETE:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testDeleteAccount
+[ "${STORE:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testStoreScreens
 # A name means the newest runtime's simulator: pass an id for an older one.
 dest=name; echo "$sim" | grep -Eq '^[0-9A-F-]{36}$' && dest=id
 TEST_RUNNER_PT_SERVER=$url TEST_RUNNER_PT_SECRET_KEY=$sk TEST_RUNNER_PT_PASSWORD=$pw TEST_RUNNER_PT_SITE=http://localhost:7985/ \

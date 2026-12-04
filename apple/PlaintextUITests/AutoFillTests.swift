@@ -206,6 +206,28 @@ final class AutoFillTests: XCTestCase {
         shot("item-editor-generator")
     }
 
+    /// App Store screenshots (STORE=1), on iPhone and iPad: the items, one login,
+    /// Watchtower, and alice's plan with the App Store's Subscribe rows.
+    func testStoreScreens() throws {
+        try signIn(autoFill: false)
+        let first = wait(app.staticTexts["GitHub"], 30)
+        sleep(2)
+        shot("store-items")
+        first.tap()
+        _ = wait(app.staticTexts["octo.alice"])
+        shot("store-item")
+        let tabs = app.tabBars.firstMatch.exists
+        if tabs { app.tabBars.buttons["Watchtower"].tap() } else { wait(app.staticTexts["Watchtower"]).tap() }
+        sleep(2)
+        shot("store-watchtower")
+        if tabs { app.tabBars.buttons["Settings"].tap() } else { wait(app.buttons["Settings"].firstMatch).tap() }
+        wait(app.staticTexts["alice"]).tap()
+        let restore = app.buttons["Restore Purchases"]
+        for _ in 0..<4 where !(restore.exists && restore.isHittable) { app.swipeUp() }
+        sleep(3)
+        shot("store-plan")
+    }
+
     /// Face ID right after sign-in, and again once the app starts afresh: the lock
     /// screen asks by itself, and the matcher's answer opens the vaults with no password.
     func testFaceIDAfterRelaunch() throws {

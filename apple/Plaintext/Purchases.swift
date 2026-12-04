@@ -123,6 +123,9 @@ struct AppStoreRows: View {
                 Text("The App Store can't sell the plan right now. Try again later.").foregroundStyle(Palette.muted)
             }
             Button { Task { await Purchases.restore(model, for: plan) } } label: { Label("Restore Purchases", systemImage: "arrow.clockwise") }
+            // App Review wants the terms and privacy policy beside a subscription (guideline 3.1.2).
+            Text("Plaintext Cloud renews automatically until you cancel it. [Terms of Use](https://getplaintext.org/terms/) · [Privacy Policy](https://getplaintext.org/privacy/)")
+                .font(.footnote).foregroundStyle(Palette.muted)
         }
         .task(id: plan.apple) { products = await Purchases.products(plan.apple) }
     }
