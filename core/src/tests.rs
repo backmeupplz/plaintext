@@ -1843,3 +1843,24 @@ fn old_keyring_is_refused() {
     let blob = crate::seal_json(&account.account_key, &ad("keyring", &[&account.id]), &v);
     assert!(matches!(Keyring::open(&account, &blob), Err(Error::BadJson)));
 }
+
+/// Only a Stripe page gets the Subscribe button, whatever the server sends.
+#[test]
+fn stripe_page() {
+    for ok in ["https://buy.stripe.com/x?client_reference_id=ab", "https://checkout.stripe.com/c/pay/cs_1", "https://buy.stripe.com"] {
+        assert!(crate::api::stripe_page(ok), "{ok}");
+    }
+    for bad in [
+        "https://pay.example/x",
+        "http://buy.stripe.com/x",
+        "https://buy.stripe.com.evil.example/x",
+        "https://buy.stripe.com@evil.example/x",
+        "https://evil.example\\@buy.stripe.com/x",
+        "https://buy.stripe.com:8443/x",
+        "https://evil.example/buy.stripe.com",
+        "https://buy.stripe.com/x y",
+        "https://buy.stripe.com\\.evil.example/x",
+    ] {
+        assert!(!crate::api::stripe_page(bad), "{bad}");
+    }
+}

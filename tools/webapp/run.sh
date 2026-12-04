@@ -21,7 +21,7 @@ up() { # wait for a server to answer
 status=0
 for browser in ${BROWSERS:-chrome webkit}; do
   rm -f "$tmp"/pt.db* "$tmp"/static.db*
-  PLAINTEXT_WEB=1 PLAINTEXT_WEB_ORIGINS=http://127.0.0.1:$away PLAINTEXT_ADDR=127.0.0.1:$port PLAINTEXT_DB="$tmp/pt.db" "$root/target/debug/plaintext-server" >"$tmp/server.log" 2>&1 &
+  PLAINTEXT_WEB=1 PLAINTEXT_WEB_ORIGINS=http://127.0.0.1:$away PLAINTEXT_CHECKOUT_URL=https://buy.stripe.com/test_webapp PLAINTEXT_ADDR=127.0.0.1:$port PLAINTEXT_DB="$tmp/pt.db" "$root/target/debug/plaintext-server" >"$tmp/server.log" 2>&1 &
   server=$!
   PLAINTEXT_WEB=1 PLAINTEXT_ADDR=127.0.0.1:$away PLAINTEXT_DB="$tmp/static.db" "$root/target/debug/plaintext-server" >"$tmp/static.log" 2>&1 &
   static=$!

@@ -531,6 +531,15 @@ pub fn notice_link_ok(u: &str) -> bool {
         && u.bytes().all(|b| b.is_ascii_graphic() && !b"\\@<>\"^`{|}".contains(&b))
 }
 
+/// Whether a checkout link is a Stripe Checkout or Payment Link page. Any server can send one,
+/// and the apps show it as "Subscribe at <host>", so only Stripe's own hosts get the button.
+/// The whole URL must be plain, so the apps' own URL parsers see the same host.
+// ponytail: Stripe's hosts only; a custom Payment Link domain goes in this list.
+pub fn stripe_page(url: &str) -> bool {
+    let host = url.strip_prefix("https://").and_then(|r| r.split(['/', '?', '#']).next());
+    matches!(host, Some("buy.stripe.com" | "checkout.stripe.com")) && !url.chars().any(|c| c == '\\' || c == '@' || c.is_whitespace() || c.is_control())
+}
+
 /// `POST /v1/account/notice`: the person has read this notice, so it isn't shown again.
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct NoticeSeen {

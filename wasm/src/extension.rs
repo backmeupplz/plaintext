@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use base64::{Engine, engine::general_purpose::STANDARD};
-use plaintext_client::plaintext_core::api::{Hex, Role};
+use plaintext_client::plaintext_core::api::{Hex, Role, stripe_page};
 use plaintext_client::plaintext_core::crypto::{self, SecretKey};
 use plaintext_client::plaintext_core::item::Item;
 use plaintext_client::plaintext_core::{self as core, Account as Keys, Vault, site};
@@ -274,6 +274,15 @@ pub async fn sync<T: AsyncTransport>(s: &mut Session<T>) -> Result<Vec<Problem>,
         Err(e) => return Err(e),
     }
     Ok(problems)
+}
+
+/// The account's plan as of the last sync (DESIGN "Plans"), `{name, until, lapsed, checkout}`,
+/// or null on servers without plans and for accounts that have none, which show nothing about
+/// plans. `until` is seconds since 1970 or null (never ends); `lapsed`: read-only until it's
+/// renewed, by the server's clock. `checkout` is where to pay, naming the account, only when
+/// it's a Stripe page (`stripe_page`), since any server can send one and the app names its host.
+pub fn plan<T: AsyncTransport>(s: &Session<T>) -> Value {
+    json!(s.plan.as_ref().map(|p| json!({"name": p.name, "until": p.until, "lapsed": s.lapsed, "checkout": s.checkout.as_deref().filter(|u| stripe_page(u))})))
 }
 
 fn vault_id(vault: &str) -> Result<Hex, Error> {
@@ -663,6 +672,11 @@ impl Account {
     /// `dismissNotice` when the person has read it.
     pub fn notice(&self) -> Result<String, JsValue> {
         self.with(|s| json!(s.notice.as_ref().map(|n| json!({"id": n.id, "text": n.text, "url": n.url}))).to_string())
+    }
+
+    /// See `plan`, as JSON.
+    pub fn plan(&self) -> Result<String, JsValue> {
+        self.with(|s| plan(s).to_string())
     }
 
     /// The person has read the notice: no device shows it again.

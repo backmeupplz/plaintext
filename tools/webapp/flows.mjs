@@ -10,6 +10,10 @@ const APP = `${server}/app/`
 const HOST = new URL(server).host
 /** Sessions the server holds (run.sh's PLAINTEXT_DB for it). */
 const sessions = () => +execFileSync('sqlite3', [process.env.SERVER_DB, 'SELECT count(*) FROM sessions']).toString()
+/** Change the server's database behind its back, as its admin's tools would (plans, here). */
+const sql = (q) => execFileSync('sqlite3', ['-cmd', '.timeout 5000', process.env.SERVER_DB, q])
+/** The Stripe page run.sh gives the server as PLAINTEXT_CHECKOUT_URL. */
+const CHECKOUT = 'https://buy.stripe.com/test_webapp'
 const PASSWORD = 'correct horse battery staple'
 let failures = 0
 const log = (...a) => console.log(`[${name}]`, ...a)
@@ -151,6 +155,14 @@ try {
   await page.getByRole('button', { name: 'All items' }).click()
   await page.getByRole('searchbox').fill('')
 
+  // The admin's account has no plan, so Settings says nothing about plans.
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  await page.locator('.settings[data-plans]').waitFor()
+  check(!(await page.getByText('Plan:').count()) && !(await page.getByRole('link', { name: /Subscribe/ }).count()), 'an account without a plan shows nothing about plans')
+  check((await page.locator('.detail').evaluate((d) => d.getBoundingClientRect().width)) > 900, 'Settings takes the width beside the side menu')
+  await shot(page, '05-settings')
+  await page.getByRole('button', { name: 'All items' }).click()
+
   // ---------- Locking ----------
   await page.getByRole('button', { name: 'Lock', exact: true }).click()
   await page.getByRole('heading', { name: 'Unlock Plaintext' }).waitFor()
@@ -219,6 +231,83 @@ try {
   await phone.getByRole('button', { name: 'Recently Deleted' }).waitFor()
   await phone.waitForTimeout(400)
   await shot(phone, '08-phone-vaults-dark')
+
+  // ---------- The plan (UI.md "Plan") ----------
+  // Unlocking syncs, so it brings what the server now says about the plan; locking leaves the list showing.
+  /** A phone's side menu, if it's shut (a desktop always shows it). */
+  const side = async () => {
+    const menu = phone.getByRole('button', { name: 'Vaults' })
+    if ((await menu.isVisible()) && !(await phone.locator('.shell.side-open').count())) await menu.click()
+  }
+  const relock = async () => {
+    await side()
+    await phone.getByRole('button', { name: 'Lock', exact: true }).click()
+    await phone.getByLabel('Password', { exact: true }).fill(PASSWORD)
+    await phone.getByRole('button', { name: 'Unlock' }).click()
+    await phone.locator('.row', { hasText: 'Visa' }).waitFor()
+  }
+  const settings = async () => {
+    await side()
+    await phone.getByRole('button', { name: 'Settings', exact: true }).click()
+    await phone.locator('.settings[data-plans]').waitFor()
+    await phone.waitForTimeout(400) // a phone's side menu slides shut
+  }
+  const plan = phone.locator('.plan')
+  /** Seconds since the epoch at a local time `days` days from today (the app counts local calendar days). */
+  const localDay = (days, h, m = 0, s = 0) => {
+    const d = new Date()
+    return Math.floor(new Date(d.getFullYear(), d.getMonth(), d.getDate() + days, h, m, s) / 1000)
+  }
+  // A trial with two weeks left: its end, the days left and where to pay, naming the account.
+  sql(`INSERT INTO plans(account_id, name, quota, until) SELECT id, 'trial', NULL, ${localDay(14, 12)} FROM accounts WHERE username = 'alice'`)
+  await relock()
+  await settings()
+  await plan.getByText('Trial, until').waitFor()
+  check(await plan.getByText('14 days left').isVisible(), 'a trial says how many days are left')
+  const subscribe = plan.getByRole('link', { name: 'Subscribe at buy.stripe.com' })
+  const href = await subscribe.getAttribute('href')
+  check(href.startsWith(`${CHECKOUT}?client_reference_id=`) && (await subscribe.getAttribute('target')) === '_blank' && (await subscribe.getAttribute('rel')).includes('noopener'), 'Subscribe opens the Stripe page naming the account, in a new tab')
+  check(!(await plan.getByText('read-only').count()), 'a current plan isn’t read-only')
+  await shot(phone, '09-phone-plan-trial-dark')
+  /** The plan line once the trial ends at `until` (null: no end), after the next sync. */
+  const trialLine = async (until) => {
+    sql(`UPDATE plans SET until = ${until}`)
+    await phone.getByRole('button', { name: 'Back', exact: true }).click()
+    await phone.getByRole('heading', { name: 'Settings' }).waitFor({ state: 'detached' })
+    await relock()
+    await settings()
+    return (await plan.locator('p').first().textContent()).trim()
+  }
+  check((await trialLine(localDay(1, 12))).endsWith('· 1 day left'), 'a trial ending tomorrow has 1 day left')
+  // In the last minutes of the day the plan could end before the sync; tomorrow's run checks it.
+  if (new Date().getHours() * 60 + new Date().getMinutes() < 23 * 60 + 58) check((await trialLine(localDay(0, 23, 59, 59))).endsWith('· ends today'), 'a trial ending today says so')
+  check((await trialLine('NULL')) === 'Plan: Trial', 'a trial without an end shows just its name')
+  // Lapsed by the server's clock: read-only on the banner and in Settings, and still offered the checkout.
+  sql(`UPDATE plans SET until = CAST(strftime('%s', 'now') AS INTEGER) - 86400`)
+  await phone.getByRole('button', { name: 'Back', exact: true }).click()
+  await phone.getByRole('heading', { name: 'Settings' }).waitFor({ state: 'detached' })
+  await relock()
+  check(await phone.locator('.banner').getByText('read-only until the plan is renewed').isVisible(), 'sync says the account is read-only on the banner')
+  await settings()
+  await plan.getByText('This account is read-only until its plan is renewed').waitFor()
+  check(await plan.getByText('Trial, ended').isVisible() && !(await plan.getByText('left').count()), 'a lapsed plan says when it ended')
+  check(await plan.getByRole('link', { name: 'Subscribe at buy.stripe.com' }).isVisible(), 'a lapsed plan still offers the checkout')
+  await shot(phone, '10-phone-plan-lapsed-dark')
+  await phone.emulateMedia({ colorScheme: 'light' })
+  await phone.setViewportSize({ width: 1280, height: 820 })
+  await phone.waitForTimeout(400)
+  await shot(phone, '11-plan-lapsed-light')
+  // A tablet: Settings covers the list and its menu button, so it keeps Back, and Esc leaves it too.
+  await phone.setViewportSize({ width: 900, height: 820 })
+  check(await phone.getByRole('button', { name: 'Back', exact: true }).isVisible(), 'on a tablet, Settings has a way back')
+  await phone.keyboard.press('Escape')
+  await phone.locator('.row', { hasText: 'Visa' }).waitFor()
+  check(!(await phone.getByRole('heading', { name: 'Settings' }).count()), 'Esc leaves Settings')
+  // Gone again, so the flows below can write: nothing about plans after the next sync.
+  sql(`DELETE FROM plans`)
+  await relock()
+  await settings()
+  check(!(await phone.getByText('Plan:').count()) && !(await phone.locator('.banner').getByText('read-only').count()), 'without a plan, nothing about plans is left')
   await other.close()
 
   // ---------- The app on another origin, as getplaintext.org is to a vault server (CORS) ----------

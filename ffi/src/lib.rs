@@ -6,7 +6,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, RwLock};
 
-use plaintext_client::plaintext_core::api::{AccountResponse, Hex, Identity, Kind, Role as CoreRole};
+use plaintext_client::plaintext_core::api::{AccountResponse, Hex, Identity, Kind, Role as CoreRole, stripe_page};
 use plaintext_client::plaintext_core::crypto::{SecretKey, derive};
 use plaintext_client::plaintext_core::item::{Field, Item, Section};
 use plaintext_client::plaintext_core::{self as core, Account, Content, tools};
@@ -2668,15 +2668,6 @@ impl PlaintextApp {
             r => r,
         }
     }
-}
-
-/// Whether a checkout link is a Stripe Checkout or Payment Link page. Any server can send one,
-/// and the apps show it as "Subscribe at <host>", so only Stripe's own hosts get the button.
-/// The whole URL must be plain, so the apps' own URL parsers see the same host.
-// ponytail: Stripe's hosts only; a custom Payment Link domain goes in this list.
-fn stripe_page(url: &str) -> bool {
-    let host = url.strip_prefix("https://").and_then(|r| r.split(['/', '?', '#']).next());
-    matches!(host, Some("buy.stripe.com" | "checkout.stripe.com")) && !url.chars().any(|c| c == '\\' || c == '@' || c.is_whitespace() || c.is_control())
 }
 
 /// An entry of a vault's activity, from the server's wording ("write 2 items, delete 0"), in the apps' words.

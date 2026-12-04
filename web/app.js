@@ -703,7 +703,10 @@ let drawn // the item the detail shows, as JSON, so a sync can tell whether it c
 async function renderDetail() {
   clearInterval(otpTimer)
   if (!detail) return
-  if (ui.which === 'settings') return detail.replaceChildren(settingsPage())
+  if (ui.which === 'settings') {
+    detail.replaceChildren(settingsPage())
+    return renderPlans()
+  }
   if (ui.editing) return detail.replaceChildren(editor(ui.editing))
   if (!ui.selected) return detail.replaceChildren(el('div', { class: 'empty' }, el('p', { class: 'muted' }, ui.rows?.length ? 'Pick an item to see it here.' : '')))
   const s = ui.selected
@@ -1101,6 +1104,8 @@ function settingsPage() {
             },
             'Sign out of this account',
           ),
+          // Filled by renderPlans: only an unlocked account's plan is known.
+          el('div', { class: 'plan', 'data-plan': a.key, hidden: true }),
         ),
       ),
     ),
@@ -1123,6 +1128,46 @@ function settingsPage() {
       ' seconds.',
     ),
   )
+}
+
+/** Each account's plan under Settings (UI.md "Plan"), as of its last sync. Accounts without one show nothing about plans. */
+async function renderPlans() {
+  const plans = await ask('plans').catch(() => ({}))
+  const page = detail?.querySelector('.settings')
+  if (!page) return
+  for (const box of page.querySelectorAll('[data-plan]')) {
+    const p = plans[box.dataset.plan]
+    box.replaceChildren(...(p ? planLines(p) : []))
+    box.hidden = !p
+  }
+  page.dataset.plans = 'shown' // for the tests: the plans are in
+}
+
+/** "Trial, until Dec 29, 2026" or "Personal, ended Dec 29, 2026", a trial's days left, the read-only
+ *  note once it has lapsed, and where to pay: only ever a Stripe page (the core drops any other). */
+function planLines(p) {
+  const name = p.name.charAt(0).toUpperCase() + p.name.slice(1)
+  // A date past what JavaScript holds (any server can send one) shows as no end at all.
+  const end = p.until == null ? null : new Date(p.until * 1000)
+  const day = end && !isNaN(end) ? end.toLocaleDateString(undefined, { dateStyle: 'medium' }) : null
+  // Calendar days to the day shown, so the two agree.
+  const midnight = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate())
+  const days = day ? Math.round((midnight(end) - midnight(new Date())) / 86_400_000) : -1 // -1: no end to count to
+  const left = p.name === 'trial' && !p.lapsed && days >= 0 ? (days ? ` · ${days} day${days > 1 ? 's' : ''} left` : ' · ends today') : ''
+  let pay = null
+  try {
+    if (p.checkout) pay = el('a', { href: p.checkout, target: '_blank', rel: 'noopener noreferrer' }, `Subscribe at ${new URL(p.checkout).host}`, icon('external-link'))
+  } catch {}
+  return [
+    el('p', {}, el('span', { class: 'muted' }, 'Plan: '), day ? `${name}, ${p.lapsed ? 'ended' : 'until'} ${day}` : name, el('span', { class: 'muted' }, left)),
+    p.lapsed &&
+      el(
+        'p',
+        { class: 'note' },
+        'This account is read-only until its plan is renewed. You can still read items and delete them for good, and new changes wait in this browser until then. If it stays read-only for 12 months with no sign-in, it may be deleted, along with the vaults nobody else uses.',
+      ),
+    pay && el('p', {}, pay),
+  ].filter(Boolean)
 }
 
 // ---------- Keyboard (UI.md "Home") ----------
@@ -1166,6 +1211,12 @@ addEventListener('keydown', (e) => {
       return ui.selected ? renderDetail() : back()
     }
     if (shell.classList.contains('side-open')) return shell.classList.remove('side-open')
+    // Esc leaves Settings too, as its keyboard list says.
+    if (ui.which === 'settings') {
+      ui.which = 'all'
+      refresh()
+      return search.focus()
+    }
     back()
     search.focus()
   }

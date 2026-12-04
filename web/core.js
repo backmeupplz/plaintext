@@ -519,6 +519,11 @@ const handlers = {
     return serial(() => accountsCache.filter((a) => open.has(a.key)).map((a) => ({ key: a.key, username: a.username, server: a.server, vaults: JSON.parse(open.get(a.key).vaults()) })))
   },
 
+  /** Each unlocked account's plan as of its last sync, by key (the core's `plan`): null for none. */
+  plans() {
+    return serial(() => Object.fromEntries([...open].map(([key, a]) => [key, JSON.parse(a.plan())])))
+  },
+
   /** Rows from every unlocked account (or one vault), each with its account's `key`. */
   items({ query = '', which = 'all', key, vault }) {
     return serial(() => {

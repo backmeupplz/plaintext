@@ -63,7 +63,7 @@ async fn main() {
     if cfg.trial_quota.is_some() && cfg.trial.is_none() {
         eprintln!("warning: PLAINTEXT_TRIAL_QUOTA_MB does nothing without PLAINTEXT_TRIAL_DAYS");
     }
-    // The apps show the Subscribe button only for a Stripe page on Stripe's own host (the ffi's `stripe_page`).
+    // The apps show the Subscribe button only for a Stripe page on Stripe's own host (`plaintext_core::api::stripe_page`).
     if let Some(u) = &cfg.checkout
         && !matches!(u.strip_prefix("https://").and_then(|r| r.split(['/', '?', '#']).next()), Some("buy.stripe.com" | "checkout.stripe.com"))
     {

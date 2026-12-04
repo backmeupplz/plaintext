@@ -517,3 +517,39 @@ fn the_web_app_signs_up_and_edits_items() {
     assert!(run(signup(t, "bob", "pw", None, "Web")).is_err());
     assert!(run(signup(t, "bob", "pw", Some("letmein"), "Web")).unwrap().session.is_ok());
 }
+
+/// The plan the web app shows under Account (UI.md "Plan"): nothing for an account without one,
+/// a trial with its end and a checkout link only when it's a Stripe page, and once it has
+/// lapsed (by the server's clock) read-only, with the link to renew.
+#[test]
+fn the_plan_and_where_to_pay() {
+    let stripe = "https://buy.stripe.com/test_1";
+    let url = server_with(plaintext_server::Config { open_signup: true, trial: Some(3600), checkout: Some(stripe.into()), ..Default::default() });
+    let t = || Later(Http::new(&url));
+    let mut alice = run(signup(t, "alice", "pw", None, "Web")).unwrap().session.unwrap();
+    run(sync(&mut alice)).unwrap();
+    assert_eq!(plan(&alice), Value::Null, "the admin has no plan");
+    let mut bob = run(signup(t, "bob", "pw", None, "Web")).unwrap().session.unwrap();
+    run(sync(&mut bob)).unwrap();
+    let p = plan(&bob);
+    let link = format!("{stripe}?client_reference_id={}", hex::encode(bob.account.id));
+    assert_eq!((p["name"].as_str(), p["lapsed"].as_bool(), p["checkout"].as_str()), (Some("trial"), Some(false), Some(link.as_str())));
+    assert!(p["until"].as_u64().unwrap() > now());
+
+    // Lapsed (an `until` in the past counts as now): read-only, still offered the link, and sync says so.
+    let ended = plaintext_client::plaintext_core::api::Plan { name: "personal".into(), quota: None, until: Some(1) };
+    run(alice.call_async::<()>("PUT", "/v1/users/bob/plan", Some(&Some(ended)))).unwrap();
+    let problems = run(sync(&mut bob)).unwrap();
+    let p = plan(&bob);
+    assert_eq!((p["name"].as_str(), p["lapsed"].as_bool(), p["checkout"].as_str()), (Some("personal"), Some(true), Some(link.as_str())));
+    assert!(p["until"].as_u64().unwrap() <= now());
+    assert!(problems.iter().any(|p| p.text.contains("read-only until the plan is renewed")), "{problems:?}");
+
+    // A link to anywhere but Stripe's own pages is never offered.
+    let url = server_with(plaintext_server::Config { open_signup: true, trial: Some(3600), checkout: Some("https://pay.example/x".into()), ..Default::default() });
+    let t = || Later(Http::new(&url));
+    run(signup(t, "alice", "pw", None, "Web")).unwrap();
+    let mut bob = run(signup(t, "bob", "pw", None, "Web")).unwrap().session.unwrap();
+    run(sync(&mut bob)).unwrap();
+    assert_eq!((plan(&bob)["name"].as_str(), plan(&bob)["checkout"].as_str()), (Some("trial"), None));
+}
