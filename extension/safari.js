@@ -40,3 +40,5 @@ chrome.commands.onCommand.addListener((command, tab) => {
   if (command !== 'fill' || !tab?.id) return
   app.fillBest(tab.id).catch(() => chrome.action.openPopup().catch(() => {}))
 })
+
+chrome.tabs.onRemoved.addListener((tabId) => chrome.storage.session.remove(`filled:${tabId}`))

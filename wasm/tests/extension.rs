@@ -80,7 +80,7 @@ fn seed() {
     let vault = s.default_vault().unwrap();
     let login = |title: &str, user: &str, pass: &str, url: &str| Item { kind: "login".into(), title: title.into(), username: user.into(), password: pass.into(), urls: vec![url.into()], ..Default::default() };
     for it in [
-        login("Demo shop", "alice@example.com", "hunter2-demo", &site),
+        Item { totp: "JBSWY3DPEHPK3PXP".into(), ..login("Demo shop", "alice@example.com", "hunter2-demo", &site) },
         login("GitHub", "alice", "gh-demo-password", "https://github.com"),
         Item { totp: "JBSWY3DPEHPK3PXP".into(), notes: "Recovery codes are in the safe.".into(), ..login("Google", "alice@gmail.com", "g-demo-password", "https://accounts.google.com") },
     ] {

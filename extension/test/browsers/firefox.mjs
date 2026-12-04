@@ -6,6 +6,7 @@
 import { Builder, By, until } from 'selenium-webdriver'
 import firefox from 'selenium-webdriver/firefox.js'
 import { mkdirSync, writeFileSync } from 'node:fs'
+import { codes } from './totp.mjs'
 
 const [xpi, server, secretKey, password, shots] = process.argv.slice(2)
 mkdirSync(shots, { recursive: true })
@@ -98,6 +99,19 @@ await site()
 const filled = await js(() => [document.querySelector('[name=email]').value, document.querySelector('[name=password]').value])
 check(filled[0] === 'alice@example.com' && filled[1] === 'hunter2-demo', 'one-click fill')
 await shot('04-site-filled')
+
+// The code step after it, and a form that asks for both.
+for (const [path, name] of [['/otp', 'otp'], ['/login-otp', 'totp']]) {
+  await site(path)
+  await popup()
+  await d.wait(until.elementLocated(By.css('.row button.primary')), 15000)
+  await $('.row button.primary').click()
+  await sleep(1200)
+  await site()
+  const code = await js((name) => document.querySelector(`[name=${name}]`).value, name)
+  check(codes().includes(code), `fills the one-time code (${path}: ${code})`)
+}
+await shot('04a-site-code-filled')
 
 await popup()
 await d.wait(until.elementLocated(By.css('.row')), 15000)

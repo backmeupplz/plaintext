@@ -1,0 +1,108 @@
+// The Safari extension's own scripts (safari.js, lib/app.js, content.js, popup.js), as package.py builds them
+// for Safari, run in Chrome for Testing against fake-app.mjs standing in for the Plaintext app. Safari itself
+// can't be driven unattended (its extension lives in the signed Mac app and unlocks with Touch ID).
+//   node safari.mjs <package.py safari output dir> <shots dir>
+// CHROME_PATH: a Chrome for Testing binary.
+import puppeteer from 'puppeteer-core'
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { codes } from './totp.mjs'
+
+const [dist, shots] = process.argv.slice(2)
+mkdirSync(shots, { recursive: true })
+const SITE = 'http://localhost:8090'
+const tmp = mkdtempSync(join(tmpdir(), 'pt-safari-'))
+const appLog = join(tmp, 'app.log')
+writeFileSync(appLog, '')
+const asked = () => readFileSync(appLog, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l))
+// Chrome runs a module service worker where Safari runs the same script as a non-persistent background page.
+const manifest = JSON.parse(readFileSync(join(dist, 'manifest.json'), 'utf8'))
+manifest.background = { service_worker: 'safari.js', type: 'module' }
+writeFileSync(join(dist, 'manifest.json'), JSON.stringify(manifest))
+
+let failures = 0
+function check(cond, what) {
+  if (cond) console.log('[safari] ok  ', what)
+  else {
+    failures++
+    console.log('[safari] FAIL', what)
+  }
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+
+const profile = join(tmp, 'profile')
+const browser = await puppeteer.launch({
+  browser: 'chrome',
+  executablePath: process.env.CHROME_PATH,
+  headless: process.env.HEADFUL ? false : true,
+  enableExtensions: true,
+  pipe: true,
+  userDataDir: profile,
+  env: { ...process.env, FAKE_APP_LOG: appLog },
+  args: ['--window-size=1200,900'],
+})
+const id = await browser.installExtension(dist)
+// The app's native-messaging host, for this profile only.
+const host = join(tmp, 'fake-app.sh')
+writeFileSync(host, `#!/bin/sh\nexec "${process.execPath}" "${join(import.meta.dirname, 'fake-app.mjs')}" "$@"\n`)
+chmodSync(host, 0o755)
+mkdirSync(join(profile, 'NativeMessagingHosts'), { recursive: true })
+writeFileSync(join(profile, 'NativeMessagingHosts', 'com.borodutch.plaintext.json'), JSON.stringify({ name: 'com.borodutch.plaintext', description: 'fake Plaintext app', path: host, type: 'stdio', allowed_origins: [`chrome-extension://${id}/`] }))
+const worker = await (await browser.waitForTarget((t) => t.type() === 'service_worker' && t.url().startsWith(`chrome-extension://${id}`))).worker()
+
+const site = await browser.newPage()
+async function popup() {
+  await worker.evaluate(async () => {
+    const [t] = await chrome.tabs.query({ url: ['http://localhost/*', 'http://127.0.0.1/*'] })
+    await chrome.windows.create({ url: `popup.html?tab=${t.id}`, type: 'popup', width: 360, height: 600, focused: false })
+  })
+  const p = await (await browser.waitForTarget((t) => t.url().includes('/popup.html'), { timeout: 10000 })).asPage()
+  await p.setViewport({ width: 360, height: 560 })
+  await p.waitForSelector('.row', { timeout: 15000 })
+  return p
+}
+/** Fill the login titled `title` from the popup: the first row's title, and what the popup said if it stayed open. */
+async function popupFill(title) {
+  const p = await popup()
+  const first = await p.$eval('.row .title', (e) => e.textContent)
+  await p.evaluate((title) => [...document.querySelectorAll('.row')].find((r) => r.querySelector('.title').textContent === title)?.querySelector('button.primary')?.click(), title)
+  // Done when the popup closes (filled) or says why not; a loaded machine can take a while.
+  for (let t = 0; t < 150 && !p.isClosed() && !(await p.$eval('#status', (e) => e.textContent).catch(() => '')); t++) await sleep(100)
+  const said = await p.$eval('#status', (e) => e.textContent).catch(() => '')
+  await p.close().catch(() => {})
+  return { first, said }
+}
+const field = (name) => site.evaluate((name) => document.querySelector(`[name=${name}]`).value, name)
+const codeAsks = () => asked().filter((a) => a.action === 'item' || a.action === 'totp').length
+
+await site.goto(`${SITE}/login`)
+await site.bringToFront()
+let r = await popupFill('Second shop')
+check((await field('password')) === 'second-demo', `fills a login through the app (${r.said})`)
+check(codeAsks() === 0, 'a page without a code field asks the app for no code')
+await site.goto(`${SITE}/otp`)
+r = await popupFill('Second shop')
+check(r.first === 'Second shop' && (await field('otp')) === '' && /no one-time code/.test(r.said), `the login just filled comes first on the code step; it has no code (${r.first}: ${r.said})`)
+r = await popupFill('Demo shop')
+check(codes().includes(await field('otp')), `fills the one-time code on a code step (${await field('otp')})`)
+const order = asked().map((a) => a.action)
+check(order.lastIndexOf('fill') < order.lastIndexOf('item') && order.lastIndexOf('item') < order.lastIndexOf('totp'), `the code is asked for only after the app agreed to fill this page (${order.slice(-4)})`)
+await site.screenshot({ path: `${shots}/01-site-code-filled.png` })
+await site.goto(`${SITE}/login-otp`)
+await popupFill('Demo shop')
+check((await field('password')) === 'hunter2-demo' && codes().includes(await field('totp')), 'fills the password and the code together')
+await site.goto(`${SITE}/otp-offsite`)
+r = await popupFill('Demo shop')
+check((await field('otp')) === '', `no code into a form posting to another site (${r.said})`)
+
+await site.goto('http://127.0.0.1:8091/otp')
+const before = codeAsks()
+const p = await popup()
+const offsite = await p.evaluate(() => chrome.runtime.sendMessage({ action: 'fill', tabId: Number(new URLSearchParams(location.search).get('tab')), key: 'alice-account', vault: 'v', id: 'demo' }))
+await p.close().catch(() => {})
+check(offsite.error?.name === 'refused' && (await field('otp')) === '' && codeAsks() === before, `never fills, or even asks for, a code on another site (${offsite.error?.message})`)
+
+await browser.close()
+console.log(failures ? `[safari] ${failures} FAILED` : '[safari] all passed')
+process.exit(failures ? 1 : 0)

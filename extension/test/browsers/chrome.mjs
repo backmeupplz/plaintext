@@ -3,6 +3,7 @@
 // CHROME_PATH: a Chrome for Testing binary (branded Chrome can't load unpacked extensions from automation).
 import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
+import { codes } from './totp.mjs'
 
 const [browserName, dist, server, secretKey, password, shots] = process.argv.slice(2)
 mkdirSync(shots, { recursive: true })
@@ -226,6 +227,70 @@ await p.waitForFunction(() => !document.querySelector('.locked-account') && [...
 check(!(await p.$('.locked-account')) && (await p.$$eval('.row .title', (e) => e.map((x) => x.textContent))).includes("Bob's shop"), 'unlock the second account with its own password')
 await p.screenshot({ path: `${shots}/15-popup-both-unlocked-${theme}.png` })
 await p.close().catch(() => {})
+
+// One-time codes: alice's Demo shop has one, bob's shop on the same site doesn't.
+/** Fill the login titled `title` from the popup: the first row's title, and what the popup said if it stayed open. */
+async function popupFill(title) {
+  const p = await popup()
+  await p.waitForSelector('.row')
+  const first = await p.$eval('.row .title', (e) => e.textContent)
+  await p.evaluate((title) => [...document.querySelectorAll('.row')].find((r) => r.querySelector('.title').textContent === title)?.querySelector('button.primary')?.click(), title)
+  // Done when the popup closes (filled) or says why not; a loaded machine can take a while.
+  for (let t = 0; t < 150 && !p.isClosed() && !(await p.$eval('#status', (e) => e.textContent).catch(() => '')); t++) await sleep(100)
+  const said = await p.$eval('#status', (e) => e.textContent).catch(() => '')
+  await p.close().catch(() => {})
+  return { first, said }
+}
+const field = (name) => site.evaluate((name) => document.querySelector(`[name=${name}]`).value, name)
+await site.goto(`${SITE}/otp`)
+await site.bringToFront()
+await site.focus('[name=otp]')
+await sleep(300)
+check(await site.evaluate(() => Boolean(document.querySelector('plaintext-ui'))), 'the mark comes up in a one-time-code field')
+let r = await popupFill('Demo shop')
+check(r.first === 'Demo shop' && codes().includes(await field('otp')) && (await field('email')) === '', `fills the code of the login just filled on the code step, not a newsletter's email (${r.first}, ${await field('otp')})`)
+await site.screenshot({ path: `${shots}/15a-site-code-filled-${theme}.png` })
+await site.goto(`${SITE}/login`)
+await popupFill("Bob's shop")
+await site.goto(`${SITE}/otp`)
+r = await popupFill("Bob's shop")
+check(r.first === "Bob's shop" && (await field('otp')) === '' && /no one-time code/.test(r.said), `after bob's login, bob's comes first, and it has no code to fill (${r.first}: ${r.said})`)
+await popupFill('Demo shop')
+check(codes().includes(await field('otp')), 'then alice’s fills its code there')
+await site.goto(`${SITE}/login-otp`)
+await popupFill('Demo shop')
+check((await field('password')) === 'hunter2-demo' && codes().includes(await field('totp')), 'fills the password and the code together on one form')
+await site.goto(`${SITE}/otp-named`)
+await popupFill('Demo shop')
+check(codes().includes(await field('mfa_code')), 'fills a short numeric field named for a code')
+await site.goto(`${SITE}/user-first`)
+await popupFill('Demo shop')
+check((await field('email')) === 'alice@example.com' && (await field('code')) === '', 'fills the username on a username-first page, not a code into its invite-code field')
+await site.goto(`${SITE}/otp-switch`)
+await popupFill('Demo shop')
+check(codes().includes(await field('otp')) && (await field('email')) === '', 'fills the code on a code step, not the username into its switch-account form')
+await site.goto(`${SITE}/otp-hidden`)
+await popupFill('Demo shop')
+check(codes().includes(await field('otp')) && !(await site.evaluate(() => window.typed)).includes('hunter2-demo'), 'fills a code box that is a password box with the code, never the password')
+for (const [path, name] of [['/postcode', 'postcode'], ['/cvv', 'security_code'], ['/promo', 'code']]) {
+  await site.goto(`${SITE}${path}`)
+  await popupFill('Demo shop')
+  check((await field('password')) === 'hunter2-demo' && (await field(name)) === '', `fills the login but never puts a code into ${name}`)
+}
+await site.goto(`${SITE}/split`)
+r = await popupFill('Demo shop')
+check((await field('d1')) === '' && r.said, `leaves a code split over one box per digit alone (${r.said})`)
+await site.goto(`${SITE}/otp-offsite`)
+r = await popupFill('Demo shop')
+check((await field('otp')) === '' && r.said, `no code into a form posting to another site (${r.said})`)
+await site.goto('http://127.0.0.1:8091/otp')
+const offsiteCode = await setup.evaluate(async () => {
+  const [t] = await chrome.tabs.query({ url: 'http://127.0.0.1/*' })
+  const { ok } = await chrome.runtime.sendMessage({ action: 'list', tabId: t.id })
+  const r = ok.rows.find((x) => x.title === 'Demo shop')
+  return chrome.runtime.sendMessage({ action: 'fill', tabId: t.id, key: r.account, vault: r.vault, id: r.id })
+})
+check(offsiteCode.error?.name === 'refused' && (await field('otp')) === '', `never fills a code into another site's page (${offsiteCode.error?.message})`)
 
 // Unlocking with a security key (DESIGN "Security keys"): an emulated CTAP 2.1 key
 // with a PIN and hmac-secret, in the settings tab, which every step here reuses

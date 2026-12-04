@@ -1,5 +1,6 @@
 #!/bin/sh
-# Fill and save, end to end, in Chrome and Firefox, against a fresh local server.
+# Fill and save, end to end, in Chrome and Firefox, against a fresh local server,
+# then the Safari build's scripts in Chrome against a stand-in for the app (safari.mjs).
 #   npm ci --prefix extension/test/browsers
 #   CHROME_PATH=... FIREFOX_PATH=... extension/test/browsers/run.sh [shots dir]
 # Needs extension/dist (wasm/build.sh extension && python3 extension/package.py).
@@ -31,3 +32,5 @@ seed
 node "$here/chrome.mjs" chrome "$root/extension/dist/chrome" http://localhost:8080 "$(cat "$tmp/sk")" "$pw" "$shots/chrome"
 seed
 node "$here/firefox.mjs" "$(ls "$root"/extension/dist/plaintext-firefox-*.xpi | head -1)" http://localhost:8080 "$(cat "$tmp/sk")" "$pw" "$shots/firefox"
+python3 "$root/extension/package.py" safari "$tmp/safari" >/dev/null
+node "$here/safari.mjs" "$tmp/safari" "$shots/safari"

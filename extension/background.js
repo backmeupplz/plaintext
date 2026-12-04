@@ -18,7 +18,7 @@
 import init, { Account, PendingSignIn, generate, insecureUrl, openForKey, sealForKey, strength, totp } from './pkg/plaintext_wasm.js'
 import { appMode, pairingCode } from './lib/app.js'
 import { send } from './lib/net.js'
-import { fail, fillLogin, fillTab, hostOf, tabPage } from './lib/tabs.js'
+import { fail, filledFirst, fillLogin, fillTab, hostOf, rememberFill, tabPage } from './lib/tabs.js'
 
 const ready = init({ module_or_path: chrome.runtime.getURL('pkg/plaintext_wasm_bg.wasm') })
 const FIREFOX = chrome.runtime.getURL('').startsWith('moz-extension:')
@@ -252,7 +252,12 @@ async function savePending(tabId, yes) {
 async function fill(tabId, key, vault, id) {
   const [, acct] = (await unlocked()).find(([a]) => a.key === key) ?? []
   if (!acct) throw fail('locked', 'Unlock Plaintext first.')
-  await fillLogin(tabId, (page) => JSON.parse(acct.fill(vault, id, page)))
+  const code = () => {
+    const spec = JSON.parse(acct.item(vault, id)).totp
+    return spec ? (JSON.parse(totp(spec, Date.now() / 1000) ?? 'null')?.[0] ?? null) : null
+  }
+  await fillLogin(tabId, (page) => JSON.parse(acct.fill(vault, id, page)), code)
+  await rememberFill(tabId, key, vault, id)
   await touch()
   return true
 }
@@ -265,7 +270,7 @@ async function list(tabId, query) {
     for (const r of JSON.parse(acct.list(page, query))) rows.push({ ...r, account: a.key })
   }
   rows.sort((x, y) => (y.here ? 1 : 0) - (x.here ? 1 : 0))
-  return { page: page && hostOf(page), rows, several: (await accounts()).length > 1 }
+  return { page: page && hostOf(page), rows: await filledFirst(tabId, rows), several: (await accounts()).length > 1 }
 }
 
 // ---------- Messages from the extension's own pages ----------
@@ -1080,7 +1085,7 @@ chrome.commands.onCommand.addListener(async (command, tab) => {
 })
 
 chrome.tabs.onRemoved.addListener((tabId) => {
-  chrome.storage.session.remove(`pending:${tabId}`)
+  chrome.storage.session.remove([`pending:${tabId}`, `filled:${tabId}`])
   passkeyCancel(tabId)
 })
 

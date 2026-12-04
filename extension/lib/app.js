@@ -3,7 +3,7 @@
 // DESIGN "Unlocking through the desktop app"). Every question goes to the app,
 // which answers it; nothing is kept here, not even while unlocked. Signing in,
 // syncing and saving logins happen in the app.
-import { fail, fillLogin, fillTab, hostOf, tabPage } from './tabs.js'
+import { fail, filledFirst, fillLogin, fillTab, hostOf, rememberFill, tabPage } from './tabs.js'
 
 /** The page messages answered by asking the app with `native(action, args)`;
  *  `copied()` arranges for a copied secret to be cleared. */
@@ -11,10 +11,18 @@ export function appMode(native, copied) {
   async function list(tabId, query) {
     const page = tabId == null ? null : await tabPage(tabId).catch(() => null)
     const { rows, several } = await native('list', { page, query })
-    return { page: page && hostOf(page), rows, several }
+    return { page: page && hostOf(page), rows: await filledFirst(tabId, rows), several }
   }
 
-  const fill = (tabId, key, vault, id) => fillLogin(tabId, (page) => native('fill', { key, vault, id, page })).then(() => true)
+  async function fill(tabId, key, vault, id) {
+    const code = async () => {
+      const { totp: spec } = await native('item', { key, vault, id })
+      return spec ? ((await native('totp', { spec }))?.[0] ?? null) : null
+    }
+    await fillLogin(tabId, (page) => native('fill', { key, vault, id, page }), code)
+    await rememberFill(tabId, key, vault, id)
+    return true
+  }
 
   async function fromPage(msg) {
     switch (msg.action) {
