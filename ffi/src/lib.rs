@@ -649,6 +649,42 @@ pub struct SessionData {
     pub current: bool,
 }
 
+/// The account's security keys for signing in: any at all means a new device needs one.
+#[derive(uniffi::Record)]
+pub struct SigninKeysData {
+    pub keys: Vec<SigninKeyData>,
+    pub codes_left: u32,
+    /// Sign-ins approved on the server's page are refused, which the apps sign in with.
+    pub direct_only: bool,
+}
+
+#[derive(uniffi::Record)]
+pub struct SigninKeyData {
+    pub id: Vec<u8>,
+    pub name: String,
+    pub rp_id: String,
+    pub added: u64,
+}
+
+/// CTAP authenticatorMakeCredential for a new sign-in key (`signin_key_request`).
+#[derive(uniffi::Record)]
+pub struct SigninKeyRequest {
+    pub rp_id: String,
+    pub user_id: Vec<u8>,
+    pub user_name: String,
+    pub client_data_hash: Vec<u8>,
+}
+
+/// CTAP authenticatorGetAssertion proving a new sign-in key (`signin_key_proof`);
+/// handed back to `add_signin_key` as it is.
+#[derive(uniffi::Record, Clone)]
+pub struct SigninKeyProof {
+    pub ts: u64,
+    pub credential_id: Vec<u8>,
+    pub client_data: Vec<u8>,
+    pub client_data_hash: Vec<u8>,
+}
+
 // Records cross the FFI by value, so boxing the big variant buys nothing.
 #[allow(clippy::large_enum_variant)]
 #[derive(uniffi::Enum, Clone, PartialEq, Debug)]
@@ -1988,6 +2024,86 @@ impl PlaintextApp {
     pub fn end_own_session(&self, account: String, id: String) -> Res<()> {
         self.peek(&account, |s| if id == session_id(s.token.clone()) { Ok(()) } else { Ok(s.end_own_session(&id)?) })
     }
+
+    // ----- Security keys for signing in (DESIGN "Signing in with a security key") -----
+    // The app asks the key itself over NFC or USB (CTAP), as the CLI does, so it
+    // can name the server's host as the RP ID; these build what it signs.
+
+    pub fn signin_keys(&self, account: String) -> Res<SigninKeysData> {
+        self.peek(&account, |s| {
+            let k = s.signin_keys()?;
+            let keys = k.keys.into_iter().map(|k| SigninKeyData { id: k.id.0, name: k.name, rp_id: k.rp_id, added: k.added }).collect();
+            Ok(SigninKeysData { keys, codes_left: k.codes_left, direct_only: k.direct_only })
+        })
+    }
+
+    /// What making the new credential asks the key: the RP ID and the hash of a
+    /// clientDataJSON as a browser on the server's address would make it.
+    pub fn signin_key_request(&self, account: String) -> Res<SigninKeyRequest> {
+        let a = self.acct(&account)?;
+        let username = a.info.read().expect("lock").username.clone();
+        let cd = core::crypto::client_data("webauthn.create", &core::crypto::random::<32>(), &key_origin(&a.server));
+        let user_id = a.session.lock().unwrap_or_else(|e| e.into_inner()).account.id.to_vec();
+        Ok(SigninKeyRequest { rp_id: key_rp_id(&a.server), user_id, user_name: username, client_data_hash: core::crypto::sha256(&cd).to_vec() })
+    }
+
+    /// What proving the new credential asks the key, once it's made
+    /// (`registration` is its authenticatorData). Ask it right away: the server
+    /// takes the proof for two minutes.
+    pub fn signin_key_proof(&self, account: String, registration: Vec<u8>) -> Res<SigninKeyProof> {
+        let a = self.acct(&account)?;
+        let id = a.session.lock().unwrap_or_else(|e| e.into_inner()).account.id;
+        let credential_id = cred_id(&registration).ok_or(PlaintextError::Invalid { message: "the security key's answer is malformed".into() })?;
+        let ts = now_ms();
+        let client_data = core::crypto::client_data("webauthn.get", &core::crypto::signin_key_add_challenge(&id, ts), &key_origin(&a.server));
+        Ok(SigninKeyProof { ts, credential_id, client_data_hash: core::crypto::sha256(&client_data).to_vec(), client_data })
+    }
+
+    /// Add the key: signed with the password, with its proof. Returns new recovery
+    /// codes when it's the account's first. This device is trusted afterwards, as
+    /// after signing in with the key.
+    pub fn add_signin_key(&self, account: String, secret_key: String, password: String, name: String, registration: Vec<u8>, proof: SigninKeyProof, auth_data: Vec<u8>, signature: Vec<u8>) -> Res<Vec<String>> {
+        use core::api::{Assertion, B64, SigninKeyAction};
+        let d = derive(&Zeroizing::new(password), &SecretKey::parse(&secret_key)?);
+        let server = self.acct(&account)?.server.clone();
+        self.with(&account, |s| {
+            let file = self.trust_file(&server, &s.account.id);
+            let trust = std::fs::read_to_string(&file).ok();
+            let assertion = Assertion { id: B64(proof.credential_id), client_data: B64(proof.client_data), auth_data: B64(auth_data), signature: B64(signature) };
+            let add = SigninKeyAction::Add { name, rp_id: key_rp_id(&server), registration: B64(registration), proof: assertion, trust };
+            let r = s.change_signin_keys(&d, proof.ts, &add).map_err(password_error)?;
+            // Best effort, as after a sign-in: without it, the next sign-in here asks for the key.
+            if let Some(t) = r.trust {
+                let _ = std::fs::create_dir_all(file.parent().expect("in a folder")).and_then(|_| std::fs::write(&file, t));
+            }
+            Ok(r.codes)
+        })
+    }
+
+    /// Stop `id` being needed to sign in (the last one: none is needed any more).
+    pub fn remove_signin_key(&self, account: String, secret_key: String, password: String, id: Vec<u8>) -> Res<()> {
+        let d = derive(&Zeroizing::new(password), &SecretKey::parse(&secret_key)?);
+        self.with(&account, |s| {
+            s.change_signin_keys(&d, now_ms(), &core::api::SigninKeyAction::Remove { id: core::api::B64(id) }).map_err(password_error)?;
+            Ok(())
+        })
+    }
+}
+
+/// The RP ID and origin a browser on the server's address would use (DESIGN "Signing in with a security key").
+fn key_rp_id(server: &str) -> String {
+    core::crypto::rp_id(&core::crypto::server_host(server))
+}
+
+fn key_origin(server: &str) -> String {
+    let scheme = server.split_once("://").map_or("https".into(), |(s, _)| s.to_ascii_lowercase());
+    format!("{scheme}://{}", core::crypto::server_host(server))
+}
+
+/// The credential id in a new credential's authenticatorData.
+fn cred_id(a: &[u8]) -> Option<Vec<u8>> {
+    let n = u16::from_be_bytes([*a.get(53)?, *a.get(54)?]) as usize;
+    a.get(55..55 + n).map(<[u8]>::to_vec)
 }
 
 /// `Item::trashed`, if it's in Recently Deleted (one an older app unarchived isn't).
