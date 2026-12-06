@@ -232,9 +232,15 @@ private fun AddSigninKeyDialog(account: String, have: List<SigninKeyData>, onDis
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (!waiting) {
                     Field("Name", name, { name = it })
-                    Field("Password", password, { password = it }, kind = Input.Password)
-                    Field("Key PIN", pin, { pin = it }, kind = Input.Password, note = "If your key has a FIDO2 PIN")
-                    Text("Once it's added, signing in on a new device needs this key too, besides your password and Secret Key. You'll get recovery codes for when you don't have it.", color = P.muted, style = MaterialTheme.typography.bodySmall)
+                    Field("Password", password, { password = it }, kind = Input.Password,
+                        note = "Your current Plaintext password, the one you unlock with. It signs this change, so nobody holding your unlocked phone can add a key of their own.")
+                    Field("Key PIN", pin, { pin = it }, kind = Input.Password,
+                        note = "The key's own FIDO2 PIN, not your password: the key asks for it before it makes a login. Leave it empty if your key has none.")
+                    Text(
+                        if (have.isEmpty()) "Once it's added, signing in on a new device needs this key too, besides your password and Secret Key. You'll get recovery codes for when you don't have it."
+                        else "Any one of your keys will sign in, so a spare kept somewhere safe covers a lost one. Your recovery codes stay the same.",
+                        color = P.muted, style = MaterialTheme.typography.bodySmall,
+                    )
                     if (sk == null) ErrorNote("This device lost its copy of the Secret Key. Sign in again with your Emergency Kit.")
                 } else Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (busy) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp) else Icon(Icons.Rounded.Nfc, null, tint = P.muted)

@@ -1861,7 +1861,19 @@ fn app_adds_a_security_key() {
     assert!(matches!(tablet.login(url.clone(), r.secret_key.clone(), "pw".into()), Err(PlaintextError::KeyNeeded)));
     tablet.cancel_login();
 
-    phone.remove_signin_key(a.clone(), r.secret_key.clone(), "pw".into(), keys.keys[0].id.clone()).unwrap();
+    // A spare, from the same phone after signing in again: no new codes, either key signs in.
+    let mut spare = plaintext_server::SoftKey::new();
+    let reg = spare.register(&req.rp_id);
+    let proof = phone.signin_key_proof(a.clone(), reg).unwrap();
+    let ans = spare.sign(&req.rp_id, proof.client_data.clone());
+    let codes = phone.add_signin_key(a.clone(), r.secret_key.clone(), "pw".into(), "YubiKey 2".into(), proof, SigninKeyAnswer { auth_data: ans.auth_data.0, signature: ans.signature.0 }).unwrap();
+    assert!(codes.is_empty());
+    let keys = phone.signin_keys(a.clone()).unwrap();
+    assert_eq!((keys.keys.len(), keys.codes_left), (2, 10));
+    for k in &keys.keys {
+        phone.remove_signin_key(a.clone(), r.secret_key.clone(), "pw".into(), k.id.clone()).unwrap();
+    }
+
     assert!(phone.signin_keys(a).unwrap().keys.is_empty());
     tablet.login(url, r.secret_key, "pw".into()).unwrap();
     let _ = (std::fs::remove_dir_all(dir), std::fs::remove_dir_all(tdir));
