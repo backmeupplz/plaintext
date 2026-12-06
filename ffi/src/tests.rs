@@ -1847,7 +1847,7 @@ fn app_adds_a_security_key() {
     assert_eq!(proof.credential_id, key.id);
     assert_eq!(proof.client_data_hash, core::crypto::sha256(&proof.client_data));
     let ans = key.sign(&req.rp_id, proof.client_data.clone());
-    let add = |pw: &str| phone.add_signin_key(a.clone(), r.secret_key.clone(), pw.into(), "YubiKey".into(), reg.clone(), proof.clone(), ans.auth_data.0.clone(), ans.signature.0.clone());
+    let add = |pw: &str| phone.add_signin_key(a.clone(), r.secret_key.clone(), pw.into(), "YubiKey".into(), proof.clone(), SigninKeyAnswer { auth_data: ans.auth_data.0.clone(), signature: ans.signature.0.clone() });
     assert!(matches!(add("nope"), Err(PlaintextError::WrongPassword)));
     assert!(phone.signin_keys(a.clone()).unwrap().keys.is_empty());
     assert_eq!(add("pw").unwrap().len(), 10);

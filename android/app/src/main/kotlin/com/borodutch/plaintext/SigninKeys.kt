@@ -50,6 +50,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import uniffi.plaintext_ffi.PlaintextException
+import uniffi.plaintext_ffi.SigninKeyAnswer
 import uniffi.plaintext_ffi.SigninKeyData
 import uniffi.plaintext_ffi.SigninKeyProof
 import uniffi.plaintext_ffi.SigninKeyRequest
@@ -199,7 +200,7 @@ private fun AddSigninKeyDialog(account: String, have: List<SigninKeyData>, onDis
                             val (rp, reg) = made ?: model.core.signinKeyRequest(account).let { r -> r.rpId to key.register(r, have.map { it.id }, pin) }.also { made = it }
                             val proof = model.core.signinKeyProof(account, reg)
                             val (authData, signature) = key.prove(rp, proof)
-                            model.core.addSigninKey(account, sk!!, password, name.trim(), reg, proof, authData, signature)
+                            model.core.addSigninKey(account, sk!!, password, name.trim(), proof, SigninKeyAnswer(authData, signature))
                         }
                     }
                     onAdded(codes)

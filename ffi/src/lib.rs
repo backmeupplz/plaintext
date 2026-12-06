@@ -679,10 +679,19 @@ pub struct SigninKeyRequest {
 /// handed back to `add_signin_key` as it is.
 #[derive(uniffi::Record, Clone)]
 pub struct SigninKeyProof {
+    /// The new credential's authenticatorData, from makeCredential.
+    pub registration: Vec<u8>,
     pub ts: u64,
     pub credential_id: Vec<u8>,
     pub client_data: Vec<u8>,
     pub client_data_hash: Vec<u8>,
+}
+
+/// The key's answer to a `SigninKeyProof`.
+#[derive(uniffi::Record)]
+pub struct SigninKeyAnswer {
+    pub auth_data: Vec<u8>,
+    pub signature: Vec<u8>,
 }
 
 // Records cross the FFI by value, so boxing the big variant buys nothing.
@@ -2056,21 +2065,21 @@ impl PlaintextApp {
         let credential_id = cred_id(&registration).ok_or(PlaintextError::Invalid { message: "the security key's answer is malformed".into() })?;
         let ts = now_ms();
         let client_data = core::crypto::client_data("webauthn.get", &core::crypto::signin_key_add_challenge(&id, ts), &key_origin(&a.server));
-        Ok(SigninKeyProof { ts, credential_id, client_data_hash: core::crypto::sha256(&client_data).to_vec(), client_data })
+        Ok(SigninKeyProof { registration, ts, credential_id, client_data_hash: core::crypto::sha256(&client_data).to_vec(), client_data })
     }
 
     /// Add the key: signed with the password, with its proof. Returns new recovery
     /// codes when it's the account's first. This device is trusted afterwards, as
     /// after signing in with the key.
-    pub fn add_signin_key(&self, account: String, secret_key: String, password: String, name: String, registration: Vec<u8>, proof: SigninKeyProof, auth_data: Vec<u8>, signature: Vec<u8>) -> Res<Vec<String>> {
+    pub fn add_signin_key(&self, account: String, secret_key: String, password: String, name: String, proof: SigninKeyProof, answer: SigninKeyAnswer) -> Res<Vec<String>> {
         use core::api::{Assertion, B64, SigninKeyAction};
         let d = derive(&Zeroizing::new(password), &SecretKey::parse(&secret_key)?);
         let server = self.acct(&account)?.server.clone();
         self.with(&account, |s| {
             let file = self.trust_file(&server, &s.account.id);
             let trust = std::fs::read_to_string(&file).ok();
-            let assertion = Assertion { id: B64(proof.credential_id), client_data: B64(proof.client_data), auth_data: B64(auth_data), signature: B64(signature) };
-            let add = SigninKeyAction::Add { name, rp_id: key_rp_id(&server), registration: B64(registration), proof: assertion, trust };
+            let assertion = Assertion { id: B64(proof.credential_id), client_data: B64(proof.client_data), auth_data: B64(answer.auth_data), signature: B64(answer.signature) };
+            let add = SigninKeyAction::Add { name, rp_id: key_rp_id(&server), registration: B64(proof.registration), proof: assertion, trust };
             let r = s.change_signin_keys(&d, proof.ts, &add).map_err(password_error)?;
             // Best effort, as after a sign-in: without it, the next sign-in here asks for the key.
             if let Some(t) = r.trust {
