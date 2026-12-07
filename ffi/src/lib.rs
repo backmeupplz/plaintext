@@ -1231,6 +1231,21 @@ impl PlaintextApp {
         Ok(info)
     }
 
+    /// `resume` without waiting on the server, for a biometric unlock: opens from
+    /// this device's sealed copies, as `resume` does while the server is down, and
+    /// the app's next `sync` checks the session (`SignedOut` there means the
+    /// password is needed) and finishes the moves a lock cut short. Without a copy
+    /// that opens, it is `resume`.
+    pub fn resume_local(&self, server: String, unlock: UnlockData) -> Res<AccountInfo> {
+        let url = normalize_server(&server)?;
+        let account = account_of(&unlock)?;
+        let dir = self.dir_for(&account);
+        match Session::offline(Http::new(&url), unlock.token.clone(), account, &dir) {
+            Ok(s) => self.start(s, url),
+            Err(_) => self.resume(server, unlock),
+        }
+    }
+
     /// Forget every unlocked session. With `end_sessions` (nothing in the
     /// keychain can resume them), also end them on the server, in the background.
     pub fn lock(&self, end_sessions: bool) {

@@ -1272,6 +1272,16 @@ fn replaced_session_ended() {
     assert_eq!((left.len(), left[0].id.clone(), left[0].current), (1, session_id(new.token.clone()), true));
     app.end_own_session(a.clone(), session_id(old.token.clone())).unwrap();
     app.lock(false);
+    // A biometric unlock opens from this device's copies without asking the server; the sync after it finds the session ended.
+    app.resume_local(url.clone(), old.clone()).unwrap();
+    assert!(app.is_unlocked());
+    assert!(matches!(app.sync(a.clone()), Err(PlaintextError::SignedOut)));
+    app.lock(false);
+    // With no copies on the device, it asks the server, as `resume` does.
+    let (fresh, _) = self::app();
+    assert!(matches!(fresh.resume_local(url.clone(), old.clone()), Err(PlaintextError::SignedOut)));
+    fresh.resume_local(url.clone(), new.clone()).unwrap();
+    assert!(fresh.is_unlocked());
     assert!(matches!(app.resume(url.clone(), old), Err(PlaintextError::SignedOut)));
     app.resume(url.clone(), new.clone()).unwrap();
     // Signing out a locked account ends, with its stored token, the replaced sessions it's given.

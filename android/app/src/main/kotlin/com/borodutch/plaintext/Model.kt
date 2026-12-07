@@ -440,6 +440,7 @@ class Model(val context: Context) {
             try {
                 // Each account's newest recorded session, as of the tokens read below: see the resume.
                 val newest = known.associate { it.id to vault.sessionIds(it.id).lastOrNull() }
+                val started = android.os.SystemClock.elapsedRealtime()
                 val sessions = try {
                     withContext(keystore) { vault.sessions() }
                 } catch (x: Exception) {
@@ -463,13 +464,16 @@ class Model(val context: Context) {
                     unlocking = false
                     return@launch
                 }
+                val opened = android.os.SystemClock.elapsedRealtime()
+                Log.i("Plaintext", "Biometric unlock: the Keystore opened ${sessions.size} stored sessions in ${opened - started} ms")
                 val errors = mutableListOf<String>()
                 for (k in known) {
                     if (epoch != e) break
                     val u = sessions[k.id] ?: continue
                     if (account(k.id) != null) continue
                     try {
-                        call { it.resume(k.server, u) }
+                        // From this device's copies: the sync after the unlock checks the session with the server.
+                        call { it.resumeLocal(k.server, u) }
                     } catch (x: PlaintextException.SignedOut) {
                         vault.forgetSession(k.id)
                         errors += "${k.name} was signed out. Enter its password to sign in again."
@@ -484,6 +488,7 @@ class Model(val context: Context) {
                     }
                 }
                 sessions.values.forEach { it.accountKey.fill(0) }
+                Log.i("Plaintext", "Biometric unlock: the vaults opened in ${android.os.SystemClock.elapsedRealtime() - opened} ms")
                 unlocking = false
                 // Locked again while opening (the screen went off), and still locked: stay that way.
                 if (epoch != e && locked) return@launch core.lock(!sessionsStored)
@@ -770,8 +775,10 @@ class Model(val context: Context) {
                         Triple(id, null, runCatching { core.inbox(id) }.getOrNull())
                     } catch (e: Exception) {
                         // The server ended this session: drop it here too (the password signs in again).
-                        // Keep this device's copies: they hold the rollback guard and pins.
-                        if (e is PlaintextException.SignedOut) core.forget(id)
+                        // Keep this device's copies: they hold the rollback guard and pins. Its stored session goes now,
+                        // not after the slowest account's sync, when a password unlock may have stored a new one.
+                        // On the Keystore's queue, after a store already waiting there that would put it back.
+                        if (e is PlaintextException.SignedOut) { core.forget(id); scope.launch(keystore) { vault.forgetSession(id) } }
                         Triple(id, e, null)
                     }
                 }
@@ -785,10 +792,8 @@ class Model(val context: Context) {
                 when (err) {
                     null, is PlaintextException.Locked -> {}
                     is PlaintextException.Network -> if (asked) first = first ?: err
-                    is PlaintextException.SignedOut -> {
-                        vault.forgetSession(id)
-                        first = first ?: err
-                    }
+                    // Named: a biometric unlock opens every account before this sync finds which one was signed out.
+                    is PlaintextException.SignedOut -> first = first ?: known(id)?.let { UserError("${it.name} was signed out. Enter its password to sign in again.") } ?: err
                     else -> first = first ?: err
                 }
             }

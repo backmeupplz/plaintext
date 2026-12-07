@@ -23,6 +23,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -70,6 +71,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import uniffi.plaintext_ffi.PlaintextException
@@ -258,6 +260,8 @@ private const val PROBLEM = "problem"
 class CredentialActivity : UnlockingActivity() {
     private var problem by mutableStateOf<String?>(null)
     private var answering = false
+    /** Plaintext had to be unlocked when this opened: the unlock opens from this device's copies, and syncs after. */
+    private var wasLocked = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -282,6 +286,14 @@ class CredentialActivity : UnlockingActivity() {
             }
             LaunchedEffect(Unit) { start(pin) }
         }
+        // After unlockThen: out of sight it locked, unless the pick came from a list just handed back (still unlocked).
+        wasLocked = model.locked
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // Locked as it came back (idle too long): the unlock here opens from this device's copies too.
+        if (model.locked) wasLocked = true
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -322,11 +334,17 @@ class CredentialActivity : UnlockingActivity() {
     }
 
     private suspend fun answer(pin: List<String>) {
+        // Unlocked here, it opened from this device's copies: the list or the fill waits for the sync the unlock
+        // started, so it has what the server has (an item from another device, a changed password) and no account
+        // the server signed out. A new passkey needn't: the save pulls first.
+        if (wasLocked && pin.first() != "create") snapshotFlow { model.syncing }.first { !it }
         when (pin.first()) {
             "unlock" -> {
                 val r = PendingIntentHandler.retrieveBeginGetCredentialRequest(intent) ?: return finish()
                 val nonce = java.util.UUID.randomUUID().toString()
                 val entries = withContext(Dispatchers.IO) { credentialEntries(this@CredentialActivity, r, nonce) }
+                // Locked while it waited or listed: no empty list for the sheet.
+                if (model.locked) { fail(pin, "Plaintext locked before it could list your sign-ins. Try again."); return }
                 // "Immediately": the entry picked next opens Plaintext again, and finds it still unlocked.
                 // Only from this screen still showing: the person may have left it for the app while the list was made.
                 if (entries.credentialEntries.isNotEmpty() && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) model.handOff(nonce)
