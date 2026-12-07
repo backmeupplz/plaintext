@@ -3,7 +3,7 @@
 //! Every rule here is also checked by the clients; the server's checks only stop
 //! honest-but-buggy or unauthorized callers, never the server itself.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::net::{IpAddr, Ipv6Addr, SocketAddr};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -17,7 +17,7 @@ use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use plaintext_core::api::*;
 use plaintext_core::crypto::{
-    valid_sign_pk, verify_raw,
+    Id, valid_pairing_pk, valid_sign_pk, verify_raw,
     account_delete_message, insecure_url, login_message, password_change_message, rp_id, server_host, sha256, signin_key_add_challenge, signin_keys_message, verify,
 };
 use plaintext_core::identity::valid_username;
@@ -344,6 +344,7 @@ fn cleanup(db: &Connection) -> rusqlite::Result<()> {
     db.execute("DELETE FROM sessions WHERE expires <= ?", [t])?;
     db.execute("DELETE FROM staged WHERE created <= ?", [t - STAGE_TTL])?;
     db.execute("DELETE FROM pending_logins WHERE expires <= ?", [t])?;
+    db.execute("DELETE FROM pairings WHERE expires <= ?", [t])?;
     db.execute("DELETE FROM trusted_devices WHERE used <= ?", [t.saturating_sub(TRUST_TTL)])?;
     Ok(())
 }
@@ -639,6 +640,134 @@ pub struct Config {
     pub teams: bool,
 }
 
+// ---------- Pairing (DESIGN "Signing in by showing a code") ----------
+
+/// How long a pairing mailbox stays open.
+const PAIRING_TTL: u64 = 300;
+/// Mailboxes one address (or IPv6 /64) may open an hour, on every server.
+const PAIRINGS_PER_HOUR: u32 = 20;
+/// Mailboxes open at once, from everyone: past this, new ones wait for old ones to expire.
+const PAIRINGS_OPEN: u64 = 10_000;
+/// How long `take` waits for an answer: well under clients' and proxies' timeouts.
+const PAIRING_WAIT: std::time::Duration = std::time::Duration::from_secs(20);
+/// The largest answer: a sign-in code sealed twice.
+const PAIRING_ANSWER: usize = 4096;
+const PAIRING_GONE: (StatusCode, &str) = (StatusCode::NOT_FOUND, "this code expired or was already used: show a new one on the new device");
+
+/// A new device opens a mailbox for its keys. No session: it has none yet.
+async fn start_pairing(
+    State(db): State<Db>,
+    axum::Extension(cfg): axum::Extension<Config>,
+    axum::Extension(limiter): axum::Extension<Arc<Limiter>>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    h: HeaderMap,
+    Json(req): Json<PairingStart>,
+) -> R<Json<PairingStarted>> {
+    if !valid_pairing_pk(&req.pk.0) || req.device.trim().is_empty() || req.device.len() > 200 {
+        return Err((BAD, "pairing key or device name"));
+    }
+    let ip = peer_ip(&cfg, &h, peer.ip());
+    if !limiter.take((net(ip), Limit::Pairing), PAIRINGS_PER_HOUR) {
+        return Err((StatusCode::TOO_MANY_REQUESTS, "too many sign-in codes from your address; try again in an hour"));
+    }
+    let db = lock(&db);
+    let open: u64 = db.query_row("SELECT COUNT(*) FROM pairings WHERE expires > ?", [now()], |r| r.get(0)).map_err(db_err)?;
+    if open >= PAIRINGS_OPEN {
+        // A refusal here doesn't use up the address's hour.
+        limiter.give_back((net(ip), Limit::Pairing));
+        return Err((StatusCode::SERVICE_UNAVAILABLE, "too many sign-in codes are open on this server; try again in a few minutes"));
+    }
+    let (id, token) = (random::<16>()?, hex::encode(random::<32>()?));
+    db.execute(
+        "INSERT INTO pairings(id, token_hash, pk, device, ip, expires) VALUES (?, ?, ?, ?, ?, ?)",
+        params![&id[..], &sha256(token.as_bytes())[..], req.pk.0, req.device, ip.to_string(), now() + PAIRING_TTL],
+    )
+    .map_err(db_err)?;
+    Ok(Json(PairingStarted { id: Hex(id), token }))
+}
+
+/// A signed-in person's device reads the mailbox it scanned the code of.
+async fn pairing(State(db): State<Db>, h: HeaderMap, Path(id): Path<Hex>) -> R<Json<PairingInfo>> {
+    let db = lock(&db);
+    if !caller(&db, &h)?.human {
+        return Err(DENIED);
+    }
+    let (pk, device, ip) = db
+        .query_row("SELECT pk, device, ip FROM pairings WHERE id = ? AND expires > ? AND sealed IS NULL", params![&id.0[..], now()], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+        })
+        .optional()
+        .map_err(db_err)?
+        .ok_or(PAIRING_GONE)?;
+    Ok(Json(PairingInfo { pk: B64(pk), device, ip }))
+}
+
+/// Its answer, once.
+async fn answer_pairing(State(db): State<Db>, axum::Extension(takers): axum::Extension<Takers>, h: HeaderMap, Path(id): Path<Hex>, Json(req): Json<PairingAnswer>) -> R<StatusCode> {
+    check_size(&req.sealed, PAIRING_ANSWER)?;
+    let db = lock(&db);
+    if !caller(&db, &h)?.human {
+        return Err(DENIED);
+    }
+    let n = db
+        .execute("UPDATE pairings SET sealed = ? WHERE id = ? AND expires > ? AND sealed IS NULL", params![req.sealed.0, &id.0[..], now()])
+        .map_err(db_err)?;
+    if n == 0 {
+        return Err(PAIRING_GONE);
+    }
+    takers.1.notify_waiters();
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Mailboxes a `take` is waiting on: one at a time each, so whoever opened one can't
+/// hold thousands of waits open on it. Waits sleep until some mailbox is answered
+/// (the `Notify`), rather than asking the database over and over.
+#[derive(Clone, Default)]
+struct Takers(Arc<Mutex<HashSet<Id>>>, Arc<tokio::sync::Notify>);
+
+/// A `take` in progress; its mailbox is free again when it ends, or its client goes.
+struct Taking(Takers, Id);
+
+impl Drop for Taking {
+    fn drop(&mut self) {
+        lock(&(self.0).0).remove(&self.1);
+    }
+}
+
+/// The new device waits for the answer, and takes it and the mailbox away.
+async fn take_pairing(State(db): State<Db>, axum::Extension(takers): axum::Extension<Takers>, Path(id): Path<Hex>, Json(req): Json<PairingTake>) -> R<Json<PairingTaken>> {
+    let deadline = tokio::time::Instant::now() + PAIRING_WAIT;
+    let token = sha256(req.token.as_bytes());
+    let mut taking = None;
+    loop {
+        // Listening before the look, so an answer between the two still wakes this.
+        let answered = takers.1.notified();
+        tokio::pin!(answered);
+        answered.as_mut().enable();
+        {
+            let db = lock(&db);
+            let sealed: Option<Vec<u8>> = db
+                .query_row("SELECT sealed FROM pairings WHERE id = ? AND token_hash = ? AND expires > ?", params![&id.0[..], &token[..], now()], |r| r.get(0))
+                .optional()
+                .map_err(db_err)?
+                .ok_or(PAIRING_GONE)?;
+            if taking.is_none() {
+                if !lock(&takers.0).insert(id.0) {
+                    return Err((StatusCode::CONFLICT, "already waiting for this code's answer"));
+                }
+                taking = Some(Taking(takers.clone(), id.0));
+            }
+            if let Some(sealed) = sealed {
+                db.execute("DELETE FROM pairings WHERE id = ?", [&id.0[..]]).map_err(db_err)?;
+                return Ok(Json(PairingTaken { sealed: Some(B64(sealed)) }));
+            }
+        }
+        if tokio::time::timeout_at(deadline, answered).await.is_err() {
+            return Ok(Json(PairingTaken { sealed: None }));
+        }
+    }
+}
+
 /// The longest notice text (`PLAINTEXT_NOTICE`), in bytes: room to quote an old and a
 /// new paragraph of the terms, still short enough to read in a dialog.
 pub const NOTICE_MAX: usize = 4000;
@@ -700,6 +829,9 @@ fn app(db: Connection, cfg: Config) -> Router {
         .route("/v1/login", post(login).layer(limits.clone()))
         .route("/v1/login/finish", post(finish_login).layer(limits.clone()))
         .route("/v1/login/approve/{challenge}", get(approval).post(approve).layer(limits))
+        .route("/v1/pairing", post(start_pairing))
+        .route("/v1/pairing/{id}", get(pairing).put(answer_pairing))
+        .route("/v1/pairing/{id}/take", post(take_pairing))
         .route("/v1/login/key", get(|| async { page(include_str!("key.html"), "text/html; charset=utf-8") }))
         .route("/v1/login/key.js", get(|| async { page(include_str!("key.js"), "text/javascript; charset=utf-8") }))
         .route("/v1/account/signin-keys", get(signin_keys).post(change_signin_keys))
@@ -751,6 +883,7 @@ fn app(db: Connection, cfg: Config) -> Router {
         }))
         .layer(axum::Extension(cfg))
         .layer(axum::Extension(limiter))
+        .layer(axum::Extension(Takers::default()))
         .with_state(db)
         .merge(web::routes(web))
         // Outer, so preflights never reach the routes, and refusals carry it too.
@@ -788,8 +921,15 @@ struct Limiter {
     windows: Mutex<(u64, HashMap<LimitKey, u32>)>,
 }
 
-/// A client address, and whether it's signing up (or else logging in).
-type LimitKey = (IpAddr, bool);
+/// What a client address is limited in.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+enum Limit {
+    Login,
+    Signup,
+    Pairing,
+}
+
+type LimitKey = (IpAddr, Limit);
 
 impl Limiter {
     fn new(clock: fn() -> u64) -> Self {
@@ -805,10 +945,10 @@ impl Limiter {
             *hour = this_hour;
             map.clear();
         }
-        // A full table refuses new signups but lets logins through, so nobody can
-        // lock everyone out by filling it (a login needs the Secret Key anyway).
+        // A full table refuses new signups and pairings but lets logins through, so nobody
+        // can lock everyone out by filling it (a login needs the Secret Key anyway).
         if map.len() >= LIMITER_KEYS && !map.contains_key(&key) {
-            return !key.1;
+            return key.1 == Limit::Login;
         }
         let n = map.entry(key).or_insert(0);
         if *n >= max {
@@ -877,7 +1017,7 @@ async fn rate_limit(
     }
     let signup = req.uri().path() == "/v1/signup";
     let finish = req.uri().path() == "/v1/login/finish";
-    let key = (net(peer_ip(&cfg, req.headers(), peer.ip())), signup);
+    let key = (net(peer_ip(&cfg, req.headers(), peer.ip())), if signup { Limit::Signup } else { Limit::Login });
     let allowed = limiter.take(key, if signup { SIGNUPS_PER_HOUR } else { FAILED_LOGINS_PER_HOUR });
     let too_many = || (StatusCode::TOO_MANY_REQUESTS, "too many attempts from your address; try again in an hour").into_response();
     if signup {
@@ -3944,11 +4084,12 @@ mod tests {
     fn full_limiter_still_lets_logins_through() {
         let l = super::Limiter::new(|| 0);
         for i in 0..super::LIMITER_KEYS as u32 {
-            assert!(l.take((std::net::Ipv4Addr::from(i).into(), true), 1));
+            assert!(l.take((std::net::Ipv4Addr::from(i).into(), super::Limit::Signup), 1));
         }
         let new = std::net::IpAddr::from([255, 255, 255, 255]);
-        assert!(!l.take((new, true), 1));
-        assert!(l.take((new, false), 1));
+        assert!(!l.take((new, super::Limit::Signup), 1));
+        assert!(!l.take((new, super::Limit::Pairing), 1));
+        assert!(l.take((new, super::Limit::Login), 1));
     }
 
     /// The counts last until the limiter's clock reaches the next hour.
@@ -3957,7 +4098,7 @@ mod tests {
         use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
         static NOW: AtomicU64 = AtomicU64::new(7199);
         let l = super::Limiter::new(|| NOW.load(Relaxed));
-        let key = (std::net::IpAddr::from([192, 0, 2, 1]), true);
+        let key = (std::net::IpAddr::from([192, 0, 2, 1]), super::Limit::Signup);
         assert!(l.take(key, 1));
         assert!(!l.take(key, 1));
         NOW.store(7200, Relaxed);

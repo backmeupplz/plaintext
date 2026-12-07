@@ -2113,6 +2113,7 @@ dependencies = [
  "plaintext-client",
  "plaintext-host",
  "plaintext-server",
+ "qrcode",
  "rpassword",
  "serde",
  "serde_json",

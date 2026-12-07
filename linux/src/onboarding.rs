@@ -725,10 +725,14 @@ fn username_page(flow: &Rc<Flow>) -> adw::NavigationPage {
     list.append(&username);
     content.append(&list);
     let actions = vbox(10);
-    let scan = pill("Scan from another device", true);
+    let show = pill("Show a code to scan", true);
+    let scan = pill("Scan from another device", false);
     let typed = pill("Enter Secret Key", false);
+    actions.append(&show);
     actions.append(&scan);
     actions.append(&typed);
+    let f = flow.clone();
+    show.connect_clicked(move |_| f.push(&show_code_page(&f)));
     let t = typed.clone();
     let f = flow.clone();
     let check = move |e: &adw::EntryRow| {
@@ -745,7 +749,7 @@ fn username_page(flow: &Rc<Flow>) -> adw::NavigationPage {
     let e = username.clone();
     let page = step(
         "Sign in",
-        "Use the code on your Emergency Kit, or the one under Settings → Add a device on a device where you're already signed in. Or type your Secret Key from the kit.",
+        "Show a code your phone scans, if it's signed in to this account. Or use the code on your Emergency Kit, or the one under Settings → Add a device on a device where you're already signed in, or type your Secret Key from the kit.",
         &content,
         &actions,
         true,
@@ -754,6 +758,124 @@ fn username_page(flow: &Rc<Flow>) -> adw::NavigationPage {
     page.connect_shown(move |_| {
         e.grab_focus();
     });
+    page
+}
+
+/// The other way round: this computer shows a code, and a signed-in phone scans it and sends the username and Secret
+/// Key, sealed to this computer (DESIGN "Signing in by showing a code"). Then only the password is left.
+fn show_code_page(flow: &Rc<Flow>) -> adw::NavigationPage {
+    let content = vbox(14);
+    let text: Rc<RefCell<String>> = Rc::default();
+    let code = gtk::DrawingArea::new();
+    code.set_content_width(260);
+    code.set_content_height(260);
+    code.set_halign(gtk::Align::Center);
+    code.update_property(&[gtk::accessible::Property::Label("Sign-in code for your phone")]);
+    let t = text.clone();
+    code.set_draw_func(move |_, cr, w, _| {
+        let t = t.borrow();
+        if !t.is_empty() {
+            crate::kit::draw_qr(cr, &t, 0.0, 0.0, w as f64);
+        }
+    });
+    content.append(&code);
+    let waiting = hbox(8);
+    waiting.set_halign(gtk::Align::Center);
+    let spinner = gtk::Spinner::new();
+    spinner.start();
+    waiting.append(&spinner);
+    let status = label("Opening a code…", &["muted"]);
+    waiting.append(&status);
+    content.append(&waiting);
+    let error = ui::note("error");
+    content.append(&error);
+    let actions = vbox(10);
+    let refresh = pill("Refresh the code", true);
+    refresh.set_visible(false);
+    actions.append(&refresh);
+
+    // Bumped by each new code and when the page goes: an older code's wait still runs out, and its answer is ignored.
+    let attempt = Rc::new(Cell::new(0u32));
+    let start: Rc<dyn Fn()> = {
+        let (f, text, code, waiting, status, error, refresh, attempt) =
+            (flow.clone(), text.clone(), code.downgrade(), waiting.downgrade(), status.downgrade(), error.downgrade(), refresh.downgrade(), attempt.clone());
+        Rc::new(move || {
+            let (Some(code), Some(waiting), Some(status), Some(error), Some(refresh)) = (code.upgrade(), waiting.upgrade(), status.upgrade(), error.upgrade(), refresh.upgrade()) else {
+                return;
+            };
+            let a = attempt.get() + 1;
+            attempt.set(a);
+            text.borrow_mut().clear();
+            code.set_visible(false);
+            refresh.set_visible(false);
+            set_note(&error, None);
+            status.set_text("Opening a code…");
+            waiting.set_visible(true);
+            let (f, text, attempt) = (f.clone(), text.clone(), attempt.clone());
+            glib::spawn_future_local(async move {
+                let server = f.server.borrow().clone();
+                let answer = match f.model.call(move |c| c.start_pairing(server)).await {
+                    Err(e) => Err(e),
+                    Ok(p) => {
+                        if attempt.get() != a {
+                            return;
+                        }
+                        *text.borrow_mut() = p.code();
+                        code.set_visible(true);
+                        code.queue_draw();
+                        status.set_text("Waiting for your phone…");
+                        // Each wait gives up after about 20 seconds; leaving the page or a new code stops asking again.
+                        loop {
+                            if attempt.get() != a {
+                                return;
+                            }
+                            let p = p.clone();
+                            match f.model.call(move |_| p.wait()).await {
+                                Ok(None) => {}
+                                r => break r,
+                            }
+                        }
+                    }
+                };
+                if attempt.get() != a {
+                    return;
+                }
+                waiting.set_visible(false);
+                match answer {
+                    Ok(Some(d)) => {
+                        attempt.set(a + 1);
+                        *f.username.borrow_mut() = d.username;
+                        *f.secret_key.borrow_mut() = Zeroizing::new(d.secret_key);
+                        f.pop();
+                        f.push(&password_page(&f));
+                    }
+                    Ok(None) => {}
+                    Err(e) => {
+                        text.borrow_mut().clear();
+                        code.set_visible(false);
+                        set_note(&error, Some(&setup_error(&e, false)));
+                        refresh.set_visible(true);
+                        refresh.grab_focus();
+                    }
+                }
+            });
+        })
+    };
+    let s = start.clone();
+    refresh.connect_clicked(move |_| s());
+    let page = step(
+        "Scan this code with your phone",
+        "On a phone or tablet that's signed in to this account, open Settings, choose the account, then Add a device → Scan a code on the new device. Your password stays here: you'll type it next.",
+        &content,
+        &actions,
+        true,
+        "show-code",
+    );
+    let s = start.clone();
+    page.connect_showing(move |_| s());
+    // Leaving stops waiting; coming back shows a new code.
+    let at = attempt.clone();
+    page.connect_hidden(move |_| at.set(at.get() + 1));
     page
 }
 

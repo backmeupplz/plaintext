@@ -64,6 +64,7 @@ import uniffi.plaintext_ffi.ServerInfo
 import uniffi.plaintext_ffi.PlaintextException
 import uniffi.plaintext_ffi.SignupResult
 import uniffi.plaintext_ffi.cloudServer
+import uniffi.plaintext_ffi.isPairingCode
 import uniffi.plaintext_ffi.normalizeSecretKey
 import uniffi.plaintext_ffi.parseDeviceCode
 import uniffi.plaintext_ffi.passwordStrength
@@ -131,6 +132,7 @@ fun Onboarding(adding: Boolean = false, signIn: Boolean = false, onClose: (() ->
         Step.Scan -> Screen("Scan from another device", onBack = { flow.back() }, close = true) { m ->
             Column(m) {
                 Scanner("Scan the code on your Emergency Kit, or on a signed-in device under Settings → Add a device.") { code ->
+                    if (isPairingCode(code)) return@Scanner "That's the code a new device shows. Scan it from a device that's already signed in, under Settings → your account → Add a device."
                     val d = parseDeviceCode(code) ?: return@Scanner "That isn't a Plaintext sign-in code."
                     val address = runCatching { serverAddress(d.server) }.getOrElse { return@Scanner errorText(it) }
                     flow.server = address.url

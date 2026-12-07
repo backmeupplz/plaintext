@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -77,10 +78,12 @@ import androidx.credentials.providerevents.transfer.CredentialTypes
 import androidx.credentials.providerevents.transfer.ImportCredentialsRequest
 import uniffi.plaintext_ffi.ImportFormat
 import uniffi.plaintext_ffi.PlaintextException
+import uniffi.plaintext_ffi.PairingAsk
 import uniffi.plaintext_ffi.PlanInfo
 import uniffi.plaintext_ffi.SessionData
 import uniffi.plaintext_ffi.UserData
 import uniffi.plaintext_ffi.defaultLinkPage
+import uniffi.plaintext_ffi.isPairingCode
 import uniffi.plaintext_ffi.passwordStrength
 import uniffi.plaintext_ffi.serverInfo
 
@@ -338,7 +341,7 @@ fun AccountScreen(account: String) {
                 }
             } else {
                 Group {
-                    NavRow("Add a device", "Show a code your other device scans to sign in") { model.push(Route.AddDevice(account)) }
+                    NavRow("Add a device", "Sign in another device by scanning its code, or show yours") { model.push(Route.AddDevice(account)) }
                     if (sk != null) {
                         NavRow("Save the Emergency Kit as PDF") { model.external = true; saveKit.launch("Plaintext Emergency Kit - ${known.username}.pdf") }
                         NavRow("Print the Emergency Kit") { EmergencyKit.print(context, sk, known.server, known.username) }
@@ -513,29 +516,81 @@ private fun DeleteAccountDialog(known: KnownAccount, sk: String, plan: PlanInfo?
 }
 
 /**
- * The sign-in QR (server, username and Secret Key) for another device. It shows only after a fresh biometric check
- * when the phone has one, and hides itself after a minute (audit finding 15). Screenshots are blocked app-wide.
+ * Add a device, either way round. The new device shows a code (DESIGN "Signing in by showing a code"): scan it, check
+ * who asks, and after a fresh biometric check this device seals the username and Secret Key to it; the new device still
+ * needs the password. Or this device shows its own sign-in QR (server, username and Secret Key) for the new one to scan:
+ * it shows only after a fresh biometric check when the phone has one, and hides itself after a minute (audit finding
+ * 15). Screenshots are blocked app-wide.
  */
 @Composable
 fun AddDeviceScreen(account: String) {
     val context = LocalContext.current
     val model = context.model
+    val known = model.known(account)
     var code by remember { mutableStateOf<String?>(null) }
+    var scanning by remember { mutableStateOf(false) }
+    var ask by remember { mutableStateOf<PairingAsk?>(null) }
     LaunchedEffect(code) { if (code != null) { delay(60_000); code = null } }
+    fun secretKey(): String? = model.vault.secretKey(account) ?: run { model.say("This device lost its copy of the Secret Key. Sign in again with your Emergency Kit."); null }
+    fun withOwner(title: String, then: () -> Unit) {
+        if (Vault.canPrompt(context)) promptBiometrics(context as FragmentActivity, title, negative = "Cancel") { then() } else then()
+    }
     fun show() {
-        val sk = model.vault.secretKey(account) ?: run { model.say("This device lost its copy of the Secret Key. Sign in again with your Emergency Kit."); return }
-        val reveal = { code = runCatching { model.core.addDeviceCode(account, sk) }.getOrElse { model.show(it); null } }
-        if (Vault.canPrompt(context)) promptBiometrics(context as FragmentActivity, "Show the sign-in code") { reveal() } else reveal()
+        val sk = secretKey() ?: return
+        withOwner("Show the sign-in code") { code = runCatching { model.core.addDeviceCode(account, sk) }.getOrElse { model.show(it); null } }
+    }
+    if (scanning) {
+        BackHandler { scanning = false }
+        Screen("Scan the new device's code", onBack = { scanning = false }, close = true) { m ->
+            Column(m) {
+                Scanner("On the new device, choose Sign in, then Show a code to scan.") { c ->
+                    if (!isPairingCode(c)) return@Scanner "That isn't a code from a new device's sign-in screen."
+                    scanning = false
+                    model.act("pair/$account") { ask = model.call { it.pairingRequest(account, c) } }
+                    null
+                }
+            }
+        }
+        return
+    }
+    ask?.let { a ->
+        val device = a.device()
+        val ip = a.ip()
+        AlertDialog(
+            onDismissRequest = { ask = null },
+            title = { Text("Sign in $device as ${known?.name ?: "you"}?") },
+            text = {
+                Text(
+                    "Only do this for a code on a screen in front of you. Someone who shows you a code, on a call say, is trying to get into your account. " +
+                        "That device gets your username and Secret Key, and still needs your password." + (if (ip.isNotEmpty()) " It asked from $ip." else ""),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    ask = null
+                    val sk = secretKey() ?: return@TextButton
+                    withOwner("Sign in $device") {
+                        model.act("pair/$account") {
+                            model.call { it.answerPairing(a, sk) }
+                            model.flash("$device is signing in: type your password there")
+                        }
+                    }
+                }) { Text("Sign it in") }
+            },
+            dismissButton = { TextButton(onClick = { ask = null }) { Text("Cancel") } },
+        )
     }
     Screen("Add a device", onBack = { model.pop() }) { m ->
         Column(m.verticalScroll(rememberScrollState()).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(20.dp)) {
-            Text("On the new device, choose Sign in, then Scan from another device. This code holds your Secret Key, so only show it to your own devices.", color = P.muted)
+            Text("On the new device, choose Sign in, then Show a code to scan, and scan it here.", color = P.muted)
+            PrimaryButton("Scan a code on the new device", { scanning = true }, busy = "pair/$account" in model.running)
+            Text("Or show this device's code for the new one to scan: choose Scan from another device there. This code holds your Secret Key, so only show it to your own devices.", color = P.muted)
             val c = code
             if (c != null) {
                 QrImage(c, 260.dp, "Sign-in code")
                 Text("It hides itself in a minute.", color = P.muted, style = MaterialTheme.typography.bodySmall)
             } else {
-                PrimaryButton("Show the code", ::show)
+                SecondaryButton("Show the code", ::show)
             }
         }
     }

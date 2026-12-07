@@ -55,7 +55,7 @@ Plain, warm, specific. Full sentences in explanations; short labels on buttons (
 - Sharing, people search and the Inbox are per account, because vaults can't be shared across servers.
 - *Move to vault* can move an item to another account's vault, which re-encrypts it there.
 
-**Sign in on a new device:** server → username → *Scan from another device* (QR shown by any signed-in device under Settings → Add a device, containing server, username and Secret Key) or *Enter Secret Key* → password. The QR path is the default; typing the key is the fallback.
+**Sign in on a new device:** server → username → *Show a code to scan* (a QR the new device shows; a signed-in phone scans it under Settings → the account → Add a device → *Scan a code on the new device*, confirms who asks with biometrics, and sends the username and Secret Key sealed to it), *Scan from another device* (QR shown by any signed-in device under Settings → Add a device, containing server, username and Secret Key) or *Enter Secret Key* → password. Showing a code comes first, since it needs no camera on the new device; typing the key is the fallback. The shown code waits five minutes, then offers *Refresh the code*.
 
 ### Unlock
 

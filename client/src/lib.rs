@@ -173,6 +173,93 @@ pub fn parse_device_code(code: &str) -> Option<(String, String, String)> {
     plaintext_core::identity::valid_username(username).then(|| (server.into(), username.into(), sk.encode()))
 }
 
+const PAIR: &str = "plaintext:pair:";
+
+/// The code a new device shows for a signed-in one to scan (DESIGN "Signing in by
+/// showing a code"): `plaintext:pair:<mailbox id>:<secret>:<hash of its keys and
+/// name>:<server>`, all hex but the server.
+#[derive(Clone)]
+pub struct PairingCode {
+    pub server: String,
+    pub id: Hex,
+    pub secret: zeroize::Zeroizing<[u8; 16]>,
+    pub hash: [u8; 16],
+}
+
+impl PairingCode {
+    pub fn encode(&self) -> String {
+        format!("{PAIR}{}:{}:{}:{}", self.id, hex::encode(*self.secret), hex::encode(self.hash), self.server)
+    }
+
+    /// The code's parts, if it's one (its server as written: check it as a typed address).
+    pub fn parse(code: &str) -> Option<PairingCode> {
+        let mut parts = code.trim().strip_prefix(PAIR)?.splitn(4, ':');
+        let id = parts.next()?.parse().ok()?;
+        let (mut secret, mut hash) = (zeroize::Zeroizing::new([0u8; 16]), [0u8; 16]);
+        hex::decode_to_slice(parts.next()?, &mut secret[..]).ok()?;
+        hex::decode_to_slice(parts.next()?, &mut hash).ok()?;
+        let server = parts.next().filter(|s| !s.is_empty())?.into();
+        Some(PairingCode { server, id, secret, hash })
+    }
+}
+
+/// A new device's open pairing mailbox: show `code`, then `wait` until a signed-in
+/// device answers. It expires after five minutes (the server's), so show a new one then.
+pub struct Pairing<T: AsyncTransport> {
+    t: T,
+    key: plaintext_core::crypto::PairingKey,
+    token: String,
+    pub code: PairingCode,
+}
+
+impl<T: AsyncTransport> Pairing<T> {
+    /// `server` is the address the person typed, which `t` reaches; `device` names this
+    /// device on the signed-in one.
+    pub async fn start_async(t: T, server: &str, device: &str) -> Result<Self> {
+        let key = plaintext_core::crypto::PairingKey::generate();
+        let pk = key.public();
+        let started: PairingStarted = call_async(&t, "POST", "/v1/pairing", None, Some(&PairingStart { pk: B64(pk.clone()), device: device.into() })).await?;
+        let code = PairingCode { server: server.into(), id: started.id, secret: key.secret.clone(), hash: plaintext_core::crypto::pairing_hash(&pk, device) };
+        Ok(Pairing { t, key, token: started.token, code })
+    }
+
+    /// Waits up to about 20 seconds for the answer: the username and Secret Key, or
+    /// `None` to wait again. A 404 means the code expired or was answered elsewhere.
+    pub async fn wait_async(&self) -> Result<Option<(String, String)>> {
+        let path = format!("/v1/pairing/{}/take", self.code.id);
+        let taken: PairingTaken = call_async(&self.t, "POST", &path, None, Some(&PairingTake { token: self.token.clone() })).await?;
+        let Some(sealed) = taken.sealed else { return Ok(None) };
+        let pt = self.key.open(&self.code.id.0, &sealed.0)?;
+        let (server, username, sk) = std::str::from_utf8(&pt).ok().and_then(parse_device_code).ok_or(Error::Core(plaintext_core::Error::Tampered))?;
+        // The phone sealed it for this very server; anything else isn't its answer.
+        if plaintext_core::crypto::server_host(&server) != self.t.login_host() {
+            return Err(Error::Core(plaintext_core::Error::Tampered));
+        }
+        Ok(Some((username, sk)))
+    }
+}
+
+impl<T: Transport> Pairing<T> {
+    pub fn start(t: T, server: &str, device: &str) -> Result<Self> {
+        block_on(Self::start_async(t, server, device))
+    }
+
+    pub fn wait(&self) -> Result<Option<(String, String)>> {
+        block_on(self.wait_async())
+    }
+}
+
+/// A scanned pairing code's mailbox, checked against the code (`Session::pairing_request`):
+/// show who's asking, then `Session::answer_pairing` with this very request.
+pub struct PairingRequest {
+    pub code: PairingCode,
+    pk: Vec<u8>,
+    /// The new device's name, as it gave it.
+    pub device: String,
+    /// The address it opened the mailbox from, as the server saw it.
+    pub ip: String,
+}
+
 const VERIFY: &str = "plaintext:verify:";
 const INVITE: &str = "plaintext:invite:";
 
@@ -1700,6 +1787,41 @@ impl<T: AsyncTransport> Session<T> {
         self.limited
     }
 
+    /// A pairing code a new device shows, scanned here: its mailbox, refused unless
+    /// it's on this account's server (this session's token goes nowhere else) and
+    /// its keys and device name are the ones the code commits to.
+    pub async fn pairing_request_async(&self, code: &str) -> Result<PairingRequest> {
+        let code = PairingCode::parse(code).ok_or_else(|| Error::Refused("that isn't a code from a new device's sign-in screen".into()))?;
+        if plaintext_core::crypto::server_host(&code.server) != self.t.login_host() {
+            return Err(Error::Refused(format!(
+                "that device is signing in to {}, not this account's server: scan it from an account on that server",
+                plaintext_core::crypto::server_host(&code.server)
+            )));
+        }
+        let info: PairingInfo = self.call_async("GET", &format!("/v1/pairing/{}", code.id), NONE).await?;
+        if plaintext_core::crypto::pairing_hash(&info.pk.0, &info.device) != code.hash || !plaintext_core::crypto::valid_pairing_pk(&info.pk.0) {
+            return Err(Error::Core(plaintext_core::Error::Tampered));
+        }
+        // The new device names itself: shown as plain text.
+        let device = plaintext_core::api::safe_text(&info.device, 100, false);
+        let device = if device.is_empty() { "a device with no name".to_string() } else { device };
+        // As the server says; one behind a proxy that doesn't pass the address on sees only its own.
+        let ip = info.ip.parse::<std::net::IpAddr>().ok().filter(|ip| !ip.is_loopback()).map(|ip| ip.to_string()).unwrap_or_default();
+        Ok(PairingRequest { code, pk: info.pk.0, device, ip })
+    }
+
+    /// Sign the new device in: seal this account's server, username and Secret Key
+    /// to the keys `req` checked, under the code's secret. The device still needs the
+    /// password (and the account's security key, if it has one).
+    pub async fn answer_pairing_async(&self, req: &PairingRequest, secret_key: &SecretKey) -> Result<()> {
+        if plaintext_core::crypto::account_id(secret_key) != self.account.id {
+            return Err(Error::Refused("this device's copy of the Secret Key isn't this account's: sign in again with your Emergency Kit".into()));
+        }
+        let pt = zeroize::Zeroizing::new(device_code(&req.code.server, self.username(), &secret_key.encode()));
+        let sealed = plaintext_core::crypto::seal_pairing(&req.pk, &req.code.secret, &req.code.id.0, pt.as_bytes())?;
+        self.call_async::<()>("PUT", &format!("/v1/pairing/{}", req.code.id), Some(&PairingAnswer { sealed: B64(sealed) })).await
+    }
+
     /// See `sessions`.
     pub async fn sessions_async(&self) -> Result<Vec<DeviceSession>> {
         self.call_async("GET", "/v1/sessions", NONE).await
@@ -2857,6 +2979,16 @@ impl<T: Transport> Session<T> {
     /// See `agents_async`.
     pub fn agents(&self) -> Result<Vec<AgentInfo>> {
         block_on(self.agents_async())
+    }
+
+    /// See `pairing_request_async`.
+    pub fn pairing_request(&self, code: &str) -> Result<PairingRequest> {
+        block_on(self.pairing_request_async(code))
+    }
+
+    /// See `answer_pairing_async`.
+    pub fn answer_pairing(&self, req: &PairingRequest, secret_key: &SecretKey) -> Result<()> {
+        block_on(self.answer_pairing_async(req, secret_key))
     }
 
     pub fn sessions(&self) -> Result<Vec<DeviceSession>> {

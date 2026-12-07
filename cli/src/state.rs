@@ -392,8 +392,14 @@ pub fn device() -> String {
 pub fn sign_in(cfg: &Config) -> Res<S> {
     http(&cfg.server)?;
     let sk = secret_key(cfg)?;
+    sign_in_with(cfg, &sk)
+}
+
+/// Sign in with this Secret Key, without saving it: a scanned code's answer is saved
+/// only once the password proves it's this account's.
+pub fn sign_in_with(cfg: &Config, sk: &SecretKey) -> Res<S> {
     let pw = prompt(&format!("Password for {}: ", cfg.username))?;
-    let s = crate::seckey::sign_in(cfg, &derive(&pw, &sk), &device(), &mut crate::seckey::Hid::default(), &mut |m: &str| prompt(m))?;
+    let s = crate::seckey::sign_in(cfg, &derive(&pw, sk), &device(), &mut crate::seckey::Hid::default(), &mut |m: &str| prompt(m))?;
     remember(cfg, &s, false)?;
     Ok(s)
 }

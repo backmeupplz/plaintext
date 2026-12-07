@@ -161,6 +161,17 @@ CREATE TABLE IF NOT EXISTS pending_logins(
   expires INTEGER NOT NULL,
   ip TEXT NOT NULL DEFAULT '');
 
+-- Pairing mailboxes (DESIGN "Signing in by showing a code"): a new device's keys, waiting a
+-- few minutes for a signed-in device's sealed answer, which only the token's holder takes.
+CREATE TABLE IF NOT EXISTS pairings(
+  id BLOB PRIMARY KEY,
+  token_hash BLOB NOT NULL,
+  pk BLOB NOT NULL,
+  device TEXT NOT NULL,
+  ip TEXT NOT NULL,
+  sealed BLOB,
+  expires INTEGER NOT NULL);
+
 -- Accounts' plans on a hosted server (DESIGN "Plans"). Without one, the server's quota for good.
 CREATE TABLE IF NOT EXISTS plans(
   account_id BLOB PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,

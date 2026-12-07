@@ -94,6 +94,26 @@ fn seal_to_roundtrip() {
     assert!(!valid_kem_pk(&[0xff; KEM_PK_LEN]));
 }
 
+#[test]
+fn pairing_roundtrip() {
+    let k = PairingKey::generate();
+    let pk = k.public();
+    assert!(valid_pairing_pk(&pk) && !valid_pairing_pk(&pk[1..]));
+    let (id, other) = ([1u8; 16], [2u8; 16]);
+    let blob = seal_pairing(&pk, &k.secret, &id, b"plaintext:device:alice:...").unwrap();
+    assert_eq!(&k.open(&id, &blob).unwrap()[..], b"plaintext:device:alice:...");
+    // Not in another mailbox.
+    assert!(k.open(&other, &blob).is_err());
+    // The server knows the keys but not the QR code's secret: an answer of its own doesn't open.
+    assert!(k.open(&id, &seal_pairing(&pk, &[0u8; 16], &id, b"plaintext:device:mallory:...").unwrap()).is_err());
+    // Nor one sealed to its own keys.
+    assert!(k.open(&id, &seal_pairing(&PairingKey::generate().public(), &k.secret, &id, b"x").unwrap()).is_err());
+    assert!(seal_pairing(&pk[..100], &k.secret, &id, b"x").is_err());
+    // The hash covers the keys and the device name.
+    assert_ne!(pairing_hash(&pk, "Linux"), pairing_hash(&pk, "Linux2"));
+    assert_ne!(pairing_hash(&pk, "Linux"), pairing_hash(&PairingKey::generate().public(), "Linux"));
+}
+
 /// The ML-KEM key comes from the keyring's own 64-byte seed. Pinned, since a
 /// change in derivation would lock every account out of its vault keys.
 #[test]

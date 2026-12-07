@@ -117,6 +117,9 @@ enum Cmd {
         server: Option<String>,
         #[arg(long)]
         username: Option<String>,
+        /// Show a code to scan with a phone that's signed in to the account (Settings → the account → Add a device), instead of typing the Secret Key
+        #[arg(long, conflicts_with = "username")]
+        qr: bool,
     },
     /// Unlock this terminal: a security key you added here (its PIN and a touch), else the password
     Unlock,
@@ -743,7 +746,17 @@ fn run(cli: Cli) -> Res<()> {
                 note!("Don't share anything with them until you've compared fingerprints in person: `plaintext user verify NAME --fingerprint ...`.");
             }
         }
-        Cmd::Signin { server, username } => {
+        Cmd::Signin { server, username: _, qr: true } => {
+            let server = server.map(|s| s.trim_end_matches('/').to_string()).or(state::load_config().ok().map(|c| c.server)).ok_or("--server is needed the first time")?;
+            let (username, sk) = scanned(&server)?;
+            let cfg = Config { server, username };
+            // Saved only once it signed in: someone who glimpsed the code could answer first with another key.
+            let s = state::sign_in_with(&cfg, &sk)?;
+            state::save_secret_key(&cfg, &sk)?;
+            state::save_config(&cfg)?;
+            say!("Signed in as {} until you run `plaintext lock` (or 12 hours pass).", s.username());
+        }
+        Cmd::Signin { server, username, qr: false } => {
             let old = state::load_config().ok();
             let cfg = Config {
                 server: server.map(|s| s.trim_end_matches('/').into()).or(old.as_ref().map(|c| c.server.clone())).ok_or("--server is needed the first time")?,
@@ -1133,6 +1146,31 @@ fn run(cli: Cli) -> Res<()> {
         Cmd::Mcp => mcp::serve()?,
     }
     Ok(())
+}
+
+/// `signin --qr`: a code in the terminal for a signed-in phone to scan (DESIGN "Signing in by showing a code"), then
+/// the username and Secret Key it sends.
+fn scanned(server: &str) -> Res<(String, plaintext_client::plaintext_core::crypto::SecretKey)> {
+    let p = plaintext_client::Pairing::start(state::http(server)?, server, &state::device()).map_err(|e| match e {
+        plaintext_client::Error::Server(404 | 405, _) => "this server can't show a sign-in code yet: its operator needs to update it".into(),
+        e => e.to_string(),
+    })?;
+    let qr = qrcode::QrCode::new(p.code.encode()).map_err(|e| e.to_string())?;
+    // Black on white whatever the terminal's colours, with the quiet zone the scanner needs.
+    let drawn = qr.render::<qrcode::render::unicode::Dense1x2>().dark_color(qrcode::render::unicode::Dense1x2::Dark).light_color(qrcode::render::unicode::Dense1x2::Light).build();
+    for line in drawn.lines() {
+        eprintln!("\x1b[30;107m{line}\x1b[0m");
+    }
+    eprintln!("Scan this with a phone or tablet that's signed in to your account: Settings → the account → Add a device → Scan a code on the new device. Where that can't scan, paste this code there instead:\n{}\nWaiting…", p.code.encode());
+    loop {
+        match p.wait() {
+            Ok(Some((username, sk))) => return Ok((username, plaintext_client::plaintext_core::crypto::SecretKey::parse(&sk)?)),
+            Ok(None) => {}
+            Err(plaintext_client::Error::Server(404, _)) => return Err("the code expired; run `plaintext signin --qr` again".into()),
+            Err(plaintext_client::Error::Core(_)) => return Err("the answer to the code didn't come from a device that scanned it; run `plaintext signin --qr` again".into()),
+            Err(e) => return Err(e.into()),
+        }
+    }
 }
 
 fn key_cmd(k: KeyCmd) -> Res<()> {

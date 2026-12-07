@@ -26,7 +26,7 @@ sha2 = "0.10"
 subtle = "2"
 # Cancels a deleted account's Stripe subscription.
 ureq = { version = "3", default-features = false, features = ["rustls"] }
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "net"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync", "time"] }
 
 [dev-dependencies]
 # webauthn.rs checks core's passkeys too.

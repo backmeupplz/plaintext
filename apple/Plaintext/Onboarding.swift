@@ -41,6 +41,7 @@ struct Onboarding: View {
                         case .kit: KitStep()
                         case .biometrics: BiometricsStep()
                         case .username: UsernameStep()
+                        case .showCode: ShowCodeStep()
                         case .secretKey: SecretKeyStep()
                         case .password: PasswordStep()
                         }
@@ -62,7 +63,7 @@ struct Onboarding: View {
 
 @MainActor
 final class Flow: ObservableObject {
-    enum Step: Hashable { case server, create, kit, biometrics, username, secretKey, password }
+    enum Step: Hashable { case server, create, kit, biometrics, username, showCode, secretKey, password }
     enum Mode { case create, signIn }
 
     @Published var path: [Step] = []
@@ -576,25 +577,83 @@ struct UsernameStep: View {
     @State private var scanning = false
 
     var body: some View {
-        StepPage(title: "Sign in", subtitle: "Scan the code on your Emergency Kit, or the one under Settings → Add a device on a device where you're already signed in. Or type your Secret Key from the kit.") {
+        StepPage(title: "Sign in", subtitle: "Show a code your phone scans, if it's signed in to this account. Or scan the code on your Emergency Kit, or the one under Settings → Add a device on a device where you're already signed in, or type your Secret Key from the kit.") {
             Field(label: "Username") {
                 TextField("alex", text: $flow.username).plainInput().textContentType(.username)
             }
         } actions: {
-            Button { scanning = true } label: { Label("Scan from another device", systemImage: "qrcode.viewfinder") }
+            Button { flow.path.append(.showCode) } label: { Label("Show a code to scan", systemImage: "qrcode") }
                 .buttonStyle(PrimaryButtonStyle())
+            Button { scanning = true } label: { Label("Scan from another device", systemImage: "qrcode.viewfinder") }
+                .buttonStyle(SecondaryButtonStyle())
             Button("Enter Secret Key") { flow.path.append(.secretKey) }
                 .buttonStyle(SecondaryButtonStyle())
                 .disabled(!validUsername(username: flow.username.lowercased()))
         }
         .sheet(isPresented: $scanning) {
             CodeScanner(title: "Scan from another device", prompt: "Scan the code on your Emergency Kit, or on a signed-in device under Settings → Add a device.") { code in
+                if isPairingCode(code: code) { return "That's the code a new device shows. Scan it from a device that's already signed in, under Settings → your account → Add a device." }
                 guard let d = parseDeviceCode(code: code) else { return "That isn't a Plaintext sign-in code." }
                 (flow.server, flow.username, flow.secretKey) = (d.server, d.username, d.secretKey)
                 scanning = false
                 flow.path.append(.password)
                 return nil
             }
+        }
+    }
+}
+
+/// The other way round: this device shows a code, and a signed-in phone scans it and sends the username and Secret Key,
+/// sealed to this device (DESIGN "Signing in by showing a code"). Then only the password is left.
+struct ShowCodeStep: View {
+    @EnvironmentObject var flow: Flow
+    @EnvironmentObject var model: AppModel
+    @State private var code: String?
+    @State private var error: String?
+    /// Bumped by Refresh the code: a new code, and the old one's wait is ignored.
+    @State private var attempt = 0
+
+    var body: some View {
+        StepPage(title: "Scan this code with your phone", subtitle: "On a phone or tablet that's signed in to this account, open Settings, choose the account, then Add a device → Scan a code on the new device. Your password stays here: you'll type it next.") {
+            VStack(spacing: 16) {
+                if let code {
+                    QRImage(text: code).frame(maxWidth: 260)
+                    HStack(spacing: 8) {
+                        ProgressView().controlSize(.small)
+                        Text("Waiting for your phone…").foregroundStyle(Palette.muted)
+                    }
+                } else if error == nil {
+                    ProgressView()
+                }
+                if let error { Note(text: error, icon: "exclamationmark.circle", color: Palette.danger) }
+            }
+            .frame(maxWidth: .infinity)
+        } actions: {
+            if error != nil { Button("Refresh the code") { attempt += 1 }.buttonStyle(PrimaryButtonStyle()) }
+        }
+        .task(id: attempt) { await run() }
+    }
+
+    private func run() async {
+        (code, error) = (nil, nil)
+        let server = flow.server
+        do {
+            let p = try await model.call { try $0.startPairing(server: server) }
+            guard !Task.isCancelled else { return }
+            code = p.code()
+            // Each wait gives up after about 20 seconds; leaving the step stops asking again.
+            while !Task.isCancelled {
+                guard let d = try await Task.detached(operation: { try p.wait() }).value else { continue }
+                guard !Task.isCancelled else { return }
+                (flow.username, flow.secretKey) = (d.username, d.secretKey)
+                flow.path.removeLast()
+                flow.path.append(.password)
+                return
+            }
+        } catch {
+            guard !Task.isCancelled else { return }
+            code = nil
+            self.error = errorText(error)
         }
     }
 }

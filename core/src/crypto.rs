@@ -387,6 +387,64 @@ fn seal_to_key(ss_m: &[u8], ss_x: &[u8; 32], epk: &[u8; 32], rpk: &[u8; 32]) -> 
     k
 }
 
+// ---------- Pairing: a signed-in phone signs a new device in (DESIGN "Signing in by showing a code") ----------
+
+/// A pairing mailbox's public keys: `X25519 (32) ‖ ML-KEM-768 (1184)`.
+pub const PAIRING_PK_LEN: usize = 32 + KEM_PK_LEN;
+
+/// The new device's one-off keys for a pairing mailbox, and the secret its QR code
+/// carries but the server never sees.
+pub struct PairingKey {
+    enc: x25519_dalek::StaticSecret,
+    kem: KemKey,
+    pub secret: Zeroizing<[u8; 16]>,
+}
+
+impl PairingKey {
+    pub fn generate() -> Self {
+        PairingKey { enc: x25519_dalek::StaticSecret::from(random::<32>()), kem: kem_key(&random()), secret: Zeroizing::new(random()) }
+    }
+
+    /// What the mailbox holds for the phone to seal to.
+    pub fn public(&self) -> Vec<u8> {
+        [x25519_dalek::PublicKey::from(&self.enc).as_bytes(), &kem_pk(&self.kem)[..]].concat()
+    }
+
+    /// The phone's answer in mailbox `id`, if it came from someone who read the QR code.
+    pub fn open(&self, id: &Id, blob: &[u8]) -> Result<Zeroizing<Vec<u8>>, Error> {
+        let ad = ad("pairing", &[id]);
+        open(&pairing_secret_key(&self.secret), &ad, &open_from(&self.enc, &self.kem, &ad, blob)?)
+    }
+}
+
+/// What the QR code commits to: the mailbox's keys and the device name the phone
+/// shows, so the server can swap neither.
+pub fn pairing_hash(pk: &[u8], device: &str) -> [u8; 16] {
+    sha256(&[b"plaintext/v1/pairing-key".as_slice(), pk, &[0], device.as_bytes()].concat())[..16].try_into().expect("16 bytes")
+}
+
+/// Well-formed pairing keys.
+pub fn valid_pairing_pk(pk: &[u8]) -> bool {
+    pk.len() == PAIRING_PK_LEN && valid_kem_pk(&pk[32..])
+}
+
+/// The phone's side: seal `pt` to the mailbox's keys, and inside that under the
+/// QR code's secret, since the server knows the keys and could seal an answer of
+/// its own (its own account's Secret Key, to watch the person's password go by).
+pub fn seal_pairing(pk: &[u8], secret: &[u8; 16], id: &Id, pt: &[u8]) -> Result<Vec<u8>, Error> {
+    if !valid_pairing_pk(pk) {
+        return Err(Error::Tampered);
+    }
+    let ad = ad("pairing", &[id]);
+    seal_to(&pk[..32], &pk[32..], &ad, &seal(&pairing_secret_key(secret), &ad, pt))
+}
+
+fn pairing_secret_key(secret: &[u8; 16]) -> Key {
+    let mut k = Zeroizing::new([0u8; 32]);
+    Hkdf::<Sha256>::new(None, secret).expand(b"plaintext/v1/pairing-secret", &mut k[..]).expect("valid length");
+    k
+}
+
 /// What two people compare to be sure they see each other's real keys.
 pub fn fingerprint(username: &str, sign_pk: &[u8], enc_pk: &[u8], kem_pk: &[u8]) -> String {
     let h = sha256(&[b"plaintext/v1/fingerprint".as_slice(), username.as_bytes(), &[0], sign_pk, enc_pk, kem_pk].concat());

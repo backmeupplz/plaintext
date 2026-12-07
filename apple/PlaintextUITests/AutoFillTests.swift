@@ -267,6 +267,37 @@ final class AutoFillTests: XCTestCase {
         shot("deleted")
     }
 
+    /// Settings → alice → Add a device → Scan a code on the new device, with the code `plaintext signin --qr` shows
+    /// (PT_PAIR, pasted: the simulator has no camera). The phone names the device, and once confirmed the CLI gets
+    /// alice's Secret Key and signs in with her password (apple/autofill.sh checks that).
+    func testScanANewDevicesCode() throws {
+        try signIn(autoFill: false)
+        let tab = app.tabBars.buttons["Settings"]
+        if tab.exists { tab.tap() } else { wait(app.buttons["Settings"].firstMatch).tap() } // iPad: the sidebar's gear
+        wait(app.staticTexts["alice"]).tap()
+        let add = app.buttons["Add a device"]
+        for _ in 0..<6 where !(add.exists && add.isHittable) { app.swipeUp() }
+        wait(add).tap()
+        shot("add-a-device")
+        wait(app.buttons["Scan a code on the new device"]).tap()
+        let field = wait(app.textFields["plaintext:…"])
+        field.tap()
+        UIPasteboard.general.string = try XCTUnwrap(env["PT_PAIR"])
+        field.doubleTap()
+        if app.menuItems["Paste"].waitForExistence(timeout: 3) { app.menuItems["Paste"].tap() } else { field.typeText(env["PT_PAIR"]!) }
+        wait(app.buttons["Use this code"]).tap()
+        let sign = wait(app.alerts.buttons["Sign it in"], 30)
+        XCTAssertTrue(app.alerts.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Sign in CLI on '")).firstMatch.exists)
+        shot("who-asks")
+        sign.tap()
+        // After Face ID the sheet closes, so the toast isn't hidden under it.
+        _ = wait(app.staticTexts.matching(NSPredicate(format: "label ENDSWITH 'type your password there'")).firstMatch, 30)
+        let scan = app.buttons["Scan a code on the new device"]
+        for _ in 0..<10 where scan.exists { sleep(1) }
+        XCTAssertFalse(scan.exists)
+        shot("answered")
+    }
+
     func testFillsALoginInSafari() throws {
         try signIn()
         openInSafari(try XCTUnwrap(env["PT_SITE"]))

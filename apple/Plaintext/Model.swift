@@ -398,6 +398,12 @@ final class AppModel: ObservableObject {
     /// Nothing in the keychain can resume a session: biometrics are off or unavailable.
     private var sessionsStored: Bool { UserDefaults.standard.bool(forKey: Prefs.biometrics) && Biometrics.available }
 
+    /// Face ID, Touch ID or the passcode before the Secret Key leaves this device; one without a passcode can't ask.
+    func confirmOwner(reason: String) async -> Bool {
+        guard LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: nil) else { return true }
+        return await authenticate(reason: reason) != nil
+    }
+
     private func authenticate(reason: String) async -> LAContext? {
         let ctx = LAContext()
         #if os(iOS)

@@ -503,6 +503,103 @@ fn secret_key_survives_a_failed_login_after_signup() {
     assert!(s.admin, "the account was created, as the server's first");
 }
 
+/// A new device shows a code, a signed-in one scans it and answers, and the new one
+/// signs in with just the password (DESIGN "Signing in by showing a code").
+#[test]
+fn signing_in_by_showing_a_code() {
+    // The hourly limit's clock pinned, so a run can't straddle an hour.
+    let (url, path) = server_with(plaintext_server::Config { setup_code: Some("first-run-code".into()), limit_clock: Some(|| 0), ..Default::default() });
+    let (sk, mut alice) = join(Http::new(&url), "alice", "alice pw", Some("first-run-code"), "phone");
+    let db = plaintext_server::open_db(path.to_str().unwrap()).unwrap();
+
+    let new = Pairing::start(Http::new(&url), &url, "Linux").unwrap();
+    let code = new.code.encode();
+    assert!(code.starts_with("plaintext:pair:") && code.ends_with(&url));
+    let req = alice.pairing_request(&code).unwrap();
+    // The address only when it's worth showing: a loopback one is a proxy's.
+    assert_eq!((req.device.as_str(), req.ip.as_str()), ("Linux", ""));
+    // The new device is already waiting when the answer comes, and only one wait at a time.
+    let (a, b) = std::thread::scope(|t| {
+        let (a, b) = (t.spawn(|| new.wait()), t.spawn(|| new.wait()));
+        std::thread::sleep(std::time::Duration::from_secs(2));
+        alice.answer_pairing(&req, &sk).unwrap();
+        (a.join().unwrap(), b.join().unwrap())
+    });
+    let answer = Some(("alice".into(), sk.encode()));
+    let (got, other) = if a.as_ref().is_ok_and(|r| *r == answer) { (a, b) } else { (b, a) };
+    assert_eq!(got.unwrap(), answer);
+    assert_eq!(status(other), 409, "one wait per mailbox");
+    login(&url, "alice pw", &SecretKey::parse(&sk.encode()).unwrap());
+    // Single use: answered and taken, the mailbox is gone.
+    assert_eq!(status(new.wait()), 404);
+    assert_eq!(status(alice.pairing_request(&code)), 404);
+    assert_eq!(status(alice.answer_pairing(&req, &sk)), 404);
+
+    // Answered once only, and only with this account's Secret Key.
+    let new = Pairing::start(Http::new(&url), &url, "Linux").unwrap();
+    let req = alice.pairing_request(&new.code.encode()).unwrap();
+    assert!(matches!(alice.answer_pairing(&req, &SecretKey::generate()), Err(Error::Refused(_))));
+    alice.answer_pairing(&req, &sk).unwrap();
+    assert_eq!(status(alice.answer_pairing(&req, &sk)), 404);
+    // Only the new device's token takes the answer.
+    let stolen = Pairing { token: "guess".into(), ..Pairing::start(Http::new(&url), &url, "x").unwrap() };
+    let stolen = Pairing { code: new.code.clone(), ..stolen };
+    assert_eq!(status(stolen.wait()), 404);
+    assert!(new.wait().unwrap().is_some());
+
+    // The code commits to the keys and the device name: a server that swaps either is caught.
+    let new = Pairing::start(Http::new(&url), &url, "Linux").unwrap();
+    db.execute("UPDATE pairings SET device = 'Alice''s Linux' WHERE id = ?", [&new.code.id.0[..]]).unwrap();
+    assert!(matches!(alice.pairing_request(&new.code.encode()), Err(Error::Core(plaintext_core::Error::Tampered))));
+    let other = Pairing::start(Http::new(&url), &url, "Linux").unwrap();
+    db.execute("UPDATE pairings SET device = 'Linux', pk = (SELECT pk FROM pairings WHERE id = ?1) WHERE id = ?2", [&other.code.id.0[..], &new.code.id.0[..]]).unwrap();
+    assert!(matches!(alice.pairing_request(&new.code.encode()), Err(Error::Core(plaintext_core::Error::Tampered))));
+    // Nor can it answer for the phone: it knows the keys, not the code's secret.
+    let pk: Vec<u8> = db.query_row("SELECT pk FROM pairings WHERE id = ?", [&other.code.id.0[..]], |r| r.get(0)).unwrap();
+    let mallory = SecretKey::generate();
+    let forged = plaintext_core::crypto::seal_pairing(&pk, &[0; 16], &other.code.id.0, device_code(&url, "mallory", &mallory.encode()).as_bytes()).unwrap();
+    db.execute("UPDATE pairings SET sealed = ? WHERE id = ?", [&forged[..], &other.code.id.0[..]]).unwrap();
+    assert!(matches!(other.wait(), Err(Error::Core(plaintext_core::Error::Tampered))));
+
+    // Nor answer for another server than the one the code is for.
+    let new = Pairing::start(Http::new(&url), &url, "Linux").unwrap();
+    let pk: Vec<u8> = db.query_row("SELECT pk FROM pairings WHERE id = ?", [&new.code.id.0[..]], |r| r.get(0)).unwrap();
+    let elsewhere = plaintext_core::crypto::seal_pairing(&pk, &new.code.secret, &new.code.id.0, device_code("https://vault.example.com", "alice", &sk.encode()).as_bytes()).unwrap();
+    db.execute("UPDATE pairings SET sealed = ? WHERE id = ?", [&elsewhere[..], &new.code.id.0[..]]).unwrap();
+    assert!(matches!(new.wait(), Err(Error::Core(plaintext_core::Error::Tampered))));
+    // A device name can't break the phone's question across lines or turn it around.
+    let new = Pairing::start(Http::new(&url), &url, "Li\u{2028}nux\u{202e}\n").unwrap();
+    assert_eq!(alice.pairing_request(&new.code.encode()).unwrap().device, "Linux");
+    // Nor hide in invisible characters and show as a blank.
+    let new = Pairing::start(Http::new(&url), &url, "\u{202e}\u{200b}\u{3164}\u{feff}").unwrap();
+    assert_eq!(alice.pairing_request(&new.code.encode()).unwrap().device, "a device with no name");
+    // Agents have no Secret Key to send, and can't read a mailbox.
+    let bot = Session::login(Http::new(&url), &derive_agent(&alice.create_agent("pair-bot").unwrap().0), "ci").unwrap();
+    assert_eq!(status(bot.pairing_request(&new.code.encode())), 403);
+
+    // The session's token goes only to its own server.
+    let mut elsewhere = PairingCode::parse(&Pairing::start(Http::new(&url), &url, "Linux").unwrap().code.encode()).unwrap();
+    elsewhere.server = "https://vault.example.com".into();
+    assert!(matches!(alice.pairing_request(&elsewhere.encode()), Err(Error::Refused(_))));
+    assert!(PairingCode::parse("plaintext:pair:00:11:22:x").is_none() && PairingCode::parse(&device_code(&url, "alice", &sk.encode())).is_none());
+
+    // Reading a mailbox takes a session; an expired one is never served.
+    let new = Pairing::start(Http::new(&url), &url, "Linux").unwrap();
+    assert_eq!(status(call::<_, PairingInfo>(&Http::new(&url), "GET", &format!("/v1/pairing/{}", new.code.id), None, NONE)), 401);
+    db.execute("UPDATE pairings SET expires = 0", []).unwrap();
+    assert_eq!(status(alice.pairing_request(&new.code.encode())), 404);
+    assert_eq!(status(new.wait()), 404);
+    // Bad keys are refused.
+    let bad = PairingStart { pk: B64(vec![0; 10]), device: "x".into() };
+    assert_eq!(status(call::<_, PairingStarted>(&Http::new(&url), "POST", "/v1/pairing", None, Some(&bad))), 400);
+    // 20 mailboxes an hour from one address, on a server with closed signups too.
+    let refused = (0..30).map(|_| Pairing::start(Http::new(&url), &url, "Linux")).find(|r| r.is_err());
+    assert_eq!(status(refused.expect("refused at last")), 429);
+    let opened: u64 = db.query_row("SELECT COUNT(*) FROM pairings", [], |r| r.get(0)).unwrap();
+    let taken = 4; // answered (or forged) and taken above, so deleted
+    assert_eq!(opened + taken, 20);
+}
+
 #[test]
 fn plain_http_only_on_local_networks() {
     for ok in ["https://vault.example.com", "http://localhost:8080", "http://127.0.0.1:1", "http://192.168.1.5", "http://10.0.0.2:8080",

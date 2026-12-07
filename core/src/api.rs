@@ -754,10 +754,18 @@ pub struct TeamSeats {
 /// The longest team name, in characters.
 pub const TEAM_NAME_MAX: usize = 64;
 
-/// Text from the server made safe to show as plain text: no control or
-/// direction-changing characters (but `\n` when `lines`), at most `max` characters, trimmed.
+/// Text from the server (or a device that names itself) made safe to show as plain
+/// text: no control, line-breaking, direction-changing or invisible characters (but `\n`
+/// when `lines`; joiners stay, for emoji and scripts that need them), at most `max`
+/// characters, trimmed.
 pub fn safe_text(s: &str, max: usize, lines: bool) -> String {
-    let bidi = |c: char| matches!(c, '\u{061c}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}');
+    let bidi = |c: char| {
+        matches!(
+            c,
+            '\u{ad}' | '\u{34f}' | '\u{61c}' | '\u{115f}' | '\u{1160}' | '\u{17b4}' | '\u{17b5}' | '\u{180e}' | '\u{200b}' | '\u{200e}' | '\u{200f}'
+                | '\u{2028}' | '\u{2029}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{2069}' | '\u{3164}' | '\u{feff}' | '\u{ffa0}'
+        )
+    };
     let t: String = s.chars().filter(|&c| (lines && c == '\n') || !(c.is_control() || bidi(c))).take(max).collect();
     t.trim().into()
 }
@@ -818,4 +826,49 @@ pub struct AuditEntry {
     pub ts: u64,
     pub username: String,
     pub action: String,
+}
+
+/// `POST /v1/pairing` (no session): a new device opens a mailbox for a signed-in
+/// device to answer (DESIGN "Signing in by showing a code").
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct PairingStart {
+    /// `crypto::PairingKey::public`.
+    pub pk: B64,
+    /// What the signed-in device shows it as.
+    pub device: String,
+}
+
+/// Its mailbox, and the token only the new device reads the answer with.
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct PairingStarted {
+    pub id: Hex,
+    pub token: String,
+}
+
+/// `GET /v1/pairing/{id}` (a session): what the signed-in device seals to and shows.
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct PairingInfo {
+    pub pk: B64,
+    pub device: String,
+    /// The address the mailbox was opened from.
+    pub ip: String,
+}
+
+/// `PUT /v1/pairing/{id}` (a session): the answer, `crypto::seal_pairing`.
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct PairingAnswer {
+    pub sealed: B64,
+}
+
+/// `POST /v1/pairing/{id}/take`: the new device waits up to about 20 seconds for
+/// the answer, which the server then deletes with the mailbox.
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct PairingTake {
+    pub token: String,
+}
+
+/// Its answer: `None` while there's none yet.
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct PairingTaken {
+    pub sealed: Option<B64>,
 }

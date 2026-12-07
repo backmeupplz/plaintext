@@ -813,6 +813,12 @@ pub fn parse_device_code(code: String) -> Option<DeviceCode> {
     Some(DeviceCode { server, username, secret_key })
 }
 
+/// A code a new device shows to be signed in from a signed-in one (`PlaintextApp::pairing_request`).
+#[uniffi::export]
+pub fn is_pairing_code(code: String) -> bool {
+    plaintext_client::PairingCode::parse(&code).is_some()
+}
+
 /// An invite as a link or QR: `plaintext:invite:<code>:<server>`. A bare code
 /// (or a server setup code) parses too, without a server.
 #[uniffi::export]
@@ -1041,6 +1047,55 @@ pub struct PlaintextApp {
     vaults: RwLock<Vec<VaultInfo>>,
     /// A sign-in waiting for its security key (`KeyNeeded`), with its server.
     pending: Mutex<Option<(String, Pending<Http>)>>,
+}
+
+/// A new device's open pairing mailbox (DESIGN "Signing in by showing a code"):
+/// show `code` as a QR code, then call `wait` until it gives the sign-in.
+#[derive(uniffi::Object)]
+pub struct Pairing {
+    inner: plaintext_client::Pairing<Http>,
+    server: String,
+}
+
+#[uniffi::export]
+impl Pairing {
+    /// What the signed-in device scans.
+    pub fn code(&self) -> String {
+        self.inner.code.encode()
+    }
+
+    /// Blocks up to about 20 seconds: the server, username and Secret Key once a
+    /// signed-in device answered (then ask for the password), or `None` to wait again.
+    /// After five minutes the code expires and this fails: start a new one.
+    pub fn wait(&self) -> Res<Option<DeviceCode>> {
+        match self.inner.wait() {
+            Ok(r) => Ok(r.map(|(username, secret_key)| DeviceCode { server: self.server.clone(), username, secret_key })),
+            Err(ClientError::Server(404, _)) => Err(PlaintextError::Invalid { message: "this code expired: show a new one".into() }),
+            Err(ClientError::Core(_)) => Err(PlaintextError::Invalid { message: "the answer to this code didn't come from a device that scanned it: show a new one".into() }),
+            Err(e) => Err(e.into()),
+        }
+    }
+}
+
+/// A scanned pairing code, checked (`PlaintextApp::pairing_request`): ask the person,
+/// then `PlaintextApp::answer_pairing` with it.
+#[derive(uniffi::Object)]
+pub struct PairingAsk {
+    account: String,
+    req: plaintext_client::PairingRequest,
+}
+
+#[uniffi::export]
+impl PairingAsk {
+    /// The new device's name for itself.
+    pub fn device(&self) -> String {
+        self.req.device.clone()
+    }
+
+    /// The address it showed the code from, as the server saw it.
+    pub fn ip(&self) -> String {
+        self.req.ip.clone()
+    }
 }
 
 fn not_found(what: &str) -> PlaintextError {
@@ -1419,6 +1474,38 @@ impl PlaintextApp {
         let _ = std::fs::remove_dir_all(self.dir_for(&s.account));
         let _ = std::fs::remove_file(self.trust_file(&a.server, &s.account.id));
         Ok(())
+    }
+
+    /// Show a code a signed-in device scans to sign this one in, on `server`.
+    pub fn start_pairing(&self, server: String) -> Res<Arc<Pairing>> {
+        let server = normalize_server(&server)?;
+        match plaintext_client::Pairing::start(Http::new(&server), &server, &self.device) {
+            Ok(inner) => Ok(Arc::new(Pairing { inner, server })),
+            Err(ClientError::Server(404 | 405, _)) => Err(PlaintextError::Invalid { message: "this server can't show a sign-in code yet: its operator needs to update it".into() }),
+            Err(e) => Err(e.into()),
+        }
+    }
+
+    /// A code a new device shows, scanned on this one: checked against the account's
+    /// server and the mailbox's keys. Show who asks, then `answer_pairing`.
+    pub fn pairing_request(&self, account: String, code: String) -> Res<Arc<PairingAsk>> {
+        let req = self.peek(&account, |s| match s.pairing_request(&code) {
+            Ok(r) => Ok(r),
+            Err(ClientError::Server(404, _)) => Err(PlaintextError::Invalid { message: "that code expired or was already used: show a new one on the new device".into() }),
+            Err(ClientError::Core(_)) => Err(PlaintextError::Invalid { message: "the server changed what that code asks for, so it wasn't used".into() }),
+            Err(e) => Err(e.into()),
+        })?;
+        Ok(Arc::new(PairingAsk { account, req }))
+    }
+
+    /// Sign the new device in: it gets this account's username and Secret Key (never a
+    /// session) and still needs the password. Ask for biometrics first, as the kit does.
+    pub fn answer_pairing(&self, ask: Arc<PairingAsk>, secret_key: String) -> Res<()> {
+        let sk = SecretKey::parse(&secret_key)?;
+        self.peek(&ask.account, |s| match s.answer_pairing(&ask.req, &sk) {
+            Err(ClientError::Server(404, _)) => Err(PlaintextError::Invalid { message: "that code expired or was already used: show a new one on the new device".into() }),
+            r => Ok(r?),
+        })
     }
 
     /// The QR another device scans to sign in (needs this account's Secret Key).

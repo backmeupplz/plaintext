@@ -306,7 +306,7 @@ struct AccountSettings: View {
             await load()
             loading = false
         }
-        .sheet(isPresented: Binding(get: { deviceCode != nil }, set: { if !$0 { deviceCode = nil } })) { AddDeviceSheet(code: deviceCode ?? "") }
+        .sheet(isPresented: Binding(get: { deviceCode != nil }, set: { if !$0 { deviceCode = nil } })) { AddDeviceSheet(known: known, code: deviceCode ?? "") }
         .sheet(isPresented: $changing) { ChangePassword(known: known) }
         // Deleted: this screen has nothing left to show.
         .sheet(isPresented: $deleting, onDismiss: { if model.known(known.id) == nil { dismiss() } }) { DeleteAccount(known: known) }
@@ -396,10 +396,20 @@ struct AccountSettings: View {
     }
 }
 
+/// Add a device, either way round: scan the code a new device shows (DESIGN "Signing in by showing a code"), or show
+/// this one's sign-in code (server, username and Secret Key) for the new one to scan.
 struct AddDeviceSheet: View {
+    @EnvironmentObject var model: AppModel
+    let known: KnownAccount
     let code: String
     @Environment(\.dismiss) private var dismiss
     @State private var shown = false
+    @State private var scanning = false
+    /// The scanned code's request, asked about once the scanner has gone (an alert over a closing sheet can be lost).
+    @State private var scanned: PairingAsk?
+    @State private var ask: PairingAsk?
+    @State private var answering = false
+    @State private var error: String?
     #if os(iOS)
     @State private var captured = UIScreen.main.isCaptured
     #else
@@ -409,7 +419,18 @@ struct AddDeviceSheet: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 20) {
-                Text("On the new device, choose Sign in, then Scan from another device. This code holds your Secret Key, so only show it to your own devices.")
+                Text("On the new device, choose Sign in, then Show a code to scan, and scan it here.")
+                    .foregroundStyle(Palette.muted)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button { scanned = nil; error = nil; scanning = true } label: {
+                    if answering { ProgressView().tint(Palette.accentFg) } else { Label("Scan a code on the new device", systemImage: "qrcode.viewfinder") }
+                }
+                .buttonStyle(PrimaryButtonStyle(busy: answering))
+                .frame(maxWidth: 260)
+                .disabled(answering)
+                if let error { Note(text: error, icon: "exclamationmark.circle", color: Palette.danger) }
+                Text("Or show this device's code for the new one to scan: choose Scan from another device there. This code holds your Secret Key, so only show it to your own devices.")
                     .foregroundStyle(Palette.muted)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
@@ -423,7 +444,7 @@ struct AddDeviceSheet: View {
                             shown = false
                         }
                 } else {
-                    Button("Show the code") { shown = true }.buttonStyle(PrimaryButtonStyle()).frame(maxWidth: 260)
+                    Button("Show the code") { shown = true }.buttonStyle(SecondaryButtonStyle()).frame(maxWidth: 260)
                 }
                 Spacer()
             }
@@ -437,10 +458,47 @@ struct AddDeviceSheet: View {
             .navigationTitle("Add a device")
             .inlineTitle()
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .sheet(isPresented: $scanning, onDismiss: { (ask, scanned) = (scanned, nil) }) {
+                CodeScanner(title: "Scan the new device's code", prompt: "On the new device, choose Sign in, then Show a code to scan.") { c in
+                    guard isPairingCode(code: c) else { return "That isn't a code from a new device's sign-in screen." }
+                    do {
+                        scanned = try await model.call { [known] in try $0.pairingRequest(account: known.id, code: c) }
+                        return nil
+                    } catch { return errorText(error) }
+                }
+            }
+            .alert(
+                "Sign in \(ask?.device() ?? "") as \(known.name)?",
+                isPresented: Binding(get: { ask != nil }, set: { if !$0 { ask = nil } }),
+                presenting: ask
+            ) { a in
+                Button("Sign it in") { answer(a) }
+                Button("Cancel", role: .cancel) {}
+            } message: { a in
+                Text("Only do this for a code on a screen in front of you. Someone who shows you a code, on a call say, is trying to get into your account. That device gets your username and Secret Key, and still needs your password." + (a.ip().isEmpty ? "" : " It asked from \(a.ip())."))
+            }
         }
         #if os(macOS)
         .frame(width: 420, height: 480)
         #endif
+    }
+}
+
+extension AddDeviceSheet {
+    private func answer(_ a: PairingAsk) {
+        error = nil
+        guard let sk = Keychain.secretKey(for: known) else { return error = "This device lost its copy of the Secret Key. Sign in again with your Emergency Kit." }
+        answering = true
+        Task {
+            defer { answering = false }
+            guard await model.confirmOwner(reason: "Sign in \(a.device())") else { return }
+            do {
+                try await model.call { try $0.answerPairing(ask: a, secretKey: sk) }
+                // The toast shows under this sheet: close it first.
+                dismiss()
+                model.flash("\(a.device()) is signing in: type your password there")
+            } catch { self.error = errorText(error) }
+        }
     }
 }
 

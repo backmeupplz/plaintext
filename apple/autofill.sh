@@ -8,6 +8,8 @@
 # With COPY=1 it checks that Copy in a revealed password takes all of it.
 # With SHOTS=1 it takes screenshots of the password generator's button and sheet.
 # With DELETE=1 it deletes alice from Settings → her account → Delete account.
+# With PAIR=1 the CLI signs in as a new device by showing a code (`plaintext signin --qr`), which alice scans
+# (pastes) under Settings → her account → Add a device; the CLI must then sign in with her password.
 # With STORE=1 it takes the App Store screenshots: alice joins an admin's server on a trial with the App
 # Store's plans and some demo items. The Simulator's StoreKit shows the plans' real prices, so the plan shot is also
 # the subscriptions' App Review screenshot.
@@ -71,7 +73,7 @@ auth.onclick = async () => {
 HTML
 (cd "$tmp" && exec python3 -m http.server 7985 --bind 127.0.0.1 >/dev/null 2>&1) &
 site=$!
-trap 'kill $server $site ${matcher:-} 2>/dev/null; rm -rf "$tmp"' EXIT
+trap 'kill $server $site ${matcher:-} ${pairer:-} 2>/dev/null; rm -rf "$tmp"' EXIT
 sleep 1
 url=http://127.0.0.1:7984
 pw="alice's long password"
@@ -126,6 +128,15 @@ tests=-only-testing:PlaintextUITests/AutoFillTests/testFillsALoginInSafari
 [ "${CX:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testCredentialExchangeFromPasswords
 [ "${DELETE:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testDeleteAccount
 [ "${STORE:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testStoreScreens
+if [ "${PAIR:-}" = 1 ]; then
+  tests=-only-testing:PlaintextUITests/AutoFillTests/testScanANewDevicesCode
+  # The new device waits for the app, then types alice's password.
+  sed 's/set timeout 60/set timeout 600/' "$tmp/pt.exp" >"$tmp/pair.exp"
+  PT_PW=$pw PLAINTEXT_HOME="$tmp/newdevice" PLAINTEXT_KEYCHAIN=file expect "$tmp/pair.exp" target/debug/plaintext signin --qr --server $url >"$tmp/pair.log" 2>&1 &
+  pairer=$!
+  for _ in $(seq 30); do grep -q '^plaintext:pair:' "$tmp/pair.log" && break; sleep 1; done
+  export TEST_RUNNER_PT_PAIR="$(grep -o '^plaintext:pair:[^[:space:]]*' "$tmp/pair.log")"
+fi
 # A name means the newest runtime's simulator: pass an id for an older one.
 dest=name; echo "$sim" | grep -Eq '^[0-9A-F-]{36}$' && dest=id
 TEST_RUNNER_PT_SERVER=$url TEST_RUNNER_PT_SECRET_KEY=$sk TEST_RUNNER_PT_PASSWORD=$pw TEST_RUNNER_PT_SITE=http://localhost:7985/ \
@@ -134,3 +145,8 @@ TEST_RUNNER_PT_SERVER=$url TEST_RUNNER_PT_SECRET_KEY=$sk TEST_RUNNER_PT_PASSWORD
 mkdir -p "$out"
 xcrun xcresulttool export attachments --path "$tmp/result.xcresult" --output-path "$out" >/dev/null || true
 [ -z "${status:-}" ] || { cp -R "$tmp/result.xcresult" "$out/"; tail -20 "$tmp/server.log"; exit "$status"; }
+if [ "${PAIR:-}" = 1 ]; then
+  for _ in $(seq 60); do grep -q 'Signed in as alice' "$tmp/pair.log" && break; sleep 1; done
+  grep -q 'Signed in as alice' "$tmp/pair.log" || { echo "the CLI didn't sign in from the scanned code:" >&2; grep -v '▀\|▄\|█' "$tmp/pair.log" >&2; exit 1; }
+  echo "The CLI signed in as alice from the code the app scanned."
+fi
