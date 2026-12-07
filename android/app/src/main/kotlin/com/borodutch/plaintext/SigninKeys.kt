@@ -1,6 +1,7 @@
 package com.borodutch.plaintext
 
 import android.app.Activity
+import android.util.Log
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -184,9 +185,11 @@ private fun AddSigninKeyDialog(account: String, have: List<SigninKeyData>, onDis
     var waiting by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var step by remember { mutableStateOf<String?>(null) }
+    var attempt by remember { mutableStateOf(0) } // a new attempt finds a key that's still plugged in
     // The credential the key made (with its RP ID), kept for another tap when proving it didn't get through.
     var made by remember { mutableStateOf<Pair<String, ByteArray>?>(null) }
-    if (waiting) DisposableEffect(Unit) {
+    if (waiting) DisposableEffect(attempt) {
         val activity = context as Activity
         val yk = YubiKitManager(context)
         val inUse = AtomicBoolean(false)
@@ -197,20 +200,28 @@ private fun AddSigninKeyDialog(account: String, have: List<SigninKeyData>, onDis
                 try {
                     val codes = withContext(Dispatchers.IO) {
                         Ctap(device).use { key ->
-                            val (rp, reg) = made ?: model.core.signinKeyRequest(account).let { r -> r.rpId to key.register(r, have.map { it.id }, pin) }.also { made = it }
+                            // Two touches: one makes the login, the other proves it (a fingerprint on a YubiKey Bio).
+                            val (rp, reg) = made ?: model.core.signinKeyRequest(account).let { r ->
+                                step = "Touch the key now (1 of 2)."
+                                r.rpId to key.register(r, have.map { it.id }, pin)
+                            }.also { made = it }
                             val proof = model.core.signinKeyProof(account, reg)
+                            step = "Touch the key once more (2 of 2)."
                             val (authData, signature) = key.prove(rp, proof)
+                            step = "Saving…"
                             model.core.addSigninKey(account, sk!!, password, name.trim(), proof, SigninKeyAnswer(authData, signature))
                         }
                     }
                     onAdded(codes)
-                } catch (e: Exception) {
+                } catch (e: Throwable) {
+                    Log.w("Plaintext", "adding a security key", e)
                     val (text, retry) = keyError(e)
                     error = text
                     // Back to the form for a wrong password, PIN or name; the server's refusal spent the proof too.
                     if (!retry) { waiting = false; made = null }
                 } finally {
                     busy = false
+                    step = null
                     inUse.set(false)
                 }
             }
@@ -244,13 +255,14 @@ private fun AddSigninKeyDialog(account: String, have: List<SigninKeyData>, onDis
                     if (sk == null) ErrorNote("This device lost its copy of the Secret Key. Sign in again with your Emergency Kit.")
                 } else Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (busy) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp) else Icon(Icons.Rounded.Nfc, null, tint = P.muted)
-                    Text(if (busy) "Keep holding the key, and touch it if it blinks…" else "Hold the key to the back of the phone, or plug it in and touch it when it blinks.")
+                    Text(if (busy) step ?: "Keep holding the key…" else "Hold the key to the back of the phone, or plug it in and touch it when it blinks.")
                 }
                 ErrorNote(error)
             }
         },
         confirmButton = {
             if (!waiting) TextButton(enabled = sk != null && name.isNotBlank() && password.isNotEmpty(), onClick = { error = null; waiting = true }) { Text("Continue") }
+            else if (!busy && error != null) TextButton(onClick = { error = null; attempt++ }) { Text("Try again") }
         },
         dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text("Cancel") } },
     )
