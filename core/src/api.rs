@@ -657,6 +657,109 @@ pub struct ServerInfo {
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct NewInvite {
     pub id: Hex,
+    /// Also invite whoever signs up with it to the inviter's team, which they own (DESIGN "Teams").
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub team: bool,
+}
+
+// ---------- Teams (DESIGN "Teams") ----------
+
+/// `GET /v1/team`: the caller's team, if any, and the teams inviting them.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+pub struct TeamView {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub team: Option<Team>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub invites: Vec<TeamInvite>,
+}
+
+/// A team as its members see it; `members`, `invited`, `checkout` and `manage` only
+/// for its owner. `name` is the server's word: show it as plain text (`safe_text`).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Team {
+    pub id: Hex,
+    pub name: String,
+    pub owner: String,
+    /// Members it has paid for, the owner's seat included (0 before it pays).
+    pub seats: u32,
+    /// Seats the owner asked for: what `checkout` sells. People may join up to
+    /// these, but the team covers only `seats` of them.
+    #[serde(default)]
+    pub asked: u32,
+    /// How far its payments reach (seconds since 1970; `None`: it has never paid).
+    /// Its members keep its cover for as long again as it covered them, up to 30 days more.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub until: Option<u64>,
+    /// It pays now, by the server's clock.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub paid: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub members: Vec<TeamMember>,
+    /// People invited and not yet joined.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub invited: Vec<String>,
+    /// Where the owner pays for `seats` seats: a Stripe Checkout Session, offered
+    /// where an app may offer `AccountResponse::checkout`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub checkout: Option<String>,
+    /// Stripe's customer portal, for the owner who bought the subscription.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub manage: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct TeamMember {
+    pub username: String,
+    /// When they joined (seconds since 1970).
+    pub joined: u64,
+    /// Their last sign-in, by their device's clock (ms since 1970; 0: never).
+    pub last_active: u64,
+    /// The team pays for them: they're within its seats (the owner first, then by joining).
+    pub covered: bool,
+}
+
+/// A team inviting the caller: its name (plain text, `safe_text`) and owner.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct TeamInvite {
+    pub team: Hex,
+    pub name: String,
+    pub owner: String,
+}
+
+/// `POST /v1/team`.
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct NewTeam {
+    pub name: String,
+    pub seats: u32,
+}
+
+/// `POST /v1/team/join`, `/v1/team/decline`.
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct TeamChoice {
+    pub team: Hex,
+}
+
+/// `POST /v1/team/invites`, `PUT /v1/team/owner`.
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct TeamPerson {
+    pub username: String,
+}
+
+/// `PUT /v1/team/seats`.
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct TeamSeats {
+    pub seats: u32,
+}
+
+/// The longest team name, in characters.
+pub const TEAM_NAME_MAX: usize = 64;
+
+/// Text from the server made safe to show as plain text: no control or
+/// direction-changing characters (but `\n` when `lines`), at most `max` characters, trimmed.
+pub fn safe_text(s: &str, max: usize, lines: bool) -> String {
+    let bidi = |c: char| matches!(c, '\u{061c}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}');
+    let t: String = s.chars().filter(|&c| (lines && c == '\n') || !(c.is_control() || bidi(c))).take(max).collect();
+    t.trim().into()
 }
 
 // ---------- Inbox, links, audit ----------

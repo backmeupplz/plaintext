@@ -412,10 +412,9 @@ const NOTICE_CHARS: usize = 4000;
 /// an id the server would refuse to dismiss (over 64 bytes), it's no notice.
 fn safe_notice(n: Option<&Notice>) -> Option<Notice> {
     let n = n.filter(|n| n.id.len() <= 64)?;
-    let bidi = |c: char| matches!(c, '\u{061c}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}');
-    let text: String = n.text.chars().filter(|&c| c == '\n' || !(c.is_control() || bidi(c))).take(NOTICE_CHARS).collect();
+    let text = plaintext_core::api::safe_text(&n.text, NOTICE_CHARS, true);
     let url = n.url.clone().filter(|u| notice_link_ok(u));
-    (!text.trim().is_empty()).then(|| Notice { id: n.id.clone(), text: text.trim().into(), url })
+    (!text.is_empty()).then(|| Notice { id: n.id.clone(), text, url })
 }
 
 /// A vault by id prefix or name (case-insensitive). A full id wins over a vault
@@ -2188,11 +2187,109 @@ impl<T: AsyncTransport> Session<T> {
 
     /// See `invite`.
     pub async fn invite_async(&mut self) -> Result<String> {
+        self.invite_code_async(false).await
+    }
+
+    /// An invite code; with `team`, whoever signs up with it is also invited to the
+    /// team this account owns (DESIGN "Teams").
+    pub async fn invite_code_async(&mut self, team: bool) -> Result<String> {
         let (id, code) = self.keyring.new_invite();
         self.keyring_dirty = true;
         self.save_keyring_async().await?;
-        self.call_async::<()>("POST", "/v1/invites", Some(&NewInvite { id })).await?;
+        self.call_async::<()>("POST", "/v1/invites", Some(&NewInvite { id, team })).await?;
         Ok(code)
+    }
+
+    // ---------- Teams (DESIGN "Teams") ----------
+
+    /// This account's team and the teams inviting it, made safe to show: names as
+    /// plain text, usernames only if they are ones, and payment links only to Stripe's
+    /// own pages.
+    pub async fn team_async(&self) -> Result<TeamView> {
+        let mut v: TeamView = self.call_async("GET", "/v1/team", NONE).await?;
+        let name = |s: &str| plaintext_core::api::safe_text(s, TEAM_NAME_MAX, false);
+        let user = plaintext_core::identity::valid_username;
+        if let Some(t) = v.team.as_mut() {
+            if !user(&t.owner) {
+                return Err(Error::Refused("the server named a team owner that isn't a username".into()));
+            }
+            t.name = name(&t.name);
+            t.members.retain(|m| user(&m.username));
+            t.invited.retain(|u| user(u));
+            t.checkout = t.checkout.take().filter(|u| stripe_page(u));
+            t.manage = t.manage.take().filter(|u| manage_page(u));
+        }
+        v.invites.retain(|i| user(&i.owner));
+        v.invites.iter_mut().for_each(|i| i.name = name(&i.name));
+        Ok(v)
+    }
+
+    /// Make a team this account owns, paying for `seats` members (its own seat included).
+    pub async fn create_team_async(&self, name: &str, seats: u32) -> Result<TeamView> {
+        self.call_async::<TeamView>("POST", "/v1/team", Some(&NewTeam { name: name.into(), seats })).await?;
+        self.team_async().await
+    }
+
+    /// Delete the team this account owns: its subscription is cancelled, and its members keep its cover for a while.
+    pub async fn delete_team_async(&self) -> Result<()> {
+        self.call_async("DELETE", "/v1/team", NONE).await
+    }
+
+    /// Invite a person (by username) to the team this account owns.
+    pub async fn team_invite_async(&self, username: &str) -> Result<()> {
+        self.call_async("POST", "/v1/team/invites", Some(&TeamPerson { username: username.into() })).await
+    }
+
+    /// Take back an invite to the team this account owns.
+    pub async fn team_uninvite_async(&self, username: &str) -> Result<()> {
+        self.call_async("DELETE", &format!("/v1/team/invites/{username}"), NONE).await
+    }
+
+    /// Join a team that invited this account.
+    pub async fn join_team_async(&self, team: &Hex) -> Result<()> {
+        self.call_async("POST", "/v1/team/join", Some(&TeamChoice { team: *team })).await
+    }
+
+    /// Decline a team's invite.
+    pub async fn decline_team_async(&self, team: &Hex) -> Result<()> {
+        self.call_async("POST", "/v1/team/decline", Some(&TeamChoice { team: *team })).await
+    }
+
+    /// Remove a member from the team this account owns. It doesn't take them out of
+    /// any vault: `team_vaults` names the ones to offer, and `revoke` does that.
+    pub async fn remove_team_member_async(&self, username: &str) -> Result<()> {
+        self.call_async("DELETE", &format!("/v1/team/members/{username}"), NONE).await
+    }
+
+    /// Leave this account's team (an owner hands it on or deletes it instead).
+    pub async fn leave_team_async(&self) -> Result<()> {
+        self.remove_team_member_async(self.username()).await
+    }
+
+    /// Change the seats of the team this account owns: once it pays, Stripe charges
+    /// or credits the difference at once, and the change counts only if that goes through.
+    pub async fn set_team_seats_async(&self, seats: u32) -> Result<()> {
+        self.call_async("PUT", "/v1/team/seats", Some(&TeamSeats { seats })).await
+    }
+
+    /// Hand the team this account owns to another member.
+    pub async fn set_team_owner_async(&self, username: &str) -> Result<()> {
+        self.call_async("PUT", "/v1/team/owner", Some(&TeamPerson { username: username.into() })).await
+    }
+
+    /// The team's vaults for `username`: the vaults this account owns that list them
+    /// (as this device last verified them), which a removal from the team offers to
+    /// take them out of too.
+    pub fn team_vaults(&self, username: &str) -> Vec<Hex> {
+        let me = self.username();
+        let mut out: Vec<Hex> = self
+            .vaults
+            .iter()
+            .filter(|(_, v)| v.roster.as_ref().is_some_and(|r| r.members.iter().any(|m| m.username == me && m.role == Role::Owner) && r.members.iter().any(|m| m.username == username)))
+            .map(|(id, _)| *id)
+            .collect();
+        out.sort();
+        out
     }
 
     /// See `create_agent`.
@@ -2672,6 +2769,56 @@ impl<T: Transport> Session<T> {
     /// An invite code for a new user (admins; anyone on open servers). Send it to them yourself.
     pub fn invite(&mut self) -> Result<String> {
         block_on(self.invite_async())
+    }
+
+    /// See `invite_code_async`.
+    pub fn invite_code(&mut self, team: bool) -> Result<String> {
+        block_on(self.invite_code_async(team))
+    }
+
+    /// See `team_async`.
+    pub fn team(&self) -> Result<TeamView> {
+        block_on(self.team_async())
+    }
+
+    pub fn create_team(&self, name: &str, seats: u32) -> Result<TeamView> {
+        block_on(self.create_team_async(name, seats))
+    }
+
+    pub fn delete_team(&self) -> Result<()> {
+        block_on(self.delete_team_async())
+    }
+
+    pub fn team_invite(&self, username: &str) -> Result<()> {
+        block_on(self.team_invite_async(username))
+    }
+
+    pub fn team_uninvite(&self, username: &str) -> Result<()> {
+        block_on(self.team_uninvite_async(username))
+    }
+
+    pub fn join_team(&self, team: &Hex) -> Result<()> {
+        block_on(self.join_team_async(team))
+    }
+
+    pub fn decline_team(&self, team: &Hex) -> Result<()> {
+        block_on(self.decline_team_async(team))
+    }
+
+    pub fn remove_team_member(&self, username: &str) -> Result<()> {
+        block_on(self.remove_team_member_async(username))
+    }
+
+    pub fn leave_team(&self) -> Result<()> {
+        block_on(self.leave_team_async())
+    }
+
+    pub fn set_team_seats(&self, seats: u32) -> Result<()> {
+        block_on(self.set_team_seats_async(seats))
+    }
+
+    pub fn set_team_owner(&self, username: &str) -> Result<()> {
+        block_on(self.set_team_owner_async(username))
     }
 
     pub fn disable_user(&self, username: &str) -> Result<()> {

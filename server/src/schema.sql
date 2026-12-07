@@ -190,3 +190,37 @@ CREATE TABLE IF NOT EXISTS store_subs(
   retrying INTEGER NOT NULL DEFAULT 0, -- the store is retrying a failed renewal
   PRIMARY KEY(store, id));
 CREATE INDEX IF NOT EXISTS store_subs_account ON store_subs(account_id);
+
+-- Teams (DESIGN "Teams"): one owner pays for its members' plans, per seat through Stripe.
+-- `open_db` makes the `team_cover` and `plan_now` views from these.
+CREATE TABLE IF NOT EXISTS teams(
+  id BLOB PRIMARY KEY,
+  name TEXT NOT NULL,
+  owner BLOB NOT NULL UNIQUE REFERENCES accounts(id),
+  seats INTEGER NOT NULL DEFAULT 0,  -- members it has paid for (Stripe's word), the owner's seat included
+  asked INTEGER NOT NULL,            -- seats the owner asked for: what its checkout sells
+  seats_at INTEGER NOT NULL DEFAULT 0, -- when `seats` last changed (Stripe's clock for its events)
+  until INTEGER NOT NULL DEFAULT 0,  -- how far its payments reach, with BILLING_GRACE; 0: never paid
+  customer TEXT,                     -- the Stripe customer and subscription paying for it
+  subscription TEXT,
+  buyer BLOB,                        -- the account that bought that subscription (its owner then)
+  sub_made INTEGER,                  -- when that subscription's checkout was made: a later one wins
+  created INTEGER NOT NULL);
+
+CREATE TABLE IF NOT EXISTS team_members(
+  account_id BLOB PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+  team_id BLOB NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+  joined INTEGER NOT NULL,
+  covered_since INTEGER);            -- since when it pays for them (`team::refresh`); NULL: it doesn't
+CREATE INDEX IF NOT EXISTS team_members_team ON team_members(team_id);
+
+CREATE TABLE IF NOT EXISTS team_invites(
+  team_id BLOB NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+  account_id BLOB NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  created INTEGER NOT NULL,
+  PRIMARY KEY(team_id, account_id));
+CREATE INDEX IF NOT EXISTS team_invites_account ON team_invites(account_id);
+
+-- Team subscriptions that pay for nothing any more (replaced, or their team deleted):
+-- a late event for one changes nothing.
+CREATE TABLE IF NOT EXISTS team_gone(subscription TEXT PRIMARY KEY);

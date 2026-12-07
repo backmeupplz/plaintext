@@ -67,6 +67,7 @@ async fn main() {
         stripe_managed: env("PLAINTEXT_STRIPE_MANAGED_PAYMENTS").is_some_and(|v| v == "1"),
         // `\n` starts a new line: env files and single-line editors can't hold a real one.
         notice: env("PLAINTEXT_NOTICE").map(|t| plaintext_server::notice(&t.replace("\\n", "\n"), env("PLAINTEXT_NOTICE_URL").as_deref())),
+        teams: env("PLAINTEXT_TEAMS").is_some_and(|v| v == "1"),
         purge_since: env("PLAINTEXT_PURGE_SINCE").map(|v| v.parse().expect("PLAINTEXT_PURGE_SINCE is a time in seconds since 1970")),
         mailgun: env("PLAINTEXT_MAILGUN_API_KEY").zip(env("PLAINTEXT_MAILGUN_DOMAIN")),
         mailgun_api: None,
@@ -108,6 +109,9 @@ async fn main() {
     if cfg.stripe_success.is_some() && (cfg.checkout.is_some() || cfg.stripe_key.is_none() || cfg.stripe_prices.is_empty()) {
         eprintln!("PLAINTEXT_STRIPE_SUCCESS_URL makes Stripe Checkout Sessions itself: it needs PLAINTEXT_STRIPE_API_KEY and PLAINTEXT_STRIPE_PRICES, and replaces PLAINTEXT_CHECKOUT_URL");
         std::process::exit(1);
+    }
+    if cfg.teams && (cfg.stripe_success.is_none() || cfg.stripe_secret.is_none()) {
+        eprintln!("warning: PLAINTEXT_TEAMS sells seats only with PLAINTEXT_STRIPE_SUCCESS_URL and PLAINTEXT_STRIPE_WEBHOOK_SECRET: teams can be made, but nobody can pay for one");
     }
     if cfg.trial_quota.is_some() && cfg.trial.is_none() {
         eprintln!("warning: PLAINTEXT_TRIAL_QUOTA_MB does nothing without PLAINTEXT_TRIAL_DAYS");

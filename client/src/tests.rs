@@ -664,7 +664,16 @@ fn fake_stripe() -> (String, std::sync::mpsc::Receiver<String>) {
             let mut form = vec![0; len];
             let _ = r.read_exact(&mut form);
             head += &String::from_utf8_lossy(&form);
-            let (status, body) = if head.contains("/sub_ok ") {
+            // A subscription's items, with the quantity a change asked for (1 when read).
+            // `sub_late` bills 4 seats, and a change to it gets no answer (a timeout, say).
+            let quantity: u64 = head.split("items%5B0%5D%5Bquantity%5D=").nth(1).and_then(|q| q.split('&').next()?.parse().ok()).unwrap_or(1);
+            let items = |quantity| format!(r#"{{"items":{{"data":[{{"id":"si_other","price":{{"id":"price_other"}}}},{{"id":"si_ok","quantity":{quantity},"price":{{"id":"price_month"}}}}]}}}}"#);
+            let (items, late) = (items(quantity), items(4));
+            let (status, body) = if head.starts_with("get /v1/subscriptions/sub_ok ") || head.starts_with("post /v1/subscriptions/sub_ok ") {
+                ("200 OK", items.as_str())
+            } else if head.starts_with("get /v1/subscriptions/sub_late ") {
+                ("200 OK", late.as_str())
+            } else if head.contains("/sub_ok ") {
                 ("200 OK", "{}")
             } else if head.starts_with("post /v1/checkout/sessions ") && !head.contains("price_down") {
                 ("200 OK", r#"{"url":"https://checkout.stripe.com/c/pay/cs_test_1"}"#)
@@ -4676,5 +4685,297 @@ fn files_in_a_bucket() {
     alice.delete_account(&derive("alice pw", &ask)).unwrap();
     settles(0);
     assert_eq!(count(&path, "SELECT COUNT(*) FROM gone_objects"), 0);
+    let _ = std::fs::remove_file(&path);
+}
+
+/// Teams (DESIGN "Teams"): one person pays for others, per seat through Stripe, and
+/// chooses who's in it; joining is the member's choice, and the team's money is kept
+/// apart from the owner's own plan.
+#[test]
+fn teams() {
+    const MB: u64 = 1 << 20;
+    let secret = "whsec_test";
+    let (stripe_api, calls) = fake_stripe();
+    let cfg = plaintext_server::Config {
+        open_signup: true,
+        trial: Some(14 * 86400),
+        quota: Some(10 * MB),
+        trial_quota: Some(MB),
+        stripe_secret: Some(secret.into()),
+        stripe_prices: vec!["price_month".into(), "price_year".into()],
+        stripe_key: Some("rk_test".into()),
+        stripe_api: Some(stripe_api),
+        stripe_success: Some("https://getplaintext.org/subscribed/".into()),
+        stripe_portal: Some("https://billing.stripe.com/p/login/test".into()),
+        teams: true,
+        ..Default::default()
+    };
+    let new = |url: &str, name: &str, invite: Option<&str>| Session::signup(Http::new(url), name, &format!("{name} pw"), invite, "t").unwrap().1.unwrap();
+    let (off, off_path) = server_with(plaintext_server::Config { teams: false, ..cfg.clone() });
+    assert_eq!(status(new(&off, "bob", None).team()), 404, "off unless PLAINTEXT_TEAMS=1");
+    let _ = std::fs::remove_file(&off_path);
+    let (url, path) = server_with(cfg);
+    let admin = new(&url, "root", None);
+    let (mut bob, mut carol, mut dave) = (new(&url, "bob", None), new(&url, "carol", None), new(&url, "dave", None));
+    let db = || plaintext_server::open_db(path.to_str().unwrap()).unwrap();
+    let plan = |s: &mut Session<Http>| {
+        s.sync().unwrap();
+        s.plan.clone().unwrap()
+    };
+    let wait = || calls.recv_timeout(std::time::Duration::from_secs(5)).unwrap();
+    let drain = || while calls.recv_timeout(std::time::Duration::from_millis(200)).is_ok() {};
+    assert_eq!(plan(&mut carol).name, "trial");
+    assert_eq!(carol.team().unwrap(), TeamView::default());
+
+    // Bob makes a team for two: its checkout sells two seats, naming the team.
+    assert_eq!(status(bob.create_team(" ", 2)), 400);
+    assert_eq!(status(bob.create_team("Bad\u{202e}name", 2)), 400, "plain text only");
+    assert_eq!(status(bob.create_team("Fam", 0)), 400);
+    drain();
+    let t = bob.create_team("Fam", 2).unwrap().team.unwrap();
+    assert_eq!((t.name.as_str(), t.owner.as_str(), t.seats, t.asked, t.paid, t.until), ("Fam", "bob", 0, 2, false, None));
+    assert_eq!(t.members.iter().map(|m| (m.username.as_str(), m.covered)).collect::<Vec<_>>(), [("bob", false)], "nothing is paid yet");
+    assert_eq!(t.checkout.as_deref(), Some("https://checkout.stripe.com/c/pay/cs_test_1"));
+    let team = hex::encode(t.id.0);
+    // Joins come in order of time, and this test runs within seconds: bob made it well before.
+    db().execute("UPDATE team_members SET joined = joined - 100", []).unwrap();
+    let call = wait();
+    for p in ["line_items%5B0%5D%5Bquantity%5D=2", &format!("client_reference_id=team_{team}"), "metadata%5Bseats%5D=2", &format!("subscription_data%5Bmetadata%5D%5Bteam%5D={team}")] {
+        assert!(call.contains(p), "{p}: {call}");
+    }
+    assert_eq!(status(bob.create_team("Two", 2)), 409, "one team at a time");
+
+    // It invites nobody until it's paid for, and pays for nobody meanwhile.
+    assert_eq!(status(bob.team_invite("carol")), 402);
+    assert_eq!(status(bob.invite_code(true)), 402);
+    assert_eq!(plan(&mut bob).name, "trial");
+
+    // Its first invoice may come before its checkout: it pays for the team, and nobody's own plan.
+    let end = now() + 30 * 86400;
+    let bob_hex = hex::encode(bob.account.id);
+    let invoice = |sub: &str, reason: &str, quantity: u64, end: u64, created: u64| {
+        serde_json::json!({ "type": "invoice.paid", "data": { "object": {
+            "id": "in_team", "customer": "cus_team", "total": 99 * quantity, "billing_reason": reason, "created": created,
+            "parent": { "type": "subscription_details", "subscription_details": { "subscription": sub, "metadata": { "team": team, "buyer": bob_hex, "made": "1000" } } },
+            "lines": { "data": [{ "pricing": { "price_details": { "price": "price_month" } }, "quantity": quantity, "amount": 99 * quantity, "period": { "start": now(), "end": end } }] } } } })
+    };
+    assert_eq!(send_stripe(&url, &invoice("sub_ok", "subscription_create", 2, end, now()), now(), secret), 200);
+    assert_eq!(plan(&mut bob).name, "team");
+
+    // Carol is invited by name and joins; Dave, invited too, finds no seat free.
+    assert_eq!(status(carol.team_invite("dave")), 404, "only an owner invites (carol is in no team)");
+    assert_eq!(status(bob.team_invite("nobody")), 404);
+    bob.team_invite("carol").unwrap();
+    bob.team_invite("dave").unwrap();
+    assert_eq!(carol.team().unwrap().invites, [TeamInvite { team: t.id, name: "Fam".into(), owner: "bob".into() }]);
+    carol.join_team(&t.id).unwrap();
+    assert_eq!(status(carol.join_team(&t.id)), 404, "an invite is used once");
+    assert_eq!(status(dave.join_team(&t.id)), 409, "no seat free");
+    let seen = carol.team().unwrap().team.unwrap();
+    assert!(seen.members.is_empty() && seen.invited.is_empty() && seen.checkout.is_none(), "members see only the name and owner");
+    assert_eq!(status(carol.team_invite("dave")), 403);
+    assert_eq!(status(bob.set_team_seats(1)), 409, "below the members");
+    assert_eq!(plan(&mut carol), Plan { name: "team".into(), quota: None, until: Some(end + 3 * 86400 + 30 * 86400) });
+    assert_eq!(carol.call::<AccountResponse>("GET", "/v1/account", NONE).unwrap().quota, Some(10 * MB), "the server's quota, not the trial's");
+    assert_eq!(carol.checkout, None, "a team member isn't sold a plan");
+    assert_eq!(plan(&mut bob).name, "team");
+    assert_eq!(count(&path, "SELECT COUNT(*) FROM billing"), 0, "team money stays out of the owner's billing");
+    assert_eq!(count(&path, "SELECT COUNT(*) FROM plans WHERE name = 'personal'"), 0);
+    let checkout = serde_json::json!({ "type": "checkout.session.completed", "data": { "object": {
+        "mode": "subscription", "payment_status": "paid", "created": now() - 60, "customer": "cus_team", "client_reference_id": format!("team_{team}"),
+        "subscription": "sub_ok", "metadata": { "seats": "2", "buyer": bob_hex, "made": "1000" } } } });
+    assert_eq!(send_stripe(&url, &checkout, now(), secret), 200);
+    let t = bob.team().unwrap().team.unwrap();
+    assert!(t.paid && t.checkout.is_none(), "paid up: no second subscription");
+    assert_eq!(t.manage.as_deref(), Some("https://billing.stripe.com/p/login/test"));
+    assert!(t.members.iter().all(|m| m.covered));
+    // A checkout naming the team that this server didn't make (a Payment Link's
+    // `client_reference_id`, say: anyone may learn a team's id) pays for nothing. It's
+    // cancelled, and the team keeps its subscription and seats.
+    drain();
+    let mut forged = checkout.clone();
+    forged["data"]["object"]["subscription"] = "sub_forged".into();
+    forged["data"]["object"]["customer"] = "cus_forged".into();
+    forged["data"]["object"]["created"] = (now() + 60).into();
+    forged["data"]["object"]["metadata"] = serde_json::json!({ "seats": "1" });
+    assert_eq!(send_stripe(&url, &forged, now(), secret), 200);
+    assert!(wait().starts_with("delete /v1/subscriptions/sub_forged "));
+    assert_eq!(count(&path, "SELECT COUNT(*) FROM teams WHERE subscription = 'sub_ok' AND seats = 2 AND lower(hex(buyer)) = lower(hex(owner))"), 1);
+
+    // Seats change in Stripe, charged at once; they can't drop below the members.
+    assert_eq!(status(bob.set_team_seats(1)), 409);
+    drain();
+    bob.set_team_seats(3).unwrap();
+    let (get, post) = (wait(), wait());
+    assert!(get.starts_with("get /v1/subscriptions/sub_ok "), "{get}");
+    for p in ["post /v1/subscriptions/sub_ok ", "items%5B0%5D%5Bid%5D=si_ok", "items%5B0%5D%5Bquantity%5D=3", "proration_behavior=always_invoice", "payment_behavior=error_if_incomplete"] {
+        assert!(post.contains(p), "{p}: {post}");
+    }
+    assert_eq!(bob.team().unwrap().team.unwrap().seats, 3);
+    dave.join_team(&t.id).unwrap();
+    assert_eq!(plan(&mut dave).name, "team");
+
+    // Leaving keeps the cover for as long as one was in the team, up to 30 days.
+    dave.leave_team().unwrap();
+    let p = plan(&mut dave);
+    assert!(p.name == "trial" || p.until.unwrap() <= now() + 5, "in it for a moment, covered for a moment: {p:?}");
+    assert_eq!(status(bob.leave_team()), 409, "the owner hands it on or deletes it");
+    // Covered for 40 days by now.
+    db().execute("UPDATE team_members SET covered_since = covered_since - 40 * 86400 WHERE account_id = (SELECT id FROM accounts WHERE username = 'carol')", []).unwrap();
+    let before = now();
+    bob.remove_team_member("carol").unwrap();
+    let grace = plan(&mut carol);
+    assert!(grace.name == "team" && grace.until.unwrap() >= before + 30 * 86400 && grace.until.unwrap() <= now() + 30 * 86400, "{grace:?}");
+    assert!(carol.checkout.is_some(), "and may buy a plan of their own meanwhile");
+    assert!(carol.team().unwrap().team.is_none());
+
+    // A renewal for fewer seats (changed elsewhere) covers the owner first, then by joining.
+    bob.team_invite("carol").unwrap();
+    carol.join_team(&t.id).unwrap();
+    db().execute("UPDATE team_members SET joined = joined - 10 WHERE account_id = (SELECT id FROM accounts WHERE username = 'carol')", []).unwrap();
+    bob.team_invite("dave").unwrap();
+    dave.join_team(&t.id).unwrap();
+    assert_eq!(send_stripe(&url, &invoice("sub_ok", "subscription_cycle", 2, end + 86400, now() - 3600), now(), secret), 200);
+    assert_eq!(bob.team().unwrap().team.unwrap().seats, 3, "an invoice made before the seats changed doesn't change them");
+    assert_eq!(send_stripe(&url, &invoice("sub_ok", "subscription_cycle", 2, end + 86400, now() + 5), now(), secret), 200);
+    let t = bob.team().unwrap().team.unwrap();
+    assert_eq!((t.seats, t.until), (2, Some(end + 86400 + 3 * 86400)));
+    assert_eq!(t.members.iter().map(|m| (m.username.as_str(), m.covered)).collect::<Vec<_>>(), [("bob", true), ("carol", true), ("dave", false)]);
+    let p = plan(&mut dave);
+    assert!(p.name == "trial" || p.until.unwrap() <= now() + 5, "covered for a moment, a moment more: {p:?}");
+
+    // A renewal of a subscription the team doesn't have pays for nothing, and is cancelled.
+    drain();
+    assert_eq!(send_stripe(&url, &invoice("sub_stray", "subscription_cycle", 5, end + 99 * 86400, now()), now(), secret), 200);
+    assert!(wait().starts_with("delete /v1/subscriptions/sub_stray "));
+    assert_eq!(bob.team().unwrap().team.unwrap().until, Some(end + 86400 + 3 * 86400));
+
+    // Seats asked for while it doesn't pay (a failed renewal) aren't paid for: a late
+    // renewal of the old ones pays for those, and nobody more joins under cover.
+    db().execute("UPDATE teams SET until = ?", [now() - 60]).unwrap();
+    bob.set_team_seats(50).unwrap();
+    let t = bob.team().unwrap().team.unwrap();
+    assert_eq!((t.seats, t.asked, t.paid), (2, 50, false));
+    assert_eq!(send_stripe(&url, &invoice("sub_ok", "subscription_cycle", 2, end + 2 * 86400, now() - 30), now(), secret), 200);
+    let t = bob.team().unwrap().team.unwrap();
+    assert_eq!((t.seats, t.asked, t.until), (2, 50, Some(end + 2 * 86400 + 3 * 86400)), "still asked for, not paid for");
+    assert_eq!(t.members.iter().filter(|m| m.covered).count(), 2);
+    db().execute("UPDATE teams SET until = ?", [end + 86400 + 3 * 86400]).unwrap();
+
+    // Handed to someone past the seats, the new owner takes one: whoever loses theirs
+    // keeps their cover for as long as they had it, up to 30 days.
+    db().execute("UPDATE accounts SET team_grace = 0", []).unwrap();
+    let before = now();
+    db().execute("UPDATE team_members SET covered_since = ? WHERE account_id = (SELECT id FROM accounts WHERE username = 'carol')", [before - 10 * 86400]).unwrap();
+    bob.set_team_owner("dave").unwrap();
+    let grace = |name: &str| -> u64 { db().query_row("SELECT team_grace FROM accounts WHERE username = ?", [name], |r| r.get(0)).unwrap() };
+    // Covered for 10 days and the moment the handover took: as long again from then.
+    assert!((before + 10 * 86400..=2 * now() - before + 10 * 86400).contains(&grace("carol")), "{}", grace("carol"));
+    assert_eq!(dave.team().unwrap().team.unwrap().members.iter().map(|m| (m.username.as_str(), m.covered)).collect::<Vec<_>>(), [("dave", true), ("bob", true), ("carol", false)]);
+    dave.set_team_owner("bob").unwrap();
+
+    // Handed on, the new owner sees a checkout of their own and can't change the old one's seats.
+    assert_eq!(status(bob.set_team_owner("nobody")), 404);
+    bob.set_team_owner("carol").unwrap();
+    let t = carol.team().unwrap().team.unwrap();
+    assert!(t.checkout.is_some() && t.manage.is_none() && t.members.len() == 3);
+    // She can't change what bob pays for, only what her own checkout will sell.
+    carol.set_team_seats(3).unwrap();
+    let t = carol.team().unwrap().team.unwrap();
+    assert_eq!((t.seats, t.asked), (2, 3));
+    let seen = bob.team().unwrap().team.unwrap();
+    assert!(seen.members.is_empty() && seen.seats == 0, "bob is a member now");
+    assert!(seen.manage.is_some(), "who pays manages the subscription, owner or not");
+    // Her checkout replaces bob's subscription, which is cancelled; it names her as its buyer,
+    // even if she had handed the team on before Stripe's event came.
+    drain();
+    let carol_hex = hex::encode(carol.account.id);
+    let theirs = |sub: &str, buyer: &str, made: &str| {
+        let mut c = checkout.clone();
+        c["data"]["object"]["subscription"] = sub.into();
+        c["data"]["object"]["customer"] = format!("cus_{sub}").into();
+        c["data"]["object"]["metadata"] = serde_json::json!({ "seats": "2", "buyer": buyer, "made": made });
+        c
+    };
+    assert_eq!(send_stripe(&url, &theirs("sub_carol", &carol_hex, "2000"), now(), secret), 200);
+    assert!(wait().starts_with("delete /v1/subscriptions/sub_ok "));
+    assert_eq!(count(&path, &format!("SELECT COUNT(*) FROM teams WHERE subscription = 'sub_carol' AND lower(hex(buyer)) = '{carol_hex}'")), 1);
+    // A late event of the replaced one, or an older checkout paid only now (a slow payment), changes nothing: the older one is cancelled.
+    assert_eq!(send_stripe(&url, &checkout, now(), secret), 200);
+    assert_eq!(send_stripe(&url, &theirs("sub_old", &carol_hex, "1500"), now(), secret), 200);
+    assert!(wait().starts_with("delete /v1/subscriptions/sub_old "));
+    // So is one whose buyer is out of the team by the time it's paid (a slow payment).
+    let dave_hex = hex::encode(dave.account.id);
+    assert_eq!(send_stripe(&url, &theirs("sub_nobody", &format!("{dave_hex}00"), "3000"), now(), secret), 200);
+    assert!(wait().starts_with("delete /v1/subscriptions/sub_nobody "));
+    assert_eq!(count(&path, "SELECT COUNT(*) FROM teams WHERE subscription = 'sub_carol'"), 1);
+    // A seat change Stripe refuses changes nothing.
+    db().execute("UPDATE teams SET until = ?", [now() + 86400]).unwrap();
+    assert_eq!(status(carol.set_team_seats(4)), 402);
+    assert_eq!(carol.team().unwrap().team.unwrap().seats, 2);
+    // One whose answer never came counts as far as Stripe made it.
+    db().execute("UPDATE teams SET subscription = 'sub_late'", []).unwrap();
+    carol.set_team_seats(4).unwrap();
+    assert_eq!(carol.team().unwrap().team.unwrap().seats, 4);
+    assert_eq!(status(carol.set_team_seats(5)), 402, "Stripe still bills 4");
+    assert_eq!(carol.team().unwrap().team.unwrap().seats, 4);
+    // Cancelled at once in Stripe's portal, it pays for the team no more: the team keeps
+    // its paid time, and its owner may subscribe anew.
+    let ended = serde_json::json!({ "type": "customer.subscription.deleted", "data": { "object": { "id": "sub_late", "customer": "cus_sub_carol" } } });
+    assert_eq!(send_stripe(&url, &ended, now(), secret), 200);
+    db().execute("UPDATE teams SET asked = 2", []).unwrap();
+    drain();
+    let t = carol.team().unwrap().team.unwrap();
+    assert!(t.paid && t.seats == 4 && t.manage.is_none() && t.checkout.is_some(), "{t:?}");
+    assert!(wait().starts_with("post /v1/checkout/sessions "));
+    assert_eq!(count(&path, "SELECT COUNT(*) FROM team_gone WHERE subscription = 'sub_late'"), 1);
+    // Her new checkout makes its subscription the team's; a checkout made before is never offered again.
+    assert_eq!(send_stripe(&url, &theirs("sub_carol", &carol_hex, "5000"), now(), secret), 200);
+    db().execute("UPDATE teams SET subscription = NULL", []).unwrap();
+    drain();
+    carol.team().unwrap();
+    assert!(wait().starts_with("post /v1/checkout/sessions "), "a new one");
+    db().execute("UPDATE teams SET subscription = 'sub_carol'", []).unwrap();
+
+    // An invite code can bring someone new in, who then chooses whether to join.
+    let code = carol.invite_code(true).unwrap();
+    assert_eq!(status(bob.invite_code(true)), 403, "only the owner");
+    let erin = new(&url, "erin", Some(&code));
+    assert_eq!(erin.team().unwrap().invites.iter().map(|i| i.owner.as_str()).collect::<Vec<_>>(), ["carol"]);
+    erin.decline_team(&t.id).unwrap();
+    assert!(erin.team().unwrap().invites.is_empty());
+    // A code made before the team was handed on brings nobody into it.
+    let code = carol.invite_code(true).unwrap();
+    carol.set_team_owner("bob").unwrap();
+    let frank = new(&url, "frank", Some(&code));
+    assert!(frank.team().unwrap().invites.is_empty());
+    bob.set_team_owner("carol").unwrap();
+
+    // Agents are in no team.
+    let key = AgentKey::parse(&bob.create_agent("bob-bot").unwrap().0.encode()).unwrap();
+    let agent = Session::login(Http::new(&url), &derive_agent(&key), "ci").unwrap();
+    assert_eq!(status(agent.team()), 403);
+
+    // Someone waiting past the seats gets no grace when a seat frees up and they're removed at once.
+    assert_eq!(carol.team().unwrap().team.unwrap().members.iter().map(|m| (m.username.as_str(), m.covered)).collect::<Vec<_>>(), [("carol", true), ("bob", true), ("dave", false)]);
+    drain();
+    carol.remove_team_member("bob").unwrap();
+    carol.remove_team_member("dave").unwrap();
+    // Covered only for the moment between the two removals: at most that moment more, then the trial again.
+    let p = plan(&mut dave);
+    assert!(p.name == "trial" || p.until.unwrap() <= now() + 5, "{p:?}");
+
+    // Deleting the team cancels its subscription; everyone keeps its cover for up to 30 days.
+    drain();
+    assert_eq!(status(dave.delete_team()), 404, "dave is in no team now");
+    carol.delete_team().unwrap();
+    assert!(wait().starts_with("delete /v1/subscriptions/sub_carol "));
+    assert!(carol.team().unwrap().team.is_none());
+    assert_eq!(count(&path, "SELECT COUNT(*) FROM teams"), 0);
+
+    // Disabling an account takes it out of its team, and the team it owns goes.
+    erin.create_team("E", 1).unwrap();
+    admin.disable_user("erin").unwrap();
+    assert_eq!(count(&path, "SELECT COUNT(*) FROM teams") + count(&path, "SELECT COUNT(*) FROM team_members"), 0);
     let _ = std::fs::remove_file(&path);
 }

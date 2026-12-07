@@ -222,6 +222,11 @@ enum Cmd {
     Vault(VaultCmd),
     #[command(subcommand)]
     User(UserCmd),
+    /// Your team on a hosted server: one person pays for others' plans. Alone, shows it
+    Team {
+        #[command(subcommand)]
+        cmd: Option<TeamCmd>,
+    },
     #[command(subcommand)]
     Agent(AgentCmd),
     /// Send an item to someone's inbox, sealed to their key
@@ -469,6 +474,48 @@ enum UserCmd {
         /// Take their plan away
         #[arg(long, conflicts_with_all = ["name", "quota_mb", "expires"])]
         remove: bool,
+    },
+}
+
+#[derive(Subcommand)]
+enum TeamCmd {
+    /// Make a team you own, for your family or team; you take a seat too
+    Create {
+        name: String,
+        /// How many people it pays for, you included
+        #[arg(long, default_value_t = 1)]
+        seats: u32,
+    },
+    /// Invite someone with an account here by username, or with --code someone new
+    Invite {
+        #[arg(required_unless_present = "code")]
+        user: Option<String>,
+        /// An invite code that also signs them up (and verifies both of you)
+        #[arg(long, conflicts_with = "user")]
+        code: bool,
+    },
+    /// Take an invite back
+    Uninvite { user: String },
+    /// Join a team that invited you (its name or id; needed if several did)
+    Join { team: Option<String> },
+    /// Say no to a team's invite
+    Decline { team: Option<String> },
+    /// Take someone out of your team. With --vaults, also out of the vaults you own that list them (with a new key)
+    Remove {
+        user: String,
+        #[arg(long)]
+        vaults: bool,
+    },
+    /// Leave your team: it stops paying for your plan
+    Leave,
+    /// Change how many people your team pays for (charged or credited at once)
+    Seats { seats: u32 },
+    /// Hand your team to another member
+    Owner { user: String },
+    /// Delete your team: its subscription is cancelled
+    Delete {
+        #[arg(long)]
+        yes: bool,
     },
 }
 
@@ -847,6 +894,7 @@ fn run(cli: Cli) -> Res<()> {
         Cmd::Account(a) => account_cmd(a)?,
         Cmd::Vault(v) => vault_cmd(v)?,
         Cmd::User(u) => user_cmd(u)?,
+        Cmd::Team { cmd } => team_cmd(cmd)?,
         Cmd::Agent(AgentCmd::Create { name, vault, role: r, expires }) => {
             let mut s = state::open()?;
             // Check everything that can fail before the account exists, and show the
@@ -1486,6 +1534,131 @@ fn user_cmd(u: UserCmd) -> Res<()> {
 
 /// The date of `t` (seconds since 1970) where you are, as the apps show it; in UTC (and
 /// saying so) where the CLI can't tell the time zone.
+fn team_cmd(cmd: Option<TeamCmd>) -> Res<()> {
+    let mut s = state::open()?;
+    let after = |s: &S| -> Res<()> { show_team(&s.team()?, s) };
+    let decline = matches!(cmd, Some(TeamCmd::Decline { .. }));
+    match cmd {
+        None => after(&s)?,
+        Some(TeamCmd::Create { name, seats }) => {
+            s.create_team(&name, seats)?;
+            after(&s)?;
+        }
+        Some(TeamCmd::Invite { code: true, .. }) => {
+            let code = s.invite_code(true)?;
+            let cfg = state::load_config()?;
+            say!("Send this to the person you're inviting (valid 7 days, one use):\n");
+            say!("  plaintext signup --server {} --username THEIR_NAME --invite {code}\n", cfg.server);
+            say!("Once they've signed up, they join your team with plaintext team join. Your devices verify their keys automatically.");
+        }
+        Some(TeamCmd::Invite { user, .. }) => {
+            let user = user.unwrap_or_default();
+            s.team_invite(&user)?;
+            say!("Invited {user}. They join with plaintext team join (or in their app).");
+        }
+        Some(TeamCmd::Uninvite { user }) => {
+            s.team_uninvite(&user)?;
+            say!("{user} isn't invited any more.");
+        }
+        Some(TeamCmd::Join { team: want }) | Some(TeamCmd::Decline { team: want }) => {
+            let invites = s.team()?.invites;
+            let hits: Vec<_> = invites
+                .iter()
+                .filter(|i| want.as_deref().is_none_or(|w| i.name.eq_ignore_ascii_case(w) || i.team.to_string().starts_with(&w.to_lowercase())))
+                .collect();
+            let i = match hits.as_slice() {
+                [one] => *one,
+                [] => return Err("no team has invited you".into()),
+                _ => return Err("several teams invited you: name one".into()),
+            };
+            if decline {
+                s.decline_team(&i.team)?;
+                say!("Declined {}'s team {}.", i.owner, i.name);
+            } else {
+                s.join_team(&i.team)?;
+                say!("You're in {}'s team {} now: it pays for your plan.", i.owner, i.name);
+            }
+        }
+        Some(TeamCmd::Remove { user, vaults }) => {
+            s.remove_team_member(&user)?;
+            say!("{user} is out of your team. They keep its cover for as long as they were in it, up to 30 days.");
+            let shared = s.team_vaults(&user);
+            if vaults {
+                for v in &shared {
+                    let name = s.vaults[v].meta.name.clone();
+                    s.revoke(v, &user)?;
+                    say!("Removed {user} from {name} (with a new key).");
+                }
+            } else if !shared.is_empty() {
+                let names: Vec<String> = shared.iter().map(|v| s.vaults[v].meta.name.clone()).collect();
+                say!("They're still in your vaults {}: plaintext team remove {user} --vaults, or plaintext vault revoke, takes them out.", names.join(", "));
+            }
+        }
+        Some(TeamCmd::Leave) => {
+            s.leave_team()?;
+            say!("You've left your team. It keeps paying for your plan for as long as you were in it, up to 30 days; then your own plan applies (plaintext account plan).");
+        }
+        Some(TeamCmd::Seats { seats }) => {
+            s.set_team_seats(seats)?;
+            after(&s)?;
+        }
+        Some(TeamCmd::Owner { user }) => {
+            s.set_team_owner(&user)?;
+            say!("{user} owns the team now. Its subscription keeps billing your card until they subscribe themselves, and it's cancelled then.");
+        }
+        Some(TeamCmd::Delete { yes }) => {
+            if !yes {
+                return Err("this deletes your team and cancels its subscription; everyone in it keeps its cover for up to 30 days. Add --yes to go ahead".into());
+            }
+            s.delete_team()?;
+            say!("Your team is deleted and its subscription cancelled.");
+        }
+    }
+    Ok(())
+}
+
+fn show_team(v: &plaintext_client::plaintext_core::api::TeamView, s: &S) -> Res<()> {
+    let me = s.username();
+    for i in &v.invites {
+        say!("{}'s team {} invites you: plaintext team join {} (or decline).", i.owner, i.name, &i.team.to_string()[..8]);
+    }
+    let Some(t) = &v.team else {
+        if v.invites.is_empty() {
+            say!("You're in no team. Make one for your family or team with plaintext team create NAME --seats N.");
+        }
+        return Ok(());
+    };
+    let paid = match t.until {
+        Some(u) if t.paid => format!("paid until {}", local_day(u)),
+        Some(u) => format!("its payment ran out on {}", local_day(u)),
+        None => "not paid for yet".into(),
+    };
+    if t.owner != me {
+        say!("You're in {}'s team {}, {paid}.", t.owner, t.name);
+        return Ok(());
+    }
+    let asked = if t.asked != t.seats { format!(" ({} asked for)", t.asked) } else { String::new() };
+    say!("Your team {}: {} seats paid for{asked}, {paid}.", t.name, t.seats);
+    for m in &t.members {
+        let seen = if m.last_active > 0 { format!("last signed in {}", local_day(m.last_active / 1000)) } else { "never signed in".into() };
+        let verified = if m.username == me || s.is_verified(&m.username) { "verified" } else { "not verified" };
+        let covered = if m.covered { "" } else { ", no seat (add one)" };
+        say!("  {:<20} {verified}, joined {}, {seen}{covered}", m.username, local_day(m.joined));
+    }
+    if !t.invited.is_empty() {
+        say!("Invited: {}", t.invited.join(", "));
+    }
+    if let Some(url) = &t.checkout {
+        // A team invites people only once it's paid for.
+        let then = if t.until.is_none() { ", then invite people" } else { "" };
+        say!("Pay for {} seats at {url}{then}", t.asked);
+    }
+    if let Some(url) = &t.manage {
+        say!("Manage the subscription at {url}");
+    }
+    Ok(())
+}
+
 fn local_day(t: u64) -> String {
     #[cfg(unix)]
     {

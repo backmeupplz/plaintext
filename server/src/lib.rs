@@ -27,6 +27,7 @@ use serde::de::DeserializeOwned;
 
 mod s3;
 mod store;
+mod team;
 mod web;
 mod webauthn;
 
@@ -216,6 +217,15 @@ pub fn open_db(path: &str) -> rusqlite::Result<Connection> {
          CREATE TRIGGER IF NOT EXISTS files_gone AFTER DELETE ON files WHEN OLD.object IS NOT NULL
            BEGIN INSERT OR REPLACE INTO gone_objects(object, after) VALUES(OLD.object, 0); END;",
     )?;
+    // Until when a person who left a team keeps its cover (DESIGN "Teams"; 0: never in one).
+    if !has_col(&c, "accounts", "team_grace")? {
+        c.execute_batch("ALTER TABLE accounts ADD COLUMN team_grace INTEGER NOT NULL DEFAULT 0;")?;
+    }
+    // The team an invite code also invites its new account to.
+    if !has_col(&c, "invites", "team")? {
+        c.execute_batch("ALTER TABLE invites ADD COLUMN team BLOB;")?;
+    }
+    team::views(&c)?;
     // Plans of accounts deleted before deletion dropped them (foreign keys aren't enforced).
     c.execute("DELETE FROM plans WHERE account_id NOT IN (SELECT id FROM accounts)", [])?;
     // Their Stripe customers too: untied, as `delete_account` does now.
@@ -346,14 +356,17 @@ const PURGE_AFTER: u64 = 366 * 86400;
 const PURGE_NOTICE: u64 = 60 * 86400;
 
 /// Who `purge` deletes as of `?1` (the cutoff), all of them or just account `?2`, with
-/// when it emailed them (`accounts.purge_notice`) and their latest Stripe customer.
+/// when it emailed them (`accounts.purge_notice`) and their latest Stripe customer
+/// (or their team's, for an owner without one). A team's cover counts as a plan (`plan_now`).
 const PURGE_DUE: &str = "SELECT a.id, a.username, a.purge_notice,
-       (SELECT b.customer FROM billing b WHERE b.account_id = a.id ORDER BY b.created DESC LIMIT 1)
-     FROM accounts a JOIN plans p ON p.account_id = a.id
+       COALESCE((SELECT b.customer FROM billing b WHERE b.account_id = a.id ORDER BY b.created DESC LIMIT 1),
+                (SELECT t.customer FROM teams t WHERE t.buyer = a.id))
+     FROM accounts a JOIN plan_now p ON p.account_id = a.id
      WHERE a.kind = 'human' AND a.admin = 0 AND a.disabled = 0 AND p.until <= ?1 AND a.created <= ?1
        AND NOT EXISTS (SELECT 1 FROM accounts s WHERE (s.id = a.id OR s.owner = a.username) AND s.last_login > ?1 * 1000)
        AND NOT EXISTS (SELECT 1 FROM billing b WHERE b.account_id = a.id AND b.until > ?1)
        AND NOT EXISTS (SELECT 1 FROM store_subs s WHERE s.account_id = a.id AND s.paid = 1)
+       AND NOT EXISTS (SELECT 1 FROM teams t WHERE t.buyer = a.id AND t.until > ?1)
        AND (?2 IS NULL OR a.id = ?2)";
 
 /// Deletes the accounts whose plan lapsed `PURGE_AFTER` ago, with no sign-in since
@@ -621,6 +634,9 @@ pub struct Config {
     /// The bucket attachments are kept in (`PLAINTEXT_S3_*`). `None`: the
     /// database, as files that are already there stay until `move_files_to_s3`.
     pub s3: Option<S3>,
+    /// Teams (`PLAINTEXT_TEAMS=1`, DESIGN "Teams"): one person pays for others,
+    /// per seat through Stripe. Off: every `/v1/team` route is 404.
+    pub teams: bool,
 }
 
 /// The longest notice text (`PLAINTEXT_NOTICE`), in bytes: room to quote an old and a
@@ -706,6 +722,14 @@ fn app(db: Connection, cfg: Config) -> Router {
         .route("/v1/billing/apple", post(store::apple))
         .route("/v1/billing/apple/notify", post(store::apple_notify.layer(DefaultBodyLimit::max(BLOB_BODY))))
         .route("/v1/invites", post(create_invite))
+        .route("/v1/team", get(team::get).post(team::create).delete(team::remove))
+        .route("/v1/team/invites", post(team::invite))
+        .route("/v1/team/invites/{name}", axum::routing::delete(team::uninvite))
+        .route("/v1/team/join", post(team::join))
+        .route("/v1/team/decline", post(team::decline))
+        .route("/v1/team/members/{name}", axum::routing::delete(team::remove_member))
+        .route("/v1/team/seats", put(team::set_seats))
+        .route("/v1/team/owner", put(team::set_owner))
         .route("/v1/vaults", post(create_vault.layer(big(VAULT_BODY))))
         .route("/v1/vaults/{id}", get(get_vault).put(put_vault.layer(big(VAULT_BODY))))
         .route("/v1/vaults/{id}/roster", post(update_roster.layer(big(VAULT_BODY))))
@@ -1087,6 +1111,9 @@ async fn signup(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Conf
         }
     }
     let id = insert_account(&tx, &req, Kind::Human, None, first)?;
+    if let Some(inv) = &req.invite {
+        team::invite_on_signup(&tx, &inv.id.0, &req.account_id.0)?;
+    }
     if !first && let Some(trial) = cfg.trial {
         tx.execute(
             "INSERT INTO plans(account_id, name, quota, until) SELECT id, 'trial', ?, ? FROM accounts WHERE username = ?",
@@ -1526,7 +1553,7 @@ async fn account(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Con
     let (mut res, session) = account_now(&lock(&db), &cfg, &h)?;
     // Stripe is called with the database let go.
     if let Some((account, trial_end)) = session {
-        res.checkout = tokio::task::spawn_blocking(move || checkout_session(&cfg, &account, trial_end)).await.ok().flatten();
+        res.checkout = tokio::task::spawn_blocking(move || checkout_session(&cfg, &account, trial_end, None)).await.ok().flatten();
     }
     Ok(Json(res))
 }
@@ -1549,10 +1576,13 @@ fn account_now(db: &Connection, cfg: &Config, h: &HeaderMap) -> R<(AccountRespon
         .filter_map(|v| v.ok()?.try_into().ok().map(Hex))
         .collect();
     let usage = usage(db, Some(&c.username))?;
-    let plan = db
-        .query_row("SELECT name, quota, until FROM plans WHERE account_id = ?", [&c.id], |r| Ok(Plan { name: r.get(0)?, quota: r.get(1)?, until: r.get(2)? }))
-        .optional()
-        .map_err(db_err)?;
+    let plan_of = |view: &str| {
+        db.query_row(&format!("SELECT name, quota, until FROM {view} WHERE account_id = ?"), [&c.id], |r| Ok(Plan { name: r.get(0)?, quota: r.get(1)?, until: r.get(2)? }))
+            .optional()
+            .map_err(db_err)
+    };
+    // Its own, and the one that counts: a team's when that lasts longer (DESIGN "Teams").
+    let (own, plan) = (plan_of("plans")?, plan_of("plan_now")?);
     // `client_reference_id` is what the Stripe webhook ties the payment to, and only to a person.
     // A trial whose checkout already tied a customer to it is waiting on that payment, not a second one.
     let (billed, manage, retrying) = if c.human { store::billed(db, cfg, &c.id)? } else { (None, None, false) };
@@ -1563,14 +1593,15 @@ fn account_now(db: &Connection, cfg: &Config, h: &HeaderMap) -> R<(AccountRespon
     // that ties the account anew cancels it (`stripe`). A store's can't be cancelled
     // here, so while one may yet bill it (retrying, or in its free trial) the person
     // renews it there (`manage`).
-    let offer = c.human && !retrying && plan.as_ref().is_some_and(|p| (p.name == "trial" && !subscribed) || lapsed);
+    // Nor is one a team pays for now; one leaving a team is, as its own plan says.
+    let offer = c.human && !retrying && !team::pays_for(db, &c.id)? && own.as_ref().is_some_and(|p| (p.name == "trial" && !subscribed) || p.lapsed(now()));
     let checkout = cfg.checkout.as_ref().filter(|_| offer).map(|url| {
         format!("{url}{}client_reference_id={}", if url.contains('?') { '&' } else { '?' }, hex::encode(&c.id))
     });
     // Stripe's trial ends a little before the plan does, so its first invoice is paid before the
     // plan lapses, and only when Stripe allows one (2 days out at least); otherwise it charges now.
     let session = (offer && cfg.stripe_success.is_some()).then(|| {
-        let trial_end = plan.as_ref().filter(|p| p.name == "trial" && !lapsed).and_then(|p| p.until).map(|u| u.saturating_sub(STRIPE_TRIAL_EARLY));
+        let trial_end = own.as_ref().filter(|p| p.name == "trial" && !p.lapsed(now())).and_then(|p| p.until).map(|u| u.saturating_sub(STRIPE_TRIAL_EARLY));
         (hex::encode(&c.id), trial_end.filter(|&t| t >= now() + STRIPE_TRIAL_MIN))
     });
     let paid = db
@@ -1631,8 +1662,10 @@ static SESSIONS: Mutex<std::collections::BTreeMap<CheckoutFor, (String, u64)>> =
 /// upsell on it offers the others) to `account`, its trial ending at `trial_end` if any,
 /// made with `stripe_key` and reused until an hour before it expires. `None` (logged) if
 /// Stripe fails: never a link that would charge at once instead of after the trial.
-fn checkout_session(cfg: &Config, account: &str, trial_end: Option<u64>) -> Option<String> {
-    let key = (account.to_owned(), trial_end);
+/// With `team`, `account` is `team_<team id>` and it sells that many seats to its
+/// owner (in hex), naming both in its metadata (DESIGN "Teams").
+fn checkout_session(cfg: &Config, account: &str, trial_end: Option<u64>, team: Option<(u32, String)>) -> Option<String> {
+    let key = (team.as_ref().map_or_else(|| account.to_owned(), |(n, buyer)| format!("{account}x{n}b{buyer}")), trial_end);
     if let Some((url, _)) = lock(&SESSIONS).get(&key).filter(|(_, exp)| *exp > now() + 3600) {
         return Some(url.clone());
     }
@@ -1642,13 +1675,24 @@ fn checkout_session(cfg: &Config, account: &str, trial_end: Option<u64>) -> Opti
     let mut form = vec![
         ("mode", "subscription".to_owned()),
         ("line_items[0][price]", price.clone()),
-        ("line_items[0][quantity]", "1".into()),
+        ("line_items[0][quantity]", team.as_ref().map_or(1, |t| t.0).to_string()),
         ("client_reference_id", account.to_owned()),
         ("success_url", success.clone()),
         ("expires_at", expires.to_string()),
     ];
     if let Some(t) = trial_end {
         form.push(("subscription_data[trial_end]", t.to_string()));
+    }
+    if let (Some((n, buyer)), Some(id)) = (&team, account.strip_prefix("team_")) {
+        let made = now().to_string();
+        form.extend([
+            ("metadata[seats]", n.to_string()),
+            ("metadata[buyer]", buyer.clone()),
+            ("metadata[made]", made.clone()),
+            ("subscription_data[metadata][team]", id.to_owned()),
+            ("subscription_data[metadata][buyer]", buyer.clone()),
+            ("subscription_data[metadata][made]", made),
+        ]);
     }
     if cfg.stripe_managed {
         form.push(("managed_payments[enabled]", "true".into()));
@@ -1794,7 +1838,7 @@ fn hand_off(tx: &Transaction, cfg: &Config, username: &str, vault: Option<&[u8]>
             .prepare(
                 "SELECT COALESCE(a.owner, m.username) FROM members m JOIN accounts a ON a.username = m.username
                  WHERE m.vault_id = ?1 AND (m.expires IS NULL OR m.expires > ?2) AND a.disabled = 0
-                 ORDER BY COALESCE((SELECT p.until <= ?2 FROM plans p JOIN accounts o ON o.id = p.account_id
+                 ORDER BY COALESCE((SELECT p.until <= ?2 FROM plan_now p JOIN accounts o ON o.id = p.account_id
                                     WHERE o.username = COALESCE(a.owner, m.username)), 0),
                           m.role = 'owner' DESC, a.owner IS NOT NULL, m.username",
             )
@@ -1930,9 +1974,10 @@ fn erase_account(tx: &Transaction, cfg: &Config, id: &[u8], username: &str, give
     tx.execute(&format!("DELETE FROM sessions WHERE account_id IN (SELECT id FROM accounts WHERE {})", in_set("username")), [username])
         .map_err(db_err)?;
     // Its plan goes, and its Stripe customer pays for nothing any more: its
-    // subscription is cancelled once this is committed.
+    // subscription is cancelled once this is committed. So is its team's.
     tx.execute("DELETE FROM plans WHERE account_id = ?", [id]).map_err(db_err)?;
-    let customers: Vec<(String, Option<String>)> = tx
+    let team = team::erase(tx, id)?;
+    let mut customers: Vec<(String, Option<String>)> = tx
         .prepare("UPDATE billing SET account_id = NULL, until = 0 WHERE account_id = ? RETURNING customer, subscription")
         .map_err(db_err)?
         .query_map([id], |r| Ok((r.get(0)?, r.get(1)?)))
@@ -1943,6 +1988,7 @@ fn erase_account(tx: &Transaction, cfg: &Config, id: &[u8], username: &str, give
     // Forgotten, so the same subscription can pay for an account they make later.
     tx.execute("DELETE FROM store_subs WHERE account_id = ?", [id]).map_err(db_err)?;
     tx.execute("DELETE FROM accounts WHERE owner = ?1 OR username = ?1", [username]).map_err(db_err)?;
+    customers.extend(team);
     Ok(customers)
 }
 
@@ -2112,22 +2158,29 @@ async fn disable_user(State(db): State<Db>, axum::Extension(cfg): axum::Extensio
     Ok(StatusCode::NO_CONTENT)
 }
 
-fn disable(db: &Connection, h: &HeaderMap, name: &str) -> R<Vec<(String, Option<String>)>> {
-    let c = caller(db, h)?;
+fn disable(conn: &Connection, h: &HeaderMap, name: &str) -> R<Vec<(String, Option<String>)>> {
+    let c = caller(conn, h)?;
     // Admins disable anyone but themselves; humans disable the agents they own.
     let owner: Option<Option<String>> =
-        db.query_row("SELECT owner FROM accounts WHERE username = ?", [name], |r| r.get(0)).optional().map_err(db_err)?;
+        conn.query_row("SELECT owner FROM accounts WHERE username = ?", [name], |r| r.get(0)).optional().map_err(db_err)?;
     let Some(owner) = owner else { return Err((StatusCode::NOT_FOUND, "no such user")) };
     if name == c.username || !(c.admin || owner.as_deref() == Some(c.username.as_str())) {
         return Err(DENIED);
     }
+    let db = conn.unchecked_transaction().map_err(db_err)?;
     // Their agents go with them: the person still holds the agents' keys.
     db.execute(&format!("UPDATE accounts SET disabled = 1 WHERE {}", in_set("username")), [name]).map_err(db_err)?;
     db.execute(&format!("DELETE FROM sessions WHERE account_id IN (SELECT id FROM accounts WHERE {})", in_set("username")), [name])
         .map_err(db_err)?;
-    db.prepare("SELECT customer, subscription FROM billing WHERE account_id = (SELECT id FROM accounts WHERE username = ?)")
+    let mut customers: Vec<(String, Option<String>)> = db
+        .prepare("SELECT customer, subscription FROM billing WHERE account_id = (SELECT id FROM accounts WHERE username = ?)")
         .and_then(|mut st| st.query_map([name], |r| Ok((r.get(0)?, r.get(1)?)))?.collect())
-        .map_err(db_err)
+        .map_err(db_err)?;
+    // They leave their team, and the team they own goes, as when they're deleted (DESIGN "Teams").
+    let id: Vec<u8> = db.query_row("SELECT id FROM accounts WHERE username = ?", [name], |r| r.get(0)).map_err(db_err)?;
+    customers.extend(team::erase(&db, &id)?);
+    db.commit().map_err(db_err)?;
+    Ok(customers)
 }
 
 // ---------- Plans ----------
@@ -2196,6 +2249,13 @@ async fn stripe(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Conf
         let account = o["client_reference_id"].as_str().and_then(|s| hex::decode(s).ok()).map(hex::encode).unwrap_or_default();
         let customer = sid(&o["customer"]);
         eprintln!("stripe: checkout {id} of customer {customer} for account {account} waits for its payment: it counts once checkout.session.async_payment_succeeded comes (the Stripe endpoint must send it)");
+        return Ok(StatusCode::OK);
+    }
+    // A team's money is kept apart from its owner's own (DESIGN "Teams").
+    if let Some(cancel) = team::stripe(&db, &cfg, kind, checkout, o)? {
+        if !cancel.is_empty() {
+            tokio::task::spawn_blocking(move || cancel_subscriptions(&cfg, cancel, "its team doesn't use it any more"));
+        }
         return Ok(StatusCode::OK);
     }
     let unused = |why: &str| -> R<StatusCode> {
@@ -2444,9 +2504,10 @@ async fn create_invite(State(db): State<Db>, axum::Extension(cfg): axum::Extensi
     if !(c.admin || cfg.open_signup && c.human) {
         return Err(DENIED);
     }
+    let team = if req.team { Some(team::for_invite(&db, &cfg, &c)?) } else { None };
     db.execute(
-        "INSERT INTO invites(id, created_by, expires) VALUES(?,?,?)",
-        params![&req.id.0[..], c.username, now() + 7 * 86400],
+        "INSERT INTO invites(id, created_by, expires, team) VALUES(?,?,?,?)",
+        params![&req.id.0[..], c.username, now() + 7 * 86400, team],
     )
     .map_err(|_| (StatusCode::CONFLICT, "invite exists"))?;
     Ok(StatusCode::CREATED)
@@ -2497,7 +2558,7 @@ fn limit(db: &Connection, cfg: &Config, account: Option<&str>) -> R<Option<(u64,
 /// `account`'s plan's quota or the server's (`None`: unlimited), and whether its plan has lapsed.
 fn quota(db: &Connection, cfg: &Config, account: Option<&str>) -> R<(Option<u64>, bool)> {
     let (quota, until): (Option<u64>, Option<u64>) = db
-        .query_row("SELECT p.quota, p.until FROM plans p JOIN accounts a ON a.id = p.account_id WHERE a.username = ?", [account], |r| {
+        .query_row("SELECT p.quota, p.until FROM plan_now p JOIN accounts a ON a.id = p.account_id WHERE a.username = ?", [account], |r| {
             Ok((r.get(0)?, r.get(1)?))
         })
         .optional()
