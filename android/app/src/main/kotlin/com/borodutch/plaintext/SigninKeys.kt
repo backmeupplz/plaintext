@@ -34,6 +34,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.yubico.yubikit.android.YubiKitManager
 import com.yubico.yubikit.android.transport.nfc.NfcConfiguration
+import com.yubico.yubikit.android.transport.nfc.NfcYubiKeyDevice
 import com.yubico.yubikit.android.transport.usb.DeviceFilter
 import com.yubico.yubikit.android.transport.usb.UsbConfiguration
 import com.yubico.yubikit.core.YubiKeyDevice
@@ -200,6 +201,7 @@ private fun AddSigninKeyDialog(account: String, have: List<SigninKeyData>, onDis
     var attempt by remember { mutableStateOf(0) } // a new attempt finds a key that's still plugged in
     // The credential the key made (with its RP ID), kept for another tap when proving it didn't get through.
     var made by remember { mutableStateOf<Pair<String, ByteArray>?>(null) }
+    var secondTap by remember { mutableStateOf(false) }
     if (waiting) DisposableEffect(attempt) {
         val activity = context as Activity
         val yk = YubiKitManager(context)
@@ -212,10 +214,12 @@ private fun AddSigninKeyDialog(account: String, have: List<SigninKeyData>, onDis
                     val codes = withContext(Dispatchers.IO) {
                         Ctap(device).use { key ->
                             // Two touches: one makes the login, the other proves it (a fingerprint on a YubiKey Bio).
+                            // Over NFC a tap counts as one touch (the key answers a second with 0x34 until it's
+                            // powered up again), so the proof takes a second tap.
                             val (rp, reg) = made ?: model.core.signinKeyRequest(account).let { r ->
                                 step = "Touch the key now (1 of 2)."
                                 r.rpId to key.register(r, have.map { it.id }, pin)
-                            }.also { made = it }
+                            }.also { made = it; if (device is NfcYubiKeyDevice) return@withContext null }
                             val proof = model.core.signinKeyProof(account, reg)
                             step = "Touch the key once more (2 of 2)."
                             val (authData, signature) = key.prove(rp, proof)
@@ -223,15 +227,17 @@ private fun AddSigninKeyDialog(account: String, have: List<SigninKeyData>, onDis
                             model.core.addSigninKey(account, sk!!, password, name.trim(), proof, SigninKeyAnswer(authData, signature))
                         }
                     }
-                    onAdded(codes)
+                    if (codes == null) secondTap = true else onAdded(codes)
                 } catch (e: Throwable) {
                     Log.w("Plaintext", "adding a security key", e)
                     val (text, retry) = keyError(e)
                     // The key's own code and the step it refused at, for a report.
                     val code = (e as? CtapException ?: e.cause as? CtapException)?.ctapError
                     error = if (code == null) text else "$text [CTAP 0x%02x at: %s]".format(code, step ?: "the start")
+                    // The proof refused until the key is powered up again: take it away (or unplug it), then once more.
+                    if (code == CtapException.ERR_PIN_AUTH_BLOCKED && made != null) { error = null; secondTap = true }
                     // Back to the form for a wrong password, PIN or name; the server's refusal spent the proof too.
-                    if (!retry) { waiting = false; made = null }
+                    else if (!retry) { waiting = false; made = null; secondTap = false }
                 } finally {
                     busy = false
                     step = null
@@ -268,7 +274,7 @@ private fun AddSigninKeyDialog(account: String, have: List<SigninKeyData>, onDis
                     if (sk == null) ErrorNote("This device lost its copy of the Secret Key. Sign in again with your Emergency Kit.")
                 } else Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (busy) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp) else Icon(Icons.Rounded.Nfc, null, tint = P.muted)
-                    Text(if (busy) step ?: "Keep holding the key…" else "Hold the key to the back of the phone, or plug it in and touch it when it blinks.")
+                    Text(if (busy) step ?: "Keep holding the key…" else if (secondTap) "One more: take the key away (or unplug it), then hold it to the phone again, or plug it back in and touch it (2 of 2)." else "Hold the key to the back of the phone, or plug it in and touch it when it blinks.")
                 }
                 ErrorNote(error)
             }
