@@ -294,7 +294,8 @@ final class AppModel: ObservableObject {
             // The app locked meanwhile (say, while writing the kit down): open it again.
             if account(info.id) == nil, !core.accounts().contains(where: { $0.id == info.id }) {
                 do {
-                    _ = try await call { try $0.resume(server: k.server, unlock: unlock) }
+                    // From this device's copies: the sync below checks the session with the server.
+                    _ = try await call { try $0.resumeLocal(server: k.server, unlock: unlock) }
                 } catch {
                     if case PlaintextError.SignedOut = error { Keychain.forget(k, sessionOnly: true) }
                     show(error)
@@ -427,7 +428,8 @@ final class AppModel: ObservableObject {
             guard account(k.id) == nil, let u = Keychain.session(for: k, context: context) else { continue }
             let newest = Keychain.sessionIds(for: k).last
             do {
-                _ = try await call { try $0.resume(server: k.server, unlock: u) }
+                // From this device's copies: the sync after the unlock checks the session with the server.
+                _ = try await call { try $0.resumeLocal(server: k.server, unlock: u) }
             } catch PlaintextError.SignedOut {
                 Keychain.forget(k, sessionOnly: true)
                 errors.append("\(k.name) was signed out. Enter its password to sign in again.")
@@ -678,6 +680,8 @@ final class AppModel: ObservableObject {
                         Keychain.forget(k, sessionOnly: true)
                         core.forget(account: id)
                         inbox[id] = nil
+                        // Named: a biometric unlock opens every account before this sync finds which one was signed out.
+                        firstError = firstError ?? PlaintextError.SignedOut(message: "\(k.name) was signed out. Enter its password to sign in again.")
                     }
                     firstError = firstError ?? err
                 }

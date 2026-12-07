@@ -272,9 +272,12 @@ static class Passkeys
             await model.UnlockWithHello();
             if (!model.Locked) relock = behind; // set before a cancel throws
             ct.ThrowIfCancellationRequested();
+            if (!model.Locked) await model.Synced(ct);
             if (!model.Locked) return true;
+            // Locked again by that sync (the server ended the session): the password, as if it hadn't opened.
+            relock = false;
         }
-        // No Windows Hello, or it didn't open: the password, in the window.
+        // No Windows Hello, it didn't open, or the server had signed it out: the password, in the window.
         window.Raise();
         var unlockedNow = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         void Opened() { if (!model.Locked) unlockedNow.TrySetResult(); }
@@ -288,6 +291,7 @@ static class Passkeys
             }
         }
         finally { model.Changed -= Opened; }
+        await model.Synced(ct);
         return true;
     }
 

@@ -368,11 +368,13 @@ fn shown(window: &glib::WeakRef<adw::ApplicationWindow>) -> Result<adw::Applicat
 
 /// The app unlocked, after bringing up the window if it's locked; the epoch it's unlocked in.
 async fn unlocked(model: &Rc<Model>, window: &glib::WeakRef<adw::ApplicationWindow>) -> Result<u64, Fail> {
-    if !app_unlocked(model) {
+    let was_locked = !app_unlocked(model);
+    if was_locked {
         shown(window)?;
     }
     let until = Instant::now() + WAIT;
-    while !app_unlocked(model) && Instant::now() < until && !model.closing.get() {
+    // Unlocked here: also the sync the unlock started (a fingerprint or face unlock opens from this computer's copies).
+    while (!app_unlocked(model) || was_locked && model.syncing.get()) && Instant::now() < until && !model.closing.get() {
         glib::timeout_future(Duration::from_millis(250)).await;
     }
     if !app_unlocked(model) {

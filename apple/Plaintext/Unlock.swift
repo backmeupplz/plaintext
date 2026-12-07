@@ -34,7 +34,7 @@ struct UnlockView: View {
                     Task { await model.unlockWithBiometrics() }
                 } label: {
                     VStack(spacing: 10) {
-                        // Past the prompt, opening the accounts can wait on a slow server.
+                        // Past the prompt, opening the accounts takes a moment (a slow server, without this device's copies).
                         if model.unlocking { ProgressView().frame(height: 62) } else { Image(systemName: Biometrics.icon).font(.system(size: 52, weight: .light)) }
                         Text("Unlock with \(Biometrics.name ?? Biometrics.fallback)").font(.headline)
                     }

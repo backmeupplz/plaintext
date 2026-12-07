@@ -466,7 +466,8 @@ internal sealed partial class Model
                 keyWorks = true;
                 try
                 {
-                    await Call(c => c.Resume(k.Server, u));
+                    // From this PC's copies: the sync after the unlock checks the session with the server.
+                    await Call(c => c.ResumeLocal(k.Server, u));
                     opened++;
                 }
                 catch (PlaintextException.SignedOut)
@@ -794,6 +795,15 @@ internal sealed partial class Model
     bool syncAsked;
     DateTime lastSync;
 
+    /// <summary>
+    /// The sync an unlock started is done: a Windows Hello unlock opens from this PC's copies, so what reads credentials
+    /// right after it (a passkey, a browser's fill) waits for what the server has, and for an account it signed out.
+    /// </summary>
+    public async Task Synced(CancellationToken ct = default)
+    {
+        while (Syncing) await Task.Delay(100, ct);
+    }
+
     public async void SyncAll(bool asked = false)
     {
         if (Locked) return;
@@ -817,8 +827,6 @@ internal sealed partial class Model
             }
             catch (Exception x)
             {
-                // The server ended this session: drop it here too (the password signs in again).
-                if (x is PlaintextException.SignedOut) Core.Forget(id);
                 return (id, x, (InboxEntry[]?)null);
             }
         })));
@@ -832,7 +840,19 @@ internal sealed partial class Model
             {
                 case null or PlaintextException.Locked: break;
                 case PlaintextException.Network: if (wasAsked) first ??= err; break;
-                case PlaintextException.SignedOut: Saved(() => Store.ForgetSession(id)); inbox.Remove(id); first ??= err; break;
+                case PlaintextException.SignedOut:
+                    // The server ended this session: drop it here too (the password signs in again). Not after a lock
+                    // meanwhile: an unlock since may have opened the account again (its own sync finds this), or a
+                    // password unlock stored a new session.
+                    if (epoch == e)
+                    {
+                        Core.Forget(id);
+                        Saved(() => Store.ForgetSession(id));
+                    }
+                    inbox.Remove(id);
+                    // Named: a Windows Hello unlock opens every account before this sync finds which one was signed out.
+                    first ??= KnownAccount(id) is { } k ? new UserError($"{k.Name} was signed out. Enter its password to sign in again.") : err;
+                    break;
                 default: first ??= err; break;
             }
         }

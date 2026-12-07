@@ -156,7 +156,7 @@ pub struct Model {
     /// Bumped on every reload, so views reading Rust directly (item detail) re-read too.
     pub version: Cell<u64>,
 
-    syncing: Cell<bool>,
+    pub syncing: Cell<bool>,
     sync_again: Cell<bool>,
     /// How many sync problems the banner has shown (`show_problems`).
     problem_turn: Cell<usize>,
@@ -664,7 +664,8 @@ impl Model {
                     continue;
                 }
                 let (server, uu) = (k.server.clone(), u.clone());
-                match this.call(move |c| c.resume(server, uu)).await {
+                // From this computer's copies: the sync after the unlock checks the session with the server.
+                match this.call(move |c| c.resume_local(server, uu)).await {
                     Ok(_) => {}
                     Err(PlaintextError::SignedOut) => {
                         this.keys.forget_session(&k.id);
@@ -945,10 +946,6 @@ impl Model {
                     ids.into_iter()
                         .map(|id| {
                             let r = c.sync(id.clone());
-                            // The server ended this session: drop it here too (the password signs in again).
-                            if let Err(PlaintextError::SignedOut) = r {
-                                c.forget(id.clone());
-                            }
                             // Not read: the Inbox keeps what it had.
                             let inbox = if r.is_ok() { c.inbox(id.clone()).ok() } else { None };
                             (id, r, inbox)
@@ -957,7 +954,7 @@ impl Model {
                 })
                 .await;
             this.syncing.set(false);
-            let mut first: Option<PlaintextError> = None;
+            let mut first: Option<String> = None;
             let fresh = this.epoch.get() == e && !this.locked.get();
             for (id, r, inbox) in results {
                 if let Some(entries) = inbox.filter(|_| fresh && this.known_one(&id).is_some()) {
@@ -968,12 +965,23 @@ impl Model {
                     Ok(()) | Err(PlaintextError::Locked) => {}
                     Err(PlaintextError::Network { .. }) if !asked => {}
                     Err(PlaintextError::SignedOut) => {
-                        this.keys.forget_session(&id);
+                        // The server ended this session: drop it here too (the password signs in again). Not after a
+                        // lock meanwhile: an unlock since may have opened the account again (its own sync finds this),
+                        // or a password unlock stored a new session.
+                        if this.epoch.get() == e {
+                            this.core.forget(id.clone());
+                            this.keys.forget_session(&id);
+                        }
                         this.inbox.borrow_mut().remove(&id);
-                        first.get_or_insert(PlaintextError::SignedOut);
+                        // Named: a fingerprint or face unlock opens every account before this sync finds which one was
+                        // signed out.
+                        first.get_or_insert_with(|| match this.known_one(&id) {
+                            Some(k) => format!("{} was signed out. Enter its password to sign in again.", k.name()),
+                            None => error_text(&PlaintextError::SignedOut),
+                        });
                     }
                     Err(x) => {
-                        first.get_or_insert(x);
+                        first.get_or_insert_with(|| error_text(&x));
                     }
                 }
             }
@@ -992,7 +1000,7 @@ impl Model {
                 this.lock();
             }
             match first {
-                Some(x) => this.show(&x),
+                Some(x) => this.say(&x),
                 None => this.show_problems(),
             }
             this.show_notice();

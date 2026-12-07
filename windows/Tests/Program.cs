@@ -206,6 +206,25 @@ Check(Err(Ask(new { action = "status", client = chrome })) == "unpaired" && clie
 Check(Ask(new { action = "unpair", client = cli })["ok"]!.GetValue<bool>() && clients.Paired.Count == 0, "a program can unpair itself");
 await m.UnlockWithHello();
 
+// ----- A session the server ended -----
+// Windows Hello opens from this PC's copies without asking the server; the sync right after finds the session ended.
+await Until(() => !m.Syncing, "the unlock's own sync is done");
+var elsewhere = new PlaintextApp(Directory.CreateDirectory(Path.Combine(dir, "elsewhere")).FullName, "another PC");
+elsewhere.Login(server, signup.SecretKey, password);
+elsewhere.EndSession(acct, m.Store.HelloSessionId(acct)!);
+m.Lock();
+var openedEnded = false;
+void SawOpen() { if (!m.Locked) openedEnded = true; }
+m.Changed += SawOpen;
+await m.UnlockWithHello();
+Check(openedEnded, "Windows Hello opens a session the server ended from this PC's copies");
+await Until(() => m.Locked && !m.Syncing && m.Banner?.StartsWith("alex@") == true, "and the sync after it finds the session ended, naming the account");
+Check(m.Banner!.Contains("was signed out") && !m.Store.HasSession(acct), "and drops its Windows Hello session");
+m.Changed -= SawOpen;
+elsewhere.Lock(false); // its session stays: Devices below lists it
+await m.Unlock(m.Known[0], password);
+Check(!m.Locked && m.Store.HasSession(acct), "the password signs in again");
+
 // ----- Settings → the account -----
 var me = m.Known[0];
 var devices = await m.Call(c => c.Sessions(me.Id));

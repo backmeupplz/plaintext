@@ -212,9 +212,11 @@ internal sealed class Clients(Model model, IClientPrompts prompts)
     /// <summary>The app unlocked, after asking for the window if it's locked; the epoch it's unlocked in.</summary>
     async Task<int> Unlocked()
     {
-        if (model.Locked) prompts.ShowUnlock();
+        var wasLocked = model.Locked;
+        if (wasLocked) prompts.ShowUnlock();
         var until = DateTime.UtcNow + Wait;
-        while (model.Locked && DateTime.UtcNow < until) await Task.Delay(250);
+        // Unlocked here: also the sync the unlock started (Windows Hello opens from this PC's copies).
+        while ((model.Locked || wasLocked && model.Syncing) && DateTime.UtcNow < until) await Task.Delay(250);
         if (model.Locked)
         {
             prompts.KeepShown();
