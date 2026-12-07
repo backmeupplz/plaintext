@@ -40,11 +40,18 @@ import com.yubico.yubikit.core.YubiKeyDevice
 import com.yubico.yubikit.core.fido.CtapException
 import com.yubico.yubikit.core.fido.FidoConnection
 import com.yubico.yubikit.core.smartcard.SmartCardConnection
-import com.yubico.yubikit.fido.ctap.ClientPin
+import com.yubico.yubikit.fido.client.ClientError
+import com.yubico.yubikit.fido.client.Ctap2Client
+import com.yubico.yubikit.fido.client.PinRequiredClientError
 import com.yubico.yubikit.fido.ctap.Ctap2Session
-import com.yubico.yubikit.fido.ctap.PinUvAuthProtocol
-import com.yubico.yubikit.fido.ctap.PinUvAuthProtocolV1
-import com.yubico.yubikit.fido.ctap.PinUvAuthProtocolV2
+import com.yubico.yubikit.fido.webauthn.AuthenticatorSelectionCriteria
+import com.yubico.yubikit.fido.webauthn.PublicKeyCredentialCreationOptions
+import com.yubico.yubikit.fido.webauthn.PublicKeyCredentialDescriptor
+import com.yubico.yubikit.fido.webauthn.PublicKeyCredentialParameters
+import com.yubico.yubikit.fido.webauthn.PublicKeyCredentialRequestOptions
+import com.yubico.yubikit.fido.webauthn.PublicKeyCredentialRpEntity
+import com.yubico.yubikit.fido.webauthn.PublicKeyCredentialUserEntity
+import com.yubico.yubikit.fido.webauthn.UserVerificationRequirement
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.Dispatchers
@@ -70,55 +77,46 @@ private class Ctap(device: YubiKeyDevice) : AutoCloseable {
     private val connection = if (fido) device.openConnection(FidoConnection::class.java) else device.openConnection(SmartCardConnection::class.java)
     private val session = if (fido) Ctap2Session(connection as FidoConnection) else Ctap2Session(connection as SmartCardConnection)
 
+    // yubikit's own WebAuthn client picks the PIN protocol, the token and its permissions, or a fingerprint on a
+    // YubiKey Bio; its ctap* calls take the clientDataHash Rust made, so no clientDataJSON is built here.
+    private class Client(s: Ctap2Session) : Ctap2Client(s) {
+        fun make(hash: ByteArray, o: PublicKeyCredentialCreationOptions, rpId: String, pin: CharArray?) = ctapMakeCredential(hash, o, rpId, pin, null, null).first
+        fun get(hash: ByteArray, o: PublicKeyCredentialRequestOptions, rpId: String) = ctapGetAssertions(hash, o, rpId, null, null).first().first
+    }
+    private val client = Client(session)
+
     override fun close() = connection.close()
 
-    /** A new credential for `r` (its PIN if it has one, and a touch): its authenticatorData. */
-    fun register(r: SigninKeyRequest, exclude: List<ByteArray>, pin: String): ByteArray {
-        val info = session.cachedInfo
-        var auth: ByteArray? = null
-        var protocol: Int? = null
-        if (info.options["clientPin"] == true) {
-            if (pin.isEmpty()) throw UserError("This key has a PIN. Type it, then try again.")
-            val p: PinUvAuthProtocol = if (2 in info.pinUvAuthProtocols) PinUvAuthProtocolV2() else PinUvAuthProtocolV1()
-            val cp = ClientPin(session, p)
-            val token = try {
-                if (ClientPin.isTokenSupported(info)) cp.getPinToken(pin.toCharArray(), ClientPin.PIN_PERMISSION_MC, r.rpId) else cp.getPinToken(pin.toCharArray(), null, null)
-            } catch (e: CtapException) {
-                // What the key and the app each saw, for telling a mistyped PIN from a field that held something else.
-                val left = runCatching { cp.pinRetries }.getOrNull()
-                val sent = "The app sent ${pin.length} characters${if (pin.any { !it.isDigit() }) ", not only digits" else ""} (PIN protocol ${p.version} of ${info.pinUvAuthProtocols}, firmware ${info.firmwareVersion?.let { "%06x".format(it) } ?: "?"})."
-                Log.w("Plaintext", "PIN refused: ctap ${e.ctapError}, ${left?.count} tries left, power cycle ${left?.powerCycleState}; $sent")
-                val tries = left?.let { " ${it.count} tries left before the key locks its PIN." } ?: ""
-                when (e.ctapError) {
-                    CtapException.ERR_PIN_INVALID -> throw UserError("The key says that PIN is wrong.$tries $sent")
-                    CtapException.ERR_PIN_AUTH_BLOCKED -> throw UserError("The key stopped taking PINs after 3 wrong ones in a row. Take it away from the phone (or unplug it) for a few seconds, then try again.$tries $sent")
-                    else -> throw e
-                }
-            }
-            auth = p.authenticate(token, r.clientDataHash)
-            protocol = p.version
-        }
-        val made = session.makeCredential(
-            r.clientDataHash,
-            mapOf("id" to r.rpId, "name" to r.rpId),
-            mapOf("id" to r.userId, "name" to r.userName, "displayName" to r.userName),
-            listOf(mapOf("type" to "public-key", "alg" to -7), mapOf("type" to "public-key", "alg" to -8)), // ES256, EdDSA
-            exclude.map { mapOf("type" to "public-key", "id" to it) }.ifEmpty { null },
-            null, null, auth, protocol, null, null,
-        )
-        return made.authenticatorData
-    }
+    /** A new credential for `r` (its PIN, or a fingerprint, if it has one, and a touch): its authenticatorData. */
+    fun register(r: SigninKeyRequest, exclude: List<ByteArray>, pin: String): ByteArray = client.make(
+        r.clientDataHash,
+        PublicKeyCredentialCreationOptions(
+            PublicKeyCredentialRpEntity(r.rpId, r.rpId),
+            PublicKeyCredentialUserEntity(r.userName, r.userId, r.userName),
+            r.clientDataHash, // the real challenge is inside the hash; this one isn't sent
+            listOf(PublicKeyCredentialParameters("public-key", -7), PublicKeyCredentialParameters("public-key", -8)), // ES256, EdDSA
+            null,
+            exclude.map { PublicKeyCredentialDescriptor("public-key", it) },
+            AuthenticatorSelectionCriteria(null, "discouraged", UserVerificationRequirement.PREFERRED),
+            "none",
+            null,
+        ),
+        r.rpId,
+        pin.ifEmpty { null }?.toCharArray(),
+    ).authenticatorData
 
     /** The new credential's answer to `p` (a touch, no PIN): authenticatorData and signature. */
     fun prove(rpId: String, p: SigninKeyProof): Pair<ByteArray, ByteArray> {
-        val a = session.getAssertions(rpId, p.clientDataHash, listOf(mapOf("type" to "public-key", "id" to p.credentialId)), null, null, null, null, null).first()
-        return a.authenticatorData to a.signature
+        val o = PublicKeyCredentialRequestOptions(p.clientDataHash, null, rpId, listOf(PublicKeyCredentialDescriptor("public-key", p.credentialId)), UserVerificationRequirement.DISCOURAGED, null)
+        return client.get(p.clientDataHash, o, rpId).let { it.authenticatorData to it.signature }
     }
 }
 
 /** What went wrong with the key, worded for people; `retry`: holding it to the phone again may work. */
 private fun keyError(e: Throwable): Pair<String, Boolean> = when (e) {
     is UserError, is PlaintextException -> errorText(e) to false
+    is PinRequiredClientError -> "This key has a PIN. Type it, then try again." to false
+    is ClientError -> (e.cause as? CtapException)?.let { keyError(it) } ?: ("Couldn't use this key (${e.errorCode}: ${e.message ?: e.cause?.message}). Try again." to true)
     is CtapException -> when (e.ctapError) {
         CtapException.ERR_PIN_INVALID -> "That PIN is wrong. Check it, then try again." to false
         CtapException.ERR_PIN_AUTH_BLOCKED -> "Too many wrong PINs in a row. Take the key away or unplug it, then try again." to false
@@ -229,7 +227,9 @@ private fun AddSigninKeyDialog(account: String, have: List<SigninKeyData>, onDis
                 } catch (e: Throwable) {
                     Log.w("Plaintext", "adding a security key", e)
                     val (text, retry) = keyError(e)
-                    error = text
+                    // The key's own code and the step it refused at, for a report.
+                    val code = (e as? CtapException ?: e.cause as? CtapException)?.ctapError
+                    error = if (code == null) text else "$text [CTAP 0x%02x at: %s]".format(code, step ?: "the start")
                     // Back to the form for a wrong password, PIN or name; the server's refusal spent the proof too.
                     if (!retry) { waiting = false; made = null }
                 } finally {
