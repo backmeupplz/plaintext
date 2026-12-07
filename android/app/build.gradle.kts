@@ -64,6 +64,9 @@ dependencies {
     // Google Play's billing, used only when Google Play installed the app (Play.kt).
     implementation("com.android.billingclient:billing:9.1.0")
     implementation("com.google.zxing:core:3.5.4") // QR codes: draw and decode, no Play Services
+    // Security keys over NFC and USB (CTAP), for adding one to sign in with; no Play Services, so GrapheneOS too.
+    implementation("com.yubico.yubikit:android:3.3.0")
+    implementation("com.yubico.yubikit:fido:3.3.0")
     implementation("net.java.dev.jna:jna:5.18.1@aar") // what UniFFI's Kotlin bindings call Rust through
     testImplementation("junit:junit:4.13.2")
 }

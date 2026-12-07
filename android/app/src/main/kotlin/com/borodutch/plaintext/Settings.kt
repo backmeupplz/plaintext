@@ -360,6 +360,7 @@ fun AccountScreen(account: String) {
                         }
                     }
                 }
+                SigninKeysSection(account)
             }
             TextButton(onClick = { confirmSignOut = true }) { Text("Sign out of this account", color = P.danger) }
             if (info != null) TextButton(onClick = {

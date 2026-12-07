@@ -1828,3 +1828,53 @@ fn passkey_removed() {
     let got = desk.item_passkeys(a.clone(), v.clone(), iid.to_string()).unwrap();
     assert_eq!((got.passkeys.len(), got.unreadable), (0, 3), "Bitwarden's two and Credential Exchange's passkey, not its file");
 }
+
+/// The app adds a security key itself (CTAP over NFC or USB, DESIGN "Signing in
+/// with a security key"): the first from any session, with recovery codes. This
+/// device is trusted afterwards and another isn't; removing the last key ends it.
+#[test]
+fn app_adds_a_security_key() {
+    let url = server();
+    let (phone, dir) = app();
+    let r = phone.signup(url.clone(), "alice".into(), "pw".into(), Some("setup-code".into())).unwrap();
+    let a = r.account.id.clone();
+    let mut key = plaintext_server::SoftKey::new();
+    let req = phone.signin_key_request(a.clone()).unwrap();
+    assert_eq!(req.rp_id, core::crypto::rp_id(&Http::new(&url).host()));
+    assert_eq!(req.user_name, "alice");
+    let reg = key.register(&req.rp_id);
+    let proof = phone.signin_key_proof(a.clone(), reg.clone()).unwrap();
+    assert_eq!(proof.credential_id, key.id);
+    assert_eq!(proof.client_data_hash, core::crypto::sha256(&proof.client_data));
+    let ans = key.sign(&req.rp_id, proof.client_data.clone());
+    let add = |pw: &str| phone.add_signin_key(a.clone(), r.secret_key.clone(), pw.into(), "YubiKey".into(), proof.clone(), SigninKeyAnswer { auth_data: ans.auth_data.0.clone(), signature: ans.signature.0.clone() });
+    assert!(matches!(add("nope"), Err(PlaintextError::WrongPassword)));
+    assert!(phone.signin_keys(a.clone()).unwrap().keys.is_empty());
+    assert_eq!(add("pw").unwrap().len(), 10);
+    let keys = phone.signin_keys(a.clone()).unwrap();
+    assert_eq!((keys.keys.len(), keys.keys[0].name.as_str(), keys.codes_left), (1, "YubiKey", 10));
+
+    // This phone proved the key, so signing in again here skips it; a new device needs it.
+    phone.lock(false);
+    phone.login(url.clone(), r.secret_key.clone(), "pw".into()).unwrap();
+    let (tablet, tdir) = app();
+    assert!(matches!(tablet.login(url.clone(), r.secret_key.clone(), "pw".into()), Err(PlaintextError::KeyNeeded)));
+    tablet.cancel_login();
+
+    // A spare, from the same phone after signing in again: no new codes, either key signs in.
+    let mut spare = plaintext_server::SoftKey::new();
+    let reg = spare.register(&req.rp_id);
+    let proof = phone.signin_key_proof(a.clone(), reg).unwrap();
+    let ans = spare.sign(&req.rp_id, proof.client_data.clone());
+    let codes = phone.add_signin_key(a.clone(), r.secret_key.clone(), "pw".into(), "YubiKey 2".into(), proof, SigninKeyAnswer { auth_data: ans.auth_data.0, signature: ans.signature.0 }).unwrap();
+    assert!(codes.is_empty());
+    let keys = phone.signin_keys(a.clone()).unwrap();
+    assert_eq!((keys.keys.len(), keys.codes_left), (2, 10));
+    for k in &keys.keys {
+        phone.remove_signin_key(a.clone(), r.secret_key.clone(), "pw".into(), k.id.clone()).unwrap();
+    }
+
+    assert!(phone.signin_keys(a).unwrap().keys.is_empty());
+    tablet.login(url, r.secret_key, "pw".into()).unwrap();
+    let _ = (std::fs::remove_dir_all(dir), std::fs::remove_dir_all(tdir));
+}
