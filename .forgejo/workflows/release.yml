@@ -4,6 +4,7 @@
 # release and to the same release on the GitHub mirror, where the installer and Homebrew download from. Then:
 #   Homebrew  Formula/plaintext.rb in backmeupplz/homebrew-tap on git.borodutch.com     (secrets FJ_PUSH_TOKEN, GH_READ_TOKEN)
 #   Docker    ghcr.io/backmeupplz/plaintext-server:<version> and :latest, amd64 + arm64   (secret GH_MIRROR_TOKEN)
+#   AUR       plaintext-bin, from linux/packaging/aur-cli (secret AUR_SSH_PRIVATE_KEY; PRs test it in test-builds.yml)
 # Pre-releases get the binaries only.
 #
 # SHA256SUMS.sig is an SSH signature (`ssh-keygen -Y sign -n plaintext-release`) by the release key, whose public half is
@@ -281,3 +282,60 @@ jobs:
           (cd dist && sha256sum -c --ignore-missing SHA256SUMS)
           printf '%s' "$GH_TOKEN" | crane auth login ghcr.io -u backmeupplz --password-stdin
           packaging/image.sh ghcr.io/backmeupplz/plaintext-server "${TAG#v}" dist
+
+  # plaintext-bin on the AUR (plaintext-desktop-bin only suggests it). Secret AUR_SSH_PRIVATE_KEY: a key of the AUR
+  # account borodutch (Vaultwarden has it), the one test-builds.yml pushes plaintext-desktop-bin with.
+  aur:
+    needs: release
+    if: github.event_name == 'release' && !github.event.release.prerelease
+    runs-on: ubuntu-24.04
+    container: archlinux:latest
+    steps:
+      - run: pacman -Syu --noconfirm --needed nodejs git openssh base-devel namcap diffutils # nodejs for the action below, diffutils for cmp
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: PKGBUILD from the signed SHA256SUMS on GitHub; it builds, passes namcap, installs and runs
+        run: |
+          useradd -m builder
+          linux/packaging/aur-cli/pkgbuild.sh "${TAG#v}" pkg
+          chown -R builder pkg
+          su builder -c 'cd pkg && makepkg --noconfirm && makepkg --printsrcinfo > .SRCINFO'
+          pacman -U --noconfirm pkg/*.pkg.tar.zst
+          namcap pkg/PKGBUILD pkg/*.pkg.tar.zst | tee namcap.txt
+          if grep ' E: ' namcap.txt; then exit 1; fi
+          [ "$(plaintext --version)" = "plaintext ${TAG#v}" ]
+      - name: Push to the AUR
+        env:
+          AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+        run: |
+          version=${TAG#v}
+          mkdir -p ~/.ssh
+          printf '%s\n' "$AUR_SSH_PRIVATE_KEY" > ~/.ssh/aur
+          chmod 600 ~/.ssh/aur
+          echo 'aur.archlinux.org ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEuBKrPzbawxA/k2g6NcyV5jmqwJ2s+zpgZGZ7tpLIcN' > ~/.ssh/known_hosts
+          # ssh finds ~ through the user database, not $HOME, so it's named outright
+          export GIT_SSH_COMMAND="ssh -i $HOME/.ssh/aur -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$HOME/.ssh/known_hosts"
+          # As in test-builds.yml: an older release, or a re-run of one, never takes the AUR back, and a re-run of the
+          # version the AUR has (which rebuilds the archives) gets the next pkgrel, so users update.
+          for try in 1 2 3; do
+            rm -rf aur
+            git clone ssh://aur@aur.archlinux.org/plaintext-bin.git aur
+            old=$(sed -n 's/^pkgver=//p' aur/PKGBUILD 2>/dev/null || true) # none in a new package
+            if [ -n "$old" ] && [ "$(vercmp "$version" "$old")" -lt 0 ]; then echo "the AUR has $old already"; exit 0; fi
+            rel=1
+            if [ "$old" = "$version" ]; then
+              rel=$(sed -n 's/^pkgrel=//p' aur/PKGBUILD)
+              # the same archives (both arches) keep the pkgrel; rebuilt ones get the next
+              cmp -s <(grep '^sha256sums' aur/PKGBUILD) <(grep '^sha256sums' pkg/PKGBUILD) || rel=$((rel + 1))
+            fi
+            sed -i "s/^pkgrel=.*/pkgrel=$rel/" pkg/PKGBUILD
+            su builder -c 'cd pkg && makepkg --printsrcinfo > .SRCINFO'
+            cp pkg/PKGBUILD pkg/.SRCINFO aur/
+            git -C aur add PKGBUILD .SRCINFO
+            git -C aur diff --cached --quiet && exit 0
+            git -C aur -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -m "plaintext-bin $version"
+            git -C aur push origin HEAD:master && exit 0
+          done
+          exit 1

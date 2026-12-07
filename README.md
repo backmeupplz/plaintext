@@ -75,7 +75,7 @@ Back the bucket up with its own versioning, since the volume backup above holds 
 ## The command line
 
 ```sh
-curl -fsSL https://getplaintext.org/install | sh   # macOS and Linux, or: brew install backmeupplz/tap/plaintext
+curl -fsSL https://getplaintext.org/install | sh   # macOS and Linux, or: brew install backmeupplz/tap/plaintext, yay -S plaintext-bin
 plaintext signup --server https://vault.example.com --username alice
 plaintext add GitHub --username alice --generate --url https://github.com
 plaintext get github
@@ -121,7 +121,7 @@ Claude Desktop (`claude_desktop_config.json`) and Cursor (`~/.cursor/mcp.json`) 
 
 ## Linux desktop app
 
-`linux/` is the GTK4 + libadwaita app: onboarding, unlock with your password, fingerprint (fprintd) or face (Howdy), several accounts, every kind of item, the generator, one-time codes and attachments, sharing (new vaults, renaming, sharing them with roles and expiry, verifying people, sending items, share links, invites), the Inbox and agents, in three panes that fold up on narrow windows. Test builds are on the `apps-*` [prereleases](https://github.com/backmeupplz/plaintext/releases): on Arch, `yay -S plaintext-desktop-bin` installs the newest; elsewhere, the AppImage carries GTK and libadwaita with it (glibc 2.39 or later), and the tarball is a `usr/` tree for systems that have them. `linux/packaging/build.sh` makes both. Build it with GTK 4.14 and libadwaita 1.5 or later (`gtk4 libadwaita` on Arch, `libgtk-4-dev libadwaita-1-dev libdbus-1-dev` on Debian and Ubuntu):
+`linux/` is the GTK4 + libadwaita app: onboarding, unlock with your password, fingerprint (fprintd) or face (Howdy), several accounts, every kind of item, the generator, one-time codes and attachments, sharing (new vaults, renaming, sharing them with roles and expiry, verifying people, sending items, share links, invites), the Inbox and agents, in three panes that fold up on narrow windows. Test builds are on the `apps-*` [prereleases](https://github.com/backmeupplz/plaintext/releases): on Arch, `yay -S plaintext-desktop-bin` installs the newest (and `yay -S plaintext-bin` the `plaintext` command line, a package of its own that follows the stable releases); elsewhere, the AppImage carries GTK and libadwaita with it (glibc 2.39 or later), and the tarball is a `usr/` tree for systems that have them. `linux/packaging/build.sh` makes both. Build it with GTK 4.14 and libadwaita 1.5 or later (`gtk4 libadwaita` on Arch, `libgtk-4-dev libadwaita-1-dev libdbus-1-dev` on Debian and Ubuntu):
 
 ```sh
 cd linux && cargo build --release && ./target/release/plaintext-desktop

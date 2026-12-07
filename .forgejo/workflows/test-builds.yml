@@ -4,6 +4,7 @@
 # apps-* releases it also builds the Linux app (linux/packaging/build.sh: a tarball and an AppImage, about 25 minutes),
 # attaches it to both releases and updates the AUR package plaintext-desktop-bin to the new tarball. A re-run keeps the Linux files an
 # earlier run attached, so the AUR's checksum stays right; to rebuild them, delete them from the release first.
+# (plaintext-bin, the command line's AUR package, is release.yml's; the arch job builds it on pull requests, so changes to it are tested.)
 # Create the release as a draft, attach the files, then publish it, so this run sees all of them:
 #   tea release create --repo backmeupplz/plaintext --tag apps-… --target <sha> --title apps-… --draft --prerelease --asset …
 #   tea release edit --repo backmeupplz/plaintext --draft=false apps-…
@@ -152,6 +153,20 @@ jobs:
           if grep ' E: ' namcap.txt; then exit 1; fi
           if ldd /usr/bin/plaintext-desktop /usr/bin/plaintext-native-host | grep 'not found'; then exit 1; fi
           linux/packaging/smoke.sh plaintext-desktop
+      # plaintext-bin, the command line, for the newest stable release (release.yml publishes it). Pull requests only, so
+      # an apps-* release never waits on GitHub's copy of a v* release.
+      - name: The command line's AUR package builds, passes namcap, installs and runs
+        if: github.event_name == 'pull_request'
+        run: |
+          pacman -S --noconfirm --needed openssh
+          latest=$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/backmeupplz/plaintext/releases/latest)
+          linux/packaging/aur-cli/pkgbuild.sh "${latest##*/v}" aurcli
+          chown -R builder aurcli
+          su builder -c 'cd aurcli && makepkg --noconfirm && makepkg --printsrcinfo > .SRCINFO'
+          pacman -U --noconfirm aurcli/*.pkg.tar.zst
+          namcap aurcli/PKGBUILD aurcli/*.pkg.tar.zst | tee namcap.txt
+          if grep ' E: ' namcap.txt; then exit 1; fi
+          [ "$(plaintext --version)" = "plaintext ${latest##*/v}" ]
 
   # Right away, without waiting for the Linux build, so the other apps reach testers as soon as the release is out.
   mirror:

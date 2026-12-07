@@ -9,7 +9,8 @@ arch=('x86_64')
 url='https://getplaintext.org'
 license=('MIT')
 depends=('gtk4' 'libadwaita' 'glib2' 'cairo' 'pango' 'libgcc' 'glibc' 'hicolor-icon-theme')
-optdepends=('fprintd: fingerprint unlock'
+optdepends=('plaintext-bin: the plaintext command line'
+            'fprintd: fingerprint unlock'
             'gnome-keyring: keeps the Secret Key, and fingerprint unlock, in a Secret Service'
             'kwallet: keeps the Secret Key, and fingerprint unlock, in a Secret Service on KDE'
             'howdy: face unlock, which asks polkit')
