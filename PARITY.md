@@ -22,7 +22,7 @@ The item `kind` is a free string (`core/src/item.rs`). The 1PUX importer maps al
 |---|---|---|---|---|
 | Login | Username, password, websites, OTP | Done (core/server/CLI) | v1 | `Item` has built-in `username`, `password`, `urls` and `totp`. The CLI adds, edits, gets and deletes them. |
 | Credit Card | Number, CVV, expiry; browser fill | Done (core/server/CLI) | v1 | Stored as kind `card` with `card_number`, `card_type`, `concealed` and `month_year` fields, and imported from 1PUX. Filling cards in forms is in section 6. |
-| Secure Note | One Markdown text field | Done (core/server/CLI) | v1 | Kind `note` with `notes`. Markdown rendering is app work (section 3). |
+| Secure Note | One Markdown text field | Done (core/server/CLI) | v1 | Kind `note` with `notes`. Markdown rendering is app work (section 3). Any item's notes can be hidden until revealed (`conceal_notes`, the editor's *Hide notes until revealed*, `--conceal-notes` in the CLI) in every app, the extension, share links and the CLI; 1Password has no such setting. |
 | Identity | Name, address, phone, email | Done (core/server/CLI) | v1 | Kind `identity` with `address`, `phone`, `email` and `date` fields. Address filling is v2 (section 6). |
 | Password | A single password | Done (core/server/CLI) | v1 | It is stored as kind `password` with only the built-in `password` field. |
 | Document | An uploaded file | Done (core/server/CLI) | v1 | Kind `document`, with the file as a `FileRef` attachment (`plaintext attach` and `plaintext download`). |

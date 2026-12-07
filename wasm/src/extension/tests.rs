@@ -132,10 +132,17 @@ fn sign_in_save_fill_and_come_back() {
     assert!(fill(&s, &v, &i, "https://gist.github.com/").is_err());
     assert!(fill(&s, &v, &i, "https://github.com/login").is_ok());
 
+    // The web app's editor hides the notes; the flag goes through its save.
+    let mut edited = item(&s, &v, &i).unwrap();
+    (edited["notes"], edited["conceal_notes"]) = ("recovery codes in the drawer".into(), true.into());
+    run(put_item(&mut s, &v, Some(&i), false, &edited.to_string())).unwrap();
+    assert_eq!(item(&s, &v, &i).unwrap()["conceal_notes"], true);
+
     // The CLI sees both, and the update kept the old password in history.
     cli.sync().unwrap();
     let (_, _, gh) = cli.one("GitHub", None).unwrap();
     assert_eq!((gh.password.as_str(), gh.password_history[0].password.as_str(), gh.exact_host), ("new", "old", true));
+    assert!(gh.conceal_notes);
     assert_eq!(cli.one("example.com", None).unwrap().2.password, "pw1");
 
     // The background is suspended: pick the session up from storage.session,

@@ -1878,3 +1878,29 @@ fn app_adds_a_security_key() {
     tablet.login(url, r.secret_key, "pw".into()).unwrap();
     let _ = (std::fs::remove_dir_all(dir), std::fs::remove_dir_all(tdir));
 }
+
+/// Hidden notes go through the apps' save and back, an edit keeps the setting, and the list row never shows them.
+#[test]
+fn hidden_notes_round_trip() {
+    let url = server();
+    let (app, _) = app();
+    let a = app.signup(url, "alice".into(), "alice pw".into(), Some("setup-code".into())).unwrap().account.id;
+    let personal = app.vaults().into_iter().find(|v| v.is_default).unwrap().id;
+    let mut it = item_template("note".into());
+    assert!(!it.conceal_notes, "off for a new secure note");
+    (it.title, it.notes, it.conceal_notes) = ("Safe".into(), "combination 12-34-56".into(), true);
+    let id = app.put_item(a.clone(), personal.clone(), None, it).unwrap();
+    let mut got = app.item(a.clone(), personal.clone(), id.clone()).unwrap();
+    assert!(got.conceal_notes);
+    let row = |app: &PlaintextApp| app.items(None, None, "safe".into(), false).into_iter().find(|s| s.id == id).unwrap().subtitle;
+    assert_eq!(row(&app), "");
+    assert_eq!(app.items(None, None, "12-34".into(), false).len(), 1, "search still finds it");
+    got.title = "Home safe".into();
+    app.put_item(a.clone(), personal.clone(), Some(id.clone()), got).unwrap();
+    let mut got = app.item(a.clone(), personal.clone(), id.clone()).unwrap();
+    assert!(got.conceal_notes, "an edit keeps it");
+    got.conceal_notes = false;
+    app.put_item(a.clone(), personal.clone(), Some(id.clone()), got).unwrap();
+    assert!(!app.item(a.clone(), personal.clone(), id.clone()).unwrap().conceal_notes);
+    assert_eq!(row(&app), "combination 12-34-56");
+}

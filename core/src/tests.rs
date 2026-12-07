@@ -1879,3 +1879,23 @@ fn manage_page() {
         assert!(!crate::api::manage_page(bad), "{bad}");
     }
 }
+
+#[test]
+fn hidden_notes_flag() {
+    // Absent means off, and an item without it serializes exactly as before.
+    let old = r#"{"kind":"note","title":"Plan","notes":"step one","created":1,"updated":2}"#;
+    let it: Item = serde_json::from_str(old).unwrap();
+    assert!(!it.conceal_notes);
+    assert_eq!(serde_json::to_string(&it).unwrap(), old);
+    // On: it round-trips, survives an editor's save and a share, and keeps the notes out of the list row.
+    let hidden = Item { conceal_notes: true, ..it.clone() };
+    let json = serde_json::to_string(&hidden).unwrap();
+    assert!(json.contains(r#""conceal_notes":true"#));
+    assert_eq!(serde_json::from_str::<Item>(&json).unwrap(), hidden);
+    assert_eq!(it.subtitle(), "step one");
+    assert_eq!(hidden.subtitle(), "");
+    assert!(it.edited(hidden.clone()).conceal_notes);
+    assert!(!hidden.edited(it.clone()).conceal_notes);
+    assert!(hidden.shareable().conceal_notes);
+    assert!(hidden.matches("step"), "search still finds it");
+}

@@ -461,6 +461,8 @@ pub struct ItemData {
     pub urls: Vec<String>,
     pub totp: String,
     pub notes: String,
+    /// Show the notes hidden until revealed, like a concealed field.
+    pub conceal_notes: bool,
     pub sections: Vec<SectionData>,
     pub tags: Vec<String>,
     pub favorite: bool,
@@ -487,6 +489,7 @@ fn item_data(i: &Item) -> ItemData {
         urls: i.urls.clone(),
         totp: i.totp.clone(),
         notes: i.notes.clone(),
+        conceal_notes: i.conceal_notes,
         sections: i
             .sections
             .iter()
@@ -538,6 +541,7 @@ fn apply(base: &Item, d: ItemData) -> Item {
         urls: d.urls,
         totp: d.totp,
         notes: d.notes,
+        conceal_notes: d.conceal_notes,
         sections: sections.collect(),
         tags: d.tags,
         favorite: d.favorite,

@@ -307,7 +307,7 @@ async fn ask(model: &Rc<Model>, window: &glib::WeakRef<adw::ApplicationWindow>, 
                 .iter()
                 .map(|s| json!({ "title": s.title, "fields": s.fields.iter().map(|f| json!({ "label": f.label, "value": f.value, "type": f.kind })).collect::<Vec<_>>() }))
                 .collect();
-            json!({ "title": d.title, "kind": d.kind, "username": d.username, "password": d.password, "totp": d.totp, "urls": d.urls, "notes": d.notes, "sections": sections })
+            json!({ "title": d.title, "kind": d.kind, "username": d.username, "password": d.password, "totp": d.totp, "urls": d.urls, "notes": d.notes, "conceal_notes": d.conceal_notes, "sections": sections })
         }
         "fill" => {
             let page = str("page");

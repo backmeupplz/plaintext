@@ -56,7 +56,7 @@ sealed class Editor
     public bool Dirty => !Same(d, original);
 
     static bool Same(ItemData a, ItemData b) =>
-        a.Title == b.Title && a.Username == b.Username && a.Password == b.Password && a.Totp == b.Totp && a.Notes == b.Notes
+        a.Title == b.Title && a.Username == b.Username && a.Password == b.Password && a.Totp == b.Totp && a.Notes == b.Notes && a.ConcealNotes == b.ConcealNotes
         && a.Urls.SequenceEqual(b.Urls) && a.Tags.SequenceEqual(b.Tags)
         && a.Sections.Length == b.Sections.Length && a.Sections.Zip(b.Sections).All(p => p.First.Title == p.Second.Title && p.First.Fields.SequenceEqual(p.Second.Fields));
 
@@ -147,6 +147,9 @@ sealed class Editor
         var notes = new TextBox { Header = "Notes", Text = d.Notes, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 96, CornerRadius = new CornerRadius(8) };
         notes.TextChanged += (_, _) => d = d with { Notes = notes.Text };
         col.Children.Add(notes);
+        var hide = new ToggleSwitch { Header = "Hide notes until revealed", IsOn = d.ConcealNotes };
+        hide.Toggled += (_, _) => d = d with { ConcealNotes = hide.IsOn };
+        col.Children.Add(hide);
         col.Children.Add(Col(6, Field("Tags", string.Join(", ", d.Tags), x => d = d with { Tags = [.. x.Split(',').Select(t => t.TrimStart())] }), Muted("Separate tags with commas.", 12)));
         host.Child = Ui.Page(col, 760);
     }

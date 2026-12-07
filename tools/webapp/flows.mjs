@@ -189,9 +189,19 @@ try {
   await ed.locator('select').first().selectOption('card')
   await ed.getByLabel('Title').fill('Visa')
   await ed.getByRole('textbox', { name: 'Number', exact: true }).fill('4111 1111 1111 1234')
+  // Its notes hidden until revealed (UI.md "Item detail").
+  await ed.getByLabel('Notes', { exact: true }).fill('Bank hotline 0800 555 0199')
+  await ed.getByLabel('Hide notes until revealed').check()
   await page.getByRole('button', { name: 'Save' }).click()
   await page.locator('.row', { hasText: '•••• 1234' }).waitFor()
   check(true, 'a card shows its last four digits')
+  await page.locator('.item h2', { hasText: 'Visa' }).waitFor()
+  const item = page.locator('.item')
+  check(!(await item.getByText('0800 555 0199').count()), 'hidden notes show as dots')
+  await item.getByRole('button', { name: 'Show notes' }).click()
+  check(await item.getByText('Bank hotline 0800 555 0199').isVisible(), 'Show reveals hidden notes')
+  await item.getByRole('button', { name: 'Hide notes' }).click()
+  check(!(await item.getByText('0800 555 0199').count()), 'and Hide hides them again')
 
   // ---------- Attachments (UI.md "Item detail") ----------
   const files = `${shots}/files`

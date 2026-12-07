@@ -764,10 +764,10 @@ fn detail(model: &Rc<Model>, r: &ItemRef) -> (gtk::Widget, String) {
     if !d.username.is_empty() || !d.password.is_empty() || !d.totp.is_empty() || !d.urls.is_empty() {
         let g = boxed_list();
         if !d.username.is_empty() {
-            g.append(&ui::field_row(model, "Username", &d.username, false, false));
+            g.append(&ui::field_row(model, "Username", &d.username, false, false, false));
         }
         if !d.password.is_empty() {
-            g.append(&ui::field_row(model, "Password", &d.password, true, true));
+            g.append(&ui::field_row(model, "Password", &d.password, true, true, true));
         }
         if !d.totp.is_empty() {
             g.append(&ui::totp_row(model, &d.totp, "One-time code"));
@@ -793,12 +793,16 @@ fn detail(model: &Rc<Model>, r: &ItemRef) -> (gtk::Widget, String) {
             g.append(&match f.kind.as_str() {
                 "otp" => ui::totp_row(model, &f.value, l),
                 "url" => ui::url_row(model, l, &f.value),
-                k => ui::field_row(model, l, &f.value, ui::concealed(k), ui::concealed(k) || k == "card_number"),
+                k => ui::field_row(model, l, &f.value, ui::concealed(k), ui::concealed(k) || k == "card_number", true),
             });
         }
         body.append(&g);
     }
-    if !d.notes.is_empty() {
+    if !d.notes.is_empty() && d.conceal_notes {
+        let g = boxed_list();
+        g.append(&ui::field_row(model, "Notes", &d.notes, true, false, false));
+        body.append(&g);
+    } else if !d.notes.is_empty() {
         let g = boxed_list();
         let row = gtk::ListBoxRow::new();
         row.set_activatable(false);
@@ -833,7 +837,7 @@ fn detail(model: &Rc<Model>, r: &ItemRef) -> (gtk::Widget, String) {
         body.append(&h);
         let g = boxed_list();
         for p in &d.password_history {
-            g.append(&ui::field_row(model, &date_text(p.changed), &p.password, true, true));
+            g.append(&ui::field_row(model, &date_text(p.changed), &p.password, true, true, true));
         }
         body.append(&g);
     }

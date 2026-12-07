@@ -315,7 +315,8 @@ pub fn concealed(kind: &str) -> bool {
 }
 
 /// Label above value. Activating copies; secrets show dots, with reveal and large-type buttons, never selectable text.
-pub fn field_row(model: &Rc<Model>, label_text: &str, value: &str, secret: bool, mono: bool) -> gtk::ListBoxRow {
+/// `large`: a secret also gets the Large type button (not notes, which can be long and span lines).
+pub fn field_row(model: &Rc<Model>, label_text: &str, value: &str, secret: bool, mono: bool, large: bool) -> gtk::ListBoxRow {
     let row = gtk::ListBoxRow::new();
     row.add_css_class("field-row");
     let h = hbox(6);
@@ -344,13 +345,14 @@ pub fn field_row(model: &Rc<Model>, label_text: &str, value: &str, secret: bool,
             let s = !shown.get();
             shown.set(s);
             val2.set_text(if s { &value2 } else { "••••••••••••" });
-            val2.add_css_class("monospace");
             b.set_icon_name(if s { "view-conceal-symbolic" } else { "view-reveal-symbolic" });
             let tip = format!("{} {lt}", if s { "Hide" } else { "Reveal" });
             b.set_tooltip_text(Some(&tip));
             b.update_property(&[gtk::accessible::Property::Label(&tip)]);
         });
         h.append(&eye);
+    }
+    if secret && large {
         let large = icon_button("pt-large-type-symbolic", &format!("Show {label_text} in large type"));
         let value2 = value.to_string();
         large.connect_clicked(move |b| large_type(b, &value2));
@@ -442,7 +444,7 @@ fn data_dirs_outside(dirs: &str, appdir: &str) -> Option<String> {
 /// The current code with the seconds left; the next code shows in the last five seconds.
 pub fn totp_row(model: &Rc<Model>, spec: &str, label_text: &str) -> gtk::ListBoxRow {
     if plaintext_ffi::totp_code(spec.to_string()).is_none() {
-        return field_row(model, label_text, "That one-time code setup isn't valid.", false, false);
+        return field_row(model, label_text, "That one-time code setup isn't valid.", false, false, false);
     }
     let row = gtk::ListBoxRow::new();
     row.add_css_class("field-row");

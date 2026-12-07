@@ -143,6 +143,7 @@ fun ItemEditor(r: Route.Edit) {
                 d = d.copy(sections = sections)
             }
             Field("Notes", d.notes, { d = d.copy(notes = it) }, singleLine = false)
+            SwitchRow("Hide notes until revealed", d.concealNotes) { d = d.copy(concealNotes = it) }
             Field("Tags", d.tags.joinToString(", "), { d = d.copy(tags = it.split(",").map { t -> t.trimStart() }) }, note = "Separate tags with commas.")
             Spacer(Modifier.size(48.dp))
         }

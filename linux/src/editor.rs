@@ -625,6 +625,14 @@ pub fn editor(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>, account: String
     let dd = d.clone();
     notes.buffer().connect_changed(move |b| dd.borrow_mut().notes = b.text(&b.start_iter(), &b.end_iter(), false).to_string());
     body.append(&notes);
+    let hide = adw::SwitchRow::new();
+    hide.set_title("Hide notes until revealed");
+    hide.set_active(d.borrow().conceal_notes);
+    let dd = d.clone();
+    hide.connect_active_notify(move |r| dd.borrow_mut().conceal_notes = r.is_active());
+    let hide_list = boxed_list();
+    hide_list.append(&hide);
+    body.append(&hide_list);
     let tags_list = boxed_list();
     let tags = adw::EntryRow::new();
     tags.set_title("Tags");

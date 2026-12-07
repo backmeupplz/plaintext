@@ -134,6 +134,7 @@ struct ItemEditor: View {
             }
             Section("Notes") {
                 TextEditor(text: $d.notes).frame(minHeight: 100).font(.body)
+                Toggle("Hide notes until revealed", isOn: $d.concealNotes)
             }
             Section("Tags") {
                 TextField("work, finance", text: $tagText).plainInput()

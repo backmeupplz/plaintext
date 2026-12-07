@@ -156,6 +156,9 @@ enum Cmd {
         vault: Option<String>,
         #[arg(long)]
         json: bool,
+        /// Show notes that are hidden until revealed (`--field notes` always shows them)
+        #[arg(long)]
+        reveal: bool,
     },
     /// Print one secret reference: pt://Vault/Item/field
     Read { reference: String },
@@ -320,6 +323,12 @@ struct Fields {
     url: Vec<String>,
     #[arg(long)]
     notes: Option<String>,
+    /// Hide the notes until revealed (`get` needs --reveal to show them)
+    #[arg(long, overrides_with = "no_conceal_notes")]
+    conceal_notes: bool,
+    /// Show the notes as usual
+    #[arg(long)]
+    no_conceal_notes: bool,
     /// Ask for the one-time password's otpauth:// URI or base32 secret (or read
     /// it from stdin when piped, on the line after --password's). An empty
     /// answer removes the one-time code
@@ -539,6 +548,9 @@ fn apply_fields(item: &mut Item, f: &Fields) -> Res<()> {
     if let Some(n) = &f.notes {
         item.notes = n.clone();
     }
+    if f.conceal_notes || f.no_conceal_notes {
+        item.conceal_notes = f.conceal_notes;
+    }
     if f.totp {
         set_totp(item, &ask_secret("One-time password secret or otpauth:// URI (empty removes it): ")?)?;
     }
@@ -568,6 +580,25 @@ fn apply_fields(item: &mut Item, f: &Fields) -> Res<()> {
         }
     }
     Ok(())
+}
+
+/// What `get` prints for notes hidden until revealed, without --reveal.
+const HIDDEN_NOTES: &str = "(hidden, --reveal to show)";
+
+/// Notes hidden until revealed leave `get` as a placeholder, or out of `--json`
+/// altogether. Earlier versions' notes go too, all of them when the item's are
+/// hidden (they hold the same text), else those that were hidden at the time.
+fn hide_notes(it: &mut Item, json: bool) {
+    for v in &mut it.history {
+        if let Some(o) = v.as_object_mut()
+            && (it.conceal_notes || o.get("conceal_notes") == Some(&serde_json::Value::Bool(true)))
+        {
+            o.remove("notes");
+        }
+    }
+    if it.conceal_notes {
+        it.notes = if json || it.notes.is_empty() { String::new() } else { HIDDEN_NOTES.into() };
+    }
 }
 
 fn show(item: &Item, vault: &str) {
@@ -719,9 +750,12 @@ fn run(cli: Cli) -> Res<()> {
                 }
             }
         }
-        Cmd::Get { item, field, vault, json } => {
+        Cmd::Get { item, field, vault, json, reveal } => {
             let s = state::open()?;
-            let (vid, _, it) = s.one(&item, vault_opt(&s, &vault)?.as_ref())?;
+            let (vid, _, mut it) = s.one(&item, vault_opt(&s, &vault)?.as_ref())?;
+            if !reveal && field.is_none() {
+                hide_notes(&mut it, json);
+            }
             match (field, json) {
                 (Some(f), _) => say!("{}", resolve(&s, &format!("pt://{}/{}/{f}", vid, it.title))?),
                 (None, true) => say!("{}", serde_json::to_string_pretty(&it)?),
@@ -1045,6 +1079,7 @@ fn run(cli: Cli) -> Res<()> {
             let (server_and_id, key) = frag.rsplit_once('/').ok_or("that's not a Plaintext share link")?;
             let (server, id) = server_and_id.rsplit_once('/').ok_or("that's not a Plaintext share link")?;
             let item = plaintext_client::open_link(&Http::new(server), &id.parse()?, key)?;
+            // A link may open only once, so everything it holds is shown, hidden notes too.
             show(&item, "a share link");
         }
         Cmd::Mcp => mcp::serve()?,
@@ -1532,6 +1567,45 @@ mod tests {
         assert_eq!(it.totp, "JBSWY3DPEHPK3PXP");
         super::set_totp(&mut it, "").unwrap();
         assert_eq!(it.totp, "");
+    }
+
+    /// --conceal-notes and --no-conceal-notes set the flag, the last one given wins, and leaving both out keeps it.
+    #[test]
+    fn conceal_notes_flags() {
+        use clap::Parser;
+        let set = |args: &[&str], it: &mut super::Item| {
+            let mut all = vec!["plaintext", "edit", "x"];
+            all.extend_from_slice(args);
+            let super::Cmd::Edit { fields, .. } = super::Cli::try_parse_from(all).unwrap().cmd else { unreachable!() };
+            super::apply_fields(it, &fields).unwrap();
+        };
+        let mut it = super::Item::default();
+        set(&["--conceal-notes"], &mut it);
+        assert!(it.conceal_notes);
+        set(&[], &mut it);
+        assert!(it.conceal_notes);
+        set(&["--conceal-notes", "--no-conceal-notes"], &mut it);
+        assert!(!it.conceal_notes);
+        set(&["--no-conceal-notes", "--conceal-notes"], &mut it);
+        assert!(it.conceal_notes);
+    }
+
+    /// Without --reveal, hidden notes leave `get` as a placeholder, or out of --json, earlier versions' too.
+    #[test]
+    fn get_hides_notes() {
+        let mut it = super::Item { notes: "pin 1234".into(), conceal_notes: true, history: vec![serde_json::json!({"title": "x", "notes": "pin 0000"})], ..Default::default() };
+        let mut j = it.clone();
+        super::hide_notes(&mut j, true);
+        let out = serde_json::to_string(&j).unwrap();
+        assert!(!out.contains("pin") && !out.contains(r#""notes":"#) && out.contains(r#""conceal_notes":true"#), "{out}");
+        super::hide_notes(&mut it, false);
+        assert_eq!(it.notes, super::HIDDEN_NOTES);
+        // Shown now, but an earlier version hid its own notes.
+        let was = serde_json::json!({"notes": "pin 0000", "conceal_notes": true});
+        let mut shown = super::Item { notes: "pin 1234".into(), history: vec![was, serde_json::json!({"notes": "pin 1111"})], ..Default::default() };
+        super::hide_notes(&mut shown, true);
+        assert_eq!(shown.notes, "pin 1234");
+        assert_eq!((shown.history[0].get("notes"), shown.history[1]["notes"].as_str()), (None, Some("pin 1111")));
     }
 
     /// Sizes and durations past what the server stores are refused here, not answered with "bad plan".

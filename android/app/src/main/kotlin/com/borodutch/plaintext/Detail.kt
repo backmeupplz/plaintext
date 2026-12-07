@@ -157,7 +157,9 @@ fun ItemDetail(ref: ItemRef) {
                     }
                 }
             }
-            if (data.notes.isNotEmpty()) {
+            if (data.notes.isNotEmpty() && data.concealNotes) {
+                Group { FieldRow("Notes", data.notes, secret = true, mono = false, onLarge = null) }
+            } else if (data.notes.isNotEmpty()) {
                 // Plain text only: links in notes are never tappable (audit finding 2).
                 Group { Column(Modifier.padding(12.dp)) { Text("Notes", color = P.muted, style = MaterialTheme.typography.labelLarge); Text(data.notes, color = P.fg) } }
             }
@@ -218,7 +220,7 @@ fun FieldRow(label: String, value: String, secret: Boolean, mono: Boolean = secr
             Text(label, color = P.muted, style = MaterialTheme.typography.labelMedium)
             Text(
                 if (secret && !shown) "••••••••••••" else value, color = P.fg,
-                fontFamily = if (mono || (secret && shown)) Mono else null, style = MaterialTheme.typography.bodyLarge,
+                fontFamily = if (mono) Mono else null, style = MaterialTheme.typography.bodyLarge,
             )
         }
         if (secret) IconButton(onClick = { shown = !shown }) { Icon(if (shown) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility, if (shown) "Hide $label" else "Reveal $label", tint = P.muted) }

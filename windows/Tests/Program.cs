@@ -264,13 +264,15 @@ Check(m.Filter is Filter.Vault { Id: var shownVault } && shownVault == work.Id, 
 m.RenameVault(acct, work.Id, "Office");
 await Until(() => m.Vault(acct, work.Id)?.Name == "Office", "renaming it");
 var doc = new ItemRef(acct, vault, Ffi.NewItemId());
-await m.Save(acct, vault, null, doc.Item, Ffi.ItemTemplate("note") with { Title = "Lease" });
+await m.Save(acct, vault, null, doc.Item, Ffi.ItemTemplate("note") with { Title = "Lease", Notes = "Deposit 1200", ConcealNotes = true });
+Check(m.Item(doc)?.ConcealNotes == true, "hidden notes stay hidden through a save");
 Check(m.MoveTargets(doc).Any(v => v.Id == work.Id) && m.MoveTargets(doc).All(v => v.Id != vault), "Move offers the other vault, not its own");
 ItemRef? moved = null;
 m.Move(doc, work, r => moved = r);
 await Until(() => !m.Running.Contains("move/" + doc.Key), "moving an item");
 Check(m.Item(doc) == null, "it's gone from its vault");
 Check(moved != null && m.Item(moved)?.Title == "Lease" && m.Toast?.Message == "Moved to Office", "and in the other one");
+Check(m.Item(moved!)?.ConcealNotes == true, "with its notes still hidden");
 doc = moved!;
 
 var plain = Path.Combine(dir, "lease.txt");

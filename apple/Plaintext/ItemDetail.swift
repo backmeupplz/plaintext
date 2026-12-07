@@ -53,7 +53,9 @@ struct ItemDetail: View {
                             }
                         }
                     }
-                    if !d.notes.isEmpty {
+                    if !d.notes.isEmpty && d.concealNotes {
+                        Section { FieldRow(label: "notes", value: d.notes, kind: "concealed", largeType: $largeType, prose: true) }
+                    } else if !d.notes.isEmpty {
                         Section("Notes") {
                             // Plain text: a link in a shared note never acts on its own.
                             Text(verbatim: d.notes)
@@ -311,10 +313,12 @@ struct FieldRow: View {
     let value: String
     let kind: String
     @Binding var largeType: String?
+    /// Hidden notes: text that can be long and span lines, so no monospace and no large type.
+    var prose = false
     @State private var revealed = false
 
     private var secret: Bool { ["concealed", "ssh_key", "card_number"].contains(kind) }
-    private var mono: Bool { secret || ["otp", "card_number"].contains(kind) }
+    private var mono: Bool { !prose && (secret || ["otp", "card_number"].contains(kind)) }
 
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
@@ -337,6 +341,8 @@ struct FieldRow: View {
             if secret {
                 Button { revealed.toggle() } label: { Image(systemName: revealed ? "eye.slash" : "eye") }
                     .accessibilityLabel(revealed ? "Hide \(label)" : "Reveal \(label)")
+            }
+            if secret && !prose {
                 Button { largeType = value } label: { Image(systemName: "textformat.size") }
                     .accessibilityLabel("Show \(label) in large type")
             }

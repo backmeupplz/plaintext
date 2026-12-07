@@ -111,7 +111,7 @@ final class Vaults {
         case "item":
             let d = try core.item(account: str("key"), vault: str("vault"), id: str("id"))
             return [
-                "title": d.title, "kind": d.kind, "username": d.username, "password": d.password, "totp": d.totp, "urls": d.urls, "notes": d.notes,
+                "title": d.title, "kind": d.kind, "username": d.username, "password": d.password, "totp": d.totp, "urls": d.urls, "notes": d.notes, "conceal_notes": d.concealNotes,
                 "sections": d.sections.map { s in ["title": s.title, "fields": s.fields.map { ["label": $0.label, "value": $0.value, "type": $0.kind] }] },
             ] as [String: Any]
         case "fill":

@@ -104,6 +104,7 @@ plaintext import 1pux ~/Downloads/export.1pux    <span class="c"># also: bitward
 
 <h2 id="secrets">Keeping secrets out of arguments</h2>
 <p><code>--password</code>, <code>--totp</code> and <code>--concealed LABEL</code> without a value ask for the secret, or, when stdin is piped, read one line each in that order, because other users of the computer can see a command's arguments.</p>
+<p><code>add --conceal-notes</code> or <code>edit --conceal-notes</code> hides an item's notes until they're revealed, as the apps do for a secure note you don't want on screen. <code>get</code> then prints them, with <code>--json</code> too, only with <code>--reveal</code>, while <code>get ITEM --field notes</code> asks for them outright, and <code>--no-conceal-notes</code> shows them as usual again.</p>
 
 <h2 id="commands">What else it does</h2>
 <table>

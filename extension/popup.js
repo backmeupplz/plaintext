@@ -637,7 +637,11 @@ async function itemView(r, row) {
     }
   }
   if (it.urls?.length && it.password && r.writable) fields.push(exactHostField(r, it))
-  if (it.notes) fields.push(el('div', { class: 'field' }, el('div', { class: 'label' }, 'Notes'), el('div', { class: 'notes' }, it.notes)))
+  if (it.notes && it.conceal_notes) {
+    const hidden = field('Notes', it.notes, { secret: true, mono: false })
+    hidden.querySelector('.value').classList.add('notes')
+    fields.push(hidden)
+  } else if (it.notes) fields.push(el('div', { class: 'field' }, el('div', { class: 'label' }, 'Notes'), el('div', { class: 'notes' }, it.notes)))
   main.replaceChildren(
     el(
       'header',
@@ -651,8 +655,8 @@ async function itemView(r, row) {
   main.querySelector('button')?.focus()
 }
 
-function field(label, value, { secret = false } = {}) {
-  const shown = el('div', { class: `value${secret ? ' mono' : ''}` }, secret ? '••••••••••••' : value)
+function field(label, value, { secret = false, mono = secret } = {}) {
+  const shown = el('div', { class: `value${mono ? ' mono' : ''}` }, secret ? '••••••••••••' : value)
   const actions = el('div', { class: 'row-actions' })
   if (secret) {
     let open = false

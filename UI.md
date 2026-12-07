@@ -77,6 +77,7 @@ Biometric prompt immediately on launch; a password field below it as the fallbac
 
 - Title with monogram, vault name and kind.
 - Fields as rows: label (muted) above value. Concealed values show as dots with a reveal (eye) button and a copy button; *Large type* view for passwords and Secret Keys (one character per box, alternating tint for digits and symbols). Monospace for secrets.
+- Notes are plain text, never live links. An item set to *Hide notes until revealed* shows them as dots with reveal and copy, like a concealed field; they're never in a list row or search result, and a reveal ends when you leave the item or lock. A share link's page shows them hidden too (`plaintext open LINK` prints everything, since a link may open only once), and `plaintext get` prints them only with `--reveal`.
 - One-time code with a countdown ring, copy on tap; the next code previewed in the last 5 seconds.
 - URLs open in the browser; usernames and passwords copy on tap.
 - Copied secrets clear from the clipboard after 90 seconds and are marked as sensitive/concealed on platforms that support it (iOS `UIPasteboard` local-only with expiry, Android `ClipDescription.EXTRA_IS_SENSITIVE`).
@@ -96,6 +97,7 @@ Biometric prompt immediately on launch; a password field below it as the fallbac
 - Each kind has sensible built-in fields (see PARITY.md for 1Password's lists); *Add field* offers the typed fields; sections can be added and reordered.
 - The password field has the eye, a refresh button (a new password from the last generator settings) and the wand, which opens the generator, with the strength meter under it. Generated passwords are on by default for new logins.
 - **The generator** (signup, change password, item editor) is a sheet with a live preview and its strength, *Another one*, *Copy* and *Use*. It makes random characters (length 8–64, digits and symbols toggles), memorable words (3–10 words, separator, capitalize, add a number) or a PIN (4–12 digits). It remembers the last settings, separately for account passwords (which start on words) and item passwords (which start on random characters; new logins use them too, though never as a PIN). For an account password it offers no PIN, and *Use* stays off, with a note, while the result is weaker than signup and change password accept. The preview isn't selectable, so copies go through the app's clipboard handling.
+- Under the notes, *Hide notes until revealed* (off by default, a Secure Note too) keeps them off the screen until you reveal them. Imported notes start shown, since other managers' exports have no such setting.
 - One-time code: paste an `otpauth://` link, type a secret, or scan a QR code (camera on phones, screen region on Mac).
 - Save is always visible; unsaved changes prompt on dismiss.
 

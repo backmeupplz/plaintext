@@ -105,7 +105,8 @@ sealed class ItemDetail
             col.Children.Add(Card(g, 4));
         }
         // Plain text only: links in notes are never clickable (audit finding 2).
-        if (data.Notes.Length > 0) col.Children.Add(Card(Col(4, Label("Notes"), T(data.Notes).Also(t => t.IsTextSelectionEnabled = true)), 12));
+        if (data.Notes.Length > 0 && data.ConcealNotes) col.Children.Add(Card(FieldRow("Notes", data.Notes, secret: true, mono: false, large: false), 4));
+        else if (data.Notes.Length > 0) col.Children.Add(Card(Col(4, Label("Notes"), T(data.Notes).Also(t => t.IsTextSelectionEnabled = true)), 12));
         if (data.Tags.Length > 0)
         {
             var tags = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
@@ -172,7 +173,7 @@ sealed class ItemDetail
     UIElement FieldRow(string label, string value, bool secret, bool mono, bool large = true)
     {
         var shown = !secret;
-        var text = T(secret ? "••••••••••••" : value, 15, mono: mono || secret);
+        var text = T(secret ? "••••••••••••" : value, 15, mono: mono);
         // A secret isn't selectable: a Ctrl+C of a selection would skip the copy that keeps it out of clipboard history.
         text.IsTextSelectionEnabled = !secret;
         var trailing = new List<UIElement?>();

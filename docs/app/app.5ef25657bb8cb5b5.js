@@ -1041,7 +1041,7 @@ async function renderDetail() {
     const rows = sec.fields.filter((f) => f.value).map((f) => (SECRET.has(f.type) ? secretRow(f.label, f.value, f.type === 'ssh_key') : f.type === 'url' ? urlRow(f.value, f.label) : valueRow(f.label, f.value)))
     if (rows.length) fields.push(el('div', { class: 'section' }, sec.title && el('h3', {}, sec.title), rows))
   }
-  if (it.notes) fields.push(el('div', { class: 'field-view' }, el('span', { class: 'label' }, 'Notes'), el('p', { class: 'notes' }, it.notes)))
+  if (it.notes) fields.push(it.conceal_notes ? secretRow('Notes', it.notes, true, false) : el('div', { class: 'field-view' }, el('span', { class: 'label' }, 'Notes'), el('p', { class: 'notes' }, it.notes)))
   if (it.tags?.length) fields.push(el('div', { class: 'field-view' }, el('span', { class: 'label' }, 'Tags'), el('p', { class: 'tags' }, it.tags.map((t) => el('span', { class: 'tag' }, t)))))
   fields.push(attachments(s, it, writable && !trashed))
   if (it.password_history?.length)
@@ -1181,8 +1181,8 @@ function valueRow(label, value) {
   return el('div', { class: 'field-view' }, el('span', { class: 'label' }, label), el('div', { class: 'value-row' }, el('span', { class: 'value' }, value), iconButton('copy', `Copy ${label.toLowerCase()}`, () => copy(value))))
 }
 
-function secretRow(label, value, multiline = false) {
-  const v = el('span', { class: `value mono${multiline ? ' multiline' : ''}` }, '••••••••••••')
+function secretRow(label, value, multiline = false, mono = true) {
+  const v = el('span', { class: `value${mono ? ' mono' : ''}${multiline ? ' multiline' : ''}` }, '••••••••••••')
   let shown = false
   const eye = iconButton('eye', `Show ${label.toLowerCase()}`, () => {
     shown = !shown
@@ -1362,7 +1362,7 @@ function editor(e) {
             {
               onchange: (x) => {
                 const next = JSON.parse(itemTemplate(x.target.value))
-                for (const k of ['title', 'notes', 'tags']) next[k] = it[k]
+                for (const k of ['title', 'notes', 'conceal_notes', 'tags']) next[k] = it[k]
                 if (['login', 'password'].includes(next.kind)) Object.assign(next, { username: it.username, password: it.password || quickPassword(), urls: it.urls, totp: it.totp })
                 e.item = next
                 renderDetail()
@@ -1444,6 +1444,7 @@ function editor(e) {
     ),
   )
   parts.push(field('Notes', el('textarea', { rows: 5, oninput: (x) => (it.notes = x.target.value) }, it.notes ?? '')))
+  parts.push(el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: !!it.conceal_notes, onchange: (x) => (it.conceal_notes = x.target.checked) }), 'Hide notes until revealed'))
   parts.push(field('Tags', input({ value: (it.tags ?? []).join(', '), placeholder: 'work, family', oninput: (x) => (it.tags = x.target.value.split(',')) }), 'Separate tags with commas.'))
 
   async function save() {

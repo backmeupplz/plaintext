@@ -85,7 +85,7 @@ async function prepare(link) {
   }
   try {
     // The wasm's name, which wasm/build.sh rewrites to the hashed one it publishes.
-    await init({ module_or_path: new URL('plaintext_wasm_bg.435759aebce2eca8.wasm', import.meta.url) })
+    await init({ module_or_path: new URL('plaintext_wasm_bg.51b48e8c874c4e61.wasm', import.meta.url) })
   } catch (e) {
     if (e instanceof WebAssembly.CompileError) {
       return state('bad', "This browser can't open the link", 'Opening it takes a newer browser. Update this one, or use another browser, then open the link again from the message it came in.')
@@ -289,9 +289,9 @@ function textRow(label, text) {
   return row(label, v, copyB)
 }
 
-function secretRow(label, secret) {
+function secretRow(label, secret, mono = true) {
   const dots = '•'.repeat(10) // the same for every secret, so it hides the length
-  const v = el('span', { class: 'value mono secret copyable' }, dots)
+  const v = el('span', { class: `value${mono ? ' mono' : ''} secret copyable` }, dots)
   let shown = false
   // A toggle keeps one label; aria-pressed carries the state.
   const eye = el('button', { class: 'icon', type: 'button', 'aria-label': `Show ${label.toLowerCase()}`, title: `Show ${label.toLowerCase()}` })
@@ -405,7 +405,7 @@ function render(it) {
     el('p', { class: 'notice' }, 'This link may open only once, so copy what you need now. Once you reload or leave this page, it might not open again.'),
     group(null, main_),
     ...(it.sections || []).map((s) => group(s.title, (s.fields || []).filter((f) => f.value).map(fieldRow))),
-    it.notes && group(null, [textRow('Notes', it.notes)]),
+    it.notes && group(null, [it.conceal_notes ? secretRow('Notes', it.notes, false) : textRow('Notes', it.notes)]),
     it.tags?.length ? el('p', { class: 'meta' }, `Tags: ${it.tags.join(', ')}`) : null,
     updated ? el('p', { class: 'meta' }, `Last changed ${new Date(updated).toLocaleDateString(undefined, { dateStyle: 'long' })}`) : null,
   ].filter(Boolean))

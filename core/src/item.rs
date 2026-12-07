@@ -41,6 +41,11 @@ pub struct Item {
     pub totp: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub notes: String,
+    /// Show the notes hidden until revealed, like a concealed field, and never
+    /// in a list row or search result. Apps from before this field keep it as an
+    /// unknown field and show the notes as usual.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub conceal_notes: bool,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sections: Vec<Section>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -209,8 +214,8 @@ impl Item {
 
     /// What leaves an account when an item is shared (a link, someone's inbox):
     /// its current fields, without password history, earlier versions, passkey
-    /// private keys, attachment keys, flags or unknown fields (`extra`, which a
-    /// newer client may have used for anything).
+    /// private keys, attachment keys, flags other than hidden notes, or unknown
+    /// fields (`extra`, which a newer client may have used for anything).
     pub fn shareable(&self) -> Item {
         Item {
             kind: self.kind.clone(),
@@ -220,6 +225,7 @@ impl Item {
             urls: self.urls.clone(),
             totp: self.totp.clone(),
             notes: self.notes.clone(),
+            conceal_notes: self.conceal_notes,
             sections: self.sections.clone(),
             tags: self.tags.clone(),
             created: self.created,
@@ -284,7 +290,8 @@ impl Item {
         self.urls.iter().any(|u| crate::site::matches(u, page, self.exact_host))
     }
 
-    /// A list row's second line: a card's last four digits, a note's first line,
+    /// A list row's second line: a card's last four digits, a note's first line
+    /// (unless its notes are hidden),
     /// an identity's name, else the username, the website's host or the first
     /// field that isn't secret.
     pub fn subtitle(&self) -> String {
@@ -295,6 +302,7 @@ impl Item {
                 let digits: String = n.chars().filter(char::is_ascii_digit).collect();
                 format!("•••• {}", &digits[digits.len().saturating_sub(4)..])
             }),
+            "note" if i.conceal_notes => None,
             "note" => i.notes.lines().find(|l| !l.trim().is_empty()).map(|l| l.chars().take(80).collect()),
             "identity" => {
                 let name = [field("first name"), field("last name")].into_iter().flatten().collect::<Vec<_>>().join(" ");
@@ -328,6 +336,7 @@ impl Item {
         it.urls = next.urls.into_iter().map(|u| u.trim().to_string()).filter(|u| !u.is_empty()).collect();
         it.totp = next.totp.trim().to_string();
         it.notes = next.notes;
+        it.conceal_notes = next.conceal_notes;
         it.sections = next.sections.into_iter().filter(|s| !s.fields.is_empty() || !s.title.is_empty()).collect();
         it.tags = next.tags.into_iter().map(|t| t.trim().to_string()).filter(|t| !t.is_empty()).collect();
         it.favorite = next.favorite;
