@@ -81,7 +81,20 @@ private class Ctap(device: YubiKeyDevice) : AutoCloseable {
             if (pin.isEmpty()) throw UserError("This key has a PIN. Type it, then try again.")
             val p: PinUvAuthProtocol = if (2 in info.pinUvAuthProtocols) PinUvAuthProtocolV2() else PinUvAuthProtocolV1()
             val cp = ClientPin(session, p)
-            val token = if (ClientPin.isTokenSupported(info)) cp.getPinToken(pin.toCharArray(), ClientPin.PIN_PERMISSION_MC, r.rpId) else cp.getPinToken(pin.toCharArray(), null, null)
+            val token = try {
+                if (ClientPin.isTokenSupported(info)) cp.getPinToken(pin.toCharArray(), ClientPin.PIN_PERMISSION_MC, r.rpId) else cp.getPinToken(pin.toCharArray(), null, null)
+            } catch (e: CtapException) {
+                // What the key and the app each saw, for telling a mistyped PIN from a field that held something else.
+                val left = runCatching { cp.pinRetries }.getOrNull()
+                val sent = "The app sent ${pin.length} characters${if (pin.any { !it.isDigit() }) ", not only digits" else ""} (PIN protocol ${p.version} of ${info.pinUvAuthProtocols}, firmware ${info.firmwareVersion?.let { "%06x".format(it) } ?: "?"})."
+                Log.w("Plaintext", "PIN refused: ctap ${e.ctapError}, ${left?.count} tries left, power cycle ${left?.powerCycleState}; $sent")
+                val tries = left?.let { " ${it.count} tries left before the key locks its PIN." } ?: ""
+                when (e.ctapError) {
+                    CtapException.ERR_PIN_INVALID -> throw UserError("The key says that PIN is wrong.$tries $sent")
+                    CtapException.ERR_PIN_AUTH_BLOCKED -> throw UserError("The key stopped taking PINs after 3 wrong ones in a row. Take it away from the phone (or unplug it) for a few seconds, then try again.$tries $sent")
+                    else -> throw e
+                }
+            }
             auth = p.authenticate(token, r.clientDataHash)
             protocol = p.version
         }
