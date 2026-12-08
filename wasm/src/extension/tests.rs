@@ -74,6 +74,11 @@ fn server() -> String {
 }
 
 fn server_with(cfg: plaintext_server::Config) -> String {
+    server_at(cfg).0
+}
+
+/// `server_with`, and where its database is.
+fn server_at(cfg: plaintext_server::Config) -> (String, std::path::PathBuf) {
     let path = std::env::temp_dir().join(format!("plaintext-wasm-{}.db", hex::encode(crypto::random::<8>())));
     let db = plaintext_server::open_db(path.to_str().unwrap()).unwrap();
     let (tx, rx) = std::sync::mpsc::channel();
@@ -84,7 +89,7 @@ fn server_with(cfg: plaintext_server::Config) -> String {
             plaintext_server::serve(l, db, cfg).await.unwrap();
         });
     });
-    format!("http://{}", rx.recv().unwrap())
+    (format!("http://{}", rx.recv().unwrap()), path)
 }
 
 #[test]
@@ -1231,4 +1236,71 @@ fn watchtower_across_accounts_change_and_breaches() {
     assert_eq!(code(&run(keep_password(&mut hal, &mine, &own, "x")).unwrap_err()), "refused");
     // Not available: said, not taken for "nothing found".
     assert!(matches!(run(breaches(&Pwned(RefCell::default(), 503), rows!())), Err(Error::Server(503, _))));
+}
+
+/// The web app's Team screen (UI.md "Team"): null without teams; owner, member and invitee views,
+/// seats, declining, removing, handing over (the former owner who still pays manages it) and leaving.
+#[test]
+fn the_web_app_runs_a_team() {
+    let off = server_with(plaintext_server::Config { open_signup: true, ..Default::default() });
+    let s = run(signup(|| Later(Http::new(&off)), "alice", "pw", None, "Web")).unwrap().session.unwrap();
+    assert_eq!(run(team(&s)).unwrap(), Value::Null, "no teams: no Team screen");
+
+    let portal = "https://billing.stripe.com/p/login/test";
+    let (url, path) = server_at(plaintext_server::Config { open_signup: true, teams: true, stripe_portal: Some(portal.into()), ..Default::default() });
+    let new = |name: &str| run(signup(|| Later(Http::new(&url)), name, "pw", None, "Web")).unwrap().session.unwrap();
+    let (_root, mut bob, mut carol, mut dave) = (new("root"), new("bob"), new("carol"), new("dave"));
+    let none = json!({ "team": null, "invites": [] });
+    assert_eq!(run(team(&bob)).unwrap(), none);
+    assert_eq!(code(&run(team_do(&mut bob, &url, "create", r#"{"name":"Fam","seats":0}"#)).unwrap_err()), "refused");
+    run(team_do(&mut bob, &url, "create", r#"{"name":" Fam ","seats":2}"#)).unwrap();
+    run(team_do(&mut bob, &url, "seats", "3")).unwrap();
+    let t = run(team(&bob)).unwrap()["team"].clone();
+    assert_eq!((&t["name"], &t["is_owner"], &t["asked"], &t["paid"], &t["until"]), (&json!("Fam"), &json!(true), &json!(3), &json!(false), &Value::Null));
+    let e = run(team_do(&mut bob, &url, "invite", "carol")).unwrap_err();
+    assert_eq!(code(&e), "refused", "nobody is invited before it pays: {e}");
+
+    // Paid for by bob's subscription (written straight into the server's database, where Stripe's webhook would).
+    let sql = plaintext_server::open_db(path.to_str().unwrap()).unwrap();
+    sql.execute(&format!("UPDATE teams SET until = {}, seats = 3, subscription = 'sub_t', buyer = (SELECT id FROM accounts WHERE username = 'bob')", now() + 86400), []).unwrap();
+    let t2 = run(team(&bob)).unwrap()["team"].clone();
+    assert_eq!((&t2["manage"], &t2["bought"]), (&json!(portal), &json!(true)), "its buyer manages it");
+    run(team_do(&mut bob, &url, "invite", " Carol ")).unwrap();
+    run(team_do(&mut bob, &url, "invite", "dave")).unwrap();
+    assert!(run(team_do(&mut bob, &url, "invite_link", "")).unwrap().as_str().unwrap().starts_with("plaintext:invite:"));
+    let id = t["id"].as_str().unwrap();
+    assert_eq!(run(team(&carol)).unwrap()["invites"], json!([{ "team": id, "name": "Fam", "owner": "bob" }]));
+    run(team_do(&mut dave, &url, "decline", id)).unwrap();
+    assert_eq!(run(team(&dave)).unwrap(), none);
+    run(team_do(&mut carol, &url, "join", id)).unwrap();
+    let seen = run(team(&carol)).unwrap()["team"].clone();
+    assert_eq!((&seen["is_owner"], &seen["members"], &seen["checkout"], &seen["manage"]), (&json!(false), &json!([]), &Value::Null, &Value::Null), "members see the name and owner only");
+    let t = run(team(&bob)).unwrap()["team"].clone();
+    let rows: Vec<_> = t["members"].as_array().unwrap().iter().map(|m| (m["username"].as_str().unwrap(), m["verified"].as_bool().unwrap(), m["is_me"].as_bool().unwrap())).collect();
+    assert_eq!(rows, [("bob", true, true), ("carol", false, false)]);
+    assert_eq!(t["invited"], json!([]), "dave declined");
+    assert!(t["members"][1]["last_active"].as_u64().is_some_and(|l| l <= now() && l + 600 > now()), "seconds, like joined");
+
+    // Removing her offers bob's vaults that list her; she's out of the team, still in the vault.
+    let v = run(create_vault(&mut bob, "Family")).unwrap();
+    run(share_vault(&mut bob, &v, "carol", "writer", None)).unwrap();
+    assert_eq!(run(team_do(&mut bob, &url, "vaults", "carol")).unwrap(), json!([v]), "a team vault: one bob owns that lists her");
+    run(team_do(&mut bob, &url, "remove", "carol")).unwrap();
+    assert_eq!(run(team(&carol)).unwrap(), none);
+    assert_eq!(code(&run(team_do(&mut bob, &url, "nope", "")).unwrap_err()), "refused");
+
+    // Back in, she's handed the team; bob, whose card still pays, sees Manage, and leaves.
+    run(team_do(&mut bob, &url, "invite", "carol")).unwrap();
+    run(team_do(&mut carol, &url, "join", id)).unwrap();
+    run(team_do(&mut bob, &url, "owner", "carol")).unwrap();
+    let was = run(team(&bob)).unwrap()["team"].clone();
+    assert_eq!((&was["is_owner"], &was["owner"], &was["manage"], &was["bought"], &was["members"]), (&json!(false), &json!("carol"), &json!(portal), &json!(true), &json!([])));
+    let now_owner = run(team(&carol)).unwrap()["team"].clone();
+    assert_eq!((&now_owner["is_owner"], &now_owner["bought"]), (&json!(true), &json!(false)), "her seat changes don't charge bob's card");
+    assert_eq!(code(&run(team_do(&mut carol, &url, "leave", "")).unwrap_err()), "refused", "the owner hands it on or deletes it");
+    run(team_do(&mut bob, &url, "leave", "")).unwrap();
+    assert_eq!(run(team(&bob)).unwrap(), none);
+    run(team_do(&mut carol, &url, "delete", "")).unwrap();
+    assert_eq!(run(team(&carol)).unwrap(), none);
+    let _ = std::fs::remove_file(&path);
 }

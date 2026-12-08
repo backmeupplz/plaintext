@@ -88,7 +88,13 @@ fn server() -> String {
 }
 
 fn server_with(cfg: plaintext_server::Config) -> String {
+    server_at(cfg).0
+}
+
+/// `server_with`, and where its database is.
+fn server_at(cfg: plaintext_server::Config) -> (String, PathBuf) {
     let path = std::env::temp_dir().join(format!("plaintext-ffi-{}.db", hex::encode(core::crypto::random::<8>())));
+    let at = path.clone();
     let db = plaintext_server::open_db(path.to_str().unwrap()).unwrap();
     let (tx, rx) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
@@ -99,7 +105,7 @@ fn server_with(cfg: plaintext_server::Config) -> String {
             plaintext_server::serve(l, db, cfg).await.unwrap();
         });
     });
-    format!("http://{}", rx.recv().unwrap())
+    (format!("http://{}", rx.recv().unwrap()), at)
 }
 
 /// The 1PUX fixture zipped the way 1Password exports it.
@@ -1913,4 +1919,63 @@ fn hidden_notes_round_trip() {
     app.put_item(a.clone(), personal.clone(), Some(id.clone()), got).unwrap();
     assert!(!app.item(a.clone(), personal.clone(), id.clone()).unwrap().conceal_notes);
     assert_eq!(row(&app), "combination 12-34-56");
+}
+
+/// Teams as the apps show them (UI.md "Team"): none on a server without them; the
+/// owner sees members and seats, a member only the name and owner, an invitee *Join*.
+#[test]
+fn teams() {
+    let off = server_with(plaintext_server::Config { open_signup: true, ..Default::default() });
+    let (app, dir) = app();
+    let x = app.signup(off, "alice".into(), "pw".into(), None).unwrap();
+    assert_eq!(app.team(x.account.id).unwrap(), None, "no teams: no Team screen");
+
+    let (url, db) = server_at(plaintext_server::Config { open_signup: true, teams: true, trial: Some(14 * 86400), ..Default::default() });
+    let new = |name: &str| app.signup(url.clone(), name.into(), "pw".into(), None).unwrap().account.id;
+    let (_admin, bob, carol, dave) = (new("root"), new("bob"), new("carol"), new("dave"));
+    assert_eq!(app.team(bob.clone()).unwrap(), Some(TeamState { team: None, invites: vec![] }));
+    app.create_team(bob.clone(), " Fam ".into(), 3).unwrap();
+    let t = app.team(bob.clone()).unwrap().unwrap().team.unwrap();
+    assert_eq!((t.name.as_str(), t.is_owner, t.seats, t.asked, t.paid, t.until), ("Fam", true, 0, 3, false, None));
+    assert!(matches!(app.team_invite(bob.clone(), "carol".into()), Err(PlaintextError::Server { code: 402, .. })), "nobody is invited before it pays");
+
+    // Paid for 3 seats (written straight into the server's database, where Stripe's webhook would).
+    let until = now() + 30 * 86400;
+    let sql = plaintext_server::open_db(db.to_str().unwrap()).unwrap();
+    sql.execute(&format!("UPDATE teams SET until = {until}, seats = 3"), []).unwrap();
+    sql.execute(&format!("UPDATE team_members SET covered_since = {}", now()), []).unwrap();
+    app.team_invite(bob.clone(), " Carol ".into()).unwrap();
+    assert!(app.team_invite_link(bob.clone()).unwrap().starts_with("plaintext:invite:"));
+    app.team_invite(bob.clone(), "dave".into()).unwrap();
+    let inv = app.team(carol.clone()).unwrap().unwrap();
+    assert_eq!(inv.team, None);
+    assert_eq!(inv.invites.iter().map(|i| (i.name.as_str(), i.owner.as_str(), i.team.as_str())).collect::<Vec<_>>(), [("Fam", "bob", t.id.as_str())]);
+    app.join_team(carol.clone(), t.id.clone()).unwrap();
+    assert_eq!(app.accounts().into_iter().find(|a| a.id == carol).unwrap().plan.unwrap().name, "team", "joining shows the team's plan");
+    app.decline_team(dave.clone(), t.id.clone()).unwrap();
+
+    // A member sees the name, owner and how long it pays; nothing more.
+    let seen = app.team(carol.clone()).unwrap().unwrap().team.unwrap();
+    assert!(!seen.is_owner && seen.paid && seen.members.is_empty() && seen.invited.is_empty() && seen.checkout.is_none());
+    assert_eq!((seen.name.as_str(), seen.owner.as_str()), ("Fam", "bob"));
+
+    // The owner sees everyone, who's verified on this device, and seconds throughout.
+    let t = app.team(bob.clone()).unwrap().unwrap().team.unwrap();
+    assert_eq!(t.members.iter().map(|m| (m.username.as_str(), m.is_me, m.verified, m.covered)).collect::<Vec<_>>(), [("bob", true, true, true), ("carol", false, false, true)]);
+    assert!(t.members.iter().all(|m| m.joined <= now() && m.last_active.is_some_and(|l| l <= now() && l + 600 > now())));
+    assert!(t.invited.is_empty(), "dave declined");
+
+    // A vault with carol in it is a team vault for her; removing her from the team leaves her in it.
+    let v = app.create_vault(bob.clone(), "Family".into()).unwrap();
+    app.share_vault(bob.clone(), v.clone(), "carol".into(), Role::Writer, None).unwrap();
+    app.remove_team_member(bob.clone(), "carol".into()).unwrap();
+    assert_eq!(app.team_vaults(bob.clone(), "carol".into()).unwrap(), [v.as_str()]);
+    app.revoke(bob.clone(), v.clone(), "carol".into()).unwrap();
+    assert!(app.team_vaults(bob.clone(), "carol".into()).unwrap().is_empty());
+    assert!(matches!(app.remove_team_member(bob.clone(), "../account".into()), Err(PlaintextError::Invalid { .. })), "only a username goes into the path");
+
+    assert!(matches!(app.leave_team(bob.clone()), Err(PlaintextError::Server { code: 409, .. })), "the owner hands it on or deletes it");
+    app.delete_team(bob.clone()).unwrap();
+    assert_eq!(app.team(bob).unwrap(), Some(TeamState { team: None, invites: vec![] }));
+    let _ = std::fs::remove_dir_all(dir);
 }

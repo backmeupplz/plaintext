@@ -1367,6 +1367,39 @@ export class Account {
         return ret;
     }
     /**
+     * See `team_do`: what it gives, as JSON.
+     * @param {string} server
+     * @param {string} action
+     * @param {string} arg
+     * @returns {Promise<string>}
+     */
+    teamDo(server, action, arg) {
+        let ptr0, len0, ptr1, len1, ptr2, len2;
+        try {
+            ptr0 = passStringToWasm0(server, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(action, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = passStringToWasm0(arg, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len2 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.account_teamDo(this.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2);
+        return ret;
+    }
+    /**
+     * See `team`, as JSON.
+     * @returns {Promise<string>}
+     */
+    team() {
+        const ret = wasm.account_team(this.__wbg_ptr);
+        return ret;
+    }
+    /**
      * Just the session token, for the web app's logout: `sessionState` also
      * carries the Account Key, which mustn't linger in JS strings.
      * @returns {string}
@@ -2523,7 +2556,7 @@ function __wbg_get_imports() {
             return ret;
         },
         __wbindgen_generic_0000000000000001: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 52, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 53, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
             const ret = makeMutClosure(arg0, arg1, wasm_bindgen_f6ec4a5e3a83ab8b___convert__closures_____invoke___wasm_bindgen_f6ec4a5e3a83ab8b___JsValue__core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_f6ec4a5e3a83ab8b___JsError___true_);
             return ret;
         },

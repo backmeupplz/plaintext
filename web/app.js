@@ -1634,34 +1634,10 @@ function renderVaultBar() {
 /** A name for a new vault or a vault's new name; `run(name)` saves it, and its error shows in the sheet. */
 function nameSheet(title, value, go, run) {
   const name = input({ value, required: true, maxlength: 100 })
-  const err = el('p', { class: 'error', role: 'alert' })
-  const ok = el('button', { class: 'primary', type: 'submit' }, go)
-  const form = el(
-    'form',
-    {
-      onsubmit: async (e) => {
-        e.preventDefault()
-        if (!name.value.trim()) return (err.textContent = 'Give it a name.')
-        busy(ok, true)
-        d.hold(true)
-        err.textContent = ''
-        try {
-          await run(name.value.trim())
-          d.hold(false)
-          d.close()
-        } catch (x) {
-          err.textContent = explain(x)
-        } finally {
-          d.hold(false)
-          busy(ok, false)
-        }
-      },
-    },
-    field('Name', name),
-    err,
-    el('div', { class: 'actions' }, ok, el('button', { type: 'button', class: 'cancel', onclick: () => d.close() }, 'Cancel')),
-  )
-  const d = sheet(title, form)
+  formSheet(title, [field('Name', name)], go, () => {
+    if (!name.value.trim()) throw new Error('Give it a name.')
+    return run(name.value.trim())
+  })
   name.select()
 }
 
@@ -2563,6 +2539,8 @@ function accountPage(key) {
     drawSigninKeys(signinKeys, a)
     const mine = el('div', {}, el('p', { class: 'note' }, 'Looking it up…'))
     const people = el('div', { class: 'people-box' })
+    const team = el('div', { class: 'team-box' })
+    drawTeam(team, a)
     parts.push(
       el('h3', {}, 'Add a device'),
       el('p', { class: 'note' }, 'On the new device, choose Sign in, then Scan a sign-in code. This code holds your Secret Key, so only show it to your own devices.'),
@@ -2584,6 +2562,7 @@ function accountPage(key) {
       signinKeys,
       el('h3', {}, 'Devices'),
       devices,
+      team,
       el('h3', {}, 'Your fingerprint'),
       mine,
       people,
@@ -3033,6 +3012,303 @@ async function drawPeople(mine, box, a) {
   draw()
 }
 
+// ---------- Teams (UI.md "Team") ----------
+
+/** `dayOf`, for a day a server sent that may be past what JavaScript holds. */
+const dayOr = (s) => dayOf(s) ?? 'a day this browser can’t show'
+const paidText = (t) => (t.until == null ? 'not paid for yet' : t.paid ? `paid until ${dayOr(t.until)}` : `its payment ran out on ${dayOr(t.until)}`)
+const LEAVING = 'They keep the team’s cover for as long as they were in it, up to 30 days, then their own plan applies. Their items stay theirs.'
+
+/** *Manage subscription* (Stripe's portal), for whoever bought the team's subscription, owner or not. */
+function manageLink(t) {
+  try {
+    return t.manage && el('p', {}, el('a', { href: t.manage, target: '_blank', rel: 'noopener noreferrer' }, `Manage subscription at ${new URL(t.manage).host}`, icon('external-link')))
+  } catch {}
+}
+
+/** A sheet with a form: `body`, then `go`, which runs `run` and closes it, or shows why not. */
+function formSheet(title, body, go, run, ...after) {
+  const err = el('p', { class: 'error', role: 'alert' })
+  const ok = el('button', { class: 'primary', type: 'submit' }, go)
+  const form = el(
+    'form',
+    {
+      onsubmit: async (e) => {
+        e.preventDefault()
+        busy(ok, true)
+        d.hold(true)
+        err.textContent = ''
+        try {
+          await run()
+          d.hold(false)
+          d.close()
+        } catch (x) {
+          err.textContent = explain(x)
+        } finally {
+          d.hold(false)
+          busy(ok, false)
+        }
+      },
+    },
+    body,
+    err,
+    el('div', { class: 'actions' }, ok, el('button', { type: 'button', class: 'cancel', onclick: () => d.close() }, 'Cancel')),
+  )
+  const d = sheet(title, form, ...after)
+  return d
+}
+
+/** Account → Team: the owner's members, seats, invites and payment; a member's team and Leave; an invitee's
+ *  Join and Decline. Nothing on a server without teams. Paying always shows here: the web app sells outside any store. */
+async function drawTeam(box, a) {
+  let v
+  try {
+    v = await ask('team', { key: a.key })
+  } catch (x) {
+    return box.isConnected && fill(box, el('h3', {}, 'Team'), el('p', { class: 'note' }, explain(x)), el('button', { type: 'button', onclick: () => drawTeam(box, a) }, 'Try again'))
+  }
+  if (!box.isConnected) return
+  if (!v) return box.replaceChildren()
+  const redraw = () => box.isConnected && drawTeam(box, a)
+  const run = async (b, action, arg, done) => {
+    busy(b, true)
+    try {
+      await ask('teamDo', { key: a.key, action, arg })
+      if (done) say(done)
+      redraw()
+      return true
+    } catch (x) {
+      say(explain(x))
+      busy(b, false)
+    }
+  }
+  const btn = (label, ico, onclick, cls) => el('button', { type: 'button', class: cls, onclick: (e) => onclick(e.currentTarget) }, ico && icon(ico), label)
+  const invites = v.invites.map((i) =>
+    el(
+      'div',
+      { class: 'team-invite' },
+      el('p', {}, `${i.owner}’s team `, el('strong', {}, i.name), ' invites you.'),
+      el(
+        'div',
+        { class: 'actions' },
+        btn('Join', 'users', async (b) => {
+          if (!confirm(`Join ${i.owner}’s team ${i.name}? It pays for your plan then. A subscription of your own goes on until you cancel it where you bought it.`)) return
+          if (await run(b, 'join', i.team, `You’re in ${i.owner}’s team ${i.name} now.`)) syncNow()
+        }, 'primary'),
+        btn('Decline', null, (b) => run(b, 'decline', i.team, `Declined ${i.owner}’s team ${i.name}.`)),
+      ),
+    ),
+  )
+  const t = v.team
+  if (!t) {
+    return fill(
+      box,
+      el('h3', {}, 'Team'),
+      invites,
+      !invites.length && el('p', { class: 'note' }, 'Pay for your family or team: one person pays for everyone’s plan, and nobody can see anyone else’s items.'),
+      !invites.length && btn('Make a team', 'users', () => newTeam(a, redraw)),
+    )
+  }
+  if (!t.is_owner) {
+    return fill(
+      box,
+      el('h3', {}, 'Team'),
+      invites,
+      el('p', {}, `You’re in ${t.owner}’s team `, el('strong', {}, t.name), `, ${paidText(t)}.`),
+      // A former owner whose card still pays for it (a handover) manages that subscription, and leaving cancels it.
+      manageLink(t),
+      btn('Leave team', 'log-out', async (b) => {
+        const paying = t.bought ? ' Your subscription for it is cancelled, so it runs out unless its owner subscribes.' : ''
+        if (!confirm(`Leave ${t.owner}’s team ${t.name}? It keeps paying for your plan for as long as you were in it, up to 30 days, then your own plan applies. Your items stay yours.${paying}`)) return
+        run(b, 'leave', '', `You’ve left ${t.name}.`)
+      }, 'danger'),
+    )
+  }
+  const others = t.members.filter((m) => !m.is_me)
+  const seats = `${t.seats} seat${t.seats === 1 ? '' : 's'} paid for${t.asked !== t.seats ? ` (${t.asked} asked for)` : ''}`
+  const member = (m) => {
+    const seen = m.last_active ? `last signed in ${dayOr(m.last_active)}` : 'never signed in'
+    const about = [m.is_me ? 'you, the owner' : `joined ${dayOr(m.joined)}`, !m.is_me && seen, !m.covered && 'No seat'].filter(Boolean).join(' · ')
+    return el(
+      'li',
+      {},
+      el('span', { class: 'person' }, icon('user'), el('span', {}, el('strong', {}, m.username), el('span', { class: 'note' }, cap(about)))),
+      m.verified ? verifiedBadge() : el('button', { type: 'button', class: 'warn', 'aria-label': `Verify ${m.username}`, onclick: () => verifySheet(a.key, m.username, redraw) }, 'Verify'),
+      !m.is_me && el('button', { type: 'button', class: 'danger', 'aria-label': `Remove ${m.username}`, onclick: () => removeFromTeam(a, m.username, redraw) }, 'Remove'),
+    )
+  }
+  const invited = (u) =>
+    el('li', {}, el('span', { class: 'person' }, icon('user'), el('span', {}, el('strong', {}, u), el('span', { class: 'note' }, 'Invited'))), btn('Cancel invite', null, (b) => run(b, 'uninvite', u, `${u} isn’t invited any more.`)))
+  let pay = null
+  try {
+    if (t.checkout) pay = el('a', { href: t.checkout, target: '_blank', rel: 'noopener noreferrer' }, `Pay for ${t.asked} seat${t.asked === 1 ? '' : 's'} at ${new URL(t.checkout).host}`, icon('external-link'))
+  } catch {}
+  fill(
+    box,
+    el('h3', {}, 'Team'),
+    invites,
+    el('p', {}, el('strong', {}, t.name), `: ${seats}, ${paidText(t)}.`),
+    pay && el('p', {}, pay),
+    t.until == null && el('p', { class: 'note' }, 'Once it’s paid for, invite the people it pays for.'),
+    manageLink(t),
+    el('ul', { class: 'accounts team-members' }, t.members.map(member), t.invited.map(invited)),
+    el(
+      'div',
+      { class: 'actions' },
+      btn('Invite', 'user-plus', () => teamInvite(a, redraw), 'primary'),
+      btn('Team vault', 'folder-plus', () => teamVault(a)),
+      btn('Seats', 'credit-card', () => teamSeats(a, t, redraw)),
+      others.length > 0 && btn('Hand over', 'users', () => teamOwner(a, t, others, redraw)),
+      btn('Delete team', 'trash-2', async (b) => {
+        if (!confirm(`Delete ${t.name}? Its subscription is cancelled, and everyone in it keeps its cover for as long as they were in it, up to 30 days. Nobody’s items or vaults change.`)) return
+        run(b, 'delete', '', `${t.name} is deleted.`)
+      }, 'danger'),
+    ),
+  )
+}
+
+/** Make a team: its name and how many people it pays for, the owner included. */
+function newTeam(a, done) {
+  const name = input({ required: true, maxlength: 64 })
+  const seats = input({ type: 'number', min: 1, max: 100000, value: 2, required: true, inputmode: 'numeric' })
+  formSheet(
+    'Make a team',
+    [
+      el('p', { class: 'note' }, 'For your family or team. You pay for everyone’s plan, and nobody can see anyone else’s items.'),
+      field('Name', name),
+      field('People', seats, 'You count as one. On Plaintext Cloud each costs $0.99 a month or $3.49 a year.'),
+    ],
+    'Make team',
+    async () => {
+      await ask('teamDo', { key: a.key, action: 'create', arg: JSON.stringify({ name: name.value.trim(), seats: +seats.value }) })
+      done()
+    },
+  )
+  name.focus()
+}
+
+/** Invite someone to the team by username, or make an invite link that brings whoever signs up with it in. */
+function teamInvite(a, done) {
+  const name = input({ required: true, maxlength: 64, autocapitalize: 'none' })
+  const shown = el('div', { class: 'device-code' })
+  const linkBtn = el('button', { type: 'button' }, icon('link'), 'Make an invite link instead')
+  linkBtn.onclick = async () => {
+    busy(linkBtn, true)
+    try {
+      const link = await ask('teamDo', { key: a.key, action: 'invite_link' })
+      if (!shown.isConnected) return
+      fill(
+        shown,
+        qr(link, 'Invite code'),
+        el('code', { class: 'invite mono' }, link),
+        el('div', { class: 'actions' }, el('button', { type: 'button', class: 'primary', onclick: () => copy(link) }, icon('copy'), 'Copy invite'), navigator.share && el('button', { type: 'button', onclick: () => navigator.share({ text: link }).catch(() => {}) }, icon('share-2'), 'Share invite')),
+        el('p', { class: 'note' }, 'It works once, for 7 days, for someone new to Plaintext: signing up with it invites them to your team, and verifies the two of you to each other.'),
+      )
+    } catch (x) {
+      say(explain(x))
+    } finally {
+      busy(linkBtn, false)
+    }
+  }
+  formSheet(
+    'Invite to your team',
+    [field('Username', name, 'They join from Team in their own Plaintext.')],
+    'Invite',
+    async () => {
+      const u = name.value.trim().toLowerCase()
+      await ask('teamDo', { key: a.key, action: 'invite', arg: u })
+      say(`Invited ${u}.`)
+      done()
+    },
+    linkBtn,
+    shown,
+  )
+  name.focus()
+}
+
+/** Remove someone from the team, and from the vaults you own that list them (with a new key), if you like. */
+async function removeFromTeam(a, username, done) {
+  let ids
+  try {
+    ids = await ask('teamDo', { key: a.key, action: 'vaults', arg: username })
+  } catch (x) {
+    return say(explain(x))
+  }
+  // What's still to do survives a failed try: the team won't remove them twice, and each vault once.
+  const vaults = ids.map((id) => ({ id, name: vaultOf(a.key, id)?.name || 'Unnamed vault' }))
+  let removed = false
+  const also = el('input', { type: 'checkbox', checked: true })
+  const names = el('span', {}, vaults.map((v) => v.name).join(', '))
+  formSheet(
+    `Remove ${username}?`,
+    [el('p', {}, LEAVING), vaults.length > 0 && el('label', { class: 'check' }, also, ' Also remove them from ', names, ' (each gets a new key)')],
+    'Remove',
+    async () => {
+      if (!removed) {
+        // Out already (they left, or another device removed them): the vaults are what's left.
+        await ask('teamDo', { key: a.key, action: 'remove', arg: username }).catch((x) => {
+          if (!/aren.t in the team/.test(x?.message)) throw x
+        })
+        removed = true
+        done()
+      }
+      if (!also.checked || !vaults.length) return say(`${username} is out of your team.`)
+      try {
+        while (vaults.length) {
+          await ask('revoke', { key: a.key, vault: vaults[0].id, username })
+          vaults.shift()
+          names.textContent = vaults.map((v) => v.name).join(', ')
+        }
+      } catch (x) {
+        throw new Error(`${username} is out of your team, but still in ${names.textContent}: ${explain(x)}`)
+      } finally {
+        renderSide()
+      }
+      say(`${username} is out of your team and its vaults.`)
+    },
+  )
+}
+
+/** A vault for the team: made, then its Share sheet, to add members with a role. */
+function teamVault(a) {
+  nameSheet('New team vault', '', 'Create', async (name) => {
+    const id = await ask('createVault', { key: a.key, name })
+    ui.vaults = await ask('vaults')
+    renderSide()
+    shareSheet(a.key, id)
+  })
+}
+
+/** How many people the team pays for. Once it pays, Stripe charges or credits the difference at once. */
+function teamSeats(a, t, done) {
+  const seats = input({ type: 'number', min: Math.max(1, t.members.length), max: 100000, value: Math.max(t.asked, t.seats), required: true, inputmode: 'numeric' })
+  formSheet(
+    'Seats',
+    [field('People', seats, t.paid && t.bought ? 'Your card is charged or credited the difference right away. Remove someone first to go below the people in it.' : 'What paying for the team buys. Remove someone first to go below the people in it.')],
+    'Save',
+    async () => {
+      await ask('teamDo', { key: a.key, action: 'seats', arg: String(+seats.value) })
+      done()
+    },
+  )
+  seats.select()
+}
+
+/** Hand the team to another member. */
+function teamOwner(a, t, others, done) {
+  const pick = el('select', {}, others.map((m) => el('option', { value: m.username }, m.username)))
+  formSheet(
+    'Hand over the team',
+    [field('New owner', pick, `They manage it from then on.${t.bought ? ' Its subscription keeps billing your card until they subscribe themselves, and it’s cancelled then.' : ''}`)],
+    'Hand over',
+    async () => {
+      await ask('teamDo', { key: a.key, action: 'owner', arg: pick.value })
+      say(`${pick.value} owns the team now.`)
+      done()
+    },
+  )
+}
+
 /** This account's devices, each but this browser with Sign out. */
 async function drawSessions(box, a) {
   box.replaceChildren(el('p', { class: 'note' }, 'Looking up your devices…'))
@@ -3179,6 +3455,12 @@ async function renderPlans() {
   page.dataset.plans = 'shown' // for the tests: the plans are in
 }
 
+/** A day (seconds since 1970) as people read it, or null past what JavaScript holds (any server can send one). */
+const dayOf = (s) => {
+  const d = new Date(s * 1000)
+  return isNaN(d) ? null : d.toLocaleDateString(undefined, { dateStyle: 'medium' })
+}
+
 /** "Trial, until Dec 29, 2026" or "Personal, ended Dec 29, 2026", a trial's days left, the read-only
  *  note once it has lapsed, where to pay: only ever a Stripe page (the core drops any other), and where
  *  to manage the subscription: Stripe's portal or a store's page. */
@@ -3186,7 +3468,7 @@ function planLines(p) {
   const name = p.name.charAt(0).toUpperCase() + p.name.slice(1)
   // A date past what JavaScript holds (any server can send one) shows as no end at all.
   const end = p.until == null ? null : new Date(p.until * 1000)
-  const day = end && !isNaN(end) ? end.toLocaleDateString(undefined, { dateStyle: 'medium' }) : null
+  const day = end && dayOf(p.until)
   // Calendar days to the day shown, so the two agree.
   const midnight = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate())
   const days = day ? Math.round((midnight(end) - midnight(new Date())) / 86_400_000) : -1 // -1: no end to count to

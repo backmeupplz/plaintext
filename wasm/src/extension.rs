@@ -986,6 +986,64 @@ pub async fn audit<T: AsyncTransport>(s: &Session<T>, vault: &str) -> Result<Val
     Ok(json!(log.into_iter().map(|e| json!({ "ts": e.ts, "username": e.username, "action": plaintext_client::activity(&e.action) })).collect::<Vec<_>>()))
 }
 
+// ---------- Teams (DESIGN "Teams", UI.md "Team") ----------
+
+/// The account's team and the teams inviting it, or null when the server has no teams
+/// (the Team screen hides): `{team: {id, name, owner, is_owner, seats, asked, until, paid,
+/// members: [{username, joined, last_active, covered, verified, is_me}], invited, checkout,
+/// manage, bought} | null, invites: [{team, name, owner}]}`, times in seconds since 1970
+/// (`last_active` null: never). Members see no `members`, `invited` or `checkout`, and
+/// `manage` only if they bought its subscription (a former owner, whose leaving cancels it).
+pub async fn team<T: AsyncTransport>(s: &Session<T>) -> Result<Value, Error> {
+    let v = match s.team_async().await {
+        Err(Error::Server(404, _)) => return Ok(Value::Null),
+        v => v.map_err(server_said)?,
+    };
+    let me = s.username();
+    let team = v.team.map(|t| {
+        let members: Vec<Value> = t
+            .members
+            .iter()
+            .map(|m| json!({ "username": m.username, "joined": m.joined, "last_active": (m.last_active > 0).then_some(m.last_active / 1000), "covered": m.covered, "verified": m.username == me || s.is_verified(&m.username), "is_me": m.username == me }))
+            .collect();
+        json!({ "id": t.id.to_string(), "name": t.name, "owner": t.owner, "is_owner": t.owner == me, "seats": t.seats, "asked": t.asked, "until": t.until, "paid": t.paid, "bought": t.bought,
+            "members": members, "invited": t.invited, "checkout": t.checkout, "manage": t.manage })
+    });
+    let invites: Vec<Value> = v.invites.iter().map(|i| json!({ "team": i.team.to_string(), "name": i.name, "owner": i.owner })).collect();
+    Ok(json!({ "team": team, "invites": invites }))
+}
+
+/// One change to teams, as the CLI's `plaintext team` makes them, by `action`: `create` (`arg`
+/// `{name, seats}`), `delete`, `invite` (a username), `invite_link` (gives an invite link that
+/// also brings whoever signs up with it into the team, for `server`), `uninvite`, `join` and
+/// `decline` (a team id), `remove` (a username), `vaults` (a username: the vaults you own
+/// that list them, as this device last verified them, which removing them offers to `revoke`), `leave`, `seats` (a number) and `owner` (a username). The server's refusals
+/// come in its words.
+pub async fn team_do<T: AsyncTransport>(s: &mut Session<T>, server: &str, action: &str, arg: &str) -> Result<Value, Error> {
+    let person = arg.trim().to_lowercase();
+    let team = || arg.parse::<Hex>().map_err(|_| Error::Refused("that isn't a team".into()));
+    let done = match action {
+        "create" => {
+            let a: Value = serde_json::from_str(arg).map_err(|_| Error::Refused("a team needs a name and seats".into()))?;
+            let seats = a["seats"].as_u64().and_then(|n| u32::try_from(n).ok()).unwrap_or(0);
+            s.create_team_async(a["name"].as_str().unwrap_or("").trim(), seats).await.map(|_| Value::Null)
+        }
+        "delete" => s.delete_team_async().await.map(|_| Value::Null),
+        "invite" => s.team_invite_async(&person).await.map(|_| Value::Null),
+        "invite_link" => return Ok(json!(plaintext_client::invite_link(server.trim().trim_end_matches('/'), &s.invite_code_async(true).await.map_err(server_said)?))),
+        "uninvite" => s.team_uninvite_async(&person).await.map(|_| Value::Null),
+        "join" => s.join_team_async(&team()?).await.map(|_| Value::Null),
+        "decline" => s.decline_team_async(&team()?).await.map(|_| Value::Null),
+        "remove" => s.remove_team_member_async(&person).await.map(|_| Value::Null),
+        "vaults" => return Ok(json!(s.team_vaults(&person).iter().map(Hex::to_string).collect::<Vec<_>>())),
+        "leave" => s.leave_team_async().await.map(|_| Value::Null),
+        "seats" => s.set_team_seats_async(arg.trim().parse().map_err(|_| Error::Refused("seats are a number".into()))?).await.map(|_| Value::Null),
+        "owner" => s.set_team_owner_async(&person).await.map(|_| Value::Null),
+        _ => return Err(Error::Refused("not a team action".into())),
+    };
+    done.map_err(server_said)
+}
+
 /// An error for people: a server's in its own words.
 fn said(e: &Error) -> String {
     match e {
@@ -1832,6 +1890,23 @@ impl Account {
         let r = disable_agent(&s, &name).await;
         *self.0.borrow_mut() = Some(s);
         r.map_err(js_err)
+    }
+
+    /// See `team`, as JSON.
+    pub async fn team(&self) -> Result<String, JsValue> {
+        let s = self.take()?;
+        let r = team(&s).await;
+        *self.0.borrow_mut() = Some(s);
+        r.map(|v| v.to_string()).map_err(js_err)
+    }
+
+    /// See `team_do`: what it gives, as JSON.
+    #[wasm_bindgen(js_name = teamDo)]
+    pub async fn team_do(&self, server: String, action: String, arg: String) -> Result<String, JsValue> {
+        let mut s = self.take()?;
+        let r = team_do(&mut s, &server, &action, &arg).await;
+        *self.0.borrow_mut() = Some(s);
+        r.map(|v| v.to_string()).map_err(js_err)
     }
 
     /// See `audit`, as JSON.

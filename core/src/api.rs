@@ -693,6 +693,10 @@ pub struct Team {
     /// It pays now, by the server's clock.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub paid: bool,
+    /// The caller bought its subscription: a seat change charges or credits their card
+    /// (anyone else's changes only `asked`), and leaving cancels it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub bought: bool,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub members: Vec<TeamMember>,
     /// People invited and not yet joined.

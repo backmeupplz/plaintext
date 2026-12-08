@@ -843,6 +843,19 @@ const handlers = {
     return serial(() => change(key, (a) => a.audit(vault))).then(JSON.parse)
   },
 
+  // ---------- Teams (UI.md "Team") ----------
+
+  /** The account's team and the teams inviting it (the core's `team`), or null when its server has no teams. */
+  team({ key }) {
+    return serial(() => change(key, (a) => a.team())).then(JSON.parse)
+  },
+
+  /** One change to teams (the core's `teamDo`): what it gives. */
+  teamDo({ key, action, arg = '' }) {
+    const server = accountsCache.find((x) => x.key === key)?.server
+    return serial(() => change(key, (a) => a.teamDo(server, action, String(arg)))).then(JSON.parse)
+  },
+
   /** What the Emergency Kit and Add a device show, only for the account's own password. */
   secretKey({ key, password }) {
     acct(key)

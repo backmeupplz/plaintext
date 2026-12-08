@@ -370,6 +370,70 @@ pub struct MemberInfo {
     pub is_me: bool,
 }
 
+/// A server's teams for one account (DESIGN "Teams"), as `team` gives them.
+#[derive(uniffi::Record, Debug, PartialEq)]
+pub struct TeamState {
+    /// The account's team, if it's in one.
+    pub team: Option<TeamInfo>,
+    /// Teams inviting the account: `join_team` or `decline_team`.
+    pub invites: Vec<TeamInviteInfo>,
+}
+
+/// A team as the account sees it. `members`, `invited` and `checkout` are only
+/// ever there for its owner (`is_owner`); members see the name, the owner and how
+/// long it pays, and `manage` if they bought its subscription (a former owner,
+/// whose leaving cancels it). `name` is plain text from the server.
+#[derive(uniffi::Record, Debug, PartialEq)]
+pub struct TeamInfo {
+    pub id: String,
+    pub name: String,
+    pub owner: String,
+    pub is_owner: bool,
+    /// Members it has paid for, the owner's seat included (0 before it pays).
+    pub seats: u32,
+    /// Seats the owner asked for: what `checkout` sells.
+    pub asked: u32,
+    /// How far its payments reach, in seconds since 1970 (`None`: it has never paid).
+    pub until: Option<u64>,
+    /// It pays now.
+    pub paid: bool,
+    /// The account bought its subscription: a seat change charges or credits its
+    /// card (anyone else's changes only `asked`), and leaving cancels it.
+    pub bought: bool,
+    pub members: Vec<TeamMemberInfo>,
+    /// Usernames invited and not joined yet (`team_uninvite` takes one back).
+    pub invited: Vec<String>,
+    /// Where to pay for `asked` seats (a Stripe Checkout Session). Offer it, and
+    /// seat changes once it pays, only where `PlanInfo::checkout` may be offered.
+    pub checkout: Option<String>,
+    /// Stripe's customer portal for its subscription, for whoever bought it, owner
+    /// or not; offered under the same rule.
+    pub manage: Option<String>,
+}
+
+#[derive(uniffi::Record, Debug, PartialEq)]
+pub struct TeamMemberInfo {
+    pub username: String,
+    /// When they joined, in seconds since 1970.
+    pub joined: u64,
+    /// Their last sign-in, in seconds since 1970 (`None`: never).
+    pub last_active: Option<u64>,
+    /// The team pays for them (they're within its seats).
+    pub covered: bool,
+    /// Verified on this device (yourself always).
+    pub verified: bool,
+    pub is_me: bool,
+}
+
+/// A team inviting the account: its name (plain text from the server) and owner.
+#[derive(uniffi::Record, Debug, PartialEq)]
+pub struct TeamInviteInfo {
+    /// What `join_team` and `decline_team` take.
+    pub team: String,
+    pub name: String,
+    pub owner: String,
+}
+
 #[derive(uniffi::Record, Clone)]
 pub struct ItemSummary {
     pub account_id: String,
@@ -2025,6 +2089,120 @@ impl PlaintextApp {
     /// Admins disable anyone; owners disable their agents.
     pub fn disable_user(&self, account: String, username: String) -> Res<()> {
         self.with(&account, |s| Ok(s.disable_user(&username)?))
+    }
+
+    // ----- Teams (DESIGN "Teams", UI.md "Team") -----
+
+    /// The account's team and the teams inviting it; `None` when its server has
+    /// no teams, which hides the Team screen.
+    pub fn team(&self, account: String) -> Res<Option<TeamState>> {
+        self.peek(&account, |s| {
+            let v = match s.team() {
+                Err(ClientError::Server(404, _)) => return Ok(None),
+                v => v?,
+            };
+            let me = s.username();
+            let team = v.team.map(|t| TeamInfo {
+                id: t.id.to_string(),
+                is_owner: t.owner == me,
+                members: t
+                    .members
+                    .into_iter()
+                    .map(|m| TeamMemberInfo {
+                        verified: m.username == me || s.is_verified(&m.username),
+                        is_me: m.username == me,
+                        last_active: (m.last_active > 0).then_some(m.last_active / 1000),
+                        joined: m.joined,
+                        covered: m.covered,
+                        username: m.username,
+                    })
+                    .collect(),
+                name: t.name,
+                owner: t.owner,
+                seats: t.seats,
+                asked: t.asked,
+                until: t.until,
+                paid: t.paid,
+                bought: t.bought,
+                invited: t.invited,
+                checkout: t.checkout,
+                manage: t.manage,
+            });
+            let invites = v.invites.into_iter().map(|i| TeamInviteInfo { team: i.team.to_string(), name: i.name, owner: i.owner }).collect();
+            Ok(Some(TeamState { team, invites }))
+        })
+    }
+
+    /// Make a team the account owns, for `seats` people, its own seat included.
+    pub fn create_team(&self, account: String, name: String, seats: u32) -> Res<()> {
+        self.peek(&account, |s| Ok(s.create_team(name.trim(), seats).map(|_| ())?))
+    }
+
+    /// Delete the team the account owns: its subscription is cancelled, and everyone keeps its cover for a while.
+    pub fn delete_team(&self, account: String) -> Res<()> {
+        self.peek(&account, |s| Ok(s.delete_team()?))
+    }
+
+    /// Invite someone to the account's team by exact username (once the team has paid).
+    pub fn team_invite(&self, account: String, username: String) -> Res<()> {
+        let username = username.trim().to_lowercase();
+        self.peek(&account, |s| Ok(s.team_invite(&username)?))
+    }
+
+    /// An invite link, as `invite` makes, that also invites whoever signs up with it to the account's team.
+    pub fn team_invite_link(&self, account: String) -> Res<String> {
+        let server = self.acct(&account)?.server.clone();
+        self.with(&account, |s| Ok(invite_link(server, s.invite_code(true)?)))
+    }
+
+    pub fn team_uninvite(&self, account: String, username: String) -> Res<()> {
+        let username = username.trim().to_lowercase();
+        self.peek(&account, |s| Ok(s.team_uninvite(&username)?))
+    }
+
+    /// Join a team that invited the account (`TeamInviteInfo::team`); its plan comes from the team then.
+    pub fn join_team(&self, account: String, team: String) -> Res<()> {
+        let id = hex_id(&team)?;
+        self.with(&account, |s| {
+            s.join_team(&id)?;
+            // The server has it: a failed sync only shows the plan later.
+            let _ = s.sync();
+            Ok(())
+        })
+    }
+
+    pub fn decline_team(&self, account: String, team: String) -> Res<()> {
+        let id = hex_id(&team)?;
+        self.peek(&account, |s| Ok(s.decline_team(&id)?))
+    }
+
+    /// Take someone out of the account's team. It leaves them in every vault:
+    /// `team_vaults` names the ones to offer, and `revoke` takes them out.
+    pub fn remove_team_member(&self, account: String, username: String) -> Res<()> {
+        let username = username.trim().to_lowercase();
+        self.peek(&account, |s| Ok(s.remove_team_member(&username)?))
+    }
+
+    /// The vaults the account owns that list `username`, as this device last verified them.
+    pub fn team_vaults(&self, account: String, username: String) -> Res<Vec<String>> {
+        self.peek(&account, |s| Ok(s.team_vaults(&username).iter().map(Hex::to_string).collect()))
+    }
+
+    /// Leave the account's team (its owner hands it on or deletes it instead).
+    pub fn leave_team(&self, account: String) -> Res<()> {
+        self.peek(&account, |s| Ok(s.leave_team()?))
+    }
+
+    /// Change the team's seats. Once it pays, Stripe charges or credits the
+    /// difference at once: offer it only where `TeamInfo::checkout` may be offered.
+    pub fn set_team_seats(&self, account: String, seats: u32) -> Res<()> {
+        self.peek(&account, |s| Ok(s.set_team_seats(seats)?))
+    }
+
+    /// Hand the team to another member.
+    pub fn set_team_owner(&self, account: String, username: String) -> Res<()> {
+        let username = username.trim().to_lowercase();
+        self.peek(&account, |s| Ok(s.set_team_owner(&username)?))
     }
 
     /// Send one item to someone's inbox, sealed to their key.

@@ -1618,8 +1618,14 @@ fn team_cmd(cmd: Option<TeamCmd>) -> Res<()> {
             }
         }
         Some(TeamCmd::Remove { user, vaults }) => {
-            s.remove_team_member(&user)?;
-            say!("{user} is out of your team. They keep its cover for as long as they were in it, up to 30 days.");
+            match s.remove_team_member(&user) {
+                // Out already (a run that stopped at a vault): the vaults are what's left.
+                Err(plaintext_client::Error::Server(404, m)) if vaults && m.contains("aren't in the team") => say!("{user} isn't in a team of yours; taking them out of your vaults."),
+                r => {
+                    r?;
+                    say!("{user} is out of your team. They keep its cover for as long as they were in it, up to 30 days.");
+                }
+            }
             let shared = s.team_vaults(&user);
             if vaults {
                 for v in &shared {
@@ -1641,8 +1647,12 @@ fn team_cmd(cmd: Option<TeamCmd>) -> Res<()> {
             after(&s)?;
         }
         Some(TeamCmd::Owner { user }) => {
+            let bought = s.team()?.team.is_some_and(|t| t.bought);
             s.set_team_owner(&user)?;
-            say!("{user} owns the team now. Its subscription keeps billing your card until they subscribe themselves, and it's cancelled then.");
+            say!("{user} owns the team now.");
+            if bought {
+                say!("Its subscription keeps billing your card until they subscribe themselves, and it's cancelled then.");
+            }
         }
         Some(TeamCmd::Delete { yes }) => {
             if !yes {

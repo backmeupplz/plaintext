@@ -314,6 +314,7 @@ fn view(db: &Connection, cfg: &Config, h: &HeaderMap) -> R<(TeamView, Option<Sal
         asked: if mine { t.asked } else { 0 },
         until: (t.until > 0).then_some(t.until),
         paid,
+        bought: false,
         members: vec![],
         invited: vec![],
         checkout: None,
@@ -323,6 +324,7 @@ fn view(db: &Connection, cfg: &Config, h: &HeaderMap) -> R<(TeamView, Option<Sal
     let mut session = None;
     // Whoever bought the subscription manages it there, owner or not.
     team.manage = cfg.stripe_portal.clone().filter(|_| bought);
+    team.bought = bought;
     if mine {
         team.members = db
             .prepare(

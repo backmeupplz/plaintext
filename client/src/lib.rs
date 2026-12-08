@@ -437,6 +437,14 @@ pub const LINK_PAGE: &str = "https://getplaintext.org/s/";
 
 pub use plaintext_core::crypto::insecure_url;
 
+/// A username put into a request's path: only a valid one, so it can't name another route.
+fn in_path(username: &str) -> Result<&str> {
+    match plaintext_core::identity::valid_username(username) {
+        true => Ok(username),
+        false => Err(Error::Refused(format!("{username:?} isn't a username"))),
+    }
+}
+
 /// Have I Been Pwned's password range API, which `breach_count` asks.
 pub const BREACH_API: &str = "https://api.pwnedpasswords.com";
 
@@ -2339,7 +2347,8 @@ impl<T: AsyncTransport> Session<T> {
             t.members.retain(|m| user(&m.username));
             t.invited.retain(|u| user(u));
             t.checkout = t.checkout.take().filter(|u| stripe_page(u));
-            t.manage = t.manage.take().filter(|u| manage_page(u));
+            // A team is sold only through Stripe: its portal, never a store's page.
+            t.manage = t.manage.take().filter(|u| manage_page(u) && u.starts_with("https://billing.stripe.com/"));
         }
         v.invites.retain(|i| user(&i.owner));
         v.invites.iter_mut().for_each(|i| i.name = name(&i.name));
@@ -2364,7 +2373,7 @@ impl<T: AsyncTransport> Session<T> {
 
     /// Take back an invite to the team this account owns.
     pub async fn team_uninvite_async(&self, username: &str) -> Result<()> {
-        self.call_async("DELETE", &format!("/v1/team/invites/{username}"), NONE).await
+        self.call_async("DELETE", &format!("/v1/team/invites/{}", in_path(username)?), NONE).await
     }
 
     /// Join a team that invited this account.
@@ -2380,7 +2389,7 @@ impl<T: AsyncTransport> Session<T> {
     /// Remove a member from the team this account owns. It doesn't take them out of
     /// any vault: `team_vaults` names the ones to offer, and `revoke` does that.
     pub async fn remove_team_member_async(&self, username: &str) -> Result<()> {
-        self.call_async("DELETE", &format!("/v1/team/members/{username}"), NONE).await
+        self.call_async("DELETE", &format!("/v1/team/members/{}", in_path(username)?), NONE).await
     }
 
     /// Leave this account's team (an owner hands it on or deletes it instead).
