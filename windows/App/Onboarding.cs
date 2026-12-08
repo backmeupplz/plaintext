@@ -14,13 +14,13 @@ using static Plaintext.Ui;
 namespace Plaintext;
 
 /// <summary>
-/// Welcome → Server → Create account → Emergency Kit → Windows Hello, or Welcome → Server → username → the sign-in code
-/// (scanned) or the Secret Key (typed) → password. Also Settings → Add account, and with <c>signIn</c> the lock screen's sign-in, which starts at Server and
+/// Welcome → Server → Create account → Emergency Kit → Windows Hello, or Welcome → Server → username → a code this PC
+/// shows for a signed-in phone to scan, the sign-in code (scanned) or the Secret Key (typed) → password. Also Settings → Add account, and with <c>signIn</c> the lock screen's sign-in, which starts at Server and
 /// leads to signing in, with creating an account as the secondary choice there. It holds the password only while typed.
 /// </summary>
 sealed class OnboardingScreen : IScreen
 {
-    enum Step { Welcome, Server, Create, Kit, Hello, Username, Scan, SecretKey, Password }
+    enum Step { Welcome, Server, Create, Kit, Hello, Username, ShowCode, Scan, SecretKey, Password }
 
     readonly Model model;
     readonly bool adding, signIn;
@@ -48,6 +48,8 @@ sealed class OnboardingScreen : IScreen
         this.onClose = onClose;
         // The camera goes off with the screen (a lock, Settings closing), and comes back only when asked.
         view.Unloaded += (_, _) => _ = StopCamera();
+        // Back on screen after the code's wait stopped (it does while off screen): a new code.
+        view.Loaded += (_, _) => { if (pairStopped && step == Step.ShowCode) _ = Pair(); };
         if (signIn) Go(Step.Server); else Show();
     }
 
@@ -83,6 +85,8 @@ sealed class OnboardingScreen : IScreen
     void Show()
     {
         if (step != Step.Scan && camera != null) _ = StopCamera();
+        // Leaving the step stops waiting for the phone.
+        if (step != Step.ShowCode) pairing++;
         view.Child = Draw();
     }
 
@@ -94,6 +98,7 @@ sealed class OnboardingScreen : IScreen
         Step.Kit => KitStep(),
         Step.Hello => HelloStep(),
         Step.Username => UsernameStep(),
+        Step.ShowCode => ShowCodeStep(),
         Step.Scan => ScanStep(),
         Step.SecretKey => SecretKeyStep(),
         _ => PasswordStep(),
@@ -558,10 +563,79 @@ sealed class OnboardingScreen : IScreen
         typed = Secondary("Enter Secret Key", () => { if (Ffi.ValidUsername(username)) Go(Step.SecretKey); }, Ffi.ValidUsername(username));
         OnEnter(user, () => { if (Ffi.ValidUsername(username)) Go(Step.SecretKey); });
         return Page("Sign in",
-            "Scan the code on your Emergency Kit, or the one under Settings → Add a device on a device where you're already signed in. Or type your Secret Key from the kit.",
+            "Show a code your phone scans, if it's signed in to this account. Or use the code on your Emergency Kit, or the one under Settings → Add a device on a device where you're already signed in, or type your Secret Key from the kit.",
             true, [user],
-            Primary("Scan from another device", () => Go(Step.Scan)),
+            Primary("Show a code to scan", () => { Go(Step.ShowCode); _ = Pair(); }),
+            Secondary("Scan from another device", () => Go(Step.Scan)),
             typed);
+    }
+
+    /// <summary>The code on screen while a phone may scan it, or why there's none.</summary>
+    string? pairCode, pairError;
+    /// <summary>Bumped by each new code and by leaving the step: an older code's wait still runs out, and its answer is dropped.</summary>
+    int pairing;
+    /// <summary>The wait stopped because the screen was gone (a lock, Settings switching panes): showing it again starts a new code.</summary>
+    bool pairStopped;
+
+    /// <summary>
+    /// The other way round: this PC shows a code, and a signed-in phone scans it and sends the username and Secret Key,
+    /// sealed to this PC (DESIGN "Signing in by showing a code"). Each wait gives up after about 20 seconds, so it asks
+    /// again until the answer comes, the code expires (five minutes) or the step is left.
+    /// </summary>
+    async Task Pair()
+    {
+        var mine = ++pairing;
+        pairStopped = false;
+        pairCode = pairError = null;
+        Show();
+        var srv = server;
+        try
+        {
+            using var p = await model.Call(c => c.StartPairing(srv));
+            if (mine != pairing) return;
+            pairCode = p.Code();
+            Show();
+            while (true)
+            {
+                var d = await model.Call(_ => p.Wait());
+                if (mine != pairing) return;
+                // Off screen (moved between panes, or closed by a lock): an answer goes nowhere, and a code
+                // that stays on screen keeps waiting. Checked here, not on Unloaded, which can come after Loaded.
+                if (!view.IsLoaded) { pairStopped = true; return; }
+                if (d == null) continue;
+                username = d.Username;
+                secretKey = d.SecretKey;
+                // Back from the password leads to the username, as after scanning a code.
+                step = path[^1];
+                path.RemoveAt(path.Count - 1);
+                Go(Step.Password);
+                return;
+            }
+        }
+        catch (Exception e)
+        {
+            if (mine != pairing) return;
+            pairCode = null;
+            pairError = Text.SetupError(e);
+            Show();
+        }
+    }
+
+    UIElement ShowCodeStep()
+    {
+        var body = new List<UIElement?>();
+        if (pairCode != null) body.Add(AccountPage.QrImage(pairCode, 260, "Sign-in code for your phone").Also(i => i.HorizontalAlignment = HorizontalAlignment.Center));
+        if (pairError == null)
+        {
+            var status = Muted(pairCode == null ? "Opening a code…" : "Waiting for your phone…", 14);
+            AutomationProperties.SetLiveSetting(status, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
+            body.Add(Row(8, new ProgressRing { IsActive = true, Width = 16, Height = 16 }, status).Also(r => r.HorizontalAlignment = HorizontalAlignment.Center));
+        }
+        else body.Add(ErrorNote(pairError));
+        return Page("Scan this code with your phone",
+            "On a phone or tablet that's signed in to this account, open Settings, choose the account, then Add a device → Scan a code on the new device. Your password stays here: you'll type it next.",
+            true, [.. body],
+            pairError == null ? null : Primary("Refresh the code", () => _ = Pair()).Also(b => b.Loaded += (_, _) => b.Focus(FocusState.Programmatic)));
     }
 
     QrCamera? camera;

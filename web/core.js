@@ -14,7 +14,7 @@
 //   local:<key>  this device's vault and keyring copies, sealed with the Account Key
 //   settings  {lockMinutes, breachCheck}  (breachCheck: the person turned the breach check on)
 // Memory only: each unlocked account's session (token and Account Key, the key only inside the core), so reloading locks.
-import init, { Account, deviceCode, generate, insecureUrl, isVerifyCode, itemKinds, itemTemplate, maxAttachment, newItemId, openForKey, openSecretKey, parseDeviceCode, qrCode, readQr, resealSecretKey, sealForKey, strength, totp, Watchtower } from './pkg/plaintext_wasm.js'
+import init, { Account, Pairing, deviceCode, generate, insecureUrl, isVerifyCode, itemKinds, itemTemplate, maxAttachment, newItemId, openForKey, openSecretKey, parseDeviceCode, qrCode, readQr, resealSecretKey, sealForKey, strength, totp, Watchtower } from './pkg/plaintext_wasm.js'
 import { send } from './lib/net.js'
 import { b64, useBackend } from './lib/ui.js'
 
@@ -392,6 +392,7 @@ export function lock(quiet = false) {
   }
   for (const { p } of pending.values()) p.free()
   pending.clear()
+  dropPairing()
   if (!quiet) onLock()
 }
 
@@ -428,6 +429,18 @@ export function holdTab(onLost, steal = false) {
         onLost()
       })
   })
+}
+
+/** The code this tab shows for a signed-in phone to scan (DESIGN "Signing in by showing a code"), and the
+ *  ones a wait still uses, which are freed once it's back. */
+let pairing = null
+const waiting = new Set()
+/** Bumped by each start and stop: a start that comes back after a newer one, or after the page stopped, is dropped. */
+let pairGen = 0
+function dropPairing() {
+  const p = pairing
+  pairing = null
+  if (p && !waiting.has(p)) p.free()
 }
 
 // ---------- What the page asks (lib/ui.js `ask`) ----------
@@ -508,6 +521,45 @@ const handlers = {
     }
     if (p) return keyStepFor(keyOf('new', server), server, p, added.sealedSecretKey())
     return { ok: true, ...(await serial(() => addAccount(added.account(), server, added.sealedSecretKey(), at))) }
+  },
+
+  /** Show a code a signed-in phone scans to sign this browser in to `server`: gives the code. Any earlier one is dropped. */
+  async startPairing({ server }) {
+    await ready
+    server = base(server)
+    checkServer(server)
+    const at = locks
+    const g = ++pairGen
+    const p = await Pairing.start(net, server, DEVICE)
+    if (locks !== at || g !== pairGen) {
+      p.free()
+      throw fail('expired', 'This code was replaced. Show a new one.')
+    }
+    dropPairing()
+    pairing = p
+    return p.code()
+  },
+
+  /** Waits about 20 seconds for the phone: `{server, username, secret_key}`, or null to wait again. Not in the
+   *  queue, since it touches no account and would hold every other call back meanwhile. */
+  async waitPairing() {
+    const p = pairing
+    if (!p) throw fail('expired', 'This code expired: show a new one.')
+    waiting.add(p)
+    try {
+      const r = await p.wait()
+      // Dropped meanwhile (a lock, a new code): the answer goes nowhere.
+      return r && p === pairing ? JSON.parse(r) : null
+    } finally {
+      waiting.delete(p)
+      if (p !== pairing) p.free()
+    }
+  },
+
+  /** The page stopped showing the code. */
+  stopPairing() {
+    pairGen++
+    dropPairing()
   },
 
   /** Finish a sign-in that needed the account's security key: with its answer (`assertion`, on a copy

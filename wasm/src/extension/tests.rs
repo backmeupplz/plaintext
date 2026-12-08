@@ -682,6 +682,23 @@ fn sign_in_codes_draw_and_read_back() {
     assert_eq!(read_qr(3, 3, &[0; 4]), None);
 }
 
+/// The web app showing a code (DESIGN "Signing in by showing a code"): a signed-in
+/// device answers it, and the browser gets the server, username and Secret Key, once.
+#[test]
+fn the_web_app_shows_a_sign_in_code() {
+    let url = server();
+    let (sk, phone) = Session::signup(Http::new(&url), "alice", "pw", None, "phone").unwrap();
+    let phone = phone.unwrap();
+    let p = run(start_pairing(Later(Http::new(&url)), &url, "Web app in Firefox")).unwrap();
+    let req = phone.pairing_request(&p.code.encode()).unwrap();
+    assert_eq!(req.device, "Web app in Firefox");
+    phone.answer_pairing(&req, &sk).unwrap();
+    assert_eq!(run(wait_pairing(&p)).unwrap().unwrap(), json!({ "server": url, "username": "alice", "secret_key": sk.encode() }));
+    // Taken: the mailbox is gone, as after five minutes.
+    let again = run(wait_pairing(&p)).unwrap_err();
+    assert_eq!((code(&again), again.to_string().contains("expired")), ("refused", true));
+}
+
 /// The plan the web app shows under Account (UI.md "Plan"): nothing for an account without one,
 /// a trial with its end and a checkout link only when it's a Stripe page, and once it has
 /// lapsed (by the server's clock) read-only, with the link to renew.

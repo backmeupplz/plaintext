@@ -15,9 +15,11 @@ const ui = { accounts: [], which: 'all', key: null, vault: null, query: '', sele
 /** Settings, Watchtower, Agents and the Inbox: pages of their own, with no list beside them. */
 const page = () => ui.which === 'settings' || ui.which === 'watchtower' || ui.which === 'agents' || ui.which === 'inbox'
 
-/** What stops the camera (`scanCode`) and hides a sign-in code on screen (`accountPage`), which a lock does too. */
+/** What stops the camera (`scanCode`), hides a sign-in code on screen (`accountPage`) and stops waiting for a phone
+ *  to scan this browser's code (`showCodeStep`), which a lock does too. */
 let stopCamera = null
 let hideCode = null
+let stopPairing = null
 
 const show = (...nodes) => app.replaceChildren(...nodes)
 const say = (text) => toast(text)
@@ -120,6 +122,7 @@ function forgetPage() {
   dropKeyAnswers()
   hideCode?.()
   stopCamera?.()
+  stopPairing?.()
   // Sheets live outside the page, so a password in Large type mustn't outlast the lock.
   for (const d of document.querySelectorAll('dialog')) d.remove()
   // A toast may name an item or a file.
@@ -378,7 +381,14 @@ function signInStep(server, adding, code = null) {
         }
       },
     },
-    code ? el('p', { class: 'note' }, `The code is for ${code.username}. Type that account’s password.`) : el('button', { type: 'button', class: 'scan-btn', onclick: () => scanned(adding, err) }, icon('scan-line'), 'Scan a sign-in code'),
+    code
+      ? el('p', { class: 'note' }, `The code is for ${code.username}. Type that account’s password.`)
+      : el(
+          'div',
+          { class: 'scan-btns' },
+          el('button', { type: 'button', class: 'scan-btn', onclick: () => showCodeStep(server, adding) }, icon('qr-code'), 'Show a code to scan'),
+          el('button', { type: 'button', class: 'scan-btn', onclick: () => scanned(adding, err) }, icon('scan-line'), 'Scan a sign-in code'),
+        ),
     field('Secret Key', sk, 'It starts with A1 and is on your Emergency Kit.'),
     field('Password', pw.box),
     err,
@@ -386,6 +396,61 @@ function signInStep(server, adding, code = null) {
   )
   show(step('Sign in', `on ${hostOf(server)}`, form))
   ;(code ? pw.input : sk).focus()
+}
+
+/** The other way round: this browser shows a code, and a signed-in phone scans it and sends the username and Secret
+ *  Key, sealed to this browser (DESIGN "Signing in by showing a code"). Then only the password is left. Each wait
+ *  gives up after about 20 seconds, so it asks again until the answer comes, the code expires or the step is left. */
+function showCodeStep(server, adding) {
+  const box = el('div', { class: 'show-code' })
+  const status = el('p', { class: 'note center', role: 'status' })
+  const err = el('p', { class: 'error', role: 'alert' })
+  const refresh = el('button', { class: 'primary', type: 'button', hidden: true, onclick: () => start() }, 'Refresh the code')
+  // Bumped by each new code and by leaving: an older code's wait still runs out, and its answer is dropped.
+  let attempt = 0
+  const stop = () => {
+    attempt++
+    if (stopPairing === stop) stopPairing = null
+    ask('stopPairing').catch(() => {})
+  }
+  stopPairing?.()
+  stopPairing = stop
+  async function start() {
+    const a = ++attempt
+    box.replaceChildren()
+    refresh.hidden = true
+    err.textContent = ''
+    status.textContent = 'Opening a code…'
+    try {
+      const code = await ask('startPairing', { server })
+      if (a !== attempt) return
+      box.replaceChildren(qr(code, 'Sign-in code for your phone') ?? '')
+      status.textContent = 'Waiting for your phone…'
+      for (;;) {
+        const r = await ask('waitPairing')
+        if (a !== attempt) return
+        if (r) return stop(), signInStep(r.server, adding, r)
+      }
+    } catch (x) {
+      if (a !== attempt) return
+      box.replaceChildren()
+      status.textContent = ''
+      err.textContent = explain(x)
+      refresh.hidden = false
+      refresh.focus()
+    }
+  }
+  show(
+    step(
+      'Scan this code with your phone',
+      'On a phone or tablet that’s signed in to this account, open Settings, choose the account, then Add a device → Scan a code on the new device. Your password stays here: you’ll type it next.',
+      box,
+      status,
+      err,
+      el('div', { class: 'actions' }, refresh, el('button', { type: 'button', onclick: () => (stop(), signInStep(server, adding)) }, 'Back')),
+    ),
+  )
+  start()
 }
 
 /** Sign in with a code from the Emergency Kit or another device's Add a device: on the server it names. */

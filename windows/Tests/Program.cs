@@ -206,6 +206,18 @@ Check(Err(Ask(new { action = "status", client = chrome })) == "unpaired" && clie
 Check(Ask(new { action = "unpair", client = cli })["ok"]!.GetValue<bool>() && clients.Paired.Count == 0, "a program can unpair itself");
 await m.UnlockWithHello();
 
+// ----- Signing in by showing a code (the Sign in step's "Show a code to scan") -----
+using (var newApp = new PlaintextApp(Directory.CreateDirectory(Path.Combine(dir, "new-pc")).FullName, "a new PC"))
+using (var newPc = newApp.StartPairing(server))
+{
+    var scannedCode = m.Core.PairingRequest(acct, newPc.Code());
+    Check(scannedCode.Device() == "a new PC", "a phone scanning the code sees which device asks");
+    m.Core.AnswerPairing(scannedCode, signup.SecretKey);
+    Check(newPc.Wait() is { Username: "alex" } got && got.SecretKey == signup.SecretKey && got.Server == signup.Account.Server, "the new PC gets the server, username and Secret Key");
+    try { newPc.Wait(); Check(false, "and the code can't be used again"); }
+    catch (PlaintextException.Invalid e) { Check(e.Message.Contains("expired"), "and the code can't be used again"); }
+}
+
 // ----- A session the server ended -----
 // Windows Hello opens from this PC's copies without asking the server; the sync right after finds the session ended.
 await Until(() => !m.Syncing, "the unlock's own sync is done");

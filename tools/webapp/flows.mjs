@@ -484,6 +484,17 @@ try {
   await phone.goto(APP)
   await phone.getByRole('button', { name: 'Sign in' }).click()
   await phone.getByRole('button', { name: 'Continue' }).click()
+  // Or it shows a code for a signed-in phone to scan (the apps answer it; the wasm tests cover the answer). Once
+  // the code is gone (five minutes, or answered), it offers a new one.
+  await phone.getByRole('button', { name: 'Show a code to scan' }).click()
+  await phone.getByText('Waiting for your phone…').waitFor()
+  check(await phone.getByRole('img', { name: 'Sign-in code for your phone' }).isVisible(), 'signing in can show a code for a phone to scan')
+  sql('DELETE FROM pairings')
+  await phone.getByText('This code expired: show a new one.').waitFor()
+  await phone.getByRole('button', { name: 'Refresh the code' }).click()
+  await phone.getByText('Waiting for your phone…').waitFor()
+  check(+sql('SELECT count(*) FROM pairings').toString() === 1, 'an expired code can be refreshed')
+  await phone.getByRole('button', { name: 'Back' }).click()
   await phone.getByLabel('Secret Key').fill(secretKey)
   await phone.getByLabel('Password', { exact: true }).fill(PASSWORD)
   await phone.getByRole('button', { name: 'Sign in' }).click()

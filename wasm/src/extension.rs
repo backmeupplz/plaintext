@@ -377,6 +377,26 @@ pub async fn signup<T: AsyncTransport>(t: impl Fn() -> T, username: &str, passwo
     Ok(Signup { secret_key, session: Ok(s), warning })
 }
 
+/// A code this browser shows for a signed-in phone to scan (DESIGN "Signing in by
+/// showing a code"): its mailbox on `server`, the address `t` reaches.
+pub async fn start_pairing<T: AsyncTransport>(t: T, server: &str, device: &str) -> Result<plaintext_client::Pairing<T>, Error> {
+    plaintext_client::Pairing::start_async(t, server, device).await.map_err(|e| match e {
+        Error::Server(404 | 405, _) => Error::Refused("This server can't show a sign-in code yet: its operator needs to update it.".into()),
+        e => e,
+    })
+}
+
+/// Waits about 20 seconds for a signed-in device to answer: `{server, username,
+/// secret_key}` (then ask for the password), or `None` to wait again.
+pub async fn wait_pairing<T: AsyncTransport>(p: &plaintext_client::Pairing<T>) -> Result<Option<Value>, Error> {
+    match p.wait_async().await {
+        Ok(r) => Ok(r.map(|(username, secret_key)| json!({ "server": p.code.server, "username": username, "secret_key": secret_key }))),
+        Err(Error::Server(404, _)) => Err(Error::Refused("This code expired: show a new one.".into())),
+        Err(Error::Core(_)) => Err(Error::Refused("The answer to this code didn't come from a device that scanned it: show a new one.".into())),
+        Err(e) => Err(e),
+    }
+}
+
 /// Right after signup, while the password is still in hand: a login for the
 /// account in its Personal vault (UI.md "First run"), with `kit`, the Emergency
 /// Kit's PDF (`kit::pdf`), attached. Gives whether the kit got attached: a failed
@@ -1926,6 +1946,28 @@ impl SignupResult {
     }
     pub fn warning(&self) -> Option<String> {
         self.warning.clone()
+    }
+}
+
+/// A code this browser shows to be signed in from a signed-in phone: show
+/// `code()` as a QR code, then `wait()` until it gives the sign-in.
+#[wasm_bindgen]
+pub struct Pairing(plaintext_client::Pairing<Fetch>);
+
+#[wasm_bindgen]
+impl Pairing {
+    pub async fn start(fetch: js_sys::Function, server: String, device: String) -> Result<Pairing, JsValue> {
+        start_pairing(transport(&server, fetch), &server, &device).await.map(Pairing).map_err(js_err)
+    }
+
+    /// What the signed-in device scans.
+    pub fn code(&self) -> String {
+        self.0.code.encode()
+    }
+
+    /// See `wait_pairing`: the sign-in as JSON, or undefined to wait again.
+    pub async fn wait(&self) -> Result<Option<String>, JsValue> {
+        Ok(wait_pairing(&self.0).await.map_err(js_err)?.map(|v| v.to_string()))
     }
 }
 

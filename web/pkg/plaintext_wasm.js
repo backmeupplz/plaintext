@@ -1504,6 +1504,75 @@ export class Account {
 if (Symbol.dispose) Account.prototype[Symbol.dispose] = Account.prototype.free;
 
 /**
+ * A code this browser shows to be signed in from a signed-in phone: show
+ * `code()` as a QR code, then `wait()` until it gives the sign-in.
+ */
+export class Pairing {
+    static __wrap(ptr) {
+        const obj = Object.create(Pairing.prototype);
+        obj.__wbg_ptr = ptr;
+        PairingFinalization.register(obj, obj.__wbg_ptr, obj);
+        return obj;
+    }
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        PairingFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_pairing_free(ptr, 0);
+    }
+    /**
+     * What the signed-in device scans.
+     * @returns {string}
+     */
+    code() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.pairing_code(this.__wbg_ptr);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
+     * @param {Function} fetch
+     * @param {string} server
+     * @param {string} device
+     * @returns {Promise<Pairing>}
+     */
+    static start(fetch, server, device) {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(server, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(device, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.pairing_start(fetch, ptr0, len0, ptr1, len1);
+        return ret;
+    }
+    /**
+     * See `wait_pairing`: the sign-in as JSON, or undefined to wait again.
+     * @returns {Promise<string | undefined>}
+     */
+    wait() {
+        const ret = wasm.pairing_wait(this.__wbg_ptr);
+        return ret;
+    }
+}
+if (Symbol.dispose) Pairing.prototype[Symbol.dispose] = Pairing.prototype.free;
+
+/**
  * A sign-in waiting for the account's security key (DESIGN "Signing in with a
  * security key"): `finish` with the key's answer to `request`, or with a
  * recovery code, or after the approval page (`page`) took the key's answer.
@@ -2396,6 +2465,10 @@ function __wbg_get_imports() {
             const ret = Date.now();
             return ret;
         },
+        __wbg_pairing_new: function(arg0) {
+            const ret = Pairing.__wrap(arg0);
+            return ret;
+        },
         __wbg_prototypesetcall_13162965d1fe7aa3: function(arg0, arg1, arg2) {
             Uint8Array.prototype.set.call(getArrayU8FromWasm0(arg0, arg1), arg2);
         },
@@ -2493,6 +2566,9 @@ function wasm_bindgen_f6ec4a5e3a83ab8b___convert__closures_____invoke___js_sys_9
 const AccountFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_account_free(ptr, 1));
+const PairingFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_pairing_free(ptr, 1));
 const PendingSignInFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_pendingsignin_free(ptr, 1));
