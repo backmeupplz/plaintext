@@ -169,7 +169,7 @@ sealed class SharingPage
         col.Children.Add(Icon(Symbol.Back, "Vaults and sharing", Back).Also(b => b.HorizontalAlignment = HorizontalAlignment.Left));
         col.Children.Add(Title(v.Name.Length == 0 ? "Untitled vault" : v.Name, 26));
         col.Children.Add(Muted($"{v.ItemCount} {(v.ItemCount == 1 ? "item" : "items")} · {Text.RoleName(v.Role)}"));
-        if (owner && !v.IsDefault) col.Children.Add(Primary("Share vault", () => _ = ShareVault(account, id)).Also(b => { b.HorizontalAlignment = HorizontalAlignment.Left; b.MinWidth = 160; }));
+        if (owner && !v.IsDefault) col.Children.Add(Primary("Share vault", () => _ = ShareVault(model, host.XamlRoot, account, id, () => { if (open == (account, id)) _ = Load(account, id); })).Also(b => { b.HorizontalAlignment = HorizontalAlignment.Left; b.MinWidth = 160; }));
         if (owner && v.IsDefault) col.Children.Add(Muted("This vault can't be shared: it was made when you signed up and holds the login for your Plaintext account."));
         if (model.Running.Any(r => r.StartsWith($"revoke/{account}/{id}/")))
             col.Children.Add(Row(8, new ProgressRing { IsActive = true, Width = 16, Height = 16 }, Muted("Replacing the vault key…")));
@@ -238,8 +238,11 @@ sealed class SharingPage
         host.Child = verify.View;
     }
 
-    /// <summary>Find a person by exact username (or pick them from everyone on the server), pick a role and an expiry.</summary>
-    async Task ShareVault(string account, string vault)
+    /// <summary>
+    /// Find a person by exact username (or pick them from everyone on the server), pick a role and an expiry.
+    /// <paramref name="shared"/> runs once they're in. Account → Team's Team vault opens it too.
+    /// </summary>
+    public static async Task ShareVault(Model model, XamlRoot root, string account, string vault, Action? shared = null)
     {
         string? found = null;
         var error = ErrorText();
@@ -253,7 +256,7 @@ sealed class SharingPage
         var people = new ListView { SelectionMode = ListViewSelectionMode.Single, SingleSelectionFollowsFocus = false, MaxHeight = 220 };
         AutomationProperties.SetName(people, "Everyone on this server");
         var peopleBox = Col(4, Label("Everyone on this server"), people).Also(c => c.Visibility = Visibility.Collapsed);
-        var d = Sheet(host.XamlRoot, "Share vault", Col(12, username, peopleBox, details, error), "Share", error, async () =>
+        var d = Sheet(root, "Share vault", Col(12, username, peopleBox, details, error), "Share", error, async () =>
         {
             // Read here: the controls belong to this thread, the call runs on another.
             var (person, r) = (found, role.Value);
@@ -262,7 +265,7 @@ sealed class SharingPage
             await model.Call(c => c.ShareVault(account, vault, person, r, until));
             model.Reload();
             model.Flash($"Shared with {person}");
-            if (open == (account, vault)) _ = Load(account, vault);
+            shared?.Invoke();
             return true;
         }, () => found != null);
         async Task Find(string u)

@@ -175,6 +175,8 @@ struct AccountSettings: View {
     @State private var open = false
     /// The App Store allows a link to pay outside the app only on its US storefront.
     @State private var linkOut = false
+    /// The server has teams, or couldn't say (the Team screen shows why, with Try again).
+    @State private var teams = false
 
     var body: some View {
         Form {
@@ -193,11 +195,11 @@ struct AccountSettings: View {
                 Section {
                     LabeledContent("Plan", value: planText(plan))
                     if !plan.apple.isEmpty { AppStoreRows(plan: plan) }
-                    if linkOut, let url = plan.checkout.flatMap({ $0.hasPrefix("https://") ? URL(string: $0) : nil }) {
+                    if let url = outsideLink(plan.checkout, linkOut: linkOut) {
                         Link(destination: url) { Label("Subscribe at \(url.host() ?? "")", systemImage: "creditcard") }
                     }
                     // Stripe's portal only where linking out is allowed, like Subscribe.
-                    if plan.billed != "stripe" || linkOut, let url = plan.manage.flatMap({ $0.hasPrefix("https://") ? URL(string: $0) : nil }) {
+                    if let url = outsideLink(plan.manage, linkOut: plan.billed != "stripe" || linkOut) {
                         Link(destination: url) { Label("Manage subscription", systemImage: "creditcard") }
                     }
                 } footer: {
@@ -206,6 +208,16 @@ struct AccountSettings: View {
                     }
                 }
                 .task { linkOut = await Storefront.current?.countryCode == "USA" }
+            }
+            if info != nil && teams {
+                Section {
+                    NavigationLink { TeamView(known: known) } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Team").foregroundStyle(Palette.fg)
+                            Text("Pay for your family or team").font(.caption).foregroundStyle(Palette.muted)
+                        }
+                    }
+                }
             }
             if info == nil {
                 Section("Locked") {
@@ -348,6 +360,7 @@ struct AccountSettings: View {
             sessions = try await model.call { [known] in try $0.sessions(account: known.id) }
             if info?.admin == true { users = try await model.call { [known] in try $0.users(account: known.id) } }
         } catch { model.show(error) }
+        do { teams = try await model.call { [known] in try $0.team(account: known.id) } != nil } catch { teams = true }
     }
 
     private func unlock() {

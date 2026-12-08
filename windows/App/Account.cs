@@ -9,7 +9,7 @@ using static Plaintext.Ui;
 namespace Plaintext;
 
 /// <summary>
-/// Settings → an account, as Android's account screen: who it is, its plan, Add a device, the Emergency Kit again,
+/// Settings → an account, as Android's account screen: who it is, its plan, its team, Add a device, the Emergency Kit again,
 /// changing the password, its devices, everyone on the server for an admin (with Disable), and signing out. A locked account opens here with its password (and its security
 /// key, when it asks for one).
 /// </summary>
@@ -27,6 +27,9 @@ sealed class AccountPage
     int codeShown;
     /// <summary>Change password, kept while it's open so a sync redrawing the page doesn't clear what's typed.</summary>
     UIElement? changing;
+    readonly TeamSection team;
+    /// <summary>Verify, from Team: kept while it's open so a sync redrawing doesn't stop its camera.</summary>
+    VerifyPage? verify;
     string shown = "";
 
     public AccountPage(Model model, KnownAccount known, Action close)
@@ -35,6 +38,7 @@ sealed class AccountPage
         this.known = known;
         this.close = close;
         pw = Password("Password", "", _ => { }, () => _ = Unlock());
+        team = new TeamSection(model, known.Id, ShowVerify);
         // Devices (and people) are read again whenever the page comes back on screen, after a failed read too.
         host.Loaded += (_, _) => { if (Info != null && (sessions != null || sessionsError != null)) _ = Load(); };
         Refresh();
@@ -48,6 +52,7 @@ sealed class AccountPage
     public void Refresh()
     {
         if (model.KnownAccount(known.Id) == null) { close(); return; }
+        if (verify != null) { verify.Refresh(); return; }
         var info = Info;
         var now = $"{info != null}|{info?.Admin}|{info?.Fingerprint}|{info?.Plan}|{keyStep && model.KeyPage != null}|{busy}|{error}|{code}|{(sessions == null ? "" : string.Join(",", sessions.Select(x => x.Id)))}|{sessionsError}|{model.Running.Count(r => r.StartsWith("session/"))}|{(users == null ? "" : string.Join(",", users.Select(u => u.Username + (u.Disabled ? "-" : ""))))}|{usersError}|{model.Running.Count(r => r.StartsWith($"disable/{known.Id}/"))}";
         if (now == shown) return;
@@ -59,6 +64,7 @@ sealed class AccountPage
 
     async Task Load()
     {
+        _ = team.Load();
         try { sessions = [.. await model.Call(c => c.Sessions(known.Id))]; sessionsError = null; }
         catch (Exception e) { sessionsError = Text.Error(e); }
         if (Info?.Admin == true)
@@ -88,6 +94,7 @@ sealed class AccountPage
     void Build()
     {
         if (changing != null) { host.Child = changing; return; }
+        if (verify != null) { host.Child = verify.View; return; }
         var info = Info;
         var sk = model.Store.SecretKey(known.Id);
         var back = Icon(Symbol.Back, "Settings", Leave);
@@ -134,6 +141,7 @@ sealed class AccountPage
         }
         else
         {
+            col.Children.Add(team.View.Detach());
             col.Children.Add(Label("Add a device").Also(l => l.Margin = new Thickness(0, 8, 0, 0)));
             col.Children.Add(Muted("On the new device, choose Sign in, then Scan from another device. This code holds your Secret Key, so only show it to your own devices."));
             if (code != null)
@@ -251,6 +259,17 @@ sealed class AccountPage
             list.Children.Add(row);
         }
         col.Children.Add(Card(list, 12));
+    }
+
+    void ShowVerify(string username)
+    {
+        verify = new VerifyPage(model, known.Id, username, done: () =>
+        {
+            verify = null;
+            shown = ""; // drawn and read again, the team with it
+            Refresh();
+        });
+        host.Child = verify.View;
     }
 
     /// <summary>Back to Settings. An unlock waiting for the security key ends here, or a later sign-in could finish it.</summary>

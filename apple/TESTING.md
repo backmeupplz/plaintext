@@ -38,6 +38,13 @@ The App Store sells `com.borodutch.plaintext.cloud.monthly` and `.yearly` (subsc
 - **Unlock and lock:** Face ID or Touch ID, the password fallback, and auto-lock.
 - **Items:** search, favorites, reveal, copy, one-time codes, attachments, and adding and editing every kind of item with the generator.
 - **Sharing, Inbox, Agents, Watchtower and Import**, plus more than one account.
+- **Team** (Settings → your account → Team, on a local server started with `PLAINTEXT_TEAMS=1 PLAINTEXT_SIGNUP=open`; the row is hidden on a server without teams):
+  - make a team;
+  - fake its payment with `UPDATE teams SET until=<now+30 days>, seats=3; UPDATE team_members SET covered_since=<now>;` in the server's database;
+  - invite a second account and join from it, then decline an invite and leave;
+  - as the owner, verify a member, make an invite link, make a team vault (its Share sheet opens), change the seats, hand over and delete the team;
+  - remove a member who is in a vault you own: they're out of the vault too, with a new key;
+  - outside the US storefront there's no *Pay for N seats*, *Manage subscription* or price, and no *Seats* once your own card pays for the team.
 - **Mac, in a real window:**
   - the three-column layout and the menus;
   - the shortcuts: ⌘N new item, ⌘F find, ⌘C copy password, ⇧⌘C copy username, ⌥⌘C copy the one-time code, ⌘E edit, ⌘S save in the editor and ⌃⌘L lock;

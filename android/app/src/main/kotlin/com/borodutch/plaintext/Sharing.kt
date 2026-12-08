@@ -248,7 +248,7 @@ fun VaultScreen(account: String, id: String) {
 /** Find a person by exact username, pick a role and expiry. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ShareVaultSheet(account: String, vault: String, onDismiss: () -> Unit) {
+fun ShareVaultSheet(account: String, vault: String, onDismiss: () -> Unit) {
     val model = LocalContext.current.model
     var username by remember { mutableStateOf("") }
     var found by remember { mutableStateOf<Pair<String, Boolean>?>(null) }

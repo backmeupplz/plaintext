@@ -183,6 +183,7 @@ private fun Page(top: Route) {
         Route.Security -> SecurityScreen()
         Route.AddAccount -> Onboarding(adding = true, onClose = { model.pop() })
         is Route.People -> PeopleScreen(top.account)
+        is Route.Team -> TeamScreen(top.account)
     }
 }
 

@@ -356,7 +356,7 @@ fn fill_vaults(model: &Rc<Model>, list: &gtk::ListBox, refresh: &Rc<dyn Fn()>) {
         let (m2, r2) = (m.clone(), r.clone());
         name_dialog(row, "New vault", "Create", "", Some(accounts), move |account, name| {
             let r3 = r2.clone();
-            m2.create_vault(&account, &name, move |_| r3());
+            m2.create_vault(&account, &name, move |_, _| r3());
         });
     });
     list.append(&add);
@@ -456,8 +456,20 @@ fn plan_text(p: &PlanInfo) -> String {
     format!("{name}, {} {}", if p.lapsed { "ended" } else { "until" }, day(until))
 }
 
+/// A row opening `url` (only an https:// one) in the browser: `title`, and "<prefix> <its host>" under it.
+pub fn link_row(title: &str, prefix: &str, url: String) -> Option<adw::ActionRow> {
+    let host = url.strip_prefix("https://")?.split(['/', '?', '#']).next().unwrap_or_default().to_string();
+    let row = adw::ActionRow::new();
+    row.set_title(title);
+    row.set_subtitle(&glib::markup_escape_text(&format!("{prefix} {host}")));
+    row.add_suffix(&gtk::Image::from_icon_name("adw-external-link-symbolic"));
+    row.set_activatable(true);
+    row.connect_activated(move |r| ui::open_url(r, &url));
+    Some(row)
+}
+
 /// "Dec 29, 2026", from seconds since 1970.
-fn day(seconds: u64) -> String {
+pub fn day(seconds: u64) -> String {
     glib::DateTime::from_unix_local(seconds as i64).and_then(|d| d.format("%b %-d, %Y")).map(|s| s.to_string()).unwrap_or_default()
 }
 
@@ -470,7 +482,7 @@ fn info_row(title: &str, value: &str) -> adw::ActionRow {
     row
 }
 
-fn group(title: &str) -> adw::PreferencesGroup {
+pub fn group(title: &str) -> adw::PreferencesGroup {
     let g = adw::PreferencesGroup::new();
     g.set_title(title);
     g
@@ -556,25 +568,11 @@ fn account_content(
             g.set_description(Some("This account is read-only until its plan is renewed. You can still read and export items and delete them for good, and new changes wait on this computer until then. If it stays read-only for 12 months with no sign-in, it may be deleted, along with the vaults nobody else uses."));
         }
         // Rust passes on only a Stripe page on Stripe's own host. Linux has no app store between us and paying.
-        if let Some(url) = plan.checkout.filter(|u| u.starts_with("https://")) {
-            let host = url.trim_start_matches("https://").split(['/', '?', '#']).next().unwrap_or_default().to_string();
-            let row = adw::ActionRow::new();
-            row.set_title("Subscribe");
-            row.set_subtitle(&glib::markup_escape_text(&format!("Pay at {host}")));
-            row.add_suffix(&gtk::Image::from_icon_name("adw-external-link-symbolic"));
-            row.set_activatable(true);
-            row.connect_activated(move |r| ui::open_url(r, &url));
+        if let Some(row) = plan.checkout.and_then(|u| link_row("Subscribe", "Pay at", u)) {
             g.add(&row);
         }
         // Rust passes on only Stripe's portal or a store's subscriptions page.
-        if let Some(url) = plan.manage {
-            let host = url.trim_start_matches("https://").split(['/', '?', '#']).next().unwrap_or_default().to_string();
-            let row = adw::ActionRow::new();
-            row.set_title("Manage subscription");
-            row.set_subtitle(&glib::markup_escape_text(&format!("At {host}")));
-            row.add_suffix(&gtk::Image::from_icon_name("adw-external-link-symbolic"));
-            row.set_activatable(true);
-            row.connect_activated(move |r| ui::open_url(r, &url));
+        if let Some(row) = plan.manage.and_then(|u| link_row("Manage subscription", "At", u)) {
             g.add(&row);
         }
         page.add(&g);
@@ -583,6 +581,7 @@ fn account_content(
     if info.is_none() {
         page.add(&unlock_group(model, k, refresh, again, keying));
     } else {
+        page.add(&crate::team::group(model, k, again));
         page.add(&device_group(model, k, verify));
         let g = group("Emergency Kit and password");
         let kit = adw::ActionRow::new();

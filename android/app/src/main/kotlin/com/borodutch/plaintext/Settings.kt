@@ -283,6 +283,9 @@ fun AccountScreen(account: String) {
         loaded = true
     }
     LaunchedEffect(account, info != null) { load() }
+    // Hidden only where the server has no teams; an error shows on the Team screen, with Try again.
+    var teams by remember { mutableStateOf(false) }
+    LaunchedEffect(account, info != null) { if (info != null) teams = runCatching { model.call { it.team(account) } != null }.getOrDefault(true) }
     Screen(known.name, onBack = { model.pop() }) { m ->
         Column(m.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Group {
@@ -349,6 +352,7 @@ fun AccountScreen(account: String) {
                     }
                     NavRow("Change password") { changing = true }
                     if (info.admin || open) NavRow("People", if (info.admin) "Invite and disable people" else "Invite someone") { model.push(Route.People(account)) }
+                    if (teams) NavRow("Team", "Pay for your family or team") { model.push(Route.Team(account)) }
                 }
                 Text("Devices", color = P.muted, style = MaterialTheme.typography.labelLarge)
                 Group {

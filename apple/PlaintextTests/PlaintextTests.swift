@@ -38,6 +38,22 @@ final class PlaintextTests: XCTestCase {
         XCTAssertEqual(k.name, "alice@vault.example.com:8443")
     }
 
+    /// Outside the US storefront the Team screen says nothing about buying, and a seat change can't charge the card.
+    func testTeamPayGate() {
+        XCTAssertEqual(outsideLink("https://checkout.stripe.com/c/x", linkOut: true)?.host(), "checkout.stripe.com")
+        XCTAssertNil(outsideLink("https://checkout.stripe.com/c/x", linkOut: false))
+        XCTAssertNil(outsideLink("http://checkout.stripe.com/c/x", linkOut: true))
+        XCTAssertNil(outsideLink(nil, linkOut: true))
+        func team(paid: Bool, bought: Bool) -> TeamInfo {
+            TeamInfo(id: "1", name: "Home", owner: "alice", isOwner: true, seats: 2, asked: 2, until: 1, paid: paid, bought: bought,
+                     members: [], invited: [], checkout: nil, manage: nil)
+        }
+        XCTAssertFalse(offersSeats(team(paid: true, bought: true), linkOut: false))
+        XCTAssertTrue(offersSeats(team(paid: true, bought: true), linkOut: true))
+        XCTAssertTrue(offersSeats(team(paid: false, bought: true), linkOut: false))
+        XCTAssertTrue(offersSeats(team(paid: true, bought: false), linkOut: false))
+    }
+
     @MainActor
     func testLockedAppHasNothing() {
         let app = PlaintextApp(dir: NSTemporaryDirectory() + UUID().uuidString, device: "test")

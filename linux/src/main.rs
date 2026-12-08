@@ -18,6 +18,7 @@ mod onboarding;
 mod settings;
 mod sharing;
 mod store;
+mod team;
 mod ui;
 mod unlock;
 

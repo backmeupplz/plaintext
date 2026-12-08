@@ -539,6 +539,39 @@ await m.Call(c => c.DisableUser(acct, "deploy-bot"));
 Check((await m.Call(c => c.Agents(acct)))[0].Disabled, "turned off, its key stops working");
 Check(Text.RoleName(Role.Owner) == "Can manage" && Text.RoleName(null) == "Access ended", "roles as the apps word them");
 
+// ----- Teams: Remove against the server, then its steps against stand-ins -----
+Check(await m.Call(c => c.Team(acct)) is { Team: null, Invites.Length: 0 }, "a server with teams offers Make a team");
+await m.Call(c => c.CreateTeam(acct, "Fam", 2));
+Check((await m.Call(c => c.Team(acct)))?.Team is { IsOwner: true, Name: "Fam", Asked: 2, Until: null }, "a new team, not paid for yet");
+var teamVault = await m.Call(c => c.CreateVault(acct, "Team"));
+await m.Call(c => c.ShareVault(acct, teamVault, "bob", Role.Reader, null));
+m.Reload();
+var bobVaults = await m.Call(c => c.TeamVaults(acct, "bob"));
+Check(bobVaults.SequenceEqual([teamVault]), "the vaults alex owns that list bob");
+var outOfTeam = new TeamRemoval("bob", [.. bobVaults.Select(v => (v, Text.VaultName(m.Vault(acct, v)!)))], () => m.Call(c => c.RemoveTeamMember(acct, "bob")), v => m.Call(c => c.Revoke(acct, v, "bob")));
+Check(await outOfTeam.Run(alsoVaults: true) == "bob is out of your team and its vaults." && outOfTeam.Removed, "the server's \"they aren't in the team\" counts as out already");
+Check((await m.Call(c => c.TeamVaults(acct, "bob"))).Length == 0, "and he's out of the vault");
+await m.Call(c => c.DeleteTeam(acct));
+var teamCalls = new List<string>();
+var failVault = "v2";
+var removal = new TeamRemoval("carol", [("v1", "Family"), ("v2", "Work"), ("v3", "Trip")],
+    () => { teamCalls.Add("remove"); throw new PlaintextException.Server("they aren't in the team"); },
+    v => { teamCalls.Add(v); if (v == failVault) throw new PlaintextException.Network("Couldn't reach the server."); return Task.CompletedTask; });
+try { await removal.Run(alsoVaults: true); Check(false, "a vault that fails stops Remove"); }
+catch (UserError e) { Check(e.Message == "carol is out of your team, but still in Work, Trip: Couldn't reach the server.", "a vault that fails names the ones left"); }
+Check(removal.Removed && teamCalls.SequenceEqual(["remove", "v1", "v2"]), "someone already out of the team counts as removed, and the vaults go one at a time");
+failVault = "";
+Check(await removal.Run(alsoVaults: true) == "carol is out of your team and its vaults." && teamCalls.SequenceEqual(["remove", "v1", "v2", "v2", "v3"]), "trying again carries on, without removing them twice");
+var refused = new TeamRemoval("dave", [("v1", "Family")], () => throw new PlaintextException.Server("only the team's owner can do that"), _ => Task.CompletedTask);
+try { await refused.Run(alsoVaults: true); Check(false, "any other refusal stops Remove"); }
+catch (PlaintextException.Server) { Check(!refused.Removed && refused.Vaults.Count == 1, "any other refusal stops Remove"); }
+Check(await new TeamRemoval("erin", [("v1", "Family")], () => Task.CompletedTask, _ => throw new InvalidOperationException()).Run(alsoVaults: false) == "erin is out of your team.", "leaving the vaults alone touches none");
+var fam = new TeamInfo("id", "Fam", "bob", true, 3, 4, 1798545600, true, true, [], [], null, null);
+Check(Text.Paid(fam) == "paid until Dec 29, 2026" && Text.Paid(fam with { Paid = false }) == "its payment ran out on Dec 29, 2026" && Text.Paid(fam with { Until = null }) == "not paid for yet"
+    && Text.Seats(fam) == "3 seats paid for (4 asked for)" && Text.Seats(fam with { Seats = 1, Asked = 1 }) == "1 seat paid for" && Text.DayOr(ulong.MaxValue) == "a day this PC can't show", "a team's seats and how long it's paid");
+Check(Text.TeamMember(new TeamMemberInfo("carol", 1798545600, null, false, false, false)) == "Joined Dec 29, 2026 · never signed in · No seat"
+    && Text.TeamMember(new TeamMemberInfo("bob", 1798545600, 1798545600, true, true, true)) == "You, the owner", "a member's line");
+
 // ----- Sign out -----
 // A Windows Hello that fails (not a cancel) doesn't keep a locked account from signing out on another PC.
 var hello3 = new FakeHello();

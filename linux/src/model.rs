@@ -1368,7 +1368,8 @@ impl Model {
 
     // ----- Vaults -----
 
-    pub fn create_vault(self: &Rc<Self>, account: &str, name: &str, then: impl FnOnce(&Rc<Model>) + 'static) {
+    /// `then` gets the new vault's id.
+    pub fn create_vault(self: &Rc<Self>, account: &str, name: &str, then: impl FnOnce(&Rc<Model>, &str) + 'static) {
         let (a, n) = (account.to_string(), name.trim().to_string());
         // A name dialog opened before the last one started still gets here: say why nothing happens.
         if self.is_running(NEW_VAULT) {
@@ -1376,11 +1377,11 @@ impl Model {
         }
         let (a2, n2) = (a.clone(), n.clone());
         self.act_key(NEW_VAULT, move |c| c.create_vault(a2, n2), move |m, id| {
-            *m.filter.borrow_mut() = Filter::Vault(a, id);
+            *m.filter.borrow_mut() = Filter::Vault(a, id.clone());
             *m.selected.borrow_mut() = None;
             m.reload();
             m.toast(&format!("Created {n}"));
-            then(m);
+            then(m, &id);
         });
     }
 

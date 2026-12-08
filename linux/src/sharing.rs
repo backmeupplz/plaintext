@@ -214,7 +214,7 @@ impl State {
             let (m2, id) = (m.clone(), a.id.clone());
             new.connect_clicked(move |btn| {
                 let m = m2.clone();
-                crate::settings::name_dialog(btn, "New vault", "Create", "", Some(vec![(id.clone(), String::new())]), move |a, name| m.create_vault(&a, &name, |_| {}));
+                crate::settings::name_dialog(btn, "New vault", "Create", "", Some(vec![(id.clone(), String::new())]), move |a, name| m.create_vault(&a, &name, |_, _| {}));
             });
             buttons.append(&new);
             b.append(&buttons);
@@ -333,9 +333,15 @@ impl State {
             let w = Rc::downgrade(self);
             let (a, i) = (account.clone(), id.clone());
             share.connect_clicked(move |btn| {
-                if let Some(st) = w.upgrade() {
-                    share_vault(btn, &st, &a, &i);
-                }
+                let Some(st) = w.upgrade() else { return };
+                let w = w.clone();
+                share_vault(btn, &st.model, &a, &i, move || {
+                    if let Some(st) = w.upgrade()
+                        && let Some(view) = st.vault.borrow().clone()
+                    {
+                        st.load(&view);
+                    }
+                });
             });
             b.append(&share);
         }
@@ -660,8 +666,9 @@ fn invite(parent: &gtk::Button, m: &Rc<Model>, account: &str) {
 }
 
 /// Find a person by exact username (or pick them from everyone this account may browse), pick a role and an expiry.
-fn share_vault(parent: &gtk::Button, st: &Rc<State>, account: &str, vault: &str) {
-    let m = st.model.clone();
+/// `shared` runs once they're in. Also Team's *Team vault*.
+pub fn share_vault(parent: &impl IsA<gtk::Widget>, m: &Rc<Model>, account: &str, vault: &str, shared: impl Fn() + 'static) {
+    let m = m.clone();
     let body = vbox(14);
     let list = boxed_list();
     let username = adw::EntryRow::new();
@@ -745,16 +752,16 @@ fn share_vault(parent: &gtk::Button, st: &Rc<State>, account: &str, vault: &str)
         });
     }
     {
-        let (w, a, v, found, role, expiry, error, dw) = (Rc::downgrade(st), account.to_string(), vault.to_string(), found.clone(), role.downgrade(), expiry.downgrade(), error.downgrade(), d.downgrade());
+        let (mw, a, v, found, role, expiry, error, dw, shared) = (Rc::downgrade(&m), account.to_string(), vault.to_string(), found.clone(), role.downgrade(), expiry.downgrade(), error.downgrade(), d.downgrade(), Rc::new(shared));
         share.connect_clicked(move |b| {
-            let (Some(st), Some(role), Some(expiry), Some(error), Some(d)) = (w.upgrade(), role.upgrade(), expiry.upgrade(), error.upgrade(), dw.upgrade()) else { return };
+            let (Some(m), Some(role), Some(expiry), Some(error), Some(d)) = (mw.upgrade(), role.upgrade(), expiry.upgrade(), error.upgrade(), dw.upgrade()) else { return };
             let Some(person) = found.borrow().clone() else { return };
             let r = [Role::Reader, Role::Writer, Role::Owner][role.selected().min(2) as usize];
             let until = if r == Role::Owner { None } else { expires_at(EXPIRIES[expiry.selected().min(3) as usize].0) };
             set_note(&error, None);
             ui::set_busy(b, true, "Share");
             d.set_can_close(false);
-            let (m, a, v, b, w, error, dw) = (st.model.clone(), a.clone(), v.clone(), b.downgrade(), w.clone(), error.downgrade(), dw.clone());
+            let (a, v, b, error, dw, shared) = (a.clone(), v.clone(), b.downgrade(), error.downgrade(), dw.clone(), shared.clone());
             let e = m.epoch();
             glib::spawn_future_local(async move {
                 let (a2, v2, p2) = (a.clone(), v.clone(), person.clone());
@@ -775,11 +782,7 @@ fn share_vault(parent: &gtk::Button, st: &Rc<State>, account: &str, vault: &str)
                         if let Some(d) = dw.upgrade() {
                             d.close();
                         }
-                        if let Some(st) = w.upgrade()
-                            && let Some(view) = st.vault.borrow().clone()
-                        {
-                            st.load(&view);
-                        }
+                        shared();
                     }
                     Err(x) => {
                         if let Some(error) = error.upgrade() {
