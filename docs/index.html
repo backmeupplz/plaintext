@@ -2,10 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Plaintext: post-quantum password manager, self-hosted or cloud</title>
-<meta name="description" content="Plaintext is an open-source, post-quantum password manager where the server only ever sees ciphertext. Run your own server or try Plaintext Cloud free.">
+<meta name="description" content="Plaintext is an open-source, post-quantum password manager where the server only ever sees ciphertext. Get it for iPhone, iPad, Mac, Android or the web, and run your own server for free or use Plaintext Cloud for $3.49 a year.">
 <link rel="canonical" href="https://getplaintext.org/">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f7f7f2" media="(prefers-color-scheme: light)">
@@ -13,28 +13,28 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="/fonts/plex-mono.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/landing.css?v=2">
+<link rel="stylesheet" href="/landing.css?v=5">
 <script type="module" src="/field.js?v=2"></script>
-<script type="module" src="/landing.js?v=1"></script>
+<script type="module" src="/landing.js?v=7"></script>
 
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Plaintext">
 <meta property="og:locale" content="en_US">
 <meta property="og:url" content="https://getplaintext.org/">
 <meta property="og:title" content="Plaintext: post-quantum password manager, self-hosted or cloud">
-<meta property="og:description" content="Plaintext is an open-source, post-quantum password manager where the server only ever sees ciphertext. Run your own server or try Plaintext Cloud free.">
+<meta property="og:description" content="Plaintext is an open-source, post-quantum password manager where the server only ever sees ciphertext. Get it for iPhone, iPad, Mac, Android or the web, and run your own server for free or use Plaintext Cloud for $3.49 a year.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Rows of ciphertext running across a dark page resolve into the words: the server only ever sees ciphertext.">
+<meta property="og:image:alt" content="The Plaintext logo and the line “A post-quantum password manager no server can ever read” over rows of ciphertext on a dark page.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:site" content="@backmeupplz">
 <meta name="twitter:creator" content="@backmeupplz">
 <meta name="twitter:title" content="Plaintext: post-quantum password manager, self-hosted or cloud">
-<meta name="twitter:description" content="Plaintext is an open-source, post-quantum password manager where the server only ever sees ciphertext. Run your own server or try Plaintext Cloud free.">
+<meta name="twitter:description" content="Plaintext is an open-source, post-quantum password manager where the server only ever sees ciphertext. Get it for iPhone, iPad, Mac, Android or the web, and run your own server for free or use Plaintext Cloud for $3.49 a year.">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
-<meta name="twitter:image:alt" content="Rows of ciphertext running across a dark page resolve into the words: the server only ever sees ciphertext.">
+<meta name="twitter:image:alt" content="The Plaintext logo and the line “A post-quantum password manager no server can ever read” over rows of ciphertext on a dark page.">
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Plaintext", "url": "https://getplaintext.org/",
  "description": "Open-source, self-hosted, end-to-end encrypted, post-quantum password manager with a Rust server, a command line, an MCP server for AI agents and native apps.",
@@ -57,13 +57,14 @@
   <div class="wrap">
     <a class="mark" href="/" aria-label="Plaintext home">plain<span>text</span></a>
     <nav aria-label="Site">
+      <a href="#download">Download</a>
       <a href="#post-quantum">Security</a>
-      <a href="#self-host">Self-host</a>
+      <a href="#compare">Compare</a>
       <a href="#pricing">Pricing</a>
       <a href="/docs/">Docs</a>
       <a href="https://git.borodutch.com/backmeupplz/plaintext">Source</a>
     </nav>
-    <a class="btn primary sm" href="/app/">Try it free</a>
+    <a class="btn primary sm" href="#download">Get Plaintext</a>
   </div>
 </header>
 
@@ -72,13 +73,12 @@
     <div class="wrap">
       <div data-calm>
         <h1>Plaintext is a <span class="nw"><em>post-quantum</em></span> password manager no server can ever read.</h1>
-        <p class="sub">Go ahead and store your passwords in plaintext, because every item is encrypted on your device before it leaves. Run it on your own server or use Plaintext Cloud, and your vault stays sealed against future quantum computers.</p>
+        <p class="sub">You read your passwords in plain text, but every item is encrypted on your device before it leaves, so the server only ever stores ciphertext. It is open source, free when you run your own server, and <span class="nw">$3.49 a year</span> when we run it for you on Plaintext Cloud.</p>
         <div class="ctas">
-          <a class="btn primary lg" href="/app/">Try it free in your browser <span class="arrow" aria-hidden="true">→</span></a>
-          <a class="btn lg" href="/docs/self-hosting/">Run your own server</a>
+          <a class="btn primary lg get-btn" href="#download" data-get><span class="get-text"><span class="get-label">Download Plaintext</span><span class="get-sub">on every device you use</span></span><span class="arrow" aria-hidden="true">→</span></a>
         </div>
-        <p class="cta-note">You get <span class="nw">14 days</span> free with <span class="nw">1 GB</span> of storage, and no card is needed.</p>
-        <ul class="proof"><li>Open source under the MIT license</li><li><span class="nw">Post-quantum</span> hybrid cryptography</li><li>The server only ever sees ciphertext</li></ul>
+        <p class="cta-note">Plaintext Cloud starts with <span class="nw">14 days</span> free and <span class="nw">1 GB</span> of storage, and no card is needed. You can also <a href="/app/">open the web app</a>, <a href="#download">pick another device</a> or <a href="/docs/self-hosting/">run your own server</a>.</p>
+        <ul class="proof"><li><a href="https://git.borodutch.com/backmeupplz/plaintext">Open source under the MIT license</a></li><li><a href="#sharing">Sharing for the whole family</a></li><li><a href="/docs/security/"><span class="nw">Post-quantum</span> hybrid cryptography</a></li></ul>
       </div>
       <div class="demo card" data-view="you" data-calm>
         <div class="flip" role="group" aria-label="Who is looking">
@@ -87,28 +87,138 @@
         </div>
         <div class="item" aria-live="off">
           <div class="item-head">
-            <span class="item-icon" aria-hidden="true">G</span>
-            <div><div class="item-title" data-plain="GitHub">GitHub</div><div class="item-sub" data-plain="Personal vault">Personal vault</div></div>
+            <span class="item-icon" aria-hidden="true">N</span>
+            <div><div class="item-title" data-plain="Netflix">Netflix</div><div class="item-sub" data-plain="Family vault">Family vault</div></div>
           </div>
           <dl class="fields">
-            <div><dt>website</dt><dd data-plain="github.com">github.com</dd></div>
-            <div><dt>username</dt><dd data-plain="alice">alice</dd></div>
+            <div><dt>website</dt><dd data-plain="netflix.com">netflix.com</dd></div>
+            <div><dt>username</dt><dd data-plain="family@example.com">family@example.com</dd></div>
             <div><dt>password</dt><dd data-plain="correct horse battery staple">correct horse battery staple</dd></div>
-            <div><dt>note</dt><dd data-plain="recovery codes in the safe">recovery codes in the safe</dd></div>
+            <div><dt>note</dt><dd data-plain="the kids' profile PIN is 4711">the kids' profile PIN is 4711</dd></div>
           </dl>
           <div class="seal"><span>XChaCha20-Poly1305</span><span>X25519 + ML-KEM-768</span><span>Ed25519 + ML-DSA-65</span></div>
         </div>
         <p class="caption">Flip the card to see why we picked the name: you read your login in plain text, while the server only ever stores sealed ciphertext.</p>
       </div>
     </div>
-    <div class="wrap">
-      <p class="status" data-calm>Plaintext is in early development. The protocol, the server, the command line and the MCP server work and are tested end to end, the web app runs in your browser today, the iPhone, iPad and Mac app is <a href="https://apps.apple.com/app/id6840159660">on the App Store</a>, and the Android app is <a href="https://play.google.com/store/apps/details?id=com.borodutch.plaintext">on Google Play</a>. The browser extension is being built.</p>
-    </div>
     <div class="stage band"></div>
   </section>
 
-  <section class="pillars" aria-label="Why Plaintext">
+  <section class="pillars" aria-labelledby="why">
+    <h2 class="sr" id="why">Why Plaintext</h2>
     <div class="wrap grid3"><div class="pillar card" data-calm data-reveal><div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/><path d="M9 12l2 2 4-4"/></svg></div><h3>Built to outlast quantum computers</h3><p>Every vault key and shared item is sealed with classical and <span class="nw">post-quantum</span> algorithms together, so your vault stays locked unless both halves break.</p></div><div class="pillar card" data-calm data-reveal><div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg></div><h3>Run your own server or use ours</h3><p>Start the open-source server at home with a single Docker command, or sign up on Plaintext Cloud. Both run the same code and keep your vaults only as ciphertext.</p></div><div class="pillar card" data-calm data-reveal><div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A10.4 10.4 0 0 1 12 5c5 0 9 4.5 10 7-.4 1-1.2 2.3-2.4 3.6M6.3 6.3C4.3 7.7 2.7 9.8 2 12c1 2.5 5 7 10 7 1.8 0 3.4-.6 4.8-1.4"/></svg></div><h3>Nothing for a breached server to crack</h3><p>Your device locks every item with your password and a <span class="nw">128-bit</span> Secret Key the server never receives, so a stolen database cannot be read or cracked offline.</p></div></div>
+  </section>
+
+  <section id="look" class="look">
+    <div class="wrap">
+      <div class="head" data-calm data-reveal>
+        <h2>It looks and feels like the password manager you already know.</h2>
+        <p>Your logins, cards and notes sit in a plain list, a login opens with one tap, and the built-in checks tell you which passwords are weak, reused or missing a one-time code. You can share a Family vault with everyone at home, too. These are real screenshots from the iPhone and iPad app.</p>
+      </div>
+      <div class="shots" data-calm data-reveal>
+        <figure class="shot phone"><a href="/shots/iphone-1-big.webp"><img src="/shots/iphone-1.webp" srcset="/shots/iphone-1-300.webp 300w, /shots/iphone-1.webp 600w" sizes="(max-width: 520px) 74vw, (max-width: 1040px) 30vw, 14rem" width="600" height="1304" loading="lazy" decoding="async" alt="The iPhone app's list of items, with logins for Figma, GitHub, Google, a home Wi-Fi network, Netflix and a bank."></a><figcaption>All your items on iPhone</figcaption></figure>
+        <figure class="shot phone"><a href="/shots/iphone-2-big.webp"><img src="/shots/iphone-2.webp" srcset="/shots/iphone-2-300.webp 300w, /shots/iphone-2.webp 600w" sizes="(max-width: 520px) 74vw, (max-width: 1040px) 30vw, 14rem" width="600" height="1304" loading="lazy" decoding="async" alt="A GitHub login open on iPhone, with its username, a hidden password, the website and a tip to add a one-time code."></a><figcaption>One login, ready to copy or fill</figcaption></figure>
+        <figure class="shot phone"><a href="/shots/iphone-3-big.webp"><img src="/shots/iphone-3.webp" srcset="/shots/iphone-3-300.webp 300w, /shots/iphone-3.webp 600w" sizes="(max-width: 520px) 74vw, (max-width: 1040px) 30vw, 14rem" width="600" height="1304" loading="lazy" decoding="async" alt="Watchtower on iPhone, counting weak, reused and breached passwords, logins on unsecured websites, and logins that could use two-factor codes."></a><figcaption>Watchtower checks your passwords</figcaption></figure>
+        <figure class="shot tablet"><a href="/shots/ipad-1-big.webp"><img src="/shots/ipad-1.webp" srcset="/shots/ipad-1-500.webp 500w, /shots/ipad-1.webp 1000w" sizes="(max-width: 520px) 92vw, (max-width: 1040px) 60vw, 26rem" width="1000" height="1333" loading="lazy" decoding="async" alt="The iPad app in three columns: the sidebar with vaults and tags, the list of items, and a GitHub login open on the right."></a><figcaption>The iPad app, in three columns</figcaption></figure>
+      </div>
+    </div>
+  </section>
+
+  <section id="sharing">
+    <div class="wrap split">
+      <div class="prose" data-calm data-reveal>
+        <h2>Share passwords with your family and keep everyone's own logins private.</h2>
+        <p class="lead">Everyone gets an account of their own, and you share a Family vault with the logins you all use, like Netflix, the bank or the kids' school. Each person sees only the vaults you share with them, as an owner, a writer or a reader, and when someone leaves, the vault gets a new key so nothing added afterwards reaches them.</p>
+        <p>On Plaintext Cloud each person has their own plan, so a family of four pays <span class="nw">$13.96 a year</span> in total, and on your own server everyone joins with an invite for free. Nobody can reset a forgotten password, not even us, so print each person's Emergency Kit, a page with their Secret Key and a line to write their password on, and keep it somewhere safe.</p>
+        <p>Under the hood, a signed, hash-chained roster lets every device check who belongs in a vault without trusting the server. You can also send a link to a single item that expires within <span class="nw">30 days</span>, with its key kept in the part of the link the server never sees. <a href="/docs/sharing/">The sharing docs</a></p>
+      </div>
+      <div class="roster card" data-calm data-reveal aria-hidden="true">
+        <div class="roster-head"><strong>Family</strong><span>roster v7 · signed</span></div>
+        <ul>
+          <li><span class="av">Y</span><span>you</span><span>owner</span></li>
+          <li><span class="av">S</span><span>sam</span><span>writer</span></li>
+          <li><span class="av">L</span><span>lily</span><span>reader</span></li>
+          <li class="gone"><span class="av">B</span><span>babysitter</span><span>removed</span></li>
+        </ul>
+        <p class="roster-foot">babysitter removed → vault key rotated, every item re-sealed</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="download" class="download">
+    <div class="wrap">
+      <div class="head" data-calm data-reveal>
+        <h2>Get Plaintext on every device you use, and your vault follows you.</h2>
+        <p>Every app runs the same open-source Rust core, so each one checks your vaults the same way. You sign in on a new device by scanning a code with one you already use, or by typing your Secret Key and password.</p>
+      </div>
+      <!-- One card per channel. The hero button copies data-label, data-sub and the [data-go] link of the
+           first live card for the visitor's device (landing.js), so going live is adding that link here.
+           A link with data-browser="chrome|firefox|edge" is offered only in that browser, so the extension
+           card takes one link per store, e.g. <a class="btn primary" data-go data-browser="firefox" href="…">Add to Firefox</a>.
+           data-test sends the hero to the card instead of the link: drop it when a card's link is a store listing. -->
+      <ul class="gets" data-calm data-reveal>
+        <li class="get card" id="get-ios" data-os="ios" data-label="Get it on the App Store" data-sub="free for iPhone and iPad">
+          <h3>iPhone and iPad</h3>
+          <p>The native app unlocks with Face ID or Touch ID and fills your passwords, one-time codes and passkeys through AutoFill.</p>
+          <a class="btn primary" data-go href="https://apps.apple.com/app/id6840159660">Get it on the App Store</a>
+        </li>
+        <li class="get card" id="get-mac" data-os="mac" data-label="Download for Mac" data-sub="free on the Mac App Store">
+          <h3>Mac</h3>
+          <p>The same app runs natively on the Mac, with Touch ID, passkeys and a Safari extension included.</p>
+          <a class="btn primary" data-go href="https://apps.apple.com/app/id6840159660">Get it on the Mac App Store</a>
+        </li>
+        <li class="get card" id="get-android" data-os="android" data-label="Get it on Google Play" data-sub="free for phones and tablets">
+          <h3>Android</h3>
+          <p>The app for phones, tablets and foldables unlocks with your fingerprint or face, fills logins through Android Autofill, and keeps passkeys on Android 14 and later.</p>
+          <a class="btn primary" data-go href="https://play.google.com/store/apps/details?id=com.borodutch.plaintext">Get it on Google Play</a>
+        </li>
+        <li class="get card" id="get-web" data-os="web" data-label="Open the web app" data-sub="nothing to install">
+          <h3>Any browser</h3>
+          <p>The web app runs entirely in your browser, encrypts on your device like the others, and is the quickest way to try Plaintext.</p>
+          <a class="btn primary" data-go href="/app/">Open the web app</a>
+        </li>
+        <li class="get card" id="get-windows" data-os="windows" data-test data-label="Download for Windows" data-sub="a free test build">
+          <h3>Windows <span class="badge">test build</span></h3>
+          <p>The native app for Windows 10 and 11 unlocks with Windows Hello. It is signed with our own test certificate, so you trust that certificate before installing it, or you run the portable zip instead.</p>
+          <a class="btn" data-go href="https://github.com/backmeupplz/plaintext/releases/tag/apps-0.1.5-test.230">Get the test build</a>
+        </li>
+        <li class="get card" id="get-linux" data-os="linux" data-test data-label="Download for Linux" data-sub="a free test build">
+          <h3>Linux <span class="badge">test build</span></h3>
+          <p>The native desktop app comes as an AppImage for x86-64 computers, and Arch users can install it from the AUR with <code><span class="nw">yay -S</span> plaintext-desktop-bin</code>.</p>
+          <a class="btn" data-go href="https://github.com/backmeupplz/plaintext/releases/download/apps-0.1.5-test.230/plaintext-linux-0.1.5-test.230-x86_64.AppImage">Download the AppImage</a>
+        </li>
+        <li class="get card" id="get-extension" data-os="extension" data-label="Add to your browser" data-sub="free for Chrome and Firefox">
+          <h3>Chrome and Firefox <span class="badge">in testing</span></h3>
+          <p>The browser extension is still in testing, and it will be listed in the browser stores once it is ready. On a Mac, the Safari extension already comes with the App Store app.</p>
+        </li>
+        <li class="get card" id="get-cli" data-os="cli">
+          <h3>Command line</h3>
+          <p>Install it on macOS or Linux with one command, which checks the release signature before it installs anything, or use <code>brew&nbsp;install backmeupplz/<wbr>tap/<wbr>plaintext</code>, <code><span class="nw">yay -S</span> plaintext-bin</code> or <a href="https://github.com/backmeupplz/plaintext/releases/latest">the Windows build</a>.</p>
+          <button class="copy" type="button" data-copy="curl -fsSL https://getplaintext.org/install | sh"><code>curl -fsSL https://getplaintext.org/install | sh</code></button>
+        </li>
+        <li class="get card" id="get-server" data-os="server">
+          <h3>Your own server</h3>
+          <p>Run the same server Plaintext Cloud uses on a home box or a small VPS with one Docker command, for free and for as many people as your disk can hold.</p>
+          <a class="btn" href="#self-host">See the Docker command</a>
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="compare">
+    <div class="wrap">
+      <div class="head" data-calm data-reveal>
+        <h2>Here is how Plaintext compares with 1Password and Bitwarden, honestly.</h2>
+        <p>Both are mature password managers that millions of people trust, and in some ways they are still ahead. Plaintext is for people who want post-quantum encryption today, an open-source server they can run themselves, and a price that rounds down to nothing.</p>
+      </div>
+      <div class="compare card" data-calm data-reveal>
+        <table role="table">
+          <thead role="rowgroup"><tr role="row"><td role="cell"></td><th scope="col" role="columnheader">Plaintext</th><th scope="col" role="columnheader">1Password</th><th scope="col" role="columnheader">Bitwarden</th></tr></thead>
+          <tbody role="rowgroup"><tr role="row"><th scope="row" role="rowheader">What one person pays</th><td role="cell" data-th="Plaintext">Nothing to self-host, or <span class="nw">$3.49 a year</span> on Plaintext Cloud</td><td role="cell" data-th="1Password"><span class="nw">$47.88 a year</span>, or <span class="nw">$35.88</span> in the first year with its current offer for new customers</td><td role="cell" data-th="Bitwarden">Nothing on the free plan, or <span class="nw">$19.80 a year</span> for Premium</td></tr><tr role="row"><th scope="row" role="rowheader">What a family of four pays</th><td role="cell" data-th="Plaintext"><span class="nw">$13.96 a year</span> on Plaintext Cloud, or nothing on your own server</td><td role="cell" data-th="1Password"><span class="nw">$71.88 a year</span> for up to five people, or <span class="nw">$53.88</span> in the first year with its current offer</td><td role="cell" data-th="Bitwarden"><span class="nw">$47.88 a year</span> for up to six people</td></tr><tr role="row"><th scope="row" role="rowheader">Open source</th><td role="cell" data-th="Plaintext">Yes, every part of it under the MIT license</td><td role="cell" data-th="1Password">No</td><td role="cell" data-th="Bitwarden">Yes, with some paid features under Bitwarden's own license</td></tr><tr role="row"><th scope="row" role="rowheader">Run it on your own server</th><td role="cell" data-th="Plaintext">Yes, the same server as Plaintext Cloud, for free</td><td role="cell" data-th="1Password">No</td><td role="cell" data-th="Bitwarden">Yes, and some features need a paid license</td></tr><tr role="row"><th scope="row" role="rowheader">Post-quantum encryption</th><td role="cell" data-th="Plaintext">Today, for shared keys, signatures and connections</td><td role="cell" data-th="1Password">Connections and passkeys today, with the rest planned for 2027</td><td role="cell" data-th="Bitwarden">Signing keys for new accounts today, with key sharing planned for 2027</td></tr><tr role="row"><th scope="row" role="rowheader">A Secret Key beside your password</th><td role="cell" data-th="Plaintext">Yes, 128 bits that the server never sees</td><td role="cell" data-th="1Password">Yes, 128 bits that the server never sees</td><td role="cell" data-th="Bitwarden">No, the master password alone guards the vault</td></tr><tr role="row"><th scope="row" role="rowheader">Recovery if you forget your password</th><td role="cell" data-th="Plaintext">None, so keep your Emergency Kit safe</td><td role="cell" data-th="1Password">A family organizer or team admin can recover you</td><td role="cell" data-th="Bitwarden">Trusted emergency contacts with Premium, and admin recovery in organizations</td></tr><tr role="row"><th scope="row" role="rowheader">Apps</th><td role="cell" data-th="Plaintext">iPhone, iPad, Mac, Android, web and command line, with Windows and Linux in testing</td><td role="cell" data-th="1Password">Every major platform</td><td role="cell" data-th="Bitwarden">Every major platform</td></tr><tr role="row"><th scope="row" role="rowheader">Browser extensions</th><td role="cell" data-th="Plaintext">Safari with the Mac app, with Chrome and Firefox in testing</td><td role="cell" data-th="1Password">Every major browser</td><td role="cell" data-th="Bitwarden">Every major browser</td></tr><tr role="row"><th scope="row" role="rowheader">Track record</th><td role="cell" data-th="Plaintext">New and in early development, with no outside audit yet</td><td role="cell" data-th="1Password">Years in use and regular outside audits</td><td role="cell" data-th="Bitwarden">Years in use and regular outside audits</td></tr></tbody>
+        </table>
+      </div>
+      <p class="note after" data-calm>We read 1Password's and Bitwarden's own pricing pages and post-quantum announcements on <span class="nw">December 8, 2026</span>, and prices are billed yearly. Plaintext imports your vault from either of them, and <a href="https://git.borodutch.com/backmeupplz/plaintext/src/branch/main/PARITY.md">PARITY.md</a> compares every 1Password feature in detail.</p>
+    </div>
   </section>
 
   <section id="post-quantum" data-say="harvest now, fail to decrypt later|classical and post-quantum together|both halves must break to open it|both signature halves must verify|256-bit keys on every sealed blob|sealed against quantum computers">
@@ -150,7 +260,7 @@
   <section class="steps" id="start">
     <div class="wrap">
       <div class="head" data-calm data-reveal><h2>You can try Plaintext in a couple of minutes, right in your browser.</h2></div>
-      <ol data-calm data-reveal><li class="card"><h3>Sign up and save your Emergency Kit</h3><p>Open the web app, pick a password, and let your device create your Secret Key. Save the Emergency Kit somewhere safe, since nobody can reset it.</p></li><li class="card"><h3>Bring your existing vault along</h3><p>You do not have to start from scratch. The web app imports from 1Password, Bitwarden, or a CSV file, and the command line also reads Credential Exchange.</p></li><li class="card"><h3>Use the browser and command line</h3><p>Use your vault in the browser web app and the command line today while we finish building the native apps and the browser extension.</p></li></ol>
+      <ol data-calm data-reveal><li class="card"><h3>Sign up and save your Emergency Kit</h3><p>Open the web app, pick a password, and let your device create your Secret Key. Save the Emergency Kit somewhere safe, since nobody can reset it.</p></li><li class="card"><h3>Bring your existing vault along</h3><p>You do not have to start from scratch. The web app imports from 1Password, Bitwarden, or a CSV file, and the command line also reads Credential Exchange.</p></li><li class="card"><h3>Add your phone and computer</h3><p>Install the app on your other devices and sign in by scanning a code between a device you already use and the new one, so you never have to type your Secret Key.</p></li></ol>
       <div class="ctas" data-calm>
         <a class="btn primary lg" href="/app/">Try it free in your browser <span class="arrow" aria-hidden="true">→</span></a>
       </div>
@@ -222,35 +332,6 @@
     </div>
   </section>
 
-  <section id="apps">
-    <div class="wrap">
-      <div class="head" data-calm data-reveal>
-        <h2>Every native app is built on one shared Rust core.</h2>
-        <p>There is one implementation of the protocol to audit. The CLI uses the Rust core directly, Apple and Android apps use UniFFI, and the extension runs it in WebAssembly, so every client checks vaults the same way. <a href="/docs/apps/">The apps</a> and <a href="/docs/extension/">the extension</a> have their own pages.</p>
-      </div>
-      <div class="apps" data-calm data-reveal><div class="app card"><h3>iPhone, iPad and Mac</h3><span class="badge live">on the App Store</span><p>Our SwiftUI app brings Face ID, Touch ID, AutoFill, passkeys, and a Mac Safari extension. <a href="https://apps.apple.com/app/id6840159660">Get it on the App Store</a> for iPhone, iPad and Mac.</p></div><div class="app card"><h3>Android</h3><span class="badge live">on Google Play</span><p>Our Compose app for phones, tablets and foldables unlocks with Android Keystore biometrics and brings Autofill and passkeys. <a href="https://play.google.com/store/apps/details?id=com.borodutch.plaintext">Get it on Google Play</a>.</p></div><div class="app card"><h3>Chrome and Firefox</h3><span class="badge">in testing</span><p>The extension fills logins only in a matching site&#x27;s top frame, built to unlock with a security key, Touch ID, or Windows Hello.</p></div><div class="app card"><h3>Linux and Windows</h3><span class="badge live">command line today</span><p>The command line works on both platforms right now, while the browser extension and native desktop apps are being built.</p></div></div>
-    </div>
-  </section>
-
-  <section id="sharing">
-    <div class="wrap split">
-      <div class="prose" data-calm data-reveal>
-        <h2>Share vaults with family and teammates without trusting the server.</h2>
-        <p class="lead">Vaults have owners, writers, and readers, with expiring access for non-owners. A signed, hash-chained roster lets devices check membership themselves, and removing someone rotates the vault key and re-seals every item. You can also create links that expire within <span class="nw">30 days</span> whose key stays in the URL fragment, and keep passkeys beside your passwords.</p>
-        <p><a href="/docs/sharing/">The sharing docs</a></p>
-      </div>
-      <div class="roster card" data-calm data-reveal aria-hidden="true">
-        <div class="roster-head"><strong>Family</strong><span>roster v7 · signed</span></div>
-        <ul>
-          <li><span class="av">A</span><span>alice</span><span>owner</span></li>
-          <li><span class="av">B</span><span>bob</span><span>writer</span></li>
-          <li><span class="av">C</span><span>carol</span><span>reader · expires in 30d</span></li>
-          <li class="gone"><span class="av">D</span><span>dave</span><span>removed</span></li>
-        </ul>
-        <p class="roster-foot">dave removed → vault key rotated, every item re-sealed</p>
-      </div>
-    </div>
-  </section>
 
   <section id="pricing" data-say="self-hosted is free forever|open source under the mit license|$3.49 a year or $0.99 a month|10 gb with nightly backups|14 days free with no card needed|lapsed accounts stay read-only">
     <div class="wrap">
@@ -268,7 +349,7 @@
         <div class="plan card featured">
           <h3>Plaintext Cloud</h3>
           <p class="price">$3.49 <span>a year, or $0.99 a month</span></p>
-          <ul><li>Plans cost <span class="nw">$3.49</span> a year or <span class="nw">$0.99</span> a month, and we run the server with nightly backups.</li><li>You get <span class="nw">10 GB</span> of storage for your encrypted vaults, items, and file attachments.</li><li>Your first <span class="nw">14 days</span> are free with <span class="nw">1 GB</span> of storage, and no card is needed to start.</li></ul>
+          <ul><li>Each person's plan costs <span class="nw">$3.49</span> a year or <span class="nw">$0.99</span> a month, and we run the server with nightly backups.</li><li>You get <span class="nw">10 GB</span> of storage for your encrypted vaults, items, and file attachments.</li><li>Your first <span class="nw">14 days</span> are free with <span class="nw">1 GB</span> of storage, and no card is needed to start.</li></ul>
           <a class="btn primary lg" href="/app/">Try it free in your browser <span class="arrow" aria-hidden="true">→</span></a>
         </div>
       </div>
@@ -280,18 +361,18 @@
   <section id="faq">
     <div class="wrap">
       <div class="head" data-calm><h2>Questions and answers</h2></div>
-      <div class="faq" data-calm><details><summary>Is Plaintext ready to use today?</summary><p>Plaintext is in early development. The protocol, server, command line, MCP server, and browser web app work today. The iPhone, iPad and Mac app is <a href="https://apps.apple.com/app/id6840159660">on the App Store</a>, the Android app is <a href="https://play.google.com/store/apps/details?id=com.borodutch.plaintext">on Google Play</a>, the browser extension is still being built, and Linux and Windows have the CLI.</p></details><details><summary>What happens if I forget my password or lose my Secret Key?</summary><p>We wish we could help if that happened, but nobody, not even an admin, can recover your account. Because Plaintext has no key escrow or backdoor, losing your password, or losing your Secret Key along with every device, means your vault is gone. Please save your Emergency Kit somewhere safe.</p></details><details><summary>Why worry about <span class="nw">post-quantum</span> security right now?</summary><p>Encrypted databases copied today can be saved until quantum computers can break classical keys. Plaintext combines <span class="nw">X25519</span> with <span class="nw">ML-KEM-768</span> (<span class="nw">FIPS 203</span>) and <span class="nw">Ed25519</span> with <span class="nw">ML-DSA-65</span> (<span class="nw">FIPS 204</span>), so your vaults stay safe now and later unless both the classical and <span class="nw">post-quantum</span> halves fail.</p></details><details><summary>Can I leave and take my passwords with me?</summary><p>Yes, your data is always yours to move. You can export your vault to standard unencrypted Bitwarden JSON at any time, even if a Plaintext Cloud plan lapses and turns read-only. You can also run the same open-source server on your own machine whenever you prefer.</p></details><details><summary>Is it really open source, and can I inspect the code?</summary><p>Yes, the entire project is MIT-licensed, and the code lives on git.borodutch.com with a mirror on GitHub. Every client shares one Rust core so there is only one protocol implementation to read, and DESIGN.md lays out the full protocol alongside its known limits.</p></details><details><summary>How is Plaintext different from Bitwarden or 1Password?</summary><p>Plaintext combines hybrid <span class="nw">post-quantum</span> encryption, a hostile-server design, and an MIT-licensed server you can self-host. It uses a <span class="nw">128-bit</span> Secret Key, answers protocol flaws Scarlata et al. found in Bitwarden with no legacy ciphers or escrow, and imports cleanly from 1Password and Bitwarden.</p></details></div>
+      <div class="faq" data-calm><details><summary>Is Plaintext ready to use today?</summary><p>Plaintext is new and in early development, but you can use it every day. The iPhone, iPad and Mac app is <a href="https://apps.apple.com/app/id6840159660">on the App Store</a>, the Android app is <a href="https://play.google.com/store/apps/details?id=com.borodutch.plaintext">on Google Play</a>, and the web app, the command line and the server work and are tested end to end. The Windows and Linux apps are test builds, and the Chrome and Firefox extension is still in testing.</p></details><details><summary>Can my whole family use it?</summary><p>Yes. Everyone gets an account of their own, and you share a Family vault with each person as an owner, a writer or a reader. On Plaintext Cloud each account has its own plan, and on your own server everyone joins with an invite for free. Removing someone gives the vault a new key, so they cannot read anything added after they leave.</p></details><details><summary>What happens if I forget my password or lose my Secret Key?</summary><p>We wish we could help if that happened, but nobody, not even an admin, can recover your account. Because Plaintext has no key escrow or backdoor, losing your password, or losing your Secret Key along with every device, means your vault is gone. Please save your Emergency Kit somewhere safe.</p></details><details><summary>Why worry about post-quantum security right now?</summary><p>Encrypted databases copied today can be saved until quantum computers can break classical keys. Plaintext combines <span class="nw">X25519</span> with <span class="nw">ML-KEM-768</span> (<span class="nw">FIPS 203</span>) and <span class="nw">Ed25519</span> with <span class="nw">ML-DSA-65</span> (<span class="nw">FIPS 204</span>), so your vaults stay safe now and later unless both the classical and <span class="nw">post-quantum</span> halves fail.</p></details><details><summary>Can I leave and take my passwords with me?</summary><p>Yes, your data is always yours to move. You can export your vault to standard unencrypted Bitwarden JSON at any time, even if a Plaintext Cloud plan lapses and turns read-only. You can also run the same open-source server on your own machine whenever you prefer.</p></details><details><summary>Is it really open source, and can I inspect the code?</summary><p>Yes, the entire project is MIT-licensed, and the code lives on git.borodutch.com with a mirror on GitHub. Every client shares one Rust core so there is only one protocol implementation to read, and DESIGN.md lays out the full protocol alongside its known limits.</p></details><details><summary>How is Plaintext different from Bitwarden or 1Password?</summary><p>Plaintext combines hybrid <span class="nw">post-quantum</span> encryption, a design that assumes the server may turn hostile, and an MIT-licensed server you can run yourself. Like 1Password it adds a <span class="nw">128-bit</span> Secret Key to your password, it answers the protocol flaws Scarlata et al. found in Bitwarden, and it imports your vault from either one. <a href="#compare">The comparison above</a> also shows where they are still ahead.</p></details><details><summary>How do I move over from 1Password or Bitwarden?</summary><p>Export your vault from 1Password as a 1PUX file or from Bitwarden as JSON, then import it in the web app or with <code>plaintext import</code>. Your logins, cards, notes and one-time codes come across, and you can keep the old app until you are happy.</p></details></div>
     </div>
   </section>
 
   <section class="final" data-say="the server only ever sees ciphertext|store your passwords in plaintext|sealed before it leaves your device|a stolen database is only ciphertext|your server or ours, same ciphertext|try it free right in your browser">
     <div class="wrap" data-calm>
       <h2>Go ahead and store your passwords in Plaintext right now.</h2>
-      <p>Open the browser app for 14 free days with <span class="nw">1 GB</span> and no card needed, or run the same open-source server on your own machine for free.</p>
+      <p>Plaintext Cloud gives you <span class="nw">14 free days</span> with <span class="nw">1 GB</span> and no card needed, or you can run the same open-source server on your own machine for free.</p>
       <div class="ctas">
-        <a class="btn primary lg" href="/app/">Try it free in your browser <span class="arrow" aria-hidden="true">→</span></a>
-        <a class="btn lg" href="/docs/">Read the docs</a>
+        <a class="btn primary lg get-btn" href="#download" data-get><span class="get-text"><span class="get-label">Download Plaintext</span><span class="get-sub">on every device you use</span></span><span class="arrow" aria-hidden="true">→</span></a>
       </div>
+      <p class="final-more"><a href="#download">See every device</a> or <a href="/docs/">read the docs</a>.</p>
       <div class="install"><button class="copy" type="button" data-copy="curl -fsSL https://getplaintext.org/install | sh"><code>curl -fsSL https://getplaintext.org/install | sh</code></button></div>
     </div>
     <div class="stage band"></div>

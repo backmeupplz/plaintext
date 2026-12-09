@@ -1,5 +1,5 @@
-// getplaintext.org landing page: the flip demo, the quantum-attack toggle, the
-// tabs and the reveal on scroll. field.js does the cipher field and the copy
+// getplaintext.org landing page: the download button for this device, the flip
+// demo, the quantum-attack toggle, the tabs and the reveal on scroll. field.js does the cipher field and the copy
 // buttons.
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
@@ -23,6 +23,39 @@ function scramble(el, to) {
   el._raf = requestAnimationFrame(step);
 }
 
+// Point every [data-get] button at the first card in #download made for this
+// device that has a live [data-go] link. Test builds send people to their card,
+// which explains what a test build is, rather than straight to a file.
+function platform() {
+  // The reduced user-agent strings browsers send still name the OS family.
+  if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return ['ios', 'web'];
+  if (/Android/.test(ua)) return ['android', 'web'];
+  if (/Macintosh/.test(ua)) return ['mac', 'extension', 'web'];
+  if (/Windows/.test(ua)) return ['extension', 'windows', 'web'];
+  if (/CrOS/.test(ua)) return ['extension', 'android', 'web'];
+  // Chrome on a big Android tablet asks for desktop sites with a Linux user agent.
+  if (/Linux/.test(ua)) return navigator.maxTouchPoints > 1 && matchMedia('(pointer: coarse)').matches ? ['android', 'linux', 'web'] : ['extension', 'linux', 'web'];
+  return ['web'];
+}
+// A card's link for this browser: one without data-browser fits any browser,
+// so the extension card can hold one link per store. Edge also installs from
+// the Chrome Web Store.
+const ua = navigator.userAgent;
+const browsers = /Edg\//.test(ua) ? ['edge', 'chrome'] : /Firefox\//.test(ua) ? ['firefox'] : /Chrome\//.test(ua) ? ['chrome'] : [];
+const go = (card) => {
+  const links = [...(card?.querySelectorAll('[data-go]') ?? [])];
+  return browsers.map((b) => links.find((a) => a.dataset.browser === b)).find(Boolean) ?? links.find((a) => !a.dataset.browser);
+};
+const card = platform().map((os) => document.querySelector(`.get[data-os="${os}"]`)).find(go);
+if (card) {
+  card.classList.add('here');
+  for (const b of document.querySelectorAll('[data-get]')) {
+    b.href = 'test' in card.dataset ? `#${card.id}` : go(card).href;
+    b.querySelector('.get-label').textContent = card.dataset.label;
+    b.querySelector('.get-sub').textContent = card.dataset.sub;
+  }
+}
+
 const demo = document.querySelector('.demo');
 if (demo) {
   const buttons = [...demo.querySelectorAll('.flip button')];
@@ -42,7 +75,7 @@ if (demo) {
     show(demo.dataset.view === 'you' ? 'server' : 'you');
     timer = setTimeout(tick, demo.dataset.view === 'you' ? 2600 : 3400);
   };
-  if (auto) timer = setTimeout(tick, 2200);
+  if (auto) timer = setTimeout(tick, 4500);
 }
 
 const attack = document.querySelector('.attack');
