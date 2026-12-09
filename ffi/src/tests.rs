@@ -354,10 +354,10 @@ fn app_end_to_end() {
     // Who has access, for the Inbox to skip vaults an agent is in already: access that ran out doesn't count.
     let has = |v: &str| alice.vaults().into_iter().find(|x| x.id == v).unwrap().with_access.contains(&"bob".to_string());
     assert!(has(&work) && has(&view));
-    alice.share_vault(a.clone(), view.clone(), "bob".into(), Role::Reader, Some(now() + 2)).unwrap();
+    alice.share_vault(a.clone(), view.clone(), "bob".into(), Role::Reader, Some(now() + 3600)).unwrap();
     assert!(has(&view), "access that hasn't run out yet counts");
-    std::thread::sleep(std::time::Duration::from_millis(3100));
-    alice.inbox(a.clone()).unwrap(); // a fresh snapshot; a sync would remove bob
+    // Already past, so no sleep races a slow runner's clock.
+    alice.share_vault(a.clone(), view.clone(), "bob".into(), Role::Reader, Some(now() - 1)).unwrap();
     assert!(has(&work) && !has(&view) && alice.vaults().iter().any(|v| v.id == view && v.members.contains(&"bob".to_string())));
     // The Inbox's grant only adds: a writer stays one, and access that ran out is given again.
     let role = |v: &str| alice.members(a.clone(), v.into()).unwrap().into_iter().find(|m| m.username == "bob").map(|m| m.role);
