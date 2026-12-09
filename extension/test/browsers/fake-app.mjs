@@ -1,7 +1,8 @@
 // A stand-in for the Plaintext app's extension handler (apple/Safari/SafariWebExtensionHandler.swift),
 // as a native-messaging host: it answers the messages safari.js sends, for two logins on
-// localhost:8090, and appends each question's action and page to $FAKE_APP_LOG.
-import { appendFileSync } from 'node:fs'
+// localhost:8090, and appends each question's action, page and copied text to $FAKE_APP_LOG.
+// With the file $FAKE_APP_OLD present it's an app from before the native copy.
+import { appendFileSync, existsSync } from 'node:fs'
 import { codes, totpSecret } from './totp.mjs'
 
 const ACCOUNT = 'alice-account'
@@ -31,6 +32,9 @@ function answer(m) {
       return [codes()[0], 30 - (Math.floor(Date.now() / 1000) % 30)]
     case 'copied':
       return { count: 0, seconds: 90 }
+    case 'copy':
+      if (existsSync(process.env.FAKE_APP_OLD)) break
+      return { count: 7, seconds: 60 }
     case 'open':
       return true
   }
@@ -43,7 +47,7 @@ process.stdin.on('data', (chunk) => {
   buf = Buffer.concat([buf, chunk])
   if (buf.length < 4 || buf.length < 4 + buf.readUInt32LE(0)) return
   const m = JSON.parse(buf.subarray(4, 4 + buf.readUInt32LE(0)))
-  appendFileSync(process.env.FAKE_APP_LOG, `${JSON.stringify({ action: m.action, page: m.page })}\n`)
+  appendFileSync(process.env.FAKE_APP_LOG, `${JSON.stringify({ action: m.action, page: m.page, text: m.text })}\n`)
   let r
   try {
     r = { ok: answer(m) ?? null }

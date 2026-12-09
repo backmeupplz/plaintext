@@ -2,7 +2,7 @@
 // generator, an item view, and adding or editing a login. Secrets come from the
 // background one item at a time, only when the user opens or copies them.
 // Everything else is in the full view (app.html), or in Safari the Mac app.
-import { ask, busy, copy, el, explain, icon, iconButton, keyStep, monogram, problemText, useKeys } from './lib/ui.js'
+import { ask, busy, copy as copyText, el, explain, icon, iconButton, keyStep, monogram, problemText, useKeys } from './lib/ui.js'
 
 const main = document.getElementById('main')
 const status = document.getElementById('status')
@@ -38,6 +38,8 @@ let native = false
 let nativeUnlock = 'Unlock'
 /** Chrome and Firefox paired with the Plaintext app (background.js): native, but Settings can unpair. */
 let app = false
+/** Safari copies through the Mac app (safari.js), as the app copies. */
+const copy = (text, say) => copyText(text, say, native && !app)
 const header = (...right) =>
   el('header', { class: 'bar' }, el('h1', { class: 'wordmark' }, 'plain', el('span', {}, 'text')), el('div', { class: 'bar-actions' }, ...right))
 

@@ -91,16 +91,35 @@ export function monogram(title) {
 }
 
 const CLEAR_S = 90
-/** Copy, and have the background clear the clipboard (after 90 seconds, or Safari's app's time). */
-export async function copy(text, say) {
-  try {
-    await navigator.clipboard.writeText(text)
-  } catch {
-    say("Couldn't copy. Select the text and copy it yourself.")
-    return false
+/** Copy, and have the background clear the clipboard (after 90 seconds, or Safari's app's time).
+ *  `viaApp` (Safari): the Mac app copies, as it copies itself: to this Mac only (no Universal Clipboard) and
+ *  hidden from clipboard managers. An older app can't, so then the page copies. */
+export async function copy(text, say, viaApp = false) {
+  let s
+  let copied = false
+  if (viaApp) {
+    try {
+      s = await ask('copy', { text })
+      copied = true
+    } catch (e) {
+      // An older app refuses (or, locked, asks to unlock). Anything else may have copied already: the page
+      // copying too would put it where the app keeps it from.
+      if (e.name !== 'refused' && e.name !== 'locked') {
+        say(explain(e), 'error')
+        return false
+      }
+    }
   }
-  // Copied, but nothing will clear it: say so rather than that copying failed.
-  const s = await ask('copied').catch(() => null)
+  if (!copied) {
+    try {
+      await navigator.clipboard.writeText(text)
+    } catch {
+      say("Couldn't copy. Select the text and copy it yourself.")
+      return false
+    }
+    // Copied, but nothing will clear it: say so rather than that copying failed.
+    s = await ask('copied').catch(() => null)
+  }
   // 0: the app is set never to clear it.
   say(s == null ? "Copied. Plaintext couldn't set it to clear, so clear the clipboard yourself." : typeof s === 'string' ? s : s === 0 ? 'Copied.' : `Copied. Clears in ${typeof s === 'number' ? s : CLEAR_S} s.`)
   return true

@@ -4,7 +4,7 @@
 //   node safari.mjs <package.py safari output dir> <shots dir>
 // CHROME_PATH: a Chrome for Testing binary.
 import puppeteer from 'puppeteer-core'
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { codes } from './totp.mjs'
@@ -14,6 +14,7 @@ mkdirSync(shots, { recursive: true })
 const SITE = 'http://localhost:8090'
 const tmp = mkdtempSync(join(tmpdir(), 'pt-safari-'))
 const appLog = join(tmp, 'app.log')
+const oldApp = join(tmp, 'old-app')
 writeFileSync(appLog, '')
 const asked = () => readFileSync(appLog, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l))
 // Chrome runs a module service worker where Safari runs the same script as a non-persistent background page.
@@ -39,7 +40,7 @@ const browser = await puppeteer.launch({
   enableExtensions: true,
   pipe: true,
   userDataDir: profile,
-  env: { ...process.env, FAKE_APP_LOG: appLog },
+  env: { ...process.env, FAKE_APP_LOG: appLog, FAKE_APP_OLD: oldApp },
   args: ['--window-size=1200,900'],
 })
 const id = await browser.installExtension(dist)
@@ -113,6 +114,29 @@ check(offsite.error?.name === 'refused' && (await field('otp')) === '' && codeAs
   check(asked().some((a) => a.action === 'open'), 'Open Plaintext asks the app to open')
   await p.close().catch(() => {})
 }
+
+// Copying a password: the app copies it (this Mac only, hidden from clipboard managers), never the page.
+// An app from before the native copy can't, so then the page copies.
+for (const old of [false, true]) {
+  if (old) writeFileSync(oldApp, '')
+  await site.goto(`${SITE}/login`)
+  const p = await popup()
+  await p.evaluate(() => {
+    window.wrote = []
+    navigator.clipboard.writeText = async (t) => void window.wrote.push(t)
+  })
+  const n = asked().length
+  await p.click('[aria-label="Copy password for Demo shop"]')
+  for (let t = 0; t < 50 && !(await p.$eval('#status', (e) => e.textContent)); t++) await sleep(100)
+  const said = await p.$eval('#status', (e) => e.textContent)
+  const wrote = await p.evaluate(() => window.wrote)
+  const copies = asked().slice(n).filter((a) => a.action === 'copy' || a.action === 'copied')
+  const alarms = (await worker.evaluate(() => chrome.alarms.getAll())).map((a) => a.name)
+  await p.close().catch(() => {})
+  if (!old) check(wrote.length === 0 && copies.length === 1 && copies[0].text === 'hunter2-demo' && said === 'Copied. Clears in 60 s.' && alarms.includes('clear-clipboard:7'), `copies a password through the app's native copy, never navigator.clipboard (${said}; ${alarms})`)
+  else check(wrote.join() === 'hunter2-demo' && copies.map((a) => a.action).join() === 'copy,copied' && said === 'Copied. Clears in 90 s.' && alarms.includes('clear-clipboard:0'), `an older app: the page copies, and the app's time clears it (${said}; ${alarms})`)
+}
+rmSync(oldApp)
 
 await browser.close()
 console.log(failures ? `[safari] ${failures} FAILED` : '[safari] all passed')

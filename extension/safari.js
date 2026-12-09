@@ -13,18 +13,20 @@ async function native(action, args = {}) {
   return r?.ok
 }
 
-const app = appMode(native, async () => {
-  // Cleared by the app after its time, unless something else was copied since.
-  const { count, seconds } = await native('copied')
+/** Cleared by the app after its time, unless something else was copied since. */
+function clearLater({ count, seconds }) {
   chrome.alarms.create(`clear-clipboard:${count}`, { delayInMinutes: seconds / 60 })
   return seconds
-})
+}
+
+const app = appMode(native, async () => clearLater(await native('copied')))
 
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (sender.id !== chrome.runtime.id) return false
   const mine = (sender.url ?? '').startsWith(chrome.runtime.getURL(''))
+  // The popup's copies: the app copies, to this Mac only and hidden from clipboard managers.
   // Content scripts (untrusted pages) only get to open the popup.
-  const run = mine ? app.fromPage(msg) : msg?.action === 'openPopup' ? chrome.action.openPopup().then(() => true, () => false) : Promise.resolve(null)
+  const run = mine ? (msg?.action === 'copy' ? native('copy', { text: String(msg.text ?? '') }).then(clearLater) : app.fromPage(msg)) : msg?.action === 'openPopup' ? chrome.action.openPopup().then(() => true, () => false) : Promise.resolve(null)
   run.then(
     (ok) => reply({ ok }),
     (e) => reply({ error: { name: e?.name ?? 'error', message: e?.message ?? String(e) } }),
