@@ -12,6 +12,11 @@ Both carry the full view, app.html: the web app (web/) packaged whole, with this
 extension's own wasm and no code from anywhere else, which web/core.js runs on
 the extension's accounts and unlocked session (DESIGN "The extension's full view").
 
+    python3 extension/package.py store VERSION   # the stores' builds (release.yml)
+
+The store builds carry VERSION (the release's, such as 0.1.6) and leave out the `key`, which
+the Chrome Web Store refuses; Edge Add-ons takes the same zip. extension/store/ has the listing.
+
     python3 extension/package.py safari OUT   # the Safari extension's files, into OUT
 
 The Safari extension is built into the Mac app by Xcode (apple/), which runs the
@@ -81,7 +86,12 @@ base = json.loads((here / "manifest.json").read_text())
 # native-messaging manifests can name it (allowed_origins takes no wildcards). Firefox has its gecko id below.
 # The Web Store refuses a `key` and gives its own id: drop it from that upload and add that id to the manifests.
 CHROME_KEY = "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAueReBc2w/fiFd754HaKPVr/pNMMKtGUMnUJB89BqGVD+6YP3rvnUIZ9EtxITXq5V+rN1YUXsUA7JhJvdQSlgKGZE/ANY1cJf5l+//2SUXu7K9GEPJiVFJop6kfuH3n0tkb5uHS7OBsuvi3f3IJflT3ScQVzwLsCHD6gduGNqyyErkfP0y558DBs8u1Y1e07zxVzNh2O8P5QssqLczVn2QgvEI9VT/sXHrwsAYJ1Ykp9lsGZpNkPpu+h5F3XzMcWTDHkEqBFCJOnZ3nHldY/GkD10yXKxK4QXwnJneM+ykMxhM7MsEAYhzvtCvAX+SfPtVyOn/NpNlBO9Yu4/J+t6DwIDAQAB"
-if build:
+store = build == "store"
+if store:
+    base["version"] = sys.argv[2]
+    if not all(n.isdigit() and int(n) < 65536 for n in base["version"].split(".")) or base["version"].count(".") > 3:
+        sys.exit(f"store versions are one to four numbers, not {base['version']}")
+elif build:
     base["version"] = f"{base['version']}.{int(build)}"
     base["version_name"] = f"{base['version'].rsplit('.', 1)[0]}-test.{int(build)}"
 
@@ -94,13 +104,17 @@ def firefox(m):
     # (and so the clipboard) that Chrome's service worker borrows an offscreen page for.
     m["background"] = {"scripts": ["background.js"], "type": "module"}
     m["permissions"] = [p for p in m["permissions"] if p != "offscreen"]
+    # Logins leave the browser, encrypted, for the server the person signs in to: AMO counts that as transmitting
+    # authentication information whoever can read it, and Firefox asks for consent when installing.
     m["browser_specific_settings"] = {"gecko": {"id": "plaintext@getplaintext.org", "strict_min_version": "140.0",
-                                                "data_collection_permissions": {"required": ["none"]}}}
+                                                "data_collection_permissions": {"required": ["authenticationInfo"]}}}
     return m
 
 
 version = base.get("version_name", base["version"])
-for name, manifest, skip, ext in [("chrome", {**base, "key": CHROME_KEY}, set(), "zip"), ("firefox", firefox(base), {"offscreen.html", "offscreen.js"}, "xpi")]:
+for old in dist.glob("plaintext-*"):  # so nothing picks up an earlier build's archive
+    old.unlink()
+for name, manifest, skip, ext in [("chrome", base if store else {**base, "key": CHROME_KEY}, set(), "zip"), ("firefox", firefox(base), {"offscreen.html", "offscreen.js"}, "xpi")]:
     out = dist / name
     shutil.rmtree(out, ignore_errors=True)
     for f in FILES:

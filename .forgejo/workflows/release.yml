@@ -5,6 +5,15 @@
 #   Homebrew  Formula/plaintext.rb in backmeupplz/homebrew-tap on git.borodutch.com     (secrets FJ_PUSH_TOKEN, GH_READ_TOKEN)
 #   Docker    ghcr.io/backmeupplz/plaintext-server:<version> and :latest, amd64 + arm64   (secret GH_MIRROR_TOKEN)
 #   AUR       plaintext-bin, from linux/packaging/aur-cli (secret AUR_SSH_PRIVATE_KEY; PRs test it in test-builds.yml)
+#   Browser extension, at the release's version (extension/store/README.md has the listing and the store ids):
+#     Chrome Web Store  through Google workload identity on this workflow's OIDC token, which only release runs of
+#                       release.yml on v* tags get (vars GOOGLE_WIF_PROVIDER, CHROME_GOOGLE_SERVICE_ACCOUNT,
+#                       CHROME_PUBLISHER_ID, and CHROME_ITEM_ID once the item exists)
+#     Firefox Add-ons   with the source, as AMO asks for the WebAssembly (secrets AMO_JWT_ISSUER/SECRET, Plain Wallet's
+#                       key: an account has one, so never regenerate it), once var AMO_LISTED is true: the first listed
+#                       version is submitted by hand, with the reviewer notes later ones carry over
+#     Edge Add-ons      once vars EDGE_PRODUCT_ID and EDGE_CLIENT_ID and secret EDGE_API_KEY exist
+#   Set STORE_CHROME_PAUSED, STORE_FIREFOX_PAUSED or STORE_EDGE_PAUSED to true to leave a store out of a release.
 # Pre-releases get the binaries only.
 #
 # SHA256SUMS.sig is an SSH signature (`ssh-keygen -Y sign -n plaintext-release`) by the release key, whose public half is
@@ -41,6 +50,8 @@
 # - The installer checks that a release was signed, not that it is the newest, so someone who can replace the GitHub
 #   release files could serve an older signed release as the latest one.
 # - GH_MIRROR_TOKEN can push to the GitHub mirrors, which serve docs/install through Pages and the Homebrew tap.
+# - AMO_JWT_ISSUER/SECRET is the account's one AMO key, shared with Plain Wallet, so whoever can push here can also
+#   publish to Plain Wallet's Firefox listing.
 name: release
 on:
   release:
@@ -339,3 +350,97 @@ jobs:
             git -C aur push origin HEAD:master && exit 0
           done
           exit 1
+
+  # The stores' build of the extension (wasm/build.sh, then package.py at the tag's version, without the Chrome `key`).
+  # Pull requests and pushes that run `build` above run this too, and ci.yml builds and lints the store packages on
+  # every pull request, so a release is never their first build.
+  extension:
+    if: (github.event_name == 'release' && startsWith(github.event.release.tag_name, 'v') && !github.event.release.prerelease) || github.event_name == 'push' || contains(fromJSON('["backmeupplz","renovate","claude"]'), github.event.pull_request.user.login)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The extension's version is the release's
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
+          [ -z "$TAG" ] || [ "v$version" = "$TAG" ] || { echo "Cargo.toml says $version, the tag is $TAG"; exit 1; }
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: rustup (wasm/build.sh installs its pinned toolchain through it)
+        run: |
+          command -v rustup && exit 0
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --no-modify-path --profile minimal --default-toolchain none
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - run: wasm/build.sh extension
+      - run: python3 extension/package.py store "$VERSION"
+      - uses: https://code.forgejo.org/forgejo/upload-artifact@16871d9e8cfcf27ff31822cac382bbb5450f1e1e # v4
+        with:
+          name: extension
+          path: extension/dist/plaintext-*
+
+  chrome:
+    needs: [extension, release] # never a store release for a version whose binaries didn't ship
+    if: github.event_name == 'release' && startsWith(github.event.release.tag_name, 'v') && !github.event.release.prerelease && vars.CHROME_ITEM_ID != '' && vars.STORE_CHROME_PAUSED != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    enable-openid-connect: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: https://code.forgejo.org/forgejo/download-artifact@d8d0a99033603453ad2255e58720b460a0555e1e # v4
+        with:
+          name: extension
+          path: extension/dist
+      - id: google
+        uses: google-github-actions/auth@ba79af03959ebeac9769e648f473a284504d9193 # v2.1.10
+        with:
+          workload_identity_provider: ${{ vars.GOOGLE_WIF_PROVIDER }}
+          service_account: ${{ vars.CHROME_GOOGLE_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/chromewebstore
+          create_credentials_file: false
+          export_environment_variables: false
+      - run: python3 extension/store/publish.py chrome "${TAG#v}"
+        env:
+          GOOGLE_ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
+          CHROME_PUBLISHER_ID: ${{ vars.CHROME_PUBLISHER_ID }}
+          CHROME_ITEM_ID: ${{ vars.CHROME_ITEM_ID }}
+
+  firefox:
+    needs: [extension, release] # never a store release for a version whose binaries didn't ship
+    if: github.event_name == 'release' && startsWith(github.event.release.tag_name, 'v') && !github.event.release.prerelease && vars.AMO_LISTED == 'true' && vars.STORE_FIREFOX_PAUSED != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: https://code.forgejo.org/forgejo/download-artifact@d8d0a99033603453ad2255e58720b460a0555e1e # v4
+        with:
+          name: extension
+          path: extension/dist
+      - run: python3 extension/store/publish.py firefox "${TAG#v}"
+        env:
+          AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+          AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+
+  edge:
+    needs: [extension, release] # never a store release for a version whose binaries didn't ship
+    if: github.event_name == 'release' && startsWith(github.event.release.tag_name, 'v') && !github.event.release.prerelease && vars.EDGE_PRODUCT_ID != '' && vars.STORE_EDGE_PAUSED != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: https://code.forgejo.org/forgejo/download-artifact@d8d0a99033603453ad2255e58720b460a0555e1e # v4
+        with:
+          name: extension
+          path: extension/dist
+      - run: python3 extension/store/publish.py edge "${TAG#v}"
+        env:
+          EDGE_PRODUCT_ID: ${{ vars.EDGE_PRODUCT_ID }}
+          EDGE_CLIENT_ID: ${{ vars.EDGE_CLIENT_ID }}
+          EDGE_API_KEY: ${{ secrets.EDGE_API_KEY }}
