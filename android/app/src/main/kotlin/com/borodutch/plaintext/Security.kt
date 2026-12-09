@@ -27,6 +27,7 @@ import java.security.SecureRandom
 import java.security.spec.MGF1ParameterSpec
 import java.security.spec.X509EncodedKeySpec
 import java.util.concurrent.ConcurrentHashMap
+import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -56,7 +57,8 @@ data class KnownAccount(val id: String, val server: String, val username: String
  * - each account's session token and Account Key, sealed to a Keystore RSA key whose private half only
  *   works for a few seconds after a strong biometric check and dies when a new fingerprint or face is
  *   enrolled. Sealing needs only the public half, so saving a session never prompts; one prompt opens
- *   every account. The password itself is never stored.
+ *   every account. That's sealed again under the device key: RSA is classical, so a copy of the storage
+ *   alone mustn't open it to a quantum computer. The password itself is never stored.
  */
 class Vault(private val context: Context) {
     private val prefs: SharedPreferences = context.getSharedPreferences("plaintext", Context.MODE_PRIVATE)
@@ -123,7 +125,7 @@ class Vault(private val context: Context) {
 
     // ----- Sessions (biometric key) -----
 
-    fun hasSession(account: String) = prefs.contains("session.$account")
+    fun hasSession(account: String) = prefs.contains("$SESSION$account") || prefs.contains("$LEGACY$account")
     fun anySession() = known.any { hasSession(it.id) }
 
     /** Seal a session to the biometric key's public half: no prompt, but making the key can take seconds, so not on the main thread. */
@@ -139,7 +141,15 @@ class Vault(private val context: Context) {
         val sealed = seal(SecretKeySpec(dataKey, "AES"), body)
         dataKey.fill(0)
         body.fill(0)
-        prefs.edit().putString("session.$account", b64(wrapped) + "." + sealed).apply()
+        prefs.edit().putString("$SESSION$account", seal(deviceKey(), (b64(wrapped) + "." + sealed).toByteArray())).remove("$LEGACY$account").apply()
+    }
+
+    /** Sessions as 0.1.5 and earlier stored them (RSA only) get the device key's seal too: no prompt needed. */
+    fun upgradeSessions() = known.forEach { k ->
+        val old = prefs.getString("$LEGACY${k.id}", null) ?: return@forEach
+        // A failure leaves it as it was, still readable, and the next save replaces it.
+        runCatching { prefs.edit().putString("$SESSION${k.id}", seal(deviceKey(), old.toByteArray())).remove("$LEGACY${k.id}").apply() }
+            .onFailure { Log.w("Plaintext", "Couldn't add the device seal to a stored session: ${it.javaClass.simpleName}") }
     }
 
     /**
@@ -150,7 +160,18 @@ class Vault(private val context: Context) {
 
     /** One stored session, under the same rules as [sessions]. */
     fun session(account: String): UnlockData? {
-        val raw = prefs.getString("session.$account", null) ?: return null
+        val raw = prefs.getString("$SESSION$account", null)?.let { outer ->
+            try {
+                String(open(deviceKey(), outer))
+            } catch (e: Exception) {
+                // Another device key (the old one is gone) or a damaged value never opens: that session goes. Any
+                // other Keystore error may pass: thrown as itself, never as the biometric key's invalidation.
+                if (e !is AEADBadTagException && e !is IllegalArgumentException && e !is IndexOutOfBoundsException) throw IllegalStateException("the device seal", e)
+                Log.w("Plaintext", "A stored session's device seal didn't open")
+                forgetSession(account)
+                return null
+            }
+        } ?: prefs.getString("$LEGACY$account", null) ?: return null
         val key = ks.getKey(BIO, null) as? java.security.PrivateKey
             ?: return null.also { Log.w("Plaintext", "A stored session's biometric key is gone") }
         val (wrapped, sealed) = raw.split(".", limit = 2).let { unb64(it[0]) to it[1] }
@@ -170,17 +191,17 @@ class Vault(private val context: Context) {
         return UnlockData(o.getString("token"), unb64(o.getString("accountId")), unb64(o.getString("accountKey")))
     }
 
-    fun forgetSession(account: String) = prefs.edit().remove("session.$account").apply()
+    fun forgetSession(account: String) = prefs.edit().remove("$SESSION$account").remove("$LEGACY$account").apply()
 
     /** Biometrics changed or were turned off: every stored session goes, and so does the key. */
     fun forgetAllSessions() {
-        prefs.edit().apply { known.forEach { remove("session.${it.id}") } }.apply()
+        prefs.edit().apply { known.forEach { remove("$SESSION${it.id}"); remove("$LEGACY${it.id}") } }.apply()
         runCatching { ks.deleteEntry(BIO) }
     }
 
     fun forget(account: String) {
         unstored.remove(account)
-        prefs.edit().remove("session.$account").remove("sk.$account").remove("sessionIds.$account").apply()
+        prefs.edit().remove("$SESSION$account").remove("$LEGACY$account").remove("sk.$account").remove("sessionIds.$account").apply()
     }
 
     /**
@@ -298,6 +319,9 @@ class Vault(private val context: Context) {
     companion object {
         private const val DEVICE = "plaintext.device"
         private const val BIO = "plaintext.biometric"
+        /** Prefs keys of a stored session: sealed under the device key too, and as 0.1.5 and earlier kept it. */
+        private const val SESSION = "session2."
+        private const val LEGACY = "session."
         private const val AUTH_SECONDS = 15
         private const val AES = "AES/GCM/NoPadding"
         private val PROBE = "plaintext".toByteArray()

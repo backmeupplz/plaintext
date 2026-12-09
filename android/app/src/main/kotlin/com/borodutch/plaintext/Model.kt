@@ -86,6 +86,7 @@ sealed interface Route {
     }
     data object Vaults : Route
     data class Vault(val account: String, val id: String) : Route
+    data class Activity(val account: String, val vault: String) : Route
     data class Verify(val account: String, val username: String) : Route
     data object Agents : Route
     data object Import : Route
@@ -178,7 +179,8 @@ class Model(val context: Context) {
     /** An account added while unlocked whose onboarding hasn't finished: what [abandonSetup] stores if it never does. */
     private var pending: Pair<String, UnlockData?>? = null
     /** Bumped by every lock that does something; an unlock or signup that sees it change gives up. */
-    private var epoch = 0
+    var epoch = 0
+        private set
     /** The lock screen's owner check passed and no lock has happened since: adding an account from there may open the app. */
     var ownerChecked by mutableStateOf(false)
         private set
@@ -196,6 +198,9 @@ class Model(val context: Context) {
      * StrongBox, and two saves at once could each make one.
      */
     private val keystore = Dispatchers.IO.limitedParallelism(1)
+
+    // Before anything reads them (one Keystore call at a time).
+    init { scope.launch { withContext(keystore) { vault.upgradeSessions() } } }
 
     /** Run a blocking Rust call off the main thread. */
     suspend fun <T> call(work: (PlaintextApp) -> T): T = withContext(Dispatchers.IO) { work(core) }
@@ -888,7 +893,7 @@ class Model(val context: Context) {
     private fun reloadAfterLeave(r: LeaveRequest) {
         reload()
         if (vault(r.account, r.vault) != null) return
-        stack.removeAll { it == Route.Vault(r.account, r.vault) }
+        stack.removeAll { it == Route.Vault(r.account, r.vault) || it == Route.Activity(r.account, r.vault) }
         if (filter == Filter.Vault(r.account, r.vault)) { filter = Filter.All; reload() }
     }
 

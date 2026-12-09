@@ -58,6 +58,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import uniffi.plaintext_ffi.PlaintextApp
 import uniffi.plaintext_ffi.PlaintextException
 import uniffi.plaintext_ffi.SigninKeyAnswer
 import uniffi.plaintext_ffi.SigninKeyData
@@ -140,7 +141,10 @@ private fun keyError(e: Throwable): Pair<String, Boolean> = when (e) {
     else -> "Couldn't use this key: ${e.message ?: e.javaClass.simpleName}" to true
 }
 
-/** The account's security keys for signing in, on its Settings page: add, remove, and the recovery codes once. */
+/**
+ * The account's security keys for signing in, on its Settings page: add and remove them, new recovery codes, and
+ * refusing the approval page (direct-only). Each change is signed with the password.
+ */
 @Composable
 fun SigninKeysSection(account: String) {
     val model = LocalContext.current.model
@@ -148,6 +152,8 @@ fun SigninKeysSection(account: String) {
     var failed by remember { mutableStateOf<String?>(null) }
     var adding by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf<SigninKeyData?>(null) }
+    var newCodes by remember { mutableStateOf(false) }
+    var directOnly by remember { mutableStateOf<Boolean?>(null) }
     var codes by remember { mutableStateOf<List<String>?>(null) }
     suspend fun load() {
         runCatching { model.call { it.signinKeys(account) } }.onSuccess { keys = it; failed = null }.onFailure { failed = errorText(it) }
@@ -175,8 +181,18 @@ fun SigninKeysSection(account: String) {
     }
     keys?.let { k ->
         val text = if (k.keys.isEmpty()) "Signing in on a new device needs only your password and Secret Key. With a security key added, it needs the key too."
-        else "Signing in on a new device needs one of these keys, besides your password and Secret Key. ${k.codesLeft} recovery codes left."
+        else "Signing in on a new device needs one of these keys, besides your password and Secret Key. ${k.codesLeft} recovery ${if (k.codesLeft == 1u) "code" else "codes"} left: each one signs in once in place of a key."
         Text(text, color = P.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 12.dp))
+        if (k.keys.isNotEmpty()) {
+            Group {
+                NavRow("New recovery codes", "The ones you have now stop working") { newCodes = true }
+                SwitchRow("Refuse sign-ins approved on the server's page", k.directOnly) { directOnly = it }
+            }
+            Text(
+                "Then only a key asked by the device signing in (the Plaintext CLI, the browser extension, or the web app at your server's own address), or a recovery code, finishes a sign-in, so nobody can trick you into approving theirs. This app can then sign in only with a recovery code. Turning it on signs out the devices your key didn't let in.",
+                color = P.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 12.dp),
+            )
+        }
     }
     if (adding) AddSigninKeyDialog(account, keys?.keys.orEmpty(), onDismiss = { adding = false }) { new ->
         adding = false
@@ -185,9 +201,28 @@ fun SigninKeysSection(account: String) {
         model.scope.launch { load() }
     }
     removing?.let { key ->
-        RemoveSigninKeyDialog(account, key, last = keys?.keys?.size == 1, onDismiss = { removing = null }) {
+        val last = if (keys?.keys?.size == 1) "It's the last one, so signing in won't need a key any more, and the recovery codes stop working." else "Signing in won't take this key any more."
+        SigninKeysChange(account, "Remove ${key.name}?", last, "Remove", danger = true, onDismiss = { removing = null }, change = { core, sk, pw -> core.removeSigninKey(account, sk, pw, key.id) }) {
             removing = null
             model.flash("Removed ${key.name}")
+            model.scope.launch { load() }
+        }
+    }
+    if (newCodes) SigninKeysChange(
+        account, "New recovery codes?", "The recovery codes you have now stop working, and the new ones show once.", "Make new codes",
+        ifLocked = LOST_CODES,
+        onDismiss = { newCodes = false }, change = { core, sk, pw -> core.newRecoveryCodes(account, sk, pw) },
+    ) { new ->
+        newCodes = false
+        codes = new
+        model.scope.launch { load() }
+    }
+    directOnly?.let { on ->
+        val (title, text) = if (on) "Refuse the approval page?" to "Sign-ins approved on the server's page stop working, and the devices your key didn't let in are signed out. Signing in on this phone then takes a recovery code."
+        else "Allow the approval page again?" to "Sign-ins can then be approved on the server's page with your key again."
+        SigninKeysChange(account, title, text, if (on) "Refuse" else "Allow", onDismiss = { directOnly = null }, change = { core, sk, pw -> core.setSigninDirectOnly(account, sk, pw, on) }) {
+            directOnly = null
+            model.flash(if (on) "The approval page is refused now" else "The approval page works again")
             model.scope.launch { load() }
         }
     }
@@ -218,6 +253,7 @@ private fun AddSigninKeyDialog(account: String, have: List<SigninKeyData>, onDis
             if (inUse.compareAndSet(false, true)) model.scope.launch {
                 busy = true
                 error = null
+                val epoch = model.epoch
                 try {
                     val codes = withContext(Dispatchers.IO) {
                         Ctap(device).use { key ->
@@ -235,10 +271,15 @@ private fun AddSigninKeyDialog(account: String, have: List<SigninKeyData>, onDis
                             model.core.addSigninKey(account, sk!!, password, name.trim(), proof, SigninKeyAnswer(authData, signature))
                         }
                     }
-                    if (codes == null) secondTap = true else onAdded(codes)
+                    if (codes == null) secondTap = true
+                    // A lock meanwhile threw this screen away: the first key's codes can't show here any more.
+                    else if (model.epoch != epoch) { if (codes.isNotEmpty()) model.warn("Plaintext locked before it could show the recovery codes for your new key. Make new ones under Settings → your account.") }
+                    else onAdded(codes)
                 } catch (e: Throwable) {
                     Log.w("Plaintext", "adding a security key", e)
-                    val (text, retry) = keyError(e)
+                    val (found, retry) = keyError(e)
+                    // No answer to saving the first key: it may be added, with codes this never got.
+                    val text = if (e is PlaintextException.Network && step == "Saving…" && have.isEmpty()) "$found If the key shows in the list, make new recovery codes for it." else found
                     // The key's own code and the step it refused at, for a report.
                     val code = (e as? CtapException ?: e.cause as? CtapException)?.ctapError
                     error = if (code == null) text else "$text [CTAP 0x%02x at: %s]".format(code, step ?: "the start")
@@ -295,18 +336,27 @@ private fun AddSigninKeyDialog(account: String, have: List<SigninKeyData>, onDis
     )
 }
 
+/** A change to the sign-in keys, signed with the password: [change] runs it with the Secret Key and the password. */
 @Composable
-private fun RemoveSigninKeyDialog(account: String, key: SigninKeyData, last: Boolean, onDismiss: () -> Unit, onRemoved: () -> Unit) {
+private fun <T> SigninKeysChange(
+    account: String, title: String, text: String, confirm: String, danger: Boolean = false, onDismiss: () -> Unit,
+    /**
+     * For a result shown only here (new recovery codes): said when a lock cut the screen off after the change went
+     * through, and added to an error after which the server may have made the change anyway.
+     */
+    ifLocked: String? = null,
+    change: (PlaintextApp, sk: String, password: String) -> T, onDone: (T) -> Unit,
+) {
     val model = LocalContext.current.model
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text("Remove ${key.name}?") },
+        title = { Text(title) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(if (last) "It's the last one, so signing in won't need a key any more, and the recovery codes stop working." else "Signing in won't take this key any more.")
+                Text(text)
                 Field("Password", password, { password = it }, kind = Input.Password)
                 ErrorNote(error)
             }
@@ -316,19 +366,31 @@ private fun RemoveSigninKeyDialog(account: String, key: SigninKeyData, last: Boo
                 val sk = model.vault.secretKey(account) ?: run { error = "This device lost its copy of the Secret Key. Sign in again with your Emergency Kit."; return@TextButton }
                 busy = true
                 val pw = password
+                // Any lock meanwhile, even one already unlocked again, threw this dialog's screen away.
+                val epoch = model.epoch
                 model.act {
                     try {
-                        model.call { it.removeSigninKey(account, sk, pw, key.id) }
-                        onRemoved()
-                    } catch (e: Exception) { error = errorText(e) } finally { busy = false }
+                        val r = model.call { change(it, sk, pw) }
+                        if (model.epoch != epoch) ifLocked?.let(model::warn) else onDone(r)
+                    } catch (e: Exception) {
+                        // A lock mid-call: the server may have made the change, and this dialog is gone.
+                        if (model.epoch != epoch && ifLocked != null) model.warn(ifLocked)
+                        // No answer: the server may have made the change all the same.
+                        // ponytail: a proxy's 5xx after the server's commit isn't caught; the flat error carries no status.
+                        else if (ifLocked != null && e is PlaintextException.Network)
+                            error = errorText(e) + " Your old recovery codes may no longer work, so make new ones again."
+                        else error = errorText(e)
+                    } finally { busy = false }
                 }
-            }) { if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Text("Remove", color = P.danger) }
+            }) { if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else if (danger) Text(confirm, color = P.danger) else Text(confirm) }
         },
         dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text("Cancel") } },
     )
 }
 
-/** Shown once, after adding the first key. */
+private const val LOST_CODES = "Plaintext locked before it could show your new recovery codes, so the old ones may no longer work. Make new ones again under Settings → your account."
+
+/** Shown once, after adding the first key or making new ones. */
 @Composable
 private fun RecoveryCodesDialog(codes: List<String>, onDone: () -> Unit) {
     val model = LocalContext.current.model

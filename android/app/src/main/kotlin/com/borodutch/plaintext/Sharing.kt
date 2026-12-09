@@ -7,8 +7,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -142,12 +144,38 @@ fun VaultsScreen() {
     }
 }
 
+/** A vault's activity, newest first, as the server keeps it (the last 1000); only its owners may read it. */
+@Composable
+fun ActivityScreen(account: String, vault: String) {
+    val model = LocalContext.current.model
+    var entries by remember { mutableStateOf<List<AuditData>?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(account, vault) {
+        runCatching { model.call { it.audit(account, vault) } }.onSuccess { entries = it }.onFailure { error = errorText(it) }
+    }
+    Screen("Activity", onBack = { model.pop() }) { m ->
+        val list = entries
+        when {
+            error != null -> Text(error!!, color = P.muted, modifier = m.padding(16.dp))
+            list == null -> Box(m.fillMaxSize(), contentAlignment = Alignment.Center) { Loading() }
+            list.isEmpty() -> Text("Nothing has happened in this vault yet.", color = P.muted, modifier = m.padding(16.dp))
+            else -> LazyColumn(m.fillMaxSize(), contentPadding = PaddingValues(vertical = 8.dp)) {
+                items(list) { e ->
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                        Text("${e.username} ${e.action}", color = P.fg)
+                        Text(dateText(e.ts.toLong() * 1000), color = P.muted, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 fun VaultScreen(account: String, id: String) {
     val model = LocalContext.current.model
     val v = model.vault(account, id)
     var members by remember { mutableStateOf<List<MemberInfo>>(emptyList()) }
-    var audit by remember { mutableStateOf<List<AuditData>>(emptyList()) }
     var sharing by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf(v?.name ?: "") }
@@ -158,7 +186,6 @@ fun VaultScreen(account: String, id: String) {
     suspend fun load() {
         members = runCatching { model.call { it.members(account, id) } }.getOrElse { model.show(it); emptyList() }
         loaded = true
-        if (owner) audit = runCatching { model.call { it.audit(account, id) } }.getOrDefault(emptyList())
     }
     LaunchedEffect(account, id, model.vaults) { load() }
     if (v == null) { model.pop(); return }
@@ -192,17 +219,7 @@ fun VaultScreen(account: String, id: String) {
                     }
                 }
             }
-            if (owner && audit.isNotEmpty()) {
-                Text("Activity", color = P.muted, style = MaterialTheme.typography.labelLarge)
-                Group {
-                    audit.take(50).forEach { e ->
-                        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
-                            Text("${e.username} ${e.action}", color = P.fg)
-                            Text(dateText(e.ts.toLong() * 1000), color = P.muted, style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                }
-            }
+            if (owner) Group { NavRow("Activity", "Who read it, saved or deleted items, and changed who has access") { model.push(Route.Activity(account, id)) } }
             // Not the default vault: new items go there.
             if (!v.isDefault) TextButton(onClick = { model.askLeave(account, id) }) { Text("Leave vault", color = P.danger) }
         }

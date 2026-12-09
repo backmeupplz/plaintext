@@ -174,6 +174,7 @@ private fun Page(top: Route) {
         is Route.Edit -> ItemEditor(top)
         Route.Vaults -> VaultsScreen()
         is Route.Vault -> VaultScreen(top.account, top.id)
+        is Route.Activity -> ActivityScreen(top.account, top.vault)
         is Route.Verify -> VerifyScreen(top.account, top.username)
         Route.Agents -> AgentsScreen()
         Route.Import -> ImportScreen()

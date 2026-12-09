@@ -1917,6 +1917,70 @@ fn app_adds_a_security_key() {
     let _ = (std::fs::remove_dir_all(dir), std::fs::remove_dir_all(tdir));
 }
 
+/// The app's new recovery codes and direct-only setting (DESIGN "Approving someone
+/// else's sign-in"): signed with the password, refused to a page-approved session
+/// with the server's reason, and a direct-only sign-in tells the app so.
+#[test]
+fn app_direct_only_and_new_codes() {
+    let url = server();
+    let (phone, dir) = app();
+    let r = phone.signup(url.clone(), "alice".into(), "pw".into(), Some("setup-code".into())).unwrap();
+    let (a, sk) = (r.account.id.clone(), r.secret_key.clone());
+    assert!(matches!(phone.set_signin_direct_only(a.clone(), sk.clone(), "pw".into(), true), Err(PlaintextError::Server { code: 409, .. })), "no key yet");
+    let mut key = plaintext_server::SoftKey::new();
+    let req = phone.signin_key_request(a.clone()).unwrap();
+    let proof = phone.signin_key_proof(a.clone(), key.register(&req.rp_id)).unwrap();
+    let ans = key.sign(&req.rp_id, proof.client_data.clone());
+    let first = phone.add_signin_key(a.clone(), sk.clone(), "pw".into(), "YubiKey".into(), proof, SigninKeyAnswer { auth_data: ans.auth_data.0, signature: ans.signature.0 }).unwrap();
+
+    assert!(matches!(phone.new_recovery_codes(a.clone(), sk.clone(), "nope".into()), Err(PlaintextError::WrongPassword)));
+    let codes = phone.new_recovery_codes(a.clone(), sk.clone(), "pw".into()).unwrap();
+    assert_eq!(codes.len(), 10);
+    assert!(codes.iter().all(|c| !first.contains(c)));
+
+    // A page-approved session may not change it, and says why rather than "wrong password".
+    let (desk, ddir) = app();
+    assert!(matches!(desk.login(url.clone(), sk.clone(), "pw".into()), Err(PlaintextError::KeyNeeded)));
+    assert!(!desk.pending_direct_only());
+    let c = desk.pending_key_page().unwrap().rsplit_once('#').unwrap().1.to_string();
+    let answer = serde_json::to_vec(&key.assert(&req.rp_id, &hex::decode(&c).unwrap(), &url)).unwrap();
+    assert_eq!(Http::new(&url).send("POST", &format!("/v1/login/approve/{c}"), None, Some(answer)).unwrap().0, 204);
+    let d = desk.finish_login(None).unwrap().account.id;
+    let refused = desk.set_signin_direct_only(d, sk.clone(), "pw".into(), true);
+    assert!(matches!(&refused, Err(PlaintextError::Server { code: 403, message }) if message.contains("security key")), "{refused:?}");
+
+    phone.set_signin_direct_only(a.clone(), sk.clone(), "pw".into(), true).unwrap();
+    assert!(phone.signin_keys(a.clone()).unwrap().direct_only);
+    // A new sign-in knows the page is refused, and only a (new) recovery code finishes it.
+    let (tablet, tdir) = app();
+    assert!(matches!(tablet.login(url.clone(), sk.clone(), "pw".into()), Err(PlaintextError::KeyNeeded)));
+    assert!(tablet.pending_direct_only());
+    assert!(tablet.finish_login(None).is_err());
+    assert!(matches!(tablet.login(url.clone(), sk.clone(), "pw".into()), Err(PlaintextError::KeyNeeded)));
+    assert!(tablet.finish_login(Some(first[0].clone())).is_err(), "the old codes are gone");
+    assert!(matches!(tablet.login(url.clone(), sk.clone(), "pw".into()), Err(PlaintextError::KeyNeeded)));
+    tablet.finish_login(Some(codes[0].clone())).unwrap();
+
+    phone.set_signin_direct_only(a.clone(), sk, "pw".into(), false).unwrap();
+    assert!(!phone.signin_keys(a).unwrap().direct_only);
+    let _ = (std::fs::remove_dir_all(dir), std::fs::remove_dir_all(ddir), std::fs::remove_dir_all(tdir));
+}
+
+/// A wait on a shown code while an earlier one still holds it (its connection
+/// dropped without the server noticing) waits on, rather than failing the step.
+#[test]
+fn pairing_wait_while_an_old_wait_holds_the_code() {
+    let url = server();
+    let (app, dir) = app();
+    let p = app.start_pairing(url).unwrap();
+    let old = p.clone();
+    // ponytail: left running (it ends within the server's 20 seconds), standing in for the dropped connection.
+    std::thread::spawn(move || old.wait());
+    std::thread::sleep(std::time::Duration::from_millis(500));
+    assert!(matches!(p.wait(), Ok(None)));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// Hidden notes go through the apps' save and back, an edit keeps the setting, and the list row never shows them.
 #[test]
 fn hidden_notes_round_trip() {

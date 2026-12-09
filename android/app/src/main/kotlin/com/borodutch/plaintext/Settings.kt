@@ -146,7 +146,7 @@ fun SettingsScreen() {
                 PasskeysRow()
                 NavRow("Vaults and sharing", icon = Icons.Rounded.Group) { model.open(Route.Vaults) }
                 NavRow("Agents", icon = Icons.Rounded.Memory) { model.open(Route.Agents) }
-                NavRow("Import from 1Password, Bitwarden or CSV", icon = Icons.Rounded.Download) { model.open(Route.Import) }
+                NavRow("Import from 1Password, Bitwarden, CSV or Credential Exchange", icon = Icons.Rounded.Download) { model.open(Route.Import) }
                 NavRow("Export to a Bitwarden file", icon = Icons.Rounded.Upload) { model.open(Route.Export) }
             }
             Group {
@@ -731,12 +731,12 @@ fun ImportScreen() {
         Column(m.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("From", color = P.muted, style = MaterialTheme.typography.labelLarge)
             Group {
-                ChoiceRow("Format", format.ordinal, listOf(0 to "1Password (.1pux)", 1 to "Bitwarden (.json)", 2 to "CSV (Chrome, Firefox, Safari, others)")) { format = ImportFormat.entries[it] }
+                ChoiceRow("Format", format.ordinal, listOf(0 to "1Password (.1pux)", 1 to "Bitwarden (.json)", 2 to "CSV (Chrome, Firefox, Safari, others)", 3 to "Credential Exchange (.json)")) { format = ImportFormat.entries[it] }
                 if (model.accounts.size > 1) {
                     ChoiceRow("Account", model.accounts.indexOfFirst { it.id == account }, model.accounts.mapIndexed { i, a -> i to accountLabel(a.server, a.username) }) { account = model.accounts[it].id }
                 }
             }
-            Text("Items go into vaults with the same names as in your old password manager.", color = P.muted, style = MaterialTheme.typography.bodySmall)
+            Text(if (format == ImportFormat.CXF) "Items go into your default vault." else "Items go into vaults with the same names as in your old password manager.", color = P.muted, style = MaterialTheme.typography.bodySmall)
             Note("Export unencrypted from your old password manager, import here, then delete the export file.")
             PrimaryButton("Choose file…", { model.external = true; pick.launch(arrayOf("*/*")) }, busy = busy, enabled = account.isNotEmpty())
             Text("From another app", color = P.muted, style = MaterialTheme.typography.labelLarge)

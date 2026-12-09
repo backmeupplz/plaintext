@@ -1136,6 +1136,12 @@ impl Pairing {
         match self.inner.wait() {
             Ok(r) => Ok(r.map(|(username, secret_key)| DeviceCode { server: self.server.clone(), username, secret_key })),
             Err(ClientError::Server(404, _)) => Err(PlaintextError::Invalid { message: "this code expired: show a new one".into() }),
+            // An earlier wait whose connection dropped (a network switch sends no FIN) still holds the code until its
+            // 20 seconds end: wait on, a little later.
+            Err(ClientError::Server(409, _)) => {
+                std::thread::sleep(std::time::Duration::from_secs(2));
+                Ok(None)
+            }
             Err(ClientError::Core(_)) => Err(PlaintextError::Invalid { message: "the answer to this code didn't come from a device that scanned it: show a new one".into() }),
             Err(e) => Err(e.into()),
         }
@@ -1274,6 +1280,12 @@ impl PlaintextApp {
     /// which asks the security key (over NFC or USB) and tells the server.
     pub fn pending_key_page(&self) -> Option<String> {
         self.pending.lock().expect("lock").as_ref().map(|(server, p)| format!("{server}{}", p.page()))
+    }
+
+    /// The waiting sign-in's account refuses the approval page: only a recovery
+    /// code finishes it here.
+    pub fn pending_direct_only(&self) -> bool {
+        self.pending.lock().expect("lock").as_ref().is_some_and(|(_, p)| p.needed.direct_only)
     }
 
     /// Finish a sign-in that needed the security key, once the approval page
@@ -2360,7 +2372,8 @@ impl PlaintextApp {
         use core::api::{Assertion, B64, SigninKeyAction};
         let d = derive(&Zeroizing::new(password), &SecretKey::parse(&secret_key)?);
         let server = self.acct(&account)?.server.clone();
-        self.with(&account, |s| {
+        // Nothing stored in the session changes, so nothing is saved: a failed save mustn't drop the codes.
+        self.peek(&account, |s| {
             let file = self.trust_file(&server, &s.account.id);
             let trust = std::fs::read_to_string(&file).ok();
             let assertion = Assertion { id: B64(proof.credential_id), client_data: B64(proof.client_data), auth_data: B64(answer.auth_data), signature: B64(answer.signature) };
@@ -2376,11 +2389,32 @@ impl PlaintextApp {
 
     /// Stop `id` being needed to sign in (the last one: none is needed any more).
     pub fn remove_signin_key(&self, account: String, secret_key: String, password: String, id: Vec<u8>) -> Res<()> {
-        let d = derive(&Zeroizing::new(password), &SecretKey::parse(&secret_key)?);
-        self.with(&account, |s| {
-            s.change_signin_keys(&d, now_ms(), &core::api::SigninKeyAction::Remove { id: core::api::B64(id) }).map_err(password_error)?;
-            Ok(())
-        })
+        self.change_signin_keys(&account, &secret_key, password, core::api::SigninKeyAction::Remove { id: core::api::B64(id) })?;
+        Ok(())
+    }
+
+    /// New recovery codes, replacing the old ones (the account needs a key).
+    pub fn new_recovery_codes(&self, account: String, secret_key: String, password: String) -> Res<Vec<String>> {
+        self.change_signin_keys(&account, &secret_key, password, core::api::SigninKeyAction::Codes)
+    }
+
+    /// Refuse (`on`) or allow sign-ins approved on the server's page: when on, only
+    /// a key asked by the device signing in, or a recovery code, finishes one, so
+    /// the apps need a recovery code. Turning it on ends the sessions the key
+    /// didn't let in. Only from a session the key or a recovery code let in.
+    pub fn set_signin_direct_only(&self, account: String, secret_key: String, password: String, on: bool) -> Res<()> {
+        self.change_signin_keys(&account, &secret_key, password, core::api::SigninKeyAction::DirectOnly { on })?;
+        Ok(())
+    }
+}
+
+impl PlaintextApp {
+    /// A change to the sign-in keys, signed with the password. Nothing stored here
+    /// changes, so nothing is saved: a failed save must never drop new recovery
+    /// codes the server already made.
+    fn change_signin_keys(&self, account: &str, secret_key: &str, password: String, action: core::api::SigninKeyAction) -> Res<Vec<String>> {
+        let d = derive(&Zeroizing::new(password), &SecretKey::parse(secret_key)?);
+        self.peek(account, |s| Ok(s.change_signin_keys(&d, now_ms(), &action).map_err(password_error)?.codes))
     }
 }
 

@@ -25,6 +25,7 @@ import androidx.compose.material.icons.rounded.Face
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Print
+import androidx.compose.material.icons.rounded.QrCode
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Save
@@ -32,6 +33,7 @@ import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -57,6 +59,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import uniffi.plaintext_ffi.LoginResult
@@ -72,7 +75,7 @@ import uniffi.plaintext_ffi.serverAddress
 import uniffi.plaintext_ffi.serverInfo
 import uniffi.plaintext_ffi.validUsername
 
-private enum class Step { Server, Create, Kit, Biometrics, Username, SecretKey, Password, Scan }
+private enum class Step { Server, Create, Kit, Biometrics, Username, ShowCode, SecretKey, Password, Scan }
 
 /** The onboarding state. Lives only as long as the flow (never saved): it holds the password while typed. */
 private class Flow {
@@ -127,6 +130,7 @@ fun Onboarding(adding: Boolean = false, signIn: Boolean = false, onClose: (() ->
         Step.Kit -> KitStep(flow)
         Step.Biometrics -> BiometricsStep(flow, done)
         Step.Username -> UsernameStep(flow)
+        Step.ShowCode -> ShowCodeStep(flow)
         Step.SecretKey -> SecretKeyStep(flow)
         Step.Password -> PasswordStep(flow)
         Step.Scan -> Screen("Scan from another device", onBack = { flow.back() }, close = true) { m ->
@@ -447,14 +451,73 @@ private fun BiometricsStep(flow: Flow, done: () -> Unit) {
 private fun UsernameStep(flow: Flow) {
     StepPage(
         "Sign in",
-        "Scan the code on your Emergency Kit, or the one under Settings → Add a device on a device where you're already signed in. Or type your Secret Key from the kit.",
+        "Show a code that a device signed in to this account scans. Or scan the code on your Emergency Kit, or the one under Settings → Add a device on a device where you're already signed in, or type your Secret Key from the kit.",
         onBack = { flow.back() },
         actions = {
-            PrimaryButton("Scan from another device", { flow.go(Step.Scan) }, icon = Icons.Rounded.QrCodeScanner)
+            PrimaryButton("Show a code to scan", { flow.go(Step.ShowCode) }, icon = Icons.Rounded.QrCode)
+            SecondaryButton("Scan from another device", { flow.go(Step.Scan) }, icon = Icons.Rounded.QrCodeScanner)
             SecondaryButton("Enter Secret Key", { flow.go(Step.SecretKey) }, enabled = validUsername(flow.username.lowercase()))
         },
     ) {
         Field("Username", flow.username, { flow.username = it.lowercase() }, kind = Input.Username, placeholder = "alex")
+    }
+}
+
+/**
+ * The other way round: this phone shows a code, and a signed-in device scans it and sends the username and Secret Key,
+ * sealed to this phone (DESIGN "Signing in by showing a code"). Then only the password is left.
+ */
+@Composable
+private fun ShowCodeStep(flow: Flow) {
+    val model = LocalContext.current.model
+    var code by remember { mutableStateOf<String?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    // Bumped by Show a new code: a new mailbox, and leaving the step (or this) cancels the old one's waiting.
+    var attempt by remember { mutableStateOf(0) }
+    LaunchedEffect(attempt) {
+        code = null
+        error = null
+        val server = flow.server
+        try {
+            val p = model.call { it.startPairing(server) }
+            code = p.code()
+            // Each wait gives up after about 20 seconds; one that returns after this step is gone is dropped by call's cancellation.
+            while (true) {
+                // A dropped connection (a network switch, the phone dozing) waits on the same code; the server says when it expired.
+                val d = try { model.call { p.wait() } } catch (_: PlaintextException.Network) { delay(3_000); null } ?: continue
+                flow.username = d.username
+                flow.secretKey = d.secretKey
+                flow.back()
+                flow.go(Step.Password)
+                return@LaunchedEffect
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            code = null
+            error = setupError(e)
+        }
+    }
+    StepPage(
+        "Scan this code with your other device",
+        "On a phone, tablet or computer that's signed in to this account, open Settings, choose the account, then Add a device → Scan a code on the new device. Your password stays here: you'll type it next.",
+        onBack = { flow.back() },
+        actions = { if (error != null) PrimaryButton("Show a new code", { attempt++ }) },
+    ) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            val c = code
+            when {
+                c != null -> {
+                    QrImage(c, 260.dp, "Sign-in code")
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                        Text("Waiting for your other device…", color = P.muted)
+                    }
+                }
+                error == null -> CircularProgressIndicator()
+            }
+        }
+        ErrorNote(error)
     }
 }
 

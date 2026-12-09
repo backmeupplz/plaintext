@@ -213,19 +213,26 @@ fun KeyStep(finish: suspend (recovery: String?) -> Unit) {
     var code by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    // The account refuses the approval page: only a recovery code finishes the sign-in here.
+    val direct = remember(model.keyPage) { model.core.pendingDirectOnly() }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("This account needs your security key to sign in on this device.", style = MaterialTheme.typography.titleMedium)
-        SecondaryButton("Approve with my security key", {
-            val page = model.keyPage ?: return@SecondaryButton
-            model.external = true
-            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(page))) }
-                .onFailure { model.external = false; error = "No app on this phone can open the approval page. Install a web browser, then try again." }
-        })
-        Text(
-            "That opens a page on your server in the browser, which asks your key: hold it to the phone or plug it in. Then come back here and continue. Only approve a sign-in you just started yourself. Because that page could be sent to you by someone else, this phone will ask for the key again at its next sign-in.",
+        if (direct) Text(
+            "It refuses sign-ins approved on your server's page, so on this phone it takes one of your recovery codes. A key works only where the device signing in asks it itself: the Plaintext CLI, the browser extension, or the web app at your server's own address.",
             color = P.muted, style = MaterialTheme.typography.bodySmall,
-        )
-        Field("Or a recovery code", code, { code = it }, kind = Input.Secret, revealed = true)
+        ) else {
+            SecondaryButton("Approve with my security key", {
+                val page = model.keyPage ?: return@SecondaryButton
+                model.external = true
+                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(page))) }
+                    .onFailure { model.external = false; error = "No app on this phone can open the approval page. Install a web browser, then try again." }
+            })
+            Text(
+                "That opens a page on your server in the browser, which asks your key: hold it to the phone or plug it in. Then come back here and continue. Only approve a sign-in you just started yourself. Because that page could be sent to you by someone else, this phone will ask for the key again at its next sign-in.",
+                color = P.muted, style = MaterialTheme.typography.bodySmall,
+            )
+        }
+        Field(if (direct) "Recovery code" else "Or a recovery code", code, { code = it }, kind = Input.Secret, revealed = true)
         ErrorNote(error)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             TextButton(onClick = { model.cancelKeyStep() }, enabled = !busy) { Text("Cancel") }
@@ -242,7 +249,7 @@ fun KeyStep(finish: suspend (recovery: String?) -> Unit) {
                         busy = false
                     }
                 }
-            }, busy = busy)
+            }, enabled = !direct || code.isNotBlank(), busy = busy)
         }
     }
 }
