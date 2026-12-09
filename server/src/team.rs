@@ -31,33 +31,54 @@ fn cover_until() -> String {
 
 /// The views plan resolution reads (made anew on every start, so changes apply):
 /// `team_cover`, the members each team pays for (the owner first, then by when they
-/// joined, up to its seats) and until when (`cover_until`); and
-/// `plan_now`, each account's plan as everything else sees it: its own, or the
-/// team's (`team`, the server's quota) when that lasts longer, counting a former
-/// member's `team_grace`. An account without a plan keeps none, and an own plan
-/// that never lapses wins. A trial gives way to a team while the team covers it, even
-/// if the trial lasts longer, and comes back after.
+/// joined, up to its seats) and until when (`cover_until`); `team_ranked`, every
+/// member with the same answer (`covered`, `until`); and `plan_now`/`plan_all`, each
+/// account's plan as everything else sees it: its own, or the team's (`team`, the
+/// server's quota) when that lasts longer, counting a former member's `team_grace`.
+/// An account without a plan keeps none, and an own plan that never lapses wins. A
+/// trial gives way to a team while the team covers it, even if the trial lasts
+/// longer, and comes back after.
+///
+/// The same answer two ways: `team_cover` counts the members ahead of each one, cheap
+/// for one account and quadratic for a whole team; `team_ranked` ranks a team once,
+/// cheap for a whole team (`WHERE team_id = ?` reaches its partition) but ranking
+/// every team for one account. So one account's plan is `plan_now`, every
+/// account's `plan_all`, and a team's members `team_ranked`.
 pub(crate) fn views(c: &Connection) -> rusqlite::Result<()> {
+    let plan = |name: &str, cover: &str, join: &str| {
+        format!(
+            "CREATE VIEW {name} AS
+               SELECT account_id,
+                 CASE WHEN mine THEN name ELSE 'team' END AS name,
+                 CASE WHEN mine THEN quota END AS quota,
+                 CASE WHEN mine THEN own ELSE tu END AS until
+               FROM (SELECT *, own IS NULL OR (own >= tu AND (name != 'trial' OR tu <= CAST(strftime('%s', 'now') AS INTEGER))) AS mine
+                 FROM (SELECT p.account_id, p.name, p.quota, p.until AS own,
+                         MAX(COALESCE((SELECT team_grace FROM accounts WHERE id = p.account_id), 0), COALESCE({cover}, 0)) AS tu
+                       FROM plans p {join}));"
+        )
+    };
     // In one transaction, so a server already running on this database never finds them gone.
     let tx = c.unchecked_transaction()?;
     tx.execute_batch(&format!(
         "DROP VIEW IF EXISTS plan_now;
+         DROP VIEW IF EXISTS plan_all;
          DROP VIEW IF EXISTS team_cover;
+         DROP VIEW IF EXISTS team_ranked;
          CREATE VIEW team_cover AS
            SELECT m.account_id, m.team_id, m.joined, {cover} AS until FROM team_members m JOIN teams t ON t.id = m.team_id
            WHERE t.until > 0 AND (SELECT COUNT(*) FROM team_members o WHERE o.team_id = m.team_id AND o.account_id != m.account_id
              AND (o.account_id = t.owner OR (m.account_id != t.owner AND (o.joined, o.account_id) < (m.joined, m.account_id)))) < t.seats;
-         CREATE VIEW plan_now AS
-           SELECT account_id,
-             CASE WHEN mine THEN name ELSE 'team' END AS name,
-             CASE WHEN mine THEN quota END AS quota,
-             CASE WHEN mine THEN own ELSE tu END AS until
-           FROM (SELECT *, own IS NULL OR (own >= tu AND (name != 'trial' OR tu <= CAST(strftime('%s', 'now') AS INTEGER))) AS mine
-             FROM (SELECT p.account_id, p.name, p.quota, p.until AS own,
-                     MAX(COALESCE((SELECT team_grace FROM accounts WHERE id = p.account_id), 0),
-                         COALESCE((SELECT until FROM team_cover WHERE account_id = p.account_id), 0)) AS tu
-                   FROM plans p));",
-        cover = cover_until()
+         CREATE VIEW team_ranked AS
+           SELECT account_id, team_id, joined, covered_since, until, n, paid > 0 AND n <= seats AS covered
+           FROM (SELECT m.account_id, m.team_id, m.joined, m.covered_since, t.seats, t.until AS paid, {cover} AS until,
+                   ROW_NUMBER() OVER (PARTITION BY m.team_id ORDER BY m.account_id = t.owner DESC, m.joined, m.account_id) AS n
+                 FROM team_members m JOIN teams t ON t.id = m.team_id);
+         {plan_now}
+         {plan_all}",
+        cover = cover_until(),
+        plan_now = plan("plan_now", "(SELECT until FROM team_cover WHERE account_id = p.account_id)", ""),
+        plan_all = plan("plan_all", "c.until", "LEFT JOIN team_ranked c ON c.account_id = p.account_id AND c.covered"),
     ))?;
     tx.commit()
 }
@@ -156,15 +177,14 @@ fn refresh(tx: &Connection, team: &[u8]) -> R<()> {
         &format!(
             "UPDATE accounts SET team_grace = MAX(team_grace, (SELECT MIN({}, ?2 + MIN(MAX(?2 - m.covered_since, 0), ?3))
                FROM team_members m JOIN teams t ON t.id = m.team_id WHERE m.account_id = accounts.id))
-             WHERE id IN (SELECT account_id FROM team_members WHERE team_id = ?1 AND covered_since IS NOT NULL
-               AND account_id NOT IN (SELECT account_id FROM team_cover WHERE team_id = ?1))",
+             WHERE id IN (SELECT account_id FROM team_ranked WHERE team_id = ?1 AND covered_since IS NOT NULL AND NOT covered)",
             cover_until()
         ),
         params![team, now(), TEAM_GRACE],
     )
     .map_err(db_err)?;
     tx.execute(
-        "UPDATE team_members SET covered_since = CASE WHEN account_id IN (SELECT account_id FROM team_cover WHERE team_id = ?1) THEN COALESCE(covered_since, CASE WHEN (SELECT until FROM teams WHERE id = ?1) > ?2 THEN ?2 END) END
+        "UPDATE team_members SET covered_since = CASE WHEN account_id IN (SELECT account_id FROM team_ranked WHERE team_id = ?1 AND covered) THEN COALESCE(covered_since, CASE WHEN (SELECT until FROM teams WHERE id = ?1) > ?2 THEN ?2 END) END
          WHERE team_id = ?1",
         params![team, now()],
     )
@@ -179,10 +199,10 @@ fn refresh(tx: &Connection, team: &[u8]) -> R<()> {
 fn grace(tx: &Connection, team: &[u8], who: Option<&[u8]>) -> R<()> {
     refresh(tx, team)?;
     tx.execute(
-        "UPDATE accounts SET team_grace = MAX(team_grace, COALESCE(
-           (SELECT MIN(c.until, ?3 + MIN(MAX(?3 - m.covered_since, 0), ?4)) FROM team_cover c JOIN team_members m ON m.account_id = c.account_id
-            WHERE c.account_id = accounts.id AND m.covered_since IS NOT NULL), 0))
-         WHERE id IN (SELECT account_id FROM team_cover WHERE team_id = ?1 AND (?2 IS NULL OR account_id = ?2))",
+        "UPDATE accounts SET team_grace = MAX(team_grace, c.grace)
+         FROM (SELECT account_id, MIN(until, ?3 + MIN(MAX(?3 - covered_since, 0), ?4)) AS grace FROM team_ranked
+               WHERE team_id = ?1 AND covered AND covered_since IS NOT NULL AND (?2 IS NULL OR account_id = ?2)) c
+         WHERE accounts.id = c.account_id",
         params![team, who, now(), TEAM_GRACE],
     )
     .map_err(db_err)?;
@@ -328,9 +348,8 @@ fn view(db: &Connection, cfg: &Config, h: &HeaderMap) -> R<(TeamView, Option<Sal
     if mine {
         team.members = db
             .prepare(
-                "SELECT a.username, m.joined, a.last_login, EXISTS(SELECT 1 FROM team_cover c WHERE c.account_id = m.account_id)
-                 FROM team_members m JOIN accounts a ON a.id = m.account_id JOIN teams t ON t.id = m.team_id
-                 WHERE m.team_id = ? ORDER BY m.account_id = t.owner DESC, m.joined, m.account_id",
+                "SELECT a.username, r.joined, a.last_login, r.covered FROM team_ranked r JOIN accounts a ON a.id = r.account_id
+                 WHERE r.team_id = ? ORDER BY r.n",
             )
             .map_err(db_err)?
             .query_map([&t.id], |r| Ok(TeamMember { username: r.get(0)?, joined: r.get(1)?, last_active: r.get(2)?, covered: r.get(3)? }))
@@ -455,20 +474,16 @@ pub(crate) async fn join(State(db): State<Db>, axum::Extension(cfg): axum::Exten
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// Whether `team` has a seat for one more member: up to its paid seats while it pays;
-/// otherwise up to the seats asked for too, though it covers only those it pays for.
-/// Not while its seats are being changed in Stripe, which checked the members against
-/// the new seats before it began.
+/// Whether `team` has a seat for one more member: up to the seats it paid for, even once
+/// its payments run out (the seats asked for open once they're paid for, so a team that
+/// doesn't pay can't grow). Not while its seats are being changed in Stripe, which
+/// checked the members against the new seats before it began.
 fn seat_free(tx: &Connection, team: &[u8]) -> R<()> {
     if lock(&CHANGING).contains(team) {
         return Err((StatusCode::CONFLICT, "the team's seats are being changed: try again in a moment"));
     }
     let (seats, members): (i64, i64) = tx
-        .query_row(
-            "SELECT CASE WHEN until > ?2 THEN seats ELSE MAX(seats, asked) END, (SELECT COUNT(*) FROM team_members WHERE team_id = teams.id) FROM teams WHERE id = ?1",
-            params![team, now()],
-            |r| Ok((r.get(0)?, r.get(1)?)),
-        )
+        .query_row("SELECT seats, (SELECT COUNT(*) FROM team_members WHERE team_id = teams.id) FROM teams WHERE id = ?", [team], |r| Ok((r.get(0)?, r.get(1)?)))
         .map_err(db_err)?;
     if members >= seats {
         return Err((StatusCode::CONFLICT, "the team has no seat free: ask its owner to add one"));
@@ -965,6 +980,8 @@ mod tests {
         assert_eq!(busy.unwrap_err().0, StatusCode::CONFLICT);
         db.execute("UPDATE teams SET seats = 1", []).unwrap();
         assert_eq!(seat_free(&db, &team).unwrap_err().0, StatusCode::CONFLICT, "no seat free");
+        db.execute("UPDATE teams SET asked = 5, until = 1", []).unwrap();
+        assert_eq!(seat_free(&db, &team).unwrap_err().0, StatusCode::CONFLICT, "seats asked for open once paid for");
     }
 
     /// The purge leaves an account its team covers, or that is in the team's grace;
@@ -999,7 +1016,29 @@ mod tests {
         ))
         .unwrap();
         let due = |db: &Connection| -> Vec<String> {
-            db.prepare(PURGE_DUE).unwrap().query_map(params![(t - PURGE_AFTER) as i64, None::<Vec<u8>>], |r| r.get(1)).unwrap().map(Result::unwrap).collect()
+            let all: Vec<String> = db
+                .prepare(&PURGE_DUE.replace("{plan}", "plan_all"))
+                .unwrap()
+                .query_map(params![(t - PURGE_AFTER) as i64, None::<Vec<u8>>], |r| r.get(1))
+                .unwrap()
+                .map(Result::unwrap)
+                .collect();
+            let ids: Vec<Vec<u8>> = db.prepare("SELECT id FROM accounts").unwrap().query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
+            let one: Vec<String> = ids
+                .iter()
+                .flat_map(|id| {
+                    db.prepare(&PURGE_DUE.replace("{plan}", "plan_now"))
+                        .unwrap()
+                        .query_map(params![(t - PURGE_AFTER) as i64, id], |r| r.get::<_, String>(1))
+                        .unwrap()
+                        .map(Result::unwrap)
+                        .collect::<Vec<_>>()
+                })
+                .collect();
+            let mut sorted = all.clone();
+            sorted.sort();
+            assert_eq!(sorted, one.into_iter().collect::<std::collections::BTreeSet<_>>().into_iter().collect::<Vec<_>>(), "the list and the recheck agree");
+            all
         };
         assert_eq!(due(&db), ["alone"], "nor one paying for a team it handed on");
         let tx = db.transaction().unwrap();
@@ -1027,5 +1066,145 @@ mod tests {
         assert_eq!(customers, [("cus_b".to_owned(), Some("sub_b".to_owned()))]);
         let kept: Option<String> = tx.query_row("SELECT subscription FROM teams WHERE id = x'bb'", [], |r| r.get(0)).unwrap();
         assert_eq!(kept, None);
+    }
+
+    /// A team checkout Stripe refused is asked for again only a few minutes later; meanwhile
+    /// the owner is offered none.
+    #[test]
+    fn checkout_backs_off() {
+        use std::io::{BufRead, Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let api = format!("http://{}", listener.local_addr().unwrap());
+        let hits = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let counted = hits.clone();
+        std::thread::spawn(move || {
+            for mut conn in listener.incoming().flatten() {
+                let (mut head, mut r) = (String::new(), std::io::BufReader::new(&conn));
+                while r.read_line(&mut head).unwrap_or(0) > 2 && !head.ends_with("\r\n\r\n") {}
+                let len = head.to_lowercase().lines().find_map(|l| l.strip_prefix("content-length:")?.trim().parse().ok()).unwrap_or(0);
+                let _ = r.read_exact(&mut vec![0; len]);
+                counted.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                let body = r#"{"error":{"message":"Too many requests"}}"#;
+                let _ = write!(conn, "HTTP/1.1 429 Too Many Requests\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+            }
+        });
+        let cfg = Config {
+            stripe_key: Some("sk_test".into()),
+            stripe_prices: vec!["price_1".into()],
+            stripe_success: Some("https://example.org/paid".into()),
+            stripe_api: Some(api),
+            ..Default::default()
+        };
+        let buyer = hex::encode(plaintext_core::crypto::random::<16>());
+        let team = format!("team_{}", hex::encode(plaintext_core::crypto::random::<16>()));
+        assert_eq!(checkout_session(&cfg, &team, None, Some((2, buyer.clone()))), None);
+        assert_eq!(checkout_session(&cfg, &team, None, Some((2, buyer.clone()))), None);
+        assert_eq!(hits.load(std::sync::atomic::Ordering::SeqCst), 1, "asked again only a few minutes later");
+        let reserved = lock(&SESSIONS).get(&(format!("{team}x2b{buyer}"), None)).map(|(url, exp)| (url.is_empty(), *exp <= now() + CHECKOUT_RETRY));
+        assert_eq!(reserved, Some((true, true)));
+    }
+
+    /// Adds `n` members to a new team `id` owned by its member `owner`: account ids `id` then
+    /// the member's number, joined in threes (ties broken by id).
+    fn big_team(db: &mut Connection, id: u8, n: u32, owner: u32, seats: u32, until: u64) {
+        let acct = |i: u32| [&[id][..], &i.to_be_bytes()].concat();
+        let tx = db.transaction().unwrap();
+        tx.execute_batch("PRAGMA defer_foreign_keys = ON").unwrap();
+        tx.execute("INSERT INTO teams(id, name, owner, seats, asked, until, created) VALUES (?, 'T', ?, ?, ?, ?, 0)", params![vec![id], acct(owner), seats, seats, until])
+            .unwrap();
+        for i in 0..n {
+            tx.execute(
+                "INSERT INTO accounts(id, username, kind, identity, auth_key, account_key, keyring, created) VALUES (?, ?, 'human', '', x'', x'', x'', 0)",
+                params![acct(i), format!("t{id}u{i}")],
+            )
+            .unwrap();
+            tx.execute("INSERT INTO plans(account_id, name, until) VALUES (?, 'trial', 1)", [acct(i)]).unwrap();
+            tx.execute("INSERT INTO team_members(account_id, team_id, joined, covered_since) VALUES (?, ?, ?, ?)", params![acct(i), vec![id], i / 3, (i % 2 == 0).then_some(0)])
+                .unwrap();
+        }
+        tx.commit().unwrap();
+    }
+
+    /// `team_ranked` and `plan_all` (ranked once) cover exactly who `team_cover` and
+    /// `plan_now` (counted per member) do: ties in when they joined, an owner who joined
+    /// last or in the middle, members past the seats, no seats, never paid, lapsed.
+    #[test]
+    fn ranked_matches_counted() {
+        let mut db = open_db(":memory:").unwrap();
+        let t = now();
+        for (id, n, owner, seats, until) in [(1, 10, 9, 4, t + 86400), (2, 7, 3, 7, t + 86400), (3, 5, 0, 0, t + 86400), (4, 6, 2, 3, 0), (5, 8, 5, 2, t - 86400), (6, 1, 0, 1, t + 86400)] {
+            big_team(&mut db, id, n, owner, seats, until);
+        }
+        db.execute("UPDATE accounts SET team_grace = ? WHERE username = 't5u7'", [t + 9 * 86400]).unwrap();
+        let differ = |a: &str, b: &str| -> i64 { db.query_row(&format!("SELECT COUNT(*) FROM ({a} EXCEPT {b})"), [], |r| r.get(0)).unwrap() };
+        let ranked = "SELECT account_id, team_id, joined, until FROM team_ranked WHERE covered";
+        let counted = "SELECT account_id, team_id, joined, until FROM team_cover";
+        assert_eq!((differ(ranked, counted), differ(counted, ranked)), (0, 0));
+        let covered: i64 = db.query_row(&format!("SELECT COUNT(*) FROM ({ranked})"), [], |r| r.get(0)).unwrap();
+        // Teams 1, 2, 5 (lapsed, still in its cover) and 6; none in 3 (no seats) or 4 (never paid).
+        assert_eq!(covered, 4 + 7 + 2 + 1);
+        let (all, now) = ("SELECT * FROM plan_all", "SELECT * FROM plan_now");
+        assert_eq!((differ(all, now), differ(now, all)), (0, 0));
+        // The owner comes first, then by when they joined; past the seats, nobody's covered.
+        let order: Vec<(String, bool)> =
+            db.prepare("SELECT a.username, r.covered FROM team_ranked r JOIN accounts a ON a.id = r.account_id WHERE r.team_id = x'01' ORDER BY r.n")
+                .unwrap()
+                .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+                .unwrap()
+                .map(Result::unwrap)
+                .collect();
+        let want: Vec<(String, bool)> = [9, 0, 1, 2, 3, 4, 5, 6, 7, 8].iter().enumerate().map(|(k, i)| (format!("t1u{i}"), k < 4)).collect();
+        assert_eq!(order, want);
+        // `refresh` and `grace` see the same members as covered: past the seats, those noted as
+        // covered (every other one, in the fixture) get their grace and aren't any more.
+        let graced = || -> Vec<String> {
+            db.prepare("SELECT username FROM accounts WHERE team_grace > 0 AND username LIKE 't1u%' ORDER BY username")
+                .unwrap()
+                .query_map([], |r| r.get(0))
+                .unwrap()
+                .map(Result::unwrap)
+                .collect()
+        };
+        refresh(&db, &[1]).unwrap();
+        assert_eq!(graced(), ["t1u4", "t1u6", "t1u8"]);
+        let since: i64 = db.query_row("SELECT COUNT(*) FROM team_members WHERE team_id = x'01' AND covered_since IS NOT NULL", [], |r| r.get(0)).unwrap();
+        assert_eq!(since, 4);
+        grace(&db, &[1], Some(&[&[1u8][..], &1u32.to_be_bytes()].concat())).unwrap();
+        assert_eq!(graced(), ["t1u1", "t1u4", "t1u6", "t1u8"]);
+        grace(&db, &[1], None).unwrap();
+        assert_eq!(graced(), ["t1u0", "t1u1", "t1u2", "t1u4", "t1u6", "t1u8", "t1u9"]);
+    }
+
+    /// Timings for the PR, not a check (`cargo test -p plaintext-server --release --lib big_teams -- --ignored --nocapture`).
+    #[test]
+    #[ignore]
+    fn big_teams() {
+        let mut db = open_db(":memory:").unwrap();
+        let n = 3000;
+        for id in 1..=10 {
+            big_team(&mut db, id, n, n / 2, 2 * n / 3, now() + 86400);
+        }
+        let time = |what: &str, f: &mut dyn FnMut()| {
+            let t = std::time::Instant::now();
+            f();
+            eprintln!("{what}: {:?}", t.elapsed());
+        };
+        time("refresh", &mut || refresh(&db, &[1]).unwrap());
+        time("grace", &mut || grace(&db, &[1], None).unwrap());
+        time("member list", &mut || {
+            db.prepare("SELECT a.username, r.covered FROM team_ranked r JOIN accounts a ON a.id = r.account_id WHERE r.team_id = x'01' ORDER BY r.n")
+                .unwrap()
+                .query_map([], |_| Ok(()))
+                .unwrap()
+                .for_each(drop)
+        });
+        for view in ["plan_all", "plan_now"] {
+            time(view, &mut || {
+                db.query_row(&format!("SELECT COUNT(*) FROM {view} WHERE until <= ?"), [now()], |r| r.get::<_, i64>(0)).unwrap();
+            });
+        }
+        time("one plan", &mut || {
+            db.query_row("SELECT COUNT(*) FROM plan_now WHERE account_id = ?", [[&[1u8][..], &(n - 1).to_be_bytes()].concat()], |r| r.get::<_, i64>(0)).unwrap();
+        });
     }
 }

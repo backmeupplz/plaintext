@@ -5113,8 +5113,20 @@ fn teams() {
     assert!(carol.team().unwrap().team.is_none());
     assert_eq!(count(&path, "SELECT COUNT(*) FROM teams"), 0);
 
+    // An owner is made a new Checkout Session for each team and seat count, up to 20 a day,
+    // so no loop of new teams or seat changes eats the Stripe account's rate limit.
+    for _ in 0..19 {
+        assert!(erin.create_team("E", 1).unwrap().team.unwrap().checkout.is_some());
+        erin.delete_team().unwrap();
+    }
+    assert!(erin.create_team("E", 1).unwrap().team.unwrap().checkout.is_some());
+    erin.set_team_seats(2).unwrap();
+    assert!(erin.team().unwrap().team.unwrap().checkout.is_none(), "the 21st");
+    erin.set_team_seats(1).unwrap();
+    assert!(erin.team().unwrap().team.unwrap().checkout.is_some(), "one made already is still offered");
+    drain();
+
     // Disabling an account takes it out of its team, and the team it owns goes.
-    erin.create_team("E", 1).unwrap();
     admin.disable_user("erin").unwrap();
     assert_eq!(count(&path, "SELECT COUNT(*) FROM teams") + count(&path, "SELECT COUNT(*) FROM team_members"), 0);
     let _ = std::fs::remove_file(&path);

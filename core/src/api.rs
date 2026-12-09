@@ -687,8 +687,8 @@ pub struct Team {
     pub owner: String,
     /// Members it has paid for, the owner's seat included (0 before it pays).
     pub seats: u32,
-    /// Seats the owner asked for: what `checkout` sells. People may join up to
-    /// these, but the team covers only `seats` of them.
+    /// Seats the owner asked for: what `checkout` sells. People may join only
+    /// up to `seats`, so these open once they're paid for.
     #[serde(default)]
     pub asked: u32,
     /// How far its payments reach (seconds since 1970; `None`: it has never paid).

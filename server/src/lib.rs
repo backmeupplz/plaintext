@@ -360,11 +360,12 @@ const PURGE_NOTICE: u64 = 60 * 86400;
 
 /// Who `purge` deletes as of `?1` (the cutoff), all of them or just account `?2`, with
 /// when it emailed them (`accounts.purge_notice`) and their latest Stripe customer
-/// (or their team's, for an owner without one). A team's cover counts as a plan (`plan_now`).
+/// (or their team's, for an owner without one). A team's cover counts as a plan (`{plan}`:
+/// `plan_all` for the list, `plan_now` for one account).
 const PURGE_DUE: &str = "SELECT a.id, a.username, a.purge_notice,
        COALESCE((SELECT b.customer FROM billing b WHERE b.account_id = a.id ORDER BY b.created DESC LIMIT 1),
                 (SELECT t.customer FROM teams t WHERE t.buyer = a.id))
-     FROM accounts a JOIN plan_now p ON p.account_id = a.id
+     FROM accounts a JOIN {plan} p ON p.account_id = a.id
      WHERE a.kind = 'human' AND a.admin = 0 AND a.disabled = 0 AND p.until <= ?1 AND a.created <= ?1
        AND NOT EXISTS (SELECT 1 FROM accounts s WHERE (s.id = a.id OR s.owner = a.username) AND s.last_login > ?1 * 1000)
        AND NOT EXISTS (SELECT 1 FROM billing b WHERE b.account_id = a.id AND b.until > ?1)
@@ -391,7 +392,8 @@ fn purge(db: &Mutex<Connection>, cfg: &Config) -> Vec<(String, Option<String>)> 
     };
     type Due = (Vec<u8>, String, u64, Option<String>);
     let due = |c: &Connection, id: Option<&[u8]>| -> rusqlite::Result<Vec<Due>> {
-        c.prepare(PURGE_DUE)?.query_map(params![cutoff as i64, id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?.collect()
+        // Every account's plan at once for the list, one account's for its recheck (`team::views`).
+        c.prepare(&PURGE_DUE.replace("{plan}", if id.is_some() { "plan_now" } else { "plan_all" }))?.query_map(params![cutoff as i64, id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?.collect()
     };
     // An email counts if it came after the plan lapsed and the last sign-in, which is
     // the client's clock, so up to `LOGIN_SKEW_MS` behind ours.
@@ -1824,6 +1826,11 @@ const CHECKOUT_RETRY: u64 = 300;
 /// Whom a Checkout Session is for: the account (hex) and its Stripe trial's end, if any.
 type CheckoutFor = (String, Option<u64>);
 
+/// Team Checkout Sessions one owner may have made in the last 23 hours (those `SESSIONS` keeps, in this process): one per
+/// team and seat count, so plenty for a person settling on the seats, but not a loop eating
+/// the Stripe account's rate limit, which cancellations and seat changes need too.
+const TEAM_CHECKOUTS: usize = 20;
+
 /// Checkout Sessions made so far: their address and when they expire.
 // ponytail: in memory, so a restart makes new ones; shared by every server in the process (tests), whose account ids differ.
 static SESSIONS: Mutex<std::collections::BTreeMap<CheckoutFor, (String, u64)>> = Mutex::new(std::collections::BTreeMap::new());
@@ -1836,13 +1843,28 @@ static SESSIONS: Mutex<std::collections::BTreeMap<CheckoutFor, (String, u64)>> =
 /// owner (in hex), naming both in its metadata (DESIGN "Teams").
 fn checkout_session(cfg: &Config, account: &str, trial_end: Option<u64>, team: Option<(u32, String)>) -> Option<String> {
     let key = (team.as_ref().map_or_else(|| account.to_owned(), |(n, buyer)| format!("{account}x{n}b{buyer}")), trial_end);
-    if let Some((url, _)) = lock(&SESSIONS).get(&key).filter(|(_, exp)| *exp > now() + 3600) {
-        // Empty: Stripe failed a few minutes ago (below).
-        return Some(url.clone()).filter(|u| !u.is_empty());
-    }
     // Stripe allows 24 hours at most, by its clock.
     let expires = now() + 23 * 3600;
     let (Some(api_key), Some(price), Some(success)) = (&cfg.stripe_key, cfg.stripe_prices.first(), &cfg.stripe_success) else { return None };
+    {
+        let mut sessions = lock(&SESSIONS);
+        match sessions.get(&key) {
+            // A team's being made, or Stripe failed a few minutes ago (below).
+            Some((url, exp)) if url.is_empty() && *exp > now() => return None,
+            Some((url, exp)) if !url.is_empty() && *exp > now() + 3600 => return Some(url.clone()),
+            _ => {}
+        }
+        if let Some((_, buyer)) = &team {
+            sessions.retain(|_, (_, exp)| *exp > now());
+            let buyer = format!("b{buyer}");
+            // Not counting this one, which may only be due for renewal.
+            if sessions.keys().filter(|(k, _)| *k != key.0 && k.starts_with("team_") && k.ends_with(&buyer)).count() >= TEAM_CHECKOUTS {
+                return None;
+            }
+            // Taken before Stripe is asked, so requests at once can't each make one past the limit.
+            sessions.insert(key.clone(), (String::new(), expires));
+        }
+    }
     let mut form = vec![
         ("mode", "subscription".to_owned()),
         ("line_items[0][price]", price.clone()),
@@ -1878,7 +1900,10 @@ fn checkout_session(cfg: &Config, account: &str, trial_end: Option<u64>, team: O
                 Some(url) if ok => {
                     let mut sessions = lock(&SESSIONS);
                     sessions.retain(|_, (_, exp)| *exp > now());
-                    sessions.insert(key, (url.to_owned(), expires));
+                    // Not a team's whose subscription changed meanwhile: `forget_sessions` took its reservation (and another may have taken its place).
+                    if team.is_none() || sessions.get(&key) == Some(&(String::new(), expires)) {
+                        sessions.insert(key, (url.to_owned(), expires));
+                    }
                     return Some(url.to_owned());
                 }
                 _ => format!("Stripe answered {}: {}", r.status().as_u16(), body["error"]["message"].as_str().unwrap_or_default()),
@@ -1887,11 +1912,11 @@ fn checkout_session(cfg: &Config, account: &str, trial_end: Option<u64>, team: O
         Err(e) => e.to_string(),
     };
     eprintln!("stripe: couldn't make a checkout for account {account} ({err}), so it's offered none");
-    // For a few minutes, so a Stripe outage costs a call and a log line per account, not one per account fetch.
-    // Unless a request that raced this one got a link meanwhile.
+    // For a few minutes, so a Stripe outage (or its rate limit) costs a call and a log line per account, not one per
+    // account fetch; a team's counts towards its owner's limit until then. Unless a request that raced this one got a link meanwhile.
     let mut sessions = lock(&SESSIONS);
     if !sessions.get(&key).is_some_and(|(url, exp)| !url.is_empty() && *exp > now() + 3600) {
-        sessions.insert(key, (String::new(), now() + 3600 + CHECKOUT_RETRY));
+        sessions.insert(key, (String::new(), now() + CHECKOUT_RETRY));
     }
     None
 }
@@ -4098,7 +4123,7 @@ mod tests {
         let key = ("cache-test-a".to_string(), None);
         assert_eq!(super::checkout_session(&cfg, &key.0, None, None), None);
         let (url, exp) = super::lock(&super::SESSIONS)[&key].clone();
-        assert!(url.is_empty() && exp > super::now() + 3600 && exp <= super::now() + 3600 + super::CHECKOUT_RETRY);
+        assert!(url.is_empty() && exp > super::now() && exp <= super::now() + super::CHECKOUT_RETRY);
         let live = ("https://checkout.stripe.com/c/pay/x".to_string(), super::now() + 23 * 3600);
         let raced = ("cache-test-b".to_string(), None);
         super::lock(&super::SESSIONS).insert(raced.clone(), live.clone());

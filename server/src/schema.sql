@@ -207,7 +207,7 @@ CREATE TABLE IF NOT EXISTS store_subs(
 CREATE INDEX IF NOT EXISTS store_subs_account ON store_subs(account_id);
 
 -- Teams (DESIGN "Teams"): one owner pays for its members' plans, per seat through Stripe.
--- `open_db` makes the `team_cover` and `plan_now` views from these.
+-- `open_db` makes the `team_cover`, `team_ranked`, `plan_now` and `plan_all` views from these.
 CREATE TABLE IF NOT EXISTS teams(
   id BLOB PRIMARY KEY,
   name TEXT NOT NULL,
