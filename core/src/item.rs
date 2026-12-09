@@ -121,9 +121,15 @@ pub struct FileRef {
 /// import files, so never join one to a directory as it is.
 pub fn safe_file_name(name: &str) -> String {
     let base = name.rsplit(['/', '\\']).next().unwrap_or_default();
-    let clean: String = base.chars().filter(|c| !c.is_control()).take(200).collect();
+    // No `:` either: on Windows `C:name` is relative to drive C's own folder and `a:b` names a stream.
+    let clean: String = base.chars().filter(|c| !c.is_control() && *c != ':').take(200).collect();
+    // Windows' device names (`CON`, `nul.txt`, `COM1`) open the device, not a file.
+    let stem = clean.trim().split('.').next().unwrap_or_default().trim_end().to_ascii_uppercase();
+    let device = matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$")
+        || ((stem.starts_with("COM") || stem.starts_with("LPT")) && matches!(&stem[3..], "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³"));
     match clean.trim() {
         "" | "." | ".." => "attachment".into(),
+        n if device => format!("_{n}"),
         n => n.into(),
     }
 }
@@ -245,6 +251,10 @@ impl Item {
         }
         if let Ok(v) = serde_json::to_value(&old) {
             next.history.insert(0, v);
+            // A version sits two levels deeper than the item: past the cap it would stop the vault's pushes.
+            if crate::too_deep(&next) {
+                next.history.remove(0);
+            }
         }
         next.history.truncate(HISTORY);
         next.created = old.created;

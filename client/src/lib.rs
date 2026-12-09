@@ -61,6 +61,12 @@ impl From<plaintext_core::Error> for Error {
 
 pub type Result<T> = std::result::Result<T, Error>;
 
+/// A checkout link as the CLI may print it: plain https, nothing that could steer a terminal. Self-hosters can
+/// use a payment page of their own, so the host isn't checked here (the apps' Subscribe button checks for Stripe).
+fn plain_link(u: &str) -> bool {
+    u.starts_with("https://") && u.bytes().all(|b| b.is_ascii_graphic())
+}
+
 /// What `Session::import` saved. Its items are on this device even when an error is set.
 #[derive(Debug, Default)]
 pub struct ImportReport {
@@ -70,6 +76,8 @@ pub struct ImportReport {
     pub upload_error: Option<Error>,
     /// The first push that failed; the items go out with the next sync.
     pub sync_error: Option<Error>,
+    /// Items left out because their data nests deeper than Plaintext keeps (`plaintext_core::too_deep`).
+    pub too_deep: usize,
 }
 
 impl ImportReport {
@@ -96,6 +104,11 @@ impl ImportReport {
                 (false, n) => format!("{n} passkeys couldn't be read."),
             };
             warning.push(format!("{what} What {} kept with {} item's data.", if unread == 1 { "it holds is" } else { "they hold is" }, if unread == 1 { "its" } else { "each" }));
+        }
+        match self.too_deep {
+            0 => {}
+            1 => warning.push("1 item was left out: its data nests deeper than Plaintext keeps.".into()),
+            n => warning.push(format!("{n} items were left out: their data nests deeper than Plaintext keeps.")),
         }
         (!warning.is_empty()).then(|| warning.join("\n"))
     }
@@ -766,9 +779,11 @@ impl<T: AsyncTransport> Session<T> {
             keyring_dirty: false,
             admin: acct.admin,
             plan: acct.plan.clone(),
-            checkout: acct.checkout.clone(),
+            // Plain https links only (the CLI prints them as they are; the apps check for Stripe's page themselves),
+            // and for Manage, only Stripe's portal or a store's subscriptions page.
+            checkout: acct.checkout.clone().filter(|u| plain_link(u)),
             billed: acct.billed.clone(),
-            manage: acct.manage.clone(),
+            manage: acct.manage.clone().filter(|u| plaintext_core::api::manage_page(u)),
             play: acct.play.clone(),
             apple: acct.apple.clone(),
             lapsed: acct.lapsed,
@@ -790,7 +805,7 @@ impl<T: AsyncTransport> Session<T> {
     pub async fn resume_async(t: T, token: String, account: Account) -> Result<Self> {
         let acct: AccountResponse = call_async(&t, "GET", "/v1/account", Some(&token), NONE).await?;
         let keyring = Keyring::open(&account, &acct.keyring.0)?;
-        Ok(Session { t, token, account, keyring, keyring_counter: Some(acct.keyring_counter), keyring_dirty: false, admin: acct.admin, plan: acct.plan.clone(), checkout: acct.checkout.clone(), billed: acct.billed.clone(), manage: acct.manage.clone(), play: acct.play.clone(), apple: acct.apple.clone(), lapsed: acct.lapsed, notice: safe_notice(acct.notice.as_ref()), vaults: BTreeMap::new(), hidden: BTreeMap::new(), gone: BTreeMap::new(), keep: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), stage_past: STAGE_PAST, quota: acct.quota.is_some(), limited: acct.limited(), files_listed: BTreeMap::new(), clock_offset: None })
+        Ok(Session { t, token, account, keyring, keyring_counter: Some(acct.keyring_counter), keyring_dirty: false, admin: acct.admin, plan: acct.plan.clone(), checkout: acct.checkout.clone().filter(|u| plain_link(u)), billed: acct.billed.clone(), manage: acct.manage.clone().filter(|u| plaintext_core::api::manage_page(u)), play: acct.play.clone(), apple: acct.apple.clone(), lapsed: acct.lapsed, notice: safe_notice(acct.notice.as_ref()), vaults: BTreeMap::new(), hidden: BTreeMap::new(), gone: BTreeMap::new(), keep: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), stage_past: STAGE_PAST, quota: acct.quota.is_some(), limited: acct.limited(), files_listed: BTreeMap::new(), clock_offset: None })
     }
 
     /// Pick up a stored session with no network: the token and Account Key plus
@@ -821,9 +836,9 @@ impl<T: AsyncTransport> Session<T> {
         self.quota = acct.quota.is_some();
         self.limited = acct.limited();
         self.plan = acct.plan.clone();
-        self.checkout = acct.checkout.clone();
+        self.checkout = acct.checkout.clone().filter(|u| plain_link(u));
         self.billed = acct.billed.clone();
-        self.manage = acct.manage.clone();
+        self.manage = acct.manage.clone().filter(|u| plaintext_core::api::manage_page(u));
         self.play = acct.play.clone();
         self.apple = acct.apple.clone();
         self.lapsed = acct.lapsed;
@@ -1627,10 +1642,17 @@ impl<T: AsyncTransport> Session<T> {
         found.map(|v| v.id).ok_or(Error::NotFound("your default vault (the server isn't listing it); name a vault".into()))
     }
 
-    /// One of our own vaults by name (for imports), never one shared with us.
+    /// One of our own vaults by name (for imports), never one shared with us, nor one
+    /// we shared: any writer in it can rename it to the name an import looks for.
     pub fn own_vault(&self, name: &str) -> Option<Hex> {
         let me = self.username();
-        self.vaults.values().find(|v| v.creator == me && v.meta.name.eq_ignore_ascii_case(name)).map(|v| v.id)
+        self.vaults.values().find(|v| v.creator == me && v.meta.name.eq_ignore_ascii_case(name) && self.private_vault(&v.id)).map(|v| v.id)
+    }
+
+    /// Whether this account is the only member of vault `id`, so nobody else reads what goes in.
+    pub fn private_vault(&self, id: &Hex) -> bool {
+        let me = self.username();
+        self.vaults.get(id).and_then(|v| v.roster.as_ref()).is_some_and(|r| r.members.iter().all(|m| m.username == me))
     }
 
     /// Every item (vault id, item id, item) outside Recently Deleted, or only the
@@ -1962,6 +1984,7 @@ impl<T: AsyncTransport> Session<T> {
         // pull here that renames a vault can't send items to an unchecked one.
         let mut targets = Vec::new();
         let mut checked = Vec::new();
+        let mut deep = 0;
         for v in imported {
             // As vaults are named (`create_vault_async` trims), so a second import finds the first's.
             let name = v.name.trim().to_string();
@@ -1976,7 +1999,10 @@ impl<T: AsyncTransport> Session<T> {
                 self.check_async(&id).await.map(drop)?;
                 checked.push(id);
             }
-            targets.push((to, v.items));
+            let before = v.items.len();
+            let items: Vec<_> = v.items.into_iter().filter(|(it, _)| !plaintext_core::too_deep(it)).collect();
+            deep += before - items.len();
+            targets.push((to, items));
         }
         // The vaults first: if one can't be made, nothing is imported yet.
         let mut made = Vec::new();
@@ -1990,7 +2016,7 @@ impl<T: AsyncTransport> Session<T> {
             };
             made.push((vid, items));
         }
-        let mut r = ImportReport::default();
+        let mut r = ImportReport { too_deep: deep, ..Default::default() };
         let mut vids = Vec::new();
         for (vid, items) in made {
             for (mut it, files) in items {
@@ -2608,8 +2634,10 @@ impl<T: AsyncTransport> Session<T> {
             .users_async()
             .await?
             .into_iter()
-            .filter_map(|u| Some((serde_json::from_slice::<Identity>(&u.identity.body.0).ok()?, u.disabled)))
+            // Signed by its own key and the keys pinned when it was made, so a server can't list anyone else as ours.
+            .filter_map(|u| Some((plaintext_core::identity::check_identity(&u.identity).ok()?, u.disabled)))
             .filter(|(i, _)| i.kind == Kind::Agent && i.owner.as_deref() == Some(me))
+            .filter(|(i, _)| self.keyring.contacts.get(&i.username).is_some_and(|c| c.sign_pk == i.sign_pk && c.enc_pk == i.enc_pk && c.kem_pk == i.kem_pk))
             .map(|(i, d)| (i.username, d))
             .collect())
     }

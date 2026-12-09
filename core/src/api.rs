@@ -558,8 +558,13 @@ pub fn stripe_page(url: &str) -> bool {
 /// Whether a `manage` link is Stripe's customer portal or Google Play's or the App
 /// Store's subscriptions page, on exactly that host and plain, as for `stripe_page`.
 pub fn manage_page(url: &str) -> bool {
-    let host = url.strip_prefix("https://").and_then(|r| r.split(['/', '?', '#']).next());
-    matches!(host, Some("billing.stripe.com" | "play.google.com" | "apps.apple.com")) && !url.chars().any(|c| c == '\\' || c == '@' || c.is_whitespace() || c.is_control())
+    // Stripe's portal on any path; the stores' subscriptions pages only, not any listing a server names.
+    let rest = url.strip_prefix("https://").unwrap_or_default();
+    let path = rest.split(['?', '#']).next().unwrap_or_default();
+    let ok = rest.split(['/', '?', '#']).next() == Some("billing.stripe.com")
+        || path == "play.google.com/store/account/subscriptions"
+        || path == "apps.apple.com/account/subscriptions";
+    ok && !url.chars().any(|c| c == '\\' || c == '@' || c.is_whitespace() || c.is_control())
 }
 
 /// The `appAccountToken` an App Store purchase for account `id` carries, so the
@@ -767,11 +772,46 @@ pub fn safe_text(s: &str, max: usize, lines: bool) -> String {
         matches!(
             c,
             '\u{ad}' | '\u{34f}' | '\u{61c}' | '\u{115f}' | '\u{1160}' | '\u{17b4}' | '\u{17b5}' | '\u{180e}' | '\u{200b}' | '\u{200e}' | '\u{200f}'
-                | '\u{2028}' | '\u{2029}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{2069}' | '\u{3164}' | '\u{feff}' | '\u{ffa0}'
+                | '\u{2028}' | '\u{2029}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{2800}' | '\u{3164}' | '\u{feff}' | '\u{ffa0}'
+                | '\u{fff9}'..='\u{fffb}' | '\u{1d173}'..='\u{1d17a}' | '\u{e0000}'..='\u{e007f}'
         )
     };
-    let t: String = s.chars().filter(|&c| (lines && c == '\n') || !(c.is_control() || bidi(c))).take(max).collect();
-    t.trim().into()
+    // Tag characters only as a subdivision flag spells them (🏴 gbwls ␡ is Wales): up to 6 digits or lowercase
+    // letters right after a black flag, kept only once the cancel tag ends them.
+    // `max` counts as it goes, so a flag is kept whole or bare, never cut inside its tags.
+    let (mut out, mut run, mut n) = (String::new(), None::<String>, 0);
+    for c in s.chars() {
+        if n >= max {
+            break;
+        }
+        let sub = matches!(c, '\u{e0030}'..='\u{e0039}' | '\u{e0061}'..='\u{e007a}');
+        if let Some(r) = &mut run {
+            if sub && r.chars().count() < 6 {
+                r.push(c);
+                continue;
+            }
+            if c == '\u{e007f}' && !r.is_empty() {
+                let len = r.chars().count() + 1;
+                if n + len > max {
+                    break;
+                }
+                out.push_str(r);
+                out.push(c);
+                n += len;
+                run = None;
+                continue;
+            }
+            run = None;
+        }
+        if (lines && c == '\n') || !(c.is_control() || bidi(c)) {
+            out.push(c);
+            n += 1;
+        }
+        if c == '\u{1f3f4}' {
+            run = Some(String::new());
+        }
+    }
+    out.trim().into()
 }
 
 // ---------- Inbox, links, audit ----------

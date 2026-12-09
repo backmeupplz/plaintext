@@ -1727,6 +1727,28 @@ fn passkey_register_past_a_revoked_vault() {
     assert!(got.len() == 1 && got[0].vault_id != fam, "saved into a new login in his own vault");
 }
 
+/// A member of a shared vault can't plant a login there for someone's next passkey,
+/// private key and all, to land in: it goes into a vault only its owner is in.
+#[test]
+fn passkey_register_skips_shared_vaults() {
+    let url = server();
+    let (alice, _) = app();
+    let a = alice.signup(url.clone(), "alice".into(), "alice pw".into(), Some("setup-code".into())).unwrap().account.id;
+    let (bob, _) = app();
+    let b = bob.signup(url, "bob".into(), "bob pw".into(), Some(alice.invite(a.clone()).unwrap())).unwrap().account.id;
+    alice.sync(a.clone()).unwrap();
+    let fam = alice.create_vault(a.clone(), "Family".into()).unwrap();
+    alice.share_vault(a.clone(), fam.clone(), "bob".into(), Role::Writer, None).unwrap();
+    bob.sync(b.clone()).unwrap();
+    let mut login = item_template("login".into());
+    (login.title, login.username, login.urls) = ("Bank".into(), "alice".into(), vec!["https://bank.example".into()]);
+    bob.put_item(b, fam.clone(), None, login).unwrap();
+    alice.sync(a.clone()).unwrap();
+    alice.passkey_register(None, "bank.example".into(), String::new(), "alice".into(), b"uh".to_vec()).unwrap();
+    let got = alice.passkeys_for("bank.example".into());
+    assert!(got.len() == 1 && got[0].vault_id != fam, "saved into a new login in her own vault");
+}
+
 /// A stale QuickType entry can name an item trashed since: it isn't filled.
 #[test]
 fn fill_login_refuses_a_trashed_item() {
@@ -1978,4 +2000,12 @@ fn teams() {
     app.delete_team(bob.clone()).unwrap();
     assert_eq!(app.team(bob).unwrap(), Some(TeamState { team: None, invites: vec![] }));
     let _ = std::fs::remove_dir_all(dir);
+}
+
+/// The period the apps count down is the one the code uses, however the URI repeats it.
+#[test]
+fn totp_period_matches_the_code() {
+    let c = totp_code("otpauth://totp/x?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&period=0&PERIOD=60".into()).unwrap();
+    assert_eq!(c.period, 60);
+    assert!(totp_code("otpauth://totp/x?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&period=0".into()).is_none());
 }

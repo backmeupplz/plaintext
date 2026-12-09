@@ -308,6 +308,12 @@ fn lying_server_and_hostile_users() {
     assert_ne!(mine, trap);
     assert_eq!(alice.vaults[&mine].creator, "alice");
     assert!(alice.own_vault("personal").is_some_and(|v| v != trap));
+    // Nor an import, by renaming a vault alice shared to the name her export uses: only a vault she's alone in counts.
+    let shared = alice.create_vault("Private").unwrap();
+    assert_eq!(alice.own_vault("private"), Some(shared));
+    alice.share_vault(&shared, "bob", Role::Writer, None).unwrap();
+    assert!(!alice.private_vault(&shared) && alice.private_vault(&mine));
+    assert_eq!(alice.own_vault("private"), None);
 
     // 3. Hiding a vault and bringing it back with an older copy is caught.
     let mut a3 = Session::login(evil(&url), &derive("alice pw", &ask), "laptop").unwrap();
@@ -1323,7 +1329,7 @@ fn store_billing() {
         trial: Some(14 * 86400),
         quota: Some(10 * MB),
         trial_quota: Some(MB),
-        checkout: Some("https://buy.stripe.com/x".into()),
+        checkout: Some("https://pay.example/x".into()),
         apple: Some(plaintext_server::Apple { bundle_id: "org.getplaintext.app".into(), products: vec!["cloud.monthly".into()] }),
         apple_root: Some(include_bytes!("../../server/src/store/testdata/root.der").to_vec()),
         stripe_secret: Some("whsec_test".into()),
@@ -3199,15 +3205,15 @@ fn a_reader_s_writes_are_refused_not_kept_on_the_device() {
     assert_eq!(v.meta.name, "Family");
     assert!(read_only(bob.writable(&fam)));
 
-    // A vault he made counts as his for imports, even once he only reads it:
-    // the whole import is refused before any vault is made or filled.
+    // A vault he made but shared isn't his for imports (any writer could have renamed it to
+    // the name the file uses), even once he only reads it: the import makes a vault of its own.
     let his = bob.create_vault("Bob's").unwrap();
     bob.share_vault(&his, "alice", Role::Owner, None).unwrap();
     alice.sync().unwrap();
     alice.share_vault(&his, "bob", Role::Reader, None).unwrap();
     let before = bob.vaults.len();
-    assert!(read_only(bob.import(vec![imp("New one"), imp("bob's")], None).map(drop)));
-    assert_eq!(bob.vaults.len(), before, "no vault was made");
+    bob.import(vec![imp("New one"), imp("bob's")], None).unwrap();
+    assert_eq!(bob.vaults.len(), before + 2, "a new vault for each name");
     assert!(!bob.vaults[&his].has_changes() && bob.vaults[&his].items().count() == 0);
 
     // A writer again, he can.

@@ -72,7 +72,8 @@ impl SecretKey {
             })
             .collect();
         let body = clean.strip_prefix("A1").ok_or(Error::BadSecretKey)?;
-        if body.len() != 28 {
+        // ASCII first: `body[..26]` below would panic inside a multi-byte character (a scanned code can hold anything).
+        if body.len() != 28 || !body.is_ascii() {
             return Err(Error::BadSecretKey);
         }
         let mut bytes = Zeroizing::new([0u8; 16]);
@@ -257,6 +258,14 @@ pub fn hmac(key: &[u8], data: &[u8]) -> [u8; 32] {
     m.finalize().into_bytes().into()
 }
 
+/// Whether `tag` is `hmac(key, data)`, compared in constant time.
+pub fn hmac_ok(key: &[u8], data: &[u8], tag: &[u8]) -> bool {
+    use hmac::Mac;
+    let mut m = <hmac::Hmac<Sha256> as Mac>::new_from_slice(key).expect("any key length");
+    m.update(data);
+    m.verify_slice(tag).is_ok()
+}
+
 /// A signing key, hybrid post-quantum: Ed25519 and ML-DSA-65 (FIPS 204) from two
 /// independent 32-byte seeds. Never derive one seed from the other: a quantum
 /// attacker who recovers the Ed25519 secret from its public key would then get both.
@@ -339,6 +348,13 @@ pub fn kem_pk(k: &KemKey) -> Vec<u8> {
 /// A well-formed ML-KEM-768 public key.
 pub fn valid_kem_pk(pk: &[u8]) -> bool {
     pk.try_into().ok().is_some_and(|k| KemPk::new(k).is_ok())
+}
+
+/// Someone's public keys, well formed: a hybrid signing key, a 32-byte X25519 key
+/// (low-order points are refused when sealing) and an ML-KEM-768 key. Fixed lengths
+/// also keep `fingerprint`'s concatenation unambiguous.
+pub fn valid_keys(sign_pk: &[u8], enc_pk: &[u8], kem_pk: &[u8]) -> bool {
+    valid_sign_pk(sign_pk) && enc_pk.len() == 32 && valid_kem_pk(kem_pk)
 }
 
 /// Seal to someone's X25519 and ML-KEM-768 public keys:

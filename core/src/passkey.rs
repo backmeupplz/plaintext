@@ -55,7 +55,7 @@ fn auth_data(p: &Passkey, extra: u8) -> Vec<u8> {
 /// The CBOR attestation object (`none`) for a new passkey: `none` signs
 /// nothing, so it doesn't need the request's clientDataJSON hash.
 pub fn attestation(p: &Passkey) -> Result<Vec<u8>, BadKey> {
-    let point = key(p)?.verifying_key().to_encoded_point(false);
+    let point = key(p)?.verifying_key().to_sec1_point(false);
     let (x, y) = (point.x().ok_or(BadKey)?, point.y().ok_or(BadKey)?);
     // COSE_Key {1: 2 (EC2), 3: -7 (ES256), -1: 1 (P-256), -2: x, -3: y}, in CTAP2 canonical order.
     let cose = [&[0xa5, 0x01, 0x02, 0x03, 0x26, 0x20, 0x01, 0x21, 0x58, 0x20][..], x, &[0x22, 0x58, 0x20], y].concat();
@@ -167,6 +167,22 @@ mod tests {
         assert_eq!(hex::encode(&sig), include_str!("../tests/passkey-assertion.hex").trim());
         let att = attestation(&p).unwrap();
         assert_eq!(hex::encode(&att), include_str!("../tests/passkey-attestation.hex").trim());
+    }
+
+    /// Stored passkeys are PKCS#8 bytes, so the encoding must not drift with the p256 crate: this is the RFC 6979
+    /// key exactly as OpenSSL writes it (`openssl pkcs8 -topk8`), and as p256 0.13 did.
+    #[test]
+    fn stored_keys_keep_their_encoding() {
+        let der = hex::decode(concat!(
+            "308187020100301306072a8648ce3d020106082a8648ce3d030107046d306b0201010420",
+            "c9afa9d845ba75166b5c215767b1d6934e50c3db36e89b127b8a622b120f6721",
+            "a1440342000460fed4ba255a9d31c961eb74c6356d68c049b8923b61fa6ce669622e60f29fb6",
+            "7903fe1008b8bc99a41ae9e95628bc64f2f1b20c2d7e9f5177a3c294d4462299",
+        ))
+        .unwrap();
+        let p = Passkey { private_key: B64(der.clone()), ..fixed(0) };
+        assert_eq!(hex::encode(attestation(&p).unwrap()), include_str!("../tests/passkey-attestation.hex").trim(), "stored keys still read");
+        assert_eq!(fixed(0).private_key.0, der, "new keys are written as before");
     }
 
     #[test]

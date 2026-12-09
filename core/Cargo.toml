@@ -22,7 +22,7 @@ idna = "1"
 idna_adapter = "=1.1.0"
 # P-256 ECDSA for passkeys (passkey.rs, the `passkey` feature: the apps sign with it; the
 # browser builds leave it out, since it pulls in a getrandom that needs JavaScript glue).
-p256 = { version = "0.13", default-features = false, features = ["ecdsa", "pkcs8", "alloc"], optional = true }
+p256 = { version = "0.14", default-features = false, features = ["ecdsa", "pkcs8", "alloc"], optional = true }
 # ML-KEM-768, the post-quantum half of sealing to someone (crypto::seal_to).
 # `hazmat` for encapsulate_deterministic, fed from getrandom like everything else here.
 ml-kem = { version = "0.3.4", default-features = false, features = ["hazmat", "zeroize"] }

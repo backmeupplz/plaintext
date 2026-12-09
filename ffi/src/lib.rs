@@ -926,7 +926,8 @@ pub fn totp_code(spec: String) -> Option<TotpCode> {
     let t = now();
     let (code, remaining) = tools::totp(&spec, t)?;
     let (next, _) = tools::totp(&spec, t + remaining)?;
-    let period = spec.split(['?', '&']).find_map(|kv| kv.strip_prefix("period=")).and_then(|v| v.parse().ok()).unwrap_or(30);
+    // At time 0 the whole period remains: the period exactly as `totp` read it.
+    let (_, period) = tools::totp(&spec, 0)?;
     Some(TotpCode { code, remaining, period, next })
 }
 
@@ -2567,7 +2568,8 @@ impl PlaintextApp {
                 // Locks in the file's order: accounts, then rows.
                 let first = self.accounts.read().expect("lock").first().map(|a| a.id.clone());
                 let page = format!("https://{rp_id}");
-                let editable: std::collections::HashSet<(String, String)> = self.vaults.read().expect("lock").iter().filter(|v| matches!(v.role, Some(Role::Writer | Role::Owner))).map(|v| (v.account_id.clone(), v.id.clone())).collect();
+                // As below: only vaults this account is alone in (the roster lists just us).
+                let editable: std::collections::HashSet<(String, String)> = self.vaults.read().expect("lock").iter().filter(|v| matches!(v.role, Some(Role::Writer | Role::Owner)) && v.members.len() <= 1).map(|v| (v.account_id.clone(), v.id.clone())).collect();
                 let rows = self.rows.read().expect("lock");
                 let mine: Vec<&Row> = rows.iter().filter(|r| !r.item.archived && editable.contains(&(r.account.clone(), r.vault.to_string()))).collect();
                 let held = mine.iter().find(|r| r.item.passkeys.iter().any(|q| q.rp_id == rp_id && q.user_handle.0 == user_handle));
@@ -2602,7 +2604,9 @@ impl PlaintextApp {
             let candidates: Vec<(Hex, Hex, &Item)> = s
                 .vaults
                 .iter()
-                .filter(|(vid, _)| pulled.contains(vid) && writable(s, vid).is_ok())
+                // Only vaults nobody else is in: a member of a shared one could plant a login there for the
+                // passkey (with its private key) to land in.
+                .filter(|(vid, _)| pulled.contains(vid) && writable(s, vid).is_ok() && s.private_vault(vid))
                 .flat_map(|(vid, v)| v.items().map(move |(iid, it)| (*vid, *iid, it)))
                 .filter(|(_, _, it)| !it.archived)
                 .collect();

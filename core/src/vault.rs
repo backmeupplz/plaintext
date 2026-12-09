@@ -103,8 +103,12 @@ fn key_ad(vault: &Hex, epoch: u64, username: &str) -> Vec<u8> {
     [ad("vault-key", &[&vault.0]), epoch.to_be_bytes().to_vec(), username.as_bytes().to_vec()].concat()
 }
 
+fn key_check_msg(vault: &Hex, epoch: u64) -> Vec<u8> {
+    [b"plaintext/v1/key-check".as_slice(), &vault.0, &epoch.to_be_bytes()].concat()
+}
+
 fn key_check(vk: &Key, vault: &Hex, epoch: u64) -> B64 {
-    B64(hmac(&vk[..], &[b"plaintext/v1/key-check".as_slice(), &vault.0, &epoch.to_be_bytes()].concat()).to_vec())
+    B64(hmac(&vk[..], &key_check_msg(vault, epoch)).to_vec())
 }
 
 fn wrap(vk: &Key, vault: &Hex, epoch: u64, m: &Member) -> Result<WrappedKey, Error> {
@@ -512,7 +516,7 @@ impl Vault {
                 let wrapped = resp.key.as_ref().ok_or(Error::NotMember)?;
                 let raw = open_from(&me.enc, &me.kem, &key_ad(&self.id, roster.epoch, &me.username), &wrapped.0)?;
                 let vk: Key = Zeroizing::new(raw[..].try_into().map_err(|_| Error::Tampered)?);
-                if key_check(&vk, &self.id, roster.epoch) != roster.key_check {
+                if !hmac_ok(&vk[..], &key_check_msg(&self.id, roster.epoch), &roster.key_check.0) {
                     return Err(Error::Tampered);
                 }
                 B64(vk.to_vec())
@@ -850,6 +854,10 @@ impl Vault {
         if self.role(&me.username, now).is_none_or(|r| r < Role::Writer) {
             return Err(Error::ReadOnly);
         }
+        // Its other devices would refuse it (`open_json`), so it would hold the vault back there instead.
+        if self.dirty.iter().filter_map(|id| self.entries.get(id)).any(|e| crate::too_deep(&e.item)) {
+            return Err(Error::BadJson);
+        }
         let vk = self.key()?;
         let (mut upserts, mut used) = (Vec::new(), 0);
         for id in self.dirty.iter().take_while(|_| budget > 0) {
@@ -1029,6 +1037,31 @@ mod tests {
         b.last = a.last.clone();
         b.counter = 1;
         assert!(!a.same_head(&b));
+    }
+
+    /// An item nested near serde_json's limit parses alone but not inside the
+    /// device's snapshot, which would be dropped with its rollback guard. A hostile
+    /// writer's push of one (an honest `push` refuses it) is refused like any blob
+    /// that doesn't parse, and the vault keeps its last verified state.
+    #[test]
+    fn deeply_nested_items_are_refused() {
+        let kr = crate::Keyring::new("alice");
+        let me = kr.me();
+        let (mut v, nv) = Vault::create(&me, "x").unwrap();
+        let mut device = Vault::new(v.id);
+        let first = VaultResponse { counter: 1, rosters: vec![nv.roster.clone()], manifests: vec![nv.manifest.clone()], key: Some(nv.keys[0].key.clone()), sealed: Some(nv.sealed.clone()), ..Default::default() };
+        device.apply(&first, &mut kr.clone(), 0).unwrap();
+        let mut deep = Item::default();
+        deep.extra.insert("x".into(), serde_json::from_str(&format!("{}1{}", "[".repeat(124), "]".repeat(124))).unwrap());
+        // What a client without the check would push.
+        let (id, vk) = (Hex([2; 16]), v.key().unwrap());
+        let blob = seal_json(&vk, &v.item_ad(&id), &deep);
+        let (manifest, sealed) = v.seal_manifest(&me, &vk, 0, 0, BTreeMap::from([(id, h(&blob))]));
+        let resp = VaultResponse { counter: 2, manifests: vec![manifest], items: vec![ItemBlob { id, blob: B64(blob) }], sealed: Some(sealed), ..Default::default() };
+        assert_eq!(device.apply(&resp, &mut kr.clone(), 0).err(), Some(Error::BadJson));
+        assert_eq!(device.counter, 1, "it keeps its last verified state");
+        v.put(id, deep);
+        assert_eq!(v.push(&me, 0).err(), Some(Error::BadJson), "an honest push refuses it");
     }
 
     /// With nothing pending, an older app's snapshot holds the server's copies,

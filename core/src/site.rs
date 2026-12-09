@@ -48,6 +48,11 @@ pub fn site(host: &str) -> String {
 /// that idna refuses is only lowercased: a newer browser may load labels from a
 /// Unicode version these tables don't know yet.
 fn ascii_host(host: &str) -> Option<String> {
+    // DNS names stop at 253 bytes. A longer one (any vault writer can save it) isn't a site, and `site` would take
+    // time growing with the square of its length on every page the extension sees.
+    if host.len() > 1024 {
+        return None;
+    }
     let host = if host.starts_with('[') || host.parse::<std::net::IpAddr>().is_ok() {
         host.to_ascii_lowercase()
     } else {
@@ -58,7 +63,7 @@ fn ascii_host(host: &str) -> Option<String> {
         }
     };
     let host = host.trim_end_matches('.');
-    (!host.split('.').any(str::is_empty) && !host.contains(char::is_whitespace)).then(|| host.into())
+    (host.len() <= 253 && !host.split('.').any(str::is_empty) && !host.contains(char::is_whitespace)).then(|| host.into())
 }
 
 /// `(scheme, host, port)` of a URL as people save them: `https://a.com/x`,

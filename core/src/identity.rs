@@ -173,6 +173,10 @@ impl Keyring {
         match self.contacts.get(username) {
             Some(c) if c.sign_pk == *sign_pk && c.enc_pk == *enc_pk && c.kem_pk == *kem_pk => Ok(false),
             Some(_) => Err(Error::KeyChanged(username.into())),
+            // A roster's members aren't self-signed identities, so their sealing keys are checked here. Not the
+            // signing key: `grant` never checked it, so an honest owner's roster may list one a hostile owner made
+            // up, and nothing can verify with such a key anyway.
+            None if enc_pk.0.len() != 32 || !valid_kem_pk(&kem_pk.0) => Err(Error::BadJson),
             None => {
                 self.contacts.insert(username.into(), Contact { sign_pk: sign_pk.clone(), enc_pk: enc_pk.clone(), kem_pk: kem_pk.clone(), verified: false });
                 Ok(true)
@@ -265,7 +269,7 @@ impl Keyring {
         for u in users {
             let Some(inv) = &u.invite else { continue };
             let Some(secret) = self.invites.get(&inv.id) else { continue };
-            if hmac(&secret.0, &u.identity.body.0)[..] != inv.proof.0[..] {
+            if !hmac_ok(&secret.0, &u.identity.body.0, &inv.proof.0) {
                 continue;
             }
             match self.pin_identity(&u.identity) {
@@ -286,7 +290,7 @@ impl Keyring {
 pub fn check_identity(signed: &Signed) -> Result<Identity, Error> {
     let unverified: Identity = serde_json::from_slice(&signed.body.0).map_err(|_| Error::BadJson)?;
     let id: Identity = verify_doc(signed, "identity", &unverified.sign_pk.0)?;
-    if signed.signer != id.username || !valid_kem_pk(&id.kem_pk.0) || !valid_sign_pk(&id.sign_pk.0) {
+    if signed.signer != id.username || !valid_keys(&id.sign_pk.0, &id.enc_pk.0, &id.kem_pk.0) {
         return Err(Error::BadSignature);
     }
     Ok(id)

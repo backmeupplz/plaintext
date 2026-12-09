@@ -1109,7 +1109,7 @@ pub fn qr_path(text: &str) -> Option<(usize, String)> {
 
 /// The text of the first QR code in a greyscale picture (`width` × `height` bytes).
 pub fn read_qr(width: usize, height: usize, luma: &[u8]) -> Option<String> {
-    if width == 0 || luma.len() != width * height {
+    if width == 0 || width.checked_mul(height) != Some(luma.len()) {
         return None;
     }
     let mut img = rqrr::PreparedImage::prepare_from_greyscale(width, height, |x, y| luma[y * width + x]);

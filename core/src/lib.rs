@@ -129,7 +129,45 @@ pub(crate) fn seal_json<T: Serialize>(key: &Key, ad: &[u8], v: &T) -> Vec<u8> {
 }
 
 pub(crate) fn open_json<T: for<'de> Deserialize<'de>>(key: &Key, ad: &[u8], blob: &[u8]) -> Result<T, Error> {
-    serde_json::from_slice(&open(key, ad, blob)?).map_err(|_| Error::BadJson)
+    let raw = open(key, ad, blob)?;
+    // An item nested near serde_json's limit of 128 parses alone but not inside a snapshot, which would then be
+    // dropped with its rollback guard: refuse it here, like any other blob that doesn't parse.
+    if json_depth(&raw) > MAX_DEPTH {
+        return Err(Error::BadJson);
+    }
+    serde_json::from_slice(&raw).map_err(|_| Error::BadJson)
+}
+
+/// Far deeper than anything Plaintext writes (about 10): the deepest an item can be and still sit in the device's
+/// snapshot, 3 levels down, under serde_json's limit (it takes 127). Older apps open a deeper one (up to 127) but
+/// can't keep their snapshot of its vault, and since they capped neither imports nor the inbox, one could in theory
+/// have stored it (about 120 levels of extra data); newer devices refuse that vault until it's deleted from an older one.
+const MAX_DEPTH: usize = 124;
+
+/// Whether an item nests deeper than devices open (`open_json`). Where items come in (the inbox, imports) they're
+/// kept out, an edit keeps under it (`Item::edit`), and a push refuses one, so no device stores an item its other
+/// devices would refuse.
+pub fn too_deep(item: &Item) -> bool {
+    json_depth(&serde_json::to_vec(item).expect("serializable")) > MAX_DEPTH
+}
+
+/// The deepest nesting of arrays and objects in JSON text, strings skipped.
+fn json_depth(json: &[u8]) -> usize {
+    let (mut depth, mut max, mut string, mut escaped) = (0usize, 0, false, false);
+    for &b in json {
+        match (string, escaped, b) {
+            (true, true, _) => escaped = false,
+            (true, false, b'\\') => escaped = true,
+            (true, false, b'"') | (false, _, b'"') => string = !string,
+            (false, _, b'[' | b'{') => {
+                depth += 1;
+                max = max.max(depth);
+            }
+            (false, _, b']' | b'}') => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+    }
+    max
 }
 
 // ---------- Accounts ----------
@@ -288,7 +326,15 @@ pub fn receive(keyring: &Keyring, s: &Signed, now: u64) -> Result<(Message, Cont
     }
     let me = keyring.me();
     let raw = open_from(&me.enc, &me.kem, &message_ad(&m.id, &s.signer, &m.to), &m.sealed.0)?;
-    let content = serde_json::from_slice(&raw).map_err(|_| Error::BadJson)?;
+    // Content wraps the item one level down.
+    if json_depth(&raw) > MAX_DEPTH + 1 {
+        return Err(Error::BadJson);
+    }
+    // Only the current fields, as `send` sends them: an older or hostile sender's passkeys, files or history stay out.
+    let content = match serde_json::from_slice(&raw).map_err(|_| Error::BadJson)? {
+        Content::Item(it) => Content::Item(Box::new(it.shareable())),
+        c => c,
+    };
     Ok((m, content))
 }
 

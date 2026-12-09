@@ -1919,3 +1919,191 @@ fn hidden_notes_flag() {
     assert!(hidden.shareable().conceal_notes);
     assert!(hidden.matches("step"), "search still finds it");
 }
+
+/// A Secret Key with a multi-byte character where the 26 data characters end is
+/// refused, not a panic (a scanned device code can hold anything).
+#[test]
+fn secret_key_with_non_ascii_is_refused() {
+    for s in [format!("A1{}€", "0".repeat(25)), format!("A1{}é1", "0".repeat(25)), "A1€€€€€€€€€".into()] {
+        assert_eq!(SecretKey::parse(&s).err(), Some(Error::BadSecretKey), "{s}");
+    }
+}
+
+/// Keys nobody could seal to, or whose fingerprint could shift bytes from one
+/// field to the next, are never pinned: not from an identity, nor from a roster.
+/// (An identity must also have a valid signing key; a roster member needn't.)
+#[test]
+fn malformed_keys_are_never_pinned() {
+    let (mut a, b) = pair();
+    let bm = b.me();
+    let (s, e, k) = (bm.sign_pk(), bm.enc_pk(), bm.kem_pk());
+    let mut fresh = Keyring::new("carol");
+    for (e2, k2) in [(&B64(vec![9; 31]), &k), (&B64([&e.0[..], &[0]].concat()), &k), (&e, &B64(vec![0; 1183]))] {
+        assert_eq!(fresh.pin("bob", &s, e2, k2), Err(Error::BadJson));
+    }
+    // A signing key nobody can verify with is harmless, and an honest owner's older roster may list one.
+    assert_eq!(fresh.pin("mallory", &B64(s.0[..32].to_vec()), &e, &k), Ok(true));
+    assert_eq!(fresh.pin("bob", &s, &e, &k), Ok(true));
+    // A self-signed identity with a 33-byte X25519 key.
+    let id = Identity { username: "bob".into(), kind: Kind::Human, owner: None, sign_pk: s.clone(), enc_pk: B64(vec![1; 33]), kem_pk: k.clone() };
+    assert_eq!(crate::identity::check_identity(&bm.sign_doc("identity", &id)).err(), Some(Error::BadSignature));
+    // A roster an owner signed that lists someone with such a key doesn't verify.
+    let (am, a0) = (a.me(), a.clone());
+    let (v, nv) = Vault::create(&am, "x").unwrap();
+    let mut g = v.grant(&am, &a, "bob", Role::Reader, None, 0).unwrap();
+    let mut r: Roster = serde_json::from_slice(&g.roster.body.0).unwrap();
+    r.members.iter_mut().find(|m| m.username == "bob").unwrap().enc_pk = B64(vec![1; 33]);
+    g.roster = am.sign_doc("roster", &r);
+    let mut log = Log::new(&nv);
+    log.roster(&g);
+    a.contacts.remove("bob");
+    assert_eq!(Vault::new(v.id).apply(&log.full("alice"), &mut a, 0).err(), Some(Error::BadJson));
+    // One listing someone with a signing key nobody can verify with still opens: an older owner's
+    // `grant` copied that key unchecked, and such a member can sign nothing.
+    let mut g = v.grant(&am, &a0, "bob", Role::Reader, None, 0).unwrap();
+    let mut r: Roster = serde_json::from_slice(&g.roster.body.0).unwrap();
+    r.members.iter_mut().find(|m| m.username == "bob").unwrap().sign_pk = B64(vec![1; 32]);
+    g.roster = am.sign_doc("roster", &r);
+    let mut log = Log::new(&nv);
+    log.roster(&g);
+    let mut fresh_a = a0.clone();
+    fresh_a.contacts.remove("bob");
+    assert!(Vault::new(v.id).apply(&log.full("alice"), &mut fresh_a, 0).is_ok());
+}
+
+/// The depth scanner skips strings and their escapes.
+#[test]
+fn json_depth_skips_strings() {
+    assert_eq!(json_depth(br#"{"a":["[[[","\\\"{{"],{"b":{}}}"#), 3);
+}
+
+/// A host longer than DNS allows isn't a site, and checking one takes no time.
+#[test]
+fn absurdly_long_hosts_are_cheap() {
+    let host = format!("{}com", "a.".repeat(200_000));
+    let t = std::time::Instant::now();
+    let _ = crate::site::site(&host);
+    assert!(t.elapsed().as_secs() < 2, "{:?}", t.elapsed());
+}
+
+/// A received item keeps only what `send` sends, whatever an older or hostile sender put in.
+#[test]
+fn received_items_are_only_their_current_fields() {
+    let (a, b) = pair();
+    let mut it = login("Bank", "hunter2");
+    add_key(&mut it, 7);
+    it.history.push(serde_json::json!({"title": "Bank", "password": "old"}));
+    let id = Hex(random());
+    let mut json = serde_json::to_vec(&Content::Item(Box::new(it))).unwrap();
+    pad(&mut json);
+    let c = a.me();
+    let bob = a.contacts.get("bob").unwrap();
+    let sealed = seal_to(&bob.enc_pk.0, &bob.kem_pk.0, &message_ad(&id, "alice", "bob"), &json).unwrap();
+    let s = c.sign_doc("message", &Message { id, to: "bob".into(), kind: MessageKind::Item, expires: None, sealed: B64(sealed) });
+    let Content::Item(got) = receive(&b, &s, 0).unwrap().1 else { panic!("an item") };
+    assert_eq!((got.password.as_str(), got.passkeys.len(), got.history.len()), ("hunter2", 0, 0));
+}
+
+/// Links in the server's account answer go only to Stripe's and the stores' own pages.
+#[test]
+fn manage_links_are_the_stores_subscription_pages() {
+    for bad in ["https://play.google.com/store/apps/details?id=evil", "https://apps.apple.com/app/id1", "https://play.google.com/store/account/subscriptions/../x"] {
+        assert!(!crate::api::manage_page(bad), "{bad}");
+    }
+    assert!(crate::api::manage_page("https://play.google.com/store/account/subscriptions"));
+}
+
+/// Invisible characters a server could hide text with are dropped from what it names.
+#[test]
+fn safe_text_drops_tag_characters() {
+    assert_eq!(crate::api::safe_text("a\u{e0041}\u{206a}\u{2800}\u{fffb}b", 10, false), "ab");
+    let wales = "\u{1f3f4}\u{e0067}\u{e0062}\u{e0077}\u{e006c}\u{e0073}\u{e007f}";
+    assert_eq!(crate::api::safe_text(&format!("Team {wales}"), 20, false), format!("Team {wales}"));
+    // Nothing hides behind one: not past the cancel tag, nor capitals or spaces.
+    assert_eq!(crate::api::safe_text("a\u{1f3f4}\u{e0067}\u{e007f}\u{e0041}\u{e0020}\u{e0069}b", 20, false), "a\u{1f3f4}\u{e0067}\u{e007f}b");
+    assert_eq!(crate::api::safe_text("\u{1f3f4}\u{e0041}x", 20, false), "\u{1f3f4}x");
+    // Unended, or too long, a run goes; a real flag after it stays.
+    let (hidden, flag, cancel) = ("\u{e0068}\u{e0069}\u{e0064}\u{e0065}", "\u{1f3f4}", "\u{e007f}");
+    assert_eq!(crate::api::safe_text(&format!("{flag}{hidden}x{wales}"), 30, false), format!("{flag}x{wales}"));
+    assert_eq!(crate::api::safe_text(&format!("{flag}{hidden}{hidden}{cancel}"), 30, false), "\u{1f3f4}");
+    assert_eq!(crate::api::safe_text(&format!("{flag}{hidden}"), 30, false), "\u{1f3f4}");
+    // Cut short, a flag stays bare rather than keep tags its cancel tag no longer ends.
+    assert_eq!(crate::api::safe_text(&format!("Team {wales}"), 8, false), "Team \u{1f3f4}");
+    assert_eq!(crate::api::safe_text(&format!("Team {wales}ab"), 8, false), "Team \u{1f3f4}");
+    assert_eq!(crate::api::safe_text("abcdef", 3, false), "abc");
+}
+
+/// An attachment's name is never a Windows device or a drive-relative path.
+#[test]
+fn attachment_names_are_never_windows_devices() {
+    use crate::item::safe_file_name;
+    assert_eq!(safe_file_name("C:secret.txt"), "Csecret.txt");
+    assert_eq!(safe_file_name("a.txt:stream"), "a.txtstream");
+    assert_eq!(safe_file_name("CON"), "_CON");
+    assert_eq!(safe_file_name("nul.txt"), "_nul.txt");
+    assert_eq!(safe_file_name("com1.log"), "_com1.log");
+    assert_eq!(safe_file_name("comic.txt"), "comic.txt");
+    assert_eq!(safe_file_name("COM¹"), "_COM¹");
+    assert_eq!(safe_file_name("lpt9.txt"), "_lpt9.txt");
+}
+
+/// No device stores an item its other devices would refuse: it's refused on the way
+/// in from the inbox, and a push won't send one.
+#[test]
+fn too_deep_items_never_go_out() {
+    let nested = serde_json::from_str::<serde_json::Value>(&format!("{}1{}", "[".repeat(125), "]".repeat(125))).unwrap();
+    let mut deep = login("deep", "pw");
+    deep.sections.push(Section { title: String::new(), fields: vec![Field { label: "x".into(), kind: "text".into(), value: String::new(), extra: [("x".to_string(), nested)].into_iter().collect() }] });
+    assert!(too_deep(&deep) && !too_deep(&login("fine", "pw")));
+    let me = Keyring::new("alice").me();
+    let (mut v, _) = Vault::create(&me, "x").unwrap();
+    v.put(Hex([1; 16]), deep.clone());
+    assert_eq!(v.push(&me, 0).err(), Some(Error::BadJson));
+    // From the inbox: `send` would send it as it is (sections are shareable).
+    let (a, b) = pair();
+    let s = send(&a.me(), &a, "bob", &Content::Item(Box::new(deep)), None).unwrap();
+    assert_eq!(receive(&b, &s, 0).err(), Some(Error::BadJson));
+}
+
+/// An item just under the cap stays under it when edited: the earlier version, two
+/// levels deeper, is left out of its history rather than stopping the vault's pushes.
+#[test]
+fn editing_an_item_at_the_cap_still_pushes() {
+    let mut depth = 100;
+    let item = |n: usize| {
+        let mut it = login("deep", "pw");
+        it.extra.insert("x".into(), serde_json::from_str(&format!("{}1{}", "[".repeat(n), "]".repeat(n))).unwrap());
+        it
+    };
+    while !too_deep(&item(depth + 1)) {
+        depth += 1;
+    }
+    let mut it = item(depth);
+    assert!(!too_deep(&it));
+    it.edit(Item { password: "new".into(), ..it.clone() }, 1);
+    assert!(!too_deep(&it) && it.history.is_empty() && it.password_history.len() == 1);
+    let me = Keyring::new("alice").me();
+    let (mut v, _) = Vault::create(&me, "x").unwrap();
+    v.put(Hex([1; 16]), it);
+    assert!(v.push(&me, 0).is_ok());
+}
+
+/// The cap is exactly what the device's snapshot can hold: an item at it restores,
+/// one level more is too deep.
+#[test]
+fn the_depth_cap_is_what_a_snapshot_holds() {
+    let at = |n: usize| {
+        let mut it = login("deep", "pw");
+        it.extra.insert("x".into(), serde_json::from_str(&format!("{}1{}", "[".repeat(n), "]".repeat(n))).unwrap());
+        it
+    };
+    let n = (1..200).find(|&n| too_deep(&at(n))).unwrap() - 1;
+    assert_eq!(json_depth(&serde_json::to_vec(&at(n)).unwrap()), MAX_DEPTH);
+    let me = Keyring::new("alice").me();
+    let (mut v, _) = Vault::create(&me, "x").unwrap();
+    v.put(Hex([1; 16]), at(n));
+    let account = Account { id: [1; 16], account_key: random_key() };
+    assert!(Vault::restore(&account, v.id, &v.snapshot(&account)).is_ok());
+    v.put(Hex([2; 16]), at(n + 1));
+    assert!(Vault::restore(&account, v.id, &v.snapshot(&account)).is_err(), "one level more breaks the snapshot");
+}
