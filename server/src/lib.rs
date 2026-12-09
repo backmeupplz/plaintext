@@ -3,7 +3,7 @@
 //! Every rule here is also checked by the clients; the server's checks only stop
 //! honest-but-buggy or unauthorized callers, never the server itself.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::net::{IpAddr, Ipv6Addr, SocketAddr};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -723,18 +723,30 @@ async fn answer_pairing(State(db): State<Db>, axum::Extension(takers): axum::Ext
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// Mailboxes a `take` is waiting on: one at a time each, so whoever opened one can't
-/// hold thousands of waits open on it. Waits sleep until some mailbox is answered
-/// (the `Notify`), rather than asking the database over and over.
+/// Mailboxes a `take` is waiting on, each with the one wait it serves: a new take ends
+/// the one before (a client whose connection dropped without a FIN comes back to a
+/// wait the server still holds, which would otherwise take the answer to nowhere), so
+/// whoever opened one can't hold many waits open on it. Waits sleep until some mailbox
+/// is answered (the `Notify`), rather than asking the database over and over.
 #[derive(Clone, Default)]
-struct Takers(Arc<Mutex<HashSet<Id>>>, Arc<tokio::sync::Notify>);
+struct Takers(Arc<Mutex<HashMap<Id, Arc<tokio::sync::Notify>>>>, Arc<tokio::sync::Notify>);
 
-/// A `take` in progress; its mailbox is free again when it ends, or its client goes.
-struct Taking(Takers, Id);
+/// A `take` in progress, woken when a newer one ends it; its mailbox is free again
+/// when it ends, or its client goes, unless a newer one took over.
+struct Taking(Takers, Id, Arc<tokio::sync::Notify>);
+
+impl Taking {
+    fn current(&self) -> bool {
+        lock(&(self.0).0).get(&self.1).is_some_and(|n| Arc::ptr_eq(n, &self.2))
+    }
+}
 
 impl Drop for Taking {
     fn drop(&mut self) {
-        lock(&(self.0).0).remove(&self.1);
+        let mut takers = lock(&(self.0).0);
+        if takers.get(&self.1).is_some_and(|n| Arc::ptr_eq(n, &self.2)) {
+            takers.remove(&self.1);
+        }
     }
 }
 
@@ -742,7 +754,7 @@ impl Drop for Taking {
 async fn take_pairing(State(db): State<Db>, axum::Extension(takers): axum::Extension<Takers>, Path(id): Path<Hex>, Json(req): Json<PairingTake>) -> R<Json<PairingTaken>> {
     let deadline = tokio::time::Instant::now() + PAIRING_WAIT;
     let token = sha256(req.token.as_bytes());
-    let mut taking = None;
+    let mut taking: Option<Taking> = None;
     loop {
         // Listening before the look, so an answer between the two still wakes this.
         let answered = takers.1.notified();
@@ -755,18 +767,33 @@ async fn take_pairing(State(db): State<Db>, axum::Extension(takers): axum::Exten
                 .optional()
                 .map_err(db_err)?
                 .ok_or(PAIRING_GONE)?;
-            if taking.is_none() {
-                if !lock(&takers.0).insert(id.0) {
-                    return Err((StatusCode::CONFLICT, "already waiting for this code's answer"));
+            match &taking {
+                // Only the token's holder gets here, so only it ends an older wait.
+                None => {
+                    let me = Arc::new(tokio::sync::Notify::new());
+                    if let Some(old) = lock(&takers.0).insert(id.0, me.clone()) {
+                        // A permit, so the old wait ends even if it isn't asleep yet.
+                        old.notify_one();
+                    }
+                    taking = Some(Taking(takers.clone(), id.0, me));
                 }
-                taking = Some(Taking(takers.clone(), id.0));
+                // Checked under the database's lock, so an ended wait never takes the answer.
+                Some(t) if !t.current() => return Err((StatusCode::CONFLICT, "a newer wait for this code's answer took over")),
+                Some(_) => {}
             }
             if let Some(sealed) = sealed {
                 db.execute("DELETE FROM pairings WHERE id = ?", [&id.0[..]]).map_err(db_err)?;
                 return Ok(Json(PairingTaken { sealed: Some(B64(sealed)) }));
             }
         }
-        if tokio::time::timeout_at(deadline, answered).await.is_err() {
+        let ended = taking.as_ref().expect("registered above").2.clone();
+        let woken = async {
+            tokio::select! {
+                _ = answered => {}
+                _ = ended.notified() => {}
+            }
+        };
+        if tokio::time::timeout_at(deadline, woken).await.is_err() {
             return Ok(Json(PairingTaken { sealed: None }));
         }
     }

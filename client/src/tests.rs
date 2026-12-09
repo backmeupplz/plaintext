@@ -524,17 +524,21 @@ fn signing_in_by_showing_a_code() {
     let req = alice.pairing_request(&code).unwrap();
     // The address only when it's worth showing: a loopback one is a proxy's.
     assert_eq!((req.device.as_str(), req.ip.as_str()), ("Linux", ""));
-    // The new device is already waiting when the answer comes, and only one wait at a time.
-    let (a, b) = std::thread::scope(|t| {
-        let (a, b) = (t.spawn(|| new.wait()), t.spawn(|| new.wait()));
-        std::thread::sleep(std::time::Duration::from_secs(2));
+    // The new device is already waiting when the answer comes, and only one wait at a time:
+    // a new one ends the one before (whose connection may have dropped without the server
+    // noticing), so the answer goes to the device that's still there.
+    let got = std::thread::scope(|t| {
+        let old = t.spawn(|| new.wait());
+        std::thread::sleep(std::time::Duration::from_secs(1));
+        let started = std::time::Instant::now();
+        let got = t.spawn(|| new.wait());
+        assert_eq!(status(old.join().unwrap()), 409, "the newer wait took over");
+        assert!(started.elapsed() < std::time::Duration::from_secs(5), "at once, not when its 20 seconds end");
+        std::thread::sleep(std::time::Duration::from_secs(1));
         alice.answer_pairing(&req, &sk).unwrap();
-        (a.join().unwrap(), b.join().unwrap())
+        got.join().unwrap()
     });
-    let answer = Some(("alice".into(), sk.encode()));
-    let (got, other) = if a.as_ref().is_ok_and(|r| *r == answer) { (a, b) } else { (b, a) };
-    assert_eq!(got.unwrap(), answer);
-    assert_eq!(status(other), 409, "one wait per mailbox");
+    assert_eq!(got.unwrap(), Some(("alice".into(), sk.encode())));
     login(&url, "alice pw", &SecretKey::parse(&sk.encode()).unwrap());
     // Single use: answered and taken, the mailbox is gone.
     assert_eq!(status(new.wait()), 404);
