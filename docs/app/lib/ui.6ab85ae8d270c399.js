@@ -15,7 +15,7 @@ export async function ask(action, data = {}) {
   // No answer, or none coming (the browser stopped the background meanwhile): not the browser's own words.
   const r = await chrome.runtime.sendMessage({ action, ...data }).catch(() => null)
   if (!r) throw Object.assign(new Error('Plaintext is restarting. Try again.'), { name: 'busy' })
-  if (r.error) throw Object.assign(new Error(r.error.message), { name: r.error.name })
+  if (r.error) throw Object.assign(new Error(r.error.message), r.error) // `was` too, from putItem
   return r.ok
 }
 

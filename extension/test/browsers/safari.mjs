@@ -103,6 +103,17 @@ const offsite = await p.evaluate(() => chrome.runtime.sendMessage({ action: 'fil
 await p.close().catch(() => {})
 check(offsite.error?.name === 'refused' && (await field('otp')) === '' && codeAsks() === before, `never fills, or even asks for, a code on another site (${offsite.error?.message})`)
 
+// Safari's full view is the Mac app: Open Plaintext asks the app to come forward. Nothing to add or edit here.
+{
+  await site.goto(`${SITE}/login`)
+  const p = await popup()
+  check(!(await p.$('[aria-label="New login"]')), 'no adding logins in Safari’s popup: the app does that')
+  await p.click('[aria-label="Open Plaintext"]')
+  for (let t = 0; t < 50 && !asked().some((a) => a.action === 'open'); t++) await sleep(100)
+  check(asked().some((a) => a.action === 'open'), 'Open Plaintext asks the app to open')
+  await p.close().catch(() => {})
+}
+
 await browser.close()
 console.log(failures ? `[safari] ${failures} FAILED` : '[safari] all passed')
 process.exit(failures ? 1 : 0)

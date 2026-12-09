@@ -13,9 +13,11 @@
 //            question goes to the app instead (lib/app.js, DESIGN "Unlocking through the desktop app")
 //   session  session:<key>  token + Account Key while unlocked (memory only, gone when the browser closes)
 //            lockAt, lastSync, pending:<tabId> (a submitted login waiting for the user to save it)
+//   local    rev:<key>  a new value with each write of local:<key>, here or by the full view (app.html, the web
+//            app's pages), which opens the same accounts from session:<key> and keeps their copies too
 //            signin:<key> a sign-in waiting for the account's security key (holds the Account Unlock Key)
 //            pairing {id, secret} a pairing with the app whose code is showing in Settings
-import init, { Account, PendingSignIn, generate, insecureUrl, openForKey, sealForKey, strength, totp } from './pkg/plaintext_wasm.js'
+import init, { Account, PendingSignIn, generate, insecureUrl, newItemId, openForKey, sealForKey, strength, totp } from './pkg/plaintext_wasm.js'
 import { appMode, pairingCode } from './lib/app.js'
 import { send } from './lib/net.js'
 import { fail, filledFirst, fillLogin, fillTab, hostOf, rememberFill, tabPage } from './lib/tabs.js'
@@ -37,12 +39,35 @@ const KEY_RP = 'plaintext.invalid'
 chrome.storage.session.setAccessLevel?.({ accessLevel: 'TRUSTED_CONTEXTS' })
 
 const open = new Map() // key -> Account (wasm)
+/** What this background last saw of each account in `open`: its session:<key> and the rev:<key> of its copies. */
+const seen = new Map()
 let chain = Promise.resolve()
-/** One core call at a time: a Rust session can't serve two at once. */
+/** One core call at a time: a Rust session can't serve two at once. Also one at a time with the full view's
+ *  (web/core.js `shared`), whose changes this picks up first, so neither writes over the other's copies. */
 function serial(fn) {
-  const run = chain.then(fn)
+  const run = chain.then(() =>
+    navigator.locks.request('plaintext-core', async () => {
+      await dropChanged()
+      return fn()
+    }),
+  )
   chain = run.catch(() => {})
   return run
+}
+
+/** Drop the open accounts the full view changed (a newer copy, or another session): `account` opens them again. */
+async function dropChanged() {
+  if (!open.size) return
+  const keys = [...open.keys()]
+  const s = await chrome.storage.session.get(keys.map((k) => `session:${k}`))
+  const r = await chrome.storage.local.get(keys.map((k) => `rev:${k}`))
+  for (const k of keys) {
+    const w = seen.get(k)
+    if (w && w.state === s[`session:${k}`] && w.rev === (r[`rev:${k}`] ?? null)) continue
+    open.get(k).free()
+    open.delete(k)
+    seen.delete(k)
+  }
 }
 
 const local = async (k) => (await chrome.storage.local.get(k))[k]
@@ -51,12 +76,16 @@ const accounts = async () => (await local('accounts')) ?? []
 const settings = async () => ({ lockMinutes: 10, ...(await local('settings')) })
 
 async function save(key, acct) {
-  await chrome.storage.local.set({ [`local:${key}`]: acct.localState() })
+  const rev = crypto.randomUUID()
+  await chrome.storage.local.set({ [`local:${key}`]: acct.localState(), [`rev:${key}`]: rev })
+  if (open.get(key) === acct && seen.has(key)) seen.get(key).rev = rev
 }
 
 async function remember(a, acct) {
+  const state = acct.sessionState()
   open.set(a.key, acct)
-  await chrome.storage.session.set({ [`session:${a.key}`]: acct.sessionState() })
+  seen.set(a.key, { state, rev: (await local(`rev:${a.key}`)) ?? null })
+  await chrome.storage.session.set({ [`session:${a.key}`]: state })
 }
 
 /** The server's notice, until it's dismissed: said to be from the server, as plain text. No network. */
@@ -109,6 +138,7 @@ async function logout(a, token) {
 async function forget(key) {
   open.get(key)?.free()
   open.delete(key)
+  seen.delete(key)
   await chrome.storage.session.remove([`session:${key}`, `notice:${key}`])
 }
 
@@ -119,7 +149,7 @@ async function account(a) {
   const state = await session(`session:${a.key}`)
   if (!state) return null
   await ready
-  const copies = await local(`local:${a.key}`)
+  const { [`local:${a.key}`]: copies, [`rev:${a.key}`]: rev = null } = await chrome.storage.local.get([`local:${a.key}`, `rev:${a.key}`])
   let acct
   if (copies) {
     acct = Account.restore(send, a.server, state, copies)
@@ -132,6 +162,7 @@ async function account(a) {
     }
   }
   open.set(a.key, acct)
+  seen.set(a.key, { state, rev })
   return acct
 }
 
@@ -145,20 +176,38 @@ async function unlocked() {
   return out
 }
 
-async function touch() {
+/** `atLeast` ms: the full view's upload or import, whose next word may be a minute away in a hidden tab. */
+async function touch(atLeast = 0) {
   const { lockMinutes } = await settings()
-  await chrome.storage.session.set({ lockAt: Date.now() + lockMinutes * 60_000 })
+  await chrome.storage.session.set({ lockAt: Date.now() + Math.max(lockMinutes * 60_000, atLeast) })
   chrome.alarms.create('autolock', { periodInMinutes: 1 })
 }
 
-async function lock() {
+/** Lock at once: the sessions leave storage before anything else, so neither the full view nor a call still
+ *  holding the core (an upload of the full view's, say) can pick them up again. The rest of locking waits its turn. */
+async function lockNow() {
+  const all = await chrome.storage.session.get(null)
+  // What it read, not what an unlock wrote since: that one stays, as if it came after.
+  await chrome.storage.session.remove(Object.keys(all))
+  chrome.alarms.clear('autolock')
+  serial(() => lock(all)).catch(() => {})
+}
+
+/** `all`: what storage.session held, which `lockNow` took out already. */
+async function lock(all = null) {
   for (const acct of open.values()) acct.free()
   open.clear()
-  const all = await chrome.storage.session.get(null)
+  seen.clear()
+  if (!all) {
+    all = await chrome.storage.session.get(null)
+    await chrome.storage.session.clear()
+    chrome.alarms.clear('autolock')
+  }
   // Sign-ins the server finished hold sessions and trust: end them, not just forget them.
-  for (const k of Object.keys(all)) if (k.startsWith('signin:')) await dropSignIn(k)
-  await chrome.storage.session.clear()
-  chrome.alarms.clear('autolock')
+  for (const [k, p] of Object.entries(all)) {
+    const done = k.startsWith('signin:') && p && JSON.parse(p.state).done
+    if (done) await endSession(p.server, done[0])
+  }
   // The save offers went with storage.session; so do their badges.
   for (const k of Object.keys(all)) if (k.startsWith('pending:')) await badge(Number(k.slice(8)), false)
   // End the sessions on the server too, so a copied token stops working.
@@ -168,13 +217,21 @@ async function lock() {
   }
 }
 
+/** Someone is using the full view (web/core.js `nudge`): the idle time starts again, while anything is unlocked. */
+async function touchFromView(busy) {
+  const s = await chrome.storage.session.get(null)
+  if (s.lockAt && Date.now() > s.lockAt) await lockNow()
+  else if (Object.keys(s).some((k) => k.startsWith('session:'))) await touch(busy ? 2 * 60_000 : 0)
+  return true
+}
+
 async function lockIfIdle() {
   const at = await session('lockAt')
   if (at && Date.now() > at) await lock()
 }
 
 chrome.alarms.onAlarm.addListener((alarm) => {
-  if (alarm.name === 'autolock') serial(lockIfIdle)
+  if (alarm.name === 'autolock') session('lockAt').then((at) => at && Date.now() > at && lockNow())
   if (alarm.name === 'signin-expire') serial(awaitingKey)
   if (alarm.name === 'clear-clipboard') clearClipboard()
 })
@@ -341,7 +398,7 @@ async function fromPage(msg) {
         await forget(a.key)
       }
       await dropSignIn(`signin:${msg.key}`)
-      await chrome.storage.local.remove(`local:${msg.key}`)
+      await chrome.storage.local.remove([`local:${msg.key}`, `rev:${msg.key}`])
       await chrome.storage.local.set({ accounts: all.filter((x) => x.key !== msg.key) })
       // Its save offers have nowhere to go now.
       for (const [k, p] of Object.entries(await chrome.storage.session.get(null))) {
@@ -353,7 +410,8 @@ async function fromPage(msg) {
       return { rpId: KEY_RP, passkeys }
     }
     case 'settings':
-      await chrome.storage.local.set({ settings: { lockMinutes: Number(msg.lockMinutes) || 10 } })
+      // The full view's own settings (the breach check) stay.
+      await chrome.storage.local.set({ settings: { ...(await local('settings')), lockMinutes: Number(msg.lockMinutes) || 10 } })
       // A new idle time counts from now (lockAt is set only while something is unlocked).
       if (await session('lockAt')) await touch()
       return true
@@ -462,8 +520,47 @@ async function fromPage(msg) {
     case 'copied':
       chrome.alarms.create('clear-clipboard', { delayInMinutes: CLEAR_AFTER_S / 60 })
       return true
+    case 'vaults': {
+      // Where the popup can add a login: every unlocked account's vaults that take new items, its default first.
+      const out = []
+      for (const [a, acct] of await unlocked()) for (const v of JSON.parse(acct.vaults())) if (v.writable) out.push({ key: a.key, account: `${a.username} on ${hostOf(a.server)}`, id: v.id, name: v.name, default: v.default })
+      await touch()
+      return out
+    }
+    case 'putItem':
+      return putItem(msg)
+    case 'newItemId':
+      await ready
+      return newItemId()
   }
   throw fail('refused', `unknown action ${msg.action}`)
+}
+
+/** Save a login from the popup's editor: `item` whole, as `item` gave it (`was`, JSON, the copy the editor
+ *  opened: refused if a sync changed it meanwhile), or a new one (`fresh`, its `id` from the first try, if
+ *  any). Kept here when it can't be sent, as the web app's are. Gives `{id}`. */
+async function putItem({ key, vault, id, fresh, item, was }) {
+  const [a, acct] = (await unlocked()).find(([x]) => x.key === key) ?? []
+  if (!acct) throw fail('locked', 'Unlock Plaintext first.')
+  await touch()
+  if (was && JSON.stringify(JSON.parse(acct.item(vault, id))) !== was) throw fail('changed', 'This item was changed on another device while you were editing it. Open it again to see the change.')
+  id ||= newItemId()
+  try {
+    await acct.putItem(vault, id, !!fresh, JSON.stringify(item))
+  } catch (e) {
+    // What the editor's next try may replace, read in this same turn, so a sync landing before that try still
+    // counts as a change (web/core.js `putItem` does the same).
+    if (was) try { e.was = JSON.stringify(JSON.parse(acct.item(vault, id))) } catch {}
+    if (e.name === 'signed_out') {
+      await save(a.key, acct)
+      await forget(a.key)
+    }
+    throw e
+  } finally {
+    // A refusal may still have kept the change here (out of storage, say).
+    if (open.get(a.key) === acct) await save(a.key, acct)
+  }
+  return { id }
 }
 
 /** Run `f(acct, a)` on an unlocked account; an ended session locks it again. */
@@ -603,7 +700,7 @@ async function finishKey({ key, recovery, assertion }) {
   const a = all.find((x) => x.key === key)
   if (!a) {
     // Removed while the server finished it: end that session, and with it the trust it came with.
-    await endSession(p.server, JSON.parse(acct.sessionState()).token)
+    await endSession(p.server, acct.token())
     acct.free()
     throw fail('refused', REMOVED)
   }
@@ -649,7 +746,7 @@ async function unlock(password, key) {
     // password leaves one that still works alone.
     let acct
     try {
-      const r = await Account.unlock(send, a.server, password, a.sealed, DEVICE, a.trust)
+      const r = await unlockWith(a, password)
       const pending = r.pending()
       if (pending) {
         results.push(await awaitKey(a.key, a.server, pending))
@@ -669,6 +766,24 @@ async function unlock(password, key) {
   }
   if (results.some((r) => r.ok)) await touch()
   return results
+}
+
+/** Sign in with the account's sealed Secret Key, or, after a password change in the full view whose answer
+ *  never came (web/core.js `changePassword`), with the copy sealed under the new password (`next`): whichever
+ *  the server takes is kept from then on. */
+async function unlockWith(a, password) {
+  const go = (sealed) => Account.unlock(send, a.server, password, sealed, DEVICE, a.trust)
+  let r, sealed = a.sealed
+  try {
+    r = await go(sealed)
+  } catch (e) {
+    if (!a.next) throw e
+    r = await go((sealed = a.next)).catch((e2) => {
+      throw e.name === 'tampered' ? e2 : e
+    })
+  }
+  if (a.next) await chrome.storage.local.set({ accounts: (await accounts()).map((x) => (x.key === a.key ? { ...x, sealed, next: undefined } : x)) })
+  return r
 }
 
 // ---------- Unlocking with a security key (DESIGN "Security keys") ----------
@@ -731,7 +846,8 @@ async function keySession(a, name, k, password, cred, output) {
     throw fail('refused', 'That password signs in to a different account.')
   }
   try {
-    return { acct, token, account_id, session: await sessionId(token), sealed: sealForKey(state, output, cred) }
+    // `trust`: the token the session came with, which the full view checks before using it (web/core.js `unlockKey`).
+    return { acct, token, account_id, session: await sessionId(token), sealed: sealForKey(state, output, cred), trust: a.trust ?? null }
   } catch (e) {
     send('POST', `${a.server}/v1/logout`, token).catch(() => {})
     acct.free()
@@ -757,7 +873,7 @@ async function addKey({ key, name, kind: k, transports, password, cred, output }
   }
   a.seckeys.account_id = s.account_id
   const t = Array.isArray(transports) ? transports.filter((x) => typeof x === 'string').slice(0, 8) : []
-  a.seckeys.keys.push({ name, cred, ...(k === 'passkey' && { kind: k }), ...(t.length && { transports: t }), session: s.session, sealed: s.sealed, added: Date.now() })
+  a.seckeys.keys.push({ name, cred, ...(k === 'passkey' && { kind: k }), ...(t.length && { transports: t }), session: s.session, sealed: s.sealed, trust: s.trust, added: Date.now() })
   await chrome.storage.local.set({ accounts: all })
   return { name }
 }
@@ -808,12 +924,12 @@ async function unlockKey({ cred, output, password, renew }) {
     const s = await keySession(a, k.name, kind(k), password, cred, output)
     acct = s.acct
     const old = k.session
-    Object.assign(k, { session: s.session, sealed: s.sealed })
+    Object.assign(k, { session: s.session, sealed: s.sealed, trust: s.trust })
     // Saved over a fresh read, in case another key was added or removed meanwhile.
     const now = await accounts()
     const n = now.find((x) => x.key === a.key)?.seckeys?.keys.find((x) => x.session === old)
     if (n) {
-      Object.assign(n, { session: s.session, sealed: s.sealed })
+      Object.assign(n, { session: s.session, sealed: s.sealed, trust: s.trust })
       await chrome.storage.local.set({ accounts: now })
     }
   }
@@ -1058,6 +1174,9 @@ async function answer(msg, sender) {
   // Not one at a time: the app's prompt may wait for the person.
   if (!mine && msg?.action === 'passkey') return passkey(msg, sender)
   if (mine && (await local('app'))) return msg?.action === 'status' ? { ...(await viaApp.fromPage(msg)), app: true } : viaApp.fromPage(msg)
+  // Not behind a call that holds the core, which may be the full view's upload for minutes.
+  if (mine && msg?.action === 'lock') return lockNow().then(() => true)
+  if (mine && msg?.action === 'touch') return touchFromView(!!msg.busy)
   return serial(() => (mine ? fromPage(msg) : fromContent(msg, sender)))
 }
 
@@ -1065,7 +1184,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (sender.id !== chrome.runtime.id || msg?.action === 'wipe-clipboard') return false
   answer(msg, sender).then(
     (ok) => reply({ ok }),
-    (e) => reply({ error: { name: e?.name ?? 'error', message: e?.message ?? String(e) } }),
+    (e) => reply({ error: { name: e?.name ?? 'error', message: e?.message ?? String(e), ...(typeof e?.was === 'string' && { was: e.was }) } }),
   )
   return true
 })
@@ -1090,4 +1209,9 @@ chrome.tabs.onRemoved.addListener((tabId) => {
 })
 
 // First install: straight to adding an account.
-chrome.runtime.onInstalled.addListener(({ reason }) => reason === 'install' && chrome.runtime.openOptionsPage())
+chrome.runtime.onInstalled.addListener(({ reason }) => {
+  if (reason === 'install') chrome.runtime.openOptionsPage()
+  // The toolbar button's own menu (right-click): the full view.
+  chrome.contextMenus.create({ id: 'open-app', title: 'Open Plaintext', contexts: ['action'] }, () => void chrome.runtime.lastError)
+})
+chrome.contextMenus.onClicked.addListener(({ menuItemId }) => menuItemId === 'open-app' && chrome.tabs.create({ url: chrome.runtime.getURL('app.html') }))

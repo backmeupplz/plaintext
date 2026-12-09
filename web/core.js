@@ -14,28 +14,44 @@
 //   local:<key>  this device's vault and keyring copies, sealed with the Account Key
 //   settings  {lockMinutes, breachCheck}  (breachCheck: the person turned the breach check on)
 // Memory only: each unlocked account's session (token and Account Key, the key only inside the core), so reloading locks.
+//
+// Opened inside the browser extension (its full view, extension/package.py), the same pages keep nothing of
+// their own: the accounts, settings and copies are the extension's (storage.local, as background.js keeps
+// them), and the unlocked session is its `session:<key>` (storage.session), so one unlock serves the popup,
+// filling and this page. Each call here picks the accounts up from there first, under a lock the background
+// takes too (`shared`), locking and idling are the background's, and reloading or closing the page locks
+// nothing. See DESIGN "The extension's full view".
 import init, { Account, Pairing, deviceCode, generate, insecureUrl, isVerifyCode, itemKinds, itemTemplate, maxAttachment, newItemId, openForKey, openSecretKey, parseDeviceCode, qrCode, readQr, resealSecretKey, sealForKey, strength, totp, Watchtower } from './pkg/plaintext_wasm.js'
 import { send } from './lib/net.js'
 import { b64, useBackend } from './lib/ui.js'
 
 export { deviceCode, generate, insecureUrl, isVerifyCode, itemKinds, itemTemplate, maxAttachment, newItemId, parseDeviceCode, qrCode, readQr, strength, totp }
 
+/** This page is the browser extension's full view, not the web app. */
+export const EXTENSION = /^(chrome|moz)-extension:$/.test(location.protocol)
 /** Plaintext Cloud, or the server this copy of the app came from (a self-hosted one). */
-export const DEFAULT_SERVER = location.hostname === 'getplaintext.org' ? 'https://vault.getplaintext.org' : location.origin
+export const DEFAULT_SERVER = EXTENSION || location.hostname === 'getplaintext.org' ? 'https://vault.getplaintext.org' : location.origin
 export const CLEAR_S = 90
 const BROWSER = /Firefox\//.test(navigator.userAgent) ? 'Firefox' : /Edg\//.test(navigator.userAgent) ? 'Edge' : /Chrome\//.test(navigator.userAgent) ? 'Chrome' : /Safari\//.test(navigator.userAgent) ? 'Safari' : 'a browser'
-const DEVICE = `Web app in ${BROWSER}`
+// The extension's sessions are named as its background names them.
+const DEVICE = EXTENSION ? `${BROWSER === 'Firefox' ? 'Firefox' : 'Chrome'} extension` : `Web app in ${BROWSER}`
 /** The RP ID of the passkeys and security keys that unlock accounts here: this page's own host, so
- *  they're this origin's alone (the extension's are `plaintext.invalid`). Never an IP address,
- *  which WebAuthn refuses, so there `KEYS` is false and nothing offers them. */
-export const KEY_RP = location.hostname
+ *  they're this origin's alone, or in the extension `plaintext.invalid`, as its settings page uses
+ *  (DESIGN "Security keys"). Never an IP address, which WebAuthn refuses, so there `KEYS` is false
+ *  and nothing offers them. */
+export const KEY_RP = EXTENSION ? 'plaintext.invalid' : location.hostname
 export const KEYS = !!globalThis.PublicKeyCredential && !/^[\d.]+$|^\[/.test(KEY_RP)
+/** Whether this page can ask a security key for `server`'s own RP ID (signing in with one, adding one): a web
+ *  page only for its own host, the extension for any host it may reach (DESIGN "Signing in with a security key"). */
+export const keysFor = (server) => KEYS && (EXTENSION ? !/^[\d.]+$|^\[/.test(new URL(server).hostname) : new URL(server).origin === location.origin)
 /** The server forgets a sign-in waiting for its security key after 5 minutes. */
 const SIGNIN_FOR_MS = 5 * 60_000
 
 /** Load the core, after checking its bytes against the hash index.html pins. */
 export const ready = (async () => {
   if (!crypto.subtle) throw new Error('Plaintext needs a secure connection: open this page over https://.')
+  // Packaged with the extension, whose store signs it: no hash to check, nor any cache to get around.
+  if (EXTENSION) return void (await init({ module_or_path: new URL('pkg/plaintext_wasm_bg.wasm', import.meta.url) }))
   // Its file's name carries its hash (wasm/web.sh), so no cache can hand this page another build's.
   const { content: want, dataset } = document.querySelector('meta[name=plaintext-wasm]')
   const load = async (cache) => {
@@ -51,12 +67,14 @@ export const ready = (async () => {
 
 // ---------- Storage ----------
 
-const db = new Promise((resolve, reject) => {
-  const r = indexedDB.open('plaintext', 1)
-  r.onupgradeneeded = () => r.result.createObjectStore('kv')
-  r.onsuccess = () => resolve(r.result)
-  r.onerror = () => reject(r.error)
-})
+const db = EXTENSION
+  ? null
+  : new Promise((resolve, reject) => {
+      const r = indexedDB.open('plaintext', 1)
+      r.onupgradeneeded = () => r.result.createObjectStore('kv')
+      r.onsuccess = () => resolve(r.result)
+      r.onerror = () => reject(r.error)
+    })
 function store(mode, f) {
   return db.then(
     (d) =>
@@ -68,18 +86,23 @@ function store(mode, f) {
       }),
   )
 }
-const get = (k) => store('readonly', (s) => s.get(k))
+const get = EXTENSION ? async (k) => (await chrome.storage.local.get(k))[k] : (k) => store('readonly', (s) => s.get(k))
 /** The accounts, kept in memory too for the calls that can't wait for storage. */
 let accountsCache = []
+// ponytail: in the extension the accounts list is written outside the `plaintext-core` lock (Web Locks don't nest, and
+// some writes run inside a call), so a key added in the full view at the very moment Settings adds another could
+// lose one; take that lock around each read-modify-write if that's ever seen.
 async function saveAccounts(list) {
   if (!held) throw fail('busy', 'Plaintext is open in another tab.')
   accountsCache = list
   await set('accounts', list)
 }
-const set = (k, v) => store('readwrite', (s) => s.put(v, k))
-const del = (k) => store('readwrite', (s) => s.delete(k))
+const set = EXTENSION ? (k, v) => chrome.storage.local.set({ [k]: v }) : (k, v) => store('readwrite', (s) => s.put(v, k))
+const del = EXTENSION ? (k) => chrome.storage.local.remove(k.startsWith('local:') ? [k, `rev:${k.slice(6)}`] : k) : (k) => store('readwrite', (s) => s.delete(k))
 
 export const accounts = async () => (await get('accounts')) ?? []
+/** The extension is paired with the desktop app, whose vaults it fills from instead (extension/lib/app.js). */
+export const appPaired = async () => EXTENSION && !!(await get('app'))
 export async function settings() {
   const s = { lockMinutes: 10, breachCheck: false, ...(await get('settings')) }
   lockMs = s.lockMinutes * 60_000
@@ -104,7 +127,7 @@ const fresh = () => cut.signal.aborted && (cut = new AbortController())
 let transfers = 0
 /** One core call at a time: a Rust session can't serve two at once. */
 function serial(fn) {
-  const run = chain.then(fn)
+  const run = chain.then(EXTENSION ? () => locking.then(() => shared(fn)) : fn)
   chain = run.catch(() => {})
   return run
 }
@@ -115,6 +138,8 @@ const hostOf = (url) => new URL(url).host
  *  or http://) are two accounts. Never one of the `username@host` keys kept before, which have no `://`. */
 function keyOf(username, server) {
   const u = new URL(server)
+  // The extension's background keys them `username@host`, and so must this page in the extension.
+  if (EXTENSION) return `${username}@${u.host}`
   return `${username}@${u.protocol}//${u.host}${u.pathname.replace(/\/+$/, '')}`
 }
 const TAKEN_OVER = 'Plaintext was opened in another tab while this was saving, so the change may not have been kept. Check it there.'
@@ -129,6 +154,9 @@ function checkServer(server) {
     throw fail('refused', "That doesn't look like a server address. It looks like https://vault.example.com.")
   }
   if (u.protocol !== 'https:' && u.protocol !== 'http:') throw fail('refused', 'A server address starts with https://.')
+  // The extension's pages reach any server, as its background does, which takes the same addresses.
+  if (EXTENSION && insecureUrl(server)) throw fail('refused', "That address isn't https://. Plain http:// works only on this computer and private networks, because anyone on the way could take over the sign-in.")
+  if (EXTENSION) return
   // Browsers let an https:// page reach plain http:// only on this computer.
   if (insecureUrl(server) || (u.protocol === 'http:' && !['localhost', '127.0.0.1'].includes(u.hostname))) {
     throw fail('refused', "That address isn't https://. The web app reaches plain http:// only on this computer; for a server on your network, give it an https:// address (a Tailscale name gets one for free).")
@@ -141,6 +169,13 @@ const unmerged = new Set()
  *  while it's still signed in here, and never over copies that couldn't be merged. */
 async function save(key, acct) {
   dropWatch()
+  // A new `rev` with them, so the background (or another tab) picks these up before its next call (`pickUp`).
+  if (EXTENSION && accountsCache.some((x) => x.key === key) && !unmerged.has(key)) {
+    const rev = crypto.randomUUID()
+    await chrome.storage.local.set({ [`local:${key}`]: acct.localState(), [`rev:${key}`]: rev })
+    if (open.get(key) === acct && seen.has(key)) seen.get(key).rev = rev
+    return
+  }
   // A tab another one took over never writes: that tab keeps the copies now.
   if (held && accountsCache.some((x) => x.key === key) && !unmerged.has(key)) await set(`local:${key}`, acct.localState())
 }
@@ -197,6 +232,7 @@ async function settle(key, acct, at, server) {
   stillOurs(at, server, acct)
   open.set(key, acct)
   tokens.set(key, acct.token())
+  if (EXTENSION) await publish(key, acct)
   await save(key, acct)
   try {
     problems.push(...(await syncOne(key, acct)))
@@ -254,12 +290,16 @@ function endSession(server, token, force = false) {
   logout(true).catch(() => logout(false)).catch(() => {})
 }
 
-/** Drop an account's session here. One still busy with a call is freed once that call ends. */
-function forget(key) {
+/** Drop an account's session here. One still busy with a call is freed once that call ends. In the extension
+ *  its session goes for the popup and the background too, unless `here` (they dropped it, or this page
+ *  picks up a newer one). */
+function forget(key, here = false) {
   handlers.stopBreaches() // its items go no further, to Have I Been Pwned either
   dropWatch()
   const acct = open.get(key)
   open.delete(key)
+  seen.delete(key)
+  if (EXTENSION && !here) chrome.storage.session.remove([`session:${key}`, `notice:${key}`]).catch(() => {})
   if (sessionIds.has(key)) dropToken(tokens.get(key))
   tokens.delete(key)
   sessionIds.delete(key)
@@ -335,7 +375,7 @@ function keyStepFor(key, server, p, sealed) {
   // A web page can ask a key only for its own host: a copy on the server's own address asks it here,
   // others go to the approval page or take a recovery code.
   const request = JSON.parse(p.request())
-  return { key, server, page: p.page(), request: { ...request, allow: KEYS && request.rpId === KEY_RP && new URL(server).origin === location.origin ? request.allow : [] }, ok: false, error: 'key_needed' }
+  return { key, server, page: p.page(), request: { ...request, allow: keysFor(server) && (EXTENSION || request.rpId === KEY_RP) ? request.allow : [] }, ok: false, error: 'key_needed' }
 }
 
 // ---------- Locking ----------
@@ -352,7 +392,8 @@ export const whenLocked = (f) => (onLock = f)
  *  this also runs on the first touch and whenever the page comes back. */
 function idleCheck() {
   dropExpired()
-  if (!open.size || Date.now() - lastActive <= lockMs) return false
+  // In the extension, the background keeps the time (`lockAt`), told of what people do here (`nudge`).
+  if (EXTENSION || !open.size || Date.now() - lastActive <= lockMs) return false
   lock()
   return true
 }
@@ -360,6 +401,7 @@ function idleCheck() {
  *  A touch that locks goes no further: not to the view it was aimed at, nor (as the
  *  click a tap makes) to whatever the unlock page puts under the finger. */
 function touch(e) {
+  if (EXTENSION) nudge()
   if (!idleCheck()) return (lastActive = Date.now())
   e.stopPropagation()
   if (e.type !== 'pointerdown' && e.type !== 'touchstart') return
@@ -372,18 +414,29 @@ function touch(e) {
 for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchstart']) addEventListener(ev, touch, { passive: true, capture: true })
 for (const ev of ['focus', 'pageshow']) addEventListener(ev, idleCheck)
 document.addEventListener('visibilitychange', idleCheck)
+// The extension's idle time is the background's (`lockAt`), whose alarm may be a minute away: coming back to this
+// tab after it shows nothing meanwhile.
+if (EXTENSION)
+  for (const [t, ev] of [[window, 'focus'], [window, 'pageshow'], [document, 'visibilitychange']])
+    t.addEventListener(ev, async () => {
+      const { lockAt } = await chrome.storage.session.get('lockAt')
+      if (open.size && lockAt && Date.now() > lockAt) lock()
+    })
 // Reloading or closing the tab locks, and locking ends the server sessions; a page
 // kept in the back/forward cache comes back locked.
-addEventListener('pagehide', () => (open.size || pending.size) && lock())
+// Not in the extension, whose session the popup and filling use too.
+addEventListener('pagehide', () => !EXTENSION && (open.size || pending.size) && lock())
 
 let locks = 0 // how many times Plaintext has locked, so a call that outlived a lock can tell
-/** Lock every account; `quiet`: without showing the unlock page (another tab took over). */
-export function lock(quiet = false) {
+/** Lock every account; `quiet`: without showing the unlock page (another tab took over). In the extension the
+ *  background locks them all, ending their sessions, unless `here`: it has (`pickUp`). */
+export function lock(quiet = false, here = false) {
   locks++
   cut.abort()
   handlers.stopBreaches()
   dropWatch()
-  for (const key of [...open.keys()]) signOut(key)
+  for (const key of [...open.keys()]) EXTENSION ? forget(key, true) : signOut(key)
+  if (EXTENSION && !here) lockEverywhere()
   // Only a copy of ours that's still waiting to be cleared.
   if (clearTimer && document.hasFocus()) {
     navigator.clipboard.writeText('').catch(() => {})
@@ -404,7 +457,8 @@ setInterval(async () => {
   if (!open.size && !pending.size) return
   // An import or attachment the person started counts as use while it runs, so idle can't cut it short,
   // but never across a sleep or a frozen tab.
-  if ((importing || transfers) && awake) lastActive = now
+  if ((importing || transfers) && awake) EXTENSION ? tell('touch', { busy: true }) : (lastActive = now)
+  if (EXTENSION) return
   await settings()
   idleCheck()
 }, 15_000)
@@ -415,7 +469,8 @@ let held = false
 /** Whether this tab holds the accounts (no other tab took over). */
 export const holding = () => held
 export function holdTab(onLost, steal = false) {
-  if (!navigator.locks) return Promise.resolve((held = true))
+  // The extension's tabs pick up each other's changes before each call instead (`shared`).
+  if (EXTENSION || !navigator.locks) return Promise.resolve((held = true))
   return new Promise((resolve) => {
     navigator.locks
       .request('plaintext-app', steal ? { steal: true } : { ifAvailable: true }, (l) => {
@@ -443,11 +498,150 @@ function dropPairing() {
   if (p && !waiting.has(p)) p.free()
 }
 
+// ---------- In the extension: its accounts and session, shared with the background ----------
+
+/** What this page last saw of each account it has open: the extension's `session:<key>`, and the `rev:<key>`
+ *  written with its copies. A different one is someone else's (the popup's unlock, the background's save):
+ *  this page opens the account afresh from them. */
+const seen = new Map()
+
+/** Tell the background something, never waiting for it: it answers in its turn under the lock `shared` holds. */
+const tell = (action, data = {}) => chrome.runtime.sendMessage({ action, ...data }).catch(() => {})
+
+/** The background's lock, once it has taken the sessions out of storage: until then no call here starts, or it
+ *  would open them again (`pickUp`). Awaited before the Web Lock, which the background's lock needs too. */
+let locking = Promise.resolve()
+function lockEverywhere() {
+  // The background gone (restarting): the sessions leave storage anyway, unended, as closing the browser leaves them.
+  const gone = async () => {
+    const s = await chrome.storage.session.get(null)
+    await chrome.storage.session.remove(Object.keys(s).filter((k) => k.startsWith('session:')))
+  }
+  locking = chrome.runtime
+    .sendMessage({ action: 'lock' })
+    .then((r) => (r?.ok ? null : gone()))
+    .catch(gone)
+    .catch(() => {})
+}
+
+/** Run `fn` on the accounts as the extension has them now, under the lock the background's own calls
+ *  take too (background.js `serial`), so neither writes over copies the other changed meanwhile. */
+function shared(fn) {
+  return navigator.locks.request('plaintext-core', async () => {
+    await pickUp()
+    return fn()
+  })
+}
+
+/** Open here what the extension has unlocked, as it has it now, and drop what it has locked. */
+async function pickUp() {
+  // A lock while this waits (here, or elsewhere while nothing is open here) opens nothing: checked after each wait.
+  const at = locks
+  const s = await chrome.storage.session.get(null)
+  accountsCache = await accounts()
+  const had = open.size
+  // Left alone too long: the background's lock ends the sessions, and its alarm may not have come yet.
+  if (s.lockAt && Date.now() > s.lockAt) {
+    if (had) lock()
+    else tell('lock')
+    return
+  }
+  const revs = await chrome.storage.local.get(accountsCache.map((a) => `rev:${a.key}`))
+  let dropped = false
+  for (const key of [...open.keys()])
+    if (!s[`session:${key}`] || !accountsCache.some((a) => a.key === key)) {
+      forget(key, true)
+      dropped = true
+    }
+  for (const a of accountsCache) {
+    const state = s[`session:${a.key}`]
+    const rev = revs[`rev:${a.key}`] ?? null
+    const was = seen.get(a.key)
+    if (!state || (open.has(a.key) && was?.state === state && was.rev === rev)) continue
+    if (open.has(a.key)) forget(a.key, true)
+    const copies = await get(`local:${a.key}`)
+    let acct
+    try {
+      // As the background picks one up after the browser suspended it: from the copies, with no network.
+      acct = copies ? Account.restore(net, a.server, state, copies) : await Account.resume(net, a.server, state)
+    } catch {
+      continue // shown as locked; unlocking again opens it afresh
+    }
+    if (locks !== at || (await chrome.storage.session.get(`session:${a.key}`))[`session:${a.key}`] !== state) {
+      acct.free()
+      if (locks !== at) return
+      continue
+    }
+    const token = JSON.parse(state).token
+    fresh() // a lock here or elsewhere cut the last one's attachments
+    open.set(a.key, acct)
+    tokens.set(a.key, token)
+    seen.set(a.key, { state, rev })
+    const id = await sessionId(token)
+    if (locks !== at) return // its lock (`lock`) dropped it again, and anything opened before it
+    // A key's own session, which no logout here may end (`endSession`), as locking leaves it.
+    if (a.seckeys?.keys.some((k) => k.session === id)) {
+      sessionIds.set(a.key, id)
+      holdToken(token)
+    }
+  }
+  // Locked elsewhere: this page shows it at once. Unlocked elsewhere while this page showed none: it opens.
+  if (had && !open.size) lock(false, true)
+  else if (dropped || (!had && open.size)) onLock()
+}
+
+/** An account this page opened is the extension's to use now: the popup, filling and the background's lock. */
+async function publish(key, acct) {
+  const state = acct.sessionState()
+  const rev = (await chrome.storage.local.get(`rev:${key}`))[`rev:${key}`] ?? null
+  // One this page couldn't open (no copies here, and no network) ends now, as the background's unlock ends it.
+  const was = (await chrome.storage.session.get(`session:${key}`))[`session:${key}`]
+  const old = was && JSON.parse(was).token
+  const a = accountsCache.find((x) => x.key === key)
+  if (old && old !== acct.token() && a) {
+    const id = await sessionId(old)
+    if (!a.seckeys?.keys.some((k) => k.session === id)) endSession(a.server, old)
+  }
+  // Locked meanwhile (the listener dropped it): not written back, so it ends here, where only this page has it
+  // (a key's own session is held, and stays).
+  if (open.get(key) !== acct) return void (a && endSession(a.server, acct.token()))
+  await chrome.storage.session.set({ [`session:${key}`]: state })
+  seen.set(key, { state, rev })
+  tell('touch') // starts the idle time
+}
+
+/** What people do here keeps the extension unlocked, as using the popup does: told at most twice a minute. */
+let nudged = 0
+function nudge() {
+  if (!open.size || Date.now() - nudged < 30_000) return
+  nudged = Date.now()
+  tell('touch')
+}
+
+// Locked or unlocked elsewhere (the popup, the idle time, another tab): this page follows at once, not at its next call.
+if (EXTENSION)
+  chrome.storage.onChanged.addListener((changes, area) => {
+    // Paired with the desktop app meanwhile: the vaults are the app's now (app.js `start`).
+    if (area === 'local' && 'app' in changes) return location.reload()
+    if (area !== 'session') return
+    // Gone: dropped here at once, not after a call that holds the core (an upload, say), which this cuts off.
+    const gone = Object.keys(changes).filter((k) => k.startsWith('session:') && !changes[k].newValue && open.has(k.slice(8)))
+    if (gone.length) {
+      for (const k of gone) forget(k.slice(8), true)
+      if (!open.size) lock(false, true)
+      else onLock()
+    }
+    // New while this page has none open: opened.
+    if (!open.size && Object.keys(changes).some((k) => k.startsWith('session:') && changes[k].newValue)) serial(() => {}).catch(() => {})
+  })
+
 // ---------- What the page asks (lib/ui.js `ask`) ----------
 
 const handlers = {
   async state() {
     await ready
+    // What the extension has unlocked now (`pickUp`).
+    if (EXTENSION) await serial(() => {})
     accountsCache = await accounts()
     return {
       accounts: accountsCache.map((a) => ({
@@ -633,7 +827,7 @@ const handlers = {
     // A background sync that finds Plaintext left alone too long locks instead: no use of keys that should be gone.
     if (idleCheck()) return []
     const problems = []
-    for (const key of open.keys()) {
+    for (const key of [...open.keys()]) {
       try {
         problems.push(...(await serial(() => syncOne(key, acct(key)))))
       } catch (e) {
@@ -903,6 +1097,8 @@ const handlers = {
     // The server ended its sessions with it: nothing to log out.
     const gone = passkeysOf(accountsCache.find((a) => a.key === key))
     forget(key)
+    // The background's own leftovers too: a sign-in waiting for its key, save offers and their badges.
+    if (EXTENSION) await chrome.runtime.sendMessage({ action: 'remove', key }).catch(() => {})
     accountsCache = accountsCache.filter((a) => a.key !== key)
     // Gone on the server, so gone here even if another tab took over meanwhile.
     await set('accounts', (await accounts()).filter((a) => a.key !== key))
@@ -1076,7 +1272,7 @@ const handlers = {
       if (!a?.seckeys) throw fail('refused', GONE)
       a.seckeys.account_id = s.account_id
       const t = Array.isArray(transports) ? transports.filter((x) => typeof x === 'string').slice(0, 8) : []
-      a.seckeys.keys.push({ name, cred, ...(k === 'passkey' && { kind: k }), ...(t.length && { transports: t }), session: s.session, sealed: s.sealed, ...(s.trust && { trust: s.trust }), added: Date.now() })
+      a.seckeys.keys.push({ name, cred, ...(k === 'passkey' && { kind: k }), ...(t.length && { transports: t }), session: s.session, sealed: s.sealed, trust: s.trust ?? null, added: Date.now() })
       await saveAccounts(all)
     } catch (e) {
       // Kept nowhere: a session nothing here can name again.
@@ -1120,7 +1316,8 @@ const handlers = {
       // Its session came with another trust token than this browser holds now (none, before the account's
       // first sign-in key): the server would refuse it changes to the keys and the password. It ends, and
       // the password renews it under this browser's token.
-      if ((k.trust ?? null) !== (a.trust ?? null)) {
+      // In the extension, a key added before keys kept `trust` (null for none) has nothing to compare: it's tried as it is.
+      if ((!EXTENSION || 'trust' in k) && (k.trust ?? null) !== (a.trust ?? null)) {
         endSession(a.server, mine[0], true)
         throw fail('signed_out', 'untrusted')
       }
@@ -1150,7 +1347,7 @@ const handlers = {
       const n = now.find((x) => x.key === a.key)?.seckeys?.keys.find((x) => x.cred === cred)
       try {
         if (!n) throw fail('refused', GONE)
-        Object.assign(n, { session: s.session, sealed: s.sealed, trust: s.trust })
+        Object.assign(n, { session: s.session, sealed: s.sealed, trust: s.trust ?? null })
         await saveAccounts(now)
       } catch (e) {
         acct.free()
@@ -1246,6 +1443,15 @@ const handlers = {
    *  sessions while it's unlocked (locked, their copies just go, and the sessions lapse within 30 days).
    *  Gives its passkeys, for the page to tell the password manager nothing uses them now. */
   async remove({ key }) {
+    // The background's, which also drops its waiting sign-ins and save offers; the session leaving storage drops it here.
+    if (EXTENSION) {
+      const r = await chrome.runtime.sendMessage({ action: 'remove', key }).catch(() => null)
+      if (!r) throw fail('busy', 'Plaintext is restarting. Try again.')
+      if (r.error) throw fail(r.error.name, r.error.message)
+      forget(key, true)
+      accountsCache = accountsCache.filter((x) => x.key !== key)
+      return r.ok
+    }
     const a = accountsCache.find((x) => x.key === key)
     const token = tokens.get(key)
     forget(key)
@@ -1267,10 +1473,14 @@ const handlers = {
   async setSettings(s) {
     await set('settings', { ...(await settings()), ...s })
     await settings()
+    // A new idle time counts from now, as the extension's own settings page has it.
+    if (EXTENSION) tell('touch')
   },
 
   /** What to say after a copy (lib/ui.js `copy`). */
   copied() {
+    // The background clears it, even once this page is closed.
+    if (EXTENSION) return tell('copied'), `Copied. Clears in ${CLEAR_S} s.`
     clearLater()
     // Only Chromium lets a page write the clipboard later, without a click.
     return navigator.userAgentData

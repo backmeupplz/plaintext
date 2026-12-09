@@ -35,6 +35,9 @@ export function appMode(native, copied) {
         return native(msg.action, msg)
       case 'copied':
         return copied()
+      // The full view is the app's own window here.
+      case 'openApp':
+        return native('open')
       case 'list':
         return list(msg.tabId, msg.query ?? '')
       case 'fill':

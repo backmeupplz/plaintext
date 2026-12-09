@@ -31,6 +31,8 @@ function answer(m) {
       return [codes()[0], 30 - (Math.floor(Date.now() / 1000) % 30)]
     case 'copied':
       return { count: 0, seconds: 90 }
+    case 'open':
+      return true
   }
   throw { name: 'refused', message: 'Do this in the Plaintext app.' }
 }

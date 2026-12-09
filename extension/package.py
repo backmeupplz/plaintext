@@ -8,6 +8,10 @@ Writes extension/dist/{chrome,firefox}/ (load either unpacked) and
 plaintext-chrome-<v>.zip / plaintext-firefox-<v>.xpi (unsigned).
 With N the manifest version is 0.1.0.N, so each test build has its own.
 
+Both carry the full view, app.html: the web app (web/) packaged whole, with this
+extension's own wasm and no code from anywhere else, which web/core.js runs on
+the extension's accounts and unlocked session (DESIGN "The extension's full view").
+
     python3 extension/package.py safari OUT   # the Safari extension's files, into OUT
 
 The Safari extension is built into the Mac app by Xcode (apple/), which runs the
@@ -15,6 +19,7 @@ last form. It needs no WebAssembly: safari.js asks the app, which holds the vaul
 """
 import json
 import pathlib
+import re
 import shutil
 import sys
 import zipfile
@@ -34,7 +39,7 @@ def safari(m):
         m.pop(k, None)
     m["background"] = {"scripts": ["safari.js"], "type": "module", "persistent": False}
     # activeTab: Safari grants hosts per site, so opening the popup grants this tab.
-    m["permissions"] = [p for p in m["permissions"] if p not in ("offscreen", "unlimitedStorage")] + ["nativeMessaging", "activeTab"]
+    m["permissions"] = [p for p in m["permissions"] if p not in ("offscreen", "unlimitedStorage", "contextMenus")] + ["nativeMessaging", "activeTab"]
     # No network and no WebAssembly: everything goes through the app.
     m["content_security_policy"]["extension_pages"] = "default-src 'self'; script-src 'self'; connect-src 'none'; img-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
     return m
@@ -50,6 +55,23 @@ if build == "safari":
     sys.exit(0)
 FILES = ["manifest.json", "background.js", "content.js", "passkeys.js", "passkeys-relay.js", "popup.html", "popup.js", "popup.css", "setup.html", "setup.js",
          "setup.css", "offscreen.html", "offscreen.js", "lib", "icons", "pkg/plaintext_wasm.js", "pkg/plaintext_wasm_bg.wasm"]
+
+# The full view: the web app's files, as web/ has them, beside the extension's lib/ they import.
+WEB = {"app.js": "app.js", "core.js": "core.js", "style.css": "style.css", "favicon.svg": "favicon.svg"}
+
+
+def app_page():
+    """web/index.html as an extension page: the manifest's CSP instead of its own (which pins the hashed files the
+    web build publishes), so no import map (an inline script, which extension pages refuse) and no wasm pin."""
+    page = (here.parent / "web/index.html").read_text()
+    for pattern in (r'<meta http-equiv="Content-Security-Policy"[^>]*>\n', r'<script type="importmap"></script>\n', r'<meta name="plaintext-wasm">\n'):
+        page, n = re.subn(pattern, "", page)
+        if n != 1:
+            sys.exit(f"web/index.html no longer has what package.py takes out of it: {pattern}")
+    if "<script>" in page or "<script type=\"importmap\"" in page:
+        sys.exit("web/index.html has an inline script, which extension pages refuse")
+    return page
+
 
 if not (here / "pkg/plaintext_wasm_bg.wasm").exists():
     sys.exit("extension/pkg is missing: run wasm/build.sh extension first")
@@ -87,6 +109,9 @@ for name, manifest, skip, ext in [("chrome", {**base, "key": CHROME_KEY}, set(),
         src, dst = here / f, out / f
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copytree(src, dst) if src.is_dir() else shutil.copy2(src, dst)
+    for f, to in WEB.items():
+        shutil.copy2(here.parent / "web" / f, out / to)
+    (out / "app.html").write_text(app_page())
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     archive = dist / f"plaintext-{name}-{version}.{ext}"
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as z:

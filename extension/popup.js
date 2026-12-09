@@ -1,6 +1,7 @@
 // The toolbar popup: unlock, the current site's logins first, fill, copy, the
-// generator and an item view. Secrets come from the background one item at a
-// time, only when the user opens or copies them.
+// generator, an item view, and adding or editing a login. Secrets come from the
+// background one item at a time, only when the user opens or copies them.
+// Everything else is in the full view (app.html), or in Safari the Mac app.
 import { ask, busy, copy, el, explain, icon, iconButton, keyStep, monogram, problemText, useKeys } from './lib/ui.js'
 
 const main = document.getElementById('main')
@@ -18,6 +19,18 @@ function say(text, kind = '') {
 const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })
 const tabId = Number(new URLSearchParams(location.search).get('tab')) || tab?.id
 const openSettings = () => chrome.runtime.openOptionsPage().then(() => close())
+/** The full view (app.html, the web app inside the extension), or where the app keeps the vaults (Safari, or paired
+ *  with the desktop app) the app's own window. */
+async function openFull() {
+  if (!native) return chrome.tabs.create({ url: chrome.runtime.getURL('app.html') }).then(() => close())
+  try {
+    await ask('openApp')
+    close()
+  } catch {
+    say('Open the Plaintext app on this computer.', 'error')
+  }
+}
+const fullButton = () => iconButton('external-link', 'Open Plaintext', openFull)
 /** In Safari the Plaintext app holds the accounts (safari.js): it signs in,
  *  syncs and keeps the settings, and Touch ID, an Apple Watch or the Mac password unlocks. */
 let native = false
@@ -85,8 +98,8 @@ function welcome() {
       'section',
       { class: 'center' },
       el('p', {}, 'Your passwords, encrypted on your devices with post-quantum cryptography. Even a breached server sees them only as ciphertext.'),
-      el('p', { class: 'muted' }, 'Sign in with your server address, Secret Key and password to fill and save logins here.'),
-      el('button', { class: 'primary', onclick: openSettings }, icon('plus'), 'Add your account'),
+      el('p', { class: 'muted' }, 'Create an account, or sign in with your server address, Secret Key and password, to fill and save logins here.'),
+      el('div', { class: 'buttons' }, el('button', { class: 'primary', onclick: openFull }, 'Create an account'), el('button', { onclick: openSettings }, 'Sign in')),
     ),
   )
 }
@@ -109,7 +122,7 @@ function locked(accounts) {
     go,
     accounts.some((a) => !a.unlocked && a.keys.length) && keyButton(accounts.filter((a) => !a.unlocked).flatMap((a) => a.keys)),
   )
-  main.replaceChildren(header(iconButton('settings', 'Settings', openSettings)), form)
+  main.replaceChildren(header(fullButton(), iconButton('settings', 'Settings', openSettings)), form)
   pw.focus()
 }
 
@@ -130,7 +143,7 @@ function nativeLocked(accounts) {
     }
   }
   main.replaceChildren(
-    header(app ? iconButton('settings', 'Settings', openSettings) : null),
+    header(fullButton(), app ? iconButton('settings', 'Settings', openSettings) : null),
     el('div', { class: 'center' }, el('p', {}, `Unlock ${names(accounts)} to fill from your vaults.`), ...accounts.map(whyLocked).filter(Boolean).map((t) => el('p', { class: 'muted small-text' }, t)), err, go),
   )
   go.focus()
@@ -187,6 +200,7 @@ async function home(problems = []) {
   const note = el('div')
   main.replaceChildren(
     header(
+      native ? null : iconButton('plus', 'New login', () => editor()),
       iconButton('wand-sparkles', 'Generate a password', () => generator()),
       native ? null : iconButton('refresh-cw', 'Sync now', async (e) => {
         const b = e.currentTarget
@@ -204,6 +218,7 @@ async function home(problems = []) {
         }
       }),
       native && !app ? null : iconButton('settings', 'Settings', openSettings),
+      fullButton(),
       iconButton('lock', 'Lock', async (e) => {
         const b = e.currentTarget
         busy(b, true)
@@ -647,7 +662,13 @@ async function itemView(r, row) {
       'header',
       { class: 'bar' },
       iconButton('arrow-left', 'Back', () => home()),
-      el('div', { class: 'bar-actions' }, r.here && r.has_password ? el('button', { class: 'primary small', onclick: (e) => fillItem(r, e.currentTarget) }, 'Fill') : null),
+      el(
+        'div',
+        { class: 'bar-actions' },
+        // Logins only: their fields are all the editor here has (the full view edits the rest).
+        !native && r.writable && it.kind === 'login' ? iconButton('pen-line', 'Edit', () => editor(r)) : null,
+        r.here && r.has_password ? el('button', { class: 'primary small', onclick: (e) => fillItem(r, e.currentTarget) }, 'Fill') : null,
+      ),
     ),
     el('div', { class: 'item-head' }, monogram(it.title), el('div', {}, el('h2', { class: 'item-title' }, it.title || 'Untitled'), el('div', { class: 'muted small-text' }, `${r.vault_name} · ${it.kind || 'item'}`))),
     el('div', { class: 'fields' }, ...fields),
@@ -730,6 +751,111 @@ function urlField(u) {
     el('div', { class: 'field-text' }, el('div', { class: 'label' }, 'Website'), el('div', { class: 'value' }, u)),
     el('div', { class: 'row-actions' }, safe ? iconButton('external-link', 'Open website', () => chrome.tabs.create({ url: href })) : null, iconButton('copy', 'Copy website', () => copy(u, say))),
   )
+}
+
+// ---------- Adding or editing a login ----------
+
+/** A login's editor: `r` to edit that one (as this device has it now, not as its view showed it), none for a new
+ *  one, filled in for the page under the popup. Saved whole, so the fields this has no box for stay as they were. */
+async function editor(r = null) {
+  let it = null
+  let vaults = []
+  /** A new login's id, from the start: a save the server refused but this device kept is then edited by the next. */
+  let newId = null
+  try {
+    if (r) it = await ask('item', { key: r.account, vault: r.vault, id: r.id })
+    else [vaults, newId] = await Promise.all([ask('vaults'), ask('newItemId')])
+  } catch (e) {
+    return say(explain(e), 'error')
+  }
+  /** What the save may replace: the copy this editor opened. */
+  let was = it && JSON.stringify(it)
+  const item = it ? structuredClone(it) : { kind: 'login', title: '', created: 0, updated: 0 }
+  if (!r) {
+    if (!vaults.length) return say('None of your vaults can take new logins.', 'error')
+    // The page under the popup: its address and name, if it's a web page.
+    const url = tabId == null ? null : (await chrome.tabs.get(tabId).catch(() => null))?.url
+    if (/^https?:\/\//.test(url ?? '')) {
+      const u = new URL(url)
+      item.urls = [u.origin]
+      item.title = u.hostname.replace(/^www\./, '')
+    }
+    item.password = (await ask('generate', { recipe }).catch(() => null))?.password ?? ''
+  }
+  const box = (id, label, value, props = {}) => {
+    const input = el('input', { id, type: 'text', value: value ?? '', autocomplete: 'off', spellcheck: 'false', ...props })
+    return [el('label', { for: id }, label), input]
+  }
+  const [titleLabel, title] = box('e-title', 'Title', item.title)
+  const [userLabel, username] = box('e-user', 'Username', item.username, { autocapitalize: 'none' })
+  const [passLabel, password] = box('e-pass', 'Password', item.password, { type: 'password', class: 'mono' })
+  const [urlLabel, website] = box('e-url', 'Website', item.urls?.[0], { inputmode: 'url', placeholder: 'example.com' })
+  const notes = el('textarea', { id: 'e-notes', rows: 3 }, item.notes ?? '')
+  const shown = iconButton('eye', 'Show password', () => {
+    const open = password.type === 'password'
+    password.type = open ? 'text' : 'password'
+    shown.replaceChildren(icon(open ? 'eye-off' : 'eye'))
+    shown.setAttribute('aria-label', `${open ? 'Hide' : 'Show'} password`)
+  })
+  const wand = iconButton('wand-sparkles', 'Generate a password', async () => {
+    const g = await ask('generate', { recipe }).catch((e) => say(explain(e), 'error'))
+    if (g) password.value = g.password
+  })
+  const where = vaults.length > 1 && el('select', { id: 'e-vault' }, vaults.map((v, i) => el('option', { value: i, selected: v.default }, new Set(vaults.map((x) => x.key)).size > 1 ? `${v.name} (${v.account})` : v.name)))
+  const into = () => vaults[where ? Number(where.value) : 0] ?? vaults.find((v) => v.default) ?? vaults[0]
+  const go = el('button', { class: 'primary', type: 'submit' }, 'Save')
+  const err = el('p', { class: 'error', role: 'alert' })
+  /** Where a new login went at its first try: a retry goes there too, rather than adding a second. */
+  let made = null
+  const save = async (e) => {
+    e.preventDefault()
+    err.textContent = ''
+    item.title = title.value.trim()
+    item.username = username.value
+    item.password = password.value
+    const url = website.value.trim()
+    item.urls = [...(url ? [url] : []), ...(item.urls ?? []).slice(1)]
+    item.notes = notes.value || undefined
+    if (!item.title && !url) return (err.textContent = 'Give it a title or a website.')
+    const at = r ? { key: r.account, vault: r.vault, id: r.id } : (made ??= { key: into().key, vault: into().id, id: newId })
+    if (where) where.disabled = true
+    busy(go, true)
+    try {
+      await ask('putItem', { ...at, fresh: !r, item, was })
+      say(r ? 'Saved.' : `${item.title || url} is saved.`)
+      await home()
+    } catch (x) {
+      err.textContent = explain(x)
+      // A refusal may have kept the change on this device: the next try replaces that copy.
+      // As the background read it in the save's own turn: a sync since then is still a change.
+      // (Read again only if it couldn't say, a storage write having failed after it, say.)
+      if (r && x.name !== 'changed') was = x.was ?? (await ask('item', { key: r.account, vault: r.vault, id: r.id }).then(JSON.stringify, () => was))
+    } finally {
+      busy(go, false)
+    }
+  }
+  main.replaceChildren(
+    el('header', { class: 'bar' }, iconButton('arrow-left', 'Back', () => (r ? itemView(r, el('div')) : home())), el('h2', { class: 'bar-title' }, r ? 'Edit login' : 'New login')),
+    el(
+      'form',
+      { class: 'pad editor', onsubmit: save },
+      titleLabel,
+      title,
+      userLabel,
+      username,
+      passLabel,
+      el('div', { class: 'with-actions' }, password, shown, wand),
+      urlLabel,
+      website,
+      el('label', { for: 'e-notes' }, 'Notes'),
+      notes,
+      where && el('label', { for: 'e-vault' }, 'Vault'),
+      where,
+      err,
+      go,
+    ),
+  )
+  ;(r ? title : username).focus()
 }
 
 // ---------- Generator ----------

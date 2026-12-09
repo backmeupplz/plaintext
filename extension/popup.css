@@ -63,3 +63,10 @@ label.check { display: flex; align-items: center; gap: 6px; color: var(--fg); ma
 .unlock-row { display: flex; gap: 6px; margin-top: 8px; }
 .unlock-row input { flex: 1; min-width: 0; }
 .unlock-one .error { margin: 4px 0 0; }
+.editor { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding-top: 10px; padding-bottom: 16px; }
+.editor > button.primary { margin-top: 12px; }
+.editor textarea { font: inherit; color: inherit; resize: vertical; width: 100%; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); }
+.editor textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
+.editor label { margin: 6px 0 2px; }
+.with-actions { display: flex; gap: 2px; align-items: center; }
+.with-actions input { flex: 1; min-width: 0; }

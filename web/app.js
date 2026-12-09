@@ -1,6 +1,6 @@
 // The web app's pages (DESIGN "The web app", UI.md). Everything that touches a
 // key happens in Plaintext's core through core.js; this file draws and asks.
-import { CLEAR_S, copyToKeep, DEFAULT_SERVER, deviceCode, generate, holdTab, holding, isVerifyCode, itemKinds, itemTemplate, KEY_RP, KEYS, maxAttachment, newItemId, parseDeviceCode, qrCode, readQr, ready, strength, totp, whenLocked } from './core.js'
+import { appPaired, CLEAR_S, copyToKeep, DEFAULT_SERVER, deviceCode, EXTENSION, generate, holdTab, holding, isVerifyCode, itemKinds, itemTemplate, KEY_RP, KEYS, keysFor, maxAttachment, newItemId, parseDeviceCode, qrCode, readQr, ready, strength, totp, whenLocked } from './core.js'
 import { PLATFORM, ask, b64, busy, bytes, copy as copyText, el, explain, forgetPasskey, icon, iconButton, keyError, keySecret, keyStep, makeKey, monogram, named, noun, platformAuthenticator, problemText, touchKey, useKeys } from './lib/ui.js'
 
 const app = document.getElementById('app')
@@ -150,6 +150,9 @@ async function start() {
   } catch (e) {
     return show(step("Plaintext couldn't start", e.message))
   }
+  // The extension paired with the desktop app fills from the app's vaults, not its own.
+  if (await appPaired())
+    return show(step('Your vaults are in the Plaintext app', 'This browser fills logins from the Plaintext app on this computer, so open your vaults there. To use accounts of this browser’s own instead, stop using the app in the extension’s settings.'))
   if (!(await holdTab(otherTab))) return otherTab()
   route()
 }
@@ -197,7 +200,7 @@ function welcome(adding = false) {
 }
 
 function serverStep(next, adding) {
-  const own = location.hostname !== 'getplaintext.org'
+  const own = !EXTENSION && location.hostname !== 'getplaintext.org'
   const address = input({ type: 'url', inputmode: 'url', placeholder: 'vault.example.com', autocomplete: 'url' })
   const choice = (value, title, detail, checked) =>
     el('label', { class: 'choice' }, el('input', { type: 'radio', name: 'server', value, checked, onchange: sync }), el('span', {}, el('strong', {}, title), el('span', { class: 'note' }, detail)))
@@ -2481,7 +2484,13 @@ function settingsPage() {
     el('p', { class: 'note' }, 'Accounts for scripts and AI assistants, the vaults they reach, and what they did there.'),
     el('button', { type: 'button', onclick: () => ((ui.which = 'agents'), refresh()) }, icon('bot'), 'Open Agents'),
     el('h3', {}, 'Security'),
-    field('Lock Plaintext', lockSel, 'When you haven’t used it for this long. Reloading or closing the page locks it too.'),
+    field(
+      'Lock Plaintext',
+      lockSel,
+      EXTENSION
+        ? 'When you haven’t used it for this long, here or from the toolbar button. Locking it here locks the toolbar button too, and the other way round.'
+        : 'When you haven’t used it for this long. Reloading or closing the page locks it too.',
+    ),
     el('h3', {}, 'Import and export'),
     el('p', { class: 'note' }, 'Bring your items over from 1Password, Bitwarden, KeePass or a browser, or save them as a file another password manager can import.'),
     el('div', { class: 'actions' }, el('button', { type: 'button', onclick: importSheet }, 'Import…'), el('button', { type: 'button', onclick: exportSheet }, 'Export…')),
@@ -2496,7 +2505,9 @@ function settingsPage() {
     el(
       'p',
       { class: 'note' },
-      'This web app is the same open-source code on every server, built reproducibly from the Plaintext repository, and it runs only in your browser. Copied secrets clear from the clipboard after ',
+      EXTENSION
+        ? 'This is the same open-source code as Plaintext’s web app, packaged inside the extension, and it runs only in your browser. Copied secrets clear from the clipboard after '
+        : 'This web app is the same open-source code on every server, built reproducibly from the Plaintext repository, and it runs only in your browser. Copied secrets clear from the clipboard after ',
       String(CLEAR_S),
       ' seconds.',
     ),
@@ -2772,7 +2783,7 @@ function unlockKeys(a) {
   return el(
     'div',
     { class: 'unlock-keys' },
-    !a.keys.length && el('p', { class: 'note' }, `A passkey or a security key can unlock ${a.username} in this browser instead of the password. It works only here, on ${KEY_RP}.`),
+    !a.keys.length && el('p', { class: 'note' }, `A passkey or a security key can unlock ${a.username} in this browser instead of the password. ${EXTENSION ? 'It works only in this browser’s extension.' : `It works only here, on ${KEY_RP}.`}`),
     a.keys.length > 0 &&
       el(
         'ul',
@@ -2817,8 +2828,8 @@ async function drawSigninKeys(box, a) {
     else if (r) say(done)
     redraw()
   }
-  // A web page can ask a key only for its own host: only a copy on the server's own address adds one.
-  const here = KEYS && new URL(a.server).origin === location.origin
+  // A web page can ask a key only for its own host: only a copy on the server's own address adds one (the extension, any).
+  const here = keysFor(a.server)
   const add = here && el('button', { type: 'button', 'aria-label': 'Add a security key for signing in', onclick: () => addSigninKey(a, k.keys, redraw) }, icon('key-round'), 'Add a security key')
   const last = k.keys.length === 1 ? ' It’s the last one, so signing in won’t need a key any more, and the recovery codes stop working.' : ''
   const direct = el('input', {

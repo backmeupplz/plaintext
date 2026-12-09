@@ -100,6 +100,11 @@ final class Vaults {
             let pb = NSPasteboard.general
             if pb.changeCount == msg["count"] as? Int { pb.clearContents() }
             return true
+        case "open":
+            // The popup's Open Plaintext: this app, from Plaintext.app/Contents/PlugIns/Safari.appex.
+            let app = Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            _ = try await NSWorkspace.shared.openApplication(at: app, configuration: NSWorkspace.OpenConfiguration())
+            return true
         default: break
         }
         // Everything below reads the vaults.
