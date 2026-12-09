@@ -24,8 +24,8 @@ function scramble(el, to) {
 }
 
 // Point every [data-get] button at the first card in #download made for this
-// device that has a live [data-go] link. Test builds send people to their card,
-// which explains what a test build is, rather than straight to a file.
+// device that has a live [data-go] link. Cards marked data-test send people to
+// the card, which explains the choice, rather than straight to a file.
 function platform() {
   // The reduced user-agent strings browsers send still name the OS family.
   if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return ['ios', 'web'];
