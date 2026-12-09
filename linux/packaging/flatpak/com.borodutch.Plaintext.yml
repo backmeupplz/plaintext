@@ -1,0 +1,41 @@
+# The Linux app as a Flatpak, for linux/packaging/flatpak/build.sh, which puts the source (with its crates vendored,
+# so the build needs no network) in src/ next to a copy of this file. Not a Flathub manifest: Flathub takes none
+# written with AI (docs.flathub.org, "Generative AI policy").
+# Inside the sandbox, the CLI can't pair with the app, the browser extension can't unlock through it, and face unlock
+# has no polkit action to ask for (Flatpak can't install one): the .deb, .rpm and AUR packages have all three.
+# org.freedesktop.secrets reaches the whole Secret Service, as the app does outside: the keyring crate it keeps the
+# Secret Key with has no backend for the Secret portal.
+app-id: com.borodutch.Plaintext
+runtime: org.gnome.Platform
+runtime-version: "51"
+sdk: org.gnome.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable
+command: plaintext-desktop
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  - --share=network # the sync server
+  - --talk-name=org.freedesktop.secrets # the Secret Key, in the desktop's Secret Service
+  - --system-talk-name=net.reactivated.Fprint # fingerprint unlock
+  - --system-talk-name=org.freedesktop.login1 # locking when the screen locks or the computer sleeps
+build-options:
+  append-path: /usr/lib/sdk/rust-stable/bin
+  env:
+    CARGO_HOME: /run/build/plaintext/cargo
+modules:
+  - name: plaintext
+    buildsystem: simple
+    build-commands:
+      - cargo build --release --locked --offline --manifest-path linux/Cargo.toml
+      - install -Dm755 -t /app/bin linux/target/release/plaintext-desktop linux/target/release/plaintext-native-host
+      - install -Dm644 -t /app/share/applications linux/packaging/com.borodutch.Plaintext.desktop
+      - install -Dm644 -t /app/share/icons/hicolor/scalable/apps linux/packaging/com.borodutch.Plaintext.svg
+      - install -Dm644 -t /app/share/icons/hicolor/256x256/apps linux/packaging/com.borodutch.Plaintext.png
+      - install -Dm644 -t /app/share/metainfo linux/packaging/com.borodutch.Plaintext.metainfo.xml
+      - install -Dm644 -t /app/share/licenses/com.borodutch.Plaintext LICENSE
+    sources:
+      - type: dir
+        path: src

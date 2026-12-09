@@ -8,7 +8,8 @@
 # Create the release as a draft, attach the files, then publish it, so this run sees all of them:
 #   tea release create --repo backmeupplz/plaintext --tag apps-… --target <sha> --title apps-… --draft --prerelease --asset …
 #   tea release edit --repo backmeupplz/plaintext --draft=false apps-…
-# v* releases are release.yml's. These files aren't in a signed SHA256SUMS: they're test builds, not CI-built releases.
+# The tag's version is the last release's (apps-0.1.5-test.N after v0.1.5). A test build tagged with a version not
+# released yet (0.1.6_test.N) stays on the AUR until that release replaces it. v* releases are release.yml's. These files aren't in a signed SHA256SUMS: they're test builds, not CI-built releases.
 # Pull requests that change the Linux packaging build it and install it on Arch, without publishing anything.
 name: test builds
 on:
@@ -143,7 +144,7 @@ jobs:
           pacman -S --noconfirm --needed base-devel namcap
           useradd -m builder
           mkdir pkg
-          sed -e "s/@PKGVER@/${VERSION//-/_}/" -e "s/@SHA256@/$SHA256/" linux/packaging/aur/PKGBUILD > pkg/PKGBUILD
+          sed -e "s/@PKGVER@/${VERSION//-/_}/" -e "s/@SHA256@/$SHA256/" -e "s/@TAG@/apps-$VERSION/" linux/packaging/aur/PKGBUILD > pkg/PKGBUILD
           cp "dist/plaintext-linux-$VERSION-x86_64.tar.gz" "pkg/plaintext-linux-$VERSION-1-x86_64.tar.gz" # makepkg takes it from here rather than downloading it
           chown -R builder pkg
           su builder -c 'cd pkg && makepkg --nodeps --noconfirm && makepkg --printsrcinfo > .SRCINFO'
@@ -151,6 +152,7 @@ jobs:
           # after installing, so it sees which packages the libraries come from
           namcap pkg/PKGBUILD pkg/*.pkg.tar.zst | tee namcap.txt
           if grep ' E: ' namcap.txt; then exit 1; fi
+          test -x /usr/bin/plaintext-desktop; test -x /usr/bin/plaintext-native-host # each fails the step (bash -e)
           if ldd /usr/bin/plaintext-desktop /usr/bin/plaintext-native-host | grep 'not found'; then exit 1; fi
           linux/packaging/smoke.sh plaintext-desktop
       # plaintext-bin, the command line, for the newest stable release (release.yml publishes it). Pull requests only, so
@@ -228,51 +230,24 @@ jobs:
       VERSION: ${{ needs.linux.outputs.version }}
       SHA256: ${{ needs.linux.outputs.sha256 }}
     steps:
-      - run: pacman -Syu --noconfirm --needed git openssh
+      - run: pacman -Syu --noconfirm --needed git openssh diffutils # diffutils for cmp
       - name: PKGBUILD and .SRCINFO for the tarball on GitHub
         env:
-          PKGBUILD_URL: ${{ github.server_url }}/${{ github.repository }}/raw/commit/${{ github.sha }}/linux/packaging/aur/PKGBUILD
+          RAW: ${{ github.server_url }}/${{ github.repository }}/raw/commit/${{ github.sha }}/linux/packaging
         run: |
-          curl -fsSL -o template "$PKGBUILD_URL"
+          curl -fsSL -o template "$RAW/aur/PKGBUILD"
+          curl -fsSL -o aur-push.sh "$RAW/aur-push.sh"
           useradd -m builder
           mkdir pkg
-          sed -e "s/@PKGVER@/${VERSION//-/_}/" -e "s/@SHA256@/$SHA256/" template > pkg/PKGBUILD
+          sed -e "s/@PKGVER@/${VERSION//-/_}/" -e "s/@SHA256@/$SHA256/" -e "s/@TAG@/apps-$VERSION/" template > pkg/PKGBUILD
           chown -R builder pkg
           su builder -c 'cd pkg && makepkg --printsrcinfo > .SRCINFO'
           # what AUR users will download is what this run built and checked
           url=$(sed -n 's/^\tsource_x86_64 = .*:://p' pkg/.SRCINFO)
           curl -fsSL --retry 5 -o tarball "$url"
           echo "$SHA256  tarball" | sha256sum -c
+      # release.yml's aur-desktop job pushes the releases, and a release replaces the test builds of its own version.
       - name: Push to the AUR
         env:
           AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
-        run: |
-          mkdir -p ~/.ssh
-          printf '%s\n' "$AUR_SSH_PRIVATE_KEY" > ~/.ssh/aur
-          chmod 600 ~/.ssh/aur
-          echo 'aur.archlinux.org ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEuBKrPzbawxA/k2g6NcyV5jmqwJ2s+zpgZGZ7tpLIcN' > ~/.ssh/known_hosts
-          # ssh finds ~ through the user database, not $HOME, so it's named outright
-          export GIT_SSH_COMMAND="ssh -i $HOME/.ssh/aur -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$HOME/.ssh/known_hosts"
-          # Another release's run can push in between (a rejected push): then it looks again. An older release, or a re-run
-          # of one, never takes the AUR back. vercmp ranks 0.1.4 below 0.1.4_test.N, so apps-* tags keep their -test.N.
-          for try in 1 2 3; do
-            rm -rf aur
-            git clone ssh://aur@aur.archlinux.org/plaintext-desktop-bin.git aur
-            old=$(sed -n 's/^pkgver=//p' aur/PKGBUILD 2>/dev/null || true) # none in a new package
-            if [ -n "$old" ] && [ "$(vercmp "${VERSION//-/_}" "$old")" -lt 0 ]; then echo "the AUR has $old already"; exit 0; fi
-            # a rebuild of the version the AUR has (its files deleted from the release) gets the next pkgrel, so users update
-            rel=1
-            if [ "$old" = "${VERSION//-/_}" ]; then
-              rel=$(sed -n 's/^pkgrel=//p' aur/PKGBUILD)
-              grep -qF "$SHA256" aur/PKGBUILD || rel=$((rel + 1))
-            fi
-            sed -i "s/^pkgrel=.*/pkgrel=$rel/" pkg/PKGBUILD
-            su builder -c 'cd pkg && makepkg --printsrcinfo > .SRCINFO'
-            cp pkg/PKGBUILD pkg/.SRCINFO aur/
-            git -C aur add PKGBUILD .SRCINFO
-            git -C aur diff --cached --quiet && exit 0
-            git -C aur -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-              commit -m "plaintext-desktop-bin $VERSION"
-            git -C aur push origin HEAD:master && exit 0
-          done
-          exit 1
+        run: bash aur-push.sh plaintext-desktop-bin "$PWD/pkg"

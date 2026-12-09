@@ -35,6 +35,7 @@ install -Dm644 -t "$usr/share/polkit-1/actions" "$linux/$id.policy"
 install -Dm644 -t "$usr/share/licenses/plaintext-desktop" "$linux/../LICENSE"
 mkdir -p "$usr/share/metainfo"
 sed -e "s/@VERSION@/$version/" -e "s/@DATE@/$(date -u +%F)/" "$here/$id.metainfo.xml" > "$usr/share/metainfo/$id.metainfo.xml"
+chmod -R u=rwX,go=rX "$usr" # whatever the umask (CI's gave the metainfo 664)
 desktop-file-validate "$usr/share/applications/$id.desktop"
 appstreamcli validate --no-net "$usr/share/metainfo/$id.metainfo.xml"
 tar --owner=0 --group=0 -czf "$out/$name.tar.gz" -C "$work" usr

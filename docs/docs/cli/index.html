@@ -66,7 +66,8 @@
   <article>
 <h2 id="install">Install</h2>
 <pre><code>curl -fsSL https://getplaintext.org/install | sh   <span class="c"># macOS and Linux</span>
-brew install backmeupplz/tap/plaintext            <span class="c"># or with Homebrew</span></code></pre>
+brew install backmeupplz/tap/plaintext            <span class="c"># or with Homebrew</span>
+yay -S plaintext-bin                              <span class="c"># on Arch, from the AUR</span></code></pre>
 <p>Before the installer unpacks anything, it checks that the release's checksums are signed by the Plaintext release key and that the download matches them. Windows builds are on the <a href="https://github.com/backmeupplz/plaintext/releases/latest">releases page</a>, and <code>cargo install --locked --path cli</code> in the repository builds it from source.</p>
 
 <h3 id="verify">Checking a release yourself</h3>

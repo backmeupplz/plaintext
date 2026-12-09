@@ -6,8 +6,10 @@
 set -euo pipefail
 dir=$(mktemp -d)
 export XDG_RUNTIME_DIR=$dir/run HOME=$dir/home PLAINTEXT_DESKTOP_HOME=$dir/plaintext GTK_A11Y=none
-# GTK draws with OpenGL through the system's Mesa, as on a desktop, in software since CI has no GPU.
-export GSK_RENDERER=gl LIBGL_ALWAYS_SOFTWARE=1
+# GTK draws with OpenGL through the system's Mesa, as on a desktop, in software since CI has no GPU. Every GTK from 4.14
+# on takes "ngl" for it: the newest versions renamed it "gl" and print a notice, while Debian 13's takes "gl" for the old
+# renderer it removed.
+export GSK_RENDERER=ngl LIBGL_ALWAYS_SOFTWARE=1
 mkdir -m 700 "$XDG_RUNTIME_DIR" "$HOME"
 # A copy without the file capability Arch gives sway, which a container can't grant.
 cp "$(command -v sway)" "$dir/sway"
@@ -20,7 +22,7 @@ SWAY=$dir/sway dbus-run-session -- bash -c '
   cat "$HOME/app.log"
   [ "$status" = 124 ] || { echo "the app quit with $status before 15 seconds"; exit 1; }
   # Any warning fails it, except the portal missing interfaces (it has no display to start its GTK backend with
-  # here), and so does GL failing, which GTK only mentions as it falls back to drawing without it.
-  if grep -E "(WARNING|CRITICAL|ERROR) \*\*|Failed to realize renderer" "$HOME/app.log" | grep -v "Cannot get portal .* No such interface"; then exit 1; fi
+  # here, and a Flatpak asks it for more) and that notice, and so does GL failing, which GTK only mentions as it falls back to drawing without it.
+  if grep -E "(WARNING|CRITICAL|ERROR) \*\*|Failed to realize renderer" "$HOME/app.log" | grep -v -e "No such interface .*org\.freedesktop\.portal\." -e "new GL renderer has been renamed to gl"; then exit 1; fi
   echo "ran 15 seconds without errors"
 ' smoke "$@"

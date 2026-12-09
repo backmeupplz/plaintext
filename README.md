@@ -86,7 +86,7 @@ plaintext import 1pux ~/Downloads/export.1pux    # also: bitwarden, cxf, csv
 
 You can have accounts on several servers, such as your family's and a work one. Each `signup` or `signin` adds an account and makes it the default. `signup` also saves a login for the new account in its Personal vault, holding the password and Secret Key, like 1Password's own account item, but keep the Secret Key outside the vault too, since a copy inside can't open it. `plaintext account ls` lists them, `plaintext account use NAME` switches, and `--account alice@vault.example.com` (or `PLAINTEXT_ACCOUNT`) picks one for a single command. `plaintext account delete` deletes the account from its server for good, after asking for your password and username; vaults you share stay with the others.
 
-Windows builds are on the releases page, and `cargo install --locked --path cli` builds it from source. Your Secret Key and unlocked session live in the OS keychain (macOS Keychain, Windows Credential Manager, Linux Secret Service). On machines without a keychain, `PLAINTEXT_KEYCHAIN=file` keeps them in 0600 files instead.
+Windows builds are on the releases page, and so, from 0.1.6, are `.deb` and `.rpm` packages for Linux (`sudo apt install ./plaintext-<version>-amd64.deb`, `sudo dnf install ./plaintext-<version>-x86_64.rpm`; arm64 and aarch64 too). `cargo install --locked --path cli` builds it from source, and so does `nix profile install github:backmeupplz/plaintext` (append `/v<version>` for a release, from v0.1.6). Your Secret Key and unlocked session live in the OS keychain (macOS Keychain, Windows Credential Manager, Linux Secret Service). On machines without a keychain, `PLAINTEXT_KEYCHAIN=file` keeps them in 0600 files instead.
 
 - **Per terminal.** Unlocking lasts 12 hours, and on macOS and Linux only in the terminal you unlocked in, like `sudo`. A command with no terminal, such as a script, a background job, or anything an AI tool runs, can't use it and should use an agent key. On Windows the session is shared by all of your user's programs for now.
 - **Locking.** `plaintext lock` ends the session on the server too (except a security key's, which stays with the key, and the desktop app's, below).
@@ -122,13 +122,22 @@ Claude Desktop (`claude_desktop_config.json`) and Cursor (`~/.cursor/mcp.json`) 
 
 ## Linux desktop app
 
-`linux/` is the GTK4 + libadwaita app: onboarding, unlock with your password, fingerprint (fprintd) or face (Howdy), several accounts, every kind of item, the generator, one-time codes and attachments, sharing (new vaults, renaming, sharing them with roles and expiry, verifying people, sending items, share links, invites), the Inbox and agents, in three panes that fold up on narrow windows. Test builds are on the `apps-*` [prereleases](https://github.com/backmeupplz/plaintext/releases): on Arch, `yay -S plaintext-desktop-bin` installs the newest (and `yay -S plaintext-bin` the `plaintext` command line, a package of its own that follows the stable releases); elsewhere, the AppImage carries GTK and libadwaita with it (glibc 2.39 or later), and the tarball is a `usr/` tree for systems that have them. `linux/packaging/build.sh` makes both. Build it with GTK 4.14 and libadwaita 1.5 or later (`gtk4 libadwaita` on Arch, `libgtk-4-dev libadwaita-1-dev libdbus-1-dev` on Debian and Ubuntu):
+`linux/` is the GTK4 + libadwaita app: onboarding, unlock with your password, fingerprint (fprintd) or face (Howdy), several accounts, every kind of item, the generator, one-time codes and attachments, sharing (new vaults, renaming, sharing them with roles and expiry, verifying people, sending items, share links, invites), the Inbox and agents, in three panes that fold up on narrow windows. From 0.1.6, every [release](https://github.com/backmeupplz/plaintext/releases) carries it as a `.deb`, an `.rpm`, an AppImage and a tarball, all in the signed `SHA256SUMS` like the rest, and the AUR has it too:
+
+- **Debian 13, Ubuntu 24.04 and later:** `sudo apt install ./plaintext-desktop-<version>-amd64.deb`
+- **Fedora 40 and later:** `sudo dnf install ./plaintext-desktop-<version>-x86_64.rpm`
+- **Arch:** `yay -S plaintext-desktop-bin` (and `yay -S plaintext-bin` for the `plaintext` command line)
+- **Nix:** `nix run github:backmeupplz/plaintext#plaintext-desktop` builds it from source
+- **Anywhere else:** the AppImage carries GTK and libadwaita with it (glibc 2.39 or later), and the tarball is a `usr/` tree for systems that have GTK 4.14 and libadwaita 1.5.
+- **Flatpak:** `linux/packaging/flatpak/build.sh` builds a bundle from source that runs on Flathub's GNOME runtime (`flatpak install --user plaintext-linux-<version>-x86_64.flatpak`). Releases don't carry it yet, since our CI runners can't run Flatpak's sandbox. Inside the sandbox, the CLI can't pair with the app, the browser extension can't unlock through it, and face unlock isn't there; the other packages have all three.
+
+Test builds come out between releases as `apps-*` prereleases, and the AUR package follows them too (they aren't in a signed `SHA256SUMS`). `linux/packaging/build.sh` makes the tarball and the AppImage, and `packaging/linux-packages.sh` the `.deb` and `.rpm` packages. The apt and dnf repositories are ready in `.forgejo/workflows/release.yml` and go live once Forgejo's package registry is turned on at git.borodutch.com. The Flatpak isn't on Flathub, which takes no manifests written with AI. Build it with GTK 4.14 and libadwaita 1.5 or later (`gtk4 libadwaita` on Arch, `libgtk-4-dev libadwaita-1-dev libdbus-1-dev` on Debian and Ubuntu):
 
 ```sh
 cd linux && cargo build --release && ./target/release/plaintext-desktop
 ```
 
-To unlock with your face through [Howdy](https://github.com/boltgolt/howdy), add Howdy to your system's polkit prompts (its `pam_howdy.so` line in `/etc/pam.d/polkit-1`, or in `common-auth` or `system-auth`, which it includes), install the app's polkit action once (the AUR package already has), then turn *Unlock with face* on in Settings:
+To unlock with your face through [Howdy](https://github.com/boltgolt/howdy), add Howdy to your system's polkit prompts (its `pam_howdy.so` line in `/etc/pam.d/polkit-1`, or in `common-auth` or `system-auth`, which it includes), install the app's polkit action once (the AUR, .deb and .rpm packages already have), then turn *Unlock with face* on in Settings:
 
 ```sh
 sudo install -Dm644 linux/com.borodutch.Plaintext.policy /usr/share/polkit-1/actions/com.borodutch.Plaintext.policy

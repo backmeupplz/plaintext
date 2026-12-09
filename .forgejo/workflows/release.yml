@@ -4,7 +4,10 @@
 # release and to the same release on the GitHub mirror, where the installer and Homebrew download from. Then:
 #   Homebrew  Formula/plaintext.rb in backmeupplz/homebrew-tap on git.borodutch.com     (secrets FJ_PUSH_TOKEN, GH_READ_TOKEN)
 #   Docker    ghcr.io/backmeupplz/plaintext-server:<version> and :latest, amd64 + arm64   (secret GH_MIRROR_TOKEN)
-#   AUR       plaintext-bin, from linux/packaging/aur-cli (secret AUR_SSH_PRIVATE_KEY; PRs test it in test-builds.yml)
+#   AUR       plaintext-bin, from linux/packaging/aur-cli (secret AUR_SSH_PRIVATE_KEY; PRs test it in test-builds.yml), and
+#             plaintext-desktop-bin, from linux/packaging/aur
+#   apt, dnf  the .deb and .rpm files, in the Debian and RPM registries of backmeupplz on git.borodutch.com (secret
+#             FJ_PUSH_TOKEN, which has write:package), once packages are turned on there (they're off as of 2026-12-09)
 #   Browser extension, at the release's version (extension/store/README.md has the listing and the store ids):
 #     Chrome Web Store  through Google workload identity on this workflow's OIDC token, which only release runs of
 #                       release.yml on v* tags get (vars GOOGLE_WIF_PROVIDER, CHROME_GOOGLE_SERVICE_ACCOUNT,
@@ -14,7 +17,10 @@
 #                       version is submitted by hand, with the reviewer notes later ones carry over
 #     Edge Add-ons      once vars EDGE_PRODUCT_ID and EDGE_CLIENT_ID and secret EDGE_API_KEY exist
 #   Set STORE_CHROME_PAUSED, STORE_FIREFOX_PAUSED or STORE_EDGE_PAUSED to true to leave a store out of a release.
-# Pre-releases get the binaries only.
+# The release also carries the Linux app (linux/packaging/build.sh: a tarball and an AppImage) and the .deb and .rpm
+# packages of the command line and the app (packaging/linux-packages.sh), all in the signed SHA256SUMS; each amd64
+# package installs and runs on clean Debian, Ubuntu and Fedora, and the AppImage on a clean Arch, before anything is
+# published. Pre-releases get the files only.
 #
 # SHA256SUMS.sig is an SSH signature (`ssh-keygen -Y sign -n plaintext-release`) by the release key, whose public half is
 # the `key=` line in docs/install and is shown on the landing page. The installer, the Homebrew job and the Docker job
@@ -50,6 +56,10 @@
 # - The installer checks that a release was signed, not that it is the newest, so someone who can replace the GitHub
 #   release files could serve an older signed release as the latest one.
 # - GH_MIRROR_TOKEN can push to the GitHub mirrors, which serve docs/install through Pages and the Homebrew tap.
+# - The Linux app's jobs install from Debian's, Ubuntu's, Fedora's and Arch's own repositories, which their package managers check
+#   but no checksum here pins, and a release waits on them: an outage of one holds the release back until it's re-run.
+# - The Flatpak (linux/packaging/flatpak/build.sh) isn't built here: bubblewrap can't make namespaces in these runners'
+#   containers, not even privileged ones (rootless Docker). It needs a runner that can.
 # - AMO_JWT_ISSUER/SECRET is the account's one AMO key, shared with Plain Wallet, so whoever can push here can also
 #   publish to Plain Wallet's Firefox listing.
 name: release
@@ -57,7 +67,7 @@ on:
   release:
     types: [published]
   pull_request:
-    paths: [.forgejo/workflows/release.yml, packaging/**, docs/install]
+    paths: [.forgejo/workflows/release.yml, packaging/**, linux/packaging/**, docs/install]
   push:
     branches: [main]
     paths: [Cargo.lock, Cargo.toml, "**/Cargo.toml"]
@@ -180,9 +190,139 @@ jobs:
         if: always()
         run: '[ -z "${SRC:-}" ] || rm -rf "$(dirname "$SRC")"'
 
+  # The Linux app, as test-builds.yml builds it for apps-* releases, on the oldest GTK, libadwaita and glibc it supports.
+  # A container of its own from scratch, with no cache.
+  desktop:
+    if: (github.event_name == 'release' && startsWith(github.event.release.tag_name, 'v')) || github.event_name == 'push' || contains(fromJSON('["backmeupplz","renovate","claude"]'), github.event.pull_request.user.login)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master; the stable branch is rebuilt on top of it, so its commits get orphaned
+        with:
+          toolchain: stable
+      - name: GTK 4, libadwaita, and what the packages carry or are checked with
+        run: |
+          s=; [ "$(id -u)" = 0 ] || s=sudo
+          $s apt-get update -qq
+          $s apt-get install -y -qq libgtk-4-dev libadwaita-1-dev libdbus-1-dev pkg-config librsvg2-common \
+            adwaita-icon-theme libglib2.0-bin desktop-file-utils appstream patchelf file curl
+      - name: Build it, the version the command line has
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
+          app=$(sed -n 's/^version = "\(.*\)"$/\1/p' linux/Cargo.toml | head -1)
+          [ "$app" = "$version" ] || { echo "linux/Cargo.toml says $app, Cargo.toml $version: bump both"; exit 1; }
+          linux/packaging/build.sh "$version" dist
+      - uses: https://code.forgejo.org/forgejo/upload-artifact@16871d9e8cfcf27ff31822cac382bbb5450f1e1e # v4
+        with:
+          name: plaintext-desktop
+          path: dist/plaintext-linux-*
+
+  # The .deb and .rpm packages, from the command line's static binaries and the app's tarball. Only the Linux builds
+  # matter here (linux-packages.sh fails without them), so a Mac build failing doesn't keep a pull request from testing
+  # the packages; the release job still needs every build.
+  packages:
+    needs: [build, desktop]
+    if: ${{ !cancelled() && needs.desktop.result == 'success' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # each by name: a pattern would also take a Mac build's artifact, which a failed upload can leave broken
+      - uses: https://code.forgejo.org/forgejo/download-artifact@d8d0a99033603453ad2255e58720b460a0555e1e # v4
+        with:
+          name: plaintext-x86_64-unknown-linux-musl
+          path: dist
+      - uses: https://code.forgejo.org/forgejo/download-artifact@d8d0a99033603453ad2255e58720b460a0555e1e # v4
+        with:
+          name: plaintext-aarch64-unknown-linux-musl
+          path: dist
+      - uses: https://code.forgejo.org/forgejo/download-artifact@d8d0a99033603453ad2255e58720b460a0555e1e # v4
+        with:
+          name: plaintext-desktop
+          path: dist
+      - name: nfpm, pinned by checksum
+        env:
+          NFPM_URL: https://github.com/goreleaser/nfpm/releases/download/v2.49.0/nfpm_2.49.0_Linux_x86_64.tar.gz
+          NFPM_SHA256: 2afaa5ffb5e3493402e31e7c67a5a1fb42133e3f66fc315ca0051934125561c7
+        run: |
+          curl -sSfL "$NFPM_URL" -o "$RUNNER_TEMP/nfpm.tar.gz"
+          echo "$NFPM_SHA256  $RUNNER_TEMP/nfpm.tar.gz" | sha256sum -c
+          mkdir "$RUNNER_TEMP/nfpm" && tar -xzf "$RUNNER_TEMP/nfpm.tar.gz" -C "$RUNNER_TEMP/nfpm" nfpm
+          echo "$RUNNER_TEMP/nfpm" >> "$GITHUB_PATH"
+      - run: packaging/linux-packages.sh "$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)" dist
+      - uses: https://code.forgejo.org/forgejo/upload-artifact@16871d9e8cfcf27ff31822cac382bbb5450f1e1e # v4
+        with:
+          name: plaintext-packages
+          path: |
+            dist/*.deb
+            dist/*.rpm
+
+  # Each package installs from a clean system's own package manager, the command line runs and the app starts.
+  packages-check:
+    needs: packages
+    strategy:
+      matrix:
+        image: ["debian:trixie", "ubuntu:24.04", "fedora:latest"]
+    runs-on: ubuntu-24.04
+    container: ${{ matrix.image }}
+    steps:
+      - name: Node for the actions below, and a compositor and Mesa for linux/packaging/smoke.sh
+        run: |
+          if command -v apt-get; then
+            apt-get update -qq
+            DEBIAN_FRONTEND=noninteractive apt-get install -y -qq nodejs sway dbus libgl1-mesa-dri
+          else
+            dnf install -y -q nodejs sway dbus-daemon mesa-dri-drivers
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: https://code.forgejo.org/forgejo/download-artifact@d8d0a99033603453ad2255e58720b460a0555e1e # v4
+        with:
+          name: plaintext-packages
+          path: dist
+      - name: Install them, run the command line and start the app
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
+          if command -v apt-get; then
+            DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "./dist/plaintext-$version-amd64.deb" "./dist/plaintext-desktop-$version-amd64.deb"
+          else
+            dnf install -y -q "dist/plaintext-$version-x86_64.rpm" "dist/plaintext-desktop-$version-x86_64.rpm"
+          fi
+          [ "$(plaintext --version)" = "plaintext $version" ]
+          test -x /usr/bin/plaintext-desktop; test -x /usr/bin/plaintext-native-host # each fails the step (bash -e)
+          if ldd /usr/bin/plaintext-desktop /usr/bin/plaintext-native-host | grep 'not found'; then exit 1; fi
+          linux/packaging/smoke.sh plaintext-desktop
+
+  # The AppImage starts on an Arch with no GTK, as in test-builds.yml.
+  appimage-check:
+    needs: desktop
+    runs-on: ubuntu-24.04
+    container: archlinux:latest
+    steps:
+      - run: pacman -Syu --noconfirm --needed nodejs # for the actions below
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: https://code.forgejo.org/forgejo/download-artifact@d8d0a99033603453ad2255e58720b460a0555e1e # v4
+        with:
+          name: plaintext-desktop
+          path: dist
+      - run: |
+          # what every desktop has, and AppImages leave out, and a compositor to start it in
+          pacman -S --noconfirm --needed fontconfig freetype2 harfbuzz fribidi e2fsprogs libglvnd mesa libx11 wayland sway
+          if pacman -Q gtk4; then echo 'GTK is installed, so this proves nothing'; exit 1; fi
+          app=$(ls dist/plaintext-linux-*-x86_64.AppImage)
+          chmod +x "$app"
+          linux/packaging/smoke.sh "$app" --appimage-extract-and-run
+
   # One job publishes every file at once, so releases/latest/download/* never 404s mid-release.
   release:
-    needs: build
+    needs: [build, packages-check, appimage-check]
     if: github.event_name == 'release'
     runs-on: ubuntu-24.04
     permissions:
@@ -319,37 +459,75 @@ jobs:
       - name: Push to the AUR
         env:
           AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+        run: linux/packaging/aur-push.sh plaintext-bin "$PWD/pkg"
+
+  # plaintext-desktop-bin on the AUR, which test-builds.yml also pushes each apps-* test build to (aur-push.sh never lets an
+  # older version replace a newer one, except that a release replaces the test builds of its own version). Same key as above.
+  aur-desktop:
+    needs: release
+    if: github.event_name == 'release' && !github.event.release.prerelease
+    runs-on: ubuntu-24.04
+    container: archlinux:latest
+    steps:
+      - run: pacman -Syu --noconfirm --needed nodejs git openssh base-devel namcap diffutils sway mesa # sway and mesa for smoke.sh
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: PKGBUILD from the signed SHA256SUMS on GitHub; it builds, passes namcap, installs and starts
         run: |
           version=${TAG#v}
-          mkdir -p ~/.ssh
-          printf '%s\n' "$AUR_SSH_PRIVATE_KEY" > ~/.ssh/aur
-          chmod 600 ~/.ssh/aur
-          echo 'aur.archlinux.org ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEuBKrPzbawxA/k2g6NcyV5jmqwJ2s+zpgZGZ7tpLIcN' > ~/.ssh/known_hosts
-          # ssh finds ~ through the user database, not $HOME, so it's named outright
-          export GIT_SSH_COMMAND="ssh -i $HOME/.ssh/aur -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$HOME/.ssh/known_hosts"
-          # As in test-builds.yml: an older release, or a re-run of one, never takes the AUR back, and a re-run of the
-          # version the AUR has (which rebuilds the archives) gets the next pkgrel, so users update.
-          for try in 1 2 3; do
-            rm -rf aur
-            git clone ssh://aur@aur.archlinux.org/plaintext-bin.git aur
-            old=$(sed -n 's/^pkgver=//p' aur/PKGBUILD 2>/dev/null || true) # none in a new package
-            if [ -n "$old" ] && [ "$(vercmp "$version" "$old")" -lt 0 ]; then echo "the AUR has $old already"; exit 0; fi
-            rel=1
-            if [ "$old" = "$version" ]; then
-              rel=$(sed -n 's/^pkgrel=//p' aur/PKGBUILD)
-              # the same archives (both arches) keep the pkgrel; rebuilt ones get the next
-              cmp -s <(grep '^sha256sums' aur/PKGBUILD) <(grep '^sha256sums' pkg/PKGBUILD) || rel=$((rel + 1))
-            fi
-            sed -i "s/^pkgrel=.*/pkgrel=$rel/" pkg/PKGBUILD
-            su builder -c 'cd pkg && makepkg --printsrcinfo > .SRCINFO'
-            cp pkg/PKGBUILD pkg/.SRCINFO aur/
-            git -C aur add PKGBUILD .SRCINFO
-            git -C aur diff --cached --quiet && exit 0
-            git -C aur -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-              commit -m "plaintext-bin $version"
-            git -C aur push origin HEAD:master && exit 0
-          done
-          exit 1
+          useradd -m builder
+          mkdir pkg
+          curl -fsSL --retry 5 -o pkg/SHA256SUMS "https://github.com/$GH_REPO/releases/download/$TAG/SHA256SUMS"
+          curl -fsSL --retry 5 -o pkg/SHA256SUMS.sig "https://github.com/$GH_REPO/releases/download/$TAG/SHA256SUMS.sig"
+          packaging/verify.sh pkg/SHA256SUMS
+          sum=$(awk -v f="plaintext-linux-$version-x86_64.tar.gz" '$2 == f { print $1 }' pkg/SHA256SUMS | grep -Ex '[0-9a-f]{64}')
+          rm pkg/SHA256SUMS pkg/SHA256SUMS.sig
+          sed -e "s/@PKGVER@/$version/" -e "s/@SHA256@/$sum/" -e "s/@TAG@/$TAG/" linux/packaging/aur/PKGBUILD > pkg/PKGBUILD
+          chown -R builder pkg
+          su builder -c 'cd pkg && makepkg --nodeps --noconfirm && makepkg --printsrcinfo > .SRCINFO' # pacman -U brings GTK
+          pacman -U --noconfirm pkg/*.pkg.tar.zst
+          namcap pkg/PKGBUILD pkg/*.pkg.tar.zst | tee namcap.txt
+          if grep ' E: ' namcap.txt; then exit 1; fi
+          test -x /usr/bin/plaintext-desktop; test -x /usr/bin/plaintext-native-host # each fails the step (bash -e)
+          if ldd /usr/bin/plaintext-desktop /usr/bin/plaintext-native-host | grep 'not found'; then exit 1; fi
+          linux/packaging/smoke.sh plaintext-desktop
+      - name: Push to the AUR
+        env:
+          AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+        run: linux/packaging/aur-push.sh plaintext-desktop-bin "$PWD/pkg"
+
+  # The .deb and .rpm files, into the apt and dnf repositories on git.borodutch.com (packaging/forgejo-packages.sh).
+  # Forgejo's package registry is turned off there for now: until it's on, this only says so.
+  forgejo-packages:
+    needs: release
+    if: github.event_name == 'release' && !github.event.release.prerelease
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: command -v ssh-keygen && command -v dpkg-deb && command -v rpm || { sudo apt-get update && sudo apt-get install -y openssh-client dpkg rpm; }
+      - name: The release's packages, checked against its signed SHA256SUMS
+        run: |
+          mkdir dist && cd dist
+          base=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TAG
+          curl -fsSL -O "$base/SHA256SUMS" -O "$base/SHA256SUMS.sig"
+          ../packaging/verify.sh SHA256SUMS
+          for f in $(awk '$2 ~ /^plaintext-.*\.(deb|rpm)$/ { print $2 }' SHA256SUMS); do curl -fsSL -O "$base/$f"; done
+          sha256sum -c --ignore-missing SHA256SUMS
+          rm SHA256SUMS SHA256SUMS.sig
+      - name: Upload them
+        env:
+          FJ_TOKEN: ${{ secrets.FJ_PUSH_TOKEN }}
+        run: |
+          code=$(curl -sS -o /dev/null -w '%{http_code}' "$GITHUB_SERVER_URL/api/packages/backmeupplz/debian/repository.key")
+          if [ "$code" = 404 ]; then
+            echo "::warning::Packages are turned off on $GITHUB_SERVER_URL, so apt and dnf don't have $TAG: turn them on (FORGEJO__packages__ENABLED=true) and re-run this job."
+            exit 0
+          fi
+          [ "$code" = 200 ] || { echo "the registry answered $code"; exit 1; }
+          packaging/forgejo-packages.sh "$GITHUB_SERVER_URL" backmeupplz dist
 
   # The stores' build of the extension (wasm/build.sh, then package.py at the tag's version, without the Chrome `key`).
   # Pull requests and pushes that run `build` above run this too, and ci.yml builds and lints the store packages on

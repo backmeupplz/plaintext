@@ -1,0 +1,41 @@
+# The Linux app as a .deb and an .rpm (packaging/linux-packages.sh runs it where it unpacked the
+# tarball, and fills in the variables): the usr/ tree of
+# linux/packaging/build.sh's tarball as it is, on the system's GTK 4 (4.14 or later), libadwaita (1.5 or later) and
+# glibc (as new as the build machine's, 2.39 on Ubuntu 24.04), which the binaries need.
+name: plaintext-desktop
+version: ${VERSION}
+version_schema: semver
+arch: ${ARCH}
+platform: linux
+section: utils
+priority: optional
+maintainer: Nikita Kolmogorov <ubuntu@borodutch.com>
+vendor: Plaintext
+homepage: https://getplaintext.org
+license: MIT
+description: |-
+  Password manager that encrypts your vaults on your devices before any server sees them
+  The Plaintext desktop app for Linux (GTK 4 and libadwaita), with the browser
+  extension's native-messaging host and fingerprint and face unlock.
+contents:
+  - src: ./usr/**/* # the files only: directories like /usr/share/icons belong to the system
+    dst: /usr
+  - src: ./usr/share/licenses/plaintext-desktop/LICENSE
+    dst: /usr/share/doc/plaintext-desktop/copyright
+    packager: deb
+    file_info: { mode: 0644 }
+overrides:
+  deb:
+    depends:
+      - libgtk-4-1 (>= 4.14)
+      - libadwaita-1-0 (>= 1.5)
+      - libc6 (>= ${GLIBC})
+    recommends: [librsvg2-common]
+    suggests: [plaintext, fprintd, gnome-keyring, howdy]
+  rpm:
+    # by library, so they resolve on Fedora and openSUSE alike, whatever the package is called there
+    depends:
+      - libgtk-4.so.1()(64bit)
+      - libadwaita-1.so.0()(64bit)
+      - libc.so.6(GLIBC_${GLIBC})(64bit)
+    suggests: [plaintext, fprintd, gnome-keyring]
