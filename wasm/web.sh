@@ -32,12 +32,13 @@ put() { # path as the source names it -> copied into docs/app under its hashed n
 
 cd "$app"
 cp "$root/web/favicon.svg" .
-imports= integrity=
+imports= integrity= preload=
 for f in app.js core.js lib/icons.js lib/net.js lib/ui.js pkg/plaintext_wasm.js; do
   p=$(put "$f")
   imports="$imports\"./$f\":\"./$p\","
   integrity="$integrity\"./$p\":\"$(sri "$p")\","
-  [ "$f" != app.js ] || entry=$p
+  # Every module but the entry starts loading with the page, not one import level at a time.
+  if [ "$f" = app.js ]; then entry=$p; else preload="$preload<link rel=\"modulepreload\" href=\"$p\" integrity=\"$(sri "$p")\">"; fi
 done
 map="{\"imports\":{${imports%,}},\"integrity\":{${integrity%,}}}"
 printf '%s' "$map" >map.tmp
@@ -46,7 +47,8 @@ rm map.tmp
 libcss=$(put lib/style.css)
 css=$(put style.css)
 wasm=$(put pkg/plaintext_wasm_bg.wasm)
-sed -e "s|<script type=\"importmap\"></script>|<script type=\"importmap\">$map</script>|" \
+# The WebAssembly too: core.js's fetch (same mode and credentials) takes this response, and still checks its hash.
+sed -e "s|<script type=\"importmap\"></script>|<script type=\"importmap\">$map</script>$preload<link rel=\"preload\" href=\"$wasm\" as=\"fetch\" crossorigin>|" \
   -e "s|'sha256-IMPORTMAP'|'$maphash'|" \
   -e "s|href=\"lib/style.css\"|href=\"$libcss\" integrity=\"$(sri "$libcss")\"|" \
   -e "s|href=\"style.css\"|href=\"$css\" integrity=\"$(sri "$css")\"|" \
@@ -54,7 +56,7 @@ sed -e "s|<script type=\"importmap\"></script>|<script type=\"importmap\">$map</
   -e "s|<meta name=\"plaintext-wasm\">|<meta name=\"plaintext-wasm\" content=\"$(sri "$wasm")\" data-src=\"$wasm\">|" \
   "$root/web/index.html" >index.html
 # sed passes over a placeholder it doesn't find, which would publish a file unpinned under its plain name.
-[ "$(grep -c 'integrity="sha256-' index.html)" = 3 ] && grep -q '"imports"' index.html && grep -q 'data-src="pkg/' index.html &&
+[ "$(grep -o 'integrity="sha256-' index.html | wc -l | tr -d ' ')" = 8 ] && grep -q '"imports"' index.html && grep -q 'data-src="pkg/' index.html &&
   grep -qF "'$maphash'" index.html || { echo "wasm/web.sh: web/index.html no longer has the placeholders this rewrites" >&2; exit 1; }
 find . -type f ! -name SHA256SUMS | sed 's|^\./||' | LC_ALL=C sort | while read -r f; do sha256sum "$f"; done >SHA256SUMS
 {

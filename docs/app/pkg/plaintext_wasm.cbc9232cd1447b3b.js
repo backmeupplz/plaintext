@@ -20,6 +20,28 @@ export class Account {
         wasm.__wbg_account_free(ptr, 0);
     }
     /**
+     * The account's id in hex, which `sessionState` also carries beside the Account Key.
+     * @returns {string}
+     */
+    accountId() {
+        let deferred2_0;
+        let deferred2_1;
+        try {
+            const ret = wasm.account_accountId(this.__wbg_ptr);
+            var ptr1 = ret[0];
+            var len1 = ret[1];
+            if (ret[3]) {
+                ptr1 = 0; len1 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred2_0 = ptr1;
+            deferred2_1 = len1;
+            return getStringFromWasm0(ptr1, len1);
+        } finally {
+            wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+        }
+    }
+    /**
      * See `add_member`.
      * @param {string} vault
      * @param {string} username
@@ -85,6 +107,29 @@ export class Account {
      */
     agents() {
         const ret = wasm.account_agents(this.__wbg_ptr);
+        return ret;
+    }
+    /**
+     * See `answer_pairing` (`sealed`: base64): `wrong_password` if `password` doesn't open it.
+     * @param {PairingAsk} ask
+     * @param {string} password
+     * @param {string} sealed
+     * @returns {Promise<void>}
+     */
+    answerPairing(ask, password, sealed) {
+        _assertClass(ask, PairingAsk);
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(password, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(sealed, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.account_answerPairing(this.__wbg_ptr, ask.__wbg_ptr, ptr0, len0, ptr1, len1);
         return ret;
     }
     /**
@@ -782,6 +827,17 @@ export class Account {
         } finally {
             wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
         }
+    }
+    /**
+     * See `pairing_request`: who asks, to show before `answerPairing`.
+     * @param {string} code
+     * @returns {Promise<PairingAsk>}
+     */
+    pairingRequest(code) {
+        const ptr0 = passStringToWasm0(code, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.account_pairingRequest(this.__wbg_ptr, ptr0, len0);
+        return ret;
     }
     /**
      * See `people`, as JSON.
@@ -1606,6 +1662,61 @@ export class Pairing {
 if (Symbol.dispose) Pairing.prototype[Symbol.dispose] = Pairing.prototype.free;
 
 /**
+ * A new device's code, checked by `Account.pairingRequest`: who asks.
+ */
+export class PairingAsk {
+    static __wrap(ptr) {
+        const obj = Object.create(PairingAsk.prototype);
+        obj.__wbg_ptr = ptr;
+        PairingAskFinalization.register(obj, obj.__wbg_ptr, obj);
+        return obj;
+    }
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        PairingAskFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_pairingask_free(ptr, 0);
+    }
+    /**
+     * The name the new device gave, as plain text.
+     * @returns {string}
+     */
+    device() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.pairingask_device(this.__wbg_ptr);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
+     * The address it asked from, as the server saw it ("" for a loopback one).
+     * @returns {string}
+     */
+    ip() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.pairingask_ip(this.__wbg_ptr);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
+}
+if (Symbol.dispose) PairingAsk.prototype[Symbol.dispose] = PairingAsk.prototype.free;
+
+/**
  * A sign-in waiting for the account's security key (DESIGN "Signing in with a
  * security key"): `finish` with the key's answer to `request`, or with a
  * recovery code, or after the approval page (`page`) took the key's answer.
@@ -1950,6 +2061,29 @@ export class Watchtower {
 if (Symbol.dispose) Watchtower.prototype[Symbol.dispose] = Watchtower.prototype.free;
 
 /**
+ * See `check_password` (`sealed`: base64): `wrong_password` if it doesn't open it.
+ * @param {string} password
+ * @param {string} sealed
+ */
+export function checkPassword(password, sealed) {
+    let ptr0, len0, ptr1, len1;
+    try {
+        ptr0 = passStringToWasm0(password, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passStringToWasm0(sealed, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+        throw e;
+    }
+    const ret = wasm.checkPassword(ptr0, len0, ptr1, len1);
+    if (ret[1]) {
+        throw takeFromExternrefTable0(ret[0]);
+    }
+}
+
+/**
  * The sign-in code another device scans: see `plaintext_client::device_code`.
  * @param {string} server
  * @param {string} username
@@ -2021,6 +2155,18 @@ export function insecureUrl(url) {
     const ptr0 = passStringToWasm0(url, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
     const len0 = WASM_VECTOR_LEN;
     const ret = wasm.insecureUrl(ptr0, len0);
+    return ret !== 0;
+}
+
+/**
+ * Whether `code` is one a new device shows to be signed in from here, for the scanner.
+ * @param {string} code
+ * @returns {boolean}
+ */
+export function isPairingCode(code) {
+    const ptr0 = passStringToWasm0(code, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.isPairingCode(ptr0, len0);
     return ret !== 0;
 }
 
@@ -2502,6 +2648,10 @@ function __wbg_get_imports() {
             const ret = Pairing.__wrap(arg0);
             return ret;
         },
+        __wbg_pairingask_new: function(arg0) {
+            const ret = PairingAsk.__wrap(arg0);
+            return ret;
+        },
         __wbg_prototypesetcall_13162965d1fe7aa3: function(arg0, arg1, arg2) {
             Uint8Array.prototype.set.call(getArrayU8FromWasm0(arg0, arg1), arg2);
         },
@@ -2556,7 +2706,7 @@ function __wbg_get_imports() {
             return ret;
         },
         __wbindgen_generic_0000000000000001: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 53, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 56, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
             const ret = makeMutClosure(arg0, arg1, wasm_bindgen_f6ec4a5e3a83ab8b___convert__closures_____invoke___wasm_bindgen_f6ec4a5e3a83ab8b___JsValue__core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_f6ec4a5e3a83ab8b___JsError___true_);
             return ret;
         },
@@ -2602,6 +2752,9 @@ const AccountFinalization = (typeof FinalizationRegistry === 'undefined')
 const PairingFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_pairing_free(ptr, 1));
+const PairingAskFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_pairingask_free(ptr, 1));
 const PendingSignInFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_pendingsignin_free(ptr, 1));

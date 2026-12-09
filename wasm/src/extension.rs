@@ -285,7 +285,7 @@ pub async fn sync<T: AsyncTransport>(s: &mut Session<T>) -> Result<Vec<Problem>,
 /// `manage` where to manage it, only when it's Stripe's portal or a store's page (`manage_page`).
 pub fn plan<T: AsyncTransport>(s: &Session<T>) -> Value {
     json!(s.plan.as_ref().map(|p| json!({
-        "name": p.name, "until": p.until, "lapsed": s.lapsed,
+        "name": core::api::safe_text(&p.name, 40, false), "until": p.until, "lapsed": s.lapsed,
         "checkout": s.checkout.as_deref().filter(|u| stripe_page(u)),
         "billed": s.billed, "manage": s.manage.as_deref().filter(|u| manage_page(u)),
     })))
@@ -757,13 +757,46 @@ async fn copy_for_move<T: AsyncTransport>(from: &mut Session<T>, to: Option<&mut
 
 /// The account's devices: `[{id, device, created, current}]`.
 pub async fn sessions<T: AsyncTransport>(s: &Session<T>) -> Result<Value, Error> {
-    Ok(json!(s.sessions_async().await?))
+    let mut list = s.sessions_async().await?;
+    // Named by whoever signed in: shown as plain text, without control or direction-changing characters.
+    for d in &mut list {
+        d.device = core::api::safe_text(&d.device, 200, false);
+    }
+    Ok(json!(list))
+}
+
+/// A code a new device shows (DESIGN "Signing in by showing a code"), scanned here: its
+/// mailbox, refused unless it's on this account's server and its keys and device name are
+/// the ones the code commits to. Show who asks (`device`, `ip`), then `answer_pairing`.
+pub async fn pairing_request<T: AsyncTransport>(s: &Session<T>, code: &str) -> Result<plaintext_client::PairingRequest, Error> {
+    s.pairing_request_async(code).await.map_err(|e| match e {
+        Error::Server(404, _) => Error::Refused("that code expired or was already used: show a new one on the new device".into()),
+        Error::Core(core::Error::Tampered) => Error::Refused("the server changed what that code asks for, so it wasn't used".into()),
+        e => server_said(e),
+    })
+}
+
+/// Sign the new device in: this account's server, username and the Secret Key that
+/// `password` opens from `sealed`, sealed to the keys `req` checked. It still needs the
+/// password. `Tampered`: not the password; the Secret Key never leaves Rust.
+pub async fn answer_pairing<T: AsyncTransport>(s: &Session<T>, req: &plaintext_client::PairingRequest, password: &str, sealed: &[u8]) -> Result<(), Error> {
+    let sk = crypto::open_secret_key(password, sealed)?;
+    s.answer_pairing_async(req, &sk).await.map_err(|e| match e {
+        Error::Server(404, _) => Error::Refused("that code expired or was already used: show a new one on the new device".into()),
+        e => from_server(server_said(e)),
+    })
 }
 
 /// The Secret Key, from the copy sealed under the password that the web app
 /// keeps: for the Emergency Kit and Add a device. `Tampered`: not the password.
 pub fn open_secret_key(password: &str, sealed: &[u8]) -> Result<String, Error> {
     Ok(crypto::open_secret_key(password, sealed)?.encode())
+}
+
+/// Whether `password` opens `sealed` (`Tampered` if not), for steps that only check
+/// it's you: the Secret Key it opens is dropped (and wiped) here, never handed to JavaScript.
+pub fn check_password(password: &str, sealed: &[u8]) -> Result<(), Error> {
+    crypto::open_secret_key(password, sealed).map(drop).map_err(Error::from)
 }
 
 /// The sealed Secret Key, sealed under `new` instead of `old`: what to keep once
@@ -983,7 +1016,7 @@ pub async fn disable_agent<T: AsyncTransport>(s: &Session<T>, name: &str) -> Res
 /// only): `[{ts, username, action}]`, `ts` in seconds and `action` in the apps' words.
 pub async fn audit<T: AsyncTransport>(s: &Session<T>, vault: &str) -> Result<Value, Error> {
     let log = s.audit_async(&vault_id(vault)?).await.map_err(server_said)?;
-    Ok(json!(log.into_iter().map(|e| json!({ "ts": e.ts, "username": e.username, "action": plaintext_client::activity(&e.action) })).collect::<Vec<_>>()))
+    Ok(json!(log.into_iter().map(|e| json!({ "ts": e.ts, "username": core::api::safe_text(&e.username, 64, false), "action": core::api::safe_text(&plaintext_client::activity(&e.action), 200, false) })).collect::<Vec<_>>()))
 }
 
 // ---------- Teams (DESIGN "Teams", UI.md "Team") ----------
@@ -1255,6 +1288,12 @@ impl Account {
     #[wasm_bindgen(js_name = sessionState)]
     pub fn session_state(&self) -> Result<String, JsValue> {
         self.with(|s| session_state(s).to_string())
+    }
+
+    /// The account's id in hex, which `sessionState` also carries beside the Account Key.
+    #[wasm_bindgen(js_name = accountId)]
+    pub fn account_id(&self) -> Result<String, JsValue> {
+        self.with(|s| hex::encode(s.account.id))
     }
 
     /// Just the session token, for the web app's logout: `sessionState` also
@@ -1657,6 +1696,25 @@ impl Account {
         r.map_err(js_err)
     }
 
+    /// See `pairing_request`: who asks, to show before `answerPairing`.
+    #[wasm_bindgen(js_name = pairingRequest)]
+    pub async fn pairing_request(&self, code: String) -> Result<PairingAsk, JsValue> {
+        let s = self.take()?;
+        let r = pairing_request(&s, &code).await;
+        *self.0.borrow_mut() = Some(s);
+        r.map(PairingAsk).map_err(js_err)
+    }
+
+    /// See `answer_pairing` (`sealed`: base64): `wrong_password` if `password` doesn't open it.
+    #[wasm_bindgen(js_name = answerPairing)]
+    pub async fn answer_pairing(&self, ask: &PairingAsk, password: String, sealed: String) -> Result<(), JsValue> {
+        let sealed = b64(&sealed)?;
+        let s = self.take()?;
+        let r = answer_pairing(&s, &ask.0, &password, &sealed).await;
+        *self.0.borrow_mut() = Some(s);
+        r.map_err(password_err)
+    }
+
     /// See `change_password` (`sealed`: base64). The server's refusal of the
     /// current password is `wrong_password`, never `signed_out`: the session lives on.
     #[wasm_bindgen(js_name = changePassword)]
@@ -2046,6 +2104,22 @@ impl Pairing {
     }
 }
 
+/// A new device's code, checked by `Account.pairingRequest`: who asks.
+#[wasm_bindgen]
+pub struct PairingAsk(plaintext_client::PairingRequest);
+
+#[wasm_bindgen]
+impl PairingAsk {
+    /// The name the new device gave, as plain text.
+    pub fn device(&self) -> String {
+        self.0.device.clone()
+    }
+    /// The address it asked from, as the server saw it ("" for a loopback one).
+    pub fn ip(&self) -> String {
+        self.0.ip.clone()
+    }
+}
+
 /// The item kinds the editor offers, in picker order: `[[id, name]]` as JSON.
 #[wasm_bindgen(js_name = itemKinds)]
 pub fn item_kinds() -> String {
@@ -2145,6 +2219,18 @@ pub fn max_attachment() -> f64 {
 #[wasm_bindgen(js_name = isVerifyCode)]
 pub fn is_verify_code(code: String) -> bool {
     plaintext_client::parse_verify_code(&code).is_some()
+}
+
+/// Whether `code` is one a new device shows to be signed in from here, for the scanner.
+#[wasm_bindgen(js_name = isPairingCode)]
+pub fn is_pairing_code(code: String) -> bool {
+    plaintext_client::PairingCode::parse(&code).is_some()
+}
+
+/// See `check_password` (`sealed`: base64): `wrong_password` if it doesn't open it.
+#[wasm_bindgen(js_name = checkPassword)]
+pub fn js_check_password(password: String, sealed: String) -> Result<(), JsValue> {
+    check_password(&password, &b64(&sealed)?).map_err(password_err)
 }
 
 /// See `read_qr`.

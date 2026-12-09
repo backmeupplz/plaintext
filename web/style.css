@@ -109,6 +109,7 @@ header.bar { display: flex; align-items: center; gap: 6px; padding: 10px; border
 .row .sub { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .star .icon { width: 14px; height: 14px; color: var(--warn); fill: currentColor; }
 .quick { display: flex; opacity: 0; }
+.quick-btn { display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
 .row:hover .quick, .row:focus-within .quick, .row.on .quick { opacity: 1; }
 @media (hover: none) { .quick { opacity: 1; } }
 .empty { padding: 48px 24px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 12px; }
@@ -324,3 +325,4 @@ input[type=file]::file-selector-button { font: inherit; color: var(--fg); backgr
 .codes { list-style: none; padding: 14px; margin: 14px 0; background: var(--code); border-radius: 8px; columns: 2 24ch; column-gap: 16px; white-space: nowrap; font-size: 14px; line-height: 1.8; }
 .key-unlock { width: 100%; margin-top: 8px; }
 .settings .check { min-height: 44px; margin-top: 8px; }
+h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus { outline: none; }

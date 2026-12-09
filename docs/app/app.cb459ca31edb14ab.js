@@ -1,6 +1,6 @@
 // The web app's pages (DESIGN "The web app", UI.md). Everything that touches a
 // key happens in Plaintext's core through core.js; this file draws and asks.
-import { appPaired, CLEAR_S, copyToKeep, DEFAULT_SERVER, deviceCode, EXTENSION, generate, holdTab, holding, isVerifyCode, itemKinds, itemTemplate, KEY_RP, KEYS, keysFor, maxAttachment, newItemId, parseDeviceCode, qrCode, readQr, ready, strength, totp, whenLocked } from './core.js'
+import { appPaired, CLEAR_S, copyToKeep, DEFAULT_SERVER, deviceCode, EXTENSION, generate, holdTab, holding, isPairingCode, isVerifyCode, itemKinds, itemTemplate, KEY_RP, KEYS, keysFor, maxAttachment, newItemId, parseDeviceCode, qrCode, readQr, ready, strength, totp, whenLocked } from './core.js'
 import { PLATFORM, ask, b64, busy, bytes, copy as copyText, el, explain, forgetPasskey, icon, iconButton, keyError, keySecret, keyStep, makeKey, monogram, named, noun, platformAuthenticator, problemText, touchKey, useKeys } from './lib/ui.js'
 
 const app = document.getElementById('app')
@@ -21,7 +21,16 @@ let stopCamera = null
 let hideCode = null
 let stopPairing = null
 
-const show = (...nodes) => app.replaceChildren(...nodes)
+/** A new screen. Its heading takes the focus unless something on it (or a sheet) has it already, so a screen
+ *  reader says where you are: a live region over the whole page would read out every redraw instead. */
+const show = (...nodes) => {
+  app.replaceChildren(...nodes)
+  queueMicrotask(() => {
+    if (app.contains(document.activeElement) || document.querySelector('dialog[open]')) return
+    const h = app.querySelector('h1, h2')
+    if (h) (h.tabIndex = -1), h.focus({ preventScroll: true })
+  })
+}
 const say = (text) => toast(text)
 const copy = (text) => copyText(text, say)
 
@@ -142,7 +151,7 @@ start()
 
 async function start() {
   // Never inside another page, which could cover or restyle what you type into.
-  if (top !== self) return show(el('p', { class: 'center' }, "Plaintext doesn't open inside another page. Open getplaintext.org/app/ itself."))
+  if (top !== self) return show(el('p', { class: 'center' }, 'Plaintext doesn’t open inside another page. Open it in a tab of its own.'))
   try {
     await ready
     KINDS.clear()
@@ -1006,12 +1015,15 @@ async function renderList() {
   ui.rows = rows0
   const rows = ui.rows.map((r) => {
     const on = ui.selected && r.id === ui.selected.id && r.vault === ui.selected.vault
+    // A pointer's shortcuts, not controls: an option can't hold any a screen reader or the Tab key reaches. The
+    // keyboard copies with ⌘C and ⇧⌘C (Ctrl elsewhere), and the item itself has every copy button.
+    const tap = (name, label, f) => el('span', { class: 'icon-btn quick-btn', title: label, onclick: (e) => (e.stopPropagation(), f()) }, icon(name))
     const quick = el(
       'span',
-      { class: 'quick' },
-      r.username && iconButton('user', 'Copy username', (e) => (e.stopPropagation(), copy(r.username))),
-      r.has_password && iconButton('copy', 'Copy password', (e) => (e.stopPropagation(), copySecret(r, 'password'))),
-      r.has_totp && iconButton('clock', 'Copy one-time code', (e) => (e.stopPropagation(), copySecret(r, 'totp'))),
+      { class: 'quick', 'aria-hidden': 'true' },
+      r.username && tap('user', 'Copy username', () => copy(r.username)),
+      r.has_password && tap('copy', 'Copy password', () => copySecret(r, 'password')),
+      r.has_totp && tap('clock', 'Copy one-time code', () => copySecret(r, 'totp')),
     )
     return el(
       'div',
@@ -1068,7 +1080,11 @@ async function renderDetail() {
   if (ui.which === 'inbox') return detail.replaceChildren(inboxPage())
   if (ui.which === 'watchtower' && !ui.editing) return renderWatch()
   if (ui.editing) return detail.replaceChildren(editor(ui.editing))
-  if (!ui.selected) return detail.replaceChildren(el('div', { class: 'empty' }, el('p', { class: 'muted' }, ui.rows?.length ? 'Pick an item to see it here.' : '')))
+  if (!ui.selected) {
+    // Nothing to show: on a narrow window the list comes back, never an empty pane without a way back to it.
+    shell?.classList.remove('detail-open')
+    return detail.replaceChildren(el('div', { class: 'empty' }, el('p', { class: 'muted' }, ui.rows?.length ? 'Pick an item to see it here.' : '')))
+  }
   const s = ui.selected
   let it, vaultName, writable, watched
   try {
@@ -2544,6 +2560,39 @@ function accountPage(key) {
       code.replaceChildren(...[qr(deviceCode(r.server, r.username, r.secretKey), 'Sign-in code')].filter(Boolean), el('p', { class: 'note' }, 'It hides itself in a minute.'), hide)
       hide.focus()
     }
+    const scanErr = el('p', { class: 'error', role: 'alert' })
+    const scanNew = el('button', { type: 'button', class: 'primary' }, icon('scan-line'), 'Scan a code on the new device')
+    scanNew.onclick = async () => {
+      scanErr.textContent = ''
+      const text = await scanCode({ title: 'Scan the new device’s code', note: 'On the new device, choose Sign in, then Show a code to scan.', placeholder: 'plaintext:pair:…', ok: isPairingCode, none: 'There’s no code from a new device in that picture. Try a sharper one, or paste the code.' })
+      if (text == null || !scanNew.isConnected) return
+      if (!isPairingCode(text)) return (scanErr.textContent = 'That isn’t a code from a new device. On the new device, choose Sign in, then Show a code to scan.')
+      let who
+      busy(scanNew, true)
+      try {
+        who = await ask('pairingRequest', { key: a.key, code: text })
+      } catch (x) {
+        return scanNew.isConnected && (scanErr.textContent = explain(x))
+      } finally {
+        busy(scanNew, false)
+      }
+      if (!scanNew.isConnected) return void ask('forgetPairing').catch(() => {})
+      const done = await withPassword(
+        a,
+        `Sign in ${who.device} as ${a.username}?`,
+        `Only do this for a code on a screen in front of you. Someone who shows you a code, on a call say, is trying to get into your account. That device gets your username and Secret Key, and still needs your password.${who.ip ? ` It asked from ${who.ip}.` : ''}`,
+        // The scanned code dropped meanwhile, or the server refused it (expired, used): no password helps, so the
+        // sheet closes and says why under the button.
+        (password) => ask('answerPairing', { key: a.key, password }).then(() => true, (x) => {
+          if (x?.name !== 'expired' && x?.name !== 'refused') throw x
+          if (scanNew.isConnected) scanErr.textContent = explain(x)
+          return false
+        }),
+        'Sign it in',
+      )
+      if (done) toast(`${who.device} is signing in: type your password there.`)
+      else ask('forgetPairing').catch(() => {})
+    }
     const devices = el('div', { class: 'devices' })
     drawSessions(devices, a)
     const signinKeys = el('div', { class: 'signin-keys' })
@@ -2554,7 +2603,10 @@ function accountPage(key) {
     drawTeam(team, a)
     parts.push(
       el('h3', {}, 'Add a device'),
-      el('p', { class: 'note' }, 'On the new device, choose Sign in, then Scan a sign-in code. This code holds your Secret Key, so only show it to your own devices.'),
+      el('p', { class: 'note' }, 'On the new device, choose Sign in, then Show a code to scan, and scan it here.'),
+      scanNew,
+      scanErr,
+      el('p', { class: 'note' }, 'Or show this device’s code for the new one to scan: choose Scan a sign-in code there. This code holds your Secret Key, so only show it to your own devices.'),
       showCode,
       code,
       el('h3', {}, 'Emergency Kit and password'),
@@ -2614,11 +2666,11 @@ const withSecretKey = (a, title, why) => withPassword(a, title, why, (password) 
 
 /** Ask for the account's password and run `act` with it: what it gives, or null if the sheet was closed.
  *  A refusal shows in the sheet, which stays for another try. */
-function withPassword(a, title, why, act) {
+function withPassword(a, title, why, act, label = 'Continue') {
   return new Promise((resolve) => {
     const pw = passwordField({ autocomplete: 'current-password' })
     const err = el('p', { class: 'error', role: 'alert' })
-    const go = el('button', { class: 'primary', type: 'submit' }, 'Continue')
+    const go = el('button', { class: 'primary', type: 'submit' }, label)
     let done = false
     const form = el(
       'form',

@@ -63,6 +63,9 @@ function parseLink(hash) {
 }
 
 async function start() {
+  // Never inside another page, which could lay its own over this one and steer the clicks: GitHub Pages
+  // can't send frame-ancestors, and a <meta> CSP can't carry it. Before the link is read, so nothing is used up.
+  if (top !== self) return state('bad', 'Open this link on its own', "For your safety, a shared item doesn't open inside another page. Open the link in its own tab.")
   const hash = location.hash
   const link = parseLink(hash)
   // Keep the key out of back/forward history, tab restore and synced tabs: from here on it lives only

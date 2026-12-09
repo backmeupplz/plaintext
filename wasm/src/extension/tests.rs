@@ -704,6 +704,38 @@ fn the_web_app_shows_a_sign_in_code() {
     assert_eq!((code(&again), again.to_string().contains("expired")), ("refused", true));
 }
 
+/// The other way round (Settings → Add a device → Scan a code on the new device): the web app
+/// answers a code another device shows, with the Secret Key its password opens inside Rust
+/// (the bindings take only the password); a wrong password, another server's code or a used
+/// one sends nothing.
+#[test]
+fn the_web_app_answers_a_sign_in_code() {
+    let url = server();
+    let (sk, _) = Session::signup(Http::new(&url), "alice", "pw", None, "phone").unwrap();
+    let (web, sealed) = run(add(Later(Http::new(&url)), "pw", &sk.encode(), "Web app in Chrome")).unwrap();
+    assert!(check_password("pw", &sealed).is_ok());
+    assert_eq!(code(&check_password("nope", &sealed).unwrap_err()), "tampered");
+
+    let p = run(start_pairing(Later(Http::new(&url)), &url, "Laptop\u{202e}")).unwrap();
+    let req = run(pairing_request(&web, &p.code.encode())).unwrap();
+    assert_eq!(req.device, "Laptop");
+    assert_eq!(req.ip, "");
+    assert_eq!(code(&run(answer_pairing(&web, &req, "nope", &sealed)).unwrap_err()), "tampered");
+    run(answer_pairing(&web, &req, "pw", &sealed)).unwrap();
+    assert_eq!(run(wait_pairing(&p)).unwrap().unwrap(), json!({ "server": url, "username": "alice", "secret_key": sk.encode() }));
+    // Taken: the mailbox is gone.
+    let used = run(pairing_request(&web, &p.code.encode())).err().unwrap();
+    assert!(used.to_string().contains("expired or was already used"), "{used}");
+
+    // A code for another server: refused before this session's token goes there.
+    let other = server();
+    let p = run(start_pairing(Later(Http::new(&other)), &other, "Laptop")).unwrap();
+    let away = run(pairing_request(&web, &p.code.encode())).err().unwrap();
+    assert!(away.to_string().contains("not this account's server"), "{away}");
+    assert!(is_pairing_code(p.code.encode()));
+    assert!(!is_pairing_code(plaintext_client::device_code(&url, "alice", &sk.encode())));
+}
+
 /// The plan the web app shows under Account (UI.md "Plan"): nothing for an account without one,
 /// a trial with its end and a checkout link only when it's a Stripe page, and once it has
 /// lapsed (by the server's clock) read-only, with the link to renew.

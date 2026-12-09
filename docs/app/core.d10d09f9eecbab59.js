@@ -21,11 +21,11 @@
 // filling and this page. Each call here picks the accounts up from there first, under a lock the background
 // takes too (`shared`), locking and idling are the background's, and reloading or closing the page locks
 // nothing. See DESIGN "The extension's full view".
-import init, { Account, Pairing, deviceCode, generate, insecureUrl, isVerifyCode, itemKinds, itemTemplate, maxAttachment, newItemId, openForKey, openSecretKey, parseDeviceCode, qrCode, readQr, resealSecretKey, sealForKey, strength, totp, Watchtower } from './pkg/plaintext_wasm.js'
+import init, { Account, Pairing, checkPassword, deviceCode, generate, insecureUrl, isPairingCode, isVerifyCode, itemKinds, itemTemplate, maxAttachment, newItemId, openForKey, openSecretKey, parseDeviceCode, qrCode, readQr, resealSecretKey, sealForKey, strength, totp, Watchtower } from './pkg/plaintext_wasm.js'
 import { send } from './lib/net.js'
 import { b64, useBackend } from './lib/ui.js'
 
-export { deviceCode, generate, insecureUrl, isVerifyCode, itemKinds, itemTemplate, maxAttachment, newItemId, parseDeviceCode, qrCode, readQr, strength, totp }
+export { deviceCode, generate, insecureUrl, isPairingCode, isVerifyCode, itemKinds, itemTemplate, maxAttachment, newItemId, parseDeviceCode, qrCode, readQr, strength, totp }
 
 /** This page is the browser extension's full view, not the web app. */
 export const EXTENSION = /^(chrome|moz)-extension:$/.test(location.protocol)
@@ -252,7 +252,7 @@ async function addAccount(acct, server, sealed, at, trust) {
   const old = all.find((x) => x.key === key)
   trust ||= old?.trust
   // Added again (with the Emergency Kit, say): its keys stay, if it's the same account.
-  const seckeys = old?.seckeys?.account_id && old.seckeys.account_id === JSON.parse(acct.sessionState()).account_id ? old.seckeys : null
+  const seckeys = old?.seckeys?.account_id && old.seckeys.account_id === acct.accountId() ? old.seckeys : null
   await saveAccounts([...all.filter((x) => x.key !== key), { key, server, username, sealed, ...(trust && { trust }), ...(seckeys && { seckeys }) }])
   signOut(key)
   const problems = await settle(key, acct, at, server)
@@ -496,6 +496,17 @@ function dropPairing() {
   const p = pairing
   pairing = null
   if (p && !waiting.has(p)) p.free()
+  dropAsk()
+}
+/** A new device's code scanned here (`pairingRequest`), until it's answered: `{key, ask}`. */
+let pairingAsk = null
+function dropAsk() {
+  const p = pairingAsk
+  pairingAsk = null
+  // An answer still being sent holds it (a lock mid-answer): Rust frees it once that call ends.
+  try {
+    p?.ask.free()
+  } catch {}
 }
 
 // ---------- In the extension: its accounts and session, shared with the background ----------
@@ -1050,6 +1061,40 @@ const handlers = {
     return serial(() => change(key, (a) => a.teamDo(server, action, String(arg)))).then(JSON.parse)
   },
 
+  /** A code a new device shows, scanned under Settings → Add a device (DESIGN "Signing in by showing a code"):
+   *  checked against this account's server and what the code commits to, then who asks, `{device, ip}`. */
+  pairingRequest({ key, code }) {
+    const at = locks
+    return serial(() =>
+      change(key, async (a) => {
+        const ask = await a.pairingRequest(code)
+        dropAsk()
+        // Locked while the server answered: nothing is kept past a lock. Not `signed_out`, which would end the
+        // session an unlock opened meanwhile (in the extension, the popup's).
+        if (at !== locks) {
+          ask.free()
+          throw fail('refused', 'Plaintext locked meanwhile. Unlock it again.')
+        }
+        pairingAsk = { key, ask }
+        return { device: ask.device(), ip: ask.ip() }
+      }),
+    )
+  },
+  /** Sign that device in: the Secret Key `password` opens is sealed to it in the core, never handed to this page. */
+  answerPairing({ key, password }) {
+    const a = accountsCache.find((x) => x.key === key)
+    return serial(async () => {
+      const p = pairingAsk
+      if (!a || p?.key !== key) throw fail('expired', 'Plaintext locked or moved meanwhile, so that code was dropped. Scan the new device’s code again.')
+      await change(key, (acc) => acc.answerPairing(p.ask, password, sealedFor(a, password)))
+      if (pairingAsk === p) dropAsk()
+    })
+  },
+  /** The scanned code, once the person backs out of answering it. */
+  forgetPairing() {
+    dropAsk()
+  },
+
   /** What the Emergency Kit and Add a device show, only for the account's own password. */
   secretKey({ key, password }) {
     acct(key)
@@ -1409,7 +1454,7 @@ const handlers = {
   signinKeyChallenge({ key, password }) {
     const a = accountsCache.find((x) => x.key === key)
     acct(key)
-    if (password !== undefined) openSecretKey(password, sealedFor(a, password))
+    if (password !== undefined) checkPassword(password, sealedFor(a, password))
     return serial(() => ({ ...JSON.parse(acct(key).signinKeyChallenge()), user: `${a.username}@${hostOf(a.server)}` }))
   },
 
@@ -1517,7 +1562,7 @@ async function pwned(url, signal) {
 function sealedFor(a, password) {
   if (!a.next) return a.sealed
   try {
-    openSecretKey(password, a.sealed)
+    checkPassword(password, a.sealed)
     return a.sealed
   } catch {
     return a.next
@@ -1561,7 +1606,8 @@ async function keySession(a, name, k, password, cred, output) {
   }
   const acct = r.account()
   const state = acct.sessionState()
-  const { token, account_id } = JSON.parse(state)
+  const token = acct.token()
+  const account_id = acct.accountId()
   const bail = (e) => {
     endSession(a.server, token, true)
     acct.free()

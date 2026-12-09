@@ -57,9 +57,13 @@ fn file(path: &str) -> Response {
         Some("wasm") => "application/wasm",
         _ => "text/plain; charset=utf-8",
     };
+    // A file under a name carrying its hash (wasm/web.sh) never changes, so browsers keep it; the page
+    // (and the rest) is asked again each time, so a new build reaches them at the next load.
+    let hashed = path.rsplit('.').nth(1).is_some_and(|h| h.len() == 16 && h.bytes().all(|b| b.is_ascii_hexdigit()));
     // The page's own <meta> policy covers the rest; a header is the only way to refuse framing.
     let headers = [
         (header::CONTENT_TYPE, kind),
+        (header::CACHE_CONTROL, if hashed { "public, max-age=31536000, immutable" } else { "no-cache" }),
         (header::CONTENT_SECURITY_POLICY, "frame-ancestors 'none'"),
         (header::X_FRAME_OPTIONS, "DENY"),
         (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
@@ -170,12 +174,14 @@ mod tests {
         assert_eq!(r.headers()["content-type"], "text/html; charset=utf-8");
         assert_eq!(r.headers()["x-frame-options"], "DENY");
         assert_eq!(r.headers()["content-security-policy"], "frame-ancestors 'none'");
+        assert_eq!(r.headers()["cache-control"], "no-cache");
         // Under the hashed name index.html gives it, whatever the query.
         let name = super::FILES.iter().map(|(p, _)| *p).find(|p| p.ends_with(".wasm")).unwrap();
         let html = send(&agent, "GET", &format!("{url}/app/"), &[]).into_body().read_to_string().unwrap();
         assert!(html.contains(&format!("data-src=\"{name}\"")), "{name}");
         let wasm = send(&agent, "GET", &format!("{url}/app/{name}?x"), &[]);
         assert_eq!(wasm.headers()["content-type"], "application/wasm");
+        assert_eq!(wasm.headers()["cache-control"], "public, max-age=31536000, immutable");
         let bytes = wasm.into_body().read_to_vec().unwrap();
         assert_eq!(bytes, std::fs::read(format!("{}/../docs/app/{name}", env!("CARGO_MANIFEST_DIR"))).unwrap());
         assert_eq!(send(&agent, "GET", &format!("{url}/app/app.js"), &[]).status(), 404);

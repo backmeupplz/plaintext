@@ -1,6 +1,6 @@
 // The web app's main flows in one browser, against a fresh server (see run.sh).
-//   node flows.mjs chrome|webkit <server> <shots dir> <the app on another origin>
-import { chromium, webkit } from 'playwright-core'
+//   node flows.mjs chrome|firefox|webkit <server> <shots dir> <the app on another origin> <docs/ as GitHub Pages serves it>
+import { chromium, firefox, webkit } from 'playwright-core'
 import { closeSync, ftruncateSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createHash, randomBytes } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const [name, server, shots, elsewhere] = process.argv.slice(2)
+const [name, server, shots, elsewhere, pages] = process.argv.slice(2)
 mkdirSync(shots, { recursive: true })
 const APP = `${server}/app/`
 const HOST = new URL(server).host
@@ -19,6 +19,8 @@ const sessions = () => +execFileSync('sqlite3', [process.env.SERVER_DB, 'SELECT 
 const sql = (q) => execFileSync('sqlite3', ['-cmd', '.timeout 5000', process.env.SERVER_DB, q])
 /** The Stripe page run.sh gives the server as PLAINTEXT_CHECKOUT_URL. */
 const CHECKOUT = 'https://buy.stripe.com/test_webapp'
+/** Stripe's customer portal, run.sh's PLAINTEXT_STRIPE_PORTAL_URL. */
+const PORTAL = 'https://billing.stripe.com/p/login/test_webapp'
 const PASSWORD = 'correct horse battery staple'
 /** The CLI run.sh builds, with a home of its own. */
 const CLI = fileURLToPath(new URL('../../target/debug/plaintext', import.meta.url))
@@ -88,7 +90,9 @@ function check(cond, what) {
   }
 }
 
-const browser = name === 'webkit' ? await webkit.launch() : await chromium.launch({ channel: 'chrome', headless: !process.env.HEADFUL })
+/** Chrome alone has DevTools' protocol (throttling, the heap, virtual authenticators), clipboard permissions and mobile emulation. */
+const CHROME = name === 'chrome'
+const browser = name === 'webkit' ? await webkit.launch() : name === 'firefox' ? await firefox.launch({ headless: !process.env.HEADFUL }) : await chromium.launch({ channel: 'chrome', headless: !process.env.HEADFUL })
 const errors = []
 async function newPage(ctx) {
   const page = await ctx.newPage()
@@ -99,7 +103,7 @@ async function newPage(ctx) {
   page.on('dialog', (d) => (page.dialogs.push(d.message()), d.accept()))
   return page
 }
-const ctx = await browser.newContext({ viewport: { width: 1280, height: 820 }, ...(name !== 'webkit' && { permissions: ['clipboard-read', 'clipboard-write'] }) })
+const ctx = await browser.newContext({ viewport: { width: 1280, height: 820 }, ...(CHROME && { permissions: ['clipboard-read', 'clipboard-write'] }) })
 const page = await newPage(ctx)
 /** How many elements are still alive (in the page or detached, after a garbage
  *  collection) that show `text` or a one-time code. Chrome only. */
@@ -123,6 +127,27 @@ async function qrShot(qr, path) {
   await qr.evaluate((svg) => (svg.style.width = `${svg.viewBox.baseVal.width * 6}px`))
   await qr.screenshot({ path })
 }
+/** Stand in for the camera on `p`: getUserMedia gives a stream of the picture at `png`, drawn on a canvas. */
+const camera = (p, png) =>
+  p.evaluate((data) => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      const img = new Image()
+      img.src = `data:image/png;base64,${data}`
+      await img.decode()
+      const c = Object.assign(document.createElement('canvas'), { width: img.width + 80, height: img.height + 80 })
+      const g = c.getContext('2d')
+      const stream = c.captureStream(10)
+      const draw = () => {
+        if (!stream.active) return
+        g.fillStyle = '#fff'
+        g.fillRect(0, 0, c.width, c.height)
+        g.drawImage(img, 40, 40)
+        setTimeout(draw, 100)
+      }
+      draw()
+      return stream
+    }
+  }, readFileSync(png).toString('base64'))
 // No caret: hiding it injects a stylesheet, which the app's CSP refuses (and WebKit reports).
 const shot = (p, file) => p.screenshot({ path: `${shots}/${file}.png`, caret: 'initial' })
 
@@ -159,7 +184,7 @@ try {
   check(await done.isDisabled(), 'the kit must be saved before going on')
   await page.getByText('also in a login in your Personal vault, with this kit attached').waitFor()
   await shot(page, '03-kit')
-  if (name === 'webkit') await page.evaluate(() => (window.print = () => {}))
+  if (!CHROME) await page.evaluate(() => (window.print = () => {}))
   await page.getByRole('button', { name: 'Print or save as PDF' }).click()
   check(await done.isEnabled(), 'printing the kit lets you go on')
   await done.click()
@@ -242,7 +267,7 @@ try {
   await shot(page, '05-attachments')
   // Locking cuts an upload off: unlocking doesn't wait for it, and nothing after the lock names the file.
   // Chrome's uplink slowed to 1 MB/s, so the lock surely comes mid-upload (WebKit has no throttling).
-  const cdp = name !== 'webkit' && (await ctx.newCDPSession(page))
+  const cdp = CHROME && (await ctx.newCDPSession(page))
   if (cdp) await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: 1 << 20 })
   await pick.setInputFiles(`${files}/big.bin`)
   await page.getByText('Attaching big.bin…').waitFor()
@@ -479,7 +504,7 @@ try {
   await second.close()
 
   // ---------- Another browser signs in with the kit ----------
-  const other = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'dark', isMobile: name !== 'webkit', hasTouch: true })
+  const other = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'dark', isMobile: CHROME, hasTouch: true })
   const phone = await newPage(other)
   await phone.goto(APP)
   await phone.getByRole('button', { name: 'Sign in' }).click()
@@ -591,7 +616,17 @@ try {
   await phone.keyboard.press('Escape')
   await phone.locator('.row', { hasText: 'Visa' }).waitFor()
   check(!(await phone.getByRole('heading', { name: 'Settings' }).count()), 'Esc leaves Settings')
+  // Paid through Stripe (a subscription the webhook recorded): Manage opens Stripe's portal, and Subscribe goes.
+  sql(`UPDATE plans SET name = 'personal', until = ${localDay(30, 12)}`)
+  sql(`INSERT INTO billing(customer, account_id, until) SELECT 'cus_webapp', id, ${localDay(30, 12)} FROM accounts WHERE username = 'alice'`)
+  await relock()
+  await settings()
+  const manage = plan.getByRole('link', { name: 'Manage subscription at billing.stripe.com' })
+  await manage.waitFor()
+  check((await manage.getAttribute('href')) === PORTAL && (await manage.getAttribute('target')) === '_blank' && !(await plan.getByText('Subscribe at').count()), 'a plan paid through Stripe offers Manage subscription, at Stripe’s portal')
+  await phone.getByRole('button', { name: 'Back', exact: true }).click()
   // Gone again, so the flows below can write: nothing about plans after the next sync.
+  sql(`DELETE FROM billing`)
   sql(`DELETE FROM plans`)
   await relock()
   await settings()
@@ -687,7 +722,7 @@ try {
   await phone.keyboard.press('Escape')
   check(!(await phone.locator('dialog[open]').count()), 'Esc closes the sheet')
   // Safari doesn't focus a button it clicks, so there the focus was never on it.
-  if (name !== 'webkit') check(await phone.evaluate(() => document.activeElement?.textContent === 'Export…'), 'closing it gives the focus back to its button')
+  if (CHROME) check(await phone.evaluate(() => document.activeElement?.textContent === 'Export…'), 'closing it gives the focus back to its button')
   await other.close()
 
   // ---------- The app on another origin, as getplaintext.org is to a vault server (CORS) ----------
@@ -819,12 +854,12 @@ try {
   // Chrome itself keeps the node last pressed (the row the lock took away) until the next click.
   await cross.mouse.click(5, 5)
   await cross.waitForTimeout(300)
-  if (name !== 'webkit') check((await liveElements(cross, 'Saved across origins')) === 0, 'nothing the vault showed outlives the lock, even detached')
+  if (CHROME) check((await liveElements(cross, 'Saved across origins')) === 0, 'nothing the vault showed outlives the lock, even detached')
   await away.close()
 
   // ---------- The Emergency Kit stays until it's saved ----------
   // A fresh server, so its first account needs no invite.
-  const kitCtx = await browser.newContext({ viewport: { width: 1280, height: 820 }, ...(name !== 'webkit' && { permissions: ['clipboard-read', 'clipboard-write'] }) })
+  const kitCtx = await browser.newContext({ viewport: { width: 1280, height: 820 }, ...(CHROME && { permissions: ['clipboard-read', 'clipboard-write'] }) })
   await kitCtx.clock.install()
   const kp = await newPage(kitCtx)
   await kp.goto(`${elsewhere}/app/`)
@@ -836,13 +871,13 @@ try {
   await kp.getByText('also in a login in your Personal vault').waitFor()
   const danaKey = (await kp.locator('.secret-key').textContent()).trim()
   // A copied kit may be the only copy of the Secret Key: neither the 90 s clear nor locking wipes it.
-  if (name !== 'webkit') await kp.getByRole('button', { name: 'Copy as text' }).click()
+  if (CHROME) await kp.getByRole('button', { name: 'Copy as text' }).click()
   // Left alone far past the lock time, timers and a touch: the account locks, but the kit stays.
   await kp.clock.fastForward('11:00')
   await kp.waitForTimeout(500)
   await kp.locator('.kit').click()
   check(await kp.getByRole('heading', { name: 'Save your Emergency Kit' }).isVisible(), 'idling never takes the Emergency Kit away before it’s saved')
-  if (name !== 'webkit') check((await kp.evaluate(() => navigator.clipboard.readText())).includes('Secret Key: A1-'), 'a copied kit stays on the clipboard past the clear time and the lock')
+  if (CHROME) check((await kp.evaluate(() => navigator.clipboard.readText())).includes('Secret Key: A1-'), 'a copied kit stays on the clipboard past the clear time and the lock')
   await kp.evaluate(() => (window.print = () => {}))
   await kp.getByRole('button', { name: 'Print or save as PDF' }).click()
   await kp.getByRole('button', { name: 'I’ve saved it' }).click()
@@ -853,7 +888,7 @@ try {
   // ---------- Account settings ----------
   // On the other origin, which reaches both servers: alice's (the main one) and dana's (its own).
   const NEW_PASSWORD = 'a brand new horse battery staple'
-  const acc = await browser.newContext({ viewport: { width: 1280, height: 820 }, ...(name !== 'webkit' && { permissions: ['clipboard-read', 'clipboard-write'] }) })
+  const acc = await browser.newContext({ viewport: { width: 1280, height: 820 }, ...(CHROME && { permissions: ['clipboard-read', 'clipboard-write'] }) })
   const ap = await newPage(acc)
   await ap.goto(`${elsewhere}/app/`)
   await ap.getByRole('button', { name: 'Sign in' }).click()
@@ -894,7 +929,7 @@ try {
   await code.waitFor()
   await shot(ap, '09-add-a-device')
   await qrShot(code, `${shots}/code.png`)
-  const ph = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'dark', isMobile: name !== 'webkit', hasTouch: true })
+  const ph = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'dark', isMobile: CHROME, hasTouch: true })
   const pp = await newPage(ph)
   await pp.goto(`${elsewhere}/app/`)
   await pp.getByRole('button', { name: 'Sign in' }).click()
@@ -909,6 +944,41 @@ try {
   await pp.locator('.row', { hasText: 'Visa' }).waitFor()
   await ap.getByRole('button', { name: 'Hide it now' }).click()
   check(!(await code.count()), 'Hide it now takes the code away')
+  // The other way round: a new device shows its code, and this one scans it with the camera (a stand-in stream of
+  // the code's picture) and, once the password checks, sends it alice's username and Secret Key.
+  const nctx = await browser.newContext({ viewport: { width: 1280, height: 820 } })
+  const nd = await newPage(nctx)
+  await nd.goto(APP)
+  await nd.getByRole('button', { name: 'Sign in' }).click()
+  await nd.getByRole('button', { name: 'Continue' }).click()
+  await nd.getByRole('button', { name: 'Show a code to scan' }).click()
+  const pairQr = nd.getByRole('img', { name: 'Sign-in code for your phone' })
+  await pairQr.waitFor()
+  await qrShot(pairQr, `${shots}/pair.png`)
+  await camera(ap, `${shots}/pair.png`)
+  await ap.getByRole('button', { name: 'Scan a code on the new device' }).click()
+  await ap.getByLabel('Or paste the code').fill(`plaintext:device:alice:${secretKey}:${server}`)
+  await ap.getByRole('button', { name: 'Continue' }).last().click()
+  await ap.getByText('That isn’t a code from a new device.').waitFor()
+  check(true, 'Add a device refuses a code that isn’t a new device’s')
+  await ap.getByRole('button', { name: 'Scan a code on the new device' }).click()
+  await ap.getByRole('button', { name: 'Use the camera' }).click()
+  await ap.getByRole('heading', { name: /^Sign in Web app in \w+ as alice\?$/ }).waitFor()
+  check(await ap.getByText('Only do this for a code on a screen in front of you.').isVisible(), 'scanning a new device’s code names it and warns before anything is sent')
+  await shot(ap, '09b-answer-a-code')
+  await ap.getByLabel('Password for alice').fill('wrong password')
+  await ap.getByRole('button', { name: 'Sign it in' }).click()
+  await ap.getByText(/not this account.s password/).waitFor()
+  check(+sql('SELECT count(*) FROM pairings WHERE sealed IS NOT NULL').toString() === 0, 'a wrong password sends the new device nothing')
+  await ap.getByLabel('Password for alice').fill(PASSWORD)
+  await ap.getByRole('button', { name: 'Sign it in' }).click()
+  await ap.getByText(/is signing in: type your password there/).waitFor()
+  await nd.getByText('The code is for alice').waitFor()
+  check((await nd.getByLabel('Secret Key').inputValue()) === secretKey, 'the new device gets alice’s Secret Key from a camera scan in Settings')
+  await nd.getByLabel('Password', { exact: true }).fill(PASSWORD)
+  await nd.getByRole('button', { name: 'Sign in' }).click()
+  await nd.locator('.row', { hasText: 'Visa' }).waitFor()
+  check(true, 'and signs in with the password')
 
   // Devices: this browser, the phone and the rest; signing the others out leaves only this one.
   await ap.getByRole('button', { name: 'Back to Settings' }).click()
@@ -923,6 +993,7 @@ try {
   }
   check(sessions() === 1, 'signing out the other devices ends their sessions on the server')
   await ph.close()
+  await nctx.close()
 
   // Changing the password: the current one first, then the reminder about the saved login.
   await ap.getByRole('button', { name: 'Change password' }).click()
@@ -988,7 +1059,7 @@ try {
   await ap.getByRole('button', { name: 'Lock', exact: true }).click()
   await ap.getByRole('heading', { name: 'Unlock Plaintext' }).waitFor()
   check(!(await ap.locator('svg.qr').count()), 'locking takes the sign-in code away')
-  if (name !== 'webkit') check((await liveElements(ap, secretKey)) === 0, 'nothing that showed the Secret Key outlives the lock, even detached')
+  if (CHROME) check((await liveElements(ap, secretKey)) === 0, 'nothing that showed the Secret Key outlives the lock, even detached')
   await ap.getByLabel('Password', { exact: true }).fill(PASSWORD)
   await ap.getByRole('button', { name: 'Unlock' }).click()
   await ap.locator('.error:not(:empty)').waitFor()
@@ -1089,13 +1160,13 @@ try {
   await tab.getByRole('button', { name: 'Use Plaintext here' }).click()
   await ap.getByRole('heading', { name: 'Plaintext is open in another tab' }).waitFor()
   check(!(await ap.locator('dialog').count()), 'locking takes a new agent’s key off the screen')
-  if (name !== 'webkit') check((await liveElements(ap, ciKey)) === 0, 'nothing that showed an agent’s key outlives the lock, even detached')
-  for (let i = errors.length - 1; i >= 0; i--) if (/net::ERR_FAILED|Failed to fetch|Load failed|access control|status of 401/i.test(errors[i])) errors.splice(i, 1)
+  if (CHROME) check((await liveElements(ap, ciKey)) === 0, 'nothing that showed an agent’s key outlives the lock, even detached')
+  for (let i = errors.length - 1; i >= 0; i--) if (/net::ERR_FAILED|Failed to fetch|Load failed|access control|status of 401|CORS request did not succeed/i.test(errors[i])) errors.splice(i, 1)
   await acc.close()
 
   // ---------- Sharing, people and the Inbox (UI.md "Vaults and sharing", "Inbox") ----------
   // Alice (the admin, on a desktop in light mode) invites bob (a phone in dark mode); the main server needs invites.
-  const sc = await browser.newContext({ viewport: { width: 1280, height: 820 }, colorScheme: 'light', ...(name !== 'webkit' && { permissions: ['clipboard-read', 'clipboard-write'] }) })
+  const sc = await browser.newContext({ viewport: { width: 1280, height: 820 }, colorScheme: 'light', ...(CHROME && { permissions: ['clipboard-read', 'clipboard-write'] }) })
   const al = await newPage(sc)
   await al.goto(APP)
   await al.getByRole('button', { name: 'Sign in' }).click()
@@ -1110,7 +1181,7 @@ try {
   await al.getByRole('button', { name: 'Invite someone' }).click()
   const invite = (await al.locator('code.invite').textContent()).trim()
   check(invite.startsWith('plaintext:invite:') && invite.endsWith(`:${server}`) && (await al.locator('.people-box svg.qr').count()) === 1, 'an admin makes an invite, with its code')
-  const bc = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'dark', isMobile: name !== 'webkit', hasTouch: true })
+  const bc = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'dark', isMobile: CHROME, hasTouch: true })
   const bp = await newPage(bc)
   await bp.goto(APP)
   await bp.getByRole('button', { name: 'Create account' }).click()
@@ -1215,6 +1286,30 @@ try {
   check(linkUrl.startsWith(`https://getplaintext.org/s/#${server}/`), 'a link names the server and carries its key after the #')
   await shot(al, '23-share-link')
   await si.getByRole('button', { name: 'Done' }).click()
+  // Opened on the share-link page (docs/s, as GitHub Pages serves it): a tap shows the item, and only once.
+  // Chrome asks before a page it counts as public (the framer below, fulfilled by the test) loads a loopback frame.
+  const vctx = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'dark', ...(CHROME && { permissions: ['local-network-access'] }) })
+  const viewer = await newPage(vctx)
+  await viewer.goto(linkUrl.replace('https://getplaintext.org', pages))
+  await viewer.getByRole('button', { name: 'Show the item' }).click()
+  await viewer.getByText('Garage').waitFor()
+  check(!(await viewer.evaluate(() => location.hash)), 'a link opens on the share-link page after a tap, and its key leaves the address bar')
+  await shot(viewer, '23b-share-link-opened-dark')
+  const again = await newPage(vctx)
+  await again.goto(linkUrl.replace('https://getplaintext.org', pages))
+  await again.getByRole('button', { name: 'Show the item' }).click()
+  await again.getByText('This link has expired or was already used').waitFor()
+  check(true, 'a one-view link opens once')
+  // Neither page runs inside another one (GitHub Pages sends no frame-ancestors): a page elsewhere framing them gets nothing.
+  // From a secure page (another local origin), as an attacker's https:// page would be.
+  const framer = await newPage(vctx)
+  await framer.route(`${elsewhere}/framer`, (r) => r.fulfill({ contentType: 'text/html', body: `<iframe src="${pages}/s/#${linkUrl.split('#')[1]}"></iframe><iframe src="${pages}/app/"></iframe>` }))
+  await framer.goto(`${elsewhere}/framer`, { waitUntil: 'commit' })
+  const [sf, af] = [framer.frameLocator('iframe').first(), framer.frameLocator('iframe').last()]
+  await sf.getByText('Open this link on its own').waitFor()
+  await af.getByText('Plaintext doesn’t open inside another page.').waitFor()
+  check(true, 'the share-link page and the app refuse to run inside another page')
+  await vctx.close()
 
   // Bob: the shared vault after a sync, and the item in his Inbox, with its badge.
   await brelock()
@@ -1360,9 +1455,9 @@ try {
     await p.getByLabel('Password', { exact: true }).fill(LAST_PASSWORD)
     await p.getByRole('button', { name: 'Sign in' }).click()
   }
-  const kc = await browser.newContext({ viewport: { width: 1280, height: 820 }, ...(name !== 'webkit' && { permissions: ['clipboard-read', 'clipboard-write'] }) })
+  const kc = await browser.newContext({ viewport: { width: 1280, height: 820 }, ...(CHROME && { permissions: ['clipboard-read', 'clipboard-write'] }) })
   const wp = await newPage(kc)
-  const vcdp = name !== 'webkit' && (await kc.newCDPSession(wp))
+  const vcdp = CHROME && (await kc.newCDPSession(wp))
   /** A virtual authenticator: a security key over USB (hmac-secret), or the computer's own (PRF). */
   const authenticator = async (platform) =>
     (
@@ -1409,7 +1504,7 @@ try {
     check(await wp.locator('.signin-keys li', { hasText: 'Blue key' }).getByText('For localhost').isVisible(), 'the sign-in key is listed with its RP ID')
 
     // Another browser on this address signs in with the key itself (the trust it gets skips it next time).
-    const nc = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'dark', isMobile: true, hasTouch: true })
+    const nc = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'dark', isMobile: CHROME, hasTouch: true })
     const np = await newPage(nc)
     const ncdp = await nc.newCDPSession(np)
     await ncdp.send('WebAuthn.enable')
@@ -1558,7 +1653,7 @@ try {
     check(sessions() === before - 1, 'signing out ends the key’s session')
   }
   await kc.close()
-  for (let i = errors.length - 1; i >= 0; i--) if (/net::ERR_FAILED|Failed to fetch|Load failed|access control|status of 401/i.test(errors[i])) errors.splice(i, 1)
+  for (let i = errors.length - 1; i >= 0; i--) if (/net::ERR_FAILED|Failed to fetch|Load failed|access control|status of 401|CORS request did not succeed/i.test(errors[i])) errors.splice(i, 1)
 
   check(!errors.length, `no errors in the console${errors.length ? `: ${errors.join(' | ')}` : ''}`)
 } catch (e) {
