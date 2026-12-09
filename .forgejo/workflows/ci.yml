@@ -150,6 +150,9 @@ jobs:
           cargo nextest run --locked --workspace --test extension --cargo-quiet --no-run
           wait $wasm
           PLAINTEXT_REQUIRE_PKG=1 cargo nextest run --locked --workspace --test extension --cargo-quiet
+      - name: The extension's field matching (cards, identities, addresses)
+        working-directory: ${{ env.SRC }}
+        run: node --test extension/test/
       - name: Both extension packages, the stores' linted as AMO does
         working-directory: ${{ env.SRC }}
         run: |

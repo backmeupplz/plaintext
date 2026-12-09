@@ -1,0 +1,207 @@
+// lib/fields.js under Node: `node --test extension/test`.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import '../lib/fields.js'
+
+const { classify, profile, value, option } = globalThis.plaintextFields
+const input = (o) => ({ tag: 'input', type: 'text', autocomplete: '', name: '', id: '', label: '', placeholder: '', ...o })
+
+test('autocomplete tokens win, with their qualifiers', () => {
+  assert.equal(classify(input({ autocomplete: 'cc-number' })), 'cc-number')
+  assert.equal(classify(input({ autocomplete: 'section-pay billing cc-exp' })), 'cc-exp')
+  assert.equal(classify(input({ autocomplete: 'shipping postal-code' })), 'postal-code')
+  assert.equal(classify(input({ autocomplete: 'home tel-national', type: 'tel' })), 'tel')
+  // Marked for something that isn't ours, whatever it's called.
+  assert.equal(classify(input({ autocomplete: 'username', name: 'email' })), null)
+  assert.equal(classify(input({ autocomplete: 'one-time-code', name: 'cvv' })), null)
+  // "off", or a made-up value, says nothing about what the field is.
+  assert.equal(classify(input({ autocomplete: 'off', name: 'card_number' })), 'cc-number')
+  assert.equal(classify(input({ autocomplete: 'nope', name: 'email' })), 'email')
+  assert.equal(classify(input({ autocomplete: 'bday', name: 'email' })), null)
+})
+
+test('names, ids, labels and placeholders', () => {
+  const cases = [
+    [{ name: 'cardnumber', type: 'tel' }, 'cc-number'],
+    [{ id: 'cc-num' }, 'cc-number'],
+    [{ label: 'Card number' }, 'cc-number'],
+    [{ name: 'cvc' }, 'cc-csc'],
+    [{ label: 'Security code' }, 'cc-csc'],
+    [{ name: 'exp_month' }, 'cc-exp-month'],
+    [{ name: 'exp-year' }, 'cc-exp-year'],
+    [{ placeholder: 'MM / YY' }, 'cc-exp'],
+    [{ name: 'expiry' }, 'cc-exp'],
+    [{ label: 'Name on card' }, 'cc-name'],
+    [{ name: 'first_name' }, 'given-name'],
+    [{ name: 'lastName' }, 'family-name'],
+    [{ name: 'surname' }, 'family-name'],
+    [{ name: 'email', type: 'email' }, 'email'],
+    [{ name: 'contact', type: 'email' }, 'email'],
+    [{ label: 'Phone number', type: 'tel' }, 'tel'],
+    [{ name: 'address2' }, 'address-line2'],
+    [{ name: 'address' }, 'street-address'],
+    [{ name: 'zip' }, 'postal-code'],
+    [{ name: 'city' }, 'address-level2'],
+    [{ name: 'state' }, 'address-level1'],
+    [{ name: 'country', tag: 'select', type: undefined }, 'country'],
+    [{ name: 'company' }, 'organization'],
+    [{ name: 'name' }, 'name'],
+    [{ name: 'full_name' }, 'name'],
+    [{ name: 'username' }, null],
+    [{ name: 'search' }, null],
+    [{ name: 'promo' }, null],
+    // A card's other fields named after the card: never its number.
+    [{ name: 'credit_card[verification_value]' }, 'cc-csc'],
+    [{ name: 'credit_card_cvv' }, 'cc-csc'],
+    [{ name: 'credit_card[expiry]' }, 'cc-exp'],
+    [{ name: 'credit_card_exp_month' }, 'cc-exp-month'],
+    [{ name: 'creditCardExpYear' }, 'cc-exp-year'],
+    [{ name: 'credit_card_name' }, 'cc-name'],
+    [{ name: 'credit_card' }, 'cc-number'],
+    [{ name: 'credit_card_number' }, 'cc-number'],
+    // Codes and numbers that aren't a card's.
+    [{ name: 'verification_code' }, null],
+    [{ name: 'gift_card_code' }, null],
+    [{ name: 'giftcard_number' }, null],
+    [{ name: 'pan_number' }, null],
+    [{ name: 'website_address' }, null],
+    [{ name: 'sms_code' }, null],
+    // Another card or a date of birth, wherever it says so: in the label or placeholder too.
+    [{ name: 'card_number', label: 'Gift card number' }, null],
+    [{ name: 'cc_number', label: 'Gift card' }, null],
+    [{ name: 'loyalty_card_number' }, null],
+    [{ name: 'membership_card_number' }, null],
+    [{ name: 'card_no', label: 'Library card number' }, null],
+    [{ name: 'id_card_number' }, null],
+    [{ name: 'expiry', label: 'Expiry date of your ID card' }, null],
+    [{ name: 'birth_month', placeholder: 'MM' }, null],
+    [{ name: 'dob_year', placeholder: 'YYYY' }, null],
+    [{ name: 'member_email', type: 'email' }, 'email'],
+    [{ name: 'membership_email', type: 'email' }, 'email'],
+    [{ name: 'cardnumber', label: 'Card number (credit, debit or gift card)' }, 'cc-number'],
+    [{ name: 'card_number', label: 'Card number. Earn rewards on every order' }, 'cc-number'],
+    [{ name: 'f42', label: 'Card number (credit, debit or gift card)' }, 'cc-number'],
+    [{ name: 'card_number', label: 'Rewards number' }, null],
+    [{ name: 'card_number', label: 'Loyalty number' }, null],
+    [{ name: 'card_number', label: 'Member number' }, null],
+    [{ name: 'payment[gift_card_number]' }, null],
+    [{ id: 'payment-giftcard-number' }, null],
+    [{ name: 'payment[voucher_card_number]' }, null],
+    [{ name: 'payment_otp', label: 'Phone' }, null],
+    [{ name: 'payment[sms_phone]' }, null],
+    [{ name: 'q', label: 'Search payments by email' }, null],
+    [{ name: 'gc', label: 'Gift card number (not for credit cards)' }, null],
+    [{ name: 'lc', label: 'Loyalty card number (accredited stores)' }, null],
+    [{ name: 'm', label: 'Date of birth (for payment checks)', placeholder: 'MM' }, null],
+    [{ name: 'payment_card_number' }, 'cc-number'],
+    [{ name: 'gc', label: 'Store credit / gift card number' }, null],
+    [{ name: 'redeem', label: 'Account credit or gift card number' }, null],
+    [{ name: 'redeem', label: 'Apply store credit or gift card code' }, null],
+    [{ name: 'gc', label: 'No credit card? Enter a gift card number' }, null],
+    [{ name: 'gc', label: 'Not paying by credit card? Gift card number' }, null],
+    [{ name: 'card_number', label: 'Health insurance card number' }, null],
+    [{ name: 'f1', label: 'Credit card or gift card number' }, 'cc-number'],
+    [{ name: 'f2', label: 'Debit, credit or store card number' }, 'cc-number'],
+    // Line 1 of a street is line 1.
+    [{ name: 'address_line1' }, 'address-line1'],
+    [{ name: 'street1' }, 'address-line1'],
+  ]
+  for (const [f, want] of cases) assert.equal(classify(input(f)), want, JSON.stringify(f))
+  // Never a password, a checkbox or a hidden field, whatever it's called.
+  for (const type of ['password', 'hidden', 'checkbox', 'radio', 'submit']) assert.equal(classify(input({ type, name: 'card_number' })), null, type)
+})
+
+test("an item's values: cards, identities, and nothing else", () => {
+  const card = {
+    kind: 'card',
+    sections: [{ fields: [
+      { label: 'Cardholder name', type: 'text', value: 'Alice Example' },
+      { label: 'Type', type: 'card_type', value: 'Visa' },
+      { label: 'Number', type: 'card_number', value: '4111 1111-1111 1111' },
+      { label: 'Verification number', type: 'concealed', value: '123' },
+      { label: 'Expiry date', type: 'month_year', value: '2029-07' },
+      { label: 'Valid from', type: 'month_year', value: '2024-01' },
+      { label: 'PIN', type: 'concealed', value: '9876' },
+    ] }],
+  }
+  const p = profile(card)
+  assert.deepEqual(p, { kind: 'card', values: { name: 'Alice Example', number: '4111111111111111', csc: '123', month: '07', year: '2029', type: 'Visa' } })
+  assert.ok(!JSON.stringify(p).includes('9876'), 'never the PIN')
+  // An expiry typed as MM/YY.
+  assert.deepEqual(profile({ kind: 'card', sections: [{ fields: [{ label: 'expiry date', value: '7/31' }] }] }).values.year, '2031')
+
+  const id = profile({
+    kind: 'identity',
+    sections: [
+      { title: 'Identification', fields: [{ label: 'First name', value: 'Alice' }, { label: 'Last name', value: 'Example' }] },
+      { title: 'Address', fields: [{ label: 'Address', type: 'address', value: '1 Main St' }, { label: 'City', value: 'Springfield' }, { label: 'Postal code', value: '62701' }] },
+      { title: 'Contact', fields: [{ label: 'Email', type: 'email', value: 'alice@example.com' }, { label: 'Phone', type: 'phone', value: '+1 555 0100' }] },
+    ],
+  })
+  assert.equal(id.kind, 'identity')
+  assert.equal(id.values.name, 'Alice Example')
+  assert.equal(id.values.street, '1 Main St')
+  assert.equal(id.values.city, 'Springfield')
+  assert.equal(id.values.tel, '+1 555 0100')
+  // One line, no city beside it: the street is its first part, and a box for the whole address takes all of it.
+  const line = profile({ kind: 'identity', sections: [{ fields: [{ label: 'Address', type: 'address', value: '1 Main St, Springfield, IL, 62701, US' }] }] }).values
+  assert.equal(line.street, '1 Main St')
+  assert.equal(value('street-address', line, { tag: 'input' }), '1 Main St')
+  assert.equal(value('street-address', line, { tag: 'textarea' }), '1 Main St, Springfield, IL, 62701, US')
+  assert.equal(value('address-line1', line), '1 Main St')
+  // The Identity template's one Address field on several lines, as the apps edit it.
+  const multi = (text) => profile({ kind: 'identity', sections: [{ fields: [{ label: 'Address', type: 'address', value: text }] }] }).values
+  const us = multi('1 Main St\nSpringfield, IL 62701\nUSA')
+  assert.deepEqual([us.street, us.line2, us.city, us.state, us.postal, us.country], ['1 Main St', '', 'Springfield', 'IL', '62701', 'USA'])
+  assert.equal(value('street-address', us, { tag: 'input' }), '1 Main St')
+  assert.equal(value('street-address', us, { tag: 'textarea' }), '1 Main St\nSpringfield, IL 62701\nUSA')
+  const de = multi('2 Work Rd\r\nApt 4\r\n62702 Springfield\r\nGermany')
+  assert.deepEqual([de.street, de.line2, de.city, de.state, de.postal, de.country], ['2 Work Rd', 'Apt 4', 'Springfield', '', '62702', 'Germany'])
+  assert.equal(value('street-address', de, { tag: 'input' }), '2 Work Rd, Apt 4')
+  // A town line it can't read (a UK postcode): only the street, nothing guessed.
+  const uk = multi('10 Downing St\nLondon\nSW1A 2AA')
+  assert.deepEqual([uk.street, uk.line2, uk.city, uk.postal, uk.country], ['10 Downing St', '', '', '', ''])
+  // A street with a long house number isn't taken for the town; two lines that read as towns guess nothing. Dutch
+  // postcodes, a "D-" prefix.
+  const acme = multi('Acme Inc\n1600 Amphitheatre Pkwy\nMountain View, CA 94043\nUSA')
+  assert.deepEqual([acme.street, acme.line2, acme.city, acme.postal, acme.country], ['Acme Inc', '1600 Amphitheatre Pkwy', 'Mountain View', '94043', 'USA'])
+  assert.equal(multi('1 Main St\n10115 Berlin\n80331 Munich').city, '')
+  const nl = multi('Keizersgracht 1\n1015 CJ Amsterdam\nNetherlands')
+  assert.deepEqual([nl.city, nl.postal, nl.country], ['Amsterdam', '1015 CJ', 'Netherlands'])
+  const berlin = multi('Hauptstr. 5\nD-10115 Berlin')
+  assert.deepEqual([berlin.city, berlin.postal, berlin.country], ['Berlin', '10115', ''])
+  // A street with a long house number isn't a town.
+  assert.deepEqual(['Unit 5\n1200 Market Street\nUSA', '1 Main St\n1234 NE Broadway'].map((t) => multi(t).city), ['', ''])
+  // Two lines after the town: no country guessed. The item's own City wins over the address's lines.
+  assert.equal(multi('1 Main St\nSpringfield, 62701\nIllinois\nUSA').country, '')
+  const own = profile({ kind: 'identity', sections: [{ fields: [{ label: 'Address', value: '1 Main St\nSpringfield, IL 62701' }, { label: 'City', value: 'Shelbyville' }] }] }).values
+  assert.deepEqual([own.street, own.city, own.postal, own.state], ['1 Main St', 'Shelbyville', '', ''])
+  assert.equal(profile({ kind: 'login', username: 'a', password: 'b' }), null)
+  assert.equal(profile({ kind: 'passport', sections: [] }), null)
+})
+
+test('values take the shape the field asks for', () => {
+  const v = { month: '07', year: '2029', name: 'Alice B Example', street: '1 Main St', line2: 'Apt 2' }
+  assert.equal(value('cc-exp', v, { placeholder: 'MM/YY' }), '07/29')
+  assert.equal(value('cc-exp', v, { placeholder: 'MM / YYYY' }), '07 / 2029')
+  assert.equal(value('cc-exp', v, { maxLength: 7 }), '07/2029')
+  assert.equal(value('cc-exp', v, { placeholder: 'MM / YY', maxLength: 5 }), '07/29')
+  assert.equal(value('cc-exp', v, { placeholder: 'MM / YY', maxLength: -1 }), '07 / 29')
+  assert.equal(value('cc-exp', v, { placeholder: 'MM / YYYY', maxLength: 7 }), '07/2029')
+  assert.equal(value('cc-exp', v, { type: 'month' }), '2029-07')
+  assert.equal(value('cc-exp-year', v, { maxLength: 2 }), '29')
+  assert.equal(value('cc-exp-year', v, {}), '2029')
+  assert.equal(value('cc-given-name', v), 'Alice')
+  assert.equal(value('cc-family-name', v), 'B Example')
+  assert.equal(value('street-address', v, { tag: 'textarea' }), '1 Main St\nApt 2')
+  assert.equal(value('cc-exp', { month: '', year: '' }), '')
+})
+
+test('select options', () => {
+  const months = [{ value: '', text: 'Month' }, ...Array.from({ length: 12 }, (_, i) => ({ value: String(i + 1), text: `${String(i + 1).padStart(2, '0')} - ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][i]}` }))]
+  assert.equal(option('cc-exp-month', '07', months), 7)
+  assert.equal(option('cc-exp-month', '07', [{ value: 'jan', text: 'January' }, { value: 'jul', text: 'July' }]), 1)
+  assert.equal(option('cc-exp-year', '2029', [{ value: '28', text: '28' }, { value: '29', text: '29' }]), 1)
+  assert.equal(option('country', 'Germany', [{ value: 'DE', text: 'Germany' }]), 0)
+  assert.equal(option('country', 'Narnia', [{ value: 'DE', text: 'Germany' }]), -1)
+})

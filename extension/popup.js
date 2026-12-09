@@ -551,19 +551,33 @@ function refreshList() {
   if (list) render(list)
 }
 
+/** The kinds of item besides logins the page has fields for ('card', 'identity'): those fill from the popup too.
+ *  Not in Safari or with the desktop app, whose vaults fill logins only. */
+let pageKinds = new Set()
+let pageKindsAsked = null
+const askPageKinds = () =>
+  (pageKindsAsked ??= native || app || !tabId ? Promise.resolve() : ask('formKinds', { tabId }).then((k) => (pageKinds = new Set(k)), () => {}))
+/** A login saved for the page, or a card or identity for the page's fields. */
+const canFill = (r) => (r.here && r.has_password) || pageKinds.has(r.kind)
+/** The page under the popup is a web page (the list's `page`). A card's or identity's own view offers to fill it
+ *  there even when the page's fields are in a frame of its own, which `pageKinds` doesn't look into. */
+let webPage = false
+const canFillHere = (r) => canFill(r) || (webPage && !native && !app && (r.kind === 'card' || r.kind === 'identity'))
+
 let renderSeq = 0
 async function render(list) {
   const seq = ++renderSeq
   let data
   try {
-    data = await ask('list', { tabId, query })
+    ;[data] = await Promise.all([ask('list', { tabId, query }), askPageKinds()])
   } catch (e) {
     if (e.name === 'locked' || e.name === 'signed_out') return start()
     return list.replaceChildren(el('p', { class: 'error pad' }, explain(e)))
   }
   if (seq !== renderSeq) return
-  const here = data.rows.filter((r) => r.here)
-  const rest = data.rows.filter((r) => !r.here)
+  webPage = Boolean(data.page)
+  const here = data.rows.filter((r) => r.here || pageKinds.has(r.kind))
+  const rest = data.rows.filter((r) => !here.includes(r))
   const out = []
   if (here.length) out.push(el('h2', {}, `On ${data.page}`), ...here.map((r) => row(r, data)))
   if (rest.length) out.push(el('h2', {}, query ? 'Results' : 'All items'), ...rest.map((r) => row(r, data)))
@@ -582,7 +596,7 @@ async function render(list) {
 function row(r, data) {
   const secondary = [r.username, data.several ? r.account_name || r.account : null].filter(Boolean).join(' · ') || r.vault_name
   const actions = el('div', { class: 'row-actions' })
-  if (r.here && r.has_password) actions.append(el('button', { class: 'primary small', type: 'button', onclick: (e) => (e.stopPropagation(), fillItem(r, e.currentTarget)) }, 'Fill'))
+  if (canFill(r)) actions.append(el('button', { class: 'primary small', type: 'button', onclick: (e) => (e.stopPropagation(), fillItem(r, e.currentTarget)) }, 'Fill'))
   if (r.username) actions.append(iconButton('user', `Copy username for ${r.title}`, (e) => (e.stopPropagation(), copy(r.username, say))))
   if (r.has_password) actions.append(iconButton('copy', `Copy password for ${r.title}`, (e) => (e.stopPropagation(), copyField(r, 'password', e.currentTarget))))
   const div = el(
@@ -594,7 +608,7 @@ function row(r, data) {
   )
   div.addEventListener('keydown', (e) => {
     if (e.target !== div) return
-    if (e.key === 'Enter') r.here && r.has_password ? fillItem(r, div) : itemView(r, div)
+    if (e.key === 'Enter') canFill(r) ? fillItem(r, div) : itemView(r, div)
     if (e.key === 'ArrowDown') div.nextElementSibling?.matches('.row') ? div.nextElementSibling.focus() : null
     if (e.key === 'ArrowUp') (div.previousElementSibling?.matches('.row') ? div.previousElementSibling : document.getElementById('search'))?.focus()
   })
@@ -606,7 +620,7 @@ async function fillItem(r, from) {
   if (from.hasAttribute('aria-busy')) return
   busy(from, true)
   try {
-    await ask('fill', { tabId, key: r.account, vault: r.vault, id: r.id })
+    await ask(r.kind === 'card' || r.kind === 'identity' ? 'fillForm' : 'fill', { tabId, key: r.account, vault: r.vault, id: r.id })
     close()
   } catch (e) {
     say(explain(e), 'error')
@@ -667,7 +681,7 @@ async function itemView(r, row) {
         { class: 'bar-actions' },
         // Logins only: their fields are all the editor here has (the full view edits the rest).
         !native && r.writable && it.kind === 'login' ? iconButton('pen-line', 'Edit', () => editor(r)) : null,
-        r.here && r.has_password ? el('button', { class: 'primary small', onclick: (e) => fillItem(r, e.currentTarget) }, 'Fill') : null,
+        canFillHere(r) ? el('button', { class: 'primary small', onclick: (e) => fillItem(r, e.currentTarget) }, 'Fill') : null,
       ),
     ),
     el('div', { class: 'item-head' }, monogram(it.title), el('div', {}, el('h2', { class: 'item-title' }, it.title || 'Untitled'), el('div', { class: 'muted small-text' }, `${r.vault_name} · ${it.kind || 'item'}`))),

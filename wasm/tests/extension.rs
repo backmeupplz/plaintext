@@ -5,7 +5,7 @@
 
 #![cfg(feature = "extension")]
 
-use plaintext_client::plaintext_core::item::Item;
+use plaintext_client::plaintext_core::item::{Field, Item, Section};
 use plaintext_client::{Http, Session};
 
 #[test]
@@ -78,11 +78,17 @@ fn seed() {
     let mut s = s.unwrap();
     s.sync().unwrap();
     let vault = s.default_vault().unwrap();
+    let section = |fields: &[(&str, &str, &str)]| Section { fields: fields.iter().map(|(label, kind, value)| Field { label: (*label).into(), kind: (*kind).into(), value: (*value).into(), ..Default::default() }).collect(), ..Default::default() };
     let login = |title: &str, user: &str, pass: &str, url: &str| Item { kind: "login".into(), title: title.into(), username: user.into(), password: pass.into(), urls: vec![url.into()], ..Default::default() };
     for it in [
         Item { totp: "JBSWY3DPEHPK3PXP".into(), ..login("Demo shop", "alice@example.com", "hunter2-demo", &site) },
         login("GitHub", "alice", "gh-demo-password", "https://github.com"),
         Item { totp: "JBSWY3DPEHPK3PXP".into(), notes: "Recovery codes are in the safe.".into(), ..login("Google", "alice@gmail.com", "g-demo-password", "https://accounts.google.com") },
+        // A card and an identity, for the extension's checkout page.
+        Item { kind: "card".into(), title: "Demo Visa".into(), sections: vec![section(&[("Cardholder name", "text", "Alice Example"), ("Number", "card_number", "4111 1111 1111 1111"), ("Verification number", "concealed", "123"), ("Expiry date", "month_year", "2029-07"), ("PIN", "concealed", "9876")])], ..Default::default() },
+        Item { kind: "identity".into(), title: "Alice at home".into(), sections: vec![section(&[("First name", "text", "Alice"), ("Last name", "text", "Example"), ("Email", "email", "alice@example.com"), ("Phone", "phone", "+1 555 0100"), ("Address", "address", "1 Main St"), ("City", "text", "Springfield"), ("Postal code", "text", "62701"), ("Country", "text", "Germany")])], ..Default::default() },
+        // The same as the Identity template keeps it: one Address field, on several lines.
+        Item { kind: "identity".into(), title: "Alice at work".into(), sections: vec![section(&[("First name", "text", "Alice"), ("Last name", "text", "Example")]), section(&[("Address", "address", "2 Work Rd\n62702 Springfield\nGermany")]), section(&[("Email", "email", "alice@work.example")])], ..Default::default() },
     ] {
         s.put_item(&vault, plaintext_client::plaintext_core::new_item_id(), it).unwrap();
     }

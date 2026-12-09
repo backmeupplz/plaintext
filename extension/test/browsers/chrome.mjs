@@ -186,6 +186,123 @@ const fillButtons = await p.$$('.row button.primary')
 check(fillButtons.length === 0, 'no fill offered for a login framed by another site')
 await p.close().catch(() => {})
 
+// A login framed by a page of its own site fills into the frame; a sandboxed frame of the same address doesn't.
+const inFrame = async (path) => {
+  await site.goto(`${SITE}${path}`)
+  await (await site.waitForFrame((f) => f !== site.mainFrame())).waitForSelector('[name=password]')
+  await sleep(500)
+  p = await popup()
+  await p.waitForSelector('.row button.primary')
+  await p.click('.row button.primary')
+  await sleep(1200)
+  const frame = site.frames().find((f) => f !== site.mainFrame())
+  const got = await frame.evaluate(() => document.querySelector('[name=password]').value).catch(() => 'unreadable')
+  const said = await p.$eval('#status', (e) => e.textContent).catch(() => '')
+  await p.close().catch(() => {})
+  return [got, said]
+}
+const [framedPw] = await inFrame('/framed')
+check(framedPw === 'hunter2-demo', `fills a login framed by its own site (${framedPw})`)
+const [sandboxPw, sandboxSaid] = await inFrame('/framed-sandbox')
+check(sandboxPw === '', `no fill into a sandboxed frame (${sandboxSaid})`)
+
+// A page of the site served under a CSP sandbox (an opaque origin): no fill.
+await site.goto(`${SITE}/csp-sandbox`)
+p = await popup()
+await p.waitForSelector('.row button.primary')
+await p.click('.row button.primary')
+await sleep(1200)
+check((await site.evaluate(() => document.querySelector('[name=password]').value)) === '', `no fill into a CSP-sandboxed page (${await p.$eval('#status', (e) => e.textContent).catch(() => '')})`)
+await p.close().catch(() => {})
+
+// What a page's renderer could reach through the content script's world: not the extension's storage.
+await site.goto(`${SITE}/login`)
+{
+  const cdp = await site.createCDPSession()
+  const ctxs = []
+  cdp.on('Runtime.executionContextCreated', (e) => ctxs.push(e.context))
+  await cdp.send('Runtime.enable')
+  await sleep(300)
+  const cs = ctxs.find((c) => c.auxData?.type === 'isolated' && c.name === 'Plaintext')
+  const read = async (area) => (await cdp.send('Runtime.evaluate', { contextId: cs.id, expression: `chrome.storage.${area}.get(null).then((x) => 'read ' + Object.keys(x).length, (e) => 'refused ' + e.message)`, awaitPromise: true, returnByValue: true })).result.value
+  const [l, ss] = [await read('local'), await read('session')]
+  check(/^refused/.test(l) && /^refused/.test(ss), `content scripts can't read storage (local: ${l}; session: ${ss})`)
+  await cdp.detach()
+}
+
+// A card and an identity on a checkout page: offered there, filled from the popup, never into hidden fields.
+await site.goto(`${SITE}/checkout`)
+const inView = await site.evaluate(() => ['phone8', 'phone13', 'phone17', 'phone18', 'phone19', 'phone21', 'wphone', 'mobile'].every((n) => document.querySelector(`[name=${n}]`).getBoundingClientRect().bottom < innerHeight))
+check(inView, 'the covered fields and floating labels are in view, where covers are checked')
+p = await popup()
+await p.waitForSelector('.row button.primary')
+await sleep(300)
+const offered = await p.$$eval('.row', (rows) => rows.filter((r) => r.querySelector('button.primary')).map((r) => r.querySelector('.title').textContent))
+check(offered.includes('Demo Visa') && offered.includes('Alice at home') && !offered.includes('Google'), `checkout offers the card and the identity (${offered})`)
+await p.screenshot({ path: `${shots}/11b-popup-checkout-${theme}.png` })
+const fillRow = async (title) => {
+  const rows = await p.$$('.row')
+  for (const r of rows) if ((await r.$eval('.title', (e) => e.textContent)) === title) return (await r.$('button.primary')).click()
+}
+await fillRow('Alice at home')
+await sleep(1000)
+p = await popup()
+await p.waitForSelector('.row button.primary')
+await fillRow('Demo Visa')
+await sleep(1000)
+const form = await site.evaluate(() => Object.fromEntries([...document.querySelectorAll('input, select')].map((e) => [e.name, e.value])))
+check(form.fn === 'Alice' && form.ln === 'Example' && form.em === 'alice@example.com' && form.street === '1 Main St' && form.town === 'Springfield' && form.zip === '62701' && form.country === 'DE', `identity filled (${JSON.stringify(form)})`)
+check(['phone', 'phone2', 'phone3', 'phone4', 'phone5', 'phone6', 'phone7', 'phone8', 'phone9', 'phone10', 'phone11', 'phone12', 'phone13', 'phone14', 'phone15', 'phone16', 'phone17', 'phone18', 'phone19', 'phone20', 'phone21'].every((n) => !form[n]), `nothing into transparent, off-page, tiny, hidden, clipped, faded, covered, far-off, filtered, masked or see-through fields (${Object.keys(form).filter((n) => /^phone/.test(n) && form[n])})`)
+check([form.tel, form.mobile, form.wphone].every((v) => v === '+1 555 0100'), `the visible phone fields filled, under a see-through or small floating label too (${[form.tel, form.mobile, form.wphone]})`)
+check(form.cardnumber === '4111111111111111' && form.exp_month === '7' && form.exp_year === '2029' && form.cvc === '123', 'card filled')
+check(!Object.values(form).includes('9876'), "the card's PIN goes nowhere")
+await site.screenshot({ path: `${shots}/11c-checkout-filled-${theme}.png` })
+await p.close().catch(() => {})
+// An identity as the Identity template keeps it: one Address field, on several lines.
+await site.goto(`${SITE}/checkout`)
+p = await popup()
+await p.waitForSelector('.row button.primary')
+await fillRow('Alice at work')
+await sleep(1000)
+const work = await site.evaluate(() => Object.fromEntries([...document.querySelectorAll('input, select')].map((e) => [e.name, e.value])))
+check(work.street === '2 Work Rd' && work.town === 'Springfield' && work.zip === '62702' && work.country === 'DE', `a multi-line address fills street, town, postcode and country (${JSON.stringify(work)})`)
+await p.close().catch(() => {})
+
+// Card fields in frames: the page's own origin's frame gets the card; another origin's (a payment provider) doesn't,
+// nor do frames of the page's own origin that it fades, clips, moves away, shrinks, scales down or covers, nor fields
+// below a frame's view. Each gives the popup's status and each frame's [url, number, CVC, expiry month, expiry year].
+const cardIntoFrames = async (path) => {
+  await site.goto(`${SITE}${path}`)
+  await sleep(800)
+  p = await popup()
+  await p.waitForSelector('.list')
+  await sleep(300)
+  // The fields are in frames, so the list doesn't offer the card first; its own view fills it.
+  await p.type('#search', 'Visa')
+  await sleep(400)
+  await p.click('.row .row-text')
+  await p.waitForSelector('.fields')
+  await p.click('.bar button.primary')
+  await sleep(1500)
+  // A refusal says so once every frame has answered; a fill may close the popup.
+  try {
+    await p.waitForFunction(() => document.querySelector('#status')?.textContent, { timeout: 5000 })
+  } catch {}
+  const status = await p.$eval('#status', (e) => e.textContent).catch(() => '')
+  await p.close().catch(() => {})
+  const frames = site.frames().filter((f) => f !== site.mainFrame())
+  const read = () => ['cardnumber', 'cvc', 'exp_month', 'exp_year'].map((n) => document.querySelector(`[name=${n}]`).value)
+  return [status, await Promise.all(frames.map(async (f) => [f.url(), ...(await f.evaluate(read).catch(() => ['unreadable']))]))]
+}
+const [, paid] = await cardIntoFrames('/pay')
+const [own, other] = [`${SITE}/card-only`, 'http://127.0.0.1:8091/card-only'].map((u) => paid.find(([url]) => url === u)?.[1])
+check(own === '4111111111111111', `a card into a frame of the page's own origin (${own})`)
+check(other === '', `no card into a frame from another origin (${other})`)
+const [hiddenSaid, hidden] = await cardIntoFrames('/pay-hidden')
+check(hidden.length === 7 && hidden.every(([, ...v]) => v.every((x) => x === '')) && /couldn.t find card fields/.test(hiddenSaid), `no card into faded, clipped, off-page, speck, scaled, mirrored or covered frames of the page's own origin (${hiddenSaid}; ${hidden.map(([, ...v]) => JSON.stringify(v))})`)
+const [, [[, shortNumber, shortCvc, shortMonth] = []]] = await cardIntoFrames('/pay-short')
+check(shortNumber === '4111111111111111' && shortCvc === '' && shortMonth === '', `a frame cut short: its number in view fills, the fields below its view don't (${shortNumber}, ${shortCvc}, ${shortMonth})`)
+
 // Lock.
 p = await popup()
 await p.click('[aria-label="Lock"]')

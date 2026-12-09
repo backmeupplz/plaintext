@@ -62,8 +62,9 @@ const ownSections = () => ['add-h', 'acc-h', 'sec-h'].map((id) => $(id).parentEl
 /** Draws the app's section; true when paired. */
 async function appSection() {
   const { paired } = await ask('appState')
-  // Only the Windows and Linux apps answer so far (DESIGN "Unlocking through the desktop app").
-  $('app').hidden = !paired && !['win', 'linux'].includes((await chrome.runtime.getPlatformInfo()).os)
+  // The Windows, Linux and Mac apps answer (DESIGN "Unlocking through the desktop app"); without one, pairing says
+  // the app can't be found.
+  $('app').hidden = !paired && !['win', 'linux', 'mac'].includes((await chrome.runtime.getPlatformInfo()).os)
   for (const s of ownSections()) s.hidden = paired
   $('app-text').textContent = paired
     ? 'Plaintext fills from the vaults of the Plaintext app on this computer, which asks you before this browser unlocks. No password or key is kept in the browser.'

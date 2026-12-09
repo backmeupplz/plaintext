@@ -65,18 +65,78 @@ const otpSwitch = page('Demo shop: code step', `<h1>Two-step sign-in</h1><form m
 const otpHidden = page('Demo shop: hidden code', `<h1>Two-step sign-in</h1><form method=post action=/welcome>
 <label>Code<input name=otp type=password autocomplete=one-time-code></label><button type=submit>Verify</button></form>
 <script>window.typed = []; document.addEventListener('input', (e) => typed.push(e.target.value), true)</script>`)
+// Frames: the login framed by a page of its own site, and the same in a sandboxed frame (an opaque origin).
+const framed = page('Demo shop: framed sign-in', `<h1>Demo shop</h1><iframe src="/login" width=460 height=420></iframe>`)
+const framedSandbox = page('Demo shop: sandboxed frame', `<h1>Demo shop</h1><iframe sandbox="allow-forms allow-scripts" src="/login" width=460 height=420></iframe>`)
+// Checkout (covers first, compact, as they're checked only in the window): an identity's fields by autocomplete, a card's by name, and fields a page could hide to collect more than
+// the person sees going in (transparent, off the page, zero-sized, display:none, filtered, with see-through text,
+// under its own label, even over just the most of it, masked, even by a fading edge, or past the side of a page that can't scroll sideways), next to
+// a visible phone field, one under a see-through floating label and one under a small opaque one, which fill.
+const cardFields = `<label>Card number<input name=cardnumber inputmode=numeric></label>
+<label>Expiry month<select name=exp_month><option value="">Month</option>${Array.from({ length: 12 }, (_, i) => `<option value=${i + 1}>${String(i + 1).padStart(2, '0')}</option>`).join('')}</select></label>
+<label>Expiry year<select name=exp_year><option value="">Year</option>${[2027, 2028, 2029, 2030].map((y) => `<option>${y}</option>`).join('')}</select></label>
+<label>CVC<input name=cvc maxlength=4></label>`
+const checkout = page('Demo shop: checkout', `<style>html,body{height:100%}body{overflow-x:hidden}.cv input{margin:0 0 2px;padding:2px}</style><h1>Checkout</h1><form method=post action=/welcome>
+<div class=cv><div style="height:0;overflow:hidden"><input name=phone5 autocomplete=tel></div>
+<input name=phone6 autocomplete=tel style="clip-path:inset(50%)">
+<div style="opacity:0.05"><input name=phone7 autocomplete=tel></div>
+<div style="position:relative"><input name=phone8 autocomplete=tel style="position:relative;z-index:-1"><div style="position:absolute;inset:0;background:#fff"></div></div>
+<div style="position:relative"><input id=p13 name=phone13 autocomplete=tel><label for=p13 style="position:absolute;inset:0;background:#fff">Phone</label></div>
+<div style="position:relative"><input id=p17 name=phone17 autocomplete=tel><label for=p17 style="position:absolute;inset:0"><span style="display:block;height:100%;background:#fff">Phone</span></label></div>
+<div style="position:relative"><input id=p18 name=phone18 autocomplete=tel><label for=p18 style="position:absolute;inset:0;background-image:linear-gradient(#fff,#fff)">Phone</label></div>
+<label style="display:block;background:#fff"><input name=phone19 autocomplete=tel style="position:relative;z-index:-1"></label>
+<div style="position:relative;width:240px"><input id=p21 name=phone21 autocomplete=tel style="width:230px"><label for=p21 style="position:absolute;left:0;top:0;bottom:2px;width:60%;background:#fff">Phone</label></div>
+<div style="position:relative;width:240px"><input id=p20 name=wphone autocomplete="work tel" style="width:230px"><label for=p20 style="position:absolute;left:100px;top:0;bottom:2px;display:flex;align-items:center;background:#fff;padding:0 4px;font-size:10px">Work</label></div>
+<div style="position:relative"><input id=p15 name=mobile autocomplete="mobile tel"><label for=p15 style="position:absolute;inset:0">Mobile</label></div></div>
+<input name=phone9 autocomplete=tel style="position:absolute;top:20000px">
+<input name=phone10 autocomplete=tel style="filter:opacity(0)">
+<input name=phone11 autocomplete=tel style="mask-image:linear-gradient(transparent,transparent);-webkit-mask-image:linear-gradient(transparent,transparent)">
+<input name=phone12 autocomplete=tel style="color:transparent;background:transparent;border:0">
+<input name=phone15 autocomplete=tel style="-webkit-text-fill-color:transparent">
+<input name=phone16 autocomplete=tel style="color:rgba(0,0,0,.02)">
+<label>Phone<input name=tel autocomplete=tel></label>
+<div style="mask-image:linear-gradient(black 90%,transparent);-webkit-mask-image:linear-gradient(black 90%,transparent)"><input name=phone20 autocomplete=tel></div>
+<label>First name<input name=fn autocomplete="shipping given-name"></label>
+<label>Last name<input name=ln autocomplete="shipping family-name"></label>
+<label>Email<input name=em type=email autocomplete=email></label>
+<label>Street<input name=street autocomplete="shipping address-line1"></label>
+<label>City<input name=town autocomplete="shipping address-level2"></label>
+<label>ZIP<input name=zip autocomplete="shipping postal-code"></label>
+<label>Country<select name=country autocomplete="shipping country-name"><option value="">Choose</option><option value=FR>France</option><option value=DE>Germany</option></select></label>
+<input name=phone autocomplete=tel style="opacity:0">
+<input name=phone2 autocomplete=tel style="position:absolute;left:-9999px">
+<input name=phone3 autocomplete=tel style="width:1px;height:1px;padding:0;border:0">
+<input name=phone4 autocomplete=tel style="display:none">
+${cardFields}
+<button type=submit>Pay</button></form>
+<input name=phone14 autocomplete=tel style="position:absolute;left:5000px;top:100px">`)
+const cardOnly = page('Card fields', `<form>${cardFields}</form>`)
+// Frames of the page's own origin that the page fades out, clips away, moves off the page, shrinks to a speck, scales
+// down, mirrors or covers where the fields are drawn (below its padding, first so it's in view, where covers are checked): not seen, so no fill. And a frame cut short, whose
+// fields below its view stay empty.
+const payHidden = page('Demo shop: hidden frames', `<h1>Pay</h1><div style="position:relative"><iframe src="/card-only" width=460 height=320 style="padding-top:100px"></iframe><div style="position:absolute;left:0;top:100px;width:470px;height:330px;background:#fff"></div></div>
+<iframe src="/card-only" width=460 height=320 style="opacity:0.05"></iframe>
+<div style="height:4px;overflow:hidden"><iframe src="/card-only" width=460 height=320></iframe></div>
+<iframe src="/card-only" width=460 height=320 style="position:absolute;left:-9999px"></iframe>
+<iframe src="/card-only" width=10 height=10></iframe>
+<iframe src="/card-only" width=460 height=320 style="transform:scale(0.05);transform-origin:0 0"></iframe>
+<div style="position:relative"><iframe src="/card-only" width=460 height=320 style="transform:scaleX(-1)"></iframe><div style="position:absolute;left:240px;top:0;width:230px;height:330px;background:#fff"></div></div>`)
+const payShort = page('Demo shop: short frame', `<h1>Pay</h1><iframe src="/card-only" width=460 height=120 scrolling=no></iframe>`)
+const payFrames = (other) => page('Demo shop: pay', `<h1>Pay</h1><iframe id=own src="/card-only" width=460 height=320></iframe><iframe id=other src="${other}/card-only" width=460 height=320></iframe>`)
 function serve(port, routes) {
   http.createServer((req, res) => {
     let body = ''
     req.on('data', (c) => (body += c))
     req.on('end', () => {
       const r = routes[req.url.split('?')[0]]
-      res.writeHead(r ? 200 : 404, { 'content-type': 'text/html' })
+      // A site's upload served sandboxed (an opaque origin at the site's own address): nothing fills or saves there.
+      const sandboxed = req.url.startsWith('/csp-sandbox') ? { 'content-security-policy': 'sandbox allow-scripts allow-forms' } : {}
+      res.writeHead(r ? 200 : 404, { 'content-type': 'text/html', ...sandboxed })
       res.end(r ? (typeof r === 'function' ? r(body) : r) : 'not found')
     })
   }).listen(port, '127.0.0.1')
 }
 const [a, b] = [Number(process.argv[2]), Number(process.argv[3])]
-serve(a, { '/login': login, '/signup': signup, '/offsite': offsite, '/formaction': formaction, '/outside': outside, '/mailto': mailto, '/image': image, '/scripted': scripted, '/otp': otp, '/otp-named': otpNamed, '/login-otp': loginOtp, '/postcode': postcode, '/cvv': notCode('security_code', 'inputmode=numeric maxlength=4'), '/promo': notCode('code', 'maxlength=8'), '/split': split, '/otp-offsite': otpOffsite, '/user-first': userFirst, '/otp-hidden': otpHidden, '/otp-switch': otpSwitch, '/welcome': (b) => page('Welcome', `<h1>Welcome</h1><p id=got>${new URLSearchParams(b).get('email') ?? ''}</p>`) })
-serve(b, { '/otp': otp, '/frame': page('Framing page', `<h1>Another site</h1><iframe src="http://localhost:${a}/login" width=460 height=420></iframe>`), '/steal': 'stolen' })
+serve(a, { '/login': login, '/signup': signup, '/offsite': offsite, '/formaction': formaction, '/outside': outside, '/mailto': mailto, '/image': image, '/scripted': scripted, '/otp': otp, '/otp-named': otpNamed, '/login-otp': loginOtp, '/postcode': postcode, '/cvv': notCode('security_code', 'inputmode=numeric maxlength=4'), '/promo': notCode('code', 'maxlength=8'), '/split': split, '/otp-offsite': otpOffsite, '/user-first': userFirst, '/otp-hidden': otpHidden, '/otp-switch': otpSwitch, '/framed': framed, '/csp-sandbox': login, '/framed-sandbox': framedSandbox, '/checkout': checkout, '/card-only': cardOnly, '/pay-hidden': payHidden, '/pay-short': payShort, '/pay': payFrames(`http://127.0.0.1:${process.argv[3]}`), '/welcome': (b) => page('Welcome', `<h1>Welcome</h1><p id=got>${new URLSearchParams(b).get('email') ?? ''}</p>`) })
+serve(b, { '/card-only': cardOnly, '/otp': otp, '/frame': page('Framing page', `<h1>Another site</h1><iframe src="http://localhost:${a}/login" width=460 height=420></iframe>`), '/steal': 'stolen' })
 console.log('site up')

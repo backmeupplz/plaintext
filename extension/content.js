@@ -1,11 +1,16 @@
-// Runs in web pages (top frames only). It never sees a saved password until
-// the user picks one in Plaintext's own popup or presses the shortcut; it only
-// fills and tells the background about a submitted login, which the user then
-// saves from the popup. Nothing it shows depends on what's saved. Its little UI
-// lives in a closed shadow root and acts only on real clicks (isTrusted).
+// Runs in web pages' top frames, and in a tab's other frames only when a fill
+// finds no form in the top one (the background injects it then; there it only
+// fills). It never sees a saved secret until the user picks an item in
+// Plaintext's own popup or presses the shortcut; it only fills and tells the
+// background about a submitted login, which the user then saves from the popup.
+// Nothing it shows depends on what's saved. Its little UI lives in a closed
+// shadow root and acts only on real clicks (isTrusted).
 ;(() => {
-  if (window.top !== window || globalThis.__plaintext) return
+  // A sandboxed document (a CSP sandbox, or a sandboxed frame) has an opaque origin whatever its address says, so a
+  // site's uploads served that way are not the site: nothing here runs there, as in passkeys-relay.js.
+  if (globalThis.__plaintext || window.origin !== location.origin) return
   globalThis.__plaintext = true
+  const TOP = window.top === window
 
   const ask = (msg) => chrome.runtime.sendMessage(msg).then((r) => r?.ok ?? null, () => null)
 
@@ -95,10 +100,15 @@
   /** Fill the login form, and the one-time-code field. The background has
    *  checked the item belongs to this page, and sends the code (`''` when the
    *  login has none) only once this asks for it. */
+  /** This document is the page `origin` names: not one that navigated since, and not a sandboxed one (whose
+   *  origin is opaque whatever its address says). */
+  const at = (origin) => location.origin === origin && window.origin === origin
+
   function fill({ username, password, code, origin, allowActions = [] }) {
-    if (location.origin !== origin) return { result: 'moved' }
+    if (!at(origin)) return { result: 'moved' }
     const { pw, user, otp } = loginFields()
-    const targets = [pw ?? user, otp].filter(Boolean)
+    // The username too when it's outside the password's form: where it goes is checked as well.
+    const targets = [...new Set([pw, user, otp].filter(Boolean))]
     if (!targets.length) return { result: 'no-form' }
     // Anything but this origin (another site, mailto:) needs the background's say-so.
     // javascript: sends nothing anywhere; the page's own script handles the form.
@@ -135,17 +145,183 @@
     return inForm.length === 2 && !inForm.some((p) => /current-password/.test(p.autocomplete))
   }
 
+  // ---------- Cards, identities and addresses (lib/fields.js) ----------
+
+  const FIELDS = globalThis.plaintextFields
+  /** Seen, not just laid out: no field that's transparent or nearly, hidden by style, tiny, clipped away by what
+   *  holds it, off the side of the page, outside its own form's box or (where it's in view) covered by something that
+   *  takes clicks, which a page could use to collect more than the person sees going in. A field further down the
+   *  page, out of view, still counts, but in a frame it must show within the frame's view, and the frame itself is
+   *  held to the same, where the field is, in its parent and up to the top: these frames have the page's own origin,
+   *  so their parents can be read, and a frame whose parent can't be (one inside another site's frame) fills nothing. */
+  function seen(el) {
+    let r = el.getBoundingClientRect()
+    if (!inView(el, r)) return false
+    for (let w = el.ownerDocument.defaultView; w !== w.top; w = w.parent) {
+      let frame = null
+      try {
+        frame = w.frameElement
+      } catch {}
+      if (!frame) return false
+      // The frame's content box, where its page is drawn, which must be drawn at its own size: not scaled down by a
+      // transform or zoom, which would shrink its fields past what's measured inside it.
+      const f = frame.getBoundingClientRect()
+      const cs = frame.ownerDocument.defaultView.getComputedStyle(frame)
+      const px = (p) => parseFloat(cs[p]) || 0
+      const [cl, ct] = [f.left + px('borderLeftWidth') + px('paddingLeft'), f.top + px('borderTopWidth') + px('paddingTop')]
+      const [cr, cb] = [f.right - px('borderRightWidth') - px('paddingRight'), f.bottom - px('borderBottomWidth') - px('paddingBottom')]
+      if (Math.abs(cr - cl - w.innerWidth) > 2 || Math.abs(cb - ct - w.innerHeight) > 2) return false
+      // Nor flipped, rotated or skewed by it or what holds it, which keeps the box's size but draws the fields
+      // elsewhere in it than the checks below look.
+      for (let a = frame; a; a = a.parentElement) {
+        const st = frame.ownerDocument.defaultView.getComputedStyle(a)
+        const m = new DOMMatrix(st.transform === 'none' ? undefined : st.transform)
+        if (m.a <= 0 || m.d <= 0 || m.b !== 0 || m.c !== 0 || (st.rotate && st.rotate !== 'none') || /-/.test(st.scale ?? '')) return false
+      }
+      // The field's box as the parent lays it out, cut to that content box: at least 8px of it must show there, so a
+      // frame clipped, covered or cut short just where the field is (or a speck of a frame) doesn't pass.
+      const [left, top, right, bottom] = [Math.max(r.left + cl, cl), Math.max(r.top + ct, ct), Math.min(r.right + cl, cr), Math.min(r.bottom + ct, cb)]
+      if (right - left < 8 || bottom - top < 8) return false
+      r = { left, top, right, bottom, width: right - left, height: bottom - top }
+      if (!inView(frame, r)) return false
+    }
+    return true
+  }
+  /** `seen` within the element's own document, for the box `r` (the element's, or a field's within a frame). */
+  function inView(el, r) {
+    const d = el.ownerDocument
+    const w = d.defaultView
+    if (r.width < 8 || r.height < 8 || w.getComputedStyle(el).visibility === 'hidden') return false
+    if (!(el.checkVisibility?.({ opacityProperty: true, visibilityProperty: true, contentVisibilityAuto: true }) ?? true)) return false
+    const doc = d.documentElement
+    // The page's width, or the window's when the page can't be scrolled sideways. (Not so down the page: an app
+    // that scrolls in a box of its own, or a dialog over a page held still, keeps its fields further down.)
+    const hides = (o) => o === 'hidden' || o === 'clip'
+    // (A script can still scroll such a page sideways, so that's measured in the window, as it shows now.)
+    const sideways = [doc, d.body].some((a) => a && hides(w.getComputedStyle(a).overflowX))
+    const across = sideways ? r.right <= 0 || r.left >= w.innerWidth : r.right + w.scrollX <= 0 || r.left + w.scrollX >= Math.max(doc.scrollWidth, w.innerWidth)
+    if (across || r.bottom + w.scrollY <= 0) return false
+    // Text drawn in a (nearly) transparent colour can't be read going in. Not a frame's: its own page draws its text.
+    const alpha = (c) => {
+      if (!c || c === 'transparent') return 0
+      const m = /^rgba\(/.test(c) ? /,\s*([^,]+?)(%?)\)$/.exec(c) : /\/\s*([^/]+?)(%?)\)$/.exec(c)
+      return m ? Number(m[1]) / (m[2] ? 100 : 1) : 1
+    }
+    const clear = (c) => !(alpha(c) >= 0.1) // NaN too: an alpha of `none` draws nothing
+    const own = w.getComputedStyle(el)
+    if (el.localName !== 'iframe' && (clear(own.color) || (own.webkitTextFillColor && clear(own.webkitTextFillColor)))) return false
+    // Inside its own form's box: not moved far away from the form it sits in (a field 20000px below it, say).
+    // (A field joined to a form from elsewhere with form="…" isn't inside its box, and isn't held to it.)
+    const box = el.form?.contains(el) && el.form.getBoundingClientRect()
+    if (box?.width && box.height && (r.right <= box.left || r.left >= box.right || r.bottom <= box.top || r.top >= box.bottom)) return false
+    let opacity = 1
+    for (let a = el; a && a !== doc; a = a.parentElement) {
+      const cs = w.getComputedStyle(a)
+      opacity *= Number(cs.opacity)
+      // A filter's opacity() fades as the property does. Any mask counts as hiding it: what one leaves drawn (its
+      // mode, size, stops) is past telling here, so a panel with a fading edge doesn't fill either.
+      for (const [, n, pct] of (cs.filter ?? '').matchAll(/opacity\(([^)%]+)(%?)\)/g)) opacity *= Number(n) / (pct ? 100 : 1)
+      const mask = [cs.maskImage || cs.webkitMaskImage, cs.webkitMaskBoxImage].some((m) => m && m !== 'none')
+      if (opacity < 0.1 || mask || cs.clipPath !== 'none' || (cs.clip && cs.clip !== 'auto')) return false
+      // Clipped away by a box that hides what overflows it (one that scrolls lets the person get there; the
+      // body's overflow is usually the window's, which the check above covers).
+      if (a !== el && a !== d.body && (hides(cs.overflowX) || hides(cs.overflowY))) {
+        const b = a.getBoundingClientRect()
+        if (Math.min(r.right, b.right) - Math.max(r.left, b.left) < 8 || Math.min(r.bottom, b.bottom) - Math.max(r.top, b.top) < 8) return false
+      }
+    }
+    // Not covered: of 9 points across it that are in the window, at most half have something drawn over the field
+    // there. Only its own labels may sit over it (a floating label), and only where they paint nothing (no
+    // background, border, shadow or image, nor one of their own pieces that does). Out of the window, it isn't checked.
+    const labels = [...(el.labels ?? [])]
+    const paints = (a) =>
+      /^(img|svg|canvas|video|picture|object|embed|iframe)$/.test(a.localName) ||
+      [undefined, '::before', '::after'].some((p) => {
+        const cs = w.getComputedStyle(a, p)
+        const border = ['Top', 'Right', 'Bottom', 'Left'].some((s) => parseFloat(cs[`border${s}Width`]) > 0 && !clear(cs[`border${s}Color`]))
+        return !clear(cs.backgroundColor) || cs.backgroundImage !== 'none' || (p === undefined && (border || cs.boxShadow !== 'none' || (cs.backdropFilter ?? 'none') !== 'none'))
+      })
+    let [points, covered] = [0, 0]
+    for (const fx of [0.25, 0.5, 0.75]) {
+      for (const fy of [0.25, 0.5, 0.75]) {
+        const [x, y] = [r.left + r.width * fx, r.top + r.height * fy]
+        if (x < 0 || y < 0 || x >= w.innerWidth || y >= w.innerHeight) continue
+        points++
+        for (const a of d.elementsFromPoint(x, y)) {
+          if (a === el || el.contains(a)) break // (a list box's option is drawn over it)
+          if (!labels.some((l) => l.contains(a)) || paints(a)) {
+            covered++
+            break
+          }
+        }
+      }
+    }
+    if (covered * 2 > points) return false
+    return true
+  }
+  function describe(el) {
+    const label = [...(el.labels ?? [])].map((l) => l.textContent).join(' ') || el.getAttribute('aria-label') || ''
+    return { tag: el.localName, type: el.localName === 'input' ? el.type : undefined, autocomplete: el.getAttribute('autocomplete') ?? '', name: el.name, id: el.id, label: label.trim().slice(0, 100), placeholder: el.placeholder ?? '', maxLength: el.maxLength }
+  }
+  /** The page's fields for `kind` ('card' or 'identity'), each with its token. */
+  function profileFields(kind) {
+    return [...document.querySelectorAll('input, select, textarea')]
+      .filter((el) => !el.disabled && !el.readOnly && seen(el) && !(el.localName === 'input' && codeLike(el)))
+      .map((el) => [el, FIELDS.classify(describe(el))])
+      .filter(([, t]) => t && FIELDS.KIND[t] === kind)
+  }
+  const setters = new Map([HTMLInputElement, HTMLSelectElement, HTMLTextAreaElement].map((C) => [C.prototype, Object.getOwnPropertyDescriptor(C.prototype, 'value').set]))
+  function setAny(el, value) {
+    el.focus()
+    const set = setters.get(Object.getPrototypeOf(el))
+    if (set) set.call(el, value)
+    else el.value = value
+    el.dispatchEvent(new Event('input', { bubbles: true }))
+    el.dispatchEvent(new Event('change', { bubbles: true }))
+  }
+
+  /** Fill a card's or an identity's fields. A card's go only into a secure page (https, or this computer). */
+  function fillForm({ kind, values, origin }) {
+    if (!at(origin)) return { result: 'moved' }
+    if (kind === 'card' && !isSecureContext) return { result: 'insecure' }
+    let n = 0
+    for (const [el, token] of profileFields(kind)) {
+      const text = FIELDS.value(token, values, describe(el))
+      if (!text) continue
+      if (el.localName === 'select') {
+        const i = FIELDS.option(token, text, [...el.options].map((o) => ({ value: o.value, text: o.text })))
+        if (i < 0) continue
+        setAny(el, el.options[i].value)
+      } else {
+        setAny(el, text)
+      }
+      n++
+    }
+    return { result: n ? 'filled' : 'no-form' }
+  }
+
   chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     if (sender.id !== chrome.runtime.id || sender.tab) return false
     if (msg.action === 'fill') reply(fill(msg))
-    if (msg.action === 'signupField') reply(signupField(document.activeElement))
-    if (msg.action === 'fillNew') {
+    if (msg.action === 'fillForm') reply(fillForm(msg))
+    // Which kinds of item this page has fields for, so the popup offers to fill them.
+    // A card's number, or two fields of an identity's (a login's email field alone isn't an address form).
+    if (msg.action === 'formKinds') {
+      const card = isSecureContext && profileFields('card').some(([, t]) => t === 'cc-number')
+      const identity = new Set(profileFields('identity').map(([, t]) => t)).size >= 2
+      reply([card && 'card', identity && 'identity'].filter(Boolean))
+    }
+    if (TOP && msg.action === 'signupField') reply(signupField(document.activeElement))
+    if (TOP && msg.action === 'fillNew') {
       const fields = newPasswordFields()
       for (const f of fields) setValue(f, msg.password)
       reply({ result: fields.length ? 'filled' : 'no-form' })
     }
     return false
   })
+
+  // The rest is the top frame's: other frames only fill.
+  if (!TOP) return
 
   // ---------- Noticing a submitted login ----------
 

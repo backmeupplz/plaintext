@@ -62,7 +62,13 @@ impl std::error::Error for AppError {}
 
 /// `plaintext pair`: pair with the app running on this computer.
 pub fn pair() -> Res<()> {
-    let mut app = App::connect().map_err(|_| "the Plaintext app isn't running on this computer. Open it, then try again")?;
+    let mut app = App::connect().map_err(|e| {
+        if e.kind() == std::io::ErrorKind::PermissionDenied {
+            "what answers in the Plaintext app's place isn't yours alone, so the CLI won't talk to it. Restart the Plaintext app, then try again"
+        } else {
+            "the Plaintext app isn't running on this computer. Open it, then try again"
+        }
+    })?;
     let p = Pairing { id: hex::encode(random::<16>()), secret: hex::encode(random::<32>()) };
     eprintln!("Pairing code: {}\nCheck that the Plaintext app shows the same code, then choose Pair there.", code(&p.secret));
     ask(&mut app, &json!({ "action": "pair", "name": NAME, "kind": "cli", "client": { "id": p.id, "secret": p.secret } }))?;
@@ -141,8 +147,13 @@ mod tests {
         // Short: a socket path has room for about 100 bytes, and macOS's temp folder takes most of them.
         let dir = std::path::PathBuf::from(format!("/tmp/pt-{}", hex::encode(random::<4>())));
         std::fs::create_dir_all(dir.join("plaintext-desktop")).unwrap();
+        // 0700 whatever the umask: the host refuses a folder others can write in.
+        std::fs::set_permissions(dir.join("plaintext-desktop"), std::os::unix::fs::PermissionsExt::from_mode(0o700)).unwrap();
         // SAFETY: set once, before any test connects; only this test's app listens there.
-        unsafe { std::env::set_var("XDG_RUNTIME_DIR", &dir) };
+        unsafe {
+            std::env::set_var("XDG_RUNTIME_DIR", &dir);
+            std::env::set_var("PLAINTEXT_APP_SOCKET", dir.join("plaintext-desktop/native.sock"));
+        }
         let l = std::os::unix::net::UnixListener::bind(dir.join("plaintext-desktop/native.sock")).unwrap();
         let session = json!({ "token": s.token, "account_id": hex::encode(s.account.id), "account_key": hex::encode(&s.account.account_key[..]) });
         std::thread::spawn(move || {

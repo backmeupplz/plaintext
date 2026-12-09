@@ -13,14 +13,15 @@
 //            question goes to the app instead (lib/app.js, DESIGN "Unlocking through the desktop app")
 //   session  session:<key>  token + Account Key while unlocked (memory only, gone when the browser closes)
 //            lockAt, lastSync, pending:<tabId> (a submitted login waiting for the user to save it)
-//   local    rev:<key>  a new value with each write of local:<key>, here or by the full view (app.html, the web
-//            app's pages), which opens the same accounts from session:<key> and keeps their copies too
 //            signin:<key> a sign-in waiting for the account's security key (holds the Account Unlock Key)
 //            pairing {id, secret} a pairing with the app whose code is showing in Settings
+//   local    rev:<key>  a new value with each write of local:<key>, here or by the full view (app.html, the web
+//            app's pages), which opens the same accounts from session:<key> and keeps their copies too
 import init, { Account, PendingSignIn, generate, insecureUrl, newItemId, openForKey, sealForKey, strength, totp } from './pkg/plaintext_wasm.js'
 import { appMode, pairingCode } from './lib/app.js'
 import { send } from './lib/net.js'
-import { fail, filledFirst, fillLogin, fillTab, hostOf, rememberFill, tabPage } from './lib/tabs.js'
+import { fail, filledFirst, fillForm, fillLogin, fillTab, formKinds, hostOf, rememberFill, tabPage } from './lib/tabs.js'
+import './lib/fields.js'
 
 const ready = init({ module_or_path: chrome.runtime.getURL('pkg/plaintext_wasm_bg.wasm') })
 const FIREFOX = chrome.runtime.getURL('').startsWith('moz-extension:')
@@ -37,6 +38,9 @@ const SIGNIN_FOR_MS = 5 * 60_000
 const KEY_RP = 'plaintext.invalid'
 
 chrome.storage.session.setAccessLevel?.({ accessLevel: 'TRUSTED_CONTEXTS' })
+// Content scripts never read storage, so a page's compromised renderer gets nothing from `local` either: not the
+// sealed Secret Key, the trust token or the app pairing. Chrome only; Firefox has no access levels (DESIGN).
+chrome.storage.local.setAccessLevel?.({ accessLevel: 'TRUSTED_CONTEXTS' })?.catch?.((e) => console.warn('Plaintext: storage.local stays readable by content scripts', e))
 
 const open = new Map() // key -> Account (wasm)
 /** What this background last saw of each account in `open`: its session:<key> and the rev:<key> of its copies. */
@@ -479,6 +483,18 @@ async function fromPage(msg) {
     }
     case 'fill':
       return fill(msg.tabId, msg.key, msg.vault, msg.id)
+    case 'fillForm': {
+      // A card or an identity, picked in the popup: never the shortcut's or the page's doing.
+      const [, acct] = (await unlocked()).find(([a]) => a.key === msg.key) ?? []
+      if (!acct) throw fail('locked', 'Unlock Plaintext first.')
+      const p = globalThis.plaintextFields.profile(JSON.parse(acct.item(msg.vault, msg.id)))
+      if (!p) throw fail('refused', 'Plaintext fills logins, cards and identities.')
+      await fillForm(msg.tabId, p)
+      await touch()
+      return true
+    }
+    case 'formKinds':
+      return formKinds(msg.tabId)
     case 'setExactHost': {
       const [a, acct] = (await unlocked()).find(([x]) => x.key === msg.key) ?? []
       if (!acct) throw fail('locked', 'Unlock Plaintext first.')
@@ -972,8 +988,10 @@ async function removeKey({ key, name }) {
 
 async function fromContent(msg, sender) {
   const tabId = sender.tab?.id
-  // Top frames only, and the page is whatever the browser says, not the message.
+  // Top frames only, and the page is whatever the browser says, not the message. Not a sandboxed page, whose
+  // origin is opaque whatever its address (Chrome says; content.js doesn't run there at all).
   if (tabId == null || sender.frameId !== 0 || !/^https?:/.test(sender.url ?? '')) return null
+  if (sender.origin && sender.origin !== new URL(sender.url).origin) return null
   // Paired with the app, which saves logins itself.
   if (msg.action === 'submitted' && (await local('app'))) return null
   await lockIfIdle()
@@ -1150,14 +1168,23 @@ async function passkey(msg, sender) {
     return null
   }
   if (!(await local('app'))) return null
-  if (msg.op === 'available') return passkeyAvailable()
+  // Only the tab in front learns whether the app would answer, so a page left in the background can't watch it.
+  if (msg.op === 'available') return tab.active ? passkeyAvailable() : false
   if ((msg.op !== 'get' && msg.op !== 'create') || !tab.active) return null
   if (passkeyGone.delete(`${tab.id}:${msg.id}`)) return { error: 'AbortError', message: 'The page stopped asking.' }
   if (passkeyAsking.has(tab.id)) return { error: 'NotAllowedError', message: 'A request is already pending.' }
   const request = crypto.randomUUID()
   passkeyAsking.set(tab.id, { request, id: msg.id })
   try {
-    return { credential: await toApp(msg.op === 'get' ? 'passkeyGet' : 'passkeyCreate', { ...msg.data, page: sender.url, request }) }
+    // Only the request's fields (passkeys.js `request`): nothing else the page adds reaches the app.
+    const d = msg.data ?? {}
+    const str = (v) => (typeof v === 'string' ? v : '')
+    const strs = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [])
+    const pick =
+      msg.op === 'get'
+        ? { rpId: str(d.rpId), challenge: str(d.challenge), allow: strs(d.allow) }
+        : { rp: { id: str(d.rp?.id), name: str(d.rp?.name) }, user: { id: str(d.user?.id), name: str(d.user?.name), displayName: str(d.user?.displayName) }, challenge: str(d.challenge), algs: Array.isArray(d.algs) ? d.algs.filter(Number.isInteger) : [], attachment: typeof d.attachment === 'string' ? d.attachment : null, exclude: strs(d.exclude) }
+    return { credential: await toApp(msg.op === 'get' ? 'passkeyGet' : 'passkeyCreate', { ...pick, page: sender.url, request }) }
   } catch (e) {
     // Fixed words: the app's own may name a contact or quote the server, which the page mustn't read.
     if (e.name === 'not_allowed') return { error: 'NotAllowedError' }

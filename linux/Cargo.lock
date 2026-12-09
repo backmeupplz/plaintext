@@ -2083,6 +2083,7 @@ dependencies = [
 name = "plaintext-host"
 version = "0.1.5"
 dependencies = [
+ "libc",
  "serde_json",
  "windows-sys 0.61.2",
 ]
