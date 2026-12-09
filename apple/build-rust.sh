@@ -50,6 +50,17 @@ if [ -n "$macs" ]; then
   mkdir -p "$target_dir/universal-macos"
   lipo -create $macs -output "$target_dir/universal-macos/libplaintext_ffi.a"
   set -- "$@" -library "$target_dir/universal-macos/libplaintext_ffi.a" -headers "$out/headers"
+  # The browsers' native-messaging host for the Mac app (host/), with an Info.plist naming it, which a sandboxed
+  # executable outside a bundle needs. The app's "Native-messaging host" build phase copies it in and signs it.
+  hosts=""
+  for t in $targets; do
+    case $t in *-apple-darwin) ;; *) continue ;; esac
+    $cargo rustc --locked -q -p plaintext-host --bin plaintext-native-host --profile "$profile" --target "$t" -- \
+      -C "link-arg=-Wl,-sectcreate,__TEXT,__info_plist,$PWD/apple/Host-Info.plist"
+    hosts="$hosts $target_dir/$t/$dir/plaintext-native-host"
+  done
+  mkdir -p apple/build
+  lipo -create $hosts -output apple/build/plaintext-native-host
 fi
 xcodebuild -create-xcframework "$@" -output apple/PlaintextFFI.xcframework >/dev/null
 echo "Built apple/PlaintextFFI.xcframework and $out/plaintext_ffi.swift ($profile)"

@@ -84,10 +84,13 @@ struct SettingsView: View {
             }
             // Turned on in the system's settings meanwhile.
             .task(id: phase) { autoFillOn = await AutoFillStore.isOn() }
+            #if os(macOS)
+            PairedClientsSection()
+            #endif
             Section("Items") {
                 Toggle("Sort by recently changed", isOn: $sortRecent).onChange(of: sortRecent) { _, _ in model.reload() }
-                Button { importing = true } label: { Label("Import from 1Password, Bitwarden or CSV", systemImage: "square.and.arrow.down") }
-                Button { exporting = true } label: { Label("Export to a Bitwarden file", systemImage: "square.and.arrow.up") }
+                Button { importing = true } label: { Label("Import from 1Password, Bitwarden, CSV or Credential Exchange", systemImage: "square.and.arrow.down") }
+                Button { Task { if await model.confirmOwner(reason: "export your vaults to a file"), !model.locked { exporting = true } } } label: { Label("Export to a Bitwarden file", systemImage: "square.and.arrow.up") }
                 NavigationLink { VaultsView() } label: { Label("Vaults and sharing", systemImage: "person.2") }
                 NavigationLink { AgentsView() } label: { Label("Agents", systemImage: "cpu") }
             }
@@ -236,19 +239,21 @@ struct AccountSettings: View {
                 }
             } else {
                 Section {
+                    // Each shows the Secret Key, so each asks for the owner first, as an unlocked device may not be with them.
                     Button {
-                        guard let sk = secretKey() else { return }
-                        do { deviceCode = try model.core.addDeviceCode(account: known.id, secretKey: sk) } catch { model.show(error) }
+                        owner("show a code with your Secret Key") { sk in
+                            do { deviceCode = try model.core.addDeviceCode(account: known.id, secretKey: sk) } catch { model.show(error) }
+                        }
                     } label: {
                         Label("Add a device", systemImage: "qrcode")
                     }
                     Button {
-                        if let sk = secretKey() { kit = EmergencyKit.pdf(secretKey: sk, server: known.server, username: known.username) }
+                        owner("show your Emergency Kit") { kit = EmergencyKit.pdf(secretKey: $0, server: known.server, username: known.username) }
                     } label: { Label("Emergency Kit", systemImage: "doc.text") }
                     Button {
-                        if let sk = secretKey() { model.copy(EmergencyKit.text(secretKey: sk, server: known.server, username: known.username), what: "Emergency Kit") }
+                        owner("copy your Emergency Kit") { model.copy(EmergencyKit.text(secretKey: $0, server: known.server, username: known.username), what: "Emergency Kit") }
                     } label: { Label("Copy the kit as text", systemImage: "doc.on.doc") }
-                    Button { largeKey = secretKey() } label: { Label("Secret Key in large type", systemImage: "textformat.size") }
+                    Button { owner("show your Secret Key") { largeKey = $0 } } label: { Label("Secret Key in large type", systemImage: "textformat.size") }
                     if let kit {
                         Button { savingKit = true } label: { Label("Save the kit as PDF", systemImage: "square.and.arrow.down") }
                             .kitExporter(isPresented: $savingKit, pdf: kit, username: known.username)
@@ -256,6 +261,7 @@ struct AccountSettings: View {
                     }
                     Button { if secretKey() != nil { changing = true } } label: { Label("Change password", systemImage: "key") }
                 }
+                SigninKeysSection(known: known)
                 Section("Devices") {
                     ForEach(sessions, id: \.id) { s in
                         HStack {
@@ -348,6 +354,16 @@ struct AccountSettings: View {
         if let sk = Keychain.secretKey(for: known) { return sk }
         lostKey = true
         return nil
+    }
+
+    /// The Secret Key, after the owner's check (Face ID, Touch ID or the passcode), for `then`.
+    private func owner(_ reason: String, then: @escaping (String) -> Void) {
+        guard secretKey() != nil else { return }
+        Task {
+            // Read again after the prompt: the app may have locked meanwhile.
+            guard await model.confirmOwner(reason: reason), !model.locked, let sk = secretKey() else { return }
+            then(sk)
+        }
     }
 
     private func load() async {
@@ -504,7 +520,7 @@ extension AddDeviceSheet {
         answering = true
         Task {
             defer { answering = false }
-            guard await model.confirmOwner(reason: "Sign in \(a.device())") else { return }
+            guard await model.confirmOwner(reason: "Sign in \(a.device())"), !model.locked else { return }
             do {
                 try await model.call { try $0.answerPairing(ask: a, secretKey: sk) }
                 // The toast shows under this sheet: close it first.
@@ -748,6 +764,7 @@ struct ImportView: View {
                             Text("1Password (.1pux)").tag(ImportFormat.onePux)
                             Text("Bitwarden (.json)").tag(ImportFormat.bitwarden)
                             Text("CSV (Chrome, Firefox, Safari, others)").tag(ImportFormat.csv)
+                            Text("Credential Exchange (.json)").tag(ImportFormat.cxf)
                         }
                     }
                     if model.accounts.count > 1 {
@@ -757,7 +774,7 @@ struct ImportView: View {
                         .onChange(of: account) { _, _ in into = "" }
                     }
                     Picker("Into", selection: $into) {
-                        Text(exchange == nil ? "Vaults with the same names" : "Your default vault").tag("")
+                        Text(exchange == nil && format != .cxf ? "Vaults with the same names" : "Your default vault").tag("")
                         ForEach(model.vaults.filter { $0.accountId == account && $0.role != nil && $0.role != .reader }, id: \.id) { Text($0.name).tag($0.id) }
                     }
                 } footer: {

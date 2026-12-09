@@ -85,7 +85,9 @@ enum Clipboard {
         let pb = NSPasteboard.general
         pb.prepareForNewContents(with: .currentHostOnly)
         pb.setString(text, forType: .string)
+        // Clipboard managers keep neither a concealed nor a transient copy (nspasteboard.org).
         pb.setData(Data(), forType: NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType"))
+        pb.setData(Data(), forType: NSPasteboard.PasteboardType("org.nspasteboard.TransientType"))
         let count = pb.changeCount
         ours = count
         DispatchQueue.main.asyncAfter(deadline: .now() + .seconds(seconds)) {

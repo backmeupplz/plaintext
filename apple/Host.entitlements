@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- plaintext-native-host, in Contents/MacOS: a browser starts it through native messaging, so it runs in a sandbox
+     of its own (com.apple.security.inherit only works under the app). It reaches the app's socket in the Team ID-prefixed
+     app group's container, which needs no provisioning profile, as a bare executable can't carry one. -->
+<plist version="1.0">
+<dict>
+	<key>com.apple.security.app-sandbox</key>
+	<true/>
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>ACWP4F58HZ.com.borodutch.plaintext</string>
+	</array>
+</dict>
+</plist>

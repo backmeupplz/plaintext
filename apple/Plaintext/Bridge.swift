@@ -1,0 +1,669 @@
+#if os(macOS)
+import AppKit
+import CryptoKit
+import Darwin
+import LocalAuthentication
+import SwiftUI
+
+/// The other programs on this Mac that use the app's vaults (DESIGN "Unlocking through the desktop app"): Chrome,
+/// Firefox, Edge, Brave and other browsers' extension through `plaintext-native-host` (host/, in Contents/MacOS),
+/// which a browser starts through native messaging, and the CLI. Both reach the app over a socket in the app group's
+/// container, the one folder this sandboxed app, its sandboxed host and the CLI all reach, and only this user's
+/// processes may talk to it. A port of linux/src/native.rs (itself one of windows/Core/Clients.cs).
+///
+/// Each program pairs once, both sides showing the same code, and every message then carries its pairing secret; an
+/// unpaired program gets nothing but a pairing prompt. A paired browser unlocks after the system's prompt (Touch ID,
+/// an Apple Watch or the Mac's password) names it, and stays unlocked until the app locks; it only asks the
+/// questions Safari's handler answers (status, list, fill, item, totp, generate), with the same shapes, so no key or
+/// token reaches the browser. The CLI only asks for the app's session of one account, with a prompt every time.
+@MainActor
+final class Bridge: ObservableObject {
+    static let shared = Bridge()
+    /// The extension's ids: Chrome's comes from the `key` extension/package.py pins, Firefox's is its gecko id.
+    nonisolated static let chromeOrigin = "chrome-extension://oiedliedmgidafknmdphlncdppjdiapb/"
+    nonisolated static let firefoxId = "plaintext@getplaintext.org"
+    nonisolated static let hostName = "com.borodutch.plaintext"
+    /// The Team ID-prefixed app group: a browser starts the host directly, outside this app, and a bare executable
+    /// can't carry the provisioning profile an iOS-style `group.` id needs on the Mac.
+    nonisolated static let group = "ACWP4F58HZ.com.borodutch.plaintext"
+    nonisolated static let maxAsk = 64 * 1024
+    nonisolated static let maxReply = 1024 * 1024
+    /// How long a question waits for the person to unlock the app or answer a prompt.
+    nonisolated static let wait: TimeInterval = 120
+
+    @Published private(set) var paired: [PairedClient]
+    private weak var model: AppModel?
+    /// Pairing id → the lock generation it was unlocked in: any lock since locks it again.
+    private var unlocked: [String: Int] = [:]
+    /// One prompt at a time.
+    private var asking = false
+    /// The prompts, replaced in tests.
+    var prompts: BridgePrompts = SystemPrompts()
+    private var listener: BridgeListener?
+
+    private static let pairedKey = "bridgePaired"
+
+    private init() {
+        paired = UserDefaults.standard.data(forKey: Bridge.pairedKey).flatMap { try? JSONDecoder().decode([PairedClient].self, from: $0) } ?? []
+    }
+
+    /// Where the app listens: the app group's container. Debug builds (signed ad hoc, without the group) only
+    /// listen where `PLAINTEXT_APP_SOCKET` says, so they never take the installed app's place.
+    static func socketPath() -> String? {
+        #if DEBUG
+        return ProcessInfo.processInfo.environment["PLAINTEXT_APP_SOCKET"].flatMap { $0.hasPrefix("/") ? $0 : nil }
+        #else
+        return FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)?.appendingPathComponent("native.sock").path
+        #endif
+    }
+
+    /// Answer the host and the CLI for as long as the app runs.
+    func start(_ model: AppModel) {
+        guard listener == nil, let path = Bridge.socketPath() else { return }
+        self.model = model
+        listener = BridgeListener.open(path: path) { [weak self] msg in await self?.reply(to: msg) ?? Data() }
+        if listener != nil { Manifests.install() }
+    }
+
+    /// Stop answering (tests).
+    func stop() {
+        listener?.close()
+        listener = nil
+    }
+
+    // MARK: Answering
+
+    struct Fail: Error {
+        let name: String
+        let text: String
+        init(_ name: String, _ text: String) { (self.name, self.text) = (name, text) }
+        static let unpaired = Fail("unpaired", "This isn't paired with the Plaintext app. Pair it again.")
+        static let refused = Fail("refused", "Do this in the Plaintext app.")
+        static let lockedMeanwhile = Fail("locked", "Plaintext locked meanwhile. Try again.")
+    }
+
+    /// One framed question's answer, framed.
+    func reply(to body: Data) async -> Data {
+        let msg = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] ?? [:]
+        let out: [String: Any]
+        do {
+            out = ["ok": try await answer(msg)]
+        } catch let f as Fail {
+            out = Bridge.error(f.name, f.text)
+        } catch {
+            out = Bridge.error(Bridge.errorName(error), errorText(error))
+        }
+        return Bridge.frame(out)
+    }
+
+    static func error(_ name: String, _ text: String) -> [String: Any] { ["error": ["name": name, "message": text]] }
+
+    static func errorName(_ e: Error) -> String {
+        switch e as? PlaintextError {
+        case .Locked: return "locked"
+        case .Network: return "network"
+        case .SignedOut: return "signed_out"
+        case .NotFound: return "not_found"
+        default: return "refused"
+        }
+    }
+
+    /// A native-endian u32 length, then the JSON; one too big for the browser is refused instead.
+    static func frame(_ reply: [String: Any]) -> Data {
+        // An object JSON can't hold raises instead of throwing: never let one crash the app.
+        var body = JSONSerialization.isValidJSONObject(reply) ? (try? JSONSerialization.data(withJSONObject: reply)) ?? Data() : Data()
+        if body.isEmpty { body = (try? JSONSerialization.data(withJSONObject: error("refused", "Plaintext couldn't answer that."))) ?? Data() }
+        if body.count > maxReply - 4 {
+            body = (try? JSONSerialization.data(withJSONObject: error("refused", "That's too big to send to the browser. Open it in the Plaintext app."))) ?? Data()
+        }
+        var len = UInt32(body.count)
+        return Data(bytes: &len, count: 4) + body
+    }
+
+    private var appUnlocked: Bool {
+        guard let m = model else { return false }
+        return !m.locked && !m.onboarding && !m.known.isEmpty
+    }
+
+    private var lockGen: Int { model?.lockGen ?? -1 }
+
+    private func isOpen(_ p: PairedClient) -> Bool { appUnlocked && unlocked[p.id] == lockGen }
+
+    /// Still paired as it was when it asked: not removed, nor paired again under its id, while it waited.
+    private func still(_ p: PairedClient) throws {
+        guard paired.contains(p) else { throw Fail.unpaired }
+    }
+
+    func answer(_ msg: [String: Any]) async throws -> Any {
+        let str = { (k: String) in msg[k] as? String ?? "" }
+        let client = msg["client"] as? [String: Any] ?? [:]
+        let (id, secret) = (client["id"] as? String ?? "", client["secret"] as? String ?? "")
+        let action = str("action")
+        if action == "pair" { return try await pair(name: str("name"), id: id, secret: secret, cli: str("kind") == "cli") }
+        // Nothing, not even which accounts are here, for a program that isn't paired.
+        guard let p = Bridge.find(paired, id: id, secret: secret) else { throw Fail.unpaired }
+        switch action {
+        case "status": return status(p)
+        // A browser's secret sits in its profile: it never gets a session, and the CLI never reads items.
+        case "unlock" where !p.cli: return try await unlock(p)
+        // This program only: the app stays as it is.
+        case "lock":
+            unlocked[p.id] = nil
+            return true
+        case "unpair":
+            remove(p.id)
+            return true
+        case "session" where p.cli: return try await session(p, server: str("server"), username: str("username"))
+        // The popup's Open Plaintext.
+        case "open":
+            Bridge.showApp()
+            return true
+        case "generate": return Answers.generate(msg["recipe"] as? [String: Any] ?? [:])
+        case "totp": return Answers.totp(str("spec"))
+        // The browser copies, and clears what it copied after this time, as another app's clipboard isn't the app's to clear.
+        case "copied": return ["count": 0, "seconds": Prefs.clipboard]
+        case "clearClipboard": return false
+        default: break
+        }
+        // Everything below reads the vaults, off the main thread. None of it counts as activity: a program could
+        // otherwise keep the app from locking itself.
+        guard !p.cli else { throw Fail.refused }
+        guard isOpen(p), let model else { throw Fail("locked", "Unlock Plaintext first.") }
+        let (key, vault, item, page) = (str("key"), str("vault"), str("id"), str("page"))
+        let known = model.known
+        let out: Any
+        switch action {
+        case "list":
+            let (pageArg, query) = (msg["page"] as? String, str("query"))
+            out = try await model.call { Answers.list($0, accounts: known, page: pageArg, query: query) }
+        case "item": out = try await model.call { Answers.item(try $0.item(account: key, vault: vault, id: item)) }
+        case "fill":
+            let f = try await model.call { try $0.fillLogin(account: key, vault: vault, id: item, page: page) }
+            out = ["username": f.username, "password": f.password]
+        default: throw Fail.refused
+        }
+        // Locked or removed while it read: nothing goes out.
+        try still(p)
+        guard isOpen(p) else { throw Fail.lockedMeanwhile }
+        return out
+    }
+
+    private func pair(name: String, id: String, secret: String, cli: Bool) async throws -> Any {
+        guard Bridge.hex(id, bytes: 16), Bridge.hex(secret, bytes: 32) else { throw Fail("refused", "That pairing request is malformed.") }
+        let name = Bridge.cleanName(name, cli: cli)
+        let gen = lockGen
+        try await turn()
+        defer { asking = false }
+        let yes = await prompts.pair(name: name, code: Bridge.code(secret), valid: { [weak self] in self?.lockGen == gen })
+        guard yes else { throw lockGen != gen ? Fail.lockedMeanwhile : Fail("refused", "Plaintext didn't pair with it.") }
+        // A new pairing under an old id starts locked: whoever holds it now hasn't unlocked yet.
+        unlocked[id] = nil
+        paired.removeAll { $0.id == id }
+        paired.append(PairedClient(id: id, name: name, hash: Bridge.hash(secret), added: UInt64(Date().timeIntervalSince1970), cli: cli))
+        save()
+        return true
+    }
+
+    private func status(_ p: PairedClient) -> [String: Any] {
+        let open = isOpen(p)
+        let accounts: [[String: Any]] = (model?.known ?? []).map { k in
+            ["key": k.id, "server": k.server, "username": k.username, "unlocked": open && model?.account(k.id) != nil]
+        }
+        return ["native": true, "accounts": accounts, "unlock": "Unlock with Plaintext"]
+    }
+
+    /// The app unlocked, after bringing up its window if it's locked; the lock generation it's unlocked in.
+    private func waitUnlocked() async throws -> Int {
+        if !appUnlocked {
+            Bridge.showApp()
+            let until = Date().addingTimeInterval(Bridge.wait)
+            while !appUnlocked && Date() < until { try? await Task.sleep(for: .milliseconds(250)) }
+        }
+        guard appUnlocked else { throw Fail("locked", "Unlock Plaintext in its window, then try again.") }
+        return lockGen
+    }
+
+    /// Wait for any other prompt to close, up to `wait`; the caller clears `asking` when done.
+    private func turn() async throws {
+        let until = Date().addingTimeInterval(Bridge.wait)
+        while asking {
+            guard Date() < until else { throw Fail("refused", "Plaintext is asking about something else. Answer it there, then try again.") }
+            try? await Task.sleep(for: .milliseconds(250))
+        }
+        asking = true
+    }
+
+    /// "Immediately" locks the app as soon as the browser or the terminal comes to the front.
+    private var locksAtOnce: Bool { UserDefaults.standard.integer(forKey: Prefs.autoLockMinutes) == 0 }
+
+    /// Ask the person with the system's prompt, unless `done` already holds once it's this question's turn; then
+    /// check the app hasn't locked meanwhile.
+    private func allowed(_ reason: String, gen: Int, done: () -> Bool = { false }) async throws {
+        try await turn()
+        defer { asking = false }
+        guard appUnlocked, lockGen == gen else { throw Fail.lockedMeanwhile }
+        if !done() {
+            // The system's prompt may take the app out of the front: that isn't leaving it ("Immediately" mustn't lock).
+            // Restored, not cleared: a security key's approval page may have set it too (while the app is still away).
+            let wasExternal = model?.external ?? false
+            model?.external = true
+            let ok = await prompts.allow(reason: reason, valid: { [weak self] in self?.appUnlocked == true && self?.lockGen == gen })
+            model?.external = wasExternal && !NSApp.isActive
+            guard ok else {
+                let fail = appUnlocked && lockGen == gen ? Fail("refused", "Plaintext didn't allow it.") : Fail.lockedMeanwhile
+                lockIfLeft()
+                throw fail
+            }
+        }
+        guard appUnlocked, lockGen == gen else { throw Fail.lockedMeanwhile }
+    }
+
+    /// With "Immediately", a prompt that ends with the app left for another app locks it, as leaving would have
+    /// (`external` kept it open meanwhile); not while a security key's approval page has the app away.
+    private func lockIfLeft() {
+        if locksAtOnce && appUnlocked && !NSApp.isActive && model?.external != true { model?.lock() }
+    }
+
+    private func unlock(_ p: PairedClient) async throws -> Any {
+        if !isOpen(p) {
+            if locksAtOnce {
+                throw Fail("refused", "Plaintext locks as soon as you switch to another app. Choose another Auto-lock time in Plaintext's Settings to use it from \(p.name).")
+            }
+            let gen = try await waitUnlocked()
+            // Asked only if another of its questions didn't unlock it meanwhile.
+            try await allowed("let \(p.name) fill from your Plaintext vaults until Plaintext locks", gen: gen) { isOpen(p) }
+            try still(p)
+            unlocked[p.id] = gen
+        }
+        return (model?.accounts ?? []).map { ["key": $0.id, "ok": true] }
+    }
+
+    /// The app's own session of one open account (token and Account Key), after a prompt every time.
+    private func session(_ p: PairedClient, server: String, username: String) async throws -> Any {
+        let norm = { (s: String) in s.trimmingCharacters(in: .whitespaces).lowercased().replacingOccurrences(of: "/+$", with: "", options: .regularExpression) }
+        let matching = { [weak self] in self?.model?.known.first { norm($0.server) == norm(server) && $0.username == username } }
+        let host = (server.components(separatedBy: "://").last ?? server).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        guard matching() != nil else { throw Fail("not_found", "The Plaintext app isn't signed in to \(username) on \(host).") }
+        // A lock ends the sessions it hands out unless Touch ID keeps them, so "Immediately" would end this one at once.
+        if locksAtOnce && !(UserDefaults.standard.bool(forKey: Prefs.biometrics) && Biometrics.available) {
+            throw Fail("refused", "Plaintext locks as soon as you switch to another app. Choose another Auto-lock time in Plaintext's Settings, or turn on “Unlock with \(Biometrics.name ?? Biometrics.fallback)”, to unlock the CLI from it.")
+        }
+        let gen = try await waitUnlocked()
+        guard let k = matching(), model?.account(k.id) != nil else {
+            throw Fail("locked", "\(username) on \(host) is locked in Plaintext. Unlock it there, then try again.")
+        }
+        try await allowed("let \(p.name) unlock \(k.name) for 12 hours", gen: gen)
+        // Locks once the answer is built (Touch ID, which "Immediately" needs here, keeps the session handed out).
+        defer { lockIfLeft() }
+        try still(p)
+        guard let model else { throw Fail.lockedMeanwhile }
+        let u = try await model.call { try $0.unlockData(account: k.id) }
+        try still(p)
+        guard appUnlocked, lockGen == gen else { throw Fail.lockedMeanwhile }
+        return ["token": u.token, "account_id": Bridge.hexString(u.accountId), "account_key": Bridge.hexString(u.accountKey)]
+    }
+
+    /// Settings' Remove: the program gets nothing from now on, and pairs again to come back.
+    func remove(_ id: String) {
+        unlocked[id] = nil
+        paired.removeAll { $0.id == id }
+        save()
+    }
+
+    private func save() { UserDefaults.standard.set(try? JSONEncoder().encode(paired), forKey: Bridge.pairedKey) }
+
+    /// The app's window to the front; a reopen event makes one when none is open.
+    static func showApp() {
+        NSApp.activate(ignoringOtherApps: true)
+        if let w = NSApp.windows.first(where: { $0.canBecomeMain && $0.isVisible }) {
+            w.makeKeyAndOrderFront(nil)
+        } else {
+            NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: NSWorkspace.OpenConfiguration())
+        }
+    }
+
+    // MARK: Pairing
+
+    /// The 8 digits both sides show while pairing: the first 32 bits of the secret's SHA-256, as cli/src/app.rs makes them.
+    static func code(_ secret: String) -> String {
+        let h = Array(SHA256.hash(data: Data(secret.utf8)))
+        let n = (UInt32(h[0]) << 24 | UInt32(h[1]) << 16 | UInt32(h[2]) << 8 | UInt32(h[3])) % 100_000_000
+        return String(format: "%04u %04u", n / 10_000, n % 10_000)
+    }
+
+    static func hash(_ secret: String) -> String { hexString(Data(SHA256.hash(data: Data(secret.utf8)))) }
+
+    static func hexString(_ d: Data) -> String { d.map { String(format: "%02x", $0) }.joined() }
+
+    static func hex(_ s: String, bytes: Int) -> Bool { s.utf8.count == bytes * 2 && s.utf8.allSatisfy { ($0 >= 48 && $0 <= 57) || ($0 >= 97 && $0 <= 102) || ($0 >= 65 && $0 <= 70) } }
+
+    /// The pairing these say they are; the hashes compared in constant time.
+    static func find(_ list: [PairedClient], id: String, secret: String) -> PairedClient? {
+        guard hex(id, bytes: 16), hex(secret, bytes: 32), let p = list.first(where: { $0.id == id }) else { return nil }
+        let (a, b) = (Array(p.hash.utf8), Array(hash(secret).utf8))
+        guard a.count == b.count else { return nil }
+        return zip(a, b).reduce(0) { $0 | ($1.0 ^ $1.1) } == 0 ? p : nil
+    }
+
+    /// Shown in the app's prompts: one short line of printable text. A CLI pairing gets sessions, so it can't call
+    /// itself "Chrome" in them.
+    static func cleanName(_ name: String, cli: Bool) -> String {
+        if cli { return "Plaintext CLI" }
+        let n = String(String.UnicodeScalarView(name.unicodeScalars.filter { !CharacterSet.controlCharacters.contains($0) })).trimmingCharacters(in: .whitespaces)
+        return n.isEmpty ? "A program on this computer" : String(n.prefix(40))
+    }
+}
+
+/// A program paired with the app; the secret itself is never kept, only its SHA-256.
+struct PairedClient: Codable, Equatable, Identifiable {
+    var id: String
+    var name: String
+    var hash: String
+    var added: UInt64
+    var cli: Bool
+}
+
+/// What the bridge asks the person.
+@MainActor
+protocol BridgePrompts {
+    /// Pair with `name` showing `code`? Closes as a no once `valid` turns false or after `Bridge.wait`.
+    func pair(name: String, code: String, valid: @escaping () -> Bool) async -> Bool
+    /// The system's prompt (Touch ID, an Apple Watch or the Mac's password) to `reason`.
+    func allow(reason: String, valid: @escaping () -> Bool) async -> Bool
+}
+
+@MainActor
+struct SystemPrompts: BridgePrompts {
+    func pair(name: String, code: String, valid: @escaping () -> Bool) async -> Bool {
+        await PromptWindow().run(
+            message: "Pair \(name) with Plaintext?",
+            detail: "Pair only if \(name) shows the same code:\n\n\(code)\n\nOnce paired, it can ask Plaintext to unlock, and Plaintext asks you each time.",
+            ok: "Pair", cancel: "Don't Pair", valid: valid)
+    }
+
+    func allow(reason: String, valid: @escaping () -> Bool) async -> Bool {
+        Bridge.showApp()
+        let ctx = LAContext()
+        let watch = Task { @MainActor in
+            let until = Date().addingTimeInterval(Bridge.wait)
+            while !Task.isCancelled, valid(), Date() < until { try? await Task.sleep(for: .milliseconds(250)) }
+            if !Task.isCancelled { ctx.invalidate() }
+        }
+        defer { watch.cancel() }
+        do {
+            return try await ctx.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)
+        } catch {
+            return false
+        }
+    }
+}
+
+/// An alert of its own, not a sheet on the main window (which may be closed): no button answers Return, so a
+/// keystroke meant for something else can't pair.
+@MainActor
+final class PromptWindow: NSObject {
+    private var answer: CheckedContinuation<Bool, Never>?
+
+    func run(message: String, detail: String, ok: String, cancel: String, valid: @escaping () -> Bool) async -> Bool {
+        let alert = NSAlert()
+        alert.messageText = message
+        alert.informativeText = detail
+        alert.icon = NSApp.applicationIconImage
+        let yes = alert.addButton(withTitle: ok)
+        let no = alert.addButton(withTitle: cancel)
+        yes.keyEquivalent = ""
+        no.keyEquivalent = "\u{1b}"
+        (yes.target, yes.action) = (self, #selector(chose(_:)))
+        (no.target, no.action) = (self, #selector(chose(_:)))
+        yes.tag = 1
+        alert.layout()
+        let w = alert.window
+        w.level = .floating
+        w.sharingType = .none
+        Bridge.showApp()
+        w.center()
+        w.makeKeyAndOrderFront(nil)
+        let watch = Task { @MainActor [weak self] in
+            let until = Date().addingTimeInterval(Bridge.wait)
+            while !Task.isCancelled, valid(), Date() < until { try? await Task.sleep(for: .milliseconds(250)) }
+            self?.finish(false)
+        }
+        let r = await withCheckedContinuation { answer = $0 }
+        watch.cancel()
+        w.orderOut(nil)
+        return r
+    }
+
+    @objc private func chose(_ b: NSButton) { finish(b.tag == 1) }
+
+    private func finish(_ r: Bool) {
+        answer?.resume(returning: r)
+        answer = nil
+    }
+}
+
+/// The socket: 0600, answering only this user's processes, at most 32 connections at once, each closed after 5
+/// minutes of saying nothing (or not reading its answer). Questions on one connection are answered one at a time.
+final class BridgeListener: @unchecked Sendable {
+    static let maxConnections = 32
+    static let idle: Int = 300
+    private let fd: Int32
+    private let path: String
+    private let lock = NSLock()
+    private var connections = 0
+    private var closed = false
+
+    private init(fd: Int32, path: String) { (self.fd, self.path) = (fd, path) }
+
+    /// Listen at `path`, unless another Plaintext answers there already (one in another session of this user, say):
+    /// it keeps it. A socket left by an app that was killed is replaced.
+    static func open(path: String, answer: @escaping @MainActor (Data) async -> Data) -> BridgeListener? {
+        var addr = sockaddr_un()
+        addr.sun_family = sa_family_t(AF_UNIX)
+        let bytes = Array(path.utf8)
+        guard bytes.count < MemoryLayout.size(ofValue: addr.sun_path) else {
+            NSLog("Plaintext: the socket path is too long for the browsers and the CLI to reach")
+            return nil
+        }
+        withUnsafeMutableBytes(of: &addr.sun_path) { $0.copyBytes(from: bytes + [0]) }
+        if connects(&addr) {
+            NSLog("Plaintext: another Plaintext app answers the browser extension and the CLI here")
+            return nil
+        }
+        unlink(path)
+        let fd = socket(AF_UNIX, SOCK_STREAM, 0)
+        guard fd >= 0 else { return nil }
+        // Between bind and chmod only the container's own 0700 folder keeps others out (a umask is process-wide).
+        let bound = withUnsafePointer(to: &addr) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) } }
+        guard bound == 0, chmod(path, 0o600) == 0, listen(fd, 16) == 0 else {
+            NSLog("Plaintext: the browser extension and the CLI can't reach Plaintext (errno %d)", errno)
+            Darwin.close(fd)
+            return nil
+        }
+        let l = BridgeListener(fd: fd, path: path)
+        Thread.detachNewThread { l.accept(answer) }
+        return l
+    }
+
+    private static func connects(_ addr: inout sockaddr_un) -> Bool {
+        let s = socket(AF_UNIX, SOCK_STREAM, 0)
+        guard s >= 0 else { return false }
+        defer { Darwin.close(s) }
+        return withUnsafePointer(to: &addr) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(s, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) } } == 0
+    }
+
+    func close() {
+        lock.withLock { closed = true }
+        shutdown(fd, SHUT_RDWR)
+        Darwin.close(fd)
+        unlink(path)
+    }
+
+    private func accept(_ answer: @escaping @MainActor (Data) async -> Data) {
+        while true {
+            let c = Darwin.accept(fd, nil, nil)
+            if c < 0 {
+                let e = errno
+                // Closed: done. Anything else (out of file descriptors, say) passes: keep answering.
+                if lock.withLock({ closed }) { return }
+                if e != EINTR && e != ECONNABORTED { usleep(100_000) }
+                continue
+            }
+            // Another user can't reach the container (0700); checked anyway, as root could hand out the socket.
+            var (uid, gid) = (uid_t(0), gid_t(0))
+            let mine = getpeereid(c, &uid, &gid) == 0 && uid == getuid()
+            let room = lock.withLock {
+                guard !closed, connections < BridgeListener.maxConnections else { return false }
+                connections += 1
+                return true
+            }
+            guard mine, room else {
+                if room { lock.withLock { connections -= 1 } }
+                Darwin.close(c)
+                continue
+            }
+            Thread.detachNewThread { [self] in
+                talk(c, answer)
+                Darwin.close(c)
+                lock.withLock { connections -= 1 }
+            }
+        }
+    }
+
+    /// One host process or CLI: questions and answers in native messaging's framing, one at a time.
+    private func talk(_ c: Int32, _ answer: @escaping @MainActor (Data) async -> Data) {
+        var t = timeval(tv_sec: BridgeListener.idle, tv_usec: 0)
+        var one: Int32 = 1
+        setsockopt(c, SOL_SOCKET, SO_RCVTIMEO, &t, socklen_t(MemoryLayout<timeval>.size))
+        setsockopt(c, SOL_SOCKET, SO_SNDTIMEO, &t, socklen_t(MemoryLayout<timeval>.size))
+        setsockopt(c, SOL_SOCKET, SO_NOSIGPIPE, &one, socklen_t(MemoryLayout<Int32>.size))
+        while let head = read(c, 4) {
+            let len = Int(head.withUnsafeBytes { $0.loadUnaligned(as: UInt32.self) })
+            guard len <= Bridge.maxAsk, let body = read(c, len) else { return }
+            let done = DispatchSemaphore(value: 0)
+            let out = Box()
+            Task { @MainActor in
+                out.data = await answer(body)
+                done.signal()
+            }
+            done.wait()
+            guard write(c, out.data) else { return }
+        }
+    }
+
+    private final class Box: @unchecked Sendable { var data = Data() }
+
+    private func read(_ c: Int32, _ n: Int) -> Data? {
+        var buf = [UInt8](repeating: 0, count: n)
+        var got = 0
+        while got < n {
+            let r = buf.withUnsafeMutableBytes { Darwin.read(c, $0.baseAddress! + got, n - got) }
+            if r < 0 && errno == EINTR { continue }
+            guard r > 0 else { return nil }
+            got += r
+        }
+        return Data(buf)
+    }
+
+    private func write(_ c: Int32, _ d: Data) -> Bool {
+        var sent = 0
+        while sent < d.count {
+            let r = d.withUnsafeBytes { Darwin.write(c, $0.baseAddress! + sent, d.count - sent) }
+            if r < 0 && errno == EINTR { continue }
+            guard r > 0 else { return false }
+            sent += r
+        }
+        return true
+    }
+}
+
+/// The browsers' native-messaging manifests, pointing at the host inside this app, in each browser's own folder
+/// for this user, for browsers that have run here, and rewritten only when they'd change. The app's sandbox may
+/// write only these folders (temporary exceptions in Plaintext.entitlements). An update or a move of the app
+/// rewrites them at its next start.
+enum Manifests {
+    /// The account's home, not the sandbox container's.
+    static func realHome() -> URL? {
+        guard let pw = getpwuid(getuid()), let dir = pw.pointee.pw_dir else { return nil }
+        return URL(fileURLWithPath: String(cString: dir), isDirectory: true)
+    }
+
+    /// Chromium-family browsers' folders under Application Support, and Firefox's.
+    static let chromium = ["Google/Chrome", "Google/Chrome Beta", "Google/Chrome Dev", "Google/Chrome Canary", "Chromium", "Microsoft Edge", "Microsoft Edge Beta",
+                           "Microsoft Edge Dev", "Microsoft Edge Canary", "BraveSoftware/Brave-Browser", "BraveSoftware/Brave-Browser-Beta", "BraveSoftware/Brave-Browser-Nightly", "Vivaldi"]
+
+    static func install() {
+        #if DEBUG
+        // Never over the installed app's: a Debug build writes only under a test folder it's given.
+        guard let root = ProcessInfo.processInfo.environment["PLAINTEXT_MANIFESTS_HOME"].map({ URL(fileURLWithPath: $0, isDirectory: true) }) else { return }
+        #else
+        guard let root = realHome() else { return }
+        #endif
+        guard let host = Bundle.main.url(forAuxiliaryExecutable: "plaintext-native-host") else { return }
+        write(root: root, host: host.path)
+    }
+
+    /// Writes into `root`/Library/Application Support; returns the manifests written or already current.
+    @discardableResult
+    static func write(root: URL, host: String) -> [URL] {
+        let support = root.appendingPathComponent("Library/Application Support", isDirectory: true)
+        let fm = FileManager.default
+        let description = "Plaintext for Mac"
+        let chrome: [String: Any] = ["name": Bridge.hostName, "description": description, "path": host, "type": "stdio", "allowed_origins": [Bridge.chromeOrigin]]
+        let firefox: [String: Any] = ["name": Bridge.hostName, "description": description, "path": host, "type": "stdio", "allowed_extensions": [Bridge.firefoxId]]
+        var targets: [(URL, [String: Any])] = []
+        // A browser that has run here has its folder: making NativeMessagingHosts in it (and nothing above it) tells,
+        // without reading the browser's folder, which the sandbox doesn't allow.
+        for b in chromium {
+            let dir = support.appendingPathComponent(b).appendingPathComponent("NativeMessagingHosts")
+            if mkdir(dir.path, 0o755) == 0 || errno == EEXIST { targets.append((dir, chrome)) }
+        }
+        // Firefox keeps its profiles in Firefox/, which the sandbox can't look at, and reads hosts from Mozilla/:
+        // written whether or not Firefox is here, as one installed later finds it then.
+        let mozilla = support.appendingPathComponent("Mozilla/NativeMessagingHosts")
+        if (try? fm.createDirectory(at: mozilla, withIntermediateDirectories: true)) != nil { targets.append((mozilla, firefox)) }
+        var done: [URL] = []
+        for (dir, manifest) in targets {
+            let file = dir.appendingPathComponent("\(Bridge.hostName).json")
+            guard let text = try? JSONSerialization.data(withJSONObject: manifest, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]) else { continue }
+            if (try? Data(contentsOf: file)) != text {
+                do {
+                    try text.write(to: file, options: .atomic)
+                } catch {
+                    NSLog("Plaintext: couldn't register with a browser at %@", dir.path)
+                    continue
+                }
+            }
+            done.append(file)
+        }
+        return done
+    }
+}
+
+/// Settings → Browsers and the CLI: what's paired, and Remove.
+struct PairedClientsSection: View {
+    @ObservedObject private var bridge = Bridge.shared
+
+    var body: some View {
+        Section {
+            if bridge.paired.isEmpty {
+                Text("Nothing is paired yet.").foregroundStyle(Palette.muted)
+            }
+            ForEach(bridge.paired) { p in
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(p.name).foregroundStyle(Palette.fg)
+                        Text("Paired \(Date(timeIntervalSince1970: TimeInterval(p.added)).formatted(date: .abbreviated, time: .omitted))").font(.caption).foregroundStyle(Palette.muted)
+                    }
+                    Spacer()
+                    Button("Remove", role: .destructive) { bridge.remove(p.id) }
+                }
+            }
+        } header: {
+            Text("Browsers and the CLI")
+        } footer: {
+            Text("Chrome, Firefox, Edge and Brave fill from Plaintext here once you choose “Use the Plaintext app” in the extension's settings, and `plaintext pair` lets the CLI unlock through it. Each one pairs once, showing the same code here, and Plaintext asks you before it unlocks.")
+        }
+    }
+}
+#endif

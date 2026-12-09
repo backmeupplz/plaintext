@@ -83,19 +83,21 @@ final class Vaults {
         case "lock":
             core.lock(endSessions: false)
             return true
-        case "generate":
-            let r = msg["recipe"] as? [String: Any] ?? [:]
-            let length = UInt32(min(max(r["length"] as? Int ?? 20, 8), 64))
-            let pw = generatePassword(recipe: .random(length: length, digits: r["digits"] as? Bool ?? true, symbols: r["symbols"] as? Bool ?? true))
-            return ["password": pw, "bits": passwordStrength(password: pw).bits]
-        case "totp":
-            guard let t = totpCode(spec: msg["spec"] as? String ?? "") else { return NSNull() }
-            return [t.code, t.remaining] as [Any]
+        case "generate": return Answers.generate(msg["recipe"] as? [String: Any] ?? [:])
+        case "totp": return Answers.totp(msg["spec"] as? String ?? "")
         case "copied":
             // safari.js sets an alarm for the app's time (this process doesn't live
             // that long) and then asks to clear it, unless something else was copied since.
             let seconds = AppGroup.defaults.object(forKey: "clipboardSeconds") as? Int ?? 90
             return ["count": NSPasteboard.general.changeCount, "seconds": max(seconds, 30)]
+        case "copy":
+            // As the app copies: this Mac only (no Universal Clipboard), and marked so clipboard managers keep no copy.
+            let pb = NSPasteboard.general
+            pb.prepareForNewContents(with: .currentHostOnly)
+            pb.setString(msg["text"] as? String ?? "", forType: .string)
+            for t in ["org.nspasteboard.ConcealedType", "org.nspasteboard.TransientType"] { pb.setData(Data(), forType: .init(t)) }
+            let seconds = AppGroup.defaults.object(forKey: "clipboardSeconds") as? Int ?? 90
+            return ["count": pb.changeCount, "seconds": max(seconds, 30)]
         case "clearClipboard":
             let pb = NSPasteboard.general
             if pb.changeCount == msg["count"] as? Int { pb.clearContents() }
@@ -112,13 +114,8 @@ final class Vaults {
         lastUse = Date()
         let str = { (k: String) in msg[k] as? String ?? "" }
         switch action {
-        case "list": return list(page: msg["page"] as? String, query: str("query"))
-        case "item":
-            let d = try core.item(account: str("key"), vault: str("vault"), id: str("id"))
-            return [
-                "title": d.title, "kind": d.kind, "username": d.username, "password": d.password, "totp": d.totp, "urls": d.urls, "notes": d.notes, "conceal_notes": d.concealNotes,
-                "sections": d.sections.map { s in ["title": s.title, "fields": s.fields.map { ["label": $0.label, "value": $0.value, "type": $0.kind] }] },
-            ] as [String: Any]
+        case "list": return Answers.list(core, accounts: AppGroup.accounts, page: msg["page"] as? String, query: str("query"))
+        case "item": return Answers.item(try core.item(account: str("key"), vault: str("vault"), id: str("id")))
         case "fill":
             let f = try core.fillLogin(account: str("key"), vault: str("vault"), id: str("id"), page: str("page"))
             return ["username": f.username, "password": f.password]
@@ -141,19 +138,5 @@ final class Vaults {
             return row
         }
         return ["native": true, "accounts": accounts, "unlock": unlock]
-    }
-
-    /// The page's logins first, then everything matching the search.
-    private func list(page: String?, query: String) -> [String: Any] {
-        let names = Dictionary(AppGroup.accounts.map { ($0.id, "\($0.username)@\(URL(string: $0.server)?.host ?? $0.server)") }, uniquingKeysWith: { a, _ in a })
-        let here = Set((page.map { core.loginsFor(page: $0) } ?? []).map { "\($0.accountId)/\($0.vaultId)/\($0.id)" })
-        let rows: [[String: Any]] = core.items(account: nil, vault: nil, query: query, archived: false).map { s in
-            [
-                "account": s.accountId, "account_name": names[s.accountId] ?? "", "vault": s.vaultId, "id": s.id, "vault_name": s.vaultName, "kind": s.kind, "title": s.title,
-                "username": s.subtitle, "favorite": s.favorite, "here": here.contains("\(s.accountId)/\(s.vaultId)/\(s.id)"),
-                "has_password": s.hasPassword, "has_totp": s.hasTotp, "writable": false,
-            ]
-        }
-        return ["rows": rows.filter { $0["here"] as? Bool == true } + rows.filter { $0["here"] as? Bool != true }, "several": core.accounts().count > 1]
     }
 }

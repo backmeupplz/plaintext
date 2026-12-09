@@ -4,6 +4,8 @@ import SwiftUI
 import UniformTypeIdentifiers
 #if os(iOS)
 import VisionKit
+#else
+import AVFoundation
 #endif
 
 /// A QR code drawn crisp at any size.
@@ -60,6 +62,12 @@ struct CodeScanner: View {
                         .frame(maxWidth: .infinity, minHeight: 280)
                         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 }
+                #else
+                if MacScanner.usable {
+                    MacScanner { submit($0) }
+                        .frame(maxWidth: .infinity, minHeight: 240)
+                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                }
                 #endif
                 Text(prompt).font(.subheadline).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
                 Field(label: "Or paste the code") {
@@ -89,7 +97,7 @@ struct CodeScanner: View {
             }
         }
         #if os(macOS)
-        .frame(width: 460, height: 420)
+        .frame(width: 460, height: MacScanner.usable ? 680 : 420)
         #endif
     }
 
@@ -127,6 +135,77 @@ private struct Scanner: UIViewControllerRepresentable {
             for case .barcode(let b) in items {
                 if let v = b.payloadStringValue { found(v); return }
             }
+        }
+    }
+}
+#endif
+
+#if os(macOS)
+/// The Mac's camera (built in or Continuity Camera), reading the first QR code it sees.
+private struct MacScanner: NSViewRepresentable {
+    let found: (String) -> Void
+
+    /// A camera is there and the person hasn't refused Plaintext the use of it.
+    static var usable: Bool {
+        AVCaptureDevice.default(for: .video) != nil && [.authorized, .notDetermined].contains(AVCaptureDevice.authorizationStatus(for: .video))
+    }
+
+    func makeNSView(context: Context) -> NSView {
+        let v = NSView()
+        v.wantsLayer = true
+        let preview = AVCaptureVideoPreviewLayer(session: context.coordinator.session)
+        preview.videoGravity = .resizeAspectFill
+        preview.autoresizingMask = [.layerWidthSizable, .layerHeightSizable]
+        v.layer = preview
+        context.coordinator.start()
+        return v
+    }
+
+    func updateNSView(_ v: NSView, context: Context) {}
+
+    static func dismantleNSView(_ v: NSView, coordinator: Coordinator) { coordinator.stop() }
+
+    func makeCoordinator() -> Coordinator { Coordinator(found: found) }
+
+    final class Coordinator: NSObject, AVCaptureMetadataOutputObjectsDelegate {
+        let session = AVCaptureSession()
+        private let found: (String) -> Void
+        private let queue = DispatchQueue(label: "plaintext.camera")
+        private var done = false
+        /// The sheet closed, maybe before the camera prompt was answered: then it never starts.
+        private var stopped = false
+
+        init(found: @escaping (String) -> Void) { self.found = found }
+
+        func start() {
+            AVCaptureDevice.requestAccess(for: .video) { [self] ok in
+                guard ok else { return }
+                queue.async { [self] in
+                    guard !stopped, let cam = AVCaptureDevice.default(for: .video), let input = try? AVCaptureDeviceInput(device: cam), session.canAddInput(input) else { return }
+                    session.addInput(input)
+                    let out = AVCaptureMetadataOutput()
+                    guard session.canAddOutput(out) else { return }
+                    session.addOutput(out)
+                    out.setMetadataObjectsDelegate(self, queue: .main)
+                    if out.availableMetadataObjectTypes.contains(.qr) { out.metadataObjectTypes = [.qr] }
+                    session.startRunning()
+                }
+            }
+        }
+
+        func stop() {
+            queue.async { [self] in
+                stopped = true
+                session.stopRunning()
+            }
+        }
+
+        func metadataOutput(_ o: AVCaptureMetadataOutput, didOutput objects: [AVMetadataObject], from c: AVCaptureConnection) {
+            guard !done, let code = objects.compactMap({ ($0 as? AVMetadataMachineReadableCodeObject)?.stringValue }).first else { return }
+            // Once: the sheet checks it, and says why if it's not a code it takes.
+            done = true
+            found(code)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.done = false }
         }
     }
 }

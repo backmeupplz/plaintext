@@ -32,6 +32,17 @@ The App Store sells `com.borodutch.plaintext.cloud.monthly` and `.yearly` (subsc
 - **iPhone and iPad:** `STORE=1 apple/autofill.sh <simulator> <dir>` on an iPhone 6.9" and a 13" iPad simulator. The plan shot is also the subscriptions' App Review screenshot.
 - **Mac:** after `apple/build-rust.sh`, `apple/mac-store-shots.sh <dir>` takes 01-items, 02-shared-vault and 03-watchtower at 1440×900 (2880×1800 on a Retina display), sizes the Mac App Store takes. The Debug app signs in to a local demo account (`PT_SIGNIN`, ShotDriver.swift) and its real window shows on screen for about half a minute, in the system's light or dark appearance.
 
+## Mac unit tests
+
+On a Mac with the store's Plaintext installed, run them unsandboxed, so the Debug test app keeps out of the installed app's container (CI runs them in a VM, sandboxed):
+
+```sh
+PROFILE=dev TARGETS=aarch64-apple-darwin sh apple/build-rust.sh
+xcodebuild -project apple/Plaintext.xcodeproj -scheme Plaintext -destination 'platform=macOS,arch=arm64' CODE_SIGN_ENTITLEMENTS= test
+```
+
+Unsandboxed, `BridgeTests.testThroughTheHost` also runs the real `plaintext-native-host` against the app's socket.
+
 ## What to check
 
 - **First run:** pick the server, create an account, save the Emergency Kit, then turn on Face ID or Touch ID. Sign in on a second device with the Secret Key, or scan the code from Settings → your account → Add a device.
@@ -54,6 +65,11 @@ The App Store sells `com.borodutch.plaintext.cloud.monthly` and `.yearly` (subsc
   - save a passkey on a WebAuthn test site such as webauthn.io and sign in with it;
   - sign in with a passkey imported from an unencrypted Bitwarden JSON export;
   - on iOS 18 or macOS 15 and later, give a login a one-time code, then open a page of its site with a code field (`autocomplete="one-time-code"`): the QuickType bar (on the Mac, the suggestions under the field) offers the code from Plaintext and fills it after Face ID or Touch ID. The simulator never asks a provider for codes, so only a device can check this.
+- **Chrome, Firefox, Edge or Brave on the Mac, and the CLI** (a build signed by `apple/release.sh` or the store, from a checkout where host/ connects to the Mac app's group socket and the extension offers the app on the Mac, #1458; Debug builds don't take the installed app's place):
+  - open the app once: it writes the manifests into each browser's `NativeMessagingHosts` folder under `~/Library/Application Support` (Firefox's under `Mozilla/`), pointing at `Plaintext.app/Contents/MacOS/plaintext-native-host`;
+  - in the extension's settings choose "Use the Plaintext app", check that both sides show the same code and choose Pair in the app's window, then fill a login after Touch ID;
+  - `plaintext pair`, then `plaintext unlock`: Touch ID names the CLI, and `plaintext ls` works without the password. Settings → Browsers and the CLI lists both, and Remove cuts each off;
+  - the first time, check macOS doesn't ask Terminal or the browser for access to another app's data (the host and the CLI reach the app's group container).
 - **Safari on the Mac:** open the Mac app once, turn on the Plaintext extension under Safari → Settings → Extensions and allow it on the site when Safari asks. Then open its toolbar button on a login page and fill. It uses the same Touch ID unlock.
 
 The extensions' App IDs need the `group.com.borodutch.plaintext` App Group in the developer account (Certificates, Identifiers & Profiles → Identifiers → `com.borodutch.plaintext.autofill` and `com.borodutch.plaintext.safari` → App Groups). The API key can't assign it, so without it the export fails with "doesn't support the group.com.borodutch.plaintext App Group".

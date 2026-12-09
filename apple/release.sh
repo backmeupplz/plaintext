@@ -56,6 +56,12 @@ archive() {
   # The extensions first (inside out), each with its own identity and entitlements.
   sign "$plugins/PlaintextAutoFill.appex" "$2-autofill" "$([ "$1" = iOS ] && echo AutoFill-iOS || echo AutoFill).entitlements" "$4" .autofill "${5:-}"
   [ ! -d "$plugins/PlaintextSafari.appex" ] || sign "$plugins/PlaintextSafari.appex" "$2-safari" Safari.entitlements "$4" .safari "${5:-}"
+  # The browsers' native-messaging host: a sandbox of its own (a browser starts it), no App ID or profile.
+  if [ "$1" = macOS ]; then
+    host=$app/Contents/MacOS/plaintext-native-host
+    [ -f "$host" ] || { echo "The Mac app has no plaintext-native-host (apple/build-rust.sh builds it)" >&2; exit 1; }
+    codesign -f -s - ${5:-} --identifier com.borodutch.plaintext.native-host --entitlements apple/Host.entitlements "$host"
+  fi
   sign "$app" "$2" "$3" "$4" "" "${5:-}"
 }
 # sign <bundle> <name> <entitlements> <application-identifier key> <bundle id suffix> [codesign options]
@@ -112,6 +118,11 @@ unzip -q "$out/ios/Plaintext.ipa" -d "$out/ios/unzipped"
 check_profiles "$out"/ios/unzipped/Payload/Plaintext.app/embedded.mobileprovision "$out"/ios/unzipped/Payload/Plaintext.app/PlugIns/*.appex/embedded.mobileprovision \
   "$out"/mac/Plaintext.app/Contents/embedded.provisionprofile "$out"/mac/Plaintext.app/Contents/PlugIns/*.appex/Contents/embedded.provisionprofile
 rm -rf "$out/ios/unzipped"
+# The cloud signing must keep the host's own sandbox and group, or browsers start a host that can't reach the app.
+codesign -d --entitlements - --xml "$out/mac/Plaintext.app/Contents/MacOS/plaintext-native-host" 2>/dev/null | grep -q '<string>ACWP4F58HZ.com.borodutch.plaintext</string>' ||
+  { echo "The exported Mac app's plaintext-native-host lost its entitlements (apple/Host.entitlements)" >&2; exit 1; }
+codesign -dv "$out/mac/Plaintext.app/Contents/MacOS/plaintext-native-host" 2>&1 | grep -q "^TeamIdentifier=$team$" ||
+  { echo "The exported Mac app's plaintext-native-host isn't signed by team $team, so it can't reach the app's group" >&2; exit 1; }
 ditto -c -k --keepParent "$out/mac/Plaintext.app" "$out/mac/Plaintext.zip" # for a Mac that gets it as a download
 if [ -n "$upload" ]; then
   export_archive ios app-store-connect

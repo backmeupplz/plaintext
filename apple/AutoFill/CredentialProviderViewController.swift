@@ -213,7 +213,8 @@ final class AutoFillModel: ObservableObject {
 
     func fill(account: String, vault: String, item: String) {
         // Not one archived or trashed since the QuickType list was made.
-        guard let d = try? core.item(account: account, vault: vault, id: item), !d.archived else { return missing() }
+        // (`archived` on a trashed item says whether it was archived before, so `trashed` counts too.)
+        guard let d = try? core.item(account: account, vault: vault, id: item), !d.archived, d.trashed == 0 else { return missing() }
         guard wantsCode else {
             return context.completeRequest(withSelectedCredential: ASPasswordCredential(user: d.username, password: d.password))
         }

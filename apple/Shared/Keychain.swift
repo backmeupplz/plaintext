@@ -80,8 +80,9 @@ enum Keychain {
 
     // A Debug Mac build without a signing team can't use the data-protection
     // keychain (errSecMissingEntitlement). It falls back to the login keychain,
-    // and the app still asks for Touch ID or the Mac password before reading.
-    // Release builds are always signed, so they never do.
+    // where the session has no access control of its own: only the app's own
+    // Touch ID prompt stands before it. Release builds are always signed, so they
+    // never do.
     private static var legacy: Bool {
         get {
             #if DEBUG
@@ -112,7 +113,7 @@ enum Keychain {
             // `.userPresence` is the `.deviceOwnerAuthentication` policy itself, so whatever
             // passes it on this device opens the item: biometrics, the password, and on a Mac
             // an Apple Watch. (`[.userPresence, .or, .companion]` is rejected with errSecParam.)
-            guard let ac = SecAccessControlCreateWithFlags(nil, kSecAttrAccessibleWhenUnlockedThisDeviceOnly, .userPresence, nil) else { return false }
+            guard let ac = SecAccessControlCreateWithFlags(nil, kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly, .userPresence, nil) else { return false }
             q[kSecAttrAccessControl as String] = ac
         } else {
             q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly

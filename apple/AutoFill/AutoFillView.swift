@@ -32,7 +32,7 @@ struct AutoFillView: View {
                 .sheet(isPresented: $generating) {
                     GeneratorSheet(model: model)
                 }
-                .alert(confirming.map { "Fill \($0.title)? It isn't saved for \(model.sites.first.map(host) ?? "this site")." } ?? "",
+                .alert(confirming.map { s in model.sites.first.map { "Fill \(s.title)? It isn't saved for \(host($0))." } ?? "Fill \(s.title)? This app doesn't say which website it signs in to." } ?? "",
                        isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }), presenting: confirming) { s in
                     Button("Fill") { model.fill(account: s.accountId, vault: s.vaultId, item: s.id) }
                     Button("Cancel", role: .cancel) {}
@@ -100,8 +100,9 @@ struct AutoFillView: View {
                 if all.isEmpty {
                     Text(model.query.isEmpty ? (model.wantsCode ? "No one-time codes yet." : "No logins yet.") : "Nothing matches “\(model.query)”.").foregroundStyle(Palette.muted)
                 }
-                // Without a site (an app that names none) there's nothing to check against.
-                rows(all, saved: model.sites.isEmpty)
+                // Without a site (an app that names none) there's nothing to check against: each one asks, so an app
+                // posing as another gets nothing with one tap.
+                rows(all, saved: false)
             }
         }
         .disabled(model.busy)

@@ -197,6 +197,9 @@ final class AppModel: ObservableObject {
             UserDefaults.standard.removeObject(forKey: "accounts")
         }
         Guard.start(self)
+        #if os(macOS)
+        Bridge.shared.start(self)
+        #endif
         AppModel.wipeTemporary()
     }
 
@@ -401,6 +404,15 @@ final class AppModel: ObservableObject {
     /// Face ID, Touch ID or the passcode before the Secret Key leaves this device; one without a passcode can't ask.
     func confirmOwner(reason: String) async -> Bool {
         guard LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: nil) else { return true }
+        #if os(macOS)
+        // The system's prompt may take the app out of the front: that isn't leaving it ("Immediately" mustn't lock).
+        // Left for another app meanwhile, it locks once the prompt closes. (On iOS the prompt never backgrounds the app.)
+        external = true
+        defer {
+            external = false
+            if UserDefaults.standard.integer(forKey: Prefs.autoLockMinutes) == 0 && !NSApp.isActive { lock() }
+        }
+        #endif
         return await authenticate(reason: reason) != nil
     }
 
