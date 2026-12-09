@@ -88,6 +88,8 @@ internal sealed partial class Model
     public bool Unlocking { get; private set; }
     /// <summary>A sign-in waiting for the account's security key: the server's approval page.</summary>
     public string? KeyPage { get; set; }
+    /// <summary>The waiting sign-in's account refuses the approval page (read with <see cref="KeyPage"/>: the core lets go of it while a finish runs).</summary>
+    public bool KeyDirectOnly { get; set; }
     Action<LoginResult>? afterKey;
 
     public VaultInfo[] Vaults { get; private set; } = [];
@@ -541,6 +543,7 @@ internal sealed partial class Model
         catch (PlaintextException.KeyNeeded)
         {
             KeyPage = Core.PendingKeyPage();
+            KeyDirectOnly = Core.PendingDirectOnly();
             afterKey = res => _ = AfterPassword(k, res, e);
             Notify();
             throw;
@@ -786,7 +789,7 @@ internal sealed partial class Model
     }
 
     /// <summary>
-    /// Recovery codes the server gave with an account's first key, until the person says they saved them: they're never
+    /// Recovery codes the server gave with an account's first key or made new, until the person says they saved them: they're never
     /// shown again, so a lock that closes them keeps them for after the unlock (with a word on the banner then). Removing
     /// the last key makes them useless, so they go then.
     /// </summary>
@@ -803,6 +806,42 @@ internal sealed partial class Model
     }
 
     /// <summary>
+    /// New recovery codes in place of the account's current ones, kept until they're seen as the first key's are. A
+    /// dropped connection may come after the server made them, so it says the old ones may be gone.
+    /// </summary>
+    public async Task<string[]> NewRecoveryCodes(string id, string password)
+    {
+        var sk = Store.SecretKey(id) ?? throw new UserError(LostKey);
+        var e = epoch;
+        string[] codes;
+        try { codes = await Call(c => c.NewRecoveryCodes(id, sk, password)); }
+        catch (PlaintextException.Network x)
+        {
+            // A lock meanwhile closed the dialog this would show in.
+            if (epoch != e) Warn("Plaintext locked before it could show your new recovery codes, so the old ones may no longer work. Make new ones again under Settings → your account.");
+            throw new UserError($"{x.Message} Your old recovery codes may no longer work, so make new ones again.");
+        }
+        unseenCodes[id] = codes;
+        return codes;
+    }
+
+    /// <summary>
+    /// Refuse (<paramref name="on"/>) or allow sign-ins approved on the server's page. On, this PC then signs in to the
+    /// account only with a recovery code, and the server signs out the sessions the key didn't let in.
+    /// </summary>
+    public async Task SetSigninDirectOnly(string id, string password, bool on)
+    {
+        var sk = Store.SecretKey(id) ?? throw new UserError(LostKey);
+        await Call(c => c.SetSigninDirectOnly(id, sk, password, on));
+        // The server ended the sessions the key didn't let in, which can be this PC's Windows Hello one (a session it kept
+        // stays sealed: resealing would ask Windows Hello for nothing).
+        if (!on || !Store.Hello || !HelloAvailable || Store.HelloSessionId(id) is not { } held) return;
+        try { if ((await Call(c => c.Sessions(id))).Any(x => x.Id == held)) return; }
+        catch (Exception) { return; } // the next Windows Hello unlock finds out
+        await Reseal(id);
+    }
+
+    /// <summary>
     /// Change an open account's password. The server ends every other session, so when Windows Hello keeps another one
     /// (this one was opened with the password), this one is sealed in its place, or Windows Hello wouldn't open it again.
     /// </summary>
@@ -810,9 +849,16 @@ internal sealed partial class Model
     {
         var sk = Store.SecretKey(id) ?? throw new UserError(LostKey);
         await Call(c => c.ChangePassword(id, sk, old, password));
+        await Reseal(id);
+    }
+
+    /// <summary>
+    /// After the server ended this PC's other sessions, Windows Hello's is this one again. Best effort: where it isn't,
+    /// the session the server ended is forgotten, so the next unlock asks for the password and seals again.
+    /// </summary>
+    async Task Reseal(string id)
+    {
         if (!Store.Hello || !HelloAvailable || Store.HelloSessionId(id) is not { } held) return;
-        // The password changed whatever happens next. Re-sealing is best effort: where it doesn't happen, the session
-        // the server just ended is forgotten, so the next unlock asks for the password and seals again.
         var e = epoch;
         try
         {

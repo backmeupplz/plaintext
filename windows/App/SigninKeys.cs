@@ -11,8 +11,9 @@ namespace Plaintext;
 
 /// <summary>
 /// Account → Security keys for signing in (DESIGN "Signing in with a security key"), as Android's: the keys a new device
-/// needs besides the password and Secret Key, Add (Windows asks the key, as for the CLI), Remove, and the recovery codes
-/// once, with the first key. Signing in still goes through the server's approval page or a recovery code.
+/// needs besides the password and Secret Key, Add (Windows asks the key, as for the CLI), Remove, the recovery codes
+/// once (with the first key, or made new), and refusing the approval page (direct-only). Each change takes the password.
+/// Signing in still goes through the server's approval page or a recovery code, and only a code when direct-only.
 /// </summary>
 sealed class SigninKeysSection(Model model, string account)
 {
@@ -22,6 +23,8 @@ sealed class SigninKeysSection(Model model, string account)
     int loads;
 
     public UIElement View => host;
+    /// <summary>Turning direct-only on signed devices out: the page's list of them reads again.</summary>
+    public Action? SessionsEnded { get; init; }
 
     XamlRoot Root => host.XamlRoot;
 
@@ -83,10 +86,45 @@ sealed class SigninKeysSection(Model model, string account)
         col.Children.Add(Muted(k.Keys.Length == 0
             ? "Signing in on a new device needs only your password and Secret Key. With a security key added, it needs the key too."
             : $"Signing in on a new device needs one of these keys, besides your password and Secret Key. {Text.Count(k.CodesLeft, "recovery code", "recovery codes")} left."));
-        if (k.DirectOnly)
-            col.Children.Add(Note("This account turns away sign-ins approved on its server's page, which is how this app signs in with a key. To sign in here again you'd need a recovery code. The Plaintext CLI turns that off: plaintext signin-key direct-only off."));
-        col.Children.Add(Secondary("Add a security key", () => Dialogs.Run(model, () => Add(k.Keys)), model.Store.SecretKey(account) != null, Symbol.Permissions)
+        var hasSk = model.Store.SecretKey(account) != null;
+        col.Children.Add(Secondary("Add a security key", () => Dialogs.Run(model, () => Add(k.Keys)), hasSk, Symbol.Permissions)
             .Also(b => b.HorizontalAlignment = HorizontalAlignment.Left));
+        if (k.Keys.Length == 0) return;
+        col.Children.Add(Secondary("New recovery codes", () => Dialogs.Run(model, NewCodes), hasSk, Symbol.Refresh)
+            .Also(b => b.HorizontalAlignment = HorizontalAlignment.Left));
+        var direct = new ToggleSwitch { Header = "Refuse sign-ins approved on the server's page", IsOn = k.DirectOnly, IsEnabled = hasSk };
+        direct.Toggled += (_, _) => { if (direct.IsOn != k.DirectOnly) Dialogs.Run(model, () => DirectOnly(direct.IsOn)); };
+        col.Children.Add(direct);
+        col.Children.Add(Muted("Then only a key asked by the device signing in (the Plaintext CLI, the browser extension, or the web app at your server's own address), or a recovery code, finishes a sign-in, so nobody can trick you into approving theirs. This app signs in through that page, so it can then sign in only with a recovery code. Turning it on signs out the devices your key didn't let in.", 12));
+    }
+
+    /// <summary>The password, then the new codes show as the first key's do, kept through a lock until Done.</summary>
+    Task NewCodes() => Change("New recovery codes?", "The recovery codes you have now stop working, and the new ones show once.", "Make new codes",
+        pw => model.NewRecoveryCodes(account, pw), null);
+
+    /// <summary>Turn direct-only on or off with the password; a cancel or a refusal puts the switch back.</summary>
+    Task DirectOnly(bool on) => on
+        ? Change("Refuse the approval page?", "Sign-ins approved on the server's page stop working, and the devices your key didn't let in are signed out. This app signs in with a key only through that page, so signing in here again would take a recovery code.", "Refuse",
+            async pw => { await model.SetSigninDirectOnly(account, pw, true); SessionsEnded?.Invoke(); }, "The approval page is refused now")
+        : Change("Allow the approval page again?", "Sign-ins can then be approved on the server's page with your key again.", "Allow",
+            pw => model.SetSigninDirectOnly(account, pw, false), "The approval page works again");
+
+    /// <summary>A change to the sign-in keys signed with the password, then the section again (with any codes it made).</summary>
+    async Task Change(string title, string text, string confirm, Func<string, Task> change, string? done)
+    {
+        var error = SharingPage.ErrorText();
+        var password = Password("Password", "", _ => { });
+        var d = SharingPage.Sheet(Root, title, Col(12, T(text), password, error), confirm, error, async () =>
+        {
+            await change(password.Password);
+            password.Password = "";
+            if (done != null) model.Flash(done);
+            return true;
+        }, () => password.Password.Length > 0);
+        password.PasswordChanged += (_, _) => d.IsPrimaryButtonEnabled = password.Password.Length > 0;
+        password.Loaded += (_, _) => password.Focus(FocusState.Programmatic);
+        try { await d.ShowAsync(); }
+        finally { await Load(); }
     }
 
     /// <summary>Name it, give the password, then Windows asks the key twice: once to make the login, once to prove it.</summary>
@@ -151,31 +189,20 @@ sealed class SigninKeysSection(Model model, string account)
             };
             // Escape doesn't close it either; a lock does, and they're kept for after it.
             d.Closing += (_, e) => { if (e.Result != ContentDialogResult.Primary && !model.Locked) e.Cancel = true; };
-            if (await d.ShowAsync() == ContentDialogResult.Primary) { model.CodesSeen(account); Build(); }
+            if (await d.ShowAsync() == ContentDialogResult.Primary)
+            {
+                // Only these: newer ones made meanwhile still wait.
+                if (ReferenceEquals(model.UnseenCodes(account), codes)) model.CodesSeen(account);
+                Build();
+            }
         }
         catch (Exception) { /* another dialog is open: Show recovery codes stays on the page */ }
         finally { showingCodes = false; }
     }
 
-    async Task Remove(SigninKeyData key, bool last)
-    {
-        var error = SharingPage.ErrorText();
-        var password = Password("Password", "", _ => { });
-        var d = SharingPage.Sheet(Root, $"Remove {key.Name}?", Col(12,
-            T(last ? "It's the last one, so signing in won't need a key any more, and the recovery codes stop working." : "Signing in won't take this key any more."),
-            password, error), "Remove", error, async () =>
-            {
-                var pw = password.Password;
-                await model.RemoveSigninKey(account, pw, key.Id, last);
-                password.Password = "";
-                model.Flash($"Removed {key.Name}");
-                _ = Load();
-                return true;
-            }, () => password.Password.Length > 0);
-        password.PasswordChanged += (_, _) => d.IsPrimaryButtonEnabled = password.Password.Length > 0;
-        password.Loaded += (_, _) => password.Focus(FocusState.Programmatic);
-        await d.ShowAsync();
-    }
+    Task Remove(SigninKeyData key, bool last) => Change($"Remove {key.Name}?",
+        last ? "It's the last one, so signing in won't need a key any more, and the recovery codes stop working." : "Signing in won't take this key any more.",
+        "Remove", pw => model.RemoveSigninKey(account, pw, key.Id, last), $"Removed {key.Name}");
 }
 
 /// <summary>

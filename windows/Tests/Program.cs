@@ -597,7 +597,8 @@ Check(Text.TeamMember(new TeamMemberInfo("carol", 1798545600, null, false, false
 
 // ----- Security keys for signing in, and deleting the account -----
 var kimInvite = await m.Call(c => c.Invite(acct));
-var m4 = new Model(Path.Combine(dir, "fourth"), "test PC 4", new FakeProtector(), new FakeHello(), new FakeClipboard()) { HelloAvailable = true };
+var hello4 = new FakeHello();
+var m4 = new Model(Path.Combine(dir, "fourth"), "test PC 4", new FakeProtector(), hello4, new FakeClipboard()) { HelloAvailable = true };
 const string kimPassword = "a long password for kim";
 var kim = await m4.AddAccount(c => c.Signup(server, "kim", kimPassword, kimInvite), r => (r.Account, r.SecretKey, r.Unlock));
 Check(await m4.Added(kim.Account, kim.Unlock, kim.SecretKey, useHello: false), "kim signs up on a fourth PC");
@@ -620,7 +621,42 @@ await m4.Unlock(m4.Known[0], kimPassword);
 Check(m4.UnseenCodes(kimId) == null && m4.Banner?.Contains("recovery codes") != true, "once seen, they're gone, and the unlock says nothing");
 var kimTablet = new PlaintextApp(Directory.CreateDirectory(Path.Combine(dir, "kim-tablet")).FullName, "kim's tablet");
 try { kimTablet.Login(server, kim.SecretKey, kimPassword); Check(false, "another device now needs the key"); }
-catch (PlaintextException.KeyNeeded) { Check(true, "another device now needs the key"); kimTablet.CancelLogin(); }
+catch (PlaintextException.KeyNeeded) { Check(!kimTablet.PendingDirectOnly(), "another device now needs the key, and may use the approval page"); kimTablet.CancelLogin(); }
+try { await m4.NewRecoveryCodes(kimId, "wrong"); Check(false, "new recovery codes need the right password"); }
+catch (PlaintextException.WrongPassword) { Check(m4.UnseenCodes(kimId) == null, "new recovery codes need the right password"); }
+var newCodes = await m4.NewRecoveryCodes(kimId, kimPassword);
+Check(newCodes.Length == 10 && !newCodes.Intersect(codes).Any() && m4.UnseenCodes(kimId)?.SequenceEqual(newCodes) == true && (await m4.Call(c => c.SigninKeys(kimId))).CodesLeft == 10,
+    "new recovery codes replace the old ones, and are kept until they're seen");
+m4.CodesSeen(kimId);
+try { await m4.SetSigninDirectOnly(kimId, "wrong", true); Check(false, "direct-only needs the right password"); }
+catch (PlaintextException.WrongPassword) { Check(!(await m4.Call(c => c.SigninKeys(kimId))).DirectOnly, "direct-only needs the right password"); }
+m4.HelloChanged(true);
+await Until(() => !m4.Running.Contains(Model.HelloWork) && m4.Store.HelloSessionId(kimId) != null, "Windows Hello on for kim");
+// A password unlock opens another session, so Windows Hello's isn't the one the switch is turned with (a lock forgets the Hello key: a reseal would prompt).
+m4.Lock();
+await m4.Unlock(m4.Known[0], kimPassword);
+var (helloSession, helloPrompts) = (m4.Store.HelloSessionId(kimId), hello4.Prompts);
+Check(helloSession != null && helloSession != Ffi.SessionId((await m4.Call(c => c.UnlockData(kimId))).Token), "Windows Hello keeps its own session after a password unlock");
+await m4.SetSigninDirectOnly(kimId, kimPassword, true);
+Check((await m4.Call(c => c.SigninKeys(kimId))).DirectOnly, "direct-only turns on, and this PC's session (the key let it in) stays");
+Check(m4.Store.HelloSessionId(kimId) == helloSession && hello4.Prompts == helloPrompts, "Windows Hello's session, which the key let in, stays sealed without a prompt");
+m4.HelloChanged(false);
+await Until(() => !m4.Running.Contains(Model.HelloWork) && !m4.Store.AnySession(), "Windows Hello off again");
+// A new PC's sign-in, as Onboarding drives it: only a new recovery code finishes it.
+var m5 = new Model(Path.Combine(dir, "fifth"), "test PC 5", new FakeProtector(), new FakeHello(), new FakeClipboard());
+try { await m5.AddAccount(c => c.Login(server, kim.SecretKey, kimPassword), r => (r.Account, kim.SecretKey, r.Unlock)); Check(false, "a direct-only sign-in needs the key"); }
+catch (PlaintextException.KeyNeeded) { Check(m5.Core.PendingDirectOnly() && m5.Core.PendingKeyPage() != null, "a direct-only sign-in says the page won't do"); }
+try { await m5.AddAccount(c => c.FinishLogin(null), r => (r.Account, kim.SecretKey, r.Unlock)); Check(false, "without a code it doesn't finish"); }
+catch (PlaintextException x) { Check(m5.Core.PendingDirectOnly() && x.Message.Contains("doesn't take approvals on the page"), "without a code it doesn't finish, and still waits"); }
+try { await m5.AddAccount(c => c.FinishLogin(codes[0]), r => (r.Account, kim.SecretKey, r.Unlock)); Check(false, "an old recovery code doesn't finish it"); }
+catch (PlaintextException.Invalid x) { Check(m5.Core.PendingDirectOnly() && x.Message.Contains("wrong or already used"), "an old recovery code doesn't finish it"); }
+var kimFifth = await m5.AddAccount(c => c.FinishLogin(newCodes[0]), r => (r.Account, kim.SecretKey, r.Unlock));
+Check(kimFifth.Account.Id == kimId && !m5.Core.PendingDirectOnly() && (await m4.Call(c => c.SigninKeys(kimId))).CodesLeft == 9, "a new recovery code signs in");
+Check(await m5.Added(kimFifth.Account, kimFifth.Unlock, kim.SecretKey, useHello: false), "and the fifth PC keeps the account");
+await m4.SetSigninDirectOnly(kimId, kimPassword, false);
+Check(!(await m4.Call(c => c.SigninKeys(kimId))).DirectOnly, "direct-only turns off");
+try { kimTablet.Login(server, kim.SecretKey, kimPassword); Check(false, "and the page works again"); }
+catch (PlaintextException.KeyNeeded) { Check(!kimTablet.PendingDirectOnly(), "and the page works again"); kimTablet.CancelLogin(); }
 var spare = new SoftKey();
 Check((await m4.AddSigninKey(kimId, kimPassword, "Spare", spare, [.. keys.Keys.Select(k => k.Id)])).Length == 0 && spare.Excluded == 1, "a spare keeps the codes, and the key is told which one it may not be");
 var both = (await m4.Call(c => c.SigninKeys(kimId))).Keys;
@@ -628,6 +664,29 @@ for (var i = 0; i < both.Length; i++) await m4.RemoveSigninKey(kimId, kimPasswor
 Check((await m4.Call(c => c.SigninKeys(kimId))).Keys.Length == 0, "removing both turns the requirement off");
 kimTablet.Login(server, kim.SecretKey, kimPassword);
 Check(true, "and the tablet signs in with the password alone");
+// A key again, direct-only: the fifth PC's trust went with the last key, so its next unlock asks only for a code.
+// Windows Hello sealed before the key, then a password unlock: the key trusts only that session, so turning direct-only
+// on ends Windows Hello's, and this one is sealed in its place.
+m4.HelloChanged(true);
+await Until(() => !m4.Running.Contains(Model.HelloWork) && m4.Store.HelloSessionId(kimId) != null, "Windows Hello on for kim again");
+m4.Lock();
+await m4.Unlock(m4.Known[0], kimPassword);
+var oldHello = m4.Store.HelloSessionId(kimId);
+var again = new SoftKey();
+var againCodes = await m4.AddSigninKey(kimId, kimPassword, "Again", again, []);
+m4.CodesSeen(kimId);
+helloPrompts = hello4.Prompts;
+await m4.SetSigninDirectOnly(kimId, kimPassword, true);
+var current = Ffi.SessionId((await m4.Call(c => c.UnlockData(kimId))).Token);
+Check(oldHello != current && m4.Store.HelloSessionId(kimId) == current && hello4.Prompts == helloPrompts + 1, "direct-only ended Windows Hello's session, so this one is sealed in its place");
+m4.HelloChanged(false);
+await Until(() => !m4.Running.Contains(Model.HelloWork) && !m4.Store.AnySession(), "Windows Hello off once more");
+m5.Lock();
+try { await m5.Unlock(m5.Known[0], kimPassword); Check(false, "a direct-only unlock needs a code"); }
+catch (PlaintextException.KeyNeeded) { Check(m5.KeyDirectOnly && m5.KeyPage != null, "a direct-only unlock says the page won't do"); }
+await m5.FinishUnlock(againCodes[0]);
+Check(!m5.Locked && m5.KeyPage == null, "and a recovery code opens it");
+await m4.RemoveSigninKey(kimId, kimPassword, (await m4.Call(c => c.SigninKeys(kimId))).Keys.Single().Id, last: true);
 try { await m4.DeleteAccount(kimId, "wrong"); Check(false, "deleting the account needs the password"); }
 catch (PlaintextException.WrongPassword) { Check(m4.Known.Count == 1 && !m4.Locked, "deleting the account needs the password"); }
 await m4.DeleteAccount(kimId, kimPassword);

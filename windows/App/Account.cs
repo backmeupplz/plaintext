@@ -44,7 +44,7 @@ sealed class AccountPage
         this.close = close;
         pw = Password("Password", "", _ => { }, () => _ = Unlock());
         team = new TeamSection(model, known.Id, ShowVerify);
-        signinKeys = new SigninKeysSection(model, known.Id);
+        signinKeys = new SigninKeysSection(model, known.Id) { SessionsEnded = () => _ = Load() };
         // Devices (and people) are read again whenever the page comes back on screen, after a failed read too.
         host.Loaded += (_, _) => { if (Info != null && (sessions != null || sessionsError != null)) _ = Load(); };
         Refresh();

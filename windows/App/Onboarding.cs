@@ -783,6 +783,7 @@ sealed class OnboardingScreen : IScreen
                 password = "";
                 keySk = sk;
                 model.KeyPage = model.Core.PendingKeyPage();
+                model.KeyDirectOnly = model.Core.PendingDirectOnly();
                 busy = false;
                 Show();
             }
@@ -799,7 +800,7 @@ sealed class OnboardingScreen : IScreen
 
 /// <summary>
 /// A sign-in waiting for the account's security key: the server's page in the browser asks the key, then Continue
-/// finishes here. Or a recovery code.
+/// finishes here. Or a recovery code, which is all a direct-only account takes here.
 /// </summary>
 sealed class KeyStep
 {
@@ -808,10 +809,15 @@ sealed class KeyStep
     public KeyStep(Model model, Func<string?, Task> finish)
     {
         var code = "";
+        // The account refuses the approval page: only a recovery code finishes the sign-in here.
+        var direct = model.KeyDirectOnly;
+        var busy = false;
         var errorText = new TextBlock { Foreground = Ui.P.Danger, TextWrapping = TextWrapping.Wrap, FontSize = 13 };
         Button go = null!;
+        bool Ready() => !busy && (!direct || code.Trim().Length > 0);
         go = Ui.Primary("Continue", async () =>
         {
+            busy = true;
             go.IsEnabled = false;
             errorText.Text = "";
             try
@@ -820,20 +826,24 @@ sealed class KeyStep
                 model.KeyPage = null;
             }
             catch (Exception e) { errorText.Text = Text.Error(e); }
-            finally { go.IsEnabled = true; }
-        });
+            finally { busy = false; go.IsEnabled = Ready(); }
+        }, Ready());
+        var field = Ui.Field(direct ? "Recovery code" : "Or a recovery code", "", v => { code = v; go.IsEnabled = Ready(); }, mono: true);
         View = Ui.Col(12,
             Ui.T("This account needs your security key to sign in on this device.", 16),
-            Ui.Secondary("Approve with my security key", async () =>
-            {
-                if (Uri.TryCreate(model.KeyPage, UriKind.Absolute, out var page) && page.Scheme is "https" or "http")
-                {
-                    model.Approving = true; // the browser comes to the front: "lock immediately" waits for the approval
-                    if (!await Windows.System.Launcher.LaunchUriAsync(page)) model.Approving = false;
-                }
-            }),
-            Ui.Muted("That opens a page on your server in the browser, which asks your key: plug it in or touch it. Then come back here and continue. Only approve a sign-in you just started yourself. Because that page could be sent to you by someone else, this PC will ask for the key again at its next sign-in.", 12),
-            Ui.Field("Or a recovery code", "", v => code = v, mono: true),
+            direct
+                ? (UIElement)Ui.Muted("It refuses sign-ins approved on your server's page, so on this PC it takes one of your recovery codes. A key works only where the device signing in asks it itself: the Plaintext CLI, the browser extension, or the web app at your server's own address.", 12)
+                : Ui.Col(12,
+                    Ui.Secondary("Approve with my security key", async () =>
+                    {
+                        if (Uri.TryCreate(model.KeyPage, UriKind.Absolute, out var page) && page.Scheme is "https" or "http")
+                        {
+                            model.Approving = true; // the browser comes to the front: "lock immediately" waits for the approval
+                            if (!await Windows.System.Launcher.LaunchUriAsync(page)) model.Approving = false;
+                        }
+                    }),
+                    Ui.Muted("That opens a page on your server in the browser, which asks your key: plug it in or touch it. Then come back here and continue. Only approve a sign-in you just started yourself. Because that page could be sent to you by someone else, this PC will ask for the key again at its next sign-in.", 12)),
+            field,
             errorText,
             Ui.Spread(Ui.Link("Cancel", model.CancelKeyStep).Also(l => l.HorizontalAlignment = HorizontalAlignment.Left), go.Also(g => { g.HorizontalAlignment = HorizontalAlignment.Right; g.MinWidth = 120; })));
     }

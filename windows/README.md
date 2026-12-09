@@ -60,7 +60,9 @@ Settings → an account holds **Add a device**: **Scan a code on the new device*
 its Sign in screen (from the webcam, the screen, an image or a paste), names that device, and after Windows Hello sends
 it your username and Secret Key; **Show the code** does it the other way round. **Security keys for signing in** adds a
 FIDO2 key (Windows asks for it twice, with its PIN if it has one) that a new device then needs besides the password and
-Secret Key, shows the recovery codes once with the first key, and removes keys with the password. **Delete account**
+Secret Key, shows the recovery codes once with the first key, makes new ones, and removes keys with the password. Its
+switch refuses sign-ins approved on the server's page (direct-only); this app signs in through that page, so signing in
+to such an account here then takes a recovery code. **Delete account**
 deletes the account on its server for good, with the password. Plaintext locks when Windows locks and when the PC
 sleeps or hibernates.
 
