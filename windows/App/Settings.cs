@@ -114,7 +114,7 @@ sealed class SettingsPage
                 col.Children.Add(Muted("Edge, Chrome and other apps save new passkeys to your vaults and sign in with them.", 12));
         }
         col.Children.Add(Muted(
-            "Plaintext also locks when Windows locks. Copied passwords and codes stay out of clipboard history and aren't synced to your other devices." +
+            "Plaintext also locks when Windows locks and when the PC sleeps or hibernates. Copied passwords and codes stay out of clipboard history and aren't synced to your other devices." +
             (model.HelloAvailable ? "" : " Set up Windows Hello (a face, a fingerprint or a PIN) in Windows Settings to unlock with it."), 12));
 
         col.Children.Add(Label("Quick Access").Also(l => l.Margin = new Thickness(0, 16, 0, 0)));
@@ -129,7 +129,7 @@ sealed class SettingsPage
             (s.QuickAccessKey == "Off" ? "Open Quick Access from Plaintext's icon in the notification area."
                 : MainWindow.Instance.HotkeyTaken ? $"Another app already uses {s.QuickAccessKey}, so pick another shortcut or open Quick Access from Plaintext's icon in the notification area."
                 : $"Press {s.QuickAccessKey} in any app to open Quick Access.") +
-            " It searches your items above the app you're in. Enter types a login's username and password into that app, and Ctrl+C copies the password.", 12));
+            " It searches your items above the app you're in. Enter types a login's username and password into that app, Ctrl+Enter its one-time code, and Ctrl+C copies the password.", 12));
         col.Children.Add(Switch("Keep Plaintext in the notification area when its window closes", s.KeepInTray, on => s.KeepInTray = on));
 
         col.Children.Add(Label("Browsers and the CLI").Also(l => l.Margin = new Thickness(0, 16, 0, 0)));
@@ -143,7 +143,7 @@ sealed class SettingsPage
         col.Children.Add(Switch("Sort by recently changed", s.SortRecent, on => { s.SortRecent = on; model.Reload(); }));
 
         col.Children.Add(Label("Import and export").Also(l => l.Margin = new Thickness(0, 16, 0, 0)));
-        col.Children.Add(Muted("Bring your items over from 1Password, Bitwarden or a browser, or save them as a file another password manager can import.", 12));
+        col.Children.Add(Muted("Bring your items over from 1Password, Bitwarden, a browser or a Credential Exchange file, or save them as a file another password manager can import.", 12));
         col.Children.Add(Row(8,
             Secondary("Import…", () => Dialogs.Run(model, () => Dialogs.Import(model, host.XamlRoot))).Also(b => b.MinWidth = 120),
             Secondary("Export…", () => Dialogs.Run(model, () => Dialogs.Export(model, host.XamlRoot))).Also(b => b.MinWidth = 120)));

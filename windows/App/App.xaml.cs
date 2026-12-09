@@ -50,6 +50,7 @@ public partial class App : Application
             Exit();
             return;
         }
+        try { Native.WerAddExcludedApplication(Path.GetFileName(Environment.ProcessPath!), false); } catch (Exception) { /* reported as before */ }
         MainWindow w;
         try { w = new MainWindow(); }
         catch (Exception e)

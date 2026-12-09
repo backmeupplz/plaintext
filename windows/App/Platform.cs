@@ -96,8 +96,9 @@ sealed class WindowsHello(Func<IntPtr> window, Action<bool> external) : IHello
 }
 
 /// <summary>
-/// The clipboard. A secret goes in with history and cloud sync off (Windows then also keeps it out of Win+V), and is
-/// marked, so clearing it later leaves alone whatever the person copied since.
+/// The clipboard. A secret goes in with history and cloud sync off (Windows then also keeps it out of Win+V), with the
+/// format clipboard managers such as Ditto skip (ExcludeClipboardContentFromMonitorProcessing), and is marked, so
+/// clearing it later leaves alone whatever the person copied since.
 /// </summary>
 sealed class WinClipboard : IClipboard
 {
@@ -107,7 +108,11 @@ sealed class WinClipboard : IClipboard
     {
         var p = new DataPackage();
         p.SetText(text);
-        if (sensitive) p.SetData(Mark, "1");
+        if (sensitive)
+        {
+            p.SetData(Mark, "1");
+            p.SetData("ExcludeClipboardContentFromMonitorProcessing", "1");
+        }
         if (!Clipboard.SetContentWithOptions(p, new ClipboardContentOptions { IsAllowedInHistory = !sensitive, IsRoamable = !sensitive }))
             throw new InvalidOperationException("The clipboard didn't take it.");
         // A secret isn't flushed, so it leaves the clipboard with Plaintext too; anything else stays after it closes.
@@ -129,6 +134,10 @@ static class Native
     [DllImport("wtsapi32.dll")] public static extern bool WTSRegisterSessionNotification(IntPtr h, int flags);
     public const int WM_WTSSESSION_CHANGE = 0x2B1, WTS_SESSION_LOCK = 0x7, WM_ENDSESSION = 0x16;
 
+    /// <summary>Sleep and hibernate announced to the window, on Modern Standby PCs too (DEVICE_NOTIFY_WINDOW_HANDLE).</summary>
+    [DllImport("user32.dll")] public static extern IntPtr RegisterSuspendResumeNotification(IntPtr h, int flags);
+    public const int WM_POWERBROADCAST = 0x218, PBT_APMSUSPEND = 0x4;
+
     public delegate IntPtr SubclassProc(IntPtr h, uint msg, IntPtr w, IntPtr l, IntPtr id, IntPtr data);
     [DllImport("comctl32.dll")] public static extern bool SetWindowSubclass(IntPtr h, SubclassProc proc, IntPtr id, IntPtr data);
     [DllImport("comctl32.dll")] public static extern IntPtr DefSubclassProc(IntPtr h, uint msg, IntPtr w, IntPtr l);
@@ -140,6 +149,12 @@ static class Native
     public const int ASFW_ANY = -1;
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int MessageBox(IntPtr h, string text, string caption, uint type);
+
+    /// <summary>
+    /// Keep Plaintext out of Windows Error Reporting for this user (by its file name, as WER matches it): a crash report can carry the process's memory, unlocked
+    /// vaults and keys included, to Microsoft or a dump folder.
+    /// </summary>
+    [DllImport("wer.dll", CharSet = CharSet.Unicode)] public static extern int WerAddExcludedApplication(string exe, bool allUsers);
     public const uint MB_ICONERROR = 0x10;
 
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();

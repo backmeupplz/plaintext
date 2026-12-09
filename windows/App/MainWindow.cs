@@ -117,10 +117,20 @@ sealed class MainWindow : Window
                 Model.Backgrounded();
             }
         };
-        // Locking Windows (Win+L, the lid, a screen saver with a password) locks Plaintext too.
+        // Locking Windows (Win+L, the lid, a screen saver with a password) locks Plaintext too, and so does sleep or
+        // hibernation, which needn't lock Windows: that one at once, here on the UI thread, before memory goes to disk
+        // or the PC stops (a queued lock could run only after it wakes).
         subclass = (h, msg, w, l, id, data) =>
         {
             if (msg == Native.WM_WTSSESSION_CHANGE && (int)w == Native.WTS_SESSION_LOCK) DispatcherQueue.TryEnqueue(() => { quick?.Hide(); Away?.Invoke(); Model.Lock(); });
+            else if (msg == Native.WM_POWERBROADCAST && (int)w == Native.PBT_APMSUSPEND)
+            {
+                // Hiding and the camera mayn't stop the lock; a lock that fails ends the process instead (fails closed).
+                try { quick?.Hide(); Away?.Invoke(); } catch (Exception) { }
+                try { Model.Lock(); } catch (Exception) { Environment.FailFast("Plaintext couldn't lock before sleep."); }
+                // The decrypted screen goes now too, not when the queued redraw runs after waking.
+                try { Render(); } catch (Exception) { }
+            }
             else if (msg == TaskbarBadge.ButtonCreated) DispatcherQueue.TryEnqueue(badge.Recreated);
             // Signing out of Windows or shutting down may end the process before Closed runs: nothing decrypted stays.
             if (msg == Native.WM_ENDSESSION && w != IntPtr.Zero) { Model.ClearClipboard(); Model.WipeOpened(); }
@@ -129,6 +139,7 @@ sealed class MainWindow : Window
         Native.SetWindowSubclass(Hwnd, subclass, 1, 0);
         badge.Listen();
         Native.WTSRegisterSessionNotification(Hwnd, 0);
+        Native.RegisterSuspendResumeNotification(Hwnd, 0);
         tray = new Tray(this);
         ApplyCapture();
         Pipe = ClientPipe.Start(this);
@@ -206,11 +217,12 @@ sealed class MainWindow : Window
                 : screen as HomeScreen ?? new HomeScreen(Model);
         if (next != screen)
         {
-            // A lock closes whatever is open over the window too: Large Type, the generator, menus.
-            if (next is UnlockScreen && root.XamlRoot != null) ClosePopups();
             screen = next;
             host.Child = next.View;
             host.Background = Ui.P.Bg;
+            // A lock closes whatever is open over the window too: Large Type, the generator, menus (after the swap, so
+            // a popup that fails to close leaves no decrypted screen behind it).
+            if (next is UnlockScreen && root.XamlRoot != null) ClosePopups();
         }
         else next.Refresh();
 

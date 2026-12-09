@@ -188,7 +188,8 @@ static class Dialogs
     }
 
     static readonly (ImportFormat Format, string Name)[] Formats =
-        [(ImportFormat.OnePux, "1Password (.1pux)"), (ImportFormat.Bitwarden, "Bitwarden (.json)"), (ImportFormat.Csv, "CSV (Chrome, Edge, Firefox, Safari, others)")];
+        [(ImportFormat.OnePux, "1Password (.1pux)"), (ImportFormat.Bitwarden, "Bitwarden (.json)"), (ImportFormat.Csv, "CSV (Chrome, Edge, Firefox, Safari, others)"),
+            (ImportFormat.Cxf, "Credential Exchange (.json)")];
 
     /// <summary>Import: the format and account, then the file.</summary>
     public static async Task Import(Model model, XamlRoot root)
@@ -197,8 +198,12 @@ static class Dialogs
         if (accounts.Length == 0) return;
         var format = Choice("Format", Formats.Select(f => f.Name), 0);
         var account = accounts.Length > 1 ? Choice("Account", accounts.Select(AccountName), 0) : null;
-        var content = Col(12, format, account,
-            Muted("Items go into vaults with the same names as in your old password manager.", 12),
+        var into = Muted("", 12);
+        // A Credential Exchange file goes into the default vault, as the other apps import one.
+        void Into() => into.Text = Formats[format.SelectedIndex].Format == ImportFormat.Cxf ? "Items go into your default vault." : "Items go into vaults with the same names as in your old password manager.";
+        format.SelectionChanged += (_, _) => Into();
+        Into();
+        var content = Col(12, format, account, into,
             Note("Export unencrypted from your old password manager, import here, then delete the export file."));
         content.MaxWidth = 420;
         if (await Make(root, "Import", content, "Choose file…").ShowAsync() != ContentDialogResult.Primary) return;

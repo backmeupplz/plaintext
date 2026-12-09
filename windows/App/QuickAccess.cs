@@ -14,8 +14,8 @@ namespace Plaintext;
 
 /// <summary>
 /// Quick Access: Ctrl+Shift+Space anywhere (or the notification-area icon) opens a search over every unlocked account,
-/// above whatever app is in front. Enter types the chosen login's username and password into that app (Auto-Type);
-/// it can also copy them or open the item in the main window. Locked, it offers Windows Hello or the main window and
+/// above whatever app is in front. Enter types the chosen login's username and password into that app (Auto-Type),
+/// and Ctrl+Enter its one-time code; it can also copy them or open the item in the main window. Locked, it offers Windows Hello or the main window and
 /// shows nothing else. It closes when it loses the focus, after an action, with Esc and when Plaintext locks.
 /// </summary>
 sealed class QuickAccessWindow : Window
@@ -30,6 +30,8 @@ sealed class QuickAccessWindow : Window
     readonly Border locked = new() { Padding = new Thickness(12, 24, 12, 12) };
     /// <summary>The app in front when Quick Access opened, which Auto-Type types into; zero when that was Plaintext itself.</summary>
     IntPtr target;
+    /// <summary>The target's process: a window handle Windows gave to another app since (the first one closed) isn't typed into.</summary>
+    uint targetProcess;
     string targetTitle = "";
     bool open;
     bool queued;
@@ -95,6 +97,7 @@ sealed class QuickAccessWindow : Window
         {
             target = front != IntPtr.Zero && Native.IsWindow(front) && Native.ProcessOf(front) != (uint)Environment.ProcessId ? front : IntPtr.Zero;
             targetTitle = target == IntPtr.Zero ? "" : Native.TitleOf(target);
+            targetProcess = target == IntPtr.Zero ? 0 : Native.ProcessOf(target);
             search.Text = "";
             Place(target != IntPtr.Zero ? target : main.Hwnd);
         }
@@ -210,6 +213,7 @@ sealed class QuickAccessWindow : Window
     ItemSummary? Selected => (list.SelectedItem as ListViewItem)?.Tag as ItemSummary;
     static ItemRef Ref(ItemSummary s) => new(s.AccountId, s.VaultId, s.Id);
     bool CanType(ItemSummary s) => target != IntPtr.Zero && (s.HasUsername || s.HasPassword);
+    bool CanTypeCode(ItemSummary s) => target != IntPtr.Zero && s.HasTotp;
 
     /// <summary>What the selected item can do, each with its key in the tooltip.</summary>
     void Footer()
@@ -227,11 +231,13 @@ sealed class QuickAccessWindow : Window
             buttons.Children.Add(b);
         }
         if (CanType(s)) Add("Type", "Enter", () => Type(s), accent: true);
+        if (CanTypeCode(s)) Add("Type one-time code", CanType(s) ? "Ctrl+Enter" : "Enter", () => TypeCode(s), accent: !CanType(s));
         if (s.HasPassword) Add("Copy password", "Ctrl+C", () => Copy(s, "password"));
         if (s.HasUsername) Add("Copy username", "Ctrl+Shift+C", () => Copy(s, "username"));
         if (s.HasTotp) Add("Copy one-time code", "Ctrl+Alt+C", () => Copy(s, "totp"));
-        Add("Open in Plaintext", CanType(s) ? "Ctrl+O" : "Enter", () => OpenItem(s), accent: !CanType(s));
-        if (CanType(s)) footer.Children.Add(T($"Types into {Shorten(targetTitle)}", 12, P.Muted, wrap: false));
+        var typing = CanType(s) || CanTypeCode(s);
+        Add("Open in Plaintext", typing ? "Ctrl+O" : "Enter", () => OpenItem(s), accent: !typing);
+        if (typing) footer.Children.Add(T($"Types into {Shorten(targetTitle)}", 12, P.Muted, wrap: false));
         footer.Children.Add(new ScrollViewer { Content = buttons, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled });
     }
 
@@ -240,7 +246,7 @@ sealed class QuickAccessWindow : Window
     void Default()
     {
         if (Selected is not { } s) return;
-        if (CanType(s)) Type(s); else OpenItem(s);
+        if (CanType(s)) Type(s); else if (CanTypeCode(s)) TypeCode(s); else OpenItem(s);
     }
 
     void Copy(ItemSummary s, string which)
@@ -256,14 +262,17 @@ sealed class QuickAccessWindow : Window
         main.OpenItem(Ref(s));
     }
 
+    void Type(ItemSummary s) => Type(() => model.Item(Ref(s)) is { } d ? AutoType.Strokes(s.HasUsername ? d.Username : "", s.HasPassword ? d.Password : "") : null);
+
+    /// <summary>The login's one-time code, typed as the login is.</summary>
+    void TypeCode(ItemSummary s) => Type(() => model.Item(Ref(s)) is { } d && Ffi.TotpCode(d.Totp) is { } t ? AutoType.Strokes(t.Code, "") : null);
+
     /// <summary>
     /// Auto-Type: close, give the app below the focus back, wait for the keys of the shortcut to be let go, and type. What
     /// goes wrong after Quick Access has closed is said in a Windows notification.
     /// </summary>
-    async void Type(ItemSummary s)
+    async void Type(Func<List<Stroke>?> what)
     {
-        if (model.Item(Ref(s)) is not { } d) return;
-        var keys = AutoType.Strokes(s.HasUsername ? d.Username : "", s.HasPassword ? d.Password : "");
         var to = target;
         var name = Shorten(targetTitle);
         // Enter's repeats would reach the app before the keys and submit its form empty.
@@ -273,12 +282,14 @@ sealed class QuickAccessWindow : Window
         Hide();
         try
         {
-            if (!Native.IsWindow(to)) { main.Notify($"Plaintext typed nothing, because {name} has closed."); return; }
+            if (!Native.IsWindow(to) || Native.ProcessOf(to) != targetProcess) { main.Notify($"Plaintext typed nothing, because {name} has closed."); return; }
             if (Native.Elevated(to)) { main.Notify($"Windows doesn't let Plaintext type into {name}, which runs as administrator. Copy the password from Quick Access instead."); return; }
             Native.SetForegroundWindow(to);
             for (var i = 0; i < 60 && (Native.GetForegroundWindow() != to || Native.ModifiersDown()); i++) await Task.Delay(50);
             if (Native.GetForegroundWindow() != to) { main.Notify($"Plaintext couldn't bring {name} to the front, so it typed nothing."); return; }
             if (Native.ModifiersDown()) { main.Notify("A key was still held, so Plaintext typed nothing. Let go of it and try again."); return; }
+            // Read only now: a one-time code is the current one, and nothing is typed if Plaintext locked meanwhile.
+            if (model.Locked || what() is not { } keys) return;
             if (!Native.Type(keys)) main.Notify($"Windows stopped Plaintext from typing into {name}.");
             model.Touch();
         }
@@ -301,6 +312,7 @@ sealed class QuickAccessWindow : Window
         Action? act = e.Key switch
         {
             VirtualKey.Enter when inList && !ctrl && !alt => Default,
+            VirtualKey.Enter when inList && ctrl && !alt && !shift && CanType(s) && CanTypeCode(s) => () => TypeCode(s),
             VirtualKey.Down or VirtualKey.Up when ReferenceEquals(focus, search) => () => Move(e.Key == VirtualKey.Down ? 1 : -1),
             // Ctrl+C copies the search's own text while some of it is selected.
             VirtualKey.C when ctrl && (!ReferenceEquals(focus, search) || search.SelectionLength == 0) =>

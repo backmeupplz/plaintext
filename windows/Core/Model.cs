@@ -17,6 +17,15 @@ internal interface IHello
     Task Delete();
 }
 
+/// <summary>A FIDO2 security key, asked through Windows (webauthn.dll in the app, a software key in tests).</summary>
+internal interface ISecurityKey
+{
+    /// <summary>A new credential for <paramref name="r"/>, none of <paramref name="exclude"/>: its authenticatorData.</summary>
+    Task<byte[]> Register(SigninKeyRequest r, IReadOnlyList<byte[]> exclude);
+    /// <summary>That credential's answer to <paramref name="p"/>: authenticatorData and signature.</summary>
+    Task<(byte[] AuthData, byte[] Signature)> Prove(string rpId, SigninKeyProof p);
+}
+
 /// <summary>The system clipboard.</summary>
 internal interface IClipboard
 {
@@ -585,6 +594,9 @@ internal sealed partial class Model
         SyncAll();
         // In place of the lock screen's "unlock it for a note".
         if (heldWarning is var (account, text) && Account(account) != null) { heldWarning = null; Banner = null; warned = null; Warn(text); }
+        // Codes a lock closed (or that came back after it) wait on the account's page; each unlock says so until they're seen.
+        foreach (var a in unseenCodes.Keys.Where(a => Account(a) != null && KnownAccount(a) != null))
+            Warn($"The new recovery codes for {KnownAccount(a)!.Name} haven't been saved yet. Open Settings → {KnownAccount(a)!.Username} to see them.");
     }
 
     /// <summary>Auto-lock after the idle time, while unlocked or in the lock screen's sign-in.</summary>
@@ -678,15 +690,19 @@ internal sealed partial class Model
         key = null;
     }
 
-    /// <summary>Sign out of one account. A locked one's Windows Hello session opens first (one prompt), so it ends on the server too.</summary>
-    public async Task SignOut(string id)
+    /// <summary>
+    /// Sign out of one account. A locked one's Windows Hello session opens first (one prompt), so it ends on the server too.
+    /// <paramref name="deleted"/>: the server deleted the account, with its sessions, and Rust forgot it already, so only
+    /// this PC's records of it go.
+    /// </summary>
+    public async Task SignOut(string id, bool deleted = false)
     {
         if (KnownAccount(id) is not { } account) return;
         var server = account.Server;
         UnlockData? stored = null;
         try
         {
-            if (Account(id) == null && Store.HasSession(id) && HelloAvailable)
+            if (!deleted && Account(id) == null && Store.HasSession(id) && HelloAvailable)
             {
                 var key = helloKey;
                 try
@@ -706,6 +722,7 @@ internal sealed partial class Model
             var saved = Saved(() => Store.Forget(id));
             WipeOpened(id);
             if (heldWarning?.Account == id) heldWarning = null;
+            unseenCodes.Remove(id);
             Known = (KnownAccount[])[.. Known.Where(k => k.Id != id)];
             inbox.Remove(id);
             saved &= Saved(() => Store.Known = Known);
@@ -717,7 +734,7 @@ internal sealed partial class Model
                 ClearScreen();
             }
             // Only its token: the Account Key stays here, where it's zeroed.
-            await Call(c => c.SignOut(id, server, stored == null ? null : stored with { AccountId = [], AccountKey = [] }, [.. replaced]));
+            if (!deleted) await Call(c => c.SignOut(id, server, stored == null ? null : stored with { AccountId = [], AccountKey = [] }, [.. replaced]));
         }
         finally { if (stored != null) CryptographicOperations.ZeroMemory(stored.AccountKey); }
         if (Locked) { Notify(); return; }
@@ -726,6 +743,64 @@ internal sealed partial class Model
     }
 
     public const string LostKey = "This PC lost its copy of the Secret Key. Sign in again with your Emergency Kit.";
+
+    /// <summary>
+    /// Delete the account on its server for good (DESIGN "Deleting an account"), with the password, then forget it here
+    /// as signing out does. A refusal (the only owner of a vault others use, say) throws with the server's reason.
+    /// </summary>
+    public async Task DeleteAccount(string id, string password)
+    {
+        var sk = Store.SecretKey(id) ?? throw new UserError(LostKey);
+        await Call(c => c.DeleteAccount(id, sk, password));
+        await SignOut(id, deleted: true);
+    }
+
+    /// <summary>
+    /// Add a device: sign in the device whose code was scanned (<see cref="PlaintextApp.PairingRequest"/>), sending it the
+    /// username and Secret Key, once Windows Hello confirms it's the PC's owner where it's set up. False when it didn't.
+    /// </summary>
+    public async Task<bool> AnswerPairing(string id, PairingAsk ask)
+    {
+        var sk = Store.SecretKey(id) ?? throw new UserError(LostKey);
+        if (HelloAvailable && !await hello.Confirm($"Confirm it's you to sign in {ask.Device()}")) return false;
+        await Call(c => c.AnswerPairing(ask, sk));
+        return true;
+    }
+
+    /// <summary>
+    /// Add a security key that signing in on a new device will need (DESIGN "Signing in with a security key"): the key
+    /// makes a credential for the server's address and proves it, and the password signs the change. The recovery codes
+    /// when it's the account's first key, else none.
+    /// </summary>
+    public async Task<string[]> AddSigninKey(string id, string password, string name, ISecurityKey key, IReadOnlyList<byte[]> have)
+    {
+        var sk = Store.SecretKey(id) ?? throw new UserError(LostKey);
+        var r = await Call(c => c.SigninKeyRequest(id));
+        var registration = await key.Register(r, have);
+        // Asked at once: the server takes the proof for two minutes.
+        var proof = await Call(c => c.SigninKeyProof(id, registration));
+        var (authData, signature) = await key.Prove(r.RpId, proof);
+        var codes = await Call(c => c.AddSigninKey(id, sk, password, name.Trim(), proof, new SigninKeyAnswer(authData, signature)));
+        if (codes.Length > 0) unseenCodes[id] = codes;
+        return codes;
+    }
+
+    /// <summary>
+    /// Recovery codes the server gave with an account's first key, until the person says they saved them: they're never
+    /// shown again, so a lock that closes them keeps them for after the unlock (with a word on the banner then). Removing
+    /// the last key makes them useless, so they go then.
+    /// </summary>
+    readonly Dictionary<string, string[]> unseenCodes = [];
+    public string[]? UnseenCodes(string id) => unseenCodes.GetValueOrDefault(id);
+    public void CodesSeen(string id) => unseenCodes.Remove(id);
+
+    /// <summary>Stop a security key being needed to sign in; with the <paramref name="last"/> one gone, none is, and the recovery codes stop working.</summary>
+    public async Task RemoveSigninKey(string id, string password, byte[] key, bool last)
+    {
+        var sk = Store.SecretKey(id) ?? throw new UserError(LostKey);
+        await Call(c => c.RemoveSigninKey(id, sk, password, key));
+        if (last) unseenCodes.Remove(id);
+    }
 
     /// <summary>
     /// Change an open account's password. The server ends every other session, so when Windows Hello keeps another one

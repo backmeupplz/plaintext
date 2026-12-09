@@ -42,6 +42,12 @@ Check(Qr.Read(QrPixels(kitCode, dark: false, clear: false), QrSide(kitCode), QrS
 Check(Qr.Read(QrPixels(kitCode, dark: true, clear: false), QrSide(kitCode), QrSide(kitCode)) == kitCode, "light on dark too");
 Check(Qr.Read(QrPixels(kitCode, dark: false, clear: true), QrSide(kitCode), QrSide(kitCode)) == kitCode, "and on a transparent background");
 Check(Qr.Read(new byte[64 * 64 * 4], 64, 64) == null, "a picture without a code reads as none");
+// ZXing's finder misses about 1 in 250 of these, whatever the colours: the pure pass reads them.
+var qrCodes = new List<string> { "plaintext:device:alex:A1-73ERNDB-Y3M07AZ-NM9KPPY-25CS5S9:http://127.0.0.1:54119", "plaintext:device:alex:A1-9VJRN97-RR1XC6R-XESB1XQ-48XC826:http://127.0.0.1:4059" };
+for (var i = 0; i < 300; i++)
+    qrCodes.Add($"plaintext:device:alex:A1-{string.Join('-', Enumerable.Range(0, 4).Select(_ => RandomNumberGenerator.GetString("0123456789ABCDEFGHJKMNPQRSTVWXYZ", 7)))}:http://127.0.0.1:{RandomNumberGenerator.GetInt32(1024, 65536)}");
+var qrMissed = qrCodes.Where(c => new[] { (false, false), (true, false), (false, true) }.Any(v => Qr.Read(QrPixels(c, v.Item1, v.Item2), QrSide(c), QrSide(c)) != c)).ToList();
+Check(qrMissed.Count == 0, $"every kit code reads back, the ones ZXing's finder misses too{(qrMissed.Count > 0 ? ": " + string.Join(", ", qrMissed) : "")}");
 Check(Ffi.ParseDeviceCode(kitCode) is { Username: "alex" } d0 && d0.SecretKey == signup.SecretKey && d0.Server == signup.Account.Server, "and it signs in to that account");
 var culture0 = System.Globalization.CultureInfo.CurrentCulture;
 System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.InvariantCulture;
@@ -167,6 +173,9 @@ var askedNow = prompts.Asked.Count;
 Check(Ask(new { action = "unlock", client = chrome })["ok"]!.AsArray().Count == m.Accounts.Length && prompts.Asked[^1].Contains("Chrome"), "unlocking asks, naming it");
 Ask(new { action = "unlock", client = chrome });
 Check(prompts.Asked.Count == askedNow + 1, "once: it stays unlocked");
+var shownBefore = prompts.Shown;
+Check(Ask(new { action = "open", client = chrome })["ok"]!.GetValue<bool>() && prompts.Shown == shownBefore + 1, "the popup's Open Plaintext brings the window forward");
+Check(Err(Ask(new { action = "open", client = new { chrome.id, secret = new string('c', 64) } })) == "unpaired" && prompts.Shown == shownBefore + 1, "but not for a program that isn't paired");
 var rows = Ask(new { action = "list", page = "https://github.com/login", query = "", client = chrome })["ok"]!["rows"]!.AsArray();
 Check(rows[0]!["id"]!.GetValue<string>() == id && rows[0]!["here"]!.GetValue<bool>() && rows.Count == m.Items.Length, "the list puts the page's logins first");
 var fillr = Ask(new { action = "fill", key = acct, vault, id, page = "https://github.com/login", client = chrome })["ok"]!;
@@ -212,7 +221,10 @@ using (var newPc = newApp.StartPairing(server))
 {
     var scannedCode = m.Core.PairingRequest(acct, newPc.Code());
     Check(scannedCode.Device() == "a new PC", "a phone scanning the code sees which device asks");
-    m.Core.AnswerPairing(scannedCode, signup.SecretKey);
+    hello.Refuse = true;
+    Check(!await m.AnswerPairing(acct, scannedCode), "Windows Hello saying no sends nothing");
+    hello.Refuse = false;
+    Check(await m.AnswerPairing(acct, scannedCode), "Windows Hello saying yes signs it in");
     Check(newPc.Wait() is { Username: "alex" } got && got.SecretKey == signup.SecretKey && got.Server == signup.Account.Server, "the new PC gets the server, username and Secret Key");
     try { newPc.Wait(); Check(false, "and the code can't be used again"); }
     catch (PlaintextException.Invalid e) { Check(e.Message.Contains("expired"), "and the code can't be used again"); }
@@ -460,6 +472,17 @@ s2.SaveSession(m.Known[0].Id, u, key);
 Check(s2.Session(m.Known[0].Id, key)!.AccountKey.SequenceEqual(u.AccountKey), "a sealed session opens with its key");
 try { s2.Session(m.Known[0].Id, RandomNumberGenerator.GetBytes(32)); Check(false, "another key doesn't open it"); }
 catch (CryptographicException) { Check(true, "another key doesn't open it"); }
+var wrapped = s2.Raw("session." + m.Known[0].Id)!;
+Check(wrapped.StartsWith("dpapi:"), "and it's sealed with DPAPI on top, which no quantum computer opens without this Windows user");
+// As 0.1.5 stored it: the AES-GCM seal alone (FakeProtector reverses the bytes).
+s2.SetRaw("session." + m.Known[0].Id, Convert.ToBase64String([.. Convert.FromBase64String(wrapped["dpapi:".Length..]).Reverse()]));
+Check(s2.Session(m.Known[0].Id, key)!.AccountKey.SequenceEqual(u.AccountKey), "a session stored before that still opens");
+var s2b = new Store(dir, new FakeProtector());
+Check(s2b.Raw("session." + m.Known[0].Id)!.StartsWith("dpapi:") && s2b.Session(m.Known[0].Id, key)!.AccountKey.SequenceEqual(u.AccountKey), "and the next start wraps it with DPAPI, no Windows Hello needed");
+s2.SetRaw("session." + m.Known[0].Id, "dpapi:" + Convert.ToBase64String(new byte[40]));
+try { new Store(dir, new RefusingProtector()).Session(m.Known[0].Id, key); Check(false, "one DPAPI won't open counts as damaged, not as a reset Windows Hello"); }
+catch (FormatException) { Check(true, "one DPAPI won't open counts as damaged, not as a reset Windows Hello"); }
+s2.SaveSession(m.Known[0].Id, u, key);
 
 var settingsDir = Path.Combine(dir, "settings");
 Directory.CreateDirectory(settingsDir);
@@ -572,6 +595,46 @@ Check(Text.Paid(fam) == "paid until Dec 29, 2026" && Text.Paid(fam with { Paid =
 Check(Text.TeamMember(new TeamMemberInfo("carol", 1798545600, null, false, false, false)) == "Joined Dec 29, 2026 · never signed in · No seat"
     && Text.TeamMember(new TeamMemberInfo("bob", 1798545600, 1798545600, true, true, true)) == "You, the owner", "a member's line");
 
+// ----- Security keys for signing in, and deleting the account -----
+var kimInvite = await m.Call(c => c.Invite(acct));
+var m4 = new Model(Path.Combine(dir, "fourth"), "test PC 4", new FakeProtector(), new FakeHello(), new FakeClipboard()) { HelloAvailable = true };
+const string kimPassword = "a long password for kim";
+var kim = await m4.AddAccount(c => c.Signup(server, "kim", kimPassword, kimInvite), r => (r.Account, r.SecretKey, r.Unlock));
+Check(await m4.Added(kim.Account, kim.Unlock, kim.SecretKey, useHello: false), "kim signs up on a fourth PC");
+var kimId = kim.Account.Id;
+var yubikey = new SoftKey();
+try { await m4.AddSigninKey(kimId, "wrong", "YubiKey", yubikey, []); Check(false, "adding a key needs the right password"); }
+catch (PlaintextException.WrongPassword) { Check((await m4.Call(c => c.SigninKeys(kimId))).Keys.Length == 0, "adding a key needs the right password"); }
+var codes = await m4.AddSigninKey(kimId, kimPassword, " YubiKey ", yubikey, []);
+var keys = await m4.Call(c => c.SigninKeys(kimId));
+Check(codes.Length == 10 && keys.Keys.Single().Name == "YubiKey" && keys.CodesLeft == 10 && !keys.DirectOnly, "the first key comes with recovery codes");
+Check(yubikey.Excluded == 0 && yubikey.Proved == 2, "each try asks the key to make the credential, then to prove it");
+Check(m4.UnseenCodes(kimId)?.SequenceEqual(codes) == true, "the codes are kept until they're seen");
+m4.Lock();
+await m4.Unlock(m4.Known[0], kimPassword);
+Check(!m4.Locked && m4.Banner?.Contains("recovery codes") == true && m4.UnseenCodes(kimId) != null, "a lock while they show keeps them, and the unlock says where they are");
+m4.DismissBanner();
+m4.CodesSeen(kimId);
+m4.Lock();
+await m4.Unlock(m4.Known[0], kimPassword);
+Check(m4.UnseenCodes(kimId) == null && m4.Banner?.Contains("recovery codes") != true, "once seen, they're gone, and the unlock says nothing");
+var kimTablet = new PlaintextApp(Directory.CreateDirectory(Path.Combine(dir, "kim-tablet")).FullName, "kim's tablet");
+try { kimTablet.Login(server, kim.SecretKey, kimPassword); Check(false, "another device now needs the key"); }
+catch (PlaintextException.KeyNeeded) { Check(true, "another device now needs the key"); kimTablet.CancelLogin(); }
+var spare = new SoftKey();
+Check((await m4.AddSigninKey(kimId, kimPassword, "Spare", spare, [.. keys.Keys.Select(k => k.Id)])).Length == 0 && spare.Excluded == 1, "a spare keeps the codes, and the key is told which one it may not be");
+var both = (await m4.Call(c => c.SigninKeys(kimId))).Keys;
+for (var i = 0; i < both.Length; i++) await m4.RemoveSigninKey(kimId, kimPassword, both[i].Id, last: i == both.Length - 1);
+Check((await m4.Call(c => c.SigninKeys(kimId))).Keys.Length == 0, "removing both turns the requirement off");
+kimTablet.Login(server, kim.SecretKey, kimPassword);
+Check(true, "and the tablet signs in with the password alone");
+try { await m4.DeleteAccount(kimId, "wrong"); Check(false, "deleting the account needs the password"); }
+catch (PlaintextException.WrongPassword) { Check(m4.Known.Count == 1 && !m4.Locked, "deleting the account needs the password"); }
+await m4.DeleteAccount(kimId, kimPassword);
+Check(m4.Known.Count == 0 && m4.Locked && m4.Store.SecretKey(kimId) == null, "deleted, the PC forgets it as a sign-out does");
+try { new PlaintextApp(Directory.CreateDirectory(Path.Combine(dir, "kim-later")).FullName, "later").Login(server, kim.SecretKey, kimPassword); Check(false, "and it's gone from the server"); }
+catch (PlaintextException) { Check(true, "and it's gone from the server"); }
+
 // ----- Sign out -----
 // A Windows Hello that fails (not a cancel) doesn't keep a locked account from signing out on another PC.
 var hello3 = new FakeHello();
@@ -671,6 +734,39 @@ sealed class FakeHello : IHello
     public byte[] Current => (byte[])key.Clone();
 }
 
+/// <summary>A FIDO2 key in software, as Windows hands one's answers back (P-256, ES256).</summary>
+sealed class SoftKey : ISecurityKey
+{
+    readonly ECDsa key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+    readonly byte[] id = RandomNumberGenerator.GetBytes(16);
+    uint count;
+    public int Excluded, Proved;
+
+    public Task<byte[]> Register(SigninKeyRequest r, IReadOnlyList<byte[]> exclude)
+    {
+        Excluded = exclude.Count;
+        var p = key.ExportParameters(false).Q;
+        var cose = new System.Formats.Cbor.CborWriter(System.Formats.Cbor.CborConformanceMode.Ctap2Canonical);
+        cose.WriteStartMap(5);
+        cose.WriteInt32(1); cose.WriteInt32(2);
+        cose.WriteInt32(3); cose.WriteInt32(-7);
+        cose.WriteInt32(-1); cose.WriteInt32(1);
+        cose.WriteInt32(-2); cose.WriteByteString(p.X!);
+        cose.WriteInt32(-3); cose.WriteByteString(p.Y!);
+        cose.WriteEndMap();
+        return Task.FromResult<byte[]>([.. SHA256.HashData(Encoding.UTF8.GetBytes(r.RpId)), 0x41, 0, 0, 0, 0, .. new byte[16], 0, (byte)id.Length, .. id, .. cose.Encode()]);
+    }
+
+    public Task<(byte[] AuthData, byte[] Signature)> Prove(string rpId, SigninKeyProof p)
+    {
+        Proved++;
+        count++;
+        byte[] ad = [.. SHA256.HashData(Encoding.UTF8.GetBytes(rpId)), 0x01, (byte)(count >> 24), (byte)(count >> 16), (byte)(count >> 8), (byte)count];
+        var sig = key.SignData([.. ad, .. SHA256.HashData(p.ClientData)], HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence);
+        return Task.FromResult((ad, sig));
+    }
+}
+
 sealed class FakePrompts : IClientPrompts
 {
     public bool Yes = true;
@@ -690,6 +786,12 @@ sealed class FakeClipboard : IClipboard
     public bool Sensitive;
     public void Copy(string text, bool sensitive) { Text = text; Sensitive = sensitive; }
     public void ClearIfOurs() => Text = null;
+}
+
+sealed class RefusingProtector : IProtector
+{
+    public byte[] Protect(byte[] data) => throw new CryptographicException("Not this user's.");
+    public byte[] Unprotect(byte[] data) => throw new CryptographicException("Not this user's.");
 }
 
 sealed class FakeProtector : IProtector

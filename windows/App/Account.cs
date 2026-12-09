@@ -9,9 +9,10 @@ using static Plaintext.Ui;
 namespace Plaintext;
 
 /// <summary>
-/// Settings → an account, as Android's account screen: who it is, its plan, its team, Add a device, the Emergency Kit again,
-/// changing the password, its devices, everyone on the server for an admin (with Disable), and signing out. A locked account opens here with its password (and its security
-/// key, when it asks for one).
+/// Settings → an account, as Android's account screen: who it is, its plan, its team, Add a device (scanning the new
+/// device's code, or showing this PC's), the Emergency Kit again, changing the password, its devices, its security keys
+/// for signing in, everyone on the server for an admin (with Disable), signing out and deleting the account. A locked
+/// account opens here with its password (and its security key, when it asks for one).
 /// </summary>
 sealed class AccountPage
 {
@@ -30,6 +31,10 @@ sealed class AccountPage
     readonly TeamSection team;
     /// <summary>Verify, from Team: kept while it's open so a sync redrawing doesn't stop its camera.</summary>
     VerifyPage? verify;
+    /// <summary>Add a device → Scan a code on the new device, kept as <see cref="verify"/> is.</summary>
+    UIElement? pairing;
+    QrInput? pairScan;
+    readonly SigninKeysSection signinKeys;
     string shown = "";
 
     public AccountPage(Model model, KnownAccount known, Action close)
@@ -39,6 +44,7 @@ sealed class AccountPage
         this.close = close;
         pw = Password("Password", "", _ => { }, () => _ = Unlock());
         team = new TeamSection(model, known.Id, ShowVerify);
+        signinKeys = new SigninKeysSection(model, known.Id);
         // Devices (and people) are read again whenever the page comes back on screen, after a failed read too.
         host.Loaded += (_, _) => { if (Info != null && (sessions != null || sessionsError != null)) _ = Load(); };
         Refresh();
@@ -53,8 +59,9 @@ sealed class AccountPage
     {
         if (model.KnownAccount(known.Id) == null) { close(); return; }
         if (verify != null) { verify.Refresh(); return; }
+        if (pairing != null) { if (Info != null) return; ClosePairing(); }
         var info = Info;
-        var now = $"{info != null}|{info?.Admin}|{info?.Fingerprint}|{info?.Plan}|{keyStep && model.KeyPage != null}|{busy}|{error}|{code}|{(sessions == null ? "" : string.Join(",", sessions.Select(x => x.Id)))}|{sessionsError}|{model.Running.Count(r => r.StartsWith("session/"))}|{(users == null ? "" : string.Join(",", users.Select(u => u.Username + (u.Disabled ? "-" : ""))))}|{usersError}|{model.Running.Count(r => r.StartsWith($"disable/{known.Id}/"))}";
+        var now = $"{info != null}|{info?.Admin}|{info?.Fingerprint}|{info?.Plan}|{keyStep && model.KeyPage != null}|{busy}|{error}|{code}|{(sessions == null ? "" : string.Join(",", sessions.Select(x => x.Id)))}|{sessionsError}|{model.Running.Count(r => r.StartsWith("session/"))}|{(users == null ? "" : string.Join(",", users.Select(u => u.Username + (u.Disabled ? "-" : ""))))}|{usersError}|{model.Running.Count(r => r.StartsWith($"disable/{known.Id}/"))}|{model.Running.Contains("pair/" + known.Id)}";
         if (now == shown) return;
         var opened = info != null && !shown.StartsWith("True");
         shown = now;
@@ -65,6 +72,7 @@ sealed class AccountPage
     async Task Load()
     {
         _ = team.Load();
+        _ = signinKeys.Load();
         try { sessions = [.. await model.Call(c => c.Sessions(known.Id))]; sessionsError = null; }
         catch (Exception e) { sessionsError = Text.Error(e); }
         if (Info?.Admin == true)
@@ -95,6 +103,7 @@ sealed class AccountPage
     {
         if (changing != null) { host.Child = changing; return; }
         if (verify != null) { host.Child = verify.View; return; }
+        if (pairing != null) { host.Child = pairing; return; }
         var info = Info;
         var sk = model.Store.SecretKey(known.Id);
         var back = Icon(Symbol.Back, "Settings", Leave);
@@ -143,7 +152,10 @@ sealed class AccountPage
         {
             col.Children.Add(team.View.Detach());
             col.Children.Add(Label("Add a device").Also(l => l.Margin = new Thickness(0, 8, 0, 0)));
-            col.Children.Add(Muted("On the new device, choose Sign in, then Scan from another device. This code holds your Secret Key, so only show it to your own devices."));
+            col.Children.Add(Muted("On the new device, choose Sign in, then Show a code to scan, and scan it here."));
+            col.Children.Add(Primary("Scan a code on the new device", ShowPairing, sk != null && !model.Running.Contains("pair/" + known.Id))
+                .Also(b => { b.HorizontalAlignment = HorizontalAlignment.Left; b.MinWidth = 240; }));
+            col.Children.Add(Muted("Or show this PC's code for the new device to scan: choose Scan from another device there. This code holds your Secret Key, so only show it to your own devices."));
             if (code != null)
             {
                 col.Children.Add(QrImage(code, 240, "Sign-in code").Also(i => i.HorizontalAlignment = HorizontalAlignment.Left));
@@ -198,6 +210,8 @@ sealed class AccountPage
                 col.Children.Add(Card(list, 12));
             }
 
+            col.Children.Add(signinKeys.View.Detach());
+
             if (info.Admin) People(col, info);
         }
 
@@ -214,6 +228,17 @@ sealed class AccountPage
                 model.Act("signout/" + known.Id, () => model.SignOut(known.Id));
         };
         col.Children.Add(signOut);
+        if (info != null)
+        {
+            signOut.Margin = new Thickness(0, 16, 0, 0);
+            var delete = new Button { Content = T("Delete account", 14, P.Danger), Margin = new Thickness(0, 4, 0, 24), MinHeight = 40, CornerRadius = new CornerRadius(8) };
+            delete.Click += (_, _) =>
+            {
+                if (model.Store.SecretKey(known.Id) == null) model.Say(Model.LostKey);
+                else Dialogs.Run(model, () => DeleteAccount(info.Plan));
+            };
+            col.Children.Add(delete);
+        }
         AutomationProperties.SetName(col, known.Name);
         host.Child = Ui.Page(col, 640);
     }
@@ -259,6 +284,106 @@ sealed class AccountPage
             list.Children.Add(row);
         }
         col.Children.Add(Card(list, 12));
+    }
+
+    /// <summary>
+    /// Delete the account for good (UI.md "Deleting the account"), as Android's dialog: what goes, the plan, the
+    /// password. A refusal shows in the dialog with the server's reason.
+    /// </summary>
+    async Task DeleteAccount(PlanInfo? plan)
+    {
+        var error = SharingPage.ErrorText();
+        var password = Password("Password", "", _ => { });
+        var limited = Muted("A shared vault that counts against your storage is deleted for everyone if none of the others has room for it, unless you created it, still own it and this PC can open it: then your account can't be deleted until one of them has room or you remove them.", 12)
+            .Also(t => t.Visibility = Visibility.Collapsed);
+        var body = Col(12,
+            T($"This deletes {known.Name} for good, with its agents, inbox and share links, and every vault nobody else uses. Vaults you share stay with the other members. Nobody can undo this or recover the data."),
+            plan == null ? null : T(DeletePlanText(plan.Billed)),
+            limited,
+            password,
+            Muted("Enter this account's password to confirm.", 12),
+            error);
+        body.MaxWidth = 440;
+        ContentDialog d = null!;
+        d = SharingPage.Sheet(host.XamlRoot, "Delete account", body, "Delete", error, async () =>
+        {
+            var pw = password.Password;
+            await model.DeleteAccount(known.Id, pw);
+            password.Password = "";
+            model.Flash($"Deleted {known.Name}");
+            return true;
+        }, () => password.Password.Length > 0);
+        password.PasswordChanged += (_, _) => d.IsPrimaryButtonEnabled = password.Password.Length > 0;
+        password.Loaded += (_, _) => password.Focus(FocusState.Programmatic);
+        // Asked fresh, as the CLI does: where storage is limited, a shared vault may go with it.
+        _ = Task.Run(async () =>
+        {
+            bool l;
+            try { l = await model.Call(c => c.StorageLimited(known.Id)); } catch (Exception) { return; }
+            if (l) host.DispatcherQueue.TryEnqueue(() => limited.Visibility = Visibility.Visible);
+        });
+        await d.ShowAsync();
+    }
+
+    /// <summary>Android's words: a store subscription isn't the server's to cancel.</summary>
+    static string DeletePlanText(string? billed) => billed switch
+    {
+        "play" => "Its plan ends with it, but its Google Play subscription doesn't: cancel it first under Manage subscription, or it keeps renewing.",
+        "apple" => "Its plan ends with it, but its App Store subscription doesn't: cancel it first under Manage subscription, or it keeps renewing.",
+        _ => "Its plan ends with it, and a subscription is cancelled right away. On Plaintext Cloud, the paid time it had left is refunded if you write to support@borodutch.com from the email address you paid with.",
+    };
+
+    /// <summary>
+    /// Add a device the other way round (DESIGN "Signing in by showing a code"): the new device shows a code, this PC
+    /// reads it, and once the person confirms who asks (and Windows Hello that it's them), sends it the username and
+    /// Secret Key. It still needs the password.
+    /// </summary>
+    void ShowPairing()
+    {
+        pairScan = new QrInput(model, "That isn't a code from a new device's sign-in screen.", Paired, Ffi.IsPairingCode, "plaintext:pair:…", "Or paste its code");
+        var back = Icon(Symbol.Back, known.Username, ClosePairing);
+        back.HorizontalAlignment = HorizontalAlignment.Left;
+        pairing = Ui.Page(Col(16, back, Title("Scan the new device's code", 26), Muted(known.Name, 14),
+            Muted("On the new device, choose Sign in, then Show a code to scan. Hold it up to this PC's camera, open it on this screen, or choose a photo or screenshot of it."),
+            pairScan.View), 640);
+        host.Child = pairing;
+    }
+
+    void ClosePairing()
+    {
+        if (pairScan != null) _ = pairScan.Stop();
+        pairScan = null;
+        pairing = null;
+        shown = "";
+        Refresh();
+    }
+
+    /// <summary>A new device's code: who asks, then sign it in. False (the scan goes on) when it's refused or declined.</summary>
+    async Task<bool> Paired(string code)
+    {
+        PairingAsk ask;
+        try { ask = await model.Call(c => c.PairingRequest(known.Id, code.Trim())); }
+        catch (Exception e) { pairScan?.Error(Text.Error(e)); return false; }
+        using (ask)
+        {
+            var device = ask.Device();
+            var ip = ask.Ip();
+            if (!await Confirm(host.XamlRoot, $"Sign in {device} as {known.Name}?",
+                "Only do this for a code on a screen in front of you. Someone who shows you a code, on a call say, is trying to get into your account. That device gets your username and Secret Key, and still needs your password." + (ip.Length > 0 ? $" It asked from {ip}." : ""),
+                "Sign it in", danger: false)) return false;
+            var key = "pair/" + known.Id;
+            if (!model.Running.Add(key)) return false;
+            model.Notify();
+            try
+            {
+                if (!await model.AnswerPairing(known.Id, ask)) return false;
+            }
+            catch (Exception e) { pairScan?.Error(Text.Error(e)); return false; }
+            finally { model.Running.Remove(key); model.Notify(); }
+            model.Flash($"{device} is signing in: type your password there");
+        }
+        ClosePairing();
+        return true;
     }
 
     void ShowVerify(string username)

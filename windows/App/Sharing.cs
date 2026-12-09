@@ -478,12 +478,16 @@ sealed class VerifyPage
     bool closed;
 }
 
-/// <summary>Someone's QR code: from the webcam, the screen, an image, or pasted. <c>use</c> says whether it took it.</summary>
+/// <summary>
+/// A QR code: from the webcam, the screen, an image, or pasted. <c>use</c> says whether it took it. Someone's verify code
+/// by default; <c>ours</c> and <c>placeholder</c> make it another kind (a new device's sign-in code, say).
+/// </summary>
 sealed class QrInput
 {
     readonly Model model;
     readonly string notOurs;
     readonly Func<string, Task<bool>> use;
+    readonly Func<string, bool> ours;
     readonly TextBlock error = SharingPage.ErrorText();
     readonly Border preview = new() { CornerRadius = new CornerRadius(12), Background = P.Code, Height = 260, MaxWidth = 420, HorizontalAlignment = HorizontalAlignment.Left, Visibility = Visibility.Collapsed };
     readonly Button cam;
@@ -494,11 +498,12 @@ sealed class QrInput
     string? refused;
     string pasted = "";
 
-    public QrInput(Model model, string notOurs, Func<string, Task<bool>> use)
+    public QrInput(Model model, string notOurs, Func<string, Task<bool>> use, Func<string, bool>? ours = null, string placeholder = "plaintext:verify:…", string paste = "Or paste their code")
     {
         this.model = model;
         this.notOurs = notOurs;
         this.use = use;
+        this.ours = ours ?? (c => c.StartsWith("plaintext:verify:"));
         cam = Secondary("Use the camera", () => _ = Camera(), icon: Symbol.Camera);
         var screen = Secondary("Scan the screen", () => _ = Try(() => Scan.FromScreen(MainWindow.Instance.Hwnd),
             "There's no QR code on the screen. Open the code on this screen, then try again.",
@@ -515,11 +520,11 @@ sealed class QrInput
             return file == null ? "" : await Scan.FromFile(file);
         }, "There's no QR code in that image.", "Plaintext can't read that image. Choose a PNG or JPEG of the code."), icon: Symbol.Pictures);
         Button go = null!;
-        var paste = Field("Or paste their code", "", v => { pasted = v; go.IsEnabled = v.Trim().Length > 0; }, "plaintext:verify:…", mono: true);
-        OnEnter(paste, () => _ = Take(pasted));
+        var field = Field(paste, "", v => { pasted = v; go.IsEnabled = v.Trim().Length > 0; }, placeholder, mono: true);
+        OnEnter(field, () => _ = Take(pasted));
         go = Secondary("Use this code", () => _ = Take(pasted), false);
         foreach (var b in new[] { cam, screen, image, go }) b.HorizontalAlignment = HorizontalAlignment.Left;
-        view = Col(10, preview, Row(8, cam, screen, image), paste, go, error);
+        view = Col(10, preview, Row(8, cam, screen, image), field, go, error);
         view.Unloaded += (_, _) => _ = Stop(); // the page left: the camera goes off
     }
 
@@ -531,7 +536,7 @@ sealed class QrInput
     {
         // One at a time: the camera reads the same code again with every frame while the first one is checked.
         if (taking || code.Trim().Length == 0) return false;
-        if (!code.Trim().StartsWith("plaintext:verify:")) { error.Text = notOurs; return false; }
+        if (!ours(code.Trim())) { error.Text = notOurs; return false; }
         error.Text = "";
         taking = true;
         try { if (!await use(code)) { refused = code; return false; } }

@@ -27,7 +27,7 @@ different apps, which may each get a Windows Hello key of their own, so after a 
 password once to turn unlocking with Windows Hello back on. Uninstalling the MSIX keeps the data.
 
 Your data stays in `%LOCALAPPDATA%\Plaintext`: `plaintext.json` (accounts, settings, and sessions sealed with your
-Windows Hello key), `data\` (each account's encrypted copy of its vaults) and, while one is open in another app, `open\`
+Windows Hello key and then with DPAPI), `data\` (each account's encrypted copy of its vaults) and, while one is open in another app, `open\`
 (an attachment decrypted for it, read-only, deleted when Plaintext locks or starts, and a minute after switching apps
 with "lock immediately" set). Plaintext opens only documents, pictures and media that way; save other files instead. Secret Keys are sealed with DPAPI, which opens them only
 for your Windows user on this PC. Deleting the folder signs this PC out of every account.
@@ -37,7 +37,8 @@ for your Windows user on this PC. Deleting the folder signs this PC out of every
 Ctrl+Shift+Space in any app, or Plaintext's icon in the notification area, opens Quick Access above that app.
 1Password uses the same shortcut, so Settings → Quick Access can change it to Ctrl+Alt+Space or turn it off. Quick
 Access searches every unlocked account, and items named in the app's window title come first. Enter types the login's
-username, Tab and password into the app (Auto-Type) without pressing Enter. Ctrl+C copies the password, Ctrl+Shift+C
+username, Tab and password into the app (Auto-Type) without pressing Enter, and Ctrl+Enter types its one-time code
+(Enter does, for an item with only a code). Ctrl+C copies the password, Ctrl+Shift+C
 the username, Ctrl+Alt+C the one-time code, and Ctrl+O opens the item in the main window. While Plaintext is locked, it
 asks Windows Hello. Closing the main window locks Plaintext and leaves it running in the notification area, unless
 Settings → Quick Access says otherwise; Quit is in the icon's menu. Windows doesn't let Auto-Type reach an app that runs as
@@ -51,7 +52,17 @@ that the app shows the same code, and choose **Pair** there. The extension then 
 app and stays unlocked until Plaintext locks; no password or key is kept in the browser. The `plaintext` CLI pairs the
 same way with `plaintext pair`, and `plaintext unlock` then asks Windows Hello through the app. Settings → Browsers and
 the CLI lists what's paired, and **Remove** unpairs it. Plaintext has to be running (closed to the notification area
-counts).
+counts). The extension's **Open Plaintext** brings the app's window forward.
+
+## Your account
+
+Settings → an account holds **Add a device**: **Scan a code on the new device** reads the code a new device shows on
+its Sign in screen (from the webcam, the screen, an image or a paste), names that device, and after Windows Hello sends
+it your username and Secret Key; **Show the code** does it the other way round. **Security keys for signing in** adds a
+FIDO2 key (Windows asks for it twice, with its PIN if it has one) that a new device then needs besides the password and
+Secret Key, shows the recovery codes once with the first key, and removes keys with the password. **Delete account**
+deletes the account on its server for good, with the password. Plaintext locks when Windows locks and when the PC
+sleeps or hibernates.
 
 ## Sharing, the Inbox and agents
 

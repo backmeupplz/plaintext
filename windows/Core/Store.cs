@@ -27,7 +27,10 @@ internal interface IProtector
 /// - each account's Secret Key, sealed with DPAPI to this Windows user, so the password alone unlocks here
 ///   (like Android's Keystore key that needs no authentication);
 /// - each account's Windows Hello session (token and Account Key), sealed with AES-GCM under a key only a Windows
-///   Hello signature recreates, so opening it needs the face, fingerprint or PIN. The password itself is never stored.
+///   Hello signature recreates, so opening it needs the face, fingerprint or PIN, and that sealed again with DPAPI. The
+///   Hello key comes from an RSA signature, which a quantum computer could forge from its public key; DPAPI's AES on top
+///   keeps the session shut to anyone who copies the file without this Windows user's logon. The password itself is
+///   never stored.
 /// </summary>
 internal sealed class Store
 {
@@ -52,6 +55,25 @@ internal sealed class Store
             File.Move(path, MovedAside);
             o = new JsonObject();
         }
+        Rewrap();
+    }
+
+    /// <summary>
+    /// Sessions stored before the DPAPI layer (0.1.5 and earlier) get it now: it needs no Windows Hello prompt, and a
+    /// session Windows Hello keeps may otherwise go unsaved for months. One that isn't base64 stays as it is, damaged.
+    /// </summary>
+    void Rewrap()
+    {
+        var wrap = new List<(string, JsonNode?)>();
+        foreach (var (k, v) in o)
+        {
+            if (!k.StartsWith("session.", StringComparison.Ordinal) || v is not JsonValue jv || !jv.TryGetValue<string>(out var old) || old.StartsWith(Wrapped, StringComparison.Ordinal)) continue;
+            try { wrap.Add((k, Wrapped + Convert.ToBase64String(protector.Protect(Convert.FromBase64String(old))))); }
+            catch (Exception) { /* damaged, or DPAPI unusable: read as before */ }
+        }
+        if (wrap.Count == 0) return;
+        try { Set([.. wrap]); }
+        catch (Exception) { /* a locked or full disk: the next start tries again, and reading still works */ }
     }
 
     static string Read(string path)
@@ -166,7 +188,7 @@ internal sealed class Store
         var tag = new byte[16];
         using (var gcm = new AesGcm(key, 16)) gcm.Encrypt(nonce, body, sealedBody, tag, Encoding.UTF8.GetBytes(account));
         CryptographicOperations.ZeroMemory(body);
-        Set("session." + account, Convert.ToBase64String([.. nonce, .. tag, .. sealedBody]));
+        Set("session." + account, Wrapped + Convert.ToBase64String(protector.Protect([.. nonce, .. tag, .. sealedBody])));
         // This session outlives locks and password unlocks now; one it replaces is ended by the next new session.
         var id = Ffi.SessionId(u.Token);
         var old = HelloSessionId(account);
@@ -183,7 +205,12 @@ internal sealed class Store
     {
         var s = Get<string?>("session." + account, null);
         if (s == null) return null;
-        var raw = Convert.FromBase64String(s);
+        byte[] raw;
+        // One sealed before the DPAPI layer (0.1.5 and earlier) that the start couldn't wrap opens as it is.
+        if (!s.StartsWith(Wrapped, StringComparison.Ordinal)) raw = Convert.FromBase64String(s);
+        // DPAPI refusing it (another Windows user's file, say) isn't a reset Windows Hello either: it's dropped as damaged.
+        else try { raw = protector.Unprotect(Convert.FromBase64String(s[Wrapped.Length..])); }
+            catch (CryptographicException) { throw new FormatException("A stored session doesn't open for this Windows user."); }
         if (raw.Length < 28) throw new FormatException("A stored session is damaged."); // not a reset Windows Hello
         var body = new byte[raw.Length - 28];
         using (var gcm = new AesGcm(key, 16)) gcm.Decrypt(raw.AsSpan(0, 12), raw.AsSpan(28), raw.AsSpan(12, 16), body, Encoding.UTF8.GetBytes(account));
@@ -194,6 +221,9 @@ internal sealed class Store
         }
         finally { CryptographicOperations.ZeroMemory(body); }
     }
+
+    /// <summary>Marks a session sealed with DPAPI over the Hello key's AES-GCM (base64 never has a colon).</summary>
+    const string Wrapped = "dpapi:";
 
     /// <summary>The id of the session Windows Hello keeps for the account: no new session ends it.</summary>
     public string? HelloSessionId(string account) => Get<string?>("helloSession." + account, null);

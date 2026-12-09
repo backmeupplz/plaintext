@@ -130,6 +130,8 @@ internal sealed class Clients(Model model, IClientPrompts prompts)
             case "unlock" when !p.Cli: return await Unlock(p);
             case "lock": unlocked.Remove(p.Id); return true; // this program only: the app stays as it is
             case "unpair": Remove(p.Id); return true;
+            // The popup's Open Plaintext: the window comes forward and stays, as the person asked for it.
+            case "open": prompts.ShowUnlock(); prompts.KeepShown(); return true;
             case "session" when p.Cli: return await Session(p, Str(msg, "server"), Str(msg, "username"));
             case "generate":
                 {

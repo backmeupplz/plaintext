@@ -27,15 +27,15 @@ static class Scan
         };
         using var bmp = await decoder.GetSoftwareBitmapAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied, transform,
             ExifOrientationMode.RespectExifOrientation, ColorManagementMode.ColorManageToSRgb);
-        return await Task.Run(() => Read(bmp));
+        return await Task.Run(() => Read(bmp, thorough: true));
     }
 
-    /// <summary>The code in a Bgra8 bitmap, if it has one.</summary>
-    public static string? Read(SoftwareBitmap bmp)
+    /// <summary>The code in a Bgra8 bitmap, if it has one; <paramref name="thorough"/> as in <see cref="Qr.Read"/>.</summary>
+    public static string? Read(SoftwareBitmap bmp, bool thorough)
     {
         var px = new byte[bmp.PixelWidth * bmp.PixelHeight * 4];
         bmp.CopyToBuffer(px.AsBuffer());
-        return Qr.Read(px, bmp.PixelWidth, bmp.PixelHeight);
+        return Qr.Read(px, bmp.PixelWidth, bmp.PixelHeight, thorough);
     }
 
     /// <summary>
@@ -160,7 +160,7 @@ sealed class QrCamera
                 if (f?.VideoMediaFrame?.SoftwareBitmap is { } b) frame = SoftwareBitmap.Convert(b, BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied);
             }
             if (frame == null) { busy = 0; return; }
-            var text = Scan.Read(frame);
+            var text = Scan.Read(frame, thorough: false); // the next frame tries again
             var shown = frame;
             frame = null;
             if (!ui.TryEnqueue(async () =>
