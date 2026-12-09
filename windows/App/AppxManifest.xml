@@ -11,7 +11,7 @@
   xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
   xmlns:desktop6="http://schemas.microsoft.com/appx/manifest/desktop/windows10/6"
   IgnorableNamespaces="uap rescap com desktop6">
-  <Identity Name="Plaintext" Publisher="CN=Plaintext" Version="0.1.5.0" ProcessorArchitecture="x64" />
+  <Identity Name="Plaintext" Publisher="CN=Plaintext" Version="0.1.6.0" ProcessorArchitecture="x64" />
   <Properties>
     <DisplayName>Plaintext</DisplayName>
     <PublisherDisplayName>Plaintext</PublisherDisplayName>
