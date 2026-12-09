@@ -174,6 +174,7 @@ pub mod soft {
 mod tests {
     use super::soft::SoftKey;
     use super::*;
+    use plaintext_core::api::B64;
     use plaintext_core::crypto::client_data;
 
     /// Core's passkeys (what the apps sign in with) pass this verifier, which was
@@ -193,6 +194,45 @@ mod tests {
         let ok = |o: &str| o == "https://vault.example";
         assert_eq!(check(&a, &cose, "vault.example", b"challenge", ok, 0), Ok(0));
         assert!(check(&a, &cose, "vault.example", b"other", ok, 0).is_err());
+    }
+
+    /// An EdDSA credential (some keys make one when asked for it first), whose
+    /// authenticatorData carries extension output after the public key (`ED`), and a
+    /// key that skipped its PIN: the password is the knowledge factor, so sign-in
+    /// takes an answer without user verification.
+    #[test]
+    fn eddsa_with_extensions_and_no_uv() {
+        use ed25519_dalek::Signer;
+        let key = ed25519_dalek::SigningKey::from_bytes(&plaintext_core::crypto::random::<32>());
+        let i = |n: i64| ciborium::Value::Integer(n.into());
+        let cose = ciborium::Value::Map(vec![(i(1), i(1)), (i(3), i(-8)), (i(-1), i(6)), (i(-2), ciborium::Value::Bytes(key.verifying_key().to_bytes().to_vec()))]);
+        let ext = ciborium::Value::Map(vec![(ciborium::Value::Text("credProtect".into()), i(1))]);
+        let cbor = |v: &ciborium::Value| {
+            let mut out = vec![];
+            ciborium::into_writer(v, &mut out).unwrap();
+            out
+        };
+        let id = [7u8; 32];
+        let reg = [&sha256(b"vault.example")[..], &[UP | AT | 0x80], &[0; 4], &[0u8; 16], &32u16.to_be_bytes(), &id, &cbor(&cose), &cbor(&ext)].concat();
+        let (got, stored) = registration(&reg, "vault.example").unwrap();
+        assert_eq!((got, stored.clone()), (id.to_vec(), cbor(&cose)), "the key's extension output isn't taken for its public key");
+        let cd = client_data("webauthn.get", b"challenge", "https://vault.example");
+        let sign = |n: u32| {
+            let ad = [&sha256(b"vault.example")[..], &[UP], &n.to_be_bytes()].concat();
+            let sig = key.sign(&[&ad[..], &sha256(&cd)].concat()).to_bytes().to_vec();
+            Assertion { id: B64(id.to_vec()), client_data: B64(cd.clone()), auth_data: B64(ad), signature: B64(sig) }
+        };
+        let ok = |o: &str| o == "https://vault.example";
+        assert_eq!(check(&sign(5), &stored, "vault.example", b"challenge", ok, 4), Ok(5));
+        assert!(check(&sign(4), &stored, "vault.example", b"challenge", ok, 4).is_err(), "the counter must grow");
+        let mut forged = sign(6);
+        forged.signature.0[0] ^= 1;
+        assert!(check(&forged, &stored, "vault.example", b"challenge", ok, 4).is_err());
+        // Not a key this verifier takes (RS256), and a COSE key that doesn't parse.
+        let rsa = ciborium::Value::Map(vec![(i(1), i(3)), (i(3), i(-257))]);
+        let bad = [&reg[..55 + 32], &cbor(&rsa)].concat();
+        assert!(registration(&bad, "vault.example").unwrap_err().contains("ES256 or EdDSA"));
+        assert!(registration(&reg[..55 + 32 + 3], "vault.example").is_err());
     }
 
     #[test]

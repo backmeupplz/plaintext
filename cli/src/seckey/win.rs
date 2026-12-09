@@ -360,7 +360,8 @@ impl Authenticator for Hid {
         Ok(make(rp, &[], client_data, WEBAUTHN_USER_VERIFICATION_REQUIREMENT_PREFERRED, false)?.1)
     }
 
-    fn assert(&mut self, rp: &str, creds: &[Vec<u8>], client_data: &[u8]) -> Res<(Vec<u8>, Vec<u8>, Vec<u8>)> {
+    // Windows asks for the PIN itself when the key wants it (alwaysUv).
+    fn assert(&mut self, rp: &str, creds: &[Vec<u8>], client_data: &[u8], _: Option<&str>) -> Res<(Vec<u8>, Vec<u8>, Vec<u8>)> {
         let a = get(rp, creds, client_data, WEBAUTHN_USER_VERIFICATION_REQUIREMENT_DISCOURAGED, None)?;
         Ok((a.cred, a.auth_data, a.signature))
     }

@@ -79,6 +79,50 @@ An account can require a security key to sign in on a new device, on top of the 
 - **Approving someone else's sign-in: the approval page can be phished.** It works like any "approve on your key" push: it can't tell whether the person touching the key started this sign-in. Someone who has the password and Secret Key starts a sign-in and sends the owner the genuine link (`https://<server>/v1/login/key#<challenge>`). The page names the attacker's device, the address they started from and when, and warns when that's another network than the page's own (it isn't proof either way: a phone's browser can leave through another address, as with iCloud Private Relay, or over IPv4 where the app used IPv6, and an attacker can sign in through a nearby address). If the owner touches the key anyway, the attacker gets that one session (up to 30 days, or until it's signed out from the sessions list), but no trust token, so their next sign-in needs the key again, and that session can't add a key, remove one or get recovery codes. Nor can it change the password or delete the account (403), which would lock the owner out for good, since a key never stands in for the password. It can still do what any session with the password and Secret Key can: read and change the vaults, end sessions, and create an agent or add another account to the vaults, which outlasts the session and a password change. So after approving a sign-in by mistake, change the password from a device the key let in (one that asked the key itself, or signed in with a recovery code: the apps need one for this), which ends every other session, and check the vaults' members and the account's agents. Refusing agents and roster changes to page-approved sessions wouldn't close this (any account the attacker controls can be added) and would take those features from the apps, which sign in only through the page. The page says to continue only if they just started this sign-in themselves. Only a key asked directly by the device that signs in (the CLI over CTAP, the extension over WebAuthn) ties the answer to that device and resists this. So an account can refuse the page altogether: `plaintext signin-key direct-only on` (the `direct_only` action, signed like the others and refused to a session the key didn't let in, so a phished session can't turn it off; `GET /v1/account/signin-keys` reports it). While it's on, the page's `GET` and `POST /v1/login/approve/{challenge}` answer 403 with the reason, which the page shows, and so does finishing a sign-in without an assertion or a recovery code, even one approved before the setting was turned on. Turning it on also ends the account's sessions the key didn't let in (approved on the page, from before the keys, or whose trust token has ended). The apps can then sign in only with a recovery code, and the extension and the CLI only where they reach the key themselves. The server's `key` answer says so (`direct_only`), so the CLI, when it can't reach the key or the server refuses the key's answer (a counter that went back, say), doesn't offer the page: Enter tries the key again (it may just have been unplugged) and a typed recovery code signs in, five tries each (with no key added for this address, only a code).
 
 
+### Where security keys work
+
+What each client does with a security key, checked on 2026-12-09 (#1456). "Unlock" is a key standing in for the password on a device that's already signed in ("Security keys"); "sign-in" is a key required on top of the password and Secret Key ("Signing in with a security key"). The **page** is the server's approval page, and a **code** is a recovery code.
+
+| Client | Unlock: add, unlock, remove | Sign-in keys: add, remove, new codes, direct-only | Signing in | The key's PIN |
+| --- | --- | --- | --- | --- |
+| CLI on macOS and Linux (CTAP2 over USB) | Yes | All four | Asks the key itself; else the page or a code | Unlock: always, and a CTAP 2.0 key is refused. Sign-in: only if the key has one (adding) or wants it for every use (alwaysUv) |
+| CLI on Windows (`webauthn.dll`) | Yes (credProtect "user verification required"; `webauthn.dll` version 6) | All four | Asks the key itself; else the page or a code | Asked by Windows in its own window |
+| Extension (Chrome, Edge, Firefox) | Yes (PRF, RP ID `plaintext.invalid`; a passkey too) | All four, in the full view, for any server reached by name (not an IP address) | Asks the key itself; else the page or a code | Unlock: always (the browser asks, and the answer must carry the user-verified flag). Sign-in: only if the key wants it for every use, asked by the browser |
+| Web app at getplaintext.org | Yes (PRF, RP ID `getplaintext.org`; a passkey too) | Remove, new codes, direct-only; not add, since a page can ask a key only for its own host | The page, or a code | As the extension |
+| Web app served by the vault server (`PLAINTEXT_WEB`) | Yes (RP ID: the server's host) | All four | Asks the key itself; else the page or a code | As the extension |
+| Android | No (biometric unlock instead) | Add and remove over NFC or USB; codes only when the first key is added; no direct-only yet (#1452) | The page, or a code | Adding: typed in the app, used for the proof too when the key wants it for every use. On the page: as the extension's sign-in |
+| iPhone, iPad and Mac | No (Face ID, Touch ID) | No (#1454) | The page, or a code | On the page: as the extension's sign-in |
+| Windows app | No (Windows Hello) | No (#1453) | The page, or a code | As above |
+| Linux app | No (fingerprint, face) | No (#1451) | The page, or a code | As above |
+
+Unlocking the vault with a security key in the native apps isn't planned for now: they unlock with the device's biometrics.
+
+**Tested by machine:**
+- The server's checks, through the client against a real server (`client/src/tests.rs`: `security_key_for_sign_in`, `approval_page_behind_a_proxy`, `waiting_for_the_approval_page_isnt_rate_limited`, `recovery_codes_pending_sign_ins_and_the_key_cap`) and `server/src/webauthn.rs`'s tests. These cover:
+  - the challenge, the origin and the RP ID hash, the user-presence flag and the signature;
+  - ES256 and EdDSA credentials, and extension output after the public key;
+  - the counter, which must grow (a copied key), and a replayed answer;
+  - recovery codes: each works once, and wrong ones count as failed logins on an open server;
+  - the 5-minute pending sign-in, the 10-key cap, direct-only, and what a page-approved session may not do;
+  - the 90-day trust, and its revocation by ending a session, by value, by a password change and by removing the last key.
+- The CLI's flows, against a real server with a software authenticator that implements the same trait as the USB one (`cli/src/seckey.rs` tests): adding, unlocking and renewing, the CTAP 2.0, credProtect and alwaysUv cases, and Windows' PIN window. Its sign-in tests cover the key, an unplugged key, a counter that went back, recovery codes, direct-only and keys added at another address. The words for the CTAP errors people can cause have a test of their own.
+- The extension's and the web app's PRF unlock in Chrome and Firefox, with emulated CTAP 2.1 keys and platform authenticators (`extension/test/browsers`, `tools/webapp/flows.mjs`); the web app's sign-in keys in Chrome; and the approval page in Chrome (`tools/webapp/approval.mjs`). The page tests check who it names, approving once, another address than the key's, a cancelled prompt, a key the account doesn't have, direct-only and an incomplete link.
+- The apps' side (the ffi tests `app_adds_a_security_key` and `security_key_sign_in`, and the extension core's `security_key_sign_in` and `the_web_app_manages_sign_in_keys`): what they send and how they finish after the page.
+
+**Only by hand** (#1295's checklist), since no emulator reaches them:
+- the CLI's USB transport on a real key (Docker Desktop's kernel has neither uhid nor hidraw for a virtual key);
+- `webauthn.dll` with a key;
+- Android's NFC and USB;
+- real browsers' prompts with a YubiKey, and Safari, which has no emulated authenticator;
+- real platform authenticators (Touch ID, iCloud Keychain, Windows Hello).
+
+**Choices checked with the crypto audit (#1448):**
+- The CLI's hmac-secret salt is random per computer and account, given to the key as is. The extension's and the web app's PRF salts are random per browser and account, and the browser hashes them first.
+- The output used is always the one with user verification.
+- credProtect is set only where the CLI can't ask for the output without the PIN (Windows).
+- The browsers' unlock credentials skip credProtect and rely on user verification being required and checked on every assertion. Setting it could hide a credential from a browser that looks for it without the PIN first, and no real browser and key could be tried with it.
+- Between the key's output and the vault keys sits only HKDF-SHA256 and the symmetric seal. The one classical step is CTAP's PIN protocol, whose P-256 ECDH protects the salt and output between the computer and the key (see "Known limits").
+
 ### Signing in by showing a code
 
 A new device can also show a code for a signed-in phone to scan, so a computer without a camera never needs one and nobody types the Secret Key. It hands over exactly what the Emergency Kit's code holds (server, username and Secret Key), the other way round; no session or Account Key moves, and the new device still needs the password, plus the account's sign-in security key when it has one.

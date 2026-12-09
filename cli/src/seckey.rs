@@ -88,9 +88,14 @@ pub trait Authenticator {
     /// which making a credential needs). Its authenticatorData.
     fn register(&mut self, rp: &str, client_data: &[u8], pin: Option<&str>) -> Res<Vec<u8>>;
     /// An answer to `client_data` by whichever of `creds` the key holds (a touch,
-    /// no PIN): the credential id, authenticatorData and signature.
-    fn assert(&mut self, rp: &str, creds: &[Vec<u8>], client_data: &[u8]) -> Res<(Vec<u8>, Vec<u8>, Vec<u8>)>;
+    /// and `pin` if given): the credential id, authenticatorData and signature.
+    /// Signing in asks without the PIN; a key that wants it for every use
+    /// (alwaysUv) fails with [NEEDS_PIN] and is asked again with it.
+    fn assert(&mut self, rp: &str, creds: &[Vec<u8>], client_data: &[u8], pin: Option<&str>) -> Res<(Vec<u8>, Vec<u8>, Vec<u8>)>;
 }
+
+/// What `assert` fails with when the key wants its PIN even for a touch (alwaysUv).
+pub const NEEDS_PIN: &str = "this security key wants its PIN for every use";
 
 pub fn load(cfg: &Config) -> Res<Keys> {
     // Only "nothing stored" means no keys: a failed read mustn't let `add` overwrite the list.
@@ -277,9 +282,15 @@ pub fn sign_in(cfg: &Config, d: &Derived, device: &str, auth: &mut dyn Authentic
     let creds: Vec<Vec<u8>> = p.needed.keys.iter().filter(|k| k.rp_id == rp).map(|k| k.id.0.clone()).collect();
     eprintln!("{} needs a security key to sign in on this computer. Touch it.", cfg.name());
     let cd = client_data("webauthn.get", &p.needed.challenge.0, &origin(cfg));
-    let touch = |auth: &mut dyn Authenticator| match creds.is_empty() {
+    let touch = |auth: &mut dyn Authenticator, ask: Ask| match creds.is_empty() {
         true => Err(format!("none of this account's security keys was added for {rp}").into()),
-        false => auth.assert(&rp, &creds, &cd),
+        false => match auth.assert(&rp, &creds, &cd, None) {
+            Err(e) if e.to_string() == NEEDS_PIN => match ask("Security key PIN: ")? {
+                pin if pin.is_empty() => Err(format!("{NEEDS_PIN}, and none was typed").into()),
+                pin => auth.assert(&rp, &creds, &cd, Some(&pin)),
+            },
+            r => r,
+        },
     };
     // The server finished but the account didn't load (the network): once more, without spending anything again.
     let again = |p: &mut plaintext_client::Pending<plaintext_client::Http>, r: Result<(S, String), Error>| match r {
@@ -298,7 +309,7 @@ pub fn sign_in(cfg: &Config, d: &Derived, device: &str, auth: &mut dyn Authentic
     };
     let (mut retries, mut tries) = (0, 0);
     let done = 'key: loop {
-        let e = match touch(auth) {
+        let e = match touch(auth, ask) {
             // The server refusing the key's answer (its counter went back, say) leaves the same ways in as the key failing.
             Ok((id, auth_data, signature)) => {
                 let r = p.finish(Some(Assertion { id: B64(id), client_data: B64(cd.clone()), auth_data: B64(auth_data), signature: B64(signature) }), None);
@@ -358,7 +369,7 @@ pub fn add_for_sign_in(cfg: &Config, s: &S, auth: &mut dyn Authenticator, name: 
     eprintln!("Touch it once more, to check it.");
     // Only the new credential: the key answers with it, which proves it holds it.
     let cred = cred_id(&registration).ok_or("the security key's answer is malformed")?;
-    let (id, auth_data, signature) = auth.assert(&rp, &[cred], &cd)?;
+    let (id, auth_data, signature) = auth.assert(&rp, &[cred], &cd, pin.as_deref().map(|p| p.as_str()))?;
     let proof = Assertion { id: B64(id), client_data: B64(cd), auth_data: B64(auth_data), signature: B64(signature) };
     let trust = state::entry(cfg, "trust")?.find().unwrap_or_default();
     let r = s.change_signin_keys(&d, ts, &SigninKeyAction::Add { name: name.into(), rp_id: rp, registration: B64(registration), proof, trust })?;
@@ -411,7 +422,7 @@ impl Authenticator for Hid {
     fn register(&mut self, _: &str, _: &[u8], _: Option<&str>) -> Res<Vec<u8>> {
         Err(UNSUPPORTED.into())
     }
-    fn assert(&mut self, _: &str, _: &[Vec<u8>], _: &[u8]) -> Res<(Vec<u8>, Vec<u8>, Vec<u8>)> {
+    fn assert(&mut self, _: &str, _: &[Vec<u8>], _: &[u8], _: Option<&str>) -> Res<(Vec<u8>, Vec<u8>, Vec<u8>)> {
         Err(UNSUPPORTED.into())
     }
 }
@@ -461,6 +472,12 @@ mod hid {
         let say = |m: &str| m.to_string().into();
         if s.contains("PIN_INVALID") {
             say("wrong security key PIN")
+        } else if s.contains("PIN_REQUIRED") {
+            say(NEEDS_PIN)
+        } else if s.contains("PIN_NOT_SET") {
+            say("this security key has no PIN; set one first (for a YubiKey: ykman fido access change-pin)")
+        } else if s.contains("PIN_AUTH_INVALID") {
+            say("the security key refused the PIN check; try again")
         } else if s.contains("PIN_AUTH_BLOCKED") {
             say("too many wrong PINs in a row; unplug the security key and plug it in again")
         } else if s.contains("PIN_BLOCKED") {
@@ -469,6 +486,14 @@ mod hid {
             say("that security key is already set up here")
         } else if s.contains("TIMEOUT") {
             say("the security key wasn't touched in time")
+        } else if s.contains("UV_BLOCKED") {
+            say("the security key's fingerprint reader is blocked after too many tries; its PIN still works")
+        } else if s.contains("UV_INVALID") {
+            say("the security key didn't recognise the fingerprint; try again")
+        } else if s.contains("OPERATION_DENIED") {
+            say("the security key declined")
+        } else if s.contains("KEEPALIVE_CANCEL") {
+            say("cancelled at the security key")
         } else if s.contains("NO_CREDENTIALS") {
             say("the security key plugged in isn't set up to unlock this account here")
         } else {
@@ -490,6 +515,17 @@ mod hid {
         }
     }
 
+    impl Hid {
+        /// The one key plugged in, for making a credential: one held from an earlier step (a sign-in's
+        /// PIN retry) only if it's still the only one. Not for `secret` after `which`, which may pick one of several.
+        fn sole(&mut self) -> Res<&FidoKeyHid> {
+            if self.0.is_some() && get_fidokey_devices().len() > 1 {
+                self.0 = None;
+            }
+            self.one()
+        }
+    }
+
     impl Authenticator for Hid {
         fn has_pin(&mut self, unlock: bool) -> Res<bool> {
             let d = self.one()?;
@@ -504,7 +540,7 @@ mod hid {
             for c in exclude {
                 b = b.exclude_authenticator(c);
             }
-            Ok(self.one()?.make_credential_with_args(&b.build()).map_err(ctap)?.credential_descriptor.id)
+            Ok(self.sole()?.make_credential_with_args(&b.build()).map_err(ctap)?.credential_descriptor.id)
         }
 
         fn which(&mut self, creds: &[Vec<u8>]) -> Res<Vec<u8>> {
@@ -562,32 +598,78 @@ mod hid {
                 Some(p) => b.pin(p),
                 None => b.without_pin_and_uv(),
             };
-            Ok(self.one()?.make_credential_with_args(&b.build()).map_err(ctap)?.auth_data)
+            Ok(self.sole()?.make_credential_with_args(&b.build()).map_err(ctap)?.auth_data)
         }
 
-        fn assert(&mut self, rp: &str, creds: &[Vec<u8>], client_data: &[u8]) -> Res<(Vec<u8>, Vec<u8>, Vec<u8>)> {
-            let mut b = GetAssertionArgsBuilder::new(rp, client_data).without_pin_and_uv();
+        fn assert(&mut self, rp: &str, creds: &[Vec<u8>], client_data: &[u8], pin: Option<&str>) -> Res<(Vec<u8>, Vec<u8>, Vec<u8>)> {
+            let b = GetAssertionArgsBuilder::new(rp, client_data);
+            let mut b = match pin {
+                Some(p) => b.pin(p),
+                None => b.without_pin_and_uv(),
+            };
             for c in creds {
                 b = b.add_credential_id(c);
             }
             let args = b.build();
-            // Whichever key is plugged in: with several, the first that holds one of them.
+            // Whichever key is plugged in: with several, the first that holds one of them. With a PIN, only
+            // the key held from `register` or the one that asked for it: another would spend a PIN try.
+            let held = pin.and(self.0.take());
             self.0 = None;
-            let mut err = None;
-            for d in devices()? {
+            let keys = match held {
+                Some(d) => vec![d],
+                None if pin.is_some() => return Err("lost track of the security key that wants this PIN; try again".into()),
+                None => devices()?,
+            };
+            let (mut err, mut wants_pin) = (None, vec![]);
+            for d in keys {
                 match d.get_assertion_with_args(&args) {
                     Ok(a) => {
                         let a = a.into_iter().next().ok_or("the security key gave no answer")?;
                         let id = Some(a.credential_id).filter(|c| !c.is_empty()).or_else(|| (creds.len() == 1).then(|| creds[0].clone())).ok_or("the security key didn't say which credential answered")?;
                         return Ok((id, a.auth_data, a.signature));
                     }
+                    Err(e) if pin.is_none() && e.to_string().contains("PIN_REQUIRED") => wants_pin.push(d),
                     Err(e) => err = Some(e),
                 }
+            }
+            // A key may say so before looking for the credential: with two, the PIN could go to the wrong one.
+            if wants_pin.len() > 1 {
+                return Err("more than one security key plugged in wants its PIN; leave only the one to use".into());
+            }
+            if let Some(d) = wants_pin.pop() {
+                self.0 = Some(d);
+                return Err(NEEDS_PIN.into());
             }
             Err(err.map_or_else(|| NO_KEY.into(), |e| {
                 if e.to_string().contains("NO_CREDENTIALS") { "the security key plugged in isn't one this account signs in with".into() } else { ctap(e) }
             }))
         }
+    }
+
+    /// What people see for the CTAP errors they can cause, as the crate words them.
+    #[test]
+    fn ctap_errors_in_plain_words() {
+        for (status, says) in [
+            ("0x31 CTAP2_ERR_PIN_INVALID   PIN Invalid.", "wrong security key PIN"),
+            ("0x34 CTAP2_ERR_PIN_AUTH_BLOCKED PIN authentication, pinAuth, blocked.Requires power recycle to reset.", "unplug"),
+            ("0x32 CTAP2_ERR_PIN_BLOCKED PIN Blocked.", "blocked for good"),
+            ("0x33 CTAP2_ERR_PIN_AUTH_INVALID PIN authentication, pinAuth, verification failed.", "refused the PIN check"),
+            ("0x35 CTAP2_ERR_PIN_NOT_SET No PIN has been set.", "has no PIN"),
+            ("0x36 CTAP2_ERR_PIN_REQUIRED  PIN is required for the selected operation.", NEEDS_PIN),
+            ("0x19 CTAP2_ERR_CREDENTIAL_EXCLUDED   Valid credential found in the exclude list.", "already set up"),
+            ("0x2F CTAP2_ERR_USER_ACTION_TIMEOUT   Timeout waiting for user interaction.", "touched in time"),
+            ("0x27 CTAP2_ERR_OPERATION_DENIED  Not authorized for requested operation.", "declined"),
+            ("0x2D CTAP2_ERR_KEEPALIVE_CANCEL  Pending keep alive was cancelled.", "cancelled"),
+            ("0x2E CTAP2_ERR_NO_CREDENTIALS    No valid credentials provided.", "isn't set up"),
+            ("0x3C CTAP2_ERR_UV_BLOCKED built-in user verification is disabled.", "fingerprint reader is blocked"),
+            ("0x3F CTAP2_ERR_UV_INVALID built-in user verification unsuccessful. The platform should retry.", "didn't recognise"),
+        ] {
+            let got = ctap(anyhow::anyhow!(status)).to_string();
+            assert!(got.contains(says), "{status}: {got}");
+            assert!(!got.contains("CTAP2_ERR"), "{status}: {got}");
+        }
+        // Anything else is passed on as the key said it.
+        assert!(ctap(anyhow::anyhow!("0x28 CTAP2_ERR_KEY_STORE_FULL")).to_string().starts_with("security key: "));
     }
 
     impl Hid {
@@ -689,8 +771,8 @@ pub mod tests {
         fn register(&mut self, rp: &str, cd: &[u8], pin: Option<&str>) -> Res<Vec<u8>> {
             Soft::register(self, rp, cd, pin)
         }
-        fn assert(&mut self, rp: &str, creds: &[Vec<u8>], cd: &[u8]) -> Res<(Vec<u8>, Vec<u8>, Vec<u8>)> {
-            Soft::assert(self, rp, creds, cd)
+        fn assert(&mut self, rp: &str, creds: &[Vec<u8>], cd: &[u8], pin: Option<&str>) -> Res<(Vec<u8>, Vec<u8>, Vec<u8>)> {
+            Soft::assert(self, rp, creds, cd, pin)
         }
     }
 
@@ -708,11 +790,17 @@ pub mod tests {
             self.signin.push((rp.into(), k));
             Ok(a)
         }
-        fn assert(&mut self, rp: &str, creds: &[Vec<u8>], client_data: &[u8]) -> Res<(Vec<u8>, Vec<u8>, Vec<u8>)> {
+        fn assert(&mut self, rp: &str, creds: &[Vec<u8>], client_data: &[u8], pin: Option<&str>) -> Res<(Vec<u8>, Vec<u8>, Vec<u8>)> {
             self.touches += 1;
             if self.unplugged > 0 {
                 self.unplugged -= 1;
                 return Err("no security key found".into());
+            }
+            if pin.is_some_and(|p| !self.pin_ok(p)) {
+                return Err("wrong security key PIN".into());
+            }
+            if self.always_uv && pin.is_none() {
+                return Err(NEEDS_PIN.into());
             }
             let (_, k) = self.signin.iter_mut().find(|(r, k)| r == rp && creds.contains(&k.id)).ok_or("the security key plugged in isn't one this account signs in with")?;
             let count = k.count;
@@ -756,6 +844,46 @@ pub mod tests {
             }
             home
         })
+    }
+
+    /// A key that wants its PIN for every use (alwaysUv) signs in too: the PIN is asked
+    /// only when the key says so, once per touch, and a wrong one isn't taken.
+    #[test]
+    fn a_key_that_always_wants_its_pin_signs_in() {
+        let _ = home();
+        let (url, db) = server();
+        let (sk, s) = Session::signup(state::http(&url).unwrap(), "carol", "carol pw", None, "test").unwrap();
+        let first = s.unwrap();
+        let cfg = Config { server: url, username: "carol".into() };
+        state::save_secret_key(&cfg, &sk).unwrap();
+        let asked = std::cell::RefCell::new(Vec::<String>::new());
+        let mut ask = |m: &str| -> Res<Zeroizing<String>> {
+            asked.borrow_mut().push(m.into());
+            Ok(Zeroizing::new(if m.contains("PIN") { "1234" } else { "carol pw" }.into()))
+        };
+        let mut key = Soft { pin: Some("1234".into()), always_uv: true, ..Default::default() };
+        add_for_sign_in(&cfg, &first, &mut key, "strict", &mut ask).unwrap();
+        assert_eq!((key.touches, asked.take()), (2, vec!["Password for carol: ".to_string(), "Security key PIN: ".into()]));
+        let d = derive("carol pw", &sk);
+        state::entry(&cfg, "trust").unwrap().delete().unwrap();
+        key.touches = 0;
+        sign_in(&cfg, &d, "test", &mut key, &mut ask).unwrap();
+        assert_eq!((key.touches, asked.take()), (2, vec!["Security key PIN: ".to_string()]));
+        // A wrong PIN, or none, falls back to the page or a recovery code, as any failed touch does.
+        for typed in ["0000", ""] {
+            state::entry(&cfg, "trust").unwrap().delete().unwrap();
+            key.touches = 0;
+            let mut code = |m: &str| -> Res<Zeroizing<String>> {
+                asked.borrow_mut().push(m.into());
+                if m.contains("PIN") { Ok(Zeroizing::new(typed.into())) } else { Err("no code".into()) }
+            };
+            assert!(sign_in(&cfg, &d, "test", &mut key, &mut code).is_err());
+            let prompts = asked.take();
+            assert_eq!(prompts[0], "Security key PIN: ");
+            assert!(prompts[1].contains("/v1/login/key#"), "{prompts:?}");
+            assert_eq!(key.touches, if typed.is_empty() { 1 } else { 2 }, "no PIN typed: the key isn't asked again");
+        }
+        let _ = std::fs::remove_file(db);
     }
 
     #[test]

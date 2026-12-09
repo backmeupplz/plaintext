@@ -82,7 +82,7 @@ private class Ctap(device: YubiKeyDevice) : AutoCloseable {
     // YubiKey Bio; its ctap* calls take the clientDataHash Rust made, so no clientDataJSON is built here.
     private class Client(s: Ctap2Session) : Ctap2Client(s) {
         fun make(hash: ByteArray, o: PublicKeyCredentialCreationOptions, rpId: String, pin: CharArray?) = ctapMakeCredential(hash, o, rpId, pin, null, null).first
-        fun get(hash: ByteArray, o: PublicKeyCredentialRequestOptions, rpId: String) = ctapGetAssertions(hash, o, rpId, null, null).first().first
+        fun get(hash: ByteArray, o: PublicKeyCredentialRequestOptions, rpId: String, pin: CharArray?) = ctapGetAssertions(hash, o, rpId, pin, null).first().first
     }
     private val client = Client(session)
 
@@ -106,10 +106,18 @@ private class Ctap(device: YubiKeyDevice) : AutoCloseable {
         pin.ifEmpty { null }?.toCharArray(),
     ).authenticatorData
 
-    /** The new credential's answer to `p` (a touch, no PIN): authenticatorData and signature. */
-    fun prove(rpId: String, p: SigninKeyProof): Pair<ByteArray, ByteArray> {
+    /** The new credential's answer to `p` (a touch): authenticatorData and signature. No PIN, unless the key wants
+     *  it for every use (alwaysUv), as signing in on the CLI does. */
+    fun prove(rpId: String, p: SigninKeyProof, pin: String): Pair<ByteArray, ByteArray> {
         val o = PublicKeyCredentialRequestOptions(p.clientDataHash, null, rpId, listOf(PublicKeyCredentialDescriptor("public-key", p.credentialId)), UserVerificationRequirement.DISCOURAGED, null)
-        return client.get(p.clientDataHash, o, rpId).let { it.authenticatorData to it.signature }
+        val a = try {
+            client.get(p.clientDataHash, o, rpId, null)
+        } catch (e: ClientError) {
+            val needsPin = e is PinRequiredClientError || (e.cause as? CtapException)?.ctapError == CtapException.ERR_PUAT_REQUIRED
+            if (!needsPin || pin.isEmpty()) throw e
+            client.get(p.clientDataHash, o, rpId, pin.toCharArray())
+        }
+        return a.authenticatorData to a.signature
     }
 }
 
@@ -222,7 +230,7 @@ private fun AddSigninKeyDialog(account: String, have: List<SigninKeyData>, onDis
                             }.also { made = it; if (device is NfcYubiKeyDevice) return@withContext null }
                             val proof = model.core.signinKeyProof(account, reg)
                             step = "Touch the key once more (2 of 2)."
-                            val (authData, signature) = key.prove(rp, proof)
+                            val (authData, signature) = key.prove(rp, proof, pin)
                             step = "Saving…"
                             model.core.addSigninKey(account, sk!!, password, name.trim(), proof, SigninKeyAnswer(authData, signature))
                         }

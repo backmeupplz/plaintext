@@ -103,6 +103,10 @@ jobs:
           ulimit -n 4096
           npm ci --prefix tools/webapp --no-audit --no-fund >/dev/null
           BROWSERS=chrome PORT=$((20000 + $(od -An -N2 -tu2 /dev/urandom) % 20000)) tools/webapp/run.sh # screenshots in tools/webapp/shots, replaced each run
+      # Every app signs in to an account with security keys through this page; run.sh built the server.
+      - name: The server's security-key approval page in Chrome
+        working-directory: ${{ env.SRC }}
+        run: PORT=$((20000 + $(od -An -N2 -tu2 /dev/urandom) % 20000)) node tools/webapp/approval.mjs
 
   # The extension's core, driven under Node through the extension's own fetch glue against a real server, then both
   # packages. That build is tested and linted, never shipped: no whole-program LTO, which takes several times longer.

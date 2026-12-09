@@ -4476,6 +4476,43 @@ fn waiting_for_the_approval_page_isnt_rate_limited() {
     let _ = std::fs::remove_file(&path);
 }
 
+/// Wrong recovery codes count as failed logins on an open server (a right one still works: at 80
+/// random bits, and only after the password and Secret Key, they can't be guessed anyway), a
+/// pending sign-in lasts 5 minutes, and an account has at most 10 sign-in keys.
+#[test]
+fn recovery_codes_pending_sign_ins_and_the_key_cap() {
+    use plaintext_core::crypto::{rp_id, signin_key_add_challenge};
+    let (url, path) = server_with(plaintext_server::Config { open_signup: true, limit_clock: Some(|| 0), ..Default::default() });
+    let (sk, alice) = join(Http::new(&url), "alice", "pw-a", None, "laptop");
+    let d = derive("pw-a", &sk);
+    let rp = rp_id(&Http::new(&url).host());
+    let add = |name: &str| {
+        let mut key = plaintext_server::SoftKey::new();
+        let ts = login_ms();
+        let proof = key.assert(&rp, &signin_key_add_challenge(&d.account_id, ts), &url);
+        alice.change_signin_keys(&d, ts, &SigninKeyAction::Add { name: name.into(), rp_id: rp.clone(), registration: B64(key.register(&rp)), proof, trust: None })
+    };
+    let codes = add("key 1").unwrap().codes;
+    // Five minutes after the signed login, the key's answer comes too late.
+    let SignIn::Key(mut p) = Session::sign_in(Http::new(&url), &d, "phone", None).unwrap() else { panic!("signed in without the key") };
+    let db = plaintext_server::open_db(path.to_str().unwrap()).unwrap();
+    db.execute_batch("UPDATE pending_logins SET expires = expires - 300").unwrap();
+    let Err(Error::Server(401, m)) = p.finish(None, Some(&codes[1])) else { panic!("finished an expired sign-in") };
+    assert!(m.contains("too long"), "{m}");
+    drop(db);
+    let SignIn::Key(mut p) = Session::sign_in(Http::new(&url), &d, "phone", None).unwrap() else { panic!("signed in without the key") };
+    // That failed attempt counted: 29 more.
+    assert!((0..29).all(|_| status(p.finish(None, Some("aaaaa-aaaaa-aaaaa-aaaaa"))) == 401));
+    assert_eq!(status(p.finish(None, Some("aaaaa-aaaaa-aaaaa-aaaaa"))), 429);
+    assert!(!p.finish(None, Some(&codes[0])).unwrap().1.is_empty(), "a right code still signs in");
+    for n in 2..=10 {
+        add(&format!("key {n}")).unwrap();
+    }
+    let Err(Error::Server(409, m)) = add("key 11") else { panic!("an 11th key") };
+    assert!(m.contains("at most 10"), "{m}");
+    let _ = std::fs::remove_file(&path);
+}
+
 #[test]
 fn recently_deleted() {
     use plaintext_core::item::TRASH_MS;

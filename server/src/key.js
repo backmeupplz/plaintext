@@ -27,7 +27,14 @@ async function load() {
     warn.hidden = false
   }
   go.hidden = false
-  go.onclick = () => approve(keys).catch((e) => { say(`That didn't work (${e.message}). Try again, or use a recovery code in Plaintext.`); go.hidden = false })
+  go.onclick = () => approve(keys).catch((e) => { say(`${failed(e)} Try again, or use a recovery code in Plaintext.`); go.hidden = false })
+}
+
+// What went wrong, in words: the browser's own errors name no key, the server's say why it refused.
+function failed(e) {
+  if (e?.name === 'NotAllowedError') return "Your security key didn't answer, or the request was cancelled. If it isn't one you added to this account, use another."
+  if (e?.name === 'SecurityError' || e?.name === 'NotSupportedError') return "This browser won't ask a security key on this page."
+  return `That didn't work (${e?.message}).`
 }
 
 async function approve(keys) {
