@@ -439,15 +439,42 @@ pub(crate) fn play_refresh(cfg: &Config, db: &Mutex<Connection>, token: &str, ex
 }
 
 /// `POST /v1/billing/play`: the app bought (or restored) a subscription for the caller.
-pub(crate) async fn play(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Config>, h: HeaderMap, Json(req): Json<PlayPurchase>) -> R<StatusCode> {
+pub(crate) async fn play(
+    State(db): State<Db>,
+    axum::Extension(cfg): axum::Extension<Config>,
+    axum::Extension(limiter): axum::Extension<Arc<Limiter>>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    h: HeaderMap,
+    Json(req): Json<PlayPurchase>,
+) -> R<StatusCode> {
     let c = caller(&lock(&db), &h)?;
     // Agents use their owner's plan.
     if !c.human {
         return Err(DENIED);
     }
-    tokio::task::spawn_blocking(move || play_refresh(&cfg, &db, &req.token, Some(&c.id))).await.map_err(db_err)??;
-    Ok(StatusCode::NO_CONTENT)
+    // Each check is a call to Google, under the app's API quota: only failures count (the app
+    // sends a pending purchase again after every sync), and past the limit none is made.
+    let key = (net(peer_ip(&cfg, &h, peer.ip())), Limit::Billing);
+    if !limiter.take(key, FAILED_PURCHASES_PER_HOUR) {
+        return Err((StatusCode::TOO_MANY_REQUESTS, "too many purchases that didn't check out from your address; try again in an hour"));
+    }
+    let done = tokio::task::spawn_blocking(move || play_refresh(&cfg, &db, &req.token, Some(&c.id))).await.map_err(db_err)?;
+    if !failed_check(&done) {
+        limiter.give_back(key);
+    }
+    done.map(|()| StatusCode::NO_CONTENT)
 }
+
+/// Whether a purchase check counts against `FAILED_PURCHASES_PER_HOUR`: only a made-up or unknown
+/// purchase (400) or a server without Play billing (404). Google being down (502) isn't the
+/// caller's failure, and a real purchase for another account (403, 409) is sent again after
+/// every sync, which on a shared address would use up everyone's checks.
+pub(crate) fn failed_check(done: &R<()>) -> bool {
+    matches!(done, Err((s, _)) if *s == BAD || *s == StatusCode::NOT_FOUND)
+}
+
+/// Purchase checks one address may fail an hour.
+pub(crate) const FAILED_PURCHASES_PER_HOUR: u32 = 30;
 
 #[derive(Deserialize)]
 pub(crate) struct Secret {

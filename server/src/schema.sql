@@ -19,18 +19,22 @@ CREATE TABLE IF NOT EXISTS accounts(
   last_login INTEGER NOT NULL DEFAULT 0,
   direct_keys INTEGER NOT NULL DEFAULT 0, -- 1: refuse the approval page, only a key asked directly
   created INTEGER NOT NULL);
+-- An account's agents, which every storage sum (`usage`) looks up.
+CREATE INDEX IF NOT EXISTS accounts_owner ON accounts(owner);
 
 CREATE TABLE IF NOT EXISTS sessions(
   token_hash BLOB PRIMARY KEY,
   account_id BLOB NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
   device TEXT NOT NULL,
   created INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS sessions_account ON sessions(account_id);
 
 CREATE TABLE IF NOT EXISTS invites(
   id BLOB PRIMARY KEY,
   created_by TEXT NOT NULL,
   expires INTEGER NOT NULL,
   used INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX IF NOT EXISTS invites_creator ON invites(created_by);
 
 CREATE TABLE IF NOT EXISTS vaults(
   id BLOB PRIMARY KEY,

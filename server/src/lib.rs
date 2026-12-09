@@ -346,6 +346,8 @@ fn cleanup(db: &Connection) -> rusqlite::Result<()> {
     db.execute("DELETE FROM pending_logins WHERE expires <= ?", [t])?;
     db.execute("DELETE FROM pairings WHERE expires <= ?", [t])?;
     db.execute("DELETE FROM trusted_devices WHERE used <= ?", [t.saturating_sub(TRUST_TTL)])?;
+    // Used ones stay: the directory finds who joined with whose invite by them (`users`).
+    db.execute("DELETE FROM invites WHERE used = 0 AND expires <= ?", [t])?;
     Ok(())
 }
 
@@ -893,6 +895,7 @@ fn app(db: Connection, cfg: Config) -> Router {
             if hsts {
                 r.headers_mut().insert(header::STRICT_TRANSPORT_SECURITY, HeaderValue::from_static("max-age=31536000"));
             }
+            r.headers_mut().insert(header::X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff"));
             r
         }))
 }
@@ -927,6 +930,8 @@ enum Limit {
     Login,
     Signup,
     Pairing,
+    /// Failed Google Play purchase checks, each a call to Google (`store::play`).
+    Billing,
 }
 
 type LimitKey = (IpAddr, Limit);
@@ -945,10 +950,10 @@ impl Limiter {
             *hour = this_hour;
             map.clear();
         }
-        // A full table refuses new signups and pairings but lets logins through, so nobody
-        // can lock everyone out by filling it (a login needs the Secret Key anyway).
+        // A full table refuses new signups and pairings but lets logins and purchases through, so
+        // nobody can lock everyone out by filling it (a login needs the Secret Key anyway).
         if map.len() >= LIMITER_KEYS && !map.contains_key(&key) {
-            return key.1 == Limit::Login;
+            return matches!(key.1, Limit::Login | Limit::Billing);
         }
         let n = map.entry(key).or_insert(0);
         if *n >= max {
@@ -1179,8 +1184,9 @@ fn audit_log(db: &Connection, vault: &[u8], who: &str, action: &str) -> R<()> {
 // ---------- Accounts ----------
 
 fn insert_account(tx: &Transaction, req: &SignupRequest, kind: Kind, owner: Option<&str>, admin: bool) -> R<Identity> {
-    check_blob(&req.account_key)?;
-    check_blob(&req.keyring)?;
+    check_size(&req.account_key, MAX_ACCOUNT_KEY)?;
+    // A new account's keyring is about 600 bytes; one this size counts nowhere (`usage`).
+    check_size(&req.keyring, FREE_KEYRING)?;
     if req.identity.body.0.len() > max_body("identity") {
         return Err((BAD, "document too large"));
     }
@@ -1226,14 +1232,14 @@ fn insert_account(tx: &Transaction, req: &SignupRequest, kind: Kind, owner: Opti
 
 async fn info(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Config>) -> R<Json<ServerInfo>> {
     let db = lock(&db);
-    let empty = db.query_row("SELECT COUNT(*) FROM accounts", [], |r| r.get::<_, i64>(0)).map_err(db_err)? == 0;
+    let empty = !db.query_row("SELECT EXISTS(SELECT 1 FROM accounts)", [], |r| r.get::<_, bool>(0)).map_err(db_err)?;
     Ok(Json(ServerInfo { version: env!("CARGO_PKG_VERSION").into(), open: cfg.open_signup, setup: empty && cfg.setup_code.is_some(), first: empty }))
 }
 
 async fn signup(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Config>, Json(req): Json<SignupRequest>) -> R<StatusCode> {
     let mut db = lock(&db);
     let tx = db.transaction().map_err(db_err)?;
-    let first = tx.query_row("SELECT COUNT(*) FROM accounts", [], |r| r.get::<_, i64>(0)).map_err(db_err)? == 0;
+    let first = !tx.query_row("SELECT EXISTS(SELECT 1 FROM accounts)", [], |r| r.get::<_, bool>(0)).map_err(db_err)?;
     if first && let Some(code) = &cfg.setup_code {
         let given = req.setup.as_deref().unwrap_or_default();
         if !bool::from(subtle::ConstantTimeEq::ct_eq(given.as_bytes(), code.as_bytes())) {
@@ -1273,10 +1279,31 @@ async fn create_agent(State(db): State<Db>, h: HeaderMap, Json(req): Json<Signup
         return Err(DENIED);
     }
     let tx = db.transaction().map_err(db_err)?;
+    // Disabled ones count only towards a far higher limit: there's no deleting an agent, only disabling it.
+    let (on, all): (i64, i64) = tx
+        .query_row("SELECT COUNT(*) FILTER (WHERE disabled = 0), COUNT(*) FROM accounts WHERE owner = ?", [&c.username], |r| Ok((r.get(0)?, r.get(1)?)))
+        .map_err(db_err)?;
+    if all >= MAX_ALL_AGENTS {
+        return Err((StatusCode::CONFLICT, "you've made 1000 agents, the most an account can"));
+    }
+    if on >= MAX_AGENTS {
+        return Err((StatusCode::CONFLICT, "you have 100 agents already: disable one you no longer use first"));
+    }
     insert_account(&tx, &req, Kind::Agent, Some(&c.username), false)?;
     tx.commit().map_err(db_err)?;
     Ok(StatusCode::CREATED)
 }
+
+/// Agents one person may have that aren't disabled.
+const MAX_AGENTS: i64 = 100;
+/// Agents one person may ever make, disabled ones included.
+const MAX_ALL_AGENTS: i64 = 1000;
+/// The largest sealed Account Key (73 bytes as clients make it).
+const MAX_ACCOUNT_KEY: usize = 4 << 10;
+/// Keyring bytes stored whatever the quota (about 60 contacts), so pinning a contact never
+/// fails on a full or lapsed account: only what a keyring holds past it counts (`usage`),
+/// and growing it then needs room (`put_keyring`).
+const FREE_KEYRING: usize = 256 << 10;
 
 async fn login(
     State(db): State<Db>,
@@ -1791,6 +1818,9 @@ const STRIPE_TRIAL_EARLY: u64 = 2 * 3600;
 /// How far out a Checkout Session's trial must end: Stripe asks for 2 days, and an hour's margin.
 const STRIPE_TRIAL_MIN: u64 = 2 * 86400 + 3600;
 
+/// How long after Stripe failed to make a Checkout Session for someone it's asked again, in seconds.
+const CHECKOUT_RETRY: u64 = 300;
+
 /// Whom a Checkout Session is for: the account (hex) and its Stripe trial's end, if any.
 type CheckoutFor = (String, Option<u64>);
 
@@ -1807,7 +1837,8 @@ static SESSIONS: Mutex<std::collections::BTreeMap<CheckoutFor, (String, u64)>> =
 fn checkout_session(cfg: &Config, account: &str, trial_end: Option<u64>, team: Option<(u32, String)>) -> Option<String> {
     let key = (team.as_ref().map_or_else(|| account.to_owned(), |(n, buyer)| format!("{account}x{n}b{buyer}")), trial_end);
     if let Some((url, _)) = lock(&SESSIONS).get(&key).filter(|(_, exp)| *exp > now() + 3600) {
-        return Some(url.clone());
+        // Empty: Stripe failed a few minutes ago (below).
+        return Some(url.clone()).filter(|u| !u.is_empty());
     }
     // Stripe allows 24 hours at most, by its clock.
     let expires = now() + 23 * 3600;
@@ -1856,27 +1887,40 @@ fn checkout_session(cfg: &Config, account: &str, trial_end: Option<u64>, team: O
         Err(e) => e.to_string(),
     };
     eprintln!("stripe: couldn't make a checkout for account {account} ({err}), so it's offered none");
+    // For a few minutes, so a Stripe outage costs a call and a log line per account, not one per account fetch.
+    // Unless a request that raced this one got a link meanwhile.
+    let mut sessions = lock(&SESSIONS);
+    if !sessions.get(&key).is_some_and(|(url, exp)| !url.is_empty() && *exp > now() + 3600) {
+        sessions.insert(key, (String::new(), now() + 3600 + CHECKOUT_RETRY));
+    }
     None
 }
 
-async fn put_keyring(State(db): State<Db>, h: HeaderMap, Json(req): Json<KeyringPut>) -> R<StatusCode> {
+async fn put_keyring(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Config>, h: HeaderMap, Json(req): Json<KeyringPut>) -> R<StatusCode> {
     check_size(&req.keyring, MAX_KEYRING)?;
-    let db = lock(&db);
+    let mut db = lock(&db);
     let c = caller(&db, &h)?;
-    let n = db
-        .execute(
-            "UPDATE accounts SET keyring = ?, keyring_counter = keyring_counter + 1 WHERE id = ? AND keyring_counter = ?",
-            params![req.keyring.0, c.id, req.expected_counter],
-        )
-        .map_err(db_err)?;
-    if n == 0 {
-        return Err((StatusCode::CONFLICT, "keyring changed, pull first"));
-    }
+    let tx = db.transaction().map_err(db_err)?;
+    let write = || {
+        let n = tx
+            .execute(
+                "UPDATE accounts SET keyring = ?, keyring_counter = keyring_counter + 1 WHERE id = ? AND keyring_counter = ?",
+                params![req.keyring.0, c.id, req.expected_counter],
+            )
+            .map_err(db_err)?;
+        if n == 0 {
+            return Err((StatusCode::CONFLICT, "keyring changed, pull first"));
+        }
+        Ok(())
+    };
+    // What it holds past FREE_KEYRING counts against the quota (an agent's against its owner's).
+    if req.keyring.0.len() > FREE_KEYRING { within_quota(&tx, &cfg, Some(&c.payer), write)? } else { write()? }
+    tx.commit().map_err(db_err)?;
     Ok(StatusCode::NO_CONTENT)
 }
 
 async fn change_password(State(db): State<Db>, h: HeaderMap, Json(req): Json<PasswordChange>) -> R<StatusCode> {
-    check_blob(&req.account_key)?;
+    check_size(&req.account_key, MAX_ACCOUNT_KEY)?;
     let db = lock(&db);
     let c = caller(&db, &h)?;
     let auth: Vec<u8> = db.query_row("SELECT auth_key FROM accounts WHERE id = ?", [&c.id], |r| r.get(0)).map_err(db_err)?;
@@ -2636,6 +2680,9 @@ fn stripe_signed(secret: &str, sig: &str, body: &[u8], now: u64) -> bool {
         && parts.iter().any(|(k, v)| *k == "v1" && hex::decode(v).is_ok_and(|v| bool::from(subtle::ConstantTimeEq::ct_eq(&v[..], &want[..]))))
 }
 
+/// Unused, unexpired invites one person may have.
+const MAX_OPEN_INVITES: i64 = 100;
+
 async fn create_invite(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Config>, h: HeaderMap, Json(req): Json<NewInvite>) -> R<StatusCode> {
     let db = lock(&db);
     let c = caller(&db, &h)?;
@@ -2643,6 +2690,12 @@ async fn create_invite(State(db): State<Db>, axum::Extension(cfg): axum::Extensi
     // invite still verifies both people.
     if !(c.admin || cfg.open_signup && c.human) {
         return Err(DENIED);
+    }
+    let open: i64 = db
+        .query_row("SELECT COUNT(*) FROM invites WHERE created_by = ? AND used = 0 AND expires > ?", params![c.username, now()], |r| r.get(0))
+        .map_err(db_err)?;
+    if open >= MAX_OPEN_INVITES {
+        return Err((StatusCode::CONFLICT, "you have 100 unused invites already: wait for some to be used or to expire (a week after they're made)"));
     }
     let team = if req.team { Some(team::for_invite(&db, &cfg, &c)?) } else { None };
     db.execute(
@@ -2656,14 +2709,20 @@ async fn create_invite(State(db): State<Db>, axum::Extension(cfg): axum::Extensi
 // ---------- Vaults ----------
 
 /// Bytes `account` stores: items, files, staged items, every roster version and
-/// manifest (with the latest one's sealed part) of the vaults it pays for, and the
-/// share links and messages it and its agents sent. Rosters and manifests stored
+/// manifest (with the latest one's sealed part) of the vaults it pays for, the
+/// share links and messages it and its agents sent, and what its and its agents'
+/// keyrings hold past `FREE_KEYRING` (a disabled agent's in full, so only enabled agents
+/// multiply the free allowance). Rosters and manifests stored
 /// before history counted (`rosters.counted`, `manifests.sealed` NULL) count only
 /// while they're the latest: nobody can delete them.
 // ponytail: sums the whole history on most writes; keep a running total per vault if that gets slow.
 fn usage(db: &Connection, account: Option<&str>) -> R<u64> {
-    db.query_row(
-        &format!(
+    db.query_row(&usage_sql(), [account], |r| r.get(0)).map_err(db_err)
+}
+
+/// `usage`'s query, of `?1`.
+fn usage_sql() -> String {
+    format!(
             "SELECT (SELECT COALESCE(SUM(length(blob)), 0) FROM items WHERE vault_id IN (SELECT id FROM vaults WHERE creator = ?1))
                   + (SELECT COALESCE(SUM({FILE_SIZE}), 0) FROM files WHERE vault_id IN (SELECT id FROM vaults WHERE creator = ?1))
                   + (SELECT COALESCE(SUM(length(blob)), 0) FROM staged WHERE vault_id IN (SELECT id FROM vaults WHERE creator = ?1))
@@ -2672,14 +2731,12 @@ fn usage(db: &Connection, account: Option<&str>) -> R<u64> {
                   + (SELECT COALESCE(SUM(octet_length(m.signed) + COALESCE(length(m.sealed), 0)), 0) FROM manifests m JOIN vaults v ON v.id = m.vault_id
                      WHERE v.creator = ?1 AND (m.sealed IS NOT NULL OR m.counter = v.counter))
                   + (SELECT COALESCE(SUM(length(blob)), 0) FROM links WHERE {})
-                  + (SELECT COALESCE(SUM(octet_length(signed)), 0) FROM messages WHERE {})",
-            in_set("creator"),
-            in_set("sender")
-        ),
-        [account],
-        |r| r.get(0),
+                  + (SELECT COALESCE(SUM(octet_length(signed)), 0) FROM messages WHERE {})
+                  + (SELECT COALESCE(SUM(MAX(length(keyring) - IIF(disabled AND kind = 'agent', 0, {FREE_KEYRING}), 0)), 0) FROM accounts WHERE {})",
+        in_set("creator"),
+        in_set("sender"),
+        in_set("username")
     )
-    .map_err(db_err)
 }
 
 /// Who a vault's storage counts against.
@@ -3938,6 +3995,134 @@ mod tests {
         assert!(page.contains("COVERING INDEX items_page") && !page.contains("TEMP B-TREE"), "{page}");
         let blob = plan(super::ITEM_BLOB, &[&vec![1u8], &vec![1u8]]);
         assert!(blob.contains("(vault_id=? AND id=?)"), "{blob}");
+    }
+
+    /// A server on a free port with `cfg`, alice signed up and in on it (the first account), and a client that hands back any status.
+    fn alice(cfg: super::Config) -> (String, String, plaintext_core::identity::Keyring, ureq::Agent, tokio::runtime::Runtime) {
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let l = rt.block_on(tokio::net::TcpListener::bind("127.0.0.1:0")).unwrap();
+        let url = format!("http://{}", l.local_addr().unwrap());
+        rt.spawn(super::serve(l, super::open_db(":memory:").unwrap(), cfg));
+        // No pooled connections (one the server has closed meanwhile would fail a request) and a timeout, so nothing hangs.
+        let web: ureq::Agent = ureq::Agent::config_builder()
+            .http_status_as_error(false)
+            .max_idle_connections(0)
+            .timeout_global(Some(std::time::Duration::from_secs(30)))
+            .build()
+            .into();
+        let (sk, s) = plaintext_core::signup("alice", "pw", None).unwrap();
+        assert_eq!(web.post(format!("{url}/v1/signup")).header("content-type", "application/json").send(serde_json::to_vec(&s.request).unwrap().as_slice()).unwrap().status(), 201);
+        let login = plaintext_core::login_request(&plaintext_core::crypto::derive("pw", &sk), super::now_ms(), "test", &plaintext_core::crypto::server_host(&url));
+        let mut r = web.post(format!("{url}/v1/login")).header("content-type", "application/json").send(serde_json::to_vec(&login).unwrap().as_slice()).unwrap();
+        let token = serde_json::from_str::<serde_json::Value>(&r.body_mut().read_to_string().unwrap()).unwrap()["token"].as_str().unwrap().to_owned();
+        (url, token, s.keyring, web, rt)
+    }
+
+    fn call(web: &ureq::Agent, method: &str, url: &str, token: &str, body: serde_json::Value) -> (u16, serde_json::Value) {
+        let req = ureq::http::Request::builder().method(method).uri(url).header("authorization", format!("Bearer {token}"));
+        let mut r = match body {
+            serde_json::Value::Null => web.run(req.body(()).unwrap()),
+            body => web.run(req.header("content-type", "application/json").body(serde_json::to_vec(&body).unwrap()).unwrap()),
+        }
+        .unwrap();
+        (r.status().as_u16(), serde_json::from_str(&r.body_mut().read_to_string().unwrap()).unwrap_or_default())
+    }
+
+    /// What a keyring holds past FREE_KEYRING counts against the quota, and growing it then needs
+    /// room; up to it, it's stored on a full account, as before keyrings counted.
+    #[test]
+    fn big_keyrings_count_against_the_quota() {
+        let (url, token, _, web, _rt) = alice(super::Config { quota: Some(100 << 10), ..Default::default() });
+        let usage = || call(&web, "GET", &format!("{url}/v1/account"), &token, serde_json::Value::Null).1["usage"].as_u64().unwrap();
+        let put = |n: usize, counter: u64| call(&web, "PUT", &format!("{url}/v1/account/keyring"), &token, serde_json::json!({ "expected_counter": counter, "keyring": plaintext_core::api::B64(vec![7; n]) })).0;
+        let before = usage();
+        assert_eq!(put(super::FREE_KEYRING, 0), 204);
+        assert_eq!(usage(), before);
+        assert_eq!(put(super::FREE_KEYRING + 50_000, 1), 204);
+        assert_eq!(usage(), before + 50_000);
+        assert_eq!(put(super::FREE_KEYRING + 150_000, 2), 507, "past the quota");
+        assert_eq!(put(super::FREE_KEYRING + 10, 2), 204, "smaller");
+        assert_eq!(usage(), before + 10);
+    }
+
+    /// Agents, open invites and failed purchase checks are limited per person or address.
+    #[test]
+    fn agents_invites_and_purchase_checks_have_limits() {
+        let (url, token, mut keyring, web, _rt) = alice(super::Config { open_signup: true, ..Default::default() });
+        for i in 0..super::MAX_AGENTS {
+            let (_, a) = plaintext_core::create_agent(&mut keyring, &format!("alice-a{i}")).unwrap();
+            assert_eq!(call(&web, "POST", &format!("{url}/v1/agents"), &token, serde_json::to_value(&a.request).unwrap()).0, 201);
+        }
+        let (_, more) = plaintext_core::create_agent(&mut keyring, "alice-more").unwrap();
+        let more = serde_json::to_value(&more.request).unwrap();
+        assert_eq!(call(&web, "POST", &format!("{url}/v1/agents"), &token, more.clone()).0, 409);
+        let usage = || call(&web, "GET", &format!("{url}/v1/account"), &token, serde_json::Value::Null).1["usage"].as_u64().unwrap();
+        let before = usage();
+        assert_eq!(call(&web, "POST", &format!("{url}/v1/users/alice-a0/disable"), &token, serde_json::Value::Null).0, 204);
+        assert!(usage() > before, "a disabled agent's keyring counts in full");
+        assert_eq!(call(&web, "POST", &format!("{url}/v1/agents"), &token, more).0, 201, "a disabled agent frees its place");
+
+        let invite = || call(&web, "POST", &format!("{url}/v1/invites"), &token, serde_json::json!({ "id": hex::encode(plaintext_core::crypto::random::<16>()) })).0;
+        for _ in 0..super::MAX_OPEN_INVITES {
+            assert_eq!(invite(), 201);
+        }
+        assert_eq!(invite(), 409);
+
+        // Without Play billing every check fails (404), as a made-up purchase would.
+        let play = || call(&web, "POST", &format!("{url}/v1/billing/play"), &token, serde_json::json!({ "token": "x" })).0;
+        for _ in 0..super::store::FAILED_PURCHASES_PER_HOUR {
+            assert_eq!(play(), 404);
+        }
+        assert_eq!(play(), 429);
+        // A real purchase refused for another account (403, 409) or Google being down doesn't count.
+        for (code, counts) in [(400, true), (404, true), (403, false), (409, false), (502, false)] {
+            let e = Err((axum::http::StatusCode::from_u16(code).unwrap(), ""));
+            assert_eq!(super::store::failed_check(&e), counts, "{code}");
+        }
+        assert!(!super::store::failed_check(&Ok(())));
+        let r = web.get(format!("{url}/health")).call().unwrap();
+        assert_eq!(r.headers()["x-content-type-options"], "nosniff");
+    }
+
+    /// A failed Checkout Session is remembered for a few minutes; a link is reused.
+    #[test]
+    fn a_failed_checkout_is_remembered_briefly() {
+        let cfg = super::Config {
+            stripe_key: Some("rk_test".into()),
+            stripe_prices: vec!["price_x".into()],
+            stripe_success: Some("https://example.org/thanks".into()),
+            // Nothing listens there.
+            stripe_api: Some("http://127.0.0.1:9".into()),
+            ..Default::default()
+        };
+        let key = ("cache-test-a".to_string(), None);
+        assert_eq!(super::checkout_session(&cfg, &key.0, None, None), None);
+        let (url, exp) = super::lock(&super::SESSIONS)[&key].clone();
+        assert!(url.is_empty() && exp > super::now() + 3600 && exp <= super::now() + 3600 + super::CHECKOUT_RETRY);
+        let live = ("https://checkout.stripe.com/c/pay/x".to_string(), super::now() + 23 * 3600);
+        let raced = ("cache-test-b".to_string(), None);
+        super::lock(&super::SESSIONS).insert(raced.clone(), live.clone());
+        assert_eq!(super::checkout_session(&cfg, &raced.0, None, None).as_deref(), Some(live.0.as_str()));
+    }
+
+    /// Unused invites go once they expire; used ones stay for the directory.
+    #[test]
+    fn cleanup_drops_expired_unused_invites() {
+        let db = super::open_db(":memory:").unwrap();
+        db.execute_batch("INSERT INTO invites(id, created_by, expires, used) VALUES (x'01', 'a', 0, 0), (x'02', 'a', 0, 1), (x'03', 'a', 9999999999, 0)").unwrap();
+        super::cleanup(&db).unwrap();
+        let left: Vec<String> = db.prepare("SELECT hex(id) FROM invites ORDER BY id").unwrap().query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
+        assert_eq!(left, ["02", "03"]);
+    }
+
+    /// Every storage sum looks an account's agents up by index: without it, each account
+    /// fetch read the whole accounts table twice (a third of the sign-ins a second at 4k accounts).
+    #[test]
+    fn usage_never_scans_accounts() {
+        let db = super::open_db(":memory:").unwrap();
+        let mut st = db.prepare(&format!("EXPLAIN QUERY PLAN {}", super::usage_sql())).unwrap();
+        let plan = st.query_map(["alice"], |r| r.get::<_, String>(3)).unwrap().map(Result::unwrap).collect::<Vec<_>>().join("; ");
+        assert!(plan.contains("accounts_owner") && !plan.contains("SCAN accounts"), "{plan}");
     }
 
     /// Over the quota, a roster change goes through only if it takes access away.

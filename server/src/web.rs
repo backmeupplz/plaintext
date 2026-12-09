@@ -115,7 +115,7 @@ mod tests {
         let db = crate::open_db(path.to_str().unwrap()).unwrap();
         let cfg = crate::Config { web_origins: vec![ORIGIN.into(), "https://vault.example".into()], web, ..Default::default() };
         rt.spawn(crate::serve(l, db, cfg));
-        (url, ureq::Agent::config_builder().http_status_as_error(false).build().into(), rt)
+        (url, ureq::Agent::config_builder().http_status_as_error(false).max_idle_connections(0).timeout_global(Some(std::time::Duration::from_secs(30))).build().into(), rt)
     }
 
     fn getrandom_bytes() -> [u8; 8] {

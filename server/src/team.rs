@@ -1006,7 +1006,8 @@ mod tests {
         let customers = erase_account(&tx, &Config::default(), &[1], "owner", &|_| false, false).unwrap();
         assert_eq!(customers, [("cus_t".to_owned(), Some("sub_t".to_owned()))]);
         let grace: u64 = tx.query_row("SELECT team_grace FROM accounts WHERE id = x'02'", [], |r| r.get(0)).unwrap();
-        assert!((t + 10 * 86400..=now() + 10 * 86400).contains(&grace), "as long as they were in it: {grace}");
+        // From the erase, for as long as they were in it by then (a second may have passed since `t`).
+        assert!((t + 10 * 86400..=2 * now() - t + 10 * 86400).contains(&grace), "as long as they were in it: {grace}");
         let left: i64 = tx
             .query_row(
                 "SELECT (SELECT COUNT(*) FROM teams WHERE id = x'aa') + (SELECT COUNT(*) FROM team_members) + (SELECT COUNT(*) FROM team_gone WHERE subscription = 'sub_t') - 1",

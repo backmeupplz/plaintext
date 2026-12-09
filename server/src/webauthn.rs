@@ -137,7 +137,7 @@ pub mod soft {
         }
 
         fn cose(&self) -> Vec<u8> {
-            let p = self.key.verifying_key().to_encoded_point(false);
+            let p = self.key.verifying_key().to_sec1_point(false);
             let i = |n: i64| ciborium::Value::Integer(n.into());
             let m = ciborium::Value::Map(vec![
                 (i(1), i(2)),
