@@ -41,6 +41,8 @@ def chrome(version):
     name = f"publishers/{os.environ['CHROME_PUBLISHER_ID']}/items/{os.environ['CHROME_ITEM_ID']}"
     base = "https://chromewebstore.googleapis.com/v2/" + name
     status = call(base + ":fetchStatus", auth)
+    # Holds no secrets, and shows what Chrome reports when a check below doesn't match what it should.
+    print("Chrome status:", json.dumps({k: status.get(k) for k in ("publishedItemRevisionStatus", "submittedItemRevisionStatus", "lastAsyncUploadState")}))
     for key in ("submittedItemRevisionStatus", "publishedItemRevisionStatus"):
         rev = status.get(key) or {}
         if version in [c.get("crxVersion") for c in rev.get("distributionChannels", [])] and rev.get("state") in ("PENDING_REVIEW", "STAGED", "PUBLISHED"):
@@ -48,7 +50,8 @@ def chrome(version):
     pending = status.get("submittedItemRevisionStatus") or {}
     if pending.get("state") == "PENDING_REVIEW":
         versions = [c.get("crxVersion") for c in pending.get("distributionChannels", [])]
-        if not all(older(v, version) for v in versions):
+        # Never cancel a review without knowing it's of an older version.
+        if not versions or not all(v and older(v, version) for v in versions):
             sys.exit(f"Chrome is reviewing {versions}, which is not older than {version}")
         call(base + ":cancelSubmission", auth, method="POST", body={})
         for _ in range(60):  # Chrome refuses a new publish until the cancelled review is gone
@@ -57,6 +60,8 @@ def chrome(version):
             time.sleep(10)
         else:
             sys.exit("Chrome still shows the cancelled review after 10 minutes; rerun this job later")
+    # A 400 "You may not edit or publish an item that is in review" means a review the status above didn't show
+    # (as with 0.1.6, submitted in the dashboard): wait for it, or cancel it in the dashboard, then rerun this job.
     with open(os.path.join(DIST, f"plaintext-chrome-{version}.zip"), "rb") as f:
         up = call("https://chromewebstore.googleapis.com/upload/v2/" + name + ":upload", auth, method="POST", body=f.read(), content_type="application/zip")
     state = up.get("uploadState")

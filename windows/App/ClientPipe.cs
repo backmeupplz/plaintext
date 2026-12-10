@@ -19,8 +19,9 @@ namespace Plaintext;
 sealed class ClientPipe : IClientPrompts
 {
     const string HostName = "com.borodutch.plaintext";
-    /// <summary>The extension's ids: Chrome's comes from the `key` extension/package.py pins, Firefox's is its gecko id.</summary>
-    const string ChromeOrigin = "chrome-extension://oiedliedmgidafknmdphlncdppjdiapb/";
+    /// <summary>The extension's ids: Chrome's first comes from the `key` extension/package.py pins, its second is the
+    /// Chrome Web Store's, and Firefox's is its gecko id.</summary>
+    static readonly string[] ChromeOrigins = ["chrome-extension://oiedliedmgidafknmdphlncdppjdiapb/", "chrome-extension://gnnkojaoiihmpgkdnoakmeoiolfecnho/"];
     const string FirefoxId = "plaintext@getplaintext.org";
     /// <summary>Questions are small; anything bigger is refused unread.</summary>
     const int MaxAsk = 64 * 1024;
@@ -209,13 +210,13 @@ sealed class ClientPipe : IClientPrompts
         if (!File.Exists(src)) return;
         // A browser still running the old copy holds it open: the next start tries again.
         if (!File.Exists(host) || !File.ReadAllBytes(host).AsSpan().SequenceEqual(File.ReadAllBytes(src))) File.Copy(src, host, overwrite: true);
-        static JsonObject Manifest(string host, string key, JsonNode ids) => new()
+        static JsonObject Manifest(string host, string key, params string[] ids) => new()
         {
-            ["name"] = HostName, ["description"] = "Plaintext for Windows", ["path"] = host, ["type"] = "stdio", [key] = new JsonArray(ids),
+            ["name"] = HostName, ["description"] = "Plaintext for Windows", ["path"] = host, ["type"] = "stdio", [key] = new JsonArray([.. ids.Select(i => (JsonNode?)i)]),
         };
         var chrome = Path.Combine(dir, $"{HostName}.chrome.json");
         var firefox = Path.Combine(dir, $"{HostName}.firefox.json");
-        Write(chrome, Manifest(host, "allowed_origins", ChromeOrigin).ToJsonString());
+        Write(chrome, Manifest(host, "allowed_origins", ChromeOrigins).ToJsonString());
         Write(firefox, Manifest(host, "allowed_extensions", FirefoxId).ToJsonString());
         foreach (var (key, file) in new[] { (@"Software\Google\Chrome", chrome), (@"Software\Microsoft\Edge", chrome), (@"Software\Mozilla", firefox) })
         {

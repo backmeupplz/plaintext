@@ -23,8 +23,9 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-/// The extension's ids: Chrome's comes from the `key` extension/package.py pins, Firefox's is its gecko id.
-const CHROME_ORIGIN: &str = "chrome-extension://oiedliedmgidafknmdphlncdppjdiapb/";
+/// The extension's ids: Chrome's first comes from the `key` extension/package.py pins, its second is the Chrome
+/// Web Store's, and Firefox's is its gecko id.
+const CHROME_ORIGINS: [&str; 2] = ["chrome-extension://oiedliedmgidafknmdphlncdppjdiapb/", "chrome-extension://gnnkojaoiihmpgkdnoakmeoiolfecnho/"];
 const FIREFOX_ID: &str = "plaintext@getplaintext.org";
 /// How long a question waits for the person to unlock the app or answer a prompt.
 const WAIT: Duration = Duration::from_secs(120);
@@ -923,7 +924,7 @@ fn install_manifests() {
     let home = std::path::PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
     let config = std::env::var_os("XDG_CONFIG_HOME").map(std::path::PathBuf::from).filter(|p| p.is_absolute()).unwrap_or_else(|| home.join(".config"));
     let description = "Plaintext for Linux";
-    let chrome = json!({ "name": HOST, "description": description, "path": host, "type": "stdio", "allowed_origins": [CHROME_ORIGIN] });
+    let chrome = json!({ "name": HOST, "description": description, "path": host, "type": "stdio", "allowed_origins": CHROME_ORIGINS });
     let firefox = json!({ "name": HOST, "description": description, "path": host, "type": "stdio", "allowed_extensions": [FIREFOX_ID] });
     // Firefox 147 and later may keep profiles in ~/.config/mozilla, but still read hosts from ~/.mozilla.
     let firefox_here = home.join(".mozilla").is_dir() || config.join("mozilla").is_dir();

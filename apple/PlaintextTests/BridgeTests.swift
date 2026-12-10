@@ -60,7 +60,7 @@ final class BridgeTests: XCTestCase {
         let chrome = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: URL(fileURLWithPath: written[0]))) as? [String: Any])
         XCTAssertEqual(chrome["name"] as? String, "com.borodutch.plaintext")
         XCTAssertEqual(chrome["type"] as? String, "stdio")
-        XCTAssertEqual(chrome["allowed_origins"] as? [String], ["chrome-extension://oiedliedmgidafknmdphlncdppjdiapb/"])
+        XCTAssertEqual(chrome["allowed_origins"] as? [String], ["chrome-extension://oiedliedmgidafknmdphlncdppjdiapb/", "chrome-extension://gnnkojaoiihmpgkdnoakmeoiolfecnho/"])
         let firefox = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: support.appendingPathComponent("Mozilla/NativeMessagingHosts/com.borodutch.plaintext.json"))) as? [String: Any])
         XCTAssertEqual(firefox["allowed_extensions"] as? [String], ["plaintext@getplaintext.org"])
         XCTAssertEqual(firefox["path"] as? String, "/Applications/Plaintext.app/Contents/MacOS/plaintext-native-host")

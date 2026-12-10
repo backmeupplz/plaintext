@@ -19,8 +19,9 @@ import SwiftUI
 @MainActor
 final class Bridge: ObservableObject {
     static let shared = Bridge()
-    /// The extension's ids: Chrome's comes from the `key` extension/package.py pins, Firefox's is its gecko id.
-    nonisolated static let chromeOrigin = "chrome-extension://oiedliedmgidafknmdphlncdppjdiapb/"
+    /// The extension's ids: Chrome's first comes from the `key` extension/package.py pins, its second is the Chrome
+    /// Web Store's, and Firefox's is its gecko id.
+    nonisolated static let chromeOrigins = ["chrome-extension://oiedliedmgidafknmdphlncdppjdiapb/", "chrome-extension://gnnkojaoiihmpgkdnoakmeoiolfecnho/"]
     nonisolated static let firefoxId = "plaintext@getplaintext.org"
     nonisolated static let hostName = "com.borodutch.plaintext"
     /// The Team ID-prefixed app group: a browser starts the host directly, outside this app, and a bare executable
@@ -609,7 +610,7 @@ enum Manifests {
         let support = root.appendingPathComponent("Library/Application Support", isDirectory: true)
         let fm = FileManager.default
         let description = "Plaintext for Mac"
-        let chrome: [String: Any] = ["name": Bridge.hostName, "description": description, "path": host, "type": "stdio", "allowed_origins": [Bridge.chromeOrigin]]
+        let chrome: [String: Any] = ["name": Bridge.hostName, "description": description, "path": host, "type": "stdio", "allowed_origins": Bridge.chromeOrigins]
         let firefox: [String: Any] = ["name": Bridge.hostName, "description": description, "path": host, "type": "stdio", "allowed_extensions": [Bridge.firefoxId]]
         var targets: [(URL, [String: Any])] = []
         // A browser that has run here has its folder: making NativeMessagingHosts in it (and nothing above it) tells,
