@@ -68,7 +68,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 65
     steps:
-      - run: command -v gh || { sudo apt-get update && sudo apt-get install -y gh; }
+      - run: |
+          command -v gh ||
+            for i in 1 2 3; do
+              sudo apt-get update && sudo apt-get install -y gh && break
+              [ "$i" -lt 3 ] || exit 1
+              echo "apt-get failed, try $((i + 1)) of 3 in 20 s"; sleep 20
+            done
       - name: The GitHub build of this commit
         env:
           # A fine-grained GitHub token that can only read public repositories: unauthenticated calls from the shared

@@ -208,7 +208,11 @@ jobs:
       - name: libudev for the CLI's security keys (ctap-hid-fido2)
         run: |
           s=; [ "$(id -u)" = 0 ] || s=sudo
-          $s apt-get update -qq && $s apt-get install -y -qq libudev-dev pkg-config
+          for i in 1 2 3; do
+            $s apt-get update -qq && $s apt-get install -y -qq libudev-dev pkg-config && break
+            [ "$i" -lt 3 ] || exit 1
+            echo "apt-get failed, try $((i + 1)) of 3 in 20 s"; sleep 20
+          done
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
       - name: The CLI docs show the release key docs/install checks

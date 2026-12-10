@@ -48,9 +48,12 @@ jobs:
       - name: GTK 4, libadwaita, and what the packages carry or are checked with
         run: |
           s=; [ "$(id -u)" = 0 ] || s=sudo
-          $s apt-get update -qq
-          $s apt-get install -y -qq libgtk-4-dev libadwaita-1-dev libdbus-1-dev libudev-dev pkg-config librsvg2-common \
-            adwaita-icon-theme libglib2.0-bin desktop-file-utils appstream patchelf file curl jq
+          for i in 1 2 3; do
+            $s apt-get update -qq && $s apt-get install -y -qq libgtk-4-dev libadwaita-1-dev libdbus-1-dev libudev-dev pkg-config \
+              librsvg2-common adwaita-icon-theme libglib2.0-bin desktop-file-utils appstream patchelf file curl jq && break
+            [ "$i" -lt 3 ] || exit 1
+            echo "apt-get failed, try $((i + 1)) of 3 in 20 s"; sleep 20
+          done
       - id: version
         env:
           TAG: ${{ github.event.release.tag_name }}
@@ -175,7 +178,13 @@ jobs:
     if: ${{ github.event_name == 'release' && !startsWith(github.event.release.tag_name, 'v') }}
     runs-on: ubuntu-24.04
     steps:
-      - run: command -v gh && command -v jq || { sudo apt-get update && sudo apt-get install -y gh jq; }
+      - run: |
+          command -v gh && command -v jq ||
+            for i in 1 2 3; do
+              sudo apt-get update && sudo apt-get install -y gh jq && break
+              [ "$i" -lt 3 ] || exit 1
+              echo "apt-get failed, try $((i + 1)) of 3 in 20 s"; sleep 20
+            done
       - name: The release's files, onto a GitHub prerelease with the same tag
         env:
           GH_TOKEN: ${{ secrets.GH_MIRROR_TOKEN }}
@@ -208,7 +217,13 @@ jobs:
     if: github.event_name == 'release'
     runs-on: ubuntu-24.04
     steps:
-      - run: command -v gh || { sudo apt-get update && sudo apt-get install -y gh; }
+      - run: |
+          command -v gh ||
+            for i in 1 2 3; do
+              sudo apt-get update && sudo apt-get install -y gh && break
+              [ "$i" -lt 3 ] || exit 1
+              echo "apt-get failed, try $((i + 1)) of 3 in 20 s"; sleep 20
+            done
       - uses: https://code.forgejo.org/forgejo/download-artifact@d8d0a99033603453ad2255e58720b460a0555e1e # v4
         with:
           name: linux

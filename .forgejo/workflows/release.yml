@@ -206,9 +206,12 @@ jobs:
       - name: GTK 4, libadwaita, and what the packages carry or are checked with
         run: |
           s=; [ "$(id -u)" = 0 ] || s=sudo
-          $s apt-get update -qq
-          $s apt-get install -y -qq libgtk-4-dev libadwaita-1-dev libdbus-1-dev libudev-dev pkg-config librsvg2-common \
-            adwaita-icon-theme libglib2.0-bin desktop-file-utils appstream patchelf file curl
+          for i in 1 2 3; do
+            $s apt-get update -qq && $s apt-get install -y -qq libgtk-4-dev libadwaita-1-dev libdbus-1-dev libudev-dev pkg-config \
+              librsvg2-common adwaita-icon-theme libglib2.0-bin desktop-file-utils appstream patchelf file curl && break
+            [ "$i" -lt 3 ] || exit 1
+            echo "apt-get failed, try $((i + 1)) of 3 in 20 s"; sleep 20
+          done
       - name: Build it, the version the command line has
         run: |
           version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
@@ -273,8 +276,11 @@ jobs:
       - name: Node for the actions below, and a compositor and Mesa for linux/packaging/smoke.sh
         run: |
           if command -v apt-get; then
-            apt-get update -qq
-            DEBIAN_FRONTEND=noninteractive apt-get install -y -qq nodejs sway dbus libgl1-mesa-dri
+            for i in 1 2 3; do
+              apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq nodejs sway dbus libgl1-mesa-dri && break
+              [ "$i" -lt 3 ] || exit 1
+              echo "apt-get failed, try $((i + 1)) of 3 in 20 s"; sleep 20
+            done
           else
             dnf install -y -q nodejs sway dbus-daemon mesa-dri-drivers
           fi
@@ -289,7 +295,13 @@ jobs:
         run: |
           version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
           if command -v apt-get; then
-            DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "./dist/plaintext-$version-amd64.deb" "./dist/plaintext-desktop-$version-amd64.deb"
+            # their dependencies come from the mirrors, which can be out of sync like in the first step
+            for i in 1 2 3; do
+              apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq \
+                "./dist/plaintext-$version-amd64.deb" "./dist/plaintext-desktop-$version-amd64.deb" && break
+              [ "$i" -lt 3 ] || exit 1
+              echo "apt-get failed, try $((i + 1)) of 3 in 20 s"; sleep 20
+            done
           else
             dnf install -y -q "dist/plaintext-$version-x86_64.rpm" "dist/plaintext-desktop-$version-x86_64.rpm"
           fi
@@ -336,7 +348,13 @@ jobs:
           pattern: plaintext-*
           path: dist
           merge-multiple: true
-      - run: command -v ssh-keygen && command -v gh && command -v jq || { sudo apt-get update && sudo apt-get install -y openssh-client gh jq; }
+      - run: |
+          command -v ssh-keygen && command -v gh && command -v jq ||
+            for i in 1 2 3; do
+              sudo apt-get update && sudo apt-get install -y openssh-client gh jq && break
+              [ "$i" -lt 3 ] || exit 1
+              echo "apt-get failed, try $((i + 1)) of 3 in 20 s"; sleep 20
+            done
       - name: SHA256SUMS, signed with the release key
         env:
           RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
@@ -388,7 +406,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: command -v ssh-keygen && command -v gh || { sudo apt-get update && sudo apt-get install -y openssh-client gh; }
+      - run: |
+          command -v ssh-keygen && command -v gh ||
+            for i in 1 2 3; do
+              sudo apt-get update && sudo apt-get install -y openssh-client gh && break
+              [ "$i" -lt 3 ] || exit 1
+              echo "apt-get failed, try $((i + 1)) of 3 in 20 s"; sleep 20
+            done
       - name: Formula/plaintext.rb in backmeupplz/homebrew-tap, from the signed SHA256SUMS
         env:
           GH_TOKEN: ${{ secrets.GH_READ_TOKEN }} # only reads the public release; the tap is pushed on Forgejo
@@ -414,7 +438,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: command -v ssh-keygen && command -v gh || { sudo apt-get update && sudo apt-get install -y openssh-client gh; }
+      - run: |
+          command -v ssh-keygen && command -v gh ||
+            for i in 1 2 3; do
+              sudo apt-get update && sudo apt-get install -y openssh-client gh && break
+              [ "$i" -lt 3 ] || exit 1
+              echo "apt-get failed, try $((i + 1)) of 3 in 20 s"; sleep 20
+            done
       - name: crane, pinned by checksum because it gets the registry token
         env:
           CRANE_URL: https://github.com/google/go-containerregistry/releases/download/v0.22.1/go-containerregistry_Linux_x86_64.tar.gz
@@ -507,7 +537,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: command -v ssh-keygen && command -v dpkg-deb && command -v rpm || { sudo apt-get update && sudo apt-get install -y openssh-client dpkg rpm; }
+      - run: |
+          command -v ssh-keygen && command -v dpkg-deb && command -v rpm ||
+            for i in 1 2 3; do
+              sudo apt-get update && sudo apt-get install -y openssh-client dpkg rpm && break
+              [ "$i" -lt 3 ] || exit 1
+              echo "apt-get failed, try $((i + 1)) of 3 in 20 s"; sleep 20
+            done
       - name: The release's packages, checked against its signed SHA256SUMS
         run: |
           mkdir dist && cd dist

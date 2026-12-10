@@ -34,7 +34,11 @@ jobs:
       - name: GTK 4, libadwaita and D-Bus headers
         run: |
           s=; [ "$(id -u)" = 0 ] || s=sudo
-          $s apt-get update -qq && $s apt-get install -y -qq libgtk-4-dev libadwaita-1-dev libdbus-1-dev libudev-dev pkg-config
+          for i in 1 2 3; do
+            $s apt-get update -qq && $s apt-get install -y -qq libgtk-4-dev libadwaita-1-dev libdbus-1-dev libudev-dev pkg-config && break
+            [ "$i" -lt 3 ] || exit 1
+            echo "apt-get failed, try $((i + 1)) of 3 in 20 s"; sleep 20
+          done
           pkg-config --modversion gtk4 libadwaita-1
       - run: cargo clippy --locked --all-targets -- -D warnings
         working-directory: linux
