@@ -39,6 +39,8 @@ thread_local! {
     /// One prompt at a time: a second dialog would hide the first, and the reader takes one check.
     static ASKING: Cell<bool> = const { Cell::new(false) };
     static CONNECTIONS: Cell<u32> = const { Cell::new(0) };
+    /// When the person last said no to pairing: more requests right after it are refused unasked.
+    static DECLINED: Cell<Option<Instant>> = const { Cell::new(None) };
     /// The dialog up now, so a passkey request the page gave up on can close it.
     static PROMPT: RefCell<glib::WeakRef<adw::AlertDialog>> = RefCell::default();
     /// The passkey request whose prompt is up (or about to be), and whether the page gave up on it. Set only while it
@@ -49,13 +51,12 @@ thread_local! {
     static GONE: RefCell<std::collections::VecDeque<String>> = RefCell::default();
 }
 
-pub fn socket_path() -> std::path::PathBuf {
-    crate::store::runtime_dir().join("native.sock")
-}
-
 /// Answer the host and the CLI for as long as the app runs.
 pub fn serve(model: &Rc<Model>, window: &adw::ApplicationWindow) {
-    let path = socket_path();
+    let path = match crate::store::runtime_dir() {
+        Ok(d) => d.join("native.sock"),
+        Err(e) => return eprintln!("plaintext: the browser extension and the CLI can't reach Plaintext, as its runtime folder isn't safe to use ({e})"),
+    };
     // Another Plaintext answers there already (one in another session of this user, say): it keeps it. Probed off this
     // thread, as a connect blocks while that app's backlog is full; one that doesn't answer in a second counts as there.
     let (tx, rx) = std::sync::mpsc::channel();
@@ -210,10 +211,10 @@ fn clean_name(name: &str, cli: bool) -> String {
     if cli {
         return "Plaintext CLI".into();
     }
-    let name: String = name.chars().filter(|c| !c.is_control()).collect();
-    match name.trim() {
+    // Without the characters that could reorder the prompt's heading around it.
+    match short(name, 40).as_str() {
         "" => "A program on this computer".into(),
-        n => n.chars().take(40).collect(),
+        n => n.trim_end_matches('…').to_string(),
     }
 }
 
@@ -226,7 +227,7 @@ pub fn remove(model: &Model, id: &str) {
 }
 
 /// Unlocked, and not closing: closing waits, hidden and not yet locked, for the server (`main.rs`).
-fn app_unlocked(model: &Model) -> bool {
+pub fn app_unlocked(model: &Model) -> bool {
     !model.locked.get() && !model.closing.get() && model.screen() == Screen::Main
 }
 
@@ -262,6 +263,11 @@ async fn ask(model: &Rc<Model>, window: &glib::WeakRef<adw::ApplicationWindow>, 
             return Ok(json!(true));
         }
         "session" if p.cli => return session(model, window, &p, &str("server"), &str("username")).await,
+        // The extension popup's Open Plaintext.
+        "open" if !p.cli => {
+            shown(window)?;
+            return Ok(json!(true));
+        }
         // Every sign-in and every new passkey asks the person, naming the browser and the site.
         "passkeyGet" if !p.cli => return passkey_get(model, window, &p, msg).await,
         "passkeyCreate" if !p.cli => return passkey_create(model, window, &p, msg).await,
@@ -329,11 +335,23 @@ async fn pair(model: &Rc<Model>, window: &glib::WeakRef<adw::ApplicationWindow>,
         return Err(fail("refused", "That pairing request is malformed."));
     }
     let name = clean_name(name, cli);
+    let declined = || DECLINED.with(|d| d.get().is_some_and(|t| t.elapsed() < Duration::from_secs(10)));
+    // A program that asks again and again, right after a no, doesn't get the window back each time.
+    if declined() {
+        return Err(fail("refused", "Plaintext didn't pair with it."));
+    }
     let turn = turn().await?;
+    if declined() {
+        return Err(fail("refused", "Plaintext didn't pair with it."));
+    }
     let epoch = model.epoch();
     if !ask_pair(&shown(window)?, &name, &code(secret)).await {
         // A lock closes every dialog.
-        return Err(if model.epoch() != epoch { locked_meanwhile() } else { fail("refused", "Plaintext didn't pair with it.") });
+        if model.epoch() != epoch {
+            return Err(locked_meanwhile());
+        }
+        DECLINED.with(|d| d.set(Some(Instant::now())));
+        return Err(fail("refused", "Plaintext didn't pair with it."));
     }
     drop(turn);
     // A new pairing under an old id starts locked: whoever holds it now hasn't unlocked yet.
@@ -361,7 +379,8 @@ fn status(model: &Rc<Model>, p: &Paired) -> Value {
 
 /// The window, brought to the front. Hidden, the app is quitting (`main.rs`), and showing it again would cancel that.
 fn shown(window: &glib::WeakRef<adw::ApplicationWindow>) -> Result<adw::ApplicationWindow, Fail> {
-    let w = window.upgrade().filter(|w| w.is_visible()).ok_or_else(|| fail("no_app", "Plaintext is closing. Open it again, then try again."))?;
+    // In the tray, hidden but not quitting: it comes back.
+    let w = window.upgrade().filter(|w| w.is_visible() || crate::tray::background()).ok_or_else(|| fail("no_app", "Plaintext is closing. Open it again, then try again."))?;
     w.present();
     Ok(w)
 }
@@ -475,8 +494,14 @@ fn bytes(v: &Value) -> Option<Vec<u8>> {
     base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(v.as_str()?.trim_end_matches('=')).ok()
 }
 
-fn ids(v: &Value) -> Vec<Vec<u8>> {
-    v.as_array().map(|a| a.iter().filter_map(bytes).collect()).unwrap_or_default()
+/// A request's credential ids (none when it has no list). One that doesn't read fails it all, as `ffi::webauthn` does:
+/// an allow list left without it would allow every passkey for the site.
+fn ids(v: &Value) -> Result<Vec<Vec<u8>>, Fail> {
+    match v {
+        Value::Null => Ok(vec![]),
+        Value::Array(a) => a.iter().map(bytes).collect::<Option<_>>().ok_or_else(|| fail("refused", "That passkey request is malformed.")),
+        _ => Err(fail("refused", "That passkey request is malformed.")),
+    }
 }
 
 /// The relying party and origin, checked as the browser would against the page it reported (DESIGN), and the
@@ -591,7 +616,7 @@ async fn passkey_get(model: &Rc<Model>, window: &glib::WeakRef<adw::ApplicationW
         return Err(fail("locked", "Plaintext is locked."));
     }
     let (rp, origin, challenge) = request(msg, &msg["rpId"])?;
-    let allow = ids(&msg["allow"]);
+    let allow = ids(&msg["allow"])?;
     let r = rp.clone();
     let mut found = model.call(move |c| c.passkeys_for(r)).await;
     found.retain(|k| allow.is_empty() || allow.contains(&k.credential_id));
@@ -661,7 +686,7 @@ async fn passkey_create(model: &Rc<Model>, window: &glib::WeakRef<adw::Applicati
     if !es256 || msg["attachment"] == "cross-platform" {
         return Err(fail("none", "Plaintext can't make the kind of passkey this site asks for."));
     }
-    let (exclude, r) = (ids(&msg["exclude"]), rp.clone());
+    let (exclude, r) = (ids(&msg["exclude"])?, rp.clone());
     let exists = model.call(move |c| c.passkeys_for(r)).await.iter().any(|k| exclude.contains(&k.credential_id));
     let asking = Asking::start(msg["request"].as_str().unwrap_or_default()).await?;
     let epoch = model.epoch();
@@ -924,6 +949,17 @@ mod tests {
     use super::*;
 
     #[test]
+    fn an_allow_list_with_an_unreadable_id_is_refused() {
+        assert_eq!(ids(&json!(["AQID", "BAUG"])).ok(), Some(vec![vec![1, 2, 3], vec![4, 5, 6]]));
+        assert_eq!(ids(&Value::Null).ok(), Some(vec![]));
+        assert_eq!(ids(&json!([])).ok(), Some(vec![]));
+        // Dropped, it would leave an empty list, which offers every passkey for the site.
+        assert!(ids(&json!(["!!!"])).is_err());
+        assert!(ids(&json!(["AQID", 5])).is_err());
+        assert!(ids(&json!("AQID")).is_err());
+    }
+
+    #[test]
     fn frames_fit_the_browser() {
         let f = frame(&json!({ "ok": true }));
         assert_eq!(u32::from_ne_bytes(f[..4].try_into().unwrap()) as usize, f.len() - 4);
@@ -950,5 +986,7 @@ mod tests {
         assert_eq!(clean_name(" \u{7} ", false), "A program on this computer");
         // Cut by characters, never inside one.
         assert_eq!(clean_name(&"é".repeat(50), false), "é".repeat(40));
+        // Nor can it turn the heading around it backwards.
+        assert_eq!(clean_name("\u{202e}emorhC", false), "emorhC");
     }
 }

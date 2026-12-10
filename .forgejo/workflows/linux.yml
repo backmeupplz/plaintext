@@ -34,7 +34,7 @@ jobs:
       - name: GTK 4, libadwaita and D-Bus headers
         run: |
           s=; [ "$(id -u)" = 0 ] || s=sudo
-          $s apt-get update -qq && $s apt-get install -y -qq libgtk-4-dev libadwaita-1-dev libdbus-1-dev pkg-config
+          $s apt-get update -qq && $s apt-get install -y -qq libgtk-4-dev libadwaita-1-dev libdbus-1-dev libudev-dev pkg-config
           pkg-config --modversion gtk4 libadwaita-1
       - run: cargo clippy --locked --all-targets -- -D warnings
         working-directory: linux

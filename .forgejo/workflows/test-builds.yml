@@ -49,7 +49,7 @@ jobs:
         run: |
           s=; [ "$(id -u)" = 0 ] || s=sudo
           $s apt-get update -qq
-          $s apt-get install -y -qq libgtk-4-dev libadwaita-1-dev libdbus-1-dev pkg-config librsvg2-common \
+          $s apt-get install -y -qq libgtk-4-dev libadwaita-1-dev libdbus-1-dev libudev-dev pkg-config librsvg2-common \
             adwaita-icon-theme libglib2.0-bin desktop-file-utils appstream patchelf file curl jq
       - id: version
         env:

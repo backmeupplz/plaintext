@@ -10,13 +10,14 @@ use std::path::PathBuf;
 use std::rc::Rc;
 
 /// Where opened attachments go: memory-backed on systemd systems, readable only by this user.
-fn open_dir() -> PathBuf {
-    crate::store::runtime_dir().join("open")
+fn open_dir() -> std::io::Result<PathBuf> {
+    Ok(crate::store::runtime_dir()?.join("open"))
 }
 
 /// One account's (on sign-out), or everything (on lock, and at start: left over if the app was killed while unlocked).
 pub fn wipe(account: Option<&str>) {
-    let _ = std::fs::remove_dir_all(account.map_or_else(open_dir, |a| open_dir().join(crate::store::safe_name(a))));
+    let Ok(dir) = open_dir() else { return };
+    let _ = std::fs::remove_dir_all(account.map_or_else(|| dir.clone(), |a| dir.join(crate::store::safe_name(a))));
 }
 
 /// File names are cut to fit Linux's 255-byte limit, keeping the extension.
@@ -93,7 +94,8 @@ fn open_file(w: &gtk::Button, model: &Rc<Model>, r: &ItemRef, f: &FileData) {
         if m.locked.get() || m.known_one(&rr.account).is_none() {
             return; // locked or signed out while downloading: nothing goes on disk
         }
-        let dir = open_dir().join(crate::store::safe_name(&rr.account)).join(plaintext_ffi::new_item_id());
+        let Ok(dir) = open_dir() else { return m.say("Couldn't open the attachment on this computer: its private folder isn't safe to use.") };
+        let dir = dir.join(crate::store::safe_name(&rr.account)).join(plaintext_ffi::new_item_id());
         let path = dir.join(disk_name(&name));
         let written = std::fs::DirBuilder::new()
             .recursive(true)

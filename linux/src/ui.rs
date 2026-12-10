@@ -54,7 +54,7 @@ const ICONS: [(&str, &str); 2] = [
 ];
 
 fn install_icons(display: &gdk::Display) {
-    let root = crate::store::runtime_dir().join("icons");
+    let Ok(root) = crate::store::runtime_dir().map(|d| d.join("icons")) else { return };
     // In the hicolor theme every theme falls back to, so they're recolored like the theme's own.
     let dir = root.join("hicolor").join("scalable").join("actions");
     if std::fs::create_dir_all(&dir).is_err() {

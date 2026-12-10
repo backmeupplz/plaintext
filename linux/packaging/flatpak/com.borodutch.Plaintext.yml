@@ -16,7 +16,7 @@ finish-args:
   - --share=ipc
   - --socket=wayland
   - --socket=fallback-x11
-  - --device=dri
+  - --device=all # the security key for signing in (USB HID), and the GPU
   - --share=network # the sync server
   - --talk-name=org.freedesktop.secrets # the Secret Key, in the desktop's Secret Service
   - --system-talk-name=net.reactivated.Fprint # fingerprint unlock

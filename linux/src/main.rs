@@ -15,10 +15,15 @@ mod kit;
 mod model;
 mod native;
 mod onboarding;
+mod quick;
+mod seckey;
 mod settings;
+mod shortcut;
+mod signin_keys;
 mod sharing;
 mod store;
 mod team;
+mod tray;
 mod ui;
 mod unlock;
 
@@ -32,6 +37,16 @@ const APP_ID: &str = "com.borodutch.Plaintext";
 
 fn main() -> glib::ExitCode {
     let app = adw::Application::builder().application_id(APP_ID).build();
+    // For a key bound in the desktop's own settings where its portal can't add one (shortcut.rs): handed to the
+    // Plaintext that runs, or, with none running, this one starts as usual.
+    app.add_main_option("quick-access", glib::Char::from(b'q'), glib::OptionFlags::NONE, glib::OptionArg::None, "Open Quick Access in the running Plaintext", None);
+    app.connect_handle_local_options(|app, d| {
+        if d.contains("quick-access") && app.register(gio::Cancellable::NONE).is_ok() && app.is_remote() {
+            app.activate_action("quick-access", None);
+            return std::ops::ControlFlow::Break(glib::ExitCode::SUCCESS);
+        }
+        std::ops::ControlFlow::Continue(())
+    });
     // In the instance that runs (a second launch only hands over to it): left over if the app was killed while unlocked.
     app.connect_startup(|_| files::wipe(None));
     app.connect_activate(|app| {
@@ -63,15 +78,22 @@ fn build(app: &adw::Application) {
     stack.set_vexpand(true);
     toasts.set_child(Some(&outer));
     window.set_content(Some(&toasts));
+    let quick = quick::Quick::new(&model, &window);
+    let tray: Rc<RefCell<Option<Rc<tray::Tray>>>> = Rc::default();
 
     let home: Rc<RefCell<Option<home::Home>>> = Rc::default();
     let shown_toasts: Rc<RefCell<Vec<glib::WeakRef<adw::Toast>>>> = Rc::default();
     let show_screen = {
-        let (m, stack, home, win, st) = (model.clone(), stack.clone(), home.clone(), window.downgrade(), shown_toasts.clone());
+        let (m, stack, home, win, st, q, t) = (model.clone(), stack.clone(), home.clone(), window.downgrade(), shown_toasts.clone(), quick.clone(), tray.clone());
         move || {
             // Each screen is built afresh: a lock drops every widget that showed a secret, dialogs and toasts too.
             let screen = m.screen();
+            // The tray's Lock follows.
+            if let Some(t) = t.borrow().as_ref() {
+                t.refresh();
+            }
             if screen != Screen::Main {
+                q.hide();
                 if let Some(win) = win.upgrade() {
                     close_dialogs(&win);
                 }
@@ -230,7 +252,10 @@ fn build(app: &adw::Application) {
         model.warn(&format!("Plaintext couldn't read {}, so it won't change it this time. Check that file's owner and permissions.", store::config_dir().join("settings.json").display()));
     }
 
-    add_actions(app, &window, &model, &home);
+    // Quit from the tray's menu, Ctrl+Q or SIGTERM: closing quits instead of going back to the tray, until the window
+    // shows again (a busy quit and the unsaved-kit question close it a second time).
+    let quitting = Rc::new(std::cell::Cell::new(false));
+    add_actions(app, &window, &model, &home, &quitting);
 
     let m = model.clone();
     glib::timeout_add_seconds_local(15, move || {
@@ -246,6 +271,41 @@ fn build(app: &adw::Application) {
     });
     watch_screen_lock(&model);
     native::serve(&model, &window);
+    {
+        let (q, w, m, qt, t, m2) = (quick.clone(), window.downgrade(), model.clone(), quitting.clone(), tray.clone(), model.clone());
+        glib::spawn_future_local(async move {
+            let on = move |a| {
+                let Some(w) = w.upgrade() else { return };
+                let token = tray::take_token();
+                match a {
+                    tray::Action::Open => {
+                        if let Some(t) = token {
+                            w.set_startup_id(&t);
+                        }
+                        w.present();
+                    }
+                    tray::Action::QuickAccess => q.show(token),
+                    tray::Action::Lock => m.lock(),
+                    tray::Action::Quit => {
+                        qt.set(true);
+                        w.close();
+                        // A dialog took the close instead (libadwaita closes it): nothing is quitting.
+                        if w.is_visible() {
+                            qt.set(false);
+                        }
+                    }
+                }
+            };
+            *t.borrow_mut() = tray::start(on, move || native::app_unlocked(&m2)).await;
+        });
+    }
+    let quick_action = gio::SimpleAction::new("quick-access", None);
+    let q = quick.clone();
+    // From a second launch: GApplication hands its activation token to this one as the startup id already.
+    quick_action.connect_activate(move |_, _| q.show(None));
+    app.add_action(&quick_action);
+    let q = quick.clone();
+    glib::spawn_future_local(shortcut::bind(move |token| q.show(token), || {}));
     let m = model.clone();
     glib::spawn_future_local(async move {
         m.check_fingerprint().await;
@@ -256,8 +316,12 @@ fn build(app: &adw::Application) {
     guard_exit(app, &window, &model);
     // Quit was chosen over a Secret Key kept only in memory; asked again once the window is shown again.
     let quit_anyway = Rc::new(std::cell::Cell::new(false));
-    let q = quit_anyway.clone();
-    window.connect_show(move |_| q.set(false));
+    let (q, qt) = (quit_anyway.clone(), quitting.clone());
+    window.connect_show(move |_| {
+        q.set(false);
+        qt.set(false);
+        tray::set_background(false);
+    });
     // Ask before quitting would lose an account; true while it asks. A dialog in front takes the window's close
     // (libadwaita closes the dialog instead), so a second Ctrl+Q dismisses it; a second SIGTERM leaves it up.
     let asking = Rc::new(std::cell::Cell::new(false));
@@ -308,23 +372,42 @@ fn build(app: &adw::Application) {
         })
     };
     // SIGTERM (a logout or shutdown that doesn't wait, `kill`) closes as Ctrl+Q does, over any dialog that's up.
-    let (w, ask) = (window.downgrade(), ask_first.clone());
+    let (w, ask, qt) = (window.downgrade(), ask_first.clone(), quitting.clone());
     glib_unix::unix_signal_add_local(libc::SIGTERM, move || {
         let Some(w) = w.upgrade() else { return glib::ControlFlow::Continue };
         // Hidden, it's quitting and waits for the server with nothing left to lose: no waiting for it then.
-        if !w.is_visible() {
+        if !w.is_visible() && !tray::background() {
             std::process::exit(0);
         }
         if !ask(&w) {
             close_dialogs(&w);
+            qt.set(true);
             w.close();
+            if w.is_visible() {
+                qt.set(false);
+            }
         }
         glib::ControlFlow::Continue
     });
     // Closing the window quits: lock first, so the clipboard is cleared and sessions nothing can resume end.
-    let (m, app) = (model.clone(), app.clone());
+    let (m, app, qa) = (model.clone(), app.clone(), quit_anyway.clone());
     window.connect_close_request(move |w| {
+        // With a tray to come back from (Settings → Quick Access): locked as a screen lock would, and hidden. Its
+        // sessions stay, as after any lock; Quit in the tray's menu closes for real. Not mid-signup or sign-in.
+        let quit = quitting.get() || qa.get();
+        if !quit && tray::shown() && m.settings.borrow().keep_running && m.adding.get() == 0 && !m.busy() && m.screen() != Screen::Onboarding {
+            close_dialogs(w);
+            quick.hide();
+            m.lock();
+            tray::set_background(true);
+            w.set_visible(false);
+            return glib::Propagation::Stop;
+        }
+        // Quitting for real from here: hidden now means closing, not the tray (`native::shown`, `guard_exit`).
+        tray::set_background(false);
         if ask_first(w) {
+            // Asked, with the window up: Cancel leaves it, and the next close goes to the tray again.
+            quitting.set(false);
             return glib::Propagation::Stop;
         }
         // An unlock or a sign-out still waiting for the server: hidden, the window closes once it's done, so the session
@@ -433,8 +516,8 @@ fn guard_exit(app: &adw::Application, window: &adw::ApplicationWindow, model: &R
         let (m, app, w) = (Rc::downgrade(model), app.clone(), window.downgrade());
         move || {
             let (Some(m), Some(w)) = (m.upgrade(), w.upgrade()) else { return };
-            // Hidden, it's quitting: Quit was chosen, or nothing was at risk.
-            let want = if !w.is_visible() {
+            // Hidden, it's quitting: Quit was chosen, or nothing was at risk. In the tray it isn't.
+            let want = if !w.is_visible() && !tray::background() {
                 None
             } else if m.adding.get() > 0 {
                 Some("Adding an account: its Secret Key isn't stored yet")
@@ -476,7 +559,7 @@ fn guard_exit(app: &adw::Application, window: &adw::ApplicationWindow, model: &R
     });
 }
 
-fn add_actions(app: &adw::Application, window: &adw::ApplicationWindow, model: &Rc<Model>, home: &Rc<RefCell<Option<home::Home>>>) {
+fn add_actions(app: &adw::Application, window: &adw::ApplicationWindow, model: &Rc<Model>, home: &Rc<RefCell<Option<home::Home>>>, quitting: &Rc<std::cell::Cell<bool>>) {
     let action = |name: &str, accels: &[&str], f: Box<dyn Fn()>| {
         let a = gio::SimpleAction::new(name, None);
         a.connect_activate(move |_, _| f());
@@ -560,9 +643,14 @@ fn add_actions(app: &adw::Application, window: &adw::ApplicationWindow, model: &
     let w = window.clone();
     action("about", &[], Box::new(move || about(&w)));
     let quit = gio::SimpleAction::new("quit", None);
-    let w = window.clone();
+    let (w, q) = (window.clone(), quitting.clone());
     quit.connect_activate(move |_, _| {
+        q.set(true);
         w.close();
+        // A dialog took the close instead (libadwaita closes it), or Plaintext asked first: nothing is quitting.
+        if w.is_visible() {
+            q.set(false);
+        }
     });
     app.add_action(&quit);
     app.set_accels_for_action("app.quit", &["<Control>q"]);

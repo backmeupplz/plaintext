@@ -91,6 +91,8 @@ done
 # The system's GL driver (Mesa) loads into the app too, and the RPATH would hand it these older copies from the bundle,
 # which can lack symbols it was built against: every system with Mesa has its own.
 rm -f "$appdir/usr/lib/libelf.so.1" "$appdir/usr/lib/libzstd.so.1" "$appdir/usr/lib/libffi.so.8"
+# libudev (security keys) reads the system's own udev database, so it comes from the system as well.
+rm -f "$appdir/usr/lib/libudev.so.1"
 # GTK, libadwaita and much of what they load are LGPL: each bundled library's package's copyright file goes along.
 find "$appdir/usr/lib" -type f -name '*.so*' -printf '%P\n' | while read -r f; do
   dpkg -S "*/$multiarch/$f" | sed 's/: \/.*//' | tr ',' '\n' | sed 's/^ *//; s/:.*//'

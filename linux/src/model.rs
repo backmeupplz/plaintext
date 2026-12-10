@@ -844,15 +844,7 @@ impl Model {
         // A locked account's session is ended with its stored copy; it never leaves this call.
         let stored = if self.account(id).is_none() { self.keys.session(id).map(token_only) } else { None };
         // Forgotten here first: the server may take a while, and the app may be closed meanwhile.
-        self.keys.forget(id);
-        self.store_known(self.known().into_iter().filter(|o| o.id != id).collect());
-        self.inbox.borrow_mut().remove(id);
-        crate::files::wipe(Some(id));
-        if self.known().is_empty() {
-            self.epoch.set(self.epoch.get() + 1);
-            self.clear_screen();
-            self.screen_changed();
-        }
+        self.forget(id);
         let this = self.clone();
         let (id, server) = (id.to_string(), k.server.clone());
         self.signing_out.set(self.signing_out.get() + 1);
@@ -867,6 +859,37 @@ impl Model {
                 this.lock();
             }
         });
+    }
+
+    /// What signing out forgets on this computer: the account's keys, its place in the list, its Inbox and opened files.
+    fn forget(&self, id: &str) {
+        self.keys.forget(id);
+        self.store_known(self.known().into_iter().filter(|o| o.id != id).collect());
+        self.inbox.borrow_mut().remove(id);
+        crate::files::wipe(Some(id));
+        if self.known().is_empty() {
+            self.epoch.set(self.epoch.get() + 1);
+            self.clear_screen();
+            self.screen_changed();
+        }
+    }
+
+    /// The server deleted the account (`delete_account`, which already dropped Rust's copies and ended its sessions):
+    /// forget it here as signing out does, with nothing left to tell the server.
+    pub fn deleted(self: &Rc<Self>, id: &str) {
+        if self.known_one(id).is_none() {
+            return;
+        }
+        // Saved by `forget`.
+        self.settings.borrow_mut().session_ids.remove(id);
+        self.forget(id);
+        if self.locked.get() || self.known().is_empty() {
+            return;
+        }
+        self.reload();
+        if self.accounts.borrow().is_empty() {
+            self.lock();
+        }
     }
 
     // ----- Data -----

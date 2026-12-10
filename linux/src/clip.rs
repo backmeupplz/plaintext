@@ -56,8 +56,8 @@ mod imp {
             };
             let stream = stream.clone();
             Box::pin(async move {
-                let bytes = Zeroizing::new(bytes);
-                stream.write_all_future(bytes.to_vec(), io_priority).await.map_err(|(_, e)| e)?;
+                // Handed over and back whole, so the only copy is wiped when it's done.
+                stream.write_all_future(Zeroizing::new(bytes), io_priority).await.map_err(|(_, e)| e)?;
                 Ok(())
             })
         }

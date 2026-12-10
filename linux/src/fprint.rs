@@ -110,6 +110,11 @@ fn held(change: i32) -> u32 {
     })
 }
 
+/// A VerifyStatus signal from the unique name that owns fprintd's name right now, and nothing else.
+fn from_fprintd(sender: Option<&str>, owner: Option<&str>, name: &str) -> bool {
+    name == "VerifyStatus" && sender.is_some() && sender == owner
+}
+
 impl Verify {
     /// Claim the reader and wait for a finger. `progress` gets a sentence to show ("Lift your finger and try again");
     /// `on_done` gets the outcome once (a check cancelled mid-Claim may report before its delayed release; the next check waits for it).
@@ -147,10 +152,14 @@ impl Verify {
             }
             let tries = Rc::new(Cell::new(0u32));
             let me = this.clone();
+            let owner = dev.downgrade();
             let id = dev.connect_local("g-signal", false, move |args| {
+                let sender: Option<String> = args[1].get().ok().flatten();
                 let name: String = args[2].get().unwrap_or_default();
                 let params: glib::Variant = args[3].get().ok()?;
-                if name != "VerifyStatus" {
+                // Only fprintd's own: while it restarts the proxy has no owner to filter by, and another user's program
+                // on the system bus could send a match of its own.
+                if !from_fprintd(sender.as_deref(), owner.upgrade().and_then(|d| d.name_owner()).as_deref(), &name) {
                     return None;
                 }
                 let (result, done): (String, bool) = params.get()?;
@@ -236,6 +245,16 @@ impl Verify {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn only_fprintd_itself_reports_a_finger() {
+        assert!(super::from_fprintd(Some(":1.7"), Some(":1.7"), "VerifyStatus"));
+        assert!(!super::from_fprintd(Some(":1.9"), Some(":1.7"), "VerifyStatus"));
+        // fprintd restarting: no owner to compare with.
+        assert!(!super::from_fprintd(Some(":1.9"), None, "VerifyStatus"));
+        assert!(!super::from_fprintd(None, None, "VerifyStatus"));
+        assert!(!super::from_fprintd(Some(":1.7"), Some(":1.7"), "VerifyFingerSelected"));
+    }
+
     use super::*;
 
     #[test]

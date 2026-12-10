@@ -9,7 +9,7 @@ pkgdesc='Password manager that encrypts your vaults on your devices before any s
 arch=('x86_64')
 url='https://getplaintext.org'
 license=('MIT')
-depends=('gtk4' 'libadwaita' 'glib2' 'cairo' 'pango' 'libgcc' 'glibc' 'hicolor-icon-theme')
+depends=('gtk4' 'libadwaita' 'glib2' 'cairo' 'pango' 'libgcc' 'glibc' 'systemd-libs' 'hicolor-icon-theme')
 optdepends=('plaintext-bin: the plaintext command line'
             'fprintd: fingerprint unlock'
             'gnome-keyring: keeps the Secret Key, and fingerprint unlock, in a Secret Service'

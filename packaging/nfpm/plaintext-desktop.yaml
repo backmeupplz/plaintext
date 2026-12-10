@@ -29,6 +29,7 @@ overrides:
     depends:
       - libgtk-4-1 (>= 4.14)
       - libadwaita-1-0 (>= 1.5)
+      - libudev1 # security keys for signing in (nfpm doesn't run dpkg-shlibdeps)
       - libc6 (>= ${GLIBC})
     recommends: [librsvg2-common]
     suggests: [plaintext, fprintd, gnome-keyring, howdy]
@@ -37,5 +38,6 @@ overrides:
     depends:
       - libgtk-4.so.1()(64bit)
       - libadwaita-1.so.0()(64bit)
+      - libudev.so.1()(64bit)
       - libc.so.6(GLIBC_${GLIBC})(64bit)
     suggests: [plaintext, fprintd, gnome-keyring]

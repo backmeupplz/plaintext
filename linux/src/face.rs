@@ -70,6 +70,10 @@ pub async fn missing() -> Option<&'static str> {
     }
     let Ok(p) = authority().await else { return Some(NO_ANSWER) };
     match check(&p, false, "").await {
+        // A Flatpak can't install a polkit action, and its people have no linux folder to copy it from.
+        Err(e) if e.message().contains("is not registered") && std::env::var_os("FLATPAK_ID").is_some() => {
+            Some("Face unlock needs Plaintext's polkit action, which the Flatpak can't install. The .deb, .rpm and AUR packages include it.")
+        }
         Err(e) if e.message().contains("is not registered") => {
             Some("Plaintext's polkit action isn't installed yet: copy com.borodutch.Plaintext.policy from Plaintext's linux folder into /usr/share/polkit-1/actions.")
         }

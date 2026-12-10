@@ -167,6 +167,8 @@ pub fn settings(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>) {
     page.add(&security);
     page.add(&clients);
 
+    page.add(&quick_group(model));
+
     let items = adw::PreferencesGroup::new();
     items.set_title("Items");
     let recent = adw::SwitchRow::new();
@@ -213,6 +215,43 @@ pub fn settings(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>) {
     }
     page.add(&data);
     d.present(Some(parent));
+}
+
+/// What Settings says about the shortcut that opens Quick Access.
+fn shortcut_text(s: &crate::shortcut::Status) -> String {
+    use crate::shortcut::Status;
+    match s {
+        Status::Asking => "Asking your desktop for a shortcut…".into(),
+        Status::Bound(t) if !t.is_empty() => format!("{t} in any app. Change it in your desktop's keyboard settings."),
+        Status::Bound(_) => "Set its key in your desktop's keyboard settings, under Plaintext.".into(),
+        Status::Unavailable => "Your desktop doesn't let apps add a shortcut. Bind a key to plaintext-desktop --quick-access in its keyboard settings.".into(),
+    }
+}
+
+/// Quick Access (the tray's menu or a shortcut, quick.rs) and keeping Plaintext in the tray when its window closes.
+fn quick_group(model: &Rc<Model>) -> adw::PreferencesGroup {
+    let g = group("Quick Access");
+    g.set_description(Some("A small search window over your unlocked vaults, to copy a username, password or one-time code into another app. It copies; it can't type into other apps on Linux."));
+    let keep = adw::SwitchRow::new();
+    keep.set_title("Keep running in the background");
+    keep.set_subtitle(if crate::tray::shown() {
+        "When its window closes, Plaintext locks and stays in the tray, for Quick Access and the browser extension."
+    } else {
+        "Your panel shows no tray icons right now, so closing the window quits Plaintext. On GNOME, the AppIndicator extension adds a tray."
+    });
+    keep.set_active(model.settings.borrow().keep_running);
+    let m = model.clone();
+    keep.connect_active_notify(move |r| {
+        m.settings.borrow_mut().keep_running = r.is_active();
+        m.save_settings();
+    });
+    g.add(&keep);
+    let key = adw::ActionRow::new();
+    key.set_title("Shortcut");
+    key.set_subtitle(&shortcut_text(&crate::shortcut::status()));
+    key.set_subtitle_selectable(true);
+    g.add(&key);
+    g
 }
 
 /// Each account: its page on activation, then Add account.
@@ -583,6 +622,7 @@ fn account_content(
     } else {
         page.add(&crate::team::group(model, k, again));
         page.add(&device_group(model, k, verify));
+        page.add(&crate::signin_keys::group_for(model, k));
         let g = group("Emergency Kit and password");
         let kit = adw::ActionRow::new();
         kit.set_title("Emergency Kit");
@@ -633,8 +673,162 @@ fn account_content(
         );
     });
     out.add(&b);
+    // Only while it's open: deleting needs its session, and whoever opened another account mustn't delete this one.
+    if info.is_some() {
+        let del = ui::button("Delete account", &["flat", "error"]);
+        del.set_halign(gtk::Align::Center);
+        del.set_margin_top(6);
+        let (m, kk, dd) = (model.clone(), k.clone(), d.downgrade());
+        del.connect_clicked(move |b| {
+            if m.locked.get() || m.account(&kk.id).is_none() {
+                return;
+            }
+            if m.keys.secret_key(&kk.id).is_none() {
+                return m.say("This computer lost its copy of the Secret Key. Sign in again with your Emergency Kit.");
+            }
+            delete_account(b, &m, &kk, dd.clone());
+        });
+        out.add(&del);
+    }
     page.add(&out);
     page
+}
+
+/// What deleting an account says goes, in the CLI's words (UI.md "Deleting the account"); `billed` is its plan's
+/// store, when it has a plan.
+fn delete_text(name: &str, plan: Option<Option<&str>>) -> String {
+    let mut t = format!(
+        "This deletes {name} for good, with its agents, inbox and share links, and every vault nobody else uses. Vaults you share stay with the other members. Nobody can undo this or recover the data."
+    );
+    match plan {
+        None => {}
+        Some(Some("play")) => t.push_str("\n\nIts plan ends with it, but its Google Play subscription doesn't: cancel it first in Google Play, or it keeps renewing."),
+        Some(Some("apple")) => t.push_str("\n\nIts plan ends with it, but its App Store subscription doesn't: cancel it first in the App Store, or it keeps renewing."),
+        Some(_) => t.push_str("\n\nIts plan ends with it, and a subscription is cancelled right away. On Plaintext Cloud, the paid time it had left is refunded if you write to support@borodutch.com from the email address you paid with."),
+    }
+    t
+}
+
+const LIMITED_NOTE: &str = "A shared vault that counts against your storage is deleted for everyone if none of the others has room for it, unless you created it, still own it and this computer can open it: then your account can't be deleted until one of them has room or you remove them.";
+
+pub type PasswordRun = Rc<dyn Fn(Zeroizing<String>) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), String>>>>>;
+
+/// A dialog that asks for the account's password to confirm `yes`: `text`, then `extra` (shown or hidden by the
+/// caller), the password, and the button. `run` gets the password; Ok closes the dialog, Err shows in it. It can't be
+/// closed while `run` works, since whether it worked shows here.
+pub fn password_dialog(parent: &impl IsA<gtk::Widget>, title: &str, text: &str, extra: Option<&gtk::Widget>, yes: &'static str, destructive: bool, run: PasswordRun) -> adw::Dialog {
+    let d = adw::Dialog::new();
+    d.set_title(title);
+    d.set_content_width(460);
+    let body = vbox(12);
+    body.append(&label(text, &[]));
+    if let Some(e) = extra {
+        body.append(e);
+    }
+    let list = boxed_list();
+    let pw = adw::PasswordEntryRow::new();
+    pw.set_title("Password");
+    list.append(&pw);
+    body.append(&list);
+    body.append(&label("Enter this account's password to confirm.", &["muted", "caption"]));
+    let error = ui::note("error");
+    body.append(&error);
+    let go = if destructive { ui::button(yes, &["destructive-action", "pill"]) } else { ui::pill(yes, true) };
+    go.set_sensitive(false);
+    body.append(&go);
+    let g = go.downgrade();
+    pw.connect_changed(move |e| {
+        if let Some(g) = g.upgrade() {
+            g.set_sensitive(!e.text().is_empty());
+        }
+    });
+    let g = go.downgrade();
+    pw.connect_entry_activated(move |_| {
+        if let Some(g) = g.upgrade().filter(|g| g.is_sensitive()) {
+            g.emit_clicked();
+        }
+    });
+    let busy = Rc::new(std::cell::Cell::new(false));
+    d.set_can_close(false);
+    let b2 = busy.clone();
+    d.connect_close_attempt(move |d| {
+        if !b2.get() {
+            d.force_close();
+        }
+    });
+    let (dd, pw_w) = (d.downgrade(), pw.downgrade());
+    go.connect_clicked(move |b| {
+        let Some(pw) = pw_w.upgrade() else { return };
+        if pw.text().is_empty() || busy.get() {
+            return;
+        }
+        busy.set(true);
+        ui::set_busy(b, true, yes);
+        ui::set_note(&error, None);
+        let fut = run(Zeroizing::new(pw.text().to_string()));
+        pw.set_text("");
+        let (dd, error, b, busy) = (dd.clone(), error.clone(), b.clone(), busy.clone());
+        glib::spawn_future_local(async move {
+            let r = fut.await;
+            busy.set(false);
+            ui::set_busy(&b, false, yes);
+            match r {
+                Ok(()) => {
+                    if let Some(d) = dd.upgrade() {
+                        d.force_close();
+                    }
+                }
+                Err(t) => ui::set_note(&error, Some(&t)),
+            }
+        });
+    });
+    let tv = adw::ToolbarView::new();
+    tv.add_top_bar(&adw::HeaderBar::new());
+    tv.set_content(Some(&ui::page_body(&body, 460)));
+    d.set_child(Some(&tv));
+    d.present(Some(parent));
+    pw.grab_focus();
+    d
+}
+
+/// Delete the account on its server for good, as `plaintext account delete` does (DESIGN "Deleting an account"): the
+/// password, then the server's refusal in the dialog, or the account forgotten here as a sign-out does.
+fn delete_account(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>, k: &Known, settings: glib::WeakRef<adw::PreferencesDialog>) {
+    let plan = model.account(&k.id).and_then(|a| a.plan);
+    let limited = label(LIMITED_NOTE, &["muted", "caption"]);
+    limited.set_visible(false);
+    // Asked fresh, as the CLI does: a restored session guesses until its first sync.
+    let (m, id, l) = (model.clone(), k.id.clone(), limited.downgrade());
+    glib::spawn_future_local(async move {
+        let limited = m.call(move |c| c.storage_limited(id)).await.unwrap_or(false);
+        if let Some(l) = l.upgrade() {
+            l.set_visible(limited);
+        }
+    });
+    let (m, kk) = (model.clone(), k.clone());
+    let run: PasswordRun = Rc::new(move |password| {
+        let (m, kk, settings) = (m.clone(), kk.clone(), settings.clone());
+        Box::pin(async move {
+            let sk = m.keys.secret_key(&kk.id).ok_or("This computer lost its copy of the Secret Key. Sign in again with your Emergency Kit.")?.to_string();
+            let e = m.epoch();
+            let id = kk.id.clone();
+            match m.call(move |c| c.delete_account(id, sk, password.to_string())).await {
+                Ok(()) => {
+                    // Gone on the server, a lock meanwhile or not: forgotten here too.
+                    if let Some(s) = settings.upgrade() {
+                        s.close();
+                    }
+                    m.deleted(&kk.id);
+                    m.toast(&format!("Deleted {}", kk.name()));
+                    Ok(())
+                }
+                Err(x) if m.epoch() == e => Err(error_text(&x)),
+                Err(_) => Ok(()),
+            }
+        })
+    });
+    let text = delete_text(&k.name(), plan.as_ref().map(|p| p.billed.as_deref()));
+    password_dialog(parent, "Delete account", &text, Some(limited.upcast_ref()), "Delete account", true, run);
 }
 
 /// A locked account: its password, then its security key when it asks for one.
@@ -711,10 +905,17 @@ fn unlock_group(model: &Rc<Model>, k: &Known, refresh: &Rc<dyn Fn()>, again: &Rc
 /// Add a device: the sign-in code, after a fingerprint where there's a reader; it hides itself after a minute.
 fn device_group(model: &Rc<Model>, k: &Known, verify: &Rc<RefCell<Option<Verify>>>) -> adw::PreferencesGroup {
     let g = group("Add a device");
-    g.set_description(Some("On the new device, choose Sign in, then Scan from another device. This code holds your Secret Key, so only show it to your own devices."));
+    g.set_description(Some(
+        "On the new device, choose Sign in, then Show a code to scan, and scan it here. Or show this computer's code for the new device to scan: choose Scan from another device there. That code holds your Secret Key, so only show it to your own devices.",
+    ));
     let b = vbox(10);
+    // Stacked: side by side they don't fit a narrow window.
+    let buttons = vbox(10);
+    let scan = ui::pill("Scan a code on the new device…", false);
     let show = ui::pill("Show the code", false);
-    show.set_halign(gtk::Align::Start);
+    buttons.append(&scan);
+    buttons.append(&show);
+    buttons.set_halign(gtk::Align::Start);
     let status = label("", &["muted"]);
     status.set_visible(false);
     let code = gtk::DrawingArea::new();
@@ -738,7 +939,7 @@ fn device_group(model: &Rc<Model>, k: &Known, verify: &Rc<RefCell<Option<Verify>
     let hide = ui::button("Hide it now", &["flat"]);
     hide_row.append(&hide);
     hide_row.set_visible(false);
-    b.append(&show);
+    b.append(&buttons);
     b.append(&status);
     b.append(&code);
     b.append(&hide_row);
@@ -796,56 +997,214 @@ fn device_group(model: &Rc<Model>, k: &Known, verify: &Rc<RefCell<Option<Verify>
             });
         })
     };
-    let (m, verify, status) = (model.clone(), verify.clone(), status.downgrade());
-    let asking = Rc::new(std::cell::Cell::new(false));
-    show.connect_clicked(move |b| {
-        if asking.get() || verify.borrow().as_ref().is_some_and(Verify::running) {
-            return;
-        }
-        asking.set(true);
-        let (m, verify, status, reveal, asking, b) = (m.clone(), verify.clone(), status.clone(), reveal.clone(), asking.clone(), b.downgrade());
-        glib::spawn_future_local(async move {
-            // Not looked at yet, or fprintd didn't answer last time: ask now.
-            if m.fingerprint.get().is_none() {
-                if let Some(s) = status.upgrade() {
-                    s.set_visible(true);
-                    s.set_text("Checking the fingerprint reader…");
-                }
-                m.check_fingerprint().await;
+    // Whoever sits at an unlocked Plaintext mustn't hand the Secret Key out on their own: a finger first where there's
+    // a reader, as for the kit's code. `then` runs once it matched (or right away without a reader).
+    // Bumped by each check and by Scan: a check that was replaced (cancelled, or answering late) does nothing.
+    let current = Rc::new(std::cell::Cell::new(0u32));
+    let gate: Rc<dyn Fn(&gtk::Widget, String, Rc<dyn Fn()>)> = {
+        let (m, verify, status, current) = (model.clone(), verify.clone(), status.downgrade(), current.clone());
+        Rc::new(move |b, prompt, then| {
+            let n = current.get() + 1;
+            current.set(n);
+            // A check still waiting for the other purpose (Show the code, an earlier device) stops: a touch meant for
+            // this one mustn't answer that one. The next check waits for the reader to be let go.
+            if let Some(v) = verify.borrow_mut().take().filter(Verify::running) {
+                v.cancel();
             }
-            asking.set(false);
-            if let Some(s) = status.upgrade() {
-                s.set_visible(false);
-            }
-            // Settings closed or the app locked meanwhile: a check started now would hold the reader with nothing to stop it.
-            if m.locked.get() || !b.upgrade().is_some_and(|b| b.is_mapped()) {
-                return;
-            }
-            let Some(status) = status.upgrade() else { return };
-            // Only a definite no reader (or no finger) opens it without one: fprintd not answering keeps it gated.
-            if m.fingerprint.get() == Some(false) {
-                return reveal();
-            }
-            status.set_visible(true);
-            status.set_text("Touch the fingerprint reader to show the code.");
-            let (s1, s2, m2) = (status.clone(), status.clone(), m.clone());
-            *verify.borrow_mut() = Some(Verify::start(
-                move |t| s1.set_text(t),
-                move |o| match o {
-                    Outcome::Matched => reveal(),
-                    Outcome::Failed(t) => {
-                        s2.set_text(&format!("{} Try again, or type the Secret Key from your Emergency Kit on the new device.", crate::fprint::reason(&t)));
-                        // Gone, the reader stops gating it (an error from fprintd doesn't count as gone).
-                        glib::spawn_future_local(async move {
-                            m2.check_fingerprint().await;
-                        });
+            let (m, verify, status, b, current) = (m.clone(), verify.clone(), status.clone(), b.downgrade(), current.clone());
+            glib::spawn_future_local(async move {
+                // Not looked at yet, or fprintd didn't answer last time: ask now.
+                if m.fingerprint.get().is_none() {
+                    if let Some(s) = status.upgrade() {
+                        s.set_visible(true);
+                        s.set_text("Checking the fingerprint reader…");
                     }
-                    Outcome::Cancelled => s2.set_visible(false),
-                },
-            ));
-        });
+                    m.check_fingerprint().await;
+                }
+                if let Some(s) = status.upgrade() {
+                    s.set_visible(false);
+                }
+                // Settings closed, the app locked or Scan chosen meanwhile: a check started now would hold the reader with
+                // nothing to stop it.
+                if m.locked.get() || !b.upgrade().is_some_and(|b| b.is_mapped()) || current.get() != n {
+                    return;
+                }
+                let Some(status) = status.upgrade() else { return };
+                // Only a definite no reader (or no finger) opens it without one: fprintd not answering keeps it gated.
+                if m.fingerprint.get() == Some(false) {
+                    return then();
+                }
+                status.set_visible(true);
+                status.set_text(&prompt);
+                let (s1, s2, m2, c1, c2) = (status.clone(), status.clone(), m.clone(), current.clone(), current.clone());
+                let started = Verify::start(
+                    move |t| {
+                        if c1.get() == n {
+                            s1.set_text(t)
+                        }
+                    },
+                    move |o| match o {
+                        _ if c2.get() != n => {}
+                        Outcome::Matched => {
+                            s2.set_visible(false);
+                            then()
+                        }
+                        Outcome::Failed(t) => {
+                            s2.set_text(&format!("{} Try again, or type the Secret Key from your Emergency Kit on the new device.", crate::fprint::reason(&t)));
+                            // Gone, the reader stops gating it (an error from fprintd doesn't count as gone).
+                            glib::spawn_future_local(async move {
+                                m2.check_fingerprint().await;
+                            });
+                        }
+                        Outcome::Cancelled => s2.set_visible(false),
+                    },
+                );
+                // The slot is the account page's, shared by every account's group: a check another one left running
+                // stops, or it would hold the reader and answer this prompt's touch.
+                if let Some(old) = verify.borrow_mut().replace(started).filter(Verify::running) {
+                    old.cancel();
+                }
+            });
+        })
+    };
+    let g2 = gate.clone();
+    show.connect_clicked(move |b| g2(b.upcast_ref(), "Touch the fingerprint reader to show the code.".into(), reveal.clone()));
+    let (m, kk, st, v) = (model.clone(), k.clone(), status.downgrade(), verify.clone());
+    scan.connect_clicked(move |b| {
+        current.set(current.get() + 1);
+        if let Some(s) = st.upgrade() {
+            s.set_visible(false);
+        }
+        // Show the code's check, if it's waiting: a touch while pasting mustn't bring the Secret Key's code up.
+        if let Some(v) = v.borrow_mut().take().filter(Verify::running) {
+            v.cancel();
+        }
+        scan_new_device(b, &m, &kk, gate.clone());
     });
     g
+}
+
+/// The other way round from Show the code: the new device shows a code (Sign in → Show a code to scan), pasted here or
+/// read from a photo or screenshot of it. It names the device asking and where from; once confirmed and a finger
+/// matched, the new device gets the username and Secret Key sealed to it, never a session, and still needs the password.
+fn scan_new_device(parent: &gtk::Button, model: &Rc<Model>, k: &Known, gate: Rc<dyn Fn(&gtk::Widget, String, Rc<dyn Fn()>)>) {
+    let d = adw::Dialog::new();
+    d.set_title("Scan a code on the new device");
+    d.set_content_width(460);
+    let body = vbox(12);
+    body.append(&label("On the new device, choose Sign in, then Show a code to scan. Copy that code here, or pick a screenshot or photo of it.", &["muted"]));
+    let list = boxed_list();
+    let pasted = adw::EntryRow::new();
+    pasted.set_title("Paste the code");
+    pasted.add_css_class("monospace");
+    list.append(&pasted);
+    body.append(&list);
+    let image = ui::pill("Choose an image of the code…", false);
+    body.append(&image);
+    let error = ui::note("error");
+    body.append(&error);
+    let go = ui::pill("Use this code", true);
+    body.append(&go);
+    let busy = Rc::new(std::cell::Cell::new(false));
+    let submit: Rc<dyn Fn(String)> = {
+        let (m, kk, dd, error, go, busy, parent) = (model.clone(), k.clone(), d.downgrade(), error.clone(), go.downgrade(), busy.clone(), parent.downgrade());
+        Rc::new(move |code: String| {
+            let code = code.trim().to_string();
+            if busy.get() || code.is_empty() {
+                return;
+            }
+            if !plaintext_ffi::is_pairing_code(code.clone()) {
+                return ui::set_note(&error, Some("That isn't a code from a new device's sign-in screen."));
+            }
+            busy.set(true);
+            ui::set_note(&error, None);
+            if let Some(g) = go.upgrade() {
+                ui::set_busy(&g, true, "Use this code");
+            }
+            let (m, kk, dd, error, go, busy, parent, gate) = (m.clone(), kk.clone(), dd.clone(), error.clone(), go.clone(), busy.clone(), parent.clone(), gate.clone());
+            let e = m.epoch();
+            glib::spawn_future_local(async move {
+                let id = kk.id.clone();
+                let r = m.call(move |c| c.pairing_request(id, code)).await;
+                busy.set(false);
+                if let Some(g) = go.upgrade() {
+                    ui::set_busy(&g, false, "Use this code");
+                }
+                if m.epoch() != e {
+                    return;
+                }
+                let ask = match r {
+                    Ok(a) => a,
+                    Err(x) => return ui::set_note(&error, Some(&error_text(&x))),
+                };
+                let Some(parent) = parent.upgrade() else { return };
+                if let Some(d) = dd.upgrade() {
+                    d.force_close();
+                }
+                confirm_new_device(&parent, &m, &kk, ask, gate);
+            });
+        })
+    };
+    let (s, p) = (submit.clone(), pasted.downgrade());
+    go.connect_clicked(move |_| {
+        if let Some(p) = p.upgrade() {
+            s(p.text().to_string());
+        }
+    });
+    let s = submit.clone();
+    pasted.connect_entry_activated(move |e| s(e.text().to_string()));
+    let (s, error) = (submit.clone(), error.clone());
+    image.connect_clicked(move |b| {
+        let (s, error) = (s.clone(), error.clone());
+        crate::kit::choose_qr_image(b, move |code| match code {
+            Some(code) => s(code),
+            None => ui::set_note(&error, Some("There's no QR code in that image.")),
+        });
+    });
+    let tv = adw::ToolbarView::new();
+    tv.add_top_bar(&adw::HeaderBar::new());
+    tv.set_content(Some(&ui::page_body(&body, 460)));
+    d.set_child(Some(&tv));
+    d.present(Some(parent));
+    pasted.grab_focus();
+}
+
+/// Who asks, said plainly, before the Secret Key goes anywhere.
+fn confirm_new_device(parent: &gtk::Button, model: &Rc<Model>, k: &Known, ask: std::sync::Arc<plaintext_ffi::PairingAsk>, gate: Rc<dyn Fn(&gtk::Widget, String, Rc<dyn Fn()>)>) {
+    let device = ask.device();
+    let ip = ask.ip();
+    let body = format!(
+        "Only do this for a code on a screen in front of you. Someone who shows you a code, on a call say, is trying to get into your account. That device gets your username and Secret Key, and still needs your password.{}",
+        if ip.is_empty() { String::new() } else { format!(" It asked from {ip}.") }
+    );
+    let (m, kk, p) = (model.clone(), k.clone(), parent.downgrade());
+    ui::confirm(parent, &format!("Sign in {device} as {}?", k.name()), &body, "Sign it in", move || {
+        let Some(p) = p.upgrade() else { return };
+        let prompt = format!("Touch the fingerprint reader to sign in {device}.");
+        let (m, kk, ask, device) = (m.clone(), kk.clone(), ask.clone(), device.clone());
+        let then: Rc<dyn Fn()> = Rc::new(move || {
+            if m.locked.get() || m.account(&kk.id).is_none() {
+                return;
+            }
+            let Some(sk) = m.keys.secret_key(&kk.id) else {
+                return m.say("This computer lost its copy of the Secret Key. Sign in again with your Emergency Kit.");
+            };
+            let (m, ask, device) = (m.clone(), ask.clone(), device.clone());
+            let e = m.epoch();
+            glib::spawn_future_local(async move {
+                let sk = sk.to_string();
+                let r = m.call(move |c| c.answer_pairing(ask, sk)).await;
+                if m.epoch() != e {
+                    return;
+                }
+                match r {
+                    Ok(()) => m.toast(&format!("{device} is signing in: type your password there")),
+                    Err(x) => m.show(&x),
+                }
+            });
+        });
+        gate(p.upcast_ref(), prompt.clone(), then);
+    });
 }
 
 /// This account's devices, each but this computer's with Sign out.
@@ -1072,11 +1431,20 @@ fn change_password(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>, k: &Known,
     old.grab_focus();
 }
 
-const FORMATS: [(ImportFormat, &str); 3] = [
+const FORMATS: [(ImportFormat, &str); 4] = [
     (ImportFormat::OnePux, "1Password (.1pux)"),
     (ImportFormat::Bitwarden, "Bitwarden (.json)"),
     (ImportFormat::Csv, "CSV (KeePass, browsers)"),
+    (ImportFormat::Cxf, "Credential Exchange (.json)"),
 ];
+
+/// Where the chosen format's items go: Credential Exchange has no vaults, so everything lands in one.
+fn import_note(f: ImportFormat) -> &'static str {
+    match f {
+        ImportFormat::Cxf => "Items go into your Personal vault, with the other app's collections as tags.",
+        _ => "Items go into vaults with the same names as in your old password manager. From KeePass or KeePassXC, export a CSV file.",
+    }
+}
 
 /// Import: the format and account, then the file.
 pub fn import_dialog(parent: &gtk::Widget, model: &Rc<Model>) {
@@ -1103,7 +1471,9 @@ pub fn import_dialog(parent: &gtk::Widget, model: &Rc<Model>) {
         list.append(&account);
     }
     body.append(&list);
-    body.append(&label("Items go into vaults with the same names as in your old password manager. From KeePass or KeePassXC, export a CSV file.", &["muted", "caption"]));
+    let note = label(import_note(FORMATS[0].0), &["muted", "caption"]);
+    body.append(&note);
+    format.connect_selected_notify(move |c| note.set_text(import_note(FORMATS[c.selected() as usize % FORMATS.len()].0)));
     body.append(&label("Export unencrypted from your old password manager, import here, then delete the export file.", &["warning-note"]));
     let go = ui::pill("Choose file…", true);
     body.append(&go);

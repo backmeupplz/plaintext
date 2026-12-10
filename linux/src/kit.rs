@@ -214,6 +214,23 @@ pub fn read_qr(texture: &gdk::Texture) -> Option<String> {
     img.detect_grids().into_iter().find_map(|g| g.decode().ok().map(|(_, s)| s))
 }
 
+/// Pick an image (a photo, a screenshot) and read the QR code in it: `done` gets its text, or None when there's none.
+/// Nothing when the picker is cancelled.
+pub fn choose_qr_image(from: &impl IsA<gtk::Widget>, done: impl Fn(Option<String>) + 'static) {
+    let d = gtk::FileDialog::new();
+    let filter = gtk::FileFilter::new();
+    filter.add_pixbuf_formats();
+    filter.set_name(Some("Images"));
+    let filters = gtk::gio::ListStore::new::<gtk::FileFilter>();
+    filters.append(&filter);
+    d.set_filters(Some(&filters));
+    let win = from.root().and_downcast::<gtk::Window>();
+    d.open(win.as_ref(), gtk::gio::Cancellable::NONE, move |r| {
+        let Ok(file) = r else { return };
+        done(gdk::Texture::from_file(&file).ok().and_then(|t| read_qr(&t)));
+    });
+}
+
 #[cfg(test)]
 mod tests {
     #[test]

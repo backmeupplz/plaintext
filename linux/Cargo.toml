@@ -38,6 +38,10 @@ zeroize = "1"
 sha2 = "0.10"
 libc = "0.2"
 glib-unix = "0.22"
+# Adding a security key for signing in asks the key itself, as the CLI does. Links libudev.
+ctap-hid-fido2 = "3.6"
+# Waiting for a portal request's answer (gio already builds it).
+futures-channel = "0.3"
 
 # As in the root workspace: unoptimized, the key derivation alone makes unlocking take seconds.
 [profile.dev.package.argon2]

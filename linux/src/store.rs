@@ -101,6 +101,8 @@ pub struct Settings {
     pub link_page: String,
     /// The browsers and CLIs paired with the app.
     pub paired: Vec<Paired>,
+    /// Closing the window leaves Plaintext running, locked, in the tray (when there's a tray to show it).
+    pub keep_running: bool,
     /// The file on disk couldn't be read nor moved aside: never overwrite it.
     #[serde(skip)]
     pub read_only: bool,
@@ -122,6 +124,7 @@ impl Default for Settings {
             session_ids: HashMap::new(),
             link_page: String::new(),
             paired: vec![],
+            keep_running: true,
             read_only: false,
         }
     }
@@ -143,15 +146,40 @@ pub fn data_dir() -> PathBuf {
     std::env::var_os("PLAINTEXT_DESKTOP_HOME").map(|h| PathBuf::from(h).join("data")).unwrap_or_else(|| xdg("XDG_DATA_HOME", ".local/share").join("plaintext-desktop"))
 }
 
-/// `$XDG_RUNTIME_DIR/plaintext-desktop` (memory-backed and this user's only), or the cache folder without one.
-pub fn runtime_dir() -> PathBuf {
+/// `$XDG_RUNTIME_DIR/plaintext-desktop` (memory-backed and this user's only), or the cache folder without one. An
+/// error when it isn't a folder of this user's that only they can enter (someone else made it first in a shared
+/// cache folder, say): the socket, opened attachments and icons never go into it then.
+pub fn runtime_dir() -> std::io::Result<PathBuf> {
     let d = std::env::var_os("XDG_RUNTIME_DIR")
         .map(PathBuf::from)
         .filter(|p| p.is_absolute())
         .map(|p| p.join("plaintext-desktop"))
         .unwrap_or_else(|| xdg("XDG_CACHE_HOME", ".cache").join("plaintext-desktop"));
-    let _ = private_dir(&d);
-    d
+    // Looked at without following a link: a link to a folder of this user's mustn't get that folder chmodded.
+    if let Err(e) = std::fs::symlink_metadata(&d) {
+        if e.kind() != std::io::ErrorKind::NotFound {
+            return Err(e);
+        }
+        std::os::unix::fs::DirBuilderExt::mode(std::fs::DirBuilder::new().recursive(true), 0o700).create(&d)?;
+    }
+    // SAFETY: geteuid has no preconditions and can't fail.
+    let uid = unsafe { libc::geteuid() };
+    let m = std::fs::symlink_metadata(&d)?;
+    // Made by an older version, or with a umask that left it open: closed again, if it's ours.
+    if m.is_dir() && std::os::unix::fs::MetadataExt::uid(&m) == uid {
+        std::fs::set_permissions(&d, std::fs::Permissions::from_mode(0o700))?;
+    }
+    owned_private(&std::fs::symlink_metadata(&d)?, uid)?;
+    Ok(d)
+}
+
+/// A real folder (not a link to one), owned by `uid`, that nobody else can enter or write to.
+fn owned_private(m: &std::fs::Metadata, uid: u32) -> std::io::Result<()> {
+    use std::os::unix::fs::MetadataExt;
+    if !m.is_dir() || m.uid() != uid || m.mode() & 0o077 != 0 {
+        return Err(std::io::Error::new(std::io::ErrorKind::PermissionDenied, "it isn't a folder of this user's that only they can open"));
+    }
+    Ok(())
 }
 
 fn private_dir(p: &PathBuf) -> std::io::Result<()> {
@@ -375,6 +403,27 @@ impl Keychain {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn only_a_private_folder_of_ours_holds_the_socket() {
+        use std::os::unix::fs::PermissionsExt;
+        let d = std::env::temp_dir().join(format!("plaintext-private-test-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let uid = unsafe { libc::geteuid() };
+        std::fs::set_permissions(&d, std::fs::Permissions::from_mode(0o700)).unwrap();
+        assert!(super::owned_private(&std::fs::symlink_metadata(&d).unwrap(), uid).is_ok());
+        // Someone else's, or one others can enter, or a link to one: refused.
+        assert!(super::owned_private(&std::fs::symlink_metadata(&d).unwrap(), uid + 1).is_err());
+        std::fs::set_permissions(&d, std::fs::Permissions::from_mode(0o750)).unwrap();
+        assert!(super::owned_private(&std::fs::symlink_metadata(&d).unwrap(), uid).is_err());
+        std::fs::set_permissions(&d, std::fs::Permissions::from_mode(0o700)).unwrap();
+        let link = d.with_extension("link");
+        let _ = std::fs::remove_file(&link);
+        std::os::unix::fs::symlink(&d, &link).unwrap();
+        assert!(super::owned_private(&std::fs::symlink_metadata(&link).unwrap(), uid).is_err());
+        let _ = std::fs::remove_file(&link);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
     use super::*;
 
     #[test]

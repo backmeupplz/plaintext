@@ -918,21 +918,10 @@ fn scan_page(flow: &Rc<Flow>) -> adw::NavigationPage {
     pasted.connect_entry_activated(move |e| s(&e.text()));
     let (s, error) = (submit.clone(), error.clone());
     image.connect_clicked(move |b| {
-        let d = gtk::FileDialog::new();
-        let filter = gtk::FileFilter::new();
-        filter.add_pixbuf_formats();
-        filter.set_name(Some("Images"));
-        let filters = gtk::gio::ListStore::new::<gtk::FileFilter>();
-        filters.append(&filter);
-        d.set_filters(Some(&filters));
-        let win = b.root().and_downcast::<gtk::Window>();
         let (s, error) = (s.clone(), error.clone());
-        d.open(win.as_ref(), gtk::gio::Cancellable::NONE, move |r| {
-            let Ok(file) = r else { return };
-            match gtk::gdk::Texture::from_file(&file).ok().and_then(|t| crate::kit::read_qr(&t)) {
-                Some(code) => s(&code),
-                None => set_note(&error, Some("There's no QR code in that image.")),
-            }
+        crate::kit::choose_qr_image(b, move |code| match code {
+            Some(code) => s(&code),
+            None => set_note(&error, Some("There's no QR code in that image.")),
         });
     });
     let e = pasted.clone();
@@ -1073,15 +1062,24 @@ pub type KeyFinish = Rc<dyn Fn(Option<String>) -> Pin<Box<dyn Future<Output = Re
 pub fn key_step(model: &Rc<Model>, finish: KeyFinish, on_cancel: Rc<dyn Fn()>) -> gtk::Box {
     let b = vbox(12);
     b.append(&label("This account needs your security key to sign in on this computer.", &["heading"]));
+    // The account refuses the approval page: only a recovery code finishes the sign-in here.
+    let direct = model.core.pending_direct_only();
     let approve = pill("Approve with my security key", false);
-    b.append(&approve);
-    b.append(&label(
-        "That opens a page on your server in the browser, which asks your key: plug it in or hold it to the reader. Then come back here and continue. Only approve a sign-in you just started yourself. Because that page could be sent to you by someone else, this computer will ask for the key again at its next sign-in.",
-        &["muted", "caption"],
-    ));
+    if direct {
+        b.append(&label(
+            "It refuses sign-ins approved on your server's page, so on this computer it takes one of your recovery codes. A key works only where the device signing in asks it itself: the Plaintext CLI, the browser extension, or the web app at your server's own address.",
+            &["muted", "caption"],
+        ));
+    } else {
+        b.append(&approve);
+        b.append(&label(
+            "That opens a page on your server in the browser, which asks your key: plug it in or hold it to the reader. Then come back here and continue. Only approve a sign-in you just started yourself. Because that page could be sent to you by someone else, this computer will ask for the key again at its next sign-in.",
+            &["muted", "caption"],
+        ));
+    }
     let list = boxed_list();
     let code = adw::EntryRow::new();
-    code.set_title("Or a recovery code");
+    code.set_title(if direct { "Recovery code" } else { "Or a recovery code" });
     list.append(&code);
     b.append(&list);
     let error = ui::note("error");
