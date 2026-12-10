@@ -86,7 +86,7 @@ plaintext import 1pux ~/Downloads/export.1pux    # also: bitwarden, cxf, csv
 
 You can have accounts on several servers, such as your family's and a work one. Each `signup` or `signin` adds an account and makes it the default. `signup` also saves a login for the new account in its Personal vault, holding the password and Secret Key, like 1Password's own account item, but keep the Secret Key outside the vault too, since a copy inside can't open it. `plaintext account ls` lists them, `plaintext account use NAME` switches, and `--account alice@vault.example.com` (or `PLAINTEXT_ACCOUNT`) picks one for a single command. `plaintext account delete` deletes the account from its server for good, after asking for your password and username; vaults you share stay with the others.
 
-Windows builds are on the releases page, and so, from 0.1.6, are `.deb` and `.rpm` packages for Linux (`sudo apt install ./plaintext-<version>-amd64.deb`, `sudo dnf install ./plaintext-<version>-x86_64.rpm`; arm64 and aarch64 too). `cargo install --locked --path cli` builds it from source, and so does `nix profile install github:backmeupplz/plaintext` (append `/v<version>` for a release, from v0.1.6). Your Secret Key and unlocked session live in the OS keychain (macOS Keychain, Windows Credential Manager, Linux Secret Service). On machines without a keychain, `PLAINTEXT_KEYCHAIN=file` keeps them in 0600 files instead.
+Windows builds are on the releases page, and so, from 0.1.6, are `.deb` and `.rpm` packages for Linux (amd64 and arm64). On Debian, Ubuntu and Fedora you can also add [our apt or dnf repository](#linux-repositories) and then `sudo apt install plaintext` or `sudo dnf install plaintext`, so it updates with the rest of the system. `cargo install --locked --path cli` builds it from source, and so does `nix profile install github:backmeupplz/plaintext` (append `/v<version>` for a release, from v0.1.6). Your Secret Key and unlocked session live in the OS keychain (macOS Keychain, Windows Credential Manager, Linux Secret Service). On machines without a keychain, `PLAINTEXT_KEYCHAIN=file` keeps them in 0600 files instead.
 
 - **Per terminal.** Unlocking lasts 12 hours, and on macOS and Linux only in the terminal you unlocked in, like `sudo`. A command with no terminal, such as a script, a background job, or anything an AI tool runs, can't use it and should use an agent key. On Windows the session is shared by all of your user's programs for now.
 - **Locking.** `plaintext lock` ends the session on the server too (except a security key's, which stays with the key, and the desktop app's, below).
@@ -122,16 +122,36 @@ Claude Desktop (`claude_desktop_config.json`) and Cursor (`~/.cursor/mcp.json`) 
 
 ## Linux desktop app
 
-`linux/` is the GTK4 + libadwaita app: onboarding, unlock with your password, fingerprint (fprintd) or face (Howdy), several accounts, every kind of item, the generator, one-time codes and attachments, sharing (new vaults, renaming, sharing them with roles and expiry, verifying people, sending items, share links, invites), the Inbox and agents, in three panes that fold up on narrow windows. From 0.1.6, every [release](https://github.com/backmeupplz/plaintext/releases) carries it as a `.deb`, an `.rpm`, an AppImage and a tarball, all in the signed `SHA256SUMS` like the rest, and the AUR has it too:
+`linux/` is the GTK4 + libadwaita app: onboarding, unlock with your password, fingerprint (fprintd) or face (Howdy), several accounts, every kind of item, the generator, one-time codes and attachments, sharing (new vaults, renaming, sharing them with roles and expiry, verifying people, sending items, share links, invites), the Inbox and agents, in three panes that fold up on narrow windows. From 0.1.6, every [release](https://github.com/backmeupplz/plaintext/releases) carries it as a `.deb`, an `.rpm`, an AppImage and a tarball, all in the signed `SHA256SUMS` like the rest, and the AUR has it too.
 
-- **Debian 13, Ubuntu 24.04 and later:** `sudo apt install ./plaintext-desktop-<version>-amd64.deb`
-- **Fedora 40 and later:** `sudo dnf install ./plaintext-desktop-<version>-x86_64.rpm`
+<a id="linux-repositories"></a>On Debian, Ubuntu and Fedora, add our apt or dnf repository once, and the app (`plaintext-desktop`, amd64) and the command line (`plaintext`, amd64 and arm64) then install and update like any other package. They live in the package registry on git.borodutch.com, where the code is, and are signed with that registry's own keys (apt: `6523 8A5F A59E D3A3 5CB5 ED2E AC8A F201 7E16 4AAF`, dnf: `1B2F D137 76AE D721 60D2 30B5 0E8F 3580 98D6 B4E4`). These are not the release key that signs `SHA256SUMS`.
+
+- **Debian 13, Ubuntu 24.04 and later:**
+  ```sh
+  sudo curl -fsSLo /etc/apt/keyrings/plaintext.asc https://git.borodutch.com/api/packages/backmeupplz/debian/repository.key
+  echo "deb [signed-by=/etc/apt/keyrings/plaintext.asc] https://git.borodutch.com/api/packages/backmeupplz/debian stable main" | sudo tee /etc/apt/sources.list.d/plaintext.list
+  sudo apt update && sudo apt install plaintext-desktop
+  ```
+- **Fedora 40 and later:**
+  ```sh
+  sudo tee /etc/yum.repos.d/plaintext.repo <<'REPO'
+  [plaintext]
+  name=Plaintext
+  baseurl=https://git.borodutch.com/api/packages/backmeupplz/rpm
+  enabled=1
+  repo_gpgcheck=1
+  gpgcheck=0
+  gpgkey=https://git.borodutch.com/api/packages/backmeupplz/rpm/repository.key
+  REPO
+  sudo dnf install plaintext-desktop
+  ```
+- **Without the repository:** `sudo apt install ./plaintext-desktop-<version>-amd64.deb` or `sudo dnf install ./plaintext-desktop-<version>-x86_64.rpm` with a file from the release
 - **Arch:** `yay -S plaintext-desktop-bin` (and `yay -S plaintext-bin` for the `plaintext` command line)
 - **Nix:** `nix run github:backmeupplz/plaintext#plaintext-desktop` builds it from source
 - **Anywhere else:** the AppImage carries GTK and libadwaita with it (glibc 2.39 or later), and the tarball is a `usr/` tree for systems that have GTK 4.14 and libadwaita 1.5.
 - **Flatpak:** `linux/packaging/flatpak/build.sh` builds a bundle from source that runs on Flathub's GNOME runtime (`flatpak install --user plaintext-linux-<version>-x86_64.flatpak`). Releases don't carry it yet, since our CI runners can't run Flatpak's sandbox. Inside the sandbox, the CLI can't pair with the app, the browser extension can't unlock through it, and face unlock isn't there; the other packages have all three.
 
-Test builds come out between releases as `apps-*` prereleases, and the AUR package follows them too (they aren't in a signed `SHA256SUMS`). `linux/packaging/build.sh` makes the tarball and the AppImage, and `packaging/linux-packages.sh` the `.deb` and `.rpm` packages. The apt and dnf repositories are ready in `.forgejo/workflows/release.yml` and go live once Forgejo's package registry is turned on at git.borodutch.com. The Flatpak isn't on Flathub, which takes no manifests written with AI. Build it with GTK 4.14 and libadwaita 1.5 or later (`gtk4 libadwaita` on Arch, `libgtk-4-dev libadwaita-1-dev libdbus-1-dev` on Debian and Ubuntu):
+Test builds come out between releases as `apps-*` prereleases, and the AUR package follows them too (they aren't in a signed `SHA256SUMS`). `linux/packaging/build.sh` makes the tarball and the AppImage, and `packaging/linux-packages.sh` the `.deb` and `.rpm` packages. On a release, `.forgejo/workflows/release.yml` also uploads the `.deb` and `.rpm` packages to the apt and dnf repositories (`packaging/forgejo-packages.sh`). The Flatpak isn't on Flathub, which takes no manifests written with AI. Build it with GTK 4.14 and libadwaita 1.5 or later (`gtk4 libadwaita` on Arch, `libgtk-4-dev libadwaita-1-dev libdbus-1-dev` on Debian and Ubuntu):
 
 ```sh
 cd linux && cargo build --release && ./target/release/plaintext-desktop

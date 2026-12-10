@@ -3,7 +3,7 @@
 # keep the apt and dnf repositories and sign them with OWNER's key. A package already there with the same version
 # (a re-run, which rebuilds them) is replaced. The token (FJ_TOKEN) needs the write:package scope.
 #   FJ_TOKEN=… packaging/forgejo-packages.sh https://git.borodutch.com backmeupplz dist
-# People will add them with (for docs/docs/cli and README.md once packages are on there):
+# People add them as docs/docs/cli (#linux) and README.md (#linux-repositories) show:
 #   apt: deb [signed-by=…] https://git.borodutch.com/api/packages/backmeupplz/debian stable main
 #   dnf: /etc/yum.repos.d/plaintext.repo with baseurl=https://git.borodutch.com/api/packages/backmeupplz/rpm,
 #        repo_gpgcheck=1, gpgcheck=0 and gpgkey=…/rpm/repository.key: the signed metadata carries each package's sum.

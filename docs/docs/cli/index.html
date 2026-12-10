@@ -67,8 +67,31 @@
 <h2 id="install">Install</h2>
 <pre><code>curl -fsSL https://getplaintext.org/install | sh   <span class="c"># macOS and Linux</span>
 brew install backmeupplz/tap/plaintext            <span class="c"># or with Homebrew</span>
-yay -S plaintext-bin                              <span class="c"># on Arch, from the AUR</span></code></pre>
+yay -S plaintext-bin                              <span class="c"># on Arch, from the AUR</span>
+sudo apt install plaintext                        <span class="c"># or dnf, once you add <a href="#linux">our repository</a></span></code></pre>
 <p>Before the installer unpacks anything, it checks that the release's checksums are signed by the Plaintext release key and that the download matches them. Windows builds are on the <a href="https://github.com/backmeupplz/plaintext/releases/latest">releases page</a>, and <code>cargo install --locked --path cli</code> in the repository builds it from source.</p>
+
+<h3 id="linux">Linux package repositories</h3>
+<p>On Debian 13, Ubuntu 24.04 and Fedora 40 or later, you can add our apt or dnf repository once, and then the command line (<code>plaintext</code>, for x86-64 and 64-bit ARM) and the desktop app (<code>plaintext-desktop</code>, for x86-64) install and update along with the rest of your system. The repositories are signed with the registry's own keys (apt: <code>6523 8A5F A59E D3A3 5CB5 ED2E AC8A F201 7E16 4AAF</code>, dnf: <code>1B2F D137 76AE D721 60D2 30B5 0E8F 3580 98D6 B4E4</code>). These are not the release key that signs each release's <code>SHA256SUMS</code> (<a href="#verify">below</a>).</p>
+<pre><code><span class="c"># Debian and Ubuntu</span>
+sudo curl -fsSLo /etc/apt/keyrings/plaintext.asc https://git.borodutch.com/api/packages/backmeupplz/debian/repository.key
+echo "deb [signed-by=/etc/apt/keyrings/plaintext.asc] https://git.borodutch.com/api/packages/backmeupplz/debian stable main" | sudo tee /etc/apt/sources.list.d/plaintext.list
+sudo apt update &amp;&amp; sudo apt install plaintext
+sudo apt install plaintext-desktop   <span class="c"># the desktop app, x86-64 only</span>
+
+<span class="c"># Fedora</span>
+sudo tee /etc/yum.repos.d/plaintext.repo &lt;&lt;'REPO'
+[plaintext]
+name=Plaintext
+baseurl=https://git.borodutch.com/api/packages/backmeupplz/rpm
+enabled=1
+repo_gpgcheck=1
+gpgcheck=0
+gpgkey=https://git.borodutch.com/api/packages/backmeupplz/rpm/repository.key
+REPO
+sudo dnf install plaintext
+sudo dnf install plaintext-desktop   <span class="c"># the desktop app, x86-64 only</span></code></pre>
+<p>Every release also carries the <code>.deb</code> and <code>.rpm</code> files themselves, and the AUR has <code>plaintext-bin</code> and <code>plaintext-desktop-bin</code>.</p>
 
 <h3 id="verify">Checking a release yourself</h3>
 <p>Every release has a <code>SHA256SUMS</code> file signed with the release key, so you can check anything you download from it. Download the archive you want together with <code>SHA256SUMS</code> and <code>SHA256SUMS.sig</code> into one folder and put the key in a file there. Then ask <code>ssh-keygen</code>, which comes with macOS and with OpenSSH on Linux, whether the signature is good, and check that your archive matches the sums with <code>shasum</code>, or with <code>sha256sum -c --ignore-missing SHA256SUMS</code> on a Linux system that doesn't have <code>shasum</code> (on Alpine, install coreutils first).</p>

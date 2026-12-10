@@ -7,7 +7,7 @@
 #   AUR       plaintext-bin, from linux/packaging/aur-cli (secret AUR_SSH_PRIVATE_KEY; PRs test it in test-builds.yml), and
 #             plaintext-desktop-bin, from linux/packaging/aur
 #   apt, dnf  the .deb and .rpm files, in the Debian and RPM registries of backmeupplz on git.borodutch.com (secret
-#             FJ_PUSH_TOKEN, which has write:package), once packages are turned on there (they're off as of 2026-12-09)
+#             FJ_PUSH_TOKEN, which has write:package)
 #   Browser extension, at the release's version (extension/store/README.md has the listing and the store ids):
 #     Chrome Web Store  through Google workload identity on this workflow's OIDC token, which only release runs of
 #                       release.yml on v* tags get (vars GOOGLE_WIF_PROVIDER, CHROME_GOOGLE_SERVICE_ACCOUNT,
@@ -27,7 +27,7 @@
 # all refuse files the key didn't sign, so replacing release assets on GitHub isn't enough to ship a binary. The private
 # key is the secret RELEASE_SIGNING_KEY and is only used by the release job, which runs in a fresh container.
 # GH_MIRROR_TOKEN is a GitHub PAT (repo, write:packages): it creates the GitHub Release, since the repo there is a
-# read-only mirror, and pushes the image to GHCR (Forgejo's own registry is turned off on git.borodutch.com).
+# read-only mirror, and pushes the image to GHCR.
 # GH_READ_TOKEN is a fine-grained GitHub token that can only read public repositories: the Homebrew job downloads the
 # release with it, and windows.yml's app job polls the GitHub build with it.
 #
@@ -528,7 +528,7 @@ jobs:
         run: linux/packaging/aur-push.sh plaintext-desktop-bin "$PWD/pkg"
 
   # The .deb and .rpm files, into the apt and dnf repositories on git.borodutch.com (packaging/forgejo-packages.sh).
-  # Forgejo's package registry is turned off there for now: until it's on, this only says so.
+  # If Forgejo's package registry is ever turned off there, this only says so.
   forgejo-packages:
     needs: release
     if: github.event_name == 'release' && !github.event.release.prerelease
