@@ -1059,7 +1059,13 @@ fn password_page(flow: &Rc<Flow>) -> adw::NavigationPage {
 pub type Finish = Box<dyn FnOnce(&plaintext_ffi::PlaintextApp) -> Result<LoginResult, PlaintextError> + Send>;
 pub type KeyFinish = Rc<dyn Fn(Finish) -> Pin<Box<dyn Future<Output = Result<(), PlaintextError>>>>>;
 
-/// A sign-in waiting for the account's security key: this computer asks the key plugged in right away (a touch, and its
+thread_local! {
+    /// A key being asked by any sign-in's key step. A touch still waiting can't be called off, so after Cancel or a lock
+    /// a new sign-in's step waits for it rather than meeting a busy key (as the Mac's `usbAsking`).
+    static KEY_ASKING: Cell<bool> = const { Cell::new(false) };
+}
+
+/// A sign-in waiting for the account's security key: this computer asks the key once it's plugged in (a touch, and its
 /// PIN only if it wants it for every use), as the CLI does. Or the server's page in the browser asks it, then Continue
 /// finishes here, unless the account refuses the page. Or a recovery code.
 pub fn key_step(model: &Rc<Model>, finish: KeyFinish, on_cancel: Rc<dyn Fn()>) -> gtk::Box {
@@ -1108,8 +1114,11 @@ pub fn key_step(model: &Rc<Model>, finish: KeyFinish, on_cancel: Rc<dyn Fn()>) -
     b.append(&row);
     // Cleared by Cancel or a finished sign-in: a touch still waiting (it can't be called off) then finishes nothing.
     let alive = Rc::new(Cell::new(true));
-    let m = model.clone();
+    // The page's browser asks the key itself from then on: this computer no longer asks it by itself as well.
+    let paged = Rc::new(Cell::new(false));
+    let (m, pg) = (model.clone(), paged.clone());
     approve.connect_clicked(move |b| {
+        pg.set(true);
         if let Some(page) = m.key_page.borrow().clone() {
             if crate::ui::appimage_launch(&page) {
                 return;
@@ -1124,9 +1133,12 @@ pub fn key_step(model: &Rc<Model>, finish: KeyFinish, on_cancel: Rc<dyn Fn()>) -
         m.cancel_key_step();
         on_cancel();
     });
+    // Set by each ask, cleared once no key is plugged in: the key is asked by itself once per plug-in.
+    let asked = Rc::new(Cell::new(false));
+    let can_ask = request.is_ok();
     let ask: Rc<dyn Fn()> = {
-        let (m, finish, alive, error, pin, pin_list, use_key, cont, cancel) =
-            (model.clone(), finish.clone(), alive.clone(), error.clone(), pin.downgrade(), pin_list.downgrade(), use_key.downgrade(), cont.downgrade(), cancel.downgrade());
+        let (m, finish, alive, asked, error, pin, pin_list, use_key, cont, cancel) =
+            (model.clone(), finish.clone(), alive.clone(), asked.clone(), error.clone(), pin.downgrade(), pin_list.downgrade(), use_key.downgrade(), cont.downgrade(), cancel.downgrade());
         Rc::new(move || {
             let (Ok(req), Some(pin), Some(pin_list), Some(use_key), Some(cont), Some(cancel)) =
                 (&request, pin.upgrade(), pin_list.upgrade(), use_key.upgrade(), cont.upgrade(), cancel.upgrade())
@@ -1137,6 +1149,12 @@ pub fn key_step(model: &Rc<Model>, finish: KeyFinish, on_cancel: Rc<dyn Fn()>) -
             if !use_key.is_sensitive() {
                 return;
             }
+            if KEY_ASKING.get() {
+                set_note(&error, Some("Your security key is still busy with an earlier sign-in. Touch it or wait a moment, then try again."));
+                return;
+            }
+            asked.set(true);
+            KEY_ASKING.set(true);
             set_busy(&use_key, true, "Use my security key");
             cont.set_sensitive(false);
             set_note(&error, None);
@@ -1148,6 +1166,7 @@ pub fn key_step(model: &Rc<Model>, finish: KeyFinish, on_cancel: Rc<dyn Fn()>) -
                 let touched = gtk::gio::spawn_blocking(move || plaintext_ffi::usb_key::sign_in(&rp, &creds, &cd, Some(p.as_str()).filter(|p| !p.is_empty())))
                     .await
                     .unwrap_or_else(|_| Err("The security key couldn't be asked.".into()));
+                KEY_ASKING.set(false);
                 let r = match touched {
                     // Cancelled or locked meanwhile, or another sign-in waits now: this one is gone.
                     _ if !alive.get() || page.is_none() || *m.key_page.borrow() != page => return,
@@ -1205,7 +1224,74 @@ pub fn key_step(model: &Rc<Model>, finish: KeyFinish, on_cancel: Rc<dyn Fn()>) -
             }
         });
     });
-    // Asked right away: the key is usually plugged in already.
-    glib::idle_add_local_once(move || ask());
+    // Asked right away when a key is plugged in already, else as soon as one is (the caption says so), rather than saying
+    // at once that none is. By itself once per plug-in (after a failed ask, the button asks again). Checked about once a
+    // second, off the main thread and only while nothing is asked, until the step goes (Cancel, a finished sign-in or a
+    // lock) or the server's page is opened. A key just plugged in is asked at the next check, once the system has set it
+    // up.
+    // ponytail: only whether any key is plugged in, so a second key plugged in beside one that failed waits for the
+    // button; count the keys if that matters.
+    if can_ask {
+        let (m, uk, pin) = (model.clone(), use_key.downgrade(), pin.downgrade());
+        let page = model.key_page.borrow().clone();
+        glib::spawn_future_local(async move {
+            let mut before: Option<bool> = None;
+            loop {
+                let gone = || !alive.get() || paged.get() || page.is_none() || *m.key_page.borrow() != page;
+                let Some(idle) = uk.upgrade().map(|b| b.is_sensitive()) else { return };
+                if gone() {
+                    return;
+                }
+                // Not while another step's touch still waits: asked once it's over.
+                if idle && !KEY_ASKING.get() {
+                    let here = gtk::gio::spawn_blocking(plaintext_ffi::usb_key::present).await.unwrap_or(false);
+                    if gone() {
+                        return;
+                    }
+                    // Seen first at this check (not already there when the step showed): asked at the next.
+                    let fresh = before.replace(here) == Some(false);
+                    // Not with a PIN half typed: the ask would spend one of the key's tries on it.
+                    let typing = pin.upgrade().is_some_and(|p| !p.text().is_empty());
+                    if plugged_in(here, &asked) && !fresh && !typing && !KEY_ASKING.get() {
+                        ask();
+                    }
+                }
+                glib::timeout_future_seconds(1).await;
+            }
+        });
+    }
     b
+}
+
+/// Whether the key step asks by itself, with a key `here` or not: once per plug-in (each ask sets `asked`, which is
+/// cleared once no key is plugged in).
+fn plugged_in(here: bool, asked: &Cell<bool>) -> bool {
+    if !here {
+        asked.set(false);
+    }
+    here && !asked.get()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::plugged_in;
+    use std::cell::Cell;
+
+    #[test]
+    fn asks_by_itself_once_per_plug_in() {
+        let asked = Cell::new(false);
+        // Nothing plugged in: no ask, so no "no key" error.
+        assert!(!plugged_in(false, &asked));
+        // Plugged in: asked once; still plugged in after a failed ask, the button asks again.
+        assert!(plugged_in(true, &asked));
+        asked.set(true);
+        assert!(!plugged_in(true, &asked));
+        // Plugged in anew: asked again.
+        assert!(!plugged_in(false, &asked));
+        assert!(plugged_in(true, &asked));
+        // A press with no key plugged in (the error after it is fine), then a plug-in: asked.
+        asked.set(true);
+        assert!(!plugged_in(false, &asked));
+        assert!(plugged_in(true, &asked));
+    }
 }
