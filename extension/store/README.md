@@ -34,7 +34,7 @@ Fills and saves logins from Plaintext vaults, post-quantum encrypted on your dev
 
 Plaintext is an open-source password manager that encrypts your vaults on your own devices, with post-quantum cryptography, before anything reaches a server. This extension brings your Plaintext logins into the browser, so you can fill them on the sites they belong to, save new ones as you sign up, and generate strong passwords without leaving the page.
 
-You sign in with an existing Plaintext account, on Plaintext Cloud or on a server you run yourself, using your server address, Secret Key and password. If you don't have an account yet, you can create one in the Plaintext apps for iPhone, iPad, Mac, Android, Windows and Linux, in the web app at getplaintext.org, or from the command line.
+You sign in with an existing Plaintext account, on Plaintext Cloud or on a server you run yourself, using your server address, Secret Key and password. If you don't have an account yet, you can create one in any Plaintext app, in the web app at getplaintext.org, or from the command line.
 
 Filling happens only when you ask for it, either by picking a login in the popup or by pressing Ctrl+Shift+L (Command+Shift+L on a Mac). Plaintext offers a login only on the site it was saved for, never fills inside frames, never gives an https login to a plain http page, and refuses a form that would send your password to a different site. When a site asks for a one-time code, the code fills along with the password.
 
