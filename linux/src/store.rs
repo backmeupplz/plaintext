@@ -103,6 +103,8 @@ pub struct Settings {
     pub paired: Vec<Paired>,
     /// Closing the window leaves Plaintext running, locked, in the tray (when there's a tray to show it).
     pub keep_running: bool,
+    /// The item last opened (`ItemRef::key`), selected again when the window opens. Ids aren't secret.
+    pub last_item: String,
     /// The file on disk couldn't be read nor moved aside: never overwrite it.
     #[serde(skip)]
     pub read_only: bool,
@@ -125,6 +127,7 @@ impl Default for Settings {
             link_page: String::new(),
             paired: vec![],
             keep_running: true,
+            last_item: String::new(),
             read_only: false,
         }
     }

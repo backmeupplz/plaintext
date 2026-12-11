@@ -1438,15 +1438,28 @@ const FORMATS: [(ImportFormat, &str); 4] = [
     (ImportFormat::Cxf, "Credential Exchange (.json)"),
 ];
 
-/// Where the chosen format's items go: Credential Exchange has no vaults, so everything lands in one.
-fn import_note(f: ImportFormat) -> &'static str {
-    match f {
-        ImportFormat::Cxf => "Items go into your Personal vault, with the other app's collections as tags.",
-        _ => "Items go into vaults with the same names as in your old password manager. From KeePass or KeePassXC, export a CSV file.",
+/// Where the chosen format's items go: into the vault chosen under Into, or else vaults with the same names
+/// (Credential Exchange has no vaults, so everything lands in Personal).
+fn import_note(f: ImportFormat, chosen: bool) -> &'static str {
+    match (f, chosen) {
+        (ImportFormat::Cxf, false) => "Items go into your Personal vault, with the other app's collections as tags.",
+        (ImportFormat::Cxf, true) => "Items go into the vault you chose, with the other app's collections as tags.",
+        (_, false) => "Items go into vaults with the same names as in your old password manager. From KeePass or KeePassXC, export a CSV file.",
+        (_, true) => "Items go into the vault you chose. From KeePass or KeePassXC, export a CSV file.",
     }
 }
 
-/// Import: the format and account, then the file.
+/// The account the Account row picks (the only one when there's no row).
+fn import_account(accounts: &[(String, String)], row: &adw::ComboRow) -> String {
+    accounts.get(row.selected() as usize).or(accounts.first()).map(|a| a.0.clone()).unwrap_or_default()
+}
+
+/// Into's first choice: vaults with the same names, or the default vault for Credential Exchange (it has no vaults).
+fn same_names(f: ImportFormat) -> &'static str {
+    if matches!(f, ImportFormat::Cxf) { "Your Personal vault" } else { "Vaults with the same names" }
+}
+
+/// Import: the format, the account, Into (starting on the vault in view when it takes items), then the file.
 pub fn import_dialog(parent: &gtk::Widget, model: &Rc<Model>) {
     let accounts: Vec<(String, String)> = model.accounts.borrow().iter().map(|a| (a.id.clone(), account_label(&a.server, &a.username))).collect();
     if accounts.is_empty() {
@@ -1455,6 +1468,14 @@ pub fn import_dialog(parent: &gtk::Widget, model: &Rc<Model>) {
     if model.importing.get() {
         return model.toast("Still importing the last file");
     }
+    // Into starts on the vault Import was pressed from (the one the sidebar shows), when it takes items.
+    let shown = match &*model.filter.borrow() {
+        // Not behind a page (the Inbox, say): the sidebar shows that instead.
+        crate::model::Filter::Vault(a, v) if model.page.get().is_none() => Some((a.clone(), v.clone())),
+        _ => None,
+    };
+    let in_view = shown.clone().filter(|(a, v)| model.can_write(a, v));
+    let view_only = shown.as_ref().filter(|_| in_view.is_none()).and_then(|(a, v)| model.vault(a, v)).map(|v| v.name);
     let d = adw::Dialog::new();
     d.set_title("Import");
     d.set_content_width(460);
@@ -1468,19 +1489,76 @@ pub fn import_dialog(parent: &gtk::Widget, model: &Rc<Model>) {
     if accounts.len() > 1 {
         account.set_title("Account");
         account.set_model(Some(&gtk::StringList::new(&accounts.iter().map(|a| a.1.as_str()).collect::<Vec<_>>())));
+        // The account of the vault in view, even one only viewed.
+        if let Some(i) = shown.as_ref().and_then(|(a, _)| accounts.iter().position(|x| &x.0 == a)) {
+            account.set_selected(i as u32);
+        }
         list.append(&account);
     }
+    let into = adw::ComboRow::new();
+    into.set_title("Into");
+    list.append(&into);
     body.append(&list);
-    let note = label(import_note(FORMATS[0].0), &["muted", "caption"]);
+    if let Some(name) = view_only {
+        body.append(&label(&format!("You can only view {}, so Into starts on vaults with the same names.", vault_name(&name)), &["muted", "caption"]));
+    }
+    let note = label("", &["muted", "caption"]);
     body.append(&note);
-    format.connect_selected_notify(move |c| note.set_text(import_note(FORMATS[c.selected() as usize % FORMATS.len()].0)));
+    // The chosen account's vaults that take items, behind Into's first choice. The handlers below reach the other rows
+    // weakly: each row keeps its handler, so a strong one would keep the dialog's widgets forever.
+    let targets: Rc<RefCell<Vec<String>>> = Rc::default();
+    let accounts = Rc::new(accounts);
+    let fill_into = {
+        let (m, targets, accounts) = (model.clone(), targets.clone(), accounts.clone());
+        move |format: &adw::ComboRow, account: &adw::ComboRow, into: &adw::ComboRow, start: Option<&str>| {
+            let a = import_account(&accounts, account);
+            let vaults = m.writable(&a);
+            let f = FORMATS[format.selected() as usize % FORMATS.len()].0;
+            let names: Vec<&str> = std::iter::once(same_names(f)).chain(vaults.iter().map(|v| vault_name(&v.name))).collect();
+            into.set_model(Some(&gtk::StringList::new(&names)));
+            into.set_selected(start.and_then(|s| vaults.iter().position(|v| v.id == s)).map_or(0, |i| i as u32 + 1));
+            *targets.borrow_mut() = vaults.into_iter().map(|v| v.id).collect();
+        }
+    };
+    let set_note = |note: &gtk::Label, format: &adw::ComboRow, into: &adw::ComboRow| note.set_text(import_note(FORMATS[format.selected() as usize % FORMATS.len()].0, into.selected() > 0));
+    fill_into(&format, &account, &into, in_view.as_ref().map(|(_, v)| v.as_str()));
+    set_note(&note, &format, &into);
+    {
+        let (fill_into, account, into, note) = (fill_into.clone(), account.downgrade(), into.downgrade(), note.downgrade());
+        // The first choice's words follow the format; the vault chosen stays.
+        format.connect_selected_notify(move |format| {
+            let (Some(account), Some(into), Some(note)) = (account.upgrade(), into.upgrade(), note.upgrade()) else { return };
+            let keep = into.selected();
+            fill_into(format, &account, &into, None);
+            into.set_selected(keep);
+            set_note(&note, format, &into);
+        });
+    }
+    {
+        let (format, into) = (format.downgrade(), into.downgrade());
+        account.connect_selected_notify(move |account| {
+            if let (Some(format), Some(into)) = (format.upgrade(), into.upgrade()) {
+                fill_into(&format, account, &into, None);
+            }
+        });
+    }
+    {
+        let (note, format) = (note.downgrade(), format.downgrade());
+        into.connect_selected_notify(move |into| {
+            if let (Some(note), Some(format)) = (note.upgrade(), format.upgrade()) {
+                set_note(&note, &format, into);
+            }
+        });
+    }
     body.append(&label("Export unencrypted from your old password manager, import here, then delete the export file.", &["warning-note"]));
     let go = ui::pill("Choose file…", true);
     body.append(&go);
-    let (m, dd) = (model.clone(), d.downgrade());
+    let (m, dd, format, account, into) = (model.clone(), d.downgrade(), format.downgrade(), account.downgrade(), into.downgrade());
     go.connect_clicked(move |b| {
+        let (Some(format), Some(account), Some(into)) = (format.upgrade(), account.upgrade(), into.upgrade()) else { return };
         let f = FORMATS[format.selected() as usize].0;
-        let a = accounts.get(account.selected() as usize).or(accounts.first()).map(|a| a.0.clone()).unwrap_or_default();
+        let a = import_account(&accounts, &account);
+        let vault = (into.selected() as usize).checked_sub(1).and_then(|i| targets.borrow().get(i).cloned());
         let win = b.root().and_downcast::<gtk::Window>();
         if let Some(d) = dd.upgrade() {
             d.close();
@@ -1490,7 +1568,7 @@ pub fn import_dialog(parent: &gtk::Widget, model: &Rc<Model>) {
         gtk::FileDialog::new().open(win.as_ref(), gtk::gio::Cancellable::NONE, move |r| {
             // Not after a lock meanwhile.
             let Some(path) = r.ok().and_then(|f| f.path()).filter(|_| m.epoch() == epoch && !m.locked.get()) else { return };
-            m.import(a, f, path);
+            m.import(a, f, path, vault);
         });
     });
     let tv = adw::ToolbarView::new();

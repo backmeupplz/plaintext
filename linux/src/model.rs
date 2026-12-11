@@ -144,6 +144,8 @@ pub struct Model {
     pub filter: RefCell<Filter>,
     pub query: RefCell<String>,
     pub selected: RefCell<Option<ItemRef>>,
+    /// Two or more items selected in the list (Ctrl+click, Shift+click, Ctrl+A), in list order; `selected` is None then.
+    pub picked: RefCell<Vec<ItemRef>>,
     /// The Inbox, Vaults and sharing or Agents in place of the item list, or None.
     pub page: Cell<Option<Page>>,
     /// Each unlocked account's Inbox, newest first, as the last sync read it.
@@ -222,6 +224,7 @@ impl Model {
             filter: RefCell::new(Filter::All),
             query: RefCell::default(),
             selected: RefCell::default(),
+            picked: RefCell::default(),
             page: Cell::new(None),
             inbox: RefCell::default(),
             dropped_inbox: RefCell::default(),
@@ -836,6 +839,7 @@ impl Model {
         // After the run counter moved on, so a lookup finishing now can't put its count back.
         self.forget_breach_lookups();
         *self.selected.borrow_mut() = None;
+        self.picked.borrow_mut().clear();
         *self.filter.borrow_mut() = Filter::All;
         self.page.set(None);
         self.inbox.borrow_mut().clear();
@@ -915,6 +919,11 @@ impl Model {
         }
         if self.selected.borrow().as_ref().is_some_and(|r| gone(&r.account)) {
             *self.selected.borrow_mut() = None;
+        }
+        self.picked.borrow_mut().retain(|r| !gone(&r.account));
+        let last = self.settings.borrow().last_item.split('/').next().map(str::to_string);
+        if last.is_some_and(|a| !a.is_empty() && gone(&a)) {
+            self.settings.borrow_mut().last_item.clear();
         }
         *self.watch.borrow_mut() = self.core.watchtower();
         // One pass over every item for the breach check, only while there's one to look after.
@@ -1234,6 +1243,52 @@ impl Model {
         });
     }
 
+    /// Delete several items at once (the list's selection), with one Undo for all of them. Once at a time: a second
+    /// click while it runs does nothing.
+    pub fn delete_many(self: &Rc<Self>, refs: Vec<ItemRef>) {
+        let work = refs.clone();
+        self.act_key(
+            "items-delete",
+            move |c| {
+                let (mut done, mut error) = (vec![], None);
+                for r in work {
+                    match c.trash_item(r.account.clone(), r.vault.clone(), r.item.clone()) {
+                        Ok(()) => done.push(r),
+                        Err(e) => error = error.or(Some(e)),
+                    }
+                }
+                Ok::<_, PlaintextError>((done, error))
+            },
+            move |m, (done, error)| {
+                m.picked.borrow_mut().clear();
+                *m.selected.borrow_mut() = None;
+                // Read again by `act_key` already: drawn without the selection.
+                m.changed();
+                if let Some(e) = error {
+                    m.say(&format!("{} couldn't be deleted: {}", count((refs.len() - done.len()) as u64, "item", "items"), error_text(&e)));
+                }
+                if !done.is_empty() {
+                    let (m2, n) = (m.clone(), done.len());
+                    m.toast_undo(&format!("Moved {} to Recently Deleted", count(n as u64, "item", "items")), move || {
+                        let back = done.clone();
+                        m2.act(
+                            // Every one it can; the first failure goes on the banner.
+                            move |c| {
+                                let mut first = Ok(());
+                                for r in back {
+                                    let r = c.restore_item(r.account, r.vault, r.item);
+                                    first = first.and(r);
+                                }
+                                first
+                            },
+                            |_, _| {},
+                        );
+                    });
+                }
+            },
+        );
+    }
+
     pub fn restore(self: &Rc<Self>, r: &ItemRef) {
         let r = r.clone();
         self.act(move |c| c.restore_item(r.account, r.vault, r.item), |_, _| {});
@@ -1456,10 +1511,11 @@ impl Model {
 
     // ----- Import and export -----
 
-    /// Import a 1Password, Bitwarden or CSV export into `account`; its vaults keep their names. A lock doesn't stop an
+    /// Import a 1Password, Bitwarden, CSV or Credential Exchange export into `account`: into `vault`, or with None into
+    /// its vaults of the same names (Credential Exchange's into the default vault). A lock doesn't stop an
     /// import already sent, so it says what happened rather than dropping the result, since importing again adds the
     /// items twice.
-    pub fn import(self: &Rc<Self>, account: String, format: ImportFormat, path: std::path::PathBuf) {
+    pub fn import(self: &Rc<Self>, account: String, format: ImportFormat, path: std::path::PathBuf, vault: Option<String>) {
         if self.importing.replace(true) {
             return self.toast("Still importing the last file");
         }
@@ -1467,7 +1523,7 @@ impl Model {
         let e = self.epoch.get();
         let this = self.clone();
         glib::spawn_future_local(async move {
-            let r = this.call(move |c| read_import(&path).map(|data| c.import_items(account, format, data, None))).await;
+            let r = this.call(move |c| read_import(&path).map(|data| c.import_items(account, format, data, vault))).await;
             this.importing.set(false);
             let r = match r {
                 Ok(r) => r,

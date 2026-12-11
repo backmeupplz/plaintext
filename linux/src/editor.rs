@@ -735,6 +735,7 @@ pub fn editor(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>, account: String
                             m.password_changed(&r);
                         }
                         *m.selected.borrow_mut() = Some(r);
+                        m.picked.borrow_mut().clear();
                         m.reload();
                         dialog.force_close();
                         m.toast("Saved");

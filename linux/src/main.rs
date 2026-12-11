@@ -313,6 +313,9 @@ fn build(app: &adw::Application) {
         }
     });
     guard_exit(app, &window, &model);
+    // The item last selected (saved a moment after the selection settles) isn't lost to a quick quit.
+    let m = model.clone();
+    app.connect_shutdown(move |_| m.save_settings());
     // Quit was chosen over a Secret Key kept only in memory; asked again once the window is shown again.
     let quit_anyway = Rc::new(std::cell::Cell::new(false));
     let (q, qt) = (quit_anyway.clone(), quitting.clone());
@@ -614,6 +617,32 @@ fn add_actions(app: &adw::Application, window: &adw::ApplicationWindow, model: &
             // Not from inside a dialog (the editor, Settings): the item behind it isn't what's in front.
             if u() && w.visible_dialog().is_none() && let Some(r) = m.selected.borrow().clone() {
                 m.copy_field(&r, "password");
+            }
+        }),
+    );
+    // ⌃A selects the text in a field other than the search; otherwise every item the list shows.
+    let (h, w, u) = (home.clone(), window.clone(), unlocked.clone());
+    action(
+        "select-all",
+        &["<Control>a"],
+        Box::new(move || {
+            let focus = gtk::prelude::GtkWindowExt::focus(&w);
+            let search = h.borrow().as_ref().map(|h| h.search.clone());
+            let in_search = focus.as_ref().zip(search.as_ref()).is_some_and(|(f, s)| f.is_ancestor(s));
+            if !in_search && let Some(f) = &focus {
+                if let Some(t) = f.downcast_ref::<gtk::Text>() {
+                    return t.select_region(0, -1);
+                }
+                if let Some(t) = f.downcast_ref::<gtk::TextView>() {
+                    let b = t.buffer();
+                    return b.select_range(&b.start_iter(), &b.end_iter());
+                }
+                if let Some(l) = f.downcast_ref::<gtk::Label>().filter(|l| l.is_selectable()) {
+                    return l.select_region(0, -1);
+                }
+            }
+            if u() && w.visible_dialog().is_none() && let Some(h) = h.borrow().as_ref() {
+                h.select_all();
             }
         }),
     );

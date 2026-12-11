@@ -16,11 +16,23 @@ pub struct Home {
     pub search: gtk::SearchEntry,
     refresh: Rc<dyn Fn()>,
     open: Rc<dyn Fn(Option<Page>)>,
+    list: gtk::ListBox,
+    model: Rc<Model>,
+    inner: adw::NavigationSplitView,
 }
 
 impl Home {
     pub fn refresh(&self) {
         (self.refresh)()
+    }
+
+    /// Select every row the list shows (Ctrl+A): after a search, only the matches.
+    pub fn select_all(&self) {
+        // Not the list hidden behind a page (the Inbox, say), nor behind the item's page when the panes are folded.
+        let hidden = self.model.page.get().is_some() || (self.inner.is_collapsed() && self.inner.shows_content());
+        if !hidden && self.list.selection_mode() == gtk::SelectionMode::Multiple {
+            self.list.select_all();
+        }
     }
 
     /// Show a page (the Inbox, say) in place of the list and the item, or the items again.
@@ -69,7 +81,7 @@ pub fn home(model: &Rc<Model>) -> Home {
     search.set_hexpand(true);
     let list = gtk::ListBox::new();
     list.add_css_class("navigation-sidebar");
-    list.set_selection_mode(gtk::SelectionMode::Single);
+    list.set_selection_mode(gtk::SelectionMode::Multiple);
     let list_sw = gtk::ScrolledWindow::new();
     let watch = WatchHeader::new(model);
     let list_box = vbox(0);
@@ -98,8 +110,17 @@ pub fn home(model: &Rc<Model>) -> Home {
     show_sidebar.set_icon_name("sidebar-show-symbolic");
     show_sidebar.set_tooltip_text(Some("Vaults"));
     list_header.pack_start(&show_sidebar);
-    let add = ui::icon_button("list-add-symbolic", "New item");
+    // A click makes a new item; its menu imports into the list's vault (`fill_list` names it).
+    let add = adw::SplitButton::new();
+    add.set_icon_name("list-add-symbolic");
+    add.set_tooltip_text(Some("New item"));
+    add.set_dropdown_tooltip("Import");
     add.set_action_name(Some("win.new-item"));
+    // Its button part would otherwise be read out by the dropdown's name.
+    if let Some(b) = add.first_child() {
+        b.reset_relation(gtk::AccessibleRelation::LabelledBy);
+        b.update_property(&[gtk::accessible::Property::Label("New item")]);
+    }
     list_header.pack_end(&add);
     let syncing = ui::icon_button("view-refresh-symbolic", "Sync now");
     syncing.set_action_name(Some("win.sync"));
@@ -112,6 +133,30 @@ pub fn home(model: &Rc<Model>) -> Home {
     search_bar.append(&search);
     list_tv.add_top_bar(&search_bar);
     list_tv.set_content(Some(&list_stack));
+    // Several selected while list and item are one page at a time: what the item pane offers, under the list.
+    let many_bar = gtk::ActionBar::new();
+    let many_count = label("", &["heading"]);
+    many_bar.set_center_widget(Some(&many_count));
+    let mv = ui::button("Move to vault…", &[]);
+    let (m, w) = (model.clone(), list.downgrade());
+    mv.connect_clicked(move |b| {
+        let rs = m.picked.borrow().clone();
+        if rs.len() > 1 && w.upgrade().is_some() {
+            move_dialog(b.upcast_ref(), &m, rs);
+        }
+    });
+    many_bar.pack_start(&mv);
+    let del = ui::button("Delete", &["destructive-action"]);
+    let m = model.clone();
+    del.connect_clicked(move |_| {
+        let rs = m.picked.borrow().clone();
+        if rs.len() > 1 {
+            m.delete_many(rs);
+        }
+    });
+    many_bar.pack_end(&del);
+    many_bar.set_revealed(false);
+    list_tv.add_bottom_bar(&many_bar);
     let list_page = adw::NavigationPage::new(&list_tv, "Items");
 
     // ---- Detail.
@@ -150,8 +195,12 @@ pub fn home(model: &Rc<Model>) -> Home {
     // ---- Data into widgets.
     let refs: Rc<RefCell<Vec<ItemRef>>> = Rc::default();
     let filters: Rc<RefCell<Vec<Nav>>> = Rc::default();
-    let shown_detail: Rc<RefCell<Option<(ItemRef, u64)>>> = Rc::default();
+    let shown_detail: Rc<RefCell<String>> = Rc::default();
     let filling = Rc::new(std::cell::Cell::new(false));
+    // The next draw selects the top match (the search changed), and whether the selection is one the list chose itself
+    // rather than a person (dropped when the panes fold into one).
+    let want_top = Rc::new(std::cell::Cell::new(false));
+    let auto: Rc<RefCell<Option<ItemRef>>> = Rc::default();
 
     let fill_sidebar = {
         let (m, sidebar_list, filters, filling) = (model.clone(), sidebar_list.clone(), filters.clone(), filling.clone());
@@ -264,13 +313,25 @@ pub fn home(model: &Rc<Model>) -> Home {
 
     let fill_detail = {
         let (m, detail_page, shown) = (model.clone(), detail_page.clone(), shown_detail.clone());
+        let (many_bar, many_count, inner_w, mv, del) = (many_bar.clone(), many_count.clone(), inner.downgrade(), mv.clone(), del.clone());
         move || {
             let sel = m.selected.borrow().clone();
-            let v = m.version.get();
-            if let (Some(s), Some((r, ver))) = (&sel, shown.borrow().as_ref())
-                && s == r
-                && *ver == v
-            {
+            let picked = m.picked.borrow().clone();
+            let folded = inner_w.upgrade().is_some_and(|i| i.is_collapsed());
+            many_bar.set_revealed(folded && picked.len() > 1);
+            many_count.set_text(&format!("{} selected", count(picked.len() as u64, "item", "items")));
+            // As in the item pane: view-only vaults' items can be neither moved nor deleted.
+            let any = picked.iter().any(|r| m.can_write(&r.account, &r.vault));
+            mv.set_sensitive(any);
+            del.set_sensitive(any);
+            let key = format!("{sel:?}|{picked:?}|{}", m.version.get());
+            if *shown.borrow() == key {
+                return;
+            }
+            *shown.borrow_mut() = key;
+            if picked.len() > 1 {
+                detail_page.set_child(Some(&many(&m, &picked)));
+                detail_page.set_title(&count(picked.len() as u64, "item", "items"));
                 return;
             }
             match &sel {
@@ -284,13 +345,14 @@ pub fn home(model: &Rc<Model>) -> Home {
                     detail_page.set_title("Item");
                 }
             }
-            *shown.borrow_mut() = sel.map(|r| (r, v));
         }
     };
 
     let fill_list = {
-        let (m, list, refs, list_stack, empty, list_title, filling, watch) = (model.clone(), list.clone(), refs.clone(), list_stack.clone(), empty.clone(), list_title.clone(), filling.clone(), watch.clone());
+        let (m, list, refs, list_stack, empty, list_title, filling, watch, add) = (model.clone(), list.clone(), refs.clone(), list_stack.clone(), empty.clone(), list_title.clone(), filling.clone(), watch.clone(), add.clone());
         let empty_actions = empty_actions.clone();
+        let (inner_w, want_top, auto) = (inner.downgrade(), want_top.clone(), auto.clone());
+        let import_label = RefCell::new(String::new());
         move || {
             filling.set(true);
             while let Some(c) = list.first_child() {
@@ -346,9 +408,54 @@ pub fn home(model: &Rc<Model>) -> Home {
                     rs.push(Some(ItemRef::of(s)));
                 }
             }
-            let sel = m.selected.borrow().clone();
-            if let Some(i) = sel.as_ref().and_then(|s| rs.iter().position(|r| r.as_ref() == Some(s))) {
-                list.select_row(list.row_at_index(i as i32).as_ref());
+            // Recently Deleted's items open one at a time; the other lists take a selection of many.
+            list.set_selection_mode(if filter == Filter::Trash { gtk::SelectionMode::Single } else { gtk::SelectionMode::Multiple });
+            list.unselect_all();
+            let top = want_top.replace(false);
+            // Nothing stays selected behind a page, so the copy and edit shortcuts reach nothing hidden.
+            let behind = m.page.get().is_some();
+            let picked: Vec<usize> = if top || behind || filter == Filter::Trash {
+                vec![]
+            } else {
+                // Each item once: Watchtower lists one in each of its findings.
+                let mut p: std::collections::HashSet<String> = m.picked.borrow().iter().map(ItemRef::key).collect();
+                (0..rs.len()).filter(|i| rs[*i].as_ref().is_some_and(|r| p.remove(&r.key()))).collect()
+            };
+            if picked.len() > 1 {
+                for i in &picked {
+                    list.select_row(list.row_at_index(*i as i32).as_ref());
+                }
+                *m.picked.borrow_mut() = picked.iter().filter_map(|i| rs[*i].clone()).collect();
+                *m.selected.borrow_mut() = None;
+            } else {
+                // One item stays selected while the list and the item show side by side, so the copy shortcuts work
+                // without a click. Folded into one page, nothing is until a person picks: selecting doesn't open it.
+                let inner = inner_w.upgrade();
+                let beside = inner.as_ref().is_some_and(|i| !i.is_collapsed()) && !behind;
+                let mut sel = if behind { None } else { m.selected.borrow().clone() };
+                if let Some(i) = picked.first() {
+                    sel = rs[*i].clone();
+                }
+                // One the list chose itself goes when the panes fold, and the item page it showed with it.
+                if !beside && sel.is_some() && *auto.borrow() == sel {
+                    sel = None;
+                    if let Some(i) = inner.filter(|i| i.shows_content()) {
+                        i.set_show_content(false);
+                    }
+                }
+                let i = pick(&rs, sel.as_ref(), &m.settings.borrow().last_item, top, beside);
+                if i.is_some_and(|i| rs[i] != sel) {
+                    *auto.borrow_mut() = i.and_then(|i| rs[i].clone());
+                    // Not opened by a person: folding shows the list, not this item.
+                    if let Some(inner) = inner_w.upgrade().filter(|i| i.shows_content()) {
+                        inner.set_show_content(false);
+                    }
+                }
+                m.picked.borrow_mut().clear();
+                *m.selected.borrow_mut() = i.and_then(|i| rs[i].clone());
+                if let Some(i) = i {
+                    list.select_row(list.row_at_index(i as i32).as_ref());
+                }
             }
             *refs.borrow_mut() = rs.into_iter().map(|r| r.unwrap_or(ItemRef { account: String::new(), vault: String::new(), item: String::new() })).collect();
             let (title, sub) = match &filter {
@@ -363,6 +470,18 @@ pub fn home(model: &Rc<Model>) -> Home {
                 ),
             };
             list_title.set_title(&title);
+            // Replaced only when it changes: a new menu closes the one that's open (a sync redraws the list).
+            // Menu labels take `_` for a mnemonic: doubled, it shows as itself.
+            let into = match &filter {
+                Filter::Vault(a, v) if m.can_write(a, v) => format!("Import into {}…", if title.is_empty() { "Untitled vault" } else { &title }).replace('_', "__"),
+                _ => "Import…".into(),
+            };
+            if *import_label.borrow() != into {
+                let menu = gtk::gio::Menu::new();
+                menu.append(Some(&into), Some("win.import"));
+                add.set_menu_model(Some(&menu));
+                *import_label.borrow_mut() = into;
+            }
             list_title.set_subtitle(&sub);
             if items.is_empty() && filter != Filter::Watchtower {
                 let searching = !m.query.borrow().is_empty();
@@ -399,7 +518,7 @@ pub fn home(model: &Rc<Model>) -> Home {
 
     // A page built afresh each time it's opened; the items again with None.
     let open: Rc<dyn Fn(Option<Page>)> = {
-        let (m, content, page_host, pane, outer_w, fs) = (model.clone(), content.downgrade(), page_host.downgrade(), pane.clone(), outer.downgrade(), fill_sidebar.clone());
+        let (m, content, page_host, pane, outer_w) = (model.clone(), content.downgrade(), page_host.downgrade(), pane.clone(), outer.downgrade());
         Rc::new(move |p: Option<Page>| {
             let (Some(content), Some(page_host), Some(outer)) = (content.upgrade(), page_host.upgrade(), outer_w.upgrade()) else { return };
             m.page.set(p);
@@ -407,11 +526,13 @@ pub fn home(model: &Rc<Model>) -> Home {
                 pane.borrow_mut().take();
                 page_host.set_child(None::<&gtk::Widget>);
                 content.set_visible_child_name("items");
-                fs();
+                // The list was last drawn behind the page, with nothing selected.
+                m.reload();
                 return;
             };
             // No item stays selected behind a page, so the copy and edit shortcuts reach nothing hidden.
             *m.selected.borrow_mut() = None;
+            m.picked.borrow_mut().clear();
             let toggle = gtk::ToggleButton::new();
             toggle.set_icon_name("sidebar-show-symbolic");
             toggle.set_tooltip_text(Some("Vaults"));
@@ -483,53 +604,198 @@ pub fn home(model: &Rc<Model>) -> Home {
         });
     }
     {
-        let (m, refs, filling, fd) = (model.clone(), refs.clone(), filling.clone(), fill_detail.clone());
-        list.connect_row_selected(move |_, row| {
+        let (m, refs, filling, fd, inner_w) = (model.clone(), refs.clone(), filling.clone(), fill_detail.clone(), inner.downgrade());
+        let (auto, auto2) = (auto.clone(), auto.clone());
+        // `last_item` reaches the disk a moment after the selection settles, not on each arrow key.
+        let saving = Rc::new(std::cell::Cell::new(false));
+        list.connect_selected_rows_changed(move |list| {
             if filling.get() {
                 return;
             }
-            let Some(row) = row else { return };
-            let Some(r) = refs.borrow().get(row.index() as usize).cloned() else { return };
-            if r.item.is_empty() {
-                return;
+            let mut picked: Vec<ItemRef> = vec![];
+            for row in list.selected_rows() {
+                if let Some(r) = refs.borrow().get(row.index() as usize).filter(|r| !r.item.is_empty())
+                    && !picked.contains(r)
+                {
+                    picked.push(r.clone());
+                }
             }
-            *m.selected.borrow_mut() = Some(r);
+            *auto.borrow_mut() = None;
+            if picked.is_empty() {
+                // Unselected (Ctrl+click on the last one, Ctrl+Shift+A): nothing the list doesn't show stays selected.
+                // Then, side by side, the list picks one again, as it does on any redraw.
+                *m.selected.borrow_mut() = None;
+                m.picked.borrow_mut().clear();
+                // Weakly, and only if it's still empty: the list holds this handler, and a lock must free them.
+                let (m, inner_w) = (Rc::downgrade(&m), inner_w.clone());
+                glib::idle_add_local_once(move || {
+                    if let Some(m) = m.upgrade()
+                        && m.selected.borrow().is_none()
+                        && m.picked.borrow().is_empty()
+                        && inner_w.upgrade().is_some_and(|i| !i.is_collapsed())
+                    {
+                        m.changed();
+                    }
+                });
+            } else if picked.len() == 1 {
+                let r = picked.remove(0);
+                if m.settings.borrow().last_item != r.key() {
+                    m.settings.borrow_mut().last_item = r.key();
+                    if !saving.replace(true) {
+                        let (m, saving) = (m.clone(), saving.clone());
+                        glib::timeout_add_local_once(std::time::Duration::from_secs(2), move || {
+                            saving.set(false);
+                            m.save_settings();
+                        });
+                    }
+                }
+                *m.selected.borrow_mut() = Some(r);
+                m.picked.borrow_mut().clear();
+                // Picked beside the list: it stays open when the window narrows into one page.
+                if let Some(i) = inner_w.upgrade().filter(|i| !i.is_collapsed()) {
+                    i.set_show_content(true);
+                }
+                // Its copy buttons, hidden while others were selected with it.
+                if let Some(q) = list.selected_rows().first().and_then(quick_of) {
+                    q.set_visible(true);
+                }
+            } else {
+                *m.selected.borrow_mut() = None;
+                *m.picked.borrow_mut() = picked;
+                // A row selected first kept its copy buttons when the others joined it.
+                for row in list.selected_rows() {
+                    if let Some(q) = quick_of(&row).filter(|_| !row.state_flags().contains(gtk::StateFlags::PRELIGHT)) {
+                        q.set_visible(false);
+                    }
+                }
+            }
             fd();
         });
+        // Clicks select (Ctrl adds or removes, Shift selects a range): with GTK's activate-on-single-click, a click in a
+        // list of many only ever adds. Return or a double click opens just that row's item.
+        list.set_activate_on_single_click(false);
         let inner2 = inner.downgrade();
-        list.connect_row_activated(move |_, _| {
+        list.connect_row_activated(move |l, row| {
+            // Opened by a person: it stays when the panes fold.
+            *auto2.borrow_mut() = None;
+            // A double click's second press activates without selecting: opening a row selects just it.
+            if row.is_selectable() && (l.selected_rows().len() > 1 || !row.is_selected()) {
+                select_only(l, row);
+            }
             if let Some(i) = inner2.upgrade() {
                 i.set_show_content(true);
             }
         });
+        // Folded into one page, a plain click opens the item, as it did.
+        let click = gtk::GestureClick::new();
+        click.set_propagation_phase(gtk::PropagationPhase::Capture);
+        let inner2 = inner.downgrade();
+        // On release over the row the press was on (not a drag or a scroll), and not on one of its buttons (copy, Change).
+        let pressed: Rc<std::cell::Cell<i32>> = Rc::new(std::cell::Cell::new(-1));
+        let (p, l) = (pressed.clone(), list.downgrade());
+        click.connect_pressed(move |_, _, _, y| p.set(l.upgrade().and_then(|l| l.row_at_y(y as i32)).map_or(-1, |r| r.index())));
+        let l = list.downgrade();
+        click.connect_released(move |g, n, x, y| {
+            let plain = !g.current_event_state().intersects(gtk::gdk::ModifierType::CONTROL_MASK | gtk::gdk::ModifierType::SHIFT_MASK);
+            let (Some(inner), Some(l)) = (inner2.upgrade(), l.upgrade()) else { return };
+            let Some(row) = l.row_at_y(y as i32).filter(|r| r.is_selectable() && r.index() == pressed.get()) else { return };
+            let on_button = l.pick(x, y, gtk::PickFlags::INSENSITIVE).and_then(|w| w.ancestor(gtk::Button::static_type())).is_some_and(|b| b.is_ancestor(&row));
+            if n == 1 && plain && inner.is_collapsed() && !on_button {
+                // After the list's own release handler has selected it: activating narrows any selection left (a
+                // touch toggles) to this row and opens it.
+                glib::idle_add_local_once(move || row.emit_activate());
+            }
+        });
+        list.add_controller(click);
     }
     {
-        let m = model.clone();
+        let (m, top) = (model.clone(), want_top.clone());
         search.connect_search_changed(move |s| {
             *m.query.borrow_mut() = s.text().to_string();
+            // Cleared, the item found stays.
+            top.set(!s.text().is_empty());
             m.reload();
         });
-        // ↓ from the search field goes to the list.
+        // Escape: back to one item when there are several, else the search is cleared.
+        let l = list.downgrade();
+        search.connect_stop_search(move |s| {
+            if !l.upgrade().is_some_and(|l| to_one(&l)) {
+                s.set_text("");
+            }
+        });
+        // ↓ from the search field goes into the list, at the selected row. Ctrl+A there selects the matches, not the
+        // search's text: caught before the field's own shortcut.
+        let keys = gtk::EventControllerKey::new();
+        keys.set_propagation_phase(gtk::PropagationPhase::Capture);
+        let l = list.downgrade();
+        keys.connect_key_pressed(move |_, key, _, mods| {
+            let Some(l) = l.upgrade() else { return glib::Propagation::Proceed };
+            let mods = mods & gtk::accelerator_get_default_mod_mask();
+            // Where the list takes no selection of many (Recently Deleted, an empty list), the text's own.
+            if matches!(key, gtk::gdk::Key::a | gtk::gdk::Key::A)
+                && mods == gtk::gdk::ModifierType::CONTROL_MASK
+                && l.selection_mode() == gtk::SelectionMode::Multiple
+                && (0..).map_while(|i| l.row_at_index(i)).any(|r| r.is_selectable())
+            {
+                l.select_all();
+                return glib::Propagation::Stop;
+            }
+            if key != gtk::gdk::Key::Down || !mods.is_empty() {
+                return glib::Propagation::Proceed;
+            }
+            let row = l.selected_rows().into_iter().next().or_else(|| (0..).map_while(|i| l.row_at_index(i)).find(|r| r.is_selectable()));
+            match row {
+                Some(r) => {
+                    r.grab_focus();
+                    glib::Propagation::Stop
+                }
+                None => glib::Propagation::Proceed,
+            }
+        });
+        search.add_controller(keys);
+        // Escape anywhere in the window (the list, the item pane's buttons) goes back to one item.
+        let keys = gtk::EventControllerKey::new();
+        let l = list.downgrade();
+        keys.connect_key_pressed(move |_, key, _, mods| {
+            let one = key == gtk::gdk::Key::Escape && (mods & gtk::accelerator_get_default_mod_mask()).is_empty() && l.upgrade().is_some_and(|l| to_one(&l));
+            if one { glib::Propagation::Stop } else { glib::Propagation::Proceed }
+        });
+        bin.add_controller(keys);
+        // Return in the search field opens the first item it lists.
         let l = list.downgrade();
         search.connect_activate(move |_| {
-            if let Some(r) = l.upgrade().and_then(|l| l.row_at_index(0)) {
-                let Some(l) = r.parent().and_downcast::<gtk::ListBox>() else { return };
-                l.select_row(Some(&r));
+            let Some(l) = l.upgrade() else { return };
+            if let Some(r) = (0..).map_while(|i| l.row_at_index(i)).find(|r| r.is_selectable()) {
+                select_only(&l, &r);
                 r.grab_focus();
                 // Narrow, that opens the item too.
                 r.emit_activate();
             }
         });
     }
+    {
+        // Folded into one page or unfolded: the selection follows (`beside` in fill_list).
+        let (fl, fd) = (fill_list.clone(), fill_detail.clone());
+        inner.connect_collapsed_notify(move |_| {
+            // Not in the middle of the window's layout.
+            let (fl, fd) = (fl.clone(), fd.clone());
+            glib::idle_add_local_once(move || {
+                fl();
+                fd();
+            });
+        });
+    }
     refresh();
     ui::focus_when_shown(&bin, &search);
-    Home { root: bin.upcast(), search, refresh, open }
+    Home { root: bin.upcast(), search, refresh, open, list, model: model.clone(), inner }
 }
 
 fn gio_menu() -> gtk::gio::Menu {
     let menu = gtk::gio::Menu::new();
     let s1 = gtk::gio::Menu::new();
     s1.append(Some("New item"), Some("win.new-item"));
+    s1.append(Some("Import…"), Some("win.import"));
+    s1.append(Some("Select all"), Some("win.select-all"));
     s1.append(Some("Sync now"), Some("win.sync"));
     menu.append_section(None, &s1);
     let s2 = gtk::gio::Menu::new();
@@ -550,6 +816,74 @@ fn placeholder() -> gtk::Widget {
     s.set_icon_name(Some("dialog-password-symbolic"));
     s.set_title("No item selected");
     s.set_description(Some("Pick an item to see it here."));
+    tv.set_content(Some(&s));
+    tv.upcast()
+}
+
+/// A row's copy buttons (`item_row`).
+fn quick_of(row: &gtk::ListBoxRow) -> Option<gtk::Widget> {
+    row.child().and_then(|h| std::iter::successors(h.first_child(), |c| c.next_sibling()).find(|c| c.widget_name() == "quick"))
+}
+
+/// Back to one selected item from several: the focused row if it's one of them, else the first. False when there
+/// weren't several.
+fn to_one(list: &gtk::ListBox) -> bool {
+    let rows = list.selected_rows();
+    if rows.len() < 2 {
+        return false;
+    }
+    let keep = list.focus_child().and_downcast::<gtk::ListBoxRow>().filter(|r| r.is_selected()).unwrap_or_else(|| rows[0].clone());
+    select_only(list, &keep);
+    true
+}
+
+/// Select `row` and no other, in two steps however many were selected (the empty step between them redraws nothing:
+/// the selection handler's idle sees it set again). Left alone when it's already the only one, so its item isn't drawn
+/// again (a revealed password stays).
+fn select_only(list: &gtk::ListBox, row: &gtk::ListBoxRow) {
+    if list.selected_rows().iter().any(|r| r != row) {
+        list.unselect_all();
+    }
+    list.select_row(Some(row));
+}
+
+/// The row to select as the list is drawn (`rows` in list order, None for headings): the item selected before, else
+/// (only while the item shows beside the list) the last one opened, else the first. As the search changes, the top match.
+fn pick(rows: &[Option<ItemRef>], current: Option<&ItemRef>, last: &str, top: bool, beside: bool) -> Option<usize> {
+    let at = |want: &dyn Fn(&ItemRef) -> bool| rows.iter().position(|r| r.as_ref().is_some_and(want));
+    if !top && let Some(i) = current.and_then(|c| at(&|r| r == c)) {
+        return Some(i);
+    }
+    if !beside {
+        return None;
+    }
+    (!top).then(|| at(&|r| r.key() == last)).flatten().or_else(|| at(&|_| true))
+}
+
+/// The item pane with several items selected: how many, and what can be done to all of them.
+fn many(model: &Rc<Model>, refs: &[ItemRef]) -> gtk::Widget {
+    let tv = adw::ToolbarView::new();
+    tv.add_top_bar(&adw::HeaderBar::new());
+    let s = adw::StatusPage::new();
+    s.set_icon_name(Some("edit-select-all-symbolic"));
+    s.set_title(&format!("{} selected", count(refs.len() as u64, "item", "items")));
+    s.set_description(Some("Ctrl+click adds or removes an item, and Shift+click selects a range. Escape goes back to one."));
+    let actions = hbox(10);
+    actions.set_halign(gtk::Align::Center);
+    let mv = ui::pill("Move to vault…", true);
+    let (m, rs) = (model.clone(), refs.to_vec());
+    mv.connect_clicked(move |b| move_dialog(b.upcast_ref(), &m, rs.clone()));
+    let del = ui::pill("Delete", false);
+    del.add_css_class("destructive-action");
+    let (m, rs) = (model.clone(), refs.to_vec());
+    del.connect_clicked(move |_| m.delete_many(rs.clone()));
+    // Read-only vaults' items can be neither.
+    let any = refs.iter().any(|r| model.can_write(&r.account, &r.vault));
+    mv.set_sensitive(any);
+    del.set_sensitive(any);
+    actions.append(&mv);
+    actions.append(&del);
+    s.set_child(Some(&actions));
     tv.set_content(Some(&s));
     tv.upcast()
 }
@@ -593,6 +927,7 @@ fn item_row(model: &Rc<Model>, s: &ItemSummary) -> gtk::ListBoxRow {
     let r = ItemRef::of(s);
     // Shown on hover and on the selected row, so titles get the width otherwise.
     let quick = hbox(0);
+    quick.set_widget_name("quick");
     quick.set_visible(false);
     for (show, icon, tip, which) in [
         (s.has_username, "avatar-default-symbolic", "Copy username", "username"),
@@ -611,10 +946,13 @@ fn item_row(model: &Rc<Model>, s: &ItemSummary) -> gtk::ListBoxRow {
     let hover = gtk::EventControllerMotion::new();
     let (q1, q2) = (quick.clone(), quick.clone());
     hover.connect_enter(move |_, _, _| q1.set_visible(true));
-    hover.connect_leave(move |c| q2.set_visible(c.widget().and_downcast::<gtk::ListBoxRow>().is_some_and(|r| r.is_selected())));
+    let (m1, m2) = (model.clone(), model.clone());
+    hover.connect_leave(move |c| q2.set_visible(m1.picked.borrow().len() < 2 && c.widget().and_downcast::<gtk::ListBoxRow>().is_some_and(|r| r.is_selected())));
     row.add_controller(hover);
     row.connect_state_flags_changed(move |row, _| {
-        if row.is_selected() {
+        // Not on each of several selected rows: those copy buttons are for the one item shown.
+        // (`picked` is updated after this runs; the list's handler hides them when several end up selected.)
+        if row.is_selected() && m2.picked.borrow().len() < 2 {
             quick.set_visible(true);
         } else if !row.state_flags().contains(gtk::StateFlags::PRELIGHT) {
             quick.set_visible(false);
@@ -686,7 +1024,7 @@ fn detail(model: &Rc<Model>, r: &ItemRef) -> (gtk::Widget, String) {
                 &[],
                 Box::new(move |_| {
                     if let Some(more) = more2.upgrade() {
-                        move_dialog(&more, &m, &rr)
+                        move_dialog(more.upcast_ref(), &m, vec![rr.clone()])
                     }
                 }),
             );
@@ -915,20 +1253,26 @@ fn passkeys(model: &Rc<Model>, r: &ItemRef, can_edit: bool, body: &gtk::Box) {
     }
 }
 
-fn move_dialog(parent: &gtk::MenuButton, model: &Rc<Model>, r: &ItemRef) {
+/// Move one item, or several (the list's selection), to a vault you can write to, in any account.
+fn move_dialog(parent: &gtk::Widget, model: &Rc<Model>, refs: Vec<ItemRef>) {
+    let one = (refs.len() == 1).then(|| refs[0].clone());
     let targets: Vec<_> = model
         .vaults
         .borrow()
         .iter()
-        .filter(|v| matches!(v.role, Some(Role::Writer | Role::Owner)) && !(v.account_id == r.account && v.id == r.vault))
+        // Several may come from different vaults: each one already in the chosen vault is skipped.
+        .filter(|v| matches!(v.role, Some(Role::Writer | Role::Owner)) && !one.as_ref().is_some_and(|r| v.account_id == r.account && v.id == r.vault))
         .cloned()
         .collect();
     let d = adw::Dialog::new();
     d.set_title("Move to vault");
     d.set_content_width(400);
     let body = vbox(12);
+    if refs.len() > 1 {
+        body.append(&label(&format!("Move {} to:", count(refs.len() as u64, "item", "items")), &["muted"]));
+    }
     if targets.is_empty() {
-        body.append(&label("There's no other vault you can move it to.", &["muted"]));
+        body.append(&label(if one.is_some() { "There's no other vault you can move it to." } else { "There's no vault you can move them to." }, &["muted"]));
     }
     let list = boxed_list();
     let multi = model.accounts.borrow().len() > 1;
@@ -939,12 +1283,20 @@ fn move_dialog(parent: &gtk::MenuButton, model: &Rc<Model>, r: &ItemRef) {
             row.set_subtitle(&glib::markup_escape_text(&account_label(&a.server, &a.username)));
         }
         row.set_activatable(true);
-        let (m, rr, dd) = (model.clone(), r.clone(), d.downgrade());
+        // The window, not the button: a sync meanwhile draws the item pane (and its buttons) again.
+        let win = parent.root().and_downcast::<gtk::Window>().map(|w| w.downgrade());
+        let (m, refs, one, dd) = (model.clone(), refs.clone(), one.clone(), d.downgrade());
         row.connect_activated(move |_| {
             if let Some(dd) = dd.upgrade() {
                 dd.close();
             }
-            let (rr, va, vi, name) = (rr.clone(), v.account_id.clone(), v.id.clone(), v.name.clone());
+            let Some(rr) = one.clone() else {
+                if let Some(w) = win.as_ref().and_then(|w| w.upgrade()) {
+                    move_many(w.upcast_ref(), &m, refs.clone(), &v);
+                }
+                return;
+            };
+            let (va, vi, name) = (v.account_id.clone(), v.id.clone(), v.name.clone());
             let (va2, vi2) = (va.clone(), vi.clone());
             m.act(move |c| c.move_item(rr.account, rr.vault, rr.item, va2, vi2), move |m, nid| {
                 *m.selected.borrow_mut() = Some(ItemRef { account: va, vault: vi, item: nid });
@@ -960,6 +1312,109 @@ fn move_dialog(parent: &gtk::MenuButton, model: &Rc<Model>, r: &ItemRef) {
     tv.set_content(Some(&ui::page_body(&body, 400)));
     d.set_child(Some(&tv));
     d.present(Some(parent));
+}
+
+/// Several items moved one after another (`move_item` re-encrypts each one's attachments for the new vault), with
+/// progress; ones already there are skipped, and ones that fail are listed at the end while the rest stay moved.
+/// Stop (or closing the dialog, or a lock) ends it after the item in flight, and says how far it got.
+fn move_many(parent: &gtk::Widget, model: &Rc<Model>, refs: Vec<ItemRef>, to: &plaintext_ffi::VaultInfo) {
+    // One batch at a time: a stopped one may still have an item in flight.
+    if !model.hold("items-move") {
+        return model.toast("Still moving the last items");
+    }
+    let name = if to.name.is_empty() { "Untitled vault".to_string() } else { to.name.clone() };
+    let d = adw::Dialog::new();
+    d.set_title("Move to vault");
+    d.set_content_width(400);
+    let body = vbox(12);
+    let status = label("", &[]);
+    status.set_wrap(true);
+    let bar = gtk::ProgressBar::new();
+    body.append(&status);
+    body.append(&bar);
+    let failures = vbox(6);
+    body.append(&failures);
+    let button = ui::pill("Stop", false);
+    let dd = d.downgrade();
+    button.connect_clicked(move |_| {
+        if let Some(d) = dd.upgrade() {
+            d.close();
+        }
+    });
+    body.append(&button);
+    let tv = adw::ToolbarView::new();
+    tv.add_top_bar(&adw::HeaderBar::new());
+    tv.set_content(Some(&ui::page_body(&body, 400)));
+    d.set_child(Some(&tv));
+    let stopped = Rc::new(std::cell::Cell::new(false));
+    let s2 = stopped.clone();
+    d.connect_closed(move |_| s2.set(true));
+    d.present(Some(parent));
+    let titles: std::collections::HashMap<String, String> = model.items.borrow().iter().map(|i| (ItemRef::of(i).key(), if i.title.is_empty() { "Untitled".into() } else { i.title.clone() })).collect();
+    let (m, e, ta, tv_id) = (model.clone(), model.epoch(), to.account_id.clone(), to.id.clone());
+    glib::spawn_future_local(async move {
+        let n = refs.len();
+        let (mut moved, mut skipped, mut failed) = (0u64, 0u64, vec![]);
+        for (i, r) in refs.into_iter().enumerate() {
+            if stopped.get() || m.epoch() != e {
+                break;
+            }
+            status.set_text(&format!("Moving {} of {n}…", i + 1));
+            bar.set_fraction(i as f64 / n as f64);
+            let title = titles.get(&r.key()).cloned().unwrap_or_else(|| "Untitled".into());
+            if r.account == ta && r.vault == tv_id {
+                skipped += 1;
+                continue;
+            }
+            if !m.can_write(&r.account, &r.vault) {
+                failed.push(format!("{title}: you can only view its vault."));
+                continue;
+            }
+            let (a, v) = (ta.clone(), tv_id.clone());
+            match m.call(move |c| c.move_item(r.account, r.vault, r.item, a, v)).await {
+                Ok(_) => moved += 1,
+                Err(x) => failed.push(format!("{title}: {}", crate::model::error_text(&x))),
+            }
+        }
+        m.release("items-move");
+        // Locked meanwhile: the lock closed the dialog, and the banner says it after the unlock.
+        if m.epoch() != e {
+            if moved > 0 {
+                m.after_unlock(format!("Plaintext moved {moved} of {n} items to {name} before it locked. The rest stayed where they were."));
+            }
+            return;
+        }
+        m.picked.borrow_mut().clear();
+        *m.selected.borrow_mut() = None;
+        m.reload();
+        if stopped.get() {
+            // Stopped or closed: said where it can be seen.
+            let all = moved + skipped + failed.len() as u64 == n as u64;
+            m.toast(&if moved == 0 && !all { "Stopped before any item was moved".to_string() } else { format!("Moved {} to {name}{}", count(moved, "item", "items"), if all { "" } else { ", then stopped" }) });
+            if !failed.is_empty() {
+                m.say(&format!("{} couldn't be moved to {name}: {}", count(failed.len() as u64, "item", "items"), failed.join("; ")));
+            }
+            return;
+        }
+        bar.set_fraction(1.0);
+        let mut text = if moved == 0 && failed.is_empty() { format!("They were all in {name} already.") } else { format!("Moved {} to {name}.", count(moved, "item", "items")) };
+        if skipped > 0 && (moved > 0 || !failed.is_empty()) {
+            text.push_str(&format!(" {} already there.", if skipped == 1 { "1 item was".to_string() } else { format!("{skipped} items were") }));
+        }
+        if !failed.is_empty() {
+            text.push_str(&format!(" {} couldn't be moved:", count(failed.len() as u64, "item", "items")));
+        }
+        status.set_text(&text);
+        for f in failed {
+            let l = label(&f, &["error"]);
+            l.set_wrap(true);
+            l.set_xalign(0.0);
+            failures.append(&l);
+        }
+        button.set_label("Done");
+        button.add_css_class("suggested-action");
+        button.grab_focus();
+    });
 }
 
 /// Edit the selected item (⌃E).
@@ -1143,4 +1598,31 @@ fn watch_row(model: &Rc<Model>, s: &ItemSummary, sub: &str, fixable: bool) -> gt
         }
     }
     row
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn r(id: &str) -> Option<ItemRef> {
+        Some(ItemRef { account: "a".into(), vault: "v".into(), item: id.into() })
+    }
+
+    #[test]
+    fn one_item_is_selected_while_it_shows_beside_the_list() {
+        // A heading, then three items.
+        let rows = [None, r("x"), r("y"), r("z")];
+        let last = r("z").unwrap().key();
+        // The one selected before stays, even folded into one page (a person picked it).
+        assert_eq!(pick(&rows, r("y").as_ref(), &last, false, true), Some(2));
+        assert_eq!(pick(&rows, r("y").as_ref(), &last, false, false), Some(2));
+        // Else the last one opened, else the first, but only beside the list.
+        assert_eq!(pick(&rows, None, &last, false, true), Some(3));
+        assert_eq!(pick(&rows, r("gone").as_ref(), "a/v/gone", false, true), Some(1));
+        assert_eq!(pick(&rows, None, &last, false, false), None);
+        // A search picks its top match over both.
+        assert_eq!(pick(&rows, r("y").as_ref(), &last, true, true), Some(1));
+        assert_eq!(pick(&rows, r("y").as_ref(), &last, true, false), None);
+        assert_eq!(pick(&[None], None, "", false, true), None);
+    }
 }

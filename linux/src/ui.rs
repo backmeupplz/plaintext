@@ -6,21 +6,62 @@ use gtk::{gdk, glib, pango};
 use std::cell::Cell;
 use std::rc::Rc;
 
-/// UI.md's tokens on top of libadwaita's named colors, so stock widgets follow them in both themes.
-const LIGHT: &str = "
-@define-color accent_bg_color #1f7a4d; @define-color accent_color #1f7a4d; @define-color accent_fg_color #ffffff;
-@define-color window_bg_color #fbfbf8; @define-color view_bg_color #fbfbf8; @define-color headerbar_bg_color #fbfbf8;
-@define-color card_bg_color #f3f2ec; @define-color sidebar_bg_color #f3f2ec; @define-color secondary_sidebar_bg_color #fbfbf8; @define-color dialog_bg_color #fbfbf8;
-@define-color popover_bg_color #fbfbf8; @define-color window_fg_color #1b1b19; @define-color view_fg_color #1b1b19;
-@define-color destructive_bg_color #b42318; @define-color destructive_color #b42318; @define-color warning_color #b4561c;
-@define-color pt_code #efeee7; @define-color pt_muted #66665f; @define-color pt_line #e4e3dc;";
-const DARK: &str = "
-@define-color accent_bg_color #4cc38a; @define-color accent_color #4cc38a; @define-color accent_fg_color #0d1f16;
-@define-color window_bg_color #111110; @define-color view_bg_color #111110; @define-color headerbar_bg_color #111110;
-@define-color card_bg_color #191917; @define-color sidebar_bg_color #191917; @define-color secondary_sidebar_bg_color #111110; @define-color dialog_bg_color #191917;
-@define-color popover_bg_color #191917; @define-color window_fg_color #ecebe5; @define-color view_fg_color #ecebe5;
-@define-color destructive_bg_color #f97066; @define-color destructive_color #f97066; @define-color warning_color #f0a060;
-@define-color pt_code #1d1d1b; @define-color pt_muted #9a9991; @define-color pt_line #282825;";
+/// UI.md's tokens as libadwaita's colors (light, dark), so stock widgets follow them in both themes: the sidebar on
+/// `surface`, the list and the item (a split view inside it: the secondary sidebar) on `bg`, pane borders in `line`.
+const PALETTE: [(&str, &str, &str); 36] = [
+    ("accent_bg_color", "#1f7a4d", "#4cc38a"),
+    ("accent_color", "#1f7a4d", "#4cc38a"),
+    ("accent_fg_color", "#ffffff", "#0d1f16"),
+    ("window_bg_color", "#fbfbf8", "#111110"),
+    ("window_fg_color", "#1b1b19", "#ecebe5"),
+    ("view_bg_color", "#fbfbf8", "#111110"),
+    ("view_fg_color", "#1b1b19", "#ecebe5"),
+    ("headerbar_bg_color", "#fbfbf8", "#111110"),
+    ("headerbar_fg_color", "#1b1b19", "#ecebe5"),
+    ("headerbar_backdrop_color", "#fbfbf8", "#111110"),
+    ("headerbar_border_color", "#e4e3dc", "#282825"),
+    ("sidebar_bg_color", "#f3f2ec", "#191917"),
+    ("sidebar_fg_color", "#1b1b19", "#ecebe5"),
+    ("sidebar_backdrop_color", "#f3f2ec", "#191917"),
+    ("sidebar_border_color", "#e4e3dc", "#282825"),
+    ("secondary_sidebar_bg_color", "#fbfbf8", "#111110"),
+    ("secondary_sidebar_fg_color", "#1b1b19", "#ecebe5"),
+    ("secondary_sidebar_backdrop_color", "#fbfbf8", "#111110"),
+    ("secondary_sidebar_border_color", "#e4e3dc", "#282825"),
+    ("card_bg_color", "#f3f2ec", "#191917"),
+    ("card_fg_color", "#1b1b19", "#ecebe5"),
+    ("thumbnail_bg_color", "#f3f2ec", "#191917"),
+    ("thumbnail_fg_color", "#1b1b19", "#ecebe5"),
+    ("dialog_bg_color", "#fbfbf8", "#191917"),
+    ("dialog_fg_color", "#1b1b19", "#ecebe5"),
+    ("popover_bg_color", "#fbfbf8", "#191917"),
+    ("popover_fg_color", "#1b1b19", "#ecebe5"),
+    ("destructive_bg_color", "#b42318", "#f97066"),
+    ("destructive_color", "#b42318", "#f97066"),
+    ("error_bg_color", "#b42318", "#f97066"),
+    ("error_color", "#b42318", "#f97066"),
+    ("warning_color", "#b4561c", "#f0a060"),
+    ("success_color", "#1f7a4d", "#4cc38a"),
+    ("pt_code", "#efeee7", "#1d1d1b"),
+    ("pt_muted", "#66665f", "#9a9991"),
+    ("pt_line", "#e4e3dc", "#282825"),
+];
+
+/// The palette as named colors (every libadwaita), and from GTK 4.16 on also as the CSS variables libadwaita 1.6 and
+/// later draws with instead (its sidebars ignore the named ones). Older GTK warns about the variables, so it gets none.
+fn palette_css(dark: bool, variables: bool) -> String {
+    let pick = |l: &'static str, d: &'static str| if dark { d } else { l };
+    let mut css: String = PALETTE.iter().map(|(n, l, d)| format!("@define-color {n} {};\n", pick(l, d))).collect();
+    if variables {
+        css.push_str(":root {\n");
+        for (n, l, d) in PALETTE.iter().filter(|(n, ..)| !n.starts_with("pt_")) {
+            css.push_str(&format!("  --{}: {};\n", n.replace('_', "-"), pick(l, d)));
+        }
+        css.push_str("}\n");
+    }
+    css
+}
+
 const CSS: &str = "
 .muted { color: @pt_muted; }
 .code { background: @pt_code; border-radius: 10px; padding: 12px 14px; }
@@ -75,7 +116,8 @@ pub fn install_css() {
     let palette = gtk::CssProvider::new();
     gtk::style_context_add_provider_for_display(&display, &palette, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION + 1);
     let sm = adw::StyleManager::default();
-    let apply = move |sm: &adw::StyleManager| palette.load_from_string(if sm.is_dark() { DARK } else { LIGHT });
+    let variables = gtk::minor_version() >= 16;
+    let apply = move |sm: &adw::StyleManager| palette.load_from_string(&palette_css(sm.is_dark(), variables));
     apply(&sm);
     sm.connect_dark_notify(apply);
 }
@@ -658,5 +700,16 @@ mod tests {
         // something else changed it since: only the bundle's folders go, and another AppImage's mount with a longer name stays
         assert_eq!(super::data_dirs_outside("/opt/x/share:/tmp/.mount_PlainXy/usr/share:/tmp/.mount_PlainXyz/usr/share", appdir).as_deref(), Some("/opt/x/share:/tmp/.mount_PlainXyz/usr/share"));
         assert_eq!(super::data_dirs_outside("/tmp/.mount_PlainXy/usr/share", appdir), None);
+    }
+
+    #[test]
+    fn the_palette_reaches_libadwaita_old_and_new() {
+        let old = super::palette_css(true, false);
+        assert!(old.contains("@define-color sidebar_bg_color #191917;") && old.contains("@define-color pt_muted #9a9991;"));
+        assert!(!old.contains("--"), "GTK before 4.16 warns about CSS variables");
+        let new = super::palette_css(true, true);
+        assert!(new.contains("--sidebar-bg-color: #191917;") && new.contains("--secondary-sidebar-bg-color: #111110;") && new.contains("--accent-bg-color: #4cc38a;"));
+        assert!(!new.contains("--pt-"));
+        assert!(super::palette_css(false, true).contains("--window-bg-color: #fbfbf8;"));
     }
 }
