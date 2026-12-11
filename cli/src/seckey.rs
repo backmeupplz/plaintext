@@ -262,8 +262,7 @@ pub fn remove(cfg: &Config, name: &str) -> Res<Enrolled> {
 
 /// The origin a browser on this server's address would report, for clientDataJSON.
 fn origin(cfg: &Config) -> String {
-    let scheme = cfg.server.split_once("://").map_or("https".into(), |(s, _)| s.to_ascii_lowercase());
-    format!("{scheme}://{}", server_host(&cfg.server))
+    plaintext_client::plaintext_core::crypto::origin(&cfg.server)
 }
 
 /// Sign in with the password. If the account needs a security key and this
@@ -278,10 +277,8 @@ pub fn sign_in(cfg: &Config, d: &Derived, device: &str, auth: &mut dyn Authentic
         SignIn::Done(s) => return Ok(s),
         SignIn::Key(p) => p,
     };
-    let rp = p.rp_id();
-    let creds: Vec<Vec<u8>> = p.needed.keys.iter().filter(|k| k.rp_id == rp).map(|k| k.id.0.clone()).collect();
+    let (rp, creds, cd) = (p.rp_id(), p.key_creds(), p.key_client_data(&cfg.server));
     eprintln!("{} needs a security key to sign in on this computer. Touch it.", cfg.name());
-    let cd = client_data("webauthn.get", &p.needed.challenge.0, &origin(cfg));
     let touch = |auth: &mut dyn Authenticator, ask: Ask| match creds.is_empty() {
         true => Err(format!("none of this account's security keys was added for {rp}").into()),
         false => match auth.assert(&rp, &creds, &cd, None) {

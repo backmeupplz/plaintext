@@ -653,6 +653,22 @@ catch (PlaintextException.Invalid x) { Check(m5.Core.PendingDirectOnly() && x.Me
 var kimFifth = await m5.AddAccount(c => c.FinishLogin(newCodes[0]), r => (r.Account, kim.SecretKey, r.Unlock));
 Check(kimFifth.Account.Id == kimId && !m5.Core.PendingDirectOnly() && (await m4.Call(c => c.SigninKeys(kimId))).CodesLeft == 9, "a new recovery code signs in");
 Check(await m5.Added(kimFifth.Account, kimFifth.Unlock, kim.SecretKey, useHello: false), "and the fifth PC keeps the account");
+// A sixth PC asks the key itself, as KeyStep does: direct-only takes that. A refused answer leaves the sign-in waiting.
+var m6 = new Model(Path.Combine(dir, "sixth"), "test PC 6", new FakeProtector(), new FakeHello(), new FakeClipboard());
+try { await m6.AddAccount(c => c.Login(server, kim.SecretKey, kimPassword), r => (r.Account, kim.SecretKey, r.Unlock)); Check(false, "the sixth PC needs the key"); }
+catch (PlaintextException.KeyNeeded) { Check(m6.Core.PendingKeyRequest().DirectOnly, "the sixth PC needs the key, and the page won't do"); }
+try { await m6.AskKey(new SoftKey()); Check(false, "a key the account doesn't have can't answer"); }
+catch (UserError) { Check(m6.Core.PendingKeyPage() != null, "a key the account doesn't have can't answer, and the sign-in still waits"); }
+yubikey.Rewound = true;
+var copied = await m6.AskKey(yubikey);
+try { await m6.AddAccount(copied, r => (r.Account, kim.SecretKey, r.Unlock)); Check(false, "an answer whose counter went back is refused"); }
+catch (PlaintextException.Invalid x) { Check(x.Message.Contains("counter went backwards") && m6.Core.PendingKeyPage() != null, "an answer whose counter went back is refused, and the sign-in still waits"); }
+var kimSixth = await m6.AddAccount(await m6.AskKey(yubikey), r => (r.Account, kim.SecretKey, r.Unlock));
+Check(kimSixth.Account.Id == kimId && m6.Core.PendingKeyPage() == null && yubikey.SignedIn == 2, "the key's own answer signs in");
+Check(await m6.Added(kimSixth.Account, kimSixth.Unlock, kim.SecretKey, useHello: false), "and the sixth PC keeps the account");
+m6.Lock();
+await m6.Unlock(m6.Known[0], kimPassword);
+Check(!m6.Locked, "and is trusted: its next unlock doesn't ask for the key");
 await m4.SetSigninDirectOnly(kimId, kimPassword, false);
 Check(!(await m4.Call(c => c.SigninKeys(kimId))).DirectOnly, "direct-only turns off");
 try { kimTablet.Login(server, kim.SecretKey, kimPassword); Check(false, "and the page works again"); }
@@ -684,8 +700,15 @@ await Until(() => !m4.Running.Contains(Model.HelloWork) && !m4.Store.AnySession(
 m5.Lock();
 try { await m5.Unlock(m5.Known[0], kimPassword); Check(false, "a direct-only unlock needs a code"); }
 catch (PlaintextException.KeyNeeded) { Check(m5.KeyDirectOnly && m5.KeyPage != null, "a direct-only unlock says the page won't do"); }
-await m5.FinishUnlock(againCodes[0]);
-Check(!m5.Locked && m5.KeyPage == null, "and a recovery code opens it");
+// Back (CancelKeyStep) while the server answers: the account it opened still unlocks, not left open behind "Locked".
+var answered = new TaskCompletionSource();
+var goOn = new TaskCompletionSource();
+var finishing = m5.FinishUnlock(c => { try { var r = c.FinishLogin(againCodes[0]); answered.TrySetResult(); goOn.Task.Wait(); return r; } finally { answered.TrySetResult(); } });
+await answered.Task;
+m5.CancelKeyStep();
+goOn.SetResult();
+await finishing;
+Check(!m5.Locked && m5.KeyPage == null, "and a recovery code opens it, also when the step was cancelled while the server answered");
 await m4.RemoveSigninKey(kimId, kimPassword, (await m4.Call(c => c.SigninKeys(kimId))).Keys.Single().Id, last: true);
 try { await m4.DeleteAccount(kimId, "wrong"); Check(false, "deleting the account needs the password"); }
 catch (PlaintextException.WrongPassword) { Check(m4.Known.Count == 1 && !m4.Locked, "deleting the account needs the password"); }
@@ -819,10 +842,29 @@ sealed class SoftKey : ISecurityKey
     public Task<(byte[] AuthData, byte[] Signature)> Prove(string rpId, SigninKeyProof p)
     {
         Proved++;
+        return Task.FromResult(Sign(rpId, p.ClientData));
+    }
+
+    /// <summary>Sign-ins it answered; with <see cref="Rewound"/>, the next answer's counter went back (a copied key).</summary>
+    public int SignedIn;
+    public bool Rewound;
+
+    public Task<(byte[] Id, byte[] AuthData, byte[] Signature)> SignIn(PendingKeyRequest r)
+    {
+        if (!r.CredentialIds.Any(c => c.SequenceEqual(id))) throw new UserError("Windows got no answer from the security key.");
+        SignedIn++;
+        var was = count;
+        if (Rewound) { Rewound = false; count = 0; }
+        var (ad, sig) = Sign(r.RpId, r.ClientData);
+        count = Math.Max(count, was);
+        return Task.FromResult((id, ad, sig));
+    }
+
+    (byte[], byte[]) Sign(string rpId, byte[] clientData)
+    {
         count++;
         byte[] ad = [.. SHA256.HashData(Encoding.UTF8.GetBytes(rpId)), 0x01, (byte)(count >> 24), (byte)(count >> 16), (byte)(count >> 8), (byte)count];
-        var sig = key.SignData([.. ad, .. SHA256.HashData(p.ClientData)], HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence);
-        return Task.FromResult((ad, sig));
+        return (ad, key.SignData([.. ad, .. SHA256.HashData(clientData)], HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence));
     }
 }
 

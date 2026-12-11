@@ -23,9 +23,9 @@ fn description(k: &SigninKeysData) -> String {
         crate::model::count(k.codes_left, "recovery code left", "recovery codes left")
     );
     if k.direct_only {
-        t.push_str(" Only the key itself or a recovery code signs in: the approval page this app signs in with is refused.");
+        t.push_str(" Only the key itself or a recovery code signs in: the approval page is refused.");
     }
-    t.push_str(" Adding another key or removing one works only where you signed in with a key itself or a recovery code, not with the approval page this app signs in with.");
+    t.push_str(" Adding another key or removing one works only where you signed in with a key itself or a recovery code, not with the approval page.");
     t
 }
 
@@ -119,7 +119,7 @@ pub fn group_for(model: &Rc<Model>, k: &Known) -> adw::PreferencesGroup {
                 l.append(&codes);
                 let sw = adw::SwitchRow::new();
                 sw.set_title("Refuse sign-ins approved on the server's page");
-                sw.set_subtitle("Then only a key asked by the device signing in (the CLI, the browser extension or the web app), or a recovery code, finishes a sign-in. This app then signs in only with a recovery code.");
+                sw.set_subtitle("Then only a key asked by the device signing in (this app, the CLI, the browser extension or the web app), or a recovery code, finishes a sign-in. The iPhone, iPad and Mac app then signs in only with a recovery code.");
                 sw.set_active(direct);
                 let (m2, kk2, f2, g2) = (m.clone(), kk.clone(), f.clone(), g.downgrade());
                 sw.connect_active_notify(move |s| {
@@ -212,7 +212,7 @@ fn new_codes(parent: &adw::PreferencesGroup, model: &Rc<Model>, k: &Known, fill:
 /// puts the switch back when nothing changed.
 fn set_direct(parent: &adw::PreferencesGroup, model: &Rc<Model>, k: &Known, on: bool, fill: Rc<RefCell<Option<Rc<dyn Fn()>>>>) {
     let (title, text, yes) = if on {
-        ("Refuse the approval page?", "Sign-ins approved on the server's page stop working, and the devices your key didn't let in are signed out. Signing in on this computer then takes a recovery code.", "Refuse")
+        ("Refuse the approval page?", "Sign-ins approved on the server's page stop working, and the devices your key didn't let in are signed out. Signing in on a computer then takes your key itself, or a recovery code.", "Refuse")
     } else {
         ("Allow the approval page again?", "Sign-ins can then be approved on the server's page with your key again.", "Allow")
     };
@@ -430,6 +430,6 @@ mod tests {
         let one = SigninKeysData { keys: vec![key], codes_left: 7, direct_only: true };
         let t = super::description(&one);
         assert!(t.contains("7 recovery codes left"));
-        assert!(t.contains("approval page this app signs in with is refused"));
+        assert!(t.contains("the approval page is refused"));
     }
 }

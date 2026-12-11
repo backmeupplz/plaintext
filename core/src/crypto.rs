@@ -508,6 +508,13 @@ pub fn client_data(kind: &str, challenge: &[u8], origin: &str) -> Vec<u8> {
     format!(r#"{{"type":{},"challenge":{},"origin":{},"crossOrigin":false}}"#, s(kind), s(&c), s(origin)).into_bytes()
 }
 
+/// The origin a browser at the server address `url` reports, for `client_data`:
+/// its scheme (https when none is typed) and `server_host`.
+pub fn origin(url: &str) -> String {
+    let scheme = url.trim().split_once("://").map_or("https".into(), |(s, _)| s.to_ascii_lowercase());
+    format!("{scheme}://{}", server_host(url))
+}
+
 /// A server address reduced to what both sides can agree on: lowercase host and
 /// port, no scheme, path or default port. `https://Vault.Example.com:443/` and the
 /// `Host` header `vault.example.com` both give `vault.example.com`.

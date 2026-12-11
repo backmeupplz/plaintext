@@ -870,10 +870,10 @@ fn unlock_group(model: &Rc<Model>, k: &Known, refresh: &Rc<dyn Fn()>, again: &Rc
                         list.set_visible(false);
                         keying.set(true);
                         let (m2, refresh2, again2, k2) = (m.clone(), refresh.clone(), again.clone(), keying.clone());
-                        let finish: KeyFinish = Rc::new(move |code| {
+                        let finish: KeyFinish = Rc::new(move |how| {
                             let (m, refresh, again, keying) = (m2.clone(), refresh2.clone(), again2.clone(), k2.clone());
                             Box::pin(async move {
-                                m.finish_unlock(code).await?;
+                                m.finish_unlock(how).await?;
                                 keying.set(false);
                                 refresh();
                                 again();

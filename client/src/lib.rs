@@ -606,6 +606,18 @@ impl<T: AsyncTransport> Pending<T> {
         self.t.as_ref().map(|t| plaintext_core::crypto::rp_id(&t.login_host())).unwrap_or_default()
     }
 
+    /// The account's credentials a key may answer with here: those made for `rp_id`.
+    pub fn key_creds(&self) -> Vec<Vec<u8>> {
+        let rp = self.rp_id();
+        self.needed.keys.iter().filter(|k| k.rp_id == rp).map(|k| k.id.0.clone()).collect()
+    }
+
+    /// The clientDataJSON a key asked by this device signs: as a browser at
+    /// `server` (the address as typed) would make it for this sign-in's challenge.
+    pub fn key_client_data(&self, server: &str) -> Vec<u8> {
+        plaintext_core::crypto::client_data("webauthn.get", &self.needed.challenge.0, &plaintext_core::crypto::origin(server))
+    }
+
     /// Finish with the key's `assertion`, a `recovery` code, or neither once the
     /// approval page has the key's answer (until then this fails with 409, and
     /// can be tried again). Also returns the token that spares this device the

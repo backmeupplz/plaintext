@@ -24,6 +24,8 @@ internal interface ISecurityKey
     Task<byte[]> Register(SigninKeyRequest r, IReadOnlyList<byte[]> exclude);
     /// <summary>That credential's answer to <paramref name="p"/>: authenticatorData and signature.</summary>
     Task<(byte[] AuthData, byte[] Signature)> Prove(string rpId, SigninKeyProof p);
+    /// <summary>An answer to a waiting sign-in from whichever of its credentials the key holds: that credential, authenticatorData and signature.</summary>
+    Task<(byte[] Id, byte[] AuthData, byte[] Signature)> SignIn(PendingKeyRequest r);
 }
 
 /// <summary>The system clipboard.</summary>
@@ -562,20 +564,33 @@ internal sealed partial class Model
         if (Store.Hello && HelloAvailable && !Store.HasSession(k.Id)) await Seal(k.Id, r.Unlock, create: true);
     }
 
-    /// <summary>Finish an unlock that needed the security key: once the approval page has its answer, or with a recovery code.</summary>
-    public async Task FinishUnlock(string? recovery)
+    /// <summary>
+    /// Ask the security key for the waiting sign-in itself (DESIGN "Signing in with a security key"), as the CLI does:
+    /// how to finish it with the key's answer, for <see cref="FinishUnlock"/> or <see cref="AddAccount"/>. This PC isn't
+    /// asked for the key again afterwards.
+    /// </summary>
+    public async Task<Func<PlaintextApp, LoginResult>> AskKey(ISecurityKey key)
+    {
+        var (id, authData, signature) = await key.SignIn(Core.PendingKeyRequest());
+        return c => c.FinishLoginWithKey(id, authData, signature);
+    }
+
+    /// <summary>Finish an unlock that needed the security key: with its answer (<see cref="AskKey"/>), once the approval page has one, or with a recovery code.</summary>
+    public async Task FinishUnlock(Func<PlaintextApp, LoginResult> how)
     {
         var e = epoch;
+        // This sign-in's own follow-up, taken before the server answers: Back may cancel the step meanwhile (the account
+        // still opens and keeps its session), or another account's unlock may wait for its key by then (left alone).
+        var after = afterKey;
         LoginResult r;
         // Counted as opening, so a lock meanwhile goes through (and moves the epoch).
         opening++;
-        try { r = await Call(c => c.FinishLogin(recovery)); }
+        try { r = await Call(how); }
         finally { opening--; }
-        // Locked or cancelled meanwhile: what just opened in Rust closes again.
-        if (epoch != e || afterKey == null) { if (Locked) Core.Lock(!SessionsStored); return; }
-        KeyPage = null;
-        afterKey?.Invoke(r);
-        afterKey = null;
+        // Locked meanwhile: what just opened in Rust closes again.
+        if ((epoch != e && Locked) || after == null) { if (Locked) Core.Lock(!SessionsStored); return; }
+        if (afterKey == after) { KeyPage = null; afterKey = null; }
+        after(r);
         Notify();
     }
 
@@ -827,7 +842,7 @@ internal sealed partial class Model
 
     /// <summary>
     /// Refuse (<paramref name="on"/>) or allow sign-ins approved on the server's page. On, this PC then signs in to the
-    /// account only with a recovery code, and the server signs out the sessions the key didn't let in.
+    /// account only with the key itself or a recovery code, and the server signs out the sessions the key didn't let in.
     /// </summary>
     public async Task SetSigninDirectOnly(string id, string password, bool on)
     {

@@ -88,7 +88,7 @@ async function prepare(link) {
   }
   try {
     // The wasm's name, which wasm/build.sh rewrites to the hashed one it publishes.
-    await init({ module_or_path: new URL('plaintext_wasm_bg.8cff6cce89ded38f.wasm', import.meta.url) })
+    await init({ module_or_path: new URL('plaintext_wasm_bg.9f5035057d796c3c.wasm', import.meta.url) })
   } catch (e) {
     if (e instanceof WebAssembly.CompileError) {
       return state('bad', "This browser can't open the link", 'Opening it takes a newer browser. Update this one, or use another browser, then open the link again from the message it came in.')

@@ -1,6 +1,8 @@
 package com.borodutch.plaintext
 
 import android.app.Activity
+import android.content.Intent
+import android.net.Uri
 import android.util.Log
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -58,6 +60,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import uniffi.plaintext_ffi.LoginResult
+import uniffi.plaintext_ffi.PendingKeyRequest
 import uniffi.plaintext_ffi.PlaintextApp
 import uniffi.plaintext_ffi.PlaintextException
 import uniffi.plaintext_ffi.SigninKeyAnswer
@@ -67,10 +71,10 @@ import uniffi.plaintext_ffi.SigninKeyRequest
 import uniffi.plaintext_ffi.SigninKeysData
 
 /*
- * Security keys for signing in (DESIGN "Signing in with a security key"), added from the phone itself. The app asks
- * the key over NFC or USB (CTAP, through Yubico's yubikit, which needs no Play Services) and names the server's host
- * as the RP ID, as the CLI does; Rust builds the clientDataJSON a browser there would. Signing in still goes through
- * the server's approval page.
+ * Security keys for signing in (DESIGN "Signing in with a security key"), added and asked from the phone itself. The
+ * app asks the key over NFC or USB (CTAP, through Yubico's yubikit, which needs no Play Services) and names the
+ * server's host as the RP ID, as the CLI does; Rust builds the clientDataJSON a browser there would. The server's
+ * approval page stays as a fallback when signing in.
  */
 
 /** One CTAP conversation with the key that was tapped or plugged in. Blocks: call off the main thread. */
@@ -107,20 +111,35 @@ private class Ctap(device: YubiKeyDevice) : AutoCloseable {
         pin.ifEmpty { null }?.toCharArray(),
     ).authenticatorData
 
-    /** The new credential's answer to `p` (a touch): authenticatorData and signature. No PIN, unless the key wants
-     *  it for every use (alwaysUv), as signing in on the CLI does. */
+    /** The new credential's answer to `p` (a touch): authenticatorData and signature. */
     fun prove(rpId: String, p: SigninKeyProof, pin: String): Pair<ByteArray, ByteArray> {
-        val o = PublicKeyCredentialRequestOptions(p.clientDataHash, null, rpId, listOf(PublicKeyCredentialDescriptor("public-key", p.credentialId)), UserVerificationRequirement.DISCOURAGED, null)
-        val a = try {
-            client.get(p.clientDataHash, o, rpId, null)
-        } catch (e: ClientError) {
-            val needsPin = e is PinRequiredClientError || (e.cause as? CtapException)?.ctapError == CtapException.ERR_PUAT_REQUIRED
-            if (!needsPin || pin.isEmpty()) throw e
-            client.get(p.clientDataHash, o, rpId, pin.toCharArray())
-        }
+        val a = get(rpId, listOf(p.credentialId), p.clientDataHash, pin)
         return a.authenticatorData to a.signature
     }
+
+    /** An answer to a waiting sign-in from whichever of `r`'s credentials the key holds (a touch): that credential,
+     *  authenticatorData and signature. */
+    fun signIn(r: PendingKeyRequest, pin: String): Triple<ByteArray, ByteArray, ByteArray> {
+        val a = get(r.rpId, r.credentialIds, r.clientDataHash, pin)
+        // A key may leave the credential out when there was only one to choose from.
+        val id = (a.credential?.get("id") as? ByteArray) ?: r.credentialIds.singleOrNull()
+            ?: throw UserError("The key didn't say which of its logins answered. Try again.")
+        return Triple(id, a.authenticatorData, a.signature)
+    }
+
+    /** No PIN, unless the key wants it for every use (alwaysUv), as signing in on the CLI does. */
+    private fun get(rpId: String, ids: List<ByteArray>, hash: ByteArray, pin: String): Ctap2Session.AssertionData {
+        val o = PublicKeyCredentialRequestOptions(hash, null, rpId, ids.map { PublicKeyCredentialDescriptor("public-key", it) }, UserVerificationRequirement.DISCOURAGED, null)
+        return try {
+            client.get(hash, o, rpId, null)
+        } catch (e: ClientError) {
+            if (!needsPin(e) || pin.isEmpty()) throw e
+            client.get(hash, o, rpId, pin.toCharArray())
+        }
+    }
 }
+
+private fun needsPin(e: Throwable) = e is PinRequiredClientError || (e.cause as? CtapException)?.ctapError == CtapException.ERR_PUAT_REQUIRED
 
 /** What went wrong with the key, worded for people; `retry`: holding it to the phone again may work. */
 private fun keyError(e: Throwable): Pair<String, Boolean> = when (e) {
@@ -133,12 +152,128 @@ private fun keyError(e: Throwable): Pair<String, Boolean> = when (e) {
         CtapException.ERR_PIN_BLOCKED -> "This key's PIN is blocked after too many wrong tries. Resetting its FIDO2 app (with Yubico Authenticator, say) unblocks it, but erases its other FIDO2 logins." to false
         CtapException.ERR_PUAT_REQUIRED -> "This key needs its PIN. Type it, then try again." to false
         CtapException.ERR_CREDENTIAL_EXCLUDED -> "This key is already added to this account." to false
+        CtapException.ERR_NO_CREDENTIALS -> "This key isn't one this account signs in with. Try another key." to true
         CtapException.ERR_USER_ACTION_TIMEOUT, CtapException.ERR_ACTION_TIMEOUT -> "The key wasn't touched in time. Try again." to true
         CtapException.ERR_OPERATION_DENIED -> "The key declined. Try again." to true
         else -> "The key refused (${e.message}). Try again." to true
     }
     is IOException -> "The key was taken away too soon. Hold it to the phone until this says it's done, or plug it in again." to true
     else -> "Couldn't use this key: ${e.message ?: e.javaClass.simpleName}" to true
+}
+
+/**
+ * A sign-in waiting for the account's security key: the phone asks the key itself right away, held to it or plugged in
+ * (a touch, and its PIN only if it wants it for every use), as the CLI does; [finish] runs how it finishes. Or the
+ * server's page in the browser asks it, then Continue finishes here, unless the account refuses the page. Or a
+ * recovery code.
+ */
+@Composable
+fun KeyStep(finish: suspend (how: (PlaintextApp) -> LoginResult) -> Unit) {
+    val context = LocalContext.current
+    val model = context.model
+    var code by remember { mutableStateOf("") }
+    var pin by remember { mutableStateOf("") }
+    var wantsPin by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var touching by remember { mutableStateOf(false) }
+    // The account refuses the approval page: only the key or a recovery code finishes the sign-in here.
+    val direct = remember(model.keyPage) { model.core.pendingDirectOnly() }
+    // None of the account's keys was added for this address: the key can't answer here, so it isn't asked.
+    val request = remember(model.keyPage) { runCatching { model.core.pendingKeyRequest() } }
+    var error by remember(request) { mutableStateOf(request.exceptionOrNull()?.let { errorText(it) }) }
+    var attempt by remember { mutableStateOf(0) } // a new attempt finds a key that's still plugged in
+    val req = request.getOrNull()
+    if (req != null) DisposableEffect(attempt) {
+        val activity = context as Activity
+        val yk = YubiKitManager(context)
+        val inUse = AtomicBoolean(false)
+        val use = { device: YubiKeyDevice ->
+            if (!busy && inUse.compareAndSet(false, true)) model.scope.launch {
+                touching = true
+                error = null
+                val page = model.keyPage
+                try {
+                    val (id, authData, signature) = withContext(Dispatchers.IO) { Ctap(device).use { it.signIn(req, pin) } }
+                    // Cancelled or locked meanwhile, or another sign-in waits now: this one is gone.
+                    if (page == null || model.keyPage != page) return@launch
+                    busy = true // Cancel waits for the server's answer, as after Continue
+                    try { finish { it.finishLoginWithKey(id, authData, signature) } } finally { busy = false }
+                    if (model.keyPage == page) model.keyPage = null
+                } catch (e: Throwable) {
+                    Log.w("Plaintext", "signing in with a security key", e)
+                    error = when {
+                        needsPin(e) -> { wantsPin = true; "This key wants its PIN. Type it, then hold the key to the phone again, or tap Use my security key and touch it." }
+                        e is ClientError && e.errorCode == ClientError.Code.DEVICE_INELIGIBLE -> "This key isn't one this account signs in with. Try another key."
+                        else -> keyError(e).first
+                    }
+                } finally {
+                    touching = false
+                    inUse.set(false)
+                }
+            }
+        }
+        // Not `model.external`, unlike adding a key: this step can stay on screen for long, and "Lock immediately" (and
+        // Autofill) mustn't wait on it. The USB permission prompt is translucent, so it doesn't count as leaving.
+        runCatching { yk.startNfcDiscovery(NfcConfiguration(), activity) { use(it) } } // no NFC: USB only
+        yk.startUsbDiscovery(UsbConfiguration().setDeviceFilter(DeviceFilter())) { use(it) } // any FIDO2 key, not only Yubico's
+        onDispose {
+            runCatching { yk.stopNfcDiscovery(activity) }
+            yk.stopUsbDiscovery()
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("This account needs your security key to sign in on this device.", style = MaterialTheme.typography.titleMedium)
+        if (req != null) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (touching) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp) else Icon(Icons.Rounded.Nfc, null, tint = P.muted)
+                Text(if (touching) "Keep holding the key…" else "Hold your key to the back of the phone, or plug it in and touch it when it blinks.")
+            }
+            if (wantsPin) Field("Key PIN", pin, { pin = it }, kind = Input.Password,
+                note = "The key's own FIDO2 PIN, not your password.", onDone = { if (!touching && !busy) { error = null; attempt++ } })
+            // Listens again: finds a key that's still plugged in, after a wrong one or a PIN.
+            PrimaryButton("Use my security key", { error = null; attempt++ }, enabled = !touching && !busy)
+        }
+        ErrorNote(error)
+        if (direct) Text(
+            "This account refuses sign-ins approved on your server's page, so only your key or one of your recovery codes signs in here.",
+            color = P.muted, style = MaterialTheme.typography.bodySmall,
+        ) else {
+            SecondaryButton("Approve on my server's page instead", {
+                val page = model.keyPage ?: return@SecondaryButton
+                model.external = true
+                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(page))) }
+                    .onFailure { model.external = false; error = "No app on this phone can open the approval page. Install a web browser, then try again." }
+            })
+            Text(
+                "That opens a page on your server in the browser, which asks your key. Then come back here and continue. Only approve a sign-in you just started yourself. Because that page could be sent to you by someone else, this phone will ask for the key again at its next sign-in.",
+                color = P.muted, style = MaterialTheme.typography.bodySmall,
+            )
+        }
+        Field(if (direct) "Recovery code" else "Or a recovery code", code, { code = it }, kind = Input.Secret, revealed = true)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            TextButton(onClick = { model.cancelKeyStep() }, enabled = !busy) { Text("Cancel") }
+            if (busy) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+            else TextButton(onClick = {
+                busy = true
+                error = null
+                val c = code.trim().ifEmpty { null }
+                val page = model.keyPage
+                // The model's scope, not this screen's: a lock meanwhile takes the screen away, and the finish must
+                // still reach [Model.finishUnlock]'s guard, which closes what it opened.
+                model.scope.launch {
+                    try {
+                        finish { it.finishLogin(c) }
+                        // Not another sign-in's that waits by now.
+                        if (model.keyPage == page) model.keyPage = null
+                    } catch (e: Exception) {
+                        error = errorText(e)
+                    } finally {
+                        busy = false
+                    }
+                }
+            }, enabled = !touching && (!direct || code.isNotBlank())) { Text("Continue") }
+        }
+    }
 }
 
 /**
@@ -189,7 +324,7 @@ fun SigninKeysSection(account: String) {
                 SwitchRow("Refuse sign-ins approved on the server's page", k.directOnly) { directOnly = it }
             }
             Text(
-                "Then only a key asked by the device signing in (the Plaintext CLI, the browser extension, or the web app at your server's own address), or a recovery code, finishes a sign-in, so nobody can trick you into approving theirs. This app can then sign in only with a recovery code. Turning it on signs out the devices your key didn't let in.",
+                "Then only a key asked by the device signing in (the Plaintext CLI, the browser extension, this app and the other desktop and Android apps, or the web app at your server's own address), or a recovery code, finishes a sign-in, so nobody can trick you into approving theirs. The iPhone, iPad and Mac app can then sign in only with a recovery code. Turning it on signs out the devices your key didn't let in.",
                 color = P.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 12.dp),
             )
         }
@@ -218,7 +353,7 @@ fun SigninKeysSection(account: String) {
         model.scope.launch { load() }
     }
     directOnly?.let { on ->
-        val (title, text) = if (on) "Refuse the approval page?" to "Sign-ins approved on the server's page stop working, and the devices your key didn't let in are signed out. Signing in on this phone then takes a recovery code."
+        val (title, text) = if (on) "Refuse the approval page?" to "Sign-ins approved on the server's page stop working, and the devices your key didn't let in are signed out. Signing in on a phone then takes your key held to it, or a recovery code."
         else "Allow the approval page again?" to "Sign-ins can then be approved on the server's page with your key again."
         SigninKeysChange(account, title, text, if (on) "Refuse" else "Allow", onDismiss = { directOnly = null }, change = { core, sk, pw -> core.setSigninDirectOnly(account, sk, pw, on) }) {
             directOnly = null

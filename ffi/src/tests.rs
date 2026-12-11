@@ -1917,6 +1917,77 @@ fn app_adds_a_security_key() {
     let _ = (std::fs::remove_dir_all(dir), std::fs::remove_dir_all(tdir));
 }
 
+/// The app asks the key itself (DESIGN "Signing in with a security key"): its answer
+/// finishes the sign-in and trusts the device, also for a direct-only account. A
+/// refused answer leaves the sign-in waiting; an address no key was added for says so.
+#[test]
+fn app_signs_in_with_the_key_itself() {
+    let url = server();
+    let (phone, dir) = app();
+    let r = phone.signup(url.clone(), "alice".into(), "pw".into(), Some("setup-code".into())).unwrap();
+    let (a, sk) = (r.account.id.clone(), r.secret_key.clone());
+    let mut key = plaintext_server::SoftKey::new();
+    let req = phone.signin_key_request(a.clone()).unwrap();
+    let proof = phone.signin_key_proof(a.clone(), key.register(&req.rp_id)).unwrap();
+    let ans = key.sign(&req.rp_id, proof.client_data.clone());
+    let codes = phone.add_signin_key(a.clone(), sk.clone(), "pw".into(), "YubiKey".into(), proof, SigninKeyAnswer { auth_data: ans.auth_data.0, signature: ans.signature.0 }).unwrap();
+
+    let (tablet, tdir) = app();
+    assert!(tablet.pending_key_request().is_err(), "nothing waits yet");
+    assert!(matches!(tablet.login(url.clone(), sk.clone(), "pw".into()), Err(PlaintextError::KeyNeeded)));
+    let ask = tablet.pending_key_request().unwrap();
+    assert_eq!((ask.rp_id.as_str(), ask.credential_ids.clone(), ask.direct_only), (req.rp_id.as_str(), vec![key.id.clone()], false));
+    assert_eq!(ask.client_data_hash, core::crypto::sha256(&ask.client_data));
+    let cd: serde_json::Value = serde_json::from_slice(&ask.client_data).unwrap();
+    assert_eq!((cd["type"].as_str(), cd["origin"].as_str()), (Some("webauthn.get"), Some(url.as_str())));
+    let answer = |k: &mut plaintext_server::SoftKey| {
+        let x = k.sign(&ask.rp_id, ask.client_data.clone());
+        (x.id.0, x.auth_data.0, x.signature.0)
+    };
+    // A key the account doesn't have: refused in the server's words, and the sign-in still waits.
+    let (id, ad, sig) = answer(&mut plaintext_server::SoftKey::new());
+    let refused = tablet.finish_login_with_key(id, ad, sig);
+    assert!(matches!(&refused, Err(PlaintextError::Invalid { message }) if message.contains("isn't set up for this account")), "{:?}", refused.err());
+    // A counter that went back (a copy of the key), likewise.
+    key.count = 0;
+    let (id, ad, sig) = answer(&mut key);
+    let refused = tablet.finish_login_with_key(id, ad, sig);
+    assert!(matches!(&refused, Err(PlaintextError::Invalid { message }) if message.contains("counter went backwards")), "{:?}", refused.err());
+    // The account's own key, but answering for another RP ID (a look-alike address), likewise.
+    key.count = 5;
+    let x = key.sign("localhost", ask.client_data.clone());
+    let refused = tablet.finish_login_with_key(x.id.0, x.auth_data.0, x.signature.0);
+    assert!(matches!(&refused, Err(PlaintextError::Invalid { message }) if message.contains("another server")), "{:?}", refused.err());
+    key.count = 10;
+    let (id, ad, sig) = answer(&mut key);
+    let signed_in = tablet.finish_login_with_key(id, ad, sig).unwrap();
+    assert_eq!(signed_in.account.username, "alice");
+    assert!(tablet.pending_key_request().is_err() && tablet.pending_key_page().is_none());
+    // Trusted: the next sign-in here skips the key, and the session may change what the page's may not.
+    tablet.lock(false);
+    tablet.login(url.clone(), sk.clone(), "pw".into()).unwrap();
+    tablet.set_signin_direct_only(a.clone(), sk.clone(), "pw".into(), true).unwrap();
+
+    // Direct-only: the page won't do, but the key asked here does.
+    let (desk, ddir) = app();
+    assert!(matches!(desk.login(url.clone(), sk.clone(), "pw".into()), Err(PlaintextError::KeyNeeded)));
+    let ask = desk.pending_key_request().unwrap();
+    assert!(ask.direct_only && desk.pending_direct_only());
+    let x = key.sign(&ask.rp_id, ask.client_data.clone());
+    desk.finish_login_with_key(x.id.0, x.auth_data.0, x.signature.0).unwrap();
+    desk.lock(false);
+    desk.login(url.clone(), sk.clone(), "pw".into()).unwrap();
+
+    // At an address none of the keys was added for, the key can't answer: it says so, and a recovery code still works.
+    let there = url.replace("127.0.0.1", "localhost");
+    let (laptop, ldir) = app();
+    assert!(matches!(laptop.login(there.clone(), sk.clone(), "pw".into()), Err(PlaintextError::KeyNeeded)));
+    let none = laptop.pending_key_request();
+    assert!(matches!(&none, Err(PlaintextError::Invalid { message }) if message.contains("added for localhost")), "{:?}", none.err());
+    laptop.finish_login(Some(codes[0].clone())).unwrap();
+    let _ = (std::fs::remove_dir_all(dir), std::fs::remove_dir_all(tdir), std::fs::remove_dir_all(ddir), std::fs::remove_dir_all(ldir));
+}
+
 /// The app's new recovery codes and direct-only setting (DESIGN "Approving someone
 /// else's sign-in"): signed with the password, refused to a page-approved session
 /// with the server's reason, and a direct-only sign-in tells the app so.

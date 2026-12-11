@@ -535,12 +535,19 @@ class Model(val context: Context) {
         unlocked()
     }
 
-    /** Finish an unlock that needed the security key: once the approval page has its answer, or with a recovery code. */
-    suspend fun finishUnlock(recovery: String?) {
-        val r = call { it.finishLogin(recovery) }
-        keyPage = null
-        afterKey?.invoke(r)
-        afterKey = null
+    /** Finish an unlock that needed the security key: with its answer, once the approval page has one, or with a recovery code. */
+    suspend fun finishUnlock(how: (PlaintextApp) -> LoginResult) {
+        val e = epoch
+        // This sign-in's own follow-up, taken before the server answers: another account's unlock waiting for its key by
+        // then is left alone.
+        val after = afterKey
+        // Counted as opening, so a lock meanwhile goes through (and moves the epoch).
+        opening++
+        val r = try { call(how) } finally { opening-- }
+        // Locked meanwhile: what just opened in Rust closes again.
+        if ((epoch != e && locked) || after == null) { if (locked) core.lock(!sessionsStored); return }
+        if (afterKey === after) { keyPage = null; afterKey = null }
+        after(r)
     }
 
     fun cancelKeyStep() {

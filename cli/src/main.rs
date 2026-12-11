@@ -385,7 +385,8 @@ enum SigninKeyCmd {
     /// New recovery codes, replacing the old ones
     Codes,
     /// `on`: refuse the approval page, so only a key asked by the device signing in (the CLI,
-    /// the browser extension) or a recovery code signs in; the apps then need a recovery code
+    /// the browser extension, the Android, Windows and Linux apps) or a recovery code signs in;
+    /// the iPhone, iPad and Mac app then needs a recovery code
     DirectOnly {
         #[arg(value_parser = ["on", "off"])]
         state: String,

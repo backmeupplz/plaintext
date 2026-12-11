@@ -95,7 +95,7 @@ sealed class SigninKeysSection(Model model, string account)
         var direct = new ToggleSwitch { Header = "Refuse sign-ins approved on the server's page", IsOn = k.DirectOnly, IsEnabled = hasSk };
         direct.Toggled += (_, _) => { if (direct.IsOn != k.DirectOnly) Dialogs.Run(model, () => DirectOnly(direct.IsOn)); };
         col.Children.Add(direct);
-        col.Children.Add(Muted("Then only a key asked by the device signing in (the Plaintext CLI, the browser extension, or the web app at your server's own address), or a recovery code, finishes a sign-in, so nobody can trick you into approving theirs. This app signs in through that page, so it can then sign in only with a recovery code. Turning it on signs out the devices your key didn't let in.", 12));
+        col.Children.Add(Muted("Then only a key asked by the device signing in (the Plaintext CLI, the browser extension, this app and the other desktop and Android apps, or the web app at your server's own address), or a recovery code, finishes a sign-in, so nobody can trick you into approving theirs. The iPhone, iPad and Mac app can then sign in only with a recovery code. Turning it on signs out the devices your key didn't let in.", 12));
     }
 
     /// <summary>The password, then the new codes show as the first key's do, kept through a lock until Done.</summary>
@@ -104,7 +104,7 @@ sealed class SigninKeysSection(Model model, string account)
 
     /// <summary>Turn direct-only on or off with the password; a cancel or a refusal puts the switch back.</summary>
     Task DirectOnly(bool on) => on
-        ? Change("Refuse the approval page?", "Sign-ins approved on the server's page stop working, and the devices your key didn't let in are signed out. This app signs in with a key only through that page, so signing in here again would take a recovery code.", "Refuse",
+        ? Change("Refuse the approval page?", "Sign-ins approved on the server's page stop working, and the devices your key didn't let in are signed out. Signing in on a PC then takes your key itself, or a recovery code.", "Refuse",
             async pw => { await model.SetSigninDirectOnly(account, pw, true); SessionsEnded?.Invoke(); }, "The approval page is refused now")
         : Change("Allow the approval page again?", "Sign-ins can then be approved on the server's page with your key again.", "Allow",
             pw => model.SetSigninDirectOnly(account, pw, false), "The approval page works again");
@@ -218,7 +218,13 @@ sealed class WindowsSecurityKey(IntPtr window, Model model) : ISecurityKey
 
     public Task<byte[]> Register(SigninKeyRequest r, IReadOnlyList<byte[]> exclude) => Prompt(() => Make(window, r, exclude));
 
-    public Task<(byte[] AuthData, byte[] Signature)> Prove(string rpId, SigninKeyProof p) => Prompt(() => Get(window, rpId, p));
+    public async Task<(byte[] AuthData, byte[] Signature)> Prove(string rpId, SigninKeyProof p)
+    {
+        var (_, authData, signature) = await Prompt(() => Get(window, rpId, new[] { p.CredentialId }, p.ClientData, ProofTimeout));
+        return (authData, signature);
+    }
+
+    public Task<(byte[] Id, byte[] AuthData, byte[] Signature)> SignIn(PendingKeyRequest r) => Prompt(() => Get(window, r.RpId, r.CredentialIds, r.ClientData, Timeout));
 
     static unsafe byte[] Make(IntPtr window, SigninKeyRequest r, IReadOnlyList<byte[]> exclude)
     {
@@ -259,22 +265,23 @@ sealed class WindowsSecurityKey(IntPtr window, Model model) : ISecurityKey
         finally { foreach (var h in pins) h.Free(); }
     }
 
-    static unsafe (byte[] AuthData, byte[] Signature) Get(IntPtr window, string rpId, SigninKeyProof p)
+    /// <summary>An answer to <paramref name="clientData"/> from whichever of <paramref name="ids"/> the key holds: that credential, authenticatorData and signature.</summary>
+    static unsafe (byte[] Id, byte[] AuthData, byte[] Signature) Get(IntPtr window, string rpId, IReadOnlyList<byte[]> ids, byte[] clientData, uint timeout)
     {
-        var items = Pin((byte[][])[p.CredentialId], out var pins);
+        var items = Pin(ids, out var pins);
         try
         {
             // The clientDataJSON Rust made, whose SHA-256 the server checks: Windows hashes it the same way.
             fixed (char* rp = rpId + "\0", pk = PublicKey, sha = Sha256)
-            fixed (byte* cdp = p.ClientData)
+            fixed (byte* cdp = clientData)
             fixed (Credential* creds = items)
             {
-                creds[0].Type = pk;
-                var client = new ClientData { Version = 1, Cb = (uint)p.ClientData.Length, Pb = cdp, HashAlgId = sha };
+                for (var i = 0; i < items.Length; i++) creds[i].Type = pk;
+                var client = new ClientData { Version = 1, Cb = (uint)clientData.Length, Pb = cdp, HashAlgId = sha };
                 // No PIN unless the key wants one for every use (alwaysUv), as signing in with the CLI.
                 var o = new GetOptions
                 {
-                    Version = 1, TimeoutMs = ProofTimeout, Credentials = new Credentials { Count = 1, Items = creds },
+                    Version = 1, TimeoutMs = timeout, Credentials = new Credentials { Count = (uint)items.Length, Items = creds },
                     Attachment = CrossPlatform, UserVerification = UvDiscouraged,
                 };
                 Assertion* a = null;
@@ -282,7 +289,10 @@ sealed class WindowsSecurityKey(IntPtr window, Model model) : ISecurityKey
                 try
                 {
                     if (hr < 0 || a == null) throw Failed(hr);
-                    return (new Span<byte>(a->PbAuthenticatorData, (int)a->CbAuthenticatorData).ToArray(), new Span<byte>(a->PbSignature, (int)a->CbSignature).ToArray());
+                    // A key may leave the credential out when there was only one to choose from.
+                    var id = a->Credential.CbId > 0 ? new Span<byte>(a->Credential.PbId, (int)a->Credential.CbId).ToArray()
+                        : ids.Count == 1 ? ids[0] : throw new UserError("The security key didn't say which of its logins answered. Try again.");
+                    return (id, new Span<byte>(a->PbAuthenticatorData, (int)a->CbAuthenticatorData).ToArray(), new Span<byte>(a->PbSignature, (int)a->CbSignature).ToArray());
                 }
                 finally { if (a != null) WebAuthNFreeAssertion(a); }
             }
@@ -353,7 +363,7 @@ sealed class WindowsSecurityKey(IntPtr window, Model model) : ISecurityKey
     /// <summary>The start of WEBAUTHN_CREDENTIAL_ATTESTATION, which is all that's read.</summary>
     unsafe struct Attestation { public uint Version; public char* FormatType; public uint CbAuthenticatorData; public byte* PbAuthenticatorData; }
     /// <summary>The start of WEBAUTHN_ASSERTION.</summary>
-    unsafe struct Assertion { public uint Version, CbAuthenticatorData; public byte* PbAuthenticatorData; public uint CbSignature; public byte* PbSignature; }
+    unsafe struct Assertion { public uint Version, CbAuthenticatorData; public byte* PbAuthenticatorData; public uint CbSignature; public byte* PbSignature; public Credential Credential; }
 
 #pragma warning restore CS0649
 

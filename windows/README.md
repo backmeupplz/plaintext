@@ -61,8 +61,8 @@ its Sign in screen (from the webcam, the screen, an image or a paste), names tha
 it your username and Secret Key; **Show the code** does it the other way round. **Security keys for signing in** adds a
 FIDO2 key (Windows asks for it twice, with its PIN if it has one) that a new device then needs besides the password and
 Secret Key, shows the recovery codes once with the first key, makes new ones, and removes keys with the password. Its
-switch refuses sign-ins approved on the server's page (direct-only); this app signs in through that page, so signing in
-to such an account here then takes a recovery code. **Delete account**
+switch refuses sign-ins approved on the server's page (direct-only). Signing in on a new PC, the app asks the key itself
+through Windows' prompt, or offers that page or a recovery code instead. **Delete account**
 deletes the account on its server for good, with the password. Plaintext locks when Windows locks and when the PC
 sleeps or hibernates.
 

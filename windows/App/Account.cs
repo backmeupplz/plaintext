@@ -24,7 +24,9 @@ sealed class AccountPage
     SessionData[]? sessions;
     UserData[]? users;
     string? sessionsError, usersError, error, code;
-    bool busy, keyStep;
+    bool busy;
+    /// <summary>An unlock waiting for the account's security key, kept across redraws so the key is asked once.</summary>
+    KeyStep? keyStep;
     int codeShown;
     /// <summary>Change password, kept while it's open so a sync redrawing the page doesn't clear what's typed.</summary>
     UIElement? changing;
@@ -61,7 +63,7 @@ sealed class AccountPage
         if (verify != null) { verify.Refresh(); return; }
         if (pairing != null) { if (Info != null) return; ClosePairing(); }
         var info = Info;
-        var now = $"{info != null}|{info?.Admin}|{info?.Fingerprint}|{info?.Plan}|{keyStep && model.KeyPage != null}|{busy}|{error}|{code}|{(sessions == null ? "" : string.Join(",", sessions.Select(x => x.Id)))}|{sessionsError}|{model.Running.Count(r => r.StartsWith("session/"))}|{(users == null ? "" : string.Join(",", users.Select(u => u.Username + (u.Disabled ? "-" : ""))))}|{usersError}|{model.Running.Count(r => r.StartsWith($"disable/{known.Id}/"))}|{model.Running.Contains("pair/" + known.Id)}";
+        var now = $"{info != null}|{info?.Admin}|{info?.Fingerprint}|{info?.Plan}|{keyStep != null && model.KeyPage != null}|{busy}|{error}|{code}|{(sessions == null ? "" : string.Join(",", sessions.Select(x => x.Id)))}|{sessionsError}|{model.Running.Count(r => r.StartsWith("session/"))}|{(users == null ? "" : string.Join(",", users.Select(u => u.Username + (u.Disabled ? "-" : ""))))}|{usersError}|{model.Running.Count(r => r.StartsWith($"disable/{known.Id}/"))}|{model.Running.Contains("pair/" + known.Id)}";
         if (now == shown) return;
         var opened = info != null && !shown.StartsWith("True");
         shown = now;
@@ -94,7 +96,7 @@ sealed class AccountPage
             await model.Unlock(known, pw.Password);
             pw.Password = "";
         }
-        catch (PlaintextException.KeyNeeded) { keyStep = true; pw.Password = ""; }
+        catch (PlaintextException.KeyNeeded) { keyStep = new KeyStep(model, model.FinishUnlock); pw.Password = ""; }
         catch (Exception e) { error = Text.Error(e); }
         finally { busy = false; Refresh(); }
     }
@@ -136,10 +138,10 @@ sealed class AccountPage
         if (info == null)
         {
             col.Children.Add(Label("Locked").Also(l => l.Margin = new Thickness(0, 8, 0, 0)));
-            if (keyStep && model.KeyPage != null) col.Children.Add(new KeyStep(model, model.FinishUnlock).View);
+            if (keyStep != null && model.KeyPage != null) col.Children.Add(keyStep.View.Detach());
             else
             {
-                keyStep = false;
+                keyStep = null;
                 pw.Header = Header($"Password for {known.Username}");
                 AutomationProperties.SetName(pw, $"Password for {known.Username}");
                 pw.IsEnabled = !busy;
@@ -400,7 +402,7 @@ sealed class AccountPage
     /// <summary>Back to Settings. An unlock waiting for the security key ends here, or a later sign-in could finish it.</summary>
     void Leave()
     {
-        if (keyStep && model.KeyPage != null) model.CancelKeyStep();
+        if (keyStep != null && model.KeyPage != null) model.CancelKeyStep();
         close();
     }
 

@@ -575,9 +575,9 @@ private fun PasswordStep(flow: Flow) {
         actions = { PrimaryButton("Sign in", ::signIn, enabled = flow.password.isNotEmpty(), busy = busy) },
     ) {
         val waiting = keySk
-        if (waiting != null && model.keyPage != null) KeyStep { code ->
+        if (waiting != null && model.keyPage != null) KeyStep { how ->
             val sk = waiting
-            flow.login = model.addAccount({ it.finishLogin(code) }) { Triple(it.account, sk, it.unlock) }
+            flow.login = model.addAccount(how) { Triple(it.account, sk, it.unlock) }
             flow.go(Step.Biometrics)
         } else Field("Password", flow.password, { flow.password = it }, kind = Input.Password, onDone = ::signIn)
         if (insecure) Note("Without https, anyone on your network can see which server you use.")

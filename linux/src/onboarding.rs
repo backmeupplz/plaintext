@@ -1016,11 +1016,11 @@ fn password_page(flow: &Rc<Flow>) -> adw::NavigationPage {
                         list.set_visible(false);
                         actions.set_visible(false);
                         let f2 = f.clone();
-                        let finish: KeyFinish = Rc::new(move |code| {
+                        let finish: KeyFinish = Rc::new(move |how| {
                             let f = f2.clone();
                             Box::pin(async move {
                                 let sk = f.secret_key.borrow().to_string();
-                                let r = f.model.add_account(move |c| c.finish_login(code), move |r: &LoginResult| (r.account.clone(), sk, Some(r.unlock.clone()))).await?;
+                                let r = f.model.add_account(how, move |r: &LoginResult| (r.account.clone(), sk, Some(r.unlock.clone()))).await?;
                                 *f.login.borrow_mut() = Some(r);
                                 f.push(&fingerprint_page(&f));
                                 Ok(())
@@ -1055,25 +1055,42 @@ fn password_page(flow: &Rc<Flow>) -> adw::NavigationPage {
     page
 }
 
-pub type KeyFinish = Rc<dyn Fn(Option<String>) -> Pin<Box<dyn Future<Output = Result<(), PlaintextError>>>>>;
+/// How a sign-in waiting for the security key finishes: the key's answer, the approval page's, or a recovery code.
+pub type Finish = Box<dyn FnOnce(&plaintext_ffi::PlaintextApp) -> Result<LoginResult, PlaintextError> + Send>;
+pub type KeyFinish = Rc<dyn Fn(Finish) -> Pin<Box<dyn Future<Output = Result<(), PlaintextError>>>>>;
 
-/// A sign-in waiting for the account's security key: the server's page in the browser asks the key, then Continue
-/// finishes here. Or a recovery code.
+/// A sign-in waiting for the account's security key: this computer asks the key plugged in right away (a touch, and its
+/// PIN only if it wants it for every use), as the CLI does. Or the server's page in the browser asks it, then Continue
+/// finishes here, unless the account refuses the page. Or a recovery code.
 pub fn key_step(model: &Rc<Model>, finish: KeyFinish, on_cancel: Rc<dyn Fn()>) -> gtk::Box {
     let b = vbox(12);
     b.append(&label("This account needs your security key to sign in on this computer.", &["heading"]));
-    // The account refuses the approval page: only a recovery code finishes the sign-in here.
+    // None of the account's keys was added for this address: the key can't answer here, so it isn't asked.
+    let request = model.core.pending_key_request();
     let direct = model.core.pending_direct_only();
-    let approve = pill("Approve with my security key", false);
+    let use_key = pill("Use my security key", true);
+    let pin_list = boxed_list();
+    let pin = adw::PasswordEntryRow::new();
+    pin.set_title("Security key PIN");
+    pin_list.append(&pin);
+    pin_list.set_visible(false);
+    let error = ui::note("error");
+    if request.is_ok() {
+        b.append(&use_key);
+        b.append(&label("Plug it in, and touch it when it blinks.", &["muted", "caption"]));
+        b.append(&pin_list);
+    }
+    b.append(&error);
+    if let Err(e) = &request {
+        set_note(&error, Some(&error_text(e)));
+    }
+    let approve = ui::button("Approve on my server's page instead", &["pill"]);
     if direct {
-        b.append(&label(
-            "It refuses sign-ins approved on your server's page, so on this computer it takes one of your recovery codes. A key works only where the device signing in asks it itself: the Plaintext CLI, the browser extension, or the web app at your server's own address.",
-            &["muted", "caption"],
-        ));
+        b.append(&label("This account refuses sign-ins approved on your server's page, so only your key or one of your recovery codes signs in here.", &["muted", "caption"]));
     } else {
         b.append(&approve);
         b.append(&label(
-            "That opens a page on your server in the browser, which asks your key: plug it in or hold it to the reader. Then come back here and continue. Only approve a sign-in you just started yourself. Because that page could be sent to you by someone else, this computer will ask for the key again at its next sign-in.",
+            "That opens a page on your server in the browser, which asks your key. Then come back here and continue. Only approve a sign-in you just started yourself. Because that page could be sent to you by someone else, this computer will ask for the key again at its next sign-in.",
             &["muted", "caption"],
         ));
     }
@@ -1082,15 +1099,15 @@ pub fn key_step(model: &Rc<Model>, finish: KeyFinish, on_cancel: Rc<dyn Fn()>) -
     code.set_title(if direct { "Recovery code" } else { "Or a recovery code" });
     list.append(&code);
     b.append(&list);
-    let error = ui::note("error");
-    b.append(&error);
     let row = hbox(10);
     let cancel = ui::button("Cancel", &["pill"]);
-    let cont = pill("Continue", true);
+    let cont = pill("Continue", false);
     cont.set_hexpand(true);
     row.append(&cancel);
     row.append(&cont);
     b.append(&row);
+    // Cleared by Cancel or a finished sign-in: a touch still waiting (it can't be called off) then finishes nothing.
+    let alive = Rc::new(Cell::new(true));
     let m = model.clone();
     approve.connect_clicked(move |b| {
         if let Some(page) = m.key_page.borrow().clone() {
@@ -1101,24 +1118,94 @@ pub fn key_step(model: &Rc<Model>, finish: KeyFinish, on_cancel: Rc<dyn Fn()>) -
             gtk::UriLauncher::new(&page).launch(win.as_ref(), gtk::gio::Cancellable::NONE, |_| {});
         }
     });
-    let m = model.clone();
+    let (m, a) = (model.clone(), alive.clone());
     cancel.connect_clicked(move |_| {
+        a.set(false);
         m.cancel_key_step();
         on_cancel();
     });
+    let ask: Rc<dyn Fn()> = {
+        let (m, finish, alive, error, pin, pin_list, use_key, cont, cancel) =
+            (model.clone(), finish.clone(), alive.clone(), error.clone(), pin.downgrade(), pin_list.downgrade(), use_key.downgrade(), cont.downgrade(), cancel.downgrade());
+        Rc::new(move || {
+            let (Ok(req), Some(pin), Some(pin_list), Some(use_key), Some(cont), Some(cancel)) =
+                (&request, pin.upgrade(), pin_list.upgrade(), use_key.upgrade(), cont.upgrade(), cancel.upgrade())
+            else {
+                return;
+            };
+            // Busy asking already, or finishing with Continue.
+            if !use_key.is_sensitive() {
+                return;
+            }
+            set_busy(&use_key, true, "Use my security key");
+            cont.set_sensitive(false);
+            set_note(&error, None);
+            let p = Zeroizing::new(pin.text().to_string());
+            let page = m.key_page.borrow().clone();
+            let (rp, creds, cd) = (req.rp_id.clone(), req.credential_ids.clone(), req.client_data.clone());
+            let (m, finish, alive, error, pin, pin_list, use_key) = (m.clone(), finish.clone(), alive.clone(), error.clone(), pin.clone(), pin_list.clone(), use_key.clone());
+            glib::spawn_future_local(async move {
+                let touched = gtk::gio::spawn_blocking(move || crate::seckey::sign_in(&rp, &creds, &cd, Some(p.as_str()).filter(|p| !p.is_empty())))
+                    .await
+                    .unwrap_or_else(|_| Err("The security key couldn't be asked.".into()));
+                let r = match touched {
+                    // Cancelled or locked meanwhile, or another sign-in waits now: this one is gone.
+                    _ if !alive.get() || page.is_none() || *m.key_page.borrow() != page => return,
+                    Ok((id, auth_data, signature)) => {
+                        // Not while the server answers: a cancelled sign-in would still finish.
+                        cancel.set_sensitive(false);
+                        let r = finish(Box::new(move |c: &plaintext_ffi::PlaintextApp| c.finish_login_with_key(id, auth_data, signature))).await;
+                        cancel.set_sensitive(true);
+                        r.map_err(|e| error_text(&e))
+                    }
+                    Err(e) => Err(e),
+                };
+                set_busy(&use_key, false, "Use my security key");
+                cont.set_sensitive(true);
+                pin.set_text("");
+                match r {
+                    Ok(()) => alive.set(false),
+                    Err(e) => {
+                        if e == crate::seckey::NEEDS_PIN {
+                            pin_list.set_visible(true);
+                            pin.grab_focus();
+                        }
+                        set_note(&error, Some(&e));
+                    }
+                }
+            });
+        })
+    };
+    let a = ask.clone();
+    use_key.connect_clicked(move |_| a());
+    let a = ask.clone();
+    pin.connect_entry_activated(move |_| a());
+    let (a, uk, ck) = (alive.clone(), use_key.downgrade(), cancel.downgrade());
     cont.connect_clicked(move |b| {
         set_busy(b, true, "Continue");
+        // Not while the server answers: a cancelled sign-in would still finish.
+        let others: Vec<gtk::Button> = [uk.upgrade(), ck.upgrade()].into_iter().flatten().collect();
+        for o in &others {
+            o.set_sensitive(false);
+        }
         set_note(&error, None);
         let c = code.text().trim().to_string();
-        let fut = finish((!c.is_empty()).then_some(c));
-        let (b, error) = (b.clone(), error.clone());
+        let code = (!c.is_empty()).then_some(c);
+        let fut = finish(Box::new(move |app: &plaintext_ffi::PlaintextApp| app.finish_login(code)));
+        let (b, error, a) = (b.clone(), error.clone(), a.clone());
         glib::spawn_future_local(async move {
             let r = fut.await;
             set_busy(&b, false, "Continue");
-            if let Err(e) = r {
-                set_note(&error, Some(&error_text(&e)));
+            for o in &others {
+                o.set_sensitive(true);
+            }
+            match r {
+                Ok(()) => a.set(false),
+                Err(e) => set_note(&error, Some(&error_text(&e))),
             }
         });
     });
+    // Asked right away: the key is usually plugged in already.
+    glib::idle_add_local_once(move || ask());
     b
 }

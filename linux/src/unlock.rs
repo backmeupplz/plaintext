@@ -304,9 +304,9 @@ pub fn unlock_screen(model: &Rc<Model>) -> gtk::Widget {
                     Err(PlaintextError::KeyNeeded) => {
                         list.set_visible(false);
                         let m2 = m.clone();
-                        let finish: KeyFinish = Rc::new(move |code| {
+                        let finish: KeyFinish = Rc::new(move |how| {
                             let m = m2.clone();
-                            Box::pin(async move { m.finish_unlock(code).await })
+                            Box::pin(async move { m.finish_unlock(how).await })
                         });
                         // Weak: the key step's Cancel button is inside the slot.
                         let (l2, ks) = (list.downgrade(), key_slot.downgrade());

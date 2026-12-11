@@ -44,7 +44,8 @@ pub enum PlaintextError {
     Invalid { message: String },
     /// Nobody is signed in on this device right now.
     Locked,
-    /// The account needs its security key to sign in on this device: open
+    /// The account needs its security key to sign in on this device: ask the key
+    /// what `pending_key_request` says, then `finish_login_with_key`; or open
     /// `pending_key_page` in the browser, then `finish_login` (or a recovery code).
     KeyNeeded,
 }
@@ -722,7 +723,7 @@ pub struct SessionData {
 pub struct SigninKeysData {
     pub keys: Vec<SigninKeyData>,
     pub codes_left: u32,
-    /// Sign-ins approved on the server's page are refused, which the apps sign in with.
+    /// Sign-ins approved on the server's page are refused.
     pub direct_only: bool,
 }
 
@@ -753,6 +754,22 @@ pub struct SigninKeyProof {
     pub credential_id: Vec<u8>,
     pub client_data: Vec<u8>,
     pub client_data_hash: Vec<u8>,
+}
+
+/// What asking the security key itself for a sign-in takes (`pending_key_request`):
+/// CTAP authenticatorGetAssertion with these, no PIN unless the key wants it for
+/// every use, then `finish_login_with_key` with its answer.
+#[derive(uniffi::Record)]
+pub struct PendingKeyRequest {
+    /// The server's host as typed: the relying party the account's keys were added for.
+    pub rp_id: String,
+    /// The account's credentials for that RP ID (allowCredentials).
+    pub credential_ids: Vec<Vec<u8>>,
+    /// clientDataJSON as a browser at the server's address makes it, and its SHA-256.
+    pub client_data: Vec<u8>,
+    pub client_data_hash: Vec<u8>,
+    /// The account refuses the approval page: the key or a recovery code only.
+    pub direct_only: bool,
 }
 
 /// The key's answer to a `SigninKeyProof`.
@@ -1112,6 +1129,9 @@ pub struct PlaintextApp {
     vaults: RwLock<Vec<VaultInfo>>,
     /// A sign-in waiting for its security key (`KeyNeeded`), with its server.
     pending: Mutex<Option<(String, Pending<Http>)>>,
+    /// Moved (under `pending`'s lock) by each new or cancelled sign-in, so a
+    /// failed finish puts back only a sign-in nothing replaced or cancelled.
+    pending_gen: std::sync::atomic::AtomicU64,
 }
 
 /// A new device's open pairing mailbox (DESIGN "Signing in by showing a code"):
@@ -1212,7 +1232,7 @@ impl PlaintextApp {
     /// names this device in the session list.
     #[uniffi::constructor]
     pub fn new(dir: String, device: String) -> Self {
-        PlaintextApp { dir: dir.into(), device, accounts: RwLock::default(), rows: RwLock::default(), vaults: RwLock::default(), pending: Mutex::default() }
+        PlaintextApp { dir: dir.into(), device, accounts: RwLock::default(), rows: RwLock::default(), vaults: RwLock::default(), pending: Mutex::default(), pending_gen: Default::default() }
     }
 
     // ----- Accounts -----
@@ -1260,7 +1280,7 @@ impl PlaintextApp {
     /// Sign in with the password and Secret Key (a new device, another account,
     /// or after the server ended this device's session).
     /// If the account needs a security key and this device hasn't used one for
-    /// it yet, this fails with `KeyNeeded`: see `pending_key_page`.
+    /// it yet, this fails with `KeyNeeded`: see `pending_key_request`.
     pub fn login(&self, server: String, secret_key: String, password: String) -> Res<LoginResult> {
         let server = normalize_server(&server)?;
         let sk = SecretKey::parse(&secret_key)?;
@@ -1270,14 +1290,45 @@ impl PlaintextApp {
         match Session::sign_in(Http::new(&server), &d, &self.device, trust.as_deref()).map_err(password_error)? {
             SignIn::Done(s) => self.logged_in(s, server),
             SignIn::Key(p) => {
-                *self.pending.lock().expect("lock") = Some((server, p));
+                let mut pending = self.pending.lock().expect("lock");
+                *pending = Some((server, p));
+                self.pending_gen.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
                 Err(PlaintextError::KeyNeeded)
             }
         }
     }
 
+    /// After `KeyNeeded`: what to ask the security key, which this device then
+    /// talks to itself (USB, NFC, or the system's prompt), as the CLI does. Fails
+    /// when none of the account's keys was added for this server's address.
+    pub fn pending_key_request(&self) -> Res<PendingKeyRequest> {
+        let pending = self.pending.lock().expect("lock");
+        let (server, p) = pending.as_ref().ok_or(PlaintextError::Invalid { message: "this sign-in took too long; sign in again".into() })?;
+        let (rp_id, credential_ids) = (p.rp_id(), p.key_creds());
+        if credential_ids.is_empty() {
+            return Err(PlaintextError::Invalid { message: format!("none of this account's security keys was added for {rp_id}, the address this device signs in at, so a key can't answer here") });
+        }
+        let client_data = p.key_client_data(server);
+        Ok(PendingKeyRequest { rp_id, credential_ids, client_data_hash: core::crypto::sha256(&client_data).to_vec(), client_data, direct_only: p.needed.direct_only })
+    }
+
+    /// Finish a sign-in that needed the security key with the key's answer to
+    /// `pending_key_request`. This device isn't asked for the key again here. A
+    /// refused answer (another account's key, a counter that went back) leaves
+    /// the sign-in waiting, for the key again, the page or a recovery code.
+    pub fn finish_login_with_key(&self, credential_id: Vec<u8>, auth_data: Vec<u8>, signature: Vec<u8>) -> Res<LoginResult> {
+        use core::api::{Assertion, B64};
+        let client_data = {
+            let pending = self.pending.lock().expect("lock");
+            let (server, p) = pending.as_ref().ok_or(PlaintextError::Invalid { message: "this sign-in took too long; sign in again".into() })?;
+            p.key_client_data(server)
+        };
+        self.finish(Some(Assertion { id: B64(credential_id), client_data: B64(client_data), auth_data: B64(auth_data), signature: B64(signature) }), None)
+    }
+
     /// After `KeyNeeded`: the server's approval page, to open in the browser,
-    /// which asks the security key (over NFC or USB) and tells the server.
+    /// which asks the security key (over NFC or USB) and tells the server. For
+    /// when this device can't ask the key itself.
     pub fn pending_key_page(&self) -> Option<String> {
         self.pending.lock().expect("lock").as_ref().map(|(server, p)| format!("{server}{}", p.page()))
     }
@@ -1293,35 +1344,14 @@ impl PlaintextApp {
     /// recovery code. A key's answer on the page is good for this sign-in only;
     /// after a recovery code this device isn't asked for the key again.
     pub fn finish_login(&self, recovery: Option<String>) -> Res<LoginResult> {
-        let (server, mut p) = self.pending.lock().expect("lock").take().ok_or(PlaintextError::Invalid { message: "this sign-in took too long; sign in again".into() })?;
-        let code = recovery.filter(|c| !c.trim().is_empty());
-        match p.finish(None, code.as_deref()) {
-            Ok((s, trust)) => {
-                // Best effort: without it, the next sign-in here asks for the key again. A page approval earns none.
-                let f = self.trust_file(&server, &s.account.id);
-                if !trust.is_empty() {
-                    let _ = std::fs::create_dir_all(f.parent().expect("in a folder")).and_then(|_| std::fs::write(&f, trust));
-                }
-                self.logged_in(s, server)
-            }
-            Err(e) => {
-                let err = match &e {
-                    ClientError::Server(409, _) => {
-                        PlaintextError::Invalid { message: "your security key hasn't approved this sign-in yet: open the approval page, touch your key there, then continue".into() }
-                    }
-                    ClientError::Server(401, m) if m.contains("recovery code") => PlaintextError::Invalid { message: "that recovery code is wrong or already used".into() },
-                    ClientError::Server(401, m) if m.contains("too long") => return Err(PlaintextError::Invalid { message: "this sign-in took too long; sign in again".into() }),
-                    _ => e.into(),
-                };
-                *self.pending.lock().expect("lock") = Some((server, p));
-                Err(err)
-            }
-        }
+        self.finish(None, recovery.filter(|c| !c.trim().is_empty()))
     }
 
     /// Drop a sign-in waiting for its security key.
     pub fn cancel_login(&self) {
-        self.pending.lock().expect("lock").take();
+        let mut pending = self.pending.lock().expect("lock");
+        pending.take();
+        self.pending_gen.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     }
 
     /// Unlock an account with what the keychain released. Works offline from
@@ -2333,7 +2363,8 @@ impl PlaintextApp {
 
     // ----- Security keys for signing in (DESIGN "Signing in with a security key") -----
     // The app asks the key itself over NFC or USB (CTAP), as the CLI does, so it
-    // can name the server's host as the RP ID; these build what it signs.
+    // can name the server's host as the RP ID; these build what it signs. Signing
+    // in with one: `pending_key_request` and `finish_login_with_key`.
 
     pub fn signin_keys(&self, account: String) -> Res<SigninKeysData> {
         self.peek(&account, |s| {
@@ -2348,7 +2379,7 @@ impl PlaintextApp {
     pub fn signin_key_request(&self, account: String) -> Res<SigninKeyRequest> {
         let a = self.acct(&account)?;
         let username = a.info.read().expect("lock").username.clone();
-        let cd = core::crypto::client_data("webauthn.create", &core::crypto::random::<32>(), &key_origin(&a.server));
+        let cd = core::crypto::client_data("webauthn.create", &core::crypto::random::<32>(), &core::crypto::origin(&a.server));
         let user_id = a.session.lock().unwrap_or_else(|e| e.into_inner()).account.id.to_vec();
         Ok(SigninKeyRequest { rp_id: key_rp_id(&a.server), user_id, user_name: username, client_data_hash: core::crypto::sha256(&cd).to_vec() })
     }
@@ -2361,7 +2392,7 @@ impl PlaintextApp {
         let id = a.session.lock().unwrap_or_else(|e| e.into_inner()).account.id;
         let credential_id = cred_id(&registration).ok_or(PlaintextError::Invalid { message: "the security key's answer is malformed".into() })?;
         let ts = now_ms();
-        let client_data = core::crypto::client_data("webauthn.get", &core::crypto::signin_key_add_challenge(&id, ts), &key_origin(&a.server));
+        let client_data = core::crypto::client_data("webauthn.get", &core::crypto::signin_key_add_challenge(&id, ts), &core::crypto::origin(&a.server));
         Ok(SigninKeyProof { registration, ts, credential_id, client_data_hash: core::crypto::sha256(&client_data).to_vec(), client_data })
     }
 
@@ -2399,8 +2430,8 @@ impl PlaintextApp {
     }
 
     /// Refuse (`on`) or allow sign-ins approved on the server's page: when on, only
-    /// a key asked by the device signing in, or a recovery code, finishes one, so
-    /// the apps need a recovery code. Turning it on ends the sessions the key
+    /// a key asked by the device signing in (`finish_login_with_key`), or a
+    /// recovery code, finishes one. Turning it on ends the sessions the key
     /// didn't let in. Only from a session the key or a recovery code let in.
     pub fn set_signin_direct_only(&self, account: String, secret_key: String, password: String, on: bool) -> Res<()> {
         self.change_signin_keys(&account, &secret_key, password, core::api::SigninKeyAction::DirectOnly { on })?;
@@ -2423,10 +2454,6 @@ fn key_rp_id(server: &str) -> String {
     core::crypto::rp_id(&core::crypto::server_host(server))
 }
 
-fn key_origin(server: &str) -> String {
-    let scheme = server.split_once("://").map_or("https".into(), |(s, _)| s.to_ascii_lowercase());
-    format!("{scheme}://{}", core::crypto::server_host(server))
-}
 
 /// The credential id in a new credential's authenticatorData.
 fn cred_id(a: &[u8]) -> Option<Vec<u8>> {
@@ -2748,6 +2775,48 @@ impl PlaintextApp {
         let unlock = unlock_of(&s);
         let account = self.start(s, server)?;
         Ok(LoginResult { account, unlock })
+    }
+
+    /// `finish_login` and `finish_login_with_key`: a trusted sign-in saves its trust.
+    fn finish(&self, assertion: Option<core::api::Assertion>, code: Option<String>) -> Res<LoginResult> {
+        let (started, taken) = {
+            let mut pending = self.pending.lock().expect("lock");
+            (self.pending_gen.load(std::sync::atomic::Ordering::SeqCst), pending.take())
+        };
+        let (server, mut p) = taken.ok_or(PlaintextError::Invalid { message: "this sign-in took too long; sign in again".into() })?;
+        let r = match p.finish(assertion, code.as_deref()) {
+            // The server finished but the account didn't load (the network): once more, without spending anything again.
+            Err(ClientError::Network(_)) if p.signed_in() => p.finish(None, None),
+            r => r,
+        };
+        match r {
+            Ok((s, trust)) => {
+                // Best effort: without it, the next sign-in here asks for the key again. A page approval earns none.
+                let f = self.trust_file(&server, &s.account.id);
+                if !trust.is_empty() {
+                    let _ = std::fs::create_dir_all(f.parent().expect("in a folder")).and_then(|_| std::fs::write(&f, trust));
+                }
+                self.logged_in(s, server)
+            }
+            Err(e) => {
+                let err = match &e {
+                    ClientError::Server(409, _) => {
+                        PlaintextError::Invalid { message: "your security key hasn't approved this sign-in yet: open the approval page, touch your key there, then continue".into() }
+                    }
+                    ClientError::Server(401, m) if m.contains("recovery code") => PlaintextError::Invalid { message: "that recovery code is wrong or already used".into() },
+                    ClientError::Server(401, m) if m.contains("too long") => return Err(PlaintextError::Invalid { message: "this sign-in took too long; sign in again".into() }),
+                    // The key's answer refused: in the server's words, not "signed out".
+                    ClientError::Server(401, m) if !p.signed_in() => PlaintextError::Invalid { message: server_message(m) },
+                    _ => e.into(),
+                };
+                // Waiting again, unless it was cancelled or a newer sign-in started meanwhile.
+                let mut pending = self.pending.lock().expect("lock");
+                if self.pending_gen.load(std::sync::atomic::Ordering::SeqCst) == started {
+                    *pending = Some((server, p));
+                }
+                Err(err)
+            }
+        }
     }
 
     /// The token that spares this device an account's security key at sign-in

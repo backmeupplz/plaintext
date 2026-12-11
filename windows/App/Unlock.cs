@@ -16,7 +16,9 @@ sealed class UnlockScreen : IScreen
     readonly Border view = new();
     string password = "", accountId = "";
     string? error;
-    bool busy, keyStep;
+    bool busy;
+    /// <summary>An unlock waiting for the account's security key, kept across redraws so the key is asked once.</summary>
+    KeyStep? keyStep;
     OnboardingScreen? signingIn;
     readonly PasswordBox pw;
     /// <summary>The owner check before "Sign in with your Emergency Kit" is on screen: no unlock prompt over or after it.</summary>
@@ -85,7 +87,7 @@ sealed class UnlockScreen : IScreen
             password = "";
             pw.Password = "";
         }
-        catch (PlaintextException.KeyNeeded) { keyStep = true; password = ""; pw.Password = ""; }
+        catch (PlaintextException.KeyNeeded) { keyStep = new KeyStep(model, model.FinishUnlock); password = ""; pw.Password = ""; }
         catch (Exception e) { error = Text.Error(e); }
         finally { busy = false; Show(); }
         // A wrong password stays selected in the field, so typing again replaces it.
@@ -128,7 +130,7 @@ sealed class UnlockScreen : IScreen
             pick.SelectionChanged += (_, _) => { if (pick.SelectedIndex >= 0) { accountId = locked[pick.SelectedIndex].Id; Show(); } };
             col.Children.Add(pick);
         }
-        if (keyStep && model.KeyPage != null) col.Children.Add(new KeyStep(model, model.FinishUnlock).View);
+        if (keyStep != null && model.KeyPage != null) col.Children.Add(keyStep.View.Detach());
         else
         {
             pw.Header = model.Known.Count > 1 ? $"Password for {target?.Username ?? ""}" : "Password";

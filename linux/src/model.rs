@@ -115,7 +115,7 @@ pub struct Model {
     pub owner_checked: Cell<bool>,
     /// A sign-in waiting for the account's security key: the server's approval page.
     pub key_page: RefCell<Option<String>>,
-    after_key: RefCell<Option<Box<dyn FnOnce(&Rc<Model>, LoginResult)>>>,
+    after_key: RefCell<Option<Rc<dyn Fn(&Rc<Model>, LoginResult)>>>,
 
     pub accounts: RefCell<Vec<AccountInfo>>,
     pub vaults: RefCell<Vec<VaultInfo>>,
@@ -723,7 +723,7 @@ impl Model {
             Err(PlaintextError::KeyNeeded) => {
                 *self.key_page.borrow_mut() = self.core.pending_key_page();
                 let id = k.id.clone();
-                *self.after_key.borrow_mut() = Some(Box::new(move |m: &Rc<Model>, r| m.unlocked_with(&id, r, e)));
+                *self.after_key.borrow_mut() = Some(Rc::new(move |m: &Rc<Model>, r| m.unlocked_with(&id, r, e)));
                 Err(PlaintextError::KeyNeeded)
             }
             Err(x) => Err(x),
@@ -739,21 +739,30 @@ impl Model {
         self.unlocked();
     }
 
-    /// Finish an unlock that needed the security key: once the approval page has its answer, or with a recovery code.
-    pub async fn finish_unlock(self: &Rc<Self>, recovery: Option<String>) -> Result<(), PlaintextError> {
+    /// Finish an unlock that needed the security key: with its answer, once the approval page has one, or with a
+    /// recovery code.
+    pub async fn finish_unlock(self: &Rc<Self>, how: crate::onboarding::Finish) -> Result<(), PlaintextError> {
+        // This sign-in's own follow-up, taken before the server answers: a cancel meanwhile (leaving Settings, say) still
+        // opens the account with its session, a lock meanwhile closes it again (`unlocked_with`), and another account's
+        // unlock waiting for its key by then is left alone.
+        let after = self.after_key.borrow().clone();
         self.opening.set(self.opening.get() + 1);
-        let r = self.call(move |c| c.finish_login(recovery)).await;
+        let r = self.call(how).await;
         self.opening.set(self.opening.get() - 1);
         let r = r?;
-        *self.key_page.borrow_mut() = None;
-        match self.after_key.borrow_mut().take() {
+        let current = self.after_key.borrow().as_ref().zip(after.as_ref()).is_some_and(|(a, b)| Rc::ptr_eq(a, b));
+        if current {
+            *self.key_page.borrow_mut() = None;
+            *self.after_key.borrow_mut() = None;
+        }
+        match after {
             Some(f) => f(self, r),
-            // Locked (or cancelled) while the server answered: the account it opened mustn't stay open behind the lock screen.
-            None if self.locked.get() => {
+            None => {
                 self.save_session(&r.account.id, &r.unlock);
-                self.core.lock(!self.sessions_stored());
+                if self.locked.get() {
+                    self.core.lock(!self.sessions_stored());
+                }
             }
-            None => {}
         }
         Ok(())
     }

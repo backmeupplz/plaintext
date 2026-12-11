@@ -754,12 +754,12 @@ sealed class OnboardingScreen : IScreen
         if (model.KeyPage != null && keySk != null)
         {
             var sk = keySk;
-            return Page("Enter your password", Text.AccountLabel(server, username), false,
-                [new KeyStep(model, async code =>
-                {
-                    login = await model.AddAccount(c => c.FinishLogin(code), r => (r.Account, sk, r.Unlock));
-                    Go(Step.Hello);
-                }).View]);
+            keyStep ??= new KeyStep(model, async how =>
+            {
+                login = await model.AddAccount(how, r => (r.Account, sk, r.Unlock));
+                Go(Step.Hello);
+            });
+            return Page("Enter your password", Text.AccountLabel(server, username), false, [keyStep.View.Detach()]);
         }
         Button go = null!;
         var pw = Password("Password", password, v => { password = v; go.IsEnabled = v.Length > 0 && !busy; }, () => _ = SignIn());
@@ -782,6 +782,7 @@ sealed class OnboardingScreen : IScreen
             {
                 password = "";
                 keySk = sk;
+                keyStep = null;
                 model.KeyPage = model.Core.PendingKeyPage();
                 model.KeyDirectOnly = model.Core.PendingDirectOnly();
                 busy = false;
@@ -794,47 +795,70 @@ sealed class OnboardingScreen : IScreen
             [pw, insecure ? Note("Without https, anyone on your network can see which server you use.") : null, errorText], go);
     }
 
-    /// <summary>The Secret Key of a sign-in this step left waiting for the account's security key.</summary>
+    /// <summary>The Secret Key of a sign-in this step left waiting for the account's security key, and that step.</summary>
     string? keySk;
+    KeyStep? keyStep;
 }
 
 /// <summary>
-/// A sign-in waiting for the account's security key: the server's page in the browser asks the key, then Continue
-/// finishes here. Or a recovery code, which is all a direct-only account takes here.
+/// A sign-in waiting for the account's security key: this PC asks the key itself right away, through Windows' own prompt
+/// (which asks for its PIN when it needs one), as the CLI does. Or the server's page in the browser asks it, then Continue
+/// finishes here, unless the account refuses the page. Or a recovery code. Kept across redraws, so it asks only once.
 /// </summary>
 sealed class KeyStep
 {
     public readonly UIElement View;
 
-    public KeyStep(Model model, Func<string?, Task> finish)
+    public KeyStep(Model model, Func<Func<PlaintextApp, LoginResult>, Task> finish)
     {
         var code = "";
-        // The account refuses the approval page: only a recovery code finishes the sign-in here.
+        // The account refuses the approval page: only the key or a recovery code finishes the sign-in here.
         var direct = model.KeyDirectOnly;
+        // None of the account's keys was added for this address: the key can't answer here, so it isn't asked.
+        string? cantAsk = null;
+        try { model.Core.PendingKeyRequest(); } catch (PlaintextException e) { cantAsk = Text.Error(e); }
         var busy = false;
-        var errorText = new TextBlock { Foreground = Ui.P.Danger, TextWrapping = TextWrapping.Wrap, FontSize = 13 };
-        Button go = null!;
+        var errorText = new TextBlock { Foreground = Ui.P.Danger, TextWrapping = TextWrapping.Wrap, FontSize = 13, Text = cantAsk ?? "" };
+        Button go = null!, useKey = null!;
+        // Not while the server answers: a cancelled sign-in would still finish.
+        var cancel = Ui.Link("Cancel", model.CancelKeyStep).Also(l => l.HorizontalAlignment = HorizontalAlignment.Left);
         bool Ready() => !busy && (!direct || code.Trim().Length > 0);
-        go = Ui.Primary("Continue", async () =>
+        void Busy(bool b) { busy = b; go.IsEnabled = Ready(); useKey.IsEnabled = cancel.IsEnabled = !b; }
+        async Task Finish(Func<Task<Func<PlaintextApp, LoginResult>>> how)
         {
-            busy = true;
-            go.IsEnabled = false;
+            if (busy) return;
+            Busy(true);
             errorText.Text = "";
+            var page = model.KeyPage;
             try
             {
-                await finish(code.Trim().Length == 0 ? null : code.Trim());
-                model.KeyPage = null;
+                var h = await how();
+                // Cancelled while Windows' prompt was up, or another sign-in waits now: this one is gone.
+                if (page == null || model.KeyPage != page) return;
+                await finish(h);
+                // Not another sign-in's that waits by now.
+                if (model.KeyPage == page) model.KeyPage = null;
             }
             catch (Exception e) { errorText.Text = Text.Error(e); }
-            finally { busy = false; go.IsEnabled = Ready(); }
-        }, Ready());
+            finally { Busy(false); }
+        }
+        void Ask() => _ = Finish(() => model.AskKey(new WindowsSecurityKey(MainWindow.Instance.Hwnd, model)));
+        useKey = Ui.Primary("Use my security key", Ask);
+        go = Ui.Secondary("Continue", () =>
+        {
+            var c = code.Trim().Length == 0 ? null : code.Trim();
+            _ = Finish(() => Task.FromResult<Func<PlaintextApp, LoginResult>>(app => app.FinishLogin(c)));
+        });
+        go.IsEnabled = Ready();
         var field = Ui.Field(direct ? "Recovery code" : "Or a recovery code", "", v => { code = v; go.IsEnabled = Ready(); }, mono: true);
         View = Ui.Col(12,
             Ui.T("This account needs your security key to sign in on this device.", 16),
+            cantAsk == null ? Ui.Col(12, useKey, Ui.Muted("Plug it in or hold it to the reader, and touch it when it blinks. Windows asks for its PIN if it needs one.", 12)) : null,
+            errorText,
             direct
-                ? (UIElement)Ui.Muted("It refuses sign-ins approved on your server's page, so on this PC it takes one of your recovery codes. A key works only where the device signing in asks it itself: the Plaintext CLI, the browser extension, or the web app at your server's own address.", 12)
+                ? (UIElement)Ui.Muted("This account refuses sign-ins approved on your server's page, so only your key or one of your recovery codes signs in here.", 12)
                 : Ui.Col(12,
-                    Ui.Secondary("Approve with my security key", async () =>
+                    Ui.Secondary("Approve on my server's page instead", async () =>
                     {
                         if (Uri.TryCreate(model.KeyPage, UriKind.Absolute, out var page) && page.Scheme is "https" or "http")
                         {
@@ -842,9 +866,10 @@ sealed class KeyStep
                             if (!await Windows.System.Launcher.LaunchUriAsync(page)) model.Approving = false;
                         }
                     }),
-                    Ui.Muted("That opens a page on your server in the browser, which asks your key: plug it in or touch it. Then come back here and continue. Only approve a sign-in you just started yourself. Because that page could be sent to you by someone else, this PC will ask for the key again at its next sign-in.", 12)),
+                    Ui.Muted("That opens a page on your server in the browser, which asks your key. Then come back here and continue. Only approve a sign-in you just started yourself. Because that page could be sent to you by someone else, this PC will ask for the key again at its next sign-in.", 12)),
             field,
-            errorText,
-            Ui.Spread(Ui.Link("Cancel", model.CancelKeyStep).Also(l => l.HorizontalAlignment = HorizontalAlignment.Left), go.Also(g => { g.HorizontalAlignment = HorizontalAlignment.Right; g.MinWidth = 120; })));
+            Ui.Spread(cancel, go.Also(g => { g.HorizontalAlignment = HorizontalAlignment.Right; g.MinWidth = 120; })));
+        // Asked right away: the key is usually plugged in already.
+        if (cantAsk == null) useKey.DispatcherQueue.TryEnqueue(Ask);
     }
 }
