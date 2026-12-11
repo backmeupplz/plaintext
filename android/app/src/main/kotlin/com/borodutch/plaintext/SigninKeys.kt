@@ -197,7 +197,7 @@ fun KeyStep(finish: suspend (how: (PlaintextApp) -> LoginResult) -> Unit) {
                     // Cancelled or locked meanwhile, or another sign-in waits now: this one is gone.
                     if (page == null || model.keyPage != page) return@launch
                     busy = true // Cancel waits for the server's answer, as after Continue
-                    try { finish { it.finishLoginWithKey(id, authData, signature) } } finally { busy = false }
+                    try { finish { it.finishLoginWithKey(id, authData, signature, null) } } finally { busy = false }
                     if (model.keyPage == page) model.keyPage = null
                 } catch (e: Throwable) {
                     Log.w("Plaintext", "signing in with a security key", e)
@@ -324,7 +324,7 @@ fun SigninKeysSection(account: String) {
                 SwitchRow("Refuse sign-ins approved on the server's page", k.directOnly) { directOnly = it }
             }
             Text(
-                "Then only a key asked by the device signing in (the Plaintext CLI, the browser extension, this app and the other desktop and Android apps, or the web app at your server's own address), or a recovery code, finishes a sign-in, so nobody can trick you into approving theirs. The iPhone, iPad and Mac app can then sign in only with a recovery code. Turning it on signs out the devices your key didn't let in.",
+                "Then only a key asked by the device signing in (the Plaintext CLI, the browser extension, the Plaintext apps, or the web app at your server's own address), or a recovery code, finishes a sign-in, so nobody can trick you into approving theirs. An iPad then needs a recovery code to sign in, except on Plaintext Cloud. Turning it on signs out the devices your key didn't let in.",
                 color = P.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 12.dp),
             )
         }

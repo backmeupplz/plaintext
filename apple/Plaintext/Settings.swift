@@ -171,6 +171,8 @@ struct AccountSettings: View {
     @State private var busy = false
     /// An unlock waiting for the account's security key, since this lock generation.
     @State private var keyGen: Int?
+    /// That unlock's approval page: the key step shows only while that sign-in waits.
+    @State private var keyOwn: String?
     /// The devices and people loading as the screen opens (apart from `busy`, which guards the buttons).
     @State private var loading = false
 
@@ -224,7 +226,7 @@ struct AccountSettings: View {
             }
             if info == nil {
                 Section("Locked") {
-                    if let g = keyGen, model.keyPage != nil {
+                    if let g = keyGen, model.keyPage != nil, model.keyPage == keyOwn {
                         KeyStepView { r in
                             model.unlocked(known, r, since: g)
                             Task { await load() }
@@ -391,6 +393,7 @@ struct AccountSettings: View {
                 await load()
             } catch PlaintextError.KeyNeeded {
                 keyGen = model.lockGen
+                keyOwn = model.keyPage
                 password = ""
             } catch { model.show(error) }
         }
@@ -548,9 +551,9 @@ struct ChangePassword: View {
                 Section {
                     HStack {
                         Group {
-                            if reveal { RevealedPassword(title: "New password", text: $new, newPassword: true).plainInput().font(.body.monospaced()) } else { SecureField("New password", text: $new) }
+                            if reveal { RevealedPassword(title: "New password", text: $new).plainInput().font(.body.monospaced()) } else { SecureField("New password", text: $new) }
                         }
-                        .textContentType(.newPassword)
+                        .textContentType(.oneTimeCode) // no "Strong Password" for the one to remember (Onboarding)
                         Button { reveal.toggle() } label: { Image(systemName: reveal ? "eye.slash" : "eye") }
                             .buttonStyle(.borderless)
                             .foregroundStyle(Palette.muted)

@@ -12,6 +12,7 @@
 		B30000000000000000000001 /* PlaintextFFI.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = B10000000000000000000001 /* PlaintextFFI.xcframework */; };
 		B20000000000000000000002 /* PlaintextAutoFill.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = B20000000000000000000003 /* PlaintextAutoFill.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		B30000000000000000000002 /* PlaintextSafari.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = B30000000000000000000003 /* PlaintextSafari.appex */; platformFilters = (macos, ); settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		B50000000000000000000001 /* YubiKit in Frameworks */ = {isa = PBXBuildFile; platformFilters = (ios, ); productRef = B50000000000000000000003 /* YubiKit */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -119,6 +120,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				B10000000000000000000002 /* PlaintextFFI.xcframework in Frameworks */,
+				B50000000000000000000001 /* YubiKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -200,6 +202,9 @@
 				B10000000000000000000030 /* Generated */,
 			);
 			name = Plaintext;
+			packageProductDependencies = (
+				B50000000000000000000003 /* YubiKit */,
+			);
 			productName = Plaintext;
 			productReference = B10000000000000000000003 /* Plaintext.app */;
 			productType = "com.apple.product-type.application";
@@ -314,6 +319,9 @@
 			);
 			mainGroup = B10000000000000000000006;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				B50000000000000000000002 /* XCRemoteSwiftPackageReference "yubikit-swift" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = B10000000000000000000007 /* Products */;
 			projectDirPath = "";
@@ -800,6 +808,25 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		B50000000000000000000002 /* XCRemoteSwiftPackageReference "yubikit-swift" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/Yubico/yubikit-swift";
+			requirement = {
+				kind = exactVersion;
+				version = 1.5.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		B50000000000000000000003 /* YubiKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = B50000000000000000000002 /* XCRemoteSwiftPackageReference "yubikit-swift" */;
+			productName = YubiKit;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = B10000000000000000000009 /* Project object */;
 }

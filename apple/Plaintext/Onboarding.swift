@@ -343,10 +343,12 @@ struct CreateStep: View {
                 Field(label: "Password") {
                     HStack {
                         Group {
-                            if reveal { RevealedPassword(title: "A long, memorable password", text: $flow.password, newPassword: true) } else { SecureField("A long, memorable password", text: $flow.password) }
+                            if reveal { RevealedPassword(title: "A long, memorable password", text: $flow.password) } else { SecureField("A long, memorable password", text: $flow.password) }
                         }
                         .plainInput()
-                        .textContentType(.newPassword)
+                        // Not .newPassword: with the app's associated domain, iOS would offer a random "Strong
+                        // Password" here, which nobody can type from memory to unlock. This opts out of AutoFill.
+                        .textContentType(.oneTimeCode)
                         .font(reveal ? .body.monospaced() : .body)
                         Button { reveal.toggle() } label: { Image(systemName: reveal ? "eye.slash" : "eye") }
                             .buttonStyle(.plain)
@@ -694,13 +696,15 @@ struct PasswordStep: View {
     @State private var busy = false
     /// What a sign-in waiting for the security key continues with.
     @State private var keySecret = ""
+    /// That sign-in's approval page: the key step shows only while that one waits.
+    @State private var keyOwn: String?
     @State private var keyGen = 0
     @State private var error: String?
     @FocusState private var focused: Bool
 
     var body: some View {
         StepPage(title: "Enter your password", subtitle: "\(flow.username)@\(flow.server.components(separatedBy: "://").last ?? flow.server)") {
-            if model.keyPage != nil && !keySecret.isEmpty {
+            if model.keyPage != nil && model.keyPage == keyOwn && !keySecret.isEmpty {
                 KeyStepView { l in signedIn(l, secretKey: keySecret, since: keyGen) }
             } else {
                 Field(label: "Password") {
@@ -735,7 +739,7 @@ struct PasswordStep: View {
             do {
                 signedIn(try await model.login(server: server, secretKey: sk, password: pw), secretKey: sk, since: gen)
             } catch PlaintextError.KeyNeeded {
-                (keySecret, keyGen) = (sk, gen)
+                (keySecret, keyGen, keyOwn) = (sk, gen, model.keyPage)
                 flow.password = ""
             } catch {
                 self.error = errorText(error)

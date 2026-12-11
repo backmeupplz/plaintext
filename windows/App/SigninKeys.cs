@@ -95,7 +95,7 @@ sealed class SigninKeysSection(Model model, string account)
         var direct = new ToggleSwitch { Header = "Refuse sign-ins approved on the server's page", IsOn = k.DirectOnly, IsEnabled = hasSk };
         direct.Toggled += (_, _) => { if (direct.IsOn != k.DirectOnly) Dialogs.Run(model, () => DirectOnly(direct.IsOn)); };
         col.Children.Add(direct);
-        col.Children.Add(Muted("Then only a key asked by the device signing in (the Plaintext CLI, the browser extension, this app and the other desktop and Android apps, or the web app at your server's own address), or a recovery code, finishes a sign-in, so nobody can trick you into approving theirs. The iPhone, iPad and Mac app can then sign in only with a recovery code. Turning it on signs out the devices your key didn't let in.", 12));
+        col.Children.Add(Muted("Then only a key asked by the device signing in (the Plaintext CLI, the browser extension, the Plaintext apps, or the web app at your server's own address), or a recovery code, finishes a sign-in, so nobody can trick you into approving theirs. An iPad then needs a recovery code to sign in, except on Plaintext Cloud. Turning it on signs out the devices your key didn't let in.", 12));
     }
 
     /// <summary>The password, then the new codes show as the first key's do, kept through a lock until Done.</summary>

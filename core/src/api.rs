@@ -411,13 +411,21 @@ pub enum SigninKeyAction {
 }
 
 /// `GET /v1/account/signin-keys`. Any key listed means sign-in needs one.
-#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct SigninKeys {
     pub keys: Vec<SigninKey>,
     pub codes_left: u32,
     /// `SigninKeyAction::DirectOnly` is on.
     #[serde(default)]
     pub direct_only: bool,
+    /// This session may change the keys: the account has none yet, or the key itself or a recovery code
+    /// let it in, not the approval page. An older server doesn't say: assume so, and it refuses if not.
+    #[serde(default = "yes")]
+    pub let_in: bool,
+}
+
+fn yes() -> bool {
+    true
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]

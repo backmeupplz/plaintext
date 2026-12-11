@@ -93,7 +93,7 @@ struct ItemEditor: View {
             }
             if hasLogin {
                 Section {
-                    TextField("Username", text: $d.username).plainInput().textContentType(.username)
+                    TextField("Username", text: $d.username).plainInput()
                     PasswordEditor(password: $d.password, reveal: $reveal)
                 }
                 Section("Websites") {
@@ -226,6 +226,9 @@ struct PasswordEditor: View {
                     if reveal { RevealedPassword(title: "Password", text: $password) } else { SecureField("Password", text: $password) }
                 }
                 .plainInput()
+                // The vault's passwords stay out of iCloud Keychain: with the app's associated domain, iOS would offer
+                // to save them for vault.getplaintext.org, or a "Strong Password" of its own (DESIGN "What Apple allows").
+                .textContentType(.oneTimeCode)
                 .font(.body.monospaced())
                 Button { reveal.toggle() } label: { Image(systemName: reveal ? "eye.slash" : "eye") }
                     .accessibilityLabel(reveal ? "Hide password" : "Show password")
@@ -287,6 +290,7 @@ struct FieldEditor: View {
                     }
                 }
                 .plainInput()
+                .textContentType(secret ? .oneTimeCode : nil) // out of AutoFill, as the password above
                 .font(secret || field.kind == "card_number" ? .body.monospaced() : .body)
                 if secret {
                     Button { reveal.toggle() } label: { Image(systemName: reveal ? "eye.slash" : "eye") }

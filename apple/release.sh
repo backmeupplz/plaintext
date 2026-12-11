@@ -117,6 +117,14 @@ export_archive mac debugging
 unzip -q "$out/ios/Plaintext.ipa" -d "$out/ios/unzipped"
 check_profiles "$out"/ios/unzipped/Payload/Plaintext.app/embedded.mobileprovision "$out"/ios/unzipped/Payload/Plaintext.app/PlugIns/*.appex/embedded.mobileprovision \
   "$out"/mac/Plaintext.app/Contents/embedded.provisionprofile "$out"/mac/Plaintext.app/Contents/PlugIns/*.appex/Contents/embedded.provisionprofile
+# The app's own profiles must carry its associated domain (Apple's security-key API refuses the RP ID without it)
+# and, on iOS, NFC tag reading (SecurityKey.swift, NfcKey.swift). Missing: give the App ID that capability in the portal.
+for p in "$out"/ios/unzipped/Payload/Plaintext.app/embedded.mobileprovision "$out"/mac/Plaintext.app/Contents/embedded.provisionprofile; do
+  security cms -D -i "$p" | grep -q com.apple.developer.associated-domains ||
+    { echo "${p#"$out"/}: its profile lacks Associated Domains" >&2; exit 1; }
+done
+security cms -D -i "$out"/ios/unzipped/Payload/Plaintext.app/embedded.mobileprovision | grep -q com.apple.developer.nfc.readersession.formats ||
+  { echo "The iOS app's profile lacks NFC Tag Reading" >&2; exit 1; }
 rm -rf "$out/ios/unzipped"
 # The cloud signing must keep the host's own sandbox and group, or browsers start a host that can't reach the app.
 codesign -d --entitlements - --xml "$out/mac/Plaintext.app/Contents/MacOS/plaintext-native-host" 2>/dev/null | grep -q '<string>ACWP4F58HZ.com.borodutch.plaintext</string>' ||

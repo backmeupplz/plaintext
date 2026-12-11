@@ -1960,6 +1960,17 @@ fn request_size_limits() {
     let _ = std::fs::remove_file(&path);
 }
 
+/// Apple's associated-domains file, which lets the iPhone, iPad and Mac app ask a security key for the
+/// server's RP ID: JSON at the path Apple's CDN fetches, with no redirect and no session.
+#[test]
+fn apple_app_site_association() {
+    let (url, _) = server();
+    let mut r = ureq::get(format!("{url}/.well-known/apple-app-site-association")).call().unwrap();
+    assert_eq!((r.status().as_u16(), r.headers().get("content-type").unwrap().to_str().unwrap()), (200, "application/json"));
+    let v: serde_json::Value = serde_json::from_str(&r.body_mut().read_to_string().unwrap()).unwrap();
+    assert_eq!(v["webcredentials"]["apps"], serde_json::json!(["ACWP4F58HZ.com.borodutch.plaintext"]));
+}
+
 /// A server reached over HTTPS sends Strict-Transport-Security on every
 /// response, including 404s and refused bodies; one without it never does.
 #[test]

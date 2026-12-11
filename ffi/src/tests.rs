@@ -1887,7 +1887,8 @@ fn app_adds_a_security_key() {
     let ans = key.sign(&req.rp_id, proof.client_data.clone());
     let add = |pw: &str| phone.add_signin_key(a.clone(), r.secret_key.clone(), pw.into(), "YubiKey".into(), proof.clone(), SigninKeyAnswer { auth_data: ans.auth_data.0.clone(), signature: ans.signature.0.clone() });
     assert!(matches!(add("nope"), Err(PlaintextError::WrongPassword)));
-    assert!(phone.signin_keys(a.clone()).unwrap().keys.is_empty());
+    let none = phone.signin_keys(a.clone()).unwrap();
+    assert!(none.keys.is_empty() && none.let_in, "anyone signed in adds the first key");
     assert_eq!(add("pw").unwrap().len(), 10);
     let keys = phone.signin_keys(a.clone()).unwrap();
     assert_eq!((keys.keys.len(), keys.keys[0].name.as_str(), keys.codes_left), (1, "YubiKey", 10));
@@ -1899,10 +1900,19 @@ fn app_adds_a_security_key() {
     assert!(matches!(tablet.login(url.clone(), r.secret_key.clone(), "pw".into()), Err(PlaintextError::KeyNeeded)));
     tablet.cancel_login();
 
-    // A spare, from the same phone after signing in again: no new codes, either key signs in.
+    // A spare, from the same phone after signing in again: no new codes, either key signs in. It's added
+    // as the Apple app does: the system's API takes the challenge, answers the registration with an
+    // attestation object, and signs a clientDataJSON of its own, which the app hands back in the proof.
     let mut spare = plaintext_server::SoftKey::new();
     let reg = spare.register(&req.rp_id);
-    let proof = phone.signin_key_proof(a.clone(), reg).unwrap();
+    let mut att = Vec::new();
+    let stmt = ciborium::Value::Map(vec![("alg".into(), (-7).into()), ("sig".into(), ciborium::Value::Bytes(vec![1; 70]))]);
+    ciborium::into_writer(&ciborium::Value::Map(vec![("fmt".into(), "packed".into()), ("attStmt".into(), stmt), ("authData".into(), ciborium::Value::Bytes(reg.clone()))]), &mut att).unwrap();
+    assert_eq!(attestation_auth_data(att).unwrap(), reg);
+    assert!(matches!(attestation_auth_data(reg.clone()), Err(PlaintextError::Invalid { .. })));
+    let mut proof = phone.signin_key_proof(a.clone(), reg).unwrap();
+    let ours: serde_json::Value = serde_json::from_slice(&proof.client_data).unwrap();
+    proof.client_data = format!(r#"{{"challenge":{},"origin":{},"type":"webauthn.get"}}"#, ours["challenge"], ours["origin"]).into_bytes();
     let ans = spare.sign(&req.rp_id, proof.client_data.clone());
     let codes = phone.add_signin_key(a.clone(), r.secret_key.clone(), "pw".into(), "YubiKey 2".into(), proof, SigninKeyAnswer { auth_data: ans.auth_data.0, signature: ans.signature.0 }).unwrap();
     assert!(codes.is_empty());
@@ -1946,21 +1956,21 @@ fn app_signs_in_with_the_key_itself() {
     };
     // A key the account doesn't have: refused in the server's words, and the sign-in still waits.
     let (id, ad, sig) = answer(&mut plaintext_server::SoftKey::new());
-    let refused = tablet.finish_login_with_key(id, ad, sig);
+    let refused = tablet.finish_login_with_key(id, ad, sig, None);
     assert!(matches!(&refused, Err(PlaintextError::Invalid { message }) if message.contains("isn't set up for this account")), "{:?}", refused.err());
     // A counter that went back (a copy of the key), likewise.
     key.count = 0;
     let (id, ad, sig) = answer(&mut key);
-    let refused = tablet.finish_login_with_key(id, ad, sig);
+    let refused = tablet.finish_login_with_key(id, ad, sig, None);
     assert!(matches!(&refused, Err(PlaintextError::Invalid { message }) if message.contains("counter went backwards")), "{:?}", refused.err());
     // The account's own key, but answering for another RP ID (a look-alike address), likewise.
     key.count = 5;
     let x = key.sign("localhost", ask.client_data.clone());
-    let refused = tablet.finish_login_with_key(x.id.0, x.auth_data.0, x.signature.0);
+    let refused = tablet.finish_login_with_key(x.id.0, x.auth_data.0, x.signature.0, None);
     assert!(matches!(&refused, Err(PlaintextError::Invalid { message }) if message.contains("another server")), "{:?}", refused.err());
     key.count = 10;
     let (id, ad, sig) = answer(&mut key);
-    let signed_in = tablet.finish_login_with_key(id, ad, sig).unwrap();
+    let signed_in = tablet.finish_login_with_key(id, ad, sig, None).unwrap();
     assert_eq!(signed_in.account.username, "alice");
     assert!(tablet.pending_key_request().is_err() && tablet.pending_key_page().is_none());
     // Trusted: the next sign-in here skips the key, and the session may change what the page's may not.
@@ -1973,8 +1983,12 @@ fn app_signs_in_with_the_key_itself() {
     assert!(matches!(desk.login(url.clone(), sk.clone(), "pw".into()), Err(PlaintextError::KeyNeeded)));
     let ask = desk.pending_key_request().unwrap();
     assert!(ask.direct_only && desk.pending_direct_only());
-    let x = key.sign(&ask.rp_id, ask.client_data.clone());
-    desk.finish_login_with_key(x.id.0, x.auth_data.0, x.signature.0).unwrap();
+    // As the Apple app asks it, through the system's API: that signs a clientDataJSON of its own (other key order,
+    // no crossOrigin), which the app passes on.
+    let ours: serde_json::Value = serde_json::from_slice(&ask.client_data).unwrap();
+    let apple = format!(r#"{{"challenge":{},"origin":{},"type":"webauthn.get"}}"#, ours["challenge"], ours["origin"]).into_bytes();
+    let x = key.sign(&ask.rp_id, apple.clone());
+    desk.finish_login_with_key(x.id.0, x.auth_data.0, x.signature.0, Some(apple)).unwrap();
     desk.lock(false);
     desk.login(url.clone(), sk.clone(), "pw".into()).unwrap();
 
@@ -2017,6 +2031,9 @@ fn app_direct_only_and_new_codes() {
     let answer = serde_json::to_vec(&key.assert(&req.rp_id, &hex::decode(&c).unwrap(), &url)).unwrap();
     assert_eq!(Http::new(&url).send("POST", &format!("/v1/login/approve/{c}"), None, Some(answer)).unwrap().0, 204);
     let d = desk.finish_login(None).unwrap().account.id;
+    // The apps hide what it may not do: the phone the key let in may change the keys, the desk may not.
+    assert!(!desk.signin_keys(d.clone()).unwrap().let_in);
+    assert!(phone.signin_keys(a.clone()).unwrap().let_in);
     let refused = desk.set_signin_direct_only(d, sk.clone(), "pw".into(), true);
     assert!(matches!(&refused, Err(PlaintextError::Server { code: 403, message }) if message.contains("security key")), "{refused:?}");
 

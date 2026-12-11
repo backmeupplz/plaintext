@@ -12,6 +12,8 @@ struct UnlockView: View {
     @State private var confirmRemove = false
     /// The account a sign-in is waiting on its security key for.
     @State private var keyFor: KnownAccount?
+    /// The approval page of the sign-in `keyFor` started: the key step shows only while that one waits.
+    @State private var keyOwn: String?
     @State private var keyGen = 0
     @FocusState private var focused: Bool
 
@@ -52,7 +54,7 @@ struct UnlockView: View {
                     .pickerStyle(.menu)
                     .labelsHidden()
                 }
-                if let k = keyFor, model.keyPage != nil {
+                if let k = keyFor, model.keyPage != nil, model.keyPage == keyOwn {
                     KeyStepView { r in model.unlocked(k, r, since: keyGen) }
                 } else {
                 HStack {
@@ -145,6 +147,7 @@ struct UnlockView: View {
                 password = ""
             } catch PlaintextError.KeyNeeded {
                 keyFor = k
+                keyOwn = model.keyPage
                 keyGen = model.lockGen
                 password = ""
             } catch {
@@ -155,32 +158,73 @@ struct UnlockView: View {
     }
 }
 
-/// A sign-in waiting for the account's security key (DESIGN "Signing in with a
-/// security key"): the server's page in the browser asks the key (over NFC or
-/// USB), then Continue finishes here. Or a recovery code.
+/// A sign-in waiting for the account's security key (DESIGN "Signing in with a security key"), as the other apps do:
+/// the device asks the key itself right away, through Apple's API on Plaintext Cloud, else over NFC on an iPhone or USB
+/// on a Mac (`KeyRoute`). Or the server's page in the browser asks it, then Continue finishes here, unless the
+/// account refuses the page. Or a recovery code.
 struct KeyStepView: View {
     @EnvironmentObject var model: AppModel
     let done: (LoginResult) -> Void
     @State private var code = ""
+    @State private var pin = ""
+    @State private var wantsPin = false
     @State private var busy = false
+    @State private var asking = false
+    #if os(macOS)
+    /// A USB ask can't be cancelled: one from a cancelled sign-in holds the key until it's touched or times out.
+    @MainActor private static var usbAsking = false
+    #endif
     @State private var error: String?
+    @State private var request: PendingKeyRequest?
+    @State private var route: KeyRoute?
+    @State private var direct = false
+    @State private var asked = false
     @Environment(\.openURL) private var openURL
+
+    /// How this device asks the key: Apple's API (any key, any port, the PIN in the system's prompt), else NFC on an
+    /// iPhone or USB on a Mac (the PIN typed here). None on an iPad for another server (DESIGN "What Apple allows").
+    enum KeyRoute { case apple, nfc, usb }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("This account needs your security key to sign in on this device.").font(.headline)
-            Button {
-                if let p = model.keyPage, let u = URL(string: p) {
-                    model.external = true
-                    openURL(u)
+            if let route {
+                if wantsPin {
+                    SecureField("Key PIN", text: $pin).textContentType(.oneTimeCode).onSubmit(ask)
+                    Text("The key's own FIDO2 PIN, not your password.").font(.footnote).foregroundStyle(Palette.muted)
                 }
-            } label: {
-                Label("Approve with my security key", systemImage: "key")
+                Button(action: ask) {
+                    if asking { ProgressView().controlSize(.small) } else { Label("Use my security key", systemImage: "key") }
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(asking || busy)
+                Text(route == .nfc ? "Hold your key to the top of your iPhone when asked."
+                    : route == .usb ? "Plug in your key, then touch it when it blinks."
+                    : "Plug in your key or hold it to the device when asked, then touch it.")
+                    .font(.footnote)
+                    .foregroundStyle(Palette.muted)
             }
-            Text("That opens a page on your server in the browser, which asks your key: hold it to the device or plug it in. Then come back here and continue. Only approve a sign-in you just started yourself. Because that page could be sent to you by someone else, this device will ask for the key again at its next sign-in.")
-                .font(.footnote)
-                .foregroundStyle(Palette.muted)
-            TextField("Or a recovery code", text: $code)
+            if direct {
+                Text(route == nil
+                    ? "This account refuses sign-ins approved on your server's page, and this device can't ask your key itself here, so only one of your recovery codes signs in on it."
+                    : "This account refuses sign-ins approved on your server's page, so only your key or one of your recovery codes signs in here.")
+                    .font(.footnote)
+                    .foregroundStyle(Palette.muted)
+            } else {
+                Button {
+                    if let p = model.keyPage, let u = URL(string: p) {
+                        model.external = true
+                        openURL(u)
+                    }
+                } label: {
+                    Label(route == nil ? "Approve with my security key" : "Approve on my server's page instead", systemImage: route == nil ? "key" : "safari")
+                }
+                .disabled(asking && route != .usb) // a USB ask can't be cancelled: the page stays open meanwhile
+                Text("That opens a page on your server in the browser, which asks your key: hold it to the device or plug it in. Then come back here and continue. Only approve a sign-in you just started yourself. Because that page could be sent to you by someone else, this device will ask for the key again at its next sign-in.")
+                    .font(.footnote)
+                    .foregroundStyle(Palette.muted)
+            }
+            TextField(direct ? "Recovery code" : "Or a recovery code", text: $code)
                 .autocorrectionDisabled()
                 #if os(iOS)
                 .textInputAutocapitalization(.never)
@@ -188,27 +232,131 @@ struct KeyStepView: View {
                 .font(.body.monospaced())
             if let error { Note(text: error, icon: "exclamationmark.circle", color: Palette.danger) }
             HStack {
-                Button("Cancel") { model.cancelKeyStep() }
+                Button("Cancel") { model.cancelKeyStep() }.disabled(busy)
                 Spacer()
                 Button(action: finish) {
                     if busy { ProgressView() } else { Text("Continue") }
                 }
                 .buttonStyle(.borderedProminent)
-                .disabled(busy)
+                .disabled(busy || (asking && route != .usb) || (direct && code.trimmingCharacters(in: .whitespaces).isEmpty))
             }
         }
+        .task {
+            guard !asked else { return }
+            asked = true
+            direct = model.core.pendingDirectOnly()
+            do {
+                let r = try model.core.pendingKeyRequest()
+                request = r
+                if SecurityKey.covers(r) {
+                    route = .apple
+                } else {
+                    #if os(iOS)
+                    if NfcKey.available { route = .nfc }
+                    #else
+                    route = .usb
+                    #endif
+                }
+            } catch {
+                // None of the account's keys was added for this address: the key can't answer here, so it isn't asked.
+                self.error = errorText(error)
+            }
+            // Over USB only with a key already plugged in, rather than saying at once that none is.
+            #if os(macOS)
+            if route == .usb && (!usbKeyPresent() || Self.usbAsking) { return }
+            #endif
+            if route != nil { ask() }
+        }
+    }
+
+    /// Asks the key, then finishes the sign-in with its answer.
+    private func ask() {
+        guard let r = request, let route, !asking, !busy else { return }
+        #if os(macOS)
+        if route == .usb && Self.usbAsking {
+            error = "Your security key is still busy with an earlier sign-in. Touch it or wait a moment, then try again."
+            return
+        }
+        #endif
+        asking = true
+        #if os(macOS)
+        if route == .usb { Self.usbAsking = true } // before the Task, so no other sign-in's auto-ask slips in
+        #endif
+        error = nil
+        let keyPin = wantsPin && !pin.isEmpty ? pin : nil
+        Task {
+            defer { asking = false }
+            var finishing = false
+            // Left for another app during Apple's prompt: lock now, once the app had a moment to come back to the front
+            // (not if the person went to the approval page meanwhile).
+            defer { if route == .apple { Task { try? await Task.sleep(for: .seconds(1)); if !model.external { model.lockIfLeft() } } } }
+            do {
+                let id, authData, signature: Data
+                var clientData: Data?
+                #if os(iOS)
+                if route == .nfc {
+                    (id, authData, signature) = try await NfcKey.signIn(r, pin: keyPin)
+                } else {
+                    (id, authData, signature, clientData) = try await viaApple(r)
+                }
+                #else
+                if route == .usb {
+                    defer { Self.usbAsking = false }
+                    let a = try await Task.detached { try usbKeySignIn(request: r, pin: keyPin) }.value
+                    (id, authData, signature) = (a.credentialId, a.authData, a.signature)
+                } else {
+                    (id, authData, signature, clientData) = try await viaApple(r)
+                }
+                #endif
+                // Cancelled, locked or finished with a code or the page meanwhile (Continue stays open while a USB
+                // key is asked): this sign-in is gone or busy, and a later one asked for another answer.
+                guard !busy, (try? model.core.pendingKeyRequest())?.clientData == r.clientData else { return }
+                busy = true
+                defer { busy = false }
+                finishing = true
+                let page = model.keyPage
+                let result = try await model.call { try $0.finishLoginWithKey(credentialId: id, authData: authData, signature: signature, clientData: clientData) }
+                done(result)
+                if model.keyPage == page { model.keyPage = nil }
+            } catch {
+                // The key's own error, for a sign-in that's gone or finishing another way: nobody's waiting for it.
+                // (The server's refusal of the answer always shows, though it can end the pending sign-in.)
+                if !finishing { guard !busy, (try? model.core.pendingKeyRequest())?.clientData == r.clientData else { return } }
+                #if os(iOS)
+                if NfcKey.cancelled(error) || SecurityKey.cancelled(error) { return }
+                if NfcKey.wantsPin(error) {
+                    wantsPin = true
+                    self.error = "This key wants its PIN. Type it, then tap Use my security key."
+                    return
+                }
+                self.error = NfcKey.text(error) ?? SecurityKey.text(error)
+                #else
+                if SecurityKey.cancelled(error) { return }
+                if case PlaintextError.Invalid(let m) = error, usbKeyWantsPin(message: m) { wantsPin = true }
+                self.error = SecurityKey.text(error)
+                #endif
+            }
+        }
+    }
+
+    /// Apple's API signs a clientDataJSON of its own, which the server gets as it is.
+    private func viaApple(_ r: PendingKeyRequest) async throws -> (Data, Data, Data, Data?) {
+        let challenge = try SecurityKey.challenge(in: r.clientData)
+        let a = try await model.throughPrompt(lockAfter: false) { try await SecurityKey.assert(rpId: r.rpId, challenge: challenge, allowed: r.credentialIds) }
+        return (a.credentialId, a.authData, a.signature, a.clientData)
     }
 
     private func finish() {
         busy = true
         error = nil
         let c = code.trimmingCharacters(in: .whitespaces)
+        let page = model.keyPage
         Task {
             defer { busy = false }
             do {
                 let r = try await model.call { try $0.finishLogin(recovery: c.isEmpty ? nil : c) }
-                model.keyPage = nil
                 done(r)
+                if model.keyPage == page { model.keyPage = nil }
             } catch {
                 self.error = errorText(error)
             }

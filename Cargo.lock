@@ -2196,6 +2196,8 @@ name = "plaintext-ffi"
 version = "0.1.7"
 dependencies = [
  "base64 0.22.1",
+ "ciborium",
+ "ctap-hid-fido2",
  "hex",
  "plaintext-client",
  "plaintext-core",

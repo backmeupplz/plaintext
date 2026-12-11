@@ -404,16 +404,29 @@ final class AppModel: ObservableObject {
     /// Face ID, Touch ID or the passcode before the Secret Key leaves this device; one without a passcode can't ask.
     func confirmOwner(reason: String) async -> Bool {
         guard LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: nil) else { return true }
+        return await throughPrompt { await authenticate(reason: reason) != nil }
+    }
+
+    /// A system prompt (Touch ID, a security key's) may take the Mac app out of the front: that isn't leaving it
+    /// ("Immediately" mustn't lock). Left for another app meanwhile, it locks once the prompt closes (`lockIfLeft`).
+    /// Each prompt goes through this on its own, since coming back to the front between two of them resets
+    /// `external`; a flow of several passes `lockAfter: false` and calls `lockIfLeft` once at its end, since the app
+    /// may not be back in front yet the moment a prompt answers. (On iOS the prompts never background the app.)
+    func throughPrompt<T>(lockAfter: Bool = true, _ work: () async throws -> T) async rethrows -> T {
         #if os(macOS)
-        // The system's prompt may take the app out of the front: that isn't leaving it ("Immediately" mustn't lock).
-        // Left for another app meanwhile, it locks once the prompt closes. (On iOS the prompt never backgrounds the app.)
         external = true
         defer {
             external = false
-            if UserDefaults.standard.integer(forKey: Prefs.autoLockMinutes) == 0 && !NSApp.isActive { lock() }
+            if lockAfter { lockIfLeft() }
         }
         #endif
-        return await authenticate(reason: reason) != nil
+        return try await work()
+    }
+
+    func lockIfLeft() {
+        #if os(macOS)
+        if UserDefaults.standard.integer(forKey: Prefs.autoLockMinutes) == 0 && !NSApp.isActive { lock() }
+        #endif
     }
 
     private func authenticate(reason: String) async -> LAContext? {

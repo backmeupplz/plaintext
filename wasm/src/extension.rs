@@ -823,7 +823,7 @@ fn from_server(e: Error) -> Error {
 }
 
 /// The account's security keys for sign-in (DESIGN "Signing in with a security
-/// key"): `{keys: [{id, name, rp_id, added}], codes_left, direct_only}`.
+/// key"): `{keys: [{id, name, rp_id, added}], codes_left, direct_only, let_in}`.
 pub async fn signin_keys<T: AsyncTransport>(s: &Session<T>) -> Result<Value, Error> {
     Ok(json!(s.signin_keys_async().await?))
 }

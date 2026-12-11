@@ -16,7 +16,6 @@ mod model;
 mod native;
 mod onboarding;
 mod quick;
-mod seckey;
 mod settings;
 mod shortcut;
 mod signin_keys;

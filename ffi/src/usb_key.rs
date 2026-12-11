@@ -1,7 +1,7 @@
 //! Asking a USB security key for a new sign-in credential, and for its answer when signing in (DESIGN "Signing in
-//! with a security key"), through `ctap-hid-fido2` as the CLI does (cli/src/seckey.rs): the app is Rust, so it talks
-//! CTAP itself instead of handing it to a browser. Each call blocks until the key is touched or times out, so they run
-//! off the window's thread.
+//! with a security key"), through `ctap-hid-fido2` as the CLI does (cli/src/seckey.rs): the Linux app calls these
+//! itself, and the Mac app through `usb_key_*` (the sandbox lets it open the key with `com.apple.security.device.usb`).
+//! Each call blocks until the key is touched or times out, so they run off the window's thread.
 
 use ctap_hid_fido2::fidokey::get_info::InfoOption;
 use ctap_hid_fido2::fidokey::{GetAssertionArgsBuilder, MakeCredentialArgsBuilder};
@@ -33,7 +33,7 @@ pub fn has_pin(key: &FidoKeyHid) -> Result<bool, String> {
 /// A new credential for `rp` (not stored on the key): its authenticatorData. `exclude`: the account's keys already, so
 /// the same key isn't added twice. The server never sees this step's clientData, so its hash is random.
 pub fn register(key: &FidoKeyHid, rp: &str, exclude: &[Vec<u8>], pin: Option<&str>) -> Result<Vec<u8>, String> {
-    let challenge = plaintext_ffi::new_item_id();
+    let challenge = crate::new_item_id();
     let mut b = MakeCredentialArgsBuilder::new(rp, challenge.as_bytes());
     b = match pin {
         Some(p) => b.pin(p),
@@ -57,10 +57,32 @@ pub fn prove(key: &FidoKeyHid, rp: &str, cred: &[u8], client_data: &[u8], pin: O
     Ok((a.auth_data, a.signature))
 }
 
+/// `register` on the one key plugged in, with `pin` only if the key has one.
+pub fn add(rp: &str, exclude: &[Vec<u8>], pin: Option<&str>) -> Result<Vec<u8>, String> {
+    let key = the_key()?;
+    register(&key, rp, exclude, pin.filter(|_| has_pin(&key).unwrap_or(true)))
+}
+
+/// A security key is plugged in.
+pub fn present() -> bool {
+    !get_fidokey_devices().is_empty()
+}
+
+/// An error above that asks for the key's PIN.
+pub fn wants_pin(message: &str) -> bool {
+    message == NEEDS_PIN || message == say("PIN_REQUIRED")
+}
+
+/// `prove` on the one key plugged in, with `pin` only if the key has one.
+pub fn answer(rp: &str, cred: &[u8], client_data: &[u8], pin: Option<&str>) -> Result<(Vec<u8>, Vec<u8>), String> {
+    let key = the_key()?;
+    prove(&key, rp, cred, client_data, pin.filter(|_| has_pin(&key).unwrap_or(true)))
+}
+
 /// An answer to a sign-in (`PendingKeyRequest`) from whichever key plugged in holds one of `creds`: the credential,
 /// authenticatorData and signature. A touch; the PIN only when the key wants it for every use (`NEEDS_PIN`), as the CLI
 /// asks it. `client_data` is the JSON itself, hashed by the crate as in `prove`.
-pub fn sign_in(rp: &str, creds: &[Vec<u8>], client_data: &[u8], pin: Option<&str>) -> Result<(Vec<u8>, Vec<u8>, Vec<u8>), String> {
+pub fn sign_in(rp: &str, creds: &[Vec<u8>], client_data: &[u8], pin: Option<&str>) -> Result<crate::UsbKeyAnswer, String> {
     let found = get_fidokey_devices();
     if found.is_empty() {
         return Err(NO_KEY.into());
@@ -94,7 +116,7 @@ pub fn sign_in(rp: &str, creds: &[Vec<u8>], client_data: &[u8], pin: Option<&str
                 let a = a.into_iter().next().ok_or("The security key gave no answer.")?;
                 // A key may leave the credential out when there was only one to choose from.
                 let id = Some(a.credential_id).filter(|c| !c.is_empty()).or_else(|| (creds.len() == 1).then(|| creds[0].clone())).ok_or("The security key didn't say which login answered.")?;
-                return Ok((id, a.auth_data, a.signature));
+                return Ok(crate::UsbKeyAnswer { credential_id: id, auth_data: a.auth_data, signature: a.signature });
             }
             Err(e) if pin.is_none() && e.to_string().contains("PIN_REQUIRED") => wants_pin += 1,
             // Another key may still hold one: say so only if none does.
@@ -109,7 +131,10 @@ pub fn sign_in(rp: &str, creds: &[Vec<u8>], client_data: &[u8], pin: Option<&str
     }
 }
 
+#[cfg(target_os = "linux")]
 const ACCESS: &str = "Your user needs access to /dev/hidraw*: systemd grants it to whoever is logged in at the computer, and the libfido2 package adds rules for other cases.";
+#[cfg(not(target_os = "linux"))]
+const ACCESS: &str = "Unplug it, plug it in again, and try again.";
 
 /// The CTAP status codes people can cause, in plain words.
 fn words(e: impl std::fmt::Display) -> String {
@@ -146,5 +171,6 @@ mod tests {
         assert!(super::say("0x2E CTAP2_ERR_NO_CREDENTIALS").contains("isn't one this account signs in with"));
         assert!(super::say("0x34 CTAP2_ERR_PIN_AUTH_BLOCKED").contains("Unplug"), "not taken for PIN_BLOCKED");
         assert_eq!(super::say("something else"), "Security key: something else");
+        assert!(super::wants_pin(super::NEEDS_PIN) && super::wants_pin(&super::say("CTAP2_ERR_PIN_REQUIRED")) && !super::wants_pin("Wrong security key PIN."));
     }
 }

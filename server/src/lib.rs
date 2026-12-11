@@ -907,6 +907,10 @@ fn app(db: Connection, cfg: Config) -> Router {
         // HEAD would otherwise run the GET handler and use up a view.
         .route("/v1/links/{id}", get(open_link).head(|| async { StatusCode::METHOD_NOT_ALLOWED }).delete(delete_link))
         .route("/health", get(|| async { "ok" }))
+        // Lets Plaintext's iPhone, iPad and Mac app ask a security key for this host's RP ID, where the app
+        // names it among its associated domains (Plaintext Cloud: DESIGN "Where security keys work").
+        // Harmless elsewhere: Apple reads it only for the domains an app's own signature lists.
+        .route("/.well-known/apple-app-site-association", get(|| async { ([(header::CONTENT_TYPE, "application/json")], APPLE_APP_SITE_ASSOCIATION) }))
         .layer(DefaultBodyLimit::max(SMALL_BODY))
         .layer(axum::middleware::map_response(|mut r: Response| async {
             r.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
@@ -928,6 +932,9 @@ fn app(db: Connection, cfg: Config) -> Router {
             r
         }))
 }
+
+/// Apple's associated-domains file: the app (team ACWP4F58HZ) may use this host's passkeys and security keys.
+pub const APPLE_APP_SITE_ASSOCIATION: &str = r#"{"webcredentials":{"apps":["ACWP4F58HZ.com.borodutch.plaintext"]}}"#;
 
 /// Refuses a request without a valid session before its body is read.
 async fn signed_in(State(db): State<Db>, req: Request, next: axum::middleware::Next) -> Response {
@@ -1610,7 +1617,8 @@ async fn signin_keys(State(db): State<Db>, h: HeaderMap) -> R<Json<SigninKeys>> 
         .map_err(db_err)?;
     let codes_left = db.query_row("SELECT COUNT(*) FROM recovery_codes WHERE account_id = ?", [&c.id], |r| r.get(0)).map_err(db_err)?;
     let direct_only = db.query_row("SELECT direct_keys FROM accounts WHERE id = ?", [&c.id], |r| r.get(0)).map_err(db_err)?;
-    Ok(Json(SigninKeys { keys, codes_left, direct_only }))
+    let let_in = key_let_in(&db, &c).is_ok();
+    Ok(Json(SigninKeys { keys, codes_left, direct_only, let_in }))
 }
 
 const MAX_SIGNIN_KEYS: i64 = 10;

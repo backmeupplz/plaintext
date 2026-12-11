@@ -2913,7 +2913,7 @@ async function drawSigninKeys(box, a) {
       el('p', { class: 'note' }, `${k.codes_left} recovery code${k.codes_left === 1 ? '' : 's'} left. Each one signs in once in place of a key.`),
       el('div', { class: 'actions' }, el('button', { type: 'button', onclick: () => change('New recovery codes', 'Type your password to make new recovery codes. The ones you have now stop working.', { do: 'codes' }, '') }, 'New recovery codes')),
       el('label', { class: 'check' }, direct, 'Refuse sign-ins approved on the server’s page'),
-      el('p', { class: 'note' }, 'Then only a key asked by the device signing in, or a recovery code, finishes a sign-in, so nobody can trick you into approving theirs. The iPhone, iPad and Mac app, and this web app away from your server’s own address, can then sign in only with a recovery code.'),
+      el('p', { class: 'note' }, 'Then only a key asked by the device signing in, or a recovery code, finishes a sign-in, so nobody can trick you into approving theirs. An iPad away from Plaintext Cloud, and this web app away from your server’s own address, can then sign in only with a recovery code.'),
     ],
   ]
   box.replaceChildren(...parts.flat().filter(Boolean))

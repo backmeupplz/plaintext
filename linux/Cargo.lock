@@ -2290,7 +2290,6 @@ version = "0.1.7"
 dependencies = [
  "base64 0.22.1",
  "cairo-rs",
- "ctap-hid-fido2",
  "futures-channel",
  "glib-unix",
  "gtk4",
@@ -2313,6 +2312,8 @@ name = "plaintext-ffi"
 version = "0.1.7"
 dependencies = [
  "base64 0.22.1",
+ "ciborium",
+ "ctap-hid-fido2",
  "hex",
  "plaintext-client",
  "plaintext-core",

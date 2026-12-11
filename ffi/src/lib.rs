@@ -725,6 +725,9 @@ pub struct SigninKeysData {
     pub codes_left: u32,
     /// Sign-ins approved on the server's page are refused.
     pub direct_only: bool,
+    /// This device may change the keys (add, remove, new codes, direct-only): the account has none yet,
+    /// or the key itself or a recovery code let it in, not the approval page.
+    pub let_in: bool,
 }
 
 #[derive(uniffi::Record)]
@@ -879,6 +882,17 @@ pub struct LoginFill {
     pub password: String,
     /// The current one-time code, when the login has a valid `totp`.
     pub code: Option<String>,
+}
+
+/// The authenticatorData inside a WebAuthn attestation object, for `signin_key_proof`: Apple's
+/// security-key API answers a new credential with the whole object, where CTAP gives the authenticatorData alone.
+#[uniffi::export]
+pub fn attestation_auth_data(attestation_object: Vec<u8>) -> Res<Vec<u8>> {
+    let v: Option<ciborium::Value> = ciborium::from_reader(&attestation_object[..]).ok();
+    v.and_then(|v| v.into_map().ok())
+        .and_then(|m| m.into_iter().find(|(k, _)| k.as_text() == Some("authData")))
+        .and_then(|(_, v)| v.into_bytes().ok())
+        .ok_or(PlaintextError::Invalid { message: "the security key's answer is malformed".into() })
 }
 
 #[uniffi::export]
@@ -1316,12 +1330,15 @@ impl PlaintextApp {
     /// `pending_key_request`. This device isn't asked for the key again here. A
     /// refused answer (another account's key, a counter that went back) leaves
     /// the sign-in waiting, for the key again, the page or a recovery code.
-    pub fn finish_login_with_key(&self, credential_id: Vec<u8>, auth_data: Vec<u8>, signature: Vec<u8>) -> Res<LoginResult> {
+    /// `client_data`: what the key signed when the system made it rather than
+    /// `pending_key_request` (Apple's security-key API, which takes the challenge
+    /// alone); the server checks its challenge and origin. None otherwise.
+    pub fn finish_login_with_key(&self, credential_id: Vec<u8>, auth_data: Vec<u8>, signature: Vec<u8>, client_data: Option<Vec<u8>>) -> Res<LoginResult> {
         use core::api::{Assertion, B64};
         let client_data = {
             let pending = self.pending.lock().expect("lock");
             let (server, p) = pending.as_ref().ok_or(PlaintextError::Invalid { message: "this sign-in took too long; sign in again".into() })?;
-            p.key_client_data(server)
+            client_data.unwrap_or_else(|| p.key_client_data(server))
         };
         self.finish(Some(Assertion { id: B64(credential_id), client_data: B64(client_data), auth_data: B64(auth_data), signature: B64(signature) }), None)
     }
@@ -2370,7 +2387,7 @@ impl PlaintextApp {
         self.peek(&account, |s| {
             let k = s.signin_keys()?;
             let keys = k.keys.into_iter().map(|k| SigninKeyData { id: k.id.0, name: k.name, rp_id: k.rp_id, added: k.added }).collect();
-            Ok(SigninKeysData { keys, codes_left: k.codes_left, direct_only: k.direct_only })
+            Ok(SigninKeysData { keys, codes_left: k.codes_left, direct_only: k.direct_only, let_in: k.let_in })
         })
     }
 
@@ -3054,6 +3071,71 @@ impl PlaintextApp {
 }
 
 pub mod webauthn;
+
+#[cfg(any(target_os = "macos", feature = "usb-key"))]
+pub mod usb_key;
+/// Elsewhere (iOS, Android, Windows) the apps reach keys their own way; the Linux app turns on `usb-key`.
+#[cfg(not(any(target_os = "macos", feature = "usb-key")))]
+mod usb_key {
+    const NO: &str = "This device can't ask a USB security key itself.";
+    pub fn sign_in(_: &str, _: &[Vec<u8>], _: &[u8], _: Option<&str>) -> Result<crate::UsbKeyAnswer, String> {
+        Err(NO.into())
+    }
+    pub fn add(_: &str, _: &[Vec<u8>], _: Option<&str>) -> Result<Vec<u8>, String> {
+        Err(NO.into())
+    }
+    pub fn answer(_: &str, _: &[u8], _: &[u8], _: Option<&str>) -> Result<(Vec<u8>, Vec<u8>), String> {
+        Err(NO.into())
+    }
+    pub fn present() -> bool {
+        false
+    }
+    pub fn wants_pin(_: &str) -> bool {
+        false
+    }
+}
+
+// The Mac app's USB security key (`usb_key`), for a server Apple's API can't name (DESIGN "What Apple allows"). Each
+// blocks until the key is touched or times out: call off the main thread. `pin`: the key's own, when it has one (adding)
+// or wants it for every use (signing in, after `usb_key::NEEDS_PIN`).
+
+/// A USB key's answer to a waiting sign-in, for `finish_login_with_key`: the credential, authenticatorData and signature.
+#[derive(uniffi::Record)]
+pub struct UsbKeyAnswer {
+    pub credential_id: Vec<u8>,
+    pub auth_data: Vec<u8>,
+    pub signature: Vec<u8>,
+}
+
+#[uniffi::export]
+pub fn usb_key_sign_in(request: PendingKeyRequest, pin: Option<String>) -> Res<UsbKeyAnswer> {
+    usb_key::sign_in(&request.rp_id, &request.credential_ids, &request.client_data, pin.as_deref().filter(|p| !p.is_empty())).map_err(|message| PlaintextError::Invalid { message })
+}
+
+/// A USB security key is plugged in (doesn't block).
+#[uniffi::export]
+pub fn usb_key_present() -> bool {
+    usb_key::present()
+}
+
+/// A `usb_key_*` error that asks for the key's PIN: show the PIN field, then ask again with it.
+#[uniffi::export]
+pub fn usb_key_wants_pin(message: String) -> bool {
+    usb_key::wants_pin(&message)
+}
+
+/// A new credential on the one USB key plugged in, for `signin_key_proof`: its authenticatorData.
+#[uniffi::export]
+pub fn usb_key_register(request: SigninKeyRequest, exclude: Vec<Vec<u8>>, pin: Option<String>) -> Res<Vec<u8>> {
+    usb_key::add(&request.rp_id, &exclude, pin.as_deref().filter(|p| !p.is_empty())).map_err(|message| PlaintextError::Invalid { message })
+}
+
+/// The new credential's answer to `proof`, from the one USB key plugged in.
+#[uniffi::export]
+pub fn usb_key_prove(rp_id: String, proof: SigninKeyProof, pin: Option<String>) -> Res<SigninKeyAnswer> {
+    let (auth_data, signature) = usb_key::answer(&rp_id, &proof.credential_id, &proof.client_data, pin.as_deref().filter(|p| !p.is_empty())).map_err(|message| PlaintextError::Invalid { message })?;
+    Ok(SigninKeyAnswer { auth_data, signature })
+}
 
 #[cfg(test)]
 mod tests;

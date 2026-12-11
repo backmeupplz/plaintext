@@ -385,8 +385,8 @@ enum SigninKeyCmd {
     /// New recovery codes, replacing the old ones
     Codes,
     /// `on`: refuse the approval page, so only a key asked by the device signing in (the CLI,
-    /// the browser extension, the Android, Windows and Linux apps) or a recovery code signs in;
-    /// the iPhone, iPad and Mac app then needs a recovery code
+    /// the browser extension, the apps) or a recovery code signs in; an iPad then needs a
+    /// recovery code, except on Plaintext Cloud
     DirectOnly {
         #[arg(value_parser = ["on", "off"])]
         state: String,
@@ -1285,7 +1285,7 @@ fn signin_key_cmd(k: SigninKeyCmd) -> Res<()> {
             let on = state == "on";
             seckey::change_sign_in(&cfg, &s, SigninKeyAction::DirectOnly { on }, ask)?;
             match on {
-                true => say!("The approval page is refused now. Sign in with a key from the CLI or the browser extension; in the apps, with a recovery code."),
+                true => say!("The approval page is refused now. Sign in with a key asked by the device itself (the CLI, the browser extension and the apps); on an iPad away from Plaintext Cloud, with a recovery code."),
                 false => say!("The approval page works again."),
             }
         }

@@ -11,6 +11,13 @@
 	<array>
 		<string>ASCredentialExchangeActivity</string>
 	</array>
+	<!-- A security key over NFC on the iPhone (NfcKey.swift): the FIDO application's AID, as Yubico's YubiKit asks for it. -->
+	<key>NFCReaderUsageDescription</key>
+	<string>Plaintext uses NFC to talk to your security key when you add it to your account or sign in with it.</string>
+	<key>com.apple.developer.nfc.readersession.iso7816.select-identifiers</key>
+	<array>
+		<string>A0000006472F0001</string>
+	</array>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Plaintext connects to the server you or your family run on your network.</string>
 </dict>

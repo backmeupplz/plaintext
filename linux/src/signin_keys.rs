@@ -1,6 +1,6 @@
 //! Settings → the account → Security keys for signing in (DESIGN "Signing in with a security key"): the keys a new
 //! device's sign-in needs besides the password and Secret Key, with how many recovery codes are left. Adding one asks
-//! the key itself over USB (`seckey`), as the CLI does; removing one takes the password.
+//! the key itself over USB (`plaintext_ffi::usb_key`), as the CLI does; removing one takes the password.
 
 use crate::model::{Model, error_text};
 use crate::settings::{PasswordRun, day, group, password_dialog};
@@ -119,7 +119,7 @@ pub fn group_for(model: &Rc<Model>, k: &Known) -> adw::PreferencesGroup {
                 l.append(&codes);
                 let sw = adw::SwitchRow::new();
                 sw.set_title("Refuse sign-ins approved on the server's page");
-                sw.set_subtitle("Then only a key asked by the device signing in (this app, the CLI, the browser extension or the web app), or a recovery code, finishes a sign-in. The iPhone, iPad and Mac app then signs in only with a recovery code.");
+                sw.set_subtitle("Then only a key asked by the device signing in (the Plaintext apps, the CLI, the browser extension or the web app), or a recovery code, finishes a sign-in. An iPad then needs a recovery code to sign in, except on Plaintext Cloud.");
                 sw.set_active(direct);
                 let (m2, kk2, f2, g2) = (m.clone(), kk.clone(), f.clone(), g.downgrade());
                 sw.connect_active_notify(move |s| {
@@ -321,14 +321,14 @@ fn add_key(parent: &gtk::Button, model: &Rc<Model>, k: &Known, exclude: Vec<Vec<
             let made = m
                 .call(move |c| -> Result<(String, Vec<u8>, bool), String> {
                     let req = c.signin_key_request(id).map_err(|x| error_text(&x))?;
-                    let key = crate::seckey::the_key()?;
-                    let pin = match (crate::seckey::has_pin(&key)?, pin2.is_empty()) {
+                    let key = plaintext_ffi::usb_key::the_key()?;
+                    let pin = match (plaintext_ffi::usb_key::has_pin(&key)?, pin2.is_empty()) {
                         (true, true) => return Err("This security key has a PIN: type it above.".into()),
                         (true, false) => Some(pin2.as_str()),
                         (false, _) => None,
                     };
                     // Whether the PIN went with it: the proof asks the same way.
-                    Ok((req.rp_id.clone(), crate::seckey::register(&key, &req.rp_id, &exclude, pin)?, pin.is_some()))
+                    Ok((req.rp_id.clone(), plaintext_ffi::usb_key::register(&key, &req.rp_id, &exclude, pin)?, pin.is_some()))
                 })
                 .await;
             let done = |r: Result<Vec<String>, String>| {
@@ -368,9 +368,9 @@ fn add_key(parent: &gtk::Button, model: &Rc<Model>, k: &Known, exclude: Vec<Vec<
             let r = m
                 .call(move |c| -> Result<Vec<String>, String> {
                     let proof = c.signin_key_proof(id.clone(), registration).map_err(|x| error_text(&x))?;
-                    let key = crate::seckey::the_key()?;
+                    let key = plaintext_ffi::usb_key::the_key()?;
                     let pin = with_pin.then_some(pin.as_str());
-                    let (auth_data, signature) = crate::seckey::prove(&key, &rp, &proof.credential_id, &proof.client_data, pin)?;
+                    let (auth_data, signature) = plaintext_ffi::usb_key::prove(&key, &rp, &proof.credential_id, &proof.client_data, pin)?;
                     c.add_signin_key(id, sk, password.to_string(), key_name, proof, SigninKeyAnswer { auth_data, signature }).map_err(|x| error_text(&x))
                 })
                 .await;
@@ -424,10 +424,10 @@ mod tests {
 
     #[test]
     fn the_description_says_what_signing_in_needs() {
-        let none = SigninKeysData { keys: vec![], codes_left: 0, direct_only: false };
+        let none = SigninKeysData { keys: vec![], codes_left: 0, direct_only: false, let_in: true };
         assert!(super::description(&none).contains("can also need"));
         let key = SigninKeyData { id: vec![1], name: "YubiKey".into(), rp_id: "example.com".into(), added: 0 };
-        let one = SigninKeysData { keys: vec![key], codes_left: 7, direct_only: true };
+        let one = SigninKeysData { keys: vec![key], codes_left: 7, direct_only: true, let_in: true };
         let t = super::description(&one);
         assert!(t.contains("7 recovery codes left"));
         assert!(t.contains("the approval page is refused"));

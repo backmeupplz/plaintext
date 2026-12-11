@@ -1145,16 +1145,16 @@ pub fn key_step(model: &Rc<Model>, finish: KeyFinish, on_cancel: Rc<dyn Fn()>) -
             let (rp, creds, cd) = (req.rp_id.clone(), req.credential_ids.clone(), req.client_data.clone());
             let (m, finish, alive, error, pin, pin_list, use_key) = (m.clone(), finish.clone(), alive.clone(), error.clone(), pin.clone(), pin_list.clone(), use_key.clone());
             glib::spawn_future_local(async move {
-                let touched = gtk::gio::spawn_blocking(move || crate::seckey::sign_in(&rp, &creds, &cd, Some(p.as_str()).filter(|p| !p.is_empty())))
+                let touched = gtk::gio::spawn_blocking(move || plaintext_ffi::usb_key::sign_in(&rp, &creds, &cd, Some(p.as_str()).filter(|p| !p.is_empty())))
                     .await
                     .unwrap_or_else(|_| Err("The security key couldn't be asked.".into()));
                 let r = match touched {
                     // Cancelled or locked meanwhile, or another sign-in waits now: this one is gone.
                     _ if !alive.get() || page.is_none() || *m.key_page.borrow() != page => return,
-                    Ok((id, auth_data, signature)) => {
+                    Ok(plaintext_ffi::UsbKeyAnswer { credential_id: id, auth_data, signature }) => {
                         // Not while the server answers: a cancelled sign-in would still finish.
                         cancel.set_sensitive(false);
-                        let r = finish(Box::new(move |c: &plaintext_ffi::PlaintextApp| c.finish_login_with_key(id, auth_data, signature))).await;
+                        let r = finish(Box::new(move |c: &plaintext_ffi::PlaintextApp| c.finish_login_with_key(id, auth_data, signature, None))).await;
                         cancel.set_sensitive(true);
                         r.map_err(|e| error_text(&e))
                     }
@@ -1166,7 +1166,7 @@ pub fn key_step(model: &Rc<Model>, finish: KeyFinish, on_cancel: Rc<dyn Fn()>) -
                 match r {
                     Ok(()) => alive.set(false),
                     Err(e) => {
-                        if e == crate::seckey::NEEDS_PIN {
+                        if e == plaintext_ffi::usb_key::NEEDS_PIN {
                             pin_list.set_visible(true);
                             pin.grab_focus();
                         }

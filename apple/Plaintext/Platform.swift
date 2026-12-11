@@ -77,10 +77,11 @@ enum Clipboard {
     /// The pasteboard's change count right after our last copy.
     private static var ours: Int?
 
-    static func copy(_ text: String, seconds: Int) {
+    /// `lockClears`: false for what must outlive a lock, such as recovery codes on their way to the Notes app.
+    static func copy(_ text: String, seconds: Int, lockClears: Bool = true) {
         #if os(iOS)
         UIPasteboard.general.setItems([[UTType.utf8PlainText.identifier: text]], options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(TimeInterval(seconds))])
-        ours = UIPasteboard.general.changeCount
+        ours = lockClears ? UIPasteboard.general.changeCount : nil
         #else
         let pb = NSPasteboard.general
         pb.prepareForNewContents(with: .currentHostOnly)
@@ -89,7 +90,7 @@ enum Clipboard {
         pb.setData(Data(), forType: NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType"))
         pb.setData(Data(), forType: NSPasteboard.PasteboardType("org.nspasteboard.TransientType"))
         let count = pb.changeCount
-        ours = count
+        ours = lockClears ? count : nil
         DispatchQueue.main.asyncAfter(deadline: .now() + .seconds(seconds)) {
             if pb.changeCount == count { pb.clearContents() }
         }
@@ -282,8 +283,6 @@ enum AppBadge {
 struct RevealedPassword: UIViewRepresentable {
     let title: String
     @Binding var text: String
-    /// A wrapped UIKit field doesn't see `.textContentType` from SwiftUI.
-    var newPassword = false
 
     /// Copy and Cut select everything first; a double tap's selection widens
     /// to the whole password as it's made, so the edit menu shows it.
@@ -318,7 +317,7 @@ struct RevealedPassword: UIViewRepresentable {
         f.delegate = f
         f.placeholder = title
         f.accessibilityLabel = title
-        if newPassword { f.textContentType = .newPassword }
+        f.textContentType = .oneTimeCode // out of AutoFill: no "Strong Password" or saving it (ItemEditor); SwiftUI's modifier doesn't reach here
         f.font = UIFontMetrics(forTextStyle: .body).scaledFont(for: .monospacedSystemFont(ofSize: 17, weight: .regular))
         f.adjustsFontForContentSizeCategory = true
         f.autocapitalizationType = .none
@@ -343,7 +342,6 @@ struct RevealedPassword: UIViewRepresentable {
 struct RevealedPassword: View {
     let title: String
     @Binding var text: String
-    var newPassword = false // the parent's .textContentType reaches a SwiftUI field
 
     var body: some View {
         if #available(macOS 15, *) {

@@ -1443,7 +1443,7 @@ const handlers = {
 
   // ---------- Security keys for signing in (DESIGN "Signing in with a security key") ----------
 
-  /** `{keys: [{id, name, rp_id, added}], codes_left, direct_only}`. */
+  /** `{keys: [{id, name, rp_id, added}], codes_left, direct_only, let_in}`. */
   signinKeys({ key }) {
     return serial(() => change(key, (a) => a.signinKeys())).then(JSON.parse)
   },

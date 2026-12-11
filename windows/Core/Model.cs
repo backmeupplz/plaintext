@@ -572,7 +572,7 @@ internal sealed partial class Model
     public async Task<Func<PlaintextApp, LoginResult>> AskKey(ISecurityKey key)
     {
         var (id, authData, signature) = await key.SignIn(Core.PendingKeyRequest());
-        return c => c.FinishLoginWithKey(id, authData, signature);
+        return c => c.FinishLoginWithKey(id, authData, signature, null);
     }
 
     /// <summary>Finish an unlock that needed the security key: with its answer (<see cref="AskKey"/>), once the approval page has one, or with a recovery code.</summary>
