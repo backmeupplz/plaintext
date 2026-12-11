@@ -46,6 +46,9 @@ pub enum Filter {
     Trash,
     Watchtower,
     Vault(String, String),
+    /// One kind of item (`login`, `card`…), or one tag, outside Archive.
+    Kind(String),
+    Tag(String),
 }
 
 /// The sidebar's pages that aren't item lists: they take the list and detail panes' place.
@@ -120,6 +123,11 @@ pub struct Model {
     pub accounts: RefCell<Vec<AccountInfo>>,
     pub vaults: RefCell<Vec<VaultInfo>>,
     pub items: RefCell<Vec<ItemSummary>>,
+    /// The kinds and tags the items outside Archive have, with how many of each, for the sidebar; and how many items
+    /// there are in all.
+    pub kinds: RefCell<Vec<(String, u32)>>,
+    pub tags: RefCell<Vec<(String, u32)>>,
+    pub total: Cell<usize>,
     pub watch: RefCell<Vec<WatchItem>>,
     /// Watchtower's breach check: how many breaches each item's password was seen in (`ItemRef::key`), when > 0.
     pub breached: RefCell<HashMap<String, u64>>,
@@ -210,6 +218,9 @@ impl Model {
             accounts: RefCell::default(),
             vaults: RefCell::default(),
             items: RefCell::default(),
+            kinds: RefCell::default(),
+            tags: RefCell::default(),
+            total: Cell::new(0),
             watch: RefCell::default(),
             breached: RefCell::default(),
             breach_checking: Cell::new(false),
@@ -926,19 +937,26 @@ impl Model {
             self.settings.borrow_mut().last_item.clear();
         }
         *self.watch.borrow_mut() = self.core.watchtower();
-        // One pass over every item for the breach check, only while there's one to look after.
+        // One pass over every item: the sidebar's kinds and tags, and the breach check.
+        let every = self.core.items(None, None, String::new(), false);
+        let (kinds, tags) = kinds_and_tags(&every);
+        self.total.set(every.len());
+        // The last item of a kind or with a tag gone: back to every item.
+        if matches!(&*self.filter.borrow(), Filter::Kind(k) if !kinds.iter().any(|(x, _)| x == k)) || matches!(&*self.filter.borrow(), Filter::Tag(t) if !tags.iter().any(|(x, _)| x == t)) {
+            *self.filter.borrow_mut() = Filter::All;
+        }
+        *self.kinds.borrow_mut() = kinds;
+        *self.tags.borrow_mut() = tags;
         let breached = !self.breached.borrow().is_empty();
-        let every = (breached || self.breach_checked.get()).then(|| self.core.items(None, None, String::new(), false));
         // Items came or changed since the breach check: it no longer counts as finished (Watchtower checks again).
-        if self.breach_checked.get() && every.as_deref().map(password_hash) != Some(self.breach_items.get()) {
+        if self.breach_checked.get() && password_hash(&every) != self.breach_items.get() {
             self.breach_checked.set(false);
         }
-        *self.live_breached.borrow_mut() = match every.filter(|_| breached) {
-            Some(every) => {
-                let b = self.breached.borrow();
-                every.iter().map(|i| ItemRef::of(i).key()).filter(|k| b.contains_key(k)).collect()
-            }
-            None => Vec::new(),
+        *self.live_breached.borrow_mut() = if breached {
+            let b = self.breached.borrow();
+            every.iter().map(|i| ItemRef::of(i).key()).filter(|k| b.contains_key(k)).collect()
+        } else {
+            Vec::new()
         };
         let q = self.query.borrow().clone();
         let filter = self.filter.borrow().clone();
@@ -956,6 +974,8 @@ impl Model {
                     .collect()
             }
             Filter::All => all(false),
+            Filter::Kind(k) => all(false).into_iter().filter(|i| &i.kind == k).collect(),
+            Filter::Tag(t) => all(false).into_iter().filter(|i| i.tags.contains(t)).collect(),
         };
         if self.settings.borrow().sort_recent && filter != Filter::Trash {
             list.sort_by_key(|i| std::cmp::Reverse(i.updated));
@@ -1511,6 +1531,14 @@ impl Model {
 
     // ----- Import and export -----
 
+    /// Getting started's import step is done.
+    fn imported(&self) {
+        if !self.settings.borrow().imported {
+            self.settings.borrow_mut().imported = true;
+            self.save_settings();
+        }
+    }
+
     /// Import a 1Password, Bitwarden, CSV or Credential Exchange export into `account`: into `vault`, or with None into
     /// its vaults of the same names (Credential Exchange's into the default vault). A lock doesn't stop an
     /// import already sent, so it says what happened rather than dropping the result, since importing again adds the
@@ -1539,17 +1567,21 @@ impl Model {
             }
             match r {
                 Ok(r) if !locked => {
+                    this.imported();
                     this.toast(&format!("Imported {}", count(r.items, "item", "items")));
                     if let Some(w) = r.warning {
                         this.warn(&w);
                     }
                 }
                 // Said on the lock screen too, which names nothing from the vaults (the warning may name files).
-                Ok(r) => this.warn(&format!(
-                    "Plaintext imported {} before it locked.{}",
-                    count(r.items, "item", "items"),
-                    if r.warning.is_some() { " Some of it may not have reached the server. Check your items before importing that file again, and keep the file until then." } else { "" }
-                )),
+                Ok(r) => {
+                    this.imported();
+                    this.warn(&format!(
+                        "Plaintext imported {} before it locked.{}",
+                        count(r.items, "item", "items"),
+                        if r.warning.is_some() { " Some of it may not have reached the server. Check your items before importing that file again, and keep the file until then." } else { "" }
+                    ))
+                }
                 Err(_) if locked => this.warn("Plaintext locked during the import, so some of it may be missing. Check your items before importing that file again, and keep the file until then."),
                 Err(x) => this.show(&x),
             }
@@ -1584,6 +1616,26 @@ pub fn scrub(mut d: ItemData) {
     d.totp.zeroize();
     d.password_history.iter_mut().for_each(|p| p.password.zeroize());
     d.sections.iter_mut().flat_map(|s| &mut s.fields).for_each(|f| f.value.zeroize());
+}
+
+/// The kinds (in the kind picker's order) and tags (by name) `items` have, with how many of each.
+fn kinds_and_tags(items: &[ItemSummary]) -> (Vec<(String, u32)>, Vec<(String, u32)>) {
+    let mut kinds: Vec<(String, u32)> = vec![];
+    let mut tags: std::collections::BTreeMap<String, u32> = Default::default();
+    for i in items {
+        match kinds.iter_mut().find(|(k, _)| *k == i.kind) {
+            Some((_, n)) => *n += 1,
+            None => kinds.push((i.kind.clone(), 1)),
+        }
+        for t in &i.tags {
+            *tags.entry(t.clone()).or_default() += 1;
+        }
+    }
+    let order: Vec<String> = plaintext_ffi::item_kinds().into_iter().map(|k| k.id).collect();
+    kinds.sort_by_key(|(k, _)| order.iter().position(|o| o == k).unwrap_or(usize::MAX));
+    let mut tags: Vec<(String, u32)> = tags.into_iter().collect();
+    tags.sort_by_cached_key(|(t, _)| t.to_lowercase());
+    (kinds, tags)
 }
 
 /// Which of `items` have a password, and when each last changed, as one number, whatever order they come in.
@@ -1758,6 +1810,30 @@ mod tests {
         let (a, b) = (item("a", 1), item("b", 2));
         assert_eq!(password_hash(&[a.clone(), b.clone()]), password_hash(&[b.clone(), a.clone()]));
         assert_ne!(password_hash(&[a.clone(), b]), password_hash(&[a, item("b", 3)]), "an edit counts");
+    }
+
+    #[test]
+    fn kinds_in_picker_order_tags_by_name() {
+        let item = |kind: &str, tags: &[&str]| ItemSummary {
+            account_id: "acc".into(),
+            vault_id: "v".into(),
+            vault_name: String::new(),
+            id: String::new(),
+            kind: kind.into(),
+            title: String::new(),
+            subtitle: String::new(),
+            favorite: false,
+            archived: false,
+            trashed: 0,
+            has_username: false,
+            has_password: false,
+            has_totp: false,
+            tags: tags.iter().map(|t| t.to_string()).collect(),
+            updated: 0,
+        };
+        let (kinds, tags) = kinds_and_tags(&[item("note", &["work"]), item("custom", &[]), item("login", &["b", "Work"]), item("note", &["work", "a"])]);
+        assert_eq!(kinds, [("login".to_string(), 1), ("note".into(), 2), ("custom".into(), 1)]);
+        assert_eq!(tags, [("a".to_string(), 1), ("b".into(), 1), ("Work".into(), 1), ("work".into(), 2)]);
     }
 
     #[test]

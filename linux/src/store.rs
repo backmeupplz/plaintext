@@ -105,6 +105,11 @@ pub struct Settings {
     pub keep_running: bool,
     /// The item last opened (`ItemRef::key`), selected again when the window opens. Ids aren't secret.
     pub last_item: String,
+    /// Getting started (home.rs): a file was imported, the shortcut step was done by hand (where the desktop can't say
+    /// it has one), and the card was dismissed on this computer.
+    pub imported: bool,
+    pub shortcut_done: bool,
+    pub setup_dismissed: bool,
     /// The file on disk couldn't be read nor moved aside: never overwrite it.
     #[serde(skip)]
     pub read_only: bool,
@@ -128,6 +133,9 @@ impl Default for Settings {
             paired: vec![],
             keep_running: true,
             last_item: String::new(),
+            imported: false,
+            shortcut_done: false,
+            setup_dismissed: false,
             read_only: false,
         }
     }

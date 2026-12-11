@@ -296,8 +296,8 @@ pub fn kind_icon(kind: &str) -> &'static str {
     }
 }
 
-/// The kind picker: a grid of every kind; Login first.
-pub fn new_item(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>) {
+/// The kind picker: a grid of every kind; Login first. `title` starts the item's title (a search that found nothing).
+pub fn new_item(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>, title: &str) {
     let Some((account, vault)) = model.new_item_target() else {
         return model.say("There's no vault you can add items to yet.");
     };
@@ -326,13 +326,15 @@ pub fn new_item(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>) {
         l.set_justify(gtk::Justification::Center);
         v.append(&l);
         b.set_child(Some(&v));
-        let (m, dd, a, vv, id) = (model.clone(), d.downgrade(), account.clone(), vault.clone(), k.id.clone());
-        let p = parent.as_ref().clone();
+        let (m, dd, a, vv, id, t) = (model.clone(), d.downgrade(), account.clone(), vault.clone(), k.id.clone(), title.to_string());
+        // The window, not the widget: a redraw may take the button that opened this away before a kind is picked.
+        let p = parent.as_ref().root().map(|r| r.upcast::<gtk::Widget>()).unwrap_or_else(|| parent.as_ref().clone());
         b.connect_clicked(move |_| {
             if let Some(d) = dd.upgrade() {
                 d.close();
             }
             let mut data = plaintext_ffi::item_template(id.clone());
+            data.title = t.clone();
             if id == "login" || id == "password" {
                 data.password = generate_for(&m, GenScope::Item, true);
             }

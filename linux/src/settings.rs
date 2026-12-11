@@ -218,7 +218,7 @@ pub fn settings(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>) {
 }
 
 /// What Settings says about the shortcut that opens Quick Access.
-fn shortcut_text(s: &crate::shortcut::Status) -> String {
+pub fn shortcut_text(s: &crate::shortcut::Status) -> String {
     use crate::shortcut::Status;
     match s {
         Status::Asking => "Asking your desktop for a shortcut…".into(),

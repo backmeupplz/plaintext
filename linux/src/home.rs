@@ -1,7 +1,7 @@
 //! The vaults: a sidebar (categories and each account's vaults), the item list with search, and the item's detail.
 //! Three panes when wide; the sidebar folds away first, then list and detail become one page at a time.
 
-use crate::editor::{self, kind_name};
+use crate::editor::{self, kind_icon, kind_name};
 use crate::model::{Filter, ItemRef, Model, Page, account_label, count, date_text};
 use crate::ui::{self, boxed_list, hbox, label, vbox};
 use adw::prelude::*;
@@ -16,6 +16,7 @@ pub struct Home {
     pub search: gtk::SearchEntry,
     refresh: Rc<dyn Fn()>,
     open: Rc<dyn Fn(Option<Page>)>,
+    find: Rc<dyn Fn()>,
     list: gtk::ListBox,
     model: Rc<Model>,
     inner: adw::NavigationSplitView,
@@ -33,6 +34,11 @@ impl Home {
         if !hidden && self.list.selection_mode() == gtk::SelectionMode::Multiple {
             self.list.select_all();
         }
+    }
+
+    /// Into the search (Ctrl+F), showing it first.
+    pub fn find(&self) {
+        (self.find)()
     }
 
     /// Show a page (the Inbox, say) in place of the list and the item, or the items again.
@@ -84,7 +90,9 @@ pub fn home(model: &Rc<Model>) -> Home {
     list.set_selection_mode(gtk::SelectionMode::Multiple);
     let list_sw = gtk::ScrolledWindow::new();
     let watch = WatchHeader::new(model);
+    let setup = Setup::new(model);
     let list_box = vbox(0);
+    list_box.append(&setup.root);
     list_box.append(&watch.root);
     list_box.append(&list);
     list_sw.set_child(Some(&list_box));
@@ -99,9 +107,12 @@ pub fn home(model: &Rc<Model>) -> Home {
     empty_actions.append(&first);
     empty_actions.append(&import);
     empty.set_child(Some(&empty_actions));
+    empty.set_vexpand(true);
+    // A search that found nothing, while list and item are one page at a time (beside the list, the item pane says it).
+    let nomatch = nomatch_page(model);
     let list_stack = gtk::Stack::new();
     list_stack.add_named(&list_sw, Some("list"));
-    list_stack.add_named(&empty, Some("empty"));
+    list_stack.add_named(&nomatch, Some("nomatch"));
     let list_tv = adw::ToolbarView::new();
     let list_header = adw::HeaderBar::new();
     let list_title = adw::WindowTitle::new("All items", "");
@@ -122,9 +133,6 @@ pub fn home(model: &Rc<Model>) -> Home {
         b.update_property(&[gtk::accessible::Property::Label("New item")]);
     }
     list_header.pack_end(&add);
-    let syncing = ui::icon_button("view-refresh-symbolic", "Sync now");
-    syncing.set_action_name(Some("win.sync"));
-    list_header.pack_end(&syncing);
     list_tv.add_top_bar(&list_header);
     let search_bar = hbox(0);
     search_bar.set_margin_start(8);
@@ -160,7 +168,7 @@ pub fn home(model: &Rc<Model>) -> Home {
     let list_page = adw::NavigationPage::new(&list_tv, "Items");
 
     // ---- Detail.
-    let detail_page = adw::NavigationPage::new(&placeholder(), "Item");
+    let detail_page = adw::NavigationPage::new(&in_pane(&adw::Bin::new()), "Item");
     let inner = adw::NavigationSplitView::new();
     inner.set_sidebar(Some(&list_page));
     inner.set_content(Some(&detail_page));
@@ -176,6 +184,24 @@ pub fn home(model: &Rc<Model>) -> Home {
     // Pages (the Inbox, Vaults and sharing, Agents) take the list and detail panes' place, a page at a time.
     let content = gtk::Stack::new();
     content.add_named(&inner, Some("items"));
+    // A list with nothing in it, and no search, takes the list's and the item's place, with what to do first.
+    let span_tv = adw::ToolbarView::new();
+    let span_header = adw::HeaderBar::new();
+    let span_title = adw::WindowTitle::new("", "");
+    span_header.set_title_widget(Some(&span_title));
+    let span_toggle = gtk::ToggleButton::new();
+    span_toggle.set_icon_name("sidebar-show-symbolic");
+    span_toggle.set_tooltip_text(Some("Vaults"));
+    span_header.pack_start(&span_toggle);
+    span_tv.add_top_bar(&span_header);
+    let span_setup = Setup::new(model);
+    let span_body = vbox(0);
+    span_body.append(&span_setup.root);
+    span_body.append(&empty);
+    span_tv.set_content(Some(&span_body));
+    content.add_named(&span_tv, Some("empty"));
+    outer.bind_property("show-sidebar", &span_toggle, "active").bidirectional().sync_create().build();
+    outer.bind_property("collapsed", &span_toggle, "visible").sync_create().build();
     let page_host = adw::Bin::new();
     content.add_named(&page_host, Some("page"));
     outer.set_content(Some(&content));
@@ -211,9 +237,10 @@ pub fn home(model: &Rc<Model>) -> Home {
             let vaults = m.vaults.borrow().clone();
             let unread = m.inbox_count();
             let watch = m.watch_count();
+            let (kinds, tags) = (m.kinds.borrow().clone(), m.tags.borrow().clone());
             // Drawn again only when the rows change: a selection alone keeps them (and the keyboard's place in them).
             let sig = format!(
-                "{:?}|{:?}|{unread}|{watch}",
+                "{:?}|{:?}|{kinds:?}|{tags:?}|{unread}|{watch}",
                 accounts.iter().map(|a| (&a.id, &a.server, &a.username)).collect::<Vec<_>>(),
                 vaults.iter().map(|v| (&v.account_id, &v.id, &v.name, v.role == Some(Role::Reader), v.item_count)).collect::<Vec<_>>()
             );
@@ -241,35 +268,41 @@ pub fn home(model: &Rc<Model>) -> Home {
                     r
                 };
                 let row = |icon: &str, text: &str, count: Option<u32>| row_with(icon, text, count, "muted");
-                for (f, icon, text) in [
-                    (Filter::All, "view-list-symbolic", "All items"),
-                    (Filter::Favorites, "starred-symbolic", "Favorites"),
-                    (Filter::Archive, "folder-symbolic", "Archive"),
-                    (Filter::Trash, "user-trash-symbolic", "Recently Deleted"),
-                    (Filter::Watchtower, "security-high-symbolic", "Watchtower"),
-                ] {
-                    let n = if f == Filter::Watchtower { Some(watch).filter(|n| *n > 0) } else { None };
-                    sidebar_list.append(&row(icon, text, n));
-                    fs.push(Nav::Items(f));
-                }
-                for a in &accounts {
-                    let h = label(if accounts.len() > 1 { &a.username } else { "Vaults" }, &["heading", "muted"]);
+                let heading = |text: &str| {
+                    let h = label(text, &["heading", "muted"]);
                     h.set_margin_top(12);
                     h.set_margin_start(6);
-                    if accounts.len() > 1 {
-                        h.set_text(&account_label(&a.server, &a.username));
-                        h.set_ellipsize(pango::EllipsizeMode::End);
-                    }
+                    h.set_ellipsize(pango::EllipsizeMode::End);
                     let r = gtk::ListBoxRow::new();
                     r.set_child(Some(&h));
                     r.set_activatable(false);
                     r.set_selectable(false);
-                    sidebar_list.append(&r);
+                    r
+                };
+                // As UI.md's sidebar: every item, then by kind, vault and tag; the pages; Archive and Recently Deleted.
+                sidebar_list.append(&row("view-list-symbolic", "All items", None));
+                fs.push(Nav::Items(Filter::All));
+                sidebar_list.append(&row("starred-symbolic", "Favorites", None));
+                fs.push(Nav::Items(Filter::Favorites));
+                for (k, n) in &kinds {
+                    sidebar_list.append(&row(kind_icon(k), &kind_plural(k), Some(*n)));
+                    fs.push(Nav::Items(Filter::Kind(k.clone())));
+                }
+                for a in &accounts {
+                    sidebar_list.append(&heading(&if accounts.len() > 1 { account_label(&a.server, &a.username) } else { "Vaults".into() }));
                     fs.push(Nav::Heading);
                     for v in vaults.iter().filter(|v| v.account_id == a.id) {
                         let name = if v.name.is_empty() { "Untitled vault" } else { &v.name };
                         sidebar_list.append(&row(if v.role == Some(Role::Reader) { "view-reveal-symbolic" } else { "drive-harddisk-symbolic" }, name, Some(v.item_count)));
                         fs.push(Nav::Items(Filter::Vault(v.account_id.clone(), v.id.clone())));
+                    }
+                }
+                if !tags.is_empty() {
+                    sidebar_list.append(&heading("Tags"));
+                    fs.push(Nav::Heading);
+                    for (t, n) in &tags {
+                        sidebar_list.append(&row("user-bookmarks-symbolic", t, Some(*n)));
+                        fs.push(Nav::Items(Filter::Tag(t.clone())));
                     }
                 }
                 let gap = gtk::ListBoxRow::new();
@@ -280,6 +313,8 @@ pub fn home(model: &Rc<Model>) -> Home {
                 gap.add_css_class("sidebar-gap");
                 sidebar_list.append(&gap);
                 fs.push(Nav::Heading);
+                sidebar_list.append(&row("security-high-symbolic", "Watchtower", Some(watch).filter(|n| *n > 0)));
+                fs.push(Nav::Items(Filter::Watchtower));
                 // The Inbox's count is news, in the accent.
                 let inbox = row_with("mail-unread-symbolic", "Inbox", (unread > 0).then_some(unread as u32), "accent");
                 inbox.update_property(&[gtk::accessible::Property::Label(&if unread > 0 { format!("Inbox, {unread} new") } else { "Inbox".into() })]);
@@ -289,6 +324,10 @@ pub fn home(model: &Rc<Model>) -> Home {
                 fs.push(Nav::Page(Page::Sharing));
                 sidebar_list.append(&row("application-x-executable-symbolic", "Agents", None));
                 fs.push(Nav::Page(Page::Agents));
+                sidebar_list.append(&row("folder-symbolic", "Archive", None));
+                fs.push(Nav::Items(Filter::Archive));
+                sidebar_list.append(&row("user-trash-symbolic", "Recently Deleted", None));
+                fs.push(Nav::Items(Filter::Trash));
                 *filters.borrow_mut() = fs;
             }
             let current = match m.page.get() {
@@ -324,7 +363,8 @@ pub fn home(model: &Rc<Model>) -> Home {
             let any = picked.iter().any(|r| m.can_write(&r.account, &r.vault));
             mv.set_sensitive(any);
             del.set_sensitive(any);
-            let key = format!("{sel:?}|{picked:?}|{}", m.version.get());
+            let fine = watch_fine(&m);
+            let key = format!("{sel:?}|{picked:?}|{}|{fine}", m.version.get());
             if *shown.borrow() == key {
                 return;
             }
@@ -340,9 +380,29 @@ pub fn home(model: &Rc<Model>) -> Home {
                     detail_page.set_child(Some(&w));
                     detail_page.set_title(&title);
                 }
+                // Beside the list, nothing is selected only when it lists nothing: a search that found nothing, or
+                // Watchtower with nothing to fix. Otherwise (folded, or for a moment) a blank page.
                 None => {
-                    detail_page.set_child(Some(&placeholder()));
-                    detail_page.set_title("Item");
+                    let none = m.items.borrow().is_empty();
+                    let q = m.query.borrow().clone();
+                    let (w, title) = if none && !q.is_empty() {
+                        let p = nomatch_page(&m);
+                        fill_nomatch(&p, &q, offers_new(&m));
+                        (in_pane(&p), "No matches")
+                    } else if none && *m.filter.borrow() == Filter::Watchtower {
+                        let (t, d) = if fine && m.settings.borrow().breach_check {
+                            ("Nothing to fix", "No weak, reused or breached passwords, and no logins missing two-factor. Watchtower keeps checking.")
+                        } else if fine {
+                            ("Nothing to fix", "No weak or reused passwords, and no logins missing two-factor. Turn on the breach check to look for breached passwords too.")
+                        } else {
+                            ("Nothing found so far", "Items show up here as Watchtower finds something to fix.")
+                        };
+                        (in_pane(&status("security-high-symbolic", t, d)), "Watchtower")
+                    } else {
+                        (in_pane(&adw::Bin::new()), "Item")
+                    };
+                    detail_page.set_child(Some(&w));
+                    detail_page.set_title(title);
                 }
             }
         }
@@ -350,7 +410,8 @@ pub fn home(model: &Rc<Model>) -> Home {
 
     let fill_list = {
         let (m, list, refs, list_stack, empty, list_title, filling, watch, add) = (model.clone(), list.clone(), refs.clone(), list_stack.clone(), empty.clone(), list_title.clone(), filling.clone(), watch.clone(), add.clone());
-        let empty_actions = empty_actions.clone();
+        let (empty_actions, nomatch, span_title, setup, span_setup, content_w) = (empty_actions.clone(), nomatch.clone(), span_title.clone(), setup.clone(), span_setup.clone(), content.downgrade());
+        let search_w = search.downgrade();
         let (inner_w, want_top, auto) = (inner.downgrade(), want_top.clone(), auto.clone());
         let import_label = RefCell::new(String::new());
         move || {
@@ -444,9 +505,12 @@ pub fn home(model: &Rc<Model>) -> Home {
                     }
                 }
                 let i = pick(&rs, sel.as_ref(), &m.settings.borrow().last_item, top, beside);
-                if i.is_some_and(|i| rs[i] != sel) {
-                    *auto.borrow_mut() = i.and_then(|i| rs[i].clone());
-                    // Not opened by a person: folding shows the list, not this item.
+                // Not opened by a person, or nothing to show (the item went, the search changed): the list, not the
+                // item's page.
+                if i.is_some_and(|i| rs[i] != sel) || i.is_none() {
+                    if i.is_some() {
+                        *auto.borrow_mut() = i.and_then(|i| rs[i].clone());
+                    }
                     if let Some(inner) = inner_w.upgrade().filter(|i| i.shows_content()) {
                         inner.set_show_content(false);
                     }
@@ -468,6 +532,8 @@ pub fn home(model: &Rc<Model>) -> Home {
                     m.vault(a, v).map(|v| v.name).unwrap_or_default(),
                     if m.accounts.borrow().len() > 1 { m.account(a).map(|a| account_label(&a.server, &a.username)).unwrap_or_default() } else { String::new() },
                 ),
+                Filter::Kind(k) => (kind_plural(k), String::new()),
+                Filter::Tag(t) => (t.clone(), String::new()),
             };
             list_title.set_title(&title);
             // Replaced only when it changes: a new menu closes the one that's open (a sync redraws the list).
@@ -483,23 +549,44 @@ pub fn home(model: &Rc<Model>) -> Home {
                 *import_label.borrow_mut() = into;
             }
             list_title.set_subtitle(&sub);
-            if items.is_empty() && filter != Filter::Watchtower {
-                let searching = !m.query.borrow().is_empty();
-                empty.set_icon_name(Some(if searching { "system-search-symbolic" } else { "dialog-password-symbolic" }));
-                let (t, d) = match (&filter, searching) {
-                    (_, true) => ("No matches", "Nothing matches that search in this list."),
-                    (Filter::Favorites, _) => ("No favorites yet", "Star an item to keep it here."),
-                    (Filter::Archive, _) => ("Nothing archived", "Archived items stay out of the way, but they're still here and in search."),
-                    (Filter::Trash, _) => ("Nothing deleted", "Deleted items stay here for 30 days."),
+            let searching = !m.query.borrow().is_empty();
+            // An empty list (no search) takes the item pane's place too: there's nothing to show beside it.
+            // Not while the search has the keyboard (Ctrl+F there): that stays until Escape or another list.
+            // On screen and the window's focus, kept while another app has the keyboard (not just focused while hidden,
+            // as it is on unlock).
+            let typing = search_w.upgrade().is_some_and(|s| s.is_mapped() && s.root().and_then(|r| r.focus()).is_some_and(|f| f.is_ancestor(&s)));
+            let span = items.is_empty() && !searching && filter != Filter::Watchtower && !typing;
+            if span {
+                empty.set_icon_name(Some("dialog-password-symbolic"));
+                let (t, d) = match &filter {
+                    Filter::Favorites => ("No favorites yet", "Star an item to keep it here."),
+                    Filter::Archive => ("Nothing archived", "Archived items stay out of the way, but they're still here and in search."),
+                    Filter::Trash => ("Nothing deleted", "Deleted items stay here for 30 days."),
                     _ => ("No items yet", "Add your first login, or import from 1Password or Bitwarden."),
                 };
                 empty.set_title(t);
                 empty.set_description(Some(d));
-                empty_actions.set_visible(!searching && matches!(filter, Filter::All | Filter::Vault(..)));
-                list_stack.set_visible_child_name("empty");
+                empty_actions.set_visible(matches!(filter, Filter::All | Filter::Vault(..)));
+                span_title.set_title(&title);
+                span_title.set_subtitle(&sub);
+            }
+            // Behind a page, the page stays.
+            if let Some(c) = content_w.upgrade().filter(|_| !behind) {
+                c.set_visible_child_name(if span { "empty" } else { "items" });
+            }
+            // Beside the list, the item pane says a search found nothing.
+            let folded = inner_w.upgrade().is_some_and(|i| i.is_collapsed());
+            if items.is_empty() && searching && folded {
+                fill_nomatch(&nomatch, &m.query.borrow(), offers_new(&m));
+                list_stack.set_visible_child_name("nomatch");
             } else {
                 list_stack.set_visible_child_name("list");
             }
+            // Getting started over the lists a new person starts in, not over a search (its import is the empty
+            // state's own button).
+            let everyday = matches!(filter, Filter::All | Filter::Vault(..) | Filter::Kind(_) | Filter::Tag(_));
+            setup.fill(&m, everyday && !searching && !span, true);
+            span_setup.fill(&m, span && matches!(filter, Filter::All | Filter::Vault(..)), false);
             filling.set(false);
         }
     };
@@ -519,9 +606,14 @@ pub fn home(model: &Rc<Model>) -> Home {
     // A page built afresh each time it's opened; the items again with None.
     let open: Rc<dyn Fn(Option<Page>)> = {
         let (m, content, page_host, pane, outer_w) = (model.clone(), content.downgrade(), page_host.downgrade(), pane.clone(), outer.downgrade());
+        let (search_w, bin_w) = (search.downgrade(), bin.downgrade());
         Rc::new(move |p: Option<Page>| {
             let (Some(content), Some(page_host), Some(outer)) = (content.upgrade(), page_host.upgrade(), outer_w.upgrade()) else { return };
             m.page.set(p);
+            // A page's keys are its own: typing there doesn't search the items behind it.
+            if let (Some(s), Some(b)) = (search_w.upgrade(), bin_w.upgrade()) {
+                s.set_key_capture_widget(if p.is_some() { None } else { Some(&b) });
+            }
             let Some(p) = p else {
                 pane.borrow_mut().take();
                 page_host.set_child(None::<&gtk::Widget>);
@@ -550,6 +642,24 @@ pub fn home(model: &Rc<Model>) -> Home {
                 outer.set_show_sidebar(false);
             }
             m.reload();
+        })
+    };
+
+    // The search, shown and focused: typing, or Ctrl+F, in an empty list's place or on the item's page when folded.
+    let find: Rc<dyn Fn()> = {
+        let (m, content, inner, search) = (Rc::downgrade(model), content.downgrade(), inner.downgrade(), search.downgrade());
+        Rc::new(move || {
+            let (Some(s), Some(m)) = (search.upgrade(), m.upgrade()) else { return };
+            if m.page.get().is_none()
+                && let Some(c) = content.upgrade()
+            {
+                c.set_visible_child_name("items");
+            }
+            if let Some(i) = inner.upgrade().filter(|i| i.is_collapsed() && i.shows_content()) {
+                i.set_show_content(false);
+            }
+            s.grab_focus();
+            s.set_position(-1);
         })
     };
 
@@ -717,10 +827,23 @@ pub fn home(model: &Rc<Model>) -> Home {
             m.reload();
         });
         // Escape: back to one item when there are several, else the search is cleared.
-        let l = list.downgrade();
+        let (l, mw, bw) = (list.downgrade(), Rc::downgrade(model), bin.downgrade());
         search.connect_stop_search(move |s| {
-            if !l.upgrade().is_some_and(|l| to_one(&l)) {
+            if l.upgrade().is_some_and(|l| to_one(&l)) {
+                return;
+            }
+            if !s.text().is_empty() {
                 s.set_text("");
+            } else if let Some(m) = mw.upgrade().filter(|m| m.items.borrow().is_empty() && *m.filter.borrow() != Filter::Watchtower) {
+                // Ctrl+F showed the list in place of an empty state: back to it, the keyboard with it.
+                if let Some(r) = s.root() {
+                    r.set_focus(None::<&gtk::Widget>);
+                }
+                m.redraw();
+                // Somewhere typing reaches the search again.
+                if let Some(b) = bw.upgrade() {
+                    b.child_focus(gtk::DirectionType::TabForward);
+                }
             }
         });
         // ↓ from the search field goes into the list, at the selected row. Ctrl+A there selects the matches, not the
@@ -753,14 +876,36 @@ pub fn home(model: &Rc<Model>) -> Home {
             }
         });
         search.add_controller(keys);
-        // Escape anywhere in the window (the list, the item pane's buttons) goes back to one item.
+        // Escape anywhere in the window (the list, the item pane's buttons) goes back to one item, else clears the search.
+        // Not on a page (the Inbox, say): its Escape is its own.
         let keys = gtk::EventControllerKey::new();
-        let l = list.downgrade();
+        let (l, se, mw) = (list.downgrade(), search.downgrade(), Rc::downgrade(model));
         keys.connect_key_pressed(move |_, key, _, mods| {
-            let one = key == gtk::gdk::Key::Escape && (mods & gtk::accelerator_get_default_mod_mask()).is_empty() && l.upgrade().is_some_and(|l| to_one(&l));
-            if one { glib::Propagation::Stop } else { glib::Propagation::Proceed }
+            if key != gtk::gdk::Key::Escape || !(mods & gtk::accelerator_get_default_mod_mask()).is_empty() || mw.upgrade().is_none_or(|m| m.page.get().is_some()) {
+                return glib::Propagation::Proceed;
+            }
+            if l.upgrade().is_some_and(|l| to_one(&l)) {
+                return glib::Propagation::Stop;
+            }
+            match se.upgrade().filter(|s| !s.text().is_empty()) {
+                Some(s) => {
+                    s.set_text("");
+                    glib::Propagation::Stop
+                }
+                None => glib::Propagation::Proceed,
+            }
         });
         bin.add_controller(keys);
+        // Typing anywhere in the window (not in a field) searches: the letters go to the search, and so does the focus.
+        search.set_key_capture_widget(Some(&bin));
+        // Typed into from elsewhere (an empty list's place, a folded item page): shown and focused. Every change, not
+        // just the first letter, as the search may already hold some.
+        let f = find.clone();
+        search.connect_changed(move |s| {
+            if !s.text().is_empty() && !s.state_flags().contains(gtk::StateFlags::FOCUS_WITHIN) {
+                f();
+            }
+        });
         // Return in the search field opens the first item it lists.
         let l = list.downgrade();
         search.connect_activate(move |_| {
@@ -787,7 +932,7 @@ pub fn home(model: &Rc<Model>) -> Home {
     }
     refresh();
     ui::focus_when_shown(&bin, &search);
-    Home { root: bin.upcast(), search, refresh, open, list, model: model.clone(), inner }
+    Home { root: bin.upcast(), search, refresh, open, find, list, model: model.clone(), inner }
 }
 
 fn gio_menu() -> gtk::gio::Menu {
@@ -803,21 +948,71 @@ fn gio_menu() -> gtk::gio::Menu {
     s2.append(Some("Lock"), Some("win.lock"));
     menu.append_section(None, &s2);
     let s3 = gtk::gio::Menu::new();
+    s3.append(Some("Keyboard Shortcuts"), Some("win.show-help-overlay"));
     s3.append(Some("About Plaintext"), Some("win.about"));
     s3.append(Some("Quit"), Some("app.quit"));
     menu.append_section(None, &s3);
     menu
 }
 
-fn placeholder() -> gtk::Widget {
+/// The item pane's other contents, under a header bar with no title (the window's buttons, and Back when folded).
+fn in_pane(w: &impl IsA<gtk::Widget>) -> gtk::Widget {
     let tv = adw::ToolbarView::new();
-    tv.add_top_bar(&adw::HeaderBar::new());
-    let s = adw::StatusPage::new();
-    s.set_icon_name(Some("dialog-password-symbolic"));
-    s.set_title("No item selected");
-    s.set_description(Some("Pick an item to see it here."));
-    tv.set_content(Some(&s));
+    let header = adw::HeaderBar::new();
+    header.set_show_title(false);
+    tv.add_top_bar(&header);
+    tv.set_content(Some(w));
     tv.upcast()
+}
+
+fn status(icon: &str, title: &str, description: &str) -> adw::StatusPage {
+    let s = adw::StatusPage::new();
+    s.set_icon_name(Some(icon));
+    s.set_title(title);
+    s.set_description(Some(&glib::markup_escape_text(description)));
+    s
+}
+
+/// A search that found nothing: says so, and offers a new item with the search as its title.
+fn nomatch_page(model: &Rc<Model>) -> adw::StatusPage {
+    let s = status("system-search-symbolic", "No matches", "");
+    let new = ui::pill("New item", true);
+    new.set_halign(gtk::Align::Center);
+    let m = model.clone();
+    new.connect_clicked(move |b| {
+        let q = m.query.borrow().trim().to_string();
+        editor::new_item(b, &m, &q);
+    });
+    s.set_child(Some(&new));
+    s
+}
+
+/// `offer`: New item, where the item it makes would show (every item, a vault).
+fn fill_nomatch(s: &adw::StatusPage, q: &str, offer: bool) {
+    let q = q.trim();
+    let d = if offer { format!("Nothing in this list matches “{q}”. New item starts one with that title.") } else { format!("Nothing in this list matches “{q}”.") };
+    s.set_description(Some(&glib::markup_escape_text(&d)));
+    if let Some(b) = s.child() {
+        b.set_visible(offer);
+    }
+}
+
+/// Where a new item shows up once saved: every item, or a vault you can add to.
+fn offers_new(m: &Model) -> bool {
+    match &*m.filter.borrow() {
+        Filter::All => true,
+        Filter::Vault(a, v) => m.can_write(a, v),
+        _ => false,
+    }
+}
+
+/// The sidebar's name for a kind of item.
+fn kind_plural(kind: &str) -> String {
+    match kind {
+        "identity" => "Identities".into(),
+        "wifi" => "Wi-Fi Networks".into(),
+        k => format!("{}s", kind_name(k)),
+    }
 }
 
 /// A row's copy buttons (`item_row`).
@@ -862,12 +1057,11 @@ fn pick(rows: &[Option<ItemRef>], current: Option<&ItemRef>, last: &str, top: bo
 
 /// The item pane with several items selected: how many, and what can be done to all of them.
 fn many(model: &Rc<Model>, refs: &[ItemRef]) -> gtk::Widget {
-    let tv = adw::ToolbarView::new();
-    tv.add_top_bar(&adw::HeaderBar::new());
-    let s = adw::StatusPage::new();
-    s.set_icon_name(Some("edit-select-all-symbolic"));
-    s.set_title(&format!("{} selected", count(refs.len() as u64, "item", "items")));
-    s.set_description(Some("Ctrl+click adds or removes an item, and Shift+click selects a range. Escape goes back to one."));
+    let s = status(
+        "edit-select-all-symbolic",
+        &format!("{} selected", count(refs.len() as u64, "item", "items")),
+        "Ctrl+click adds or removes an item, and Shift+click selects a range. Escape goes back to one.",
+    );
     let actions = hbox(10);
     actions.set_halign(gtk::Align::Center);
     let mv = ui::pill("Move to vault…", true);
@@ -884,8 +1078,7 @@ fn many(model: &Rc<Model>, refs: &[ItemRef]) -> gtk::Widget {
     actions.append(&mv);
     actions.append(&del);
     s.set_child(Some(&actions));
-    tv.set_content(Some(&s));
-    tv.upcast()
+    in_pane(&s)
 }
 
 /// A list row: monogram, title, the secondary line, and copy buttons on hover.
@@ -965,6 +1158,8 @@ fn item_row(model: &Rc<Model>, s: &ItemSummary) -> gtk::ListBoxRow {
 fn detail(model: &Rc<Model>, r: &ItemRef) -> (gtk::Widget, String) {
     let tv = adw::ToolbarView::new();
     let header = adw::HeaderBar::new();
+    // The item's title is in the pane.
+    header.set_show_title(false);
     tv.add_top_bar(&header);
     let Ok(d) = model.core.item(r.account.clone(), r.vault.clone(), r.item.clone()) else {
         let s = adw::StatusPage::new();
@@ -1538,7 +1733,121 @@ impl WatchHeader {
         self.status.set_wrap(true);
         self.status.set_xalign(0.0);
         self.status.parent().expect("line").set_visible(checking || error.is_some());
-        self.fine.set_visible(watch.is_empty() && breached == 0 && (!on || known));
+        drop(watch);
+        self.fine.set_visible(watch_fine(m));
+    }
+}
+
+/// Watchtower found nothing, and the breach check (when on) has finished.
+fn watch_fine(m: &Model) -> bool {
+    let on = m.settings.borrow().breach_check;
+    let breached = m.live_breaches().len();
+    m.watch.borrow().is_empty() && breached == 0 && (!on || m.breach_checked.get())
+}
+
+/// Getting started: what makes the everyday paths work (an import, the browser extension, Quick Access's shortcut), over
+/// the list until each step is done or the card is dismissed on this computer.
+#[derive(Clone)]
+struct Setup {
+    root: adw::Clamp,
+    import: gtk::ListBoxRow,
+    browser: gtk::ListBoxRow,
+    key: gtk::ListBoxRow,
+    key_line: gtk::Label,
+    key_button: gtk::Button,
+}
+
+impl Setup {
+    fn new(model: &Rc<Model>) -> Setup {
+        let g = adw::PreferencesGroup::new();
+        g.set_title("Getting started");
+        let close = ui::icon_button("window-close-symbolic", "Dismiss Getting started");
+        close.add_css_class("flat");
+        close.set_valign(gtk::Align::Center);
+        let m = model.clone();
+        close.connect_clicked(move |_| {
+            m.settings.borrow_mut().setup_dismissed = true;
+            m.save_settings();
+            m.redraw();
+        });
+        g.set_header_suffix(Some(&close));
+        let steps = boxed_list();
+        g.add(&steps);
+        // The step and its button on one line, what it's for under both: the list is narrow.
+        let step = |title: &str, sub: &str, button: &gtk::Button| {
+            let v = vbox(4);
+            v.set_margin_top(10);
+            v.set_margin_bottom(10);
+            v.set_margin_start(12);
+            v.set_margin_end(10);
+            let top = hbox(8);
+            let t = label(title, &["heading"]);
+            t.set_wrap(true);
+            t.set_hexpand(true);
+            top.append(&t);
+            button.set_valign(gtk::Align::Center);
+            top.append(button);
+            v.append(&top);
+            let l = label(sub, &["muted", "caption"]);
+            l.set_wrap(true);
+            v.append(&l);
+            let r = gtk::ListBoxRow::new();
+            r.set_activatable(false);
+            r.set_child(Some(&v));
+            steps.append(&r);
+            (r, l)
+        };
+        let b = ui::button("Import…", &[]);
+        b.set_action_name(Some("win.import"));
+        let (import, _) = step("Import your passwords", "From 1Password, Bitwarden or a CSV file.", &b);
+        let b = ui::button("Get the extension", &[]);
+        b.connect_clicked(|b| ui::open_url(b, "https://getplaintext.org/#get-extension"));
+        let (browser, _) = step("Connect your browser", "The extension fills in logins and passkeys from your unlocked vaults.", &b);
+        let key_button = ui::button("", &[]);
+        let m = model.clone();
+        key_button.connect_clicked(move |_| {
+            // Where the desktop can't bind it for Plaintext, the command to bind; either way the step is done here.
+            if crate::shortcut::status() == crate::shortcut::Status::Unavailable {
+                m.copy("plaintext-desktop --quick-access", "Command", false);
+            }
+            m.settings.borrow_mut().shortcut_done = true;
+            m.save_settings();
+            m.redraw();
+        });
+        let (key, key_line) = step("Choose a Quick Access shortcut", "", &key_button);
+        let root = adw::Clamp::new();
+        root.set_maximum_size(640);
+        root.set_child(Some(&g));
+        root.set_margin_top(6);
+        root.set_margin_bottom(6);
+        root.set_margin_start(8);
+        root.set_margin_end(8);
+        Setup { root, import, browser, key, key_line, key_button }
+    }
+
+    /// `shown` where the card belongs; `import` with its import step (the empty state has its own Import).
+    fn fill(&self, m: &Model, shown: bool, import: bool) {
+        use crate::shortcut::Status;
+        let s = m.settings.borrow();
+        let import = import && !s.imported && m.total.get() < 20;
+        let browser = !s.paired.iter().any(|p| !p.cli);
+        // Still asking the desktop: nothing to do yet. Bound with its keys named: done.
+        let status = crate::shortcut::status();
+        let key = match &status {
+            Status::Asking => None,
+            Status::Bound(t) if !t.is_empty() => None,
+            _ if s.shortcut_done => None,
+            Status::Unavailable => Some("Copy command"),
+            Status::Bound(_) => Some("Done"),
+        };
+        self.import.set_visible(import);
+        self.browser.set_visible(browser);
+        self.key.set_visible(key.is_some());
+        if let Some(b) = key {
+            self.key_line.set_text(&crate::settings::shortcut_text(&status));
+            self.key_button.set_label(b);
+        }
+        self.root.set_visible(shown && !s.setup_dismissed && (import || browser || key.is_some()));
     }
 }
 
@@ -1603,6 +1912,14 @@ fn watch_row(model: &Rc<Model>, s: &ItemSummary, sub: &str, fixable: bool) -> gt
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_kind_has_a_plural() {
+        for k in plaintext_ffi::item_kinds() {
+            let p = kind_plural(&k.id);
+            assert!(p.ends_with('s') && !p.ends_with("tys"), "{p}");
+        }
+    }
 
     fn r(id: &str) -> Option<ItemRef> {
         Some(ItemRef { account: "a".into(), vault: "v".into(), item: id.into() })

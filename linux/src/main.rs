@@ -304,7 +304,9 @@ fn build(app: &adw::Application) {
     quick_action.connect_activate(move |_, _| q.show(None));
     app.add_action(&quick_action);
     let q = quick.clone();
-    glib::spawn_future_local(shortcut::bind(move |token| q.show(token), || {}));
+    // Getting started's shortcut step follows the desktop's answer.
+    let m = model.clone();
+    glib::spawn_future_local(shortcut::bind(move |token| q.show(token), move || m.redraw()));
     let m = model.clone();
     glib::spawn_future_local(async move {
         m.check_fingerprint().await;
@@ -492,6 +494,10 @@ fn watch_input(w: &impl IsA<gtk::Widget>, model: &Rc<Model>) {
 }
 
 fn close_dialogs(w: &adw::ApplicationWindow) {
+    // The shortcuts window is a window of its own, over the unlock screen otherwise.
+    if let Some(h) = w.help_overlay() {
+        h.set_visible(false);
+    }
     for _ in 0..16 {
         let Some(d) = w.visible_dialog() else { break };
         d.force_close();
@@ -573,15 +579,16 @@ fn add_actions(app: &adw::Application, window: &adw::ApplicationWindow, model: &
         move || !m.locked.get() && m.screen() == Screen::Main
     };
     let (m, w, u) = (model.clone(), window.clone(), unlocked.clone());
-    action("new-item", &["<Control>n"], Box::new(move || if u() { editor::new_item(&w, &m) }));
+    action("new-item", &["<Control>n"], Box::new(move || if u() { editor::new_item(&w, &m, "") }));
     let (m, w, u) = (model.clone(), window.clone(), unlocked.clone());
     action("edit", &["<Control>e"], Box::new(move || if u() { home::edit_selected(&w, &m) }));
-    let (h, u, m) = (home.clone(), unlocked.clone(), model.clone());
+    let (h, u, m, w) = (home.clone(), unlocked.clone(), model.clone(), window.clone());
     action(
         "find",
         &["<Control>f"],
         Box::new(move || {
-            if u() && let Some(h) = h.borrow().as_ref() {
+            // Not from inside a dialog (the editor): the list behind it stays as it is.
+            if u() && w.visible_dialog().is_none() && let Some(h) = h.borrow().as_ref() {
                 // On a page (the Inbox, say): back to the items first.
                 if m.page.get().is_some() {
                     h.open(None);
@@ -590,7 +597,7 @@ fn add_actions(app: &adw::Application, window: &adw::ApplicationWindow, model: &
                         m.breaches_wanted();
                     }
                 }
-                h.search.grab_focus();
+                h.find();
             }
         }),
     );
@@ -682,6 +689,67 @@ fn add_actions(app: &adw::Application, window: &adw::ApplicationWindow, model: &
     });
     app.add_action(&quit);
     app.set_accels_for_action("app.quit", &["<Control>q"]);
+    // Ctrl+?: every shortcut above, and the list's own.
+    let keys = shortcuts_window();
+    // A window of its own: the app's Lock and Quit reach it only through the main window.
+    let forward = gtk::ShortcutController::new();
+    for (accel, action) in [("<Control>l", "win.lock"), ("<Control>q", "app.quit")] {
+        let w = window.downgrade();
+        let to = gtk::CallbackAction::new(move |_, _| {
+            if let Some(w) = w.upgrade() {
+                let _ = gtk::prelude::WidgetExt::activate_action(&w, action, None);
+            }
+            glib::Propagation::Stop
+        });
+        forward.add_shortcut(gtk::Shortcut::new(gtk::ShortcutTrigger::parse_string(accel), Some(to)));
+    }
+    keys.add_controller(forward);
+    window.set_help_overlay(Some(&keys));
+    app.set_accels_for_action("win.show-help-overlay", &["<Control>question"]);
+}
+
+/// What the shortcuts window lists, by group: `add_actions`' accelerators and the item list's keys.
+const SHORTCUTS: &[(&str, &[(&str, &str)])] = &[
+    (
+        "Items",
+        &[
+            ("<Control>f", "Search (or just start typing)"),
+            ("Up Down", "Previous or next item"),
+            ("Return", "Open the item (in the search, the first match)"),
+            ("<Shift>Up <Shift>Down", "Select a range (also Shift+click; Ctrl+click adds one)"),
+            ("<Control>n", "New item"),
+            ("<Control>e", "Edit the item"),
+            ("<Control>s", "Save, in the editor"),
+            ("<Control>a", "Select every item in the list"),
+            ("Escape", "Back to one item, or clear the search"),
+        ],
+    ),
+    ("Copy from the item", &[("<Control>c", "Password"), ("<Control><Shift>c", "Username"), ("<Control><Alt>c", "One-time code")]),
+    (
+        "Plaintext",
+        &[
+            ("<Control>i", "Inbox"),
+            ("F5 <Control>r", "Sync now"),
+            ("<Control>comma", "Settings"),
+            ("<Control>question", "Keyboard shortcuts"),
+            ("<Control>l", "Lock"),
+            ("<Control>q", "Quit"),
+        ],
+    ),
+];
+
+fn shortcuts_window() -> gtk::ShortcutsWindow {
+    let esc = |t: &str| glib::markup_escape_text(t).to_string();
+    let mut xml = String::from(r#"<interface><object class="GtkShortcutsWindow" id="shortcuts"><child><object class="GtkShortcutsSection"><property name="section-name">main</property>"#);
+    for (title, keys) in SHORTCUTS {
+        xml += &format!(r#"<child><object class="GtkShortcutsGroup"><property name="title">{}</property>"#, esc(title));
+        for (accel, what) in *keys {
+            xml += &format!(r#"<child><object class="GtkShortcutsShortcut"><property name="accelerator">{}</property><property name="title">{}</property></object></child>"#, esc(accel), esc(what));
+        }
+        xml += "</object></child>";
+    }
+    xml += "</object></child></object></interface>";
+    gtk::Builder::from_string(&xml).object("shortcuts").expect("the shortcuts window")
 }
 
 fn about(w: &adw::ApplicationWindow) {
