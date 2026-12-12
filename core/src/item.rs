@@ -262,6 +262,122 @@ impl Item {
         *self = next;
     }
 
+    /// An earlier version (index into `history`) as an item, or None when there's none or it can't be read.
+    pub fn version(&self, index: usize) -> Option<Item> {
+        serde_json::from_value(self.history.get(index)?.clone()).ok()
+    }
+
+    /// One row per save, newest first: when it happened and what it changed
+    /// (`changes`). The first is the item as it is now, the rest its `history`
+    /// in order. The oldest says "Created" unless the cap has dropped what came
+    /// before it.
+    pub fn history_lines(&self) -> Vec<(u64, Vec<String>)> {
+        let versions: Vec<Option<Item>> = (0..self.history.len()).map(|i| self.version(i)).collect();
+        let mut all = vec![Some(self.clone())];
+        all.extend(versions);
+        let at = |i: usize| match &all[i] {
+            Some(v) => v.updated,
+            None => self.history[i - 1].get("updated").and_then(Value::as_u64).unwrap_or_default(),
+        };
+        (0..all.len())
+            .map(|i| {
+                let lines = match (all.get(i), all.get(i + 1)) {
+                    (Some(Some(new)), Some(Some(old))) => new.changes(old),
+                    (_, Some(_)) => vec!["Edited".into()],
+                    // The oldest: the cap may have dropped versions (and a too deep one is never kept, see `edit`).
+                    _ if self.history.len() < HISTORY => vec!["Created".into()],
+                    _ => vec!["Oldest version kept".into()],
+                };
+                (at(i), lines)
+            })
+            .collect()
+    }
+
+    /// What changed from `older` to this item, as lines to show ("Password
+    /// changed", "Renamed from “Bank”"). Names what changed, never a secret's
+    /// value: titles, field labels, tags and attachment names only.
+    pub fn changes(&self, older: &Item) -> Vec<String> {
+        let (new, old) = (self, older);
+        let mut out: Vec<String> = vec![];
+        fn said(out: &mut Vec<String>, what: &str, was: &str, is: &str, changed: &str) {
+            if was == is {
+            } else if was.is_empty() {
+                out.push(format!("{what} added"));
+            } else if is.is_empty() {
+                out.push(format!("{what} removed"));
+            } else {
+                out.push(format!("{what} {changed}"));
+            }
+        }
+        if new.title != old.title && !old.title.is_empty() {
+            out.push(format!("Renamed from “{}”", old.title));
+        } else if new.title != old.title {
+            out.push("Title added".into());
+        }
+        if new.kind != old.kind {
+            out.push("Type changed".into());
+        }
+        said(&mut out, "Username", &old.username, &new.username, "changed");
+        said(&mut out, "Password", &old.password, &new.password, "changed");
+        said(&mut out, "One-time code", &old.totp, &new.totp, "changed");
+        // Websites, fields and tags by what's gone and what's new: a reorder changes nothing.
+        let gone = |a: &[String], b: &[String]| a.iter().filter(|x| !b.contains(x)).count();
+        let (added, removed) = (gone(&new.urls, &old.urls), gone(&old.urls, &new.urls));
+        match (added, removed) {
+            (0, 0) => {}
+            (1, 1) => out.push("Website changed".into()),
+            (a, r) if a > 0 && r > 0 => out.push("Websites changed".into()),
+            (1, 0) => out.push("Website added".into()),
+            (a, 0) => out.push(format!("{a} websites added")),
+            (0, 1) => out.push("Website removed".into()),
+            (_, r) => out.push(format!("{r} websites removed")),
+        }
+        // Fields by section, label and which of that name it is; empty ones count as absent.
+        let fields = |it: &Item| {
+            let mut seen: Vec<(String, String, usize, String)> = vec![];
+            for s in &it.sections {
+                for f in s.fields.iter().filter(|f| !f.value.is_empty()) {
+                    let label = if f.label.is_empty() { "Field".to_string() } else { f.label.clone() };
+                    let nth = seen.iter().filter(|(t, l, ..)| *t == s.title && *l == label).count();
+                    seen.push((s.title.clone(), label, nth, f.value.clone()));
+                }
+            }
+            seen
+        };
+        let (was, is) = (fields(old), fields(new));
+        let find = |list: &[(String, String, usize, String)], k: &(String, String, usize, String)| {
+            list.iter().find(|x| (&x.0, &x.1, x.2) == (&k.0, &k.1, k.2)).map(|x| x.3.clone()).unwrap_or_default()
+        };
+        for k in &is {
+            said(&mut out, &k.1, &find(&was, k), &k.3, "changed");
+        }
+        for k in was.iter().filter(|k| find(&is, k).is_empty()) {
+            said(&mut out, &k.1, &k.3, "", "changed");
+        }
+        said(&mut out, "Notes", &old.notes, &new.notes, "edited");
+        if new.conceal_notes != old.conceal_notes {
+            out.push(if new.conceal_notes { "Notes hidden" } else { "Notes no longer hidden" }.into());
+        }
+        out.extend(new.tags.iter().filter(|t| !old.tags.contains(t)).map(|t| format!("Tag #{t} added")));
+        out.extend(old.tags.iter().filter(|t| !new.tags.contains(t)).map(|t| format!("Tag #{t} removed")));
+        if new.favorite != old.favorite {
+            out.push(if new.favorite { "Added to Favorites" } else { "Removed from Favorites" }.into());
+        }
+        if new.was_archived() != old.was_archived() {
+            out.push(if new.was_archived() { "Archived" } else { "Unarchived" }.into());
+        }
+        let name = |f: &FileRef| safe_file_name(&f.name);
+        out.extend(new.files.iter().filter(|f| !old.files.iter().any(|o| o.id == f.id)).map(|f| format!("Attachment “{}” added", name(f))));
+        out.extend(old.files.iter().filter(|f| !new.files.iter().any(|n| n.id == f.id)).map(|f| format!("Attachment “{}” removed", name(f))));
+        let key = |p: &Passkey| p.credential_id.0.clone();
+        out.extend(new.passkeys.iter().filter(|p| !old.passkeys.iter().any(|o| key(o) == key(p))).map(|p| format!("Passkey for {} added", p.rp_id)));
+        out.extend(old.passkeys.iter().filter(|p| !new.passkeys.iter().any(|n| key(n) == key(p))).map(|p| format!("Passkey for {} removed", p.rp_id)));
+        if out.is_empty() {
+            out.push("Edited".into());
+        }
+        out
+    }
+
     /// Put `password` at the top of the password history and leave the current
     /// one as it is: Watchtower's Change keeps a new password safe before the
     /// website has it (UI.md "Watchtower").
@@ -515,6 +631,89 @@ mod tests {
         assert_eq!(it.history[0]["title"], "a");
         assert_eq!((it.created, it.updated), (5, 20));
         assert!(it.history[0].get("history").is_none());
+    }
+
+    #[test]
+    fn changes_name_what_changed() {
+        let field = |label: &str, kind: &str, value: &str| Field { label: label.into(), kind: kind.into(), value: value.into(), extra: Map::new() };
+        let file = |n: u8, name: &str| FileRef { id: crate::api::Hex([n; 16]), name: name.into(), size: 1, key: B64(vec![]), hash: B64(vec![]) };
+        let old = Item {
+            title: "Bank".into(),
+            username: "zed42".into(),
+            password: "hunter2".into(),
+            urls: vec!["https://a.com".into()],
+            notes: "pin is 1234".into(),
+            sections: vec![Section { title: String::new(), fields: vec![field("Recovery", "concealed", "r-secret")] }],
+            tags: vec!["money".into()],
+            files: vec![file(1, "scan.pdf")],
+            ..Default::default()
+        };
+        let new = Item {
+            title: "Big Bank".into(),
+            username: "zed42".into(),
+            password: "correct horse".into(),
+            urls: vec!["https://a.com".into(), "https://b.com".into()],
+            notes: "pin is 9999".into(),
+            totp: "JBSWY3DPEHPK3PXP".into(),
+            sections: vec![Section { title: String::new(), fields: vec![field("Secret Key", "concealed", "A3-XYZ")] }],
+            tags: vec!["work".into()],
+            favorite: true,
+            archived: true,
+            ..Default::default()
+        };
+        let lines = new.changes(&old);
+        assert_eq!(
+            lines,
+            [
+                "Renamed from “Bank”",
+                "Password changed",
+                "One-time code added",
+                "Website added",
+                "Secret Key added",
+                "Recovery removed",
+                "Notes edited",
+                "Tag #work added",
+                "Tag #money removed",
+                "Added to Favorites",
+                "Archived",
+                "Attachment “scan.pdf” removed",
+            ]
+        );
+        // Never a secret's value, from either side.
+        for secret in ["hunter2", "correct horse", "1234", "9999", "JBSWY3DPEHPK3PXP", "r-secret", "A3-XYZ", "zed42"] {
+            assert!(lines.iter().chain(&old.changes(&new)).all(|l| !l.contains(secret)), "{secret}");
+        }
+        assert_eq!(old.changes(&old), ["Edited"]);
+        // A reorder changes nothing; a swap of one website is a change.
+        let a = Item { urls: vec!["x".into(), "y".into()], ..Default::default() };
+        assert_eq!(Item { urls: vec!["y".into(), "x".into()], ..Default::default() }.changes(&a), ["Edited"]);
+        assert_eq!(Item { urls: vec!["x".into(), "z".into()], ..Default::default() }.changes(&a), ["Website changed"]);
+        // A trashed item that was archived is still archived as people see it.
+        let mut t = a.clone();
+        t.trash(5);
+        assert_eq!(t.changes(&a), ["Edited"]);
+    }
+
+    #[test]
+    fn history_lines_per_save() {
+        let mut it = Item { title: "a".into(), password: "one".into(), created: 5, updated: 5, ..Default::default() };
+        it.edit(Item { title: "a".into(), password: "two".into(), ..Default::default() }, 10);
+        it.edit(Item { title: "b".into(), password: "two".into(), ..Default::default() }, 20);
+        let lines = it.history_lines();
+        assert_eq!(lines, [(20, vec!["Renamed from “a”".to_string()]), (10, vec!["Password changed".to_string()]), (5, vec!["Created".to_string()])]);
+        assert_eq!(it.version(1).unwrap().password, "one");
+        assert!(it.version(2).is_none());
+        // Past the cap, the oldest kept isn't where it began.
+        for n in 0..12 {
+            it.edit(Item { title: format!("t{n}"), ..Default::default() }, 30 + n);
+        }
+        let lines = it.history_lines();
+        assert_eq!(lines.len(), HISTORY + 1);
+        assert_eq!(lines.last().unwrap().1, ["Oldest version kept"]);
+        // An unreadable version still has its row.
+        it.history[0] = serde_json::json!({"title": 5, "updated": 40});
+        let lines = it.history_lines();
+        assert_eq!((lines[0].1[0].as_str(), lines[1].0, lines[1].1[0].as_str()), ("Edited", 40, "Edited"));
     }
 
     #[test]

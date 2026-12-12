@@ -273,6 +273,11 @@ fn app_end_to_end() {
     let kept = alice.item(a.clone(), personal.clone(), id.clone()).unwrap();
     assert_eq!((kept.password.as_str(), kept.password_history[0].password.as_str()), ("second-password-456", "generated-789"));
     assert_eq!(kept.history.len(), 1, "keeping a password makes no version");
+    let h = alice.item_history(a.clone(), personal.clone(), id.clone()).unwrap();
+    assert_eq!(h.iter().map(|e| (e.changes.clone(), e.version)).collect::<Vec<_>>(), [(vec!["Password changed".to_string(), "Added to Favorites".into()], None), (vec!["Created".to_string()], Some(0))]);
+    let v = alice.item_version(a.clone(), personal.clone(), id.clone(), 0).unwrap();
+    assert_eq!((v.password.as_str(), v.sections[0].fields[0].value.as_str()), ("first-password-123", "r-code"));
+    assert!(alice.item_version(a.clone(), personal.clone(), id.clone(), 1).is_err());
     alice.restore_version(a.clone(), personal.clone(), id.clone(), 0).unwrap();
     assert_eq!(alice.item(a.clone(), personal.clone(), id.clone()).unwrap().password, "first-password-123");
     assert_eq!(alice.items(None, None, "git".into(), false).len(), 1);

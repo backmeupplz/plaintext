@@ -519,6 +519,19 @@ pub struct VersionData {
     pub updated: u64,
 }
 
+/// One save in an item's history (`item_history`), newest first.
+#[derive(uniffi::Record, Clone, Debug, PartialEq)]
+pub struct HistoryEntry {
+    /// When it was saved (Unix ms).
+    pub updated: u64,
+    /// What it changed, one line each ("Password changed", "Renamed from “Bank”",
+    /// "Created"). Names what changed, never a secret's value.
+    pub changes: Vec<String>,
+    /// Its index in `ItemData.history`, for `item_version` and `restore_version`;
+    /// None for the item as it is now.
+    pub version: Option<u32>,
+}
+
 /// An item as the app edits it. Saving goes through `put_item`, which applies
 /// these fields onto the stored item, so anything the app doesn't know about
 /// (passkeys, newer fields, attachment keys) survives.
@@ -1330,6 +1343,14 @@ fn get_item(s: &S, vid: &Hex, iid: &Hex) -> Res<Item> {
     s.vaults.get(vid).and_then(|v| v.get(iid)).cloned().ok_or_else(|| not_found("that item"))
 }
 
+impl PlaintextApp {
+    /// `f` on one stored item.
+    fn with_item<T>(&self, account: &str, vault: &str, id: &str, f: impl FnOnce(&Item) -> T) -> Res<T> {
+        let rows = self.rows.read().expect("lock");
+        rows.iter().find(|r| r.account == account && r.vault.to_string() == vault && r.id.to_string() == id).map(|r| f(&r.item)).ok_or_else(|| not_found("that item"))
+    }
+}
+
 #[uniffi::export]
 impl PlaintextApp {
     /// `dir` is the app's private folder for sealed vault snapshots; `device`
@@ -1837,11 +1858,7 @@ impl PlaintextApp {
     }
 
     pub fn item(&self, account: String, vault: String, id: String) -> Res<ItemData> {
-        let rows = self.rows.read().expect("lock");
-        rows.iter()
-            .find(|r| r.account == account && r.vault.to_string() == vault && r.id.to_string() == id)
-            .map(|r| item_data(&r.item))
-            .ok_or_else(|| not_found("that item"))
+        self.with_item(&account, &vault, &id, item_data)
     }
 
     /// Save an item (new when `id` is None) and push it. Editing keeps the
@@ -1885,6 +1902,20 @@ impl PlaintextApp {
             it.keep_password(password, now_ms());
             Ok(s.put_item(&vid, iid, it)?)
         })
+    }
+
+    /// Every save the item keeps, newest first, with what each changed: the item
+    /// as it is now, then its earlier versions.
+    pub fn item_history(&self, account: String, vault: String, id: String) -> Res<Vec<HistoryEntry>> {
+        self.with_item(&account, &vault, &id, |it| {
+            let lines = it.history_lines().into_iter().enumerate();
+            lines.map(|(i, (updated, changes))| HistoryEntry { updated, changes, version: i.checked_sub(1).map(|v| v as u32) }).collect()
+        })
+    }
+
+    /// An earlier version's fields (index into `ItemData.history`), to show it as it was.
+    pub fn item_version(&self, account: String, vault: String, id: String, index: u32) -> Res<ItemData> {
+        self.with_item(&account, &vault, &id, |it| it.version(index as usize).map(|v| item_data(&v)))?.ok_or_else(|| not_found("that version"))
     }
 
     /// Bring back an earlier version (index into `ItemData.history`); the
