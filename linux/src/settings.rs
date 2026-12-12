@@ -1514,8 +1514,11 @@ pub fn import_dialog(parent: &gtk::Widget, model: &Rc<Model>) {
         if let Some(i) = shown.as_ref().and_then(|(a, _)| accounts.iter().position(|x| &x.0 == a)) {
             account.set_selected(i as u32);
         }
-        list.append(&account);
     }
+    // In the list even with one account, hidden: the handlers below reach it weakly, so only the list keeps it alive
+    // (without it, Choose file… found it gone and did nothing).
+    account.set_visible(accounts.len() > 1);
+    list.append(&account);
     let into = adw::ComboRow::new();
     into.set_title("Into");
     list.append(&into);
