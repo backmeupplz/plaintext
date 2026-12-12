@@ -18,11 +18,14 @@ use zeroize::Zeroizing;
 const LARGE_MARK: u32 = 34;
 const SMALL_MARK: u32 = 20;
 /// What the lock screen says when its fingerprint is clicked while another app holds the reader.
-const BUSY: &str = "Another app is using the fingerprint reader. Plaintext listens as soon as it lets go.";
+const BUSY: &str = "Another app is using the fingerprint reader. Plaintext will listen as soon as the reader is free.";
 
 /// A short shake: that finger didn't match, or the reader wants another try.
 fn shake(target: &gtk::Button) {
-    target.remove_css_class("shake");
+    // One at a time: a shake already under way says it.
+    if target.has_css_class("shake") {
+        return;
+    }
     target.add_css_class("shake");
     let t = target.downgrade();
     glib::timeout_add_local_once(std::time::Duration::from_millis(450), move || {
@@ -47,10 +50,13 @@ pub fn unlock_screen(model: &Rc<Model>) -> gtk::Widget {
     let target: Rc<RefCell<Option<String>>> = Rc::new(RefCell::new(locked.first().or(known.first()).map(|k| k.id.clone())));
     let list = boxed_list();
     let password = adw::PasswordEntryRow::new();
-    // Whose vaults these are, quietly: one account by name and server, several by name.
-    let who = match &known[..] {
-        [k] => format!("{} on {}", k.username, k.host()),
-        [rest @ .., last] => format!("{} and {}", rest.iter().map(|k| k.username.as_str()).collect::<Vec<_>>().join(", "), last.username),
+    // Whose vaults these are, quietly: one account by name and server, several by name (and server when two
+    // share a name).
+    let unique = known.iter().all(|k| known.iter().filter(|o| o.username == k.username).count() == 1);
+    let names: Vec<String> = known.iter().map(|k| if unique { k.username.clone() } else { k.name() }).collect();
+    let who = match &names[..] {
+        [_] => format!("{} on {}", known[0].username, known[0].host()),
+        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
         [] => String::new(),
     };
     let who = label(&who, &["muted", "lock-who"]);
@@ -187,31 +193,47 @@ pub fn unlock_screen(model: &Rc<Model>) -> gtk::Widget {
         let m = model.clone();
         move || m.settings.borrow().face_unlock && m.face_ready() && m.any_session()
     };
-    // Waiting for another app to let the reader go (a desktop lock screen that read a finger, a sudo prompt).
-    let waiting = Rc::new(Cell::new(false));
-    // `asked`: a click, so a busy reader is said out loud; started by itself, it waits quietly.
+    // Waiting for another app to let the reader go (a desktop lock screen that read a finger, a sudo prompt), and
+    // whether the fingerprint was clicked meanwhile: only then is a busy reader said out loud.
+    let (waiting, asked) = (Rc::new(Cell::new(false)), Rc::new(Cell::new(false)));
     let start = {
-        let (m, verify, status, can, st, fr, target, waiting) =
-            (model.clone(), verify.clone(), finger_status.clone(), can_finger.clone(), stack.downgrade(), face_running.clone(), finger_button.downgrade(), waiting.clone());
-        Rc::new(move |asked: bool| {
+        let (m, verify, status, can, st, fr, target, waiting, asked, pw) = (
+            model.clone(),
+            verify.clone(),
+            finger_status.clone(),
+            can_finger.clone(),
+            stack.downgrade(),
+            face_running.clone(),
+            finger_button.downgrade(),
+            waiting.clone(),
+            asked.clone(),
+            password.downgrade(),
+        );
+        // `clicked`: the fingerprint target, rather than the lock screen coming to the front.
+        Rc::new(move |clicked: bool| {
             // Not behind the Emergency Kit sign-in: a match there would drop it half-done. Not under the face
-            // prompt either: its stack may want the reader.
+            // prompt either: its stack may want the reader. Not while a password unlock waits for the server.
             let on_lock = st.upgrade().is_some_and(|s| s.visible_child_name().as_deref() == Some("lock"));
-            if !on_lock || !can() || fr() || m.unlocking.get() {
+            let typed = pw.upgrade().is_some_and(|p| !p.is_sensitive());
+            if !on_lock || !can() || fr() || typed || m.unlocking.get() {
                 return;
             }
             if verify.borrow().as_ref().is_some_and(Verify::running) {
-                if asked && waiting.get() {
-                    status.set_text(BUSY);
+                if clicked {
+                    asked.set(true);
+                    if waiting.get() {
+                        status.set_text(BUSY);
+                    }
                 }
                 return;
             }
+            asked.set(clicked);
             // Weak: the button's own click handler holds this.
             if let Some(t) = target.upgrade() {
                 t.remove_css_class("matched");
             }
             let (s1, s2, s3, m2, newer, fr) = (status.clone(), status.clone(), status.clone(), m.clone(), Rc::downgrade(&verify), fr.clone());
-            let (t1, t2, t3, w1, w2) = (target.clone(), target.clone(), target.clone(), waiting.clone(), waiting.clone());
+            let (t1, t2, t3, w1, w2, a1) = (target.clone(), target.clone(), target.clone(), waiting.clone(), waiting.clone(), asked.clone());
             let v = Verify::start_when_free(
                 move |t| {
                     s1.set_text(t);
@@ -222,7 +244,7 @@ pub fn unlock_screen(model: &Rc<Model>) -> gtk::Widget {
                 move |r| match r {
                     Reader::Busy => {
                         w1.set(true);
-                        s3.set_text(if asked { BUSY } else { "" });
+                        s3.set_text(if a1.get() { BUSY } else { "" });
                     }
                     Reader::Listening => {
                         w1.set(false);

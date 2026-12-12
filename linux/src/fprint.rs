@@ -177,7 +177,16 @@ impl Verify {
                 match &this.state.reader {
                     // Not holding `held` while it waits: a check of this app's own mustn't queue behind it.
                     Some(r) if busy => {
+                        if this.state.done.get() {
+                            return;
+                        }
                         if !std::mem::replace(&mut told_busy, true) {
+                            // A claim of this app's own that a failed Release left behind (fprintd refuses this for
+                            // another app's claim), or it would wait for itself forever.
+                            let _ = dev.call_future("Release", None, gio::DBusCallFlags::NONE, TIMEOUT).await;
+                            if this.state.done.get() {
+                                return;
+                            }
                             r(Reader::Busy);
                         }
                         glib::timeout_future(std::time::Duration::from_secs(1)).await;
