@@ -1310,7 +1310,7 @@ fn detail(model: &Rc<Model>, r: &ItemRef) -> (gtk::Widget, String) {
             line.append(&l);
             let b = ui::button("Dismiss", &["flat"]);
             b.set_valign(gtk::Align::Center);
-            b.set_tooltip_text(Some("Stop showing this in Watchtower, on every device"));
+            b.set_tooltip_text(Some("Stop suggesting two-factor for this item, on every device"));
             let (m, rr, t) = (model.clone(), r.clone(), d.title.clone());
             b.connect_clicked(move |_| m.dismiss_two_factor(&rr, &t, true));
             line.append(&b);
@@ -1965,7 +1965,7 @@ fn watch_row(model: &Rc<Model>, s: &ItemSummary, sub: &str, act: WatchAct) -> gt
     } else {
         let dismiss = act == WatchAct::Dismiss;
         let b = ui::button(if dismiss { "Dismiss" } else { "Show again" }, &["flat"]);
-        b.set_tooltip_text(Some(&if dismiss { format!("Stop showing two-factor for {title}") } else { format!("Show two-factor for {title} again") }));
+        b.set_tooltip_text(Some(&if dismiss { format!("Stop suggesting two-factor for {title}") } else { format!("Suggest two-factor for {title} again") }));
         let t = s.title.clone();
         b.connect_clicked(move |_| m.dismiss_two_factor(&r, &t, dismiss));
         b

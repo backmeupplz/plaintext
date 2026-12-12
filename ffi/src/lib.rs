@@ -3358,9 +3358,6 @@ impl PlaintextApp {
         })
     }
 
-    /// Like `with`, but a network failure isn't one: the change is saved on this
-    /// device and goes out with the next sync.
-    /// Edits to a vault you can only view are refused: they'd never reach the server.
     /// `watchtower`, or with `dismissed` its dismissed findings instead.
     fn watch(&self, dismissed: bool) -> Vec<WatchItem> {
         let all = self.rows.read().expect("lock");
@@ -3382,6 +3379,9 @@ impl PlaintextApp {
             .collect()
     }
 
+    /// Like `with`, but a network failure isn't one: the change is saved on this
+    /// device and goes out with the next sync.
+    /// Edits to a vault you can only view are refused: they'd never reach the server.
     fn local_first(&self, account: &str, vault: &Hex, f: impl FnOnce(&mut S) -> Res<()>) -> Res<()> {
         kept_here(self.with(account, |s| {
             writable(s, vault)?;

@@ -1997,6 +1997,8 @@ impl<T: AsyncTransport> Session<T> {
         let mut old: Item = serde_json::from_value(old).map_err(|_| Error::Refused("that version is unreadable".into()))?;
         old.files = cur.files.clone();
         old.passkeys = cur.passkeys.clone();
+        // Dismissing makes no version, so an earlier one doesn't say what's dismissed now.
+        old.watchtower_exclusions = cur.watchtower_exclusions.clone();
         let archived = old.was_archived();
         (old.trashed, old.trashed_archived, old.archived) = (0, false, archived);
         if cur.is_trashed() {

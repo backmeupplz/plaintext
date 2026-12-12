@@ -2504,7 +2504,6 @@ fn dismissed_finding_syncs() {
     assert_eq!(dismissed(&app), Some(vec![Finding::NoTwoFactor]));
     assert_eq!(app.item(a.clone(), personal.clone(), id.clone()).unwrap().history.len(), versions, "no new version");
     // Another device of the account.
-    
     let b = laptop.login(url.clone(), r.secret_key.clone(), "alice pw".into()).unwrap().account.id;
     laptop.sync(b.clone()).unwrap();
     assert_eq!(found(&laptop), None);
@@ -2513,6 +2512,10 @@ fn dismissed_finding_syncs() {
     let mut got = app.item(a.clone(), personal.clone(), id.clone()).unwrap();
     got.title = "Home router".into();
     app.put_item(a.clone(), personal.clone(), Some(id.clone()), got).unwrap();
+    assert_eq!(found(&app), None);
+    // Restoring the version from before the edit (and before the dismissal) keeps what's dismissed now.
+    app.restore_version(a.clone(), personal.clone(), id.clone(), 0).unwrap();
+    assert_eq!(app.item(a.clone(), personal.clone(), id.clone()).unwrap().title, "Router");
     assert_eq!(found(&app), None);
     app.set_dismissed(a.clone(), personal.clone(), id.clone(), Finding::NoTwoFactor, false).unwrap();
     laptop.sync(b).unwrap();

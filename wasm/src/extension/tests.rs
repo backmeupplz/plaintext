@@ -1229,6 +1229,9 @@ fn watchtower_across_accounts_change_and_breaches() {
     run(put_item(&mut hal, &mine, None, true, r#"{"kind":"login","title":"Old","password":"hunter2","archived":true}"#)).unwrap();
     run(put_item(&mut hal, &mine, None, true, r#"{"kind":"note","title":"Note"}"#)).unwrap();
     run(put_item(&mut hal, &mine, None, true, r#"{"kind":"password","title":"Unseen","password":"x7#Lq-never-breached-Vb2"}"#)).unwrap();
+    // Its two-factor note dismissed (on another device), and nothing else to fix: not listed.
+    let router = Item { kind: "login".into(), title: "Router".into(), urls: vec!["https://router.example".into()], watchtower_exclusions: vec!["no_two_factor".into()], ..Default::default() };
+    gus.put_item(&fam, core::new_item_id(), router).unwrap();
 
     // hal (a reader of Family) comes first, but the shared item is gus's to change.
     macro_rules! rows {

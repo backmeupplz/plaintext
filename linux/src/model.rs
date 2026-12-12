@@ -990,7 +990,7 @@ impl Model {
                 let is = |w: &WatchItem, i: &ItemSummary| w.account_id == i.account_id && w.vault_id == i.vault_id && w.id == i.id;
                 all(false)
                     .into_iter()
-                    .filter(|i| breached.contains_key(&ItemRef::of(i).key()) || watch.iter().chain(dismissed.iter()).any(|w| is(w, i)))
+                    .filter(|i| breached.contains_key(&ItemRef::of(i).key()) || watch.iter().any(|w| is(w, i)) || dismissed.iter().any(|w| is(w, i) && w.findings.contains(&Finding::NoTwoFactor)))
                     .collect()
             }
             Filter::All => all(false),
@@ -1286,7 +1286,7 @@ impl Model {
         self.act(move |c| c.set_dismissed(r2.account, r2.vault, r2.item, Finding::NoTwoFactor, dismissed), move |m, _| {
             if dismissed {
                 let m2 = m.clone();
-                m.toast_undo(&format!("Dismissed two-factor for {title}"), move || m2.dismiss_two_factor(&rr, &title, false));
+                m.toast_undo(&format!("Stopped suggesting two-factor for {title}"), move || m2.dismiss_two_factor(&rr, &title, false));
             }
         });
     }
