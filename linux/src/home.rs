@@ -225,6 +225,10 @@ pub fn home(model: &Rc<Model>) -> Home {
         let (s2, live2, iw) = (start.clone(), live.clone(), inner_w.clone());
         drag.connect_drag_update(move |g, dx, _| {
             let (Some(i), Some(o)) = (iw.upgrade(), g.widget()) else { return };
+            // A click that slips a pixel isn't a drag (it would pin the width).
+            if live2.get().is_none() && dx.abs() < 3.0 {
+                return;
+            }
             let dx = if o.direction() == gtk::TextDirection::Rtl { -dx } else { dx };
             // At least the minimum: 0 would read as never dragged.
             let w = list_width((s2.get() + dx).max(list_min), f64::from(o.width()), list_min, list_dflt);
