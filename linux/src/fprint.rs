@@ -106,6 +106,8 @@ pub struct Verify {
 struct VerifyState {
     device: RefCell<Option<gio::DBusProxy>>,
     done: Cell<bool>,
+    /// Set by [`Verify::cancel`] at once, so the claim loop stops before its delayed release has run.
+    cancelled: Cell<bool>,
     signal: RefCell<Option<glib::SignalHandlerId>>,
     progress: Box<dyn Fn(&str)>,
     /// Set for a check that waits out a busy reader.
@@ -152,6 +154,7 @@ impl Verify {
             state: Rc::new(VerifyState {
                 device: RefCell::new(None),
                 done: Cell::new(false),
+                cancelled: Cell::new(false),
                 signal: RefCell::new(None),
                 progress,
                 reader,
@@ -164,10 +167,10 @@ impl Verify {
             let mut told_busy = false;
             loop {
                 // An earlier check still letting go of the reader (bounded: each of its calls times out).
-                while held(0) > 0 && !this.state.done.get() {
+                while held(0) > 0 && !this.over() {
                     glib::timeout_future(std::time::Duration::from_millis(50)).await;
                 }
-                if this.state.done.get() {
+                if this.over() {
                     return;
                 }
                 held(1);
@@ -177,15 +180,18 @@ impl Verify {
                 match &this.state.reader {
                     // Not holding `held` while it waits: a check of this app's own mustn't queue behind it.
                     Some(r) if busy => {
-                        if this.state.done.get() {
+                        if this.over() {
                             return;
                         }
                         if !std::mem::replace(&mut told_busy, true) {
                             // A claim of this app's own that a failed Release left behind (fprintd refuses this for
                             // another app's claim), or it would wait for itself forever.
-                            let _ = dev.call_future("Release", None, gio::DBusCallFlags::NONE, TIMEOUT).await;
-                            if this.state.done.get() {
+                            let freed = dev.call_future("Release", None, gio::DBusCallFlags::NONE, TIMEOUT).await.is_ok();
+                            if this.over() {
                                 return;
+                            }
+                            if freed {
+                                continue;
                             }
                             r(Reader::Busy);
                         }
@@ -196,7 +202,7 @@ impl Verify {
             }
             *this.state.device.borrow_mut() = Some(dev.clone());
             // Cancelled while claiming: let it go again.
-            if this.state.done.get() {
+            if this.over() {
                 return this.release().await;
             }
             let tries = Rc::new(Cell::new(0u32));
@@ -245,7 +251,7 @@ impl Verify {
             if dev.call_future("VerifyStart", Some(&("any",).to_variant()), gio::DBusCallFlags::NONE, TIMEOUT).await.is_err() {
                 return this.finish(Outcome::Failed("Couldn't use the fingerprint reader. Use your password.".into())).await;
             }
-            if let Some(r) = this.state.reader.as_ref().filter(|_| !this.state.done.get()) {
+            if let Some(r) = this.state.reader.as_ref().filter(|_| !this.over()) {
                 r(Reader::Listening);
             }
         });
@@ -264,12 +270,17 @@ impl Verify {
 
     /// Stop waiting for a finger and let the reader go.
     pub fn cancel(&self) {
+        self.state.cancelled.set(true);
         let this = self.clone();
         glib::spawn_future_local(async move { this.finish(Outcome::Cancelled).await });
     }
 
     pub fn running(&self) -> bool {
-        !self.state.done.get()
+        !self.over()
+    }
+
+    fn over(&self) -> bool {
+        self.state.done.get() || self.state.cancelled.get()
     }
 
     async fn release(&self) {
@@ -288,6 +299,8 @@ impl Verify {
         if self.state.done.replace(true) {
             return;
         }
+        // A match or a failure that came in after a cancel isn't acted on.
+        let outcome = if self.state.cancelled.get() { Outcome::Cancelled } else { outcome };
         self.release().await;
         if let Some(f) = self.state.on_done.borrow_mut().take() {
             f(outcome);

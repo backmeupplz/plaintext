@@ -96,18 +96,21 @@ const CSS: &str = "
 .lock-or { margin-top: 8px; }
 .lock-form { margin-top: 18px; }
 .lock-kit { font-weight: normal; font-size: 0.9em; color: @pt_muted; margin: 12px 0 16px 0; }
-.lock-page.compact .lock-column { padding: 4px 0; margin-bottom: 0; }
+.lock-page.compact .lock-column { padding: 0; margin-bottom: 0; }
 .lock-page.compact .lock-who { margin-top: 2px; }
-.lock-page.compact .lock-targets { margin-top: 14px; }
+.lock-page.compact .lock-targets { margin-top: 6px; }
 .lock-page.compact .lock-target { min-width: 56px; min-height: 56px; box-shadow: none; }
 .lock-page.compact .lock-target.listening { animation: pt-listen-compact 2.6s ease-out infinite; }
 .lock-page.compact .lock-target.shake { outline-color: transparent; animation: pt-shake 420ms ease-in-out; }
 .lock-page.compact .lock-target image { -gtk-icon-size: 28px; }
 @keyframes pt-listen-compact { 0% { outline-color: alpha(@accent_color, 0.5); outline-offset: 0; } 75% { outline-color: alpha(@accent_color, 0); outline-offset: 12px; } 100% { outline-color: alpha(@accent_color, 0); outline-offset: 12px; } }
-.lock-page.compact .lock-status { margin-top: 6px; min-height: 22px; }
+.lock-page.compact .lock-status { margin-top: 6px; min-height: 40px; }
 .lock-page.compact .lock-or { margin-top: 2px; }
 .lock-page.compact .lock-form { margin-top: 8px; }
 .lock-page.compact .lock-kit { margin: 2px 0 4px 0; }
+/* The keyboard's focus ring over the pulse and the shake (after the compact rules, which it outweighs). */
+.lock-page .lock-target.listening:focus-visible:not(.shake) { animation: none; outline-color: alpha(@accent_color, 0.5); }
+.lock-page .lock-target.shake:focus-visible { outline-color: alpha(@accent_color, 0.5); }
 .navigation-sidebar > row.sidebar-gap { min-height: 12px; padding: 0; background: none; }
 ";
 

@@ -18,7 +18,7 @@ use zeroize::Zeroizing;
 const LARGE_MARK: u32 = 34;
 const SMALL_MARK: u32 = 20;
 /// What the lock screen says when its fingerprint is clicked while another app holds the reader.
-const BUSY: &str = "Another app is using the fingerprint reader. Plaintext will listen as soon as the reader is free.";
+const BUSY: &str = "Another app is using the fingerprint reader. Plaintext listens once it's free.";
 
 /// A short shake: that finger didn't match, or the reader wants another try.
 fn shake(target: &gtk::Button) {
@@ -162,7 +162,7 @@ pub fn unlock_screen(model: &Rc<Model>) -> gtk::Widget {
     let bin = adw::BreakpointBin::new();
     bin.set_size_request(300, 300);
     bin.set_child(Some(&tv));
-    let compact = adw::Breakpoint::new(adw::BreakpointCondition::parse("max-height: 600px").expect("condition"));
+    let compact = adw::Breakpoint::new(adw::BreakpointCondition::parse("max-height: 720px").expect("condition"));
     let (p, m) = (page.clone(), mark.clone());
     compact.connect_apply(move |_| {
         p.add_css_class("compact");
@@ -256,16 +256,22 @@ pub fn unlock_screen(model: &Rc<Model>) -> gtk::Widget {
                 },
                 move |o| {
                     w2.set(false);
-                    let Some(t) = t2.upgrade() else { return };
-                    t.remove_css_class("listening");
+                    let t = t2.upgrade();
+                    if let Some(t) = &t {
+                        t.remove_css_class("listening");
+                    }
                     match o {
                         Outcome::Matched => {
-                            t.add_css_class("matched");
+                            if let Some(t) = &t {
+                                t.add_css_class("matched");
+                            }
                             s2.set_text("Opening your vaults…");
                             m2.unlock_with_stored_sessions();
                         }
                         Outcome::Failed(text) => {
-                            shake(&t);
+                            if let Some(t) = &t {
+                                shake(t);
+                            }
                             s2.set_text(&text);
                             // The reader may be gone: Emergency Kit sign-in then stops asking for it.
                             let m3 = m2.clone();
