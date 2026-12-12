@@ -33,6 +33,8 @@ install -Dm644 -t "$usr/share/icons/hicolor/scalable/apps" "$here/$id.svg"
 install -Dm644 -t "$usr/share/icons/hicolor/256x256/apps" "$here/$id.png"
 install -Dm644 -t "$usr/share/polkit-1/actions" "$linux/$id.policy"
 install -Dm644 -t "$usr/share/licenses/plaintext-desktop" "$linux/../LICENSE"
+# The built-in brand logos' licenses and credits (Font Awesome's CC BY asks for them).
+install -Dm644 "$linux/../client/brands/LICENSE.md" "$usr/share/licenses/plaintext-desktop/BRANDS.md"
 mkdir -p "$usr/share/metainfo"
 sed -e "s/@VERSION@/$version/" -e "s/@DATE@/$(date -u +%F)/" "$here/$id.metainfo.xml" > "$usr/share/metainfo/$id.metainfo.xml"
 chmod -R u=rwX,go=rX "$usr" # whatever the umask (CI's gave the metainfo 664)

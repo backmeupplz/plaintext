@@ -36,6 +36,7 @@ modules:
       - install -Dm644 -t /app/share/icons/hicolor/256x256/apps linux/packaging/com.borodutch.Plaintext.png
       - install -Dm644 -t /app/share/metainfo linux/packaging/com.borodutch.Plaintext.metainfo.xml
       - install -Dm644 -t /app/share/licenses/com.borodutch.Plaintext LICENSE
+      - install -Dm644 client/brands/LICENSE.md /app/share/licenses/com.borodutch.Plaintext/BRANDS.md
     sources:
       - type: dir
         path: src

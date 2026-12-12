@@ -2412,3 +2412,72 @@ fn move_many_cut_short() {
     assert_eq!(alice.items(None, Some(work.clone()), "".into(), false).into_iter().filter(|i| i.title == "F").count(), 1);
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// Website icons: nothing is asked while the setting is off, an icon kept is sealed with the Account Key (no site
+/// name or image in the file), read back after a lock, and turning the setting off deletes it.
+#[test]
+fn site_icons_sealed_and_off() {
+    use std::sync::atomic::Ordering::SeqCst;
+    let url = server();
+    let (alice, dir) = app();
+    let r = alice.signup(url.clone(), "alice".into(), "pw".into(), Some("setup-code".into())).unwrap();
+    let a = r.account.id.clone();
+    let personal = alice.vaults()[0].id.clone();
+    let mut it = item_template("login".into());
+    it.title = "Borodutch Labs".into();
+    it.urls = vec!["https://accounts.google.com/signin".into()];
+    alice.put_item(a.clone(), personal.clone(), None, it).unwrap();
+    let row = &alice.items(None, None, "".into(), false)[0];
+    assert_eq!(row.icon_host, "accounts.google.com");
+    if cfg!(feature = "brands") {
+        assert_eq!(row.brand, "google");
+        assert!(brand_tile("google".into(), true).is_some_and(|t| t.path.starts_with('M') && t.w == 24.0));
+    } else {
+        assert!(row.brand.is_empty() && brand_tile("google".into(), true).is_none(), "no logos in the build");
+    }
+
+    // Off, as the app starts: no request at all.
+    let host = "icons.example.com".to_string();
+    let gets = || site_icons::GETS.load(SeqCst);
+    let before = gets();
+    assert!(alice.fetch_site_icon(a.clone(), host.clone()).is_none());
+    assert_eq!(gets(), before, "off: nothing went out");
+    // On, the site is asked. Tests never reach the network (every request fails as if offline), and an unreachable
+    // site isn't remembered as one without an icon: it's asked again.
+    alice.set_site_icons(true);
+    assert!(alice.fetch_site_icon(a.clone(), host.clone()).is_none());
+    assert!(alice.fetch_site_icon(a.clone(), host.clone()).is_none());
+    assert_eq!(gets(), before + 2);
+    // A local name or an IP address is never asked.
+    assert!(alice.fetch_site_icon(a.clone(), "nas.local".into()).is_none());
+    assert!(alice.fetch_site_icon(a.clone(), "192.168.1.1".into()).is_none());
+    assert_eq!(gets(), before + 2);
+
+    let mut img = vec![];
+    image::RgbaImage::from_pixel(32, 32, image::Rgba([10, 120, 220, 255])).write_to(&mut std::io::Cursor::new(&mut img), image::ImageFormat::Png).unwrap();
+    let png = site_icons::decode(&img).unwrap();
+    alice.acct(&a).unwrap().icons.lock().unwrap().put(host.clone(), Some(png.clone()));
+    alice.save_site_icons();
+    let file = dir.join("vaults").join(&a[..16]).join(site_icons::FILE);
+    let sealed = std::fs::read(&file).unwrap();
+    let has = |n: &[u8]| sealed.windows(n.len()).any(|w| w == n);
+    assert!(!has(host.as_bytes()) && !has(b"example") && !has(b"\x89PNG") && !has(b"iVBOR"), "the file shows neither the site nor the image");
+    // Fresh: given without asking again.
+    assert_eq!(alice.fetch_site_icon(a.clone(), host.clone()), Some(png.clone()));
+    assert_eq!(gets(), before + 2);
+    // Read back after a lock; another account's key can't open it.
+    alice.lock(false);
+    assert!(alice.site_icon(a.clone(), host.clone()).is_none() && alice.fetch_site_icon(a.clone(), host.clone()).is_none(), "locked: nothing");
+    alice.resume(url.clone(), r.unlock.clone().unwrap()).unwrap();
+    assert_eq!(alice.site_icon(a.clone(), host.clone()), Some(png.clone()));
+    let other = core::Account { id: core::crypto::random(), account_key: Zeroizing::new(core::crypto::random()) };
+    assert!(site_icons::Icons::new(&other, file.parent().unwrap().into()).get(&host).is_none());
+
+    // Off: forgotten here, and the file deleted.
+    alice.set_site_icons(false);
+    assert!(!file.exists());
+    assert!(alice.site_icon(a.clone(), host.clone()).is_none());
+    alice.set_site_icons(true);
+    assert!(alice.site_icon(a.clone(), host.clone()).is_none(), "nothing came back");
+    let _ = std::fs::remove_dir_all(dir);
+}

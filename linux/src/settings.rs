@@ -181,6 +181,13 @@ pub fn settings(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>) {
         m.reload();
     });
     items.add(&recent);
+    let icons = adw::SwitchRow::new();
+    icons.set_title("Website icons");
+    icons.set_subtitle("Get each site's icon from the site. Those sites, and your network, can see which ones you have accounts with.");
+    icons.set_active(model.settings.borrow().site_icons);
+    let m = model.clone();
+    icons.connect_active_notify(move |r| m.set_site_icons(r.is_active()));
+    items.add(&icons);
     page.add(&items);
 
     let links = adw::PreferencesGroup::new();

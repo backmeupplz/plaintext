@@ -10,6 +10,7 @@ mod face;
 mod files;
 mod fprint;
 mod home;
+mod icons;
 mod inbox;
 mod kit;
 mod model;

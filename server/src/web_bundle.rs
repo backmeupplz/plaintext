@@ -10,6 +10,6 @@ bundle![
     "lib/style.87a0d5f37202d28c.css",
     "lib/ui.ca933b5594280ec2.js",
     "pkg/plaintext_wasm.cbc9232cd1447b3b.js",
-    "pkg/plaintext_wasm_bg.fc91633870ed13a9.wasm",
+    "pkg/plaintext_wasm_bg.31fed0d874ec128a.wasm",
     "style.90cd85d1fa703ee8.css",
 ]

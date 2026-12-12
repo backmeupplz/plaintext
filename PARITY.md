@@ -77,7 +77,7 @@ The item `kind` is a free string (`core/src/item.rs`). The 1PUX importer maps al
 | Item locations | Map location; the mobile Nearby list | Planned | v2 | This needs an item-schema field. The Nearby lookup runs on the device, so the server never sees locations. |
 | Wi-Fi QR code | Generated from network name and password | Protocol ready, needs app UI | v2 | The app renders the QR code from the `wifi` item's fields. |
 | Expiry alerts | One alert per item on a date field; category defaults | Planned | v2 | `date` fields exist. An alert flag on a field and a Watchtower "expiring" check in core are needed. |
-| Rich icons / custom icons | Downloaded site icons; encrypted custom icons | Won't do | won't | Apps never fetch anything by an item's URL, because doing so leaks which sites you have accounts on (Bitwarden's BW06). Shipping a bundled icon set or encrypted custom icons stored as attachments is possible later without protocol work. |
+| Rich icons / custom icons | Downloaded site icons; encrypted custom icons | Done on Linux (site icons); custom icons won't | v1 | The Linux app shows a built-in brand logo (253 brands, matched by site or title, no network), else each site's own icon fetched from that site while Settings → Items → *Website icons* is on (the default), else a monogram (UI.md "Icons", DESIGN "Website icons"). Never an icon service or the Plaintext server, and the cache is sealed with the Account Key. The matcher, the logos and the fetcher are in the shared Rust (`plaintext_client::brands`, the ffi's `site_icons`); the Mac, Windows, iPhone, Android and web apps follow. Custom icons stored as attachments aren't planned. |
 
 ## 4. Password generator, usernames, masked email
 

@@ -1,4 +1,4 @@
-//! Shared widgets: the palette, the wordmark, monogram tiles, field rows, the strength meter.
+//! Shared widgets: the palette, the wordmark, the monogram, field rows, the strength meter.
 
 use crate::model::Model;
 use adw::prelude::*;
@@ -178,39 +178,36 @@ pub fn app_mark(size: i32) -> gtk::DrawingArea {
     d
 }
 
-/// The first letter of the title on a tint derived from it (never a website's favicon: that would leak the list).
-pub fn monogram(title: &str, size: i32) -> gtk::DrawingArea {
-    let d = gtk::DrawingArea::new();
-    d.set_content_width(size);
-    d.set_content_height(size);
-    d.set_valign(gtk::Align::Center);
+/// A tile's rounded square, `s` on a side, as the current path.
+pub fn rounded(cr: &cairo::Context, s: f64) {
+    let rad = s / 4.0;
+    cr.new_sub_path();
+    cr.arc(s - rad, rad, rad, -std::f64::consts::FRAC_PI_2, 0.0);
+    cr.arc(s - rad, s - rad, rad, 0.0, std::f64::consts::FRAC_PI_2);
+    cr.arc(rad, s - rad, rad, std::f64::consts::FRAC_PI_2, std::f64::consts::PI);
+    cr.arc(rad, rad, rad, std::f64::consts::PI, 1.5 * std::f64::consts::PI);
+    cr.close_path();
+}
+
+/// The first letter of the title on a tint derived from it: what an item shows with no logo (icons.rs).
+pub fn draw_monogram(cr: &cairo::Context, s: f64, title: &str) {
     let letter = title.trim().chars().next().map(|c| c.to_uppercase().collect::<String>()).unwrap_or_else(|| "?".into());
     let hue = (title.to_lowercase().chars().fold(7i64, |h, c| (h.wrapping_mul(31) + c as i64) & 0x7fff_ffff) % 360) as f32 / 360.0;
-    d.set_draw_func(move |_, cr, w, h| {
-        let dark = adw::StyleManager::default().is_dark();
-        let (r, g, b) = hsv(hue, 0.32, 0.78);
-        let s = w.min(h) as f64;
-        let rad = s / 4.0;
-        cr.new_sub_path();
-        cr.arc(s - rad, rad, rad, -std::f64::consts::FRAC_PI_2, 0.0);
-        cr.arc(s - rad, s - rad, rad, 0.0, std::f64::consts::FRAC_PI_2);
-        cr.arc(rad, s - rad, rad, std::f64::consts::FRAC_PI_2, std::f64::consts::PI);
-        cr.arc(rad, rad, rad, std::f64::consts::PI, 1.5 * std::f64::consts::PI);
-        cr.close_path();
-        cr.set_source_rgba(r, g, b, if dark { 0.22 } else { 0.35 });
-        cr.fill().ok();
-        let (r, g, b) = hsv(hue, if dark { 0.35 } else { 0.55 }, if dark { 0.9 } else { 0.42 });
-        cr.set_source_rgb(r, g, b);
-        let l = pangocairo::functions::create_layout(cr);
-        let mut fd = pango::FontDescription::from_string("Sans Semibold");
-        fd.set_absolute_size(s * 0.45 * pango::SCALE as f64);
-        l.set_font_description(Some(&fd));
-        l.set_text(&letter);
-        let (lw, lh) = l.pixel_size();
-        cr.move_to((s - lw as f64) / 2.0, (s - lh as f64) / 2.0);
-        pangocairo::functions::show_layout(cr, &l);
-    });
-    d
+    let dark = adw::StyleManager::default().is_dark();
+    let (r, g, b) = hsv(hue, 0.32, 0.78);
+    rounded(cr, s);
+    cr.set_source_rgba(r, g, b, if dark { 0.22 } else { 0.35 });
+    cr.fill().ok();
+    let (r, g, b) = hsv(hue, if dark { 0.35 } else { 0.55 }, if dark { 0.9 } else { 0.42 });
+    cr.set_source_rgb(r, g, b);
+    let l = pangocairo::functions::create_layout(cr);
+    let mut fd = pango::FontDescription::from_string("Sans Semibold");
+    fd.set_absolute_size(s * 0.45 * pango::SCALE as f64);
+    l.set_font_description(Some(&fd));
+    l.set_text(&letter);
+    let (lw, lh) = l.pixel_size();
+    cr.move_to((s - lw as f64) / 2.0, (s - lh as f64) / 2.0);
+    pangocairo::functions::show_layout(cr, &l);
 }
 
 fn hsv(h: f32, s: f32, v: f32) -> (f64, f64, f64) {

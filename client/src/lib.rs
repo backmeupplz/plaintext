@@ -17,9 +17,10 @@ use serde::de::DeserializeOwned;
 
 pub use plaintext_core;
 
+pub mod brands;
 pub mod import;
 #[cfg(not(target_arch = "wasm32"))]
-mod pqtls;
+pub mod pqtls;
 
 #[derive(Debug)]
 pub enum Error {

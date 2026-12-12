@@ -199,14 +199,19 @@ pub struct Model {
 impl Model {
     pub fn new() -> Rc<Model> {
         let dir = crate::store::data_dir();
+        let settings = Settings::load();
         let _ = std::fs::create_dir_all(&dir);
         let _ = std::fs::set_permissions(&dir, std::os::unix::fs::PermissionsExt::from_mode(0o700));
         let device = glib::host_name().to_string();
         let device = if device.is_empty() || device == "localhost" { "Linux".to_string() } else { device };
         Rc::new(Model {
-            core: Arc::new(PlaintextApp::new(dir.to_string_lossy().into_owned(), device)),
+            core: Arc::new({
+                let core = PlaintextApp::new(dir.to_string_lossy().into_owned(), device);
+                core.set_site_icons(settings.site_icons);
+                core
+            }),
             keys: Keychain::new(),
-            settings: RefCell::new(Settings::load()),
+            settings: RefCell::new(settings),
             hooks: RefCell::default(),
             locked: Cell::new(true),
             unlocking: Cell::new(false),
@@ -865,6 +870,7 @@ impl Model {
         self.query.borrow_mut().clear();
         self.clear_clipboard();
         crate::files::wipe(None);
+        crate::icons::clear();
         self.notices_shown.borrow_mut().clear();
         self.locked.set(true);
     }
@@ -1382,6 +1388,15 @@ impl Model {
         self.breached.borrow_mut().clear();
     }
 
+    /// Settings' "Website icons": off deletes the icons fetched so far and asks no site again.
+    pub fn set_site_icons(self: &Rc<Self>, on: bool) {
+        self.settings.borrow_mut().site_icons = on;
+        self.save_settings();
+        self.core.set_site_icons(on);
+        crate::icons::clear();
+        self.reload();
+    }
+
     pub fn set_breach_check(self: &Rc<Self>, on: bool) {
         self.settings.borrow_mut().breach_check = on;
         self.save_settings();
@@ -1814,6 +1829,8 @@ mod tests {
             has_totp: false,
             tags: vec![],
             updated,
+            brand: String::new(),
+            icon_host: String::new(),
         };
         let (a, b) = (item("a", 1), item("b", 2));
         assert_eq!(password_hash(&[a.clone(), b.clone()]), password_hash(&[b.clone(), a.clone()]));
@@ -1838,6 +1855,8 @@ mod tests {
             has_totp: false,
             tags: tags.iter().map(|t| t.to_string()).collect(),
             updated: 0,
+            brand: String::new(),
+            icon_host: String::new(),
         };
         let (kinds, tags) = kinds_and_tags(&[item("note", &["work"]), item("custom", &[]), item("login", &["b", "Work"]), item("note", &["work", "a"])]);
         assert_eq!(kinds, [("login".to_string(), 1), ("note".into(), 2), ("custom".into(), 1)]);

@@ -122,7 +122,8 @@ fn entry(m: &Rc<Model>, account: &str, e: &InboxEntry) -> gtk::Widget {
     match &e.content {
         InboxContent::Item { item } => {
             let row = hbox(12);
-            row.append(&ui::monogram(&item.title, 36));
+            // Someone else's item: its built-in logo, never a fetch.
+            row.append(&crate::icons::tile(m, &item.title, &plaintext_ffi::item_brand(item.title.clone(), item.urls.clone()), account, "", 36, false));
             let t = vbox(2);
             t.set_valign(gtk::Align::Center);
             t.append(&label(if item.title.is_empty() { "Untitled" } else { &item.title }, &[]));
@@ -241,7 +242,7 @@ fn pick_item(parent: &gtk::Button, m: &Rc<Model>, account: &str, to: &str) {
                 let title = if s.title.is_empty() { "Untitled".to_string() } else { s.title.clone() };
                 row.set_title(&glib::markup_escape_text(&title));
                 row.set_subtitle(&glib::markup_escape_text(&s.vault_name));
-                row.add_prefix(&ui::monogram(&s.title, 32));
+                row.add_prefix(&crate::icons::tile(&m, &s.title, &s.brand, &s.account_id, &s.icon_host, 32, false));
                 // Highlights like a button; activating only selects it.
                 row.set_activatable(true);
                 list.append(&row);

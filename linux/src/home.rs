@@ -1097,7 +1097,7 @@ fn item_row(model: &Rc<Model>, s: &ItemSummary) -> gtk::ListBoxRow {
     let h = hbox(12);
     h.set_margin_top(6);
     h.set_margin_bottom(6);
-    h.append(&ui::monogram(&s.title, 36));
+    h.append(&crate::icons::tile(model, &s.title, &s.brand, &s.account_id, &s.icon_host, 36, false));
     let v = vbox(2);
     v.set_hexpand(true);
     v.set_valign(gtk::Align::Center);
@@ -1262,7 +1262,8 @@ fn detail(model: &Rc<Model>, r: &ItemRef) -> (gtk::Widget, String) {
 
     let body = vbox(12);
     let top = hbox(14);
-    top.append(&ui::monogram(&d.title, 56));
+    let brand = plaintext_ffi::item_brand(d.title.clone(), d.urls.clone());
+    top.append(&crate::icons::tile(model, &d.title, &brand, &r.account, &plaintext_ffi::site_icon_host(d.urls.clone()), 56, true));
     let tv2 = vbox(2);
     tv2.set_valign(gtk::Align::Center);
     tv2.append(&label(&title, &["title-2"]));

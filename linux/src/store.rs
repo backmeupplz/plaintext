@@ -93,6 +93,8 @@ pub struct Settings {
     pub sort_recent: bool,
     /// Watchtower asks Have I Been Pwned about each password (opt-in).
     pub breach_check: bool,
+    /// Items without a built-in logo show their website's own icon, asked from the site (on unless turned off).
+    pub site_icons: bool,
     pub gen_account: GenOptions,
     pub gen_item: GenOptions,
     /// This computer's sessions of each account still to end, newest (the current one) last. Ids aren't secret.
@@ -126,6 +128,7 @@ impl Default for Settings {
             recent_servers: vec![],
             sort_recent: false,
             breach_check: false,
+            site_icons: true,
             gen_account: GenOptions { kind: GenKind::Words, ..Default::default() },
             gen_item: GenOptions::default(),
             session_ids: HashMap::new(),

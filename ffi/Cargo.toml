@@ -17,9 +17,13 @@ base64 = "0.22"
 # The authenticatorData in an attestation object, which Apple's security-key API answers with.
 ciborium = "0.2"
 hex = "0.4"
+serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 uniffi = "0.33"
 zeroize = "1"
+# Website icons (site_icons.rs): asked from each site, and the images it sends decoded here, PNG, ICO, JPEG and WebP only.
+ureq = { version = "3", default-features = false, features = ["rustls"] }
+image = { version = "0.25", default-features = false, features = ["png", "ico", "jpeg", "webp"] }
 
 # A USB security key asked by the Mac app itself (`usb_key`), as the CLI does; the Linux app turns it on with `usb-key`
 # (it links libudev, which the other builds of the ffi on Linux, such as the Windows bindings', don't have).
@@ -30,6 +34,10 @@ ctap-hid-fido2 = "3.6"
 
 [features]
 usb-key = ["dep:ctap-hid-fido2"]
+# The built-in brand logos (`brand_tile`, `ItemSummary::brand`): an app that turns this on ships
+# client/brands/LICENSE.md with it, whose credits Font Awesome's CC BY asks for. The Linux app does; elsewhere the
+# logos aren't in the build, and items have no brand.
+brands = []
 
 [dev-dependencies]
 plaintext-server = { path = "../server" }

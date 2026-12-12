@@ -457,6 +457,10 @@ pub struct ItemSummary {
     pub tags: Vec<String>,
     /// Unix milliseconds.
     pub updated: u64,
+    /// The built-in logo it shows (`brand_tile`), or "".
+    pub brand: String,
+    /// Where its website icon comes from (`site_icon`), or "".
+    pub icon_host: String,
 }
 
 #[derive(uniffi::Record, Clone, Debug, PartialEq)]
@@ -1131,6 +1135,8 @@ struct Acct {
     saves: bool,
     session: Mutex<S>,
     info: RwLock<AccountInfo>,
+    /// Its fetched website icons (site_icons.rs), apart from `session` so a sync never holds them up.
+    icons: Mutex<site_icons::Icons>,
     /// Calls waiting for `session`: a sync stops for them (`sync`).
     waiting: std::sync::atomic::AtomicUsize,
 }
@@ -1226,6 +1232,10 @@ pub struct PlaintextApp {
     /// Moved (under `pending`'s lock) by each new or cancelled sign-in, so a
     /// failed finish puts back only a sign-in nothing replaced or cancelled.
     pending_gen: std::sync::atomic::AtomicU64,
+    /// Website icons may be fetched (`set_site_icons`); off until the app says.
+    site_icons: std::sync::atomic::AtomicBool,
+    /// Moved by every `set_site_icons`, so a fetch that started before keeps nothing.
+    icon_run: std::sync::atomic::AtomicU64,
 }
 
 /// A new device's open pairing mailbox (DESIGN "Signing in by showing a code"):
@@ -1326,7 +1336,7 @@ impl PlaintextApp {
     /// names this device in the session list.
     #[uniffi::constructor]
     pub fn new(dir: String, device: String) -> Self {
-        PlaintextApp { dir: dir.into(), device, accounts: RwLock::default(), rows: RwLock::default(), vaults: RwLock::default(), pending: Mutex::default(), pending_gen: Default::default() }
+        PlaintextApp { dir: dir.into(), device, accounts: RwLock::default(), rows: RwLock::default(), vaults: RwLock::default(), pending: Mutex::default(), pending_gen: Default::default(), site_icons: Default::default(), icon_run: Default::default() }
     }
 
     // ----- Accounts -----
@@ -1509,6 +1519,9 @@ impl PlaintextApp {
     /// keychain can resume them), also end them on the server, in the background.
     pub fn lock(&self, end_sessions: bool) {
         let gone = std::mem::take(&mut *self.accounts.write().expect("lock"));
+        if self.site_icons.load(std::sync::atomic::Ordering::SeqCst) {
+            site_icons::save_icons(&gone);
+        }
         self.rows.write().expect("lock").clear();
         self.vaults.write().expect("lock").clear();
         if end_sessions {
@@ -2549,6 +2562,8 @@ fn summary(r: &Row) -> ItemSummary {
         has_totp: !i.totp.is_empty(),
         tags: i.tags.clone(),
         updated: i.updated,
+        brand: site_icons::brand_of(&i.title, &i.urls),
+        icon_host: site_icons::icon_host(&i.urls),
     }
 }
 
@@ -2998,6 +3013,9 @@ impl PlaintextApp {
     /// on a thread to wait for, since one left running would be cut short with the process.
     pub fn lock_for_exit(&self) -> std::thread::JoinHandle<()> {
         let gone = std::mem::take(&mut *self.accounts.write().expect("lock"));
+        if self.site_icons.load(std::sync::atomic::Ordering::SeqCst) {
+            site_icons::save_icons(&gone);
+        }
         self.rows.write().expect("lock").clear();
         self.vaults.write().expect("lock").clear();
         std::thread::spawn(move || {
@@ -3203,7 +3221,8 @@ impl PlaintextApp {
     fn start_with(&self, s: S, server: String, saves: bool) -> Res<AccountInfo> {
         let id = hex::encode(s.account.id);
         let info = AccountInfo { id: id.clone(), server: server.clone(), username: s.username().into(), admin: s.admin, fingerprint: s.me().fingerprint(), pending: false, problems: vec![], problem_vaults: vec![], problem_unsent: vec![], plan: None, notice: None };
-        let a = Arc::new(Acct { id: id.clone(), server, saves, info: RwLock::new(info), session: Mutex::new(s), waiting: Default::default() });
+        let icons = Mutex::new(site_icons::Icons::new(&s.account, self.dir_for(&s.account)));
+        let a = Arc::new(Acct { id: id.clone(), server, saves, info: RwLock::new(info), session: Mutex::new(s), waiting: Default::default(), icons });
         {
             let mut accounts = self.accounts.write().expect("lock");
             accounts.retain(|x| x.id != id);
@@ -3333,6 +3352,9 @@ impl PlaintextApp {
 }
 
 pub mod webauthn;
+
+mod site_icons;
+pub use site_icons::{BrandTile, brand_tile, item_brand, site_icon_host};
 
 #[cfg(any(target_os = "macos", feature = "usb-key"))]
 pub mod usb_key;
