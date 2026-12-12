@@ -27,7 +27,7 @@ The bar is "calm, fast and obvious". Opening the app, finding a login and copyin
 - **Loading** (the Linux app now; the Mac, Windows and the web app to follow). No spinners.
   - **What's known shows at once.** A page keeps what it last read for the session (a lock forgets it) and shows that straight away while it reads again behind it. A read that fails keeps what was there. Agents are read after the unlock's first sync, so the page opens with them.
   - **A first load over about 200 ms shows a skeleton shaped like its rows:** a soft block in the line color where the icon goes, two for the title and subtitle, one for the row's button or switch, three rows in all. A quicker load shows nothing in between. The blocks are static, with no shimmer, so drawing them costs nothing, and the data's rows take their place.
-  - **An action keeps its button's label and size,** greyed out until it's done. Work that takes longer says what it's doing over a thin progress bar ("Checking 40 of 200 passwords"). Without a count to show, the bar moves a few times a second, and not at all when animations are off.
+  - **An action keeps its button's label and size,** greyed out until it's done. Work that takes longer says what it's doing over a thin progress bar ("Checking 40 of 200 passwords"). Without a count to show, the bar fills a step a few times a second, slower as it goes, never every frame, and not at all when animations are off.
   - **A code on its way** (a QR code to scan) shows a QR-shaped outline in its place.
 
 ## Voice

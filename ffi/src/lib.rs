@@ -715,7 +715,7 @@ pub struct AuditData {
     pub action: String,
 }
 
-#[derive(uniffi::Record, Clone)]
+#[derive(uniffi::Record, Clone, PartialEq)]
 pub struct SessionData {
     pub id: String,
     pub device: String,
@@ -724,7 +724,7 @@ pub struct SessionData {
 }
 
 /// The account's security keys for signing in: any at all means a new device needs one.
-#[derive(uniffi::Record, Clone)]
+#[derive(uniffi::Record, Clone, PartialEq)]
 pub struct SigninKeysData {
     pub keys: Vec<SigninKeyData>,
     pub codes_left: u32,
@@ -735,7 +735,7 @@ pub struct SigninKeysData {
     pub let_in: bool,
 }
 
-#[derive(uniffi::Record, Clone)]
+#[derive(uniffi::Record, Clone, PartialEq)]
 pub struct SigninKeyData {
     pub id: Vec<u8>,
     pub name: String,

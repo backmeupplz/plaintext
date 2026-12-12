@@ -81,8 +81,9 @@ pub type AgentsRead = Result<(Vec<AgentInfo>, HashSet<String>), String>;
 #[derive(Default)]
 pub struct Cache {
     pub agents: HashMap<String, AgentsRead>,
-    /// Each account's latest agents read: an older one finishing after it doesn't overwrite what it read.
-    agent_reads: HashMap<String, u32>,
+    /// Each account's agents reads, numbered as they start, and the newest one that has landed: an older one finishing
+    /// after it doesn't overwrite what it read. Kept through signing out, so a read from before can't pass for a new one.
+    agent_reads: HashMap<String, (u32, u32)>,
     pub sessions: HashMap<String, Vec<SessionData>>,
     pub signin_keys: HashMap<String, SigninKeysData>,
     /// By `account/vault`: its members and, for its owners, its activity.
@@ -930,7 +931,6 @@ impl Model {
         {
             let mut c = self.cache.borrow_mut();
             c.agents.remove(id);
-            c.agent_reads.remove(id);
             c.sessions.remove(id);
             c.signin_keys.remove(id);
             c.members.retain(|k, _| !k.starts_with(&format!("{id}/")));
@@ -1109,7 +1109,16 @@ impl Model {
                 this.lock();
             }
             // Agents opens at once: each account's are read after its first sync, and again when the page opens.
-            let ids: Vec<String> = this.accounts.borrow().iter().map(|a| a.id.clone()).filter(|id| !this.cache.borrow().agent_reads.contains_key(id)).collect();
+            let ids: Vec<String> = this
+                .accounts
+                .borrow()
+                .iter()
+                .map(|a| a.id.clone())
+                .filter(|id| {
+                    let c = this.cache.borrow();
+                    !c.agents.contains_key(id) && c.agent_reads.get(id).is_none_or(|(started, landed)| started == landed)
+                })
+                .collect();
             for id in ids {
                 this.load_agents(&id);
             }
@@ -1129,8 +1138,8 @@ impl Model {
         let read = {
             let mut c = self.cache.borrow_mut();
             let n = c.agent_reads.entry(account.to_string()).or_default();
-            *n += 1;
-            *n
+            n.0 += 1;
+            n.0
         };
         let (this, a, e) = (self.clone(), account.to_string(), self.epoch.get());
         glib::spawn_future_local(async move {
@@ -1142,17 +1151,22 @@ impl Model {
                     Ok::<_, PlaintextError>((l, verified))
                 })
                 .await;
-            if this.epoch.get() != e || this.locked.get() || this.cache.borrow().agent_reads.get(&a) != Some(&read) {
+            if this.epoch.get() != e || this.locked.get() || this.account(&a).is_none() {
                 return;
             }
             {
                 let mut c = this.cache.borrow_mut();
+                let Some(n) = c.agent_reads.get_mut(&a).filter(|n| n.1 < read) else { return };
+                n.1 = read;
                 if r.is_err() && matches!(c.agents.get(&a), Some(Ok(_))) {
                     return;
                 }
                 c.agents.insert(a, r.map_err(|e| error_text(&e)));
             }
-            this.redraw();
+            // Only the Agents page shows them; redrawing the lists for nothing would cost a full refill.
+            if this.page.get() == Some(Page::Agents) {
+                this.redraw();
+            }
         });
     }
 

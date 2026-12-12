@@ -309,7 +309,10 @@ pub fn skeleton_rows(list: &gtk::ListBox, rows: usize, suffix: Option<i32>) {
         row.set_activatable(false);
         row.set_selectable(false);
         row.set_focusable(false);
-        row.update_property(&[gtk::accessible::Property::Label("Loading")]);
+        // Said once, not once a row.
+        if i == 0 {
+            row.update_property(&[gtk::accessible::Property::Label("Loading")]);
+        }
         let h = hbox(12);
         h.set_margin_top(12);
         h.set_margin_bottom(12);
@@ -331,17 +334,17 @@ pub fn skeleton_rows(list: &gtk::ListBox, rows: usize, suffix: Option<i32>) {
     }
 }
 
-/// A thin bar under words saying what's being done, for work with no count to show. It moves five times a second
-/// until it leaves the window (not every frame, and not at all while GTK's animations are off).
+/// A thin bar under words saying what's being done, for work with no count to show (a few requests, not one per item).
+/// It fills a little five times a second, slower as it goes, until it leaves the window: set steps, not `pulse`, whose
+/// sliding block GTK draws every frame. Still while GTK's animations are off.
 pub fn bar() -> gtk::ProgressBar {
     let b = gtk::ProgressBar::new();
     b.add_css_class("thin");
-    b.set_pulse_step(0.1);
     if gtk::Settings::default().is_some_and(|s| s.is_gtk_enable_animations()) {
         let w = b.downgrade();
         glib::timeout_add_local(std::time::Duration::from_millis(200), move || match w.upgrade() {
             Some(b) if b.root().is_some() => {
-                b.pulse();
+                b.set_fraction(b.fraction() + (0.9 - b.fraction()) * 0.15);
                 glib::ControlFlow::Continue
             }
             _ => glib::ControlFlow::Break,

@@ -893,7 +893,6 @@ fn qr_placeholder(size: i32) -> gtk::Overlay {
     let o = gtk::Overlay::new();
     o.set_child(Some(&frame));
     o.set_halign(gtk::Align::Center);
-    o.update_property(&[gtk::accessible::Property::Label("Opening a code")]);
     let corner = size * 27 / 100;
     for (h, v, s) in [(gtk::Align::Start, gtk::Align::Start, corner), (gtk::Align::End, gtk::Align::Start, corner), (gtk::Align::Start, gtk::Align::End, corner), (gtk::Align::End, gtk::Align::End, corner / 2)] {
         let b = ui::block(s, s);

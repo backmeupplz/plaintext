@@ -262,31 +262,42 @@ impl State {
         v.reads.set(read);
         let owner = self.model.vault(&v.account, &v.id).is_some_and(|x| x.role == Some(Role::Owner));
         let (w, vw, a, i) = (Rc::downgrade(self), Rc::downgrade(v), v.account.clone(), v.id.clone());
-        let m = self.model.clone();
+        let (m, e) = (self.model.clone(), self.model.epoch());
         let key = format!("{a}/{i}");
         glib::spawn_future_local(async move {
+            // Still this read, of an account still open since it started.
+            let current = |m: &Model| m.epoch() == e && !m.locked.get() && m.account(&a).is_some();
             // The members first: they're this computer's copy of the roster, so they show before the activity, which
             // the server keeps, comes back.
             let (a2, i2) = (a.clone(), i.clone());
             let r = m.call(move |c| c.members(a2, i2)).await;
-            let (Some(st), Some(v)) = (w.upgrade(), vw.upgrade()) else { return };
-            if v.reads.get() != read {
-                return;
-            }
-            let members = match r {
-                Ok(l) => l,
-                Err(e) => {
-                    *v.members.borrow_mut() = Some(Err(error_text(&e)));
-                    return st.fill_vault(&v);
+            let members = {
+                let (Some(st), Some(v)) = (w.upgrade(), vw.upgrade()) else { return };
+                if v.reads.get() != read || !current(&m) {
+                    return;
+                }
+                match r {
+                    Ok(l) => {
+                        *v.members.borrow_mut() = Some(Ok(l.clone()));
+                        st.fill_vault(&v);
+                        l
+                    }
+                    // Reading them again failed: the ones shown stay.
+                    Err(_) if matches!(*v.members.borrow(), Some(Ok(_))) => return,
+                    Err(x) => {
+                        *v.members.borrow_mut() = Some(Err(error_text(&x)));
+                        return st.fill_vault(&v);
+                    }
                 }
             };
-            *v.members.borrow_mut() = Some(Ok(members.clone()));
-            st.fill_vault(&v);
-            let audit = if owner { m.call(move |c| c.audit(a, i).unwrap_or_default()).await } else { vec![] };
+            let (a2, i2) = (a.clone(), i.clone());
+            let audit = if owner { m.call(move |c| c.audit(a2, i2).ok()).await } else { Some(vec![]) };
             let (Some(st), Some(v)) = (w.upgrade(), vw.upgrade()) else { return };
-            if v.reads.get() != read {
+            if v.reads.get() != read || !current(&m) {
                 return;
             }
+            // Not read this time: the activity shown stays.
+            let Some(audit) = audit else { return };
             *v.audit.borrow_mut() = audit.clone();
             m.cache.borrow_mut().members.insert(key, (members, audit));
             st.fill_vault(&v);
@@ -311,7 +322,8 @@ impl State {
                 Some(Err(e)) => e.clone(),
                 Some(Ok(l)) => l.iter().map(|x| format!("{}{:?}{}{:?}", x.username, x.role, x.verified, x.expires)).collect::<Vec<_>>().join(","),
             },
-            view.audit.borrow().len()
+            // The server keeps the newest 1000: past that, a new entry changes the first, not the count.
+            view.audit.borrow().first().map(|e| format!("{}{}{}/{}", e.ts, e.username, e.action, view.audit.borrow().len())).unwrap_or_default()
         );
         if *view.shown.borrow() == sig {
             return;

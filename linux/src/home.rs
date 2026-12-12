@@ -1780,7 +1780,8 @@ impl WatchHeader {
             if !self.ticking.replace(true) {
                 let (bar, status, p, ticking) = (self.bar.downgrade(), self.status.downgrade(), m.breach_progress.clone(), self.ticking.clone());
                 glib::timeout_add_local(std::time::Duration::from_millis(250), move || match (bar.upgrade(), status.upgrade()) {
-                    (Some(bar), Some(status)) if bar.is_visible() => {
+                    // Off screen (Watchtower left) or done: `fill` starts it again when it's shown.
+                    (Some(bar), Some(status)) if bar.is_visible() && bar.is_mapped() => {
                         show_breach_progress(&bar, &status, &p);
                         glib::ControlFlow::Continue
                     }
@@ -1808,7 +1809,7 @@ fn show_breach_progress(bar: &gtk::ProgressBar, status: &gtk::Label, p: &[std::s
     use std::sync::atomic::Ordering;
     let (done, total) = (p[0].load(Ordering::SeqCst), p[1].load(Ordering::SeqCst));
     bar.set_fraction(if total == 0 { 0.0 } else { done as f64 / total as f64 });
-    status.set_text(&if total == 0 { "Checking your passwords…".to_string() } else { format!("Checking {done} of {total} passwords") });
+    status.set_text(&if total == 0 { "Checking your passwords…".to_string() } else { format!("Checking {done} of {}", crate::model::count(total, "password", "passwords")) });
 }
 
 /// Watchtower found nothing, and the breach check (when on) has finished.

@@ -9,7 +9,7 @@ use crate::ui::{self, boxed_list, label, vbox};
 use adw::prelude::*;
 use gtk::glib;
 use plaintext_ffi::{SigninKeyAnswer, SigninKeysData};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use zeroize::Zeroizing;
 
@@ -42,9 +42,13 @@ pub fn group_for(model: &Rc<Model>, k: &Known) -> adw::PreferencesGroup {
     let have: Rc<RefCell<Vec<Vec<u8>>>> = Rc::default();
     let fill: Rc<RefCell<Option<Rc<dyn Fn()>>>> = Rc::default();
     let f2 = Rc::downgrade(&fill);
+    // The latest read: an older one finishing after it doesn't bring back a key removed since.
+    let reads = Rc::new(Cell::new(0u32));
     let (m, kk, l, gw, aw, have2) = (model.clone(), k.clone(), list.downgrade(), g.downgrade(), add.downgrade(), have.clone());
     *fill.borrow_mut() = Some(Rc::new(move || {
         let (Some(l), Some(f), Some(g), Some(add)) = (l.upgrade(), f2.upgrade(), gw.upgrade(), aw.upgrade()) else { return };
+        let read = reads.get() + 1;
+        reads.set(read);
         // The keys read last show at once (UI.md: what's known shows at once), unless a change here put them out of date
         // (`changed`).
         let known = m.cache.borrow().signin_keys.get(&kk.id).cloned();
@@ -55,26 +59,33 @@ pub fn group_for(model: &Rc<Model>, k: &Known) -> adw::PreferencesGroup {
                 l.set_visible(true);
                 // A key's row: its icon, name and when it was added, and Remove.
                 ui::skeleton_rows(&l, 3, Some(80));
+                // The list's frame too, or a quick read would flash an empty one.
+                ui::reveal_later(&l);
             }
         }
-        let (m, kk, l, gw, aw, have) = (m.clone(), kk.clone(), l.downgrade(), gw.clone(), aw.clone(), have2.clone());
+        let (m, kk, l, gw, aw, have, reads) = (m.clone(), kk.clone(), l.downgrade(), gw.clone(), aw.clone(), have2.clone(), reads.clone());
         let e = m.epoch();
         glib::spawn_future_local(async move {
             let id = kk.id.clone();
             let r = m.call(move |c| c.signin_keys(id)).await;
             let (Some(l), Some(g), Some(add)) = (l.upgrade(), gw.upgrade(), aw.upgrade()) else { return };
-            if m.epoch() != e {
+            if m.epoch() != e || reads.get() != read || m.account(&kk.id).is_none() {
                 return;
             }
+            let known = m.cache.borrow().signin_keys.get(&kk.id).cloned();
             match r {
+                // Drawn already, from what was kept: drawing it again would lose the focus, and put back the switch
+                // under an open dialog.
+                Ok(d) if known.as_ref() == Some(&d) => {}
                 Ok(d) => {
                     m.cache.borrow_mut().signin_keys.insert(kk.id.clone(), d.clone());
                     draw(&l, &g, &add, &have, &m, &kk, &f, d);
                 }
                 // Reading them again failed: the ones read before stay.
-                Err(_) if m.cache.borrow().signin_keys.contains_key(&kk.id) => {}
+                Err(_) if known.is_some() => {}
                 Err(x) => {
                     l.remove_all();
+                    l.set_opacity(1.0);
                     let row = adw::ActionRow::new();
                     row.set_title(&glib::markup_escape_text(&error_text(&x)));
                     let retry = ui::button("Try again", &["flat"]);
@@ -111,6 +122,7 @@ pub fn group_for(model: &Rc<Model>, k: &Known) -> adw::PreferencesGroup {
 #[allow(clippy::too_many_arguments)]
 fn draw(l: &gtk::ListBox, g: &adw::PreferencesGroup, add: &gtk::Button, have: &Rc<RefCell<Vec<Vec<u8>>>>, m: &Rc<Model>, kk: &Known, f: &Rc<RefCell<Option<Rc<dyn Fn()>>>>, data: SigninKeysData) {
     l.remove_all();
+    l.set_opacity(1.0);
     g.set_description(Some(&description(&data)));
     add.set_visible(true);
     l.set_visible(!data.keys.is_empty());
