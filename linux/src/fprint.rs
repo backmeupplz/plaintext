@@ -74,6 +74,23 @@ pub enum Outcome {
     Cancelled,
 }
 
+/// What a check started with [`Verify::start_when_free`] is doing, before it ends.
+#[derive(Debug, PartialEq)]
+pub enum Reader {
+    /// Another app has the reader (a desktop lock screen that read a finger, `sudo` waiting for one): asked again
+    /// about once a second.
+    Busy,
+    /// Claimed and waiting for a finger.
+    Listening,
+}
+
+pub const BUSY: &str = "Another app is using the fingerprint reader. Use your password, or try again.";
+
+/// fprintd's answer when another program has claimed the reader.
+fn in_use(e: &glib::Error) -> bool {
+    gio::DBusError::remote_error(e).as_deref() == Some("net.reactivated.Fprint.Error.AlreadyInUse") || e.message().contains("AlreadyInUse")
+}
+
 /// A failed check's reason without "Use your password", for a place that has no password to fall back on.
 pub fn reason(text: &str) -> &str {
     text.split(" Use your password").next().unwrap_or(text)
@@ -91,6 +108,8 @@ struct VerifyState {
     done: Cell<bool>,
     signal: RefCell<Option<glib::SignalHandlerId>>,
     progress: Box<dyn Fn(&str)>,
+    /// Set for a check that waits out a busy reader.
+    reader: Option<Box<dyn Fn(Reader)>>,
     on_done: RefCell<Option<Box<dyn FnOnce(Outcome)>>>,
 }
 
@@ -119,31 +138,52 @@ impl Verify {
     /// Claim the reader and wait for a finger. `progress` gets a sentence to show ("Lift your finger and try again");
     /// `on_done` gets the outcome once (a check cancelled mid-Claim may report before its delayed release; the next check waits for it).
     pub fn start(progress: impl Fn(&str) + 'static, on_done: impl FnOnce(Outcome) + 'static) -> Verify {
+        Self::begin(Box::new(progress), None, Box::new(on_done))
+    }
+
+    /// Like [`Verify::start`], but a reader another app holds isn't the end: it's claimed again about once a second
+    /// until it's free (cancel to stop). `reader` hears when it's busy and when it listens.
+    pub fn start_when_free(progress: impl Fn(&str) + 'static, reader: impl Fn(Reader) + 'static, on_done: impl FnOnce(Outcome) + 'static) -> Verify {
+        Self::begin(Box::new(progress), Some(Box::new(reader)), Box::new(on_done))
+    }
+
+    fn begin(progress: Box<dyn Fn(&str)>, reader: Option<Box<dyn Fn(Reader)>>, on_done: Box<dyn FnOnce(Outcome)>) -> Verify {
         let v = Verify {
             state: Rc::new(VerifyState {
                 device: RefCell::new(None),
                 done: Cell::new(false),
                 signal: RefCell::new(None),
-                progress: Box::new(progress),
-                on_done: RefCell::new(Some(Box::new(on_done))),
+                progress,
+                reader,
+                on_done: RefCell::new(Some(on_done)),
             }),
         };
         let this = v.clone();
         glib::spawn_future_local(async move {
             let Ok(dev) = device().await else { return this.finish(Outcome::Failed("The fingerprint reader isn't available. Use your password.".into())).await };
-            // An earlier check still letting go of the reader (bounded: each of its calls times out).
-            while held(0) > 0 && !this.state.done.get() {
-                glib::timeout_future(std::time::Duration::from_millis(50)).await;
-            }
-            if this.state.done.get() {
-                return;
-            }
-            held(1);
-            if let Err(e) = dev.call_future("Claim", Some(&("",).to_variant()), gio::DBusCallFlags::NONE, TIMEOUT).await {
+            let mut told_busy = false;
+            loop {
+                // An earlier check still letting go of the reader (bounded: each of its calls times out).
+                while held(0) > 0 && !this.state.done.get() {
+                    glib::timeout_future(std::time::Duration::from_millis(50)).await;
+                }
+                if this.state.done.get() {
+                    return;
+                }
+                held(1);
+                let Err(e) = dev.call_future("Claim", Some(&("",).to_variant()), gio::DBusCallFlags::NONE, TIMEOUT).await else { break };
                 held(-1);
-                let busy = e.message().contains("AlreadyInUse") || e.to_string().contains("AlreadyInUse");
-                let text = if busy { "Another app is using the fingerprint reader. Use your password, or try again." } else { "Couldn't use the fingerprint reader. Use your password." };
-                return this.finish(Outcome::Failed(text.into())).await;
+                let busy = in_use(&e);
+                match &this.state.reader {
+                    // Not holding `held` while it waits: a check of this app's own mustn't queue behind it.
+                    Some(r) if busy => {
+                        if !std::mem::replace(&mut told_busy, true) {
+                            r(Reader::Busy);
+                        }
+                        glib::timeout_future(std::time::Duration::from_secs(1)).await;
+                    }
+                    _ => return this.finish(Outcome::Failed((if busy { BUSY } else { "Couldn't use the fingerprint reader. Use your password." }).into())).await,
+                }
             }
             *this.state.device.borrow_mut() = Some(dev.clone());
             // Cancelled while claiming: let it go again.
@@ -194,7 +234,10 @@ impl Verify {
             });
             *this.state.signal.borrow_mut() = Some(id);
             if dev.call_future("VerifyStart", Some(&("any",).to_variant()), gio::DBusCallFlags::NONE, TIMEOUT).await.is_err() {
-                this.finish(Outcome::Failed("Couldn't use the fingerprint reader. Use your password.".into())).await;
+                return this.finish(Outcome::Failed("Couldn't use the fingerprint reader. Use your password.".into())).await;
+            }
+            if let Some(r) = this.state.reader.as_ref().filter(|_| !this.state.done.get()) {
+                r(Reader::Listening);
             }
         });
         v
@@ -267,6 +310,8 @@ mod tests {
         assert_eq!(remote("org.freedesktop.DBus.Error.NoReply"), Status::NoAnswer);
         assert_eq!(remote("net.reactivated.Fprint.Error.PermissionDenied"), Status::NoAnswer);
         assert_eq!(status_of(&glib::Error::new(gio::IOErrorEnum::TimedOut, "x")), Status::NoAnswer);
+        assert!(in_use(&gio::DBusError::new_for_dbus_error("net.reactivated.Fprint.Error.AlreadyInUse", "Device was already claimed")));
+        assert!(!in_use(&gio::DBusError::new_for_dbus_error("net.reactivated.Fprint.Error.PermissionDenied", "x")));
         assert_eq!(reason("Another app is using the fingerprint reader. Use your password, or try again."), "Another app is using the fingerprint reader.");
     }
 }

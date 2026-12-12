@@ -80,6 +80,34 @@ const CSS: &str = "
 .warning-note { color: @warning_color; }
 .tag { background: @card_bg_color; border-radius: 6px; padding: 4px 8px; color: @pt_muted; }
 .choice { padding: 6px; }
+.lock-column { padding: 32px 0; margin-bottom: 96px; }
+.lock-who { margin-top: 6px; }
+.lock-targets { margin-top: 44px; }
+.lock-target { min-width: 96px; min-height: 96px; padding: 0; border-radius: 9999px; background: alpha(@accent_color, 0.12); color: @accent_color; box-shadow: 0 0 56px 6px alpha(@accent_color, 0.10); transition: background 300ms ease-out, color 300ms ease-out; }
+.lock-target:hover { background: alpha(@accent_color, 0.18); }
+.lock-target:active { background: alpha(@accent_color, 0.26); }
+.lock-target image { -gtk-icon-size: 48px; }
+.lock-target.listening { outline-style: solid; outline-width: 2px; animation: pt-listen 2.6s ease-out infinite; }
+.lock-target.matched { background: @accent_bg_color; color: @accent_fg_color; box-shadow: 0 0 56px 10px alpha(@accent_color, 0.22); }
+.lock-target.shake { outline-color: transparent; animation: pt-shake 420ms ease-in-out; }
+@keyframes pt-listen { 0% { outline-color: alpha(@accent_color, 0.5); outline-offset: 0; } 75% { outline-color: alpha(@accent_color, 0); outline-offset: 18px; } 100% { outline-color: alpha(@accent_color, 0); outline-offset: 18px; } }
+@keyframes pt-shake { 0% { transform: translateX(0); } 20% { transform: translateX(-10px); } 40% { transform: translateX(8px); } 60% { transform: translateX(-6px); } 80% { transform: translateX(3px); } 100% { transform: translateX(0); } }
+.lock-status { margin-top: 16px; min-height: 42px; }
+.lock-or { margin-top: 8px; }
+.lock-form { margin-top: 18px; }
+.lock-kit { font-weight: normal; font-size: 0.9em; color: @pt_muted; margin: 12px 0 16px 0; }
+.lock-page.compact .lock-column { padding: 4px 0; margin-bottom: 0; }
+.lock-page.compact .lock-who { margin-top: 2px; }
+.lock-page.compact .lock-targets { margin-top: 14px; }
+.lock-page.compact .lock-target { min-width: 56px; min-height: 56px; box-shadow: none; }
+.lock-page.compact .lock-target.listening { animation: pt-listen-compact 2.6s ease-out infinite; }
+.lock-page.compact .lock-target.shake { outline-color: transparent; animation: pt-shake 420ms ease-in-out; }
+.lock-page.compact .lock-target image { -gtk-icon-size: 28px; }
+@keyframes pt-listen-compact { 0% { outline-color: alpha(@accent_color, 0.5); outline-offset: 0; } 75% { outline-color: alpha(@accent_color, 0); outline-offset: 12px; } 100% { outline-color: alpha(@accent_color, 0); outline-offset: 12px; } }
+.lock-page.compact .lock-status { margin-top: 6px; min-height: 22px; }
+.lock-page.compact .lock-or { margin-top: 2px; }
+.lock-page.compact .lock-form { margin-top: 8px; }
+.lock-page.compact .lock-kit { margin: 2px 0 4px 0; }
 .navigation-sidebar > row.sidebar-gap { min-height: 12px; padding: 0; background: none; }
 ";
 
@@ -136,11 +164,15 @@ pub fn install_css() {
 /// `plain` + `text` in accent, monospace bold.
 pub fn wordmark(size_pt: u32) -> gtk::Label {
     let l = gtk::Label::new(None);
-    l.set_markup(&format!("<span size='{}pt'>plain<span foreground='{}'>text</span></span>", size_pt, accent_hex()));
+    set_wordmark_size(&l, size_pt);
     l.add_css_class("wordmark");
     l.set_accessible_role(gtk::AccessibleRole::Img);
     l.update_property(&[gtk::accessible::Property::Label("Plaintext")]);
     l
+}
+
+pub fn set_wordmark_size(l: &gtk::Label, size_pt: u32) {
+    l.set_markup(&format!("<span size='{}pt'>plain<span foreground='{}'>text</span></span>", size_pt, accent_hex()));
 }
 
 pub fn accent_hex() -> &'static str {
