@@ -54,6 +54,12 @@ pub struct Item {
     pub favorite: bool,
     #[serde(default, skip_serializing_if = "is_false")]
     pub archived: bool,
+    /// Watchtower findings dismissed on this item, by name (`no_two_factor`, …;
+    /// `tools::Finding::name`). Watchtower leaves them out. Names this app
+    /// doesn't know are kept, and apps from before this field keep it as an
+    /// unknown field.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub watchtower_exclusions: Vec<String>,
     /// When this item went to Recently Deleted (Unix ms), or 0. A trashed item
     /// is also `archived`, so apps from before this field, which keep it as an
     /// unknown field, leave it out of their lists, Watchtower and autofill as
@@ -199,6 +205,14 @@ impl Item {
             self.trashed_archived = archived;
         } else {
             (self.trashed, self.trashed_archived, self.archived) = (0, false, archived);
+        }
+    }
+
+    /// Dismiss a Watchtower finding (by name) on this item, or show it again.
+    pub fn exclude(&mut self, finding: &str, on: bool) {
+        self.watchtower_exclusions.retain(|f| f != finding);
+        if on {
+            self.watchtower_exclusions.push(finding.to_string());
         }
     }
 

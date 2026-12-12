@@ -570,10 +570,12 @@ pub fn watch_rows<T: AsyncTransport>(s: &Session<T>) -> impl Iterator<Item = (He
 
 /// Watchtower over every account's rows (`key` says whose; `core::tools::watch`):
 /// `[{key, vault, id, title, subtitle, kind, findings, reused_with, writable}]`, by
-/// title. `findings` are `weak`, `reused`, `unsecured` and `no_two_factor`.
+/// title. `findings` are `weak`, `reused`, `unsecured` and `no_two_factor`,
+/// without what the item dismissed (`Item::watchtower_exclusions`).
 pub fn watchtower<'a>(rows: impl IntoIterator<Item = (&'a str, Hex, Hex, &'a Item, bool)>) -> Vec<Value> {
     core::tools::watch(writable_first(rows).map(|(k, v, i, it, w)| ((k, w), v, i, it)))
         .into_iter()
+        .filter(|f| !f.findings.is_empty())
         .map(|f| {
             json!({
                 "key": f.key.0, "vault": f.vault.to_string(), "id": f.id.to_string(), "title": f.item.title, "subtitle": f.item.subtitle(),

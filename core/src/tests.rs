@@ -1920,6 +1920,33 @@ fn hidden_notes_flag() {
     assert!(hidden.matches("step"), "search still finds it");
 }
 
+/// Watchtower dismissals sync sealed with the item: code from before the field
+/// (or that doesn't know a name in it) saves the item without losing any.
+#[test]
+fn watchtower_exclusions_survive_older_code() {
+    let json = r#"{"kind":"login","title":"Router","urls":["http://192.168.1.1"],"watchtower_exclusions":["no_two_factor","passkey_available"],"created":1,"updated":2}"#;
+    // Code that doesn't know the field: it rides along in `extra`.
+    #[derive(serde::Serialize, serde::Deserialize)]
+    struct Older {
+        title: String,
+        #[serde(flatten)]
+        extra: serde_json::Map<String, serde_json::Value>,
+    }
+    let mut old: Older = serde_json::from_str(json).unwrap();
+    old.title = "Home router".into();
+    let it: Item = serde_json::from_str(&serde_json::to_string(&old).unwrap()).unwrap();
+    assert_eq!(it.title, "Home router");
+    assert_eq!(it.watchtower_exclusions, ["no_two_factor", "passkey_available"]);
+    // This code keeps a name it doesn't know, through an editor's save and a round trip.
+    let edited = it.edited(Item { kind: "login".into(), title: "Router".into(), ..Default::default() });
+    assert_eq!(edited.watchtower_exclusions, it.watchtower_exclusions);
+    let back: Item = serde_json::from_str(&serde_json::to_string(&edited).unwrap()).unwrap();
+    assert_eq!(back.watchtower_exclusions, it.watchtower_exclusions);
+    // A share doesn't carry it; an item without it serializes as before.
+    assert!(it.shareable().watchtower_exclusions.is_empty());
+    assert!(!serde_json::to_string(&Item::default()).unwrap().contains("watchtower"));
+}
+
 /// A Secret Key with a multi-byte character where the 26 data characters end is
 /// refused, not a panic (a scanned device code can hold anything).
 #[test]

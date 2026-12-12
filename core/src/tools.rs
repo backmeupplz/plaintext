@@ -199,8 +199,26 @@ pub enum Finding {
     NoTwoFactor,
 }
 
-/// Local Watchtower checks over items (archived ones skipped).
+impl Finding {
+    /// Its name in `Item::watchtower_exclusions` (and in JSON).
+    pub fn name(&self) -> &'static str {
+        match self {
+            Finding::Weak => "weak",
+            Finding::Reused => "reused",
+            Finding::Unsecured => "unsecured",
+            Finding::NoTwoFactor => "no_two_factor",
+        }
+    }
+}
+
+/// Local Watchtower checks over items (archived ones skipped), without the
+/// findings an item dismissed (`Item::watchtower_exclusions`).
 pub fn watchtower<'a>(items: impl IntoIterator<Item = (Hex, &'a Item)>) -> BTreeMap<Hex, Vec<Finding>> {
+    check(items).into_iter().filter(|(_, (f, _))| !f.is_empty()).map(|(id, (f, _))| (id, f)).collect()
+}
+
+/// Each flagged item's findings, and apart from them the ones it dismissed.
+fn check<'a>(items: impl IntoIterator<Item = (Hex, &'a Item)>) -> BTreeMap<Hex, (Vec<Finding>, Vec<Finding>)> {
     let items: Vec<(Hex, &Item)> = items.into_iter().filter(|(_, i)| !i.archived).collect();
     let mut seen: BTreeMap<&str, usize> = BTreeMap::new();
     for (_, i) in &items {
@@ -224,7 +242,7 @@ pub fn watchtower<'a>(items: impl IntoIterator<Item = (Hex, &'a Item)>) -> BTree
             f.push(Finding::NoTwoFactor);
         }
         if !f.is_empty() {
-            out.insert(id, f);
+            out.insert(id, f.into_iter().partition(|f| !i.watchtower_exclusions.iter().any(|x| x == f.name())));
         }
     }
     out
@@ -237,6 +255,9 @@ pub struct Flagged<'a, K> {
     pub id: Hex,
     pub item: &'a Item,
     pub findings: Vec<Finding>,
+    /// What the item dismissed and would show otherwise. An item with only
+    /// these (and no `findings`) is here too.
+    pub dismissed: Vec<Finding>,
     /// For a reused password: how many other items share it.
     pub reused_with: u32,
 }
@@ -247,7 +268,7 @@ pub struct Flagged<'a, K> {
 pub fn watch<'a, K>(rows: impl IntoIterator<Item = (K, Hex, Hex, &'a Item)>) -> Vec<Flagged<'a, K>> {
     let mut seen = std::collections::BTreeSet::new();
     let rows: Vec<_> = rows.into_iter().filter(|(_, v, i, _)| seen.insert((*v, *i))).collect();
-    let found = watchtower(rows.iter().map(|(_, _, i, it)| (*i, *it)));
+    let found = check(rows.iter().map(|(_, _, i, it)| (*i, *it)));
     // Each password's items (not archived), by id.
     let mut sharing: BTreeMap<&str, std::collections::BTreeSet<Hex>> = BTreeMap::new();
     for (_, _, id, it) in &rows {
@@ -258,9 +279,9 @@ pub fn watch<'a, K>(rows: impl IntoIterator<Item = (K, Hex, Hex, &'a Item)>) -> 
     let mut out: Vec<_> = rows
         .into_iter()
         .filter_map(|(key, vault, id, item)| {
-            let findings = found.get(&id)?.clone();
+            let (findings, dismissed) = found.get(&id)?.clone();
             let reused_with = sharing.get(item.password.as_str()).map_or(0, |s| s.len() as u32 - 1);
-            Some(Flagged { key, vault, id, item, findings, reused_with })
+            Some(Flagged { key, vault, id, item, findings, dismissed, reused_with })
         })
         .collect();
     out.sort_by_cached_key(|f| f.item.title.to_lowercase());
@@ -347,5 +368,36 @@ mod tests {
         assert_eq!(r[0].findings, [Finding::Weak, Finding::Reused]);
         // Alone, it isn't reused.
         assert_eq!(watch([("one", v, Hex([1; 16]), &a), ("two", v, Hex([1; 16]), &a)])[0].findings, [Finding::Weak]);
+    }
+
+    #[test]
+    fn a_dismissed_finding_is_left_out() {
+        for f in [Finding::Weak, Finding::Reused, Finding::Unsecured, Finding::NoTwoFactor] {
+            assert_eq!(serde_json::to_value(&f).unwrap(), f.name());
+        }
+        let mut a = Item { kind: "login".into(), title: "a".into(), password: "hunter2".into(), urls: vec!["https://a.example".into()], ..Default::default() };
+        let mut b = Item { kind: "login".into(), title: "b".into(), password: generate(&Recipe::default()), urls: vec!["https://b.example".into()], ..Default::default() };
+        a.exclude("no_two_factor", true);
+        b.exclude("no_two_factor", true);
+        b.exclude("no_two_factor", true);
+        assert_eq!(b.watchtower_exclusions, ["no_two_factor"]);
+        let (ia, ib) = (Hex([1; 16]), Hex([2; 16]));
+        // `a` keeps its other finding; `b` had only that one, so it's off the list.
+        let r = watchtower([(ia, &a), (ib, &b)]);
+        assert_eq!(r[&ia], [Finding::Weak]);
+        assert!(!r.contains_key(&ib));
+        // `watch` says what each dismissed, and lists one with only that.
+        let w = watch([("k", Hex([9; 16]), ia, &a), ("k", Hex([9; 16]), ib, &b)]);
+        assert_eq!(w.iter().map(|f| (f.id, f.findings.clone(), f.dismissed.clone())).collect::<Vec<_>>(), [
+            (ia, vec![Finding::Weak], vec![Finding::NoTwoFactor]),
+            (ib, vec![], vec![Finding::NoTwoFactor]),
+        ]);
+        // Fixed since (a one-time code saved): nothing left to dismiss, so it's gone.
+        b.totp = "JBSWY3DPEHPK3PXP".into();
+        assert!(watch([("k", Hex([9; 16]), ib, &b)]).is_empty());
+        // Shown again.
+        a.exclude("no_two_factor", false);
+        assert!(a.watchtower_exclusions.is_empty());
+        assert_eq!(watchtower([(ia, &a)])[&ia], [Finding::Weak, Finding::NoTwoFactor]);
     }
 }

@@ -636,6 +636,28 @@ pub enum Finding {
     NoTwoFactor,
 }
 
+impl From<tools::Finding> for Finding {
+    fn from(f: tools::Finding) -> Self {
+        match f {
+            tools::Finding::Weak => Finding::Weak,
+            tools::Finding::Reused => Finding::Reused,
+            tools::Finding::Unsecured => Finding::Unsecured,
+            tools::Finding::NoTwoFactor => Finding::NoTwoFactor,
+        }
+    }
+}
+
+impl From<Finding> for tools::Finding {
+    fn from(f: Finding) -> Self {
+        match f {
+            Finding::Weak => tools::Finding::Weak,
+            Finding::Reused => tools::Finding::Reused,
+            Finding::Unsecured => tools::Finding::Unsecured,
+            Finding::NoTwoFactor => tools::Finding::NoTwoFactor,
+        }
+    }
+}
+
 #[derive(uniffi::Record)]
 pub struct WatchItem {
     pub account_id: String,
@@ -2020,31 +2042,27 @@ impl PlaintextApp {
         Ok(s.download_file(&vid, f)?)
     }
 
-    /// Local Watchtower checks over every account's vaults (archived items skipped).
+    /// Local Watchtower checks over every account's vaults (archived items
+    /// skipped), without what an item dismissed (`set_dismissed`).
     pub fn watchtower(&self) -> Vec<WatchItem> {
-        let all = self.rows.read().expect("lock");
-        // A vault shared between two of your accounts counts once (`tools::watch`).
-        tools::watch(all.iter().map(|r| (&r.account, r.vault, r.id, &r.item)))
-            .into_iter()
-            .map(|f| WatchItem {
-                account_id: f.key.clone(),
-                vault_id: f.vault.to_string(),
-                id: f.id.to_string(),
-                title: f.item.title.clone(),
-                subtitle: f.item.subtitle(),
-                findings: f
-                    .findings
-                    .iter()
-                    .map(|x| match x {
-                        tools::Finding::Weak => Finding::Weak,
-                        tools::Finding::Reused => Finding::Reused,
-                        tools::Finding::Unsecured => Finding::Unsecured,
-                        tools::Finding::NoTwoFactor => Finding::NoTwoFactor,
-                    })
-                    .collect(),
-                reused_with: f.reused_with,
-            })
-            .collect()
+        self.watch(false)
+    }
+
+    /// Items with a Watchtower finding dismissed (`set_dismissed`) that would
+    /// show otherwise; `findings` are the dismissed ones.
+    pub fn watchtower_dismissed(&self) -> Vec<WatchItem> {
+        self.watch(true)
+    }
+
+    /// Dismiss a Watchtower finding on an item, or show it again, on every
+    /// device: it syncs with the item, without making a new version.
+    pub fn set_dismissed(&self, account: String, vault: String, id: String, finding: Finding, dismissed: bool) -> Res<()> {
+        let (vid, iid) = (hex_id(&vault)?, hex_id(&id)?);
+        self.local_first(&account, &vid, |s| {
+            let mut it = get_item(s, &vid, &iid)?;
+            it.exclude(tools::Finding::from(finding).name(), dismissed);
+            Ok(s.put_item(&vid, iid, it)?)
+        })
     }
 
     /// Parse and save imported data into one account. Source vaults land in its
@@ -3343,6 +3361,27 @@ impl PlaintextApp {
     /// Like `with`, but a network failure isn't one: the change is saved on this
     /// device and goes out with the next sync.
     /// Edits to a vault you can only view are refused: they'd never reach the server.
+    /// `watchtower`, or with `dismissed` its dismissed findings instead.
+    fn watch(&self, dismissed: bool) -> Vec<WatchItem> {
+        let all = self.rows.read().expect("lock");
+        // A vault shared between two of your accounts counts once (`tools::watch`).
+        tools::watch(all.iter().map(|r| (&r.account, r.vault, r.id, &r.item)))
+            .into_iter()
+            .filter_map(|f| {
+                let findings = if dismissed { &f.dismissed } else { &f.findings };
+                (!findings.is_empty()).then(|| WatchItem {
+                    account_id: f.key.clone(),
+                    vault_id: f.vault.to_string(),
+                    id: f.id.to_string(),
+                    title: f.item.title.clone(),
+                    subtitle: f.item.subtitle(),
+                    findings: findings.iter().map(|x| Finding::from(x.clone())).collect(),
+                    reused_with: f.reused_with,
+                })
+            })
+            .collect()
+    }
+
     fn local_first(&self, account: &str, vault: &Hex, f: impl FnOnce(&mut S) -> Res<()>) -> Res<()> {
         kept_here(self.with(account, |s| {
             writable(s, vault)?;

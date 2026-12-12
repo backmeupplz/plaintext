@@ -2481,3 +2481,41 @@ fn site_icons_sealed_and_off() {
     assert!(alice.site_icon(a.clone(), host.clone()).is_none(), "nothing came back");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// Dismissing the two-factor finding on one device leaves it out of Watchtower there and on the account's other
+/// devices, lists it under the dismissed ones, makes no new version, and an edit keeps it.
+#[test]
+fn dismissed_finding_syncs() {
+    let url = server();
+    let ((app, _d1), (laptop, _d2)) = (app(), app());
+    let r = app.signup(url.clone(), "alice".into(), "alice pw".into(), Some("setup-code".into())).unwrap();
+    let a = r.account.id;
+    let personal = app.vaults().into_iter().find(|v| v.is_default).unwrap().id;
+    let mut it = item_template("login".into());
+    (it.title, it.password, it.urls) = ("Router".into(), "correct-horse-battery-staple-9".into(), vec!["https://192.168.1.1".into()]);
+    let id = app.put_item(a.clone(), personal.clone(), None, it).unwrap();
+    let found = |app: &PlaintextApp| app.watchtower().into_iter().find(|w| w.id == id).map(|w| w.findings);
+    let dismissed = |app: &PlaintextApp| app.watchtower_dismissed().into_iter().find(|w| w.id == id).map(|w| w.findings);
+    assert_eq!(found(&app), Some(vec![Finding::NoTwoFactor]));
+    assert_eq!(dismissed(&app), None);
+    let versions = app.item(a.clone(), personal.clone(), id.clone()).unwrap().history.len();
+    app.set_dismissed(a.clone(), personal.clone(), id.clone(), Finding::NoTwoFactor, true).unwrap();
+    assert_eq!(found(&app), None);
+    assert_eq!(dismissed(&app), Some(vec![Finding::NoTwoFactor]));
+    assert_eq!(app.item(a.clone(), personal.clone(), id.clone()).unwrap().history.len(), versions, "no new version");
+    // Another device of the account.
+    
+    let b = laptop.login(url.clone(), r.secret_key.clone(), "alice pw".into()).unwrap().account.id;
+    laptop.sync(b.clone()).unwrap();
+    assert_eq!(found(&laptop), None);
+    assert_eq!(dismissed(&laptop), Some(vec![Finding::NoTwoFactor]));
+    // An edit keeps it; showing it again brings it back everywhere.
+    let mut got = app.item(a.clone(), personal.clone(), id.clone()).unwrap();
+    got.title = "Home router".into();
+    app.put_item(a.clone(), personal.clone(), Some(id.clone()), got).unwrap();
+    assert_eq!(found(&app), None);
+    app.set_dismissed(a.clone(), personal.clone(), id.clone(), Finding::NoTwoFactor, false).unwrap();
+    laptop.sync(b).unwrap();
+    assert_eq!(found(&laptop), Some(vec![Finding::NoTwoFactor]));
+    assert_eq!(dismissed(&laptop), None);
+}
