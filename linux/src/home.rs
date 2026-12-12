@@ -1657,12 +1657,12 @@ fn move_many(parent: &gtk::Widget, model: &Rc<Model>, refs: Vec<ItemRef>, to: &p
     });
 }
 
-/// Edit the selected item (⌃E).
 /// Whether the item pane shows: beside the list, or on its own when folded (not the list in its place).
 fn on_item(inner: &glib::WeakRef<adw::NavigationSplitView>) -> bool {
     inner.upgrade().is_none_or(|i| !i.is_collapsed() || i.shows_content())
 }
 
+/// Edit the selected item (⌃E).
 pub fn edit_selected(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>) {
     if let Some(r) = model.selected.borrow().clone() {
         // From an earlier version, the item it edits comes back first: only when there's an editor to open.
