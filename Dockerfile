@@ -1,5 +1,5 @@
 # A static musl binary on distroless/static, like the release image: no libc or OpenSSL packages to patch.
-FROM rust:1-alpine@sha256:18f976945a72e7862f00f6aa3b3c96e4abb0db4316dbb098498b0eb1b936c915 AS build
+FROM rust:1-alpine@sha256:5c7584b1eeb97b488e5124358520a0d1b00925a0a54c53b00d1175b1947430ef AS build
 WORKDIR /src
 COPY . .
 RUN cargo build --locked --release -p plaintext-server && mkdir /data
