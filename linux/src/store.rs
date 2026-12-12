@@ -105,10 +105,10 @@ pub struct Settings {
     pub keep_running: bool,
     /// The item last opened (`ItemRef::key`), selected again when the window opens. Ids aren't secret.
     pub last_item: String,
-    /// Getting started (home.rs): a file was imported, the shortcut step was done by hand (where the desktop can't say
-    /// it has one), and the card was dismissed on this computer.
+    /// Getting started (home.rs) on this computer: a file was imported or the import step dismissed, the browser step
+    /// dismissed, and (in builds before the card showed a step at a time) the whole card dismissed.
     pub imported: bool,
-    pub shortcut_done: bool,
+    pub browser_dismissed: bool,
     pub setup_dismissed: bool,
     /// The file on disk couldn't be read nor moved aside: never overwrite it.
     #[serde(skip)]
@@ -134,7 +134,7 @@ impl Default for Settings {
             keep_running: true,
             last_item: String::new(),
             imported: false,
-            shortcut_done: false,
+            browser_dismissed: false,
             setup_dismissed: false,
             read_only: false,
         }

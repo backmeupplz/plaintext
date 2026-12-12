@@ -121,18 +121,13 @@ pub fn home(model: &Rc<Model>) -> Home {
     show_sidebar.set_icon_name("sidebar-show-symbolic");
     show_sidebar.set_tooltip_text(Some("Vaults"));
     list_header.pack_start(&show_sidebar);
-    // A click makes a new item; its menu imports into the list's vault (`fill_list` names it).
-    let add = adw::SplitButton::new();
-    add.set_icon_name("list-add-symbolic");
-    add.set_tooltip_text(Some("New item"));
-    add.set_dropdown_tooltip("Import");
+    // New item, and Import beside it, into the list's vault (`fill_list` names it).
+    let add = ui::icon_button("list-add-symbolic", "New item");
     add.set_action_name(Some("win.new-item"));
-    // Its button part would otherwise be read out by the dropdown's name.
-    if let Some(b) = add.first_child() {
-        b.reset_relation(gtk::AccessibleRelation::LabelledBy);
-        b.update_property(&[gtk::accessible::Property::Label("New item")]);
-    }
     list_header.pack_end(&add);
+    let add_import = ui::icon_button("pt-import-symbolic", "Import…");
+    add_import.set_action_name(Some("win.import"));
+    list_header.pack_end(&add_import);
     list_tv.add_top_bar(&list_header);
     let search_bar = hbox(0);
     search_bar.set_margin_start(8);
@@ -380,8 +375,8 @@ pub fn home(model: &Rc<Model>) -> Home {
                     detail_page.set_child(Some(&w));
                     detail_page.set_title(&title);
                 }
-                // Beside the list, nothing is selected only when it lists nothing: a search that found nothing, or
-                // Watchtower with nothing to fix. Otherwise (folded, or for a moment) a blank page.
+                // Beside the list, nothing is selected only when it lists nothing: a search that found nothing,
+                // Watchtower with nothing to fix, or an empty list. Otherwise (folded, or for a moment) a blank page.
                 None => {
                     let none = m.items.borrow().is_empty();
                     let q = m.query.borrow().clone();
@@ -398,6 +393,22 @@ pub fn home(model: &Rc<Model>) -> Home {
                             ("Nothing found so far", "Items show up here as Watchtower finds something to fix.")
                         };
                         (in_pane(&status("security-high-symbolic", t, d)), "Watchtower")
+                    } else if none {
+                        // The list's empty state, while the search keeps the keyboard (it spans both panes otherwise).
+                        let f = m.filter.borrow().clone();
+                        let (t, d) = empty_text(&f);
+                        let p = status("dialog-password-symbolic", t, d);
+                        if matches!(f, Filter::All | Filter::Vault(..)) {
+                            let actions = hbox(10);
+                            actions.set_halign(gtk::Align::Center);
+                            for (text, action, suggested) in [("New item", "win.new-item", true), ("Import…", "win.import", false)] {
+                                let b = ui::pill(text, suggested);
+                                b.set_action_name(Some(action));
+                                actions.append(&b);
+                            }
+                            p.set_child(Some(&actions));
+                        }
+                        (in_pane(&p), "Item")
                     } else {
                         (in_pane(&adw::Bin::new()), "Item")
                     };
@@ -409,11 +420,10 @@ pub fn home(model: &Rc<Model>) -> Home {
     };
 
     let fill_list = {
-        let (m, list, refs, list_stack, empty, list_title, filling, watch, add) = (model.clone(), list.clone(), refs.clone(), list_stack.clone(), empty.clone(), list_title.clone(), filling.clone(), watch.clone(), add.clone());
+        let (m, list, refs, list_stack, empty, list_title, filling, watch, add_import) = (model.clone(), list.clone(), refs.clone(), list_stack.clone(), empty.clone(), list_title.clone(), filling.clone(), watch.clone(), add_import.clone());
         let (empty_actions, nomatch, span_title, setup, span_setup, content_w) = (empty_actions.clone(), nomatch.clone(), span_title.clone(), setup.clone(), span_setup.clone(), content.downgrade());
         let search_w = search.downgrade();
         let (inner_w, want_top, auto) = (inner.downgrade(), want_top.clone(), auto.clone());
-        let import_label = RefCell::new(String::new());
         move || {
             filling.set(true);
             while let Some(c) = list.first_child() {
@@ -536,18 +546,12 @@ pub fn home(model: &Rc<Model>) -> Home {
                 Filter::Tag(t) => (t.clone(), String::new()),
             };
             list_title.set_title(&title);
-            // Replaced only when it changes: a new menu closes the one that's open (a sync redraws the list).
-            // Menu labels take `_` for a mnemonic: doubled, it shows as itself.
             let into = match &filter {
-                Filter::Vault(a, v) if m.can_write(a, v) => format!("Import into {}…", if title.is_empty() { "Untitled vault" } else { &title }).replace('_', "__"),
+                Filter::Vault(a, v) if m.can_write(a, v) => format!("Import into {}…", if title.is_empty() { "Untitled vault" } else { &title }),
                 _ => "Import…".into(),
             };
-            if *import_label.borrow() != into {
-                let menu = gtk::gio::Menu::new();
-                menu.append(Some(&into), Some("win.import"));
-                add.set_menu_model(Some(&menu));
-                *import_label.borrow_mut() = into;
-            }
+            add_import.set_tooltip_text(Some(&into));
+            add_import.update_property(&[gtk::accessible::Property::Label(&into)]);
             list_title.set_subtitle(&sub);
             let searching = !m.query.borrow().is_empty();
             // An empty list (no search) takes the item pane's place too: there's nothing to show beside it.
@@ -558,12 +562,7 @@ pub fn home(model: &Rc<Model>) -> Home {
             let span = items.is_empty() && !searching && filter != Filter::Watchtower && !typing;
             if span {
                 empty.set_icon_name(Some("dialog-password-symbolic"));
-                let (t, d) = match &filter {
-                    Filter::Favorites => ("No favorites yet", "Star an item to keep it here."),
-                    Filter::Archive => ("Nothing archived", "Archived items stay out of the way, but they're still here and in search."),
-                    Filter::Trash => ("Nothing deleted", "Deleted items stay here for 30 days."),
-                    _ => ("No items yet", "Add your first login, or import from 1Password or Bitwarden."),
-                };
+                let (t, d) = empty_text(&filter);
                 empty.set_title(t);
                 empty.set_description(Some(d));
                 empty_actions.set_visible(matches!(filter, Filter::All | Filter::Vault(..)));
@@ -585,7 +584,7 @@ pub fn home(model: &Rc<Model>) -> Home {
             // Getting started over the lists a new person starts in, not over a search (its import is the empty
             // state's own button).
             let everyday = matches!(filter, Filter::All | Filter::Vault(..) | Filter::Kind(_) | Filter::Tag(_));
-            setup.fill(&m, everyday && !searching && !span, true);
+            setup.fill(&m, everyday && !searching && !span, !items.is_empty());
             span_setup.fill(&m, span && matches!(filter, Filter::All | Filter::Vault(..)), false);
             filling.set(false);
         }
@@ -971,6 +970,16 @@ fn status(icon: &str, title: &str, description: &str) -> adw::StatusPage {
     s.set_title(title);
     s.set_description(Some(&glib::markup_escape_text(description)));
     s
+}
+
+/// An empty list's title and what to do about it.
+fn empty_text(filter: &Filter) -> (&'static str, &'static str) {
+    match filter {
+        Filter::Favorites => ("No favorites yet", "Star an item to keep it here."),
+        Filter::Archive => ("Nothing archived", "Archived items stay out of the way, but they're still here and in search."),
+        Filter::Trash => ("Nothing deleted", "Deleted items stay here for 30 days."),
+        _ => ("No items yet", "Add your first login, or import from 1Password or Bitwarden."),
+    }
 }
 
 /// A search that found nothing: says so, and offers a new item with the search as its title.
@@ -1745,109 +1754,92 @@ fn watch_fine(m: &Model) -> bool {
     m.watch.borrow().is_empty() && breached == 0 && (!on || m.breach_checked.get())
 }
 
-/// Getting started: what makes the everyday paths work (an import, the browser extension, Quick Access's shortcut), over
-/// the list until each step is done or the card is dismissed on this computer.
+/// Getting started: what makes the everyday paths work (an import, then the browser extension), one step at a time in a
+/// card over the list, until each is done or dismissed on this computer.
 #[derive(Clone)]
 struct Setup {
     root: adw::Clamp,
-    import: gtk::ListBoxRow,
-    browser: gtk::ListBoxRow,
-    key: gtk::ListBoxRow,
-    key_line: gtk::Label,
-    key_button: gtk::Button,
+    import: gtk::Overlay,
+    browser: gtk::Overlay,
 }
 
 impl Setup {
     fn new(model: &Rc<Model>) -> Setup {
-        let g = adw::PreferencesGroup::new();
-        g.set_title("Getting started");
-        let close = ui::icon_button("window-close-symbolic", "Dismiss Getting started");
-        close.add_css_class("flat");
-        close.set_valign(gtk::Align::Center);
-        let m = model.clone();
-        close.connect_clicked(move |_| {
-            m.settings.borrow_mut().setup_dismissed = true;
-            m.save_settings();
-            m.redraw();
-        });
-        g.set_header_suffix(Some(&close));
-        let steps = boxed_list();
-        g.add(&steps);
-        // The step and its button on one line, what it's for under both: the list is narrow.
-        let step = |title: &str, sub: &str, button: &gtk::Button| {
-            let v = vbox(4);
-            v.set_margin_top(10);
-            v.set_margin_bottom(10);
-            v.set_margin_start(12);
-            v.set_margin_end(10);
-            let top = hbox(8);
+        // Like an item: its tile, a line of title and one of text, then the button that does it; ✕ in the corner.
+        let card = |icon: &str, title: &str, sub: &str, button: &gtk::Button, dismiss: fn(&mut crate::store::Settings)| {
+            let h = hbox(12);
+            h.add_css_class("card");
+            h.set_margin_start(8);
+            h.set_margin_end(8);
+            h.set_margin_top(4);
+            h.set_margin_bottom(8);
+            let tile = gtk::Image::builder().icon_name(icon).accessible_role(gtk::AccessibleRole::Presentation).build();
+            tile.add_css_class("setup-tile");
+            tile.set_valign(gtk::Align::Start);
+            tile.set_margin_start(12);
+            tile.set_margin_top(12);
+            h.append(&tile);
+            let v = vbox(2);
+            v.set_hexpand(true);
+            v.set_margin_top(12);
+            v.set_margin_bottom(12);
+            v.set_margin_end(12);
             let t = label(title, &["heading"]);
-            t.set_wrap(true);
-            t.set_hexpand(true);
-            top.append(&t);
-            button.set_valign(gtk::Align::Center);
-            top.append(button);
-            v.append(&top);
+            t.set_wrap(false);
+            t.set_ellipsize(pango::EllipsizeMode::End);
+            // Clear of the ✕.
+            t.set_margin_end(28);
+            v.append(&t);
             let l = label(sub, &["muted", "caption"]);
-            l.set_wrap(true);
+            l.set_wrap(false);
+            l.set_ellipsize(pango::EllipsizeMode::End);
             v.append(&l);
-            let r = gtk::ListBoxRow::new();
-            r.set_activatable(false);
-            r.set_child(Some(&v));
-            steps.append(&r);
-            (r, l)
+            button.set_halign(gtk::Align::Start);
+            button.set_margin_top(8);
+            v.append(button);
+            h.append(&v);
+            let close = ui::icon_button("window-close-symbolic", &format!("Dismiss {title}"));
+            close.add_css_class("circular");
+            close.set_halign(gtk::Align::End);
+            close.set_valign(gtk::Align::Start);
+            close.set_margin_top(9);
+            close.set_margin_end(13);
+            let m = model.clone();
+            close.connect_clicked(move |_| {
+                dismiss(&mut m.settings.borrow_mut());
+                m.save_settings();
+                m.redraw();
+            });
+            let o = gtk::Overlay::new();
+            o.set_child(Some(&h));
+            o.add_overlay(&close);
+            o
         };
         let b = ui::button("Import…", &[]);
         b.set_action_name(Some("win.import"));
-        let (import, _) = step("Import your passwords", "From 1Password, Bitwarden or a CSV file.", &b);
+        let import = card("pt-import-symbolic", "Import your passwords", "From 1Password, Bitwarden or CSV.", &b, |s| s.imported = true);
         let b = ui::button("Get the extension", &[]);
         b.connect_clicked(|b| ui::open_url(b, "https://getplaintext.org/#get-extension"));
-        let (browser, _) = step("Connect your browser", "The extension fills in logins and passkeys from your unlocked vaults.", &b);
-        let key_button = ui::button("", &[]);
-        let m = model.clone();
-        key_button.connect_clicked(move |_| {
-            // Where the desktop can't bind it for Plaintext, the command to bind; either way the step is done here.
-            if crate::shortcut::status() == crate::shortcut::Status::Unavailable {
-                m.copy("plaintext-desktop --quick-access", "Command", false);
-            }
-            m.settings.borrow_mut().shortcut_done = true;
-            m.save_settings();
-            m.redraw();
-        });
-        let (key, key_line) = step("Choose a Quick Access shortcut", "", &key_button);
+        let browser = card("pt-browser-symbolic", "Connect your browser", "Fills in logins and passkeys.", &b, |s| s.browser_dismissed = true);
+        let steps = vbox(0);
+        steps.append(&import);
+        steps.append(&browser);
+        // Not stretched across the window over an empty list.
         let root = adw::Clamp::new();
         root.set_maximum_size(640);
-        root.set_child(Some(&g));
-        root.set_margin_top(6);
-        root.set_margin_bottom(6);
-        root.set_margin_start(8);
-        root.set_margin_end(8);
-        Setup { root, import, browser, key, key_line, key_button }
+        root.set_child(Some(&steps));
+        Setup { root, import, browser }
     }
 
     /// `shown` where the card belongs; `import` with its import step (the empty state has its own Import).
     fn fill(&self, m: &Model, shown: bool, import: bool) {
-        use crate::shortcut::Status;
         let s = m.settings.borrow();
-        let import = import && !s.imported && m.total.get() < 20;
-        let browser = !s.paired.iter().any(|p| !p.cli);
-        // Still asking the desktop: nothing to do yet. Bound with its keys named: done.
-        let status = crate::shortcut::status();
-        let key = match &status {
-            Status::Asking => None,
-            Status::Bound(t) if !t.is_empty() => None,
-            _ if s.shortcut_done => None,
-            Status::Unavailable => Some("Copy command"),
-            Status::Bound(_) => Some("Done"),
-        };
+        // An older card's ✕ dismissed all of it.
+        let import = import && !s.imported && !s.setup_dismissed && m.total.get() < 20;
+        let browser = !import && !s.browser_dismissed && !s.setup_dismissed && !s.paired.iter().any(|p| !p.cli);
         self.import.set_visible(import);
         self.browser.set_visible(browser);
-        self.key.set_visible(key.is_some());
-        if let Some(b) = key {
-            self.key_line.set_text(&crate::settings::shortcut_text(&status));
-            self.key_button.set_label(b);
-        }
-        self.root.set_visible(shown && !s.setup_dismissed && (import || browser || key.is_some()));
+        self.root.set_visible(shown && (import || browser));
     }
 }
 

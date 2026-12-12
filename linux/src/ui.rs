@@ -70,6 +70,7 @@ const CSS: &str = "
 .field-row { min-height: 52px; }
 .field-label { color: @pt_muted; font-size: 0.85em; }
 .item-row { min-height: 52px; }
+.setup-tile { background: alpha(@accent_color, 0.15); color: @accent_color; border-radius: 9px; min-width: 36px; min-height: 36px; }
 .otp-code { font-family: monospace; font-size: 1.4em; }
 .large-char { font-family: monospace; font-size: 30px; font-weight: 600; border-radius: 6px; padding: 4px 8px; background: @card_bg_color; }
 .large-char.odd { background: @pt_code; }
@@ -83,7 +84,7 @@ const CSS: &str = "
 ";
 
 /// Icons Adwaita doesn't have, as unthemed symbolic icons (GTK recolors them with the text).
-const ICONS: [(&str, &str); 2] = [
+const ICONS: [(&str, &str); 4] = [
     (
         "pt-wand-symbolic",
         r##"<svg xmlns="http://www.w3.org/2000/svg" width="16px" height="16px" viewBox="0 0 16 16"><path d="M10.3 4.3a1 1 0 0 1 1.4 1.4l-8 8a1 1 0 0 1-1.4-1.4zM12 0l.6 1.4L14 2l-1.4.6L12 4l-.6-1.4L10 2l1.4-.6zM6 1l.4 1 1 .4-1 .4L6 4l-.4-1-1-.4 1-.4zm8 6 .4 1 1 .4-1 .4L14 10l-.4-1-1-.4 1-.4z"/></svg>"##,
@@ -91,6 +92,16 @@ const ICONS: [(&str, &str); 2] = [
     (
         "pt-large-type-symbolic",
         r##"<svg xmlns="http://www.w3.org/2000/svg" width="16px" height="16px" viewBox="0 0 16 16"><path d="M4.5 2h2L10 14H8l-.9-3H3.9L3 14H1zm-.1 7h2.2L5.5 5.2zM12 6c1.7 0 3 1 3 2.6V14h-1.6l-.1-.7c-.5.5-1.1.8-1.9.8-1.4 0-2.4-.9-2.4-2.1 0-1.5 1.3-2.2 3.4-2.2h.8v-.3c0-.7-.5-1.1-1.3-1.1-.6 0-1.2.2-1.7.6l-.6-1.2C10.3 6.3 11.1 6 12 6zm.9 5h-.6c-1 0-1.6.3-1.6.9 0 .5.4.8 1 .8.7 0 1.2-.5 1.2-1.1z"/></svg>"##,
+    ),
+    // Import: an arrow down into a tray.
+    (
+        "pt-import-symbolic",
+        r##"<svg xmlns="http://www.w3.org/2000/svg" width="16px" height="16px" viewBox="0 0 16 16"><path d="M7 1h2v7.2l2.3-2.3 1.4 1.4L8 12 3.3 7.3l1.4-1.4L7 8.2zM1 11h2v2h10v-2h2v4H1z"/></svg>"##,
+    ),
+    // The browser: a window with its address bar.
+    (
+        "pt-browser-symbolic",
+        r##"<svg xmlns="http://www.w3.org/2000/svg" width="16px" height="16px" viewBox="0 0 16 16"><path d="M2.5 2h11A1.5 1.5 0 0 1 15 3.5v9a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 1 12.5v-9A1.5 1.5 0 0 1 2.5 2zM3 6v6h10V6zm0-3v2h2V3zm3 0v2h2V3z"/></svg>"##,
     ),
 ];
 

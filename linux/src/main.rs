@@ -304,7 +304,7 @@ fn build(app: &adw::Application) {
     quick_action.connect_activate(move |_, _| q.show(None));
     app.add_action(&quick_action);
     let q = quick.clone();
-    // Getting started's shortcut step follows the desktop's answer.
+    // Settings shows the desktop's answer.
     let m = model.clone();
     glib::spawn_future_local(shortcut::bind(move |token| q.show(token), move || m.redraw()));
     let m = model.clone();
