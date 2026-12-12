@@ -167,9 +167,10 @@ pub fn home(model: &Rc<Model>) -> Home {
     let inner = adw::NavigationSplitView::new();
     inner.set_sidebar(Some(&list_page));
     inner.set_content(Some(&detail_page));
-    // The list's width is the split view's max, which the fraction asks for all of (`list_width` keeps it in bounds).
+    // The list's width is the split view's max, which the fraction asks for nearly all of (`list_width` keeps it in
+    // bounds; 1.0 would divide by zero in libadwaita's measuring).
     inner.set_sidebar_width_unit(adw::LengthUnit::Px);
-    inner.set_sidebar_width_fraction(1.0);
+    inner.set_sidebar_width_fraction(0.99);
     let sp = |v: f64| adw::LengthUnit::Sp.to_px(v, Some(&inner.settings()));
     let (list_min, list_dflt) = (sp(300.0), sp(420.0));
     inner.set_min_sidebar_width(list_min);
@@ -177,10 +178,9 @@ pub fn home(model: &Rc<Model>) -> Home {
     inner.set_max_sidebar_width(if saved > 0.0 { saved } else { list_min });
     // Dragged wider or narrower by its edge (libadwaita's split views can't be), and remembered on this computer.
     let handle = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    handle.add_css_class("list-handle");
     handle.set_width_request(8);
     handle.set_cursor_from_name(Some("col-resize"));
-    handle.set_tooltip_text(Some("Drag to widen the list"));
+    handle.set_tooltip_text(Some("Drag to resize the list"));
     let panes = gtk::Overlay::new();
     panes.set_child(Some(&inner));
     panes.add_overlay(&handle);
@@ -202,14 +202,16 @@ pub fn home(model: &Rc<Model>) -> Home {
                     }
                 });
             }
-            let edge = lp.compute_bounds(o).map_or(0, |b| b.width() as i32);
+            // Mostly over the item pane, clear of the list's scrollbar (on the left, right to left).
+            let rtl = o.direction() == gtk::TextDirection::Rtl;
             let w = child.width_request().max(1);
-            Some(gtk::gdk::Rectangle::new(edge - w / 2, 0, w, o.height()))
+            let x = lp.compute_bounds(o).map_or(0, |b| if rtl { b.x() as i32 - w + 2 } else { (b.x() + b.width()) as i32 - 2 });
+            Some(gtk::gdk::Rectangle::new(x, 0, w, o.height()))
         });
         // Measured on the panes, which stay put while the edge moves under the pointer.
         let drag = gtk::GestureDrag::new();
         let (start, inner_w, h, lp, m) = (Rc::new(std::cell::Cell::new(0.0)), inner.downgrade(), handle.downgrade(), list_page.downgrade(), model.clone());
-        let (s2, live2) = (start.clone(), live.clone());
+        let s2 = start.clone();
         drag.connect_drag_begin(move |g, x, y| {
             let (Some(h), Some(lp), Some(o)) = (h.upgrade(), lp.upgrade(), g.widget()) else { return };
             let on = h.is_visible() && h.compute_bounds(&o).is_some_and(|b| b.contains_point(&gtk::graphene::Point::new(x as f32, y as f32)));
@@ -219,15 +221,17 @@ pub fn home(model: &Rc<Model>) -> Home {
             }
             g.set_state(gtk::EventSequenceState::Claimed);
             s2.set(f64::from(lp.width()));
-            live2.set(Some(f64::from(lp.width())));
         });
         let (s2, live2, iw) = (start.clone(), live.clone(), inner_w.clone());
         drag.connect_drag_update(move |g, dx, _| {
             let (Some(i), Some(o)) = (iw.upgrade(), g.widget()) else { return };
-            let w = list_width(s2.get() + dx, f64::from(o.width()), list_min, list_dflt);
+            let dx = if o.direction() == gtk::TextDirection::Rtl { -dx } else { dx };
+            // At least the minimum: 0 would read as never dragged.
+            let w = list_width((s2.get() + dx).max(list_min), f64::from(o.width()), list_min, list_dflt);
             live2.set(Some(w));
             i.set_max_sidebar_width(w);
         });
+        // Only once it moved: a click on the edge keeps the width as it was (a quarter of the panes, never dragged).
         drag.connect_drag_end(move |_, _, _| {
             let Some(w) = live.take() else { return };
             m.settings.borrow_mut().list_width = w.round() as u32;
@@ -879,11 +883,11 @@ pub fn home(model: &Rc<Model>) -> Home {
         let drag = gtk::DragSource::new();
         drag.set_actions(gtk::gdk::DragAction::MOVE);
         let chip: Rc<RefCell<String>> = Rc::default();
-        let (m, refs, l, chip2) = (model.clone(), refs.clone(), list.downgrade(), chip.clone());
+        let (m, refs, l, chip2, outer_w) = (model.clone(), refs.clone(), list.downgrade(), chip.clone(), outer.downgrade());
         drag.connect_prepare(move |_, x, y| {
             let l = l.upgrade()?;
-            // Recently Deleted's items restore rather than move.
-            if *m.filter.borrow() == Filter::Trash {
+            // Recently Deleted's items restore rather than move; and only with the vaults on screen to drop them on.
+            if *m.filter.borrow() == Filter::Trash || outer_w.upgrade().is_none_or(|o| o.is_collapsed()) {
                 return None;
             }
             let row = l.row_at_y(y as i32).filter(|r| r.is_selectable())?;
@@ -915,14 +919,14 @@ pub fn home(model: &Rc<Model>) -> Home {
 
         // Only vaults you can write to take them, and not one they're all in already; the one under the pointer lights up.
         let (m, filters, sl) = (model.clone(), filters.clone(), sidebar_list.downgrade());
-        let vault_at = Rc::new(move |y: f64, d: Option<&Dragged>| -> Option<(gtk::ListBoxRow, plaintext_ffi::VaultInfo)> {
+        let vault_at = move |y: f64, d: Option<&Dragged>| -> Option<(gtk::ListBoxRow, plaintext_ffi::VaultInfo)> {
             let row = sl.upgrade()?.row_at_y(y as i32)?;
             let Some(Nav::Items(Filter::Vault(a, v))) = filters.borrow().get(row.index() as usize).cloned() else { return None };
             if !m.can_write(&a, &v) || d.is_some_and(|d| d.0.iter().all(|r| r.account == a && r.vault == v)) {
                 return None;
             }
             Some((row, m.vault(&a, &v)?))
-        });
+        };
         let drop = gtk::DropTarget::new(Dragged::static_type(), gtk::gdk::DragAction::MOVE);
         drop.set_preload(true);
         let (va, sl) = (vault_at.clone(), sidebar_list.downgrade());
@@ -952,13 +956,18 @@ pub fn home(model: &Rc<Model>) -> Home {
             sl.drag_unhighlight_row();
             let Ok(d) = v.get::<Dragged>() else { return false };
             let Some((_, to)) = vault_at(y, Some(&d)) else { return false };
-            // After the drop has finished: the move's dialog shouldn't start inside the drag.
-            let (m, w) = (m.clone(), sl.root().and_downcast::<gtk::Window>());
-            glib::idle_add_local_once(move || match <[ItemRef; 1]>::try_from(d.0) {
-                Ok([one]) => move_one(&m, one, &to),
-                Err(rs) => {
-                    if let Some(w) = w {
-                        move_many(w.upcast_ref(), &m, rs, &to);
+            // After the drop has finished: the move's dialog shouldn't start inside the drag. Not after a lock meanwhile.
+            let (m, w, e) = (m.clone(), sl.root().and_downcast::<gtk::Window>(), m.epoch());
+            glib::idle_add_local_once(move || {
+                if m.epoch() != e {
+                    return;
+                }
+                match <[ItemRef; 1]>::try_from(d.0) {
+                    Ok([one]) => move_one(&m, one, &to),
+                    Err(rs) => {
+                        if let Some(w) = w {
+                            move_many(w.upcast_ref(), &m, rs, &to);
+                        }
                     }
                 }
             });
@@ -2126,6 +2135,8 @@ mod tests {
         assert_eq!(list_width(1200.0, 1400.0, 300.0, 420.0), 1400.0 - ITEM_MIN);
         // Never under the minimum, however narrow (the panes fold before the item would get squeezed).
         assert_eq!(list_width(100.0, 1400.0, 300.0, 420.0), 300.0);
+        // Dragged as far left as it goes: the minimum, not the default (`connect_drag_update` passes at least it).
+        assert_eq!(list_width(300.0, 1400.0, 300.0, 420.0), 300.0);
         assert_eq!(list_width(700.0, 620.0, 300.0, 420.0), 300.0);
     }
 
