@@ -168,6 +168,11 @@ pub struct Model {
     dropped_inbox: RefCell<HashSet<String>>,
     /// Work in flight by key (`act_key`): a second click can't start it again, and pages show it as busy.
     pub running: RefCell<HashSet<String>>,
+    /// The earlier version the item pane shows in place of the item (History): the item and when that version was
+    /// saved, which stays the same as later saves shift the versions' places.
+    pub open_version: RefCell<Option<(ItemRef, u64)>>,
+    /// The version just closed: its History row takes the keyboard, so the page comes back where it was.
+    pub closed_version: RefCell<Option<(ItemRef, u64)>>,
     /// Bumped on every reload, so views reading Rust directly (item detail) re-read too.
     pub version: Cell<u64>,
 
@@ -252,6 +257,8 @@ impl Model {
             inbox: RefCell::default(),
             dropped_inbox: RefCell::default(),
             running: RefCell::default(),
+            open_version: RefCell::new(None),
+            closed_version: RefCell::new(None),
             version: Cell::new(0),
             syncing: Cell::new(false),
             sync_again: Cell::new(false),
@@ -863,6 +870,8 @@ impl Model {
         // After the run counter moved on, so a lookup finishing now can't put its count back.
         self.forget_breach_lookups();
         *self.selected.borrow_mut() = None;
+        *self.open_version.borrow_mut() = None;
+        *self.closed_version.borrow_mut() = None;
         self.picked.borrow_mut().clear();
         *self.filter.borrow_mut() = Filter::All;
         self.page.set(None);

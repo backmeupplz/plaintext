@@ -9,6 +9,7 @@ mod editor;
 mod face;
 mod files;
 mod fprint;
+mod history;
 mod home;
 mod icons;
 mod inbox;
