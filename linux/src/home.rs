@@ -358,6 +358,14 @@ pub fn home(model: &Rc<Model>) -> Home {
             let any = picked.iter().any(|r| m.can_write(&r.account, &r.vault));
             mv.set_sensitive(any);
             del.set_sensitive(any);
+            // An earlier version (open or just closed) belongs to the one item drawn: not after another is picked.
+            let drawn = |r: &ItemRef| picked.len() < 2 && sel.as_ref() == Some(r);
+            if m.open_version.borrow().as_ref().is_some_and(|(r, _)| !drawn(r)) {
+                m.open_version.take();
+            }
+            if m.closed_version.borrow().as_ref().is_some_and(|(r, _)| !drawn(r)) {
+                m.closed_version.take();
+            }
             let fine = watch_fine(&m);
             let key = format!("{sel:?}|{picked:?}|{}|{fine}|{:?}", m.version.get(), m.open_version.borrow());
             if *shown.borrow() == key {
@@ -1179,15 +1187,11 @@ fn detail(model: &Rc<Model>, r: &ItemRef) -> (gtk::Widget, String) {
     };
     // An earlier version open (History): shown in its place while it's still kept.
     let open = model.open_version.borrow().clone();
-    match open {
-        Some((vr, at)) if vr == *r => {
-            if let Some(i) = d.history.iter().position(|v| v.updated == at) {
-                return (crate::history::version_page(model, r, &d, i), "Version".into());
-            }
-            *model.open_version.borrow_mut() = None;
+    if let Some((_, at)) = open {
+        match d.history.iter().position(|v| v.updated == at) {
+            Some(i) => return (crate::history::version_page(model, r, &d, i), "Version".into()),
+            None => *model.open_version.borrow_mut() = None,
         }
-        Some(_) => *model.open_version.borrow_mut() = None,
-        None => {}
     }
     let title = if d.title.is_empty() { "Untitled".to_string() } else { d.title.clone() };
     let vault = model.vault(&r.account, &r.vault);
@@ -1656,6 +1660,8 @@ fn move_many(parent: &gtk::Widget, model: &Rc<Model>, refs: Vec<ItemRef>, to: &p
 /// Edit the selected item (⌃E).
 pub fn edit_selected(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>) {
     if let Some(r) = model.selected.borrow().clone() {
+        // From an earlier version, the item it edits comes back first.
+        crate::history::close(model);
         editor::edit(parent, model, &r);
     }
 }

@@ -34,7 +34,11 @@ pub fn section(model: &Rc<Model>, r: &ItemRef, d: &ItemData, body: &gtk::Box) {
         if model.closed_version.borrow().as_ref() == Some(&(r.clone(), e.updated)) {
             model.closed_version.take();
             // Once laid out (a dialog that just closed can make that later than the next idle), so the page scrolls to it.
-            row.connect_map(|row| {
+            let once = std::cell::Cell::new(true);
+            row.connect_map(move |row| {
+                if !once.replace(false) {
+                    return;
+                }
                 let (row, mut tries) = (row.downgrade(), 0);
                 glib::timeout_add_local(std::time::Duration::from_millis(20), move || {
                     let Some(row) = row.upgrade() else { return glib::ControlFlow::Break };
@@ -54,6 +58,7 @@ pub fn section(model: &Rc<Model>, r: &ItemRef, d: &ItemData, body: &gtk::Box) {
         }
         let (m, rr, at) = (model.clone(), r.clone(), e.updated);
         row.connect_activated(move |_| {
+            m.version_opened.set(true);
             *m.open_version.borrow_mut() = Some((rr.clone(), at));
             m.redraw();
         });
@@ -87,12 +92,6 @@ pub fn version_page(model: &Rc<Model>, r: &ItemRef, d: &ItemData, index: usize) 
     });
     header.pack_start(&back);
     let at = d.history[index].updated;
-    if model.can_write(&r.account, &r.vault) && d.trashed == 0 {
-        let restore = ui::button("Restore…", &["suggested-action"]);
-        let (m, rr) = (model.clone(), r.clone());
-        restore.connect_clicked(move |b| confirm_restore(b, &m, &rr, at));
-        header.pack_end(&restore);
-    }
     tv.add_top_bar(&header);
     // Escape goes back to the item, before the folded window's own Escape takes it back to the list.
     let keys = gtk::EventControllerKey::new();
@@ -110,6 +109,12 @@ pub fn version_page(model: &Rc<Model>, r: &ItemRef, d: &ItemData, index: usize) 
         tv.set_content(Some(&s));
         return tv.upcast();
     };
+    if model.can_write(&r.account, &r.vault) && d.trashed == 0 {
+        let restore = ui::button("Restore…", &["suggested-action"]);
+        let (m, rr) = (model.clone(), r.clone());
+        restore.connect_clicked(move |b| confirm_restore(b, &m, &rr, at));
+        header.pack_end(&restore);
+    }
     let body = vbox(12);
     let top = hbox(14);
     let brand = plaintext_ffi::item_brand(v.title.clone(), v.urls.clone());
@@ -122,10 +127,13 @@ pub fn version_page(model: &Rc<Model>, r: &ItemRef, d: &ItemData, index: usize) 
     body.append(&top);
     crate::home::fields(model, &v, &body);
     tv.set_content(Some(&ui::page_body(&body, 640)));
-    // The keyboard stays in the pane (the row that opened it is gone), so Escape and Tab work from here.
-    back.connect_map(|b| {
-        b.grab_focus();
-    });
+    // Just opened, the keyboard stays in the pane (the row that opened it is gone), so Escape and Tab work from here.
+    // Not when a sync draws it again: the keyboard may be in the search by then.
+    if model.version_opened.replace(false) {
+        back.connect_map(|b| {
+            b.grab_focus();
+        });
+    }
     tv.upcast()
 }
 
@@ -138,11 +146,14 @@ fn confirm_restore(w: &gtk::Button, model: &Rc<Model>, r: &ItemRef, at: u64) {
         "The item goes back to how it was then. What it is now stays in its history.",
         "Restore",
         move || {
-            let index = m.core.item(rr.account.clone(), rr.vault.clone(), rr.item.clone()).ok().and_then(|d| d.history.iter().position(|v| v.updated == at));
-            let Some(i) = index else { return m.say("That version is no longer kept.") };
             let rr = rr.clone();
             m.act(
-                move |c| c.restore_version(rr.account, rr.vault, rr.item, i as u32),
+                // Found by its date where it runs: a sync meanwhile may have moved it.
+                move |c| {
+                    let d = c.item(rr.account.clone(), rr.vault.clone(), rr.item.clone())?;
+                    let i = d.history.iter().position(|v| v.updated == at).ok_or(plaintext_ffi::PlaintextError::NotFound { message: "that version".into() })?;
+                    c.restore_version(rr.account, rr.vault, rr.item, i as u32)
+                },
                 |m, _| {
                     *m.open_version.borrow_mut() = None;
                     m.redraw();

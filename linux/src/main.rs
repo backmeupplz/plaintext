@@ -625,7 +625,7 @@ fn add_actions(app: &adw::Application, window: &adw::ApplicationWindow, model: &
             }
             // Not from inside a dialog (the editor, Settings): the item behind it isn't what's in front.
             if u() && w.visible_dialog().is_none() && let Some(r) = m.selected.borrow().clone() {
-                m.copy_field(&r, "password");
+                m.copy_shown(&r, "password");
             }
         }),
     );
@@ -656,9 +656,9 @@ fn add_actions(app: &adw::Application, window: &adw::ApplicationWindow, model: &
         }),
     );
     let (m, u) = (model.clone(), unlocked.clone());
-    action("copy-username", &["<Control><Shift>c"], Box::new(move || if u() && let Some(r) = m.selected.borrow().clone() { m.copy_field(&r, "username") }));
+    action("copy-username", &["<Control><Shift>c"], Box::new(move || if u() && let Some(r) = m.selected.borrow().clone() { m.copy_shown(&r, "username") }));
     let (m, u) = (model.clone(), unlocked.clone());
-    action("copy-code", &["<Control><Alt>c"], Box::new(move || if u() && let Some(r) = m.selected.borrow().clone() { m.copy_field(&r, "totp") }));
+    action("copy-code", &["<Control><Alt>c"], Box::new(move || if u() && let Some(r) = m.selected.borrow().clone() { m.copy_shown(&r, "totp") }));
     let (h, u) = (home.clone(), unlocked.clone());
     action(
         "inbox",
@@ -723,7 +723,7 @@ const SHORTCUTS: &[(&str, &[(&str, &str)])] = &[
             ("<Control>e", "Edit the item"),
             ("<Control>s", "Save, in the editor"),
             ("<Control>a", "Select every item in the list"),
-            ("Escape", "Back to one item, or clear the search"),
+            ("Escape", "Back from an earlier version, to one item, or clear the search"),
         ],
     ),
     ("Copy from the item", &[("<Control>c", "Password"), ("<Control><Shift>c", "Username"), ("<Control><Alt>c", "One-time code")]),

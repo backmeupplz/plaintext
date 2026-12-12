@@ -284,8 +284,9 @@ impl Item {
                 let lines = match (all.get(i), all.get(i + 1)) {
                     (Some(Some(new)), Some(Some(old))) => new.changes(old),
                     (_, Some(_)) => vec!["Edited".into()],
-                    // The oldest: the cap may have dropped versions (and a too deep one is never kept, see `edit`).
-                    _ if self.history.len() < HISTORY => vec!["Created".into()],
+                    // The oldest: the cap may have dropped versions (and a too deep one is never kept, see `edit`). At the
+                    // cap, it's where the item began only when saved with it (a new item's two dates can be ms apart).
+                    _ if self.history.len() < HISTORY || at(i).saturating_sub(self.created) < 1000 => vec!["Created".into()],
                     _ => vec!["Oldest version kept".into()],
                 };
                 (at(i), lines)
@@ -697,23 +698,27 @@ mod tests {
     #[test]
     fn history_lines_per_save() {
         let mut it = Item { title: "a".into(), password: "one".into(), created: 5, updated: 5, ..Default::default() };
-        it.edit(Item { title: "a".into(), password: "two".into(), ..Default::default() }, 10);
-        it.edit(Item { title: "b".into(), password: "two".into(), ..Default::default() }, 20);
+        it.edit(Item { title: "a".into(), password: "two".into(), ..Default::default() }, 2_000);
+        it.edit(Item { title: "b".into(), password: "two".into(), ..Default::default() }, 3_000);
         let lines = it.history_lines();
-        assert_eq!(lines, [(20, vec!["Renamed from “a”".to_string()]), (10, vec!["Password changed".to_string()]), (5, vec!["Created".to_string()])]);
+        assert_eq!(lines, [(3_000, vec!["Renamed from “a”".to_string()]), (2_000, vec!["Password changed".to_string()]), (5, vec!["Created".to_string()])]);
         assert_eq!(it.version(1).unwrap().password, "one");
         assert!(it.version(2).is_none());
-        // Past the cap, the oldest kept isn't where it began.
-        for n in 0..12 {
-            it.edit(Item { title: format!("t{n}"), ..Default::default() }, 30 + n);
+        // At the cap with nothing dropped yet, the oldest is still where it began; past it, not.
+        for n in 0..8 {
+            it.edit(Item { title: format!("t{n}"), ..Default::default() }, 4_000 + n * 1_000);
+        }
+        assert_eq!((it.history.len(), it.history_lines().last().unwrap().1[0].as_str()), (HISTORY, "Created"));
+        for n in 8..12 {
+            it.edit(Item { title: format!("t{n}"), ..Default::default() }, 4_000 + n * 1_000);
         }
         let lines = it.history_lines();
         assert_eq!(lines.len(), HISTORY + 1);
         assert_eq!(lines.last().unwrap().1, ["Oldest version kept"]);
         // An unreadable version still has its row.
-        it.history[0] = serde_json::json!({"title": 5, "updated": 40});
+        it.history[0] = serde_json::json!({"title": 5, "updated": 40_000});
         let lines = it.history_lines();
-        assert_eq!((lines[0].1[0].as_str(), lines[1].0, lines[1].1[0].as_str()), ("Edited", 40, "Edited"));
+        assert_eq!((lines[0].1[0].as_str(), lines[1].0, lines[1].1[0].as_str()), ("Edited", 40_000, "Edited"));
     }
 
     #[test]
