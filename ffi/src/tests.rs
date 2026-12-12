@@ -2513,11 +2513,11 @@ fn dismissed_finding_syncs() {
     got.title = "Home router".into();
     app.put_item(a.clone(), personal.clone(), Some(id.clone()), got).unwrap();
     assert_eq!(found(&app), None);
-    // Restoring the version from before the edit (and before the dismissal) keeps what's dismissed now.
+    app.set_dismissed(a.clone(), personal.clone(), id.clone(), Finding::NoTwoFactor, false).unwrap();
+    // Restoring the version from before the edit, saved while it was dismissed, keeps what's dismissed now.
     app.restore_version(a.clone(), personal.clone(), id.clone(), 0).unwrap();
     assert_eq!(app.item(a.clone(), personal.clone(), id.clone()).unwrap().title, "Router");
-    assert_eq!(found(&app), None);
-    app.set_dismissed(a.clone(), personal.clone(), id.clone(), Finding::NoTwoFactor, false).unwrap();
+    assert_eq!(found(&app), Some(vec![Finding::NoTwoFactor]));
     laptop.sync(b).unwrap();
     assert_eq!(found(&laptop), Some(vec![Finding::NoTwoFactor]));
     assert_eq!(dismissed(&laptop), None);
