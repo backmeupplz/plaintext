@@ -6,7 +6,7 @@ use crate::store::{Keychain, Known, Settings};
 use gtk::gdk;
 use gtk::glib;
 use gtk::prelude::*;
-use plaintext_ffi::{AccountInfo, ImportFormat, InboxEntry, ItemData, ItemSummary, LoginResult, NoticeInfo, PlaintextApp, PlaintextError, Role, UnlockData, VaultInfo, WatchItem};
+use plaintext_ffi::{AccountInfo, Finding, ImportFormat, InboxEntry, ItemData, ItemSummary, LoginResult, NoticeInfo, PlaintextApp, PlaintextError, Role, UnlockData, VaultInfo, WatchItem};
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -134,6 +134,8 @@ pub struct Model {
     pub tags: RefCell<Vec<(String, u32)>>,
     pub total: Cell<usize>,
     pub watch: RefCell<Vec<WatchItem>>,
+    /// Items with a Watchtower finding dismissed, which would show otherwise (`findings` are the dismissed ones).
+    pub dismissed: RefCell<Vec<WatchItem>>,
     /// Watchtower's breach check: how many breaches each item's password was seen in (`ItemRef::key`), when > 0.
     pub breached: RefCell<HashMap<String, u64>>,
     pub breach_checking: Cell<bool>,
@@ -234,6 +236,7 @@ impl Model {
             tags: RefCell::default(),
             total: Cell::new(0),
             watch: RefCell::default(),
+            dismissed: RefCell::default(),
             breached: RefCell::default(),
             breach_checking: Cell::new(false),
             breach_checked: Cell::new(false),
@@ -859,6 +862,7 @@ impl Model {
         self.items.borrow_mut().clear();
         self.vaults.borrow_mut().clear();
         self.watch.borrow_mut().clear();
+        self.dismissed.borrow_mut().clear();
         self.reset_breaches();
         // After the run counter moved on, so a lookup finishing now can't put its count back.
         self.forget_breach_lookups();
@@ -951,6 +955,7 @@ impl Model {
             self.settings.borrow_mut().last_item.clear();
         }
         *self.watch.borrow_mut() = self.core.watchtower();
+        *self.dismissed.borrow_mut() = self.core.watchtower_dismissed();
         // One pass over every item: the sidebar's kinds and tags, and the breach check.
         let every = self.core.items(None, None, String::new(), false);
         let (kinds, tags) = kinds_and_tags(&every);
@@ -981,10 +986,11 @@ impl Model {
             Filter::Trash => self.core.trashed_items(q.clone()),
             Filter::Favorites => all(false).into_iter().filter(|i| i.favorite).collect(),
             Filter::Watchtower => {
-                let (watch, breached) = (self.watch.borrow(), self.breached.borrow());
+                let (watch, dismissed, breached) = (self.watch.borrow(), self.dismissed.borrow(), self.breached.borrow());
+                let is = |w: &WatchItem, i: &ItemSummary| w.account_id == i.account_id && w.vault_id == i.vault_id && w.id == i.id;
                 all(false)
                     .into_iter()
-                    .filter(|i| breached.contains_key(&ItemRef::of(i).key()) || watch.iter().any(|w| w.account_id == i.account_id && w.vault_id == i.vault_id && w.id == i.id))
+                    .filter(|i| breached.contains_key(&ItemRef::of(i).key()) || watch.iter().chain(dismissed.iter()).any(|w| is(w, i)))
                     .collect()
             }
             Filter::All => all(false),
@@ -1272,6 +1278,17 @@ impl Model {
     pub fn set_flags(self: &Rc<Self>, r: &ItemRef, favorite: bool, archived: bool) {
         let r = r.clone();
         self.act(move |c| c.set_flags(r.account, r.vault, r.item, favorite, archived), |_, _| {});
+    }
+
+    /// Dismiss Watchtower's two-factor note on an item, on every device, with Undo on the toast; or show it again.
+    pub fn dismiss_two_factor(self: &Rc<Self>, r: &ItemRef, title: &str, dismissed: bool) {
+        let (r2, rr, title) = (r.clone(), r.clone(), if title.is_empty() { "Untitled".to_string() } else { title.to_string() });
+        self.act(move |c| c.set_dismissed(r2.account, r2.vault, r2.item, Finding::NoTwoFactor, dismissed), move |m, _| {
+            if dismissed {
+                let m2 = m.clone();
+                m.toast_undo(&format!("Dismissed two-factor for {title}"), move || m2.dismiss_two_factor(&rr, &title, false));
+            }
+        });
     }
 
     /// Deleting moves the item to Recently Deleted, with Undo on the toast instead of asking first.

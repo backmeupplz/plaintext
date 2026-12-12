@@ -6,7 +6,7 @@ use crate::model::{Filter, ItemRef, Model, Page, account_label, count, date_text
 use crate::ui::{self, boxed_list, hbox, label, vbox};
 use adw::prelude::*;
 use gtk::{glib, pango};
-use plaintext_ffi::{Finding, ItemSummary, Role};
+use plaintext_ffi::{Finding, ItemSummary, Role, WatchItem};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -456,8 +456,8 @@ pub fn home(model: &Rc<Model>) -> Home {
                     }
                     list.append(&heading(title));
                     rs.push(None);
-                    for (s, sub, fixable) in group {
-                        list.append(&watch_row(&m, &s, &sub, fixable));
+                    for (s, sub, act) in group {
+                        list.append(&watch_row(&m, &s, &sub, act));
                         rs.push(Some(ItemRef::of(&s)));
                     }
                 }
@@ -1278,16 +1278,17 @@ fn detail(model: &Rc<Model>, r: &ItemRef) -> (gtk::Widget, String) {
     if trashed {
         body.append(&label(&format!("Deleted {}. It's deleted for good 30 days after that.", date_text(d.trashed)), &["muted"]));
     }
+    // Each note, and whether it can be dismissed (the two-factor one).
     let mut texts = vec![];
     if let Some(n) = model.breached.borrow().get(&r.key()) {
-        texts.push(format!("This password appeared in {}. Change it.", count(*n, "data breach", "data breaches")));
+        texts.push((format!("This password appeared in {}. Change it.", count(*n, "data breach", "data breaches")), false));
     }
     if let Some(w) = model.watch.borrow().iter().find(|w| w.account_id == r.account && w.vault_id == r.vault && w.id == r.item) {
         texts.extend(w.findings.iter().map(|f| match f {
-            Finding::Weak => "This password is easy to guess. Change it.".to_string(),
-            Finding::Reused => format!("This password is reused in {} other {}. Change it.", w.reused_with, if w.reused_with == 1 { "item" } else { "items" }),
-            Finding::Unsecured => "This website address doesn't use https.".to_string(),
-            Finding::NoTwoFactor => "This site offers two-factor authentication. Add a one-time code.".to_string(),
+            Finding::Weak => ("This password is easy to guess. Change it.".to_string(), false),
+            Finding::Reused => (format!("This password is reused in {} other {}. Change it.", w.reused_with, if w.reused_with == 1 { "item" } else { "items" }), false),
+            Finding::Unsecured => ("This website address doesn't use https.".to_string(), false),
+            Finding::NoTwoFactor => ("This site offers two-factor authentication. Add a one-time code.".to_string(), can_edit),
         }));
     }
     if !texts.is_empty() {
@@ -1298,8 +1299,22 @@ fn detail(model: &Rc<Model>, r: &ItemRef) -> (gtk::Widget, String) {
         inner.set_margin_bottom(12);
         inner.set_margin_start(12);
         inner.set_margin_end(12);
-        for text in texts {
-            inner.append(&label(&text, &["warning-note"]));
+        for (text, dismissable) in texts {
+            let l = label(&text, &["warning-note"]);
+            if !dismissable {
+                inner.append(&l);
+                continue;
+            }
+            let line = hbox(8);
+            l.set_hexpand(true);
+            line.append(&l);
+            let b = ui::button("Dismiss", &["flat"]);
+            b.set_valign(gtk::Align::Center);
+            b.set_tooltip_text(Some("Stop showing this in Watchtower, on every device"));
+            let (m, rr, t) = (model.clone(), r.clone(), d.title.clone());
+            b.connect_clicked(move |_| m.dismiss_two_factor(&rr, &t, true));
+            line.append(&b);
+            inner.append(&line);
         }
         notes.append(&inner);
         body.append(&notes);
@@ -1877,46 +1892,64 @@ impl Setup {
     }
 }
 
-/// Watchtower's lists, each item with the line saying why, and whether Change fixes it (a new password does).
-fn watch_groups(m: &Model, items: &[ItemSummary]) -> Vec<(&'static str, Vec<(ItemSummary, String, bool)>)> {
-    let watch = m.watch.borrow();
+/// What a Watchtower row's button does.
+#[derive(Clone, Copy, PartialEq)]
+enum WatchAct {
+    /// Nothing fixes it from here.
+    None,
+    /// A new password fixes it.
+    Change,
+    /// Stop showing the two-factor note, or show it again.
+    Dismiss,
+    ShowAgain,
+}
+
+/// Watchtower's lists, each item with the line saying why and its button, then the two-factor notes dismissed.
+fn watch_groups(m: &Model, items: &[ItemSummary]) -> Vec<(&'static str, Vec<(ItemSummary, String, WatchAct)>)> {
+    let (watch, dismissed) = (m.watch.borrow(), m.dismissed.borrow());
     let breached = m.breached.borrow();
-    let find = |s: &ItemSummary| watch.iter().find(|w| w.account_id == s.account_id && w.vault_id == s.vault_id && w.id == s.id);
-    let with = |f: Finding, fixable: bool| -> Vec<(ItemSummary, String, bool)> {
+    fn find<'a>(l: &'a [WatchItem], s: &ItemSummary, f: Finding) -> Option<&'a WatchItem> {
+        l.iter().find(|w| w.account_id == s.account_id && w.vault_id == s.vault_id && w.id == s.id && w.findings.contains(&f))
+    }
+    let with = |f: Finding, act: WatchAct| -> Vec<(ItemSummary, String, WatchAct)> {
         items
             .iter()
             .filter_map(|s| {
-                let w = find(s).filter(|w| w.findings.contains(&f))?;
+                let w = find(&watch, s, f)?;
                 let sub = if f == Finding::Reused { format!("Used in {}", count(w.reused_with, "other item", "other items")) } else { w.subtitle.clone() };
-                Some((s.clone(), sub, fixable))
+                Some((s.clone(), sub, act))
             })
             .collect()
     };
     let gone: Vec<_> = items
         .iter()
-        .filter_map(|s| breached.get(&ItemRef::of(s).key()).map(|n| (s.clone(), format!("Seen in {}", count(*n, "breach", "breaches")), true)))
+        .filter_map(|s| breached.get(&ItemRef::of(s).key()).map(|n| (s.clone(), format!("Seen in {}", count(*n, "breach", "breaches")), WatchAct::Change)))
         .collect();
+    let off: Vec<_> = items.iter().filter_map(|s| find(&dismissed, s, Finding::NoTwoFactor).map(|w| (s.clone(), w.subtitle.clone(), WatchAct::ShowAgain))).collect();
     vec![
         ("Breached", gone),
-        ("Weak passwords", with(Finding::Weak, true)),
-        ("Reused passwords", with(Finding::Reused, true)),
-        ("Unsecured websites", with(Finding::Unsecured, false)),
-        ("Two-factor available", with(Finding::NoTwoFactor, false)),
+        ("Weak passwords", with(Finding::Weak, WatchAct::Change)),
+        ("Reused passwords", with(Finding::Reused, WatchAct::Change)),
+        ("Unsecured websites", with(Finding::Unsecured, WatchAct::None)),
+        ("Two-factor available", with(Finding::NoTwoFactor, WatchAct::Dismiss)),
+        ("Dismissed", off),
     ]
 }
 
-/// An item in a Watchtower list: why it's there, and Change where a new password fixes it and the vault takes edits.
-fn watch_row(model: &Rc<Model>, s: &ItemSummary, sub: &str, fixable: bool) -> gtk::ListBoxRow {
+/// An item in a Watchtower list: why it's there, and its button where the vault takes edits.
+fn watch_row(model: &Rc<Model>, s: &ItemSummary, sub: &str, act: WatchAct) -> gtk::ListBoxRow {
     let mut shown = s.clone();
     shown.subtitle = sub.to_string();
     let row = item_row(model, &shown);
-    if fixable && model.can_write(&s.account_id, &s.vault_id) {
-        let title = if s.title.is_empty() { "Untitled" } else { &s.title };
-        let change = ui::button("Change", &["flat"]);
-        change.set_valign(gtk::Align::Center);
-        change.set_tooltip_text(Some(&format!("Change the password of {title}")));
-        let (m, r) = (model.clone(), ItemRef::of(s));
-        change.connect_clicked(move |b| {
+    if act == WatchAct::None || !model.can_write(&s.account_id, &s.vault_id) {
+        return row;
+    }
+    let title = if s.title.is_empty() { "Untitled" } else { &s.title };
+    let (m, r) = (model.clone(), ItemRef::of(s));
+    let b = if act == WatchAct::Change {
+        let b = ui::button("Change", &["flat"]);
+        b.set_tooltip_text(Some(&format!("Change the password of {title}")));
+        b.connect_clicked(move |b| {
             // The window: this row is drawn again once the new password is kept.
             let Some(win) = b.root().and_downcast::<gtk::Window>() else { return };
             let r2 = r.clone();
@@ -1928,9 +1961,18 @@ fn watch_row(model: &Rc<Model>, s: &ItemSummary, sub: &str, fixable: bool) -> gt
                 }
             });
         });
-        if let Some(h) = row.child().and_downcast::<gtk::Box>() {
-            h.append(&change);
-        }
+        b
+    } else {
+        let dismiss = act == WatchAct::Dismiss;
+        let b = ui::button(if dismiss { "Dismiss" } else { "Show again" }, &["flat"]);
+        b.set_tooltip_text(Some(&if dismiss { format!("Stop showing two-factor for {title}") } else { format!("Show two-factor for {title} again") }));
+        let t = s.title.clone();
+        b.connect_clicked(move |_| m.dismiss_two_factor(&r, &t, dismiss));
+        b
+    };
+    b.set_valign(gtk::Align::Center);
+    if let Some(h) = row.child().and_downcast::<gtk::Box>() {
+        h.append(&b);
     }
     row
 }
