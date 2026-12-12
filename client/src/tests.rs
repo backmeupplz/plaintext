@@ -5146,3 +5146,50 @@ fn teams() {
     assert_eq!(count(&path, "SELECT COUNT(*) FROM teams") + count(&path, "SELECT COUNT(*) FROM team_members"), 0);
     let _ = std::fs::remove_file(&path);
 }
+
+/// Many new items whose push in parts gets only partway: the ones that landed
+/// are said (a move deletes their originals), the rest are taken back out. Then
+/// `delete_originals` deletes, in one push, only the originals still as they
+/// were copied, and takes its deletes back when that push fails (#1504).
+#[test]
+fn many_new_items_partway_and_their_originals() {
+    use std::cell::{Cell, RefCell};
+    let (url, path) = server_with(plaintext_server::Config { open_signup: true, stage_slack: Some(4000), ..Default::default() });
+    let (ask, mut alice) = join(Flaky(Http::new(&url), Cell::new(false), RefCell::new(None), Cell::new(None)), "alice", "alice pw", None, "t");
+    alice.sync().unwrap();
+    alice.stage_past = 1000;
+    let v = alice.default_vault().unwrap();
+    // About 800 bytes sealed each: four to a push, each staged on its own first.
+    let items: Vec<(Hex, Item)> = (0..12).map(|i| (plaintext_core::new_item_id(), Item { notes: "n".repeat(600), ..item(&format!("Item {i}"), "x") })).collect();
+    // The pull and the first push (its four parts, then the push) go through; then the network goes.
+    alice.t.3.set(Some(6));
+    let (r, landed) = alice.put_new_many(&v, items.clone());
+    assert!(matches!(r, Err(Error::Network(_))), "{r:?}");
+    assert_eq!(landed.len(), 4);
+    assert_eq!(alice.vaults[&v].items().count(), 4, "only the ones that landed");
+    alice.t.3.set(None);
+    alice.sync().unwrap();
+    let mut phone = login(&url, "alice pw", &ask);
+    phone.sync().unwrap();
+    let on_server: BTreeSet<Hex> = phone.vaults[&v].items().map(|(id, _)| *id).filter(|id| items.iter().any(|(i, _)| i == id)).collect();
+    assert_eq!(on_server, landed.iter().copied().collect());
+
+    // Edited on the phone since it was copied: that original stays.
+    let hashes: Vec<(Hex, String)> = landed.iter().map(|id| (*id, item_hash(alice.vaults[&v].get(id).unwrap()))).collect();
+    let mut edit = phone.vaults[&v].get(&landed[1]).unwrap().clone();
+    edit.notes = "edited".into();
+    phone.put_item(&v, landed[1], edit).unwrap();
+    // A push that fails takes its deletes back.
+    alice.t.3.set(Some(1));
+    let (r, gone) = alice.delete_originals(&v, &hashes[..1]);
+    assert!(r.is_err() && gone.is_empty(), "{r:?}");
+    assert!(alice.vaults[&v].get(&landed[0]).is_some() && !alice.vaults[&v].has_changes());
+    alice.t.3.set(None);
+    let (r, gone) = alice.delete_originals(&v, &hashes);
+    r.unwrap();
+    assert_eq!(gone, [landed[0], landed[2], landed[3]]);
+    phone.sync().unwrap();
+    assert_eq!(phone.vaults[&v].get(&landed[1]).unwrap().notes, "edited");
+    assert!(landed.iter().filter(|id| **id != landed[1]).all(|id| phone.vaults[&v].get(id).is_none()));
+    let _ = std::fs::remove_file(&path);
+}

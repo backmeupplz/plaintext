@@ -265,7 +265,7 @@ fn build(app: &adw::Application) {
     let m = model.clone();
     window.connect_is_active_notify(move |w| {
         if w.is_active() && !m.locked.get() {
-            m.sync_all(false);
+            m.sync_on_focus();
         }
     });
     watch_screen_lock(&model);

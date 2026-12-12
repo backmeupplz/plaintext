@@ -3,7 +3,7 @@
 //! keeping the keyring's pins in sync, sharing and agents. Every app (CLI, MCP,
 //! the UniFFI bindings for iOS/Android/desktop) uses this, so sync rules exist once.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::future::Future;
 use std::path::Path;
 
@@ -409,6 +409,9 @@ impl Http {
             .timeout_connect(Some(Duration::from_secs(15)))
             .timeout_recv_response(Some(Duration::from_secs(60)))
             .timeout_global(Some(Duration::from_secs(600)))
+            // A connection kept a minute, not 15 s, so the next action rarely pays for a new
+            // one (a post-quantum TLS handshake: about three round trips more).
+            .max_idle_age(Duration::from_secs(60))
             // Post-quantum key exchange first (pqtls.rs).
             .tls_config(ureq::tls::TlsConfig::builder().unversioned_rustls_crypto_provider(pqtls::provider()).build())
             .build()
@@ -705,6 +708,9 @@ pub struct Session<T: AsyncTransport> {
     /// The server's clock minus this device's (ms), from the last file listing:
     /// Recently Deleted's 30 days run on it and the device's (`clocks_ms`).
     clock_offset: Option<i64>,
+    /// The account as opening the session fetched it, for `sync_opened`; any
+    /// other sync drops it.
+    fetched: Option<Box<AccountResponse>>,
 }
 
 /// Something the last sync couldn't do, in words (which may end with a CLI hint).
@@ -809,6 +815,7 @@ impl<T: AsyncTransport> Session<T> {
             quota: acct.quota.is_some(),
             limited: acct.limited(),
             files_listed: BTreeMap::new(), clock_offset: None,
+            fetched: Some(Box::new(acct.clone())),
         }
     }
 
@@ -817,7 +824,7 @@ impl<T: AsyncTransport> Session<T> {
     pub async fn resume_async(t: T, token: String, account: Account) -> Result<Self> {
         let acct: AccountResponse = call_async(&t, "GET", "/v1/account", Some(&token), NONE).await?;
         let keyring = Keyring::open(&account, &acct.keyring.0)?;
-        Ok(Session { t, token, account, keyring, keyring_counter: Some(acct.keyring_counter), keyring_dirty: false, admin: acct.admin, plan: acct.plan.clone(), checkout: acct.checkout.clone().filter(|u| plain_link(u)), billed: acct.billed.clone(), manage: acct.manage.clone().filter(|u| plaintext_core::api::manage_page(u)), play: acct.play.clone(), apple: acct.apple.clone(), lapsed: acct.lapsed, notice: safe_notice(acct.notice.as_ref()), vaults: BTreeMap::new(), hidden: BTreeMap::new(), gone: BTreeMap::new(), keep: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), stage_past: STAGE_PAST, quota: acct.quota.is_some(), limited: acct.limited(), files_listed: BTreeMap::new(), clock_offset: None })
+        Ok(Session { t, token, account, keyring, keyring_counter: Some(acct.keyring_counter), keyring_dirty: false, admin: acct.admin, plan: acct.plan.clone(), checkout: acct.checkout.clone().filter(|u| plain_link(u)), billed: acct.billed.clone(), manage: acct.manage.clone().filter(|u| plaintext_core::api::manage_page(u)), play: acct.play.clone(), apple: acct.apple.clone(), lapsed: acct.lapsed, notice: safe_notice(acct.notice.as_ref()), vaults: BTreeMap::new(), hidden: BTreeMap::new(), gone: BTreeMap::new(), keep: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), stage_past: STAGE_PAST, quota: acct.quota.is_some(), limited: acct.limited(), files_listed: BTreeMap::new(), clock_offset: None, fetched: Some(Box::new(acct)) })
     }
 
     /// Pick up a stored session with no network: the token and Account Key plus
@@ -826,7 +833,7 @@ impl<T: AsyncTransport> Session<T> {
     pub fn restore(t: T, token: String, account: Account, keyring_blob: &[u8]) -> Result<Self> {
         let keyring = Keyring::open(&account, keyring_blob)?;
         // No counter yet: the first sync or keyring save merges, so pins this copy never sent go up.
-        Ok(Session { t, token, account, keyring, keyring_counter: None, keyring_dirty: false, admin: false, plan: None, checkout: None, billed: None, manage: None, play: vec![], apple: vec![], lapsed: false, notice: None, vaults: BTreeMap::new(), hidden: BTreeMap::new(), gone: BTreeMap::new(), keep: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), stage_past: STAGE_PAST, quota: true, limited: true, files_listed: BTreeMap::new(), clock_offset: None })
+        Ok(Session { t, token, account, keyring, keyring_counter: None, keyring_dirty: false, admin: false, plan: None, checkout: None, billed: None, manage: None, play: vec![], apple: vec![], lapsed: false, notice: None, vaults: BTreeMap::new(), hidden: BTreeMap::new(), gone: BTreeMap::new(), keep: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), stage_past: STAGE_PAST, quota: true, limited: true, files_listed: BTreeMap::new(), clock_offset: None, fetched: None })
     }
 
     pub async fn call_async<R: DeserializeOwned>(&self, method: &str, path: &str, body: Option<&impl Serialize>) -> Result<R> {
@@ -843,7 +850,32 @@ impl<T: AsyncTransport> Session<T> {
 
     /// Pull every vault, verify, merge, push local changes, and sync the keyring.
     pub async fn sync_async(&mut self) -> Result<()> {
-        let acct: AccountResponse = self.call_async("GET", "/v1/account", NONE).await?;
+        self.sync_until_async(|| false).await.map(drop)
+    }
+
+    /// `sync_async` right after opening the session, which fetched the account
+    /// already: it isn't asked for again.
+    pub async fn sync_opened_async(&mut self) -> Result<()> {
+        let acct = self.fetched.take();
+        self.sync_with_async(acct.map(|a| *a), || false).await.map(drop)
+    }
+
+    /// `sync_async`, stopping before the next vault once `stop` says so (someone
+    /// is waiting on this session, say), with the last full sync's problems
+    /// still in place. Returns whether it got through.
+    pub async fn sync_until_async(&mut self, stop: impl Fn() -> bool) -> Result<bool> {
+        self.sync_with_async(None, stop).await
+    }
+
+    async fn sync_with_async(&mut self, acct: Option<AccountResponse>, stop: impl Fn() -> bool) -> Result<bool> {
+        self.fetched = None;
+        if stop() {
+            return Ok(false);
+        }
+        let acct: AccountResponse = match acct {
+            Some(a) => a,
+            None => self.call_async("GET", "/v1/account", NONE).await?,
+        };
         self.admin = acct.admin;
         self.quota = acct.quota.is_some();
         self.limited = acct.limited();
@@ -868,8 +900,7 @@ impl<T: AsyncTransport> Session<T> {
         for v in self.vaults.values().chain(self.hidden.values()) {
             self.keyring_dirty |= v.note_creator(&mut self.keyring);
         }
-        self.problems.clear();
-        self.unsendable.clear();
+        let last = (std::mem::take(&mut self.problems), std::mem::take(&mut self.unsendable));
         if self.lapsed {
             self.problems.push(format!("the plan for account {} has ended, so it's read-only until the plan is renewed: reading, exporting and deleting items for good still work, and changes made meanwhile wait on this device; an account read-only for 12 months with no sign-in may be deleted, along with the vaults nobody else uses", self.username()).into());
         }
@@ -879,6 +910,10 @@ impl<T: AsyncTransport> Session<T> {
         let mut full = None;
         let mut failed = vec![];
         for id in &acct.vaults {
+            if stop() {
+                (self.problems, self.unsendable) = last;
+                return Ok(false);
+            }
             let v = self.hidden.remove(id).unwrap_or_else(|| Vault::new(*id));
             self.vaults.entry(*id).or_insert(v);
             match self.sync_and_tidy(id).await {
@@ -1014,7 +1049,7 @@ impl<T: AsyncTransport> Session<T> {
             }
         }
         self.save_keyring_async().await?;
-        full.map_or(Ok(()), Err)
+        full.map_or(Ok(true), Err)
     }
 
     /// Whether a problem may offer to leave vault `id` (`Problem::leave`): never our
@@ -1737,9 +1772,24 @@ impl<T: AsyncTransport> Session<T> {
 
     /// Move an item to Recently Deleted (`trashed`), or back out of it, and push.
     pub async fn set_trashed_async(&mut self, vault: &Hex, id: Hex, trashed: bool) -> Result<()> {
-        let mut it = self.vaults.get(vault).and_then(|v| v.get(&id)).cloned().ok_or(Error::NotFound("item".into()))?;
-        if trashed { it.trash(self.clocks_ms().1) } else { it.untrash() }
-        self.put_item_async(vault, id, it).await
+        self.vaults.get(vault).and_then(|v| v.get(&id)).ok_or(Error::NotFound("item".into()))?;
+        self.set_trashed_many_async(vault, &[id], trashed).await
+    }
+
+    /// `set_trashed_async` for many items of one vault, in one pull and one push.
+    /// Ids it doesn't have are skipped.
+    pub async fn set_trashed_many_async(&mut self, vault: &Hex, ids: &[Hex], trashed: bool) -> Result<()> {
+        let now = self.clocks_ms().1;
+        let v = self.vaults.get(vault).ok_or(Error::NotFound("vault".into()))?;
+        let items: Vec<(Hex, Item)> = ids
+            .iter()
+            .filter_map(|id| {
+                let mut it = v.get(id)?.clone();
+                if trashed { it.trash(now) } else { it.untrash() }
+                Some((*id, it))
+            })
+            .collect();
+        self.change_async(vault, |v| items.into_iter().for_each(|(id, it)| v.put(id, it))).await
     }
 
     /// See `purge_item`.
@@ -1959,8 +2009,9 @@ impl<T: AsyncTransport> Session<T> {
     /// Add a new item and push it. If that fails, take it back out (its delete is
     /// harmless if the put did arrive), so trying again doesn't leave a second copy.
     pub async fn put_new_async(&mut self, vault: &Hex, id: Hex, it: Item) -> Result<()> {
-        let r = self.put_item_async(vault, id, it).await;
-        // A refused put changed nothing: a delete would queue a change of its own.
+        let r = self.put_new_many_async(vault, vec![(id, it)]).await.0;
+        // Landed in an early part of a push that then failed (other changes split it): out
+        // too, so an error still means "not added".
         if r.is_err()
             && let Some(v) = self.vaults.get_mut(vault)
             && v.get(&id).is_some()
@@ -1968,6 +2019,30 @@ impl<T: AsyncTransport> Session<T> {
             v.delete(id);
         }
         r
+    }
+
+    /// `put_new_async` for many items, in one pull and one push (in parts if
+    /// big). Also returns the ones that are on the server: a push in parts can
+    /// stop partway (a 507, the network), and only the items still waiting to be
+    /// sent are taken back out.
+    pub async fn put_new_many_async(&mut self, vault: &Hex, items: Vec<(Hex, Item)>) -> (Result<()>, Vec<Hex>) {
+        let ids: Vec<Hex> = items.iter().map(|(id, _)| *id).collect();
+        let r = self.change_async(vault, |v| items.into_iter().for_each(|(id, it)| v.put(id, it))).await;
+        let Some(v) = self.vaults.get_mut(vault) else { return (r, vec![]) };
+        let waiting: BTreeSet<Hex> = v.changed().map(|(id, _)| *id).collect();
+        let mut landed = vec![];
+        // A refused put changed nothing (the item isn't there): a delete would queue a change of its own.
+        for id in ids {
+            if v.get(&id).is_none() {
+                continue;
+            }
+            if waiting.contains(&id) {
+                v.delete(id);
+            } else {
+                landed.push(id);
+            }
+        }
+        (r, landed)
     }
 
     /// Delete a moved item's original now, or not at all. Unlike someone's own
@@ -1982,6 +2057,34 @@ impl<T: AsyncTransport> Session<T> {
             v.take_back(id, &b);
         }
         r
+    }
+
+    /// Delete moved items' originals in one pull and one push: each one the pull
+    /// shows as it was copied (`item_hash` still `hash`; edited elsewhere, it
+    /// stays). Returns the ones whose delete landed. As in `delete_original_async`,
+    /// the deletes that didn't land are taken back. A newer edit a 409's pull
+    /// brings keeps its item (DESIGN "Merge"), as do sign counts alone, which the
+    /// hash check sees.
+    pub async fn delete_originals_async(&mut self, vault: &Hex, items: &[(Hex, String)]) -> (Result<()>, Vec<Hex>) {
+        if let Err(e) = self.pull_async(vault).await.and_then(|()| self.may_write(vault)) {
+            return (Err(e), vec![]);
+        }
+        let v = self.vaults.get_mut(vault).expect("pulled");
+        let before = Vault::restore(&self.account, *vault, &v.snapshot(&self.account)).ok();
+        let due: Vec<Hex> = items.iter().filter(|(id, hash)| v.get(id).is_some_and(|it| item_hash(it) == *hash)).map(|(id, _)| *id).collect();
+        for id in &due {
+            v.delete(*id);
+        }
+        let r = self.push_async(vault).await;
+        let v = self.vaults.get_mut(vault).expect("pulled");
+        // Every part of a push carries all the deletes, so they landed if any part did:
+        // then there's nothing to take back.
+        let gone = match (&r, &before) {
+            (Ok(()), _) => due.into_iter().filter(|id| v.get(id).is_none()).collect(),
+            (Err(_), Some(b)) => due.into_iter().filter(|id| !v.take_back(*id, b) && v.get(id).is_none()).collect(),
+            (Err(_), None) => vec![],
+        };
+        (r, gone)
     }
 
     /// Save imported items: each source vault goes to our own vault of that name
@@ -2808,7 +2911,7 @@ impl<T: Transport> Session<T> {
     pub fn offline(t: T, token: String, account: Account, dir: &Path) -> Result<Self> {
         let blob = std::fs::read(dir.join("keyring.bin")).map_err(|_| Error::NotFound("this device's saved copy".into()))?;
         let keyring = Keyring::open(&account, &blob)?;
-        let mut s = Session { t, token, account, keyring, keyring_counter: None, keyring_dirty: false, admin: false, plan: None, checkout: None, billed: None, manage: None, play: vec![], apple: vec![], lapsed: false, notice: None, vaults: BTreeMap::new(), hidden: BTreeMap::new(), gone: BTreeMap::new(), keep: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), stage_past: STAGE_PAST, quota: true, limited: true, files_listed: BTreeMap::new(), clock_offset: None };
+        let mut s = Session { t, token, account, keyring, keyring_counter: None, keyring_dirty: false, admin: false, plan: None, checkout: None, billed: None, manage: None, play: vec![], apple: vec![], lapsed: false, notice: None, vaults: BTreeMap::new(), hidden: BTreeMap::new(), gone: BTreeMap::new(), keep: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), stage_past: STAGE_PAST, quota: true, limited: true, files_listed: BTreeMap::new(), clock_offset: None, fetched: None };
         s.load_vaults(dir);
         Ok(s)
     }
@@ -2867,6 +2970,16 @@ impl<T: Transport> Session<T> {
         block_on(self.sync_async())
     }
 
+    /// See `sync_opened_async`.
+    pub fn sync_opened(&mut self) -> Result<()> {
+        block_on(self.sync_opened_async())
+    }
+
+    /// See `sync_until_async`.
+    pub fn sync_until(&mut self, stop: impl Fn() -> bool) -> Result<bool> {
+        block_on(self.sync_until_async(stop))
+    }
+
     /// Pull, then push pending changes.
     pub fn sync_vault(&mut self, id: &Hex) -> Result<()> {
         block_on(self.sync_vault_async(id))
@@ -2890,6 +3003,16 @@ impl<T: Transport> Session<T> {
     /// See `delete_original_async`.
     pub fn delete_original(&mut self, vault: &Hex, id: Hex) -> Result<()> {
         block_on(self.delete_original_async(vault, id))
+    }
+
+    /// See `put_new_many_async`.
+    pub fn put_new_many(&mut self, vault: &Hex, items: Vec<(Hex, Item)>) -> (Result<()>, Vec<Hex>) {
+        block_on(self.put_new_many_async(vault, items))
+    }
+
+    /// See `delete_originals_async`.
+    pub fn delete_originals(&mut self, vault: &Hex, items: &[(Hex, String)]) -> (Result<()>, Vec<Hex>) {
+        block_on(self.delete_originals_async(vault, items))
     }
 
     /// Pull, verify and merge a vault, without pushing.
@@ -3161,6 +3284,11 @@ impl<T: Transport> Session<T> {
     /// Move an item to Recently Deleted (`trashed`), or back out of it, and push.
     pub fn set_trashed(&mut self, vault: &Hex, id: Hex, trashed: bool) -> Result<()> {
         block_on(self.set_trashed_async(vault, id, trashed))
+    }
+
+    /// See `set_trashed_many_async`.
+    pub fn set_trashed_many(&mut self, vault: &Hex, ids: &[Hex], trashed: bool) -> Result<()> {
+        block_on(self.set_trashed_many_async(vault, ids, trashed))
     }
 
     /// Delete an item in Recently Deleted for good and push. One that isn't there

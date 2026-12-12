@@ -35,6 +35,11 @@ impl ItemRef {
     pub fn key(&self) -> String {
         format!("{}/{}/{}", self.account, self.vault, self.item)
     }
+
+    /// As the core's batch calls take it (`move_items`, `trash_items`).
+    pub fn triple(&self) -> (String, String, String) {
+        (self.account.clone(), self.vault.clone(), self.item.clone())
+    }
 }
 
 /// What the item list shows.
@@ -168,6 +173,8 @@ pub struct Model {
 
     pub syncing: Cell<bool>,
     sync_again: Cell<bool>,
+    /// When the last sync of every account got through.
+    synced: Cell<Option<std::time::Instant>>,
     /// How many sync problems the banner has shown (`show_problems`).
     problem_turn: Cell<usize>,
     /// `now()`: counts the time asleep too.
@@ -243,6 +250,7 @@ impl Model {
             version: Cell::new(0),
             syncing: Cell::new(false),
             sync_again: Cell::new(false),
+            synced: Cell::new(None),
             problem_turn: Cell::new(0),
             last_touch: Cell::new(now()),
             banner_text: RefCell::default(),
@@ -1017,6 +1025,9 @@ impl Model {
             this.syncing.set(false);
             let mut first: Option<String> = None;
             let fresh = this.epoch.get() == e && !this.locked.get();
+            if fresh && results.iter().all(|(_, r, _)| r.is_ok()) {
+                this.synced.set(Some(std::time::Instant::now()));
+            }
             for (id, r, inbox) in results {
                 if let Some(entries) = inbox.filter(|_| fresh && this.known_one(&id).is_some()) {
                     let dropped = this.dropped_inbox.borrow();
@@ -1069,6 +1080,14 @@ impl Model {
                 this.sync_all(false);
             }
         });
+    }
+
+    /// The window came to the front: sync, unless a sync got through in the last minute (switching windows, for a
+    /// screenshot say, shouldn't hold up what comes next).
+    pub fn sync_on_focus(self: &Rc<Self>) {
+        if !self.synced.get().is_some_and(|t| t.elapsed() < Duration::from_secs(60)) {
+            self.sync_all(false);
+        }
     }
 
     /// The first account's server notice (a change to its terms, say) not shown in this run.
@@ -1263,27 +1282,26 @@ impl Model {
         });
     }
 
-    /// Delete several items at once (the list's selection), with one Undo for all of them. Once at a time: a second
-    /// click while it runs does nothing.
+    /// Delete several items at once (the list's selection), with one Undo for all of them: one pull and one push per
+    /// vault, however many (`trash_items`). Once at a time: a second click while it runs does nothing.
     pub fn delete_many(self: &Rc<Self>, refs: Vec<ItemRef>) {
-        let work = refs.clone();
+        let work: Vec<_> = refs.iter().map(ItemRef::triple).collect();
         self.act_key(
             "items-delete",
-            move |c| {
-                let (mut done, mut error) = (vec![], None);
-                for r in work {
-                    match c.trash_item(r.account.clone(), r.vault.clone(), r.item.clone()) {
-                        Ok(()) => done.push(r),
-                        Err(e) => error = error.or(Some(e)),
-                    }
-                }
-                Ok::<_, PlaintextError>((done, error))
-            },
-            move |m, (done, error)| {
+            move |c| Ok::<_, PlaintextError>(c.trash_items(work, true)),
+            move |m, results| {
                 m.picked.borrow_mut().clear();
                 *m.selected.borrow_mut() = None;
                 // Read again by `act_key` already: drawn without the selection.
                 m.changed();
+                let mut done = vec![];
+                let mut error = None;
+                for (r, res) in refs.iter().zip(results) {
+                    match res {
+                        Ok(()) => done.push(r.triple()),
+                        Err(e) => error = error.or(Some(e)),
+                    }
+                }
                 if let Some(e) = error {
                     m.say(&format!("{} couldn't be deleted: {}", count((refs.len() - done.len()) as u64, "item", "items"), error_text(&e)));
                 }
@@ -1291,18 +1309,8 @@ impl Model {
                     let (m2, n) = (m.clone(), done.len());
                     m.toast_undo(&format!("Moved {} to Recently Deleted", count(n as u64, "item", "items")), move || {
                         let back = done.clone();
-                        m2.act(
-                            // Every one it can; the first failure goes on the banner.
-                            move |c| {
-                                let mut first = Ok(());
-                                for r in back {
-                                    let r = c.restore_item(r.account, r.vault, r.item);
-                                    first = first.and(r);
-                                }
-                                first
-                            },
-                            |_, _| {},
-                        );
+                        // All in one go; the first failure goes on the banner.
+                        m2.act(move |c| c.trash_items(back, false).into_iter().collect::<Result<Vec<()>, _>>().map(drop), |_, _| {});
                     });
                 }
             },

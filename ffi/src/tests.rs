@@ -13,6 +13,8 @@ thread_local! {
     pub(super) static BEFORE_DELETE: std::cell::Cell<Option<Cut>> = const { std::cell::Cell::new(None) };
     /// Run between `passkey_register`'s pull and its put.
     pub(super) static BEFORE_PUT: std::cell::Cell<Option<Cut>> = const { std::cell::Cell::new(None) };
+    /// How many times `persist` ran on this thread.
+    pub(super) static PERSISTS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 const OFFLINE: &str = "http://127.0.0.1:9";
@@ -33,7 +35,21 @@ fn conflicting(upstream: &str, first: impl FnOnce() + Send + 'static) -> String 
     proxy(upstream, "PUT ", false, Some(Box::new(first)))
 }
 
-fn proxy(upstream: &str, fail: &'static str, forward: bool, mut first: Option<Box<dyn FnOnce() + Send>>) -> String {
+fn proxy(upstream: &str, fail: &'static str, forward: bool, first: Option<Box<dyn FnOnce() + Send>>) -> String {
+    proxy_counted(upstream, fail, forward, first, Default::default(), Default::default())
+}
+
+type Counter = Arc<std::sync::atomic::AtomicU64>;
+
+/// A proxy to `upstream` that counts the requests it sees and holds each one for
+/// `delay` ms, like a server far away (`action_budget`). Returns the count, and
+/// the delay to change.
+fn counting(upstream: &str, delay: u64) -> (String, Counter, Counter) {
+    let (seen, wait) = (Counter::default(), Arc::new(std::sync::atomic::AtomicU64::new(delay)));
+    (proxy_counted(upstream, "never", false, None, seen.clone(), wait.clone()), seen, wait)
+}
+
+fn proxy_counted(upstream: &str, fail: &'static str, forward: bool, mut first: Option<Box<dyn FnOnce() + Send>>, seen: Counter, delay: Counter) -> String {
     use std::io::{BufRead, Read, Write};
     let up = upstream.trim_start_matches("http://").to_string();
     let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
@@ -57,6 +73,8 @@ fn proxy(upstream: &str, fail: &'static str, forward: bool, mut first: Option<Bo
             }
             let mut body = vec![0; len];
             let _ = r.read_exact(&mut body);
+            seen.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            std::thread::sleep(std::time::Duration::from_millis(delay.load(std::sync::atomic::Ordering::SeqCst)));
             let mut failed = head.starts_with(fail);
             if let Some(f) = first.take_if(|_| failed) {
                 f();
@@ -2160,4 +2178,237 @@ fn totp_period_matches_the_code() {
     let c = totp_code("otpauth://totp/x?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&period=0&PERIOD=60".into()).unwrap();
     assert_eq!(c.period, 60);
     assert!(totp_code("otpauth://totp/x?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&period=0".into()).is_none());
+}
+
+/// What each action costs over a link with 300 ms per request (#1504): the
+/// requests, `persist`s and time. `cargo test -p plaintext-ffi action_budget -- --ignored --nocapture`.
+#[test]
+#[ignore]
+fn action_budget() {
+    use std::sync::atomic::Ordering::SeqCst;
+    let url = server();
+    let (far, seen, delay) = counting(&url, 0);
+    let (alice, dir) = app();
+    let r = alice.signup(far.clone(), "alice".into(), "pw".into(), Some("setup-code".into())).unwrap();
+    let a = r.account.id.clone();
+    let personal = alice.vaults()[0].id.clone();
+    let work = alice.create_vault(a.clone(), "Work".into()).unwrap();
+    let add = |title: &str| {
+        let mut it = item_template("login".into());
+        it.title = title.into();
+        alice.put_item(a.clone(), personal.clone(), None, it).unwrap()
+    };
+    let refs = |ids: &[String]| ids.iter().map(|i| (a.clone(), personal.clone(), i.clone())).collect::<Vec<_>>();
+    let ten: Vec<String> = (0..10).map(|i| add(&format!("Ten {i}"))).collect();
+    let hundreds: Vec<String> = (0..200).map(|i| add(&format!("Item {i}"))).collect();
+    delay.store(300, SeqCst);
+    let mut rows = vec![];
+    let mut measure = |name: &str, f: &mut dyn FnMut()| {
+        let (n, p, t) = (seen.load(SeqCst), PERSISTS.get(), std::time::Instant::now());
+        f();
+        rows.push(format!("| {name} | {} | {} | {:.1} s |", seen.load(SeqCst) - n, PERSISTS.get() - p, t.elapsed().as_secs_f64()));
+    };
+    measure("Unlock", &mut || {
+        alice.lock(false);
+        alice.resume(far.clone(), r.unlock.clone().unwrap()).unwrap();
+    });
+    measure("Sync", &mut || alice.sync(a.clone()).unwrap());
+    let mut id = String::new();
+    measure("New item", &mut || id = add("Router"));
+    measure("Edit", &mut || {
+        let mut it = alice.item(a.clone(), personal.clone(), id.clone()).unwrap();
+        it.notes = "edited".into();
+        alice.put_item(a.clone(), personal.clone(), Some(id.clone()), it).unwrap();
+    });
+    measure("Favorite", &mut || alice.set_flags(a.clone(), personal.clone(), id.clone(), true, false).unwrap());
+    measure("Archive", &mut || alice.set_flags(a.clone(), personal.clone(), id.clone(), true, true).unwrap());
+    measure("Trash", &mut || alice.trash_item(a.clone(), personal.clone(), id.clone()).unwrap());
+    measure("Restore", &mut || alice.restore_item(a.clone(), personal.clone(), id.clone()).unwrap());
+    measure("Attach", &mut || alice.attach_file(a.clone(), personal.clone(), id.clone(), "codes.txt".into(), b"codes".to_vec()).unwrap());
+    let file = alice.item(a.clone(), personal.clone(), id.clone()).unwrap().files[0].id.clone();
+    measure("Open attachment", &mut || drop(alice.download_file(a.clone(), personal.clone(), id.clone(), file.clone()).unwrap()));
+    let mut moved = String::new();
+    measure("Move (with an attachment)", &mut || moved = alice.move_item(a.clone(), personal.clone(), id.clone(), a.clone(), work.clone()).unwrap());
+    alice.trash_item(a.clone(), work.clone(), moved.clone()).unwrap();
+    measure("Delete for good", &mut || alice.purge_item(a.clone(), work.clone(), moved.clone()).unwrap());
+    let (half, rest) = ten.split_at(5);
+    measure("Move 5 items", &mut || assert!(alice.move_items(refs(half), &a, &work, &|_| {}).iter().all(Result::is_ok)));
+    measure("Delete 5 items", &mut || assert!(alice.trash_items(refs(rest), true).iter().all(Result::is_ok)));
+    let (half, rest) = hundreds.split_at(100);
+    measure("Move 100 items", &mut || assert!(alice.move_items(refs(half), &a, &work, &|_| {}).iter().all(Result::is_ok)));
+    measure("Delete 100 items", &mut || assert!(alice.trash_items(refs(rest), true).iter().all(Result::is_ok)));
+    measure("Undo deleting 100 items", &mut || assert!(alice.trash_items(refs(rest), false).iter().all(Result::is_ok)));
+    println!("| Action | Requests | Persists | Time |\n|---|---|---|---|\n{}", rows.join("\n"));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Moving or deleting many items makes as many requests for 2 items as for 10
+/// (#1504), and each item gets its own result: across accounts, with attachments,
+/// with an id that's gone and with an original edited elsewhere mid-move.
+#[test]
+fn move_and_trash_many() {
+    let url = server_with(plaintext_server::Config { open_signup: true, ..Default::default() });
+    let (far, seen, _) = counting(&url, 0);
+    let (app, dir) = app();
+    let x = app.signup(far.clone(), "alice".into(), "pw".into(), None).unwrap();
+    let y = app.signup(far.clone(), "bob".into(), "pw".into(), None).unwrap();
+    let (a, b) = (x.account.id.clone(), y.account.id.clone());
+    let default = |id: &str| app.vaults().into_iter().find(|v| v.account_id == id && v.is_default).unwrap().id;
+    let (personal, bobs) = (default(&a), default(&b));
+    let work = app.create_vault(a.clone(), "Work".into()).unwrap();
+    let shelf = app.create_vault(a.clone(), "Shelf".into()).unwrap();
+    let add = |vault: &str, title: &str| {
+        let mut it = item_template("login".into());
+        it.title = title.into();
+        (a.clone(), vault.to_string(), app.put_item(a.clone(), vault.into(), None, it).unwrap())
+    };
+    let titles = |acct: &str, v: &str| {
+        let mut t = app.items(Some(acct.into()), Some(v.into()), "".into(), false).into_iter().map(|i| i.title).collect::<Vec<_>>();
+        t.sort();
+        t
+    };
+    let requests = |f: &mut dyn FnMut()| {
+        let n = seen.load(std::sync::atomic::Ordering::SeqCst);
+        f();
+        seen.load(std::sync::atomic::Ordering::SeqCst) - n
+    };
+    let (mut moves, mut trashes, mut restores) = (vec![], vec![], vec![]);
+    for n in [2, 10] {
+        // From two vaults at once.
+        let items: Vec<_> = (0..n).map(|i| add(if i % 2 == 0 { &personal } else { &work }, &format!("{n}-{i}"))).collect();
+        trashes.push(requests(&mut || assert!(app.trash_items(items.clone(), true).iter().all(Result::is_ok))));
+        assert!(titles(&a, &personal).iter().chain(&titles(&a, &work)).all(|t| !t.starts_with(&format!("{n}-"))));
+        assert_eq!(app.trashed_items("".into()).len(), n);
+        restores.push(requests(&mut || assert!(app.trash_items(items.clone(), false).iter().all(Result::is_ok))));
+        assert!(app.trashed_items("".into()).is_empty());
+        let mut moved = vec![];
+        moves.push(requests(&mut || moved = app.move_items(items.clone(), &a, &shelf, &|_| {})));
+        assert!(moved.iter().all(Result::is_ok), "{moved:?}");
+        assert_eq!(titles(&a, &shelf).iter().filter(|t| t.starts_with(&format!("{n}-"))).count(), n);
+        assert!(titles(&a, &personal).iter().chain(&titles(&a, &work)).all(|t| !t.starts_with(&format!("{n}-"))));
+    }
+    assert_eq!(trashes[0], trashes[1], "trash");
+    assert_eq!(restores[0], restores[1], "restore");
+    assert_eq!(moves[0], moves[1], "move");
+    assert!(!app.accounts().iter().any(|i| i.pending));
+
+    // To another account: one with an attachment, one gone, one edited on another
+    // device mid-move (it stays, and so does its copy).
+    let (router, mail, notes) = (add(&personal, "Router"), add(&personal, "Mail"), add(&personal, "Notes"));
+    app.attach_file(a.clone(), personal.clone(), router.2.clone(), "codes.txt".into(), b"recovery codes".to_vec()).unwrap();
+    let gone = (a.clone(), personal.clone(), "00".repeat(16));
+    let phone = PlaintextApp::new(dir.join("phone").to_string_lossy().into(), "phone".into());
+    phone.login(url.clone(), x.secret_key.clone(), "pw".into()).unwrap();
+    let (acct, vault, item) = notes.clone();
+    MID_MOVE.set(Some(Box::new(move |_| {
+        phone.sync(acct.clone()).unwrap();
+        let mut edit = phone.item(acct.clone(), vault.clone(), item.clone()).unwrap();
+        edit.notes = "edited".into();
+        phone.put_item(acct, vault, Some(item), edit).unwrap();
+    })));
+    let steps = std::cell::RefCell::new(vec![]);
+    let r = app.move_items(vec![router.clone(), gone, mail.clone(), notes.clone()], &b, &bobs, &|s| steps.borrow_mut().push(s));
+    assert!(MID_MOVE.take().is_none());
+    assert!(r[0].is_ok() && matches!(r[1], Err(PlaintextError::NotFound { .. })) && r[2].is_ok() && r[3].is_ok(), "{r:?}");
+    assert_eq!(*steps.borrow(), [MoveStep::Checking, MoveStep::Files { done: 0, total: 1 }, MoveStep::Copying, MoveStep::Removing]);
+    assert_eq!(titles(&b, &bobs).iter().filter(|t| ["Router", "Mail", "Notes"].contains(&t.as_str())).count(), 3);
+    assert_eq!(titles(&a, &personal).iter().filter(|t| ["Router", "Mail", "Notes"].contains(&t.as_str())).collect::<Vec<_>>(), ["Notes"]);
+    assert_eq!(app.item(a.clone(), personal.clone(), notes.2).unwrap().notes, "edited");
+    let copy = r[0].as_ref().unwrap().clone();
+    let f = app.item(b.clone(), bobs.clone(), copy.clone()).unwrap().files[0].id.clone();
+    assert_eq!(app.download_file(b.clone(), bobs.clone(), copy, f).unwrap(), b"recovery codes");
+    assert_eq!(std::fs::read_dir(dir.join("vaults").join(&a[..16]).join("moves")).unwrap().count(), 0, "no record is left");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A sync doesn't hold up what the person does: an edit made while it runs
+/// goes first, and the sync finishes after it (#1504).
+#[test]
+fn sync_lets_an_edit_go_first() {
+    let url = server();
+    let (far, _, _) = counting(&url, 100);
+    let (app, dir) = app();
+    let r = app.signup(far, "alice".into(), "pw".into(), Some("setup-code".into())).unwrap();
+    let a = r.account.id.clone();
+    let personal = app.vaults()[0].id.clone();
+    for i in 0..8 {
+        app.create_vault(a.clone(), format!("Vault {i}")).unwrap();
+    }
+    let id = app.put_item(a.clone(), personal.clone(), None, item_template("login".into())).unwrap();
+    let app = Arc::new(app);
+    let (app2, acct) = (app.clone(), a.clone());
+    let sync = std::thread::spawn(move || {
+        app2.sync(acct).unwrap();
+        std::time::Instant::now()
+    });
+    // Mid-sync: it pulls 10 vaults, 100 ms each.
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    app.set_flags(a.clone(), personal.clone(), id.clone(), true, false).unwrap();
+    let edited = std::time::Instant::now();
+    assert!(edited < sync.join().unwrap(), "the edit waited for the whole sync");
+    assert!(app.item(a, personal, id).unwrap().favorite);
+    assert!(!app.accounts()[0].pending);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A batch cut short between its copies and its deletes: a lock keeps every
+/// record, and the unlock finishes them in one go, an original edited meanwhile
+/// staying. A delete push that fails is the error only of the items it would
+/// have deleted, not of one edited elsewhere; and an item listed twice moves once.
+#[test]
+fn move_many_cut_short() {
+    let url = server();
+    let (alice, dir) = app();
+    let r = alice.signup(url.clone(), "alice".into(), "pw".into(), Some("setup-code".into())).unwrap();
+    let a = r.account.id.clone();
+    let personal = alice.vaults()[0].id.clone();
+    let work = alice.create_vault(a.clone(), "Work".into()).unwrap();
+    let records = || std::fs::read_dir(dir.join("vaults").join(&a[..16]).join("moves")).unwrap().count();
+    let add = |title: &str| {
+        let mut it = item_template("login".into());
+        it.title = title.into();
+        (a.clone(), personal.clone(), alice.put_item(a.clone(), personal.clone(), None, it).unwrap())
+    };
+    let here = |i: &(String, String, String)| alice.item(a.clone(), personal.clone(), i.2.clone()).is_ok();
+    let phone = Arc::new(PlaintextApp::new(dir.join("phone").to_string_lossy().into(), "phone".into()));
+    phone.login(url.clone(), r.secret_key.clone(), "pw".into()).unwrap();
+    let edit = |p: &PlaintextApp, i: &(String, String, String)| {
+        p.sync(i.0.clone()).unwrap();
+        let mut it = p.item(i.0.clone(), i.1.clone(), i.2.clone()).unwrap();
+        it.notes = "edited".into();
+        p.put_item(i.0.clone(), i.1.clone(), Some(i.2.clone()), it).unwrap();
+    };
+
+    let (x, y, z) = (add("X"), add("Y"), add("Z"));
+    lock_mid_move();
+    let res = alice.move_items(vec![x.clone(), y.clone(), z.clone()], &a, &work, &|_| {});
+    assert!(MID_MOVE.take().is_none());
+    assert!(res.iter().all(|r| matches!(r, Err(PlaintextError::Locked))), "{res:?}");
+    assert_eq!(records(), 3);
+    edit(&phone, &z);
+    alice.resume(url.clone(), r.unlock.clone().unwrap()).unwrap();
+    assert!(!here(&x) && !here(&y) && here(&z), "the unlock finished X and Y; Z was edited");
+    assert_eq!(records(), 0);
+    assert_eq!(alice.items(None, Some(work.clone()), "".into(), false).len(), 3);
+
+    let (d, e) = (add("D"), add("E"));
+    let (p2, e2) = (phone.clone(), e.clone());
+    MID_MOVE.set(Some(Box::new(move |_| edit(&p2, &e2))));
+    let pushes = failing(&url, "PUT ");
+    BEFORE_DELETE.set(Some(Box::new(move |s| s.t.base = pushes)));
+    let res = alice.move_items(vec![d.clone(), e.clone()], &a, &work, &|_| {});
+    assert!(MID_MOVE.take().is_none() && BEFORE_DELETE.take().is_none());
+    assert!(matches!(res[0], Err(PlaintextError::Server { code: 503, .. })) && res[1].is_ok(), "{res:?}");
+    assert!(here(&d) && here(&e));
+    assert_eq!(records(), 1, "D's waits");
+    let u = url.clone();
+    alice.acct(&a).unwrap().session.lock().unwrap().t.base = u;
+    alice.sync(a.clone()).unwrap();
+    assert!(!here(&d) && here(&e) && records() == 0);
+
+    let f = add("F");
+    let res = alice.move_items(vec![f.clone(), f.clone()], &a, &work, &|_| {});
+    assert!(res[0].is_ok() && matches!(res[1], Err(PlaintextError::NotFound { .. })), "{res:?}");
+    assert_eq!(alice.items(None, Some(work.clone()), "".into(), false).into_iter().filter(|i| i.title == "F").count(), 1);
+    let _ = std::fs::remove_dir_all(dir);
 }

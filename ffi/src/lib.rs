@@ -3,7 +3,8 @@
 //! device's sealed state in a folder, and hands the app plain records. Crypto,
 //! sync and sharing rules stay in Rust; the apps only draw screens.
 
-use std::path::{Path, PathBuf};
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, RwLock};
 
 use plaintext_client::plaintext_core::api::{AccountResponse, ApplePurchase, Hex, PlayPurchase, Role as CoreRole, app_account_token, manage_page, stripe_page};
@@ -19,7 +20,7 @@ type S = Session<Http>;
 
 // ---------- Errors ----------
 
-#[derive(Debug, uniffi::Error)]
+#[derive(Debug, Clone, uniffi::Error)]
 #[uniffi(flat_error)]
 pub enum PlaintextError {
     /// The server couldn't be reached.
@@ -1130,6 +1131,85 @@ struct Acct {
     saves: bool,
     session: Mutex<S>,
     info: RwLock<AccountInfo>,
+    /// Calls waiting for `session`: a sync stops for them (`sync`).
+    waiting: std::sync::atomic::AtomicUsize,
+}
+
+impl Acct {
+    /// The session, for a call someone is waiting on: a sync holding it stops
+    /// before its next vault and lets this go first (`PlaintextApp::sync`).
+    fn lock(&self) -> std::sync::MutexGuard<'_, S> {
+        self.waiting.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let s = self.session.lock().unwrap_or_else(|e| e.into_inner());
+        self.waiting.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
+        s
+    }
+
+    fn busy(&self) -> bool {
+        self.waiting.load(std::sync::atomic::Ordering::SeqCst) > 0
+    }
+}
+
+/// Where `move_items` is, for its progress.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MoveStep {
+    /// Pulling the vaults the items are in.
+    Checking,
+    /// Re-encrypting attachments for the new vault, one file at a time: `done` of `total`.
+    Files { done: usize, total: usize },
+    /// Pushing the copies to the new vault.
+    Copying,
+    /// Deleting the originals.
+    Removing,
+}
+
+/// One item of `move_items` on its way.
+struct Moving {
+    /// Its place in the list `move_items` got.
+    at: usize,
+    account: String,
+    vid: Hex,
+    iid: Hex,
+    nid: Hex,
+    item: Item,
+    hash: String,
+    /// Its record of the move (`finish_moves`): where, and what.
+    mark: PathBuf,
+    record: Vec<u8>,
+    failed: Option<PlaintextError>,
+}
+
+/// Items (`(account, vault, item)`) by account and vault, each with its place in the list.
+type Grouped = BTreeMap<String, BTreeMap<Hex, Vec<(usize, Hex)>>>;
+
+/// `items` grouped by account and vault; the ones with ids that don't parse fail in `out`,
+/// and so does an item listed again (moved one at a time, it would be gone by then; a
+/// batch never needs one twice).
+fn grouped<T>(items: &[(String, String, String)], out: &mut [Option<Res<T>>]) -> Grouped {
+    let mut g = Grouped::new();
+    for (at, (account, vault, id)) in items.iter().enumerate() {
+        match (hex_id(vault), hex_id(id)) {
+            (Ok(v), Ok(i)) if g.get(account).and_then(|x| x.get(&v)).is_some_and(|l| l.iter().any(|(_, x)| *x == i)) => out[at] = Some(Err(not_found("that item"))),
+            (Ok(v), Ok(i)) => g.entry(account.clone()).or_default().entry(v).or_default().push((at, i)),
+            (Err(e), _) | (_, Err(e)) => out[at] = Some(Err(e)),
+        }
+    }
+    g
+}
+
+/// An error a change made on this device waits out: it goes with the next sync (`local_first`).
+fn kept_here(r: Res<()>) -> Res<()> {
+    match r {
+        Err(PlaintextError::Network { .. }) => Ok(()),
+        // Out of storage (507) is said, though the change waits here too.
+        Err(PlaintextError::Server { code: 500..=506 | 508.., .. }) => Ok(()),
+        r => r,
+    }
+}
+
+/// An error a move's record waits out, to be finished later (`finish_moves`).
+fn transient(e: &PlaintextError) -> bool {
+    matches!(e, PlaintextError::Locked | PlaintextError::SignedOut | PlaintextError::Network { .. } | PlaintextError::Server { code: 500.., .. })
 }
 
 #[derive(uniffi::Object)]
@@ -1224,16 +1304,16 @@ fn move_ad(a: &Account) -> Vec<u8> {
     core::crypto::ad("pending-move", &[&a.id])
 }
 
-/// Delete a move's original now, or not at all (`Session::delete_original_async`;
+/// Delete moves' originals now, or not at all (`Session::delete_originals_async`;
 /// `finish_moves` checks again instead).
-fn delete_original(s: &mut S, vid: &Hex, iid: Hex) -> Result<(), ClientError> {
+fn delete_originals(s: &mut S, vid: &Hex, items: &[(Hex, String)]) -> (Result<(), ClientError>, Vec<Hex>) {
     #[cfg(test)]
     {
         if let Some(f) = tests::BEFORE_DELETE.take() {
             f(s);
         }
     }
-    s.delete_original(vid, iid)
+    s.delete_originals(vid, items)
 }
 
 fn get_item(s: &S, vid: &Hex, iid: &Hex) -> Res<Item> {
@@ -1379,7 +1459,7 @@ impl PlaintextApp {
         let (s, online) = match Session::resume(Http::new(&server), unlock.token.clone(), account) {
             Ok(mut s) => {
                 let loaded = s.load_local(&self.dir_for(&s.account));
-                let synced = s.sync();
+                let synced = s.sync_opened();
                 local_warning(&mut s, loaded);
                 match synced {
                     // Out of storage (507) isn't down: it opens with a warning, below.
@@ -1517,8 +1597,36 @@ impl PlaintextApp {
 
     /// Pull, verify, merge and push every vault of one account.
     /// Then finishes the moves a lock cut short (`finish_moves`, the app only).
+    /// A call waiting on the account (a move, an edit) goes first: the sync stops
+    /// before its next vault, then starts over once that call is done.
     pub fn sync(&self, account: String) -> Res<()> {
-        self.with(&account, |s| Ok(s.sync()?))?;
+        let a = self.acct(&account)?;
+        let mut yielded = false;
+        loop {
+            // After giving way, a quiet spell first: a batch (`move_items`) hands the
+            // session from one step to the next within milliseconds.
+            let mut quiet = std::time::Instant::now();
+            while a.busy() || (yielded && quiet.elapsed() < std::time::Duration::from_millis(200)) {
+                if a.busy() {
+                    quiet = std::time::Instant::now();
+                }
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            let mut s = a.session.lock().unwrap_or_else(|e| e.into_inner());
+            let r = s.sync_until(|| a.busy());
+            // As `with` does: whatever it got this far is kept.
+            let saved = self.persist(&a, &s);
+            drop(s);
+            if let Err(PlaintextError::Locked) = saved {
+                return Err(PlaintextError::Locked);
+            }
+            let through = r?;
+            saved?;
+            if through {
+                break;
+            }
+            yielded = true;
+        }
         self.finish_moves(&account);
         Ok(())
     }
@@ -1776,14 +1884,12 @@ impl PlaintextApp {
     /// Move to Recently Deleted, where it's kept for 30 days. Offline, it
     /// goes there on this device and the change is sent on the next sync.
     pub fn trash_item(&self, account: String, vault: String, id: String) -> Res<()> {
-        let (vid, iid) = (hex_id(&vault)?, hex_id(&id)?);
-        self.local_first(&account, &vid, |s| Ok(s.set_trashed(&vid, iid, true)?))
+        self.trash_items(vec![(account, vault, id)], true).remove(0)
     }
 
     /// Bring back from Recently Deleted, to the list (or Archive) it was in.
     pub fn restore_item(&self, account: String, vault: String, id: String) -> Res<()> {
-        let (vid, iid) = (hex_id(&vault)?, hex_id(&id)?);
-        self.local_first(&account, &vid, |s| Ok(s.set_trashed(&vid, iid, false)?))
+        self.trash_items(vec![(account, vault, id)], false).remove(0)
     }
 
     /// Delete for good an item in Recently Deleted. One restored meanwhile (on
@@ -1804,65 +1910,7 @@ impl PlaintextApp {
     /// server, a lock before the original is deleted leaves that delete to the
     /// next unlock or sync that reaches the server (`finish_moves`).
     pub fn move_item(&self, account: String, vault: String, id: String, to_account: String, to_vault: String) -> Res<String> {
-        let (vid, iid, to) = (hex_id(&vault)?, hex_id(&id)?, hex_id(&to_vault)?);
-        let nid = core::new_item_id();
-        let (mut it, files, mark, record, hash) = self.with(&account, |s| {
-            // The freshest roster, so a stale writer isn't left with a copy in each place.
-            s.writable(&vid)?;
-            let it = get_item(s, &vid, &iid)?;
-            let mut files = Vec::new();
-            for f in &it.files {
-                files.push((f.name.clone(), Zeroizing::new(s.download_file(&vid, f)?)));
-            }
-            let hash = plaintext_client::item_hash(&it);
-            let text = format!("{vid} {iid} {to_account} {to} {nid} {hash}");
-            let record = core::crypto::seal(&s.account.account_key, &move_ad(&s.account), text.as_bytes());
-            // Named after the target account too, so `finish_moves` skips other accounts' records unopened.
-            Ok((it, files, self.dir_for(&s.account).join("moves").join(format!("{to_account}-{iid}")), record, hash))
-        })?;
-        it.files.clear();
-        let mut wrote = false;
-        let moved = self.with(&to_account, |s| {
-            writable(s, &to)?;
-            for (name, data) in &files {
-                it.files.push(s.upload_file(&to, name, data)?);
-            }
-            put_new(s, &to, nid, it)?;
-            // The new copy is on the server. Best effort: without the record, a lock
-            // from here on leaves both copies, as before.
-            // Not `create_dir_all`: an account folder `sign_out` removed stays gone.
-            let _ = std::fs::create_dir(mark.parent().expect("in a folder"));
-            wrote = std::fs::write(&mark, &record).is_ok();
-            Ok(())
-        })
-        .and_then(|()| {
-            #[cfg(test)]
-            {
-                if let Some(f) = tests::MID_MOVE.take() {
-                    f(self);
-                }
-            }
-            self.with(&account, |s| {
-                // Offline, the delete doesn't wait on this device, where it could go
-                // out later on a stale view: the record finishes it (`finish_moves`).
-                s.pull(&vid)?;
-                // Edited elsewhere since it was copied: both stay (`delete_item`'s own
-                // pull gives way to an edit landing after this one, though not to a sign
-                // count alone, which the new copy then has lower; see DESIGN.md "Merge").
-                if get_item(s, &vid, &iid).is_ok_and(|i| plaintext_client::item_hash(&i) == hash) {
-                    delete_original(s, &vid, iid)?;
-                }
-                Ok(())
-            })
-        });
-        // Locked, offline or signed out: the record stays for `finish_moves`. Otherwise the
-        // delete is done, or the move failed with the account open and reachable,
-        // where both copies stay as they are.
-        if wrote && !matches!(moved, Err(PlaintextError::Locked | PlaintextError::SignedOut | PlaintextError::Network { .. } | PlaintextError::Server { code: 500.., .. })) {
-            let _ = std::fs::remove_file(&mark);
-        }
-        moved?;
-        Ok(nid.to_string())
+        self.move_items(vec![(account, vault, id)], &to_account, &to_vault, &|_| {}).remove(0)
     }
 
     /// Right after `signup`, while the password is still at hand: save a login for
@@ -1953,7 +2001,7 @@ impl PlaintextApp {
     pub fn download_file(&self, account: String, vault: String, id: String, file: String) -> Res<Vec<u8>> {
         let (vid, iid) = (hex_id(&vault)?, hex_id(&id)?);
         let a = self.acct(&account)?;
-        let s = a.session.lock().unwrap_or_else(|e| e.into_inner());
+        let s = a.lock();
         let it = get_item(&s, &vid, &iid)?;
         let f = it.files.iter().find(|f| f.id.to_string() == file).ok_or_else(|| not_found("that attachment"))?;
         Ok(s.download_file(&vid, f)?)
@@ -2770,6 +2818,182 @@ impl PlaintextApp {
 }
 
 impl PlaintextApp {
+    /// Move items (`(account, vault, item)`, from any vaults and accounts) to one
+    /// vault, also one of another account (attachments are re-encrypted for it):
+    /// `move_item` for many, each step done for all of them at once (DESIGN
+    /// "Moving and deleting many items"). Returns each one's new id, or why it
+    /// stayed, in the order given. `progress` hears each step as it starts.
+    pub fn move_items(&self, items: Vec<(String, String, String)>, to_account: &str, to_vault: &str, progress: &dyn Fn(MoveStep)) -> Vec<Res<String>> {
+        let mut out: Vec<Option<Res<String>>> = vec![None; items.len()];
+        let to = match hex_id(to_vault) {
+            Ok(to) => to,
+            Err(e) => return items.iter().map(|_| Err(e.clone())).collect(),
+        };
+        let groups = grouped(&items, &mut out);
+        progress(MoveStep::Checking);
+        let mut moving = Vec::new();
+        for (account, vaults) in &groups {
+            let r = self.with(account, |s| {
+                let mut ok = Vec::new();
+                for (vid, ids) in vaults {
+                    // The freshest roster, so a stale writer isn't left with a copy in each place.
+                    if let Err(e) = s.writable(vid).map_err(PlaintextError::from) {
+                        ok.extend(ids.iter().map(|(at, _)| (*at, Err(e.clone()))));
+                        continue;
+                    }
+                    for (at, iid) in ids {
+                        let m = get_item(s, vid, iid).map(|item| {
+                            let (nid, hash) = (core::new_item_id(), plaintext_client::item_hash(&item));
+                            let text = format!("{vid} {iid} {to_account} {to} {nid} {hash}");
+                            let record = core::crypto::seal(&s.account.account_key, &move_ad(&s.account), text.as_bytes());
+                            // Named after the target account too, so `finish_moves` skips other accounts' records unopened.
+                            let mark = self.dir_for(&s.account).join("moves").join(format!("{to_account}-{iid}"));
+                            Moving { at: *at, account: account.clone(), vid: *vid, iid: *iid, nid, item, hash, mark, record, failed: None }
+                        });
+                        ok.push((*at, m));
+                    }
+                }
+                Ok(ok)
+            });
+            match r {
+                Ok(ok) => {
+                    for (at, m) in ok {
+                        match m {
+                            Ok(m) => moving.push(m),
+                            Err(e) => out[at] = Some(Err(e)),
+                        }
+                    }
+                }
+                Err(e) => vaults.values().flatten().for_each(|(at, _)| out[*at] = Some(Err(e.clone()))),
+            }
+        }
+        if let Err(e) = self.peek(to_account, |s| writable(s, &to)) {
+            moving.iter().for_each(|m| out[m.at] = Some(Err(e.clone())));
+            moving.clear();
+        }
+        // One file at a time, so a big batch never holds every attachment at once.
+        let (total, mut done) = (moving.iter().map(|m| m.item.files.len()).sum::<usize>(), 0);
+        for m in &mut moving {
+            for f in std::mem::take(&mut m.item.files) {
+                progress(MoveStep::Files { done, total });
+                done += 1;
+                let r = self.peek(&m.account, |s| Ok(Zeroizing::new(s.download_file(&m.vid, &f)?))).and_then(|data| self.peek(to_account, |s| Ok(s.upload_file(&to, &f.name, &data)?)));
+                match r {
+                    Ok(f) => m.item.files.push(f),
+                    Err(e) => {
+                        m.failed = Some(e);
+                        break;
+                    }
+                }
+            }
+        }
+        for m in moving.iter().filter(|m| m.failed.is_some()) {
+            out[m.at] = m.failed.clone().map(Err);
+        }
+        moving.retain(|m| m.failed.is_none());
+        if moving.is_empty() {
+            return out.into_iter().map(|r| r.unwrap_or(Err(not_found("that item")))).collect();
+        }
+        progress(MoveStep::Copying);
+        let (mut landed, mut wrote) = (BTreeSet::new(), BTreeSet::new());
+        let copies = moving.iter_mut().map(|m| (m.nid, std::mem::take(&mut m.item))).collect();
+        let put = self.with(to_account, |s| {
+            let (r, l) = s.put_new_many(&to, copies);
+            landed.extend(l);
+            // The new copies are on the server. Best effort: without its record, a lock
+            // from here on leaves both copies of an item, as before.
+            for m in moving.iter().filter(|m| landed.contains(&m.nid)) {
+                // Not `create_dir_all`: an account folder `sign_out` removed stays gone.
+                let _ = std::fs::create_dir(m.mark.parent().expect("in a folder"));
+                if std::fs::write(&m.mark, &m.record).is_ok() {
+                    wrote.insert(m.nid);
+                }
+            }
+            Ok(r?)
+        });
+        // A copy that didn't land: its original stays where it is, and so does a copy
+        // that did. Their originals are deleted below, even after a push that stopped partway.
+        for m in moving.iter().filter(|m| !landed.contains(&m.nid)) {
+            out[m.at] = Some(Err(put.clone().err().unwrap_or(PlaintextError::Server { code: 507, message: "not sent".into() })));
+        }
+        moving.retain(|m| landed.contains(&m.nid));
+        #[cfg(test)]
+        {
+            if !moving.is_empty()
+                && let Some(f) = tests::MID_MOVE.take()
+            {
+                f(self);
+            }
+        }
+        progress(MoveStep::Removing);
+        let mut by_account: BTreeMap<&str, BTreeMap<Hex, Vec<&Moving>>> = BTreeMap::new();
+        for m in &moving {
+            by_account.entry(&m.account).or_default().entry(m.vid).or_default().push(m);
+        }
+        for (account, vaults) in by_account {
+            let r = self.with(account, |s| {
+                let mut res = Vec::new();
+                for (vid, ms) in &vaults {
+                    // Offline, the deletes don't wait on this device, where they could go out
+                    // later on a stale view: the records finish them (`finish_moves`).
+                    let originals: Vec<(Hex, String)> = ms.iter().map(|m| (m.iid, m.hash.clone())).collect();
+                    let (r, gone) = delete_originals(s, vid, &originals);
+                    let r = r.map_err(PlaintextError::from);
+                    // Edited elsewhere since it was copied, an original stays, and so does its copy:
+                    // moved as far as it goes, whatever the others' push did.
+                    let edited = |m: &Moving| s.vaults.get(vid).and_then(|v| v.get(&m.iid)).is_some_and(|i| plaintext_client::item_hash(i) != m.hash);
+                    res.extend(ms.iter().map(|m| (m.at, if gone.contains(&m.iid) || edited(m) { Ok(()) } else { r.clone() })));
+                }
+                Ok(res)
+            });
+            match r {
+                Ok(res) => res.into_iter().for_each(|(at, r)| out[at] = Some(r.map(|()| String::new()))),
+                Err(e) => vaults.values().flatten().for_each(|m| out[m.at] = Some(Err(e.clone()))),
+            }
+        }
+        for m in &moving {
+            let r = out[m.at].take().unwrap_or(Ok(String::new()));
+            // Locked, offline or signed out: the record stays for `finish_moves`. Otherwise the
+            // delete is done, or it failed with the account open and reachable, where both
+            // copies stay as they are.
+            if wrote.contains(&m.nid) && !r.as_ref().is_err_and(transient) {
+                let _ = std::fs::remove_file(&m.mark);
+            }
+            out[m.at] = Some(r.map(|_| m.nid.to_string()));
+        }
+        out.into_iter().map(|r| r.unwrap_or(Err(not_found("that item")))).collect()
+    }
+
+    /// `trash_item` (`trashed`) or `restore_item` for many items (`(account,
+    /// vault, item)`), from any vaults and accounts: one pull and one push per
+    /// vault, and one persist per account. Returns each one's result, in the order given.
+    pub fn trash_items(&self, items: Vec<(String, String, String)>, trashed: bool) -> Vec<Res<()>> {
+        let mut out: Vec<Option<Res<()>>> = vec![None; items.len()];
+        for (account, vaults) in grouped(&items, &mut out) {
+            let r = self.with(&account, |s| {
+                let mut res = Vec::new();
+                for (vid, ids) in &vaults {
+                    let mut found = Vec::new();
+                    for (at, iid) in ids {
+                        match get_item(s, vid, iid) {
+                            Ok(_) => found.push(*iid),
+                            Err(e) => res.push((*at, Err(e))),
+                        }
+                    }
+                    // Edits to a vault you can only view are refused: they'd never reach the server.
+                    let r = kept_here(writable(s, vid).and_then(|()| Ok(s.set_trashed_many(vid, &found, trashed)?)));
+                    res.extend(ids.iter().filter(|(_, i)| found.contains(i)).map(|(at, _)| (*at, r.clone())));
+                }
+                Ok(res)
+            });
+            match r {
+                Ok(res) => res.into_iter().for_each(|(at, r)| out[at] = Some(r)),
+                Err(e) => vaults.values().flatten().for_each(|(at, _)| out[*at] = Some(kept_here(Err(e.clone())))),
+            }
+        }
+        out.into_iter().map(|r| r.unwrap_or(Err(not_found("that item")))).collect()
+    }
+
     /// `lock(true)` for an app about to exit (the Linux app's window closing): locked on return, with the logouts
     /// on a thread to wait for, since one left running would be cut short with the process.
     pub fn lock_for_exit(&self) -> std::thread::JoinHandle<()> {
@@ -2787,7 +3011,7 @@ impl PlaintextApp {
         let loaded = s.load_local(&self.dir_for(&s.account));
         // Signed in either way: what this sync couldn't do (a full account, a
         // server error) shows on the next one instead of locking the device out.
-        let _ = s.sync();
+        let _ = s.sync_opened();
         local_warning(&mut s, loaded);
         let unlock = unlock_of(&s);
         let account = self.start(s, server)?;
@@ -2852,13 +3076,14 @@ impl PlaintextApp {
         self.dir.join("vaults").join(hex::encode(&a.id[..8]))
     }
 
-    /// Finish the moves a lock cut short (`move_item`) that involve account `id`:
+    /// Finish the moves a lock cut short (`move_items`) that involve account `id`:
     /// its own records, and other accounts' records of moves into it. A record's
     /// original is deleted only once a pull just now shows it as it was and the
-    /// new copy still there, and only by a push that lands now (`delete_original`).
+    /// new copy still there, and only by a push that lands now (`delete_originals`).
     /// Otherwise both copies stay, as before. A record stays while that can't be
     /// done (offline, a server error, the other account locked) and is tried again
-    /// at the next unlock or sync.
+    /// at the next unlock or sync. Each vault involved is pulled once, and its
+    /// originals deleted in one push, however many records there are.
     fn finish_moves(&self, id: &str) {
         let all = self.accounts.read().expect("lock").clone();
         // Only the app finishes moves: an extension's session (`open_local`) can't
@@ -2866,33 +3091,48 @@ impl PlaintextApp {
         for a in all.iter().filter(|a| a.saves) {
             // Most accounts have no records: no waiting on their session for nothing.
             let Ok(entries) = std::fs::read_dir(self.dir.join("vaults").join(&a.id[..16]).join("moves")) else { continue };
-            for f in entries.flatten() {
-                // `<target account>-<item>`: only records that involve `id` are opened.
-                if (a.id == id || f.file_name().to_string_lossy().starts_with(&format!("{id}-"))) && self.finish_move(a, &f.path()) {
-                    let _ = std::fs::remove_file(f.path());
+            // `<target account>-<item>`: only records that involve `id` are opened.
+            let paths: Vec<PathBuf> = entries.flatten().filter(|f| a.id == id || f.file_name().to_string_lossy().starts_with(&format!("{id}-"))).map(|f| f.path()).collect();
+            if !paths.is_empty() {
+                for done in self.finish_records(a, &paths) {
+                    let _ = std::fs::remove_file(done);
                 }
             }
         }
     }
 
-    /// One record of `finish_moves`: whether it's done with, or kept.
-    fn finish_move(&self, a: &Arc<Acct>, path: &Path) -> bool {
+    /// The records of `finish_moves` (`paths`, all of account `a`) that are done with.
+    fn finish_records<'p>(&self, a: &Arc<Acct>, paths: &'p [PathBuf]) -> Vec<&'p PathBuf> {
         fn session(x: &Acct) -> std::sync::MutexGuard<'_, S> {
             x.session.lock().unwrap_or_else(|e| e.into_inner())
         }
-        // A record that doesn't open is no use, and goes.
-        let text = {
+        struct Record<'p> {
+            path: &'p PathBuf,
+            vid: Hex,
+            iid: Hex,
+            to: Hex,
+            nid: Hex,
+            hash: String,
+        }
+        let mut done = Vec::new();
+        // By target account, then target vault.
+        let mut records: BTreeMap<String, BTreeMap<Hex, Vec<Record>>> = BTreeMap::new();
+        {
             let s = session(a);
-            std::fs::read(path).ok().and_then(|b| core::crypto::open(&s.account.account_key, &move_ad(&s.account), &b).ok())
-        };
-        let fields = text.as_deref().and_then(|t| std::str::from_utf8(t).ok()).map(|t| t.split(' ').map(String::from).collect::<Vec<_>>());
-        let Some([vid, iid, acct, to, nid, hash]) = fields.as_deref() else { return true };
-        let (Ok(vid), Ok(iid), Ok(to), Ok(nid)) = (vid.parse::<Hex>(), iid.parse::<Hex>(), to.parse::<Hex>(), nid.parse::<Hex>()) else { return true };
-        let Some(target) = self.accounts.read().expect("lock").iter().find(|x| x.id == *acct).cloned() else {
-            // Kept while the target account is locked. Signed out of (`sign_out` removed
-            // its folder), it never comes back: both copies stay.
-            return acct.get(..16).is_some_and(|d| !self.dir.join("vaults").join(d).exists());
-        };
+            for path in paths {
+                let text = std::fs::read(path).ok().and_then(|b| core::crypto::open(&s.account.account_key, &move_ad(&s.account), &b).ok());
+                let fields = text.as_deref().and_then(|t| std::str::from_utf8(t).ok()).map(|t| t.split(' ').map(String::from).collect::<Vec<_>>());
+                // A record that doesn't open is no use, and goes.
+                let parsed = fields.as_deref().and_then(|f| match f {
+                    [vid, iid, acct, to, nid, hash] => Some((acct.clone(), Record { path, vid: vid.parse().ok()?, iid: iid.parse().ok()?, to: to.parse().ok()?, nid: nid.parse().ok()?, hash: hash.clone() })),
+                    _ => None,
+                });
+                match parsed {
+                    Some((acct, r)) => records.entry(acct).or_default().entry(r.to).or_default().push(r),
+                    None => done.push(path),
+                }
+            }
+        }
         // A pull that didn't reach the server (or a signed-out session) keeps the
         // record; one the server refused drops it (both copies stay), so no record
         // is tried forever.
@@ -2901,27 +3141,52 @@ impl PlaintextApp {
             Err(ClientError::Network(_) | ClientError::Server(401 | 500.., _)) => None,
             Err(_) => Some(false),
         };
-        // The new copy, in its own account's session (never two sessions at once).
-        let copy = {
+        // The originals whose new copies are still there, by vault.
+        let mut originals: BTreeMap<Hex, Vec<Record>> = BTreeMap::new();
+        for (acct, by_vault) in records {
+            let Some(target) = self.accounts.read().expect("lock").iter().find(|x| x.id == acct).cloned() else {
+                // Kept while the target account is locked. Signed out of (`sign_out` removed
+                // its folder), it never comes back: both copies stay.
+                if acct.get(..16).is_some_and(|d| !self.dir.join("vaults").join(d).exists()) {
+                    done.extend(by_vault.into_values().flatten().map(|r| r.path));
+                }
+                continue;
+            };
+            // The new copies, in their own account's session (never two sessions at once).
             let mut t = session(&target);
-            let r = pulled(&mut t, &to).map(|ok| ok && t.vaults.get(&to).is_some_and(|v| v.get(&nid).is_some()));
-            if self.persist(&target, &t).is_err() {
-                return false;
+            for (to, rs) in by_vault {
+                match pulled(&mut t, &to) {
+                    None => {}
+                    Some(ok) => {
+                        let (there, gone): (Vec<_>, Vec<_>) = rs.into_iter().partition(|r| ok && t.vaults.get(&to).is_some_and(|v| v.get(&r.nid).is_some()));
+                        done.extend(gone.into_iter().map(|r| r.path));
+                        for r in there {
+                            originals.entry(r.vid).or_default().push(r);
+                        }
+                    }
+                }
             }
-            let Some(copy) = r else { return false };
-            copy
-        };
-        let mut s = session(a);
-        let original = pulled(&mut s, &vid).map(|ok| ok && s.vaults.get(&vid).and_then(|v| v.get(&iid)).is_some_and(|it| plaintext_client::item_hash(it) == *hash));
-        let mut done = original.is_some();
-        if original.is_some_and(|o| o && copy)
-            && let Err(e) = delete_original(&mut s, &vid, iid)
-        {
-            // Taken back: tried again, checks and all, while the server can't be
-            // reached; one that refused it leaves both copies.
-            done = !matches!(e, ClientError::Network(_) | ClientError::Server(401 | 500.., _));
+            if self.persist(&target, &t).is_err() {
+                return vec![];
+            }
         }
-        self.persist(a, &s).is_ok() && done
+        if originals.is_empty() {
+            return done;
+        }
+        let mut s = session(a);
+        for (vid, rs) in originals {
+            let items: Vec<(Hex, String)> = rs.iter().map(|r| (r.iid, r.hash.clone())).collect();
+            // Taken back: tried again, checks and all, while the server can't be
+            // reached; one that refused them leaves both copies.
+            match delete_originals(&mut s, &vid, &items).0 {
+                Err(ClientError::Network(_) | ClientError::Server(401 | 500.., _)) => {}
+                _ => done.extend(rs.into_iter().map(|r| r.path)),
+            }
+        }
+        if self.persist(a, &s).is_err() {
+            return vec![];
+        }
+        done
     }
 
     fn drop_account(&self, id: &str) {
@@ -2938,7 +3203,7 @@ impl PlaintextApp {
     fn start_with(&self, s: S, server: String, saves: bool) -> Res<AccountInfo> {
         let id = hex::encode(s.account.id);
         let info = AccountInfo { id: id.clone(), server: server.clone(), username: s.username().into(), admin: s.admin, fingerprint: s.me().fingerprint(), pending: false, problems: vec![], problem_vaults: vec![], problem_unsent: vec![], plan: None, notice: None };
-        let a = Arc::new(Acct { id: id.clone(), server, saves, info: RwLock::new(info), session: Mutex::new(s) });
+        let a = Arc::new(Acct { id: id.clone(), server, saves, info: RwLock::new(info), session: Mutex::new(s), waiting: Default::default() });
         {
             let mut accounts = self.accounts.write().expect("lock");
             accounts.retain(|x| x.id != id);
@@ -2958,6 +3223,8 @@ impl PlaintextApp {
 
     /// Save the sealed snapshots and refresh the copies lists read from.
     fn persist(&self, a: &Arc<Acct>, s: &S) -> Res<()> {
+        #[cfg(test)]
+        tests::PERSISTS.set(tests::PERSISTS.get() + 1);
         // A session that was locked or signed out meanwhile must not write over
         // newer snapshots (or bring back a folder `sign_out` removed).
         if !self.accounts.read().expect("lock").iter().any(|x| Arc::ptr_eq(x, a)) {
@@ -3013,7 +3280,7 @@ impl PlaintextApp {
     /// keeping).
     fn with<R>(&self, account: &str, f: impl FnOnce(&mut S) -> Res<R>) -> Res<R> {
         let a = self.acct(account)?;
-        let mut s = a.session.lock().unwrap_or_else(|e| e.into_inner());
+        let mut s = a.lock();
         let r = f(&mut s);
         let saved = self.persist(&a, &s);
         // Locked meanwhile: nothing was kept, so this didn't happen (even offline).
@@ -3028,7 +3295,7 @@ impl PlaintextApp {
     /// Run `f` on one account's session without saving anything: for reads.
     fn peek<R>(&self, account: &str, f: impl FnOnce(&S) -> Res<R>) -> Res<R> {
         let a = self.acct(account)?;
-        let s = a.session.lock().unwrap_or_else(|e| e.into_inner());
+        let s = a.lock();
         f(&s)
     }
 
@@ -3058,15 +3325,10 @@ impl PlaintextApp {
     /// device and goes out with the next sync.
     /// Edits to a vault you can only view are refused: they'd never reach the server.
     fn local_first(&self, account: &str, vault: &Hex, f: impl FnOnce(&mut S) -> Res<()>) -> Res<()> {
-        match self.with(account, |s| {
+        kept_here(self.with(account, |s| {
             writable(s, vault)?;
             f(s)
-        }) {
-            Err(PlaintextError::Network { .. }) => Ok(()),
-            // Out of storage (507) is said, though the change waits here too.
-            Err(PlaintextError::Server { code: 500..=506 | 508.., .. }) => Ok(()),
-            r => r,
-        }
+        }))
     }
 }
 

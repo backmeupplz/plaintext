@@ -1518,11 +1518,13 @@ fn move_dialog(parent: &gtk::Widget, model: &Rc<Model>, refs: Vec<ItemRef>) {
     d.present(Some(parent));
 }
 
-/// Several items moved one after another (`move_item` re-encrypts each one's attachments for the new vault), with
-/// progress; ones already there are skipped, and ones that fail are listed at the end while the rest stay moved.
-/// Stop (or closing the dialog, or a lock) ends it after the item in flight, and says how far it got.
+/// Several items moved at once (`move_items`: a few requests in all, however many items, with each one's attachments
+/// re-encrypted for the new vault), with progress by step; ones already there are skipped, and ones that fail are listed
+/// at the end while the rest stay moved. Closing the dialog leaves it running, and a toast says how it went; a lock
+/// says it after the unlock.
 fn move_many(parent: &gtk::Widget, model: &Rc<Model>, refs: Vec<ItemRef>, to: &plaintext_ffi::VaultInfo) {
-    // One batch at a time: a stopped one may still have an item in flight.
+    use plaintext_ffi::MoveStep;
+    // One batch at a time.
     if !model.hold("items-move") {
         return model.toast("Still moving the last items");
     }
@@ -1538,7 +1540,7 @@ fn move_many(parent: &gtk::Widget, model: &Rc<Model>, refs: Vec<ItemRef>, to: &p
     body.append(&bar);
     let failures = vbox(6);
     body.append(&failures);
-    let button = ui::pill("Stop", false);
+    let button = ui::pill("Close", false);
     let dd = d.downgrade();
     button.connect_clicked(move |_| {
         if let Some(d) = dd.upgrade() {
@@ -1550,51 +1552,82 @@ fn move_many(parent: &gtk::Widget, model: &Rc<Model>, refs: Vec<ItemRef>, to: &p
     tv.add_top_bar(&adw::HeaderBar::new());
     tv.set_content(Some(&ui::page_body(&body, 400)));
     d.set_child(Some(&tv));
-    let stopped = Rc::new(std::cell::Cell::new(false));
-    let s2 = stopped.clone();
-    d.connect_closed(move |_| s2.set(true));
+    let closed = Rc::new(std::cell::Cell::new(false));
+    let c2 = closed.clone();
+    d.connect_closed(move |_| c2.set(true));
     d.present(Some(parent));
     let titles: std::collections::HashMap<String, String> = model.items.borrow().iter().map(|i| (ItemRef::of(i).key(), if i.title.is_empty() { "Untitled".into() } else { i.title.clone() })).collect();
+    let title = move |r: &ItemRef| titles.get(&r.key()).cloned().unwrap_or_else(|| "Untitled".into());
+    let n = refs.len();
+    let (mut skipped, mut failed, mut work) = (0u64, vec![], vec![]);
+    for r in refs {
+        if r.account == to.account_id && r.vault == to.id {
+            skipped += 1;
+        } else if !model.can_write(&r.account, &r.vault) {
+            failed.push(format!("{}: you can only view its vault.", title(&r)));
+        } else {
+            work.push(r);
+        }
+    }
+    let moving = count(work.len() as u64, "item", "items");
+    // The step the core is at, read here every tenth of a second.
+    let step = std::sync::Arc::new(std::sync::Mutex::new(MoveStep::Checking));
+    let (st, s2, b2, nm, mv) = (step.clone(), status.clone(), bar.clone(), name.clone(), moving.clone());
+    let ticking = glib::timeout_add_local(std::time::Duration::from_millis(100), move || {
+        match *st.lock().unwrap_or_else(|e| e.into_inner()) {
+            MoveStep::Checking => s2.set_text(&format!("Checking {mv}…")),
+            MoveStep::Files { done, total } => {
+                s2.set_text(&format!("Re-encrypting attachments for {nm} ({} of {total})…", done + 1));
+                b2.set_fraction(done as f64 / total.max(1) as f64);
+                return glib::ControlFlow::Continue;
+            }
+            MoveStep::Copying => s2.set_text(&format!("Copying {mv} to {nm}…")),
+            MoveStep::Removing => s2.set_text("Removing them from where they were…"),
+        }
+        b2.pulse();
+        glib::ControlFlow::Continue
+    });
+    status.set_text(&format!("Checking {moving}…"));
     let (m, e, ta, tv_id) = (model.clone(), model.epoch(), to.account_id.clone(), to.id.clone());
     glib::spawn_future_local(async move {
-        let n = refs.len();
-        let (mut moved, mut skipped, mut failed) = (0u64, 0u64, vec![]);
-        for (i, r) in refs.into_iter().enumerate() {
-            if stopped.get() || m.epoch() != e {
-                break;
-            }
-            status.set_text(&format!("Moving {} of {n}…", i + 1));
-            bar.set_fraction(i as f64 / n as f64);
-            let title = titles.get(&r.key()).cloned().unwrap_or_else(|| "Untitled".into());
-            if r.account == ta && r.vault == tv_id {
-                skipped += 1;
-                continue;
-            }
-            if !m.can_write(&r.account, &r.vault) {
-                failed.push(format!("{title}: you can only view its vault."));
-                continue;
-            }
-            let (a, v) = (ta.clone(), tv_id.clone());
-            match m.call(move |c| c.move_item(r.account, r.vault, r.item, a, v)).await {
+        let triples: Vec<_> = work.iter().map(ItemRef::triple).collect();
+        let results = if triples.is_empty() {
+            vec![]
+        } else {
+            m.call(move |c| c.move_items(triples, &ta, &tv_id, &|s| *step.lock().unwrap_or_else(|e| e.into_inner()) = s)).await
+        };
+        ticking.remove();
+        let (mut moved, mut cut) = (0u64, 0u64);
+        for (r, res) in work.iter().zip(results) {
+            match res {
                 Ok(_) => moved += 1,
-                Err(x) => failed.push(format!("{title}: {}", crate::model::error_text(&x))),
+                Err(x) => {
+                    // Said after the unlock when the app locked; one account signed out meanwhile lists it here.
+                    cut += u64::from(matches!(x, plaintext_ffi::PlaintextError::Locked));
+                    failed.push(format!("{}: {}", title(r), crate::model::error_text(&x)));
+                }
             }
         }
         m.release("items-move");
-        // Locked meanwhile: the lock closed the dialog, and the banner says it after the unlock.
+        // Locked meanwhile: the lock closed the dialog, and the banner says it after the unlock. The ones it had
+        // already copied finish moving with the unlock's sync (`finish_moves`).
         if m.epoch() != e {
-            if moved > 0 {
-                m.after_unlock(format!("Plaintext moved {moved} of {n} items to {name} before it locked. The rest stayed where they were."));
+            if moved > 0 || cut > 0 {
+                m.after_unlock(format!(
+                    "Plaintext locked while moving {} to {name}, with {moved} moved. Any it had already copied there finish moving now; the rest stayed where they were.",
+                    count(n as u64, "item", "items")
+                ));
             }
             return;
         }
         m.picked.borrow_mut().clear();
         *m.selected.borrow_mut() = None;
         m.reload();
-        if stopped.get() {
-            // Stopped or closed: said where it can be seen.
-            let all = moved + skipped + failed.len() as u64 == n as u64;
-            m.toast(&if moved == 0 && !all { "Stopped before any item was moved".to_string() } else { format!("Moved {} to {name}{}", count(moved, "item", "items"), if all { "" } else { ", then stopped" }) });
+        if closed.get() {
+            // Closed meanwhile: said where it can be seen.
+            if moved > 0 {
+                m.toast(&format!("Moved {} to {name}", count(moved, "item", "items")));
+            }
             if !failed.is_empty() {
                 m.say(&format!("{} couldn't be moved to {name}: {}", count(failed.len() as u64, "item", "items"), failed.join("; ")));
             }
