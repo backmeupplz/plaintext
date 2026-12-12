@@ -164,7 +164,7 @@ impl Verify {
         let this = v.clone();
         glib::spawn_future_local(async move {
             let Ok(dev) = device().await else { return this.finish(Outcome::Failed("The fingerprint reader isn't available. Use your password.".into())).await };
-            let mut told_busy = false;
+            let (mut tried_release, mut told_busy) = (false, false);
             loop {
                 // An earlier check still letting go of the reader (bounded: each of its calls times out).
                 while held(0) > 0 && !this.over() {
@@ -183,16 +183,21 @@ impl Verify {
                         if this.over() {
                             return;
                         }
-                        if !std::mem::replace(&mut told_busy, true) {
+                        if !std::mem::replace(&mut tried_release, true) {
                             // A claim of this app's own that a failed Release left behind (fprintd refuses this for
-                            // another app's claim), or it would wait for itself forever.
+                            // another app's claim), or it would wait for itself forever. Counted in `held`, so no
+                            // other check of this app claims meanwhile and loses its claim to this Release.
+                            held(1);
                             let freed = dev.call_future("Release", None, gio::DBusCallFlags::NONE, TIMEOUT).await.is_ok();
+                            held(-1);
                             if this.over() {
                                 return;
                             }
                             if freed {
                                 continue;
                             }
+                        }
+                        if !std::mem::replace(&mut told_busy, true) {
                             r(Reader::Busy);
                         }
                         glib::timeout_future(std::time::Duration::from_secs(1)).await;
@@ -262,7 +267,7 @@ impl Verify {
         let dev = self.state.device.borrow().clone();
         if let Some(dev) = dev {
             let _ = dev.call_future("VerifyStop", None, gio::DBusCallFlags::NONE, TIMEOUT).await;
-            if !self.state.done.get() && dev.call_future("VerifyStart", Some(&("any",).to_variant()), gio::DBusCallFlags::NONE, TIMEOUT).await.is_err() {
+            if !self.over() && dev.call_future("VerifyStart", Some(&("any",).to_variant()), gio::DBusCallFlags::NONE, TIMEOUT).await.is_err() {
                 self.finish(Outcome::Failed("Couldn't use the fingerprint reader. Use your password.".into())).await;
             }
         }
