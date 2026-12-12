@@ -1214,7 +1214,8 @@ fn confirm_new_device(parent: &gtk::Button, model: &Rc<Model>, k: &Known, ask: s
     });
 }
 
-/// This account's devices, each but this computer's with Sign out.
+/// This account's devices, each but this computer's with Sign out. The list read last shows at once (UI.md: what's
+/// known shows at once), and is read again behind it.
 fn sessions_group(model: &Rc<Model>, k: &Known) -> adw::PreferencesGroup {
     let g = group("Devices");
     let list = boxed_list();
@@ -1227,14 +1228,15 @@ fn sessions_group(model: &Rc<Model>, k: &Known) -> adw::PreferencesGroup {
         // A device signed out (or Try again) from the keyboard: the focus comes back to the list, not nowhere.
         // (Disabling the clicked button may already have dropped it.) Not on the first fill, before the page is shown.
         let had = l.root().is_some_and(|r| r.focus().is_none_or(|w| w.is_ancestor(&l)));
-        while let Some(c) = l.first_child() {
-            l.remove(&c);
+        let known = m.cache.borrow().sessions.get(&id).cloned();
+        match known {
+            Some(s) => session_rows(&l, &m, &id, s, &f),
+            None => {
+                l.remove_all();
+                // A device's row: its icon, name and since when, and Sign out.
+                ui::skeleton_rows(&l, 3, Some(80));
+            }
         }
-        let spinner = gtk::Spinner::new();
-        spinner.set_spinning(true);
-        spinner.set_margin_top(12);
-        spinner.set_margin_bottom(12);
-        l.append(&spinner);
         let (m, id, l) = (m.clone(), id.clone(), l.downgrade());
         let e = m.epoch();
         glib::spawn_future_local(async move {
@@ -1244,18 +1246,15 @@ fn sessions_group(model: &Rc<Model>, k: &Known) -> adw::PreferencesGroup {
             if m.epoch() != e {
                 return;
             }
-            while let Some(c) = l.first_child() {
-                l.remove(&c);
-            }
-            if had {
-                let l2 = l.clone();
-                glib::idle_add_local_once(move || {
-                    l2.child_focus(gtk::DirectionType::TabForward);
-                });
-            }
-            let sessions = match r {
-                Ok(s) => s,
+            match r {
+                Ok(s) => {
+                    m.cache.borrow_mut().sessions.insert(id.clone(), s.clone());
+                    session_rows(&l, &m, &id, s, &f);
+                }
+                // Reading them again failed: the ones read before stay.
+                Err(_) if m.cache.borrow().sessions.contains_key(&id) => return,
                 Err(e) => {
+                    l.remove_all();
                     let row = adw::ActionRow::new();
                     row.set_title(&glib::markup_escape_text(&error_text(&e)));
                     let retry = ui::button("Try again", &["flat"]);
@@ -1269,51 +1268,13 @@ fn sessions_group(model: &Rc<Model>, k: &Known) -> adw::PreferencesGroup {
                     });
                     row.add_suffix(&retry);
                     l.append(&row);
-                    return;
                 }
-            };
-            // This computer's earlier sessions too (the one fingerprint or face unlock keeps, say): signing one out
-            // would quietly turn that off.
-            let ours = m.settings.borrow().session_ids.get(&id).cloned().unwrap_or_default();
-            for s in sessions {
-                let row = adw::ActionRow::new();
-                row.set_title(&glib::markup_escape_text(&s.device));
-                let here = s.current || ours.contains(&s.id);
-                row.set_subtitle(&if s.current { "This computer".to_string() } else if here { "This computer, for unlocking without your password".to_string() } else { format!("Since {}", day(s.created)) });
-                row.add_prefix(&gtk::Image::from_icon_name(if here { "computer-symbolic" } else { "phone-symbolic" }));
-                if !here {
-                    let out = ui::button("Sign out", &["flat", "error"]);
-                    out.set_valign(gtk::Align::Center);
-                    out.update_property(&[gtk::accessible::Property::Label(&format!("Sign out {}", s.device))]);
-                    let (m, id, sid, f) = (m.clone(), id.clone(), s.id.clone(), f.clone());
-                    out.connect_clicked(move |b| {
-                        b.set_sensitive(false);
-                        let (m, id, sid, f, b) = (m.clone(), id.clone(), sid.clone(), f.clone(), b.downgrade());
-                        let e = m.epoch();
-                        glib::spawn_future_local(async move {
-                            let r = m.call(move |c| c.end_session(id, sid)).await;
-                            if m.epoch() != e {
-                                return;
-                            }
-                            match r {
-                                Ok(()) => {
-                                    let g = f.borrow().clone();
-                                    if let Some(g) = g {
-                                        g();
-                                    }
-                                }
-                                Err(x) => {
-                                    if let Some(b) = b.upgrade() {
-                                        b.set_sensitive(true);
-                                    }
-                                    m.show(&x);
-                                }
-                            }
-                        });
-                    });
-                    row.add_suffix(&out);
-                }
-                l.append(&row);
+            }
+            if had {
+                let l2 = l.clone();
+                glib::idle_add_local_once(move || {
+                    l2.child_focus(gtk::DirectionType::TabForward);
+                });
             }
         });
     }));
@@ -1325,6 +1286,59 @@ fn sessions_group(model: &Rc<Model>, k: &Known) -> adw::PreferencesGroup {
     let keep = RefCell::new(Some(fill));
     list.connect_destroy(move |_| drop(keep.take()));
     g
+}
+
+/// The devices in `l`, in place of what it showed.
+fn session_rows(l: &gtk::ListBox, m: &Rc<Model>, id: &str, sessions: Vec<plaintext_ffi::SessionData>, f: &Rc<RefCell<Option<Rc<dyn Fn()>>>>) {
+    l.remove_all();
+    // This computer's earlier sessions too (the one fingerprint or face unlock keeps, say): signing one out
+    // would quietly turn that off.
+    let ours = m.settings.borrow().session_ids.get(id).cloned().unwrap_or_default();
+    for s in sessions {
+        let row = adw::ActionRow::new();
+        row.set_title(&glib::markup_escape_text(&s.device));
+        let here = s.current || ours.contains(&s.id);
+        row.set_subtitle(&if s.current { "This computer".to_string() } else if here { "This computer, for unlocking without your password".to_string() } else { format!("Since {}", day(s.created)) });
+        row.add_prefix(&gtk::Image::from_icon_name(if here { "computer-symbolic" } else { "phone-symbolic" }));
+        if !here {
+            let out = ui::button("Sign out", &["flat", "error"]);
+            out.set_valign(gtk::Align::Center);
+            out.update_property(&[gtk::accessible::Property::Label(&format!("Sign out {}", s.device))]);
+            let (m, id, sid, f) = (m.clone(), id.to_string(), s.id.clone(), f.clone());
+            out.connect_clicked(move |b| {
+                b.set_sensitive(false);
+                let (m, id, sid, f, b) = (m.clone(), id.clone(), sid.clone(), f.clone(), b.downgrade());
+                let e = m.epoch();
+                glib::spawn_future_local(async move {
+                    let (i2, s2) = (id.clone(), sid.clone());
+                    let r = m.call(move |c| c.end_session(i2, s2)).await;
+                    if m.epoch() != e {
+                        return;
+                    }
+                    match r {
+                        Ok(()) => {
+                            // Gone at once, not only once the list is read again.
+                            if let Some(l) = m.cache.borrow_mut().sessions.get_mut(&id) {
+                                l.retain(|x| x.id != sid);
+                            }
+                            let g = f.borrow().clone();
+                            if let Some(g) = g {
+                                g();
+                            }
+                        }
+                        Err(x) => {
+                            if let Some(b) = b.upgrade() {
+                                b.set_sensitive(true);
+                            }
+                            m.show(&x);
+                        }
+                    }
+                });
+            });
+            row.add_suffix(&out);
+        }
+        l.append(&row);
+    }
 }
 
 /// Change the account's password: the current one, then a new one as strong as signup asks.

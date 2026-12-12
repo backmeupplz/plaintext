@@ -233,12 +233,14 @@ impl State {
     fn open_vault(self: &Rc<Self>, account: &str, id: &str) {
         let Some(v) = self.model.vault(account, id) else { return };
         let body = vbox(12);
+        // What was read when it was last open shows at once, while it's read again.
+        let (members, audit) = self.model.cache.borrow().members.get(&format!("{account}/{id}")).cloned().map_or((None, vec![]), |(m, a)| (Some(Ok(m)), a));
         let view = Rc::new(VaultView {
             account: account.into(),
             id: id.into(),
             body: body.clone(),
-            members: RefCell::default(),
-            audit: RefCell::default(),
+            members: RefCell::new(members),
+            audit: RefCell::new(audit),
             shown: RefCell::default(),
             roster: RefCell::default(),
             reads: Cell::new(0),
@@ -261,25 +263,32 @@ impl State {
         let owner = self.model.vault(&v.account, &v.id).is_some_and(|x| x.role == Some(Role::Owner));
         let (w, vw, a, i) = (Rc::downgrade(self), Rc::downgrade(v), v.account.clone(), v.id.clone());
         let m = self.model.clone();
+        let key = format!("{a}/{i}");
         glib::spawn_future_local(async move {
-            let r = m
-                .call(move |c| {
-                    let members = c.members(a.clone(), i.clone())?;
-                    let audit = if owner { c.audit(a, i).unwrap_or_default() } else { vec![] };
-                    Ok::<_, plaintext_ffi::PlaintextError>((members, audit))
-                })
-                .await;
+            // The members first: they're this computer's copy of the roster, so they show before the activity, which
+            // the server keeps, comes back.
+            let (a2, i2) = (a.clone(), i.clone());
+            let r = m.call(move |c| c.members(a2, i2)).await;
             let (Some(st), Some(v)) = (w.upgrade(), vw.upgrade()) else { return };
             if v.reads.get() != read {
                 return;
             }
-            match r {
-                Ok((members, audit)) => {
-                    *v.members.borrow_mut() = Some(Ok(members));
-                    *v.audit.borrow_mut() = audit;
+            let members = match r {
+                Ok(l) => l,
+                Err(e) => {
+                    *v.members.borrow_mut() = Some(Err(error_text(&e)));
+                    return st.fill_vault(&v);
                 }
-                Err(e) => *v.members.borrow_mut() = Some(Err(error_text(&e))),
+            };
+            *v.members.borrow_mut() = Some(Ok(members.clone()));
+            st.fill_vault(&v);
+            let audit = if owner { m.call(move |c| c.audit(a, i).unwrap_or_default()).await } else { vec![] };
+            let (Some(st), Some(v)) = (w.upgrade(), vw.upgrade()) else { return };
+            if v.reads.get() != read {
+                return;
             }
+            *v.audit.borrow_mut() = audit.clone();
+            m.cache.borrow_mut().members.insert(key, (members, audit));
             st.fill_vault(&v);
         });
     }
@@ -349,21 +358,16 @@ impl State {
             b.append(&label("This vault can't be shared: it was made when you signed up and holds the login for your Plaintext account.", &["muted"]));
         }
         if busy {
-            let h = hbox(8);
-            let s = gtk::Spinner::new();
-            s.start();
-            h.append(&s);
+            // No count to show: it's a few requests, not one per item.
+            let h = vbox(6);
             h.append(&label("Replacing the vault key…", &["muted"]));
+            h.append(&ui::bar());
             b.append(&h);
         }
         b.append(&heading("Members"));
         match &*view.members.borrow() {
-            None => {
-                let s = gtk::Spinner::new();
-                s.start();
-                s.set_halign(gtk::Align::Start);
-                b.append(&s);
-            }
+            // A member's row: name, role, and Verify or Remove.
+            None => b.append(&ui::skeleton(3, Some(72))),
             Some(Err(e)) => b.append(&label(e, &["error"])),
             Some(Ok(members)) => {
                 let list = boxed_list();
@@ -816,7 +820,7 @@ fn finder(m: &Rc<Model>, account: &str, field: &adw::EntryRow, who: &gtk::Box, e
     field.add_suffix(&find);
     let do_find: Rc<dyn Fn(String)> = {
         let (m, a, found, field, who, error, shown, fb) = (m.clone(), account.to_string(), found.clone(), field.downgrade(), who.downgrade(), error.downgrade(), shown.clone(), find.downgrade());
-        // The name the latest lookup is for (not looked up twice), with a spinner on Find until it answers. One for
+        // The name the latest lookup is for (not looked up twice), with Find greyed out until it answers. One for
         // another name (a person picked meanwhile) still runs: an answer the field has moved off is dropped.
         let finding: Rc<RefCell<Option<String>>> = Rc::default();
         Rc::new(move |u: String| {
@@ -960,7 +964,7 @@ pub fn share_item(parent: &impl IsA<gtk::Widget>, m: &Rc<Model>, r: &ItemRef, ti
         let (s, w, t) = (send.downgrade(), who.downgrade(), to.downgrade());
         Rc::new(move |found| {
             if let (Some(s), Some(w), Some(t)) = (s.upgrade(), w.upgrade(), t.upgrade()) {
-                // Not under a send's spinner (the field waits while one runs): a Find started before it can answer now.
+                // Not while a send runs (the field waits for it): a Find started before it can answer now.
                 s.set_sensitive(found && t.is_sensitive());
                 w.set_visible(found);
             }

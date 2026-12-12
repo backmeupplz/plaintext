@@ -44,15 +44,19 @@ pub fn group_for(model: &Rc<Model>, k: &Known) -> adw::PreferencesGroup {
     let f2 = Rc::downgrade(&fill);
     let (m, kk, l, gw, aw, have2) = (model.clone(), k.clone(), list.downgrade(), g.downgrade(), add.downgrade(), have.clone());
     *fill.borrow_mut() = Some(Rc::new(move || {
-        let (Some(l), Some(f)) = (l.upgrade(), f2.upgrade()) else { return };
-        while let Some(c) = l.first_child() {
-            l.remove(&c);
+        let (Some(l), Some(f), Some(g), Some(add)) = (l.upgrade(), f2.upgrade(), gw.upgrade(), aw.upgrade()) else { return };
+        // The keys read last show at once (UI.md: what's known shows at once), unless a change here put them out of date
+        // (`changed`).
+        let known = m.cache.borrow().signin_keys.get(&kk.id).cloned();
+        match known {
+            Some(d) => draw(&l, &g, &add, &have2, &m, &kk, &f, d),
+            None => {
+                l.remove_all();
+                l.set_visible(true);
+                // A key's row: its icon, name and when it was added, and Remove.
+                ui::skeleton_rows(&l, 3, Some(80));
+            }
         }
-        let spinner = gtk::Spinner::new();
-        spinner.set_spinning(true);
-        spinner.set_margin_top(12);
-        spinner.set_margin_bottom(12);
-        l.append(&spinner);
         let (m, kk, l, gw, aw, have) = (m.clone(), kk.clone(), l.downgrade(), gw.clone(), aw.clone(), have2.clone());
         let e = m.epoch();
         glib::spawn_future_local(async move {
@@ -62,12 +66,15 @@ pub fn group_for(model: &Rc<Model>, k: &Known) -> adw::PreferencesGroup {
             if m.epoch() != e {
                 return;
             }
-            while let Some(c) = l.first_child() {
-                l.remove(&c);
-            }
-            let data = match r {
-                Ok(d) => d,
+            match r {
+                Ok(d) => {
+                    m.cache.borrow_mut().signin_keys.insert(kk.id.clone(), d.clone());
+                    draw(&l, &g, &add, &have, &m, &kk, &f, d);
+                }
+                // Reading them again failed: the ones read before stay.
+                Err(_) if m.cache.borrow().signin_keys.contains_key(&kk.id) => {}
                 Err(x) => {
+                    l.remove_all();
                     let row = adw::ActionRow::new();
                     row.set_title(&glib::markup_escape_text(&error_text(&x)));
                     let retry = ui::button("Try again", &["flat"]);
@@ -81,53 +88,7 @@ pub fn group_for(model: &Rc<Model>, k: &Known) -> adw::PreferencesGroup {
                     });
                     row.add_suffix(&retry);
                     l.append(&row);
-                    return;
                 }
-            };
-            g.set_description(Some(&description(&data)));
-            add.set_visible(true);
-            l.set_visible(!data.keys.is_empty());
-            *have.borrow_mut() = data.keys.iter().map(|k| k.id.clone()).collect();
-            let last = data.keys.len() == 1;
-            let (has, direct) = (!data.keys.is_empty(), data.direct_only);
-            for key in data.keys {
-                let row = adw::ActionRow::new();
-                row.set_title(&glib::markup_escape_text(&key.name));
-                row.set_subtitle(&format!("Added {}", day(key.added)));
-                row.add_prefix(&gtk::Image::from_icon_name("auth-fingerprint-symbolic"));
-                let rm = ui::button("Remove", &["flat", "error"]);
-                rm.set_valign(gtk::Align::Center);
-                rm.update_property(&[gtk::accessible::Property::Label(&format!("Remove {}", key.name))]);
-                let (m, kk, f) = (m.clone(), kk.clone(), f.clone());
-                rm.connect_clicked(move |b| remove(b, &m, &kk, &key.name, key.id.clone(), last, f.clone()));
-                row.add_suffix(&rm);
-                l.append(&row);
-            }
-            if has {
-                let codes = adw::ActionRow::new();
-                codes.set_title("New recovery codes");
-                codes.set_subtitle("The ones you have now stop working");
-                codes.set_activatable(true);
-                codes.add_suffix(&gtk::Image::from_icon_name("go-next-symbolic"));
-                // Weak: the group holds these rows.
-                let (m2, kk2, f2, g2) = (m.clone(), kk.clone(), f.clone(), g.downgrade());
-                codes.connect_activated(move |_| {
-                    if let Some(g) = g2.upgrade() {
-                        new_codes(&g, &m2, &kk2, f2.clone());
-                    }
-                });
-                l.append(&codes);
-                let sw = adw::SwitchRow::new();
-                sw.set_title("Refuse sign-ins approved on the server's page");
-                sw.set_subtitle("Then only a key asked by the device signing in (the Plaintext apps, the CLI, the browser extension or the web app), or a recovery code, finishes a sign-in. An iPad then needs a recovery code to sign in, except on Plaintext Cloud.");
-                sw.set_active(direct);
-                let (m2, kk2, f2, g2) = (m.clone(), kk.clone(), f.clone(), g.downgrade());
-                sw.connect_active_notify(move |s| {
-                    if let Some(g) = g2.upgrade().filter(|_| s.is_active() != direct) {
-                        set_direct(&g, &m2, &kk2, s.is_active(), f2.clone());
-                    }
-                });
-                l.append(&sw);
             }
         });
     }));
@@ -146,11 +107,68 @@ pub fn group_for(model: &Rc<Model>, k: &Known) -> adw::PreferencesGroup {
     g
 }
 
+/// The keys in `l`, in place of what it showed, with what goes with them.
+#[allow(clippy::too_many_arguments)]
+fn draw(l: &gtk::ListBox, g: &adw::PreferencesGroup, add: &gtk::Button, have: &Rc<RefCell<Vec<Vec<u8>>>>, m: &Rc<Model>, kk: &Known, f: &Rc<RefCell<Option<Rc<dyn Fn()>>>>, data: SigninKeysData) {
+    l.remove_all();
+    g.set_description(Some(&description(&data)));
+    add.set_visible(true);
+    l.set_visible(!data.keys.is_empty());
+    *have.borrow_mut() = data.keys.iter().map(|k| k.id.clone()).collect();
+    let last = data.keys.len() == 1;
+    let (has, direct) = (!data.keys.is_empty(), data.direct_only);
+    for key in data.keys {
+        let row = adw::ActionRow::new();
+        row.set_title(&glib::markup_escape_text(&key.name));
+        row.set_subtitle(&format!("Added {}", day(key.added)));
+        row.add_prefix(&gtk::Image::from_icon_name("auth-fingerprint-symbolic"));
+        let rm = ui::button("Remove", &["flat", "error"]);
+        rm.set_valign(gtk::Align::Center);
+        rm.update_property(&[gtk::accessible::Property::Label(&format!("Remove {}", key.name))]);
+        let (m, kk, f) = (m.clone(), kk.clone(), f.clone());
+        rm.connect_clicked(move |b| remove(b, &m, &kk, &key.name, key.id.clone(), last, f.clone()));
+        row.add_suffix(&rm);
+        l.append(&row);
+    }
+    if has {
+        let codes = adw::ActionRow::new();
+        codes.set_title("New recovery codes");
+        codes.set_subtitle("The ones you have now stop working");
+        codes.set_activatable(true);
+        codes.add_suffix(&gtk::Image::from_icon_name("go-next-symbolic"));
+        // Weak: the group holds these rows.
+        let (m2, kk2, f2, g2) = (m.clone(), kk.clone(), f.clone(), g.downgrade());
+        codes.connect_activated(move |_| {
+            if let Some(g) = g2.upgrade() {
+                new_codes(&g, &m2, &kk2, f2.clone());
+            }
+        });
+        l.append(&codes);
+        let sw = adw::SwitchRow::new();
+        sw.set_title("Refuse sign-ins approved on the server's page");
+        sw.set_subtitle("Then only a key asked by the device signing in (the Plaintext apps, the CLI, the browser extension or the web app), or a recovery code, finishes a sign-in. An iPad then needs a recovery code to sign in, except on Plaintext Cloud.");
+        sw.set_active(direct);
+        let (m2, kk2, f2, g2) = (m.clone(), kk.clone(), f.clone(), g.downgrade());
+        sw.connect_active_notify(move |s| {
+            if let Some(g) = g2.upgrade().filter(|_| s.is_active() != direct) {
+                set_direct(&g, &m2, &kk2, s.is_active(), f2.clone());
+            }
+        });
+        l.append(&sw);
+    }
+}
+
 fn refill(f: &Rc<RefCell<Option<Rc<dyn Fn()>>>>) {
     let g = f.borrow().clone();
     if let Some(g) = g {
         g();
     }
+}
+
+/// The keys changed: what was read before is out of date, so they're read again with placeholders meanwhile.
+fn changed(m: &Model, account: &str, f: &Rc<RefCell<Option<Rc<dyn Fn()>>>>) {
+    m.cache.borrow_mut().signin_keys.remove(account);
+    refill(f);
 }
 
 fn remove(parent: &gtk::Button, model: &Rc<Model>, k: &Known, name: &str, id: Vec<u8>, last: bool, fill: Rc<RefCell<Option<Rc<dyn Fn()>>>>) {
@@ -170,7 +188,7 @@ fn remove(parent: &gtk::Button, model: &Rc<Model>, k: &Known, name: &str, id: Ve
                 return Ok(());
             }
             r.map_err(|x| error_text(&x))?;
-            refill(&fill);
+            changed(&m, &kk.id, &fill);
             m.toast(&format!("Removed {name}"));
             Ok(())
         })
@@ -201,7 +219,7 @@ fn new_codes(parent: &adw::PreferencesGroup, model: &Rc<Model>, k: &Known, fill:
             if let Some(p) = pw.upgrade() {
                 recovery_codes(&p, &m, codes);
             }
-            refill(&fill);
+            changed(&m, &kk.id, &fill);
             Ok(())
         })
     });
@@ -228,6 +246,8 @@ fn set_direct(parent: &adw::PreferencesGroup, model: &Rc<Model>, k: &Known, on: 
                 return Ok(());
             }
             r.map_err(|x| error_text(&x))?;
+            // Read again when the dialog closes.
+            m.cache.borrow_mut().signin_keys.remove(&kk.id);
             m.toast(if on { "The approval page is refused now" } else { "The approval page works again" });
             Ok(())
         })
@@ -347,7 +367,7 @@ fn add_key(parent: &gtk::Button, model: &Rc<Model>, k: &Known, exclude: Vec<Vec<
                         if let Some(d) = dd.upgrade() {
                             d.force_close();
                         }
-                        refill(&fill);
+                        changed(&m, &kk.id, &fill);
                         m.toast("Security key added");
                         if let Some(w) = win.as_ref().and_then(|w| w.upgrade()).filter(|_| !codes.is_empty()) {
                             recovery_codes(&w, &m, codes);

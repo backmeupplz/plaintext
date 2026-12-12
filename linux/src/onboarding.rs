@@ -779,11 +779,11 @@ fn show_code_page(flow: &Rc<Flow>) -> adw::NavigationPage {
         }
     });
     content.append(&code);
+    // In the code's place until it's here.
+    let placeholder = qr_placeholder(260);
+    content.append(&placeholder);
     let waiting = hbox(8);
     waiting.set_halign(gtk::Align::Center);
-    let spinner = gtk::Spinner::new();
-    spinner.start();
-    waiting.append(&spinner);
     let status = label("Opening a code…", &["muted"]);
     waiting.append(&status);
     content.append(&waiting);
@@ -797,16 +797,20 @@ fn show_code_page(flow: &Rc<Flow>) -> adw::NavigationPage {
     // Bumped by each new code and when the page goes: an older code's wait still runs out, and its answer is ignored.
     let attempt = Rc::new(Cell::new(0u32));
     let start: Rc<dyn Fn()> = {
-        let (f, text, code, waiting, status, error, refresh, attempt) =
-            (flow.clone(), text.clone(), code.downgrade(), waiting.downgrade(), status.downgrade(), error.downgrade(), refresh.downgrade(), attempt.clone());
+        let (f, text, code, placeholder, waiting, status, error, refresh, attempt) =
+            (flow.clone(), text.clone(), code.downgrade(), placeholder.downgrade(), waiting.downgrade(), status.downgrade(), error.downgrade(), refresh.downgrade(), attempt.clone());
         Rc::new(move || {
-            let (Some(code), Some(waiting), Some(status), Some(error), Some(refresh)) = (code.upgrade(), waiting.upgrade(), status.upgrade(), error.upgrade(), refresh.upgrade()) else {
+            let (Some(code), Some(placeholder), Some(waiting), Some(status), Some(error), Some(refresh)) =
+                (code.upgrade(), placeholder.upgrade(), waiting.upgrade(), status.upgrade(), error.upgrade(), refresh.upgrade())
+            else {
                 return;
             };
             let a = attempt.get() + 1;
             attempt.set(a);
             text.borrow_mut().clear();
             code.set_visible(false);
+            placeholder.set_visible(true);
+            ui::reveal_later(&placeholder);
             refresh.set_visible(false);
             set_note(&error, None);
             status.set_text("Opening a code…");
@@ -821,6 +825,7 @@ fn show_code_page(flow: &Rc<Flow>) -> adw::NavigationPage {
                             return;
                         }
                         *text.borrow_mut() = p.code();
+                        placeholder.set_visible(false);
                         code.set_visible(true);
                         code.queue_draw();
                         status.set_text("Waiting for your phone…");
@@ -853,6 +858,7 @@ fn show_code_page(flow: &Rc<Flow>) -> adw::NavigationPage {
                     Err(e) => {
                         text.borrow_mut().clear();
                         code.set_visible(false);
+                        placeholder.set_visible(false);
                         set_note(&error, Some(&setup_error(&e, false)));
                         refresh.set_visible(true);
                         refresh.grab_focus();
@@ -877,6 +883,31 @@ fn show_code_page(flow: &Rc<Flow>) -> adw::NavigationPage {
     let at = attempt.clone();
     page.connect_hidden(move |_| at.set(at.get() + 1));
     page
+}
+
+/// A QR code's outline, `size` on a side: its three corner squares and its small one, for while the code is on its way.
+fn qr_placeholder(size: i32) -> gtk::Overlay {
+    let frame = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    frame.add_css_class("skeleton-code");
+    frame.set_size_request(size, size);
+    let o = gtk::Overlay::new();
+    o.set_child(Some(&frame));
+    o.set_halign(gtk::Align::Center);
+    o.update_property(&[gtk::accessible::Property::Label("Opening a code")]);
+    let corner = size * 27 / 100;
+    for (h, v, s) in [(gtk::Align::Start, gtk::Align::Start, corner), (gtk::Align::End, gtk::Align::Start, corner), (gtk::Align::Start, gtk::Align::End, corner), (gtk::Align::End, gtk::Align::End, corner / 2)] {
+        let b = ui::block(s, s);
+        b.set_halign(h);
+        b.set_valign(v);
+        // The small square sits in from the corner, as on a real code.
+        let m = if s == corner { size / 14 } else { size / 5 };
+        b.set_margin_start(m);
+        b.set_margin_end(m);
+        b.set_margin_top(m);
+        b.set_margin_bottom(m);
+        o.add_overlay(&b);
+    }
+    o
 }
 
 /// The sign-in code: pasted, or read from an image of it (a photo of the kit, a screenshot of the other device).
