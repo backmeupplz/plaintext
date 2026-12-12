@@ -167,8 +167,74 @@ pub fn home(model: &Rc<Model>) -> Home {
     let inner = adw::NavigationSplitView::new();
     inner.set_sidebar(Some(&list_page));
     inner.set_content(Some(&detail_page));
-    inner.set_min_sidebar_width(300.0);
-    inner.set_max_sidebar_width(420.0);
+    // The list's width is the split view's max, which the fraction asks for all of (`list_width` keeps it in bounds).
+    inner.set_sidebar_width_unit(adw::LengthUnit::Px);
+    inner.set_sidebar_width_fraction(1.0);
+    let sp = |v: f64| adw::LengthUnit::Sp.to_px(v, Some(&inner.settings()));
+    let (list_min, list_dflt) = (sp(300.0), sp(420.0));
+    inner.set_min_sidebar_width(list_min);
+    let saved = f64::from(model.settings.borrow().list_width);
+    inner.set_max_sidebar_width(if saved > 0.0 { saved } else { list_min });
+    // Dragged wider or narrower by its edge (libadwaita's split views can't be), and remembered on this computer.
+    let handle = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    handle.add_css_class("list-handle");
+    handle.set_width_request(8);
+    handle.set_cursor_from_name(Some("col-resize"));
+    handle.set_tooltip_text(Some("Drag to widen the list"));
+    let panes = gtk::Overlay::new();
+    panes.set_child(Some(&inner));
+    panes.add_overlay(&handle);
+    inner.bind_property("collapsed", &handle, "visible").invert_boolean().sync_create().build();
+    // The width while it's dragged, before it's saved.
+    let live: Rc<std::cell::Cell<Option<f64>>> = Rc::default();
+    {
+        // On the edge between list and item, and the width kept within the window as it resizes.
+        let (m, inner_w, lp, live1) = (Rc::downgrade(model), inner.downgrade(), list_page.downgrade(), live.clone());
+        panes.connect_get_child_position(move |o, child| {
+            let (Some(m), Some(inner), Some(lp)) = (m.upgrade(), inner_w.upgrade(), lp.upgrade()) else { return None };
+            let want = list_width(live1.get().unwrap_or(f64::from(m.settings.borrow().list_width)), f64::from(o.width()), list_min, list_dflt);
+            if (want - inner.max_sidebar_width()).abs() >= 1.0 {
+                // Not in the middle of the window's layout.
+                let inner_w = inner.downgrade();
+                glib::idle_add_local_once(move || {
+                    if let Some(i) = inner_w.upgrade() {
+                        i.set_max_sidebar_width(want);
+                    }
+                });
+            }
+            let edge = lp.compute_bounds(o).map_or(0, |b| b.width() as i32);
+            let w = child.width_request().max(1);
+            Some(gtk::gdk::Rectangle::new(edge - w / 2, 0, w, o.height()))
+        });
+        // Measured on the panes, which stay put while the edge moves under the pointer.
+        let drag = gtk::GestureDrag::new();
+        let (start, inner_w, h, lp, m) = (Rc::new(std::cell::Cell::new(0.0)), inner.downgrade(), handle.downgrade(), list_page.downgrade(), model.clone());
+        let (s2, live2) = (start.clone(), live.clone());
+        drag.connect_drag_begin(move |g, x, y| {
+            let (Some(h), Some(lp), Some(o)) = (h.upgrade(), lp.upgrade(), g.widget()) else { return };
+            let on = h.is_visible() && h.compute_bounds(&o).is_some_and(|b| b.contains_point(&gtk::graphene::Point::new(x as f32, y as f32)));
+            if !on {
+                g.set_state(gtk::EventSequenceState::Denied);
+                return;
+            }
+            g.set_state(gtk::EventSequenceState::Claimed);
+            s2.set(f64::from(lp.width()));
+            live2.set(Some(f64::from(lp.width())));
+        });
+        let (s2, live2, iw) = (start.clone(), live.clone(), inner_w.clone());
+        drag.connect_drag_update(move |g, dx, _| {
+            let (Some(i), Some(o)) = (iw.upgrade(), g.widget()) else { return };
+            let w = list_width(s2.get() + dx, f64::from(o.width()), list_min, list_dflt);
+            live2.set(Some(w));
+            i.set_max_sidebar_width(w);
+        });
+        drag.connect_drag_end(move |_, _, _| {
+            let Some(w) = live.take() else { return };
+            m.settings.borrow_mut().list_width = w.round() as u32;
+            m.save_settings();
+        });
+        panes.add_controller(drag);
+    }
     let outer = adw::OverlaySplitView::new();
     outer.set_sidebar(Some(&sidebar_tv));
     outer.set_min_sidebar_width(220.0);
@@ -178,7 +244,7 @@ pub fn home(model: &Rc<Model>) -> Home {
 
     // Pages (the Inbox, Vaults and sharing, Agents) take the list and detail panes' place, a page at a time.
     let content = gtk::Stack::new();
-    content.add_named(&inner, Some("items"));
+    content.add_named(&panes, Some("items"));
     // A list with nothing in it, and no search, takes the list's and the item's place, with what to do first.
     let span_tv = adw::ToolbarView::new();
     let span_header = adw::HeaderBar::new();
@@ -764,19 +830,9 @@ pub fn home(model: &Rc<Model>) -> Home {
                 if let Some(i) = inner_w.upgrade().filter(|i| !i.is_collapsed()) {
                     i.set_show_content(true);
                 }
-                // Its copy buttons, hidden while others were selected with it.
-                if let Some(q) = list.selected_rows().first().and_then(quick_of) {
-                    q.set_visible(true);
-                }
             } else {
                 *m.selected.borrow_mut() = None;
                 *m.picked.borrow_mut() = picked;
-                // A row selected first kept its copy buttons when the others joined it.
-                for row in list.selected_rows() {
-                    if let Some(q) = quick_of(&row).filter(|_| !row.state_flags().contains(gtk::StateFlags::PRELIGHT)) {
-                        q.set_visible(false);
-                    }
-                }
             }
             fd();
         });
@@ -816,6 +872,99 @@ pub fn home(model: &Rc<Model>) -> Home {
             }
         });
         list.add_controller(click);
+    }
+    {
+        // A row dragged onto a vault in the sidebar moves there, with the rest of the selection when it's one of them.
+        // GTK starts the drag only once the pointer has moved a few pixels, so clicks select and open as before.
+        let drag = gtk::DragSource::new();
+        drag.set_actions(gtk::gdk::DragAction::MOVE);
+        let chip: Rc<RefCell<String>> = Rc::default();
+        let (m, refs, l, chip2) = (model.clone(), refs.clone(), list.downgrade(), chip.clone());
+        drag.connect_prepare(move |_, x, y| {
+            let l = l.upgrade()?;
+            // Recently Deleted's items restore rather than move.
+            if *m.filter.borrow() == Filter::Trash {
+                return None;
+            }
+            let row = l.row_at_y(y as i32).filter(|r| r.is_selectable())?;
+            // Not from its buttons (copy, Change).
+            if l.pick(x, y, gtk::PickFlags::DEFAULT).and_then(|w| w.ancestor(gtk::Button::static_type())).is_some_and(|b| b.is_ancestor(&row)) {
+                return None;
+            }
+            let r = refs.borrow().get(row.index() as usize).filter(|r| !r.item.is_empty())?.clone();
+            let picked = m.picked.borrow().clone();
+            let rs = if picked.len() > 1 && picked.contains(&r) { picked } else { vec![r] };
+            // As Move to vault…: view-only vaults' items stay.
+            if !rs.iter().any(|r| m.can_write(&r.account, &r.vault)) {
+                return None;
+            }
+            *chip2.borrow_mut() = match rs.as_slice() {
+                [one] => m.items.borrow().iter().find(|i| ItemRef::of(i) == *one).map(|i| i.title.clone()).filter(|t| !t.is_empty()).unwrap_or_else(|| "Untitled".into()),
+                _ => count(rs.len() as u64, "item", "items"),
+            };
+            Some(gtk::gdk::ContentProvider::for_value(&Dragged(rs).to_value()))
+        });
+        // Under the pointer: the item's title, or how many.
+        drag.connect_drag_begin(move |_, d| {
+            let l = label(&chip.borrow(), &["drag-chip"]);
+            l.set_ellipsize(pango::EllipsizeMode::End);
+            l.set_max_width_chars(32);
+            gtk::DragIcon::for_drag(d).set_child(Some(&l));
+        });
+        list.add_controller(drag);
+
+        // Only vaults you can write to take them, and not one they're all in already; the one under the pointer lights up.
+        let (m, filters, sl) = (model.clone(), filters.clone(), sidebar_list.downgrade());
+        let vault_at = Rc::new(move |y: f64, d: Option<&Dragged>| -> Option<(gtk::ListBoxRow, plaintext_ffi::VaultInfo)> {
+            let row = sl.upgrade()?.row_at_y(y as i32)?;
+            let Some(Nav::Items(Filter::Vault(a, v))) = filters.borrow().get(row.index() as usize).cloned() else { return None };
+            if !m.can_write(&a, &v) || d.is_some_and(|d| d.0.iter().all(|r| r.account == a && r.vault == v)) {
+                return None;
+            }
+            Some((row, m.vault(&a, &v)?))
+        });
+        let drop = gtk::DropTarget::new(Dragged::static_type(), gtk::gdk::DragAction::MOVE);
+        drop.set_preload(true);
+        let (va, sl) = (vault_at.clone(), sidebar_list.downgrade());
+        drop.connect_motion(move |t, _, y| {
+            let Some(sl) = sl.upgrade() else { return gtk::gdk::DragAction::empty() };
+            let d = t.value().and_then(|v| v.get::<Dragged>().ok());
+            match va(y, d.as_ref()) {
+                Some((row, _)) => {
+                    sl.drag_highlight_row(&row);
+                    gtk::gdk::DragAction::MOVE
+                }
+                None => {
+                    sl.drag_unhighlight_row();
+                    gtk::gdk::DragAction::empty()
+                }
+            }
+        });
+        let sl = sidebar_list.downgrade();
+        drop.connect_leave(move |_| {
+            if let Some(sl) = sl.upgrade() {
+                sl.drag_unhighlight_row();
+            }
+        });
+        let (m, sl) = (model.clone(), sidebar_list.downgrade());
+        drop.connect_drop(move |_, v, _, y| {
+            let Some(sl) = sl.upgrade() else { return false };
+            sl.drag_unhighlight_row();
+            let Ok(d) = v.get::<Dragged>() else { return false };
+            let Some((_, to)) = vault_at(y, Some(&d)) else { return false };
+            // After the drop has finished: the move's dialog shouldn't start inside the drag.
+            let (m, w) = (m.clone(), sl.root().and_downcast::<gtk::Window>());
+            glib::idle_add_local_once(move || match <[ItemRef; 1]>::try_from(d.0) {
+                Ok([one]) => move_one(&m, one, &to),
+                Err(rs) => {
+                    if let Some(w) = w {
+                        move_many(w.upcast_ref(), &m, rs, &to);
+                    }
+                }
+            });
+            true
+        });
+        sidebar_list.add_controller(drop);
     }
     {
         let (m, top) = (model.clone(), want_top.clone());
@@ -934,6 +1083,21 @@ pub fn home(model: &Rc<Model>) -> Home {
     Home { root: bin.upcast(), search, refresh, open, find, list, model: model.clone(), inner }
 }
 
+/// The item pane's narrowest beside a list dragged wide (px).
+const ITEM_MIN: f64 = 360.0;
+
+/// The list's width beside the item (px), in panes `total` wide: as last dragged, else a quarter of them between `min`
+/// and `dflt`; never under `min`, nor so wide the item pane gets under `ITEM_MIN`.
+fn list_width(saved: f64, total: f64, min: f64, dflt: f64) -> f64 {
+    let want = if saved > 0.0 { saved } else { (total * 0.25).clamp(min, dflt) };
+    want.min(total - ITEM_MIN).max(min)
+}
+
+/// Items dragged from the list onto a vault in the sidebar: a type of this app's own, so they drop nowhere else.
+#[derive(Clone, glib::Boxed)]
+#[boxed_type(name = "PlaintextDraggedItems")]
+struct Dragged(Vec<ItemRef>);
+
 fn gio_menu() -> gtk::gio::Menu {
     let menu = gtk::gio::Menu::new();
     let s1 = gtk::gio::Menu::new();
@@ -1024,11 +1188,6 @@ fn kind_plural(kind: &str) -> String {
     }
 }
 
-/// A row's copy buttons (`item_row`).
-fn quick_of(row: &gtk::ListBoxRow) -> Option<gtk::Widget> {
-    row.child().and_then(|h| std::iter::successors(h.first_child(), |c| c.next_sibling()).find(|c| c.widget_name() == "quick"))
-}
-
 /// Back to one selected item from several: the focused row if it's one of them, else the first. False when there
 /// weren't several.
 fn to_one(list: &gtk::ListBox) -> bool {
@@ -1101,10 +1260,21 @@ fn item_row(model: &Rc<Model>, s: &ItemSummary) -> gtk::ListBoxRow {
     let v = vbox(2);
     v.set_hexpand(true);
     v.set_valign(gtk::Align::Center);
-    let t = label(if s.title.is_empty() { "Untitled" } else { &s.title }, &["heading"]);
+    let title = if s.title.is_empty() { "Untitled" } else { &s.title }.to_string();
+    let t = label(&title, &["heading"]);
     t.set_ellipsize(pango::EllipsizeMode::End);
     t.set_wrap(false);
     v.append(&t);
+    // A title cut short says itself in full on hover.
+    row.set_has_tooltip(true);
+    let tw = t.downgrade();
+    row.connect_query_tooltip(move |_, _, _, _, tip| {
+        let cut = tw.upgrade().is_some_and(|t| t.layout().is_ellipsized());
+        if cut {
+            tip.set_text(Some(&title));
+        }
+        cut
+    });
     let multi = model.accounts.borrow().len() > 1 || model.vaults.borrow().len() > 1;
     let sub = if s.trashed > 0 {
         format!("Deleted {}", date_text(s.trashed))
@@ -1127,9 +1297,8 @@ fn item_row(model: &Rc<Model>, s: &ItemSummary) -> gtk::ListBoxRow {
         h.append(&star);
     }
     let r = ItemRef::of(s);
-    // Shown on hover and on the selected row, so titles get the width otherwise.
+    // Shown on hover only, so the titles get the width otherwise (the copy shortcuts reach the selected item).
     let quick = hbox(0);
-    quick.set_widget_name("quick");
     quick.set_visible(false);
     for (show, icon, tip, which) in [
         (s.has_username, "avatar-default-symbolic", "Copy username", "username"),
@@ -1146,20 +1315,10 @@ fn item_row(model: &Rc<Model>, s: &ItemSummary) -> gtk::ListBoxRow {
     h.append(&quick);
     row.set_child(Some(&h));
     let hover = gtk::EventControllerMotion::new();
-    let (q1, q2) = (quick.clone(), quick.clone());
+    let q1 = quick.clone();
     hover.connect_enter(move |_, _, _| q1.set_visible(true));
-    let (m1, m2) = (model.clone(), model.clone());
-    hover.connect_leave(move |c| q2.set_visible(m1.picked.borrow().len() < 2 && c.widget().and_downcast::<gtk::ListBoxRow>().is_some_and(|r| r.is_selected())));
+    hover.connect_leave(move |_| quick.set_visible(false));
     row.add_controller(hover);
-    row.connect_state_flags_changed(move |row, _| {
-        // Not on each of several selected rows: those copy buttons are for the one item shown.
-        // (`picked` is updated after this runs; the list's handler hides them when several end up selected.)
-        if row.is_selected() && m2.picked.borrow().len() < 2 {
-            quick.set_visible(true);
-        } else if !row.state_flags().contains(gtk::StateFlags::PRELIGHT) {
-            quick.set_visible(false);
-        }
-    });
     row
 }
 
@@ -1501,13 +1660,7 @@ fn move_dialog(parent: &gtk::Widget, model: &Rc<Model>, refs: Vec<ItemRef>) {
                 }
                 return;
             };
-            let (va, vi, name) = (v.account_id.clone(), v.id.clone(), v.name.clone());
-            let (va2, vi2) = (va.clone(), vi.clone());
-            m.act(move |c| c.move_item(rr.account, rr.vault, rr.item, va2, vi2), move |m, nid| {
-                *m.selected.borrow_mut() = Some(ItemRef { account: va, vault: vi, item: nid });
-                m.reload();
-                m.toast(&format!("Moved to {name}"));
-            });
+            move_one(&m, rr, &v);
         });
         list.append(&row);
     }
@@ -1517,6 +1670,17 @@ fn move_dialog(parent: &gtk::Widget, model: &Rc<Model>, refs: Vec<ItemRef>) {
     tv.set_content(Some(&ui::page_body(&body, 400)));
     d.set_child(Some(&tv));
     d.present(Some(parent));
+}
+
+/// One item moved, and selected where it went.
+fn move_one(model: &Rc<Model>, rr: ItemRef, to: &plaintext_ffi::VaultInfo) {
+    let (va, vi, name) = (to.account_id.clone(), to.id.clone(), to.name.clone());
+    let (va2, vi2) = (va.clone(), vi.clone());
+    model.act(move |c| c.move_item(rr.account, rr.vault, rr.item, va2, vi2), move |m, nid| {
+        *m.selected.borrow_mut() = Some(ItemRef { account: va, vault: vi, item: nid });
+        m.reload();
+        m.toast(&format!("Moved to {name}"));
+    });
 }
 
 /// Several items moved at once (`move_items`: a few requests in all, however many items, with each one's attachments
@@ -1949,6 +2113,20 @@ mod tests {
 
     fn r(id: &str) -> Option<ItemRef> {
         Some(ItemRef { account: "a".into(), vault: "v".into(), item: id.into() })
+    }
+
+    #[test]
+    fn the_list_keeps_its_width_within_the_window() {
+        // Never dragged: a quarter of the panes, between the default bounds.
+        assert_eq!(list_width(0.0, 1000.0, 300.0, 420.0), 300.0);
+        assert_eq!(list_width(0.0, 1400.0, 300.0, 420.0), 350.0);
+        assert_eq!(list_width(0.0, 2400.0, 300.0, 420.0), 420.0);
+        // Dragged: as wide as it was, past the default, while the item pane keeps its minimum.
+        assert_eq!(list_width(700.0, 1400.0, 300.0, 420.0), 700.0);
+        assert_eq!(list_width(1200.0, 1400.0, 300.0, 420.0), 1400.0 - ITEM_MIN);
+        // Never under the minimum, however narrow (the panes fold before the item would get squeezed).
+        assert_eq!(list_width(100.0, 1400.0, 300.0, 420.0), 300.0);
+        assert_eq!(list_width(700.0, 620.0, 300.0, 420.0), 300.0);
     }
 
     #[test]

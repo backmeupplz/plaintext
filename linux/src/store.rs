@@ -107,6 +107,8 @@ pub struct Settings {
     pub keep_running: bool,
     /// The item last opened (`ItemRef::key`), selected again when the window opens. Ids aren't secret.
     pub last_item: String,
+    /// The item list's width beside the item, as last dragged (px; 0 until it's dragged).
+    pub list_width: u32,
     /// Getting started (home.rs) on this computer: a file was imported or the import step dismissed, the browser step
     /// dismissed, and (in builds before the card showed a step at a time) the whole card dismissed.
     pub imported: bool,
@@ -136,6 +138,7 @@ impl Default for Settings {
             paired: vec![],
             keep_running: true,
             last_item: String::new(),
+            list_width: 0,
             imported: false,
             browser_dismissed: false,
             setup_dismissed: false,

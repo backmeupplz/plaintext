@@ -81,6 +81,10 @@ const CSS: &str = "
 .tag { background: @card_bg_color; border-radius: 6px; padding: 4px 8px; color: @pt_muted; }
 .choice { padding: 6px; }
 .navigation-sidebar > row.sidebar-gap { min-height: 12px; padding: 0; background: none; }
+/* The vault under the pointer lights up as items are dragged over the sidebar, not the whole sidebar. */
+.navigation-sidebar:drop(active) { box-shadow: none; }
+.navigation-sidebar > row:drop(active) { background: alpha(@accent_bg_color, 0.2); box-shadow: inset 0 0 0 2px @accent_bg_color; }
+.drag-chip { background: @accent_bg_color; color: @accent_fg_color; border-radius: 999px; padding: 6px 14px; font-weight: bold; }
 ";
 
 /// Icons Adwaita doesn't have, as unthemed symbolic icons (GTK recolors them with the text).
