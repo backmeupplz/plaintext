@@ -834,9 +834,9 @@ pub fn home(model: &Rc<Model>) -> Home {
             m.reload();
         });
         // Escape: back from an earlier version, else to one item when there are several, else the search is cleared.
-        let (l, mw, bw) = (list.downgrade(), Rc::downgrade(model), bin.downgrade());
+        let (l, mw, bw, iw) = (list.downgrade(), Rc::downgrade(model), bin.downgrade(), inner.downgrade());
         search.connect_stop_search(move |s| {
-            if mw.upgrade().is_some_and(|m| crate::history::close(&m)) || l.upgrade().is_some_and(|l| to_one(&l)) {
+            if (on_item(&iw) && mw.upgrade().is_some_and(|m| crate::history::close(&m))) || l.upgrade().is_some_and(|l| to_one(&l)) {
                 return;
             }
             if !s.text().is_empty() {
@@ -886,13 +886,13 @@ pub fn home(model: &Rc<Model>) -> Home {
         // Escape anywhere in the window (the list, the item pane's buttons) goes back to one item, else clears the search.
         // Not on a page (the Inbox, say): its Escape is its own.
         let keys = gtk::EventControllerKey::new();
-        let (l, se, mw) = (list.downgrade(), search.downgrade(), Rc::downgrade(model));
+        let (l, se, mw, iw) = (list.downgrade(), search.downgrade(), Rc::downgrade(model), inner.downgrade());
         keys.connect_key_pressed(move |_, key, _, mods| {
             if key != gtk::gdk::Key::Escape || !(mods & gtk::accelerator_get_default_mod_mask()).is_empty() || mw.upgrade().is_none_or(|m| m.page.get().is_some()) {
                 return glib::Propagation::Proceed;
             }
             // An earlier version open goes back to the item first.
-            if mw.upgrade().is_some_and(|m| crate::history::close(&m)) || l.upgrade().is_some_and(|l| to_one(&l)) {
+            if (on_item(&iw) && mw.upgrade().is_some_and(|m| crate::history::close(&m))) || l.upgrade().is_some_and(|l| to_one(&l)) {
                 return glib::Propagation::Stop;
             }
             match se.upgrade().filter(|s| !s.text().is_empty()) {
@@ -1658,10 +1658,18 @@ fn move_many(parent: &gtk::Widget, model: &Rc<Model>, refs: Vec<ItemRef>, to: &p
 }
 
 /// Edit the selected item (⌃E).
+/// Whether the item pane shows: beside the list, or on its own when folded (not the list in its place).
+fn on_item(inner: &glib::WeakRef<adw::NavigationSplitView>) -> bool {
+    inner.upgrade().is_none_or(|i| !i.is_collapsed() || i.shows_content())
+}
+
 pub fn edit_selected(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>) {
     if let Some(r) = model.selected.borrow().clone() {
-        // From an earlier version, the item it edits comes back first.
-        crate::history::close(model);
+        // From an earlier version, the item it edits comes back first: only when there's an editor to open.
+        let editable = model.can_write(&r.account, &r.vault) && model.core.item(r.account.clone(), r.vault.clone(), r.item.clone()).is_ok_and(|d| d.trashed == 0);
+        if editable && model.open_version.take().is_some() {
+            model.redraw();
+        }
         editor::edit(parent, model, &r);
     }
 }

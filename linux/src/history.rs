@@ -103,6 +103,13 @@ pub fn version_page(model: &Rc<Model>, r: &ItemRef, d: &ItemData, index: usize) 
         glib::Propagation::Proceed
     });
     tv.add_controller(keys);
+    // Just opened, the keyboard stays in the pane (the row that opened it is gone), so Escape and Tab work from here.
+    // Not when a sync draws it again: the keyboard may be in the search by then.
+    if model.version_opened.replace(false) {
+        back.connect_map(|b| {
+            b.grab_focus();
+        });
+    }
     let Ok(v) = model.core.item_version(r.account.clone(), r.vault.clone(), r.item.clone(), index as u32) else {
         let s = adw::StatusPage::new();
         s.set_title("This version can't be read.");
@@ -127,13 +134,6 @@ pub fn version_page(model: &Rc<Model>, r: &ItemRef, d: &ItemData, index: usize) 
     body.append(&top);
     crate::home::fields(model, &v, &body);
     tv.set_content(Some(&ui::page_body(&body, 640)));
-    // Just opened, the keyboard stays in the pane (the row that opened it is gone), so Escape and Tab work from here.
-    // Not when a sync draws it again: the keyboard may be in the search by then.
-    if model.version_opened.replace(false) {
-        back.connect_map(|b| {
-            b.grab_focus();
-        });
-    }
     tv.upcast()
 }
 
