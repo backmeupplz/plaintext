@@ -10,7 +10,9 @@
 # With DELETE=1 it deletes alice from Settings → her account → Delete account.
 # With PAIR=1 the CLI signs in as a new device by showing a code (`plaintext signin --qr`), which alice scans
 # (pastes) under Settings → her account → Add a device; the CLI must then sign in with her password.
-# With FOLD=1 it folds and unfolds an iPhone Duo with an item open, in the editor and in Watchtower.
+# With FOLD=1 it folds and unfolds an iPhone Duo with an item open, in the editor and in Watchtower: really on a Duo
+# simulator with HINGE=<duo-hinge> (github.com/tosbaha/duo-fold-control, tools/duo-hinge.m: clang -fobjc-arc
+# -framework Foundation -o duo-hinge duo-hinge.m), else by turning any iPhone simulator sideways.
 # With STORE=1 it takes the App Store screenshots: alice joins an admin's server on a trial with the App
 # Store's plans and some demo items. The Simulator's StoreKit shows the plans' real prices, so the plan shot is also
 # the subscriptions' App Review screenshot.
@@ -74,7 +76,7 @@ auth.onclick = async () => {
 HTML
 (cd "$tmp" && exec python3 -m http.server 7985 --bind 127.0.0.1 >/dev/null 2>&1) &
 site=$!
-trap 'kill $server $site ${matcher:-} ${pairer:-} 2>/dev/null; rm -rf "$tmp"' EXIT
+trap 'kill $server $site ${matcher:-} ${pairer:-} ${hinger:-} 2>/dev/null; rm -rf "$tmp"' EXIT
 sleep 1
 url=http://127.0.0.1:7984
 pw="alice's long password"
@@ -139,6 +141,23 @@ if [ "${PAIR:-}" = 1 ]; then
   pairer=$!
   for _ in $(seq 30); do grep -q '^plaintext:pair:' "$tmp/pair.log" && break; sleep 1; done
   export TEST_RUNNER_PT_PAIR="$(grep -o '^plaintext:pair:[^[:space:]]*' "$tmp/pair.log")"
+fi
+if [ "${FOLD:-}" = 1 ] && [ -n "${HINGE:-}" ]; then
+  # The test writes the hinge's next state here; the test runner won't start on an unfolded Duo.
+  "$HINGE" -d "$sim" closed >/dev/null
+  export TEST_RUNNER_PT_HINGE="$tmp/hinge"
+  mkdir -p "$out"
+  (while :; do
+    if [ -f "$tmp/hinge" ]; then
+      state=$(cat "$tmp/hinge")
+      "$HINGE" -d "$sim" "$state" >/dev/null
+      # XCUITest sees only the cover display: keep the inner one (LCD-1) as each unfold shows it.
+      [ "$state" = flat ] && sleep 3 && n=$((${n:-0} + 1)) && xcrun simctl io "$sim" screenshot --display=3 "$out/inner-$n.png" >/dev/null 2>&1
+      rm -f "$tmp/hinge"
+    fi
+    sleep 0.5
+  done) &
+  hinger=$!
 fi
 # A name means the newest runtime's simulator: pass an id for an older one.
 dest=name; echo "$sim" | grep -Eq '^[0-9A-F-]{36}$' && dest=id

@@ -4,7 +4,9 @@ struct HomeView: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.horizontalSizeClass) private var width
     @Environment(\.verticalSizeClass) private var height
-    @SceneStorage("phoneTab") private var tab = PhoneTab.items
+    // Above the switch, so a fold keeps them; a launch or an unlock starts on Items as ever.
+    @State private var tab = PhoneTab.items
+    @State private var watchPath: [ItemRef] = []
 
     /// Sidebar and columns wherever the window is regular both ways (iPad, iPhone Duo's inner display, the Mac),
     /// tabs otherwise: size classes, never the device, so folding a Duo or resizing an iPad window switches live.
@@ -16,19 +18,22 @@ struct HomeView: View {
             if split {
                 SplitHome()
             } else {
-                PhoneHome(tab: $tab)
+                PhoneHome(tab: $tab, watchPath: $watchPath)
             }
         }
         .environment(\.split, split)
         // Folding or unfolding keeps the place: the sidebar's Watchtower or Inbox is that tab and back, the open item
-        // stays open (the phone's Items stack follows model.selection), and the editor's sheet hangs above the switch.
+        // stays open (the phone's Items stack follows model.selection; one opened from Watchtower is selected under All
+        // items, as the columns' Watchtower does), and the editor's sheet hangs above the switch.
         .onChange(of: split) { _, split in
             if split {
                 switch tab {
-                case .watchtower: model.nav = .watchtower
+                case .watchtower:
+                    if let r = watchPath.last { model.nav = .all; model.selection = r.id } else { model.nav = .watchtower }
                 case .inbox: model.nav = .inbox
                 default: break
                 }
+                watchPath = []
             } else {
                 switch model.nav {
                 case .watchtower?: tab = .watchtower; model.nav = .all
@@ -54,6 +59,7 @@ enum PhoneTab: String { case items, watchtower, inbox, settings }
 struct PhoneHome: View {
     @EnvironmentObject var model: AppModel
     @Binding var tab: PhoneTab
+    @Binding var watchPath: [ItemRef]
 
     var body: some View {
         TabView(selection: $tab) {
@@ -64,7 +70,7 @@ struct PhoneHome: View {
             }
             .tabItem { Label("Items", systemImage: "key.horizontal") }
             .tag(PhoneTab.items)
-            NavigationStack {
+            NavigationStack(path: $watchPath) {
                 WatchtowerView()
                     .navigationDestination(for: ItemRef.self) { ItemDetail(ref: $0) }
             }
@@ -155,6 +161,8 @@ struct SplitHome: View {
                 }
             }
         }
+        // Unfolded with an item open: the list and the item, not the sidebar over them (it's a tap away).
+        .onAppear { if model.selection != nil { columns = .doubleColumn } }
     }
 }
 
@@ -198,7 +206,6 @@ struct Sidebar: View {
             }
         }
         .listStyle(.sidebar)
-        .accessibilityIdentifier("sidebar")
         .scrollContentBackground(.hidden)
         .background(Palette.surface)
         .navigationTitle("Plaintext")

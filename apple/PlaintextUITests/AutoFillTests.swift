@@ -229,35 +229,48 @@ final class AutoFillTests: XCTestCase {
         shot("store-plan")
     }
 
-    /// iPhone Duo (FOLD=1 on its simulator, or any iPhone): folding switches between the tabs and the sidebar with columns
-    /// while the app runs, and keeps the open item, the editor with what's typed in it, and Watchtower. The simulator
-    /// can't fold from the command line, so the app (-foldOnTurn, Debug) takes turning it sideways for unfolding.
+    /// iPhone Duo (FOLD=1): folding switches between the tabs and the sidebar with columns while the app runs, and keeps
+    /// the open item, the editor with what's typed in it, and Watchtower. On a Duo simulator with HINGE, the test asks
+    /// autofill.sh to turn the hinge (PT_HINGE: it writes "flat" or "closed" there and the script takes the file away
+    /// once done). Without it, on any iPhone, the app (-foldOnTurn, Debug) takes turning it sideways for unfolding.
     func testFoldKeepsThePlace() throws {
-        app.launchArguments = ["-foldOnTurn"]
-        XCUIDevice.shared.orientation = .portrait
-        addTeardownBlock { XCUIDevice.shared.orientation = .portrait }
-        let fold = { (open: Bool) in XCUIDevice.shared.orientation = open ? .landscapeLeft : .portrait; sleep(2) }
-        // The cover display's tabs are a rail at the side, which isn't a tab bar to XCUITest: tell by the sidebar.
-        let sidebar = app.descendants(matching: .any)["sidebar"].firstMatch
+        let hinge = env["PT_HINGE"]
+        if hinge == nil {
+            app.launchArguments = ["-foldOnTurn"]
+            XCUIDevice.shared.orientation = .portrait
+            addTeardownBlock { XCUIDevice.shared.orientation = .portrait }
+        }
+        let fold = { (open: Bool) in
+            if let hinge {
+                try? (open ? "flat" : "closed").write(toFile: hinge, atomically: true, encoding: .utf8)
+                for _ in 0..<30 where FileManager.default.fileExists(atPath: hinge) { sleep(1) }
+                sleep(3)
+            } else {
+                XCUIDevice.shared.orientation = open ? .landscapeLeft : .portrait
+                sleep(2)
+            }
+        }
+        // The phone's tabs (on the Duo's cover display a rail at the side, which isn't a tab bar to XCUITest).
+        let tabs = app.buttons["Items"]
         try signIn(autoFill: false)
         wait(app.staticTexts["Local site"], 30).tap()
         _ = wait(app.staticTexts["alice@example.com"])
-        XCTAssertFalse(sidebar.exists, "folded: the tabs, not the sidebar")
+        XCTAssertTrue(tabs.exists, "folded: the tabs")
         shot("folded-item")
 
         fold(true)
         shot("unfolded-item")
-        XCTAssertTrue(sidebar.waitForExistence(timeout: 5), "unfolded: the sidebar")
+        XCTAssertFalse(tabs.exists, "unfolded: the columns, not the tabs")
         XCTAssertTrue(app.staticTexts["alice@example.com"].exists, "unfolding closed the item")
 
-        // In a narrow window the sidebar opens over the columns, and the first tap outside it only closes it.
+        // In a narrow window the sidebar may open over the columns, and the first tap outside it only closes it.
         wait(app.buttons["Edit"]).tap()
         if !app.textFields["Username"].waitForExistence(timeout: 3) { app.buttons["Edit"].tap() }
         let username = wait(app.textFields["Username"])
         username.tap()
         username.typeText(".folded")
         fold(false)
-        XCTAssertFalse(sidebar.exists, "folded again: the tabs")
+        XCTAssertTrue(tabs.exists, "folded again: the tabs")
         XCTAssertEqual(username.value as? String, "alice@example.com.folded", "folding dropped the editor or what was typed")
         shot("folded-editor")
         wait(app.buttons["Cancel"]).tap()
@@ -267,13 +280,20 @@ final class AutoFillTests: XCTestCase {
         wait(app.buttons["Watchtower"]).tap()
         _ = wait(app.staticTexts["Reused"])
         fold(true)
-        XCTAssertTrue(sidebar.waitForExistence(timeout: 5), "unfolded: the sidebar")
-        XCTAssertTrue(app.staticTexts["Reused"].exists, "unfolding left Watchtower")
+        XCTAssertFalse(tabs.exists, "unfolded: the columns")
+        XCTAssertTrue(wait(app.staticTexts["Reused"], 5).exists, "unfolding left Watchtower")
         shot("unfolded-watchtower")
         fold(false)
         XCTAssertTrue(wait(app.staticTexts["Reused"]).exists, "folding left Watchtower")
         XCTAssertTrue(app.buttons["Watchtower"].isSelected, "folding left Watchtower")
-        shot("folded-watchtower")
+
+        // An item opened from Watchtower stays open too.
+        wait(app.staticTexts["Local site"].firstMatch).tap()
+        _ = wait(app.staticTexts["alice@example.com"])
+        fold(true)
+        XCTAssertTrue(wait(app.staticTexts["alice@example.com"], 5).exists, "unfolding closed the item opened from Watchtower")
+        shot("unfolded-watchtower-item")
+        fold(false)
     }
 
     /// Face ID right after sign-in, and again once the app starts afresh: the lock
