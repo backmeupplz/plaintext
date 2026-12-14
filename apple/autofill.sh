@@ -10,6 +10,7 @@
 # With DELETE=1 it deletes alice from Settings → her account → Delete account.
 # With PAIR=1 the CLI signs in as a new device by showing a code (`plaintext signin --qr`), which alice scans
 # (pastes) under Settings → her account → Add a device; the CLI must then sign in with her password.
+# With FOLD=1 it folds and unfolds an iPhone Duo with an item open, in the editor and in Watchtower.
 # With STORE=1 it takes the App Store screenshots: alice joins an admin's server on a trial with the App
 # Store's plans and some demo items. The Simulator's StoreKit shows the plans' real prices, so the plan shot is also
 # the subscriptions' App Review screenshot.
@@ -111,11 +112,12 @@ else
   pt add "Local site" --username alice@example.com --password --url http://localhost:7985 >/dev/null
 fi
 
-# Enrolled Face ID that matches whenever something asks.
+# Enrolled Face ID (or Touch ID) that matches whenever something asks.
 xcrun simctl spawn "$sim" notifyutil -s com.apple.BiometricKit.enrollmentChanged 1
 xcrun simctl spawn "$sim" notifyutil -p com.apple.BiometricKit.enrollmentChanged
 (while :; do
   xcrun simctl spawn "$sim" notifyutil -p com.apple.BiometricKit_Sim.pearl.match >/dev/null 2>&1
+  xcrun simctl spawn "$sim" notifyutil -p com.apple.BiometricKit_Sim.fingerTouch.match >/dev/null 2>&1 # Touch ID (iPhone Duo)
   sleep 1
 done) &
 matcher=$!
@@ -128,6 +130,7 @@ tests=-only-testing:PlaintextUITests/AutoFillTests/testFillsALoginInSafari
 [ "${CX:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testCredentialExchangeFromPasswords
 [ "${DELETE:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testDeleteAccount
 [ "${STORE:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testStoreScreens
+[ "${FOLD:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testFoldKeepsThePlace
 if [ "${PAIR:-}" = 1 ]; then
   tests=-only-testing:PlaintextUITests/AutoFillTests/testScanANewDevicesCode
   # The new device waits for the app, then types alice's password.

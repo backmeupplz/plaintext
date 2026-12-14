@@ -2,6 +2,7 @@ import SwiftUI
 
 struct WatchtowerView: View {
     @EnvironmentObject var model: AppModel
+    @Environment(\.split) private var split
     @AppStorage(Prefs.breachCheck) private var breachCheck = false
     @State private var checking = false
     /// Why the last breach check didn't finish.
@@ -74,7 +75,7 @@ struct WatchtowerView: View {
                     let ref = ItemRef(account: w.accountId, vault: w.vaultId, item: w.id)
                     HStack {
                         Group {
-                            if Device.isPhone {
+                            if !split {
                                 NavigationLink(value: ref) { row(w) }
                             } else {
                                 Button { model.nav = .all; model.selection = ref.id } label: { row(w) }.buttonStyle(.plain)

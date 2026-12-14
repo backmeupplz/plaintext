@@ -199,6 +199,30 @@ enum Guard {
         }
         on(UIScreen.capturedDidChangeNotification) { _ in PrivacyCover.refresh() }
         on(UserDefaults.didChangeNotification) { _ in PrivacyCover.refresh() }
+        #if DEBUG
+        // UI tests fold an iPhone Duo by turning it (-foldOnTurn, AutoFillTests.testFoldKeepsThePlace): sideways the
+        // window's size classes are the inner display's (regular both ways), upright the cover's. The simulator has no
+        // fold from the command line.
+        if ProcessInfo.processInfo.arguments.contains("-foldOnTurn") {
+            UIDevice.current.beginGeneratingDeviceOrientationNotifications()
+            on(UIDevice.orientationDidChangeNotification) { _ in
+                let open = UIDevice.current.orientation.isLandscape
+                guard open || UIDevice.current.orientation == .portrait else { return }
+                for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+                    for w in scene.windows {
+                        guard let vc = w.rootViewController else { continue }
+                        if open {
+                            vc.traitOverrides.horizontalSizeClass = .regular
+                            vc.traitOverrides.verticalSizeClass = .regular
+                        } else {
+                            vc.traitOverrides.remove(UITraitHorizontalSizeClass.self)
+                            vc.traitOverrides.remove(UITraitVerticalSizeClass.self)
+                        }
+                    }
+                }
+            }
+        }
+        #endif
         #else
         DistributedNotificationCenter.default().addObserver(forName: Notification.Name("com.apple.screenIsLocked"), object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { model.lock() }

@@ -5,6 +5,7 @@ struct ItemDetail: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.openURL) private var openURL
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.split) private var split
     let ref: ItemRef
     @State private var data: ItemData?
     @State private var largeType: String?
@@ -148,7 +149,7 @@ struct ItemDetail: View {
         .onChange(of: model.items.map(\.updated)) { _, _ in load() }
         .onChange(of: model.editor == nil) { _, _ in load() }
         // Deleted for good from here: the phone pushed this screen, so back to the list.
-        .onChange(of: model.purged) { _, id in if id == ref.id, Device.isPhone { dismiss() } }
+        .onChange(of: model.purged) { _, id in if id == ref.id, !split { dismiss() } }
         .sheet(item: Binding(get: { largeType.map { LargeTypeText(text: $0) } }, set: { largeType = $0?.text })) { LargeType(text: $0.text) }
         .sheet(isPresented: $sharing) { ShareItemSheet(ref: ref, title: data?.title ?? "") }
         .sheet(isPresented: $moving) { MoveSheet(ref: ref) }
@@ -183,13 +184,13 @@ struct ItemDetail: View {
                             Button(role: .destructive) {
                                 model.delete(ref, title: s.title)
                                 // The phone pushed this screen: back to the list, as on the Mac and iPad.
-                                if Device.isPhone { dismiss() }
+                                if !split { dismiss() }
                             } label: { Label("Delete", systemImage: "trash") }
                         }
                     }
                 } label: {
                     // The phone covers the list and its toolbar spinner: show it here instead.
-                    if Device.isPhone && model.flagging.contains(ref.id) { ProgressView().controlSize(.small) } else { Image(systemName: "ellipsis.circle") }
+                    if !split && model.flagging.contains(ref.id) { ProgressView().controlSize(.small) } else { Image(systemName: "ellipsis.circle") }
                 }
                 .accessibilityLabel("More actions")
             }

@@ -41,20 +41,17 @@ enum Haptics {
     }
 }
 
+extension EnvironmentValues {
+    /// HomeView's layout: sidebar and columns (true) or the phone's tabs and stacks, from the window's size classes.
+    @Entry var split = true
+}
+
 enum Device {
     static var name: String {
         #if os(iOS)
         return UIDevice.current.name
         #else
         return Host.current().localizedName ?? "Mac"
-        #endif
-    }
-
-    static var isPhone: Bool {
-        #if os(iOS)
-        return UIDevice.current.userInterfaceIdiom == .phone
-        #else
-        return false
         #endif
     }
 
