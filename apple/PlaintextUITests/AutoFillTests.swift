@@ -50,8 +50,8 @@ final class AutoFillTests: XCTestCase {
         pw.doubleTap()
         if app.menuItems["Paste"].waitForExistence(timeout: 3) { app.menuItems["Paste"].tap() } else { pw.typeText(env["PT_PASSWORD"]!) }
         app.typeText("\n")
-        // Touch ID on an iPhone Duo or iPad with a top button.
-        wait(app.buttons.matching(NSPredicate(format: "label IN {'Turn on Face ID', 'Turn on Touch ID'}")).firstMatch, 60).tap()
+        // Face ID, Touch ID (an iPhone Duo, an iPad with a top button) or the passcode (a simulator without either).
+        wait(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Turn on '")).firstMatch, 60).tap()
         guard autoFill else { _ = wait(app.buttons["New item"], 30); return } // on iPhone and iPad alike (iPad has no tab bar)
         wait(app.tabBars.buttons["Settings"], 30).tap()
         let use = app.buttons["Use Plaintext for AutoFill"]
