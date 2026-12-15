@@ -50,6 +50,8 @@ mkdir -p "$out"
 # Release libraries for every slice (the Mac's for --direct), whatever PROFILE or TARGETS the caller has set.
 if [ -n "$direct" ]; then
   [ -n "${RUST_BUILT:-}" ] || TARGETS="aarch64-apple-darwin x86_64-apple-darwin" PROFILE=release sh apple/build-rust.sh
+  lipo apple/build/plaintext-native-host -verify_arch arm64 x86_64 ||
+    { echo "RUST_BUILT: apple/build-rust.sh didn't build both Macs (TARGETS)" >&2; exit 1; }
 else
   env -u TARGETS PROFILE=release sh apple/build-rust.sh
 fi
