@@ -1,8 +1,9 @@
 # The extension in the stores
 
-One listing serves the Chrome Web Store, Firefox Add-ons (AMO) and Edge Add-ons. Releases reach them through
+One listing serves the Chrome Web Store, Firefox Add-ons (AMO), Edge Add-ons and Opera add-ons. Releases reach them through
 `.forgejo/workflows/release.yml` (the `chrome`, `firefox` and `edge` jobs, which run `extension/store/publish.py`
-once the repo variables `CHROME_ITEM_ID`, `AMO_LISTED` and `EDGE_PRODUCT_ID` say each listing exists);
+once the repo variables `CHROME_ITEM_ID`, `AMO_LISTED` and `EDGE_PRODUCT_ID` say each listing exists), and Opera's
+by hand (below);
 the listing itself, the screenshots and the privacy answers are kept in each store's dashboard, from this file.
 
 | Store | Listing | Id |
@@ -10,11 +11,14 @@ the listing itself, the screenshots and the privacy answers are kept in each sto
 | Chrome Web Store | [gnnkojaoiihmpgkdnoakmeoiolfecnho](https://chromewebstore.google.com/detail/gnnkojaoiihmpgkdnoakmeoiolfecnho), 0.1.6 live since 2026-12-13 | `gnnkojaoiihmpgkdnoakmeoiolfecnho` |
 | Firefox Add-ons | [plaintext-passwords](https://addons.mozilla.org/firefox/addon/plaintext-passwords/) (add-on 3160438), 0.1.6 in review since 2026-12-09 | `plaintext@getplaintext.org` |
 | Edge Add-ons | [iifgpbmpdfbmkfomjldgpdnhejollefe](https://microsoftedge.microsoft.com/addons/detail/iifgpbmpdfbmkfomjldgpdnhejollefe) (product d972282c-e544-4a2f-84cd-35918e8b9be0, Store ID 0RDCKBFFJCNL), 0.1.7 in review since 2026-12-11 | `iifgpbmpdfbmkfomjldgpdnhejollefe` |
+| Opera add-ons | [plaintext](https://addons.opera.com/extensions/details/plaintext/) (package 310595), 0.1.8 in moderation since 2026-12-15 | `hkhblccfbkjfhlmcdpkcdabggjnejhfd` |
 
-The Chrome and Edge stores each give the extension an id of their own, and its `chrome-extension://<id>/` origin
+The Chrome, Edge and Opera stores each give the extension an id of their own, and its `chrome-extension://<id>/` origin
 goes next to the pinned one in `linux/src/native.rs`, `windows/App/ClientPipe.cs` and `apple/Plaintext/Bridge.swift`
 (and its test, `apple/PlaintextTests/BridgeTests.swift`),
-or the store build can't pair with the desktop apps. Both stores' origins are there.
+or the store build can't pair with the desktop apps. All three stores' origins are there. The desktop apps write
+no native-messaging manifest into an Opera folder of its own yet, since Opera doesn't document where it looks:
+try pairing in Opera once its listing is live before adding one.
 
 An unlisted (self-distributed) 0.1.6.1, built from the v0.1.6 tag with `package.py store 0.1.6.1`, went to AMO
 alongside the listed 0.1.6, so that Firefox users could install a signed copy from getplaintext.org while the
@@ -25,6 +29,22 @@ the listing is live, point people at it instead.
 CI publishes to Edge with Partner Center's Publish API: the repo variables `EDGE_PRODUCT_ID` and `EDGE_CLIENT_ID`
 and the secret `EDGE_API_KEY`. That key (Key_1) expires on 2027-02-23, so make a new one in Partner Center → Edge →
 Publish API before then and replace the secret.
+
+**Opera add-ons** has no upload API, so each release goes there by hand: in the
+[developer panel](https://addons.opera.com/developer/package/310595/?tab=versions), upload the release's
+`plaintext-chrome-<version>.zip` as a new version, copy the metadata from the previous version, point both source
+links and the build instructions at the new tag, and click Submit changes on its General tab. Opera takes at most
+three screenshots (`1-popup.png`, `2-fill.png` and `5-save.png`) and a 64×64 icon, and the package is set for
+Opera's automatic moderation. The reviewers are told, in the add-on's Conversation tab, to create their own trial
+account from the popup's Create an account. The developer account is "Opera" in the AI agents vault.
+
+**Firefox for Android** gets the same AMO listing and file: `package.py` declares `gecko_android` in the Firefox
+manifest, so AMO marks each new version compatible with Android. Firefox for Android has no keyboard shortcuts, no
+toolbar-button menu and no native messaging, so the extension doesn't register those there, settings hide pairing
+with the desktop app, and the popup fills the screen. Fill, saving, unlocking with the password and the full view
+were checked on Firefox 162 for Android in an emulator (2026-12-15); a security key or passkey couldn't be tried
+there. A temporary install (`web-ext run -t firefox-android`) starts without access to websites, unlike an install
+from AMO, which asks for it: turn on "Allow for all sites" in the add-on's Permissions to test saving.
 
 ## Listing
 

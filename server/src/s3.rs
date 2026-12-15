@@ -88,7 +88,7 @@ impl S3 {
         };
         let (date, auth, hash) = self.sign(method, &host, &path, body, now());
         // A whole attachment (up to 64 MiB) each way.
-        let web: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(std::time::Duration::from_secs(300))).http_status_as_error(false).max_redirects(0).build().into();
+        let web: ureq::Agent = ureq::Agent::config_builder().tls_config(crate::tls()).timeout_global(Some(std::time::Duration::from_secs(300))).http_status_as_error(false).max_redirects(0).build().into();
         let url = format!("{base}{path}");
         let headers = [("host", &host), ("x-amz-date", &date), ("x-amz-content-sha256", &hash), ("authorization", &auth)];
         fn with<B>(r: ureq::RequestBuilder<B>, headers: &[(&str, &String)]) -> ureq::RequestBuilder<B> {

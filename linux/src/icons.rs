@@ -46,6 +46,12 @@ pub fn clear() {
     });
 }
 
+/// Where the item at `r` with these websites gets its icon (`site_icon_host`), or "" in a vault a stranger shared
+/// (`VaultInfo::trusted`): their item could name a host of theirs, to learn this computer's address.
+pub fn host(model: &Model, r: &crate::model::ItemRef, urls: &[String]) -> String {
+    if model.vault(&r.account, &r.vault).is_some_and(|v| v.trusted) { plaintext_ffi::site_icon_host(urls.to_vec()) } else { String::new() }
+}
+
 /// The tile for an item, `size` pixels on a side. `first`: the item on screen in full (its detail), asked before the
 /// list's rows.
 pub fn tile(model: &Rc<Model>, title: &str, brand: &str, account: &str, host: &str, size: i32, first: bool) -> gtk::DrawingArea {

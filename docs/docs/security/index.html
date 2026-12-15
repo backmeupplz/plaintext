@@ -75,7 +75,7 @@
 <tr><td>let a reader or a removed member write on its own side</td><td>make other members accept that write, because manifests are signed and checked against the roster</td></tr>
 </tbody>
 </table>
-<p>The clients are trusted: native apps and signed builds. The server never serves code that touches keys, so there is no web vault it could tamper with, and the share-link viewer is a static page on this site.</p>
+<p>The clients are trusted: native apps, signed builds and the web app on this site. A vault server serves no code that touches keys, so there is no web vault it could tamper with, and the share-link viewer is a static page on this site. The one exception is a choice: someone who runs their own server can turn on its own copy of the web app, for people who already trust that machine. It is off by default.</p>
 
 <h2 id="keys">Your keys</h2>
 <pre><code>password ──► Argon2id(64 MiB, t=3, p=1, salt from the Secret Key) ─┐
@@ -126,7 +126,7 @@ identity key ◄─sealed to── Vault Key (per vault and epoch) ─seals─�
 <tr><th scope="row">Server switching off per-item keys</th><td>There are no crypto settings the server controls.</td></tr>
 <tr><th scope="row">Legacy unauthenticated ciphers</th><td>One AEAD and a version byte, with no legacy path.</td></tr>
 <tr><th scope="row">Key escrow and injected keys</th><td>Pinned identities, invite proofs and fingerprints, owner-signed rosters, a check on every wrapped key, and no escrow or admin recovery.</td></tr>
-<tr><th scope="row">Malicious web vault code</th><td>No server-hosted vault; the link viewer is static on getplaintext.org.</td></tr>
+<tr><th scope="row">Malicious web vault code</th><td>No server-hosted vault unless a self-hoster turns their own copy on; the link viewer is static on getplaintext.org.</td></tr>
 </tbody>
 </table>
 

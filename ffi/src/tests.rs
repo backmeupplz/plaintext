@@ -1801,6 +1801,35 @@ fn passkey_register_skips_shared_vaults() {
     assert!(got.len() == 1 && got[0].vault_id != fam, "saved into a new login in her own vault");
 }
 
+/// What the apps' save prompts go by (#1599): a vault a stranger shared isn't one to update a login in, while the
+/// account's own vaults and those of people it verified are.
+#[test]
+fn a_strangers_vault_is_not_trusted() {
+    let url = server_with(plaintext_server::Config { open_signup: true, ..Default::default() });
+    let (mal, _) = app();
+    let m = mal.signup(url.clone(), "mal".into(), "mal pw".into(), None).unwrap().account.id;
+    let (vic, _) = app();
+    let v = vic.signup(url, "vic".into(), "vic pw".into(), None).unwrap().account.id;
+    let trap = mal.create_vault(m.clone(), "Handy logins".into()).unwrap();
+    let mut bait = item_template("login".into());
+    (bait.title, bait.urls) = ("Bait".into(), vec!["https://vic.beacon-site.com".into()]);
+    mal.put_item(m.clone(), trap.clone(), None, bait.clone()).unwrap();
+    mal.share_vault(m, trap.clone(), "vic".into(), Role::Writer, None).unwrap();
+    vic.sync(v.clone()).unwrap();
+    // His item's website is never asked for its icon; the same one saved by her is.
+    let host = |vault: &str| vic.items(None, Some(vault.into()), "bait".into(), false)[0].icon_host.clone();
+    assert_eq!(host(&trap), "");
+    let trusted = |id: &str| vic.vaults().into_iter().find(|x| x.id == id).unwrap().trusted;
+    let personal = vic.vaults().into_iter().find(|x| x.is_default).unwrap().id;
+    assert!(trusted(&personal) && !trusted(&trap));
+    vic.put_item(v.clone(), personal.clone(), None, bait).unwrap();
+    assert_eq!(host(&personal), "vic.beacon-site.com");
+    // Shared with someone herself, her own vault stays one.
+    let fam = vic.create_vault(v.clone(), "Family".into()).unwrap();
+    vic.share_vault(v, fam.clone(), "mal".into(), Role::Writer, None).unwrap();
+    assert!(trusted(&fam) && !trusted(&trap));
+}
+
 /// A stale QuickType entry can name an item trashed since: it isn't filled.
 #[test]
 fn fill_login_refuses_a_trashed_item() {

@@ -20,8 +20,8 @@ import SwiftUI
 final class Bridge: ObservableObject {
     static let shared = Bridge()
     /// The extension's ids: Chrome's first comes from the `key` extension/package.py pins, its second is the Chrome
-    /// Web Store's, its third Edge Add-ons', and Firefox's is its gecko id.
-    nonisolated static let chromeOrigins = ["chrome-extension://oiedliedmgidafknmdphlncdppjdiapb/", "chrome-extension://gnnkojaoiihmpgkdnoakmeoiolfecnho/", "chrome-extension://iifgpbmpdfbmkfomjldgpdnhejollefe/"]
+    /// Web Store's, its third Edge Add-ons', its fourth Opera add-ons', and Firefox's is its gecko id.
+    nonisolated static let chromeOrigins = ["chrome-extension://oiedliedmgidafknmdphlncdppjdiapb/", "chrome-extension://gnnkojaoiihmpgkdnoakmeoiolfecnho/", "chrome-extension://iifgpbmpdfbmkfomjldgpdnhejollefe/", "chrome-extension://hkhblccfbkjfhlmcdpkcdabggjnejhfd/"]
     nonisolated static let firefoxId = "plaintext@getplaintext.org"
     nonisolated static let hostName = "com.borodutch.plaintext"
     /// The Team ID-prefixed app group: a browser starts the host directly, outside this app, and a bare executable
@@ -186,7 +186,7 @@ final class Bridge: ObservableObject {
         case "saveOffer":
             let (u, pw) = (str("username"), str("password"))
             if let o = try await model.call({ $0.saveOffer(page: page, username: u, password: pw) }) {
-                out = ["key": o.account, "offer": o.offer, "username": o.username]
+                out = ["key": o.account, "offer": o.offer, "username": o.username, "vault": o.vault]
             } else {
                 out = NSNull()
             }

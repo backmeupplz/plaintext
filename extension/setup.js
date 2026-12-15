@@ -398,7 +398,8 @@ $('lock').addEventListener('change', () => {
   })
 })
 
-chrome.commands.getAll().then((cmds) => {
+// Firefox for Android has no keyboard shortcuts, so the paragraph stays empty there.
+chrome.commands?.getAll().then((cmds) => {
   const keys = cmds.find((c) => c.name === 'fill')?.shortcut
   const where = FIREFOX ? 'about:addons (Manage Extension Shortcuts)' : 'chrome://extensions/shortcuts'
   $('shortcut').textContent = keys

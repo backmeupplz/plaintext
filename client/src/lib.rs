@@ -941,22 +941,24 @@ impl<T: AsyncTransport> Session<T> {
     }
 
     /// The writable login a submit on `page` would update: the same username's
-    /// (of several, the one saved for this very host), or with no username (a
-    /// password-only step, a change-password form) the site's only writable login.
+    /// (of several, one in a vault nobody else is in, then the one saved for this
+    /// very host), or with no username (a password-only step, a change-password
+    /// form) the site's only writable login. Never one in a vault a stranger shared
+    /// (`trusted_vault`): they could have put it there to be handed the password.
     fn save_target_item(&self, page: &str, username: &str) -> Option<(Hex, Hex, &Item)> {
         let host = plaintext_core::site::host(page);
         let me = self.username();
         let mut found = self
             .vaults
             .iter()
-            .filter(|(_, v)| v.role(me, now()).is_some_and(|r| r >= Role::Writer))
+            .filter(|(vid, v)| v.role(me, now()).is_some_and(|r| r >= Role::Writer) && self.trusted_vault(vid))
             .flat_map(|(vid, v)| v.items().map(move |(iid, it)| (*vid, *iid, it)))
             .filter(|(_, _, it)| !it.archived && it.matches_page(page) && (username.is_empty() || it.username == username));
         if username.is_empty() {
             let one = found.next()?;
             return found.next().is_none().then_some(one);
         }
-        found.max_by_key(|(_, _, it)| it.urls.iter().any(|u| plaintext_core::site::host(u) == host))
+        found.max_by_key(|(vid, _, it)| (self.private_vault(vid), it.urls.iter().any(|u| plaintext_core::site::host(u) == host)))
     }
 
     /// What to offer after a login form was submitted on `page` (or a generated
@@ -976,6 +978,12 @@ impl<T: AsyncTransport> Session<T> {
     /// The username of the login `login_to_save` would update, for the confirm.
     pub fn save_target(&self, page: &str, username: &str) -> Option<String> {
         self.save_target_item(page, username).map(|(_, _, it)| it.username.clone())
+    }
+
+    /// The name of the vault that login is in, when someone else is in it too: the confirm says where the
+    /// password goes, since everyone in the vault gets it.
+    pub fn save_vault(&self, page: &str, username: &str) -> Option<String> {
+        self.save_target_item(page, username).filter(|(vid, _, _)| !self.private_vault(vid)).map(|(vid, _, _)| self.vaults[&vid].meta.name.clone())
     }
 
     /// The login to save for a submit on `page`, as (vault, item id, item, whether it's new): a new password for
@@ -1043,14 +1051,24 @@ impl<T: AsyncTransport> Session<T> {
             self.merge_server_keyring(&acct)?;
         }
         // Child vaults stay apart (`child_vaults`), even if a sync stopped while one was borrowed; ones no longer listed go.
-        // Only a vault shaped like one (its copies list, sealed under its key): a server listing a real vault there
-        // can't take it out of `vaults` and its rollback guard; one listed both ways stays a real vault.
+        // Only a vault that is one by its signed roster (`is_child`): a server listing a real vault there can't take
+        // it out of `vaults` and its rollback guard, even after a writer put a copies list into its sealed name;
+        // one listed both ways stays a real vault.
         for id in acct.child_vaults.iter().filter(|id| !acct.vaults.contains(id)) {
-            if self.vaults.get(id).is_some_and(|v| !Self::copies(v).is_empty()) {
+            if self.vaults.get(id).is_some_and(|v| self.is_child(v)) {
                 self.take_back(id);
             }
         }
-        self.child_vaults.retain(|id, _| acct.child_vaults.contains(id) && !acct.vaults.contains(id));
+        // Whatever leaves `child_vaults` without being a removed child's vault keeps its state, and with it the
+        // rollback guard: one the server now lists as a real vault, or a real vault it had this device pull as a
+        // child's. From `hidden` the loop below takes it up again where it was.
+        let left: Vec<Hex> = self.child_vaults.keys().filter(|id| !acct.child_vaults.contains(id) || acct.vaults.contains(id)).copied().collect();
+        for id in left {
+            let v = self.child_vaults.remove(&id).expect("listed above");
+            if (v.roster.is_some() || v.counter > 0) && (acct.vaults.contains(&id) || !self.is_child(&v)) {
+                self.hidden.entry(id).or_insert(v);
+            }
+        }
         let unlisted: Vec<Hex> = self.vaults.keys().filter(|id| !acct.vaults.contains(id)).copied().collect();
         for id in unlisted {
             let v = self.vaults.remove(&id).expect("listed above");
@@ -1208,7 +1226,7 @@ impl<T: AsyncTransport> Session<T> {
         }
         // Child vaults (pull and push only: their members never change) and their copies, which follow their originals.
         // A real vault kept in `hidden` (verified or a rollback guard, no copies list) stays there; a child vault that landed there moves over.
-        let real = |v: &Vault| (v.roster.is_some() || v.counter > 0) && Self::copies(v).is_empty();
+        let real = |v: &Vault| (v.roster.is_some() || v.counter > 0) && !self.is_child(v);
         let kids: Vec<Hex> = acct.child_vaults.iter().filter(|id| !acct.vaults.contains(id) && !self.vaults.contains_key(id) && !self.hidden.get(id).is_some_and(real)).copied().collect();
         for id in &kids {
             if let Some(v) = self.hidden.remove(id) {
@@ -1937,6 +1955,15 @@ impl<T: AsyncTransport> Session<T> {
     pub fn private_vault(&self, id: &Hex) -> bool {
         let me = self.username();
         self.vaults.get(id).and_then(|v| v.roster.as_ref()).is_some_and(|r| r.members.iter().all(|m| m.username == me))
+    }
+
+    /// Whether a save prompt may put a password the person just typed into a login already in vault `id`: a vault
+    /// they made, or one where everyone else is someone they verified (an invite, a fingerprint, their own agents).
+    /// Nobody is asked before being added to a vault (DESIGN "Vaults, roles and sharing"), so a stranger can share
+    /// one holding a login with the person's username for a site and wait for "Update the saved password?".
+    pub fn trusted_vault(&self, id: &Hex) -> bool {
+        let me = self.username();
+        self.vaults.get(id).is_some_and(|v| v.roster.as_ref().is_some_and(|r| v.creator == me || r.members.iter().all(|m| m.username == me || self.is_verified(&m.username))))
     }
 
     /// Every item (vault id, item id, item) outside Recently Deleted, or only the
@@ -3634,6 +3661,15 @@ impl<T: AsyncTransport> Session<T> {
         let named = child.username.strip_prefix(parent).and_then(|n| n.strip_prefix('.')).is_some_and(|n| !n.is_empty() && !n.contains('.'));
         let owner = |n: &str| m.iter().any(|m| m.username == n && m.role == Role::Owner && m.expires.is_none());
         (v.creator == parent && m.len() == 3 && named && owner(parent) && owner(person)).then_some(child)
+    }
+
+    /// Whether `v` is a child vault of this account's by what its owners signed, not by where the server lists it:
+    /// the roster `child_of` asks for, made by this agent or, for a person, by someone else with the person as the
+    /// other owner, and the copies list its parent wrote. A vault the person made, or one with other members, never
+    /// is, whatever a writer puts in its sealed name.
+    fn is_child(&self, v: &Vault) -> bool {
+        let agent = self.keyring.owner.is_some();
+        (agent || v.creator != self.username()) && !Self::copies(v).is_empty() && Self::child_of(v, if agent { self.username() } else { &v.creator }, &self.person()).is_some()
     }
 
     /// A vault's name as an Inbox request about it says it: for a child agent's vault, which is named after the child

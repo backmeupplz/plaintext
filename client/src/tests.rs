@@ -194,6 +194,8 @@ struct Evil {
     files_now: std::cell::Cell<Option<u64>>,
     /// File listings asked for (pages).
     listings: std::cell::Cell<u32>,
+    /// A vault to list as a child agent's (`child_vaults`) instead of among the account's own.
+    as_child: std::cell::Cell<Option<Hex>>,
     /// Answer this method on exactly this path with this status instead.
     fail: std::cell::RefCell<Option<(&'static str, String, u16)>>,
 }
@@ -223,6 +225,10 @@ impl Transport for Evil {
             }
             if let Some(h) = self.hide.get() {
                 acct.vaults.retain(|v| *v != h);
+            }
+            if let Some(c) = self.as_child.get() {
+                acct.vaults.retain(|v| *v != c);
+                acct.child_vaults.push(c);
             }
             return Ok((status, serde_json::to_vec(&acct).unwrap()));
         }
@@ -498,7 +504,38 @@ fn add_member_never_lowers() {
 }
 
 fn evil(url: &str) -> Evil {
-    Evil { inner: Http::new(url), old_keyring: Default::default(), hide: Default::default(), replay: Default::default(), files_now: Default::default(), listings: Default::default(), fail: Default::default() }
+    Evil { inner: Http::new(url), old_keyring: Default::default(), hide: Default::default(), replay: Default::default(), files_now: Default::default(), listings: Default::default(), as_child: Default::default(), fail: Default::default() }
+}
+
+/// A server can't shake off a vault's rollback guard by listing the vault as a child agent's and then as a real
+/// one again, even once a writer has put a copies list into its sealed name (#1599).
+#[test]
+fn a_vault_relisted_as_a_child_s_keeps_its_rollback_guard() {
+    let (url, _path) = server();
+    let (_, mut alice) = join(evil(&url), "alice", "alice pw", Some("first-run-code"), "laptop");
+    let code = alice.invite().unwrap();
+    let (_, mut bob) = join(Http::new(&url), "bob", "bob pw", Some(&code), "phone");
+    alice.sync().unwrap();
+    let shared = alice.create_vault("Shared").unwrap();
+    alice.share_vault(&shared, "bob", Role::Writer, None).unwrap();
+    // Bob, a writer, marks it the way a parent marks a child vault.
+    bob.sync().unwrap();
+    let mut meta = bob.vaults[&shared].meta.clone();
+    meta.extra.insert("copies".into(), serde_json::json!([{"vault": shared, "item": plaintext_core::new_item_id(), "copy": plaintext_core::new_item_id()}]));
+    bob.rename_vault(&shared, meta).unwrap();
+    alice.sync().unwrap();
+    assert!(!Session::<Evil>::copies(&alice.vaults[&shared]).is_empty(), "the copies list reached alice");
+    let old: Vec<u8> = alice.t.inner.send("GET", &format!("/v1/vaults/{shared}?since=0&latest=true"), Some(&alice.token), None).unwrap().1;
+    alice.put_item(&shared, plaintext_core::new_item_id(), item("Later", "added-later")).unwrap();
+    // The server lists it as a child agent's vault, then as her own again with the older copy.
+    alice.t.as_child.set(Some(shared));
+    alice.sync().unwrap();
+    assert!(!alice.child_vaults.contains_key(&shared) && alice.hidden.contains_key(&shared), "a real vault isn't taken for a child's");
+    alice.t.as_child.set(None);
+    *alice.t.replay.borrow_mut() = Some((format!("/v1/vaults/{shared}?"), old));
+    alice.sync().unwrap();
+    assert!(alice.problems.iter().any(|p| p.contains("older or different copy")), "{:?}", alice.problems);
+    assert!(alice.vaults[&shared].items().any(|(_, i)| i.password == "added-later"));
 }
 
 #[test]
@@ -6315,6 +6352,25 @@ fn a_child_asks_first_where_its_parent_does() {
     assert_eq!(old.waiting, [ov]);
     let_in(&alice);
     assert_eq!(copy(&mut old), "sk_4");
+    let _ = std::fs::remove_file(&path);
+}
+
+/// A vault's writer picks its items' ids, so two vaults can hold an item under one id: Watchtower keeps their
+/// findings apart instead of stopping on a reused password that isn't there (#1599).
+#[test]
+fn watchtower_tells_apart_two_vaults_items_with_one_id() {
+    let (url, path) = server();
+    let (_, mut alice) = join(Http::new(&url), "alice", "alice pw", Some("first-run-code"), "laptop");
+    let (a, b) = (alice.create_vault("A").unwrap(), alice.create_vault("B").unwrap());
+    let id = plaintext_core::new_item_id();
+    let pw = "Reused-but-Long-enough-to-be-strong-7";
+    alice.put_item(&a, id, Item { kind: "note".into(), title: "No password".into(), ..Default::default() }).unwrap();
+    alice.put_item(&b, id, item("Same id", pw)).unwrap();
+    alice.put_item(&b, plaintext_core::new_item_id(), item("Same password", pw)).unwrap();
+    let rows = alice.watchtower(None, None::<&Http>).unwrap();
+    let flags = |title: &str| rows.iter().find(|r| r["title"] == title).map(|r| r["flags"].to_string());
+    assert_eq!(flags("No password"), None, "{rows:?}");
+    assert!(flags("Same id").unwrap().contains("reused"), "{rows:?}");
     let _ = std::fs::remove_file(&path);
 }
 

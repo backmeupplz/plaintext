@@ -205,6 +205,12 @@ fn call(s: &mut S, name: &str, a: &Value) -> Res<String> {
         }
         "read_secret" if reveal() => crate::resolve(s, arg(a, "reference").ok_or("reference is required")?, Contents::See)?,
         "run_with_secrets" => {
+            // It runs any command, so only once a vault that lets secrets be used is open: while one waits for its
+            // owner every tool is listed (clients read them once), and a names-only agent mustn't get a command
+            // line, and with it this process's key, out of that.
+            if !s.vaults.keys().any(|v| s.policy(v).contents >= Contents::Use) {
+                return Err("run_with_secrets needs a vault where you may use secrets, and none is open to this session yet".into());
+            }
             let argv: Vec<String> = serde_json::from_value(a.get("command").cloned().unwrap_or_default())?;
             let env: std::collections::BTreeMap<String, String> = serde_json::from_value(a.get("env").cloned().unwrap_or_default())?;
             let (prog, rest) = argv.split_first().ok_or("command is empty")?;

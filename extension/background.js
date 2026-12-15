@@ -27,7 +27,8 @@ const ready = init({ module_or_path: chrome.runtime.getURL('pkg/plaintext_wasm_b
 const FIREFOX = chrome.runtime.getURL('').startsWith('moz-extension:')
 const DEVICE = `${FIREFOX ? 'Firefox' : 'Chrome'} extension`
 /** What the Plaintext app calls this browser in its prompts. */
-const BROWSER = FIREFOX ? 'Firefox' : navigator.userAgentData?.brands?.some((b) => b.brand === 'Microsoft Edge') ? 'Edge' : 'Chrome'
+const BRANDS = navigator.userAgentData?.brands ?? []
+const BROWSER = FIREFOX ? 'Firefox' : BRANDS.some((b) => b.brand === 'Microsoft Edge') ? 'Edge' : BRANDS.some((b) => b.brand.startsWith('Opera')) ? 'Opera' : 'Chrome'
 const HOST = 'com.borodutch.plaintext'
 const CLEAR_AFTER_S = 90
 /** The server forgets a sign-in waiting for its security key after 5 minutes. */
@@ -275,7 +276,7 @@ async function offerFor(page, username, password) {
     if (offer === 'known') return null
     // `none`: no username, and no single login of this site it could be for.
     if (offer === 'none') continue
-    if (!pick || offer === 'update') pick = { key: a.key, offer, shown: acct.saveTarget(page, username) ?? username }
+    if (!pick || offer === 'update') pick = { key: a.key, offer, shown: acct.saveTarget(page, username) ?? username, vault: acct.saveVault(page, username) ?? null }
   }
   return pick
 }
@@ -464,7 +465,7 @@ async function fromPage(msg) {
     }
     case 'pending': {
       const p = await pending(msg.tabId)
-      return p && { offer: p.offer, username: p.shown ?? p.username, host: hostOf(p.page) }
+      return p && { offer: p.offer, username: p.shown ?? p.username, host: hostOf(p.page), vault: p.vault ?? null }
     }
     case 'savePending':
       return savePending(msg.tabId, msg.save)
@@ -1007,7 +1008,8 @@ async function fromContent(msg, sender) {
         await chrome.action.openPopup()
         return true
       } catch {
-        return false
+        // Firefox for Android: no toolbar button or shortcut, only the browser's menu.
+        return chrome.commands ? false : 'menu'
       }
   }
   return null
@@ -1198,7 +1200,8 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
 
 // ---------- Keyboard shortcut ----------
 
-chrome.commands.onCommand.addListener(async (command, tab) => {
+// Firefox for Android has no keyboard shortcuts (nor the toolbar button's menu below).
+chrome.commands?.onCommand.addListener(async (command, tab) => {
   if (command !== 'fill' || !tab?.id) return
   if (await local('app')) return viaApp.fillBest(tab.id).catch(() => chrome.action.openPopup().catch(() => {}))
   serial(async () => {
@@ -1219,6 +1222,6 @@ chrome.tabs.onRemoved.addListener((tabId) => {
 chrome.runtime.onInstalled.addListener(({ reason }) => {
   if (reason === 'install') chrome.runtime.openOptionsPage()
   // The toolbar button's own menu (right-click): the full view.
-  chrome.contextMenus.create({ id: 'open-app', title: 'Open Plaintext', contexts: ['action'] }, () => void chrome.runtime.lastError)
+  chrome.contextMenus?.create({ id: 'open-app', title: 'Open Plaintext', contexts: ['action'] }, () => void chrome.runtime.lastError)
 })
-chrome.contextMenus.onClicked.addListener(({ menuItemId }) => menuItemId === 'open-app' && chrome.tabs.create({ url: chrome.runtime.getURL('app.html') }))
+chrome.contextMenus?.onClicked.addListener(({ menuItemId }) => menuItemId === 'open-app' && chrome.tabs.create({ url: chrome.runtime.getURL('app.html') }))

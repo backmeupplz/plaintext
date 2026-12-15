@@ -247,7 +247,7 @@ pub(crate) fn billed(db: &Connection, cfg: &Config, id: &[u8]) -> R<(Option<Stri
 }
 
 fn web(secs: u64) -> ureq::Agent {
-    ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(secs))).http_status_as_error(false).build().into()
+    ureq::Agent::config_builder().tls_config(crate::tls()).timeout_global(Some(Duration::from_secs(secs))).http_status_as_error(false).build().into()
 }
 
 // ---------- Google Play ----------

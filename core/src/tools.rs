@@ -213,13 +213,14 @@ impl Finding {
 
 /// Local Watchtower checks over items (archived ones skipped), without the
 /// findings an item dismissed (`Item::watchtower_exclusions`).
-pub fn watchtower<'a>(items: impl IntoIterator<Item = (Hex, &'a Item)>) -> BTreeMap<Hex, Vec<Finding>> {
+pub fn watchtower<'a, K: Ord>(items: impl IntoIterator<Item = (K, &'a Item)>) -> BTreeMap<K, Vec<Finding>> {
     check(items).into_iter().filter(|(_, (f, _))| !f.is_empty()).map(|(id, (f, _))| (id, f)).collect()
 }
 
-/// Each flagged item's findings, and apart from them the ones it dismissed.
-fn check<'a>(items: impl IntoIterator<Item = (Hex, &'a Item)>) -> BTreeMap<Hex, (Vec<Finding>, Vec<Finding>)> {
-    let items: Vec<(Hex, &Item)> = items.into_iter().filter(|(_, i)| !i.archived).collect();
+/// Each flagged item's findings, and apart from them the ones it dismissed. By whatever key tells the items apart:
+/// with several vaults that's the vault and the id, since a writer of one vault can give an item any id.
+fn check<'a, K: Ord>(items: impl IntoIterator<Item = (K, &'a Item)>) -> BTreeMap<K, (Vec<Finding>, Vec<Finding>)> {
+    let items: Vec<(K, &Item)> = items.into_iter().filter(|(_, i)| !i.archived).collect();
     let mut seen: BTreeMap<&str, usize> = BTreeMap::new();
     for (_, i) in &items {
         if !i.password.is_empty() {
@@ -268,7 +269,7 @@ pub struct Flagged<'a, K> {
 pub fn watch<'a, K>(rows: impl IntoIterator<Item = (K, Hex, Hex, &'a Item)>) -> Vec<Flagged<'a, K>> {
     let mut seen = std::collections::BTreeSet::new();
     let rows: Vec<_> = rows.into_iter().filter(|(_, v, i, _)| seen.insert((*v, *i))).collect();
-    let found = check(rows.iter().map(|(_, _, i, it)| (*i, *it)));
+    let found = check(rows.iter().map(|(_, v, i, it)| ((*v, *i), *it)));
     // Each password's items (not archived), by id.
     let mut sharing: BTreeMap<&str, std::collections::BTreeSet<Hex>> = BTreeMap::new();
     for (_, _, id, it) in &rows {
@@ -279,7 +280,7 @@ pub fn watch<'a, K>(rows: impl IntoIterator<Item = (K, Hex, Hex, &'a Item)>) -> 
     let mut out: Vec<_> = rows
         .into_iter()
         .filter_map(|(key, vault, id, item)| {
-            let (findings, dismissed) = found.get(&id)?.clone();
+            let (findings, dismissed) = found.get(&(vault, id))?.clone();
             let reused_with = sharing.get(item.password.as_str()).map_or(0, |s| s.len() as u32 - 1);
             Some(Flagged { key, vault, id, item, findings, dismissed, reused_with })
         })

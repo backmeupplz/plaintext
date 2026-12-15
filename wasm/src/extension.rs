@@ -187,6 +187,11 @@ pub fn save_target<T: AsyncTransport>(s: &Session<T>, page: &str, username: &str
     s.save_target(page, username)
 }
 
+/// `Session::save_vault`.
+pub fn save_vault<T: AsyncTransport>(s: &Session<T>, page: &str, username: &str) -> Option<String> {
+    s.save_vault(page, username)
+}
+
 /// Save a login submitted on `page` (`Session::login_to_save`).
 pub async fn save_login<T: AsyncTransport>(s: &mut Session<T>, page: &str, username: &str, password: &str) -> Result<Value, Error> {
     let (vid, iid, item, _) = s.login_to_save(page, username, password)?;
@@ -1322,6 +1327,11 @@ impl Account {
     #[wasm_bindgen(js_name = saveTarget)]
     pub fn save_target(&self, page: String, username: String) -> Result<Option<String>, JsValue> {
         self.with(|s| save_target(s, &page, &username))
+    }
+
+    #[wasm_bindgen(js_name = saveVault)]
+    pub fn save_vault(&self, page: String, username: String) -> Result<Option<String>, JsValue> {
+        self.with(|s| save_vault(s, &page, &username))
     }
 
     #[wasm_bindgen(js_name = saveLogin)]

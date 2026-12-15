@@ -30,7 +30,7 @@ export function appMode(native, copied) {
   const offerFor = (page) => async (username, password) => {
     try {
       const o = await native('saveOffer', { page, username, password })
-      return o && { key: o.key, offer: o.offer, shown: o.username }
+      return o && { key: o.key, offer: o.offer, shown: o.username, vault: o.vault || null }
     } catch {
       return { offer: null }
     }
@@ -82,7 +82,7 @@ export function appMode(native, copied) {
           p = { ...p, ...o }
           await chrome.storage.session.set({ [`pending:${msg.tabId}`]: p })
         }
-        return p && { offer: p.offer, username: p.shown ?? p.username, host: hostOf(p.page) }
+        return p && { offer: p.offer, username: p.shown ?? p.username, host: hostOf(p.page), vault: p.vault ?? null }
       }
       case 'savePending': {
         const p = await pending(msg.tabId)

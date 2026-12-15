@@ -6,6 +6,10 @@ import { ask, busy, copy as copyText, el, explain, icon, iconButton, keyStep, mo
 
 const main = document.getElementById('main')
 const status = document.getElementById('status')
+// Firefox for Android shows the popup as a screen of its own, which it fills instead of a desktop popup's box,
+// and where focusing the search would open the keyboard over the list.
+const PHONE = (await chrome.runtime.getPlatformInfo?.())?.os === 'android'
+document.documentElement.classList.toggle('phone', PHONE)
 let statusTimer
 function say(text, kind = '') {
   status.textContent = text
@@ -253,7 +257,7 @@ async function home(problems = []) {
     }
   })
   await render(list)
-  search.focus()
+  if (!PHONE) search.focus()
   // A quiet refresh if the last sync is a while ago.
   ask('sync', { ifOlderThan: 5 * 60_000 })
     .then((p) => p && ((problems = p), showProblems(note, p), offerSave(note), render(list)))
@@ -279,7 +283,8 @@ async function offerSave(note) {
     el(
       'div',
       { class: 'row-text' },
-      el('div', {}, update ? `Update the saved password for ${p.username || 'this login'} on ${p.host}?` : `Save the login you just used on ${p.host}?`),
+      // A shared vault is named: everyone in it gets the new password.
+      el('div', {}, update ? `Update the saved password for ${p.username || 'this login'} on ${p.host}${p.vault ? `, in the shared vault ${p.vault}` : ''}?` : `Save the login you just used on ${p.host}?`),
       el('div', { class: 'muted small-text' }, p.username ? `Username: ${p.username}` : 'No username'),
     ),
     el(

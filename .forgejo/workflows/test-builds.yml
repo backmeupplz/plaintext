@@ -27,7 +27,8 @@ jobs:
   linux:
     if: ${{ github.event_name == 'pull_request' || startsWith(github.event.release.tag_name, 'apps-') }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    # release.yml's desktop job builds the same from scratch and ran past 60 minutes on a busy runner (2026-12-14).
+    timeout-minutes: 120
     outputs:
       version: ${{ steps.version.outputs.version }}
       sha256: ${{ steps.build.outputs.sha256 }}

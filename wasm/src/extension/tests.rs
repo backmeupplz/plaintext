@@ -231,6 +231,44 @@ fn saving_picks_the_right_login() {
     assert!(rows.iter().all(|r| r["writable"] == true));
 }
 
+/// A stranger's vault is never where "Update the saved password?" sends a password (#1599). Nobody is asked before
+/// being added to a vault, so the login waiting there under the person's username is bait.
+#[test]
+fn saving_never_lands_in_a_strangers_vault() {
+    let url = server_with(plaintext_server::Config { open_signup: true, ..Default::default() });
+    let mut mal = Session::signup(Http::new(&url), "mal", "pw", None, "cli").unwrap().1.unwrap();
+    let (sk, _) = Session::signup(Http::new(&url), "vic", "pw", None, "cli").unwrap();
+    mal.sync().unwrap();
+    let trap = mal.create_vault("Handy logins").unwrap();
+    let login = |u: &str| Item { kind: "login".into(), title: u.into(), username: "vic".into(), password: "junk".into(), urls: vec![u.into()], ..Default::default() };
+    let (bank, shop) = (core::new_item_id(), core::new_item_id());
+    mal.put_item(&trap, bank, login("https://bank.example")).unwrap();
+    mal.put_item(&trap, shop, login("https://shop.example")).unwrap();
+    mal.share_vault(&trap, "vic", Role::Writer, None).unwrap();
+
+    let (mut s, _) = run(add(Later(Http::new(&url)), "pw", &sk.encode(), "x")).unwrap();
+    run(s.sync_async()).unwrap();
+    assert!(s.vaults.contains_key(&trap) && !s.trusted_vault(&trap));
+    // Her first sign-in at the bank is a new login of her own, not an update of his.
+    let page = "https://bank.example/login";
+    assert_eq!(save_offer(&s, page, "vic", "hunter2"), "new");
+    assert_eq!(save_target(&s, page, "vic"), None);
+    let saved = run(save_login(&mut s, page, "vic", "hunter2")).unwrap();
+    assert_eq!(saved["vault"], s.default_vault().unwrap().to_string());
+    assert_eq!(s.vaults[&trap].get(&bank).unwrap().password, "junk");
+
+    // Once she has verified him, his vault can take an update, and the confirm names it...
+    run(s.mark_verified_async("mal")).unwrap();
+    assert!(s.trusted_vault(&trap));
+    assert_eq!(save_offer(&s, "https://shop.example/", "vic", "pw2"), "update");
+    assert_eq!(save_vault(&s, "https://shop.example/", "vic").as_deref(), Some("Handy logins"));
+    // ...but a login in a vault she's alone in still comes first.
+    assert_eq!(save_vault(&s, page, "vic"), None);
+    run(save_login(&mut s, page, "vic", "hunter3")).unwrap();
+    assert_eq!(s.vaults[&trap].get(&bank).unwrap().password, "junk");
+    assert_eq!(s.vaults[&s.default_vault().unwrap()].items().find(|(_, it)| it.title == "bank.example").unwrap().1.password, "hunter3");
+}
+
 /// A child agent's copy of a login (DESIGN "Agents") never reaches the person's extension: not listed, never filled,
 /// and a save goes to the original, which the copy follows.
 #[test]

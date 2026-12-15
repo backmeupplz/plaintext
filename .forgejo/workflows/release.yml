@@ -286,11 +286,12 @@ jobs:
         run: '[ -z "${SRC:-}" ] || rm -rf "$(dirname "$SRC")"'
 
   # The Linux app, as test-builds.yml builds it for apps-* releases, on the oldest GTK, libadwaita and glibc it supports.
-  # A container of its own from scratch, with no cache.
+  # A container of its own from scratch, with no cache: that takes about an hour on a busy runner (twice past 60
+  # minutes on 2026-12-14), so it gets two.
   desktop:
     if: (github.event_name == 'release' && startsWith(github.event.release.tag_name, 'v')) || github.event_name == 'push' || contains(fromJSON('["backmeupplz","renovate","claude"]'), github.event.pull_request.user.login)
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -498,13 +498,13 @@ impl<T: AsyncTransport> Session<T> {
             // as one there, which the timing would tell.
             let mut breached: BTreeMap<&str, bool> = BTreeMap::new();
             let mine: Vec<&(Hex, Hex, &Item)> = rows.iter().filter(|(v, _, _)| level[v] == *c).collect();
-            let found = tools::watchtower(mine.iter().map(|(_, id, it)| (*id, *it)));
+            let found = tools::watchtower(mine.iter().map(|(v, id, it)| ((*v, *id), *it)));
             let mut sharing: BTreeMap<&str, Vec<Hex>> = BTreeMap::new();
             for (_, id, it) in mine.iter().filter(|(_, _, it)| !it.archived && !it.password.is_empty()) {
                 sharing.entry(it.password.as_str()).or_default().push(*id);
             }
             for (v, id, it) in mine.into_iter().filter(|(v, _, _)| vault.is_none_or(|w| w == v)) {
-                let mut flags: Vec<&str> = found.get(id).map(|f| f.iter().map(Finding::name).collect()).unwrap_or_default();
+                let mut flags: Vec<&str> = found.get(&(*v, *id)).map(|f| f.iter().map(Finding::name).collect()).unwrap_or_default();
                 if let Some(b) = breaches.filter(|_| !it.archived && !it.password.is_empty()) {
                     let hit = match breached.get(it.password.as_str()) {
                         Some(h) => *h,
@@ -518,7 +518,7 @@ impl<T: AsyncTransport> Session<T> {
                     continue;
                 }
                 let reused_with: Vec<&Hex> = match flags.contains(&Finding::Reused.name()) {
-                    true => sharing[it.password.as_str()].iter().filter(|x| *x != id).collect(),
+                    true => sharing.get(it.password.as_str()).into_iter().flatten().filter(|x| *x != id).collect(),
                     false => vec![],
                 };
                 out.push(json!({"id": id, "vault": self.vaults[v].meta.name, "title": it.title, "flags": flags, "reused_with": reused_with}));

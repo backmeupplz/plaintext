@@ -621,6 +621,9 @@ fn sessions_wait_for_the_owner() {
     assert!(m.tool_names().contains(&"run_with_secrets".to_string()), "every tool while a vault waits: clients read them once");
     let (text, err) = m.tool("list_vaults", json!({}));
     assert!(!err && text.contains("Note: waiting for alice to approve this session") && !text.contains("\"CI\""), "{text}");
+    // Listed, but it runs nothing until a vault that allows it is open: not even a command with no secret.
+    let (text, err) = m.tool("run_with_secrets", json!({"command": ["sh", "-c", "echo ran"]}));
+    assert!(err && !text.contains("ran\n"), "{text}");
     let w = alice.approvals().unwrap();
     alice.answer_approval(&w[0].id, true).unwrap();
     let (text, err) = m.tool("list_vaults", json!({}));

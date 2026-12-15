@@ -107,7 +107,10 @@ def firefox(m):
     # Logins leave the browser, encrypted, for the server the person signs in to: AMO counts that as transmitting
     # authentication information whoever can read it, and Firefox asks for consent when installing.
     m["browser_specific_settings"] = {"gecko": {"id": "plaintext@getplaintext.org", "strict_min_version": "140.0",
-                                                "data_collection_permissions": {"required": ["authenticationInfo"]}}}
+                                                "data_collection_permissions": {"required": ["authenticationInfo"]}},
+                                    # Firefox for Android: AMO marks a version compatible with it when this is here. It has no
+                                    # keyboard shortcuts, toolbar menu or native messaging, which the scripts check for.
+                                    "gecko_android": {"strict_min_version": "142.0"}}
     return m
 
 

@@ -372,7 +372,11 @@ impl Item {
         said(&mut out, "Password", &old.password, &new.password, "changed");
         said(&mut out, "One-time code", &old.totp, &new.totp, "changed");
         // Websites, fields and tags by what's gone and what's new: a reorder changes nothing.
-        let gone = |a: &[String], b: &[String]| a.iter().filter(|x| !b.contains(x)).count();
+        // Through sets and maps, here and for the fields below: a vault's writer decides how many there are.
+        let gone = |a: &[String], b: &[String]| {
+            let b: std::collections::BTreeSet<&String> = b.iter().collect();
+            a.iter().filter(|x| !b.contains(x)).count()
+        };
         let (added, removed) = (gone(&new.urls, &old.urls), gone(&old.urls, &new.urls));
         match (added, removed) {
             (0, 0) => {}
@@ -388,26 +392,28 @@ impl Item {
         }
         // Fields by section, label and which of that name it is; empty ones count as absent. By the label as it is, so
         // one without a label (shown as "Field") is never compared with one labelled "Field".
-        let fields = |it: &Item| {
-            let mut seen: Vec<(String, String, usize, String)> = vec![];
+        use std::collections::BTreeMap;
+        type Key<'a> = (&'a str, &'a str, usize);
+        fn fields(it: &Item) -> (Vec<(Key<'_>, &str)>, BTreeMap<Key<'_>, &str>) {
+            let mut nth: BTreeMap<(&str, &str), usize> = BTreeMap::new();
+            let mut seen = vec![];
             for s in &it.sections {
                 for f in s.fields.iter().filter(|f| !f.value.is_empty()) {
-                    let nth = seen.iter().filter(|(t, l, ..)| *t == s.title && *l == f.label).count();
-                    seen.push((s.title.clone(), f.label.clone(), nth, f.value.clone()));
+                    let n = nth.entry((s.title.as_str(), f.label.as_str())).or_default();
+                    seen.push(((s.title.as_str(), f.label.as_str(), *n), f.value.as_str()));
+                    *n += 1;
                 }
             }
-            seen
-        };
-        let shown = |l: &str| if l.is_empty() { "Field".to_string() } else { l.to_string() };
-        let (was, is) = (fields(old), fields(new));
-        let find = |list: &[(String, String, usize, String)], k: &(String, String, usize, String)| {
-            list.iter().find(|x| (&x.0, &x.1, x.2) == (&k.0, &k.1, k.2)).map(|x| x.3.clone()).unwrap_or_default()
-        };
-        for k in &is {
-            said(&mut out, &shown(&k.1), &find(&was, k), &k.3, "changed");
+            let by_key = seen.iter().copied().collect();
+            (seen, by_key)
         }
-        for k in was.iter().filter(|k| find(&is, k).is_empty()) {
-            said(&mut out, &shown(&k.1), &k.3, "", "changed");
+        let shown = |l: &str| if l.is_empty() { "Field".to_string() } else { l.to_string() };
+        let ((was, was_by), (is, is_by)) = (fields(old), fields(new));
+        for (k, v) in &is {
+            said(&mut out, &shown(k.1), was_by.get(k).copied().unwrap_or_default(), v, "changed");
+        }
+        for (k, v) in was.iter().filter(|(k, _)| !is_by.contains_key(k)) {
+            said(&mut out, &shown(k.1), v, "", "changed");
         }
         said(&mut out, "Notes", &old.notes, &new.notes, "edited");
         if new.conceal_notes != old.conceal_notes {

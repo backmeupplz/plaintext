@@ -1452,7 +1452,7 @@ fn detail(model: &Rc<Model>, r: &ItemRef) -> (gtk::Widget, String) {
     let body = vbox(12);
     let top = hbox(14);
     let brand = plaintext_ffi::item_brand(d.title.clone(), d.urls.clone());
-    top.append(&crate::icons::tile(model, &d.title, &brand, &r.account, &plaintext_ffi::site_icon_host(d.urls.clone()), 56, true));
+    top.append(&crate::icons::tile(model, &d.title, &brand, &r.account, &crate::icons::host(model, r, &d.urls), 56, true));
     let tv2 = vbox(2);
     tv2.set_valign(gtk::Align::Center);
     let t = label(&title, &["title-2"]);

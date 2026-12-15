@@ -527,7 +527,7 @@ fn purge(db: &Mutex<Connection>, cfg: &Config) -> Vec<(String, Option<String>)> 
 fn purge_mail(cfg: &Config, customer: &str, username: &str, when: &str) -> Result<(), Option<String>> {
     use base64::Engine;
     let (Some((mail_key, domain)), Some(stripe_key)) = (&cfg.mailgun, &cfg.stripe_key) else { return Err(None) };
-    let web: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(std::time::Duration::from_secs(10))).http_status_as_error(false).build().into();
+    let web: ureq::Agent = ureq::Agent::config_builder().tls_config(crate::tls()).timeout_global(Some(std::time::Duration::from_secs(10))).http_status_as_error(false).build().into();
     let url = format!("{}/v1/checkout/sessions", cfg.stripe_api.as_deref().unwrap_or("https://api.stripe.com"));
     let mut r = web
         .get(&url)
@@ -591,6 +591,13 @@ pub fn backup_copy(db_path: &str) -> std::io::Result<std::path::PathBuf> {
     std::fs::rename(&tmp, &dest)?;
     std::fs::File::open(&dir)?.sync_all()?;
     Ok(dest)
+}
+
+/// TLS for the server's own calls out (the bucket, Stripe, Google, Mailgun): the apps' key exchange, X25519MLKEM768
+/// first (`plaintext_client::pqtls`), so what's recorded of them today stays closed to a later quantum computer
+/// wherever the other side picks the hybrid, as S3 and Google do.
+pub(crate) fn tls() -> ureq::tls::TlsConfig {
+    ureq::tls::TlsConfig::builder().unversioned_rustls_crypto_provider(plaintext_client::pqtls::provider()).build()
 }
 
 #[derive(Clone, Default)]
@@ -1441,6 +1448,17 @@ async fn answer_approval(State(db): State<Db>, h: HeaderMap, Path(id): Path<Stri
 fn audit_log(db: &Connection, vault: &[u8], who: &str, action: &str) -> R<()> {
     db.execute("INSERT INTO audit(vault_id, ts, username, action) VALUES(?,?,?,?)", params![vault, now(), who, action])
         .map_err(db_err)?;
+    // An agent's every pull and file read is logged. Of each kind only its newest 100 in a vault are kept, so one
+    // agent reading again and again can't push everything older, its own earlier writes included, out of the 1000
+    // rows the owners see.
+    if matches!(action, "read" | "read file") {
+        db.execute(
+            "DELETE FROM audit WHERE vault_id = ?1 AND username = ?2 AND action = ?3 AND rowid NOT IN
+               (SELECT rowid FROM audit WHERE vault_id = ?1 AND username = ?2 AND action = ?3 ORDER BY ts DESC, rowid DESC LIMIT 100)",
+            params![vault, who, action],
+        )
+        .map_err(db_err)?;
+    }
     // Owners see the newest 1000 (`audit`); older rows would only take up room.
     db.execute(
         "DELETE FROM audit WHERE vault_id = ?1 AND rowid NOT IN (SELECT rowid FROM audit WHERE vault_id = ?1 ORDER BY ts DESC, rowid DESC LIMIT 1000)",
@@ -1659,11 +1677,20 @@ fn random<const N: usize>() -> R<[u8; N]> {
 
 /// `trust`: the hash of the trusted-device token the session came with, which
 /// ending the session revokes (DESIGN "Signing in with a security key").
+/// Sessions one account can have at once; one more ends its oldest.
+const MAX_SESSIONS: i64 = 2000;
+
 fn new_session(db: &Connection, account: &[u8], device: &str, ttl: u64, trust: Option<&[u8; 32]>) -> R<String> {
     let token = hex::encode(random::<32>()?);
     db.execute(
         "INSERT INTO sessions(token_hash, account_id, device, created, expires, trust) VALUES(?,?,?,?,?,?)",
         params![&sha256(token.as_bytes())[..], account, device, now(), now() + ttl, trust.map(|t| &t[..])],
+    )
+    .map_err(db_err)?;
+    // Signing in is free and unlimited, so the count is what bounds the rows one account keeps here.
+    db.execute(
+        "DELETE FROM sessions WHERE account_id = ?1 AND token_hash IN (SELECT token_hash FROM sessions WHERE account_id = ?1 ORDER BY created DESC, rowid DESC LIMIT -1 OFFSET ?2)",
+        params![account, MAX_SESSIONS],
     )
     .map_err(db_err)?;
     Ok(token)
@@ -2184,7 +2211,7 @@ fn checkout_session(cfg: &Config, account: &str, trial_end: Option<u64>, team: O
     if cfg.stripe_managed {
         form.push(("managed_payments[enabled]", "true".into()));
     }
-    let web: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(std::time::Duration::from_secs(5))).http_status_as_error(false).build().into();
+    let web: ureq::Agent = ureq::Agent::config_builder().tls_config(crate::tls()).timeout_global(Some(std::time::Duration::from_secs(5))).http_status_as_error(false).build().into();
     let url = format!("{}/v1/checkout/sessions", cfg.stripe_api.as_deref().unwrap_or("https://api.stripe.com"));
     let err = match web.post(&url).header("authorization", format!("Bearer {api_key}")).send_form(form) {
         Ok(mut r) => {
@@ -2515,7 +2542,7 @@ fn erase_account(tx: &Transaction, cfg: &Config, id: &[u8], username: &str, give
 fn cancel_subscriptions(cfg: &Config, customers: Vec<(String, Option<String>)>, why: &str) -> Vec<(String, String)> {
     let mut settled = vec![];
     // Well inside the apps' own wait for the deletion's answer.
-    let web: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(std::time::Duration::from_secs(10))).http_status_as_error(false).build().into();
+    let web: ureq::Agent = ureq::Agent::config_builder().tls_config(crate::tls()).timeout_global(Some(std::time::Duration::from_secs(10))).http_status_as_error(false).build().into();
     for (customer, sub) in customers {
         let (Some(key), Some(sub)) = (&cfg.stripe_key, &sub) else {
             eprintln!("stripe: customer {customer} pays for nothing now ({why}): cancel its subscription in Stripe");
@@ -4729,6 +4756,23 @@ mod tests {
         assert!(!narrows(vec![m("alice", Role::Owner, None), m("bob", Role::Reader, Some(100)), m("dave", Role::Reader, None)]), "someone new");
     }
 
+    /// One account's sessions stop at `MAX_SESSIONS`: the next sign-in ends the oldest.
+    #[test]
+    fn sessions_are_capped_per_account() {
+        let db = super::open_db(":memory:").unwrap();
+        db.execute_batch("PRAGMA foreign_keys = OFF").unwrap();
+        let first = super::new_session(&db, &[1], "laptop", 1000, None).unwrap();
+        super::new_session(&db, &[2], "other", 1000, None).unwrap();
+        for _ in 0..super::MAX_SESSIONS {
+            super::new_session(&db, &[1], "laptop", 1000, None).unwrap();
+        }
+        let count = |sql: &str| db.query_row(sql, [], |r| r.get::<_, i64>(0)).unwrap();
+        assert_eq!(count("SELECT COUNT(*) FROM sessions WHERE account_id = x'01'"), super::MAX_SESSIONS);
+        assert_eq!(count("SELECT COUNT(*) FROM sessions WHERE account_id = x'02'"), 1);
+        let gone: i64 = db.query_row("SELECT COUNT(*) FROM sessions WHERE token_hash = ?", [&super::sha256(first.as_bytes())[..]], |r| r.get(0)).unwrap();
+        assert_eq!(gone, 0);
+    }
+
     /// A vault's audit log keeps the newest 1000 rows, which is all owners see.
     #[test]
     fn audit_keeps_the_newest_1000() {
@@ -4740,6 +4784,14 @@ mod tests {
         let (n, oldest): (i64, String) =
             db.query_row("SELECT COUNT(*), (SELECT action FROM audit ORDER BY rowid LIMIT 1) FROM audit", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
         assert_eq!((n, oldest.as_str()), (1000, "write 5"));
+        // An agent's reads take at most 100 rows of each kind, so they push little else out.
+        for _ in 0..1005 {
+            super::audit_log(&db, &[1], "bot", "read file").unwrap();
+        }
+        let (n, oldest, reads): (i64, String, i64) = db
+            .query_row("SELECT COUNT(*), (SELECT action FROM audit ORDER BY rowid LIMIT 1), (SELECT COUNT(*) FROM audit WHERE action = 'read file') FROM audit", [], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .unwrap();
+        assert_eq!((n, oldest.as_str(), reads), (1000, "write 105", 100));
     }
 
     /// A database from before `vaults.creator`, `sessions.expires`, `messages.sender`,

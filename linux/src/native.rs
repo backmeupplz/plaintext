@@ -24,8 +24,8 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 /// The extension's ids: Chrome's first comes from the `key` extension/package.py pins, its second is the Chrome
-/// Web Store's, its third Edge Add-ons', and Firefox's is its gecko id.
-const CHROME_ORIGINS: [&str; 3] = ["chrome-extension://oiedliedmgidafknmdphlncdppjdiapb/", "chrome-extension://gnnkojaoiihmpgkdnoakmeoiolfecnho/", "chrome-extension://iifgpbmpdfbmkfomjldgpdnhejollefe/"];
+/// Web Store's, its third Edge Add-ons', its fourth Opera add-ons', and Firefox's is its gecko id.
+const CHROME_ORIGINS: [&str; 4] = ["chrome-extension://oiedliedmgidafknmdphlncdppjdiapb/", "chrome-extension://gnnkojaoiihmpgkdnoakmeoiolfecnho/", "chrome-extension://iifgpbmpdfbmkfomjldgpdnhejollefe/", "chrome-extension://hkhblccfbkjfhlmcdpkcdabggjnejhfd/"];
 const FIREFOX_ID: &str = "plaintext@getplaintext.org";
 /// How long a question waits for the person to unlock the app or answer a prompt.
 const WAIT: Duration = Duration::from_secs(120);
@@ -326,7 +326,7 @@ async fn ask(model: &Rc<Model>, window: &glib::WeakRef<adw::ApplicationWindow>, 
         "saveOffer" => {
             let (page, username, password) = (str("page"), str("username"), str("password"));
             let o = model.call(move |c| c.save_offer(page, username, password)).await;
-            o.map_or(Value::Null, |o| json!({ "key": o.account, "offer": o.offer, "username": o.username }))
+            o.map_or(Value::Null, |o| json!({ "key": o.account, "offer": o.offer, "username": o.username, "vault": o.vault }))
         }
         "saveLogin" => {
             let (page, username, password) = (str("page"), str("username"), str("password"));
