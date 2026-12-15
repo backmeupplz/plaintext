@@ -627,13 +627,22 @@ jobs:
           COPR_WEBHOOK_URL: ${{ secrets.COPR_WEBHOOK_URL }}
         run: |
           [ -n "$COPR_WEBHOOK_URL" ] || { echo "::warning::No COPR_WEBHOOK_URL, so Copr doesn't have $TAG"; exit 0; }
-          dnf -y -q install jq 'dnf-command(copr)'
-          build=$(curl -fsS --retry 5 -X POST "$COPR_WEBHOOK_URL" | grep -Ex '[0-9]+')
+          dnf -y -q install jq 'dnf5-command(copr)'
+          build=$(curl -fsS --retry 5 -X POST "$COPR_WEBHOOK_URL")
+          case $build in '' | *[!0-9]*) echo "::error::Copr answered: $build"; exit 1 ;; esac
           echo "https://copr.fedorainfracloud.org/coprs/build/$build"
+          errors=0
           while sleep 60; do
-            curl -fsS --retry 5 "https://copr.fedorainfracloud.org/api_3/build/$build" > build.json || continue
+            if ! curl -fsS --retry 5 "https://copr.fedorainfracloud.org/api_3/build/$build" > build.json; then
+              errors=$((errors + 1)); [ "$errors" -lt 10 ] || exit 1; continue
+            fi
+            errors=0
             state=$(jq -r .state build.json)
-            case $state in succeeded) break ;; failed | canceled) echo "::error::Copr build $build $state"; exit 1 ;; esac
+            case $state in
+              succeeded) break ;;
+              importing | imported | pending | starting | running | waiting) ;;
+              *) echo "::error::Copr build $build: $state"; exit 1 ;;
+            esac
           done
           version=$(jq -r .source_package.version build.json)
           [ "${version%-*}" = "${TAG#v}" ] || { echo "::error::Copr built $version, not ${TAG#v}"; exit 1; }

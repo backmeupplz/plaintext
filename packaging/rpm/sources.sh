@@ -3,7 +3,7 @@
 # checks out with the release key (packaging/verify.sh) and the archives with it:
 #   packaging/rpm/sources.sh 0.1.8 DIR      or      packaging/rpm/sources.sh latest DIR
 # "latest" is GitHub's latest release, which only stops being a draft once all its files are up. Copr runs it through
-# .copr/Makefile, and the release workflow for the openSUSE Build Service. Needs curl and ssh-keygen.
+# .copr/Makefile. Needs curl and ssh-keygen.
 set -eu
 version=$1
 dir=$2
