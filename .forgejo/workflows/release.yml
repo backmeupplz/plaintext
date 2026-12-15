@@ -247,7 +247,8 @@ jobs:
           env -i xcrun_nocache=1 HOME="$tools" PATH=/usr/bin:/bin:/usr/sbin:/sbin CARGO_HOME="$tools/cargo" RUSTUP_HOME="$tools/rustup" \
             sh "$tools/rustup-init.sh" -y --no-modify-path --profile minimal --default-toolchain stable \
             --target aarch64-apple-darwin --target x86_64-apple-darwin
-      # first, so no build script, proc macro or uniffi-bindgen (dependencies' code) runs while the keys are on disk
+      # first, so no build script, proc macro or uniffi-bindgen (dependencies' code) runs while the keys are on disk (the
+      # archive after it runs only our own build phases and the pinned Swift packages' sandboxed manifests)
       - name: The Rust library and the browsers' host for both Macs, with an empty environment
         run: |
           tools=$(dirname "$SRC")
@@ -263,6 +264,8 @@ jobs:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         run: |
           tools=$(dirname "$SRC")
+          # gone as soon as the DMG is out, before the upload action runs, on failure too
+          trap 'rm -rf "$tools/.config/apple-devid" "$tools/.appstoreconnect"' EXIT
           # files where release.sh looks under its HOME, not environment variables (the p12's password still passes
           # through `security import`'s arguments, which only this runner's one user can see, as it can the files)
           (
@@ -466,7 +469,9 @@ jobs:
           name: plaintext-mcpb
           path: dist/plaintext-mcp.mcpb
 
-  # One job publishes every file at once, so releases/latest/download/* never 404s mid-release.
+  # One job publishes every file at once, so releases/latest/download/* never 404s mid-release. It waits on mac-app too
+  # (the cask points at the release's DMG): if Apple's notary service or the Mac runner fails it, re-run the run's failed
+  # and skipped jobs.
   release:
     needs: [build, mcpb, packages-check, appimage-check, mac-app]
     if: github.event_name == 'release'

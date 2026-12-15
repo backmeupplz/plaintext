@@ -197,6 +197,7 @@ if [ -n "$direct" ]; then
   dmg=$out/plaintext-macos.dmg
   retry hdiutil create -quiet -ov -volname Plaintext -srcfolder "$out/dmg" -fs HFS+ -format UDZO "$dmg"
   codesign -s "$ident" $signopts "$dmg"
+  security delete-keychain "$kc" # notarizing and stapling need only the API key
   notarize "$dmg"
   retry xcrun stapler staple -q "$dmg"
   # What Gatekeeper decides on a downloaded copy: the disk image by its stapled ticket, the app by the notary's record.
