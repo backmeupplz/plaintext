@@ -6,8 +6,9 @@ the Developer ID (`MAC_APP_DIRECT`) profiles "Plaintext Developer ID", "Plaintex
 Developer ID Safari" for certificate 5L5JFVCNA7 ("Developer ID Application: Borodutch Labs Inc.", team ACWP4F58HZ).
 Nothing in them is secret: every copy of the app carries them.
 
-They expire with the certificate on 2028-01-03, and an App ID that gains a capability needs new ones, since the profile
-grants only what the App ID had when it was made (release.sh stops when a restricted entitlement isn't granted). To
+They work until the certificate expires on 2028-01-03, and an App ID that gains a capability needs new ones, since a
+profile grants only what the App ID had when it was made. check.sh compares an entitlements file with a profile: apple.yml
+runs it on every change to the entitlements, and release.sh on what it signed. To
 make new ones, POST `/v1/profiles` to the App Store Connect API with the team's API key, once per bundle id
 (com.borodutch.plaintext, .autofill, .safari):
 

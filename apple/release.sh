@@ -15,8 +15,9 @@
 #                              certificate is ~/.config/apple-devid/devid.p12, its password in p12.pass there (the
 #                              release workflow writes both from its secrets); codesign finds Apple's Developer ID G2
 #                              intermediate only on the keychain search list (a runner's is System.keychain alone).
-#                              The profiles expire with the certificate (2028-01-03); apple/direct/README says how to
-#                              make new ones.
+#                              The profiles work until the certificate expires (2028-01-03); apple/direct/README.md
+#                              says how to make new ones. RUST_BUILT=1 skips the Rust build, for a caller that ran
+#                              apple/build-rust.sh with the Mac targets before putting the certificate on disk.
 # The build number is the commit count of HEAD, which only grows on main; the version is Cargo.toml's (or VERSION).
 # ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_PATH (absolute) pick another API key. Needs rustup with the Apple targets.
 set -eu
@@ -48,7 +49,7 @@ mkdir -p "$out"
 
 # Release libraries for every slice (the Mac's for --direct), whatever PROFILE or TARGETS the caller has set.
 if [ -n "$direct" ]; then
-  TARGETS="aarch64-apple-darwin x86_64-apple-darwin" PROFILE=release sh apple/build-rust.sh
+  [ -n "${RUST_BUILT:-}" ] || TARGETS="aarch64-apple-darwin x86_64-apple-darwin" PROFILE=release sh apple/build-rust.sh
 else
   env -u TARGETS PROFILE=release sh apple/build-rust.sh
 fi
@@ -60,7 +61,8 @@ if [ -n "$direct" ]; then
   kc=$out/devid.keychain-db
   security create-keychain -p "" "$kc"
   trap 'security delete-keychain "$kc" 2>/dev/null || true' EXIT
-  security set-keychain-settings "$kc" && security unlock-keychain -p "" "$kc"
+  security set-keychain-settings "$kc" # no auto-lock
+  security unlock-keychain -p "" "$kc"
   security import ~/.config/apple-devid/devid.p12 -k "$kc" -P "$(cat ~/.config/apple-devid/p12.pass)" -T /usr/bin/codesign >/dev/null
   security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "" "$kc" >/dev/null
   ident=$(security find-identity -v -p codesigning "$kc" | awk '/Developer ID Application/ {print $2; exit}')
@@ -148,26 +150,29 @@ check_profiles() {
   done
 }
 
-# granted <bundle>: macOS kills an app at launch whose restricted entitlements its profile doesn't grant, while codesign,
-# the notary service and Gatekeeper all pass it. Each restricted key, and each group.* app group, must be in the profile.
+# granted <bundle>: what it was signed with, checked against the profile it carries (apple/direct/check.sh).
 granted() {
-  security cms -D -i "$1/Contents/embedded.provisionprofile" | plutil -extract Entitlements xml1 -o "$out/granted.plist" -
   codesign -d --entitlements - --xml "$1" 2>/dev/null | plutil -convert xml1 -o "$out/signed.plist" -
-  for k in $(sed -En 's/.*<key>(com\.apple\.developer\.[^<]*|keychain-access-groups|com\.apple\.security\.application-groups|com\.apple\.application-identifier)<\/key>.*/\1/p' "$out/signed.plist") \
-    $(sed -En 's/.*<string>(group\.[^<]*)<\/string>.*/\1/p' "$out/signed.plist"); do
-    grep -Eq "<(key|string)>$k</(key|string)>" "$out/granted.plist" ||
-      { echo "${1#"$out"/}: its Developer ID profile doesn't grant $k (apple/direct/README)" >&2; exit 1; }
+  sh apple/direct/check.sh "$out/signed.plist" "$1/Contents/embedded.provisionprofile"
+}
+
+# retry <command>...: for hdiutil ("Resource busy") and stapler (a ticket not out yet, just after Accepted).
+retry() {
+  n=0
+  until "$@"; do
+    [ $((n += 1)) -lt 4 ] || return 1
+    sleep 20
   done
 }
 
 # notarize <file>: Apple's notary service, with the API key. It sometimes drops the connection while we wait: then keep
-# waiting on the same submission.
+# waiting on the same submission, 70 minutes in all, within the release workflow's mac-app timeout.
 notarize() {
   tries=0
-  xcrun notarytool submit "$1" --key "$key" --key-id "$key_id" --issuer "$issuer" --wait --timeout 1h >"$out/notary.log" 2>&1 || true
+  xcrun notarytool submit "$1" --key "$key" --key-id "$key_id" --issuer "$issuer" --wait --timeout 30m >"$out/notary.log" 2>&1 || true
   sub=$(awk '$1 == "id:" {print $2; exit}' "$out/notary.log")
-  until grep -q 'status: Accepted' "$out/notary.log" || [ -z "$sub" ] || [ $((tries += 1)) -gt 3 ]; do
-    xcrun notarytool wait "$sub" --key "$key" --key-id "$key_id" --issuer "$issuer" --timeout 1h >"$out/notary.log" 2>&1 || true
+  until grep -q 'status: Accepted' "$out/notary.log" || [ -z "$sub" ] || [ $((tries += 1)) -gt 2 ]; do
+    xcrun notarytool wait "$sub" --key "$key" --key-id "$key_id" --issuer "$issuer" --timeout 20m >"$out/notary.log" 2>&1 || true
   done
   grep -q 'status: Accepted' "$out/notary.log" || {
     cat "$out/notary.log" >&2
@@ -186,10 +191,10 @@ if [ -n "$direct" ]; then
   ditto "$app" "$out/dmg/Plaintext.app"
   ln -s /Applications "$out/dmg/Applications"
   dmg=$out/plaintext-macos.dmg
-  hdiutil create -quiet -volname Plaintext -srcfolder "$out/dmg" -fs HFS+ -format UDZO "$dmg"
+  retry hdiutil create -quiet -ov -volname Plaintext -srcfolder "$out/dmg" -fs HFS+ -format UDZO "$dmg"
   codesign -s "$ident" $signopts "$dmg"
   notarize "$dmg"
-  xcrun stapler staple -q "$dmg"
+  retry xcrun stapler staple -q "$dmg"
   # What Gatekeeper decides on a downloaded copy: the disk image by its stapled ticket, the app by the notary's record.
   spctl -a -t open --context context:primary-signature "$dmg"
   spctl -a -t exec "$out/dmg/Plaintext.app"

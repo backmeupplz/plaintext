@@ -73,7 +73,7 @@
 #   the earlier bundle's SHA-256, which clients then refuse until the next release. mcp-registry says so if it runs again
 #   (re-running the release job alone reuses the bundle, so the SHA-256 still matches).
 # - DEVID_P12 is the team's one Developer ID certificate, which every Mac download of ours is signed with, and it
-#   reaches the shared Mac runner's disk for the length of the mac-app job (in a throwaway keychain), so whoever can
+#   reaches the shared Mac runner's disk for mac-app's signing step (and a throwaway keychain), so whoever can
 #   push here or run a job there can sign a Mac app as us. ASC_KEY_P8 can also upload builds to App Store Connect.
 # - AMO_JWT_ISSUER/SECRET is the account's one AMO key, shared with Plain Wallet, so whoever can push here can also
 #   publish to Plain Wallet's Firefox listing.
@@ -212,7 +212,7 @@ jobs:
   mac-app:
     if: (github.event_name == 'release' && startsWith(github.event.release.tag_name, 'v')) || contains(fromJSON('["backmeupplz","renovate","claude"]'), github.event.pull_request.user.login)
     runs-on: macos-26
-    timeout-minutes: 150 # a cold release build of the Rust library for both Macs, then up to an hour or so of notary
+    timeout-minutes: 150 # a cold release build of the Rust library for both Macs, then at most 70 minutes of notary
     steps:
       - name: A fresh clone in a new directory, without the runner's git config
         env:
@@ -221,9 +221,11 @@ jobs:
           GIT_ATTR_NOSYSTEM: "1"
           xcrun_nocache: "1"
         run: |
+          # what a cancelled or timed-out run may have left, key files included (no live run is that old)
+          find "${TMPDIR:-/tmp}" -maxdepth 1 -name 'plaintext-mac-app.*' -mmin +200 -exec rm -rf {} + 2>/dev/null || true
           # the real path, not /var's symlink: askama (uniffi-bindgen's templates) reads files by a relative path it makes
           # from both spellings, which then points nowhere
-          src="$(cd "$(mktemp -d)" && pwd -P)/src"
+          src="$(cd "$(mktemp -d "${TMPDIR:-/tmp}/plaintext-mac-app.XXXXXX")" && pwd -P)/src"
           /usr/bin/git init -q "$src"
           /usr/bin/git -C "$src" -c core.attributesFile=/dev/null fetch -q "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
           /usr/bin/git -C "$src" -c core.attributesFile=/dev/null -c advice.detachedHead=false checkout -q FETCH_HEAD
@@ -245,14 +247,24 @@ jobs:
           env -i xcrun_nocache=1 HOME="$tools" PATH=/usr/bin:/bin:/usr/sbin:/sbin CARGO_HOME="$tools/cargo" RUSTUP_HOME="$tools/rustup" \
             sh "$tools/rustup-init.sh" -y --no-modify-path --profile minimal --default-toolchain stable \
             --target aarch64-apple-darwin --target x86_64-apple-darwin
-      - name: Build, sign with Developer ID, notarize and staple, with an empty environment
+      # first, so no build script, proc macro or uniffi-bindgen (dependencies' code) runs while the keys are on disk
+      - name: The Rust library and the browsers' host for both Macs, with an empty environment
+        run: |
+          tools=$(dirname "$SRC")
+          "$SRC/packaging/check-build-dir.sh" "$SRC"
+          cd "$SRC"
+          env -i xcrun_nocache=1 HOME="$tools" PATH="$tools/cargo/bin:/usr/bin:/bin:/usr/sbin:/sbin" TMPDIR="$tools" \
+            CARGO_HOME="$tools/cargo" RUSTUP_HOME="$tools/rustup" PROFILE=release \
+            TARGETS="aarch64-apple-darwin x86_64-apple-darwin" sh apple/build-rust.sh
+      - name: Archive, sign with Developer ID, notarize and staple, with an empty environment
         env:
           DEVID_P12: ${{ secrets.DEVID_P12 }}
           DEVID_P12_PASSWORD: ${{ secrets.DEVID_P12_PASSWORD }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         run: |
           tools=$(dirname "$SRC")
-          # in files where release.sh looks for them under its HOME, so they're in no process's arguments or environment
+          # files where release.sh looks under its HOME, not environment variables (the p12's password still passes
+          # through `security import`'s arguments, which only this runner's one user can see, as it can the files)
           (
             umask 077
             mkdir -p "$tools/.config/apple-devid" "$tools/.appstoreconnect/private_keys"
@@ -260,10 +272,9 @@ jobs:
             printf '%s' "$DEVID_P12_PASSWORD" > "$tools/.config/apple-devid/p12.pass"
             printf '%s\n' "$ASC_KEY_P8" > "$tools/.appstoreconnect/private_keys/AuthKey_3FT23S9NSM.p8"
           )
-          "$SRC/packaging/check-build-dir.sh" "$SRC"
           cd "$SRC"
           env -i xcrun_nocache=1 HOME="$tools" PATH="$tools/cargo/bin:/usr/bin:/bin:/usr/sbin:/sbin" TMPDIR="$tools" \
-            CARGO_HOME="$tools/cargo" RUSTUP_HOME="$tools/rustup" sh apple/release.sh --direct
+            CARGO_HOME="$tools/cargo" RUSTUP_HOME="$tools/rustup" RUST_BUILT=1 sh apple/release.sh --direct
           mv apple/build/release/plaintext-macos.dmg "$DIST/"
           /usr/bin/shasum -a 256 "$DIST/plaintext-macos.dmg"
       - uses: https://code.forgejo.org/forgejo/upload-artifact@16871d9e8cfcf27ff31822cac382bbb5450f1e1e # v4
