@@ -4,18 +4,28 @@
 # to install them):
 #   apple/release.sh           development builds: apple/build/release/ios/Plaintext.ipa for the team's registered
 #                              iPhones and iPads, and apple/build/release/mac/Plaintext.app for its registered Macs.
-#                              (The key may not sign Developer ID builds, which would run on any Mac.)
+#                              (The key may not sign Developer ID builds, which would run on any Mac: --direct does.)
 #   apple/release.sh --upload  also uploads both builds to App Store Connect for TestFlight, from main only.
 #                              Only on Nikita's word. The upload may stall if the app record has no version for
 #                              that platform yet (as Plain Wallet's did).
+#   apple/release.sh --direct  the Mac app for downloading outside the App Store: apple/build/release/plaintext-macos.dmg,
+#                              signed with the team's Developer ID certificate and the Developer ID profiles in
+#                              apple/direct/, notarized with the API key and stapled. It is compiled with DIRECT, so it
+#                              sells plans through the server's checkout instead of StoreKit (Purchases.swift). The
+#                              certificate is ~/.config/apple-devid/devid.p12, its password in p12.pass there (the
+#                              release workflow writes both from its secrets); codesign finds Apple's Developer ID G2
+#                              intermediate only on the keychain search list (a runner's is System.keychain alone).
+#                              The profiles expire with the certificate (2028-01-03); apple/direct/README says how to
+#                              make new ones.
 # The build number is the commit count of HEAD, which only grows on main; the version is Cargo.toml's (or VERSION).
 # ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_PATH (absolute) pick another API key. Needs rustup with the Apple targets.
 set -eu
 cd "$(dirname "$0")/.."
 case "${1:-}" in
-  --upload) upload=1 ;;
-  "") upload= ;;
-  *) echo "usage: apple/release.sh [--upload]" >&2; exit 2 ;;
+  --upload) upload=1 direct= ;;
+  --direct) upload= direct=1 ;;
+  "") upload= direct= ;;
+  *) echo "usage: apple/release.sh [--upload | --direct]" >&2; exit 2 ;;
 esac
 key_id=${ASC_KEY_ID:-3FT23S9NSM}
 issuer=${ASC_ISSUER_ID:-a18f42ff-6c44-410c-badf-50b11de8dbb8}
@@ -36,8 +46,33 @@ log=$out/xcodebuild.log
 rm -rf "$out"
 mkdir -p "$out"
 
-# Release libraries for every slice, whatever PROFILE or TARGETS the caller has set for local or CI builds.
-env -u TARGETS PROFILE=release sh apple/build-rust.sh
+# Release libraries for every slice (the Mac's for --direct), whatever PROFILE or TARGETS the caller has set.
+if [ -n "$direct" ]; then
+  TARGETS="aarch64-apple-darwin x86_64-apple-darwin" PROFILE=release sh apple/build-rust.sh
+else
+  env -u TARGETS PROFILE=release sh apple/build-rust.sh
+fi
+
+# What signs: ad hoc, for the cloud signing to replace, or for --direct the Developer ID identity from a throwaway
+# keychain, for good.
+ident=- signopts=
+if [ -n "$direct" ]; then
+  kc=$out/devid.keychain-db
+  security create-keychain -p "" "$kc"
+  trap 'security delete-keychain "$kc" 2>/dev/null || true' EXIT
+  security set-keychain-settings "$kc" && security unlock-keychain -p "" "$kc"
+  security import ~/.config/apple-devid/devid.p12 -k "$kc" -P "$(cat ~/.config/apple-devid/p12.pass)" -T /usr/bin/codesign >/dev/null
+  security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "" "$kc" >/dev/null
+  ident=$(security find-identity -v -p codesigning "$kc" | awk '/Developer ID Application/ {print $2; exit}')
+  [ -n "$ident" ] || {
+    security find-identity -p codesigning "$kc" >&2 # the reason, such as CSSMERR_TP_NOT_TRUSTED
+    echo "No valid Developer ID Application identity: expired, or Apple's Developer ID G2 intermediate isn't on the" \
+      "keychain search list. Install it once: curl -fsSO https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer &&" \
+      "sudo security add-certificates -k /Library/Keychains/System.keychain DeveloperIDG2CA.cer" >&2
+    exit 1
+  }
+  signopts="--keychain $kc --timestamp"
+fi
 
 # xcodebuild reads every environment variable as a build setting: give it a clean one (as apple.yml does).
 x() {
@@ -50,7 +85,8 @@ x() {
 archive() {
   x archive -project apple/Plaintext.xcodeproj -scheme Plaintext -configuration Release \
     -destination "generic/platform=$1" -archivePath "$out/$2.xcarchive" \
-    CODE_SIGNING_ALLOWED=NO DEVELOPMENT_TEAM=$team CURRENT_PROJECT_VERSION="$build" MARKETING_VERSION="$version"
+    CODE_SIGNING_ALLOWED=NO DEVELOPMENT_TEAM=$team CURRENT_PROJECT_VERSION="$build" MARKETING_VERSION="$version" \
+    ${direct:+SWIFT_ACTIVE_COMPILATION_CONDITIONS=DIRECT}
   app=$out/$2.xcarchive/Products/Applications/Plaintext.app
   plugins=$app/PlugIns
   [ "$1" = iOS ] || plugins=$app/Contents/PlugIns
@@ -61,7 +97,7 @@ archive() {
   if [ "$1" = macOS ]; then
     host=$app/Contents/MacOS/plaintext-native-host
     [ -f "$host" ] || { echo "The Mac app has no plaintext-native-host (apple/build-rust.sh builds it)" >&2; exit 1; }
-    codesign -f -s - ${5:-} --identifier com.borodutch.plaintext.native-host --entitlements apple/Host.entitlements "$host"
+    codesign -f -s "$ident" $signopts ${5:-} --identifier com.borodutch.plaintext.native-host --entitlements apple/Host.entitlements "$host"
   fi
   sign "$app" "$2" "$3" "$4" "" "${5:-}"
 }
@@ -70,7 +106,8 @@ sign() {
   sed "s/\$(AppIdentifierPrefix)/$team./" "apple/$3" >"$out/$2.entitlements"
   /usr/libexec/PlistBuddy -c "Add :$4 string $team.com.borodutch.plaintext$5" \
     -c "Add :com.apple.developer.team-identifier string $team" "$out/$2.entitlements" >/dev/null
-  codesign -f -s - ${6:-} --entitlements "$out/$2.entitlements" "$1"
+  [ -z "$direct" ] || cp "apple/direct/$2.provisionprofile" "$1/Contents/embedded.provisionprofile"
+  codesign -f -s "$ident" $signopts ${6:-} --entitlements "$out/$2.entitlements" "$1"
 }
 # export_archive <name> <method>: `debugging` exports to $out/<name>, any other method uploads.
 export_archive() {
@@ -110,6 +147,55 @@ check_profiles() {
     exit 1
   done
 }
+
+# granted <bundle>: macOS kills an app at launch whose restricted entitlements its profile doesn't grant, while codesign,
+# the notary service and Gatekeeper all pass it. Each restricted key, and each group.* app group, must be in the profile.
+granted() {
+  security cms -D -i "$1/Contents/embedded.provisionprofile" | plutil -extract Entitlements xml1 -o "$out/granted.plist" -
+  codesign -d --entitlements - --xml "$1" 2>/dev/null | plutil -convert xml1 -o "$out/signed.plist" -
+  for k in $(sed -En 's/.*<key>(com\.apple\.developer\.[^<]*|keychain-access-groups|com\.apple\.security\.application-groups|com\.apple\.application-identifier)<\/key>.*/\1/p' "$out/signed.plist") \
+    $(sed -En 's/.*<string>(group\.[^<]*)<\/string>.*/\1/p' "$out/signed.plist"); do
+    grep -Eq "<(key|string)>$k</(key|string)>" "$out/granted.plist" ||
+      { echo "${1#"$out"/}: its Developer ID profile doesn't grant $k (apple/direct/README)" >&2; exit 1; }
+  done
+}
+
+# notarize <file>: Apple's notary service, with the API key. It sometimes drops the connection while we wait: then keep
+# waiting on the same submission.
+notarize() {
+  tries=0
+  xcrun notarytool submit "$1" --key "$key" --key-id "$key_id" --issuer "$issuer" --wait --timeout 1h >"$out/notary.log" 2>&1 || true
+  sub=$(awk '$1 == "id:" {print $2; exit}' "$out/notary.log")
+  until grep -q 'status: Accepted' "$out/notary.log" || [ -z "$sub" ] || [ $((tries += 1)) -gt 3 ]; do
+    xcrun notarytool wait "$sub" --key "$key" --key-id "$key_id" --issuer "$issuer" --timeout 1h >"$out/notary.log" 2>&1 || true
+  done
+  grep -q 'status: Accepted' "$out/notary.log" || {
+    cat "$out/notary.log" >&2
+    [ -z "$sub" ] || xcrun notarytool log "$sub" --key "$key" --key-id "$key_id" --issuer "$issuer" >&2 || true
+    echo "Notarization failed" >&2
+    exit 1
+  }
+}
+
+if [ -n "$direct" ]; then
+  archive macOS mac Plaintext.entitlements com.apple.application-identifier "-o runtime"
+  app=$out/mac.xcarchive/Products/Applications/Plaintext.app
+  for b in "$app" "$app"/Contents/PlugIns/*.appex; do granted "$b"; done
+  codesign --verify --deep --strict "$app"
+  mkdir "$out/dmg"
+  ditto "$app" "$out/dmg/Plaintext.app"
+  ln -s /Applications "$out/dmg/Applications"
+  dmg=$out/plaintext-macos.dmg
+  hdiutil create -quiet -volname Plaintext -srcfolder "$out/dmg" -fs HFS+ -format UDZO "$dmg"
+  codesign -s "$ident" $signopts "$dmg"
+  notarize "$dmg"
+  xcrun stapler staple -q "$dmg"
+  # What Gatekeeper decides on a downloaded copy: the disk image by its stapled ticket, the app by the notary's record.
+  spctl -a -t open --context context:primary-signature "$dmg"
+  spctl -a -t exec "$out/dmg/Plaintext.app"
+  echo "Plaintext $version ($build), Developer ID, notarized: $dmg"
+  exit 0
+fi
 
 archive iOS ios Plaintext-iOS.entitlements application-identifier
 archive macOS mac Plaintext.entitlements com.apple.application-identifier "-o runtime" # the project's hardened runtime

@@ -1,6 +1,21 @@
 import StoreKit
 import SwiftUI
 
+/// The App Store's subscriptions are sold in the App Store's builds only. The Developer ID build (`apple/release.sh
+/// --direct`, compiled with `DIRECT`) is downloaded from outside it, where StoreKit can't sell, so it pays through the
+/// server's own checkout (Stripe), wherever the person is.
+#if DIRECT
+let sellsInApp = false
+#else
+let sellsInApp = true
+#endif
+
+/// Whether the app may link to paying outside it: always outside the App Store, and in it only on its US storefront.
+func mayLinkOut() async -> Bool {
+    guard sellsInApp else { return true }
+    return await Storefront.current?.countryCode == "USA"
+}
+
 /// The App Store's subscriptions (DESIGN "Plans"). A plan is bought with the account's id as
 /// `appAccountToken`, and each transaction goes to that account's server, which checks Apple's
 /// signature. A transaction is finished only once its server has it, so one that came while the
@@ -11,12 +26,13 @@ enum Purchases {
 
     /// From launch on: renewals, Ask to Buy approvals, purchases on other devices, refunds.
     static func listen(_ model: AppModel) {
-        guard listening == nil else { return }
+        guard sellsInApp, listening == nil else { return }
         listening = Task { for await v in StoreKit.Transaction.updates { await hand(model, v, loud: false) } }
     }
 
     /// Transactions not finished yet, sent again, quietly. Runs after each sync.
     static func resend(_ model: AppModel) async {
+        guard sellsInApp else { return }
         for await v in StoreKit.Transaction.unfinished { await hand(model, v, loud: false) }
     }
 

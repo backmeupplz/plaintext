@@ -1,8 +1,7 @@
-import StoreKit
 import SwiftUI
 
 /// A payment link (*Subscribe*, *Pay for N seats*, *Manage subscription*) the app may show: an `https://` one, and
-/// only where the App Store allows paying outside the app (`linkOut`, its US storefront).
+/// only where paying outside the app is allowed (`linkOut`: `mayLinkOut`).
 func outsideLink(_ link: String?, linkOut: Bool) -> URL? {
     guard linkOut, let link, link.hasPrefix("https://") else { return nil }
     return URL(string: link)
@@ -87,7 +86,7 @@ struct TeamView: View {
         .navigationTitle("Team")
         .inlineTitle()
         .task { await load() }
-        .task { linkOut = await Storefront.current?.countryCode == "USA" }
+        .task { linkOut = await mayLinkOut() }
         .navigationDestination(item: $verifying) { VerifyView(account: account, username: $0) }
         // Back from Verify: its badge shows.
         .onChange(of: verifying) { _, v in if v == nil { Task { await load() } } }

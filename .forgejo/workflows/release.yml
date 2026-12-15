@@ -3,6 +3,7 @@
 # for every platform docs/install supports, and attaches them with SHA256SUMS and its signature SHA256SUMS.sig to that
 # release and to the same release on the GitHub mirror, where the installer and Homebrew download from. Then:
 #   Homebrew  Formula/plaintext.rb in backmeupplz/homebrew-tap on git.borodutch.com     (secrets FJ_PUSH_TOKEN, GH_READ_TOKEN)
+#             and Casks/plaintext.rb, the Mac app
 #   Docker    ghcr.io/backmeupplz/plaintext-server:<version> and :latest, amd64 + arm64   (secret GH_MIRROR_TOKEN)
 #   AUR       plaintext-bin, from linux/packaging/aur-cli (secret AUR_SSH_PRIVATE_KEY; PRs test it in test-builds.yml), and
 #             plaintext-desktop-bin, from linux/packaging/aur
@@ -21,7 +22,10 @@
 #                 command line for every platform (packaging/mcp), one of the release's files. Signed in through the TXT
 #                 record on getplaintext.org, whose Ed25519 key is the secret MCP_PRIVATE_KEY.
 # The release also carries the Linux app (linux/packaging/build.sh: a tarball and an AppImage) and the .deb and .rpm
-# packages of the command line and the app (packaging/linux-packages.sh), all in the signed SHA256SUMS; each amd64
+# packages of the command line and the app (packaging/linux-packages.sh), and the Mac app outside the App Store
+# (plaintext-macos.dmg: apple/release.sh --direct, signed with the Developer ID certificate in secrets DEVID_P12 and
+# DEVID_P12_PASSWORD and notarized with the App Store Connect API key in secret ASC_KEY_P8), all in the signed
+# SHA256SUMS; each amd64
 # package installs and runs on clean Debian, Ubuntu and Fedora, and the AppImage on a clean Arch, before anything is
 # published. Pre-releases get the files only.
 #
@@ -68,6 +72,9 @@
 #   changes: re-running the whole workflow after mcp-registry has run rebuilds the bundle, and leaves the registry with
 #   the earlier bundle's SHA-256, which clients then refuse until the next release. mcp-registry says so if it runs again
 #   (re-running the release job alone reuses the bundle, so the SHA-256 still matches).
+# - DEVID_P12 is the team's one Developer ID certificate, which every Mac download of ours is signed with, and it
+#   reaches the shared Mac runner's disk for the length of the mac-app job (in a throwaway keychain), so whoever can
+#   push here or run a job there can sign a Mac app as us. ASC_KEY_P8 can also upload builds to App Store Connect.
 # - AMO_JWT_ISSUER/SECRET is the account's one AMO key, shared with Plain Wallet, so whoever can push here can also
 #   publish to Plain Wallet's Firefox listing.
 name: release
@@ -75,7 +82,7 @@ on:
   release:
     types: [published]
   pull_request:
-    paths: [.forgejo/workflows/release.yml, packaging/**, linux/packaging/**, docs/install]
+    paths: [.forgejo/workflows/release.yml, packaging/**, linux/packaging/**, docs/install, apple/release.sh, apple/direct/**]
   push:
     branches: [main]
     paths: [Cargo.lock, Cargo.toml, "**/Cargo.toml"]
@@ -195,6 +202,73 @@ jobs:
           name: plaintext-${{ matrix.target }}
           path: ${{ env.DIST }}/plaintext-*
       - name: Remove the clone, the toolchain and the build, which would otherwise stay on the Mac runners
+        if: always()
+        run: '[ -z "${SRC:-}" ] || rm -rf "$(dirname "$SRC")"'
+
+  # The Mac app for downloading outside the App Store: plaintext-macos.dmg, signed with the Developer ID certificate,
+  # notarized and stapled (apple/release.sh --direct). A fresh clone with its history (the build number is the commit
+  # count) and Rust next to it, built with an empty environment, as in build; Xcode is the runner's. Not on pushes to
+  # main: apple.yml builds the app for every change, and a release's run notarizes the same thing.
+  mac-app:
+    if: (github.event_name == 'release' && startsWith(github.event.release.tag_name, 'v')) || contains(fromJSON('["backmeupplz","renovate","claude"]'), github.event.pull_request.user.login)
+    runs-on: macos-26
+    timeout-minutes: 150 # a cold release build of the Rust library for both Macs, then up to an hour or so of notary
+    steps:
+      - name: A fresh clone in a new directory, without the runner's git config
+        env:
+          GIT_CONFIG_GLOBAL: /dev/null
+          GIT_CONFIG_NOSYSTEM: "1"
+          GIT_ATTR_NOSYSTEM: "1"
+          xcrun_nocache: "1"
+        run: |
+          src="$(mktemp -d)/src"
+          /usr/bin/git init -q "$src"
+          /usr/bin/git -C "$src" -c core.attributesFile=/dev/null fetch -q "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
+          /usr/bin/git -C "$src" -c core.attributesFile=/dev/null -c advice.detachedHead=false checkout -q FETCH_HEAD
+          [ "$(/usr/bin/git -C "$src" rev-parse HEAD)" = "$GITHUB_SHA" ] || { echo "fetched $(/usr/bin/git -C "$src" rev-parse HEAD), expected $GITHUB_SHA"; exit 1; }
+          mkdir "$(dirname "$src")/dist"
+          echo "SRC=$src" >> "$GITHUB_ENV"
+          echo "DIST=$(dirname "$src")/dist" >> "$GITHUB_ENV"
+      - name: The tag matches the version in Cargo.toml
+        if: github.event_name == 'release'
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' "$SRC/Cargo.toml" | head -1)
+          [ "v$version" = "$TAG" ] || { echo "Cargo.toml says $version, the tag is $TAG"; exit 1; }
+      - name: No Cargo or rustup config left behind by earlier jobs
+        run: '"$SRC/packaging/check-build-dir.sh" "$SRC"'
+      - name: Rust stable for both Macs next to the clone
+        run: |
+          tools=$(dirname "$SRC")
+          /usr/bin/curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs -o "$tools/rustup-init.sh"
+          env -i xcrun_nocache=1 HOME="$tools" PATH=/usr/bin:/bin:/usr/sbin:/sbin CARGO_HOME="$tools/cargo" RUSTUP_HOME="$tools/rustup" \
+            sh "$tools/rustup-init.sh" -y --no-modify-path --profile minimal --default-toolchain stable \
+            --target aarch64-apple-darwin --target x86_64-apple-darwin
+      - name: Build, sign with Developer ID, notarize and staple, with an empty environment
+        env:
+          DEVID_P12: ${{ secrets.DEVID_P12 }}
+          DEVID_P12_PASSWORD: ${{ secrets.DEVID_P12_PASSWORD }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          tools=$(dirname "$SRC")
+          # in files where release.sh looks for them under its HOME, so they're in no process's arguments or environment
+          (
+            umask 077
+            mkdir -p "$tools/.config/apple-devid" "$tools/.appstoreconnect/private_keys"
+            printf '%s' "$DEVID_P12" | base64 --decode > "$tools/.config/apple-devid/devid.p12"
+            printf '%s' "$DEVID_P12_PASSWORD" > "$tools/.config/apple-devid/p12.pass"
+            printf '%s\n' "$ASC_KEY_P8" > "$tools/.appstoreconnect/private_keys/AuthKey_3FT23S9NSM.p8"
+          )
+          "$SRC/packaging/check-build-dir.sh" "$SRC"
+          cd "$SRC"
+          env -i xcrun_nocache=1 HOME="$tools" PATH="$tools/cargo/bin:/usr/bin:/bin:/usr/sbin:/sbin" TMPDIR="$tools" \
+            CARGO_HOME="$tools/cargo" RUSTUP_HOME="$tools/rustup" sh apple/release.sh --direct
+          mv apple/build/release/plaintext-macos.dmg "$DIST/"
+          /usr/bin/shasum -a 256 "$DIST/plaintext-macos.dmg"
+      - uses: https://code.forgejo.org/forgejo/upload-artifact@16871d9e8cfcf27ff31822cac382bbb5450f1e1e # v4
+        with:
+          name: plaintext-macos
+          path: ${{ env.DIST }}/plaintext-macos.dmg
+      - name: Remove the clone, the key, the toolchain and the build, which would otherwise stay on the Mac runner
         if: always()
         run: '[ -z "${SRC:-}" ] || rm -rf "$(dirname "$SRC")"'
 
@@ -380,7 +454,7 @@ jobs:
 
   # One job publishes every file at once, so releases/latest/download/* never 404s mid-release.
   release:
-    needs: [build, mcpb, packages-check, appimage-check]
+    needs: [build, mcpb, packages-check, appimage-check, mac-app]
     if: github.event_name == 'release'
     runs-on: ubuntu-24.04
     permissions:
@@ -459,7 +533,7 @@ jobs:
               [ "$i" -lt 3 ] || exit 1
               echo "apt-get failed, try $((i + 1)) of 3 in 20 s"; sleep 20
             done
-      - name: Formula/plaintext.rb in backmeupplz/homebrew-tap, from the signed SHA256SUMS
+      - name: Formula/plaintext.rb and Casks/plaintext.rb in backmeupplz/homebrew-tap, from the signed SHA256SUMS
         env:
           GH_TOKEN: ${{ secrets.GH_READ_TOKEN }} # only reads the public release; the tap is pushed on Forgejo
           FJ_PUSH_TOKEN: ${{ secrets.FJ_PUSH_TOKEN }}
@@ -467,10 +541,13 @@ jobs:
           gh release download "$TAG" -p SHA256SUMS -p SHA256SUMS.sig
           packaging/verify.sh SHA256SUMS
           packaging/homebrew/formula.sh "${TAG#v}" SHA256SUMS > plaintext.rb
+          packaging/homebrew/cask.sh "${TAG#v}" SHA256SUMS > plaintext-cask.rb
           git clone --depth 1 "https://backmeupplz:$FJ_PUSH_TOKEN@git.borodutch.com/backmeupplz/homebrew-tap.git" tap
+          mkdir -p tap/Casks
           mv plaintext.rb tap/Formula/plaintext.rb
+          mv plaintext-cask.rb tap/Casks/plaintext.rb
           cd tap
-          git add Formula/plaintext.rb
+          git add Formula/plaintext.rb Casks/plaintext.rb
           git diff --cached --quiet && exit 0
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
             commit -m "plaintext ${TAG#v}"

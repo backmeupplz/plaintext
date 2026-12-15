@@ -1,5 +1,4 @@
 import AuthenticationServices
-import StoreKit
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -178,7 +177,7 @@ struct AccountSettings: View {
 
     private var info: AccountInfo? { model.account(known.id) }
     @State private var open = false
-    /// The App Store allows a link to pay outside the app only on its US storefront.
+    /// A link to pay outside the app (`mayLinkOut`).
     @State private var linkOut = false
     /// The server has teams, or couldn't say (the Team screen shows why, with Try again).
     @State private var teams = false
@@ -199,7 +198,7 @@ struct AccountSettings: View {
             if let plan = info?.plan {
                 Section {
                     LabeledContent("Plan", value: planText(plan))
-                    if !plan.apple.isEmpty { AppStoreRows(plan: plan) }
+                    if sellsInApp && !plan.apple.isEmpty { AppStoreRows(plan: plan) }
                     if let url = outsideLink(plan.checkout, linkOut: linkOut) {
                         Link(destination: url) { Label("Subscribe at \(url.host() ?? "")", systemImage: "creditcard") }
                     }
@@ -212,7 +211,7 @@ struct AccountSettings: View {
                         Text("This account is read-only until its plan is renewed. You can still read and export items and delete them for good, and new changes wait on this device until then. If it stays read-only for 12 months with no sign-in, it may be deleted, along with the vaults nobody else uses.")
                     }
                 }
-                .task { linkOut = await Storefront.current?.countryCode == "USA" }
+                .task { linkOut = await mayLinkOut() }
             }
             if info != nil && teams {
                 Section {
