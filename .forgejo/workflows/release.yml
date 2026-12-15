@@ -8,6 +8,7 @@
 #             plaintext-desktop-bin, from linux/packaging/aur
 #   apt, dnf  the .deb and .rpm files, in the Debian and RPM registries of backmeupplz on git.borodutch.com (secret
 #             FJ_PUSH_TOKEN, which has write:package)
+#   Copr      borodutch/plaintext on Fedora Copr, built there from packaging/rpm (secret COPR_WEBHOOK_URL)
 #   Browser extension, at the release's version (extension/store/README.md has the listing and the store ids):
 #     Chrome Web Store  through Google workload identity on this workflow's OIDC token, which only release runs of
 #                       release.yml on v* tags get (vars GOOGLE_WIF_PROVIDER, CHROME_GOOGLE_SERVICE_ACCOUNT,
@@ -610,6 +611,36 @@ jobs:
           fi
           [ "$code" = 200 ] || { echo "the registry answered $code"; exit 1; }
           packaging/forgejo-packages.sh "$GITHUB_SERVER_URL" backmeupplz dist
+
+  # Fedora Copr borodutch/plaintext: its package "plaintext" builds the latest release from main's .copr/Makefile
+  # (packaging/rpm) when its custom webhook is called, the secret COPR_WEBHOOK_URL (project settings, Integrations).
+  # This calls it, waits for every chroot's build, and installs the result on Fedora.
+  copr:
+    needs: release
+    if: github.event_name == 'release' && !github.event.release.prerelease
+    runs-on: ubuntu-24.04
+    container: fedora:latest
+    timeout-minutes: 180
+    steps:
+      - name: Build it on Copr
+        env:
+          COPR_WEBHOOK_URL: ${{ secrets.COPR_WEBHOOK_URL }}
+        run: |
+          [ -n "$COPR_WEBHOOK_URL" ] || { echo "::warning::No COPR_WEBHOOK_URL, so Copr doesn't have $TAG"; exit 0; }
+          dnf -y -q install jq 'dnf-command(copr)'
+          build=$(curl -fsS --retry 5 -X POST "$COPR_WEBHOOK_URL" | grep -Ex '[0-9]+')
+          echo "https://copr.fedorainfracloud.org/coprs/build/$build"
+          while sleep 60; do
+            curl -fsS --retry 5 "https://copr.fedorainfracloud.org/api_3/build/$build" > build.json || continue
+            state=$(jq -r .state build.json)
+            case $state in succeeded) break ;; failed | canceled) echo "::error::Copr build $build $state"; exit 1 ;; esac
+          done
+          version=$(jq -r .source_package.version build.json)
+          [ "${version%-*}" = "${TAG#v}" ] || { echo "::error::Copr built $version, not ${TAG#v}"; exit 1; }
+          dnf -y -q copr enable borodutch/plaintext
+          dnf -y -q install plaintext plaintext-desktop
+          [ "$(plaintext --version)" = "plaintext ${TAG#v}" ]
+          rpm -q plaintext-desktop
 
   # The release in the MCP Registry (packaging/mcp/server.json), with its bundle's SHA-256 from the signed SHA256SUMS.
   mcp-registry:

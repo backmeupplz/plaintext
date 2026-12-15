@@ -147,6 +147,11 @@ Claude Desktop (`claude_desktop_config.json`) and Cursor (`~/.cursor/mcp.json`) 
   REPO
   sudo dnf install plaintext-desktop
   ```
+- **Fedora Copr** (Fedora 43 and later; the command line also on RHEL, AlmaLinux and Rocky Linux 8 and later), built by Copr from the release's signed files (`packaging/rpm`):
+  ```sh
+  sudo dnf copr enable borodutch/plaintext
+  sudo dnf install plaintext-desktop
+  ```
 - **Without the repository:** `sudo apt install ./plaintext-desktop-<version>-amd64.deb` or `sudo dnf install ./plaintext-desktop-<version>-x86_64.rpm` with a file from the release
 - **Arch:** `yay -S plaintext-desktop-bin` (and `yay -S plaintext-bin` for the `plaintext` command line)
 - **Nix:** `nix run github:backmeupplz/plaintext#plaintext-desktop` builds it from source
