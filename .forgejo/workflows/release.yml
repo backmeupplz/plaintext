@@ -221,7 +221,9 @@ jobs:
           GIT_ATTR_NOSYSTEM: "1"
           xcrun_nocache: "1"
         run: |
-          src="$(mktemp -d)/src"
+          # the real path, not /var's symlink: askama (uniffi-bindgen's templates) reads files by a relative path it makes
+          # from both spellings, which then points nowhere
+          src="$(cd "$(mktemp -d)" && pwd -P)/src"
           /usr/bin/git init -q "$src"
           /usr/bin/git -C "$src" -c core.attributesFile=/dev/null fetch -q "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
           /usr/bin/git -C "$src" -c core.attributesFile=/dev/null -c advice.detachedHead=false checkout -q FETCH_HEAD
