@@ -3,6 +3,8 @@ name = "plaintext-host"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+homepage.workspace = true
 description = "Plaintext's native-messaging host and the local channel to the desktop app"
 
 [[bin]]

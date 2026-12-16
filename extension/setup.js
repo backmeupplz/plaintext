@@ -86,6 +86,9 @@ async function pairApp() {
   }
   busy(btn, true)
   try {
+    // The app may ask to be unlocked first. Wait for the code: a pairing prompt that's up before it shows here may
+    // be another program's.
+    msg.textContent = "Plaintext may ask you to unlock it first. Don't choose Pair there until a code shows here."
     code.textContent = await ask('pairCode')
     code.hidden = false
     msg.textContent = 'The Plaintext app asks whether to pair with this browser. Choose Pair there only if it shows this code.'
@@ -397,6 +400,20 @@ $('lock').addEventListener('change', () => {
     ask('status').then((st) => ($('lock').value = String(st.lockMinutes)), () => {})
   })
 })
+
+// Signing in (lib/auto.js): kept in storage.local, where the background reads them, paired with the app or not.
+const AUTOFILL = { auto: false, picker: true }
+chrome.storage.local.get('autofill').then(({ autofill }) => {
+  const now = { ...AUTOFILL, ...autofill }
+  $('auto').checked = now.auto
+  $('picker').checked = now.picker
+}, () => {})
+for (const id of ['auto', 'picker']) {
+  $(id).addEventListener('change', () => {
+    $('fill-msg').textContent = ''
+    chrome.storage.local.set({ autofill: { auto: $('auto').checked, picker: $('picker').checked } }).catch((x) => ($('fill-msg').textContent = `That setting wasn’t saved: ${x.message}`))
+  })
+}
 
 // Firefox for Android has no keyboard shortcuts, so the paragraph stays empty there.
 chrome.commands?.getAll().then((cmds) => {

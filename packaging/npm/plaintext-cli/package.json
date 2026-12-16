@@ -1,0 +1,12 @@
+{
+  "name": "plaintext-cli",
+  "version": "0.0.0",
+  "description": "Plaintext password manager on the command line, with an MCP server for AI agents",
+  "keywords": ["password-manager", "passwords", "cli", "mcp", "end-to-end-encryption", "post-quantum"],
+  "homepage": "https://getplaintext.org",
+  "repository": { "type": "git", "url": "git+https://github.com/backmeupplz/plaintext.git" },
+  "license": "MIT",
+  "bin": { "plaintext": "bin/plaintext.js" },
+  "files": ["bin"],
+  "engines": { "node": ">=18" }
+}

@@ -603,8 +603,12 @@ pub(crate) async fn set_seats(State(db): State<Db>, axum::Extension(cfg): axum::
             eprintln!("stripe: subscription {sub2} of customer {customer} now pays for {q} seats");
             let mut conn = lock(&db2);
             let tx = conn.transaction().map_err(|e| e.to_string())?;
+            let old: Option<u32> = tx.query_row("SELECT seats FROM teams WHERE id = ? AND subscription = ?", params![team, sub2], |r| r.get(0)).optional().map_err(|e| e.to_string())?;
             tx.execute("UPDATE teams SET seats = ?1, asked = ?1, seats_at = ?2 WHERE id = ?3 AND subscription = ?4", params![q, now(), team, sub2])
                 .map_err(|e| e.to_string())?;
+            if let Some(old) = old {
+                more_seats(&tx, &team, old, q).map_err(|e| e.1.to_owned())?;
+            }
             refresh(&tx, &team).map_err(|e| e.1.to_owned())?;
             tx.commit().map_err(|e| e.to_string())
         };
@@ -631,6 +635,28 @@ pub(crate) async fn set_seats(State(db): State<Db>, axum::Extension(cfg): axum::
             Err((StatusCode::PAYMENT_REQUIRED, "Stripe didn't take the change, so the seats stay as they were. If Stripe charged for it after all, make the same change again"))
         }
     }
+}
+
+/// Time paid for fewer seats isn't sold again for more (1 seat for a year, cancelled, then 100
+/// for a month; or 1 seat for a year, then raised on a monthly subscription): once `team` has
+/// more seats than `old`, it keeps only what its current subscription has paid by itself
+/// (`sub_until`), or a renewal's grace until that subscription's invoice comes.
+fn more_seats(tx: &Connection, team: &[u8], old: u32, seats: u32) -> R<()> {
+    if seats <= old {
+        return Ok(());
+    }
+    let cut: Option<u64> = tx
+        .query_row(
+            "UPDATE teams SET until = MAX(sub_until, ?2) WHERE id = ?1 AND until > MAX(sub_until, ?2) RETURNING until",
+            params![team, now().saturating_add(BILLING_GRACE)],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(db_err)?;
+    if cut.is_some() {
+        eprintln!("stripe: team {} went from {old} to {seats} seats, so the time paid before for fewer seats ends: check in Stripe whether to refund that overlap", hex::encode(team));
+    }
+    Ok(())
 }
 
 /// Teams whose seats are being changed in Stripe: one change at a time, so the
@@ -841,14 +867,15 @@ pub(crate) fn stripe(db: &Db, cfg: &Config, kind: &str, checkout: bool, o: &serd
         if buyer != t.owner {
             eprintln!("stripe: subscription {sub} of customer {customer} pays for team {}, which its buyer has handed on since", hex::encode(&t.id));
         }
-        tx.execute("UPDATE teams SET customer = ?, subscription = ?, buyer = ?, sub_made = ? WHERE id = ?", params![customer, sub, buyer, made, t.id])
+        tx.execute("UPDATE teams SET customer = ?, subscription = ?, buyer = ?, sub_made = ?, sub_until = 0 WHERE id = ?", params![customer, sub, buyer, made, t.id])
             .map_err(db_err)?;
         forget_sessions(&t.id);
     }
     // A new subscription's seats count whatever the old one's were.
-    if let Some(seats) = seats.filter(|&s| s > 0) {
-        tx.execute("UPDATE teams SET seats = ?1, asked = ?1, seats_at = ?2 WHERE id = ?3 AND (seats_at <= ?2 OR ?4)", params![seats, created, t.id, adopt])
-            .map_err(db_err)?;
+    if let Some(seats) = seats.filter(|&s| s > 0)
+        && tx.execute("UPDATE teams SET seats = ?1, asked = ?1, seats_at = ?2 WHERE id = ?3 AND (seats_at <= ?2 OR ?4)", params![seats, created, t.id, adopt]).map_err(db_err)? > 0
+    {
+        more_seats(&tx, &t.id, t.seats, seats)?;
     }
     if !checkout {
         let (end, note) = invoice_pays(o, &cfg.stripe_prices, true);
@@ -856,7 +883,7 @@ pub(crate) fn stripe(db: &Db, cfg: &Config, kind: &str, checkout: bool, o: &serd
             eprintln!("stripe: invoice {id} of customer {customer} {note}: check it by hand");
         }
         if let Some(end) = end {
-            tx.execute("UPDATE teams SET until = MAX(until, ?) WHERE id = ?", params![end.saturating_add(BILLING_GRACE).min(i64::MAX as u64), t.id])
+            tx.execute("UPDATE teams SET until = MAX(until, ?1), sub_until = MAX(sub_until, ?1) WHERE id = ?2", params![end.saturating_add(BILLING_GRACE).min(i64::MAX as u64), t.id])
                 .map_err(db_err)?;
         }
     }

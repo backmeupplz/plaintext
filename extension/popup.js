@@ -286,6 +286,8 @@ async function offerSave(note) {
       // A shared vault is named: everyone in it gets the new password.
       el('div', {}, update ? `Update the saved password for ${p.username || 'this login'} on ${p.host}${p.vault ? `, in the shared vault ${p.vault}` : ''}?` : `Save the login you just used on ${p.host}?`),
       el('div', { class: 'muted small-text' }, p.username ? `Username: ${p.username}` : 'No username'),
+      // Enough of the password to tell it's the one just typed, never all of it.
+      p.hint && el('div', { class: 'muted small-text' }, `${update ? 'New password' : 'Password'}: ${p.hint}`),
     ),
     el(
       'div',

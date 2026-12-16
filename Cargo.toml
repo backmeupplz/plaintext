@@ -6,6 +6,15 @@ resolver = "3"
 version = "0.1.8"
 edition = "2024"
 license = "MIT"
+repository = "https://github.com/backmeupplz/plaintext"
+homepage = "https://getplaintext.org"
+
+# The crates `cargo install plaintext-cli` builds from crates.io, where .github/workflows/release.yml publishes all four at
+# the workspace version on every release: an exact pin, so bump these with it.
+[workspace.dependencies]
+plaintext-core = { path = "core", version = "=0.1.8" }
+plaintext-client = { path = "client", version = "=0.1.8" }
+plaintext-host = { path = "host", version = "=0.1.8" }
 
 [profile.dev.package.argon2]
 opt-level = 3

@@ -20,9 +20,15 @@ enum AppGroup {
         let group = fm.containerURL(forSecurityApplicationGroupIdentifier: id)
         #endif
         for base in [group, fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first] {
-            guard let dir = base?.appendingPathComponent("Plaintext", isDirectory: true) else { continue }
+            guard var dir = base?.appendingPathComponent("Plaintext", isDirectory: true) else { continue }
             try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
-            if fm.isWritableFile(atPath: dir.path) { return dir }
+            guard fm.isWritableFile(atPath: dir.path) else { continue }
+            // The sealed vault copies and trust tokens stay on this device: never in a device, iCloud or Time
+            // Machine backup (DESIGN "Trusted devices").
+            var v = URLResourceValues()
+            v.isExcludedFromBackup = true
+            try? dir.setResourceValues(v)
+            return dir
         }
         return fm.temporaryDirectory
     }

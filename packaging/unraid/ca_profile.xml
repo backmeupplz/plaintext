@@ -1,0 +1,7 @@
+<CommunityApplications>
+  <Profile>
+    The server of Plaintext, an open-source password manager that encrypts your vaults on your own devices, with post-quantum cryptography, before they reach the server. Report problems at https://github.com/backmeupplz/plaintext/issues.
+  </Profile>
+  <Icon>https://getplaintext.org/apple-touch-icon.png</Icon>
+  <WebPage>https://getplaintext.org</WebPage>
+</CommunityApplications>

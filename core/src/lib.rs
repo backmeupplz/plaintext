@@ -250,11 +250,16 @@ pub fn unlock(d: &Derived, resp: &AccountResponse) -> Result<(Account, Keyring),
     unlock_with(&d.account_id, &d.unlock_key, resp)
 }
 
+/// The Account Key alone (`unlock_with` without the keyring). Fails on a wrong password or Secret Key.
+pub fn open_account(account_id: &Id, unlock_key: &Key, resp: &AccountResponse) -> Result<Account, Error> {
+    let account_key = open_key(unlock_key, &ad("account-key", &[account_id]), &resp.account_key.0)?;
+    Ok(Account { id: *account_id, account_key })
+}
+
 /// `unlock` with just the Account Unlock Key, which is all a sign-in waiting for
 /// its security key keeps (not the login key).
 pub fn unlock_with(account_id: &Id, unlock_key: &Key, resp: &AccountResponse) -> Result<(Account, Keyring), Error> {
-    let account_key = open_key(unlock_key, &ad("account-key", &[account_id]), &resp.account_key.0)?;
-    let account = Account { id: *account_id, account_key };
+    let account = open_account(account_id, unlock_key, resp)?;
     let keyring = Keyring::open(&account, &resp.keyring.0)?;
     if keyring.username != resp.username {
         return Err(Error::Tampered);

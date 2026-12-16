@@ -1,10 +1,13 @@
 // Runs in web pages' top frames, and in a tab's other frames only when a fill
 // finds no form in the top one (the background injects it then; there it only
-// fills). It never sees a saved secret until the user picks an item in
-// Plaintext's own popup or presses the shortcut; it only fills and tells the
-// background about a submitted login, which the user then saves from the popup.
-// Nothing it shows depends on what's saved. Its little UI lives in a closed
-// shadow root and acts only on real clicks (isTrusted).
+// fills). It never sees a saved secret until the person picks an item in
+// Plaintext's popup or account picker, presses the shortcut, or a sign-in goes
+// on by itself (lib/auto.js decides, DESIGN "Signing in by itself"); it fills,
+// presses the page's own button when asked to, reports the login step it sees,
+// and tells the background about a submitted login, which the person then saves
+// from the popup. Nothing it draws depends on what's saved: the picker is the
+// extension's own page in a frame, which this only places. Its little UI lives
+// in a closed shadow root and acts only on real clicks (isTrusted).
 ;(() => {
   // A sandboxed document (a CSP sandbox, or a sandboxed frame) has an opaque origin whatever its address says, so a
   // site's uploads served that way are not the site: nothing here runs there, as in passkeys-relay.js.
@@ -13,6 +16,12 @@
   const TOP = window.top === window
 
   const ask = (msg) => chrome.runtime.sendMessage(msg).then((r) => r?.ok ?? null, () => null)
+  /** Plaintext's own element in the page (the top frame's), which `seen` doesn't count as covering a field: the
+   *  picker sits over the form while it signs in. Only this very element, so a page's own can't pass for it. */
+  let ownUi = null
+  /** The showing picker's box, if any (set by the top frame's part below). */
+  let ownUiBox = null
+  const inBox = (b, x, y) => Boolean(b) && x >= b.left && x <= b.right && y >= b.top && y <= b.bottom
 
   // ---------- Finding fields ----------
 
@@ -27,13 +36,18 @@
 
   // A one-time-code field: marked so, or a short numeric field named for it
   // (not a card's security code, a postcode or a promo code). Never one box of
-  // a code split over one box per digit.
-  const CODE_NAME = /^(otp|totp|2fa|mfa|tfa|code|one[-_]?time[-_]?(code|password)|(otp|totp|2fa|mfa|tfa|auth|authentication|two[-_]?factor)[-_]?(code|token))$/i
+  // a code split over one box per digit. The name is read as words, camelCase
+  // split, so Google's 2-Step Verification box (`totpPin`, type tel, pattern
+  // "[0-9 ]*") counts, and so do `otp_code`, `twoFactorToken` and the like; a
+  // code sent by text or email (Google's `idvPin`) isn't the login's TOTP, and
+  // isn't named for one.
+  const CODE_NAME = /^(code|one ?time ?(code|password|pin)|(otp|totp|2fa|mfa|tfa|auth|authentication|two ?factor) (code|token|pin)|((app|google|authenticator) )?(otp|totp|2fa|mfa|tfa)( (code|token|pin|value|input))?)$/
+  const words = (s) => String(s ?? '').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().replace(/[_\-.[\]]+/g, ' ').trim()
   function codeLike(i) {
     if (i.maxLength > 0 && i.maxLength < 4) return false
     if (/\bone-time-code\b/.test(i.autocomplete)) return true
     const numeric = i.inputMode === 'numeric' || ['tel', 'number'].includes(i.type) || /\\d|0-9/.test(i.pattern)
-    return [...TEXTY, 'number'].includes(i.type) && numeric && !(i.maxLength > 10) && (CODE_NAME.test(i.name) || CODE_NAME.test(i.id))
+    return [...TEXTY, 'number'].includes(i.type) && numeric && !(i.maxLength > 10) && (CODE_NAME.test(words(i.name)) || CODE_NAME.test(words(i.id)))
   }
   /** The page's one-time-code field, if it has exactly one. */
   function codeField() {
@@ -52,9 +66,66 @@
     return named ?? (pw ? (texty[0] ?? null) : null)
   }
 
-  function setValue(el, value) {
+  // Each field's value as the person last made it, typing or pasting text in (or as Plaintext filled its password),
+  // so a password a page's script put there is never offered as an update of a saved login. The page's own listeners
+  // can run before and after these and change the field, or the caret, around the person's edit, so an edit counts
+  // only when what it leaves is exactly what the field held before it, as the person made it, with the text the
+  // browser said was going in added at the end, or taken off the end (`edited`): nothing else. Setting the value never
+  // counts, nor execCommand, whose input event is trusted but comes with no beforeinput.
+  const made = new WeakMap()
+  const edits = new WeakMap()
+  const composing = new WeakMap()
+  // An empty field is clean too, whoever emptied it (a sign-in page clears a refused password): what's typed into it is
+  // all the person's.
+  const clean = (t) => t.value === '' || made.get(t) === t.value
+  document.addEventListener(
+    'compositionstart',
+    (e) => {
+      const t = e.target
+      if (!e.isTrusted || !(t instanceof HTMLInputElement)) return
+      const all = t.value && t.selectionStart === 0 && t.selectionEnd === t.value.length
+      composing.set(t, all ? '' : clean(t) && t.selectionStart === t.value.length && t.selectionEnd === t.value.length ? t.value : null)
+    },
+    true,
+  )
+  document.addEventListener(
+    'beforeinput',
+    (e) => {
+      const t = e.target
+      if (!e.isTrusted || !(t instanceof HTMLInputElement)) return
+      // Dropped text is the page's choice (it sets what a drag carries), so it never counts. A field drops the line
+      // breaks a paste ends with and makes the others spaces, so they're taken the same way here.
+      const raw = e.inputType === 'insertFromDrop' ? null : (e.data ?? e.dataTransfer?.getData('text/plain') ?? (/^delete/.test(e.inputType) ? '' : null))
+      const data = raw?.replace(/[\r\n]+$/, '').replace(/\r\n|\r|\n/g, ' ') ?? null
+      // The last edit never went in (the page cancelled it, or a maxlength held it back): what's left isn't all the
+      // person typed.
+      if (edits.get(t)) made.delete(t)
+      edits.set(t, data == null ? null : { before: t.value, data, start: t.selectionStart, end: t.selectionEnd, clean: clean(t), type: e.inputType, base: composing.get(t) })
+    },
+    true,
+  )
+  document.addEventListener(
+    'input',
+    (e) => {
+      const t = e.target
+      if (!(t instanceof HTMLInputElement) || !e.isTrusted) return
+      const edit = edits.get(t)
+      edits.delete(t)
+      // A paste the field's maxlength cut short went in as far as it fits.
+      const fits = edit && t.maxLength > 0 && t.value.length === t.maxLength && { ...edit, data: edit.data.slice(0, t.maxLength - (edit.start === 0 && edit.end === edit.before.length ? 0 : edit.before.length)) }
+      if (edit && (FIELDS.edited(edit, t.value) || (fits && FIELDS.edited(fits, t.value)))) made.set(t, t.value)
+      else made.delete(t)
+    },
+    true,
+  )
+
+  /** `mine`: a password Plaintext filled, which counts as the person's (a username or code it filled doesn't, so a
+   *  page that makes that field a password field can't have it offered as one). */
+  function setValue(el, value, mine) {
     el.focus()
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, value)
+    if (mine) made.set(el, value)
+    else made.delete(el)
     el.dispatchEvent(new Event('input', { bubbles: true }))
     el.dispatchEvent(new Event('change', { bubbles: true }))
   }
@@ -104,9 +175,16 @@
    *  origin is opaque whatever its address says). */
   const at = (origin) => location.origin === origin && window.origin === origin
 
-  function fill({ username, password, code, origin, allowActions = [] }) {
+  /** `submit`: an automatic sign-in, or a pick in the account picker. Then every field it fills must be one the
+   *  person can see (`seen`, as cards are held to: not hidden, faded, clipped, moved away or covered), a username
+   *  field that isn't is left out (a hidden copy beside the real one), and the page's own button is pressed after. */
+  function fill({ username, password, code, origin, allowActions = [], submit = false }) {
     if (!at(origin)) return { result: 'moved' }
-    const { pw, user, otp } = loginFields()
+    let { pw, user, otp } = loginFields()
+    if (submit) {
+      if (user && !seen(user)) user = pw || otp ? null : user
+      if ([pw, user, otp].some((f) => f && !seen(f))) return { result: 'hidden' }
+    }
     // The username too when it's outside the password's form: where it goes is checked as well.
     const targets = [...new Set([pw, user, otp].filter(Boolean))]
     if (!targets.length) return { result: 'no-form' }
@@ -118,9 +196,56 @@
     // A code step on its own, for a login without a code.
     if (!pw && !user && !code) return { result: 'no-code' }
     if (user && username) setValue(user, username)
-    if (pw && password) setValue(pw, password)
+    if (pw && password) setValue(pw, password, true)
     if (otp && code) setValue(otp, code)
+    if (submit) submitSoon(pw ?? otp ?? user)
     return { result: 'filled' }
+  }
+
+  // ---------- Pressing the page's own button ----------
+
+  /** What a button says: its text, its value, or its label. */
+  const label = (b) => (b?.innerText || b?.value || b?.getAttribute?.('aria-label') || b?.alt || b?.title || '').trim().replace(/\s+/g, ' ')
+  // Only buttons that say they move a sign-in on are pressed (lib/fields.js `movesOn`, its words in ten languages), in
+  // a form too: a form whose button deletes, pays, saves or changes something (a password asked again before a
+  // deletion, say) is filled at most, never sent.
+
+  /** The control that submits what's in `field`: its form's first submit button the person can see, as Enter would
+   *  press it, when it says it signs in or moves on; else a button after it that says it moves on (Google's Next, often a `div[role=button]` in no form),
+   *  in the field's form first, then anywhere after it in the page. Never one that's hidden, covered or disabled. */
+  function submitFor(field) {
+    const ok = (b) => !b.disabled && b.getAttribute('aria-disabled') !== 'true' && seen(b)
+    const form = field.form
+    if (form) {
+      const own = [...formElements.call(form), ...document.querySelectorAll('input[type=image]')].filter(
+        (b) => b.form === form && (b instanceof HTMLButtonElement ? b.type === 'submit' : b instanceof HTMLInputElement && /^(submit|image)$/.test(b.type)),
+      )
+      const b = own.find((b) => FIELDS.movesOn(label(b)) && ok(b))
+      if (b) return b
+    }
+    const after = (b) => field.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING
+    const says = (b) => FIELDS.movesOn(label(b))
+    for (const scope of [form, document]) {
+      if (!scope) continue
+      const b = [...scope.querySelectorAll('button, [role=button], input[type=button], input[type=submit]')].find((b) => after(b) && says(b) && ok(b))
+      if (b) return b
+    }
+    return null
+  }
+
+  /** Press `field`'s button once the page has taken the values in (a script may enable it only then): tried for
+   *  two seconds. A form with no button of any kind is submitted as Enter would. Where it sends was checked by `fill`. */
+  function submitSoon(field) {
+    let tries = 0
+    const go = () => {
+      if (!field.isConnected) return
+      const b = submitFor(field)
+      if (b) return b.click()
+      if (++tries < 10) return setTimeout(go, 200)
+      const form = field.form
+      if (form && !form.querySelector('button, [role=button], input[type=submit], input[type=image], input[type=button]')) form.requestSubmit()
+    }
+    setTimeout(go, 150)
   }
 
   /** New-password fields: marked as such, or a pair (new + confirm). */
@@ -148,12 +273,13 @@
   // ---------- Cards, identities and addresses (lib/fields.js) ----------
 
   const FIELDS = globalThis.plaintextFields
-  /** Seen, not just laid out: no field that's transparent or nearly, hidden by style, tiny, clipped away by what
-   *  holds it, off the side of the page, outside its own form's box or (where it's in view) covered by something that
-   *  takes clicks, which a page could use to collect more than the person sees going in. A field further down the
-   *  page, out of view, still counts, but in a frame it must show within the frame's view, and the frame itself is
-   *  held to the same, where the field is, in its parent and up to the top: these frames have the page's own origin,
-   *  so their parents can be read, and a frame whose parent can't be (one inside another site's frame) fills nothing. */
+  /** Seen, not just laid out: no field that's transparent or nearly, hidden by style, tiny, in tiny or see-through
+   *  text or text the colour of what's behind it, clipped away by what holds it, outside its own form's box, or
+   *  mostly out of the window now or covered by something that takes clicks, which a page could use to collect more than the person
+   *  sees going in. So a field further down the page fills only once it's scrolled into view. In a frame it must show
+   *  within the frame's view, and the frame itself is held to the same, where the field is, in its parent and up to
+   *  the top: these frames have the page's own origin, so their parents can be read, and a frame whose parent can't
+   *  be (one inside another site's frame) fills nothing. */
   function seen(el) {
     let r = el.getBoundingClientRect()
     if (!inView(el, r)) return false
@@ -194,13 +320,10 @@
     if (r.width < 8 || r.height < 8 || w.getComputedStyle(el).visibility === 'hidden') return false
     if (!(el.checkVisibility?.({ opacityProperty: true, visibilityProperty: true, contentVisibilityAuto: true }) ?? true)) return false
     const doc = d.documentElement
-    // The page's width, or the window's when the page can't be scrolled sideways. (Not so down the page: an app
-    // that scrolls in a box of its own, or a dialog over a page held still, keeps its fields further down.)
     const hides = (o) => o === 'hidden' || o === 'clip'
-    // (A script can still scroll such a page sideways, so that's measured in the window, as it shows now.)
-    const sideways = [doc, d.body].some((a) => a && hides(w.getComputedStyle(a).overflowX))
-    const across = sideways ? r.right <= 0 || r.left >= w.innerWidth : r.right + w.scrollX <= 0 || r.left + w.scrollX >= Math.max(doc.scrollWidth, w.innerWidth)
-    if (across || r.bottom + w.scrollY <= 0) return false
+    // 9 points across it, for the cover check below: one out of the window as it shows now counts as covered.
+    const points = [0.25, 0.5, 0.75].flatMap((fx) => [0.25, 0.5, 0.75].map((fy) => [r.left + r.width * fx, r.top + r.height * fy]))
+    const out = ([x, y]) => x < 0 || y < 0 || x >= w.innerWidth || y >= w.innerHeight
     // Text drawn in a (nearly) transparent colour can't be read going in. Not a frame's: its own page draws its text.
     const alpha = (c) => {
       if (!c || c === 'transparent') return 0
@@ -209,7 +332,17 @@
     }
     const clear = (c) => !(alpha(c) >= 0.1) // NaN too: an alpha of `none` draws nothing
     const own = w.getComputedStyle(el)
-    if (el.localName !== 'iframe' && (clear(own.color) || (own.webkitTextFillColor && clear(own.webkitTextFillColor)))) return false
+    if (el.localName !== 'iframe') {
+      if (clear(own.color) || (own.webkitTextFillColor && clear(own.webkitTextFillColor))) return false
+      // Nor text too small to read: its size as drawn, a transform's scale (the smaller way, if squashed) included.
+      const box = el.getBoundingClientRect()
+      const drawn = Math.min(el.offsetHeight ? box.height / el.offsetHeight : 1, el.offsetWidth ? box.width / el.offsetWidth : 1)
+      if (parseFloat(own.fontSize) * drawn < 6) return false
+      // Nor text the colour of what's behind it, or nearly. (A colour that can't be read here isn't held against it.)
+      const ink = colour(own.webkitTextFillColor || own.color)
+      const backs = ink && backdrop(el, box)
+      if (backs === false || backs?.some((back) => FIELDS.contrast(FIELDS.over(ink, back), back) < 1.5)) return false
+    }
     // Inside its own form's box: not moved far away from the form it sits in (a field 20000px below it, say).
     // (A field joined to a form from elsewhere with form="…" isn't inside its box, and isn't held to it.)
     const box = el.form?.contains(el) && el.form.getBoundingClientRect()
@@ -230,9 +363,9 @@
         if (Math.min(r.right, b.right) - Math.max(r.left, b.left) < 8 || Math.min(r.bottom, b.bottom) - Math.max(r.top, b.top) < 8) return false
       }
     }
-    // Not covered: of 9 points across it that are in the window, at most half have something drawn over the field
-    // there. Only its own labels may sit over it (a floating label), and only where they paint nothing (no
-    // background, border, shadow or image, nor one of their own pieces that does). Out of the window, it isn't checked.
+    // In view and not covered: of the 9 points across it, at most half are out of the window or have something drawn
+    // over the field there. Only its own labels may sit over it (a floating label), and only where they paint nothing
+    // (no background, border, shadow or image, nor one of their own pieces that does).
     const labels = [...(el.labels ?? [])]
     const paints = (a) =>
       /^(img|svg|canvas|video|picture|object|embed|iframe)$/.test(a.localName) ||
@@ -241,34 +374,94 @@
         const border = ['Top', 'Right', 'Bottom', 'Left'].some((s) => parseFloat(cs[`border${s}Width`]) > 0 && !clear(cs[`border${s}Color`]))
         return !clear(cs.backgroundColor) || cs.backgroundImage !== 'none' || (p === undefined && (border || cs.boxShadow !== 'none' || (cs.backdropFilter ?? 'none') !== 'none'))
       })
-    let [points, covered] = [0, 0]
-    for (const fx of [0.25, 0.5, 0.75]) {
-      for (const fy of [0.25, 0.5, 0.75]) {
-        const [x, y] = [r.left + r.width * fx, r.top + r.height * fy]
-        if (x < 0 || y < 0 || x >= w.innerWidth || y >= w.innerHeight) continue
-        points++
-        for (const a of d.elementsFromPoint(x, y)) {
-          if (a === el || el.contains(a)) break // (a list box's option is drawn over it)
-          if (!labels.some((l) => l.contains(a)) || paints(a)) {
-            covered++
-            break
-          }
+    let covered = points.filter(out).length
+    for (const [x, y] of points.filter((pt) => !out(pt))) {
+      for (const a of d.elementsFromPoint(x, y)) {
+        if (a === el || el.contains(a)) break // (a list box's option is drawn over it)
+        // The picker over the form (and only there): Plaintext's own, which a fill from it goes under.
+        if (a === ownUi && inBox(ownUiBox?.(), x, y)) continue
+        if (!labels.some((l) => l.contains(a)) || paints(a)) {
+          covered++
+          break
         }
       }
     }
-    if (covered * 2 > points) return false
-    return true
+    return covered * 2 <= points.length
+  }
+  /** A computed colour as [r, g, b, a], whatever its colour space (a canvas converts what isn't rgb()), or null. */
+  let pen = null
+  function colour(c) {
+    const quick = FIELDS.rgba(c)
+    if (quick) return quick
+    try {
+      pen ??= Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true })
+      pen.clearRect(0, 0, 1, 1)
+      pen.fillStyle = '#010203'
+      pen.fillStyle = c
+      if (pen.fillStyle === '#010203') return null // not a colour the canvas knows
+      pen.fillRect(0, 0, 1, 1)
+      const [r, g, b, a] = pen.getImageData(0, 0, 1, 1).data
+      return [r, g, b, a / 255]
+    } catch {
+      return null
+    }
+  }
+  /** The opaque colours that may be behind `el`'s text: its own background over those drawn below it where it is
+   *  (in its box `r`, its middle or another point of it in the window), composited up from the first opaque one, or
+   *  the page's canvas; one for each colour a gradient among them may draw there (false when that's more than 64).
+   *  An image (or a colour that can't be read) is past telling, so then null. */
+  function backdrop(el, r) {
+    const d = el.ownerDocument
+    const w = d.defaultView
+    const at = [[0.5, 0.5], [0.25, 0.25], [0.75, 0.75], [0.25, 0.75], [0.75, 0.25]].map(([fx, fy]) => [r.left + r.width * fx, r.top + r.height * fy]).find(([x, y]) => x >= 0 && y >= 0 && x < w.innerWidth && y < w.innerHeight)
+    const stack = at ? d.elementsFromPoint(...at) : []
+    const below = stack.includes(el) ? stack.slice(stack.indexOf(el)) : [el]
+    // Each layer, top first, as the colours it may draw there: a gradient may draw any of its colours (and where it's
+    // sized smaller than its box, none of them).
+    const layers = []
+    for (const a of below) {
+      const cs = w.getComputedStyle(a)
+      const image = cs.backgroundImage
+      const c = colour(cs.backgroundColor)
+      if (!c) return null
+      if (image !== 'none') {
+        if (/url\(|image-set|element\(|paint\(|cross-fade/.test(image)) return null
+        const stops = [...image.matchAll(/(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\([^()]*\)|transparent/g)].map((m) => colour(m[0]))
+        if (!stops.length || stops.some((x) => !x)) return null
+        const each = [...new Map(stops.map((x) => [x.join(), x])).values()]
+        layers.push(/^auto( auto)?$/.test(cs.backgroundSize) ? each : [...each, [0, 0, 0, 0]])
+      }
+      if (c[3] > 0) layers.push([c])
+      if (c[3] >= 1) break
+    }
+    // The canvas is dark where the page asks for a dark colour scheme (by CSS or its <meta>) and the person prefers
+    // dark, or the page has only a dark one.
+    const css = w.getComputedStyle(d.documentElement).colorScheme
+    const scheme = css && css !== 'normal' ? css : (d.querySelector('meta[name="color-scheme" i]')?.content ?? '')
+    const dark = /dark/.test(scheme) && (!/light/.test(scheme) || w.matchMedia('(prefers-color-scheme: dark)').matches)
+    // Every combination of the layers' colours; more than 64 is a page making it hard to tell, so the field isn't seen.
+    const backs = layers.reduceRight((unders, tops) => (unders.length * tops.length > 64 ? [] : unders.flatMap((u) => tops.map((t) => FIELDS.over(t, u)))), [dark ? [18, 18, 18, 1] : [255, 255, 255, 1]])
+    return backs.length ? backs : false
   }
   function describe(el) {
     const label = [...(el.labels ?? [])].map((l) => l.textContent).join(' ') || el.getAttribute('aria-label') || ''
     return { tag: el.localName, type: el.localName === 'input' ? el.type : undefined, autocomplete: el.getAttribute('autocomplete') ?? '', name: el.name, id: el.id, label: label.trim().slice(0, 100), placeholder: el.placeholder ?? '', maxLength: el.maxLength }
   }
-  /** The page's fields for `kind` ('card' or 'identity'), each with its token. */
+  /** The page's fields for `kind` ('card' or 'identity'), each with its token: only those of the form the person is
+   *  in (the focused field's, even one with none of them, a search box's say), or with no field focused, of the only
+   *  form that has any, so a page can't
+   *  have a fill reach another form than the one in front of the person. Fields in no form count as one form. */
   function profileFields(kind) {
-    return [...document.querySelectorAll('input, select, textarea')]
+    const found = [...document.querySelectorAll('input, select, textarea')]
       .filter((el) => !el.disabled && !el.readOnly && seen(el) && !(el.localName === 'input' && codeLike(el)))
       .map((el) => [el, FIELDS.classify(describe(el))])
       .filter(([, t]) => t && FIELDS.KIND[t] === kind)
+    // A focused button or box to tick isn't where the person types, so it doesn't choose the form.
+    const focused = document.activeElement
+    const typing = focused?.matches?.('input:not([type=button], [type=submit], [type=reset], [type=image], [type=checkbox], [type=radio], [type=file], [type=range], [type=color]), select, textarea')
+    const forms = new Set(found.map(([el]) => el.form))
+    const form = typing ? focused.form : forms.size === 1 ? [...forms][0] : undefined
+    return found.filter(([el]) => el.form === form)
   }
   const setters = new Map([HTMLInputElement, HTMLSelectElement, HTMLTextAreaElement].map((C) => [C.prototype, Object.getOwnPropertyDescriptor(C.prototype, 'value').set]))
   function setAny(el, value) {
@@ -314,7 +507,7 @@
     if (TOP && msg.action === 'signupField') reply(signupField(document.activeElement))
     if (TOP && msg.action === 'fillNew') {
       const fields = newPasswordFields()
-      for (const f of fields) setValue(f, msg.password)
+      for (const f of fields) setValue(f, msg.password, true)
       // Who the new login is for, if the page has it already, so it can be offered for saving now.
       reply({ result: fields.length ? 'filled' : 'no-form', username: fields.length ? (usernameFor(fields[0])?.value ?? '') : '' })
     }
@@ -334,10 +527,12 @@
     // Sign-up and change forms: the new password (the marked one, or the last).
     const pw = filled.find((p) => p.autocomplete === 'new-password') ?? filled[filled.length - 1]
     const username = usernameFor(pw)?.value ?? ''
-    const key = `${username}\n${pw.value}`
+    // `typed`: the person's own (or Plaintext's), so it may update a saved login; a new one is only ever saved.
+    const typed = made.get(pw) === pw.value && !edits.get(pw)
+    const key = `${username}\n${pw.value}\n${typed}`
     if (key === lastSent) return
     lastSent = key
-    ask({ action: 'submitted', username, password: pw.value })
+    ask({ action: 'submitted', username, password: pw.value, typed })
   }
   document.addEventListener('submit', (e) => e.isTrusted && submitted(e.target), true)
   document.addEventListener(
@@ -351,6 +546,21 @@
     },
     true,
   )
+  // The person's own clicks on a site's "Sign in with Google", and on an account in an account chooser after one
+  // (Google's lists each as `data-identifier`): remembered locally, so the picker can offer the same way in next time.
+  document.addEventListener(
+    'click',
+    (e) => {
+      if (!e.isTrusted) return
+      const g = e.target.closest?.('a, button, [role=button], [role=link]')
+      if (g && GOOGLE.test(label(g))) return ask({ action: 'googleClicked' })
+      // Signing out, or switching accounts: nothing signs in by itself on this site in this tab for a while.
+      if (g && /^(sign ?out|log ?out|log ?off|use another account|switch accounts?|add (another )?account)\b/i.test(label(g))) return ask({ action: 'signedOut' })
+      const a = e.target.closest?.('[data-identifier]')
+      if (a && EMAIL.test(a.dataset.identifier)) ask({ action: 'googleAccount', email: a.dataset.identifier })
+    },
+    true,
+  )
   document.addEventListener('keydown', (e) => e.isTrusted && e.key === 'Enter' && e.target?.type === 'password' && submitted(e.target.form ?? document), true)
 
   // ---------- Plaintext's own bits of UI ----------
@@ -360,6 +570,7 @@
     host.style.setProperty(k, v, 'important')
   }
   const root = host.attachShadow({ mode: 'closed' })
+  ownUi = host
   const style = document.createElement('style')
   style.textContent = `
     :host { color-scheme: light dark; }
@@ -371,6 +582,8 @@
     button { font: inherit; border-radius: 8px; padding: 6px 14px; min-height: 32px; cursor: pointer; border: 1px solid #e4e3dc; background: #f3f2ec; color: #1b1b19; }
     .mark { position: fixed; width: 22px; height: 22px; padding: 0; min-height: 0; border: 0; border-radius: 6px; background: #1f7a4d; color: #fff; display: grid; place-items: center; }
     .mark svg { width: 14px; height: 14px; }
+    .picker { position: fixed; inset: auto; margin: 0; padding: 0; border: 0; background: transparent; overflow: visible; width: 364px; height: 0; }
+    .picker iframe { display: block; width: 100%; height: 100%; border: 0; background: transparent; color-scheme: light dark; }
     @media (prefers-color-scheme: dark) {
       .toast { background: #191917; color: #ecebe5; border-color: #282825; }
       button { background: #1d1d1b; color: #ecebe5; border-color: #282825; } .mark { background: #4cc38a; color: #0d1f16; }
@@ -406,13 +619,242 @@
   // the sign-in navigated (browsers clear the badge then).
   ask({ action: 'loaded' })
 
+  // ---------- Login steps: signing in by itself, and the account picker (lib/auto.js) ----------
+  //
+  // This finds the step a sign-in is on (a username page, a password page, a one-time-code page; an account chooser;
+  // a page whose only way in is the site's Google button) and tells the background, with the email addresses the
+  // page shows, which say which account a later step is for. The background decides: it signs in by itself (filling
+  // through `fill` with `submit`, like any fill), or offers the picker, which this puts in the page as a frame of
+  // the extension's own (picker.html) in the top layer. The frame asks the background for its list, so nothing
+  // saved is drawn by this script or reaches the page; this only places it, and learns its height.
+
+  const GOOGLE = /\b((sign|log) ?(in|on|up)|continue|connect) (with|using|via|through) google\b/i
+  const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
+
+  /** The site's own "Sign in with Google" button, if the person can see it. */
+  function googleButton() {
+    return [...document.querySelectorAll('a, button, [role=button]')].find((b) => /google/i.test(`${b.textContent} ${b.getAttribute('aria-label')}`) && label(b).length < 60 && GOOGLE.test(label(b)) && seen(b)) ?? null
+  }
+
+  /** The email addresses the page shows (Google's password and code steps show the account's, as do chooser lists). */
+  function shownEmails() {
+    const out = new Set()
+    for (const m of (document.body?.innerText ?? '').slice(0, 20000).matchAll(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g)) out.add(m[0].toLowerCase())
+    for (const e of document.querySelectorAll('[data-email], [data-identifier]')) {
+      const v = e.dataset.email ?? e.dataset.identifier
+      if (EMAIL.test(v)) out.add(v.toLowerCase())
+    }
+    return [...out].slice(0, 20)
+  }
+
+  /** A code field for a code sent by text message or email: never the login's TOTP. */
+  const texted = (f) => /sms|text|phone|mobile|e-?mail|whatsapp/i.test([f.name, f.id, f.placeholder, f.getAttribute('aria-label'), ...[...(f.labels ?? [])].map((l) => l.textContent)].join(' '))
+
+  /** The page's login step, if the person can see it: `{ kind, field, typed }`, where `field` is where the picker
+   *  goes and `typed` what's already in the username field. Never a sign-up or change-password form. */
+  function loginStep() {
+    if (passwords().some((p) => /new-password/.test(p.autocomplete))) return null
+    const { pw, user, otp } = loginFields()
+    if (pw) {
+      // A form with two passwords is a sign-up or a password change.
+      if (passwords(pw.form ?? document).length > 1 || !seen(pw)) return null
+      const u = user && seen(user) ? user : null
+      return { kind: 'password', field: u && !u.value ? u : pw, typed: u?.value ?? '' }
+    }
+    if (otp) return !user && seen(otp) && !texted(otp) ? { kind: 'code', field: otp } : null
+    if (user && seen(user) && usernameStep(user)) return { kind: 'username', field: user, typed: user.value }
+    return null
+  }
+
+  /** A username-first page (the password comes on the next step): a field marked as the username, or one named for
+   *  it on a page that says it signs in; a button that moves on; and nothing saying it signs up or subscribes. */
+  function usernameStep(user) {
+    const b = submitFor(user)
+    if (!b) return false
+    const says = `${document.title} ${[...document.querySelectorAll('h1, h2')].map((h) => h.textContent).join(' ')} ${label(b)}`
+    if (FIELDS.signingUp(says)) return false
+    return /\busername\b/.test(user.autocomplete) || FIELDS.signsIn(says)
+  }
+
+  /** Without a login step: an account chooser (accounts listed by email, as Google's lists them), or the site's
+   *  Google button alone. */
+  function otherStep() {
+    const listed = [...document.querySelectorAll('[data-identifier]')].filter((e) => EMAIL.test(e.dataset.identifier) && seen(e))
+    if (listed.length) return { kind: 'chooser', field: listed[0], emails: listed.map((e) => e.dataset.identifier.toLowerCase()) }
+    const g = googleButton()
+    return g ? { kind: 'google', field: g } : null
+  }
+
+  /** Click the chooser's entry for `email`. */
+  function chooseAccount(email) {
+    const a = [...document.querySelectorAll('[data-identifier]')].find((e) => e.dataset.identifier.toLowerCase() === email && seen(e))
+    ;(a?.closest('[role=link], [role=button], a, button') ?? a)?.click()
+  }
+
+  let offer = null // { nonce, field }: the picker the background offered for the step on screen
+  let reported = null // the field of the step last reported
+  let pick = null // { box, frame, field }: the picker showing
+  let closed = false // closed with Escape: focusing the field doesn't bring it back until the next click
+
+  async function report() {
+    pending = 0
+    placePicker()
+    // Nothing that could be a step (no field, no button or link): nothing to look at further.
+    if (!document.querySelector('input, [data-identifier], a, button, [role=button]')) return
+    const s = loginStep() ?? otherStep()
+    if (!s || s.field === reported) return
+    reported = s.field
+    const r = await ask({
+      action: 'loginStep',
+      kind: s.kind,
+      emails: s.emails ?? shownEmails(),
+      typed: s.typed ?? '',
+      // A password or code step that shows no username field, whose page names the account by its email if any.
+      alone: s.kind === 'code' || (s.kind === 'password' && s.field.type === 'password'),
+      // Whether there's a button that signs in: without one, nothing signs in by itself (the picker still fills).
+      submit: s.kind === 'google' || s.kind === 'chooser' || Boolean(submitFor(s.field)),
+      google: s.kind === 'google' || Boolean(googleButton()),
+    })
+    // Both settings off: nothing more to look for on this page.
+    if (r?.off) return watcher.disconnect()
+    if (r?.choose) return chooseAccount(r.choose)
+    if (r?.nonce && reported === s.field && s.field.isConnected) {
+      offer = { nonce: r.nonce, field: s.field }
+      closed = false
+      showPicker(s.field)
+    }
+  }
+  // Steps often come without a new page (Google's username, password and code pages are one app), so the page is
+  // looked at again a moment after it changes.
+  // At most 1.5 s late, though: a page that never stops changing (a ticker, an animation) still gets looked at.
+  let timer = 0
+  let pending = 0
+  const watcher = new MutationObserver(() => {
+    clearTimeout(timer)
+    pending ||= Date.now()
+    timer = setTimeout(report, Date.now() - pending > 1500 ? 0 : 400)
+  })
+  watcher.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style', 'hidden', 'type', 'disabled'] })
+  report()
+  // And once more after a moment, for a page whose fields were laid out (or styled into view) after it went idle
+  // without anything changing in its tree.
+  setTimeout(report, 1500)
+  // Back to this page from the history: a step anew.
+  addEventListener('pageshow', (e) => {
+    if (!e.persisted) return
+    reported = null
+    report()
+  })
+
+  /** The picker under (or, without room, over) `at`, in the top layer: over the page's dialogs and whatever it
+   *  stacks, and out of reach of its styles (the shadow root is closed, the frame another origin). */
+  function showPicker(at) {
+    if (!offer || !at?.isConnected) return
+    if (pick?.field === at) return placePicker()
+    hidePicker()
+    attach()
+    const box = document.createElement('div')
+    box.className = 'picker'
+    box.setAttribute('popover', 'manual')
+    const frame = document.createElement('iframe')
+    frame.title = 'Plaintext: choose a login'
+    frame.src = `${chrome.runtime.getURL('picker.html')}#${offer.nonce}`
+    box.append(frame)
+    root.append(box)
+    try {
+      box.showPopover()
+    } catch {}
+    pick = { box, frame, field: at }
+    placePicker()
+  }
+  ownUiBox = () => pick?.box.getBoundingClientRect() ?? null
+  function hidePicker() {
+    pick?.box.remove()
+    pick = null
+  }
+  /** The frame's card is inset in it (12px from the top, 14px from the left, 20px from the bottom: room for its
+   *  shadow, picker.css), so the card lines up with the field's left edge, 4px from it. */
+  function placePicker() {
+    if (!pick) return
+    if (!pick.field.isConnected || !usable(pick.field)) return hidePicker()
+    const r = pick.field.getBoundingClientRect()
+    const h = pick.box.offsetHeight
+    const below = r.bottom + h - 8 <= innerHeight || r.top < h
+    pick.box.style.top = `${below ? r.bottom - 8 : r.top - h + 16}px`
+    pick.box.style.left = `${Math.max(0, Math.min(r.left - 14, innerWidth - pick.box.offsetWidth))}px`
+  }
+
+  document.addEventListener(
+    'keydown',
+    (e) => {
+      if (!pick || !e.isTrusted || e.target !== pick.field) return
+      // Down from the field into the list; Escape closes it. Firefox doesn't let a page's script move the focus into
+      // the extension's frame, so there the field keeps it, and ↑, ↓ and Enter move along the list and pick through
+      // the background (the list shows which row they're on).
+      if (pick.keys && /^(ArrowDown|ArrowUp|Enter)$/.test(e.key)) {
+        e.preventDefault()
+        e.stopPropagation()
+        ask({ action: 'pickerKey', key: e.key })
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault()
+        pick.frame.focus()
+        if (document.activeElement !== host) {
+          pick.keys = true
+          ask({ action: 'pickerKey', key: e.key })
+        }
+      } else if (e.key === 'Escape') {
+        closed = true
+        hidePicker()
+      }
+    },
+    true,
+  )
+  // Typing in the field means signing in by hand; a click elsewhere closes it too. (A click in the frame never
+  // reaches this page.)
+  document.addEventListener('input', (e) => e.isTrusted && pick && e.target === pick.field && hidePicker(), true)
+  document.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (e.isTrusted) closed = false
+      if (pick && e.target !== pick.field && e.target !== host) hidePicker()
+    },
+    true,
+  )
+
+  chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+    if (sender.id !== chrome.runtime.id || sender.tab) return false
+    // The keyboard shortcut's question: which step, and what the page says about the account.
+    if (msg.action === 'hints') {
+      const s = loginStep()
+      reply({ kind: s?.kind ?? null, emails: shownEmails(), typed: s?.typed ?? '' })
+    }
+    if (msg.action !== 'picker') return false
+    if (msg.op === 'size' && pick) {
+      pick.box.style.height = `${msg.h}px`
+      placePicker()
+    }
+    if (msg.op === 'hide' || msg.op === 'quiet') {
+      hidePicker()
+      offer = null
+    }
+    // Escape in the list: back to the field, without the list coming straight back.
+    if (msg.op === 'back') {
+      const f = pick?.field
+      closed = true
+      hidePicker()
+      f?.focus()
+    }
+    if (msg.op === 'clickGoogle') googleButton()?.click()
+    return false
+  })
+
   // ---------- The mark in login fields ----------
 
   const NS = 'http://www.w3.org/2000/svg'
   const mark = document.createElement('button')
   mark.className = 'mark'
-  mark.setAttribute('aria-label', 'Fill with Plaintext')
-  mark.title = 'Fill with Plaintext'
+  mark.setAttribute('aria-label', 'Sign in with Plaintext')
+  mark.title = 'Sign in with Plaintext'
   const svg = document.createElementNS(NS, 'svg')
   svg.setAttribute('viewBox', '0 0 32 32')
   for (const [tag, attrs] of [['circle', { cx: 16, cy: 13, r: 4.5 }], ['path', { d: 'M13.6 15.5h4.8l1.4 9h-7.6z' }]]) {
@@ -426,8 +868,18 @@
   // Keep the field focused while the mark is clicked.
   mark.addEventListener('mousedown', (e) => e.preventDefault())
   mark.addEventListener('click', async (e) => {
-    if (!e.isTrusted) return
-    // Filling happens in Plaintext's own popup, which a page can't cover or restyle.
+    if (!e.isTrusted || !field) return
+    const at = field
+    closed = false
+    // The picker, even where it was closed with Not now; it's the extension's own frame, which the page can't read.
+    if (offer) return showPicker(at)
+    const s = loginStep()
+    const r = await ask({ action: 'pickerOpen', kind: s?.kind ?? (at.type === 'password' ? 'password' : codeLike(at) ? 'code' : 'username'), emails: shownEmails(), typed: s?.typed ?? '', google: Boolean(googleButton()) })
+    if (r?.nonce) {
+      offer = { nonce: r.nonce, field: at }
+      return showPicker(at)
+    }
+    // The picker is off: filling happens in Plaintext's own popup, which a page can't cover or restyle.
     const opened = await ask({ action: 'openPopup' })
     if (opened === 'menu') note('Open Plaintext from the browser’s menu, under Extensions, to choose a login.')
     else if (!opened) {
@@ -436,6 +888,7 @@
     }
   })
   function place() {
+    placePicker()
     if (!field?.isConnected) return hideMark()
     const r = field.getBoundingClientRect()
     mark.style.top = `${r.top + (r.height - 22) / 2}px`
@@ -450,12 +903,14 @@
     (e) => {
       const t = e.target
       if (!(t instanceof HTMLInputElement) || !usable(t)) return
-      const isLogin = t.type === 'password' || (TEXTY.includes(t.type) && passwords(t.form ?? document).length && usernameFor(passwords(t.form ?? document)[0]) === t) || (codeLike(t) && loginFields().otp === t)
+      const isLogin = t === reported || t.type === 'password' || (TEXTY.includes(t.type) && passwords(t.form ?? document).length && usernameFor(passwords(t.form ?? document)[0]) === t) || (codeLike(t) && loginFields().otp === t)
       if (!isLogin || t.getBoundingClientRect().width < 80) return
       field = t
       attach()
       root.append(mark)
       place()
+      // The picker offered for this step comes back with the focus (unless the person closed it with Escape).
+      if (offer && !closed && !pick) showPicker(t)
     },
     true,
   )

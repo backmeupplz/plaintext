@@ -15,7 +15,7 @@ case "$(uname -s)/$(uname -m)" in
   *)
     echo "Plaintext has no prebuilt binary for $(uname -s) $(uname -m) yet." >&2
     echo "On Windows, download plaintext-x86_64-pc-windows-gnu.zip from https://github.com/$repo/releases/latest" >&2
-    echo "Anywhere else, build it from source: cargo install --git https://github.com/$repo plaintext-cli" >&2
+    echo "Anywhere else, build it from source: cargo install --locked plaintext-cli" >&2
     exit 1
     ;;
 esac

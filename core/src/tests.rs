@@ -712,6 +712,35 @@ fn audit_rejected_roster_still_pins() {
     assert!(!a.contacts.contains_key("carol"), "a rejected roster pinned carol to the server's key; server then read {leaked:?}");
 }
 
+/// A roster pins nobody (#1611), so another owner may list a member under other keys than the ones this owner pins
+/// later from the directory. Sharing with them again is then refused while the pin is unverified (the directory's word
+/// against the roster's), and replaces the vault key once it's verified.
+#[test]
+fn regrant_under_other_keys_than_the_pin() {
+    let (mut a, m, carol, fake) = (Keyring::new("alice"), Keyring::new("mallory"), Keyring::new("carol"), Keyring::new("carol"));
+    let (am, mm) = (a.me(), m.me());
+    let (_, nv) = Vault::create_with(&mm, "x", vec![mm.member(Role::Owner), am.member(Role::Owner), fake.me().member(Role::Reader)]).unwrap();
+    let mut v = Vault::new(serde_json::from_slice::<Roster>(&nv.roster.body.0).unwrap().vault_id);
+    v.apply(&Log::new(&nv).full("alice"), &mut a, 0).unwrap();
+    assert!(a.contacts.is_empty(), "nobody in the roster was pinned");
+    a.pin_identity(&carol.identity(Kind::Human, None)).unwrap();
+    assert_eq!(v.grant(&am, &a, "carol", Role::Writer, None, None, 0).err(), Some(Error::KeyChanged("carol".into())));
+    a.mark_verified("carol");
+    // The newest roster is still checked: on its own, version 0 lists a carol other than the verified one.
+    assert_eq!(Vault::new(v.id).apply(&Log::new(&nv).full("alice"), &mut a.clone(), 0).err(), Some(Error::KeyChanged("carol".into())));
+    let g = v.grant(&am, &a, "carol", Role::Reader, None, None, 0).unwrap();
+    assert!(g.rotation.is_some(), "a new key, which the made-up carol's holder doesn't get");
+    let r: Roster = serde_json::from_slice(&g.roster.body.0).unwrap();
+    assert!(r.members.iter().any(|m| m.username == "carol" && m.sign_pk == carol.me().sign_pk()));
+    assert!(g.keys.iter().any(|k| k.username == "carol") && r.epoch == 1);
+    // Version 0 still lists the made-up carol: a new device of either reads the chain from there, and opens it.
+    let mut log = Log::new(&nv);
+    log.roster(&g);
+    let mut c = carol.clone();
+    Vault::new(v.id).apply(&log.full("carol"), &mut c, 0).unwrap();
+    Vault::new(v.id).apply(&log.full("alice"), &mut a.clone(), 0).unwrap();
+}
+
 #[test]
 fn audit_agent_accepts_vault_from_servers_own_owner() {
     let mut owner = Keyring::new("alice");
@@ -848,8 +877,8 @@ fn audit_expired_owner_makes_history_unverifiable() {
 fn audit_invite_proof_loses_to_server_prepin() {
     let mut admin = Keyring::new("admin");
     let (_, code) = admin.new_invite();
-    // Before the invitee signs up, the server lists a vault of its own in admin's account,
-    // roster v0 signed by its own "newbie". Syncing it pins "newbie" with no user action.
+    // Before the invitee signs up, the server lists a vault of its own in admin's account, roster v0 signed by its own
+    // "newbie". Syncing it pins nobody (#1611): a roster's entry isn't the member's own word.
     let mut fake = Keyring::new("newbie");
     fake.pin_identity(&admin.identity(Kind::Human, None)).unwrap();
     let fm = fake.me();
@@ -858,16 +887,25 @@ fn audit_invite_proof_loses_to_server_prepin() {
     let g = fv.grant(&fm, &fake, "admin", Role::Reader, None, None, 0).unwrap();
     log.roster(&g);
     Vault::new(fv.id).apply(&log.full("admin"), &mut admin, 0).unwrap();
+    assert!(admin.contacts.is_empty(), "a roster pins nobody");
+    // The server's directory, though, is first use: it lists its "newbie" before the real one signs up.
+    let mut admin2 = admin.clone();
+    admin2.pin_identity(&fake.identity(Kind::Human, None)).unwrap();
     // The real newbie signs up with the code; the proof checks out.
     let (_, s) = signup("newbie", "pw", Some(&code)).unwrap();
     let user = UserInfo { identity: s.request.identity.clone(), admin: false, disabled: false, invite: s.request.invite.clone() };
     // Neither wins silently: the proof only shows that whoever held the code made
     // this identity, and the server chose which name it's listed under.
-    let (done, conflicts) = admin.verify_invitees(&[user]);
+    let (done, conflicts) = admin2.verify_invitees(std::slice::from_ref(&user));
     assert!(done.is_empty());
     assert_eq!(conflicts, vec!["newbie".to_string()], "the conflict is reported");
-    assert_eq!(admin.contacts["newbie"].sign_pk, fm.sign_pk(), "the earlier pin is kept until the user compares fingerprints");
-    assert!(!admin.invites.is_empty(), "the invite stays, so it verifies once the pin is fixed");
+    assert_eq!(admin2.contacts["newbie"].sign_pk, fm.sign_pk(), "the earlier pin is kept until the user compares fingerprints");
+    assert!(!admin2.invites.is_empty(), "the invite stays, so it verifies once the pin is fixed");
+    // With only the vault seen, the real newbie is verified, and the server's vault can't list its own one again.
+    let (done, conflicts) = admin.verify_invitees(&[user]);
+    assert_eq!((done, conflicts), (vec!["newbie".to_string()], vec![]));
+    assert!(admin.contacts["newbie"].verified && admin.contacts["newbie"].sign_pk == s.keyring.me().sign_pk());
+    assert!(matches!(Vault::new(fv.id).apply(&log.full("admin"), &mut admin, 0), Err(Error::KeyChanged(n)) if n == "newbie"));
 }
 
 #[test]

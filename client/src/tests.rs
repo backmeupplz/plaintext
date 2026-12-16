@@ -196,6 +196,8 @@ struct Evil {
     listings: std::cell::Cell<u32>,
     /// A vault to list as a child agent's (`child_vaults`) instead of among the account's own.
     as_child: std::cell::Cell<Option<Hex>>,
+    /// A vault to list among the account's own, which it may not be in (its pulls `replay` a forged one).
+    listed: std::cell::Cell<Option<Hex>>,
     /// Answer this method on exactly this path with this status instead.
     fail: std::cell::RefCell<Option<(&'static str, String, u16)>>,
 }
@@ -229,6 +231,9 @@ impl Transport for Evil {
             if let Some(c) = self.as_child.get() {
                 acct.vaults.retain(|v| *v != c);
                 acct.child_vaults.push(c);
+            }
+            if let Some(l) = self.listed.get().filter(|l| !acct.vaults.contains(l) && self.as_child.get() != Some(*l)) {
+                acct.vaults.push(l);
             }
             return Ok((status, serde_json::to_vec(&acct).unwrap()));
         }
@@ -504,7 +509,7 @@ fn add_member_never_lowers() {
 }
 
 fn evil(url: &str) -> Evil {
-    Evil { inner: Http::new(url), old_keyring: Default::default(), hide: Default::default(), replay: Default::default(), files_now: Default::default(), listings: Default::default(), as_child: Default::default(), fail: Default::default() }
+    Evil { inner: Http::new(url), old_keyring: Default::default(), hide: Default::default(), replay: Default::default(), files_now: Default::default(), listings: Default::default(), as_child: Default::default(), listed: Default::default(), fail: Default::default() }
 }
 
 /// A server can't shake off a vault's rollback guard by listing the vault as a child agent's and then as a real
@@ -754,6 +759,66 @@ fn hosted_server_and_several_servers() {
     let (sk2, _) = join(proxied(), "gina", "other pw", None, "t");
     assert!(Session::login(proxied(), &derive("other pw", &sk2), "t").is_ok());
     assert_eq!(status(Session::login(Http::new(&url2), &derive("other pw", &sk2), "t")), 401);
+}
+
+/// A sign-up link's campaign code (`?c=`) is only a per-day counter: the stats count every new person, and those that
+/// came with a valid code, but never agents, nothing on the account keeps it, and only the stats token reads them.
+#[test]
+fn signup_counts() {
+    struct Campaign(&'static str, &'static str);
+    impl Transport for Campaign {
+        fn send(&self, method: &str, path: &str, token: Option<&str>, body: Option<Vec<u8>>) -> Result<(u16, Vec<u8>)> {
+            Http::new(self.0).send(method, &if path == "/v1/signup" { format!("{path}?{}", self.1) } else { path.into() }, token, body)
+        }
+
+        fn host(&self) -> String {
+            Http::new(self.0).host()
+        }
+    }
+    const TOKEN: &str = "a-stats-token-of-at-least-32-chars";
+    let (url, path) = server_with(plaintext_server::Config { open_signup: true, stats_token: Some(TOKEN.into()), ..Default::default() });
+    let url: &'static str = url.leak();
+    let stats = |token: &str| {
+        let (code, body) = Http::new(url).send("GET", "/v1/stats", Some(token), None).unwrap();
+        (code, serde_json::from_slice::<serde_json::Value>(&body).unwrap_or_default())
+    };
+    let (_, mut ann) = join(Campaign(url, "c=tp1-a"), "ann", "ann pw", None, "t");
+    join(Campaign(url, "x=1&c=tp1-a&c=other"), "bob", "bob pw", None, "t");
+    join(Campaign(url, "c=no%20spaces"), "cat", "cat pw", None, "t");
+    join(Campaign(url, "c="), "dan", "dan pw", None, "t");
+    join(Http::new(url), "eve", "eve pw", None, "t");
+    ann.create_agent("ann-bot").unwrap().1.unwrap();
+    assert_eq!(status(Session::signup(Campaign(url, "c=tp1-a"), "eve", "pw", None, "t")), 409, "a failed sign-up counts nothing");
+    assert_eq!(stats(&TOKEN[1..]).0, 404, "not without the token");
+    assert_eq!(Http::new(url).send("GET", "/v1/stats", None, None).unwrap().0, 404);
+    let (code, stats) = stats(TOKEN);
+    assert_eq!(code, 200);
+    let today = stats["accounts"][0]["day"].as_str().unwrap().to_string();
+    assert_eq!(stats, serde_json::json!({"accounts": [{"day": today, "count": 5}], "campaigns": [{"day": today, "campaign": "tp1-a", "count": 2}]}));
+    assert_eq!(count(&path, "SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name LIKE '%campaign%'"), 0);
+
+    // A day's distinct codes stop at 200; the accounts are still counted.
+    let db = plaintext_server::open_db(path.to_str().unwrap()).unwrap();
+    for i in 1..200 {
+        db.execute("INSERT INTO signup_counts VALUES(date('now'), ?, 1)", [format!("x{i}")]).unwrap();
+    }
+    drop(db);
+    join(Campaign(url, "c=late"), "fay", "fay pw", None, "t");
+    join(Campaign(url, "c=tp1-a"), "gus", "gus pw", None, "t");
+    assert_eq!(count(&path, "SELECT count FROM signup_counts WHERE campaign = '' AND day = date('now')"), 7);
+    assert_eq!(count(&path, "SELECT COUNT(*) FROM signup_counts WHERE campaign = 'late'"), 0);
+    assert_eq!(count(&path, "SELECT count FROM signup_counts WHERE campaign = 'tp1-a'"), 3);
+
+    // Without a token nobody reads them; a new table starts from the people already there.
+    let (url2, path2) = server();
+    join(Http::new(&url2), "admin", "admin pw", Some("first-run-code"), "t");
+    assert_eq!(Http::new(&url2).send("GET", "/v1/stats", Some(""), None).unwrap().0, 404);
+    let (url3, _) = server_with(plaintext_server::Config { stats_token: Some(String::new()), ..Default::default() });
+    assert_eq!(Http::new(&url3).send("GET", "/v1/stats", None, None).unwrap().0, 404, "an empty token opens nothing");
+    let db = plaintext_server::open_db(path2.to_str().unwrap()).unwrap();
+    db.execute_batch("DROP TABLE signup_counts").unwrap();
+    drop(db);
+    assert_eq!(count(&path2, "SELECT count FROM signup_counts WHERE campaign = ''"), 1);
 }
 
 /// A proxy that rewrites `Host` makes the login after signup fail, but the
@@ -1143,9 +1208,17 @@ fn plans() {
     assert_eq!(set(Some(lapsed.clone())), 200);
     let err = bob.put_item(&v, plaintext_core::new_item_id(), item("New", "n3w")).unwrap_err();
     assert!(matches!(&err, Error::Server(507, m) if m.contains("plan")), "{err}");
-    let mut bot = Session::login(Http::new(&url), &derive_agent(&bot), "ci").unwrap();
+    let bot_key = bot;
+    let mut bot = Session::login(Http::new(&url), &derive_agent(&bot_key), "ci").unwrap();
     bot.sync().unwrap();
     assert_eq!(status(bot.put_item(&v, plaintext_core::new_item_id(), item("Bot", "b0t"))), 507, "an agent writes into its owner's account");
+    // A stolen session's bytes in the agent's keyring are put back even so: the repair outgrows neither copy it has.
+    let thief = Session::login(Http::new(&url), &derive_agent(&bot_key), "ci").unwrap();
+    let acct: AccountResponse = thief.call("GET", "/v1/account", NONE).unwrap();
+    thief.call::<()>("PUT", "/v1/account/keyring", Some(&KeyringPut { expected_counter: acct.keyring_counter, keyring: B64(vec![7; 300]), keep_previous: false })).unwrap();
+    // (The sync reports the 507 of the bot's addition still waiting.)
+    let _ = bot.sync();
+    assert!(Keyring::open(&bot.account, &bot.call::<AccountResponse>("GET", "/v1/account", NONE).unwrap().keyring.0).is_ok());
     // Reports the 507 of the addition still waiting, but the delete is sent on its own.
     let _ = bob.delete_item(&v, gone);
     assert_eq!(items(), 1, "deleting still works");
@@ -1371,6 +1444,8 @@ fn checkout() {
 
     // Paying through the link starts a new subscription under a new customer: the one
     // it replaces, which may still be retrying its renewal, is cancelled and untied.
+    // (A link can't carry the metadata a server-made session has, so no checkout needs it here, however late.)
+    plaintext_server::open_db(path.to_str().unwrap()).unwrap().execute("UPDATE rules_since SET since = 0", []).unwrap();
     let checkout = serde_json::json!({ "type": "checkout.session.completed", "data": { "object": { "mode": "subscription", "payment_status": "paid", "created": 200, "customer": "cus_2", "client_reference_id": hex::encode(bob.account.id), "subscription": "sub_new" } } });
     assert_eq!(send_stripe(&url, &checkout, now(), secret), 200);
     let call = stripe_calls.recv_timeout(std::time::Duration::from_secs(5)).unwrap();
@@ -1521,7 +1596,7 @@ fn checkout_sessions() {
     let call = calls.recv_timeout(std::time::Duration::from_secs(5)).unwrap();
     assert!(call.starts_with("post /v1/checkout/sessions ") && call.contains("\r\nauthorization: bearer rk_test\r\n"), "{call}");
     let trial_end = format!("subscription_data%5Btrial_end%5D={}", trial.until.unwrap() - 7200);
-    for p in ["mode=subscription", "line_items%5B0%5D%5Bprice%5D=price_month", &format!("client_reference_id={bob_id}"), "success_url=https%3A%2F%2Fgetplaintext.org%2Fsubscribed%2F", &trial_end] {
+    for p in ["mode=subscription", "line_items%5B0%5D%5Bprice%5D=price_month", &format!("client_reference_id={bob_id}"), &format!("metadata%5Baccount%5D={bob_id}"), "success_url=https%3A%2F%2Fgetplaintext.org%2Fsubscribed%2F", &trial_end] {
         assert!(call.contains(p), "{p}: {call}");
     }
     bob.sync().unwrap();
@@ -1541,8 +1616,25 @@ fn checkout_sessions() {
 
     // A Stripe trial's checkout costs nothing yet: it ties the customer (no second checkout), but the trial stays.
     assert_eq!(set(trial.clone()), 200);
-    let checkout = serde_json::json!({ "type": "checkout.session.completed", "data": { "object": { "mode": "subscription", "payment_status": "no_payment_required", "created": 100, "customer": "cus_t", "client_reference_id": bob_id, "subscription": "sub_t" } } });
+    let made = |customer: &str, created: u64, meta: serde_json::Value| serde_json::json!({ "type": "checkout.session.completed", "data": { "object": {
+        "mode": "subscription", "payment_status": "no_payment_required", "created": created, "customer": customer, "client_reference_id": bob_id, "subscription": format!("sub_{customer}"), "metadata": meta } } });
+    // Checkouts made from an hour after the server first started with the rule on (sessions made
+    // before it lack the metadata).
+    let later = now() + 2 * 86400;
+    // Only a checkout the server made counts: one from anywhere else on the Stripe account (a
+    // Payment Link or trial link naming bob's id, say) lacks the account it writes into the metadata.
+    for meta in [serde_json::json!({}), serde_json::json!({ "account": hex::encode(alice.account.id) })] {
+        assert_eq!(send_stripe(&url, &made("cus_f", later, meta), now(), secret), 200);
+        bob.sync().unwrap();
+        assert_eq!(bob.checkout, session, "not tied");
+    }
+    // One made before then still counts, and a later one replaces it.
+    assert_eq!(send_stripe(&url, &made("cus_old", 100, serde_json::Value::Null), now(), secret), 200);
+    bob.sync().unwrap();
+    assert_eq!(bob.checkout, None);
+    let checkout = made("cus_t", later, serde_json::json!({ "account": bob_id }));
     assert_eq!(send_stripe(&url, &checkout, now(), secret), 200);
+    assert!(calls.recv_timeout(std::time::Duration::from_secs(5)).unwrap().starts_with("delete /v1/subscriptions/sub_cus_old "));
     bob.sync().unwrap();
     assert_eq!(bob.plan, Some(trial.clone()));
     assert_eq!((bob.checkout.clone(), quota(&bob)), (None, Some(MB)));
@@ -1680,12 +1772,13 @@ fn store_billing() {
     assert_eq!(notify("DID_FAIL_TO_RENEW", at(serde_json::json!({})), grace.clone()), 200);
     alice.sync().unwrap();
     assert!(!alice.lapsed && alice.plan.clone().unwrap().until.unwrap() > now() + 16 * 86400);
+    let key = AgentKey::parse(&alice.create_agent("alice-bot").unwrap().0.encode()).unwrap();
     std::thread::sleep(std::time::Duration::from_millis(2));
     assert_eq!(notify("REFUND", at(serde_json::json!({ "revocationDate": now() * 1000 })), grace), 200);
     alice.sync().unwrap();
     assert!(alice.lapsed);
+    assert_eq!(status(alice.create_agent("alice-bot2")), 507, "an agent's account counts against its person");
     // Agents use their owner's plan.
-    let key = AgentKey::parse(&alice.create_agent("alice-bot").unwrap().0.encode()).unwrap();
     let mut bot = Session::login(Http::new(&url), &derive_agent(&key), "ci").unwrap();
     assert_eq!(buy(&bot, tx(&alice.account.id, serde_json::json!({ "originalTransactionId": "2000000899999999" }))), 403);
     bot.sync().unwrap();
@@ -1831,6 +1924,10 @@ fn storage_quota() {
     assert_eq!(alice.download_file(&personal, &big).unwrap().len(), 300_000);
     alice.collect_files(&personal, FILE_GRACE).unwrap();
     assert_eq!(status(alice.download_file(&personal, &big)), 404);
+    // The server holds it a week more, still counted, in case it was deleted by someone else's hand.
+    assert_eq!(status(alice.sync()), 507);
+    assert_eq!(count(&path, "SELECT COUNT(*) FROM held_files"), 1);
+    exec(&path, "DELETE FROM held_files"); // the week over (`cleanup`)
     alice.sync().unwrap();
     assert!(!alice.vaults[&personal].has_changes(), "the room went to the refused change");
     let acct: AccountResponse = alice.call("GET", "/v1/account", NONE).unwrap();
@@ -2382,9 +2479,17 @@ fn leaving_a_vault() {
     alice.pin_user("carol").unwrap();
     let stale = alice.vaults[&fam].grant(&alice.me(), &alice.keyring, "carol", Role::Reader, None, None, now()).unwrap();
     assert_eq!(status(alice.call::<()>("POST", &format!("/v1/vaults/{fam}/roster"), Some(&stale))), 409);
+    let left = format!("SELECT someone_left FROM vaults WHERE id = x'{fam}'");
+    assert_eq!(count(&path, &left), 1);
+    let pulled: VaultResponse = alice.call("GET", &format!("/v1/vaults/{fam}"), NONE).unwrap();
+    assert_eq!(pulled.gone, ["bob", "bob-bot"]);
     alice.sync().unwrap();
     let r = alice.vaults[&fam].roster.clone().unwrap();
     assert_eq!((r.epoch, r.members.len()), (1, 1));
+    // Her new roster leaves nobody gone, so pulls parse no roster again.
+    assert_eq!(count(&path, &left), 0);
+    let pulled: VaultResponse = alice.call("GET", &format!("/v1/vaults/{fam}"), NONE).unwrap();
+    assert!(pulled.gone.is_empty());
     // Every roster keeps an owner and a real key check.
     let me = alice.me();
     let tweak = |f: &dyn Fn(&mut Roster)| {
@@ -2883,7 +2988,7 @@ fn only_the_vaults_current_creator_owner_is_held_to_it() {
 /// it counts against (#996).
 #[test]
 fn a_shut_out_or_expired_payer_jams_nobody() {
-    let (url, path) = server_with(plaintext_server::Config { open_signup: true, quota: Some(450_000), ..Default::default() });
+    let (url, path) = server_with(plaintext_server::Config { open_signup: true, quota: Some(460_000), ..Default::default() });
     join(Http::new(&url), "admin", "admin pw", None, "t");
     let (_, mut bob) = join(Http::new(&url), "bob", "bob pw", None, "t");
     let (csk, mut carol) = join(Http::new(&url), "carol", "carol pw", None, "t");
@@ -4557,13 +4662,120 @@ fn an_older_snapshot_drops_a_delete_the_server_already_applied() {
     let _ = std::fs::remove_file(&path);
 }
 
+/// What a stolen session token alone can do is undone or held back (DESIGN "Known limits", #1604): an account the
+/// admin disables can be turned back on, a disabled account's links stop opening, keyring bytes that don't open
+/// lock nobody out, and an attachment deleted while its item still lists it comes back.
+#[test]
+fn stolen_session_damage_is_undone() {
+    let (url, path) = server();
+    let (_, mut alice) = join(Http::new(&url), "alice", "alice pw", Some("first-run-code"), "laptop");
+    let code = alice.invite().unwrap();
+    let (bsk, mut bob) = join(Http::new(&url), "bob", "bob pw", Some(&code), "phone");
+    bob.sync().unwrap();
+
+    // Disabled, bob's links stop opening; enabled again, they open, and he signs in. His agents stay off.
+    bob.create_agent("bob-bot").unwrap().1.unwrap();
+    bob.create_agent("bob-kid").unwrap().1.unwrap();
+    exec(&path, "UPDATE accounts SET parent = 'bob-bot' WHERE username = 'bob-kid'");
+    let link = bob.create_link(LINK_PAGE, &url, &item("Door code", "4711-door"), now() + 600, None).unwrap();
+    let rest = link.split('#').nth(1).unwrap();
+    let parts: Vec<&str> = rest.rsplitn(3, '/').collect();
+    let (frag, lid) = (parts[0], parts[1].parse::<Hex>().unwrap());
+    alice.disable_user("bob").unwrap();
+    assert_eq!(status(open_link(&Http::new(&url), &lid, frag)), 404);
+    assert_eq!(status(Session::login(Http::new(&url), &derive("bob pw", &bsk), "t")), 401);
+    assert_eq!(status(alice.enable_user("bob-bot")), 409, "not while its owner is off");
+    assert_eq!(status(alice.enable_user("nobody")), 404);
+    alice.enable_user("bob").unwrap();
+    assert_eq!(status(alice.enable_user("bob")), 409, "only a disabled one");
+    let mut bob = login(&url, "bob pw", &bsk);
+    bob.sync().unwrap();
+    assert_eq!(open_link(&Http::new(&url), &lid, frag).unwrap().password, "4711-door");
+    assert_eq!(status(bob.enable_user("bob-bot")), 403, "admins only");
+    assert_eq!(status(alice.enable_user("bob-kid")), 409, "a child agent is off for good");
+    assert_eq!(count(&path, "SELECT COUNT(*) FROM accounts WHERE username LIKE 'bob-%' AND disabled = 0"), 0);
+    alice.enable_user("bob-bot").unwrap();
+
+    // Keyring bytes that don't open, however often a stolen session writes them, lock nobody out: the server kept
+    // the copy from before that session first wrote, which the next save puts back.
+    let junk_of = |s: &Session<Http>, n: usize| {
+        for _ in 0..2 {
+            let acct: AccountResponse = s.call("GET", "/v1/account", NONE).unwrap();
+            s.call::<()>("PUT", "/v1/account/keyring", Some(&KeyringPut { expected_counter: acct.keyring_counter, keyring: B64(vec![7; n]), keep_previous: false })).unwrap();
+        }
+    };
+    let junk = |s: &Session<Http>| junk_of(s, 300);
+    let opens = |s: &Session<Http>| Keyring::open(&s.account, &s.call::<AccountResponse>("GET", "/v1/account", NONE).unwrap().keyring.0).is_ok();
+    junk(&bob);
+    assert!(!opens(&bob));
+    let mut b2 = login(&url, "bob pw", &bsk);
+    b2.sync().unwrap();
+    assert!(opens(&b2));
+    // What another session saved last is what comes back.
+    let code = alice.invite().unwrap();
+    join(Http::new(&url), "carol", "carol pw", Some(&code), "t");
+    b2.pin_user("carol").unwrap();
+    b2.save_keyring().unwrap();
+    junk(&bob);
+    let mut b3 = login(&url, "bob pw", &bsk);
+    assert!(b3.keyring.contacts.contains_key("carol"));
+    // Putting it back keeps no junk, so the thief's next write still leaves a good copy kept, and a keyring past the
+    // free 256 KiB (these bytes stand in for a big one) isn't kept either: the copy kept before stays.
+    b3.sync().unwrap();
+    assert!(opens(&b3));
+    junk_of(&b3, 300_000);
+    junk(&bob);
+    assert!(login(&url, "bob pw", &bsk).keyring.contacts.contains_key("carol"));
+    // An account none is kept for yet (made after the migration seeded them, an agent that never pinned anyone) keeps
+    // the keyring a first junk write replaces, even one that claims to replace junk.
+    let code = alice.invite().unwrap();
+    let (dsk, dave) = join(Http::new(&url), "dave", "dave pw", Some(&code), "t");
+    exec(&path, "UPDATE accounts SET keyring_prev = NULL, keyring_by = NULL WHERE username = 'dave'");
+    for _ in 0..2 {
+        let acct: AccountResponse = dave.call("GET", "/v1/account", NONE).unwrap();
+        dave.call::<()>("PUT", "/v1/account/keyring", Some(&KeyringPut { expected_counter: acct.keyring_counter, keyring: B64(vec![7; 300]), keep_previous: true })).unwrap();
+    }
+    assert!(!opens(&dave));
+    login(&url, "dave pw", &dsk).sync().unwrap();
+    assert!(opens(&dave));
+    // A session that holds the keyring already puts its own copy back; so does one resumed.
+    junk(&bob);
+    bob.sync().unwrap();
+    assert!(opens(&bob));
+    junk(&bob);
+    let account = Account { id: bob.account.id, account_key: bob.account.account_key.clone() };
+    Session::resume(Http::new(&url), bob.token.clone(), account).unwrap().sync().unwrap();
+    assert!(opens(&bob));
+
+    // An attachment deleted by a stolen session comes back with bob's next listing, as long as an item lists it; its
+    // bytes can't be swapped either.
+    let personal = bob.default_vault().unwrap();
+    let f = bob.upload_file(&personal, "id.pdf", b"passport").unwrap();
+    bob.put_item(&personal, plaintext_core::new_item_id(), Item { files: vec![f.clone()], ..item("ID", "x") }).unwrap();
+    let path_f = format!("/v1/vaults/{personal}/files/{}", f.id);
+    assert_eq!(status(block_on(raw_async(&bob.t, "PUT", &path_f, Some(&bob.token), Some(b"forged".to_vec())))), 409);
+    let gone = bob.upload_file(&personal, "unlisted.pdf", b"junk").unwrap();
+    for id in [&f.id, &gone.id] {
+        bob.call::<()>("DELETE", &format!("/v1/vaults/{personal}/files/{id}"), NONE).unwrap();
+    }
+    let listed = |s: &Session<Http>| s.files(&personal).unwrap().files.into_iter().map(|f| f.id).collect::<Vec<_>>();
+    assert!(!listed(&bob).contains(&f.id));
+    bob.files_listed.clear();
+    bob.sync().unwrap();
+    assert!(listed(&bob).contains(&f.id) && !listed(&bob).contains(&gone.id), "one no item lists stays deleted");
+    assert_eq!(bob.download_file(&personal, &f).unwrap(), b"passport");
+    let _ = std::fs::remove_file(&path);
+}
+
 /// DESIGN "Signing in with a security key": a key, the approval page, recovery
 /// codes and trusted devices, over real HTTP with a software key.
 #[test]
 fn security_key_for_sign_in() {
     use plaintext_core::crypto::{rp_id, signin_key_add_challenge};
     let (url, path) = server();
-    let (sk, alice) = join(Http::new(&url), "alice", "pw-a", Some("first-run-code"), "laptop");
+    let (sk, mut alice) = join(Http::new(&url), "alice", "pw-a", Some("first-run-code"), "laptop");
+    let code = alice.invite().unwrap();
+    join(Http::new(&url), "bob", "pw-b", Some(&code), "phone");
     let d = derive("pw-a", &sk);
     let host = Http::new(&url).host();
     let rp = rp_id(&host);
@@ -4788,6 +5000,9 @@ fn security_key_for_sign_in() {
     assert_eq!(t.send("POST", &format!("/v1/login/approve/{c}"), None, Some(a)).unwrap().0, 204);
     let (approved, _) = p.finish(None, None).unwrap();
     assert_eq!(status(approved.change_signin_keys(&d, login_ms(), &SigninKeyAction::DirectOnly { on: false })), 403);
+    // Nor use the admin's flag to turn anyone off, or on (#1604).
+    assert_eq!(status(approved.disable_user("bob")), 403);
+    assert_eq!(status(approved.enable_user("bob")), 403);
     // Turning it on ends that session; the recovery codes stay.
     let codes_left = alice.signin_keys().unwrap().codes_left;
     alice.change_signin_keys(&d, login_ms(), &SigninKeyAction::DirectOnly { on: true }).unwrap();
@@ -5153,24 +5368,36 @@ fn files_in_a_bucket() {
     assert_eq!(count(&path, "SELECT COUNT(*) FROM files"), 2);
     assert_eq!(alice.download_file(&personal, &a).unwrap().len(), 60_000);
 
-    // Replacing a file swaps its object; deleting it deletes it.
+    // A file is never replaced (each upload has an id of its own), so a stolen session can't swap its bytes.
     let web: ureq::Agent = ureq::Agent::config_builder().http_status_as_error(false).build().into();
     let put = |body: &[u8]| {
         web.put(format!("{url}/v1/vaults/{personal}/files/{}", a.id)).header("authorization", format!("Bearer {}", alice.token)).send(body).unwrap().status().as_u16()
     };
-    assert_eq!(put(b"replaced"), 204);
-    settles(2);
-    assert!(objects.lock().unwrap().values().any(|b| b == b"replaced"));
-    // Replacing it with something bigger than the room left is refused, and the file stays as it was.
-    assert_eq!(put(&vec![3u8; 99_000]), 507);
-    assert!(objects.lock().unwrap().values().any(|b| b == b"replaced"));
+    assert_eq!(put(b"replaced"), 409);
+    assert_eq!(alice.download_file(&personal, &a).unwrap().len(), 60_000);
+    // Deleting one holds its object for the week, still counted, and its id can't be uploaded again meanwhile.
     alice.delete_file(&personal, &a.id).unwrap();
+    assert!(!alice.files(&personal).unwrap().files.iter().any(|f| f.id == a.id));
+    assert_eq!(put(b"replaced"), 409);
+    assert_eq!(status(alice.upload_file(&personal, "b.pdf", &vec![2u8; 60_000])), 507);
+    std::thread::sleep(std::time::Duration::from_secs(1));
+    assert_eq!(n(), 2, "held");
+    assert_eq!(status(alice.download_file(&personal, &a)), 404);
+    let restore = format!("/v1/vaults/{personal}/files/{}/restore", a.id);
+    alice.call::<()>("POST", &restore, NONE).unwrap();
+    assert_eq!(alice.download_file(&personal, &a).unwrap().len(), 60_000);
+    assert_eq!(status(alice.call::<()>("POST", &restore, NONE)), 404, "nothing held any more");
+    // Once the hold ends, the object goes.
+    alice.delete_file(&personal, &a.id).unwrap();
+    exec(&path, "DELETE FROM held_files"); // the week over (`cleanup`)
     settles(1);
 
-    // A vault deleted with its last member takes its files' objects along.
+    // A vault deleted with its last member takes its files' objects along, held ones too.
     let other = alice.create_vault("Other").unwrap();
     alice.upload_file(&other, "o.pdf", b"other").unwrap();
-    assert_eq!(n(), 2);
+    let held = alice.upload_file(&other, "h.pdf", b"held").unwrap();
+    alice.delete_file(&other, &held.id).unwrap();
+    assert_eq!(n(), 3);
     alice.leave_vault(&other).unwrap();
     settles(1);
     // And so does a deleted account.
@@ -5429,6 +5656,58 @@ fn teams() {
     assert!(wait().starts_with("post /v1/checkout/sessions "), "a new one");
     db().execute("UPDATE teams SET subscription = 'sub_carol'", []).unwrap();
 
+    // Time paid for fewer seats isn't sold again for more (1 seat for a year, then 100 for a
+    // month): a new subscription for more seats gives the team what that one pays for,
+    // whichever of its events comes first.
+    let until = || -> u64 { db().query_row("SELECT until FROM teams", [], |r| r.get(0)).unwrap() };
+    for (i, invoice_first) in [false, true].into_iter().enumerate() {
+        let (sub, made) = (format!("sub_more{i}"), (6000 + i).to_string());
+        db().execute("UPDATE teams SET until = ?", [now() + 365 * 86400]).unwrap();
+        let mut more = theirs(&sub, &carol_hex, &made);
+        more["data"]["object"]["metadata"]["seats"] = "3".into();
+        let month = now() + 30 * 86400;
+        let mut paid = invoice(&sub, "subscription_create", 3, month, now());
+        paid["data"]["object"]["customer"] = format!("cus_{sub}").into();
+        paid["data"]["object"]["parent"]["subscription_details"]["metadata"] = serde_json::json!({ "team": team, "buyer": carol_hex, "made": made });
+        drain();
+        if invoice_first {
+            assert_eq!(send_stripe(&url, &paid, now(), secret), 200);
+            assert!(wait().starts_with("delete /v1/subscriptions/sub_more0 "));
+        } else {
+            assert_eq!(send_stripe(&url, &more, now(), secret), 200);
+            assert!(wait().starts_with("delete /v1/subscriptions/sub_carol "));
+            assert!(until() <= now() + 3 * 86400, "the year paid for fewer seats is gone; a renewal's grace until the invoice comes");
+        }
+        for ev in if invoice_first { [&more, &paid] } else { [&paid, &more] } {
+            assert_eq!(send_stripe(&url, ev, now(), secret), 200);
+        }
+        assert_eq!(until(), month + 3 * 86400, "invoice first: {invoice_first}");
+        assert_eq!(carol.team().unwrap().team.unwrap().seats, 3);
+        db().execute("UPDATE teams SET seats = 2, asked = 2", []).unwrap();
+    }
+    // Fewer seats than before keeps what was paid.
+    db().execute("UPDATE teams SET until = ?", [now() + 365 * 86400]).unwrap();
+    drain();
+    assert_eq!(send_stripe(&url, &theirs("sub_fewer", &carol_hex, "7000"), now(), secret), 200);
+    assert!(wait().starts_with("delete /v1/subscriptions/sub_more1 "));
+    assert!(until() > now() + 300 * 86400);
+    // Nor by raising the seats of a subscription that has paid less by itself (1 seat for a year,
+    // cancelled, then a monthly one for as many seats, raised): its prorated charge covers its month.
+    let month = now() + 30 * 86400;
+    db().execute("UPDATE teams SET subscription = 'sub_ok', sub_until = ?", [month]).unwrap();
+    drain();
+    carol.set_team_seats(5).unwrap();
+    assert_eq!((carol.team().unwrap().team.unwrap().seats, until()), (5, month));
+    carol.set_team_seats(4).unwrap();
+    assert_eq!(until(), month, "fewer seats change nothing");
+    // A renewal for more seats (changed elsewhere) cuts it too, then pays its own period.
+    db().execute("UPDATE teams SET until = ?, subscription = 'sub_cycle'", [now() + 365 * 86400]).unwrap();
+    let next = month + 30 * 86400;
+    assert_eq!(send_stripe(&url, &invoice("sub_cycle", "subscription_cycle", 6, next, now() + 10), now(), secret), 200);
+    assert_eq!((carol.team().unwrap().team.unwrap().seats, until()), (6, next + 3 * 86400));
+    db().execute("UPDATE teams SET seats = 2, asked = 2", []).unwrap();
+    db().execute("UPDATE teams SET subscription = 'sub_carol', customer = 'cus_sub_carol', sub_made = 5000", []).unwrap();
+
     // An invite code can bring someone new in, who then chooses whether to join.
     let code = carol.invite_code(true).unwrap();
     assert_eq!(status(bob.invite_code(true)), 403, "only the owner");
@@ -5601,7 +5880,7 @@ fn agent_policies() {
     assert_eq!(status(agent.delete_item(&ci, old)), 403);
     assert_eq!(status(agent.call::<()>("DELETE", &format!("/v1/vaults/{ci}/files/{}", file.id), NONE)), 403);
     let over = block_on(raw_async(&agent.t, "PUT", &format!("/v1/vaults/{ci}/files/{}", file.id), Some(&agent.token), Some(b"forged".to_vec())));
-    assert_eq!(status(over), 403, "nor a file replaced");
+    assert_eq!(status(over), 409, "nor a file replaced");
     agent.keyring.owner = Some("alice".into());
     // An app from before policies, rewriting the roster without them, is refused rather than widening the agent.
     let stripped = alice.vaults[&ci].grant(&alice.me(), &alice.keyring, "bot", Role::Writer, None, None, now()).unwrap();
@@ -6060,6 +6339,9 @@ fn child_agents() {
     alice.pin_user("bob").unwrap();
     let up = alice.child_vaults[&cv].grant(&alice.me(), &alice.keyring, "bob", Role::Reader, None, None, now()).unwrap();
     assert_eq!(status(alice.call::<()>("POST", &format!("/v1/vaults/{cv}/roster"), Some(&up))), 403, "someone new");
+    // A child vault's roster pins nobody (#1611): its keys come from the directory, as anyone's do.
+    assert!(!alice.keyring.contacts.contains_key("t3.deploy"));
+    alice.pin_user("t3.deploy").unwrap();
     let up = alice.vaults[&other].grant(&alice.me(), &alice.keyring, "t3.deploy", Role::Reader, None, None, now()).unwrap();
     assert_eq!(status(alice.call::<()>("POST", &format!("/v1/vaults/{other}/roster"), Some(&up))), 403, "a child in someone's own vault");
 
@@ -6418,4 +6700,286 @@ fn agent_watchtower_breached_flag_only() {
     let out = serde_json::to_string(&rows).unwrap();
     assert!(!out.contains("987654321") && !out.contains(pw), "{out}");
     let _ = std::fs::remove_file(&path);
+}
+
+/// A vault the server serves `to` as one with these members, signed by `owner` (who holds `owner_kr`), and with an item
+/// written by `writer` (a member whose keyring it is) when given. Nothing is checked against the directory: the server
+/// made it up. Gives its id and the response, which the Evil transport replays.
+fn forged_vault(owner_kr: &Keyring, meta: VaultMeta, members: Vec<Member>, writer: Option<&Keyring>, to: &str) -> (Hex, Vec<u8>) {
+    let (_, nv) = Vault::create_meta(&owner_kr.me(), meta, members).unwrap();
+    let key_for = |u: &str| nv.keys.iter().find(|k| k.username == u).map(|k| k.key.clone());
+    let mut resp = VaultResponse { counter: 1, manifests: vec![nv.manifest.clone()], rosters: vec![nv.roster.clone()], key: key_for(to), sealed: Some(nv.sealed.clone()), ..Default::default() };
+    let id = serde_json::from_slice::<Roster>(&nv.roster.body.0).unwrap().vault_id;
+    if let Some(w) = writer {
+        let mut kr = w.clone();
+        let mut v = Vault::new(id);
+        v.apply(&VaultResponse { key: key_for(&w.username), ..resp.clone() }, &mut kr, now()).unwrap();
+        v.put(plaintext_core::new_item_id(), item("Planted", "planted-pw"));
+        let put = v.push(&kr.me(), now()).unwrap();
+        resp.counter = 2;
+        resp.manifests.push(put.manifest);
+        resp.sealed = Some(put.sealed);
+        resp.items = put.upserts;
+    }
+    (id, serde_json::to_vec(&resp).unwrap())
+}
+
+/// A vault's roster pins nobody (#1611): a server (or anyone owning a vault, with it) can list a made-up "carol" with
+/// keys it holds, whose manifests still verify there, but sharing with carol later seals to the directory's keys, the
+/// real carol's are taken, and a verified carol is shown verified only under her own keys.
+#[test]
+fn a_roster_pins_nobody() {
+    let (url, _path) = server();
+    let (_, mut alice) = join(Http::new(&url), "alice", "alice pw", Some("first-run-code"), "laptop");
+    let (_, mut bob) = join(evil(&url), "bob", "bob pw", Some(&alice.invite().unwrap()), "phone");
+    let (_, mut carol) = join(Http::new(&url), "carol", "carol pw", Some(&alice.invite().unwrap()), "phone");
+    let (_, mallory) = join(Http::new(&url), "mallory", "mallory pw", Some(&alice.invite().unwrap()), "phone");
+    bob.sync().unwrap();
+    let pinned_before: Vec<String> = bob.keyring.contacts.keys().cloned().collect();
+
+    // Mallory's vault, as the server serves it to bob: carol is in it as a writer, under keys mallory holds, and wrote an item.
+    let fake = Keyring::new("carol");
+    let members = vec![mallory.me().member(Role::Owner), bob.me().member(Role::Reader), fake.me().member(Role::Writer)];
+    let (trap, forged) = forged_vault(&mallory.keyring, VaultMeta { name: "Trap".into(), ..Default::default() }, members, Some(&fake), "bob");
+    bob.t.listed.set(Some(trap));
+    *bob.t.replay.borrow_mut() = Some((format!("/v1/vaults/{trap}?"), forged));
+    bob.sync().unwrap();
+    assert!(bob.vaults[&trap].items().any(|(_, i)| i.password == "planted-pw"), "carol's manifest verifies by the roster's keys: {:?}", bob.problems);
+    assert_eq!(bob.keyring.contacts.keys().cloned().collect::<Vec<_>>(), pinned_before, "nobody in it was pinned");
+    let listed = bob.members(&trap).unwrap();
+    let c = listed.iter().find(|m| m.username == "carol").unwrap();
+    assert!(!c.verified && c.fingerprint == fake.me().fingerprint(), "the members show the keys the roster lists");
+    assert!(!bob.trusted_vault(&trap));
+
+    // Sharing an item and a vault with carol seals to her own keys, from the directory. An older app on another of
+    // bob's devices pinned the trap's carol, though: unverified, that pin is checked against the directory first.
+    let mine = bob.default_vault().unwrap();
+    let iid = plaintext_core::new_item_id();
+    bob.put_item(&mine, iid, item("For carol", "carol-only")).unwrap();
+    let fm = fake.me();
+    bob.keyring.contacts.insert("carol".into(), plaintext_core::identity::Contact { sign_pk: fm.sign_pk(), enc_pk: fm.enc_pk(), kem_pk: fm.kem_pk(), verified: false });
+    assert!(matches!(bob.send_item(&mine, &iid, "carol", None), Err(Error::Core(plaintext_core::Error::KeyChanged(_)))));
+    let shared = bob.create_vault("For carol").unwrap();
+    assert!(matches!(bob.share_vault(&shared, "carol", Role::Reader, None), Err(Error::Core(plaintext_core::Error::KeyChanged(_)))));
+    bob.keyring.contacts.remove("carol");
+    bob.send_item(&mine, &iid, "carol", None).unwrap();
+    assert_eq!(bob.fingerprint("carol"), Some(carol.me().fingerprint()));
+    let got = carol.inbox_entries().unwrap();
+    assert!(matches!(&got[0].content, Ok(Content::Item(i)) if i.password == "carol-only"), "{:?}", got[0].content);
+    bob.put_item(&shared, plaintext_core::new_item_id(), item("Shared", "shared-pw")).unwrap();
+    bob.share_vault(&shared, "carol", Role::Reader, None).unwrap();
+    carol.sync().unwrap();
+    assert!(carol.vaults[&shared].items().any(|(_, i)| i.password == "shared-pw"));
+
+    // Verified by fingerprint, carol is verified only where she's listed under her own keys.
+    bob.verify_fingerprint("carol", &carol.me().fingerprint()).unwrap();
+    assert!(bob.members(&shared).unwrap().iter().any(|m| m.username == "carol" && m.verified));
+    assert!(bob.members(&trap).unwrap().iter().any(|m| m.username == "carol" && !m.verified), "the trap's carol isn't her");
+}
+
+/// Pins only grew, and older apps pinned every member of every vault shared with the account: past a budget, a sync
+/// saving the keyring drops the unverified pins nothing needs (#1611), so it never reaches the server's cap. Kept:
+/// verified people, members of the vaults here and senders of messages waiting, also with another device's pins merged.
+#[test]
+fn an_oversized_keyring_drops_pins_nothing_needs() {
+    let (url, _path) = server();
+    let (ask, mut alice) = join(Http::new(&url), "alice", "alice pw", Some("first-run-code"), "laptop");
+    join(Http::new(&url), "bob", "bob pw", Some(&alice.invite().unwrap()), "phone");
+    let (_, mut dave) = join(Http::new(&url), "dave", "dave pw", Some(&alice.invite().unwrap()), "phone");
+    join(Http::new(&url), "erin", "erin pw", Some(&alice.invite().unwrap()), "phone");
+    join(Http::new(&url), "frank", "frank pw", Some(&alice.invite().unwrap()), "phone");
+    // Only bob is someone she verified: the others' invites (only an admin may invite here) are as good as unsent.
+    alice.sync().unwrap();
+    for n in ["dave", "erin", "frank"] {
+        alice.keyring.contacts.remove(n);
+    }
+    alice.keyring_dirty = true;
+    alice.save_keyring().unwrap();
+    let shared = alice.create_vault("Shared").unwrap();
+    alice.share_vault(&shared, "erin", Role::Reader, None).unwrap();
+    // Dave, whom alice doesn't know, leaves her a message; bob is verified (her invite).
+    let did = plaintext_core::new_item_id();
+    dave.sync().unwrap();
+    let dv = dave.default_vault().unwrap();
+    dave.put_item(&dv, did, item("For alice", "from-dave")).unwrap();
+    dave.send_item(&dv, &did, "alice", None).unwrap();
+    alice.inbox_entries().unwrap();
+    alice.sync().unwrap();
+    assert!(alice.keyring.contacts["bob"].verified && !alice.keyring.contacts["dave"].verified && !alice.keyring.contacts["erin"].verified);
+
+    // About 7 MiB of made-up members each, as an older app pinned them: one device saves its share (under the budget,
+    // nothing goes), so the other's sync, with its own share, merges them in first and only then is over it.
+    let junk = |kr: &mut Keyring, from: usize| {
+        for i in from..from + 1600 {
+            let c = plaintext_core::identity::Contact { sign_pk: B64(vec![i as u8; 2000]), enc_pk: B64(vec![1; 32]), kem_pk: B64(vec![2; 1184]), verified: false };
+            kr.contacts.insert(format!("made-up-{i}"), c);
+        }
+    };
+    let on_server = |s: &Session<Http>| Keyring::open(&s.account, &s.call::<AccountResponse>("GET", "/v1/account", NONE).unwrap().keyring.0).unwrap();
+    let mut laptop = login(&url, "alice pw", &ask);
+    junk(&mut laptop.keyring, 0);
+    laptop.pin_user("frank").unwrap();
+    assert!(on_server(&alice).contacts.contains_key("made-up-0") && on_server(&alice).contacts.contains_key("frank"));
+    junk(&mut alice.keyring, 1600);
+    alice.keyring_dirty = true;
+    alice.sync().unwrap();
+    let kept = on_server(&alice);
+    assert!(!kept.contacts.keys().any(|n| n.starts_with("made-up-")), "the made-up pins went");
+    for n in ["bob", "dave", "erin"] {
+        assert!(kept.contacts.contains_key(n), "{n} stays: verified, a message waiting, a member of a vault here");
+    }
+    assert!(!kept.contacts.contains_key("frank"), "the other device's unverified pin of someone in no vault here went too");
+    assert_eq!(kept.contacts, alice.keyring.contacts);
+    // Once the message is gone and erin leaves, they go too, next time it's over the budget.
+    let mid = alice.inbox_entries().unwrap()[0].id.unwrap();
+    alice.delete_message(&mid).unwrap();
+    alice.revoke(&shared, "erin").unwrap();
+    // In a new session: this one pinned them itself, so it keeps them while it runs. Only a sync prunes, once it
+    // has seen every vault: other saves, such as one right after signing in, keep everything.
+    let mut alice = login(&url, "alice pw", &ask);
+    junk(&mut alice.keyring, 0);
+    junk(&mut alice.keyring, 1600);
+    alice.keyring_dirty = true;
+    alice.save_keyring().unwrap();
+    assert!(on_server(&alice).contacts.contains_key("made-up-0") && on_server(&alice).contacts.contains_key("erin"));
+    alice.sync().unwrap();
+    junk(&mut alice.keyring, 0);
+    junk(&mut alice.keyring, 1600);
+    alice.keyring_dirty = true;
+    alice.sync().unwrap();
+    let kept = on_server(&alice);
+    assert_eq!(kept.contacts.keys().cloned().collect::<Vec<_>>(), vec!["bob".to_string()]);
+    // Over the budget again, someone new this session sent to keeps the pin it took through the next sync.
+    junk(&mut alice.keyring, 0);
+    junk(&mut alice.keyring, 1600);
+    let mine = alice.default_vault().unwrap();
+    let iid = plaintext_core::new_item_id();
+    alice.put_item(&mine, iid, item("For frank", "for-frank")).unwrap();
+    alice.send_item(&mine, &iid, "frank", None).unwrap();
+    alice.keyring_dirty = true;
+    alice.sync().unwrap();
+    assert!(alice.keyring.contacts.contains_key("frank") && !alice.keyring.contacts.contains_key("made-up-0"));
+}
+
+/// A person takes a vault for a child agent's (kept apart, never listed) only if its maker is someone they verified,
+/// such as their own agent (#1611): a stranger can make one shaped like it, with them as the other owner.
+#[test]
+fn a_strangers_child_shaped_vault_stays_a_vault() {
+    let (url, _path) = server();
+    let (_, mut alice) = join(evil(&url), "alice", "alice pw", Some("first-run-code"), "laptop");
+    let code = alice.invite().unwrap();
+    let (_, mallory) = join(Http::new(&url), "mallory", "mallory pw", Some(&code), "phone");
+    // Not by her invite, for this: a stranger.
+    alice.keyring.invites.clear();
+    alice.sync().unwrap();
+    assert!(!alice.keyring.contacts.contains_key("mallory"));
+    let kid = Keyring::new("mallory.kid");
+    let mut meta = VaultMeta { name: "Copies".into(), ..Default::default() };
+    meta.extra.insert("copies".into(), serde_json::json!([{"vault": Hex(plaintext_core::crypto::random()), "item": plaintext_core::new_item_id(), "copy": plaintext_core::new_item_id()}]));
+    let members = vec![mallory.me().member(Role::Owner), alice.me().member(Role::Owner), kid.me().member(Role::Reader)];
+    let (id, forged) = forged_vault(&mallory.keyring, meta, members, None, "alice");
+    alice.t.listed.set(Some(id));
+    *alice.t.replay.borrow_mut() = Some((format!("/v1/vaults/{id}?"), forged));
+    alice.sync().unwrap();
+    assert!(alice.vaults.contains_key(&id), "{:?}", alice.problems);
+    assert!(!alice.is_child(&alice.vaults[&id]), "shaped like a child vault, by a stranger");
+    alice.t.as_child.set(Some(id));
+    alice.sync().unwrap();
+    assert!(!alice.child_vaults.contains_key(&id), "not taken for a child's");
+    // Made by someone she verified, it would be.
+    alice.verify_fingerprint("mallory", &mallory.me().fingerprint()).unwrap();
+    alice.t.as_child.set(None);
+    alice.sync().unwrap();
+    assert!(alice.is_child(alice.vaults.get(&id).or(alice.hidden.get(&id)).unwrap()));
+}
+
+/// An upload's sender is refused before it sends the file: no write access (as a reader or not a member), no room in
+/// the account it counts against, or larger than any file. A client that waits to be asked for the body
+/// (`Expect: 100-continue`) is answered on the headers alone; one already sending it gets the same answer.
+#[test]
+fn uploads_are_refused_before_their_body() {
+    let (url, _path) = server_with(plaintext_server::Config { setup_code: Some("first-run-code".into()), quota: Some(1 << 20), ..Default::default() });
+    let (_, mut alice) = join(Http::new(&url), "alice", "alice pw", Some("first-run-code"), "laptop");
+    let code = alice.invite().unwrap();
+    let (_, bob) = join(Http::new(&url), "bob", "bob pw", Some(&code), "phone");
+    alice.pin_user("bob").unwrap();
+    let shared = alice.create_vault("Shared").unwrap();
+    let mine = alice.create_vault("Mine").unwrap();
+    let up = alice.vaults[&shared].grant(&alice.me(), &alice.keyring, "bob", Role::Reader, None, None, now()).unwrap();
+    assert_eq!(status(alice.call::<()>("POST", &format!("/v1/vaults/{shared}/roster"), Some(&up))), 200);
+    let host = url.trim_start_matches("http://").to_string();
+    let first = |token: &str, method: &str, path: &str, len: usize| -> u16 {
+        use std::io::{Read, Write};
+        let mut s = std::net::TcpStream::connect(&host).unwrap();
+        s.set_read_timeout(Some(std::time::Duration::from_secs(10))).unwrap();
+        s.write_all(format!("{method} {path} HTTP/1.1\r\nhost: {host}\r\nauthorization: Bearer {token}\r\ncontent-length: {len}\r\nexpect: 100-continue\r\n\r\n").as_bytes()).unwrap();
+        let mut head = [0u8; 12];
+        s.read_exact(&mut head).unwrap();
+        std::str::from_utf8(&head[9..12]).unwrap().parse().unwrap()
+    };
+    let file = |v: &Hex| format!("/v1/vaults/{v}/files/{}", hex::encode(plaintext_core::crypto::random::<16>()));
+    assert_eq!(first("nobody", "PUT", &file(&shared), 1000), 401);
+    assert_eq!(first(&bob.token, "PUT", &file(&shared), 1000), 403, "a reader");
+    assert_eq!(first(&bob.token, "PUT", &file(&mine), 1000), 404, "not a member");
+    assert_eq!(first(&alice.token, "PUT", &file(&shared), 2 << 20), 507, "past the quota");
+    assert_eq!(first(&alice.token, "PUT", &file(&shared), (64 << 20) + 1), 413, "past the largest file");
+    assert_eq!(first(&bob.token, "PUT", &format!("/v1/vaults/{shared}"), 1000), 403, "a reader's push");
+    assert_eq!(first(&bob.token, "POST", &format!("/v1/vaults/{shared}/stage"), 1000), 403, "a reader's stage");
+    assert_eq!(first(&bob.token, "POST", &format!("/v1/vaults/{shared}/roster"), 1000), 403, "a reader's roster change");
+    // A client sending the body at once reads the refusal too, not a broken connection.
+    let send = |s: &Session<Http>, path: &str, n: usize| s.t.send("PUT", path, Some(&s.token), Some(vec![0; n])).unwrap().0;
+    assert_eq!(send(&alice, &file(&shared), 4 << 20), 507);
+    assert_eq!(send(&bob, &file(&shared), 4 << 20), 403);
+    // One that fits is read and stored, and nothing replaces it, before its body too.
+    let big = file(&shared);
+    assert_eq!(send(&alice, &big, 600 << 10), 204);
+    assert_eq!(first(&alice.token, "PUT", &file(&shared), 600 << 10), 507);
+    assert_eq!(first(&alice.token, "PUT", &big, 600 << 10), 409);
+    // Nor does an agent that may only add.
+    let adds = Policy { contents: Contents::See, changes: Changes::Add, tags: vec![], ask: false, compare: false };
+    let (akey, _) = alice.new_agent_with("alice-adds", &[(shared, adds)], false, None, |e| e.to_string()).unwrap();
+    let agent = Session::login(Http::new(&url), &derive_agent(&AgentKey::parse(&akey).unwrap()), "ci").unwrap();
+    assert_eq!(first(&agent.token, "PUT", &big, 1000), 409);
+    assert_eq!(first(&agent.token, "PUT", &file(&shared), 600 << 10), 507, "a new one still needs room");
+}
+
+/// An agent let into no vault of someone else's that lists it asking first, naming that vault as a child vault's
+/// source, is refused until the person lets it in, and the refusal asks her (it isn't rolled back with the refusal).
+#[test]
+fn a_child_vaults_source_asks_the_person() {
+    let (url, path) = server();
+    let (_, mut alice) = join(Http::new(&url), "alice", "alice pw", Some("first-run-code"), "laptop");
+    let ci = alice.create_vault("CI").unwrap();
+    let use_only = Policy { contents: Contents::Use, changes: Changes::None, tags: vec![], ask: false, compare: false };
+    let (pkey, _) = alice.new_agent_with("t3", &[(ci, use_only.clone())], false, None, |e| e.to_string()).unwrap();
+    let code = alice.invite().unwrap();
+    let (_, mut bob) = join(Http::new(&url), "bob", "bob pw", Some(&code), "phone");
+    bob.pin_user("t3").unwrap();
+    let bv = bob.create_vault("Bob's").unwrap();
+    let ask = Policy { ask: true, ..use_only.clone() };
+    let up = bob.vaults[&bv].grant(&bob.me(), &bob.keyring, "t3", Role::Reader, None, Some(ask.clone()), now()).unwrap();
+    assert_eq!(status(bob.call::<()>("POST", &format!("/v1/vaults/{bv}/roster"), Some(&up))), 200);
+    // Never synced, so nothing has asked about Bob's vault yet.
+    let mut parent = Session::login(Http::new(&url), &derive_agent(&AgentKey::parse(&pkey).unwrap()), "mac").unwrap();
+    parent.create_agent("t3.kid").unwrap().1.unwrap();
+    let pin = |n: &str| parent.keyring.contacts[n].clone();
+    let (o, c) = (pin("alice"), pin("t3.kid"));
+    let mut mine = parent.me().member(Role::Owner);
+    mine.policy = Some(use_only.clone());
+    let members = vec![
+        mine,
+        Member { username: "alice".into(), sign_pk: o.sign_pk, enc_pk: o.enc_pk, kem_pk: o.kem_pk, role: Role::Owner, expires: None, policy: None },
+        Member { username: "t3.kid".into(), sign_pk: c.sign_pk, enc_pk: c.enc_pk, kem_pk: c.kem_pk, role: Role::Reader, expires: None, policy: Some(ask) },
+    ];
+    let (_, mut nv) = Vault::create_with(&parent.me(), "x", members).unwrap();
+    nv.sources = vec![bv];
+    assert_eq!(status(parent.call::<()>("POST", "/v1/vaults", Some(&nv))), 423);
+    let asks = alice.approvals().unwrap();
+    assert_eq!(asks.iter().map(|w| (w.agent.as_str(), w.vault)).collect::<Vec<_>>(), [("t3", bv)]);
+    alice.answer_approval(&asks[0].id, true).unwrap();
+    // A level the server doesn't know (an older server's row) reads as the least.
+    exec(&path, "UPDATE members SET contents = NULL WHERE username = 't3'");
+    assert_eq!(status(parent.call::<()>("POST", "/v1/vaults", Some(&nv))), 403);
+    exec(&path, "UPDATE members SET contents = 'use' WHERE username = 't3'");
+    assert_eq!(status(parent.call::<()>("POST", "/v1/vaults", Some(&nv))), 200);
 }

@@ -221,6 +221,13 @@ CREATE TABLE IF NOT EXISTS store_subs(
   retrying INTEGER NOT NULL DEFAULT 0, -- the store is retrying a failed renewal
   PRIMARY KEY(store, id));
 CREATE INDEX IF NOT EXISTS store_subs_account ON store_subs(account_id);
+-- Store subscriptions forgotten with their account, and the latest word taken about each
+-- (ms): an older one (a transaction kept from before a refund) pays for nobody again.
+CREATE TABLE IF NOT EXISTS store_gone(
+  store TEXT NOT NULL,
+  id TEXT NOT NULL,
+  signed INTEGER NOT NULL,
+  PRIMARY KEY(store, id));
 
 -- Teams (DESIGN "Teams"): one owner pays for its members' plans, per seat through Stripe.
 -- `open_db` makes the `team_cover`, `team_ranked`, `plan_now` and `plan_all` views from these.
@@ -251,6 +258,9 @@ CREATE TABLE IF NOT EXISTS team_invites(
   created INTEGER NOT NULL,
   PRIMARY KEY(team_id, account_id));
 CREATE INDEX IF NOT EXISTS team_invites_account ON team_invites(account_id);
+
+-- When a rule that refuses what was taken before starts to (`open_db`).
+CREATE TABLE IF NOT EXISTS rules_since(rule TEXT PRIMARY KEY, since INTEGER NOT NULL);
 
 -- Team subscriptions that pay for nothing any more (replaced, or their team deleted):
 -- a late event for one changes nothing.

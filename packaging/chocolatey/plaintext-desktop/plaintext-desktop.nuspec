@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Filled in by packaging/windows-packages.sh and pushed by .forgejo/workflows/release.yml on each release. -->
+<package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd">
+  <metadata>
+    <id>plaintext-desktop</id>
+    <version>@VERSION@</version>
+    <packageSourceUrl>https://github.com/backmeupplz/plaintext/tree/main/packaging/chocolatey</packageSourceUrl>
+    <owners>borodutch</owners>
+    <title>Plaintext</title>
+    <authors>Borodutch Labs Inc.</authors>
+    <projectUrl>https://getplaintext.org</projectUrl>
+    <iconUrl>https://getplaintext.org/apple-touch-icon.png</iconUrl>
+    <copyright>Borodutch Labs Inc.</copyright>
+    <licenseUrl>https://github.com/backmeupplz/plaintext/blob/main/LICENSE</licenseUrl>
+    <requireLicenseAcceptance>false</requireLicenseAcceptance>
+    <projectSourceUrl>https://github.com/backmeupplz/plaintext</projectSourceUrl>
+    <docsUrl>https://getplaintext.org/docs/apps/</docsUrl>
+    <bugTrackerUrl>https://github.com/backmeupplz/plaintext/issues</bugTrackerUrl>
+    <tags>plaintext password-manager passwords passkeys encryption post-quantum self-hosted two-factor foss</tags>
+    <summary>A password manager that encrypts your vaults on your own devices, with post-quantum cryptography, before any server sees them.</summary>
+    <description><![CDATA[Plaintext is an open-source password manager that keeps your logins, passkeys, notes and files in vaults encrypted on your own devices, with post-quantum cryptography, before anything reaches a server. You can sync through Plaintext Cloud or run the server yourself, and either way the server only ever holds ciphertext.
+
+The app holds your vaults and everything in them. You can search and edit items, generate strong passwords, keep one-time codes, attach files, share a vault with family or a team, and send a single item to someone through a link that needs no account. Watchtower points out weak, reused and exposed passwords.
+
+You unlock with your password or with Windows Hello, and Plaintext locks itself again when you step away. The Plaintext browser extension can unlock through the app, so the browser never needs your password.
+
+Your account starts with a password and a Secret Key that never leaves your devices, which means nobody but you can open your vaults, not even the people who run the server. The command line comes separately, as the `plaintext` package.]]></description>
+    <releaseNotes>https://git.borodutch.com/backmeupplz/plaintext/releases/tag/v@VERSION@</releaseNotes>
+  </metadata>
+  <files>
+    <file src="tools\**" target="tools" />
+  </files>
+</package>

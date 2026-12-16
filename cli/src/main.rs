@@ -513,6 +513,9 @@ enum UserCmd {
     },
     /// Stop an account (admins, or the owner of an agent)
     Disable { user: String },
+    /// Turn a disabled account back on (admins). Its agents stay off; its
+    /// cancelled subscriptions, team and child agents don't come back.
+    Enable { user: String },
     /// Set a person's plan on a hosted server (admins): once it lapses their
     /// account is read-only. --remove gives them the server's quota for good.
     Plan {
@@ -1681,7 +1684,7 @@ fn vault_cmd(v: VaultCmd) -> Res<()> {
         VaultCmd::Members { vault } => {
             let id = s.vault(&vault)?;
             for m in s.vaults[&id].roster.as_ref().map(|r| r.members.clone()).unwrap_or_default() {
-                let verified = m.username == s.username() || s.keyring.contacts.get(&m.username).is_some_and(|c| c.verified);
+                let verified = s.member_verified(&m);
                 let mut exp = m.expires.map(|e| format!(" until {}", e)).unwrap_or_default();
                 if let Some(p) = &m.policy {
                     exp += &format!(" ({})", p.summary());
@@ -1690,7 +1693,7 @@ fn vault_cmd(v: VaultCmd) -> Res<()> {
                     "{:<20} {:<7}{exp}  {}  {}",
                     m.username,
                     format!("{:?}", m.role).to_lowercase(),
-                    s.fingerprint(&m.username).unwrap_or_default(),
+                    plaintext_client::plaintext_core::crypto::fingerprint(&m.username, &m.sign_pk.0, &m.enc_pk.0, &m.kem_pk.0),
                     if verified { "verified" } else { "not verified" }
                 );
             }
@@ -1829,16 +1832,22 @@ fn user_cmd(u: UserCmd) -> Res<()> {
             }
         }
         UserCmd::Verify { user, yes, fingerprint: None } => {
-            if !s.keyring.contacts.contains_key(&user) {
+            // Pinned only now (a vault's members aren't pinned): --yes would mark keys nobody has compared yet.
+            let new = !s.keyring.contacts.contains_key(&user) && user != s.username();
+            if new {
                 s.pin_user(&user)?;
             }
             say!("{user}: {}", s.fingerprint(&user).unwrap_or_default());
-            if yes {
+            if yes && !new {
                 s.mark_verified(&user)?;
                 say!("Marked verified.");
             } else {
                 say!("Compare this with {user}'s `plaintext whoami`; if it matches, run again with --yes.");
             }
+        }
+        UserCmd::Enable { user } => {
+            s.enable_user(&user)?;
+            say!("Enabled {user}: they can sign in again.");
         }
         UserCmd::Disable { user } => {
             s.disable_user(&user)?;

@@ -193,6 +193,9 @@ fn first_account_on_a_fresh_server() {
     let (alice, dir) = app();
     let r = alice.signup(url.clone(), "alice".into(), "alice pw".into(), None).unwrap();
     assert!(r.account.admin && r.warning.is_none());
+    // The app tells an account it already has from its Secret Key alone, before signing in.
+    assert_eq!(secret_key_account(r.secret_key.to_lowercase()).unwrap(), r.account.id);
+    assert!(secret_key_account("nope".into()).is_err());
     assert!(!server_info(url.clone()).unwrap().first);
     let (bob, bdir) = app();
     assert!(bob.signup(url, "bob".into(), "bob pw".into(), None).is_err(), "the second account needs an invite");
@@ -236,6 +239,38 @@ fn account_login_after_signup() {
     assert_eq!(alice.download_file(a.clone(), account.clone(), rows[0].id.clone(), it.files[0].id.clone()).unwrap(), b"%PDF kit");
     // No kit (it didn't render): the login alone.
     assert!(!alice.save_account_login(a.clone(), "alice pw".into(), r.secret_key, None).unwrap());
+    // The breach check never asks about the account password: not for its login, nor an item that shares it, even
+    // with the login in Recently Deleted.
+    let personal = vaults.iter().find(|v| v.is_default).unwrap().id.clone();
+    let ids: Vec<String> = [("Same", "alice pw"), ("Other", "other pw")]
+        .map(|(title, pw)| {
+            let mut it = item_template("login".into());
+            (it.title, it.password) = (title.into(), pw.into());
+            alice.put_item(a.clone(), personal.clone(), None, it).unwrap()
+        })
+        .into();
+    let breach = || alice.breach_items().into_iter().map(|s| s.title).collect::<Vec<_>>();
+    assert_eq!(breach(), ["Other"]);
+    alice.trash_item(a.clone(), account.clone(), rows[0].id.clone()).unwrap();
+    assert_eq!(breach(), ["Other"]);
+    // Read again as it's asked about: one given the account password since the list was made is skipped too.
+    let password = |id: &String| alice.breach_password(a.clone(), personal.clone(), id.clone());
+    assert_eq!((password(&ids[0]), password(&ids[1]).as_deref()), (None, Some("other pw")));
+    let mut other = alice.item(a.clone(), personal.clone(), ids[1].clone()).unwrap();
+    other.password = "alice pw".into();
+    alice.put_item(a.clone(), personal.clone(), Some(ids[1].clone()), other).unwrap();
+    assert_eq!(password(&ids[1]), None);
+    // Another open account's login kept in this one's vaults (moved, or saved by hand): skipped too, with what shares it.
+    alice.signup(url.clone(), "bob".into(), "bob pw".into(), Some(alice.invite(a.clone()).unwrap())).unwrap();
+    let bobs: Vec<String> = [("Bob", "bob", "bob pw"), ("Shares Bob's", "", "bob pw"), ("Kept", "", "kept pw")]
+        .map(|(title, user, pw)| {
+            let mut it = item_template("login".into());
+            (it.title, it.username, it.password, it.urls) = (title.into(), user.into(), pw.into(), vec![url.clone()]);
+            alice.put_item(a.clone(), personal.clone(), None, it).unwrap()
+        })
+        .into();
+    assert_eq!(breach(), ["Kept"]);
+    assert_eq!(bobs.iter().map(password).collect::<Vec<_>>(), [None, None, Some("kept pw".into())]);
     let _ = std::fs::remove_dir_all(dir);
 }
 

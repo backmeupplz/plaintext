@@ -1,0 +1,314 @@
+// Signing in by itself and the account picker (lib/auto.js, picker.html), end to end against a local server and
+// site.mjs, in Chrome or Firefox: the picker on a login page and a pick that signs in; Sign in automatically with
+// one login, and its loop guard on a password the page keeps refusing; a sign-in in steps (username, password,
+// one-time code, each with a Next in no form) from one pick; a code step on its own modelled on Google's 2-Step
+// Verification, by itself and from the popup's Fill; two accounts' logins for one site (the picker asks, then the
+// last used signs in); and "Sign in with Google" on another site, remembered and offered next time. With PAIRED=1
+// (Chrome), the same through a stand-in for the desktop app (fake-app.mjs) over native messaging instead of the
+// extension's own accounts.
+//   node autofill.mjs chrome|firefox <dist dir> <server> <secret key> <password> <shots dir>
+// CHROME_PATH / FIREFOX_PATH: the browser; BOB_SK: bob's Secret Key (run.sh's seed); DARK=1 for dark screenshots.
+import puppeteer from 'puppeteer-core'
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { codes } from './totp.mjs'
+
+const [name, dist, server, secretKey, password, shots] = process.argv.slice(2)
+const FIREFOX = name === 'firefox'
+const PAIRED = Boolean(process.env.PAIRED)
+const SITE = 'http://localhost:8090'
+const OTHER = 'http://127.0.0.1:8091'
+const theme = process.env.DARK ? 'dark' : 'light'
+const tag = `[${name}${PAIRED ? ' paired' : ''}]`
+mkdirSync(shots, { recursive: true })
+let failures = 0
+const check = (ok, what) => (ok ? console.log(tag, 'ok  ', what) : (failures++, console.log(tag, 'FAIL', what)))
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+
+const tmp = mkdtempSync(join(tmpdir(), 'pt-autofill-'))
+const profile = join(tmp, 'profile')
+const appLog = join(tmp, 'app.log')
+writeFileSync(appLog, '')
+if (PAIRED) {
+  // The pairing's permission, which the settings page asks for, granted up front.
+  const m = JSON.parse(readFileSync(join(dist, 'manifest.json'), 'utf8'))
+  m.permissions.push('nativeMessaging')
+  writeFileSync(join(dist, 'manifest.json'), JSON.stringify(m))
+}
+const browser = await puppeteer.launch({
+  browser: FIREFOX ? 'firefox' : 'chrome',
+  executablePath: FIREFOX ? process.env.FIREFOX_PATH : process.env.CHROME_PATH,
+  headless: !process.env.HEADFUL,
+  enableExtensions: true,
+  pipe: !FIREFOX,
+  userDataDir: FIREFOX ? undefined : profile,
+  env: { ...process.env, FAKE_APP_LOG: appLog },
+  args: FIREFOX ? [] : ['--window-size=1200,900', '--no-sandbox', `--force-dark-mode=${theme === 'dark'}`],
+  extraPrefsFirefox: {
+    'extensions.webextensions.uuids': JSON.stringify({ 'plaintext@getplaintext.org': 'b7d3f0a2-1c4e-4f5a-9b8c-0d1e2f3a4b5c' }),
+    'ui.systemUsesDarkTheme': theme === 'dark' ? 1 : 0,
+    'layout.css.prefers-color-scheme.content-override': theme === 'dark' ? 0 : 1,
+  },
+})
+const id = await browser.installExtension(dist)
+if (PAIRED) {
+  const host = join(tmp, 'fake-app.sh')
+  writeFileSync(host, `#!/bin/sh\nexec "${process.execPath}" "${join(import.meta.dirname, 'fake-app.mjs')}" "$@"\n`)
+  chmodSync(host, 0o755)
+  mkdirSync(join(profile, 'NativeMessagingHosts'), { recursive: true })
+  writeFileSync(join(profile, 'NativeMessagingHosts', 'com.borodutch.plaintext.json'), JSON.stringify({ name: 'com.borodutch.plaintext', description: 'fake Plaintext app', path: host, type: 'stdio', allowed_origins: [`chrome-extension://${id}/`] }))
+}
+const setup = await (await browser.waitForTarget((t) => t.url().endsWith('/setup.html'), { timeout: 15000 })).asPage()
+await setup.setViewport({ width: 800, height: 1000 })
+await setup.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: theme }]).catch(() => {})
+/** Run `fn` in the settings page, an extension page with the background's storage. */
+const ext = (fn, ...args) => setup.evaluate(fn, ...args)
+const ask = (msg) => ext((msg) => chrome.runtime.sendMessage(msg), msg)
+const prefs = (v) => ext((v) => chrome.storage.local.set({ autofill: v }), v)
+/** Every tab's sign-in forgotten: a new one in the same tab within 2 minutes would otherwise be taken for the page
+ *  coming back to its form (the loop guard). */
+const fresh = () => ext(async () => {
+  const s = await chrome.storage.session.get(null)
+  await chrome.storage.session.remove(Object.keys(s).filter((k) => /^(filled|picker|idp|out):/.test(k)))
+})
+/** That, and the sites' last-used logins, Not now and Google. */
+const forget = async () => {
+  await ext(() => chrome.storage.local.remove(['used', 'quiet', 'google']))
+  await fresh()
+}
+
+if (PAIRED) {
+  await ext(() => chrome.storage.local.set({ app: { id: '0'.repeat(32), secret: '1'.repeat(64) } }))
+  await sleep(500)
+} else {
+  const add = (sk, pw) => ask({ action: 'add', server, secretKey: sk, password: pw })
+  const r = await add(secretKey, password)
+  check(r?.ok?.username === 'alice', `alice signs in (${JSON.stringify(r?.error ?? r?.ok?.username)})`)
+}
+
+// The settings: both new switches, the picker on and Sign in automatically off by default.
+await setup.reload()
+await setup.waitForSelector('#auto')
+check((await setup.$eval('#picker', (e) => e.checked)) && !(await setup.$eval('#auto', (e) => e.checked)), 'the picker is on and Sign in automatically off by default')
+await (await setup.$('#fill-h')).scrollIntoView()
+await setup.screenshot({ path: `${shots}/01-settings-${theme}.png` })
+
+const site = await browser.newPage()
+await site.setViewport({ width: 1000, height: 760 })
+await site.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: theme }]).catch(() => {})
+/** The picker's frame in the site's page, once it lists something, or null. */
+async function picker(timeout = 8000) {
+  for (const end = Date.now() + timeout; Date.now() < end; await sleep(200)) {
+    const f = site.frames().find((f) => f.url().includes('/picker.html'))
+    // (A person doesn't click within a moment of the list showing, and Chrome says it's seen only after that.)
+    if (f && (await f.$('.pick, .empty').catch(() => null))) return sleep(300).then(() => f)
+  }
+  return null
+}
+const titles = (f) => f.$$eval('.pick .title', (e) => e.map((x) => x.textContent))
+const waitUrl = (re, timeout = 10000) => site.waitForFunction((re) => new RegExp(re).test(location.href), { timeout }, re.source).then(() => true, () => false)
+const got = () => site.$eval('#got', (e) => e.textContent).catch(() => '')
+const codeOk = (text) => codes().some((c) => text.includes(c))
+async function pickRow(f, title) {
+  const rows = await f.$$('.pick')
+  for (const r of rows) if ((await r.$eval('.title', (e) => e.textContent)) === title) return r.click()
+  throw new Error(`no row ${title}`)
+}
+
+// ---------- One login: the picker, then Sign in automatically ----------
+
+await prefs({ auto: false, picker: true })
+await site.goto(`${SITE}/login`)
+let f = await picker()
+// (The stand-in app has a second login for the site, Second shop.)
+check(f && (await titles(f)).join() === (PAIRED ? 'Demo shop,Second shop' : 'Demo shop'), `the picker offers the site's logins (${f && (await titles(f))})`)
+await sleep(400)
+await site.screenshot({ path: `${shots}/02-picker-one-${theme}.png` })
+if (f) await pickRow(f, 'Demo shop')
+check((await waitUrl(/\/welcome/)) && (await got()) === 'alice@example.com', 'a pick fills and signs in')
+
+// The same tab, moments later: the loop guard takes it for the form coming back, so the picker asks.
+await prefs({ auto: true, picker: true })
+await site.goto(`${SITE}/login`)
+check((await picker()) && site.url().endsWith('/login'), 'the same step again within 2 minutes: no sign-in by itself, the picker asks')
+await fresh()
+await site.goto(`${SITE}/login`)
+check((await waitUrl(/\/welcome/)) && (await got()) === 'alice@example.com', PAIRED ? 'Sign in automatically: the last used, signed in as the page opens' : 'Sign in automatically: one login, signed in as the page opens')
+// Signing out: nothing signs in by itself on the site in this tab for a while.
+await fresh()
+await site.click('#out')
+await waitUrl(/\/login/)
+check((await picker()) && site.url().endsWith('/login'), 'after Sign out: no sign-in by itself, the picker asks')
+
+// What it leaves alone, with Sign in automatically on: a password asked again before a deletion (its button deletes),
+// a password field the page covers, a form that posts to another site. Nothing is sent, nothing goes into hidden fields.
+for (const [path, what] of [['/reauth', 'a re-auth form whose button deletes the account'], ['/covered-login', 'a covered password field'], ['/offsite', 'a form posting to another site']]) {
+  await fresh()
+  await site.goto(`${SITE}${path}`)
+  await sleep(2500)
+  const pw = await site.$eval('[name=password]', (e) => e.value).catch(() => '?')
+  check(site.url().endsWith(path) && (path === '/reauth' || pw === ''), `nothing sent by itself: ${what} (${site.url()}, password ${pw ? 'filled' : 'empty'})`)
+}
+
+// A page that lays something see-through over the list and lets the click through doesn't get a pick (Chrome's
+// IntersectionObserver v2), even when it takes the cover away right after.
+await fresh()
+await prefs({ auto: false, picker: true })
+await site.goto(`${SITE}/login`)
+f = await picker()
+await site.evaluate(() => {
+  const c = Object.assign(document.createElement('div'), { id: 'cover', popover: 'manual' })
+  c.style.cssText = 'all: unset; position: fixed; inset: 0; background: #fff; opacity: 0.02; pointer-events: none'
+  document.body.append(c)
+  c.showPopover()
+})
+await sleep(400)
+if (f) await pickRow(f, 'Demo shop')
+await site.evaluate(() => document.getElementById('cover').remove())
+await sleep(1500)
+const warned = f ? await f.$eval('#msg', (e) => e.textContent).catch(() => '') : ''
+check(site.url().endsWith('/login') && /over this list/.test(warned), `a covered list: no pick (${site.url()}, ${warned})`)
+
+// Locked: the picker stays closed and nothing signs in; the mark in the field opens it, offering to unlock.
+if (!PAIRED) {
+  await fresh()
+  await ask({ action: 'lock' })
+  await site.goto(`${SITE}/login`)
+  check(!(await picker(2500)) && site.url().endsWith('/login'), 'locked: the picker doesn\'t open by itself')
+  const at = await site.$eval('input', (e) => {
+    e.focus()
+    const r = e.getBoundingClientRect()
+    return { x: r.right - 17, y: r.top + r.height / 2 }
+  })
+  await sleep(500)
+  await site.mouse.click(at.x, at.y)
+  f = await picker()
+  check(f && (await titles(f)).join() === 'Unlock Plaintext' && site.url().endsWith('/login'), `locked: the mark opens it, offering Unlock (${f && (await titles(f))})`)
+  await sleep(300)
+  await site.screenshot({ path: `${shots}/02b-picker-locked-${theme}.png` })
+  const u = await ask({ action: 'unlock', password })
+  check(u?.ok?.some?.((x) => x.ok), 'unlocked again')
+}
+
+// A password the page keeps refusing: one try by itself, then the picker.
+await forget()
+await prefs({ auto: true, picker: true })
+await site.goto(`${SITE}/steps/password?u=alice@example.com&fail=1`)
+await sleep(4000)
+const tries = await site.evaluate(() => Number(sessionStorage.tries ?? 0))
+f = await picker(4000)
+check(tries === 1 && f, `the loop guard: submitted once (${tries}), then the picker asks`)
+await site.screenshot({ path: `${shots}/03-picker-after-loop-${theme}.png` })
+await site.evaluate(() => sessionStorage.clear())
+
+// ---------- Steps: one pick goes through username, password and code ----------
+
+await forget()
+await prefs({ auto: false, picker: true })
+await site.goto(`${SITE}/steps/user`)
+f = await picker()
+check(f && (await titles(f)).includes('Demo shop'), 'the picker on a username-first page')
+if (f) await pickRow(f, 'Demo shop')
+check((await waitUrl(/\/steps\/done/, 15000)) && codeOk(await got()) && (await got()).startsWith('alice@example.com'), `one pick: username, Next, password, Next, code, Next (${await got()})`)
+
+// A code step on its own (Google's 2-Step Verification): the login the page names by its email.
+await forget()
+await prefs({ auto: true, picker: true })
+await site.goto(`${SITE}/steps/code?u=alice@example.com`)
+check((await waitUrl(/\/steps\/done/)) && codeOk(await got()), `Google-style code step: the named login's code, and Next (${await got()})`)
+
+// The same page from the popup's Fill, as before (it said "couldn't find a login form" there).
+await forget()
+await prefs({ auto: false, picker: false })
+await site.goto(`${SITE}/steps/code?u=alice@example.com`)
+await site.bringToFront()
+await ext(async () => {
+  const [t] = await chrome.tabs.query({ url: ['http://localhost/*'] })
+  await chrome.windows.create({ url: `popup.html?tab=${t.id}`, type: 'popup', width: 360, height: 600, focused: false })
+})
+const p = await (await browser.waitForTarget((t) => t.url().includes('/popup.html'), { timeout: 10000 })).asPage()
+await p.waitForSelector('.row', { timeout: 15000 })
+await p.evaluate(() => [...document.querySelectorAll('.row')].find((r) => r.querySelector('.title').textContent === 'Demo shop')?.querySelector('button.primary')?.click())
+await sleep(1500)
+const filledCode = await site.$eval('#totpPin', (e) => e.value)
+const said = await p.$eval('#status', (e) => e.textContent).catch(() => '')
+check(codeOk(filledCode), `the popup's Fill on the code step fills the code (${filledCode || said})`)
+await p.close().catch(() => {})
+
+// ---------- Two logins for the site ----------
+
+if (PAIRED) {
+  // fake-app.mjs holds two logins for the site (Demo shop and Second shop).
+  await forget()
+  await prefs({ auto: true, picker: true })
+  await site.goto(`${SITE}/login`)
+  f = await picker()
+  check(f && (await titles(f)).length === 2, `two logins: the picker asks (${f && (await titles(f))})`)
+  await sleep(400)
+  await site.screenshot({ path: `${shots}/04-picker-two-${theme}.png` })
+  if (f) await pickRow(f, 'Second shop')
+  check((await waitUrl(/\/welcome/)) && (await got()) === 'second@example.com', 'a pick of the second login signs in with it')
+  await fresh()
+  await site.goto(`${SITE}/login`)
+  check((await waitUrl(/\/welcome/)) && (await got()) === 'second@example.com', 'then the last used signs in by itself')
+} else if (process.env.BOB_SK) {
+  const r = await ask({ action: 'add', server, secretKey: process.env.BOB_SK, password: "bob's own password" })
+  check(r?.ok?.username === 'bob', 'bob signs in too')
+  await forget()
+  await prefs({ auto: true, picker: true })
+  await site.goto(`${SITE}/login`)
+  f = await picker()
+  check(f && (await titles(f)).length === 2 && site.url().endsWith('/login'), `two logins: no sign-in by itself, the picker asks (${f && (await titles(f))})`)
+  await sleep(400)
+  await site.screenshot({ path: `${shots}/04-picker-two-${theme}.png` })
+  // The keyboard: ↓ from the field into the list, ↓ again, Enter.
+  await site.focus('[name=email]')
+  await site.keyboard.press('ArrowDown')
+  await sleep(300)
+  await site.keyboard.press('ArrowDown')
+  await sleep(200)
+  await site.screenshot({ path: `${shots}/05-picker-keyboard-${theme}.png` })
+  await site.keyboard.press('Enter')
+  check((await waitUrl(/\/welcome/)) && (await got()) === 'bob@example.com', `keyboard pick of the second login (${await got()})`)
+  await fresh()
+  await site.goto(`${SITE}/login`)
+  check((await waitUrl(/\/welcome/)) && (await got()) === 'bob@example.com', 'then the last used signs in by itself')
+}
+
+// ---------- Sign in with Google, on another site ----------
+
+await forget()
+await prefs({ auto: false, picker: true })
+await site.goto(`${OTHER}/gsite`)
+check(!(await picker(2000)), 'no picker for a Google button never used here')
+await site.click('#g')
+await waitUrl(/\/steps\/chooser/)
+await site.click('[data-identifier="alice@example.com"]')
+await waitUrl(/\/steps\/password/)
+f = await picker()
+if (f) await pickRow(f, 'Demo shop')
+check((await waitUrl(/127\.0\.0\.1:8091\/steps\/done/, 15000)) && codeOk(await got()), `through Google's steps from a pick (${(await got()) || `${Boolean(f)} ${site.url()}`})`)
+await fresh()
+await site.goto(`${OTHER}/gsite`)
+f = await picker()
+const offered = f && (await titles(f))
+check(offered?.join() === 'Continue with Google', `next time: Continue with Google (${offered})`)
+await sleep(400)
+await site.screenshot({ path: `${shots}/06-picker-google-${theme}.png` })
+if (f) await pickRow(f, 'Continue with Google')
+check((await waitUrl(/127\.0\.0\.1:8091\/steps\/done/, 20000)) && codeOk(await got()), `Continue with Google: the button, the chooser, password and code by themselves (${(await got()) || site.url()})`)
+await site.screenshot({ path: `${shots}/07-google-done-${theme}.png` })
+
+// Not now: gone from the site for a day; the mark in the field still opens it.
+await site.goto(`${SITE}/login`)
+f = await picker()
+if (f) await (await f.$('.head button')).click()
+await sleep(500)
+await site.goto(`${SITE}/login`)
+check(!(await picker(2500)), 'Not now: the picker stays closed on the site')
+
+if (PAIRED) console.log(tag, 'app asked:', [...new Set(readFileSync(appLog, 'utf8').trim().split('\n').map((l) => JSON.parse(l).action))].join(' '))
+console.log(tag, failures ? `${failures} failed` : 'all passed')
+await browser.close()
+process.exit(failures ? 1 : 0)

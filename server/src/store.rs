@@ -84,7 +84,8 @@ pub struct Apple {
 // ---------- Recording ----------
 
 /// Records what `store` says subscription `id` pays for (as of `signed`, in
-/// milliseconds: anything older than what it already took is ignored), and extends
+/// milliseconds: anything older than what it already took, even before it forgot
+/// the subscription with its account, is ignored), and extends
 /// or ends the plan of the account it's tied to. Only `may_tie` (the account
 /// proved it bought it, or a purchase it replaces was tied to it) ties it to
 /// `named`, the account its purchase names, the first time, or moves it there
@@ -98,11 +99,15 @@ pub(crate) fn record(db: &Transaction, store: &str, id: &str, named: Option<&[u8
         .map_err(db_err)?;
     let t = now();
     let (acct, old, had_paid) = match row {
-        Some((a, until, _, _)) if named.is_some_and(|n| n != a.as_slice()) => {
+        Some((a, until, _, s)) if named.is_some_and(|n| n != a.as_slice()) => {
             let n = named.unwrap_or_default();
             if !may_tie || until > t {
                 eprintln!("{store}: subscription {id} pays for account {}, but now names account {}: sort it out by hand", hex::encode(&a), hex::encode(n));
                 return Ok(Took::No);
+            }
+            // A notice older than one already taken: a transaction the account it moved from kept from before a refund, say.
+            if signed < s {
+                return Ok(Took::Stale);
             }
             // It pays for nothing there any more: the account that bought it anew gets it.
             if db.execute("UPDATE store_subs SET account_id = ?3, until = 0, paid = 0, retrying = 0 WHERE store = ?1 AND id = ?2 AND EXISTS (SELECT 1 FROM accounts WHERE id = ?3 AND kind = 'human')", params![store, id, n]).map_err(db_err)? == 0 {
@@ -115,6 +120,24 @@ pub(crate) fn record(db: &Transaction, store: &str, id: &str, named: Option<&[u8
         Some((_, _, _, s)) if signed < s => return Ok(Took::Stale),
         Some((a, until, p, _)) => (a, until, p),
         None => {
+            // Forgotten with an account deleted since, or refunded before any account took it: only a
+            // word signed after the last one taken then, or the refund, counts (not a transaction kept
+            // from before it). A refund is kept for that, even one that ties nothing; a new purchase's notice
+            // isn't, so the app's own transaction, signed before it, still ties it.
+            let gone: Option<u64> = db.query_row("SELECT signed FROM store_gone WHERE store = ? AND id = ?", [store, id], |r| r.get(0)).optional().map_err(db_err)?;
+            if gone.is_some_and(|g| signed <= g) {
+                return Ok(Took::Stale);
+            }
+            // Only a refund of a period not over yet: an earlier one's transactions pay for nothing now anyway, and the one paid for now stands.
+            if let Paid::Ended(end) = paid
+                && end.is_none_or(|e| e.saturating_add(BILLING_GRACE) >= t)
+            {
+                db.execute(
+                    "INSERT INTO store_gone(store, id, signed) VALUES(?1, ?2, ?3) ON CONFLICT(store, id) DO UPDATE SET signed = MAX(signed, excluded.signed)",
+                    params![store, id, signed],
+                )
+                .map_err(db_err)?;
+            }
             let Some(n) = named.filter(|_| may_tie) else {
                 // A notification before the app sent it: it counts once the app does (the stores refund an unacknowledged Play purchase).
                 eprintln!("{store}: subscription {id} isn't tied to an account yet{}", if named.is_none() { ", and names none" } else { "" });

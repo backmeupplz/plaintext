@@ -901,6 +901,12 @@ internal sealed partial class Model
         return Core.AddDeviceCode(id, sk);
     }
 
+    /// <summary>
+    /// Settings → Emergency Kit's Save as PDF, Print and Copy as text: the kit holds the Secret Key, so Windows Hello
+    /// confirms it's the PC's owner first where it's set up, as for the sign-in code. False when it didn't.
+    /// </summary>
+    public async Task<bool> ConfirmKit() => !HelloAvailable || await hello.Confirm("Confirm it's you to get your Emergency Kit");
+
     // ----- Data -----
 
     public void SetFilter(Filter f) { Filter = f; Reload(); }
@@ -1482,11 +1488,13 @@ internal sealed partial class Model
         try
         {
             var found = new Dictionary<string, ulong>();
-            foreach (var s in Core.Items(null, null, "", false).Where(s => s.HasPassword))
+            foreach (var s in await Task.Run(() => Core.BreachItems()))
             {
                 if (run != breachRun) return; // locked, or turned off and on again
                 var r = new ItemRef(s.AccountId, s.VaultId, s.Id);
-                if (Item(r)?.Password is not { Length: > 0 } pw) continue;
+                // Read now, not when listed: one that has become the account password meanwhile is skipped too.
+                if (await Task.Run(() => Core.BreachPassword(r.Account, r.Vault, r.Item)) is not { } pw) continue;
+                if (run != breachRun) return; // locked while it was read
                 var hash = Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(pw)));
                 if (!breachSeen.TryGetValue(hash, out var n))
                 {

@@ -1,0 +1,44 @@
+manifestVersion: 1
+id: plaintext-server
+storage:
+  dataRoot: data
+environment:
+  - name: PLAINTEXT_URL
+    services:
+      - server
+    default: http://umbrel.local:8327,http://umbrel:8327
+    note: >-
+      The addresses your devices use to reach this server, comma-separated. Keep your Umbrel's own name in the list,
+      such as http://umbrel.local:8327, and add any other address you connect by, such as its IP address or an HTTPS
+      name.
+category: files
+name: Plaintext
+version: "@VERSION@"
+tagline: An end-to-end encrypted password manager server
+description: >-
+  Plaintext is an open-source password manager that keeps logins, passkeys, notes and files in vaults encrypted on your own devices, with post-quantum cryptography, before anything reaches a server. This is the server: it keeps your vaults in sync across your devices, but it only ever holds ciphertext, so nobody who breaks into it can read them or crack your password offline.
+
+
+  **Getting started:** install Plaintext on your devices from getplaintext.org, choose **My own server** when you create your account, and give it this app's address, such as http://umbrel.local:8327. The first account becomes the server's admin, so create yours right after installing; everyone after that joins with an invite from an admin.
+
+
+  The apps sign in over plain http on your home network. If you reach this server another way, such as by its IP address or through an HTTPS name, add that address under the app's settings first (umbrelOS 2.0 or later), keeping your Umbrel's own name in the list, since logins are signed for the address you connect to.
+
+
+  Vaults can be shared with family, teammates and AI agents, with roles, expiry and an audit log.
+releaseNotes: ""
+developer: Borodutch Labs
+website: https://getplaintext.org
+dependencies: []
+repo: https://github.com/backmeupplz/plaintext
+support: https://github.com/backmeupplz/plaintext/issues
+port: 8327
+icon: https://getplaintext.org/apple-touch-icon.png
+gallery:
+  - https://raw.githubusercontent.com/backmeupplz/plaintext/main/linux/packaging/screenshots/vault.png
+  - https://raw.githubusercontent.com/backmeupplz/plaintext/main/linux/packaging/screenshots/unlock.png
+path: ""
+defaultUsername: ""
+defaultPassword: ""
+submitter: Borodutch Labs
+submission: https://github.com/backmeupplz/plaintext-apps

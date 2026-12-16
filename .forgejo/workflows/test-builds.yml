@@ -27,8 +27,12 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   linux:
-    if: ${{ github.event_name == 'pull_request' || startsWith(github.event.release.tag_name, 'apps-') }}
-    runs-on: ${{ github.event_name == 'pull_request' && contains(fromJSON('["backmeupplz","renovate","claude","radiant"]'), github.event.pull_request.user.login) && 'linux-fast' || 'ubuntu-24.04' }} # see linux.yml
+    # not for outsiders' pull requests (nor the arch job, which needs this one): only the *-outside jobs run their code
+    if: ${{ (github.event_name == 'pull_request' && contains(fromJSON('["backmeupplz","renovate","radiant"]'), github.event.pull_request.user.login)) || startsWith(github.event.release.tag_name, 'apps-') }}
+    # On linux-fast for pull requests even though it uploads a big artifact over the ~160 KB/s home line: on Hetzner
+    # (2014 CPU, shared with prod) it took 2-3x longer (desktop 32 vs 12 min), and the PC's overflow runner keeps
+    # taking builds while a job uploads.
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.user.login != 'renovate' && 'linux-fast' || 'ubuntu-24.04' }}
     # release.yml's desktop job builds the same from scratch and ran past 60 minutes on a busy runner (2026-12-14).
     timeout-minutes: 120
     outputs:
@@ -38,9 +42,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master; the stable branch is rebuilt on top of it, so its commits get orphaned
-        with:
-          toolchain: stable
+      - name: Rust, the version release.yml builds the Linux app with (RUST there)
+        run: |
+          packaging/rustup-init.sh "$RUNNER_TEMP"
+          export CARGO_HOME="$RUNNER_TEMP/cargo" RUSTUP_HOME="$RUNNER_TEMP/rustup"
+          rust=$(sed -n 's/^  RUST: \([0-9][0-9.]*\).*/\1/p' .forgejo/workflows/release.yml)
+          [ -n "$rust" ] || { echo "no RUST: line in release.yml's env"; exit 1; }
+          "$RUNNER_TEMP/rustup-init" -y --no-modify-path --profile minimal --default-toolchain "$rust"
+          printf 'CARGO_HOME=%s\nRUSTUP_HOME=%s\n' "$CARGO_HOME" "$RUSTUP_HOME" >> "$GITHUB_ENV"
+          echo "$CARGO_HOME/bin" >> "$GITHUB_PATH"
       # Only for pull requests: what's published is built from scratch.
       - if: github.event_name == 'pull_request'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
@@ -51,8 +61,9 @@ jobs:
       - name: GTK 4, libadwaita, and what the packages carry or are checked with
         run: |
           s=; [ "$(id -u)" = 0 ] || s=sudo
-          # The runner's job image (forgejo-ci/ubuntu:24.04) has these baked in, so this skips apt when they're there.
-          dpkg -s libgtk-4-dev libadwaita-1-dev libdbus-1-dev libudev-dev pkg-config librsvg2-common adwaita-icon-theme libglib2.0-bin desktop-file-utils appstream patchelf file curl jq >/dev/null 2>&1 ||
+          # Pull requests skip apt when the job image already has these (forgejo-ci/ubuntu:24.04 bakes them in). apps-*
+          # releases always install, so the AppImage bundles the current libraries, not the image's.
+          { [ "$GITHUB_EVENT_NAME" = pull_request ] && dpkg -s libgtk-4-dev libadwaita-1-dev libdbus-1-dev libudev-dev pkg-config librsvg2-common adwaita-icon-theme libglib2.0-bin desktop-file-utils appstream patchelf file curl jq >/dev/null 2>&1; } ||
           for i in 1 2 3; do
             $s apt-get update -qq && $s apt-get install -y -qq libgtk-4-dev libadwaita-1-dev libdbus-1-dev libudev-dev pkg-config \
               librsvg2-common adwaita-icon-theme libglib2.0-bin desktop-file-utils appstream patchelf file curl jq && break
@@ -88,7 +99,9 @@ jobs:
       - if: steps.attached.outputs.reused != 'true'
         env:
           VERSION: ${{ steps.version.outputs.version }}
-        run: linux/packaging/build.sh "$VERSION" dist
+        run: | # pull requests: no LTO and parallel codegen (see release.yml's build); releases keep the release profile
+          [ "$GITHUB_EVENT_NAME" = pull_request ] && export CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16
+          linux/packaging/build.sh "$VERSION" dist
       - id: build
         env:
           VERSION: ${{ steps.version.outputs.version }}
@@ -126,8 +139,8 @@ jobs:
   # The tarball as the AUR package installs it, on Arch; the AppImage on an Arch with no GTK.
   arch:
     needs: linux
-    runs-on: ${{ github.event_name == 'pull_request' && contains(fromJSON('["backmeupplz","renovate","claude","radiant"]'), github.event.pull_request.user.login) && 'linux-fast' || 'ubuntu-24.04' }} # see linux.yml
-    container: archlinux:latest
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.user.login != 'renovate' && 'linux-fast' || 'ubuntu-24.04' }} # see linux.yml
+    container: "archlinux:latest@sha256:41533ff3bb032b592d715e3b9cb77853bb2135778af096eb618cec6e80eac08c"
     env:
       VERSION: ${{ needs.linux.outputs.version }}
       SHA256: ${{ needs.linux.outputs.sha256 }}
@@ -245,7 +258,7 @@ jobs:
     needs: [linux, arch, mirror-linux]
     if: github.event_name == 'release' && startsWith(github.event.release.tag_name, 'apps-')
     runs-on: ubuntu-24.04
-    container: archlinux:latest
+    container: "archlinux:latest@sha256:41533ff3bb032b592d715e3b9cb77853bb2135778af096eb618cec6e80eac08c"
     env:
       VERSION: ${{ needs.linux.outputs.version }}
       SHA256: ${{ needs.linux.outputs.sha256 }}

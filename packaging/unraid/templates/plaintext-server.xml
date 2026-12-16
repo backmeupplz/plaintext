@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>plaintext-server</Name>
+  <Repository>ghcr.io/backmeupplz/plaintext-server:latest</Repository>
+  <Registry>https://github.com/backmeupplz/plaintext/pkgs/container/plaintext-server</Registry>
+  <Network>bridge</Network>
+  <Privileged>false</Privileged>
+  <Icon>https://getplaintext.org/apple-touch-icon.png</Icon>
+  <WebUI>http://[IP]:[PORT:8080]/</WebUI>
+  <Overview>Plaintext is an open-source password manager that keeps logins, passkeys, notes and files in vaults encrypted on your own devices, with post-quantum cryptography, before anything reaches a server. This is the server: it keeps your vaults in sync across your devices, but it only ever holds ciphertext, so nobody who breaks into it can read them or crack your password offline.&#xD;
+&#xD;
+Set Server address to the address your devices will use, such as http://tower.local:8327 (plain http works on your home network, and an HTTPS address behind your reverse proxy works anywhere). Then install Plaintext on your devices from getplaintext.org, choose My own server when you create your account and give it that address. The first account becomes the server's admin, so create yours right after installing; everyone after that joins with an invite from an admin.</Overview>
+  <Support>https://github.com/backmeupplz/plaintext/issues</Support>
+  <Project>https://getplaintext.org</Project>
+  <TemplateURL>https://raw.githubusercontent.com/backmeupplz/plaintext-apps/main/templates/plaintext-server.xml</TemplateURL>
+  <ReadMe>https://github.com/backmeupplz/plaintext#run-the-server</ReadMe>
+  <Category>Security: Productivity:</Category>
+  <ExtraSearchTerms>password manager passkeys vault end-to-end encryption</ExtraSearchTerms>
+  <License>MIT</License>
+  <Screenshot>https://raw.githubusercontent.com/backmeupplz/plaintext/main/linux/packaging/screenshots/vault.png</Screenshot>
+  <Screenshot>https://raw.githubusercontent.com/backmeupplz/plaintext/main/linux/packaging/screenshots/unlock.png</Screenshot>
+  <!-- Unraid makes the appdata folder as root, and the image's own user can't write to it; root needs no capabilities for that. -->
+  <ExtraParams>--user 0:0 --cap-drop ALL</ExtraParams>
+  <Config Name="Port" Target="8080" Default="8327" Mode="tcp" Description="The port your devices connect to." Type="Port" Display="always" Required="true" Mask="false">8327</Config>
+  <Config Name="Data" Target="/data" Default="/mnt/user/appdata/plaintext" Mode="rw" Description="The database, already encrypted, and an hourly backup copy of it in backup/." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/plaintext</Config>
+  <Config Name="Server address" Target="PLAINTEXT_URL" Default="http://tower.local:8327" Mode="" Description="The address your devices use to reach this server, such as http://tower.local:8327 with your server's name and the port above. Logins are signed for this address, so put every address you connect by here, separated by commas." Type="Variable" Display="always" Required="true" Mask="false">http://tower.local:8327</Config>
+  <Config Name="Behind a reverse proxy" Target="PLAINTEXT_TRUST_PROXY" Default="" Mode="" Description="Set to 1 only when every device reaches the server through one reverse proxy that sets X-Forwarded-For, so rate limits count each device's own address." Type="Variable" Display="advanced" Required="false" Mask="false"/>
+</Container>

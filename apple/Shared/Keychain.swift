@@ -62,6 +62,34 @@ enum Keychain {
         set(Data(ids.joined(separator: ",").utf8), key: "\(a.name) session-ids", protected: false)
     }
 
+    /// The Mac app's paired programs (`Bridge`), here rather than in the defaults, which any process of this user can
+    /// write. Only in the data-protection keychain, never the login keychain a Debug build falls back to: a build signed
+    /// otherwise would raise the login keychain's access prompt as it starts, so such a build keeps them in memory.
+    /// Updated in place: deleting first would lose every pairing if the add then failed.
+    static func saveBridgePaired(_ data: Data) {
+        let s = SecItemUpdate(base("bridge paired") as CFDictionary, [kSecValueData as String: data] as CFDictionary)
+        guard s == errSecItemNotFound else { return }
+        var q = base("bridge paired")
+        q[kSecValueData as String] = data
+        q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        SecItemAdd(q as CFDictionary, nil)
+    }
+
+    /// The paired list, and whether the keychain answered (it's there, it isn't, or this build has no data-protection
+    /// keychain), in one read: a list that failed to read isn't saved over.
+    static func bridgePairedRead() -> (data: Data?, ok: Bool) {
+        var q = base("bridge paired")
+        q[kSecReturnData as String] = true
+        var out: AnyObject?
+        let s = SecItemCopyMatching(q as CFDictionary, &out)
+        if s == errSecSuccess { return (out as? Data, true) }
+        #if DEBUG
+        // Signed ad hoc, without the data-protection keychain: the list lives in memory.
+        if s == errSecMissingEntitlement { return (nil, true) }
+        #endif
+        return (nil, s == errSecItemNotFound)
+    }
+
     static func hasSession(for a: KnownAccount) -> Bool {
         var q = base("\(a.name) session")
         let ctx = LAContext()

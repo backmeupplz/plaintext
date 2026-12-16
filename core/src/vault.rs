@@ -371,7 +371,7 @@ impl Vault {
     }
 
     /// The files the items here refer to, and the server's copies of pending changes.
-    fn used_files(&self) -> BTreeSet<Hex> {
+    pub fn used_files(&self) -> BTreeSet<Hex> {
         let pending = self.base_files.iter().filter(|(id, _)| self.dirty.contains(id) || self.deleted.contains(id));
         self.items().flat_map(|(_, i)| i.file_ids()).chain(pending.flat_map(|(_, f)| f.iter().copied())).collect()
     }
@@ -463,8 +463,9 @@ impl Vault {
     }
 
     /// Verify a server response and merge it. Nothing changes, the keyring
-    /// included, unless all of it checks out. May pin new members' keys and record
-    /// the newest roster in `keyring`; returns true if it did (sync the keyring then).
+    /// included, unless all of it checks out. Members' keys must match any pinned
+    /// for them, but aren't pinned here. May record the newest roster in `keyring`; returns true if it did (sync the
+    /// keyring then).
     pub fn apply(&mut self, resp: &VaultResponse, keyring: &mut Keyring, now: u64) -> Result<bool, Error> {
         let mut kr = keyring.clone();
         let changed = self.apply_with(resp, &mut kr, now)?;
@@ -485,6 +486,9 @@ impl Vault {
         let mut roster_hash = self.roster_hash.clone();
         let mut versions = self.versions.clone();
         let mut creator = self.creator.clone();
+        // The rosters in hand, oldest first: the one held so far, then each new one. A writer's manifest is checked
+        // with the keys its roster lists, since members aren't pinned on sight (see below).
+        let mut chain: Vec<Roster> = self.roster.iter().cloned().collect();
         for s in &resp.rosters {
             let r: Roster = serde_json::from_slice(&s.body.0).map_err(|_| Error::BadJson)?;
             if r.vault_id != self.id {
@@ -509,9 +513,6 @@ impl Vault {
             if checkpoint.as_ref().is_some_and(|(v, ch)| *v == r.version && *ch != h(&s.body.0)) {
                 return Err(Error::Rollback);
             }
-            for m in &r.members {
-                kr_changed |= keyring.pin(&m.username, &m.sign_pk, &m.enc_pk, &m.kem_pk)?;
-            }
             owner_signed |= keyring.owner.as_deref() == Some(s.signer.as_str())
                 // Or itself (a child vault, DESIGN "Agents"): only its own key, which no roster can stand in for.
                 || (s.signer == me.username && signer.sign_pk == me.sign_pk());
@@ -520,9 +521,19 @@ impl Vault {
             }
             versions.insert(r.version, (r.epoch, r.members.iter().filter(|m| m.role >= Role::Writer).map(|m| m.username.clone()).collect()));
             roster_hash = h(&s.body.0);
+            chain.push(r.clone());
             roster = Some(r);
         }
         let roster = roster.ok_or(Error::NotMember)?;
+        // The newest roster's members are checked against the pins, never pinned: a roster's entry isn't the member's
+        // own word, so a vault anyone made could otherwise list a made-up `alice` with its own keys, which new shares
+        // to alice would then be sealed to and the real alice's keys would be refused for. Only the newest: an owner
+        // who replaced such an entry (`grant`) leaves the older versions listing it, which a new device still reads.
+        if !resp.rosters.is_empty() {
+            for m in &roster.members {
+                keyring.check_pin(&m.username, &m.sign_pk, &m.enc_pk, &m.kem_pk)?;
+            }
+        }
         if !roster.members.iter().any(|m| m.username == me.username && active(m, now)) {
             return Err(Error::NotMember);
         }
@@ -580,7 +591,13 @@ impl Vault {
                 Some((epoch, w)) if *epoch == env.epoch && w.contains(&s.signer) => {}
                 _ => return Err(Error::BadSignature),
             }
-            let pk = keyring.sign_pk(&s.signer).ok_or(Error::BadSignature)?;
+            // The roster it names, or the nearest before it in hand. One older than the roster held so far is of the
+            // same epoch (the server takes a manifest only in the current one, and a removal or demotion starts a new
+            // one), so its writers are still in that roster. A pin is the last resort, for snapshots from apps that
+            // pinned every member.
+            let named = chain.iter().rev().find(|r| r.version <= env.roster).or(chain.first());
+            let pk = named.and_then(|r| r.members.iter().find(|m| m.username == s.signer)).map(|m| m.sign_pk.0.clone());
+            let pk = pk.or_else(|| keyring.sign_pk(&s.signer)).ok_or(Error::BadSignature)?;
             verify_doc::<ManifestEnvelope>(s, "manifest", &pk)?;
             counter = env.counter;
             last = h(&s.body.0);
@@ -983,15 +1000,21 @@ impl Vault {
         let c = keyring.contacts.get(username).ok_or(Error::UnknownUser(username.into()))?;
         let member = Member { username: username.into(), sign_pk: c.sign_pk.clone(), enc_pk: c.enc_pk.clone(), kem_pk: c.kem_pk.clone(), role, expires, policy };
         let mut r = self.next_roster(me, now)?;
-        let old = r.members.iter().find(|m| m.username == username).map(|m| (m.role, m.expires.is_some_and(|e| now >= e)));
+        let old = r.members.iter().find(|m| m.username == username).map(|m| (m.role, m.expires.is_some_and(|e| now >= e), (&m.sign_pk, &m.enc_pk, &m.kem_pk) != (&c.sign_pk, &c.enc_pk, &c.kem_pk)));
         r.members.retain(|m| m.username != username);
         r.members.push(member.clone());
-        // A demoted member still holds the key, so demotion replaces it, like removal.
-        if old.is_some_and(|(o, _)| role < o) {
+        // An entry under other keys than the pinned ones: another owner listed them, or the directory, which pinned
+        // these, is lying. Only keys compared out of band take its place.
+        if old.is_some_and(|(_, _, swapped)| swapped) && !c.verified {
+            return Err(Error::KeyChanged(username.into()));
+        }
+        // A demoted member still holds the key, so demotion replaces it, like removal. So does that entry, whose
+        // keys' holder loses access.
+        if old.is_some_and(|(o, _, swapped)| role < o || swapped) {
             return self.rotate(me, r, now);
         }
         // Newcomers get the key, and so do members whose access had expired: a rotation since may have left them out.
-        let keys = if old.is_none_or(|(_, lapsed)| lapsed && active(&member, now)) { vec![wrap(&self.key()?, &self.id, r.epoch, &member)?] } else { vec![] };
+        let keys = if old.is_none_or(|(_, lapsed, _)| lapsed && active(&member, now)) { vec![wrap(&self.key()?, &self.id, r.epoch, &member)?] } else { vec![] };
         Ok(RosterUpdate { roster: me.sign_doc("roster", &r), keys, rotation: None })
     }
 

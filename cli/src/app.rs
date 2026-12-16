@@ -32,9 +32,10 @@ fn pairing() -> Option<Pairing> {
     serde_json::from_str(&Zeroizing::new(entry().ok()?.find().ok()??)).ok()
 }
 
-/// The code both sides show while pairing: the first 32 bits of the secret's hash, as 8 digits.
-pub fn code(secret: &str) -> String {
-    let h = sha256(secret.as_bytes());
+/// The code both sides show while pairing: the first 32 bits of the hash of the secret and the app's nonce, as 8
+/// digits. The nonce comes only once the secret is sent, so another program can't make up a secret with the same code.
+pub fn code(secret: &str, nonce: &str) -> String {
+    let h = sha256(format!("{secret}{nonce}").as_bytes());
     let n = u32::from_be_bytes([h[0], h[1], h[2], h[3]]) % 100_000_000;
     format!("{:04} {:04}", n / 10_000, n % 10_000)
 }
@@ -70,8 +71,16 @@ pub fn pair() -> Res<()> {
         }
     })?;
     let p = Pairing { id: hex::encode(random::<16>()), secret: hex::encode(random::<32>()) };
-    eprintln!("Pairing code: {}\nCheck that the Plaintext app shows the same code, then choose Pair there.", code(&p.secret));
-    ask(&mut app, &json!({ "action": "pair", "name": NAME, "kind": "cli", "client": { "id": p.id, "secret": p.secret } }))?;
+    let client = json!({ "id": p.id, "secret": p.secret });
+    eprintln!("Waiting for the Plaintext app. Don't choose Pair there until a pairing code shows here.");
+    let start = ask(&mut app, &json!({ "action": "pairStart", "name": NAME, "kind": "cli", "client": client })).map_err(|e| match e.downcast_ref::<AppError>() {
+        // An app from before pairStart answers it as a message from a program it doesn't know.
+        Some(a) if a.0 == "unpaired" => "the Plaintext app on this computer is too old to pair with this CLI. Update it, then try again".into(),
+        _ => e,
+    })?;
+    let nonce = start["nonce"].as_str().filter(|n| n.len() == 32 && n.bytes().all(|b| b.is_ascii_hexdigit())).ok_or("the Plaintext app's answer is malformed")?;
+    eprintln!("Pairing code: {}\nCheck that the Plaintext app shows the same code, then choose Pair there.", code(&p.secret, nonce));
+    ask(&mut app, &json!({ "action": "pairWait", "client": client }))?;
     // Pairing again replaces the old pairing, in the app's list too, once the new one is kept here.
     let old = pairing();
     entry()?.set(&serde_json::to_string(&p)?)?;
@@ -162,10 +171,11 @@ mod tests {
                 while let Some(msg) = read_frame(&mut c, 1 << 16) {
                     let msg: Value = serde_json::from_slice(&msg).unwrap();
                     let reply = match msg["action"].as_str() {
-                        Some("pair") => {
+                        Some("pairStart") => {
                             paired = Some(msg["client"].clone());
-                            json!({ "ok": true })
+                            json!({ "ok": { "nonce": "cd".repeat(16) } })
                         }
+                        Some("pairWait") if paired.as_ref() == Some(&msg["client"]) => json!({ "ok": true }),
                         _ if paired.as_ref() != Some(&msg["client"]) => json!({ "error": { "name": "unpaired", "message": "no" } }),
                         Some("session") if msg["username"] == "carol" => json!({ "ok": session }),
                         _ => json!({ "error": { "name": "not_found", "message": "no such account" } }),
@@ -206,6 +216,6 @@ mod tests {
     #[test]
     fn codes() {
         // The same code the app and the extension show for it (windows/Tests, extension/test).
-        assert_eq!(super::code("ab"), "2039 5772");
+        assert_eq!(super::code("ab", "cd"), "9560 4847");
     }
 }

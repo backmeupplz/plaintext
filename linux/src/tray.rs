@@ -1,7 +1,8 @@
 //! Plaintext's icon in the panel's tray: a StatusNotifierItem (KDE, the GNOME AppIndicator extension Ubuntu and
 //! others ship, waybar, most bars) with its menu over com.canonical.dbusmenu, both straight on the session bus. A click
-//! opens the window; the menu has Quick Access, Lock and Quit. It's what lets the app keep running, locked, once its
-//! window closes (Settings → Quick Access): without a tray to show the icon, closing quits as before.
+//! opens the window; the menu has Quick Access, Lock and Quit. It's what lets the app keep running once its window
+//! closes (Settings → Quick Access), unlocked unless "Lock when the window closes" is on: without a tray to show the
+//! icon, closing quits as before.
 
 use gtk::{gio, glib};
 use std::cell::Cell;
@@ -19,7 +20,7 @@ pub enum Action {
 thread_local! {
     /// A tray took the icon and is showing it.
     static SHOWN: Cell<bool> = const { Cell::new(false) };
-    /// The window is closed but the app runs on, locked, in the tray.
+    /// The window is closed but the app runs on in the tray (unlocked, unless `lock_on_close` locked it).
     static BACKGROUND: Cell<bool> = const { Cell::new(false) };
     /// What the tray handed over for the click it's about to report (KDE does), so the window it opens gets the focus.
     static TOKEN: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };

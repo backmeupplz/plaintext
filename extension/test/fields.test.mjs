@@ -205,3 +205,52 @@ test('select options', () => {
   assert.equal(option('country', 'Germany', [{ value: 'DE', text: 'Germany' }]), 0)
   assert.equal(option('country', 'Narnia', [{ value: 'DE', text: 'Germany' }]), -1)
 })
+
+test('colours: computed rgb() read, composited, and their contrast', () => {
+  const { rgba, over, contrast } = globalThis.plaintextFields
+  assert.deepEqual(rgba('rgb(255, 255, 255)'), [255, 255, 255, 1])
+  assert.deepEqual(rgba('rgba(0, 0, 0, 0.5)'), [0, 0, 0, 0.5])
+  assert.deepEqual(rgba('rgb(1 2 3 / 40%)'), [1, 2, 3, 0.4])
+  // Other colour spaces are left to the canvas.
+  assert.equal(rgba('oklch(0.5 0.1 20)'), null)
+  assert.equal(rgba('color(display-p3 1 1 1)'), null)
+  assert.deepEqual(over([0, 0, 0, 0.5], [255, 255, 255, 1]), [127.5, 127.5, 127.5, 1])
+  assert.equal(contrast([0, 0, 0, 1], [255, 255, 255, 1]), 21)
+  assert.equal(contrast([255, 255, 255, 1], [255, 255, 255, 1]), 1)
+  // Near-white on white can't be read; grey on white can.
+  assert.ok(contrast([240, 240, 240, 1], [255, 255, 255, 1]) < 1.5)
+  assert.ok(contrast([150, 150, 150, 1], [255, 255, 255, 1]) > 1.5)
+})
+
+test("an edit is the person's only when it put in just what the browser said, at the end", () => {
+  const { edited } = globalThis.plaintextFields
+  const at = (before, data, type = 'insertText', o = {}) => ({ before, data, start: before.length, end: before.length, clean: true, type, ...o })
+  assert.ok(edited(at('', 'a'), 'a'))
+  assert.ok(edited(at('abc', 'd'), 'abcd'))
+  assert.ok(edited(at('abc', 'de', 'insertFromPaste'), 'abcde'))
+  assert.ok(edited(at('abc', '', 'deleteContentBackward'), 'ab'))
+  assert.ok(edited(at('ab😀', '', 'deleteContentBackward'), 'ab'))
+  assert.ok(edited(at('abc def', '', 'deleteWordBackward'), 'abc '))
+  assert.ok(edited(at('wxyz', 'p', 'insertText', { start: 0, clean: false }), 'p'))
+  assert.ok(edited(at('ab', 'か', 'insertCompositionText', { base: 'ab' }), 'abか'))
+  // The page put something in around it, kept what it planted, or moved the caret so the person's text lands elsewhere.
+  assert.ok(!edited(at('abc', 'd'), 'abcXd'))
+  assert.ok(!edited(at('', 'd'), 'EvilPassword'))
+  assert.ok(!edited(at('EvilPasswor', 'd', 'insertText', { start: 0, clean: false }), 'EvilPassword'))
+  assert.ok(!edited(at('EvilPasswor', 'd', 'insertText', { clean: false }), 'EvilPassword'))
+  assert.ok(!edited(at('abc', 'd', 'insertText', { start: 0, end: 0 }), 'dabc'))
+  assert.ok(!edited(at('abc', 'd'), 'dabc'))
+  assert.ok(!edited(at('mysecret', '', 'deleteContentBackward', { start: 2 }), 'my'))
+  assert.ok(!edited(at('mysecret', '', 'deleteContentBackward'), 'mysecr'))
+  assert.ok(!edited(at('ab', 'か', 'insertCompositionText', { base: null }), 'abか'))
+})
+
+test('a button that moves a sign-in on, in ten languages, and never one that goes another way', () => {
+  const { movesOn, signingUp, signsIn } = globalThis.plaintextFields
+  for (const s of ['Next', 'Sign in', 'Log in', 'Continue', 'Verify', 'Submit form', 'Weiter', 'Anmelden', 'Se connecter', 'Suivant', 'Iniciar sesión', 'Siguiente', 'Próximo', 'Accedi', 'Volgende', 'Zaloguj się', 'Далее', 'Войти', 'Продолжить', 'Увійти', 'Далі'])
+    assert.ok(movesOn(s), s)
+  for (const s of ['Forgot password?', 'Create account', 'Sign in with Google', 'Next step: pay', 'Nextcloud', 'Signing', 'Konto löschen', 'Weiter mit Google', 'Weiter zur Kasse', 'Passwort vergessen', 'Créer un compte', 'Continuer avec Apple', 'Continuar con Apple', 'Continuar com Google', 'Doorgaan met Google', 'Удалить аккаунт', 'Подтвердить', 'Забыли пароль?', 'Продолжить через Google', 'Pagar', 'Zapłać'])
+    assert.ok(!movesOn(s), s)
+  assert.ok(signsIn('Вход в аккаунт') && signsIn('Anmeldung') && signsIn('Sign in to GitHub') && !signsIn('Design'))
+  assert.ok(signingUp('Регистрация') && signingUp('Créer un compte') && signingUp('Sign up') && !signingUp('Sign in'))
+})

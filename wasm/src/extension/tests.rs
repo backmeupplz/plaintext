@@ -258,6 +258,7 @@ fn saving_never_lands_in_a_strangers_vault() {
     assert_eq!(s.vaults[&trap].get(&bank).unwrap().password, "junk");
 
     // Once she has verified him, his vault can take an update, and the confirm names it...
+    run(s.person_fingerprint_async("mal")).unwrap();
     run(s.mark_verified_async("mal")).unwrap();
     assert!(s.trusted_vault(&trap));
     assert_eq!(save_offer(&s, "https://shop.example/", "vic", "pw2"), "update");
@@ -1333,9 +1334,14 @@ fn watchtower_across_accounts_change_and_breaches() {
     assert_eq!(code(&run(keep_password(&mut hal, &mine, "nope", "x")).unwrap_err()), "not_found");
 
     // The breach check: one request per password, archived items skipped, the shared item once,
-    // a password it hasn't seen left out.
+    // a password it hasn't seen left out. Never the account's own password: not its own login's, nor another item's
+    // that shares it.
+    run(save_account_login(&mut hal, &url, "pw", &sk.encode(), None)).unwrap();
+    run(put_item(&mut hal, &mine, None, true, r#"{"kind":"password","title":"Same as the account's","password":"pw"}"#)).unwrap();
+    let own_pw = hal.own_passwords();
+    assert_eq!(own_pw.iter().collect::<Vec<_>>(), ["pw"]);
     let hibp = Pwned(RefCell::default(), 200);
-    let b = run(breaches(&hibp, rows!())).unwrap();
+    let b = run(breaches(&hibp, rows!(), &own_pw)).unwrap();
     let mut asked = hibp.0.borrow().clone();
     asked.sort();
     let mut want: Vec<_> = ["hunter2", "x7#Lq-never-breached-Vb2"].map(|p| format!("GET /range/{}", core::tools::breach_prefix(p).0)).into();
@@ -1349,7 +1355,7 @@ fn watchtower_across_accounts_change_and_breaches() {
     run(set_trashed(&mut hal, &mine, &own, true)).unwrap();
     assert_eq!(code(&run(keep_password(&mut hal, &mine, &own, "x")).unwrap_err()), "refused");
     // Not available: said, not taken for "nothing found".
-    assert!(matches!(run(breaches(&Pwned(RefCell::default(), 503), rows!())), Err(Error::Server(503, _))));
+    assert!(matches!(run(breaches(&Pwned(RefCell::default(), 503), rows!(), &own_pw)), Err(Error::Server(503, _))));
 }
 
 /// The web app's Team screen (UI.md "Team"): null without teams; owner, member and invitee views,

@@ -8,7 +8,7 @@
 //! them for JavaScript.
 
 use std::cell::RefCell;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
 use base64::{Engine, engine::general_purpose::STANDARD};
@@ -541,13 +541,14 @@ fn writable_first<'a>(rows: impl IntoIterator<Item = (&'a str, Hex, Hex, &'a Ite
 /// (Have I Been Pwned, `plaintext_client::BREACH_API`): `[{key, vault, id, title,
 /// subtitle, count, writable, updated}]` for each item whose password it has seen, by
 /// title. `updated` tells a result from a password changed since (an edit sets it).
-/// Each password is asked about once, and only 5 characters of its hash leave.
-pub async fn breaches<'a, T: AsyncTransport>(t: &T, rows: impl IntoIterator<Item = (&'a str, Hex, Hex, &'a Item, bool)>) -> Result<Vec<Value>, Error> {
-    let mut seen = std::collections::BTreeSet::new();
+/// Each password is asked about once, and only 5 characters of its hash leave; never one of `own`, the accounts' own
+/// logins' passwords (`Session::own_passwords`).
+pub async fn breaches<'a, T: AsyncTransport>(t: &T, rows: impl IntoIterator<Item = (&'a str, Hex, Hex, &'a Item, bool)>, own: &BTreeSet<String>) -> Result<Vec<Value>, Error> {
+    let mut seen = BTreeSet::new();
     let mut counts: BTreeMap<&str, u64> = BTreeMap::new();
     let mut out = Vec::new();
     for (key, vid, iid, it, writable) in writable_first(rows) {
-        if it.archived || it.password.is_empty() || !seen.insert((vid, iid)) {
+        if it.archived || it.password.is_empty() || own.contains(&it.password) || !seen.insert((vid, iid)) {
             continue;
         }
         let n = match counts.get(it.password.as_str()) {
@@ -1933,7 +1934,7 @@ impl Account {
 /// check doesn't keep the accounts busy while it waits on the network.
 #[wasm_bindgen]
 #[derive(Default)]
-pub struct Watchtower(Vec<(String, Hex, Hex, Item, bool)>);
+pub struct Watchtower(Vec<(String, Hex, Hex, Item, bool)>, BTreeSet<String>);
 
 #[wasm_bindgen]
 impl Watchtower {
@@ -1944,8 +1945,9 @@ impl Watchtower {
 
     /// An account's items, under its `key`.
     pub fn add(&mut self, key: String, account: &Account) -> Result<(), JsValue> {
-        let rows: Vec<_> = account.with(|s| watch_rows(s).map(|(v, i, it, w)| (key.clone(), v, i, it.clone(), w)).collect())?;
+        let (rows, own): (Vec<_>, _) = account.with(|s| (watch_rows(s).map(|(v, i, it, w)| (key.clone(), v, i, it.clone(), w)).collect(), s.own_passwords()))?;
         self.0.extend(rows);
+        self.1.extend(own);
         Ok(())
     }
 
@@ -1962,7 +1964,7 @@ impl Watchtower {
     /// `[status, Uint8Array]`; one that throws (Plaintext locked) stops it.
     pub async fn breaches(&self, fetch: js_sys::Function) -> Result<String, JsValue> {
         let t = transport(plaintext_client::BREACH_API, fetch);
-        breaches(&t, self.rows()).await.map(|v| json!(v).to_string()).map_err(|e| {
+        breaches(&t, self.rows(), &self.1).await.map(|v| json!(v).to_string()).map_err(|e| {
             // Have I Been Pwned's refusal, never the vault server's: no signing out on its 401.
             let err = js_sys::Error::new(&e.to_string());
             err.set_name(if matches!(e, Error::Server(..)) { "server" } else { code(&e) });

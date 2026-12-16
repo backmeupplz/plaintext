@@ -11,13 +11,18 @@ final class BridgeTests: XCTestCase {
     struct Answering: BridgePrompts {
         var pairs = true
         var allows = true
-        func pair(name: String, code: String, valid: @escaping () -> Bool) async -> Bool { pairs }
+        /// The codes the pairing prompts showed.
+        @MainActor static var codes: [String] = []
+        func pair(name: String, code: String, valid: @escaping () -> Bool) async -> Bool {
+            Answering.codes.append(code)
+            return pairs
+        }
         func allow(reason: String, valid: @escaping () -> Bool) async -> Bool { allows }
     }
 
     func testPairingCode() {
         // The same code the CLI, the extension, the Linux and the Windows apps show for it (linux/src/native.rs).
-        XCTAssertEqual(Bridge.code("ab"), "2039 5772")
+        XCTAssertEqual(Bridge.code("ab", nonce: "cd"), "9560 4847")
         let (id, secret) = (String(repeating: "a", count: 32), String(repeating: "b", count: 64))
         let list = [PairedClient(id: id, name: "Chrome", hash: Bridge.hash(secret), added: 0, cli: false)]
         XCTAssertFalse(list[0].hash.contains(secret), "the secret itself isn't kept")
@@ -88,10 +93,16 @@ final class BridgeTests: XCTestCase {
         let c = try Client(path)
         var r = try await c.ask(["action": "status", "client": ["id": browser.id, "secret": browser.secret]])
         XCTAssertEqual(errorName(r), "unpaired", "nothing, not even the accounts, before pairing")
-        r = try await c.ask(["action": "pair", "name": "Chrome", "kind": "browser", "client": ["id": "nope", "secret": browser.secret]])
+        r = try await c.ask(["action": "pairStart", "name": "Chrome", "kind": "browser", "client": ["id": "nope", "secret": browser.secret]])
         XCTAssertEqual(errorName(r), "refused", "a malformed pairing")
         r = try await c.ask(["action": "pair", "name": "Chrome", "kind": "browser", "client": ["id": browser.id, "secret": browser.secret]])
+        XCTAssertEqual(errorName(r), "refused", "nor the pairing before the app's nonce, whose code another program could match")
+        r = try await c.ask(["action": "pairStart", "name": "Chrome", "kind": "browser", "client": ["id": browser.id, "secret": browser.secret]])
+        let nonce = try XCTUnwrap((r["ok"] as? [String: Any])?["nonce"] as? String)
+        XCTAssertTrue(Bridge.hex(nonce, bytes: 16))
+        r = try await c.ask(["action": "pairWait", "client": ["id": browser.id, "secret": browser.secret]])
         XCTAssertEqual(r["ok"] as? Bool, true)
+        XCTAssertEqual(Answering.codes.last, Bridge.code(browser.secret, nonce: nonce), "the prompt shows the code made with the app's nonce")
         r = try await c.ask(["action": "status", "client": ["id": browser.id, "secret": browser.secret]])
         XCTAssertEqual((r["ok"] as? [String: Any])?["native"] as? Bool, true)
         r = try await c.ask(["action": "status", "client": ["id": browser.id, "secret": hex(32)]])
@@ -106,10 +117,10 @@ final class BridgeTests: XCTestCase {
         // The CLI's pairing shows as the CLI, never reads items, and asks only for an account the app has.
         let other = Bridge.shared.prompts
         bridge.prompts = Answering(pairs: false)
-        r = try await c.ask(["action": "pair", "name": "Chrome", "kind": "cli", "client": ["id": cli.id, "secret": cli.secret]])
+        r = try await pair(c, kind: "cli", cli)
         XCTAssertEqual(errorName(r), "refused", "declined")
         bridge.prompts = other
-        r = try await c.ask(["action": "pair", "name": "Chrome", "kind": "cli", "client": ["id": cli.id, "secret": cli.secret]])
+        r = try await pair(c, kind: "cli", cli)
         XCTAssertEqual(r["ok"] as? Bool, true)
         XCTAssertEqual(bridge.paired.first { $0.id == cli.id }?.name, "Plaintext CLI")
         r = try await c.ask(["action": "item", "key": "a", "vault": "b", "id": "c", "client": ["id": cli.id, "secret": cli.secret]])
@@ -156,7 +167,8 @@ final class BridgeTests: XCTestCase {
             try p.run()
             var out: [[String: Any]] = []
             for msg: [String: Any] in [
-                ["action": "pair", "name": "Chrome", "kind": "browser", "client": ["id": me.id, "secret": me.secret]],
+                ["action": "pairStart", "name": "Chrome", "kind": "browser", "client": ["id": me.id, "secret": me.secret]],
+                ["action": "pairWait", "client": ["id": me.id, "secret": me.secret]],
                 ["action": "status", "client": ["id": me.id, "secret": me.secret]],
                 ["action": "totp", "spec": "otpauth://totp/x?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", "client": ["id": me.id, "secret": me.secret]],
             ] {
@@ -172,10 +184,18 @@ final class BridgeTests: XCTestCase {
             p.waitUntilExit()
             return out
         }.value
-        XCTAssertEqual(replies.count, 3, "\(replies)")
-        XCTAssertEqual(replies.first?["ok"] as? Bool, true, "\(replies)")
-        XCTAssertEqual((replies.dropFirst().first?["ok"] as? [String: Any])?["native"] as? Bool, true)
+        XCTAssertEqual(replies.count, 4, "\(replies)")
+        XCTAssertEqual(replies.dropFirst().first?["ok"] as? Bool, true, "\(replies)")
+        XCTAssertEqual((replies.dropFirst(2).first?["ok"] as? [String: Any])?["native"] as? Bool, true)
         XCTAssertEqual(((replies.last?["ok"] as? [Any])?.first as? String)?.count, 6)
+    }
+
+    /// Pair as the CLI and the extension do: start, then wait for the person's answer.
+    private func pair(_ c: Client, kind: String, _ me: (id: String, secret: String)) async throws -> [String: Any] {
+        let client = ["id": me.id, "secret": me.secret]
+        let r = try await c.ask(["action": "pairStart", "name": "Chrome", "kind": kind, "client": client])
+        guard r["ok"] != nil else { return r }
+        return try await c.ask(["action": "pairWait", "client": client])
     }
 
     private func hex(_ n: Int) -> String { (0..<n).map { _ in String(format: "%02x", UInt8.random(in: 0...255)) }.joined() }

@@ -15,7 +15,7 @@
 <link rel="preload" href="/fonts/plex-mono.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/landing.css?v=5">
 <script type="module" src="/field.js?v=2"></script>
-<script type="module" src="/landing.js?v=7"></script>
+<script type="module" src="/landing.js?v=8"></script>
 
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Plaintext">
@@ -183,7 +183,7 @@
         </li>
         <li class="get card" id="get-windows" data-os="windows" data-test data-label="Download for Windows" data-sub="free for Windows 10 and 11">
           <h3>Windows</h3>
-          <p>The native app for Windows 10 and 11 unlocks with Windows Hello. Until it reaches the Microsoft Store, its installer is signed with our own certificate, so you trust that certificate once before installing it, or you run the portable zip instead.</p>
+          <p>The native app for Windows 10 and 11 unlocks with Windows Hello. Until it reaches the Microsoft Store, its installer is signed with our own certificate, so you trust that certificate once before installing it, or you run the portable zip instead. With <a href="https://scoop.sh">Scoop</a>, <code><span class="nw">scoop bucket add</span> plaintext https://<wbr>github.com/<wbr>backmeupplz/<wbr>scoop-bucket</code> and then <code><span class="nw">scoop install</span> plaintext/<wbr>plaintext-desktop</code> install the app, and <code><span class="nw">scoop update</span> plaintext-desktop</code> brings new versions.</p>
           <a class="btn" data-go href="https://git.borodutch.com/backmeupplz/plaintext/releases/tag/v0.1.8">Get Plaintext for Windows</a>
         </li>
         <li class="get card" id="get-linux" data-os="linux" data-test data-label="Download for Linux" data-sub="free for x86-64 computers">
@@ -199,7 +199,7 @@
         </li>
         <li class="get card" id="get-cli" data-os="cli">
           <h3>Command line</h3>
-          <p>Install it on macOS or Linux with one command, which checks the release signature before it installs anything, or use <code>brew&nbsp;install backmeupplz/<wbr>tap/<wbr>plaintext</code>, <code><span class="nw">yay -S</span> plaintext-bin</code> or <a href="https://github.com/backmeupplz/plaintext/releases/latest">the Windows build</a>.</p>
+          <p>Install it on macOS or Linux with one command, which checks the release signature before it installs anything, or use <code>brew&nbsp;install backmeupplz/<wbr>tap/<wbr>plaintext</code>, <code><span class="nw">yay -S</span> plaintext-bin</code>, <code>cargo&nbsp;install --locked plaintext-cli</code>, and on Windows <code><span class="nw">scoop install</span> plaintext/<wbr>plaintext</code> from <a href="https://github.com/backmeupplz/scoop-bucket">our Scoop bucket</a> or <a href="https://github.com/backmeupplz/plaintext/releases/latest">the Windows build</a>.</p>
           <button class="copy" type="button" data-copy="curl -fsSL https://getplaintext.org/install | sh"><code>curl -fsSL https://getplaintext.org/install | sh</code></button>
         </li>
         <li class="get card" id="get-server" data-os="server">
@@ -292,7 +292,7 @@
     <div class="wrap split">
       <div class="prose" data-calm data-reveal>
         <h2>One Docker command turns a small box at home into your own server.</h2>
-        <p class="lead">The server is a single static Rust binary backed by SQLite, with no other services to wrangle. A small VPS or a spare computer at home is plenty, and the Docker image runs on both amd64 and arm64. Put it behind HTTPS on your own domain, your LAN, or a Tailscale name, and point it at that address.</p>
+        <p class="lead">The server is a single static Rust binary backed by SQLite, with no other services to wrangle. A small VPS or a spare computer at home is plenty, and the Docker image, which you can pull from GitHub's registry or from Docker Hub as <code>backmeupplz/plaintext-server</code>, runs on both amd64 and arm64. Put it behind HTTPS on your own domain, your LAN, or a Tailscale name, and point it at that address. On TrueNAS it's in the community apps, and on Umbrel you can add Plaintext's community app store and install it with a click.</p>
         <p>The first account to sign up becomes the admin with no setup code to type, and everyone after joins with an invite. Every hour, the server also writes a consistent copy of its database, so any ordinary backup of the volume always holds a whole database.</p>
         <p><a href="/docs/self-hosting/">The self-hosting guide</a></p>
       </div>

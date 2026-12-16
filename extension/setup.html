@@ -20,6 +20,13 @@
     <button type="button" id="app-btn"></button>
   </section>
 
+  <section aria-labelledby="fill-h">
+    <h2 id="fill-h">Signing in</h2>
+    <label class="switch"><input type="checkbox" id="picker" checked><span><strong>Offer your logins in login fields</strong><span class="muted">A small list opens under a site’s login field. Pick a login and Plaintext fills it and signs in, through every step of the sign-in.</span></span></label>
+    <label class="switch"><input type="checkbox" id="auto"><span><strong>Sign in automatically</strong><span class="muted">When a page has one login saved for it, or one you used there last time, Plaintext fills it and signs in as the page opens. If the page comes back to its login form, it stops and asks.</span></span></label>
+    <p id="fill-msg" class="error" role="alert"></p>
+  </section>
+
   <section id="signin" aria-labelledby="signin-h" hidden>
     <h2 id="signin-h">Sign in with your security key</h2>
     <div id="signin-step"></div>

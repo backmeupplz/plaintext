@@ -22,3 +22,8 @@ form button { margin-top: 16px; }
 .accounts li > p { margin: 8px 0 0; }
 [hidden] { display: none !important; }
 .pair-code { font-size: 28px; font-weight: 600; letter-spacing: 0.05em; margin: 8px 0; }
+.switch { display: flex; align-items: flex-start; gap: 12px; margin: 14px 0; color: var(--fg); font-size: 14px; cursor: pointer; }
+.switch input { width: 18px; height: 18px; margin: 2px 0 0; flex: none; accent-color: var(--accent); }
+.switch > span { display: flex; flex-direction: column; gap: 2px; }
+.switch strong { font-weight: 600; }
+#fill-msg:empty { display: none; }

@@ -1,0 +1,60 @@
+# Maintainer: Nikita Kolmogorov <ubuntu@borodutch.com>
+pkgname=plaintext
+pkgver=0.1.8
+pkgrel=0
+pkgdesc="Post-quantum, end-to-end encrypted password manager (command line and MCP server)"
+url="https://getplaintext.org"
+arch="all"
+license="MIT"
+makedepends="cargo cargo-auditable dbus-dev eudev-dev linux-headers sqlite-dev"
+subpackages="$pkgname-server $pkgname-server-openrc:server_openrc"
+pkgusers="plaintext"
+pkggroups="plaintext"
+install="$pkgname-server.pre-install"
+source="$pkgname-$pkgver.tar.gz::https://github.com/backmeupplz/plaintext/archive/v$pkgver.tar.gz
+	plaintext-server.initd
+	plaintext-server.confd
+	"
+options="net" # cargo fetch
+
+prepare() {
+	default_prepare
+	cargo fetch --target="$CTARGET" --locked
+	# keyring's "vendored" feature builds its own libdbus; use the system's. That only
+	# drops packages from Cargo.lock, so the builds below run --offline, not --frozen.
+	sed -i 's/, "vendored"\]/]/' cli/Cargo.toml
+	! grep -q '"vendored"' cli/Cargo.toml || die "keyring's vendored feature is still on"
+}
+
+build() {
+	export LIBSQLITE3_SYS_USE_PKG_CONFIG=1
+	cargo auditable build --release --offline --package plaintext-cli --package plaintext-server
+}
+
+check() {
+	export LIBSQLITE3_SYS_USE_PKG_CONFIG=1
+	cargo test --release --offline --package plaintext-server
+}
+
+package() {
+	install -Dm755 target/release/plaintext target/release/plaintext-server -t "$pkgdir"/usr/bin/
+	install -Dm755 "$srcdir"/plaintext-server.initd "$pkgdir"/etc/init.d/plaintext-server
+	install -Dm644 "$srcdir"/plaintext-server.confd "$pkgdir"/etc/conf.d/plaintext-server
+}
+
+server() {
+	pkgdesc="Post-quantum, end-to-end encrypted password manager (sync server)"
+	amove usr/bin/plaintext-server
+}
+
+server_openrc() {
+	pkgdesc="Plaintext sync server (OpenRC init scripts)"
+	install_if="openrc $pkgname-server=$pkgver-r$pkgrel"
+	amove etc/init.d etc/conf.d
+}
+
+sha512sums="
+3d18fb736d2d076da14b0d3ce0a40e31233481dc4712c63b5f791bd4f9de5dc6b8e9ad286dcd67fedddd7aba9845c5ea9aae85b66409c1444fbd92524ae1482c  plaintext-0.1.8.tar.gz
+7d54b34e8b436214ac1af70580cf61eba7043d85b78fc32b5e7aae7b3add8b226f85f18634780b491949945bd50f6a6eee27d135d5e1a258a79580732d69891e  plaintext-server.initd
+5c23e4c14d08ced621500055659fbe670392ebe3dc24e6ce9896e1538d46accaf69428843e6a0615d085efac75be5c13486daab0938084b9ae9545d59216672b  plaintext-server.confd
+"

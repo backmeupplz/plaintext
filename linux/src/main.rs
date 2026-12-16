@@ -37,6 +37,11 @@ use std::rc::Rc;
 const APP_ID: &str = "com.borodutch.Plaintext";
 
 fn main() -> glib::ExitCode {
+    // No core dump of an unlocked app. Not PR_SET_DUMPABLE, which would also keep other processes of this user from
+    // attaching to it: the desktop portals refuse every call from a process that isn't dumpable, as they can't open its
+    // /proc/PID/root (xdg-desktop-portal 1.20), and the style, shortcuts and file dialogs go through them.
+    // SAFETY: setrlimit only reads the struct it's given.
+    unsafe { libc::setrlimit(libc::RLIMIT_CORE, &libc::rlimit { rlim_cur: 0, rlim_max: 0 }) };
     let app = adw::Application::builder().application_id(APP_ID).build();
     // For a key bound in the desktop's own settings where its portal can't add one (shortcut.rs): handed to the
     // Plaintext that runs, or, with none running, this one starts as usual.
@@ -412,13 +417,19 @@ fn build(app: &adw::Application) {
     // Closing the window quits: lock first, so the clipboard is cleared and sessions nothing can resume end.
     let (m, app, qa) = (model.clone(), app.clone(), quit_anyway.clone());
     window.connect_close_request(move |w| {
-        // With a tray to come back from (Settings → Quick Access): locked as a screen lock would, and hidden. Its
-        // sessions stay, as after any lock; Quit in the tray's menu closes for real. Not mid-signup, sign-in or import.
+        // With a tray to come back from (Settings → Quick Access): hidden, and Quit in the tray's menu closes for real.
+        // Not mid-signup, sign-in or import. It stays unlocked, so paired browsers keep filling (they ask this process,
+        // which a lock here would lock for them too): the idle time (from the last key or pointer move in the window;
+        // the browsers' requests don't count), a screen lock, sleep and the tray's Lock still lock it. With "Lock when
+        // the window closes" (`lock_on_close`) it's locked as a screen lock would; its sessions stay, as after any lock.
+        // Dialogs close either way: one left over a hidden window would come back, stale, with it.
         let quit = quitting.get() || qa.get();
         if !quit && tray::shown() && m.settings.borrow().keep_running && m.adding.get() == 0 && !m.importing.get() && !m.busy() && m.screen() != Screen::Onboarding {
             close_dialogs(w);
             quick.hide();
-            m.lock();
+            if m.settings.borrow().lock_on_close {
+                m.lock();
+            }
             tray::set_background(true);
             w.set_visible(false);
             return glib::Propagation::Stop;

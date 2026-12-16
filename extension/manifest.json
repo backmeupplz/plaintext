@@ -23,7 +23,8 @@
     }
   },
   "options_ui": { "page": "setup.html", "open_in_tab": true },
+  "web_accessible_resources": [{ "resources": ["picker.html"], "matches": ["https://*/*", "http://*/*"], "use_dynamic_url": true }],
   "content_security_policy": {
-    "extension_pages": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' https: http:; img-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    "extension_pages": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' https: http:; img-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self' https: http:"
   }
 }

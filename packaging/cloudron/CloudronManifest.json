@@ -1,0 +1,32 @@
+{
+  "id": "org.getplaintext.server",
+  "title": "Plaintext",
+  "tagline": "An end-to-end encrypted password manager server",
+  "description": "Plaintext is an open-source password manager that keeps logins, passkeys, notes and files in vaults encrypted on your own devices, with post-quantum cryptography, before anything reaches a server. This is the server: it keeps your vaults in sync across your devices, but it only ever holds ciphertext, so nobody who breaks into it can read them or crack your password offline.\n\nVaults can be shared with family, teammates and AI agents, with roles, expiry and an audit log.",
+  "changelog": "https://github.com/backmeupplz/plaintext/releases/tag/v@VERSION@",
+  "postInstallMessage": "Install Plaintext on your devices from https://getplaintext.org, choose **My own server** when you create your account and give it this app's address, $CLOUDRON-APP-ORIGIN. The first account becomes the server's admin, so create yours now; everyone after that joins with an invite from an admin.",
+  "version": "@VERSION@",
+  "upstreamVersion": "@VERSION@",
+  "manifestVersion": 2,
+  "minBoxVersion": "9.1.0",
+  "healthCheckPath": "/health",
+  "httpPort": 8080,
+  "addons": {
+    "localstorage": {
+      "sqlite": {
+        "paths": ["/app/data/plaintext.db"]
+      }
+    }
+  },
+  "website": "https://getplaintext.org",
+  "documentationUrl": "https://github.com/backmeupplz/plaintext#run-the-server",
+  "packagerName": "Borodutch Labs",
+  "packagerUrl": "https://getplaintext.org",
+  "iconUrl": "https://getplaintext.org/apple-touch-icon.png",
+  "tags": ["sync", "security"],
+  "mediaLinks": [
+    "https://raw.githubusercontent.com/backmeupplz/plaintext/main/linux/packaging/screenshots/vault.png",
+    "https://raw.githubusercontent.com/backmeupplz/plaintext/main/linux/packaging/screenshots/unlock.png"
+  ],
+  "dockerImage": "ghcr.io/backmeupplz/plaintext-server:@VERSION@-cloudron@sha256:@CLOUDRON_DIGEST@"
+}

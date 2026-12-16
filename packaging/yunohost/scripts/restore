@@ -1,0 +1,72 @@
+#!/bin/bash
+
+#=================================================
+# IMPORT GENERIC HELPERS
+#=================================================
+
+source ../settings/scripts/_common.sh
+source /usr/share/yunohost/helpers
+
+#=================================================
+# RESTORE THE APP MAIN DIR
+#=================================================
+ynh_script_progression "Restoring the app main directory..."
+
+ynh_restore "$install_dir"
+
+# The service user only runs the binary, never rewrites it
+chown -R root:root "$install_dir"
+chmod -R 755 "$install_dir"
+
+#=================================================
+# RESTORE THE DATA DIRECTORY
+#=================================================
+ynh_script_progression "Restoring the data directory..."
+
+# A core-only backup, or the safety backup an upgrade rolls back to, carries no data directory: then the live one stays
+# as it is, since the copy left in it may be older than the live database.
+archived=false
+[ -e "$YNH_CWD$data_dir" ] && archived=true
+
+ynh_restore "$data_dir"
+
+# The copy the backup made is consistent; the live files next to it in the archive may not be, and SQLite would replay
+# the write-ahead log onto it.
+if $archived && [ -f "$data_dir/backup/yunohost.db" ]; then
+    cp "$data_dir/backup/yunohost.db" "$data_dir/plaintext.db"
+    ynh_safe_rm "$data_dir/plaintext.db-wal"
+    ynh_safe_rm "$data_dir/plaintext.db-shm"
+fi
+
+chown -R "$app:$app" "$data_dir"
+
+#=================================================
+# RESTORE SYSTEM CONFIGURATIONS
+#=================================================
+ynh_script_progression "Restoring system configurations related to $app..."
+
+ynh_restore "/etc/nginx/conf.d/$domain.d/$app.conf"
+
+ynh_restore "/etc/systemd/system/$app.service"
+systemctl enable "$app.service" --quiet
+
+yunohost service add "$app" --description="Plaintext password manager server" --log="/var/log/$app/$app.log"
+
+ynh_restore "/etc/logrotate.d/$app"
+
+ynh_restore "/var/log/$app/"
+
+#=================================================
+# RELOAD NGINX AND THE APP SERVICE
+#=================================================
+ynh_script_progression "Reloading NGINX web server and $app's service..."
+
+ynh_systemctl --service="$app" --action="start" --wait_until="plaintext listening on" --log_path="/var/log/$app/$app.log"
+
+ynh_systemctl --service=nginx --action=reload
+
+#=================================================
+# END OF SCRIPT
+#=================================================
+
+ynh_script_progression "Restoration completed for $app"

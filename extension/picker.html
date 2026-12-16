@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Plaintext</title>
+<link rel="stylesheet" href="lib/style.css">
+<link rel="stylesheet" href="picker.css">
+<script type="module" src="picker.js"></script>
+</head>
+<body>
+<main id="card" class="card" aria-labelledby="head">
+  <header class="head">
+    <span class="wordmark" id="head" aria-label="Plaintext">plain<span>text</span></span>
+    <span class="host" id="host"></span>
+    <span id="close"></span>
+  </header>
+  <ul id="rows" class="rows"></ul>
+  <p id="msg" class="msg" role="status" aria-live="polite"></p>
+  <p id="say" class="sr" aria-live="polite"></p>
+</main>
+</body>
+</html>

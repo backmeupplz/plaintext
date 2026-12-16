@@ -42,17 +42,34 @@ export async function dropPending(tabId) {
 }
 
 /** Offer to save a login submitted on `page`, or a password the generator filled there. `offer(username, password)`
- *  gives `{ key, offer, shown }`, or null when it's saved already or could be nothing. */
-export async function offerSave(tabId, page, username, password, offer) {
+ *  gives `{ key, offer, shown }`, or null when it's saved already or could be nothing. `typed`: the password is
+ *  the person's own, typed or pasted into the page (or filled by Plaintext); only such a password may update a saved
+ *  login, so a page can't put one of its own choosing in place of the person's (`updates` checks it again where the
+ *  offer is made later). */
+export async function offerSave(tabId, page, username, password, offer, typed) {
   await dropPending(tabId)
   username = String(username ?? '').slice(0, 512)
   password = String(password ?? '')
   if (!password || password.length > 4096) return null
   const pick = await offer(username, password)
-  if (!pick) return null
-  await chrome.storage.session.set({ [`pending:${tabId}`]: { ...pick, page, username, password, at: Date.now() } })
+  if (!pick || !updates(pick, typed)) return null
+  await chrome.storage.session.set({ [`pending:${tabId}`]: { ...pick, page, username, password, typed: typed === true, at: Date.now() } })
   await badge(tabId, true)
   return null
+}
+
+/** Whether an offer may stand: anything but an update, or an update of a password the person made. */
+export const updates = (pick, typed) => pick.offer !== 'update' || typed === true
+
+/** Refusing a save offered as new, when a login for it was saved since and the password isn't one the person made. */
+export const stale = () => fail('refused', "A login for this was saved since, so Plaintext won't put this password in its place. If it's your new password, update the login yourself.")
+
+/** The waiting login as the popup shows it: never the password, only its first and last characters and its length,
+ *  so the person can tell it's the one they just typed (a short one, its length alone). */
+export function shownPending(p) {
+  const pw = [...p.password]
+  const hint = pw.length >= 8 ? `${pw[0]}${'•'.repeat(6)}${pw.at(-1)}, ${pw.length} characters` : `${pw.length} characters`
+  return { offer: p.offer, username: p.shown ?? p.username, host: hostOf(p.page), vault: p.vault ?? null, hint }
 }
 
 export function hostOf(url) {
@@ -61,6 +78,18 @@ export function hostOf(url) {
   } catch {
     return null
   }
+}
+
+/** The site a host belongs to, as a key for what's remembered per site (lib/auto.js): the last two labels, or three
+ *  under a two-letter country code's short second level (example.co.uk), without the port.
+ *  ponytail: not the Public Suffix List core matches logins with (`site::matches`), so a shared host's sites
+ *  (x.github.io, y.github.io) share one key; it only orders and remembers, and never decides what fills. Use core's
+ *  `site::site` through the wasm once the app mode has a way to ask it. */
+export function siteOf(host) {
+  const h = String(host ?? '').toLowerCase().replace(/:\d+$/, '')
+  if (/^[\d.]+$|^\[/.test(h)) return h
+  const l = h.split('.')
+  return l.slice(l.length > 2 && l.at(-1).length === 2 && l.at(-2).length <= 3 ? -3 : -2).join('.')
 }
 
 const CONTENT = ['lib/fields.js', 'content.js']
@@ -84,17 +113,20 @@ export async function fillTab(tabId, request) {
 /** Fill a login into the tab. `creds(page)` gives `{ username, password }` if
  *  the login is saved for `page`, and throws if it isn't. `code()` gives the
  *  login's one-time code (or null), asked only once the page has a field for
- *  it and `creds` has passed. */
-export async function fillLogin(tabId, creds, code) {
+ *  it and `creds` has passed. With `submit` (an automatic sign-in, or a pick in
+ *  the picker), only fields the person can see take it, and the page's own
+ *  sign-in button is pressed after (content.js `fill`). Gives the page's address
+ *  and the login's username. */
+export async function fillLogin(tabId, creds, code, { submit = false } = {}) {
   const page = await tabPage(tabId)
   if (!page) throw fail('refused', 'Plaintext fills only web pages (http and https).')
   const c = await creds(page)
-  let r = await fillLoginIn(tabId, 0, page, c, creds, code)
+  let r = await fillLoginIn(tabId, 0, page, c, creds, code, submit)
   // No form in the page itself: a frame of the page's own origin, whose content is the site's whoever framed it.
   // Never another origin's, even one of the same site (a tenant's subdomain in an ad's frame, say).
   if (r?.result === 'no-form') {
     for (const f of await frames(tabId, page)) {
-      const got = await fillLoginIn(tabId, f.frameId, f.url, c, creds, code)
+      const got = await fillLoginIn(tabId, f.frameId, f.url, c, creds, code, submit)
       // A frame that went away or didn't answer hides none after it.
       if (!got) continue
       r = got
@@ -103,12 +135,14 @@ export async function fillLogin(tabId, creds, code) {
   }
   if (r?.result === 'moved' || r?.needActions || r?.needCode) throw fail('refused', 'The page changed before Plaintext could fill it. Try again.')
   if (r?.result === 'no-code') throw fail('no_form', 'This login has no one-time code to fill.')
+  if (r?.result === 'hidden') throw fail('refused', 'The login form on this page isn’t fully in view, so Plaintext won’t sign in by itself. Fill it from the toolbar button.')
   if (r?.result !== 'filled') throw fail('no_form', "Plaintext couldn't find a login form on this page.")
+  return { page, username: c.username }
 }
 
 /** One frame's fill: the form's destinations and the one-time code are asked about as that frame needs them. */
-async function fillLoginIn(tabId, frameId, url, c, creds, code) {
-  const req = { action: 'fill', username: c.username, password: c.password, origin: new URL(url).origin }
+async function fillLoginIn(tabId, frameId, url, c, creds, code, submit) {
+  const req = { action: 'fill', username: c.username, password: c.password, origin: new URL(url).origin, submit }
   const ask = () => (frameId === 0 ? fillTab(tabId, req) : chrome.tabs.sendMessage(tabId, req, { frameId }).catch(() => null))
   let r = await ask()
   // The form posts somewhere else: fill only if the login is saved for that site too.
@@ -165,30 +199,38 @@ export async function fillForm(tabId, { kind, values }) {
   }
   if (r?.result === 'insecure') throw fail('refused', 'Plaintext fills cards only into secure (https) pages.')
   if (r?.result === 'moved') throw fail('refused', 'The page changed before Plaintext could fill it. Try again.')
-  if (r?.result !== 'filled') throw fail('no_form', kind === 'card' ? "Plaintext couldn't find card fields on this page." : "Plaintext couldn't find name or address fields on this page.")
+  // Fields fill only in view, in the form the person is in: they may just be further down, or in another form.
+  if (r?.result !== 'filled') throw fail('no_form', `Plaintext couldn't find ${kind === 'card' ? 'card' : 'name or address'} fields in view on this page. Scroll to them, click one, then fill again.`)
 }
 
 /** The kinds of item besides logins the tab's page has fields for ('card', 'identity'). */
 export const formKinds = (tabId) => chrome.tabs.sendMessage(tabId, { action: 'formKinds' }, { frameId: 0 }).then((k) => (Array.isArray(k) ? k : []), () => [])
 
 // The login last filled in each tab, so a one-time-code step after the
-// password step offers that login's code first. Only an order (ids, no
+// password step offers that login's code first, and the later steps of a
+// sign-in the picker started go on with it (lib/auto.js). Only an order and
+// what happened (ids, the username, when each step was submitted; no
 // secrets): filling still checks the login is saved for the page, and a
 // storage failure just leaves the order as it was.
-const FILLED_FOR_MS = 10 * 60_000
+export const FILLED_FOR_MS = 10 * 60_000
 
-export const rememberFill = (tabId, key, vault, id) => chrome.storage.session.set({ [`filled:${tabId}`]: { key, vault, id, at: Date.now() } }).catch(() => {})
+/** `extra`: lib/auto.js's `auto` (the next steps go on by themselves), `steps` and `username`/`email`. */
+export const rememberFill = (tabId, key, vault, id, extra = {}) => chrome.storage.session.set({ [`filled:${tabId}`]: { ...extra, key, vault, id, at: Date.now() } }).catch(() => {})
 
-/** The page's rows with the login just filled in this tab first, if it's one of them. */
+/** The page's rows with the login just filled in this tab first, if it's one of them, then the ones whose username
+ *  the page shows (Google's password and code steps show the account's email: with several google.com logins, the
+ *  one it's asking about comes first in the popup, and for the shortcut). */
 export async function filledFirst(tabId, rows) {
   if (tabId == null) return rows
   const k = `filled:${tabId}`
-  const f = (await chrome.storage.session.get(k).catch(() => ({})))[k]
-  if (!f) return rows
-  if (Date.now() - f.at > FILLED_FOR_MS) {
+  let f = (await chrome.storage.session.get(k).catch(() => ({})))[k]
+  if (f && Date.now() - f.at > FILLED_FOR_MS) {
     chrome.storage.session.remove(k).catch(() => {})
-    return rows
+    f = null
   }
-  const i = rows.findIndex((r) => r.here && r.account === f.key && r.vault === f.vault && r.id === f.id)
-  return i > 0 ? [rows[i], ...rows.slice(0, i), ...rows.slice(i + 1)] : rows
+  const hints = await chrome.tabs.sendMessage(tabId, { action: 'hints' }, { frameId: 0 }).catch(() => null)
+  const shown = new Set((Array.isArray(hints?.emails) ? hints.emails : []).map((e) => String(e).toLowerCase()))
+  const rank = (r) => (!r.here ? 0 : f && r.account === f.key && r.vault === f.vault && r.id === f.id ? 2 : shown.has(String(r.username ?? '').toLowerCase()) ? 1 : 0)
+  // A stable sort: otherwise the order stays as it was.
+  return [...rows].sort((a, b) => rank(b) - rank(a))
 }

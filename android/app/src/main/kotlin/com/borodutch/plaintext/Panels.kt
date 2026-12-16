@@ -407,7 +407,8 @@ fun WatchtowerScreen() {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("Check for breached passwords", color = P.fg, modifier = Modifier.weight(1f))
-                            Switch(breachCheck, { on -> breachCheck = on; model.vault.breachCheck = on; if (on) check() else { breachError = null; model.breached = emptyMap() } })
+                            // An app-wide setting: see [Model.restricted].
+                            Switch(breachCheck, enabled = !model.restricted, onCheckedChange = { on -> breachCheck = on; model.vault.breachCheck = on; if (on) check() else { breachError = null; model.breached = emptyMap() } })
                         }
                         if (checking) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp); Text("Checking…", color = P.muted)

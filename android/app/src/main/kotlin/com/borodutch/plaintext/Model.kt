@@ -2,6 +2,7 @@ package com.borodutch.plaintext
 
 import android.content.Context
 import android.os.Build
+import android.os.PowerManager
 import android.provider.Settings
 import android.util.Log
 import android.security.keystore.KeyPermanentlyInvalidatedException
@@ -126,6 +127,27 @@ class Model(val context: Context) {
 
     var known by mutableStateOf(vault.known)
         private set
+    /**
+     * Accounts added while none of the others on this phone was open (the lock screen's sign-in, whose screen lock PIN
+     * shows no password): they don't join biometric unlock, and nobody changes the app's settings or signs the others
+     * out, until one of the others is open alongside them ([confirmOpen]).
+     */
+    var unconfirmed by mutableStateOf(vault.unconfirmed)
+        private set
+    /**
+     * Not while only [unconfirmed] accounts are open, for one of the others that opens with a fingerprint: its owner can
+     * open it that way, then sign it out. One that can't is the owner's way out when it can never open again (anyone
+     * with the screen lock PIN could clear Plaintext's storage anyway).
+     */
+    fun maySignOut(id: String) = !restricted || id in unconfirmed || !vault.hasSession(id) || !sessionsStored
+
+    /** Only [unconfirmed] accounts are open (or none: locked) while others are on this phone. */
+    val restricted get() = isRestricted(known.map { it.id }, accounts.map { it.id }, unconfirmed)
+
+    private fun storeUnconfirmed(v: Set<String>) {
+        unconfirmed = v
+        vault.unconfirmed = v
+    }
     var accounts by mutableStateOf(listOf<AccountInfo>())
     var locked by mutableStateOf(true)
     var unlocking by mutableStateOf(false)
@@ -188,6 +210,8 @@ class Model(val context: Context) {
     private var opening = 0
     /** Signups and sign-ins in flight: a lock meanwhile bumps [epoch], so [addAccount] closes what they open. */
     private var adding = 0
+    /** Those of them the lock screen began: the core may hold the account before [addAccount] knows its id, so [confirmOpen] waits. */
+    private var marking = 0
     /** A lock came while a first-run signup was in flight: [addAccount] finishes it, and no other add starts meanwhile. */
     private var lockWaiting = false
     private var lastTouch = System.currentTimeMillis()
@@ -282,15 +306,37 @@ class Model(val context: Context) {
         vault.known = v
     }
 
+    /**
+     * The Secret Key of an account already on this phone (the id comes from it alone) signs in to another server or
+     * under another name: only from an unlocked account's Settings, since the next fingerprint unlock would hand its
+     * stored session to that server, and the core keeps both accounts' copies in one place.
+     */
+    fun refuseReplacing(id: String, server: String, username: String? = null, mark: Boolean = restricted) {
+        val k = known(id) ?: return
+        // Before signing in only the server is known for sure: the username typed there isn't checked by the sign-in.
+        if (!mark || (k.server == server && (username == null || k.username == username))) return
+        throw UserError("That Secret Key belongs to ${k.name}, which is already on this phone. Unlock Plaintext first, then add it again from Settings.")
+    }
+
     /** Right after signup or sign-in, before the Emergency Kit is on screen: keep the account and its Secret Key (the app may be killed there). */
-    suspend fun remember(info: AccountInfo, secretKey: String, unlock: UnlockData?) {
+    suspend fun remember(info: AccountInfo, secretKey: String, unlock: UnlockData?, mark: Boolean = restricted) {
         val k = KnownAccount(info.id, info.server, info.username)
+        // What [refuseReplacing] checks before signing in, for a sign-in that didn't (or whose key arrived meanwhile):
+        // close what the core just opened under that id on that server, even after a lock that had nothing to close.
+        if (mark && known(k.id).let { it != null && it != k }) {
+            core.forget(k.id)
+            if (!locked) reload()
+            refuseReplacing(k.id, k.server, k.username, mark)
+        }
         // First run: the new account is open from here, so the idle lock watches too.
         if (known.isEmpty()) { onboarding = true; touch(); watchIdle() }
         pending = info.id to unlock
-        // Same name on the same server: an old account of a reset server is gone.
-        known.filter { it.id != k.id && it.name == k.name }.forEach { vault.forget(it.id) }
-        storeKnown(known.filter { it.id != k.id && it.name != k.name } + k)
+        if (mark && known(k.id) == null) storeUnconfirmed(unconfirmed + k.id)
+        // Same name on the same server: an old account of a reset server is gone. Not from the lock screen, where its
+        // server could otherwise sign one of the others out.
+        val replaced = if (mark) emptyList() else known.filter { it.id != k.id && it.name == k.name }
+        replaced.forEach { vault.forget(it.id) }
+        storeKnown(known.filter { it.id != k.id && it !in replaced } + k)
         // Signup must still reach the Kit, which shows the key: the account exists on the server now.
         // Off the main thread: the first one makes this phone's key, in StrongBox when it has one.
         runCatching { withContext(Dispatchers.IO) { vault.saveSecretKey(info.id, secretKey) } }.onFailure {
@@ -308,31 +354,51 @@ class Model(val context: Context) {
     suspend fun <T> addAccount(work: (PlaintextApp) -> T, parts: (T) -> Triple<AccountInfo, String, UnlockData?>): T {
         if (!mayAdd()) throw UserError("Plaintext locked. Unlock it first, then add the account.")
         val e = epoch
+        // As it is when the add starts: an unlock while the server answers doesn't vouch for what the lock screen began.
+        val mark = restricted
         return scope.async {
             adding++
-            val r = try {
-                call(work)
-            } catch (x: PlaintextException.KeyNeeded) {
-                // Locked meanwhile: a security-key step the sign-in asks for mustn't start behind the lock either.
-                if (epoch != e && locked) { cancelKeyStep(); throw UserError("Plaintext locked meanwhile. Sign in again.") }
-                throw x
-            } finally { if (--adding == 0) lockWaiting = false }
-            val (info, sk, u) = parts(r)
-            remember(info, sk, u)
-            if (epoch != e) {
-                abandonSetup()
-                // A first run's signup: [remember] started onboarding again, but the lock screen shows, not the kit.
-                if (locked) { core.lock(!sessionsStored); onboarding = false } else reload()
-            }
-            r
+            if (mark) marking++
+            try {
+                val r = try {
+                    call(work)
+                } catch (x: PlaintextException.KeyNeeded) {
+                    // Locked meanwhile: a security-key step the sign-in asks for mustn't start behind the lock either.
+                    // Nor one the lock screen began after the owner unlocked meanwhile.
+                    if (epoch != e && (locked || mark)) { cancelKeyStep(); throw UserError("Plaintext locked meanwhile. Sign in again.") }
+                    throw x
+                } finally { if (--adding == 0) lockWaiting = false }
+                val (info, sk, u) = parts(r)
+                remember(info, sk, u, mark)
+                if (epoch != e) {
+                    abandonSetup()
+                    // A first run's signup: [remember] started onboarding again, but the lock screen shows, not the kit.
+                    // Begun on the lock screen while the owner's unlock is still opening the others: close only this one.
+                    if (locked) { if (mark && opening > 0 && info.id in unconfirmed) core.forget(info.id) else core.lock(!sessionsStored); onboarding = false }
+                    else {
+                        // Begun on the lock screen and the owner unlocked meanwhile: what it opened mustn't stay open beside
+                        // the owner's accounts, where the next unlock would confirm it. One already confirmed stays.
+                        if (mark && info.id in unconfirmed) core.forget(info.id)
+                        reload()
+                    }
+                }
+                r
+            } finally { if (mark) marking-- }
         }.await()
     }
 
     /** First run, unlocked, or the owner's check on the lock screen with no lock since. */
     fun mayAdd() = !lockWaiting && (known.isEmpty() || onboarding || !locked || ownerChecked)
 
-    /** The lock screen's "Sign in with your Emergency Kit" passed a biometric prompt. */
-    fun ownerConfirmed() { ownerChecked = true; touch(); watchIdle() }
+    /**
+     * The lock screen's "Sign in with your Emergency Kit" passed a biometric prompt. False while an unlock is opening the
+     * accounts: it began before this check and won't end it, so a sign-in now would open beside the owner's accounts.
+     */
+    fun ownerConfirmed(): Boolean {
+        if (opening > 0 || unlocking) return false
+        ownerChecked = true; touch(); watchIdle()
+        return true
+    }
     /** The lock screen's sign-in closed: an account it added but didn't finish is kept, closed, as a lock would. */
     fun endOwnerCheck() { if (locked && ownerChecked) lock() }
 
@@ -391,7 +457,8 @@ class Model(val context: Context) {
             // The setting as it is now, not when this was queued: turning it off meanwhile wins.
             withContext(keystore) {
                 // Nor for an account signed out meanwhile.
-                if (!sessionsStored || vault.known.none { it.id == id }) return@withContext vault.forgetSession(id)
+                // Nor for one added from the lock screen and not confirmed since.
+                if (!sessionsStored || vault.known.none { it.id == id } || id in vault.unconfirmed) return@withContext vault.forgetSession(id)
                 vault.saveSession(id, u)
                 Log.i("Plaintext", "Stored a session for biometric unlock")
             }
@@ -431,6 +498,7 @@ class Model(val context: Context) {
 
     /** Re-store every open account's session after the biometrics setting changes; Settings shows it as [BIOMETRICS] work. */
     fun biometricsChanged(on: Boolean) = act(BIOMETRICS) {
+        if (restricted) return@act
         vault.biometrics = on
         if (!on) return@act withContext(keystore) { vault.forgetAllSessions() }
         for (id in accounts.map { it.id }) runCatching { call { it.unlockData(id) } }.onSuccess { saveSession(id, it).join() }
@@ -439,6 +507,8 @@ class Model(val context: Context) {
     /** After a successful biometric prompt: open every account with a stored session. */
     fun unlockWithStoredSessions() {
         if (!locked || unlocking) return
+        // Not with an unfinished lock-screen sign-in: the owner's unlock would vouch for the account it opened.
+        endOwnerCheck()
         unlocking = true
         val e = epoch
         opening++ // from the start: a lock while the Keystore decrypts must still go through
@@ -514,6 +584,8 @@ class Model(val context: Context) {
             // Kept only in memory since storing it failed (a lock on the kit step, say): try again.
             vault.secretKey(k.id)?.also { if (vault.secretKeyUnstored(k.id)) runCatching { vault.saveSecretKey(k.id, it) } }
         } ?: throw UserError("This device lost its copy of the Secret Key. Sign in again with your Emergency Kit.")
+        // As in [unlockWithStoredSessions]: an unfinished lock-screen sign-in closes first.
+        endOwnerCheck()
         val e = epoch
         opening++
         val r = try {
@@ -532,6 +604,8 @@ class Model(val context: Context) {
         saveSession(k.id, r.unlock)
         // Locked again while signing in, and still locked: stay that way.
         if (epoch != e && locked) return core.lock(!sessionsStored)
+        // A lock-screen add closed everything meanwhile: nothing to open the app to, as for the biometric unlock.
+        if (locked && core.accounts().isEmpty()) return
         unlocked()
     }
 
@@ -560,8 +634,17 @@ class Model(val context: Context) {
         locked = false
         touch()
         reload()
+        confirmOpen()
         watchIdle()
         syncAll()
+    }
+
+    /** [unconfirmed] accounts open alongside one of the others are the owner's: from now on they're like any other. */
+    private fun confirmOpen() {
+        val now = toConfirm(accounts.map { it.id }, unconfirmed, pending?.first)
+        if (now.isEmpty() || restricted || marking > 0) return
+        storeUnconfirmed(unconfirmed - now.toSet())
+        scope.launch { for (id in now) runCatching { call { it.unlockData(id) } }.onSuccess { saveSession(id, it) } }
     }
 
     /** Auto-lock after the idle time, while unlocked, in the lock screen's sign-in or in first-run onboarding. */
@@ -571,13 +654,28 @@ class Model(val context: Context) {
             while (isActive) {
                 delay(15_000)
                 val minutes = vault.autoLockMinutes
-                if (minutes > 0 && (!locked || ownerChecked || onboarding) && System.currentTimeMillis() - lastTouch > minutes * 60_000L) lock()
+                if (screenOff()) lock()
+                else if (minutes > 0 && (!locked || ownerChecked || onboarding) && System.currentTimeMillis() - lastTouch > minutes * 60_000L) lock()
             }
         }
     }
 
     /** Any touch or key press counts as activity for auto-lock. */
-    fun touch() { lastTouch = System.currentTimeMillis() }
+    fun touch() {
+        lastTouch = System.currentTimeMillis()
+        sleptAtTouch = slept()
+    }
+
+    private val power = context.getSystemService(PowerManager::class.java)
+    /** How long the CPU has slept since boot: it grows only while it sleeps, which Android lets it do only with the screen off. */
+    private fun slept() = android.os.SystemClock.elapsedRealtime() - android.os.SystemClock.uptimeMillis()
+    private var sleptAtTouch = slept()
+    /**
+     * The screen is off, or the phone slept since the last touch. Android 14 and later hold the screen-off broadcast
+     * ([App]) back from a cached process until it runs again, a few milliseconds after its screen or Autofill's
+     * request starts, so what hands out secrets right away doesn't wait for it.
+     */
+    private fun screenOff() = !power.isInteractive || slept() - sleptAtTouch > 1_000
 
     /** Set while a file picker, share sheet or print dialog is up, so "lock immediately" doesn't fire for it. */
     var external = false
@@ -592,7 +690,7 @@ class Model(val context: Context) {
         if (changing || started > 0) return
         // A save from Autofill left unfinished: its password doesn't stay in memory. Not while the unlock waits on the browser (security key).
         if (!external) autofillSave = null
-        if (vault.autoLockMinutes == 0 && !external) lock()
+        if ((vault.autoLockMinutes == 0 && !external) || screenOff()) lock()
     }
     fun foregrounded() {
         // Another screen than the one a hand-off waits for (the app itself, say): lock first.
@@ -611,6 +709,7 @@ class Model(val context: Context) {
     fun lockIfIdle() {
         // A hand-off the timer didn't end (the process was frozen).
         if (handoff != null && android.os.SystemClock.elapsedRealtime() >= handoffUntil) dropHandOff()
+        if (screenOff()) return lock()
         // "Immediately" never idle-locks a Plaintext screen still in sight (split screen, say): it locks once out of sight.
         if (vault.autoLockMinutes == 0 && started > 0) return
         // "Immediately" skips the lock while a picker or share sheet is up; back after more than 5 minutes locks anyway.
@@ -714,12 +813,15 @@ class Model(val context: Context) {
      */
     fun signOut(id: String, withStored: Boolean = false, deleted: Boolean = false) = scope.launch {
         val server = known(id)?.server ?: return@launch
+        if (!deleted && !maySignOut(id)) return@launch
         // Replaced sessions not ended yet go too.
         val replaced = vault.sessionIds(id)
         val stored = if (withStored) withContext(Dispatchers.IO) { runCatching { vault.session(id) }.getOrNull() } else null
         // Forgotten here first: the server may take a while, and the app may be killed meanwhile.
         vault.forget(id)
         storeKnown(known.filter { it.id != id })
+        // The last of the others gone: nothing is left to confirm the rest against.
+        storeUnconfirmed(if (known.all { it.id in unconfirmed }) emptySet() else unconfirmed - id)
         // Again after a store still running (making the key can take seconds), which would put the session back.
         launch { withContext(keystore) { vault.forgetSession(id) } }
         // The last one: the app is locked from here, as on first run, while the call below still uses the open
@@ -1055,8 +1157,9 @@ class Model(val context: Context) {
         val e = epoch
         val found = mutableMapOf<String, ULong>()
         val seen = mutableMapOf<String, ULong>()
-        for (s in core.items(null, null, "", false).filter { it.hasPassword }) {
-            val pw = runCatching { core.item(s.accountId, s.vaultId, s.id).password }.getOrNull() ?: continue
+        for (s in withContext(Dispatchers.IO) { core.breachItems() }) {
+            // Read now, not when listed: one that has become the account password meanwhile is skipped too.
+            val pw = withContext(Dispatchers.IO) { core.breachPassword(s.accountId, s.vaultId, s.id) } ?: continue
             // Stops at the first failed lookup: offline, each of the rest would wait out its own timeout.
             val n = seen[pw] ?: try {
                 withContext(Dispatchers.IO) { breachCount(pw) }
@@ -1070,6 +1173,14 @@ class Model(val context: Context) {
     }
 
     companion object {
+        /** See [Model.restricted]: kept apart so a test can check it. */
+        fun isRestricted(known: List<String>, open: List<String>, unconfirmed: Set<String>) =
+            known.any { it !in unconfirmed } && open.all { it in unconfirmed }
+
+        /** What [confirmOpen] confirms: the open [unconfirmed] accounts, but not one whose lock-screen add is unfinished. */
+        fun toConfirm(open: List<String>, unconfirmed: Set<String>, unfinished: String?) =
+            open.filter { it in unconfirmed && it != unfinished }
+
         /** The [running] key of a biometrics setting change. */
         const val BIOMETRICS = "biometrics"
 

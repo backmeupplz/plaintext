@@ -21,7 +21,7 @@ jobs:
   windows:
     # Our own pushes and PRs: the Mac runners, from the checkout, Rust toolchain and target/ ci.yml's jobs keep there.
     # Outsiders' PRs run in windows-outside below.
-    if: github.event_name != 'pull_request' || contains(fromJSON('["backmeupplz","renovate","claude","radiant"]'), github.event.pull_request.user.login)
+    if: github.event_name != 'pull_request' || contains(fromJSON('["backmeupplz","radiant"]'), github.event.pull_request.user.login)
     runs-on: macos-latest
     timeout-minutes: 30
     env:
@@ -64,8 +64,8 @@ jobs:
   # the commit over: this waits for that run and passes or fails with it. The zip is on the run's page. Outsiders' pull
   # requests aren't branches here, so the mirror doesn't carry them and they get no app build.
   app:
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && contains(fromJSON('["backmeupplz","renovate","claude","radiant"]'), github.event.pull_request.user.login)
-    runs-on: linux-fast # trusted PRs only (see linux.yml)
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && contains(fromJSON('["backmeupplz","renovate","radiant"]'), github.event.pull_request.user.login)
+    runs-on: ${{ github.event.pull_request.user.login == 'renovate' && 'ubuntu-latest' || 'linux-fast' }} # trusted PRs only (see linux.yml)
     timeout-minutes: 65
     steps:
       - run: |
@@ -109,7 +109,7 @@ jobs:
 
   # Outsiders' PRs: Linux, which downloads everything each time.
   windows-outside:
-    if: github.event_name == 'pull_request' && !contains(fromJSON('["backmeupplz","renovate","claude","radiant"]'), github.event.pull_request.user.login)
+    if: github.event_name == 'pull_request' && !contains(fromJSON('["backmeupplz","radiant"]'), github.event.pull_request.user.login)
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:

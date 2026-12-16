@@ -1,0 +1,47 @@
+/* The account picker (picker.js): a card in a frame the content script puts in the page's top layer. The frame is
+   wider and taller than the card by its shadow's reach (12px above, 14px each side, 20px below; content.js
+   `placePicker` lines the card up with the field), and see-through there. UI.md's tokens, light and dark. */
+html, body { background: transparent; overflow: hidden; }
+body { padding: 12px 14px 20px; }
+.card { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.06); overflow: hidden; }
+@media (prefers-color-scheme: dark) { .card { box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.3); } }
+
+.head { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 14px; border-bottom: 1px solid var(--line); }
+.head .wordmark { font-size: 13px; }
+.head .host { flex: 1; min-width: 0; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.head .icon-btn { width: 28px; height: 28px; }
+.head .icon { width: 16px; height: 16px; }
+
+.rows { list-style: none; margin: 0; padding: 4px; max-height: 236px; overflow-y: auto; }
+.pick { width: 100%; min-height: 52px; padding: 8px 10px; border: 0; border-radius: 8px; background: transparent; display: flex; align-items: center; gap: 12px; text-align: left; justify-content: flex-start; }
+.pick:hover, .pick:focus-visible, .pick.active { background: var(--surface); }
+.pick.active { outline: 2px solid var(--accent); outline-offset: -2px; }
+.pick:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.pick .tile { width: 32px; height: 32px; border-radius: 9px; font-size: 14px; }
+.pick .tile.glyph { background: var(--surface); color: var(--muted); }
+.pick:hover .tile.glyph, .pick:focus-visible .tile.glyph { background: var(--code); }
+.pick .text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.pick .title, .pick .sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pick .title { font-weight: 600; }
+.pick .sub { color: var(--muted); font-size: 13px; }
+.pick > .go { color: var(--muted); opacity: 0; width: 16px; height: 16px; }
+.pick:hover > .go, .pick:focus-visible > .go, .pick.active > .go { opacity: 1; color: var(--accent); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.pick:disabled { opacity: 0.45; cursor: default; }
+/* The pick that's working keeps its look (UI.md "Loading"), and only its words change. */
+.pick[aria-busy=true] { opacity: 1; background: var(--surface); cursor: progress; }
+.pick[aria-busy=true]::before { content: none; }
+.pick[aria-busy=true] > .go { display: none; }
+
+/* Three dots after a working label, lit one after another, four steps a second; still when animations are off. */
+.dots span { opacity: 0.25; }
+@media (prefers-reduced-motion: no-preference) {
+  .dots span { animation: dot 0.75s steps(1, end) infinite; }
+  .dots span:nth-child(2) { animation-delay: 0.25s; }
+  .dots span:nth-child(3) { animation-delay: 0.5s; }
+}
+@keyframes dot { 0% { opacity: 1; } 33% { opacity: 0.25; } }
+
+.empty { padding: 10px 12px 12px; color: var(--muted); }
+.msg { margin: 0; padding: 0 14px 12px; color: var(--danger); font-size: 13px; }
+.msg:empty { display: none; }

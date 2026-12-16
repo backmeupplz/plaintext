@@ -3,6 +3,7 @@ name = "plaintext-ffi"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+publish = false
 description = "UniFFI bindings for the Plaintext apps (Swift, Kotlin)"
 
 [lib]

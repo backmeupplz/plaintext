@@ -4,7 +4,15 @@
 # release and to the same release on the GitHub mirror, where the installer and Homebrew download from. Then:
 #   Homebrew  Formula/plaintext.rb in backmeupplz/homebrew-tap on git.borodutch.com     (secrets FJ_PUSH_TOKEN, GH_READ_TOKEN)
 #             and Casks/plaintext.rb, the Mac app
-#   Docker    ghcr.io/backmeupplz/plaintext-server:<version> and :latest, amd64 + arm64   (secret GH_MIRROR_TOKEN)
+#   Docker    ghcr.io/backmeupplz/plaintext-server:<version> and :latest, amd64 + arm64   (secret GHCR_TOKEN), and the
+#             same image as docker.io/backmeupplz/plaintext-server on Docker Hub (secret DOCKERHUB_TOKEN, an access token
+#             of the Docker Hub account backmeupplz)
+#   npm, crates.io  published from .github/workflows/release.yml on the GitHub mirror when this run publishes the GitHub
+#             release (both registries take trusted publishing only from GitHub's own CI)
+#   Self-hosting dashboards: the Cloudron image ghcr.io/backmeupplz/plaintext-server:<version>-cloudron, then Umbrel's
+#             community store, the Unraid template and CloudronVersions.json in backmeupplz/plaintext-apps, and the
+#             YunoHost package in backmeupplz/plaintext_ynh, both on git.borodutch.com (packaging/README.md; secrets
+#             GH_MIRROR_TOKEN, FJ_PUSH_TOKEN)
 #   AUR       plaintext-bin, from linux/packaging/aur-cli (secret AUR_SSH_PRIVATE_KEY; PRs test it in test-builds.yml), and
 #             plaintext-desktop-bin, from linux/packaging/aur
 #   apt, dnf  the .deb and .rpm files, in the Debian and RPM registries of backmeupplz on git.borodutch.com (secret
@@ -17,7 +25,12 @@
 #                       key: an account has one, so never regenerate it), once var AMO_LISTED is true: the first listed
 #                       version is submitted by hand, with the reviewer notes later ones carry over
 #     Edge Add-ons      once vars EDGE_PRODUCT_ID and EDGE_CLIENT_ID and secret EDGE_API_KEY exist
-#   Set STORE_CHROME_PAUSED, STORE_FIREFOX_PAUSED or STORE_EDGE_PAUSED to true to leave a store out of a release.
+#   Windows package managers, from packaging/{winget,scoop,chocolatey} (see the jobs below):
+#     Scoop       plaintext and plaintext-desktop in backmeupplz/scoop-bucket on git.borodutch.com (secret FJ_PUSH_TOKEN)
+#     Chocolatey  plaintext and plaintext-desktop, through moderation (secret CHOCOLATEY_API_KEY)
+#     winget      BorodutchLabs.Plaintext.CLI, a pull request to microsoft/winget-pkgs (secret WINGET_TOKEN)
+#   Set STORE_CHROME_PAUSED, STORE_FIREFOX_PAUSED, STORE_EDGE_PAUSED, STORE_SCOOP_PAUSED, STORE_CHOCOLATEY_PAUSED or
+#   STORE_WINGET_PAUSED to true to leave a store out of a release.
 #   MCP Registry  org.getplaintext/plaintext, at the release's version, with plaintext-mcp.mcpb: the MCP bundle of the
 #                 command line for every platform (packaging/mcp), one of the release's files. Signed in through the TXT
 #                 record on getplaintext.org, whose Ed25519 key is the secret MCP_PRIVATE_KEY.
@@ -33,8 +46,11 @@
 # the `key=` line in docs/install and is shown on the landing page. The installer, the Homebrew job and the Docker job
 # all refuse files the key didn't sign, so replacing release assets on GitHub isn't enough to ship a binary. The private
 # key is the secret RELEASE_SIGNING_KEY and is only used by the release job, which runs in a fresh container.
-# GH_MIRROR_TOKEN is a GitHub PAT (repo, write:packages): it creates the GitHub Release, since the repo there is a
-# read-only mirror, and pushes the image to GHCR.
+# GH_MIRROR_TOKEN is a fine-grained GitHub token for backmeupplz/plaintext alone (Contents: read and write): it creates
+# the GitHub Release, since the repo there is a read-only mirror. GHCR_TOKEN is a classic one with only write:packages,
+# which pushes the image to GHCR (fine-grained tokens can't), and WINGET_TOKEN a classic one with only public_repo, which
+# forks microsoft/winget-pkgs and opens the pull request there (fine-grained tokens can't either). Until those two
+# secrets exist, their steps use GH_MIRROR_TOKEN, as they did when it was one classic token (repo, write:packages).
 # GH_READ_TOKEN is a fine-grained GitHub token that can only read public repositories: the Homebrew job downloads the
 # release with it, and windows.yml's app job polls the GitHub build with it.
 #
@@ -44,12 +60,15 @@
 # Pull requests that touch the release tooling run the build job only, so a release is never its first build.
 # Dependency updates run it once merged, on main: these builds take far longer than PR CI may (ci.yml builds and tests
 # every change), and a dependency that breaks a target then shows up hours, not minutes, before a release.
-# Actions are pinned to commits and every downloaded tool to a checksum, except rustup and the Rust toolchain, which
-# come over HTTPS from rustup's own servers.
+# Actions are pinned to commits and every downloaded tool to a checksum, rustup-init too (packaging/rustup-init.sh).
+# The Rust toolchain is pinned by version (RUST below) and comes from rustup's own servers over HTTPS, which check it
+# against that release's manifest; bump RUST by hand, as wasm/build.sh's.
 #
 # The Mac runners are a shared host where every job runs as the same user, so an earlier job (another repo's, or a
-# pull request's) could leave files behind that change a later build, such as a .cargo/config.toml with a
-# rustc-wrapper in a parent directory. The build job therefore clones into a new temporary directory with git's own
+# pull request's) could leave files behind that change a later build, such as a .cargo/config.toml with a rustc-wrapper
+# in a parent directory. This repo keeps outsiders' pull requests and Renovate's dependency updates off
+# them (they run on the Linux runners, and Renovate leaves dependency updates here for someone to review and merge,
+# renovate.json5; the build job below takes only its container-image changes), but other repos' jobs and our own pull requests still run there. The build job therefore clones into a new temporary directory with git's own
 # config switched off, stops if Cargo or rustup config sits in any parent of it or in $HOME, installs Rust next to it
 # and builds with an empty environment and a system-only PATH. What it can't rule out is a job that tampered with the
 # runner program itself, the node it runs actions with (upload-artifact) or anything else that user can write outside
@@ -62,7 +81,8 @@
 #   list of accounts that can push branches here (backmeupplz and our bots), not just the release job.
 # - The installer checks that a release was signed, not that it is the newest, so someone who can replace the GitHub
 #   release files could serve an older signed release as the latest one.
-# - GH_MIRROR_TOKEN can push to the GitHub mirrors, which serve docs/install through Pages and the Homebrew tap.
+# - GH_MIRROR_TOKEN can push to the GitHub mirror of this repository, which serves docs/install (and the web app) through
+#   Pages, and WINGET_TOKEN to every public repository of the account, that mirror and the Homebrew tap's included.
 # - The Linux app's jobs install from Debian's, Ubuntu's, Fedora's and Arch's own repositories, which their package managers check
 #   but no checksum here pins, and a release waits on them: an outage of one holds the release back until it's re-run.
 # - The Flatpak (linux/packaging/flatpak/build.sh) isn't built here: bubblewrap can't make namespaces in these runners'
@@ -72,6 +92,11 @@
 #   changes: re-running the whole workflow after mcp-registry has run rebuilds the bundle, and leaves the registry with
 #   the earlier bundle's SHA-256, which clients then refuse until the next release. mcp-registry says so if it runs again
 #   (re-running the release job alone reuses the bundle, so the SHA-256 still matches).
+#   Chocolatey and winget keep a version's checksums the same way: after a whole-workflow re-run, a Chocolatey version
+#   pushed before keeps the earlier zip's sum (chocolatey warns on its 409), and winget's job fails once the merged
+#   manifest's sum differs. Fix either with a new release.
+# - npm and crates.io trust .github/workflows/release.yml on any ref of the GitHub mirror, not the release key, so whoever
+#   can push there (GH_MIRROR_TOKEN included) can publish plaintext-cli to both, like it can change docs/install.
 # - DEVID_P12 is the team's one Developer ID certificate, which every Mac download of ours is signed with, and it
 #   reaches the shared Mac runner's disk for mac-app's signing step (and a throwaway keychain), so whoever can
 #   push here or run a job there can sign a Mac app as us. ASC_KEY_P8 can also upload builds to App Store Connect.
@@ -97,11 +122,14 @@ concurrency:
 env:
   GH_REPO: ${{ github.repository }} # gh talks to github.com/backmeupplz/plaintext, not to the Forgejo remote
   TAG: ${{ github.event.release.tag_name }}
+  RUST: 1.100.1 # what the release binaries and the Linux app are built with
 jobs:
   build:
     # only v* releases and pushes to main build (later jobs need this one and only run on releases); outsiders' pull
-    # requests don't get the Mac runners
-    if: (github.event_name == 'release' && startsWith(github.event.release.tag_name, 'v')) || github.event_name == 'push' || contains(fromJSON('["backmeupplz","renovate","claude"]'), github.event.pull_request.user.login)
+    # requests don't get the Mac runners. Renovate's do, unlike in the other workflows, but only the ones that change
+    # nothing but container images (the digests here, the Dockerfiles' base images): the first step checks that, so
+    # the Mac builds compile main's crates, never a dependency update nobody has reviewed.
+    if: (github.event_name == 'release' && startsWith(github.event.release.tag_name, 'v')) || github.event_name == 'push' || contains(fromJSON('["backmeupplz","renovate"]'), github.event.pull_request.user.login)
     strategy:
       matrix:
         include:
@@ -110,11 +138,33 @@ jobs:
           - { os: ubuntu-24.04, target: x86_64-unknown-linux-musl, server: true }
           - { os: ubuntu-24.04, target: aarch64-unknown-linux-musl, server: true }
           - { os: ubuntu-24.04, target: x86_64-pc-windows-gnu, server: false }
-    runs-on: ${{ github.event_name == 'pull_request' && matrix.os == 'ubuntu-24.04' && 'linux-fast' || matrix.os }} # PR checks on the fast runner (see linux.yml)
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.user.login != 'renovate' && matrix.os == 'ubuntu-24.04' && 'linux-fast' || matrix.os }} # PR checks on the fast runner (see linux.yml)
     env:
       TARGET: ${{ matrix.target }}
       SERVER: ${{ matrix.server }}
     steps:
+      - name: A Renovate pull request changes only container images
+        if: github.event_name == 'pull_request' && github.event.pull_request.user.login == 'renovate'
+        env:
+          FILES: ${{ github.server_url }}/api/v1/repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/files?limit=50
+        run: |
+          json=$(/usr/bin/curl -fsS --max-time 60 "$FILES")
+          case "$json" in
+            *"/commit/$GITHUB_SHA/"*) ;;
+            *) echo "::error::Forgejo's list of this pull request's files isn't for $GITHUB_SHA, the commit this builds: re-run the job"; exit 1 ;;
+          esac
+          # renamed files by both names
+          files=$(printf '%s' "$json" | grep -oE '"(previous_)?filename": *"[^"]*"' | sed 's/.*"\([^"]*\)"$/\1/')
+          printf '%s\n' "$files"
+          n=$(printf '%s\n' "$files" | grep -c .) || true
+          [ "$n" -gt 0 ] && [ "$n" -lt 50 ] || { echo "::error::couldn't list this pull request's files ($n)"; exit 1; }
+          rc=0; other=$(printf '%s\n' "$files" | grep -Ev '^\.forgejo/workflows/[^/]+\.yml$|(^|/)[^/]*Dockerfile$') || rc=$?
+          [ "$rc" -le 1 ] || exit 1
+          [ -z "$other" ] || {
+            printf '%s\n' "$other"
+            echo "::error::These files are more than container images, which Renovate's pull requests don't build on the Mac runners before review"
+            exit 1
+          }
       - name: A fresh clone in a new directory, without the runner's git config
         env:
           GIT_CONFIG_GLOBAL: /dev/null
@@ -137,7 +187,7 @@ jobs:
           [ "v$version" = "$TAG" ] || { echo "Cargo.toml says $version, the tag is $TAG"; exit 1; }
       - name: No Cargo or rustup config left behind by earlier jobs
         run: '"$SRC/packaging/check-build-dir.sh" "$SRC"'
-      - name: Rust stable (and zig with cargo-zigbuild, and libudev-zero's source, on Linux) next to the clone
+      - name: Rust (and zig with cargo-zigbuild, and libudev-zero's source, on Linux) next to the clone
         env:
           ZIG_URL: https://ziglang.org/download/0.17.1/zig-x86_64-linux-0.17.1.tar.xz
           ZIG_SHA256: 3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a
@@ -147,9 +197,9 @@ jobs:
           LIBUDEV_SHA256: 0bd89b657d62d019598e6c7ed726ff8fed80e8ba092a83b484d66afb80b77da5
         run: |
           tools=$(dirname "$SRC")
-          /usr/bin/curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs -o "$tools/rustup-init.sh"
+          env -i PATH=/usr/bin:/bin:/usr/sbin:/sbin sh "$SRC/packaging/rustup-init.sh" "$tools"
           env -i xcrun_nocache=1 HOME="$tools" PATH=/usr/bin:/bin:/usr/sbin:/sbin CARGO_HOME="$tools/cargo" RUSTUP_HOME="$tools/rustup" \
-            sh "$tools/rustup-init.sh" -y --no-modify-path --profile minimal --default-toolchain stable --target "$TARGET"
+            "$tools/rustup-init" -y --no-modify-path --profile minimal --default-toolchain "$RUST" --target "$TARGET"
           [ "$RUNNER_OS" = Linux ] || exit 0
           /usr/bin/curl -sSfL "$ZIG_URL" -o "$tools/zig.tar.xz"
           /usr/bin/curl -sSfL "$ZIGBUILD_URL" -o "$tools/zigbuild.tar.xz"
@@ -184,8 +234,11 @@ jobs:
           esac
           "$SRC/packaging/check-build-dir.sh" "$SRC" # again, since a job running alongside could have planted one since
           cd "$SRC"
+          # Pull requests only check that it builds and packages: no LTO and parallel codegen, about half the build.
+          # Releases keep Cargo.toml's release profile (lto, codegen-units = 1).
+          fast=(); [ "$GITHUB_EVENT_NAME" = pull_request ] && fast=(CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16)
           env -i xcrun_nocache=1 HOME="$tools" PATH="$tools/cargo/bin:$tools/zig:/usr/bin:/bin:/usr/sbin:/sbin" \
-            CARGO_HOME="$tools/cargo" RUSTUP_HOME="$tools/rustup" "${udev[@]}" \
+            CARGO_HOME="$tools/cargo" RUSTUP_HOME="$tools/rustup" "${udev[@]}" "${fast[@]}" \
             cargo $build --release --locked --target "$TARGET" $packages
           out="$SRC/target/$TARGET/release"
           case "$TARGET" in
@@ -295,19 +348,35 @@ jobs:
   # A container of its own from scratch, with no cache: that takes about an hour on a busy runner (twice past 60
   # minutes on 2026-12-14), so it gets two.
   desktop:
-    if: (github.event_name == 'release' && startsWith(github.event.release.tag_name, 'v')) || github.event_name == 'push' || contains(fromJSON('["backmeupplz","renovate","claude"]'), github.event.pull_request.user.login)
-    runs-on: ${{ github.event_name == 'pull_request' && 'linux-fast' || 'ubuntu-24.04' }}
+    if: (github.event_name == 'release' && startsWith(github.event.release.tag_name, 'v')) || github.event_name == 'push' || contains(fromJSON('["backmeupplz","renovate"]'), github.event.pull_request.user.login)
+    # On linux-fast for pull requests even though it uploads a big artifact over the ~160 KB/s home line: on Hetzner
+    # (2014 CPU, shared with prod) it took 2-3x longer (desktop 32 vs 12 min), and the PC's overflow runner keeps
+    # taking builds while a job uploads.
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.user.login != 'renovate' && 'linux-fast' || 'ubuntu-24.04' }}
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master; the stable branch is rebuilt on top of it, so its commits get orphaned
+      - name: Rust, RUST above
+        run: |
+          packaging/rustup-init.sh "$RUNNER_TEMP"
+          export CARGO_HOME="$RUNNER_TEMP/cargo" RUSTUP_HOME="$RUNNER_TEMP/rustup"
+          "$RUNNER_TEMP/rustup-init" -y --no-modify-path --profile minimal --default-toolchain "$RUST"
+          printf 'CARGO_HOME=%s\nRUSTUP_HOME=%s\n' "$CARGO_HOME" "$RUSTUP_HOME" >> "$GITHUB_ENV"
+          echo "$CARGO_HOME/bin" >> "$GITHUB_PATH"
+      # Only for pull requests: what's published is built from scratch.
+      - if: github.event_name == 'pull_request'
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
-          toolchain: stable
+          workspaces: linux
       - name: GTK 4, libadwaita, and what the packages carry or are checked with
         run: |
           s=; [ "$(id -u)" = 0 ] || s=sudo
+          # Pull requests skip apt when the job image already has them (forgejo-ci/ubuntu:24.04 bakes them in). Releases
+          # always install, so the AppImage bundles the current libraries, not the image's.
+          { [ "$GITHUB_EVENT_NAME" = pull_request ] && dpkg -s libgtk-4-dev libadwaita-1-dev libdbus-1-dev libudev-dev pkg-config \
+              librsvg2-common adwaita-icon-theme libglib2.0-bin desktop-file-utils appstream patchelf file curl >/dev/null 2>&1; } ||
           for i in 1 2 3; do
             $s apt-get update -qq && $s apt-get install -y -qq libgtk-4-dev libadwaita-1-dev libdbus-1-dev libudev-dev pkg-config \
               librsvg2-common adwaita-icon-theme libglib2.0-bin desktop-file-utils appstream patchelf file curl && break
@@ -319,6 +388,9 @@ jobs:
           version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
           app=$(sed -n 's/^version = "\(.*\)"$/\1/p' linux/Cargo.toml | head -1)
           [ "$app" = "$version" ] || { echo "linux/Cargo.toml says $app, Cargo.toml $version: bump both"; exit 1; }
+          # Pull requests only check that it builds and packages: no LTO and parallel codegen, about half the build.
+          # Releases keep Cargo.toml's release profile (lto, codegen-units = 1).
+          [ "$GITHUB_EVENT_NAME" = pull_request ] && export CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16
           linux/packaging/build.sh "$version" dist
       - uses: https://code.forgejo.org/forgejo/upload-artifact@16871d9e8cfcf27ff31822cac382bbb5450f1e1e # v4
         with:
@@ -331,7 +403,10 @@ jobs:
   packages:
     needs: [build, desktop]
     if: ${{ !cancelled() && needs.desktop.result == 'success' }}
-    runs-on: ${{ github.event_name == 'pull_request' && 'linux-fast' || 'ubuntu-24.04' }}
+    # On linux-fast for pull requests even though it uploads a big artifact over the ~160 KB/s home line: on Hetzner
+    # (2014 CPU, shared with prod) it took 2-3x longer (desktop 32 vs 12 min), and the PC's overflow runner keeps
+    # taking builds while a job uploads.
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.user.login != 'renovate' && 'linux-fast' || 'ubuntu-24.04' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -371,8 +446,12 @@ jobs:
     needs: packages
     strategy:
       matrix:
-        image: ["debian:trixie", "ubuntu:24.04", "fedora:latest"]
-    runs-on: ${{ github.event_name == 'pull_request' && 'linux-fast' || 'ubuntu-24.04' }}
+        # by digest, which renovate.json5 has Renovate bump
+        image:
+          - "debian:trixie@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2"
+          - "ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391"
+          - "fedora:latest@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c"
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.user.login != 'renovate' && 'linux-fast' || 'ubuntu-24.04' }}
     container: ${{ matrix.image }}
     steps:
       - name: Node for the actions below, and a compositor and Mesa for linux/packaging/smoke.sh
@@ -415,8 +494,8 @@ jobs:
   # The AppImage starts on an Arch with no GTK, as in test-builds.yml.
   appimage-check:
     needs: desktop
-    runs-on: ${{ github.event_name == 'pull_request' && 'linux-fast' || 'ubuntu-24.04' }}
-    container: archlinux:latest
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.user.login != 'renovate' && 'linux-fast' || 'ubuntu-24.04' }}
+    container: "archlinux:latest@sha256:41533ff3bb032b592d715e3b9cb77853bb2135778af096eb618cec6e80eac08c"
     steps:
       - run: pacman -Syu --noconfirm --needed nodejs # for the actions below
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -437,7 +516,7 @@ jobs:
   # The MCP bundle, from the command line's builds; the Linux one in it answers an MCP client as it starts there.
   mcpb:
     needs: build
-    runs-on: ${{ github.event_name == 'pull_request' && 'linux-fast' || 'ubuntu-24.04' }}
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.user.login != 'renovate' && 'linux-fast' || 'ubuntu-24.04' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -467,7 +546,8 @@ jobs:
           cat answers
           grep -q '"name":"run_with_secrets"' answers
           unzip -l dist/plaintext-mcp.mcpb
-      - uses: https://code.forgejo.org/forgejo/upload-artifact@16871d9e8cfcf27ff31822cac382bbb5450f1e1e # v4
+      - if: github.event_name != 'pull_request' # only the release job downloads it
+        uses: https://code.forgejo.org/forgejo/upload-artifact@16871d9e8cfcf27ff31822cac382bbb5450f1e1e # v4
         with:
           name: plaintext-mcpb
           path: dist/plaintext-mcp.mcpb
@@ -601,13 +681,90 @@ jobs:
           echo "$RUNNER_TEMP/crane" >> "$GITHUB_PATH"
       - name: ghcr.io/backmeupplz/plaintext-server from the release's own signed Linux binaries
         env:
-          GH_TOKEN: ${{ secrets.GH_MIRROR_TOKEN }}
+          GH_TOKEN: ${{ secrets.GH_READ_TOKEN }} # only reads the public release
+          GHCR_TOKEN: ${{ secrets.GHCR_TOKEN || secrets.GH_MIRROR_TOKEN }}
         run: |
           gh release download "$TAG" -p 'plaintext-server-*-linux-musl.tar.gz' -p SHA256SUMS -p SHA256SUMS.sig -D dist
           packaging/verify.sh dist/SHA256SUMS
           (cd dist && sha256sum -c --ignore-missing SHA256SUMS)
-          printf '%s' "$GH_TOKEN" | crane auth login ghcr.io -u backmeupplz --password-stdin
+          printf '%s' "$GHCR_TOKEN" | crane auth login ghcr.io -u backmeupplz --password-stdin
           packaging/image.sh ghcr.io/backmeupplz/plaintext-server "${TAG#v}" dist
+      - name: The same image on Docker Hub, docker.io/backmeupplz/plaintext-server
+        env:
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          printf '%s' "$DOCKERHUB_TOKEN" | crane auth login index.docker.io -u backmeupplz --password-stdin
+          crane copy "ghcr.io/backmeupplz/plaintext-server:${TAG#v}" "docker.io/backmeupplz/plaintext-server:${TAG#v}"
+          crane tag "docker.io/backmeupplz/plaintext-server:${TAG#v}" latest
+
+  # The server in the self-hosting dashboards (packaging/README.md): the Cloudron image, then Umbrel's community store,
+  # the Unraid template and CloudronVersions.json in backmeupplz/plaintext-apps and the YunoHost package in
+  # backmeupplz/plaintext_ynh, all at this release.
+  selfhost:
+    needs: docker
+    if: github.event_name == 'release' && !github.event.release.prerelease
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          command -v ssh-keygen && command -v gh ||
+            for i in 1 2 3; do
+              sudo apt-get update && sudo apt-get install -y openssh-client gh && break
+              [ "$i" -lt 3 ] || exit 1
+              echo "apt-get failed, try $((i + 1)) of 3 in 20 s"; sleep 20
+            done
+      - name: crane, pinned by checksum because it gets the registry token
+        env:
+          CRANE_URL: https://github.com/google/go-containerregistry/releases/download/v0.22.1/go-containerregistry_Linux_x86_64.tar.gz
+          CRANE_SHA256: 0ab7a1d6932a213aed964ce97666c3077fe691c8606413674a8b3e0b9ec4cda0
+        run: |
+          curl -sSfL "$CRANE_URL" -o "$RUNNER_TEMP/crane.tar.gz"
+          echo "$CRANE_SHA256  $RUNNER_TEMP/crane.tar.gz" | sha256sum -c
+          mkdir "$RUNNER_TEMP/crane" && tar -xzf "$RUNNER_TEMP/crane.tar.gz" -C "$RUNNER_TEMP/crane" crane
+          echo "$RUNNER_TEMP/crane" >> "$GITHUB_PATH"
+      - name: ghcr.io/backmeupplz/plaintext-server:<version>-cloudron, and the packages at this release
+        env:
+          GH_TOKEN: ${{ secrets.GH_READ_TOKEN }} # only reads the public release
+          GHCR_TOKEN: ${{ secrets.GHCR_TOKEN || secrets.GH_MIRROR_TOKEN }}
+        run: |
+          gh release download "$TAG" -p 'plaintext-server-x86_64-unknown-linux-musl.tar.gz' -p SHA256SUMS -p SHA256SUMS.sig -D dist
+          packaging/verify.sh dist/SHA256SUMS
+          (cd dist && sha256sum -c --ignore-missing SHA256SUMS)
+          printf '%s' "$GHCR_TOKEN" | crane auth login ghcr.io -u backmeupplz --password-stdin
+          cloudron=$(packaging/cloudron/image.sh ghcr.io/backmeupplz/plaintext-server "${TAG#v}" dist | tail -1)
+          packaging/selfhost.sh "${TAG#v}" "$(crane digest "ghcr.io/backmeupplz/plaintext-server:${TAG#v}")" "$cloudron" dist/SHA256SUMS out
+      - name: backmeupplz/plaintext-apps on git.borodutch.com (mirrored to GitHub, where people add it)
+        env:
+          FJ_PUSH_TOKEN: ${{ secrets.FJ_PUSH_TOKEN }}
+        run: |
+          git clone --depth 1 "https://backmeupplz:$FJ_PUSH_TOKEN@git.borodutch.com/backmeupplz/plaintext-apps.git" apps
+          # Everything but the versions Cloudron has seen comes from this release, so files dropped from packaging go too
+          find apps -mindepth 1 -maxdepth 1 ! -name .git ! -name CloudronVersions.json -exec rm -rf {} +
+          cp -R out/umbrel/. out/unraid/. packaging/apps-repo/. apps/
+          cp LICENSE apps/LICENSE
+          python3 packaging/cloudron/versions.py out/cloudron/CloudronManifest.json apps/CloudronVersions.json
+          cd apps
+          git add -A
+          git diff --cached --quiet && exit 0
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "plaintext ${TAG#v}"
+          git push
+      - name: backmeupplz/plaintext_ynh on git.borodutch.com (mirrored to GitHub, where YunoHost's catalog points)
+        env:
+          FJ_PUSH_TOKEN: ${{ secrets.FJ_PUSH_TOKEN }}
+        run: |
+          git clone --depth 1 "https://backmeupplz:$FJ_PUSH_TOKEN@git.borodutch.com/backmeupplz/plaintext_ynh.git" ynh
+          find ynh -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -R out/yunohost/. ynh/
+          cp LICENSE ynh/LICENSE
+          cd ynh
+          git add -A
+          git diff --cached --quiet && exit 0
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "Plaintext ${TAG#v}~ynh1"
+          git push
 
   # plaintext-bin on the AUR (plaintext-desktop-bin only suggests it). Secret AUR_SSH_PRIVATE_KEY: a key of the AUR
   # account borodutch (Vaultwarden has it), the one test-builds.yml pushes plaintext-desktop-bin with.
@@ -615,7 +772,7 @@ jobs:
     needs: release
     if: github.event_name == 'release' && !github.event.release.prerelease
     runs-on: ubuntu-24.04
-    container: archlinux:latest
+    container: "archlinux:latest@sha256:41533ff3bb032b592d715e3b9cb77853bb2135778af096eb618cec6e80eac08c"
     steps:
       - run: pacman -Syu --noconfirm --needed nodejs git openssh base-devel namcap diffutils # nodejs for the action below, diffutils for cmp
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -642,7 +799,7 @@ jobs:
     needs: release
     if: github.event_name == 'release' && !github.event.release.prerelease
     runs-on: ubuntu-24.04
-    container: archlinux:latest
+    container: "archlinux:latest@sha256:41533ff3bb032b592d715e3b9cb77853bb2135778af096eb618cec6e80eac08c"
     steps:
       - run: pacman -Syu --noconfirm --needed nodejs git openssh base-devel namcap diffutils sway mesa # sway and mesa for smoke.sh
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -710,6 +867,121 @@ jobs:
           [ "$code" = 200 ] || { echo "the registry answered $code"; exit 1; }
           packaging/forgejo-packages.sh "$GITHUB_SERVER_URL" backmeupplz dist
 
+  # The Windows package managers, from packaging/{winget,scoop,chocolatey} filled in by packaging/windows-packages.sh:
+  # the command line from the signed SHA256SUMS, the app from its zip, which is attached to the release by hand (so the
+  # Scoop and Chocolatey jobs publish the command line first, then wait up to two hours for the app's zip; a re-run picks
+  # up where a run stopped).
+  # Scoop: plaintext and plaintext-desktop in the bucket backmeupplz/scoop-bucket on git.borodutch.com, mirrored to
+  # GitHub (secret FJ_PUSH_TOKEN).
+  scoop:
+    needs: release
+    if: github.event_name == 'release' && startsWith(github.event.release.tag_name, 'v') && !github.event.release.prerelease && vars.STORE_SCOOP_PAUSED != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          command -v ssh-keygen ||
+            for i in 1 2 3; do
+              sudo apt-get update && sudo apt-get install -y openssh-client && break
+              [ "$i" -lt 3 ] || exit 1
+              echo "apt-get failed, try $((i + 1)) of 3 in 20 s"; sleep 20
+            done
+      - name: bucket/plaintext.json and bucket/plaintext-desktop.json
+        env:
+          FJ_PUSH_TOKEN: ${{ secrets.FJ_PUSH_TOKEN }}
+        run: |
+          git clone --depth 1 "https://backmeupplz:$FJ_PUSH_TOKEN@git.borodutch.com/backmeupplz/scoop-bucket.git" bucket
+          for p in plaintext plaintext-desktop; do
+            WAIT_MINUTES=120 packaging/windows-packages.sh "${TAG#v}" out "scoop/$p.json"
+            cp "out/scoop/$p.json" bucket/bucket/
+            git -C bucket add bucket
+            git -C bucket diff --cached --quiet && continue
+            git -C bucket -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -m "$p ${TAG#v}"
+            git -C bucket push
+          done
+
+  # Chocolatey: plaintext (the command line) and plaintext-desktop (the app), packed and pushed with Chocolatey's own
+  # image (secret CHOCOLATEY_API_KEY). Each version waits for Chocolatey's moderation before it's listed. Pull requests
+  # pack the latest release's, so a release is never the packages' first build.
+  chocolatey:
+    needs: release
+    if: github.event_name == 'release' && startsWith(github.event.release.tag_name, 'v') && !github.event.release.prerelease && vars.STORE_CHOCOLATEY_PAUSED != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    container: "chocolatey/choco:v2.8.0@sha256:311cec48ebfbee122be655d6ea5ecf2ce9f2cc0910842febe9720f75a9cab654" # 2.8.0 on Mono
+    steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends ca-certificates curl openssh-client unzip
+      - name: The sources at this commit (actions/checkout needs a newer Node than the image has)
+        run: curl -fsSL --retry 5 "$GITHUB_SERVER_URL/api/v1/repos/$GITHUB_REPOSITORY/archive/$GITHUB_SHA.tar.gz" | tar xz --strip-components=1
+      - name: Pack and push
+        env:
+          CHOCOLATEY_API_KEY: ${{ secrets.CHOCOLATEY_API_KEY }}
+        run: |
+          [ -n "$CHOCOLATEY_API_KEY" ] || { echo "::error::The CHOCOLATEY_API_KEY secret is missing"; exit 1; }
+          for p in plaintext plaintext-desktop; do
+            WAIT_MINUTES=120 packaging/windows-packages.sh "${TAG#v}" out "chocolatey/$p"
+            choco pack "out/chocolatey/$p/$p.nuspec" --outputdirectory out
+            unzip -l "out/$p.${TAG#v}.nupkg" | grep -q 'tools/chocolateyinstall\.ps1' || { echo "$p's package has no tools/chocolateyinstall.ps1"; exit 1; }
+            # a version is pushed once: a re-run finds it there (409) and goes on
+            if log=$(choco push "out/$p.${TAG#v}.nupkg" --source https://push.chocolatey.org/ --api-key "$CHOCOLATEY_API_KEY" 2>&1); then
+              echo "$log"
+            else
+              echo "$log"
+              echo "$log" | grep -qw 409 || exit 1
+              echo "::warning::Chocolatey has $p ${TAG#v} already: if this run rebuilt the archives, it keeps the earlier sum"
+            fi
+          done
+
+  chocolatey-pack:
+    if: github.event_name == 'pull_request' && contains(fromJSON('["backmeupplz","renovate"]'), github.event.pull_request.user.login)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    container: "chocolatey/choco:v2.8.0@sha256:311cec48ebfbee122be655d6ea5ecf2ce9f2cc0910842febe9720f75a9cab654" # 2.8.0 on Mono
+    steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends ca-certificates curl openssh-client unzip
+      - name: The sources at this commit (actions/checkout needs a newer Node than the image has)
+        run: curl -fsSL --retry 5 "$GITHUB_SERVER_URL/api/v1/repos/$GITHUB_REPOSITORY/archive/$GITHUB_SHA.tar.gz" | tar xz --strip-components=1
+      - name: Every channel's files for the latest release, and the Chocolatey packages
+        run: |
+          tag=$(curl -fsS "$GITHUB_SERVER_URL/api/v1/repos/$GITHUB_REPOSITORY/releases/latest" | sed -n 's/.*"tag_name":"v\([0-9.]*\)".*/\1/p')
+          packaging/windows-packages.sh "$tag" out
+          if grep -rn '@[A-Z0-9_]*@' out; then exit 1; fi # a placeholder left over
+          for p in plaintext plaintext-desktop; do
+            choco pack "out/chocolatey/$p/$p.nuspec" --outputdirectory out
+            unzip -l "out/$p.$tag.nupkg" | grep -q 'tools/chocolateyinstall\.ps1' || { echo "$p's package has no tools/chocolateyinstall.ps1"; exit 1; }
+          done
+          ls -l out/*.nupkg
+
+  # winget: BorodutchLabs.Plaintext.CLI, a pull request to microsoft/winget-pkgs from backmeupplz's fork (secret
+  # GH_MIRROR_TOKEN). The app joins once it has a signed MSIX: as a zip, winget can only link to its exe, and the .NET
+  # host then looks for the app's files next to the link.
+  winget:
+    needs: release
+    if: github.event_name == 'release' && startsWith(github.event.release.tag_name, 'v') && !github.event.release.prerelease && vars.STORE_WINGET_PAUSED != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          command -v ssh-keygen && command -v gh && command -v jq ||
+            for i in 1 2 3; do
+              sudo apt-get update && sudo apt-get install -y openssh-client gh jq && break
+              [ "$i" -lt 3 ] || exit 1
+              echo "apt-get failed, try $((i + 1)) of 3 in 20 s"; sleep 20
+            done
+      - name: The pull request
+        env:
+          GH_TOKEN: ${{ secrets.WINGET_TOKEN || secrets.GH_MIRROR_TOKEN }}
+        run: |
+          packaging/windows-packages.sh "${TAG#v}" out winget
+          for d in out/winget/*/; do packaging/winget/submit.sh "${d%/}"; done
+
   # The release in the MCP Registry (packaging/mcp/server.json), with its bundle's SHA-256 from the signed SHA256SUMS.
   mcp-registry:
     needs: release
@@ -763,8 +1035,8 @@ jobs:
   # Pull requests and pushes that run `build` above run this too, and ci.yml builds and lints the store packages on
   # every pull request, so a release is never their first build.
   extension:
-    if: (github.event_name == 'release' && startsWith(github.event.release.tag_name, 'v') && !github.event.release.prerelease) || github.event_name == 'push' || contains(fromJSON('["backmeupplz","renovate","claude"]'), github.event.pull_request.user.login)
-    runs-on: ${{ github.event_name == 'pull_request' && 'linux-fast' || 'ubuntu-24.04' }}
+    if: (github.event_name == 'release' && startsWith(github.event.release.tag_name, 'v') && !github.event.release.prerelease) || github.event_name == 'push' || contains(fromJSON('["backmeupplz","renovate"]'), github.event.pull_request.user.login)
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.user.login != 'renovate' && 'linux-fast' || 'ubuntu-24.04' }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -777,12 +1049,15 @@ jobs:
           echo "VERSION=$version" >> "$GITHUB_ENV"
       - name: rustup (wasm/build.sh installs its pinned toolchain through it)
         run: |
-          command -v rustup && exit 0
-          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --no-modify-path --profile minimal --default-toolchain none
-          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          packaging/rustup-init.sh "$RUNNER_TEMP"
+          export CARGO_HOME="$RUNNER_TEMP/cargo" RUSTUP_HOME="$RUNNER_TEMP/rustup"
+          "$RUNNER_TEMP/rustup-init" -y --no-modify-path --profile minimal --default-toolchain none
+          printf 'CARGO_HOME=%s\nRUSTUP_HOME=%s\n' "$CARGO_HOME" "$RUSTUP_HOME" >> "$GITHUB_ENV"
+          echo "$CARGO_HOME/bin" >> "$GITHUB_PATH"
       - run: wasm/build.sh extension
       - run: python3 extension/package.py store "$VERSION"
-      - uses: https://code.forgejo.org/forgejo/upload-artifact@16871d9e8cfcf27ff31822cac382bbb5450f1e1e # v4
+      - if: github.event_name != 'pull_request' # only the store jobs, which run on releases, download it
+        uses: https://code.forgejo.org/forgejo/upload-artifact@16871d9e8cfcf27ff31822cac382bbb5450f1e1e # v4
         with:
           name: extension
           path: extension/dist/plaintext-*

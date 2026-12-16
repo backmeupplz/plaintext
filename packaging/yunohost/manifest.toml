@@ -1,0 +1,63 @@
+#:schema https://raw.githubusercontent.com/YunoHost/apps/main/schemas/manifest.v2.schema.json
+
+packaging_format = 2
+
+id = "plaintext"
+name = "Plaintext"
+description.en = "End-to-end encrypted password manager server that only ever holds ciphertext"
+
+version = "@VERSION@~ynh1"
+
+maintainers = ["backmeupplz"]
+
+[upstream]
+license = "MIT"
+website = "https://getplaintext.org"
+admindoc = "https://github.com/backmeupplz/plaintext#run-the-server"
+code = "https://github.com/backmeupplz/plaintext"
+
+[integration]
+yunohost = ">= 12.1.17"
+helpers_version = "2.1"
+architectures = ["amd64", "arm64"]
+multi_instance = true
+ldap = false
+sso = false
+disk = "50M"
+ram.build = "50M"
+ram.runtime = "50M"
+
+[install]
+    [install.domain]
+    # The apps and the command line reach the server at a domain's root
+    type = "domain"
+
+[resources]
+    [resources.sources.main]
+    in_subdir = false
+    amd64.url = "https://github.com/backmeupplz/plaintext/releases/download/v@VERSION@/plaintext-server-x86_64-unknown-linux-musl.tar.gz"
+    amd64.sha256 = "@SHA256_AMD64@"
+    arm64.url = "https://github.com/backmeupplz/plaintext/releases/download/v@VERSION@/plaintext-server-aarch64-unknown-linux-musl.tar.gz"
+    arm64.sha256 = "@SHA256_ARM64@"
+
+    autoupdate.asset.amd64 = "^plaintext-server-x86_64-unknown-linux-musl\\.tar\\.gz$"
+    autoupdate.asset.arm64 = "^plaintext-server-aarch64-unknown-linux-musl\\.tar\\.gz$"
+    autoupdate.strategy = "latest_github_release"
+
+    [resources.system_user]
+
+    [resources.install_dir]
+
+    [resources.data_dir]
+
+    [resources.permissions]
+    # The apps sign in with their own signed logins and sessions, never through the portal
+    main.url = "/"
+    main.allowed = "visitors"
+    main.protected = true
+    main.show_tile = false
+
+    [resources.ports]
+
+    [resources.apt]
+    packages = "sqlite3"

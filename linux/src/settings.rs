@@ -242,7 +242,7 @@ fn quick_group(model: &Rc<Model>) -> adw::PreferencesGroup {
     let keep = adw::SwitchRow::new();
     keep.set_title("Keep running in the background");
     keep.set_subtitle(if crate::tray::shown() {
-        "When its window closes, Plaintext locks and stays in the tray, for Quick Access and the browser extension."
+        "When its window closes, Plaintext stays in the tray, for Quick Access and the browser extension."
     } else {
         "Your panel shows no tray icons right now, so closing the window quits Plaintext. On GNOME, the AppIndicator extension adds a tray."
     });
@@ -253,6 +253,21 @@ fn quick_group(model: &Rc<Model>) -> adw::PreferencesGroup {
         m.save_settings();
     });
     g.add(&keep);
+    // Closing the window used to lock, which locked every paired browser too, though Plaintext was still in the tray to
+    // answer them. Off (the default), closing only hides it, still unlocked: the idle time, a screen lock, sleep, Ctrl+L
+    // and the tray's Lock still lock (main.rs, `connect_close_request`). It means nothing when closing quits, so it
+    // follows the switch above.
+    let lock = adw::SwitchRow::new();
+    lock.set_title("Lock when the window closes");
+    lock.set_subtitle("Off, Plaintext stays unlocked in the tray until the idle time or a screen lock, so your browser keeps filling.");
+    lock.set_active(model.settings.borrow().lock_on_close);
+    keep.bind_property("active", &lock, "sensitive").sync_create().build();
+    let m = model.clone();
+    lock.connect_active_notify(move |r| {
+        m.settings.borrow_mut().lock_on_close = r.is_active();
+        m.save_settings();
+    });
+    g.add(&lock);
     let key = adw::ActionRow::new();
     key.set_title("Shortcut");
     key.set_subtitle(&shortcut_text(&crate::shortcut::status()));

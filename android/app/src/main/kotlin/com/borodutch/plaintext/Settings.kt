@@ -115,11 +115,11 @@ fun SwitchRow(title: String, checked: Boolean, enabled: Boolean = true, onChange
 }
 
 @Composable
-fun ChoiceRow(title: String, value: Int, options: List<Pair<Int, String>>, onChange: (Int) -> Unit) {
+fun ChoiceRow(title: String, value: Int, options: List<Pair<Int, String>>, enabled: Boolean = true, onChange: (Int) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        Row(Modifier.fillMaxWidth().clickable { open = true }.heightIn(min = 56.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(title, color = P.fg, modifier = Modifier.weight(1f))
+        Row(Modifier.fillMaxWidth().clickable(enabled = enabled) { open = true }.heightIn(min = 56.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(title, color = if (enabled) P.fg else P.muted, modifier = Modifier.weight(1f))
             Text(options.firstOrNull { it.first == value }?.second ?: "", color = P.muted)
         }
         DropdownMenu(open, { open = false }) { options.forEach { (v, l) -> DropdownMenuItem({ Text(l) }, { onChange(v); open = false }) } }
@@ -155,9 +155,14 @@ fun SettingsScreen() {
             }
             Text("Share links", color = P.muted, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
             var page by remember { mutableStateOf(model.vault.linkPage.ifEmpty { defaultLinkPage() }) }
-            Field("Link page", page, { page = it; model.vault.linkPage = it.trim() }, kind = Input.Url, mono = true,
-                note = "The page that opens shared links. If you host your own copy, put its address here; never host it on your vault server.")
-            if (page != defaultLinkPage()) TextButton(onClick = { page = defaultLinkPage(); model.vault.linkPage = "" }) { Text("Use getplaintext.org") }
+            if (model.restricted) {
+                LabeledValue("Link page", page)
+                Note(RESTRICTED, P.muted)
+            } else {
+                Field("Link page", page, { page = it; model.vault.linkPage = it.trim() }, kind = Input.Url, mono = true,
+                    note = "The page that opens shared links. If you host your own copy, put its address here; never host it on your vault server.")
+                if (page != defaultLinkPage()) TextButton(onClick = { page = defaultLinkPage(); model.vault.linkPage = "" }) { Text("Use getplaintext.org") }
+            }
             Text("About", color = P.muted, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
             val context = LocalContext.current
             Group {
@@ -230,15 +235,17 @@ fun SecurityScreen() {
     var autoLock by remember { mutableStateOf(model.vault.autoLockMinutes) }
     var clip by remember { mutableStateOf(model.vault.clipboardSeconds) }
     var bio by remember { mutableStateOf(model.vault.biometrics && Vault.biometricsAvailable(context)) }
+    val open = !model.restricted
     Screen("Security", onBack = { model.pop() }) { m ->
         Column(m.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (!open) Note(RESTRICTED, P.muted)
             Group {
-                ChoiceRow("Auto-lock", autoLock, listOf(0 to "Immediately", 1 to "After 1 minute", 5 to "After 5 minutes", 10 to "After 10 minutes", 60 to "After 1 hour", 480 to "After 8 hours")) {
+                ChoiceRow("Auto-lock", autoLock, listOf(0 to "Immediately", 1 to "After 1 minute", 5 to "After 5 minutes", 10 to "After 10 minutes", 60 to "After 1 hour", 480 to "After 8 hours"), open) {
                     autoLock = it; model.vault.autoLockMinutes = it
                 }
                 // Off while a change is stored: turning it on makes the biometric key, which can take seconds.
-                SwitchRow("Unlock with ${Vault.biometricName(context)}", bio, enabled = Vault.biometricsAvailable(context) && Model.BIOMETRICS !in model.running) { on -> bio = on; model.biometricsChanged(on) }
-                ChoiceRow("Clear copied secrets", clip, listOf(30 to "After 30 seconds", 90 to "After 90 seconds", 300 to "After 5 minutes")) {
+                SwitchRow("Unlock with ${Vault.biometricName(context)}", bio, enabled = open && Vault.biometricsAvailable(context) && Model.BIOMETRICS !in model.running) { on -> bio = on; model.biometricsChanged(on) }
+                ChoiceRow("Clear copied secrets", clip, listOf(30 to "After 30 seconds", 90 to "After 90 seconds", 300 to "After 5 minutes"), open) {
                     clip = it; model.vault.clipboardSeconds = it
                 }
             }
@@ -369,7 +376,7 @@ fun AccountScreen(account: String) {
                 }
                 SigninKeysSection(account)
             }
-            TextButton(onClick = { confirmSignOut = true }) { Text("Sign out of this account", color = P.danger) }
+            if (model.maySignOut(account)) TextButton(onClick = { confirmSignOut = true }) { Text("Sign out of this account", color = P.danger) }
             if (info != null) TextButton(onClick = {
                 if (sk == null) model.say("This device lost its copy of the Secret Key. Sign in again with your Emergency Kit.") else deleting = true
             }) { Text("Delete account", color = P.danger) }
@@ -399,6 +406,9 @@ fun AccountScreen(account: String) {
         dismissButton = { TextButton(onClick = { confirmSignOut = false }) { Text("Cancel") } },
     )
 }
+
+/** Why app-wide settings can't change: only accounts added from the lock screen are open (see [Model.unconfirmed]). */
+private const val RESTRICTED = "These settings change only once an account that was already on this phone is unlocked too."
 
 /** "Trial, until Dec 29, 2026" or "Personal, ended Dec 29, 2026". */
 private fun planText(p: PlanInfo): String {
@@ -570,7 +580,7 @@ fun AddDeviceScreen(account: String) {
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
+                TextButton(modifier = Modifier.unobscured(), onClick = {
                     ask = null
                     val sk = secretKey() ?: return@TextButton
                     withOwner("Sign in $device") {

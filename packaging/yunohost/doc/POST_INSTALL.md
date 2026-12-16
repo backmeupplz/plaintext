@@ -1,0 +1,1 @@
+Install Plaintext on your devices from https://getplaintext.org, choose **My own server** when you create your account and give it https://__DOMAIN__. The first account becomes the server's admin, so create yours now; everyone after that joins with an invite from an admin.

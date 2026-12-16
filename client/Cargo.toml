@@ -3,9 +3,12 @@ name = "plaintext-client"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+description = "Plaintext password manager: the client that syncs with the server, and the importers"
 
 [dependencies]
-plaintext-core = { path = "../core" }
+plaintext-core.workspace = true
 base64 = "0.22"
 hex = "0.4"
 serde = { version = "1", features = ["derive"] }

@@ -1,0 +1,27 @@
+// On top of the global config in backmeupplz/renovate (Dockerfile base images, security fixes, weekly lockfile
+// refresh), for Plaintext:
+// - The container images the workflows run jobs in, pinned by digest as "name:tag@sha256:…", get their new digests
+//   (patches only for a versioned tag like ubuntu:24.04, the oldest the packages support). They merge themselves
+//   once CI passes, like the Dockerfile's base image: neither brings code onto the Mac runners.
+// - Everything else (security fixes in Cargo, npm, Gradle or NuGet dependencies, the lockfile refresh) waits for
+//   someone to review and merge it. Until then it runs only on the Linux runners (the *-outside jobs and the Linux
+//   ones), never on the Mac runners that also build the release binaries (DESIGN "Who is trusted").
+{
+  $schema: 'https://docs.renovatebot.com/renovate-schema.json',
+  customManagers: [
+    {
+      customType: 'regex',
+      managerFilePatterns: ['/^\\.forgejo/workflows/[^/]+\\.yml$/'],
+      matchStrings: ['"(?<depName>[a-z0-9][a-z0-9._/-]*):(?<currentValue>[A-Za-z0-9][A-Za-z0-9._-]*)@(?<currentDigest>sha256:[a-f0-9]{64})"'],
+      datasourceTemplate: 'docker',
+    },
+  ],
+  automerge: false,
+  lockFileMaintenance: { automerge: false },
+  vulnerabilityAlerts: { automerge: false },
+  packageRules: [
+    { matchManagers: ['custom.regex'], enabled: true, groupName: 'CI images', automerge: true },
+    { matchManagers: ['custom.regex'], matchUpdateTypes: ['major', 'minor'], enabled: false },
+    { matchManagers: ['dockerfile'], automerge: true },
+  ],
+}

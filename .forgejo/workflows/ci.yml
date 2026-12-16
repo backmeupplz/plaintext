@@ -16,11 +16,13 @@ env:
 
 # Our own pushes and PRs run on the Mac runners, from a checkout, Rust toolchain and target/ kept per runner (shared by
 # the check, wasm and android jobs; a runner takes one job at a time), so cargo only rebuilds what changed. No actions:
-# nothing to download or start. Outsiders' PRs (bridged from GitHub by the `github` user) never touch the Mac: they
-# run in the *-outside jobs, which start from scratch on Linux.
+# nothing to download or start. Outsiders' PRs (bridged from GitHub by the `github` user) and Renovate's never touch
+# the Mac here: they run in the *-outside jobs, which start from scratch on Linux. A dependency update's code (build
+# scripts, proc macros, tests) reaches the Mac runners, where the release binaries are built, only once someone has
+# reviewed and merged it (renovate.json5; release.yml's build takes only Renovate's container-image changes).
 jobs:
   check:
-    if: github.event_name != 'pull_request' || contains(fromJSON('["backmeupplz","renovate","claude","radiant"]'), github.event.pull_request.user.login)
+    if: github.event_name != 'pull_request' || contains(fromJSON('["backmeupplz","radiant"]'), github.event.pull_request.user.login)
     runs-on: macos-latest
     timeout-minutes: 30
     env:
@@ -75,7 +77,7 @@ jobs:
   # The web app's flows in Chrome against a local server (tools/webapp/run.sh): the only test of the idle lock, tab
   # takeover, CORS from another origin and the CSP. WebKit runs locally (run.sh without BROWSERS).
   webapp:
-    if: github.event_name != 'pull_request' || contains(fromJSON('["backmeupplz","renovate","claude","radiant"]'), github.event.pull_request.user.login)
+    if: github.event_name != 'pull_request' || contains(fromJSON('["backmeupplz","radiant"]'), github.event.pull_request.user.login)
     runs-on: macos-latest
     timeout-minutes: 30
     env:
@@ -111,7 +113,7 @@ jobs:
   # The extension's core, driven under Node through the extension's own fetch glue against a real server, then both
   # packages. That build is tested and linted, never shipped: no whole-program LTO, which takes several times longer.
   extension:
-    if: github.event_name != 'pull_request' || contains(fromJSON('["backmeupplz","renovate","claude","radiant"]'), github.event.pull_request.user.login)
+    if: github.event_name != 'pull_request' || contains(fromJSON('["backmeupplz","radiant"]'), github.event.pull_request.user.login)
     runs-on: macos-latest
     timeout-minutes: 30
     env:
@@ -158,10 +160,11 @@ jobs:
         run: |
           python3 extension/package.py
           python3 extension/package.py store 0.0.1
-          npx --yes web-ext@10.8.0 lint --source-dir extension/dist/firefox
+          npm ci --prefix tools/web-ext --ignore-scripts --no-audit --no-fund >/dev/null # web-ext and its locked dependencies
+          tools/web-ext/node_modules/.bin/web-ext lint --source-dir extension/dist/firefox
 
   wasm:
-    if: github.event_name != 'pull_request' || contains(fromJSON('["backmeupplz","renovate","claude","radiant"]'), github.event.pull_request.user.login)
+    if: github.event_name != 'pull_request' || contains(fromJSON('["backmeupplz","radiant"]'), github.event.pull_request.user.login)
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
@@ -194,7 +197,7 @@ jobs:
   # Also on every push to main, outside the PR time budget: our own PRs build and test on macOS only, and this is the
   # Linux build (the CLI's Linux-only security-key code, glibc) that would otherwise only show up at release.
   check-outside:
-    if: github.event_name == 'push' || !contains(fromJSON('["backmeupplz","renovate","claude","radiant"]'), github.event.pull_request.user.login)
+    if: github.event_name == 'push' || !contains(fromJSON('["backmeupplz","radiant"]'), github.event.pull_request.user.login)
     runs-on: ${{ github.event_name == 'push' && 'linux-fast' || 'ubuntu-latest' }} # see linux.yml
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -225,7 +228,7 @@ jobs:
       - run: python3 tools/legal-fr.py
 
   wasm-outside:
-    if: github.event_name == 'pull_request' && !contains(fromJSON('["backmeupplz","renovate","claude","radiant"]'), github.event.pull_request.user.login)
+    if: github.event_name == 'pull_request' && !contains(fromJSON('["backmeupplz","radiant"]'), github.event.pull_request.user.login)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -244,4 +247,6 @@ jobs:
       - run: wasm/build.sh extension
       - run: PLAINTEXT_REQUIRE_PKG=1 cargo test --locked -p plaintext-wasm --test extension
       - run: python3 extension/package.py
-      - run: npx --yes web-ext@10.8.0 lint --source-dir extension/dist/firefox --self-hosted
+      - run: |
+          npm ci --prefix tools/web-ext --ignore-scripts --no-audit --no-fund >/dev/null
+          tools/web-ext/node_modules/.bin/web-ext lint --source-dir extension/dist/firefox --self-hosted

@@ -39,7 +39,7 @@ async function fromContent(msg, sender) {
   if (msg?.action === 'openPopup') return chrome.action.openPopup().then(() => true, () => false)
   const tabId = sender.tab?.id
   if (tabId == null || sender.frameId !== 0 || !/^https?:/.test(sender.url ?? '')) return null
-  if (msg?.action === 'submitted') return app.offerSave(tabId, sender.url, msg.username, msg.password)
+  if (msg?.action === 'submitted') return app.offerSave(tabId, sender.url, msg.username, msg.password, msg.typed)
   // Safari clears a tab's badge when it navigates, which most sign-ins do.
   if (msg?.action === 'loaded') return badge(tabId, Boolean(await pending(tabId))).then(() => null)
   return null

@@ -83,7 +83,7 @@ impl Default for GenOptions {
 #[serde(default)]
 pub struct Settings {
     pub accounts: Vec<Known>,
-    /// 0: only a screen lock, sleep or closing the window locks.
+    /// 0: only a screen lock, sleep, Ctrl+L or the tray's Lock (and closing the window, with `lock_on_close`) locks.
     pub auto_lock_minutes: u32,
     pub clipboard_seconds: u32,
     pub biometrics: bool,
@@ -103,8 +103,12 @@ pub struct Settings {
     pub link_page: String,
     /// The browsers and CLIs paired with the app.
     pub paired: Vec<Paired>,
-    /// Closing the window leaves Plaintext running, locked, in the tray (when there's a tray to show it).
+    /// Closing the window leaves Plaintext running in the tray (when there's a tray to show it).
     pub keep_running: bool,
+    /// With `keep_running`, closing the window also locks, as it always did before. Off by default: a lock there locked every
+    /// paired browser too, though the app was still in the tray to answer them, so the browser stopped filling until
+    /// the window was opened and unlocked again. The idle time, a screen lock and sleep still lock a hidden window.
+    pub lock_on_close: bool,
     /// The item last opened (`ItemRef::key`), selected again when the window opens. Ids aren't secret.
     pub last_item: String,
     /// The item list's width beside the item, as last dragged (px; 0 until it's dragged).
@@ -137,6 +141,7 @@ impl Default for Settings {
             link_page: String::new(),
             paired: vec![],
             keep_running: true,
+            lock_on_close: false,
             last_item: String::new(),
             list_width: 0,
             imported: false,

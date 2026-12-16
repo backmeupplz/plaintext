@@ -18,7 +18,7 @@ jobs:
     # Our own pushes and PRs run on the Mac runners, from the checkout, Rust toolchain and target/ ci.yml's jobs keep
     # there, with a JDK, an Android SDK and NDK and a Gradle daemon that stay between runs. Outsiders' PRs (bridged from
     # GitHub by the `github` user) never touch the Mac: they run in android-outside below.
-    if: github.event_name != 'pull_request' || contains(fromJSON('["backmeupplz","renovate","claude","radiant"]'), github.event.pull_request.user.login)
+    if: github.event_name != 'pull_request' || contains(fromJSON('["backmeupplz","radiant"]'), github.event.pull_request.user.login)
     runs-on: macos-latest
     timeout-minutes: 40
     env:
@@ -74,7 +74,7 @@ jobs:
 
   # Outsiders' PRs: Linux, which downloads everything each time (rare, so not worth caching)
   android-outside:
-    if: github.event_name == 'pull_request' && !contains(fromJSON('["backmeupplz","renovate","claude","radiant"]'), github.event.pull_request.user.login)
+    if: github.event_name == 'pull_request' && !contains(fromJSON('["backmeupplz","radiant"]'), github.event.pull_request.user.login)
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:

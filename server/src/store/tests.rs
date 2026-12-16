@@ -311,6 +311,70 @@ fn recording() {
     assert_eq!(plan(&db, &ALICE).2, None);
 }
 
+/// A transaction kept from before a refund pays for nobody again: not once the account
+/// it was tied to is deleted and made anew (its id is the client's to pick), nor once the
+/// subscription moved on to another account.
+#[test]
+fn kept_transactions() {
+    let mut db = db();
+    let t = now();
+    let end = t + 365 * 86400;
+    let erase = |db: &mut Connection| {
+        let tx = db.transaction().unwrap();
+        crate::erase_account(&tx, &Config::default(), &ALICE, "alice", &|_| false, false).unwrap();
+        tx.commit().unwrap();
+    };
+    let remake = |db: &Connection| {
+        db.execute("INSERT INTO accounts(id, username, kind, identity, auth_key, account_key, keyring, created) VALUES (?, 'alice', 'human', '', x'', x'', x'', 0)", [&ALICE[..]]).unwrap();
+        db.execute("INSERT INTO plans(account_id, name, quota, until) VALUES (?, 'trial', 1000, ?)", params![&ALICE[..], t]).unwrap();
+    };
+    db.execute("INSERT INTO plans(account_id, name, quota, until) VALUES (?, 'trial', 1000, ?)", params![&ALICE[..], t]).unwrap();
+    // Bought for a year (the JWS kept), then refunded.
+    assert_eq!(rec_at(&mut db, "apple", "2000", Some(&ALICE), true, 10, Paid::Until(end)), Took::Yes);
+    assert_eq!(rec_at(&mut db, "apple", "2000", None, false, 20, Paid::Ended(Some(end))), Took::Yes);
+    erase(&mut db);
+    remake(&db);
+    for signed in [10, 20] {
+        assert_eq!(rec_at(&mut db, "apple", "2000", Some(&ALICE), true, signed, Paid::Until(end)), Took::Stale);
+    }
+    assert_eq!(plan(&db, &ALICE).2, Some(t), "the kept transaction pays nothing");
+    // Deleted before the refund came: the refund's notice, which ties nothing, still moves it on,
+    // so a transaction signed after the last one the server took, but before the refund, pays nothing either.
+    assert_eq!(rec_at(&mut db, "apple", "2000", Some(&ALICE), true, 30, Paid::Until(end)), Took::Yes);
+    erase(&mut db);
+    assert_eq!(rec_at(&mut db, "apple", "2000", Some(&ALICE), false, 50, Paid::Ended(Some(end))), Took::No);
+    remake(&db);
+    assert_eq!(rec_at(&mut db, "apple", "2000", Some(&ALICE), true, 40, Paid::Until(end)), Took::Stale);
+    assert_eq!(plan(&db, &ALICE).2, Some(t));
+    // Bought again since: that pays for the account made anew.
+    assert_eq!(rec_at(&mut db, "apple", "2000", Some(&ALICE), true, 60, Paid::Until(end)), Took::Yes);
+    assert_eq!(plan(&db, &ALICE).2, Some(end + BILLING_GRACE));
+    // Refunded, then bought for bob, whom it moves to: alice's transaction from before her refund stays refunded.
+    assert_eq!(rec_at(&mut db, "apple", "2000", None, false, 70, Paid::Ended(Some(end))), Took::Yes);
+    db.execute("UPDATE store_subs SET until = ?", [t - 1]).unwrap();
+    assert_eq!(rec_at(&mut db, "apple", "2000", Some(&BOB), true, 80, Paid::Until(end)), Took::Yes);
+    assert_eq!(rec_at(&mut db, "apple", "2000", None, false, 90, Paid::Ended(Some(end))), Took::Yes);
+    assert_eq!(rec_at(&mut db, "apple", "2000", Some(&ALICE), true, 60, Paid::Until(end)), Took::Stale);
+    assert!(plan(&db, &ALICE).2.unwrap() <= now());
+    // Refunded before any app sent it (bought with the vault locked, say): the refund's notice is
+    // kept, so the transaction from before it pays for nobody when it's sent later.
+    assert_eq!(rec_at(&mut db, "apple", "3000", Some(&BOB), false, 10, Paid::Ended(Some(end))), Took::No);
+    assert_eq!(rec_at(&mut db, "apple", "3000", Some(&BOB), true, 5, Paid::Until(end)), Took::Stale);
+    // A refund of an earlier period, before the app sent the one paid for now, leaves that to tie.
+    assert_eq!(rec_at(&mut db, "apple", "3500", Some(&BOB), false, 10, Paid::Ended(Some(t - 30 * 86400))), Took::No);
+    assert_eq!(rec_at(&mut db, "apple", "3500", Some(&BOB), true, 5, Paid::Until(end)), Took::Yes);
+    // But a new purchase's notice coming before the app's own transaction (signed earlier) leaves it
+    // to tie, after an account deletion too.
+    assert_eq!(rec_at(&mut db, "apple", "4000", Some(&BOB), false, 20, Paid::Until(end)), Took::No);
+    assert_eq!(rec_at(&mut db, "apple", "4000", Some(&BOB), true, 15, Paid::Until(end)), Took::Yes);
+    db.execute("INSERT INTO store_gone(store, id, signed) VALUES('apple', '5000', 10)", []).unwrap();
+    assert_eq!(rec_at(&mut db, "apple", "5000", Some(&BOB), false, 30, Paid::Until(end)), Took::No);
+    assert_eq!(rec_at(&mut db, "apple", "5000", Some(&BOB), true, 25, Paid::Until(end)), Took::Yes);
+    // While it still pays for bob, alice's is refused as before (409), not just ignored.
+    assert_eq!(rec_at(&mut db, "apple", "2000", Some(&BOB), true, 100, Paid::Until(end)), Took::Yes);
+    assert_eq!(rec_at(&mut db, "apple", "2000", Some(&ALICE), true, 60, Paid::Until(end)), Took::No);
+}
+
 /// A stand-in for Google's OAuth and Play Developer APIs: purchases by token, and every request it got.
 fn google(purchases: Vec<(&'static str, Value)>) -> (String, mpsc::Receiver<String>) {
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();

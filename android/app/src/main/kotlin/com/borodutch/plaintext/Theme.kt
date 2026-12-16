@@ -41,7 +41,12 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -134,12 +139,31 @@ fun Monogram(title: String, size: Int = 40) {
     }
 }
 
+/**
+ * Drops touches that reach this through another app's window drawn over the spot (tapjacking), as a View's
+ * `filterTouchesWhenObscured` does, and says why. Android 12 and later hide other apps' overlays from Plaintext's
+ * screens anyway (MainActivity); this is for 10 and 11, and for the system's own windows.
+ */
+fun Modifier.unobscured(): Modifier = composed {
+    val model = LocalContext.current.model
+    pointerInput(Unit) {
+        awaitPointerEventScope {
+            while (true) {
+                val e = awaitPointerEvent(PointerEventPass.Initial)
+                if ((e.motionEvent?.flags ?: 0) and android.view.MotionEvent.FLAG_WINDOW_IS_OBSCURED == 0) continue
+                e.changes.forEach { it.consume() }
+                if (e.type == PointerEventType.Press) model.say("Another app is drawing over Plaintext, so that tap was ignored. Close it or turn off its overlay, then try again.")
+            }
+        }
+    }
+}
+
 @Composable
 fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, busy: Boolean = false, icon: ImageVector? = null) {
     // Busy keeps the button's colors (a disabled one turns grey and hides the spinner) and ignores taps.
     Button(
         onClick = { if (!busy) onClick() }, enabled = enabled || busy, shape = RoundedCornerShape(8.dp),
-        modifier = modifier.fillMaxWidth().heightIn(min = 52.dp),
+        modifier = modifier.unobscured().fillMaxWidth().heightIn(min = 52.dp),
     ) {
         if (busy) {
             CircularProgressIndicator(Modifier.size(20.dp), color = P.accentFg, strokeWidth = 2.dp)
@@ -155,7 +179,7 @@ fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modi
     OutlinedButton(
         onClick = onClick, enabled = enabled, shape = RoundedCornerShape(8.dp), border = BorderStroke(1.dp, P.line),
         colors = ButtonDefaults.outlinedButtonColors(containerColor = P.surface, contentColor = P.fg),
-        modifier = modifier.fillMaxWidth().heightIn(min = 52.dp),
+        modifier = modifier.unobscured().fillMaxWidth().heightIn(min = 52.dp),
     ) {
         if (icon != null) { Icon(icon, null, Modifier.size(20.dp), tint = P.accent); Spacer(Modifier.width(8.dp)) }
         Text(text, fontWeight = FontWeight.Medium)

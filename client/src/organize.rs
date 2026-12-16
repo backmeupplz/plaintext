@@ -488,9 +488,11 @@ impl<T: AsyncTransport> Session<T> {
     /// a length, a score or a breach count: the rows are built here from an allowlist, as `blind` is. Reuse is told
     /// only among vaults where its contents level is the same, as `find_duplicates`' is, so a vault where it may see or
     /// use secrets never tells a names-only one's; `vault` narrows what's shown, not what's compared. With `breaches`
-    /// (a transport for `BREACH_API`), "breached" too, one range query per distinct password.
+    /// (a transport for `BREACH_API`), "breached" too, one range query per distinct password, never the account's own
+    /// (`own_passwords`).
     pub async fn watchtower_async<B: AsyncTransport>(&self, vault: Option<&Hex>, breaches: Option<&B>) -> Result<Vec<Value>> {
         let rows: Vec<(Hex, Hex, &Item)> = self.items(None, false).collect();
+        let own = if breaches.is_some() { self.own_passwords() } else { BTreeSet::new() };
         let level: BTreeMap<Hex, Contents> = self.vaults.keys().map(|v| (*v, self.policy(v).contents)).collect();
         let mut out = vec![];
         for c in level.values().collect::<BTreeSet<_>>() {
@@ -505,7 +507,7 @@ impl<T: AsyncTransport> Session<T> {
             }
             for (v, id, it) in mine.into_iter().filter(|(v, _, _)| vault.is_none_or(|w| w == v)) {
                 let mut flags: Vec<&str> = found.get(&(*v, *id)).map(|f| f.iter().map(Finding::name).collect()).unwrap_or_default();
-                if let Some(b) = breaches.filter(|_| !it.archived && !it.password.is_empty()) {
+                if let Some(b) = breaches.filter(|_| !it.archived && !it.password.is_empty() && !own.contains(&it.password)) {
                     let hit = match breached.get(it.password.as_str()) {
                         Some(h) => *h,
                         None => *breached.entry(it.password.as_str()).or_insert(crate::breach_count_async(b, &it.password).await? > 0),

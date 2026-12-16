@@ -183,25 +183,32 @@ impl Keyring {
         self.contacts.get(username).map(|c| c.sign_pk.0.clone())
     }
 
+    /// Whether these are the keys pinned for `username` (ourselves included): true if so, false if nobody is pinned
+    /// under that name and they're well formed, `KeyChanged` if other keys are pinned.
+    pub fn check_pin(&self, username: &str, sign_pk: &B64, enc_pk: &B64, kem_pk: &B64) -> Result<bool, Error> {
+        if username == self.username {
+            let me = self.me();
+            return if me.sign_pk() == *sign_pk && me.enc_pk() == *enc_pk && me.kem_pk() == *kem_pk { Ok(true) } else { Err(Error::KeyChanged(username.into())) };
+        }
+        match self.contacts.get(username) {
+            Some(c) if c.sign_pk == *sign_pk && c.enc_pk == *enc_pk && c.kem_pk == *kem_pk => Ok(true),
+            Some(_) => Err(Error::KeyChanged(username.into())),
+            // A roster's members aren't self-signed identities, so their sealing keys are checked here (a rotation
+            // wraps to them). Not the signing key: `grant` never checked it, so an honest owner's roster may list one
+            // a hostile owner made up, and nothing can verify with such a key anyway.
+            None if enc_pk.0.len() != 32 || !valid_kem_pk(&kem_pk.0) => Err(Error::BadJson),
+            None => Ok(false),
+        }
+    }
+
     /// Pin a user's keys on first sight; refuse if they differ from the pinned ones.
     /// Returns true if the keyring changed (the caller then syncs it).
     pub fn pin(&mut self, username: &str, sign_pk: &B64, enc_pk: &B64, kem_pk: &B64) -> Result<bool, Error> {
-        if username == self.username {
-            let me = self.me();
-            return if me.sign_pk() == *sign_pk && me.enc_pk() == *enc_pk && me.kem_pk() == *kem_pk { Ok(false) } else { Err(Error::KeyChanged(username.into())) };
+        if self.check_pin(username, sign_pk, enc_pk, kem_pk)? {
+            return Ok(false);
         }
-        match self.contacts.get(username) {
-            Some(c) if c.sign_pk == *sign_pk && c.enc_pk == *enc_pk && c.kem_pk == *kem_pk => Ok(false),
-            Some(_) => Err(Error::KeyChanged(username.into())),
-            // A roster's members aren't self-signed identities, so their sealing keys are checked here. Not the
-            // signing key: `grant` never checked it, so an honest owner's roster may list one a hostile owner made
-            // up, and nothing can verify with such a key anyway.
-            None if enc_pk.0.len() != 32 || !valid_kem_pk(&kem_pk.0) => Err(Error::BadJson),
-            None => {
-                self.contacts.insert(username.into(), Contact { sign_pk: sign_pk.clone(), enc_pk: enc_pk.clone(), kem_pk: kem_pk.clone(), verified: false });
-                Ok(true)
-            }
-        }
+        self.contacts.insert(username.into(), Contact { sign_pk: sign_pk.clone(), enc_pk: enc_pk.clone(), kem_pk: kem_pk.clone(), verified: false });
+        Ok(true)
     }
 
     /// Check a user's self-signed identity and pin it.

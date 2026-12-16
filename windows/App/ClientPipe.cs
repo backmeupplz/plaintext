@@ -1,5 +1,9 @@
+using System.ComponentModel;
 using System.IO.Pipes;
+using System.Runtime.InteropServices;
+using System.Security.AccessControl;
 using System.Security.Principal;
+using Microsoft.Win32.SafeHandles;
 using System.Text;
 using System.Text.Json.Nodes;
 using Microsoft.UI.Xaml;
@@ -50,20 +54,20 @@ sealed class ClientPipe : IClientPrompts
         // The first instance must be the pipe's first: one that someone else (another Windows user) made first would
         // let them in. An instance of the app's is always open from then on, so the name stays the app's: a connected
         // one is answered (and so maybe closed, when its client has left already) only once the next one listens.
-        var first = PipeOptions.FirstPipeInstance;
+        var first = true;
         NamedPipeServerStream? failed = null; // kept until its replacement holds the name
         NamedPipeServerStream? taken = null; // connected, and kept unanswered until its replacement holds the name
         while (true)
         {
             NamedPipeServerStream server;
-            try { server = new NamedPipeServerStream(name, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly | first); }
+            try { server = Create(name, first); }
             catch (Exception)
             {
                 // Taken, or a passing failure: the clients don't talk to another user's pipe anyway, so start over as
                 // the first instance once the app's own connections have closed.
                 failed?.Dispose();
                 failed = null;
-                first = PipeOptions.FirstPipeInstance;
+                first = true;
                 if (taken != null) _ = Talk(taken);
                 taken = null;
                 await Task.Delay(TimeSpan.FromSeconds(5));
@@ -71,7 +75,7 @@ sealed class ClientPipe : IClientPrompts
             }
             failed?.Dispose();
             failed = null;
-            first = PipeOptions.None;
+            first = false;
             if (taken != null) _ = Talk(taken);
             taken = null;
             try { await server.WaitForConnectionAsync(); }
@@ -79,6 +83,39 @@ sealed class ClientPipe : IClientPrompts
             taken = server;
         }
     }
+
+    /// <summary>
+    /// One instance of the pipe, as <c>PipeOptions.CurrentUserOnly</c> makes it (only this Windows user may open it), that
+    /// also turns away clients on other computers: .NET has no option for <c>PIPE_REJECT_REMOTE_CLIENTS</c>, and this
+    /// same account over the network (SMB) would pass the user check.
+    /// </summary>
+    static unsafe NamedPipeServerStream Create(string name, bool first)
+    {
+        using var me = WindowsIdentity.GetCurrent();
+        var acl = new PipeSecurity();
+        // Full control, as .NET gives it, so the app can open more instances.
+        acl.AddAccessRule(new PipeAccessRule(me.Owner!, PipeAccessRights.FullControl, AccessControlType.Allow));
+        acl.SetOwner(me.Owner!);
+        fixed (byte* sd = acl.GetSecurityDescriptorBinaryForm())
+        {
+            var sa = new SecurityAttributes { Length = sizeof(SecurityAttributes), Descriptor = (nint)sd };
+            const uint Duplex = 3, Overlapped = 0x40000000, FirstInstance = 0x80000, RejectRemote = 8, Unlimited = 255;
+            var handle = CreateNamedPipeW($@"\\.\pipe\{name}", Duplex | Overlapped | (first ? FirstInstance : 0), RejectRemote, Unlimited, 0, 0, 0, ref sa);
+            if (handle.IsInvalid) throw new Win32Exception(Marshal.GetLastPInvokeError());
+            return new NamedPipeServerStream(PipeDirection.InOut, isAsync: true, isConnected: false, handle);
+        }
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct SecurityAttributes
+    {
+        public int Length;
+        public nint Descriptor;
+        public int Inherit;
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern SafePipeHandle CreateNamedPipeW(string name, uint openMode, uint pipeMode, uint maxInstances, uint outBuffer, uint inBuffer, uint timeout, ref SecurityAttributes sa);
 
     async Task Talk(NamedPipeServerStream pipe)
     {

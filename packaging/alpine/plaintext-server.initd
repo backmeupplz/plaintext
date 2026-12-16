@@ -1,0 +1,22 @@
+#!/sbin/openrc-run
+
+name="Plaintext server"
+description="Plaintext sync server: stores end-to-end encrypted vaults"
+supervisor="supervise-daemon"
+command="/usr/bin/plaintext-server"
+command_user="${command_user:-plaintext:plaintext}"
+directory="${data_dir:-/var/lib/plaintext}"
+output_log="${output_log:-/var/log/plaintext-server.log}"
+error_log="${error_log:-/var/log/plaintext-server.log}"
+
+depend() {
+	need localmount net
+	after firewall
+}
+
+start_pre() {
+	export PLAINTEXT_ADDR="${PLAINTEXT_ADDR:-127.0.0.1:8080}"
+	export PLAINTEXT_DB="${PLAINTEXT_DB:-$directory/plaintext.db}"
+	checkpath -m 0750 -d -o "$command_user" "$directory"
+	checkpath -m 0640 -f -o "$command_user" "$output_log"
+}

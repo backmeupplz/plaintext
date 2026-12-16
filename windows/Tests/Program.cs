@@ -150,29 +150,42 @@ Clients.Wait = TimeSpan.FromSeconds(1);
 JsonObject Ask(object msg) => clients.Answer(JsonSerializer.SerializeToNode(msg)).GetAwaiter().GetResult();
 string? Err(JsonObject r) => r["error"]?["name"]?.GetValue<string>();
 var chrome = new { id = new string('a', 32), secret = new string('b', 64) };
-Check(Clients.Code("ab") == "2039 5772", "the pairing code matches the CLI's and the extension's");
+string? nonce = null;
+// As the CLI and the extension pair: start (the app shows its prompt and answers with its nonce), then wait for the answer.
+JsonObject Pair(string name, object client, string kind = "browser")
+{
+    var r = Ask(new { action = "pairStart", name, kind, client });
+    if (r["ok"] is not JsonObject ok) return r;
+    nonce = ok["nonce"]!.GetValue<string>();
+    return Ask(new { action = "pairWait", client });
+}
+Check(Clients.Code("ab", "cd") == "9560 4847", "the pairing code matches the CLI's and the extension's");
+Check(Err(Ask(new { action = "pair", name = "Chrome", client = chrome })) == "refused" && prompts.Asked.Count == 0, "the pairing from before the app's nonce, whose code another program could match, is refused unasked");
 Check(Err(Ask(new { action = "status" })) == "unpaired" && Err(Ask(new { action = "list", client = chrome })) == "unpaired", "an unpaired program gets nothing, not even the accounts");
 prompts.Yes = false;
-Check(Err(Ask(new { action = "pair", name = "Chrome\n", client = chrome })) == "refused" && clients.Paired.Count == 0, "declining the pairing pairs nothing");
+Check(Err(Pair("Chrome\n", chrome)) == "refused" && clients.Paired.Count == 0, "declining the pairing pairs nothing");
 prompts.Yes = true;
-Check(Ask(new { action = "pair", name = "Chrome\n", client = chrome })["ok"]?.GetValue<bool>() == true, "pairing asks the person");
-Check(prompts.Asked[^1] == "Chrome: " + Clients.Code(chrome.secret) && clients.Paired.Single().Name == "Chrome", "showing the name, cleaned, and the code");
+Check(Pair("Chrome\n", chrome)["ok"]?.GetValue<bool>() == true, "pairing asks the person");
+Check(nonce!.Length == 32 && prompts.Asked[^1] == "Chrome: " + Clients.Code(chrome.secret, nonce) && clients.Paired.Single().Name == "Chrome", "showing the name, cleaned, and the code made with the app's nonce");
+Check(clients.Paired.Single().Sig?.StartsWith(acct + "=") == true, "signed under the open account");
+var tray = new { id = new string('7', 32), secret = new string('8', 64) };
+prompts.During = m.Lock;
+Check(Pair("Chrome", tray)["ok"]?.GetValue<bool>() == true && clients.Paired.Any(p => p.Id == tray.id), "the app locking as the pairing prompt closes (its window going back to the notification area, with Auto-lock: Immediately) still pairs: it signed first");
+prompts.During = null;
+await m.UnlockWithHello();
+clients.Remove(tray.id);
 Check(!m.Store.Raw("pairedClients")!.Contains(chrome.secret), "the secret itself isn't kept");
 Check(Err(Ask(new { action = "status", client = new { chrome.id, secret = new string('c', 64) } })) == "unpaired", "a wrong secret gets nothing");
 var st = Ask(new { action = "status", client = chrome })["ok"]!;
-Check(st["native"]!.GetValue<bool>() && st["accounts"]!.AsArray().All(a => !a!["unlocked"]!.GetValue<bool>()), "a paired program sees the accounts, locked to it");
-Check(Err(Ask(new { action = "list", client = chrome })) == "locked", "and can't read before it unlocks");
-prompts.Yes = false;
-Check(Err(Ask(new { action = "unlock", client = chrome })) == "refused", "a declined prompt doesn't unlock it");
-prompts.Yes = true;
+Check(st["native"]!.GetValue<bool>() && st["accounts"]!.AsArray().All(a => a!["unlocked"]!.GetValue<bool>()), "a paired browser sees the accounts, unlocked as the app is");
+var askedBefore = prompts.Asked.Count;
+Check(Ask(new { action = "list", client = chrome })["ok"] != null && prompts.Asked.Count == askedBefore, "and reads them with no prompt of its own");
 m.Store.AutoLockMinutes = 0;
 var beforeImmediate = prompts.Asked.Count;
 Check(Err(Ask(new { action = "unlock", client = chrome })) == "refused" && prompts.Asked.Count == beforeImmediate, "with Auto-lock: Immediately (switching to the browser locks the app) it says so instead of asking");
 m.Store.AutoLockMinutes = 10;
 var askedNow = prompts.Asked.Count;
-Check(Ask(new { action = "unlock", client = chrome })["ok"]!.AsArray().Count == m.Accounts.Length && prompts.Asked[^1].Contains("Chrome"), "unlocking asks, naming it");
-Ask(new { action = "unlock", client = chrome });
-Check(prompts.Asked.Count == askedNow + 1, "once: it stays unlocked");
+Check(Ask(new { action = "unlock", client = chrome })["ok"]!.AsArray().Count == m.Accounts.Length && prompts.Asked.Count == askedNow, "its Unlock asks nothing while the app is unlocked");
 var shownBefore = prompts.Shown;
 Check(Ask(new { action = "open", client = chrome })["ok"]!.GetValue<bool>() && prompts.Shown == shownBefore + 1, "the popup's Open Plaintext brings the window forward");
 Check(Err(Ask(new { action = "open", client = new { chrome.id, secret = new string('c', 64) } })) == "unpaired" && prompts.Shown == shownBefore + 1, "but not for a program that isn't paired");
@@ -182,12 +195,11 @@ var fillr = Ask(new { action = "fill", key = acct, vault, id, page = "https://gi
 Check(fillr["password"]!.GetValue<string>() == m.Item(gh)!.Password, "it fills the page's login");
 Check(Err(Ask(new { action = "fill", key = acct, vault, id, page = "https://github.com.evil.example/", client = chrome })) != null, "but not on another site");
 Check(Ask(new { action = "item", key = acct, vault, id, client = chrome })["ok"]!["username"]!.GetValue<string>() == data.Username, "and shows the item");
-Ask(new { action = "pair", name = "Chrome", client = chrome });
-Check(Err(Ask(new { action = "list", client = chrome })) == "locked", "pairing again under the same id starts locked");
-Ask(new { action = "unlock", client = chrome });
+Pair("Chrome", chrome);
+Check(Ask(new { action = "list", client = chrome })["ok"] != null, "paired again under the same id, its new pairing is checked and it reads");
 var cli = new { id = new string('1', 32), secret = new string('2', 64) };
 Check(Err(Ask(new { action = "list", client = cli })) == "unpaired", "each program pairs on its own");
-Ask(new { action = "pair", name = "Chrome", kind = "cli", client = cli });
+Pair("Chrome", cli, "cli");
 Check(clients.Paired.Single(p => p.Id == cli.id).Name == "Plaintext CLI", "a CLI pairing can't name itself after a browser");
 Check(Err(Ask(new { action = "session", server = m.Known[0].Server, username = m.Known[0].Username, client = chrome })) != null, "a browser never gets a session");
 Check(Err(Ask(new { action = "list", client = cli })) == "refused" && Err(Ask(new { action = "unlock", client = cli })) == "refused", "and the CLI never reads items");
@@ -200,20 +212,45 @@ Ask(new { action = "session", server = m.Known[0].Server, username = m.Known[0].
 Check(prompts.Asked.Count == askedNow + 2 && prompts.Asked[^1].Contains("Plaintext CLI"), "asking each time, naming it");
 prompts.During = () => clients.Remove(cli.id);
 Check(Err(Ask(new { action = "session", server = m.Known[0].Server, username = m.Known[0].Username, client = cli })) == "unpaired", "removed while its prompt is up, it gets nothing");
+prompts.During = null;
+Pair("Plaintext CLI", cli, "cli");
 prompts.During = m.Lock;
-Ask(new { action = "pair", name = "Plaintext CLI", kind = "cli", client = cli });
 Check(Err(Ask(new { action = "session", server = m.Known[0].Server, username = m.Known[0].Username, client = cli })) == "locked", "the app locking while the prompt is up hands nothing over");
 prompts.During = null;
 await m.UnlockWithHello();
-Check(Ask(new { action = "lock", client = chrome })["ok"]!.GetValue<bool>() && !m.Locked && Err(Ask(new { action = "list", client = chrome })) == "locked", "a program's lock locks only it");
-Ask(new { action = "unlock", client = chrome });
+Check(Ask(new { action = "lock", client = cli })["ok"]!.GetValue<bool>() && !m.Locked, "the CLI's lock leaves the app as it is");
+Check(Ask(new { action = "lock", client = chrome })["ok"]!.GetValue<bool>() && m.Locked && Err(Ask(new { action = "list", client = chrome })) == "locked", "a browser's lock locks the app, as the browser is unlocked whenever the app is");
+await m.UnlockWithHello();
+Check(Ask(new { action = "list", client = chrome })["ok"] != null, "and the app's next unlock unlocks it again");
 m.Lock();
 Check(Err(Ask(new { action = "list", client = chrome })) == "locked", "the app's lock locks every program");
 Check(Err(Ask(new { action = "unlock", client = chrome })) == "locked" && prompts.Shown > 0, "unlocking while the app is locked brings up its window, and gives up after a while");
+var shownLocked = prompts.Shown;
+Check(Err(Pair("Chrome", new { id = new string('5', 32), secret = new string('6', 64) })) == "locked" && prompts.Shown > shownLocked && clients.Paired.Count == 2, "pairing brings up the window to unlock first, as it's signed under the open accounts");
+await m.UnlockWithHello();
+// Another program of this user writes plaintext.json: a pairing of its own named Chrome, and Chrome's with its secret's hash swapped in.
+var planted = new { id = new string('3', 32), secret = new string('4', 64) };
+var plantedHash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(planted.secret)));
+var real = clients.Paired.Single(p => p.Id == chrome.id);
+m.Store.SetRaw("pairedClients", JsonSerializer.Serialize(clients.Paired.Append(new Paired(planted.id, "Chrome", plantedHash, 0)).ToArray()));
+Check(Err(Ask(new { action = "unlock", client = planted })) == "unpaired" && clients.Paired.All(p => p.Id != planted.id), "a pairing another program wrote is refused at unlock, and removed");
+m.Store.SetRaw("pairedClients", JsonSerializer.Serialize(clients.Paired.Select(p => p.Id == chrome.id ? p with { Hash = plantedHash } : p).ToArray()));
+Check(Err(Ask(new { action = "unlock", client = new { chrome.id, planted.secret } })) == "unpaired" && clients.Paired.All(p => p.Id != chrome.id), "and so is a signed one with another secret's hash");
+m.Store.SetRaw("pairedClients", JsonSerializer.Serialize(clients.Paired.Append(real).ToArray()));
+m.Lock();
 clients.Remove(chrome.id);
 Check(Err(Ask(new { action = "status", client = chrome })) == "unpaired" && clients.Paired.Count == 1, "removed in Settings, it gets nothing");
 Check(Ask(new { action = "unpair", client = cli })["ok"]!.GetValue<bool>() && clients.Paired.Count == 0, "a program can unpair itself");
 await m.UnlockWithHello();
+
+// ----- The Emergency Kit in Settings asks Windows Hello first, as Show the code does -----
+hello.Refuse = true;
+Check(!await m.ConfirmKit(), "Windows Hello saying no gives no kit");
+hello.Refuse = false;
+Check(await m.ConfirmKit(), "saying yes gives it");
+m.HelloAvailable = false;
+Check(await m.ConfirmKit(), "and without Windows Hello it isn't asked");
+m.HelloAvailable = true;
 
 // ----- Signing in by showing a code (the Sign in step's "Show a code to scan") -----
 using (var newApp = new PlaintextApp(Directory.CreateDirectory(Path.Combine(dir, "new-pc")).FullName, "a new PC"))
@@ -873,7 +910,7 @@ sealed class FakePrompts : IClientPrompts
     public bool Yes = true;
     public List<string> Asked = [];
     public int Shown;
-    public Task<bool> Pair(string name, string code) { Asked.Add($"{name}: {code}"); return Task.FromResult(Yes); }
+    public Task<bool> Pair(string name, string code) { Asked.Add($"{name}: {code}"); During?.Invoke(); return Task.FromResult(Yes); }
     /// <summary>What happens while the prompt is up.</summary>
     public Action? During;
     public Task<bool> Allow(string message) { Asked.Add(message); During?.Invoke(); return Task.FromResult(Yes); }

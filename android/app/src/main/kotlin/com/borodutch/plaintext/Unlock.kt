@@ -146,7 +146,7 @@ fun UnlockScreen() {
     }
 
     Column(
-        Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().padding(24.dp),
+        Modifier.fillMaxSize().unobscured().statusBarsPadding().navigationBarsPadding().imePadding().padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
         Spacer(Modifier.weight(1f))
@@ -194,7 +194,7 @@ fun UnlockScreen() {
         // Only after the owner's fingerprint, face or PIN: otherwise anyone holding the phone could add an account and reach Settings.
         // Not on a phone without a screen lock: signing out of every account there brings back first run.
         if (context.getSystemService(KeyguardManager::class.java).isDeviceSecure) TextButton(onClick = {
-            confirmOwner(activity, "Confirm it's you to add an account") { model.cancelKeyStep(); model.ownerConfirmed(); signingIn = true }
+            confirmOwner(activity, "Confirm it's you to add an account") { if (model.ownerConfirmed()) { model.cancelKeyStep(); signingIn = true } }
         }) { Text("Sign in with your Emergency Kit", color = P.muted) }
     }
 }

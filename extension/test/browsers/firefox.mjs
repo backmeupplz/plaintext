@@ -156,6 +156,37 @@ const saved = await Promise.all((await d.findElements(By.css('.row .title'))).ma
 check(saved.includes('localhost'), `new login saved (${saved})`)
 await closePopup()
 
+// An update of that login is offered only for a password the person typed (#1609): never one the page's script put
+// in the field, by setting it or with execCommand, before the person's click on its button.
+async function updateOffer(put, path = '/login') {
+  await site(path)
+  await $('[name=email]').sendKeys('new@example.com')
+  await put()
+  await $('button[type=submit]').click()
+  await d.wait(until.elementLocated(By.css('#got')), 10000)
+  await sleep(1000)
+  await popup()
+  await sleep(800)
+  const offers = await d.findElements(By.css('.banner.offer'))
+  const said = offers.length ? await offers[0].getText() : null
+  if (said) await $('.banner.offer button:not(.primary)').click()
+  await sleep(300)
+  await closePopup()
+  return said
+}
+const planted = await updateOffer(() => js(() => (document.querySelector('[name=password]').value = 'page-chosen-pw')))
+check(planted === null, `no update offered for a password the page set (${planted})`)
+const execd = await updateOffer(() => js(() => (document.querySelector('[name=password]').focus(), document.execCommand('insertText', false, 'page-chosen-pw'))))
+check(execd === null, `no update offered for a password the page typed with execCommand (${execd})`)
+const swapped = await updateOffer(() => $('[name=password]').sendKeys('d'), '/login-rewrite')
+check(swapped === null, `no update offered when the page's listener swaps what the person types (${swapped})`)
+const reversed = await updateOffer(() => $('[name=password]').sendKeys('mysecret1'), '/login-caret')
+check(reversed === null, `no update offered when the page moves the caret so the typing lands back to front (${reversed})`)
+const dropped = await updateOffer(() => $('[name=password]').sendKeys('mysecret1'), '/login-drop')
+check(dropped === null, `no update offered when the page drops one of the person's keystrokes (${dropped})`)
+const typedOffer = await updateOffer(() => $('[name=password]').sendKeys('typed-new-pass-1x', '\uE003'))
+check(/Update the saved password for new@example\.com/.test(typedOffer) && /New password: t••••••1, 16 characters/.test(typedOffer), `an update is offered for a typed password, with its first and last characters and length (${typedOffer})`)
+
 await site('/offsite')
 await popup()
 await d.wait(until.elementLocated(By.css('.row button.primary')), 15000)
@@ -228,6 +259,9 @@ async function fillTitled(title) {
   await sleep(1500)
   await site()
 }
+// In a window tall enough to show the whole form, since only what's in view fills (out of view: /checkout-more below).
+await site()
+await d.manage().window().setRect({ width: 1000, height: 2400 })
 await site('/checkout')
 const inView = await js(() => ['phone8', 'phone13', 'phone17', 'phone18', 'phone19', 'phone21', 'wphone', 'mobile'].every((n) => document.querySelector(`[name=${n}]`).getBoundingClientRect().bottom < innerHeight))
 check(inView, 'the covered fields and floating labels are in view, where covers are checked')
@@ -245,6 +279,17 @@ await site('/checkout')
 await fillTitled('Alice at work')
 const work = await js(() => Object.fromEntries([...document.querySelectorAll('input, select')].map((e) => [e.name, e.value])))
 check(work.street === '2 Work Rd' && work.town === 'Springfield' && work.zip === '62702' && work.country === 'DE', `a multi-line address fills street, town, postcode and country (${JSON.stringify(work)})`)
+await d.manage().window().setRect({ width: 1000, height: 800 })
+
+// Only what shows, in the form the person is in (#1609): the identity fills the focused form's visible fields, not
+// text of no size, scaled down or the colour of its background (rgb or oklch), nor a field further down, nor the
+// other form's.
+await site('/checkout-more')
+await js(() => document.querySelector('[name=fn]').focus())
+await fillTitled('Alice at home')
+const more = await js(() => Object.fromEntries([...document.querySelectorAll('input')].map((e) => [e.name, e.value])))
+check(more.fn === 'Alice' && more.tel === '+1 555 0100' && more.dark === '+1 555 0100', `the focused form's visible fields filled, white text over a dark backdrop too (${JSON.stringify(more)})`)
+check(['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8', 'p9', 'p10', 'p11', 'street', 'em', 'cardnumber'].every((n) => !more[n]), `nothing into unreadable or out-of-view fields, nor the other form (${Object.keys(more).filter((n) => !['fn', 'ln', 'tel', 'dark'].includes(n) && more[n])})`)
 
 // Card fields in frames: the page's own origin's frame gets the card; another origin's (a payment provider) doesn't,
 // nor do frames of the page's own origin that it fades, clips, moves away, shrinks, scales down or covers, nor fields

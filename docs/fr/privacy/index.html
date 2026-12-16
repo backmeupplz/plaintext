@@ -59,7 +59,7 @@
     </ol>
   </nav>
   <article>
-<p class="note">Cette politique est celle de Borodutch Labs Inc. et a été mise à jour le 4&nbsp;décembre 2026.</p>
+<p class="note">Cette politique est celle de Borodutch Labs Inc. et a été mise à jour le 16&nbsp;décembre 2026.</p>
 <p>Plaintext est conçu pour que le serveur ne stocke vos coffres que sous forme chiffrée, et Plaintext Cloud est ce même serveur libre (open source), que nous exploitons à <code>vault.getplaintext.org</code>. Cette page énumère ce que nous pouvons voir ou conserver quand vous l’utilisez, et ce qui est transmis à qui que ce soit d’autre. Il n’y a ni publicité, ni outil d’analyse, ni traceur dans les applications, l’extension, l’application Web ou ce site.</p>
 
 <h2 id="cannot">Ce que nous ne pouvons pas voir</h2>
@@ -75,6 +75,7 @@
 <li>Votre forfait&nbsp;: son nom, son quota de stockage et sa date de fin. Si vous vous abonnez, aussi les identifiants que Stripe vous attribue en tant que client et attribue à votre abonnement, la date de votre commande et la date jusqu’à laquelle vos paiements vous couvrent. Si vous vous abonnez dans l’App Store ou Google Play, l’identifiant de l’abonnement dans cette boutique (l’identifiant de transaction d’origine d’Apple ou le jeton d’achat de Google), s’il est payé ou en cours de nouvelle tentative de paiement, et jusqu’à quand.</li>
 </ul>
 <p>Votre adresse IP est utilisée en mémoire pour limiter la fréquence à laquelle chaque adresse peut créer un compte ou échouer à se connecter. Une connexion qui attend votre clé de sécurité garde l’adresse d’où elle vient jusqu’à ce qu’elle aboutisse, ou jusqu’à environ 15 minutes si elle n’aboutit pas, pour que vous puissiez voir d’où elle vient quand vous l’approuvez. Comme le reste de la base de données, cette adresse peut se retrouver dans une sauvegarde. Ni le serveur ni le serveur mandataire (proxy) placé devant lui ne journalisent les requêtes. Le journal du serveur lui-même consigne les événements de facturation par identifiant de compte et par identifiants Stripe et des boutiques, pour que nous puissions corriger un paiement qui a mal tourné, et ces lignes sont conservées environ 30 jours.</p>
+<p>Le serveur compte aussi les nouveaux comptes&nbsp;: combien sont créés chaque jour et, quand le lien qu’une personne a suivi pour créer son compte portait un code de campagne (<code>c</code> ou <code>utm_campaign</code> sur un lien vers ce site ou l’application Web), combien sont venus avec chaque code chaque jour. C’est ainsi que nous voyons lesquels de nos messages et de nos annonces amènent du monde, sans suivre personne. Le code n’est jamais enregistré avec votre compte&nbsp;: le serveur ajoute seulement un au total de ce code pour la journée, rien dans ces totaux ne permet de savoir qui est qui, et nous seuls pouvons les lire.</p>
 
 <h2 id="where">Où les données sont conservées</h2>
 <p>Le serveur fonctionne sur une machine dédiée que nous louons à Hetzner, dans un centre de données en Allemagne. Ses données sont sauvegardées chaque nuit, chiffrées, sur Amazon S3 à Francfort, en Allemagne, et nous gardons les 14 dernières de ces sauvegardes. Le serveur garde aussi sur le même disque une copie de sa base de données faite toutes les heures.</p>

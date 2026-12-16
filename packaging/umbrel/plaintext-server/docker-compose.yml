@@ -1,0 +1,20 @@
+version: "3.7"
+
+services:
+  app_proxy:
+    environment:
+      APP_HOST: plaintext-server_server_1
+      APP_PORT: 8080
+      # The apps and the command line can't sign in to Umbrel; the API checks its own signed logins and sessions.
+      PROXY_AUTH_WHITELIST: "/v1,/v1/*,/health,/.well-known/*"
+
+  server:
+    image: ghcr.io/backmeupplz/plaintext-server:@VERSION@@sha256:@DIGEST@
+    user: "1000:1000"
+    restart: on-failure
+    stop_grace_period: 1m
+    volumes:
+      - ${APP_DATA_DIR}/data/plaintext:/data
+    environment:
+      # Logins are signed for the address the client uses, so the server must know it (the app's settings change it).
+      PLAINTEXT_URL: http://${DEVICE_DOMAIN_NAME}:${APP_PROXY_PORT},http://${DEVICE_HOSTNAME}:${APP_PROXY_PORT}

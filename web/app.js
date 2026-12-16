@@ -8,6 +8,9 @@ const toastBox = document.getElementById('toast')
 const MAC = /^Mac|iPhone|iPad/.test(navigator.platform)
 const MOD = MAC ? '⌘' : 'Ctrl+'
 const KINDS = new Map()
+/** The campaign code the link that opened the app carried (`?c=`, or `utm_campaign=`), passed on with a sign-up so
+ *  the server can add one to that code's count for the day (privacy page). The app never writes it anywhere. */
+const CAMPAIGN = ((q) => [q.get('c'), q.get('utm_campaign')].find((c) => /^[\w-]{1,64}$/.test(c ?? '')))(new URLSearchParams(location.search))
 const SECRET = new Set(['concealed', 'password', 'ssh_key', 'card_number', 'otp', 'pin'])
 
 /** What the home page shows: which list, the search, the selected item, and sync problems. */
@@ -278,7 +281,7 @@ function createStep(info, adding) {
         if ((info.setup || needsInvite) && !code.value.trim()) return (err.textContent = info.setup ? 'Type the setup code.' : 'Paste the invite code you were sent.')
         busy(go, true)
         try {
-          const r = await ask('signup', { server: info.server, username: username.value, password: pw.input.value, invite: code.value })
+          const r = await ask('signup', { server: info.server, username: username.value, password: pw.input.value, invite: code.value, campaign: CAMPAIGN })
           kitStep(r, pw.input.value)
         } catch (x) {
           err.textContent = explain(x)

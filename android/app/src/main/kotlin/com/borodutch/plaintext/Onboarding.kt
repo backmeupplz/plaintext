@@ -71,6 +71,7 @@ import uniffi.plaintext_ffi.isPairingCode
 import uniffi.plaintext_ffi.normalizeSecretKey
 import uniffi.plaintext_ffi.parseDeviceCode
 import uniffi.plaintext_ffi.passwordStrength
+import uniffi.plaintext_ffi.secretKeyAccount
 import uniffi.plaintext_ffi.serverAddress
 import uniffi.plaintext_ffi.serverInfo
 import uniffi.plaintext_ffi.validUsername
@@ -207,7 +208,8 @@ private fun ServerStep(flow: Flow, signIn: Boolean, onBack: () -> Unit) {
                 if (a != attempt) return@launch
                 flow.server = address.url
                 flow.info = info
-                model.vault.recentServers = listOf(address.url) + model.vault.recentServers.filter { it != address.url }
+                // Not from the lock screen: a server offered later to the owner is theirs to pick (see [Model.unconfirmed]).
+                if (!model.restricted) model.vault.recentServers = listOf(address.url) + model.vault.recentServers.filter { it != address.url }
                 if (flow.path.lastOrNull() == Step.Server) flow.go(if (flow.create) Step.Create else Step.Username)
             } catch (e: Exception) {
                 if (a == attempt) error = setupError(e, typedAddress = !flow.useCloud)
@@ -415,13 +417,15 @@ private const val FINISH = "onboarding/finish"
 @Composable
 private fun BiometricsStep(flow: Flow, done: () -> Unit) {
     val model = LocalContext.current.model
-    val available = Vault.biometricsAvailable(LocalContext.current)
+    // Added from the lock screen: it opens with its password, and the setting stays the owner's (see [Model.unconfirmed]).
+    val unconfirmed = (flow.signup?.account ?: flow.login?.account)?.id in model.unconfirmed
+    val available = Vault.biometricsAvailable(LocalContext.current) && !unconfirmed
     // Not remembered: read again whenever the step recomposes, so a sensor enrolled meanwhile can be named.
     val name = Vault.biometricName(LocalContext.current)
     // Storing the session makes the biometric key the first time, which can take many seconds in StrongBox.
     val busy = FINISH in model.running
     fun finish(on: Boolean) = model.act(FINISH) {
-        model.vault.biometrics = on
+        if (!unconfirmed) model.vault.biometrics = on
         val open = flow.signup?.let { model.added(it.account, it.unlock, it.secretKey) }
             ?: flow.login?.let { model.added(it.account, it.unlock, flow.secretKey) } ?: true
         flow.secretKey = ""
@@ -429,8 +433,9 @@ private fun BiometricsStep(flow: Flow, done: () -> Unit) {
         if (open) done()
     }
     StepPage(
-        if (available) "Unlock with your $name" else "Unlock with your fingerprint or face",
-        if (available) "Open Plaintext with your $name instead of typing your password each time. This doesn't store your password; the keys stay in this phone's secure hardware."
+        if (unconfirmed) "Unlock with your password for now" else if (available) "Unlock with your $name" else "Unlock with your fingerprint or face",
+        if (unconfirmed) "None of the accounts already on this phone was unlocked when you added this one, so it opens with its password until one of them is unlocked alongside it. After that, it opens like the others."
+        else if (available) "Open Plaintext with your $name instead of typing your password each time. This doesn't store your password; the keys stay in this phone's secure hardware."
         else if (Vault.canPrompt(LocalContext.current)) "Unlocking with a fingerprint or face needs Android 11 or later, so you'll type your password to unlock."
         else "This phone has no fingerprint or face unlock set up, so you'll type your password to unlock. You can turn biometric unlock on later in Settings.",
         onBack = null,
@@ -556,6 +561,8 @@ private fun PasswordStep(flow: Flow) {
         val (server, sk, pw) = Triple(flow.server, flow.secretKey, flow.password)
         scope.launch {
             try {
+                // Before the server sees the key: see [Model.refuseReplacing].
+                model.refuseReplacing(secretKeyAccount(sk), server)
                 flow.login = model.addAccount({ it.login(server, sk, pw) }) { Triple(it.account, sk, it.unlock) }
                 flow.password = ""
                 flow.go(Step.Biometrics)

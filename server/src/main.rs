@@ -44,6 +44,7 @@ async fn main() {
         setup_code: env("PLAINTEXT_SETUP_CODE"),
         open_signup: env("PLAINTEXT_SIGNUP").is_some_and(|v| v == "open"),
         hosts: env("PLAINTEXT_URL").map(|v| v.split(',').map(plaintext_core::crypto::server_host).collect()).unwrap_or_default(),
+        urls: env("PLAINTEXT_URL").map(|v| v.split(',').map(|u| u.trim().to_string()).filter(|u| !u.is_empty()).collect()).unwrap_or_default(),
         quota: env("PLAINTEXT_QUOTA_MB").map(|v| v.parse::<u64>().ok().and_then(|mb| mb.checked_mul(1 << 20)).expect("PLAINTEXT_QUOTA_MB is a whole number of megabytes")),
         trust_proxy: env("PLAINTEXT_TRUST_PROXY").is_some_and(|v| v == "1"),
         hsts: env("PLAINTEXT_URL").is_some_and(|v| plaintext_server::https_url(&v)),
@@ -62,12 +63,14 @@ async fn main() {
             .inspect(|o| assert!(plaintext_server::web_origin_ok(o), "PLAINTEXT_WEB_ORIGINS lists origins as a browser sends them, lowercase scheme://host[:port] with nothing after it: {o:?} isn't one"))
             .collect(),
         web: env("PLAINTEXT_WEB").is_some_and(|v| v == "1"),
+        web_moved: env("PLAINTEXT_WEB").is_some_and(|v| v == "moved"),
         checkout: env("PLAINTEXT_CHECKOUT_URL").inspect(|u| assert!(plaintext_server::checkout_url_ok(u), "PLAINTEXT_CHECKOUT_URL is an https:// address without a #fragment")),
         stripe_success: env("PLAINTEXT_STRIPE_SUCCESS_URL").inspect(|u| assert!(plaintext_server::checkout_url_ok(u), "PLAINTEXT_STRIPE_SUCCESS_URL is an https:// address without a #fragment")),
         stripe_managed: env("PLAINTEXT_STRIPE_MANAGED_PAYMENTS").is_some_and(|v| v == "1"),
         // `\n` starts a new line: env files and single-line editors can't hold a real one.
         notice: env("PLAINTEXT_NOTICE").map(|t| plaintext_server::notice(&t.replace("\\n", "\n"), env("PLAINTEXT_NOTICE_URL").as_deref())),
         teams: env("PLAINTEXT_TEAMS").is_some_and(|v| v == "1"),
+        stats_token: env("PLAINTEXT_STATS_TOKEN").inspect(|t| assert!(t.len() >= 32, "PLAINTEXT_STATS_TOKEN is at least 32 characters")),
         purge_since: env("PLAINTEXT_PURGE_SINCE").map(|v| v.parse().expect("PLAINTEXT_PURGE_SINCE is a time in seconds since 1970")),
         mailgun: env("PLAINTEXT_MAILGUN_API_KEY").zip(env("PLAINTEXT_MAILGUN_DOMAIN")),
         mailgun_api: None,
@@ -87,7 +90,7 @@ async fn main() {
         eprintln!("PLAINTEXT_PLAY_PACKAGE needs PLAINTEXT_PLAY_PRODUCTS, and PLAINTEXT_APPLE_BUNDLE_ID needs PLAINTEXT_APPLE_PRODUCTS: the subscription product ids a plan is sold under, comma-separated");
         std::process::exit(1);
     }
-    if cfg.s3.is_none() && db.query_row("SELECT EXISTS(SELECT 1 FROM files WHERE object IS NOT NULL)", [], |r| r.get::<_, bool>(0)).expect("read database") {
+    if cfg.s3.is_none() && db.query_row("SELECT EXISTS(SELECT 1 FROM files WHERE object IS NOT NULL) OR EXISTS(SELECT 1 FROM held_files WHERE object IS NOT NULL)", [], |r| r.get::<_, bool>(0)).expect("read database") {
         eprintln!("this database keeps attachments in a bucket: set PLAINTEXT_S3_BUCKET and the rest of PLAINTEXT_S3_* as before");
         std::process::exit(1);
     }

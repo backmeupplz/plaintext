@@ -1241,6 +1241,13 @@ pub fn normalize_secret_key(secret_key: String) -> Res<String> {
     Ok(SecretKey::parse(&secret_key)?.encode())
 }
 
+/// The id of the account a Secret Key opens (it depends on the key alone, see
+/// `account_id`), so an app can tell one it already has before any server sees the key.
+#[uniffi::export]
+pub fn secret_key_account(secret_key: String) -> Res<String> {
+    Ok(hex::encode(core::crypto::account_id(&SecretKey::parse(&secret_key)?)))
+}
+
 #[uniffi::export]
 pub fn valid_username(username: String) -> bool {
     core::identity::valid_username(&username)
@@ -2117,6 +2124,57 @@ impl PlaintextApp {
             .collect();
         out.sort_by_key(|i| (!i.favorite, i.title.to_lowercase()));
         out
+    }
+
+    /// The items the breach check asks about: live, not archived, with a password, except those whose password is
+    /// an unlocked account's own login's (`Session::own_passwords`): the account password guards everything, so not
+    /// even 5 characters of its hash leave, for that login or any item that shares it.
+    pub fn breach_items(&self) -> Vec<ItemSummary> {
+        let accounts = self.accounts.read().expect("lock").clone();
+        let mut own = BTreeSet::new();
+        // Each account's own login kept in another account's vaults counts too (moved there, or saved by hand). Locks in
+        // `persist`'s order: the session, then rows.
+        for a in &accounts {
+            let s = a.lock();
+            own.extend(s.own_passwords());
+            let rows = self.rows.read().expect("lock");
+            own.extend(rows.iter().filter(|r| r.account != a.id && !r.item.password.is_empty() && s.is_own_login(&r.item)).map(|r| r.item.password.clone()));
+        }
+        let mut out = vec![];
+        // Each account's rows read under its session (`persist` writes them under it), with its own passwords as they
+        // are then: a sync or an unlock meanwhile can't bring in a password missing from `own`. (One of its logins
+        // that reaches another account's vaults meanwhile is caught by `breach_password`.)
+        for a in &accounts {
+            let s = a.lock();
+            own.extend(s.own_passwords());
+            let rows = self.rows.read().expect("lock");
+            let mine = rows.iter().filter(|r| r.account == a.id && !r.item.is_trashed() && !r.item.archived && !r.item.password.is_empty() && !own.contains(&r.item.password));
+            out.extend(mine.map(summary));
+        }
+        out
+    }
+
+    /// The password the breach check sends (5 characters of its SHA-1) for one of `breach_items`, read now: none when
+    /// the item is gone, deleted, archived or without a password, or its password is an unlocked account's own
+    /// login's, wherever that login is kept (checked again: a sync or an edit since the list was made).
+    pub fn breach_password(&self, account: String, vault: String, id: String) -> Option<String> {
+        let (vid, iid) = (hex_id(&vault).ok()?, hex_id(&id).ok()?);
+        let acct = self.acct(&account).ok()?;
+        let it = get_item(&acct.lock(), &vid, &iid).ok()?;
+        if it.is_trashed() || it.archived || it.password.is_empty() {
+            return None;
+        }
+        let accounts = self.accounts.read().expect("lock").clone();
+        let own = accounts.iter().any(|a| {
+            let s = a.lock();
+            let pw = &it.password;
+            s.is_own_password(pw) || s.is_own_login(&it) || self.rows.read().expect("lock").iter().any(|r| r.account != a.id && r.item.password == *pw && s.is_own_login(&r.item))
+        });
+        // A lock or sign-out takes accounts off the list before it clears their rows: all still listed, the scans
+        // above saw every row they needed.
+        let live = self.accounts.read().expect("lock");
+        let open = |a: &Arc<Acct>| live.iter().any(|x| Arc::ptr_eq(x, a));
+        (!own && open(&acct) && accounts.iter().all(open)).then(|| it.password.clone())
     }
 
     /// Items in Recently Deleted matching `query`, the latest deleted first.

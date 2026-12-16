@@ -4,8 +4,8 @@
 //! runtime folder, and only this user's processes may talk to it.
 //!
 //! Each program pairs once, both sides showing the same code, and every message then carries its pairing secret; an
-//! unpaired program gets nothing but a pairing prompt. A paired browser unlocks after the person allows it (with a
-//! finger or the system's prompt when those are set up) and stays unlocked until the app locks; it only asks the
+//! unpaired program gets nothing but a pairing prompt. A paired browser is unlocked whenever the app is (pairing it
+//! was the person's say-so, and the app's own unlock is the finger or password), with no prompt of its own; it only asks the
 //! questions Safari's handler answers on the Mac (status, list, fill, item, totp, generate), with the same shapes, so
 //! no key or token reaches the browser. The CLI only asks for the app's session of one account, with a prompt every
 //! time. A port of windows/Core/Clients.cs.
@@ -35,11 +35,11 @@ const MAX_CONNECTIONS: u32 = 32;
 const IDLE: Duration = Duration::from_secs(300);
 
 thread_local! {
-    /// Pairing id → the lock epoch it was unlocked in: any lock since locks it again.
-    static UNLOCKED: RefCell<HashMap<String, u64>> = RefCell::default();
     /// One prompt at a time: a second dialog would hide the first, and the reader takes one check.
     static ASKING: Cell<bool> = const { Cell::new(false) };
     static CONNECTIONS: Cell<u32> = const { Cell::new(0) };
+    /// Pairings whose prompt is up, by id: set once the person answered, which `pairWait` waits for.
+    static PENDING: RefCell<HashMap<String, Rc<Cell<bool>>>> = RefCell::default();
     /// When the person last said no to pairing: more requests right after it are refused unasked.
     static DECLINED: Cell<Option<Instant>> = const { Cell::new(None) };
     /// The dialog up now, so a passkey request the page gave up on can close it.
@@ -181,15 +181,20 @@ impl From<PlaintextError> for Fail {
     }
 }
 
-/// The 8 digits both sides show while pairing: the first 32 bits of the secret's SHA-256, as cli/src/app.rs makes them.
-pub fn code(secret: &str) -> String {
-    let h = Sha256::digest(secret.as_bytes());
+/// The 8 digits both sides show while pairing: the first 32 bits of the SHA-256 of the secret and then the app's
+/// nonce, as cli/src/app.rs makes them.
+pub fn code(secret: &str, nonce: &str) -> String {
+    let h = Sha256::digest(format!("{secret}{nonce}").as_bytes());
     let n = u32::from_be_bytes(h[..4].try_into().expect("4 bytes")) % 100_000_000;
     format!("{:04} {:04}", n / 10_000, n % 10_000)
 }
 
 fn hash(secret: &str) -> String {
-    Sha256::digest(secret.as_bytes()).iter().map(|b| format!("{b:02x}")).collect()
+    hex(&Sha256::digest(secret.as_bytes()))
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 fn hex_of(s: &str, bytes: usize) -> bool {
@@ -221,7 +226,6 @@ fn clean_name(name: &str, cli: bool) -> String {
 
 /// Settings' Remove: the program gets nothing from now on, and pairs again to come back.
 pub fn remove(model: &Model, id: &str) {
-    UNLOCKED.with(|u| u.borrow_mut().remove(id));
     model.settings.borrow_mut().paired.retain(|p| p.id != id);
     model.save_settings();
     model.redraw();
@@ -232,8 +236,11 @@ pub fn app_unlocked(model: &Model) -> bool {
     !model.locked.get() && !model.closing.get() && model.screen() == Screen::Main
 }
 
+/// A paired browser reads the vaults whenever the app is unlocked. It used to need a prompt of its own after the app's
+/// unlock (a second finger, right after the one that unlocked the app); but that guarded nothing the pairing doesn't:
+/// between that prompt and the app's next lock its secret alone was enough anyway (DESIGN "What it guarantees").
 fn open(model: &Model, p: &Paired) -> bool {
-    app_unlocked(model) && UNLOCKED.with(|u| u.borrow().get(&p.id) == Some(&model.epoch()))
+    !p.cli && app_unlocked(model)
 }
 
 /// Still paired as it was when it asked: not removed, nor paired again under its id, while it waited.
@@ -245,8 +252,13 @@ async fn ask(model: &Rc<Model>, window: &glib::WeakRef<adw::ApplicationWindow>, 
     let str = |k: &str| msg[k].as_str().unwrap_or_default().to_string();
     let (id, secret) = (msg["client"]["id"].as_str().unwrap_or_default(), msg["client"]["secret"].as_str().unwrap_or_default());
     let action = str("action");
-    if action == "pair" {
-        return pair(model, window, &str("name"), id, secret, str("kind") == "cli").await;
+    match action.as_str() {
+        "pairStart" => return pair_start(model, window, &str("name"), id, secret, str("kind") == "cli").await,
+        "pairWait" => return pair_wait(model, id, secret).await,
+        // Clients from before pairStart, whose code came from their own secret alone: another program that saw the
+        // code could make up a secret with the same one.
+        "pair" => return Err(fail("refused", "This version can't pair with the Plaintext app. Update it, then pair again.")),
+        _ => {}
     }
     // Nothing, not even which accounts are here, for a program that isn't paired.
     let p = find(&model.settings.borrow().paired, id, secret).ok_or_else(unpaired)?;
@@ -254,9 +266,12 @@ async fn ask(model: &Rc<Model>, window: &glib::WeakRef<adw::ApplicationWindow>, 
         "status" => return Ok(status(model, &p)),
         // A browser's secret sits in its profile: it never gets a session, and the CLI never reads items.
         "unlock" if !p.cli => return unlock(model, window, &p).await,
-        // This program only: the app stays as it is.
+        // The popup's Lock: a browser is unlocked whenever the app is, so locking it locks the app. (The CLI keeps
+        // the session it was lent, and forgets it on its own.)
         "lock" => {
-            UNLOCKED.with(|u| u.borrow_mut().remove(&p.id));
+            if !p.cli && app_unlocked(model) {
+                model.lock();
+            }
             return Ok(json!(true));
         }
         "unpair" => {
@@ -343,7 +358,9 @@ async fn ask(model: &Rc<Model>, window: &glib::WeakRef<adw::ApplicationWindow>, 
     Ok(out)
 }
 
-async fn pair(model: &Rc<Model>, window: &glib::WeakRef<adw::ApplicationWindow>, name: &str, id: &str, secret: &str, cli: bool) -> Result<Value, Fail> {
+/// Ask the person whether to pair, showing a code made with a nonce the app picks only now that the program's secret
+/// is here (DESIGN "Pairing"); answers with the nonce, so the program can show the code too, while the prompt stays up.
+async fn pair_start(model: &Rc<Model>, window: &glib::WeakRef<adw::ApplicationWindow>, name: &str, id: &str, secret: &str, cli: bool) -> Result<Value, Fail> {
     if !hex_of(id, 16) || !hex_of(secret, 32) {
         return Err(fail("refused", "That pairing request is malformed."));
     }
@@ -357,27 +374,50 @@ async fn pair(model: &Rc<Model>, window: &glib::WeakRef<adw::ApplicationWindow>,
     if declined() {
         return Err(fail("refused", "Plaintext didn't pair with it."));
     }
-    let epoch = model.epoch();
-    if !ask_pair(&shown(window)?, &name, &code(secret)).await {
-        // A lock closes every dialog.
-        if model.epoch() != epoch {
-            return Err(locked_meanwhile());
+    let w = shown(window)?;
+    let mut n = [0u8; 16];
+    // SAFETY: getrandom writes at most `n.len()` bytes into `n`.
+    if unsafe { libc::getrandom(n.as_mut_ptr().cast(), n.len(), 0) } != n.len() as isize {
+        return Err(fail("refused", "Plaintext couldn't start pairing. Try again."));
+    }
+    let nonce = hex(&n);
+    let done = Rc::new(Cell::new(false));
+    PENDING.with(|p| p.borrow_mut().insert(id.into(), done.clone()));
+    let (model, code, id, hash) = (model.clone(), code(secret, &nonce), id.to_string(), hash(secret));
+    glib::spawn_future_local(async move {
+        let epoch = model.epoch();
+        let yes = ask_pair(&w, &name, &code).await;
+        drop(turn);
+        if yes {
+            let added = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+            {
+                let mut s = model.settings.borrow_mut();
+                s.paired.retain(|p| p.id != id);
+                s.paired.push(Paired { id: id.clone(), name, hash, added, cli });
+            }
+            model.save_settings();
+            model.redraw();
+        } else if model.epoch() == epoch {
+            // A lock closes every dialog: that's no answer.
+            DECLINED.with(|d| d.set(Some(Instant::now())));
         }
-        DECLINED.with(|d| d.set(Some(Instant::now())));
-        return Err(fail("refused", "Plaintext didn't pair with it."));
+        done.set(true);
+        PENDING.with(|p| {
+            let mut p = p.borrow_mut();
+            if p.get(&id).is_some_and(|d| Rc::ptr_eq(d, &done)) {
+                p.remove(&id);
+            }
+        });
+    });
+    Ok(json!({ "nonce": nonce }))
+}
+
+/// The answer to the prompt `pairStart` brought up: true once paired.
+async fn pair_wait(model: &Rc<Model>, id: &str, secret: &str) -> Result<Value, Fail> {
+    while PENDING.with(|p| p.borrow().get(id).is_some_and(|d| !d.get())) {
+        glib::timeout_future(Duration::from_millis(250)).await;
     }
-    drop(turn);
-    // A new pairing under an old id starts locked: whoever holds it now hasn't unlocked yet.
-    UNLOCKED.with(|u| u.borrow_mut().remove(id));
-    let added = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
-    {
-        let mut s = model.settings.borrow_mut();
-        s.paired.retain(|p| p.id != id);
-        s.paired.push(Paired { id: id.into(), name, hash: hash(secret), added, cli });
-    }
-    model.save_settings();
-    model.redraw();
-    Ok(json!(true))
+    find(&model.settings.borrow().paired, id, secret).map(|_| json!(true)).ok_or_else(|| fail("refused", "Plaintext didn't pair with it."))
 }
 
 fn status(model: &Rc<Model>, p: &Paired) -> Value {
@@ -453,13 +493,12 @@ async fn allowed(model: &Rc<Model>, window: &glib::WeakRef<adw::ApplicationWindo
     Ok(())
 }
 
+/// The extension's Unlock: with the app locked, its window comes up and the person unlocks it there, which unlocks
+/// the browser too, with nothing more to answer.
 async fn unlock(model: &Rc<Model>, window: &glib::WeakRef<adw::ApplicationWindow>, p: &Paired) -> Result<Value, Fail> {
     if !open(model, p) {
-        let epoch = unlocked(model, window).await?;
-        // Asked only if another of its questions didn't unlock it meanwhile.
-        allowed(model, window, &format!("Let {} fill from your Plaintext vaults until Plaintext locks?", p.name), "", None, epoch, || open(model, p)).await?;
+        unlocked(model, window).await?;
         still(model, p)?;
-        UNLOCKED.with(|u| u.borrow_mut().insert(p.id.clone(), epoch));
     }
     Ok(model.accounts.borrow().iter().map(|a| json!({ "key": a.id, "ok": true })).collect())
 }
@@ -986,7 +1025,7 @@ mod tests {
     #[test]
     fn pairing() {
         // The same code the CLI, the extension and the Windows app show for it.
-        assert_eq!(code("ab"), "2039 5772");
+        assert_eq!(code("ab", "cd"), "9560 4847");
         let (id, secret) = ("a".repeat(32), "b".repeat(64));
         let list = vec![Paired { id: id.clone(), name: "Chrome".into(), hash: hash(&secret), added: 0, cli: false }];
         assert!(!list[0].hash.contains(&secret), "the secret itself isn't kept");

@@ -58,7 +58,7 @@
     </ol>
   </nav>
   <article>
-<p class="note">This policy comes from Borodutch Labs Inc. and was last updated on December 4, 2026.</p>
+<p class="note">This policy comes from Borodutch Labs Inc. and was last updated on December 16, 2026.</p>
 <p>Plaintext is built so that the server stores your vaults only as ciphertext, and Plaintext Cloud is that same open-source server, run by us at <code>vault.getplaintext.org</code>. This page lists what we can see or keep when you use it, and what goes to anyone else. There are no ads, analytics or trackers in the apps, the extension, the web app or this site.</p>
 
 <h2 id="cannot">What we can't see</h2>
@@ -74,6 +74,7 @@
 <li>Your plan: its name, its storage quota and when it ends. If you subscribe, also Stripe's ids for you as a customer and for your subscription, when you checked out, and how far your payments reach. If you subscribe in the App Store or Google Play, the subscription's id in that store (Apple's original transaction id or Google's purchase token), whether it's paid or being retried, and until when.</li>
 </ul>
 <p>Your IP address is used in memory to limit how often each address may sign up or fail to sign in. A sign-in that waits for your security key keeps the address it came from until the sign-in finishes, or for up to about 15 minutes if it doesn't, so you can see where it came from when you approve it. Like the rest of the database, that address can end up in a backup. Neither the server nor the proxy in front of it logs requests. The server's own log records billing events by account id and Stripe's and the stores' ids, so we can fix a payment that went wrong, and those lines are kept for about 30 days.</p>
+<p>The server also counts new accounts: how many are made each day, and, when the link someone followed to sign up carried a campaign code (<code>c</code> or <code>utm_campaign</code> on a link to this site or the web app), how many each day came with each code. That's how we see which of our posts and ads bring people in without tracking anyone. The code is never saved with your account: the server only adds one to that code's total for the day, nothing in the totals says who anyone is, and only we can read them.</p>
 
 <h2 id="where">Where it's kept</h2>
 <p>The server runs on a dedicated machine we rent from Hetzner in a data center in Germany. Its data is backed up every night, encrypted, to Amazon S3 in Frankfurt, Germany, and we keep the last 14 of those backups. The server also keeps an hourly copy of its database on the same disk.</p>

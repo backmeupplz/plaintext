@@ -67,7 +67,10 @@
 <h2 id="run">Start the server</h2>
 <pre><code>docker run -d --name plaintext -v plaintext:/data -p 127.0.0.1:8080:8080 \
   -e PLAINTEXT_URL=https://vault.example.com ghcr.io/backmeupplz/plaintext-server</code></pre>
+<p>The image runs on amd64 and arm64 and holds only the static server binary. Docker Hub has the same image as <code>backmeupplz/plaintext-server</code>, and <code>docker build -t plaintext .</code> in the repository builds an image from source. If you'd rather skip Docker, each <a href="https://github.com/backmeupplz/plaintext/releases/latest">release</a> also has <code>plaintext-server</code> binaries for Linux (static) and macOS, which read the same settings and keep their database wherever <code>PLAINTEXT_DB</code> points.</p>
 <p>The image runs on amd64 and arm64 and holds only the static server binary, and <code>docker build -t plaintext .</code> in the repository builds an image from source. If you'd rather skip Docker, each <a href="https://github.com/backmeupplz/plaintext/releases/latest">release</a> also has <code>plaintext-server</code> binaries for Linux (static) and macOS, which read the same settings and keep their database wherever <code>PLAINTEXT_DB</code> points.</p>
+<p>On Umbrel, open the App Store's menu, choose <em>Community App Stores</em> and add <code>https://github.com/backmeupplz/plaintext-apps</code>, then install Plaintext from it. It already knows your Umbrel's name on your home network, and on umbrelOS 2.0 or later any other address you connect by, such as its IP address, goes under the app's settings, next to that name.</p>
+<p>On TrueNAS, find Plaintext among the community apps in the Apps catalog, install it and give it the address your devices use, such as <code>http://truenas.local:30727</code> with your server's name.</p>
 
 <h2 id="address">Give it an address</h2>
 <p>Put the server behind HTTPS at any address you like, whether that's your own domain, an address on your LAN or a Tailscale name, and set <code>PLAINTEXT_URL</code> to that address. Clients sign each login for the address they typed, and the server refuses logins signed for any other, so a look-alike server can't relay your login to the real one. Without <code>PLAINTEXT_URL</code>, only <code>localhost</code> can sign in. If clients reach the server under several names, separate them with commas.</p>
@@ -123,7 +126,7 @@ docker run --rm -v plaintext:/data busybox sh -c 'rm -f /data/plaintext.db-wal /
 docker start plaintext</code></pre>
 
 <h2 id="admin">Looking after people</h2>
-<p>An admin invites people with <code>plaintext user invite</code>, lists them with <code>plaintext user ls</code> and can disable an account with <code>plaintext user disable</code>, which ends its sessions and disables the agents it owns. Nobody, including the admin, can recover an account or read a vault: a lost password, or a lost Secret Key together with every device, means that account's data is gone, because any recovery would be a copy of the keys somewhere else.</p>
+<p>An admin invites people with <code>plaintext user invite</code>, lists them with <code>plaintext user ls</code> and can disable an account with <code>plaintext user disable</code>, which ends its sessions and disables the agents it owns. If that was a mistake, <code>plaintext user enable</code> lets the person sign in again, though their agents stay off and any Stripe subscription that disabling cancelled stays cancelled. Nobody, including the admin, can recover an account or read a vault: a lost password, or a lost Secret Key together with every device, means that account's data is gone, because any recovery would be a copy of the keys somewhere else.</p>
     <nav class="next" aria-label="Previous and next"><a href="/docs/">&larr; Overview</a><a href="/docs/apps/">Apps &rarr;</a></nav>
   </article>
 </main>

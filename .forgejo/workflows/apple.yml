@@ -19,7 +19,7 @@ jobs:
     name: Apple
     runs-on: macos-26
     # Mac only, and only for our own PRs: outsiders' PRs (bridged from GitHub by the `github` user) never run on it.
-    if: github.event_name != 'pull_request' || contains(fromJSON('["backmeupplz","renovate","claude","radiant"]'), github.event.pull_request.user.login)
+    if: github.event_name != 'pull_request' || contains(fromJSON('["backmeupplz","radiant"]'), github.event.pull_request.user.login)
     timeout-minutes: 20
     steps:
       # A per-runner checkout and Rust toolchain that persist between runs, so cargo and Xcode only rebuild what changed.
@@ -54,7 +54,7 @@ jobs:
   tests:
     name: Apple tests
     runs-on: macos-gui
-    if: github.event_name != 'pull_request' || contains(fromJSON('["backmeupplz","renovate","claude","radiant"]'), github.event.pull_request.user.login)
+    if: github.event_name != 'pull_request' || contains(fromJSON('["backmeupplz","radiant"]'), github.event.pull_request.user.login)
     timeout-minutes: 20 # a cold Rust and Xcode rebuild on a loaded Mac
     steps:
       # The same persistent checkout and toolchain as above, in the VM.

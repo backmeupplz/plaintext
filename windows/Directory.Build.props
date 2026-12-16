@@ -1,0 +1,9 @@
+<Project>
+  <!-- Both projects' NuGet packages, dependencies included, are pinned with their content hashes in packages.lock.json.
+       CI and build.ps1 restore in locked mode, so a package that changes without its lock file fails the build; a plain
+       `dotnet restore` (the App: with -p:EnableWindowsTargeting=true off Windows) writes the lock files again. -->
+  <PropertyGroup>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <RestoreLockedMode Condition="'$(CI)' == 'true'">true</RestoreLockedMode>
+  </PropertyGroup>
+</Project>

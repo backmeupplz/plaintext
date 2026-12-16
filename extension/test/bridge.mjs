@@ -59,5 +59,5 @@ out.logout = status
 out.generated = generate(JSON.stringify({ type: 'random', length: 24, digits: true, symbols: true })).length
 out.strong = strength('correct horse battery staple') > 40
 // The code the Plaintext app and the CLI show for the same secret (cli/src/app.rs, windows/Tests).
-out.pairingCode = await pairingCode('ab')
+out.pairingCode = await pairingCode('ab', 'cd')
 console.log(JSON.stringify(out))

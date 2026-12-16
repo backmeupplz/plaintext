@@ -15,10 +15,13 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   linux:
+    # Not for outsiders' pull requests: only the *-outside jobs in the other workflows run their code.
     # Our own PRs and pushes run on linux-fast: the borodutch-pc WSL runner, or the Hetzner runner when the PC is off.
-    # Outsiders' PRs stay on ubuntu-latest (Hetzner only), so their code never reaches the home LAN. Releases stay on
-    # Hetzner too (release.yml, test-builds.yml), so nothing published is built on the PC.
-    runs-on: ${{ (github.event_name != 'pull_request' || contains(fromJSON('["backmeupplz","renovate","claude","radiant"]'), github.event.pull_request.user.login)) && 'linux-fast' || 'ubuntu-latest' }}
+    # Renovate's PRs stay on Hetzner, so unreviewed dependency code never reaches the home LAN (here and in the other
+    # workflows' linux-fast jobs).
+    # Releases stay on Hetzner (release.yml, test-builds.yml), so nothing published is built on the PC.
+    if: github.event_name != 'pull_request' || contains(fromJSON('["backmeupplz","renovate","radiant"]'), github.event.pull_request.user.login)
+    runs-on: ${{ github.event.pull_request.user.login == 'renovate' && 'ubuntu-latest' || 'linux-fast' }}
     timeout-minutes: 40
     env:
       CARGO_PROFILE_DEV_DEBUG: 0

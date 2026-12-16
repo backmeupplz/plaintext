@@ -1,0 +1,19 @@
+# Configuration for /etc/init.d/plaintext-server. The server's settings are environment
+# variables, listed under "Run the server" in https://github.com/backmeupplz/plaintext#readme.
+
+# The address clients use; without it, only localhost can sign in.
+#export PLAINTEXT_URL="https://vault.example.com"
+
+# Where it listens. Put a reverse proxy with HTTPS in front of it.
+#export PLAINTEXT_ADDR="127.0.0.1:8080"
+
+# Until the first account exists, whoever signs up first becomes the admin. Set a random
+# string without dots before the server is reachable, and give it when you sign up.
+#export PLAINTEXT_SETUP_CODE=""
+
+# Set when the server sits behind one reverse proxy that sets X-Forwarded-For.
+#export PLAINTEXT_TRUST_PROXY=1
+
+# The directory the server runs in, and its database.
+#data_dir="/var/lib/plaintext"
+#export PLAINTEXT_DB="/var/lib/plaintext/plaintext.db"

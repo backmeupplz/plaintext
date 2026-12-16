@@ -19,8 +19,9 @@
 //            app's pages), which opens the same accounts from session:<key> and keeps their copies too
 import init, { Account, PendingSignIn, generate, insecureUrl, newItemId, openForKey, sealForKey, strength, totp } from './pkg/plaintext_wasm.js'
 import { appMode, pairingCode } from './lib/app.js'
+import { best, fromPicker, noteFill, onAccountClick, onGoogleClick, onKey, onMark, onPickerPort, onSignedOut, onStep } from './lib/auto.js'
 import { send } from './lib/net.js'
-import { badge, dropPending, fail, filledFirst, fillForm, fillLogin, fillTab, formKinds, hostOf, offerSave, pending, rememberFill, tabPage } from './lib/tabs.js'
+import { badge, dropPending, fail, filledFirst, fillForm, fillLogin, fillTab, formKinds, hostOf, offerSave, pending, rememberFill, shownPending, stale, tabPage, updates } from './lib/tabs.js'
 import './lib/fields.js'
 
 const ready = init({ module_or_path: chrome.runtime.getURL('pkg/plaintext_wasm_bg.wasm') })
@@ -287,6 +288,13 @@ async function savePending(tabId, yes) {
   if (!yes || !p) return null
   const [a, acct] = (await unlocked()).find(([x]) => x.key === p.key) ?? []
   if (!acct) throw fail('locked', 'Unlock Plaintext first, then sign in on the page again to save the login.')
+  // A password the person didn't make was offered as a new login, and only ever saves one: should a login for it have
+  // been saved since, it's refused, and should it be known by now (in any vault, a shared one's too), nothing is saved.
+  if (!p.typed) {
+    const now = acct.saveOffer(p.page, p.username, p.password)
+    if (now === 'known') return null
+    if (!updates({ offer: now }, false)) throw stale()
+  }
   try {
     await acct.saveLogin(p.page, p.username, p.password)
   } catch (e) {
@@ -307,17 +315,38 @@ async function savePending(tabId, yes) {
 
 // ---------- Pages ----------
 
-async function fill(tabId, key, vault, id) {
+/** `opts`: lib/auto.js's (`submit`, `remember`, and `quiet` for a sign-in a page load started, which isn't someone
+ *  using Plaintext, so the idle lock isn't put off). */
+async function fill(tabId, key, vault, id, opts = {}) {
   const [, acct] = (await unlocked()).find(([a]) => a.key === key) ?? []
   if (!acct) throw fail('locked', 'Unlock Plaintext first.')
   const code = () => {
     const spec = JSON.parse(acct.item(vault, id)).totp
     return spec ? (JSON.parse(totp(spec, Date.now() / 1000) ?? 'null')?.[0] ?? null) : null
   }
-  await fillLogin(tabId, (page) => JSON.parse(acct.fill(vault, id, page)), code)
-  await rememberFill(tabId, key, vault, id)
-  await touch()
+  const { page, username } = await fillLogin(tabId, (page) => JSON.parse(acct.fill(vault, id, page)), code, opts)
+  await rememberFill(tabId, key, vault, id, { username, ...opts.remember })
+  await noteFill(tabId, page, key, vault, id, username)
+  if (!opts.quiet) await touch()
   return true
+}
+
+/** What lib/auto.js signs in with: this browser's own accounts, one core call at a time. A page load's checks
+ *  never unlock, nor put off the idle lock. */
+const own = {
+  list: (tabId) =>
+    serial(async () => {
+      await lockIfIdle()
+      if (!(await unlocked()).length) throw fail((await accounts()).length ? 'locked' : 'none', 'Unlock Plaintext first.')
+      return list(tabId, '')
+    }),
+  fill: (tabId, key, vault, id, opts) =>
+    serial(async () => {
+      await lockIfIdle()
+      return fill(tabId, key, vault, id, opts)
+    }),
+  // The password is typed into the popup, never into a page's frame.
+  unlock: null,
 }
 
 /** The page's logins first; every unlocked account's items. */
@@ -465,7 +494,7 @@ async function fromPage(msg) {
     }
     case 'pending': {
       const p = await pending(msg.tabId)
-      return p && { offer: p.offer, username: p.shown ?? p.username, host: hostOf(p.page), vault: p.vault ?? null }
+      return p && shownPending(p)
     }
     case 'savePending':
       return savePending(msg.tabId, msg.save)
@@ -521,7 +550,7 @@ async function fromPage(msg) {
       if (r?.result !== 'filled') throw fail('no_form', "This page has no new-password field to fill.")
       // Offered now, not only after the page's submit, which a script-driven sign-up may never send.
       const page = await tabPage(msg.tabId)
-      if (page) await offerSave(msg.tabId, page, r.username, msg.password, (u, pw) => offerFor(page, u, pw))
+      if (page) await offerSave(msg.tabId, page, r.username, msg.password, (u, pw) => offerFor(page, u, pw), true)
       return true
     }
     case 'generate': {
@@ -997,8 +1026,8 @@ async function fromContent(msg, sender) {
   switch (msg.action) {
     case 'submitted':
       // Paired with the app: it says what to offer and saves it.
-      if (await local('app')) return viaApp.offerSave(tabId, page, msg.username, msg.password)
-      return offerSave(tabId, page, msg.username, msg.password, (u, pw) => offerFor(page, u, pw))
+      if (await local('app')) return viaApp.offerSave(tabId, page, msg.username, msg.password, msg.typed)
+      return offerSave(tabId, page, msg.username, msg.password, (u, pw) => offerFor(page, u, pw), msg.typed)
     case 'loaded':
       // Browsers clear a tab's badge when it navigates, which most sign-ins do.
       await badge(tabId, Boolean(await pending(tabId)))
@@ -1047,26 +1076,35 @@ const viaApp = appMode(toApp, async () => {
   return seconds
 })
 
+async function toHost(msg) {
+  try {
+    return await chrome.runtime.sendNativeMessage(HOST, msg)
+  } catch {
+    throw fail('no_app', "Plaintext couldn't find the Plaintext app on this computer. Install it and open it once, then try again.")
+  }
+}
+
 /** Settings' "Use the Plaintext app": the code to compare with the app's, then the pairing itself. */
 async function pairing(msg) {
   switch (msg.action) {
     case 'appState':
       return { paired: Boolean(await local('app')) }
+    // The app shows its pairing prompt and answers with its nonce, which goes into the code both show.
     case 'pairCode': {
       const hex = (n) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => b.toString(16).padStart(2, '0')).join('')
-      const p = { id: hex(16), secret: hex(32) }
-      await chrome.storage.session.set({ pairing: p })
-      return pairingCode(p.secret)
+      const client = { id: hex(16), secret: hex(32) }
+      await chrome.storage.session.set({ pairing: client })
+      const r = await toHost({ action: 'pairStart', name: BROWSER, kind: 'browser', client })
+      // An app from before pairStart answers it as a message from a program it doesn't know.
+      if (r?.error?.name === 'unpaired') throw fail('refused', 'The Plaintext app on this computer is too old to pair with this browser. Update it, then try again.')
+      if (r?.error) throw fail(r.error.name, r.error.message)
+      if (!/^[0-9a-f]{32}$/i.test(r?.ok?.nonce ?? '')) throw fail('refused', "The Plaintext app's answer is malformed.")
+      return pairingCode(client.secret, r.ok.nonce)
     }
     case 'pairApp': {
       const client = await session('pairing')
       if (!client) throw fail('refused', 'Start pairing again.')
-      let r
-      try {
-        r = await chrome.runtime.sendNativeMessage(HOST, { action: 'pair', name: BROWSER, kind: 'browser', client })
-      } catch {
-        throw fail('no_app', "Plaintext couldn't find the Plaintext app on this computer. Install it and open it once, then try again.")
-      }
+      const r = await toHost({ action: 'pairWait', client })
       if (r?.error) throw fail(r.error.name, r.error.message)
       await chrome.storage.session.remove('pairing')
       // This browser's own accounts lock: from now on the app's vaults fill.
@@ -1177,7 +1215,47 @@ async function passkey(msg, sender) {
   }
 }
 
+/** The account picker's frame (picker.html) in a tab: an extension page, but one a page could load too, so it gets
+ *  only lib/auto.js's picker answers, for the tab it's in, and only with the nonce the tab's content script was
+ *  given. Its address may be Chrome's per-session one (`use_dynamic_url`), so it's known by its path. */
+function pickerFrame(sender) {
+  try {
+    const u = new URL(sender.url)
+    return sender.tab?.id != null && /^(chrome|moz)-extension:$/.test(u.protocol) && u.pathname === '/picker.html'
+  } catch {
+    return false
+  }
+}
+
+/** The top frame of a web page, as the browser reports it (never a sandboxed one: content.js doesn't run there). */
+const topPage = (sender) => sender.tab?.id != null && sender.frameId === 0 && /^https?:/.test(sender.url ?? '') && (!sender.origin || sender.origin === new URL(sender.url).origin)
+
+/** The content script's login steps and clicks (lib/auto.js), outside `serial`: `own` takes its turn for each call. */
+const AUTO = new Set(['loginStep', 'pickerOpen', 'pickerKey', 'googleClicked', 'googleAccount', 'signedOut'])
+
+async function autoFromContent(msg, sender) {
+  if (!topPage(sender)) return null
+  const ops = (await local('app')) ? viaApp.ops : own
+  const tabId = sender.tab.id
+  switch (msg.action) {
+    case 'loginStep':
+      return onStep(ops, tabId, sender.url, msg)
+    case 'pickerOpen':
+      return onMark(tabId, msg)
+    case 'pickerKey':
+      return onKey(tabId, msg.key).then(() => null)
+    case 'signedOut':
+      return onSignedOut(tabId, sender.url).then(() => null)
+    case 'googleClicked':
+      return onGoogleClick(tabId, sender.url).then(() => null)
+    case 'googleAccount':
+      return onAccountClick(tabId, sender.url, msg.email).then(() => null)
+  }
+}
+
 async function answer(msg, sender) {
+  if (pickerFrame(sender)) return msg?.action === 'picker' ? fromPicker((await local('app')) ? viaApp.ops : own, sender.tab.id, msg) : null
+  if (AUTO.has(msg?.action) && /^https?:/.test(sender.url ?? '')) return autoFromContent(msg, sender)
   const mine = (sender.url ?? '').startsWith(chrome.runtime.getURL(''))
   if (mine && PAIRING.has(msg?.action)) return pairing(msg)
   // Not one at a time: the app's prompt may wait for the person.
@@ -1188,6 +1266,8 @@ async function answer(msg, sender) {
   if (mine && msg?.action === 'touch') return touchFromView(!!msg.busy)
   return serial(() => (mine ? fromPage(msg) : fromContent(msg, sender)))
 }
+
+chrome.runtime.onConnect.addListener((port) => port.name === 'picker' && port.sender?.id === chrome.runtime.id && pickerFrame(port.sender) && onPickerPort(port))
 
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (sender.id !== chrome.runtime.id || msg?.action === 'wipe-clipboard') return false
@@ -1207,14 +1287,15 @@ chrome.commands?.onCommand.addListener(async (command, tab) => {
   serial(async () => {
     await lockIfIdle()
     const { rows } = await list(tab.id, '')
-    const best = rows.find((r) => r.here && r.has_password)
-    if (!best) return chrome.action.openPopup().catch(() => {})
-    return fill(tab.id, best.account, best.vault, best.id)
+    // The login the page's step points at (the email it shows, the login of the step before), else its first.
+    const r = (await best(tab.id, rows)) ?? rows.find((r) => r.here && r.has_password)
+    if (!r) return chrome.action.openPopup().catch(() => {})
+    return fill(tab.id, r.account, r.vault, r.id)
   }).catch(() => {})
 })
 
 chrome.tabs.onRemoved.addListener((tabId) => {
-  chrome.storage.session.remove([`pending:${tabId}`, `filled:${tabId}`])
+  chrome.storage.session.remove([`pending:${tabId}`, `filled:${tabId}`, `picker:${tabId}`, `idp:${tabId}`, `out:${tabId}`])
   passkeyCancel(tabId)
 })
 

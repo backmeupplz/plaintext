@@ -964,9 +964,9 @@ final class AppModel: ObservableObject {
         let gen = lockGen
         var found: [String: UInt64] = [:]
         var seen: [String: UInt64] = [:]
-        for s in core.items(account: nil, vault: nil, query: "", archived: false) where s.hasPassword {
-            guard let d = try? core.item(account: s.accountId, vault: s.vaultId, id: s.id) else { continue }
-            let pw = d.password
+        for s in try await call({ $0.breachItems() }) {
+            // Read now, not when listed: one that has become the account password meanwhile is skipped too.
+            guard let pw = try await call({ $0.breachPassword(account: s.accountId, vault: s.vaultId, id: s.id) }) else { continue }
             let n: UInt64
             if let cached = seen[pw] { n = cached } else {
                 let c = try await call { _ in try breachCount(password: pw) }

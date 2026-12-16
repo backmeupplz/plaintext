@@ -152,6 +152,76 @@ const saved = await p.$$eval('.row .title', (e) => e.map((x) => x.textContent))
 check(saved.includes('localhost'), `new login saved (${saved})`)
 await p.close().catch(() => {})
 
+// An update of that login is offered only for a password the person typed (#1609): never one the page's script put
+// in the field, by setting it or with execCommand, before the person's click on its button.
+const updateOffer = async (put, path = '/login') => {
+  await site.goto(`${SITE}${path}`)
+  await site.bringToFront()
+  await site.type('[name=email]', 'new@example.com')
+  await put()
+  await site.click('button[type=submit]')
+  await site.waitForSelector('#got')
+  await sleep(1000)
+  const q = await popup()
+  await q.waitForSelector('.list, .banner.offer', { timeout: 10000 })
+  await sleep(500)
+  const said = await q.$eval('.banner.offer', (e) => e.textContent).catch(() => null)
+  if (said) await q.click('.banner.offer button:not(.primary)')
+  await sleep(300)
+  await q.close().catch(() => {})
+  return said
+}
+const planted = await updateOffer(() => site.evaluate(() => (document.querySelector('[name=password]').value = 'page-chosen-pw')))
+check(planted === null, `no update offered for a password the page set (${planted})`)
+const execd = await updateOffer(() => site.evaluate(() => (document.querySelector('[name=password]').focus(), document.execCommand('insertText', false, 'page-chosen-pw'))))
+check(execd === null, `no update offered for a password the page typed with execCommand (${execd})`)
+const onTop = await updateOffer(async () => {
+  await site.evaluate(() => (document.querySelector('[name=password]').value = 'page-'))
+  await site.type('[name=password]', 'my-own')
+})
+check(onTop === null, `no update offered for typing on after what the page put there (${onTop})`)
+const swapped = await updateOffer(() => site.type('[name=password]', 'd'), '/login-rewrite')
+check(swapped === null, `no update offered when the page's listener swaps what the person types (${swapped})`)
+const reversed = await updateOffer(() => site.type('[name=password]', 'mysecret1'), '/login-caret')
+check(reversed === null, `no update offered when the page moves the caret so the typing lands back to front (${reversed})`)
+const dropped = await updateOffer(() => site.type('[name=password]', 'mysecret1'), '/login-drop')
+check(dropped === null, `no update offered when the page drops one of the person's keystrokes (${dropped})`)
+const cleared = await updateOffer(async () => {
+  await site.type('[name=password]', 'refused-old')
+  await site.evaluate(() => (document.querySelector('[name=password]').value = ''))
+  await site.type('[name=password]', 'my-new-pass-2')
+})
+check(/Update the saved password for new@example\.com/.test(cleared), `an update is offered for a password typed after the page emptied the field (${cleared})`)
+const typed = await updateOffer(async () => {
+  await site.type('[name=password]', 'typed-new-pass-1x')
+  await site.keyboard.press('Backspace')
+})
+check(/Update the saved password for new@example\.com/.test(typed) && /New password: t••••••1, 16 characters/.test(typed), `an update is offered for a typed password, with its first and last characters and length (${typed})`)
+
+// A password the page set is offered only as a new login: should a login for it be saved before the person clicks
+// Save (another tab, a sync), the save is refused rather than put in its place (#1609).
+{
+  await site.goto(`${SITE}/login`)
+  await site.bringToFront()
+  await site.type('[name=email]', 'later@example.com')
+  await site.evaluate(() => (document.querySelector('[name=password]').value = 'page-chosen-pw'))
+  await site.click('button[type=submit]')
+  await site.waitForSelector('#got')
+  await sleep(1000)
+  const q = await popup()
+  await q.waitForSelector('.banner.offer', { timeout: 10000 })
+  const asked = await q.$eval('.banner.offer', (e) => e.textContent)
+  await setup.evaluate(async () => {
+    const [v] = (await chrome.runtime.sendMessage({ action: 'vaults' })).ok.filter((v) => v.default)
+    await chrome.runtime.sendMessage({ action: 'putItem', key: v.key, vault: v.id, fresh: true, item: { kind: 'login', title: 'later', username: 'later@example.com', password: 'my-real-pw', urls: ['http://localhost:8090'] } })
+  })
+  await q.click('.banner.offer button.primary')
+  for (let t = 0; t < 100 && !(await q.$eval('#status', (e) => e.textContent).catch(() => '')); t++) await sleep(100)
+  const said = await q.$eval('#status', (e) => e.textContent).catch(() => '')
+  await q.close().catch(() => {})
+  check(/^Save the login/.test(asked) && /was saved since/.test(said), `a planted password offered as new isn't saved over a login saved since (${asked} → ${said})`)
+}
+
 // Never fill a form that posts to another site, or a login framed by another site.
 await site.goto(`${SITE}/offsite`)
 p = await popup()
@@ -233,7 +303,10 @@ await site.goto(`${SITE}/login`)
   await cdp.detach()
 }
 
-// A card and an identity on a checkout page: offered there, filled from the popup, never into hidden fields.
+// A card and an identity on a checkout page: offered there, filled from the popup, never into hidden fields. In a
+// window tall enough to show the whole form, since only what's in view fills (out of view: /checkout-more below).
+const shortView = site.viewport()
+await site.setViewport({ width: 1200, height: 2400 })
 await site.goto(`${SITE}/checkout`)
 const inView = await site.evaluate(() => ['phone8', 'phone13', 'phone17', 'phone18', 'phone19', 'phone21', 'wphone', 'mobile'].every((n) => document.querySelector(`[name=${n}]`).getBoundingClientRect().bottom < innerHeight))
 check(inView, 'the covered fields and floating labels are in view, where covers are checked')
@@ -269,6 +342,38 @@ await fillRow('Alice at work')
 await sleep(1000)
 const work = await site.evaluate(() => Object.fromEntries([...document.querySelectorAll('input, select')].map((e) => [e.name, e.value])))
 check(work.street === '2 Work Rd' && work.town === 'Springfield' && work.zip === '62702' && work.country === 'DE', `a multi-line address fills street, town, postcode and country (${JSON.stringify(work)})`)
+await p.close().catch(() => {})
+await site.setViewport(shortView)
+
+// Only what shows, in the form the person is in (#1609): with nothing focused, the identity isn't offered on a page
+// with two forms for it, and the card only for the one form with card fields; in the focused form, the identity
+// fills its visible fields, not text of no size, scaled down or the colour of its background (rgb or oklch), nor a
+// field further down, out of view, nor the other form's.
+await site.goto(`${SITE}/checkout-more`)
+p = await popup()
+await p.waitForSelector('.row button.primary')
+await sleep(300)
+let more = await p.$$eval('.row', (rows) => rows.filter((r) => r.querySelector('button.primary')).map((r) => r.querySelector('.title').textContent))
+check(more.includes('Demo Visa') && !more.includes('Alice at home'), `with nothing focused, the card for its one form, no identity for two (${more})`)
+await p.close().catch(() => {})
+await site.focus('#go')
+p = await popup()
+await p.waitForSelector('.row button.primary')
+await sleep(300)
+more = await p.$$eval('.row', (rows) => rows.filter((r) => r.querySelector('button.primary')).map((r) => r.querySelector('.title').textContent))
+check(more.includes('Demo Visa'), `a focused button doesn't choose the form (${more})`)
+await p.close().catch(() => {})
+await site.focus('[name=fn]')
+p = await popup()
+await p.waitForSelector('.row button.primary')
+await sleep(300)
+more = await p.$$eval('.row', (rows) => rows.filter((r) => r.querySelector('button.primary')).map((r) => r.querySelector('.title').textContent))
+check(more.includes('Alice at home') && !more.includes('Demo Visa'), `in the name form, the identity and no card (${more})`)
+await fillRow('Alice at home')
+await sleep(1000)
+const filledMore = await site.evaluate(() => Object.fromEntries([...document.querySelectorAll('input')].map((e) => [e.name, e.value])))
+check(filledMore.fn === 'Alice' && filledMore.tel === '+1 555 0100' && filledMore.dark === '+1 555 0100', `the focused form's visible fields filled, white text over a dark backdrop too (${JSON.stringify(filledMore)})`)
+check(['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8', 'p9', 'p10', 'p11', 'street', 'em', 'cardnumber'].every((n) => !filledMore[n]), `nothing into unreadable or out-of-view fields, nor the other form (${Object.keys(filledMore).filter((n) => !['fn', 'ln', 'tel', 'dark'].includes(n) && filledMore[n])})`)
 await p.close().catch(() => {})
 
 // Card fields in frames: the page's own origin's frame gets the card; another origin's (a payment provider) doesn't,

@@ -40,7 +40,8 @@ def safari(m):
     # App Store Connect refuses the Mac app's upload over a longer one.
     if len(m["description"]) > 112:
         sys.exit("the Safari extension's description must be 112 characters or fewer")
-    for k in ("minimum_chrome_version", "version_name", "options_ui", "optional_permissions"):
+    # No account picker in Safari yet: its frame asks a background (background.js) that safari.js doesn't replace.
+    for k in ("minimum_chrome_version", "version_name", "options_ui", "optional_permissions", "web_accessible_resources"):
         m.pop(k, None)
     m["background"] = {"scripts": ["safari.js"], "type": "module", "persistent": False}
     # activeTab: Safari grants hosts per site, so opening the popup grants this tab.
@@ -59,7 +60,7 @@ if build == "safari":
     (out / "manifest.json").write_text(json.dumps(safari(json.loads((here / "manifest.json").read_text())), indent=2) + "\n")
     sys.exit(0)
 FILES = ["manifest.json", "background.js", "content.js", "passkeys.js", "passkeys-relay.js", "popup.html", "popup.js", "popup.css", "setup.html", "setup.js",
-         "setup.css", "offscreen.html", "offscreen.js", "lib", "icons", "pkg/plaintext_wasm.js", "pkg/plaintext_wasm_bg.wasm"]
+         "setup.css", "picker.html", "picker.js", "picker.css", "offscreen.html", "offscreen.js", "lib", "icons", "pkg/plaintext_wasm.js", "pkg/plaintext_wasm_bg.wasm"]
 
 # The full view: the web app's files, as web/ has them, beside the extension's lib/ they import.
 WEB = {"app.js": "app.js", "core.js": "core.js", "style.css": "style.css", "favicon.svg": "favicon.svg"}
@@ -104,6 +105,10 @@ def firefox(m):
     # (and so the clipboard) that Chrome's service worker borrows an offscreen page for.
     m["background"] = {"scripts": ["background.js"], "type": "module"}
     m["permissions"] = [p for p in m["permissions"] if p != "offscreen"]
+    # The account picker's frame (picker.html) is reachable from pages in Firefox too, at the add-on's own random
+    # moz-extension:// address; Firefox has no per-session `use_dynamic_url` (its address is already this
+    # profile's own), and `web-ext lint` refuses the key.
+    m["web_accessible_resources"] = [{k: v for k, v in w.items() if k != "use_dynamic_url"} for w in m["web_accessible_resources"]]
     # Logins leave the browser, encrypted, for the server the person signs in to: AMO counts that as transmitting
     # authentication information whoever can read it, and Firefox asks for consent when installing.
     m["browser_specific_settings"] = {"gecko": {"id": "plaintext@getplaintext.org", "strict_min_version": "140.0",

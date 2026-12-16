@@ -111,6 +111,31 @@ ${cardFields}
 <button type=submit>Pay</button></form>
 <input name=phone14 autocomplete=tel style="position:absolute;left:5000px;top:100px">`)
 const cardOnly = page('Card fields', `<form>${cardFields}</form>`)
+// Fields a person can't read beside ones they can: text of no size, scaled down, or the colour of what's behind it
+// (in rgb, in oklch, which a canvas reads, and over a parent's background), and one further down, out of view. And a
+// second form beside it with fields of its own (#1609).
+const checkoutMore = page('Demo shop: more checkout', `<style>body{max-width:900px}input{margin:2px 0 6px;padding:4px}</style><button id=go style="width:auto;margin:0">Proceed</button><div style="display:flex;gap:24px;align-items:flex-start">
+<form style="flex:1"><label>First name<input name=fn autocomplete=given-name></label><label>Last name<input name=ln autocomplete=family-name></label><label>Phone<input name=tel autocomplete=tel></label>
+<div style="position:relative"><div style="position:absolute;inset:0;background:#123456"></div><input name=dark autocomplete=tel style="position:relative;color:#fff;background:transparent"></div>
+<input name=p7 autocomplete=tel style="color:#fff;background-image:linear-gradient(#fff,#fff)">
+<input name=p8 autocomplete=tel style="transform:scaleX(.05);transform-origin:0 0">
+<input name=p9 autocomplete=tel style="color:#fff;background:#fff linear-gradient(#000 0 0,#000 0 0,#000 0 0,#000 0 0,#fff 0 100%)">
+<input name=p11 autocomplete=tel style="color:#fff;background:#fff linear-gradient(${'#000 0 0,'.repeat(70)}#fff 0 100%)">
+<input name=p10 autocomplete=tel style="color:#fff;background:#fff linear-gradient(#000,#000) 0 0/1px 1px no-repeat">
+<input name=p1 autocomplete=tel style="font-size:0">
+<input name=p2 autocomplete=tel style="color:#fff;background:#fff">
+<input name=p3 autocomplete=tel style="color:oklch(1 0 0);background:oklch(1 0 0)">
+<div style="background:#123456"><input name=p4 autocomplete=tel style="color:#123456;background:transparent"></div>
+<input name=p5 autocomplete=tel style="transform:scale(.3);transform-origin:0 0">
+<div style="height:1500px"></div><input name=p6 autocomplete=tel></form>
+<form style="flex:1"><label>Street<input name=street autocomplete=address-line1></label><label>Email<input name=em type=email autocomplete=email></label><label>Card number<input name=cardnumber autocomplete=cc-number></label></form></div>`)
+// A sign-in page whose script, listening before Plaintext, swaps the password the person starts typing for its own,
+// which the rest of their typing then goes on after.
+// One whose script puts the caret at the start before each key, so what the person types lands back to front.
+const loginCaret = login.replace('</body>', `<script>addEventListener('beforeinput', (e) => e.target.name === 'password' && e.target.setSelectionRange(0, 0), true)</script></body>`)
+// One whose script drops the person's third keystroke, so what's submitted is short of what they typed.
+const loginDrop = login.replace('</body>', `<script>let keys = 0; addEventListener('beforeinput', (e) => e.target.name === 'password' && ++keys === 3 && e.preventDefault(), true)</script></body>`)
+const loginRewrite = login.replace('</body>', `<script>let swapped = false; addEventListener('input', (e) => { if (e.target.name === 'password' && !swapped) { swapped = true; e.target.value = 'EvilPasswor' } }, true)</script></body>`)
 // Frames of the page's own origin that the page fades out, clips away, moves off the page, shrinks to a speck, scales
 // down, mirrors or covers where the fields are drawn (below its padding, first so it's in view, where covers are checked): not seen, so no fill. And a frame cut short, whose
 // fields below its view stay empty.
@@ -123,6 +148,39 @@ const payHidden = page('Demo shop: hidden frames', `<h1>Pay</h1><div style="posi
 <div style="position:relative"><iframe src="/card-only" width=460 height=320 style="transform:scaleX(-1)"></iframe><div style="position:absolute;left:240px;top:0;width:230px;height:330px;background:#fff"></div></div>`)
 const payShort = page('Demo shop: short frame', `<h1>Pay</h1><iframe src="/card-only" width=460 height=120 scrolling=no></iframe>`)
 const payFrames = (other) => page('Demo shop: pay', `<h1>Pay</h1><iframe id=own src="/card-only" width=460 height=320></iframe><iframe id=other src="${other}/card-only" width=460 height=320></iframe>`)
+// A sign-in in steps (lib/auto.js), as script-run ones are made: a username page, a password page and a one-time-code
+// page, each moved on by a Next in no form (a div with role=button, or Google's button in a div), carrying what was
+// typed along in the address. The password and code pages show the account's email, as Google's do, and the code
+// page is modelled on Google's 2-Step Verification (input#totpPin, type tel, pattern "[0-9 ]*", a "Try another way"
+// button beside Next). With fail=1 the password page always says it's wrong and comes back, counting the tries
+// (the loop guard). `next` is where the code page goes, for the Google-style sign-in from another site below.
+const steps = (title, body) => page(title, `<script>const q = new URLSearchParams(location.search); const go = (path, extra) => { const p = new URLSearchParams(q); for (const [k, v] of Object.entries(extra)) p.set(k, v); location.href = path + '?' + p }</script>${body}`)
+const stepUser = steps('Sign in', `<h1>Sign in</h1><label>Email<input id=u type=email name=identifier autocomplete="username webauthn"></label>
+<div role=button tabindex=0 id=next style="padding:10px;background:#1a73e8;color:#fff;text-align:center">Next</div><button type=button>Create account</button>
+<script>next.onclick = () => u.value && go('/steps/password', { u: u.value })</script>`)
+const stepPassword = steps('Sign in', `<h1>Welcome</h1><div id=chip></div><p id=err></p><label>Enter your password<input id=p type=password name=Passwd autocomplete=current-password></label>
+<div id=passwordNext><button type=button><span>Next</span></button></div><button type=button>Forgot password?</button>
+<script>chip.textContent = q.get('u'); const n = Number(sessionStorage.tries ?? 0); if (q.get('err')) err.textContent = 'Wrong password. Try again.'
+passwordNext.onclick = () => { if (!p.value) return; sessionStorage.tries = n + 1; if (q.get('fail') || p.value !== 'hunter2-demo') return go('/steps/password', { err: 1 }); go('/steps/code', {}) }</script>`)
+const stepCode = steps('2-Step Verification', `<h1>2-Step Verification</h1><div id=chip data-email></div><p>Get a verification code from the Google Authenticator app</p>
+<input type=tel id=totpPin name=totpPin pattern="[0-9 ]*" autocomplete=off aria-label="Enter code" dir=ltr>
+<div style="display:flex;gap:8px"><button type=button>Try another way</button><div id=totpNext><button type=button><span>Next</span></button></div></div>
+<script>chip.textContent = q.get('u'); chip.dataset.email = q.get('u') ?? ''; totpNext.onclick = () => totpPin.value && go(q.get('next') ?? '/steps/done', { c: totpPin.value })</script>`)
+const stepDone = steps('Signed in', `<h1>Signed in</h1><p id=got></p><script>got.textContent = q.get('u') + ' ' + q.get('c')</script>`)
+// An account chooser like Google's (each account a [data-identifier] link), which starts the steps above.
+const chooser = steps('Choose an account', `<h1>Choose an account</h1><ul>${['alice@example.com', 'bob@example.com'].map((e) => `<li><div role=link tabindex=0 data-identifier="${e}">${e}</div></li>`).join('')}<li><div role=link tabindex=0 id=other>Use another account</div></li></ul>
+<script>for (const d of document.querySelectorAll('[data-identifier]')) d.onclick = () => go('/steps/password', { u: d.dataset.identifier }); other.onclick = () => go('/steps/user', {})</script>`)
+// Another site whose only way in is "Sign in with Google", which here is the chooser on the first site.
+const googleSite = (first) => page('Another site: sign in', `<h1>Another site</h1><p>Sign in to continue.</p><a id=g href="${first}/steps/chooser?next=http://127.0.0.1:${process.argv[3]}/steps/done" style="display:block;padding:10px;border:1px solid #ccc;text-align:center">Sign in with Google</a>`)
+// What signing in by itself must leave alone: a password asked again before deleting the account (its button
+// deletes, it doesn't sign in), and a login form whose password field the page covers.
+const reauth = page('Demo shop: delete your account', `<h1>Delete your account</h1><form method=post action=/welcome>
+<label>Email<input name=email type=email autocomplete=username></label>
+<label>Password<input name=password type=password autocomplete=current-password></label><button type=submit>Delete account</button></form>`)
+const coveredLogin = page('Demo shop: sign in', `<h1>Demo shop</h1><form method=post action=/welcome>
+<label>Email<input name=email type=email autocomplete=username></label>
+<div style="position:relative"><label>Password<input name=password type=password autocomplete=current-password></label><div style="position:absolute;inset:0;background:#fff"></div></div>
+<button type=submit>Sign in</button></form>`)
 function serve(port, routes) {
   http.createServer((req, res) => {
     let body = ''
@@ -137,6 +195,6 @@ function serve(port, routes) {
   }).listen(port, '127.0.0.1')
 }
 const [a, b] = [Number(process.argv[2]), Number(process.argv[3])]
-serve(a, { '/login': login, '/signup': signup, '/offsite': offsite, '/formaction': formaction, '/outside': outside, '/mailto': mailto, '/image': image, '/scripted': scripted, '/otp': otp, '/otp-named': otpNamed, '/login-otp': loginOtp, '/postcode': postcode, '/cvv': notCode('security_code', 'inputmode=numeric maxlength=4'), '/promo': notCode('code', 'maxlength=8'), '/split': split, '/otp-offsite': otpOffsite, '/user-first': userFirst, '/otp-hidden': otpHidden, '/otp-switch': otpSwitch, '/framed': framed, '/csp-sandbox': login, '/framed-sandbox': framedSandbox, '/checkout': checkout, '/card-only': cardOnly, '/pay-hidden': payHidden, '/pay-short': payShort, '/pay': payFrames(`http://127.0.0.1:${process.argv[3]}`), '/welcome': (b) => page('Welcome', `<h1>Welcome</h1><p id=got>${new URLSearchParams(b).get('email') ?? ''}</p>`) })
-serve(b, { '/card-only': cardOnly, '/otp': otp, '/frame': page('Framing page', `<h1>Another site</h1><iframe src="http://localhost:${a}/login" width=460 height=420></iframe>`), '/steal': 'stolen' })
+serve(a, { '/login': login, '/signup': signup, '/offsite': offsite, '/formaction': formaction, '/outside': outside, '/mailto': mailto, '/image': image, '/scripted': scripted, '/otp': otp, '/otp-named': otpNamed, '/login-otp': loginOtp, '/postcode': postcode, '/cvv': notCode('security_code', 'inputmode=numeric maxlength=4'), '/promo': notCode('code', 'maxlength=8'), '/split': split, '/otp-offsite': otpOffsite, '/user-first': userFirst, '/otp-hidden': otpHidden, '/otp-switch': otpSwitch, '/framed': framed, '/csp-sandbox': login, '/framed-sandbox': framedSandbox, '/checkout': checkout, '/checkout-more': checkoutMore, '/login-rewrite': loginRewrite, '/login-caret': loginCaret, '/login-drop': loginDrop, '/card-only': cardOnly, '/pay-hidden': payHidden, '/pay-short': payShort, '/pay': payFrames(`http://127.0.0.1:${process.argv[3]}`), '/steps/user': stepUser, '/steps/password': stepPassword, '/steps/code': stepCode, '/steps/done': stepDone, '/steps/chooser': chooser, '/reauth': reauth, '/covered-login': coveredLogin, '/welcome': (b) => page('Welcome', `<h1>Welcome</h1><p id=got>${new URLSearchParams(b).get('email') ?? ''}</p><a id=out href=/login>Sign out</a>`) })
+serve(b, { '/gsite': googleSite(`http://localhost:${a}`), '/steps/done': stepDone, '/card-only': cardOnly, '/otp': otp, '/frame': page('Framing page', `<h1>Another site</h1><iframe src="http://localhost:${a}/login" width=460 height=420></iframe>`), '/steal': 'stolen' })
 console.log('site up')

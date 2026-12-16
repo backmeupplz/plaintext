@@ -170,9 +170,13 @@ sealed class AccountPage
             else
             {
                 col.Children.Add(Row(8,
-                    Secondary("Save as PDF", () => _ = OnboardingScreen.SaveKitFile(model, sk, known.Server, known.Username), icon: Symbol.Save),
-                    Secondary("Print", () => _ = OnboardingScreen.PrintKit(model, sk, known.Server, known.Username), icon: Symbol.Print),
-                    Secondary("Copy as text", () => model.Copy(Kit.AsText(sk, known.Server, known.Username), "Emergency Kit"), icon: Symbol.Copy)));
+                    Secondary("Save as PDF", () => GiveKit(() => OnboardingScreen.SaveKitFile(model, sk, known.Server, known.Username)), icon: Symbol.Save),
+                    Secondary("Print", () => GiveKit(() => OnboardingScreen.PrintKit(model, sk, known.Server, known.Username)), icon: Symbol.Print),
+                    Secondary("Copy as text", () => GiveKit(() =>
+                    {
+                        model.Copy(Kit.AsText(sk, known.Server, known.Username), "Emergency Kit");
+                        return Task.CompletedTask;
+                    }), icon: Symbol.Copy)));
             }
 
             col.Children.Add(Label("Password").Also(l => l.Margin = new Thickness(0, 8, 0, 0)));
@@ -413,6 +417,12 @@ sealed class AccountPage
         code = c;
         _ = HideCode(++codeShown);
         Refresh();
+    });
+
+    /// <summary>The Emergency Kit once Windows Hello confirms it's the PC's owner (<see cref="Model.ConfirmKit"/>).</summary>
+    void GiveKit(Func<Task> give) => model.Act("kit/" + known.Id, async () =>
+    {
+        if (await model.ConfirmKit()) await give();
     });
 
     async Task HideCode(int shown)

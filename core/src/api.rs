@@ -776,6 +776,10 @@ impl AccountResponse {
 pub struct KeyringPut {
     pub expected_counter: u64,
     pub keyring: B64,
+    /// The keyring this replaces didn't open (a stolen session's bytes): the server keeps the copy it kept before
+    /// instead (`GET /v1/account/keyring/previous`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub keep_previous: bool,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]

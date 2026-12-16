@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Filled in by packaging/windows-packages.sh and pushed by .forgejo/workflows/release.yml on each release. -->
+<package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd">
+  <metadata>
+    <id>plaintext</id>
+    <version>@VERSION@</version>
+    <packageSourceUrl>https://github.com/backmeupplz/plaintext/tree/main/packaging/chocolatey</packageSourceUrl>
+    <owners>borodutch</owners>
+    <title>Plaintext CLI</title>
+    <authors>Borodutch Labs Inc.</authors>
+    <projectUrl>https://getplaintext.org</projectUrl>
+    <iconUrl>https://getplaintext.org/apple-touch-icon.png</iconUrl>
+    <copyright>Borodutch Labs Inc.</copyright>
+    <licenseUrl>https://github.com/backmeupplz/plaintext/blob/main/LICENSE</licenseUrl>
+    <requireLicenseAcceptance>false</requireLicenseAcceptance>
+    <projectSourceUrl>https://github.com/backmeupplz/plaintext</projectSourceUrl>
+    <docsUrl>https://getplaintext.org/docs/cli/</docsUrl>
+    <bugTrackerUrl>https://github.com/backmeupplz/plaintext/issues</bugTrackerUrl>
+    <tags>plaintext password-manager passwords passkeys encryption post-quantum self-hosted cli mcp foss</tags>
+    <summary>The Plaintext password manager from the command line, encrypted on your device with post-quantum cryptography.</summary>
+    <description><![CDATA[The command line of Plaintext, the open-source password manager that encrypts your vaults on your own devices, with post-quantum cryptography, before anything reaches a server. Sign up or sign in on Plaintext Cloud or your own server, add, find and edit items, generate passwords, share vaults, and import from the export files of other password managers.
+
+It also runs an MCP server for AI agents, which works only with an agent key that reaches the vaults you allow, never with your own session. With the Plaintext app installed (the `plaintext-desktop` package), `plaintext pair` lets you unlock the command line through the app.]]></description>
+    <releaseNotes>https://git.borodutch.com/backmeupplz/plaintext/releases/tag/v@VERSION@</releaseNotes>
+  </metadata>
+  <files>
+    <file src="tools\**" target="tools" />
+  </files>
+</package>

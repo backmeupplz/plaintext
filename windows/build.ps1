@@ -46,7 +46,7 @@ $storeFile = "$root\dist\plaintext-windows-x64-store.msix"
 Remove-Item -Recurse -Force $out, $zip, $msixFile, $cer, $storeFile -ErrorAction SilentlyContinue
 $env:DOTNET_CLI_TELEMETRY_OPTOUT = 1
 $env:DOTNET_NOLOGO = 1
-& $dotnet publish "$root\App\Plaintext.csproj" -c Release -o $out --nologo -v quiet "-p:Screenshots=$($Screenshots.IsPresent.ToString().ToLower())"
+& $dotnet publish "$root\App\Plaintext.csproj" -c Release -o $out --nologo -v quiet -p:RestoreLockedMode=true "-p:Screenshots=$($Screenshots.IsPresent.ToString().ToLower())"
 if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed" }
 Remove-Item "$out\*.pdb"
 # The zip's manifest gets the MSIX's version too, so a folder registered in developer mode matches the package.

@@ -23,7 +23,6 @@ import android.service.autofill.SaveRequest
 import android.service.autofill.TextValueSanitizer
 import android.text.InputType
 import android.view.View
-import android.view.WindowManager
 import android.view.autofill.AutofillId
 import android.view.autofill.AutofillManager
 import android.view.autofill.AutofillValue
@@ -526,7 +525,7 @@ class AutofillActivity : UnlockingActivity() {
 open class UnlockingActivity : FragmentActivity() {
     /** Shows [unlocked] once Plaintext is unlocked, after its lock screen when it's locked; [handoff]: see [Model.handOff]. */
     protected fun unlockThen(handoff: String? = null, unlocked: @Composable () -> Unit) {
-        if (!BuildConfig.DEBUG) window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
+        secureWindow()
         enableEdgeToEdge()
         // Not while an unlock or sign-in waits on its security key in the browser: this screen's lock would cancel it.
         if (model.external && model.keyPage != null) {
@@ -605,7 +604,7 @@ private fun Picker(form: Form, fill: (title: String, username: String, password:
     }
 
     Screen("Fill into ${form.shown}", onBack = activity::finish, close = true) { m ->
-        Column(m.fillMaxSize().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(m.fillMaxSize().unobscured().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
             Column(Modifier.widthIn(max = 640.dp).fillMaxWidth()) {
                 Field("Search all logins", query, { query = it }, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                 LazyColumn(Modifier.fillMaxWidth()) {
@@ -631,8 +630,8 @@ private fun Picker(form: Form, fill: (title: String, username: String, password:
             title = { Text("Fill ${s.title.ifEmpty { "this login" }}?") },
             text = { Text(if (form.unverified) "This is a web page inside an app, ${form.shown}, and Plaintext can't check its address. Fill it only if this is where you use it." else "It isn't saved for ${form.shown}. Fill it only if this is where you use it.") },
             confirmButton = {
-                if (writable) TextButton(onClick = { other = null; pickOther(s, true) }) { Text("Fill and remember") }
-                TextButton(onClick = { other = null; pickOther(s, false) }) { Text("Fill once") }
+                if (writable) TextButton(onClick = { other = null; pickOther(s, true) }, Modifier.unobscured()) { Text("Fill and remember") }
+                TextButton(onClick = { other = null; pickOther(s, false) }, Modifier.unobscured()) { Text("Fill once") }
             },
             dismissButton = { TextButton(onClick = { other = null }) { Text("Cancel") } },
         )

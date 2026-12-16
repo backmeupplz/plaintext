@@ -94,6 +94,10 @@ class Vault(private val context: Context) {
     var sortRecent: Boolean
         get() = prefs.getBoolean("sortRecent", false)
         set(v) = prefs.edit().putBoolean("sortRecent", v).apply()
+    /** See [Model.unconfirmed]. */
+    var unconfirmed: Set<String>
+        get() = prefs.getStringSet("unconfirmed", null)?.toSet() ?: emptySet()
+        set(v) = prefs.edit().putStringSet("unconfirmed", v).apply()
     var recentServers: List<String>
         get() = prefs.getString("recentServers", "")!!.split("\n").filter { it.isNotBlank() }
         set(v) = prefs.edit().putString("recentServers", v.take(5).joinToString("\n")).apply()
@@ -147,9 +151,9 @@ class Vault(private val context: Context) {
     /** Sessions as 0.1.5 and earlier stored them (RSA only) get the device key's seal too: no prompt needed. */
     fun upgradeSessions() = known.forEach { k ->
         val old = prefs.getString("$LEGACY${k.id}", null) ?: return@forEach
-        // A failure leaves it as it was, still readable, and the next save replaces it.
+        // A failure drops it rather than keep it sealed under RSA alone: the password unlocks once, and stores it afresh.
         runCatching { prefs.edit().putString("$SESSION${k.id}", seal(deviceKey(), old.toByteArray())).remove("$LEGACY${k.id}").apply() }
-            .onFailure { Log.w("Plaintext", "Couldn't add the device seal to a stored session: ${it.javaClass.simpleName}") }
+            .onFailure { Log.w("Plaintext", "Couldn't add the device seal to a stored session: ${it.javaClass.simpleName}"); forgetSession(k.id) }
     }
 
     /**
@@ -171,7 +175,7 @@ class Vault(private val context: Context) {
                 forgetSession(account)
                 return null
             }
-        } ?: prefs.getString("$LEGACY$account", null) ?: return null
+        } ?: return null
         val key = ks.getKey(BIO, null) as? java.security.PrivateKey
             ?: return null.also { Log.w("Plaintext", "A stored session's biometric key is gone") }
         val (wrapped, sealed) = raw.split(".", limit = 2).let { unb64(it[0]) to it[1] }

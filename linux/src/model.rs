@@ -1981,7 +1981,7 @@ fn read_import(path: &std::path::Path) -> std::io::Result<Vec<u8>> {
 fn breach_counts(c: &PlaintextApp, now: &AtomicU64, run: u64, seen: &Mutex<HashMap<[u8; 32], u64>>, progress: &[AtomicU64; 2]) -> Option<Result<HashMap<String, u64>, String>> {
     use sha2::{Digest, Sha256};
     let mut found = HashMap::new();
-    let items: Vec<ItemSummary> = c.items(None, None, String::new(), false).into_iter().filter(|s| s.has_password).collect();
+    let items = c.breach_items();
     progress[1].store(items.len() as u64, Ordering::SeqCst);
     for (done, s) in items.into_iter().enumerate() {
         if now.load(Ordering::SeqCst) != run {
@@ -1990,12 +1990,9 @@ fn breach_counts(c: &PlaintextApp, now: &AtomicU64, run: u64, seen: &Mutex<HashM
         progress[0].store(done as u64 + 1, Ordering::SeqCst);
         let r = ItemRef::of(&s);
         // Signed out of meanwhile (a lock moves `run` on): the rest still counts.
-        let Ok(mut d) = c.item(r.account.clone(), r.vault.clone(), r.item.clone()) else { continue };
-        let pw = zeroize::Zeroizing::new(std::mem::take(&mut d.password));
-        scrub(d);
-        if pw.is_empty() {
-            continue;
-        }
+        // Read now, not when listed: one that has become the account password meanwhile is skipped too.
+        let Some(pw) = c.breach_password(r.account.clone(), r.vault.clone(), r.item.clone()) else { continue };
+        let pw = zeroize::Zeroizing::new(pw);
         let hash: [u8; 32] = Sha256::digest(pw.as_bytes()).into();
         let known = seen.lock().unwrap_or_else(|e| e.into_inner()).get(&hash).copied();
         let n = match known {

@@ -1,5 +1,5 @@
-// Cards, identities and addresses: what a page's field is for, what of an item goes into it, and in what format.
-// A plain script with no state and no DOM: the content script loads it just before content.js (the same isolated
+// Cards, identities and addresses: what a page's field is for, what of an item goes into it, and in what format,
+// the colour maths that tells whether its text can be read, and whether a field's new value is the person's edit. A plain script with no state and no DOM: the content script loads it just before content.js (the same isolated
 // world), background.js imports it, and test/fields.test.mjs runs it under Node.
 globalThis.plaintextFields = (() => {
   const CARD = ['cc-name', 'cc-given-name', 'cc-family-name', 'cc-number', 'cc-csc', 'cc-exp', 'cc-exp-month', 'cc-exp-year', 'cc-type']
@@ -253,5 +253,84 @@ globalThis.plaintextFields = (() => {
     return options.findIndex((o) => new RegExp(`^0?${Number(text)}\\b`).test(norm(o.text)))
   }
 
-  return { classify, profile, value, option, KIND }
+  /** A computed `rgb()`/`rgba()` colour → [r, g, b, a] (0-255, alpha 0-1), else null (other colour spaces). */
+  function rgba(c) {
+    const m = /^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:\s*[,/]\s*([\d.]+)(%?))?\s*\)$/.exec(String(c ?? '').trim())
+    return m ? [+m[1], +m[2], +m[3], m[4] == null ? 1 : +m[4] / (m[5] ? 100 : 1)] : null
+  }
+  /** `top` drawn over the opaque `under`, both [r, g, b, a]: the opaque result. */
+  const over = (top, under) => [0, 1, 2].map((i) => top[i] * top[3] + under[i] * (1 - top[3])).concat(1)
+  /** WCAG's contrast ratio of two opaque colours, 1 (the same) to 21. */
+  function contrast(a, b) {
+    const lum = (c) => c.slice(0, 3).map((v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0)
+    const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m)
+    return (x + 0.05) / (y + 0.05)
+  }
+
+  /** Whether `after` is what the person's own edit `e` leaves, and nothing anyone else chose: `e` is the field as the
+   *  edit began (`before`, the selection `start`..`end`, whether `before` is what the person made, `clean`), the
+   *  edit's `type` and the text it puts in (`data`), and for an input method's text, the value it started on
+   *  (`base`). Only at the end of the value, so a page moving the caret can't have the person's characters land in
+   *  another order: typing on (the caret at the end), deleting back from the end (one character, with Backspace), an
+   *  input method's text after what was there, or with all of the field selected, replacing it. */
+  function edited(e, after) {
+    const { before, data, start, end, clean, type, base } = e
+    if (/Composition/.test(type)) return base != null && after === base + data
+    const insert = /^insert/.test(type)
+    if (before.length && start === 0 && end === before.length) return after === (insert ? data : '')
+    if (!clean || start !== end || end !== before.length) return false
+    if (after === before) return true
+    if (insert) return after === before + data
+    if (!/^delete.*Backward$/.test(type) || !before.startsWith(after) || after.length === before.length) return false
+    return type !== 'deleteContentBackward' || [...before.slice(after.length)].length === 1
+  }
+
+  // ---------- What a page's button says (content.js: pressing it to sign in, telling a login step from a sign-up) ----------
+  // A button that moves a sign-in on starts with one of NEXT's words; one that says any of NOT_NEXT's goes another
+  // way (another way in, a new account, help, going back) or does something else (deletes, pays, saves, changes,
+  // confirms), so it's never pressed, and a form behind one is filled at most. English, German, French, Spanish,
+  // Portuguese, Italian, Dutch, Polish, Russian and Ukrainian; a page in another language gets its fields filled and
+  // the person presses its button. Each language's words that never move on stand beside its words that do, so a
+  // button only gets pressed in a language whose refusals are listed too. (`(?!\p{L})`, not `\b`, which only knows
+  // ASCII letters: "Далее" would never end a word.)
+  const NEXT = new RegExp(
+    '^(' +
+      [
+        'next|continue|sign ?in|log ?in|log ?on|sign ?on|verify|submit',
+        'weiter|anmelden|einloggen|fortfahren|bestätigen und weiter',
+        'suivant|continuer|se connecter|connexion|valider',
+        'siguiente|continuar|iniciar sesión|acceder|entrar|verificar',
+        'próximo|avançar|seguinte|iniciar sessão',
+        'avanti|continua|accedi|verifica',
+        'volgende|doorgaan|inloggen|aanmelden',
+        'dalej|kontynuuj|zaloguj( się)?',
+        'далее|продолжить|войти|вход|подтвердить вход',
+        'далі|продовжити|увійти|вхід',
+      ].join('|') +
+      ')(?!\\p{L})',
+    'iu',
+  )
+  const NOT_NEXT = new RegExp(
+    [
+      'forgot|reset|create|sign ?up|register|join|google|apple|facebook|microsoft|github|twitter|passkey|security key|another|different|back|cancel|resend|send|help|try|use |delete|remove|close|deactivate|pay|purchase|buy|order|checkout|save|change|update|transfer|confirm|authori[sz]e|approve|allow',
+      'vergessen|zurücksetzen|erstellen|registrier|konto anlegen|passkey|sicherheitsschlüssel|ander|zurück|abbrechen|erneut|senden|hilfe|löschen|entfernen|schließen|zahl|kauf|bestell|kasse|speichern|ändern|aktualisier|überweis|autorisier|genehmig|erlaub|(?<!\\p{L})mit ',
+      'oubli|réinitialis|créer|inscri|autre|retour|annuler|renvoyer|envoyer|aide|supprimer|retirer|fermer|pay|achet|command|enregistrer|modifier|mettre à jour|virement|confirmer|autoriser|approuver|avec ',
+      'olvid|restablec|crear|regist|otra|otro|volver|cancelar|reenviar|enviar|ayuda|eliminar|borrar|quitar|cerrar|pagar|comprar|pedido|guardar|cambiar|actualizar|transferir|confirmar|autorizar|aprobar|permitir|(?<!\\p{L})con ',
+      'esquec|redefinir|criar|outra|outro|voltar|reenviar|enviar|ajuda|excluir|remover|fechar|pagar|comprar|salvar|alterar|atualizar|confirmar|autorizar|aprovar|permitir|(?<!\\p{L})com ',
+      'dimentica|reimposta|crea|registra|altr|indietro|annulla|invia|aiuto|elimina|rimuovi|chiudi|paga|acquista|ordina|salva|modifica|aggiorna|conferma|autorizza|approva|consenti|(?<!\\p{L})con ',
+      'vergeten|herstel|aanmaken|registreer|ander|terug|annuleer|verstuur|stuur|hulp|verwijder|sluit|betaal|koop|bestel|opslaan|wijzig|bijwerken|bevestig|autoriseer|goedkeur|toestaan|(?<!\\p{L})met ',
+      'zapomnia|resetuj|utwórz|załóż|zarejestruj|inn|wstecz|wróć|anuluj|wyślij|pomoc|usuń|zamknij|zapłać|płać|kup|zamów|zapisz|zmień|aktualizuj|przelew|potwierdź|autoryzuj|zatwierdź|zezwól|przez ',
+      'забыл|сброс|создать|регистр|друг|назад|отмена|отменить|отправить|повторно|помощь|удалить|закрыть|оплат|купить|заказ|сохранить|изменить|обновить|перевод|подтвердить(?! вход)|разрешить|через ',
+      'забул|скинути|створити|реєстр|інш|назад|скасувати|надіслати|повторно|допомога|видалити|закрити|оплат|купити|замов|зберегти|змінити|оновити|переказ|підтвердити|дозволити|через ',
+    ].join('|'),
+    'iu',
+  )
+  /** The button moves a sign-in on: Plaintext may press it. */
+  const movesOn = (says) => NEXT.test(says) && !NOT_NEXT.test(says)
+  /** The page says it signs up or subscribes, not in. */
+  const signingUp = (says) => /sign ?up|register|create|join|subscribe|newsletter|registrier|erstellen|inscri|créer|abonn|regist|crear|criar|suscrib|assinar|iscriviti|crea |aanmaken|abonneer|zarejestruj|utwórz|załóż|subskryb|регистр|создать|подпис|реєстр|створити|підпис/iu.test(says)
+  /** The page says it signs in (a username-first page that doesn't mark its field as the username). */
+  const signsIn = (says) => /(?<!\p{L})((sign|log) ?(in|on)|anmelden|einloggen|anmeldung|se connecter|connexion|iniciar sesi[oó]n|acceder|iniciar sessão|entrar|accedi|accesso|inloggen|aanmelden|zaloguj|logowanie|войти|вход|увійти|вхід)(?!\p{L})/iu.test(says)
+
+  return { classify, profile, value, option, KIND, rgba, over, contrast, edited, movesOn, signingUp, signsIn }
 })()

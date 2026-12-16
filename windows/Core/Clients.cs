@@ -21,15 +21,18 @@ internal interface IClientPrompts
 
 /// <summary>
 /// A program paired with the app: the browser extension in one browser profile (<see cref="Cli"/> false), which may
-/// only ask questions, or the CLI, which may only ask for a session.
+/// only ask questions, or the CLI, which may only ask for a session. <see cref="Sig"/> holds, for each account open when
+/// it paired, <c>account id=HMAC</c> of the rest under that account's Account Key, comma-separated: any program of this
+/// Windows user can write <c>plaintext.json</c>, but only one holding an Account Key (the app unlocked, or a CLI with
+/// the session the app lent it) can sign a pairing.
 /// </summary>
-internal sealed record Paired(string Id, string Name, string Hash, long Added, bool Cli = false);
+internal sealed record Paired(string Id, string Name, string Hash, long Added, bool Cli = false, string? Sig = null);
 
 /// <summary>
 /// The other programs on this PC that use the app's vaults (DESIGN "Unlocking through the desktop app"): the browser
 /// extension through its native-messaging host, and the CLI. Each pairs once, both sides showing the same code, and
 /// every message then carries its pairing secret; an unpaired program gets nothing but a pairing prompt. A paired
-/// one unlocks after Windows Hello (or the app's own prompt) names it, and stays unlocked until the app locks. The
+/// browser is unlocked whenever the app is (once its pairing's signature checks out), with no prompt of its own. The
 /// extension only asks questions (the shapes of Safari's handler: status, list, fill, item, totp), so no key or token
 /// reaches the browser; the CLI asks for the app's session of one account, with a prompt every time.
 /// </summary>
@@ -41,8 +44,10 @@ internal sealed class Clients(Model model, IClientPrompts prompts)
     public static TimeSpan Wait = TimeSpan.FromMinutes(2);
     const string Key = "pairedClients";
 
-    /// <summary>Pairing id → the lock epoch it was unlocked in: any lock since locks it again.</summary>
-    readonly Dictionary<string, int> unlocked = [];
+    /// <summary>Pairing id → the lock epoch its signature was checked in, and the pairing as it was checked: any lock since checks it again.</summary>
+    readonly Dictionary<string, (int Epoch, Paired P)> unlocked = [];
+    /// <summary>Pairings whose prompt is up, by id: the person's answer, which <c>pairWait</c> waits for.</summary>
+    readonly Dictionary<string, Task> pending = [];
     /// <summary>One prompt at a time: Windows Hello shows one, and a second dialog can't open over the first.</summary>
     readonly SemaphoreSlim asking = new(1, 1);
 
@@ -68,10 +73,13 @@ internal sealed class Clients(Model model, IClientPrompts prompts)
         Save(Paired.Where(p => p.Id != id));
     }
 
-    /// <summary>The 8 digits both sides show while pairing: the first 32 bits of the secret's SHA-256, as cli/src/app.rs makes them.</summary>
-    public static string Code(string secret)
+    /// <summary>
+    /// The 8 digits both sides show while pairing: the first 32 bits of the SHA-256 of the secret and then the app's
+    /// nonce, as cli/src/app.rs makes them.
+    /// </summary>
+    public static string Code(string secret, string nonce)
     {
-        var h = SHA256.HashData(Encoding.UTF8.GetBytes(secret));
+        var h = SHA256.HashData(Encoding.UTF8.GetBytes(secret + nonce));
         var n = ((uint)h[0] << 24 | (uint)h[1] << 16 | (uint)h[2] << 8 | h[3]) % 100_000_000;
         return $"{n / 10_000:D4} {n % 10_000:D4}";
     }
@@ -88,7 +96,61 @@ internal sealed class Clients(Model model, IClientPrompts prompts)
         return p != null && CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(p.Hash), hash) ? p : null;
     }
 
-    bool Open(Paired p) => !model.Locked && unlocked.TryGetValue(p.Id, out var e) && e == model.Epoch;
+    bool Open(Paired p) => !p.Cli && !model.Locked && unlocked.TryGetValue(p.Id, out var e) && e.Epoch == model.Epoch && e.P == p;
+
+    /// <summary>
+    /// A paired browser reads the vaults whenever the app is unlocked, once <see cref="Trust"/> finds its pairing signed
+    /// (checked once each unlock). It used to need a prompt of its own after the app's unlock (Windows Hello again,
+    /// right after the one that unlocked the app); but that guarded nothing the pairing doesn't: between that prompt
+    /// and the app's next lock its secret alone was enough anyway (DESIGN "What it guarantees").
+    /// </summary>
+    async Task Admit(Paired p)
+    {
+        if (p.Cli || model.Locked || Open(p)) return;
+        var epoch = model.Epoch;
+        await Trust(p);
+        Still(p);
+        if (!model.Locked && model.Epoch == epoch) unlocked[p.Id] = (epoch, p);
+    }
+
+    /// <summary>This pairing's HMAC under <paramref name="account"/>'s Account Key.</summary>
+    async Task<byte[]> Mac(string account, Paired p)
+    {
+        var u = await model.Call(c => c.UnlockData(account));
+        try { return HMACSHA256.HashData(u.AccountKey, Encoding.UTF8.GetBytes($"plaintext paired program\0{p.Id}\0{p.Name}\0{p.Hash}\0{p.Added}\0{p.Cli}")); }
+        finally { CryptographicOperations.ZeroMemory(u.AccountKey); }
+    }
+
+    static Dictionary<string, string> Sigs(Paired p) =>
+        (p.Sig ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).Select(x => x.Split('=', 2)).Where(x => x.Length == 2).GroupBy(x => x[0]).ToDictionary(g => g.Key, g => g.First()[1]);
+
+    /// <summary>
+    /// The pairing as the app made it: signed under an open account. One that no signed-in account signed (written into
+    /// <c>plaintext.json</c> by another program, or paired before pairings were signed) is removed, and pairs again.
+    /// Once the app is unlocked for it: a window that came up for this stays up when it's refused.
+    /// </summary>
+    async Task Trust(Paired p)
+    {
+        try
+        {
+            var sigs = Sigs(p);
+            foreach (var a in model.Accounts)
+            {
+                if (!sigs.TryGetValue(a.Id, out var sig) || !Hex(sig, 32)) continue;
+                var mac = await Mac(a.Id, p);
+                if (CryptographicOperations.FixedTimeEquals(Convert.FromHexString(sig), mac)) return;
+            }
+            if (model.Known.Any(k => sigs.ContainsKey(k.Id) && model.Account(k.Id) == null))
+                throw new Refusal("locked", "Unlock all your accounts in Plaintext, then try again.");
+            Remove(p.Id);
+            throw new Refusal("unpaired", "This isn't paired with the Plaintext app. Pair it again.");
+        }
+        catch (Exception)
+        {
+            prompts.KeepShown();
+            throw;
+        }
+    }
 
     /// <summary>The answer to one message, as the channel sends it back: <c>{"ok": …}</c> or <c>{"error": {name, message}}</c>.</summary>
     public async Task<JsonObject> Answer(JsonNode? msg)
@@ -120,15 +182,32 @@ internal sealed class Clients(Model model, IClientPrompts prompts)
     {
         var action = Str(msg, "action");
         var (id, secret) = (Str(msg?["client"], "id"), Str(msg?["client"], "secret"));
-        if (action == "pair") return await Pair(Str(msg, "name"), id, secret, Str(msg, "kind") == "cli");
+        switch (action)
+        {
+            case "pairStart": return await PairStart(Str(msg, "name"), id, secret, Str(msg, "kind") == "cli");
+            case "pairWait":
+                if (pending.TryGetValue(id, out var wait)) await wait;
+                return Find(id, secret) != null ? true : throw new Refusal("refused", "Plaintext didn't pair with it.");
+            // Clients from before pairStart, whose code came from their own secret alone: another program that saw the
+            // code could make up a secret with the same one.
+            case "pair": throw new Refusal("refused", "This version can't pair with the Plaintext app. Update it, then pair again.");
+        }
         // Nothing, not even which accounts are here, for a program that isn't paired.
         var p = Find(id, secret) ?? throw new Refusal("unpaired", "This isn't paired with the Plaintext app. Pair it again.");
         switch (action)
         {
-            case "status": return Status(p);
+            case "status":
+                // Signed by an account that's locked: locked to it, until that account unlocks too.
+                try { await Admit(p); }
+                catch (Refusal r) when (r.Name == "locked") { }
+                return Status(p);
             // A browser's secret sits in its profile: it never gets a session, and the CLI never reads items.
             case "unlock" when !p.Cli: return await Unlock(p);
-            case "lock": unlocked.Remove(p.Id); return true; // this program only: the app stays as it is
+            // The popup's Lock: a browser is unlocked whenever the app is, so locking it locks the app. (The CLI keeps
+            // the session it was lent, and forgets it on its own.)
+            case "lock":
+                if (!p.Cli && !model.Locked) model.Lock();
+                return true;
             case "unpair": Remove(p.Id); return true;
             // The popup's Open Plaintext: the window comes forward and stays, as the person asked for it.
             case "open": prompts.ShowUnlock(); prompts.KeepShown(); return true;
@@ -149,6 +228,7 @@ internal sealed class Clients(Model model, IClientPrompts prompts)
         // Everything below reads the vaults. None of it counts as activity: a program could otherwise keep the app
         // from locking itself.
         if (p.Cli) throw new Refusal("refused", "Do this in the Plaintext app.");
+        await Admit(p);
         if (!Open(p)) throw new Refusal("locked", "Unlock Plaintext first.");
         var (account, vault, item) = (Str(msg, "key"), Str(msg, "vault"), Str(msg, "id"));
         switch (action)
@@ -192,23 +272,71 @@ internal sealed class Clients(Model model, IClientPrompts prompts)
         throw new Refusal("refused", "Do this in the Plaintext app.");
     }
 
-    async Task<JsonNode?> Pair(string name, string id, string secret, bool cli)
+    /// <summary>
+    /// Ask the person whether to pair, showing a code made with a nonce the app picks only now that the program's secret
+    /// is here (DESIGN "Pairing"); answers with the nonce, so the program can show the code too, while the prompt stays
+    /// up. The app unlocks first: the pairing is signed under the open accounts (<see cref="Paired.Sig"/>).
+    /// </summary>
+    async Task<JsonNode?> PairStart(string name, string id, string secret, bool cli)
     {
         if (!Hex(id, 16) || !Hex(secret, 32)) throw new Refusal("refused", "That pairing request is malformed.");
         // Shown in the app's prompts: one short line of printable text. A CLI pairing gets sessions, so it can't
         // call itself "Chrome" in them.
         name = cli ? "Plaintext CLI" : new string([.. name.Where(c => !char.IsControl(c))]).Trim();
         name = name.Length == 0 ? "A program on this PC" : name.Length > 40 ? name[..40] : name;
-        await Turn();
+        var epoch = await Unlocked();
+        try { await Turn(); }
+        catch (Exception)
+        {
+            prompts.KeepShown();
+            throw;
+        }
+        if (model.Locked || model.Epoch != epoch)
+        {
+            asking.Release();
+            prompts.KeepShown();
+            throw new Refusal("locked", "Plaintext locked meanwhile. Try again.");
+        }
+        // Signed before the prompt: the window going back to the notification area after it may lock the app (Auto-lock:
+        // Immediately), which would leave nothing to sign with once the person chose Pair.
+        var p = new Paired(id, name, Hash(secret), DateTimeOffset.UtcNow.ToUnixTimeSeconds(), cli);
+        var sigs = new List<string>();
         try
         {
-            if (!await prompts.Pair(name, Code(secret))) throw new Refusal("refused", "Plaintext didn't pair with it.");
+            foreach (var a in model.Accounts) sigs.Add($"{a.Id}={Convert.ToHexStringLower(await Mac(a.Id, p))}");
+            if (model.Locked || model.Epoch != epoch) throw new Refusal("locked", "Plaintext locked meanwhile. Try again.");
+            if (sigs.Count == 0) throw new Refusal("locked", "Unlock an account in Plaintext, then try again.");
         }
-        finally { asking.Release(); }
-        // A new pairing under an old id starts locked: whoever holds it now hasn't unlocked yet.
-        unlocked.Remove(id);
-        Save(Paired.Where(p => p.Id != id).Append(new Paired(id, name, Hash(secret), DateTimeOffset.UtcNow.ToUnixTimeSeconds(), cli)));
-        return true;
+        catch (Exception)
+        {
+            asking.Release();
+            prompts.KeepShown();
+            throw;
+        }
+        p = p with { Sig = string.Join(',', sigs) };
+        var nonce = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16));
+        var answered = new TaskCompletionSource();
+        pending[id] = answered.Task;
+        _ = Ask();
+        return new JsonObject { ["nonce"] = nonce };
+
+        async Task Ask()
+        {
+            try
+            {
+                if (!await prompts.Pair(name, Code(secret, nonce))) return;
+                // A new pairing under an old id starts locked: whoever holds it now hasn't unlocked yet.
+                unlocked.Remove(id);
+                Save(Paired.Where(x => x.Id != id).Append(p));
+            }
+            catch (Exception) { /* not paired: pairWait says so */ }
+            finally
+            {
+                asking.Release();
+                if (pending.TryGetValue(id, out var t) && t == answered.Task) pending.Remove(id);
+                answered.SetResult();
+            }
+        }
     }
 
     JsonObject Status(Paired p)
@@ -275,13 +403,12 @@ internal sealed class Clients(Model model, IClientPrompts prompts)
         // The app locks whenever another window comes to the front, the browser's included: nothing could ever fill.
         if (model.Store.AutoLockMinutes == 0)
             throw new Refusal("refused", $"Plaintext locks as soon as you switch apps, so {p.Name} can't fill from it. In Plaintext's Settings, set Auto-lock to a time instead of Immediately.");
+        // With the app locked, its window comes up and the person unlocks it there, which unlocks the browser too.
         if (!Open(p))
         {
-            var epoch = await Unlocked();
-            // Asked only if another of its questions didn't unlock it meanwhile.
-            await Allowed($"Let {p.Name} fill from your Plaintext vaults until Plaintext locks?", epoch, () => Open(p));
-            Still(p);
-            unlocked[p.Id] = epoch;
+            await Unlocked();
+            await Admit(p);
+            if (!Open(p)) throw new Refusal("locked", "Plaintext locked meanwhile. Try again.");
         }
         return new JsonArray([.. model.Accounts.Select(a => (JsonNode?)new JsonObject { ["key"] = a.Id, ["ok"] = true })]);
     }
@@ -302,6 +429,7 @@ internal sealed class Clients(Model model, IClientPrompts prompts)
             prompts.KeepShown();
             throw new Refusal("locked", $"{username} on {Text.Host(server)} is locked in Plaintext. Unlock it there, then try again.");
         }
+        await Trust(p);
         // Taken before the prompt: the window going back to the notification area after it may lock the app (Auto-lock:
         // Immediately), which would refuse this. It's handed over only once allowed in this same epoch, and wiped as
         // soon as the app locks while the prompt is up.
