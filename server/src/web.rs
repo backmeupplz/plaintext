@@ -39,10 +39,15 @@ const FILES: &[(&str, &[u8])] = include!("web_bundle.rs");
 /// Where `/app/` sends people on a server that served the web app once and stopped.
 const MOVED: &str = "https://getplaintext.org/app/";
 
+/// Tells a browser to drop everything pages at this address saved in it (not cookies; the server sets none).
+pub const CLEAR: (&str, &str) = ("clear-site-data", "\"storage\"");
+
 pub fn routes(on: bool, moved: bool) -> Router {
     if moved {
-        // Temporary, so a browser asks again if the operator turns the app back on.
-        let go = || async { Redirect::temporary(MOVED) };
+        // Temporary, so a browser asks again if the operator turns the app back on. The browser also drops what
+        // the copy served here saved under this address (the Secret Key sealed under the password, the vaults'
+        // sealed copies), so no page served from here later can read it.
+        let go = || async { ([CLEAR], Redirect::temporary(MOVED)) };
         return Router::new().route("/app", get(go)).route("/app/", get(go)).route("/app/{*path}", get(go));
     }
     if !on {
@@ -227,13 +232,21 @@ mod tests {
         for path in ["/app", "/app/", "/app/index.html", "/app/a/b.js"] {
             let r = send(&agent, "GET", &format!("{url}{path}"), &[]);
             assert_eq!((r.status().as_u16(), r.headers()["location"].to_str().unwrap()), (307, super::MOVED), "{path}");
+            assert_eq!(r.headers()["clear-site-data"], "\"storage\"", "{path}");
         }
-        // The server's own address shows its page, and the API still answers.
-        assert_eq!(send(&agent, "GET", &format!("{url}/"), &[]).status(), 200);
-        assert_eq!(send(&agent, "GET", &format!("{url}/v1/info"), &[]).status(), 200);
+        // The server's own address shows its page (people bookmarked it too: it used to open the app), and the API
+        // still answers, without the header.
+        let home = send(&agent, "GET", &format!("{url}/"), &[]);
+        assert_eq!((home.status().as_u16(), home.headers()["clear-site-data"].to_str().unwrap()), (200, "\"storage\""));
+        let info = send(&agent, "GET", &format!("{url}/v1/info"), &[]);
+        assert_eq!((info.status().as_u16(), info.headers().get("clear-site-data")), (200, None));
         // A server that never served it has nothing there.
         let (url, agent, _rt) = start(false);
         assert_eq!(send(&agent, "GET", &format!("{url}/app/"), &[]).status(), 404);
+        assert!(send(&agent, "GET", &format!("{url}/"), &[]).headers().get("clear-site-data").is_none());
+        // And one that serves it never tells a browser to drop what it saved.
+        let (url, agent, _rt) = start(true);
+        assert!(send(&agent, "GET", &format!("{url}/app/"), &[]).headers().get("clear-site-data").is_none());
     }
 
     #[test]

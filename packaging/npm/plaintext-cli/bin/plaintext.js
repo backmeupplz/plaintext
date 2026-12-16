@@ -2,7 +2,8 @@
 // Runs the plaintext binary from the plaintext-cli-<os>-<cpu> package npm installed for this machine.
 const { spawnSync } = require("node:child_process");
 
-const pkg = `plaintext-cli-${process.platform}-${process.arch}`;
+// Windows is plaintext-cli-windows-x64: npm refuses the name win32-x64 as spam
+const pkg = `plaintext-cli-${process.platform === "win32" ? "windows" : process.platform}-${process.arch}`;
 let bin;
 try {
   bin = require.resolve(`${pkg}/bin/plaintext${process.platform === "win32" ? ".exe" : ""}`);

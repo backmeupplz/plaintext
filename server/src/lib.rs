@@ -1063,7 +1063,14 @@ fn app(db: Connection, cfg: Config) -> Router {
         // What a browser opening the server's address sees, as self-hosting dashboards do: where the web app is
         // served here, the app; otherwise a static page saying how to connect.
         .route("/", get(move || async move {
-            if web { axum::response::Redirect::to("/app/").into_response() } else { page(home.as_ref().to_owned(), "text/html; charset=utf-8") }
+            if web {
+                axum::response::Redirect::to("/app/").into_response()
+            } else if web_moved {
+                // This address opened the app while it was served here, so it is bookmarked too (`web::routes`).
+                ([web::CLEAR], page(home.as_ref().to_owned(), "text/html; charset=utf-8")).into_response()
+            } else {
+                page(home.as_ref().to_owned(), "text/html; charset=utf-8")
+            }
         }))
         // Lets Plaintext's iPhone, iPad and Mac app ask a security key for this host's RP ID, where the app
         // names it among its associated domains (Plaintext Cloud: DESIGN "Where security keys work").
