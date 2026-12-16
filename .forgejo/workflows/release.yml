@@ -57,7 +57,8 @@
 # Linux builds are static musl binaries (the CLI links libudev-zero, for security keys, built from source by the same
 # zig) and Windows is the GNU target, all cross-compiled with zig; the image is the Linux server binary alone on an
 # empty base, assembled by packaging/image.sh without a Docker daemon (jobs have none).
-# Pull requests that touch the release tooling run the build job only, so a release is never its first build.
+# Pull requests that touch the release tooling run the build jobs (mac-app's too, for backmeupplz's), so a release is
+# never its first build.
 # Dependency updates run it once merged, on main: these builds take far longer than PR CI may (ci.yml builds and tests
 # every change), and a dependency that breaks a target then shows up hours, not minutes, before a release.
 # Actions are pinned to commits and every downloaded tool to a checksum, rustup-init too (packaging/rustup-init.sh).
@@ -264,9 +265,10 @@ jobs:
   # The Mac app for downloading outside the App Store: plaintext-macos.dmg, signed with the Developer ID certificate,
   # notarized and stapled (apple/release.sh --direct). A fresh clone with its history (the build number is the commit
   # count) and Rust next to it, built with an empty environment, as in build; Xcode is the runner's. Not on pushes to
-  # main: apple.yml builds the app for every change, and a release's run notarizes the same thing.
+  # main: apple.yml builds the app for every change, and a release's run notarizes the same thing. On pull requests
+  # only backmeupplz's: this job puts the Developer ID key on the runner, and Renovate's changes can't touch the app.
   mac-app:
-    if: (github.event_name == 'release' && startsWith(github.event.release.tag_name, 'v')) || contains(fromJSON('["backmeupplz","renovate","claude"]'), github.event.pull_request.user.login)
+    if: (github.event_name == 'release' && startsWith(github.event.release.tag_name, 'v')) || contains(fromJSON('["backmeupplz"]'), github.event.pull_request.user.login)
     runs-on: macos-26
     timeout-minutes: 150 # a cold release build of the Rust library for both Macs, then at most 70 minutes of notary
     steps:
@@ -296,12 +298,12 @@ jobs:
           [ "v$version" = "$TAG" ] || { echo "Cargo.toml says $version, the tag is $TAG"; exit 1; }
       - name: No Cargo or rustup config left behind by earlier jobs
         run: '"$SRC/packaging/check-build-dir.sh" "$SRC"'
-      - name: Rust stable for both Macs next to the clone
+      - name: Rust, RUST above, for both Macs next to the clone
         run: |
           tools=$(dirname "$SRC")
-          /usr/bin/curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs -o "$tools/rustup-init.sh"
+          env -i PATH=/usr/bin:/bin:/usr/sbin:/sbin sh "$SRC/packaging/rustup-init.sh" "$tools"
           env -i xcrun_nocache=1 HOME="$tools" PATH=/usr/bin:/bin:/usr/sbin:/sbin CARGO_HOME="$tools/cargo" RUSTUP_HOME="$tools/rustup" \
-            sh "$tools/rustup-init.sh" -y --no-modify-path --profile minimal --default-toolchain stable \
+            "$tools/rustup-init" -y --no-modify-path --profile minimal --default-toolchain "$RUST" \
             --target aarch64-apple-darwin --target x86_64-apple-darwin
       # first, so no build script, proc macro or uniffi-bindgen (dependencies' code) runs while the keys are on disk (the
       # archive after it runs only our own build phases and the pinned Swift packages' sandboxed manifests)
