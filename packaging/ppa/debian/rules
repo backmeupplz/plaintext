@@ -1,0 +1,42 @@
+#!/usr/bin/make -f
+# Builds the command line and the desktop app from the crates in debian/vendor.tar.xz: Launchpad's builders have no
+# network. The Rust is Ubuntu's versioned one (the same version as in debian/control), new enough for Cargo.lock.
+export PATH := /usr/lib/rust-1.97/bin:$(PATH)
+export CARGO_HOME := $(CURDIR)/debian/cargo-home
+version := $(shell dpkg-parsechangelog -S Version | sed 's/-[^-]*$$//')
+app := debian/plaintext-desktop/usr
+id := com.borodutch.Plaintext
+
+%:
+	dh $@
+
+override_dh_auto_configure:
+	tar -xJf debian/vendor.tar.xz
+	mkdir -p $(CARGO_HOME)
+	printf '[source.crates-io]\nreplace-with = "vendored"\n[source.vendored]\ndirectory = "$(CURDIR)/vendor"\n[net]\noffline = true\n' > $(CARGO_HOME)/config.toml
+
+override_dh_auto_build:
+	cargo build --release --locked -p plaintext-cli
+	cargo build --release --locked --manifest-path linux/Cargo.toml
+
+override_dh_auto_test:
+
+override_dh_auto_clean:
+	rm -rf vendor target linux/target $(CARGO_HOME)
+
+# The app as linux/packaging/build.sh lays it out in its tarball.
+override_dh_auto_install:
+	install -Dm755 target/release/plaintext debian/plaintext/usr/bin/plaintext
+	install -Dm755 -t $(app)/bin linux/target/release/plaintext-desktop linux/target/release/plaintext-native-host
+	install -Dm644 -t $(app)/share/applications linux/packaging/$(id).desktop
+	install -Dm644 -t $(app)/share/icons/hicolor/scalable/apps linux/packaging/$(id).svg
+	install -Dm644 -t $(app)/share/icons/hicolor/256x256/apps linux/packaging/$(id).png
+	install -Dm644 -t $(app)/share/polkit-1/actions linux/$(id).policy
+	# from 0.1.9 (PPA_REF can point at an older tag)
+	[ ! -f client/brands/LICENSE.md ] || install -Dm644 client/brands/LICENSE.md $(app)/share/doc/plaintext-desktop/BRANDS.md
+	mkdir -p $(app)/share/metainfo
+	sed -e 's/@VERSION@/$(version)/' -e "s/@DATE@/$$(date -u -d @$(SOURCE_DATE_EPOCH) +%F)/" \
+	  linux/packaging/$(id).metainfo.xml > $(app)/share/metainfo/$(id).metainfo.xml
+
+# Cargo.toml builds with strip = true, so there's nothing to split off.
+override_dh_dwz override_dh_strip:

@@ -1,0 +1,82 @@
+# The plaintext snap: the command line (`plaintext`) and the desktop app (`plaintext.desktop`), from a release's own
+# files, which packaging/snap/build.sh unpacks into cli/ and app/ next to a copy of this file. The app's tarball is
+# built on Ubuntu 24.04 against GTK 4.14 and libadwaita 1.5, which the gnome extension's runtime for core24 has.
+# Strict confinement, so a few things the .deb has don't work in the snap:
+#   fingerprint unlock    snapd has no interface for fprintd
+#   face unlock           its polkit action can only come from a package
+#   the browser extension the browsers can't start a program inside a snap
+#   `plaintext run`       commands run inside the snap, so they see its files, not the system's
+# Interfaces beyond network, home and the gnome extension's own, which connect by themselves (until the store grants
+# auto-connection, each takes a `sudo snap connect plaintext:<name>`):
+#   password-manager-service  the Secret Key and the unlocked session in the desktop's keyring: without it the command
+#                             line can't sign in, and the app keeps them in 0600 files
+#   u2f-devices               security keys, for signing in
+#   login-session-observe     locking before the computer sleeps (logind's PrepareForSleep)
+#   login-session-control     locking with the screen (the session's Lock signal and LockedHint)
+# and the slot session-bus-name below, which the store reviews by hand.
+name: plaintext
+title: Plaintext
+version: "@VERSION@"
+summary: Passwords encrypted on your devices before any server sees them
+description: |
+  Plaintext is a password manager for a server you don't trust. Every item is encrypted on your devices with a key
+  derived from your password and a Secret Key that the server never sees, so a stolen database, a curious admin or a
+  compromised host sees only ciphertext. Use Plaintext Cloud or run the server yourself.
+
+  Keep logins, notes, cards, files and one-time codes in vaults you can share with family, teammates and AI agents,
+  with roles, expiry and an audit log, and copy secrets to a clipboard that clears itself.
+
+  This snap has the desktop app and the plaintext command line, which also serves AI agents over MCP. The command line
+  keeps your Secret Key in your desktop's keyring, which it can reach once you run
+  sudo snap connect plaintext:password-manager-service (the app uses the keyring too, or a private file without it).
+  To have the app lock when your screen locks or the computer sleeps, also connect login-session-control and
+  login-session-observe the same way. Commands that the command line or an agent runs with your secrets run inside the
+  snap, so they can't use programs installed on your system.
+license: MIT
+website: https://getplaintext.org
+contact: https://github.com/backmeupplz/plaintext/issues
+issues: https://github.com/backmeupplz/plaintext/issues
+source-code: https://github.com/backmeupplz/plaintext
+icon: app/usr/share/icons/hicolor/256x256/apps/com.borodutch.Plaintext.png
+base: core24
+grade: stable
+confinement: strict
+platforms:
+  amd64:
+
+# GApplication owns the app's id on the session bus, which AppArmor allows only through a slot like this
+slots:
+  session-bus-name:
+    interface: dbus
+    bus: session
+    name: com.borodutch.Plaintext
+
+apps:
+  plaintext:
+    command: bin/plaintext
+    plugs: [network, home, password-manager-service, u2f-devices]
+  desktop:
+    command: usr/bin/plaintext-desktop
+    common-id: com.borodutch.Plaintext
+    desktop: usr/share/applications/com.borodutch.Plaintext.desktop
+    extensions: [gnome]
+    plugs: [network, home, password-manager-service, u2f-devices, login-session-observe, login-session-control]
+    slots: [session-bus-name]
+
+parts:
+  cli:
+    plugin: dump
+    source: cli
+    organize:
+      plaintext: bin/plaintext
+  app:
+    plugin: dump
+    source: app
+    # what the snap has no use for: the polkit action (see above)
+    prime: [-usr/share/polkit-1]
+
+lint:
+  ignore:
+    # GTK, libadwaita, cairo and pango come from the gnome extension's runtime snap when it runs
+    - library:
+        - usr/bin/plaintext-desktop

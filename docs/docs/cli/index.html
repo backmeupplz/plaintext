@@ -93,6 +93,9 @@ gpgkey=https://git.borodutch.com/api/packages/backmeupplz/rpm/repository.key
 REPO
 sudo dnf install plaintext
 sudo dnf install plaintext-desktop   <span class="c"># the desktop app, x86-64 only</span></code></pre>
+<p>On Ubuntu 24.04 LTS and 26.04 LTS you can use our PPA instead, which Launchpad builds from source for x86-64 and 64-bit ARM, the desktop app included, and signs with its own key:</p>
+<pre><code>sudo add-apt-repository ppa:borodutch/plaintext
+sudo apt install plaintext plaintext-desktop</code></pre>
 <p>Every release also carries the <code>.deb</code> and <code>.rpm</code> files themselves, and the AUR has <code>plaintext-bin</code> and <code>plaintext-desktop-bin</code>.</p>
 
 <h3 id="verify">Checking a release yourself</h3>

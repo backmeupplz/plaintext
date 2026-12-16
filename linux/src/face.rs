@@ -65,6 +65,10 @@ pub const NO_ANSWER: &str = "Your system's authentication service (polkit) didn'
 /// Why face unlock can't work here, or None when it can: Howdy is in polkit's PAM stack, the action is installed,
 /// and polkit would ask (a rule that lets it through without asking would open the vaults for anyone).
 pub async fn missing() -> Option<&'static str> {
+    // Nor can a snap: snapd's polkit interface is for snaps the store trusts with it.
+    if crate::store::in_snap() {
+        return Some("Face unlock needs Plaintext's polkit action, which the snap can't install. Plaintext's other Linux packages include it.");
+    }
     if !stack_has_howdy(&PAM_DIRS.map(Path::new), "polkit-1", 0) {
         return Some("Howdy isn't set up for your system's authentication prompts (polkit) on this computer.");
     }

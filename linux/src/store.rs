@@ -297,6 +297,12 @@ impl Settings {
     }
 }
 
+/// Whether this is the plaintext snap. Not just `SNAP`: classic snaps (an editor's terminal, say) pass that on to
+/// whatever they start.
+pub fn in_snap() -> bool {
+    std::env::var_os("SNAP_NAME").is_some_and(|n| n == "plaintext")
+}
+
 /// An account id as a file name: ids are hex, and anything else can't name a file outside the folder.
 pub fn safe_name(account: &str) -> String {
     account.chars().filter(char::is_ascii_alphanumeric).collect()

@@ -217,6 +217,9 @@ fn call(s: &mut S, name: &str, a: &Value) -> Res<String> {
             let mut c = std::process::Command::new(prog);
             c.args(rest).env_remove("PLAINTEXT_AGENT_KEY").stdin(std::process::Stdio::null());
             if let Some(d) = arg(a, "cwd") {
+                if !std::path::Path::new(d).is_dir() {
+                    return Err(format!("{d} isn't a folder Plaintext can see").into());
+                }
                 c.current_dir(d);
             }
             let mut secrets = Vec::new();
@@ -226,7 +229,7 @@ fn call(s: &mut S, name: &str, a: &Value) -> Res<String> {
                 secrets.extend(spellings(&v, &username));
                 c.env(k, v);
             }
-            let out = c.output()?;
+            let out = c.output().map_err(|e| crate::spawn_error(prog, e))?;
             let mut text = format!("exit code {}\n{}{}", out.status.code().unwrap_or(-1), String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
             // Longest first, so a secret inside a longer encoded form doesn't break the match.
             secrets.sort_by_key(|v| std::cmp::Reverse(v.len()));

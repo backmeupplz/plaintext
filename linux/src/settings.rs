@@ -36,9 +36,11 @@ pub fn settings(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>) {
     page.add(&vaults);
     let clients = adw::PreferencesGroup::new();
     clients.set_title("Browsers and the CLI");
-    clients.set_description(Some(
-        "The Plaintext extension in Chrome, Chromium, Brave, Edge, Vivaldi or Firefox can fill from your vaults through this app, and the plaintext CLI can unlock through it. Pair the extension in its settings, or run plaintext pair. Plaintext asks you each time one of them unlocks.",
-    ));
+    clients.set_description(Some(if crate::store::in_snap() {
+        "The plaintext CLI in this snap can unlock through this app: run plaintext pair. Plaintext asks you each time it unlocks. Browsers can't reach an app inside a snap, so the Plaintext extension needs one of Plaintext's other Linux packages."
+    } else {
+        "The Plaintext extension in Chrome, Chromium, Brave, Edge, Vivaldi or Firefox can fill from your vaults through this app, and the plaintext CLI can unlock through it. Pair the extension in its settings, or run plaintext pair. Plaintext asks you each time one of them unlocks."
+    }));
     let client_list = boxed_list();
     clients.add(&client_list);
     // Drawn again after what changes them here (an unlock, a sign-out, a new vault, a pairing).
@@ -241,7 +243,9 @@ fn quick_group(model: &Rc<Model>) -> adw::PreferencesGroup {
     g.set_description(Some("A small search window over your unlocked vaults, to copy a username, password or one-time code into another app. It copies; it can't type into other apps on Linux."));
     let keep = adw::SwitchRow::new();
     keep.set_title("Keep running in the background");
-    keep.set_subtitle(if crate::tray::shown() {
+    keep.set_subtitle(if crate::tray::shown() && crate::store::in_snap() {
+        "When its window closes, Plaintext stays in the tray, for Quick Access."
+    } else if crate::tray::shown() {
         "When its window closes, Plaintext stays in the tray, for Quick Access and the browser extension."
     } else {
         "Your panel shows no tray icons right now, so closing the window quits Plaintext. On GNOME, the AppIndicator extension adds a tray."
@@ -259,7 +263,11 @@ fn quick_group(model: &Rc<Model>) -> adw::PreferencesGroup {
     // follows the switch above.
     let lock = adw::SwitchRow::new();
     lock.set_title("Lock when the window closes");
-    lock.set_subtitle("Off, Plaintext stays unlocked in the tray until the idle time or a screen lock, so your browser keeps filling.");
+    lock.set_subtitle(if crate::store::in_snap() {
+        "Off, Plaintext stays unlocked in the tray until the idle time or a screen lock, so Quick Access opens without a prompt."
+    } else {
+        "Off, Plaintext stays unlocked in the tray until the idle time or a screen lock, so your browser keeps filling."
+    });
     lock.set_active(model.settings.borrow().lock_on_close);
     keep.bind_property("active", &lock, "sensitive").sync_create().build();
     let m = model.clone();

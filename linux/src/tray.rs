@@ -172,7 +172,12 @@ pub async fn start(on: impl Fn(Action) + 'static, unlocked: impl Fn() -> bool + 
                 "Status" => "Active".to_variant(),
                 "WindowId" => 0i32.to_variant(),
                 "IconName" => crate::APP_ID.to_variant(),
-                "IconThemePath" => "".to_variant(),
+                // The panel looks the icon up outside the snap, where only the snap's own folder has it.
+                "IconThemePath" => match std::env::var("SNAP") {
+                    Ok(snap) if crate::store::in_snap() => format!("{snap}/usr/share/icons"),
+                    _ => String::new(),
+                }
+                .to_variant(),
                 "ItemIsMenu" => false.to_variant(),
                 "Menu" => glib::variant::ObjectPath::try_from(MENU_PATH.to_string()).expect("a path").to_variant(),
                 _ => ("", Vec::<(i32, i32, Vec<u8>)>::new(), "Plaintext", "").to_variant(),

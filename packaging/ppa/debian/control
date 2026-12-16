@@ -1,0 +1,36 @@
+Source: plaintext
+Section: utils
+Priority: optional
+Maintainer: Nikita Kolmogorov <ubuntu@borodutch.com>
+Build-Depends: debhelper-compat (= 13),
+               cargo-1.97,
+               rustc-1.97,
+               libstd-rust-1.97-dev,
+               pkg-config,
+               libudev-dev,
+               libgtk-4-dev (>= 4.14),
+               libadwaita-1-dev (>= 1.5),
+               libdbus-1-dev,
+Standards-Version: 4.6.2
+Homepage: https://getplaintext.org
+Vcs-Browser: https://github.com/backmeupplz/plaintext
+Vcs-Git: https://github.com/backmeupplz/plaintext.git
+Rules-Requires-Root: no
+
+Package: plaintext
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}
+Suggests: gnome-keyring
+Description: post-quantum, end-to-end encrypted password manager: command line
+ Plaintext keeps passwords, passkeys, one-time codes and files in vaults that are
+ encrypted on your devices before any server sees them. This is its command line
+ and MCP server.
+
+Package: plaintext-desktop
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}
+Recommends: librsvg2-common
+Suggests: plaintext, fprintd, gnome-keyring, howdy
+Description: password manager that encrypts your vaults before any server sees them
+ The Plaintext desktop app for Linux (GTK 4 and libadwaita), with the browser
+ extension's native-messaging host and fingerprint and face unlock.

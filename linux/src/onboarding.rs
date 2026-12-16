@@ -651,6 +651,9 @@ fn kit_page(flow: &Rc<Flow>) -> adw::NavigationPage {
 /// What this computer's fingerprint unlock can do, for the onboarding step and Settings: None when it works.
 pub fn fingerprint_missing(model: &Model, s: &fprint::Status) -> Option<&'static str> {
     match s {
+        fprint::Status::NoReader if crate::store::in_snap() => {
+            Some("The snap can't reach your system's fingerprint service, so you'll type your password to unlock. Plaintext's other Linux packages have fingerprint unlock.")
+        }
         fprint::Status::NoReader => Some("This computer has no fingerprint reader set up, so you'll type your password to unlock."),
         fprint::Status::NotEnrolled => Some(
             "No fingerprint is set up on this computer yet, so you'll type your password to unlock. Add one in your system's settings (or with fprintd-enroll), then turn fingerprint unlock on in Plaintext's settings.",

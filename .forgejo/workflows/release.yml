@@ -25,12 +25,19 @@
 #                       key: an account has one, so never regenerate it), once var AMO_LISTED is true: the first listed
 #                       version is submitted by hand, with the reviewer notes later ones carry over
 #     Edge Add-ons      once vars EDGE_PRODUCT_ID and EDGE_CLIENT_ID and secret EDGE_API_KEY exist
+#   Snap Store    the snap plaintext (packaging/snap: the command line and the app, from this release's x86_64 builds) in
+#                 the stable channel (secret SNAPCRAFT_STORE_CREDENTIALS, `snapcraft export-login` for that snap only,
+#                 which expires every year: the vault's "Plaintext: Snap Store token" says when). The store reviews the
+#                 snap's D-Bus name slot by hand, and until it has, every upload waits for that review, so
+#                 STORE_SNAP_PAUSED stays true until revision 1 is out.
+#   Ubuntu PPA    ppa:borodutch/plaintext, the source packages for Ubuntu 24.04 LTS and 26.04 LTS (packaging/ppa), which Launchpad
+#                 builds; signed with the account's Launchpad key (secrets LAUNCHPAD_GPG_KEY, LAUNCHPAD_GPG_PASSPHRASE)
 #   Windows package managers, from packaging/{winget,scoop,chocolatey} (see the jobs below):
 #     Scoop       plaintext and plaintext-desktop in backmeupplz/scoop-bucket on git.borodutch.com (secret FJ_PUSH_TOKEN)
 #     Chocolatey  plaintext and plaintext-desktop, through moderation (secret CHOCOLATEY_API_KEY)
 #     winget      BorodutchLabs.Plaintext.CLI, a pull request to microsoft/winget-pkgs (secret WINGET_TOKEN)
-#   Set STORE_CHROME_PAUSED, STORE_FIREFOX_PAUSED, STORE_EDGE_PAUSED, STORE_SCOOP_PAUSED, STORE_CHOCOLATEY_PAUSED or
-#   STORE_WINGET_PAUSED to true to leave a store out of a release.
+#   Set STORE_CHROME_PAUSED, STORE_FIREFOX_PAUSED, STORE_EDGE_PAUSED, STORE_SNAP_PAUSED, STORE_PPA_PAUSED,
+#   STORE_SCOOP_PAUSED, STORE_CHOCOLATEY_PAUSED or STORE_WINGET_PAUSED to true to leave a store out of a release.
 #   MCP Registry  org.getplaintext/plaintext, at the release's version, with plaintext-mcp.mcpb: the MCP bundle of the
 #                 command line for every platform (packaging/mcp), one of the release's files. Signed in through the TXT
 #                 record on getplaintext.org, whose Ed25519 key is the secret MCP_PRIVATE_KEY.
@@ -103,6 +110,10 @@
 #   push here or run a job there can sign a Mac app as us. ASC_KEY_P8 can also upload builds to App Store Connect.
 # - AMO_JWT_ISSUER/SECRET is the account's one AMO key, shared with Plain Wallet, so whoever can push here can also
 #   publish to Plain Wallet's Firefox listing.
+# - The snap and the PPA don't go through SHA256SUMS.sig either: SNAPCRAFT_STORE_CREDENTIALS can upload a snap (strictly
+#   confined), and LAUNCHPAD_GPG_KEY a source package whose install scripts run as root on every PPA user's computer.
+#   That key is the Launchpad account's only one, which the drumkit repo's CI also holds, so its secrets reach this PPA
+#   too, until the account gets a key of Plaintext's own.
 name: release
 on:
   release:
@@ -514,6 +525,113 @@ jobs:
           app=$(ls dist/plaintext-linux-*-x86_64.AppImage)
           chmod +x "$app"
           linux/packaging/smoke.sh "$app" --appimage-extract-and-run
+
+  # The snap (packaging/snap), from the x86_64 command line and the app, in snapcraft's own image, whose extension
+  # files sit where snapcraft doesn't look for them. Not published from here: snap-store does that once released.
+  snap:
+    needs: [build, desktop]
+    if: ${{ !cancelled() && needs.desktop.result == 'success' }}
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.user.login != 'renovate' && 'linux-fast' || 'ubuntu-24.04' }}
+    container: "ghcr.io/canonical/snapcraft:8_core24@sha256:f51fc5081f844bece0bb69d7b19a9c543f4666685da630dd9f9f7d0fb74e08f5"
+    steps:
+      - name: Node for the actions below, and the packages snapcraft's gnome extension builds with
+        run: |
+          for i in 1 2 3; do
+            apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq nodejs && break
+            [ "$i" -lt 3 ] || exit 1
+            echo "apt-get failed, try $((i + 1)) of 3 in 20 s"; sleep 20
+          done
+          [ -e /usr/share/snapcraft/extensions/desktop ] ||
+            ln -s /usr/lib/python3.12/site-packages/extensions/desktop /usr/share/snapcraft/extensions/desktop
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: https://code.forgejo.org/forgejo/download-artifact@d8d0a99033603453ad2255e58720b460a0555e1e # v4
+        with:
+          name: plaintext-x86_64-unknown-linux-musl
+          path: dist
+      - uses: https://code.forgejo.org/forgejo/download-artifact@d8d0a99033603453ad2255e58720b460a0555e1e # v4
+        with:
+          name: plaintext-desktop
+          path: dist
+      - run: packaging/snap/build.sh "$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)" dist snap
+      - if: github.event_name != 'pull_request' # only snap-store downloads it
+        uses: https://code.forgejo.org/forgejo/upload-artifact@16871d9e8cfcf27ff31822cac382bbb5450f1e1e # v4
+        with:
+          name: snap # not plaintext-*: the release job attaches every artifact named that
+          path: snap/*.snap
+
+  # The PPA's source packages (packaging/ppa/source.sh), which Launchpad builds once ppa-launchpad uploads them.
+  ppa:
+    if: (github.event_name == 'release' && startsWith(github.event.release.tag_name, 'v')) || github.event_name == 'push' || contains(fromJSON('["backmeupplz","renovate"]'), github.event.pull_request.user.login)
+    # Uploads ~90 MB (the vendored crates, twice), but like desktop and packages it runs on linux-fast for pull requests.
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.user.login != 'renovate' && 'linux-fast' || 'ubuntu-24.04' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Rust, RUST above
+        run: |
+          packaging/rustup-init.sh "$RUNNER_TEMP"
+          export CARGO_HOME="$RUNNER_TEMP/cargo" RUSTUP_HOME="$RUNNER_TEMP/rustup"
+          "$RUNNER_TEMP/rustup-init" -y --no-modify-path --profile minimal --default-toolchain "$RUST"
+          printf 'CARGO_HOME=%s\nRUSTUP_HOME=%s\n' "$CARGO_HOME" "$RUSTUP_HOME" >> "$GITHUB_ENV"
+          echo "$CARGO_HOME/bin" >> "$GITHUB_PATH"
+      - run: |
+          s=; [ "$(id -u)" = 0 ] || s=sudo
+          command -v dpkg-buildpackage ||
+            for i in 1 2 3; do
+              $s apt-get update && $s apt-get install -y dpkg-dev && break
+              [ "$i" -lt 3 ] || exit 1
+              echo "apt-get failed, try $((i + 1)) of 3 in 20 s"; sleep 20
+            done
+      - run: packaging/ppa/source.sh "$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)" ppa
+      - uses: https://code.forgejo.org/forgejo/upload-artifact@16871d9e8cfcf27ff31822cac382bbb5450f1e1e # v4
+        with:
+          name: ppa
+          path: ppa/*
+
+  # Each release's source package builds as Launchpad builds it (from the source alone, its crates vendored), installs,
+  # and the command line runs and the app starts.
+  ppa-check:
+    needs: ppa
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # by digest, which renovate.json5 has Renovate bump
+          - { image: "ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391", release: noble }
+          - { image: "ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd", release: resolute }
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.user.login != 'renovate' && 'linux-fast' || 'ubuntu-24.04' }}
+    container: ${{ matrix.image }}
+    timeout-minutes: 90
+    steps:
+      - name: Node for the actions below, the tools a build needs, and a compositor and Mesa for linux/packaging/smoke.sh
+        run: |
+          for i in 1 2 3; do
+            apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
+              nodejs dpkg-dev devscripts equivs sway dbus libgl1-mesa-dri && break
+            [ "$i" -lt 3 ] || exit 1
+            echo "apt-get failed, try $((i + 1)) of 3 in 20 s"; sleep 20
+          done
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: https://code.forgejo.org/forgejo/download-artifact@d8d0a99033603453ad2255e58720b460a0555e1e # v4
+        with:
+          name: ppa
+          path: ppa
+      - name: Build it, install it, run the command line and start the app
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
+          dpkg-source -x ppa/plaintext_"$version"-*~${{ matrix.release }}1.dsc "$RUNNER_TEMP/src"
+          cd "$RUNNER_TEMP/src"
+          DEBIAN_FRONTEND=noninteractive mk-build-deps -i -r -t 'apt-get -y -qq --no-install-recommends' debian/control
+          dpkg-buildpackage -b -us -uc
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ../plaintext_*.deb ../plaintext-desktop_*.deb
+          cd "$GITHUB_WORKSPACE"
+          [ "$(plaintext --version)" = "plaintext $version" ]
+          linux/packaging/smoke.sh plaintext-desktop
 
   # The MCP bundle, from the command line's builds; the Linux one in it answers an MCP client as it starts there.
   mcpb:
@@ -940,7 +1058,9 @@ jobs:
 
   chocolatey-pack:
     if: github.event_name == 'pull_request' && contains(fromJSON('["backmeupplz","renovate"]'), github.event.pull_request.user.login)
-    runs-on: ubuntu-24.04
+    # our PRs on the fast runners (Renovate's stay on Hetzner, like its other jobs): on ubuntu-24.04 this one job sat
+    # ~40 min in Hetzner's queue and held every packaging PR's run open
+    runs-on: ${{ github.event.pull_request.user.login != 'renovate' && 'linux-fast' || 'ubuntu-24.04' }}
     timeout-minutes: 30
     container: "chocolatey/choco:v2.8.0@sha256:311cec48ebfbee122be655d6ea5ecf2ce9f2cc0910842febe9720f75a9cab654" # 2.8.0 on Mono
     steps:
@@ -1032,6 +1152,77 @@ jobs:
           if grep -E 'VERSION|SHA256"' server.json; then exit 1; fi
           mcp-publisher login dns --domain getplaintext.org
           mcp-publisher publish server.json
+
+  # The snap that `snap` built, in the Snap Store's stable channel.
+  snap-store:
+    needs: [snap, release]
+    if: github.event_name == 'release' && !github.event.release.prerelease && vars.STORE_SNAP_PAUSED != 'true'
+    runs-on: ubuntu-24.04
+    container: "ghcr.io/canonical/snapcraft:8_core24@sha256:f51fc5081f844bece0bb69d7b19a9c543f4666685da630dd9f9f7d0fb74e08f5"
+    steps:
+      - run: |
+          for i in 1 2 3; do
+            apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq nodejs && break # for the action below
+            [ "$i" -lt 3 ] || exit 1
+            echo "apt-get failed, try $((i + 1)) of 3 in 20 s"; sleep 20
+          done
+      - uses: https://code.forgejo.org/forgejo/download-artifact@d8d0a99033603453ad2255e58720b460a0555e1e # v4
+        with:
+          name: snap
+          path: snap
+      - env:
+          SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
+        run: snapcraft upload --release=stable "snap/plaintext_${TAG#v}_amd64.snap"
+
+  # The source packages that `ppa` made, signed and uploaded to ppa:borodutch/plaintext, where Launchpad builds them for
+  # amd64 and arm64. dput only hands the files over: Launchpad accepts or rejects an upload (a version it already has, an
+  # orig with other bytes) afterwards and mails the account then, as it does when a build fails; one it can't verify the
+  # signature of, it drops without a word, so the job waits until Launchpad lists each version.
+  ppa-launchpad:
+    needs: [ppa, ppa-check, release]
+    if: github.event_name == 'release' && !github.event.release.prerelease && vars.STORE_PPA_PAUSED != 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - run: |
+          command -v debsign && command -v dput && command -v curl ||
+            for i in 1 2 3; do
+              sudo apt-get update && sudo apt-get install -y --no-install-recommends devscripts dput gnupg curl ca-certificates && break
+              [ "$i" -lt 3 ] || exit 1
+              echo "apt-get failed, try $((i + 1)) of 3 in 20 s"; sleep 20
+            done
+      - uses: https://code.forgejo.org/forgejo/download-artifact@d8d0a99033603453ad2255e58720b460a0555e1e # v4
+        with:
+          name: ppa
+          path: ppa
+      - env:
+          LAUNCHPAD_GPG_KEY: ${{ secrets.LAUNCHPAD_GPG_KEY }}
+          LAUNCHPAD_GPG_PASSPHRASE: ${{ secrets.LAUNCHPAD_GPG_PASSPHRASE }}
+        run: |
+          GNUPGHOME=$(mktemp -d)
+          export GNUPGHOME
+          trap 'gpgconf --kill gpg-agent || :; rm -rf "$GNUPGHOME"' EXIT
+          printf '%s\n' "$LAUNCHPAD_GPG_KEY" | gpg --batch -q --import
+          printf '%s' "$LAUNCHPAD_GPG_PASSPHRASE" > "$GNUPGHOME/passphrase"
+          printf '#!/bin/sh\nexec gpg --batch --pinentry-mode loopback --passphrase-file "%s" "$@"\n' "$GNUPGHOME/passphrase" > "$GNUPGHOME/sign"
+          chmod +x "$GNUPGHOME/sign"
+          key=$(gpg --list-secret-keys --with-colons | awk -F: '$1 == "fpr" { print $10; exit }')
+          for changes in ppa/*_source.changes; do
+            debsign --no-conf -p"$GNUPGHOME/sign" -k"$key" "$changes"
+            dput ppa:borodutch/plaintext "$changes"
+          done
+      - name: Launchpad accepted each upload (it drops a badly signed one without a word)
+        run: |
+          for changes in ppa/*_source.changes; do
+            v=${changes#*_}
+            v=${v%_source.changes}
+            for i in $(seq 1 60); do
+              got=$(curl -fsS --max-time 60 "https://api.launchpad.net/devel/~borodutch/+archive/ubuntu/plaintext?ws.op=getPublishedSources&source_name=plaintext&exact_match=true&version=$v" || :)
+              case $got in *'"total_size": '[1-9]*) echo "plaintext $v accepted"; continue 2 ;; esac
+              sleep 30
+            done
+            echo "::error::Launchpad hasn't accepted plaintext $v after 30 minutes: check the mail to the Launchpad account"
+            exit 1
+          done
 
   # The stores' build of the extension (wasm/build.sh, then package.py at the tag's version, without the Chrome `key`).
   # Pull requests and pushes that run `build` above run this too, and ci.yml builds and lints the store packages on

@@ -652,9 +652,27 @@ fn vault_policy(s: &S, spec: &str, plain: &str) -> Res<(Hex, Policy)> {
     Ok((s.vault(v)?, Policy::parse(level)?))
 }
 
+/// Whether this is the plaintext snap (not just `SNAP`, which classic snaps pass on to what they start).
+fn in_snap() -> bool {
+    std::env::var_os("SNAP_NAME").is_some_and(|n| n == "plaintext")
+}
+
+/// Why a command didn't start. In the snap, commands run inside it, so a system program is missing there.
+pub fn spawn_error(prog: &str, e: std::io::Error) -> Box<dyn std::error::Error> {
+    if e.kind() == std::io::ErrorKind::NotFound && in_snap() {
+        format!("{prog} isn't in the snap: commands run inside it and can't see your system's programs. Plaintext's other Linux packages can run them.").into()
+    } else {
+        e.into()
+    }
+}
+
 fn main() {
     if let Err(e) = run(Cli::parse()) {
         note!("plaintext: {e}");
+        // snapd doesn't connect the snap to the keyring by itself.
+        if in_snap() && e.to_string().contains("secure storage") {
+            note!("The snap can reach your keyring once you run: sudo snap connect plaintext:password-manager-service");
+        }
         std::process::exit(1);
     }
 }
@@ -1284,7 +1302,7 @@ fn run(cli: Cli) -> Res<()> {
                 }
             }
             c.env_remove("PLAINTEXT_AGENT_KEY");
-            std::process::exit(c.status()?.code().unwrap_or(1));
+            std::process::exit(c.status().map_err(|e| spawn_error(&cmd[0], e))?.code().unwrap_or(1));
         }
         Cmd::Inject { input, output } => {
             let s = state::open()?;

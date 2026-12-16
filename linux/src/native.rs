@@ -944,9 +944,9 @@ async fn face_check(model: &Rc<Model>, epoch: u64) -> Result<(), String> {
 /// The host in this user's data folder, which stays put (the app's own may move with an update or, as an AppImage,
 /// exist only while it runs), and its manifests in each browser's own folder for this user, pointing at it. Only for
 /// browsers that have run here (their folder exists), and rewritten only when they'd change. Not inside Flatpak,
-/// whose sandbox has its own runtime folder and can't reach the browsers' ones.
+/// whose sandbox has its own runtime folder and can't reach the browsers' ones, nor a snap, whose home folder is its own.
 fn install_manifests() {
-    if std::env::var_os("FLATPAK_ID").is_some() {
+    if std::env::var_os("FLATPAK_ID").is_some() || crate::store::in_snap() {
         return;
     }
     let dir = crate::store::data_dir().join("native");

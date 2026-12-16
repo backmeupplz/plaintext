@@ -40,8 +40,12 @@ async fn proxy(path: &str, iface: &str) -> Result<gio::DBusProxy, glib::Error> {
     gio::DBusProxy::for_bus_future(gio::BusType::System, gio::DBusProxyFlags::DO_NOT_AUTO_START_AT_CONSTRUCTION, None, BUS, path, iface).await
 }
 
-/// The reader, or why not. No system bus at all (a sandbox, say) counts as no reader.
+/// The reader, or why not. No system bus at all (a sandbox, say) counts as no reader, and so does a snap: snapd has no
+/// interface that lets one reach fprintd.
 async fn device() -> Result<gio::DBusProxy, Status> {
+    if crate::store::in_snap() {
+        return Err(Status::NoReader);
+    }
     let manager = proxy("/net/reactivated/Fprint/Manager", "net.reactivated.Fprint.Manager").await.map_err(|_| Status::NoReader)?;
     // Starts fprintd on demand (it's D-Bus activated and exits when idle).
     let r = manager.call_future("GetDefaultDevice", None, gio::DBusCallFlags::NONE, TIMEOUT).await.map_err(|e| status_of(&e))?;

@@ -2103,7 +2103,8 @@ impl Setup {
         let s = m.settings.borrow();
         // An older card's ✕ dismissed all of it.
         let import = import && !s.imported && !s.setup_dismissed && m.total.get() < 20;
-        let browser = !import && !s.browser_dismissed && !s.setup_dismissed && !s.paired.iter().any(|p| !p.cli);
+        // A browser can't start the snap's native-messaging host.
+        let browser = !import && !crate::store::in_snap() && !s.browser_dismissed && !s.setup_dismissed && !s.paired.iter().any(|p| !p.cli);
         self.import.set_visible(import);
         self.browser.set_visible(browser);
         self.root.set_visible(shown && (import || browser));
