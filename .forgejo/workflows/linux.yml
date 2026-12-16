@@ -15,7 +15,10 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   linux:
-    runs-on: ubuntu-latest
+    # Our own PRs and pushes run on linux-fast: the borodutch-pc WSL runner, or the Hetzner runner when the PC is off.
+    # Outsiders' PRs stay on ubuntu-latest (Hetzner only), so their code never reaches the home LAN. Releases stay on
+    # Hetzner too (release.yml, test-builds.yml), so nothing published is built on the PC.
+    runs-on: ${{ (github.event_name != 'pull_request' || contains(fromJSON('["backmeupplz","renovate","claude","radiant"]'), github.event.pull_request.user.login)) && 'linux-fast' || 'ubuntu-latest' }}
     timeout-minutes: 40
     env:
       CARGO_PROFILE_DEV_DEBUG: 0
@@ -34,6 +37,8 @@ jobs:
       - name: GTK 4, libadwaita and D-Bus headers
         run: |
           s=; [ "$(id -u)" = 0 ] || s=sudo
+          # The runner's job image (forgejo-ci/ubuntu:24.04) has these baked in, so this skips apt when they're there.
+          dpkg -s libgtk-4-dev libadwaita-1-dev libdbus-1-dev libudev-dev pkg-config >/dev/null 2>&1 ||
           for i in 1 2 3; do
             $s apt-get update -qq && $s apt-get install -y -qq libgtk-4-dev libadwaita-1-dev libdbus-1-dev libudev-dev pkg-config && break
             [ "$i" -lt 3 ] || exit 1

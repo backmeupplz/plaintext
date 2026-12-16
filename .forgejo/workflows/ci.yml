@@ -195,7 +195,7 @@ jobs:
   # Linux build (the CLI's Linux-only security-key code, glibc) that would otherwise only show up at release.
   check-outside:
     if: github.event_name == 'push' || !contains(fromJSON('["backmeupplz","renovate","claude","radiant"]'), github.event.pull_request.user.login)
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event_name == 'push' && 'linux-fast' || 'ubuntu-latest' }} # see linux.yml
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -208,6 +208,8 @@ jobs:
       - name: libudev for the CLI's security keys (ctap-hid-fido2)
         run: |
           s=; [ "$(id -u)" = 0 ] || s=sudo
+          # The runner's job image (forgejo-ci/ubuntu:24.04) has these baked in, so this skips apt when they're there.
+          dpkg -s libudev-dev pkg-config >/dev/null 2>&1 ||
           for i in 1 2 3; do
             $s apt-get update -qq && $s apt-get install -y -qq libudev-dev pkg-config && break
             [ "$i" -lt 3 ] || exit 1

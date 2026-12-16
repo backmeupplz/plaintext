@@ -90,7 +90,10 @@ permissions:
   contents: read
 # one release at a time (the tap is pushed, not merged, and `latest` must end on the newest), PRs on their own
 # (other releases, like the Android test builds, get a group of their own: it's evaluated whatever the job `if` says)
-concurrency: release-${{ github.event_name == 'release' && startsWith(github.event.release.tag_name, 'v') && 'tags' || github.ref }}
+# a new push to a pull request cancels its older run (PR runs publish nothing)
+concurrency:
+  group: release-${{ github.event_name == 'release' && startsWith(github.event.release.tag_name, 'v') && 'tags' || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 env:
   GH_REPO: ${{ github.repository }} # gh talks to github.com/backmeupplz/plaintext, not to the Forgejo remote
   TAG: ${{ github.event.release.tag_name }}
@@ -107,7 +110,7 @@ jobs:
           - { os: ubuntu-24.04, target: x86_64-unknown-linux-musl, server: true }
           - { os: ubuntu-24.04, target: aarch64-unknown-linux-musl, server: true }
           - { os: ubuntu-24.04, target: x86_64-pc-windows-gnu, server: false }
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ github.event_name == 'pull_request' && matrix.os == 'ubuntu-24.04' && 'linux-fast' || matrix.os }} # PR checks on the fast runner (see linux.yml)
     env:
       TARGET: ${{ matrix.target }}
       SERVER: ${{ matrix.server }}
@@ -293,7 +296,7 @@ jobs:
   # minutes on 2026-12-14), so it gets two.
   desktop:
     if: (github.event_name == 'release' && startsWith(github.event.release.tag_name, 'v')) || github.event_name == 'push' || contains(fromJSON('["backmeupplz","renovate","claude"]'), github.event.pull_request.user.login)
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event_name == 'pull_request' && 'linux-fast' || 'ubuntu-24.04' }}
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -328,7 +331,7 @@ jobs:
   packages:
     needs: [build, desktop]
     if: ${{ !cancelled() && needs.desktop.result == 'success' }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event_name == 'pull_request' && 'linux-fast' || 'ubuntu-24.04' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -369,7 +372,7 @@ jobs:
     strategy:
       matrix:
         image: ["debian:trixie", "ubuntu:24.04", "fedora:latest"]
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event_name == 'pull_request' && 'linux-fast' || 'ubuntu-24.04' }}
     container: ${{ matrix.image }}
     steps:
       - name: Node for the actions below, and a compositor and Mesa for linux/packaging/smoke.sh
@@ -412,7 +415,7 @@ jobs:
   # The AppImage starts on an Arch with no GTK, as in test-builds.yml.
   appimage-check:
     needs: desktop
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event_name == 'pull_request' && 'linux-fast' || 'ubuntu-24.04' }}
     container: archlinux:latest
     steps:
       - run: pacman -Syu --noconfirm --needed nodejs # for the actions below
@@ -434,7 +437,7 @@ jobs:
   # The MCP bundle, from the command line's builds; the Linux one in it answers an MCP client as it starts there.
   mcpb:
     needs: build
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event_name == 'pull_request' && 'linux-fast' || 'ubuntu-24.04' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -761,7 +764,7 @@ jobs:
   # every pull request, so a release is never their first build.
   extension:
     if: (github.event_name == 'release' && startsWith(github.event.release.tag_name, 'v') && !github.event.release.prerelease) || github.event_name == 'push' || contains(fromJSON('["backmeupplz","renovate","claude"]'), github.event.pull_request.user.login)
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event_name == 'pull_request' && 'linux-fast' || 'ubuntu-24.04' }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
