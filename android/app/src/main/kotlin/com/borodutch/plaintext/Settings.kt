@@ -169,6 +169,7 @@ fun SettingsScreen() {
                 Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Version", color = P.fg, modifier = Modifier.weight(1f)); Text(BuildConfig.VERSION_NAME, color = P.muted)
                 }
+                NavRow("Send feedback…") { model.sendFeedback() }
                 NavRow("Source code") { openUrl(context, "https://github.com/backmeupplz/plaintext") }
                 NavRow("getplaintext.org") { openUrl(context, "https://getplaintext.org") }
             }

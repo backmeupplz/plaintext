@@ -208,6 +208,17 @@ struct Sidebar: View {
         .listStyle(.sidebar)
         .scrollContentBackground(.hidden)
         .background(Palette.surface)
+        #if os(iOS)
+        // iPad: *Send feedback* at the sidebar's foot too (UI.md "Feedback").
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            Button { Feedback.send(model) } label: { Label("Send Feedback", systemImage: "bubble.left").frame(maxWidth: .infinity, alignment: .leading) }
+                .buttonStyle(.plain)
+                .foregroundStyle(Palette.accent)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 12)
+                .background(Palette.surface)
+        }
+        #endif
         .navigationTitle("Plaintext")
         .toolbar {
             #if os(iOS)
@@ -257,6 +268,9 @@ struct ItemList: View {
         .toolbar {
             #if os(iOS)
             if !split { ToolbarItem(placement: .principal) { VaultMenu() } }
+            ToolbarItem(placement: .topBarLeading) { FeedbackButton() }
+            #else
+            ToolbarItem(placement: .automatic) { FeedbackButton() }
             #endif
             ToolbarItem(placement: .primaryAction) {
                 Button { model.newItem() } label: { Image(systemName: "plus") }

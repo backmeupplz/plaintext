@@ -170,6 +170,7 @@ struct Welcome: View {
                     flow.path = [.server]
                 }
                 .buttonStyle(SecondaryButtonStyle())
+                if !adding { FeedbackLink().padding(.top, 8) }
             }
             .frame(maxWidth: 420)
         }

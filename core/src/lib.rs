@@ -4,6 +4,7 @@
 
 pub mod api;
 pub mod crypto;
+pub mod feedback;
 pub mod identity;
 pub mod item;
 #[cfg(feature = "passkey")]

@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Badge
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Feedback
 import androidx.compose.material.icons.rounded.CreditCard
 import androidx.compose.material.icons.rounded.CurrencyBitcoin
 import androidx.compose.material.icons.rounded.Description
@@ -131,6 +132,8 @@ fun ItemsScreen() {
                     VaultMenu()
                     Spacer(Modifier.weight(1f))
                     if (model.syncing) androidx.compose.material3.CircularProgressIndicator(Modifier.size(18.dp).padding(end = 4.dp), strokeWidth = 2.dp)
+                    // *Send feedback* (UI.md "Feedback"); a wide window's rail has it at its foot too.
+                    IconButton(onClick = { model.sendFeedback() }) { Icon(Icons.Rounded.Feedback, "Send feedback", tint = P.muted) }
                 }
                 SearchField()
             }

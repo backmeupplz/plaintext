@@ -1,9 +1,15 @@
 // Settings: add and remove accounts and the security keys and passkeys that
 // unlock them, unlocking with those, auto-lock, the fill shortcut.
-import { PLATFORM, ask, busy, el, explain, forgetPasskey, icon, keyError as sharedKeyError, keySecret, keyStep, makeKey, named, noun, platformAuthenticator, problemText, useKeys } from './lib/ui.js'
+import { PLATFORM, ask, busy, el, explain, forgetPasskey, icon, keyError as sharedKeyError, keySecret, keyStep, makeKey, named, noun, platformAuthenticator, problemText, sendFeedback, useKeys } from './lib/ui.js'
 
 const $ = (id) => document.getElementById(id)
 const FIREFOX = chrome.runtime.getURL('').startsWith('moz-extension:')
+/** The accounts' servers, for *Send feedback*'s "Plaintext Cloud or self-hosted" line. */
+let servers = []
+$('feedback').onclick = () =>
+  sendFeedback({ platform: 'Extension', version: chrome.runtime.getManifest().version, servers }, (text, action) =>
+    $('feedback-note').replaceChildren(text, ' ', action ? el('button', { type: 'button', class: 'link', onclick: action.run }, action.label) : ''),
+  )
 
 async function refresh() {
   // Paired with the app, which keeps the accounts: nothing of this browser's own to show.
@@ -17,6 +23,7 @@ async function refresh() {
   }
   // The forms are about to go, with any passkey answer they kept.
   dropUnstored()
+  servers = st.accounts.map((a) => a.server)
   $('lock').value = String(st.lockMinutes)
   $('accounts').replaceChildren(
     ...(st.accounts.length

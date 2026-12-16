@@ -181,6 +181,8 @@ final class AppModel: ObservableObject {
         var text: String
         var icon = "checkmark.circle.fill"
         var undo: (() -> Void)?
+        /// A sentence to read and act on (Send feedback's), shown as long as an undo.
+        var long = false
         static func == (a: Toast, b: Toast) -> Bool { a.id == b.id }
     }
 
@@ -246,8 +248,8 @@ final class AppModel: ObservableObject {
         banner = errorText(e)
     }
 
-    func flash(_ text: String, icon: String = "checkmark.circle.fill", undo: (() -> Void)? = nil) {
-        withAnimation(.easeOut(duration: 0.2)) { toast = Toast(text: text, icon: icon, undo: undo) }
+    func flash(_ text: String, icon: String = "checkmark.circle.fill", undo: (() -> Void)? = nil, long: Bool = false) {
+        withAnimation(.easeOut(duration: 0.2)) { toast = Toast(text: text, icon: icon, undo: undo, long: long) }
     }
 
     func copy(_ text: String, what: String) {

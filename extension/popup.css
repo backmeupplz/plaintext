@@ -71,3 +71,7 @@ label.check { display: flex; align-items: center; gap: 6px; color: var(--fg); ma
 .editor label { margin: 6px 0 2px; }
 .with-actions { display: flex; gap: 2px; align-items: center; }
 .with-actions input { flex: 1; min-width: 0; }
+.foot { flex: none; display: flex; justify-content: center; border-top: 1px solid var(--line); padding: 2px 12px; }
+.foot .link, .status .link { border: 0; background: none; padding: 0 4px; min-height: 28px; font-size: 13px; color: var(--muted); }
+.foot .link:hover, .status .link:hover { text-decoration: underline; }
+.status .link { color: var(--accent); min-height: 0; }

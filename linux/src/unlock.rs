@@ -149,6 +149,7 @@ pub fn unlock_screen(model: &Rc<Model>) -> gtk::Widget {
     page.append(&clamp);
     page.append(&bottom);
     page.append(&kit);
+    page.append(&ui::feedback_link(model));
     let lock_page = gtk::ScrolledWindow::new();
     lock_page.set_hscrollbar_policy(gtk::PolicyType::Never);
     lock_page.set_child(Some(&page));

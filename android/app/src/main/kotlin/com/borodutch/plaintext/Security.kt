@@ -396,6 +396,8 @@ object Clipboard {
             }
         }
         cm.setPrimaryClip(clip)
+        // What's there now isn't the earlier secret: its timer, or a lock, mustn't clear it.
+        if (!sensitive) clearAt = 0L
         if (!sensitive || seconds <= 0) return
         val at = System.currentTimeMillis() + seconds * 1000L
         clearAt = at

@@ -136,6 +136,10 @@ static class Ui
         return b;
     }
 
+    /// <summary>The small *Send feedback* link under the first-run and unlock screens, where people get stuck.</summary>
+    public static HyperlinkButton FeedbackLink(Model model) =>
+        Link("Send feedback", () => Feedback.Send(model)).Also(l => { l.HorizontalAlignment = HorizontalAlignment.Center; l.FontSize = 12; l.Foreground = P.Muted; });
+
     public static HyperlinkButton Link(string text, Action onClick)
     {
         var b = new HyperlinkButton { Content = text, HorizontalAlignment = HorizontalAlignment.Center };

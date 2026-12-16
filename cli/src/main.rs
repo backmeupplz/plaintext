@@ -340,6 +340,8 @@ enum Cmd {
     /// `plaintext whoami` says "(organizer agent)" when this binary knows the mark; an older one doesn't run blind.
     #[command(verbatim_doc_comment)]
     Mcp,
+    /// Email feedback to Plaintext's developers: opens your mail app with the version and system filled in
+    Feedback,
 }
 
 #[derive(clap::Args, Default)]
@@ -1446,6 +1448,46 @@ fn run(cli: Cli) -> Res<()> {
             show(&item, "a share link");
         }
         Cmd::Mcp => mcp::serve()?,
+        Cmd::Feedback => feedback()?,
+    }
+    Ok(())
+}
+
+/// `plaintext feedback`: the mail app with the email filled in (UI.md "Feedback"), else the address and details to paste.
+fn feedback() -> Res<()> {
+    use plaintext_client::plaintext_core::feedback::{About, feedback};
+    let run = |cmd: &str, args: &[&str]| std::process::Command::new(cmd).args(args).output().ok().filter(|o| o.status.success());
+    let os = match std::env::consts::OS {
+        "macos" => format!("macOS {}", run("sw_vers", &["-productVersion"]).map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default()),
+        "linux" => std::fs::read_to_string("/etc/os-release")
+            .ok()
+            .and_then(|r| r.lines().find_map(|l| l.strip_prefix("PRETTY_NAME=")).map(|v| v.trim_matches('"').to_string()))
+            .unwrap_or_else(|| "Linux".into()),
+        "windows" => "Windows".into(),
+        os => os.into(),
+    };
+    // en_US.UTF-8 → en-US
+    let language = ["LC_ALL", "LC_MESSAGES", "LANG"]
+        .iter()
+        .find_map(|k| std::env::var(k).ok().map(|v| v.split(['.', '@']).next().unwrap_or("").replace('_', "-")).filter(|l| !l.is_empty() && l != "C" && l != "POSIX"))
+        .unwrap_or_default();
+    let servers = state::load_accounts().map(|a| a.accounts.into_iter().map(|c| c.server).collect()).unwrap_or_default();
+    let f = feedback(&About { platform: "CLI".into(), version: env!("CARGO_PKG_VERSION").into(), os: os.trim().into(), device: std::env::consts::ARCH.into(), language, servers, ..Default::default() });
+    // The opener keeps the terminal: with no mail app, xdg-open may hand the link to a text browser that asks there.
+    let open = |cmd: &str, args: &[&str]| std::process::Command::new(cmd).args(args).status().is_ok_and(|s| s.success());
+    let opened = match std::env::consts::OS {
+        "macos" => open("open", &[&f.url]),
+        // No shell in between, so the & in the link stays a character.
+        "windows" => open("rundll32", &["url.dll,FileProtocolHandler", &f.url]),
+        _ => open("xdg-open", &[&f.url]),
+    };
+    if opened && std::env::consts::OS != "windows" {
+        say!("Opened your mail app with an email to Plaintext's developers. Write above the line and send it.");
+    } else if opened {
+        // rundll32 says nothing about whether a mail app took it.
+        say!("Your mail app should open with an email to Plaintext's developers. If it doesn't, send your feedback to this address, with these details below it:\n\n{}", f.text);
+    } else {
+        say!("No mail app opened. Send your feedback to this address, with these details below it:\n\n{}\n{}", f.text, f.url);
     }
     Ok(())
 }

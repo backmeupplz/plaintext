@@ -106,6 +106,7 @@ struct SettingsView: View {
                 ForEach(servers, id: \.self) { s in
                     LabeledContent(servers.count > 1 ? "Server \(host(of: s))" : "Server version", value: serverVersions[s] ?? (checked.contains(s) ? "Not reachable" : "Checking…"))
                 }
+                Button("Send feedback…") { Feedback.send(model) }
                 Link("Source code", destination: URL(string: "https://github.com/backmeupplz/plaintext")!)
                 Link("getplaintext.org", destination: URL(string: "https://getplaintext.org")!)
             } header: {

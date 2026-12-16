@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.WindowsRuntime;
 using System.Security.Cryptography;
+using System.Globalization;
 using System.Text;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Security.Credentials;
@@ -408,4 +409,38 @@ sealed class TaskbarBadge(IntPtr hwnd)
     [DllImport("gdi32.dll")] static extern uint SetTextColor(IntPtr dc, uint color);
     [DllImport("gdi32.dll")] static extern int SetBkMode(IntPtr dc, int mode);
     [DllImport("gdi32.dll")] static extern bool GdiFlush();
+}
+
+/// <summary>
+/// *Send feedback…* (UI.md "Feedback"): the mail app with the email filled in. Where no app takes <c>mailto:</c>, the
+/// address and details go on the clipboard instead (a plain copy: nothing in them is secret), and a toast says so.
+/// </summary>
+static class Feedback
+{
+    public static async void Send(Model model)
+    {
+        var v = typeof(Feedback).Assembly.GetName().Version;
+        // The model as the firmware names it, which any user may read; never the PC's name.
+        string device;
+        try { device = Microsoft.Win32.Registry.GetValue(@"HKEY_LOCAL_MACHINE\HARDWARE\DESCRIPTION\System\BIOS", "SystemProductName", null) as string ?? ""; }
+        catch (Exception) { device = ""; }
+        // Windows 11 still says 10.0, with a build from 22000 on.
+        var os = Environment.OSVersion.Version;
+        var mail = Ffi.Feedback("Windows", $"{v?.Major}.{v?.Minor}.{v?.Build}", "", $"Windows {(os.Major == 10 && os.Build >= 22000 ? 11 : os.Major)} ({os.Major}.{os.Minor}.{os.Build})", device.Trim(),
+            CultureInfo.CurrentUICulture.Name, model.Known.Select(k => k.Server).ToArray());
+        var uri = new Uri(mail.Url);
+        // Only a sure "nothing takes mailto:" skips the launch: a desktop mail app may not count as Available, and an
+        // unpackaged build may not be able to ask at all.
+        var none = false;
+        try { none = await Windows.System.Launcher.QueryUriSupportAsync(uri, Windows.System.LaunchQuerySupportType.Uri) == Windows.System.LaunchQuerySupportStatus.AppNotInstalled; }
+        catch (Exception) { }
+        try
+        {
+            if (!none && await Windows.System.Launcher.LaunchUriAsync(uri)) return;
+        }
+        catch (Exception) { /* as with no mail app */ }
+        try { new WinClipboard().Copy(mail.Text, sensitive: false); }
+        catch (Exception) { model.Flash("No mail app opened. Write to support@borodutch.com.", asked: true, @long: true); return; }
+        model.Flash("No mail app opened, so the address and details are copied: paste them into an email.", asked: true, @long: true);
+    }
 }

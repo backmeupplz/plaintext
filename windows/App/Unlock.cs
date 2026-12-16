@@ -158,6 +158,7 @@ sealed class UnlockScreen : IScreen
                 Show();
             }).Also(l => l.Margin = new Thickness(0, 24, 0, 0)));
         }
+        col.Children.Add(FeedbackLink(model));
         view.Child = new Grid { Children = { col }, Padding = new Thickness(24) };
     }
 }

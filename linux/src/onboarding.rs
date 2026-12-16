@@ -143,6 +143,9 @@ fn welcome(flow: &Rc<Flow>, adding: bool) -> adw::NavigationPage {
     buttons.append(&create);
     buttons.append(&sign_in);
     body.append(&buttons);
+    if !adding {
+        body.append(&ui::feedback_link(&flow.model));
+    }
     let f = flow.clone();
     create.connect_clicked(move |_| {
         f.create.set(true);

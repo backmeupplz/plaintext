@@ -38,6 +38,7 @@ import uniffi.plaintext_ffi.UnsentChanges
 import uniffi.plaintext_ffi.VaultInfo
 import uniffi.plaintext_ffi.WatchItem
 import uniffi.plaintext_ffi.breachCount
+import uniffi.plaintext_ffi.feedback
 import uniffi.plaintext_ffi.itemTemplate
 import uniffi.plaintext_ffi.newItemId
 import uniffi.plaintext_ffi.sessionId
@@ -109,7 +110,8 @@ data class LeaveRequest(val account: String, val vault: String, val check: Leave
 /** Changes to drop, once the person confirms; [warning] is the vault's sync warning when they were asked for. */
 data class UnsentRequest(val account: String, val vault: String, val changes: UnsentChanges, val warning: String)
 
-data class Toast(val text: String, val undo: (() -> Unit)? = null, val id: Long = System.nanoTime())
+/** `long`: a sentence to read and act on (Send feedback's), shown as long as an undo. */
+data class Toast(val text: String, val undo: (() -> Unit)? = null, val long: Boolean = false, val id: Long = System.nanoTime())
 
 /**
  * The app's state, one per process (Activity recreation keeps it). Rust holds the keys and the vaults; this
@@ -279,8 +281,28 @@ class Model(val context: Context) {
         warned = banner
     }
 
-    fun flash(text: String, undo: (() -> Unit)? = null) {
-        toast = Toast(text, undo)
+    fun flash(text: String, long: Boolean = false, undo: (() -> Unit)? = null) {
+        toast = Toast(text, undo, long)
+    }
+
+    /** *Send feedback…* (UI.md "Feedback"): the mail app with the email filled in. With none, the address and details
+     *  go on the clipboard instead (a plain copy: nothing in them is secret), and a toast says so. */
+    fun sendFeedback() {
+        val mail = feedback(
+            "Android", BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE.toString(), "Android ${Build.VERSION.RELEASE}",
+            // The model, never the name the person gave the device.
+            "${Build.MANUFACTURER} ${Build.MODEL}", java.util.Locale.getDefault().toLanguageTag(), known.map { it.server },
+        )
+        val send = android.content.Intent(android.content.Intent.ACTION_SENDTO, android.net.Uri.parse(mail.url))
+            .putExtra(android.content.Intent.EXTRA_SUBJECT, mail.subject)
+            .putExtra(android.content.Intent.EXTRA_TEXT, mail.body)
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            context.startActivity(send)
+        } catch (_: android.content.ActivityNotFoundException) {
+            Clipboard.copy(context, mail.text, sensitive = false, seconds = 0, scope = scope)
+            flash("No mail app opened, so the address and details are copied: paste them into an email.", long = true)
+        }
     }
 
     fun copy(text: String, what: String, sensitive: Boolean = true) {

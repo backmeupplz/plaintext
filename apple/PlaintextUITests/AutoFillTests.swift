@@ -207,6 +207,33 @@ final class AutoFillTests: XCTestCase {
         shot("item-editor-generator")
     }
 
+    /// Send feedback (FEEDBACK=1), on iPhone and iPad: from first run and the item list's toolbar (and the iPad's sidebar).
+    /// The simulator has no Mail, so each ends in the toast saying the address and details were copied.
+    func testFeedback() throws {
+        let copied = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'No mail app opened'")).firstMatch
+        app.launch()
+        shot("feedback-welcome")
+        wait(app.buttons["Send feedback"]).tap()
+        _ = wait(copied, 10)
+        shot("feedback-welcome-copied")
+        app.terminate()
+
+        try signIn(autoFill: false)
+        _ = wait(app.staticTexts["Local site"], 30)
+        shot("feedback-items")
+        wait(app.buttons["Feedback"]).tap()
+        _ = wait(copied, 10)
+        shot("feedback-items-copied")
+        if app.buttons["Send Feedback"].exists { // the iPad's sidebar
+            // The first toast must go first, or it would pass for the sidebar's.
+            let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: copied)
+            XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 10), .completed)
+            app.buttons["Send Feedback"].tap()
+            _ = wait(copied, 10)
+            shot("feedback-sidebar-copied")
+        }
+    }
+
     /// App Store screenshots (STORE=1), on iPhone and iPad: the items, one login,
     /// Watchtower, and alice's plan with the App Store's Subscribe rows.
     func testStoreScreens() throws {

@@ -87,7 +87,7 @@ fun confirmOwner(activity: FragmentActivity, title: String, onSuccess: () -> Uni
 /** Biometrics right away; a password below as the fallback. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun UnlockScreen() {
+fun UnlockScreen(feedback: Boolean = true) {
     val context = LocalContext.current
     val activity = context as FragmentActivity
     val model = context.model
@@ -196,5 +196,6 @@ fun UnlockScreen() {
         if (context.getSystemService(KeyguardManager::class.java).isDeviceSecure) TextButton(onClick = {
             confirmOwner(activity, "Confirm it's you to add an account") { if (model.ownerConfirmed()) { model.cancelKeyStep(); signingIn = true } }
         }) { Text("Sign in with your Emergency Kit", color = P.muted) }
+        if (feedback) FeedbackLink()
     }
 }

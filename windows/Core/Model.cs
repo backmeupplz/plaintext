@@ -53,7 +53,8 @@ internal abstract record Filter
     public sealed record Vault(string Account, string Id) : Filter;
 }
 
-internal sealed record Toast(string Message, Action? Undo, long Id);
+/// <summary><paramref name="Long"/>: a sentence to read and act on (Send feedback's), shown as long as an undo.</summary>
+internal sealed record Toast(string Message, Action? Undo, long Id, bool Long = false);
 
 /// <summary>
 /// The app's state, one per process. Rust holds the keys and the vaults; this keeps the lists the window draws, re-read
@@ -183,9 +184,10 @@ internal sealed partial class Model
 
     /// <summary>
     /// A toast, unless the lock screen is up (work that ended after a lock): nothing shows over it. First run and the
-    /// lock screen's sign-in still get theirs ("Emergency Kit copied", or that the copy failed).
+    /// lock screen's sign-in still get theirs ("Emergency Kit copied", or that the copy failed), and so does what the
+    /// person just asked for there (<paramref name="asked"/>: Send feedback).
     /// </summary>
-    public void Flash(string text, Action? undo = null) { if (!MayAdd) return; Toast = new Toast(text, undo, ++toastId); Notify(); }
+    public void Flash(string text, Action? undo = null, bool asked = false, bool @long = false) { if (!MayAdd && !asked) return; Toast = new Toast(text, undo, ++toastId, @long); Notify(); }
     public void DismissToast(long id) { if (Toast?.Id == id) { Toast = null; Notify(); } }
 
     public const string CopyFailed = "Couldn't copy. Another app is using the clipboard, so try again.";

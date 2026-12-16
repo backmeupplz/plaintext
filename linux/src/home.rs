@@ -80,6 +80,16 @@ pub fn home(model: &Rc<Model>) -> Home {
     sw.set_child(Some(&sidebar_list));
     sw.set_vexpand(true);
     sidebar_tv.set_content(Some(&sw));
+    // *Send feedback…* (UI.md "Feedback"), always at the sidebar's foot.
+    let feedback = gtk::Button::new();
+    feedback.set_child(Some(&adw::ButtonContent::builder().icon_name("mail-send-symbolic").label("Feedback").build()));
+    feedback.add_css_class("flat");
+    feedback.set_tooltip_text(Some("Send feedback"));
+    feedback.set_action_name(Some("win.feedback"));
+    feedback.set_margin_start(6);
+    feedback.set_margin_end(6);
+    feedback.set_margin_bottom(6);
+    sidebar_tv.add_bottom_bar(&feedback);
 
     // ---- List.
     let search = gtk::SearchEntry::new();
@@ -1133,6 +1143,7 @@ fn gio_menu() -> gtk::gio::Menu {
     s2.append(Some("Lock"), Some("win.lock"));
     menu.append_section(None, &s2);
     let s3 = gtk::gio::Menu::new();
+    s3.append(Some("Send Feedback…"), Some("win.feedback"));
     s3.append(Some("Keyboard Shortcuts"), Some("win.show-help-overlay"));
     s3.append(Some("About Plaintext"), Some("win.about"));
     s3.append(Some("Quit"), Some("app.quit"));

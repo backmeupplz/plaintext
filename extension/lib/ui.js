@@ -52,6 +52,56 @@ export const PLATFORM = /^(iPhone|iPad)/.test(navigator.platform) || (navigator.
     ? { name: 'Windows Hello', how: 'Windows Hello', sync: 'Google or Microsoft account' }
     : { name: 'a passkey', sync: 'Google account' }
 
+/** *Send feedback…* (UI.md "Feedback"): the email core/src/feedback.rs writes for the apps and the CLI, word for
+ *  word (their tests pin the same text). Only whether each server is Plaintext Cloud is written, never its address. */
+export function feedbackMail({ platform, version = '', build = '', os = '', device = '', language = '', servers = [] }) {
+  const v = version && ` ${version}`
+  const subject = `Plaintext feedback (${platform}${v})`
+  servers = servers.filter(Boolean) // a paired app's account row may carry no server
+  const cloud = servers.filter((s) => s.trim().replace(/\/+$/, '').toLowerCase() === CLOUD).length
+  const own = servers.length - cloud
+  const server = !servers.length ? '' : !own ? 'Plaintext Cloud' : !cloud ? 'self-hosted' : 'Plaintext Cloud and self-hosted'
+  const app = `Plaintext ${platform}${v}${build && ` (${build})`}`
+  const details = [['App', app], ['System', os], ['Device', device], ['Language', language], ['Server', server]]
+    .filter(([, x]) => x)
+    .map(([k, x]) => `${k}: ${x}\n`)
+    .join('')
+  const body = `\n\n--\n${details}`
+  // As Rust encodes: encodeURIComponent leaves !'()* alone.
+  const enc = (s) => encodeURIComponent(s).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)
+  const url = `mailto:${SUPPORT}?subject=${enc(subject)}&body=${enc(body.replace(/\n/g, '\r\n'))}`
+  return { subject, body, url, text: `To: ${SUPPORT}\nSubject: ${subject}\n\n${details}` }
+}
+export const SUPPORT = 'support@borodutch.com'
+/** Plaintext Cloud, as core/src/feedback.rs's CLOUD (the test checks they match). */
+export const CLOUD = 'https://vault.getplaintext.org'
+
+/** This browser and system as the feedback email names them, e.g. "Chrome 131 on macOS". */
+export function browserName(ua = navigator.userAgent) {
+  const b = [['Edge', /Edg\/(\d+)/], ['Opera', /OPR\/(\d+)/], ['Firefox', /Firefox\/(\d+)/], ['Chrome', /Chrome\/(\d+)/], ['Safari', /Version\/(\d+)[.\d]* .*Safari/]]
+    .map(([n, r]) => [n, ua.match(r)])
+    .find(([, m]) => m)
+  const os = [['Android', /Android/], ['iOS', /iPhone|iPad/], ['ChromeOS', /CrOS/], ['macOS', /Mac OS X/], ['Windows', /Windows/], ['Linux', /Linux/]].find(([, r]) => r.test(ua))
+  return [b && `${b[0]} ${b[1][1]}`, os?.[0]].filter(Boolean).join(' on ')
+}
+
+/** Opens the feedback email, in a new tab so a web mail handler (Gmail) never replaces this page, which would lock it;
+ *  `sameTab` (the extension's popup, which a new tab would close before its Copy offer shows, and which locks nothing)
+ *  follows the link where it is. A page can't tell whether a mail app took it, so the toast offers the address and
+ *  details to copy instead (a plain copy: nothing in them is secret). `keep` copies them so no clear still waiting
+ *  from an earlier secret's copy wipes them: the web app passes its own (core.js `copyToKeep`); the extension's clear
+ *  is its background's alarm, dropped here. */
+export function sendFeedback(about, toast, sameTab = false, keep = (t) => navigator.clipboard.writeText(t)) {
+  const f = feedbackMail({ os: browserName(), language: navigator.language, ...about })
+  if (sameTab) el('a', { href: f.url }).click()
+  else window.open(f.url, '_blank', 'noopener')
+  toast('No email opened? Copy the address and details, then paste them into an email.', {
+    label: 'Copy',
+    run: () =>
+      keep(f.text).then(() => (Promise.resolve(globalThis.chrome?.alarms?.clear('clear-clipboard')).catch(() => {}), toast(`Copied. Send them to ${SUPPORT}.`)), () => toast(`Write to ${SUPPORT}.`)),
+  })
+}
+
 /** The button that unlocks with keys of these kinds ('key', 'passkey'): "Use Windows Hello", say. */
 export function useKeys(kinds) {
   const passkey = kinds.includes('passkey')

@@ -791,6 +791,57 @@ pub fn url_row(model: &Rc<Model>, label_text: &str, url: &str) -> gtk::ListBoxRo
     row.upcast()
 }
 
+/// *Send feedback…* (UI.md "Feedback"): the mail app with the email filled in. Where nothing opens `mailto:`, the
+/// address and details go on the clipboard instead (a plain copy: nothing in them is secret), and a toast says so.
+pub fn send_feedback(w: &impl IsA<gtk::Widget>, model: &Rc<Model>) {
+    let f = feedback_mail(model);
+    let m = model.clone();
+    let failed = move |text: &str| {
+        crate::clip::copy(text, 0, false);
+        m.toast("No mail app opened, so the address and details are copied: paste them into an email.");
+    };
+    // In an AppImage, xdg-open's exit status says whether anything took the link (it fails with none).
+    if let Some(mut cmd) = appimage_open(&f.url) {
+        glib::spawn_future_local(async move {
+            let opened = gtk::gio::spawn_blocking(move || cmd.status().is_ok_and(|s| s.success())).await.unwrap_or(false);
+            if !opened {
+                failed(&f.text);
+            }
+        });
+        return;
+    }
+    let win = w.root().and_downcast::<gtk::Window>();
+    gtk::UriLauncher::new(&f.url).launch(win.as_ref(), gtk::gio::Cancellable::NONE, move |r| {
+        if r.is_err() {
+            failed(&f.text);
+        }
+    });
+}
+
+/// The feedback email with this computer's details.
+pub fn feedback_mail(model: &Model) -> plaintext_ffi::FeedbackMail {
+    // Inside a Flatpak, /etc is the runtime's: the host's own file is under /run/host.
+    let os = ["/run/host/os-release", "/etc/os-release"]
+        .iter()
+        .find_map(|p| std::fs::read_to_string(p).ok())
+        .and_then(|r| r.lines().find_map(|l| l.strip_prefix("PRETTY_NAME=")).map(|v| v.trim_matches('"').to_string()))
+        .unwrap_or_else(|| "Linux".into());
+    // The hardware's model as the firmware names it, which any user may read.
+    let device = std::fs::read_to_string("/sys/devices/virtual/dmi/id/product_name").map(|s| s.trim().to_string()).unwrap_or_default();
+    let language = glib::language_names().first().map(|l| l.split(['.', '@']).next().unwrap_or("").replace('_', "-")).filter(|l| l != "C" && l != "POSIX").unwrap_or_default();
+    let servers = model.known().into_iter().map(|k| k.server).collect();
+    plaintext_ffi::feedback("Linux".into(), env!("CARGO_PKG_VERSION").into(), String::new(), os, device, language, servers)
+}
+
+/// The small *Send feedback* link at the foot of the first-run and unlock screens, where people get stuck.
+pub fn feedback_link(model: &Rc<Model>) -> gtk::Button {
+    let b = button("Send feedback", &["flat", "dim-label", "caption"]);
+    b.set_halign(gtk::Align::Center);
+    let m = model.clone();
+    b.connect_clicked(move |b| send_feedback(b, &m));
+    b
+}
+
 /// Only http(s): an item's "website" is never run as anything else.
 pub fn open_url(w: &impl IsA<gtk::Widget>, url: &str) {
     let u = if url.contains("://") { url.to_string() } else { format!("https://{url}") };
@@ -814,9 +865,20 @@ const APPIMAGE_ENV: [&str; 10] =
 /// did; elsewhere, or without xdg-open, it leaves it to GTK. Not GIO's own launcher: the bundle's GLib looks for its
 /// gio-launch-desktop helper where Ubuntu keeps it.
 pub fn appimage_launch(uri: &str) -> bool {
-    let Some(appdir) = std::env::var("APPDIR").ok().filter(|_| std::env::var_os("APPIMAGE").is_some()) else {
-        return false;
-    };
+    let Some(mut cmd) = appimage_open(uri) else { return false };
+    match cmd.spawn() {
+        Ok(mut child) => {
+            // xdg-open hands over and quits; wait for it so it doesn't linger as a zombie.
+            std::thread::spawn(move || child.wait());
+            true
+        }
+        Err(_) => false,
+    }
+}
+
+/// The system's xdg-open for `uri` without the AppImage's environment, or None outside an AppImage.
+fn appimage_open(uri: &str) -> Option<std::process::Command> {
+    let appdir = std::env::var("APPDIR").ok().filter(|_| std::env::var_os("APPIMAGE").is_some())?;
     let mut cmd = std::process::Command::new("xdg-open");
     cmd.arg(uri);
     for var in APPIMAGE_ENV {
@@ -826,14 +888,7 @@ pub fn appimage_launch(uri: &str) -> bool {
         Some(dirs) => cmd.env("XDG_DATA_DIRS", dirs),
         None => cmd.env_remove("XDG_DATA_DIRS"),
     };
-    match cmd.spawn() {
-        Ok(mut child) => {
-            // xdg-open hands over and quits; wait for it so it doesn't linger as a zombie.
-            std::thread::spawn(move || child.wait());
-            true
-        }
-        Err(_) => false,
-    }
+    Some(cmd)
 }
 
 /// XDG_DATA_DIRS as it was before the hook put the bundle's folders and /usr/share in front, or None for unset.

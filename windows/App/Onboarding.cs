@@ -134,7 +134,8 @@ sealed class OnboardingScreen : IScreen
             Col(12,
                 Primary("Create account", () => { create = true; Go(Step.Server); }),
                 Secondary("Sign in", () => { create = false; Go(Step.Server); })).Also(c => c.Margin = new Thickness(0, 24, 0, 0)),
-            onClose == null ? null : Link("Cancel", onClose));
+            onClose == null ? null : Link("Cancel", onClose),
+            adding ? null : FeedbackLink(model));
         col.MaxWidth = 440;
         col.VerticalAlignment = VerticalAlignment.Center;
         col.HorizontalAlignment = HorizontalAlignment.Center;

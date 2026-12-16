@@ -301,7 +301,7 @@ sealed class MainWindow : Window
         toast.Visibility = Visibility.Visible;
         Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer.FromElement(text)?.RaiseNotificationEvent(
             Microsoft.UI.Xaml.Automation.Peers.AutomationNotificationKind.ActionCompleted, Microsoft.UI.Xaml.Automation.Peers.AutomationNotificationProcessing.ImportantMostRecent, t.Message, "toast");
-        _ = Hide(t.Id, t.Undo != null ? 5000 : 2500);
+        _ = Hide(t.Id, t.Undo != null || t.Long ? 5000 : 2500);
         async Task Hide(long id, int ms) { await Task.Delay(ms); Model.DismissToast(id); }
     }
 

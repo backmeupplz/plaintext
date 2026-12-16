@@ -156,6 +156,7 @@ sealed class SettingsPage
         var version = typeof(SettingsPage).Assembly.GetName().Version;
         col.Children.Add(Spread(T("Version"), Muted($"{version?.Major}.{version?.Minor}.{version?.Build}")));
         col.Children.Add(Row(16,
+            Link("Send feedback…", () => Feedback.Send(model)),
             new HyperlinkButton { Content = "Source code", NavigateUri = new Uri("https://github.com/backmeupplz/plaintext") },
             new HyperlinkButton { Content = "getplaintext.org", NavigateUri = new Uri("https://getplaintext.org") }));
         col.Children.Add(Muted("Plaintext uses post-quantum cryptography: vault keys are sealed with ML-KEM-768 + X25519, signatures use ML-DSA-65 + Ed25519, and HTTPS offers X25519MLKEM768. Your vaults are encrypted on your devices, and Plaintext Cloud or your own server keeps them only as ciphertext, so nobody who breaks in can read them or crack your password offline. The server does see usernames, device names, IP addresses, who shares which vault, item counts, sizes and timing.", 12));

@@ -231,3 +231,10 @@ fun dayText(seconds: Long): String = java.text.DateFormat.getDateInstance(java.t
 fun RowSpaced(content: @Composable () -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) { content() }
 }
+
+/** The small *Send feedback* link at the foot of the first-run and unlock screens, where people get stuck. */
+@Composable
+fun FeedbackLink() {
+    val model = androidx.compose.ui.platform.LocalContext.current.model
+    androidx.compose.material3.TextButton(onClick = { model.sendFeedback() }) { Text("Send feedback", color = P.muted, style = MaterialTheme.typography.bodySmall) }
+}

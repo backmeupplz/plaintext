@@ -175,6 +175,7 @@ private fun Welcome(adding: Boolean, onClose: (() -> Unit)?, flow: Flow) {
             PrimaryButton("Create account", { flow.create = true; flow.go(Step.Server) })
             SecondaryButton("Sign in", { flow.create = false; flow.go(Step.Server) })
         }
+        if (!adding) FeedbackLink()
     }
 }
 

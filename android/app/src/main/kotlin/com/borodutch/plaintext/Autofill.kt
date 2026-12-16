@@ -543,7 +543,7 @@ open class UnlockingActivity : FragmentActivity() {
                         model.known.isEmpty() -> Screen("Plaintext", onBack = ::finish, close = true) { m ->
                             Text("Open Plaintext and sign in first.", color = P.fg, modifier = m.padding(16.dp))
                         }
-                        model.locked -> UnlockScreen()
+                        model.locked -> UnlockScreen(feedback = false) // not in the middle of a fill
                         else -> unlocked()
                     }
                     Banner()

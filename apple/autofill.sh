@@ -10,6 +10,8 @@
 # With DELETE=1 it deletes alice from Settings → her account → Delete account.
 # With PAIR=1 the CLI signs in as a new device by showing a code (`plaintext signin --qr`), which alice scans
 # (pastes) under Settings → her account → Add a device; the CLI must then sign in with her password.
+# With FEEDBACK=1 it sends feedback from first run, the item list and the iPad's sidebar: the simulator has no Mail,
+# so each copies the address and details instead and says so.
 # With FOLD=1 it folds and unfolds an iPhone Duo with an item open, in the editor and in Watchtower: really on a Duo
 # simulator with HINGE=<duo-hinge> (github.com/tosbaha/duo-fold-control, tools/duo-hinge.m: clang -fobjc-arc
 # -framework Foundation -o duo-hinge duo-hinge.m), else by turning any iPhone simulator sideways.
@@ -134,6 +136,7 @@ tests=-only-testing:PlaintextUITests/AutoFillTests/testFillsALoginInSafari
 [ "${DELETE:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testDeleteAccount
 [ "${STORE:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testStoreScreens
 [ "${FOLD:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testFoldKeepsThePlace
+[ "${FEEDBACK:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testFeedback
 if [ "${PAIR:-}" = 1 ]; then
   tests=-only-testing:PlaintextUITests/AutoFillTests/testScanANewDevicesCode
   # The new device waits for the app, then types alice's password.

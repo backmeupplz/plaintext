@@ -2,7 +2,7 @@
 // generator, an item view, and adding or editing a login. Secrets come from the
 // background one item at a time, only when the user opens or copies them.
 // Everything else is in the full view (app.html), or in Safari the Mac app.
-import { ask, busy, copy as copyText, el, explain, icon, iconButton, keyStep, monogram, problemText, useKeys } from './lib/ui.js'
+import { ask, busy, copy as copyText, el, explain, icon, iconButton, keyStep, monogram, problemText, sendFeedback, useKeys } from './lib/ui.js'
 
 const main = document.getElementById('main')
 const status = document.getElementById('status')
@@ -17,6 +17,15 @@ function say(text, kind = '') {
   clearTimeout(statusTimer)
   if (text) statusTimer = setTimeout(() => (status.textContent = ''), 6000)
 }
+
+/** The servers of the accounts here, for *Send feedback*'s "Plaintext Cloud or self-hosted" line. */
+let servers = []
+// *Send feedback* (UI.md "Feedback"), always at the bottom. Its offer to copy the details shows in the status line.
+document.getElementById('feedback').onclick = () =>
+  sendFeedback({ platform: 'Extension', version: chrome.runtime.getManifest().version, servers }, (text, action) => {
+    say(text)
+    if (action) status.append(' ', el('button', { type: 'button', class: 'link', onclick: action.run }, action.label))
+  }, true)
 
 // The page under the toolbar popup, or the tab named in ?tab= when the popup
 // is opened as a page of its own (only the extension can open its pages).
@@ -55,6 +64,7 @@ async function start() {
     // Settings stays at hand: it's where a browser paired with an app that's gone stops using it.
     return main.replaceChildren(header(iconButton('settings', 'Settings', openSettings)), el('p', { class: 'error pad' }, explain(e)))
   }
+  servers = st.accounts.map((a) => a.server).filter(Boolean)
   native = Boolean(st.native)
   app = Boolean(st.app)
   nativeUnlock = st.unlock || 'Unlock'

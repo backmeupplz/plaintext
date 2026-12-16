@@ -1282,7 +1282,7 @@ pub fn item_template(kind: String) -> ItemData {
 // ---------- Servers ----------
 
 /// The hosted server's address. One constant until the final one is decided.
-pub const CLOUD: &str = "https://vault.getplaintext.org";
+pub const CLOUD: &str = core::feedback::CLOUD;
 
 /// The largest file `attach_file` takes (the server's limit is on the sealed file, a little bigger).
 #[uniffi::export]
@@ -1293,6 +1293,25 @@ pub fn max_attachment() -> u64 {
 #[uniffi::export]
 pub fn cloud_server() -> String {
     CLOUD.into()
+}
+
+/// *Send feedback…* (UI.md "Feedback"): the `mailto:` link to open, and what to copy when nothing opens it.
+#[derive(uniffi::Record, Debug)]
+pub struct FeedbackMail {
+    pub url: String,
+    /// The same subject and body as the link, for mail intents that take them as extras (Android).
+    pub subject: String,
+    pub body: String,
+    /// The address, subject and details, for the clipboard (a plain copy: it holds nothing secret).
+    pub text: String,
+}
+
+/// `platform` as the subject names it (iPhone, iPad, Mac, Android, Windows, Linux); `device` the hardware model,
+/// never the device's name; `servers` every saved account's server, of which only "Plaintext Cloud or not" is written.
+#[uniffi::export]
+pub fn feedback(platform: String, version: String, build: String, os: String, device: String, language: String, servers: Vec<String>) -> FeedbackMail {
+    let f = core::feedback::feedback(&core::feedback::About { platform, version, build, os, device, language, servers });
+    FeedbackMail { url: f.url, subject: f.subject, body: f.body, text: f.text }
 }
 
 /// The default share-link page (a setting: self-hosters can host their own copy).

@@ -39,6 +39,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Feedback
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Inbox
 import androidx.compose.material.icons.rounded.Key
@@ -209,6 +210,8 @@ private fun Rail() {
         Spacer(Modifier.weight(1f))
         tabs.forEach { (t, label) -> NavigationRailItem(model.tab == t, { model.select(t) }, { TabIcon(t) }, label = { Text(label) }, colors = colors) }
         Spacer(Modifier.weight(1f))
+        // *Send feedback* (UI.md "Feedback") at the rail's foot.
+        NavigationRailItem(false, { model.sendFeedback() }, { Icon(Icons.Rounded.Feedback, null) }, label = { Text("Feedback") }, colors = colors)
     }
 }
 
@@ -366,7 +369,7 @@ fun ToastBar() {
     val t = model.toast
     LaunchedEffect(t?.id) {
         if (t != null) {
-            delay(if (t.undo != null) 5_000 else 2_500)
+            delay(if (t.undo != null || t.long) 5_000 else 2_500)
             if (model.toast?.id == t.id) model.toast = null
         }
     }

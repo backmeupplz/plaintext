@@ -1,7 +1,7 @@
 // The web app's pages (DESIGN "The web app", UI.md). Everything that touches a
 // key happens in Plaintext's core through core.js; this file draws and asks.
 import { appPaired, CLEAR_S, copyToKeep, DEFAULT_SERVER, deviceCode, EXTENSION, generate, holdTab, holding, isPairingCode, isVerifyCode, itemKinds, itemTemplate, KEY_RP, KEYS, keysFor, maxAttachment, newItemId, parseDeviceCode, qrCode, readQr, ready, strength, totp, whenLocked } from './core.js'
-import { PLATFORM, ask, b64, busy, bytes, copy as copyText, el, explain, forgetPasskey, icon, iconButton, keyError, keySecret, keyStep, makeKey, monogram, named, noun, platformAuthenticator, problemText, touchKey, useKeys } from './lib/ui.js'
+import { PLATFORM, ask, b64, busy, bytes, copy as copyText, el, explain, forgetPasskey, icon, iconButton, keyError, keySecret, keyStep, makeKey, monogram, named, noun, platformAuthenticator, problemText, sendFeedback, touchKey, useKeys } from './lib/ui.js'
 
 const app = document.getElementById('app')
 const toastBox = document.getElementById('toast')
@@ -46,6 +46,10 @@ function toast(text, action) {
 }
 toastBox.hidden = true
 
+/** *Send feedback…* (UI.md "Feedback"). The web app has no version of its own; the extension's full view has the extension's. */
+const feedback = () =>
+  sendFeedback({ platform: EXTENSION ? 'Extension' : 'Web', version: EXTENSION ? chrome.runtime.getManifest().version : '', servers: ui.accounts.map((a) => a.server) }, toast, false, copyToKeep)
+
 const wordmark = (cls = '') => el('div', { class: `wordmark ${cls}` }, 'plain', el('span', {}, 'text'))
 /** A server as people read it: its host, and its path if it has one (two servers can share a host). */
 const hostOf = (url) => {
@@ -66,9 +70,14 @@ function field(label, control, note) {
 }
 const input = (props) => el('input', { type: 'text', autocomplete: 'off', spellcheck: 'false', ...props })
 
-/** One step of signing up or in: a centered card. */
+/** One step of signing up or in: a centered card, with *Send feedback* under it, since this is where people get stuck. */
 function step(title, subtitle, ...body) {
-  return el('div', { class: 'step' }, el('div', { class: 'card' }, wordmark('small'), el('h1', {}, title), subtitle && el('p', { class: 'muted' }, subtitle), ...body))
+  return el(
+    'div',
+    { class: 'step' },
+    el('div', { class: 'card' }, wordmark('small'), el('h1', {}, title), subtitle && el('p', { class: 'muted' }, subtitle), ...body),
+    el('button', { type: 'button', class: 'link feedback', onclick: feedback }, 'Send feedback'),
+  )
 }
 
 /** A sheet (a modal dialog) titled `title`, gone once closed, giving the focus back to what opened it.
@@ -995,7 +1004,7 @@ function renderSide() {
         ),
       ),
       el('div', { class: 'group' }, entry('Watchtower', 'shield-check', { which: 'watchtower' }), entry('Archive', 'archive', { which: 'archive' }), entry('Recently Deleted', 'trash-2', { which: 'deleted' })),
-      el('div', { class: 'side-foot' }, entry('Agents', 'bot', { which: 'agents' }), entry('Settings', 'settings', { which: 'settings' }), el('button', { type: 'button', class: 'nav', onclick: () => ask('lock') }, icon('lock'), el('span', {}, 'Lock'))),
+      el('div', { class: 'side-foot' }, entry('Agents', 'bot', { which: 'agents' }), entry('Settings', 'settings', { which: 'settings' }), el('button', { type: 'button', class: 'nav', onclick: feedback }, icon('message-square'), el('span', {}, 'Feedback')), el('button', { type: 'button', class: 'nav', onclick: () => ask('lock') }, icon('lock'), el('span', {}, 'Lock'))),
     )
     renderVaultBar()
   })
@@ -2531,6 +2540,7 @@ function settingsPage() {
       String(CLEAR_S),
       ' seconds.',
     ),
+    el('div', { class: 'actions' }, el('button', { type: 'button', onclick: feedback }, icon('message-square'), 'Send feedback…')),
   )
 }
 

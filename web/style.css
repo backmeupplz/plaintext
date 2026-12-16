@@ -33,7 +33,8 @@ textarea:focus, select:focus { outline: 2px solid var(--accent); outline-offset:
 .warn { color: var(--warn); }
 
 /* Signing up and in: one centered card. */
-.step { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 24px 16px; }
+.step { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; align-content: center; gap: 12px; padding: 24px 16px; }
+.step > .feedback { font-size: 13px; color: var(--muted); }
 .card { width: 100%; max-width: 460px; }
 .card > .error:empty { display: none; }
 .wordmark { font-size: 28px; }

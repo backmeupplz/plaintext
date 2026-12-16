@@ -261,7 +261,7 @@ struct ToastView: View {
             .transition(.move(edge: .bottom).combined(with: .opacity))
             .task(id: t.id) {
                 AccessibilityNotification.Announcement(t.undo == nil ? t.text : "\(t.text). Undo is available.").post()
-                try? await Task.sleep(for: .seconds(t.undo == nil ? 2 : Device.undoSeconds))
+                try? await Task.sleep(for: .seconds(t.undo == nil && !t.long ? 2 : Device.undoSeconds))
                 withAnimation(.easeIn(duration: 0.2)) { if model.toast?.id == t.id { model.toast = nil } }
             }
             .accessibilityAddTraits(.updatesFrequently)
@@ -423,6 +423,9 @@ struct AppCommands: Commands {
             Button("Select All") { NSApp.sendAction(#selector(NSText.selectAll(_:)), to: nil, from: nil) }.keyboardShortcut("a")
         }
         #endif
+        CommandGroup(after: .help) {
+            Button("Send Feedback…") { Feedback.send(model) }
+        }
         CommandMenu("Item") {
             Button("Find") { model.focusSearch = true }
                 .keyboardShortcut("f")

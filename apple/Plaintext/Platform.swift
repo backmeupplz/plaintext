@@ -67,6 +67,77 @@ enum Device {
     static var undoSeconds: Double { voiceOver ? 15 : 5 }
 }
 
+/// *Send feedback…* (UI.md "Feedback"): the mail app with the email filled in. Where nothing opens `mailto:`, the
+/// address and details go on the clipboard instead (a plain copy: nothing in them is secret), and a toast says so.
+@MainActor
+enum Feedback {
+    static func send(_ model: AppModel) {
+        let info = Bundle.main.infoDictionary
+        #if os(iOS)
+        let platform = UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone"
+        let os = "\(UIDevice.current.systemName) \(UIDevice.current.systemVersion)"
+        #else
+        let platform = "Mac"
+        let v = ProcessInfo.processInfo.operatingSystemVersion
+        let os = "macOS \(v.majorVersion).\(v.minorVersion).\(v.patchVersion)"
+        #endif
+        let mail = feedback(
+            platform: platform, version: info?["CFBundleShortVersionString"] as? String ?? "", build: info?["CFBundleVersion"] as? String ?? "",
+            os: os, device: hardware, language: Locale.preferredLanguages.first ?? "", servers: model.known.map(\.server))
+        guard let url = URL(string: mail.url) else { return }
+        let copy = {
+            #if os(iOS)
+            UIPasteboard.general.string = mail.text
+            #else
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(mail.text, forType: .string)
+            #endif
+            model.flash("No mail app opened, so the address and details are copied: paste them into an email.", icon: "doc.on.clipboard", long: true)
+        }
+        #if os(iOS)
+        UIApplication.shared.open(url) { ok in if !ok { copy() } }
+        #else
+        if !NSWorkspace.shared.open(url) { copy() }
+        #endif
+    }
+
+    /// The model (`iPhone17,1`, `Mac15,3`), never the name the person gave the device.
+    private static var hardware: String {
+        #if os(iOS)
+        if let sim = ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] { return sim }
+        var u = utsname()
+        uname(&u)
+        return withUnsafeBytes(of: &u.machine) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
+        #else
+        var size = 0
+        sysctlbyname("hw.model", nil, &size, nil, 0)
+        var bytes = [UInt8](repeating: 0, count: size)
+        sysctlbyname("hw.model", &bytes, &size, nil, 0)
+        return String(decoding: bytes.prefix { $0 != 0 }, as: UTF8.self)
+        #endif
+    }
+}
+
+/// The *Feedback* button: in the item list's toolbar, the iPad's sidebar and the Mac's toolbar.
+struct FeedbackButton: View {
+    @EnvironmentObject var model: AppModel
+    var body: some View {
+        Button { Feedback.send(model) } label: { Label("Feedback", systemImage: "bubble.left") }
+            .help("Send feedback")
+    }
+}
+
+/// The small *Send feedback* link under the first-run and unlock screens, where people get stuck.
+struct FeedbackLink: View {
+    @EnvironmentObject var model: AppModel
+    var body: some View {
+        Button("Send feedback") { Feedback.send(model) }
+            .buttonStyle(.plain)
+            .font(.footnote)
+            .foregroundStyle(Palette.muted)
+    }
+}
+
 /// Copied secrets leave the clipboard after a while, stay on this device (no
 /// Universal Clipboard) and are marked concealed. Locking and quitting clear them.
 @MainActor

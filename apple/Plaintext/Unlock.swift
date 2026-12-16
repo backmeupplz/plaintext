@@ -113,6 +113,7 @@ struct UnlockView: View {
                 .foregroundStyle(Palette.muted)
                 .buttonStyle(.plain)
             }
+            FeedbackLink()
         }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)

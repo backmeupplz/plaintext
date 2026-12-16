@@ -193,6 +193,7 @@ sealed class HomeScreen : IScreen
         var agentsRow = NavButton("\uE99A", "Agents", () => Show(Pane.Agents));
         var settingsRow = NavButton("\uE713", "Settings", ShowSettings);
         var lockRow = NavButton("\uE72E", "Lock (Ctrl+L)", model.Lock);
+        var feedbackRow = NavButton("\uED15", "Feedback", () => Feedback.Send(model));
         var g = new Grid();
         g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         g.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
@@ -200,7 +201,7 @@ sealed class HomeScreen : IScreen
         g.Children.Add(Wordmark(22).Also(w => w.Margin = new Thickness(12, 4, 0, 16)));
         Grid.SetRow(sideList, 1);
         g.Children.Add(sideList.Detach());
-        var bottom = Col(2, newVaultRow, watchRow, inboxRow, sharingRow, agentsRow, settingsRow, lockRow);
+        var bottom = Col(2, newVaultRow, watchRow, inboxRow, sharingRow, agentsRow, settingsRow, feedbackRow, lockRow);
         Grid.SetRow(bottom, 2);
         g.Children.Add(bottom);
         return g;
@@ -249,6 +250,9 @@ sealed class HomeScreen : IScreen
         var s = new MenuFlyoutItem { Text = "Settings", Icon = new FontIcon { Glyph = "\uE713" } };
         s.Click += (_, _) => ShowSettings();
         menu.Items.Add(s);
+        var fb = new MenuFlyoutItem { Text = "Send feedback…", Icon = new FontIcon { Glyph = "\uED15" } };
+        fb.Click += (_, _) => Feedback.Send(model);
+        menu.Items.Add(fb);
         var l = new MenuFlyoutItem { Text = "Lock", Icon = new FontIcon { Glyph = "\uE72E" } };
         l.Click += (_, _) => model.Lock();
         menu.Items.Add(l);

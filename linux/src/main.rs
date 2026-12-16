@@ -152,7 +152,8 @@ fn build(app: &adw::Application) {
                 toast.set_timeout(5);
                 toast.connect_button_clicked(move |_| undo());
             } else {
-                toast.set_timeout(3);
+                // A sentence to read and act on (Send feedback's fallback) stays as long as an undo.
+                toast.set_timeout(if text.len() > 60 { 5 } else { 3 });
             }
             st.borrow_mut().retain(|w| w.upgrade().is_some());
             st.borrow_mut().push(toast.downgrade());
@@ -714,8 +715,10 @@ fn add_actions(app: &adw::Application, window: &adw::ApplicationWindow, model: &
     action("settings", &["<Control>comma"], Box::new(move || if u() { settings::settings(&w, &m) }));
     let (m, w, u) = (model.clone(), window.clone(), unlocked.clone());
     action("import", &[], Box::new(move || if u() { settings::import_dialog(w.upcast_ref(), &m) }));
-    let w = window.clone();
-    action("about", &[], Box::new(move || about(&w)));
+    let (m, w) = (model.clone(), window.clone());
+    action("feedback", &[], Box::new(move || ui::send_feedback(&w, &m)));
+    let (m, w) = (model.clone(), window.clone());
+    action("about", &[], Box::new(move || about(&w, &m)));
     let quit = gio::SimpleAction::new("quit", None);
     let (w, q) = (window.clone(), quitting.clone());
     quit.connect_activate(move |_, _| {
@@ -791,16 +794,26 @@ fn shortcuts_window() -> gtk::ShortcutsWindow {
     gtk::Builder::from_string(&xml).object("shortcuts").expect("the shortcuts window")
 }
 
-fn about(w: &adw::ApplicationWindow) {
+fn about(w: &adw::ApplicationWindow, model: &Rc<Model>) {
     let a = adw::AboutDialog::new();
+    a.add_link("Send Feedback…", &ui::feedback_mail(model).url);
     a.set_application_name("Plaintext");
     a.set_application_icon(APP_ID);
     a.set_version(env!("CARGO_PKG_VERSION"));
     a.set_website("https://getplaintext.org");
     a.set_issue_url("https://github.com/backmeupplz/plaintext/issues");
     a.set_license_type(gtk::License::MitX11);
-    // its links too, in an AppImage (ui::appimage_launch)
-    a.connect_activate_link(|_, uri| ui::appimage_launch(uri));
+    // its links too, in an AppImage (ui::appimage_launch); Send Feedback… as everywhere else, with its fallback
+    let (m, win) = (model.clone(), w.clone());
+    a.connect_activate_link(move |a, uri| {
+        if uri.starts_with("mailto:") {
+            // Closed first, so the window's toast isn't hidden under it when no mail app opens.
+            a.close();
+            ui::send_feedback(&win, &m);
+            return true;
+        }
+        ui::appimage_launch(uri)
+    });
     a.set_comments(
         "Plaintext uses post-quantum cryptography: ML-KEM-768 with X25519 to seal vault keys, ML-DSA-65 with Ed25519 for signatures, and X25519MLKEM768 for HTTPS. Plaintext Cloud or your own server keeps your vaults only as ciphertext, so nobody who breaks in can read them or crack your password offline. The server still sees usernames, device names, IP addresses, who shares which vault, item counts, sizes and timing.",
     );
