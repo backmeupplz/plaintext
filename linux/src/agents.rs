@@ -18,7 +18,7 @@ const ENFORCED: &str = "Which vaults it's in, whether it may change anything, ad
 const SEE: [&str; 3] = ["Names only", "Use without seeing", "See"];
 const SEE_HELP: [&str; 3] = ["Titles, usernames, websites, tags and field names", "Secrets go into commands, never shown to it", "Everything, as someone who can view"];
 const CHANGE: [&str; 4] = ["Nothing", "Add new items", "Edit", "Edit and delete"];
-const CHANGE_HELP: [&str; 4] = ["It can't change the vault", "Never changes or deletes an item", "Changes items, deletes none", "Deleted items go to Recently Deleted"];
+const CHANGE_HELP: [&str; 4] = ["It can't change the vault", "Never changes or deletes an item", "Changes and merges items, deletes none (merged copies go to Archive)", "Deleted items go to Recently Deleted"];
 
 /// A new grant's starting point: secrets used, never shown, nothing changed.
 fn start() -> AgentPolicy {

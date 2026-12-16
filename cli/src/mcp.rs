@@ -87,14 +87,14 @@ fn tools_list(pols: &[Policy], children: bool) -> Value {
         tools.push(json!({"name": "update_item", "description": "Change an item's title, username, URLs, tags, favorite or archived, or rename its fields (rename_fields: {\"old label\": \"new label\"}; not to a label another field has or will have, so no swaps in one call). Never a secret or a field's value. The earlier version stays in the item's history. Scripts may name items and fields in pt://Vault/Title/label references, which a new title or label breaks.",
             "inputSchema": o(json!({"id": id, "title": {"type": "string"}, "username": {"type": "string"}, "urls": {"type": "array", "items": {"type": "string"}}, "tags": {"type": "array", "items": {"type": "string"}},
                 "favorite": {"type": "boolean"}, "archived": {"type": "boolean"}, "rename_fields": {"type": "object", "additionalProperties": {"type": "string"}}}), &["id"])}));
+        tools.push(json!({"name": "merge_items", "description": "Make one item of duplicates in one vault (they must all be in it). It keeps keep's password, one-time code and username, or where keep's is empty the newest of the others'; the URLs, tags, fields (by label), passkeys and attachments of all; and the others' different notes, appended. The others' different passwords go into its password history, their different one-time codes and field values into fields labelled \"<label> (from <title>)\", their different usernames into the notes. The others go to Recently Deleted where you may delete items, or else to the archive, where they keep their titles (so a pt:// reference by that title then matches more than one). dry_run shows the plan without saving (to_recently_deleted or to_archive), without the fields or history, which depend on which values are equal.",
+            "inputSchema": o(json!({"keep": id, "others": {"type": "array", "items": {"type": "string"}}, "dry_run": {"type": "boolean"}}), &["keep", "others"])}));
     }
     if some(&|p| p.changes == Changes::Delete) {
         tools.extend([
             json!({"name": "move_item", "description": "Move an item to another vault (you need to be allowed to delete in this one and add in that one). It gets a new id there, which this returns.",
                 "inputSchema": o(json!({"id": id, "to_vault": {"type": "string"}}), &["id", "to_vault"])}),
             json!({"name": "delete_item", "description": "Move an item to Recently Deleted, where its owner can restore it for 30 days.", "inputSchema": o(json!({"id": id}), &["id"])}),
-            json!({"name": "merge_items", "description": "Make one item of duplicates in one vault (move them there first). It keeps keep's password, one-time code and username, or where keep's is empty the newest of the others'; the URLs, tags, fields (by label), passkeys and attachments of all; and the others' different notes, appended. The others' different passwords go into its password history, their different one-time codes and field values into fields labelled \"<label> (from <title>)\", their different usernames into the notes, and the others to Recently Deleted. dry_run shows the plan without saving, without the fields or history, which depend on which values are equal.",
-                "inputSchema": o(json!({"keep": id, "others": {"type": "array", "items": {"type": "string"}}, "dry_run": {"type": "boolean"}}), &["keep", "others"])}),
         ]);
     }
     if children {
@@ -490,11 +490,13 @@ fn blind_call(s: &mut S, name: &str, a: &Value, vault: Option<Hex>) -> Res<Strin
             for o in a.get("others").and_then(Value::as_array).ok_or("others is required: the ids to merge into keep")? {
                 let (v, id, _) = by_id(s, &json!({"id": o}), "id")?;
                 if v != vid {
-                    return Err(format!("{id} is in {}, keep in {}: move it there first", s.vaults[&v].meta.name, s.vaults[&vid].meta.name).into());
+                    return Err(format!("{id} is in {}, keep in {}: merge items of one vault", s.vaults[&v].meta.name, s.vaults[&vid].meta.name).into());
                 }
                 others.push(id);
             }
             let (merged, plan) = s.merge_plan(&vid, keep, &others)?;
+            // Where it may edit but not delete, the others go to the archive instead (merge_items_async checks it may edit).
+            let trash = s.policy(&vid).changes == Changes::Delete;
             if a.get("dry_run").and_then(Value::as_bool).unwrap_or(false) {
                 // Without its fields: how many there'd be depends on which values are equal.
                 let mut would_be = organize::blind(&keep, &s.vaults[&vid].meta.name, &merged, None);
@@ -502,15 +504,15 @@ fn blind_call(s: &mut S, name: &str, a: &Value, vault: Option<Hex>) -> Res<Strin
                 for k in ["fields", "has_history", "password_history", "versions"] {
                     would_be.as_object_mut().map(|o| o.remove(k));
                 }
-                let mut out = json!({"would_be": would_be, "taken": plan, "to_recently_deleted": others});
+                let mut out = json!({"would_be": would_be, "taken": plan, (if trash { "to_recently_deleted" } else { "to_archive" }): others});
                 // Where it may compare values: which of the others' are the same as keep's (DESIGN "Agents").
                 if s.policy(&vid).compare {
                     out["compared"] = s.merge_compare(&vid, keep, &others)?;
                 }
                 out
             } else {
-                let plan = sent(s.merge_items(&vid, keep, &others))?;
-                json!({"merged_into": keep, "taken": plan, "in_recently_deleted": others})
+                let plan = sent(s.merge_items(&vid, keep, &others, trash))?;
+                json!({"merged_into": keep, "taken": plan, (if trash { "in_recently_deleted" } else { "in_archive" }): others})
             }
         }
         _ => return Err(format!("unknown tool {name}").into()),
@@ -590,7 +592,7 @@ pub fn serve() -> Res<()> {
     let r = rpc(|method, req| {
         Ok(Some(match method {
             "initialize" => initialize(req, if blind {
-                "Plaintext password manager, as an organizer: you tidy vaults without seeing contents. You see titles, usernames, URLs, tags and field labels, and each item's history as dates, counts and what changed, never a password, one-time code, note or field value: an item with no password but an earlier one in its history isn't empty. find_duplicates groups likely duplicates; merge_items, move_item, update_item and delete_item tidy them (deleted items stay restorable for 30 days). list_tags, rename_tag and remove_tag tidy tags; watchtower names the items with weak, reused or breached passwords, http addresses or no one-time code, so you can tidy those or tell your owner. Scripts may use items through pt://Vault/Title/label references, which renaming, moving or merging breaks: ask your owner before you change an item that looks used that way. Agents can't make vaults: ask your owner with request_access."
+                "Plaintext password manager, as an organizer: you tidy vaults without seeing contents. You see titles, usernames, URLs, tags and field labels, and each item's history as dates, counts and what changed, never a password, one-time code, note or field value: an item with no password but an earlier one in its history isn't empty. find_duplicates groups likely duplicates; merge_items and update_item tidy them, and move_item and delete_item where you may delete (deleted items stay restorable for 30 days; where you may not, a merge archives the others). list_tags, rename_tag and remove_tag tidy tags; watchtower names the items with weak, reused or breached passwords, http addresses or no one-time code, so you can tidy those or tell your owner. Scripts may use items through pt://Vault/Title/label references, which renaming, moving or merging breaks: ask your owner before you change an item that looks used that way. Agents can't make vaults: ask your owner with request_access."
             } else {
                 "Plaintext password manager. Use run_with_secrets to use credentials without seeing them. If you lack access, use request_access."
             }),

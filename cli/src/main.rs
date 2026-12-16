@@ -327,7 +327,7 @@ enum Cmd {
     /// Serve the Model Context Protocol on stdio, for AI agents
     ///
     /// Runs as an agent (PLAINTEXT_SERVER and PLAINTEXT_AGENT_KEY). For an organizer agent (`agent create --organize`)
-    /// it runs blind: its tools list, search, update, move, merge and delete items and find duplicates, and show
+    /// it runs blind: its tools list, search, update and merge items, move and delete them where it may delete, and find duplicates, and show
     /// titles, usernames, URLs, tags and field labels, never a password, one-time code, note or field value.
     ///
     /// That's a blind on the tools, not a lock: the agent's key can open every vault it may edit. It keeps contents out

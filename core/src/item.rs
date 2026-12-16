@@ -92,6 +92,10 @@ pub struct Item {
     pub extra: Map<String, Value>,
 }
 
+/// In `extra`, on a copy a merge archived rather than deleted (an agent that may edit but not delete): the id of the
+/// item it was merged into. Unarchiving takes it off (`set_archived`).
+pub const MERGED_INTO: &str = "merged_into";
+
 /// Where a copy in a child vault comes from (`Item::copy_of`).
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CopyOf {
@@ -216,6 +220,9 @@ impl Item {
             self.trashed_archived = archived;
         } else {
             (self.trashed, self.trashed_archived, self.archived) = (0, false, archived);
+        }
+        if !archived {
+            self.extra.remove(MERGED_INTO);
         }
     }
 
@@ -799,6 +806,13 @@ mod tests {
 
     #[test]
     fn trash_and_restore() {
+        let mut left = Item { archived: true, extra: [(MERGED_INTO.to_string(), serde_json::json!("id"))].into_iter().collect(), ..Default::default() };
+        left.set_archived(false);
+        assert!(!left.archived && left.extra.is_empty(), "unarchived, a merge's leftover is an item like any other");
+        let mut left = Item { archived: true, extra: [(MERGED_INTO.to_string(), serde_json::json!("id"))].into_iter().collect(), ..Default::default() };
+        left.trash(100);
+        left.set_archived(false);
+        assert!(left.extra.is_empty(), "and so in Recently Deleted, where unarchiving says where restoring puts it");
         let mut it = Item { archived: true, ..Default::default() };
         it.trash(100);
         assert!(it.is_trashed() && it.trashed_archived);

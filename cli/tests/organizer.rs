@@ -160,7 +160,7 @@ fn organizer_tidies_without_seeing() {
     // Its tools: none that shows or uses a value, PLAINTEXT_MCP_REVEAL or not.
     let mut m = Mcp::start(&url, &key, true);
     let names = m.tool_names();
-    assert_eq!(names, ["list_vaults", "list_items", "search_items", "get_item", "find_duplicates", "list_tags", "watchtower", "generate_password", "create_item", "create_wallet", "rename_tag", "remove_tag", "update_item", "move_item", "delete_item", "merge_items", "request_access"]);
+    assert_eq!(names, ["list_vaults", "list_items", "search_items", "get_item", "find_duplicates", "list_tags", "watchtower", "generate_password", "create_item", "create_wallet", "rename_tag", "remove_tag", "update_item", "merge_items", "move_item", "delete_item", "request_access"]);
     // Tools it isn't offered are refused before they're looked at: no command runs, even with nothing to resolve.
     for args in [json!({"command": ["sh", "-c", "echo ran"], "env": {}}), json!({"command": ["echo"], "env": {"X": "pt://Imported/GitHub/password"}})] {
         let (text, err) = m.tool("run_with_secrets", args);
@@ -448,6 +448,72 @@ fn policies_per_vault() {
     assert!(ok, "{said}");
 }
 
+/// An organizer that may edit but not delete (DESIGN "Agents") merges duplicates, archiving the others instead.
+#[test]
+fn edit_only_merge_archives() {
+    use plaintext_client::plaintext_core::api::{Changes, Contents, Policy};
+    let url = server();
+    let (_, alice) = Session::signup(Http::new(&url), "alice", "correct horse", None, "test").unwrap();
+    let mut alice = alice.unwrap();
+    alice.sync().unwrap();
+    let v = alice.create_vault("Imported").unwrap();
+    let mut put = |pw: &str, archived: bool| {
+        let id = plaintext_client::plaintext_core::new_item_id();
+        alice.put_item(&v, id, Item { kind: "login".into(), title: "GitHub".into(), password: format!("{SENTINEL}-{pw}"), archived, ..Default::default() }).unwrap();
+        id
+    };
+    let (keep, dup, old) = (put("a", false), put("b", false), put("c", true));
+    let w = alice.create_vault("Shared").unwrap();
+    let (wa, wb) = (plaintext_client::plaintext_core::new_item_id(), plaintext_client::plaintext_core::new_item_id());
+    for id in [wa, wb] {
+        alice.put_item(&w, id, Item { kind: "login".into(), title: "Mail".into(), ..Default::default() }).unwrap();
+    }
+    let edit = Policy { contents: Contents::Names, changes: Changes::Edit, tags: vec![], ask: false, compare: false };
+    let delete = Policy { changes: Changes::Delete, ..edit.clone() };
+
+    // Each vault's own policy says where the others go, for one agent with Edit in one and Edit and delete in the other.
+    let (mixed, _) = alice.new_agent_with("mixed", &[(v, edit.clone()), (w, delete)], true, None, |e| e.to_string()).unwrap();
+    let mut m = Mcp::start(&url, &mixed, true);
+    let dry = m.ok("merge_items", json!({"keep": keep.to_string(), "others": [dup.to_string()], "dry_run": true}));
+    assert!(dry.get("to_archive").is_some() && dry.get("to_recently_deleted").is_none(), "{dry}");
+    let dry = m.ok("merge_items", json!({"keep": wa.to_string(), "others": [wb.to_string()], "dry_run": true}));
+    assert!(dry.get("to_recently_deleted").is_some() && dry.get("to_archive").is_none(), "{dry}");
+    drop(m);
+
+    let (key, _) = alice.new_agent_with("tidy", &[(v, edit)], true, None, |e| e.to_string()).unwrap();
+
+    let mut m = Mcp::start(&url, &key, true);
+    let names = m.tool_names();
+    assert!(names.iter().any(|n| n == "merge_items") && !names.iter().any(|n| n == "delete_item" || n == "move_item"), "{names:?}");
+    let groups = m.ok("find_duplicates", json!({}))["groups"].clone();
+    assert_eq!(groups.as_array().unwrap().len(), 1, "an archived one is with the two that aren't: {groups}");
+    let others = json!([dup.to_string(), old.to_string()]);
+    let dry = m.ok("merge_items", json!({"keep": keep.to_string(), "others": others, "dry_run": true}));
+    assert!(dry["to_archive"] == others && dry.get("to_recently_deleted").is_none(), "{dry}");
+    let done = m.ok("merge_items", json!({"keep": keep.to_string(), "others": others}));
+    assert!(done["in_archive"] == others && done.get("in_recently_deleted").is_none(), "{done}");
+    assert_eq!(m.ok("find_duplicates", json!({}))["groups"], json!([]), "the archived copies aren't its duplicates again");
+    assert_eq!(m.ok("get_item", json!({"id": dup.to_string()}))["archived"], true);
+    let (text, err) = m.tool("merge_items", json!({"keep": keep.to_string(), "others": [dup.to_string()]}));
+    assert!(err && text.contains("merged already"), "a copy merged once isn't merged again (its notes would be twice): {text}");
+    let (text, err) = m.tool("merge_items", json!({"keep": dup.to_string(), "others": [keep.to_string()]}));
+    assert!(err && text.contains("merged already"), "nor kept, which would take its notes back from the kept one: {text}");
+    let (text, err) = m.tool("delete_item", json!({"id": dup.to_string()}));
+    assert!(err && text.contains("unknown tool"), "{text}");
+    assert!(!m.said.contains(SENTINEL), "a value reached the model: {}", m.said);
+    drop(m);
+
+    // The owner sees the copies archived, not deleted, and every password in the kept one.
+    alice.sync().unwrap();
+    let get = |id: &Hex| alice.vaults[&v].get(id).unwrap().clone();
+    let (d, o, k) = (get(&dup), get(&old), get(&keep));
+    assert!(d.archived && !d.is_trashed() && d.history.len() == 1, "archived as a new version: {d:?}");
+    assert!(o.archived && !o.is_trashed() && o.history.len() == 1, "one already archived is marked as merged too: {o:?}");
+    assert!([&d, &o].iter().all(|i| i.extra["merged_into"] == json!(keep.to_string())) && !k.extra.contains_key("merged_into"));
+    assert_eq!(k.password, format!("{SENTINEL}-a"));
+    assert!(["b", "c"].iter().all(|p| k.password_history.iter().any(|h| h.password == format!("{SENTINEL}-{p}"))), "{:?}", k.password_history);
+}
+
 /// Tags and Watchtower for agents (DESIGN "Agents"), over the real `plaintext mcp` and CLI: an agent with names only and
 /// edit in Imported, and use without seeing and no changes in Docs, lists and tidies tags where it may edit, and gets
 /// Watchtower's flags without a value; a reader changes no tag.
@@ -482,7 +548,7 @@ fn tags_and_watchtower_at_every_level() {
     let (key, _) = alice.new_agent_with("tidy", &[(imported, names), (docs, user)], false, None, |e| e.to_string()).unwrap();
 
     let mut m = Mcp::start(&url, &key, true);
-    assert_eq!(m.tool_names(), ["list_vaults", "list_items", "search_items", "get_item", "find_duplicates", "list_tags", "watchtower", "run_with_secrets", "generate_password", "create_item", "create_wallet", "rename_tag", "remove_tag", "update_item", "create_child_key", "request_access"]);
+    assert_eq!(m.tool_names(), ["list_vaults", "list_items", "search_items", "get_item", "find_duplicates", "list_tags", "watchtower", "run_with_secrets", "generate_password", "create_item", "create_wallet", "rename_tag", "remove_tag", "update_item", "merge_items", "create_child_key", "request_access"]);
     // Flags only, by name; reused names the other item in its own level, not the probe.
     let wt = m.ok("watchtower", json!({}));
     let row = |id: Hex| wt["items"].as_array().unwrap().iter().find(|r| r["id"] == json!(id.to_string())).cloned();

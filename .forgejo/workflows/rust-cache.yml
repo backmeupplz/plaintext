@@ -1,0 +1,65 @@
+name: Rust cache
+# Warms the Rust cache that pull requests' Linux app builds restore: release.yml's desktop job and test-builds.yml's
+# linux job, which build the same thing (linux/packaging/build.sh). Forgejo keeps a cache a pull request saves to that
+# pull request, so on their own most of them started cold; a cache saved on main reaches the pull requests that run on
+# the machine that saved it (each linux-fast machine, the PC, the MacBook's VM and Hetzner, has its own cache server).
+# This builds with what those jobs have when the cache step runs (the same Rust, CARGO_HOME, RUSTUP_HOME, RUST and
+# shared-key, so the same cache key) and their pull-request profile (no LTO, 16 codegen units), and builds and saves
+# only when the cache server of the machine it lands on doesn't have the key: when linux/Cargo.toml,
+# linux/Cargo.lock's crates.io dependencies or the Rust version changed, or when that server dropped it (7 days unused,
+# 30 days old; a lookup doesn't count as a use), which a daily run catches on the machine it lands on.
+# Releases never restore it: what's published is built from scratch.
+on:
+  push:
+    branches: [main]
+    paths: [linux/Cargo.toml, linux/Cargo.lock, .forgejo/workflows/release.yml, .forgejo/workflows/rust-cache.yml]
+  schedule:
+    - cron: "17 5 * * *" # UTC, after the nightly backups
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: # one at a time
+  group: rust-cache
+  cancel-in-progress: false
+jobs:
+  desktop:
+    if: github.ref == 'refs/heads/main' # a dispatch can pick any branch, and this saves where every PR reads
+    runs-on: linux-fast # main, which is trusted (see linux.yml)
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Rust, the version release.yml builds the Linux app with (RUST there)
+        run: |
+          packaging/rustup-init.sh "$RUNNER_TEMP"
+          export CARGO_HOME="$RUNNER_TEMP/cargo" RUSTUP_HOME="$RUNNER_TEMP/rustup"
+          rust=$(sed -n 's/^  RUST: \([0-9][0-9.]*\).*/\1/p' .forgejo/workflows/release.yml)
+          [ -n "$rust" ] || { echo "no RUST: line in release.yml's env"; exit 1; }
+          "$RUNNER_TEMP/rustup-init" -y --no-modify-path --profile minimal --default-toolchain "$rust"
+          # RUST too: release.yml has it in its env, and the cache key hashes every RUST* and CARGO* variable
+          printf 'CARGO_HOME=%s\nRUSTUP_HOME=%s\nRUST=%s\n' "$CARGO_HOME" "$RUSTUP_HOME" "$rust" >> "$GITHUB_ENV"
+          echo "$CARGO_HOME/bin" >> "$GITHUB_PATH"
+      # lookup-only: a cache already saved under this key means there's nothing to do
+      - id: cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: linux
+          shared-key: desktop
+          lookup-only: true
+      - name: GTK 4, libadwaita and D-Bus headers
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          s=; [ "$(id -u)" = 0 ] || s=sudo
+          # the job image (forgejo-ci/ubuntu:24.04) has them baked in
+          dpkg -s libgtk-4-dev libadwaita-1-dev libdbus-1-dev libudev-dev pkg-config >/dev/null 2>&1 ||
+          for i in 1 2 3; do
+            $s apt-get update -qq && $s apt-get install -y -qq libgtk-4-dev libadwaita-1-dev libdbus-1-dev libudev-dev pkg-config && break
+            [ "$i" -lt 3 ] || exit 1
+            echo "apt-get failed, try $((i + 1)) of 3 in 20 s"; sleep 20
+          done
+      # the cargo build linux/packaging/build.sh runs, with the pull requests' profile (release.yml's desktop job)
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          export CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16
+          cargo build --release --locked --manifest-path linux/Cargo.toml

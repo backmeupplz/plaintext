@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use plaintext_core::api::{Changes, Contents, Hex};
 use plaintext_core::Vault;
-use plaintext_core::item::{Field, FileRef, Item, OldPassword, SECRET_KINDS, Section};
+use plaintext_core::item::{Field, FileRef, Item, MERGED_INTO, OldPassword, SECRET_KINDS, Section};
 use plaintext_core::site;
 use plaintext_core::tools::{self, Finding};
 use serde_json::{Value, json};
@@ -79,10 +79,11 @@ pub fn matches(it: &Item, query: &str) -> bool {
 /// Likely duplicates among live items: the same password, the same username on the same site, the same title. Each
 /// group is its items' ids with its reasons; the values (or a hash of them) never leave this function. An item given
 /// with its vault is in one where the agent may compare values (`Policy::compare`): it's also matched by the same
-/// one-time code, notes or value in a field, with items of that vault only, as fingerprints would be.
+/// one-time code, notes or value in a field, with items of that vault only, as fingerprints would be. The copies a
+/// merge archived (`MERGED_INTO`) are left out while they stay archived, or they'd be the kept one's duplicates again.
 pub fn duplicates<'a>(items: impl IntoIterator<Item = (Hex, &'a Item, Option<Hex>)>) -> Vec<(Vec<Hex>, Vec<&'static str>)> {
     let mut by: BTreeMap<(&'static str, String), BTreeSet<Hex>> = BTreeMap::new();
-    for (id, it, compared) in items.into_iter().filter(|(_, it, _)| !it.is_trashed()) {
+    for (id, it, compared) in items.into_iter().filter(|(_, it, _)| !it.is_trashed() && !(it.archived && it.extra.contains_key(MERGED_INTO))) {
         let mut add = |why, key: String| {
             by.entry((why, key)).or_default().insert(id);
         };
@@ -134,6 +135,8 @@ pub fn duplicates<'a>(items: impl IntoIterator<Item = (Hex, &'a Item, Option<Hex
 pub fn merged(keep: &Item, others: &[(Hex, &Item)], now_ms: u64) -> (Item, Vec<String>) {
     let mut next = keep.clone();
     next.history.clear();
+    // Kept, it's no one's leftover (it may have been one).
+    next.extra.remove(MERGED_INTO);
     let mut plan = vec![];
     let mut newest: Vec<&(Hex, &Item)> = others.iter().collect();
     newest.sort_by_key(|(_, o)| std::cmp::Reverse(o.updated));
@@ -236,7 +239,7 @@ pub fn merged(keep: &Item, others: &[(Hex, &Item)], now_ms: u64) -> (Item, Vec<S
         next.files.extend(n);
         next.favorite |= o.favorite;
         // Data kept from an import (passkeys that couldn't be read, say): lists are joined.
-        for (k, v) in &o.extra {
+        for (k, v) in o.extra.iter().filter(|(k, _)| *k != MERGED_INTO) {
             match (next.extra.get_mut(k), v) {
                 (Some(serde_json::Value::Array(mine)), serde_json::Value::Array(theirs)) => mine.extend(theirs.iter().filter(|x| !mine.contains(x)).cloned().collect::<Vec<_>>()),
                 (Some(_), _) => {}
@@ -331,7 +334,12 @@ impl<T: AsyncTransport> Session<T> {
             return Err(Error::Refused("name the item to keep and at least one other, each once".into()));
         }
         let o = others.iter().map(|id| Ok((*id, self.live(vault, id)?))).collect::<Result<Vec<_>>>()?;
-        Ok(merged(self.live(vault, &keep)?, &o, self.clocks_ms().1))
+        let k = self.live(vault, &keep)?;
+        // A copy an earlier merge archived is in its item already: merging it, or into it, would append its notes again.
+        if let Some((id, it)) = o.iter().map(|(id, it)| (id, *it)).chain([(&keep, k)]).find(|(_, it)| it.archived && it.extra.contains_key(MERGED_INTO)) {
+            return Err(Error::Refused(format!("{id} ({}) was merged already; unarchive it to merge it again", it.title)));
+        }
+        Ok(merged(k, &o, self.clocks_ms().1))
     }
 
     /// For a merge's dry run where the agent may compare values (`Policy::compare`): for each other item, whether its
@@ -402,16 +410,24 @@ impl<T: AsyncTransport> Session<T> {
             .collect()
     }
 
-    /// Merge `others` into `keep` (`merged`), all live items of one vault, and move the others to Recently Deleted,
-    /// in one pull and one push. Returns what was taken from where.
-    pub async fn merge_items_async(&mut self, vault: &Hex, keep: Hex, others: &[Hex]) -> Result<Vec<String>> {
+    /// Merge `others` into `keep` (`merged`), all live items of one vault, and move the others to Recently Deleted
+    /// (`trash`), or else archive them, each a new version marked `MERGED_INTO`, for an agent that may edit but not
+    /// delete. In one pull and one push. Returns what was taken from where.
+    pub async fn merge_items_async(&mut self, vault: &Hex, keep: Hex, others: &[Hex], trash: bool) -> Result<Vec<String>> {
         let (item, plan) = self.merge_plan(vault, keep, others)?;
         let now = self.clocks_ms().1;
         let gone: Vec<(Hex, Item)> = others
             .iter()
             .map(|id| {
                 let mut it = self.vaults[vault].get(id).expect("checked").clone();
-                it.trash(now);
+                if trash {
+                    it.trash(now);
+                } else {
+                    let mut next = Item { history: vec![], ..it.clone() };
+                    next.set_archived(true);
+                    next.extra.insert(MERGED_INTO.into(), json!(keep.to_string()));
+                    it.edit(next, now);
+                }
                 (*id, it)
             })
             .collect();
@@ -588,8 +604,8 @@ impl<T: AsyncTransport> Session<T> {
     }
 
     /// See `merge_items_async`.
-    pub fn merge_items(&mut self, vault: &Hex, keep: Hex, others: &[Hex]) -> Result<Vec<String>> {
-        crate::block_on(self.merge_items_async(vault, keep, others))
+    pub fn merge_items(&mut self, vault: &Hex, keep: Hex, others: &[Hex], trash: bool) -> Result<Vec<String>> {
+        crate::block_on(self.merge_items_async(vault, keep, others, trash))
     }
 
     /// See `move_item_async`.
@@ -663,21 +679,29 @@ mod tests {
     #[test]
     fn duplicates_group_with_reasons() {
         let it = |title: &str, user: &str, pw: &str, url: &str| Item { title: title.into(), username: user.into(), password: pw.into(), urls: vec![url.into()], ..Default::default() };
-        let ids: Vec<Hex> = (0..5).map(|_| plaintext_core::new_item_id()).collect();
+        let ids: Vec<Hex> = (0..7).map(|_| plaintext_core::new_item_id()).collect();
         let items = [
             it("GitHub", "alice", "one", "https://github.com/login"),
             it("github ", "Alice", "two", "https://gist.github.com"),
             it("Bank", "bob", "one", "https://bank.example"),
             it("Mail", "carol", "three", "https://mail.example"),
             it("Gone", "carol", "three", "https://mail.example"),
+            it("Mail", "carol", "three", "https://mail.example"),
         ];
         let mut items = items.to_vec();
         items[4].trash(5);
+        items[5].archived = true;
+        let mut leftover = items[0].clone();
+        (leftover.archived, leftover.title) = (true, "Old".into());
+        leftover.extra.insert(MERGED_INTO.into(), json!(ids[0].to_string()));
+        items.push(leftover);
         let g = duplicates(ids.iter().copied().zip(&items).map(|(id, i)| (id, i, None)));
         let find = |a: usize, b: usize| g.iter().find(|(ids_, _)| ids_.len() == 2 && ids_.contains(&ids[a]) && ids_.contains(&ids[b])).map(|(_, w)| w.clone());
         assert_eq!(find(0, 1), Some(vec!["same title", "same username on the same site"]));
         assert_eq!(find(0, 2), Some(vec!["same password"]));
-        assert!(g.iter().all(|(i, _)| !i.contains(&ids[4]) && !i.contains(&ids[3])), "trashed items are no one's duplicates: {g:?}");
+        assert!(g.iter().all(|(i, _)| !i.contains(&ids[4])), "trashed items are no one's duplicates: {g:?}");
+        assert_eq!(find(3, 5), Some(vec!["same password", "same title", "same username on the same site"]), "an archived one is still a duplicate");
+        assert!(g.iter().all(|(i, _)| !i.contains(&ids[6])), "but not a copy a merge archived: {g:?}");
         assert!(!format!("{g:?}").contains("one"));
     }
 

@@ -135,6 +135,8 @@ env:
   GH_REPO: ${{ github.repository }} # gh talks to github.com/backmeupplz/plaintext, not to the Forgejo remote
   TAG: ${{ github.event.release.tag_name }}
   RUST: 1.100.1 # what the release binaries and the Linux app are built with
+  # A new CARGO*, RUST*, CC*, CFLAGS*, CXX* or CMAKE* variable here or in desktop's env changes the rust-cache key, so
+  # rust-cache.yml and test-builds.yml's linux job need it too, or pull requests start cold again.
 jobs:
   build:
     # only v* releases and pushes to main build (later jobs need this one and only run on releases); outsiders' pull
@@ -265,6 +267,9 @@ jobs:
             (cd "$out" && zip -q "$DIST/plaintext-$TARGET.zip" plaintext.exe)
           fi
           for f in plaintext-*; do /usr/bin/shasum -a 256 "$f" 2>/dev/null || sha256sum "$f"; done
+          # On a pull request nothing downloads the server (packages and mcpb take the command line), so it isn't
+          # uploaded over the runners' slow uplink.
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then rm -f plaintext-server-*; fi
       - uses: https://code.forgejo.org/forgejo/upload-artifact@16871d9e8cfcf27ff31822cac382bbb5450f1e1e # v4
         with:
           name: plaintext-${{ matrix.target }}
@@ -378,11 +383,13 @@ jobs:
           "$RUNNER_TEMP/rustup-init" -y --no-modify-path --profile minimal --default-toolchain "$RUST"
           printf 'CARGO_HOME=%s\nRUSTUP_HOME=%s\n' "$CARGO_HOME" "$RUSTUP_HOME" >> "$GITHUB_ENV"
           echo "$CARGO_HOME/bin" >> "$GITHUB_PATH"
-      # Only for pull requests: what's published is built from scratch.
+      # Only for pull requests: what's published is built from scratch. rust-cache.yml warms it on main, and
+      # test-builds.yml's linux job shares it.
       - if: github.event_name == 'pull_request'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: linux
+          shared-key: desktop
       - name: GTK 4, libadwaita, and what the packages carry or are checked with
         run: |
           s=; [ "$(id -u)" = 0 ] || s=sudo
@@ -446,7 +453,10 @@ jobs:
           echo "$NFPM_SHA256  $RUNNER_TEMP/nfpm.tar.gz" | sha256sum -c
           mkdir "$RUNNER_TEMP/nfpm" && tar -xzf "$RUNNER_TEMP/nfpm.tar.gz" -C "$RUNNER_TEMP/nfpm" nfpm
           echo "$RUNNER_TEMP/nfpm" >> "$GITHUB_PATH"
-      - run: packaging/linux-packages.sh "$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)" dist
+      - run: |
+          packaging/linux-packages.sh "$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)" dist
+          # packages-check installs only the amd64 ones, so on a pull request the arm64 ones aren't uploaded
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then rm -f dist/*-arm64.deb dist/*-aarch64.rpm; fi
       - uses: https://code.forgejo.org/forgejo/upload-artifact@16871d9e8cfcf27ff31822cac382bbb5450f1e1e # v4
         with:
           name: plaintext-packages

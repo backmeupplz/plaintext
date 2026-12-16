@@ -49,13 +49,16 @@ jobs:
           rust=$(sed -n 's/^  RUST: \([0-9][0-9.]*\).*/\1/p' .forgejo/workflows/release.yml)
           [ -n "$rust" ] || { echo "no RUST: line in release.yml's env"; exit 1; }
           "$RUNNER_TEMP/rustup-init" -y --no-modify-path --profile minimal --default-toolchain "$rust"
-          printf 'CARGO_HOME=%s\nRUSTUP_HOME=%s\n' "$CARGO_HOME" "$RUSTUP_HOME" >> "$GITHUB_ENV"
+          # RUST too, as release.yml's env has it: the cache key hashes every RUST* and CARGO* variable
+          printf 'CARGO_HOME=%s\nRUSTUP_HOME=%s\nRUST=%s\n' "$CARGO_HOME" "$RUSTUP_HOME" "$rust" >> "$GITHUB_ENV"
           echo "$CARGO_HOME/bin" >> "$GITHUB_PATH"
-      # Only for pull requests: what's published is built from scratch.
+      # Only for pull requests: what's published is built from scratch. The same build as release.yml's desktop job,
+      # so the same cache, which rust-cache.yml warms on main.
       - if: github.event_name == 'pull_request'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: linux
+          shared-key: desktop
       # Ubuntu 24.04's GTK 4.14 and libadwaita 1.5 are the oldest the app supports, and its glibc 2.39 the oldest the
       # AppImage runs on.
       - name: GTK 4, libadwaita, and what the packages carry or are checked with
@@ -99,7 +102,7 @@ jobs:
       - if: steps.attached.outputs.reused != 'true'
         env:
           VERSION: ${{ steps.version.outputs.version }}
-        run: | # pull requests: no LTO and parallel codegen (see release.yml's build); releases keep the release profile
+        run: | # pull requests: no LTO and parallel codegen (see release.yml's desktop); releases keep the release profile
           [ "$GITHUB_EVENT_NAME" = pull_request ] && export CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16
           linux/packaging/build.sh "$VERSION" dist
       - id: build
