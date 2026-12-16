@@ -125,7 +125,7 @@ pub fn version_page(model: &Rc<Model>, r: &ItemRef, d: &ItemData, index: usize) 
     let body = vbox(12);
     let top = hbox(14);
     let brand = plaintext_ffi::item_brand(v.title.clone(), v.urls.clone());
-    top.append(&crate::icons::tile(model, &v.title, &brand, &r.account, &plaintext_ffi::site_icon_host(v.urls.clone()), 56, true));
+    top.append(&crate::icons::tile(model, &v.title, &brand, &r.account, &crate::icons::host(model, r, &v.urls), 56, true));
     let t = vbox(2);
     t.set_valign(gtk::Align::Center);
     t.append(&label(if v.title.is_empty() { "Untitled" } else { &v.title }, &["title-2"]));

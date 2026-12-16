@@ -26,6 +26,8 @@ sha2 = "0.10"
 subtle = "2"
 # Cancels a deleted account's Stripe subscription.
 ureq = { version = "3", default-features = false, features = ["rustls"] }
+# Its X25519MLKEM768 key exchange (pqtls.rs) for the server's own calls out: the bucket, Stripe, Google, Mailgun.
+plaintext-client = { path = "../client" }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync", "time"] }
 
 [dev-dependencies]

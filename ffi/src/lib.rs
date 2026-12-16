@@ -402,6 +402,12 @@ pub struct VaultInfo {
     /// Made by this account (the only kind new items go to by default).
     pub own: bool,
     pub is_default: bool,
+    /// Made by this account, or shared only with people it verified (`Session::trusted_vault`), not one a stranger
+    /// shared: nobody is asked before being added to a vault. Only in such a vault does a save prompt update a
+    /// login (one a stranger put there could be bait for the password), and only its items' websites are asked
+    /// for their icons (`ItemSummary::icon_host`; a stranger's item could name a host of theirs to learn this
+    /// device's address and when it's in use).
+    pub trusted: bool,
     /// The Account vault, which holds this account's own login: it's never shared or left.
     pub is_account: bool,
 }
@@ -518,7 +524,8 @@ pub struct ItemSummary {
     pub updated: u64,
     /// The built-in logo it shows (`brand_tile`), or "".
     pub brand: String,
-    /// Where its website icon comes from (`site_icon`), or "".
+    /// Where its website icon comes from (`site_icon`), or "": no website to ask, or a vault a stranger shared
+    /// (`VaultInfo::trusted`).
     pub icon_host: String,
 }
 
@@ -822,6 +829,10 @@ pub struct AgentPolicy {
     /// Ask me first: each new session of the agent waits for your approval in the Inbox before it gets this vault.
     #[uniffi(default = false)]
     pub ask: bool,
+    /// Let it compare values: with names only, it sees a fingerprint of each value, so it can tell which items share
+    /// one, never the value.
+    #[uniffi(default = false)]
+    pub compare: bool,
 }
 
 impl From<Policy> for AgentPolicy {
@@ -840,6 +851,7 @@ impl From<Policy> for AgentPolicy {
             },
             tags: p.tags,
             ask: p.ask,
+            compare: p.compare,
         }
     }
 }
@@ -860,6 +872,8 @@ impl From<AgentPolicy> for Policy {
             },
             tags: p.tags.iter().map(|t| t.trim().to_string()).filter(|t| !t.is_empty()).collect(),
             ask: p.ask,
+            // Only with names only (`Policy::parse`): where it may use secrets it could compare a value it chose.
+            compare: p.compare && matches!(p.contents, AgentContents::Names),
         }
     }
 }
@@ -1129,6 +1143,9 @@ pub struct SaveOffer {
     pub offer: String,
     /// The username to show: the saved login's, when it updates one.
     pub username: String,
+    /// The name of the vault that login is in, when someone else is in it too (else ""): the confirm says where
+    /// the password goes.
+    pub vault: String,
 }
 
 /// What a browser extension fills into a page.
@@ -1372,6 +1389,8 @@ struct Row {
     account: String,
     vault: Hex,
     vault_name: String,
+    /// `VaultInfo::trusted`.
+    trusted: bool,
     id: Hex,
     item: Item,
 }
@@ -2920,7 +2939,7 @@ fn summary(r: &Row) -> ItemSummary {
         tags: i.tags.clone(),
         updated: i.updated,
         brand: site_icons::brand_of(&i.title, &i.urls),
-        icon_host: site_icons::icon_host(&i.urls),
+        icon_host: if r.trusted { site_icons::icon_host(&i.urls) } else { String::new() },
     }
 }
 
@@ -3011,7 +3030,7 @@ impl PlaintextApp {
                 offer => {
                     if pick.is_none() || offer == "update" {
                         let shown = s.save_target(&page, &username).unwrap_or_else(|| username.clone());
-                        pick = Some(SaveOffer { account: a.id.clone(), offer: offer.into(), username: shown });
+                        pick = Some(SaveOffer { account: a.id.clone(), offer: offer.into(), username: shown, vault: s.save_vault(&page, &username).unwrap_or_default() });
                     }
                 }
             }
@@ -3651,7 +3670,8 @@ impl PlaintextApp {
             });
         }
         let rows = s.vaults.iter().flat_map(|(vid, v)| {
-            v.items().map(move |(id, item)| Row { account: a.id.clone(), vault: *vid, vault_name: v.meta.name.clone(), id: *id, item: item.clone() })
+            let trusted = s.trusted_vault(vid);
+            v.items().map(move |(id, item)| Row { account: a.id.clone(), vault: *vid, vault_name: v.meta.name.clone(), trusted, id: *id, item: item.clone() })
         });
         let default = s.default_vault().ok();
         let vaults = s.vaults.iter().filter(|(_, v)| v.roster.is_some()).map(|(id, v)| VaultInfo {
@@ -3665,6 +3685,7 @@ impl PlaintextApp {
             roster_version: v.roster.as_ref().map_or(0, |r| r.version),
             own: v.creator == me,
             is_default: default == Some(*id),
+            trusted: s.trusted_vault(id),
             is_account: s.is_my_account_vault(v),
         });
         // Holding the account list keeps a concurrent `lock` from being undone.

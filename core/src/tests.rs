@@ -2151,6 +2151,10 @@ fn new_logins_fill_only_on_their_exact_host() {
     // `www.` is the same host either way.
     let www = Item { urls: vec!["www.example.com".into()], ..it.clone() };
     assert!(on(&www, "https://example.com/") && !on(&www, "https://mail.example.com/"));
+    // ...but not on a public suffix, where `www.` is somebody else's site.
+    for (saved, page) in [("https://github.io", "https://www.github.io/"), ("https://www.herokuapp.com", "https://herokuapp.com/")] {
+        assert!(!on(&Item { urls: vec![saved.into()], ..it.clone() }, page), "{saved} on {page}");
+    }
     // Unticked, the whole site.
     let site = it.edited(Item { exact_host: false, ..it.clone() });
     assert!(!site.exact_host && on(&site, "https://app.example.com/"));

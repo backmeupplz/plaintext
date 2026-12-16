@@ -428,7 +428,9 @@
   mark.addEventListener('click', async (e) => {
     if (!e.isTrusted) return
     // Filling happens in Plaintext's own popup, which a page can't cover or restyle.
-    if (!(await ask({ action: 'openPopup' }))) {
+    const opened = await ask({ action: 'openPopup' })
+    if (opened === 'menu') note('Open Plaintext from the browser’s menu, under Extensions, to choose a login.')
+    else if (!opened) {
       const keys = navigator.platform.startsWith('Mac') ? '⌘⇧L' : 'Ctrl+Shift+L'
       note(`Click Plaintext in the toolbar to choose a login, or press ${keys} to fill the best one.`)
     }

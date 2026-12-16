@@ -5,7 +5,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use plaintext_core::api::{Changes, Contents, Hex};
-use plaintext_core::item::{Field, Item, OldPassword, SECRET_KINDS, Section};
+use plaintext_core::Vault;
+use plaintext_core::item::{Field, FileRef, Item, OldPassword, SECRET_KINDS, Section};
 use plaintext_core::site;
 use plaintext_core::tools::{self, Finding};
 use serde_json::{Value, json};
@@ -13,15 +14,38 @@ use serde_json::{Value, json};
 use crate::{AsyncTransport, Error, Result, Session, item_hash};
 
 /// An item as an organizer sees it: no value of any kind, only whether it has a password, code, notes or passkeys,
-/// and its history as `with_history` shows it.
-pub fn blind(id: &Hex, vault: &str, it: &Item) -> Value {
-    with_history(json!({
+/// and its history as `with_history` shows it. With `fp`, the vault where the agent may compare values
+/// (`Policy::compare`), each of them also as its fingerprint (`fingerprints`).
+pub fn blind(id: &Hex, vault: &str, it: &Item, fp: Option<&Vault>) -> Value {
+    let mut out = with_history(json!({
         "id": id, "vault": vault, "title": it.title, "kind": it.kind, "username": it.username, "urls": it.urls, "tags": it.tags,
         "favorite": it.favorite, "archived": it.archived, "created": it.created, "updated": it.updated,
         "fields": it.sections.iter().flat_map(|s| s.fields.iter().map(move |f| json!({"section": s.title, "label": f.label, "kind": f.kind}))).collect::<Vec<_>>(),
         "has_password": !it.password.is_empty(), "has_one_time_code": !it.totp.is_empty(), "has_notes": !it.notes.is_empty(), "passkeys": it.passkeys.len(),
         "files": it.files.iter().map(|f| json!({"name": f.name, "size": f.size})).collect::<Vec<_>>(),
-    }), it)
+    }), it);
+    if let Some(v) = fp {
+        let fps = fingerprints(v, it);
+        for (f, x) in out["fields"].as_array_mut().into_iter().flatten().zip(&fps.1) {
+            f["fingerprint"] = json!(x);
+        }
+        out["fingerprints"] = fps.0;
+    }
+    out
+}
+
+/// The kind a field's value is fingerprinted as: a one-time code's as one (a merge keeps another item's different code
+/// as an `otp` field), any other's as a field's, whatever its label (so "PIN (from Dup)" matches the PIN it came from).
+fn field_kind(f: &Field) -> &'static str {
+    if f.kind == "otp" { "totp" } else { "field" }
+}
+
+/// The fingerprints (`Vault::fingerprint`) of an item's password, one-time code and notes, and of each field's value
+/// in order; none where it's empty.
+pub fn fingerprints(v: &Vault, it: &Item) -> (Value, Vec<Option<String>>) {
+    let fp = |kind: &str, s: &str| if s.is_empty() { None } else { v.fingerprint(kind, s.as_bytes()) };
+    let top = json!({"password": fp("password", &it.password), "one_time_code": fp("totp", &it.totp), "notes": fp("notes", &it.notes)});
+    (top, it.sections.iter().flat_map(|s| &s.fields).map(|f| fp(field_kind(f), &f.value)).collect())
 }
 
 /// `shown` with the item's history as any agent may see it (DESIGN "Agents"), values masked: how many earlier
@@ -53,15 +77,30 @@ pub fn matches(it: &Item, query: &str) -> bool {
 }
 
 /// Likely duplicates among live items: the same password, the same username on the same site, the same title. Each
-/// group is its items' ids with its reasons; the values (or a hash of them) never leave this function.
-pub fn duplicates<'a>(items: impl IntoIterator<Item = (Hex, &'a Item)>) -> Vec<(Vec<Hex>, Vec<&'static str>)> {
+/// group is its items' ids with its reasons; the values (or a hash of them) never leave this function. An item given
+/// with its vault is in one where the agent may compare values (`Policy::compare`): it's also matched by the same
+/// one-time code, notes or value in a field, with items of that vault only, as fingerprints would be.
+pub fn duplicates<'a>(items: impl IntoIterator<Item = (Hex, &'a Item, Option<Hex>)>) -> Vec<(Vec<Hex>, Vec<&'static str>)> {
     let mut by: BTreeMap<(&'static str, String), BTreeSet<Hex>> = BTreeMap::new();
-    for (id, it) in items.into_iter().filter(|(_, it)| !it.is_trashed()) {
+    for (id, it, compared) in items.into_iter().filter(|(_, it, _)| !it.is_trashed()) {
         let mut add = |why, key: String| {
             by.entry((why, key)).or_default().insert(id);
         };
         if !it.password.is_empty() {
             add("same password", it.password.clone());
+        }
+        if let Some(v) = compared {
+            let mut value = |why, kind: &str, x: &str| {
+                if !x.is_empty() {
+                    add(why, format!("{v}\n{kind}\n{x}"));
+                }
+            };
+            value("same one-time code", "totp", &it.totp);
+            value("same notes", "notes", &it.notes);
+            for f in it.sections.iter().flat_map(|s| &s.fields) {
+                let kind = field_kind(f);
+                value(if kind == "totp" { "same one-time code" } else { "same value in a field" }, kind, &f.value);
+            }
         }
         let user = it.username.trim().to_lowercase();
         if !user.is_empty() {
@@ -207,12 +246,15 @@ pub fn merged(keep: &Item, others: &[(Hex, &Item)], now_ms: u64) -> (Item, Vec<S
             }
         }
     }
+    // A title and a username go into the notes on one line each, whatever made them: with lines of its own an agent
+    // could make notes equal to ones it can't see, which comparing values (fingerprints) would then tell it.
+    let line = |s: &str| s.chars().map(|c| if c.is_control() || matches!(c, '\u{2028}' | '\u{2029}') { ' ' } else { c }).collect::<String>();
     let mut seen = vec![keep.notes.trim().to_string()];
     for (id, o) in others {
-        let from = if o.title.trim().is_empty() { id.to_string()[..8].to_string() } else { o.title.clone() };
+        let from = if o.title.trim().is_empty() { id.to_string()[..8].to_string() } else { line(&o.title) };
         let mut block = String::new();
         if !o.username.is_empty() && o.username != next.username {
-            block.push_str(&format!("username: {}\n", o.username));
+            block.push_str(&format!("username: {}\n", line(&o.username)));
             plan.push(format!("username of {id} into the notes"));
         }
         let n = o.notes.trim();
@@ -290,6 +332,74 @@ impl<T: AsyncTransport> Session<T> {
         }
         let o = others.iter().map(|id| Ok((*id, self.live(vault, id)?))).collect::<Result<Vec<_>>>()?;
         Ok(merged(self.live(vault, &keep)?, &o, self.clocks_ms().1))
+    }
+
+    /// For a merge's dry run where the agent may compare values (`Policy::compare`): for each other item, whether its
+    /// password, one-time code and notes, each field keep has a field of the same label for, and each file keep has one
+    /// of the same name for, is "identical" to keep's or "differs", where both have one. Compared by value (a file by
+    /// its content, downloaded only when the sizes are equal), not by fingerprint, which could collide.
+    pub fn merge_compare(&self, vault: &Hex, keep: Hex, others: &[Hex]) -> Result<Value> {
+        let k = self.live(vault, &keep)?;
+        let is = |same: bool| if same { "identical" } else { "differs" };
+        let mut out = vec![];
+        for id in others {
+            let o = self.live(vault, id)?;
+            let mut c = json!({"id": id});
+            for (what, a, b) in [("password", &k.password, &o.password), ("one_time_code", &k.totp, &o.totp), ("notes", &k.notes, &o.notes)] {
+                if !a.is_empty() && !b.is_empty() {
+                    c[what] = json!(is(a == b));
+                }
+            }
+            let mut fields = vec![];
+            for f in o.sections.iter().flat_map(|s| &s.fields).filter(|f| !f.value.is_empty()) {
+                let mine: Vec<&Field> = k.sections.iter().flat_map(|s| &s.fields).filter(|x| !x.value.is_empty() && x.label.trim().eq_ignore_ascii_case(f.label.trim())).collect();
+                if !mine.is_empty() {
+                    fields.push(json!({"label": f.label, "is": is(mine.iter().any(|x| x.value == f.value))}));
+                }
+            }
+            let mut files = vec![];
+            for f in &o.files {
+                let mine: Vec<&FileRef> = k.files.iter().filter(|x| x.name == f.name).collect();
+                if mine.is_empty() {
+                    continue;
+                }
+                let mut same = mine.iter().any(|x| x.id == f.id);
+                if !same && mine.iter().any(|x| x.size == f.size) {
+                    let theirs = zeroize::Zeroizing::new(crate::block_on(self.download_file_async(vault, f))?);
+                    for x in mine.iter().filter(|x| x.size == f.size) {
+                        same |= *zeroize::Zeroizing::new(crate::block_on(self.download_file_async(vault, x))?) == *theirs;
+                    }
+                }
+                files.push(json!({"name": f.name, "is": is(same)}));
+            }
+            (c["fields"], c["files"]) = (json!(fields), json!(files));
+            out.push(c);
+        }
+        Ok(json!(out))
+    }
+
+    /// The fingerprint of each of `it`'s files (`Vault::fingerprint` of its content) in `vault`, where the agent may
+    /// compare values: only for a file another live item's or this one's has the size of (only those can be the
+    /// same), downloaded for it; none for the rest, and none for one that couldn't be fetched (a tampered one fails).
+    pub fn file_fingerprints(&self, vault: &Hex, it: &Item) -> Result<Vec<Option<String>>> {
+        let v = self.vaults.get(vault).ok_or(Error::NotFound("that vault".into()))?;
+        // Only items it may see: a size match with one outside its tags would tell it about that one.
+        let p = self.policy(vault);
+        let all: Vec<&FileRef> = v.items().filter(|(_, i)| !i.is_trashed() && p.covers(&i.tags)).flat_map(|(_, i)| &i.files).collect();
+        it.files
+            .iter()
+            .map(|f| {
+                if !all.iter().any(|x| x.id != f.id && x.size == f.size) {
+                    return Ok(None);
+                }
+                // A file that can't be fetched gets none, rather than costing the agent the whole item.
+                match crate::block_on(self.download_file_async(vault, f)) {
+                    Ok(b) => Ok(v.fingerprint("file", &zeroize::Zeroizing::new(b))),
+                    Err(e @ Error::Core(plaintext_core::Error::Tampered)) => Err(e),
+                    Err(_) => Ok(None),
+                }
+            })
+            .collect()
     }
 
     /// Merge `others` into `keep` (`merged`), all live items of one vault, and move the others to Recently Deleted,
@@ -388,13 +498,13 @@ impl<T: AsyncTransport> Session<T> {
             // as one there, which the timing would tell.
             let mut breached: BTreeMap<&str, bool> = BTreeMap::new();
             let mine: Vec<&(Hex, Hex, &Item)> = rows.iter().filter(|(v, _, _)| level[v] == *c).collect();
-            let found = tools::watchtower(mine.iter().map(|(_, id, it)| (*id, *it)));
+            let found = tools::watchtower(mine.iter().map(|(v, id, it)| ((*v, *id), *it)));
             let mut sharing: BTreeMap<&str, Vec<Hex>> = BTreeMap::new();
             for (_, id, it) in mine.iter().filter(|(_, _, it)| !it.archived && !it.password.is_empty()) {
                 sharing.entry(it.password.as_str()).or_default().push(*id);
             }
             for (v, id, it) in mine.into_iter().filter(|(v, _, _)| vault.is_none_or(|w| w == v)) {
-                let mut flags: Vec<&str> = found.get(id).map(|f| f.iter().map(Finding::name).collect()).unwrap_or_default();
+                let mut flags: Vec<&str> = found.get(&(*v, *id)).map(|f| f.iter().map(Finding::name).collect()).unwrap_or_default();
                 if let Some(b) = breaches.filter(|_| !it.archived && !it.password.is_empty()) {
                     let hit = match breached.get(it.password.as_str()) {
                         Some(h) => *h,
@@ -408,7 +518,7 @@ impl<T: AsyncTransport> Session<T> {
                     continue;
                 }
                 let reused_with: Vec<&Hex> = match flags.contains(&Finding::Reused.name()) {
-                    true => sharing[it.password.as_str()].iter().filter(|x| *x != id).collect(),
+                    true => sharing.get(it.password.as_str()).into_iter().flatten().filter(|x| *x != id).collect(),
                     false => vec![],
                 };
                 out.push(json!({"id": id, "vault": self.vaults[v].meta.name, "title": it.title, "flags": flags, "reused_with": reused_with}));
@@ -442,6 +552,12 @@ impl<T: AsyncTransport> Session<T> {
         // Only between vaults where it has the same contents: a move would show a names-only vault's secrets where it
         // may see or use them, or take a value it chose into one where `find_duplicates` and merges compare it.
         let (a, b) = (self.policy(from).contents, self.policy(to).contents);
+        // And with the same say on comparing values: a move would fingerprint items of a vault that wasn't opted in.
+        if a == b && self.policy(from).compare != self.policy(to).compare {
+            let name = |v: &Hex| self.vaults.get(v).map(|v| v.meta.name.clone()).unwrap_or_default();
+            let (yes, no) = if self.policy(from).compare { (from, to) } else { (to, from) };
+            return Err(Error::Refused(format!("{} may compare values in {} and not in {}, so it may not move items between them", self.username(), name(yes), name(no))));
+        }
         if a != b {
             let name = |v: &Hex| self.vaults.get(v).map(|v| v.meta.name.clone()).unwrap_or_default();
             return Err(Error::Refused(format!(
@@ -517,13 +633,13 @@ mod tests {
         for (n, kind) in ["login", "password", "note", "card", "identity", "document", "bank", "database", "server", "ssh_key", "api_credential", "wifi", "passport", "license", "membership", "crypto_wallet"].iter().enumerate() {
             let it = loaded(kind, n);
             let id = plaintext_core::new_item_id();
-            let out = blind(&id, "Work", &it).to_string();
+            let out = blind(&id, "Work", &it, None).to_string();
             assert!(!out.contains(SENTINEL), "{out}");
             // The base64 of the passkey and file bytes too.
             assert!(!out.contains(&serde_json::to_string(&it.files[0].key).unwrap().trim_matches('"').to_string()));
             assert!(out.contains("concealed label") && out.contains(r#""has_password":true"#) && out.contains(r#""passkeys":1"#) && out.contains("scan.pdf"), "{out}");
             assert!(!matches(&it, SENTINEL) && matches(&it, "otp LABEL") && matches(&it, "title"));
-            let shown = blind(&id, "Work", &it);
+            let shown = blind(&id, "Work", &it, None);
             assert!(shown["has_history"] == true && shown["password_history"] == json!({"count": 1, "changed": [1]}) && out.contains("Passkey added") && !out.contains("Passkey for"), "{out}");
         }
     }
@@ -555,7 +671,7 @@ mod tests {
         ];
         let mut items = items.to_vec();
         items[4].trash(5);
-        let g = duplicates(ids.iter().copied().zip(&items));
+        let g = duplicates(ids.iter().copied().zip(&items).map(|(id, i)| (id, i, None)));
         let find = |a: usize, b: usize| g.iter().find(|(ids_, _)| ids_.len() == 2 && ids_.contains(&ids[a]) && ids_.contains(&ids[b])).map(|(_, w)| w.clone());
         assert_eq!(find(0, 1), Some(vec!["same title", "same username on the same site"]));
         assert_eq!(find(0, 2), Some(vec!["same password"]));
@@ -610,6 +726,9 @@ mod tests {
         assert!(m.notes.starts_with(&format!("Merged from {}\nn", short(d))), "{}", m.notes);
         // The same line whether or not keep already had those notes.
         let (_, again) = merged(&Item { notes: "n".into(), ..keep.clone() }, &[(c, &one), (d, &two)], 100);
+        // A title and a username reach the notes on one line each, whatever their own lines.
+        let (m3, _) = merged(&Item { username: "keep".into(), ..Default::default() }, &[(c, &Item { title: "T\nx".into(), username: "u\nguess\u{2028}".into(), ..Default::default() })], 100);
+        assert_eq!(m3.notes, "Merged from T x\nusername: u guess");
         assert_eq!(plan.iter().filter(|l| l.starts_with("notes")).collect::<Vec<_>>(), again.iter().filter(|l| l.starts_with("notes")).collect::<Vec<_>>());
 
         // The whole plan is the same whether values are equal, different or empty: no comparison of secrets.

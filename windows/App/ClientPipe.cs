@@ -20,8 +20,8 @@ sealed class ClientPipe : IClientPrompts
 {
     const string HostName = "com.borodutch.plaintext";
     /// <summary>The extension's ids: Chrome's first comes from the `key` extension/package.py pins, its second is the
-    /// Chrome Web Store's, its third Edge Add-ons', and Firefox's is its gecko id.</summary>
-    static readonly string[] ChromeOrigins = ["chrome-extension://oiedliedmgidafknmdphlncdppjdiapb/", "chrome-extension://gnnkojaoiihmpgkdnoakmeoiolfecnho/", "chrome-extension://iifgpbmpdfbmkfomjldgpdnhejollefe/"];
+    /// Chrome Web Store's, its third Edge Add-ons', its fourth Opera add-ons', and Firefox's is its gecko id.</summary>
+    static readonly string[] ChromeOrigins = ["chrome-extension://oiedliedmgidafknmdphlncdppjdiapb/", "chrome-extension://gnnkojaoiihmpgkdnoakmeoiolfecnho/", "chrome-extension://iifgpbmpdfbmkfomjldgpdnhejollefe/", "chrome-extension://hkhblccfbkjfhlmcdpkcdabggjnejhfd/"];
     const string FirefoxId = "plaintext@getplaintext.org";
     /// <summary>Questions are small; anything bigger is refused unread.</summary>
     const int MaxAsk = 64 * 1024;
@@ -48,9 +48,11 @@ sealed class ClientPipe : IClientPrompts
     {
         var name = $"{HostName}-{WindowsIdentity.GetCurrent().User!.Value}";
         // The first instance must be the pipe's first: one that someone else (another Windows user) made first would
-        // let them in. A listening instance is always open from then on, so the name stays the app's.
+        // let them in. An instance of the app's is always open from then on, so the name stays the app's: a connected
+        // one is answered (and so maybe closed, when its client has left already) only once the next one listens.
         var first = PipeOptions.FirstPipeInstance;
         NamedPipeServerStream? failed = null; // kept until its replacement holds the name
+        NamedPipeServerStream? taken = null; // connected, and kept unanswered until its replacement holds the name
         while (true)
         {
             NamedPipeServerStream server;
@@ -62,15 +64,19 @@ sealed class ClientPipe : IClientPrompts
                 failed?.Dispose();
                 failed = null;
                 first = PipeOptions.FirstPipeInstance;
+                if (taken != null) _ = Talk(taken);
+                taken = null;
                 await Task.Delay(TimeSpan.FromSeconds(5));
                 continue;
             }
             failed?.Dispose();
             failed = null;
             first = PipeOptions.None;
+            if (taken != null) _ = Talk(taken);
+            taken = null;
             try { await server.WaitForConnectionAsync(); }
             catch (Exception) { failed = server; continue; } // a client that left before it was taken
-            _ = Talk(server);
+            taken = server;
         }
     }
 

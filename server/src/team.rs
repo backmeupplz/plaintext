@@ -642,7 +642,7 @@ static CHANGING: Mutex<std::collections::BTreeSet<Vec<u8>>> = Mutex::new(std::co
 /// quantity Stripe answers with; with no `seats`, the one it bills now.
 fn stripe_quantity(cfg: &Config, sub: &str, seats: Option<u32>) -> Result<u32, String> {
     let key = cfg.stripe_key.as_deref().ok_or("no PLAINTEXT_STRIPE_API_KEY")?;
-    let web: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(std::time::Duration::from_secs(20))).http_status_as_error(false).build().into();
+    let web: ureq::Agent = ureq::Agent::config_builder().tls_config(crate::tls()).timeout_global(Some(std::time::Duration::from_secs(20))).http_status_as_error(false).build().into();
     let url = format!("{}/v1/subscriptions/{sub}", cfg.stripe_api.as_deref().unwrap_or("https://api.stripe.com"));
     let answer = |r: Result<ureq::http::Response<ureq::Body>, ureq::Error>| -> Result<serde_json::Value, String> {
         let mut r = r.map_err(|e| e.to_string())?;

@@ -180,7 +180,7 @@ internal sealed class Clients(Model model, IClientPrompts prompts)
                 {
                     var (page, username, password) = (Str(msg, "page"), Str(msg, "username"), Str(msg, "password"));
                     var o = await model.Call(c => c.SaveOffer(page, username, password));
-                    return o is null ? null : new JsonObject { ["key"] = o.Account, ["offer"] = o.Offer, ["username"] = o.Username };
+                    return o is null ? null : new JsonObject { ["key"] = o.Account, ["offer"] = o.Offer, ["username"] = o.Username, ["vault"] = o.Vault };
                 }
             case "saveLogin":
                 {

@@ -208,6 +208,15 @@ impl Vault {
         Ok(Zeroizing::new(k.0.as_slice().try_into().map_err(|_| Error::Tampered)?))
     }
 
+    /// A value's fingerprint for an agent that may compare values (DESIGN "Agents"): the first 10 hex digits of
+    /// HMAC(fingerprint key, kind ‖ 0 ‖ value), the key an HMAC of this vault's key. Equal values of one kind match
+    /// within this vault (and key epoch) only, and without the key a fingerprint can't be checked against guesses, as
+    /// a plain hash of a PIN could be. `kind` is `password`, `totp`, `field`, `notes` or `file`.
+    pub fn fingerprint(&self, kind: &str, value: &[u8]) -> Option<String> {
+        let fk = Zeroizing::new(hmac(&self.key().ok()?[..], &[b"plaintext/v1/fingerprint".as_slice(), &self.id.0].concat()));
+        Some(hex::encode(&hmac(&fk[..], &[kind.as_bytes(), &[0], value].concat())[..5]))
+    }
+
     /// Record in `keyring` who created this vault and whether we own it, if its
     /// verified roster is the one the keyring checkpoints; true if that's news.
     pub fn note_creator(&self, keyring: &mut Keyring) -> bool {

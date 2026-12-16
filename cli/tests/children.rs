@@ -50,7 +50,7 @@ fn child_agent_end_to_end() {
     alice.put_item(&ai, stripe, login("Stripe", "sk_live_1")).unwrap();
     alice.put_item(&ai, plaintext_client::plaintext_core::new_item_id(), login("GitHub", "ghp_2")).unwrap();
     alice.put_item(&ai, plaintext_client::plaintext_core::new_item_id(), login("AWS", "aws_3")).unwrap();
-    let use_only = Policy { contents: Contents::Use, changes: Changes::None, tags: vec![], ask: false };
+    let use_only = Policy { contents: Contents::Use, changes: Changes::None, tags: vec![], ask: false, compare: false };
     let (parent, _) = alice.new_agent_with("t3", &[(ai, use_only)], false, None, |e| e.to_string()).unwrap();
 
     let dir = std::env::temp_dir().join(format!("plaintext-children-{}", hex::encode(plaintext_client::plaintext_core::crypto::random::<8>())));
@@ -158,7 +158,7 @@ fn a_child_waits_for_the_person() {
     let ci = alice.create_vault("CI").unwrap();
     let stripe = plaintext_client::plaintext_core::new_item_id();
     alice.put_item(&ci, stripe, login("Stripe", "sk_1")).unwrap();
-    let ask = Policy { contents: Contents::Use, changes: Changes::None, tags: vec![], ask: true };
+    let ask = Policy { contents: Contents::Use, changes: Changes::None, tags: vec![], ask: true, compare: false };
     let (pkey, _) = alice.new_agent_with("t3", &[(ci, ask)], false, None, |e| e.to_string()).unwrap();
     let let_in = |alice: &Session<Http>| {
         for w in alice.approvals().unwrap() {

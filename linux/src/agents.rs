@@ -13,7 +13,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 /// What enforces what (DESIGN "Agents"), on the agent's page and where one is made.
-const ENFORCED: &str = "Which vaults it's in, whether it may change anything, adding only and asking you first are enforced by keys and the server (though someone with its key and code of their own could still leave items out of the vault's sealed list, which other devices then take as deleted, as with anyone who may change it). What it may see and the tags it's limited to are kept by Plaintext's own tools (the CLI, the MCP server, the apps): its key still opens each whole vault, so these hold while it uses Plaintext's tools, not for someone with its key and code of their own.";
+const ENFORCED: &str = "Which vaults it's in, whether it may change anything, adding only and asking you first are enforced by keys and the server (though someone with its key and code of their own could still leave items out of the vault's sealed list, which other devices then take as deleted, as with anyone who may change it). What it may see, whether it may compare values and the tags it's limited to are kept by Plaintext's own tools (the CLI, the MCP server, the apps): its key still opens each whole vault, so these hold while it uses Plaintext's tools, not for someone with its key and code of their own.";
 
 const SEE: [&str; 3] = ["Names only", "Use without seeing", "See"];
 const SEE_HELP: [&str; 3] = ["Titles, usernames, websites, tags and field names", "Secrets go into commands, never shown to it", "Everything, as someone who can view"];
@@ -22,7 +22,7 @@ const CHANGE_HELP: [&str; 4] = ["It can't change the vault", "Never changes or d
 
 /// A new grant's starting point: secrets used, never shown, nothing changed.
 fn start() -> AgentPolicy {
-    AgentPolicy { contents: AgentContents::Use, changes: AgentChanges::None, tags: vec![], ask: false }
+    AgentPolicy { contents: AgentContents::Use, changes: AgentChanges::None, tags: vec![], ask: false, compare: false }
 }
 
 fn see_index(p: &AgentPolicy) -> u32 {
@@ -64,6 +64,8 @@ struct Access {
     tags: adw::EntryRow,
     /// Ask me first: each new session of the agent waits for you in the Inbox (DESIGN "Agents").
     ask: adw::SwitchRow,
+    /// Let it compare values, with names only: fingerprints, never the values (DESIGN "Agents").
+    compare: adw::SwitchRow,
 }
 
 impl Access {
@@ -86,7 +88,20 @@ impl Access {
         ask.set_title("Ask me first");
         ask.set_subtitle("Each time it starts, it waits for you to allow it in your Inbox");
         ask.set_active(p.ask);
-        Access { see, change, tags, ask }
+        let compare = adw::SwitchRow::new();
+        compare.set_title("Let it compare values");
+        compare.set_subtitle("With names only, it sees a fingerprint of each password, note, field and file instead of the value, so it can tell which items share a password, but never what the password is");
+        compare.set_active(p.compare);
+        // Only with names only: where it may use secrets, it could compare a value it chose with the others'.
+        compare.set_sensitive(see.selected() == 0);
+        let c = compare.downgrade();
+        see.connect_selected_notify(move |r| {
+            if let Some(c) = c.upgrade() {
+                c.set_sensitive(r.selected() == 0);
+                c.set_active(c.is_active() && r.selected() == 0);
+            }
+        });
+        Access { see, change, tags, ask, compare }
     }
 
     fn policy(&self) -> AgentPolicy {
@@ -95,6 +110,7 @@ impl Access {
             changes: [AgentChanges::None, AgentChanges::Add, AgentChanges::Edit, AgentChanges::Delete][(self.change.selected() as usize).min(3)],
             tags: self.tags.text().split(',').map(|t| t.trim().to_string()).filter(|t| !t.is_empty()).collect(),
             ask: self.ask.is_active(),
+            compare: self.compare.is_active() && self.see.selected() == 0,
         }
     }
 
@@ -107,7 +123,9 @@ impl Access {
         self.change.connect_selected_notify(move |_| g());
         let g = f.clone();
         self.tags.connect_changed(move |_| g());
-        self.ask.connect_active_notify(move |_| f());
+        let g = f.clone();
+        self.ask.connect_active_notify(move |_| g());
+        self.compare.connect_active_notify(move |_| f());
     }
 }
 
@@ -129,11 +147,12 @@ fn checklist(vaults: &[VaultInfo], organizer: bool) -> (gtk::ListBox, Checklist)
         x.add_row(&a.change);
         x.add_row(&a.tags);
         x.add_row(&a.ask);
+        x.add_row(&a.compare);
         let sub = {
-            let (xw, see, change, tags, ask) = (x.downgrade(), a.see.downgrade(), a.change.downgrade(), a.tags.downgrade(), a.ask.downgrade());
+            let (xw, see, change, tags, ask, compare) = (x.downgrade(), a.see.downgrade(), a.change.downgrade(), a.tags.downgrade(), a.ask.downgrade(), a.compare.downgrade());
             Rc::new(move || {
-                let (Some(x), Some(see), Some(change), Some(tags), Some(ask)) = (xw.upgrade(), see.upgrade(), change.upgrade(), tags.upgrade(), ask.upgrade()) else { return };
-                let text = if x.enables_expansion() { summary(&Access { see, change, tags, ask }.policy(), None) } else { "Not given".into() };
+                let (Some(x), Some(see), Some(change), Some(tags), Some(ask), Some(compare)) = (xw.upgrade(), see.upgrade(), change.upgrade(), tags.upgrade(), ask.upgrade(), compare.upgrade()) else { return };
+                let text = if x.enables_expansion() { summary(&Access { see, change, tags, ask, compare }.policy(), None) } else { "Not given".into() };
                 x.set_subtitle(&glib::markup_escape_text(&text));
             })
         };
@@ -745,6 +764,7 @@ fn change_access(parent: &impl IsA<gtk::Widget>, st: &Rc<State>, account: &str, 
     list.append(&a.change);
     list.append(&a.tags);
     list.append(&a.ask);
+    list.append(&a.compare);
     let (exp, pick) = expiry_combo(x.expires);
     list.append(&exp);
     body.append(&list);

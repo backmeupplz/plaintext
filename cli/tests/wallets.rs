@@ -110,11 +110,11 @@ fn wallets_end_to_end() {
     let mut alice = alice.unwrap();
     alice.sync().unwrap();
     let w = alice.create_vault("Wallets").unwrap();
-    let use_add = Policy { contents: Contents::Use, changes: Changes::Add, tags: vec![], ask: false };
+    let use_add = Policy { contents: Contents::Use, changes: Changes::Add, tags: vec![], ask: false, compare: false };
     let (agent, _) = alice.new_agent_with("deployer", &[(w, use_add)], false, None, |e| e.to_string()).unwrap();
-    let names = Policy { contents: Contents::Names, changes: Changes::Add, tags: vec![], ask: false };
+    let names = Policy { contents: Contents::Names, changes: Changes::Add, tags: vec![], ask: false, compare: false };
     let (blind, _) = alice.new_agent_with("blind", &[(w, names)], false, None, |e| e.to_string()).unwrap();
-    let see = Policy { contents: Contents::See, changes: Changes::None, tags: vec![], ask: false };
+    let see = Policy { contents: Contents::See, changes: Changes::None, tags: vec![], ask: false, compare: false };
     let (reader, _) = alice.new_agent_with("reader", &[(w, see)], false, None, |e| e.to_string()).unwrap();
 
     // The CLI: an EVM wallet with two accounts and a BTC one.

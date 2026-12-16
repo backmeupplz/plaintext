@@ -75,6 +75,13 @@ class Form(
     val exact: Boolean,
     /** A one-time code field: filled with a saved login's current code, never saved. */
     val code: AutofillId? = null,
+    /**
+     * A web page inside an app that isn't a known browser (an in-app browser, a browser [Browsers] doesn't list): the
+     * app's word for the page's address isn't trusted, and the page isn't the app, so the app's own logins aren't
+     * offered to it in the keyboard's suggestions, and nothing is saved or remembered for it. The picker still lists
+     * them, and fills one, or any login the person searches for, once they confirm it for the page it names.
+     */
+    val unverified: Boolean = false,
 ) {
     /** The fields a saved login fills. */
     val ids get() = listOfNotNull(username, password, code).toTypedArray()
@@ -117,11 +124,14 @@ class Form(
             if (code?.domain != main.domain) code = null
             val target = target(pkg, main.domain, main.scheme, main.domain != null && Browsers.trusted(context, pkg))
             val app = target.startsWith("androidapp://")
-            val label = if (app) appLabel(context, pkg) else main.domain!!.removePrefix("www.")
+            // ponytail: a page in an app that isn't a known browser gets the picker only; checking the app's Digital
+            // Asset Links for the page's domain would let an app's own web sign-in fill in one tap again.
+            val unverified = app && main.domain != null
+            val label = if (unverified) "${main.domain!!.removePrefix("www.")} in ${appLabel(context, pkg)}" else if (app) appLabel(context, pkg) else main.domain!!.removePrefix("www.")
             fun text(f: F?) = f?.node?.autofillValue?.takeIf { it.isText }?.textValue?.toString()?.takeIf { it.isNotEmpty() }
             return Form(
                 target, label, user?.node?.autofillId, pass?.node?.autofillId, text(user), text(pass),
-                newPass?.node?.autofillId, text(newPass), app || main.scheme != null, code?.node?.autofillId,
+                newPass?.node?.autofillId, text(newPass), !unverified && (app || main.scheme != null), code?.node?.autofillId, unverified,
             )
         }
 
@@ -350,7 +360,7 @@ class PlaintextAutofill : AutofillService() {
         if (f != null && fills) {
             model.lockIfIdle()
             val locked = model.locked || model.outOfSight
-            if (!locked) model.core.loginsFor(f.target).filter { f.fills(it) }.take(5).forEach { s ->
+            if (!locked && !f.unverified) model.core.loginsFor(f.target).filter { f.fills(it) }.take(5).forEach { s ->
                 val username = if (s.hasUsername && s.kind == "login") s.subtitle else ""
                 // Only the fields it fills: no code here, which would be stale by the time a cached row is tapped.
                 r.addDataset(Dataset.Builder(row(this, s.title, username)).apply {
@@ -603,7 +613,8 @@ private fun Picker(form: Form, fill: (title: String, username: String, password:
                         val what = if (form.username == null && form.password == null) "No login with a one-time code is" else "Nothing is"
                         Text("$what saved for ${form.shown} yet. Search to fill another login.", color = P.muted, modifier = Modifier.padding(16.dp))
                     }
-                    items(saved, key = { it.ref.key }) { s -> ItemRow(s) { pickSaved(s) } }
+                    // On an unverified page the app's own logins are still listed, but each asks first, naming the page.
+                    items(saved, key = { it.ref.key }) { s -> ItemRow(s) { if (form.unverified) other = s else pickSaved(s) } }
                     if (found.isNotEmpty()) item {
                         Text("Other logins", color = P.muted, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(16.dp, 12.dp, 16.dp, 4.dp))
                     }
@@ -618,7 +629,7 @@ private fun Picker(form: Form, fill: (title: String, username: String, password:
         AlertDialog(
             onDismissRequest = { other = null },
             title = { Text("Fill ${s.title.ifEmpty { "this login" }}?") },
-            text = { Text("It isn't saved for ${form.shown}. Fill it only if this is where you use it.") },
+            text = { Text(if (form.unverified) "This is a web page inside an app, ${form.shown}, and Plaintext can't check its address. Fill it only if this is where you use it." else "It isn't saved for ${form.shown}. Fill it only if this is where you use it.") },
             confirmButton = {
                 if (writable) TextButton(onClick = { other = null; pickOther(s, true) }) { Text("Fill and remember") }
                 TextButton(onClick = { other = null; pickOther(s, false) }) { Text("Fill once") }

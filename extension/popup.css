@@ -1,4 +1,5 @@
 body { width: 360px; height: 560px; overflow: hidden; display: flex; flex-direction: column; }
+.phone body { width: auto; height: 100dvh; }
 main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); min-height: 52px; }
 .bar h1 { font-size: 17px; margin: 0; }

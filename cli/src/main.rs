@@ -582,7 +582,9 @@ enum AgentCmd {
         /// A vault, as VAULT or VAULT:LEVEL (repeat for more). LEVEL is what it may see (names, use or see), then what
         /// it may change (none, add, edit or delete), joined by +, and optionally :tag1,tag2 to limit it to items
         /// with those tags: CI:use+add, Imported:names+delete, Prod:use:deploy. Add +ask to have each of its sessions
-        /// wait for your approval in your Inbox before it gets anything from that vault: CI:use+ask
+        /// wait for your approval in your Inbox before it gets anything from that vault: CI:use+ask. With names only,
+        /// add +compare to show it a fingerprint of each value, never the value, so it can tell which items share one:
+        /// Imported:names+delete+compare
         #[arg(long)]
         vault: Vec<String>,
         /// For a plain VAULT: reader (see, none: the default) or writer (see+delete)
@@ -928,7 +930,16 @@ fn run(cli: Cli) -> Res<()> {
             if json {
                 let out: Vec<_> = rows
                     .iter()
-                    .map(|(vid, id, i)| organize::with_history(serde_json::json!({"id": id, "vault": s.vaults[vid].meta.name, "title": i.title, "kind": i.kind, "username": i.username, "urls": i.urls}), i))
+                    .map(|(vid, id, i)| {
+                        let mut row = serde_json::json!({"id": id, "vault": s.vaults[vid].meta.name, "title": i.title, "kind": i.kind, "username": i.username, "urls": i.urls});
+                        // An agent that may compare values there (DESIGN "Agents"): each value's fingerprint, by field label.
+                        if s.policy(vid).compare {
+                            let (mut fps, fields) = plaintext_client::organize::fingerprints(&s.vaults[vid], i);
+                            fps["fields"] = i.sections.iter().flat_map(|x| &x.fields).zip(fields).map(|(f, x)| serde_json::json!({"label": f.label, "fingerprint": x})).collect();
+                            row["fingerprints"] = fps;
+                        }
+                        organize::with_history(row, i)
+                    })
                     .collect();
                 say!("{}", serde_json::to_string_pretty(&out)?);
             } else {
@@ -941,9 +952,9 @@ fn run(cli: Cli) -> Res<()> {
             let s = state::open()?;
             let (vid, id, mut it) = s.one(&item, vault_opt(&s, &vault)?.as_ref())?;
             // An agent that may not see its values gets what MCP's get_item shows with names only: no value, history
-            // masked (DESIGN "Agents").
+            // masked, fingerprints where it may compare values (DESIGN "Agents").
             if json && field.is_none() && !reveal && s.policy(&vid).contents < Contents::See {
-                say!("{}", serde_json::to_string_pretty(&organize::blind(&id, &s.vaults[&vid].meta.name, &it))?);
+                say!("{}", serde_json::to_string_pretty(&organize::blind(&id, &s.vaults[&vid].meta.name, &it, s.policy(&vid).compare.then(|| &s.vaults[&vid])))?);
                 return Ok(());
             }
             s.need(&vid, Contents::See, Changes::None)?;
@@ -1302,6 +1313,10 @@ fn run(cli: Cli) -> Res<()> {
             // Checked before the upload, so a refused agent leaves no file behind.
             if s.keyring.owner.is_some() {
                 s.need(&vid, Contents::Names, Changes::Edit)?;
+            }
+            // Where it compares values, a file it chose could be compared with the others' (as `add` refuses values).
+            if s.policy(&vid).compare {
+                return Err(format!("{} may compare values in {}, so it may not attach files there: its files could be compared with the others'", s.username(), s.vaults[&vid].meta.name).into());
             }
             let data = std::fs::read(&file)?;
             let name = std::path::Path::new(&file).file_name().and_then(|n| n.to_str()).unwrap_or("file").to_string();

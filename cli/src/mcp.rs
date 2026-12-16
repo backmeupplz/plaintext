@@ -43,6 +43,14 @@ fn tools_list(pols: &[Policy], children: bool) -> Value {
         json!({"name": "watchtower", "description": "Items Watchtower flags, 100 at a time, by id and title, with only the names of the checks each fails: weak (an easily guessed password), reused (its password is another item's too; reused_with lists their ids), unsecured (an http:// address), no_two_factor (a login with a website and no one-time code saved; the site may not offer one) and, with breaches=true, breached (its password is in Have I Been Pwned; only a 5-character hash prefix leaves this computer, one request per distinct password, so it's slower, and each page asks again: narrow it to a vault). Never a value, length or score. Reuse is told only among vaults where your access to contents is the same. Findings the owner dismissed and archived items are left out.",
             "inputSchema": o(json!({"vault": {"type": "string"}, "breaches": {"type": "boolean"}, "cursor": cursor}), &[])}),
     ];
+    if some(&|p| p.compare) {
+        // Where it may compare values (DESIGN "Agents"): what the fingerprints are, said where they show.
+        const FP: &str = " Where you may compare values, each value also as a fingerprint: 10 hex digits that are the same for the same value of one kind (password, one-time code, notes, a field's value, a file's content) within one vault, and say nothing about the value. They change when the vault gets a new key, so compare ones from one session; two values with the same fingerprint are almost surely the same (merge_items' dry_run settles it).";
+        for (t, extra) in tools.iter_mut().zip(["", FP, "", " Where you may compare values, fingerprints as list_items shows them, and each file's too if another file in the vault has its size (only those can be the same).", " Where you may compare values, also the same one-time code, notes or value in a field, within one vault."]) {
+            let d = format!("{}{extra}", t["description"].as_str().unwrap_or_default());
+            t["description"] = json!(d);
+        }
+    }
     if some(&|p| p.contents >= Contents::Use) {
         tools.push(json!({"name": "run_with_secrets", "description": "Run a command (argv, no shell) with environment variables set from pt://Vault/Item/field references. Secret values are scrubbed from the output, so you can use credentials without ever seeing them.",
             "inputSchema": {"type": "object", "properties": {
@@ -179,8 +187,15 @@ fn call(s: &mut S, name: &str, a: &Value) -> Res<String> {
                 }
             };
             let name = &s.vaults[&vid].meta.name;
-            if s.policy(&vid).contents == Contents::Names {
-                organize::blind(&id, name, &it).to_string()
+            let p = s.policy(&vid);
+            if p.contents == Contents::Names {
+                let mut shown = organize::blind(&id, name, &it, p.compare.then(|| &s.vaults[&vid]));
+                if p.compare {
+                    for (f, x) in shown["files"].as_array_mut().into_iter().flatten().zip(s.file_fingerprints(&vid, &it)?) {
+                        f["fingerprint"] = json!(x);
+                    }
+                }
+                shown.to_string()
             } else {
                 // Secret values come back as pt:// references (`hide`).
                 let mut shown = organize::with_history(hide(&it, name), &it);
@@ -190,6 +205,12 @@ fn call(s: &mut S, name: &str, a: &Value) -> Res<String> {
         }
         "read_secret" if reveal() => crate::resolve(s, arg(a, "reference").ok_or("reference is required")?, Contents::See)?,
         "run_with_secrets" => {
+            // It runs any command, so only once a vault that lets secrets be used is open: while one waits for its
+            // owner every tool is listed (clients read them once), and a names-only agent mustn't get a command
+            // line, and with it this process's key, out of that.
+            if !s.vaults.keys().any(|v| s.policy(v).contents >= Contents::Use) {
+                return Err("run_with_secrets needs a vault where you may use secrets, and none is open to this session yet".into());
+            }
             let argv: Vec<String> = serde_json::from_value(a.get("command").cloned().unwrap_or_default())?;
             let env: std::collections::BTreeMap<String, String> = serde_json::from_value(a.get("env").cloned().unwrap_or_default())?;
             let (prog, rest) = argv.split_first().ok_or("command is empty")?;
@@ -323,7 +344,7 @@ fn by_id(s: &S, a: &Value, key: &str) -> Res<(Hex, Hex, Item)> {
 fn shown_rows(s: &S, rows: Vec<(Hex, Hex, &Item)>, a: &Value) -> Res<Value> {
     let mut rows = rows;
     rows.sort_by_key(|(_, id, i)| (i.title.to_lowercase(), *id));
-    paged("items", rows, a, |(v, id, i)| organize::blind(&id, &s.vaults[&v].meta.name, i))
+    paged("items", rows, a, |(v, id, i)| organize::blind(&id, &s.vaults[&v].meta.name, i, s.policy(&v).compare.then(|| &s.vaults[&v])))
 }
 
 /// Whether this account may make child agents (DESIGN "Agents"): an agent, not an organizer (it never sees what it
@@ -353,7 +374,7 @@ fn blind_call(s: &mut S, name: &str, a: &Value, vault: Option<Hex>) -> Res<Strin
             let classes: std::collections::BTreeSet<Contents> = rows.iter().map(|(v, _, _)| class(v)).collect();
             let groups = classes
                 .into_iter()
-                .flat_map(|c| organize::duplicates(rows.iter().filter(|(v, _, _)| class(v) == c).map(|(_, id, i)| (*id, *i))))
+                .flat_map(|c| organize::duplicates(rows.iter().filter(|(v, _, _)| class(v) == c).map(|(v, id, i)| (*id, *i, s.policy(v).compare.then_some(*v)))))
                 .map(|(ids, why)| json!({"reasons": why, "items": ids.iter().map(|id| json!({"id": id, "title": at[id].1.title, "vault": s.vaults[&at[id].0].meta.name})).collect::<Vec<_>>()}))
                 .collect();
             paged("groups", groups, a, |g| g)?
@@ -473,12 +494,17 @@ fn blind_call(s: &mut S, name: &str, a: &Value, vault: Option<Hex>) -> Res<Strin
             let (merged, plan) = s.merge_plan(&vid, keep, &others)?;
             if a.get("dry_run").and_then(Value::as_bool).unwrap_or(false) {
                 // Without its fields: how many there'd be depends on which values are equal.
-                let mut would_be = organize::blind(&keep, &s.vaults[&vid].meta.name, &merged);
+                let mut would_be = organize::blind(&keep, &s.vaults[&vid].meta.name, &merged, None);
                 // Its history too: which passwords and values go in depends on which are equal.
                 for k in ["fields", "has_history", "password_history", "versions"] {
                     would_be.as_object_mut().map(|o| o.remove(k));
                 }
-                json!({"would_be": would_be, "taken": plan, "to_recently_deleted": others})
+                let mut out = json!({"would_be": would_be, "taken": plan, "to_recently_deleted": others});
+                // Where it may compare values: which of the others' are the same as keep's (DESIGN "Agents").
+                if s.policy(&vid).compare {
+                    out["compared"] = s.merge_compare(&vid, keep, &others)?;
+                }
+                out
             } else {
                 let plan = sent(s.merge_items(&vid, keep, &others))?;
                 json!({"merged_into": keep, "taken": plan, "in_recently_deleted": others})
@@ -549,7 +575,7 @@ pub fn serve() -> Res<()> {
         let mut p: Vec<Policy> = s.vaults.keys().map(|v| s.policy(v)).collect();
         if !s.waiting.is_empty() {
             // An organizer's tools never show a value, whatever its vault allows.
-            p.push(Policy { contents: if s.keyring.organizer { Contents::Names } else { Contents::See }, ..Policy::default() });
+            p.push(Policy { contents: if s.keyring.organizer { Contents::Names } else { Contents::See }, compare: true, ..Policy::default() });
         }
         p
     };

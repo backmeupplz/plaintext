@@ -190,6 +190,10 @@ pub struct Policy {
     /// vault (DESIGN "Agents").
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub ask: bool,
+    /// Let it compare values: with names only, its tools show a keyed fingerprint of each value (`Vault::fingerprint`),
+    /// so it can tell which items share one (DESIGN "Agents"). Read as off with more than names only.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub compare: bool,
 }
 
 impl Policy {
@@ -219,13 +223,16 @@ impl Policy {
         if self.ask {
             out += " · asks you first";
         }
+        if self.compare && self.contents == Contents::Names {
+            out += " · compares values";
+        }
         out
     }
 
-    /// `names`, `use+add`, `see+delete+ask`, with `:tag1,tag2` at the end: the CLI's spelling (`--vault V:LEVEL`).
+    /// `names`, `use+add`, `see+delete+ask`, `names+delete+compare`, with `:tag1,tag2` at the end: the CLI's spelling (`--vault V:LEVEL`).
     pub fn parse(s: &str) -> Result<Policy, String> {
         let (levels, tags) = s.split_once(':').unwrap_or((s, ""));
-        let mut p = Policy { contents: Contents::Names, changes: Changes::None, tags: tags.split(',').map(|t| t.trim().to_string()).filter(|t| !t.is_empty()).collect(), ask: false };
+        let mut p = Policy { contents: Contents::Names, changes: Changes::None, tags: tags.split(',').map(|t| t.trim().to_string()).filter(|t| !t.is_empty()).collect(), ask: false, compare: false };
         // What it may see is always said: a default would widen an agent given only "add".
         let (mut seen, mut changes) = (false, false);
         for w in levels.split('+').map(|w| w.trim().to_lowercase()) {
@@ -240,11 +247,16 @@ impl Policy {
                 "edit" => (p.changes, changes) = (Changes::Edit, true),
                 "delete" => (p.changes, changes) = (Changes::Delete, true),
                 "ask" => p.ask = true,
-                _ => return Err(format!("{w:?} isn't an access level: names, use or see, then none, add, edit or delete, and ask to approve each session first (such as use+add+ask)")),
+                "compare" => p.compare = true,
+                _ => return Err(format!("{w:?} isn't an access level: names, use or see, then none, add, edit or delete, ask to approve each session first, and compare to compare values with names only (such as use+add+ask)")),
             }
         }
         if !seen {
             return Err("say what it may see: names, use or see, then what it may change, such as use+add".into());
+        }
+        // Where it may set a value it chose, fingerprints would let it check guesses (DESIGN "Agents").
+        if p.compare && p.contents != Contents::Names {
+            return Err("compare is for names only, such as names+edit+compare: where it may use or see secrets it can save a value it chose, and compare that with the others'".into());
         }
         Ok(p)
     }

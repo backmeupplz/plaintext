@@ -65,7 +65,7 @@ jobs:
   # requests aren't branches here, so the mirror doesn't carry them and they get no app build.
   app:
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && contains(fromJSON('["backmeupplz","renovate","claude","radiant"]'), github.event.pull_request.user.login)
-    runs-on: ubuntu-latest
+    runs-on: linux-fast # trusted PRs only (see linux.yml)
     timeout-minutes: 65
     steps:
       - run: |

@@ -985,7 +985,10 @@ class Model(val context: Context) {
         if (locked || vaults.isEmpty()) return
         autofillSave = null
         // A new password for a login saved here (with the same username, in a vault we may change) updates that one.
-        val same = core.loginsFor(s.target).filter { it.kind == "login" && vault(it.accountId, it.vaultId)?.role.let { r -> r != null && r != Role.READER } }
+        // Never one in a vault a stranger shared (nobody is asked before being added to one, so a login there with
+        // this username could be bait for the password), and one in a vault nobody else is in comes first.
+        val same = core.loginsFor(s.target).filter { it.kind == "login" && vault(it.accountId, it.vaultId).let { v -> v != null && v.trusted && v.role != null && v.role != Role.READER } }
+            .sortedByDescending { (vault(it.accountId, it.vaultId)?.members?.size ?: 2) <= 1 }
             .mapNotNull { i -> runCatching { core.item(i.accountId, i.vaultId, i.id) }.getOrNull()?.let { i to it } }
             // A change-password form often has no username: its current password tells the login apart.
             .filter { (_, d) -> d.username == s.username || (s.username.isEmpty() && s.old != null && d.password == s.old) }

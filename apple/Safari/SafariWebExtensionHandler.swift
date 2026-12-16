@@ -123,7 +123,7 @@ final class Vaults {
         // person says so in the popup.
         case "saveOffer":
             guard let o = core.saveOffer(page: str("page"), username: str("username"), password: str("password")) else { return NSNull() }
-            return ["key": o.account, "offer": o.offer, "username": o.username]
+            return ["key": o.account, "offer": o.offer, "username": o.username, "vault": o.vault]
         case "saveLogin":
             try core.saveLogin(account: str("key"), page: str("page"), username: str("username"), password: str("password"))
             return true

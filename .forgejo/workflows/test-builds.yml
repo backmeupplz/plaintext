@@ -16,7 +16,9 @@ on:
   release:
     types: [published]
   pull_request:
-    paths: [linux/**, host/**, .forgejo/workflows/test-builds.yml]
+    # only the packaging: linux.yml checks the app's code on every PR that changes it, and an apps-* release builds and
+    # tests the packages before attaching them (a 25-minute build on every app PR held the one Linux runner for hours)
+    paths: [linux/packaging/**, .forgejo/workflows/test-builds.yml]
 permissions:
   contents: read
 # a new push to a pull request replaces its run; each release has a ref of its own (the aur job copes with two at once)
@@ -26,8 +28,9 @@ concurrency:
 jobs:
   linux:
     if: ${{ github.event_name == 'pull_request' || startsWith(github.event.release.tag_name, 'apps-') }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    runs-on: ${{ github.event_name == 'pull_request' && contains(fromJSON('["backmeupplz","renovate","claude","radiant"]'), github.event.pull_request.user.login) && 'linux-fast' || 'ubuntu-24.04' }} # see linux.yml
+    # release.yml's desktop job builds the same from scratch and ran past 60 minutes on a busy runner (2026-12-14).
+    timeout-minutes: 120
     outputs:
       version: ${{ steps.version.outputs.version }}
       sha256: ${{ steps.build.outputs.sha256 }}
@@ -48,6 +51,8 @@ jobs:
       - name: GTK 4, libadwaita, and what the packages carry or are checked with
         run: |
           s=; [ "$(id -u)" = 0 ] || s=sudo
+          # The runner's job image (forgejo-ci/ubuntu:24.04) has these baked in, so this skips apt when they're there.
+          dpkg -s libgtk-4-dev libadwaita-1-dev libdbus-1-dev libudev-dev pkg-config librsvg2-common adwaita-icon-theme libglib2.0-bin desktop-file-utils appstream patchelf file curl jq >/dev/null 2>&1 ||
           for i in 1 2 3; do
             $s apt-get update -qq && $s apt-get install -y -qq libgtk-4-dev libadwaita-1-dev libdbus-1-dev libudev-dev pkg-config \
               librsvg2-common adwaita-icon-theme libglib2.0-bin desktop-file-utils appstream patchelf file curl jq && break
@@ -121,7 +126,7 @@ jobs:
   # The tarball as the AUR package installs it, on Arch; the AppImage on an Arch with no GTK.
   arch:
     needs: linux
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event_name == 'pull_request' && contains(fromJSON('["backmeupplz","renovate","claude","radiant"]'), github.event.pull_request.user.login) && 'linux-fast' || 'ubuntu-24.04' }} # see linux.yml
     container: archlinux:latest
     env:
       VERSION: ${{ needs.linux.outputs.version }}

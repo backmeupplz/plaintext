@@ -6,7 +6,8 @@
 //! domain, or eTLD+1 (`accounts.google.com` and `mail.google.com` share
 //! `google.com`; `a.github.io` and `b.github.io` don't, since `github.io` is a
 //! public suffix). An item can ask for its exact host instead (`Item::exact_host`,
-//! on for new logins), where `www.` still counts as the same host.
+//! on for new logins), where `www.` still counts as the same host within the same
+//! site (`www.github.io` is not `github.io`).
 
 use std::collections::HashSet;
 use std::sync::OnceLock;
@@ -117,14 +118,20 @@ pub fn matches(saved: &str, page: &str, exact_host: bool) -> bool {
     if !web(&p_scheme) || !web(&s_scheme) || (p_scheme == "http" && s_scheme != "http") {
         return false;
     }
-    let bare = |h: &str| h.strip_prefix("www.").unwrap_or(h).to_string();
     if exact_host { bare(&s_host) == bare(&p_host) && s_port == p_port } else { site(&s_host) == site(&p_host) }
 }
 
-/// The host of a page URL, for naming a new login after it (`www.` dropped).
+/// A host without its leading `www.`, unless that changes the site:
+/// `www.github.io` is someone's own site, not `github.io`.
+fn bare(h: &str) -> &str {
+    h.strip_prefix("www.").filter(|b| site(b) == site(h)).unwrap_or(h)
+}
+
+/// The host of a page URL, for naming a new login after it (`www.` dropped
+/// within the same site).
 pub fn host(url: &str) -> Option<String> {
     let (_, h, _) = parts(url)?;
-    Some(h.strip_prefix("www.").map(String::from).unwrap_or(h))
+    Some(bare(&h).to_string())
 }
 
 #[cfg(test)]
@@ -183,5 +190,6 @@ mod tests {
         assert!(matches("androidapp://com.Example.app/", "androidapp://com.Example.app", false));
         assert!(!matches("androidapp://", "androidapp://", false));
         assert_eq!(host("https://www.example.com/login").as_deref(), Some("example.com"));
+        assert_eq!(host("https://www.github.io/").as_deref(), Some("www.github.io"));
     }
 }

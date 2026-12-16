@@ -310,8 +310,8 @@ fn policies_per_vault() {
     let mut d = loaded("login", "Deploy", 2);
     d.password = format!("{SENTINEL}-deploy-password");
     alice.put_item(&ci, deploy, d.clone()).unwrap();
-    let names = Policy { contents: Contents::Names, changes: Changes::None, tags: vec![], ask: false };
-    let adder = Policy { contents: Contents::Use, changes: Changes::Add, tags: vec![], ask: false };
+    let names = Policy { contents: Contents::Names, changes: Changes::None, tags: vec![], ask: false, compare: false };
+    let adder = Policy { contents: Contents::Use, changes: Changes::Add, tags: vec![], ask: false, compare: false };
     // Docs has the same password as Deploy: no vault where it may use secrets tells a names-only one's.
     let mut probe = loaded("login", "Probe", 3);
     probe.password = d.password.clone();
@@ -477,8 +477,8 @@ fn tags_and_watchtower_at_every_level() {
     let old = put(&mut alice, &imported, old);
     // Docs has Reused one's password: no vault where it may use secrets tells a names-only one's.
     let probe = put(&mut alice, &docs, login("Probe", &shared, "https://probe.example", &["Starter Kit"]));
-    let names = Policy { contents: Contents::Names, changes: Changes::Edit, tags: vec![], ask: false };
-    let user = Policy { contents: Contents::Use, changes: Changes::None, tags: vec![], ask: false };
+    let names = Policy { contents: Contents::Names, changes: Changes::Edit, tags: vec![], ask: false, compare: false };
+    let user = Policy { contents: Contents::Use, changes: Changes::None, tags: vec![], ask: false, compare: false };
     let (key, _) = alice.new_agent_with("tidy", &[(imported, names), (docs, user)], false, None, |e| e.to_string()).unwrap();
 
     let mut m = Mcp::start(&url, &key, true);
@@ -554,8 +554,8 @@ fn tags_and_watchtower_at_every_level() {
         }
     };
     let s1 = put(&mut alice, &spare, login("Spare one", &format!("{SENTINEL}-spare-Strong-enough-2"), "https://spare.example", &["Starter Kit"]));
-    let scoped = Policy { contents: Contents::Names, changes: Changes::Edit, tags: tags(&["starter kit"]), ask: false };
-    let free = Policy { contents: Contents::Names, changes: Changes::Edit, tags: vec![], ask: false };
+    let scoped = Policy { contents: Contents::Names, changes: Changes::Edit, tags: tags(&["starter kit"]), ask: false, compare: false };
+    let free = Policy { contents: Contents::Names, changes: Changes::Edit, tags: vec![], ask: false, compare: false };
     let (sk, _) = alice.new_agent_with("scoped", &[(docs, scoped), (spare, free)], false, None, |e| e.to_string()).unwrap();
     let (ok, out) = cli(&url, &sk, &["tag", "rm", "Starter Kit"]);
     assert!(!ok && out.contains("may only change items tagged starter kit in Docs, and that would take \"Probe\""), "checked before any push: {out}");
@@ -581,7 +581,7 @@ fn sessions_wait_for_the_owner() {
     let mut d = loaded("login", "Deploy", 1);
     d.password = "tok-deploy".into();
     alice.put_item(&ci, plaintext_client::plaintext_core::new_item_id(), d).unwrap();
-    let ask = Policy { contents: Contents::Use, changes: Changes::None, tags: vec![], ask: true };
+    let ask = Policy { contents: Contents::Use, changes: Changes::None, tags: vec![], ask: true, compare: false };
     let (key, _) = alice.new_agent_with("bot", &[(ci, ask)], false, None, |e| e.to_string()).unwrap();
     let dir = std::env::temp_dir().join(format!("plaintext-ask-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
@@ -621,6 +621,9 @@ fn sessions_wait_for_the_owner() {
     assert!(m.tool_names().contains(&"run_with_secrets".to_string()), "every tool while a vault waits: clients read them once");
     let (text, err) = m.tool("list_vaults", json!({}));
     assert!(!err && text.contains("Note: waiting for alice to approve this session") && !text.contains("\"CI\""), "{text}");
+    // Listed, but it runs nothing until a vault that allows it is open: not even a command with no secret.
+    let (text, err) = m.tool("run_with_secrets", json!({"command": ["sh", "-c", "echo ran"]}));
+    assert!(err && !text.contains("ran\n"), "{text}");
     let w = alice.approvals().unwrap();
     alice.answer_approval(&w[0].id, true).unwrap();
     let (text, err) = m.tool("list_vaults", json!({}));
@@ -636,10 +639,150 @@ fn sessions_wait_for_the_owner() {
     // Neither takes anything back on its way out, so an empty Inbox means none was filed.
     assert!(alice.approvals().unwrap().is_empty(), "no request filed");
     // An organizer waiting for a vault still lists no tool that shows or uses a value.
-    let organize = Policy { contents: Contents::Names, changes: Changes::Delete, tags: vec![], ask: true };
+    let organize = Policy { contents: Contents::Names, changes: Changes::Delete, tags: vec![], ask: true, compare: false };
     let (okey, _) = alice.new_agent_with("tidy", &[(ci, organize)], true, None, |e| e.to_string()).unwrap();
     let mut o = Mcp::start(&url, &okey, true);
     let names = o.tool_names();
     assert!(names.contains(&"merge_items".to_string()) && !names.iter().any(|n| n == "run_with_secrets" || n == "read_secret"), "{names:?}");
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Comparing values (DESIGN "Agents"): off by default; when on, a names-only agent sees keyed fingerprints, equal for
+/// equal values in one vault only, from which a 4-digit PIN can't be told without the key; it can't get a value it
+/// chose fingerprinted.
+#[test]
+fn agents_compare_fingerprints() {
+    use plaintext_client::plaintext_core::api::{Changes, Contents, Policy};
+    use plaintext_client::plaintext_core::crypto::sha256;
+    let url = server();
+    let (_, alice) = Session::signup(Http::new(&url), "alice", "correct horse", None, "test").unwrap();
+    let mut alice = alice.unwrap();
+    alice.sync().unwrap();
+    let (a, b, c) = (alice.create_vault("Imported").unwrap(), alice.create_vault("Work").unwrap(), alice.create_vault("Other").unwrap());
+    let field = |label: &str, value: &str| Field { label: label.into(), kind: "concealed".into(), value: value.into(), extra: Default::default() };
+    let item = |title: &str, pw: &str, notes: &str, pin: &str| Item {
+        kind: "login".into(),
+        title: title.into(),
+        password: pw.into(),
+        notes: notes.into(),
+        sections: vec![Section { title: String::new(), fields: vec![field("PIN", pin)] }],
+        ..Default::default()
+    };
+    let mut x1 = item("One", "1234", "notes-a", "4321");
+    let mut x2 = item("Two", "1234", "notes-b", "0000");
+    x2.sections[0].fields[0].label = "PIN (from Dup)".into();
+    x2.sections[0].fields[0].value = "4321".into();
+    let mut x3 = item("Three", "9999", "notes-a", "5555");
+    x1.files.push(alice.upload_file(&a, "scan.pdf", b"same-bytes").unwrap());
+    x2.files.push(alice.upload_file(&a, "scan.pdf", b"same-bytes").unwrap());
+    x3.files.push(alice.upload_file(&a, "scan.pdf", b"diff-bytes").unwrap());
+    let ids: Vec<Hex> = (0..4).map(|_| plaintext_client::plaintext_core::new_item_id()).collect();
+    for (id, it) in ids.iter().zip([x1, x2, x3]) {
+        alice.put_item(&a, *id, it).unwrap();
+    }
+    alice.put_item(&b, ids[3], item("Elsewhere", "1234", "notes-a", "4321")).unwrap();
+    let names = Policy { contents: Contents::Names, changes: Changes::Delete, tags: vec![], ask: false, compare: false };
+    let (key, _) = alice.new_agent_with("tidy", &[(a, names.clone()), (b, names.clone()), (c, names.clone())], false, None, |e| e.to_string()).unwrap();
+
+    // Off by default: no fingerprint anywhere, and duplicates only by password, username and title.
+    let mut m = Mcp::start(&url, &key, false);
+    let listed = m.ok("list_items", json!({"vault": "Imported"}));
+    let one = m.ok("get_item", json!({"id": ids[0].to_string()}));
+    let dupes = m.ok("find_duplicates", json!({"vault": "Imported"}));
+    let dry = m.ok("merge_items", json!({"keep": ids[0].to_string(), "others": [ids[1].to_string()], "dry_run": true}));
+    assert!(!m.said.contains("fingerprint") && dry.get("compared").is_none(), "{}", m.said);
+    assert!(listed["items"][0].get("fingerprints").is_none() && one["files"][0].get("fingerprint").is_none());
+    assert!(!dupes.to_string().contains("same notes"), "{dupes}");
+    drop(m);
+    let (ok, said) = cli(&url, &key, &["ls", "--json"]);
+    assert!(ok && !said.contains("fingerprint"), "{said}");
+    let (ok, said) = cli(&url, &key, &["get", "One", "--json", "--vault", "Imported"]);
+    assert!(ok && !said.contains("fingerprint"), "{said}");
+
+    // On in Imported and Work.
+    let compare = Policy { compare: true, ..names.clone() };
+    alice.set_agent_access(&a, "tidy", compare.clone(), None).unwrap();
+    alice.set_agent_access(&b, "tidy", compare, None).unwrap();
+    let mut m = Mcp::start(&url, &key, false);
+    let vaults = m.ok("list_vaults", json!({})).to_string();
+    assert!(vaults.contains("names only · edits and deletes · compares values"), "{vaults}");
+    let listed = m.ok("list_items", json!({"vault": "Imported"}));
+    let fp = |title: &str, what: &str| -> Value { listed["items"].as_array().unwrap().iter().find(|i| i["title"] == title).unwrap()["fingerprints"][what].clone() };
+    assert!(fp("One", "password").as_str().unwrap().len() == 10 && fp("One", "password").as_str().unwrap().chars().all(|c| c.is_ascii_hexdigit()));
+    assert_eq!(fp("One", "password"), fp("Two", "password"), "equal values match");
+    assert_ne!(fp("One", "password"), fp("Three", "password"), "different ones don't");
+    assert_eq!(fp("One", "notes"), fp("Three", "notes"));
+    assert_ne!(fp("One", "notes"), fp("Two", "notes"));
+    let field_fp = |title: &str| listed["items"].as_array().unwrap().iter().find(|i| i["title"] == title).unwrap()["fields"][0]["fingerprint"].clone();
+    assert_eq!(field_fp("One"), field_fp("Two"), "a field's value, whatever its label");
+    assert_ne!(field_fp("One"), field_fp("Three"));
+    assert_ne!(fp("One", "password"), field_fp("One"), "a value of one kind never matches another kind's");
+    let other = m.ok("get_item", json!({"id": ids[3].to_string()}));
+    assert_ne!(other["fingerprints"]["password"], fp("One", "password"), "the same value in two vaults doesn't match");
+    assert_ne!(other["fields"][0]["fingerprint"], field_fp("One"));
+    // Files: by content, each downloaded since another file has its size.
+    let file_fp = |id: Hex, m: &mut Mcp| m.ok("get_item", json!({"id": id.to_string()}))["files"][0]["fingerprint"].clone();
+    let (f1, f2, f3) = (file_fp(ids[0], &mut m), file_fp(ids[1], &mut m), file_fp(ids[2], &mut m));
+    assert!(f1.is_string() && f1 == f2 && f1 != f3, "{f1} {f2} {f3}");
+    let dupes = m.ok("find_duplicates", json!({})).to_string();
+    for (x, y, why) in [(0, 1, "same password"), (0, 1, "same value in a field"), (0, 2, "same notes")] {
+        let g: Value = serde_json::from_str(&dupes).unwrap();
+        let hit = g["groups"].as_array().unwrap().iter().any(|g| {
+            let has = |i: usize| g["items"].as_array().unwrap().iter().any(|v| v["id"] == ids[i].to_string());
+            has(x) && has(y) && g["reasons"].as_array().unwrap().iter().any(|r| r == why)
+        });
+        assert!(hit, "{why}: {dupes}");
+    }
+    let g: Value = serde_json::from_str(&dupes).unwrap();
+    for g in g["groups"].as_array().unwrap().iter().filter(|g| g["items"].as_array().unwrap().iter().any(|v| v["id"] == ids[3].to_string())) {
+        assert!(g["reasons"].as_array().unwrap().iter().all(|r| r != "same notes" && r != "same value in a field"), "values matched across vaults: {g}");
+    }
+    let dry = m.ok("merge_items", json!({"keep": ids[0].to_string(), "others": [ids[1].to_string(), ids[2].to_string()], "dry_run": true}));
+    let cmp = &dry["compared"];
+    assert_eq!((cmp[0]["password"].as_str(), cmp[1]["password"].as_str()), (Some("identical"), Some("differs")), "{dry}");
+    assert_eq!((cmp[0]["notes"].as_str(), cmp[1]["notes"].as_str()), (Some("differs"), Some("identical")));
+    assert_eq!((cmp[0]["files"][0]["is"].as_str(), cmp[1]["files"][0]["is"].as_str()), (Some("identical"), Some("differs")));
+    assert_eq!(cmp[1]["fields"][0], json!({"label": "PIN", "is": "differs"}));
+
+    // A 4-digit PIN: no fingerprint shown is any part of an unkeyed hash of any of the 10,000, so a guess can't be
+    // checked without the key.
+    let shown: Vec<String> = m.said.split(|c: char| !c.is_ascii_hexdigit()).filter(|w| w.len() == 10).map(String::from).collect();
+    assert!(shown.contains(&field_fp("One").as_str().unwrap().to_string()));
+    for pin in 0..10_000 {
+        let p = format!("{pin:04}");
+        for h in [hex::encode(sha256(p.as_bytes())), hex::encode(sha256(format!("field\0{p}").as_bytes())), hex::encode(sha256(format!("password\0{p}").as_bytes()))] {
+            assert!(shown.iter().all(|f| !h.contains(f.as_str())), "{p}");
+        }
+    }
+
+    // Nothing it chose gets a fingerprint: no chosen password, notes or field (names only), no file, and no move
+    // between Imported, where it compares, and Other, where it doesn't.
+    let (text, err) = m.tool("create_item", json!({"title": "Guess", "vault": "Imported", "password": "1234"}));
+    assert!(err && text.contains("names only"), "{text}");
+    let (text, err) = m.tool("move_item", json!({"id": ids[2].to_string(), "to_vault": "Other"}));
+    assert!(err && text.contains("compare values in Imported and not in Other"), "{text}");
+    drop(m);
+    let guess = std::env::temp_dir().join(format!("plaintext-guess-{}", std::process::id()));
+    std::fs::write(&guess, "same-bytes").unwrap();
+    let (ok, said) = cli(&url, &key, &["attach", &ids[2].to_string(), guess.to_str().unwrap()]);
+    let _ = std::fs::remove_file(&guess);
+    assert!(!ok && said.contains("may not attach"), "{said}");
+    let (ok, said) = cli(&url, &key, &["add", "Guess", "--vault", "Imported", "--field", "PIN=4321"]);
+    assert!(!ok && said.contains("names only"), "{said}");
+
+    // `plaintext ls --json` shows the same fingerprints, by field label.
+    let (ok, said) = cli(&url, &key, &["ls", "--json", "--vault", "Imported"]);
+    assert!(ok, "{said}");
+    let rows: Value = serde_json::from_str(&said).unwrap();
+    let row = rows.as_array().unwrap().iter().find(|r| r["title"] == "One").unwrap();
+    assert_eq!(row["fingerprints"]["password"], fp("One", "password"));
+    assert_eq!(row["fingerprints"]["fields"][0], json!({"label": "PIN", "fingerprint": field_fp("One")}));
+    // And `plaintext get --json` as get_item does.
+    let (ok, said) = cli(&url, &key, &["get", "One", "--json", "--vault", "Imported"]);
+    assert!(ok, "{said}");
+    let got: Value = serde_json::from_str(&said).unwrap();
+    assert_eq!(got["fingerprints"]["password"], fp("One", "password"));
+    assert_eq!(got["fields"][0]["fingerprint"], field_fp("One"));
+    let (ok, said) = cli(&url, &key, &["get", "Elsewhere", "--json", "--vault", "Work"]);
+    assert!(ok && said.contains("fingerprints"), "{said}");
 }
