@@ -503,10 +503,8 @@ async fn unlock(model: &Rc<Model>, window: &glib::WeakRef<adw::ApplicationWindow
         // browser, which goes on signing in.
         let hidden = !app_unlocked(model) && window.upgrade().is_some_and(|w| !w.is_visible());
         unlocked(model, window).await?;
-        if hidden && crate::tray::background() {
-            if let Some(w) = window.upgrade() {
-                w.set_visible(false);
-            }
+        if hidden && crate::tray::background() && let Some(w) = window.upgrade() {
+            w.set_visible(false);
         }
         still(model, p)?;
     }
