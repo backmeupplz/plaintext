@@ -412,7 +412,7 @@ $('lock').addEventListener('change', () => {
 // As lib/auto.js `defaults` (not imported: that module also acts on storage changes): both on, and an "off" saved
 // before Sign in automatically turned on by default (no `v`) counts as on.
 chrome.storage.local.get('autofill').then(({ autofill: s = {} }) => {
-  const now = { picker: true, ...s, auto: s.v >= 2 ? s.auto !== false : true }
+  const now = { picker: true, ...s, auto: s.v >= 2 || s.picker === false ? s.auto !== false : true }
   $('auto').checked = now.auto
   $('picker').checked = now.picker
 }, () => {})

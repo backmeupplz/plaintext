@@ -54,6 +54,7 @@ test('the per-site key', () => {
 test('the settings: both on by default; an "off" saved before that (no v) counts as on, one saved since stays', () => {
   assert.deepEqual(defaults(), { picker: true, auto: true })
   assert.deepEqual(defaults({ auto: false, picker: true }), { picker: true, auto: true })
+  assert.deepEqual(defaults({ auto: false, picker: false }), { picker: false, auto: false })
   assert.deepEqual(defaults({ auto: false, picker: false, v: 2 }), { picker: false, auto: false, v: 2 })
   assert.deepEqual(defaults({ auto: true, picker: true, v: 2 }), { picker: true, auto: true, v: 2 })
 })

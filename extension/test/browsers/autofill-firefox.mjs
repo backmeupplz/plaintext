@@ -151,6 +151,9 @@ check((await waitUrl(/\/steps\/done/)) && codeOk(await got()), `Google-style cod
 await forget()
 await prefs({ auto: false, picker: false })
 await go(`${SITE}/steps/code?u=alice@example.com`)
+// Sign in automatically on only now, so the page didn't sign in as it loaded: the popup's Fill then signs in too.
+await sleep(1000)
+await prefs({ auto: true, picker: false })
 await ext(async () => {
   const [t] = await browser.tabs.query({ url: ['http://localhost/*'] })
   await browser.windows.create({ url: `popup.html?tab=${t.id}`, type: 'popup', width: 360, height: 600, focused: false })
@@ -169,8 +172,7 @@ await sleep(1500)
 // (The popup closes itself after a fill.)
 if ((await d.getAllWindowHandles()).includes(popupHandle)) await d.switchTo().window(popupHandle).then(() => d.close()).catch(() => {})
 await d.switchTo().window(siteHandle)
-const filled = await d.findElement(By.css('#totpPin')).getAttribute('value')
-check(codeOk(filled), `the popup's Fill on the code step fills the code (${filled})`)
+check((await waitUrl(/\/steps\/done/)) && codeOk(await got()), `the popup's Fill on the code step fills the code and presses Next (${await got()})`)
 
 // Two accounts' logins for the site.
 if (process.env.BOB_SK) {

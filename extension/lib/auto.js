@@ -44,8 +44,8 @@ export async function prefs() {
   return defaults((await chrome.storage.local.get('autofill').catch(() => ({}))).autofill)
 }
 /** The settings as saved, over the defaults. Sign in automatically turned on by default with `v` 2: an older saved
- *  "off" was only ever the old default, so it counts as on. */
-export const defaults = (s = {}) => ({ picker: true, ...s, auto: s.v >= 2 ? s.auto !== false : true })
+ *  "off" was the old default, so it counts as on, unless both were turned off (the person wanted neither). */
+export const defaults = (s = {}) => ({ picker: true, ...s, auto: s.v >= 2 || s.picker === false ? s.auto !== false : true })
 
 const map = async (name) => (await chrome.storage.local.get(name).catch(() => ({})))[name] ?? {}
 /** Set (or with null, drop) one site's entry, moving it to the end so the oldest are the first to go. */

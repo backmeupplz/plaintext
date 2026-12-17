@@ -927,7 +927,12 @@
     // From the right edge in to the field's middle: whatever is drawn on top there that isn't the field.
     for (let x = r.right - 2; x > r.left + r.width / 2; x -= 3) {
       const top = document.elementsFromPoint(x, y).find((e) => e !== host)
-      if (top && top !== f && !f.contains(top) && !top.contains(f)) left = Math.min(left, top.getBoundingClientRect().left, x)
+      // Not its own label's text (a floating label), though a button or icon inside the label counts; nor something
+      // laid over most of it (a page's own overlay).
+      if (!top || top === f || f.contains(top) || top.contains(f)) continue
+      if (!top.closest('button, [role=button], a, svg, img, i') && [...(f.labels ?? [])].some((l) => l.contains(top))) continue
+      const b = top.getBoundingClientRect()
+      if (b.width <= r.width / 2) left = Math.min(left, b.left, x)
     }
     return Math.min(Math.max(28, r.right - left + 28), r.width / 2)
   }
