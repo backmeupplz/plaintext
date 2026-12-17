@@ -409,16 +409,17 @@ $('lock').addEventListener('change', () => {
 })
 
 // Signing in (lib/auto.js): kept in storage.local, where the background reads them, paired with the app or not.
-const AUTOFILL = { auto: false, picker: true }
-chrome.storage.local.get('autofill').then(({ autofill }) => {
-  const now = { ...AUTOFILL, ...autofill }
+// As lib/auto.js `defaults` (not imported: that module also acts on storage changes): both on, and an "off" saved
+// before Sign in automatically turned on by default (no `v`) counts as on.
+chrome.storage.local.get('autofill').then(({ autofill: s = {} }) => {
+  const now = { picker: true, ...s, auto: s.v >= 2 ? s.auto !== false : true }
   $('auto').checked = now.auto
   $('picker').checked = now.picker
 }, () => {})
 for (const id of ['auto', 'picker']) {
   $(id).addEventListener('change', () => {
     $('fill-msg').textContent = ''
-    chrome.storage.local.set({ autofill: { auto: $('auto').checked, picker: $('picker').checked } }).catch((x) => ($('fill-msg').textContent = `That setting wasn’t saved: ${x.message}`))
+    chrome.storage.local.set({ autofill: { auto: $('auto').checked, picker: $('picker').checked, v: 2 } }).catch((x) => ($('fill-msg').textContent = `That setting wasn’t saved: ${x.message}`))
   })
 }
 

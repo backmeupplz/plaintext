@@ -13,7 +13,8 @@
 // and its secrets go nowhere but into that page's fields.
 //
 // What's kept:
-//   local    autofill {auto, picker}   the two settings: Sign in automatically (off) and the picker (on)
+//   local    autofill {auto, picker, v}   the two settings: Sign in automatically and the picker (both on; `v`
+//                                      2 once saved since Sign in automatically turned on by default)
 //            used {site: {key, vault, id} | {google: true}}   the login last signed in with on each site (ids only)
 //            quiet {site: until}       sites where the person closed the picker with Not now, for a day
 //            google {site: {at, key, vault, id, email}}   sites where the person used the site's "Sign in with
@@ -23,6 +24,8 @@
 //                                      go on with, and when each step was submitted (the loop guard)
 //            picker:<tabId> {nonce, kind, emails, typed, google}   the picker offered in the tab; only a frame
 //                                      that names its nonce gets answers
+//            wait:<tabId> true          the tab asked to be signed in once Plaintext unlocks (the prompt shown on
+//                                      a login step while locked)
 //            idp:<tabId> {site, at}    the tab (or popup) the site's Google button opened, whose Google login is
 //                                      remembered for the site
 import { fail, FILLED_FOR_MS, hostOf, rememberFill, siteOf, tabPage } from './tabs.js'
@@ -38,8 +41,11 @@ const IDP_MS = 5 * 60_000
 const KEEP = 500
 
 export async function prefs() {
-  return { auto: false, picker: true, ...(await chrome.storage.local.get('autofill').catch(() => ({}))).autofill }
+  return defaults((await chrome.storage.local.get('autofill').catch(() => ({}))).autofill)
 }
+/** The settings as saved, over the defaults. Sign in automatically turned on by default with `v` 2: an older saved
+ *  "off" was only ever the old default, so it counts as on. */
+export const defaults = (s = {}) => ({ picker: true, ...s, auto: s.v >= 2 ? s.auto !== false : true })
 
 const map = async (name) => (await chrome.storage.local.get(name).catch(() => ({})))[name] ?? {}
 /** Set (or with null, drop) one site's entry, moving it to the end so the oldest are the first to go. */
@@ -186,10 +192,13 @@ export async function onStep(ops, tabId, page, msg) {
       // Refused (a hidden field, a form posting elsewhere) or gone: the picker asks instead.
     }
   }
-  if (!p.picker || (await map('quiet'))[site] > Date.now()) return null
-  // Locked, it stays closed: which sites have logins can't be told, and a list that only says Unlock on every login
-  // page is noise. The mark in the field still opens it, with Unlock (`onMark`); paired, the app's unlock is enough.
-  if (locked || (!rows.length && !google)) return null
+  const quiet = (await map('quiet'))[site] > Date.now()
+  // Locked: which sites have logins can't be told, so the page shows a small prompt in its corner instead of the
+  // list, Sign in with Plaintext? Unlock there signs in once Plaintext is open (`onUnlockPrompt`). Not on a step
+  // just submitted, nor right after signing out, nor where the person said Not now.
+  if (locked) return !quiet && !again && !signedOut ? { unlock: true } : null
+  if (!p.picker || quiet) return null
+  if (!rows.length && !google) return null
   return { nonce: await offer(tabId, msg) }
 }
 
@@ -220,9 +229,56 @@ export async function onKey(tabId, key) {
 
 // Unlocked (in the popup, say) while a picker shows Unlock: it lists the page's logins. (`?.`: the module also loads
 // under Node, through app.js, in the wasm bridge's test.)
-globalThis.chrome?.storage?.onChanged.addListener((c, area) => {
-  if (area === 'session' && Object.keys(c).some((k) => k.startsWith('session:') && c[k].newValue)) for (const p of ports.values()) toPicker(p, { refresh: true })
+// And tabs that asked to sign in once unlocked (the locked prompt) look at their login step again, which signs in.
+globalThis.chrome?.storage?.onChanged.addListener(async (c, area) => {
+  if (area !== 'session' || !Object.keys(c).some((k) => k.startsWith('session:') && c[k].newValue)) return
+  for (const p of ports.values()) toPicker(p, { refresh: true })
+  const all = await chrome.storage.session.get(null).catch(() => ({}))
+  const waiting = Object.keys(all).filter((k) => k.startsWith('wait:'))
+  await chrome.storage.session.remove(waiting).catch(() => {})
+  for (const k of waiting) await tell(Number(k.slice(5)), 'relook')
 })
+
+/** The prompt a locked login step shows: `unlock` opens Plaintext (the app's own unlock when paired, else the
+ *  toolbar popup) and signs the tab in once it's open; `quiet` is Not now, for a day on the site, as the picker's. */
+export async function onUnlockPrompt(ops, tabId, page, op) {
+  if (op === 'quiet') return setIn('quiet', siteOf(hostOf(page)), Date.now() + QUIET_MS).then(() => true)
+  if (op !== 'unlock') return null
+  if (!ops.unlock) {
+    // The popup unlocks with the password; the tab is told to look again once a session appears (below).
+    await chrome.storage.session.set({ [`wait:${tabId}`]: true })
+    try {
+      await chrome.action.openPopup()
+      return true
+    } catch {
+      return false
+    }
+  }
+  await ops.unlock()
+  await tell(tabId, 'relook')
+  return true
+}
+
+/** The popup's Fill and the keyboard shortcut: fill `key`/`vault`/`id`, and with Sign in automatically on, press the
+ *  page's button and go on through the sign-in's next steps by themselves, as a pick in the picker does. Where it
+ *  can't sign in by itself (a field out of view), it only fills. `fill` is the caller's own (already one core call
+ *  at a time). */
+export async function fillAndGo(fill, tabId, key, vault, id) {
+  if (!(await prefs()).auto) return fill(tabId, key, vault, id)
+  const hints = await chrome.tabs.sendMessage(tabId, { action: 'hints' }, { frameId: 0 }).catch(() => null)
+  const kind = KINDS.has(hints?.kind) ? hints.kind : 'password'
+  const flow = await flowOf(tabId)
+  const steps = { ...(same({ account: key, vault, id }, flow) ? flow.steps : {}), [kind]: Date.now() }
+  try {
+    await fill(tabId, key, vault, id, { submit: true, remember: { auto: true, steps } })
+  } catch (e) {
+    if (e.name !== 'refused') throw e
+    return fill(tabId, key, vault, id)
+  }
+  const page = await tabPage(tabId).catch(() => null)
+  if (page) await setIn('used', siteOf(hostOf(page)), { key, vault, id })
+  return true
+}
 
 /** The mark in a login field, clicked: the picker, even on a site where it was closed with Not now. */
 export async function onMark(tabId, msg) {

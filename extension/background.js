@@ -19,7 +19,7 @@
 //            app's pages), which opens the same accounts from session:<key> and keeps their copies too
 import init, { Account, PendingSignIn, generate, insecureUrl, newItemId, openForKey, sealForKey, strength, totp } from './pkg/plaintext_wasm.js'
 import { appMode, pairingCode } from './lib/app.js'
-import { best, fromPicker, noteFill, onAccountClick, onGoogleClick, onKey, onMark, onPickerPort, onSignedOut, onStep } from './lib/auto.js'
+import { best, fillAndGo, fromPicker, noteFill, onAccountClick, onGoogleClick, onKey, onMark, onPickerPort, onSignedOut, onStep, onUnlockPrompt } from './lib/auto.js'
 import { send } from './lib/net.js'
 import { badge, dropPending, fail, filledFirst, fillForm, fillLogin, fillTab, formKinds, hostOf, offerSave, pending, rememberFill, shownPending, stale, tabPage, updates } from './lib/tabs.js'
 import './lib/fields.js'
@@ -508,7 +508,8 @@ async function fromPage(msg) {
       return JSON.parse(acct.item(msg.vault, msg.id))
     }
     case 'fill':
-      return fill(msg.tabId, msg.key, msg.vault, msg.id)
+      // The popup's Fill signs in: it presses the page's button and goes on through the next steps.
+      return fillAndGo(fill, msg.tabId, msg.key, msg.vault, msg.id)
     case 'fillForm': {
       // A card or an identity, picked in the popup: never the shortcut's or the page's doing.
       const [, acct] = (await unlocked()).find(([a]) => a.key === msg.key) ?? []
@@ -1231,7 +1232,7 @@ function pickerFrame(sender) {
 const topPage = (sender) => sender.tab?.id != null && sender.frameId === 0 && /^https?:/.test(sender.url ?? '') && (!sender.origin || sender.origin === new URL(sender.url).origin)
 
 /** The content script's login steps and clicks (lib/auto.js), outside `serial`: `own` takes its turn for each call. */
-const AUTO = new Set(['loginStep', 'pickerOpen', 'pickerKey', 'googleClicked', 'googleAccount', 'signedOut'])
+const AUTO = new Set(['loginStep', 'pickerOpen', 'pickerKey', 'googleClicked', 'googleAccount', 'signedOut', 'unlockPrompt'])
 
 async function autoFromContent(msg, sender) {
   if (!topPage(sender)) return null
@@ -1242,6 +1243,8 @@ async function autoFromContent(msg, sender) {
       return onStep(ops, tabId, sender.url, msg)
     case 'pickerOpen':
       return onMark(tabId, msg)
+    case 'unlockPrompt':
+      return onUnlockPrompt(ops, tabId, sender.url, msg.op)
     case 'pickerKey':
       return onKey(tabId, msg.key).then(() => null)
     case 'signedOut':
@@ -1290,7 +1293,7 @@ chrome.commands?.onCommand.addListener(async (command, tab) => {
     // The login the page's step points at (the email it shows, the login of the step before), else its first.
     const r = (await best(tab.id, rows)) ?? rows.find((r) => r.here && r.has_password)
     if (!r) return chrome.action.openPopup().catch(() => {})
-    return fill(tab.id, r.account, r.vault, r.id)
+    return fillAndGo(fill, tab.id, r.account, r.vault, r.id)
   }).catch(() => {})
 })
 

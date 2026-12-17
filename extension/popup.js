@@ -181,6 +181,9 @@ async function unlock(e, pw, go, err) {
   go.lastChild.textContent = 'Unlocking…'
   err.textContent = ''
   try {
+    // Opened from the page's "Sign in with Plaintext?": the page signs in once unlocked, so the popup gets out of the way.
+    const k = `wait:${tabId}`
+    const signing = tabId != null && Boolean((await chrome.storage.session.get(k).catch(() => ({})))[k])
     const results = await ask('unlock', { password: pw.value })
     const waits = results.filter((r) => r.error === 'key_needed')
     if (waits.length) return keyPanel(waits)
@@ -196,6 +199,7 @@ async function unlock(e, pw, go, err) {
     const notes = [changed && explain({ name: changed.error, message: changed.message }), others && `${others} account${others > 1 ? 's use' : ' uses'} another password and stayed locked.`]
     if (failed.length) say(notes.filter(Boolean).join(' '), 'warn')
     const problems = results.flatMap((r) => r.problems ?? [])
+    if (signing && !failed.length && !problems.length) return close()
     // Busy until the list is up, not just the unlock.
     return await landing(problems)
   } catch (x) {

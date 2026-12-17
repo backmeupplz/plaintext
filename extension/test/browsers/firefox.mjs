@@ -47,6 +47,8 @@ await d.wait(async () => {
   }
   return false
 }, 15000)
+// These checks fill without pressing the page's button: Sign in automatically off (autofill-firefox.mjs covers it).
+await d.executeScript("const e = document.getElementById('auto'); if (e.checked) e.click()")
 await $('#server').sendKeys(server)
 await $('#sk').sendKeys(secretKey)
 await $('#pw').sendKeys(password)

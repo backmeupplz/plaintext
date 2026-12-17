@@ -43,7 +43,7 @@ async function ext(fn, ...args) {
   return d.executeAsyncScript(`const done = arguments[arguments.length - 1]; (${fn})(...Array.from(arguments).slice(0, -1)).then(done, (e) => done('ERR ' + e))`, ...args)
 }
 const ask = (msg) => ext((msg) => browser.runtime.sendMessage(msg), msg)
-const prefs = (v) => ext((v) => browser.storage.local.set({ autofill: v }), v)
+const prefs = (v) => ext((v) => browser.storage.local.set({ autofill: { ...v, v: 2 } }), v)
 /** Every tab's sign-in forgotten: a new one in the same tab within 2 minutes would otherwise be taken for the page
  *  coming back to its form (the loop guard). */
 const fresh = () =>

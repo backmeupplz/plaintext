@@ -499,7 +499,15 @@ async fn allowed(model: &Rc<Model>, window: &glib::WeakRef<adw::ApplicationWindo
 /// the browser too, with nothing more to answer.
 async fn unlock(model: &Rc<Model>, window: &glib::WeakRef<adw::ApplicationWindow>, p: &Paired) -> Result<Value, Fail> {
     if !open(model, p) {
+        // In the tray, the window comes up only to be unlocked and goes back once it is, so the person is back in the
+        // browser, which goes on signing in.
+        let hidden = !app_unlocked(model) && window.upgrade().is_some_and(|w| !w.is_visible());
         unlocked(model, window).await?;
+        if hidden && crate::tray::background() {
+            if let Some(w) = window.upgrade() {
+                w.set_visible(false);
+            }
+        }
         still(model, p)?;
     }
     Ok(model.accounts.borrow().iter().map(|a| json!({ "key": a.id, "ok": true })).collect())

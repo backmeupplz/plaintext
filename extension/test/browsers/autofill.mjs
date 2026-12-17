@@ -65,7 +65,7 @@ await setup.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: theme }
 /** Run `fn` in the settings page, an extension page with the background's storage. */
 const ext = (fn, ...args) => setup.evaluate(fn, ...args)
 const ask = (msg) => ext((msg) => chrome.runtime.sendMessage(msg), msg)
-const prefs = (v) => ext((v) => chrome.storage.local.set({ autofill: v }), v)
+const prefs = (v) => ext((v) => chrome.storage.local.set({ autofill: { ...v, v: 2 } }), v)
 /** Every tab's sign-in forgotten: a new one in the same tab within 2 minutes would otherwise be taken for the page
  *  coming back to its form (the loop guard). */
 const fresh = () => ext(async () => {
@@ -218,10 +218,13 @@ await prefs({ auto: true, picker: true })
 await site.goto(`${SITE}/steps/code?u=alice@example.com`)
 check((await waitUrl(/\/steps\/done/)) && codeOk(await got()), `Google-style code step: the named login's code, and Next (${await got()})`)
 
-// The same page from the popup's Fill, as before (it said "couldn't find a login form" there).
+// The same page from the popup's Fill (it once said "couldn't find a login form" there).
 await forget()
 await prefs({ auto: false, picker: false })
 await site.goto(`${SITE}/steps/code?u=alice@example.com`)
+// Sign in automatically on only now, so the page didn't sign in as it loaded: the popup's Fill then signs in too.
+await sleep(1000)
+await prefs({ auto: true, picker: false })
 await site.bringToFront()
 await ext(async () => {
   const [t] = await chrome.tabs.query({ url: ['http://localhost/*'] })
@@ -230,10 +233,9 @@ await ext(async () => {
 const p = await (await browser.waitForTarget((t) => t.type() !== 'tab' && t.url().includes('/popup.html'), { timeout: 10000 })).asPage()
 await p.waitForSelector('.row', { timeout: 15000 })
 await p.evaluate(() => [...document.querySelectorAll('.row')].find((r) => r.querySelector('.title').textContent === 'Demo shop')?.querySelector('button.primary')?.click())
-await sleep(1500)
-const filledCode = await site.$eval('#totpPin', (e) => e.value)
+// The popup's Fill signs in too: it fills the code and presses Next, as a pick in the picker does.
 const said = await p.$eval('#status', (e) => e.textContent).catch(() => '')
-check(codeOk(filledCode), `the popup's Fill on the code step fills the code (${filledCode || said})`)
+check((await waitUrl(/\/steps\/done/)) && codeOk(await got()), `the popup's Fill on the code step fills the code and presses Next (${(await got()) || said})`)
 await p.close().catch(() => {})
 
 // ---------- Two logins for the site ----------

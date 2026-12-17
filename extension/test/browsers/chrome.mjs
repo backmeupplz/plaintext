@@ -41,6 +41,8 @@ const setup = await setupTarget.asPage()
 log('extension base', base)
 await setup.setViewport({ width: 800, height: 900 })
 await setup.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: theme }])
+// These checks fill without pressing the page's button: Sign in automatically off (autofill.mjs covers it).
+await setup.$eval('#auto', (e) => e.checked && e.click())
 await setup.type('#server', server)
 await setup.type('#sk', secretKey)
 await setup.type('#pw', password)

@@ -67,6 +67,8 @@ async function popup(ready = '.row') {
 async function popupFill(title) {
   const p = await popup()
   const first = await p.$eval('.row .title', (e) => e.textContent)
+  // These checks read the fields after a fill: Sign in automatically off, so Fill doesn't also press Sign in.
+  await p.evaluate(() => chrome.storage.local.set({ autofill: { auto: false, picker: true, v: 2 } }))
   await p.evaluate((title) => [...document.querySelectorAll('.row')].find((r) => r.querySelector('.title').textContent === title)?.querySelector('button.primary')?.click(), title)
   // Done when the popup closes (filled) or says why not; a loaded machine can take a while.
   for (let t = 0; t < 150 && !p.isClosed() && !(await p.$eval('#status', (e) => e.textContent).catch(() => '')); t++) await sleep(100)

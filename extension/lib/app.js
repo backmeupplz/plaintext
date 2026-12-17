@@ -4,7 +4,7 @@
 // which answers it; nothing is kept here, not even while unlocked, except a
 // login waiting to be saved (memory only, as in background.js). Signing in,
 // syncing and saving logins happen in the app.
-import { best, noteFill } from './auto.js'
+import { best, fillAndGo, noteFill } from './auto.js'
 import { dropPending, fail, filledFirst, fillLogin, fillTab, hostOf, offerSave as keepOffer, pending, rememberFill, shownPending, stale, tabPage, updates } from './tabs.js'
 
 /** The page messages answered by asking the app with `native(action, args)`;
@@ -61,7 +61,7 @@ export function appMode(native, copied) {
       case 'list':
         return list(msg.tabId, msg.query ?? '')
       case 'fill':
-        return fill(msg.tabId, msg.key, msg.vault, msg.id)
+        return fillAndGo(fill, msg.tabId, msg.key, msg.vault, msg.id)
       case 'signupField':
         return chrome.tabs.sendMessage(msg.tabId, { action: 'signupField' }, { frameId: 0 }).then((r) => r === true, () => false)
       case 'fillPassword': {
@@ -114,7 +114,7 @@ export function appMode(native, copied) {
   async function fillBest(tabId) {
     const { rows } = await list(tabId, '')
     const r = (await best(tabId, rows)) ?? rows.find((r) => r.here && r.has_password)
-    return r ? fill(tabId, r.account, r.vault, r.id) : chrome.action.openPopup()
+    return r ? fillAndGo(fill, tabId, r.account, r.vault, r.id) : chrome.action.openPopup()
   }
 
   /** What lib/auto.js signs in with. `unlock` asks the app, which asks the person (a finger, Windows Hello). */

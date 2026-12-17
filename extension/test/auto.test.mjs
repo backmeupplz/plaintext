@@ -2,7 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-const { choose } = await import('../lib/auto.js')
+const { choose, defaults } = await import('../lib/auto.js')
 const { siteOf } = await import('../lib/tabs.js')
 
 const row = (id, username) => ({ account: 'a', vault: 'v', id, username })
@@ -49,4 +49,11 @@ test('the per-site key', () => {
   assert.equal(siteOf('www.example.co.uk'), 'example.co.uk')
   assert.equal(siteOf('localhost:8090'), 'localhost')
   assert.equal(siteOf('127.0.0.1:8091'), '127.0.0.1')
+})
+
+test('the settings: both on by default; an "off" saved before that (no v) counts as on, one saved since stays', () => {
+  assert.deepEqual(defaults(), { picker: true, auto: true })
+  assert.deepEqual(defaults({ auto: false, picker: true }), { picker: true, auto: true })
+  assert.deepEqual(defaults({ auto: false, picker: false, v: 2 }), { picker: false, auto: false, v: 2 })
+  assert.deepEqual(defaults({ auto: true, picker: true, v: 2 }), { picker: true, auto: true, v: 2 })
 })

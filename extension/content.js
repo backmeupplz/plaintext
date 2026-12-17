@@ -578,7 +578,9 @@
       font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #fbfbf8; color: #1b1b19;
       border: 1px solid #e4e3dc; box-shadow: 0 8px 30px rgba(0,0,0,.18); }
     .toast p { margin: 0; }
-    .row { display: flex; justify-content: flex-end; margin-top: 12px; }
+    .toast .muted { color: #6b6a63; font-size: 13px; margin-top: 2px; }
+    .row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+    button.primary { background: #1f7a4d; border-color: #1f7a4d; color: #fff; }
     button { font: inherit; border-radius: 8px; padding: 6px 14px; min-height: 32px; cursor: pointer; border: 1px solid #e4e3dc; background: #f3f2ec; color: #1b1b19; }
     .mark { position: fixed; width: 22px; height: 22px; padding: 0; min-height: 0; border: 0; border-radius: 6px; background: #1f7a4d; color: #fff; display: grid; place-items: center; }
     .mark svg { width: 14px; height: 14px; }
@@ -587,6 +589,7 @@
     @media (prefers-color-scheme: dark) {
       .toast { background: #191917; color: #ecebe5; border-color: #282825; }
       button { background: #1d1d1b; color: #ecebe5; border-color: #282825; } .mark { background: #4cc38a; color: #0d1f16; }
+      button.primary { background: #4cc38a; border-color: #4cc38a; color: #0d1f16; } .toast .muted { color: #9b9a92; }
     }`
   root.append(style)
   const attach = () => host.isConnected || document.documentElement.append(host)
@@ -596,8 +599,9 @@
     toastEl?.remove()
     toastEl = null
   }
-  /** A note with a Close button (only for the mark's fallback below). */
-  function note(text) {
+  /** A note in the page's top right corner: `text`, a smaller `sub` line, and buttons `[label, onClick, primary]`
+   *  (Close when none), each acting only on a real click. */
+  function note(text, buttons = [['Close', closeToast]], sub = '') {
     closeToast()
     attach()
     toastEl = document.createElement('div')
@@ -605,14 +609,52 @@
     toastEl.setAttribute('role', 'status')
     const p = document.createElement('p')
     p.textContent = text
-    const close = document.createElement('button')
-    close.textContent = 'Close'
-    close.addEventListener('click', (e) => e.isTrusted && closeToast())
+    toastEl.append(p)
+    if (sub) {
+      const q = document.createElement('p')
+      q.className = 'muted'
+      q.textContent = sub
+      toastEl.append(q)
+    }
     const row = document.createElement('div')
     row.className = 'row'
-    row.append(close)
-    toastEl.append(p, row)
+    for (const [label, act, primary] of buttons) {
+      const b = document.createElement('button')
+      b.textContent = label
+      if (primary) b.className = 'primary'
+      b.addEventListener('click', (e) => e.isTrusted && act())
+      row.append(b)
+    }
+    toastEl.append(row)
     root.append(toastEl)
+  }
+
+  /** Plaintext is locked on a login step: Sign in with Plaintext? Unlock opens it (the app's own unlock when paired,
+   *  else the toolbar popup), and once it's open the background has the page look at its step again, which signs in. */
+  let prompting = false
+  function unlockPrompt() {
+    if (prompting) return
+    prompting = true
+    const done = () => {
+      prompting = false
+      closeToast()
+    }
+    note(
+      `Sign in to ${location.hostname.replace(/^www\./, '')} with Plaintext?`,
+      [
+        ['Not now', () => (done(), ask({ action: 'unlockPrompt', op: 'quiet' }))],
+        [
+          'Unlock',
+          async () => {
+            done()
+            const r = await ask({ action: 'unlockPrompt', op: 'unlock' })
+            if (r === false) note('Click Plaintext in the toolbar to unlock it. This page signs in once it’s open.')
+          },
+          true,
+        ],
+      ],
+      'Plaintext is locked.',
+    )
   }
 
   // Lets the background show a waiting save on the toolbar button again after
@@ -718,6 +760,7 @@
     // Both settings off: nothing more to look for on this page.
     if (r?.off) return watcher.disconnect()
     if (r?.choose) return chooseAccount(r.choose)
+    if (r?.unlock) return unlockPrompt()
     if (r?.nonce && reported === s.field && s.field.isConnected) {
       offer = { nonce: r.nonce, field: s.field }
       closed = false
@@ -845,6 +888,15 @@
       f?.focus()
     }
     if (msg.op === 'clickGoogle') googleButton()?.click()
+    // Plaintext was unlocked from the prompt: the step anew, which now signs in.
+    if (msg.op === 'relook') {
+      if (prompting) {
+        prompting = false
+        closeToast()
+      }
+      reported = null
+      report()
+    }
     return false
   })
 
@@ -865,6 +917,20 @@
   }
   mark.append(svg)
   let field = null
+  /** How far in from the field's right edge the mark goes: left of the page's own icons drawn over the field (a
+   *  show-password eye, a clear button), measured when the field takes focus. */
+  let inset = 28
+  function insetFor(f) {
+    const r = f.getBoundingClientRect()
+    const y = r.top + r.height / 2
+    let left = r.right
+    // From the right edge in to the field's middle: whatever is drawn on top there that isn't the field.
+    for (let x = r.right - 2; x > r.left + r.width / 2; x -= 3) {
+      const top = document.elementsFromPoint(x, y).find((e) => e !== host)
+      if (top && top !== f && !f.contains(top) && !top.contains(f)) left = Math.min(left, top.getBoundingClientRect().left, x)
+    }
+    return Math.min(Math.max(28, r.right - left + 28), r.width / 2)
+  }
   // Keep the field focused while the mark is clicked.
   mark.addEventListener('mousedown', (e) => e.preventDefault())
   mark.addEventListener('click', async (e) => {
@@ -892,7 +958,7 @@
     if (!field?.isConnected) return hideMark()
     const r = field.getBoundingClientRect()
     mark.style.top = `${r.top + (r.height - 22) / 2}px`
-    mark.style.left = `${r.right - 28}px`
+    mark.style.left = `${r.right - inset}px`
   }
   function hideMark() {
     mark.remove()
@@ -906,6 +972,7 @@
       const isLogin = t === reported || t.type === 'password' || (TEXTY.includes(t.type) && passwords(t.form ?? document).length && usernameFor(passwords(t.form ?? document)[0]) === t) || (codeLike(t) && loginFields().otp === t)
       if (!isLogin || t.getBoundingClientRect().width < 80) return
       field = t
+      inset = insetFor(t)
       attach()
       root.append(mark)
       place()
