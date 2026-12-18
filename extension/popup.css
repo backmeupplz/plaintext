@@ -13,7 +13,8 @@ main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .search:focus-within { outline: 2px solid var(--accent); }
 .search input { border: 0; background: transparent; padding: 8px 0; outline: none; color: var(--fg); }
 .list { flex: 1; overflow-y: auto; padding: 4px 8px 12px; }
-h2 { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin: 14px 8px 6px; }
+/* One line in the page's own case: a long host (a tailnet's) ends in an ellipsis instead of wrapping in capitals. */
+h2 { font-size: 12px; font-weight: 600; color: var(--muted); margin: 14px 8px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .row { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 8px; border-radius: 10px; cursor: pointer; }
 .row:hover, .row:focus-visible { background: var(--surface); }
 .row-text { flex: 1; min-width: 0; }
@@ -22,6 +23,12 @@ h2 { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacin
 .small-text { font-size: 12px; }
 .row-actions { display: flex; align-items: center; gap: 2px; flex: none; }
 button.small { min-height: 28px; padding: 0 10px; font-size: 13px; }
+/* A list of logins isn't a wall of green: Fill is outlined until its row is pointed at or focused, and with a pointer
+   the copy buttons show only then. */
+.row .row-actions button.primary { background: transparent; color: var(--accent); }
+.row:is(:hover, :focus-within) .row-actions button.primary { background: var(--accent); color: var(--accent-fg); }
+@media (hover: hover) { .row:not(:hover, :focus-within) .row-actions .icon-btn { visibility: hidden; } }
+.row .tile { width: 32px; height: 32px; border-radius: 8px; font-size: 14px; }
 .empty { color: var(--muted); padding: 24px 12px; text-align: center; }
 .banner { display: flex; gap: 8px; align-items: flex-start; margin: 6px 12px; padding: 8px 10px; border-radius: 10px; background: var(--surface); font-size: 13px; }
 .status { margin: 0; min-height: 0; padding: 0 16px; font-size: 13px; }

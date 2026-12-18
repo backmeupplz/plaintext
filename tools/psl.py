@@ -14,6 +14,9 @@ version = next((l.split(":", 1)[1].strip() for l in src.splitlines() if l.starts
 rules = []
 for line in src.splitlines():
     rule = line.strip().split()[0] if line.strip() else ""
+    # Kept: site.rs tells hosts under a company's own suffix (ts.net, github.io) apart by it.
+    if line.strip() == "// ===BEGIN PRIVATE DOMAINS===":
+        rules.append(line.strip())
     if not rule or rule.startswith("//"):
         continue
     prefix = "!" if rule.startswith("!") else ""

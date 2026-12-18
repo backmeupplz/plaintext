@@ -69,7 +69,10 @@ fn launch() -> bool {
         if path.is_empty() || !std::path::Path::new(&path).is_file() {
             return false;
         }
-        Command::new(path)
+        let mut c = Command::new(path);
+        // The app goes back to the tray once this browser's unlock is done (linux/src/native.rs `unlock`).
+        c.env("PLAINTEXT_FOR_BROWSER", "1");
+        c
     };
     cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
     #[cfg(unix)]

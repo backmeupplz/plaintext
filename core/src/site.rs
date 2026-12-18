@@ -9,39 +9,52 @@
 //! on for new logins), where `www.` still counts as the same host within the same
 //! site (`www.github.io` is not `github.io`).
 
-use std::collections::HashSet;
+use std::collections::HashMap;
 use std::sync::OnceLock;
 
 static LIST: &str = include_str!("public_suffix_list.txt");
 
-fn rules() -> &'static HashSet<&'static str> {
-    static RULES: OnceLock<HashSet<&'static str>> = OnceLock::new();
-    RULES.get_or_init(|| LIST.lines().filter(|l| !l.is_empty() && !l.starts_with("//")).collect())
+/// Each rule, and whether it's in the list's private section: a company's own suffix (`ts.net`, `github.io`).
+fn rules() -> &'static HashMap<&'static str, bool> {
+    static RULES: OnceLock<HashMap<&'static str, bool>> = OnceLock::new();
+    RULES.get_or_init(|| {
+        let (icann, private) = LIST.split_once("// ===BEGIN PRIVATE DOMAINS===").unwrap_or((LIST, ""));
+        let rules = |s: &'static str, p: bool| s.lines().filter(|l| !l.is_empty() && !l.starts_with("//")).map(move |l| (l, p));
+        rules(icann, false).chain(rules(private, true)).collect()
+    })
 }
 
 /// The site a host belongs to: its registrable domain, or the host itself for
 /// IP addresses, single labels (`localhost`) and public suffixes.
 pub fn site(host: &str) -> String {
-    let Some(host) = ascii_host(host) else { return host.trim_end_matches('.').to_ascii_lowercase() };
+    split(host).0
+}
+
+/// The site, and whether its hosts are each someone's own: a site under a private suffix (a tailnet's
+/// `books.x.ts.net` and `tv.x.ts.net` are two machines) or a TLD the list doesn't know (`.local`, `.lan`).
+fn split(host: &str) -> (String, bool) {
+    let Some(host) = ascii_host(host) else { return (host.trim_end_matches('.').to_ascii_lowercase(), false) };
     if host.parse::<std::net::IpAddr>().is_ok() || host.starts_with('[') {
-        return host;
+        return (host, false);
     }
     let labels: Vec<&str> = host.split('.').collect();
     let rules = rules();
     // The longest matching rule wins; an exception (`!`) makes its parent the suffix.
     for i in 0..labels.len() {
         let rest = labels[i..].join(".");
-        let suffix_len = if rules.contains(format!("!{rest}").as_str()) {
-            labels.len() - i - 1
-        } else if rules.contains(rest.as_str()) || (i + 1 < labels.len() && rules.contains(format!("*.{}", labels[i + 1..].join(".")).as_str())) {
-            labels.len() - i
+        let wild = (i + 1 < labels.len()).then(|| format!("*.{}", labels[i + 1..].join(".")));
+        let (suffix_len, own) = if let Some(&p) = rules.get(format!("!{rest}").as_str()) {
+            (labels.len() - i - 1, p)
+        } else if let Some(&p) = rules.get(rest.as_str()).or_else(|| wild.as_deref().and_then(|w| rules.get(w))) {
+            (labels.len() - i, p)
         } else {
             continue;
         };
-        return if suffix_len < labels.len() { labels[labels.len() - suffix_len - 1..].join(".") } else { host };
+        return (if suffix_len < labels.len() { labels[labels.len() - suffix_len - 1..].join(".") } else { host }, own);
     }
     // Not in the list: the default rule `*` makes the last label the suffix.
-    if labels.len() >= 2 { labels[labels.len() - 2..].join(".") } else { host }
+    let n = labels.len();
+    (if n >= 2 { labels[n - 2..].join(".") } else { host }, n >= 2)
 }
 
 /// A host the way the browser reports it: lowercase ASCII, Unicode labels in
@@ -118,7 +131,15 @@ pub fn matches(saved: &str, page: &str, exact_host: bool) -> bool {
     if !web(&p_scheme) || !web(&s_scheme) || (p_scheme == "http" && s_scheme != "http") {
         return false;
     }
-    if exact_host { bare(&s_host) == bare(&p_host) && s_port == p_port } else { site(&s_host) == site(&p_host) }
+    if exact_host {
+        return bare(&s_host) == bare(&p_host) && s_port == p_port;
+    }
+    let (site_s, own) = split(&s_host);
+    // On a site whose hosts are each someone's own, a login goes to its host and the hosts above and below it, never
+    // to a sibling: one tailnet service's login isn't another's.
+    let (s, p) = (bare(&s_host), bare(&p_host));
+    let near = || s == p || s.strip_suffix(p).is_some_and(|r| r.ends_with('.')) || p.strip_suffix(s).is_some_and(|r| r.ends_with('.'));
+    site_s == site(&p_host) && (!own || near())
 }
 
 /// A host without its leading `www.`, unless that changes the site:
@@ -157,6 +178,13 @@ mod tests {
         assert!(matches("https://accounts.google.com/signin", "https://mail.google.com/", false));
         assert!(matches("google.com", "https://www.google.com/x?y#z", false));
         assert!(!matches("https://a.github.io", "https://b.github.io", false));
+        // A tailnet's machines (ts.net is a private suffix), or hosts under a TLD the list doesn't know, are each their own.
+        assert!(!matches("https://books.tail1.ts.net", "https://tv.tail1.ts.net/", false));
+        assert!(matches("https://books.tail1.ts.net", "https://books.tail1.ts.net/login", false));
+        assert!(matches("https://tail1.ts.net", "https://books.tail1.ts.net/", false));
+        assert!(matches("https://a.books.tail1.ts.net", "https://books.tail1.ts.net/", false));
+        assert!(!matches("https://nas.home.lan", "https://router.home.lan", false));
+        assert!(!matches("https://xbooks.tail1.ts.net", "https://books.tail1.ts.net", false));
         assert!(!matches("https://google.com.evil.com", "https://google.com", false));
         assert!(!matches("https://google.com", "https://google.com.evil.com", false));
         // Exact host: subdomains and other ports don't count.
