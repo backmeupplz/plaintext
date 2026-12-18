@@ -457,7 +457,7 @@ private fun BiometricsStep(flow: Flow, done: () -> Unit) {
 private fun UsernameStep(flow: Flow) {
     StepPage(
         "Sign in",
-        "Show a code that a device signed in to this account scans. Or scan the code on your Emergency Kit, or the one under Settings → Add a device on a device where you're already signed in, or type your Secret Key from the kit.",
+        "Swap codes with a device that's already signed in, or scan the code on your Emergency Kit.\n\nNo other device with you? Type the Secret Key from your kit. With your password, that's all a new device needs.",
         onBack = { flow.back() },
         actions = {
             PrimaryButton("Show a code to scan", { flow.go(Step.ShowCode) }, icon = Icons.Rounded.QrCode)

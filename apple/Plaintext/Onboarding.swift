@@ -580,7 +580,7 @@ struct UsernameStep: View {
     @State private var scanning = false
 
     var body: some View {
-        StepPage(title: "Sign in", subtitle: "Show a code your phone scans, if it's signed in to this account. Or scan the code on your Emergency Kit, or the one under Settings → Add a device on a device where you're already signed in, or type your Secret Key from the kit.") {
+        StepPage(title: "Sign in", subtitle: "Swap codes with a device that's already signed in, or scan the code on your Emergency Kit.\n\nNo other device with you? Type the Secret Key from your kit. With your password, that's all a new device needs.") {
             Field(label: "Username") {
                 TextField("alex", text: $flow.username).plainInput().textContentType(.username)
             }

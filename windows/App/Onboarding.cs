@@ -564,7 +564,7 @@ sealed class OnboardingScreen : IScreen
         typed = Secondary("Enter Secret Key", () => { if (Ffi.ValidUsername(username)) Go(Step.SecretKey); }, Ffi.ValidUsername(username));
         OnEnter(user, () => { if (Ffi.ValidUsername(username)) Go(Step.SecretKey); });
         return Page("Sign in",
-            "Show a code your phone scans, if it's signed in to this account. Or use the code on your Emergency Kit, or the one under Settings → Add a device on a device where you're already signed in, or type your Secret Key from the kit.",
+            "Swap codes with a device that's already signed in, or scan the code on your Emergency Kit.\n\nNo other device with you? Type the Secret Key from your kit. With your password, that's all a new device needs.",
             true, [user],
             Primary("Show a code to scan", () => { Go(Step.ShowCode); _ = Pair(); }),
             Secondary("Scan from another device", () => Go(Step.Scan)),

@@ -763,7 +763,7 @@ fn username_page(flow: &Rc<Flow>) -> adw::NavigationPage {
     let e = username.clone();
     let page = step(
         "Sign in",
-        "Show a code your phone scans, if it's signed in to this account. Or use the code on your Emergency Kit, or the one under Settings → Add a device on a device where you're already signed in, or type your Secret Key from the kit.",
+        "Swap codes with a device that's already signed in, or scan the code on your Emergency Kit.\n\nNo other device with you? Type the Secret Key from your kit. With your password, that's all a new device needs.",
         &content,
         &actions,
         true,
