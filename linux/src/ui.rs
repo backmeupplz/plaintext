@@ -71,7 +71,13 @@ const CSS: &str = "
 .field-label { color: @pt_muted; font-size: 0.85em; }
 .item-row { min-height: 52px; }
 .setup-tile { background: alpha(@accent_color, 0.15); color: @accent_color; border-radius: 9px; min-width: 36px; min-height: 36px; }
-.otp-code { font-family: monospace; font-size: 1.4em; }
+.otp-code { font-family: monospace; font-size: 1.6em; font-weight: 600; letter-spacing: 0.04em; }
+.otp-next { font-family: monospace; color: @pt_muted; font-size: 0.85em; }
+/* A text view inside a boxed list row (notes, keys): the row is its background. */
+textview.inline-text, textview.inline-text > text { background: transparent; }
+.otp-ring { color: @accent_color; }
+.otp-ring.low { color: @warning_color; }
+.otp-secs { font-size: 0.75em; font-weight: 600; font-feature-settings: \"tnum\"; }
 .large-char { font-family: monospace; font-size: 30px; font-weight: 600; border-radius: 6px; padding: 4px 8px; background: @card_bg_color; }
 .large-char.odd { background: @pt_code; }
 .large-char.digit { color: @accent_color; }
@@ -937,29 +943,61 @@ fn data_dirs_outside(dirs: &str, appdir: &str) -> Option<String> {
     (!before.is_empty()).then_some(before)
 }
 
-/// The current code with the seconds left; the next code shows in the last five seconds.
+/// The current code, big, with a countdown ring holding the seconds left (a fixed size, so nothing reflows as they
+/// tick); the next code shows beside it in the last five seconds. Clicking the row or Copy copies the code.
 pub fn totp_row(model: &Rc<Model>, spec: &str, label_text: &str) -> gtk::ListBoxRow {
     if plaintext_ffi::totp_code(spec.to_string()).is_none() {
         return field_row(model, label_text, "That one-time code setup isn't valid.", false, false, false);
     }
     let row = gtk::ListBoxRow::new();
     row.add_css_class("field-row");
-    let h = hbox(8);
+    let h = hbox(10);
     h.set_margin_start(12);
     h.set_margin_end(6);
     h.set_margin_top(6);
     h.set_margin_bottom(6);
-    let v = vbox(2);
+    let v = vbox(0);
     v.set_hexpand(true);
-    let code = label("", &["otp-code"]);
-    let next = label("", &["muted", "caption", "monospace"]);
+    v.set_valign(gtk::Align::Center);
     v.append(&label(label_text, &["field-label"]));
-    v.append(&code);
-    v.append(&next);
+    let line = hbox(12);
+    let code = gtk::Label::new(None);
+    code.add_css_class("otp-code");
+    let next = gtk::Label::new(None);
+    next.add_css_class("otp-next");
+    next.set_valign(gtk::Align::Baseline);
+    code.set_valign(gtk::Align::Baseline);
+    line.append(&code);
+    line.append(&next);
+    v.append(&line);
     h.append(&v);
-    let secs = label("", &["muted", "numeric"]);
-    secs.set_valign(gtk::Align::Center);
-    h.append(&secs);
+    // The ring: what's left of the period, drawn in the label color its CSS gives (accent, warning at the end).
+    let left = Rc::new(Cell::new(1.0f64));
+    let ring = gtk::DrawingArea::new();
+    ring.set_content_width(30);
+    ring.set_content_height(30);
+    ring.add_css_class("otp-ring");
+    let l2 = left.clone();
+    ring.set_draw_func(move |w, cr, width, height| {
+        let (cx, cy, r) = (width as f64 / 2.0, height as f64 / 2.0, width.min(height) as f64 / 2.0 - 2.0);
+        let c = w.color();
+        cr.set_line_width(2.5);
+        cr.set_source_rgba(c.red() as f64, c.green() as f64, c.blue() as f64, 0.18);
+        cr.arc(cx, cy, r, 0.0, std::f64::consts::TAU);
+        cr.stroke().ok();
+        cr.set_source_rgba(c.red() as f64, c.green() as f64, c.blue() as f64, 1.0);
+        cr.set_line_cap(cairo::LineCap::Round);
+        let start = -std::f64::consts::FRAC_PI_2;
+        cr.arc(cx, cy, r, start, start + std::f64::consts::TAU * l2.get());
+        cr.stroke().ok();
+    });
+    let secs = gtk::Label::new(None);
+    secs.add_css_class("otp-secs");
+    let o = gtk::Overlay::new();
+    o.set_child(Some(&ring));
+    o.add_overlay(&secs);
+    o.set_valign(gtk::Align::Center);
+    h.append(&o);
     let copy = icon_button("edit-copy-symbolic", "Copy one-time code");
     h.append(&copy);
     row.set_child(Some(&h));
@@ -972,9 +1010,11 @@ pub fn totp_row(model: &Rc<Model>, spec: &str, label_text: &str) -> gtk::ListBox
                 code.set_text(&grouped(&c.code));
                 next.set_text(&format!("Next: {}", grouped(&c.next)));
                 next.set_visible(c.remaining <= 5);
-                secs.set_text(&format!("{}s", c.remaining));
-                if c.remaining <= 5 { secs.add_css_class("warning-note") } else { secs.remove_css_class("warning-note") }
-                secs.update_property(&[gtk::accessible::Property::Label(&format!("{} seconds left", c.remaining))]);
+                secs.set_text(&c.remaining.to_string());
+                if c.remaining <= 5 { ring.add_css_class("low") } else { ring.remove_css_class("low") }
+                left.set(c.remaining as f64 / c.period.max(1) as f64);
+                ring.queue_draw();
+                o.update_property(&[gtk::accessible::Property::Label(&format!("{} seconds left", c.remaining))]);
             }
         }
     };

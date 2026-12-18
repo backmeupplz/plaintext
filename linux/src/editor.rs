@@ -4,7 +4,7 @@ use crate::model::{ItemRef, Model, error_text};
 use crate::store::{GenKind, GenOptions};
 use crate::ui::{self, boxed_list, hbox, label, vbox};
 use adw::prelude::*;
-use gtk::glib;
+use gtk::{glib, pango};
 use plaintext_ffi::{FieldData, ItemData, Recipe, SectionData};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -225,8 +225,9 @@ pub fn generator(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>, scope: GenSc
     d.present(Some(parent));
 }
 
-/// A password entry with its refresh (a new one from the last settings) and wand (the generator), plus the meter.
-fn password_editor(model: &Rc<Model>, list: &gtk::ListBox, after: &gtk::Box, title: &str, value: &str, on_change: impl Fn(String) + 'static) {
+/// A password entry with its refresh (a new one from the last settings) and wand (the generator), plus the meter
+/// under the group's list.
+fn password_editor(model: &Rc<Model>, group: &adw::PreferencesGroup, title: &str, value: &str, on_change: impl Fn(String) + 'static) {
     let e = adw::PasswordEntryRow::new();
     e.set_title(&glib::markup_escape_text(title));
     e.set_text(value);
@@ -234,10 +235,13 @@ fn password_editor(model: &Rc<Model>, list: &gtk::ListBox, after: &gtk::Box, tit
     let wand = ui::icon_button("pt-wand-symbolic", "Generate a password");
     e.add_suffix(&refresh);
     e.add_suffix(&wand);
-    list.append(&e);
+    group.add(&e);
     let (meter, update) = ui::strength_meter();
+    meter.set_margin_top(10);
+    meter.set_margin_start(2);
+    meter.set_margin_end(2);
     update(value);
-    after.append(&meter);
+    group.add(&meter);
     e.connect_changed(move |e| {
         update(&e.text());
         on_change(e.text().to_string());
@@ -290,8 +294,14 @@ pub fn kind_icon(kind: &str) -> &'static str {
         "identity" => "user-info-symbolic",
         "document" => "x-office-document-symbolic",
         "ssh_key" => "utilities-terminal-symbolic",
-        "server" | "database" => "network-server-symbolic",
+        "server" => "network-server-symbolic",
+        "database" => "drive-multidisk-symbolic",
         "wifi" => "network-wireless-symbolic",
+        "api_credential" => "network-transmit-receive-symbolic",
+        "passport" => "preferences-desktop-locale-symbolic",
+        "driver_license" => "contact-new-symbolic",
+        "membership" => "system-users-symbolic",
+        "software_license" => "application-certificate-symbolic",
         _ => "dialog-password-symbolic",
     }
 }
@@ -314,16 +324,17 @@ pub fn new_item(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>, title: &str) 
     for k in plaintext_ffi::item_kinds() {
         let b = gtk::Button::new();
         b.add_css_class("card");
-        let v = vbox(6);
-        v.set_margin_top(12);
+        b.add_css_class("kind-card");
+        let v = vbox(8);
+        v.set_margin_top(14);
         v.set_margin_bottom(12);
         let i = gtk::Image::from_icon_name(kind_icon(&k.id));
-        i.set_pixel_size(24);
-        i.add_css_class("accent");
+        i.set_pixel_size(20);
+        i.add_css_class("setup-tile");
+        i.set_halign(gtk::Align::Center);
         v.append(&i);
         let l = gtk::Label::new(Some(&k.name));
-        l.set_wrap(true);
-        l.set_justify(gtk::Justification::Center);
+        l.set_ellipsize(pango::EllipsizeMode::End);
         v.append(&l);
         b.set_child(Some(&v));
         let (m, dd, a, vv, id, t) = (model.clone(), d.downgrade(), account.clone(), vault.clone(), k.id.clone(), title.to_string());
@@ -373,49 +384,62 @@ pub fn editor(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>, account: String
     dialog.set_content_width(560);
     dialog.set_content_height(720);
     let kind = d.borrow().kind.clone();
-    dialog.set_title(&if item.is_none() { format!("New {}", kind_name(&kind)) } else { "Edit".to_string() });
-    let body = vbox(14);
-    let error = ui::note("error");
-    body.append(&error);
+    let heading = if item.is_none() { format!("New {}", kind_name(&kind)) } else { format!("Edit {}", kind_name(&kind)) };
+    dialog.set_title(&heading);
+    let page = adw::PreferencesPage::new();
+    // A failed save: a banner under the header bar, in view however far the form is scrolled.
+    let error = adw::Banner::new("");
+    error.set_use_markup(false);
 
-    let main = boxed_list();
+    let main = adw::PreferencesGroup::new();
     let title = adw::EntryRow::new();
-    title.set_title(&format!("Title ({})", kind_name(&kind)));
+    title.set_title("Title");
     title.set_text(&d.borrow().title);
     let dd = d.clone();
     title.connect_changed(move |e| dd.borrow_mut().title = e.text().to_string());
-    main.append(&title);
-    let after_main = vbox(8);
-    let loginish = kind == "login" || kind == "password";
-    if loginish {
+    main.add(&title);
+    if kind == "login" || kind == "password" {
         if kind == "login" {
             let u = adw::EntryRow::new();
             u.set_title("Username");
             u.set_text(&d.borrow().username);
             let dd = d.clone();
             u.connect_changed(move |e| dd.borrow_mut().username = e.text().to_string());
-            main.append(&u);
+            main.add(&u);
         }
         let dd = d.clone();
         let pw = d.borrow().password.clone();
-        password_editor(model, &main, &after_main, "Password", &pw, move |p| dd.borrow_mut().password = p);
+        password_editor(model, &main, "Password", &pw, move |p| dd.borrow_mut().password = p);
     }
-    body.append(&main);
-    body.append(&after_main);
-    if let Some(v) = model.vault(&account, &vault) {
-        body.append(&label(&format!("In {}", v.name), &["muted", "caption"]));
-    }
+    page.add(&main);
 
     if kind == "login" {
-        let urls = boxed_list();
-        let rebuild: Rc<RefCell<Option<Rc<dyn Fn()>>>> = Rc::default();
-        // Weak: the rows it makes hold it, and the list holds them.
+        let sites = adw::PreferencesGroup::new();
+        sites.set_title("Websites");
+        let add = gtk::Button::new();
+        add.set_child(Some(&adw::ButtonContent::builder().icon_name("list-add-symbolic").label("Add").build()));
+        add.add_css_class("flat");
+        add.set_tooltip_text(Some("Add a website"));
+        sites.set_header_suffix(Some(&add));
+        let exact = adw::SwitchRow::new();
+        exact.set_title("Fill only on these exact websites");
+        exact.set_subtitle("Not on other subdomains of their sites");
+        exact.set_active(d.borrow().exact_host);
+        let dd = d.clone();
+        exact.connect_active_notify(move |r| dd.borrow_mut().exact_host = r.is_active());
+        let rows: Rc<RefCell<Vec<adw::EntryRow>>> = Rc::default();
+        let rebuild: Rc<RefCell<Option<Rc<dyn Fn(bool)>>>> = Rc::default();
+        // Weak: the rows it makes hold it, and the group holds them. The switch is held here, as it's out of the group
+        // while there's no website (it holds nothing back).
         let r2 = Rc::downgrade(&rebuild);
-        let (dd, urls2) = (d.clone(), urls.downgrade());
-        *rebuild.borrow_mut() = Some(Rc::new(move || {
-            let Some(urls2) = urls2.upgrade() else { return };
-            while let Some(c) = urls2.first_child() {
-                urls2.remove(&c);
+        let (dd, g2) = (d.clone(), sites.downgrade());
+        *rebuild.borrow_mut() = Some(Rc::new(move |focus_last| {
+            let Some(g) = g2.upgrade() else { return };
+            for r in rows.borrow_mut().drain(..) {
+                g.remove(&r);
+            }
+            if exact.parent().is_some() {
+                g.remove(&exact);
             }
             let n = dd.borrow().urls.len();
             for i in 0..n {
@@ -435,67 +459,116 @@ pub fn editor(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>, account: String
                     d3.borrow_mut().urls.remove(i);
                     let f = r3.upgrade().and_then(|r| r.borrow().clone());
                     if let Some(f) = f {
-                        f();
+                        f(false);
                     }
                 });
                 e.add_suffix(&rm);
-                urls2.append(&e);
+                g.add(&e);
+                if focus_last && i + 1 == n {
+                    e.grab_focus();
+                }
+                rows.borrow_mut().push(e);
             }
-            urls2.set_visible(n > 0);
+            g.set_description(if n == 0 { Some("The sites you sign in to with this login.") } else { None });
+            if n > 0 {
+                g.add(&exact);
+            }
         }));
         let f = rebuild.borrow().clone().expect("set above");
-        f();
-        body.append(&urls);
-        let add = ui::button("Add website", &["flat"]);
-        add.set_halign(gtk::Align::Start);
+        f(false);
         let (dd, rb) = (d.clone(), rebuild.clone());
         add.connect_clicked(move |_| {
             dd.borrow_mut().urls.push(String::new());
             let f = rb.borrow().clone();
             if let Some(f) = f {
-                f();
+                f(true);
             }
         });
-        body.append(&add);
-        let exact = adw::SwitchRow::new();
-        exact.set_title("Fill only on these exact websites");
-        exact.set_subtitle("Not on other subdomains of their sites");
-        exact.set_active(d.borrow().exact_host);
-        let dd = d.clone();
-        exact.connect_active_notify(move |r| dd.borrow_mut().exact_host = r.is_active());
-        let exact_list = boxed_list();
-        exact_list.append(&exact);
-        body.append(&exact_list);
-        let otp = boxed_list();
+        page.add(&sites);
+
+        let otp = adw::PreferencesGroup::new();
+        otp.set_title("One-time code");
+        otp.set_description(Some("Paste the otpauth:// link or the setup key the site shows when you turn on two-factor."));
         let t = adw::PasswordEntryRow::new();
-        t.set_title("One-time code (otpauth:// link or setup key)");
+        t.set_title("Setup key");
+        t.add_css_class("monospace");
         t.set_text(&d.borrow().totp);
         let dd = d.clone();
         t.connect_changed(move |e| dd.borrow_mut().totp = e.text().to_string());
-        otp.append(&t);
-        body.append(&otp);
+        otp.add(&t);
+        page.add(&otp);
     }
 
-    // Sections, each a group of fields.
-    let sections_box = vbox(14);
-    body.append(&sections_box);
+    // Notes and tags, made first: a rebuild of the sections puts them back after the new groups (a page only adds
+    // at the end).
+    let notes_group = adw::PreferencesGroup::new();
+    notes_group.set_title("Notes");
+    let notes = gtk::TextView::new();
+    notes.add_css_class("inline-text");
+    notes.set_wrap_mode(gtk::WrapMode::WordChar);
+    notes.set_top_margin(12);
+    notes.set_bottom_margin(12);
+    notes.set_left_margin(12);
+    notes.set_right_margin(12);
+    notes.set_size_request(-1, 110);
+    notes.update_property(&[gtk::accessible::Property::Label("Notes")]);
+    notes.buffer().set_text(&d.borrow().notes);
+    let dd = d.clone();
+    notes.buffer().connect_changed(move |b| dd.borrow_mut().notes = b.text(&b.start_iter(), &b.end_iter(), false).to_string());
+    let notes_row = adw::PreferencesRow::new();
+    notes_row.set_activatable(false);
+    notes_row.set_child(Some(&notes));
+    notes_group.add(&notes_row);
+    let hide = adw::SwitchRow::new();
+    hide.set_title("Hide notes until revealed");
+    hide.set_active(d.borrow().conceal_notes);
+    let dd = d.clone();
+    hide.connect_active_notify(move |r| dd.borrow_mut().conceal_notes = r.is_active());
+    notes_group.add(&hide);
+    let tags_group = adw::PreferencesGroup::new();
+    let tags = adw::EntryRow::new();
+    tags.set_title("Tags");
+    tags.set_text(&d.borrow().tags.join(", "));
+    let dd = d.clone();
+    tags.connect_changed(move |e| dd.borrow_mut().tags = e.text().split(',').map(|t| t.trim().to_string()).collect());
+    tags_group.add(&tags);
+    let hint = label("Separate tags with commas.", &["dim-label", "caption"]);
+    hint.set_margin_top(8);
+    hint.set_margin_start(2);
+    tags_group.add(&hint);
+
+    // Sections, each a group of fields; Add field sits on the last one.
+    let add_field = gtk::MenuButton::new();
+    add_field.set_child(Some(&adw::ButtonContent::builder().icon_name("list-add-symbolic").label("Add field").build()));
+    add_field.add_css_class("flat");
+    add_field.set_valign(gtk::Align::Center);
     let rebuild_sections: Rc<RefCell<Option<Rc<dyn Fn()>>>> = Rc::default();
     {
         // Weak, as the websites' above.
-        let (dd, sb, m, rs) = (d.clone(), sections_box.downgrade(), model.clone(), Rc::downgrade(&rebuild_sections));
+        let (dd, sb, m, rs, af) = (d.clone(), page.downgrade(), model.clone(), Rc::downgrade(&rebuild_sections), add_field.downgrade());
+        let tail = [notes_group.downgrade(), tags_group.downgrade()];
+        let kind = kind.clone();
+        let groups: Rc<RefCell<Vec<adw::PreferencesGroup>>> = Rc::default();
         *rebuild_sections.borrow_mut() = Some(Rc::new(move || {
-            let Some(sb) = sb.upgrade() else { return };
-            while let Some(c) = sb.first_child() {
-                sb.remove(&c);
+            let (Some(page), Some(af)) = (sb.upgrade(), af.upgrade()) else { return };
+            for g in groups.borrow_mut().drain(..) {
+                g.set_header_suffix(None::<&gtk::Widget>);
+                page.remove(&g);
             }
-            let sections = dd.borrow().sections.clone();
+            let mut sections = dd.borrow().sections.clone();
+            if sections.is_empty() {
+                sections.push(SectionData { title: String::new(), fields: vec![] });
+            }
+            let n = sections.len();
             for (si, s) in sections.iter().enumerate() {
-                let v = vbox(8);
-                if !s.title.is_empty() {
-                    v.append(&label(&s.title, &["heading"]));
+                let v = adw::PreferencesGroup::new();
+                v.set_title(&glib::markup_escape_text(if !s.title.is_empty() { &s.title } else if kind == "login" || kind == "password" { "More fields" } else { "Details" }));
+                if s.fields.is_empty() {
+                    v.set_description(Some("Anything else to keep with it: a PIN, recovery codes, a security question."));
                 }
-                let list = boxed_list();
-                let after = vbox(8);
+                if si + 1 == n {
+                    v.set_header_suffix(Some(&af));
+                }
                 for (fi, f) in s.fields.iter().enumerate() {
                     let set = {
                         let dd = dd.clone();
@@ -519,18 +592,18 @@ pub fn editor(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>, account: String
                     };
                     let title = if f.label.is_empty() { "Field".to_string() } else { f.label.clone() };
                     if f.kind == "concealed" && f.label.to_lowercase().contains("password") {
-                        password_editor(&m, &list, &after, &title, &f.value, set);
+                        password_editor(&m, &v, &title, &f.value, set);
                         continue;
                     }
                     if f.kind == "ssh_key" || f.kind == "address" {
                         // Several lines: a text view under its label.
-                        let row = gtk::ListBoxRow::new();
+                        let row = adw::PreferencesRow::new();
                         row.set_activatable(false);
                         let rv = vbox(4);
                         rv.set_margin_start(12);
                         rv.set_margin_end(12);
-                        rv.set_margin_top(8);
-                        rv.set_margin_bottom(8);
+                        rv.set_margin_top(6);
+                        rv.set_margin_bottom(10);
                         let top = hbox(6);
                         let l = label(&title, &["field-label"]);
                         l.set_hexpand(true);
@@ -540,15 +613,17 @@ pub fn editor(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>, account: String
                         top.append(&rm);
                         rv.append(&top);
                         let tv = gtk::TextView::new();
+                        tv.add_css_class("inline-text");
                         tv.set_wrap_mode(gtk::WrapMode::WordChar);
                         tv.set_monospace(f.kind == "ssh_key");
+                        tv.set_margin_end(6);
                         tv.buffer().set_text(&f.value);
                         tv.set_accessible_role(gtk::AccessibleRole::TextBox);
                         tv.update_property(&[gtk::accessible::Property::Label(&title)]);
                         tv.buffer().connect_changed(move |b| set(b.text(&b.start_iter(), &b.end_iter(), false).to_string()));
                         rv.append(&tv);
                         row.set_child(Some(&rv));
-                        list.append(&row);
+                        v.add(&row);
                         continue;
                     }
                     let e: adw::EntryRow = if ui::concealed(&f.kind) || f.kind == "otp" { adw::PasswordEntryRow::new().upcast() } else { adw::EntryRow::new() };
@@ -559,8 +634,10 @@ pub fn editor(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>, account: String
                         _ => title.clone(),
                     }));
                     e.set_text(&f.value);
-                    if f.kind == "card_number" {
+                    if f.kind == "card_number" || f.kind == "otp" {
                         e.add_css_class("monospace");
+                    }
+                    if f.kind == "card_number" {
                         e.set_input_purpose(gtk::InputPurpose::Digits);
                     }
                     if f.kind == "url" {
@@ -576,28 +653,28 @@ pub fn editor(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>, account: String
                     let rm = ui::icon_button("list-remove-symbolic", "Remove field");
                     rm.connect_clicked(move |_| remove());
                     e.add_suffix(&rm);
-                    list.append(&e);
+                    v.add(&e);
                 }
-                if list.first_child().is_some() {
-                    v.append(&list);
+                page.add(&v);
+                groups.borrow_mut().push(v);
+            }
+            for g in tail.iter().filter_map(|g| g.upgrade()) {
+                if g.parent().is_some() {
+                    page.remove(&g);
                 }
-                v.append(&after);
-                sb.append(&v);
+                page.add(&g);
             }
         }));
     }
     let f = rebuild_sections.borrow().clone().expect("set above");
     f();
 
-    let add_field = gtk::MenuButton::new();
-    add_field.set_label("Add field");
-    add_field.add_css_class("flat");
-    add_field.set_halign(gtk::Align::Start);
     let pop = gtk::Popover::new();
     let pl = vbox(0);
     for (k, name) in FIELD_KINDS {
         let b = ui::button(name, &["flat"]);
         b.set_halign(gtk::Align::Fill);
+        b.child().and_downcast::<gtk::Label>().into_iter().for_each(|l| l.set_xalign(0.0));
         let (dd, rs, pop2) = (d.clone(), rebuild_sections.clone(), pop.downgrade());
         b.connect_clicked(move |_| {
             if let Some(p) = pop2.upgrade() {
@@ -620,50 +697,20 @@ pub fn editor(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>, account: String
     }
     pop.set_child(Some(&pl));
     add_field.set_popover(Some(&pop));
-    body.append(&add_field);
-
-    body.append(&label("Notes", &["heading"]));
-    let notes = gtk::TextView::new();
-    notes.set_wrap_mode(gtk::WrapMode::WordChar);
-    notes.add_css_class("card");
-    notes.set_top_margin(10);
-    notes.set_bottom_margin(10);
-    notes.set_left_margin(12);
-    notes.set_right_margin(12);
-    notes.set_size_request(-1, 100);
-    notes.update_property(&[gtk::accessible::Property::Label("Notes")]);
-    notes.buffer().set_text(&d.borrow().notes);
-    let dd = d.clone();
-    notes.buffer().connect_changed(move |b| dd.borrow_mut().notes = b.text(&b.start_iter(), &b.end_iter(), false).to_string());
-    body.append(&notes);
-    let hide = adw::SwitchRow::new();
-    hide.set_title("Hide notes until revealed");
-    hide.set_active(d.borrow().conceal_notes);
-    let dd = d.clone();
-    hide.connect_active_notify(move |r| dd.borrow_mut().conceal_notes = r.is_active());
-    let hide_list = boxed_list();
-    hide_list.append(&hide);
-    body.append(&hide_list);
-    let tags_list = boxed_list();
-    let tags = adw::EntryRow::new();
-    tags.set_title("Tags");
-    tags.set_text(&d.borrow().tags.join(", "));
-    let dd = d.clone();
-    tags.connect_changed(move |e| dd.borrow_mut().tags = e.text().split(',').map(|t| t.trim().to_string()).collect());
-    tags_list.append(&tags);
-    body.append(&tags_list);
-    body.append(&label("Separate tags with commas.", &["muted", "caption"]));
 
     let header = adw::HeaderBar::new();
     header.set_show_end_title_buttons(false);
     header.set_show_start_title_buttons(false);
+    let vault_name = model.vault(&account, &vault).map(|v| v.name).unwrap_or_default();
+    header.set_title_widget(Some(&adw::WindowTitle::new(&heading, &vault_name)));
     let cancel = ui::button("Cancel", &[]);
     let save = ui::button("Save", &["suggested-action"]);
     header.pack_start(&cancel);
     header.pack_end(&save);
     let tv = adw::ToolbarView::new();
     tv.add_top_bar(&header);
-    tv.set_content(Some(&ui::page_body(&body, 560)));
+    tv.add_top_bar(&error);
+    tv.set_content(Some(&page));
     dialog.set_child(Some(&tv));
 
     // Leaving with changes asks first; not while saving (its error would have nowhere to show).
@@ -707,11 +754,12 @@ pub fn editor(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>, account: String
             }
             let data = d.borrow().clone();
             if !data.totp.trim().is_empty() && plaintext_ffi::totp_code(data.totp.trim().to_string()).is_none() {
-                return ui::set_note(&error, Some("That isn't a valid one-time code setup."));
+                error.set_title("That isn't a valid one-time code setup.");
+                return error.set_revealed(true);
             }
             busy.set(true);
             ui::busy(&save, "Saving");
-            ui::set_note(&error, None);
+            error.set_revealed(false);
             let (a, v, item, new_id) = (account.clone(), vault.clone(), item.clone(), new_id.clone());
             let (m, dialog, error, busy, save) = (m.clone(), dialog.clone(), error.clone(), busy.clone(), save.clone());
             let e = m.epoch();
@@ -753,7 +801,8 @@ pub fn editor(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>, account: String
                     }
                     Err(e) => {
                         m.reload();
-                        ui::set_note(&error, Some(&error_text(&e)));
+                        error.set_title(&error_text(&e));
+                        error.set_revealed(true);
                     }
                 }
             });

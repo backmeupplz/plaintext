@@ -33,7 +33,7 @@ struct State {
     running: u32,
     /// Fetched since the last save.
     unsaved: u32,
-    /// Built-in logos' paths, by slug.
+    /// Built-in logos' paths, by slug (and `slug#layer` for a logo in its own colors).
     paths: HashMap<String, Option<kurbo::BezPath>>,
 }
 
@@ -231,12 +231,23 @@ fn draw_brand(cr: &cairo::Context, s: f64, t: &BrandTile) {
     if let Some(c) = t.border {
         border(cr, s, c);
     }
-    let path = STATE.with_borrow_mut(|st| st.paths.entry(t.slug.clone()).or_insert_with(|| kurbo::BezPath::from_svg(&t.path).ok()).clone());
-    let Some(path) = path else { return };
     let k = s * 0.56 / t.w.max(t.h) as f64;
     cr.save().ok();
     cr.translate((s - t.w as f64 * k) / 2.0, (s - t.h as f64 * k) / 2.0);
     cr.scale(k, k);
+    cr.set_fill_rule(cairo::FillRule::Winding);
+    if t.layers.is_empty() {
+        fill_path(cr, &t.slug, &t.path, t.glyph);
+    }
+    for (i, l) in t.layers.iter().enumerate() {
+        fill_path(cr, &format!("{}#{i}", t.slug), &l.path, l.color);
+    }
+    cr.restore().ok();
+}
+
+fn fill_path(cr: &cairo::Context, key: &str, svg: &str, color: u32) {
+    let path = STATE.with_borrow_mut(|st| st.paths.entry(key.to_string()).or_insert_with(|| kurbo::BezPath::from_svg(svg).ok()).clone());
+    let Some(path) = path else { return };
     for el in path.elements() {
         match *el {
             kurbo::PathEl::MoveTo(p) => cr.move_to(p.x, p.y),
@@ -250,10 +261,8 @@ fn draw_brand(cr: &cairo::Context, s: f64, t: &BrandTile) {
             kurbo::PathEl::ClosePath => cr.close_path(),
         }
     }
-    cr.set_fill_rule(cairo::FillRule::Winding);
-    rgb(cr, t.glyph);
+    rgb(cr, color);
     cr.fill().ok();
-    cr.restore().ok();
 }
 
 /// A site's icon on a white tile, which most are made for, with a border in light mode.

@@ -1306,7 +1306,7 @@ function urlRow(url, label = 'Website') {
 
 function otpRow(spec) {
   const code = el('span', { class: 'value mono otp' })
-  const left = el('span', { class: 'note' })
+  const left = el('span', { class: 'note otp-left' })
   const ring = el('span', { class: 'ring', 'aria-hidden': 'true' })
   let current = ''
   const tick = () => {

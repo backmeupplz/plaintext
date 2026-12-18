@@ -19,8 +19,8 @@ import sys
 # Free's brand set (CC BY 4.0), for brands that left Simple Icons.
 BRANDS = [
     # Big accounts
-    ("si:google", "google.com", "google"),
-    ("si:gmail", "mail.google.com gmail.com", "gmail"),
+    ("si:google", "google.com google.*", "google"),
+    ("si:gmail", "mail.google.com gmail.com googlemail.com", "gmail"),
     ("si:googledrive", "drive.google.com", "google drive"),
     ("si:googlecloud", "cloud.google.com", "google cloud,gcp"),
     ("si:googleplay", "play.google.com", "google play"),
@@ -284,6 +284,17 @@ BRANDS = [
     ("si:roblox", "roblox.com", "roblox"),
 ]
 
+# Logos known by their own colors, drawn on white in place of the one-color path, in its 24 x 24 box: Google's G
+# (as Google's Sign in with Google branding guidelines give it), which in one color reads as a monogram.
+LAYERS = {
+    "google": [
+        ("EA4335", "M12 4.75c1.77 0 3.355 0.61 4.605 1.8l3.425-3.425C17.95 1.19 15.235 0 12 0 7.31 0 3.255 2.69 1.28 6.61l3.99 3.095C6.215 6.86 8.87 4.75 12 4.75z"),
+        ("4285F4", "M23.49 12.275c0-0.785-0.075-1.545-0.19-2.275H12v4.51h6.47c-0.29 1.48-1.13 2.74-2.39 3.59l3.865 3c2.255-2.09 3.545-5.18 3.545-8.825z"),
+        ("FBBC05", "M5.265 14.295c-0.24-0.725-0.38-1.495-0.38-2.295s0.135-1.57 0.38-2.295l-3.99-3.095C0.46 8.23 0 10.06 0 12c0 1.94 0.46 3.77 1.28 5.39l3.985-3.095z"),
+        ("34A853", "M12 24c3.24 0 5.965-1.065 7.945-2.905l-3.865-3c-1.075 0.725-2.46 1.15-4.08 1.15-3.13 0-5.785-2.11-6.735-4.955l-3.99 3.095C3.255 21.31 7.31 24 12 24z"),
+    ],
+}
+
 # Dictionary words that are, in a password manager's titles, nearly always the brand.
 WORD_OK = {"google", "telegram", "anthropic", "amazon", "discord", "perplexity", "mistral", "proton",
            "twitter", "docker", "twitch", "postman", "confluence", "yahoo", "patreon", "zoho",
@@ -330,8 +341,12 @@ def main(si_dir, fa_dir):
         for key in [d for d in domains.split()] + ["w:" + x for x in ws]:
             assert key not in seen, f"{key} is both {seen[key]} and {slug}"
             seen[key] = slug
-        out.append({"slug": slug, "title": title, "color": color.upper(), "w": w, "h": h, "path": paths[0],
-                    "sites": domains.split(), "words": ws})
+        b = {"slug": slug, "title": title, "color": color.upper(), "w": w, "h": h, "path": paths[0]}
+        if slug in LAYERS:
+            assert (w, h) == (24, 24), slug
+            b["layers"] = [{"color": c, "path": d} for c, d in LAYERS[slug]]
+            credits.append(f"- {title}, in its own colors: from Google's Sign in with Google branding guidelines")
+        out.append({**b, "sites": domains.split(), "words": ws})
     with open(os.path.join(root, "client", "brands", "brands.json"), "w") as f:
         json.dump(out, f, separators=(",", ":"))
         f.write("\n")

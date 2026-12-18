@@ -19,10 +19,22 @@ pub struct Brand {
     pub h: f32,
     /// SVG path data, filled with the nonzero rule.
     pub path: String,
-    /// Hosts it's matched by, with every host under them.
+    /// A logo whose own colors are what people know it by (Google's G: in one color it reads as a monogram), drawn
+    /// in place of `path` on a white tile, in the same box.
+    #[serde(default)]
+    pub layers: Vec<Layer>,
+    /// Hosts it's matched by, with every host under them; `name.*` is that name under any public suffix
+    /// (`google.co.uk`).
     sites: Vec<String>,
     /// Words and phrases (lowercase, words joined by single spaces) matched anywhere in a title.
     words: Vec<String>,
+}
+
+#[derive(Deserialize, Debug)]
+pub struct Layer {
+    /// `RRGGBB`.
+    pub color: String,
+    pub path: String,
 }
 
 struct Index {
@@ -74,6 +86,9 @@ pub fn brand_for(title: &str, urls: &[String]) -> Option<&'static Brand> {
                 _ => break,
             }
         }
+        if let Some(&b) = top.split_once('.').and_then(|(name, _)| i.sites.get(&format!("{name}.*"))) {
+            return Some(&i.brands[b]);
+        }
     }
     let words = words_of(title);
     for n in (1..=i.longest.min(words.len())).rev() {
@@ -103,7 +118,7 @@ const LIFTED: u32 = 0x2a2a27;
 
 impl Brand {
     pub fn tile(&self, dark: bool) -> Tile {
-        let color = u32::from_str_radix(&self.color, 16).unwrap_or(0);
+        let color = if self.layers.is_empty() { u32::from_str_radix(&self.color, 16).unwrap_or(0) } else { 0xffffff };
         let m = dark as usize;
         let fill = if dark && contrast(color, BG[1]) < 1.5 { LIFTED } else { color };
         let glyph = if luminance(fill) > 0.4 { INK } else { 0xffffff };
@@ -147,6 +162,12 @@ mod tests {
         // Neither a lookalike, nor a public suffix, nor another scheme.
         assert_eq!(slug("", &["https://notgoogle.com", "https://google.com.evil.example"]), None);
         assert_eq!(slug("", &["https://github.io", "androidapp://com.google.android"]), None);
+        // Google's sites in other countries, and Gmail's old name.
+        assert_eq!(slug("", &["https://www.google.co.uk/"]), Some("google"));
+        assert_eq!(slug("", &["https://accounts.google.de/signin"]), Some("google"));
+        assert_eq!(slug("Mail", &["androidapp://com.google.android.gm", "https://www.google.ru"]), Some("google"));
+        assert_eq!(slug("", &["googlemail.com"]), Some("gmail"));
+        assert_eq!(slug("", &["https://google.evil.example", "https://mygoogle.co.uk"]), None);
         assert_eq!(slug("", &["ssh://github.com"]), None);
     }
 
@@ -204,5 +225,10 @@ mod tests {
         let snap = brand("snapchat").unwrap().tile(false);
         assert_eq!((snap.glyph, snap.border), (INK, Some(LINE[0])));
         assert_eq!(brand("telegram").unwrap().tile(false), Tile { fill: 0x26a5e4, glyph: 0xffffff, border: None });
+        // Google's G in its own colors, on white: bordered in light mode only.
+        let google = brand("google").unwrap();
+        assert_eq!(google.layers.len(), 4);
+        assert_eq!(google.tile(false), Tile { fill: 0xffffff, glyph: INK, border: Some(LINE[0]) });
+        assert_eq!(google.tile(true).border, None);
     }
 }

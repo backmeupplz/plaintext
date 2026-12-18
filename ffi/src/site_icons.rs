@@ -252,6 +252,14 @@ pub struct BrandTile {
     pub fill: u32,
     pub glyph: u32,
     pub border: Option<u32>,
+    /// A logo in its own colors (Google's G), drawn in place of `path` in the same box, in order.
+    pub layers: Vec<BrandLayer>,
+}
+
+#[derive(uniffi::Record, Clone, Debug, PartialEq)]
+pub struct BrandLayer {
+    pub color: u32,
+    pub path: String,
 }
 
 /// The tile for `slug` (an `ItemSummary::brand`), in dark mode or light. None in a build without the `brands`
@@ -262,7 +270,8 @@ pub fn brand_tile(slug: String, dark: bool) -> Option<BrandTile> {
     {
         let b = plaintext_client::brands::brand(&slug)?;
         let t = b.tile(dark);
-        Some(BrandTile { slug, title: b.title.clone(), w: b.w, h: b.h, path: b.path.clone(), fill: t.fill, glyph: t.glyph, border: t.border })
+        let layers = b.layers.iter().map(|l| BrandLayer { color: u32::from_str_radix(&l.color, 16).unwrap_or(0), path: l.path.clone() }).collect();
+        Some(BrandTile { slug, title: b.title.clone(), w: b.w, h: b.h, path: b.path.clone(), fill: t.fill, glyph: t.glyph, border: t.border, layers })
     }
     #[cfg(not(feature = "brands"))]
     {

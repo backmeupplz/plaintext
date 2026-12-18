@@ -6,6 +6,7 @@ owner; showing it doesn't mean the brand endorses Plaintext or is connected with
 Most come from [Simple Icons](https://simpleicons.org) 16.40.0, released under CC0 1.0 Universal
 (https://creativecommons.org/publicdomain/zero/1.0/). The ones below come under other licenses, with their credit:
 
+- Google, in its own colors: from Google's Sign in with Google branding guidelines
 - Microsoft: Font Awesome Free 7.3.1 by Fonticons, Inc., CC BY 4.0
 - Xbox: Font Awesome Free 7.3.1 by Fonticons, Inc., CC BY 4.0
 - LinkedIn: Font Awesome Free 7.3.1 by Fonticons, Inc., CC BY 4.0

@@ -3910,7 +3910,7 @@ impl PlaintextApp {
 pub mod webauthn;
 
 mod site_icons;
-pub use site_icons::{BrandTile, brand_tile, item_brand, site_icon_host};
+pub use site_icons::{BrandLayer, BrandTile, brand_tile, item_brand, site_icon_host};
 
 #[cfg(any(target_os = "macos", feature = "usb-key"))]
 pub mod usb_key;
