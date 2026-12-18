@@ -2643,3 +2643,51 @@ fn dismissed_finding_syncs() {
     assert_eq!(found(&laptop), Some(vec![Finding::NoTwoFactor]));
     assert_eq!(dismissed(&laptop), None);
 }
+
+/// What the Linux app's window thread and a save cost with a vault the size of a real one (1,400 items), without
+/// the network. `cargo test -p plaintext-ffi big_vault_costs --release -- --ignored --nocapture`.
+#[test]
+#[ignore]
+fn big_vault_costs() {
+    let url = server();
+    let (alice, dir) = app();
+    let r = alice.signup(url.clone(), "alice".into(), "pw".into(), Some("setup-code".into())).unwrap();
+    let a = r.account.id.clone();
+    let personal = alice.vaults()[0].id.clone();
+    let mut csv = String::from("name,url,username,password,note\n");
+    for i in 0..1400 {
+        csv += &format!("Site {i},https://s{i}.example{}.com/login,user{i}@mail.com,pw-{i}-{}-Xy9!,note {i} with some words\n", i % 50, i * 7919 % 1000);
+    }
+    let t = std::time::Instant::now();
+    alice.import_items(a.clone(), ImportFormat::Csv, csv.into_bytes(), Some(personal.clone())).unwrap();
+    println!("import 1400: {:.2} s", t.elapsed().as_secs_f64());
+    let time = |name: &str, f: &mut dyn FnMut()| {
+        let t = std::time::Instant::now();
+        for _ in 0..5 {
+            f();
+        }
+        println!("{name}: {:.1} ms", t.elapsed().as_secs_f64() * 1000.0 / 5.0);
+    };
+    time("accounts+vaults", &mut || drop((alice.accounts(), alice.vaults())));
+    time("items(all)", &mut || drop(alice.items(None, None, String::new(), false)));
+    time("items(query 'site 1')", &mut || drop(alice.items(None, None, "site 1".into(), false)));
+    time("watchtower", &mut || drop(alice.watchtower()));
+    time("watchtower_dismissed", &mut || drop(alice.watchtower_dismissed()));
+    time("trashed_items", &mut || drop(alice.trashed_items(String::new())));
+    let id = alice.items(None, None, "Site 7".into(), false)[0].id.clone();
+    time("item", &mut || drop(alice.item(a.clone(), personal.clone(), id.clone()).unwrap()));
+    let mut n = 0;
+    time("edit (put_item, local server)", &mut || {
+        let mut it = alice.item(a.clone(), personal.clone(), id.clone()).unwrap();
+        n += 1;
+        it.notes = format!("edited {n}");
+        alice.put_item(a.clone(), personal.clone(), Some(id.clone()), it).unwrap();
+    });
+    time("new item", &mut || {
+        let mut it = item_template("login".into());
+        it.title = "New".into();
+        alice.put_item(a.clone(), personal.clone(), None, it).unwrap();
+    });
+    time("sync", &mut || alice.sync(a.clone()).unwrap());
+    let _ = std::fs::remove_dir_all(dir);
+}
