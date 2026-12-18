@@ -977,6 +977,14 @@ fn install_manifests() {
     if !host.is_file() {
         return;
     }
+    // How the host starts this app when a browser asks for it while it isn't running: its AppImage, or its executable.
+    let me = std::env::var_os("APPIMAGE").map(std::path::PathBuf::from).or_else(|| std::env::current_exe().ok());
+    if let Some(me) = me.and_then(|p| p.to_str().map(str::to_string)) {
+        let file = dir.join("app");
+        if std::fs::read_to_string(&file).ok().as_deref() != Some(&*format!("{me}\n")) {
+            let _ = std::fs::write(&file, format!("{me}\n"));
+        }
+    }
     // A manifest's path is JSON text.
     let Some(host) = host.to_str() else { return };
     let home = std::path::PathBuf::from(std::env::var_os("HOME").unwrap_or_default());

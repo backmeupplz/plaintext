@@ -171,7 +171,8 @@ export async function onStep(ops, tabId, page, msg) {
     try {
       all = logins((await ops.list(tabId)).rows)
     } catch (e) {
-      if (e.name !== 'locked') return null
+      // The app not running counts as locked: its Unlock starts it.
+      if (e.name !== 'locked' && e.name !== 'no_app') return null
       locked = true
     }
   }
@@ -401,7 +402,7 @@ async function rowsFor(ops, tabId, page, rec) {
   try {
     if (rec.kind !== 'google') rows = usable((await ops.list(tabId)).rows, rec.kind)
   } catch (e) {
-    if (e.name !== 'locked') throw e
+    if (e.name !== 'locked' && e.name !== 'no_app') throw e
     locked = true
   }
   rows = ordered(rows, rec, await flowOf(tabId), (await map('used'))[site])

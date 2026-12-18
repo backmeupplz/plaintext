@@ -73,7 +73,8 @@ const shot = async (name) => {
 }
 // WebDriver can't enter a frame in a closed shadow root, so the picker is checked through what the background
 // offered the tab (`picker:<tabId>`, which the content script shows at once; the screenshots show it), and its rows
-// are clicked where the card draws them: 4px under the field, the first row's middle 72px down, 54px apart.
+// are clicked where the card draws them: offered as the page loads, its frame sits in the page's top right corner (4px
+// down, 2px in, 364px wide), the first row's middle 88px down and 114px in, 54px apart.
 async function picker(timeout = 8000) {
   for (const end = Date.now() + timeout; Date.now() < end; await sleep(250)) {
     const offered = await ext(async () => {
@@ -89,11 +90,11 @@ async function picker(timeout = 8000) {
   await d.switchTo().window(siteHandle)
   return false
 }
-/** Click row `n` of the picker under `css`. */
+/** Click row `n` of the picker offered on the page (`css`: the field it's for, which no longer places it). */
 async function pickRow(n, css) {
   await d.switchTo().window(siteHandle)
-  const r = await d.executeScript(`const r = document.querySelector(${JSON.stringify(css)}).getBoundingClientRect(); return [r.left, r.bottom]`)
-  await d.actions().move({ x: Math.round(r[0] + 100), y: Math.round(r[1] + 4 + 72 + 54 * n), origin: 'viewport' }).click().perform()
+  const w = await d.executeScript(`return document.querySelector(${JSON.stringify(css)}) && innerWidth`)
+  await d.actions().move({ x: Math.round(w - 366 + 114), y: Math.round(4 + 84 + 54 * n), origin: 'viewport' }).click().perform()
 }
 async function waitUrl(re, timeout = 10000) {
   await d.switchTo().window(siteHandle)

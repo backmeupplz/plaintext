@@ -1051,12 +1051,16 @@ async function fromContent(msg, sender) {
 // is kept here. Not one at a time: the app answers in turn, and an unlock that
 // waits for Windows Hello mustn't hold up the popup.
 
+/** What the person asked for (opening the popup or the full view, Unlock): the host starts the app if it isn't running.
+ *  Never a page load's questions. */
+const LAUNCH = new Set(['status', 'unlock', 'open'])
+
 async function toApp(action, args = {}) {
   const client = await local('app')
   if (!client) throw fail('unpaired', 'Plaintext is no longer paired with the app.')
   let r
   try {
-    r = await chrome.runtime.sendNativeMessage(HOST, { ...args, action, client })
+    r = await chrome.runtime.sendNativeMessage(HOST, { ...args, action, client, ...(LAUNCH.has(action) && { launch: true }) })
   } catch {
     // No host registered (the app isn't installed for this user), or the permission is gone.
     throw fail('no_app', "Plaintext can't reach the Plaintext app on this computer. Open the app, or stop using it in Plaintext's settings.")

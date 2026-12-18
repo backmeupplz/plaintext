@@ -29,7 +29,10 @@
     const r = el.getBoundingClientRect()
     return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'
   }
-  const usable = (el) => !el.disabled && !el.readOnly && shown(el)
+  // Not a copy kept from people: Google's steps keep hidden email and password fields for password managers to read
+  // (aria-hidden, out of the tab order), which would make its code step look like a password step.
+  const kept = (el) => el.closest('[aria-hidden=true]') || (el.localName === 'input' && el.getAttribute('tabindex') === '-1')
+  const usable = (el) => !el.disabled && !el.readOnly && shown(el) && !kept(el)
   // A password box marked as a one-time-code field is the code's, not the password's.
   const passwords = (scope = document) => [...scope.querySelectorAll('input[type=password]')].filter((i) => usable(i) && !codeLike(i))
   const TEXTY = ['text', 'email', 'tel', '']
@@ -762,7 +765,9 @@
     if (r?.choose) return chooseAccount(r.choose)
     if (r?.unlock) return unlockPrompt()
     if (r?.nonce && reported === s.field && s.field.isConnected) {
-      offer = { nonce: r.nonce, field: s.field }
+      // Offered as the page loads (several logins, say): in the page's top right corner, as other password managers
+      // ask; the mark opens it under the field.
+      offer = { nonce: r.nonce, field: s.field, corner: true }
       closed = false
       showPicker(s.field)
     }
@@ -807,7 +812,7 @@
     try {
       box.showPopover()
     } catch {}
-    pick = { box, frame, field: at }
+    pick = { box, frame, field: at, corner: Boolean(offer.corner) }
     placePicker()
   }
   ownUiBox = () => pick?.box.getBoundingClientRect() ?? null
@@ -820,6 +825,11 @@
   function placePicker() {
     if (!pick) return
     if (!pick.field.isConnected || !usable(pick.field)) return hidePicker()
+    if (pick.corner) {
+      pick.box.style.top = '4px'
+      pick.box.style.left = `${Math.max(0, innerWidth - pick.box.offsetWidth - 2)}px`
+      return
+    }
     const r = pick.field.getBoundingClientRect()
     const h = pick.box.offsetHeight
     const below = r.bottom + h - 8 <= innerHeight || r.top < h
@@ -943,7 +953,12 @@
     const at = field
     closed = false
     // The picker, even where it was closed with Not now; it's the extension's own frame, which the page can't read.
-    if (offer) return showPicker(at)
+    if (offer) {
+      // From the mark: under the field, wherever it was offered.
+      offer.corner = false
+      if (pick) pick.corner = false
+      return showPicker(at)
+    }
     const s = loginStep()
     const r = await ask({ action: 'pickerOpen', kind: s?.kind ?? (at.type === 'password' ? 'password' : codeLike(at) ? 'code' : 'username'), emails: shownEmails(), typed: s?.typed ?? '', google: Boolean(googleButton()) })
     if (r?.nonce) {

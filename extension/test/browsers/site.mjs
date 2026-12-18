@@ -168,8 +168,11 @@ const stepPassword = steps('Sign in', `<h1>Welcome</h1><div id=chip></div><p id=
 <div id=passwordNext><button type=button><span>Next</span></button></div><button type=button>Forgot password?</button>
 <script>chip.textContent = q.get('u'); const n = Number(sessionStorage.tries ?? 0); if (q.get('err')) err.textContent = 'Wrong password. Try again.'
 passwordNext.onclick = () => { if (!p.value) return; sessionStorage.tries = n + 1; if (q.get('fail') || p.value !== 'hunter2-demo') return go('/steps/password', { err: 1 }); go('/steps/code', {}) }</script>`)
+// Google keeps hidden copies of the email and password fields on its steps, for password managers (aria-hidden, tabindex -1).
 const stepCode = steps('2-Step Verification', `<h1>2-Step Verification</h1><div id=chip data-email></div><p>Get a verification code from the Google Authenticator app</p>
 <input type=tel id=totpPin name=totpPin pattern="[0-9 ]*" autocomplete=off aria-label="Enter code" dir=ltr>
+<input type=email name=identifier autocomplete=username tabindex=-1 aria-hidden=true style="position:absolute;left:-9999px;width:200px;height:20px">
+<input type=password name=hiddenPassword tabindex=-1 aria-hidden=true style="position:absolute;left:-9999px;width:200px;height:20px">
 <div style="display:flex;gap:8px"><button type=button>Try another way</button><div id=totpNext><button type=button><span>Next</span></button></div></div>
 <script>chip.textContent = q.get('u'); chip.dataset.email = q.get('u') ?? ''; totpNext.onclick = () => totpPin.value && go(q.get('next') ?? '/steps/done', { c: totpPin.value })</script>`)
 const stepDone = steps('Signed in', `<h1>Signed in</h1><p id=got></p><script>got.textContent = q.get('u') + ' ' + q.get('c')</script>`)
