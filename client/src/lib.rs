@@ -1529,6 +1529,24 @@ impl<T: AsyncTransport> Session<T> {
         }
     }
 
+    /// Make a change on this device only, undone and refused where an agent's policy forbids it. Returns the vault as
+    /// it was before, for `change_kept_async` to roll back to.
+    fn change_here(&mut self, id: &Hex, f: impl FnOnce(&mut Vault)) -> Result<Vec<u8>> {
+        let v = self.vaults.get_mut(id).ok_or(Error::NotFound("vault".into()))?;
+        let before = v.snapshot(&self.account);
+        // An agent's policy (DESIGN "Agents"): checked on what the change did, so no way of making one gets past it.
+        let was: Option<BTreeMap<Hex, Item>> = self.keyring.owner.is_some().then(|| v.items().map(|(i, it)| (*i, it.clone())).collect());
+        f(v);
+        if let Some(was) = was
+            && let Err(e) = self.check_change(id, &was)
+        {
+            let v = Vault::restore(&self.account, *id, &before)?;
+            self.vaults.insert(*id, v);
+            return Err(e);
+        }
+        Ok(before)
+    }
+
     /// Make a change and push it; if we may only read the vault (see
     /// `check_async`), undo it and refuse. The change goes in before the pull,
     /// as with `sync_vault`, so the pull still sees another device's newer copy
@@ -1540,20 +1558,10 @@ impl<T: AsyncTransport> Session<T> {
     /// `change_async`, also returning the pull it merged (none if it failed), then
     /// with `log` what the push did (`Step`).
     async fn change_kept_async(&mut self, id: &Hex, f: impl FnOnce(&mut Vault), log: bool) -> (Result<()>, Vec<Step>) {
-        let Some(v) = self.vaults.get_mut(id) else { return (Err(Error::NotFound("vault".into())), vec![]) };
-        let before = v.snapshot(&self.account);
-        // An agent's policy (DESIGN "Agents"): checked on what the change did, so no way of making one gets past it.
-        let was: Option<BTreeMap<Hex, Item>> = self.keyring.owner.is_some().then(|| v.items().map(|(i, it)| (*i, it.clone())).collect());
-        f(v);
-        if let Some(was) = was
-            && let Err(e) = self.check_change(id, &was)
-        {
-            match Vault::restore(&self.account, *id, &before) {
-                Ok(v) => self.vaults.insert(*id, v),
-                Err(r) => return (Err(r.into()), vec![]),
-            };
-            return (Err(e), vec![]);
-        }
+        let before = match self.change_here(id, f) {
+            Ok(b) => b,
+            Err(e) => return (Err(e), vec![]),
+        };
         let (pulled, resp) = match self.pull_kept_async(id).await {
             Ok(resp) => (Ok(()), Some(resp)),
             Err(e) => (Err(e), None),
@@ -4793,6 +4801,14 @@ impl<T: Transport> Session<T> {
     /// Add or replace an item and push it.
     pub fn put_item(&mut self, vault: &Hex, id: Hex, item: Item) -> Result<()> {
         block_on(self.put_item_async(vault, id, item))
+    }
+
+    /// `put_item` without the network: the item is saved here at once, and the vault's next sync (`sync_vault`) sends
+    /// it, merged as `put_item` would (the change is in before that sync's pull). Refused where the roster this device
+    /// has says we only read; one that changed on the server meanwhile leaves it unsent, as an offline edit.
+    pub fn put_item_here(&mut self, vault: &Hex, id: Hex, item: Item) -> Result<()> {
+        self.may_write(vault)?;
+        self.change_here(vault, |v| v.put(id, item)).map(|_| ())
     }
 
     /// `put_item`, also returning what it did to the vault: the pull it merged

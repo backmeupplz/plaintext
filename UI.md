@@ -118,7 +118,7 @@ Biometric prompt immediately on launch; a password field below it as the fallbac
 - **The generator** (signup, change password, item editor) is a sheet with a live preview and its strength, *Another one*, *Copy* and *Use*. It makes random characters (length 8–64, digits and symbols toggles), memorable words (3–10 words, separator, capitalize, add a number) or a PIN (4–12 digits). It remembers the last settings, separately for account passwords (which start on words) and item passwords (which start on random characters; new logins use them too, though never as a PIN). For an account password it offers no PIN, and *Use* stays off, with a note, while the result is weaker than signup and change password accept. The preview isn't selectable, so copies go through the app's clipboard handling.
 - Under the notes, *Hide notes until revealed* (off by default, a Secure Note too) keeps them off the screen until you reveal them. Imported notes start shown, since other managers' exports have no such setting.
 - One-time code: paste an `otpauth://` link, type a secret, or scan a QR code (camera on phones, screen region on Mac).
-- Save is always visible; unsaved changes prompt on dismiss.
+- Save is always visible; unsaved changes prompt on dismiss. On Linux, Save closes the editor at once and the list and item show the change, saved on this device; the server gets it in the background (DESIGN "Saving an item"). Only a save this device can't keep (a vault it knows you can only view) opens the editor again, with what was typed and why under its header.
 
 ### Vaults and sharing
 

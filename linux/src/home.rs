@@ -33,7 +33,7 @@ impl Home {
         // Not the list hidden behind a page (the Inbox, say), nor behind the item's page when the panes are folded.
         let hidden = self.model.page.get().is_some() || (self.inner.is_collapsed() && self.inner.shows_content());
         if !hidden && self.list.selection_mode() == gtk::SelectionMode::Multiple {
-            self.list.select_all();
+            self.list.emit_select_all();
         }
     }
 
@@ -313,6 +313,9 @@ pub fn home(model: &Rc<Model>) -> Home {
     // rather than a person (dropped when the panes fold into one).
     let want_top = Rc::new(std::cell::Cell::new(false));
     let auto: Rc<RefCell<Option<ItemRef>>> = Rc::default();
+    // How many of the list's rows are drawn (`fill_list`), and whether it has more.
+    let limit = Rc::new(std::cell::Cell::new(PAGE));
+    let more = Rc::new(std::cell::Cell::new(false));
 
     let fill_sidebar = {
         let (m, sidebar_list, filters, filling) = (model.clone(), sidebar_list.clone(), filters.clone(), filling.clone());
@@ -530,7 +533,9 @@ pub fn home(model: &Rc<Model>) -> Home {
         let (empty_actions, nomatch, span_title, setup, span_setup, content_w) = (empty_actions.clone(), nomatch.clone(), span_title.clone(), setup.clone(), span_setup.clone(), content.downgrade());
         let search_w = search.downgrade();
         let (inner_w, want_top, auto) = (inner.downgrade(), want_top.clone(), auto.clone());
-        let syncing = syncing.clone();
+        let (syncing, limit, more) = (syncing.clone(), limit.clone(), more.clone());
+        // The list and search the rows were drawn for: another starts from the first `PAGE` again.
+        let drawn_for: RefCell<String> = RefCell::default();
         // The rows in the list, by `Row::key`, and the ones taken out (a search, say), kept to be put back.
         let drawn: RefCell<HashMap<String, gtk::ListBoxRow>> = RefCell::default();
         let spares: RefCell<HashMap<String, gtk::ListBoxRow>> = RefCell::default();
@@ -583,10 +588,20 @@ pub fn home(model: &Rc<Model>) -> Home {
                 rows.extend(group.into_iter().map(|s| Row::Item(s.clone())));
             }
             let rs: Vec<Option<ItemRef>> = rows.iter().map(Row::item).collect();
+            // Only the first rows are drawn, more as the list scrolls near its end (Ctrl+A draws them all): a ListBox
+            // lays out every row it holds and tells the accessibility bus about each one it gains or loses, so with
+            // 1,400 items clearing a search held the window up 0.1 s, and 0.7 s with a client on that bus.
+            let now_for = format!("{filter:?}\u{1f}{}", m.query.borrow());
+            if *drawn_for.borrow() != now_for {
+                *drawn_for.borrow_mut() = now_for;
+                limit.set(PAGE);
+            }
+            let n = rows.len().min(limit.get());
+            more.set(n < rows.len());
             // Only the rows that changed are made again: the rest stay as they are, where they are (`Row::key` says
             // what a row shows). With hundreds of items, making and laying out every row held the window up for a
             // third of a second and more, and a sync, an action or a search key redrew them all.
-            let keys: Vec<String> = rows.iter().map(|r| r.key(&m)).collect();
+            let keys: Vec<String> = rows[..n].iter().map(|r| r.key(&m)).collect();
             let mut old = std::mem::take(&mut *drawn.borrow_mut());
             let mut spare = std::mem::take(&mut *spares.borrow_mut());
             // ponytail: spares only ever grow (edited items leave their old rows); dropped when there are far more
@@ -636,8 +651,9 @@ pub fn home(model: &Rc<Model>) -> Home {
                 (0..rs.len()).filter(|i| rs[*i].as_ref().is_some_and(|r| p.remove(&r.key()))).collect()
             };
             if picked.len() > 1 {
-                for i in &picked {
-                    list.select_row(list.row_at_index(*i as i32).as_ref());
+                // One not drawn stays picked all the same (`select_row(None)` would unselect them all).
+                for row in picked.iter().filter_map(|i| list.row_at_index(*i as i32)) {
+                    list.select_row(Some(&row));
                 }
                 *m.picked.borrow_mut() = picked.iter().filter_map(|i| rs[*i].clone()).collect();
                 *m.selected.borrow_mut() = None;
@@ -670,8 +686,9 @@ pub fn home(model: &Rc<Model>) -> Home {
                 }
                 m.picked.borrow_mut().clear();
                 *m.selected.borrow_mut() = i.and_then(|i| rs[i].clone());
-                if let Some(i) = i {
-                    list.select_row(list.row_at_index(i as i32).as_ref());
+                // Not drawn yet (far down the list): the item pane shows it, and its row is selected once drawn.
+                if let Some(row) = i.and_then(|i| list.row_at_index(i as i32)) {
+                    list.select_row(Some(&row));
                 }
             }
             *refs.borrow_mut() = rs.into_iter().map(|r| r.unwrap_or(ItemRef { account: String::new(), vault: String::new(), item: String::new() })).collect();
@@ -913,6 +930,38 @@ pub fn home(model: &Rc<Model>) -> Home {
             }
             fd();
         });
+        // Near the end of the rows drawn: the next `PAGE` of them. Weakly: the list holds these, and a lock must free them.
+        // Also as the list's height changes: a window taller than the rows drawn never scrolls.
+        let pending = Rc::new(std::cell::Cell::new(false));
+        let (mw, lim, mo) = (Rc::downgrade(model), limit.clone(), more.clone());
+        let grow = Rc::new(move |a: &gtk::Adjustment| {
+            if !mo.get() || pending.get() || a.value() + 2.0 * a.page_size() < a.upper() {
+                return;
+            }
+            pending.set(true);
+            let (mw, lim, pending) = (mw.clone(), lim.clone(), pending.clone());
+            glib::idle_add_local_once(move || {
+                pending.set(false);
+                lim.set(lim.get() + PAGE);
+                if let Some(m) = mw.upgrade() {
+                    m.changed();
+                }
+            });
+        });
+        let adj = list_sw.vadjustment();
+        let g = grow.clone();
+        adj.connect_value_changed(move |a| g(a));
+        adj.connect_changed(move |a| grow(a));
+        // Ctrl+A (the list's own, the search's, the window's): every row first, so a move or delete takes every match.
+        let (mw, lim, mo) = (Rc::downgrade(model), limit.clone(), more.clone());
+        list.connect_select_all(move |_| {
+            if mo.get() {
+                lim.set(usize::MAX);
+                if let Some(m) = mw.upgrade() {
+                    m.changed();
+                }
+            }
+        });
         // Clicks select (Ctrl adds or removes, Shift selects a range): with GTK's activate-on-single-click, a click in a
         // list of many only ever adds. Return or a double click opens just that row's item.
         list.set_activate_on_single_click(false);
@@ -1054,7 +1103,7 @@ pub fn home(model: &Rc<Model>) -> Home {
             *m.query.borrow_mut() = s.text().to_string();
             // Cleared, the item found stays.
             top.set(!s.text().is_empty());
-            m.reload();
+            m.requery();
         });
         // Escape: back from an earlier version, else to one item when there are several, else the search is cleared.
         let (l, mw, bw, iw) = (list.downgrade(), Rc::downgrade(model), bin.downgrade(), inner.downgrade());
@@ -1090,7 +1139,7 @@ pub fn home(model: &Rc<Model>) -> Home {
                 && l.selection_mode() == gtk::SelectionMode::Multiple
                 && (0..).map_while(|i| l.row_at_index(i)).any(|r| r.is_selectable())
             {
-                l.select_all();
+                l.emit_select_all();
                 return glib::Propagation::Stop;
             }
             if key != gtk::gdk::Key::Down || !mods.is_empty() {
@@ -1168,6 +1217,8 @@ pub fn home(model: &Rc<Model>) -> Home {
 
 /// The item pane's narrowest beside a list dragged wide (px).
 const ITEM_MIN: f64 = 360.0;
+/// The item list's rows drawn at a time (`fill_list`): screens' worth, few enough to add or take out in milliseconds.
+const PAGE: usize = 60;
 
 /// The list's width beside the item (px), in panes `total` wide: as last dragged, else a quarter of them between `min`
 /// and `dflt`; never under `min`, nor so wide the item pane gets under `ITEM_MIN`.

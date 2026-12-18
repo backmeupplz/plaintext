@@ -376,6 +376,12 @@ pub fn edit(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>, r: &ItemRef) {
 /// The editor. Save stays in the header bar; leaving with changes asks first.
 pub fn editor(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>, account: String, vault: String, item: Option<String>, data: ItemData) {
     let original = data.clone();
+    open_editor(parent.as_ref(), model, account, vault, item, data, original, None);
+}
+
+/// `editor` with what it started from (`original`, which leaving compares with), and why the last save failed.
+#[allow(clippy::too_many_arguments)]
+fn open_editor(parent: &gtk::Widget, model: &Rc<Model>, account: String, vault: String, item: Option<String>, data: ItemData, original: ItemData, failed: Option<String>) {
     let d = Rc::new(RefCell::new(data));
     // A new item's id, made up front: a save the server refused still leaves the item here, and saving again must
     // edit it rather than add another.
@@ -390,6 +396,10 @@ pub fn editor(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>, account: String
     // A failed save: a banner under the header bar, in view however far the form is scrolled.
     let error = adw::Banner::new("");
     error.set_use_markup(false);
+    if let Some(f) = &failed {
+        error.set_title(f);
+        error.set_revealed(true);
+    }
 
     let main = adw::PreferencesGroup::new();
     let title = adw::EntryRow::new();
@@ -746,9 +756,11 @@ pub fn editor(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>, account: String
         }
     });
     let do_save = {
-        let (m, d, dialog, error, busy, save) = (model.clone(), d.clone(), dialog.downgrade(), error.clone(), busy.clone(), save.downgrade());
+        let (m, d, dialog, error, busy) = (model.clone(), d.clone(), dialog.downgrade(), error.clone(), busy.clone());
+        // Where the editor comes back should this device not keep the save: the window, which outlives the editor.
+        let win = parent.root().map(|r| r.upcast::<gtk::Widget>().downgrade());
         Rc::new(move || {
-            let (Some(dialog), Some(save)) = (dialog.upgrade(), save.upgrade()) else { return };
+            let Some(dialog) = dialog.upgrade() else { return };
             if busy.get() {
                 return;
             }
@@ -758,51 +770,54 @@ pub fn editor(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>, account: String
                 return error.set_revealed(true);
             }
             busy.set(true);
-            ui::busy(&save, "Saving");
-            error.set_revealed(false);
-            let (a, v, item, new_id) = (account.clone(), vault.clone(), item.clone(), new_id.clone());
-            let (m, dialog, error, busy, save) = (m.clone(), dialog.clone(), error.clone(), busy.clone(), save.clone());
+            // Saved on this device first (milliseconds), so the editor closes at once and the list shows the change; the
+            // server gets it in the background (`push_vault`), which never holds the window or the next action up. Over a
+            // slow link the old save waited a pull and a push, and behind a sync seconds more (DESIGN "Saving an item").
+            dialog.force_close();
+            let id = item.clone().unwrap_or_else(|| new_id.clone());
+            let r = ItemRef { account: account.clone(), vault: vault.clone(), item: id.clone() };
+            let (m, item, original, win, new) = (m.clone(), item.clone(), original.clone(), win.clone(), item.is_none());
+            let (a, v) = (account.clone(), vault.clone());
             let e = m.epoch();
+            m.saving.set(m.saving.get() + 1);
             glib::spawn_future_local(async move {
-                let (a2, v2, it2, nid2) = (a.clone(), v.clone(), item.clone(), new_id.clone());
-                let r = m
+                let (a2, v2, data2) = (a.clone(), v.clone(), data.clone());
+                let res = m
                     .call(move |c| {
                         // Watchtower's breach count for the old password goes with it.
-                        let before = it2.as_ref().and_then(|id| c.item(a2.clone(), v2.clone(), id.clone()).ok());
-                        let changed = before.as_ref().map_or("", |d| &d.password) != data.password;
+                        let before = (!new).then(|| c.item(a2.clone(), v2.clone(), id.clone()).ok()).flatten();
+                        let changed = before.as_ref().map_or("", |d| &d.password) != data2.password;
                         if let Some(b) = before {
                             crate::model::scrub(b);
                         }
-                        match it2 {
-                            Some(id) => c.put_item(a2, v2, Some(id), data).map(|_| ()),
-                            None => c.add_item(a2, v2, nid2, data),
-                        }
-                        .map(|_| changed)
+                        c.save_here(&a2, &v2, &id, new, data2).map(|_| changed)
                     })
                     .await;
-                // Locked meanwhile: the dialog is gone and nothing shows over the lock screen.
+                m.saving.set(m.saving.get() - 1);
+                // Locked meanwhile: nothing shows over the lock screen.
                 if m.epoch() != e {
                     return;
                 }
-                busy.set(false);
-                ui::unbusy(&save);
-                match r {
+                match res {
                     Ok(changed) => {
-                        let id = item.unwrap_or(new_id);
-                        let r = ItemRef { account: a, vault: v, item: id };
+                        crate::model::scrub(data);
                         if changed {
                             m.password_changed(&r);
                         }
                         *m.selected.borrow_mut() = Some(r);
                         m.picked.borrow_mut().clear();
                         m.reload();
-                        dialog.force_close();
                         m.toast("Saved");
+                        // Offline it waits for the next sync; the server refusing it (a 507, a vault now read-only) is
+                        // said on the banner, and the change stays here as an offline one does.
+                        m.act(move |c| c.push_vault(&a, &v), |_, _| {});
                     }
-                    Err(e) => {
+                    // Not kept here (a vault this device knows is read-only, say): the editor again, with what was typed.
+                    Err(x) => {
                         m.reload();
-                        error.set_title(&error_text(&e));
-                        error.set_revealed(true);
+                        if let Some(w) = win.and_then(|w| w.upgrade()) {
+                            open_editor(&w, &m, a, v, item, data, original, Some(error_text(&x)));
+                        }
                     }
                 }
             });

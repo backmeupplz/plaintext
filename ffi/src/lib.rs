@@ -2241,7 +2241,7 @@ impl PlaintextApp {
             Some(i) => hex_id(i)?,
             None => core::new_item_id(),
         };
-        self.save_item(&account, &vault, iid, id.is_none(), item)?;
+        self.save_item(&account, &vault, iid, id.is_none(), item, false)?;
         Ok(iid.to_string())
     }
 
@@ -2250,7 +2250,7 @@ impl PlaintextApp {
     /// still leaves the item on this device: saving again with the same id edits
     /// that copy instead of making a second item.
     pub fn add_item(&self, account: String, vault: String, id: String, item: ItemData) -> Res<()> {
-        self.save_item(&account, &vault, hex_id(&id)?, true, item)
+        self.save_item(&account, &vault, hex_id(&id)?, true, item, false)
     }
 
     /// Favorite or archive without making a new version.
@@ -3345,6 +3345,18 @@ impl PlaintextApp {
 }
 
 impl PlaintextApp {
+    /// `add_item` (`new`) or `put_item` on this device only, with no request: the window shows it at once, and
+    /// `push_vault` sends it. Waits only for a sync's request already running (`Acct::lock`).
+    pub fn save_here(&self, account: &str, vault: &str, id: &str, new: bool, item: ItemData) -> Res<()> {
+        self.save_item(account, vault, hex_id(id)?, new, item, true)
+    }
+
+    /// Sync one vault, sending what `save_here` kept: a pull, then a push. Offline it stays for the next sync.
+    pub fn push_vault(&self, account: &str, vault: &str) -> Res<()> {
+        let vid = hex_id(vault)?;
+        kept_here(self.with(account, |s| Ok(s.sync_vault(&vid)?)))
+    }
+
     /// Move items (`(account, vault, item)`, from any vaults and accounts) to one
     /// vault, also one of another account (attachments are re-encrypted for it):
     /// `move_item` for many, each step done for all of them at once (DESIGN
@@ -3854,8 +3866,8 @@ impl PlaintextApp {
     }
 
     /// `put_item`/`add_item`: a new item (`new`) is made under `iid`, or edits the copy
-    /// an earlier refused save left on this device.
-    fn save_item(&self, account: &str, vault: &str, iid: Hex, new: bool, item: ItemData) -> Res<()> {
+    /// an earlier refused save left on this device. With `here`, saved on this device only (`save_here`).
+    fn save_item(&self, account: &str, vault: &str, iid: Hex, new: bool, item: ItemData, here: bool) -> Res<()> {
         let vid = hex_id(vault)?;
         self.local_first(account, &vid, |s| {
             let next = match s.vaults.get(&vid).ok_or_else(|| not_found("that vault"))?.get(&iid) {
@@ -3871,7 +3883,8 @@ impl PlaintextApp {
                 }
                 None => return Err(not_found("that item")),
             };
-            Ok(s.put_item(&vid, iid, next)?)
+            if here { s.put_item_here(&vid, iid, next)? } else { s.put_item(&vid, iid, next)? }
+            Ok(())
         })
     }
 

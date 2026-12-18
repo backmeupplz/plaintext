@@ -2341,6 +2341,12 @@ fn action_budget() {
         it.notes = "edited".into();
         alice.put_item(a.clone(), personal.clone(), Some(id.clone()), it).unwrap();
     });
+    measure("Edit, saved here (the Linux app)", &mut || {
+        let mut it = alice.item(a.clone(), personal.clone(), id.clone()).unwrap();
+        it.notes = "edited here".into();
+        alice.save_here(&a, &personal, &id, false, it).unwrap();
+    });
+    measure("Its push", &mut || alice.push_vault(&a, &personal).unwrap());
     measure("Favorite", &mut || alice.set_flags(a.clone(), personal.clone(), id.clone(), true, false).unwrap());
     measure("Archive", &mut || alice.set_flags(a.clone(), personal.clone(), id.clone(), true, true).unwrap());
     measure("Trash", &mut || alice.trash_item(a.clone(), personal.clone(), id.clone()).unwrap());
@@ -2360,6 +2366,59 @@ fn action_budget() {
     measure("Delete 100 items", &mut || assert!(alice.trash_items(refs(rest), true).iter().all(Result::is_ok)));
     measure("Undo deleting 100 items", &mut || assert!(alice.trash_items(refs(rest), false).iter().all(Result::is_ok)));
     println!("| Action | Requests | Persists | Time |\n|---|---|---|---|\n{}", rows.join("\n"));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// `save_here` makes no request and shows the item at once, waiting to be sent; `push_vault` sends it with a pull and a
+/// push, and no version of its own (the Linux app's Save).
+#[test]
+fn save_here_then_push() {
+    use std::sync::atomic::Ordering::SeqCst;
+    let url = server();
+    let (far, seen, _) = counting(&url, 0);
+    let (alice, dir) = app();
+    let a = alice.signup(far, "alice".into(), "pw".into(), Some("setup-code".into())).unwrap().account.id;
+    let personal = alice.vaults()[0].id.clone();
+    let id = new_item_id();
+    let mut it = item_template("login".into());
+    it.title = "Router".into();
+    let n = seen.load(SeqCst);
+    alice.save_here(&a, &personal, &id, true, it.clone()).unwrap();
+    it.title = "Router (edited)".into();
+    alice.save_here(&a, &personal, &id, false, it).unwrap();
+    assert_eq!(seen.load(SeqCst), n, "no request");
+    assert_eq!(alice.item(a.clone(), personal.clone(), id.clone()).unwrap().title, "Router (edited)");
+    assert!(alice.accounts()[0].pending, "waiting to be sent");
+    let versions = alice.item_history(a.clone(), personal.clone(), id.clone()).unwrap().len();
+    alice.push_vault(&a, &personal).unwrap();
+    assert_eq!(seen.load(SeqCst), n + 2, "a pull and a push");
+    assert!(!alice.accounts()[0].pending, "sent");
+    assert_eq!(alice.item_history(a.clone(), personal.clone(), id.clone()).unwrap().len(), versions, "sending adds no version");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A save made here into a vault bob was made a reader of since his last sync: kept here like an offline edit made
+/// before a demotion, and its push says why (`put_item` took it back instead).
+#[test]
+fn save_here_after_demotion() {
+    let url = server();
+    let (alice, _) = app();
+    let a = alice.signup(url.clone(), "alice".into(), "alice pw".into(), Some("setup-code".into())).unwrap().account.id;
+    let (bob, dir) = app();
+    let b = bob.signup(url, "bob".into(), "bob pw".into(), Some(alice.invite(a.clone()).unwrap())).unwrap().account.id;
+    alice.sync(a.clone()).unwrap();
+    let fam = alice.create_vault(a.clone(), "Family".into()).unwrap();
+    alice.share_vault(a.clone(), fam.clone(), "bob".into(), Role::Writer, None).unwrap();
+    bob.sync(b.clone()).unwrap();
+    alice.share_vault(a.clone(), fam.clone(), "bob".into(), Role::Reader, None).unwrap();
+    let id = new_item_id();
+    let mut it = item_template("login".into());
+    it.title = "Bank".into();
+    bob.save_here(&b, &fam, &id, true, it).unwrap();
+    assert!(matches!(bob.push_vault(&b, &fam), Err(PlaintextError::ReadOnly)));
+    assert!(bob.item(b.clone(), fam.clone(), id).is_ok() && bob.accounts()[0].pending, "kept here, unsent");
+    // Now that this device knows, it refuses the next one itself.
+    assert!(matches!(bob.save_here(&b, &fam, &new_item_id(), true, item_template("login".into())), Err(PlaintextError::ReadOnly)));
     let _ = std::fs::remove_dir_all(dir);
 }
 
