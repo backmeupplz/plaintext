@@ -1,0 +1,23 @@
+{
+  "description": {
+    "message": "Fyller i och sparar inloggningar från Plaintext-valv, postkvantkrypterade på dina enheter innan servrar ser dem."
+  },
+  "fill": {
+    "message": "Fyll i den bästa inloggningen för sidan"
+  },
+  "open": {
+    "message": "Öppna Plaintext"
+  },
+  "signIn": {
+    "message": "Logga in med Plaintext"
+  },
+  "close": {
+    "message": "Stäng"
+  },
+  "openFromMenu": {
+    "message": "Öppna Plaintext från webbläsarens meny, under Tillägg, för att välja en inloggning."
+  },
+  "openFromToolbar": {
+    "message": "Klicka på Plaintext i verktygsfältet för att välja en inloggning, eller tryck på $1 för att fylla i den bästa."
+  }
+}

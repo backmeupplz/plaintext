@@ -1,0 +1,23 @@
+{
+  "description": {
+    "message": "Wypełnia i zapisuje dane logowania z Plaintext, szyfrowane postkwantowo na urządzeniach, nim zobaczą je serwery."
+  },
+  "fill": {
+    "message": "Wypełnij najlepsze dane logowania dla tej strony"
+  },
+  "open": {
+    "message": "Otwórz Plaintext"
+  },
+  "signIn": {
+    "message": "Zaloguj się przez Plaintext"
+  },
+  "close": {
+    "message": "Zamknij"
+  },
+  "openFromMenu": {
+    "message": "Otwórz Plaintext z menu przeglądarki, w sekcji Rozszerzenia, aby wybrać dane logowania."
+  },
+  "openFromToolbar": {
+    "message": "Kliknij Plaintext na pasku narzędzi, aby wybrać dane logowania, albo naciśnij $1, aby wypełnić najlepiej pasujące."
+  }
+}

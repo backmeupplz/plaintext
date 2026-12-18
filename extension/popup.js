@@ -3,8 +3,11 @@
 // background one item at a time, only when the user opens or copies them.
 // Everything else is in the full view (app.html), or in Safari the Mac app.
 import { ask, busy, copy as copyText, el, explain, icon, iconButton, keyStep, monogram, problemText, sendFeedback, useKeys } from './lib/ui.js'
+import { LANG, lower, t } from './lib/i18n.js'
 
 const main = document.getElementById('main')
+// The vaults every account starts with are named in English, so they're shown in this language.
+const vaultName = (v) => (v.name === 'Personal' || v.name === 'Account' ? t(v.name) : v.name || t('Unnamed vault'))
 const status = document.getElementById('status')
 // Firefox for Android shows the popup as a screen of its own, which it fills instead of a desktop popup's box,
 // and where focusing the search would open the keyboard over the list.
@@ -40,15 +43,15 @@ async function openFull() {
     await ask('openApp')
     close()
   } catch {
-    say('Open the Plaintext app on this computer.', 'error')
+    say(t('Open the Plaintext app on this computer.'), 'error')
   }
 }
-const fullButton = () => iconButton('external-link', 'Open Plaintext', openFull)
+const fullButton = () => iconButton('external-link', t('Open Plaintext'), openFull)
 /** In Safari the Plaintext app holds the accounts (safari.js): it signs in,
  *  syncs and keeps the settings, and Touch ID, an Apple Watch or the Mac password unlocks. */
 let native = false
 /** Safari: the unlock button's label, as the app's setting names it. */
-let nativeUnlock = 'Unlock'
+let nativeUnlock = t('Unlock')
 /** Chrome and Firefox paired with the Plaintext app (background.js): native, but Settings can unpair. */
 let app = false
 /** Safari copies through the Mac app (safari.js), as the app copies. */
@@ -62,12 +65,12 @@ async function start() {
     st = await ask('status')
   } catch (e) {
     // Settings stays at hand: it's where a browser paired with an app that's gone stops using it.
-    return main.replaceChildren(header(iconButton('settings', 'Settings', openSettings)), el('p', { class: 'error pad' }, explain(e)))
+    return main.replaceChildren(header(iconButton('settings', t('Settings'), openSettings)), el('p', { class: 'error pad' }, explain(e)))
   }
   servers = st.accounts.map((a) => a.server).filter(Boolean)
   native = Boolean(st.native)
   app = Boolean(st.app)
-  nativeUnlock = st.unlock || 'Unlock'
+  nativeUnlock = st.unlock ? t(st.unlock) : t('Unlock')
   if (!st.accounts.length) return welcome()
   // A sign-in left waiting for its security key (the popup closed meanwhile).
   const waits = (await ask('awaitingKey').catch(() => [])).filter((w) => st.accounts.some((a) => a.key === w.key && !a.unlocked))
@@ -95,17 +98,19 @@ const keyButton = (keys, cls = '', key = '') =>
   )
 /** "alex on vault.example.com and sam on home.ts.net": which accounts the lock screen opens. */
 const names = (accounts) => {
-  const all = accounts.map((a) => `${a.username} on ${hostOf(a.server)}`)
+  const all = accounts.map((a) => t('{name} on {host}', { name: a.username, host: hostOf(a.server) }))
+  // English as it always read (no comma before "and"); other languages list as they do.
+  if (LANG !== 'en') return new Intl.ListFormat(LANG).format(all)
   return all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all.at(-1)}` : all[0]
 }
 /** Why an account that was unlocked can't be used now, if it can't. */
-const whyLocked = (a) => (a.error ? `${a.username} on ${hostOf(a.server)}: ${explain(a.error)}` : null)
+const whyLocked = (a) => (a.error ? t('{name} on {host}: {error}', { name: a.username, host: hostOf(a.server), error: explain(a.error) }) : null)
 
 function welcome() {
   if (native) {
     return main.replaceChildren(
       header(),
-      el('section', { class: 'center' }, el('p', {}, app ? 'Sign in to the Plaintext app on this computer first. The browser fills from the same vaults.' : 'Sign in to the Plaintext app on this Mac first. Safari fills from the same vaults.')),
+      el('section', { class: 'center' }, el('p', {}, app ? t('Sign in to the Plaintext app on this computer first. The browser fills from the same vaults.') : t('Sign in to the Plaintext app on this Mac first. Safari fills from the same vaults.'))),
     )
   }
   main.replaceChildren(
@@ -113,9 +118,9 @@ function welcome() {
     el(
       'section',
       { class: 'center' },
-      el('p', {}, 'Your passwords, encrypted on your devices with post-quantum cryptography. Even a breached server sees them only as ciphertext.'),
-      el('p', { class: 'muted' }, 'Create an account, or sign in with your server address, Secret Key and password, to fill and save logins here.'),
-      el('div', { class: 'buttons' }, el('button', { class: 'primary', onclick: openFull }, 'Create an account'), el('button', { onclick: openSettings }, 'Sign in')),
+      el('p', {}, t('Your passwords, encrypted on your devices with post-quantum cryptography. Even a breached server sees them only as ciphertext.')),
+      el('p', { class: 'muted' }, t('Create an account, or sign in with your server address, Secret Key and password, to fill and save logins here.')),
+      el('div', { class: 'buttons' }, el('button', { class: 'primary', onclick: openFull }, t('Create an account')), el('button', { onclick: openSettings }, t('Sign in'))),
     ),
   )
 }
@@ -125,20 +130,20 @@ function locked(accounts) {
   say('')
   if (native) return nativeLocked(accounts)
   const pw = el('input', { type: 'password', id: 'pw', autocomplete: 'current-password', required: true })
-  const go = el('button', { class: 'primary', type: 'submit' }, icon('lock'), 'Unlock')
+  const go = el('button', { class: 'primary', type: 'submit' }, icon('lock'), t('Unlock'))
   const err = el('p', { class: 'error', role: 'alert' })
   const form = el(
     'form',
     { class: 'center', onsubmit: (e) => unlock(e, pw, go, err) },
-    el('p', {}, `Unlock ${names(accounts)}.`),
-    ...accounts.map(whyLocked).filter(Boolean).map((t) => el('p', { class: 'muted small-text' }, t)),
-    el('label', { for: 'pw' }, 'Password'),
+    el('p', {}, t('Unlock {names}.', { names: names(accounts) })),
+    ...accounts.map(whyLocked).filter(Boolean).map((x) => el('p', { class: 'muted small-text' }, x)),
+    el('label', { for: 'pw' }, t('Password')),
     pw,
     err,
     go,
     accounts.some((a) => !a.unlocked && a.keys.length) && keyButton(accounts.filter((a) => !a.unlocked).flatMap((a) => a.keys)),
   )
-  main.replaceChildren(header(fullButton(), iconButton('settings', 'Settings', openSettings)), form)
+  main.replaceChildren(header(fullButton(), iconButton('settings', t('Settings'), openSettings)), form)
   pw.focus()
 }
 
@@ -159,8 +164,8 @@ function nativeLocked(accounts) {
     }
   }
   main.replaceChildren(
-    header(fullButton(), app ? iconButton('settings', 'Settings', openSettings) : null),
-    el('div', { class: 'center' }, el('p', {}, `Unlock ${names(accounts)} to fill from your vaults.`), ...accounts.map(whyLocked).filter(Boolean).map((t) => el('p', { class: 'muted small-text' }, t)), err, go),
+    header(fullButton(), app ? iconButton('settings', t('Settings'), openSettings) : null),
+    el('div', { class: 'center' }, el('p', {}, t('Unlock {names} to fill from your vaults.', { names: names(accounts) })), ...accounts.map(whyLocked).filter(Boolean).map((x) => el('p', { class: 'muted small-text' }, x)), err, go),
   )
   go.focus()
 }
@@ -172,13 +177,13 @@ function keyPanel(waits) {
     const rest = (await ask('awaitingKey').catch(() => [])).filter((w) => waits.some((x) => x.key === w.key))
     return rest.length ? keyPanel(rest) : landing(r?.problems ?? [])
   }
-  main.replaceChildren(header(iconButton('settings', 'Settings', openSettings)), el('div', { class: 'center' }, keyStep(waits[0], next)))
+  main.replaceChildren(header(iconButton('settings', t('Settings'), openSettings)), el('div', { class: 'center' }, keyStep(waits[0], next)))
 }
 
 async function unlock(e, pw, go, err) {
   e.preventDefault()
   busy(go, true)
-  go.lastChild.textContent = 'Unlocking…'
+  go.lastChild.textContent = t('Unlocking…')
   err.textContent = ''
   try {
     // Opened from the page's "Sign in with Plaintext?": the page signs in once unlocked, so the popup gets out of the way.
@@ -192,11 +197,11 @@ async function unlock(e, pw, go, err) {
     const changed = failed.find((r) => r.error === 'password_changed')
     if (failed.length === results.length) {
       const f = changed ?? failed[0]
-      err.textContent = explain({ name: f?.error, message: f?.message })
+      err.textContent = explain({ ...f, name: f?.error })
       return
     }
     const others = failed.length - (changed ? 1 : 0)
-    const notes = [changed && explain({ name: changed.error, message: changed.message }), others && `${others} account${others > 1 ? 's use' : ' uses'} another password and stayed locked.`]
+    const notes = [changed && explain({ ...changed, name: changed.error }), others && t('{n} accounts use another password and stayed locked.', { n: others })]
     if (failed.length) say(notes.filter(Boolean).join(' '), 'warn')
     const problems = results.flatMap((r) => r.problems ?? [])
     if (signing && !failed.length && !problems.length) return close()
@@ -206,7 +211,7 @@ async function unlock(e, pw, go, err) {
     err.textContent = explain(x)
   } finally {
     busy(go, false)
-    go.lastChild.textContent = 'Unlock'
+    go.lastChild.textContent = t('Unlock')
     pw.select()
   }
 }
@@ -215,20 +220,20 @@ async function unlock(e, pw, go, err) {
 
 let query = ''
 async function home(problems = []) {
-  const search = el('input', { type: 'search', id: 'search', placeholder: 'Search', 'aria-label': 'Search', autocomplete: 'off', value: query })
+  const search = el('input', { type: 'search', id: 'search', placeholder: t('Search'), 'aria-label': t('Search'), autocomplete: 'off', value: query })
   const list = el('div', { class: 'list', id: 'list' })
   const note = el('div')
   main.replaceChildren(
     header(
-      native ? null : iconButton('plus', 'New login', () => editor()),
-      iconButton('wand-sparkles', 'Generate a password', () => generator()),
-      native ? null : iconButton('refresh-cw', 'Sync now', async (e) => {
+      native ? null : iconButton('plus', t('New login'), () => editor()),
+      iconButton('wand-sparkles', t('Generate a password'), () => generator()),
+      native ? null : iconButton('refresh-cw', t('Sync now'), async (e) => {
         const b = e.currentTarget
         busy(b, true)
-        say('Syncing…')
+        say(t('Syncing…'))
         try {
           const p = await ask('sync')
-          say(p.length ? '' : 'Up to date.')
+          say(p.length ? '' : t('Up to date.'))
           showProblems(note, p)
           await render(list)
         } catch (x) {
@@ -237,9 +242,9 @@ async function home(problems = []) {
           busy(b, false)
         }
       }),
-      native && !app ? null : iconButton('settings', 'Settings', openSettings),
+      native && !app ? null : iconButton('settings', t('Settings'), openSettings),
       fullButton(),
-      iconButton('lock', 'Lock', async (e) => {
+      iconButton('lock', t('Lock'), async (e) => {
         const b = e.currentTarget
         busy(b, true)
         try {
@@ -293,21 +298,33 @@ async function offerSave(note) {
   const update = p.offer === 'update'
   const banner = el(
     'div',
-    { class: 'banner offer', role: 'group', 'aria-label': 'Save login' },
+    { class: 'banner offer', role: 'group', 'aria-label': t('Save login') },
     el(
       'div',
       { class: 'row-text' },
       // A shared vault is named: everyone in it gets the new password.
-      el('div', {}, update ? `Update the saved password for ${p.username || 'this login'} on ${p.host}${p.vault ? `, in the shared vault ${p.vault}` : ''}?` : `Save the login you just used on ${p.host}?`),
-      el('div', { class: 'muted small-text' }, p.username ? `Username: ${p.username}` : 'No username'),
+      el(
+        'div',
+        {},
+        !update
+          ? t('Save the login you just used on {host}?', { host: p.host })
+          : p.username
+            ? p.vault
+              ? t('Update the saved password for {name} on {host}, in the shared vault {vault}?', { name: p.username, host: p.host, vault: p.vault })
+              : t('Update the saved password for {name} on {host}?', { name: p.username, host: p.host })
+            : p.vault
+              ? t('Update the saved password for this login on {host}, in the shared vault {vault}?', { host: p.host, vault: p.vault })
+              : t('Update the saved password for this login on {host}?', { host: p.host }),
+      ),
+      el('div', { class: 'muted small-text' }, p.username ? t('Username: {name}', { name: p.username }) : t('No username')),
       // Enough of the password to tell it's the one just typed, never all of it.
-      p.hint && el('div', { class: 'muted small-text' }, `${update ? 'New password' : 'Password'}: ${p.hint}`),
+      p.hint && el('div', { class: 'muted small-text' }, update ? t('New password: {hint}', { hint: p.hint }) : t('Password: {hint}', { hint: p.hint })),
     ),
     el(
       'div',
       { class: 'row-actions' },
-      el('button', { class: 'small', type: 'button', onclick: (e) => decide(false, e.currentTarget) }, 'Not now'),
-      el('button', { class: 'primary small', type: 'button', onclick: (e) => decide(true, e.currentTarget) }, update ? 'Update' : 'Save'),
+      el('button', { class: 'small', type: 'button', onclick: (e) => decide(false, e.currentTarget) }, t('Not now')),
+      el('button', { class: 'primary small', type: 'button', onclick: (e) => decide(true, e.currentTarget) }, update ? t('Update') : t('Save')),
     ),
   )
   // The offer stays, busy, until the server has the login: saving can take a while.
@@ -316,8 +333,8 @@ async function offerSave(note) {
     busy(btn, true)
     try {
       const r = await ask('savePending', { tabId, save: yes })
-      if (r?.queued) say("Saved on this device. It goes to your server at the next sync.", 'warn')
-      else if (r?.saved) say('Saved to Plaintext.')
+      if (r?.queued) say(t('Saved on this device. It goes to your server at the next sync.'), 'warn')
+      else if (r?.saved) say(t('Saved to Plaintext.'))
       if (yes) refreshList()
     } catch (e) {
       say(explain(e), 'error')
@@ -335,9 +352,9 @@ async function lockedAccounts(note) {
   const st = await ask('status').catch(() => null)
   for (const old of note.querySelectorAll('.locked-account')) old.remove()
   for (const a of st?.accounts.filter((x) => !x.unlocked) ?? []) {
-    const pw = el('input', { type: 'password', autocomplete: 'current-password', required: true, 'aria-label': `Password for ${a.username} on ${hostOf(a.server)}` })
+    const pw = el('input', { type: 'password', autocomplete: 'current-password', required: true, 'aria-label': t('Password for {name} on {host}', { name: a.username, host: hostOf(a.server) }) })
     const err = el('p', { class: 'error small-text', role: 'alert' })
-    const go = el('button', { class: 'primary small', type: 'submit' }, 'Unlock')
+    const go = el('button', { class: 'primary small', type: 'submit' }, t('Unlock'))
     const form = el(
       'form',
       {
@@ -350,7 +367,7 @@ async function lockedAccounts(note) {
           try {
             const [r] = await ask('unlock', { password: pw.value, key: a.key })
             if (r?.error === 'key_needed') return keyPanel([r])
-            if (!r?.ok) return (err.textContent = explain({ name: r?.error, message: r?.message }))
+            if (!r?.ok) return (err.textContent = explain({ ...r, name: r?.error }))
             home(r.problems ?? [])
           } catch (x) {
             err.textContent = explain(x)
@@ -365,12 +382,12 @@ async function lockedAccounts(note) {
     )
     const banner = el(
       'div',
-      { class: 'banner locked-account', role: 'group', 'aria-label': `${a.username} is locked` },
+      { class: 'banner locked-account', role: 'group', 'aria-label': t('{name} is locked', { name: a.username }) },
       el(
         'div',
         { class: 'unlock-head' },
-        el('div', { class: 'row-text' }, el('div', {}, `${a.username} on ${hostOf(a.server)} is locked`), a.error ? el('div', { class: 'muted small-text' }, explain(a.error)) : null),
-        el('button', { class: 'small', type: 'button', onclick: () => ((form.hidden = !form.hidden), form.hidden || pw.focus()) }, icon('lock'), 'Unlock'),
+        el('div', { class: 'row-text' }, el('div', {}, t('{name} on {host} is locked', { name: a.username, host: hostOf(a.server) })), a.error ? el('div', { class: 'muted small-text' }, explain(a.error)) : null),
+        el('button', { class: 'small', type: 'button', onclick: () => ((form.hidden = !form.hidden), form.hidden || pw.focus()) }, icon('lock'), t('Unlock')),
       ),
       form,
     )
@@ -406,12 +423,12 @@ function problem(note, p) {
     'div',
     { class: 'banner warn problem', role: 'alert', 'data-key': p.unsent && p.key, 'data-vault': p.unsent, 'data-text': p.unsent && p.text },
     icon('triangle-alert'),
-    el('span', { class: 'row-text' }, problemText(p.text)),
+    el('span', { class: 'row-text' }, problemText(p)),
   )
   banner.about = p.about && `${p.key} ${p.about}`
   banner.leaveKey = p.vault && `${p.key} ${p.vault}`
-  if (p.vault) banner.append(el('button', { class: 'small', type: 'button', onclick: (e) => confirmLeave(note, banner, p, e.currentTarget) }, 'Leave…'))
-  if (p.unsent) banner.append(el('button', { class: 'small', type: 'button', onclick: (e) => reviewUnsent(note, banner, p, e.currentTarget) }, 'Review…'))
+  if (p.vault) banner.append(el('button', { class: 'small', type: 'button', onclick: (e) => confirmLeave(note, banner, p, e.currentTarget) }, t('Leave…')))
+  if (p.unsent) banner.append(el('button', { class: 'small', type: 'button', onclick: (e) => reviewUnsent(note, banner, p, e.currentTarget) }, t('Review…')))
   if (p.notice) noticeBanner(banner, p)
   return banner
 }
@@ -420,8 +437,8 @@ function problem(note, p) {
 function noticeBanner(banner, p) {
   banner.classList.replace('warn', 'notice')
   banner.firstChild.replaceWith(icon('file-text'))
-  banner.querySelector('.row-text').textContent = p.text
-  const ok = el('button', { class: 'small', type: 'button' }, 'OK')
+  banner.querySelector('.row-text').textContent = problemText(p)
+  const ok = el('button', { class: 'small', type: 'button' }, t('OK'))
   ok.onclick = async () => {
     busy(ok, true)
     try {
@@ -435,7 +452,7 @@ function noticeBanner(banner, p) {
   let more = null
   try {
     // The client lets only plain https:// links through; one a browser can't read anyway is left out.
-    if (p.url) more = el('button', { class: 'small', type: 'button', onclick: () => chrome.tabs.create({ url: p.url }) }, `Read more on ${new URL(p.url).host}`)
+    if (p.url) more = el('button', { class: 'small', type: 'button', onclick: () => chrome.tabs.create({ url: p.url }) }, t('Read more on {host}', { host: new URL(p.url).host }))
   } catch {}
   banner.append(el('div', { class: 'row-actions' }, ...[more, ok].filter(Boolean)))
 }
@@ -451,25 +468,24 @@ async function confirmLeave(note, banner, p, btn) {
   } finally {
     busy(btn, false)
   }
-  const name = c.name || 'this vault'
   const warnings = [
     // A vault this device can't open has no name here: say which one by its id.
-    c.name ? null : `Vault ${p.vault}.`,
-    "This takes you and your agents out of the vault. If nobody else uses it, it's deleted with everything in it.",
-    c.only_owner && "You're its only owner: the others keep it, but nobody can add people to it or replace its key any more.",
-    c.may_delete && "It counts against your storage: if none of the others has room for it, it's deleted for everyone.",
-    c.unsent && "Changes to it that haven't reached the server yet are lost.",
+    c.name ? null : t('Vault {id}.', { id: p.vault }),
+    t("This takes you and your agents out of the vault. If nobody else uses it, it's deleted with everything in it."),
+    c.only_owner && t("You're its only owner: the others keep it, but nobody can add people to it or replace its key any more."),
+    c.may_delete && t("It counts against your storage: if none of the others has room for it, it's deleted for everyone."),
+    c.unsent && t("Changes to it that haven't reached the server yet are lost."),
   ]
   const key = banner.leaveKey
   // Already open for this vault (a second click while the check was out).
   const already = [...note.querySelectorAll('.leave')].find((x) => x.leaveKey === key)
   if (already) return already.querySelector('button').focus()
-  const cancel = el('button', { class: 'small', type: 'button', onclick: () => back() }, 'Cancel')
+  const cancel = el('button', { class: 'small', type: 'button', onclick: () => back() }, t('Cancel'))
   const box = el(
     'div',
-    { class: 'banner offer leave', role: 'group', 'aria-label': `Leave ${name}` },
-    el('div', { class: 'row-text' }, el('div', {}, `Leave ${name}?`), el('div', { class: 'muted small-text' }, warnings.filter(Boolean).join(' '))),
-    el('div', { class: 'row-actions' }, cancel, el('button', { class: 'primary small', type: 'button', onclick: (e) => leave(e.currentTarget) }, 'Leave vault')),
+    { class: 'banner offer leave', role: 'group', 'aria-label': c.name ? t('Leave {name}', { name: c.name }) : t('Leave this vault') },
+    el('div', { class: 'row-text' }, el('div', {}, c.name ? t('Leave {name}?', { name: c.name }) : t('Leave this vault?')), el('div', { class: 'muted small-text' }, warnings.filter(Boolean).join(' '))),
+    el('div', { class: 'row-actions' }, cancel, el('button', { class: 'primary small', type: 'button', onclick: (e) => leave(e.currentTarget) }, t('Leave vault'))),
   )
   box.leaveKey = key
   // A sync during the check may have rebuilt the banners: stand in for this vault's current one.
@@ -494,7 +510,7 @@ async function confirmLeave(note, banner, p, btn) {
       box.remove()
       // Nothing the last sync said about the vault applies any more.
       for (const b of note.querySelectorAll('.problem, .unsent')) if (b.about === `${p.key} ${p.vault}`) b.remove()
-      say(`Left ${c.name || 'the vault'}.`)
+      say(c.name ? t('Left {name}.', { name: c.name }) : t('Left the vault.'))
       render(document.getElementById('list'))
     } catch (e) {
       box.busy = false
@@ -522,27 +538,37 @@ async function reviewUnsent(note, banner, p, btn) {
   if (!banner) return
   const shown = c.changed.slice(0, 8)
   const lines = [
-    shown.length && `Added or edited: ${shown.join(', ')}${c.changed.length > shown.length ? ` and ${c.changed.length - shown.length} more` : ''}`,
-    c.deleted && `${c.deleted} item${c.deleted > 1 ? 's' : ''} deleted`,
-    c.renamed && "The vault's name or description changed",
+    shown.length && (c.changed.length > shown.length ? t('Added or edited: {items} and {n} more', { items: shown.join(', '), n: c.changed.length - shown.length }) : t('Added or edited: {items}', { items: shown.join(', ') })),
+    c.deleted && t('{n} items deleted', { n: c.deleted }),
+    c.renamed && t("The vault's name or description changed"),
   ].filter(Boolean)
-  const drop = el('button', { class: 'primary small', type: 'button', onclick: () => discard() }, 'Drop changes')
-  const keep = el('button', { class: 'small', type: 'button', onclick: () => box.replaceWith(problem(note, p)) }, 'Keep')
+  const drop = el('button', { class: 'primary small', type: 'button', onclick: () => discard() }, t('Drop changes'))
+  const keep = el('button', { class: 'small', type: 'button', onclick: () => box.replaceWith(problem(note, p)) }, t('Keep'))
   const box = el(
     'div',
-    { class: 'banner unsent', role: 'group', 'aria-label': `Unsent changes to ${c.name}`, 'data-key': p.key, 'data-vault': p.unsent, 'data-text': p.text },
+    { class: 'banner unsent', role: 'group', 'aria-label': t('Unsent changes to {name}', { name: c.name }), 'data-key': p.key, 'data-vault': p.unsent, 'data-text': p.text },
     icon('triangle-alert'),
     el(
       'div',
       { class: 'row-text' },
-      el('div', {}, `${c.unlisted ? `${c.name} isn't shared with you any more` : `You can only read ${c.name} now`}, so these changes on this device can't be sent${lines.length ? ':' : '.'}`),
+      el(
+        'div',
+        {},
+        c.unlisted
+          ? lines.length
+            ? t("{name} isn't shared with you any more, so these changes on this device can't be sent:", { name: c.name })
+            : t("{name} isn't shared with you any more, so these changes on this device can't be sent.", { name: c.name })
+          : lines.length
+            ? t("You can only read {name} now, so these changes on this device can't be sent:", { name: c.name })
+            : t("You can only read {name} now, so these changes on this device can't be sent.", { name: c.name }),
+      ),
       lines.length ? el('ul', {}, ...lines.map((l) => el('li', {}, l))) : null,
       el(
         'div',
         { class: 'muted small-text' },
         c.unlisted
-          ? "This device has the only copy of these changes, so they can't be recovered once dropped."
-          : 'Dropping them downloads the vault again from the server. Copy out anything you want to keep first.',
+          ? t("This device has the only copy of these changes, so they can't be recovered once dropped.")
+          : t('Dropping them downloads the vault again from the server. Copy out anything you want to keep first.'),
       ),
       el('div', { class: 'row-actions' }, keep, drop),
     ),
@@ -558,7 +584,7 @@ async function reviewUnsent(note, banner, p, btn) {
     try {
       const n = await ask('discardChanges', { key: p.key, vault: p.unsent })
       box.remove()
-      say(n ? `Dropped ${n} unsent change${n > 1 ? 's' : ''} to ${c.name}.` : `Nothing was left to drop in ${c.name}.`)
+      say(n ? t('Dropped {n} unsent changes to {name}.', { n, name: c.name }) : t('Nothing was left to drop in {name}.', { name: c.name }))
       refreshList()
     } catch (e) {
       keep.disabled = false
@@ -602,14 +628,14 @@ async function render(list) {
   const here = data.rows.filter((r) => r.here || pageKinds.has(r.kind))
   const rest = data.rows.filter((r) => !here.includes(r))
   const out = []
-  if (here.length) out.push(el('h2', {}, `On ${data.page}`), ...here.map((r) => row(r, data)))
-  if (rest.length) out.push(el('h2', {}, query ? 'Results' : 'All items'), ...rest.map((r) => row(r, data)))
+  if (here.length) out.push(el('h2', {}, t('On {host}', { host: data.page })), ...here.map((r) => row(r, data)))
+  if (rest.length) out.push(el('h2', {}, query ? t('Results') : t('All items')), ...rest.map((r) => row(r, data)))
   if (!data.rows.length) {
     out.push(
       el(
         'p',
         { class: 'empty' },
-        query ? `Nothing matches “${query}”.` : 'No items yet. Sign in somewhere and Plaintext offers to save the login, or add items in the Plaintext app.',
+        query ? t('Nothing matches “{query}”.', { query }) : t('No items yet. Sign in somewhere and Plaintext offers to save the login, or add items in the Plaintext app.'),
       ),
     )
   }
@@ -619,14 +645,14 @@ async function render(list) {
 function row(r, data) {
   const secondary = [r.username, data.several ? r.account_name || r.account : null].filter(Boolean).join(' · ') || r.vault_name
   const actions = el('div', { class: 'row-actions' })
-  if (canFill(r)) actions.append(el('button', { class: 'primary small', type: 'button', onclick: (e) => (e.stopPropagation(), fillItem(r, e.currentTarget)) }, 'Fill'))
-  if (r.username) actions.append(iconButton('user', `Copy username for ${r.title}`, (e) => (e.stopPropagation(), copy(r.username, say))))
-  if (r.has_password) actions.append(iconButton('copy', `Copy password for ${r.title}`, (e) => (e.stopPropagation(), copyField(r, 'password', e.currentTarget))))
+  if (canFill(r)) actions.append(el('button', { class: 'primary small', type: 'button', onclick: (e) => (e.stopPropagation(), fillItem(r, e.currentTarget)) }, t('Fill')))
+  if (r.username) actions.append(iconButton('user', t('Copy username for {title}', { title: r.title }), (e) => (e.stopPropagation(), copy(r.username, say))))
+  if (r.has_password) actions.append(iconButton('copy', t('Copy password for {title}', { title: r.title }), (e) => (e.stopPropagation(), copyField(r, 'password', e.currentTarget))))
   const div = el(
     'div',
     { class: 'row', tabindex: '0', role: 'button', 'aria-label': `${r.title}, ${secondary}`, onclick: () => itemView(r, div) },
     monogram(r.title),
-    el('div', { class: 'row-text' }, el('div', { class: 'title' }, r.title || 'Untitled'), el('div', { class: 'muted small-text' }, secondary)),
+    el('div', { class: 'row-text' }, el('div', { class: 'title' }, r.title || t('Untitled')), el('div', { class: 'muted small-text' }, secondary)),
     actions,
   )
   div.addEventListener('keydown', (e) => {
@@ -678,36 +704,36 @@ async function itemView(r, row) {
     busy(row, false)
   }
   const fields = []
-  if (it.username) fields.push(field('Username', it.username))
-  if (it.password) fields.push(field('Password', it.password, { secret: true }))
+  if (it.username) fields.push(field(t('Username'), it.username))
+  if (it.password) fields.push(field(t('Password'), it.password, { secret: true }))
   if (it.totp) fields.push(await otpField(it.totp))
   for (const u of it.urls ?? []) fields.push(urlField(u))
   for (const s of it.sections ?? []) {
     for (const f of s.fields ?? []) {
       if (!f.value) continue
-      fields.push(field(f.label || s.title || 'Field', f.value, { secret: ['concealed', 'password', 'pin', 'card_number'].includes(f.type) }))
+      fields.push(field(f.label || s.title ? t(f.label || s.title) : t('Field'), f.value, { secret: ['concealed', 'password', 'pin', 'card_number'].includes(f.type) }))
     }
   }
   if (it.urls?.length && it.password && r.writable) fields.push(exactHostField(r, it))
   if (it.notes && it.conceal_notes) {
-    const hidden = field('Notes', it.notes, { secret: true, mono: false })
+    const hidden = field(t('Notes'), it.notes, { secret: true, mono: false })
     hidden.querySelector('.value').classList.add('notes')
     fields.push(hidden)
-  } else if (it.notes) fields.push(el('div', { class: 'field' }, el('div', { class: 'label' }, 'Notes'), el('div', { class: 'notes' }, it.notes)))
+  } else if (it.notes) fields.push(el('div', { class: 'field' }, el('div', { class: 'label' }, t('Notes')), el('div', { class: 'notes' }, it.notes)))
   main.replaceChildren(
     el(
       'header',
       { class: 'bar' },
-      iconButton('arrow-left', 'Back', () => home()),
+      iconButton('arrow-left', t('Back'), () => home()),
       el(
         'div',
         { class: 'bar-actions' },
         // Logins only: their fields are all the editor here has (the full view edits the rest).
-        !native && r.writable && it.kind === 'login' ? iconButton('pen-line', 'Edit', () => editor(r)) : null,
-        canFillHere(r) ? el('button', { class: 'primary small', onclick: (e) => fillItem(r, e.currentTarget) }, 'Fill') : null,
+        !native && r.writable && it.kind === 'login' ? iconButton('pen-line', t('Edit'), () => editor(r)) : null,
+        canFillHere(r) ? el('button', { class: 'primary small', onclick: (e) => fillItem(r, e.currentTarget) }, t('Fill')) : null,
       ),
     ),
-    el('div', { class: 'item-head' }, monogram(it.title), el('div', {}, el('h2', { class: 'item-title' }, it.title || 'Untitled'), el('div', { class: 'muted small-text' }, `${r.vault_name} · ${it.kind || 'item'}`))),
+    el('div', { class: 'item-head' }, monogram(it.title), el('div', {}, el('h2', { class: 'item-title' }, it.title || t('Untitled')), el('div', { class: 'muted small-text' }, `${r.vault_name} · ${it.kind ? t(it.kind) : t('item')}`))),
     el('div', { class: 'fields' }, ...fields),
   )
   main.querySelector('button')?.focus()
@@ -718,15 +744,15 @@ function field(label, value, { secret = false, mono = secret } = {}) {
   const actions = el('div', { class: 'row-actions' })
   if (secret) {
     let open = false
-    const eye = iconButton('eye', `Show ${label.toLowerCase()}`, () => {
+    const eye = iconButton('eye', t('Show {field}', { field: lower(label) }), () => {
       open = !open
       shown.textContent = open ? value : '••••••••••••'
       eye.replaceChildren(icon(open ? 'eye-off' : 'eye'))
-      eye.setAttribute('aria-label', `${open ? 'Hide' : 'Show'} ${label.toLowerCase()}`)
+      eye.setAttribute('aria-label', open ? t('Hide {field}', { field: lower(label) }) : t('Show {field}', { field: lower(label) }))
     })
     actions.append(eye)
   }
-  actions.append(iconButton('copy', `Copy ${label.toLowerCase()}`, () => copy(value, say)))
+  actions.append(iconButton('copy', t('Copy {field}', { field: lower(label) }), () => copy(value, say)))
   return el('div', { class: 'field' }, el('div', { class: 'field-text' }, el('div', { class: 'label' }, label), shown), actions)
 }
 
@@ -736,19 +762,19 @@ async function otpField(spec) {
   let current = ''
   const tick = async () => {
     if (!code.isConnected && current) return clearInterval(timer)
-    const t = await ask('totp', { spec }).catch(() => null)
-    if (!t) return (code.textContent = 'Unreadable one-time code')
-    current = t[0]
+    const now = await ask('totp', { spec }).catch(() => null)
+    if (!now) return (code.textContent = t('Unreadable one-time code'))
+    current = now[0]
     code.textContent = `${current.slice(0, 3)} ${current.slice(3)}`
-    left.textContent = ` ${t[1]} s`
+    left.textContent = ` ${t('{seconds} s', { seconds: now[1] })}`
   }
   const timer = setInterval(tick, 1000)
   await tick()
   return el(
     'div',
     { class: 'field' },
-    el('div', { class: 'field-text' }, el('div', { class: 'label' }, 'One-time code', left), code),
-    el('div', { class: 'row-actions' }, iconButton('copy', 'Copy one-time code', () => copy(current, say))),
+    el('div', { class: 'field-text' }, el('div', { class: 'label' }, t('One-time code'), left), code),
+    el('div', { class: 'row-actions' }, iconButton('copy', t('Copy one-time code'), () => copy(current, say))),
   )
 }
 
@@ -758,15 +784,15 @@ function exactHostField(r, it) {
     host = new URL(/^https?:\/\//i.test(it.urls[0]) ? it.urls[0] : `https://${it.urls[0]}`).host
   } catch {}
   const box = el('input', { type: 'checkbox', id: 'exact', checked: it.exact_host })
-  const label = el('label', { class: 'check', for: 'exact' }, box, `Fill only on ${host || 'this exact host'}, not the rest of its site`)
+  const label = el('label', { class: 'check', for: 'exact' }, box, host ? t('Fill only on {host}, not the rest of its site', { host }) : t('Fill only on this exact host, not the rest of its site'))
   box.addEventListener('change', async () => {
     // Busy until the server has it, so a second click can't race the first's undo.
     busy(label, true)
     box.disabled = true
     try {
       const done = await ask('setExactHost', { key: r.account, vault: r.vault, id: r.id, exact: box.checked })
-      const now = box.checked ? `Fills only on ${host} now.` : 'Fills anywhere on this site now.'
-      say(done?.queued ? `${now} Saved on this device; it goes to your server at the next sync.` : now, done?.queued ? 'warn' : '')
+      const now = box.checked ? t('Fills only on {host} now.', { host }) : t('Fills anywhere on this site now.')
+      say(done?.queued ? `${now} ${t('Saved on this device; it goes to your server at the next sync.')}` : now, done?.queued ? 'warn' : '')
     } catch (e) {
       // Only these left the item as it was; any other error kept the change on this device.
       if (['refused', 'not_found', 'locked'].includes(e.name)) box.checked = !box.checked
@@ -785,8 +811,8 @@ function urlField(u) {
   return el(
     'div',
     { class: 'field' },
-    el('div', { class: 'field-text' }, el('div', { class: 'label' }, 'Website'), el('div', { class: 'value' }, u)),
-    el('div', { class: 'row-actions' }, safe ? iconButton('external-link', 'Open website', () => chrome.tabs.create({ url: href })) : null, iconButton('copy', 'Copy website', () => copy(u, say))),
+    el('div', { class: 'field-text' }, el('div', { class: 'label' }, t('Website')), el('div', { class: 'value' }, u)),
+    el('div', { class: 'row-actions' }, safe ? iconButton('external-link', t('Open website'), () => chrome.tabs.create({ url: href })) : null, iconButton('copy', t('Copy website'), () => copy(u, say))),
   )
 }
 
@@ -810,7 +836,7 @@ async function editor(r = null) {
   // New logins fill only on their own host, as every app's editor starts them.
   const item = it ? structuredClone(it) : { kind: 'login', title: '', exact_host: true, created: 0, updated: 0 }
   if (!r) {
-    if (!vaults.length) return say('None of your vaults can take new logins.', 'error')
+    if (!vaults.length) return say(t('None of your vaults can take new logins.'), 'error')
     // The page under the popup: its address and name, if it's a web page.
     const url = tabId == null ? null : (await chrome.tabs.get(tabId).catch(() => null))?.url
     if (/^https?:\/\//.test(url ?? '')) {
@@ -824,25 +850,25 @@ async function editor(r = null) {
     const input = el('input', { id, type: 'text', value: value ?? '', autocomplete: 'off', spellcheck: 'false', ...props })
     return [el('label', { for: id }, label), input]
   }
-  const [titleLabel, title] = box('e-title', 'Title', item.title)
-  const [userLabel, username] = box('e-user', 'Username', item.username, { autocapitalize: 'none' })
-  const [passLabel, password] = box('e-pass', 'Password', item.password, { type: 'password', class: 'mono' })
-  const [urlLabel, website] = box('e-url', 'Website', item.urls?.[0], { inputmode: 'url', placeholder: 'example.com' })
+  const [titleLabel, title] = box('e-title', t('Title'), item.title)
+  const [userLabel, username] = box('e-user', t('Username'), item.username, { autocapitalize: 'none' })
+  const [passLabel, password] = box('e-pass', t('Password'), item.password, { type: 'password', class: 'mono' })
+  const [urlLabel, website] = box('e-url', t('Website'), item.urls?.[0], { inputmode: 'url', placeholder: 'example.com' })
   const exact = el('input', { type: 'checkbox', id: 'e-exact', checked: !!item.exact_host })
   const notes = el('textarea', { id: 'e-notes', rows: 3 }, item.notes ?? '')
-  const shown = iconButton('eye', 'Show password', () => {
+  const shown = iconButton('eye', t('Show password'), () => {
     const open = password.type === 'password'
     password.type = open ? 'text' : 'password'
     shown.replaceChildren(icon(open ? 'eye-off' : 'eye'))
-    shown.setAttribute('aria-label', `${open ? 'Hide' : 'Show'} password`)
+    shown.setAttribute('aria-label', open ? t('Hide password') : t('Show password'))
   })
-  const wand = iconButton('wand-sparkles', 'Generate a password', async () => {
+  const wand = iconButton('wand-sparkles', t('Generate a password'), async () => {
     const g = await ask('generate', { recipe }).catch((e) => say(explain(e), 'error'))
     if (g) password.value = g.password
   })
-  const where = vaults.length > 1 && el('select', { id: 'e-vault' }, vaults.map((v, i) => el('option', { value: i, selected: v.default }, new Set(vaults.map((x) => x.key)).size > 1 ? `${v.name} (${v.account})` : v.name)))
+  const where = vaults.length > 1 && el('select', { id: 'e-vault' }, vaults.map((v, i) => el('option', { value: i, selected: v.default }, new Set(vaults.map((x) => x.key)).size > 1 ? `${vaultName(v)} (${v.account})` : vaultName(v))))
   const into = () => vaults[where ? Number(where.value) : 0] ?? vaults.find((v) => v.default) ?? vaults[0]
-  const go = el('button', { class: 'primary', type: 'submit' }, 'Save')
+  const go = el('button', { class: 'primary', type: 'submit' }, t('Save'))
   const err = el('p', { class: 'error', role: 'alert' })
   /** Where a new login went at its first try: a retry goes there too, rather than adding a second. */
   let made = null
@@ -856,13 +882,13 @@ async function editor(r = null) {
     item.urls = [...(url ? [url] : []), ...(item.urls ?? []).slice(1)]
     item.notes = notes.value || undefined
     item.exact_host = exact.checked
-    if (!item.title && !url) return (err.textContent = 'Give it a title or a website.')
+    if (!item.title && !url) return (err.textContent = t('Give it a title or a website.'))
     const at = r ? { key: r.account, vault: r.vault, id: r.id } : (made ??= { key: into().key, vault: into().id, id: newId })
     if (where) where.disabled = true
     busy(go, true)
     try {
       await ask('putItem', { ...at, fresh: !r, item, was })
-      say(r ? 'Saved.' : `${item.title || url} is saved.`)
+      say(r ? t('Saved.') : t('{title} is saved.', { title: item.title || url }))
       await home()
     } catch (x) {
       err.textContent = explain(x)
@@ -875,7 +901,7 @@ async function editor(r = null) {
     }
   }
   main.replaceChildren(
-    el('header', { class: 'bar' }, iconButton('arrow-left', 'Back', () => (r ? itemView(r, el('div')) : home())), el('h2', { class: 'bar-title' }, r ? 'Edit login' : 'New login')),
+    el('header', { class: 'bar' }, iconButton('arrow-left', t('Back'), () => (r ? itemView(r, el('div')) : home())), el('h2', { class: 'bar-title' }, r ? t('Edit login') : t('New login'))),
     el(
       'form',
       { class: 'pad editor', onsubmit: save },
@@ -887,10 +913,10 @@ async function editor(r = null) {
       el('div', { class: 'with-actions' }, password, shown, wand),
       urlLabel,
       website,
-      el('label', { class: 'check', for: 'e-exact' }, exact, 'Fill only on this exact website, not other subdomains of its site'),
-      el('label', { for: 'e-notes' }, 'Notes'),
+      el('label', { class: 'check', for: 'e-exact' }, exact, t('Fill only on this exact website, not other subdomains of its site')),
+      el('label', { for: 'e-notes' }, t('Notes')),
       notes,
-      where && el('label', { for: 'e-vault' }, 'Vault'),
+      where && el('label', { for: 'e-vault' }, t('Vault')),
       where,
       err,
       go,
@@ -918,9 +944,9 @@ async function generator() {
     out.textContent = password
     const pct = Math.min(100, (g.bits / 128) * 100)
     meter.firstChild.style.width = `${pct}%`
-    strengthText.textContent = `About ${Math.round(g.bits)} bits`
+    strengthText.textContent = t('About {n} bits', { n: Math.round(g.bits) })
   }
-  const len = el('input', { type: 'range', min: 8, max: 64, value: recipe.length, id: 'len', 'aria-label': 'Length' })
+  const len = el('input', { type: 'range', min: 8, max: 64, value: recipe.length, id: 'len', 'aria-label': t('Length') })
   const lenText = el('span', {}, String(recipe.length))
   len.addEventListener('input', () => {
     recipe.length = Number(len.value)
@@ -936,14 +962,14 @@ async function generator() {
     return el('label', { class: 'check', for: key }, c, label)
   }
   main.replaceChildren(
-    el('header', { class: 'bar' }, iconButton('arrow-left', 'Back', () => home()), el('h2', { class: 'bar-title' }, 'New password')),
+    el('header', { class: 'bar' }, iconButton('arrow-left', t('Back'), () => home()), el('h2', { class: 'bar-title' }, t('New password'))),
     el('div', { class: 'pad' }, out, meter, strengthText),
-    el('div', { class: 'pad' }, el('label', { for: 'len' }, 'Length ', lenText), len, el('div', { class: 'checks' }, toggle('digits', 'Digits'), toggle('symbols', 'Symbols'))),
+    el('div', { class: 'pad' }, el('label', { for: 'len' }, t('Length {length}', { length: lenText })), len, el('div', { class: 'checks' }, toggle('digits', t('Digits')), toggle('symbols', t('Symbols')))),
     el(
       'div',
       { class: 'pad buttons' },
-      iconButton('refresh-cw', 'Another one', regen, 'icon-btn bordered'),
-      el('button', { type: 'button', onclick: () => (password ? copy(password, say) : regen()) }, icon('copy'), 'Copy'),
+      iconButton('refresh-cw', t('Another one'), regen, 'icon-btn bordered'),
+      el('button', { type: 'button', onclick: () => (password ? copy(password, say) : regen()) }, icon('copy'), t('Copy')),
       el(
         'button',
         {
@@ -964,10 +990,10 @@ async function generator() {
             }
           },
         },
-        'Use on this page',
+        t('Use on this page'),
       ),
     ),
-    el('p', { class: 'pad muted small-text' }, 'After you sign up, Plaintext offers to save the new login.'),
+    el('p', { class: 'pad muted small-text' }, t('After you sign up, Plaintext offers to save the new login.')),
   )
   await regen()
 }

@@ -34,6 +34,17 @@ The bar is "calm, fast and obvious". Opening the app, finding a login and copyin
 
 Plain, warm, specific. Full sentences in explanations; short labels on buttons ("Copy password", "Share vault", "Save"). Never blame the user. Errors say what happened and what to do next ("That password didn't match. Check it and your Secret Key, then try again."). Security warnings explain the consequence in one sentence, not a lecture. No staccato fragments in marketing copy.
 
+## Languages
+
+Plaintext speaks English and 21 more languages: Arabic, Chinese (Simplified and Traditional), Dutch, French, German, Hindi, Indonesian, Italian, Japanese, Korean, Polish, Portuguese (Brazil and Portugal), Russian, Spanish, Swedish, Thai, Turkish, Ukrainian and Vietnamese. The web app, the browser extension's pages and the share-link page have them now. The other apps are getting them next (board #1668). The command line and the MCP server stay in English.
+
+- **Which language.** An app follows the system's language, or the browser's for the web app and the extension. If Plaintext doesn't have that language, it falls back to English. Settings has a *Language* choice that overrides it. The web app and the extension keep that choice in the browser, and the share-link page on the same site follows it too. The extension's small notes inside web pages, and its name and description, follow the browser's language.
+- **One translation memory.** `i18n/<lang>.json` holds every app's strings, keyed by the English text, so the same English reads the same in every app. `i18n/GLOSSARY.md` fixes how product and security terms are translated. `tools/i18n.py` finds the strings in the source, writes the files the apps load, and fails CI when a language lacks a string or its `{placeholders}`. To change English copy, change it in the code, then translate the new string in every `i18n/<lang>.json` and run `python3 tools/i18n.py gen`.
+- **What stays English.** Anything stored or sent stays in English: item kinds and built-in field names in items, device names and the *Plaintext (host)* login. The apps translate them only when they show them. The Emergency Kit PDF, which the core writes, stays in English too. So do messages from the core or the extension's background that carry a value (for example *Couldn't import that file: …*): the pages translate the others by looking them up. The two vaults the app makes, *Personal* and *Account*, are shown in the page's language.
+- **Dates and numbers** are written the browser's way when it speaks the chosen language (en-GB dates for an en-GB browser), and in the browser's own format when it speaks a language Plaintext doesn't have.
+- **Right-to-left.** Arabic lays out right to left. Secret Keys, codes, passwords, addresses and the wordmark stay left to right, isolated from the text around them.
+- **Translations** read as if written in that language, never word for word. Security wording keeps exactly the meaning of the English: never stronger and never weaker.
+
 ## Core screens
 
 ### First run
@@ -118,7 +129,7 @@ Biometric prompt immediately on launch; a password field below it as the fallbac
 - **The generator** (signup, change password, item editor) is a sheet with a live preview and its strength, *Another one*, *Copy* and *Use*. It makes random characters (length 8–64, digits and symbols toggles), memorable words (3–10 words, separator, capitalize, add a number) or a PIN (4–12 digits). It remembers the last settings, separately for account passwords (which start on words) and item passwords (which start on random characters; new logins use them too, though never as a PIN). For an account password it offers no PIN, and *Use* stays off, with a note, while the result is weaker than signup and change password accept. The preview isn't selectable, so copies go through the app's clipboard handling.
 - Under the notes, *Hide notes until revealed* (off by default, a Secure Note too) keeps them off the screen until you reveal them. Imported notes start shown, since other managers' exports have no such setting.
 - One-time code: paste an `otpauth://` link, type a secret, or scan a QR code (camera on phones, screen region on Mac).
-- Save is always visible; unsaved changes prompt on dismiss.
+- Save is always visible; unsaved changes prompt on dismiss. On Linux, Save closes the editor at once and the list and item show the change, saved on this device; the server gets it in the background (DESIGN "Saving an item"). Only a save this device can't keep (a vault it knows you can only view) opens the editor again, with what was typed and why under its header.
 
 ### Vaults and sharing
 

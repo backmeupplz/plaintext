@@ -110,7 +110,7 @@ pub(crate) fn record(db: &Transaction, store: &str, id: &str, named: Option<&[u8
                 return Ok(Took::Stale);
             }
             // It pays for nothing there any more: the account that bought it anew gets it.
-            if db.execute("UPDATE store_subs SET account_id = ?3, until = 0, paid = 0, retrying = 0 WHERE store = ?1 AND id = ?2 AND EXISTS (SELECT 1 FROM accounts WHERE id = ?3 AND kind = 'human')", params![store, id, n]).map_err(db_err)? == 0 {
+            if db.execute("UPDATE store_subs SET account_id = ?3, until = 0, paid = 0, first_paid = NULL, retrying = 0 WHERE store = ?1 AND id = ?2 AND EXISTS (SELECT 1 FROM accounts WHERE id = ?3 AND kind = 'human')", params![store, id, n]).map_err(db_err)? == 0 {
                 return Ok(Took::No);
             }
             eprintln!("{store}: subscription {id} moved from account {} to account {}, which bought it again", hex::encode(&a), hex::encode(n));
@@ -154,7 +154,7 @@ pub(crate) fn record(db: &Transaction, store: &str, id: &str, named: Option<&[u8
     match paid {
         Paid::Until(end) => {
             let until = end.saturating_add(BILLING_GRACE).min(i64::MAX as u64);
-            db.execute("UPDATE store_subs SET until = MAX(until, ?3), paid = 1 WHERE store = ?1 AND id = ?2", params![store, id, until]).map_err(db_err)?;
+            db.execute("UPDATE store_subs SET until = MAX(until, ?3), paid = 1, first_paid = COALESCE(first_paid, unixepoch()) WHERE store = ?1 AND id = ?2", params![store, id, until]).map_err(db_err)?;
             // As Stripe's payments do: a trial turns `personal`, and a plan only ever lasts longer.
             let n = db
                 .execute(

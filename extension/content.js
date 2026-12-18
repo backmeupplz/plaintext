@@ -602,9 +602,12 @@
     toastEl?.remove()
     toastEl = null
   }
+  /** A message in the browser's language (_locales, written by tools/i18n.py MESSAGES: a content script can't load
+   *  the pages' catalogs, so it doesn't follow the language chosen in Settings), or the English. */
+  const say = (name, en, subs) => globalThis.chrome?.i18n?.getMessage(name, subs) || en
   /** A note in the page's top right corner: `text`, a smaller `sub` line, and buttons `[label, onClick, primary]`
    *  (Close when none), each acting only on a real click. */
-  function note(text, buttons = [['Close', closeToast]], sub = '') {
+  function note(text, buttons = [[say('close', 'Close'), closeToast]], sub = '') {
     closeToast()
     attach()
     toastEl = document.createElement('div')
@@ -915,8 +918,8 @@
   const NS = 'http://www.w3.org/2000/svg'
   const mark = document.createElement('button')
   mark.className = 'mark'
-  mark.setAttribute('aria-label', 'Sign in with Plaintext')
-  mark.title = 'Sign in with Plaintext'
+  mark.setAttribute('aria-label', say('signIn', 'Sign in with Plaintext'))
+  mark.title = say('signIn', 'Sign in with Plaintext')
   const svg = document.createElementNS(NS, 'svg')
   svg.setAttribute('viewBox', '0 0 32 32')
   for (const [tag, attrs] of [['circle', { cx: 16, cy: 13, r: 4.5 }], ['path', { d: 'M13.6 15.5h4.8l1.4 9h-7.6z' }]]) {
@@ -967,10 +970,10 @@
     }
     // The picker is off: filling happens in Plaintext's own popup, which a page can't cover or restyle.
     const opened = await ask({ action: 'openPopup' })
-    if (opened === 'menu') note('Open Plaintext from the browser’s menu, under Extensions, to choose a login.')
+    if (opened === 'menu') note(say('openFromMenu', 'Open Plaintext from the browser’s menu, under Extensions, to choose a login.'))
     else if (!opened) {
       const keys = navigator.platform.startsWith('Mac') ? '⌘⇧L' : 'Ctrl+Shift+L'
-      note(`Click Plaintext in the toolbar to choose a login, or press ${keys} to fill the best one.`)
+      note(say('openFromToolbar', `Click Plaintext in the toolbar to choose a login, or press ${keys} to fill the best one.`, [keys]))
     }
   })
   function place() {

@@ -1,0 +1,23 @@
+{
+  "description": {
+    "message": "Plaintextの保管庫のログインを入力・保存します。保管庫はサーバーに届く前にデバイス上でポスト量子暗号化されます。"
+  },
+  "fill": {
+    "message": "このページに最適なログインを入力"
+  },
+  "open": {
+    "message": "Plaintextを開く"
+  },
+  "signIn": {
+    "message": "Plaintextでサインイン"
+  },
+  "close": {
+    "message": "閉じる"
+  },
+  "openFromMenu": {
+    "message": "ログインを選ぶには、ブラウザのメニューの「拡張機能」からPlaintextを開いてください。"
+  },
+  "openFromToolbar": {
+    "message": "ツールバーのPlaintextをクリックしてログインを選ぶか、$1を押して最適なログインを入力してください。"
+  }
+}

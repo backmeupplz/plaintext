@@ -76,3 +76,10 @@ button[aria-busy=true] > .icon { display: none; }
 .key-step p { margin: 0 0 8px; }
 .key-step button { margin: 4px 0 12px; align-self: flex-start; }
 .key-step [hidden] { display: none; }
+/* Right-to-left pages (Arabic): Secret Keys, codes, passwords, addresses and the wordmark stay left-to-right, isolated
+   from the sentence around them; arrows point the way the page reads. */
+[dir=rtl] :is(.mono, .wordmark, code, kbd, pre, input[type=url], input[type=email], input[type=password]) { direction: ltr; unicode-bidi: isolate; }
+[dir=rtl] :is(.mono, .wordmark, code, kbd):not(input) { text-align: right; }
+/* A value (a username, an address, a note) reads in its own direction, so an address keeps its slashes in place. */
+[dir=rtl] .value { unicode-bidi: plaintext; }
+[dir=rtl] .icon-arrow-left { transform: scaleX(-1); }

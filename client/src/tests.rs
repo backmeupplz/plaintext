@@ -761,8 +761,8 @@ fn hosted_server_and_several_servers() {
     assert_eq!(status(Session::login(Http::new(&url2), &derive("other pw", &sk2), "t")), 401);
 }
 
-/// A sign-up link's campaign code (`?c=`) is only a per-day counter: the stats count every new person, and those that
-/// came with a valid code, but never agents, nothing on the account keeps it, and only the stats token reads them.
+/// A sign-up link's campaign code (`?c=`) is a per-day counter and, on the account, its cohort: the stats count every
+/// new person, and those that came with a valid code, but never agents, and only the stats token reads them.
 #[test]
 fn signup_counts() {
     struct Campaign(&'static str, &'static str);
@@ -794,8 +794,17 @@ fn signup_counts() {
     let (code, stats) = stats(TOKEN);
     assert_eq!(code, 200);
     let today = stats["accounts"][0]["day"].as_str().unwrap().to_string();
-    assert_eq!(stats, serde_json::json!({"accounts": [{"day": today, "count": 5}], "campaigns": [{"day": today, "campaign": "tp1-a", "count": 2}]}));
-    assert_eq!(count(&path, "SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name LIKE '%campaign%'"), 0);
+    let few = |c: Option<&str>| {
+        let mut r = serde_json::json!({"day": today, "signups": "<5", "activated": "<5", "paid": "<5", "renewed": "<5"});
+        if let Some(c) = c {
+            r["campaign"] = c.into();
+        }
+        r
+    };
+    assert_eq!(stats, serde_json::json!({"accounts": [{"day": today, "count": 5}], "campaigns": [{"day": today, "campaign": "tp1-a", "count": 2}],
+        "funnel": [], "sources": {}, "cohorts": [few(None), few(Some("tp1-a"))]}));
+    assert_eq!(count(&path, "SELECT COUNT(*) FROM accounts WHERE campaign = 'tp1-a' AND username IN ('ann', 'bob')"), 2);
+    assert_eq!(count(&path, "SELECT COUNT(*) FROM accounts WHERE campaign IS NOT NULL"), 2, "no other code is kept");
 
     // A day's distinct codes stop at 200; the accounts are still counted.
     let db = plaintext_server::open_db(path.to_str().unwrap()).unwrap();
@@ -819,6 +828,149 @@ fn signup_counts() {
     db.execute_batch("DROP TABLE signup_counts").unwrap();
     drop(db);
     assert_eq!(count(&path2, "SELECT count FROM signup_counts WHERE campaign = ''"), 1);
+}
+
+/// getplaintext.org's visit steps (`POST /v1/count`) are bare per-day counters the stats read: well-formed steps from
+/// the site count, one from elsewhere, from a browser that asks not to be tracked or with anything off counts nothing,
+/// sign-up steps keep only the source and campaign, a day's new rows past a cap go to a catch-all row, and a sign-up
+/// cohort's counts show as a range when under 5 or within 5 of its sign-ups. Servers without a stats token take none.
+#[test]
+fn visit_funnel() {
+    struct Campaign(&'static str, &'static str);
+    impl Transport for Campaign {
+        fn send(&self, method: &str, path: &str, token: Option<&str>, body: Option<Vec<u8>>) -> Result<(u16, Vec<u8>)> {
+            Http::new(self.0).send(method, &if path == "/v1/signup" { format!("{path}?{}", self.1) } else { path.into() }, token, body)
+        }
+
+        fn host(&self) -> String {
+            Http::new(self.0).host()
+        }
+    }
+    const TOKEN: &str = "a-stats-token-of-at-least-32-chars";
+    let (url, path) = server_with(plaintext_server::Config { open_signup: true, stats_token: Some(TOKEN.into()), ..Default::default() });
+    let url: &'static str = url.leak();
+    let web: ureq::Agent = ureq::Agent::config_builder().http_status_as_error(false).build().into();
+    let step = |body: serde_json::Value, headers: &[(&str, &str)]| {
+        let mut req = web.post(format!("{url}/v1/count")).header("content-type", "text/plain;charset=UTF-8").header("origin", "https://getplaintext.org");
+        for (k, v) in headers {
+            req = req.header(*k, *v);
+        }
+        req.send(body.to_string()).unwrap().status().as_u16()
+    };
+    let visit = |step: &str| serde_json::json!({"step": step, "source": "test", "landing": "/", "campaign": "launch", "device": "phone", "country": "CA"});
+    for s in ["view", "engaged", "appstore", "view"] {
+        assert_eq!(step(visit(s), &[]), 204);
+    }
+    assert_eq!(step(serde_json::json!({"step": "view", "landing": "/docs/", "device": "desktop"}), &[]), 204, "direct, country unknown");
+    assert_eq!(step(serde_json::json!({"step": "signup_open", "source": "test", "campaign": "launch"}), &[]), 204);
+    assert_eq!(step(serde_json::json!({"step": "signup", "source": "test", "campaign": "launch", "device": "phone"}), &[]), 204, "nothing more on a sign-up");
+    assert_eq!(step(visit("view"), &[("sec-gpc", "1")]), 204);
+    let elsewhere = web.post(format!("{url}/v1/count")).header("origin", "https://elsewhere.example").send(visit("view").to_string());
+    assert_eq!(elsewhere.unwrap().status().as_u16(), 204);
+    assert_eq!(web.post(format!("{url}/v1/count")).send(visit("view").to_string()).unwrap().status().as_u16(), 204, "no Origin");
+    assert_eq!(step(visit("view"), &[("dnt", "1")]), 204);
+    for (k, v) in [("step", "hack"), ("source", "Test"), ("source", "a/b"), ("landing", "docs"), ("landing", "/Docs/"), ("campaign", "a b"), ("device", "tv"), ("country", "can"), ("country", "ca")] {
+        let mut bad = visit("view");
+        bad[k] = v.into();
+        assert_eq!(step(bad, &[]), 204, "{k}={v} counts nothing");
+    }
+    assert_eq!(step(serde_json::json!({"step": "view"}), &[]), 204);
+    assert_eq!(web.post(format!("{url}/v1/count")).send("not json").unwrap().status().as_u16(), 204);
+    let stats = || {
+        let (code, body) = Http::new(url).send("GET", "/v1/stats", Some(TOKEN), None).unwrap();
+        assert_eq!(code, 200);
+        serde_json::from_slice::<serde_json::Value>(&body).unwrap()
+    };
+    let s = stats();
+    let today = s["funnel"][0]["day"].as_str().unwrap().to_string();
+    let row = |landing: &str, campaign: &str, device: &str, country: &str, source: &str, step: &str, count: u64| {
+        serde_json::json!({"day": today, "source": source, "landing": landing, "campaign": campaign, "device": device, "country": country, "step": step, "count": count})
+    };
+    assert_eq!(s["funnel"], serde_json::json!([
+        row("/docs/", "", "desktop", "", "", "view", 1),
+        row("", "launch", "", "", "test", "signup_open", 1),
+        row("/", "launch", "phone", "CA", "test", "appstore", 1),
+        row("/", "launch", "phone", "CA", "test", "engaged", 1),
+        row("/", "launch", "phone", "CA", "test", "view", 2),
+    ]));
+    assert_eq!(s["sources"], serde_json::json!({"": 1, "test": 2}));
+    assert_eq!(count(&path, "SELECT COUNT(*) FROM pragma_table_info('visit_counts') WHERE name NOT IN ('day', 'step', 'source', 'landing', 'campaign', 'device', 'country', 'count')"), 0);
+
+    // A day's rows stop at the cap: those already there still count, new ones go to the catch-all row.
+    let db = plaintext_server::open_db(path.to_str().unwrap()).unwrap();
+    db.execute_batch(
+        "WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < 4994)
+         INSERT INTO visit_counts SELECT date('now'), 'view', 'x' || i, '/', '', 'desktop', '', 1 FROM n",
+    )
+    .unwrap();
+    drop(db);
+    assert_eq!(step(visit("view"), &[]), 204);
+    let mut late = visit("view");
+    late["source"] = "late".into();
+    assert_eq!(step(late.clone(), &[]), 204);
+    assert_eq!(step(late, &[]), 204);
+    assert_eq!(count(&path, "SELECT COUNT(*) FROM visit_counts WHERE source = 'late'"), 0);
+    assert_eq!(count(&path, "SELECT count FROM visit_counts WHERE source = 'other' AND landing = '/other' AND campaign = 'other' AND country = 'ZZ' AND step = 'view' AND device = 'phone'"), 2);
+    assert_eq!(count(&path, "SELECT count FROM visit_counts WHERE source = 'test' AND step = 'view'"), 3);
+
+    // Cohorts: per sign-up day and campaign code, what its people went on to do, never under 5 or within 5 of all.
+    let mut people = Vec::new();
+    for name in ["p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8", "p9", "p10"] {
+        let (sk, mut p) = join(Campaign(url, "c=big"), name, "pw", None, "t");
+        // Every app saves the account's own login at sign-up: that alone isn't using Plaintext.
+        p.save_account_login(url, "pw", &sk.encode(), None).unwrap();
+        people.push(p);
+    }
+    for p in &mut people[..5] {
+        p.sync().unwrap();
+        let personal = p.default_vault().unwrap();
+        p.put_item(&personal, plaintext_core::new_item_id(), item("Bank", "Pw-1")).unwrap();
+    }
+    let db = plaintext_server::open_db(path.to_str().unwrap()).unwrap();
+    db.execute_batch(
+        "INSERT INTO billing(customer, account_id, until, created) SELECT 'cus_' || username, id, created + 800 * 86400, created FROM accounts WHERE username IN ('p1', 'p2', 'p3', 'p4', 'p5');
+         INSERT INTO billing(customer, account_id, until, created) SELECT 'cus_' || username, id, created + 370 * 86400, created FROM accounts WHERE username = 'p6';
+         INSERT INTO store_subs(store, id, account_id, until, paid, first_paid) SELECT 'apple', 'tx_' || username, id, created + 900 * 86400, 1, created FROM accounts WHERE username = 'p7';
+         INSERT INTO store_subs(store, id, account_id, until, paid, first_paid) SELECT 'apple', 'tx_' || username, id, created + 900 * 86400, 1, created + 600 * 86400 FROM accounts WHERE username = 'p8';",
+    )
+    .unwrap();
+    drop(db);
+    let big = |s: &serde_json::Value| s["cohorts"].as_array().unwrap().iter().find(|c| c["campaign"] == "big").cloned();
+    assert_eq!(big(&stats()), Some(serde_json::json!({"day": today, "campaign": "big", "signups": 10, "activated": 5, "paid": ">5", "renewed": ">5"})));
+    let db = plaintext_server::open_db(path.to_str().unwrap()).unwrap();
+    db.execute_batch("UPDATE billing SET until = created + 370 * 86400 WHERE customer IN ('cus_p4', 'cus_p5')").unwrap();
+    drop(db);
+    let c = big(&stats()).unwrap();
+    assert_eq!((&c["paid"], &c["renewed"]), (&serde_json::json!(">5"), &serde_json::json!("<5")), "8 of 10 paid (p8 bought a year late, not renewed)");
+
+    // A browser that asks not to be tracked still counts for the day, but its code isn't kept on the account.
+    struct Gpc(&'static str);
+    impl Transport for Gpc {
+        fn send(&self, method: &str, path: &str, token: Option<&str>, body: Option<Vec<u8>>) -> Result<(u16, Vec<u8>)> {
+            if path != "/v1/signup" {
+                return Http::new(self.0).send(method, path, token, body);
+            }
+            let web: ureq::Agent = ureq::Agent::config_builder().http_status_as_error(false).build().into();
+            let mut r = web.post(format!("{}{path}?c=quiet", self.0)).header("content-type", "application/json").header("sec-gpc", "1").send(body.unwrap_or_default()).unwrap();
+            Ok((r.status().as_u16(), r.body_mut().read_to_vec().unwrap()))
+        }
+
+        fn host(&self) -> String {
+            Http::new(self.0).host()
+        }
+    }
+    // (A server of its own: this one has taken its hour's sign-ups from this address.)
+    let (url3, path3) = server_with(plaintext_server::Config { open_signup: true, stats_token: Some(TOKEN.into()), ..Default::default() });
+    join(Gpc(url3.leak()), "quiet", "pw", None, "t");
+    assert_eq!(count(&path3, "SELECT count FROM signup_counts WHERE campaign = 'quiet'"), 1);
+    assert_eq!(count(&path3, "SELECT COUNT(*) FROM accounts WHERE username = 'quiet' AND campaign IS NULL"), 1);
+
+    // A server without the stats token takes no steps.
+    let (url2, path2) = server_with(plaintext_server::Config { open_signup: true, ..Default::default() });
+    assert_eq!(web.post(format!("{url2}/v1/count")).send(visit("view").to_string()).unwrap().status().as_u16(), 404);
+    assert_eq!(count(&path2, "SELECT COUNT(*) FROM visit_counts"), 0);
+    join(Campaign(url2.leak(), "c=big"), "q1", "pw", None, "t");
+    assert_eq!(count(&path2, "SELECT COUNT(*) FROM accounts WHERE campaign IS NOT NULL"), 0, "nor keep campaign codes");
 }
 
 /// A proxy that rewrites `Host` makes the login after signup fail, but the

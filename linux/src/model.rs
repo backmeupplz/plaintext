@@ -141,6 +141,8 @@ pub struct Model {
     pub kit_step: RefCell<Option<String>>,
     /// Sign-outs waiting for the server: quitting waits for them (`busy`).
     signing_out: Cell<u32>,
+    /// Edits being saved on this device, after their editor closed: quitting waits for them too (`busy`).
+    pub saving: Cell<u32>,
     /// A lock came while a first-run signup was in flight: `add_account` finishes it, and no other add starts meanwhile.
     lock_waiting: Cell<bool>,
     /// The window is closed and waits, hidden, for `busy` to end; a lock meanwhile would end the session it waits
@@ -270,6 +272,7 @@ impl Model {
             adding: Cell::new(0),
             kit_step: RefCell::default(),
             signing_out: Cell::new(0),
+            saving: Cell::new(0),
             lock_waiting: Cell::new(false),
             closing: Cell::new(false),
             owner_checked: Cell::new(false),
@@ -486,9 +489,10 @@ impl Model {
         self.epoch.get()
     }
 
-    /// An unlock or a sign-out still waiting for the server: quitting now would leave its session open there.
+    /// An unlock or a sign-out still waiting for the server: quitting now would leave its session open there. Or an
+    /// edit not yet saved on this device, which quitting would lose.
     pub fn busy(&self) -> bool {
-        self.opening.get() > 0 || self.signing_out.get() > 0
+        self.opening.get() > 0 || self.signing_out.get() > 0 || self.saving.get() > 0
     }
 
     /// An added account whose onboarding hasn't finished yet.
@@ -1050,6 +1054,12 @@ impl Model {
         } else {
             Vec::new()
         };
+        self.requery();
+    }
+
+    /// Re-read the list alone, for the search typed: a search key changes nothing else `reload` reads, and reading it all
+    /// again (every item twice, Watchtower twice) took 15 to 25 ms a key with 1,400 items.
+    pub fn requery(&self) {
         let q = self.query.borrow().clone();
         let filter = self.filter.borrow().clone();
         let all = |archived: bool| self.core.items(None, None, q.clone(), archived);

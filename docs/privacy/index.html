@@ -2,10 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Privacy policy · Plaintext</title>
-<meta name="description" content="What Plaintext Cloud can and can&#x27;t see: your vaults stay ciphertext, no email is stored, Stripe, Apple or Google handle payments, and there are no ads, analytics or trackers.">
+<meta name="description" content="What Plaintext Cloud can and can&#x27;t see: your vaults stay ciphertext, no email is stored, Stripe, Apple or Google handle payments, there are no ads or third-party trackers, and the site counts its visits itself, without cookies.">
 <link rel="canonical" href="https://getplaintext.org/privacy/">
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/privacy/">
 <link rel="alternate" hreflang="fr" href="https://getplaintext.org/fr/privacy/">
@@ -17,12 +17,12 @@
 <link rel="preload" href="/fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/instrument-serif-italic.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css?v=2">
-<script type="module" src="/field.js?v=2"></script>
+<script type="module" src="/field.js?v=3"></script>
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Plaintext">
 <meta property="og:url" content="https://getplaintext.org/privacy/">
 <meta property="og:title" content="Privacy policy · Plaintext">
-<meta property="og:description" content="What Plaintext Cloud can and can&#x27;t see: your vaults stay ciphertext, no email is stored, Stripe, Apple or Google handle payments, and there are no ads, analytics or trackers.">
+<meta property="og:description" content="What Plaintext Cloud can and can&#x27;t see: your vaults stay ciphertext, no email is stored, Stripe, Apple or Google handle payments, there are no ads or third-party trackers, and the site counts its visits itself, without cookies.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -44,7 +44,7 @@
   </nav>
 </header>
 
-<main id="main" class="docs" data-say="the server only ever sees ciphertext|no email, no name, no phone number|no ads, analytics or trackers|Stripe is the merchant of record|delete your account with one command">
+<main id="main" class="docs" data-say="the server only ever sees ciphertext|no email, no name, no phone number|no ads and no third-party trackers|Stripe is the merchant of record|delete your account with one command">
   <div class="dochead">
     <p class="kicker" data-calm><b>cloud</b> &middot; privacy</p>
     <h1 data-calm>Privacy policy</h1>
@@ -58,8 +58,8 @@
     </ol>
   </nav>
   <article>
-<p class="note">This policy comes from Borodutch Labs Inc. and was last updated on December 16, 2026.</p>
-<p>Plaintext is built so that the server stores your vaults only as ciphertext, and Plaintext Cloud is that same open-source server, run by us at <code>vault.getplaintext.org</code>. This page lists what we can see or keep when you use it, and what goes to anyone else. There are no ads, analytics or trackers in the apps, the extension, the web app or this site.</p>
+<p class="note">This policy comes from Borodutch Labs Inc. and was last updated on December 18, 2026.</p>
+<p>Plaintext is built so that the server stores your vaults only as ciphertext, and Plaintext Cloud is that same open-source server, run by us at <code>vault.getplaintext.org</code>. This page lists what we can see or keep when you use it, and what goes to anyone else. There are no ads and no third-party analytics or trackers in the apps, the extension, the web app or this site. The apps and the extension count nothing, and this site counts anonymous visits itself (where you came from, which page and which button), without cookies or IP addresses, as <a href="#site">the section on this site</a> explains.</p>
 
 <h2 id="cannot">What we can't see</h2>
 <p>Every item, title, username, password, URL, note, passkey, vault name, inbox message and attachment is encrypted on your devices with keys that come from your password and your 128-bit Secret Key, and we never receive either of them. A copy of our whole database, whether stolen or handed over, holds your vaults only as ciphertext that nobody can read or crack without them. <a href="/docs/security/">The security model</a> explains how.</p>
@@ -74,7 +74,8 @@
 <li>Your plan: its name, its storage quota and when it ends. If you subscribe, also Stripe's ids for you as a customer and for your subscription, when you checked out, and how far your payments reach. If you subscribe in the App Store or Google Play, the subscription's id in that store (Apple's original transaction id or Google's purchase token), whether it's paid or being retried, and until when.</li>
 </ul>
 <p>Your IP address is used in memory to limit how often each address may sign up or fail to sign in. A sign-in that waits for your security key keeps the address it came from until the sign-in finishes, or for up to about 15 minutes if it doesn't, so you can see where it came from when you approve it. Like the rest of the database, that address can end up in a backup. Neither the server nor the proxy in front of it logs requests. The server's own log records billing events by account id and Stripe's and the stores' ids, so we can fix a payment that went wrong, and those lines are kept for about 30 days.</p>
-<p>The server also counts new accounts: how many are made each day, and, when the link someone followed to sign up carried a campaign code (<code>c</code> or <code>utm_campaign</code> on a link to this site or the web app), how many each day came with each code. That's how we see which of our posts and ads bring people in without tracking anyone. The code is never saved with your account: the server only adds one to that code's total for the day, nothing in the totals says who anyone is, and only we can read them.</p>
+<p>The server also counts new accounts: how many are made each day, and, when the link someone followed to sign up carried a campaign code (<code>c</code> or <code>utm_campaign</code> on a link to this site or the web app), how many each day came with each code. That's how we see which of our posts and ads bring people in.</p>
+<p>That code is saved with your account, unless your browser sends Global Privacy Control or Do Not Track, and it's the only thing kept about how you found us. With it the server counts, for the people who signed up on the same day with the same code, how many went on to save an item of their own, how many paid and how many renewed. Those totals never show what any one person did: a count under five, or within five of everyone in the group, shows only as a range, nothing in them says who anyone is, and only we can read them.</p>
 
 <h2 id="where">Where it's kept</h2>
 <p>The server runs on a dedicated machine we rent from Hetzner in a data center in Germany. Its data is backed up every night, encrypted, to Amazon S3 in Frankfurt, Germany, and we keep the last 14 of those backups. The server also keeps an hourly copy of its database on the same disk. Files you attach are kept, already encrypted, in Amazon S3 in Frankfurt as well. When a file is deleted or replaced, or its account is deleted, its encrypted bytes stay there for 30 more days, so that a restored backup can still find them, and are then removed for good.</p>
@@ -84,7 +85,10 @@
 <p>When you subscribe in the App Store or Google Play instead, Apple or Google sells you the subscription and keeps your payment details under its own privacy policy. The app sends our server Apple's signed record of the purchase, or Google Play's purchase token, which the server looks up with Google, and the stores tell the server when the subscription changes.</p>
 
 <h2 id="site">This site and the web app</h2>
-<p>getplaintext.org, including the web app at <a href="/app/">getplaintext.org/app</a> and the page that opens share links, is a static site served by GitHub Pages through Cloudflare, so both of them see the requests for its pages, including your IP address, as any web host does. We set no cookies, though Cloudflare may set its own to keep bots out. The web app keeps your Secret Key, sealed under your password, and its encrypted copies of your vaults in your browser's own storage, and talks only to the server you sign in to.</p>
+<p>getplaintext.org, including the web app at <a href="/app/">getplaintext.org/app</a> and the page that opens share links, is a static site served by GitHub Pages through Cloudflare, so both of them see the requests for its pages, including your IP address, as any web host does. We set no cookies, though Cloudflare may set its own to keep bots out.</p>
+<p>This site counts its own visits, so we can see where people find it and where they lose interest. When you open one of its pages, a small script of ours keeps a note of your visit in your browser's session storage, which is gone when you close the tab. It sends our server each step your visit reaches, once: that you arrived, stayed about 10 seconds or scrolled halfway, saw the pricing, the docs, this policy or the terms, clicked through to an app store, a download or the web app, and opened and finished the web app's sign-up form.</p>
+<p>With each step it sends only where the visit came from (the name of the site that linked here, or the <code>utm_source</code> or <code>ref</code> on the link), the first page you opened, the link's campaign code if it had one, whether you're on a phone, a tablet or a computer, and your country, which the page asks Cloudflare for. The server adds one to that day's count for those values and keeps nothing else: no IP address, no browser details, no full page address, and no cookie or id that could tie two visits together or a visit to an account. Those daily counts are deleted after 90 days.</p>
+<p>The web app adds only its two sign-up steps, and only for a Plaintext Cloud account, with nothing but where the visit came from and its campaign code. Nothing is counted inside your vault, on the page that opens share links, on the page you see after paying, or in the apps and the extension. If your browser sends Global Privacy Control or Do Not Track, nothing is sent at all. Links to the App Store and Google Play carry the same source and campaign, so the stores' own reports show us how many installs came from each. The web app keeps your Secret Key, sealed under your password, and its encrypted copies of your vaults in your browser's own storage, and talks only to the server you sign in to.</p>
 
 <h2 id="apps">The apps</h2>
 <p>The apps, the extension and the command line talk only to the server you sign in to, with the one exception below. They don't fetch website icons or send us crash reports, though the app store you install from may share crash reports with us if your settings allow it. If you turn on <em>Check for breached passwords</em> in Watchtower, or run <code>plaintext watchtower --breaches</code>, your device asks Have I Been Pwned's Pwned Passwords service about each password by sending only the first five characters of its SHA-1 hash, never the password itself.</p>

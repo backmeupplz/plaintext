@@ -1,0 +1,23 @@
+{
+  "description": {
+    "message": "Plaintext kasalarından giriş bilgisi doldurur, kaydeder. Sunucular görmeden cihazda kuantum sonrası şifrelenir."
+  },
+  "fill": {
+    "message": "Bu sayfa için en iyi giriş bilgisini doldur"
+  },
+  "open": {
+    "message": "Plaintext’i aç"
+  },
+  "signIn": {
+    "message": "Plaintext ile oturum aç"
+  },
+  "close": {
+    "message": "Kapat"
+  },
+  "openFromMenu": {
+    "message": "Bir giriş bilgisi seçmek için Plaintext’i tarayıcının menüsünde Uzantılar altından açın."
+  },
+  "openFromToolbar": {
+    "message": "Bir giriş bilgisi seçmek için araç çubuğunda Plaintext’e tıklayın ya da en iyisini doldurmak için $1 tuşlarına basın."
+  }
+}

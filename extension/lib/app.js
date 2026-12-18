@@ -65,9 +65,9 @@ export function appMode(native, copied) {
       case 'signupField':
         return chrome.tabs.sendMessage(msg.tabId, { action: 'signupField' }, { frameId: 0 }).then((r) => r === true, () => false)
       case 'fillPassword': {
-        if (!(await tabPage(msg.tabId))) throw fail('refused', 'Plaintext fills only web pages (http and https).')
+        if (!(await tabPage(msg.tabId))) throw fail('refused', /* i18n */ 'Plaintext fills only web pages (http and https).')
         const r = await fillTab(msg.tabId, { action: 'fillNew', password: msg.password })
-        if (r?.result !== 'filled') throw fail('no_form', 'This page has no new-password field to fill.')
+        if (r?.result !== 'filled') throw fail('no_form', /* i18n */ 'This page has no new-password field to fill.')
         // Offered now, not only after the page's submit, which a script-driven sign-up may never send.
         const page = await tabPage(msg.tabId)
         if (page) await offerSave(msg.tabId, page, r.username, msg.password, true)
@@ -96,7 +96,7 @@ export function appMode(native, copied) {
         // nothing is saved; a login for it saved since, refused; the app not answering, kept for the next try.
         if (!p.typed) {
           const now = await offerFor(p.page)(p.username, p.password)
-          if (now && now.offer == null) throw fail('locked', 'Unlock the Plaintext app first, then save the login again.')
+          if (now && now.offer == null) throw fail('locked', /* i18n */ 'Unlock the Plaintext app first, then save the login again.')
           if (!now || !updates(now, false)) await dropPending(msg.tabId)
           if (!now) return null
           if (!updates(now, false)) throw stale()
@@ -107,7 +107,7 @@ export function appMode(native, copied) {
         return { saved: true }
       }
     }
-    throw fail('refused', 'Do this in the Plaintext app.')
+    throw fail('refused', /* i18n */ 'Do this in the Plaintext app.')
   }
 
   /** The keyboard shortcut: the page's best login, or the popup. */

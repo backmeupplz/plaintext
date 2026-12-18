@@ -97,7 +97,9 @@ swap() { # file from to -> from replaced by to, failing unless it was there
 }
 wasm=$(put "$out/plaintext_wasm_bg.wasm")
 glue=$(put "$out/plaintext_wasm.js")
-cp "$root/viewer/viewer.js" "$root/viewer/style.css" "$root/viewer/index.html" "$out/"
+cp "$root/viewer/viewer.js" "$root/viewer/i18n.js" "$root/viewer/style.css" "$root/viewer/index.html" "$out/"
+i18n=$(put "$out/i18n.js")
+swap "$out/viewer.js" "'./i18n.js'" "'./$i18n'"
 swap "$out/viewer.js" "'./plaintext_wasm.js'" "'./$glue'"
 swap "$out/viewer.js" "'plaintext_wasm_bg.wasm'" "'$wasm'"
 js=$(put "$out/viewer.js")

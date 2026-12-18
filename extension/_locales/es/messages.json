@@ -1,0 +1,23 @@
+{
+  "description": {
+    "message": "Rellena y guarda credenciales con cifrado poscuántico en tus dispositivos, antes de que las vea ningún servidor."
+  },
+  "fill": {
+    "message": "Rellenar la mejor credencial para esta página"
+  },
+  "open": {
+    "message": "Abrir Plaintext"
+  },
+  "signIn": {
+    "message": "Iniciar sesión con Plaintext"
+  },
+  "close": {
+    "message": "Cerrar"
+  },
+  "openFromMenu": {
+    "message": "Abre Plaintext desde el menú del navegador, en Extensiones, para elegir una credencial."
+  },
+  "openFromToolbar": {
+    "message": "Haz clic en Plaintext en la barra de herramientas para elegir una credencial, o pulsa $1 para rellenar la mejor."
+  }
+}

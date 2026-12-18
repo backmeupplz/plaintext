@@ -1,0 +1,23 @@
+{
+  "description": {
+    "message": "Mengisi dan menyimpan info masuk brankas Plaintext, dienkripsi pascakuantum di perangkat sebelum dilihat server."
+  },
+  "fill": {
+    "message": "Isi info masuk terbaik untuk halaman ini"
+  },
+  "open": {
+    "message": "Buka Plaintext"
+  },
+  "signIn": {
+    "message": "Masuk dengan Plaintext"
+  },
+  "close": {
+    "message": "Tutup"
+  },
+  "openFromMenu": {
+    "message": "Buka Plaintext dari menu browser, di bagian Ekstensi, untuk memilih info masuk."
+  },
+  "openFromToolbar": {
+    "message": "Klik Plaintext di toolbar untuk memilih info masuk, atau tekan $1 untuk mengisi yang terbaik."
+  }
+}

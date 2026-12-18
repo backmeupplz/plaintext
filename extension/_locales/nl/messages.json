@@ -1,0 +1,23 @@
+{
+  "description": {
+    "message": "Vult en bewaart logins uit Plaintext-kluizen, post-kwantum versleuteld op je apparaten voordat servers ze zien."
+  },
+  "fill": {
+    "message": "De best passende login voor deze pagina invullen"
+  },
+  "open": {
+    "message": "Plaintext openen"
+  },
+  "signIn": {
+    "message": "Inloggen met Plaintext"
+  },
+  "close": {
+    "message": "Sluiten"
+  },
+  "openFromMenu": {
+    "message": "Open Plaintext via het browsermenu, onder Extensies, om een login te kiezen."
+  },
+  "openFromToolbar": {
+    "message": "Klik op Plaintext in de werkbalk om een login te kiezen, of druk op $1 om de best passende in te vullen."
+  }
+}

@@ -1,5 +1,6 @@
 // Small helpers shared by the popup and the settings page.
 import { icon } from './icons.js'
+import { t } from './i18n.js'
 
 export { icon }
 
@@ -14,7 +15,7 @@ export async function ask(action, data = {}) {
   if (backend) return backend(action, data)
   // No answer, or none coming (the browser stopped the background meanwhile): not the browser's own words.
   const r = await chrome.runtime.sendMessage({ action, ...data }).catch(() => null)
-  if (!r) throw Object.assign(new Error('Plaintext is restarting. Try again.'), { name: 'busy' })
+  if (!r) throw Object.assign(new Error(t('Plaintext is restarting. Try again.')), { name: 'busy' })
   if (r.error) throw Object.assign(new Error(r.error.message), r.error) // `was` too, from putItem
   return r.ok
 }
@@ -45,12 +46,12 @@ export const iconButton = (name, label, onclick, cls = 'icon-btn') => el('button
  *  (where that's known), and whose account its passkeys may sync through. Not "Touch ID" on a
  *  Mac: a Mac mini or Studio without a Touch ID keyboard asks for the Mac's password instead. */
 export const PLATFORM = /^(iPhone|iPad)/.test(navigator.platform) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) // iPadOS says it's a Mac
-  ? { name: 'a passkey', how: 'Face ID or Touch ID', sync: 'Apple account' }
+  ? { name: 'a passkey', how: /* i18n */ 'Face ID or Touch ID', sync: /* i18n */ 'Apple account' }
   : /^Mac/.test(navigator.platform)
-  ? { name: 'a passkey', how: 'Touch ID or your Mac password', sync: 'Apple or Google account' }
+  ? { name: 'a passkey', how: /* i18n */ 'Touch ID or your Mac password', sync: /* i18n */ 'Apple or Google account' }
   : /^Win/.test(navigator.platform)
-    ? { name: 'Windows Hello', how: 'Windows Hello', sync: 'Google or Microsoft account' }
-    : { name: 'a passkey', sync: 'Google account' }
+    ? { name: 'Windows Hello', how: /* i18n */ 'Windows Hello', sync: /* i18n */ 'Google or Microsoft account' }
+    : { name: 'a passkey', sync: /* i18n */ 'Google account' }
 
 /** *Send feedback…* (UI.md "Feedback"): the email core/src/feedback.rs writes for the apps and the CLI, word for
  *  word (their tests pin the same text). Only whether each server is Plaintext Cloud is written, never its address. */
@@ -95,10 +96,10 @@ export function sendFeedback(about, toast, sameTab = false, keep = (t) => naviga
   const f = feedbackMail({ os: browserName(), language: navigator.language, ...about })
   if (sameTab) el('a', { href: f.url }).click()
   else window.open(f.url, '_blank', 'noopener')
-  toast('No email opened? Copy the address and details, then paste them into an email.', {
-    label: 'Copy',
+  toast(t('No email opened? Copy the address and details, then paste them into an email.'), {
+    label: t('Copy'),
     run: () =>
-      keep(f.text).then(() => (Promise.resolve(globalThis.chrome?.alarms?.clear('clear-clipboard')).catch(() => {}), toast(`Copied. Send them to ${SUPPORT}.`)), () => toast(`Write to ${SUPPORT}.`)),
+      keep(f.text).then(() => (Promise.resolve(globalThis.chrome?.alarms?.clear('clear-clipboard')).catch(() => {}), toast(t('Copied. Send them to {email}.', { email: SUPPORT }))), () => toast(t('Write to {email}.', { email: SUPPORT }))),
   })
 }
 
@@ -106,30 +107,35 @@ export function sendFeedback(about, toast, sameTab = false, keep = (t) => naviga
 export function useKeys(kinds) {
   const passkey = kinds.includes('passkey')
   const key = kinds.includes('key')
-  return passkey && key ? `Use ${PLATFORM.name} or my security key` : passkey ? `Use ${PLATFORM.name}` : 'Use my security key'
+  const hello = PLATFORM.name === 'Windows Hello'
+  if (passkey && key) return hello ? t('Use Windows Hello or my security key') : t('Use a passkey or my security key')
+  return passkey ? (hello ? t('Use Windows Hello') : t('Use a passkey')) : t('Use my security key')
 }
 
 /** People-facing wording for what went wrong. */
 export function explain(e) {
   switch (e?.name) {
     case 'network':
-      return "Couldn't reach your Plaintext server. Check your connection, then try again."
+      return t("Couldn't reach your Plaintext server. Check your connection, then try again.")
     case 'tampered':
-      return e.message?.includes('match') ? e.message : "That password didn't match. Check it, then try again. If you changed your password on another device, add this account again in Settings."
+      return e.message?.includes('match') ? t(e.message) : t("That password didn't match. Check it, then try again. If you changed your password on another device, add this account again in Settings.")
     case 'signed_out':
-      return e.message?.startsWith('Your session ended') ? e.message : 'Your session ended. Unlock Plaintext again.'
+      return e.shown ? e.message : e.message?.startsWith('Your session ended') ? say(e) : t('Your session ended. Unlock Plaintext again.')
     case 'bad_secret_key':
-      return "That Secret Key doesn't look right. It starts with A1- and is on your Emergency Kit."
+      return t("That Secret Key doesn't look right. It starts with A1- and is on your Emergency Kit.")
     default:
-      return e?.message || 'Something went wrong. Try again.'
+      return e?.message ? say(e) : t('Something went wrong. Try again.')
   }
 }
 
 /** A sync problem for people: without the CLI hint it can end with (the
  *  popup has its own Leave). */
-export function problemText(text) {
-  return text.split(' (plaintext ')[0]
+export function problemText(p) {
+  return p.tpl ? say(p) : t(p.text.split(' (plaintext ')[0])
 }
+/** A message the background made from a template (tabs.js fail, said) in this language; an `error` in it is the
+ *  core's English, translated too. Else its English text, looked up. */
+const say = (m) => (m.tpl ? t(m.tpl, m.vars?.error ? { ...m.vars, error: t(String(m.vars.error).split(' (plaintext ')[0]) } : m.vars) : t(m.message))
 
 /** A tile with the title's first letter on a tint from the title (never a favicon). */
 export function monogram(title) {
@@ -164,14 +170,14 @@ export async function copy(text, say, viaApp = false) {
     try {
       await navigator.clipboard.writeText(text)
     } catch {
-      say("Couldn't copy. Select the text and copy it yourself.")
+      say(t("Couldn't copy. Select the text and copy it yourself."))
       return false
     }
     // Copied, but nothing will clear it: say so rather than that copying failed.
     s = await ask('copied').catch(() => null)
   }
   // 0: the app is set never to clear it.
-  say(s == null ? "Copied. Plaintext couldn't set it to clear, so clear the clipboard yourself." : typeof s === 'string' ? s : s === 0 ? 'Copied.' : `Copied. Clears in ${typeof s === 'number' ? s : CLEAR_S} s.`)
+  say(s == null ? t("Copied. Plaintext couldn't set it to clear, so clear the clipboard yourself.") : typeof s === 'string' ? t(s) : s === 0 ? t('Copied.') : t('Copied. Clears in {seconds} s.', { seconds: typeof s === 'number' ? s : CLEAR_S }))
   return true
 }
 
@@ -182,10 +188,9 @@ export async function copy(text, say, viaApp = false) {
  *  then continue here. Or type a recovery code. `done(result)` runs once signed in. */
 export function keyStep(w, done) {
   const host = new URL(w.server).host
-  const who = w.key.startsWith('new@') ? `Your account on ${host}` : `${w.key.split('@')[0]} on ${host}`
   const code = el('input', { type: 'text', id: 'recovery', class: 'mono', autocomplete: 'off', spellcheck: 'false', placeholder: 'xxxxx-xxxxx-xxxxx-xxxxx' })
   const err = el('p', { class: 'error', role: 'alert' })
-  const go = el('button', { type: 'submit' }, 'Continue')
+  const go = el('button', { type: 'submit' }, t('Continue'))
   const finish = async (data, btn) => {
     busy(btn, true)
     err.textContent = ''
@@ -202,8 +207,8 @@ export function keyStep(w, done) {
   const page = el(
     'div',
     { hidden: true },
-    el('button', { type: 'button', onclick: () => (globalThis.chrome?.tabs ? chrome.tabs.create({ url: w.page }) : open(w.page, '_blank', 'noopener')) }, 'Approve on my server’s page instead'),
-    el('p', { class: 'muted small-text' }, 'That page asks your key on your server’s own site. Touch the key there, then come back here and continue. Only approve a sign-in you just started yourself.'),
+    el('button', { type: 'button', onclick: () => (globalThis.chrome?.tabs ? chrome.tabs.create({ url: w.page }) : open(w.page, '_blank', 'noopener')) }, t('Approve on my server’s page instead')),
+    el('p', { class: 'muted small-text' }, t('That page asks your key on your server’s own site. Touch the key there, then come back here and continue. Only approve a sign-in you just started yourself.')),
   )
   const fallBack = (why) => {
     page.hidden = false
@@ -227,23 +232,29 @@ export function keyStep(w, done) {
           assertion = await touchKey(w.request)
         } catch (x) {
           busy(touch, false)
-          return fallBack(x?.name === 'NotAllowedError' ? 'Your security key didn’t answer. Try again, or approve on your server’s page.' : 'This browser won’t ask your security key for this server here.')
+          return fallBack(x?.name === 'NotAllowedError' ? t('Your security key didn’t answer. Try again, or approve on your server’s page.') : t('This browser won’t ask your security key for this server here.'))
         }
         await finish({ assertion }, touch)
       },
     },
     icon('key-round'),
-    'Use my security key',
+    t('Use my security key'),
   )
   const usable = w.request?.allow?.length > 0
   if (!usable) page.hidden = false
   return el(
     'form',
     { class: 'key-step', onsubmit: (e) => (e.preventDefault(), finish({ recovery: code.value.trim() }, go)) },
-    el('p', {}, `${who} needs your security key to sign in on this browser. After you use the key here, or a recovery code, this browser is remembered.`),
+    el(
+      'p',
+      {},
+      w.key.startsWith('new@')
+        ? t('Your account on {server} needs your security key to sign in on this browser. After you use the key here, or a recovery code, this browser is remembered.', { server: host })
+        : t('{name} on {server} needs your security key to sign in on this browser. After you use the key here, or a recovery code, this browser is remembered.', { name: w.key.split('@')[0], server: host }),
+    ),
     usable && touch,
     page,
-    el('label', { for: 'recovery' }, 'Or use a recovery code'),
+    el('label', { for: 'recovery' }, t('Or use a recovery code')),
     code,
     err,
     go,
@@ -277,7 +288,7 @@ const random = (n) => crypto.getRandomValues(new Uint8Array(n))
 const url64 = (s) => s.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 export const named = (name, message) => Object.assign(new Error(message), { name })
 /** What keys of these kinds are called in messages. */
-export const noun = (kinds) => (kinds.includes('passkey') ? (kinds.includes('key') ? 'security key or passkey' : 'passkey') : 'security key')
+export const noun = (kinds) => (kinds.includes('passkey') ? (kinds.includes('key') ? t('security key or passkey') : t('passkey')) : t('security key'))
 /** Whether the browser has an authenticator of the computer's own. globalThis: a browser with
  *  WebAuthn turned off has no PublicKeyCredential, and the rest of the page must still work. */
 export const platformAuthenticator = () => globalThis.PublicKeyCredential?.isUserVerifyingPlatformAuthenticatorAvailable?.().catch(() => false) ?? Promise.resolve(false)
@@ -303,10 +314,10 @@ export async function keySecret(rpId, allow) {
   })
   const kind = allow.find((x) => x.cred === b64(a.rawId))?.kind
   const out = a.getClientExtensionResults().prf?.results?.first
-  if (!out) throw named('no_prf', kind === 'passkey' ? 'This passkey can’t unlock Plaintext in this browser.' : 'This security key can’t unlock Plaintext. A FIDO2 key with a PIN, such as a YubiKey 5, can.')
+  if (!out) throw named('no_prf', kind === 'passkey' ? t('This passkey can’t unlock Plaintext in this browser.') : t('This security key can’t unlock Plaintext. A FIDO2 key with a PIN, such as a YubiKey 5, can.'))
   // authenticatorData's flags byte: 0x04 is "user verified", the PIN (or Touch ID…).
   if (!(new Uint8Array(a.response.authenticatorData)[32] & 4))
-    throw named('no_uv', kind === 'passkey' ? 'Your passkey didn’t check that it’s you, so it can’t unlock Plaintext.' : 'Your security key didn’t check its PIN, so it can’t unlock Plaintext.')
+    throw named('no_uv', kind === 'passkey' ? t('Your passkey didn’t check that it’s you, so it can’t unlock Plaintext.') : t('Your security key didn’t check its PIN, so it can’t unlock Plaintext.'))
   return { cred: b64(a.rawId), output: b64(out) }
 }
 
@@ -337,9 +348,9 @@ export async function makeKey(req, kind) {
     },
   })
   if (c.getClientExtensionResults().prf?.enabled !== true) {
-    if (!passkey) throw named('no_prf', 'This security key can’t unlock Plaintext. A FIDO2 key with a PIN, such as a YubiKey 5, can.')
+    if (!passkey) throw named('no_prf', t('This security key can’t unlock Plaintext. A FIDO2 key with a PIN, such as a YubiKey 5, can.'))
     forgetPasskey(req.rpId, b64(c.rawId))
-    throw named('no_prf', `Your browser saved a passkey that can’t unlock Plaintext. A security key can. If your password manager lists a passkey for ${req.rpId}, you can delete it there.`)
+    throw named('no_prf', t('Your browser saved a passkey that can’t unlock Plaintext. A security key can. If your password manager lists a passkey for {site}, you can delete it there.', { site: req.rpId }))
   }
   const cred = b64(c.rawId)
   const transports = c.response.getTransports?.()
@@ -358,15 +369,16 @@ export async function makeKey(req, kind) {
 
 /** What went wrong asking a key of these kinds; `why`: what to say when the browser refuses to ask. */
 export function keyError(x, kinds, why = '') {
-  const what = noun(kinds)
+  // Whole sentences for each kind, so each language words them its own way.
+  const pick = (key, passkey, both) => (kinds.includes('passkey') ? (kinds.includes('key') ? both : passkey) : key)
   switch (x?.name) {
     case 'NotAllowedError':
-      return `Your ${what} didn’t answer, or the request was cancelled. Try again.`
+      return pick(t('Your security key didn’t answer, or the request was cancelled. Try again.'), t('Your passkey didn’t answer, or the request was cancelled. Try again.'), t('Your security key or passkey didn’t answer, or the request was cancelled. Try again.'))
     case 'InvalidStateError':
-      return `This ${what} already unlocks this account here.`
+      return pick(t('This security key already unlocks this account here.'), t('This passkey already unlocks this account here.'), t('This security key or passkey already unlocks this account here.'))
     case 'SecurityError':
     case 'NotSupportedError':
-      return `This browser won’t let Plaintext use a ${what}.${why}`
+      return pick(t('This browser won’t let Plaintext use a security key.'), t('This browser won’t let Plaintext use a passkey.'), t('This browser won’t let Plaintext use a security key or passkey.')) + why
     default:
       return explain(x)
   }

@@ -24,6 +24,7 @@
 import init, { Account, Pairing, checkPassword, deviceCode, generate, insecureUrl, isPairingCode, isVerifyCode, itemKinds, itemTemplate, maxAttachment, newItemId, openForKey, openSecretKey, parseDeviceCode, qrCode, readQr, resealSecretKey, sealForKey, strength, totp, Watchtower } from './pkg/plaintext_wasm.js'
 import { send } from './lib/net.js'
 import { b64, useBackend } from './lib/ui.js'
+import { t } from './lib/i18n.js'
 
 export { deviceCode, generate, insecureUrl, isPairingCode, isVerifyCode, itemKinds, itemTemplate, maxAttachment, newItemId, parseDeviceCode, qrCode, readQr, strength, totp }
 
@@ -49,7 +50,7 @@ const SIGNIN_FOR_MS = 5 * 60_000
 
 /** Load the core, after checking its bytes against the hash index.html pins. */
 export const ready = (async () => {
-  if (!crypto.subtle) throw new Error('Plaintext needs a secure connection: open this page over https://.')
+  if (!crypto.subtle) throw new Error(/* i18n */ 'Plaintext needs a secure connection: open this page over https://.')
   // Packaged with the extension, whose store signs it: no hash to check, nor any cache to get around.
   if (EXTENSION) return void (await init({ module_or_path: new URL('pkg/plaintext_wasm_bg.wasm', import.meta.url) }))
   // Its file's name carries its hash (wasm/web.sh), so no cache can hand this page another build's.
@@ -61,7 +62,7 @@ export const ready = (async () => {
   }
   // A cache holding bad bytes under that name would outlive a reload, so ask the server itself once.
   const bytes = (await load('default')) ?? (await load('reload'))
-  if (!bytes) throw new Error("Plaintext's code didn't match its published hash, so it wasn't started. Reload the page; if this keeps happening, tell us.")
+  if (!bytes) throw new Error(/* i18n */ "Plaintext's code didn't match its published hash, so it wasn't started. Reload the page; if this keeps happening, tell us.")
   await init({ module_or_path: bytes })
 })()
 
@@ -93,7 +94,7 @@ let accountsCache = []
 // some writes run inside a call), so a key added in the full view at the very moment Settings adds another could
 // lose one; take that lock around each read-modify-write if that's ever seen.
 async function saveAccounts(list) {
-  if (!held) throw fail('busy', 'Plaintext is open in another tab.')
+  if (!held) throw fail('busy', /* i18n */ 'Plaintext is open in another tab.')
   accountsCache = list
   await set('accounts', list)
 }
@@ -142,7 +143,7 @@ function keyOf(username, server) {
   if (EXTENSION) return `${username}@${u.host}`
   return `${username}@${u.protocol}//${u.host}${u.pathname.replace(/\/+$/, '')}`
 }
-const TAKEN_OVER = 'Plaintext was opened in another tab while this was saving, so the change may not have been kept. Check it there.'
+const TAKEN_OVER = /* i18n */ 'Plaintext was opened in another tab while this was saving, so the change may not have been kept. Check it there.'
 const base = (server) => server.trim().replace(/\/+$/, '')
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1)
 
@@ -151,15 +152,15 @@ function checkServer(server) {
   try {
     u = new URL(server)
   } catch {
-    throw fail('refused', "That doesn't look like a server address. It looks like https://vault.example.com.")
+    throw fail('refused', /* i18n */ "That doesn't look like a server address. It looks like https://vault.example.com.")
   }
-  if (u.protocol !== 'https:' && u.protocol !== 'http:') throw fail('refused', 'A server address starts with https://.')
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') throw fail('refused', /* i18n */ 'A server address starts with https://.')
   // The extension's pages reach any server, as its background does, which takes the same addresses.
-  if (EXTENSION && insecureUrl(server)) throw fail('refused', "That address isn't https://. Plain http:// works only on this computer and private networks, because anyone on the way could take over the sign-in.")
+  if (EXTENSION && insecureUrl(server)) throw fail('refused', /* i18n */ "That address isn't https://. Plain http:// works only on this computer and private networks, because anyone on the way could take over the sign-in.")
   if (EXTENSION) return
   // Browsers let an https:// page reach plain http:// only on this computer.
   if (insecureUrl(server) || (u.protocol === 'http:' && !['localhost', '127.0.0.1'].includes(u.hostname))) {
-    throw fail('refused', "That address isn't https://. The web app reaches plain http:// only on this computer; for a server on your network, give it an https:// address (a Tailscale name gets one for free).")
+    throw fail('refused', /* i18n */ "That address isn't https://. The web app reaches plain http:// only on this computer; for a server on your network, give it an https:// address (a Tailscale name gets one for free).")
   }
 }
 
@@ -202,14 +203,16 @@ function stillOurs(at, server, account) {
   if (locks === at && held) return
   endSession(server, account.token())
   account.free()
-  throw fail('signed_out', held ? 'Plaintext locked meanwhile. Unlock it again.' : 'Plaintext was opened in another tab meanwhile.')
+  throw fail('signed_out', held ? /* i18n */ 'Plaintext locked meanwhile. Unlock it again.' : /* i18n */ 'Plaintext was opened in another tab meanwhile.')
 }
 
 /** The server's notice, until it's dismissed (`dismissNotice`): said to be from the server, as plain text. */
 function notice(key, acct) {
   const n = JSON.parse(acct.notice())
   const server = accountsCache.find((a) => a.key === key)?.server
-  return n ? [{ key, text: `A notice from ${server ? hostOf(server) : 'your server'}: ${n.text}`, notice: n.id, url: n.url }] : []
+  if (!n) return []
+  const text = server ? t('A notice from {server}: {text}', { server: hostOf(server), text: n.text }) : t('A notice from your server: {text}', { text: n.text })
+  return [{ key, text, notice: n.id, url: n.url }]
 }
 
 /** A freshly signed-in account: merge this device's copies, then sync. */
@@ -226,7 +229,7 @@ async function settle(key, acct, at, server) {
   if (copies)
     await acct.loadLocal(copies).catch((e) => {
       unmerged.add(key)
-      problems.push({ key, text: `This device's saved copy couldn't be merged, so changes you make here aren't kept on this device: ${e.message}` })
+      problems.push({ key, text: t("This device's saved copy couldn't be merged, so changes you make here aren't kept on this device: {error}", { error: t(e.message) }) })
     })
   // Once it's in `open`, a lock signs it out like any other.
   stillOurs(at, server, acct)
@@ -237,7 +240,7 @@ async function settle(key, acct, at, server) {
   try {
     problems.push(...(await syncOne(key, acct)))
   } catch (e) {
-    problems.push({ key, text: e.name === 'network' ? "Couldn't reach the server to sync; showing what this device has." : `Couldn't sync: ${e.message}` })
+    problems.push({ key, text: e.name === 'network' ? t("Couldn't reach the server to sync; showing what this device has.") : t("Couldn't sync: {error}", { error: t(e.message) }) })
   }
   return problems
 }
@@ -318,7 +321,7 @@ function ended(key) {
 /** The account `key` names, unlocked. */
 function acct(key) {
   const a = open.get(key)
-  if (!a) throw fail('signed_out', 'That account is locked. Unlock Plaintext again.')
+  if (!a) throw fail('signed_out', /* i18n */ 'That account is locked. Unlock Plaintext again.')
   return a
 }
 
@@ -675,9 +678,9 @@ const handlers = {
     try {
       r = await send('GET', `${server}/v1/info`)
     } catch {
-      throw fail('network', `Couldn't reach ${hostOf(server)}. Check the address and your connection. A server of your own needs a Plaintext release newer than 0.1.2 to work with the web app.`)
+      throw fail('network', t("Couldn't reach {server}. Check the address and your connection. A server of your own needs a Plaintext release newer than 0.1.2 to work with the web app.", { server: hostOf(server) }))
     }
-    if (r[0] !== 200) throw fail('server', `${hostOf(server)} doesn't look like a Plaintext server.`)
+    if (r[0] !== 200) throw fail('server', t("{server} doesn't look like a Plaintext server.", { server: hostOf(server) }))
     return { ...JSON.parse(new TextDecoder().decode(r[1])), server }
   },
 
@@ -687,7 +690,7 @@ const handlers = {
     checkServer(server)
     const at = locks
     const code = invite?.trim().startsWith('plaintext:invite:') ? invite.trim().slice(17).split(':')[0] : invite
-    // A campaign code rides on the sign-up request alone, where the server only counts it (`/v1/stats`).
+    // A campaign code rides on the sign-up request alone, where the server counts it and keeps it on the account (`/v1/stats`).
     const via = /^[\w-]{1,64}$/.test(campaign ?? '') ? (m, url, ...rest) => net(m, url.endsWith('/v1/signup') ? `${url}?c=${campaign}` : url, ...rest) : net
     const r = await serial(() => (fresh(), Account.signup(via, server, username, password, code || null, DEVICE)))
     const secretKey = r.secretKey()
@@ -695,7 +698,7 @@ const handlers = {
     let added = null
     let warning = r.warning() ?? null
     // The account exists now: whatever fails here, the Secret Key still reaches the kit.
-    if (account) added = await serial(() => addAccount(account, server, r.sealedSecretKey(), at)).catch((e) => ((warning = `Your account was created, but this browser couldn't keep it (${e.message}). Save your Emergency Kit, then sign in with it.`), null))
+    if (account) added = await serial(() => addAccount(account, server, r.sealedSecretKey(), at)).catch((e) => ((warning = t("Your account was created, but this browser couldn't keep it ({error}). Save your Emergency Kit, then sign in with it.", { error: t(e.message) })), null))
     return { secretKey, server, username: username.trim(), key: added?.key ?? null, problems: added?.problems ?? [], warning }
   },
 
@@ -718,13 +721,13 @@ const handlers = {
       added = await serial(() => (fresh(), Account.add(net, server, password, secretKey, DEVICE)))
     } catch (e) {
       // The account is found by the Secret Key alone, so a wrong password comes back as a 401.
-      if (e.name === 'tampered' || e.name === 'signed_out') throw fail('tampered', "That password and Secret Key don't match an account on this server. Check both, then try again.")
+      if (e.name === 'tampered' || e.name === 'signed_out') throw fail('tampered', /* i18n */ "That password and Secret Key don't match an account on this server. Check both, then try again.")
       throw e
     }
     const p = added.pending()
     if (p && (locks !== at || !held)) {
       p.free()
-      throw fail('signed_out', 'Plaintext locked meanwhile. Unlock it again.')
+      throw fail('signed_out', /* i18n */ 'Plaintext locked meanwhile. Unlock it again.')
     }
     if (p) return keyStepFor(keyOf('new', server), server, p, added.sealedSecretKey())
     return { ok: true, ...(await serial(() => addAccount(added.account(), server, added.sealedSecretKey(), at))) }
@@ -740,7 +743,7 @@ const handlers = {
     const p = await Pairing.start(net, server, DEVICE)
     if (locks !== at || g !== pairGen) {
       p.free()
-      throw fail('expired', 'This code was replaced. Show a new one.')
+      throw fail('expired', /* i18n */ 'This code was replaced. Show a new one.')
     }
     dropPairing()
     pairing = p
@@ -751,7 +754,7 @@ const handlers = {
    *  queue, since it touches no account and would hold every other call back meanwhile. */
   async waitPairing() {
     const p = pairing
-    if (!p) throw fail('expired', 'This code expired: show a new one.')
+    if (!p) throw fail('expired', /* i18n */ 'This code expired: show a new one.')
     waiting.add(p)
     try {
       const r = await p.wait()
@@ -773,7 +776,7 @@ const handlers = {
    *  the server serves itself), after its approval page, or with a recovery code. */
   async finishKey({ key, recovery, assertion }) {
     const w = pending.get(key)
-    if (!w || Date.now() - w.at > SIGNIN_FOR_MS) throw fail('expired', 'This sign-in took too long. Start over.')
+    if (!w || Date.now() - w.at > SIGNIN_FOR_MS) throw fail('expired', /* i18n */ 'This sign-in took too long. Start over.')
     // Out of `pending` first: locking or expiring mustn't free it while `finish` still uses it.
     pending.delete(key)
     const at = locks
@@ -825,7 +828,7 @@ const handlers = {
     // Locked meanwhile, or another tab took over: what opened is locked again, and nothing waits for a key.
     if (locks !== at || !held) {
       for (const r of results) if (r.error === 'key_needed') handlers.dropKey(r)
-      throw fail('signed_out', 'Plaintext locked meanwhile. Unlock it again.')
+      throw fail('signed_out', /* i18n */ 'Plaintext locked meanwhile. Unlock it again.')
     }
     if (results.some((r) => r.ok)) lastActive = Date.now()
     return results
@@ -844,7 +847,7 @@ const handlers = {
       try {
         problems.push(...(await serial(() => syncOne(key, acct(key)))))
       } catch (e) {
-        problems.push({ key, text: e.name === 'network' ? "Couldn't reach the server to sync; showing what this device has." : `Couldn't sync: ${e.message}` })
+        problems.push({ key, text: e.name === 'network' ? t("Couldn't reach the server to sync; showing what this device has.") : t("Couldn't sync: {error}", { error: t(e.message) }) })
       }
     }
     return problems
@@ -894,7 +897,7 @@ const handlers = {
         const now = () => JSON.stringify(JSON.parse(a.item(vault, id)))
         // The refusal carries what the item is now: the copy a Save after the confirm may replace (a change after that asks again).
         const cur = was && now()
-        if (was && cur !== was) throw Object.assign(fail('changed', 'This item was changed on another device while you were editing it.'), { was: cur })
+        if (was && cur !== was) throw Object.assign(fail('changed', /* i18n */ 'This item was changed on another device while you were editing it.'), { was: cur })
         try {
           return await a.putItem(vault, id ?? null, !!fresh, JSON.stringify(item))
         } catch (x) {
@@ -970,16 +973,16 @@ const handlers = {
     const run = (breachCheck = new AbortController())
     const w = await serial(watch)
     const hibp = (method, url) => {
-      if (run.signal.aborted) throw fail('stopped', 'The breach check was stopped.')
+      if (run.signal.aborted) throw fail('stopped', /* i18n */ 'The breach check was stopped.')
       return pwned(url, run.signal)
     }
     try {
       const found = JSON.parse(await w.breaches(hibp))
-      if (run.signal.aborted) throw fail('stopped', 'The breach check was stopped.')
+      if (run.signal.aborted) throw fail('stopped', /* i18n */ 'The breach check was stopped.')
       return found
     } catch (e) {
       // A stop reaches the core as a failed request (`network`): say what it was.
-      throw run.signal.aborted ? fail('stopped', 'The breach check was stopped.') : e
+      throw run.signal.aborted ? fail('stopped', /* i18n */ 'The breach check was stopped.') : e
     } finally {
       w.free()
       if (breachCheck === run) breachCheck = null
@@ -1004,15 +1007,15 @@ const handlers = {
     if (!a?.seckeys?.keys.some((k) => k.session === id)) return serial(() => change(key, (acc) => acc.endSession(id)))
     // One of this browser's keys: its session goes, and this browser's trust stays, as removing the key keeps it.
     const token = tokens.get(key)
-    if (!token) throw fail('signed_out', 'That account is locked. Unlock Plaintext again.')
+    if (!token) throw fail('signed_out', /* i18n */ 'That account is locked. Unlock Plaintext again.')
     const [status] = await send('DELETE', `${a.server}/v1/sessions/${id}?keep_trust=1`, token).catch(() => {
-      throw fail('network', "Couldn't reach the server. Try again.")
+      throw fail('network', /* i18n */ "Couldn't reach the server. Try again.")
     })
     if (status === 401) {
       if (tokens.get(key) === token) ended(key)
-      throw fail('signed_out', 'Your session ended. Unlock Plaintext again.')
+      throw fail('signed_out', /* i18n */ 'Your session ended. Unlock Plaintext again.')
     }
-    if (status >= 300) throw fail('server', `The server didn’t sign it out (error ${status}). Try again.`)
+    if (status >= 300) throw fail('server', t('The server didn’t sign it out (error {status}). Try again.', { status }))
     // The one it's unlocked with: that session just ended.
     if (sessionIds.get(key) === id) ended(key)
   },
@@ -1033,8 +1036,8 @@ const handlers = {
       } catch (e) {
         if (!made) throw e
         // The server has it, but keeping the change here failed: the key still shows, with that said.
-        const w = `Saving it in this browser failed (${e.message}).`
-        made.warning = made.warning ? `${made.warning} ${w}` : `${name.trim().toLowerCase()} was made. ${w}`
+        const w = t('Saving it in this browser failed ({error}).', { error: t(e.message) })
+        made.warning = made.warning ? `${t(made.warning)} ${w}` : `${t('{name} was made.', { name: name.trim().toLowerCase() })} ${w}`
       }
       return made
     })
@@ -1075,7 +1078,7 @@ const handlers = {
         // session an unlock opened meanwhile (in the extension, the popup's).
         if (at !== locks) {
           ask.free()
-          throw fail('refused', 'Plaintext locked meanwhile. Unlock it again.')
+          throw fail('refused', /* i18n */ 'Plaintext locked meanwhile. Unlock it again.')
         }
         pairingAsk = { key, ask }
         return { device: ask.device(), ip: ask.ip() }
@@ -1087,7 +1090,7 @@ const handlers = {
     const a = accountsCache.find((x) => x.key === key)
     return serial(async () => {
       const p = pairingAsk
-      if (!a || p?.key !== key) throw fail('expired', 'Plaintext locked or moved meanwhile, so that code was dropped. Scan the new device’s code again.')
+      if (!a || p?.key !== key) throw fail('expired', /* i18n */ 'Plaintext locked or moved meanwhile, so that code was dropped. Scan the new device’s code again.')
       await change(key, (acc) => acc.answerPairing(p.ask, password, sealedFor(a, password)))
       if (pairingAsk === p) dropAsk()
     })
@@ -1105,13 +1108,13 @@ const handlers = {
   },
 
   async changePassword({ key, old, password }) {
-    if (strength(password) < 50) throw fail('refused', 'That password is too easy to guess. Make it longer, or let the wand suggest one.')
+    if (strength(password) < 50) throw fail('refused', /* i18n */ 'That password is too easy to guess. Make it longer, or let the wand suggest one.')
     return serial(async () => {
       acct(key)
       const a = accountsCache.find((x) => x.key === key)
       // An earlier change whose answer never came: only an unlock tells which password the server has, and
       // another change now could leave this browser with neither.
-      if (a.next) throw fail('refused', 'Plaintext didn’t hear whether your last password change went through. Lock Plaintext and unlock it (with the new password, or the old one if that doesn’t work), then try again.')
+      if (a.next) throw fail('refused', /* i18n */ 'Plaintext didn’t hear whether your last password change went through. Lock Plaintext and unlock it (with the new password, or the old one if that doesn’t work), then try again.')
       // Kept before the server has it, so whatever happens to the answer, the next unlock takes either password.
       // A wrong current password never gets this far: it doesn't open the Secret Key.
       const next = resealSecretKey(old, password, a.sealed)
@@ -1158,7 +1161,7 @@ const handlers = {
   restoreVersion({ key, vault, id, index, was }) {
     return serial(() =>
       change(key, async (a) => {
-        if (JSON.stringify(JSON.parse(a.item(vault, id))) !== was) throw fail('changed', 'This item was changed on another device just now. Look at its versions again.')
+        if (JSON.stringify(JSON.parse(a.item(vault, id))) !== was) throw fail('changed', /* i18n */ 'This item was changed on another device just now. Look at its versions again.')
         await a.restoreVersion(vault, id, index)
       }),
     )
@@ -1347,14 +1350,14 @@ const handlers = {
     await ready
     const at = locks
     const a = (await accounts()).find((x) => x.seckeys?.keys.some((k) => k.cred === cred))
-    if (!a) throw fail('refused', 'This key isn’t set up to unlock an account here.')
+    if (!a) throw fail('refused', /* i18n */ 'This key isn’t set up to unlock an account here.')
     if (open.has(a.key)) return { key: a.key, username: a.username, server: a.server, problems: [] }
     const k = a.seckeys.keys.find((x) => x.cred === cred)
     let copy, acct, session = k.session
     try {
       copy = openForKey(a.seckeys.account_id, output, cred, k.sealed)
     } catch (e) {
-      if (e.name === 'tampered') throw fail('refused', `${k.name} doesn’t open its copy here. Remove it in Settings and add it again.`)
+      if (e.name === 'tampered') throw fail('refused', t('{name} doesn’t open its copy here. Remove it in Settings and add it again.', { name: k.name }))
       throw e
     }
     const mine = [JSON.parse(copy).token]
@@ -1371,19 +1374,19 @@ const handlers = {
       acct = await serial(() => (fresh(), Account.resume(net, a.server, copy)))
       if (renew) {
         acct.free()
-        throw fail('stale', 'This key’s session was renewed meanwhile. Use the key again.')
+        throw fail('stale', /* i18n */ 'This key’s session was renewed meanwhile. Use the key again.')
       }
     } catch (e) {
       dropToken(mine.shift())
       // The server's keyring didn't verify: not the key's fault, nor the password's.
-      if (e.name === 'tampered') throw fail('server', 'The server’s data for this account didn’t verify, so nothing was unlocked. Try again later.')
+      if (e.name === 'tampered') throw fail('server', /* i18n */ 'The server’s data for this account didn’t verify, so nothing was unlocked. Try again later.')
       if (e.name !== 'signed_out') throw e
       if (!password)
         throw fail(
           'password_needed',
           e.message === 'untrusted'
-            ? `This key needs your password once more, since this browser’s sign-in security key settings changed. Type the password for ${a.username} to renew it.`
-            : `This key’s session for ${a.username} on ${hostOf(a.server)} has ended: they last 30 days, and changing the password ends them. Type the password for ${a.username} to renew it.`,
+            ? t('This key needs your password once more, since this browser’s sign-in security key settings changed. Type the password for {name} to renew it.', { name: a.username })
+            : t('This key’s session for {name} on {server} has ended: they last 30 days, and changing the password ends them. Type the password for {name} to renew it.', { name: a.username, server: hostOf(a.server) }),
         )
       const s = await keySession(a, k.name, kind(k), password, cred, output)
       acct = s.acct
@@ -1424,16 +1427,16 @@ const handlers = {
     const k = a?.seckeys?.keys.find((x) => x.name === name)
     if (!k) return null
     const token = tokens.get(key)
-    if (!token) throw fail('locked', `Unlock ${a.username} first, so the key’s session on the server ends too.`)
+    if (!token) throw fail('locked', t('Unlock {name} first, so the key’s session on the server ends too.', { name: a.username }))
     // Kept here until the server has ended the session: a copy deleted first would leave a session nothing here can name again.
     const [status] = await send('DELETE', `${a.server}/v1/sessions/${k.session}?keep_trust=1`, token).catch(() => {
-      throw fail('network', "Couldn't reach the server, so the key stays. Try again.")
+      throw fail('network', /* i18n */ "Couldn't reach the server, so the key stays. Try again.")
     })
     if (status === 401) {
       if (tokens.get(key) === token) ended(key)
-      throw fail('signed_out', `Your session ended. Unlock ${a.username} again, then remove the key.`)
+      throw Object.assign(fail('signed_out', t('Your session ended. Unlock {name} again, then remove the key.', { name: a.username })), { shown: true }) // translated already
     }
-    if (status >= 300) throw fail('server', `The server didn’t end the key’s session (error ${status}), so the key stays. Try again.`)
+    if (status >= 300) throw fail('server', t('The server didn’t end the key’s session (error {status}), so the key stays. Try again.', { status }))
     const all = await accounts()
     const n = all.find((x) => x.key === key)
     if (n?.seckeys) n.seckeys.keys = n.seckeys.keys.filter((x) => x.cred !== k.cred)
@@ -1471,7 +1474,7 @@ const handlers = {
       try {
         r = JSON.parse(await change(key, (acc) => acc.changeSigninKeys(password, sealedFor(a, password), ts ?? Date.now(), JSON.stringify(action))))
       } catch (e) {
-        if (action.do === 'add' && e.name === 'password_refused') throw fail('refused', 'The server didn’t take it: using the key took over 2 minutes, this computer’s clock is off, or the password was changed on another device. Try again, or lock Plaintext and unlock it with the newest password.')
+        if (action.do === 'add' && e.name === 'password_refused') throw fail('refused', /* i18n */ 'The server didn’t take it: using the key took over 2 minutes, this computer’s clock is off, or the password was changed on another device. Try again, or lock Plaintext and unlock it with the newest password.')
         throw e
       }
       if (r.trust) {
@@ -1493,7 +1496,7 @@ const handlers = {
     // The background's, which also drops its waiting sign-ins and save offers; the session leaving storage drops it here.
     if (EXTENSION) {
       const r = await chrome.runtime.sendMessage({ action: 'remove', key }).catch(() => null)
-      if (!r) throw fail('busy', 'Plaintext is restarting. Try again.')
+      if (!r) throw fail('busy', /* i18n */ 'Plaintext is restarting. Try again.')
       if (r.error) throw fail(r.error.name, r.error.message)
       forget(key, true)
       accountsCache = accountsCache.filter((x) => x.key !== key)
@@ -1527,12 +1530,12 @@ const handlers = {
   /** What to say after a copy (lib/ui.js `copy`). */
   copied() {
     // The background clears it, even once this page is closed.
-    if (EXTENSION) return tell('copied'), `Copied. Clears in ${CLEAR_S} s.`
+    if (EXTENSION) return tell('copied'), t('Copied. Clears in {seconds} s.', { seconds: CLEAR_S })
     clearLater()
     // Only Chromium lets a page write the clipboard later, without a click.
     return navigator.userAgentData
-      ? `Copied. Clears in ${CLEAR_S} s, or when Plaintext locks, while this page stays open.`
-      : "Copied. This browser doesn't let Plaintext clear it later, so clear the clipboard yourself when you're done."
+      ? t('Copied. Clears in {seconds} s, or when Plaintext locks, while this page stays open.', { seconds: CLEAR_S })
+      : t("Copied. This browser doesn't let Plaintext clear it later, so clear the clipboard yourself when you're done.")
   },
 }
 
@@ -1573,7 +1576,7 @@ function sealedFor(a, password) {
 
 // ---------- Keys that unlock (DESIGN "Security keys") ----------
 
-const GONE = 'This account was signed out of in this browser meanwhile.'
+const GONE = /* i18n */ 'This account was signed out of in this browser meanwhile.'
 /** A key's kind: 'key' for a security key, or 'passkey' for one the computer keeps (Touch ID, Windows Hello), which may sync. */
 const kind = (k) => (k.kind === 'passkey' ? 'passkey' : 'key')
 /** The session name a key gets on the server, which refuses one over 200 bytes. */
@@ -1590,21 +1593,21 @@ async function sessionId(token) {
 /** `name`, trimmed, if a new key of `a` can take it. */
 function keyName(a, name, k) {
   name = String(name ?? '').trim()
-  if (!name) throw fail('refused', 'Give the key a name.')
-  if (new TextEncoder().encode(keyDevice(name, k)).length > 200) throw fail('refused', 'That name is too long. Pick a shorter one.')
-  if (a.seckeys?.keys.some((x) => x.name === name)) throw fail('refused', `There's already a key named ${name} here. Pick another name.`)
+  if (!name) throw fail('refused', /* i18n */ 'Give the key a name.')
+  if (new TextEncoder().encode(keyDevice(name, k)).length > 200) throw fail('refused', /* i18n */ 'That name is too long. Pick a shorter one.')
+  if (a.seckeys?.keys.some((x) => x.name === name)) throw fail('refused', t("There's already a key named {name} here. Pick another name.", { name }))
   return name
 }
 
 /** A session of the key's own, named after it in the account's devices, sealed under its output.
  *  An account that needs its sign-in key on this browser is refused rather than asked. */
 async function keySession(a, name, k, password, cred, output) {
-  if (!password) throw fail('password_needed', 'Type your password.')
+  if (!password) throw fail('password_needed', /* i18n */ 'Type your password.')
   const r = await unlockWith(a, password, keyDevice(name, k))
   const p = r.pending()
   if (p) {
     p.free()
-    throw fail('refused', `${a.username} needs its security key to sign in on this browser again, and a sign-in approved on the server’s page isn’t remembered. Lock Plaintext, unlock with your password and finish with a recovery code (or with your key, where this page asks it itself), then try this again.`)
+    throw fail('refused', t('{name} needs its security key to sign in on this browser again, and a sign-in approved on the server’s page isn’t remembered. Lock Plaintext, unlock with your password and finish with a recovery code (or with your key, where this page asks it itself), then try this again.', { name: a.username }))
   }
   const acct = r.account()
   const state = acct.sessionState()
@@ -1615,7 +1618,7 @@ async function keySession(a, name, k, password, cred, output) {
     acct.free()
     throw e
   }
-  if (a.seckeys.account_id && account_id !== a.seckeys.account_id) bail(fail('refused', 'That password signs in to a different account.'))
+  if (a.seckeys.account_id && account_id !== a.seckeys.account_id) bail(fail('refused', /* i18n */ 'That password signs in to a different account.'))
   try {
     return { acct, token, account_id, server: a.server, session: await sessionId(token), sealed: sealForKey(state, output, cred), trust: a.trust }
   } catch (e) {
@@ -1635,9 +1638,9 @@ async function unlockWith(a, password, device = DEVICE) {
     if (!a.next) throw e
     r = await go((sealed = a.next)).catch((e2) => {
       // The old password, which the server no longer takes: the change went through.
-      if (e.name === 'password_changed' && e2.name === 'tampered') throw fail('password_changed', 'You changed this account’s password in this browser. Unlock with the new one. If neither password works, it was changed on another device: sign in again with your Emergency Kit (Settings → Add account, or Sign in with your Emergency Kit here) and the newest password.')
+      if (e.name === 'password_changed' && e2.name === 'tampered') throw fail('password_changed', /* i18n */ 'You changed this account’s password in this browser. Unlock with the new one. If neither password works, it was changed on another device: sign in again with your Emergency Kit (Settings → Add account, or Sign in with your Emergency Kit here) and the newest password.')
       // The new password, which the server never got: the change didn't go through.
-      if (e.name === 'tampered' && e2.name === 'password_changed') throw fail('password_changed', 'The server didn’t take this password: your last change in this browser didn’t go through. Unlock with the password from before it. If neither password works, it was changed on another device: sign in again with your Emergency Kit (Settings → Add account, or Sign in with your Emergency Kit here) and the newest password.')
+      if (e.name === 'tampered' && e2.name === 'password_changed') throw fail('password_changed', /* i18n */ 'The server didn’t take this password: your last change in this browser didn’t go through. Unlock with the password from before it. If neither password works, it was changed on another device: sign in again with your Emergency Kit (Settings → Add account, or Sign in with your Emergency Kit here) and the newest password.')
       // The new one, which only the second copy opens: what went wrong with it (offline, say).
       throw e.name === 'tampered' ? e2 : e
     })
@@ -1678,6 +1681,6 @@ useBackend(async (action, data) => {
   const h = handlers[action]
   if (!h) throw fail('refused', `Unknown action ${action}`)
   // A tab that another one took over does nothing until it takes it back.
-  if (!held && action !== 'state') throw fail('busy', 'Plaintext is open in another tab.')
+  if (!held && action !== 'state') throw fail('busy', /* i18n */ 'Plaintext is open in another tab.')
   return h(data)
 })

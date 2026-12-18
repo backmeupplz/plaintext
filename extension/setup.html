@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Plaintext settings</title>
+<title data-i18n>Plaintext settings</title>
 <link rel="stylesheet" href="lib/style.css">
 <link rel="stylesheet" href="setup.css">
 <script type="module" src="setup.js"></script>
@@ -13,7 +13,7 @@
   <h1 class="wordmark">plain<span>text</span></h1>
 
   <section id="app" aria-labelledby="app-h">
-    <h2 id="app-h">The Plaintext app</h2>
+    <h2 id="app-h" data-i18n>The Plaintext app</h2>
     <p class="muted" id="app-text"></p>
     <p class="mono pair-code" id="app-code" hidden></p>
     <p id="app-msg" role="status" aria-live="polite"></p>
@@ -21,71 +21,76 @@
   </section>
 
   <section aria-labelledby="fill-h">
-    <h2 id="fill-h">Signing in</h2>
-    <label class="switch"><input type="checkbox" id="picker" checked><span><strong>Offer your logins in login fields</strong><span class="muted">A small list opens under a site’s login field. Pick a login and Plaintext fills it and signs in, through every step of the sign-in.</span></span></label>
-    <label class="switch"><input type="checkbox" id="auto" checked><span><strong>Sign in automatically</strong><span class="muted">When a page has one login saved for it, or one you used there last time, Plaintext fills it and signs in as the page opens. If the page comes back to its login form, it stops and asks.</span></span></label>
+    <h2 id="fill-h" data-i18n>Signing in</h2>
+    <label class="switch"><input type="checkbox" id="picker" checked><span><strong data-i18n>Offer your logins in login fields</strong><span class="muted" data-i18n>A small list opens under a site’s login field. Pick a login and Plaintext fills it and signs in, through every step of the sign-in.</span></span></label>
+    <label class="switch"><input type="checkbox" id="auto" checked><span><strong data-i18n>Sign in automatically</strong><span class="muted" data-i18n>When a page has one login saved for it, or one you used there last time, Plaintext fills it and signs in as the page opens. If the page comes back to its login form, it stops and asks.</span></span></label>
     <p id="fill-msg" class="error" role="alert"></p>
   </section>
 
   <section id="signin" aria-labelledby="signin-h" hidden>
-    <h2 id="signin-h">Sign in with your security key</h2>
+    <h2 id="signin-h" data-i18n>Sign in with your security key</h2>
     <div id="signin-step"></div>
   </section>
 
   <section id="unlock" aria-labelledby="unlock-h" hidden>
-    <h2 id="unlock-h">Unlock with your security key</h2>
+    <h2 id="unlock-h" data-i18n>Unlock with your security key</h2>
     <form id="unlock-form">
-      <p class="muted" id="unlock-hint">Type your key’s PIN and touch it when your browser asks.</p>
+      <p class="muted" id="unlock-hint" data-i18n>Type your key’s PIN and touch it when your browser asks.</p>
       <div id="unlock-pw" hidden>
-        <label for="unlock-password">Password</label>
+        <label for="unlock-password" data-i18n>Password</label>
         <input type="password" id="unlock-password" autocomplete="current-password">
       </div>
       <p id="unlock-msg" role="status" aria-live="polite"></p>
-      <button class="primary" type="submit" id="unlock-btn">Use my security key</button>
+      <button class="primary" type="submit" id="unlock-btn" data-i18n>Use my security key</button>
     </form>
   </section>
 
   <section aria-labelledby="add-h">
-    <h2 id="add-h">Add an account</h2>
-    <p class="muted">Use the server address, Secret Key and password from your Emergency Kit. Your Secret Key is kept here, encrypted with your password, so next time you only type the password.</p>
+    <h2 id="add-h" data-i18n>Add an account</h2>
+    <p class="muted" data-i18n>Use the server address, Secret Key and password from your Emergency Kit. Your Secret Key is kept here, encrypted with your password, so next time you only type the password.</p>
     <form id="add">
-      <label for="server">Server address</label>
+      <label for="server" data-i18n>Server address</label>
       <input type="url" id="server" placeholder="https://vault.example.com" autocomplete="url" required>
-      <label for="sk">Secret Key</label>
+      <label for="sk" data-i18n>Secret Key</label>
       <input type="text" id="sk" class="mono" placeholder="A1-XXXXXXX-XXXXXXX-XXXXXXX-XXXXXXX" autocomplete="off" spellcheck="false" required>
-      <label for="pw">Password</label>
+      <label for="pw" data-i18n>Password</label>
       <input type="password" id="pw" autocomplete="current-password" required>
       <p id="add-msg" role="status" aria-live="polite"></p>
-      <button class="primary" type="submit" id="add-btn">Sign in</button>
+      <button class="primary" type="submit" id="add-btn" data-i18n>Sign in</button>
     </form>
     <div id="key-step"></div>
   </section>
 
   <section aria-labelledby="acc-h">
-    <h2 id="acc-h">Accounts</h2>
+    <h2 id="acc-h" data-i18n>Accounts</h2>
     <ul id="accounts" class="accounts"></ul>
   </section>
 
   <section aria-labelledby="sec-h">
-    <h2 id="sec-h">Security</h2>
-    <label for="lock">Lock after this long without using Plaintext</label>
+    <h2 id="sec-h" data-i18n>Security</h2>
+    <label for="lock" data-i18n>Lock after this long without using Plaintext</label>
     <select id="lock">
-      <option value="1">1 minute</option>
-      <option value="5">5 minutes</option>
-      <option value="10">10 minutes</option>
-      <option value="30">30 minutes</option>
-      <option value="60">1 hour</option>
-      <option value="240">4 hours</option>
+      <option value="1" data-i18n>1 minute</option>
+      <option value="5" data-i18n>5 minutes</option>
+      <option value="10" data-i18n>10 minutes</option>
+      <option value="30" data-i18n>30 minutes</option>
+      <option value="60" data-i18n>1 hour</option>
+      <option value="240" data-i18n>4 hours</option>
     </select>
     <p id="lock-msg" class="error" role="alert"></p>
-    <p class="muted">Plaintext also locks when you quit the browser. Copied passwords are cleared from the clipboard after 90 seconds.</p>
+    <p class="muted" data-i18n>Plaintext also locks when you quit the browser. Copied passwords are cleared from the clipboard after 90 seconds.</p>
     <p class="muted" id="shortcut"></p>
   </section>
 
+  <section aria-labelledby="lang-h">
+    <h2 id="lang-h" data-i18n>Language</h2>
+    <select id="lang" aria-labelledby="lang-h"></select>
+  </section>
+
   <section aria-labelledby="about-h">
-    <h2 id="about-h">About</h2>
-    <p class="muted">Plaintext uses post-quantum cryptography: vault keys are sealed with ML-KEM-768 + X25519, and signatures use ML-DSA-65 + Ed25519. Recent versions of Chrome and Firefox offer X25519MLKEM768 for HTTPS too. Your vaults are encrypted on your devices, and Plaintext Cloud or your own server keeps them only as ciphertext, so nobody who breaks in can read them or crack your password offline. The server does see usernames, device names, IP addresses, who shares which vault, item counts, sizes and timing.</p>
-    <p class="actions"><button type="button" id="feedback">Send feedback…</button> <span id="feedback-note" class="muted" role="status" aria-live="polite"></span></p>
+    <h2 id="about-h" data-i18n>About</h2>
+    <p class="muted" data-i18n>Plaintext uses post-quantum cryptography: vault keys are sealed with ML-KEM-768 + X25519, and signatures use ML-DSA-65 + Ed25519. Recent versions of Chrome and Firefox offer X25519MLKEM768 for HTTPS too. Your vaults are encrypted on your devices, and Plaintext Cloud or your own server keeps them only as ciphertext, so nobody who breaks in can read them or crack your password offline. The server does see usernames, device names, IP addresses, who shares which vault, item counts, sizes and timing.</p>
+    <p class="actions"><button type="button" id="feedback" data-i18n>Send feedback…</button> <span id="feedback-note" class="muted" role="status" aria-live="polite"></span></p>
   </section>
 </main>
 </body>

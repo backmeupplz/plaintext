@@ -1,0 +1,23 @@
+{
+  "description": {
+    "message": "Điền và lưu thông tin đăng nhập từ kho Plaintext, mã hóa hậu lượng tử trên thiết bị trước khi máy chủ thấy."
+  },
+  "fill": {
+    "message": "Điền thông tin đăng nhập phù hợp nhất cho trang này"
+  },
+  "open": {
+    "message": "Mở Plaintext"
+  },
+  "signIn": {
+    "message": "Đăng nhập bằng Plaintext"
+  },
+  "close": {
+    "message": "Đóng"
+  },
+  "openFromMenu": {
+    "message": "Mở Plaintext từ menu của trình duyệt, trong mục Tiện ích, để chọn thông tin đăng nhập."
+  },
+  "openFromToolbar": {
+    "message": "Nhấp vào Plaintext trên thanh công cụ để chọn thông tin đăng nhập, hoặc nhấn $1 để điền thông tin phù hợp nhất."
+  }
+}

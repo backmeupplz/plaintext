@@ -1,0 +1,23 @@
+{
+  "description": {
+    "message": "Plaintext 보관함의 로그인 정보를 채우고 저장해요. 서버가 보기 전에 기기에서 포스트 양자 방식으로 암호화돼요."
+  },
+  "fill": {
+    "message": "이 페이지에 가장 잘 맞는 로그인 정보 채우기"
+  },
+  "open": {
+    "message": "Plaintext 열기"
+  },
+  "signIn": {
+    "message": "Plaintext로 로그인"
+  },
+  "close": {
+    "message": "닫기"
+  },
+  "openFromMenu": {
+    "message": "로그인 정보를 고르려면 브라우저 메뉴의 확장 프로그램에서 Plaintext를 여세요."
+  },
+  "openFromToolbar": {
+    "message": "툴바에서 Plaintext를 클릭해 로그인 정보를 고르거나, $1을(를) 눌러 가장 잘 맞는 로그인 정보를 채우세요."
+  }
+}

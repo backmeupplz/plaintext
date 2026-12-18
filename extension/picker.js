@@ -4,13 +4,14 @@
 // the nonce the content script was given (in its address's fragment), and the background answers only for the tab
 // it's in: its page's logins (titles and usernames), and a pick, which the background fills and signs in with.
 import { el, icon, iconButton, monogram } from './lib/ui.js'
+import { t } from './lib/i18n.js'
 
 const nonce = location.hash.slice(1)
 const $ = (id) => document.getElementById(id)
 
 async function ask(op, data = {}) {
   const r = await chrome.runtime.sendMessage({ action: 'picker', op, nonce, ...data }).catch(() => null)
-  if (!r) throw Object.assign(new Error('Plaintext is restarting. Try again.'), { name: 'busy' })
+  if (!r) throw Object.assign(new Error(t('Plaintext is restarting. Try again.')), { name: 'busy' })
   if (r.error) throw Object.assign(new Error(r.error.message), r.error)
   return r.ok
 }
@@ -36,7 +37,7 @@ if ('isVisible' in (globalThis.IntersectionObserverEntry?.prototype ?? {})) {
  *  failure puts it back with the reason. */
 async function working(b, doing, run) {
   if (!seen) {
-    $('msg').textContent = 'Something on the page is over this list, so Plaintext won’t act on it. Use Plaintext’s toolbar button.'
+    $('msg').textContent = t('Something on the page is over this list, so Plaintext won’t act on it. Use Plaintext’s toolbar button.')
     return
   }
   const all = [...document.querySelectorAll('.pick')]
@@ -44,15 +45,15 @@ async function working(b, doing, run) {
   b.setAttribute('aria-busy', 'true')
   const sub = b.querySelector('.sub')
   const was = sub.textContent
-  const t = setTimeout(() => sub.replaceChildren(doing, el('span', { class: 'dots', 'aria-hidden': 'true' }, el('span', {}, '.'), el('span', {}, '.'), el('span', {}, '.'))), 150)
+  const timer = setTimeout(() => sub.replaceChildren(doing, el('span', { class: 'dots', 'aria-hidden': 'true' }, el('span', {}, '.'), el('span', {}, '.'), el('span', {}, '.'))), 150)
   $('msg').textContent = ''
   try {
     await run()
   } catch (e) {
-    $('msg').textContent = e.message
+    $('msg').textContent = t(e.message)
     for (const x of all) x.disabled = false
   } finally {
-    clearTimeout(t)
+    clearTimeout(timer)
     b.removeAttribute('aria-busy')
     sub.textContent = was
   }
@@ -64,7 +65,7 @@ async function load() {
     r = await ask('rows')
   } catch (e) {
     $('rows').replaceChildren()
-    $('msg').textContent = e.message
+    $('msg').textContent = t(e.message)
     return
   }
   $('host').textContent = r.host
@@ -73,10 +74,10 @@ async function load() {
     // Paired, the app's window comes up to be unlocked (which unlocks the browser too); otherwise the password goes into
     // the popup, never a page.
     items.push(
-      row(glyph('lock'), 'Unlock Plaintext', `to sign in on ${r.host}`, 'Unlock Plaintext', (e) => {
+      row(glyph('lock'), t('Unlock Plaintext'), t('to sign in on {host}', { host: r.host }), t('Unlock Plaintext'), (e) => {
         const b = e.currentTarget
-        if (!r.unlock) return chrome.action.openPopup().catch(() => ($('msg').textContent = 'Click Plaintext in the toolbar to unlock it.'))
-        working(b, 'Unlocking', async () => {
+        if (!r.unlock) return chrome.action.openPopup().catch(() => ($('msg').textContent = t('Click Plaintext in the toolbar to unlock it.')))
+        working(b, t('Unlocking'), async () => {
           await ask('unlock')
           await load()
         })
@@ -84,18 +85,18 @@ async function load() {
     )
   }
   for (const x of r.rows) {
-    const sub = [x.username, x.account_name].filter(Boolean).join(' · ') || 'No username'
-    items.push(row(monogram(x.title), x.title || x.username || 'Login', sub, `Sign in as ${x.username || x.title}`, (e) => working(e.currentTarget, 'Signing in', () => ask('pick', { key: x.account, vault: x.vault, id: x.id }))))
+    const sub = [x.username, x.account_name].filter(Boolean).join(' · ') || t('No username')
+    items.push(row(monogram(x.title), x.title || x.username || t('Login'), sub, t('Sign in as {name}', { name: x.username || x.title }), (e) => working(e.currentTarget, t('Signing in'), () => ask('pick', { key: x.account, vault: x.vault, id: x.id }))))
   }
   if (r.google) {
-    items.push(row(monogram('Google'), 'Continue with Google', r.google.email ?? `As you did on ${r.host} before`, 'Continue with Google', (e) => working(e.currentTarget, 'Opening Google', () => ask('google'))))
+    items.push(row(monogram('Google'), t('Continue with Google'), r.google.email ?? t('As you did on {host} before', { host: r.host }), t('Continue with Google'), (e) => working(e.currentTarget, t('Opening Google'), () => ask('google'))))
   }
   $('rows').replaceChildren(...items)
-  if (!items.length) $('rows').replaceChildren(el('li', { class: 'empty' }, 'No logins saved for this site.'))
+  if (!items.length) $('rows').replaceChildren(el('li', { class: 'empty' }, t('No logins saved for this site.')))
   return r
 }
 $('close').replaceWith(
-  iconButton('x', 'Not now (Plaintext won’t offer this on the site again today)', () => ask('quiet').catch(() => {})),
+  iconButton('x', t('Not now (Plaintext won’t offer this on the site again today)'), () => ask('quiet').catch(() => {})),
 )
 
 // The card's height, for the frame: the content script sizes it (through the background) and only then is it seen.

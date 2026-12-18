@@ -52,7 +52,7 @@ const NS = 'http://www.w3.org/2000/svg'
 /** An inline Lucide icon, hidden from screen readers (its button has the label). */
 export function icon(name) {
   const svg = document.createElementNS(NS, 'svg')
-  for (const [k, v] of Object.entries({ viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', class: 'icon' })) svg.setAttribute(k, v)
+  for (const [k, v] of Object.entries({ viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', class: `icon icon-${name}` })) svg.setAttribute(k, v)
   for (const [tag, attrs] of ICONS[name]) {
     const e = document.createElementNS(NS, tag)
     for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v)

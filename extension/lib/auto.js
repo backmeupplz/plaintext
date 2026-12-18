@@ -350,9 +350,9 @@ export async function best(tabId, rows) {
 export async function fromPicker(ops, tabId, msg) {
   const k = `picker:${tabId}`
   const rec = (await chrome.storage.session.get(k))[k]
-  if (!rec || typeof msg.nonce !== 'string' || rec.nonce !== msg.nonce) throw fail('refused', 'This list is out of date. Click into the login field again.')
+  if (!rec || typeof msg.nonce !== 'string' || rec.nonce !== msg.nonce) throw fail('refused', /* i18n */ 'This list is out of date. Click into the login field again.')
   const page = await tabPage(tabId)
-  if (!page) throw fail('refused', 'Plaintext fills only web pages (http and https).')
+  if (!page) throw fail('refused', /* i18n */ 'Plaintext fills only web pages (http and https).')
   const site = siteOf(hostOf(page))
   switch (msg.op) {
     case 'rows':
@@ -360,7 +360,7 @@ export async function fromPicker(ops, tabId, msg) {
     case 'pick': {
       const { rows } = await rowsFor(ops, tabId, page, rec)
       const r = rows.find((x) => x.account === msg.key && x.vault === msg.vault && x.id === msg.id)
-      if (!r) throw fail('not_found', 'That login isn’t saved for this page any more.')
+      if (!r) throw fail('not_found', /* i18n */ 'That login isn’t saved for this page any more.')
       await signIn(ops, tabId, page, r, rec.kind === 'google' ? 'password' : rec.kind, await flowOf(tabId), false)
       await chrome.storage.session.remove(k)
       await tell(tabId, 'hide')
@@ -368,7 +368,7 @@ export async function fromPicker(ops, tabId, msg) {
     }
     case 'google': {
       const google = (await map('google'))[site]
-      if (!rec.google || !google) throw fail('refused', 'This page has no Google button Plaintext knows.')
+      if (!rec.google || !google) throw fail('refused', /* i18n */ 'This page has no Google button Plaintext knows.')
       await chrome.storage.session.remove(k)
       await tell(tabId, 'hide')
       await viaGoogle(tabId, site, google)
@@ -386,7 +386,7 @@ export async function fromPicker(ops, tabId, msg) {
       await tell(tabId, 'size', { h: Math.max(0, Math.min(480, Number(msg.h) || 0)) })
       return true
     case 'unlock':
-      if (!ops.unlock) throw fail('refused', 'Unlock Plaintext in its toolbar button.')
+      if (!ops.unlock) throw fail('refused', /* i18n */ 'Unlock Plaintext in its toolbar button.')
       await ops.unlock()
       return rowsFor(ops, tabId, page, rec)
   }

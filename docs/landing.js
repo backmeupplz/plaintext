@@ -121,6 +121,6 @@ if (!still && 'IntersectionObserver' in window) {
 }
 
 // A campaign code on the link to this page (`?c=`, or `utm_campaign=` as Radiant's links carry it) goes on to the web
-// app, whose sign-up passes it to the server's count of new accounts per code (privacy page). It's never stored.
+// app, whose sign-up passes it to the server's count of new accounts per code, which keeps it with the account (privacy page).
 const query = new URLSearchParams(location.search), campaign = [query.get('c'), query.get('utm_campaign')].find((c) => /^[\w-]{1,64}$/.test(c ?? ''));
 if (campaign) for (const a of document.querySelectorAll('a[href="/app/"]')) a.search = `?c=${encodeURIComponent(campaign)}`;
