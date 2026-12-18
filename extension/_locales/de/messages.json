@@ -1,0 +1,23 @@
+{
+  "description": {
+    "message": "Füllt und speichert Logins, auf deinen Geräten Post-Quanten-verschlüsselt, bevor Server sie sehen."
+  },
+  "fill": {
+    "message": "Das passendste Login für diese Seite ausfüllen"
+  },
+  "open": {
+    "message": "Plaintext öffnen"
+  },
+  "signIn": {
+    "message": "Mit Plaintext anmelden"
+  },
+  "close": {
+    "message": "Schließen"
+  },
+  "openFromMenu": {
+    "message": "Öffne Plaintext im Browsermenü unter Erweiterungen, um ein Login auszuwählen."
+  },
+  "openFromToolbar": {
+    "message": "Klicke in der Symbolleiste auf Plaintext, um ein Login auszuwählen, oder drücke $1, um das passendste auszufüllen."
+  }
+}

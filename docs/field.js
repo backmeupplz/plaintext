@@ -1,4 +1,4 @@
-// getplaintext.org: copy buttons, and the cipher field behind the page.
+// getplaintext.org: copy buttons, the cipher field behind the page, and the site's own visit count (count.js).
 //
 // Rows of base64 ciphertext run across the page over a faint lattice. Where a
 // row passes a section's stage, the pointer, a tap or one of the small pops
@@ -33,6 +33,18 @@ for (const button of document.querySelectorAll('[data-copy]')) {
     }, () => {});
   });
 }
+
+// The site's own visit count, only once the page has loaded and painted its largest content (or 3 seconds on), and at
+// low priority, so counting never slows it down. Not on a page marked data-uncounted.
+const loaded = new Promise((done) => (document.readyState === 'complete' ? done() : addEventListener('load', done, { once: true })));
+const painted = new Promise((done) => {
+  setTimeout(done, 3000);
+  if (!window.PerformanceObserver?.supportedEntryTypes?.includes('largest-contentful-paint')) return done();
+  new PerformanceObserver((_, o) => { o.disconnect(); done(); }).observe({ type: 'largest-contentful-paint', buffered: true });
+});
+if (!document.documentElement.hasAttribute('data-uncounted')) Promise.all([loaded, painted]).then(() => setTimeout(() => {
+  document.head.append(Object.assign(document.createElement('script'), { type: 'module', src: '/count.js?v=1', fetchPriority: 'low' }));
+}));
 
 const sky = document.querySelector('.sky');
 if (sky) {

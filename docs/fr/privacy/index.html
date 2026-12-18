@@ -2,10 +2,10 @@
 <html lang="fr-CA">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Politique de confidentialité · Plaintext</title>
-<meta name="description" content="Ce que Plaintext Cloud peut voir et ne peut pas voir&nbsp;: vos coffres restent chiffrés, aucune adresse courriel n’est conservée, Stripe, Apple ou Google s’occupent des paiements, et il n’y a ni publicité, ni outil d’analyse, ni traceur.">
+<meta name="description" content="Ce que Plaintext Cloud peut voir et ne peut pas voir&nbsp;: vos coffres restent chiffrés, aucune adresse courriel n’est conservée, Stripe, Apple ou Google s’occupent des paiements, il n’y a ni publicité ni traceur tiers, et le site compte lui-même ses visites, sans témoins.">
 <link rel="canonical" href="https://getplaintext.org/fr/privacy/">
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/privacy/">
 <link rel="alternate" hreflang="fr" href="https://getplaintext.org/fr/privacy/">
@@ -17,13 +17,13 @@
 <link rel="preload" href="/fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/instrument-serif-italic.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css?v=2">
-<script type="module" src="/field.js?v=2"></script>
+<script type="module" src="/field.js?v=3"></script>
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Plaintext">
 <meta property="og:locale" content="fr_CA">
 <meta property="og:url" content="https://getplaintext.org/fr/privacy/">
 <meta property="og:title" content="Politique de confidentialité · Plaintext">
-<meta property="og:description" content="Ce que Plaintext Cloud peut voir et ne peut pas voir&nbsp;: vos coffres restent chiffrés, aucune adresse courriel n’est conservée, Stripe, Apple ou Google s’occupent des paiements, et il n’y a ni publicité, ni outil d’analyse, ni traceur.">
+<meta property="og:description" content="Ce que Plaintext Cloud peut voir et ne peut pas voir&nbsp;: vos coffres restent chiffrés, aucune adresse courriel n’est conservée, Stripe, Apple ou Google s’occupent des paiements, il n’y a ni publicité ni traceur tiers, et le site compte lui-même ses visites, sans témoins.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -45,7 +45,7 @@
   </nav>
 </header>
 
-<main id="main" class="docs" data-say="le serveur ne voit que du texte chiffré|ni courriel, ni nom, ni téléphone|ni publicité, ni analyse, ni traceur|Stripe est le marchand officiel|supprimez votre compte en une commande">
+<main id="main" class="docs" data-say="le serveur ne voit que du texte chiffré|ni courriel, ni nom, ni téléphone|ni publicité, ni traceur tiers|Stripe est le marchand officiel|supprimez votre compte en une commande">
   <div class="dochead">
     <p class="kicker" data-calm><b>cloud</b> &middot; confidentialité</p>
     <h1 data-calm>Politique de confidentialité</h1>
@@ -59,8 +59,8 @@
     </ol>
   </nav>
   <article>
-<p class="note">Cette politique est celle de Borodutch Labs Inc. et a été mise à jour le 16&nbsp;décembre 2026.</p>
-<p>Plaintext est conçu pour que le serveur ne stocke vos coffres que sous forme chiffrée, et Plaintext Cloud est ce même serveur libre (open source), que nous exploitons à <code>vault.getplaintext.org</code>. Cette page énumère ce que nous pouvons voir ou conserver quand vous l’utilisez, et ce qui est transmis à qui que ce soit d’autre. Il n’y a ni publicité, ni outil d’analyse, ni traceur dans les applications, l’extension, l’application Web ou ce site.</p>
+<p class="note">Cette politique est celle de Borodutch Labs Inc. et a été mise à jour le 18&nbsp;décembre 2026.</p>
+<p>Plaintext est conçu pour que le serveur ne stocke vos coffres que sous forme chiffrée, et Plaintext Cloud est ce même serveur libre (open source), que nous exploitons à <code>vault.getplaintext.org</code>. Cette page énumère ce que nous pouvons voir ou conserver quand vous l’utilisez, et ce qui est transmis à qui que ce soit d’autre. Il n’y a ni publicité, ni outil d’analyse ou traceur tiers dans les applications, l’extension, l’application Web ou ce site. Les applications et l’extension ne comptent rien, et ce site compte lui-même ses visites de façon anonyme (d’où vous venez, quelle page et quel bouton), sans témoins (cookies) ni adresses IP, comme l’explique <a href="#site">la section sur ce site</a>.</p>
 
 <h2 id="cannot">Ce que nous ne pouvons pas voir</h2>
 <p>Chaque élément, titre, nom d’utilisateur, mot de passe, URL, note, clé d’accès (<em>passkey</em>), nom de coffre, message de boîte de réception et pièce jointe est chiffré sur vos appareils avec des clés tirées de votre mot de passe et de votre clé secrète de 128&nbsp;bits (<em>Secret Key</em>), et nous ne recevons jamais ni l’un ni l’autre. Une copie de toute notre base de données, qu’elle soit volée ou remise à quelqu’un, ne contient vos coffres que sous forme chiffrée, que personne ne peut lire ni casser sans eux. <a href="/docs/security/">Le modèle de sécurité</a> (en anglais) explique comment.</p>
@@ -75,7 +75,8 @@
 <li>Votre forfait&nbsp;: son nom, son quota de stockage et sa date de fin. Si vous vous abonnez, aussi les identifiants que Stripe vous attribue en tant que client et attribue à votre abonnement, la date de votre commande et la date jusqu’à laquelle vos paiements vous couvrent. Si vous vous abonnez dans l’App Store ou Google Play, l’identifiant de l’abonnement dans cette boutique (l’identifiant de transaction d’origine d’Apple ou le jeton d’achat de Google), s’il est payé ou en cours de nouvelle tentative de paiement, et jusqu’à quand.</li>
 </ul>
 <p>Votre adresse IP est utilisée en mémoire pour limiter la fréquence à laquelle chaque adresse peut créer un compte ou échouer à se connecter. Une connexion qui attend votre clé de sécurité garde l’adresse d’où elle vient jusqu’à ce qu’elle aboutisse, ou jusqu’à environ 15 minutes si elle n’aboutit pas, pour que vous puissiez voir d’où elle vient quand vous l’approuvez. Comme le reste de la base de données, cette adresse peut se retrouver dans une sauvegarde. Ni le serveur ni le serveur mandataire (proxy) placé devant lui ne journalisent les requêtes. Le journal du serveur lui-même consigne les événements de facturation par identifiant de compte et par identifiants Stripe et des boutiques, pour que nous puissions corriger un paiement qui a mal tourné, et ces lignes sont conservées environ 30 jours.</p>
-<p>Le serveur compte aussi les nouveaux comptes&nbsp;: combien sont créés chaque jour et, quand le lien qu’une personne a suivi pour créer son compte portait un code de campagne (<code>c</code> ou <code>utm_campaign</code> sur un lien vers ce site ou l’application Web), combien sont venus avec chaque code chaque jour. C’est ainsi que nous voyons lesquels de nos messages et de nos annonces amènent du monde, sans suivre personne. Le code n’est jamais enregistré avec votre compte&nbsp;: le serveur ajoute seulement un au total de ce code pour la journée, rien dans ces totaux ne permet de savoir qui est qui, et nous seuls pouvons les lire.</p>
+<p>Le serveur compte aussi les nouveaux comptes&nbsp;: combien sont créés chaque jour et, quand le lien qu’une personne a suivi pour créer son compte portait un code de campagne (<code>c</code> ou <code>utm_campaign</code> sur un lien vers ce site ou l’application Web), combien sont venus avec chaque code chaque jour. C’est ainsi que nous voyons lesquels de nos messages et de nos annonces amènent du monde.</p>
+<p>Ce code est enregistré avec votre compte, sauf si votre navigateur envoie Global Privacy Control ou Do Not Track, et c’est la seule chose conservée sur la façon dont vous nous avez trouvés. Grâce à lui, le serveur compte, parmi les personnes qui ont créé leur compte le même jour avec le même code, combien ont ensuite enregistré leurs propres éléments, combien ont payé et combien ont renouvelé. Ces totaux ne montrent jamais ce qu’une personne en particulier a fait&nbsp;: un nombre inférieur à cinq, ou à moins de cinq de l’ensemble du groupe, n’apparaît que sous forme de fourchette, rien dans ces totaux ne permet de savoir qui est qui, et nous seuls pouvons les lire.</p>
 
 <h2 id="where">Où les données sont conservées</h2>
 <p>Le serveur fonctionne sur une machine dédiée que nous louons à Hetzner, dans un centre de données en Allemagne. Ses données sont sauvegardées chaque nuit, chiffrées, sur Amazon S3 à Francfort, en Allemagne, et nous gardons les 14 dernières de ces sauvegardes. Le serveur garde aussi sur le même disque une copie de sa base de données faite toutes les heures. Les fichiers que vous joignez sont gardés, déjà chiffrés, sur Amazon S3 à Francfort eux aussi. Quand un fichier est supprimé ou remplacé, ou que son compte est supprimé, ses octets chiffrés y restent encore 30&nbsp;jours, pour qu'une sauvegarde restaurée puisse les retrouver, puis sont supprimés définitivement.</p>
@@ -85,7 +86,10 @@
 <p>Quand vous vous abonnez plutôt dans l’App Store ou Google Play, c’est Apple ou Google qui vous vend l’abonnement et qui conserve vos données de paiement selon sa propre politique de confidentialité. L’application envoie à notre serveur l’attestation d’achat signée d’Apple, ou le jeton d’achat de Google Play, que le serveur consulte auprès de Google, et les boutiques avertissent le serveur quand l’abonnement change.</p>
 
 <h2 id="site">Ce site et l’application Web</h2>
-<p>getplaintext.org, y compris l’application Web à <a href="/app/">getplaintext.org/app</a> et la page qui ouvre les liens de partage, est un site statique servi par GitHub Pages au travers de Cloudflare; les deux voient donc les requêtes visant ses pages, y compris votre adresse IP, comme tout hébergeur Web. Nous ne plaçons aucun témoin (cookie), mais Cloudflare peut placer les siens pour bloquer les robots. L’application Web garde votre clé secrète, scellée par votre mot de passe, et ses copies chiffrées de vos coffres dans le stockage de votre navigateur, et ne communique qu’avec le serveur auquel vous vous connectez.</p>
+<p>getplaintext.org, y compris l’application Web à <a href="/app/">getplaintext.org/app</a> et la page qui ouvre les liens de partage, est un site statique servi par GitHub Pages au travers de Cloudflare; les deux voient donc les requêtes visant ses pages, y compris votre adresse IP, comme tout hébergeur Web. Nous ne plaçons aucun témoin (cookie), mais Cloudflare peut placer les siens pour bloquer les robots.</p>
+<p>Ce site compte ses propres visites, pour que nous voyions où les gens le trouvent et où ils perdent l’intérêt. Quand vous ouvrez une de ses pages, un petit script à nous garde une note de votre visite dans le stockage de session de votre navigateur, qui disparaît quand vous fermez l’onglet. Il envoie à notre serveur chaque étape que votre visite atteint, une seule fois&nbsp;: votre arrivée, le fait d’être resté environ 10&nbsp;secondes ou d’avoir fait défiler la moitié de la page, d’avoir vu les prix, la documentation, cette politique ou les conditions, d’avoir cliqué vers une boutique d’applications, un téléchargement ou l’application Web, et d’avoir ouvert puis rempli le formulaire d’inscription de l’application Web.</p>
+<p>Avec chaque étape, il n’envoie que l’origine de la visite (le nom du site qui vous a envoyé ici, ou le <code>utm_source</code> ou le <code>ref</code> du lien), la première page que vous avez ouverte, le code de campagne du lien s’il en avait un, si vous êtes sur un téléphone, une tablette ou un ordinateur, et votre pays, que la page demande à Cloudflare. Le serveur ajoute un au total de la journée pour ces valeurs et ne garde rien d’autre&nbsp;: ni adresse IP, ni détails sur le navigateur, ni adresse complète de page, ni témoin ou identifiant qui permettrait de relier deux visites entre elles ou une visite à un compte. Ces totaux journaliers sont supprimés au bout de 90 jours.</p>
+<p>L’application Web n’ajoute que ses deux étapes d’inscription, et seulement pour un compte Plaintext Cloud, avec pour seules valeurs l’origine de la visite et son code de campagne. Rien n’est compté dans votre coffre, sur la page qui ouvre les liens de partage, sur la page que vous voyez après avoir payé, ni dans les applications et l’extension. Si votre navigateur envoie Global Privacy Control ou Do Not Track, rien n’est envoyé du tout. Les liens vers l’App Store et Google Play portent la même origine et la même campagne, pour que les rapports des boutiques elles-mêmes nous montrent combien d’installations viennent de chacune. L’application Web garde votre clé secrète, scellée par votre mot de passe, et ses copies chiffrées de vos coffres dans le stockage de votre navigateur, et ne communique qu’avec le serveur auquel vous vous connectez.</p>
 
 <h2 id="apps">Les applications</h2>
 <p>Les applications, l’extension et la ligne de commande ne communiquent qu’avec le serveur auquel vous vous connectez, à la seule exception décrite ci-dessous. Elles ne téléchargent pas les icônes des sites Web et ne nous envoient pas de rapports de plantage, mais la boutique d’applications d’où vous les installez peut nous transmettre des rapports de plantage si vos réglages le permettent. Si vous activez <em>Check for breached passwords</em> (vérifier les mots de passe divulgués) dans Watchtower, ou si vous lancez <code>plaintext watchtower --breaches</code>, votre appareil interroge le service Pwned Passwords de Have I Been Pwned au sujet de chaque mot de passe en n’envoyant que les cinq premiers caractères de son empreinte SHA-1, jamais le mot de passe lui-même.</p>

@@ -34,6 +34,17 @@ The bar is "calm, fast and obvious". Opening the app, finding a login and copyin
 
 Plain, warm, specific. Full sentences in explanations; short labels on buttons ("Copy password", "Share vault", "Save"). Never blame the user. Errors say what happened and what to do next ("That password didn't match. Check it and your Secret Key, then try again."). Security warnings explain the consequence in one sentence, not a lecture. No staccato fragments in marketing copy.
 
+## Languages
+
+Plaintext speaks English and 21 more languages: Arabic, Chinese (Simplified and Traditional), Dutch, French, German, Hindi, Indonesian, Italian, Japanese, Korean, Polish, Portuguese (Brazil and Portugal), Russian, Spanish, Swedish, Thai, Turkish, Ukrainian and Vietnamese. The web app, the browser extension's pages and the share-link page have them now. The other apps are getting them next (board #1668). The command line and the MCP server stay in English.
+
+- **Which language.** An app follows the system's language, or the browser's for the web app and the extension. If Plaintext doesn't have that language, it falls back to English. Settings has a *Language* choice that overrides it. The web app and the extension keep that choice in the browser, and the share-link page on the same site follows it too. The extension's small notes inside web pages, and its name and description, follow the browser's language.
+- **One translation memory.** `i18n/<lang>.json` holds every app's strings, keyed by the English text, so the same English reads the same in every app. `i18n/GLOSSARY.md` fixes how product and security terms are translated. `tools/i18n.py` finds the strings in the source, writes the files the apps load, and fails CI when a language lacks a string or its `{placeholders}`. To change English copy, change it in the code, then translate the new string in every `i18n/<lang>.json` and run `python3 tools/i18n.py gen`.
+- **What stays English.** Anything stored or sent stays in English: item kinds and built-in field names in items, device names and the *Plaintext (host)* login. The apps translate them only when they show them. The Emergency Kit PDF, which the core writes, stays in English too. So do messages from the core or the extension's background that carry a value (for example *Couldn't import that file: …*): the pages translate the others by looking them up. The two vaults the app makes, *Personal* and *Account*, are shown in the page's language.
+- **Dates and numbers** are written the browser's way when it speaks the chosen language (en-GB dates for an en-GB browser), and in the browser's own format when it speaks a language Plaintext doesn't have.
+- **Right-to-left.** Arabic lays out right to left. Secret Keys, codes, passwords, addresses and the wordmark stay left to right, isolated from the text around them.
+- **Translations** read as if written in that language, never word for word. Security wording keeps exactly the meaning of the English: never stronger and never weaker.
+
 ## Core screens
 
 ### First run

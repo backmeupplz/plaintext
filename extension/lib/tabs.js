@@ -1,11 +1,19 @@
 // Filling a tab, for both backgrounds: background.js (Chrome and Firefox, the
 // vaults in WebAssembly) and safari.js (the Plaintext app's vaults).
 
-export function fail(name, message) {
-  const e = new Error(message)
+/** An error for the pages: `message` is English, its {name}s filled from `vars`, and with `vars` the page says it in
+ *  its own language from the template (ui.js explain). */
+export function fail(name, message, vars) {
+  const e = new Error(vars ? fill(message, vars) : message)
   e.name = name
+  if (vars) Object.assign(e, { tpl: message, vars })
   return e
 }
+/** A sync problem made the same way: its English text, and the template a page translates it from (ui.js problemText). */
+export const said = (tpl, vars) => ({ text: fill(tpl, vars), tpl, vars })
+/** What an error sends to a page besides its name and message, for it to be translated. */
+export const words = (e) => (e?.tpl ? { tpl: e.tpl, vars: e.vars } : {})
+const fill = (s, vars) => s.replace(/\{(\w+)\}/g, (m, k) => (Object.hasOwn(vars, k) ? String(vars[k]) : m))
 
 /** The tab's address as the browser reports it, when it's a web page. */
 export async function tabPage(tabId) {
@@ -62,7 +70,7 @@ export async function offerSave(tabId, page, username, password, offer, typed) {
 export const updates = (pick, typed) => pick.offer !== 'update' || typed === true
 
 /** Refusing a save offered as new, when a login for it was saved since and the password isn't one the person made. */
-export const stale = () => fail('refused', "A login for this was saved since, so Plaintext won't put this password in its place. If it's your new password, update the login yourself.")
+export const stale = () => fail('refused', /* i18n */ "A login for this was saved since, so Plaintext won't put this password in its place. If it's your new password, update the login yourself.")
 
 /** The waiting login as the popup shows it: never the password, only its first and last characters and its length,
  *  so the person can tell it's the one they just typed (a short one, its length alone). */
@@ -103,7 +111,7 @@ export async function fillTab(tabId, request) {
     // Opened before the extension was installed: no content script yet.
     // A page the browser keeps extensions out of (its own store, say) or a closed tab: not the browser's own words.
     const no = () => {
-      throw fail('refused', 'The browser doesn’t let Plaintext into this page, so it can’t fill it.')
+      throw fail('refused', /* i18n */ 'The browser doesn’t let Plaintext into this page, so it can’t fill it.')
     }
     await chrome.scripting.executeScript({ target: { tabId, frameIds: [0] }, files: CONTENT }).catch(no)
     return ask().catch(no)
@@ -119,7 +127,7 @@ export async function fillTab(tabId, request) {
  *  and the login's username. */
 export async function fillLogin(tabId, creds, code, { submit = false } = {}) {
   const page = await tabPage(tabId)
-  if (!page) throw fail('refused', 'Plaintext fills only web pages (http and https).')
+  if (!page) throw fail('refused', /* i18n */ 'Plaintext fills only web pages (http and https).')
   const c = await creds(page)
   let r = await fillLoginIn(tabId, 0, page, c, creds, code, submit)
   // No form in the page itself: a frame of the page's own origin, whose content is the site's whoever framed it.
@@ -133,10 +141,10 @@ export async function fillLogin(tabId, creds, code, { submit = false } = {}) {
       if (r.result !== 'no-form') break
     }
   }
-  if (r?.result === 'moved' || r?.needActions || r?.needCode) throw fail('refused', 'The page changed before Plaintext could fill it. Try again.')
-  if (r?.result === 'no-code') throw fail('no_form', 'This login has no one-time code to fill.')
-  if (r?.result === 'hidden') throw fail('refused', 'The login form on this page isn’t fully in view, so Plaintext won’t sign in by itself. Fill it from the toolbar button.')
-  if (r?.result !== 'filled') throw fail('no_form', "Plaintext couldn't find a login form on this page.")
+  if (r?.result === 'moved' || r?.needActions || r?.needCode) throw fail('refused', /* i18n */ 'The page changed before Plaintext could fill it. Try again.')
+  if (r?.result === 'no-code') throw fail('no_form', /* i18n */ 'This login has no one-time code to fill.')
+  if (r?.result === 'hidden') throw fail('refused', /* i18n */ 'The login form on this page isn’t fully in view, so Plaintext won’t sign in by itself. Fill it from the toolbar button.')
+  if (r?.result !== 'filled') throw fail('no_form', /* i18n */ "Plaintext couldn't find a login form on this page.")
   return { page, username: c.username }
 }
 
@@ -148,7 +156,7 @@ async function fillLoginIn(tabId, frameId, url, c, creds, code, submit) {
   // The form posts somewhere else: fill only if the login is saved for that site too.
   if (r?.needActions) {
     for (const action of r.needActions) {
-      if (!/^https?:\/\//i.test(action)) throw fail('refused', "This form sends what you type somewhere other than a web page, so Plaintext won't fill it.")
+      if (!/^https?:\/\//i.test(action)) throw fail('refused', /* i18n */ "This form sends what you type somewhere other than a web page, so Plaintext won't fill it.")
       await creds(action)
     }
     req.allowActions = r.needActions
@@ -185,8 +193,8 @@ const secure = (url) => {
  *  page's own origin. Never a frame from another origin, a payment provider's included. */
 export async function fillForm(tabId, { kind, values }) {
   const page = await tabPage(tabId)
-  if (!page) throw fail('refused', 'Plaintext fills only web pages (http and https).')
-  if (kind === 'card' && !secure(page)) throw fail('refused', 'Plaintext fills cards only into secure (https) pages.')
+  if (!page) throw fail('refused', /* i18n */ 'Plaintext fills only web pages (http and https).')
+  if (kind === 'card' && !secure(page)) throw fail('refused', /* i18n */ 'Plaintext fills cards only into secure (https) pages.')
   const req = { action: 'fillForm', kind, values, origin: new URL(page).origin }
   let r = await fillTab(tabId, req)
   if (r?.result === 'no-form') {
@@ -197,10 +205,10 @@ export async function fillForm(tabId, { kind, values }) {
       if (r.result !== 'no-form') break
     }
   }
-  if (r?.result === 'insecure') throw fail('refused', 'Plaintext fills cards only into secure (https) pages.')
-  if (r?.result === 'moved') throw fail('refused', 'The page changed before Plaintext could fill it. Try again.')
+  if (r?.result === 'insecure') throw fail('refused', /* i18n */ 'Plaintext fills cards only into secure (https) pages.')
+  if (r?.result === 'moved') throw fail('refused', /* i18n */ 'The page changed before Plaintext could fill it. Try again.')
   // Fields fill only in view, in the form the person is in: they may just be further down, or in another form.
-  if (r?.result !== 'filled') throw fail('no_form', `Plaintext couldn't find ${kind === 'card' ? 'card' : 'name or address'} fields in view on this page. Scroll to them, click one, then fill again.`)
+  if (r?.result !== 'filled') throw fail('no_form', kind === 'card' ? /* i18n */ "Plaintext couldn't find card fields in view on this page. Scroll to them, click one, then fill again." : /* i18n */ "Plaintext couldn't find name or address fields in view on this page. Scroll to them, click one, then fill again.")
 }
 
 /** The kinds of item besides logins the tab's page has fields for ('card', 'identity'). */

@@ -1,0 +1,23 @@
+{
+  "description": {
+    "message": "從 Plaintext 保險庫填入和儲存登入資料，在伺服器看到之前就已在你的裝置上以後量子加密。"
+  },
+  "fill": {
+    "message": "為這個頁面填入最適合的登入資料"
+  },
+  "open": {
+    "message": "開啟 Plaintext"
+  },
+  "signIn": {
+    "message": "使用 Plaintext 登入"
+  },
+  "close": {
+    "message": "關閉"
+  },
+  "openFromMenu": {
+    "message": "請從瀏覽器選單的「擴充功能」中開啟 Plaintext，以選擇登入資料。"
+  },
+  "openFromToolbar": {
+    "message": "按一下工具列中的 Plaintext 以選擇登入資料，或按 $1 填入最適合的一筆。"
+  }
+}

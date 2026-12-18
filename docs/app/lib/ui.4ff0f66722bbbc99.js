@@ -1,0 +1,385 @@
+// Small helpers shared by the popup and the settings page.
+import { icon } from './icons.js'
+import { t } from './i18n.js'
+
+export { icon }
+
+let backend = null
+/** Where `ask` goes instead of the background: the web app's own core (web/core.js). */
+export function useBackend(f) {
+  backend = f
+}
+
+/** Ask the background. Rejects with an Error whose name is the core's code. */
+export async function ask(action, data = {}) {
+  if (backend) return backend(action, data)
+  // No answer, or none coming (the browser stopped the background meanwhile): not the browser's own words.
+  const r = await chrome.runtime.sendMessage({ action, ...data }).catch(() => null)
+  if (!r) throw Object.assign(new Error(t('Plaintext is restarting. Try again.')), { name: 'busy' })
+  if (r.error) throw Object.assign(new Error(r.error.message), r.error) // `was` too, from putItem
+  return r.ok
+}
+
+export function el(tag, props = {}, ...kids) {
+  const e = document.createElement(tag)
+  for (const [k, v] of Object.entries(props)) {
+    if (v == null || v === false) continue
+    if (k === 'class') e.className = v
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v)
+    else e.setAttribute(k, v === true ? '' : v)
+  }
+  e.append(...kids.flat().filter((k) => k != null && k !== false))
+  return e
+}
+
+/** Mark a button (or row) busy while what it started runs: disabled, with a spinner. */
+export function busy(e, on) {
+  e.disabled = on
+  if (on) e.setAttribute('aria-busy', 'true')
+  else e.removeAttribute('aria-busy')
+}
+
+/** An icon button; the label is what screen readers say. */
+export const iconButton = (name, label, onclick, cls = 'icon-btn') => el('button', { class: cls, type: 'button', 'aria-label': label, title: label, onclick }, icon(name))
+
+/** What this computer's own authenticator is called on buttons, how it checks that it's you
+ *  (where that's known), and whose account its passkeys may sync through. Not "Touch ID" on a
+ *  Mac: a Mac mini or Studio without a Touch ID keyboard asks for the Mac's password instead. */
+export const PLATFORM = /^(iPhone|iPad)/.test(navigator.platform) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) // iPadOS says it's a Mac
+  ? { name: 'a passkey', how: /* i18n */ 'Face ID or Touch ID', sync: /* i18n */ 'Apple account' }
+  : /^Mac/.test(navigator.platform)
+  ? { name: 'a passkey', how: /* i18n */ 'Touch ID or your Mac password', sync: /* i18n */ 'Apple or Google account' }
+  : /^Win/.test(navigator.platform)
+    ? { name: 'Windows Hello', how: /* i18n */ 'Windows Hello', sync: /* i18n */ 'Google or Microsoft account' }
+    : { name: 'a passkey', sync: /* i18n */ 'Google account' }
+
+/** *Send feedback…* (UI.md "Feedback"): the email core/src/feedback.rs writes for the apps and the CLI, word for
+ *  word (their tests pin the same text). Only whether each server is Plaintext Cloud is written, never its address. */
+export function feedbackMail({ platform, version = '', build = '', os = '', device = '', language = '', servers = [] }) {
+  const v = version && ` ${version}`
+  const subject = `Plaintext feedback (${platform}${v})`
+  servers = servers.filter(Boolean) // a paired app's account row may carry no server
+  const cloud = servers.filter((s) => s.trim().replace(/\/+$/, '').toLowerCase() === CLOUD).length
+  const own = servers.length - cloud
+  const server = !servers.length ? '' : !own ? 'Plaintext Cloud' : !cloud ? 'self-hosted' : 'Plaintext Cloud and self-hosted'
+  const app = `Plaintext ${platform}${v}${build && ` (${build})`}`
+  const details = [['App', app], ['System', os], ['Device', device], ['Language', language], ['Server', server]]
+    .filter(([, x]) => x)
+    .map(([k, x]) => `${k}: ${x}\n`)
+    .join('')
+  const body = `\n\n--\n${details}`
+  // As Rust encodes: encodeURIComponent leaves !'()* alone.
+  const enc = (s) => encodeURIComponent(s).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)
+  const url = `mailto:${SUPPORT}?subject=${enc(subject)}&body=${enc(body.replace(/\n/g, '\r\n'))}`
+  return { subject, body, url, text: `To: ${SUPPORT}\nSubject: ${subject}\n\n${details}` }
+}
+export const SUPPORT = 'support@borodutch.com'
+/** Plaintext Cloud, as core/src/feedback.rs's CLOUD (the test checks they match). */
+export const CLOUD = 'https://vault.getplaintext.org'
+
+/** This browser and system as the feedback email names them, e.g. "Chrome 131 on macOS". */
+export function browserName(ua = navigator.userAgent) {
+  const b = [['Edge', /Edg\/(\d+)/], ['Opera', /OPR\/(\d+)/], ['Firefox', /Firefox\/(\d+)/], ['Chrome', /Chrome\/(\d+)/], ['Safari', /Version\/(\d+)[.\d]* .*Safari/]]
+    .map(([n, r]) => [n, ua.match(r)])
+    .find(([, m]) => m)
+  const os = [['Android', /Android/], ['iOS', /iPhone|iPad/], ['ChromeOS', /CrOS/], ['macOS', /Mac OS X/], ['Windows', /Windows/], ['Linux', /Linux/]].find(([, r]) => r.test(ua))
+  return [b && `${b[0]} ${b[1][1]}`, os?.[0]].filter(Boolean).join(' on ')
+}
+
+/** Opens the feedback email, in a new tab so a web mail handler (Gmail) never replaces this page, which would lock it;
+ *  `sameTab` (the extension's popup, which a new tab would close before its Copy offer shows, and which locks nothing)
+ *  follows the link where it is. A page can't tell whether a mail app took it, so the toast offers the address and
+ *  details to copy instead (a plain copy: nothing in them is secret). `keep` copies them so no clear still waiting
+ *  from an earlier secret's copy wipes them: the web app passes its own (core.js `copyToKeep`); the extension's clear
+ *  is its background's alarm, dropped here. */
+export function sendFeedback(about, toast, sameTab = false, keep = (t) => navigator.clipboard.writeText(t)) {
+  const f = feedbackMail({ os: browserName(), language: navigator.language, ...about })
+  if (sameTab) el('a', { href: f.url }).click()
+  else window.open(f.url, '_blank', 'noopener')
+  toast(t('No email opened? Copy the address and details, then paste them into an email.'), {
+    label: t('Copy'),
+    run: () =>
+      keep(f.text).then(() => (Promise.resolve(globalThis.chrome?.alarms?.clear('clear-clipboard')).catch(() => {}), toast(t('Copied. Send them to {email}.', { email: SUPPORT }))), () => toast(t('Write to {email}.', { email: SUPPORT }))),
+  })
+}
+
+/** The button that unlocks with keys of these kinds ('key', 'passkey'): "Use Windows Hello", say. */
+export function useKeys(kinds) {
+  const passkey = kinds.includes('passkey')
+  const key = kinds.includes('key')
+  const hello = PLATFORM.name === 'Windows Hello'
+  if (passkey && key) return hello ? t('Use Windows Hello or my security key') : t('Use a passkey or my security key')
+  return passkey ? (hello ? t('Use Windows Hello') : t('Use a passkey')) : t('Use my security key')
+}
+
+/** People-facing wording for what went wrong. */
+export function explain(e) {
+  switch (e?.name) {
+    case 'network':
+      return t("Couldn't reach your Plaintext server. Check your connection, then try again.")
+    case 'tampered':
+      return e.message?.includes('match') ? t(e.message) : t("That password didn't match. Check it, then try again. If you changed your password on another device, add this account again in Settings.")
+    case 'signed_out':
+      return e.shown ? e.message : e.message?.startsWith('Your session ended') ? say(e) : t('Your session ended. Unlock Plaintext again.')
+    case 'bad_secret_key':
+      return t("That Secret Key doesn't look right. It starts with A1- and is on your Emergency Kit.")
+    default:
+      return e?.message ? say(e) : t('Something went wrong. Try again.')
+  }
+}
+
+/** A sync problem for people: without the CLI hint it can end with (the
+ *  popup has its own Leave). */
+export function problemText(p) {
+  return p.tpl ? say(p) : t(p.text.split(' (plaintext ')[0])
+}
+/** A message the background made from a template (tabs.js fail, said) in this language; an `error` in it is the
+ *  core's English, translated too. Else its English text, looked up. */
+const say = (m) => (m.tpl ? t(m.tpl, m.vars?.error ? { ...m.vars, error: t(String(m.vars.error).split(' (plaintext ')[0]) } : m.vars) : t(m.message))
+
+/** A tile with the title's first letter on a tint from the title (never a favicon). */
+export function monogram(title) {
+  let h = 0
+  for (const c of title || '?') h = (h * 31 + c.codePointAt(0)) % 360
+  const t = el('span', { class: 'tile', 'aria-hidden': 'true' }, [...(title || '?').trim()][0]?.toUpperCase() ?? '?')
+  t.style.setProperty('--hue', h) // CSSOM, which the strict CSP allows (style attributes it doesn't)
+  return t
+}
+
+const CLEAR_S = 90
+/** Copy, and have the background clear the clipboard (after 90 seconds, or Safari's app's time).
+ *  `viaApp` (Safari): the Mac app copies, as it copies itself: to this Mac only (no Universal Clipboard) and
+ *  hidden from clipboard managers. An older app can't, so then the page copies. */
+export async function copy(text, say, viaApp = false) {
+  let s
+  let copied = false
+  if (viaApp) {
+    try {
+      s = await ask('copy', { text })
+      copied = true
+    } catch (e) {
+      // An older app refuses (or, locked, asks to unlock). Anything else may have copied already: the page
+      // copying too would put it where the app keeps it from.
+      if (e.name !== 'refused' && e.name !== 'locked') {
+        say(explain(e), 'error')
+        return false
+      }
+    }
+  }
+  if (!copied) {
+    try {
+      await navigator.clipboard.writeText(text)
+    } catch {
+      say(t("Couldn't copy. Select the text and copy it yourself."))
+      return false
+    }
+    // Copied, but nothing will clear it: say so rather than that copying failed.
+    s = await ask('copied').catch(() => null)
+  }
+  // 0: the app is set never to clear it.
+  say(s == null ? t("Copied. Plaintext couldn't set it to clear, so clear the clipboard yourself.") : typeof s === 'string' ? t(s) : s === 0 ? t('Copied.') : t('Copied. Clears in {seconds} s.', { seconds: typeof s === 'number' ? s : CLEAR_S }))
+  return true
+}
+
+/** A sign-in waiting for the account's security key (DESIGN "Signing in with a
+ *  security key"). The extension asks the key itself, through WebAuthn for the
+ *  server's own RP ID, so a look-alike site can't get its answer. Browsers that
+ *  won't let it fall back to the server's approval page: touch the key there,
+ *  then continue here. Or type a recovery code. `done(result)` runs once signed in. */
+export function keyStep(w, done) {
+  const host = new URL(w.server).host
+  const code = el('input', { type: 'text', id: 'recovery', class: 'mono', autocomplete: 'off', spellcheck: 'false', placeholder: 'xxxxx-xxxxx-xxxxx-xxxxx' })
+  const err = el('p', { class: 'error', role: 'alert' })
+  const go = el('button', { type: 'submit' }, t('Continue'))
+  const finish = async (data, btn) => {
+    busy(btn, true)
+    err.textContent = ''
+    try {
+      done(await ask('finishKey', { key: w.key, ...data }))
+    } catch (x) {
+      err.textContent = explain(x)
+      // Not approved on the page yet, or the server refused the key's answer: the page is the way on.
+      if (x?.name === 'not_approved' || x?.name === 'key_refused') page.hidden = false
+    } finally {
+      busy(btn, false)
+    }
+  }
+  const page = el(
+    'div',
+    { hidden: true },
+    el('button', { type: 'button', onclick: () => (globalThis.chrome?.tabs ? chrome.tabs.create({ url: w.page }) : open(w.page, '_blank', 'noopener')) }, t('Approve on my server’s page instead')),
+    el('p', { class: 'muted small-text' }, t('That page asks your key on your server’s own site. Touch the key there, then come back here and continue. Only approve a sign-in you just started yourself.')),
+  )
+  const fallBack = (why) => {
+    page.hidden = false
+    err.textContent = why
+  }
+  const touch = el(
+    'button',
+    {
+      class: 'primary',
+      type: 'button',
+      onclick: async () => {
+        // A popup closes when the browser's security key prompt takes the focus: ask from a tab.
+        if (location.pathname.endsWith('/popup.html')) {
+          chrome.tabs.create({ url: chrome.runtime.getURL(`setup.html#signin=${encodeURIComponent(w.key)}`) })
+          return window.close()
+        }
+        // Busy while the browser asks the key: a second click would only cancel the first.
+        busy(touch, true)
+        let assertion
+        try {
+          assertion = await touchKey(w.request)
+        } catch (x) {
+          busy(touch, false)
+          return fallBack(x?.name === 'NotAllowedError' ? t('Your security key didn’t answer. Try again, or approve on your server’s page.') : t('This browser won’t ask your security key for this server here.'))
+        }
+        await finish({ assertion }, touch)
+      },
+    },
+    icon('key-round'),
+    t('Use my security key'),
+  )
+  const usable = w.request?.allow?.length > 0
+  if (!usable) page.hidden = false
+  return el(
+    'form',
+    { class: 'key-step', onsubmit: (e) => (e.preventDefault(), finish({ recovery: code.value.trim() }, go)) },
+    el(
+      'p',
+      {},
+      w.key.startsWith('new@')
+        ? t('Your account on {server} needs your security key to sign in on this browser. After you use the key here, or a recovery code, this browser is remembered.', { server: host })
+        : t('{name} on {server} needs your security key to sign in on this browser. After you use the key here, or a recovery code, this browser is remembered.', { name: w.key.split('@')[0], server: host }),
+    ),
+    usable && touch,
+    page,
+    el('label', { for: 'recovery' }, t('Or use a recovery code')),
+    code,
+    err,
+    go,
+  )
+}
+
+export const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)))
+export const bytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0))
+
+/** The key's answer to a sign-in's `request` ({rpId, challenge, allow}), as the server takes it. */
+export async function touchKey(req) {
+  const cred = await navigator.credentials.get({
+    publicKey: {
+      rpId: req.rpId,
+      challenge: bytes(req.challenge),
+      allowCredentials: req.allow.map((id) => ({ type: 'public-key', id: bytes(id) })),
+      userVerification: 'discouraged',
+      timeout: 120_000,
+    },
+  })
+  const r = cred.response
+  return { id: b64(cred.rawId), client_data: b64(r.clientDataJSON), auth_data: b64(r.authenticatorData), signature: b64(r.signature) }
+}
+
+// ---------- Unlocking with a security key or passkey (DESIGN "Security keys") ----------
+// Shared by the extension's settings tab and the web app. A key's kind is 'key', a security
+// key, or 'passkey', one the computer keeps itself (Touch ID, Windows Hello), which may sync
+// through the user's account.
+
+const random = (n) => crypto.getRandomValues(new Uint8Array(n))
+const url64 = (s) => s.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+export const named = (name, message) => Object.assign(new Error(message), { name })
+/** What keys of these kinds are called in messages. */
+export const noun = (kinds) => (kinds.includes('passkey') ? (kinds.includes('key') ? t('security key or passkey') : t('passkey')) : t('security key'))
+/** Whether the browser has an authenticator of the computer's own. globalThis: a browser with
+ *  WebAuthn turned off has no PublicKeyCredential, and the rest of the page must still work. */
+export const platformAuthenticator = () => globalThis.PublicKeyCredential?.isUserVerifyingPlatformAuthenticatorAvailable?.().catch(() => false) ?? Promise.resolve(false)
+/** Ask the password manager to delete a passkey nothing here uses (best effort: not every browser or manager does). */
+export const forgetPasskey = (rpId, cred) => globalThis.PublicKeyCredential?.signalUnknownCredential?.({ rpId, credentialId: url64(cred) }).catch(() => {})
+
+/** The key's PRF output for `salt`, with its PIN (or Touch ID…), from whichever credential in `allow`
+ *  ({cred, salt, kind, transports}) it holds. */
+export async function keySecret(rpId, allow) {
+  const kinds = [...new Set(allow.map((x) => x.kind))]
+  const a = await navigator.credentials.get({
+    publicKey: {
+      rpId,
+      challenge: random(32),
+      // The transports send the browser to the authenticator that holds each credential.
+      allowCredentials: allow.map((x) => ({ type: 'public-key', id: bytes(x.cred), ...(x.transports && { transports: x.transports }) })),
+      userVerification: 'required',
+      // Only a hint: with both kinds, the browser picks.
+      hints: kinds.length > 1 ? [] : kinds[0] === 'passkey' ? ['client-device'] : ['security-key'],
+      timeout: 120_000,
+      extensions: { prf: { evalByCredential: Object.fromEntries(allow.map((x) => [url64(x.cred), { first: bytes(x.salt) }])) } },
+    },
+  })
+  const kind = allow.find((x) => x.cred === b64(a.rawId))?.kind
+  const out = a.getClientExtensionResults().prf?.results?.first
+  if (!out) throw named('no_prf', kind === 'passkey' ? t('This passkey can’t unlock Plaintext in this browser.') : t('This security key can’t unlock Plaintext. A FIDO2 key with a PIN, such as a YubiKey 5, can.'))
+  // authenticatorData's flags byte: 0x04 is "user verified", the PIN (or Touch ID…).
+  if (!(new Uint8Array(a.response.authenticatorData)[32] & 4))
+    throw named('no_uv', kind === 'passkey' ? t('Your passkey didn’t check that it’s you, so it can’t unlock Plaintext.') : t('Your security key didn’t check its PIN, so it can’t unlock Plaintext.'))
+  return { cred: b64(a.rawId), output: b64(out) }
+}
+
+/** A credential of `kind` for `req` ({rpId, user, salt, exclude}), then its output (two prompts).
+ *  A security key's isn't stored on the key; a passkey is (the platform's managers keep only those). */
+export async function makeKey(req, kind) {
+  const passkey = kind === 'passkey'
+  const c = await navigator.credentials.create({
+    publicKey: {
+      rp: { id: req.rpId, name: 'Plaintext' },
+      user: { id: random(16), name: req.user, displayName: req.user },
+      challenge: random(32),
+      pubKeyCredParams: [
+        { type: 'public-key', alg: -7 },
+        { type: 'public-key', alg: -8 },
+        // Some Windows Hello TPMs make only RS256; only the PRF output is used here.
+        { type: 'public-key', alg: -257 },
+      ],
+      authenticatorSelection: {
+        authenticatorAttachment: passkey ? 'platform' : 'cross-platform',
+        residentKey: passkey ? 'required' : 'discouraged',
+        userVerification: 'required',
+      },
+      excludeCredentials: req.exclude.map((id) => ({ type: 'public-key', id: bytes(id) })),
+      hints: [passkey ? 'client-device' : 'security-key'],
+      timeout: 120_000,
+      extensions: { prf: {} },
+    },
+  })
+  if (c.getClientExtensionResults().prf?.enabled !== true) {
+    if (!passkey) throw named('no_prf', t('This security key can’t unlock Plaintext. A FIDO2 key with a PIN, such as a YubiKey 5, can.'))
+    forgetPasskey(req.rpId, b64(c.rawId))
+    throw named('no_prf', t('Your browser saved a passkey that can’t unlock Plaintext. A security key can. If your password manager lists a passkey for {site}, you can delete it there.', { site: req.rpId }))
+  }
+  const cred = b64(c.rawId)
+  const transports = c.response.getTransports?.()
+  // Nothing here will use it if the second prompt fails, or the tab goes meanwhile: don't leave it syncing in the password manager.
+  const leave = () => passkey && forgetPasskey(req.rpId, cred)
+  addEventListener('pagehide', leave)
+  try {
+    return { ...(await keySecret(req.rpId, [{ cred, salt: req.salt, kind, transports }])), transports }
+  } catch (x) {
+    leave()
+    throw x
+  } finally {
+    removeEventListener('pagehide', leave)
+  }
+}
+
+/** What went wrong asking a key of these kinds; `why`: what to say when the browser refuses to ask. */
+export function keyError(x, kinds, why = '') {
+  // Whole sentences for each kind, so each language words them its own way.
+  const pick = (key, passkey, both) => (kinds.includes('passkey') ? (kinds.includes('key') ? both : passkey) : key)
+  switch (x?.name) {
+    case 'NotAllowedError':
+      return pick(t('Your security key didn’t answer, or the request was cancelled. Try again.'), t('Your passkey didn’t answer, or the request was cancelled. Try again.'), t('Your security key or passkey didn’t answer, or the request was cancelled. Try again.'))
+    case 'InvalidStateError':
+      return pick(t('This security key already unlocks this account here.'), t('This passkey already unlocks this account here.'), t('This security key or passkey already unlocks this account here.'))
+    case 'SecurityError':
+    case 'NotSupportedError':
+      return pick(t('This browser won’t let Plaintext use a security key.'), t('This browser won’t let Plaintext use a passkey.'), t('This browser won’t let Plaintext use a security key or passkey.')) + why
+    default:
+      return explain(x)
+  }
+}

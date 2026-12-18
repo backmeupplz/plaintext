@@ -1,0 +1,23 @@
+{
+  "description": {
+    "message": "Compila e salva login Plaintext, con crittografia post-quantistica sul dispositivo prima che i server li vedano."
+  },
+  "fill": {
+    "message": "Compila il login migliore per questa pagina"
+  },
+  "open": {
+    "message": "Apri Plaintext"
+  },
+  "signIn": {
+    "message": "Accedi con Plaintext"
+  },
+  "close": {
+    "message": "Chiudi"
+  },
+  "openFromMenu": {
+    "message": "Apri Plaintext dal menu del browser, in Estensioni, per scegliere un login."
+  },
+  "openFromToolbar": {
+    "message": "Fai clic su Plaintext nella barra degli strumenti per scegliere un login, oppure premi $1 per compilare il migliore."
+  }
+}

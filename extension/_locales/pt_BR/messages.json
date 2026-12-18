@@ -1,0 +1,23 @@
+{
+  "description": {
+    "message": "Preenche e salva logins com criptografia pós-quântica nos seus dispositivos, antes que algum servidor os veja."
+  },
+  "fill": {
+    "message": "Preencher o melhor login para esta página"
+  },
+  "open": {
+    "message": "Abrir o Plaintext"
+  },
+  "signIn": {
+    "message": "Entrar com o Plaintext"
+  },
+  "close": {
+    "message": "Fechar"
+  },
+  "openFromMenu": {
+    "message": "Abra o Plaintext pelo menu do navegador, em Extensões, para escolher um login."
+  },
+  "openFromToolbar": {
+    "message": "Clique no Plaintext na barra de ferramentas para escolher um login ou pressione $1 para preencher o melhor."
+  }
+}

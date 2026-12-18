@@ -1,0 +1,23 @@
+{
+  "description": {
+    "message": "Preenche e guarda credenciais, com encriptação pós-quântica no seu dispositivo antes de os servidores as verem."
+  },
+  "fill": {
+    "message": "Preencher a melhor credencial para esta página"
+  },
+  "open": {
+    "message": "Abrir o Plaintext"
+  },
+  "signIn": {
+    "message": "Iniciar sessão com o Plaintext"
+  },
+  "close": {
+    "message": "Fechar"
+  },
+  "openFromMenu": {
+    "message": "Abra o Plaintext a partir do menu do navegador, em Extensões, para escolher uma credencial."
+  },
+  "openFromToolbar": {
+    "message": "Clique no Plaintext na barra de ferramentas para escolher uma credencial, ou prima $1 para preencher a melhor."
+  }
+}

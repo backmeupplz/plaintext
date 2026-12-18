@@ -329,7 +329,7 @@ pub fn open_db(path: &str) -> rusqlite::Result<Connection> {
     // A disabled person's agents are disabled with them (databases from before that rule).
     c.execute("UPDATE accounts SET disabled = 1 WHERE disabled = 0 AND owner IN (SELECT username FROM accounts WHERE disabled = 1)", [])?;
     // New accounts a day (`campaign` ''), and those whose sign-up link carried a campaign code (`signup`), as bare
-    // counters: nothing on the account says how it came (`stats`). A new table starts from the accounts there are.
+    // counters (`stats`). A new table starts from the accounts there are.
     if !c.query_row("SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE name = 'signup_counts')", [], |r| r.get::<_, bool>(0))? {
         c.execute_batch(
             "BEGIN;
@@ -338,6 +338,23 @@ pub fn open_db(path: &str) -> rusqlite::Result<Connection> {
              COMMIT;",
         )?;
     }
+    // When a store subscription first said it was paid (`stats`' renewals); those from before this count from then.
+    if !has_col(&c, "store_subs", "first_paid")? {
+        c.execute_batch("BEGIN; ALTER TABLE store_subs ADD COLUMN first_paid INTEGER; UPDATE store_subs SET first_paid = unixepoch() WHERE paid = 1; COMMIT;")?;
+    }
+    // The campaign code a person's sign-up link carried, the only thing kept about how they came, so the stats can
+    // count which campaigns' sign-ups go on to use and pay for Plaintext (`stats`, cohorts of at least 5).
+    if !has_col(&c, "accounts", "campaign")? {
+        c.execute_batch("ALTER TABLE accounts ADD COLUMN campaign TEXT;")?;
+    }
+    // Visits to getplaintext.org, as bare counters of how far each got (`count`); nothing about anyone. The stats
+    // look up each account's Stripe customer.
+    c.execute_batch(
+        "CREATE INDEX IF NOT EXISTS billing_account ON billing(account_id);
+         CREATE TABLE IF NOT EXISTS visit_counts(day TEXT NOT NULL, step TEXT NOT NULL, source TEXT NOT NULL, landing TEXT NOT NULL,
+           campaign TEXT NOT NULL, device TEXT NOT NULL, country TEXT NOT NULL, count INTEGER NOT NULL,
+           PRIMARY KEY(day, step, source, landing, campaign, device, country)) WITHOUT ROWID;",
+    )?;
     Ok(c)
 }
 
@@ -455,6 +472,8 @@ fn cleanup(db: &Connection) -> rusqlite::Result<()> {
     db.execute("DELETE FROM held_files WHERE until <= ?", [t])?;
     db.execute("DELETE FROM pending_logins WHERE expires <= ?", [t])?;
     db.execute("DELETE FROM pairings WHERE expires <= ?", [t])?;
+    // The stats read 90 days of visits (`stats`).
+    db.execute("DELETE FROM visit_counts WHERE day < date('now', '-91 days')", [])?;
     db.execute("DELETE FROM trusted_devices WHERE used <= ?", [t.saturating_sub(TRUST_TTL)])?;
     // Used ones stay: the directory finds who joined with whose invite by them (`users`).
     db.execute("DELETE FROM invites WHERE used = 0 AND expires <= ?", [t])?;
@@ -1028,6 +1047,7 @@ fn app(db: Connection, cfg: Config) -> Router {
         .route("/v1/sessions/{id}", axum::routing::delete(end_session))
         .route("/v1/info", get(info))
         .route("/v1/stats", get(stats))
+        .route("/v1/count", post(count))
         .route("/v1/users", get(users))
         .route("/v1/users/{name}", get(user))
         .route("/v1/users/{name}/disable", post(disable_user))
@@ -1331,6 +1351,8 @@ enum Limit {
     Login,
     Signup,
     Pairing,
+    /// Steps of visits to getplaintext.org (`count`).
+    Count,
     /// Failed Google Play purchase checks, each a call to Google (`store::play`).
     Billing,
 }
@@ -1350,6 +1372,10 @@ impl Limiter {
         if *hour != this_hour {
             *hour = this_hour;
             map.clear();
+        }
+        // Visit steps take at most half the table, so counting visits never crowds out signups or pairings.
+        if key.1 == Limit::Count && map.len() >= LIMITER_KEYS / 2 && !map.contains_key(&key) {
+            return false;
         }
         // A full table refuses new signups and pairings but lets logins and purchases through, so
         // nobody can lock everyone out by filling it (a login needs the Secret Key anyway).
@@ -1893,6 +1919,7 @@ async fn signup(
     State(db): State<Db>,
     axum::Extension(cfg): axum::Extension<Config>,
     axum::extract::RawQuery(q): axum::extract::RawQuery,
+    h: HeaderMap,
     Json(req): Json<SignupRequest>,
 ) -> R<StatusCode> {
     let mut db = lock(&db);
@@ -1928,6 +1955,10 @@ async fn signup(
     insert_vault(&tx, req.vault.as_ref().ok_or((BAD, "a personal vault is required"))?, &id.username, None)?;
     // A day's distinct campaigns stop at 200, so made-up codes can't grow the table without bound.
     let tag = campaign(q.as_deref());
+    // Not from a browser that asks not to be tracked (`Sec-GPC: 1`, `DNT: 1`): it still counts for the day, as everyone does.
+    if !tag.is_empty() && cfg.stats_token.as_deref().is_some_and(|t| !t.is_empty()) && !declined(&h) {
+        tx.execute("UPDATE accounts SET campaign = ? WHERE username = ?", params![tag, id.username]).map_err(db_err)?;
+    }
     for c in std::iter::once("").chain(Some(tag).filter(|t| !t.is_empty())) {
         tx.execute(
             "INSERT INTO signup_counts(day, campaign, count) SELECT date('now'), ?1, 1
@@ -1950,8 +1981,10 @@ struct DayCount {
     count: u64,
 }
 
-/// New accounts a day, and per campaign code, over the last 90 days and today so far (UTC), for whoever holds
-/// `Config::stats_token` (Plaintext Cloud's marketing). Nothing in them is about anyone.
+/// New accounts a day, and per campaign code, over the last 90 days and today so far (UTC), the steps visits to
+/// getplaintext.org reached over the same days (`count`), and how each sign-up day's people per campaign code went on:
+/// for whoever holds `Config::stats_token` (Plaintext Cloud's marketing). Nothing in them is about anyone: a cohort's
+/// counts under 5 read "<5".
 async fn stats(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Config>, h: HeaderMap) -> R<Json<serde_json::Value>> {
     let given = h.get(header::AUTHORIZATION).and_then(|v| v.to_str().ok()).and_then(|v| v.strip_prefix("Bearer ")).unwrap_or_default();
     if !cfg.stats_token.as_ref().is_some_and(|t| !t.is_empty() && bool::from(subtle::ConstantTimeEq::ct_eq(given.as_bytes(), t.as_bytes()))) {
@@ -1963,7 +1996,159 @@ async fn stats(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Confi
         .map_err(db_err)?;
     let rows = s.query_map([], |r| Ok(DayCount { day: r.get(0)?, campaign: r.get(1)?, count: r.get(2)? })).map_err(db_err)?;
     let (accounts, campaigns): (Vec<_>, Vec<_>) = rows.collect::<Result<Vec<_>, _>>().map_err(db_err)?.into_iter().partition(|r| r.campaign.is_empty());
-    Ok(Json(serde_json::json!({ "accounts": accounts, "campaigns": campaigns })))
+    let funnel = db
+        .prepare(
+            "SELECT day, source, landing, campaign, device, country, step, count FROM visit_counts WHERE day >= date('now', '-90 days')
+             ORDER BY day, source, landing, campaign, device, country, step",
+        )
+        .map_err(db_err)?
+        .query_map([], |r| {
+            Ok(serde_json::json!({ "day": r.get::<_, String>(0)?, "source": r.get::<_, String>(1)?, "landing": r.get::<_, String>(2)?,
+                "campaign": r.get::<_, String>(3)?, "device": r.get::<_, String>(4)?, "country": r.get::<_, String>(5)?,
+                "step": r.get::<_, String>(6)?, "count": r.get::<_, u64>(7)? }))
+        })
+        .map_err(db_err)?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(db_err)?;
+    let sources = db
+        .prepare("SELECT source, SUM(count) FROM visit_counts WHERE step = 'view' AND day >= date('now', '-90 days') GROUP BY source ORDER BY source")
+        .map_err(db_err)?
+        .query_map([], |r| Ok((r.get::<_, String>(0)?, serde_json::Value::from(r.get::<_, u64>(1)?))))
+        .map_err(db_err)?
+        .collect::<Result<serde_json::Map<_, _>, _>>()
+        .map_err(db_err)?;
+    // ponytail: "renewed" is a payment reaching past ~13 months from the checkout (Stripe) or from the store's first
+    // paid notice (`store_subs.first_paid`), so a year's plan renewed once, or a month's kept that long; team plans
+    // count as paid only. Keep each payment's day if a cohort's second and third years matter.
+    const YEAR_ON: i64 = 400 * 86400;
+    // A cohort's count shows only as a range of at least five values when it's under 5 or within 5 of its sign-ups,
+    // so no count says what any one person did ("all 6 paid").
+    let shown = |n: u64, of: u64| match (n, of - n) {
+        (..5, _) => serde_json::Value::from("<5"),
+        (_, ..5) => format!(">{}", of - 5).into(),
+        _ => n.into(),
+    };
+    let cohorts = db
+        .prepare(
+            "SELECT date(a.created, 'unixepoch'), COALESCE(a.campaign, ''), COUNT(*),
+               SUM((SELECT COUNT(*) FROM (SELECT 1 FROM vaults v JOIN items i ON i.vault_id = v.id WHERE v.creator = a.username LIMIT 2)) >= 2),
+               SUM(EXISTS(SELECT 1 FROM billing b WHERE b.account_id = a.id AND b.until > 0)
+                OR EXISTS(SELECT 1 FROM store_subs s WHERE s.account_id = a.id AND s.paid = 1)
+                OR EXISTS(SELECT 1 FROM teams t WHERE t.owner = a.id AND t.until > 0)),
+               SUM(EXISTS(SELECT 1 FROM billing b WHERE b.account_id = a.id AND b.until > COALESCE(b.created, a.created) + ?1)
+                OR EXISTS(SELECT 1 FROM store_subs s WHERE s.account_id = a.id AND s.paid = 1 AND s.until > s.first_paid + ?1))
+             FROM accounts a WHERE a.kind = 'human' AND a.created >= unixepoch() - 800 * 86400 GROUP BY 1, 2 ORDER BY 1, 2",
+        )
+        .map_err(db_err)?
+        .query_map([YEAR_ON], |r| {
+            let signups: u64 = r.get(2)?;
+            let mut c = serde_json::json!({ "day": r.get::<_, String>(0)?, "signups": shown(signups, u64::MAX), "activated": shown(r.get(3)?, signups),
+                "paid": shown(r.get(4)?, signups), "renewed": shown(r.get(5)?, signups) });
+            let campaign: String = r.get(1)?;
+            if !campaign.is_empty() {
+                c["campaign"] = campaign.into();
+            }
+            Ok(c)
+        })
+        .map_err(db_err)?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(db_err)?;
+    Ok(Json(serde_json::json!({ "accounts": accounts, "campaigns": campaigns, "funnel": funnel, "sources": sources, "cohorts": cohorts })))
+}
+
+/// Whether the browser asks not to be tracked (`Sec-GPC: 1` or `DNT: 1`).
+fn declined(h: &HeaderMap) -> bool {
+    ["sec-gpc", "dnt"].iter().any(|name| h.get(*name).is_some_and(|v| v.as_bytes().trim_ascii() == b"1"))
+}
+
+/// What a visit to getplaintext.org can reach, each counted once a visit by the site's `count.js` (DESIGN "Counting
+/// visits"): it landed, stayed (10 s in view or half the page), saw the pricing or another page, clicked to a store,
+/// a download or the web app, opened its sign-up form and made an account.
+const STEPS: [&str; 19] = [
+    "view", "engaged", "pricing", "docs", "privacy", "terms", "appstore", "play", "chrome", "firefox", "edge", "mac", "windows", "linux", "cli",
+    "selfhost", "webapp", "signup_open", "signup",
+];
+/// Steps one address (or IPv6 /64) may count an hour: a few dozen visits.
+const COUNTS_PER_HOUR: u32 = 300;
+/// Distinct rows a day, so made-up values can't grow the table without bound: past it a step that has no row yet
+/// counts in its device's catch-all row (`source` and `campaign` "other", `landing` "/other", `country` "ZZ").
+const COUNT_ROWS_A_DAY: u64 = 5000;
+
+#[derive(serde::Deserialize)]
+struct VisitStep {
+    step: String,
+    /// Where it came from: `utm_source` or `ref` on its link, else the referring site's host; "" typed or bookmarked.
+    #[serde(default)]
+    source: String,
+    /// The site path it first landed on.
+    #[serde(default)]
+    landing: String,
+    /// `c` or `utm_campaign` on its link.
+    #[serde(default)]
+    campaign: String,
+    #[serde(default)]
+    device: String,
+    /// Cloudflare's two-letter country code for the visitor, as the page asked it (`/cdn-cgi/trace`); "" unknown.
+    #[serde(default)]
+    country: String,
+}
+
+impl VisitStep {
+    /// The web app's sign-up steps, which keep only the source and campaign: nothing that, on a day with few
+    /// sign-ups, would point at who made which account.
+    fn signup(&self) -> bool {
+        self.step.starts_with("signup")
+    }
+
+    fn ok(&self) -> bool {
+        let made_of = |s: &str, max: usize, ok: fn(u8) -> bool| s.len() <= max && s.bytes().all(ok);
+        if self.signup() && !(self.landing.is_empty() && self.device.is_empty() && self.country.is_empty()) {
+            return false;
+        }
+        STEPS.contains(&self.step.as_str())
+            && made_of(&self.source, 64, |b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"._-".contains(&b))
+            && (self.signup() || self.landing.starts_with('/'))
+            && made_of(&self.landing, 64, |b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"/._-".contains(&b))
+            && made_of(&self.campaign, 64, |b| b.is_ascii_alphanumeric() || b"_-".contains(&b))
+            && (self.signup() || ["phone", "tablet", "desktop"].contains(&self.device.as_str()))
+            && (self.country.is_empty() || (self.country.len() == 2 && made_of(&self.country, 2, |b| b.is_ascii_uppercase() || b.is_ascii_digit())))
+    }
+}
+
+/// One step of a visit to getplaintext.org (`STEPS`), from the site's `navigator.sendBeacon` (so `text/plain`, no
+/// preflight): adds one to that day's count for its source, landing, campaign, device class and country, and keeps
+/// nothing else, not the address it came from. Only where the stats are read (`Config::stats_token`), else 404; a step
+/// from another site's page (`Origin`), from a browser asking not to be tracked (`Sec-GPC: 1`, `DNT: 1`), or not
+/// well-formed, counts nothing. Always 204.
+async fn count(
+    State(db): State<Db>,
+    axum::Extension(cfg): axum::Extension<Config>,
+    axum::Extension(limiter): axum::Extension<Arc<Limiter>>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    h: HeaderMap,
+    body: Bytes,
+) -> StatusCode {
+    if cfg.stats_token.as_deref().is_none_or(str::is_empty) {
+        return StatusCode::NOT_FOUND;
+    }
+    let Some(v) = serde_json::from_slice::<VisitStep>(&body).ok().filter(VisitStep::ok) else { return StatusCode::NO_CONTENT };
+    if h.get(header::ORIGIN).is_none_or(|o| o.as_bytes() != web::ORIGIN.as_bytes()) || declined(&h) || !limiter.take((net(peer_ip(&cfg, &h, peer.ip())), Limit::Count), COUNTS_PER_HOUR) {
+        return StatusCode::NO_CONTENT;
+    }
+    // The exact row while the day has room or the row is there already, else the device's catch-all row.
+    let added = lock(&db).execute(
+        "INSERT INTO visit_counts(day, step, source, landing, campaign, device, country, count)
+         SELECT date('now'), ?1, s, l, c, ?5, k, 1 FROM (
+           SELECT 0 o, ?2 s, ?3 l, ?4 c, ?6 k WHERE (SELECT COUNT(*) FROM visit_counts WHERE day = date('now')) < ?7
+             OR EXISTS(SELECT 1 FROM visit_counts WHERE day = date('now') AND step = ?1 AND source = ?2 AND landing = ?3 AND campaign = ?4 AND device = ?5 AND country = ?6)
+           UNION ALL SELECT 1, 'other', '/other', 'other', 'ZZ' ORDER BY o LIMIT 1) WHERE true
+         ON CONFLICT(day, step, source, landing, campaign, device, country) DO UPDATE SET count = count + 1",
+        params![v.step, v.source, v.landing, v.campaign, v.device, v.country, COUNT_ROWS_A_DAY],
+    );
+    if let Err(e) = added {
+        eprintln!("count: {e}");
+    }
+    StatusCode::NO_CONTENT
 }
 
 async fn create_agent(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Config>, h: HeaderMap, Json(req): Json<SignupRequest>) -> R<StatusCode> {
@@ -5525,9 +5710,15 @@ mod tests {
                 db.execute("INSERT INTO members(vault_id, username, role, expires) VALUES(?,?,?,?)", params![vec![id], m, role, exp]).unwrap();
             }
         }
+        db.execute_batch(
+            "INSERT INTO visit_counts VALUES(date('now', '-91 days'), 'view', 'kept', '/', '', 'desktop', '', 1);
+             INSERT INTO visit_counts VALUES(date('now', '-92 days'), 'view', 'gone', '/', '', 'desktop', '', 1);",
+        )
+        .unwrap();
         super::cleanup(&db).unwrap();
         let names = |sql: &str| -> Vec<String> { db.prepare(sql).unwrap().query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect() };
         assert_eq!(names("SELECT child FROM vaults"), ["t3.live"], "the expired child's vault is gone");
+        assert_eq!(names("SELECT source FROM visit_counts"), ["kept"], "visits past the stats' 90 days go");
         assert_eq!(names("SELECT username FROM accounts WHERE disabled = 1 ORDER BY username"), ["t3.lost", "t3.old"], "and so is the child, as is one that never got a vault");
         assert!(names("SELECT hex(token_hash) FROM sessions").is_empty());
     }
@@ -5767,6 +5958,13 @@ mod tests {
         assert!(!l.take((new, super::Limit::Signup), 1));
         assert!(!l.take((new, super::Limit::Pairing), 1));
         assert!(l.take((new, super::Limit::Login), 1));
+        // Visit steps stop at half the table.
+        let l = super::Limiter::new(|| 0);
+        for i in 0..super::LIMITER_KEYS as u32 / 2 {
+            assert!(l.take((std::net::Ipv4Addr::from(i).into(), super::Limit::Count), 1));
+        }
+        assert!(!l.take((new, super::Limit::Count), 1));
+        assert!(l.take((new, super::Limit::Signup), 1));
     }
 
     /// The counts last until the limiter's clock reaches the next hour.

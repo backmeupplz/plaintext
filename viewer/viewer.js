@@ -2,9 +2,16 @@
 // the fragment never leaves this browser. We fetch the sealed blob from <server>
 // and decrypt it with Plaintext's own core, compiled to WebAssembly.
 import init, { open_link, totp } from './plaintext_wasm.js'
+import { LANG, LOCALE, t } from './i18n.js'
 
 const main = document.getElementById('main')
 const live = document.getElementById('live')
+// The footer's sentence keeps its link wherever the language puts it.
+const about = document.getElementById('about')
+about.replaceChildren(...t('{link} is an open-source, self-hosted password manager.', { link: about.querySelector('a') }))
+/** A label inside a sentence ("Copy password"). */
+// A label inside a sentence ("Copy password"): lowercase, but German capitalizes nouns.
+const lower = (s) => (LANG === 'de' ? s : s.replace(/\p{L}+/gu, (w) => (w.length > 1 && w === w.toLocaleUpperCase(LANG) ? w : w.toLocaleLowerCase(LANG)))) // and not PIN, URL
 
 function el(tag, props = {}, ...kids) {
   const e = document.createElement(tag)
@@ -44,8 +51,8 @@ function state(kind, title, ...lines) {
   h.focus()
 }
 function loading() {
-  main.replaceChildren(el('p', { class: 'loading' }, 'Opening the link…'))
-  announce('Opening the link…', true) // already on screen, so for screen readers only
+  main.replaceChildren(el('p', { class: 'loading' }, t('Opening the link…')))
+  announce(t('Opening the link…'), true) // already on screen, so for screen readers only
 }
 
 // <server> may itself contain slashes, so the id and key are taken from the right.
@@ -65,7 +72,7 @@ function parseLink(hash) {
 async function start() {
   // Never inside another page, which could lay its own over this one and steer the clicks: GitHub Pages
   // can't send frame-ancestors, and a <meta> CSP can't carry it. Before the link is read, so nothing is used up.
-  if (top !== self) return state('bad', 'Open this link on its own', "For your safety, a shared item doesn't open inside another page. Open the link in its own tab.")
+  if (top !== self) return state('bad', t('Open this link on its own'), t("For your safety, a shared item doesn't open inside another page. Open the link in its own tab."))
   const hash = location.hash
   const link = parseLink(hash)
   // Keep the key out of back/forward history, tab restore and synced tabs: from here on it lives only
@@ -73,10 +80,10 @@ async function start() {
   // The state marks the entry so that a reload can tell what happened.
   if (hash) history.replaceState(link ? { opened: true } : null, '', location.pathname)
   if (!link && !hash && history.state?.opened) {
-    return state('bad', 'Open the link again', "For your safety, this page doesn't keep the link after opening it, so reloading can't show the item. Open the link again from the message it came in. If it could be opened only once, ask the sender for a new link.")
+    return state('bad', t('Open the link again'), t("For your safety, this page doesn't keep the link after opening it, so reloading can't show the item. Open the link again from the message it came in. If it could be opened only once, ask the sender for a new link."))
   }
   if (!link) {
-    return state('bad', 'This link is incomplete', 'Everything after the # in the link is needed to open it. Ask the sender to send you the whole link again.')
+    return state('bad', t('This link is incomplete'), t('Everything after the # in the link is needed to open it. Ask the sender to send you the whole link again.'))
   }
   prepare(link)
 }
@@ -84,31 +91,31 @@ async function start() {
 async function prepare(link) {
   loading()
   if (typeof WebAssembly !== 'object') {
-    return state('bad', "This browser can't open the link", "Opening it takes WebAssembly, which this browser has turned off or doesn't support. Open the link again from the message it came in, in another browser.")
+    return state('bad', t("This browser can't open the link"), t("Opening it takes WebAssembly, which this browser has turned off or doesn't support. Open the link again from the message it came in, in another browser."))
   }
   try {
     // The wasm's name, which wasm/build.sh rewrites to the hashed one it publishes.
     await init({ module_or_path: new URL('plaintext_wasm_bg.wasm', import.meta.url) })
   } catch (e) {
     if (e instanceof WebAssembly.CompileError) {
-      return state('bad', "This browser can't open the link", 'Opening it takes a newer browser. Update this one, or use another browser, then open the link again from the message it came in.')
+      return state('bad', t("This browser can't open the link"), t('Opening it takes a newer browser. Update this one, or use another browser, then open the link again from the message it came in.'))
     }
     // Nothing has been fetched from the link's server yet, so trying again is safe. Not a reload:
     // the link is gone from the address bar.
-    return state('bad', "This page didn't load fully", 'Part of it failed to download. Check your connection, then try again.',
-      el('button', { class: 'btn', type: 'button', onclick: () => prepare(link) }, 'Try again'))
+    return state('bad', t("This page didn't load fully"), t('Part of it failed to download. Check your connection, then try again.'),
+      el('button', { class: 'btn', type: 'button', onclick: () => prepare(link) }, t('Try again')))
   }
   const host = link.server.host
   const name = link.server.hostname
   // Browsers treat these as secure, so a secure page may fetch them over plain HTTP.
   const local = name === 'localhost' || name === '[::1]' || name.endsWith('.localhost') || /^127\.\d+\.\d+\.\d+$/.test(name)
   if (location.protocol === 'https:' && link.server.protocol === 'http:' && !local) {
-    return state('bad', "This link's server doesn't use HTTPS", `Browsers don't let a secure page fetch from ${host} over plain HTTP. Ask the sender to put their Plaintext server behind HTTPS and make a new link.`)
+    return state('bad', t("This link's server doesn't use HTTPS"), t("Browsers don't let a secure page fetch from {host} over plain HTTP. Ask the sender to put their Plaintext server behind HTTPS and make a new link.", { host }))
   }
   // Wait for a tap: link scanners and previews that run scripts would otherwise
   // use up a one-view link before its recipient sees it.
-  state('ready', 'Someone shared an item with you', `It's stored encrypted on ${host} and is decrypted here, in your browser. Some links open only once, so show it when you're ready to copy what you need.`,
-    el('button', { class: 'btn', type: 'button', onclick: () => show(link) }, 'Show the item'))
+  state('ready', t('Someone shared an item with you'), t("It's stored encrypted on {host} and is decrypted here, in your browser. Some links open only once, so show it when you're ready to copy what you need.", { host }),
+    el('button', { class: 'btn', type: 'button', onclick: () => show(link) }, t('Show the item')))
 }
 
 let busy = false
@@ -125,41 +132,41 @@ async function show(link) {
 
 async function fetchAndRender(link) {
   const host = link.server.host
-  const retry = el('button', { class: 'btn', type: 'button', onclick: () => show(link) }, 'Try again')
+  const retry = el('button', { class: 'btn', type: 'button', onclick: () => show(link) }, t('Try again'))
   // Each successful fetch uses up one view, so it happens only on a tap.
   let res, body
   try {
     res = await fetch(link.api, { cache: 'no-store', credentials: 'omit', signal: AbortSignal.timeout?.(30000) })
   } catch (e) {
     if (e?.name === 'TimeoutError') {
-      return state('bad', "The server didn't answer in time", `${host} took too long to answer. Try again; if the link could be opened only once, you may need a new one from the sender.`, retry)
+      return state('bad', t("The server didn't answer in time"), t('{host} took too long to answer. Try again; if the link could be opened only once, you may need a new one from the sender.', { host }), retry)
     }
-    return state('bad', "Couldn't reach the server", `${host} didn't answer. Check your connection, then try again.`, retry)
+    return state('bad', t("Couldn't reach the server"), t("{host} didn't answer. Check your connection, then try again.", { host }), retry)
   }
   if (res.status === 404) {
-    return state('gone', 'This link has expired or was already used', 'Links stop working at their expiry date, and some can be opened only once. Ask the sender for a new link.')
+    return state('gone', t('This link has expired or was already used'), t('Links stop working at their expiry date, and some can be opened only once. Ask the sender for a new link.'))
   }
   if (!res.ok) {
-    return state('bad', "The server couldn't open this link", `${host} answered with an error (${res.status}). Try again in a moment, or ask the sender for a new link.`, retry)
+    return state('bad', t("The server couldn't open this link"), t('{host} answered with an error ({status}). Try again in a moment, or ask the sender for a new link.', { host, status: res.status }), retry)
   }
   try {
     body = await res.text()
   } catch {
-    return state('bad', 'The connection dropped', `${host} started answering, but the answer didn't arrive in full. Try again; if the link could be opened only once, you may need a new one from the sender.`, retry)
+    return state('bad', t('The connection dropped'), t("{host} started answering, but the answer didn't arrive in full. Try again; if the link could be opened only once, you may need a new one from the sender.", { host }), retry)
   }
   let blob
   try {
     blob = JSON.parse(body)
   } catch {}
   if (typeof blob !== 'string') {
-    return state('bad', "The server's answer wasn't a shared item", `${host} answered with something else, perhaps a sign-in page on this network. Try again on another network, or ask the sender for a new link.`, retry)
+    return state('bad', t("The server's answer wasn't a shared item"), t('{host} answered with something else, perhaps a sign-in page on this network. Try again on another network, or ask the sender for a new link.', { host }), retry)
   }
   let item
   try {
     item = JSON.parse(open_link(link.id, blob, link.key))
   } catch (e) {
     if (e?.message === 'unreadable') return unreadable()
-    return state('bad', "This link couldn't be decrypted", "The key in the link doesn't match what the server sent, so the link was mistyped or the stored item was altered. Nothing is shown. Ask the sender for a new link.")
+    return state('bad', t("This link couldn't be decrypted"), t("The key in the link doesn't match what the server sent, so the link was mistyped or the stored item was altered. Nothing is shown. Ask the sender for a new link."))
   }
   try {
     render(item)
@@ -167,16 +174,16 @@ async function fetchAndRender(link) {
     unreadable()
   }
 }
-const unreadable = () => state('bad', "This item couldn't be shown", "It was decrypted, but this page couldn't display it. Ask the sender to share it another way.")
+const unreadable = () => state('bad', t("This item couldn't be shown"), t("It was decrypted, but this page couldn't display it. Ask the sender to share it another way."))
 
 // ---------- The item ----------
 
 const KINDS = {
-  login: 'Login', password: 'Password', note: 'Secure note', card: 'Credit card', identity: 'Identity', document: 'Document',
-  bank: 'Bank account', database: 'Database', server: 'Server', ssh_key: 'SSH key', api_credential: 'API credential',
-  wifi: 'Wi-Fi', passport: 'Passport', license: "Driver's license", membership: 'Membership', crypto_wallet: 'Crypto wallet',
+  login: /* i18n */ 'Login', password: /* i18n */ 'Password', note: /* i18n */ 'Secure note', card: /* i18n */ 'Credit card', identity: /* i18n */ 'Identity', document: /* i18n */ 'Document',
+  bank: /* i18n */ 'Bank account', database: /* i18n */ 'Database', server: /* i18n */ 'Server', ssh_key: /* i18n */ 'SSH key', api_credential: /* i18n */ 'API credential',
+  wifi: /* i18n */ 'Wi-Fi', passport: /* i18n */ 'Passport', license: /* i18n */ "Driver's license", membership: /* i18n */ 'Membership', crypto_wallet: /* i18n */ 'Crypto wallet',
 }
-const kindName = (k) => (Object.prototype.hasOwnProperty.call(KINDS, k) ? KINDS[k] : k ? k[0].toUpperCase() + k.slice(1).replaceAll('_', ' ') : 'Item')
+const kindName = (k) => (Object.prototype.hasOwnProperty.call(KINDS, k) ? t(KINDS[k]) : k ? k[0].toUpperCase() + k.slice(1).replaceAll('_', ' ') : t('Item'))
 
 let liveTimer
 function announce(text, quiet = false) {
@@ -207,13 +214,13 @@ async function copy(text, button) {
   }
   if (!done) {
     if (left !== false) clearSoon(left) // the earlier copy is still there: keep its deadline
-    return announce("Couldn't copy. Show it if it's hidden, then select it and copy it by hand.")
+    return announce(t("Couldn't copy. Show it if it's hidden, then select it and copy it by hand."))
   }
   if (clears) {
     clearSoon()
-    announce('Copied: clears in 90 s')
+    announce(t('Copied: clears in 90 s'))
   } else {
-    announce('Copied')
+    announce(t('Copied'))
   }
   button.classList.add('done')
   button.replaceChildren(icon('check'))
@@ -257,7 +264,7 @@ async function clearClipboard() {
     if (clearNote?.isConnected) {
       if (clearNote.contains(document.activeElement)) main.querySelector('h1')?.focus()
       clearNote.remove()
-      announce('Clipboard cleared')
+      announce(t('Clipboard cleared'))
     }
   } catch {
     if (clearPending) noteClearNeeded()
@@ -265,14 +272,14 @@ async function clearClipboard() {
 }
 function noteClearNeeded() {
   if (clearNote?.isConnected) return
-  clearNote = el('div', { class: 'notice' }, el('div', {}, 'Your clipboard may still hold what you copied.'),
-    el('button', { class: 'btn', type: 'button', onclick: clearClipboard }, 'Clear it'))
+  clearNote = el('div', { class: 'notice' }, el('div', {}, t('Your clipboard may still hold what you copied.')),
+    el('button', { class: 'btn', type: 'button', onclick: clearClipboard }, t('Clear it')))
   main.prepend(clearNote)
-  announce('Your clipboard may still hold what you copied.')
+  announce(t('Your clipboard may still hold what you copied.'))
 }
 
 function copyButton(text, what) {
-  const b = el('button', { class: 'icon', type: 'button', 'aria-label': `Copy ${what}`, title: `Copy ${what}` }, icon('copy'))
+  const b = el('button', { class: 'icon', type: 'button', 'aria-label': t('Copy {what}', { what }), title: t('Copy {what}', { what }) }, icon('copy'))
   b.addEventListener('click', () => copy(typeof text === 'function' ? text() : text, b))
   return b
 }
@@ -282,12 +289,13 @@ function clickCopy(button) {
   return () => { if (!getSelection().toString()) button.click() }
 }
 
+// The rows take a label as the item stores it (English for the built-in ones) and show it in the page's language.
 function row(label, value, ...actions) {
-  return el('div', { class: 'row' }, el('div', { class: 'body' }, el('div', { class: 'label' }, label), value), ...actions)
+  return el('div', { class: 'row' }, el('div', { class: 'body' }, el('div', { class: 'label' }, typeof label === 'string' ? t(label) : label), value), ...actions)
 }
 
 function textRow(label, text) {
-  const copyB = copyButton(text, label.toLowerCase())
+  const copyB = copyButton(text, lower(t(label)))
   const v = el('div', { class: 'value copyable', onclick: clickCopy(copyB) }, text)
   return row(label, v, copyB)
 }
@@ -297,7 +305,7 @@ function secretRow(label, secret, mono = true) {
   const v = el('span', { class: `value${mono ? ' mono' : ''} secret copyable` }, dots)
   let shown = false
   // A toggle keeps one label; aria-pressed carries the state.
-  const eye = el('button', { class: 'icon', type: 'button', 'aria-label': `Show ${label.toLowerCase()}`, title: `Show ${label.toLowerCase()}` })
+  const eye = el('button', { class: 'icon', type: 'button', 'aria-label': t('Show {what}', { what: lower(t(label)) }), title: t('Show {what}', { what: lower(t(label)) }) })
   const sync = () => {
     v.textContent = shown ? secret : dots
     eye.setAttribute('aria-pressed', String(shown))
@@ -308,7 +316,7 @@ function secretRow(label, secret, mono = true) {
     sync()
   })
   sync()
-  const copyB = copyButton(secret, label.toLowerCase())
+  const copyB = copyButton(secret, lower(t(label)))
   v.addEventListener('click', clickCopy(copyB))
   return row(label, v, eye, copyB)
 }
@@ -317,7 +325,7 @@ function urlRow(label, url) {
   const href = /^https?:\/\//i.test(url) ? url : /^[\w.-]+\.[a-z]{2,}([/:?#]|$)/i.test(url) ? `https://${url}` : null
   if (!href) return textRow(label, url)
   const open = { href, target: '_blank', rel: 'noopener noreferrer' }
-  return row(label, el('a', { class: 'value', ...open }, url), el('a', { class: 'icon', ...open, 'aria-label': `Open ${url}`, title: 'Open' }, icon('open')), copyButton(url, 'link'))
+  return row(label, el('a', { class: 'value', ...open }, url), el('a', { class: 'icon', ...open, 'aria-label': t('Open {url}', { url }), title: t('Open') }, icon('open')), copyButton(url, t('link')))
 }
 
 const otpRows = []
@@ -346,36 +354,36 @@ function otpRow(label, spec) {
     code.textContent = c.length === 6 ? `${c.slice(0, 3)} ${c.slice(3)}` : c
     left.setAttribute('stroke-dashoffset', String(C * (1 - secs / period)))
     ring.classList.toggle('ending', secs <= 5)
-    next.textContent = secs <= 5 ? `Next: ${JSON.parse(totp(spec, now + secs))[0]}` : ''
-    secsLeft.textContent = `${secs}s left`
+    next.textContent = secs <= 5 ? t('Next: {code}', { code: JSON.parse(totp(spec, now + secs))[0] }) : ''
+    secsLeft.textContent = t('{n}s left', { n: secs })
   }
   otpRows.push(tick)
   tick()
   // Fresh on copy: background tabs throttle the tick, so the shown code can be stale.
-  const copyB = copyButton(() => JSON.parse(totp(spec, Date.now() / 1000))[0], 'one-time code')
+  const copyB = copyButton(() => JSON.parse(totp(spec, Date.now() / 1000))[0], lower(t('One-time code')))
   code.addEventListener('click', clickCopy(copyB))
   const out = document.createDocumentFragment()
   // The seed too, so the recipient can add it to their own authenticator.
   const [what, seed] = setupKey(spec)
-  out.append(row(el('span', {}, `${label} · `, secsLeft), el('div', {}, code, next), ring, copyB),
-    secretRow(label === 'One-time code' ? what : `${label} ${what.toLowerCase()}`, seed))
+  out.append(row(el('span', {}, `${t(label)} · `, secsLeft), el('div', {}, code, next), ring, copyB),
+    secretRow(label === 'One-time code' ? what : t(what === 'Setup key' ? /* i18n */ '{label} setup key' : /* i18n */ '{label} setup link', { label: t(label) }), seed))
   return out
 }
 
 // Authenticators take a bare base32 secret as a "setup key"; an otpauth:// link
 // is reduced to that unless it sets non-default digits, period or algorithm.
 function setupKey(spec) {
-  if (!/^otpauth:/i.test(spec.trim())) return ['Setup key', spec]
+  if (!/^otpauth:/i.test(spec.trim())) return [/* i18n */ 'Setup key', spec]
   try {
     const p = new Map([...new URL(spec.trim()).searchParams].map(([k, v]) => [k.toLowerCase(), v]))
     const plain = (p.get('digits') || '6') === '6' && (p.get('period') || '30') === '30' && (p.get('algorithm') || 'SHA1').toUpperCase() === 'SHA1'
-    if (plain && p.get('secret')) return ['Setup key', p.get('secret')]
+    if (plain && p.get('secret')) return [/* i18n */ 'Setup key', p.get('secret')]
   } catch {}
-  return ['Setup link', spec]
+  return [/* i18n */ 'Setup link', spec]
 }
 
 function fieldRow(f) {
-  const label = f.label || 'Field'
+  const label = f.label || /* i18n */ 'Field'
   switch (f.type) {
     case 'concealed': case 'card_number': case 'ssh_key': return secretRow(label, f.value)
     case 'url': return urlRow(label, f.value)
@@ -393,24 +401,24 @@ function monogram(title) {
 }
 
 function render(it) {
-  const title = it.title || 'Untitled'
+  const title = it.title || t('Untitled')
   const main_ = [
     it.username && textRow('Username', it.username),
     it.password && secretRow('Password', it.password),
     it.totp && otpRow('One-time code', it.totp),
-    ...(it.urls || []).filter(Boolean).map((u, i, all) => urlRow(all.length > 1 ? `Website ${i + 1}` : 'Website', u)),
+    ...(it.urls || []).filter(Boolean).map((u, i, all) => urlRow(all.length > 1 ? t('Website {number}', { number: i + 1 }) : /* i18n */ 'Website', u)),
   ].filter(Boolean)
-  const group = (heading, rows) => (rows.length ? el('section', { class: 'group' }, heading && el('h2', {}, heading), ...rows) : null)
+  const group = (heading, rows) => (rows.length ? el('section', { class: 'group' }, heading && el('h2', {}, t(heading)), ...rows) : null)
   const updated = it.updated || it.created
   const h = el('h1', { tabindex: '-1' }, title)
   main.replaceChildren(...[
     el('div', { class: 'title' }, monogram(title), el('div', {}, h, el('div', { class: 'kind' }, kindName(it.kind)))),
-    el('p', { class: 'notice' }, 'This link may open only once, so copy what you need now. Once you reload or leave this page, it might not open again.'),
+    el('p', { class: 'notice' }, t('This link may open only once, so copy what you need now. Once you reload or leave this page, it might not open again.')),
     group(null, main_),
     ...(it.sections || []).map((s) => group(s.title, (s.fields || []).filter((f) => f.value).map(fieldRow))),
-    it.notes && group(null, [it.conceal_notes ? secretRow('Notes', it.notes, false) : textRow('Notes', it.notes)]),
-    it.tags?.length ? el('p', { class: 'meta' }, `Tags: ${it.tags.join(', ')}`) : null,
-    updated ? el('p', { class: 'meta' }, `Last changed ${new Date(updated).toLocaleDateString(undefined, { dateStyle: 'long' })}`) : null,
+    it.notes && group(null, [it.conceal_notes ? secretRow(/* i18n */ 'Notes', it.notes, false) : textRow(/* i18n */ 'Notes', it.notes)]),
+    it.tags?.length ? el('p', { class: 'meta' }, t('Tags: {tags}', { tags: it.tags.join(', ') })) : null,
+    updated ? el('p', { class: 'meta' }, t('Last changed {date}', { date: new Date(updated).toLocaleDateString(LOCALE, { dateStyle: 'long' }) })) : null,
   ].filter(Boolean))
   announce('')
   h.focus()

@@ -32,13 +32,13 @@ import zipfile
 here = pathlib.Path(__file__).resolve().parent
 dist = here / "dist"
 build = sys.argv[1] if len(sys.argv) > 1 else None
-SAFARI = ["safari.js", "content.js", "popup.html", "popup.js", "popup.css", "lib", "icons"]
+SAFARI = ["safari.js", "content.js", "popup.html", "popup.js", "popup.css", "lib", "icons", "_locales"]
 
 
 def safari(m):
     m = json.loads(json.dumps(m))
-    # App Store Connect refuses the Mac app's upload over a longer one.
-    if len(m["description"]) > 112:
+    # App Store Connect refuses the Mac app's upload over a longer one (tools/i18n.py checks every language's).
+    if any(len(json.loads(f.read_text())["description"]["message"]) > 112 for f in here.glob("_locales/*/messages.json")):
         sys.exit("the Safari extension's description must be 112 characters or fewer")
     # No account picker in Safari yet: its frame asks a background (background.js) that safari.js doesn't replace.
     for k in ("minimum_chrome_version", "version_name", "options_ui", "optional_permissions", "web_accessible_resources"):
@@ -60,7 +60,7 @@ if build == "safari":
     (out / "manifest.json").write_text(json.dumps(safari(json.loads((here / "manifest.json").read_text())), indent=2) + "\n")
     sys.exit(0)
 FILES = ["manifest.json", "background.js", "content.js", "passkeys.js", "passkeys-relay.js", "popup.html", "popup.js", "popup.css", "setup.html", "setup.js",
-         "setup.css", "picker.html", "picker.js", "picker.css", "offscreen.html", "offscreen.js", "lib", "icons", "pkg/plaintext_wasm.js", "pkg/plaintext_wasm_bg.wasm"]
+         "setup.css", "picker.html", "picker.js", "picker.css", "offscreen.html", "offscreen.js", "lib", "_locales", "icons", "pkg/plaintext_wasm.js", "pkg/plaintext_wasm_bg.wasm"]
 
 # The full view: the web app's files, as web/ has them, beside the extension's lib/ they import.
 WEB = {"app.js": "app.js", "core.js": "core.js", "style.css": "style.css", "favicon.svg": "favicon.svg"}

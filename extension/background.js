@@ -21,7 +21,7 @@ import init, { Account, PendingSignIn, generate, insecureUrl, newItemId, openFor
 import { appMode, pairingCode } from './lib/app.js'
 import { best, fromPicker, noteFill, onAccountClick, onGoogleClick, onKey, onMark, onPickerPort, onSignedOut, onStep } from './lib/auto.js'
 import { send } from './lib/net.js'
-import { badge, dropPending, fail, filledFirst, fillForm, fillLogin, fillTab, formKinds, hostOf, offerSave, pending, rememberFill, shownPending, stale, tabPage, updates } from './lib/tabs.js'
+import { badge, dropPending, fail, filledFirst, fillForm, fillLogin, fillTab, formKinds, hostOf, offerSave, pending, rememberFill, said, shownPending, stale, tabPage, updates, words } from './lib/tabs.js'
 import './lib/fields.js'
 
 const ready = init({ module_or_path: chrome.runtime.getURL('pkg/plaintext_wasm_bg.wasm') })
@@ -96,7 +96,7 @@ async function remember(a, acct) {
 /** The server's notice, until it's dismissed: said to be from the server, as plain text. No network. */
 function notice(a, acct) {
   const n = JSON.parse(acct.notice())
-  return n && { text: `A notice from ${hostOf(a.server)}: ${n.text}`, key: a.key, notice: n.id, url: n.url }
+  return n && { ...said(/* i18n */ 'A notice from {server}: {text}', { server: hostOf(a.server), text: n.text }), key: a.key, notice: n.id, url: n.url }
 }
 
 /** Sync, keep this device's copies, and return what the user should know:
@@ -287,7 +287,7 @@ async function savePending(tabId, yes) {
   await dropPending(tabId)
   if (!yes || !p) return null
   const [a, acct] = (await unlocked()).find(([x]) => x.key === p.key) ?? []
-  if (!acct) throw fail('locked', 'Unlock Plaintext first, then sign in on the page again to save the login.')
+  if (!acct) throw fail('locked', /* i18n */ 'Unlock Plaintext first, then sign in on the page again to save the login.')
   // A password the person didn't make was offered as a new login, and only ever saves one: should a login for it have
   // been saved since, it's refused, and should it be known by now (in any vault, a shared one's too), nothing is saved.
   if (!p.typed) {
@@ -305,9 +305,9 @@ async function savePending(tabId, yes) {
     if (e.name === 'network') return { queued: true }
     if (e.name === 'signed_out') {
       await forget(a.key)
-      throw fail(e.name, 'Your session ended. The login is kept on this device and sent after you unlock Plaintext again.')
+      throw fail(e.name, /* i18n */ 'Your session ended. The login is kept on this device and sent after you unlock Plaintext again.')
     }
-    throw fail(e.name, `${e.message}. The login is kept on this device and Plaintext tries again at the next sync.`)
+    throw fail(e.name, /* i18n */ '{error}. The login is kept on this device and Plaintext tries again at the next sync.', { error: e.message })
   }
   await save(a.key, acct)
   return { saved: true }
@@ -319,7 +319,7 @@ async function savePending(tabId, yes) {
  *  using Plaintext, so the idle lock isn't put off). */
 async function fill(tabId, key, vault, id, opts = {}) {
   const [, acct] = (await unlocked()).find(([a]) => a.key === key) ?? []
-  if (!acct) throw fail('locked', 'Unlock Plaintext first.')
+  if (!acct) throw fail('locked', /* i18n */ 'Unlock Plaintext first.')
   const code = () => {
     const spec = JSON.parse(acct.item(vault, id)).totp
     return spec ? (JSON.parse(totp(spec, Date.now() / 1000) ?? 'null')?.[0] ?? null) : null
@@ -337,7 +337,7 @@ const own = {
   list: (tabId) =>
     serial(async () => {
       await lockIfIdle()
-      if (!(await unlocked()).length) throw fail((await accounts()).length ? 'locked' : 'none', 'Unlock Plaintext first.')
+      if (!(await unlocked()).length) throw fail((await accounts()).length ? 'locked' : 'none', /* i18n */ 'Unlock Plaintext first.')
       return list(tabId, '')
     }),
   fill: (tabId, key, vault, id, opts) =>
@@ -374,7 +374,7 @@ async function fromPage(msg) {
         try {
           row.unlocked = Boolean(await account(a))
         } catch (e) {
-          row.error = { name: e.name, message: e.message }
+          row.error = { name: e.name, message: e.message, ...words(e) }
         }
         // `now`: the key this account is unlocked with, whose removal locks it.
         const state = row.unlocked && a.seckeys?.keys.length && (await session(`session:${a.key}`))
@@ -453,7 +453,7 @@ async function fromPage(msg) {
         try {
           problems.push(...(await sync(a, acct)))
         } catch (e) {
-          problems.push({ text: `${a.username} on ${hostOf(a.server)}: ${e.name === 'network' ? "couldn't reach the server" : e.message}` })
+          problems.push(said(/* i18n */ '{name} on {host}: {error}', { name: a.username, host: hostOf(a.server), error: e.name === 'network' ? /* i18n */ "couldn't reach the server" : e.message }))
         }
       }
       await touch()
@@ -503,7 +503,7 @@ async function fromPage(msg) {
       return list(msg.tabId, msg.query ?? '')
     case 'item': {
       const [, acct] = (await unlocked()).find(([a]) => a.key === msg.key) ?? []
-      if (!acct) throw fail('locked', 'Unlock Plaintext first.')
+      if (!acct) throw fail('locked', /* i18n */ 'Unlock Plaintext first.')
       await touch()
       return JSON.parse(acct.item(msg.vault, msg.id))
     }
@@ -512,9 +512,9 @@ async function fromPage(msg) {
     case 'fillForm': {
       // A card or an identity, picked in the popup: never the shortcut's or the page's doing.
       const [, acct] = (await unlocked()).find(([a]) => a.key === msg.key) ?? []
-      if (!acct) throw fail('locked', 'Unlock Plaintext first.')
+      if (!acct) throw fail('locked', /* i18n */ 'Unlock Plaintext first.')
       const p = globalThis.plaintextFields.profile(JSON.parse(acct.item(msg.vault, msg.id)))
-      if (!p) throw fail('refused', 'Plaintext fills logins, cards and identities.')
+      if (!p) throw fail('refused', /* i18n */ 'Plaintext fills logins, cards and identities.')
       await fillForm(msg.tabId, p)
       await touch()
       return true
@@ -523,7 +523,7 @@ async function fromPage(msg) {
       return formKinds(msg.tabId)
     case 'setExactHost': {
       const [a, acct] = (await unlocked()).find(([x]) => x.key === msg.key) ?? []
-      if (!acct) throw fail('locked', 'Unlock Plaintext first.')
+      if (!acct) throw fail('locked', /* i18n */ 'Unlock Plaintext first.')
       try {
         await acct.setExactHost(msg.vault, msg.id, Boolean(msg.exact))
       } catch (e) {
@@ -536,7 +536,7 @@ async function fromPage(msg) {
           await forget(a.key)
           throw e
         }
-        throw fail('not_sent', `${e.message}. The change is kept on this device and Plaintext tries again at the next sync.`)
+        throw fail('not_sent', /* i18n */ '{error}. The change is kept on this device and Plaintext tries again at the next sync.', { error: e.message })
       }
       await save(a.key, acct)
       return { saved: true }
@@ -545,9 +545,9 @@ async function fromPage(msg) {
       // Whether the page's focused field wants a new password (the popup then opens the generator).
       return chrome.tabs.sendMessage(msg.tabId, { action: 'signupField' }, { frameId: 0 }).then((r) => r === true, () => false)
     case 'fillPassword': {
-      if (!(await tabPage(msg.tabId))) throw fail('refused', 'Plaintext fills only web pages (http and https).')
+      if (!(await tabPage(msg.tabId))) throw fail('refused', /* i18n */ 'Plaintext fills only web pages (http and https).')
       const r = await fillTab(msg.tabId, { action: 'fillNew', password: msg.password })
-      if (r?.result !== 'filled') throw fail('no_form', "This page has no new-password field to fill.")
+      if (r?.result !== 'filled') throw fail('no_form', /* i18n */ "This page has no new-password field to fill.")
       // Offered now, not only after the page's submit, which a script-driven sign-up may never send.
       const page = await tabPage(msg.tabId)
       if (page) await offerSave(msg.tabId, page, r.username, msg.password, (u, pw) => offerFor(page, u, pw), true)
@@ -586,9 +586,9 @@ async function fromPage(msg) {
  *  any). Kept here when it can't be sent, as the web app's are. Gives `{id}`. */
 async function putItem({ key, vault, id, fresh, item, was }) {
   const [a, acct] = (await unlocked()).find(([x]) => x.key === key) ?? []
-  if (!acct) throw fail('locked', 'Unlock Plaintext first.')
+  if (!acct) throw fail('locked', /* i18n */ 'Unlock Plaintext first.')
   await touch()
-  if (was && JSON.stringify(JSON.parse(acct.item(vault, id))) !== was) throw fail('changed', 'This item was changed on another device while you were editing it. Open it again to see the change.')
+  if (was && JSON.stringify(JSON.parse(acct.item(vault, id))) !== was) throw fail('changed', /* i18n */ 'This item was changed on another device while you were editing it. Open it again to see the change.')
   id ||= newItemId()
   try {
     await acct.putItem(vault, id, !!fresh, JSON.stringify(item))
@@ -611,7 +611,7 @@ async function putItem({ key, vault, id, fresh, item, was }) {
 /** Run `f(acct, a)` on an unlocked account; an ended session locks it again. */
 async function withAccount(key, f) {
   const [a, acct] = (await unlocked()).find(([x]) => x.key === key) ?? []
-  if (!acct) throw fail('locked', 'Unlock Plaintext first.')
+  if (!acct) throw fail('locked', /* i18n */ 'Unlock Plaintext first.')
   await touch()
   try {
     return await f(acct, a)
@@ -625,7 +625,7 @@ async function add({ server, secretKey, password }) {
   await ready
   const base = server.trim().replace(/\/+$/, '')
   if (insecureUrl(base)) {
-    throw fail('refused', "That address isn't https://. Plain http:// works only on this computer and private networks, because anyone on the way could take over the sign-in.")
+    throw fail('refused', /* i18n */ "That address isn't https://. Plain http:// works only on this computer and private networks, because anyone on the way could take over the sign-in.")
   }
   let added
   try {
@@ -634,7 +634,7 @@ async function add({ server, secretKey, password }) {
     added = await Account.add(send, base, password, secretKey, DEVICE)
   } catch (e) {
     // The account is found by the Secret Key alone, so a wrong password comes back as a 401.
-    if (e.name === 'tampered' || e.name === 'signed_out') throw fail('tampered', "That password and Secret Key don't match an account on this server. Check both, then try again.")
+    if (e.name === 'tampered' || e.name === 'signed_out') throw fail('tampered', /* i18n */ "That password and Secret Key don't match an account on this server. Check both, then try again.")
     throw e
   }
   const pending = added.pending()
@@ -673,7 +673,7 @@ async function awaitKey(key, server, pending, extra = {}) {
   pending.free()
   // It holds the Account Unlock Key: gone once the server has forgotten it too.
   chrome.alarms.create('signin-expire', { delayInMinutes: SIGNIN_FOR_MS / 60_000 + 0.1 })
-  return { key, server, ok: false, error: 'key_needed', page, request, message: 'This account needs your security key to sign in on this browser.' }
+  return { key, server, ok: false, error: 'key_needed', page, request, message: /* i18n */ 'This account needs your security key to sign in on this browser.' }
 }
 
 /** Sign-ins still waiting for a security key: [{key, page, request, server}]. */
@@ -688,7 +688,7 @@ async function awaitingKey() {
   return out
 }
 
-const REMOVED = 'That account was removed from this browser meanwhile.'
+const REMOVED = /* i18n */ 'That account was removed from this browser meanwhile.'
 
 /** Forget a sign-in waiting for its key, ending its session if the server finished
  *  it already and only opening the account failed. */
@@ -719,7 +719,7 @@ async function finishKey({ key, recovery, assertion }) {
   const p = (await chrome.storage.session.get(k))[k]
   if (!p || Date.now() - p.at > SIGNIN_FOR_MS) {
     await dropSignIn(k)
-    throw fail('expired', 'This sign-in took too long. Unlock again to start over.')
+    throw fail('expired', /* i18n */ 'This sign-in took too long. Unlock again to start over.')
   }
   // Checked first, so a sign-in for an account removed meanwhile makes no session or trust.
   if (!p.add && !(await accounts()).some((x) => x.key === key)) {
@@ -761,7 +761,7 @@ async function finishKey({ key, recovery, assertion }) {
 async function settle(a, acct) {
   const problems = []
   const copies = await local(`local:${a.key}`)
-  if (copies) await acct.loadLocal(copies).catch((e) => problems.push({ text: `This device's saved copy couldn't be merged: ${e.message}` }))
+  if (copies) await acct.loadLocal(copies).catch((e) => problems.push(said(/* i18n */ "This device's saved copy couldn't be merged: {error}", { error: e.message })))
   await remember(a, acct)
   // Kept now so a failed first sync can still be reopened offline; a copy that
   // didn't merge is left as it was.
@@ -769,7 +769,7 @@ async function settle(a, acct) {
   try {
     problems.push(...(await sync(a, acct)))
   } catch (e) {
-    problems.push({ text: e.name === 'network' ? "Couldn't reach the server to sync; showing what this device has." : `Couldn't sync: ${e.message}` })
+    problems.push(e.name === 'network' ? { text: /* i18n */ "Couldn't reach the server to sync; showing what this device has." } : said(/* i18n */ "Couldn't sync: {error}", { error: e.message }))
   }
   return problems
 }
@@ -799,14 +799,14 @@ async function unlock(password, key) {
       }
       acct = r.account()
     } catch (e) {
-      results.push({ key: a.key, ok: false, error: e.name, message: e.message })
+      results.push({ key: a.key, ok: false, error: e.name, message: e.message, ...words(e) })
       continue
     }
     await signOut(a)
     try {
       results.push({ key: a.key, ok: true, problems: await settle(a, acct) })
     } catch (e) {
-      results.push({ key: a.key, ok: false, error: e.name, message: e.message })
+      results.push({ key: a.key, ok: false, error: e.name, message: e.message, ...words(e) })
     }
   }
   if (results.some((r) => r.ok)) await touch()
@@ -852,9 +852,9 @@ const keyDevice = (name, k) => `${DEVICE} (${k === 'passkey' ? 'passkey' : 'secu
 /** `name`, trimmed, if a new key of `a` can take it. */
 function keyName(a, name, k) {
   name = String(name ?? '').trim()
-  if (!name) throw fail('refused', 'Give the key a name.')
-  if (new TextEncoder().encode(keyDevice(name, k)).length > 200) throw fail('refused', 'That name is too long. Pick a shorter one.')
-  if (a.seckeys?.keys.some((k) => k.name === name)) throw fail('refused', `There's already a key named ${name} here. Pick another name.`)
+  if (!name) throw fail('refused', /* i18n */ 'Give the key a name.')
+  if (new TextEncoder().encode(keyDevice(name, k)).length > 200) throw fail('refused', /* i18n */ 'That name is too long. Pick a shorter one.')
+  if (a.seckeys?.keys.some((k) => k.name === name)) throw fail('refused', /* i18n */ "There's already a key named {name} here. Pick another name.", { name })
   return name
 }
 
@@ -875,12 +875,12 @@ async function keyAdding(key, name, k) {
  *  sealed under its output. An account that needs its sign-in key here (this
  *  browser no longer remembered) is refused rather than asked. */
 async function keySession(a, name, k, password, cred, output) {
-  if (!password) throw fail('password_needed', 'Type your password.')
+  if (!password) throw fail('password_needed', /* i18n */ 'Type your password.')
   const r = await Account.unlock(send, a.server, password, a.sealed, keyDevice(name, k), a.trust)
   const pending = r.pending()
   if (pending) {
     pending.free()
-    throw fail('refused', `${a.username} needs its sign-in security key on this browser again. Unlock with your password first, then try this again.`)
+    throw fail('refused', /* i18n */ '{name} needs its sign-in security key on this browser again. Unlock with your password first, then try this again.', { name: a.username })
   }
   const acct = r.account()
   const state = acct.sessionState()
@@ -888,7 +888,7 @@ async function keySession(a, name, k, password, cred, output) {
   if (a.seckeys.account_id && account_id !== a.seckeys.account_id) {
     send('POST', `${a.server}/v1/logout`, token).catch(() => {})
     acct.free()
-    throw fail('refused', 'That password signs in to a different account.')
+    throw fail('refused', /* i18n */ 'That password signs in to a different account.')
   }
   try {
     // `trust`: the token the session came with, which the full view checks before using it (web/core.js `unlockKey`).
@@ -945,27 +945,27 @@ async function unlockKey({ cred, output, password, renew }) {
   await ready
   const all = await accounts()
   const a = all.find((x) => x.seckeys?.keys.some((k) => k.cred === cred))
-  if (!a) throw fail('refused', 'This key isn’t set up to unlock an account here.')
+  if (!a) throw fail('refused', /* i18n */ 'This key isn’t set up to unlock an account here.')
   if (await account(a).catch(() => null)) return { username: a.username, server: a.server, problems: [] }
   const k = a.seckeys.keys.find((k) => k.cred === cred)
   let acct, copy
   try {
     copy = openForKey(a.seckeys.account_id, output, cred, k.sealed)
   } catch (e) {
-    if (e.name === 'tampered') throw fail('refused', `${k.name} doesn’t open its copy here. Remove it in Settings and add it again.`)
+    if (e.name === 'tampered') throw fail('refused', /* i18n */ '{name} doesn’t open its copy here. Remove it in Settings and add it again.', { name: k.name })
     throw e
   }
   try {
     acct = await Account.resume(send, a.server, copy)
     if (renew) {
       acct.free()
-      throw fail('stale', 'This key’s session was renewed in another tab. Use the key again.')
+      throw fail('stale', /* i18n */ 'This key’s session was renewed in another tab. Use the key again.')
     }
   } catch (e) {
     // The server's keyring didn't verify: not the key's fault, nor the password's.
-    if (e.name === 'tampered') throw fail('server', 'The server’s data for this account didn’t verify, so nothing was unlocked. Try again later.')
+    if (e.name === 'tampered') throw fail('server', /* i18n */ 'The server’s data for this account didn’t verify, so nothing was unlocked. Try again later.')
     if (e.name !== 'signed_out') throw e
-    if (!password) throw fail('password_needed', `This key’s session for ${a.username} on ${hostOf(a.server)} has ended: they last 30 days, and changing the password ends them. Type the password for ${a.username} to renew it.`)
+    if (!password) throw fail('password_needed', /* i18n */ 'This key’s session for {name} on {server} has ended: they last 30 days, and changing the password ends them. Type the password for {name} to renew it.', { name: a.username, server: hostOf(a.server) })
     const s = await keySession(a, k.name, kind(k), password, cred, output)
     acct = s.acct
     const old = k.session
@@ -993,7 +993,7 @@ async function removeKey({ key, name }) {
   const k = a?.seckeys?.keys.find((x) => x.name === name)
   if (!k) return true
   const state = (await account(a).catch(() => null)) && (await session(`session:${a.key}`))
-  if (!state) throw fail('locked', `Unlock ${a.username} first, so the key’s session on the server ends too.`)
+  if (!state) throw fail('locked', /* i18n */ 'Unlock {name} first, so the key’s session on the server ends too.', { name: a.username })
   const token = JSON.parse(state).token
   // Kept here until the server has ended the session, as the CLI does: a copy deleted first
   // would leave a session nothing here can name again.
@@ -1002,9 +1002,9 @@ async function removeKey({ key, name }) {
   })
   if (status === 401) {
     await forget(a.key)
-    throw fail('signed_out', `Your session ended. Unlock ${a.username} again, then remove the key.`)
+    throw fail('signed_out', /* i18n */ 'Your session ended. Unlock {name} again, then remove the key.', { name: a.username })
   }
-  if (status >= 300) throw fail('server', `The server didn’t end the key’s session (error ${status}), so the key stays. Try again.`)
+  if (status >= 300) throw fail('server', /* i18n */ 'The server didn’t end the key’s session (error {status}), so the key stays. Try again.', { status })
   a.seckeys.keys = a.seckeys.keys.filter((x) => x !== k)
   await chrome.storage.local.set({ accounts: all })
   // Unlocked with this very key: that session just ended.
@@ -1052,18 +1052,18 @@ async function fromContent(msg, sender) {
 
 async function toApp(action, args = {}) {
   const client = await local('app')
-  if (!client) throw fail('unpaired', 'Plaintext is no longer paired with the app.')
+  if (!client) throw fail('unpaired', /* i18n */ 'Plaintext is no longer paired with the app.')
   let r
   try {
     r = await chrome.runtime.sendNativeMessage(HOST, { ...args, action, client })
   } catch {
     // No host registered (the app isn't installed for this user), or the permission is gone.
-    throw fail('no_app', "Plaintext can't reach the Plaintext app on this computer. Open the app, or stop using it in Plaintext's settings.")
+    throw fail('no_app', /* i18n */ "Plaintext can't reach the Plaintext app on this computer. Open the app, or stop using it in Plaintext's settings.")
   }
   if (r?.error?.name === 'unpaired') {
     // Removed in the app's Settings: back to this browser's own accounts (unless it paired again meanwhile).
     if ((await local('app'))?.id === client.id) await chrome.storage.local.remove('app')
-    throw fail('unpaired', "The Plaintext app no longer knows this browser. Pair them again in Plaintext's settings.")
+    throw fail('unpaired', /* i18n */ "The Plaintext app no longer knows this browser. Pair them again in Plaintext's settings.")
   }
   if (r?.error) throw fail(r.error.name, r.error.message)
   return r?.ok
@@ -1080,7 +1080,7 @@ async function toHost(msg) {
   try {
     return await chrome.runtime.sendNativeMessage(HOST, msg)
   } catch {
-    throw fail('no_app', "Plaintext couldn't find the Plaintext app on this computer. Install it and open it once, then try again.")
+    throw fail('no_app', /* i18n */ "Plaintext couldn't find the Plaintext app on this computer. Install it and open it once, then try again.")
   }
 }
 
@@ -1096,14 +1096,14 @@ async function pairing(msg) {
       await chrome.storage.session.set({ pairing: client })
       const r = await toHost({ action: 'pairStart', name: BROWSER, kind: 'browser', client })
       // An app from before pairStart answers it as a message from a program it doesn't know.
-      if (r?.error?.name === 'unpaired') throw fail('refused', 'The Plaintext app on this computer is too old to pair with this browser. Update it, then try again.')
+      if (r?.error?.name === 'unpaired') throw fail('refused', /* i18n */ 'The Plaintext app on this computer is too old to pair with this browser. Update it, then try again.')
       if (r?.error) throw fail(r.error.name, r.error.message)
-      if (!/^[0-9a-f]{32}$/i.test(r?.ok?.nonce ?? '')) throw fail('refused', "The Plaintext app's answer is malformed.")
+      if (!/^[0-9a-f]{32}$/i.test(r?.ok?.nonce ?? '')) throw fail('refused', /* i18n */ "The Plaintext app's answer is malformed.")
       return pairingCode(client.secret, r.ok.nonce)
     }
     case 'pairApp': {
       const client = await session('pairing')
-      if (!client) throw fail('refused', 'Start pairing again.')
+      if (!client) throw fail('refused', /* i18n */ 'Start pairing again.')
       const r = await toHost({ action: 'pairWait', client })
       if (r?.error) throw fail(r.error.name, r.error.message)
       await chrome.storage.session.remove('pairing')
@@ -1273,7 +1273,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (sender.id !== chrome.runtime.id || msg?.action === 'wipe-clipboard') return false
   answer(msg, sender).then(
     (ok) => reply({ ok }),
-    (e) => reply({ error: { name: e?.name ?? 'error', message: e?.message ?? String(e), ...(typeof e?.was === 'string' && { was: e.was }) } }),
+    (e) => reply({ error: { name: e?.name ?? 'error', message: e?.message ?? String(e), ...words(e), ...(typeof e?.was === 'string' && { was: e.was }) } }),
   )
   return true
 })
@@ -1303,6 +1303,6 @@ chrome.tabs.onRemoved.addListener((tabId) => {
 chrome.runtime.onInstalled.addListener(({ reason }) => {
   if (reason === 'install') chrome.runtime.openOptionsPage()
   // The toolbar button's own menu (right-click): the full view.
-  chrome.contextMenus?.create({ id: 'open-app', title: 'Open Plaintext', contexts: ['action'] }, () => void chrome.runtime.lastError)
+  chrome.contextMenus?.create({ id: 'open-app', title: chrome.i18n?.getMessage?.('open') || 'Open Plaintext', contexts: ['action'] }, () => void chrome.runtime.lastError)
 })
 chrome.contextMenus?.onClicked.addListener(({ menuItemId }) => menuItemId === 'open-app' && chrome.tabs.create({ url: chrome.runtime.getURL('app.html') }))

@@ -6,14 +6,14 @@ body { padding: 12px 14px 20px; }
 .card { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.06); overflow: hidden; }
 @media (prefers-color-scheme: dark) { .card { box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.3); } }
 
-.head { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 14px; border-bottom: 1px solid var(--line); }
+.head { display: flex; align-items: center; gap: 8px; padding: 6px; padding-inline-start: 14px; border-bottom: 1px solid var(--line); }
 .head .wordmark { font-size: 13px; }
 .head .host { flex: 1; min-width: 0; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .head .icon-btn { width: 28px; height: 28px; }
 .head .icon { width: 16px; height: 16px; }
 
 .rows { list-style: none; margin: 0; padding: 4px; max-height: 236px; overflow-y: auto; }
-.pick { width: 100%; min-height: 52px; padding: 8px 10px; border: 0; border-radius: 8px; background: transparent; display: flex; align-items: center; gap: 12px; text-align: left; justify-content: flex-start; }
+.pick { width: 100%; min-height: 52px; padding: 8px 10px; border: 0; border-radius: 8px; background: transparent; display: flex; align-items: center; gap: 12px; text-align: start; justify-content: flex-start; }
 .pick:hover, .pick:focus-visible, .pick.active { background: var(--surface); }
 .pick.active { outline: 2px solid var(--accent); outline-offset: -2px; }
 .pick:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }

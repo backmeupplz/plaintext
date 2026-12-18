@@ -1,0 +1,23 @@
+{
+  "description": {
+    "message": "从 Plaintext 保险库填充和保存登录信息，在服务器看到之前就已在你的设备上进行后量子加密。"
+  },
+  "fill": {
+    "message": "为此页面填充最佳登录信息"
+  },
+  "open": {
+    "message": "打开 Plaintext"
+  },
+  "signIn": {
+    "message": "使用 Plaintext 登录"
+  },
+  "close": {
+    "message": "关闭"
+  },
+  "openFromMenu": {
+    "message": "请从浏览器菜单的“扩展”中打开 Plaintext，以选择登录信息。"
+  },
+  "openFromToolbar": {
+    "message": "点击工具栏中的 Plaintext 以选择登录信息，或按 $1 填充最佳的一条。"
+  }
+}

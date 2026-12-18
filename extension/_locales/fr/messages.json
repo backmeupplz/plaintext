@@ -1,0 +1,23 @@
+{
+  "description": {
+    "message": "Remplit et enregistre vos identifiants, chiffrés en post-quantique sur vos appareils avant envoi au serveur."
+  },
+  "fill": {
+    "message": "Remplir le meilleur identifiant pour cette page"
+  },
+  "open": {
+    "message": "Ouvrir Plaintext"
+  },
+  "signIn": {
+    "message": "Se connecter avec Plaintext"
+  },
+  "close": {
+    "message": "Fermer"
+  },
+  "openFromMenu": {
+    "message": "Ouvrez Plaintext depuis le menu du navigateur, sous Extensions, pour choisir un identifiant."
+  },
+  "openFromToolbar": {
+    "message": "Cliquez sur Plaintext dans la barre d’outils pour choisir un identifiant, ou appuyez sur $1 pour remplir le meilleur."
+  }
+}
