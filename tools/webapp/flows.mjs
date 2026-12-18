@@ -1129,7 +1129,7 @@ try {
   await ap.getByRole('button', { name: 'Settings', exact: true }).click()
   await ap.getByRole('button', { name: 'Open Agents' }).click()
   await bot.getByText(/^Last active/).waitFor()
-  await ap.locator('.timeline li', { hasText: 'deploy-bot read the vault' }).waitFor()
+  await ap.locator('.timeline li', { hasText: 'deploy-bot opened the vault' }).waitFor()
   check((await ap.locator('.timeline li', { hasText: 'alice changed who has access' }).count()) > 0, 'its read shows as its last activity and on the vault’s timeline, with alice’s change')
   await shot(ap, '17-agents')
   await ap.emulateMedia({ colorScheme: 'dark' })

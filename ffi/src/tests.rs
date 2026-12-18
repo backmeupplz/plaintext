@@ -1003,10 +1003,10 @@ fn leaving_a_vault() {
     // Alice is the only owner of a vault bob writes to: she's warned.
     let team = alice.create_vault(a.clone(), "Team".into()).unwrap();
     alice.share_vault(a.clone(), team.clone(), "bob".into(), Role::Writer, None).unwrap();
-    // Its activity comes newest first (the apps show the first 50), in the apps' words.
+    // Its activity comes newest first, in the apps' words, naming the items it saved.
     alice.put_item(a.clone(), team.clone(), None, item_template("login".into())).unwrap();
     let log = alice.audit(a.clone(), team.clone()).unwrap();
-    assert_eq!(log.iter().map(|e| e.action.as_str()).position(|x| x == "saved 1 item"), Some(0), "{:?}", log.iter().map(|e| &e.action).collect::<Vec<_>>());
+    assert_eq!(log.iter().map(|e| e.action.as_str()).position(|x| x == "saved an untitled item"), Some(0), "{:?}", log.iter().map(|e| &e.action).collect::<Vec<_>>());
     assert!(log[1..].iter().any(|e| e.action == "changed who has access"));
     let c = alice.leave_check(a.clone(), team.clone()).unwrap();
     assert!(c.only_owner && !c.unsent && c.name.as_deref() == Some("Team"));

@@ -248,7 +248,7 @@ fun AgentsScreen() {
     LaunchedEffect(Unit) { load() }
     Screen("Agents", onBack = { model.pop() }) { m ->
         LazyColumn(m.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            item { Text("An agent is an account for a script or an AI assistant. It reaches only the vaults you give it, and asks you here when it needs more.", color = P.muted) }
+            item { Text("An agent is an account for a script or an AI assistant.\n\nIt reaches only the vaults you give it, and asks you here when it needs more.", color = P.muted) }
             if (!loaded) item { Loading() }
             model.accounts.forEach { a ->
                 item { SectionTitle(if (model.accounts.size > 1) accountLabel(a.server, a.username) else "Your agents") }
@@ -282,8 +282,8 @@ fun AgentsScreen() {
     }
 }
 
-private const val NO_SHAREABLE_VAULT = "Make another vault to share first. Your Account vault can't be shared: it holds the login for your Plaintext account."
-private fun alreadyInAll(name: String) = "$name already has access to every vault you can share. To change what it can do, share that vault with it again from the vault's Members."
+private const val NO_SHAREABLE_VAULT = "Make another vault to share first.\n\nYour Account vault can't be shared: it holds the login for your Plaintext account."
+private fun alreadyInAll(name: String) = "$name already has access to every vault you can share.\n\nTo change what it can do, share that vault with it again from the vault's Members."
 
 /** Name → vault and role → expiry → the key, shown once. */
 @OptIn(ExperimentalMaterial3Api::class)

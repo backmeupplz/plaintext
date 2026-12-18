@@ -1132,7 +1132,7 @@ fn the_web_app_makes_agents_and_reads_the_audit_log() {
     Session::login(Http::new(&url), &derive_agent(&ak), "ci").unwrap().sync().unwrap();
     assert!(run(agents(&s)).unwrap()[0]["last_active"].as_u64().is_some_and(|t| t.abs_diff(now()) < 60));
     let log = run(audit(&s, &work)).unwrap();
-    assert!(log.as_array().unwrap().iter().any(|e| e["username"] == "deploy-bot" && e["action"] == "read the vault"), "{log}");
+    assert!(log.as_array().unwrap().iter().any(|e| e["username"] == "deploy-bot" && e["action"] == "opened the vault"), "{log}");
     assert!(log.as_array().unwrap().iter().any(|e| e["username"] == "alice" && e["action"] == "changed who has access"), "{log}");
 
     // Someone else's vault: alice may only edit it, so no agent is made for it, and its timeline is the

@@ -902,10 +902,23 @@ pub struct VaultGrant {
 /// Something an agent did in a vault you own (`AgentInfo::activity`).
 #[derive(uniffi::Record, Clone, PartialEq, Debug)]
 pub struct AgentEvent {
+    /// Orders events across vaults: `agent_activity`'s `before`.
+    pub seq: u64,
     pub ts: u64,
     pub vault_name: String,
-    /// In the apps' words ("saved 2 items").
+    /// In the apps' words, with the items' titles where this device has them ("saved “GitHub”").
     pub action: String,
+}
+
+/// A page of an agent's activity (`agent_activity`): `more`, older events wait.
+#[derive(uniffi::Record, Clone, PartialEq, Debug)]
+pub struct AgentActivityPage {
+    pub events: Vec<AgentEvent>,
+    pub more: bool,
+}
+
+fn event(e: plaintext_client::AgentEvent) -> AgentEvent {
+    AgentEvent { seq: e.seq, ts: e.ts, vault_name: e.vault_name, action: e.action }
 }
 
 /// A policy in the apps' words: "names only · edits and deletes".
@@ -930,8 +943,10 @@ pub struct AgentInfo {
     pub last_active: Option<u64>,
     /// An organizer: it edits and never sees contents (`create_organizer`).
     pub organizer: bool,
-    /// Its latest 50 entries in the audit logs of vaults you own, newest first.
+    /// Its latest 20 entries in the audit logs of vaults you own, newest first; `more_activity`: older ones wait
+    /// (`agent_activity`).
     pub activity: Vec<AgentEvent>,
+    pub more_activity: bool,
     /// The child agents it made (DESIGN "Agents"), by name.
     pub children: Vec<ChildAgent>,
 }
@@ -2542,7 +2557,7 @@ impl PlaintextApp {
     /// A vault's activity, newest first, as the server keeps it (the last 1000).
     pub fn audit(&self, account: String, vault: String) -> Res<Vec<AuditData>> {
         let id = hex_id(&vault)?;
-        self.peek(&account, |s| Ok(s.audit(&id)?.into_iter().map(|e| AuditData { ts: e.ts, username: e.username, action: plaintext_client::activity(&e.action) }).collect()))
+        self.peek(&account, |s| Ok(s.audit(&id)?.into_iter().map(|e| AuditData { ts: e.ts, action: s.describe(&id, &e.action, &e.items, &e.deleted), username: e.username }).collect()))
     }
 
     /// The people this account may browse: everyone for admins and on
@@ -2809,6 +2824,19 @@ impl PlaintextApp {
         self.with(&account, |s| Ok(s.set_agent_access(&id, &name, policy.into(), expires)?))
     }
 
+    /// The page of agent `name`'s activity in the vaults you own that comes before event `before` (its `seq`).
+    pub fn agent_activity(&self, account: String, name: String, before: u64) -> Res<AgentActivityPage> {
+        self.peek(&account, |s| {
+            let (events, more) = s.agent_activity(&name, Some(before), 50)?;
+            Ok(AgentActivityPage { events: events.into_iter().map(event).collect(), more })
+        })
+    }
+
+    /// Delete agent `name`'s activity in the vaults you own (each vault's log says it was cleared).
+    pub fn clear_agent_activity(&self, account: String, name: String) -> Res<()> {
+        self.peek(&account, |s| Ok(s.clear_agent_activity(&name)?))
+    }
+
     /// This account's agents, their access and last activity.
     pub fn agents(&self, account: String) -> Res<Vec<AgentInfo>> {
         self.peek(&account, |s| {
@@ -2824,7 +2852,8 @@ impl PlaintextApp {
                         .collect(),
                     last_active: a.last_active,
                     organizer: a.organizer,
-                    activity: a.activity.into_iter().map(|e| AgentEvent { ts: e.ts, vault_name: e.vault_name, action: e.action }).collect(),
+                    more_activity: a.more_activity,
+                    activity: a.activity.into_iter().map(event).collect(),
                     children: a
                         .children
                         .into_iter()

@@ -115,6 +115,8 @@ CREATE TABLE IF NOT EXISTS audit(
   username TEXT NOT NULL,
   action TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS audit_vault ON audit(vault_id, ts);
+-- One agent's entries across vaults (`agent_activity`), newest first by rowid.
+CREATE INDEX IF NOT EXISTS audit_user ON audit(username);
 
 -- Item blobs of a push too big for one request, until the push that names the
 -- stage commits them. One stage per member and vault; deleted a day after its first part.

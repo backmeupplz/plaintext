@@ -3732,13 +3732,14 @@ async function newAgent(a, box, button, done) {
     const fin = el('button', { class: 'primary', type: 'button', onclick: () => (d.hold(false), d.close()) }, 'Done')
     const once = `n${Math.random().toString(36).slice(2, 8)}`
     // Focus on Copy, never on Done, which a second Enter would press; it reads out the note too.
-    const copyKey = el('button', { type: 'button', 'aria-describedby': once, onclick: () => copy(made.key) }, icon('copy'), 'Copy')
+    const copyKey = el('button', { type: 'button', 'aria-describedby': `${once} ${once}-who`, onclick: () => copy(made.key) }, icon('copy'), 'Copy')
     form.replaceWith(
       el(
         'div',
         { class: 'agent-made' },
         made.warning && el('p', { class: 'warn', role: 'alert' }, made.warning),
-        el('p', { class: 'note', id: once }, `This is the only time ${who}’s key is shown, and locking Plaintext takes it away too, so store it where the agent runs now. Anyone with it acts as ${who}.`),
+        el('p', { class: 'note', id: once }, `This is the only time ${who}’s key is shown. Locking Plaintext takes it away too, so store it where the agent runs now.`),
+        el('p', { class: 'note', id: `${once}-who` }, `Anyone with it acts as ${who}.`),
         el('div', { class: 'field-view' }, el('span', { class: 'label' }, 'Agent key'), el('code', { class: 'agent-key' }, made.key)),
         el('div', { class: 'actions' }, copyKey),
         el('h3', {}, 'Use it'),

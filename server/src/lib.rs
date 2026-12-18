@@ -233,6 +233,10 @@ pub fn open_db(path: &str) -> rusqlite::Result<Connection> {
     if !has_col(&c, "accounts", "notice_seen")? {
         c.execute_batch("ALTER TABLE accounts ADD COLUMN notice_seen TEXT;")?;
     }
+    // What an audit entry names, by id (`AuditEntry`): space-separated hex, NULL for none or rows from before.
+    if !has_col(&c, "audit", "items")? {
+        c.execute_batch("ALTER TABLE audit ADD COLUMN items TEXT; ALTER TABLE audit ADD COLUMN deleted TEXT;")?;
+    }
     // When `purge` emailed that the account will be deleted (seconds; 0: never).
     if !has_col(&c, "accounts", "purge_notice")? {
         c.execute_batch("ALTER TABLE accounts ADD COLUMN purge_notice INTEGER NOT NULL DEFAULT 0;")?;
@@ -1048,7 +1052,8 @@ fn app(db: Connection, cfg: Config) -> Router {
         .route("/v1/vaults/{id}/roster", post(update_roster.layer(big(VAULT_BODY, Some(Role::Owner)))))
         .route("/v1/vaults/{id}/stage", post(stage.layer(big(VAULT_BODY, Some(Role::Writer)))))
         .route("/v1/vaults/{id}/leave", post(leave))
-        .route("/v1/vaults/{id}/audit", get(audit))
+        .route("/v1/vaults/{id}/audit", get(audit).post(report_use))
+        .route("/v1/agents/{name}/activity", get(agent_activity).delete(clear_activity))
         .route("/v1/vaults/{id}/files", get(list_files))
         .route("/v1/vaults/{id}/files/{fid}", get(get_file).put(put_file.layer(big(MAX_FILE, Some(Role::Writer)))).delete(delete_file))
         .route("/v1/vaults/{id}/files/{fid}/restore", post(restore_file))
@@ -1758,27 +1763,64 @@ async fn answer_approval(State(db): State<Db>, h: HeaderMap, Path(id): Path<Stri
 }
 
 fn audit_log(db: &Connection, vault: &[u8], who: &str, action: &str) -> R<()> {
-    db.execute("INSERT INTO audit(vault_id, ts, username, action) VALUES(?,?,?,?)", params![vault, now(), who, action])
-        .map_err(db_err)?;
-    // An agent's every pull and file read is logged. Of each kind only its newest 100 in a vault are kept, so one
-    // agent reading again and again can't push everything older, its own earlier writes included, out of the 1000
-    // rows the owners see.
-    if matches!(action, "read" | "read file") {
-        db.execute(
-            "DELETE FROM audit WHERE vault_id = ?1 AND username = ?2 AND action = ?3 AND rowid NOT IN
-               (SELECT rowid FROM audit WHERE vault_id = ?1 AND username = ?2 AND action = ?3 ORDER BY ts DESC, rowid DESC LIMIT 100)",
-            params![vault, who, action],
-        )
-        .map_err(db_err)?;
-    }
-    // Owners see the newest 1000 (`audit`); older rows would only take up room.
+    audit_log_ids(db, vault, who, action, &[], &[])
+}
+
+/// Space-separated hex, at most `AUDIT_IDS` of them; NULL for none.
+fn ids_col(ids: &[Hex]) -> Option<String> {
+    (!ids.is_empty()).then(|| ids.iter().take(AUDIT_IDS).map(|i| i.to_string()).collect::<Vec<_>>().join(" "))
+}
+
+fn ids_from(col: Option<String>) -> Vec<Hex> {
+    col.unwrap_or_default().split(' ').filter_map(|h| h.parse().ok()).collect()
+}
+
+/// An audit entry naming `items` (and a write's `deleted`). Kept for good: only the agent's owner clears an agent's
+/// (`clear_activity`), and deleting the vault takes its log with it.
+fn audit_log_ids(db: &Connection, vault: &[u8], who: &str, action: &str, items: &[Hex], deleted: &[Hex]) -> R<()> {
     db.execute(
-        "DELETE FROM audit WHERE vault_id = ?1 AND rowid NOT IN (SELECT rowid FROM audit WHERE vault_id = ?1 ORDER BY ts DESC, rowid DESC LIMIT 1000)",
-        [vault],
+        "INSERT INTO audit(vault_id, ts, username, action, items, deleted) VALUES(?,?,?,?,?,?)",
+        params![vault, now(), who, action, ids_col(items), ids_col(deleted)],
     )
     .map_err(db_err)?;
     Ok(())
 }
+
+/// Whether `who`'s report of `action` naming `items` is the vault's newest entry, from the last minute: logged once,
+/// so an MCP session calling one tool again and again adds a row a minute.
+fn just_logged(db: &Connection, vault: &[u8], who: &str, action: &str, items: &[Hex]) -> R<bool> {
+    let last: Option<(String, String, Option<String>, u64)> = db
+        .query_row("SELECT username, action, items, ts FROM audit WHERE vault_id = ? ORDER BY ts DESC, rowid DESC LIMIT 1", [vault], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
+        })
+        .optional()
+        .map_err(db_err)?;
+    Ok(last.is_some_and(|(u, a, i, ts)| u == who && a == action && i == ids_col(items) && ts > now().saturating_sub(60)))
+}
+
+/// Whether `who`'s pull is already logged: its own read from the last minute, with nobody else's entry since. So a
+/// pull in pages, or an MCP call syncing before each tool, shows once, while a pull after someone else's change shows
+/// again. Only a read counts: the agent's own reports (`report_use`) never stand in for the server's record.
+fn read_logged(db: &Connection, vault: &[u8], who: &str) -> R<bool> {
+    let read: Option<(i64, u64)> = db
+        .query_row(
+            "SELECT rowid, ts FROM audit WHERE username = ? AND vault_id = ? AND action = 'read' AND ts > ? ORDER BY rowid DESC LIMIT 1",
+            params![who, vault, now().saturating_sub(60)],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()
+        .map_err(db_err)?;
+    let Some((read, ts)) = read else { return Ok(false) };
+    // `ts >=` keeps it to the last minute's rows (`audit_vault`).
+    let other: bool = db
+        .query_row("SELECT COUNT(*) FROM audit WHERE vault_id = ? AND ts >= ? AND rowid > ? AND username != ?", params![vault, ts, read, who], |r| r.get(0))
+        .map_err(db_err)?;
+    Ok(!other)
+}
+
+/// An agent's reports a vault keeps a minute at most: the log is kept for good, so a key with code of its own can't
+/// fill it faster.
+const USES_A_MINUTE: i64 = 30;
 
 // ---------- Accounts ----------
 
@@ -4107,17 +4149,8 @@ async fn get_vault(
     }
     // Every agent read is audited: once per pull, since its pages follow within a
     // minute of each other (any page may be the first, as far as the server can tell).
-    if !c.human {
-        let recent: bool = db
-            .query_row(
-                "SELECT COUNT(*) FROM audit WHERE rowid = (SELECT MAX(rowid) FROM audit WHERE vault_id = ?1) AND username = ?2 AND action = 'read' AND ts > ?3",
-                params![&vault[..], c.username, now().saturating_sub(60)],
-                |r| r.get(0),
-            )
-            .map_err(db_err)?;
-        if !recent {
-            audit_log(&db, &vault, &c.username, "read")?;
-        }
+    if !c.human && !read_logged(&db, &vault, &c.username)? {
+        audit_log(&db, &vault, &c.username, "read")?;
     }
     let mut page = Page { budget: cfg.pull_page.unwrap_or(PULL_PAGE), used: 0, full: false };
     let mut rosters = Vec::new();
@@ -4275,7 +4308,8 @@ async fn put_vault(
         need_role(&tx, &vault, &c, Role::Writer)?;
         push_within_quota(&tx, &cfg, &vault, false, || store_put(&tx, &vault, &put, &c.username))?;
         let written = put.upserts.len() as u64 + put.staged.as_ref().map_or(0, |s| s.count);
-        audit_log(&tx, &vault, &c.username, &format!("write {written} items, delete {}", put.deletes.len()))?;
+        let saved: Vec<Hex> = put.upserts.iter().map(|u| u.id).collect();
+        audit_log_ids(&tx, &vault, &c.username, &format!("write {written} items, delete {}", put.deletes.len()), &saved, &put.deletes)?;
         tx.commit().map_err(db_err)
     });
     // A failed push is never retried with the same stage (the client stages
@@ -4546,13 +4580,118 @@ async fn audit(State(db): State<Db>, h: HeaderMap, Path(id): Path<String>) -> R<
     let db = lock(&db);
     let c = caller(&db, &h)?;
     need_role(&db, &vault, &c, Role::Owner)?;
-    let mut st = db.prepare("SELECT ts, username, action FROM audit WHERE vault_id = ? ORDER BY ts DESC, rowid DESC LIMIT 1000").map_err(db_err)?;
+    // The newest 1000: the log is kept for good, and an agent's own entries page through `agent_activity`.
+    let mut st = db.prepare("SELECT ts, username, action, items, deleted FROM audit WHERE vault_id = ? ORDER BY ts DESC, rowid DESC LIMIT 1000").map_err(db_err)?;
     let list = st
-        .query_map([&vault[..]], |r| Ok(AuditEntry { ts: r.get(0)?, username: r.get(1)?, action: r.get(2)? }))
+        .query_map([&vault[..]], |r| Ok(AuditEntry { ts: r.get(0)?, username: r.get(1)?, action: r.get(2)?, items: ids_from(r.get(3)?), deleted: ids_from(r.get(4)?) }))
         .map_err(db_err)?
         .collect::<Result<_, _>>()
         .map_err(db_err)?;
     Ok(Json(list))
+}
+
+/// An agent's word for what one of Plaintext's tools did with the vault it pulled (`AuditUse`). Its session must be let
+/// in there like any vault request, so a session still asking its owner first logs nothing.
+async fn report_use(State(db): State<Db>, h: HeaderMap, Path(id): Path<String>, Json(u): Json<AuditUse>) -> R<StatusCode> {
+    let vault = hex_id(&id)?;
+    if !AUDIT_TOOLS.contains(&u.tool.as_str()) || u.items.len() > AUDIT_IDS {
+        return Err((BAD, "unknown tool or too many items"));
+    }
+    let db = lock(&db);
+    let c = caller(&db, &h)?;
+    if c.human {
+        return Err((BAD, "only agents report what they used"));
+    }
+    need_role(&db, &vault, &c, Role::Reader)?;
+    let action = format!("use {}", u.tool);
+    if just_logged(&db, &vault, &c.username, &action, &u.items)? {
+        return Ok(StatusCode::NO_CONTENT);
+    }
+    let recent: i64 = db
+        .query_row(
+            "SELECT COUNT(*) FROM audit WHERE username = ? AND vault_id = ? AND action LIKE 'use %' AND ts > ?",
+            params![c.username, &vault[..], now().saturating_sub(60)],
+            |r| r.get(0),
+        )
+        .map_err(db_err)?;
+    if recent >= USES_A_MINUTE {
+        return Err((StatusCode::TOO_MANY_REQUESTS, "too many reports: try again in a minute"));
+    }
+    audit_log_ids(&db, &vault, &c.username, &action, &u.items, &[])?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Deserialize)]
+struct ActivityQuery {
+    before: Option<u64>,
+    limit: Option<u32>,
+}
+
+/// One user's entries in the vaults the caller currently owns, newest first, a page at a time (`ActivityPage`). An
+/// owner sees each such vault's whole log anyway (`audit`); this pages through one agent's across them.
+async fn agent_activity(State(db): State<Db>, h: HeaderMap, Path(name): Path<String>, Query(q): Query<ActivityQuery>) -> R<Json<ActivityPage>> {
+    let db = lock(&db);
+    let c = caller(&db, &h)?;
+    if !c.human {
+        return Err(DENIED);
+    }
+    let limit = q.limit.unwrap_or(50).clamp(1, 200) as usize;
+    let before = i64::try_from(q.before.unwrap_or(i64::MAX as u64)).map_err(|_| (BAD, "bad cursor"))?;
+    let mut st = db
+        .prepare(
+            "SELECT rowid, vault_id, ts, action, items, deleted FROM audit WHERE username = ?1 AND rowid < ?2 AND vault_id IN
+               (SELECT vault_id FROM members WHERE username = ?3 AND role = 'owner' AND (expires IS NULL OR expires > ?4))
+             ORDER BY rowid DESC LIMIT ?5",
+        )
+        .map_err(db_err)?;
+    let mut entries: Vec<ActivityEntry> = st
+        .query_map(params![name, before, c.username, now(), limit as i64 + 1], |r| {
+            let v: Vec<u8> = r.get(1)?;
+            Ok(ActivityEntry {
+                seq: r.get(0)?,
+                vault: Hex(v.try_into().unwrap_or_default()),
+                ts: r.get(2)?,
+                action: r.get(3)?,
+                items: ids_from(r.get(4)?),
+                deleted: ids_from(r.get(5)?),
+            })
+        })
+        .map_err(db_err)?
+        .collect::<Result<_, _>>()
+        .map_err(db_err)?;
+    let more = entries.len() > limit;
+    entries.truncate(limit);
+    Ok(Json(ActivityPage { entries, more }))
+}
+
+/// Clear Activity on an agent's page: its owner, from a person's session, deletes the agent's entries in the vaults
+/// they own. Each vault that had some logs that it was cleared, so its other owners can tell.
+async fn clear_activity(State(db): State<Db>, h: HeaderMap, Path(name): Path<String>) -> R<StatusCode> {
+    let mut db = lock(&db);
+    let c = caller(&db, &h)?;
+    let theirs: bool = db
+        .query_row("SELECT COUNT(*) FROM accounts WHERE username = ? AND kind = 'agent' AND owner = ?", params![name, c.username], |r| r.get(0))
+        .map_err(db_err)?;
+    if !c.human || !theirs {
+        return Err(DENIED);
+    }
+    let tx = db.transaction().map_err(db_err)?;
+    let vaults: Vec<Vec<u8>> = tx
+        .prepare(
+            "SELECT DISTINCT vault_id FROM audit WHERE username = ?1 AND vault_id IN
+               (SELECT vault_id FROM members WHERE username = ?2 AND role = 'owner' AND (expires IS NULL OR expires > ?3))",
+        )
+        .map_err(db_err)?
+        .query_map(params![name, c.username, now()], |r| r.get(0))
+        .map_err(db_err)?
+        .collect::<Result<_, _>>()
+        .map_err(db_err)?;
+    for v in &vaults {
+        tx.execute("DELETE FROM audit WHERE vault_id = ? AND username = ?", params![v, name]).map_err(db_err)?;
+        audit_log(&tx, v, &c.username, &format!("clear {name}"))?;
+    }
+    tx.commit().map_err(db_err)?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 async fn put_file(
@@ -4689,7 +4828,7 @@ async fn get_file(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Co
         let c = caller(&db, &h)?;
         need_role(&db, &vault, &c, Role::Reader)?;
         if audit && !c.human {
-            audit_log(&db, &vault, &c.username, "read file")?;
+            audit_log_ids(&db, &vault, &c.username, "read file", &[Hex(file)], &[])?;
         }
         db.query_row("SELECT blob, object FROM files WHERE vault_id = ? AND id = ?", params![&vault[..], &file[..]], |r| Ok((r.get(0)?, r.get(1)?)))
             .optional()
@@ -5461,25 +5600,25 @@ mod tests {
         assert_eq!(gone, 0);
     }
 
-    /// A vault's audit log keeps the newest 1000 rows, which is all owners see.
+    /// A vault's audit log is kept for good, and an agent reading again and again adds a row a minute.
     #[test]
-    fn audit_keeps_the_newest_1000() {
+    fn audit_keeps_everything() {
         let db = super::open_db(":memory:").unwrap();
         db.execute("INSERT INTO vaults(id, counter, epoch, roster_version) VALUES (x'01', 0, 0, 0)", []).unwrap();
-        for i in 0..1005 {
+        for i in 0..1105 {
             super::audit_log(&db, &[1], "alice", &format!("write {i}")).unwrap();
         }
-        let (n, oldest): (i64, String) =
-            db.query_row("SELECT COUNT(*), (SELECT action FROM audit ORDER BY rowid LIMIT 1) FROM audit", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
-        assert_eq!((n, oldest.as_str()), (1000, "write 5"));
-        // An agent's reads take at most 100 rows of each kind, so they push little else out.
-        for _ in 0..1005 {
-            super::audit_log(&db, &[1], "bot", "read file").unwrap();
-        }
-        let (n, oldest, reads): (i64, String, i64) = db
-            .query_row("SELECT COUNT(*), (SELECT action FROM audit ORDER BY rowid LIMIT 1), (SELECT COUNT(*) FROM audit WHERE action = 'read file') FROM audit", [], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
-            .unwrap();
-        assert_eq!((n, oldest.as_str(), reads), (1000, "write 105", 100));
+        let n: i64 = db.query_row("SELECT COUNT(*) FROM audit", [], |r| r.get(0)).unwrap();
+        assert_eq!(n, 1105);
+        assert!(!super::read_logged(&db, &[1], "bot").unwrap());
+        super::audit_log(&db, &[1], "bot", "read").unwrap();
+        assert!(super::read_logged(&db, &[1], "bot").unwrap());
+        // Its own report doesn't break that, nor stand in for a read; someone else's entry does.
+        super::audit_log(&db, &[1], "bot", "use cli:get").unwrap();
+        assert!(super::read_logged(&db, &[1], "bot").unwrap());
+        assert!(!super::read_logged(&db, &[1], "bot2").unwrap());
+        super::audit_log(&db, &[1], "alice", "write 1 items, delete 0").unwrap();
+        assert!(!super::read_logged(&db, &[1], "bot").unwrap());
     }
 
     /// A database from before `vaults.creator`, `sessions.expires`, `messages.sender`,

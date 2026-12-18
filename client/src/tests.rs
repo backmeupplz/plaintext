@@ -5999,6 +5999,8 @@ fn agent_sessions_wait_for_their_owner() {
         ("DELETE", format!("/v1/vaults/{ci}/files/{fid}"), None),
         ("PUT", format!("/v1/vaults/{ci}"), Some(br#"{"expected_counter":0,"manifest":{"body":"","signer":"bot","sig":""},"upserts":[],"deletes":[]}"#.to_vec())),
         ("POST", format!("/v1/vaults/{ci}/stage"), Some(format!(r#"{{"stage":"{}","upserts":[]}}"#, plaintext_core::new_item_id()).into_bytes())),
+        // Nor does it report what it used there.
+        ("POST", format!("/v1/vaults/{ci}/audit"), Some(br#"{"tool":"cli:run","items":[]}"#.to_vec())),
     ] {
         let (code, body) = raw(&agent, method, &p, body);
         assert_eq!(code, 423, "{method} {p}: {}", String::from_utf8_lossy(&body));
@@ -6982,4 +6984,96 @@ fn a_child_vaults_source_asks_the_person() {
     assert_eq!(status(parent.call::<()>("POST", "/v1/vaults", Some(&nv))), 403);
     exec(&path, "UPDATE members SET contents = 'use' WHERE username = 't3'");
     assert_eq!(status(parent.call::<()>("POST", "/v1/vaults", Some(&nv))), 200);
+}
+
+/// An agent's activity names what it did (the items its writes and file reads touched, and what Plaintext's tools
+/// say they used), pages through across vaults, is never pruned, and only its owner clears it.
+#[test]
+fn agent_activity_pages_names_items_and_clears() {
+    let (url, path) = server();
+    let (_, mut alice) = join(Http::new(&url), "alice", "alice pw", Some("first-run-code"), "laptop");
+    let invite = alice.invite().unwrap();
+    let (_, mut bob) = join(Http::new(&url), "bob", "bob pw", Some(&invite), "phone");
+    let ci = alice.create_vault("CI").unwrap();
+    let docs = alice.create_vault("Docs").unwrap();
+    let tok = plaintext_core::new_item_id();
+    let mut it = item("Deploy token", "tok-deploy");
+    let f = alice.upload_file(&ci, "deploy.pem", b"-----KEY-----").unwrap();
+    it.files.push(f.clone());
+    alice.put_item(&ci, tok, it).unwrap();
+    alice.put_item(&docs, plaintext_core::new_item_id(), item("Wiki", "tok-wiki")).unwrap();
+    let key = alice.create_agent("bot").unwrap().0;
+    alice.share_vault(&ci, "bot", Role::Writer, None).unwrap();
+    alice.share_vault(&docs, "bot", Role::Reader, None).unwrap();
+    // bob owns CI too, but bot isn't his.
+    alice.share_vault(&ci, "bob", Role::Owner, None).unwrap();
+    bob.sync().unwrap();
+
+    let mut bot = Session::login(Http::new(&url), &derive_agent(&AgentKey::parse(&key.encode()).unwrap()), "bot").unwrap();
+    bot.sync().unwrap();
+    // What it used, in its own word: logged once a minute, from a known tool, and never by a person.
+    bot.report_use(&ci, "mcp:run_with_secrets", &[tok]).unwrap();
+    bot.report_use(&ci, "mcp:run_with_secrets", &[tok]).unwrap();
+    assert_eq!(count(&path, "SELECT COUNT(*) FROM audit WHERE action = 'use mcp:run_with_secrets'"), 1);
+    assert_eq!(status(bot.report_use(&ci, "anything you like", &[])), 400);
+    // A report never stands in for the server's own read: a pull after one is logged as ever.
+    exec(&path, "UPDATE audit SET ts = ts - 120 WHERE username = 'bot'");
+    bot.report_use(&ci, "mcp:list_tags", &[]).unwrap();
+    bot.sync().unwrap();
+    assert_eq!(count(&path, &format!("SELECT COUNT(*) FROM audit WHERE username = 'bot' AND action = 'read' AND vault_id = x'{ci}' AND ts > unixepoch() - 60")), 1);
+    exec(&path, "DELETE FROM audit WHERE action = 'use mcp:list_tags'");
+    // At most 30 reports a minute in a vault, however they alternate.
+    let refused = (0..40).filter(|i| status(bot.report_use(&docs, if i % 2 == 0 { "cli:ls" } else { "cli:get" }, &[])) == 429).count();
+    assert!(refused > 0);
+    assert_eq!(count(&path, &format!("SELECT COUNT(*) FROM audit WHERE vault_id = x'{docs}' AND action LIKE 'use %'")), 30);
+    exec(&path, &format!("DELETE FROM audit WHERE vault_id = x'{docs}' AND action LIKE 'use %'"));
+    let raw = AuditUse { tool: "cli:run".into(), items: vec![] };
+    assert_eq!(status(alice.call::<()>("POST", &format!("/v1/vaults/{ci}/audit"), Some(&raw))), 400);
+    let new = plaintext_core::new_item_id();
+    bot.put_item(&ci, new, item("New key", "k")).unwrap();
+    bot.download_file(&ci, &f).unwrap();
+
+    alice.sync().unwrap();
+    let ag = alice.agents().unwrap().into_iter().find(|a| a.name == "bot").unwrap();
+    let said: Vec<&str> = ag.activity.iter().map(|e| e.action.as_str()).collect();
+    assert_eq!(said[..2], ["downloaded an attachment of \u{201c}Deploy token\u{201d}", "saved \u{201c}New key\u{201d}"], "{said:?}");
+    assert!(said.contains(&"used \u{201c}Deploy token\u{201d} with run_with_secrets (MCP)"), "{said:?}");
+    assert!(said.contains(&"opened the vault") && ag.activity.iter().any(|e| e.vault_name == "Docs"), "{said:?}");
+    assert_eq!(ag.last_active, Some(ag.activity[0].ts));
+    assert!(!ag.more_activity);
+
+    // Never pruned, and paged newest first across vaults without repeats.
+    exec(&path, &format!("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 1200) INSERT INTO audit(vault_id, ts, username, action) SELECT x'{docs}', 1, 'bot', 'read' FROM n"));
+    bot.report_use(&docs, "cli:get", &[]).unwrap();
+    let total = count(&path, "SELECT COUNT(*) FROM audit WHERE username = 'bot'");
+    assert!(total > 1200);
+    let ag = alice.agents().unwrap().into_iter().find(|a| a.name == "bot").unwrap();
+    assert!(ag.more_activity && ag.activity.len() == ACTIVITY_PAGE as usize);
+    let (mut all, mut before) = (vec![], None);
+    loop {
+        let (page, more) = alice.agent_activity("bot", before, 200).unwrap();
+        before = page.last().map(|e| e.seq);
+        all.extend(page);
+        if !more {
+            break;
+        }
+    }
+    assert_eq!(all.len() as i64, total);
+    assert!(all.windows(2).all(|w| w[0].seq > w[1].seq));
+    assert_eq!(all[0].action, "looked at with plaintext get");
+
+    // Only bot's owner clears it, from a person's session, and only in vaults they own; each says it was cleared.
+    let mine = bob.default_vault().unwrap();
+    exec(&path, &format!("INSERT INTO audit(vault_id, ts, username, action) VALUES (x'{mine}', 1, 'bot', 'read')"));
+    assert_eq!(status(bot.call::<()>("DELETE", "/v1/agents/bot/activity", NONE)), 403);
+    assert_eq!(status(bob.call::<()>("DELETE", "/v1/agents/bot/activity", NONE)), 403);
+    assert!(matches!(bob.clear_agent_activity("bot"), Err(Error::Refused(_))));
+    assert_eq!(status(bot.call::<ActivityPage>("GET", "/v1/agents/bot/activity", NONE)), 403);
+    alice.clear_agent_activity("bot").unwrap();
+    assert_eq!(count(&path, "SELECT COUNT(*) FROM audit WHERE username = 'bot'"), 1, "bob's vault keeps its row");
+    assert!(alice.agent_activity("bot", None, 50).unwrap().0.is_empty());
+    for v in [ci, docs] {
+        assert_eq!(alice.audit(&v).unwrap().iter().map(|e| activity(&e.action)).collect::<Vec<_>>()[0], "cleared bot's activity");
+    }
+    let _ = std::fs::remove_file(&path);
 }

@@ -186,6 +186,7 @@ fn call(s: &mut S, name: &str, a: &Value) -> Res<String> {
                     }
                 }
             };
+            crate::used(vid, Some(id));
             let name = &s.vaults[&vid].meta.name;
             let p = s.policy(&vid);
             if p.contents == Contents::Names {
@@ -610,7 +611,14 @@ pub fn serve() -> Res<()> {
                 };
                 // Only what tools/list offers now: the others are refused before they're looked at.
                 let offered = tools_list(&pols(&s), makes_children(&s))["tools"].as_array().is_some_and(|t| t.iter().any(|t| t["name"] == name));
+                // Listings read whole vaults: `vault`, or every one.
+                if ["list_items", "search_items", "find_duplicates", "watchtower", "list_tags"].contains(&name) {
+                    let v = a.get("vault").and_then(Value::as_str).and_then(|v| s.vault(v).ok());
+                    crate::used_vaults(&s, v.as_ref());
+                }
                 let r = synced.map_err(Into::into).and_then(|()| if offered { call(&mut s, name, &a) } else { Err(format!("unknown tool {name}").into()) });
+                // What it read, in its vaults' logs for its owner (DESIGN "Agents").
+                crate::report(&s, &if r.is_ok() { format!("mcp:{name}") } else { String::new() });
                 // Its owner hasn't let this session into a vault yet (DESIGN "Agents"): said with every answer, so
                 // the model knows why that vault's missing and that asking again later may work.
                 let note = state::waiting(&s).map_or(String::new(), |w| format!("\n\nNote: {w}. Try again once they have."));

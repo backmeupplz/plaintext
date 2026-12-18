@@ -3555,6 +3555,109 @@ impl<T: AsyncTransport> Session<T> {
         self.call_async("GET", &format!("/v1/vaults/{id}/audit"), NONE).await
     }
 
+    /// An agent's word, in vault `vault`'s log, for what Plaintext's `tool` (one of `AUDIT_TOOLS`) did with `items`
+    /// there, which the server can't tell from a pull. Only for an agent (a person's reads aren't logged).
+    pub async fn report_use_async(&self, vault: &Hex, tool: &str, items: &[Hex]) -> Result<()> {
+        if self.keyring.owner.is_none() {
+            return Ok(());
+        }
+        let items: Vec<Hex> = items.iter().take(AUDIT_IDS).copied().collect();
+        self.call_async("POST", &format!("/v1/vaults/{vault}/audit"), Some(&AuditUse { tool: tool.into(), items })).await
+    }
+
+    /// One page of agent `name`'s activity in the vaults we own, newest first, from before `before` (an event's
+    /// `seq`), and whether more is older.
+    pub async fn agent_activity_async(&self, name: &str, before: Option<u64>, limit: u32) -> Result<(Vec<AgentEvent>, bool)> {
+        let mut path = format!("/v1/agents/{name}/activity?limit={limit}");
+        if let Some(b) = before {
+            path += &format!("&before={b}");
+        }
+        let page: ActivityPage = self.call_async("GET", &path, NONE).await?;
+        let events = page
+            .entries
+            .into_iter()
+            .map(|e| AgentEvent {
+                seq: e.seq,
+                ts: e.ts,
+                vault_name: self.vault_title(&e.vault).unwrap_or_else(|| "a vault not on this device".into()),
+                action: self.describe(&e.vault, &e.action, &e.items, &e.deleted),
+            })
+            .collect();
+        Ok((events, page.more))
+    }
+
+    /// Delete agent `name`'s activity in the vaults we own; each such vault's log says it was cleared.
+    pub async fn clear_agent_activity_async(&self, name: &str) -> Result<()> {
+        if !self.my_agents_async().await?.iter().any(|(n, _)| n == name) {
+            return Err(Error::Refused(format!("{name} isn't one of your agents")));
+        }
+        self.call_async("DELETE", &format!("/v1/agents/{name}/activity"), NONE).await
+    }
+
+    /// An audit entry in the apps' words (`activity`), with the titles of the items it names where this device has
+    /// them: "saved GitHub and AWS", "used Deploy token with run_with_secrets (MCP)".
+    pub fn describe(&self, vault: &Hex, action: &str, items: &[Hex], deleted: &[Hex]) -> String {
+        let v = self.vaults.get(vault).or_else(|| self.child_vaults.get(vault));
+        let quoted = |t: &str| if t.trim().is_empty() { "an untitled item".to_string() } else { format!("\u{201c}{t}\u{201d}") };
+        let title = |id: &Hex| v.and_then(|v| v.get(id)).map(|i| quoted(&i.title));
+        // Up to three titles, then how many more (items deleted for good since have none here).
+        let names = |ids: &[Hex], total: u64| -> Option<String> {
+            let known: Vec<String> = ids.iter().filter_map(title).take(3).collect();
+            match (known.as_slice(), total.saturating_sub(known.len() as u64)) {
+                ([], _) => None,
+                ([a], 0) => Some(a.clone()),
+                (k, 0) => Some(format!("{} and {}", k[..k.len() - 1].join(", "), k[k.len() - 1])),
+                (k, r) => Some(format!("{} and {r} more", k.join(", "))),
+            }
+        };
+        let n = |s: &str| s.trim().parse::<u64>().ok();
+        if let Some((w, d)) = action.strip_prefix("write ").and_then(|r| r.split_once(" items, delete "))
+            && let (Some(w), Some(d)) = (n(w), n(d))
+        {
+            let (sw, sd) = (names(items, w), names(deleted, d));
+            if sw.is_some() || sd.is_some() {
+                let one = |s: Option<String>, k: u64| s.unwrap_or_else(|| format!("{k} {}", if k == 1 { "item" } else { "items" }));
+                return match (w, d) {
+                    (_, 0) => format!("saved {}", one(sw, w)),
+                    (0, _) => format!("deleted {}", one(sd, d)),
+                    _ => format!("saved {} and deleted {}", one(sw, w), one(sd, d)),
+                };
+            }
+        }
+        if action == "read file"
+            && let Some(f) = items.first()
+            && let Some(it) = v.and_then(|v| v.items().find(|(_, i)| i.files.iter().any(|x| x.id == *f)))
+        {
+            return format!("downloaded an attachment of {}", quoted(&it.1.title));
+        }
+        if let Some(tool) = action.strip_prefix("use ") {
+            let (via, verb) = match tool {
+                "cli:run" => ("plaintext run", "used"),
+                "cli:inject" => ("plaintext inject", "used"),
+                "cli:get" => ("plaintext get", "looked at"),
+                "cli:read" => ("plaintext read", "read"),
+                "cli:totp" => ("plaintext totp", "read the one-time code of"),
+                "cli:download" => ("plaintext download", "downloaded an attachment of"),
+                "cli:ls" => ("plaintext ls", "listed items"),
+                "mcp:run_with_secrets" => ("run_with_secrets (MCP)", "used"),
+                "mcp:read_secret" => ("read_secret (MCP)", "read"),
+                "mcp:get_item" => ("get_item (MCP)", "looked at"),
+                "mcp:list_items" => ("list_items (MCP)", "listed items"),
+                "mcp:search_items" => ("search_items (MCP)", "searched items"),
+                "mcp:find_duplicates" => ("find_duplicates (MCP)", "looked for duplicates"),
+                "mcp:watchtower" => ("watchtower (MCP)", "checked items with Watchtower"),
+                "mcp:list_tags" => ("list_tags (MCP)", "listed tags"),
+                t => (t, "used"),
+            };
+            return match names(items, items.len() as u64) {
+                Some(what) => format!("{verb} {what} with {via}"),
+                None if items.is_empty() => format!("{verb} with {via}"),
+                None => format!("{verb} {} with {via}", if items.len() == 1 { "an item no longer here".to_string() } else { format!("{} items no longer here", items.len()) }),
+            };
+        }
+        activity(action)
+    }
+
     /// See `disable_user`.
     pub async fn disable_user_async(&self, username: &str) -> Result<()> {
         self.call_async("POST", &format!("/v1/users/{username}/disable"), NONE).await
@@ -3715,23 +3818,26 @@ impl<T: AsyncTransport> Session<T> {
     }
 
     /// This account's agents, each with its access to the vaults this device
-    /// has and its last activity: the latest audit entry by it in a vault we own.
-    /// That's best effort: a vault whose log the server won't give (we stopped
-    /// owning it on another device, say) never hides the list and its off switches.
+    /// has and its newest activity in the vaults we own (`agent_activity`).
+    /// That's best effort: activity the server won't give (an older server, say)
+    /// never hides the list and its off switches.
     pub async fn agents_async(&self) -> Result<Vec<AgentInfo>> {
-        let me = self.username().to_string();
         let mine = self.my_agents_async().await?;
         let names: Vec<String> = mine.iter().map(|(n, _)| n.clone()).collect();
         let children = self.children_of_async(&names).await?;
-        let mut audits = Vec::new();
-        for (id, v) in &self.vaults {
-            if v.role(&me, now()) == Some(Role::Owner) && v.roster.iter().flat_map(|r| &r.members).any(|m| mine.iter().any(|(n, _)| *n == m.username)) {
-                match self.audit_async(id).await {
-                    Ok(log) => audits.extend(log.into_iter().map(|e| (v.meta.name.clone(), e))),
-                    // The session ended: said, as everywhere.
-                    Err(e @ Error::Server(401, _)) => return Err(e),
-                    Err(_) => {}
+        let mut pages = std::collections::HashMap::new();
+        for (name, disabled) in &mine {
+            // A removed agent (off, in none of our vaults) isn't listed: no request for it.
+            if *disabled && !self.vaults.values().any(|v| v.roster.iter().flat_map(|r| &r.members).any(|m| m.username == *name)) {
+                continue;
+            }
+            match self.agent_activity_async(name, None, ACTIVITY_PAGE).await {
+                Ok(p) => {
+                    pages.insert(name.clone(), p);
                 }
+                // The session ended: said, as everywhere.
+                Err(e @ Error::Server(401, _)) => return Err(e),
+                Err(_) => {}
             }
         }
         Ok(mine
@@ -3753,14 +3859,9 @@ impl<T: AsyncTransport> Session<T> {
                         Some(AgentAccess { vault: *id, vault_name: v.meta.name.clone(), role: m.role, expires: m.expires, policy })
                     })
                     .collect(),
-                last_active: audits.iter().filter(|(_, e)| e.username == name).map(|(_, e)| e.ts).max(),
-                activity: {
-                    let mut a: Vec<AgentEvent> =
-                        audits.iter().filter(|(_, e)| e.username == name).map(|(v, e)| AgentEvent { ts: e.ts, vault_name: v.clone(), action: activity(&e.action) }).collect();
-                    a.sort_by_key(|e| std::cmp::Reverse(e.ts));
-                    a.truncate(50);
-                    a
-                },
+                last_active: pages.get(&name).and_then(|(a, _)| a.first()).map(|e| e.ts),
+                more_activity: pages.get(&name).is_some_and(|(_, more)| *more),
+                activity: pages.remove(&name).map(|(a, _)| a).unwrap_or_default(),
                 organizer: self.keyring.organizers.contains(&name),
                 children: children.iter().filter(|c| c.parent == name).cloned().collect(),
                 name,
@@ -4105,9 +4206,14 @@ pub struct AgentAccess {
     pub policy: Policy,
 }
 
+/// Agent events `agents` reads at first; `agent_activity` pages through the rest.
+pub const ACTIVITY_PAGE: u32 = 20;
+
 /// Something an agent did in a vault you own, newest first (`AgentInfo::activity`).
 #[derive(Serialize, Clone, Debug)]
 pub struct AgentEvent {
+    /// Orders events across vaults: `agent_activity`'s `before`.
+    pub seq: u64,
     pub ts: u64,
     pub vault_name: String,
     /// In the apps' words (`activity`).
@@ -4122,8 +4228,9 @@ pub struct AgentInfo {
     pub access: Vec<AgentAccess>,
     /// The latest audit entry by the agent in a vault you own (Unix seconds).
     pub last_active: Option<u64>,
-    /// Its latest 50 audit entries in vaults you own.
+    /// Its latest `ACTIVITY_PAGE` audit entries in vaults you own; `more_activity`: older ones wait (`agent_activity`).
     pub activity: Vec<AgentEvent>,
+    pub more_activity: bool,
     /// An organizer: it edits, moves and deletes, and never sees contents (DESIGN "Agents").
     pub organizer: bool,
     /// The child agents it made (DESIGN "Agents").
@@ -4168,8 +4275,12 @@ pub fn activity(action: &str) -> String {
     if action.starts_with("roster v") {
         return "changed who has access".into();
     }
+    if let Some(agent) = action.strip_prefix("clear ") {
+        return format!("cleared {agent}'s activity");
+    }
     match action {
-        "read" => "read the vault".into(),
+        // A pull: every item it may have, which is all the server can tell (what it used is `use TOOL`).
+        "read" => "opened the vault".into(),
         "read file" => "downloaded an attachment".into(),
         "staging a big push" => "started saving a large change".into(),
         "left" => "left the vault".into(),
@@ -4662,6 +4773,21 @@ impl<T: Transport> Session<T> {
 
     pub fn audit(&self, id: &Hex) -> Result<Vec<AuditEntry>> {
         block_on(self.audit_async(id))
+    }
+
+    /// See `report_use_async`.
+    pub fn report_use(&self, vault: &Hex, tool: &str, items: &[Hex]) -> Result<()> {
+        block_on(self.report_use_async(vault, tool, items))
+    }
+
+    /// See `agent_activity_async`.
+    pub fn agent_activity(&self, name: &str, before: Option<u64>, limit: u32) -> Result<(Vec<AgentEvent>, bool)> {
+        block_on(self.agent_activity_async(name, before, limit))
+    }
+
+    /// See `clear_agent_activity_async`.
+    pub fn clear_agent_activity(&self, name: &str) -> Result<()> {
+        block_on(self.clear_agent_activity_async(name))
     }
 
     /// Add or replace an item and push it.

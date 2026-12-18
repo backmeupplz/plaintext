@@ -8,12 +8,17 @@ use crate::sharing::{self, EXPIRIES, NO_SHAREABLE_VAULT, combo, expires_at, head
 use crate::ui::{self, boxed_list, label, set_note, vbox};
 use adw::prelude::*;
 use gtk::glib;
-use plaintext_ffi::{AccountInfo, AgentAccess, AgentChanges, AgentContents, AgentInfo, AgentPolicy, ChildAgent, VaultGrant, VaultInfo};
+use plaintext_ffi::{AccountInfo, AgentAccess, AgentChanges, AgentContents, AgentEvent, AgentInfo, AgentPolicy, ChildAgent, VaultGrant, VaultInfo};
 use std::cell::RefCell;
 use std::rc::Rc;
 
 /// What enforces what (DESIGN "Agents"), on the agent's page and where one is made.
-const ENFORCED: &str = "Which vaults it's in, whether it may change anything, adding only and asking you first are enforced by keys and the server (though someone with its key and code of their own could still leave items out of the vault's sealed list, which other devices then take as deleted, as with anyone who may change it). What it may see, whether it may compare values and the tags it's limited to are kept by Plaintext's own tools (the CLI, the MCP server, the apps): its key still opens each whole vault, so these hold while it uses Plaintext's tools, not for someone with its key and code of their own.";
+/// What's enforced and what's only kept by Plaintext's tools, in short paragraphs.
+const ENFORCED: [&str; 3] = [
+    "Keys and the server enforce which vaults it's in, what it may change, Add new items only, and Ask me first.",
+    "What it may see, comparing values and tag limits hold only in Plaintext's own tools. Its key opens each whole vault, so code of its own could read everything there.",
+    "With code of its own, an agent that may change a vault could also make items vanish from it, as anyone who may change it can.",
+];
 
 const SEE: [&str; 3] = ["Names only", "Use without seeing", "See"];
 const SEE_HELP: [&str; 3] = ["Titles, usernames, websites, tags and field names", "Secrets go into commands, never shown to it", "Everything, as someone who can view"];
@@ -90,7 +95,7 @@ impl Access {
         ask.set_active(p.ask);
         let compare = adw::SwitchRow::new();
         compare.set_title("Let it compare values");
-        compare.set_subtitle("With names only, it sees a fingerprint of each password, note, field and file instead of the value, so it can tell which items share a password, but never what the password is");
+        compare.set_subtitle("With names only, it sees fingerprints instead of values. It can tell which items share a password, never what it is.");
         compare.set_active(p.compare);
         // Only with names only: where it may use secrets, it could compare a value it chose with the others'.
         compare.set_sensitive(see.selected() == 0);
@@ -176,6 +181,8 @@ struct Open {
     name: String,
     body: gtk::Box,
     shown: RefCell<String>,
+    /// Older activity from Load more, and whether still more waits (`agent_activity`).
+    older: RefCell<(Vec<AgentEvent>, bool)>,
 }
 
 struct State {
@@ -230,8 +237,8 @@ fn agent_sig(x: &AgentInfo) -> String {
         x.organizer,
         x.last_active,
         x.access.iter().map(|y| format!("{}{}{:?}{:?}{:?}", y.vault_id, y.vault_name, y.role, y.expires, y.policy)).collect::<String>(),
-        x.activity.iter().take(20).map(|e| format!("{e:?}")).collect::<String>()
-    ) + &x.children.iter().map(|c| format!("{}{:?}{:?}{:?}{:?}", c.name, c.items, c.level, c.expires, c.last_active) + if c.ask { "+ask" } else { "" }).collect::<String>()
+        x.activity.iter().map(|e| format!("{e:?}")).collect::<String>()
+    ) + if x.more_activity { "+more" } else { "" } + &x.children.iter().map(|c| format!("{}{:?}{:?}{:?}{:?}", c.name, c.items, c.level, c.expires, c.last_active) + if c.ask { "+ask" } else { "" }).collect::<String>()
 }
 
 /// A child agent's level, in the page's words.
@@ -352,7 +359,7 @@ impl State {
             let s = adw::StatusPage::new();
             s.set_icon_name(Some("application-x-executable-symbolic"));
             s.set_title("No agents yet");
-            s.set_description(Some("An account for a script or an AI assistant. It reaches only the vaults you give it, with the access you choose, such as using secrets without seeing them, and asks you in the Inbox for more. Make one with the + button."));
+            s.set_description(Some("An account for a script or an AI assistant. It reaches only the vaults you give it, with the access you choose.\n\nIt asks you in the Inbox for more. Make one with the + button."));
             s.add_css_class("compact");
             s.set_vexpand(true);
             b.append(&s);
@@ -469,7 +476,7 @@ impl State {
 
     fn open_agent(self: &Rc<Self>, account: &str, name: &str) {
         let body = vbox(24);
-        let o = Rc::new(Open { account: account.into(), name: name.into(), body: body.clone(), shown: RefCell::default() });
+        let o = Rc::new(Open { account: account.into(), name: name.into(), body: body.clone(), shown: RefCell::default(), older: RefCell::default() });
         *self.open.borrow_mut() = Some(o.clone());
         let tv = adw::ToolbarView::new();
         tv.add_top_bar(&adw::HeaderBar::new());
@@ -486,7 +493,15 @@ impl State {
         let Some((ag, verified)) = self.agent(&o.account, &o.name) else { return };
         let busy = m.is_running(&format!("agent/{}/{}", o.account, o.name));
         let managed = m.shareable(&o.account);
-        let sig = format!("{}{verified}{busy}{}", agent_sig(&ag), managed.iter().map(|v| v.id.as_str()).collect::<String>());
+        let act_key = format!("agent/{}/{}/activity", o.account, o.name);
+        let older = o.older.borrow().clone();
+        let sig = format!(
+            "{}{verified}{busy}{}{:?}{:?}",
+            agent_sig(&ag),
+            managed.iter().map(|v| v.id.as_str()).collect::<String>(),
+            older,
+            m.running.borrow().get(&act_key).map(|(w, _)| w.clone())
+        );
         if *o.shown.borrow() == sig {
             return;
         }
@@ -557,7 +572,9 @@ impl State {
                 access.append(&give);
             }
         }
-        access.append(&label(ENFORCED, &["muted", "caption"]));
+        for p in ENFORCED {
+            access.append(&label(p, &["muted", "caption"]));
+        }
         b.append(&access);
 
         // The child agents it made, each reading only copies of a few of its items (DESIGN "Agents").
@@ -569,28 +586,76 @@ impl State {
                 list.append(&self.child_row(&o.account, c));
             }
             kids.append(&list);
-            kids.append(&label(
-                &format!("{} made these for its scripts. Each reads only copies of the items listed, kept up to date, never more than {} may, and only until {}'s own access ends.", o.name, o.name, o.name),
-                &["muted", "caption"],
-            ));
+            kids.append(&label(&format!("{} made these for its scripts. Each reads only up-to-date copies of the items listed.", o.name), &["muted", "caption"]));
+            kids.append(&label(&format!("They never get more than {0} may, and stop when {0}'s own access ends.", o.name), &["muted", "caption"]));
             b.append(&kids);
         }
 
-        // What it did lately, from the logs of the vaults you own.
+        // What it did, from the logs of the vaults you own, newest first, a page at a time.
         let act = vbox(8);
-        act.append(&heading("Recent activity"));
-        if ag.activity.is_empty() {
-            act.append(&label("Nothing yet. What it reads and changes in your vaults shows here.", &["muted"]));
+        act.append(&heading("Activity"));
+        // Load more's pages go after the first (which a sync reads again): older than its last event, without repeats.
+        let first_end = ag.activity.last().map_or(u64::MAX, |e| e.seq);
+        let events: Vec<&AgentEvent> = ag.activity.iter().chain(older.0.iter().filter(|e| e.seq < first_end)).collect();
+        let more = if older.0.is_empty() { ag.more_activity } else { older.1 };
+        if events.is_empty() {
+            act.append(&label("Nothing yet. What it opens, uses and changes in your vaults shows here.", &["muted"]));
         } else {
             let list = boxed_list();
-            for e in ag.activity.iter().take(20) {
+            for e in &events {
                 let row = adw::ActionRow::new();
                 row.set_title(&glib::markup_escape_text(&capital(&e.action)));
+                row.set_title_lines(3);
                 row.set_subtitle(&glib::markup_escape_text(&format!("{} · {}", vault_name(&e.vault_name), date_text(e.ts * 1000))));
                 list.append(&row);
             }
             act.append(&list);
+            let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+            if more {
+                let load = ui::button("Load more", &[]);
+                ui::busy_for(&load, m, &act_key, "more", "Loading");
+                let (w, a, n, before) = (Rc::downgrade(self), o.account.clone(), o.name.clone(), events.last().map_or(0, |e| e.seq));
+                let key = act_key.clone();
+                load.connect_clicked(move |_| {
+                    let Some(st) = w.upgrade() else { return };
+                    let (a2, n2, a3, n3, w) = (a.clone(), n.clone(), a.clone(), n.clone(), w.clone());
+                    st.model.act_key(&key, "more", move |c| c.agent_activity(a2, n2, before), move |_, page| {
+                        let Some(st) = w.upgrade() else { return };
+                        let open = st.open.borrow().clone();
+                        if let Some(o) = open.filter(|o| o.account == a3 && o.name == n3) {
+                            {
+                                let mut older = o.older.borrow_mut();
+                                older.0.extend(page.events);
+                                older.1 = page.more;
+                            }
+                            st.fill_agent(&o);
+                        }
+                    });
+                });
+                buttons.append(&load);
+            }
+            let clear = ui::button("Clear activity", &["destructive-action"]);
+            ui::busy_for(&clear, m, &act_key, "clear", "Clearing");
+            let (w, a, n) = (Rc::downgrade(self), o.account.clone(), o.name.clone());
+            let key = act_key.clone();
+            clear.connect_clicked(move |b| {
+                let (w, a, n, key) = (w.clone(), a.clone(), n.clone(), key.clone());
+                ui::confirm(b, &format!("Clear {n}'s activity?"), "It's deleted for good from the vaults you own.\n\nEach vault's own activity notes that you cleared it.", "Clear", move || {
+                    let Some(st) = w.upgrade() else { return };
+                    let (a2, n2, a3, w) = (a.clone(), n.clone(), a.clone(), w.clone());
+                    st.model.act_key(&key, "clear", move |c| c.clear_agent_activity(a2, n2), move |m, ()| {
+                        if let Some(o) = w.upgrade().and_then(|st| st.open.borrow().clone()) {
+                            *o.older.borrow_mut() = Default::default();
+                        }
+                        m.toast("Activity cleared");
+                        m.load_agents(&a3);
+                    });
+                });
+            });
+            buttons.append(&clear);
+            act.append(&buttons);
         }
+        act.append(&label("What it used comes from Plaintext's own tools. Code of its own could leave that out.", &["muted", "caption"]));
         b.append(&act);
 
         // Remove, at the bottom, asked first: its key stops working and it leaves every vault this account manages.
@@ -890,7 +955,9 @@ fn new_agent(parent: &impl IsA<gtk::Widget>, st: &Rc<State>, a: &AccountInfo) {
     let (expiry, pick) = expiry_combo(None);
     more.append(&expiry);
     form.append(&more);
-    form.append(&label(ENFORCED, &["muted", "caption"]));
+    for p in ENFORCED {
+        form.append(&label(p, &["muted", "caption"]));
+    }
     let create = ui::pill("Create", true);
     create.set_sensitive(false);
     form.append(&create);
@@ -996,12 +1063,12 @@ fn new_agent(parent: &impl IsA<gtk::Widget>, st: &Rc<State>, a: &AccountInfo) {
                 let (code, how) = if blind {
                     (
                         format!("export PLAINTEXT_SERVER={server}\nexport PLAINTEXT_AGENT_KEY=…\nclaude -p \"Tidy up my vaults\" --tools \"\" \\\n  --strict-mcp-config --allowedTools mcp__plaintext \\\n  --mcp-config '{{\"mcpServers\":{{\"plaintext\":{{\"command\":\"plaintext\",\"args\":[\"mcp\"]}}}}}}'"),
-                        "It sees names only, so give the assistant only the Plaintext MCP server (command plaintext, argument mcp, with the first two variables) and no shell or file access, as above: with a shell it could use the key to read contents.",
+                        "It sees names only, so give the assistant only the Plaintext MCP server (command plaintext, argument mcp, with the first two variables), as above.\n\nGive it no shell or file access: with a shell it could use the key to read contents.",
                     )
                 } else {
                     (
                         format!("export PLAINTEXT_SERVER={server}\nexport PLAINTEXT_AGENT_KEY=…\nAPI_TOKEN=\"pt://Vault/Item/password\" plaintext run -- ./deploy.sh"),
-                        "plaintext run swaps each pt:// reference in the environment for the secret. For an AI assistant, add the MCP server: command plaintext, argument mcp, with the first two variables. It offers only the tools its access allows.",
+                        "plaintext run swaps each pt:// reference in the environment for the secret.\n\nFor an AI assistant, add the MCP server: command plaintext, argument mcp, with the first two variables. It offers only the tools its access allows.",
                     )
                 };
                 let snippet = label(&code, &["code", "monospace", "caption"]);

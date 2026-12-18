@@ -12,7 +12,7 @@ struct AgentsView: View {
     var body: some View {
         List {
             Section {
-                Text("An agent is an account for a script or an AI assistant. It reaches only the vaults you give it, and asks you here when it needs more.")
+                Text("An agent is an account for a script or an AI assistant.\n\nIt reaches only the vaults you give it, and asks you here when it needs more.")
                     .font(.subheadline).foregroundStyle(Palette.muted)
             }
             .listRowBackground(Color.clear)
@@ -75,8 +75,8 @@ struct AgentsView: View {
 struct IdBox: Identifiable { let id: String }
 
 /// Shown where a vault to share is picked and there is none but Personal.
-let noShareableVault = "Make another vault to share first. Your Account vault can't be shared: it holds the login for your Plaintext account."
-func alreadyInAll(_ name: String) -> String { "\(name) already has access to every vault you can share. To change what it can do, share that vault with it again from the vault's Members." }
+let noShareableVault = "Make another vault to share first.\n\nYour Account vault can't be shared: it holds the login for your Plaintext account."
+func alreadyInAll(_ name: String) -> String { "\(name) already has access to every vault you can share.\n\nTo change what it can do, share that vault with it again from the vault's Members." }
 
 /// Name → vault and role → expiry → the key, shown once.
 struct NewAgent: View {

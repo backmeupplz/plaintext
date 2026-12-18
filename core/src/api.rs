@@ -1067,6 +1067,53 @@ pub struct AuditEntry {
     pub ts: u64,
     pub username: String,
     pub action: String,
+    /// What it names, by id (titles are sealed): a write's saved items, a file read's file, the items an agent says it
+    /// used (`AuditUse`). At most `AUDIT_IDS`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub items: Vec<Hex>,
+    /// A write's deleted items, at most `AUDIT_IDS`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub deleted: Vec<Hex>,
+}
+
+/// Ids an audit entry keeps of each kind; a write's counts say how many more there were.
+pub const AUDIT_IDS: usize = 50;
+
+/// The tools an agent may say it used (`AuditUse`): Plaintext's CLI commands and MCP tools that read items.
+pub const AUDIT_TOOLS: &[&str] = &[
+    "cli:get", "cli:read", "cli:run", "cli:inject", "cli:totp", "cli:download", "cli:ls",
+    "mcp:get_item", "mcp:read_secret", "mcp:run_with_secrets", "mcp:list_items", "mcp:search_items", "mcp:find_duplicates", "mcp:watchtower", "mcp:list_tags",
+];
+
+/// `POST /v1/vaults/{id}/audit` (agents): what one of Plaintext's tools did with the vault it pulled, which the server
+/// can't tell, logged as `use TOOL`. The agent's own word: code of its own can leave it out.
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct AuditUse {
+    /// One of `AUDIT_TOOLS`.
+    pub tool: String,
+    #[serde(default)]
+    pub items: Vec<Hex>,
+}
+
+/// An agent's entry in `GET /v1/agents/{name}/activity`: `seq` orders them across vaults, newest first.
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct ActivityEntry {
+    pub seq: u64,
+    pub vault: Hex,
+    pub ts: u64,
+    pub action: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub items: Vec<Hex>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub deleted: Vec<Hex>,
+}
+
+/// `GET /v1/agents/{name}/activity[?before=SEQ&limit=N]`: the agent's entries in the vaults the caller owns, newest
+/// first; `more`: older ones wait (`before` = the last one's `seq`).
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct ActivityPage {
+    pub entries: Vec<ActivityEntry>,
+    pub more: bool,
 }
 
 /// `POST /v1/pairing` (no session): a new device opens a mailbox for a signed-in

@@ -960,10 +960,11 @@ pub async fn disable_agent<T: AsyncTransport>(s: &Session<T>, name: &str) -> Res
 }
 
 /// A vault's activity, newest first, as the server keeps it (the last 1,000; owners
-/// only): `[{ts, username, action}]`, `ts` in seconds and `action` in the apps' words.
+/// only): `[{ts, username, action}]`, `ts` in seconds and `action` in the apps' words, with the titles of the items it names.
 pub async fn audit<T: AsyncTransport>(s: &Session<T>, vault: &str) -> Result<Value, Error> {
-    let log = s.audit_async(&vault_id(vault)?).await.map_err(server_said)?;
-    Ok(json!(log.into_iter().map(|e| json!({ "ts": e.ts, "username": core::api::safe_text(&e.username, 64, false), "action": core::api::safe_text(&plaintext_client::activity(&e.action), 200, false) })).collect::<Vec<_>>()))
+    let id = vault_id(vault)?;
+    let log = s.audit_async(&id).await.map_err(server_said)?;
+    Ok(json!(log.into_iter().map(|e| json!({ "ts": e.ts, "username": core::api::safe_text(&e.username, 64, false), "action": core::api::safe_text(&s.describe(&id, &e.action, &e.items, &e.deleted), 200, false) })).collect::<Vec<_>>()))
 }
 
 // ---------- Teams (DESIGN "Teams", UI.md "Team") ----------

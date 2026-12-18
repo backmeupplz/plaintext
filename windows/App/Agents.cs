@@ -186,7 +186,8 @@ sealed class AgentsPage
             result.Children.Add(Muted($"This is the only time it's shown. Store it where the agent runs; anyone with it acts as {n}.", 12));
             result.Children.Add(Label("Use it").Also(l => l.Margin = new Thickness(0, 8, 0, 0)));
             result.Children.Add(Card(T($"$env:PLAINTEXT_SERVER = \"{a.Server}\"\n$env:PLAINTEXT_AGENT_KEY = \"…\"\n$env:API_TOKEN = \"pt://Vault/Item/password\"\nplaintext run -- powershell -File .\\deploy.ps1", 12, mono: true).Also(t => t.IsTextSelectionEnabled = true), 12));
-            result.Children.Add(Muted("plaintext run swaps each pt:// reference in the environment for the secret. For an AI assistant, add the MCP server: command plaintext, argument mcp, with the first two variables.", 12));
+            result.Children.Add(Muted("plaintext run swaps each pt:// reference in the environment for the secret.", 12));
+            result.Children.Add(Muted("For an AI assistant, add the MCP server: command plaintext, argument mcp, with the first two variables.", 12));
             result.Visibility = Visibility.Visible;
             d.PrimaryButtonText = "Done";
             d.CloseButtonText = "";

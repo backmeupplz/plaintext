@@ -841,6 +841,35 @@ fn show(item: &Item, vault: &str) {
     row("notes", &item.notes);
 }
 
+/// The items Plaintext's own commands and MCP tools read in this run, by vault (no item: it listed them), for the
+/// agent's report to its owner (`report`).
+static USED: std::sync::Mutex<std::collections::BTreeMap<Hex, std::collections::BTreeSet<Hex>>> = std::sync::Mutex::new(std::collections::BTreeMap::new());
+
+pub fn used(vault: Hex, item: Option<Hex>) {
+    let mut u = USED.lock().unwrap_or_else(|e| e.into_inner());
+    let set = u.entry(vault).or_default();
+    set.extend(item);
+}
+
+/// Tell an agent's owner, in each vault's log, what `tool` read there (`Session::report_use`), and forget it; a tool
+/// not in `AUDIT_TOOLS` only forgets. Best effort: it never fails a command.
+pub fn report(s: &S, tool: &str) {
+    let used = std::mem::take(&mut *USED.lock().unwrap_or_else(|e| e.into_inner()));
+    if !plaintext_client::plaintext_core::api::AUDIT_TOOLS.contains(&tool) {
+        return;
+    }
+    for (v, items) in used {
+        let _ = s.report_use(&v, tool, &items.into_iter().collect::<Vec<_>>());
+    }
+}
+
+/// Every vault, or `vault`, as read by a listing.
+pub fn used_vaults(s: &S, vault: Option<&Hex>) {
+    for v in s.vaults.keys().filter(|v| vault.is_none_or(|w| w == *v)) {
+        used(*v, None);
+    }
+}
+
 /// Resolve `pt://Vault/Item/field` (item by title or id; field by label).
 /// A pt:// reference's value, where the agent's policy lets it `use` (`Contents::Use`) or `see` secrets.
 pub fn resolve(s: &S, reference: &str, min: Contents) -> Res<String> {
@@ -850,7 +879,8 @@ pub fn resolve(s: &S, reference: &str, min: Contents) -> Res<String> {
     let (item, field) = rest.rsplit_once('/').ok_or("references look like pt://Vault/Item/field")?;
     let vid = s.vault(vault)?;
     s.need(&vid, min, Changes::None)?;
-    let (_, _, it) = s.one(item, Some(&vid))?;
+    let (_, iid, it) = s.one(item, Some(&vid))?;
+    used(vid, Some(iid));
     if field.eq_ignore_ascii_case("totp") || field.eq_ignore_ascii_case("otp") {
         return Ok(tools::totp(&it.totp, now()).ok_or("no one-time code on that item")?.0);
     }
@@ -950,6 +980,8 @@ fn run(cli: Cli) -> Res<()> {
                 None => s.items(v.as_ref(), deleted).collect(),
             };
             rows.sort_by_key(|(_, _, i)| i.title.to_lowercase());
+            used_vaults(&s, v.as_ref());
+            report(&s, "cli:ls");
             if json {
                 let out: Vec<_> = rows
                     .iter()
@@ -974,13 +1006,16 @@ fn run(cli: Cli) -> Res<()> {
         Cmd::Get { item, field, vault, json, reveal } => {
             let s = state::open()?;
             let (vid, id, mut it) = s.one(&item, vault_opt(&s, &vault)?.as_ref())?;
+            used(vid, Some(id));
             // An agent that may not see its values gets what MCP's get_item shows with names only: no value, history
             // masked, fingerprints where it may compare values (DESIGN "Agents").
             if json && field.is_none() && !reveal && s.policy(&vid).contents < Contents::See {
                 say!("{}", serde_json::to_string_pretty(&organize::blind(&id, &s.vaults[&vid].meta.name, &it, s.policy(&vid).compare.then(|| &s.vaults[&vid])))?);
+                report(&s, "cli:get");
                 return Ok(());
             }
             s.need(&vid, Contents::See, Changes::None)?;
+            report(&s, "cli:get");
             // has_history and versions as every level shows them, from the item before its hidden notes are taken out.
             let history = organize::with_history(serde_json::json!({}), &it);
             if !reveal && field.is_none() {
@@ -999,7 +1034,12 @@ fn run(cli: Cli) -> Res<()> {
                 (None, false) => show(&it, &s.vaults[&vid].meta.name),
             }
         }
-        Cmd::Read { reference } => say!("{}", resolve(&state::open()?, &reference, Contents::See)?),
+        Cmd::Read { reference } => {
+            let s = state::open()?;
+            let v = resolve(&s, &reference, Contents::See)?;
+            report(&s, "cli:read");
+            say!("{v}");
+        }
         Cmd::Add { title, fields, vault } => {
             let mut s = state::open()?;
             let vid = match vault_opt(&s, &vault)? {
@@ -1063,9 +1103,11 @@ fn run(cli: Cli) -> Res<()> {
         }
         Cmd::Totp { item } => {
             let s = state::open()?;
-            let (vid, _, it) = s.one(&item, None)?;
+            let (vid, id, it) = s.one(&item, None)?;
             s.need(&vid, Contents::See, Changes::None)?;
             let (code, left) = tools::totp(&it.totp, now()).ok_or("no one-time code on that item")?;
+            used(vid, Some(id));
+            report(&s, "cli:totp");
             say!("{code}  ({left}s left)");
         }
         Cmd::Watchtower { breaches, vault, json } => {
@@ -1304,6 +1346,7 @@ fn run(cli: Cli) -> Res<()> {
                 }
             }
             c.env_remove("PLAINTEXT_AGENT_KEY");
+            report(&s, "cli:run");
             std::process::exit(c.status().map_err(|e| spawn_error(&cmd[0], e))?.code().unwrap_or(1));
         }
         Cmd::Inject { input, output } => {
@@ -1324,6 +1367,7 @@ fn run(cli: Cli) -> Res<()> {
                 rest = &rest[end + 2..];
             }
             out.push_str(rest);
+            report(&s, "cli:inject");
             match output {
                 Some(f) => write_private(std::path::Path::new(&f), out.as_bytes())?,
                 None if std::io::IsTerminal::is_terminal(&std::io::stdout()) => print!("{}", clean(&out)),
@@ -1349,9 +1393,11 @@ fn run(cli: Cli) -> Res<()> {
         }
         Cmd::Download { item, name, output } => {
             let s = state::open()?;
-            let (vid, _, it) = s.one(&item, None)?;
+            let (vid, id, it) = s.one(&item, None)?;
             s.need(&vid, Contents::See, Changes::None)?;
             let f = it.files.iter().find(|f| f.name == name).ok_or("no attachment with that name")?;
+            used(vid, Some(id));
+            report(&s, "cli:download");
             // The name is whatever the item's author chose: never a path.
             let out = output.unwrap_or_else(|| plaintext_client::plaintext_core::item::safe_file_name(&f.name));
             write_private(std::path::Path::new(&out), &s.download_file(&vid, f)?)?;
@@ -1814,7 +1860,8 @@ fn vault_cmd(v: VaultCmd) -> Res<()> {
             for e in s.audit(&id)? {
                 let t = e.ts as i64;
                 let date = plaintext_client::import::days_to_date(t.div_euclid(86400));
-                say!("{date} {:02}:{:02} UTC  {:<20} {}", t.rem_euclid(86400) / 3600, t.rem_euclid(3600) / 60, e.username, e.action);
+                // In the apps' words, with this device's titles for the items it names.
+                say!("{date} {:02}:{:02} UTC  {:<20} {}", t.rem_euclid(86400) / 3600, t.rem_euclid(3600) / 60, e.username, clean(&s.describe(&id, &e.action, &e.items, &e.deleted)));
             }
         }
         VaultCmd::Reset { vault, yes } => {
