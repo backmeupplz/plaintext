@@ -77,7 +77,6 @@ const CSS: &str = "
 textview.inline-text, textview.inline-text > text { background: transparent; }
 .otp-ring { color: @accent_color; }
 .otp-ring.low { color: @warning_color; }
-.otp-secs { font-size: 0.75em; font-weight: 600; font-feature-settings: \"tnum\"; }
 .large-char { font-family: monospace; font-size: 30px; font-weight: 600; border-radius: 6px; padding: 4px 8px; background: @card_bg_color; }
 .large-char.odd { background: @pt_code; }
 .large-char.digit { color: @accent_color; }
@@ -973,11 +972,12 @@ pub fn totp_row(model: &Rc<Model>, spec: &str, label_text: &str) -> gtk::ListBox
     h.append(&v);
     // The ring: what's left of the period, drawn in the label color its CSS gives (accent, warning at the end).
     let left = Rc::new(Cell::new(1.0f64));
+    let shown = Rc::new(Cell::new(0u64));
     let ring = gtk::DrawingArea::new();
     ring.set_content_width(30);
     ring.set_content_height(30);
     ring.add_css_class("otp-ring");
-    let l2 = left.clone();
+    let (l2, s2) = (left.clone(), shown.clone());
     ring.set_draw_func(move |w, cr, width, height| {
         let (cx, cy, r) = (width as f64 / 2.0, height as f64 / 2.0, width.min(height) as f64 / 2.0 - 2.0);
         let c = w.color();
@@ -990,12 +990,18 @@ pub fn totp_row(model: &Rc<Model>, spec: &str, label_text: &str) -> gtk::ListBox
         let start = -std::f64::consts::FRAC_PI_2;
         cr.arc(cx, cy, r, start, start + std::f64::consts::TAU * l2.get());
         cr.stroke().ok();
+        // The seconds, centred on the digits' own ink (a label's box has the font's ascent and descent, which sit
+        // them off the ring's middle).
+        let l = w.create_pango_layout(Some(&s2.get().to_string()));
+        let mut fd = w.pango_context().font_description().unwrap_or_default();
+        fd.set_weight(pango::Weight::Semibold);
+        fd.set_absolute_size(11.0 * pango::SCALE as f64);
+        l.set_font_description(Some(&fd));
+        let (ink, _) = l.pixel_extents();
+        cr.move_to(cx - ink.x() as f64 - ink.width() as f64 / 2.0, cy - ink.y() as f64 - ink.height() as f64 / 2.0);
+        pangocairo::functions::show_layout(cr, &l);
     });
-    let secs = gtk::Label::new(None);
-    secs.add_css_class("otp-secs");
-    let o = gtk::Overlay::new();
-    o.set_child(Some(&ring));
-    o.add_overlay(&secs);
+    let o = ring.clone();
     o.set_valign(gtk::Align::Center);
     h.append(&o);
     let copy = icon_button("edit-copy-symbolic", "Copy one-time code");
@@ -1010,7 +1016,7 @@ pub fn totp_row(model: &Rc<Model>, spec: &str, label_text: &str) -> gtk::ListBox
                 code.set_text(&grouped(&c.code));
                 next.set_text(&format!("Next: {}", grouped(&c.next)));
                 next.set_visible(c.remaining <= 5);
-                secs.set_text(&c.remaining.to_string());
+                shown.set(c.remaining);
                 if c.remaining <= 5 { ring.add_css_class("low") } else { ring.remove_css_class("low") }
                 left.set(c.remaining as f64 / c.period.max(1) as f64);
                 ring.queue_draw();
