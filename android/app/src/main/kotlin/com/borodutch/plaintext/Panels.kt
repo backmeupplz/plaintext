@@ -444,7 +444,7 @@ fun WatchtowerScreen() {
                     ) {
                         Monogram(w.title, 34)
                         Column(Modifier.weight(1f)) {
-                            Text(w.title.ifEmpty { t("Untitled") }, color = P.fg)
+                            Text(w.title.ifEmpty { t("Untitled") }, color = P.fg, style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content))
                             Text(if (w.reusedWith > 0u) t("Used in {n} other items", "n" to w.reusedWith.toLong()) else w.subtitle, color = P.muted, style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.ContentOrLtr))
                         }
                         if (fixable && canEdit(w)) TextButton(onClick = { fix(w) }) { Text(t("Change")) }

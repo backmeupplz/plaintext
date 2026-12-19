@@ -135,7 +135,7 @@ fun ItemDetail(ref: ItemRef) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(vertical = 8.dp)) {
                 Monogram(data.title, 56)
                 Column {
-                    Text(data.title.ifEmpty { t("Untitled") }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = P.fg)
+                    Text(data.title.ifEmpty { t("Untitled") }, style = MaterialTheme.typography.titleLarge.copy(textDirection = TextDirection.Content), fontWeight = FontWeight.SemiBold, color = P.fg)
                     Text(listOfNotNull(vault?.name?.let(::vaultName), kindName(data.kind)).joinToString(" · "), color = P.muted)
                 }
             }

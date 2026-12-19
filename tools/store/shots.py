@@ -40,6 +40,7 @@ def ios(src, folder):
             m = re.match(r"\d+-(.+)-store-(items|item|watchtower)_", a["suggestedHumanReadableName"])
             if m:
                 shots[m[1], m[2]] = os.path.join(src, a["exportedFileName"])
+    langs([os.path.join(l, "") for l, _ in shots])
     for lang in sorted({l for l, _ in shots}):
         files = [shots[lang, s] for s in SCREENS if (lang, s) in shots]
         if len(files) < len(SCREENS):
@@ -50,8 +51,17 @@ def ios(src, folder):
         place(lang, folder, files + inner)
 
 
+def langs(dirs):
+    """The language folders, each one a language of check.STORES, before anything is filed"""
+    names = [os.path.basename(os.path.dirname(d)) for d in dirs]
+    unknown = sorted(set(names) - set(STORES))
+    if unknown:
+        sys.exit(f"Not a language of tools/store/check.py: {unknown}")
+    return dirs
+
+
 def mac(src):
-    for d in sorted(glob.glob(os.path.join(src, "*", ""))):
+    for d in langs(sorted(glob.glob(os.path.join(src, "*", "")))):
         lang, files = os.path.basename(os.path.dirname(d)), sorted(glob.glob(os.path.join(d, "*.jpg")))
         if len(files) != 3:  # the items, the shared vault, Watchtower
             sys.exit(f"{lang}: {len(files)} Mac screens, not 3")
@@ -60,7 +70,7 @@ def mac(src):
 
 def play(src):
     for size, folder in PLAY.items():
-        for d in sorted(glob.glob(os.path.join(src, size, "*", ""))):
+        for d in langs(sorted(glob.glob(os.path.join(src, size, "*", "")))):
             lang, files = os.path.basename(os.path.dirname(d)), sorted(glob.glob(os.path.join(d, "*.png")))
             if len(files) != 4:
                 sys.exit(f"{lang}: {len(files)} {size} screens, not 4")

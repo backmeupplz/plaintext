@@ -86,6 +86,9 @@ def type_into(n, text):
         if len(fields) > n:
             break
         time.sleep(1)
+    else:
+        shot(os.path.join(out, "missing.png"))
+        sys.exit(f"no text field {n + 1} on screen (see {out}/missing.png)")
     sh("input", "tap", *map(str, fields[n]))
     sh("input", "text", text)
     time.sleep(1.5)
@@ -111,11 +114,16 @@ def main():
     try:
         run(url)
     finally:
+        # The emulator as it was, each step even if one before it fails: its size, the status bar, the launcher, and
+        # the app signed out and back to the device's language.
         server.kill()
-        launcher(True)
-        for k in ("wm size reset", "wm density reset", "settings put global sysui_demo_allowed 0",
-                  "am broadcast -a com.android.systemui.demo -e command exit"):
+        for k in ("wm size reset", "wm density reset", "am broadcast -a com.android.systemui.demo -e command exit",
+                  "settings put global sysui_demo_allowed 0", f"pm clear {PKG}", f"cmd locale set-app-locales {PKG} --locales ''"):
             sh(*k.split())
+        try:
+            launcher(True)
+        except SystemExit as e:
+            print(e, file=sys.stderr)
         shutil.rmtree(tmp, ignore_errors=True)
 
 
@@ -204,7 +212,8 @@ def size(name):
     sh("wm", "density", str(density))
     time.sleep(3)
     for demo_cmd in (["clock", "-e", "hhmm", "0941"], ["battery", "-e", "level", "100", "-e", "plugged", "false"],
-                     ["network", "-e", "wifi", "show", "-e", "level", "4", "-e", "mobile", "hide"], ["notifications", "-e", "visible", "false"]):
+                     ["network", "-e", "wifi", "show", "-e", "level", "4", "-e", "fully", "true"], ["network", "-e", "mobile", "hide"],
+                     ["network", "-e", "nosim", "hide"], ["notifications", "-e", "visible", "false"]):
         sh("am", "broadcast", "-a", "com.android.systemui.demo", "-e", "command", *demo_cmd)
     time.sleep(1)
 

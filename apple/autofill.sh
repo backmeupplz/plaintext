@@ -144,6 +144,7 @@ tests=-only-testing:PlaintextUITests/AutoFillTests/testFillsALoginInSafari
 [ "${FEEDBACK:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testFeedback
 [ "${LANG_PICK:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testLanguagePicker
 if [ -n "${STORE_LANGS:-}" ]; then
+  [ "${STORE:-}" = 1 ] || { echo "STORE_LANGS takes the store screenshots: set STORE=1 too" >&2; exit 1; }
   # The test writes the next language to PT_RELABEL and waits for the demo items to have its names.
   export TEST_RUNNER_PT_LANGS="$STORE_LANGS" TEST_RUNNER_PT_RELABEL="$tmp/relabel"
   TEST_RUNNER_PT_LABELS=$(python3 -c 'import json, sys
@@ -176,6 +177,7 @@ if [ -n "${HINGE:-}" ]; then
   "$HINGE" -d "$sim" closed >/dev/null
   export TEST_RUNNER_PT_HINGE="$tmp/hinge"
   mkdir -p "$out"
+  rm -f "$out"/*inner-*.png # numbered from 1 on each run
   (while :; do
     if [ -f "$tmp/hinge" ]; then
       state=$(cat "$tmp/hinge")

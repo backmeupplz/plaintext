@@ -299,7 +299,8 @@ fun ItemRow(s: ItemSummary, selected: Boolean = false, onClick: (() -> Unit)? = 
                 Monogram(s.title)
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(s.title.ifEmpty { t("Untitled") }, color = P.fg, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                        // Its direction from its own letters: "Disney+", not "+Disney", in a right-to-left list.
+                        Text(s.title.ifEmpty { t("Untitled") }, color = P.fg, style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content), fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                         if (s.favorite) { Spacer(Modifier.width(4.dp)); Icon(Icons.Rounded.Star, t("Favorite"), tint = Color(0xFFE0A800), modifier = Modifier.size(14.dp)) }
                     }
                     if (secondary.isNotEmpty()) Text(secondary, color = P.muted, style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.ContentOrLtr), maxLines = 1, overflow = TextOverflow.Ellipsis)

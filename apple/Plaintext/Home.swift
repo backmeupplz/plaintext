@@ -396,7 +396,7 @@ struct ItemRow: View {
             Monogram(title: item.title)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 4) {
-                    Text(item.title.isEmpty ? t("Untitled") : item.title).font(.body.weight(.medium)).foregroundStyle(Palette.fg).lineLimit(1)
+                    Text(itemTitle: item.title).font(.body.weight(.medium)).foregroundStyle(Palette.fg).lineLimit(1)
                     if item.favorite { Image(systemName: "star.fill").font(.caption2).foregroundStyle(.yellow).accessibilityLabel("Favorite") }
                 }
                 Text(secondary).font(.subheadline).foregroundStyle(Palette.muted).lineLimit(1)
@@ -443,5 +443,13 @@ struct EmptyItems: View {
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Palette.bg)
+    }
+}
+
+extension Text {
+    /// An item's title: isolated, so a Latin one keeps its order in a right-to-left line ("Disney+", not "+Disney" in
+    /// Arabic), with the title itself as what VoiceOver (and the UI tests) read.
+    init(itemTitle s: String) {
+        self = Text(verbatim: s.isEmpty ? t("Untitled") : "\u{2068}\(s)\u{2069}").accessibilityLabel(s.isEmpty ? t("Untitled") : s)
     }
 }

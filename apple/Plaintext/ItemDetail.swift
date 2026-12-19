@@ -202,7 +202,7 @@ struct ItemDetail: View {
             HStack(spacing: 14) {
                 Monogram(title: d.title, size: 56)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(d.title.isEmpty ? t("Untitled") : d.title).font(.title2.bold()).foregroundStyle(Palette.fg)
+                    Text(itemTitle: d.title).font(.title2.bold()).foregroundStyle(Palette.fg)
                     Label((vault.map { vaultName($0.name) } ?? "") + " · " + kindName(d.kind), systemImage: kindIcon(d.kind))
                         .font(.subheadline)
                         .foregroundStyle(Palette.muted)

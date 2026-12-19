@@ -105,7 +105,7 @@ struct WatchtowerView: View {
         HStack(spacing: 12) {
             Monogram(title: w.title, size: 34)
             VStack(alignment: .leading, spacing: 2) {
-                Text(w.title).foregroundStyle(Palette.fg)
+                Text(itemTitle: w.title).foregroundStyle(Palette.fg)
                 Text(w.reusedWith > 0 ? t("Used in {n} other items", n: Int(w.reusedWith)) : w.subtitle).font(.caption).foregroundStyle(Palette.muted)
             }
             Spacer(minLength: 0)

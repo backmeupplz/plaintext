@@ -100,7 +100,10 @@ shoot() { # <language or ""> <dir>
       case " $seen " in *" $name "*) continue ;; esac
       seen="$seen $name"
       case $name in
-        done) pkill -f "$app/Contents/MacOS/Plaintext"; sleep 2; return 0 ;;
+        done)
+          pkill -f "$app/Contents/MacOS/Plaintext" || true
+          while pgrep -f "$app/Contents/MacOS/Plaintext" >/dev/null; do sleep 0.5; done
+          return 0 ;;
         failed) tail -3 "$tmp/app.log" >&2; exit 1 ;;
       esac
       i=$(echo $seen | wc -w | tr -d ' ')

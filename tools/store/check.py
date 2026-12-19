@@ -27,9 +27,10 @@ APPSTORE = {"Name": 30, "Subtitle": 30, "Keywords": 100, "Description": 4000}
 OPTIONAL = {"Promotional text": 170}
 PLAY = {"title.txt": 30, "short_description.txt": 80, "full_description.txt": 4000}
 BROWSER = (250, 10000)  # Edge's limits, the narrowest of the browser stores
-# appstore/screenshots/<locale>/<folder>: how many screens, at which sizes (listings.DISPLAYS)
-SHOTS = {"": (3, {(1320, 2868)}), "ipad-13": (3, {(2064, 2752)}), "duo": (5, {(1398, 2034), (2853, 2007)}),
-         "mac": (3, {(1440, 900), (2880, 1800)})}
+# appstore/screenshots/<locale>/<folder>: each screen's size, in order (listings.DISPLAYS); a Duo's are 3 of its cover
+# display, then 2 of the inner one; a Mac's at 1x or 2x
+SHOTS = {"": [{(1320, 2868)}] * 3, "ipad-13": [{(2064, 2752)}] * 3, "duo": [{(1398, 2034)}] * 3 + [{(2853, 2007)}] * 2,
+         "mac": [{(1440, 900), (2880, 1800)}] * 3}
 PLAY_SHOTS = {"phoneScreenshots": (1080, 1920), "sevenInchScreenshots": (1920, 1080), "tenInchScreenshots": (2560, 1440)}
 
 
@@ -48,13 +49,13 @@ def size(path):
     return None
 
 
-def check_shots(folder, count, sizes, errors):
-    files = sorted(glob.glob(os.path.join(ROOT, folder, "*.*")))
-    if len(files) != count:
-        errors.append(f"{folder}: {len(files)} screenshots, not {count}")
-    for f in files:
-        if size(f) not in sizes:
-            errors.append(f"{folder}/{os.path.basename(f)}: {size(f)}, not one of {sorted(sizes)}")
+def check_shots(folder, sizes, errors):
+    files = sorted(glob.glob(os.path.join(ROOT, folder, "*.*")), key=lambda f: (len(f), f))  # 1.png … 10.png
+    if len(files) != len(sizes):
+        errors.append(f"{folder}: {len(files)} screenshots, not {len(sizes)}")
+    for f, want in zip(files, sizes):
+        if size(f) not in want:
+            errors.append(f"{folder}/{os.path.basename(f)}: {size(f)}, not {' or '.join(map(str, sorted(want)))}")
 
 
 def same_files(a, b):
@@ -116,10 +117,10 @@ def check(language, errors):
         lost = missing(read(f"fastlane/metadata/android/en-US/{f}"), value)
         if lost and f != "title.txt":
             errors.append(f"fastlane/metadata/android/{play}/{f}: lost {lost}")
-    for folder, (count, sizes) in SHOTS.items():
-        check_shots(os.path.join(f"appstore/screenshots/{asc}", folder), count, sizes, errors)
+    for folder, sizes in SHOTS.items():
+        check_shots(os.path.join(f"appstore/screenshots/{asc}", folder), sizes, errors)
     for folder, wh in PLAY_SHOTS.items():
-        check_shots(f"fastlane/metadata/android/{play}/images/{folder}", 4, {wh}, errors)
+        check_shots(f"fastlane/metadata/android/{play}/images/{folder}", [{wh}] * 4, errors)
     value = read(f"extension/store/listing/{language}.txt")
     if not BROWSER[0] <= len(value) <= BROWSER[1]:
         errors.append(f"extension/store/listing/{language}.txt: {len(value)} characters, not {BROWSER[0]}–{BROWSER[1]}")
