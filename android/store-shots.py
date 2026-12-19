@@ -122,7 +122,7 @@ def main():
             sh(*k.split())
         try:
             launcher(True)
-        except SystemExit as e:
+        except (SystemExit, subprocess.CalledProcessError) as e:
             print(e, file=sys.stderr)
         shutil.rmtree(tmp, ignore_errors=True)
 

@@ -102,7 +102,8 @@ shoot() { # <language or ""> <dir>
       case $name in
         done)
           pkill -f "$app/Contents/MacOS/Plaintext" || true
-          while pgrep -f "$app/Contents/MacOS/Plaintext" >/dev/null; do sleep 0.5; done
+          for _ in $(seq 20); do pgrep -f "$app/Contents/MacOS/Plaintext" >/dev/null || break; sleep 0.5; done
+          pkill -9 -f "$app/Contents/MacOS/Plaintext" || true
           return 0 ;;
         failed) tail -3 "$tmp/app.log" >&2; exit 1 ;;
       esac

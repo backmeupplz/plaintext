@@ -185,7 +185,7 @@ fun ItemDetail(ref: ItemRef) {
                     data.history.forEachIndexed { i, v ->
                         Row(Modifier.fillMaxWidth().padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text(v.title.ifEmpty { t("Untitled") }, color = P.fg)
+                                Text(v.title.ifEmpty { t("Untitled") }, color = P.fg, style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content))
                                 Text(dateText(v.updated.toLong()), color = P.muted, style = MaterialTheme.typography.bodySmall)
                             }
                             TextButton(onClick = {

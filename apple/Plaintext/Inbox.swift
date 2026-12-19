@@ -63,7 +63,7 @@ struct InboxRow: View {
                 HStack(spacing: 12) {
                     Monogram(title: item.title, size: 36)
                     VStack(alignment: .leading) {
-                        Text(item.title).foregroundStyle(Palette.fg)
+                        Text(itemTitle: item.title).foregroundStyle(Palette.fg)
                         Text(kindName(item.kind)).font(.caption).foregroundStyle(Palette.muted)
                     }
                 }

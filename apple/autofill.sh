@@ -29,6 +29,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 sim=$1 out=$2
+[ -z "${STORE_LANGS:-}" ] || [ "${STORE:-}" = 1 ] || { echo "STORE_LANGS takes the store screenshots: set STORE=1 too" >&2; exit 1; }
 tmp=$(mktemp -d)
 cargo build -q -p plaintext-server -p plaintext-cli
 [ "${STORE:-}" = 1 ] && export PLAINTEXT_TRIAL_DAYS=14 PLAINTEXT_TRIAL_QUOTA_MB=1024 PLAINTEXT_APPLE_BUNDLE_ID=com.borodutch.plaintext \
@@ -144,7 +145,6 @@ tests=-only-testing:PlaintextUITests/AutoFillTests/testFillsALoginInSafari
 [ "${FEEDBACK:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testFeedback
 [ "${LANG_PICK:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testLanguagePicker
 if [ -n "${STORE_LANGS:-}" ]; then
-  [ "${STORE:-}" = 1 ] || { echo "STORE_LANGS takes the store screenshots: set STORE=1 too" >&2; exit 1; }
   # The test writes the next language to PT_RELABEL and waits for the demo items to have its names.
   export TEST_RUNNER_PT_LANGS="$STORE_LANGS" TEST_RUNNER_PT_RELABEL="$tmp/relabel"
   TEST_RUNNER_PT_LABELS=$(python3 -c 'import json, sys

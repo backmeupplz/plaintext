@@ -115,7 +115,7 @@ struct ItemDetail: View {
                             ForEach(Array(d.history.enumerated()), id: \.offset) { i, v in
                                 HStack {
                                     VStack(alignment: .leading) {
-                                        Text(v.title).foregroundStyle(Palette.fg)
+                                        Text(itemTitle: v.title).foregroundStyle(Palette.fg)
                                         Text(date(v.updated)).font(.caption).foregroundStyle(Palette.muted)
                                     }
                                     Spacer()
@@ -142,7 +142,7 @@ struct ItemDetail: View {
                 Text("This item is no longer here.").foregroundStyle(Palette.muted).frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .navigationTitle(data?.title ?? "")
+        .navigationTitle(data.map { Text(itemTitle: $0.title) } ?? Text(verbatim: ""))
         .inlineTitle()
         .toolbar { toolbar }
         .onAppear(perform: load)

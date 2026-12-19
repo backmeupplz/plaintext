@@ -135,7 +135,7 @@ private fun InboxRow(account: String, e: InboxEntry) {
                 is InboxContent.Item -> {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Monogram(c.item.title, 36)
-                        Column { Text(c.item.title.ifEmpty { t("Untitled") }, color = P.fg); Text(kindName(c.item.kind), color = P.muted, style = MaterialTheme.typography.bodySmall) }
+                        Column { Text(c.item.title.ifEmpty { t("Untitled") }, color = P.fg, style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content)); Text(kindName(c.item.kind), color = P.muted, style = MaterialTheme.typography.bodySmall) }
                     }
                     Row {
                         Box {

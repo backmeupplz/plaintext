@@ -69,6 +69,7 @@ def mac(src):
 
 
 def play(src):
+    langs(sorted(glob.glob(os.path.join(src, "*", "*", ""))))  # every size's, before any is filed
     for size, folder in PLAY.items():
         for d in langs(sorted(glob.glob(os.path.join(src, size, "*", "")))):
             lang, files = os.path.basename(os.path.dirname(d)), sorted(glob.glob(os.path.join(d, "*.png")))
