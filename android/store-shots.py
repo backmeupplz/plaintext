@@ -7,7 +7,7 @@ A local server where alice is on a trial with demo items and a shared Family vau
 the debug app (`ABIS=arm64-v8a PROFILE=dev TASK=assemblePlayDebug android/build.sh`, installed here) signed in to it
 through its screens in English. Then, for each size (`wm size`/`wm density`) and language, the demo items get the
 language's names (tools/store/demo.json), the app switches to it (`cmd locale set-app-locales`), and the screens are
-<dir>/<size>/<lang>/1.png…: the items, Watchtower, New item and GitHub on a phone; beside the list on a tablet, GitHub,
+<dir>/<size>/<lang>/1.png… (a run again skips the ones there): the items, Watchtower, New item and GitHub on a phone; beside the list on a tablet, GitHub,
 Old forum in Watchtower, GitHub's editor and New item. Needs cargo and expect; uses port 7996 and a temporary folder."""
 import html, json, os, re, shlex, shutil, subprocess, sys, tempfile, time
 
@@ -178,8 +178,11 @@ exit $code
 
     prev = "en"
     for name in SIZES:
-        size(name)
-        for lang in langs:
+        # A language whose four are already in <dir> (from a run the emulator didn't finish) isn't taken again.
+        todo = [l for l in langs if not all(os.path.exists(os.path.join(out, name, l, f"{i}.png")) for i in range(1, 5))]
+        if todo:
+            size(name)
+        for lang in todo:
             for c in subprocess.run(["python3", os.path.join(ROOT, "tools/store/demo.py"), prev, lang, "--family"],
                                     capture_output=True, text=True, check=True).stdout.splitlines():
                 pt(*shlex.split(c)[1:-1])  # "pt …" without its ">/dev/null"
@@ -248,7 +251,15 @@ def screens(name, lang):
         time.sleep(2)
         shot(f"{d}/1.png")
         tap(watchtower)
-        tap(demo[lang]["forum"], last=True)
+        forum = demo[lang]["forum"]
+        for _ in range(3):  # below the tiles when their labels are long: scroll Watchtower's list to it
+            if any(forum in (t, d) for t, d, *_ in nodes()):
+                break
+            x, _ = find(t(lang, "Weak"))
+            h = int(SIZES[name][0].split("x")[1])
+            sh("input", "swipe", str(x), str(h * 8 // 10), str(x), str(h * 4 // 10), "400")
+            time.sleep(1.5)
+        tap(forum, last=True)
         time.sleep(2)
         shot(f"{d}/2.png")
         tap(items, last=True)
