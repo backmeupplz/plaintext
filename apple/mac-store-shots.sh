@@ -4,7 +4,8 @@
 # 1440×900 window (2880×1800 on a Retina display; the store takes both), captured with screencapture
 # as 01-items, 02-shared-vault and 03-watchtower JPEGs.
 #   apple/mac-store-shots.sh <output dir>
-# SHOT_LANG=<code> takes them in that language (de, ar…).
+# SHOT_LANG=<code> takes them in that language (de, ar…), with the demo items' names in it (tools/store/demo.json);
+# SHOT_LANGS="de ar …" takes each language's into <output dir>/<code>/ (tools/store/shots.py mac files them).
 # Needs apple/build-rust.sh first (TARGETS=aarch64-apple-darwin is enough). The window shows on screen
 # for about half a minute, in the system's appearance. Uses port 7994 and a temporary folder.
 #
@@ -83,29 +84,46 @@ pt vault create Family >/dev/null
 pt add "Disney+" --username family.martin@gmail.com --url https://disneyplus.com --generate --vault Family >/dev/null
 pt add "Electricity" --username martin.home --url https://power.example --generate --vault Family --tag bills >/dev/null
 
-# Arabic: the app's own AppleTextDirection, which Settings → Language would write (LanguageSection.matchDirection).
-[ "${SHOT_LANG:-}" = ar ] && rtl="-AppleTextDirection YES"
-# The Debug app signs in only while it knows no account.
-forget
-open -n --stderr "$tmp/app.log" --env "PT_SIGNIN=$url	$sk	$pw" "$app" ${SHOT_LANG:+--args -AppleLanguages "($SHOT_LANG)"} ${rtl:-}
-n=0 seen=""
-while [ $n -lt 120 ]; do
-  sleep 0.5; n=$((n + 1))
-  for name in $(grep -o 'PT_SIGNIN [a-z-]*' "$tmp/app.log" | cut -d' ' -f2); do
-    case " $seen " in *" $name "*) continue ;; esac
-    seen="$seen $name"
-    case $name in
-      done) exit 0 ;;
-      failed) tail -3 "$tmp/app.log" >&2; exit 1 ;;
-    esac
-    i=$(echo $seen | wc -w | tr -d ' ')
-    window=$("$tmp/wid" "$(pgrep -n -f "$app/Contents/MacOS/Plaintext" || echo 0)")
-    [ -n "$window" ] || { echo "The app's window isn't on screen" >&2; exit 1; }
-    screencapture -x -o -l"$window" "$tmp/$name.png"
-    sips -s format jpeg -s formatOptions 95 "$tmp/$name.png" --out "$out/0$i-$name.jpg" >/dev/null
-    echo "$out/0$i-$name.jpg"
+# Each language in turn (one with SHOT_LANG, else English): the demo items get its names, then the app signs in
+# afresh in it and logs each screen as ready.
+shoot() { # <language or ""> <dir>
+  # Arabic: the app's own AppleTextDirection, which Settings → Language would write (LanguageSection.matchDirection).
+  rtl= && [ "$1" = ar ] && rtl="-AppleTextDirection YES"
+  forget # the Debug app signs in only while it knows no account
+  : >"$tmp/app.log"
+  family=$(python3 -c 'import json, sys; print(json.load(open("tools/store/demo.json"))[sys.argv[1] or "en"]["family"])' "$1")
+  open -n --stderr "$tmp/app.log" --env "PT_SIGNIN=$url	$sk	$pw" --env "PT_SIGNIN_VAULT=$family" "$app" ${1:+--args -AppleLanguages "($1)"} $rtl
+  n=0 seen=""
+  while [ $n -lt 120 ]; do
+    sleep 0.5; n=$((n + 1))
+    for name in $(grep -o 'PT_SIGNIN [a-z-]*' "$tmp/app.log" | cut -d' ' -f2); do
+      case " $seen " in *" $name "*) continue ;; esac
+      seen="$seen $name"
+      case $name in
+        done) pkill -f "$app/Contents/MacOS/Plaintext"; sleep 2; return 0 ;;
+        failed) tail -3 "$tmp/app.log" >&2; exit 1 ;;
+      esac
+      i=$(echo $seen | wc -w | tr -d ' ')
+      window=$("$tmp/wid" "$(pgrep -n -f "$app/Contents/MacOS/Plaintext" || echo 0)")
+      [ -n "$window" ] || { echo "The app's window isn't on screen" >&2; exit 1; }
+      screencapture -x -o -l"$window" "$tmp/$name.png"
+      mkdir -p "$2"
+      sips -s format jpeg -s formatOptions 95 "$tmp/$name.png" --out "$2/0$i-$name.jpg" >/dev/null
+      echo "$2/0$i-$name.jpg"
+    done
   done
-done
-echo "The app didn't finish its screens in a minute" >&2
-tail -5 "$tmp/app.log" >&2
-exit 1
+  echo "The app didn't finish its screens in a minute" >&2
+  tail -5 "$tmp/app.log" >&2
+  exit 1
+}
+if [ -n "${SHOT_LANGS:-}" ]; then
+  prev=en
+  for lang in $SHOT_LANGS; do
+    eval "$(python3 tools/store/demo.py $prev "$lang" --family)"
+    prev=$lang
+    shoot "$lang" "$out/$lang"
+  done
+else
+  [ -z "${SHOT_LANG:-}" ] || eval "$(python3 tools/store/demo.py en "$SHOT_LANG" --family)"
+  shoot "${SHOT_LANG:-}" "$out"
+fi

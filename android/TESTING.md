@@ -50,6 +50,10 @@ On a busy machine the emulator's Chrome may draw pages black (or the emulator ha
 
 Google Play's billing only runs in a build Google Play installed: the internal testing track of the Play Console app "Plaintext Passwords" (com.borodutch.plaintext; testers are the account's license testers). A downloaded or `adb install`ed APK offers Stripe's checkout instead. The server lists the products (`PLAINTEXT_PLAY_PRODUCTS=cloud`, base plans `monthly` and `yearly`); during a trial Settings → your account shows "Subscribe for … a month / a year". A license tester's purchase is free: on vault.getplaintext.org it ties the subscription without paying for a plan, and only a server with `PLAINTEXT_STORE_TESTS=1` (never vault.getplaintext.org) turns it into one. After paying, the plan turns into Personal and *Manage subscription* opens Google Play's subscriptions page.
 
+## Store screenshots
+
+`android/store-shots.py <emulator> <dir> ar de …` takes Google Play's phone, 7" and 10" screenshots in each language: it starts a local server with a demo account, signs the debug build in through its screens, then resizes the emulator (`wm size`/`wm density`) and switches the app's language for each set. Build the debug APK first (`ABIS=arm64-v8a PROFILE=dev TASK=assemblePlayDebug android/build.sh`); any API 34 image will do. `python3 tools/store/shots.py play <dir>` files them in `fastlane/metadata/android/<language>/images/` (tools/store/README.md).
+
 ## Emulator tips
 
 `adb emu finger touch 1` acts as a fingerprint once one is enrolled (Settings → Security → Fingerprint). Biometric unlock needs a screen lock PIN.

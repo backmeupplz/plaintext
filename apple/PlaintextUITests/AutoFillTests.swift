@@ -240,6 +240,7 @@ final class AutoFillTests: XCTestCase {
     /// Watchtower, and alice's plan with the App Store's Subscribe rows.
     func testStoreScreens() throws {
         try signIn(autoFill: false)
+        if let langs = env["PT_LANGS"] { return try storeScreens(langs.split(separator: " ").map(String.init)) }
         let first = wait(app.staticTexts["GitHub"], 30)
         sleep(2)
         shot("store-items")
@@ -266,6 +267,42 @@ final class AutoFillTests: XCTestCase {
         for _ in 0..<4 where !(restore.exists && restore.isHittable) { app.swipeUp() }
         sleep(3)
         shot("store-plan")
+    }
+
+    /// The store screenshots in other languages (STORE_LANGS), after signing in in English: for each, autofill.sh
+    /// gives the demo items that language's names (the test writes it to PT_RELABEL and waits for the file to go),
+    /// then the app opens in it for the items, an item and Watchtower, and on an iPhone Duo its inner display.
+    /// PT_LABELS has each language's names for the tabs and the Wi-Fi item.
+    func storeScreens(_ langs: [String]) throws {
+        let labels = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(try XCTUnwrap(env["PT_LABELS"]).utf8)) as? [String: [String: String]])
+        let relabel = try XCTUnwrap(env["PT_RELABEL"])
+        for lang in langs {
+            let l = try XCTUnwrap(labels[lang], lang)
+            app.terminate()
+            try lang.write(toFile: relabel, atomically: true, encoding: .utf8)
+            for _ in 0..<60 where FileManager.default.fileExists(atPath: relabel) { sleep(1) }
+            XCTAssertFalse(FileManager.default.fileExists(atPath: relabel), "the demo items didn't get their \(lang) names")
+            app.launchArguments = ["-AppleLanguages", "(\(lang))"]
+            app.launch()
+            let first = wait(app.staticTexts["GitHub"], 60)
+            _ = app.staticTexts[l["wifi"]!].waitForExistence(timeout: 10) // the renamed items, once synced
+            sleep(2)
+            shot("\(lang)-store-items")
+            first.tap()
+            _ = wait(app.staticTexts["octo.alice"])
+            shot("\(lang)-store-item")
+            let tabs = app.buttons[l["Items"]!].exists
+            if tabs { app.buttons[l["Watchtower"]!].firstMatch.tap() } else { wait(app.staticTexts[l["Watchtower"]!]).tap() }
+            sleep(2)
+            shot("\(lang)-store-watchtower")
+            if env["PT_HINGE"] != nil {
+                fold(true)
+                fold(false)
+                app.buttons[l["Items"]!].tap()
+                fold(true)
+                fold(false)
+            }
+        }
     }
 
     /// One language's screens (SHOT_LANG=<code> with STORE=1, for the layout with long or right-to-left text):

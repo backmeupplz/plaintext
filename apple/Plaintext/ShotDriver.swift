@@ -44,7 +44,8 @@ enum ShotDriver {
         NSApp.activate()
         NoCapture.apply()
         var screens: [(String, Nav)] = [("items", .all)]
-        if let v = model.vaults.first(where: { $0.name == "Family" }) { screens.append(("shared-vault", .vault(account: v.accountId, id: v.id))) }
+        let family = ProcessInfo.processInfo.environment["PT_SIGNIN_VAULT"] ?? "Family" // its name in the shots' language
+        if let v = model.vaults.first(where: { $0.name == family }) { screens.append(("shared-vault", .vault(account: v.accountId, id: v.id))) }
         screens.append(("watchtower", .watchtower))
         for (name, nav) in screens {
             model.nav = nav

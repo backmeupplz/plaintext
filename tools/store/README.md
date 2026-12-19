@@ -34,9 +34,9 @@ instead of creating another (App Store Connect allows only one version being pre
 localization before it can go to review, and nothing here sets it (`appstore.py` can, but Plaintext's releases don't
 run it), so set each locale's when submitting: in English, or from
 `fastlane/metadata/android/<language>/changelogs/`. Keywords are counted in characters; if Apple refuses one as too
-long, shorten it and run this again (it sends only what still differs). Screenshots would go from
-`appstore/screenshots/<locale>/` (6.9" iPhone), `ipad-13/`, `duo/` and `mac/`; none are in the repo yet, so the sets in
-App Store Connect stay, and a locale without its own shows the English ones.
+long, shorten it and run this again (it sends only what still differs). The screenshots go from
+`appstore/screenshots/<locale>/` (6.9" iPhone), `ipad-13/`, `duo/` and `mac/`. English has none in the repo, so its sets
+in App Store Connect stay as they are.
 
 ## Google Play
 
@@ -49,6 +49,21 @@ en-US has the F-Droid screenshots (phone, 7" and 10"), so a committing run repla
 with those wherever they differ. Read the `--dry-run` output first; it names every screenshot set it would replace. Committing sends the listings to review, and managed
 publishing then waits for Publish in Play Console. That service account (made for this, separate from the server's
 plaintext-server) has View app information, both Release permissions and Manage store presence on Plaintext only.
+
+## Screenshots
+
+Every language has its own, of the app in that language with the demo items' names in it too (`demo.json`, through
+`demo.py`). The scripts sign in once and go through the languages; `shots.py` files what they take, and `check.py`
+checks each set's count and sizes:
+
+    STORE=1 STORE_LANGS="ar de …" apple/autofill.sh <iPhone 6.9" simulator> <dir>     && python3 tools/store/shots.py ios <dir>
+    STORE=1 STORE_LANGS="ar de …" apple/autofill.sh <13" iPad simulator> <dir>        && python3 tools/store/shots.py ios <dir> ipad-13
+    STORE=1 STORE_LANGS="ar de …" HINGE=<duo-hinge> apple/autofill.sh <iPhone Duo> <dir> && python3 tools/store/shots.py ios <dir> duo
+    SHOT_LANGS="ar de …" apple/mac-store-shots.sh <dir>                                && python3 tools/store/shots.py mac <dir>
+    android/store-shots.py <emulator> <dir> ar de …                                    && python3 tools/store/shots.py play <dir>
+
+apple/TESTING.md has the simulators' setup (status bar at 9:41, building `duo-hinge`); `android/store-shots.py` needs the
+debug APK built first. The Spanish goes to es-MX and es-419 as well.
 
 ## Chrome Web Store and Edge Add-ons
 
