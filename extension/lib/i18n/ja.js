@@ -1016,6 +1016,7 @@ export default {
 "The kind’s own icon": "種類の標準アイコン",
 "The link expires": "リンクの有効期限",
 "The lists of breached sites and of sites that take passkeys come from Have I Been Pwned and 2factorauth (CC BY 4.0).": "情報漏洩のあったサイトの一覧とパスキーに対応したサイトの一覧は、Have I Been Pwnedと2factorauthによるものです（CC BY 4.0）。",
+"The login form on this page comes from {host}, so Plaintext won't fill it. Copy the username and password instead.": "このページのログインフォームは{host}のものなので、Plaintextは入力しません。代わりにユーザー名とパスワードをコピーしてください。",
 "The login form on this page isn’t fully in view, so Plaintext won’t sign in by itself. Fill it from the toolbar button.": "このページのログインフォームが完全には表示されていないため、Plaintextは自動でサインインしません。ツールバーボタンから入力してください。",
 "The numbers match": "数字が一致しています",
 "The page changed before Plaintext could fill it. Try again.": "Plaintextが入力する前にページが変わりました。もう一度お試しください。",

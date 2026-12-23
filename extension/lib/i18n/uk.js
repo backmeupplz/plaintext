@@ -1085,6 +1085,7 @@ export default {
 "The kind’s own icon": "Власна піктограма типу",
 "The link expires": "Термін дії посилання",
 "The lists of breached sites and of sites that take passkeys come from Have I Been Pwned and 2factorauth (CC BY 4.0).": "Списки сайтів із витоками та сайтів, що підтримують ключі доступу, узято з Have I Been Pwned і 2factorauth (CC BY 4.0).",
+"The login form on this page comes from {host}, so Plaintext won't fill it. Copy the username and password instead.": "Форма входу на цій сторінці завантажена з {host}, тож Plaintext не заповнюватиме її. Натомість скопіюйте ім’я користувача та пароль.",
 "The login form on this page isn’t fully in view, so Plaintext won’t sign in by itself. Fill it from the toolbar button.": "Форму входу на цій сторінці видно не повністю, тож Plaintext не виконає вхід сам. Заповніть її кнопкою на панелі інструментів.",
 "The numbers match": "Числа збігаються",
 "The page changed before Plaintext could fill it. Try again.": "Сторінка змінилася, перш ніж Plaintext встиг її заповнити. Спробуйте ще раз.",

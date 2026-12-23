@@ -1016,6 +1016,7 @@ export default {
 "The kind’s own icon": "類型本身的圖示",
 "The link expires": "連結到期時間",
 "The lists of breached sites and of sites that take passkeys come from Have I Been Pwned and 2factorauth (CC BY 4.0).": "資料外洩網站清單和支援密碼金鑰的網站清單來自 Have I Been Pwned 和 2factorauth（CC BY 4.0）。",
+"The login form on this page comes from {host}, so Plaintext won't fill it. Copy the username and password instead.": "這個頁面上的登入表單來自 {host}，所以 Plaintext 不會填入。請改為複製使用者名稱和密碼。",
 "The login form on this page isn’t fully in view, so Plaintext won’t sign in by itself. Fill it from the toolbar button.": "這個頁面上的登入表單沒有完整顯示，所以 Plaintext 不會自動登入。請從工具列按鈕填入。",
 "The numbers match": "數字相符",
 "The page changed before Plaintext could fill it. Try again.": "頁面在 Plaintext 填入之前就變了。請再試一次。",

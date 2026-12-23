@@ -1016,6 +1016,7 @@ export default {
 "The kind’s own icon": "종류의 기본 아이콘",
 "The link expires": "링크 만료",
 "The lists of breached sites and of sites that take passkeys come from Have I Been Pwned and 2factorauth (CC BY 4.0).": "유출된 사이트 목록과 패스키를 지원하는 사이트 목록은 Have I Been Pwned와 2factorauth(CC BY 4.0)에서 가져와요.",
+"The login form on this page comes from {host}, so Plaintext won't fill it. Copy the username and password instead.": "이 페이지의 로그인 양식은 {host}에서 온 것이라 Plaintext가 채우지 않아요. 대신 사용자 이름과 비밀번호를 복사하세요.",
 "The login form on this page isn’t fully in view, so Plaintext won’t sign in by itself. Fill it from the toolbar button.": "이 페이지의 로그인 양식이 화면에 다 보이지 않아서 Plaintext가 자동으로 로그인하지 않아요. 툴바 버튼에서 채우세요.",
 "The numbers match": "숫자가 일치해요",
 "The page changed before Plaintext could fill it. Try again.": "Plaintext가 채우기 전에 페이지가 바뀌었어요. 다시 시도하세요.",

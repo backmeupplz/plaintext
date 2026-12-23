@@ -64,7 +64,8 @@
     const inputs = [...scope.querySelectorAll('input')].filter((i) => usable(i) && (i === pw || (TEXTY.includes(i.type) && !codeLike(i))))
     const before = pw ? inputs.slice(0, inputs.indexOf(pw)).reverse() : inputs
     const texty = before.filter((i) => i !== pw)
-    const named = texty.find((i) => /username|email/.test(i.autocomplete)) ?? texty.find((i) => /user|mail|login/i.test(`${i.name} ${i.id}`))
+    // (Apple's sign-in says only `account_name_text_field`.)
+    const named = texty.find((i) => /username|email/.test(i.autocomplete)) ?? texty.find((i) => /user|mail|login|account_name_text_field/i.test(`${i.name} ${i.id}`))
     // Without a password field (a username-first page), only a field that says what it is.
     return named ?? (pw ? (texty[0] ?? null) : null)
   }
@@ -126,6 +127,9 @@
    *  page that makes that field a password field can't have it offered as one). */
   function setValue(el, value, mine) {
     el.focus()
+    // While Plaintext's popup has the focus, the browser holds this field's focus event back until the popup closes;
+    // Apple's sign-in ignores a value that comes before it.
+    if (!document.hasFocus()) for (const [type, bubbles] of [['focus', false], ['focusin', true]]) el.dispatchEvent(new FocusEvent(type, { bubbles }))
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, value)
     if (mine) made.set(el, value)
     else made.delete(el)

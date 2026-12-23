@@ -1016,6 +1016,7 @@ export default {
 "The kind’s own icon": "Biểu tượng riêng của loại",
 "The link expires": "Liên kết hết hạn",
 "The lists of breached sites and of sites that take passkeys come from Have I Been Pwned and 2factorauth (CC BY 4.0).": "Danh sách trang web bị rò rỉ và danh sách trang web chấp nhận khóa truy cập lấy từ Have I Been Pwned và 2factorauth (CC BY 4.0).",
+"The login form on this page comes from {host}, so Plaintext won't fill it. Copy the username and password instead.": "Biểu mẫu đăng nhập trên trang này đến từ {host}, nên Plaintext sẽ không điền. Thay vào đó, hãy sao chép tên người dùng và mật khẩu.",
 "The login form on this page isn’t fully in view, so Plaintext won’t sign in by itself. Fill it from the toolbar button.": "Biểu mẫu đăng nhập trên trang này không hiển thị đầy đủ, nên Plaintext sẽ không tự đăng nhập. Hãy điền từ nút trên thanh công cụ.",
 "The numbers match": "Các con số khớp nhau",
 "The page changed before Plaintext could fill it. Try again.": "Trang đã thay đổi trước khi Plaintext kịp điền. Hãy thử lại.",

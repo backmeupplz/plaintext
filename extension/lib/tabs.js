@@ -150,10 +150,14 @@ export async function fillLogin(tabId, creds, code, { submit = false } = {}) {
   if (!page) throw fail('refused', /* i18n */ 'Plaintext fills only web pages (http and https).')
   const c = await creds(page)
   let r = await fillLoginIn(tabId, 0, page, c, creds, code, submit)
-  // No form in the page itself: a frame of the page's own origin, whose content is the site's whoever framed it.
-  // Never another origin's, even one of the same site (a tenant's subdomain in an ad's frame, say).
+  // No form in the page itself: a frame of the page's own origin, whose content is the site's whoever framed it, or
+  // Apple's sign-in in Apple's pages. Never another origin's, even one of the same site (a tenant's subdomain in an
+  // ad's frame, say).
+  let elsewhere = null
   if (r?.result === 'no-form') {
-    for (const f of await frames(tabId, page)) {
+    const found = await frames(tabId, (url) => takesLogin(page, url))
+    elsewhere = found.elsewhere
+    for (const f of found.taken) {
       const got = await fillLoginIn(tabId, f.frameId, f.url, c, creds, code, submit)
       // A frame that went away or didn't answer hides none after it.
       if (!got) continue
@@ -164,6 +168,7 @@ export async function fillLogin(tabId, creds, code, { submit = false } = {}) {
   if (r?.result === 'moved' || r?.needActions || r?.needCode) throw fail('refused', /* i18n */ 'The page changed before Plaintext could fill it. Try again.')
   if (r?.result === 'no-code') throw fail('no_form', /* i18n */ 'This login has no one-time code to fill.')
   if (r?.result === 'hidden') throw fail('refused', /* i18n */ 'The login form on this page isn’t fully in view, so Plaintext won’t sign in by itself. Fill it from the toolbar button.')
+  if (r?.result !== 'filled' && elsewhere) throw fail('refused', /* i18n */ "The login form on this page comes from {host}, so Plaintext won't fill it. Copy the username and password instead.", { host: elsewhere })
   if (r?.result !== 'filled') throw fail('no_form', /* i18n */ "Plaintext couldn't find a login form on this page.")
   return { page, username: c.username }
 }
@@ -189,18 +194,32 @@ async function fillLoginIn(tabId, frameId, url, c, creds, code, submit) {
   return r
 }
 
-/** The tab's other frames with `page`'s origin, `{ frameId, url }`, each now with the content script, which is put
- *  there only now that a fill needs it, and only there. The address is the frame's own document's, read in an
- *  extension world, where the page can't change what `location` says; a sandboxed frame (an opaque origin) and
- *  `about:blank` or `srcdoc` frames aren't listed. */
-async function frames(tabId, page) {
-  const origin = new URL(page).origin
-  const found = await chrome.scripting
-    .executeScript({ target: { tabId, allFrames: true }, func: () => (/^https?:$/.test(location.protocol) && window.origin === location.origin ? location.href : null) })
-    .catch(() => [])
-  const out = found.filter((f) => f.frameId !== 0 && typeof f.result === 'string' && new URL(f.result).origin === origin).map((f) => ({ frameId: f.frameId, url: f.result }))
-  if (out.length) await chrome.scripting.executeScript({ target: { tabId, frameIds: out.map((f) => f.frameId) }, files: CONTENT }).catch(() => {})
-  return out
+const sameOrigin = (page, url) => new URL(url).origin === new URL(page).origin
+
+/** Whether a login for `page` may go into a frame at `url` in it: one of the page's own origin, or Apple's sign-in
+ *  (App Store Connect's, iCloud's), which Apple's https pages frame from idmsa.apple.com, where only Apple gets it. */
+export function takesLogin(page, url) {
+  const p = new URL(page)
+  return sameOrigin(page, url) || (new URL(url).origin === 'https://idmsa.apple.com' && p.protocol === 'https:' && /(^|\.)(apple|icloud)\.com$/.test(p.hostname))
+}
+
+/** The tab's other frames whose address `takes` accepts, as `taken`: `{ frameId, url }`, each now with the content
+ *  script, which is put there only now that a fill needs it, and only there. The address is the frame's own document's,
+ *  read in an extension world, where the page can't change what `location` says; a sandboxed frame (an opaque origin)
+ *  and `about:blank` or `srcdoc` frames aren't listed. `elsewhere`: the host of another frame that shows a login form,
+ *  or null, to say why nothing filled. */
+async function frames(tabId, takes) {
+  const read = () => {
+    if (!/^https?:$/.test(location.protocol) || window.origin !== location.origin) return null
+    const login = [...document.querySelectorAll('input[type=password], input[autocomplete~=username]')].some((i) => i.getBoundingClientRect().width > 0)
+    return { url: location.href, login }
+  }
+  const found = (await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, func: read }).catch(() => []))
+    .filter((f) => f.frameId !== 0 && typeof f.result?.url === 'string')
+    .map((f) => ({ frameId: f.frameId, ...f.result }))
+  const taken = found.filter((f) => takes(f.url))
+  if (taken.length) await chrome.scripting.executeScript({ target: { tabId, frameIds: taken.map((f) => f.frameId) }, files: CONTENT }).catch(() => {})
+  return { taken, elsewhere: hostOf(found.find((f) => f.login && !takes(f.url))?.url) }
 }
 
 /** A page that may take a card: https, or this computer (as browsers count a secure context). */
@@ -222,7 +241,7 @@ export async function fillForm(tabId, item) {
   const req = { action: 'fillForm', kind, values, origin: new URL(page).origin }
   let r = await fillTab(tabId, req)
   if (r?.result === 'no-form') {
-    for (const f of await frames(tabId, page)) {
+    for (const f of (await frames(tabId, (url) => sameOrigin(page, url))).taken) {
       const got = await chrome.tabs.sendMessage(tabId, req, { frameId: f.frameId }).catch(() => null)
       if (!got) continue
       r = got

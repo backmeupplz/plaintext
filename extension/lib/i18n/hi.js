@@ -1039,6 +1039,7 @@ export default {
 "The kind’s own icon": "प्रकार का अपना आइकन",
 "The link expires": "लिंक की समय-सीमा",
 "The lists of breached sites and of sites that take passkeys come from Have I Been Pwned and 2factorauth (CC BY 4.0).": "लीक हुई साइटों की सूची और पासकी स्वीकार करने वाली साइटों की सूची Have I Been Pwned और 2factorauth (CC BY 4.0) से आती हैं।",
+"The login form on this page comes from {host}, so Plaintext won't fill it. Copy the username and password instead.": "इस पेज का लॉगिन फ़ॉर्म {host} से आता है, इसलिए Plaintext इसे नहीं भरेगा। इसके बजाय उपयोगकर्ता नाम और पासवर्ड कॉपी करें।",
 "The login form on this page isn’t fully in view, so Plaintext won’t sign in by itself. Fill it from the toolbar button.": "इस पेज का लॉगिन फ़ॉर्म पूरा दिख नहीं रहा, इसलिए Plaintext अपने आप साइन इन नहीं करेगा। इसे टूलबार बटन से भरें।",
 "The numbers match": "नंबर मेल खाते हैं",
 "The page changed before Plaintext could fill it. Try again.": "Plaintext के भरने से पहले पेज बदल गया। फिर से कोशिश करें।",

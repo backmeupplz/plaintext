@@ -9,13 +9,22 @@ globalThis.chrome = {
   tabs: { get: async (id) => ({ id, incognito: id === 2 }) },
 }
 const { choose, defaults, lastUsed, setUsed } = await import('../lib/auto.js')
-const { siteOf } = await import('../lib/tabs.js')
+const { siteOf, takesLogin } = await import('../lib/tabs.js')
 
 const row = (id, username) => ({ account: 'a', vault: 'v', id, username })
 const alice = row('1', 'alice@gmail.com')
 const bob = row('2', 'bob@gmail.com')
 const carol = row('3', 'Carol@Gmail.com')
 const ids = (r) => r && { key: r.account, vault: r.vault, id: r.id }
+
+test("a login goes into a frame of the page's own origin, or Apple's sign-in in Apple's pages, and no other", () => {
+  const apple = 'https://idmsa.apple.com/appleauth/auth/authorize/signin?frame_id=x'
+  for (const page of ['https://appstoreconnect.apple.com/login', 'https://apple.com/', 'https://www.icloud.com/']) assert.ok(takesLogin(page, apple), page)
+  for (const page of ['http://appstoreconnect.apple.com/', 'https://apple.com.evil.example/', 'https://notapple.com/', 'https://example.com/']) assert.ok(!takesLogin(page, apple), page)
+  for (const url of ['http://idmsa.apple.com/', 'https://idmsa.apple.com:8443/', 'https://x.idmsa.apple.com/', 'https://ads.apple.com/', 'https://idmsa.apple.com.evil.example/', 'https://idmsa.apple.com@evil.example/']) assert.ok(!takesLogin('https://appstoreconnect.apple.com/login', url), url)
+  assert.ok(takesLogin('https://example.com/a', 'https://example.com/b'))
+  assert.ok(!takesLogin('https://example.com/', 'https://login.example.com/'))
+})
 
 test('the page names the account (the email Google shows on its password and code steps)', () => {
   assert.equal(choose([alice, bob, carol], { emails: ['support@google.com', 'carol@gmail.com'] }, null, null), carol)

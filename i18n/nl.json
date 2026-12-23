@@ -1903,6 +1903,7 @@
  "The kind’s own icon": "Het eigen pictogram van de soort",
  "The link expires": "De link verloopt",
  "The lists of breached sites and of sites that take passkeys come from Have I Been Pwned and 2factorauth (CC BY 4.0).": "De lijsten met gelekte sites en met sites die toegangssleutels accepteren, komen van Have I Been Pwned en 2factorauth (CC BY 4.0).",
+ "The login form on this page comes from {host}, so Plaintext won't fill it. Copy the username and password instead.": "Het inlogformulier op deze pagina komt van {host}, dus Plaintext vult het niet in. Kopieer in plaats daarvan de gebruikersnaam en het wachtwoord.",
  "The login form on this page isn’t fully in view, so Plaintext won’t sign in by itself. Fill it from the toolbar button.": "Het inlogformulier op deze pagina is niet helemaal zichtbaar, dus Plaintext logt niet vanzelf in. Vul het in via de knop in de werkbalk.",
  "The new recovery codes for {name} haven't been saved yet. Open Settings → {username} to see them.": "De nieuwe herstelcodes voor {name} zijn nog niet bewaard. Open Instellingen → {username} om ze te zien.",
  "The numbers match": "De cijfers komen overeen",

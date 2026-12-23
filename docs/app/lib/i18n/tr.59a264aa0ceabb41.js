@@ -1039,6 +1039,7 @@ export default {
 "The kind’s own icon": "Türün kendi simgesi",
 "The link expires": "Bağlantının sona ermesi",
 "The lists of breached sites and of sites that take passkeys come from Have I Been Pwned and 2factorauth (CC BY 4.0).": "Veri sızıntısı yaşayan sitelerin ve geçiş anahtarı kabul eden sitelerin listeleri Have I Been Pwned ve 2factorauth’tan gelir (CC BY 4.0).",
+"The login form on this page comes from {host}, so Plaintext won't fill it. Copy the username and password instead.": "Bu sayfadaki giriş formu {host} adresinden geliyor, bu yüzden Plaintext onu doldurmayacak. Bunun yerine kullanıcı adını ve parolayı kopyalayın.",
 "The login form on this page isn’t fully in view, so Plaintext won’t sign in by itself. Fill it from the toolbar button.": "Bu sayfadaki giriş formu tamamen görünür değil, bu yüzden Plaintext kendiliğinden oturum açmayacak. Formu araç çubuğu düğmesinden doldurun.",
 "The numbers match": "Sayılar eşleşiyor",
 "The page changed before Plaintext could fill it. Try again.": "Plaintext doldurmadan önce sayfa değişti. Tekrar deneyin.",

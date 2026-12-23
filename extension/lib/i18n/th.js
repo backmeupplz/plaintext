@@ -1016,6 +1016,7 @@ export default {
 "The kind’s own icon": "ไอคอนของประเภทนั้นเอง",
 "The link expires": "ลิงก์หมดอายุ",
 "The lists of breached sites and of sites that take passkeys come from Have I Been Pwned and 2factorauth (CC BY 4.0).": "รายชื่อเว็บไซต์ที่ข้อมูลรั่วไหลและเว็บไซต์ที่รับพาสคีย์มาจาก Have I Been Pwned และ 2factorauth (CC BY 4.0)",
+"The login form on this page comes from {host}, so Plaintext won't fill it. Copy the username and password instead.": "แบบฟอร์มลงชื่อเข้าใช้ในหน้านี้มาจาก {host} Plaintext จึงจะไม่ป้อน ให้คัดลอกชื่อผู้ใช้และรหัสผ่านแทน",
 "The login form on this page isn’t fully in view, so Plaintext won’t sign in by itself. Fill it from the toolbar button.": "แบบฟอร์มลงชื่อเข้าใช้ในหน้านี้แสดงไม่ครบ Plaintext จึงจะไม่ลงชื่อเข้าใช้เอง ป้อนจากปุ่มบนแถบเครื่องมือ",
 "The numbers match": "ตัวเลขตรงกัน",
 "The page changed before Plaintext could fill it. Try again.": "หน้าเว็บเปลี่ยนไปก่อนที่ Plaintext จะป้อนได้ ลองอีกครั้ง",

@@ -1039,6 +1039,7 @@ export default {
 "The kind’s own icon": "L’icône propre au type",
 "The link expires": "Expiration du lien",
 "The lists of breached sites and of sites that take passkeys come from Have I Been Pwned and 2factorauth (CC BY 4.0).": "Les listes des sites compromis et des sites qui acceptent les clés d’accès viennent de Have I Been Pwned et de 2factorauth (CC BY 4.0).",
+"The login form on this page comes from {host}, so Plaintext won't fill it. Copy the username and password instead.": "Le formulaire de connexion de cette page vient de {host} : Plaintext ne le remplira donc pas. Copiez plutôt le nom d’utilisateur et le mot de passe.",
 "The login form on this page isn’t fully in view, so Plaintext won’t sign in by itself. Fill it from the toolbar button.": "Le formulaire de connexion de cette page n’est pas entièrement visible : Plaintext ne se connectera donc pas tout seul. Remplissez-le depuis le bouton de la barre d’outils.",
 "The numbers match": "Les chiffres correspondent",
 "The page changed before Plaintext could fill it. Try again.": "La page a changé avant que Plaintext puisse la remplir. Réessayez.",

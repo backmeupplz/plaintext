@@ -304,6 +304,8 @@ const [framedPw] = await inFrame('/framed')
 check(framedPw === 'hunter2-demo', `fills a login framed by its own site (${framedPw})`)
 const [sandboxPw, sandboxSaid] = await inFrame('/framed-sandbox')
 check(sandboxPw === '', `no fill into a sandboxed frame (${sandboxSaid})`)
+const [elsewherePw, elsewhereSaid] = await inFrame('/framed-elsewhere')
+check(elsewherePw === '' && /comes from 127\.0\.0\.1/.test(elsewhereSaid), `no fill into another origin's frame, and it says whose (${elsewhereSaid})`)
 
 // A page of the site served under a CSP sandbox (an opaque origin): no fill.
 await site.goto(`${SITE}/csp-sandbox`)

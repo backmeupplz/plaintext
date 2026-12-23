@@ -1131,6 +1131,7 @@ export default {
 "The kind’s own icon": "أيقونة النوع نفسه",
 "The link expires": "ينتهي الرابط",
 "The lists of breached sites and of sites that take passkeys come from Have I Been Pwned and 2factorauth (CC BY 4.0).": "قائمة المواقع التي تعرّضت لتسريب وقائمة المواقع التي تقبل مفاتيح المرور من Have I Been Pwned و2factorauth (CC BY 4.0).",
+"The login form on this page comes from {host}, so Plaintext won't fill it. Copy the username and password instead.": "نموذج تسجيل الدخول في هذه الصفحة يأتي من {host}، لذا لن يملأه Plaintext. انسخ اسم المستخدم وكلمة المرور بدلاً من ذلك.",
 "The login form on this page isn’t fully in view, so Plaintext won’t sign in by itself. Fill it from the toolbar button.": "نموذج تسجيل الدخول في هذه الصفحة ليس ظاهرًا بالكامل، لذا لن يسجّل Plaintext الدخول تلقائيًا. املأه من زر شريط الأدوات.",
 "The numbers match": "الأرقام متطابقة",
 "The page changed before Plaintext could fill it. Try again.": "تغيّرت الصفحة قبل أن يتمكن Plaintext من ملئها. حاول مرة أخرى.",

@@ -1903,6 +1903,7 @@
  "The kind’s own icon": "Türün kendi simgesi",
  "The link expires": "Bağlantının sona ermesi",
  "The lists of breached sites and of sites that take passkeys come from Have I Been Pwned and 2factorauth (CC BY 4.0).": "Veri sızıntısı yaşayan sitelerin ve geçiş anahtarı kabul eden sitelerin listeleri Have I Been Pwned ve 2factorauth’tan gelir (CC BY 4.0).",
+ "The login form on this page comes from {host}, so Plaintext won't fill it. Copy the username and password instead.": "Bu sayfadaki giriş formu {host} adresinden geliyor, bu yüzden Plaintext onu doldurmayacak. Bunun yerine kullanıcı adını ve parolayı kopyalayın.",
  "The login form on this page isn’t fully in view, so Plaintext won’t sign in by itself. Fill it from the toolbar button.": "Bu sayfadaki giriş formu tamamen görünür değil, bu yüzden Plaintext kendiliğinden oturum açmayacak. Formu araç çubuğu düğmesinden doldurun.",
  "The new recovery codes for {name} haven't been saved yet. Open Settings → {username} to see them.": "{name} hesabının yeni kurtarma kodları henüz kaydedilmedi. Görmek için Ayarlar → {username} bölümünü açın.",
  "The numbers match": "Sayılar eşleşiyor",

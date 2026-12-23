@@ -1975,6 +1975,7 @@
  "The kind’s own icon": "Власна піктограма типу",
  "The link expires": "Термін дії посилання",
  "The lists of breached sites and of sites that take passkeys come from Have I Been Pwned and 2factorauth (CC BY 4.0).": "Списки сайтів із витоками та сайтів, що підтримують ключі доступу, узято з Have I Been Pwned і 2factorauth (CC BY 4.0).",
+ "The login form on this page comes from {host}, so Plaintext won't fill it. Copy the username and password instead.": "Форма входу на цій сторінці завантажена з {host}, тож Plaintext не заповнюватиме її. Натомість скопіюйте ім’я користувача та пароль.",
  "The login form on this page isn’t fully in view, so Plaintext won’t sign in by itself. Fill it from the toolbar button.": "Форму входу на цій сторінці видно не повністю, тож Plaintext не виконає вхід сам. Заповніть її кнопкою на панелі інструментів.",
  "The new recovery codes for {name} haven't been saved yet. Open Settings → {username} to see them.": "Нові коди відновлення для {name} ще не збережено. Відкрийте Налаштування → {username}, щоб їх побачити.",
  "The numbers match": "Числа збігаються",

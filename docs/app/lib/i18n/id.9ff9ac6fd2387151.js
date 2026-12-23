@@ -1016,6 +1016,7 @@ export default {
 "The kind’s own icon": "Ikon jenis itu sendiri",
 "The link expires": "Tautan kedaluwarsa",
 "The lists of breached sites and of sites that take passkeys come from Have I Been Pwned and 2factorauth (CC BY 4.0).": "Daftar situs yang bocor dan daftar situs yang menerima kunci sandi berasal dari Have I Been Pwned dan 2factorauth (CC BY 4.0).",
+"The login form on this page comes from {host}, so Plaintext won't fill it. Copy the username and password instead.": "Formulir masuk di halaman ini berasal dari {host}, jadi Plaintext tidak akan mengisinya. Salin nama pengguna dan kata sandinya saja.",
 "The login form on this page isn’t fully in view, so Plaintext won’t sign in by itself. Fill it from the toolbar button.": "Formulir masuk di halaman ini tidak terlihat sepenuhnya, jadi Plaintext tidak akan masuk sendiri. Isi dari tombol toolbar.",
 "The numbers match": "Angkanya cocok",
 "The page changed before Plaintext could fill it. Try again.": "Halaman berubah sebelum Plaintext sempat mengisinya. Coba lagi.",

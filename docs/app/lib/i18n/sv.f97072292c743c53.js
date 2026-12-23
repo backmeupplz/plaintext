@@ -1039,6 +1039,7 @@ export default {
 "The kind’s own icon": "Typens egen ikon",
 "The link expires": "Länken går ut",
 "The lists of breached sites and of sites that take passkeys come from Have I Been Pwned and 2factorauth (CC BY 4.0).": "Listorna över webbplatser med dataläckor och webbplatser som tar emot lösennycklar kommer från Have I Been Pwned och 2factorauth (CC BY 4.0).",
+"The login form on this page comes from {host}, so Plaintext won't fill it. Copy the username and password instead.": "Inloggningsformuläret på den här sidan kommer från {host}, så Plaintext fyller inte i det. Kopiera användarnamnet och lösenordet i stället.",
 "The login form on this page isn’t fully in view, so Plaintext won’t sign in by itself. Fill it from the toolbar button.": "Inloggningsformuläret på sidan syns inte helt, så Plaintext loggar inte in automatiskt. Fyll i det via knappen i verktygsfältet.",
 "The numbers match": "Siffrorna stämmer",
 "The page changed before Plaintext could fill it. Try again.": "Sidan ändrades innan Plaintext hann fylla i den. Försök igen.",
