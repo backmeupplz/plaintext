@@ -2027,10 +2027,12 @@ internal sealed partial class Model
     /// <summary>Copy a field of <paramref name="d"/>: the item, or an earlier version on screen.</summary>
     public bool CopyField(ItemData d, string which)
     {
+        var code = which == "totp" ? Ffi.TotpCode(d.Totp) : null;
+        if (which == "totp" && code == null && d.Totp.Length > 0) Flash(L("That one-time code setting isn’t valid."));
         return which switch
         {
             "username" => d.Username.Length == 0 || Copy(d.Username, L("Username"), sensitive: false),
-            "totp" => Ffi.TotpCode(d.Totp) is not { } t || Copy(t.Code, L("One-time code")),
+            "totp" => code == null || Copy(code.Code, L("One-time code")),
             _ => d.Password.Length == 0 || Copy(d.Password, L("Password")),
         };
     }

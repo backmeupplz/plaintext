@@ -186,6 +186,7 @@ export default {
 "Copy one-time code": "Скопіювати одноразовий код",
 "Copy password": "Скопіювати пароль",
 "Copy password for {title}": "Скопіювати пароль для «{title}»",
+"Copy the one-time code of {title}": "Скопіювати одноразовий код для «{title}»",
 "Copy username": "Скопіювати ім’я користувача",
 "Copy username for {title}": "Скопіювати ім’я користувача для «{title}»",
 "Copy website": "Скопіювати вебсайт",

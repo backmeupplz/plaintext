@@ -176,6 +176,7 @@ export default {
 "Copy one-time code": "Eenmalige code kopiëren",
 "Copy password": "Wachtwoord kopiëren",
 "Copy password for {title}": "Wachtwoord voor {title} kopiëren",
+"Copy the one-time code of {title}": "De eenmalige code van {title} kopiëren",
 "Copy username": "Gebruikersnaam kopiëren",
 "Copy username for {title}": "Gebruikersnaam voor {title} kopiëren",
 "Copy website": "Website kopiëren",

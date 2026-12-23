@@ -942,6 +942,7 @@
     <string name="t_9fd694eaf05b">That isn’t a link to an item in Plaintext.</string>
     <string name="t_6ffce346294d">That link’s item isn’t in your vaults here. It may have been deleted or moved, or its vault isn’t shared with you.</string>
     <string name="t_7fd1da3f8d4b">That login has no username or password.</string>
+    <string name="t_ea504387e019">That one-time code setting isn’t valid.</string>
     <string name="t_08d0a4766346">That one-time code setup isn\'t valid.</string>
     <string name="t_476c1bd13d09">That opens a page on your server in the browser, which asks your key. Then come back here and continue. Only approve a sign-in you just started yourself. Because that page could be sent to you by someone else, this phone will ask for the key again at its next sign-in.</string>
     <string name="t_4f18efc8980b">That passkey isn\'t in Plaintext any more.</string>

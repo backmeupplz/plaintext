@@ -919,6 +919,7 @@
     <string name="t_9fd694eaf05b">這不是指向 Plaintext 中某個項目的連結。</string>
     <string name="t_6ffce346294d">該連結的項目不在你這裡的保險庫中。它可能已被刪除或移動，或者其保險庫沒有與你分享。</string>
     <string name="t_7fd1da3f8d4b">這筆登入資料沒有使用者名稱或密碼。</string>
+    <string name="t_ea504387e019">這個一次性驗證碼設定無效。</string>
     <string name="t_08d0a4766346">這個一次性驗證碼設定無效。</string>
     <string name="t_476c1bd13d09">這會在瀏覽器中開啟你伺服器上的一個頁面，由該頁面向你的安全金鑰要求確認。然後回到這裡繼續。只核准你自己剛剛發起的登入。由於該頁面可能是別人傳給你的，這支手機下次登入時會再次要求使用安全金鑰。</string>
     <string name="t_4f18efc8980b">這組密碼金鑰已經不在 Plaintext 中了。</string>

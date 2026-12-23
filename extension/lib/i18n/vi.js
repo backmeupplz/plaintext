@@ -171,6 +171,7 @@ export default {
 "Copy one-time code": "Sao chép mã dùng một lần",
 "Copy password": "Sao chép mật khẩu",
 "Copy password for {title}": "Sao chép mật khẩu của {title}",
+"Copy the one-time code of {title}": "Sao chép mã dùng một lần của {title}",
 "Copy username": "Sao chép tên người dùng",
 "Copy username for {title}": "Sao chép tên người dùng của {title}",
 "Copy website": "Sao chép trang web",

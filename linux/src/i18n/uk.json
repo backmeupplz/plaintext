@@ -1081,6 +1081,7 @@
 "That isn't {name}'s Plaintext code.": "Це не код Plaintext користувача {name}.",
 "That isn’t a link to an item in Plaintext.": "Це не посилання на запис у Plaintext.",
 "That link’s item isn’t in your vaults here. It may have been deleted or moved, or its vault isn’t shared with you.": "Запису за цим посиланням немає у ваших сейфах тут. Можливо, його видалили чи перемістили, або ви не маєте доступу до його сейфа.",
+"That one-time code setting isn’t valid.": "Це налаштування одноразового коду недійсне.",
 "That one-time code setup isn't valid.": "Це налаштування одноразового коду недійсне.",
 "That opens a page on your server in the browser, which asks your key. Then come back here and continue. Only approve a sign-in you just started yourself. Because that page could be sent to you by someone else, this computer will ask for the key again at its next sign-in.": "У браузері відкриється сторінка вашого сервера, яка запитає ваш ключ безпеки. Потім поверніться сюди й продовжте. Схвалюйте лише вхід, який ви щойно почали самі. Оскільки цю сторінку міг надіслати вам хтось інший, під час наступного входу цей комп’ютер знову попросить ключ безпеки.",
 "That password didn't match. Check it and your Secret Key, then try again.": "Пароль не збігається. Перевірте його та секретний ключ, а потім спробуйте ще раз.",

@@ -942,6 +942,7 @@
     <string name="t_9fd694eaf05b">Det där är inte en länk till ett objekt i Plaintext.</string>
     <string name="t_6ffce346294d">Länkens objekt finns inte i dina valv här. Det kan ha raderats eller flyttats, eller så är valvet inte delat med dig.</string>
     <string name="t_7fd1da3f8d4b">Inloggningen har inget användarnamn eller lösenord.</string>
+    <string name="t_ea504387e019">Inställningen för engångskoden är ogiltig.</string>
     <string name="t_08d0a4766346">Konfigurationen för engångskoden är ogiltig.</string>
     <string name="t_476c1bd13d09">Då öppnas en sida på din server i webbläsaren som ber om din säkerhetsnyckel. Kom sedan tillbaka hit och fortsätt. Godkänn bara en inloggning som du själv nyss startade. Eftersom någon annan kan ha skickat den sidan till dig ber telefonen om säkerhetsnyckeln igen vid nästa inloggning.</string>
     <string name="t_4f18efc8980b">Den lösennyckeln finns inte längre i Plaintext.</string>

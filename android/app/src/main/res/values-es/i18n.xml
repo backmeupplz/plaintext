@@ -942,6 +942,7 @@
     <string name="t_9fd694eaf05b">Eso no es un enlace a un elemento de Plaintext.</string>
     <string name="t_6ffce346294d">El elemento de ese enlace no está en tus bóvedas aquí. Puede que se haya eliminado o movido, o que su bóveda no esté compartida contigo.</string>
     <string name="t_7fd1da3f8d4b">Esa credencial no tiene nombre de usuario ni contraseña.</string>
+    <string name="t_ea504387e019">Esa configuración del código de un solo uso no es válida.</string>
     <string name="t_08d0a4766346">La configuración de ese código de un solo uso no es válida.</string>
     <string name="t_476c1bd13d09">Eso abre en el navegador una página de tu servidor, que pide tu llave de seguridad. Luego vuelve aquí y continúa. Aprueba solo un inicio de sesión que acabes de empezar tú. Como otra persona podría enviarte esa página, este teléfono volverá a pedir la llave de seguridad en su próximo inicio de sesión.</string>
     <string name="t_4f18efc8980b">Esa llave de acceso ya no está en Plaintext.</string>

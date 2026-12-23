@@ -171,6 +171,7 @@ export default {
 "Copy one-time code": "Salin kode sekali pakai",
 "Copy password": "Salin kata sandi",
 "Copy password for {title}": "Salin kata sandi untuk {title}",
+"Copy the one-time code of {title}": "Salin kode sekali pakai {title}",
 "Copy username": "Salin nama pengguna",
 "Copy username for {title}": "Salin nama pengguna untuk {title}",
 "Copy website": "Salin situs web",

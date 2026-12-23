@@ -196,6 +196,7 @@ export default {
 "Copy one-time code": "نسخ الرمز لمرة واحدة",
 "Copy password": "نسخ كلمة المرور",
 "Copy password for {title}": "نسخ كلمة المرور لـ {title}",
+"Copy the one-time code of {title}": "نسخ الرمز لمرة واحدة لـ {title}",
 "Copy username": "نسخ اسم المستخدم",
 "Copy username for {title}": "نسخ اسم المستخدم لـ {title}",
 "Copy website": "نسخ الموقع",

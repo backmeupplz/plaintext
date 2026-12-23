@@ -1009,6 +1009,7 @@
 "That isn't {name}'s Plaintext code.": "これは{name}のPlaintextコードではありません。",
 "That isn’t a link to an item in Plaintext.": "これはPlaintextのアイテムへのリンクではありません。",
 "That link’s item isn’t in your vaults here. It may have been deleted or moved, or its vault isn’t shared with you.": "このリンクのアイテムは、ここにあるあなたの保管庫にはありません。削除または移動されたか、保管庫が共有されていない可能性があります。",
+"That one-time code setting isn’t valid.": "そのワンタイムコードの設定は有効ではありません。",
 "That one-time code setup isn't valid.": "そのワンタイムコードの設定は有効ではありません。",
 "That opens a page on your server in the browser, which asks your key. Then come back here and continue. Only approve a sign-in you just started yourself. Because that page could be sent to you by someone else, this computer will ask for the key again at its next sign-in.": "ブラウザでサーバーのページが開き、セキュリティキーの確認を求められます。その後ここに戻って続行してください。自分で開始したばかりのサインインだけを承認してください。このページは他人から送られてくる可能性もあるため、このコンピューターは次回のサインイン時にもう一度セキュリティキーを求めます。",
 "That password didn't match. Check it and your Secret Key, then try again.": "パスワードが一致しませんでした。パスワードとシークレットキーを確認して、もう一度お試しください。",

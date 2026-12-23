@@ -121,6 +121,18 @@ await shot('04a-site-code-filled')
 
 await popup()
 await d.wait(until.elementLocated(By.css('.row')), 15000)
+// The code, copied from the list (the copy buttons show with the pointer on the row).
+await d.actions().move({ origin: await $('.row .title') }).perform()
+await shot('04b-popup-row')
+await js(() => {
+  window.wrote = []
+  const write = navigator.clipboard.writeText.bind(navigator.clipboard)
+  navigator.clipboard.writeText = (t) => write(t).then(() => void window.wrote.push(t))
+})
+await $('[aria-label="Copy the one-time code of Demo shop"]').click()
+await d.wait(async () => /^Copied/.test(await $('#status').getText()), 5000).catch(() => {})
+const copied = (await js(() => window.wrote)).join()
+check(codes().includes(copied), `copies the one-time code from the list (${copied})`)
 await $('.row .row-text').click()
 await d.wait(until.elementLocated(By.css('.fields')), 5000)
 await shot('05-popup-item')

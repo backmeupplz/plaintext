@@ -1802,6 +1802,8 @@ impl Model {
             "totp" => {
                 if let Some(c) = plaintext_ffi::totp_code(d.totp.clone()) {
                     self.copy(&c.code, t("One-time code"), true);
+                } else if !d.totp.is_empty() {
+                    self.toast(t("That one-time code setting isn’t valid."));
                 }
             }
             "password" if !d.password.is_empty() => self.copy(&d.password, t("Password"), true),

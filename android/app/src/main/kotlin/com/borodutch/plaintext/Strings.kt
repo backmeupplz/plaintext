@@ -851,6 +851,7 @@ internal val STRINGS: Map<String, Int> = hashMapOf(
     "That isn’t a link to an item in Plaintext." to R.string.t_9fd694eaf05b,
     "That link’s item isn’t in your vaults here. It may have been deleted or moved, or its vault isn’t shared with you." to R.string.t_6ffce346294d,
     "That login has no username or password." to R.string.t_7fd1da3f8d4b,
+    "That one-time code setting isn’t valid." to R.string.t_ea504387e019,
     "That one-time code setup isn't valid." to R.string.t_08d0a4766346,
     "That opens a page on your server in the browser, which asks your key. Then come back here and continue. Only approve a sign-in you just started yourself. Because that page could be sent to you by someone else, this phone will ask for the key again at its next sign-in." to R.string.t_476c1bd13d09,
     "That passkey isn't in Plaintext any more." to R.string.t_4f18efc8980b,

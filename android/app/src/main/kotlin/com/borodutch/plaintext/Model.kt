@@ -1712,7 +1712,10 @@ class Model(val context: Context) {
         val d = runCatching { core.item(ref.account, ref.vault, ref.item) }.getOrNull() ?: return
         when (which) {
             "username" -> if (d.username.isNotEmpty()) copy(d.username, t("Username"), sensitive = false)
-            "totp" -> totpCode(d.totp)?.let { copy(it.code, t("One-time code")) }
+            "totp" -> {
+                val c = totpCode(d.totp)
+                if (c != null) copy(c.code, t("One-time code")) else if (d.totp.isNotEmpty()) flash(t("That one-time code setting isn’t valid."))
+            }
             else -> if (d.password.isNotEmpty()) copy(d.password, t("Password"))
         }
     }

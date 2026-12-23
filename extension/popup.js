@@ -650,14 +650,16 @@ async function render(list) {
 function row(r, data) {
   const secondary = [r.username || r.subtitle, data.several ? r.account_name || r.account : null].filter(Boolean).join(' · ') || vaultName({ name: r.vault_name })
   const actions = el('div', { class: 'row-actions' })
-  if (canFill(r)) actions.append(el('button', { class: 'primary small', type: 'button', onclick: (e) => (e.stopPropagation(), fillItem(r, e.currentTarget)) }, t('Fill')))
   if (r.username) actions.append(iconButton('user', t('Copy username for {title}', { title: r.title }), (e) => (e.stopPropagation(), copy(r.username, say))))
   if (r.has_password) actions.append(iconButton('copy', t('Copy password for {title}', { title: r.title }), (e) => (e.stopPropagation(), copyField(r, 'password', e.currentTarget))))
+  if (r.has_totp) actions.append(iconButton('clock', t('Copy the one-time code of {title}', { title: r.title }), (e) => (e.stopPropagation(), copyField(r, 'totp', e.currentTarget))))
+  // Last, so it stays put when pointing at the row brings up the copy buttons.
+  if (canFill(r)) actions.append(el('button', { class: 'primary small', type: 'button', onclick: (e) => (e.stopPropagation(), fillItem(r, e.currentTarget)) }, t('Fill')))
   const div = el(
     'div',
     { class: 'row', tabindex: '0', role: 'button', 'aria-label': `${r.title}, ${secondary}`, onclick: () => itemView(r, div) },
     monogram(r.title, r.brand),
-    el('div', { class: 'row-text' }, el('div', { class: 'title' }, r.title || t('Untitled')), el('div', { class: 'muted small-text' }, secondary)),
+    el('div', { class: 'row-text' }, el('div', { class: 'title', title: r.title }, r.title || t('Untitled')), el('div', { class: 'muted small-text', title: secondary }, secondary)),
     actions,
   )
   div.addEventListener('keydown', (e) => {
@@ -684,14 +686,20 @@ async function fillItem(r, from) {
 }
 
 async function copyField(r, field, btn) {
+  const keyboard = btn.matches(':focus-visible')
   busy(btn, true)
   try {
     const it = await ask('item', { key: r.account, vault: r.vault, id: r.id })
-    await copy(it[field] ?? '', say)
+    let text = it[field] ?? ''
+    // The code as it is now, worked out here or by the app that has the vaults.
+    if (field === 'totp' && !(text = (await ask('totp', { spec: text }))?.[0])) return say(t('That one-time code setting isn’t valid.'), 'error')
+    await copy(text, say)
   } catch (e) {
     say(explain(e), 'error')
   } finally {
     busy(btn, false)
+    // Disabled while busy, the button lost the keyboard; its row first, which shows it again.
+    if (keyboard && document.activeElement === document.body) btn.closest('.row').focus(), btn.focus()
   }
 }
 
@@ -783,7 +791,7 @@ async function otpField(spec) {
     'div',
     { class: 'field' },
     el('div', { class: 'field-text' }, el('div', { class: 'label' }, t('One-time code'), left, next), code),
-    el('div', { class: 'row-actions' }, iconButton('copy', t('Copy one-time code'), () => copy(current, say))),
+    el('div', { class: 'row-actions' }, iconButton('copy', t('Copy one-time code'), () => (current ? copy(current, say) : say(t('That one-time code setting isn’t valid.'), 'error')))),
   )
 }
 

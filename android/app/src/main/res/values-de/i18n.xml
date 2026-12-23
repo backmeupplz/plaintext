@@ -942,6 +942,7 @@
     <string name="t_9fd694eaf05b">Das ist kein Link zu einem Eintrag in Plaintext.</string>
     <string name="t_6ffce346294d">Der Eintrag zu diesem Link ist nicht in deinen Tresoren hier. Vielleicht wurde er gelöscht oder verschoben, oder sein Tresor ist nicht mit dir geteilt.</string>
     <string name="t_7fd1da3f8d4b">Dieses Login hat keinen Benutzernamen und kein Passwort.</string>
+    <string name="t_ea504387e019">Diese Einmalcode-Einstellung ist ungültig.</string>
     <string name="t_08d0a4766346">Diese Einmalcode-Einrichtung ist ungültig.</string>
     <string name="t_476c1bd13d09">Dadurch öffnet sich im Browser eine Seite auf deinem Server, die deinen Sicherheitsschlüssel abfragt. Komm dann hierher zurück und fahre fort. Gib nur eine Anmeldung frei, die du gerade selbst gestartet hast. Weil dir jemand anderes diese Seite geschickt haben könnte, fragt dieses Handy bei seiner nächsten Anmeldung erneut nach dem Sicherheitsschlüssel.</string>
     <string name="t_4f18efc8980b">Dieser Passkey ist nicht mehr in Plaintext.</string>

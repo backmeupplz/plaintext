@@ -176,6 +176,7 @@ export default {
 "Copy one-time code": "Kopiera engångskod",
 "Copy password": "Kopiera lösenord",
 "Copy password for {title}": "Kopiera lösenordet för {title}",
+"Copy the one-time code of {title}": "Kopiera engångskoden för {title}",
 "Copy username": "Kopiera användarnamn",
 "Copy username for {title}": "Kopiera användarnamnet för {title}",
 "Copy website": "Kopiera webbplats",

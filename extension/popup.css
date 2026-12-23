@@ -24,10 +24,21 @@ h2 { font-size: 12px; font-weight: 600; color: var(--muted); margin: 14px 8px 6p
 .row-actions { display: flex; align-items: center; gap: 2px; flex: none; }
 button.small { min-height: 28px; padding: 0 10px; font-size: 13px; }
 /* A list of logins isn't a wall of green: Fill is outlined until its row is pointed at or focused, and with a pointer
-   the copy buttons show only then. */
+   the copy buttons show only then, so the title and username have the width otherwise. */
 .row .row-actions button.primary { background: transparent; color: var(--accent); }
 .row:is(:hover, :focus-within) .row-actions button.primary { background: var(--accent); color: var(--accent-fg); }
-@media (hover: hover) { .row:not(:hover, :focus-within) .row-actions .icon-btn { visibility: hidden; } }
+@media (hover: hover) {
+  .row .row-actions { gap: 0; }
+  .row .row-actions .icon-btn { width: 28px; }
+  .row .row-actions .icon-btn + .primary { margin-inline-start: 4px; }
+  .row:not(:hover, :focus-within) .row-actions .icon-btn { display: none; }
+}
+/* With no pointer they always show, and go under the text when they'd leave it too little room. */
+@media (hover: none) {
+  .row { flex-wrap: wrap; }
+  .row > .row-text { flex-basis: 120px; }
+  .row > .row-actions { margin-inline-start: auto; }
+}
 .row .tile { width: 32px; height: 32px; border-radius: 8px; font-size: 14px; }
 .empty { color: var(--muted); padding: 24px 12px; text-align: center; }
 .banner { display: flex; gap: 8px; align-items: flex-start; margin: 6px 12px; padding: 8px 10px; border-radius: 10px; background: var(--surface); font-size: 13px; }

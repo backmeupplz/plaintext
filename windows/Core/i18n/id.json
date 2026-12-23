@@ -945,6 +945,7 @@
 "That isn't {name}'s Plaintext code.": "Itu bukan kode Plaintext milik {name}.",
 "That isn’t a link to an item in Plaintext.": "Itu bukan tautan ke item di Plaintext.",
 "That link’s item isn’t in your vaults here. It may have been deleted or moved, or its vault isn’t shared with you.": "Item dari tautan itu tidak ada di brankas Anda di sini. Mungkin item itu sudah dihapus atau dipindahkan, atau brankasnya tidak dibagikan kepada Anda.",
+"That one-time code setting isn’t valid.": "Pengaturan kode sekali pakai itu tidak valid.",
 "That one-time code setup isn't valid.": "Pengaturan kode sekali pakai itu tidak valid.",
 "That opens a page on your server in the browser, which asks your key. Then come back here and continue. Only approve a sign-in you just started yourself. Because that page could be sent to you by someone else, this PC will ask for the key again at its next sign-in.": "Ini membuka halaman di server Anda di browser, yang akan meminta kunci keamanan Anda. Lalu kembali ke sini dan lanjutkan. Setujui hanya proses masuk yang baru saja Anda mulai sendiri. Karena halaman itu bisa saja dikirimkan kepada Anda oleh orang lain, PC ini akan meminta kunci keamanan lagi pada proses masuk berikutnya.",
 "That password didn't match. Check it and your Secret Key, then try again.": "Kata sandi itu tidak cocok. Periksa kata sandi dan kunci rahasia Anda, lalu coba lagi.",

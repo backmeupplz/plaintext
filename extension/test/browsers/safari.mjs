@@ -4,7 +4,7 @@
 //   node safari.mjs <package.py safari output dir> <shots dir>
 // CHROME_PATH: a Chrome for Testing binary.
 import puppeteer from 'puppeteer-core'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { codes } from './totp.mjs'
@@ -230,29 +230,97 @@ check(offsite.error?.name === 'refused' && (await field('otp')) === '' && codeAs
   await p.close().catch(() => {})
 }
 
-// Copying a password: the app copies it (this Mac only, hidden from clipboard managers), never the page.
+// Copying a password or a one-time code from the list: the app copies it (this Mac only, hidden from clipboard
+// managers), never the page, and works out the code.
 // An app from before the native copy can't, so then the page copies.
-for (const old of [false, true]) {
+for (const old of [false, true]) for (const what of ['password', 'code']) {
   if (old) writeFileSync(oldApp, '')
   await site.goto(`${SITE}/login`)
+  const opened = asked().length
   const p = await popup()
+  // The list draws again after its quiet refresh, which would drop the keyboard's place in it.
+  for (let t = 0; t < 100 && asked().slice(opened).filter((a) => a.action === 'list').length < 2; t++) await sleep(100)
+  await sleep(300)
   await p.evaluate(() => {
     window.wrote = []
     navigator.clipboard.writeText = async (t) => void window.wrote.push(t)
   })
+  await worker.evaluate(() => chrome.alarms.clearAll())
   const n = asked().length
-  // A locator: the list can render again under a plain click (puppeteer 26 scrolls and checks first), detaching it.
-  await p.locator('[aria-label="Copy password for Demo shop"]').click()
+  const button = `[aria-label="${what === 'code' ? 'Copy the one-time code of' : 'Copy password for'} Demo shop"]`
+  if (old) {
+    // With the keyboard: from the row, Tab to the button.
+    await (await p.createCDPSession()).send('Emulation.setFocusEmulationEnabled', { enabled: true })
+    await p.focus('.row[aria-label^="Demo shop"]')
+    for (let k = what === 'code' ? 3 : 2; k; k--) await p.keyboard.press('Tab')
+    await p.keyboard.press('Enter')
+  } else {
+    // Locators: the list can render again under a plain click (puppeteer 26 scrolls and checks first), detaching it.
+    await p.locator('.row[aria-label^="Demo shop"]').hover() // the copy buttons show only then
+    await p.locator(button).click()
+  }
+  const right = (text) => (what === 'code' ? codes().includes(text) : text === 'hunter2-demo')
   for (let t = 0; t < 50 && !(await p.$eval('#status', (e) => e.textContent)); t++) await sleep(100)
   const said = await p.$eval('#status', (e) => e.textContent)
   const wrote = await p.evaluate(() => window.wrote)
   const copies = asked().slice(n).filter((a) => a.action === 'copy' || a.action === 'copied')
+  if (old) check(await p.waitForFunction((b) => document.activeElement.matches(b), { timeout: 3000 }, button).then(() => true, () => false), `the keyboard stays on the ${what}'s copy button`)
   const alarms = (await worker.evaluate(() => chrome.alarms.getAll())).map((a) => a.name)
   await p.close().catch(() => {})
-  if (!old) check(wrote.length === 0 && copies.length === 1 && copies[0].text === 'hunter2-demo' && said === 'Copied. Clears in 60 s.' && alarms.includes('clear-clipboard:7'), `copies a password through the app's native copy, never navigator.clipboard (${said}; ${alarms})`)
-  else check(wrote.join() === 'hunter2-demo' && copies.map((a) => a.action).join() === 'copy,copied' && said === 'Copied. Clears in 90 s.' && alarms.includes('clear-clipboard:0'), `an older app: the page copies, and the app's time clears it (${said}; ${alarms})`)
+  if (!old) check(wrote.length === 0 && copies.length === 1 && right(copies[0].text) && said === 'Copied. Clears in 60 s.' && alarms.includes('clear-clipboard:7'), `copies a ${what} through the app's native copy, never navigator.clipboard (${said}; ${alarms})`)
+  else check(wrote.length === 1 && right(wrote[0]) && copies.map((a) => a.action).join() === 'copy,copied' && said === 'Copied. Clears in 90 s.' && alarms.includes('clear-clipboard:0'), `an older app, a ${what}: the page copies, and the app's time clears it (${said}; ${alarms})`)
 }
 rmSync(oldApp)
+// A code that can't be worked out, and an app that won't: the popup says so, and copies nothing.
+for (const [answer, want] of [[{ ok: null }, 'That one-time code setting isn’t valid.'], [{ error: { name: 'refused', message: 'Do this in the Plaintext app.' } }, 'Do this in the Plaintext app.']]) {
+  const p = await popup()
+  await p.evaluate((answer) => {
+    window.copies = 0
+    const send = chrome.runtime.sendMessage.bind(chrome.runtime)
+    chrome.runtime.sendMessage = async (m) => (m.action === 'totp' ? answer : (m.action === 'copy' && window.copies++, send(m)))
+  }, answer)
+  await p.locator('.row[aria-label^="Demo shop"]').hover()
+  await p.locator('[aria-label="Copy the one-time code of Demo shop"]').click()
+  for (let t = 0; t < 50 && !(await p.$eval('#status', (e) => e.textContent)); t++) await sleep(100)
+  const said = await p.$eval('#status', (e) => e.textContent)
+  check(said === want && (await p.evaluate(() => window.copies)) === 0, `no code to copy: says "${said}"`)
+  await p.close().catch(() => {})
+}
+// A row with Fill and all three copy buttons, in every language, with a pointer on it and on a touch screen (where the
+// buttons go under the text when it would get too little room): the text keeps room, nothing sticks out, and Fill
+// doesn't move when the copy buttons come up.
+{
+  const tight = []
+  for (const lang of ['en', ...readdirSync(join(dist, 'lib/i18n')).map((f) => f.slice(0, -3)).filter((l) => l !== 'en')]) {
+    const p = await popup()
+    await p.evaluate((l) => localStorage.setItem('plaintext-lang', l), lang)
+    // Again if the background was asleep and the popup said to try again.
+    for (let i = 0; i < 3; i++) if (await p.reload().then(() => p.waitForSelector('.row', { timeout: 10000 })).then(() => true, () => false)) break
+    const at = () => p.evaluate(() => {
+      const row = document.querySelector('.row')
+      const box = (e) => e.getBoundingClientRect()
+      const [r, text, ...b] = [row, row.querySelector('.row-text'), ...row.querySelectorAll('button')].map(box)
+      return { text: Math.round(text.width), shown: b.filter((x) => x.width).length, fill: Math.round(b.at(-1).left), out: b.some((x) => x.width && (x.left < r.left || x.right > r.right || x.bottom > r.bottom)) }
+    })
+    for (const touch of [true, false]) {
+      // Whatever this computer has plugged in (a container has no mouse), the styles for a pointer or for touch.
+      await p.evaluate((touch) => {
+        const rules = (window.hovers ??= [...document.styleSheets].flatMap((s) => [...s.cssRules]).filter((r) => /hover/.test(r.media?.mediaText)).map((r) => [r.media, /none/.test(r.media.mediaText)]))
+        for (const [media, none] of rules) media.mediaText = none === touch ? 'all' : 'not all'
+      }, touch)
+      const idle = await at()
+      if (!touch) await p.locator('.row .title').hover()
+      let now = await at()
+      // The list may draw again meanwhile, and the browser sees the pointer over the new row a moment later.
+      for (let i = 0; i < 30 && now.shown !== 4; i++) await sleep(100), (now = await at())
+      if (now.shown !== 4 || now.out || now.text < 80 || (!touch && (idle.shown !== 1 || idle.text < 170 || idle.fill !== now.fill))) tight.push(`${lang}${touch ? ' touch' : ''} ${JSON.stringify({ idle, now })}`)
+      if (['en', 'de', 'ar', 'uk'].includes(lang)) await p.screenshot({ path: `${shots}/row-${lang}${touch ? '-touch' : ''}.png` })
+    }
+    await p.evaluate(() => localStorage.removeItem('plaintext-lang'))
+    await p.close().catch(() => {})
+  }
+  check(!tight.length, `the list's rows are readable in every language ${tight.join('; ')}`)
+}
 
 // Cards and identities fill through the app as well (#1774): offered on a checkout page, the card never with its PIN.
 // In a page tall enough to show the whole form, since only what's in view fills.

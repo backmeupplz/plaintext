@@ -1033,6 +1033,7 @@
 "That isn't {name}'s Plaintext code.": "Esse não é o código do Plaintext de {name}.",
 "That isn’t a link to an item in Plaintext.": "Isso não é um link para um item do Plaintext.",
 "That link’s item isn’t in your vaults here. It may have been deleted or moved, or its vault isn’t shared with you.": "O item desse link não está nos seus cofres aqui. Ele pode ter sido apagado ou movido, ou o cofre dele não está compartilhado com você.",
+"That one-time code setting isn’t valid.": "Essa configuração de código de uso único não é válida.",
 "That one-time code setup isn't valid.": "Essa configuração de código de uso único não é válida.",
 "That opens a page on your server in the browser, which asks your key. Then come back here and continue. Only approve a sign-in you just started yourself. Because that page could be sent to you by someone else, this computer will ask for the key again at its next sign-in.": "Isso abre uma página do seu servidor no navegador, que pede sua chave de segurança. Depois volte aqui e continue. Só aprove uma entrada que você mesmo acabou de iniciar. Como essa página poderia ter sido enviada a você por outra pessoa, este computador vai pedir a chave de segurança de novo na próxima entrada.",
 "That password didn't match. Check it and your Secret Key, then try again.": "Essa senha não confere. Verifique-a e também sua chave secreta e tente de novo.",

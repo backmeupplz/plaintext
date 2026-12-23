@@ -919,6 +919,7 @@
     <string name="t_9fd694eaf05b">Plaintext 항목으로 연결되는 링크가 아니에요.</string>
     <string name="t_6ffce346294d">이 링크의 항목은 여기 있는 내 보관함에 없어요. 삭제되었거나 옮겨졌을 수 있고, 보관함이 나와 공유되지 않았을 수도 있어요.</string>
     <string name="t_7fd1da3f8d4b">그 로그인 정보에는 사용자 이름도 비밀번호도 없어요.</string>
+    <string name="t_ea504387e019">일회용 코드 설정이 올바르지 않아요.</string>
     <string name="t_08d0a4766346">일회용 코드 설정이 올바르지 않아요.</string>
     <string name="t_476c1bd13d09">브라우저에서 서버의 페이지가 열리고, 그 페이지가 보안 키를 요청해요. 그런 다음 여기로 돌아와 계속하세요. 방금 직접 시작한 로그인만 승인하세요. 다른 사람이 그 페이지를 보냈을 수도 있으므로, 이 휴대폰은 다음 로그인 때 보안 키를 다시 요청해요.</string>
     <string name="t_4f18efc8980b">그 패스키는 더 이상 Plaintext에 없어요.</string>

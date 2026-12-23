@@ -171,6 +171,7 @@ export default {
 "Copy one-time code": "ワンタイムコードをコピー",
 "Copy password": "パスワードをコピー",
 "Copy password for {title}": "{title}のパスワードをコピー",
+"Copy the one-time code of {title}": "{title}のワンタイムコードをコピー",
 "Copy username": "ユーザー名をコピー",
 "Copy username for {title}": "{title}のユーザー名をコピー",
 "Copy website": "ウェブサイトをコピー",

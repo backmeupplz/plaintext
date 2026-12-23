@@ -1009,6 +1009,7 @@
 "That isn't {name}'s Plaintext code.": "Đó không phải mã Plaintext của {name}.",
 "That isn’t a link to an item in Plaintext.": "Đó không phải là liên kết đến một mục trong Plaintext.",
 "That link’s item isn’t in your vaults here. It may have been deleted or moved, or its vault isn’t shared with you.": "Mục của liên kết đó không có trong các kho của bạn ở đây. Mục có thể đã bị xóa hoặc chuyển đi, hoặc kho của mục không được chia sẻ với bạn.",
+"That one-time code setting isn’t valid.": "Thiết lập mã dùng một lần đó không hợp lệ.",
 "That one-time code setup isn't valid.": "Thiết lập mã dùng một lần đó không hợp lệ.",
 "That opens a page on your server in the browser, which asks your key. Then come back here and continue. Only approve a sign-in you just started yourself. Because that page could be sent to you by someone else, this computer will ask for the key again at its next sign-in.": "Thao tác này mở một trang trên máy chủ của bạn trong trình duyệt, trang đó sẽ hỏi khóa bảo mật của bạn. Sau đó, quay lại đây và tiếp tục. Chỉ phê duyệt lần đăng nhập do chính bạn vừa bắt đầu. Vì người khác có thể gửi trang đó cho bạn, máy tính này sẽ hỏi lại khóa bảo mật ở lần đăng nhập tiếp theo.",
 "That password didn't match. Check it and your Secret Key, then try again.": "Mật khẩu đó không khớp. Hãy kiểm tra mật khẩu và khóa bí mật, rồi thử lại.",

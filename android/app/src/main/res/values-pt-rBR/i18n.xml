@@ -942,6 +942,7 @@
     <string name="t_9fd694eaf05b">Isso não é um link para um item do Plaintext.</string>
     <string name="t_6ffce346294d">O item desse link não está nos seus cofres aqui. Ele pode ter sido apagado ou movido, ou o cofre dele não está compartilhado com você.</string>
     <string name="t_7fd1da3f8d4b">Esse login não tem nome de usuário ou senha.</string>
+    <string name="t_ea504387e019">Essa configuração de código de uso único não é válida.</string>
     <string name="t_08d0a4766346">Essa configuração de código de uso único não é válida.</string>
     <string name="t_476c1bd13d09">Isso abre uma página do seu servidor no navegador, que pede sua chave de segurança. Depois volte aqui e continue. Só aprove uma entrada que você mesmo acabou de iniciar. Como essa página poderia ter sido enviada a você por outra pessoa, este celular vai pedir a chave de segurança de novo na próxima entrada.</string>
     <string name="t_4f18efc8980b">Essa chave de acesso não está mais no Plaintext.</string>

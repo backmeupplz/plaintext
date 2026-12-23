@@ -966,6 +966,7 @@
 "That isn't {name}'s Plaintext code.": "Ese no es el código de Plaintext de {name}.",
 "That isn’t a link to an item in Plaintext.": "Eso no es un enlace a un elemento de Plaintext.",
 "That link’s item isn’t in your vaults here. It may have been deleted or moved, or its vault isn’t shared with you.": "El elemento de ese enlace no está en tus bóvedas aquí. Puede que se haya eliminado o movido, o que su bóveda no esté compartida contigo.",
+"That one-time code setting isn’t valid.": "Esa configuración del código de un solo uso no es válida.",
 "That one-time code setup isn't valid.": "La configuración de ese código de un solo uso no es válida.",
 "That opens a page on your server in the browser, which asks your key. Then come back here and continue. Only approve a sign-in you just started yourself. Because that page could be sent to you by someone else, this PC will ask for the key again at its next sign-in.": "Eso abre en el navegador una página de tu servidor, que pide tu llave de seguridad. Luego vuelve aquí y continúa. Aprueba solo un inicio de sesión que acabes de empezar tú. Como otra persona podría enviarte esa página, este PC volverá a pedir la llave de seguridad en su próximo inicio de sesión.",
 "That password didn't match. Check it and your Secret Key, then try again.": "Esa contraseña no coincide. Revísala junto con tu clave secreta y vuelve a intentarlo.",

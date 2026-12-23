@@ -1033,6 +1033,7 @@
 "That isn't {name}'s Plaintext code.": "Bu, {name} kişisinin Plaintext kodu değil.",
 "That isn’t a link to an item in Plaintext.": "Bu, Plaintext’teki bir öğenin bağlantısı değil.",
 "That link’s item isn’t in your vaults here. It may have been deleted or moved, or its vault isn’t shared with you.": "Bu bağlantının öğesi buradaki kasalarınızda yok. Silinmiş veya taşınmış olabilir ya da kasası sizinle paylaşılmamıştır.",
+"That one-time code setting isn’t valid.": "Bu tek kullanımlık kod ayarı geçerli değil.",
 "That one-time code setup isn't valid.": "Bu tek kullanımlık kod kurulumu geçerli değil.",
 "That opens a page on your server in the browser, which asks your key. Then come back here and continue. Only approve a sign-in you just started yourself. Because that page could be sent to you by someone else, this computer will ask for the key again at its next sign-in.": "Bu, tarayıcıda sunucunuzdaki bir sayfayı açar ve sayfa güvenlik anahtarınızı ister. Ardından buraya dönüp devam edin. Yalnızca az önce kendinizin başlattığı bir oturum açmayı onaylayın. O sayfa size başka biri tarafından gönderilmiş olabileceğinden, bu bilgisayar bir sonraki oturum açmada güvenlik anahtarını yeniden isteyecek.",
 "That password didn't match. Check it and your Secret Key, then try again.": "Bu parola eşleşmedi. Parolayı ve gizli anahtarınızı kontrol edip tekrar deneyin.",

@@ -134,6 +134,11 @@ Check(clip.Text == data.Password && clip.Sensitive, "copying the password marks 
 m.Store.ClipboardSeconds = 1;
 m.CopyField(gh, "username");
 Check(clip.Text == data.Username && !clip.Sensitive, "a username isn't sensitive");
+m.CopyField(Ffi.ItemTemplate("login") with { Totp = "JBSWY3DPEHPK3PXP" }, "totp");
+Check(clip.Text is { Length: 6 } && clip.Sensitive, "copying a one-time code copies the code");
+clip.Text = null;
+m.CopyField(Ffi.ItemTemplate("login") with { Totp = "not a code!" }, "totp");
+Check(clip.Text == null && m.Toast?.Message == "That one-time code setting isn’t valid.", "a code that can't be worked out says so");
 m.Copy("secret", "Password");
 await Until(() => clip.Text == null, "a copied secret is cleared after the set time");
 Check(m.Toast?.Message == "Password copied", "a copy says so");

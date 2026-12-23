@@ -1033,6 +1033,7 @@
 "That isn't {name}'s Plaintext code.": "Dat is niet de Plaintext-code van {name}.",
 "That isn’t a link to an item in Plaintext.": "Dat is geen link naar een item in Plaintext.",
 "That link’s item isn’t in your vaults here. It may have been deleted or moved, or its vault isn’t shared with you.": "Het item van die link staat hier niet in je kluizen. Misschien is het verwijderd of verplaatst, of is de kluis niet met je gedeeld.",
+"That one-time code setting isn’t valid.": "Die instelling voor de eenmalige code is ongeldig.",
 "That one-time code setup isn't valid.": "Die instelling voor de eenmalige code is ongeldig.",
 "That opens a page on your server in the browser, which asks your key. Then come back here and continue. Only approve a sign-in you just started yourself. Because that page could be sent to you by someone else, this computer will ask for the key again at its next sign-in.": "Daarmee open je in de browser een pagina op je server die om je beveiligingssleutel vraagt. Kom daarna hier terug en ga verder. Keur alleen inloggen goed dat je zelf net bent begonnen. Omdat iemand anders je die pagina kan hebben gestuurd, vraagt deze computer bij de volgende keer inloggen opnieuw om de beveiligingssleutel.",
 "That password didn't match. Check it and your Secret Key, then try again.": "Dat wachtwoord klopt niet. Controleer het en je geheime sleutel, en probeer het opnieuw.",

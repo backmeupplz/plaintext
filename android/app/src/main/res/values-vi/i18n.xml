@@ -919,6 +919,7 @@
     <string name="t_9fd694eaf05b">Đó không phải là liên kết đến một mục trong Plaintext.</string>
     <string name="t_6ffce346294d">Mục của liên kết đó không có trong các kho của bạn ở đây. Mục có thể đã bị xóa hoặc chuyển đi, hoặc kho của mục không được chia sẻ với bạn.</string>
     <string name="t_7fd1da3f8d4b">Thông tin đăng nhập đó không có tên người dùng hoặc mật khẩu.</string>
+    <string name="t_ea504387e019">Thiết lập mã dùng một lần đó không hợp lệ.</string>
     <string name="t_08d0a4766346">Thiết lập mã dùng một lần đó không hợp lệ.</string>
     <string name="t_476c1bd13d09">Thao tác này mở một trang trên máy chủ của bạn trong trình duyệt, và trang đó sẽ hỏi khóa bảo mật của bạn. Sau đó quay lại đây và tiếp tục. Chỉ phê duyệt lần đăng nhập mà chính bạn vừa bắt đầu. Vì trang đó có thể do người khác gửi cho bạn, điện thoại này sẽ hỏi lại khóa bảo mật ở lần đăng nhập tiếp theo.</string>
     <string name="t_4f18efc8980b">Khóa truy cập đó không còn trong Plaintext.</string>

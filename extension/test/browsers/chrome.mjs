@@ -109,6 +109,18 @@ await sleep(2000)
 check((await clipboard()) === '', 'the copied password is cleared from the clipboard')
 await p.close().catch(() => {})
 
+// The same for the one-time code, from the list.
+p = await popup()
+await p.waitForSelector('.row')
+await (await p.createCDPSession()).send('Emulation.setFocusEmulationEnabled', { enabled: true })
+await p.locator('.row[aria-label^="Demo shop"]').hover()
+await p.screenshot({ path: `${shots}/05a-popup-row-${theme}.png` })
+await p.locator('[aria-label="Copy the one-time code of Demo shop"]').click()
+await p.waitForFunction(() => /^Copied/.test(document.querySelector('#status').textContent), { timeout: 5000 }).catch(() => {})
+const copiedCode = await clipboard()
+check(codes().includes(copiedCode), `copy a one-time code from the list (${copiedCode})`)
+await p.close().catch(() => {})
+
 // Search and the generator.
 p = await popup()
 await p.waitForSelector('.row')

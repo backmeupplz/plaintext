@@ -945,6 +945,7 @@
 "That isn't {name}'s Plaintext code.": "{name}의 Plaintext 코드가 아니에요.",
 "That isn’t a link to an item in Plaintext.": "Plaintext 항목으로 연결되는 링크가 아니에요.",
 "That link’s item isn’t in your vaults here. It may have been deleted or moved, or its vault isn’t shared with you.": "이 링크의 항목은 여기 있는 내 보관함에 없어요. 삭제되었거나 옮겨졌을 수 있고, 보관함이 나와 공유되지 않았을 수도 있어요.",
+"That one-time code setting isn’t valid.": "일회용 코드 설정이 올바르지 않아요.",
 "That one-time code setup isn't valid.": "일회용 코드 설정이 올바르지 않아요.",
 "That opens a page on your server in the browser, which asks your key. Then come back here and continue. Only approve a sign-in you just started yourself. Because that page could be sent to you by someone else, this PC will ask for the key again at its next sign-in.": "브라우저에서 서버의 페이지가 열리고, 그 페이지가 보안 키를 요청해요. 그런 다음 여기로 돌아와 계속하세요. 방금 직접 시작한 로그인만 승인하세요. 다른 사람이 그 페이지를 보냈을 수도 있으므로, 이 PC는 다음 로그인 때 보안 키를 다시 요청해요.",
 "That password didn't match. Check it and your Secret Key, then try again.": "비밀번호가 일치하지 않았어요. 비밀번호와 비밀 키를 확인한 다음 다시 시도하세요.",

@@ -1129,6 +1129,7 @@
 "That isn't {name}'s Plaintext code.": "هذا ليس رمز Plaintext الخاص بـ {name}.",
 "That isn’t a link to an item in Plaintext.": "هذا ليس رابطًا إلى عنصر في Plaintext.",
 "That link’s item isn’t in your vaults here. It may have been deleted or moved, or its vault isn’t shared with you.": "عنصر هذا الرابط ليس في خزناتك هنا. ربما حُذف أو نُقل، أو أن خزنته غير مشتركة معك.",
+"That one-time code setting isn’t valid.": "إعداد الرمز لمرة واحدة هذا غير صالح.",
 "That one-time code setup isn't valid.": "إعداد الرمز لمرة واحدة هذا غير صالح.",
 "That opens a page on your server in the browser, which asks your key. Then come back here and continue. Only approve a sign-in you just started yourself. Because that page could be sent to you by someone else, this computer will ask for the key again at its next sign-in.": "يفتح ذلك صفحة على خادمك في المتصفح، تطلب من مفتاح الأمان. ثم عُد إلى هنا وتابع. لا توافق إلا على تسجيل دخول بدأته أنت للتو. ولأن شخصًا آخر قد يرسل إليك تلك الصفحة، سيطلب هذا الكمبيوتر مفتاح الأمان مجددًا عند تسجيل الدخول التالي.",
 "That password didn't match. Check it and your Secret Key, then try again.": "كلمة المرور هذه غير مطابقة. تحقّق منها ومن المفتاح السري، ثم حاول مرة أخرى.",

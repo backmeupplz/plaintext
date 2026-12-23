@@ -1009,6 +1009,7 @@
 "That isn't {name}'s Plaintext code.": "这不是 {name} 的 Plaintext 码。",
 "That isn’t a link to an item in Plaintext.": "这不是指向 Plaintext 中某个项目的链接。",
 "That link’s item isn’t in your vaults here. It may have been deleted or moved, or its vault isn’t shared with you.": "该链接的项目不在你这里的保险库中。它可能已被删除或移动，或者其保险库没有与你共享。",
+"That one-time code setting isn’t valid.": "该一次性验证码设置无效。",
 "That one-time code setup isn't valid.": "该一次性验证码设置无效。",
 "That opens a page on your server in the browser, which asks your key. Then come back here and continue. Only approve a sign-in you just started yourself. Because that page could be sent to you by someone else, this computer will ask for the key again at its next sign-in.": "这会在浏览器中打开你服务器上的一个页面，由该页面请求你的安全密钥。然后回到这里继续。只批准你自己刚刚发起的登录。由于该页面可能是别人发给你的，这台电脑在下次登录时会再次要求使用安全密钥。",
 "That password didn't match. Check it and your Secret Key, then try again.": "密码不正确。请检查密码和秘密密钥，然后重试。",

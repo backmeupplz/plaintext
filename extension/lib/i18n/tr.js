@@ -176,6 +176,7 @@ export default {
 "Copy one-time code": "Tek kullanımlık kodu kopyala",
 "Copy password": "Parolayı kopyala",
 "Copy password for {title}": "{title} için parolayı kopyala",
+"Copy the one-time code of {title}": "{title} öğesinin tek kullanımlık kodunu kopyala",
 "Copy username": "Kullanıcı adını kopyala",
 "Copy username for {title}": "{title} için kullanıcı adını kopyala",
 "Copy website": "Web sitesini kopyala",

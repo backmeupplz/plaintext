@@ -942,6 +942,7 @@
     <string name="t_9fd694eaf05b">Isso não é uma ligação para um item do Plaintext.</string>
     <string name="t_6ffce346294d">O item dessa ligação não está nos seus cofres aqui. Pode ter sido apagado ou movido, ou o respetivo cofre não está partilhado consigo.</string>
     <string name="t_7fd1da3f8d4b">Essa credencial não tem nome de utilizador nem palavra-passe.</string>
+    <string name="t_ea504387e019">Essa configuração do código de utilização única não é válida.</string>
     <string name="t_08d0a4766346">Essa configuração do código de utilização única não é válida.</string>
     <string name="t_476c1bd13d09">Isto abre no navegador uma página do seu servidor, que pede a sua chave de segurança. Depois volte aqui e continue. Aprove apenas um início de sessão iniciado por si há instantes. Como essa página lhe pode ser enviada por outra pessoa, este telemóvel vai pedir novamente a chave de segurança no próximo início de sessão.</string>
     <string name="t_4f18efc8980b">Essa chave de acesso já não está no Plaintext.</string>

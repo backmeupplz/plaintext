@@ -176,6 +176,7 @@ export default {
 "Copy one-time code": "Einmalcode kopieren",
 "Copy password": "Passwort kopieren",
 "Copy password for {title}": "Passwort für {title} kopieren",
+"Copy the one-time code of {title}": "Einmalcode von {title} kopieren",
 "Copy username": "Benutzernamen kopieren",
 "Copy username for {title}": "Benutzernamen für {title} kopieren",
 "Copy website": "Website kopieren",

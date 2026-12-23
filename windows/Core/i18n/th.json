@@ -945,6 +945,7 @@
 "That isn't {name}'s Plaintext code.": "นั่นไม่ใช่รหัส Plaintext ของ {name}",
 "That isn’t a link to an item in Plaintext.": "นั่นไม่ใช่ลิงก์ไปยังรายการใน Plaintext",
 "That link’s item isn’t in your vaults here. It may have been deleted or moved, or its vault isn’t shared with you.": "รายการของลิงก์นั้นไม่อยู่ในตู้นิรภัยของคุณที่นี่ อาจถูกลบหรือย้ายไปแล้ว หรือตู้นิรภัยของรายการนั้นไม่ได้แชร์กับคุณ",
+"That one-time code setting isn’t valid.": "การตั้งค่ารหัสใช้ครั้งเดียวนั้นไม่ถูกต้อง",
 "That one-time code setup isn't valid.": "การตั้งค่ารหัสใช้ครั้งเดียวนั้นไม่ถูกต้อง",
 "That opens a page on your server in the browser, which asks your key. Then come back here and continue. Only approve a sign-in you just started yourself. Because that page could be sent to you by someone else, this PC will ask for the key again at its next sign-in.": "การดำเนินการนี้จะเปิดหน้าบนเซิร์ฟเวอร์ของคุณในเบราว์เซอร์ ซึ่งจะขอคีย์ความปลอดภัยของคุณ จากนั้นกลับมาที่นี่แล้วดำเนินการต่อ อนุมัติเฉพาะการลงชื่อเข้าใช้ที่คุณเพิ่งเริ่มเองเท่านั้น เนื่องจากอาจมีคนอื่นส่งหน้านั้นมาให้คุณได้ คอมพิวเตอร์เครื่องนี้จะขอคีย์ความปลอดภัยอีกครั้งในการลงชื่อเข้าใช้ครั้งถัดไป",
 "That password didn't match. Check it and your Secret Key, then try again.": "รหัสผ่านนั้นไม่ตรงกัน ตรวจสอบรหัสผ่านและคีย์ลับ แล้วลองอีกครั้ง",

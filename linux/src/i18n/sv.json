@@ -1033,6 +1033,7 @@
 "That isn't {name}'s Plaintext code.": "Det är inte Plaintext-koden för {name}.",
 "That isn’t a link to an item in Plaintext.": "Det där är inte en länk till ett objekt i Plaintext.",
 "That link’s item isn’t in your vaults here. It may have been deleted or moved, or its vault isn’t shared with you.": "Länkens objekt finns inte i dina valv här. Det kan ha raderats eller flyttats, eller så är valvet inte delat med dig.",
+"That one-time code setting isn’t valid.": "Inställningen för engångskoden är ogiltig.",
 "That one-time code setup isn't valid.": "Konfigurationen för engångskoden är ogiltig.",
 "That opens a page on your server in the browser, which asks your key. Then come back here and continue. Only approve a sign-in you just started yourself. Because that page could be sent to you by someone else, this computer will ask for the key again at its next sign-in.": "Då öppnas en sida på din server i webbläsaren som ber om din säkerhetsnyckel. Kom sedan tillbaka hit och fortsätt. Godkänn bara en inloggning som du själv nyss startade. Eftersom någon annan kan ha skickat den sidan till dig ber den här datorn om säkerhetsnyckeln igen vid nästa inloggning.",
 "That password didn't match. Check it and your Secret Key, then try again.": "Lösenordet stämde inte. Kontrollera det och din hemliga nyckel och försök sedan igen.",

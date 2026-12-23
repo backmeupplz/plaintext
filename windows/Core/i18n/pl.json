@@ -1008,6 +1008,7 @@
 "That isn't {name}'s Plaintext code.": "To nie jest kod Plaintext użytkownika {name}.",
 "That isn’t a link to an item in Plaintext.": "To nie jest link do elementu w Plaintext.",
 "That link’s item isn’t in your vaults here. It may have been deleted or moved, or its vault isn’t shared with you.": "Elementu z tego linku nie ma w Twoich sejfach tutaj. Mógł zostać usunięty lub przeniesiony albo jego sejf nie jest Ci udostępniony.",
+"That one-time code setting isn’t valid.": "To ustawienie kodu jednorazowego jest nieprawidłowe.",
 "That one-time code setup isn't valid.": "Ta konfiguracja kodu jednorazowego jest nieprawidłowa.",
 "That opens a page on your server in the browser, which asks your key. Then come back here and continue. Only approve a sign-in you just started yourself. Because that page could be sent to you by someone else, this PC will ask for the key again at its next sign-in.": "Otworzy to w przeglądarce stronę na Twoim serwerze, która poprosi o klucz bezpieczeństwa. Potem wróć tutaj i kontynuuj. Zatwierdzaj tylko logowanie rozpoczęte przed chwilą przez Ciebie. Ponieważ tę stronę mógł Ci przesłać ktoś inny, przy następnym logowaniu ten komputer znów poprosi o klucz bezpieczeństwa.",
 "That password didn't match. Check it and your Secret Key, then try again.": "To hasło się nie zgadza. Sprawdź je oraz tajny klucz i spróbuj ponownie.",

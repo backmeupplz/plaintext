@@ -942,6 +942,7 @@
     <string name="t_9fd694eaf05b">Bu, Plaintext’teki bir öğenin bağlantısı değil.</string>
     <string name="t_6ffce346294d">Bu bağlantının öğesi buradaki kasalarınızda yok. Silinmiş veya taşınmış olabilir ya da kasası sizinle paylaşılmamıştır.</string>
     <string name="t_7fd1da3f8d4b">Bu giriş bilgisinde kullanıcı adı veya parola yok.</string>
+    <string name="t_ea504387e019">Bu tek kullanımlık kod ayarı geçerli değil.</string>
     <string name="t_08d0a4766346">Bu tek kullanımlık kod kurulumu geçerli değil.</string>
     <string name="t_476c1bd13d09">Bu, tarayıcıda sunucunuzdaki bir sayfayı açar ve sayfa güvenlik anahtarınızı ister. Ardından buraya dönüp devam edin. Yalnızca az önce kendinizin başlattığı bir oturum açmayı onaylayın. O sayfa size başka biri tarafından gönderilmiş olabileceğinden, bu telefon bir sonraki oturum açmada güvenlik anahtarını yeniden isteyecek.</string>
     <string name="t_4f18efc8980b">Bu geçiş anahtarı artık Plaintext’te değil.</string>

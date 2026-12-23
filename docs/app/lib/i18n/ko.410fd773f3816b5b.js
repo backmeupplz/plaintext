@@ -171,6 +171,7 @@ export default {
 "Copy one-time code": "일회용 코드 복사",
 "Copy password": "비밀번호 복사",
 "Copy password for {title}": "{title}의 비밀번호 복사",
+"Copy the one-time code of {title}": "{title}의 일회용 코드 복사",
 "Copy username": "사용자 이름 복사",
 "Copy username for {title}": "{title}의 사용자 이름 복사",
 "Copy website": "웹사이트 복사",

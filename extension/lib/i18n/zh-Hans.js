@@ -171,6 +171,7 @@ export default {
 "Copy one-time code": "复制一次性验证码",
 "Copy password": "复制密码",
 "Copy password for {title}": "复制“{title}”的密码",
+"Copy the one-time code of {title}": "复制“{title}”的一次性验证码",
 "Copy username": "复制用户名",
 "Copy username for {title}": "复制“{title}”的用户名",
 "Copy website": "复制网站",

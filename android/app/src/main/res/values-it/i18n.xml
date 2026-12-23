@@ -942,6 +942,7 @@
     <string name="t_9fd694eaf05b">Questo non è un link a un elemento di Plaintext.</string>
     <string name="t_6ffce346294d">L’elemento di quel link non è nelle tue casseforti qui. Potrebbe essere stato eliminato o spostato, oppure la sua cassaforte non è condivisa con te.</string>
     <string name="t_7fd1da3f8d4b">Quel login non ha né nome utente né password.</string>
+    <string name="t_ea504387e019">Quell’impostazione del codice monouso non è valida.</string>
     <string name="t_08d0a4766346">Quella configurazione del codice monouso non è valida.</string>
     <string name="t_476c1bd13d09">Si apre una pagina del tuo server nel browser, che interroga la tua chiave di sicurezza. Poi torna qui e continua. Approva solo un accesso che hai appena avviato tu. Poiché quella pagina potrebbe esserti stata inviata da qualcun altro, al prossimo accesso questo telefono chiederà di nuovo la chiave di sicurezza.</string>
     <string name="t_4f18efc8980b">Quella passkey non è più in Plaintext.</string>

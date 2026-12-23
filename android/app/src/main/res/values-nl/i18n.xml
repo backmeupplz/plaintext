@@ -942,6 +942,7 @@
     <string name="t_9fd694eaf05b">Dat is geen link naar een item in Plaintext.</string>
     <string name="t_6ffce346294d">Het item van die link staat hier niet in je kluizen. Misschien is het verwijderd of verplaatst, of is de kluis niet met je gedeeld.</string>
     <string name="t_7fd1da3f8d4b">Die login heeft geen gebruikersnaam of wachtwoord.</string>
+    <string name="t_ea504387e019">Die instelling voor de eenmalige code is ongeldig.</string>
     <string name="t_08d0a4766346">Die instelling voor de eenmalige code is ongeldig.</string>
     <string name="t_476c1bd13d09">Daarmee open je in de browser een pagina op je server die om je beveiligingssleutel vraagt. Kom daarna hier terug en ga verder. Keur alleen inloggen goed dat je zelf net bent begonnen. Omdat iemand anders je die pagina kan hebben gestuurd, vraagt deze telefoon bij de volgende keer inloggen opnieuw om de beveiligingssleutel.</string>
     <string name="t_4f18efc8980b">Die toegangssleutel staat niet meer in Plaintext.</string>

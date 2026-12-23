@@ -171,6 +171,7 @@ export default {
 "Copy one-time code": "คัดลอกรหัสใช้ครั้งเดียว",
 "Copy password": "คัดลอกรหัสผ่าน",
 "Copy password for {title}": "คัดลอกรหัสผ่านของ {title}",
+"Copy the one-time code of {title}": "คัดลอกรหัสใช้ครั้งเดียวของ {title}",
 "Copy username": "คัดลอกชื่อผู้ใช้",
 "Copy username for {title}": "คัดลอกชื่อผู้ใช้ของ {title}",
 "Copy website": "คัดลอกเว็บไซต์",

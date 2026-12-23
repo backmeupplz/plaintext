@@ -176,6 +176,7 @@ export default {
 "Copy one-time code": "वन-टाइम कोड कॉपी करें",
 "Copy password": "पासवर्ड कॉपी करें",
 "Copy password for {title}": "{title} का पासवर्ड कॉपी करें",
+"Copy the one-time code of {title}": "{title} का वन-टाइम कोड कॉपी करें",
 "Copy username": "उपयोगकर्ता नाम कॉपी करें",
 "Copy username for {title}": "{title} का उपयोगकर्ता नाम कॉपी करें",
 "Copy website": "वेबसाइट कॉपी करें",

@@ -1708,7 +1708,12 @@ final class AppModel: ObservableObject {
     private func copyFrom(_ d: ItemData, _ which: String) {
         switch which {
         case "username": if !d.username.isEmpty { copy(d.username, what: t("Username")) }
-        case "totp": if let c = totpCode(spec: d.totp) { copy(c.code, what: t("One-time code")) }
+        case "totp":
+            if let c = totpCode(spec: d.totp) {
+                copy(c.code, what: t("One-time code"))
+            } else if !d.totp.isEmpty {
+                flash(t("That one-time code setting isn’t valid."), icon: "exclamationmark.triangle.fill")
+            }
         default: if !d.password.isEmpty { copy(d.password, what: t("Password")) }
         }
     }

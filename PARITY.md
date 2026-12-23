@@ -74,7 +74,7 @@ Every feature is in every app, and a release waits until each app has every feat
 | Sync problems on a banner, with Leave | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
 | Review and drop unsent changes | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | CLI: `plaintext vault reset`. |
 | Sync by hand | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | Every CLI command syncs. |
-| Quick copy from the list | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | The CLI never copies; `get ITEM password` prints it. |
+| Quick copy from the list | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | Username, password and one-time code: buttons on the row (Linux, the web app, the extension's popup and full view), or the row's menu (Apple, Android, Windows). The CLI never copies; `get ITEM password` prints it. |
 | Passkeys on the item (see, remove) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | CLI: `get` lists them, `rm ITEM --passkey SITE` deletes one. |
 | Watchtower notes on the item | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | CLI: `plaintext watchtower`. |
 | Swipe actions on rows | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | Windows, Linux and the web app run on touch screens too (and the web app in phone browsers), so their lists get the swipes. The CLI has no list to swipe. |

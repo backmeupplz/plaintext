@@ -48,6 +48,7 @@ function answer(m) {
       if (!it) throw { name: 'not_found', message: 'that item' }
       return { title: it.title, kind: it.kind, username: it.username, password: it.password, totp: it.totp, urls: it.kind === 'login' ? ['http://localhost:8090'] : [], notes: '', conceal_notes: false, sections: it.sections }
     case 'totp':
+      if (m.spec !== totpSecret) return null
       return [codes()[0], 30 - (Math.floor(Date.now() / 1000) % 30)]
     case 'generate':
       if (m.recipe?.type === 'username') return { password: 'correcthorse42', bits: 30 }
