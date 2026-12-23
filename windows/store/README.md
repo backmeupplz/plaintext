@@ -25,10 +25,13 @@ That writes `windows/dist/plaintext-windows-x64-store.msix`, unsigned, as versio
 Each submission needs a higher version than the last, so the Store follows the releases. A release's app folder can
 also be packed as it is: unzip `plaintext-windows-<version>.zip`, set those four values and the version in its
 AppxManifest.xml, and run the SDK's `makeappx pack /h SHA256 /d <folder> /p <file>.msix`. That is how Submission 1, the
-first, was made from the 0.1.11 zip (in certification since 2026-12-20).
+first, was made from the 0.1.11 zip. Certification refused it on 2026-12-23 for one reason, policy 10.6.3: the
+`unvirtualizedResources` capability. It was sent again that day with 0.1.13 and a new justification (below). The manifest
+in the 0.1.13 zip still has the old switches only, so the package got the virtualization elements of
+`App/AppxManifest.xml` as well.
 
 The Store build has an identity of its own, so it is a different app from the test MSIX signed with `CN=Plaintext`.
-Both keep their data in the same `%LOCALAPPDATA%\Plaintext`, since the manifest turns file virtualization off.
+Both keep their data in the same `%LOCALAPPDATA%\Plaintext`, which the manifest leaves unvirtualized.
 
 ## Listing
 
@@ -70,17 +73,25 @@ payments without the Store's commerce system.
 - **Restricted capabilities:** each needs its own justification of at most 500 characters.
   - `runFullTrust`: "Plaintext Passwords is a WinUI 3 desktop password manager packaged as MSIX, so it runs full trust like
     other packaged desktop apps. It registers a native-messaging host so the Plaintext browser extension in Chrome,
-    Edge and Firefox can unlock through it, shares its data folder with the portable build and the command line,
-    types passwords into other apps with Auto-Type, and shows a notification-area icon with a global shortcut for
-    Quick Access."
-  - `unvirtualizedResources`: "The app keeps its encrypted vaults in %LOCALAPPDATA%\Plaintext, the folder the portable
-    build and the Plaintext command line share, and registers its native-messaging host under
-    HKCU\Software\...\NativeMessagingHosts, where Chrome, Edge and Firefox look for it. Both are writes outside the
-    package's virtualized locations, so the manifest turns file and registry write virtualization off. Uninstalling
-    leaves the vault folder, so nobody loses their data."
+    Edge and Firefox can unlock through it, shares its data folder with the portable build, types passwords into
+    other apps with Auto-Type, and shows a notification-area icon with a global shortcut for Quick Access."
+  - `unvirtualizedResources`: "On Windows 11 this package unvirtualizes only one folder and four HKCU keys, not
+    all of AppData and HKCU. Without admin rights an app can register with Chrome, Edge and Firefox only in
+    HKCU\Software\...\NativeMessagingHosts\com.borodutch.plaintext. Virtualized, browsers can't see it and can't
+    pair with the app. %LOCALAPPDATA%\Plaintext holds the host they run and the encrypted vaults. The 4th key stops our
+    crash reports, which can hold passwords. Contact: support@borodutch.com, getplaintext.org"
+
+    Checked on Windows 11 on 2026-12-23: with virtualization left on, such keys can't be seen outside the package,
+    and with the lists only the listed keys and folder can. If Microsoft refuses again, the way left is a Store build without the
+    capability and without the virtualization elements in the manifest. That one can't pair with browsers, needs
+    another way to keep its memory out of crash reports, and keeps its data in the package: not shared with the portable
+    zip, and deleted with the app, vaults and Secret Keys included. Check there too that other apps can still open
+    attachments (`Plaintext\open`).
 - **Device capability:** webcam, to scan the Emergency Kit's QR code or another device's when signing in.
 - **Notes for certification** live on the app's Additional Testing Information page in Partner Center, not in the
   submission: a description of how to sign in (Sign in, Plaintext Cloud, the username, Enter Secret Key, the password,
   then Not now on the Windows Hello prompt) and three credentials, Username, Secret Key and Password. They are the
   extension's reviewer account, `extreview` (extension/store/README.md says where its details are kept), whose trial
-  ends on 2026-12-23; after that it can still sign in and show its items, but can't save.
+  ends on 2026-12-23; after that it can still sign in and show its items, but can't save. The notes tell testers to
+  create an account of their own for that. Since the second submission they also explain `unvirtualizedResources` at
+  length (the field takes 6,000 characters): what is listed, why, and how to see it with `reg query`.

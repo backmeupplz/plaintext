@@ -10,16 +10,34 @@
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
   xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
   xmlns:desktop6="http://schemas.microsoft.com/appx/manifest/desktop/windows10/6"
-  IgnorableNamespaces="uap rescap com desktop6">
+  xmlns:virtualization="http://schemas.microsoft.com/appx/manifest/virtualization/windows10"
+  IgnorableNamespaces="uap rescap com desktop6 virtualization">
   <Identity Name="Plaintext" Publisher="CN=Plaintext" Version="0.1.13.0" ProcessorArchitecture="x64" />
   <Properties>
     <DisplayName>Plaintext</DisplayName>
     <PublisherDisplayName>Plaintext</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
-    <!-- The same %LOCALAPPDATA%\Plaintext as the portable zip, not a per-package copy of it. -->
+    <!-- What the app writes where others can see it: %LOCALAPPDATA%\Plaintext, the same folder as the portable zip and
+         not a per-package copy of it; the browsers' native-messaging keys (ClientPipe.Register) in the real HKCU, where
+         Chrome, Edge and Firefox look; and the list of programs Windows sends no crash reports for (App.xaml.cs calls
+         WerAddExcludedApplication), which would do nothing in a copy of its own. Windows 11 goes by these lists and
+         keeps every other new AppData file and HKCU write inside the package, so a new place others must see goes here
+         too. Windows 10 doesn't know them and has only the desktop6 switches, which let every write out. -->
     <desktop6:FileSystemWriteVirtualization>disabled</desktop6:FileSystemWriteVirtualization>
-    <!-- The browsers' native-messaging keys (ClientPipe.Register) in the real HKCU, where Chrome, Edge and Firefox look. -->
     <desktop6:RegistryWriteVirtualization>disabled</desktop6:RegistryWriteVirtualization>
+    <virtualization:FileSystemWriteVirtualization>
+      <virtualization:ExcludedDirectories>
+        <virtualization:ExcludedDirectory>$(KnownFolder:LocalAppData)\Plaintext</virtualization:ExcludedDirectory>
+      </virtualization:ExcludedDirectories>
+    </virtualization:FileSystemWriteVirtualization>
+    <virtualization:RegistryWriteVirtualization>
+      <virtualization:ExcludedKeys>
+        <virtualization:ExcludedKey>HKEY_CURRENT_USER\Software\Google\Chrome\NativeMessagingHosts\com.borodutch.plaintext</virtualization:ExcludedKey>
+        <virtualization:ExcludedKey>HKEY_CURRENT_USER\Software\Microsoft\Edge\NativeMessagingHosts\com.borodutch.plaintext</virtualization:ExcludedKey>
+        <virtualization:ExcludedKey>HKEY_CURRENT_USER\Software\Mozilla\NativeMessagingHosts\com.borodutch.plaintext</virtualization:ExcludedKey>
+        <virtualization:ExcludedKey>HKEY_CURRENT_USER\Software\Microsoft\Windows\Windows Error Reporting\ExcludedApplications</virtualization:ExcludedKey>
+      </virtualization:ExcludedKeys>
+    </virtualization:RegistryWriteVirtualization>
   </Properties>
   <Dependencies>
     <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26200.0" />
