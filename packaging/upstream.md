@@ -4,10 +4,12 @@ The packages submitted to distributions' own repositories, kept here as submitte
 one, its copy is the one that matters: nixpkgs' update bot bumps both nixpkgs packages there, and the Alpine and
 Fedora maintainer does on each release.
 
-The first bump past 0.1.8 needs one change by hand in nixpkgs: the desktop app turns on the `brands` feature, whose
-logos carry their own licenses, so `plaintext-desktop` must install `client/brands/LICENSE.md` as
-`$out/share/licenses/plaintext-desktop/BRANDS.md`, as `linux/packaging/build.sh` does, and list the licenses that
-file names (`cc0`, `cc-by-40`, `cc-by-sa-40`, `cc-by-sa-30`) beside MIT.
+The first bump past 0.1.8 needs two changes by hand in nixpkgs. The desktop app always shows the Adwaita icons, so
+`plaintext-desktop` takes `adwaita-icon-theme` and puts it on the wrapper's `XDG_DATA_DIRS`, as
+`nixpkgs/plaintext-desktop/package.nix` here does, which also skips the test that looks for them in `/usr/share`. It
+also turns on the `brands` feature, whose logos carry their own licenses, so `plaintext-desktop` must install
+`client/brands/LICENSE.md` as `$out/share/licenses/plaintext-desktop/BRANDS.md`, as `linux/packaging/build.sh` does,
+and list the licenses that file names (`cc0`, `cc-by-40`, `cc-by-sa-40`, `cc-by-sa-30`) beside MIT.
 
 | Distribution | Files | Built and checked with |
 |---|---|---|

@@ -7,6 +7,7 @@
   desktop-file-utils,
   gtk4,
   libadwaita,
+  adwaita-icon-theme,
   glib,
   cairo,
   pango,
@@ -47,6 +48,9 @@ rustPlatform.buildRustPackage (finalAttrs: {
     udev
   ];
 
+  # Looks for the Adwaita icons in /usr/share.
+  checkFlags = [ "--skip=every_icon_exists" ];
+
   # The app copies plaintext-native-host, installed next to it, for the browsers to start,
   # so only the app itself gets the GTK wrapper.
   dontWrapGApps = true;
@@ -61,6 +65,11 @@ rustPlatform.buildRustPackage (finalAttrs: {
     # Its <releases> is filled in with the build's date for the release downloads; leave it out here.
     sed '/<releases>/,/<\/releases>/d' linux/packaging/$id.metainfo.xml > $out/share/metainfo/$id.metainfo.xml
     desktop-file-validate $out/share/applications/$id.desktop
+  '';
+
+  # The app's icons are always Adwaita's, whatever theme the desktop has.
+  preFixup = ''
+    gappsWrapperArgs+=(--prefix XDG_DATA_DIRS : "${adwaita-icon-theme}/share")
   '';
 
   postFixup = ''

@@ -165,6 +165,9 @@ const ICONS: [(&str, &str); 5] = [
 ];
 
 fn install_icons(display: &gdk::Display) {
+    // GTK looks icons up in the desktop's icon theme and hicolor only, and other themes (KDE's Breeze) lack some of ours
+    // or draw them in color. A value the app sets itself wins over the desktop's, whenever that one arrives.
+    gtk::Settings::for_display(display).set_gtk_icon_theme_name(Some("Adwaita"));
     let Ok(root) = crate::store::runtime_dir().map(|d| d.join("icons")) else { return };
     // In the hicolor theme every theme falls back to, so they're recolored like the theme's own.
     let dir = root.join("hicolor").join("scalable").join("actions");
@@ -1360,6 +1363,43 @@ pub fn refocus(b: &gtk::Box, had: bool) {
 
 #[cfg(test)]
 mod tests {
+    use gtk::gio;
+
+    /// Every icon the app names is in the Adwaita theme, built into GTK or libadwaita, or one of `ICONS`: any other shows
+    /// as a broken image. Needs the adwaita-icon-theme package, which GTK brings. The snap isn't covered: it finds the
+    /// older Adwaita of the gtk-common-themes snap first, which lacks newer icons (of ours, only `auth-face-symbolic`,
+    /// for the face unlock snaps don't have).
+    #[test]
+    fn every_icon_exists() {
+        fn files(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+            for p in std::fs::read_dir(dir).unwrap_or_else(|e| panic!("{}: {e}", dir.display())).map(|e| e.unwrap().path()) {
+                if p.is_dir() { files(&p, out) } else { out.push(p) }
+            }
+        }
+        fn built_in(dir: &str, out: &mut Vec<String>) {
+            for c in gio::resources_enumerate_children(dir, gio::ResourceLookupFlags::NONE).unwrap_or_default() {
+                if c.ends_with('/') { built_in(&format!("{dir}{c}"), out) } else { out.push(c.into()) }
+            }
+        }
+        // Called so that the linker keeps libadwaita, with its icons, in a test program that calls nothing else of it.
+        assert!(<adw::Bin as gtk::glib::types::StaticType>::static_type().is_valid());
+        let (mut theme, mut src, mut have) = (vec![], vec![], vec![]);
+        files("/usr/share/icons/Adwaita".as_ref(), &mut theme);
+        files(concat!(env!("CARGO_MANIFEST_DIR"), "/src").as_ref(), &mut src);
+        built_in("/org/gtk/libgtk/icons/", &mut have);
+        built_in("/org/gnome/Adwaita/icons/", &mut have);
+        have.extend(theme.iter().filter_map(|p| Some(p.file_name()?.to_str()?.to_owned())));
+        have.extend(super::ICONS.map(|(name, _)| format!("{name}.svg")));
+        let code: String = src.iter().filter(|p| p.extension().is_some_and(|e| e == "rs")).map(|p| std::fs::read_to_string(p).unwrap()).collect();
+        // Every string literal that is an icon's name, split at the quotes.
+        let mut used: Vec<_> = code.split('"').filter(|w| w.len() > 9 && w.ends_with("-symbolic") && w.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')).collect();
+        used.sort_unstable();
+        used.dedup();
+        assert!(used.len() > 50, "the names aren't found in the source any more: {used:?}");
+        used.retain(|n| !have.contains(&format!("{n}.svg")));
+        assert!(used.is_empty(), "no such icon in Adwaita or ICONS: {used:?}");
+    }
+
     #[test]
     fn data_dirs_lose_only_the_bundle() {
         let appdir = "/tmp/.mount_PlainXy";

@@ -67,6 +67,10 @@
               sed -e "s/@VERSION@/${version}/" -e "s/@DATE@/${date}/" $p/$id.metainfo.xml > $out/share/metainfo/$id.metainfo.xml
               desktop-file-validate $out/share/applications/$id.desktop
             '';
+            # The app's icons are always Adwaita's, whatever theme the desktop has (linux/src/ui.rs).
+            preFixup = ''
+              gappsWrapperArgs+=(--prefix XDG_DATA_DIRS : "${pkgs.adwaita-icon-theme}/share")
+            '';
             postFixup = ''
               wrapGApp $out/bin/plaintext-desktop
             '';
