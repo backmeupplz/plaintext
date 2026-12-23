@@ -3898,3 +3898,47 @@ fn ssh_keys_made_imported_and_shown() {
     assert_eq!((ssh_shown(item.clone()), ssh_file(item)), (None, None));
     assert_eq!(ssh_import("hunter2".into(), String::new()), SshImport::Refused { why: "Plaintext can't read this private key.".into() });
 }
+
+/// Item templates (DESIGN "Item templates") as the apps make them: from an item without its values, saved on the device,
+/// sent by `push_vault`, listed with their vault on every device, and gone without touching the items made from them.
+#[test]
+fn own_templates() {
+    let url = server();
+    let (alice, dir) = app();
+    let r = alice.signup(url.clone(), "alice".into(), "pw".into(), Some("setup-code".into())).unwrap();
+    let a = r.account.id;
+    let personal = alice.vaults()[0].id.clone();
+    let mut wifi = item_template("wifi".into());
+    wifi.title = "Home".into();
+    wifi.sections[0].fields[1].value = "s3cret".into();
+    let mut t = template_from_item(wifi);
+    assert_eq!((t.name.as_str(), t.kind.as_str()), ("Home", "wifi"));
+    assert!(!format!("{t:?}").contains("s3cret"));
+    (t.name, t.kind) = ("Router ünd".into(), String::new());
+    t.icon = "home".into();
+    alice.save_template(a.clone(), personal.clone(), t.clone()).unwrap();
+    assert_eq!(alice.vaults()[0].templates, [t.clone()]);
+    alice.push_vault(a.clone(), personal.clone()).unwrap();
+
+    let (phone, dir2) = app();
+    let on_phone = phone.login(url, r.secret_key.clone(), "pw".into()).unwrap().account.id;
+    let on = phone.vaults().into_iter().find(|v| v.id == personal).unwrap();
+    assert_eq!(on.templates, [t.clone()]);
+    let mut it = item_from_template(on.templates[0].clone());
+    assert_eq!((it.kind.as_str(), it.icon.as_str(), it.sections[0].fields.len()), ("Router ünd", "home", 3));
+    it.title = "Attic".into();
+    let id = phone.put_item(on_phone, personal.clone(), None, it).unwrap();
+
+    t.name = " ".into();
+    assert!(alice.save_template(a.clone(), personal.clone(), t.clone()).unwrap_err().to_string().contains("needs a name"));
+    alice.delete_template(a.clone(), personal.clone(), t.id).unwrap();
+    alice.push_vault(a.clone(), personal.clone()).unwrap();
+    assert!(alice.vaults()[0].templates.is_empty());
+    let left = alice.item(a, personal, id).unwrap();
+    assert_eq!((left.kind.as_str(), left.icon.as_str()), ("Router ünd", "home"));
+    assert_eq!(alice.items(None, None, "attic".into(), false)[0].icon, "home");
+    assert!(own_kind("wifi".into()).is_none() && own_kind(left.kind).unwrap() == "Router ünd");
+    for d in [dir, dir2] {
+        let _ = std::fs::remove_dir_all(d);
+    }
+}

@@ -63,8 +63,8 @@ internal static partial class Text
         return p.Lapsed ? Lf("{plan}, ended {date}", ("plan", name), ("date", Day(until))) : Lf("{plan}, until {date}", ("plan", name), ("date", Day(until)));
     }
 
-    public static string KindName(string kind) =>
-        Lookup(Ffi.ItemKinds().FirstOrDefault(k => k.Id == kind)?.Name ?? (kind.Length == 0 ? kind : char.ToUpperInvariant(kind[0]) + kind[1..].Replace('_', ' ')));
+    /// <summary>A built-in kind's name in the app's language; someone's own as they typed it.</summary>
+    public static string KindName(string kind) => Ffi.OwnKind(kind) ?? Lookup(Ffi.ItemKinds().First(k => k.Id == kind).Name);
 
     /// <summary>Field kinds whose values are secrets: dots until revealed, copied as sensitive.</summary>
     public static bool Concealed(string kind) => kind is "concealed" or "ssh_key";
@@ -123,7 +123,7 @@ internal static partial class Text
         if (c.Changed.Length > 8) lines.Add(Lf("Added or edited: {items} and {n} more", ("items", string.Join(", ", c.Changed.Take(8))), ("n", c.Changed.Length - 8)));
         else if (c.Changed.Length > 0) lines.Add(Lf("Added or edited: {items}", ("items", string.Join(", ", c.Changed))));
         if (c.Deleted > 0) lines.Add(Lf("{n} items deleted", ("n", c.Deleted)));
-        if (c.Renamed) lines.Add(L("The vault's name or description changed"));
+        if (c.Renamed) lines.Add(L("The vault's name, description or templates changed"));
         lines.Add(c.Unlisted
             ? L("This device has the only copy of these changes, so they can't be recovered once dropped.")
             : L("Dropping them downloads the vault again from the server. Copy out anything you want to keep first."));

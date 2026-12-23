@@ -282,7 +282,7 @@ fn password_editor(model: &Rc<Model>, group: &adw::PreferencesGroup, title: &str
     });
 }
 
-const FIELD_KINDS: [(&str, &str); 10] = [
+pub const FIELD_KINDS: [(&str, &str); 10] = [
     ("text", /* i18n */ "Text"),
     ("concealed", /* i18n */ "Hidden"),
     ("url", /* i18n */ "Website"),
@@ -369,17 +369,32 @@ fn scan_otp(model: &Rc<Model>, key: &adw::PasswordEntryRow, error: &adw::Banner)
     mb
 }
 
-/// A kind's name as shown, in the app's language.
+/// A kind's name as shown: a built-in one's in the app's language, someone's own as they typed it.
 pub fn kind_name(kind: &str) -> String {
-    let name = plaintext_ffi::item_kinds().into_iter().find(|k| k.id == kind).map(|k| k.name).unwrap_or_else(|| {
-        let s = kind.replace('_', " ");
-        let mut c = s.chars();
-        c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default()
-    });
-    l10n::lookup(&name)
+    plaintext_ffi::own_kind(kind.into()).unwrap_or_else(|| plaintext_ffi::item_kinds().into_iter().find(|k| k.id == kind).map(|k| l10n::lookup(&k.name)).unwrap_or_default())
 }
 
-pub fn kind_icon(kind: &str) -> &'static str {
+/// `icon`: the picture of the template it's from (`template_icons`), or "" for the kind's own.
+pub fn kind_icon(kind: &str, icon: &str) -> &'static str {
+    match icon {
+        "key" => return "dialog-password-symbolic",
+        "home" => return "user-home-symbolic",
+        "heart" => return "pt-heart-symbolic",
+        "star" => return "starred-symbolic",
+        "people" => return "system-users-symbolic",
+        "phone" => return "phone-symbolic",
+        "mail" => return "mail-unread-symbolic",
+        "calendar" => return "x-office-calendar-symbolic",
+        "clock" => return "preferences-system-time-symbolic",
+        "camera" => return "camera-photo-symbolic",
+        "computer" => return "computer-symbolic",
+        "document" => return "x-office-document-symbolic",
+        "game" => return "applications-games-symbolic",
+        "music" => return "folder-music-symbolic",
+        "plane" => return "airplane-mode-symbolic",
+        "place" => return "mark-location-symbolic",
+        _ => {}
+    }
     match kind {
         "login" => "web-browser-symbolic",
         "password" => "dialog-password-symbolic",
@@ -396,18 +411,14 @@ pub fn kind_icon(kind: &str) -> &'static str {
         "driver_license" => "contact-new-symbolic",
         "membership" => "system-users-symbolic",
         "software_license" => "application-certificate-symbolic",
+        // Someone's own without a picture.
+        k if plaintext_ffi::own_kind(k.into()).is_some() => "folder-templates-symbolic",
         _ => "dialog-password-symbolic",
     }
 }
 
-/// The kind picker: a grid of every kind; Login first. `title` starts the item's title (a search that found nothing).
-pub fn new_item(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>, title: &str) {
-    let Some((account, vault)) = model.new_item_target() else {
-        return model.say(t("There's no vault you can add items to yet."));
-    };
-    let d = adw::Dialog::new();
-    d.set_title(t("New item"));
-    d.set_content_width(520);
+/// The kind picker's grid.
+pub fn kind_flow() -> gtk::FlowBox {
     let flow = gtk::FlowBox::new();
     flow.set_selection_mode(gtk::SelectionMode::None);
     flow.set_max_children_per_line(4);
@@ -415,41 +426,68 @@ pub fn new_item(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>, title: &str) 
     flow.set_row_spacing(8);
     flow.set_column_spacing(8);
     flow.set_homogeneous(true);
-    for k in plaintext_ffi::item_kinds() {
-        let b = gtk::Button::new();
-        b.add_css_class("card");
-        b.add_css_class("kind-card");
-        let v = vbox(8);
-        v.set_margin_top(14);
-        v.set_margin_bottom(12);
-        let i = gtk::Image::from_icon_name(kind_icon(&k.id));
-        i.set_pixel_size(20);
-        i.add_css_class("setup-tile");
-        i.set_halign(gtk::Align::Center);
-        v.append(&i);
-        let l = gtk::Label::new(Some(&l10n::lookup(&k.name)));
+    flow
+}
+
+fn kind_tile(icon: &str, name: &str, vault: Option<&str>) -> gtk::Button {
+    let b = gtk::Button::new();
+    b.add_css_class("card");
+    b.add_css_class("kind-card");
+    let v = vbox(8);
+    v.set_margin_top(14);
+    v.set_margin_bottom(12);
+    let i = gtk::Image::from_icon_name(icon);
+    i.set_pixel_size(20);
+    i.add_css_class("setup-tile");
+    i.set_halign(gtk::Align::Center);
+    v.append(&i);
+    for (text, classes) in [(Some(name), &[][..]), (vault, &["muted", "caption"])] {
+        let Some(text) = text else { continue };
+        let l = gtk::Label::new(Some(text));
         l.set_ellipsize(pango::EllipsizeMode::End);
+        l.set_css_classes(classes);
         v.append(&l);
-        b.set_child(Some(&v));
-        let (m, dd, a, vv, id, t) = (model.clone(), d.downgrade(), account.clone(), vault.clone(), k.id.clone(), title.to_string());
+    }
+    b.set_child(Some(&v));
+    b
+}
+
+/// The kind picker: a grid of every kind, Login first, then the vaults' own templates. `title` starts the item's title (a search that found nothing).
+pub fn new_item(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>, title: &str) {
+    let Some((account, vault)) = model.new_item_target() else {
+        return model.say(t("There's no vault you can add items to yet."));
+    };
+    let d = adw::Dialog::new();
+    d.set_title(t("New item"));
+    d.set_content_width(520);
+    let start = {
+        let (m, dd, a, v, title) = (model.clone(), d.downgrade(), account.clone(), vault.clone(), title.to_string());
         // The window, not the widget: a redraw may take the button that opened this away before a kind is picked.
         let p = parent.as_ref().root().map(|r| r.upcast::<gtk::Widget>()).unwrap_or_else(|| parent.as_ref().clone());
-        b.connect_clicked(move |_| {
+        Rc::new(move |mut data: ItemData| {
             if let Some(d) = dd.upgrade() {
                 d.close();
             }
-            let mut data = plaintext_ffi::item_template(id.clone());
-            data.title = t.clone();
-            if id == "login" || id == "password" {
+            data.title = title.clone();
+            if data.kind == "login" || data.kind == "password" {
                 data.password = generate_for(&m, GenScope::Item, true);
             }
-            editor(&p, &m, a.clone(), vv.clone(), None, data);
-        });
+            editor(&p, &m, a.clone(), v.clone(), None, data);
+        })
+    };
+    let flow = kind_flow();
+    for k in plaintext_ffi::item_kinds() {
+        let b = kind_tile(kind_icon(&k.id, ""), &l10n::lookup(&k.name), None);
+        let s = start.clone();
+        b.connect_clicked(move |_| s(plaintext_ffi::item_template(k.id.clone())));
         flow.insert(&b, -1);
     }
+    let all = vbox(8);
+    all.append(&flow);
+    all.append(&crate::templates::tiles(model, &account, &vault, kind_tile, Rc::new(move |x| start(plaintext_ffi::item_from_template(x)))));
     let tv = adw::ToolbarView::new();
     tv.add_top_bar(&adw::HeaderBar::new());
-    tv.set_content(Some(&ui::page_body(&flow, 520)));
+    tv.set_content(Some(&ui::page_body(&all, 520)));
     d.set_child(Some(&tv));
     d.present(Some(parent));
     // Login is the first and the usual pick: Return takes it.

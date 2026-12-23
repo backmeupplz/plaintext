@@ -9,6 +9,7 @@
     <string name="t_bc56cad27081">1Password의 내보내기 파일에는 패스키가 포함되지 않아요. 패스키를 옮기려면 다른 앱에서 가져오기를 사용하세요.</string>
     <string name="t_d43bd2456535">대부분의 비밀번호 관리자가 가져올 수 있는 Bitwarden JSON 파일이에요. 첨부 파일, 패스키, 태그, 비밀번호 기록, 이전 버전, 보관함 이름은 포함되지 않아요. 아카이브된 항목도 다른 항목처럼 내보내지며, 카드, 신원 정보 등 다른 종류는 필드는 유지하되 섹션 제목은 없는 로그인 정보로 바뀌어요.</string>
     <string name="t_834eadb2daef">YubiKey 또는 다른 FIDO2 키(NFC 또는 USB)</string>
+    <string name="t_e92a50e2ab01">기본 제공 항목 종류에 같은 이름이 있어요.</string>
     <string name="t_4e4f900a1f7f">도메인, IP 주소 또는 Tailscale 이름이에요. 필요하면 포트도 함께 입력하세요.</string>
     <string name="t_3692452127d8">길고 기억하기 쉬운 비밀번호</string>
     <string name="t_5a49c65e52fc">{name}의 새 세션이 보관함을 열려고 해서 먼저 확인을 요청해요. 방금 직접 시작했거나 지금 실행될 것으로 예상한 경우에만 허용하세요.</string>
@@ -16,6 +17,8 @@
     <string name="t_c79e3e723924">{server}의 공지</string>
     <string name="t_f10f7761d746">내 저장 공간을 차지하는 공유 보관함은 다른 멤버 중 아무도 공간이 없으면 모두에게서 삭제돼요. 단, 내가 만들었고 아직 소유하고 있으며 이 기기에서 열 수 있는 보관함이라면, 다른 멤버 중 누군가에게 공간이 생기거나 내가 그 멤버들을 제거할 때까지 계정을 삭제할 수 없어요.</string>
     <string name="t_780ac747cad2">서명 확인에 실패해서 서버가 무언가를 변경했을 수 있어요.</string>
+    <string name="t_8240969a1688">템플릿 하나에는 필드를 100개까지 넣을 수 있어요.</string>
+    <string name="t_1351db22bc4a">템플릿에는 이름이 필요해요.</string>
     <string name="t_37ce845ade0b">보관함에는 이름이 필요해요.</string>
     <string name="t_a5be70857729">API 자격 증명</string>
     <string name="t_c8e29244e792">API 자격 증명</string>
@@ -98,6 +101,8 @@
     <string name="t_e24f1bebec65">유출</string>
     <string name="t_32f11636b4c3">유출된 사이트</string>
     <string name="t_c562731191ed">CSV (Chrome, Firefox, Safari 등)</string>
+    <string name="t_adab5090ac6a">달력</string>
+    <string name="t_4da9c9af9631">카메라</string>
     <string name="t_0718f49a798c">변경할 수 있는 것</string>
     <string name="t_cb0ab3da0580">편집 가능</string>
     <string name="t_d4cf1dd0eacb">관리 가능</string>
@@ -133,8 +138,10 @@
     <string name="t_67300d0fed7c">검색 지우기</string>
     <string name="t_8aada769e95e">생성기 기록을 지울까요?</string>
     <string name="t_382b0e9ec08a">{name}의 활동을 지울까요?</string>
+    <string name="t_04f6b3ea183e">시계</string>
     <string name="t_bbfa773e5a63">닫기</string>
     <string name="t_aee97edd2a89">쉼표</string>
+    <string name="t_924645b3e345">컴퓨터</string>
     <string name="t_8a75be69cfaf">계정을 추가하려면 본인임을 확인하세요</string>
     <string name="t_b37456c4530b">연락처</string>
     <string name="t_2e02623966f9">계속</string>
@@ -209,6 +216,7 @@
     <string name="t_a9661e7d084d">팀 삭제</string>
     <string name="t_aa6962386145">{site}의 패스키 삭제</string>
     <string name="t_cd01127c8e8c">{site}의 패스키를 삭제할까요?</string>
+    <string name="t_b0378a65eef1">{name} 템플릿을 삭제할까요?</string>
     <string name="t_7e45f4b0e89d">이 링크를 삭제할까요?</string>
     <string name="t_7e48e97344a6">{team}을(를) 삭제할까요?</string>
     <string name="t_1828a843f74a">{title}을(를) 영구 삭제할까요?</string>
@@ -245,6 +253,7 @@
     <string name="t_9cc2cae2104f">Ed25519(권장)</string>
     <string name="t_5301648dcf6b">편집</string>
     <string name="t_18466dfaa7f0">편집 및 삭제</string>
+    <string name="t_8ebcef59970b">템플릿 편집</string>
     <string name="t_978e8c33224d">편집됨</string>
     <string name="t_84add5b29527">이메일</string>
     <string name="t_edd7b6fb8191">비상 키트</string>
@@ -254,6 +263,8 @@
     <string name="t_d206b24e5dc4">비밀 키 입력</string>
     <string name="t_1378167d5266">비밀번호 입력</string>
     <string name="t_ee0137b66e2b">모든 보관함</string>
+    <string name="t_87dfa7a708a1">이 보관함의 모든 사람이 쓸 수 있어요.</string>
+    <string name="t_4ab362c19c4f">{vault}의 모든 사람이 이 템플릿을 쓸 수 없게 돼요. 이 템플릿으로 만든 항목은 그대로 남아요.</string>
     <string name="t_57010e2e5885">이 서버의 모든 사용자</string>
     <string name="t_59dba69289bd">보기 권한이 있는 사람처럼 모든 것</string>
     <string name="t_3a0e54982d6e">만료되었거나 곧 만료됨</string>
@@ -294,6 +305,7 @@
     <string name="t_865b0fe951d0">나를 초대한 사람에게서 받은 코드예요. 그 사람이 누구인지도 확인해 줘요.</string>
     <string name="t_ba358d217d80">내 신원 정보에서</string>
     <string name="t_eeb692087d62">전체 이름</string>
+    <string name="t_e3e82846c325">게임</string>
     <string name="t_50df436e74d9">{name}에게 보관함을 더 줬어요</string>
     <string name="t_3515f158b978">비밀번호 생성</string>
     <string name="t_e147cd52f39d">사용자 이름 생성</string>
@@ -315,6 +327,7 @@
     <string name="t_171a0606f7c7">단체</string>
     <string name="t_d4783e0f2521">넘기기</string>
     <string name="t_843b701e41fa">팀 넘기기</string>
+    <string name="t_2a37335eebda">하트</string>
     <string name="t_d4c2792a7245">숨김</string>
     <string name="t_34d8b60fe253">숨기기</string>
     <string name="t_766f17317e82">QR 코드 숨기기</string>
@@ -324,9 +337,11 @@
     <string name="t_90ccd6497400">기록</string>
     <string name="t_9dfa561d1653">보안 키를 휴대폰 뒷면에 대거나, 꽂은 다음 깜박이면 터치하세요.</string>
     <string name="t_765da6aa6646">보안 키를 휴대폰 뒷면에 대거나, 꽂은 다음 깜박이면 터치하세요.</string>
+    <string name="t_70f8bb9a8a53">집</string>
     <string name="t_c983a1551dcb">호스트 이름</string>
     <string name="t_6c1d83e2a5a4">하이픈</string>
     <string name="t_e81566a5d524">IBAN</string>
+    <string name="t_716f63b96e0c">아이콘</string>
     <string name="t_9d2c70630887">기본 정보</string>
     <string name="t_42c248d3ebfc">신원 정보</string>
     <string name="t_7e5a975b6add">신원 정보</string>
@@ -384,6 +399,9 @@
     <string name="t_984ca5b535a7">모든 기기에서 이 항목에서 제거돼요.</string>
     <string name="t_ecdda59aea5e">항목</string>
     <string name="t_44d25b5d1b6d">항목</string>
+    <string name="t_1a48efd5a72b">이 템플릿으로 이미 만든 항목은 바뀌지 않아요.</string>
+    <string name="t_bcb67d390f8c">이 템플릿으로 만든 항목의 종류는 {kind}예요.</string>
+    <string name="t_550c10902847">이 템플릿으로 만든 항목은 그대로 남아요.</string>
     <string name="t_48ed1bb3eb9d">다른 사람이 보낸 항목과 내 에이전트의 요청이 여기에 표시돼요.</string>
     <string name="t_2b9bbc858fe5">하위 에이전트도 사본과 함께 사라져요.</string>
     <string name="t_b08f6a6847b7">키가 모든 곳에서 작동하지 않게 되고 사본이 삭제돼요. 되돌릴 수 없어요.</string>
@@ -411,8 +429,10 @@
     <string name="t_d4d9e382a983">계속 편집</string>
     <string name="t_7316dde8553a">보안 키를 계속 대고 있으세요…</string>
     <string name="t_af3e5291ec27">계속 가져오기</string>
+    <string name="t_c67dd20ee842">열쇠</string>
     <string name="t_bf0336c8effb">보안 키 PIN</string>
     <string name="t_ed21aabe68df">속한 보관함, 변경할 수 있는 것, ‘새 항목 추가’만 허용, ‘먼저 나에게 묻기’는 키와 서버가 강제해요.</string>
+    <string name="t_74341e3c271d">레이블</string>
     <string name="t_89b86ab0e66f">언어</string>
     <string name="t_0af7f0ba1684">{date}에 마지막 활동</string>
     <string name="t_adec36a821f8">성</string>
@@ -445,6 +465,7 @@
     <string name="t_c83d0c201562">시스템 설정에서 “비밀번호, 패스키, 계정”을 찾아 Plaintext를 켜세요.</string>
     <string name="t_595d824f5a07">영문 소문자, 숫자, 마침표, 하이픈, 밑줄을 쓸 수 있어요. 다른 사람들이 이 이름으로 보관함을 공유해요.</string>
     <string name="t_2cacb9081128">이전 버전의 Plaintext에서 만들어서 무엇을 표시하는지 알 수 없어요.</string>
+    <string name="t_92379cbb8ecf">메일</string>
     <string name="t_5835f188d452">팀 만들기</string>
     <string name="t_c9d9d1a647e2">대신 초대 링크 만들기</string>
     <string name="t_10c0592387a7">먼저 공유할 다른 보관함을 만드세요.\n\n계정 보관함은 공유할 수 없어요. Plaintext 계정의 로그인 정보가 들어 있기 때문이에요.</string>
@@ -483,6 +504,7 @@
         <item quantity="other">항목 {n}개를 {name}(으)로 옮겼어요.</item>
     </plurals>
     <string name="t_b04682a6f189">{title}을(를) 최근 삭제된 항목으로 이동했어요</string>
+    <string name="t_131260cbfbb0">음악</string>
     <string name="t_666118662328">내 서버</string>
     <string name="t_709a23220f2c">이름</string>
     <string name="t_3ffc260813f0">예금주</string>
@@ -499,6 +521,7 @@
     <string name="t_90b8afc8b2b7">새 복구 코드</string>
     <string name="t_f1473aca0d09">새 복구 코드를 만들까요?</string>
     <string name="t_ea053b953491">새 팀 보관함</string>
+    <string name="t_865095cff927">새 템플릿</string>
     <string name="t_f8658c6b97aa">새 보관함</string>
     <string name="t_33b6b7f7b3e5">새 {kind}</string>
     <string name="t_c864fd9d1b4b">다음: {code}</string>
@@ -560,12 +583,14 @@
     <string name="t_1793414f8d9c">눈앞의 화면에 표시된 코드일 때만 진행하세요. 통화 중 등에 코드를 보여 주는 사람은 내 계정에 침입하려는 거예요. 그 기기는 사용자 이름과 비밀 키를 받게 되며, 여전히 비밀번호가 필요해요.</string>
     <string name="t_f09bdfd40d53">이 태그가 있는 항목만(선택 사항)</string>
     <string name="t_5ac940e3ed9f">한 번만 보기</string>
+    <string name="t_77ded87dd54a">템플릿은 사람만 만들고 바꾸고 삭제해요.</string>
     <string name="t_5e9c82da86d0">내 에이전트만 접근을 요청할 수 있어서, 이 요청은 여기서 승인할 수 없어요.</string>
     <string name="t_cf9b77061f7b">열기</string>
     <string name="t_f7efa82ae57c">Plaintext를 열고 다시 로그인하세요.</string>
     <string name="t_adc40633dcb5">먼저 Plaintext를 열고 로그인하세요.</string>
     <string name="t_ef1fb3944d85">매번 비밀번호를 입력하는 대신 {name} 인식으로 Plaintext를 여세요. 비밀번호는 저장되지 않으며, 키는 이 휴대폰의 보안 하드웨어에 남아 있어요.</string>
     <string name="t_dc6c9d5d4976">이 버전 열기</string>
+    <string name="t_b0b3950a249e">{name} 옵션</string>
     <string name="t_26db1e94e3de">또는 복구 코드</string>
     <string name="t_9f45bca90edf">또는 이 기기의 코드를 표시하세요. 새 기기에서 비상 키트 또는 다른 기기 스캔을 선택하면 돼요.</string>
     <string name="t_8834f28507a4">다른 로그인 정보</string>
@@ -604,6 +629,7 @@
     <string name="t_5c7c522110b7">하위 에이전트에게 줄 항목을 하나 이상 고르세요.</string>
     <string name="t_e2e7e00c61f6">에이전트에게 줄 보관함을 하나 이상 고르세요.</string>
     <string name="t_cc561c1ef1b3">암호화된 보관함을 저장할 서버를 고르세요. 다른 서버의 계정은 나중에 추가할 수 있어요.</string>
+    <string name="t_c32a0147f2e4">장소</string>
     <string name="t_0fdea0ba2c3d">Plaintext Cloud</string>
     <string name="t_32aa87251115">Plaintext에 이미 {site}의 이 계정용 패스키가 있어요. 그 패스키로 로그인하세요.</string>
     <string name="t_17c87f1e9e4c">Plaintext는 화면이 꺼질 때도 잠기며, 스크린샷, 화면 녹화, 최근 앱 화면에 절대 나타나지 않아요.</string>
@@ -643,6 +669,7 @@
     <string name="t_cbcea61077d2">Plaintext가 중단되었지만 패스키는 저장되었을 수 있어요. 다른 패스키를 만들기 전에 그 패스키로 로그인해 보세요.</string>
     <string name="t_2203cf167fc3">Plaintext가 중단되었어요. 다시 시도하세요.</string>
     <string name="t_ae2f98a099fe">요금제</string>
+    <string name="t_a59e151e43c3">비행기</string>
     <string name="t_fe035157cda2">포트</string>
     <string name="t_5b221e9c2a45">인쇄</string>
     <string name="t_c8f7f40f9c43">비상 키트 인쇄</string>
@@ -707,6 +734,7 @@
     <string name="t_6d7f06441ea4">기기 설정과 동일</string>
     <string name="t_efc007a393f6">저장</string>
     <string name="t_cb2425a779bc">PDF로 저장</string>
+    <string name="t_e438319cba9a">템플릿으로 저장</string>
     <string name="t_97ff73fee01c">파일 저장…</string>
     <string name="t_dce547332da6">개인 키 저장…</string>
     <string name="t_1930c007dc79">비상 키트를 PDF로 저장</string>
@@ -739,6 +767,7 @@
     <string name="t_2969a1865c85">비밀 키(Secret Key)</string>
     <string name="t_682637254328">비밀 키 {key}</string>
     <string name="t_04383143da60">비밀 값은 명령에 들어가고, 에이전트에게는 절대 표시되지 않아요</string>
+    <string name="t_75e2b3c1f8d7">섹션 이름</string>
     <string name="t_eb0f7e17baa7">보안 메모</string>
     <string name="t_5806498fae8f">보안 메모</string>
     <string name="t_f25ce1b8a399">보안</string>
@@ -822,6 +851,7 @@
     <string name="t_57821e0d59aa">최근 변경순으로 정렬</string>
     <string name="t_22a35fbebff4">소스 코드</string>
     <string name="t_9b584b52b284">공백</string>
+    <string name="t_85a7de6e2705">별</string>
     <string name="t_f70345192d6e">먼저 계정이 있는 서버를 선택하세요. 비상 키트에 적혀 있어요.</string>
     <string name="t_a72502067518">주/지역</string>
     <string name="t_46edb354afc5">아직 {server}에 연결 중…</string>
@@ -911,6 +941,7 @@
     <string name="t_71583fc9c71b">제시간에 보안 키를 터치하지 않았어요. 다시 시도하세요.</string>
     <string name="t_3ddeeaac9af3">비밀번호가 아니라 보안 키 자체의 FIDO2 PIN이에요.</string>
     <string name="t_0ff19029c057">비밀번호가 아니라 보안 키 자체의 FIDO2 PIN이에요. 보안 키가 자격 증명을 만들기 전에 요청해요. 보안 키에 PIN이 없으면 비워 두세요.</string>
+    <string name="t_6ad87aa494ca">종류의 기본 아이콘</string>
     <string name="t_2c4adbdded4e">유출된 사이트 목록과 패스키를 지원하는 사이트 목록은 Have I Been Pwned와 2factorauth(CC BY 4.0)에서 가져와요.</string>
     <string name="t_55beb5715c0b">숫자가 일치해요</string>
     <string name="t_cd0500945c03">지금 가진 코드는 더 이상 작동하지 않아요</string>
@@ -923,9 +954,10 @@
     <string name="t_dd8dcb33bfa5">서버가 이 보관함의 변경 사항을 한 번의 요청으로 받지 않아서, 받을 때까지 여기에 남아 있어요.</string>
     <string name="t_71dd91e0b726">옮긴 대상 계정의 세션이 끝났어요. Plaintext를 다시 잠금 해제하세요.</string>
     <string name="t_e0b8e088f895">이 기기에서 태그가 바뀌었지만 {vaults}에는 아직 반영되지 않았습니다. 다음 동기화 때 다시 시도합니다.</string>
+    <string name="t_2472261812cd">사용자 이름, 비밀번호, 웹사이트, 일회용 코드는 항상 있어요.</string>
     <string name="t_bd8d0b0fe173">보관함에 새 키가 적용되므로 에이전트의 키로는 지금부터 추가되는 항목을 열 수 없어요.</string>
     <string name="t_69ade085c307">보관함에 새 키가 적용되므로 상대방은 지금부터 추가되는 항목을 열 수 없어요. 이미 본 내용은 상대방의 기기에 남아 있을 수 있어요.</string>
-    <string name="t_737972491c2e">보관함 이름 또는 설명이 변경됨</string>
+    <string name="t_d80a0fe4a46c">보관함 이름, 설명 또는 템플릿이 변경됨</string>
     <string name="t_849faea67a53">비밀번호가 서로 달라요. 남기는 항목의 비밀번호는 계속 사용되고, 나머지는 그 항목의 비밀번호 기록에 들어가요.</string>
     <string name="t_7ddd5e45802e">상대방의 사용자 이름</string>
     <string name="t_6f6381adb921">그러면 로그인하는 기기(Plaintext CLI, 브라우저 확장 프로그램, Plaintext 앱, 또는 서버 자체 주소의 웹 앱)가 요청한 보안 키나 복구 코드로만 로그인을 마칠 수 있어서, 누구도 나를 속여 자신의 로그인을 승인하게 할 수 없어요. 또한 Plaintext Cloud가 아니면 iPad에서 로그인할 때 복구 코드가 필요해요. 켜면 내 보안 키로 허용하지 않은 기기는 로그아웃돼요.</string>
@@ -1006,9 +1038,11 @@
     <string name="t_b9aeca2d5897">이 사이트는 2단계 인증을 지원해요. 일회용 코드를 추가하세요.</string>
     <string name="t_16fb3eab477c">이 사이트는 패스키를 지원해요. 사이트의 계정 설정에서 만들 수 있어요.</string>
     <string name="t_cad9c4dace88">나와 내 에이전트가 보관함에서 빠져요. 다른 사용자가 없으면 보관함과 그 안의 모든 것이 삭제돼요.</string>
+    <string name="t_c7477d1774f3">이 보관함에 같은 이름의 템플릿이 이미 있어요.</string>
     <string name="t_1e2922868b61">이 보관함은 공유할 수 없어요. Plaintext 계정의 로그인 정보와 비밀 키가 들어 있어요.</string>
     <string name="t_bd0299a63ac9">그사이 이 보관함이 변경되었어요. 다시 시도하세요.</string>
     <string name="t_02a5d006ecb4">이 보관함에는 추가할 다른 항목이 없어요.</string>
+    <string name="t_dd5c24b3f786">이 보관함에는 템플릿을 더 넣을 자리가 없어요.</string>
     <string name="t_da8cd8beacda">이 보관함이 다시 나와 공유되었어요. 이 변경 사항을 보낼 수 있는지 동기화해서 확인하세요.</string>
     <string name="t_3f0c26659f3f">이 에이전트의 소유자가 공유한 보관함이 아니어서 에이전트가 신뢰하지 않아요.</string>
     <string name="t_22dbc634c4d1">이 버전을 읽을 수 없어요.</string>
@@ -1148,14 +1182,18 @@
     <string name="t_3b4958302623">세션이 끝났어요.</string>
     <string name="t_6b3318a9e02f">내 공유 링크</string>
     <string name="t_ec097608b5df">이 팀에 대한 내 구독이 취소되어, 소유자가 구독하지 않으면 만료돼요.</string>
+    <string name="t_adcfed38b9b5">내 템플릿</string>
     <string name="t_ab44f81632a7">내 확인 코드</string>
     <string name="t_7afa037bb198">이제 {owner}의 팀 {team}에 참여했어요.</string>
     <string name="t_b3996dd8e26f">{owner}의 팀 {team}에 참여 중이에요. 결제가 {date}에 만료되었어요.</string>
     <string name="t_ba80dc88d7f4">{owner}의 팀 {team}에 참여 중이에요. 아직 결제되지 않았어요.</string>
     <string name="t_b4de7e671bd3">{owner}의 팀 {team}에 참여 중이에요. {date}까지 결제되어 있어요.</string>
     <string name="t_d876be87a5f8">{team}에서 나갔어요.</string>
+    <string name="t_1786e2041e3b">기본 제공 항목 종류에 같은 이름이 있어요</string>
     <string name="t_879f458ff8e6">이름에는 영문 소문자, 숫자, 마침표, 하이픈, 밑줄만 쓸 수 있어요</string>
     <string name="t_d244b6ffe704">팀에는 이름과 좌석 수가 필요해요</string>
+    <string name="t_87b0730b5b0d">템플릿 하나에는 필드를 100개까지 넣을 수 있어요</string>
+    <string name="t_97c178f0c94a">템플릿에는 이름이 필요해요</string>
     <string name="t_1e8a71ec9a58">보관함에는 이름이 필요해요</string>
     <string name="t_d4572e4b743d">항목 추가</string>
     <string name="t_67d57850a64e">{name}의 에이전트</string>
@@ -1191,6 +1229,7 @@
     <string name="t_5eef0df48609">{server}에서</string>
     <string name="t_bc9b5f0a6324">보관함 소유자만 보관함을 에이전트에게 줄 수 있어요</string>
     <string name="t_08fd9d1f530b">하위 에이전트는 에이전트만 만들 수 있어요 (에이전트는 사람이 만들어요)</string>
+    <string name="t_a5dac9672f7a">템플릿은 사람만 만들고 바꾸고 삭제해요</string>
     <string name="t_a3404013c754">여권</string>
     <string name="t_5baa61e4c9b9">비밀번호</string>
     <string name="t_36b848c24faf">하위 에이전트에게 줄 항목을 하나 이상 고르세요</string>
@@ -1210,6 +1249,7 @@
     <string name="t_a03c1148dd6c">팀이 아니에요</string>
     <string name="t_c0bab1d5d917">이 계정의 사용자 이름이 아니라서 아무것도 삭제하지 않았어요</string>
     <string name="t_c31327a72526">그 항목의 형식이 잘못되었어요</string>
+    <string name="t_b4b823a14ee1">그 템플릿의 형식이 잘못되었어요</string>
     <string name="t_7a740882e884">그 버전은 읽을 수 없어요</string>
     <string name="t_5bf0143c4dcb">계정의 로그인 정보가 아직 서버의 계정 보관함에 도착하지 않았어요</string>
     <string name="t_63befe3f3a67">보안 키의 비밀 값 길이가 잘못되었어요</string>
@@ -1225,6 +1265,8 @@
     <string name="t_963ffcef2077">이 페이지에는 저장할 웹 주소가 없어요</string>
     <string name="t_a378c8a1b8d8">이 로그인은 이미 끝났어요</string>
     <string name="t_314083f30828">이 로그인의 저장된 상태가 손상되었어요. 다시 로그인하세요</string>
+    <string name="t_e5475ec9fbd8">이 보관함에 같은 이름의 템플릿이 이미 있어요</string>
+    <string name="t_2005a5cf4540">이 보관함에는 템플릿을 더 넣을 자리가 없어요</string>
     <string name="t_b798a191169a">{date}까지</string>
     <string name="t_50878a305d70">vault.example.com</string>
     <string name="t_86a28d88f007">Wi-Fi</string>

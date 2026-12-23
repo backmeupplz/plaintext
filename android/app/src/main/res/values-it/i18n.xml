@@ -9,6 +9,7 @@
     <string name="t_bc56cad27081">Il file di esportazione di 1Password non include le passkey. Per trasferirle, usa Importa da un’altra app.</string>
     <string name="t_d43bd2456535">Un file JSON di Bitwarden, che la maggior parte dei gestori di password può importare. Esclude allegati, passkey, tag, cronologia password, versioni precedenti e nomi delle casseforti. Gli elementi archiviati vengono esportati come gli altri, e carte, identità e altri tipi diventano login che mantengono i propri campi ma non i titoli delle sezioni.</string>
     <string name="t_834eadb2daef">Una YubiKey o un’altra chiave FIDO2, tramite NFC o USB</string>
+    <string name="t_e92a50e2ab01">Un tipo di elemento integrato ha già quel nome.</string>
     <string name="t_4e4f900a1f7f">Un dominio, un indirizzo IP o un nome Tailscale, con la porta se serve.</string>
     <string name="t_3692452127d8">Una password lunga e facile da ricordare</string>
     <string name="t_5a49c65e52fc">Una nuova sessione di {name} vuole aprire una cassaforte e prima chiede a te. Consentila solo se l’hai appena avviata tu, o se ti aspettavi che venisse eseguita ora.</string>
@@ -16,6 +17,8 @@
     <string name="t_c79e3e723924">Un avviso da {server}</string>
     <string name="t_f10f7761d746">Una cassaforte condivisa che occupa il tuo spazio di archiviazione viene eliminata per tutti se nessuno degli altri ha spazio per ospitarla, a meno che tu non l’abbia creata, ne sia ancora proprietario e questo dispositivo possa aprirla: in quel caso il tuo account non può essere eliminato finché uno di loro non ha spazio o finché non li rimuovi.</string>
     <string name="t_780ac747cad2">La verifica di una firma non è riuscita, quindi il server potrebbe aver alterato qualcosa.</string>
+    <string name="t_8240969a1688">Un modello può avere fino a 100 campi.</string>
+    <string name="t_1351db22bc4a">Un modello ha bisogno di un nome.</string>
     <string name="t_37ce845ade0b">Una cassaforte ha bisogno di un nome.</string>
     <string name="t_a5be70857729">Credenziale API</string>
     <string name="t_c8e29244e792">Credenziali API</string>
@@ -99,6 +102,8 @@
     <string name="t_e24f1bebec65">Compromesse</string>
     <string name="t_32f11636b4c3">Siti violati</string>
     <string name="t_c562731191ed">CSV (Chrome, Firefox, Safari, altri)</string>
+    <string name="t_adab5090ac6a">Calendario</string>
+    <string name="t_4da9c9af9631">Fotocamera</string>
     <string name="t_0718f49a798c">Può cambiare</string>
     <string name="t_cb0ab3da0580">Può modificare</string>
     <string name="t_d4cf1dd0eacb">Può gestire</string>
@@ -135,8 +140,10 @@
     <string name="t_67300d0fed7c">Cancella ricerca</string>
     <string name="t_8aada769e95e">Cancellare la cronologia del generatore?</string>
     <string name="t_382b0e9ec08a">Cancellare l’attività di {name}?</string>
+    <string name="t_04f6b3ea183e">Orologio</string>
     <string name="t_bbfa773e5a63">Chiudi</string>
     <string name="t_aee97edd2a89">Virgole</string>
+    <string name="t_924645b3e345">Computer</string>
     <string name="t_8a75be69cfaf">Conferma che sei tu per aggiungere un account</string>
     <string name="t_b37456c4530b">Contatti</string>
     <string name="t_2e02623966f9">Continua</string>
@@ -213,6 +220,7 @@
     <string name="t_a9661e7d084d">Elimina team</string>
     <string name="t_aa6962386145">Elimina la passkey per {site}</string>
     <string name="t_cd01127c8e8c">Eliminare la passkey per {site}?</string>
+    <string name="t_b0378a65eef1">Eliminare il modello {name}?</string>
     <string name="t_7e45f4b0e89d">Eliminare questo link?</string>
     <string name="t_7e48e97344a6">Eliminare {team}?</string>
     <string name="t_1828a843f74a">Eliminare {title} per sempre?</string>
@@ -250,6 +258,7 @@
     <string name="t_9cc2cae2104f">Ed25519 (consigliato)</string>
     <string name="t_5301648dcf6b">Modifica</string>
     <string name="t_18466dfaa7f0">Modifica ed elimina</string>
+    <string name="t_8ebcef59970b">Modifica modello</string>
     <string name="t_978e8c33224d">Modificato</string>
     <string name="t_84add5b29527">Email</string>
     <string name="t_edd7b6fb8191">Kit di emergenza</string>
@@ -259,6 +268,8 @@
     <string name="t_d206b24e5dc4">Inserisci la tua chiave segreta</string>
     <string name="t_1378167d5266">Inserisci la tua password</string>
     <string name="t_ee0137b66e2b">Tutte le casseforti</string>
+    <string name="t_87dfa7a708a1">Tutte le persone in questa cassaforte possono usarlo.</string>
+    <string name="t_4ab362c19c4f">Lo perdono tutte le persone in {vault}. Gli elementi creati da questo modello restano come sono.</string>
     <string name="t_57010e2e5885">Tutti su questo server</string>
     <string name="t_59dba69289bd">Tutto, come chi può visualizzare</string>
     <string name="t_3a0e54982d6e">Scaduti o in scadenza</string>
@@ -299,6 +310,7 @@
     <string name="t_865b0fe951d0">Te lo dà la persona che ti ha invitato. Conferma anche la sua identità.</string>
     <string name="t_ba358d217d80">Dalle tue identità</string>
     <string name="t_eeb692087d62">Nome completo</string>
+    <string name="t_e3e82846c325">Gioco</string>
     <string name="t_50df436e74d9">Hai dato altre casseforti a {name}</string>
     <string name="t_3515f158b978">Genera una password</string>
     <string name="t_e147cd52f39d">Genera un nome utente</string>
@@ -320,6 +332,7 @@
     <string name="t_171a0606f7c7">Gruppo</string>
     <string name="t_d4783e0f2521">Cedi</string>
     <string name="t_843b701e41fa">Cedi il team</string>
+    <string name="t_2a37335eebda">Cuore</string>
     <string name="t_d4c2792a7245">Nascosto</string>
     <string name="t_34d8b60fe253">Nascondi</string>
     <string name="t_766f17317e82">Nascondi codice QR</string>
@@ -329,9 +342,11 @@
     <string name="t_90ccd6497400">Cronologia</string>
     <string name="t_9dfa561d1653">Avvicina la chiave di sicurezza al retro del telefono, oppure collegala e toccala quando lampeggia.</string>
     <string name="t_765da6aa6646">Avvicina la tua chiave di sicurezza al retro del telefono, oppure collegala e toccala quando lampeggia.</string>
+    <string name="t_70f8bb9a8a53">Casa</string>
     <string name="t_c983a1551dcb">Nome host</string>
     <string name="t_6c1d83e2a5a4">Trattini</string>
     <string name="t_e81566a5d524">IBAN</string>
+    <string name="t_716f63b96e0c">Icona</string>
     <string name="t_9d2c70630887">Identificazione</string>
     <string name="t_42c248d3ebfc">Identità</string>
     <string name="t_7e5a975b6add">Identità</string>
@@ -390,6 +405,9 @@
     <string name="t_984ca5b535a7">Verrà tolto da questo elemento su tutti i tuoi dispositivi.</string>
     <string name="t_ecdda59aea5e">Elemento</string>
     <string name="t_44d25b5d1b6d">Elementi</string>
+    <string name="t_1a48efd5a72b">Gli elementi già creati da questo modello non cambiano.</string>
+    <string name="t_bcb67d390f8c">Gli elementi creati da questo modello sono del tipo {kind}.</string>
+    <string name="t_550c10902847">Gli elementi creati da questo modello restano come sono.</string>
     <string name="t_48ed1bb3eb9d">Qui compaiono gli elementi che le persone ti inviano e le richieste dei tuoi agenti.</string>
     <string name="t_2b9bbc858fe5">Verrà rimosso anche il suo agente figlio, con le sue copie.</string>
     <string name="t_b08f6a6847b7">La sua chiave smetterà di funzionare ovunque e le sue copie verranno eliminate. Non si può annullare.</string>
@@ -419,8 +437,10 @@
     <string name="t_d4d9e382a983">Continua a modificare</string>
     <string name="t_7316dde8553a">Continua a tenere la chiave di sicurezza vicina…</string>
     <string name="t_af3e5291ec27">Continua l’importazione</string>
+    <string name="t_c67dd20ee842">Chiave</string>
     <string name="t_bf0336c8effb">PIN della chiave di sicurezza</string>
     <string name="t_ed21aabe68df">Le chiavi e il server impongono in quali casseforti si trova, cosa può cambiare, Aggiungi nuovi elementi e Chiedi prima a me.</string>
+    <string name="t_74341e3c271d">Etichetta</string>
     <string name="t_89b86ab0e66f">Lingua</string>
     <string name="t_0af7f0ba1684">Ultima attività il {date}</string>
     <string name="t_adec36a821f8">Cognome</string>
@@ -453,6 +473,7 @@
     <string name="t_c83d0c201562">Cerca Password, passkey e account nelle impostazioni di sistema e attiva lì Plaintext.</string>
     <string name="t_595d824f5a07">Lettere minuscole, cifre, punti, trattini o trattini bassi. Le persone condividono le casseforti con te tramite questo nome.</string>
     <string name="t_2cacb9081128">Creato da una versione precedente di Plaintext, quindi non si sa cosa mostra.</string>
+    <string name="t_92379cbb8ecf">Posta</string>
     <string name="t_5835f188d452">Crea un team</string>
     <string name="t_c9d9d1a647e2">Crea invece un link di invito</string>
     <string name="t_10c0592387a7">Prima crea un’altra cassaforte da condividere.\n\nLa tua cassaforte dell’account non può essere condivisa: contiene il login del tuo account Plaintext.</string>
@@ -495,6 +516,7 @@
         <item quantity="other">{n} elementi spostati in {name}.</item>
     </plurals>
     <string name="t_b04682a6f189">{title} spostato in Eliminati di recente</string>
+    <string name="t_131260cbfbb0">Musica</string>
     <string name="t_666118662328">Il mio server</string>
     <string name="t_709a23220f2c">Nome</string>
     <string name="t_3ffc260813f0">Intestatario del conto</string>
@@ -511,6 +533,7 @@
     <string name="t_90b8afc8b2b7">Nuovi codici di recupero</string>
     <string name="t_f1473aca0d09">Nuovi codici di recupero?</string>
     <string name="t_ea053b953491">Nuova cassaforte del team</string>
+    <string name="t_865095cff927">Nuovo modello</string>
     <string name="t_f8658c6b97aa">Nuova cassaforte</string>
     <string name="t_33b6b7f7b3e5">Nuovo elemento: {kind}</string>
     <string name="t_c864fd9d1b4b">Successivo: {code}</string>
@@ -572,12 +595,14 @@
     <string name="t_1793414f8d9c">Fallo solo per un codice su uno schermo davanti a te. Chi ti mostra un codice, per esempio durante una chiamata, sta cercando di entrare nel tuo account. Quel dispositivo riceve il tuo nome utente e la tua chiave segreta, e ha comunque bisogno della tua password.</string>
     <string name="t_f09bdfd40d53">Solo elementi con tag (facoltativo)</string>
     <string name="t_5ac940e3ed9f">Una sola visualizzazione</string>
+    <string name="t_77ded87dd54a">Solo le persone creano, modificano ed eliminano i modelli.</string>
     <string name="t_5e9c82da86d0">Solo i tuoi agenti possono chiedere l’accesso, quindi questa richiesta non può essere concessa qui.</string>
     <string name="t_cf9b77061f7b">Apri</string>
     <string name="t_f7efa82ae57c">Apri Plaintext e accedi di nuovo.</string>
     <string name="t_adc40633dcb5">Prima apri Plaintext ed effettua l’accesso.</string>
     <string name="t_ef1fb3944d85">Apri Plaintext con {name} invece di inserire ogni volta la password. In questo modo la tua password non viene memorizzata; le chiavi restano nell’hardware sicuro di questo telefono.</string>
     <string name="t_dc6c9d5d4976">Apri questa versione</string>
+    <string name="t_b0b3950a249e">Opzioni per {name}</string>
     <string name="t_26db1e94e3de">Oppure un codice di recupero</string>
     <string name="t_9f45bca90edf">Oppure mostra il codice di questo dispositivo. Su quello nuovo, scegli Scansiona il tuo kit di emergenza o un altro dispositivo.</string>
     <string name="t_8834f28507a4">Altri login</string>
@@ -617,6 +642,7 @@
     <string name="t_5c7c522110b7">Scegli almeno un elemento per l’agente figlio.</string>
     <string name="t_e2e7e00c61f6">Scegli almeno una cassaforte per l’agente.</string>
     <string name="t_cc561c1ef1b3">Scegli il server che conserva le tue casseforti crittografate. Potrai aggiungere account su altri server in seguito.</string>
+    <string name="t_c32a0147f2e4">Luogo</string>
     <string name="t_0fdea0ba2c3d">Plaintext Cloud</string>
     <string name="t_32aa87251115">Plaintext ha già una passkey per questo account su {site}. Accedi con quella.</string>
     <string name="t_17c87f1e9e4c">Plaintext si blocca anche quando lo schermo si spegne e non compare mai negli screenshot, nelle registrazioni dello schermo o nella schermata delle app recenti.</string>
@@ -658,6 +684,7 @@
     <string name="t_cbcea61077d2">Plaintext è stato interrotto e la passkey potrebbe essere stata salvata comunque. Prova ad accedere con quella prima di crearne un’altra.</string>
     <string name="t_2203cf167fc3">Plaintext è stato interrotto. Riprova.</string>
     <string name="t_ae2f98a099fe">Piano</string>
+    <string name="t_a59e151e43c3">Aereo</string>
     <string name="t_fe035157cda2">Porta</string>
     <string name="t_5b221e9c2a45">Stampa</string>
     <string name="t_c8f7f40f9c43">Stampa il kit di emergenza</string>
@@ -723,6 +750,7 @@
     <string name="t_6d7f06441ea4">Come questo dispositivo</string>
     <string name="t_efc007a393f6">Salva</string>
     <string name="t_cb2425a779bc">Salva come PDF</string>
+    <string name="t_e438319cba9a">Salva come modello</string>
     <string name="t_97ff73fee01c">Salva file…</string>
     <string name="t_dce547332da6">Salva chiave privata…</string>
     <string name="t_1930c007dc79">Salva il kit di emergenza come PDF</string>
@@ -755,6 +783,7 @@
     <string name="t_2969a1865c85">Chiave segreta (Secret Key)</string>
     <string name="t_682637254328">Chiave segreta {key}</string>
     <string name="t_04383143da60">I segreti finiscono nei comandi, senza mai essergli mostrati</string>
+    <string name="t_75e2b3c1f8d7">Nome della sezione</string>
     <string name="t_eb0f7e17baa7">Nota sicura</string>
     <string name="t_5806498fae8f">Note sicure</string>
     <string name="t_f25ce1b8a399">Sicurezza</string>
@@ -840,6 +869,7 @@
     <string name="t_57821e0d59aa">Ordina per modifica più recente</string>
     <string name="t_22a35fbebff4">Codice sorgente</string>
     <string name="t_9b584b52b284">Spazi</string>
+    <string name="t_85a7de6e2705">Stella</string>
     <string name="t_f70345192d6e">Inizia dal server su cui si trova il tuo account. È indicato nel tuo kit di emergenza.</string>
     <string name="t_a72502067518">Stato</string>
     <string name="t_46edb354afc5">Connessione a {server} ancora in corso…</string>
@@ -934,6 +964,7 @@
     <string name="t_71583fc9c71b">La chiave di sicurezza non è stata toccata in tempo. Riprova.</string>
     <string name="t_3ddeeaac9af3">Il PIN FIDO2 della chiave di sicurezza stessa, non la tua password.</string>
     <string name="t_0ff19029c057">Il PIN FIDO2 della chiave di sicurezza stessa, non la tua password: la chiave lo chiede prima di creare un login. Lascialo vuoto se la tua chiave di sicurezza non ne ha uno.</string>
+    <string name="t_6ad87aa494ca">L’icona propria del tipo</string>
     <string name="t_2c4adbdded4e">Gli elenchi dei siti violati e dei siti che accettano le passkey provengono da Have I Been Pwned e 2factorauth (CC BY 4.0).</string>
     <string name="t_55beb5715c0b">I numeri corrispondono</string>
     <string name="t_cd0500945c03">Quelli che hai ora smetteranno di funzionare</string>
@@ -946,9 +977,10 @@
     <string name="t_dd8dcb33bfa5">Il server non accetta le modifiche di questa cassaforte in una sola richiesta, quindi restano qui finché non lo farà.</string>
     <string name="t_71dd91e0b726">La sessione dell’account in cui l’hai spostato è terminata. Sblocca di nuovo Plaintext.</string>
     <string name="t_e0b8e088f895">Il tag è cambiato su questo dispositivo, ma {vaults} non ha ancora ricevuto la modifica. La prossima sincronizzazione riproverà.</string>
+    <string name="t_2472261812cd">Il nome utente, la password, i siti web e il codice monouso ci sono sempre.</string>
     <string name="t_bd8d0b0fe173">La cassaforte riceve una nuova chiave, quindi la sua chiave non potrà aprire nulla di ciò che verrà aggiunto d’ora in poi.</string>
     <string name="t_69ade085c307">La cassaforte riceve una nuova chiave, quindi non potrà aprire nulla di ciò che verrà aggiunto d’ora in poi. Quello che ha già visto potrebbe restare sui suoi dispositivi.</string>
-    <string name="t_737972491c2e">Il nome o la descrizione della cassaforte sono cambiati</string>
+    <string name="t_d80a0fe4a46c">Il nome, la descrizione o i modelli della cassaforte sono cambiati</string>
     <string name="t_849faea67a53">Le password sono diverse. Quella dell’elemento che tieni resta in uso e le altre vanno nella sua cronologia password.</string>
     <string name="t_7ddd5e45802e">Il suo nome utente</string>
     <string name="t_6f6381adb921">A quel punto solo una chiave di sicurezza richiesta dal dispositivo che sta accedendo (la CLI di Plaintext, l’estensione del browser, le app Plaintext o la web app all’indirizzo del tuo server), o un codice di recupero, completa un accesso, così nessuno può ingannarti per fartene approvare uno suo. Un iPad avrà quindi bisogno di un codice di recupero per accedere, tranne che su Plaintext Cloud. Attivarlo disconnette i dispositivi che la tua chiave di sicurezza non ha fatto entrare.</string>
@@ -1032,9 +1064,11 @@
     <string name="t_b9aeca2d5897">Questo sito offre l’autenticazione a due fattori. Aggiungi un codice monouso.</string>
     <string name="t_16fb3eab477c">Questo sito accetta le passkey. Puoi crearne una nelle impostazioni del tuo account sul sito.</string>
     <string name="t_cad9c4dace88">Tu e i tuoi agenti uscirete dalla cassaforte. Se nessun altro la usa, verrà eliminata con tutto il suo contenuto.</string>
+    <string name="t_c7477d1774f3">Questa cassaforte ha già un modello con quel nome.</string>
     <string name="t_1e2922868b61">Questa cassaforte non può essere condivisa: contiene il login del tuo account Plaintext, con la sua chiave segreta.</string>
     <string name="t_bd0299a63ac9">Nel frattempo questa cassaforte è cambiata. Riprova.</string>
     <string name="t_02a5d006ecb4">Questa cassaforte non ha altri elementi da aggiungere.</string>
+    <string name="t_dd5c24b3f786">In questa cassaforte non c’è posto per altri modelli.</string>
     <string name="t_da8cd8beacda">Questa cassaforte è di nuovo condivisa con te. Sincronizza per vedere se queste modifiche possono essere inviate.</string>
     <string name="t_3f0c26659f3f">Questa cassaforte non è stata condivisa dal proprietario di questo agente, quindi l’agente non si fida.</string>
     <string name="t_22dbc634c4d1">Questa versione non può essere letta.</string>
@@ -1176,14 +1210,18 @@
     <string name="t_3b4958302623">La tua sessione è terminata.</string>
     <string name="t_6b3318a9e02f">I tuoi link di condivisione</string>
     <string name="t_ec097608b5df">Il tuo abbonamento per questo team viene annullato, quindi scadrà a meno che il proprietario non si abboni.</string>
+    <string name="t_adcfed38b9b5">I tuoi modelli</string>
     <string name="t_ab44f81632a7">Il tuo codice di verifica</string>
     <string name="t_7afa037bb198">Ora fai parte del team {team} di {owner}.</string>
     <string name="t_b3996dd8e26f">Fai parte del team {team} di {owner}, il cui pagamento è scaduto il {date}.</string>
     <string name="t_ba80dc88d7f4">Fai parte del team {team} di {owner}, non ancora pagato.</string>
     <string name="t_b4de7e671bd3">Fai parte del team {team} di {owner}, pagato fino al {date}.</string>
     <string name="t_d876be87a5f8">Hai lasciato {team}.</string>
+    <string name="t_1786e2041e3b">un tipo di elemento integrato ha già quel nome</string>
     <string name="t_879f458ff8e6">un nome è fatto di lettere minuscole, cifre, punti, trattini o trattini bassi</string>
     <string name="t_d244b6ffe704">un team ha bisogno di un nome e di posti</string>
+    <string name="t_87b0730b5b0d">un modello può avere fino a 100 campi</string>
+    <string name="t_97c178f0c94a">un modello ha bisogno di un nome</string>
     <string name="t_1e8a71ec9a58">una cassaforte ha bisogno di un nome</string>
     <string name="t_d4572e4b743d">aggiunge elementi</string>
     <string name="t_67d57850a64e">agente di {name}</string>
@@ -1219,6 +1257,7 @@
     <string name="t_5eef0df48609">su {server}</string>
     <string name="t_bc9b5f0a6324">solo i proprietari di una cassaforte possono darla a un agente</string>
     <string name="t_08fd9d1f530b">solo un agente crea agenti figli (le persone creano agenti)</string>
+    <string name="t_a5dac9672f7a">solo le persone creano, modificano ed eliminano i modelli</string>
     <string name="t_a3404013c754">passaporto</string>
     <string name="t_5baa61e4c9b9">password</string>
     <string name="t_36b848c24faf">scegli almeno un elemento per l’agente figlio</string>
@@ -1238,6 +1277,7 @@
     <string name="t_a03c1148dd6c">quello non è un team</string>
     <string name="t_c0bab1d5d917">quello non è il nome utente di questo account, quindi non è stato eliminato nulla</string>
     <string name="t_c31327a72526">quell’elemento non è valido</string>
+    <string name="t_b4b823a14ee1">quel modello non è valido</string>
     <string name="t_7a740882e884">quella versione è illeggibile</string>
     <string name="t_5bf0143c4dcb">il login dell’account non ha ancora raggiunto la tua cassaforte dell’account sul server</string>
     <string name="t_63befe3f3a67">il segreto della chiave di sicurezza ha la lunghezza sbagliata</string>
@@ -1253,6 +1293,8 @@
     <string name="t_963ffcef2077">questa pagina non ha un indirizzo web da salvare</string>
     <string name="t_a378c8a1b8d8">questo accesso è già concluso</string>
     <string name="t_314083f30828">lo stato salvato di questo accesso è danneggiato; accedi di nuovo</string>
+    <string name="t_e5475ec9fbd8">questa cassaforte ha già un modello con quel nome</string>
+    <string name="t_2005a5cf4540">in questa cassaforte non c’è posto per altri modelli</string>
     <string name="t_b798a191169a">fino al {date}</string>
     <string name="t_50878a305d70">vault.example.com</string>
     <string name="t_86a28d88f007">Wi-Fi</string>

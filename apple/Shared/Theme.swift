@@ -170,8 +170,28 @@ enum Brands {
     }
 }
 
-/// SF Symbols for item kinds, shared by the kind picker, rows and detail.
-func kindIcon(_ kind: String) -> String {
+/// SF Symbols for item kinds, shared by the kind picker, rows and detail; `icon`: the picture of the template it's from
+/// (`templateIcons`), if any.
+func kindIcon(_ kind: String, _ icon: String = "") -> String {
+    switch icon {
+    case "key": return "key"
+    case "home": return "house"
+    case "heart": return "heart"
+    case "star": return "star"
+    case "people": return "person.2"
+    case "phone": return "phone"
+    case "mail": return "envelope"
+    case "calendar": return "calendar"
+    case "clock": return "clock"
+    case "camera": return "camera"
+    case "computer": return "desktopcomputer"
+    case "document": return "doc.text"
+    case "game": return "gamecontroller"
+    case "music": return "music.note"
+    case "plane": return "airplane"
+    case "place": return "mappin.and.ellipse"
+    default: break
+    }
     switch kind {
     case "login": return "person.badge.key"
     case "password": return "key"
@@ -214,13 +234,14 @@ func kindPlural(_ kind: String) -> String {
     case "membership": return t("Memberships")
     case "crypto_wallet": return t("Crypto Wallets")
     case "software_license": return t("Software Licenses")
-    // A kind newer than this app: its name.
+    // Someone's own kind, or one newer than this app: its name.
     default: return kindName(kind)
     }
 }
 
+/// A built-in kind's name in the app's language; someone's own (`ownKind`) as they typed it.
 func kindName(_ kind: String) -> String {
-    itemKinds().first { $0.id == kind }.map { t($0.name) } ?? kind.replacingOccurrences(of: "_", with: " ").capitalized
+    ownKind(kind: kind) ?? itemKinds().first { $0.id == kind }.map { t($0.name) } ?? kind
 }
 
 struct PrimaryButtonStyle: ButtonStyle {

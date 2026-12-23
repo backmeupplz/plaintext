@@ -1,6 +1,6 @@
 // The web app's pages (DESIGN "The web app", UI.md). Everything that touches a
 // key happens in Plaintext's core through core.js; this file draws and asks.
-import { appPaired, CLEAR_CHOICES, copyToKeep, DEFAULT_SERVER, deviceCode, EXTENSION, generate, holding, holdTab, isItemLink, isPairingCode, isVerifyCode, itemKinds, itemLink, itemTemplate, KEY_RP, KEYS, keysFor, maxAttachment, newItemId, newSshKey, notesBlocks, parseDeviceCode, qrCode, readQr, ready, SCREEN_LOCK, sshFile, sshFill, sshImport, sshShown, strength, totp, whenLocked, wifiCode } from './core.js'
+import { appPaired, CLEAR_CHOICES, copyToKeep, DEFAULT_SERVER, deviceCode, EXTENSION, generate, holding, holdTab, isItemLink, isPairingCode, isVerifyCode, itemFromTemplate, itemKinds, itemLink, itemTemplate, KEY_RP, KEYS, keysFor, maxAttachment, newItemId, newSshKey, notesBlocks, ownKind, parseDeviceCode, qrCode, readQr, ready, SCREEN_LOCK, sshFile, sshFill, sshImport, sshShown, strength, templateFromItem, templateIcons, totp, whenLocked, wifiCode } from './core.js'
 import { t, LANG, LANGS, LOCALE, lower as lowerWord, chosen, choose as chooseLang } from './lib/i18n.js'
 import { PLATFORM, ask, b64, busy, bytes, copy as copyText, el, explain, forgetPasskey, generatedRows, icon, iconButton, keyError, keySecret, keyStep, makeKey, monogram, named, noun, platformAuthenticator, problemText, sendFeedback, touchKey, unsentText, useKeys } from './lib/ui.js'
 
@@ -1294,7 +1294,14 @@ const KIND_LISTS = {
   software_license: /* i18n */ 'Software Licenses',
 }
 const KIND_ICONS = { login: 'key-round', password: 'lock', note: 'sticky-note', card: 'credit-card', identity: 'user', document: 'file', ssh_key: 'terminal', api_credential: 'terminal', bank: 'landmark', database: 'database', server: 'server', wifi: 'wifi', passport: 'id-card', driver_license: 'id-card', membership: 'id-card', crypto_wallet: 'wallet', software_license: 'file-text' }
-const kindList = (k) => t(KIND_LISTS[k] ?? KINDS.get(k) ?? k)
+/** The pictures someone's own template can have (the core's `templateIcons`). */
+const TEMPLATE_ICONS = { key: 'key-round', home: 'house', heart: 'heart', star: 'star', people: 'users', phone: 'phone', mail: 'mail', calendar: 'calendar', clock: 'clock', camera: 'camera', computer: 'monitor', document: 'file-text', game: 'gamepad-2', music: 'music', plane: 'plane', place: 'map-pin' }
+// Other people write an item's kind and picture: looked up as own keys only.
+const inTable = (table, k) => (Object.hasOwn(table, k) ? table[k] : null)
+/** A built-in kind's name in this language; someone's own as they typed it. */
+const kindName = (k) => (KINDS.has(k) ? t(KINDS.get(k)) : ownKind(k ?? '') || t('Item'))
+const kindList = (k) => (inTable(KIND_LISTS, k) ? t(KIND_LISTS[k]) : kindName(k))
+const kindIcon = (k, ico = '') => inTable(TEMPLATE_ICONS, ico) ?? inTable(KIND_ICONS, k) ?? 'layout-template'
 
 /** The sidebar (UI.md "Desktop sidebar"): All items and Favorites, a row per kind the vaults hold, each account's vaults,
  *  Tags, then Watchtower, Inbox, Vaults and sharing, Agents, Archive and Recently Deleted. Kinds and tags count what's
@@ -1305,8 +1312,10 @@ function renderSide() {
     ui.vaults = list
     const kinds = new Map()
     const tags = new Map()
+    const icons = new Map() // the picture of someone's own kind, from an item that has one
     for (const r of rows) {
       kinds.set(r.kind, (kinds.get(r.kind) ?? 0) + 1)
+      if (r.icon && !KINDS.has(r.kind) && !icons.has(r.kind)) icons.set(r.kind, r.icon)
       for (const g of r.tags) tags.set(g, (tags.get(g) ?? 0) + 1)
     }
     // (Quietly, under an editor too: it stays open, and the item it was showing stays selected.)
@@ -1334,7 +1343,7 @@ function renderSide() {
       wordmark('side-mark'),
       entry(t('All items'), 'layers', { which: 'all' }),
       entry(t('Favorites'), 'star', { which: 'favorites' }),
-      [...kinds].sort(([a], [b]) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99) || a.localeCompare(b)).map(([k, n]) => entry(kindList(k), KIND_ICONS[k] ?? 'layers', { which: 'kind', kind: k }, n)),
+      [...kinds].sort(([a], [b]) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99) || a.localeCompare(b)).map(([k, n]) => entry(kindList(k), kindIcon(k, icons.get(k)), { which: 'kind', kind: k }, n)),
       list.map((a) => el('div', { class: 'group' }, el('p', { class: 'group-label' }, several ? t('{name} on {server}', { name: a.username, server: hostOf(a.server) }) : t('Vaults')), a.vaults.map((v) => entry(vaultName(v), v.writable ? 'folder' : 'eye', { which: 'all', key: a.key, vault: v.id }, v.items, 'count', null, dropOn(a, v))))),
       tags.size > 0 && el('div', { class: 'group' }, el('p', { class: 'group-label' }, t('Tags')), [...tags].sort(([a], [b]) => a.localeCompare(b, LOCALE)).map(([g, n]) => entry(g, 'tag', { which: 'tag', tag: g }, n))),
       el(
@@ -1488,7 +1497,7 @@ async function renderList(top = false) {
       },
       monogram(r.title, r.brand),
       // The title gets the row's width, and shows whole in a tooltip when it's cut short.
-      el('span', { class: 'row-text' }, el('span', { class: 'title', title }, el('span', { class: 'name' }, title), r.favorite && el('span', { class: 'star', 'aria-label': t('Favorite') }, icon('star'))), el('span', { class: 'sub' }, r.subtitle || t(KINDS.get(r.kind) || ''))),
+      el('span', { class: 'row-text' }, el('span', { class: 'title', title }, el('span', { class: 'name' }, title), r.favorite && el('span', { class: 'star', 'aria-label': t('Favorite') }, icon('star'))), el('span', { class: 'sub' }, r.subtitle || kindName(r.kind))),
       quick,
     )
     swipes(row, r)
@@ -1967,8 +1976,11 @@ async function renderDetail() {
     if (!(await copyToKeep(l).then(() => true, () => false))) return void prompt(t('Couldn’t copy. Select the text and copy it yourself.'), l)
     say(t('Link copied. It opens this item only for people who already have its vault.'))
   })
+  // Its fields, never what's in them, to change and save: in its own vault when it can be, else where new items go.
+  const intoVault = writable ? s : newItemVault()
+  const asTemplate = !trashed && intoVault && act(t('Save as template'), 'layout-template', () => templateSheet({ key: intoVault.key, vault: intoVault.vault ?? intoVault.id, template: JSON.parse(templateFromItem(JSON.stringify(it))), fresh: true }))
   const actions = !writable
-    ? [share, !trashed && copyLink, el('p', { class: 'note' }, t('You can only view this vault.'))]
+    ? [share, !trashed && copyLink, asTemplate, el('p', { class: 'note' }, t('You can only view this vault.'))]
     : trashed
       ? [act(t('Restore'), 'archive-restore', () => ask('setTrashed', { ...s, trashed: false }).then(refresh, (e) => say(explain(e)))), act(t('Delete for good'), 'trash-2', () => purge(s, it), 'danger')]
       : [
@@ -1978,6 +1990,7 @@ async function renderDetail() {
           share,
           copyLink,
           act(t('Move'), 'folder-input', () => moveDialog(s, it)),
+          asTemplate,
           act(t('Delete'), 'trash-2', () => trash(s), 'danger'),
         ]
   const fields = itemFields(it)
@@ -1991,7 +2004,7 @@ async function renderDetail() {
     el(
       'article',
       { class: 'item' },
-      el('header', { class: 'item-head' }, iconButton('arrow-left', t('Back to the list'), back, 'icon-btn only-narrow'), monogram(it.title, { title: it.title, urls: it.urls }), el('div', {}, el('h2', {}, it.title || t('Untitled')), el('p', { class: 'muted' }, `${vaultName({ name: inVault })} · ${t(KINDS.get(it.kind) ?? it.kind ?? /* i18n */ 'Item')}`))),
+      el('header', { class: 'item-head' }, iconButton('arrow-left', t('Back to the list'), back, 'icon-btn only-narrow'), monogram(it.title, { title: it.title, urls: it.urls }), el('div', {}, el('h2', {}, it.title || t('Untitled')), el('p', { class: 'muted' }, `${vaultName({ name: inVault })} · ${kindName(it.kind)}`))),
       trashed && el('p', { class: 'note' }, t('Deleted {date}. It’s deleted for good 30 days after that.', { date: date(it.trashed) })),
       el('div', { class: 'item-actions' }, actions),
       watchNotes(s, writable, watched.find((w) => w.vault === s.vault && w.id === s.id), !it.archived && ui.breached?.find((b) => b.vault === s.vault && b.id === s.id && b.updated === it.updated), it.title),
@@ -2183,7 +2196,7 @@ function relatedList(s, rows, editable) {
   }
   const items = rows.map((r) => {
     const title = r.title || t('Untitled')
-    const open = el('button', { type: 'button', class: 'target', onclick: () => openFrom(r, r.archived ? 'archive' : 'all') }, monogram(r.title, r.brand), el('span', {}, title, el('span', { class: 'note' }, r.subtitle || t(KINDS.get(r.kind) || ''))))
+    const open = el('button', { type: 'button', class: 'target', onclick: () => openFrom(r, r.archived ? 'archive' : 'all') }, monogram(r.title, r.brand), el('span', {}, title, el('span', { class: 'note' }, r.subtitle || kindName(r.kind))))
     return el('li', { class: 'value-row' }, open, editable && iconButton('x', t('Remove {name} from related items', { name: title }), () => set(r, false)))
   })
   const add = editable && el('button', { type: 'button', class: 'link add-related', onclick: () => pickRelated(s, rows, (r) => set(r, true)) }, icon('plus'), t('Add related item'))
@@ -2199,7 +2212,7 @@ function pickRelated(s, rows, done) {
     if (!d.isConnected) return
     const left = all.filter((r) => r.id !== s.id && !rows.some((x) => x.id === r.id))
     list.replaceChildren(
-      ...left.slice(0, 50).map((r) => el('button', { type: 'button', class: 'target', onclick: () => (d.close(), done(r)) }, monogram(r.title, r.brand), el('span', {}, r.title || t('Untitled'), el('span', { class: 'note' }, r.subtitle || t(KINDS.get(r.kind) || ''))))),
+      ...left.slice(0, 50).map((r) => el('button', { type: 'button', class: 'target', onclick: () => (d.close(), done(r)) }, monogram(r.title, r.brand), el('span', {}, r.title || t('Untitled'), el('span', { class: 'note' }, r.subtitle || kindName(r.kind))))),
     )
     if (!left.length) list.replaceChildren(el('p', { class: 'note' }, q.value ? t('No matches') : t('This vault has no other items to add.')))
   }
@@ -2480,12 +2493,17 @@ function writableVaults() {
   return (ui.vaults ?? []).flatMap((a) => a.vaults.filter((v) => v.writable).map((v) => ({ ...v, key: a.key, account: t('{name} on {server}', { name: a.username, server: hostOf(a.server) }) })))
 }
 
+/** The vault new items go to: the one in view, else the default one. */
+function newItemVault() {
+  const vs = writableVaults()
+  return vs.find((v) => v.key === ui.key && v.id === ui.vault) ?? vs.find((v) => v.default) ?? vs[0]
+}
+
 /** A new item, with `title` (a search that found nothing) as its title. */
 function newItem(title = '') {
   if (ui.editing && !confirmLeave()) return
-  const vs = writableVaults()
-  if (!vs.length) return say(t('None of your vaults can take new items here.'))
-  const into = vs.find((v) => v.key === ui.key && v.id === ui.vault) ?? vs.find((v) => v.default) ?? vs[0]
+  const into = newItemVault()
+  if (!into) return say(t('None of your vaults can take new items here.'))
   const it = JSON.parse(itemTemplate('login'))
   it.password = quickPassword()
   it.title = title
@@ -2516,6 +2534,18 @@ function confirmLeave() {
   return !ui.editing?.dirty || confirm(t('Discard your changes to this item?'))
 }
 
+/** The new item in the editor `e` as `next` instead (JSON), with what every kind has as typed. */
+function startAs(e, next, template) {
+  const it = e.item
+  next = JSON.parse(next)
+  for (const k of ['title', 'notes', 'conceal_notes', 'tags']) next[k] = it[k]
+  if (['login', 'password'].includes(next.kind)) Object.assign(next, { username: it.username, password: it.password || quickPassword(), urls: it.urls, totp: it.totp })
+  Object.assign(e, { item: next, template })
+  renderDetail()
+}
+/** From one of `ownTemplates`. */
+const fromTemplate = (e, o) => startAs(e, itemFromTemplate(JSON.stringify(o.t)), o.ref)
+
 /** The editor: built-in fields for the kind, its sections' fields, notes and tags. */
 function editor(e) {
   const it = e.item
@@ -2527,6 +2557,7 @@ function editor(e) {
   const title = input({ value: it.title, placeholder: t('Title'), 'aria-label': t('Title'), class: 'title-input', oninput: (x) => (it.title = x.target.value) })
   const parts = []
   if (e.fresh) {
+    const templates = ownTemplates()
     const vs = writableVaults()
     const several = new Set(vs.map((v) => v.key)).size > 1
     parts.push(
@@ -2539,14 +2570,14 @@ function editor(e) {
             'select',
             {
               onchange: (x) => {
-                const next = JSON.parse(itemTemplate(x.target.value))
-                for (const k of ['title', 'notes', 'conceal_notes', 'tags']) next[k] = it[k]
-                if (['login', 'password'].includes(next.kind)) Object.assign(next, { username: it.username, password: it.password || quickPassword(), urls: it.urls, totp: it.totp })
-                e.item = next
-                renderDetail()
+                const own = templates.find((o) => o.ref === x.target.value)
+                own ? fromTemplate(e, own) : startAs(e, itemTemplate(x.target.value))
               },
             },
-            [...KINDS].map(([id, name]) => el('option', { value: id, selected: id === it.kind }, t(name))),
+            [...KINDS].map(([id, name]) => el('option', { value: id, selected: !e.template && id === it.kind }, t(name))),
+            // One deleted meanwhile leaves the item as it is, of a kind nothing in the list is.
+            (e.template ? !templates.some((o) => o.ref === e.template) : !KINDS.has(it.kind)) && el('option', { value: '', selected: true, hidden: true }, kindName(it.kind)),
+            templates.length > 0 && el('optgroup', { label: t('Your templates') }, templates.map((o) => el('option', { value: o.ref, selected: o.ref === e.template }, o.t.name))),
           ),
         ),
         field(
@@ -2558,6 +2589,7 @@ function editor(e) {
           ),
         ),
       ),
+      el('button', { type: 'button', class: 'link', onclick: () => templatesSheet(e) }, icon('layout-template'), t('Your templates')),
     )
   }
   if (e.change) {
@@ -2875,6 +2907,140 @@ function sectionEditor(it, sec, si, redraw, dirty) {
       )
     }),
   )
+}
+
+// ---------- Item templates (DESIGN "Item templates") ----------
+
+/** Every vault's templates by name, `{ref, key, vault, writable, t}`; one in a vault two accounts here share only once. */
+function ownTemplates() {
+  const seen = new Map()
+  for (const a of ui.vaults ?? [])
+    for (const v of a.vaults)
+      for (const tpl of v.templates) {
+        const ref = `${v.id}/${tpl.id}`
+        if (!seen.has(ref) || (v.writable && !seen.get(ref).writable)) seen.set(ref, { ref, key: a.key, vault: v, writable: v.writable, t: tpl })
+      }
+  return [...seen.values()].sort((a, b) => a.t.name.localeCompare(b.t.name, LOCALE) || a.ref.localeCompare(b.ref))
+}
+
+/** Save or delete (`template` null) a template on this device, then send it as an item's Save does. */
+async function keepTemplate(key, vault, id, template) {
+  await ask('saveTemplate', { key, vault, id, template })
+  ui.vaults = await ask('vaults')
+  savesPending++
+  ask('pushVault', { key, vault })
+    .catch((x) => shell?.isConnected && say(explain(x)))
+    .finally(() => savesPending--)
+}
+
+/** *Your templates*, from the editor `e` of a new item: each to change or delete, and *New template*. */
+function templatesSheet(e) {
+  const list = el('div', { class: 'stack targets' })
+  const redraw = () => {
+    fill(
+      list,
+      ownTemplates().map((o) =>
+        el(
+          'div',
+          { class: 'inline own-template' },
+          el('button', { type: 'button', class: 'target', onclick: () => (d.close(), ui.editing === e && fromTemplate(e, o)) }, icon(kindIcon(o.t.kind, o.t.icon)), el('span', {}, o.t.name, el('span', { class: 'note' }, vaultName(o.vault)))),
+          o.writable && iconButton('pen-line', t('Edit {title}', { title: o.t.name }), () => templateSheet({ key: o.key, vault: o.vault.id, template: structuredClone(o.t), fresh: false }, redraw)),
+          o.writable && iconButton('trash-2', t('Delete {title}', { title: o.t.name }), () => drop(o)),
+        ),
+      ),
+      el('button', { type: 'button', class: 'target', onclick: () => templateSheet({ key: e.key, vault: e.vault, template: { id: newItemId(), name: '', sections: [{ fields: [{ label: 'Label', type: 'text' }] }] }, fresh: true }, redraw) }, icon('plus'), el('span', {}, t('New template'))),
+    )
+    if (d) setTimeout(() => list.querySelector('button').focus())
+  }
+  const drop = async (o) => {
+    const after = o.vault.members > 1 ? t('Everyone in {vault} loses it. Items made from it stay as they are.', { vault: vaultName(o.vault) }) : t('Items made from it stay as they are.')
+    if (!confirm(`${t('Delete the template {name}?', { name: o.t.name })}\n\n${after}`)) return
+    await keepTemplate(o.key, o.vault.id, o.t.id, null).catch((x) => say(explain(x)))
+    if (d.isConnected) redraw()
+  }
+  let d
+  redraw()
+  d = sheet(t('Your templates'), list, el('div', { class: 'actions' }, el('button', { type: 'button', class: 'cancel', onclick: () => d.close() }, t('Done'))))
+  // The kinds to choose from have what changed here.
+  d.addEventListener('close', () => ui.editing === e && renderDetail())
+}
+
+/** *New template*, *Edit template* and *Save as template*: its name, vault, picture, and its fields with their types.
+ *  `saved` runs once it's kept. */
+function templateSheet({ key, vault, template: tpl, fresh }, saved) {
+  let changed = false
+  const vs = writableVaults()
+  const several = new Set(vs.map((v) => v.key)).size > 1
+  tpl.sections ??= []
+  const name = input({ value: tpl.name, required: true, maxlength: 60, oninput: (x) => (tpl.name = x.target.value) })
+  const into = fresh && el('select', { onchange: (x) => ([key, vault] = x.target.value.split(/\|(?=[^|]*$)/)) }, vs.map((v) => el('option', { value: `${v.key}|${v.id}`, selected: v.key === key && v.id === vault }, several ? `${vaultName(v)} (${v.account})` : vaultName(v))))
+  const pictures = el(
+    'div',
+    { class: 'pictures', role: 'radiogroup', 'aria-label': t('Icon') },
+    [['', /* i18n */ 'The kind’s own icon'], ...JSON.parse(templateIcons())].map(([id, label]) =>
+      el('label', { title: t(label) }, el('input', { type: 'radio', name: 'picture', class: 'sr-only', checked: (tpl.icon ?? '') === id, 'aria-label': t(label), onchange: () => (tpl.icon = id) }), icon(kindIcon(tpl.kind, id))),
+    ),
+  )
+  const sections = el('div', { class: 'stack' })
+  const types = (f) => [...FIELD_TYPES, ...(FIELD_TYPES.some(([v]) => v === f.type) ? [] : [[f.type, f.type.replaceAll('_', ' ')]])]
+  const add = (sec) => {
+    sec.fields.push({ label: 'Label', type: 'text' })
+    changed = true
+    draw()
+    const labels = sections.children[tpl.sections.indexOf(sec)].querySelectorAll('.label-input')
+    labels[labels.length - 1].select()
+  }
+  const draw = () =>
+    sections.replaceChildren(
+      ...tpl.sections.map((sec, si) =>
+        el(
+          'fieldset',
+          { class: 'section-edit' },
+          el('legend', {}, input({ value: sec.title ?? '', maxlength: 100, placeholder: t('Section (optional)'), 'aria-label': t('Section name'), oninput: (x) => (sec.title = x.target.value) })),
+          sec.fields.map((f, fi) =>
+            el(
+              'div',
+              { class: 'inline field-edit' },
+              input({ class: 'label-input', value: f.label, maxlength: 100, 'aria-label': t('Field name'), oninput: (x) => (f.label = x.target.value) }),
+              el('select', { 'aria-label': t('Type'), onchange: (x) => (f.type = x.target.value) }, types(f).map(([v, l], i) => el('option', { value: v, selected: v === f.type }, i < FIELD_TYPES.length ? t(l) : l))),
+              iconButton('x', f.label ? t('Remove {label}', { label: f.label }) : t('Remove this field'), () => (sec.fields.splice(fi, 1), sec.fields.length || tpl.sections.splice(si, 1), (changed = true), draw())),
+            ),
+          ),
+          el('button', { type: 'button', class: 'link', onclick: () => add(sec) }, icon('plus'), t('Add field')),
+        ),
+      ),
+    )
+  draw()
+  const d = formSheet(
+    fresh ? t('New template') : t('Edit template'),
+    [
+      field(t('Name'), name),
+      into && field(t('Vault'), into, t('Everyone in this vault can use it.')),
+      !fresh && el('p', { class: 'note' }, t('Items already made from it don’t change.')),
+      tpl.kind && el('p', { class: 'note' }, t('Items made from it are of the kind {kind}.', { kind: kindName(tpl.kind) })),
+      el('div', { class: 'field' }, el('span', { class: 'label' }, t('Icon')), pictures),
+      sections,
+      el(
+        'div',
+        { class: 'inline add-field' },
+        el('button', { type: 'button', onclick: () => (tpl.sections.push({ title: '', fields: [] }), add(tpl.sections.at(-1))) }, icon('plus'), t('Add section')),
+      ),
+      ['login', 'password'].includes(tpl.kind) && el('p', { class: 'note' }, t('The username, password, websites and one-time code are always there.')),
+    ],
+    t('Save'),
+    async () => {
+      if (!tpl.name.trim()) throw new Error(t('Give it a name.'))
+      await keepTemplate(key, vault, tpl.id, tpl)
+      say(t('Saved'))
+      if (saved) saved()
+    },
+  )
+  d.addEventListener('input', () => (changed = true))
+  // Escape and Cancel ask before a change is lost.
+  const keep = (x) => changed && !d.busy && !confirm(t('Discard your changes?')) && (x.preventDefault(), x.stopPropagation())
+  d.addEventListener('cancel', keep)
+  d.addEventListener('click', (x) => x.target.closest('.cancel') && keep(x), true)
+  if (fresh) name.select()
 }
 
 // ---------- Vaults and sharing (UI.md "Vaults and sharing") ----------
@@ -3669,7 +3835,7 @@ function message(m, several) {
         say(name ? t('Saved to {vault}.', { vault: name }) : t('Saved to your vault.'))
       })
     body = [
-      el('div', { class: 'msg-item' }, monogram(m.item.title, { title: m.item.title, urls: m.item.urls }), el('span', { class: 'row-text' }, el('span', { class: 'title' }, m.item.title || t('Untitled')), el('span', { class: 'sub' }, t(KINDS.get(m.item.kind) ?? m.item.kind ?? '')))),
+      el('div', { class: 'msg-item' }, monogram(m.item.title, { title: m.item.title, urls: m.item.urls }), el('span', { class: 'row-text' }, el('span', { class: 'title' }, m.item.title || t('Untitled')), el('span', { class: 'sub' }, kindName(m.item.kind)))),
       el('div', { class: 'actions' }, vs.length ? [to, save] : el('p', { class: 'note' }, t('None of this account’s vaults can take new items.')), dismiss),
     ]
   } else {
@@ -3753,7 +3919,7 @@ function pickItem(m) {
     if (!d.isConnected) return
     list.replaceChildren(
       ...rows.slice(0, 50).map((r) => {
-        const b = el('button', { type: 'button', class: 'target' }, monogram(r.title, r.brand), el('span', {}, r.title || t('Untitled'), el('span', { class: 'note' }, r.subtitle || t(KINDS.get(r.kind) || ''))))
+        const b = el('button', { type: 'button', class: 'target' }, monogram(r.title, r.brand), el('span', {}, r.title || t('Untitled'), el('span', { class: 'note' }, r.subtitle || kindName(r.kind))))
         b.onclick = async () => {
           for (const x of list.querySelectorAll('button')) x.disabled = true
           busy(b, true)

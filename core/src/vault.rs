@@ -27,6 +27,36 @@ pub struct VaultMeta {
     pub extra: serde_json::Map<String, serde_json::Value>,
 }
 
+impl VaultMeta {
+    /// These details, changed here from `base`, with what `theirs`, the server's, changed since: another device may have
+    /// added a template while this one renamed the vault. What both changed is ours, and a template changed on one side
+    /// and deleted on the other stays.
+    fn merge(&mut self, base: &VaultMeta, theirs: &VaultMeta) {
+        use serde_json::{Map, Value};
+        fn keys(ours: &Map<String, Value>, base: &Map<String, Value>, theirs: &Map<String, Value>, deep: bool) -> Map<String, Value> {
+            let mut out = Map::new();
+            for k in ours.keys().chain(theirs.keys()) {
+                let (o, b, t) = (ours.get(k), base.get(k), theirs.get(k));
+                let map = |v: Option<&Value>| v.map_or(Some(Map::new()), |v| v.as_object().cloned());
+                let v = match (map(o), map(b), map(t)) {
+                    (Some(o), Some(b), Some(t)) if deep && k == crate::template::KEY => Some(Value::Object(keys(&o, &b, &t, false))).filter(|v| v.as_object().is_some_and(|m| !m.is_empty())),
+                    _ if o == b => t.cloned(),
+                    _ => o.or(t.filter(|_| t != b)).cloned(),
+                };
+                v.and_then(|v| out.insert(k.clone(), v));
+            }
+            out
+        }
+        if self.name == base.name {
+            self.name.clone_from(&theirs.name);
+        }
+        if self.description == base.description {
+            self.description.clone_from(&theirs.description);
+        }
+        self.extra = keys(&self.extra, &base.extra, &theirs.extra, true);
+    }
+}
+
 #[derive(Serialize, Deserialize)]
 struct ManifestBody {
     meta: VaultMeta,
@@ -78,6 +108,10 @@ pub struct Vault {
     dirty: BTreeSet<Hex>,
     deleted: BTreeSet<Hex>,
     meta_dirty: bool,
+    /// While `meta_dirty`: the server's details the change here started from (`VaultMeta::merge`). None in snapshots from
+    /// apps that didn't keep them, whose change then replaces the server's.
+    #[serde(default)]
+    base_meta: Option<VaultMeta>,
     /// For pending changes: the files of the version they started from, which the
     /// server keeps serving until the change is pushed.
     #[serde(default)]
@@ -158,6 +192,7 @@ impl Vault {
             dirty: BTreeSet::new(),
             deleted: BTreeSet::new(),
             meta_dirty: false,
+            base_meta: None,
             base_files: BTreeMap::new(),
             orphans: BTreeMap::new(),
             files_checked: 0,
@@ -384,7 +419,10 @@ impl Vault {
     }
 
     pub fn set_meta(&mut self, meta: VaultMeta) {
-        self.meta = meta;
+        let was = std::mem::replace(&mut self.meta, meta);
+        if !self.meta_dirty {
+            self.base_meta = Some(was);
+        }
         self.meta_dirty = true;
     }
 
@@ -412,7 +450,7 @@ impl Vault {
         self.deleted.len()
     }
 
-    /// Whether the vault's name or description changed here and wasn't pushed yet.
+    /// Whether the vault's name, description or templates changed here and wasn't pushed yet.
     pub fn meta_changed(&self) -> bool {
         self.meta_dirty
     }
@@ -781,6 +819,9 @@ impl Vault {
         }
         if !self.meta_dirty {
             self.meta = m.meta;
+        } else if let Some(base) = &mut self.base_meta {
+            self.meta.merge(base, &m.meta);
+            *base = m.meta;
         }
         self.roster = Some(roster);
         self.roster_hash = roster_hash;
@@ -975,6 +1016,7 @@ impl Vault {
             self.base_files.remove(d);
         }
         self.meta_dirty = false;
+        self.base_meta = None;
         self.exact_base |= self.dirty.is_empty() && self.deleted.is_empty();
     }
 

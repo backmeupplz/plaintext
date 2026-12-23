@@ -14,6 +14,7 @@ pub mod notes;
 #[cfg(feature = "passkey")]
 pub mod passkey;
 pub mod site;
+pub mod template;
 pub mod tools;
 pub mod vault;
 pub mod wifi;

@@ -636,7 +636,7 @@ fn unsent_text(c: &plaintext_ffi::UnsentChanges) -> String {
         lines.push(tf("{n} items deleted", &[("n", &c.deleted)]));
     }
     if c.renamed {
-        lines.push(t("The vault's name or description changed").to_string());
+        lines.push(t("The vault's name, description or templates changed").to_string());
     }
     lines.push(match c.unlisted {
         true => t("This device has the only copy of these changes, so they can't be recovered once dropped.").to_string(),

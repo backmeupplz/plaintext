@@ -39,6 +39,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
+import uniffi.plaintext_ffi.templateFromItem
 import uniffi.plaintext_ffi.NoteKind
 import uniffi.plaintext_ffi.WifiCode
 import uniffi.plaintext_ffi.notesBlocks
@@ -49,6 +50,7 @@ import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.AttachFile
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.DashboardCustomize
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.History
@@ -168,6 +170,8 @@ fun ItemDetail(ref: ItemRef) {
                     DropdownMenu(more, { more = false }) {
                         DropdownMenuItem({ Text(t("Share…")) }, { more = false; sharing = true }, leadingIcon = { Icon(Icons.Rounded.Share, null) })
                         DropdownMenuItem({ Text(t("Copy item link")) }, { more = false; model.copyLink(ref) }, leadingIcon = { Icon(Icons.Rounded.Link, null) })
+                        // Its fields, never what's in them: in its own vault when it can be, else where new items go.
+                        DropdownMenuItem({ Text(t("Save as template")) }, { more = false; model.newTemplate(templateFromItem(data), if (canEdit) ref.account to ref.vault else null) }, leadingIcon = { Icon(Icons.Rounded.DashboardCustomize, null) })
                         if (canEdit) DropdownMenuItem({ Text(t("Move to vault…")) }, { more = false; moving = true })
                         if (canEdit) DropdownMenuItem({ Text(if (data.archived) t("Unarchive") else t("Archive")) }, { more = false; model.setFlags(ref, data.favorite, !data.archived) }, leadingIcon = { Icon(Icons.Rounded.Archive, null) }, enabled = !flagging)
                         if (canEdit) DropdownMenuItem({ Text(t("Delete"), color = P.danger) }, { more = false; model.delete(ref, data.title) }, leadingIcon = { Icon(Icons.Rounded.Delete, null, tint = P.danger) })

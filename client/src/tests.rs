@@ -7675,3 +7675,109 @@ fn related_items_and_links_stay_within_access() {
     assert!(alice.find(&link(&ids[2])[..60], None).is_empty(), "a part of one finds nothing");
     let _ = std::fs::remove_file(path);
 }
+
+/// Templates (DESIGN "Item templates"): made on one device, there on the others and for everyone in the vault; changes
+/// made at once merge; an app from before them keeps them; items outlive them.
+#[test]
+fn own_templates() {
+    use plaintext_core::item::{Field, Section};
+    let (url, _path) = server();
+    let (ask, mut alice) = join(Http::new(&url), "alice", "alice pw", Some("first-run-code"), "laptop");
+    let code = alice.invite().unwrap();
+    let (_, mut bob) = join(Http::new(&url), "bob", "bob pw", Some(&code), "phone");
+    alice.sync().unwrap();
+    let fam = alice.create_vault("Family").unwrap();
+    alice.share_vault(&fam, "bob", Role::Reader, None).unwrap();
+    let field = |label: &str, kind: &str| Field { label: label.into(), kind: kind.into(), ..Default::default() };
+    let locker = Template { name: "Gym locker".into(), icon: "key".into(), sections: vec![Section { title: "Lock".into(), fields: vec![field("Combination", "concealed"), field("Row", "text")] }], ..Default::default() };
+    let id = plaintext_core::new_item_id();
+    alice.set_template_here(&fam, id, Some(locker.clone())).unwrap();
+    alice.sync_vault(&fam).unwrap();
+
+    // On her other device and for bob, who may only use it.
+    let mut phone = login(&url, "alice pw", &ask);
+    for s in [&mut phone, &mut bob] {
+        s.sync().unwrap();
+        assert_eq!(s.templates(), [(fam, id, locker.clone())]);
+    }
+    let refused = |r: Result<()>, why: &str| assert!(r.unwrap_err().to_string().contains(why), "{why}");
+    refused(bob.set_template_here(&fam, id, None), "only read");
+    refused(alice.set_template_here(&fam, plaintext_core::new_item_id(), Some(locker.clone())), "already has a template");
+
+    // An item from it, which stays as it is when the template is renamed, then deleted.
+    let it = Item { title: "Downtown".into(), ..locker.item() };
+    assert_eq!((it.kind.as_str(), it.icon.as_str()), ("Gym locker", "key"));
+    let iid = plaintext_core::new_item_id();
+    alice.put_item(&fam, iid, it.clone()).unwrap();
+
+    // Changes made on two devices at once: a rename of the vault, a new template and a rename of the first all stay.
+    phone.sync().unwrap();
+    let card = plaintext_core::new_item_id();
+    phone.set_template_here(&fam, card, Some(Template { name: "Company card".into(), kind: "card".into(), ..Default::default() })).unwrap();
+    phone.sync_vault(&fam).unwrap();
+    let mut meta = alice.vaults[&fam].meta.clone();
+    meta.name = "Home".into();
+    alice.rename_vault(&fam, meta).unwrap();
+    alice.set_template_here(&fam, id, Some(Template { name: "Lockers".into(), ..locker.clone() })).unwrap();
+    phone.set_template_here(&fam, card, Some(Template { name: "Work card".into(), kind: "card".into(), ..Default::default() })).unwrap();
+    phone.sync_vault(&fam).unwrap();
+    alice.sync_vault(&fam).unwrap();
+    phone.sync().unwrap();
+    for s in [&alice, &phone] {
+        assert_eq!(s.vaults[&fam].meta.name, "Home");
+        assert_eq!(s.templates().iter().map(|(_, _, t)| t.name.as_str()).collect::<Vec<_>>(), ["Lockers", "Work card"]);
+    }
+    // The same one changed on both: the change pushed last wins. Two new ones of one name both stay.
+    let twins = [plaintext_core::new_item_id(), plaintext_core::new_item_id()];
+    for (s, name, twin) in [(&mut phone, "Work card A", twins[0]), (&mut alice, "Work card B", twins[1])] {
+        s.set_template_here(&fam, card, Some(Template { name: name.into(), kind: "card".into(), ..Default::default() })).unwrap();
+        s.set_template_here(&fam, twin, Some(Template { name: "Twin".into(), ..Default::default() })).unwrap();
+    }
+    phone.sync_vault(&fam).unwrap();
+    alice.sync_vault(&fam).unwrap();
+    phone.sync().unwrap();
+    for s in [&mut alice, &mut phone] {
+        assert_eq!(s.templates().iter().map(|(_, _, t)| t.name.as_str()).collect::<Vec<_>>(), ["Lockers", "Twin", "Twin", "Work card B"]);
+    }
+    for i in twins {
+        alice.set_template_here(&fam, i, None).unwrap();
+    }
+    alice.sync_vault(&fam).unwrap();
+    phone.sync().unwrap();
+    // Deleted here while changed there: it stays. Deleted and untouched: it goes, on every device.
+    alice.set_template_here(&fam, card, None).unwrap();
+    phone.set_template_here(&fam, card, Some(Template { name: "Corporate card".into(), kind: "card".into(), ..Default::default() })).unwrap();
+    phone.sync_vault(&fam).unwrap();
+    alice.sync_vault(&fam).unwrap();
+    assert_eq!(alice.templates().len(), 2);
+    for i in [card, id] {
+        alice.set_template_here(&fam, i, None).unwrap();
+    }
+    alice.sync_vault(&fam).unwrap();
+    phone.sync().unwrap();
+    assert!(phone.templates().is_empty() && phone.vaults[&fam].meta.extra.is_empty());
+    let after = phone.vaults[&fam].get(&iid).unwrap();
+    assert_eq!((&after.kind, &after.icon, &after.sections), (&it.kind, &it.icon, &it.sections));
+
+    // An agent that may change everything there may use them, not change them.
+    alice.set_template_here(&fam, id, Some(locker.clone())).unwrap();
+    alice.sync_vault(&fam).unwrap();
+    let key = alice.create_agent("ci-bot").unwrap().0;
+    alice.share_vault(&fam, "ci-bot", Role::Writer, None).unwrap();
+    let mut agent = Session::login(Http::new(&url), &derive_agent(&key), "ci").unwrap();
+    agent.sync().unwrap();
+    assert_eq!(agent.templates().len(), 1);
+    refused(agent.set_template_here(&fam, id, None), "only people");
+
+    // Kept on the device: a change made offline goes out after a restart, merged.
+    let dir = testdir::dir().join("templates-offline");
+    alice.set_template_here(&fam, id, Some(Template { name: "Offline".into(), ..locker.clone() })).unwrap();
+    alice.save_local(&dir).unwrap();
+    phone.sync().unwrap();
+    phone.set_template_here(&fam, card, Some(Template { name: "Meanwhile".into(), ..Default::default() })).unwrap();
+    phone.sync_vault(&fam).unwrap();
+    let mut again = login(&url, "alice pw", &ask);
+    again.load_local(&dir).unwrap();
+    again.sync().unwrap();
+    assert_eq!(again.templates().iter().map(|(_, _, t)| t.name.as_str()).collect::<Vec<_>>(), ["Meanwhile", "Offline"]);
+}

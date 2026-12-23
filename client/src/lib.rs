@@ -11,6 +11,7 @@ use plaintext_core::api::*;
 use plaintext_core::crypto::{Derived, SecretKey, derive};
 use plaintext_core::identity::{Keyring, Me};
 use plaintext_core::item::{FileRef, Item};
+use plaintext_core::template::{self, Template};
 use plaintext_core::{Account, Content, LinkNote, Vault, VaultMeta};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -3132,6 +3133,30 @@ impl<T: AsyncTransport> Session<T> {
         let mut meta = self.vaults.get(id).ok_or(Error::NotFound("that vault".into()))?.meta.clone();
         meta.name = name.trim().into();
         self.rename_vault_async(id, meta).await
+    }
+
+    /// Every vault's templates (`template::list`), by name.
+    pub fn templates(&self) -> Vec<(Hex, Hex, Template)> {
+        let mut out: Vec<(Hex, Hex, Template)> = self.vaults.iter().flat_map(|(v, x)| template::list(&x.meta).into_iter().map(|(id, t)| (*v, id, t))).collect();
+        out.sort_by_cached_key(|(v, id, t)| (t.name.to_lowercase(), *v, *id));
+        out
+    }
+
+    /// Save a template in `vault` as `id`, or with None delete it, on this device only: the vault's next sync
+    /// (`sync_vault`) sends it, as `put_item_here`'s. Whoever may change the vault's items may change its templates,
+    /// but no agent: what people are asked to type, and where it's shown, is theirs to say (DESIGN "Item templates").
+    pub fn set_template_here(&mut self, vault: &Hex, id: Hex, t: Option<Template>) -> Result<()> {
+        if self.keyring.owner.is_some() {
+            return Err(Error::Refused("only people make, change and delete templates".into()));
+        }
+        self.may_write(vault)?;
+        let mut meta = self.vaults[vault].meta.clone();
+        match t {
+            Some(t) => template::put(&mut meta, id, t).map_err(|e| Error::Refused(e.into()))?,
+            None if !template::remove(&mut meta, &id) => return Ok(()),
+            None => {}
+        }
+        self.change_here(vault, |v| v.set_meta(meta)).map(|_| ())
     }
 
     /// Refused, when `username` isn't in it already, for the Account vault, which

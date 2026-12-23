@@ -634,6 +634,22 @@ fn the_web_app_signs_up_and_edits_items() {
     assert_eq!((got.title.as_str(), got.history.len(), got.created), ("Visa Gold", 1, edited.created));
     assert!(run(put_item(&mut s, &vault, None, true, "not json")).is_err());
 
+    // A template made from it: its fields, not its values; another item from that; then without it.
+    let j = crate::extension::template_from_item(serde_json::to_string(&got).unwrap()).unwrap();
+    assert!(!j.contains("4111"));
+    let mut t: Value = serde_json::from_str(&j).unwrap();
+    t["name"] = "Work card".into();
+    let tid = t["id"].as_str().unwrap().to_string();
+    save_template(&mut s, &vault, &tid, Some(&t.to_string())).unwrap();
+    let listed = vaults(&s)[0]["templates"][0].clone();
+    assert_eq!((listed["name"].as_str(), listed["kind"].as_str(), listed["id"].as_str()), (Some("Work card"), Some("card"), Some(tid.as_str())));
+    let made: Item = serde_json::from_str(&crate::extension::item_from_template(listed.to_string()).unwrap()).unwrap();
+    assert_eq!((made.kind.as_str(), made.sections.len(), made.title.as_str()), ("card", 1, ""));
+    assert!(save_template(&mut s, &vault, &tid, Some("nope")).is_err());
+    save_template(&mut s, &vault, &tid, None).unwrap();
+    run(push_vault(&mut s, &vault)).unwrap();
+    assert_eq!(vaults(&s)[0]["templates"], json!([]));
+
     // Favorite, archive, Recently Deleted, and back; then for good.
     run(set_flags(&mut s, &vault, &id, true, false)).unwrap();
     assert_eq!(items(&s, "", "all", None)[0]["id"], id);

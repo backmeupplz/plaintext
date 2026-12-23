@@ -602,6 +602,68 @@ final class AutoFillTests: XCTestCase {
         XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 10), "a link opens in the browser")
     }
 
+    /// Your own item templates (TEMPLATES=1): one from an item, one from scratch, an item from it, and the template deleted.
+    func testOwnTemplates() throws {
+        try signIn(autoFill: false)
+        func any(_ label: String) -> XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", label, label + ", ")).firstMatch }
+        func newItem() { wait(app.buttons["New item"]).tap() }
+        func reach(_ e: XCUIElement) -> XCUIElement {
+            for _ in 0..<5 where !(e.exists && e.isHittable) { app.swipeUp() }
+            return wait(e)
+        }
+        func rename(_ field: XCUIElement, _ to: String) {
+            wait(field).tap()
+            field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: (field.value as? String ?? "").count) + to)
+        }
+        // From the card: its fields without what's in them.
+        wait(app.staticTexts["Visa"]).tap()
+        wait(app.buttons["More actions"].firstMatch).tap()
+        wait(app.buttons["Save as template"]).tap()
+        _ = wait(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Items made from it are of the kind Credit Card.'")).firstMatch)
+        XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "value CONTAINS '4242' AND elementType == %d", XCUIElement.ElementType.textField.rawValue)).firstMatch.exists)
+        rename(app.textFields["Name"], "Corporate card")
+        shot("template-card")
+        app.buttons["Save"].tap()
+        if !app.buttons["New item"].waitForExistence(timeout: 5) || !app.buttons["New item"].isHittable { app.navigationBars.buttons.firstMatch.tap() }
+        // From scratch, refused under a built-in kind's name.
+        newItem()
+        reach(app.buttons["New template"]).tap()
+        rename(app.textFields["Name"], "Login")
+        app.buttons["Plane"].tap()
+        // The item's own sheet is under this one, with its Save.
+        let save = app.navigationBars["New template"].buttons["Save"]
+        save.tap()
+        _ = wait(app.staticTexts["A built-in kind of item has that name."])
+        rename(app.textFields["Name"], "Boarding pass")
+        rename(app.textFields["Label"].firstMatch, "Gate")
+        shot("template-new")
+        save.tap()
+        XCTAssertTrue(app.textFields["Name"].waitForNonExistence(timeout: 10))
+        _ = reach(any("Corporate card"))
+        shot("template-picker")
+        reach(any("Boarding pass")).tap()
+        wait(app.textFields["Title"]).tap()
+        app.typeText("Rome")
+        shot("template-item")
+        app.buttons["Save"].tap()
+        _ = wait(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Boarding pass'")).firstMatch)
+        shot("template-made")
+        if !app.buttons["New item"].isHittable { app.navigationBars.buttons.firstMatch.tap() }
+        // Deleted, its item stays.
+        newItem()
+        reach(app.buttons["Options for Boarding pass"]).tap()
+        wait(app.buttons["Delete"].firstMatch).tap()
+        _ = wait(app.staticTexts["Items made from it stay as they are."])
+        shot("template-delete")
+        app.buttons.matching(identifier: "Delete").allElementsBoundByIndex.last?.tap()
+        XCTAssertTrue(app.buttons["Options for Boarding pass"].waitForNonExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Options for Corporate card"].exists)
+        app.buttons["Cancel"].tap()
+        wait(app.staticTexts["Rome"].firstMatch).tap()
+        _ = wait(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Boarding pass'")).firstMatch)
+        shot("template-stays")
+    }
+
     /// *Generate key* in a new SSH Key item, *Import key* in another with a passphrase (a wrong one first), and what the
     /// item's page offers. autofill.sh checks both keys with ssh-keygen (SSH=1).
     func testSSHKeys() throws {

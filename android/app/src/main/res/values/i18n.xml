@@ -9,6 +9,7 @@
     <string name="t_bc56cad27081">1Password\'s export file doesn\'t include passkeys. To bring them over, use Import from another app.</string>
     <string name="t_d43bd2456535">A Bitwarden JSON file, which most password managers can import. It leaves out attachments, passkeys, tags, password history, earlier versions and vault names. Archived items come out like the rest, and cards, identities and other kinds become logins that keep their fields but not their section headings.</string>
     <string name="t_834eadb2daef">A YubiKey or another FIDO2 key, over NFC or USB</string>
+    <string name="t_e92a50e2ab01">A built-in kind of item has that name.</string>
     <string name="t_4e4f900a1f7f">A domain, an IP address or a Tailscale name, with a port if it needs one.</string>
     <string name="t_3692452127d8">A long, memorable password</string>
     <string name="t_5a49c65e52fc">A new session of {name} wants to open a vault and checks with you first. Allow it only if you just started it, or expected it to run now.</string>
@@ -16,6 +17,8 @@
     <string name="t_c79e3e723924">A notice from {server}</string>
     <string name="t_f10f7761d746">A shared vault that counts against your storage is deleted for everyone if none of the others has room for it, unless you created it, still own it and this device can open it: then your account can\'t be deleted until one of them has room or you remove them.</string>
     <string name="t_780ac747cad2">A signature didn\'t check out, so the server may have altered something.</string>
+    <string name="t_8240969a1688">A template can have up to 100 fields.</string>
+    <string name="t_1351db22bc4a">A template needs a name.</string>
     <string name="t_37ce845ade0b">A vault needs a name.</string>
     <string name="t_a5be70857729">API Credential</string>
     <string name="t_c8e29244e792">API Credentials</string>
@@ -99,6 +102,8 @@
     <string name="t_e24f1bebec65">Breached</string>
     <string name="t_32f11636b4c3">Breached sites</string>
     <string name="t_c562731191ed">CSV (Chrome, Firefox, Safari, others)</string>
+    <string name="t_adab5090ac6a">Calendar</string>
+    <string name="t_4da9c9af9631">Camera</string>
     <string name="t_0718f49a798c">Can change</string>
     <string name="t_cb0ab3da0580">Can edit</string>
     <string name="t_d4cf1dd0eacb">Can manage</string>
@@ -135,8 +140,10 @@
     <string name="t_67300d0fed7c">Clear search</string>
     <string name="t_8aada769e95e">Clear the generator history?</string>
     <string name="t_382b0e9ec08a">Clear {name}\'s activity?</string>
+    <string name="t_04f6b3ea183e">Clock</string>
     <string name="t_bbfa773e5a63">Close</string>
     <string name="t_aee97edd2a89">Commas</string>
+    <string name="t_924645b3e345">Computer</string>
     <string name="t_8a75be69cfaf">Confirm it\'s you to add an account</string>
     <string name="t_b37456c4530b">Contact</string>
     <string name="t_2e02623966f9">Continue</string>
@@ -213,6 +220,7 @@
     <string name="t_a9661e7d084d">Delete team</string>
     <string name="t_aa6962386145">Delete the passkey for {site}</string>
     <string name="t_cd01127c8e8c">Delete the passkey for {site}?</string>
+    <string name="t_b0378a65eef1">Delete the template {name}?</string>
     <string name="t_7e45f4b0e89d">Delete this link?</string>
     <string name="t_7e48e97344a6">Delete {team}?</string>
     <string name="t_1828a843f74a">Delete {title} for good?</string>
@@ -250,6 +258,7 @@
     <string name="t_9cc2cae2104f">Ed25519 (recommended)</string>
     <string name="t_5301648dcf6b">Edit</string>
     <string name="t_18466dfaa7f0">Edit and delete</string>
+    <string name="t_8ebcef59970b">Edit template</string>
     <string name="t_978e8c33224d">Edited</string>
     <string name="t_84add5b29527">Email</string>
     <string name="t_edd7b6fb8191">Emergency Kit</string>
@@ -259,6 +268,8 @@
     <string name="t_d206b24e5dc4">Enter your Secret Key</string>
     <string name="t_1378167d5266">Enter your password</string>
     <string name="t_ee0137b66e2b">Every vault</string>
+    <string name="t_87dfa7a708a1">Everyone in this vault can use it.</string>
+    <string name="t_4ab362c19c4f">Everyone in {vault} loses it. Items made from it stay as they are.</string>
     <string name="t_57010e2e5885">Everyone on this server</string>
     <string name="t_59dba69289bd">Everything, as someone who can view</string>
     <string name="t_3a0e54982d6e">Expired or expiring soon</string>
@@ -299,6 +310,7 @@
     <string name="t_865b0fe951d0">From the person who invited you. It also confirms who they are.</string>
     <string name="t_ba358d217d80">From your identities</string>
     <string name="t_eeb692087d62">Full name</string>
+    <string name="t_e3e82846c325">Game</string>
     <string name="t_50df436e74d9">Gave {name} more vaults</string>
     <string name="t_3515f158b978">Generate a password</string>
     <string name="t_e147cd52f39d">Generate a username</string>
@@ -320,6 +332,7 @@
     <string name="t_171a0606f7c7">Group</string>
     <string name="t_d4783e0f2521">Hand over</string>
     <string name="t_843b701e41fa">Hand over the team</string>
+    <string name="t_2a37335eebda">Heart</string>
     <string name="t_d4c2792a7245">Hidden</string>
     <string name="t_34d8b60fe253">Hide</string>
     <string name="t_766f17317e82">Hide QR code</string>
@@ -329,9 +342,11 @@
     <string name="t_90ccd6497400">History</string>
     <string name="t_9dfa561d1653">Hold the key to the back of the phone, or plug it in and touch it when it blinks.</string>
     <string name="t_765da6aa6646">Hold your key to the back of the phone, or plug it in and touch it when it blinks.</string>
+    <string name="t_70f8bb9a8a53">Home</string>
     <string name="t_c983a1551dcb">Hostname</string>
     <string name="t_6c1d83e2a5a4">Hyphens</string>
     <string name="t_e81566a5d524">IBAN</string>
+    <string name="t_716f63b96e0c">Icon</string>
     <string name="t_9d2c70630887">Identification</string>
     <string name="t_42c248d3ebfc">Identities</string>
     <string name="t_7e5a975b6add">Identity</string>
@@ -390,6 +405,9 @@
     <string name="t_984ca5b535a7">It\'s taken off this item on all your devices.</string>
     <string name="t_ecdda59aea5e">Item</string>
     <string name="t_44d25b5d1b6d">Items</string>
+    <string name="t_1a48efd5a72b">Items already made from it don’t change.</string>
+    <string name="t_bcb67d390f8c">Items made from it are of the kind {kind}.</string>
+    <string name="t_550c10902847">Items made from it stay as they are.</string>
     <string name="t_48ed1bb3eb9d">Items people send you and your agents’ requests show up here.</string>
     <string name="t_2b9bbc858fe5">Its child agent goes too, with its copies.</string>
     <string name="t_b08f6a6847b7">Its key stops working everywhere and its copies are deleted. This can\'t be undone.</string>
@@ -419,8 +437,10 @@
     <string name="t_d4d9e382a983">Keep editing</string>
     <string name="t_7316dde8553a">Keep holding the key…</string>
     <string name="t_af3e5291ec27">Keep importing</string>
+    <string name="t_c67dd20ee842">Key</string>
     <string name="t_bf0336c8effb">Key PIN</string>
     <string name="t_ed21aabe68df">Keys and the server enforce which vaults it\'s in, what it may change, Add new items only, and Ask me first.</string>
+    <string name="t_74341e3c271d">Label</string>
     <string name="t_89b86ab0e66f">Language</string>
     <string name="t_0af7f0ba1684">Last active {date}</string>
     <string name="t_adec36a821f8">Last name</string>
@@ -453,6 +473,7 @@
     <string name="t_c83d0c201562">Look for Passwords, passkeys and accounts in the system settings, and turn on Plaintext there.</string>
     <string name="t_595d824f5a07">Lowercase letters, digits, dots, dashes or underscores. People share vaults with you by this name.</string>
     <string name="t_2cacb9081128">Made by an older version of Plaintext, so what it shows is unknown.</string>
+    <string name="t_92379cbb8ecf">Mail</string>
     <string name="t_5835f188d452">Make a team</string>
     <string name="t_c9d9d1a647e2">Make an invite link instead</string>
     <string name="t_10c0592387a7">Make another vault to share first.\n\nYour Account vault can\'t be shared: it holds the login for your Plaintext account.</string>
@@ -495,6 +516,7 @@
         <item quantity="other">Moved {n} items to {name}.</item>
     </plurals>
     <string name="t_b04682a6f189">Moved {title} to Recently Deleted</string>
+    <string name="t_131260cbfbb0">Music</string>
     <string name="t_666118662328">My own server</string>
     <string name="t_709a23220f2c">Name</string>
     <string name="t_3ffc260813f0">Name on account</string>
@@ -511,6 +533,7 @@
     <string name="t_90b8afc8b2b7">New recovery codes</string>
     <string name="t_f1473aca0d09">New recovery codes?</string>
     <string name="t_ea053b953491">New team vault</string>
+    <string name="t_865095cff927">New template</string>
     <string name="t_f8658c6b97aa">New vault</string>
     <string name="t_33b6b7f7b3e5">New {kind}</string>
     <string name="t_c864fd9d1b4b">Next: {code}</string>
@@ -572,12 +595,14 @@
     <string name="t_1793414f8d9c">Only do this for a code on a screen in front of you. Someone who shows you a code, on a call say, is trying to get into your account. That device gets your username and Secret Key, and still needs your password.</string>
     <string name="t_f09bdfd40d53">Only items tagged (optional)</string>
     <string name="t_5ac940e3ed9f">Only one view</string>
+    <string name="t_77ded87dd54a">Only people make, change and delete templates.</string>
     <string name="t_5e9c82da86d0">Only your own agents can ask for access, so this request can\'t be granted here.</string>
     <string name="t_cf9b77061f7b">Open</string>
     <string name="t_f7efa82ae57c">Open Plaintext and sign in again.</string>
     <string name="t_adc40633dcb5">Open Plaintext and sign in first.</string>
     <string name="t_ef1fb3944d85">Open Plaintext with your {name} instead of typing your password each time. This doesn\'t store your password; the keys stay in this phone\'s secure hardware.</string>
     <string name="t_dc6c9d5d4976">Open this version</string>
+    <string name="t_b0b3950a249e">Options for {name}</string>
     <string name="t_26db1e94e3de">Or a recovery code</string>
     <string name="t_9f45bca90edf">Or show this device\'s code. On the new one, choose Scan your Emergency Kit or another device.</string>
     <string name="t_8834f28507a4">Other logins</string>
@@ -617,6 +642,7 @@
     <string name="t_5c7c522110b7">Pick at least one item for the child agent.</string>
     <string name="t_e2e7e00c61f6">Pick at least one vault for the agent.</string>
     <string name="t_cc561c1ef1b3">Pick the server that keeps your encrypted vaults. You can add accounts on other servers later.</string>
+    <string name="t_c32a0147f2e4">Place</string>
     <string name="t_0fdea0ba2c3d">Plaintext Cloud</string>
     <string name="t_32aa87251115">Plaintext already has a passkey for this account on {site}. Sign in with that one.</string>
     <string name="t_17c87f1e9e4c">Plaintext also locks when the screen turns off, and it never appears in screenshots, screen recordings or the recent apps view.</string>
@@ -658,6 +684,7 @@
     <string name="t_cbcea61077d2">Plaintext was interrupted, and the passkey may have been saved anyway. Try signing in with it before you make another.</string>
     <string name="t_2203cf167fc3">Plaintext was interrupted. Try again.</string>
     <string name="t_ae2f98a099fe">Plan</string>
+    <string name="t_a59e151e43c3">Plane</string>
     <string name="t_fe035157cda2">Port</string>
     <string name="t_5b221e9c2a45">Print</string>
     <string name="t_c8f7f40f9c43">Print the Emergency Kit</string>
@@ -723,6 +750,7 @@
     <string name="t_6d7f06441ea4">Same as this device</string>
     <string name="t_efc007a393f6">Save</string>
     <string name="t_cb2425a779bc">Save as PDF</string>
+    <string name="t_e438319cba9a">Save as template</string>
     <string name="t_97ff73fee01c">Save file…</string>
     <string name="t_dce547332da6">Save private key…</string>
     <string name="t_1930c007dc79">Save the Emergency Kit as PDF</string>
@@ -755,6 +783,7 @@
     <string name="t_2969a1865c85">Secret Key</string>
     <string name="t_682637254328">Secret Key {key}</string>
     <string name="t_04383143da60">Secrets go into commands, never shown to it</string>
+    <string name="t_75e2b3c1f8d7">Section name</string>
     <string name="t_eb0f7e17baa7">Secure Note</string>
     <string name="t_5806498fae8f">Secure Notes</string>
     <string name="t_f25ce1b8a399">Security</string>
@@ -840,6 +869,7 @@
     <string name="t_57821e0d59aa">Sort by recently changed</string>
     <string name="t_22a35fbebff4">Source code</string>
     <string name="t_9b584b52b284">Spaces</string>
+    <string name="t_85a7de6e2705">Star</string>
     <string name="t_f70345192d6e">Start with the server your account is on. Your Emergency Kit names it.</string>
     <string name="t_a72502067518">State</string>
     <string name="t_46edb354afc5">Still connecting to {server}…</string>
@@ -934,6 +964,7 @@
     <string name="t_71583fc9c71b">The key wasn\'t touched in time. Try again.</string>
     <string name="t_3ddeeaac9af3">The key\'s own FIDO2 PIN, not your password.</string>
     <string name="t_0ff19029c057">The key\'s own FIDO2 PIN, not your password: the key asks for it before it makes a login. Leave it empty if your key has none.</string>
+    <string name="t_6ad87aa494ca">The kind’s own icon</string>
     <string name="t_2c4adbdded4e">The lists of breached sites and of sites that take passkeys come from Have I Been Pwned and 2factorauth (CC BY 4.0).</string>
     <string name="t_55beb5715c0b">The numbers match</string>
     <string name="t_cd0500945c03">The ones you have now stop working</string>
@@ -946,9 +977,10 @@
     <string name="t_dd8dcb33bfa5">The server won\'t take this vault\'s changes in one request, so it stays here until it does.</string>
     <string name="t_71dd91e0b726">The session of the account you moved it to ended. Unlock Plaintext again.</string>
     <string name="t_e0b8e088f895">The tag changed on this device, but {vaults} didn\'t take it yet. The next sync tries again.</string>
+    <string name="t_2472261812cd">The username, password, websites and one-time code are always there.</string>
     <string name="t_bd8d0b0fe173">The vault gets a new key, so its key can\'t open anything added from now on.</string>
     <string name="t_69ade085c307">The vault gets a new key, so they can\'t open anything added from now on. Anything they already saw may still be on their devices.</string>
-    <string name="t_737972491c2e">The vault\'s name or description changed</string>
+    <string name="t_d80a0fe4a46c">The vault\'s name, description or templates changed</string>
     <string name="t_849faea67a53">Their passwords are different. The one you keep stays in use, and the others go to its password history.</string>
     <string name="t_7ddd5e45802e">Their username</string>
     <string name="t_6f6381adb921">Then only a key asked by the device signing in (the Plaintext CLI, the browser extension, the Plaintext apps, or the web app at your server\'s own address), or a recovery code, finishes a sign-in, so nobody can trick you into approving theirs. An iPad then needs a recovery code to sign in, except on Plaintext Cloud. Turning it on signs out the devices your key didn\'t let in.</string>
@@ -1032,9 +1064,11 @@
     <string name="t_b9aeca2d5897">This site offers two-factor authentication. Add a one-time code.</string>
     <string name="t_16fb3eab477c">This site takes passkeys. You can make one in your account’s settings there.</string>
     <string name="t_cad9c4dace88">This takes you and your agents out of the vault. If nobody else uses it, it\'s deleted with everything in it.</string>
+    <string name="t_c7477d1774f3">This vault already has a template with that name.</string>
     <string name="t_1e2922868b61">This vault can’t be shared: it holds the login for your Plaintext account, with its Secret Key.</string>
     <string name="t_bd0299a63ac9">This vault changed meanwhile. Try again.</string>
     <string name="t_02a5d006ecb4">This vault has no other items to add.</string>
+    <string name="t_dd5c24b3f786">This vault has no room for more templates.</string>
     <string name="t_da8cd8beacda">This vault is shared with you again. Sync to see whether these changes can be sent.</string>
     <string name="t_3f0c26659f3f">This vault wasn\'t shared by this agent\'s owner, so the agent doesn\'t trust it.</string>
     <string name="t_22dbc634c4d1">This version can\'t be read.</string>
@@ -1176,14 +1210,18 @@
     <string name="t_3b4958302623">Your session ended.</string>
     <string name="t_6b3318a9e02f">Your share links</string>
     <string name="t_ec097608b5df">Your subscription for it is cancelled, so it runs out unless its owner subscribes.</string>
+    <string name="t_adcfed38b9b5">Your templates</string>
     <string name="t_ab44f81632a7">Your verification code</string>
     <string name="t_7afa037bb198">You’re in {owner}’s team {team} now.</string>
     <string name="t_b3996dd8e26f">You’re in {owner}’s team {team}, its payment ran out on {date}.</string>
     <string name="t_ba80dc88d7f4">You’re in {owner}’s team {team}, not paid for yet.</string>
     <string name="t_b4de7e671bd3">You’re in {owner}’s team {team}, paid until {date}.</string>
     <string name="t_d876be87a5f8">You’ve left {team}.</string>
+    <string name="t_1786e2041e3b">a built-in kind of item has that name</string>
     <string name="t_879f458ff8e6">a name has lowercase letters, digits, dots, dashes or underscores</string>
     <string name="t_d244b6ffe704">a team needs a name and seats</string>
+    <string name="t_87b0730b5b0d">a template can have up to 100 fields</string>
+    <string name="t_97c178f0c94a">a template needs a name</string>
     <string name="t_1e8a71ec9a58">a vault needs a name</string>
     <string name="t_d4572e4b743d">adds items</string>
     <string name="t_67d57850a64e">agent of {name}</string>
@@ -1219,6 +1257,7 @@
     <string name="t_5eef0df48609">on {server}</string>
     <string name="t_bc9b5f0a6324">only a vault\'s owners can give it to an agent</string>
     <string name="t_08fd9d1f530b">only an agent makes child agents (people make agents)</string>
+    <string name="t_a5dac9672f7a">only people make, change and delete templates</string>
     <string name="t_a3404013c754">passport</string>
     <string name="t_5baa61e4c9b9">password</string>
     <string name="t_36b848c24faf">pick at least one item for the child agent</string>
@@ -1238,6 +1277,7 @@
     <string name="t_a03c1148dd6c">that isn\'t a team</string>
     <string name="t_c0bab1d5d917">that isn\'t this account\'s username, so nothing was deleted</string>
     <string name="t_c31327a72526">that item is malformed</string>
+    <string name="t_b4b823a14ee1">that template is malformed</string>
     <string name="t_7a740882e884">that version is unreadable</string>
     <string name="t_5bf0143c4dcb">the account\'s login hasn\'t reached your Account vault on the server yet</string>
     <string name="t_63befe3f3a67">the security key\'s secret has the wrong length</string>
@@ -1253,6 +1293,8 @@
     <string name="t_963ffcef2077">this page has no web address to save</string>
     <string name="t_a378c8a1b8d8">this sign-in is finished already</string>
     <string name="t_314083f30828">this sign-in\'s saved state is damaged; sign in again</string>
+    <string name="t_e5475ec9fbd8">this vault already has a template with that name</string>
+    <string name="t_2005a5cf4540">this vault has no room for more templates</string>
     <string name="t_b798a191169a">until {date}</string>
     <string name="t_50878a305d70">vault.example.com</string>
     <string name="t_86a28d88f007">wifi</string>

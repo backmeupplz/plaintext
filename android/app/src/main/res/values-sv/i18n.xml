@@ -9,6 +9,7 @@
     <string name="t_bc56cad27081">1Passwords exportfil innehåller inte lösennycklar. Om du vill flytta över dem använder du Importera från en annan app.</string>
     <string name="t_d43bd2456535">En Bitwarden-JSON-fil, som de flesta lösenordshanterare kan importera. Den utelämnar bilagor, lösennycklar, taggar, lösenordshistorik, tidigare versioner och valvnamn. Arkiverade objekt exporteras som de övriga, och kort, identiteter och andra typer blir inloggningar som behåller sina fält men inte sina avsnittsrubriker.</string>
     <string name="t_834eadb2daef">En YubiKey eller en annan FIDO2-nyckel, via NFC eller USB</string>
+    <string name="t_e92a50e2ab01">En inbyggd typ av objekt har redan det namnet.</string>
     <string name="t_4e4f900a1f7f">En domän, en IP-adress eller ett Tailscale-namn, med port om det behövs.</string>
     <string name="t_3692452127d8">Ett långt lösenord som är lätt att minnas</string>
     <string name="t_5a49c65e52fc">En ny session av {name} vill öppna ett valv och frågar dig först. Tillåt den bara om du nyss startade den eller väntade dig att den skulle köras nu.</string>
@@ -16,6 +17,8 @@
     <string name="t_c79e3e723924">Ett meddelande från {server}</string>
     <string name="t_f10f7761d746">Ett delat valv som räknas mot ditt lagringsutrymme raderas för alla om ingen av de andra har plats för det, utom om du skapade det, fortfarande äger det och den här enheten kan öppna det: då kan ditt konto inte raderas förrän någon av dem har plats eller du tar bort dem.</string>
     <string name="t_780ac747cad2">En signatur stämde inte, så servern kan ha ändrat något.</string>
+    <string name="t_8240969a1688">En mall kan ha upp till 100 fält.</string>
+    <string name="t_1351db22bc4a">En mall behöver ett namn.</string>
     <string name="t_37ce845ade0b">Ett valv behöver ett namn.</string>
     <string name="t_a5be70857729">API-inloggningsuppgifter</string>
     <string name="t_c8e29244e792">API-inloggningsuppgifter</string>
@@ -99,6 +102,8 @@
     <string name="t_e24f1bebec65">Läckta</string>
     <string name="t_32f11636b4c3">Webbplatser med dataläckor</string>
     <string name="t_c562731191ed">CSV (Chrome, Firefox, Safari, andra)</string>
+    <string name="t_adab5090ac6a">Kalender</string>
+    <string name="t_4da9c9af9631">Kamera</string>
     <string name="t_0718f49a798c">Kan ändra</string>
     <string name="t_cb0ab3da0580">Kan redigera</string>
     <string name="t_d4cf1dd0eacb">Kan hantera</string>
@@ -135,8 +140,10 @@
     <string name="t_67300d0fed7c">Rensa sökning</string>
     <string name="t_8aada769e95e">Rensa generatorns historik?</string>
     <string name="t_382b0e9ec08a">Rensa aktiviteten för {name}?</string>
+    <string name="t_04f6b3ea183e">Klocka</string>
     <string name="t_bbfa773e5a63">Stäng</string>
     <string name="t_aee97edd2a89">Kommatecken</string>
+    <string name="t_924645b3e345">Dator</string>
     <string name="t_8a75be69cfaf">Bekräfta att det är du för att lägga till ett konto</string>
     <string name="t_b37456c4530b">Kontakt</string>
     <string name="t_2e02623966f9">Fortsätt</string>
@@ -213,6 +220,7 @@
     <string name="t_a9661e7d084d">Radera team</string>
     <string name="t_aa6962386145">Radera lösennyckeln för {site}</string>
     <string name="t_cd01127c8e8c">Radera lösennyckeln för {site}?</string>
+    <string name="t_b0378a65eef1">Radera mallen {name}?</string>
     <string name="t_7e45f4b0e89d">Radera länken?</string>
     <string name="t_7e48e97344a6">Radera {team}?</string>
     <string name="t_1828a843f74a">Radera {title} för gott?</string>
@@ -250,6 +258,7 @@
     <string name="t_9cc2cae2104f">Ed25519 (rekommenderas)</string>
     <string name="t_5301648dcf6b">Redigera</string>
     <string name="t_18466dfaa7f0">Redigera och radera</string>
+    <string name="t_8ebcef59970b">Redigera mall</string>
     <string name="t_978e8c33224d">Redigerat</string>
     <string name="t_84add5b29527">E-post</string>
     <string name="t_edd7b6fb8191">Nödkit</string>
@@ -259,6 +268,8 @@
     <string name="t_d206b24e5dc4">Ange din hemliga nyckel</string>
     <string name="t_1378167d5266">Ange ditt lösenord</string>
     <string name="t_ee0137b66e2b">Alla valv</string>
+    <string name="t_87dfa7a708a1">Alla i det här valvet kan använda den.</string>
+    <string name="t_4ab362c19c4f">Alla i {vault} förlorar den. Objekt som skapats från den förblir som de är.</string>
     <string name="t_57010e2e5885">Alla på den här servern</string>
     <string name="t_59dba69289bd">Allt, som någon som kan visa</string>
     <string name="t_3a0e54982d6e">Har gått ut eller går snart ut</string>
@@ -299,6 +310,7 @@
     <string name="t_865b0fe951d0">Från den som bjöd in dig. Den bekräftar också vem personen är.</string>
     <string name="t_ba358d217d80">Från dina identiteter</string>
     <string name="t_eeb692087d62">Fullständigt namn</string>
+    <string name="t_e3e82846c325">Spel</string>
     <string name="t_50df436e74d9">Gav {name} fler valv</string>
     <string name="t_3515f158b978">Generera ett lösenord</string>
     <string name="t_e147cd52f39d">Generera ett användarnamn</string>
@@ -320,6 +332,7 @@
     <string name="t_171a0606f7c7">Grupp</string>
     <string name="t_d4783e0f2521">Överlåt</string>
     <string name="t_843b701e41fa">Överlåt teamet</string>
+    <string name="t_2a37335eebda">Hjärta</string>
     <string name="t_d4c2792a7245">Dold</string>
     <string name="t_34d8b60fe253">Dölj</string>
     <string name="t_766f17317e82">Dölj QR-kod</string>
@@ -329,9 +342,11 @@
     <string name="t_90ccd6497400">Historik</string>
     <string name="t_9dfa561d1653">Håll säkerhetsnyckeln mot telefonens baksida, eller anslut den och rör vid den när den blinkar.</string>
     <string name="t_765da6aa6646">Håll säkerhetsnyckeln mot telefonens baksida, eller anslut den och rör vid den när den blinkar.</string>
+    <string name="t_70f8bb9a8a53">Hus</string>
     <string name="t_c983a1551dcb">Värdnamn</string>
     <string name="t_6c1d83e2a5a4">Bindestreck</string>
     <string name="t_e81566a5d524">IBAN</string>
+    <string name="t_716f63b96e0c">Ikon</string>
     <string name="t_9d2c70630887">Identifiering</string>
     <string name="t_42c248d3ebfc">Identiteter</string>
     <string name="t_7e5a975b6add">Identitet</string>
@@ -390,6 +405,9 @@
     <string name="t_984ca5b535a7">Den tas bort från objektet på alla dina enheter.</string>
     <string name="t_ecdda59aea5e">Objekt</string>
     <string name="t_44d25b5d1b6d">Objekt</string>
+    <string name="t_1a48efd5a72b">Objekt som redan skapats från den ändras inte.</string>
+    <string name="t_bcb67d390f8c">Objekt som skapas från den är av typen {kind}.</string>
+    <string name="t_550c10902847">Objekt som skapats från den förblir som de är.</string>
     <string name="t_48ed1bb3eb9d">Objekt som andra skickar till dig och dina agenters förfrågningar visas här.</string>
     <string name="t_2b9bbc858fe5">Dess underagent försvinner också, med sina kopior.</string>
     <string name="t_b08f6a6847b7">Dess nyckel slutar fungera överallt och dess kopior raderas. Det går inte att ångra.</string>
@@ -419,8 +437,10 @@
     <string name="t_d4d9e382a983">Fortsätt redigera</string>
     <string name="t_7316dde8553a">Fortsätt hålla säkerhetsnyckeln mot telefonen…</string>
     <string name="t_af3e5291ec27">Fortsätt importera</string>
+    <string name="t_c67dd20ee842">Nyckel</string>
     <string name="t_bf0336c8effb">Säkerhetsnyckelns PIN-kod</string>
     <string name="t_ed21aabe68df">Nycklarna och servern upprätthåller vilka valv den finns i, vad den får ändra, Lägg till nya objekt och Fråga mig först.</string>
+    <string name="t_74341e3c271d">Etikett</string>
     <string name="t_89b86ab0e66f">Språk</string>
     <string name="t_0af7f0ba1684">Senast aktiv {date}</string>
     <string name="t_adec36a821f8">Efternamn</string>
@@ -453,6 +473,7 @@
     <string name="t_c83d0c201562">Leta efter Lösenord, lösennycklar och konton i systeminställningarna och slå på Plaintext där.</string>
     <string name="t_595d824f5a07">Gemener, siffror, punkter, bindestreck eller understreck. Andra delar valv med dig via det här namnet.</string>
     <string name="t_2cacb9081128">Skapad av en äldre version av Plaintext, så det är okänt vad den visar.</string>
+    <string name="t_92379cbb8ecf">Post</string>
     <string name="t_5835f188d452">Skapa ett team</string>
     <string name="t_c9d9d1a647e2">Skapa en inbjudningslänk i stället</string>
     <string name="t_10c0592387a7">Skapa först ett annat valv att dela.\n\nDitt kontovalv kan inte delas: det innehåller inloggningen för ditt Plaintext-konto.</string>
@@ -495,6 +516,7 @@
         <item quantity="other">{n} objekt har flyttats till {name}.</item>
     </plurals>
     <string name="t_b04682a6f189">{title} har flyttats till Nyligen raderade</string>
+    <string name="t_131260cbfbb0">Musik</string>
     <string name="t_666118662328">Min egen server</string>
     <string name="t_709a23220f2c">Namn</string>
     <string name="t_3ffc260813f0">Kontoinnehavare</string>
@@ -511,6 +533,7 @@
     <string name="t_90b8afc8b2b7">Nya återställningskoder</string>
     <string name="t_f1473aca0d09">Nya återställningskoder?</string>
     <string name="t_ea053b953491">Nytt teamvalv</string>
+    <string name="t_865095cff927">Ny mall</string>
     <string name="t_f8658c6b97aa">Nytt valv</string>
     <string name="t_33b6b7f7b3e5">Nytt objekt: {kind}</string>
     <string name="t_c864fd9d1b4b">Nästa: {code}</string>
@@ -572,12 +595,14 @@
     <string name="t_1793414f8d9c">Gör bara detta för en kod på en skärm framför dig. Den som visar dig en kod, till exempel under ett samtal, försöker ta sig in på ditt konto. Enheten får ditt användarnamn och din hemliga nyckel och behöver fortfarande ditt lösenord.</string>
     <string name="t_f09bdfd40d53">Bara objekt taggade (valfritt)</string>
     <string name="t_5ac940e3ed9f">Kan bara visas en gång</string>
+    <string name="t_77ded87dd54a">Bara människor skapar, ändrar och raderar mallar.</string>
     <string name="t_5e9c82da86d0">Bara dina egna agenter kan be om åtkomst, så den här begäran kan inte beviljas här.</string>
     <string name="t_cf9b77061f7b">Öppna</string>
     <string name="t_f7efa82ae57c">Öppna Plaintext och logga in igen.</string>
     <string name="t_adc40633dcb5">Öppna Plaintext och logga in först.</string>
     <string name="t_ef1fb3944d85">Öppna Plaintext med ditt {name} i stället för att skriva ditt lösenord varje gång. Det här sparar inte ditt lösenord; nycklarna stannar i telefonens säkra maskinvara.</string>
     <string name="t_dc6c9d5d4976">Öppna den här versionen</string>
+    <string name="t_b0b3950a249e">Alternativ för {name}</string>
     <string name="t_26db1e94e3de">Eller en återställningskod</string>
     <string name="t_9f45bca90edf">Eller visa den här enhetens kod. Välj Skanna ditt nödkit eller en annan enhet på den nya.</string>
     <string name="t_8834f28507a4">Andra inloggningar</string>
@@ -617,6 +642,7 @@
     <string name="t_5c7c522110b7">Välj minst ett objekt för underagenten.</string>
     <string name="t_e2e7e00c61f6">Välj minst ett valv för agenten.</string>
     <string name="t_cc561c1ef1b3">Välj servern som lagrar dina krypterade valv. Du kan lägga till konton på andra servrar senare.</string>
+    <string name="t_c32a0147f2e4">Plats</string>
     <string name="t_0fdea0ba2c3d">Plaintext Cloud</string>
     <string name="t_32aa87251115">Plaintext har redan en lösennyckel för det här kontot på {site}. Logga in med den.</string>
     <string name="t_17c87f1e9e4c">Plaintext låses också när skärmen stängs av, och det visas aldrig i skärmbilder, skärminspelningar eller vyn med senaste appar.</string>
@@ -658,6 +684,7 @@
     <string name="t_cbcea61077d2">Plaintext avbröts, och lösennyckeln kan ha sparats ändå. Försök logga in med den innan du skapar en ny.</string>
     <string name="t_2203cf167fc3">Plaintext avbröts. Försök igen.</string>
     <string name="t_ae2f98a099fe">Abonnemang</string>
+    <string name="t_a59e151e43c3">Flygplan</string>
     <string name="t_fe035157cda2">Port</string>
     <string name="t_5b221e9c2a45">Skriv ut</string>
     <string name="t_c8f7f40f9c43">Skriv ut nödkitet</string>
@@ -723,6 +750,7 @@
     <string name="t_6d7f06441ea4">Samma som enheten</string>
     <string name="t_efc007a393f6">Spara</string>
     <string name="t_cb2425a779bc">Spara som PDF</string>
+    <string name="t_e438319cba9a">Spara som mall</string>
     <string name="t_97ff73fee01c">Spara fil…</string>
     <string name="t_dce547332da6">Spara privat nyckel…</string>
     <string name="t_1930c007dc79">Spara nödkitet som PDF</string>
@@ -755,6 +783,7 @@
     <string name="t_2969a1865c85">Hemlig nyckel (Secret Key)</string>
     <string name="t_682637254328">Hemlig nyckel {key}</string>
     <string name="t_04383143da60">Hemligheter skickas in i kommandon och visas aldrig för den</string>
+    <string name="t_75e2b3c1f8d7">Avsnittets namn</string>
     <string name="t_eb0f7e17baa7">Säker anteckning</string>
     <string name="t_5806498fae8f">Säkra anteckningar</string>
     <string name="t_f25ce1b8a399">Säkerhet</string>
@@ -840,6 +869,7 @@
     <string name="t_57821e0d59aa">Sortera efter senast ändrade</string>
     <string name="t_22a35fbebff4">Källkod</string>
     <string name="t_9b584b52b284">Mellanslag</string>
+    <string name="t_85a7de6e2705">Stjärna</string>
     <string name="t_f70345192d6e">Börja med servern som ditt konto finns på. Den står på ditt nödkit.</string>
     <string name="t_a72502067518">Delstat/region</string>
     <string name="t_46edb354afc5">Ansluter fortfarande till {server}…</string>
@@ -934,6 +964,7 @@
     <string name="t_71583fc9c71b">Säkerhetsnyckeln berördes inte i tid. Försök igen.</string>
     <string name="t_3ddeeaac9af3">Säkerhetsnyckelns egen FIDO2-PIN, inte ditt lösenord.</string>
     <string name="t_0ff19029c057">Säkerhetsnyckelns egen FIDO2-PIN, inte ditt lösenord: nyckeln frågar efter den innan den skapar en inloggning. Lämna fältet tomt om säkerhetsnyckeln inte har någon.</string>
+    <string name="t_6ad87aa494ca">Typens egen ikon</string>
     <string name="t_2c4adbdded4e">Listorna över webbplatser med dataläckor och webbplatser som tar emot lösennycklar kommer från Have I Been Pwned och 2factorauth (CC BY 4.0).</string>
     <string name="t_55beb5715c0b">Siffrorna stämmer</string>
     <string name="t_cd0500945c03">De du har nu slutar fungera</string>
@@ -946,9 +977,10 @@
     <string name="t_dd8dcb33bfa5">Servern tar inte emot valvets ändringar i en enda begäran, så de stannar här tills den gör det.</string>
     <string name="t_71dd91e0b726">Sessionen för kontot du flyttade det till har upphört. Lås upp Plaintext igen.</string>
     <string name="t_e0b8e088f895">Taggen ändrades på den här enheten, men {vaults} har inte tagit emot ändringen än. Nästa synkronisering försöker igen.</string>
+    <string name="t_2472261812cd">Användarnamnet, lösenordet, webbplatserna och engångskoden finns alltid med.</string>
     <string name="t_bd8d0b0fe173">Valvet får en ny nyckel, så agentens nyckel kan inte öppna något som läggs till från och med nu.</string>
     <string name="t_69ade085c307">Valvet får en ny nyckel, så personen kan inte öppna något som läggs till från och med nu. Det personen redan har sett kan fortfarande finnas på personens enheter.</string>
-    <string name="t_737972491c2e">Valvets namn eller beskrivning har ändrats</string>
+    <string name="t_d80a0fe4a46c">Valvets namn, beskrivning eller mallar har ändrats</string>
     <string name="t_849faea67a53">Lösenorden är olika. Lösenordet i objektet du behåller fortsätter att användas, och de andra hamnar i dess lösenordshistorik.</string>
     <string name="t_7ddd5e45802e">Personens användarnamn</string>
     <string name="t_6f6381adb921">Då slutförs en inloggning bara med en säkerhetsnyckel som enheten som loggar in ber om (Plaintext-CLI:n, webbläsartillägget, Plaintext-apparna eller webbappen på din servers egen adress), eller med en återställningskod, så ingen kan lura dig att godkänna deras. En iPad behöver då en återställningskod för att logga in, utom på Plaintext Cloud. När du slår på det loggas de enheter ut som din säkerhetsnyckel inte släppte in.</string>
@@ -1032,9 +1064,11 @@
     <string name="t_b9aeca2d5897">Den här webbplatsen erbjuder tvåstegsverifiering. Lägg till en engångskod.</string>
     <string name="t_16fb3eab477c">Den här webbplatsen tar emot lösennycklar. Du kan skapa en i inställningarna för ditt konto där.</string>
     <string name="t_cad9c4dace88">Du och dina agenter tas bort från valvet. Om ingen annan använder det raderas det med allt innehåll.</string>
+    <string name="t_c7477d1774f3">Det här valvet har redan en mall med det namnet.</string>
     <string name="t_1e2922868b61">Det här valvet kan inte delas: det innehåller inloggningen för ditt Plaintext-konto, med dess hemliga nyckel.</string>
     <string name="t_bd0299a63ac9">Valvet ändrades under tiden. Försök igen.</string>
     <string name="t_02a5d006ecb4">Det här valvet har inga andra objekt att lägga till.</string>
+    <string name="t_dd5c24b3f786">Det här valvet har inte plats för fler mallar.</string>
     <string name="t_da8cd8beacda">Valvet delas med dig igen. Synkronisera för att se om ändringarna kan skickas.</string>
     <string name="t_3f0c26659f3f">Det här valvet delades inte av agentens ägare, så agenten litar inte på det.</string>
     <string name="t_22dbc634c4d1">Den här versionen går inte att läsa.</string>
@@ -1176,14 +1210,18 @@
     <string name="t_3b4958302623">Din session har upphört.</string>
     <string name="t_6b3318a9e02f">Dina delningslänkar</string>
     <string name="t_ec097608b5df">Din prenumeration för det är uppsagd, så det löper ut om inte ägaren prenumererar.</string>
+    <string name="t_adcfed38b9b5">Dina mallar</string>
     <string name="t_ab44f81632a7">Din verifieringskod</string>
     <string name="t_7afa037bb198">Du är nu med i teamet {team} som tillhör {owner}.</string>
     <string name="t_b3996dd8e26f">Du är med i teamet {team} som tillhör {owner}. Betalningen gick ut {date}.</string>
     <string name="t_ba80dc88d7f4">Du är med i teamet {team} som tillhör {owner}. Det är inte betalt än.</string>
     <string name="t_b4de7e671bd3">Du är med i teamet {team} som tillhör {owner}. Det är betalt till {date}.</string>
     <string name="t_d876be87a5f8">Du har lämnat {team}.</string>
+    <string name="t_1786e2041e3b">en inbyggd typ av objekt har redan det namnet</string>
     <string name="t_879f458ff8e6">ett namn består av gemener, siffror, punkter, bindestreck eller understreck</string>
     <string name="t_d244b6ffe704">ett team behöver ett namn och platser</string>
+    <string name="t_87b0730b5b0d">en mall kan ha upp till 100 fält</string>
+    <string name="t_97c178f0c94a">en mall behöver ett namn</string>
     <string name="t_1e8a71ec9a58">ett valv behöver ett namn</string>
     <string name="t_d4572e4b743d">lägger till objekt</string>
     <string name="t_67d57850a64e">agent för {name}</string>
@@ -1219,6 +1257,7 @@
     <string name="t_5eef0df48609">på {server}</string>
     <string name="t_bc9b5f0a6324">bara ett valvs ägare kan ge det till en agent</string>
     <string name="t_08fd9d1f530b">bara en agent skapar underagenter (personer skapar agenter)</string>
+    <string name="t_a5dac9672f7a">bara människor skapar, ändrar och raderar mallar</string>
     <string name="t_a3404013c754">pass</string>
     <string name="t_5baa61e4c9b9">lösenord</string>
     <string name="t_36b848c24faf">välj minst ett objekt för underagenten</string>
@@ -1238,6 +1277,7 @@
     <string name="t_a03c1148dd6c">det är inget team</string>
     <string name="t_c0bab1d5d917">det är inte kontots användarnamn, så inget raderades</string>
     <string name="t_c31327a72526">objektet har fel format</string>
+    <string name="t_b4b823a14ee1">mallen har fel format</string>
     <string name="t_7a740882e884">den versionen går inte att läsa</string>
     <string name="t_5bf0143c4dcb">kontots inloggning har inte nått ditt kontovalv på servern än</string>
     <string name="t_63befe3f3a67">säkerhetsnyckelns hemlighet har fel längd</string>
@@ -1253,6 +1293,8 @@
     <string name="t_963ffcef2077">sidan har ingen webbadress att spara</string>
     <string name="t_a378c8a1b8d8">den här inloggningsprocessen är redan klar</string>
     <string name="t_314083f30828">det sparade läget för den här inloggningsprocessen är skadat; logga in igen</string>
+    <string name="t_e5475ec9fbd8">det här valvet har redan en mall med det namnet</string>
+    <string name="t_2005a5cf4540">det här valvet har inte plats för fler mallar</string>
     <string name="t_b798a191169a">till {date}</string>
     <string name="t_50878a305d70">vault.example.com</string>
     <string name="t_86a28d88f007">wifi</string>

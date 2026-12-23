@@ -8,7 +8,8 @@ mod testdir;
 use std::process::{Command, Stdio};
 
 use plaintext_client::plaintext_core::api::{B64, Changes, Contents, Policy};
-use plaintext_client::plaintext_core::item::{Item, Passkey};
+use plaintext_client::plaintext_core::item::{Field, Item, Passkey, Section};
+use plaintext_client::plaintext_core::template::Template;
 use plaintext_client::{Http, Session};
 
 fn server() -> String {
@@ -109,7 +110,7 @@ fn item_commands_end_to_end() {
     assert_eq!((visa.kind.as_str(), number.kind.as_str(), number.value.as_str()), ("card", "card_number", "4111111111111111"));
     assert!(visa.sections.iter().any(|s| s.title == "Bank" && s.fields[0].label == "Phone" && s.fields[0].value == "555"), "{:?}", visa.sections);
     let (_, unknown) = cli(&url, &key, &["add", "Thing", "--vault", "Work", "--kind", "gizmo"]);
-    assert!(unknown.contains("isn't one of Plaintext's kinds"), "{unknown}");
+    assert!(unknown.contains("isn't a kind or a template here"), "{unknown}");
 
     // A login fills only on its exact websites unless told otherwise.
     ok(&url, &key, &["add", "GitHub", "--vault", "Work", "--username", "me", "--url", "https://github.com", "--generate"]);
@@ -323,4 +324,65 @@ fn related_items_and_item_links() {
     ok(&url, &key, &["restore", &link]);
     ok(&url, &key, &["relate", "Deploy key", "Host", "--remove"]);
     assert!(!ok(&url, &key, &["get", "Host"]).contains("Deploy key"));
+}
+
+/// `kinds`, and `add --kind` with a template a person made (DESIGN "Item templates"), which agents use and don't change.
+#[test]
+fn own_kinds() {
+    let url = server();
+    let (sk, alice) = Session::signup(Http::new(&url), "alice", "correct horse", None, "test").unwrap();
+    let mut alice = alice.unwrap();
+    alice.sync().unwrap();
+    let (work, home) = (alice.create_vault("Work").unwrap(), alice.create_vault("Home").unwrap());
+    let all = Policy { contents: Contents::See, changes: Changes::Delete, tags: vec![], ask: false, compare: false };
+    let (key, _) = alice.new_agent_with("helper", &[(work, all.clone()), (home, all)], false, None, |e| e.to_string()).unwrap();
+    let field = |label: &str, kind: &str| Field { label: label.into(), kind: kind.into(), ..Default::default() };
+    let locker = |label: &str| Template { name: "Gym locker".into(), icon: "key".into(), sections: vec![Section { title: "Lock".into(), fields: vec![field(label, "concealed"), field("Row", "text")] }], ..Default::default() };
+    let id = plaintext_client::plaintext_core::new_item_id();
+    alice.set_template_here(&home, id, Some(locker("Combination"))).unwrap();
+    alice.sync_vault(&home).unwrap();
+
+    let out = ok(&url, &key, &["kinds"]);
+    assert!(out.lines().any(|l| l.starts_with("wifi ") && l.contains("Network name")) && out.lines().any(|l| l.starts_with("Gym locker ") && l.contains("Combination, Row (template in Home)")), "{out}");
+    let json: serde_json::Value = serde_json::from_str(&ok(&url, &key, &["kinds", "--json"])).unwrap();
+    assert_eq!(json.as_array().unwrap().last().unwrap(), &serde_json::json!({"kind": "Gym locker", "name": "Gym locker", "vault": "Home", "template": id, "fields": [{"section": "Lock", "label": "Combination", "type": "concealed"}, {"section": "Lock", "label": "Row", "type": "text"}]}));
+
+    // From another vault's template too; its fields keep their type, and its kind is the template's name, as it's written.
+    ok(&url, &key, &["add", "Downtown", "--kind", "gym locker", "--vault", "Work", "--field", "Combination=1-2-3"]);
+    let it = find(&mut alice, &work, "Downtown").unwrap();
+    assert_eq!((it.kind.as_str(), it.icon.as_str(), it.sections[0].fields[0].kind.as_str(), it.sections[0].fields[0].value.as_str()), ("Gym locker", "key", "concealed", "1-2-3"));
+    assert!(ok(&url, &key, &["ls", "--kind", "Gym locker"]).contains("Downtown"));
+    // A built-in kind by its name.
+    ok(&url, &key, &["add", "Visa", "--kind", "Credit Card", "--vault", "Work"]);
+    assert_eq!(find(&mut alice, &work, "Visa").unwrap().kind, "card");
+
+    // One in each vault: the item's own vault's counts, and a third vault's item can't tell.
+    alice.set_template_here(&work, plaintext_client::plaintext_core::new_item_id(), Some(locker("Work code"))).unwrap();
+    alice.sync_vault(&work).unwrap();
+    ok(&url, &key, &["add", "Office", "--kind", "Gym locker", "--vault", "Work"]);
+    assert_eq!(find(&mut alice, &work, "Office").unwrap().sections[0].fields[0].label, "Work code");
+    ok(&url, &key, &["vault", "create", "Mine"]);
+    let (fine, out) = cli(&url, &key, &["add", "x", "--kind", "Gym locker", "--vault", "Mine"]);
+    assert!(!fine && out.contains("all have a template called"), "{out}");
+    // Two of one name in a vault, made on two devices at once: told apart by id.
+    let mut phone = Session::login(Http::new(&url), &plaintext_client::plaintext_core::crypto::derive("correct horse", &sk), "test").unwrap();
+    phone.sync().unwrap();
+    let ids = [(&mut phone, "Bike"), (&mut alice, "bike")].map(|(s, name)| {
+        let id = plaintext_client::plaintext_core::new_item_id();
+        s.set_template_here(&work, id, Some(Template { name: name.into(), ..Default::default() })).unwrap();
+        s.sync_vault(&work).unwrap();
+        id.to_string()
+    });
+    for args in [["add", "x", "--kind", "Bike", "--vault", "Work"].as_slice(), &["add", "x", "--kind", "Bike", "--vault", "Mine"], &["template", "rm", "Bike", "--vault", "Work"]] {
+        let (fine, out) = cli(&url, &key, args);
+        assert!(!fine && out.contains("Work has more than one template called Bike") && ids.iter().all(|i| out.contains(i)), "{args:?}: {out}");
+    }
+    let out = ok(&url, &key, &["add", "Odd", "--kind", "Parrot", "--vault", "Mine"]);
+    assert!(out.contains("isn't a kind or a template here"), "{out}");
+
+    for args in [vec!["template", "new", "Mine", "--field", "A"], vec!["template", "edit", "Gym locker", "--vault", "Home", "--rename", "B"], vec!["template", "rm", "Gym locker", "--vault", "Home"]] {
+        let args: Vec<&str> = if args[1] == "new" { [args, vec!["--vault", "Home"]].concat() } else { args };
+        let (fine, out) = cli(&url, &key, &args);
+        assert!(!fine && out.contains("only people make, change and delete templates"), "{args:?}: {out}");
+    }
 }

@@ -28,6 +28,7 @@ struct ItemDetail: View {
     @State private var removingPasskey: PasskeyData?
     @State private var related: [ItemSummary] = []
     @State private var relating = false
+    @State private var templating: TemplateRequest?
 
     private var summary: ItemSummary? { model.summary(ref.id) }
     private var vault: VaultInfo? { model.vault(ref) }
@@ -216,6 +217,7 @@ struct ItemDetail: View {
         .sheet(item: Binding(get: { largeType.map { LargeTypeText(text: $0) } }, set: { largeType = $0?.text })) { LargeType(text: $0.text) }
         .sheet(isPresented: $sharing) { ShareItemSheet(ref: ref, title: data?.title ?? "") }
         .sheet(isPresented: $moving) { MoveSheet(ref: ref) }
+        .sheet(item: $templating) { TemplateEditor(request: $0) }
         // In the item's place, with the back arrow to it.
         .destination(isPresented: Binding(reading: { model.openVersion?.ref == ref }, set: { if !$0 && model.openVersion?.ref == ref { model.openVersion = nil } })) {
             if let v = model.openVersion, v.ref == ref { VersionView(open: v, canRestore: canEdit) }
@@ -249,6 +251,7 @@ struct ItemDetail: View {
                         }
                         Button { sharing = true } label: { Label("Share…", systemImage: "square.and.arrow.up") }
                         Button(action: copyLink) { Label("Copy item link", systemImage: "link") }
+                        if model.newItemTarget() != nil { Button(action: saveAsTemplate) { Label("Save as template", systemImage: "square.on.square.dashed") } }
                         if canEdit {
                             Button { moving = true } label: { Label("Move to vault…", systemImage: "folder") }
                             Button { model.setFlags(ref, favorite: s.favorite, archived: !s.archived) } label: {
@@ -271,6 +274,12 @@ struct ItemDetail: View {
         }
     }
 
+    /// Its fields, never what's in them, to change and save: in its own vault when it can be, else where new items go.
+    private func saveAsTemplate() {
+        guard let d = data, let (a, v) = canEdit ? (ref.account, ref.vault) : model.newItemTarget() else { return }
+        templating = TemplateRequest(account: a, vault: v, template: templateFromItem(item: d), isNew: true)
+    }
+
     private func copyLink() {
         guard let link = try? itemLink(vault: ref.vault, id: ref.item) else { return }
         Clipboard.copyLink(link)
@@ -290,7 +299,7 @@ struct ItemDetail: View {
                          host: vault?.trusted == true ? siteIconHost(urls: d.urls) : "", size: 56, first: true)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(itemTitle: d.title).font(.title2.bold()).foregroundStyle(Palette.fg)
-                    Label((vault.map { vaultName($0.name) } ?? "") + " · " + kindName(d.kind), systemImage: kindIcon(d.kind))
+                    Label((vault.map { vaultName($0.name) } ?? "") + " · " + kindName(d.kind), systemImage: kindIcon(d.kind, d.icon))
                         .font(.subheadline)
                         .foregroundStyle(Palette.muted)
                 }

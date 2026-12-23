@@ -47,6 +47,8 @@ enum Nav: Hashable {
 struct Count: Hashable {
     var name: String
     var n: Int
+    /// For someone's own kind: the picture its items have (`ItemSummary.icon`).
+    var icon = ""
 }
 
 /// A move of many items (UI.md "Selecting many"), as its sheet shows it: the step it's at, then how it went.
@@ -1672,13 +1674,14 @@ final class AppModel: ObservableObject {
     /// The sidebar's kinds and tags, from the items outside Archive, each with how many: kinds in `order` (the core's
     /// `item_kinds`, a newer one last), tags by name whatever their case.
     nonisolated static func kindsAndTags(_ items: [ItemSummary], order: [String]) -> ([Count], [Count]) {
-        var kinds: [String: Int] = [:], tags: [String: Int] = [:]
+        var kinds: [String: Int] = [:], tags: [String: Int] = [:], icons: [String: String] = [:]
         for i in items {
             kinds[i.kind, default: 0] += 1
+            if !i.icon.isEmpty, !order.contains(i.kind), icons[i.kind] == nil { icons[i.kind] = i.icon }
             for t in i.tags { tags[t, default: 0] += 1 }
         }
         let at = { (k: String) in order.firstIndex(of: k) ?? Int.max }
-        return (kinds.map { Count(name: $0.key, n: $0.value) }.sorted { (at($0.name), $0.name) < (at($1.name), $1.name) },
+        return (kinds.map { Count(name: $0.key, n: $0.value, icon: icons[$0.key] ?? "") }.sorted { (at($0.name), $0.name) < (at($1.name), $1.name) },
                 tags.map { Count(name: $0.key, n: $0.value) }.sorted { ($0.name.lowercased(), $0.name) < ($1.name.lowercased(), $1.name) })
     }
 

@@ -9,6 +9,7 @@
     <string name="t_bc56cad27081">Файл експорту 1Password не містить ключів доступу. Щоб перенести їх, скористайтеся «Імпортувати з іншого застосунку».</string>
     <string name="t_d43bd2456535">Файл JSON у форматі Bitwarden, який можуть імпортувати більшість менеджерів паролів. До нього не потрапляють вкладення, ключі доступу, теги, історія паролів, попередні версії й назви сейфів. Архівовані записи експортуються як усі інші, а картки, особисті дані та інші типи стають логінами, які зберігають поля, але не заголовки розділів.</string>
     <string name="t_834eadb2daef">YubiKey або інший ключ FIDO2 через NFC чи USB</string>
+    <string name="t_e92a50e2ab01">Так уже називається вбудований тип записів.</string>
     <string name="t_4e4f900a1f7f">Домен, IP-адреса або ім’я в Tailscale, з портом, якщо він потрібен.</string>
     <string name="t_3692452127d8">Довгий пароль, який легко запам’ятати</string>
     <string name="t_5a49c65e52fc">Новий сеанс агента {name} хоче відкрити сейф і спершу питає вас. Дозволяйте, лише якщо ви щойно самі його запустили або очікували, що він запуститься зараз.</string>
@@ -16,6 +17,8 @@
     <string name="t_c79e3e723924">Повідомлення від {server}</string>
     <string name="t_f10f7761d746">Спільний сейф, що займає місце у вашому сховищі, буде видалено для всіх, якщо ні в кого з інших немає для нього місця. Виняток: ви його створили, досі ним володієте і цей пристрій може його відкрити. Тоді ваш обліковий запис не можна видалити, доки в когось не з’явиться місце або доки ви їх не вилучите.</string>
     <string name="t_780ac747cad2">Підпис не пройшов перевірку, тож сервер міг щось змінити.</string>
+    <string name="t_8240969a1688">У шаблоні може бути до 100 полів.</string>
+    <string name="t_1351db22bc4a">Шаблону потрібна назва.</string>
     <string name="t_37ce845ade0b">Сейфу потрібна назва.</string>
     <string name="t_a5be70857729">Облікові дані API</string>
     <string name="t_c8e29244e792">Облікові дані API</string>
@@ -101,6 +104,8 @@
     <string name="t_e24f1bebec65">Скомпрометовані</string>
     <string name="t_32f11636b4c3">Сайти з витоками</string>
     <string name="t_c562731191ed">CSV (Chrome, Firefox, Safari та інші)</string>
+    <string name="t_adab5090ac6a">Календар</string>
+    <string name="t_4da9c9af9631">Камера</string>
     <string name="t_0718f49a798c">Може змінювати</string>
     <string name="t_cb0ab3da0580">Може редагувати</string>
     <string name="t_d4cf1dd0eacb">Може керувати</string>
@@ -139,8 +144,10 @@
     <string name="t_67300d0fed7c">Очистити пошук</string>
     <string name="t_8aada769e95e">Очистити історію генератора?</string>
     <string name="t_382b0e9ec08a">Очистити активність агента {name}?</string>
+    <string name="t_04f6b3ea183e">Годинник</string>
     <string name="t_bbfa773e5a63">Закрити</string>
     <string name="t_aee97edd2a89">Коми</string>
+    <string name="t_924645b3e345">Комп’ютер</string>
     <string name="t_8a75be69cfaf">Підтвердьте, що це ви, щоб додати обліковий запис</string>
     <string name="t_b37456c4530b">Контакти</string>
     <string name="t_2e02623966f9">Продовжити</string>
@@ -221,6 +228,7 @@
     <string name="t_a9661e7d084d">Видалити команду</string>
     <string name="t_aa6962386145">Видалити ключ доступу для {site}</string>
     <string name="t_cd01127c8e8c">Видалити ключ доступу для {site}?</string>
+    <string name="t_b0378a65eef1">Видалити шаблон «{name}»?</string>
     <string name="t_7e45f4b0e89d">Видалити це посилання?</string>
     <string name="t_7e48e97344a6">Видалити {team}?</string>
     <string name="t_1828a843f74a">Видалити «{title}» назавжди?</string>
@@ -260,6 +268,7 @@
     <string name="t_9cc2cae2104f">Ed25519 (рекомендовано)</string>
     <string name="t_5301648dcf6b">Редагувати</string>
     <string name="t_18466dfaa7f0">Редагувати й видаляти</string>
+    <string name="t_8ebcef59970b">Редагувати шаблон</string>
     <string name="t_978e8c33224d">Відредаговано</string>
     <string name="t_84add5b29527">Ел. пошта</string>
     <string name="t_edd7b6fb8191">Аварійний набір</string>
@@ -269,6 +278,8 @@
     <string name="t_d206b24e5dc4">Введіть секретний ключ</string>
     <string name="t_1378167d5266">Введіть пароль</string>
     <string name="t_ee0137b66e2b">Усі сейфи</string>
+    <string name="t_87dfa7a708a1">Ним можуть користуватися всі, хто має доступ до цього сейфа.</string>
+    <string name="t_4ab362c19c4f">Його втратять усі, хто має доступ до сейфа «{vault}». Створені за ним записи залишаться як є.</string>
     <string name="t_57010e2e5885">Усі на цьому сервері</string>
     <string name="t_59dba69289bd">Усе, як учасник із правом перегляду</string>
     <string name="t_3a0e54982d6e">Прострочені або скоро закінчуються</string>
@@ -309,6 +320,7 @@
     <string name="t_865b0fe951d0">Від людини, яка вас запросила. Він також підтверджує, хто вона.</string>
     <string name="t_ba358d217d80">З ваших особистих даних</string>
     <string name="t_eeb692087d62">Повне ім’я</string>
+    <string name="t_e3e82846c325">Гра</string>
     <string name="t_50df436e74d9">Агенту {name} надано доступ до інших сейфів</string>
     <string name="t_3515f158b978">Згенерувати пароль</string>
     <string name="t_e147cd52f39d">Згенерувати ім’я користувача</string>
@@ -330,6 +342,7 @@
     <string name="t_171a0606f7c7">Група</string>
     <string name="t_d4783e0f2521">Передати</string>
     <string name="t_843b701e41fa">Передати команду</string>
+    <string name="t_2a37335eebda">Серце</string>
     <string name="t_d4c2792a7245">Приховано</string>
     <string name="t_34d8b60fe253">Сховати</string>
     <string name="t_766f17317e82">Сховати QR-код</string>
@@ -339,9 +352,11 @@
     <string name="t_90ccd6497400">Історія</string>
     <string name="t_9dfa561d1653">Піднесіть ключ безпеки до задньої панелі телефона або під’єднайте його й торкніться, коли він заблимає.</string>
     <string name="t_765da6aa6646">Піднесіть ключ безпеки до задньої панелі телефона або під’єднайте його й торкніться, коли він заблимає.</string>
+    <string name="t_70f8bb9a8a53">Дім</string>
     <string name="t_c983a1551dcb">Ім’я хоста</string>
     <string name="t_6c1d83e2a5a4">Дефіси</string>
     <string name="t_e81566a5d524">IBAN</string>
+    <string name="t_716f63b96e0c">Піктограма</string>
     <string name="t_9d2c70630887">Ідентифікаційні дані</string>
     <string name="t_42c248d3ebfc">Особисті дані</string>
     <string name="t_7e5a975b6add">Особисті дані</string>
@@ -402,6 +417,9 @@
     <string name="t_984ca5b535a7">Файл буде прибрано з цього запису на всіх ваших пристроях.</string>
     <string name="t_ecdda59aea5e">Запис</string>
     <string name="t_44d25b5d1b6d">Записи</string>
+    <string name="t_1a48efd5a72b">Записи, уже створені за ним, не змінюються.</string>
+    <string name="t_bcb67d390f8c">Тип створених за ним записів: {kind}.</string>
+    <string name="t_550c10902847">Створені за ним записи залишаться як є.</string>
     <string name="t_48ed1bb3eb9d">Тут з’являються записи, які вам надсилають, і запити ваших агентів.</string>
     <string name="t_2b9bbc858fe5">Його дочірнього агента теж буде видалено разом із його копіями.</string>
     <string name="t_b08f6a6847b7">Його ключ перестане працювати всюди, а його копії буде видалено. Цю дію не можна скасувати.</string>
@@ -435,8 +453,10 @@
     <string name="t_d4d9e382a983">Продовжити редагування</string>
     <string name="t_7316dde8553a">Тримайте ключ безпеки далі…</string>
     <string name="t_af3e5291ec27">Продовжити імпорт</string>
+    <string name="t_c67dd20ee842">Ключ</string>
     <string name="t_bf0336c8effb">PIN-код ключа безпеки</string>
     <string name="t_ed21aabe68df">Ключі та сервер забезпечують, до яких сейфів агент має доступ і що він може змінювати, а також обмеження «Додавати нові записи» і режим «Спершу питати мене».</string>
+    <string name="t_74341e3c271d">Назва</string>
     <string name="t_89b86ab0e66f">Мова</string>
     <string name="t_0af7f0ba1684">Остання активність {date}</string>
     <string name="t_adec36a821f8">Прізвище</string>
@@ -469,6 +489,7 @@
     <string name="t_c83d0c201562">Знайдіть «Паролі, ключі доступу й облікові записи» в системних налаштуваннях і ввімкніть там Plaintext.</string>
     <string name="t_595d824f5a07">Малі латинські літери, цифри, крапки, дефіси або підкреслення. За цим іменем люди надаватимуть вам доступ до сейфів.</string>
     <string name="t_2cacb9081128">Створено старішою версією Plaintext, тому невідомо, що воно показує.</string>
+    <string name="t_92379cbb8ecf">Пошта</string>
     <string name="t_5835f188d452">Створити команду</string>
     <string name="t_c9d9d1a647e2">Натомість створити посилання-запрошення</string>
     <string name="t_10c0592387a7">Спершу створіть інший сейф, яким можна поділитися.\n\nСейфом облікового запису поділитися не можна: у ньому зберігається логін вашого облікового запису Plaintext.</string>
@@ -519,6 +540,7 @@
         <item quantity="other">{n} запису переміщено в {name}.</item>
     </plurals>
     <string name="t_b04682a6f189">«{title}» переміщено в «Нещодавно видалені»</string>
+    <string name="t_131260cbfbb0">Музика</string>
     <string name="t_666118662328">Власний сервер</string>
     <string name="t_709a23220f2c">Назва</string>
     <string name="t_3ffc260813f0">Власник рахунку</string>
@@ -535,6 +557,7 @@
     <string name="t_90b8afc8b2b7">Нові коди відновлення</string>
     <string name="t_f1473aca0d09">Нові коди відновлення?</string>
     <string name="t_ea053b953491">Новий сейф команди</string>
+    <string name="t_865095cff927">Новий шаблон</string>
     <string name="t_f8658c6b97aa">Новий сейф</string>
     <string name="t_33b6b7f7b3e5">Новий запис: {kind}</string>
     <string name="t_c864fd9d1b4b">Наступний: {code}</string>
@@ -596,12 +619,14 @@
     <string name="t_1793414f8d9c">Робіть це лише для коду на екрані перед вами. Якщо хтось показує вам код, наприклад під час дзвінка, ця людина намагається потрапити у ваш обліковий запис. Той пристрій отримає ваше ім’я користувача і секретний ключ, але йому все одно знадобиться пароль.</string>
     <string name="t_f09bdfd40d53">Лише записи з тегами (необов’язково)</string>
     <string name="t_5ac940e3ed9f">Лише один перегляд</string>
+    <string name="t_77ded87dd54a">Лише люди створюють, змінюють і видаляють шаблони.</string>
     <string name="t_5e9c82da86d0">Запитувати доступ можуть лише ваші власні агенти, тож цей запит не можна задовольнити тут.</string>
     <string name="t_cf9b77061f7b">Відкрити</string>
     <string name="t_f7efa82ae57c">Відкрийте Plaintext і увійдіть знову.</string>
     <string name="t_adc40633dcb5">Спершу відкрийте Plaintext і увійдіть.</string>
     <string name="t_ef1fb3944d85">Відкривайте Plaintext через {name}, а не вводьте щоразу пароль. Пароль при цьому не зберігається: ключі залишаються в захищеному апаратному модулі цього телефона.</string>
     <string name="t_dc6c9d5d4976">Відкрити цю версію</string>
+    <string name="t_b0b3950a249e">Параметри «{name}»</string>
     <string name="t_26db1e94e3de">Або код відновлення</string>
     <string name="t_9f45bca90edf">Або покажіть код цього пристрою. На новому виберіть «Відсканувати аварійний набір або інший пристрій».</string>
     <string name="t_8834f28507a4">Інші логіни</string>
@@ -643,6 +668,7 @@
     <string name="t_5c7c522110b7">Виберіть принаймні один запис для дочірнього агента.</string>
     <string name="t_e2e7e00c61f6">Виберіть принаймні один сейф для агента.</string>
     <string name="t_cc561c1ef1b3">Виберіть сервер, який зберігатиме ваші зашифровані сейфи. Облікові записи на інших серверах можна додати пізніше.</string>
+    <string name="t_c32a0147f2e4">Місце</string>
     <string name="t_0fdea0ba2c3d">Plaintext Cloud</string>
     <string name="t_32aa87251115">У Plaintext уже є ключ доступу для цього облікового запису на {site}. Увійдіть із ним.</string>
     <string name="t_17c87f1e9e4c">Plaintext також блокується, коли вимикається екран, і ніколи не з’являється на знімках екрана, у записах екрана та в переліку нещодавніх застосунків.</string>
@@ -688,6 +714,7 @@
     <string name="t_cbcea61077d2">Роботу Plaintext перервано, але ключ доступу, можливо, все одно збережено. Спробуйте ввійти з ним, перш ніж створювати інший.</string>
     <string name="t_2203cf167fc3">Роботу Plaintext перервано. Спробуйте ще раз.</string>
     <string name="t_ae2f98a099fe">План</string>
+    <string name="t_a59e151e43c3">Літак</string>
     <string name="t_fe035157cda2">Порт</string>
     <string name="t_5b221e9c2a45">Надрукувати</string>
     <string name="t_c8f7f40f9c43">Надрукувати аварійний набір</string>
@@ -755,6 +782,7 @@
     <string name="t_6d7f06441ea4">Як на цьому пристрої</string>
     <string name="t_efc007a393f6">Зберегти</string>
     <string name="t_cb2425a779bc">Зберегти як PDF</string>
+    <string name="t_e438319cba9a">Зберегти як шаблон</string>
     <string name="t_97ff73fee01c">Зберегти файл…</string>
     <string name="t_dce547332da6">Зберегти приватний ключ…</string>
     <string name="t_1930c007dc79">Зберегти аварійний набір як PDF</string>
@@ -787,6 +815,7 @@
     <string name="t_2969a1865c85">Секретний ключ (Secret Key)</string>
     <string name="t_682637254328">Секретний ключ {key}</string>
     <string name="t_04383143da60">Секрети підставляються в команди й ніколи не показуються агенту</string>
+    <string name="t_75e2b3c1f8d7">Назва розділу</string>
     <string name="t_eb0f7e17baa7">Захищена нотатка</string>
     <string name="t_5806498fae8f">Захищені нотатки</string>
     <string name="t_f25ce1b8a399">Безпека</string>
@@ -876,6 +905,7 @@
     <string name="t_57821e0d59aa">Сортувати за нещодавніми змінами</string>
     <string name="t_22a35fbebff4">Вихідний код</string>
     <string name="t_9b584b52b284">Пробіли</string>
+    <string name="t_85a7de6e2705">Зірка</string>
     <string name="t_f70345192d6e">Почніть із сервера, на якому ваш обліковий запис. Він указаний в аварійному наборі.</string>
     <string name="t_a72502067518">Регіон</string>
     <string name="t_46edb354afc5">Досі триває з’єднання з {server}…</string>
@@ -980,6 +1010,7 @@
     <string name="t_71583fc9c71b">Ключа безпеки не торкнулися вчасно. Спробуйте ще раз.</string>
     <string name="t_3ddeeaac9af3">Власний PIN-код FIDO2 ключа безпеки, а не ваш пароль.</string>
     <string name="t_0ff19029c057">Власний PIN-код FIDO2 самого ключа безпеки, а не ваш пароль: ключ запитує його, перш ніж створити облікові дані. Залиште поле порожнім, якщо ключ безпеки його не має.</string>
+    <string name="t_6ad87aa494ca">Власна піктограма типу</string>
     <string name="t_2c4adbdded4e">Списки сайтів із витоками та сайтів, що підтримують ключі доступу, узято з Have I Been Pwned і 2factorauth (CC BY 4.0).</string>
     <string name="t_55beb5715c0b">Числа збігаються</string>
     <string name="t_cd0500945c03">Поточні коди перестануть працювати</string>
@@ -992,9 +1023,10 @@
     <string name="t_dd8dcb33bfa5">Сервер не приймає зміни цього сейфа одним запитом, тож вони залишаться тут, доки він їх не прийме.</string>
     <string name="t_71dd91e0b726">Сеанс облікового запису, до якого ви це перемістили, завершився. Розблокуйте Plaintext знову.</string>
     <string name="t_e0b8e088f895">Тег змінився на цьому пристрої, але {vaults} ще не прийняли зміну. Наступна синхронізація спробує знову.</string>
+    <string name="t_2472261812cd">Ім’я користувача, пароль, вебсайти й одноразовий код є завжди.</string>
     <string name="t_bd8d0b0fe173">Сейф отримає новий ключ, тож ключ агента не зможе відкрити нічого, що буде додано відтепер.</string>
     <string name="t_69ade085c307">Сейф отримає новий ключ, тож ця людина не зможе відкрити нічого, що буде додано відтепер. Те, що вона вже бачила, може залишитися на її пристроях.</string>
-    <string name="t_737972491c2e">Змінено назву або опис сейфа</string>
+    <string name="t_d80a0fe4a46c">Змінено назву, опис або шаблони сейфа</string>
     <string name="t_849faea67a53">Їхні паролі різні. Пароль запису, який ви залишите, використовуватиметься й далі, а решта потрапить до його історії паролів.</string>
     <string name="t_7ddd5e45802e">Ім’я користувача</string>
     <string name="t_6f6381adb921">Тоді вхід завершує лише ключ безпеки, який запитує пристрій, що входить (Plaintext CLI, розширення для браузера, застосунки Plaintext або вебзастосунок за власною адресою вашого сервера), або код відновлення, тож ніхто не зможе обманом змусити вас схвалити чужий вхід. Для входу на iPad тоді знадобиться код відновлення, крім Plaintext Cloud. Після ввімкнення буде виконано вихід на пристроях, вхід яких не схвалив ваш ключ безпеки.</string>
@@ -1084,9 +1116,11 @@
     <string name="t_b9aeca2d5897">Цей сайт підтримує двофакторну автентифікацію. Додайте одноразовий код.</string>
     <string name="t_16fb3eab477c">Цей сайт підтримує ключі доступу. Створити ключ доступу можна в налаштуваннях вашого облікового запису на сайті.</string>
     <string name="t_cad9c4dace88">Ви та ваші агенти втратите доступ до сейфа. Якщо ним більше ніхто не користується, його буде видалено з усім вмістом.</string>
+    <string name="t_c7477d1774f3">У цьому сейфі вже є шаблон із такою назвою.</string>
     <string name="t_1e2922868b61">Цим сейфом не можна поділитися: у ньому зберігається логін вашого облікового запису Plaintext разом із секретним ключем.</string>
     <string name="t_bd0299a63ac9">Тим часом цей сейф змінився. Спробуйте ще раз.</string>
     <string name="t_02a5d006ecb4">У цьому сейфі немає інших записів, які можна додати.</string>
+    <string name="t_dd5c24b3f786">У цьому сейфі немає місця для нових шаблонів.</string>
     <string name="t_da8cd8beacda">Ви знову маєте доступ до цього сейфа. Синхронізуйте, щоб дізнатися, чи можна надіслати ці зміни.</string>
     <string name="t_3f0c26659f3f">Доступ до цього сейфа надав не власник цього агента, тож агент не довіряє цьому сейфу.</string>
     <string name="t_22dbc634c4d1">Цю версію неможливо прочитати.</string>
@@ -1232,14 +1266,18 @@
     <string name="t_3b4958302623">Сеанс завершився.</string>
     <string name="t_6b3318a9e02f">Ваші посилання для доступу</string>
     <string name="t_ec097608b5df">Вашу підписку для неї скасовано, тож оплата закінчиться, якщо власник не оформить підписку.</string>
+    <string name="t_adcfed38b9b5">Ваші шаблони</string>
     <string name="t_ab44f81632a7">Ваш код перевірки</string>
     <string name="t_7afa037bb198">Тепер ви в команді {team} користувача {owner}.</string>
     <string name="t_b3996dd8e26f">Ви в команді {team} користувача {owner}, оплата якої закінчилася {date}.</string>
     <string name="t_ba80dc88d7f4">Ви в команді {team} користувача {owner}, ще не оплаченій.</string>
     <string name="t_b4de7e671bd3">Ви в команді {team} користувача {owner}, оплаченій до {date}.</string>
     <string name="t_d876be87a5f8">Ви покинули {team}.</string>
+    <string name="t_1786e2041e3b">так уже називається вбудований тип записів</string>
     <string name="t_879f458ff8e6">ім’я може містити лише малі латинські літери, цифри, крапки, дефіси та підкреслення</string>
     <string name="t_d244b6ffe704">команді потрібні назва й місця</string>
+    <string name="t_87b0730b5b0d">у шаблоні може бути до 100 полів</string>
+    <string name="t_97c178f0c94a">шаблону потрібна назва</string>
     <string name="t_1e8a71ec9a58">сейфу потрібна назва</string>
     <string name="t_d4572e4b743d">додає записи</string>
     <string name="t_67d57850a64e">агент {name}</string>
@@ -1275,6 +1313,7 @@
     <string name="t_5eef0df48609">на {server}</string>
     <string name="t_bc9b5f0a6324">лише власники сейфа можуть надати його агенту</string>
     <string name="t_08fd9d1f530b">дочірніх агентів створює лише агент (агентів створюють люди)</string>
+    <string name="t_a5dac9672f7a">лише люди створюють, змінюють і видаляють шаблони</string>
     <string name="t_a3404013c754">паспорт</string>
     <string name="t_5baa61e4c9b9">пароль</string>
     <string name="t_36b848c24faf">виберіть принаймні один запис для дочірнього агента</string>
@@ -1294,6 +1333,7 @@
     <string name="t_a03c1148dd6c">це не команда</string>
     <string name="t_c0bab1d5d917">це не ім’я користувача цього облікового запису, тож нічого не видалено</string>
     <string name="t_c31327a72526">цей запис має неправильний формат</string>
+    <string name="t_b4b823a14ee1">цей шаблон має неправильний формат</string>
     <string name="t_7a740882e884">цю версію неможливо прочитати</string>
     <string name="t_5bf0143c4dcb">логін облікового запису ще не потрапив до сейфа облікового запису на сервері</string>
     <string name="t_63befe3f3a67">секрет ключа безпеки має неправильну довжину</string>
@@ -1309,6 +1349,8 @@
     <string name="t_963ffcef2077">ця сторінка не має веб-адреси, яку можна зберегти</string>
     <string name="t_a378c8a1b8d8">цей вхід уже завершено</string>
     <string name="t_314083f30828">збережений стан цього входу пошкоджено; увійдіть знову</string>
+    <string name="t_e5475ec9fbd8">у цьому сейфі вже є шаблон із такою назвою</string>
+    <string name="t_2005a5cf4540">у цьому сейфі немає місця для нових шаблонів</string>
     <string name="t_b798a191169a">до {date}</string>
     <string name="t_50878a305d70">vault.example.com</string>
     <string name="t_86a28d88f007">Wi-Fi</string>

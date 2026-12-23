@@ -41,7 +41,7 @@ struct ItemEditor: View {
     var body: some View {
         NavigationStack {
             Group {
-                if pickingKind { KindPicker { kind in choose(kind) } } else { form }
+                if pickingKind { KindPicker(account: account, vault: vault, pick: choose) } else { form }
             }
             .navigationTitle(request.item == nil ? t("New {kind}", ["kind": kindName(d.kind)]) : t("Edit"))
             .inlineTitle()
@@ -160,11 +160,11 @@ struct ItemEditor: View {
         }
     }
 
-    private func choose(_ kind: String) {
+    private func choose(_ new: ItemData) {
         let title = d.title
-        d = itemTemplate(kind: kind)
+        d = new
         d.title = title
-        if kind == "login" || kind == "password" {
+        if new.kind == "login" || new.kind == "password" {
             d.password = generateFor(.item, prefill: true)
         }
         original = d
@@ -223,29 +223,81 @@ struct ItemEditor: View {
     }
 }
 
-/// Typing a title right away makes a login; otherwise pick a kind.
+/// Typing a title right away makes a login; otherwise pick a kind, or one of the vaults' own templates.
 struct KindPicker: View {
-    let pick: (String) -> Void
+    @EnvironmentObject var model: AppModel
+    /// Where a new template goes unless they choose another vault.
+    let account: String
+    let vault: String
+    let pick: (ItemData) -> Void
+    @State private var editing: TemplateRequest?
+    @State private var deleting: OwnTemplate?
+
+    private let columns = [GridItem(.adaptive(minimum: 104), spacing: 12)]
 
     var body: some View {
+        let own = model.templates
         ScrollView {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 12)], spacing: 12) {
+            LazyVGrid(columns: columns, spacing: 12) {
                 ForEach(itemKinds(), id: \.id) { k in
-                    Button { pick(k.id) } label: {
-                        VStack(spacing: 8) {
-                            Image(systemName: kindIcon(k.id)).font(.title2).foregroundStyle(Palette.accent)
-                            Text(t(k.name)).font(.footnote.weight(.medium)).foregroundStyle(Palette.fg).multilineTextAlignment(.center).lineLimit(2)
-                        }
-                        .frame(maxWidth: .infinity, minHeight: 92)
-                        .background(Palette.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(k.id == "login" ? Palette.accent : Palette.line))
-                    }
-                    .buttonStyle(.plain)
+                    Button { pick(itemTemplate(kind: k.id)) } label: { tile(kindIcon(k.id), t(k.name), first: k.id == "login") }.buttonStyle(.plain)
                 }
             }
             .padding(16)
+            VStack(alignment: .leading, spacing: 12) {
+                if !own.isEmpty { Text("Your templates").font(.headline).foregroundStyle(Palette.fg).accessibilityAddTraits(.isHeader) }
+                LazyVGrid(columns: columns, spacing: 12) {
+                    ForEach(own) { o in
+                        Button { pick(itemFromTemplate(template: o.t)) } label: { tile(kindIcon(o.t.kind, o.t.icon), o.t.name, in: vaultName(o.vault.name)) }
+                            .buttonStyle(.plain)
+                            .overlay(alignment: .topTrailing) {
+                                if o.canEdit {
+                                    Menu { actions(o) } label: { Image(systemName: "ellipsis").foregroundStyle(Palette.muted).frame(width: 36, height: 32).contentShape(Rectangle()) }
+                                        .menuStyle(.borderlessButton)
+                                        .menuIndicator(.hidden)
+                                        .fixedSize()
+                                        .accessibilityLabel(t("Options for {name}", ["name": o.t.name]))
+                                }
+                            }
+                            .contextMenu { if o.canEdit { actions(o) } }
+                    }
+                }
+                Button {
+                    editing = TemplateRequest(account: account, vault: vault, template: TemplateData(id: newItemId(), name: "", kind: "", icon: "", sections: [SectionData(title: "", fields: [FieldData(label: "Label", kind: "text", value: "", extraJson: "")])]), isNew: true)
+                } label: { Label("New template", systemImage: "plus") }
+                    .buttonStyle(.borderless)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16)
+            .padding(.bottom, 16)
         }
         .background(Palette.bg)
+        .sheet(item: $editing) { TemplateEditor(request: $0) }
+        .confirmationDialog(t("Delete the template {name}?", ["name": deleting?.t.name ?? ""]), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible, presenting: deleting) { o in
+            Button("Delete", role: .destructive) { model.deleteTemplate(o) }
+        } message: { o in
+            Text(verbatim: o.vault.members.count > 1 ? t("Everyone in {vault} loses it. Items made from it stay as they are.", ["vault": vaultName(o.vault.name)]) : t("Items made from it stay as they are."))
+        }
+    }
+
+    @ViewBuilder private func actions(_ o: OwnTemplate) -> some View {
+        Button { editing = TemplateRequest(account: o.vault.accountId, vault: o.vault.id, template: o.t, isNew: false) } label: { Label("Edit", systemImage: "pencil") }
+        Button(role: .destructive) { deleting = o } label: { Label("Delete", systemImage: "trash") }
+    }
+
+    private func tile(_ icon: String, _ name: String, in vault: String? = nil, first: Bool = false) -> some View {
+        VStack(spacing: 8) {
+            Image(systemName: icon).font(.title2).foregroundStyle(Palette.accent)
+            VStack(spacing: 2) {
+                Text(verbatim: name).font(.footnote.weight(.medium)).foregroundStyle(Palette.fg).multilineTextAlignment(.center).lineLimit(2)
+                if let vault { Text(verbatim: vault).font(.caption2).foregroundStyle(Palette.muted).lineLimit(1) }
+            }
+        }
+        .padding(.horizontal, 4)
+        .frame(maxWidth: .infinity, minHeight: 92)
+        .background(Palette.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(first ? Palette.accent : Palette.line))
+        .contentShape(Rectangle())
     }
 }
 
@@ -356,6 +408,17 @@ struct FieldEditor: View {
                 }
             }
             if field.kind == "ssh_key" { SSHKeyTools(now: field.value, making: $making, put: fill) }
+        }
+    }
+}
+
+extension View {
+    /// Keeps `text` within `n` characters, counted as the core does. In a change of its own: a binding that cut it as it's
+    /// typed would leave the field showing all of it.
+    func upTo(_ n: Int, _ text: Binding<String>) -> some View {
+        onChanged(of: text.wrappedValue) {
+            let now = text.wrappedValue
+            if now.unicodeScalars.count > n { text.wrappedValue = String(String.UnicodeScalarView(now.unicodeScalars.prefix(n))) }
         }
     }
 }

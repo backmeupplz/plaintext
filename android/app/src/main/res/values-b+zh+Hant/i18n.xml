@@ -9,6 +9,7 @@
     <string name="t_bc56cad27081">1Password 的匯出檔案不包含密碼金鑰。若要把它們移過來，請使用「從其他應用程式匯入」。</string>
     <string name="t_d43bd2456535">Bitwarden JSON 檔案，大多數密碼管理工具都能匯入。它不包含附件、密碼金鑰、標籤、密碼記錄、較早的版本和保險庫名稱。封存的項目會和其他項目一樣匯出；信用卡、身分資料和其他類型會變成登入資料，保留欄位，但不保留區段標題。</string>
     <string name="t_834eadb2daef">透過 NFC 或 USB 連接的 YubiKey 或其他 FIDO2 金鑰</string>
+    <string name="t_e92a50e2ab01">內建的項目類型已使用該名稱。</string>
     <string name="t_4e4f900a1f7f">網域、IP 位址或 Tailscale 名稱，需要時請加上連接埠。</string>
     <string name="t_3692452127d8">一組長又好記的密碼</string>
     <string name="t_5a49c65e52fc">{name} 的一個新工作階段想要開啟一個保險庫，並先向你確認。只有在你剛啟動它，或預期它現在會執行時，才允許。</string>
@@ -16,6 +17,8 @@
     <string name="t_c79e3e723924">來自 {server} 的通知</string>
     <string name="t_f10f7761d746">占用你儲存空間的共用保險庫，如果其他成員都沒有空間容納，就會對所有人刪除。但如果它是你建立的、你仍是擁有者，而且這台裝置能開啟它，那麼在其中有人有空間或你移除他們之前，你的帳號無法刪除。</string>
     <string name="t_780ac747cad2">有一個簽章未通過驗證，因此伺服器可能竄改了某些內容。</string>
+    <string name="t_8240969a1688">一個範本最多可有 100 個欄位。</string>
+    <string name="t_1351db22bc4a">範本需要名稱。</string>
     <string name="t_37ce845ade0b">保險庫需要名稱。</string>
     <string name="t_a5be70857729">API 憑證</string>
     <string name="t_c8e29244e792">API 憑證</string>
@@ -98,6 +101,8 @@
     <string name="t_e24f1bebec65">已外洩</string>
     <string name="t_32f11636b4c3">發生過資料外洩的網站</string>
     <string name="t_c562731191ed">CSV（Chrome、Firefox、Safari 等）</string>
+    <string name="t_adab5090ac6a">行事曆</string>
+    <string name="t_4da9c9af9631">相機</string>
     <string name="t_0718f49a798c">可變更</string>
     <string name="t_cb0ab3da0580">可編輯</string>
     <string name="t_d4cf1dd0eacb">可管理</string>
@@ -133,8 +138,10 @@
     <string name="t_67300d0fed7c">清除搜尋</string>
     <string name="t_8aada769e95e">要清除產生器記錄嗎？</string>
     <string name="t_382b0e9ec08a">要清除 {name} 的活動嗎？</string>
+    <string name="t_04f6b3ea183e">時鐘</string>
     <string name="t_bbfa773e5a63">關閉</string>
     <string name="t_aee97edd2a89">逗號</string>
+    <string name="t_924645b3e345">電腦</string>
     <string name="t_8a75be69cfaf">確認是你本人以新增帳號</string>
     <string name="t_b37456c4530b">聯絡資訊</string>
     <string name="t_2e02623966f9">繼續</string>
@@ -209,6 +216,7 @@
     <string name="t_a9661e7d084d">刪除團隊</string>
     <string name="t_aa6962386145">刪除 {site} 的密碼金鑰</string>
     <string name="t_cd01127c8e8c">要刪除 {site} 的密碼金鑰嗎？</string>
+    <string name="t_b0378a65eef1">要刪除範本「{name}」嗎？</string>
     <string name="t_7e45f4b0e89d">要刪除這個連結嗎？</string>
     <string name="t_7e48e97344a6">要刪除「{team}」嗎？</string>
     <string name="t_1828a843f74a">要永久刪除「{title}」嗎？</string>
@@ -245,6 +253,7 @@
     <string name="t_9cc2cae2104f">Ed25519（建議）</string>
     <string name="t_5301648dcf6b">編輯</string>
     <string name="t_18466dfaa7f0">編輯和刪除</string>
+    <string name="t_8ebcef59970b">編輯範本</string>
     <string name="t_978e8c33224d">已編輯</string>
     <string name="t_84add5b29527">電子郵件</string>
     <string name="t_edd7b6fb8191">緊急工具包</string>
@@ -254,6 +263,8 @@
     <string name="t_d206b24e5dc4">輸入你的秘密金鑰</string>
     <string name="t_1378167d5266">輸入你的密碼</string>
     <string name="t_ee0137b66e2b">所有保險庫</string>
+    <string name="t_87dfa7a708a1">這個保險庫中的所有人都可以使用。</string>
+    <string name="t_4ab362c19c4f">「{vault}」中的所有人都會失去這個範本。用它建立的項目會保持原樣。</string>
     <string name="t_57010e2e5885">這台伺服器上的所有人</string>
     <string name="t_59dba69289bd">所有內容，就像可檢視的人一樣</string>
     <string name="t_3a0e54982d6e">已到期或即將到期</string>
@@ -294,6 +305,7 @@
     <string name="t_865b0fe951d0">來自邀請你的人，也能確認對方的身分。</string>
     <string name="t_ba358d217d80">來自你的身分</string>
     <string name="t_eeb692087d62">全名</string>
+    <string name="t_e3e82846c325">遊戲</string>
     <string name="t_50df436e74d9">已給 {name} 更多保險庫</string>
     <string name="t_3515f158b978">產生密碼</string>
     <string name="t_e147cd52f39d">產生使用者名稱</string>
@@ -315,6 +327,7 @@
     <string name="t_171a0606f7c7">團體</string>
     <string name="t_d4783e0f2521">移交</string>
     <string name="t_843b701e41fa">移交團隊</string>
+    <string name="t_2a37335eebda">愛心</string>
     <string name="t_d4c2792a7245">已隱藏</string>
     <string name="t_34d8b60fe253">隱藏</string>
     <string name="t_766f17317e82">隱藏 QR 碼</string>
@@ -324,9 +337,11 @@
     <string name="t_90ccd6497400">記錄</string>
     <string name="t_9dfa561d1653">將安全金鑰靠近手機背面，或將它插入並在它閃爍時觸碰它。</string>
     <string name="t_765da6aa6646">將安全金鑰靠近手機背面，或將它插入並在它閃爍時觸碰它。</string>
+    <string name="t_70f8bb9a8a53">家</string>
     <string name="t_c983a1551dcb">主機名稱</string>
     <string name="t_6c1d83e2a5a4">連字號</string>
     <string name="t_e81566a5d524">IBAN</string>
+    <string name="t_716f63b96e0c">圖示</string>
     <string name="t_9d2c70630887">身分資料</string>
     <string name="t_42c248d3ebfc">身分</string>
     <string name="t_7e5a975b6add">身分</string>
@@ -384,6 +399,9 @@
     <string name="t_984ca5b535a7">它會從你所有裝置上的這個項目中移除。</string>
     <string name="t_ecdda59aea5e">項目</string>
     <string name="t_44d25b5d1b6d">項目</string>
+    <string name="t_1a48efd5a72b">已用它建立的項目不會改變。</string>
+    <string name="t_bcb67d390f8c">用它建立的項目類型為{kind}。</string>
+    <string name="t_550c10902847">用它建立的項目會保持原樣。</string>
     <string name="t_48ed1bb3eb9d">別人傳給你的項目，以及你的代理程式提出的請求，都會顯示在這裡。</string>
     <string name="t_2b9bbc858fe5">它的子代理程式也會連同副本一起移除。</string>
     <string name="t_b08f6a6847b7">它的金鑰會在所有地方失效，它的副本也會刪除。這個動作無法復原。</string>
@@ -411,8 +429,10 @@
     <string name="t_d4d9e382a983">繼續編輯</string>
     <string name="t_7316dde8553a">請讓安全金鑰保持靠近…</string>
     <string name="t_af3e5291ec27">繼續匯入</string>
+    <string name="t_c67dd20ee842">鑰匙</string>
     <string name="t_bf0336c8effb">安全金鑰 PIN 碼</string>
     <string name="t_ed21aabe68df">它在哪些保險庫中、可以變更什麼、只能「新增項目」，以及「先詢問我」，都由金鑰和伺服器強制執行。</string>
+    <string name="t_74341e3c271d">欄位名稱</string>
     <string name="t_89b86ab0e66f">語言</string>
     <string name="t_0af7f0ba1684">上次活動於 {date}</string>
     <string name="t_adec36a821f8">姓氏</string>
@@ -445,6 +465,7 @@
     <string name="t_c83d0c201562">請在系統設定中尋找「密碼、密碼金鑰和帳戶」，並在那裡開啟 Plaintext。</string>
     <string name="t_595d824f5a07">小寫字母、數字、句點、連字號或底線。別人會用這個名稱和你分享保險庫。</string>
     <string name="t_2cacb9081128">由舊版 Plaintext 建立，因此無法得知它顯示的內容。</string>
+    <string name="t_92379cbb8ecf">郵件</string>
     <string name="t_5835f188d452">建立團隊</string>
     <string name="t_c9d9d1a647e2">改為建立邀請連結</string>
     <string name="t_10c0592387a7">請先另外建立一個要分享的保險庫。\n\n你的帳號保險庫無法分享：裡面存有你 Plaintext 帳號的登入資料。</string>
@@ -483,6 +504,7 @@
         <item quantity="other">已將 {n} 個項目移到 {name}。</item>
     </plurals>
     <string name="t_b04682a6f189">已將「{title}」移到「最近刪除」</string>
+    <string name="t_131260cbfbb0">音樂</string>
     <string name="t_666118662328">我自己的伺服器</string>
     <string name="t_709a23220f2c">名稱</string>
     <string name="t_3ffc260813f0">戶名</string>
@@ -499,6 +521,7 @@
     <string name="t_90b8afc8b2b7">新的復原碼</string>
     <string name="t_f1473aca0d09">要產生新的復原碼嗎？</string>
     <string name="t_ea053b953491">新增團隊保險庫</string>
+    <string name="t_865095cff927">新增範本</string>
     <string name="t_f8658c6b97aa">新增保險庫</string>
     <string name="t_33b6b7f7b3e5">新增{kind}</string>
     <string name="t_c864fd9d1b4b">下一個：{code}</string>
@@ -560,12 +583,14 @@
     <string name="t_1793414f8d9c">只對你眼前螢幕上的代碼這樣做。如果有人向你出示代碼（例如在通話中），就是想要進入你的帳號。那台裝置會取得你的使用者名稱和秘密金鑰，但仍需要你的密碼。</string>
     <string name="t_f09bdfd40d53">僅限有這些標籤的項目（選填）</string>
     <string name="t_5ac940e3ed9f">只能檢視一次</string>
+    <string name="t_77ded87dd54a">只有人可以建立、變更和刪除範本。</string>
     <string name="t_5e9c82da86d0">只有你自己的代理程式才能要求存取權限，所以無法在這裡核准這個要求。</string>
     <string name="t_cf9b77061f7b">開啟</string>
     <string name="t_f7efa82ae57c">請開啟 Plaintext 並重新登入。</string>
     <string name="t_adc40633dcb5">請先開啟 Plaintext 並登入。</string>
     <string name="t_ef1fb3944d85">用{name}開啟 Plaintext，不必每次輸入密碼。這不會儲存你的密碼；金鑰會保留在這支手機的安全硬體中。</string>
     <string name="t_dc6c9d5d4976">開啟這個版本</string>
+    <string name="t_b0b3950a249e">「{name}」的選項</string>
     <string name="t_26db1e94e3de">或使用復原碼</string>
     <string name="t_9f45bca90edf">或者顯示這台裝置的代碼。在新裝置上選擇「掃描緊急工具包或其他裝置」。</string>
     <string name="t_8834f28507a4">其他登入資料</string>
@@ -604,6 +629,7 @@
     <string name="t_5c7c522110b7">請為子代理程式至少選擇一個項目。</string>
     <string name="t_e2e7e00c61f6">請為代理程式至少選擇一個保險庫。</string>
     <string name="t_cc561c1ef1b3">選擇保存你加密保險庫的伺服器。你之後可以新增其他伺服器上的帳號。</string>
+    <string name="t_c32a0147f2e4">地點</string>
     <string name="t_0fdea0ba2c3d">Plaintext Cloud</string>
     <string name="t_32aa87251115">Plaintext 中已經有這個帳號在 {site} 上的密碼金鑰。請用那個密碼金鑰登入。</string>
     <string name="t_17c87f1e9e4c">螢幕關閉時 Plaintext 也會鎖定，而且它不會出現在螢幕截圖、螢幕錄影或最近使用的應用程式畫面中。</string>
@@ -643,6 +669,7 @@
     <string name="t_cbcea61077d2">Plaintext 被中斷了，但密碼金鑰可能已經儲存。請先試著用它登入，再建立新的密碼金鑰。</string>
     <string name="t_2203cf167fc3">Plaintext 被中斷了。請再試一次。</string>
     <string name="t_ae2f98a099fe">方案</string>
+    <string name="t_a59e151e43c3">飛機</string>
     <string name="t_fe035157cda2">連接埠</string>
     <string name="t_5b221e9c2a45">列印</string>
     <string name="t_c8f7f40f9c43">列印緊急工具包</string>
@@ -707,6 +734,7 @@
     <string name="t_6d7f06441ea4">與這台裝置相同</string>
     <string name="t_efc007a393f6">儲存</string>
     <string name="t_cb2425a779bc">儲存為 PDF</string>
+    <string name="t_e438319cba9a">另存為範本</string>
     <string name="t_97ff73fee01c">儲存檔案…</string>
     <string name="t_dce547332da6">儲存私密金鑰…</string>
     <string name="t_1930c007dc79">將緊急工具包儲存為 PDF</string>
@@ -739,6 +767,7 @@
     <string name="t_2969a1865c85">秘密金鑰（Secret Key）</string>
     <string name="t_682637254328">秘密金鑰 {key}</string>
     <string name="t_04383143da60">機密資料會傳進指令，絕不會顯示給它</string>
+    <string name="t_75e2b3c1f8d7">區段名稱</string>
     <string name="t_eb0f7e17baa7">安全筆記</string>
     <string name="t_5806498fae8f">安全筆記</string>
     <string name="t_f25ce1b8a399">安全性</string>
@@ -822,6 +851,7 @@
     <string name="t_57821e0d59aa">依最近變更排序</string>
     <string name="t_22a35fbebff4">原始碼</string>
     <string name="t_9b584b52b284">空格</string>
+    <string name="t_85a7de6e2705">星星</string>
     <string name="t_f70345192d6e">先從你帳號所在的伺服器開始。你的緊急工具包上寫著它的名稱。</string>
     <string name="t_a72502067518">州/省</string>
     <string name="t_46edb354afc5">仍在連線到 {server}…</string>
@@ -911,6 +941,7 @@
     <string name="t_71583fc9c71b">沒有及時觸碰安全金鑰。請再試一次。</string>
     <string name="t_3ddeeaac9af3">安全金鑰本身的 FIDO2 PIN 碼，不是你的密碼。</string>
     <string name="t_0ff19029c057">安全金鑰本身的 FIDO2 PIN 碼，不是你的密碼：安全金鑰在建立登入憑證前會要求輸入它。如果你的安全金鑰沒有 PIN 碼，請留空。</string>
+    <string name="t_6ad87aa494ca">類型本身的圖示</string>
     <string name="t_2c4adbdded4e">資料外洩網站清單和支援密碼金鑰的網站清單來自 Have I Been Pwned 和 2factorauth（CC BY 4.0）。</string>
     <string name="t_55beb5715c0b">數字相符</string>
     <string name="t_cd0500945c03">你現有的復原碼會失效</string>
@@ -923,9 +954,10 @@
     <string name="t_dd8dcb33bfa5">伺服器無法在一次請求中接受這個保險庫的變更，所以在伺服器接受之前，變更會留在這裡。</string>
     <string name="t_71dd91e0b726">你移入的那個帳號的工作階段已結束。請重新解鎖 Plaintext。</string>
     <string name="t_e0b8e088f895">標籤已在此裝置上變更，但 {vaults} 尚未接收此變更。下次同步時會再試一次。</string>
+    <string name="t_2472261812cd">使用者名稱、密碼、網站和一次性驗證碼一律都有。</string>
     <string name="t_bd8d0b0fe173">保險庫會換上新的金鑰，所以它的金鑰無法開啟之後新增的任何內容。</string>
     <string name="t_69ade085c307">保險庫會換上新的金鑰，所以對方無法開啟從現在起新增的任何內容。對方已經看過的內容可能仍留在對方的裝置上。</string>
-    <string name="t_737972491c2e">保險庫的名稱或說明已變更</string>
+    <string name="t_d80a0fe4a46c">保險庫的名稱、說明或範本已變更</string>
     <string name="t_849faea67a53">它們的密碼不同。你保留的項目的密碼會繼續使用，其他密碼會進入該項目的密碼記錄。</string>
     <string name="t_7ddd5e45802e">對方的使用者名稱</string>
     <string name="t_6f6381adb921">開啟後，只有由正在登入的裝置（Plaintext CLI、瀏覽器擴充功能、Plaintext 應用程式，或你伺服器自己位址上的網頁應用程式）要求的安全金鑰，或復原碼，才能完成登入，所以沒有人能騙你核准他們的登入。之後 iPad 需要復原碼才能登入（Plaintext Cloud 除外）。開啟這項設定會讓未經你的安全金鑰允許登入的裝置登出。</string>
@@ -1006,9 +1038,11 @@
     <string name="t_b9aeca2d5897">這個網站提供雙重驗證。請新增一次性驗證碼。</string>
     <string name="t_16fb3eab477c">這個網站支援密碼金鑰。你可以在該網站的帳號設定中建立一個。</string>
     <string name="t_cad9c4dace88">這會讓你和你的代理程式退出這個保險庫。如果沒有其他人使用，它會連同裡面的所有內容一起刪除。</string>
+    <string name="t_c7477d1774f3">這個保險庫中已有同名的範本。</string>
     <string name="t_1e2922868b61">這個保險庫無法分享：裡面存有你 Plaintext 帳號的登入資料及其秘密金鑰。</string>
     <string name="t_bd0299a63ac9">這段期間這個保險庫已有變更。請再試一次。</string>
     <string name="t_02a5d006ecb4">這個保險庫沒有其他可新增的項目。</string>
+    <string name="t_dd5c24b3f786">這個保險庫沒有空間容納更多範本。</string>
     <string name="t_da8cd8beacda">這個保險庫又與你分享了。請同步，看看這些變更能否送出。</string>
     <string name="t_3f0c26659f3f">這個保險庫不是由這個代理程式的擁有者分享的，所以代理程式不信任它。</string>
     <string name="t_22dbc634c4d1">無法讀取這個版本。</string>
@@ -1148,14 +1182,18 @@
     <string name="t_3b4958302623">你的工作階段已結束。</string>
     <string name="t_6b3318a9e02f">你的分享連結</string>
     <string name="t_ec097608b5df">你為它購買的訂閱已取消，所以除非它的擁有者訂閱，否則會到期。</string>
+    <string name="t_adcfed38b9b5">你的範本</string>
     <string name="t_ab44f81632a7">你的驗證碼</string>
     <string name="t_7afa037bb198">你現在已加入 {owner} 的團隊「{team}」。</string>
     <string name="t_b3996dd8e26f">你在 {owner} 的團隊「{team}」中，付費已於 {date} 到期。</string>
     <string name="t_ba80dc88d7f4">你在 {owner} 的團隊「{team}」中，尚未付費。</string>
     <string name="t_b4de7e671bd3">你在 {owner} 的團隊「{team}」中，已付費至 {date}。</string>
     <string name="t_d876be87a5f8">你已退出「{team}」。</string>
+    <string name="t_1786e2041e3b">內建的項目類型已使用該名稱</string>
     <string name="t_879f458ff8e6">名稱只能包含小寫字母、數字、句點、連字號或底線</string>
     <string name="t_d244b6ffe704">團隊需要名稱和席位</string>
+    <string name="t_87b0730b5b0d">一個範本最多可有 100 個欄位</string>
+    <string name="t_97c178f0c94a">範本需要名稱</string>
     <string name="t_1e8a71ec9a58">保險庫需要名稱</string>
     <string name="t_d4572e4b743d">新增項目</string>
     <string name="t_67d57850a64e">{name} 的代理程式</string>
@@ -1191,6 +1229,7 @@
     <string name="t_5eef0df48609">位於 {server}</string>
     <string name="t_bc9b5f0a6324">只有保險庫的擁有者才能把它交給代理程式</string>
     <string name="t_08fd9d1f530b">只有代理程式能建立子代理程式（代理程式由人建立）</string>
+    <string name="t_a5dac9672f7a">只有人可以建立、變更和刪除範本</string>
     <string name="t_a3404013c754">護照</string>
     <string name="t_5baa61e4c9b9">密碼</string>
     <string name="t_36b848c24faf">請為子代理程式至少選擇一個項目</string>
@@ -1210,6 +1249,7 @@
     <string name="t_a03c1148dd6c">這不是團隊</string>
     <string name="t_c0bab1d5d917">這不是這個帳號的使用者名稱，所以沒有刪除任何東西</string>
     <string name="t_c31327a72526">該項目格式有誤</string>
+    <string name="t_b4b823a14ee1">該範本格式有誤</string>
     <string name="t_7a740882e884">無法讀取該版本</string>
     <string name="t_5bf0143c4dcb">帳號的登入資料尚未存入伺服器上你的帳號保險庫</string>
     <string name="t_63befe3f3a67">安全金鑰的秘密值長度不正確</string>
@@ -1225,6 +1265,8 @@
     <string name="t_963ffcef2077">這個頁面沒有可儲存的網址</string>
     <string name="t_a378c8a1b8d8">這次登入已經完成</string>
     <string name="t_314083f30828">這次登入儲存的狀態已損毀；請重新登入</string>
+    <string name="t_e5475ec9fbd8">這個保險庫中已有同名的範本</string>
+    <string name="t_2005a5cf4540">這個保險庫沒有空間容納更多範本</string>
     <string name="t_b798a191169a">到 {date}</string>
     <string name="t_50878a305d70">vault.example.com</string>
     <string name="t_86a28d88f007">Wi-Fi</string>

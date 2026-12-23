@@ -138,7 +138,7 @@ row.swipe-actions { background: alpha(@window_fg_color, 0.12); }
 ";
 
 /// Icons Adwaita doesn't have, as unthemed symbolic icons (GTK recolors them with the text).
-const ICONS: [(&str, &str); 4] = [
+const ICONS: [(&str, &str); 5] = [
     (
         "pt-wand-symbolic",
         r##"<svg xmlns="http://www.w3.org/2000/svg" width="16px" height="16px" viewBox="0 0 16 16"><path d="M10.3 4.3a1 1 0 0 1 1.4 1.4l-8 8a1 1 0 0 1-1.4-1.4zM12 0l.6 1.4L14 2l-1.4.6L12 4l-.6-1.4L10 2l1.4-.6zM6 1l.4 1 1 .4-1 .4L6 4l-.4-1-1-.4 1-.4zm8 6 .4 1 1 .4-1 .4L14 10l-.4-1-1-.4 1-.4z"/></svg>"##,
@@ -151,6 +151,11 @@ const ICONS: [(&str, &str); 4] = [
     (
         "pt-import-symbolic",
         r##"<svg xmlns="http://www.w3.org/2000/svg" width="16px" height="16px" viewBox="0 0 16 16"><path d="M7 1h2v7.2l2.3-2.3 1.4 1.4L8 12 3.3 7.3l1.4-1.4L7 8.2zM1 11h2v2h10v-2h2v4H1z"/></svg>"##,
+    ),
+    // Someone's own template's heart (`template::ICONS`).
+    (
+        "pt-heart-symbolic",
+        r##"<svg xmlns="http://www.w3.org/2000/svg" width="16px" height="16px" viewBox="0 0 16 16"><path d="M8 14.5 2.3 8.9A4 4 0 0 1 8 3.3a4 4 0 0 1 5.7 5.6z"/></svg>"##,
     ),
     // The browser: a window with its address bar.
     (

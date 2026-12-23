@@ -30,8 +30,13 @@ pub struct Item {
     /// `login`, `password`, `note`, `card`, `identity`, `document`, `bank`,
     /// `database`, `server`, `ssh_key`, `api_credential`, `wifi`, `passport`,
     /// `license`, `membership`, `crypto_wallet`, … (see DESIGN.md).
+    /// Any other is a person's own, called what the template it's from was called (`template::Template`).
     #[serde(default)]
     pub kind: String,
+    /// The picture of the template it was made from (`template::ICONS`), or "". Kept here, so it outlives the template.
+    /// Apps from before this field keep it as an unknown field.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub icon: String,
     #[serde(default)]
     pub title: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -359,6 +364,7 @@ impl Item {
     pub fn shareable(&self) -> Item {
         Item {
             kind: self.kind.clone(),
+            icon: self.icon.clone(),
             title: self.title.clone(),
             username: self.username.clone(),
             password: self.password.clone(),
@@ -673,6 +679,7 @@ impl Item {
         let archived = next.was_archived();
         it.history.clear();
         it.kind = next.kind;
+        it.icon = next.icon;
         it.title = next.title;
         it.username = next.username;
         it.password = next.password;

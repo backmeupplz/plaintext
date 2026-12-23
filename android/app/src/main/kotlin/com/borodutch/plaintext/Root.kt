@@ -113,10 +113,10 @@ private const val DIALOG_HEIGHT_DP = 480
 val LocalWide = compositionLocalOf { false }
 
 /** What a wide window draws: the screen in the detail pane, and the editor in a dialog over it. */
-private fun panes(stack: List<Route>, dialog: Boolean): Pair<Route?, Route.Edit?> {
-    val edit = (stack.lastOrNull() as? Route.Edit)?.takeIf { dialog } ?: return stack.lastOrNull() to null
+private fun panes(stack: List<Route>, dialog: Boolean): Pair<Route?, Route?> {
+    val edit = stack.lastOrNull()?.takeIf { dialog && it.isEditor } ?: return stack.lastOrNull() to null
     // An editor under this one (an Autofill save landed while editing) waits for it, out of sight.
-    return stack.lastOrNull { it !is Route.Edit } to edit
+    return stack.lastOrNull { !it.isEditor } to edit
 }
 
 @Composable
@@ -130,9 +130,9 @@ private fun Main() {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= WIDE_DP.dp
         val (page, dialog) = panes(model.stack, wide && maxHeight >= DIALOG_HEIGHT_DP.dp)
-        // One pane at a time: a phone, the editor on a window too short for a dialog, or adding an account (its
+        // One pane at a time: a phone, an editor on a window too short for a dialog, or adding an account (its
         // steps hold the window until the server answers, and the rail would let you leave halfway).
-        val single = !wide || page is Route.Edit || page == Route.AddAccount
+        val single = !wide || page?.isEditor == true || page == Route.AddAccount
         val listWidth = ((maxWidth - 80.dp) * 0.4f).coerceIn(260.dp, 400.dp)
         // The panes keep their places in both layouts, so what a screen remembers survives a rotation or a fold.
         Row(Modifier.fillMaxSize()) {
@@ -162,7 +162,7 @@ private fun Main() {
                     .onPreviewKeyEvent { model.touch(); false }
                 Box(Modifier.fillMaxSize().safeDrawingPadding().then(active), contentAlignment = Alignment.Center) {
                     Box(Modifier.widthIn(max = 640.dp).fillMaxWidth(0.9f).fillMaxHeight(0.94f).clip(RoundedCornerShape(16.dp))) {
-                        key(dialog) { CompositionLocalProvider(LocalWide provides wide) { ItemEditor(dialog) } }
+                        key(dialog) { CompositionLocalProvider(LocalWide provides wide) { Page(dialog) } }
                     }
                 }
             }
@@ -176,6 +176,7 @@ private fun Page(top: Route) {
     when (top) {
         is Route.Item -> ItemDetail(top.ref)
         is Route.Edit -> ItemEditor(top)
+        is Route.Template -> TemplateEditor(top)
         Route.Vaults -> VaultsScreen()
         is Route.Vault -> VaultScreen(top.account, top.id)
         is Route.Activity -> ActivityScreen(top.account, top.vault)
@@ -390,7 +391,7 @@ private fun unsentSummary(c: UnsentChanges): String {
     }
     val deleted = c.deleted.toInt()
     if (deleted > 0) lines += t("{n} items deleted", "n" to deleted)
-    if (c.renamed) lines += t("The vault's name or description changed")
+    if (c.renamed) lines += t("The vault's name, description or templates changed")
     // Ends in a colon when the list follows.
     val name = "name" to vaultName(c.name)
     val listed = lines.isNotEmpty()

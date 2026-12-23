@@ -9,6 +9,7 @@
     <string name="t_bc56cad27081">1Password 的导出文件不包含通行密钥。要将它们转移过来，请使用“从其他应用导入”。</string>
     <string name="t_d43bd2456535">一个 Bitwarden JSON 文件，大多数密码管理器都能导入。它不包含附件、通行密钥、标签、密码历史、早期版本和保险库名称。已归档的项目会和其他项目一样导出；信用卡、身份信息和其他类型的项目会变成登录信息，保留其字段，但不保留各部分的标题。</string>
     <string name="t_834eadb2daef">通过 NFC 或 USB 连接的 YubiKey 或其他 FIDO2 密钥</string>
+    <string name="t_e92a50e2ab01">内置的项目类型已使用该名称。</string>
     <string name="t_4e4f900a1f7f">域名、IP 地址或 Tailscale 名称，如有需要请加上端口。</string>
     <string name="t_3692452127d8">一个长而易记的密码</string>
     <string name="t_5a49c65e52fc">{name} 的一个新会话想要打开一个保险库，正在先征得你的同意。只有在你刚刚启动了它，或预期它此时运行的情况下，才允许它。</string>
@@ -16,6 +17,8 @@
     <string name="t_c79e3e723924">来自 {server} 的通知</string>
     <string name="t_f10f7761d746">占用你存储空间的共享保险库，如果其他成员都没有足够空间，会对所有人删除；但如果它是你创建的、你仍是所有者且此设备能打开它，那么在其中某位成员有足够空间或你移除他们之前，你的账户无法删除。</string>
     <string name="t_780ac747cad2">有一个签名未通过验证，因此服务器可能篡改了某些内容。</string>
+    <string name="t_8240969a1688">一个模板最多可有 100 个字段。</string>
+    <string name="t_1351db22bc4a">模板需要名称。</string>
     <string name="t_37ce845ade0b">保险库需要名称。</string>
     <string name="t_a5be70857729">API 凭据</string>
     <string name="t_c8e29244e792">API 凭据</string>
@@ -98,6 +101,8 @@
     <string name="t_e24f1bebec65">已泄露</string>
     <string name="t_32f11636b4c3">发生过数据泄露的网站</string>
     <string name="t_c562731191ed">CSV（Chrome、Firefox、Safari 等）</string>
+    <string name="t_adab5090ac6a">日历</string>
+    <string name="t_4da9c9af9631">相机</string>
     <string name="t_0718f49a798c">可更改</string>
     <string name="t_cb0ab3da0580">可编辑</string>
     <string name="t_d4cf1dd0eacb">可管理</string>
@@ -133,8 +138,10 @@
     <string name="t_67300d0fed7c">清除搜索</string>
     <string name="t_8aada769e95e">清除生成器历史？</string>
     <string name="t_382b0e9ec08a">清除 {name} 的活动？</string>
+    <string name="t_04f6b3ea183e">时钟</string>
     <string name="t_bbfa773e5a63">关闭</string>
     <string name="t_aee97edd2a89">逗号</string>
+    <string name="t_924645b3e345">电脑</string>
     <string name="t_8a75be69cfaf">确认是你本人以添加账户</string>
     <string name="t_b37456c4530b">联系方式</string>
     <string name="t_2e02623966f9">继续</string>
@@ -209,6 +216,7 @@
     <string name="t_a9661e7d084d">删除团队</string>
     <string name="t_aa6962386145">删除 {site} 的通行密钥</string>
     <string name="t_cd01127c8e8c">删除 {site} 的通行密钥？</string>
+    <string name="t_b0378a65eef1">删除模板“{name}”？</string>
     <string name="t_7e45f4b0e89d">删除此链接？</string>
     <string name="t_7e48e97344a6">删除“{team}”？</string>
     <string name="t_1828a843f74a">永久删除“{title}”？</string>
@@ -245,6 +253,7 @@
     <string name="t_9cc2cae2104f">Ed25519（推荐）</string>
     <string name="t_5301648dcf6b">编辑</string>
     <string name="t_18466dfaa7f0">编辑和删除</string>
+    <string name="t_8ebcef59970b">编辑模板</string>
     <string name="t_978e8c33224d">已编辑</string>
     <string name="t_84add5b29527">电子邮件</string>
     <string name="t_edd7b6fb8191">紧急工具包</string>
@@ -254,6 +263,8 @@
     <string name="t_d206b24e5dc4">输入你的秘密密钥</string>
     <string name="t_1378167d5266">输入你的密码</string>
     <string name="t_ee0137b66e2b">所有保险库</string>
+    <string name="t_87dfa7a708a1">此保险库中的所有人都可以使用。</string>
+    <string name="t_4ab362c19c4f">“{vault}”中的所有人都将失去此模板。用它创建的项目保持不变。</string>
     <string name="t_57010e2e5885">此服务器上的所有用户</string>
     <string name="t_59dba69289bd">全部内容，与可查看的成员相同</string>
     <string name="t_3a0e54982d6e">已到期或即将到期</string>
@@ -294,6 +305,7 @@
     <string name="t_865b0fe951d0">来自邀请你的人。它也能确认对方的身份。</string>
     <string name="t_ba358d217d80">来自你的身份</string>
     <string name="t_eeb692087d62">全名</string>
+    <string name="t_e3e82846c325">游戏</string>
     <string name="t_50df436e74d9">已为 {name} 授予更多保险库</string>
     <string name="t_3515f158b978">生成密码</string>
     <string name="t_e147cd52f39d">生成用户名</string>
@@ -315,6 +327,7 @@
     <string name="t_171a0606f7c7">团体</string>
     <string name="t_d4783e0f2521">移交</string>
     <string name="t_843b701e41fa">移交团队</string>
+    <string name="t_2a37335eebda">爱心</string>
     <string name="t_d4c2792a7245">已隐藏</string>
     <string name="t_34d8b60fe253">隐藏</string>
     <string name="t_766f17317e82">隐藏 QR 码</string>
@@ -324,9 +337,11 @@
     <string name="t_90ccd6497400">历史记录</string>
     <string name="t_9dfa561d1653">将安全密钥贴近手机背面，或将它插入并在它闪烁时触摸它。</string>
     <string name="t_765da6aa6646">将安全密钥贴近手机背面，或将它插入并在它闪烁时触摸它。</string>
+    <string name="t_70f8bb9a8a53">家</string>
     <string name="t_c983a1551dcb">主机名</string>
     <string name="t_6c1d83e2a5a4">连字符</string>
     <string name="t_e81566a5d524">IBAN</string>
+    <string name="t_716f63b96e0c">图标</string>
     <string name="t_9d2c70630887">身份信息</string>
     <string name="t_42c248d3ebfc">身份</string>
     <string name="t_7e5a975b6add">身份</string>
@@ -384,6 +399,9 @@
     <string name="t_984ca5b535a7">它会从你所有设备上的此项目中移除。</string>
     <string name="t_ecdda59aea5e">项目</string>
     <string name="t_44d25b5d1b6d">项目</string>
+    <string name="t_1a48efd5a72b">已用它创建的项目不会改变。</string>
+    <string name="t_bcb67d390f8c">用它创建的项目类型为{kind}。</string>
+    <string name="t_550c10902847">用它创建的项目保持不变。</string>
     <string name="t_48ed1bb3eb9d">别人发给你的项目和你的智能体的请求会显示在这里。</string>
     <string name="t_2b9bbc858fe5">它的子智能体及其副本也会一并移除。</string>
     <string name="t_b08f6a6847b7">它的密钥将在所有地方失效，它的副本也会被删除。此操作无法撤销。</string>
@@ -411,8 +429,10 @@
     <string name="t_d4d9e382a983">继续编辑</string>
     <string name="t_7316dde8553a">请保持安全密钥贴近…</string>
     <string name="t_af3e5291ec27">继续导入</string>
+    <string name="t_c67dd20ee842">钥匙</string>
     <string name="t_bf0336c8effb">安全密钥 PIN 码</string>
     <string name="t_ed21aabe68df">它所在的保险库、它可以更改的内容、仅“添加新项目”以及“先询问我”，都由密钥和服务器强制执行。</string>
+    <string name="t_74341e3c271d">字段名称</string>
     <string name="t_89b86ab0e66f">语言</string>
     <string name="t_0af7f0ba1684">上次活动于 {date}</string>
     <string name="t_adec36a821f8">姓</string>
@@ -445,6 +465,7 @@
     <string name="t_c83d0c201562">请在系统设置中查找“密码、通行密钥和账号”，并在那里开启 Plaintext。</string>
     <string name="t_595d824f5a07">小写字母、数字、点、短横线或下划线。别人会通过这个名字与你共享保险库。</string>
     <string name="t_2cacb9081128">由旧版 Plaintext 创建，因此无法得知它显示的内容。</string>
+    <string name="t_92379cbb8ecf">邮件</string>
     <string name="t_5835f188d452">创建团队</string>
     <string name="t_c9d9d1a647e2">改为创建邀请链接</string>
     <string name="t_10c0592387a7">请先另建一个用于共享的保险库。\n\n你的账户保险库无法共享：它存有你的 Plaintext 账户的登录信息。</string>
@@ -483,6 +504,7 @@
         <item quantity="other">已将 {n} 个项目移至 {name}。</item>
     </plurals>
     <string name="t_b04682a6f189">已将“{title}”移至“最近删除”</string>
+    <string name="t_131260cbfbb0">音乐</string>
     <string name="t_666118662328">我自己的服务器</string>
     <string name="t_709a23220f2c">名称</string>
     <string name="t_3ffc260813f0">账户持有人</string>
@@ -499,6 +521,7 @@
     <string name="t_90b8afc8b2b7">新的恢复码</string>
     <string name="t_f1473aca0d09">生成新的恢复码？</string>
     <string name="t_ea053b953491">新建团队保险库</string>
+    <string name="t_865095cff927">新建模板</string>
     <string name="t_f8658c6b97aa">新建保险库</string>
     <string name="t_33b6b7f7b3e5">新建{kind}</string>
     <string name="t_c864fd9d1b4b">下一个：{code}</string>
@@ -560,12 +583,14 @@
     <string name="t_1793414f8d9c">只对你眼前屏幕上的码这样做。如果有人向你出示一个码（比如在通话中），那是在试图进入你的账户。该设备会获得你的用户名和秘密密钥，但仍需要你的密码。</string>
     <string name="t_f09bdfd40d53">仅限带这些标签的项目（可选）</string>
     <string name="t_5ac940e3ed9f">仅限查看一次</string>
+    <string name="t_77ded87dd54a">只有人可以创建、更改和删除模板。</string>
     <string name="t_5e9c82da86d0">只有你自己的智能体才能请求访问权限，因此无法在这里批准此请求。</string>
     <string name="t_cf9b77061f7b">打开</string>
     <string name="t_f7efa82ae57c">请打开 Plaintext 并重新登录。</string>
     <string name="t_adc40633dcb5">请先打开 Plaintext 并登录。</string>
     <string name="t_ef1fb3944d85">用{name}打开 Plaintext，无需每次输入密码。这不会存储你的密码；密钥保存在此手机的安全硬件中。</string>
     <string name="t_dc6c9d5d4976">打开此版本</string>
+    <string name="t_b0b3950a249e">“{name}”的选项</string>
     <string name="t_26db1e94e3de">或使用恢复码</string>
     <string name="t_9f45bca90edf">或者显示此设备的码。在新设备上选择“扫描紧急工具包或其他设备”。</string>
     <string name="t_8834f28507a4">其他登录信息</string>
@@ -604,6 +629,7 @@
     <string name="t_5c7c522110b7">请为子智能体至少选择一个项目。</string>
     <string name="t_e2e7e00c61f6">请为智能体至少选择一个保险库。</string>
     <string name="t_cc561c1ef1b3">选择保存你加密保险库的服务器。你以后可以添加其他服务器上的账户。</string>
+    <string name="t_c32a0147f2e4">地点</string>
     <string name="t_0fdea0ba2c3d">Plaintext Cloud</string>
     <string name="t_32aa87251115">Plaintext 中已有此账户在 {site} 上的通行密钥。请用那个通行密钥登录。</string>
     <string name="t_17c87f1e9e4c">屏幕关闭时 Plaintext 也会锁定，而且它从不出现在屏幕截图、屏幕录制或最近使用的应用视图中。</string>
@@ -643,6 +669,7 @@
     <string name="t_cbcea61077d2">Plaintext 被中断了，但通行密钥可能已经保存。请先尝试用它登录，再创建新的通行密钥。</string>
     <string name="t_2203cf167fc3">Plaintext 被中断了。请重试。</string>
     <string name="t_ae2f98a099fe">方案</string>
+    <string name="t_a59e151e43c3">飞机</string>
     <string name="t_fe035157cda2">端口</string>
     <string name="t_5b221e9c2a45">打印</string>
     <string name="t_c8f7f40f9c43">打印紧急工具包</string>
@@ -707,6 +734,7 @@
     <string name="t_6d7f06441ea4">与此设备相同</string>
     <string name="t_efc007a393f6">保存</string>
     <string name="t_cb2425a779bc">保存为 PDF</string>
+    <string name="t_e438319cba9a">另存为模板</string>
     <string name="t_97ff73fee01c">保存文件…</string>
     <string name="t_dce547332da6">保存私钥…</string>
     <string name="t_1930c007dc79">将紧急工具包存为 PDF</string>
@@ -739,6 +767,7 @@
     <string name="t_2969a1865c85">秘密密钥（Secret Key）</string>
     <string name="t_682637254328">秘密密钥 {key}</string>
     <string name="t_04383143da60">机密信息会传入命令，但从不向它显示</string>
+    <string name="t_75e2b3c1f8d7">部分名称</string>
     <string name="t_eb0f7e17baa7">安全笔记</string>
     <string name="t_5806498fae8f">安全笔记</string>
     <string name="t_f25ce1b8a399">安全</string>
@@ -822,6 +851,7 @@
     <string name="t_57821e0d59aa">按最近更改排序</string>
     <string name="t_22a35fbebff4">源代码</string>
     <string name="t_9b584b52b284">空格</string>
+    <string name="t_85a7de6e2705">星星</string>
     <string name="t_f70345192d6e">先选择你的账户所在的服务器。你的紧急工具包上写有它。</string>
     <string name="t_a72502067518">州/省</string>
     <string name="t_46edb354afc5">仍在连接 {server}…</string>
@@ -911,6 +941,7 @@
     <string name="t_71583fc9c71b">未及时触摸安全密钥。请重试。</string>
     <string name="t_3ddeeaac9af3">安全密钥自身的 FIDO2 PIN 码，而不是你的密码。</string>
     <string name="t_0ff19029c057">安全密钥自身的 FIDO2 PIN 码，而不是你的密码：安全密钥在创建登录凭据前会要求输入它。如果你的安全密钥没有 PIN 码，请留空。</string>
+    <string name="t_6ad87aa494ca">类型自带的图标</string>
     <string name="t_2c4adbdded4e">数据泄露网站列表和支持通行密钥的网站列表来自 Have I Been Pwned 和 2factorauth（CC BY 4.0）。</string>
     <string name="t_55beb5715c0b">数字一致</string>
     <string name="t_cd0500945c03">你现有的恢复码将失效</string>
@@ -923,9 +954,10 @@
     <string name="t_dd8dcb33bfa5">服务器无法在一次请求中接受此保险库的更改，因此在服务器接受之前，它会保留在这里。</string>
     <string name="t_71dd91e0b726">你将其移入的账户的会话已结束。请重新解锁 Plaintext。</string>
     <string name="t_e0b8e088f895">标签已在此设备上更改，但 {vaults} 尚未接收此更改。下次同步时会再试一次。</string>
+    <string name="t_2472261812cd">用户名、密码、网站和一次性验证码始终都有。</string>
     <string name="t_bd8d0b0fe173">保险库会换用新密钥，因此它的密钥无法打开此后添加的任何内容。</string>
     <string name="t_69ade085c307">保险库会换用新密钥，因此对方无法打开此后添加的任何内容。对方已看到过的内容可能仍留在其设备上。</string>
-    <string name="t_737972491c2e">保险库的名称或描述已更改</string>
+    <string name="t_d80a0fe4a46c">保险库的名称、描述或模板已更改</string>
     <string name="t_849faea67a53">它们的密码不同。你保留的项目的密码会继续使用，其他密码会进入该项目的密码历史。</string>
     <string name="t_7ddd5e45802e">对方的用户名</string>
     <string name="t_6f6381adb921">开启后，只有由正在登录的设备（Plaintext CLI、浏览器扩展、Plaintext 应用，或你服务器自己地址上的网页应用）请求的安全密钥，或恢复码，才能完成登录，因此没有人能骗你批准他们的登录。此后 iPad 需要恢复码才能登录（Plaintext Cloud 除外）。开启此项会让未经你的安全密钥准入的设备退出登录。</string>
@@ -1006,9 +1038,11 @@
     <string name="t_b9aeca2d5897">此网站支持双重验证。请添加一次性验证码。</string>
     <string name="t_16fb3eab477c">此网站支持通行密钥。你可以在该网站的账户设置中创建一个。</string>
     <string name="t_cad9c4dace88">这会让你和你的智能体退出该保险库。如果没有其他人使用它，它会连同其中所有内容一起被删除。</string>
+    <string name="t_c7477d1774f3">此保险库中已有同名模板。</string>
     <string name="t_1e2922868b61">此保险库无法共享：其中存有你的 Plaintext 账户登录信息及其秘密密钥。</string>
     <string name="t_bd0299a63ac9">此保险库在此期间发生了更改。请重试。</string>
     <string name="t_02a5d006ecb4">此保险库中没有其他可添加的项目。</string>
+    <string name="t_dd5c24b3f786">此保险库没有空间容纳更多模板。</string>
     <string name="t_da8cd8beacda">此保险库又与你共享了。请同步，看看这些更改能否发送。</string>
     <string name="t_3f0c26659f3f">此保险库不是由该智能体的所有者共享的，因此该智能体不信任它。</string>
     <string name="t_22dbc634c4d1">无法读取此版本。</string>
@@ -1148,14 +1182,18 @@
     <string name="t_3b4958302623">你的会话已结束。</string>
     <string name="t_6b3318a9e02f">你的共享链接</string>
     <string name="t_ec097608b5df">你为它购买的订阅已取消，所以除非其所有者订阅，否则它将到期。</string>
+    <string name="t_adcfed38b9b5">你的模板</string>
     <string name="t_ab44f81632a7">你的验证码</string>
     <string name="t_7afa037bb198">你现在已加入 {owner} 的团队“{team}”。</string>
     <string name="t_b3996dd8e26f">你在 {owner} 的团队“{team}”中，其付费已于 {date} 到期。</string>
     <string name="t_ba80dc88d7f4">你在 {owner} 的团队“{team}”中，尚未付费。</string>
     <string name="t_b4de7e671bd3">你在 {owner} 的团队“{team}”中，已付费至 {date}。</string>
     <string name="t_d876be87a5f8">你已退出“{team}”。</string>
+    <string name="t_1786e2041e3b">内置的项目类型已使用该名称</string>
     <string name="t_879f458ff8e6">名称由小写字母、数字、点、短横线或下划线组成</string>
     <string name="t_d244b6ffe704">团队需要名称和席位</string>
+    <string name="t_87b0730b5b0d">一个模板最多可有 100 个字段</string>
+    <string name="t_97c178f0c94a">模板需要名称</string>
     <string name="t_1e8a71ec9a58">保险库需要名称</string>
     <string name="t_d4572e4b743d">添加项目</string>
     <string name="t_67d57850a64e">{name} 的智能体</string>
@@ -1191,6 +1229,7 @@
     <string name="t_5eef0df48609">位于 {server}</string>
     <string name="t_bc9b5f0a6324">只有保险库的所有者才能将其交给智能体</string>
     <string name="t_08fd9d1f530b">只有智能体才能创建子智能体（人创建的是智能体）</string>
+    <string name="t_a5dac9672f7a">只有人可以创建、更改和删除模板</string>
     <string name="t_a3404013c754">护照</string>
     <string name="t_5baa61e4c9b9">密码</string>
     <string name="t_36b848c24faf">请为子智能体至少选择一个项目</string>
@@ -1210,6 +1249,7 @@
     <string name="t_a03c1148dd6c">这不是团队</string>
     <string name="t_c0bab1d5d917">这不是此账户的用户名，因此未删除任何内容</string>
     <string name="t_c31327a72526">该项目格式有误</string>
+    <string name="t_b4b823a14ee1">该模板格式有误</string>
     <string name="t_7a740882e884">该版本无法读取</string>
     <string name="t_5bf0143c4dcb">该账户的登录信息尚未到达服务器上你的账户保险库</string>
     <string name="t_63befe3f3a67">安全密钥的机密值长度不正确</string>
@@ -1225,6 +1265,8 @@
     <string name="t_963ffcef2077">此页面没有可保存的网址</string>
     <string name="t_a378c8a1b8d8">此次登录已完成</string>
     <string name="t_314083f30828">此次登录保存的状态已损坏；请重新登录</string>
+    <string name="t_e5475ec9fbd8">此保险库中已有同名模板</string>
+    <string name="t_2005a5cf4540">此保险库没有空间容纳更多模板</string>
     <string name="t_b798a191169a">至 {date}</string>
     <string name="t_50878a305d70">vault.example.com</string>
     <string name="t_86a28d88f007">Wi-Fi</string>

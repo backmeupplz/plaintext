@@ -353,8 +353,8 @@ sealed class HomeScreen : IScreen
         "membership" => Lookup(/* i18n */ "Memberships"),
         "crypto_wallet" => Lookup(/* i18n */ "Crypto Wallets"),
         "software_license" => Lookup(/* i18n */ "Software Licenses"),
-        // A kind newer than this app: its name.
-        _ => Ffi.ItemKinds().FirstOrDefault(k => k.Id == kind) is { } k ? Lookup(k.Name) : kind,
+        // Someone's own kind, or one newer than this app: its name.
+        _ => Text.KindName(kind),
     };
 
     /// <summary>
@@ -365,7 +365,7 @@ sealed class HomeScreen : IScreen
     {
         yield return (new Filter.All(), L("All items"), "\uE8D7", null);
         yield return (new Filter.Favorites(), L("Favorites"), "\uE734", null);
-        foreach (var (kind, n) in model.Kinds) yield return (new Filter.Kind(kind), KindPlural(kind), KindGlyph(kind), n);
+        foreach (var (kind, n, icon) in model.Kinds) yield return (new Filter.Kind(kind), KindPlural(kind), KindGlyph(kind, icon), n);
         foreach (var a in model.Accounts)
         {
             yield return (null, model.Accounts.Length > 1 ? Text.AccountLabel(a.Server, a.Username) : L("Vaults"), "", null);
@@ -1151,12 +1151,14 @@ sealed class HomeScreen : IScreen
     }
 
     /// <summary>A new item of <paramref name="kind"/>; <paramref name="title"/>, a search that found nothing, is its title.</summary>
-    public void NewItem(string kind, string? title = null)
+    public void NewItem(string kind, string? title = null) => NewItem(Ffi.ItemTemplate(kind), title);
+
+    /// <summary><paramref name="data"/>, from a kind's template or someone's own, as a new item.</summary>
+    void NewItem(ItemData data, string? title)
     {
         if (model.NewItemTarget() is not var (a, v)) { model.Say(L("There's no vault you can add items to yet.")); return; }
-        if (AskFirst(() => NewItem(kind, title))) return;
-        var data = Ffi.ItemTemplate(kind);
-        if (kind is "login" or "password") data = data with { Password = GenOptions.For(model.Store, GenScope.Item, prefill: true) };
+        if (AskFirst(() => NewItem(data, title))) return;
+        if (data.Kind is "login" or "password") data = data with { Password = GenOptions.For(model.Store, GenScope.Item, prefill: true) };
         if (!string.IsNullOrWhiteSpace(title)) data = data with { Title = title.Trim() };
         editor = new Editor(model, this, a, v, null, data);
         pane = Pane.Edit;
@@ -1340,7 +1342,7 @@ sealed class HomeScreen : IScreen
         Layout(view.ActualWidth);
     }
 
-    /// <summary>New item: a grid of kinds, Login first, over <paramref name="at"/>; <paramref name="title"/> is the new item's.</summary>
+    /// <summary>New item: a grid of kinds, Login first, then the vaults' own templates, over <paramref name="at"/>; <paramref name="title"/> is the new item's.</summary>
     void PickKind(string? title = null, FrameworkElement? at = null)
     {
         if (model.Accounts.Length == 0) return;
@@ -1356,14 +1358,55 @@ sealed class HomeScreen : IScreen
             AutomationProperties.SetName(item, Lookup(k.Name));
             grid.Items.Add(item);
         }
-        var flyout = new Flyout { Content = Col(8, T(L("New item"), 18, semibold: true), grid) };
+        var flyout = new Flyout();
+        var own = Col(4).Also(c => c.MaxWidth = 420);
+        flyout.Content = Col(8, T(L("New item"), 18, semibold: true), grid, own);
+        // A dialog can't be over the flyout: it's back, with what changed, once that closes.
+        void Ask(Func<Task> dialog) { flyout.Hide(); Dialogs.Run(model, async () => { var e = model.Epoch; await dialog(); if (model.Epoch == e) PickKind(title, at); }); }
+        var templates = model.Templates;
+        if (templates.Length > 0) own.Children.Add(T(L("Your templates"), 14, semibold: true));
+        foreach (var o in templates)
+        {
+            var t = o.Template;
+            var words = Row(10, Glyph(KindGlyph(t.Kind, t.Icon), 18, P.Accent), Col(0, T(t.Name).Also(x => x.MaxLines = 2), Muted(Text.VaultName(o.Vault.Name), 12)));
+            var pick = new Button { Content = words, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left, Background = null, BorderThickness = new Thickness(0) };
+            AutomationProperties.SetName(pick, t.Name);
+            pick.Click += (_, _) => { flyout.Hide(); NewItem(Ffi.ItemFromTemplate(t), title); };
+            own.Children.Add(o.CanEdit
+                ? Spread(pick, Icon(Symbol.Edit, Lf("Edit {title}", ("title", t.Name)), () => Ask(() => Templates.Edit(model, view.XamlRoot, o.Vault.AccountId, o.Vault.Id, t, isNew: false))),
+                    Icon(Symbol.Delete, Lf("Delete {title}", ("title", t.Name)), () => Ask(() => Templates.Delete(model, view.XamlRoot, o))))
+                : pick);
+        }
+        if (model.NewItemTarget() is var (a, v))
+            own.Children.Add(Secondary(L("New template"), () => Ask(() => Templates.Edit(model, view.XamlRoot, a, v, Templates.Blank, isNew: true)), icon: Symbol.Add).Also(b => b.HorizontalAlignment = HorizontalAlignment.Left));
         grid.ItemClick += (_, e) => { flyout.Hide(); if (e.ClickedItem is FrameworkElement { Tag: string kind }) NewItem(kind, title); };
         flyout.ShowAt(at ?? (listTitle.Visibility == Visibility.Visible ? listTitle : vaultMenu));
         grid.Loaded += (_, _) => (grid.ContainerFromIndex(0) as GridViewItem)?.Focus(FocusState.Programmatic);
     }
 
-    /// <summary>One consistent icon per item kind (Segoe Fluent Icons).</summary>
-    public static string KindGlyph(string kind) => kind switch
+    /// <summary>One consistent icon per item kind (Segoe Fluent Icons); <paramref name="icon"/> is the picture of the template it's from (<c>Ffi.TemplateIcons</c>), or "".</summary>
+    public static string KindGlyph(string kind, string icon = "") => icon switch
+    {
+        "key" => "\uE8D7",
+        "home" => "\uE80F",
+        "heart" => "\uEB51",
+        "star" => "\uE734",
+        "people" => "\uE716",
+        "phone" => "\uE717",
+        "mail" => "\uE715",
+        "calendar" => "\uE787",
+        "clock" => "\uE823",
+        "camera" => "\uE722",
+        "computer" => "\uE7F8",
+        "document" => "\uE8A5",
+        "game" => "\uE7FC",
+        "music" => "\uE8D6",
+        "plane" => "\uE709",
+        "place" => "\uE7B7",
+        _ => OfKind(kind),
+    };
+
+    static string OfKind(string kind) => kind switch
     {
         "login" => "\uE774",
         "password" => "\uE8D7",
@@ -1382,7 +1425,8 @@ sealed class HomeScreen : IScreen
         "membership" => "\uE8EC",
         "crypto_wallet" => "\uE8C7",
         "software_license" => "\uE83D",
-        _ => "\uE8D7",
+        // Someone's own without a picture, or a kind newer than this app.
+        _ => "\uF246",
     };
 
     // ----- Shortcuts: Ctrl in place of the Mac's ⌘ -----

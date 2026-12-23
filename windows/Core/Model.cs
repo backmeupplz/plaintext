@@ -3,6 +3,12 @@ using uniffi.plaintext_ffi;
 
 namespace Plaintext;
 
+/// <summary>An item template someone made, with the vault it's in (DESIGN "Item templates").</summary>
+sealed record OwnTemplate(VaultInfo Vault, TemplateData Template)
+{
+    public bool CanEdit => Vault.Role is Role.Writer or Role.Owner;
+}
+
 /// <summary>Windows Hello: one prompt gives the key that opens every stored session.</summary>
 internal interface IHello
 {
@@ -941,7 +947,7 @@ internal sealed partial class Model
     public void SetQuery(string q) { Query = q; Requery(); }
 
     /// <summary>The sidebar's kinds of item (in the order New item lists them) and tags (A to Z), each with how many items outside Archive have it.</summary>
-    public (string Kind, int Count)[] Kinds { get; private set; } = [];
+    public (string Kind, int Count, string Icon)[] Kinds { get; private set; } = [];
     public (string Tag, int Count)[] Tags { get; private set; } = [];
     /// <summary>How many items there are outside Archive and Recently Deleted (Getting started's import step goes at 20).</summary>
     public int Total { get; private set; }
@@ -964,18 +970,20 @@ internal sealed partial class Model
 
     static readonly List<string> KindOrder = [.. Ffi.ItemKinds().Select(k => k.Id)];
 
-    /// <summary>Kinds in <paramref name="order"/> (one it doesn't know last) and tags A to Z, with how many of <paramref name="items"/> have each.</summary>
-    public static ((string, int)[] Kinds, (string, int)[] Tags) KindsAndTags(IEnumerable<ItemSummary> items, IList<string> order)
+    /// <summary>Kinds in <paramref name="order"/> (one it doesn't know last) and tags A to Z, with how many of <paramref name="items"/> have each, and the picture of someone's own kind.</summary>
+    public static ((string, int, string)[] Kinds, (string, int)[] Tags) KindsAndTags(IEnumerable<ItemSummary> items, IList<string> order)
     {
         var kinds = new Dictionary<string, int>();
+        var icons = new Dictionary<string, string>();
         var tags = new Dictionary<string, int>();
         foreach (var i in items)
         {
             kinds[i.Kind] = kinds.GetValueOrDefault(i.Kind) + 1;
+            if (i.Icon.Length > 0 && !order.Contains(i.Kind)) icons.TryAdd(i.Kind, i.Icon);
             foreach (var t in i.Tags) tags[t] = tags.GetValueOrDefault(t) + 1;
         }
         int At(string k) => order.IndexOf(k) is var n and >= 0 ? n : int.MaxValue;
-        return ([.. kinds.OrderBy(k => At(k.Key)).Select(k => (k.Key, k.Value))],
+        return ([.. kinds.OrderBy(k => At(k.Key)).Select(k => (k.Key, k.Value, icons.GetValueOrDefault(k.Key, "")))],
             [.. tags.OrderBy(t => t.Key.ToLowerInvariant(), StringComparer.Ordinal).ThenBy(t => t.Key, StringComparer.Ordinal).Select(t => (t.Key, t.Value))]);
     }
 
@@ -1226,6 +1234,22 @@ internal sealed partial class Model
             BreachChecking = false;
             CheckBreaches();
         }
+    }
+
+    /// <summary>Every vault's own item templates by name, one in a vault two accounts here share only once.</summary>
+    public OwnTemplate[] Templates =>
+        [.. Vaults.SelectMany(v => v.Templates.Select(t => new OwnTemplate(v, t)))
+            .GroupBy(o => (o.Vault.Id, o.Template.Id)).Select(g => g.FirstOrDefault(o => o.CanEdit) ?? g.First())
+            .OrderBy(o => o.Template.Name.ToLowerInvariant(), StringComparer.Ordinal).ThenBy(o => o.Template.Id, StringComparer.Ordinal)];
+
+    /// <summary>Save a template in a vault, or delete it (<paramref name="template"/> null), on this PC first, then send it as <see cref="Save"/> does.</summary>
+    public async Task KeepTemplate(string account, string vault, string id, TemplateData? template)
+    {
+        var e = epoch;
+        await Call(c => { if (template == null) c.DeleteTemplate(account, vault, id); else c.SaveTemplate(account, vault, template); });
+        if (epoch != e) return;
+        Reload();
+        Pushing = Push(account, vault);
     }
 
     /// <summary>Sends what <see cref="Save"/> kept here. Offline it waits for the next sync; the server refusing it (out of storage, a vault now read-only) is said on the banner, and the change stays here as an offline one does.</summary>

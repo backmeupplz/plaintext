@@ -178,7 +178,7 @@ pub struct Model {
     pub items: RefCell<Vec<ItemSummary>>,
     /// The kinds and tags the items outside Archive have, with how many of each, for the sidebar; and how many items
     /// there are in all.
-    pub kinds: RefCell<Vec<(String, u32)>>,
+    pub kinds: RefCell<Vec<(String, u32, String)>>,
     pub tags: RefCell<Vec<(String, u32)>>,
     pub total: Cell<usize>,
     pub watch: RefCell<Vec<WatchItem>>,
@@ -1148,7 +1148,7 @@ impl Model {
         let (kinds, tags) = kinds_and_tags(&every);
         self.total.set(every.len());
         // The last item of a kind or with a tag gone: back to every item.
-        if matches!(&*self.filter.borrow(), Filter::Kind(k) if !kinds.iter().any(|(x, _)| x == k)) || matches!(&*self.filter.borrow(), Filter::Tag(t) if !tags.iter().any(|(x, _)| x == t)) {
+        if matches!(&*self.filter.borrow(), Filter::Kind(k) if !kinds.iter().any(|(x, ..)| x == k)) || matches!(&*self.filter.borrow(), Filter::Tag(t) if !tags.iter().any(|(x, _)| x == t)) {
             *self.filter.borrow_mut() = Filter::All;
         }
         *self.kinds.borrow_mut() = kinds;
@@ -2158,21 +2158,29 @@ pub fn scrub(mut d: ItemData) {
     d.sections.iter_mut().flat_map(|s| &mut s.fields).for_each(|f| f.value.zeroize());
 }
 
-/// The kinds (in the kind picker's order) and tags (by name) `items` have, with how many of each.
-fn kinds_and_tags(items: &[ItemSummary]) -> (Vec<(String, u32)>, Vec<(String, u32)>) {
-    let mut kinds: Vec<(String, u32)> = vec![];
+/// The kinds (in the kind picker's order) and tags (by name) `items` have, with how many of each, and the picture of
+/// someone's own kind (`ItemSummary::icon`).
+#[allow(clippy::type_complexity)]
+fn kinds_and_tags(items: &[ItemSummary]) -> (Vec<(String, u32, String)>, Vec<(String, u32)>) {
+    let order: Vec<String> = plaintext_ffi::item_kinds().into_iter().map(|k| k.id).collect();
+    let mut kinds: Vec<(String, u32, String)> = vec![];
     let mut tags: std::collections::BTreeMap<String, u32> = Default::default();
     for i in items {
-        match kinds.iter_mut().find(|(k, _)| *k == i.kind) {
-            Some((_, n)) => *n += 1,
-            None => kinds.push((i.kind.clone(), 1)),
+        let icon = if order.contains(&i.kind) { "" } else { &i.icon };
+        match kinds.iter_mut().find(|(k, ..)| *k == i.kind) {
+            Some((_, n, ico)) => {
+                *n += 1;
+                if ico.is_empty() {
+                    *ico = icon.into();
+                }
+            }
+            None => kinds.push((i.kind.clone(), 1, icon.into())),
         }
         for t in &i.tags {
             *tags.entry(t.clone()).or_default() += 1;
         }
     }
-    let order: Vec<String> = plaintext_ffi::item_kinds().into_iter().map(|k| k.id).collect();
-    kinds.sort_by_key(|(k, _)| order.iter().position(|o| o == k).unwrap_or(usize::MAX));
+    kinds.sort_by_key(|(k, ..)| order.iter().position(|o| o == k).unwrap_or(usize::MAX));
     let mut tags: Vec<(String, u32)> = tags.into_iter().collect();
     tags.sort_by_cached_key(|(t, _)| t.to_lowercase());
     (kinds, tags)
@@ -2356,6 +2364,7 @@ mod tests {
             vault_name: String::new(),
             id: id.into(),
             kind: "login".into(),
+            icon: String::new(),
             title: String::new(),
             subtitle: String::new(),
             favorite: false,
@@ -2382,6 +2391,7 @@ mod tests {
             vault_name: String::new(),
             id: String::new(),
             kind: kind.into(),
+            icon: "plane".into(),
             title: String::new(),
             subtitle: String::new(),
             favorite: false,
@@ -2396,7 +2406,7 @@ mod tests {
             icon_host: String::new(),
         };
         let (kinds, tags) = kinds_and_tags(&[item("note", &["work"]), item("custom", &[]), item("login", &["b", "Work"]), item("note", &["work", "a"])]);
-        assert_eq!(kinds, [("login".to_string(), 1), ("note".into(), 2), ("custom".into(), 1)]);
+        assert_eq!(kinds, [("login".to_string(), 1, String::new()), ("note".into(), 2, "".into()), ("custom".into(), 1, "plane".into())]);
         assert_eq!(tags, [("a".to_string(), 1), ("b".into(), 1), ("Work".into(), 1), ("work".into(), 2)]);
     }
 

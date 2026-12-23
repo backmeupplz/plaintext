@@ -9,6 +9,7 @@
     <string name="t_bc56cad27081">O arquivo exportado do 1Password não inclui chaves de acesso. Para trazê-las, use Importar de outro app.</string>
     <string name="t_d43bd2456535">Um arquivo JSON do Bitwarden, que a maioria dos gerenciadores de senhas consegue importar. Ele deixa de fora anexos, chaves de acesso, tags, histórico de senhas, versões anteriores e nomes de cofres. Os itens arquivados saem como os demais, e cartões, identidades e outros tipos viram logins que mantêm seus campos, mas não os títulos das seções.</string>
     <string name="t_834eadb2daef">Uma YubiKey ou outra chave FIDO2, por NFC ou USB</string>
+    <string name="t_e92a50e2ab01">Um tipo de item integrado já tem esse nome.</string>
     <string name="t_4e4f900a1f7f">Um domínio, um endereço IP ou um nome do Tailscale, com a porta, se precisar de uma.</string>
     <string name="t_3692452127d8">Uma senha longa e fácil de lembrar</string>
     <string name="t_5a49c65e52fc">Uma nova sessão de {name} quer abrir um cofre e confirma com você antes. Só permita se você acabou de iniciá-la ou se esperava que ela rodasse agora.</string>
@@ -16,6 +17,8 @@
     <string name="t_c79e3e723924">Um aviso de {server}</string>
     <string name="t_f10f7761d746">Um cofre compartilhado que conta no seu armazenamento é apagado para todos se nenhum dos outros tiver espaço para ele, a menos que você o tenha criado, ainda seja proprietário dele e este dispositivo consiga abri-lo: nesse caso, sua conta não pode ser apagada até um deles ter espaço ou você removê-los.</string>
     <string name="t_780ac747cad2">A verificação de uma assinatura falhou, então o servidor pode ter alterado algo.</string>
+    <string name="t_8240969a1688">Um modelo pode ter até 100 campos.</string>
+    <string name="t_1351db22bc4a">Um modelo precisa de um nome.</string>
     <string name="t_37ce845ade0b">Um cofre precisa de um nome.</string>
     <string name="t_a5be70857729">Credencial de API</string>
     <string name="t_c8e29244e792">Credenciais de API</string>
@@ -99,6 +102,8 @@
     <string name="t_e24f1bebec65">Vazadas</string>
     <string name="t_32f11636b4c3">Sites com vazamento</string>
     <string name="t_c562731191ed">CSV (Chrome, Firefox, Safari e outros)</string>
+    <string name="t_adab5090ac6a">Calendário</string>
+    <string name="t_4da9c9af9631">Câmera</string>
     <string name="t_0718f49a798c">Pode alterar</string>
     <string name="t_cb0ab3da0580">Pode editar</string>
     <string name="t_d4cf1dd0eacb">Pode gerenciar</string>
@@ -135,8 +140,10 @@
     <string name="t_67300d0fed7c">Limpar pesquisa</string>
     <string name="t_8aada769e95e">Limpar o histórico do gerador?</string>
     <string name="t_382b0e9ec08a">Limpar a atividade de {name}?</string>
+    <string name="t_04f6b3ea183e">Relógio</string>
     <string name="t_bbfa773e5a63">Fechar</string>
     <string name="t_aee97edd2a89">Vírgulas</string>
+    <string name="t_924645b3e345">Computador</string>
     <string name="t_8a75be69cfaf">Confirme que é você para adicionar uma conta</string>
     <string name="t_b37456c4530b">Contato</string>
     <string name="t_2e02623966f9">Continuar</string>
@@ -213,6 +220,7 @@
     <string name="t_a9661e7d084d">Apagar equipe</string>
     <string name="t_aa6962386145">Apagar a chave de acesso de {site}</string>
     <string name="t_cd01127c8e8c">Apagar a chave de acesso de {site}?</string>
+    <string name="t_b0378a65eef1">Apagar o modelo {name}?</string>
     <string name="t_7e45f4b0e89d">Apagar este link?</string>
     <string name="t_7e48e97344a6">Apagar {team}?</string>
     <string name="t_1828a843f74a">Apagar {title} de vez?</string>
@@ -250,6 +258,7 @@
     <string name="t_9cc2cae2104f">Ed25519 (recomendado)</string>
     <string name="t_5301648dcf6b">Editar</string>
     <string name="t_18466dfaa7f0">Editar e apagar</string>
+    <string name="t_8ebcef59970b">Editar modelo</string>
     <string name="t_978e8c33224d">Editado</string>
     <string name="t_84add5b29527">E-mail</string>
     <string name="t_edd7b6fb8191">Kit de emergência</string>
@@ -259,6 +268,8 @@
     <string name="t_d206b24e5dc4">Digite sua chave secreta</string>
     <string name="t_1378167d5266">Digite sua senha</string>
     <string name="t_ee0137b66e2b">Todos os cofres</string>
+    <string name="t_87dfa7a708a1">Todas as pessoas neste cofre podem usá-lo.</string>
+    <string name="t_4ab362c19c4f">Todas as pessoas em {vault} perdem o modelo. Os itens criados com ele ficam como estão.</string>
     <string name="t_57010e2e5885">Todos neste servidor</string>
     <string name="t_59dba69289bd">Tudo, como alguém que pode ver</string>
     <string name="t_3a0e54982d6e">Expirados ou prestes a expirar</string>
@@ -299,6 +310,7 @@
     <string name="t_865b0fe951d0">De quem convidou você. Ele também confirma quem é essa pessoa.</string>
     <string name="t_ba358d217d80">Das suas identidades</string>
     <string name="t_eeb692087d62">Nome completo</string>
+    <string name="t_e3e82846c325">Jogo</string>
     <string name="t_50df436e74d9">{name} recebeu mais cofres</string>
     <string name="t_3515f158b978">Gerar uma senha</string>
     <string name="t_e147cd52f39d">Gerar um nome de usuário</string>
@@ -320,6 +332,7 @@
     <string name="t_171a0606f7c7">Grupo</string>
     <string name="t_d4783e0f2521">Transferir</string>
     <string name="t_843b701e41fa">Transferir a equipe</string>
+    <string name="t_2a37335eebda">Coração</string>
     <string name="t_d4c2792a7245">Oculto</string>
     <string name="t_34d8b60fe253">Ocultar</string>
     <string name="t_766f17317e82">Ocultar código QR</string>
@@ -329,9 +342,11 @@
     <string name="t_90ccd6497400">Histórico</string>
     <string name="t_9dfa561d1653">Aproxime a chave de segurança da parte de trás do celular, ou conecte-a e toque nela quando piscar.</string>
     <string name="t_765da6aa6646">Aproxime sua chave de segurança da parte de trás do celular, ou conecte-a e toque nela quando piscar.</string>
+    <string name="t_70f8bb9a8a53">Casa</string>
     <string name="t_c983a1551dcb">Nome do host</string>
     <string name="t_6c1d83e2a5a4">Hífens</string>
     <string name="t_e81566a5d524">IBAN</string>
+    <string name="t_716f63b96e0c">Ícone</string>
     <string name="t_9d2c70630887">Identificação</string>
     <string name="t_42c248d3ebfc">Identidades</string>
     <string name="t_7e5a975b6add">Identidade</string>
@@ -390,6 +405,9 @@
     <string name="t_984ca5b535a7">Ele será retirado deste item em todos os seus dispositivos.</string>
     <string name="t_ecdda59aea5e">Item</string>
     <string name="t_44d25b5d1b6d">Itens</string>
+    <string name="t_1a48efd5a72b">Os itens já criados com ele não mudam.</string>
+    <string name="t_bcb67d390f8c">Os itens criados com ele são do tipo {kind}.</string>
+    <string name="t_550c10902847">Os itens criados com ele ficam como estão.</string>
     <string name="t_48ed1bb3eb9d">Os itens que as pessoas enviam para você e os pedidos dos seus agentes aparecem aqui.</string>
     <string name="t_2b9bbc858fe5">O agente filho dele também é removido, com as cópias dele.</string>
     <string name="t_b08f6a6847b7">A chave dele deixa de funcionar em todos os lugares e as cópias dele são apagadas. Não é possível desfazer.</string>
@@ -419,8 +437,10 @@
     <string name="t_d4d9e382a983">Continuar editando</string>
     <string name="t_7316dde8553a">Mantenha a chave de segurança encostada…</string>
     <string name="t_af3e5291ec27">Continuar importando</string>
+    <string name="t_c67dd20ee842">Chave</string>
     <string name="t_bf0336c8effb">PIN da chave de segurança</string>
     <string name="t_ed21aabe68df">As chaves e o servidor impõem em quais cofres ele está, o que ele pode alterar, a restrição a “Adicionar itens novos” e “Perguntar antes”.</string>
+    <string name="t_74341e3c271d">Rótulo</string>
     <string name="t_89b86ab0e66f">Idioma</string>
     <string name="t_0af7f0ba1684">Última atividade em {date}</string>
     <string name="t_adec36a821f8">Sobrenome</string>
@@ -453,6 +473,7 @@
     <string name="t_c83d0c201562">Procure Senhas, chaves de acesso e contas nas configurações do sistema e ative o Plaintext lá.</string>
     <string name="t_595d824f5a07">Letras minúsculas, números, pontos, hifens ou sublinhados. As pessoas compartilham cofres com você por esse nome.</string>
     <string name="t_2cacb9081128">Criado por uma versão mais antiga do Plaintext, então não se sabe o que ele mostra.</string>
+    <string name="t_92379cbb8ecf">Correio</string>
     <string name="t_5835f188d452">Criar uma equipe</string>
     <string name="t_c9d9d1a647e2">Criar um link de convite</string>
     <string name="t_10c0592387a7">Primeiro crie outro cofre para compartilhar.\n\nO cofre da conta não pode ser compartilhado: ele guarda o login da sua conta Plaintext.</string>
@@ -495,6 +516,7 @@
         <item quantity="other">{n} itens movidos para {name}.</item>
     </plurals>
     <string name="t_b04682a6f189">{title} foi movido para Apagados recentemente</string>
+    <string name="t_131260cbfbb0">Música</string>
     <string name="t_666118662328">Meu próprio servidor</string>
     <string name="t_709a23220f2c">Nome</string>
     <string name="t_3ffc260813f0">Titular da conta</string>
@@ -511,6 +533,7 @@
     <string name="t_90b8afc8b2b7">Novos códigos de recuperação</string>
     <string name="t_f1473aca0d09">Novos códigos de recuperação?</string>
     <string name="t_ea053b953491">Novo cofre da equipe</string>
+    <string name="t_865095cff927">Novo modelo</string>
     <string name="t_f8658c6b97aa">Novo cofre</string>
     <string name="t_33b6b7f7b3e5">Novo item: {kind}</string>
     <string name="t_c864fd9d1b4b">Próximo: {code}</string>
@@ -572,12 +595,14 @@
     <string name="t_1793414f8d9c">Só faça isso com um código em uma tela à sua frente. Quem mostra um código para você, numa chamada, por exemplo, está tentando entrar na sua conta. Esse dispositivo recebe seu nome de usuário e sua chave secreta, e ainda precisa da sua senha.</string>
     <string name="t_f09bdfd40d53">Só itens marcados com (opcional)</string>
     <string name="t_5ac940e3ed9f">Só uma visualização</string>
+    <string name="t_77ded87dd54a">Só pessoas criam, alteram e apagam modelos.</string>
     <string name="t_5e9c82da86d0">Só os seus próprios agentes podem pedir acesso, então esta solicitação não pode ser concedida aqui.</string>
     <string name="t_cf9b77061f7b">Abrir</string>
     <string name="t_f7efa82ae57c">Abra o Plaintext e entre de novo.</string>
     <string name="t_adc40633dcb5">Abra o Plaintext e entre primeiro.</string>
     <string name="t_ef1fb3944d85">Abra o Plaintext com {name} em vez de digitar sua senha toda vez. Isso não guarda sua senha; as chaves ficam no hardware seguro deste celular.</string>
     <string name="t_dc6c9d5d4976">Abrir esta versão</string>
+    <string name="t_b0b3950a249e">Opções de {name}</string>
     <string name="t_26db1e94e3de">Ou um código de recuperação</string>
     <string name="t_9f45bca90edf">Ou mostre o código deste dispositivo. No novo, escolha Escanear seu kit de emergência ou outro dispositivo.</string>
     <string name="t_8834f28507a4">Outros logins</string>
@@ -617,6 +642,7 @@
     <string name="t_5c7c522110b7">Escolha pelo menos um item para o agente filho.</string>
     <string name="t_e2e7e00c61f6">Escolha pelo menos um cofre para o agente.</string>
     <string name="t_cc561c1ef1b3">Escolha o servidor que vai guardar seus cofres criptografados. Você pode adicionar contas em outros servidores depois.</string>
+    <string name="t_c32a0147f2e4">Lugar</string>
     <string name="t_0fdea0ba2c3d">Plaintext Cloud</string>
     <string name="t_32aa87251115">O Plaintext já tem uma chave de acesso para esta conta em {site}. Entre com ela.</string>
     <string name="t_17c87f1e9e4c">O Plaintext também bloqueia quando a tela se apaga, e ele nunca aparece em capturas de tela, gravações de tela ou na visão de apps recentes.</string>
@@ -658,6 +684,7 @@
     <string name="t_cbcea61077d2">O Plaintext foi interrompido, e a chave de acesso pode ter sido salva mesmo assim. Tente entrar com ela antes de criar outra.</string>
     <string name="t_2203cf167fc3">O Plaintext foi interrompido. Tente de novo.</string>
     <string name="t_ae2f98a099fe">Plano</string>
+    <string name="t_a59e151e43c3">Avião</string>
     <string name="t_fe035157cda2">Porta</string>
     <string name="t_5b221e9c2a45">Imprimir</string>
     <string name="t_c8f7f40f9c43">Imprimir o kit de emergência</string>
@@ -723,6 +750,7 @@
     <string name="t_6d7f06441ea4">Igual ao deste dispositivo</string>
     <string name="t_efc007a393f6">Salvar</string>
     <string name="t_cb2425a779bc">Salvar como PDF</string>
+    <string name="t_e438319cba9a">Salvar como modelo</string>
     <string name="t_97ff73fee01c">Salvar arquivo…</string>
     <string name="t_dce547332da6">Salvar chave privada…</string>
     <string name="t_1930c007dc79">Salvar o kit de emergência como PDF</string>
@@ -755,6 +783,7 @@
     <string name="t_2969a1865c85">Chave secreta (Secret Key)</string>
     <string name="t_682637254328">Chave secreta {key}</string>
     <string name="t_04383143da60">Os segredos vão para comandos, sem nunca serem mostrados a ele</string>
+    <string name="t_75e2b3c1f8d7">Nome da seção</string>
     <string name="t_eb0f7e17baa7">Nota segura</string>
     <string name="t_5806498fae8f">Notas seguras</string>
     <string name="t_f25ce1b8a399">Segurança</string>
@@ -840,6 +869,7 @@
     <string name="t_57821e0d59aa">Ordenar por alteração recente</string>
     <string name="t_22a35fbebff4">Código-fonte</string>
     <string name="t_9b584b52b284">Espaços</string>
+    <string name="t_85a7de6e2705">Estrela</string>
     <string name="t_f70345192d6e">Comece pelo servidor em que sua conta está. Ele aparece no seu kit de emergência.</string>
     <string name="t_a72502067518">Estado</string>
     <string name="t_46edb354afc5">Ainda conectando a {server}…</string>
@@ -934,6 +964,7 @@
     <string name="t_71583fc9c71b">A chave de segurança não foi tocada a tempo. Tente de novo.</string>
     <string name="t_3ddeeaac9af3">O próprio PIN FIDO2 da chave de segurança, não a sua senha.</string>
     <string name="t_0ff19029c057">O próprio PIN FIDO2 da chave de segurança, não a sua senha: ela o pede antes de criar um login. Deixe em branco se sua chave de segurança não tiver um.</string>
+    <string name="t_6ad87aa494ca">O ícone próprio do tipo</string>
     <string name="t_2c4adbdded4e">As listas de sites com vazamento e de sites que aceitam chaves de acesso vêm do Have I Been Pwned e do 2factorauth (CC BY 4.0).</string>
     <string name="t_55beb5715c0b">Os números coincidem</string>
     <string name="t_cd0500945c03">Os que você tem agora param de funcionar</string>
@@ -946,9 +977,10 @@
     <string name="t_dd8dcb33bfa5">O servidor não aceita as alterações deste cofre em um único pedido, então ele fica aqui até aceitar.</string>
     <string name="t_71dd91e0b726">A sessão da conta para onde você o moveu terminou. Desbloqueie o Plaintext de novo.</string>
     <string name="t_e0b8e088f895">A tag mudou neste dispositivo, mas {vaults} ainda não recebeu a mudança. A próxima sincronização tenta de novo.</string>
+    <string name="t_2472261812cd">O nome de usuário, a senha, os sites e o código de uso único estão sempre lá.</string>
     <string name="t_bd8d0b0fe173">O cofre recebe uma chave nova, então a chave dele não consegue abrir nada que for adicionado daqui em diante.</string>
     <string name="t_69ade085c307">O cofre recebe uma chave nova, então essa pessoa não consegue abrir nada que for adicionado daqui em diante. O que ela já viu ainda pode estar nos dispositivos dela.</string>
-    <string name="t_737972491c2e">O nome ou a descrição do cofre mudou</string>
+    <string name="t_d80a0fe4a46c">O nome, a descrição ou os modelos do cofre mudaram</string>
     <string name="t_849faea67a53">As senhas são diferentes. A do item que você mantém continua em uso, e as outras vão para o histórico de senhas dele.</string>
     <string name="t_7ddd5e45802e">Nome de usuário da pessoa</string>
     <string name="t_6f6381adb921">Assim, só uma chave de segurança pedida pelo dispositivo que está entrando (a CLI do Plaintext, a extensão do navegador, os apps do Plaintext ou o app web no endereço do seu próprio servidor), ou um código de recuperação, conclui uma entrada, então ninguém consegue enganar você para aprovar a dele. Um iPad passa a precisar de um código de recuperação para entrar, exceto no Plaintext Cloud. Ao ativar, os dispositivos que sua chave de segurança não deixou entrar saem da conta.</string>
@@ -1032,9 +1064,11 @@
     <string name="t_b9aeca2d5897">Este site oferece verificação em duas etapas. Adicione um código de uso único.</string>
     <string name="t_16fb3eab477c">Este site aceita chaves de acesso. Você pode criar uma nas configurações da sua conta no site.</string>
     <string name="t_cad9c4dace88">Isso tira você e seus agentes do cofre. Se mais ninguém o usar, ele será apagado com tudo o que tiver dentro.</string>
+    <string name="t_c7477d1774f3">Este cofre já tem um modelo com esse nome.</string>
     <string name="t_1e2922868b61">Este cofre não pode ser compartilhado: ele guarda o login da sua conta Plaintext, com a chave secreta dela.</string>
     <string name="t_bd0299a63ac9">Este cofre mudou nesse meio-tempo. Tente de novo.</string>
     <string name="t_02a5d006ecb4">Este cofre não tem outros itens para adicionar.</string>
+    <string name="t_dd5c24b3f786">Este cofre não tem espaço para mais modelos.</string>
     <string name="t_da8cd8beacda">Este cofre está compartilhado com você de novo. Sincronize para ver se estas alterações podem ser enviadas.</string>
     <string name="t_3f0c26659f3f">Este cofre não foi compartilhado pelo proprietário deste agente, então o agente não confia nele.</string>
     <string name="t_22dbc634c4d1">Não é possível ler esta versão.</string>
@@ -1176,14 +1210,18 @@
     <string name="t_3b4958302623">Sua sessão terminou.</string>
     <string name="t_6b3318a9e02f">Seus links de compartilhamento</string>
     <string name="t_ec097608b5df">Sua assinatura dela foi cancelada, então ela vai vencer, a menos que o proprietário assine.</string>
+    <string name="t_adcfed38b9b5">Seus modelos</string>
     <string name="t_ab44f81632a7">Seu código de verificação</string>
     <string name="t_7afa037bb198">Agora você está na equipe {team} de {owner}.</string>
     <string name="t_b3996dd8e26f">Você está na equipe {team} de {owner}; o pagamento dela venceu em {date}.</string>
     <string name="t_ba80dc88d7f4">Você está na equipe {team} de {owner}, ainda não paga.</string>
     <string name="t_b4de7e671bd3">Você está na equipe {team} de {owner}, paga até {date}.</string>
     <string name="t_d876be87a5f8">Você saiu de {team}.</string>
+    <string name="t_1786e2041e3b">um tipo de item integrado já tem esse nome</string>
     <string name="t_879f458ff8e6">um nome tem só letras minúsculas, números, pontos, hifens ou sublinhados</string>
     <string name="t_d244b6ffe704">uma equipe precisa de um nome e de vagas</string>
+    <string name="t_87b0730b5b0d">um modelo pode ter até 100 campos</string>
+    <string name="t_97c178f0c94a">um modelo precisa de um nome</string>
     <string name="t_1e8a71ec9a58">um cofre precisa de um nome</string>
     <string name="t_d4572e4b743d">adiciona itens</string>
     <string name="t_67d57850a64e">agente de {name}</string>
@@ -1219,6 +1257,7 @@
     <string name="t_5eef0df48609">em {server}</string>
     <string name="t_bc9b5f0a6324">só os proprietários de um cofre podem dá-lo a um agente</string>
     <string name="t_08fd9d1f530b">só um agente cria agentes filhos (pessoas criam agentes)</string>
+    <string name="t_a5dac9672f7a">só pessoas criam, alteram e apagam modelos</string>
     <string name="t_a3404013c754">passaporte</string>
     <string name="t_5baa61e4c9b9">senha</string>
     <string name="t_36b848c24faf">escolha pelo menos um item para o agente filho</string>
@@ -1238,6 +1277,7 @@
     <string name="t_a03c1148dd6c">isso não é uma equipe</string>
     <string name="t_c0bab1d5d917">esse não é o nome de usuário desta conta, então nada foi apagado</string>
     <string name="t_c31327a72526">esse item está malformado</string>
+    <string name="t_b4b823a14ee1">esse modelo está malformado</string>
     <string name="t_7a740882e884">essa versão está ilegível</string>
     <string name="t_5bf0143c4dcb">o login da conta ainda não chegou ao seu cofre da conta no servidor</string>
     <string name="t_63befe3f3a67">o segredo da chave de segurança tem o tamanho errado</string>
@@ -1253,6 +1293,8 @@
     <string name="t_963ffcef2077">esta página não tem um endereço web para salvar</string>
     <string name="t_a378c8a1b8d8">esta entrada já foi concluída</string>
     <string name="t_314083f30828">o estado salvo desta entrada está corrompido; entre de novo</string>
+    <string name="t_e5475ec9fbd8">este cofre já tem um modelo com esse nome</string>
+    <string name="t_2005a5cf4540">este cofre não tem espaço para mais modelos</string>
     <string name="t_b798a191169a">até {date}</string>
     <string name="t_50878a305d70">vault.example.com</string>
     <string name="t_86a28d88f007">wi-fi</string>

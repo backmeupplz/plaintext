@@ -14,7 +14,7 @@ namespace Plaintext;
 /// </summary>
 sealed class Editor
 {
-    static readonly (string Kind, string Name)[] FieldKinds =
+    public static readonly (string Kind, string Name)[] FieldKinds =
     [
         ("text", /* i18n */ "Text"), ("concealed", /* i18n */ "Hidden"), ("url", /* i18n */ "Website"), ("email", /* i18n */ "Email"),
         ("phone", /* i18n */ "Phone"), ("date", /* i18n */ "Date"), ("month_year", /* i18n */ "Month and year"),

@@ -116,6 +116,7 @@ LINUX = "linux/src"
 # t("…") or tf("…", …), and /* i18n */ "…"; a Rust literal may go on over lines (a \ at a line's end).
 RS_T = re.compile(r'(?<![\w.:])(?:(?:crate::)?l10n::)?tf?\(\s*(r#*)?("(?:[^"\\]|\\.)*")', re.S)
 RS_MARKED = re.compile(r'/\*\s*i18n\s*\*/\s*(r#*)?("(?:[^"\\]|\\.)*")', re.S)
+TEMPLATE = "core/src/template.rs"
 # The activity lines the Rust core says in the apps' languages (client/src/l10n.rs): its /* i18n */ literals.
 CLIENT = "client/src/l10n.rs"
 CLIENT_OUT = "client/src/i18n"
@@ -175,6 +176,21 @@ def html_keys(p):
     return h.found
 
 
+def template_src():
+    return (root / TEMPLATE).read_text(encoding="utf-8").split("#[cfg(test)]")[0]
+
+
+def template_icons():
+    """The pictures an item template can have (core/src/template.rs ICONS), which every app names by lookup."""
+    icons = template_src().split("pub const ICONS")[1].split("];")[0]
+    return [(TEMPLATE, m[1]) for m in re.finditer(r'\("[a-z]+", "([^"]+)"\)', icons)]
+
+
+def template_refusals():
+    """Why a template isn't kept: the client passes these on as they are (`Refused`)."""
+    return re.findall(r'return Err\("([^"]+)"\)', template_src())
+
+
 def rust_keys():
     out = []
     item = (root / "core/src/item.rs").read_text(encoding="utf-8")
@@ -185,6 +201,8 @@ def rust_keys():
         out += [("core/src/item.rs", m[2]), ("core/src/item.rs KINDS id, shown lowercase as an item's kind", m[1])]
     for m in re.finditer(r'\(\s*"([^"]*)",\s*"([^"]+)",\s*"[a-z_]+"\s*\)', kinds):
         out += [("core/src/item.rs", s) for s in (m[1], m[2]) if s]
+    out += template_icons()
+    out += [(TEMPLATE, s) for s in template_refusals()]
     for f in RUST:
         src = (root / f).read_text(encoding="utf-8").split("#[cfg(test)]")[0]
         for m in re.finditer(r'(?<![\w#])"((?:[^"\\]|\\.)*)"', src):
@@ -321,6 +339,7 @@ def apple_rust_keys():
                   ("core/src/lib.rs", CORE_INVALID), ("client/src/import.rs", r'(?<![\w.])err\("((?:[^"\\]|\\.)*)"\)')):
         src = (root / f).read_text(encoding="utf-8").split("#[cfg(test)]")[0]
         out += [(f, sentence(("couldn't import: " if f.endswith("import.rs") else "") + m[1].replace('\\"', '"'))) for m in re.finditer(rx, src) if "{" not in m[1]]
+    out += template_icons() + [(TEMPLATE, sentence(s)) for s in template_refusals()]
     # Sync problems with no value in them, as problemText() shows them (capitalized, no period added).
     for f in ("ffi/src/lib.rs", "client/src/lib.rs"):
         src = (root / f).read_text(encoding="utf-8").split("#[cfg(test)]")[0]

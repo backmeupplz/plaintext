@@ -1641,6 +1641,32 @@ export class Account {
         return v3;
     }
     /**
+     * See `save_template`.
+     * @param {string} vault
+     * @param {string} id
+     * @param {string | null} [template]
+     */
+    saveTemplate(vault, id, template) {
+        let ptr0, len0, ptr1, len1, ptr2, len2;
+        try {
+            ptr0 = passStringToWasm0(vault, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = isLikeNone(template) ? 0 : passStringToWasm0(template, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len2 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.account_saveTemplate(this.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2);
+        if (ret[1]) {
+            throw takeFromExternrefTable0(ret[0]);
+        }
+    }
+    /**
      * @param {string} page
      * @param {string} username
      * @returns {string | undefined}
@@ -3023,6 +3049,32 @@ export function itemBrand(title, urls) {
 }
 
 /**
+ * A new, empty item from someone's template (one of `vaults`' `templates`), as JSON.
+ * @param {string} template
+ * @returns {string}
+ */
+export function itemFromTemplate(template) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+        const ptr0 = passStringToWasm0(template, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.itemFromTemplate(ptr0, len0);
+        var ptr2 = ret[0];
+        var len2 = ret[1];
+        if (ret[3]) {
+            ptr2 = 0; len2 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred3_0 = ptr2;
+        deferred3_1 = len2;
+        return getStringFromWasm0(ptr2, len2);
+    } finally {
+        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+    }
+}
+
+/**
  * The item kinds the editor offers, in picker order: `[[id, name]]` as JSON.
  * @returns {string}
  */
@@ -3254,6 +3306,23 @@ export function open_link(id_hex, blob_b64, key_hex) {
     } finally {
         wasm.__wbindgen_free(deferred5_0, deferred5_1, 1);
     }
+}
+
+/**
+ * What to call a kind that isn't built in (`core::template::own_kind`), as it is, never translated.
+ * @param {string} kind
+ * @returns {string | undefined}
+ */
+export function ownKind(kind) {
+    const ptr0 = passStringToWasm0(kind, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.ownKind(ptr0, len0);
+    let v2;
+    if (ret[0] !== 0) {
+        v2 = getStringFromWasm0(ret[0], ret[1]);
+        wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+    }
+    return v2;
 }
 
 /**
@@ -3523,6 +3592,49 @@ export function strength(password) {
     const len0 = WASM_VECTOR_LEN;
     const ret = wasm.strength(ptr0, len0);
     return ret;
+}
+
+/**
+ * *Save as template*: a new template with this item's fields, never what's in them, as JSON, to change and save.
+ * @param {string} item
+ * @returns {string}
+ */
+export function templateFromItem(item) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+        const ptr0 = passStringToWasm0(item, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.templateFromItem(ptr0, len0);
+        var ptr2 = ret[0];
+        var len2 = ret[1];
+        if (ret[3]) {
+            ptr2 = 0; len2 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred3_0 = ptr2;
+        deferred3_1 = len2;
+        return getStringFromWasm0(ptr2, len2);
+    } finally {
+        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+    }
+}
+
+/**
+ * The pictures a template can have, in picker order: `[[id, name]]` as JSON.
+ * @returns {string}
+ */
+export function templateIcons() {
+    let deferred1_0;
+    let deferred1_1;
+    try {
+        const ret = wasm.templateIcons();
+        deferred1_0 = ret[0];
+        deferred1_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+    }
 }
 
 /**

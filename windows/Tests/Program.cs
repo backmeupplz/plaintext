@@ -159,7 +159,7 @@ Check(m.Item(gh)!.PasswordHistory.Length == 1, "the old password is kept in its 
 await m.Save(acct, vault, id, id, m.Item(gh)! with { Tags = ["work", "Code"] });
 var noteId = Ffi.NewItemId();
 await m.Save(acct, vault, null, noteId, Ffi.ItemTemplate("note") with { Title = "Wi-Fi at work", Tags = ["work"] });
-Check(m.Kinds.Select(k => k.Kind).SequenceEqual(m.Kinds.Select(k => k.Kind).OrderBy(k => Ffi.ItemKinds().ToList().FindIndex(x => x.Id == k))) && m.Kinds.Contains(("note", 1)) && m.Kinds.Any(k => k.Kind == "login" && k.Count >= 2), "kinds in New item's order, each with its count");
+Check(m.Kinds.Select(k => k.Kind).SequenceEqual(m.Kinds.Select(k => k.Kind).OrderBy(k => Ffi.ItemKinds().ToList().FindIndex(x => x.Id == k))) && m.Kinds.Contains(("note", 1, "")) && m.Kinds.Any(k => k.Kind == "login" && k.Count >= 2), "kinds in New item's order, each with its count");
 Check(m.Tags.SequenceEqual([("Code", 1), ("work", 2)]), "tags A to Z whatever their case, each with its count");
 m.SetFilter(new Filter.Kind("note"));
 Check(m.Items.Select(i => i.Id).SequenceEqual([noteId]), "a kind's list");
@@ -185,8 +185,23 @@ ItemRef? PickRef(string i) => new(acct, vault, i);
 ItemRef?[] pickRows = [null, PickRef("a"), PickRef("b"), null, PickRef("c")];
 Check(Model.Pick(pickRows, PickRef("c"), "x/y/b", top: false, beside: true) == 4 && Model.Pick(pickRows, PickRef("gone"), $"{acct}/{vault}/b", false, true) == 2
     && Model.Pick(pickRows, null, "", false, true) == 1 && Model.Pick(pickRows, PickRef("c"), "", top: true, beside: true) == 1, "one item stays selected: the one before, the last one opened, else the first; the top match as the search changes");
+// ----- Your own item templates (UI.md "Add / edit") -----
+var pass = new TemplateData(Ffi.NewItemId(), "Boarding pass", "", "plane", [new SectionData("Flight", [new FieldData("Gate", "text", "", ""), new FieldData("PIN", "concealed", "", "")])]);
+await m.KeepTemplate(acct, vault, pass.Id, pass);
+Check(m.Templates is [{ CanEdit: true, Template: { Name: "Boarding pass", Icon: "plane" } }], "a template made here is offered");
+string? refusedName = null;
+try { await m.KeepTemplate(acct, vault, Ffi.NewItemId(), pass with { Name = "login" }); } catch (Exception x) { refusedName = Text.Error(x); }
+Check(refusedName != null && m.Templates.Length == 1, "a built-in kind's name is refused");
+var flightId = Ffi.NewItemId();
+await m.Save(acct, vault, null, flightId, Ffi.ItemFromTemplate(m.Templates[0].Template) with { Title = "Rome" });
+await m.KeepTemplate(acct, vault, pass.Id, null);
+var flight = m.Item(new ItemRef(acct, vault, flightId))!;
+Check(m.Templates.Length == 0 && flight.Kind == "Boarding pass" && flight.Sections[0].Fields[1].Kind == "concealed" && m.Kinds[^1] == ("Boarding pass", 1, "plane") && Text.KindName(flight.Kind) == "Boarding pass", "deleted, its item stays, of its own kind");
+Check(Ffi.TemplateFromItem(flight with { Sections = [new SectionData("", [new FieldData("Gate", "text", "B12", "")])] }).Sections[0].Fields[0].Value == "", "a template from an item has none of its values");
+m.Delete(new ItemRef(acct, vault, flightId), "Rome");
+await Until(() => !m.Kinds.Any(k => k.Kind == "Boarding pass"), "and is deleted for the counts below");
 var anyItem = m.Core.Items(null, null, "", false)[0];
-Check(Model.Pick(pickRows, PickRef("c"), "", top: true, beside: false) == null && Model.KindsAndTags([anyItem with { Kind = "zz_new" }, anyItem with { Kind = "login" }], ["login", "note"]).Kinds.Select(k => k.Item1).SequenceEqual(["login", "zz_new"]), "a narrow window's search selects nothing, and a kind this app doesn't know comes last");
+Check(Model.Pick(pickRows, PickRef("c"), "", top: true, beside: false) == null && Model.KindsAndTags([anyItem with { Kind = "zz_new", Icon = "plane" }, anyItem with { Kind = "login", Icon = "home" }], ["login", "note"]).Kinds.SequenceEqual([("login", 1, ""), ("zz_new", 1, "plane")]), "a narrow window's search selects nothing, and a kind this app doesn't know comes last");
 Check(Model.Pick(pickRows, PickRef("c"), "", false, beside: false) == 4 && Model.Pick(pickRows, null, $"{acct}/{vault}/b", false, beside: false) == null && Model.Pick([null], null, "", false, true) == null, "a narrow window selects nothing by itself");
 Check(Model.SetupSteps(m.Store, 3, false, true) == (true, false) && Model.SetupSteps(m.Store, 3, false, false) == (false, true) && Model.SetupSteps(m.Store, 20, false, true) == (false, true) && Model.SetupSteps(m.Store, 3, true, false) == (false, false), "Getting started: import until 20 items, then the browser until one pairs");
 m.Store.BrowserDismissed = true;

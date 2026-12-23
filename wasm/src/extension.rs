@@ -420,7 +420,8 @@ pub fn vaults<T: AsyncTransport>(s: &Session<T>) -> Vec<Value> {
         .map(|v| {
             let role = v.role(s.username(), now());
             let items = v.items().filter(|(_, it)| !it.archived).count(); // as the list counts: not archived or deleted
-            json!({ "id": v.id.to_string(), "name": v.meta.name, "role": role, "writable": writable(s, v), "items": items, "default": Some(v.id) == default, "account": s.is_my_account_vault(v), "members": v.roster.as_ref().map_or(0, |r| r.members.len()) })
+            json!({ "id": v.id.to_string(), "name": v.meta.name, "role": role, "writable": writable(s, v), "items": items, "default": Some(v.id) == default, "account": s.is_my_account_vault(v), "members": v.roster.as_ref().map_or(0, |r| r.members.len()),
+                "templates": core::template::list(&v.meta).into_iter().map(|(id, t)| { let mut j = json!(t); j["id"] = json!(id); j }).collect::<Vec<_>>() })
         })
         .collect()
 }
@@ -458,7 +459,7 @@ pub fn items<T: AsyncTransport>(s: &Session<T>, query: &str, which: &str, vault:
 /// One item of the web app's lists (`items`).
 fn row(v: &Vault, vid: &Hex, iid: &Hex, it: &Item, writable: bool) -> Value {
     json!({
-        "vault": vid.to_string(), "id": iid.to_string(), "vault_name": v.meta.name, "kind": it.kind, "title": it.title,
+        "vault": vid.to_string(), "id": iid.to_string(), "vault_name": v.meta.name, "kind": it.kind, "icon": it.icon, "title": it.title,
         "subtitle": it.subtitle(), "username": it.username, "url": it.urls.first(), "favorite": it.favorite, "writable": writable,
         "brand": brand(&it.title, &it.urls), "has_password": !it.password.is_empty(), "has_totp": !it.totp.is_empty(), "trashed": it.trashed, "updated": it.updated,
         "tags": it.tags,
@@ -539,6 +540,16 @@ pub fn save_here<T: AsyncTransport>(s: &mut Session<T>, vault: &str, id: Option<
     let (vid, iid, item) = saved_item(s, vault, id, new, json)?;
     s.put_item_here(&vid, iid, item)?;
     Ok(iid.to_string())
+}
+
+/// Save a template in `vault` on this device, new or changed (told by its `id`), or with no `json` delete it; `push_vault`
+/// sends it (DESIGN "Item templates").
+pub fn save_template<T: AsyncTransport>(s: &mut Session<T>, vault: &str, id: &str, json: Option<&str>) -> Result<(), Error> {
+    let t = json.map(|j| serde_json::from_str::<Value>(j).ok().and_then(|mut v| (v.as_object_mut()?.remove("id"), serde_json::from_value(v).ok()).1));
+    if t.as_ref().is_some_and(Option::is_none) {
+        return Err(Error::Refused("that template is malformed".into()));
+    }
+    s.set_template_here(&vault_id(vault)?, id.parse().map_err(|_| Error::NotFound("template".into()))?, t.flatten())
 }
 
 /// Sync one vault, sending what `save_here` kept: a pull, then a push. Offline it waits for the next sync (`kept`).
@@ -2029,6 +2040,14 @@ impl Account {
         r.map_err(js_err)
     }
 
+    /// See `save_template`.
+    #[wasm_bindgen(js_name = saveTemplate)]
+    pub fn save_template(&self, vault: String, id: String, template: Option<String>) -> Result<(), JsValue> {
+        let mut b = self.0.borrow_mut();
+        let s = b.as_mut().ok_or_else(busy)?;
+        save_template(s, &vault, &id, template.as_deref()).map_err(js_err)
+    }
+
     /// See `save_here`.
     #[wasm_bindgen(js_name = saveHere)]
     pub fn save_here(&self, vault: String, id: Option<String>, new: bool, item: String) -> Result<String, JsValue> {
@@ -2841,6 +2860,34 @@ pub fn is_item_link(link: String) -> bool {
 #[wasm_bindgen(js_name = itemTemplate)]
 pub fn item_template(kind: String) -> String {
     serde_json::to_string(&core::item::template(&kind)).expect("serializable")
+}
+
+/// A new, empty item from someone's template (one of `vaults`' `templates`), as JSON.
+#[wasm_bindgen(js_name = itemFromTemplate)]
+pub fn item_from_template(template: String) -> Result<String, JsValue> {
+    let t: core::template::Template = serde_json::from_str(&template).map_err(|_| js_err(Error::Refused("that template is malformed".into())))?;
+    Ok(json!(t.item()).to_string())
+}
+
+/// *Save as template*: a new template with this item's fields, never what's in them, as JSON, to change and save.
+#[wasm_bindgen(js_name = templateFromItem)]
+pub fn template_from_item(item: String) -> Result<String, JsValue> {
+    let it: Item = serde_json::from_str(&item).map_err(|_| js_err(Error::Refused("that item is malformed".into())))?;
+    let mut j = json!(core::template::Template::of(&it));
+    j["id"] = json!(core::new_item_id());
+    Ok(j.to_string())
+}
+
+/// The pictures a template can have, in picker order: `[[id, name]]` as JSON.
+#[wasm_bindgen(js_name = templateIcons)]
+pub fn template_icons() -> String {
+    json!(core::template::ICONS).to_string()
+}
+
+/// What to call a kind that isn't built in (`core::template::own_kind`), as it is, never translated.
+#[wasm_bindgen(js_name = ownKind)]
+pub fn own_kind(kind: String) -> Option<String> {
+    core::template::own_kind(&kind)
 }
 
 fn b64(s: &str) -> Result<Vec<u8>, JsValue> {

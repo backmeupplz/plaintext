@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
@@ -28,35 +30,50 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountBalance
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Api
 import androidx.compose.material.icons.rounded.Archive
-import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Article
 import androidx.compose.material.icons.rounded.Badge
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.CardMembership
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Feedback
+import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.CreditCard
 import androidx.compose.material.icons.rounded.CurrencyBitcoin
+import androidx.compose.material.icons.rounded.DashboardCustomize
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.Feedback
+import androidx.compose.material.icons.rounded.Flight
+import androidx.compose.material.icons.rounded.FlightTakeoff
+import androidx.compose.material.icons.rounded.Group
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Mail
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.Sell
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Password
-import androidx.compose.material.icons.rounded.Group
+import androidx.compose.material.icons.rounded.People
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Phone
+import androidx.compose.material.icons.rounded.PhotoCamera
+import androidx.compose.material.icons.rounded.Place
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Sell
+import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StickyNote2
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Terminal
-import androidx.compose.material.icons.rounded.Wifi
-import androidx.compose.material.icons.rounded.Api
-import androidx.compose.material.icons.rounded.CardMembership
-import androidx.compose.material.icons.rounded.FlightTakeoff
 import androidx.compose.material.icons.rounded.VerifiedUser
+import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
@@ -65,8 +82,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
@@ -91,25 +108,52 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import uniffi.plaintext_ffi.ItemData
 import uniffi.plaintext_ffi.ItemSummary
 import uniffi.plaintext_ffi.Role
+import uniffi.plaintext_ffi.TemplateData
+import uniffi.plaintext_ffi.itemFromTemplate
 import uniffi.plaintext_ffi.itemKinds
+import uniffi.plaintext_ffi.itemTemplate
+import uniffi.plaintext_ffi.newItemId
+import uniffi.plaintext_ffi.ownKind
 
-/** One consistent icon per item kind. */
-fun kindIcon(kind: String): ImageVector = when (kind) {
+/** One consistent icon per item kind; [icon]: the one of the template it's from (`templateIcons`), if any. */
+fun kindIcon(kind: String, icon: String = ""): ImageVector = when (icon) {
+    "key" -> Icons.Rounded.Key
+    "home" -> Icons.Rounded.Home
+    "heart" -> Icons.Rounded.Favorite
+    "star" -> Icons.Rounded.Star
+    "people" -> Icons.Rounded.People
+    "phone" -> Icons.Rounded.Phone
+    "mail" -> Icons.Rounded.Mail
+    "calendar" -> Icons.Rounded.CalendarMonth
+    "clock" -> Icons.Rounded.Schedule
+    "camera" -> Icons.Rounded.PhotoCamera
+    "computer" -> Icons.Rounded.Computer
+    "document" -> Icons.Rounded.Article
+    "game" -> Icons.Rounded.SportsEsports
+    "music" -> Icons.Rounded.MusicNote
+    "plane" -> Icons.Rounded.Flight
+    "place" -> Icons.Rounded.Place
+    else -> builtinIcon(kind)
+}
+
+private fun builtinIcon(kind: String): ImageVector = when (kind) {
     "login" -> Icons.Rounded.Language
     "password" -> Icons.Rounded.Password
     "note" -> Icons.Rounded.StickyNote2
@@ -127,11 +171,12 @@ fun kindIcon(kind: String): ImageVector = when (kind) {
     "membership" -> Icons.Rounded.CardMembership
     "crypto_wallet" -> Icons.Rounded.CurrencyBitcoin
     "software_license" -> Icons.Rounded.VerifiedUser
-    else -> Icons.Rounded.Key
+    // Someone's own kind, or one newer than this app.
+    else -> Icons.Rounded.DashboardCustomize
 }
 
-/** A kind's name in the app's language (the core's names are in the translations). */
-fun kindName(kind: String) = itemKinds().firstOrNull { it.id == kind }?.name?.let { t(it) } ?: kind.replace('_', ' ').replaceFirstChar { it.uppercase() }
+/** A built-in kind's name in the app's language (the core's names are in the translations); someone's own as they typed it. */
+fun kindName(kind: String) = ownKind(kind) ?: itemKinds().firstOrNull { it.id == kind }?.name?.let { t(it) } ?: kind
 
 /** The vault menu's name for a kind of item, as the Linux app's sidebar says it. */
 fun kindPlural(kind: String) = when (kind) {
@@ -152,7 +197,7 @@ fun kindPlural(kind: String) = when (kind) {
     "membership" -> t("Memberships")
     "crypto_wallet" -> t("Crypto Wallets")
     "software_license" -> t("Software Licenses")
-    // A kind newer than this app: its name.
+    // Someone's own kind, or one newer than this app: its name.
     else -> kindName(kind)
 }
 
@@ -232,7 +277,7 @@ fun ItemsScreen() {
                 // By the flag, not `!in favorites`: that compares every item with every favorite (an ANR at 20,000 favorites).
                 val rest = if (favorites.isEmpty()) model.items else model.items.filter { !it.favorite }
                 // The item open beside the list on a wide window (under the editor, if one is open over it).
-                val open = (model.stack.lastOrNull { it !is Route.Edit } as? Route.Item)?.ref
+                val open = (model.stack.lastOrNull { !it.isEditor } as? Route.Item)?.ref
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 96.dp)) {
                     if (favorites.isNotEmpty()) {
                         item { SectionTitle(t("Favorites")) }
@@ -245,7 +290,7 @@ fun ItemsScreen() {
             }
         }
     }
-    if (picking) KindPicker(onDismiss = { picking = false }) { kind -> picking = false; model.newItem(kind) }
+    if (picking) KindPicker(onDismiss = { picking = false }) { data -> picking = false; model.newItem(data) }
     if (targeting) {
         val refs = model.picked.toList()
         MoveDialog(moveTargets(model, refs), onDismiss = { targeting = false }) { v -> targeting = false; model.moveMany(refs, v) }
@@ -330,7 +375,7 @@ private fun VaultMenu(modifier: Modifier = Modifier) {
             DropdownMenuItem({ Text(t("All items")) }, { pick(Filter.All) }, leadingIcon = { Icon(Icons.Rounded.Key, null) })
             DropdownMenuItem({ Text(t("Favorites")) }, { pick(Filter.Favorites) }, leadingIcon = { Icon(Icons.Rounded.Star, null) })
             model.kinds.forEach { (k, n) ->
-                DropdownMenuItem({ Text(kindPlural(k)) }, { pick(Filter.Kind(k)) }, leadingIcon = { Icon(kindIcon(k), null) }, trailingIcon = { Text("$n", color = P.muted) })
+                DropdownMenuItem({ Text(kindPlural(k)) }, { pick(Filter.Kind(k)) }, leadingIcon = { Icon(kindIcon(k, model.ownIcons[k].orEmpty()), null) }, trailingIcon = { Text("$n", color = P.muted) })
             }
             model.accounts.forEach { a ->
                 HorizontalDivider()
@@ -467,22 +512,59 @@ fun ItemRow(s: ItemSummary, selected: Boolean = false, checked: Boolean? = null,
     }
 }
 
-/** New item: a grid of kinds, Login first. */
+/** New item: a grid of kinds, Login first, then the vaults' own templates. [onPick] gets the empty item. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun KindPicker(onDismiss: () -> Unit, onPick: (String) -> Unit) {
+fun KindPicker(onDismiss: () -> Unit, onPick: (ItemData) -> Unit) {
+    val model = LocalContext.current.model
+    val own = OwnTemplate.all(model.vaults)
+    var deleting by remember { mutableStateOf<OwnTemplate?>(null) }
+    val whole: LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = P.bg, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Text(t("New item"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = P.fg, modifier = Modifier.padding(horizontal = 24.dp))
         LazyVerticalGrid(GridCells.Adaptive(96.dp), Modifier.navigationBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(itemKinds(), key = { it.id }) { k ->
-                Column(
-                    Modifier.clip(RoundedCornerShape(12.dp)).background(if (k.id == "login") P.code else P.surface).clickable { onPick(k.id) }.padding(vertical = 14.dp, horizontal = 6.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Icon(kindIcon(k.id), null, tint = P.accent)
-                    Text(t(k.name), color = P.fg, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 2)
+            items(itemKinds(), key = { it.id }) { k -> KindTile(kindIcon(k.id), t(k.name), first = k.id == "login") { onPick(itemTemplate(k.id)) } }
+            if (own.isNotEmpty()) item(key = "own", span = whole) {
+                Text(t("Your templates"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = P.fg, modifier = Modifier.padding(start = 8.dp, top = 12.dp).semantics { heading() })
+            }
+            items(own, key = { it.vault.id + it.t.id }) { o ->
+                Box {
+                    KindTile(kindIcon(o.t.kind, o.t.icon), o.t.name, vaultName(o.vault.name)) { onPick(itemFromTemplate(o.t)) }
+                    if (o.canEdit) Box(Modifier.align(Alignment.TopEnd)) {
+                        var open by remember { mutableStateOf(false) }
+                        IconButton({ open = true }, Modifier.size(36.dp)) { Icon(Icons.Rounded.MoreVert, t("Options for {name}", "name" to o.t.name), tint = P.muted, modifier = Modifier.size(18.dp)) }
+                        DropdownMenu(open, { open = false }) {
+                            DropdownMenuItem({ Text(t("Edit")) }, { open = false; onDismiss(); model.push(Route.Template(o.vault.accountId to o.vault.id, o.t, fresh = false)) })
+                            DropdownMenuItem({ Text(t("Delete"), color = P.danger) }, { open = false; deleting = o })
+                        }
+                    }
                 }
+            }
+            item(key = "new", span = whole) {
+                TextButton(onClick = {
+                    onDismiss()
+                    model.newTemplate(TemplateData(newItemId(), "", "", "", emptyList()))
+                }) { Icon(Icons.Rounded.Add, null); Spacer(Modifier.width(6.dp)); Text(t("New template")) }
             }
         }
     }
+    deleting?.let { o ->
+        AlertDialog(
+            onDismissRequest = { deleting = null },
+            title = { Text(t("Delete the template {name}?", "name" to o.t.name)) },
+            text = { Text(if (o.vault.members.size > 1) t("Everyone in {vault} loses it. Items made from it stay as they are.", "vault" to vaultName(o.vault.name)) else t("Items made from it stay as they are.")) },
+            confirmButton = { TextButton(onClick = { deleting = null; model.deleteTemplate(o) }) { Text(t("Delete"), color = P.danger) } },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text(t("Cancel")) } },
+        )
+    }
+}
+
+@Composable
+private fun KindTile(icon: ImageVector, name: String, vault: String? = null, first: Boolean = false, onPick: () -> Unit) = Column(
+    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (first) P.code else P.surface).clickable(onClick = onPick).padding(vertical = 14.dp, horizontal = 6.dp),
+    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
+) {
+    Icon(icon, null, tint = P.accent)
+    Text(name, color = P.fg, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    if (vault != null) Text(vault, color = P.muted, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }

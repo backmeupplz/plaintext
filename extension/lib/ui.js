@@ -188,7 +188,7 @@ export function unsentText(c) {
   const lines = [
     shown.length && (c.changed.length > shown.length ? t('Added or edited: {items} and {n} more', { items: shown.join(', '), n: c.changed.length - shown.length }) : t('Added or edited: {items}', { items: shown.join(', ') })),
     c.deleted && t('{n} items deleted', { n: c.deleted }),
-    c.renamed && t("The vault's name or description changed"),
+    c.renamed && t("The vault's name, description or templates changed"),
   ].filter(Boolean)
   const lead = c.unlisted
     ? lines.length

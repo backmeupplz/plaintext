@@ -377,7 +377,7 @@ private struct UnsentDialog: ViewModifier {
             lines.append(c.changed.count > 8 ? t("Added or edited: {items} and {n} more", n: c.changed.count - 8, ["items": items]) : t("Added or edited: {items}", ["items": items]))
         }
         if c.deleted > 0 { lines.append(t("{n} items deleted", n: Int(c.deleted))) }
-        if c.renamed { lines.append(t("The vault's name or description changed")) }
+        if c.renamed { lines.append(t("The vault's name, description or templates changed")) }
         lines.append(c.unlisted
             ? t("This device has the only copy of these changes, so they can't be recovered once dropped.")
             : t("Dropping them downloads the vault again from the server. Copy out anything you want to keep first."))

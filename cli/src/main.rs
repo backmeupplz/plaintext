@@ -20,6 +20,7 @@ use plaintext_client::plaintext_core::api::{AccountResponse, Changes, Contents, 
 use plaintext_client::plaintext_core::generated::own_names;
 use plaintext_client::plaintext_core::item::{self, Field, Item, Section};
 use plaintext_client::plaintext_core::findings::SiteBreaches;
+use plaintext_client::plaintext_core::template::{self, Template};
 use plaintext_client::plaintext_core::tools::{self, Recipe};
 use plaintext_client::plaintext_core::{Content, new_item_id};
 use plaintext_client::{Http, ImportStage, Session, generated, import, now, now_ms, organize, ssh};
@@ -373,6 +374,15 @@ enum Cmd {
     /// Tags: list them, rename one (onto an existing tag merges the two) or take one off every item
     #[command(subcommand)]
     Tag(TagCmd),
+    /// The kinds of item `add --kind` takes, with their fields: the built-in ones, then your vaults' templates
+    Kinds {
+        #[arg(long)]
+        json: bool,
+    },
+    /// Your own item templates, next to the built-in kinds (`kinds` lists them). Everyone in the vault one is in can use
+    /// it, and whoever may change its items may change it
+    #[command(subcommand)]
+    Template(TemplateCmd),
     /// Your accounts, on one server or several
     #[command(subcommand)]
     Account(AccountCmd),
@@ -571,8 +581,8 @@ impl KeyType {
 
 #[derive(clap::Args, Default)]
 struct Fields {
-    /// login (the default), password, note, card, identity, bank, ssh_key, server, wifi… (`add` gives it that kind's
-    /// fields, which --field fills by label)
+    /// login (the default), password, note, card, identity, bank, ssh_key, server, wifi… or one of your templates by name
+    /// (`plaintext kinds` lists them all; `add` gives it that kind's fields, which --field fills by label)
     #[arg(long)]
     kind: Option<String>,
     #[arg(long)]
@@ -733,6 +743,49 @@ enum TagCmd {
     /// Take a tag off every item that has it, in --vault or every vault you may edit
     Rm {
         tag: String,
+        #[arg(long)]
+        vault: Option<String>,
+    },
+}
+
+#[derive(Subcommand)]
+enum TemplateCmd {
+    /// Make a template
+    New {
+        name: String,
+        /// Start from this item: its kind and fields, never what's in them
+        #[arg(long, value_name = "ITEM")]
+        from: Option<String>,
+        /// Its picture: key, home, heart, star, people, phone, mail, calendar, clock, camera, computer, document, game,
+        /// music, plane or place
+        #[arg(long)]
+        icon: Option<String>,
+        /// A field, as Label=type or Section/Label=type: text (the default), concealed, email, url, phone, date,
+        /// month_year, address, otp, card_number or ssh_key
+        #[arg(long, value_name = "LABEL=TYPE")]
+        field: Vec<String>,
+        #[arg(long)]
+        vault: Option<String>,
+    },
+    /// Change a template (only the flags you pass). Items already made from it stay as they are
+    Edit {
+        template: String,
+        #[arg(long, value_name = "NAME")]
+        rename: Option<String>,
+        #[arg(long)]
+        icon: Option<String>,
+        /// Add a field, or give one it has another type, as Label=type or Section/Label=type
+        #[arg(long, value_name = "LABEL=TYPE")]
+        field: Vec<String>,
+        /// Take a field off, as Label or Section/Label
+        #[arg(long, value_name = "LABEL")]
+        remove_field: Vec<String>,
+        #[arg(long)]
+        vault: Option<String>,
+    },
+    /// Delete a template. Items made from it stay as they are
+    Rm {
+        template: String,
         #[arg(long)]
         vault: Option<String>,
     },
@@ -1025,9 +1078,6 @@ fn chosen_password(s: &S, vid: &Hex, f: &Fields) -> Res<()> {
 }
 
 fn apply_fields(item: &mut Item, f: &Fields) -> Res<()> {
-    if let Some(k) = &f.kind {
-        item.kind = k.clone();
-    }
     if let Some(u) = &f.username {
         item.username = u.clone();
     }
@@ -1078,6 +1128,157 @@ fn apply_fields(item: &mut Item, f: &Fields) -> Res<()> {
             };
             set_field(item, label, kind, value)?;
         }
+    }
+    Ok(())
+}
+
+/// A new, empty item of `kind`: a built-in one, by its id or name, or someone's template by name, one in the item's own
+/// vault first. Any other name is a kind with no fields of its own.
+fn new_of_kind(s: &S, vid: &Hex, kind: &str) -> Res<Item> {
+    let same = |a: &str| a.to_lowercase() == kind.trim().to_lowercase();
+    if let Some((id, ..)) = item::KINDS.iter().find(|(id, name, _)| same(id) || same(name)) {
+        return Ok(item::template(id));
+    }
+    let named: Vec<_> = s.templates().into_iter().filter(|(.., t)| same(&t.name)).collect();
+    // Two of one name in a vault: made on two devices at once.
+    match &named.iter().filter(|(v, ..)| v == vid).collect::<Vec<_>>()[..] {
+        [] => {}
+        [(.., t)] => return Ok(t.item()),
+        two => return Err(same_name(&s.vaults[vid].meta.name, kind, two.iter().map(|(_, id, _)| id)).into()),
+    }
+    match &named[..] {
+        [] => {
+            note!("{kind} isn't a kind or a template here, so the apps show it without fields of its own. `plaintext kinds` lists them.");
+            Ok(Item { kind: kind.trim().into(), ..Default::default() })
+        }
+        [(.., t)] => Ok(t.item()),
+        [(v, ..), rest @ ..] if rest.iter().all(|(o, ..)| o == v) => Err(same_name(&s.vaults[v].meta.name, kind, named.iter().map(|(_, id, _)| id)).into()),
+        _ => Err(format!("{} all have a template called {kind}: rename one, or add the item to the vault whose template you mean", named.iter().map(|(v, ..)| *v).collect::<std::collections::BTreeSet<_>>().iter().map(|v| s.vaults[v].meta.name.as_str()).collect::<Vec<_>>().join(", ")).into()),
+    }
+}
+
+/// Templates of one name in one vault, which only their ids tell apart.
+fn same_name<'a>(vault: &str, name: &str, ids: impl Iterator<Item = &'a Hex>) -> String {
+    format!("{vault} has more than one template called {name}: rename or delete one by its id ({})", ids.map(|i| i.to_string()).collect::<Vec<_>>().join(", "))
+}
+
+/// The types a template's field can have, as the apps' editors offer them.
+const FIELD_TYPES: &[&str] = &["text", "concealed", "email", "url", "phone", "date", "month_year", "address", "otp", "card_number", "ssh_key"];
+
+/// `template new` and `edit`: the fields to take off, then `Label=type` or `Section/Label=type` for each to add or change.
+fn template_fields(t: &mut Template, add: &[String], remove: &[String]) -> Res<()> {
+    let mut it = Item { title: "the template".into(), sections: std::mem::take(&mut t.sections), ..Default::default() };
+    for whole in remove {
+        let (section, label) = whole.split_once('/').map_or((None, whole.trim()), |(s, l)| (Some(s.trim()), l.trim()));
+        let fields = |it: &Item| it.sections.iter().map(|s| s.fields.len()).sum::<usize>();
+        let before = fields(&it);
+        for s in it.sections.iter_mut() {
+            let here = section.is_none_or(|x| s.title.eq_ignore_ascii_case(x));
+            s.fields.retain(|f| !(f.label.eq_ignore_ascii_case(whole.trim()) || (here && f.label.eq_ignore_ascii_case(label))));
+        }
+        if fields(&it) == before {
+            return Err(format!("the template has no field called {whole}").into());
+        }
+    }
+    for f in add {
+        let (label, kind) = f.rsplit_once('=').map_or((f.as_str(), None), |(l, k)| (l, Some(k.trim())));
+        if let Some(kind) = kind.filter(|k| !FIELD_TYPES.contains(k)) {
+            return Err(format!("{kind} isn't a type of field: they are {}", FIELD_TYPES.join(", ")).into());
+        }
+        // One that's there keeps its type when none is given: a hidden field never turns into plain text by itself.
+        let (s, f) = set_field(&mut it, label, kind.unwrap_or("text"), "")?;
+        if let Some(kind) = kind {
+            it.sections[s].fields[f].kind = kind.into();
+        }
+    }
+    t.sections = it.sections;
+    if let Some(long) = t.sections.iter().flat_map(|s| s.fields.iter().map(|f| &f.label).chain([&s.title])).find(|n| n.chars().count() > template::LABEL_MAX) {
+        return Err(format!("{long} is too long: a section's or field's name can have up to {} characters", template::LABEL_MAX).into());
+    }
+    Ok(())
+}
+
+/// The one template called `name` (or with that id), in `vault` when it's given.
+fn one_template(s: &S, name: &str, vault: &Option<String>) -> Res<(Hex, Hex, Template)> {
+    let v = vault_opt(s, vault)?;
+    let mut hits: Vec<_> = s.templates().into_iter().filter(|(vid, id, t)| v.is_none_or(|v| v == *vid) && (t.name.to_lowercase() == name.trim().to_lowercase() || id.to_string() == name)).collect();
+    match hits.len() {
+        1 => Ok(hits.remove(0)),
+        0 => Err(format!("no template is called {name} (`plaintext kinds` lists them)").into()),
+        _ if hits.iter().all(|h| h.0 == hits[0].0) => Err(same_name(&s.vaults[&hits[0].0].meta.name, name, hits.iter().map(|h| &h.1)).into()),
+        _ => Err(format!("more than one vault has a template called {name}: say which with --vault").into()),
+    }
+}
+
+fn template_cmd(c: TemplateCmd) -> Res<()> {
+    let mut s = state::open()?;
+    let icon_of = |icon: &str| match template::ICONS.iter().find(|(id, _)| *id == icon) {
+        Some(_) => Ok(icon.to_string()),
+        None => Err(format!("--icon is one of {}", template::ICONS.iter().map(|(id, _)| *id).collect::<Vec<_>>().join(", "))),
+    };
+    let (vid, id, t, said) = match c {
+        TemplateCmd::New { name, from, icon, field, vault } => {
+            let vid = match vault_opt(&s, &vault)? {
+                Some(v) => v,
+                None => s.default_vault()?,
+            };
+            let mut t = match from {
+                Some(item) => Template::of(&s.one(&item, None)?.2),
+                None => Template::default(),
+            };
+            t.name = name.clone();
+            if let Some(i) = icon {
+                t.icon = icon_of(&i)?;
+            }
+            template_fields(&mut t, &field, &[])?;
+            let said = format!("Added the template {name} to {}: `plaintext add TITLE --kind '{name}'` starts an item from it.", s.vaults[&vid].meta.name);
+            (vid, new_item_id(), Some(t), said)
+        }
+        TemplateCmd::Edit { template, rename, icon, field, remove_field, vault } => {
+            let (vid, id, mut t) = one_template(&s, &template, &vault)?;
+            if let Some(n) = rename {
+                t.name = n;
+            }
+            if let Some(i) = icon {
+                t.icon = icon_of(&i)?;
+            }
+            template_fields(&mut t, &field, &remove_field)?;
+            (vid, id, Some(t), "Saved. Items already made from it stay as they are.".into())
+        }
+        TemplateCmd::Rm { template, vault } => {
+            let (vid, id, t) = one_template(&s, &template, &vault)?;
+            (vid, id, None, format!("Deleted the template {}. Items made from it stay as they are.", t.name))
+        }
+    };
+    if t.as_ref().is_some_and(|t| t.name.chars().count() > template::NAME_MAX) {
+        return Err(format!("a template's name can have up to {} characters", template::NAME_MAX).into());
+    }
+    s.set_template_here(&vid, id, t)?;
+    let r = s.sync_vault(&vid);
+    kept(&s, r)?;
+    say!("{said}");
+    Ok(())
+}
+
+/// `plaintext kinds`: what `--kind` takes, with each one's fields.
+fn kinds(json: bool) -> Res<()> {
+    let s = state::open()?;
+    let fields = |it: &Item| it.sections.iter().flat_map(|x| x.fields.iter().map(|f| (x.title.clone(), f.label.clone(), f.kind.clone()))).collect::<Vec<_>>();
+    // A field's section, label and type; a template's vault and id.
+    type Row = (String, String, Option<(String, Hex)>, Vec<(String, String, String)>);
+    let mut rows: Vec<Row> = item::KINDS.iter().map(|(id, name, _)| ((*id).into(), (*name).into(), None, fields(&item::template(id)))).collect();
+    rows.extend(s.templates().into_iter().map(|(v, id, t)| (t.item_kind().into(), t.name.clone(), Some((s.vaults[&v].meta.name.clone(), id)), fields(&t.item()))));
+    if json {
+        let out: Vec<_> = rows.iter().map(|(kind, name, of, f)| serde_json::json!({"kind": kind, "name": name, "vault": of.as_ref().map(|o| &o.0), "template": of.as_ref().map(|o| o.1), "fields": f.iter().map(|(s, l, t)| serde_json::json!({"section": s, "label": l, "type": t})).collect::<Vec<_>>()})).collect();
+        say!("{}", serde_json::to_string_pretty(&out)?);
+        return Ok(());
+    }
+    let list = |f: &[(String, String, String)]| f.iter().map(|(_, l, _)| l.as_str()).collect::<Vec<_>>().join(", ");
+    for (kind, name, _, f) in rows.iter().filter(|r| r.2.is_none()) {
+        say!("{kind:<18} {name:<18} {}", list(f));
+    }
+    for (_, name, of, f) in rows.iter().filter(|r| r.2.is_some()) {
+        say!("{name:<37} {} (template in {})", list(f), of.as_ref().map_or("", |o| &o.0));
     }
     Ok(())
 }
@@ -1256,7 +1457,7 @@ fn archive(item: &str, vault: &Option<String>, archive: bool) -> Res<()> {
 /// Whether `ls` lists an item: archived ones only with --archived (in Recently Deleted every one is archived), and
 /// only favorites, a kind or a tag when asked. Tags are told apart exactly, as in the apps' sidebar.
 fn listed(i: &Item, archived: bool, favorites: bool, kind: Option<&str>, tag: Option<&str>) -> bool {
-    i.archived == archived && (!favorites || i.favorite) && kind.is_none_or(|k| i.kind == k) && tag.is_none_or(|t| i.tags.iter().any(|x| x == t))
+    i.archived == archived && (!favorites || i.favorite) && kind.is_none_or(|k| i.kind.to_lowercase() == k.to_lowercase()) && tag.is_none_or(|t| i.tags.iter().any(|x| x == t))
 }
 
 /// The credential id of an item's passkey for `site` (its `rp_id`), or `user@site` when it has several there, or
@@ -1291,7 +1492,8 @@ fn passkey_id(it: &Item, site: &str) -> Res<Vec<u8>> {
 /// label with a slash in it; a field already labelled `label`, slash and all, gets it too). A field with that label
 /// keeps its place and kind, but turns hidden for `--concealed`, so a kind's fields fill in by label; else a new field
 /// of `kind` goes at the end of the section, which is made if it isn't there.
-fn set_field(item: &mut Item, label: &str, kind: &str, value: &str) -> Res<()> {
+/// Gives where it is: its section and its place there.
+fn set_field(item: &mut Item, label: &str, kind: &str, value: &str) -> Res<(usize, usize)> {
     let whole = label.trim();
     let (section, label) = match whole.split_once('/') {
         _ if item.sections.iter().flat_map(|s| &s.fields).any(|f| f.label.eq_ignore_ascii_case(whole)) => (None, whole),
@@ -1304,21 +1506,23 @@ fn set_field(item: &mut Item, label: &str, kind: &str, value: &str) -> Res<()> {
     if section.is_none() && item.sections.iter().filter(|s| has(s)).map(|s| s.title.to_lowercase()).collect::<std::collections::BTreeSet<_>>().len() > 1 {
         return Err(format!("{label} is in more than one section of {}: name one as Section/{label}", item.title).into());
     }
-    let found = item.sections.iter_mut().filter(|s| fits(s)).flat_map(|s| s.fields.iter_mut()).find(|f| f.label.eq_ignore_ascii_case(label));
-    if let Some(f) = found {
+    let found = item.sections.iter().enumerate().filter(|(_, s)| fits(s)).find_map(|(i, s)| Some((i, s.fields.iter().position(|f| f.label.eq_ignore_ascii_case(label))?)));
+    if let Some((i, j)) = found {
+        let f = &mut item.sections[i].fields[j];
         f.value = value.into();
         if kind == "concealed" && !item::SECRET_KINDS.contains(&f.kind.as_str()) {
             f.kind = kind.into();
         }
-        return Ok(());
+        return Ok((i, j));
     }
     let field = Field { label: label.into(), kind: kind.into(), value: value.into(), ..Default::default() };
     let title = section.unwrap_or_default();
-    match item.sections.iter_mut().find(|s| s.title.eq_ignore_ascii_case(title)) {
-        Some(s) => s.fields.push(field),
-        None => item.sections.push(Section { title: title.into(), fields: vec![field] }),
-    }
-    Ok(())
+    let i = item.sections.iter().position(|s| s.title.eq_ignore_ascii_case(title)).unwrap_or_else(|| {
+        item.sections.push(Section { title: title.into(), fields: vec![] });
+        item.sections.len() - 1
+    });
+    item.sections[i].fields.push(field);
+    Ok((i, item.sections[i].fields.len() - 1))
 }
 
 /// What `get` prints for notes hidden until revealed, without --reveal.
@@ -1780,12 +1984,8 @@ fn run(cli: Cli) -> Res<()> {
                 None => s.default_vault()?,
             };
             let kind = fields.kind.as_deref().unwrap_or(if fields.import_key.is_some() || fields.key_type.is_some() { "ssh_key" } else { "login" });
-            if !plaintext_client::plaintext_core::item::KINDS.iter().any(|(k, _, _)| *k == kind) {
-                let known: Vec<&str> = plaintext_client::plaintext_core::item::KINDS.iter().map(|(k, _, _)| *k).collect();
-                note!("{kind} isn't one of Plaintext's kinds, so the apps show it without fields of its own. They are: {}.", known.join(", "));
-            }
             // The kind's fields, as the apps' editors start it (a login fills only on its exact websites).
-            let mut item = Item { title, created: now_ms(), updated: now_ms(), ..item::template(kind) };
+            let mut item = Item { title, created: now_ms(), updated: now_ms(), ..new_of_kind(&s, &vid, kind)? };
             chosen_password(&s, &vid, &fields)?;
             apply_fields(&mut item, &fields)?;
             s.within_tags(&vid, &mut item);
@@ -1809,6 +2009,10 @@ fn run(cli: Cli) -> Res<()> {
             next.history.clear();
             if let Some(t) = title {
                 next.title = t;
+            }
+            if let Some(k) = &fields.kind {
+                let of = new_of_kind(&s, &vid, k)?;
+                (next.kind, next.icon) = (of.kind, of.icon);
             }
             chosen_password(&s, &vid, &fields)?;
             apply_fields(&mut next, &fields)?;
@@ -2073,6 +2277,8 @@ fn run(cli: Cli) -> Res<()> {
             kept(&s, r)?;
             say!("Merged {} into {title}.", if others.len() == 1 { "1 item".to_string() } else { format!("{} items", others.len()) });
         }
+        Cmd::Kinds { json } => kinds(json)?,
+        Cmd::Template(c) => template_cmd(c)?,
         Cmd::Tag(TagCmd::Ls { vault, json }) => {
             let s = state::open()?;
             let v = vault_opt(&s, &vault)?;
@@ -3179,7 +3385,7 @@ fn vault_cmd(v: VaultCmd) -> Res<()> {
                     n => say!("  {n} items deleted"),
                 }
                 if v.meta_changed() {
-                    say!("  the vault's name or description changed");
+                    say!("  the vault's name, description or templates changed");
                 }
                 if unlisted {
                     say!("Copy out anything you want to keep from above, then run again with --yes to drop these changes.");
@@ -3501,6 +3707,21 @@ mod tests {
         assert!(only(&["pasword"]).unwrap_err().to_string().contains("nothing in this item"));
         assert!(only(&["pin"]).unwrap_err().to_string().contains("more than one"));
         assert_eq!(only(&["field/0/2/pin"]).unwrap().sections[0].fields[0].value, "2");
+    }
+
+    /// `template new --field` and `edit`: types, sections, a type changed in place, fields taken off.
+    #[test]
+    fn template_fields_from_flags() {
+        let list = |t: &super::Template| t.sections.iter().flat_map(|s| s.fields.iter().map(|f| format!("{}/{}={}", s.title, f.label, f.kind))).collect::<Vec<_>>();
+        let f = |a: &[&str]| a.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+        let mut t = super::Template::default();
+        super::template_fields(&mut t, &f(&["Combination=concealed", "Row", "Lock/Serial=text", "Lock/Bought=date", "a=b=text"]), &[]).unwrap();
+        assert_eq!(list(&t), ["/Combination=concealed", "/Row=text", "/a=b=text", "Lock/Serial=text", "Lock/Bought=date"]);
+        super::template_fields(&mut t, &f(&["row=phone", "lock/Serial=concealed", "combination"]), &f(&["a=b", "Lock/Bought"])).unwrap();
+        assert_eq!(list(&t), ["/Combination=concealed", "/Row=phone", "Lock/Serial=concealed"]);
+        assert!(super::template_fields(&mut t.clone(), &f(&[&"x".repeat(101)]), &[]).unwrap_err().to_string().contains("too long"));
+        assert!(super::template_fields(&mut t.clone(), &f(&["X=nope"]), &[]).unwrap_err().to_string().contains("isn't a type"));
+        assert!(super::template_fields(&mut t, &[], &f(&["Nope"])).unwrap_err().to_string().contains("no field called"));
     }
 
     /// A kind's fields fill in by label and keep their kind; sections by name; slashes in labels; one label in two

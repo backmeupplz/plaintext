@@ -72,6 +72,13 @@ sealed class ItemDetail
             var link = new MenuFlyoutItem { Text = L("Copy item link"), Icon = new SymbolIcon(Symbol.Link) };
             link.Click += (_, _) => model.CopyLink(r);
             more.Items.Add(link);
+            // Its fields, never what's in them, to change and save: in its own vault when it can be, else where new items go.
+            if ((canEdit ? (r.Account, r.Vault) : model.NewItemTarget()) is var (ta, tv))
+            {
+                var template = new MenuFlyoutItem { Text = L("Save as template"), Icon = new FontIcon { Glyph = HomeScreen.KindGlyph("", "") } };
+                template.Click += (_, _) => Dialogs.Run(model, () => Templates.Edit(model, View!.XamlRoot, ta, tv, Ffi.TemplateFromItem(data), isNew: true));
+                more.Items.Add(template);
+            }
             if (canEdit)
             {
                 var archive = new MenuFlyoutItem { Text = data.Archived ? L("Unarchive") : L("Archive"), IsEnabled = !flagging, Icon = new FontIcon { Glyph = "\uE7B8" } };

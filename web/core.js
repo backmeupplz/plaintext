@@ -24,13 +24,13 @@
 // filling and this page. Each call here picks the accounts up from there first, under a lock the background
 // takes too (`shared`), locking and idling are the background's, and reloading or closing the page locks
 // nothing. See DESIGN "The extension's full view".
-import init, { Account, brandTile, BreachedSites, checkPassword, deviceCode, generate, insecureUrl, isItemLink, isPairingCode, isVerifyCode, itemBrand, itemKinds, itemLink, itemTemplate, maxAttachment, newItemId, notesBlocks, openForKey, openSecretKey, Pairing, parseDeviceCode, qrCode, readQr, resealSecretKey, sealForKey, sshFile, sshFill, sshGenerate, sshImport, sshShown, strength, totp, Watchtower, wifiCode } from './pkg/plaintext_wasm.js'
+import init, { Account, brandTile, BreachedSites, checkPassword, deviceCode, generate, insecureUrl, isItemLink, isPairingCode, isVerifyCode, itemBrand, itemFromTemplate, itemKinds, itemLink, itemTemplate, maxAttachment, newItemId, notesBlocks, openForKey, openSecretKey, ownKind, Pairing, parseDeviceCode, qrCode, readQr, resealSecretKey, sealForKey, sshFile, sshFill, sshGenerate, sshImport, sshShown, strength, templateFromItem, templateIcons, totp, Watchtower, wifiCode } from './pkg/plaintext_wasm.js'
 import { generatedHistory } from './lib/generated.js'
 import { send } from './lib/net.js'
 import { b64, useBackend } from './lib/ui.js'
 import { t } from './lib/i18n.js'
 
-export { deviceCode, generate, insecureUrl, isItemLink, isPairingCode, isVerifyCode, itemKinds, itemLink, itemTemplate, maxAttachment, newItemId, notesBlocks, parseDeviceCode, qrCode, readQr, sshFile, sshFill, sshImport, sshShown, strength, totp, wifiCode }
+export { deviceCode, generate, insecureUrl, isItemLink, isPairingCode, isVerifyCode, itemFromTemplate, itemKinds, itemLink, itemTemplate, maxAttachment, newItemId, notesBlocks, ownKind, parseDeviceCode, qrCode, readQr, sshFile, sshFill, sshImport, sshShown, strength, templateFromItem, templateIcons, totp, wifiCode }
 
 /** This page is the browser extension's full view, not the web app. */
 export const EXTENSION = /^(chrome|moz)-extension:$/.test(location.protocol)
@@ -1100,6 +1100,10 @@ const handlers = {
         }
       }, true),
     )
+  },
+  /** Save an item template in a vault, or delete it (`template` null), on this device only; `pushVault` sends it. */
+  saveTemplate({ key, vault, id, template }) {
+    return serial(() => change(key, (a) => a.saveTemplate(vault, id, template ? JSON.stringify(template) : undefined), true))
   },
   /** Sync one vault, sending what a Save kept here (`putItem` with `here`): a pull, then a push. Offline it waits for
    *  the next sync. */

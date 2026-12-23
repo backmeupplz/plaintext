@@ -9,6 +9,7 @@
     <string name="t_bc56cad27081">1Passwordの書き出しファイルにはパスキーが含まれません。パスキーを移すには、「ほかのアプリから読み込む」を使ってください。</string>
     <string name="t_d43bd2456535">ほとんどのパスワードマネージャーで読み込めるBitwarden JSONファイルです。添付ファイル、パスキー、タグ、パスワード履歴、以前のバージョン、保管庫名は含まれません。アーカイブしたアイテムもほかと同じように書き出され、カード、個人情報などの種類は、フィールドはそのままでセクション見出しのないログインになります。</string>
     <string name="t_834eadb2daef">YubiKeyなどのFIDO2キー（NFCまたはUSB）</string>
+    <string name="t_e92a50e2ab01">組み込みのアイテムの種類に同じ名前があります。</string>
     <string name="t_4e4f900a1f7f">ドメイン、IPアドレス、またはTailscaleの名前。必要ならポートも付けてください。</string>
     <string name="t_3692452127d8">長くて覚えやすいパスワード</string>
     <string name="t_5a49c65e52fc">{name}の新しいセッションが保管庫を開こうとしており、先に確認を求めています。自分で起動したばかりか、今実行される予定だった場合だけ許可してください。</string>
@@ -16,6 +17,8 @@
     <string name="t_c79e3e723924">{server}からのお知らせ</string>
     <string name="t_f10f7761d746">自分の容量を使っている共有保管庫は、ほかのメンバーに空き容量がなければ全員から削除されます。ただし、自分で作成して今も所有しており、このデバイスで開ける保管庫の場合は、誰かに空き容量ができるか、メンバーを外すまで、アカウントを削除できません。</string>
     <string name="t_780ac747cad2">署名の検証に失敗したため、サーバーが何かを改ざんした可能性があります。</string>
+    <string name="t_8240969a1688">テンプレートのフィールドは100個までです。</string>
+    <string name="t_1351db22bc4a">テンプレートには名前が必要です。</string>
     <string name="t_37ce845ade0b">保管庫には名前が必要です。</string>
     <string name="t_a5be70857729">API認証情報</string>
     <string name="t_c8e29244e792">API認証情報</string>
@@ -98,6 +101,8 @@
     <string name="t_e24f1bebec65">漏洩</string>
     <string name="t_32f11636b4c3">情報漏洩のあったサイト</string>
     <string name="t_c562731191ed">CSV（Chrome、Firefox、Safariなど）</string>
+    <string name="t_adab5090ac6a">カレンダー</string>
+    <string name="t_4da9c9af9631">カメラ</string>
     <string name="t_0718f49a798c">変更できる範囲</string>
     <string name="t_cb0ab3da0580">編集可</string>
     <string name="t_d4cf1dd0eacb">管理可</string>
@@ -133,8 +138,10 @@
     <string name="t_67300d0fed7c">検索をクリア</string>
     <string name="t_8aada769e95e">生成履歴を消去しますか？</string>
     <string name="t_382b0e9ec08a">{name}のアクティビティを消去しますか？</string>
+    <string name="t_04f6b3ea183e">時計</string>
     <string name="t_bbfa773e5a63">閉じる</string>
     <string name="t_aee97edd2a89">カンマ</string>
+    <string name="t_924645b3e345">コンピューター</string>
     <string name="t_8a75be69cfaf">アカウントを追加するための本人確認</string>
     <string name="t_b37456c4530b">連絡先</string>
     <string name="t_2e02623966f9">続ける</string>
@@ -209,6 +216,7 @@
     <string name="t_a9661e7d084d">チームを削除</string>
     <string name="t_aa6962386145">{site}のパスキーを削除</string>
     <string name="t_cd01127c8e8c">{site}のパスキーを削除しますか？</string>
+    <string name="t_b0378a65eef1">テンプレート{name}を削除しますか？</string>
     <string name="t_7e45f4b0e89d">このリンクを削除しますか？</string>
     <string name="t_7e48e97344a6">{team}を削除しますか？</string>
     <string name="t_1828a843f74a">「{title}」を完全に削除しますか？</string>
@@ -245,6 +253,7 @@
     <string name="t_9cc2cae2104f">Ed25519（推奨）</string>
     <string name="t_5301648dcf6b">編集</string>
     <string name="t_18466dfaa7f0">編集と削除</string>
+    <string name="t_8ebcef59970b">テンプレートを編集</string>
     <string name="t_978e8c33224d">編集</string>
     <string name="t_84add5b29527">メール</string>
     <string name="t_edd7b6fb8191">緊急キット</string>
@@ -254,6 +263,8 @@
     <string name="t_d206b24e5dc4">シークレットキーを入力</string>
     <string name="t_1378167d5266">パスワードを入力</string>
     <string name="t_ee0137b66e2b">すべての保管庫</string>
+    <string name="t_87dfa7a708a1">この保管庫の全員が使えます。</string>
+    <string name="t_4ab362c19c4f">{vault}の全員がこのテンプレートを使えなくなります。このテンプレートから作成したアイテムはそのまま残ります。</string>
     <string name="t_57010e2e5885">このサーバーのすべてのユーザー</string>
     <string name="t_59dba69289bd">閲覧権限を持つ人と同じく、すべて</string>
     <string name="t_3a0e54982d6e">期限切れ・まもなく期限切れ</string>
@@ -294,6 +305,7 @@
     <string name="t_865b0fe951d0">招待してくれた人から届いたコードです。その人が本人であることの確認にもなります。</string>
     <string name="t_ba358d217d80">個人情報から</string>
     <string name="t_eeb692087d62">氏名</string>
+    <string name="t_e3e82846c325">ゲーム</string>
     <string name="t_50df436e74d9">{name}にほかの保管庫へのアクセス権を付与しました</string>
     <string name="t_3515f158b978">パスワードを生成</string>
     <string name="t_e147cd52f39d">ユーザー名を生成</string>
@@ -315,6 +327,7 @@
     <string name="t_171a0606f7c7">団体</string>
     <string name="t_d4783e0f2521">引き継ぐ</string>
     <string name="t_843b701e41fa">チームを引き継ぐ</string>
+    <string name="t_2a37335eebda">ハート</string>
     <string name="t_d4c2792a7245">非表示</string>
     <string name="t_34d8b60fe253">隠す</string>
     <string name="t_766f17317e82">QRコードを隠す</string>
@@ -324,9 +337,11 @@
     <string name="t_90ccd6497400">履歴</string>
     <string name="t_9dfa561d1653">セキュリティキーをスマートフォンの背面にかざすか、差し込んで点滅したら触れてください。</string>
     <string name="t_765da6aa6646">セキュリティキーをスマートフォンの背面にかざすか、差し込んで点滅したら触れてください。</string>
+    <string name="t_70f8bb9a8a53">家</string>
     <string name="t_c983a1551dcb">ホスト名</string>
     <string name="t_6c1d83e2a5a4">ハイフン</string>
     <string name="t_e81566a5d524">IBAN</string>
+    <string name="t_716f63b96e0c">アイコン</string>
     <string name="t_9d2c70630887">基本情報</string>
     <string name="t_42c248d3ebfc">個人情報</string>
     <string name="t_7e5a975b6add">個人情報</string>
@@ -384,6 +399,9 @@
     <string name="t_984ca5b535a7">すべてのデバイスでこのアイテムから削除されます。</string>
     <string name="t_ecdda59aea5e">アイテム</string>
     <string name="t_44d25b5d1b6d">アイテム</string>
+    <string name="t_1a48efd5a72b">このテンプレートからすでに作成したアイテムは変わりません。</string>
+    <string name="t_bcb67d390f8c">このテンプレートから作成したアイテムの種類は{kind}です。</string>
+    <string name="t_550c10902847">このテンプレートから作成したアイテムはそのまま残ります。</string>
     <string name="t_48ed1bb3eb9d">ほかの人から送られたアイテムや、エージェントからのリクエストがここに表示されます。</string>
     <string name="t_2b9bbc858fe5">子エージェントも、そのコピーとともに削除されます。</string>
     <string name="t_b08f6a6847b7">そのキーはどこでも使えなくなり、コピーは削除されます。この操作は取り消せません。</string>
@@ -411,8 +429,10 @@
     <string name="t_d4d9e382a983">編集を続ける</string>
     <string name="t_7316dde8553a">セキュリティキーをかざしたままにしてください…</string>
     <string name="t_af3e5291ec27">読み込みを続ける</string>
+    <string name="t_c67dd20ee842">鍵</string>
     <string name="t_bf0336c8effb">セキュリティキーのPIN</string>
     <string name="t_ed21aabe68df">アクセスできる保管庫、変更できる範囲、「新しいアイテムを追加」のみの制限、「事前に確認する」は、鍵とサーバーによって強制されます。</string>
+    <string name="t_74341e3c271d">ラベル</string>
     <string name="t_89b86ab0e66f">言語</string>
     <string name="t_0af7f0ba1684">最終アクティブ：{date}</string>
     <string name="t_adec36a821f8">姓</string>
@@ -445,6 +465,7 @@
     <string name="t_c83d0c201562">システム設定で「パスワード、パスキー、アカウント」を探し、そこでPlaintextをオンにしてください。</string>
     <string name="t_595d824f5a07">小文字の英字、数字、ドット、ハイフン、アンダースコアが使えます。ほかの人はこの名前であなたと保管庫を共有します。</string>
     <string name="t_2cacb9081128">以前のバージョンのPlaintextで作成されたため、表示される内容は不明です。</string>
+    <string name="t_92379cbb8ecf">メール</string>
     <string name="t_5835f188d452">チームを作成</string>
     <string name="t_c9d9d1a647e2">代わりに招待リンクを作成</string>
     <string name="t_10c0592387a7">先に共有用の保管庫を作成してください。\n\nアカウント保管庫にはPlaintextアカウントのログインが入っているため、共有できません。</string>
@@ -483,6 +504,7 @@
         <item quantity="other">{n}件のアイテムを{name}に移動しました。</item>
     </plurals>
     <string name="t_b04682a6f189">{title}を「最近削除した項目」に移動しました</string>
+    <string name="t_131260cbfbb0">音楽</string>
     <string name="t_666118662328">自分のサーバー</string>
     <string name="t_709a23220f2c">名前</string>
     <string name="t_3ffc260813f0">口座名義</string>
@@ -499,6 +521,7 @@
     <string name="t_90b8afc8b2b7">新しいリカバリーコード</string>
     <string name="t_f1473aca0d09">新しいリカバリーコードを作成しますか？</string>
     <string name="t_ea053b953491">新しいチーム保管庫</string>
+    <string name="t_865095cff927">新規テンプレート</string>
     <string name="t_f8658c6b97aa">新しい保管庫</string>
     <string name="t_33b6b7f7b3e5">新しい{kind}</string>
     <string name="t_c864fd9d1b4b">次：{code}</string>
@@ -560,12 +583,14 @@
     <string name="t_1793414f8d9c">目の前の画面に表示されたコードにだけ使ってください。通話中などにコードを見せてくる人は、あなたのアカウントに侵入しようとしています。そのデバイスにはユーザー名とシークレットキーが渡り、サインインにはさらにパスワードが必要です。</string>
     <string name="t_f09bdfd40d53">このタグの付いたアイテムのみ（任意）</string>
     <string name="t_5ac940e3ed9f">1回だけ表示可能</string>
+    <string name="t_77ded87dd54a">テンプレートを作成、変更、削除できるのは人だけです。</string>
     <string name="t_5e9c82da86d0">アクセスをリクエストできるのは自分のエージェントだけなので、このリクエストはここでは許可できません。</string>
     <string name="t_cf9b77061f7b">開く</string>
     <string name="t_f7efa82ae57c">Plaintextを開いて、もう一度サインインしてください。</string>
     <string name="t_adc40633dcb5">先にPlaintextを開いてサインインしてください。</string>
     <string name="t_ef1fb3944d85">パスワードを毎回入力する代わりに、{name}認証でPlaintextを開けます。パスワードは保存されません。鍵はこのスマートフォンのセキュアハードウェアに残ります。</string>
     <string name="t_dc6c9d5d4976">このバージョンを開く</string>
+    <string name="t_b0b3950a249e">{name}のオプション</string>
     <string name="t_26db1e94e3de">またはリカバリーコード</string>
     <string name="t_9f45bca90edf">または、このデバイスのコードを表示します。新しいデバイスで「緊急キットまたは別のデバイスをスキャン」を選んでください。</string>
     <string name="t_8834f28507a4">ほかのログイン</string>
@@ -604,6 +629,7 @@
     <string name="t_5c7c522110b7">子エージェントに少なくとも1つのアイテムを選んでください。</string>
     <string name="t_e2e7e00c61f6">エージェントに少なくとも1つの保管庫を選んでください。</string>
     <string name="t_cc561c1ef1b3">暗号化された保管庫を保管するサーバーを選んでください。ほかのサーバーのアカウントはあとから追加できます。</string>
+    <string name="t_c32a0147f2e4">場所</string>
     <string name="t_0fdea0ba2c3d">Plaintext Cloud</string>
     <string name="t_32aa87251115">Plaintextには、{site}のこのアカウント用のパスキーがすでにあります。そのパスキーでサインインしてください。</string>
     <string name="t_17c87f1e9e4c">Plaintextは画面がオフになったときにもロックされ、スクリーンショット、画面録画、最近使ったアプリの画面には一切表示されません。</string>
@@ -643,6 +669,7 @@
     <string name="t_cbcea61077d2">Plaintextが中断されましたが、パスキーは保存されている可能性があります。別のパスキーを作成する前に、そのパスキーでサインインしてみてください。</string>
     <string name="t_2203cf167fc3">Plaintextが中断されました。もう一度お試しください。</string>
     <string name="t_ae2f98a099fe">プラン</string>
+    <string name="t_a59e151e43c3">飛行機</string>
     <string name="t_fe035157cda2">ポート</string>
     <string name="t_5b221e9c2a45">印刷</string>
     <string name="t_c8f7f40f9c43">緊急キットを印刷</string>
@@ -707,6 +734,7 @@
     <string name="t_6d7f06441ea4">このデバイスと同じ</string>
     <string name="t_efc007a393f6">保存</string>
     <string name="t_cb2425a779bc">PDFとして保存</string>
+    <string name="t_e438319cba9a">テンプレートとして保存</string>
     <string name="t_97ff73fee01c">ファイルを保存…</string>
     <string name="t_dce547332da6">秘密鍵を保存…</string>
     <string name="t_1930c007dc79">緊急キットをPDFとして保存</string>
@@ -739,6 +767,7 @@
     <string name="t_2969a1865c85">シークレットキー（Secret Key）</string>
     <string name="t_682637254328">シークレットキー：{key}</string>
     <string name="t_04383143da60">機密情報はコマンドに渡され、エージェントには一切表示されません</string>
+    <string name="t_75e2b3c1f8d7">セクション名</string>
     <string name="t_eb0f7e17baa7">セキュアメモ</string>
     <string name="t_5806498fae8f">セキュアメモ</string>
     <string name="t_f25ce1b8a399">セキュリティ</string>
@@ -822,6 +851,7 @@
     <string name="t_57821e0d59aa">最近変更した順に並べる</string>
     <string name="t_22a35fbebff4">ソースコード</string>
     <string name="t_9b584b52b284">スペース</string>
+    <string name="t_85a7de6e2705">星</string>
     <string name="t_f70345192d6e">まず、アカウントがあるサーバーを選んでください。緊急キットに記載されています。</string>
     <string name="t_a72502067518">州・地域</string>
     <string name="t_46edb354afc5">まだ{server}に接続しています…</string>
@@ -911,6 +941,7 @@
     <string name="t_71583fc9c71b">時間内にセキュリティキーに触れませんでした。もう一度お試しください。</string>
     <string name="t_3ddeeaac9af3">パスワードではなく、セキュリティキー自体のFIDO2 PINです。</string>
     <string name="t_0ff19029c057">パスワードではなく、セキュリティキー自体のFIDO2 PINです。セキュリティキーはログインを作成する前にPINを求めます。セキュリティキーにPINがない場合は空欄のままにしてください。</string>
+    <string name="t_6ad87aa494ca">種類の標準アイコン</string>
     <string name="t_2c4adbdded4e">情報漏洩のあったサイトの一覧とパスキーに対応したサイトの一覧は、Have I Been Pwnedと2factorauthによるものです（CC BY 4.0）。</string>
     <string name="t_55beb5715c0b">数字が一致しています</string>
     <string name="t_cd0500945c03">今あるコードは使えなくなります</string>
@@ -923,9 +954,10 @@
     <string name="t_dd8dcb33bfa5">サーバーがこの保管庫の変更を1回のリクエストで受け付けないため、受け付けられるまでここに残ります。</string>
     <string name="t_71dd91e0b726">移動先のアカウントのセッションが終了しました。Plaintextのロックをもう一度解除してください。</string>
     <string name="t_e0b8e088f895">タグはこのデバイスで変更されましたが、{vaults} にはまだ反映されていません。次の同期で再試行します。</string>
+    <string name="t_2472261812cd">ユーザー名、パスワード、ウェブサイト、ワンタイムコードは常に含まれます。</string>
     <string name="t_bd8d0b0fe173">保管庫に新しい鍵が設定されるため、今後追加されるものはそのキーでは開けません。</string>
     <string name="t_69ade085c307">保管庫に新しい鍵が設定されるため、今後追加されるものはその人には開けません。すでに見たものは、その人のデバイスに残っている可能性があります。</string>
-    <string name="t_737972491c2e">保管庫の名前または説明の変更</string>
+    <string name="t_d80a0fe4a46c">保管庫の名前、説明、またはテンプレートの変更</string>
     <string name="t_849faea67a53">パスワードが異なります。残すアイテムのパスワードはそのまま使われ、ほかのパスワードはそのアイテムのパスワードの履歴に入ります。</string>
     <string name="t_7ddd5e45802e">相手のユーザー名</string>
     <string name="t_6f6381adb921">そうすると、サインインを完了できるのは、サインインするデバイス（Plaintext CLI、ブラウザ拡張機能、Plaintextアプリ、またはサーバー自身のアドレスにあるウェブアプリ）が求めるセキュリティキーか、リカバリーコードだけになるため、誰かにだまされて相手のサインインを承認してしまうことはありません。また、Plaintext Cloud以外では、iPadのサインインにリカバリーコードが必要になります。オンにすると、セキュリティキーで許可されていないデバイスはサインアウトされます。</string>
@@ -1006,9 +1038,11 @@
     <string name="t_b9aeca2d5897">このサイトは2要素認証に対応しています。ワンタイムコードを追加してください。</string>
     <string name="t_16fb3eab477c">このサイトはパスキーに対応しています。サイトのアカウント設定で作成できます。</string>
     <string name="t_cad9c4dace88">あなたとあなたのエージェントがこの保管庫から外れます。ほかに使っている人がいなければ、保管庫は中身ごと削除されます。</string>
+    <string name="t_c7477d1774f3">この保管庫には同じ名前のテンプレートがすでにあります。</string>
     <string name="t_1e2922868b61">この保管庫は共有できません。Plaintextアカウントのログインとシークレットキーが入っています。</string>
     <string name="t_bd0299a63ac9">その間にこの保管庫が変更されました。もう一度お試しください。</string>
     <string name="t_02a5d006ecb4">この保管庫には、ほかに追加できるアイテムがありません。</string>
+    <string name="t_dd5c24b3f786">この保管庫にはこれ以上テンプレートを追加できません。</string>
     <string name="t_da8cd8beacda">この保管庫は再びあなたと共有されています。これらの変更を送信できるか、同期して確認してください。</string>
     <string name="t_3f0c26659f3f">この保管庫はこのエージェントのオーナーが共有したものではないため、エージェントは信頼しません。</string>
     <string name="t_22dbc634c4d1">このバージョンは読み取れません。</string>
@@ -1148,14 +1182,18 @@
     <string name="t_3b4958302623">セッションが終了しました。</string>
     <string name="t_6b3318a9e02f">作成した共有リンク</string>
     <string name="t_ec097608b5df">このチームのあなたのサブスクリプションは解約されるため、オーナーが登録しない限り期限切れになります。</string>
+    <string name="t_adcfed38b9b5">自分のテンプレート</string>
     <string name="t_ab44f81632a7">あなたの確認コード</string>
     <string name="t_7afa037bb198">{owner}のチーム「{team}」に参加しました。</string>
     <string name="t_b3996dd8e26f">{owner}のチーム「{team}」に参加しています。支払いは{date}に期限切れになりました。</string>
     <string name="t_ba80dc88d7f4">{owner}のチーム「{team}」に参加しています。まだ支払いはされていません。</string>
     <string name="t_b4de7e671bd3">{owner}のチーム「{team}」に参加しています。{date}まで支払い済みです。</string>
     <string name="t_d876be87a5f8">{team}から退出しました。</string>
+    <string name="t_1786e2041e3b">組み込みのアイテムの種類に同じ名前があります</string>
     <string name="t_879f458ff8e6">名前に使えるのは小文字、数字、ドット、ダッシュ、アンダースコアです</string>
     <string name="t_d244b6ffe704">チームには名前と席数が必要です</string>
+    <string name="t_87b0730b5b0d">テンプレートのフィールドは100個までです</string>
+    <string name="t_97c178f0c94a">テンプレートには名前が必要です</string>
     <string name="t_1e8a71ec9a58">保管庫には名前が必要です</string>
     <string name="t_d4572e4b743d">アイテムを追加</string>
     <string name="t_67d57850a64e">{name}のエージェント</string>
@@ -1191,6 +1229,7 @@
     <string name="t_5eef0df48609">{server}上</string>
     <string name="t_bc9b5f0a6324">保管庫をエージェントに渡せるのは、その保管庫のオーナーだけです</string>
     <string name="t_08fd9d1f530b">子エージェントを作れるのはエージェントだけです（人が作るのはエージェントです）</string>
+    <string name="t_a5dac9672f7a">テンプレートを作成、変更、削除できるのは人だけです</string>
     <string name="t_a3404013c754">パスポート</string>
     <string name="t_5baa61e4c9b9">パスワード</string>
     <string name="t_36b848c24faf">子エージェントに渡すアイテムを1つ以上選んでください</string>
@@ -1210,6 +1249,7 @@
     <string name="t_a03c1148dd6c">チームではありません</string>
     <string name="t_c0bab1d5d917">このアカウントのユーザー名ではないため、何も削除していません</string>
     <string name="t_c31327a72526">そのアイテムは形式が正しくありません</string>
+    <string name="t_b4b823a14ee1">そのテンプレートは形式が正しくありません</string>
     <string name="t_7a740882e884">そのバージョンは読み取れません</string>
     <string name="t_5bf0143c4dcb">アカウントのログインがまだサーバー上のアカウント保管庫に届いていません</string>
     <string name="t_63befe3f3a67">セキュリティキーのシークレットの長さが正しくありません</string>
@@ -1225,6 +1265,8 @@
     <string name="t_963ffcef2077">このページには保存するウェブアドレスがありません</string>
     <string name="t_a378c8a1b8d8">このサインインはすでに完了しています</string>
     <string name="t_314083f30828">このサインインの保存された状態が破損しています。もう一度サインインしてください</string>
+    <string name="t_e5475ec9fbd8">この保管庫には同じ名前のテンプレートがすでにあります</string>
+    <string name="t_2005a5cf4540">この保管庫にはこれ以上テンプレートを追加できません</string>
     <string name="t_b798a191169a">{date}まで</string>
     <string name="t_50878a305d70">vault.example.com</string>
     <string name="t_86a28d88f007">Wi-Fi</string>

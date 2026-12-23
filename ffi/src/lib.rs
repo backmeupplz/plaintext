@@ -10,6 +10,7 @@ use std::sync::{Arc, Mutex, RwLock};
 use plaintext_client::plaintext_core::api::{AccountResponse, ApplePurchase, Changes, Contents, Hex, PlayPurchase, Policy, Role as CoreRole, app_account_token, manage_page, stripe_page};
 use plaintext_client::plaintext_core::crypto::{SecretKey, derive};
 use plaintext_client::plaintext_core::item::{Field, Item, Section};
+use plaintext_client::plaintext_core::template::Template;
 use plaintext_client::plaintext_core::{self as core, Account, Content, link, tools};
 use plaintext_client::{Error as ClientError, Http, Pending, Session, SignIn, Step, Transport, import, l10n, now, now_ms, ssh};
 use zeroize::Zeroizing;
@@ -375,7 +376,7 @@ pub struct UnsentChanges {
     pub changed: Vec<String>,
     /// How many items were deleted here.
     pub deleted: u32,
-    /// The vault's name or description changed here.
+    /// The vault's name, description or templates changed here.
     pub renamed: bool,
 }
 
@@ -430,6 +431,23 @@ pub struct VaultInfo {
     pub trusted: bool,
     /// The Account vault, which holds this account's own login: it's never shared or left.
     pub is_account: bool,
+    /// The item templates people made in it, by name (DESIGN "Item templates").
+    pub templates: Vec<TemplateData>,
+}
+
+/// An item template someone made (`plaintext_core::template`): *New item* offers it next to the built-in kinds. Its
+/// names are as they were typed, so an app never translates them.
+#[derive(uniffi::Record, Clone, Debug, PartialEq)]
+pub struct TemplateData {
+    pub id: String,
+    pub name: String,
+    /// The kind its items are, a built-in one or one known by an id, or "" for one of their own, called what the template
+    /// is called.
+    pub kind: String,
+    /// One of `template_icons`, or "" (or one newer than this app) for the kind's own.
+    pub icon: String,
+    /// Its fields, with no values.
+    pub sections: Vec<SectionData>,
 }
 
 /// What leaving a vault would do, to say before it happens.
@@ -528,6 +546,9 @@ pub struct ItemSummary {
     pub vault_name: String,
     pub id: String,
     pub kind: String,
+    /// `ItemData::icon`.
+    #[uniffi(default = "")]
+    pub icon: String,
     pub title: String,
     /// Username, a card's last four, or the start of a note.
     pub subtitle: String,
@@ -624,6 +645,8 @@ pub struct HistoryEntry {
 #[derive(uniffi::Record, Clone, Debug, PartialEq)]
 pub struct ItemData {
     pub kind: String,
+    /// The picture of the template it was made from (`template_icons`), or "" for its kind's own.
+    pub icon: String,
     pub title: String,
     pub username: String,
     pub password: String,
@@ -652,9 +675,28 @@ pub struct ItemData {
     pub updated: u64,
 }
 
+fn sections_data(sections: &[Section]) -> Vec<SectionData> {
+    let field = |f: &Field| FieldData {
+        label: f.label.clone(),
+        kind: f.kind.clone(),
+        value: f.value.clone(),
+        extra_json: if f.extra.is_empty() { String::new() } else { serde_json::to_string(&f.extra).unwrap_or_default() },
+    };
+    sections.iter().map(|s| SectionData { title: s.title.clone(), fields: s.fields.iter().map(field).collect() }).collect()
+}
+
+fn template_data(id: String, t: &Template) -> TemplateData {
+    TemplateData { id, name: t.name.clone(), kind: t.kind.clone(), icon: t.icon.clone(), sections: sections_data(&t.sections) }
+}
+
+fn template_of(t: TemplateData) -> Template {
+    Template { name: t.name, kind: t.kind, icon: t.icon, sections: t.sections.into_iter().map(section).collect(), extra: Default::default() }
+}
+
 fn item_data(i: &Item) -> ItemData {
     ItemData {
         kind: i.kind.clone(),
+        icon: i.icon.clone(),
         title: i.title.clone(),
         username: i.username.clone(),
         password: i.password.clone(),
@@ -663,23 +705,7 @@ fn item_data(i: &Item) -> ItemData {
         totp: i.totp.clone(),
         notes: i.notes.clone(),
         conceal_notes: i.conceal_notes,
-        sections: i
-            .sections
-            .iter()
-            .map(|s| SectionData {
-                title: s.title.clone(),
-                fields: s
-                    .fields
-                    .iter()
-                    .map(|f| FieldData {
-                        label: f.label.clone(),
-                        kind: f.kind.clone(),
-                        value: f.value.clone(),
-                        extra_json: if f.extra.is_empty() { String::new() } else { serde_json::to_string(&f.extra).unwrap_or_default() },
-                    })
-                    .collect(),
-            })
-            .collect(),
+        sections: sections_data(&i.sections),
         tags: i.tags.clone(),
         favorite: i.favorite,
         archived: i.was_archived(),
@@ -711,6 +737,7 @@ fn section(s: SectionData) -> Section {
 fn apply(base: &Item, d: ItemData) -> Item {
     let next = Item {
         kind: d.kind,
+        icon: d.icon,
         title: d.title,
         username: d.username,
         password: d.password,
@@ -1423,6 +1450,31 @@ pub fn session_id(token: String) -> String {
 #[uniffi::export]
 pub fn item_template(kind: String) -> ItemData {
     item_data(&core::item::template(&kind))
+}
+
+/// A new item from someone's template, empty.
+#[uniffi::export]
+pub fn item_from_template(template: TemplateData) -> ItemData {
+    item_data(&template_of(template).item())
+}
+
+/// *Save as template*: a new template with this item's fields, never what's in them, to change and save (`save_template`).
+#[uniffi::export]
+pub fn template_from_item(item: ItemData) -> TemplateData {
+    template_data(new_item_id(), &Template::of(&apply(&Item::default(), item)))
+}
+
+/// The pictures a template can have, in picker order, with the English name of each.
+#[uniffi::export]
+pub fn template_icons() -> Vec<KindInfo> {
+    core::template::ICONS.iter().map(|(id, name)| KindInfo { id: (*id).into(), name: (*name).into() }).collect()
+}
+
+/// What to call a kind that isn't built in (`core::template::own_kind`), as it is, never translated. None for a
+/// built-in one (`item_kinds`).
+#[uniffi::export]
+pub fn own_kind(kind: String) -> Option<String> {
+    core::template::own_kind(&kind)
 }
 
 /// How a block of notes shows (`notes_blocks`): lines as typed, a heading, a list's item, or code as typed.
@@ -2532,6 +2584,19 @@ impl PlaintextApp {
         self.with(&account, |s| Ok(s.rename_vault_to(&id, &name)?))
     }
 
+    /// Save a template in a vault on this device, new or changed (told by its id), with no request: `push_vault` sends
+    /// it. Refused, in words, when it can't be one (no name, a name the vault or a built-in kind has, too big).
+    pub fn save_template(&self, account: String, vault: String, template: TemplateData) -> Res<()> {
+        let (vid, id) = (hex_id(&vault)?, hex_id(&template.id)?);
+        self.with(&account, |s| Ok(s.set_template_here(&vid, id, Some(template_of(template)))?))
+    }
+
+    /// Delete a template on this device, as `save_template`. The items made from it stay as they are.
+    pub fn delete_template(&self, account: String, vault: String, id: String) -> Res<()> {
+        let (vid, id) = (hex_id(&vault)?, hex_id(&id)?);
+        self.with(&account, |s| Ok(s.set_template_here(&vid, id, None)?))
+    }
+
     /// Items of one account and vault, or all of them, matching `query` (title,
     /// username, URLs, tags, notes and non-secret fields), favorites first, then
     /// by title. Never the ones in Recently Deleted (`trashed_items`).
@@ -3600,6 +3665,7 @@ fn summary(r: &Row) -> ItemSummary {
         vault_name: r.vault_name.clone(),
         id: r.id.to_string(),
         kind: i.kind.clone(),
+        icon: i.icon.clone(),
         title: i.title.clone(),
         subtitle: i.subtitle(),
         favorite: i.favorite,
@@ -4462,6 +4528,7 @@ impl PlaintextApp {
             is_default: default == Some(*id),
             trusted: s.trusted_vault(id),
             is_account: s.is_my_account_vault(v),
+            templates: core::template::list(&v.meta).iter().map(|(id, t)| template_data(id.to_string(), t)).collect(),
         }).collect::<Vec<_>>();
         // Holding the account list keeps a concurrent `lock` from being undone.
         let accounts = self.accounts.read().expect("lock");

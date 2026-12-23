@@ -377,8 +377,8 @@ pub fn home(model: &Rc<Model>) -> Home {
                 fs.push(Nav::Items(Filter::All));
                 sidebar_list.append(&row("starred-symbolic", t("Favorites"), None));
                 fs.push(Nav::Items(Filter::Favorites));
-                for (k, n) in &kinds {
-                    sidebar_list.append(&row(kind_icon(k), &kind_plural(k), Some(*n)));
+                for (k, n, icon) in &kinds {
+                    sidebar_list.append(&row(kind_icon(k, icon), &kind_plural(k), Some(*n)));
                     fs.push(Nav::Items(Filter::Kind(k.clone())));
                 }
                 for a in &accounts {
@@ -1604,7 +1604,7 @@ fn kind_plural(kind: &str) -> String {
         "membership" => t("Memberships").into(),
         "crypto_wallet" => t("Crypto Wallets").into(),
         "software_license" => t("Software Licenses").into(),
-        // A kind newer than this app: its name (`every_kind_has_a_plural` catches it).
+        // Someone's own kind, or one newer than this app: its name (`every_kind_has_a_plural` catches it).
         k => kind_name(k),
     }
 }
@@ -1903,6 +1903,19 @@ fn detail(model: &Rc<Model>, r: &ItemRef) -> (gtk::Widget, String) {
         };
         let (m, rr) = (model.clone(), r.clone());
         add_action(t("Copy item link"), &[], Box::new(move |_| m.copy_link(&rr)));
+        // Its fields, never what's in them, to change and save: in its own vault when it can be, else where new items go.
+        if let Some((a, v)) = if can_edit { Some((r.account.clone(), r.vault.clone())) } else { model.new_item_target() } {
+            let (m, tpl, more2) = (model.clone(), plaintext_ffi::template_from_item(d.clone()), more.downgrade());
+            add_action(
+                t("Save as template"),
+                &[],
+                Box::new(move |_| {
+                    if let Some(more) = more2.upgrade() {
+                        crate::templates::editor(&more, &m, &a, &v, tpl.clone(), true, Rc::new(|| {}));
+                    }
+                }),
+            );
+        }
         if can_edit {
             let (m, rr) = (model.clone(), r.clone());
             let more2 = more.downgrade();

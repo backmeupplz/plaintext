@@ -59,7 +59,7 @@ class MainActivity : FragmentActivity() {
         // Not over an open editor or Add account: switching tabs would throw away what's typed there. The Inbox's
         // badge still counts it.
         if (model.locked) model.inboxNext = true
-        else if (model.stack.none { it is Route.Edit || it == Route.AddAccount }) model.select(Tab.Inbox)
+        else if (model.stack.none { it.isEditor || it == Route.AddAccount }) model.select(Tab.Inbox)
     }
 
     // The language changed (Settings → Language or the system's): the activity handles locale changes itself, so

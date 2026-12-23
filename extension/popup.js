@@ -598,6 +598,15 @@ function refreshList() {
 let pageKinds = new Set()
 let pageKindsAsked = null
 const askPageKinds = () => (pageKindsAsked ??= !tabId ? Promise.resolve() : ask('formKinds', { tabId }).then((k) => (pageKinds = new Set(k)), () => {}))
+/** The built-in kinds (the core's), named in this language; someone's own is shown as they typed it. */
+const KINDS = new Set('login password note card identity document ssh_key api_credential bank database server wifi passport driver_license membership crypto_wallet software_license'.split(' '))
+const IMPORTED = new Map([['ssn', 'Social Security Number'], ['email', 'Email']])
+/** As `core::template::own_kind` shows one: without hidden characters, and an id as words. */
+function kindName(kind = '') {
+  if (KINDS.has(kind)) return t(kind)
+  const k = [...kind.slice(0, 1000)].slice(0, 60).join('').replace(/[^\P{C}\u200c\u200d]/gu, '').trim()
+  return IMPORTED.get(k) ?? (k.includes('_') && /^[a-z\d_]+$/.test(k) ? k[0].toUpperCase() + k.slice(1).replaceAll('_', ' ') : k || t('item'))
+}
 /** A login saved for the page, or a card or identity for the page's fields. */
 const canFill = (r) => (r.here && r.has_password) || pageKinds.has(r.kind)
 /** The page under the popup is a web page (the list's `page`). A card's or identity's own view offers to fill it
@@ -725,7 +734,7 @@ async function itemView(r, row) {
         canFillHere(r) ? el('button', { class: 'primary small', onclick: (e) => fillItem(r, e.currentTarget) }, t('Fill')) : null,
       ),
     ),
-    el('div', { class: 'item-head' }, monogram(it.title, r.brand), el('div', {}, el('h2', { class: 'item-title' }, it.title || t('Untitled')), el('div', { class: 'muted small-text' }, `${vaultName({ name: r.vault_name })} · ${it.kind ? t(it.kind) : t('item')}`))),
+    el('div', { class: 'item-head' }, monogram(it.title, r.brand), el('div', {}, el('h2', { class: 'item-title' }, it.title || t('Untitled')), el('div', { class: 'muted small-text' }, `${vaultName({ name: r.vault_name })} · ${kindName(it.kind)}`))),
     el('div', { class: 'fields' }, ...fields),
   )
   main.querySelector('button')?.focus()

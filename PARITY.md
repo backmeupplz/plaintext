@@ -48,6 +48,7 @@ Every feature is in every app, and a release waits until each app has every feat
 | One-time code with countdown and next code | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | Paired with a desktop app, the popup previews the next code only when the app sends it (its releases after 0.1.12). |
 | Add a one-time code by scanning its QR | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | CLI: takes the pasted `otpauth://` link. |
 | Kind picker with per-kind templates | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | CLI: `add --kind K` starts from the kind's template, and `--field` fills its fields by label. |
+| Your own item templates: make one, from an item too, edit, delete, start an item from it | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | DESIGN "Item templates". Ext: in its full view. CLI: `kinds`, `template new`, `edit` and `rm`, `add --kind NAME`. |
 | Add fields and sections in the editor | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | Every app (the extension in its full view) and the CLI (`--field 'Section/label=value'`) add a new section. |
 | Hide notes until revealed | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
 | Markdown shown in notes | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | The share page shows it too. The extension's popup shows notes as typed (DESIGN "Notes"). The CLI styles them in a terminal and prints them as typed to a pipe. |

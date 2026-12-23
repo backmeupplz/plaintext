@@ -52,6 +52,8 @@ import uniffi.plaintext_ffi.WatchItem
 import uniffi.plaintext_ffi.breachCount
 import uniffi.plaintext_ffi.feedback
 import uniffi.plaintext_ffi.itemKinds
+import uniffi.plaintext_ffi.ownKind
+import uniffi.plaintext_ffi.TemplateData
 import uniffi.plaintext_ffi.itemLink
 import uniffi.plaintext_ffi.itemTemplate
 import uniffi.plaintext_ffi.newItemId
@@ -105,6 +107,8 @@ enum class Tab { Items, Watchtower, Inbox, Settings }
 
 /** Screens pushed over the tabs. */
 sealed interface Route {
+    /** An item's editor or a template's, which a wide window opens in a dialog. */
+    val isEditor get() = this is Edit || this is Template
     data class Item(val ref: ItemRef) : Route
     /** [fresh]: it opens with something nobody has saved yet (a password Autofill caught), typed or not. */
     data class Edit(val account: String, val vault: String, val item: String?, val data: ItemData, val fresh: Boolean = false) : Route {
@@ -117,6 +121,14 @@ sealed interface Route {
         var error by mutableStateOf<String?>(null)
         /** An SSH key is being made: saving now would leave it out. */
         var making by mutableStateOf(false)
+    }
+    /** A template to make ([fresh]) or change, in the vault [at] (account, vault id) unless another is picked. */
+    data class Template(val at: Pair<String, String>, val data: TemplateData, val fresh: Boolean) : Route {
+        /** As typed so far, and where it goes, kept here for a rotation or a fold, as [Edit]'s. */
+        var draft by mutableStateOf(data)
+        var place by mutableStateOf(at)
+        var busy by mutableStateOf(false)
+        var error by mutableStateOf<String?>(null)
     }
     data object Vaults : Route
     data class Vault(val account: String, val id: String) : Route
@@ -224,6 +236,8 @@ class Model(val context: Context) {
     var filter: Filter by mutableStateOf(Filter.All)
     /** The kinds and tags the vaults hold outside Archive, each with how many: the vault menu's rows. */
     var kinds by mutableStateOf(listOf<Pair<String, Int>>())
+    /** For someone's own kinds in [kinds]: the icon their items have. */
+    var ownIcons by mutableStateOf(mapOf<String, String>())
     var tags by mutableStateOf(listOf<Pair<String, Int>>())
     /** Selecting many (UI.md "Selecting many"), and the items picked. */
     var selecting by mutableStateOf(false)
@@ -406,7 +420,7 @@ class Model(val context: Context) {
     /** Open sheets and dialogs that mustn't go: work is running in them, or they show something once ([HoldLinks]). */
     var holding by mutableIntStateOf(0)
     /** An editor, the steps of adding an account, or a sheet that mustn't go: a link waits for it to close. */
-    val linkWaits get() = holding > 0 || stack.any { it is Route.Edit || it == Route.AddAccount }
+    val linkWaits get() = holding > 0 || stack.any { it.isEditor || it == Route.AddAccount }
 
     /** An item link was opened: any page or program can do that, so all it does is show the item, after the unlock when locked. */
     fun openLink(l: String) {
@@ -1124,6 +1138,7 @@ class Model(val context: Context) {
         vaults = core.vaults()
         core.watchtower().let { watch = it.items; dismissed = it.dismissed; duplicates = it.duplicates; sitesKnown = it.sitesKnown }
         val every = core.items(null, null, "", false)
+        ownIcons = every.filter { it.icon.isNotEmpty() && ownKind(it.kind) != null }.associate { it.kind to it.icon }
         val (k, tg) = kindsAndTags(every.map { it.kind to it.tags }, itemKinds().map { it.id })
         kinds = k
         tags = tg
@@ -1451,11 +1466,35 @@ class Model(val context: Context) {
         return acct to d.id
     }
 
-    fun newItem(kind: String) {
+    fun newItem(kind: String) = newItem(itemTemplate(kind))
+
+    /** [data]: a new item, empty, of a kind or from someone's template. */
+    fun newItem(data: ItemData) {
         val (a, v) = newItemTarget() ?: run { say(t("There's no vault you can add items to yet.")); return }
-        val data = itemTemplate(kind)
-        if (kind == "login" || kind == "password") data.password = generateFor(context, GenScope.Item, prefill = true)
+        if (data.kind == "login" || data.kind == "password") data.password = generateFor(context, GenScope.Item, prefill = true)
         push(Route.Edit(a, v, null, data))
+    }
+
+    /** *New template*, or *Save as template* with an item's fields ([data]): in [at], or where new items go. */
+    fun newTemplate(data: TemplateData, at: Pair<String, String>? = null) {
+        push(Route.Template(at ?: newItemTarget() ?: run { say(t("There's no vault you can add items to yet.")); return }, data, fresh = true))
+    }
+
+    /** Send a template saved or deleted on this phone. Offline it waits for the next sync; a refusal is on the banner. */
+    fun pushTemplates(account: String, vault: String) {
+        val e = epoch
+        act {
+            try {
+                call { it.pushVault(account, vault) }
+                if (epoch == e) reload()
+            } catch (x: Exception) { if (epoch == e) show(x) }
+        }
+    }
+
+    fun deleteTemplate(o: OwnTemplate) = act("template/${o.t.id}") {
+        call { it.deleteTemplate(o.vault.accountId, o.vault.id, o.t.id) }
+        reload()
+        pushTemplates(o.vault.accountId, o.vault.id)
     }
 
     /** A login the system's Autofill asked to save: it opens in the editor once unlocked (see [Root]). */

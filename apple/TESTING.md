@@ -60,7 +60,7 @@ Each search is typed a letter at a time and taken back, three times, then the li
 
 - **First run:** pick the server, create an account, save the Emergency Kit, then turn on Face ID or Touch ID. Sign in on a second device with the Secret Key, or scan the code from Settings → your account → Add a device.
 - **Unlock and lock:** Face ID or Touch ID, the password fallback, and auto-lock.
-- **Items:** search, favorites, reveal, copy, one-time codes, attachments, and adding and editing every kind of item with the generator.
+- **Items:** search, favorites, reveal, copy, one-time codes, attachments, and adding and editing every kind of item with the generator. Under *New item*'s kinds: *New template*, an item from it, then *Edit* and *Delete* in the template's menu (the item stays). *Save as template* in an item's menu has its fields without their values.
 - **Sharing, Inbox, Agents, Watchtower and Import**, plus more than one account.
 - **Team** (Settings → your account → Team, on a local server started with `PLAINTEXT_TEAMS=1 PLAINTEXT_SIGNUP=open`; the row is hidden on a server without teams):
   - make a team;

@@ -44,7 +44,7 @@ import uniffi.plaintext_ffi.sshFill
 import uniffi.plaintext_ffi.totpCode
 
 /** Each kind of field: its id, the label a new one gets (stored with the item, so English) and the menu's name for it. */
-private val fieldKinds get() = listOf(
+val fieldKinds get() = listOf(
     Triple("text", "Text", t("Text")), Triple("concealed", "Hidden", t("Hidden")), Triple("url", "Website", t("Website")),
     Triple("email", "Email", t("Email")), Triple("phone", "Phone", t("Phone")), Triple("date", "Date", t("Date")),
     Triple("month_year", "Month and year", t("Month and year")), Triple("otp", "One-time code", t("One-time code")),
@@ -102,7 +102,7 @@ fun ItemEditor(r: Route.Edit) {
                 // Another editor opened meanwhile (an Autofill save): that one stays, and the banner says why. Not the one
                 // this was over (an Autofill save over a draft): this comes back over it, as typed.
                 val top = model.stack.lastOrNull()
-                if (top is Route.Edit && top !== under) return@act model.show(x)
+                if (top?.isEditor == true && top !== under) return@act model.show(x)
                 // Not kept here (a vault this phone knows is read-only, say): the editor again, with what was typed.
                 error = errorText(x)
                 model.push(r)
@@ -117,7 +117,7 @@ fun ItemEditor(r: Route.Edit) {
             // Not over another editor (an Autofill save landed while editing: that one comes back, draft and all), nor
             // over a screen or tab opened meanwhile. On a wide window the new item takes the place of one open beside
             // the list; on a phone Back returns to it.
-            if (!cut && item == null && under !is Route.Edit && model.tab == tab && model.stack.size == depth && model.stack.lastOrNull() == under) {
+            if (!cut && item == null && under?.isEditor != true && model.tab == tab && model.stack.size == depth && model.stack.lastOrNull() == under) {
                 if (wide && under is Route.Item) model.pop()
                 model.push(Route.Item(ItemRef(r.account, r.vault, newId)))
             }
@@ -197,20 +197,10 @@ fun ItemEditor(r: Route.Edit) {
         }
     }
     sectionName?.let { name ->
-        AlertDialog(
-            onDismissRequest = { sectionName = null },
-            title = { Text(t("Add section")) },
-            text = { Field(t("Name"), name, { sectionName = it }) },
-            confirmButton = {
-                TextButton(enabled = name.isNotBlank(), onClick = {
-                    // With a field to fill, as Add field makes one, so it's never an empty heading.
-                    val (kind, label) = fieldKinds[0]
-                    d = d.copy(sections = d.sections + SectionData(name.trim(), listOf(FieldData(label, kind, "", ""))))
-                    sectionName = null
-                }) { Text(t("Add")) }
-            },
-            dismissButton = { TextButton(onClick = { sectionName = null }) { Text(t("Cancel")) } },
-        )
+        SectionNameDialog(name, { sectionName = it }) {
+            d = d.copy(sections = d.sections + it)
+            sectionName = null
+        }
     }
     if (confirmDiscard) AlertDialog(
         onDismissRequest = { confirmDiscard = false; if (model.linkFound) model.dropLink() },
@@ -219,6 +209,22 @@ fun ItemEditor(r: Route.Edit) {
         dismissButton = { TextButton(onClick = { confirmDiscard = false; if (model.linkFound) model.dropLink() }) { Text(t("Keep editing")) } },
     )
 }
+
+/** Asks for the name of a section to add ([onName] with null: don't). */
+@Composable
+fun SectionNameDialog(name: String, onName: (String?) -> Unit, onAdd: (SectionData) -> Unit) = AlertDialog(
+    onDismissRequest = { onName(null) },
+    title = { Text(t("Add section")) },
+    text = { Field(t("Name"), name, { onName(it) }) },
+    confirmButton = {
+        TextButton(enabled = name.isNotBlank(), onClick = {
+            // With a field to fill, as Add field makes one, so it's never an empty heading.
+            val (kind, label) = fieldKinds[0]
+            onAdd(SectionData(name.trim(), listOf(FieldData(label, kind, "", ""))))
+        }) { Text(t("Add")) }
+    },
+    dismissButton = { TextButton(onClick = { onName(null) }) { Text(t("Cancel")) } },
+)
 
 @Composable
 private fun SectionEditor(s: SectionData, site: String, scope: CoroutineScope, making: Boolean, onMaking: (Boolean) -> Unit, onKey: (Int, String, String) -> Unit, onChange: (SectionData) -> Unit) {
@@ -249,7 +255,7 @@ private fun SectionEditor(s: SectionData, site: String, scope: CoroutineScope, m
 }
 
 @Composable
-private fun AddField(onAdd: (String, String) -> Unit) {
+fun AddField(onAdd: (String, String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         TextButton(onClick = { open = true }) { Icon(Icons.Rounded.Add, null); Spacer(Modifier.size(6.dp)); Text(t("Add field")) }

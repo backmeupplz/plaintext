@@ -182,8 +182,10 @@ const KINDS = {
   login: /* i18n */ 'Login', password: /* i18n */ 'Password', note: /* i18n */ 'Secure note', card: /* i18n */ 'Credit card', identity: /* i18n */ 'Identity', document: /* i18n */ 'Document',
   bank: /* i18n */ 'Bank account', database: /* i18n */ 'Database', server: /* i18n */ 'Server', ssh_key: /* i18n */ 'SSH key', api_credential: /* i18n */ 'API credential',
   wifi: /* i18n */ 'Wi-Fi', passport: /* i18n */ 'Passport', license: /* i18n */ "Driver's license", membership: /* i18n */ 'Membership', crypto_wallet: /* i18n */ 'Crypto wallet',
+  // A 1Password import's kinds whose ids don't look like one (`core::template::own_kind`).
+  ssn: 'Social Security Number', email: 'Email',
 }
-const kindName = (k) => (Object.prototype.hasOwnProperty.call(KINDS, k) ? t(KINDS[k]) : k ? k[0].toUpperCase() + k.slice(1).replaceAll('_', ' ') : t('Item'))
+const kindName = (k) => (Object.prototype.hasOwnProperty.call(KINDS, k) ? t(KINDS[k]) : /^[a-z]+(_[a-z]+)+$/.test(k) ? k[0].toUpperCase() + k.slice(1).replaceAll('_', ' ') : k || t('Item'))
 
 let liveTimer
 function announce(text, quiet = false) {

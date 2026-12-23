@@ -245,6 +245,14 @@ header.bar { display: flex; align-items: center; gap: 6px; padding: 10px; border
 .field-edit .label-input { min-height: 32px; padding: 4px 8px; font-size: 13px; color: var(--muted); background: none; border-color: transparent; margin-bottom: 4px; }
 .field-edit .label-input:hover { border-color: var(--line); }
 .add-field { margin: 14px 0; }
+/* Someone's own templates: their list, and the pictures to pick from. */
+.own-template .target { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.pictures { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 8px; }
+.pictures label { position: relative; display: grid; place-items: center; min-height: 44px; margin: 0; border: 1px solid var(--line); border-radius: 10px; color: var(--accent); cursor: pointer; }
+.pictures label:has(:checked) { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.pictures label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.field-edit.inline .label-input { border-color: var(--line); margin-bottom: 0; }
+.field-edit.inline select { width: auto; max-width: 45%; }
 .add-field select { width: auto; flex: 1; }
 .ssh-tools { flex-wrap: wrap; margin-top: 6px; }
 .ssh-tools select { width: auto; flex: 1; }

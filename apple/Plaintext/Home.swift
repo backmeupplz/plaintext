@@ -195,7 +195,7 @@ struct VaultMenu: View {
                 Label("All items", systemImage: "square.stack").tag(Nav?.some(.all))
                 Label("Favorites", systemImage: "star").tag(Nav?.some(.favorites))
                 ForEach(model.kinds, id: \.name) { k in
-                    Label { Text(kindPlural(k.name)); Text(verbatim: "\(k.n)") } icon: { Image(systemName: kindIcon(k.name)) }.tag(Nav?.some(.kind(k.name)))
+                    Label { Text(kindPlural(k.name)); Text(verbatim: "\(k.n)") } icon: { Image(systemName: kindIcon(k.name, k.icon)) }.tag(Nav?.some(.kind(k.name)))
                 }
             }
             ForEach(model.accounts, id: \.id) { a in
@@ -520,7 +520,7 @@ struct Sidebar: View {
                 Label("Favorites", systemImage: "star").tag(Nav.favorites)
                 // A row per kind the vaults hold, counting what's outside Archive.
                 ForEach(model.kinds, id: \.name) { k in
-                    counted(kindPlural(k.name), icon: kindIcon(k.name), k.n).tag(Nav.kind(k.name))
+                    counted(kindPlural(k.name), icon: kindIcon(k.name, k.icon), k.n).tag(Nav.kind(k.name))
                 }
             }
             ForEach(model.accounts, id: \.id) { a in
@@ -954,7 +954,7 @@ private struct DragLabel: View {
 
     var body: some View {
         let n = count
-        Label(n == 1 ? (item.title.isEmpty ? t("Untitled") : item.title) : t("{n} items", n: n), systemImage: n == 1 ? kindIcon(item.kind) : "square.stack")
+        Label(n == 1 ? (item.title.isEmpty ? t("Untitled") : item.title) : t("{n} items", n: n), systemImage: n == 1 ? kindIcon(item.kind, item.icon) : "square.stack")
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
             .background(Palette.surface, in: Capsule())

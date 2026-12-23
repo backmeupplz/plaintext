@@ -29,6 +29,7 @@ mod ssh;
 mod ssh_keys;
 mod store;
 mod team;
+mod templates;
 mod tray;
 mod ui;
 mod unlock;
