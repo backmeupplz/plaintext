@@ -228,8 +228,6 @@
 "Creating your account": "Membuat akun Anda",
 "Credential": "Kredensial",
 "Credential Exchange (.json)": "Credential Exchange (.json)",
-"Credit Card": "Kartu Kredit",
-"Credit Cards": "Kartu Kredit",
 "Crypto Wallet": "Dompet Kripto",
 "Crypto Wallets": "Dompet Kripto",
 "Ctrl+C copies the password, Ctrl+Shift+C the username and Ctrl+Alt+C the one-time code.": "Ctrl+C menyalin kata sandi, Ctrl+Shift+C menyalin nama pengguna, dan Ctrl+Alt+C menyalin kode sekali pakai.",
@@ -715,6 +713,8 @@
 "Pay for {n} seats": {
 "other": "Bayar {n} kursi"
 },
+"Payment Card": "Kartu Pembayaran",
+"Payment Cards": "Kartu Pembayaran",
 "People": "Orang",
 "Periods": "Titik",
 "Personal": "Pribadi",

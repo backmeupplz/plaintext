@@ -40,6 +40,7 @@ import kotlinx.coroutines.CoroutineScope
 import uniffi.plaintext_ffi.FieldData
 import uniffi.plaintext_ffi.ItemData
 import uniffi.plaintext_ffi.SectionData
+import uniffi.plaintext_ffi.fillCardType
 import uniffi.plaintext_ffi.sshFill
 import uniffi.plaintext_ffi.totpCode
 
@@ -180,7 +181,11 @@ fun ItemEditor(r: Route.Edit) {
                 }
             }
             d.sections.forEachIndexed { si, s ->
-                SectionEditor(s, site, model.scope, making, { making = it }, onKey = { fi, was, key -> d = sshFill(d, si.toUInt(), fi.toUInt(), was, key) }, onChange = { ns -> d = d.copy(sections = d.sections.toMutableList().also { it[si] = ns }) })
+                SectionEditor(
+                    s, site, model.scope, making, { making = it }, onKey = { fi, was, key -> d = sshFill(d, si.toUInt(), fi.toUInt(), was, key) },
+                    onNumber = { ns -> d = d.copy(sections = fillCardType(d.kind, d.sections.toMutableList().also { it[si] = ns })) },
+                    onChange = { ns -> d = d.copy(sections = d.sections.toMutableList().also { it[si] = ns }) },
+                )
             }
             AddField { kind, label ->
                 val sections = d.sections.toMutableList()
@@ -227,11 +232,12 @@ fun SectionNameDialog(name: String, onName: (String?) -> Unit, onAdd: (SectionDa
 )
 
 @Composable
-private fun SectionEditor(s: SectionData, site: String, scope: CoroutineScope, making: Boolean, onMaking: (Boolean) -> Unit, onKey: (Int, String, String) -> Unit, onChange: (SectionData) -> Unit) {
+private fun SectionEditor(s: SectionData, site: String, scope: CoroutineScope, making: Boolean, onMaking: (Boolean) -> Unit, onKey: (Int, String, String) -> Unit, onNumber: (SectionData) -> Unit, onChange: (SectionData) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (s.title.isNotEmpty()) Text(t(s.title), color = P.muted, style = MaterialTheme.typography.labelLarge)
         s.fields.forEachIndexed { fi, f ->
-            fun set(nf: FieldData) = onChange(s.copy(fields = s.fields.toMutableList().also { it[fi] = nf }))
+            // A card's number says what its Type is, unless somebody did.
+            fun set(nf: FieldData) = (if (nf.kind == "card_number" && nf.value != f.value) onNumber else onChange)(s.copy(fields = s.fields.toMutableList().also { it[fi] = nf }))
             val remove: @Composable () -> Unit = {
                 IconButton(onClick = { onChange(s.copy(fields = s.fields.filterIndexed { j, _ -> j != fi })) }) { Icon(Icons.Rounded.RemoveCircleOutline, t("Remove field"), tint = P.muted) }
             }

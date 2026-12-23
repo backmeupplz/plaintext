@@ -235,8 +235,6 @@
 "Creating your account": "आपका खाता बनाया जा रहा है",
 "Credential": "क्रेडेंशियल",
 "Credential Exchange (.json)": "Credential Exchange (.json)",
-"Credit Card": "क्रेडिट कार्ड",
-"Credit Cards": "क्रेडिट कार्ड",
 "Crypto Wallet": "क्रिप्टो वॉलेट",
 "Crypto Wallets": "क्रिप्टो वॉलेट",
 "Ctrl+C copies the password, Ctrl+Shift+C the username and Ctrl+Alt+C the one-time code.": "Ctrl+C से पासवर्ड, Ctrl+Shift+C से उपयोगकर्ता नाम और Ctrl+Alt+C से वन-टाइम कोड कॉपी होता है।",
@@ -733,6 +731,8 @@
 "one": "{n} सीट का भुगतान करें",
 "other": "{n} सीटों का भुगतान करें"
 },
+"Payment Card": "पेमेंट कार्ड",
+"Payment Cards": "पेमेंट कार्ड",
 "People": "लोग",
 "Periods": "डॉट",
 "Personal": "निजी",

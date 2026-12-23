@@ -224,7 +224,7 @@ private fun InboxRow(account: String, e: InboxEntry) {
             when (val c = e.content) {
                 is InboxContent.Item -> {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        ItemTile(c.item.title, itemBrand(c.item.title, c.item.urls), account, "", 36)
+                        ItemTile(c.item.title, itemBrand(c.item.title, c.item.urls, c.item.kind, c.item.sections), account, "", 36)
                         Column { Text(c.item.title.ifEmpty { t("Untitled") }, color = P.fg, style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content)); Text(kindName(c.item.kind), color = P.muted, style = MaterialTheme.typography.bodySmall) }
                     }
                     Row {

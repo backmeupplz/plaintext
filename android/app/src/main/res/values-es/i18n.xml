@@ -203,8 +203,6 @@
     <string name="t_8bede3eae88d">Credencial</string>
     <string name="t_21522edbc412">Credential Exchange (.json)</string>
     <string name="t_08054be9d01c">Credential Exchange no está disponible ahora mismo. Vuelve a intentarlo, o exporta un archivo desde tu antiguo gestor de contraseñas e impórtalo aquí.</string>
-    <string name="t_69ed5aaf1686">Tarjeta de crédito</string>
-    <string name="t_bcbcda5f1479">Tarjetas de crédito</string>
     <string name="t_7d2eea74918a">Cartera de criptomonedas</string>
     <string name="t_7e580f143686">Carteras de criptomonedas</string>
     <string name="t_19dff4dad0a7">Contraseña actual</string>
@@ -636,6 +634,8 @@
         <item quantity="one">Pagar {n} puesto</item>
         <item quantity="other">Pagar {n} puestos</item>
     </plurals>
+    <string name="t_2e23c62d89b5">Tarjeta de pago</string>
+    <string name="t_2ed387485384">Tarjetas de pago</string>
     <string name="t_b37554f695b1">Personas</string>
     <string name="t_d65472b09f41">Puntos</string>
     <string name="t_40f073237966">Personal</string>

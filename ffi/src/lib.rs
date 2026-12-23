@@ -550,7 +550,7 @@ pub struct ItemSummary {
     #[uniffi(default = "")]
     pub icon: String,
     pub title: String,
-    /// Username, a card's last four, or the start of a note.
+    /// Username, a card's network and last four, or the start of a note.
     pub subtitle: String,
     pub favorite: bool,
     /// For an item in Recently Deleted, whether restoring puts it in Archive.
@@ -1413,6 +1413,23 @@ pub fn valid_username(username: String) -> bool {
 #[uniffi::export]
 pub fn item_kinds() -> Vec<KindInfo> {
     core::item::KINDS.iter().map(|(id, name, _)| KindInfo { id: (*id).into(), name: (*name).into() }).collect()
+}
+
+/// An item's sections as its page shows them: a payment card's Type says its number's network where nobody said another
+/// (DESIGN "Payment cards"). Only to show: what an editor opens and saves is the item's own.
+#[uniffi::export]
+pub fn shown_sections(kind: String, sections: Vec<SectionData>) -> Vec<SectionData> {
+    let own: Vec<Section> = sections.into_iter().map(section).collect();
+    sections_data(&core::card::shown_sections(&kind, &own))
+}
+
+/// The sections of the item in an editor, after a field of type `card_number` changed there: the number's network goes
+/// into a payment card's Type, unless that holds somebody's own word.
+#[uniffi::export]
+pub fn fill_card_type(kind: String, sections: Vec<SectionData>) -> Vec<SectionData> {
+    let mut own: Vec<Section> = sections.into_iter().map(section).collect();
+    core::card::fill_type(&kind, &mut own);
+    sections_data(&own)
 }
 
 /// Where an item link leads (`PlaintextApp::open_item_link`).
@@ -3683,7 +3700,7 @@ fn summary(r: &Row) -> ItemSummary {
         has_totp: !i.totp.is_empty(),
         tags: i.tags.clone(),
         updated: i.updated,
-        brand: site_icons::brand_of(&i.title, &i.urls),
+        brand: site_icons::brand_of(i),
         icon_host: if r.trusted { site_icons::icon_host(&i.urls) } else { String::new() },
     }
 }

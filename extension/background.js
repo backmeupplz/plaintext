@@ -18,7 +18,7 @@
 //            pairing {id, secret} a pairing with the app whose code is showing in Settings
 //   local    rev:<key>  a new value with each write of local:<key>, here or by the full view (app.html, the web
 //            app's pages), which opens the same accounts from session:<key> and keeps their copies too
-import init, { Account, Generated, PendingSignIn, brandTile, generate, insecureUrl, itemBrand, newItemId, openForKey, sealForKey, setNewLoginsExact, strength, totp } from './pkg/plaintext_wasm.js'
+import init, { Account, Generated, PendingSignIn, brandTile, generate, insecureUrl, itemBrand, newItemId, openForKey, sealForKey, setNewLoginsExact, shownSections, strength, totp } from './pkg/plaintext_wasm.js'
 import { appMode, pairingCode } from './lib/app.js'
 import { AUTO, best, fillAndGo, fromLoginPage, fromPickerFrame, noteFill, onPickerPort, pickerFrame } from './lib/auto.js'
 import { send } from './lib/net.js'
@@ -536,7 +536,7 @@ async function fromPage(msg) {
       const [, acct] = (await unlocked()).find(([a]) => a.key === msg.key) ?? []
       if (!acct) throw fail('locked', /* i18n */ 'Unlock Plaintext first.')
       await touch()
-      return JSON.parse(acct.item(msg.vault, msg.id))
+      return shown(JSON.parse(acct.item(msg.vault, msg.id)))
     }
     case 'fill':
       // The popup's Fill signs in: it presses the page's button and goes on through the next steps.
@@ -545,7 +545,7 @@ async function fromPage(msg) {
       // A card or an identity, picked in the popup: never the shortcut's or the page's doing.
       const [, acct] = (await unlocked()).find(([a]) => a.key === msg.key) ?? []
       if (!acct) throw fail('locked', /* i18n */ 'Unlock Plaintext first.')
-      await fillForm(msg.tabId, JSON.parse(acct.item(msg.vault, msg.id)))
+      await fillForm(msg.tabId, shown(JSON.parse(acct.item(msg.vault, msg.id))))
       await touch()
       return true
     }
@@ -1313,12 +1313,15 @@ const HISTORY = {
 /** Who signs in from the content script's steps and the picker: the app's vaults once paired, else this browser's. */
 const autoOps = async () => ((await local('app')) ? viaApp.ops : own)
 
+/** An item as its page shows it: a card's Type says its number's network where nothing else is (DESIGN "Payment cards"). */
+const shown = (it) => (it.kind === 'card' ? { ...it, sections: JSON.parse(shownSections(it.kind, JSON.stringify(it.sections ?? []))) } : it)
+
 async function answer(msg, sender) {
   // A built-in logo's tile (lib/ui.js monogram) for the popup, the full view or the picker, paired or not: by a
   // row's slug or an item's title and websites. Nothing secret and nothing kept, so not behind the core's queue.
   if (msg?.action === 'brandTile') {
     await ready
-    const tile = brandTile(msg.slug ?? itemBrand(msg.title ?? '', msg.urls ?? []))
+    const tile = brandTile(msg.slug ?? itemBrand(JSON.stringify({ title: msg.title ?? '', urls: msg.urls ?? [] })))
     return tile ? JSON.parse(tile) : null
   }
   if (pickerFrame(sender)) return fromPickerFrame(await autoOps(), msg, sender)

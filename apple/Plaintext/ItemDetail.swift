@@ -295,7 +295,7 @@ struct ItemDetail: View {
         Section {
             HStack(spacing: 14) {
                 // A stranger's vault's item is never asked for its icon.
-                SiteTile(icons: model.icons, title: d.title, brand: itemBrand(title: d.title, urls: d.urls), account: ref.account,
+                SiteTile(icons: model.icons, title: d.title, brand: itemBrand(title: d.title, urls: d.urls, kind: d.kind, sections: d.sections), account: ref.account,
                          host: vault?.trusted == true ? siteIconHost(urls: d.urls) : "", size: 56, first: true)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(itemTitle: d.title).font(.title2.bold()).foregroundStyle(Palette.fg)
@@ -408,7 +408,7 @@ struct ItemFields: View {
                 FieldRow(label: i == 0 ? t("website") : t("website {number}", ["number": i + 1]), value: u, kind: "url", largeType: $largeType)
             }
         }
-        ForEach(Array(d.sections.enumerated()), id: \.offset) { _, s in
+        ForEach(Array(shownSections(kind: d.kind, sections: d.sections).enumerated()), id: \.offset) { _, s in
             let fields = s.fields.filter { !$0.value.isEmpty }
             if !fields.isEmpty {
                 Section(t(s.title)) {

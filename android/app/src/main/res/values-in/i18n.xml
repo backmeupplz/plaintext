@@ -199,8 +199,6 @@
     <string name="t_8bede3eae88d">Kredensial</string>
     <string name="t_21522edbc412">Credential Exchange (.json)</string>
     <string name="t_08054be9d01c">Credential Exchange tidak tersedia saat ini. Coba lagi, atau ekspor file dari pengelola kata sandi lama Anda dan impor di sini.</string>
-    <string name="t_69ed5aaf1686">Kartu Kredit</string>
-    <string name="t_bcbcda5f1479">Kartu Kredit</string>
     <string name="t_7d2eea74918a">Dompet Kripto</string>
     <string name="t_7e580f143686">Dompet Kripto</string>
     <string name="t_19dff4dad0a7">Kata sandi saat ini</string>
@@ -623,6 +621,8 @@
     <plurals name="t_f19fa7c9f04b">
         <item quantity="other">Bayar {n} kursi</item>
     </plurals>
+    <string name="t_2e23c62d89b5">Kartu Pembayaran</string>
+    <string name="t_2ed387485384">Kartu Pembayaran</string>
     <string name="t_b37554f695b1">Orang</string>
     <string name="t_d65472b09f41">Titik</string>
     <string name="t_40f073237966">Pribadi</string>

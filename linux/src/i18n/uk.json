@@ -249,8 +249,6 @@
 "Creating your account": "Створення облікового запису",
 "Credential": "Облікові дані",
 "Credential Exchange (.json)": "Credential Exchange (.json)",
-"Credit Card": "Банківська картка",
-"Credit Cards": "Банківські картки",
 "Crypto Wallet": "Криптогаманець",
 "Crypto Wallets": "Криптогаманці",
 "Ctrl+C copies the password, Ctrl+Shift+C the username and Ctrl+Alt+C the one-time code.": "Ctrl+C копіює пароль, Ctrl+Shift+C — ім’я користувача, а Ctrl+Alt+C — одноразовий код.",
@@ -769,6 +767,8 @@
 "one": "Оплатити {n} місце",
 "other": "Оплатити {n} місця"
 },
+"Payment Card": "Платіжна картка",
+"Payment Cards": "Платіжні картки",
 "People": "Люди",
 "Periods": "Крапки",
 "Personal": "Особистий",

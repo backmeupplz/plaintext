@@ -214,8 +214,6 @@ export default {
 "Created {date}": "สร้างเมื่อ {date}",
 "Credential": "ข้อมูลรับรอง",
 "Credential Exchange (.json)": "Credential Exchange (.json)",
-"Credit Card": "บัตรเครดิต",
-"Credit Cards": "บัตรเครดิต",
 "Crypto Wallet": "กระเป๋าเงินคริปโต",
 "Crypto Wallets": "กระเป๋าเงินคริปโต",
 "Ctrl+click adds or removes an item, and Shift+click selects a range. Escape goes back to one.": "Ctrl+คลิกเพื่อเพิ่มหรือนำรายการออก และ Shift+คลิกเพื่อเลือกเป็นช่วง Escape จะกลับไปเลือกรายการเดียว",
@@ -680,6 +678,8 @@ export default {
 "Pay for {n} seats at {host}": {
 "other": "ชำระเงินสำหรับ {n} ที่นั่งที่ {host}"
 },
+"Payment Card": "บัตรชำระเงิน",
+"Payment Cards": "บัตรชำระเงิน",
 "People": "บุคคล",
 "People are found by their exact username on {server}.": "ค้นหาบุคคลได้ด้วยชื่อผู้ใช้ที่ตรงทุกตัวอักษรบน {server}",
 "People on this server": "บุคคลบนเซิร์ฟเวอร์นี้",

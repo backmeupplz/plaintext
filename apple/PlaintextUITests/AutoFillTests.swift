@@ -619,7 +619,7 @@ final class AutoFillTests: XCTestCase {
         wait(app.staticTexts["Visa"]).tap()
         wait(app.buttons["More actions"].firstMatch).tap()
         wait(app.buttons["Save as template"]).tap()
-        _ = wait(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Items made from it are of the kind Credit Card.'")).firstMatch)
+        _ = wait(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Items made from it are of the kind Payment Card.'")).firstMatch)
         XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "value CONTAINS '4242' AND elementType == %d", XCUIElement.ElementType.textField.rawValue)).firstMatch.exists)
         rename(app.textFields["Name"], "Corporate card")
         shot("template-card")

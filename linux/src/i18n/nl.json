@@ -235,8 +235,6 @@
 "Creating your account": "Je account aanmaken",
 "Credential": "Toegangsgegevens",
 "Credential Exchange (.json)": "Credential Exchange (.json)",
-"Credit Card": "Creditcard",
-"Credit Cards": "Creditcards",
 "Crypto Wallet": "Cryptowallet",
 "Crypto Wallets": "Cryptowallets",
 "Ctrl+C copies the password, Ctrl+Shift+C the username and Ctrl+Alt+C the one-time code.": "Ctrl+C kopieert het wachtwoord, Ctrl+Shift+C de gebruikersnaam en Ctrl+Alt+C de eenmalige code.",
@@ -733,6 +731,8 @@
 "one": "{n} plaats betalen",
 "other": "{n} plaatsen betalen"
 },
+"Payment Card": "Betaalkaart",
+"Payment Cards": "Betaalkaarten",
 "People": "Personen",
 "Periods": "Punten",
 "Personal": "Persoonlijk",

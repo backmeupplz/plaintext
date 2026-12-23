@@ -211,8 +211,6 @@
     <string name="t_8bede3eae88d">Учетные данные</string>
     <string name="t_21522edbc412">Credential Exchange (.json)</string>
     <string name="t_08054be9d01c">Credential Exchange сейчас недоступен. Повторите попытку или экспортируйте файл из старого менеджера паролей и импортируйте его сюда.</string>
-    <string name="t_69ed5aaf1686">Банковская карта</string>
-    <string name="t_bcbcda5f1479">Банковские карты</string>
     <string name="t_7d2eea74918a">Криптокошелек</string>
     <string name="t_7e580f143686">Криптокошельки</string>
     <string name="t_19dff4dad0a7">Текущий пароль</string>
@@ -662,6 +660,8 @@
         <item quantity="one">Оплатить {n} место</item>
         <item quantity="other">Оплатить {n} места</item>
     </plurals>
+    <string name="t_2e23c62d89b5">Платежная карта</string>
+    <string name="t_2ed387485384">Платежные карты</string>
     <string name="t_b37554f695b1">Люди</string>
     <string name="t_d65472b09f41">Точки</string>
     <string name="t_40f073237966">Личный</string>
@@ -1292,7 +1292,7 @@
     <string name="t_30e946a2ba7f">сначала спрашивает вас</string>
     <string name="t_8ab36b6c63c1">размер вложения — не более 64 МБ</string>
     <string name="t_bdd240c8fe71">банковский счет</string>
-    <string name="t_2ab0591dbcf5">банковская карта</string>
+    <string name="t_2ab0591dbcf5">платежная карта</string>
     <string name="t_420e0a6ca20c">сравнивает значения</string>
     <string name="t_80fc0fa133f4">криптокошелек</string>
     <string name="t_6d613a1ee01e">база данных</string>

@@ -326,8 +326,7 @@ async fn ask(model: &Rc<Model>, window: &glib::WeakRef<adw::ApplicationWindow>, 
         }
         "item" => {
             let d = model.call(move |c| c.item(key, vault, item)).await?;
-            let sections: Vec<Value> = d
-                .sections
+            let sections: Vec<Value> = plaintext_ffi::shown_sections(d.kind.clone(), d.sections.clone())
                 .iter()
                 .map(|s| json!({ "title": s.title, "fields": s.fields.iter().map(|f| json!({ "label": f.label, "value": f.value, "type": f.kind })).collect::<Vec<_>>() }))
                 .collect();

@@ -203,8 +203,6 @@
     <string name="t_8bede3eae88d">Kimlik bilgisi</string>
     <string name="t_21522edbc412">Credential Exchange (.json)</string>
     <string name="t_08054be9d01c">Credential Exchange şu anda kullanılamıyor. Tekrar deneyin ya da eski parola yöneticinizden bir dosya dışa aktarıp buraya içe aktarın.</string>
-    <string name="t_69ed5aaf1686">Kredi Kartı</string>
-    <string name="t_bcbcda5f1479">Kredi Kartları</string>
     <string name="t_7d2eea74918a">Kripto Cüzdanı</string>
     <string name="t_7e580f143686">Kripto Cüzdanları</string>
     <string name="t_19dff4dad0a7">Mevcut parola</string>
@@ -636,6 +634,8 @@
         <item quantity="one">{n} koltuk için ödeme yap</item>
         <item quantity="other">{n} koltuk için ödeme yap</item>
     </plurals>
+    <string name="t_2e23c62d89b5">Ödeme Kartı</string>
+    <string name="t_2ed387485384">Ödeme Kartları</string>
     <string name="t_b37554f695b1">Kişiler</string>
     <string name="t_d65472b09f41">Noktalar</string>
     <string name="t_40f073237966">Kişisel</string>

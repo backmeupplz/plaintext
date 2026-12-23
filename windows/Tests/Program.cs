@@ -196,6 +196,14 @@ var flightId = Ffi.NewItemId();
 await m.Save(acct, vault, null, flightId, Ffi.ItemFromTemplate(m.Templates[0].Template) with { Title = "Rome" });
 await m.KeepTemplate(acct, vault, pass.Id, null);
 var flight = m.Item(new ItemRef(acct, vault, flightId))!;
+var card = Ffi.ItemTemplate("card");
+SectionData[] Typed(SectionData[] s, string kind, string value) => [.. s.Select(x => x with { Fields = [.. x.Fields.Select(f => f.Kind == kind ? f with { Value = value } : f)] })];
+string TypeOf(SectionData[] s) => s[0].Fields.First(f => f.Kind == "card_type").Value;
+var visa = Ffi.FillCardType("card", Typed(card.Sections, "card_number", "4242424242424242"));
+Check(TypeOf(visa) == "Visa" && TypeOf(Ffi.FillCardType("card", Typed(visa, "card_number", "5555555555554444"))) == "Mastercard"
+    && TypeOf(Ffi.FillCardType("card", Typed(Typed(card.Sections, "card_type", "Company"), "card_number", "5555555555554444"))) == "Company"
+    && TypeOf(Ffi.ShownSections("card", Typed(card.Sections, "card_number", "378282246310005"))) == "American Express"
+    && Ffi.ItemBrand("Daily", [], "card", visa) == "visa" && Text.KindName("card") == L("Payment Card"), "a payment card's network comes from its number, unless somebody said another");
 Check(m.Templates.Length == 0 && flight.Kind == "Boarding pass" && flight.Sections[0].Fields[1].Kind == "concealed" && m.Kinds[^1] == ("Boarding pass", 1, "plane") && Text.KindName(flight.Kind) == "Boarding pass", "deleted, its item stays, of its own kind");
 Check(Ffi.TemplateFromItem(flight with { Sections = [new SectionData("", [new FieldData("Gate", "text", "B12", "")])] }).Sections[0].Fields[0].Value == "", "a template from an item has none of its values");
 m.Delete(new ItemRef(acct, vault, flightId), "Rome");

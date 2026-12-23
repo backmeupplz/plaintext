@@ -111,6 +111,7 @@ import uniffi.plaintext_ffi.VaultInfo
 import uniffi.plaintext_ffi.TotpCode
 import uniffi.plaintext_ffi.historyChange
 import uniffi.plaintext_ffi.itemBrand
+import uniffi.plaintext_ffi.shownSections
 import uniffi.plaintext_ffi.maxAttachment
 import uniffi.plaintext_ffi.siteIconHost
 import uniffi.plaintext_ffi.totpCode
@@ -183,7 +184,7 @@ fun ItemDetail(ref: ItemRef) {
         Column(m.verticalScroll(scroll).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(vertical = 8.dp)) {
                 // A stranger's vault's item is never asked for its icon: it could name a host of theirs (DESIGN "A stranger's vault").
-                ItemTile(data.title, itemBrand(data.title, data.urls), ref.account, if (vault?.trusted == true) siteIconHost(data.urls) else "", 56, first = true)
+                ItemTile(data.title, itemBrand(data.title, data.urls, data.kind, data.sections), ref.account, if (vault?.trusted == true) siteIconHost(data.urls) else "", 56, first = true)
                 Column {
                     Text(data.title.ifEmpty { t("Untitled") }, style = MaterialTheme.typography.titleLarge.copy(textDirection = TextDirection.Content), fontWeight = FontWeight.SemiBold, color = P.fg)
                     Text(listOfNotNull(vault?.name?.let(::vaultName), kindName(data.kind)).joinToString(" · "), color = P.muted)
@@ -219,7 +220,7 @@ private fun ItemFields(data: ItemData, onLarge: (String) -> Unit) {
         if (data.totp.isNotEmpty()) TotpRow(data.totp)
         data.urls.forEach { u -> UrlRow(u) }
     }
-    data.sections.forEach { s ->
+    remember(data) { shownSections(data.kind, data.sections) }.forEach { s ->
         val fields = s.fields.filter { it.value.isNotEmpty() }
         if (fields.isEmpty()) return@forEach
         // Built-in section titles are translated; a custom one stays as typed.
@@ -555,7 +556,7 @@ private fun VersionPage(ref: ItemRef, at: ULong, canRestore: Boolean, onBack: ()
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(vertical = 8.dp)) {
                 // As on the item: a stranger's vault's item is never asked for its icon.
                 val trusted = model.vault(ref.account, ref.vault)?.trusted == true
-                ItemTile(v.title, itemBrand(v.title, v.urls), ref.account, if (trusted) siteIconHost(v.urls) else "", 56, first = true)
+                ItemTile(v.title, itemBrand(v.title, v.urls, v.kind, v.sections), ref.account, if (trusted) siteIconHost(v.urls) else "", 56, first = true)
                 Column {
                     Text(v.title.ifEmpty { t("Untitled") }, style = MaterialTheme.typography.titleLarge.copy(textDirection = TextDirection.Content), fontWeight = FontWeight.SemiBold, color = P.fg)
                     Text(t("Version from {date}", "date" to date), color = P.muted)

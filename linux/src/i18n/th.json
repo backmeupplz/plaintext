@@ -228,8 +228,6 @@
 "Creating your account": "กำลังสร้างบัญชีของคุณ",
 "Credential": "ข้อมูลรับรอง",
 "Credential Exchange (.json)": "Credential Exchange (.json)",
-"Credit Card": "บัตรเครดิต",
-"Credit Cards": "บัตรเครดิต",
 "Crypto Wallet": "กระเป๋าเงินคริปโต",
 "Crypto Wallets": "กระเป๋าเงินคริปโต",
 "Ctrl+C copies the password, Ctrl+Shift+C the username and Ctrl+Alt+C the one-time code.": "Ctrl+C จะคัดลอกรหัสผ่าน Ctrl+Shift+C คัดลอกชื่อผู้ใช้ และ Ctrl+Alt+C คัดลอกรหัสใช้ครั้งเดียว",
@@ -715,6 +713,8 @@
 "Pay for {n} seats": {
 "other": "ชำระเงินสำหรับ {n} ที่นั่ง"
 },
+"Payment Card": "บัตรชำระเงิน",
+"Payment Cards": "บัตรชำระเงิน",
 "People": "บุคคล",
 "Periods": "จุด",
 "Personal": "ส่วนตัว",

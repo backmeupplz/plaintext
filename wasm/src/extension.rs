@@ -154,8 +154,8 @@ pub fn own_names<T: AsyncTransport>(s: &Session<T>) -> Value {
 }
 
 /// The built-in logo an item's tile shows (`plaintext_client::brands`, UI.md "Icons"), or "".
-pub fn brand(title: &str, urls: &[String]) -> &'static str {
-    plaintext_client::brands::brand_for(title, urls).map_or("", |b| b.slug.as_str())
+pub fn brand(it: &Item) -> &'static str {
+    plaintext_client::brands::brand_of(it).map_or("", |b| b.slug.as_str())
 }
 
 /// How `slug`'s tile is drawn, in light mode and dark (`Brand::tile`), with `#rrggbb` colors: `{slug, title, w, h,
@@ -175,7 +175,7 @@ fn writable<T: AsyncTransport>(s: &Session<T>, v: &Vault) -> bool {
     v.role(s.username(), now()).is_some_and(|r| r >= Role::Writer)
 }
 
-/// The popup's list: no secrets, the page's logins first, then favorites, then
+/// The popup's list: no secrets (of a card, its network and last four digits), the page's logins first, then favorites, then
 /// by title. `query` filters as the apps' search does.
 pub fn list<T: AsyncTransport>(s: &Session<T>, page: Option<&str>, query: &str) -> Vec<Value> {
     let mut out: Vec<(bool, &Item, Value)> = Vec::new();
@@ -189,7 +189,8 @@ pub fn list<T: AsyncTransport>(s: &Session<T>, page: Option<&str>, query: &str) 
             let here = page.is_some_and(|p| it.matches_page(p));
             let row = json!({
                 "vault": vid.to_string(), "id": iid.to_string(), "vault_name": v.meta.name, "kind": it.kind,
-                "title": it.title, "username": it.username, "url": it.urls.first(), "favorite": it.favorite, "brand": brand(&it.title, &it.urls),
+                "subtitle": (it.kind == "card").then(|| it.subtitle()),
+                "title": it.title, "username": it.username, "url": it.urls.first(), "favorite": it.favorite, "brand": brand(it),
                 "here": here, "has_password": !it.password.is_empty(), "has_totp": !it.totp.is_empty(), "writable": writable,
             });
             out.push((here, it, row));
@@ -461,7 +462,7 @@ fn row(v: &Vault, vid: &Hex, iid: &Hex, it: &Item, writable: bool) -> Value {
     json!({
         "vault": vid.to_string(), "id": iid.to_string(), "vault_name": v.meta.name, "kind": it.kind, "icon": it.icon, "title": it.title,
         "subtitle": it.subtitle(), "username": it.username, "url": it.urls.first(), "favorite": it.favorite, "writable": writable,
-        "brand": brand(&it.title, &it.urls), "has_password": !it.password.is_empty(), "has_totp": !it.totp.is_empty(), "trashed": it.trashed, "updated": it.updated,
+        "brand": brand(it), "has_password": !it.password.is_empty(), "has_totp": !it.totp.is_empty(), "trashed": it.trashed, "updated": it.updated,
         "tags": it.tags,
     })
 }
@@ -670,7 +671,7 @@ pub fn watchtower<'a>(rows: impl IntoIterator<Item = (&'a str, Hex, Hex, &'a Ite
         let mut r = json!({
             "key": f.key.0, "vault": f.vault.to_string(), "id": f.id.to_string(), "title": f.item.title, "subtitle": f.item.subtitle(),
             "kind": f.item.kind, "findings": findings, "reused_with": f.reused_with, "writable": f.key.1,
-            "brand": brand(&f.item.title, &f.item.urls),
+            "brand": brand(f.item),
         });
         if let Some(e) = f.expires {
             (r["expires"], r["expired"]) = (json!(e), json!(f.expired(now)));
@@ -689,7 +690,7 @@ pub fn watchtower<'a>(rows: impl IntoIterator<Item = (&'a str, Hex, Hex, &'a Ite
         let passwords: BTreeSet<&str> = g.iter().map(|f| f.item.password.as_str()).filter(|p| !p.is_empty()).collect();
         let items: Vec<Value> = g
             .iter()
-            .map(|f| json!({ "id": f.id.to_string(), "title": f.item.title, "subtitle": f.item.subtitle(), "kind": f.item.kind, "updated": f.item.updated, "brand": brand(&f.item.title, &f.item.urls) }))
+            .map(|f| json!({ "id": f.id.to_string(), "title": f.item.title, "subtitle": f.item.subtitle(), "kind": f.item.kind, "updated": f.item.updated, "brand": brand(f.item) }))
             .collect();
         json!({ "key": g[0].key.0, "vault": g[0].vault.to_string(), "writable": g[0].key.1, "passwords_differ": passwords.len() > 1, "items": items })
     });
@@ -746,7 +747,7 @@ pub async fn breaches<'a, T: AsyncTransport>(t: &T, rows: impl IntoIterator<Item
             None => *counts.entry(&it.password).or_insert(plaintext_client::breach_count_async(t, &it.password).await?),
         };
         if n > 0 {
-            out.push((it.title.to_lowercase(), json!({ "key": key, "vault": vid.to_string(), "id": iid.to_string(), "title": it.title, "subtitle": it.subtitle(), "count": n, "writable": writable, "updated": it.updated, "brand": brand(&it.title, &it.urls) })));
+            out.push((it.title.to_lowercase(), json!({ "key": key, "vault": vid.to_string(), "id": iid.to_string(), "title": it.title, "subtitle": it.subtitle(), "count": n, "writable": writable, "updated": it.updated, "brand": brand(it) })));
         }
     }
     out.sort_by(|a, b| a.0.cmp(&b.0));
@@ -2953,10 +2954,25 @@ pub fn strength(password: String) -> f64 {
     core::tools::strength_bits(&password)
 }
 
-/// See `brand`: the logo for an item with this title and these websites, or "".
+/// See `brand`: the logo for an item (as JSON; its `title`, `urls`, `kind` and `sections` are enough), or "".
 #[wasm_bindgen(js_name = itemBrand)]
-pub fn item_brand(title: String, urls: Vec<String>) -> String {
-    brand(&title, &urls).to_string()
+pub fn item_brand(item: String) -> String {
+    serde_json::from_str::<Item>(&item).map_or("", |it| brand(&it)).to_string()
+}
+
+/// `core::card::shown_sections`: an item's sections (JSON) as its page shows them, a card's Type saying its network.
+#[wasm_bindgen(js_name = shownSections)]
+pub fn shown_sections(kind: String, sections: String) -> String {
+    let s: Vec<core::item::Section> = serde_json::from_str(&sections).unwrap_or_default();
+    json!(core::card::shown_sections(&kind, &s)).to_string()
+}
+
+/// `core::card::fill_type`: an item's sections (JSON) after its card's number changed in the editor.
+#[wasm_bindgen(js_name = fillCardType)]
+pub fn fill_card_type(kind: String, sections: String) -> String {
+    let mut s: Vec<core::item::Section> = serde_json::from_str(&sections).unwrap_or_default();
+    core::card::fill_type(&kind, &mut s);
+    json!(s).to_string()
 }
 
 /// See `brand_tile`, as JSON.

@@ -220,7 +220,7 @@ func kindPlural(_ kind: String) -> String {
     case "login": return t("Logins")
     case "password": return t("Passwords")
     case "note": return t("Secure Notes")
-    case "card": return t("Credit Cards")
+    case "card": return t("Payment Cards")
     case "identity": return t("Identities")
     case "document": return t("Documents")
     case "ssh_key": return t("SSH Keys")

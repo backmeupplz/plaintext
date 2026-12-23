@@ -7,7 +7,7 @@
     <string name="t_67cb0c52f154">1Password (.1pux)</string>
     <string name="t_0ab4bee68a53">1Password 的导出文件不包含通行密钥。</string>
     <string name="t_bc56cad27081">1Password 的导出文件不包含通行密钥。要将它们转移过来，请使用“从其他应用导入”。</string>
-    <string name="t_d43bd2456535">一个 Bitwarden JSON 文件，大多数密码管理器都能导入。它不包含附件、通行密钥、标签、密码历史、早期版本和保险库名称。已归档的项目会和其他项目一样导出；信用卡、身份信息和其他类型的项目会变成登录信息，保留其字段，但不保留各部分的标题。</string>
+    <string name="t_d43bd2456535">一个 Bitwarden JSON 文件，大多数密码管理器都能导入。它不包含附件、通行密钥、标签、密码历史、早期版本和保险库名称。已归档的项目会和其他项目一样导出；支付卡、身份信息和其他类型的项目会变成登录信息，保留其字段，但不保留各部分的标题。</string>
     <string name="t_834eadb2daef">通过 NFC 或 USB 连接的 YubiKey 或其他 FIDO2 密钥</string>
     <string name="t_e92a50e2ab01">内置的项目类型已使用该名称。</string>
     <string name="t_4e4f900a1f7f">域名、IP 地址或 Tailscale 名称，如有需要请加上端口。</string>
@@ -199,8 +199,6 @@
     <string name="t_8bede3eae88d">凭据</string>
     <string name="t_21522edbc412">Credential Exchange (.json)</string>
     <string name="t_08054be9d01c">Credential Exchange 目前不可用。请重试，或从旧密码管理器导出文件并在这里导入。</string>
-    <string name="t_69ed5aaf1686">信用卡</string>
-    <string name="t_bcbcda5f1479">信用卡</string>
     <string name="t_7d2eea74918a">加密货币钱包</string>
     <string name="t_7e580f143686">加密货币钱包</string>
     <string name="t_19dff4dad0a7">当前密码</string>
@@ -282,7 +280,7 @@
     <string name="t_07b3e447db02">收藏</string>
     <string name="t_c8d7677e1949">反馈</string>
     <string name="t_c326a4660b67">字段</string>
-    <string name="t_99b8e3efa3ef">填充信用卡</string>
+    <string name="t_99b8e3efa3ef">填充支付卡</string>
     <string name="t_eb1e8a64b950">填充身份</string>
     <string name="t_f29b0cde878b">填充并记住</string>
     <string name="t_512cb39a3bd5">填充到 {name}</string>
@@ -532,7 +530,7 @@
     <string name="t_35dc5f2223ff">此手机上没有可以打开付款页面的应用。请安装网页浏览器，然后重试。</string>
     <string name="t_d11542c5f7ce">此手机上没有可以打开订阅页面的应用。请安装网页浏览器，然后重试。</string>
     <string name="t_6659efcd33cb">此手机上没有应用提供可导入的密码。请更新你的旧密码管理器，或从中导出文件，并在上方选择其格式。</string>
-    <string name="t_18bc5502b637">Plaintext 中还没有保存任何信用卡。</string>
+    <string name="t_18bc5502b637">Plaintext 中还没有保存任何支付卡。</string>
     <string name="t_cd1cce0f260a">Plaintext 中还没有保存任何身份。</string>
     <string name="t_f4e12416c6b8">没有项目</string>
     <string name="t_4eeecae294d4">还没有为 {name} 保存带一次性验证码的登录信息。可搜索并填充其他登录信息。</string>
@@ -623,6 +621,8 @@
     <plurals name="t_f19fa7c9f04b">
         <item quantity="other">为 {n} 个席位付费</item>
     </plurals>
+    <string name="t_2e23c62d89b5">支付卡</string>
+    <string name="t_2ed387485384">支付卡</string>
     <string name="t_b37554f695b1">用户</string>
     <string name="t_d65472b09f41">句点</string>
     <string name="t_40f073237966">个人</string>
@@ -1208,7 +1208,7 @@
     <string name="t_30e946a2ba7f">先询问你</string>
     <string name="t_8ab36b6c63c1">附件最大为 64 MB</string>
     <string name="t_bdd240c8fe71">银行账户</string>
-    <string name="t_2ab0591dbcf5">信用卡</string>
+    <string name="t_2ab0591dbcf5">支付卡</string>
     <string name="t_420e0a6ca20c">比较值</string>
     <string name="t_80fc0fa133f4">加密货币钱包</string>
     <string name="t_6d613a1ee01e">数据库</string>

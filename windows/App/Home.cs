@@ -339,7 +339,7 @@ sealed class HomeScreen : IScreen
         "login" => Lookup(/* i18n */ "Logins"),
         "password" => Lookup(/* i18n */ "Passwords"),
         "note" => Lookup(/* i18n */ "Secure Notes"),
-        "card" => Lookup(/* i18n */ "Credit Cards"),
+        "card" => Lookup(/* i18n */ "Payment Cards"),
         "identity" => Lookup(/* i18n */ "Identities"),
         "document" => Lookup(/* i18n */ "Documents"),
         "ssh_key" => Lookup(/* i18n */ "SSH Keys"),

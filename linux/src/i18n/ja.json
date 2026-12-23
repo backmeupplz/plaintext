@@ -228,8 +228,6 @@
 "Creating your account": "アカウントを作成しています",
 "Credential": "認証情報",
 "Credential Exchange (.json)": "Credential Exchange (.json)",
-"Credit Card": "クレジットカード",
-"Credit Cards": "クレジットカード",
 "Crypto Wallet": "暗号資産ウォレット",
 "Crypto Wallets": "暗号資産ウォレット",
 "Ctrl+C copies the password, Ctrl+Shift+C the username and Ctrl+Alt+C the one-time code.": "Ctrl+Cでパスワード、Ctrl+Shift+Cでユーザー名、Ctrl+Alt+Cでワンタイムコードをコピーします。",
@@ -715,6 +713,8 @@
 "Pay for {n} seats": {
 "other": "{n}席分を支払う"
 },
+"Payment Card": "支払いカード",
+"Payment Cards": "支払いカード",
 "People": "ユーザー",
 "Periods": "ピリオド",
 "Personal": "パーソナル",
@@ -1347,7 +1347,7 @@
 "asks you first": "事前に確認",
 "attachments can be up to 64 MB": "添付ファイルは64 MBまでです",
 "bank": "銀行口座",
-"card": "クレジットカード",
+"card": "支払いカード",
 "compares values": "値を比較",
 "crypto_wallet": "暗号資産ウォレット",
 "database": "データベース",

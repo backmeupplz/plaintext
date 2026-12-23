@@ -403,9 +403,6 @@
  "Credential": "Thông tin xác thực",
  "Credential Exchange (.json)": "Credential Exchange (.json)",
  "Credential Exchange isn't available right now. Try again, or export a file from your old password manager and import it here.": "Hiện chưa dùng được Credential Exchange. Hãy thử lại, hoặc xuất một tệp từ trình quản lý mật khẩu cũ rồi nhập vào đây.",
- "Credit Card": "Thẻ tín dụng",
- "Credit Cards": "Thẻ tín dụng",
- "Credit card": "Thẻ tín dụng",
  "Crypto Wallet": "Ví tiền mã hóa",
  "Crypto Wallets": "Ví tiền mã hóa",
  "Crypto wallet": "Ví tiền mã hóa",
@@ -1195,6 +1192,9 @@
  "Pay for {n} seats at {host}": {
   "other": "Thanh toán {n} chỗ tại {host}"
  },
+ "Payment Card": "Thẻ thanh toán",
+ "Payment Cards": "Thẻ thanh toán",
+ "Payment card": "Thẻ thanh toán",
  "People": "Người dùng",
  "People are found by their exact username on {server}.": "Mọi người được tìm theo tên người dùng chính xác trên {server}.",
  "People on this server": "Người dùng trên máy chủ này",
@@ -2483,7 +2483,7 @@
  "asks you first": "hỏi bạn trước",
  "attachments can be up to 64 MB": "tệp đính kèm tối đa 64 MB",
  "bank": "tài khoản ngân hàng",
- "card": "thẻ tín dụng",
+ "card": "thẻ thanh toán",
  "compares values": "so sánh giá trị",
  "copy your Emergency Kit": "sao chép bộ khẩn cấp của bạn",
  "couldn't reach the server": "không kết nối được máy chủ",

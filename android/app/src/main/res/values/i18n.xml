@@ -203,8 +203,6 @@
     <string name="t_8bede3eae88d">Credential</string>
     <string name="t_21522edbc412">Credential Exchange (.json)</string>
     <string name="t_08054be9d01c">Credential Exchange isn\'t available right now. Try again, or export a file from your old password manager and import it here.</string>
-    <string name="t_69ed5aaf1686">Credit Card</string>
-    <string name="t_bcbcda5f1479">Credit Cards</string>
     <string name="t_7d2eea74918a">Crypto Wallet</string>
     <string name="t_7e580f143686">Crypto Wallets</string>
     <string name="t_19dff4dad0a7">Current password</string>
@@ -636,6 +634,8 @@
         <item quantity="one">Pay for {n} seat</item>
         <item quantity="other">Pay for {n} seats</item>
     </plurals>
+    <string name="t_2e23c62d89b5">Payment Card</string>
+    <string name="t_2ed387485384">Payment Cards</string>
     <string name="t_b37554f695b1">People</string>
     <string name="t_d65472b09f41">Periods</string>
     <string name="t_40f073237966">Personal</string>

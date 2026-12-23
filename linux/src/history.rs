@@ -126,7 +126,7 @@ pub fn version_page(model: &Rc<Model>, r: &ItemRef, d: &ItemData, index: usize) 
     }
     let body = vbox(12);
     let top = hbox(14);
-    let brand = plaintext_ffi::item_brand(v.title.clone(), v.urls.clone());
+    let brand = plaintext_ffi::item_brand(v.title.clone(), v.urls.clone(), v.kind.clone(), v.sections.clone());
     top.append(&crate::icons::tile(model, &v.title, &brand, &r.account, &crate::icons::host(model, r, &v.urls), 56, true));
     let col = vbox(2);
     col.set_valign(gtk::Align::Center);

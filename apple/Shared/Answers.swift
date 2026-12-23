@@ -28,7 +28,7 @@ enum Answers {
     /// A built-in logo's tile for the extension (lib/ui.js), by `slug` or else an item's `title` and `urls`, in the
     /// shape the WebAssembly's `brandTile` gives (wasm/src/extension.rs `brand_tile`), or nil.
     static func brandTile(_ msg: [String: Any]) -> Any {
-        let slug = msg["slug"] as? String ?? itemBrand(title: msg["title"] as? String ?? "", urls: msg["urls"] as? [String] ?? [])
+        let slug = msg["slug"] as? String ?? itemBrand(title: msg["title"] as? String ?? "", urls: msg["urls"] as? [String] ?? [], kind: "", sections: [])
         guard let light = plaintextBrandTile(slug, dark: false), let dark = plaintextBrandTile(slug, dark: true) else { return NSNull() }
         let hex = { (c: UInt32) in String(format: "#%06x", c) }
         let mode = { (t: BrandTile) -> [String: Any] in ["fill": hex(t.fill), "glyph": hex(t.glyph), "border": t.border.map(hex) ?? NSNull()] }
@@ -41,7 +41,7 @@ enum Answers {
     static func item(_ d: ItemData) -> [String: Any] {
         [
             "title": d.title, "kind": d.kind, "username": d.username, "password": d.password, "totp": d.totp, "urls": d.urls, "notes": d.notes, "conceal_notes": d.concealNotes,
-            "sections": d.sections.map { s in ["title": s.title, "fields": s.fields.map { ["label": $0.label, "value": $0.value, "type": $0.kind] }] },
+            "sections": shownSections(kind: d.kind, sections: d.sections).map { s in ["title": s.title, "fields": s.fields.map { ["label": $0.label, "value": $0.value, "type": $0.kind] }] },
         ]
     }
 

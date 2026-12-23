@@ -22,7 +22,7 @@ use plaintext_client::plaintext_core::item::{self, Field, Item, Section};
 use plaintext_client::plaintext_core::findings::SiteBreaches;
 use plaintext_client::plaintext_core::template::{self, Template};
 use plaintext_client::plaintext_core::tools::{self, Recipe};
-use plaintext_client::plaintext_core::{Content, new_item_id};
+use plaintext_client::plaintext_core::{Content, card, new_item_id};
 use plaintext_client::{Http, ImportStage, Session, generated, import, now, now_ms, organize, ssh};
 use state::{Config, Res, S};
 use zeroize::Zeroizing;
@@ -1079,6 +1079,7 @@ fn chosen_password(s: &S, vid: &Hex, f: &Fields) -> Res<()> {
 }
 
 fn apply_fields(item: &mut Item, f: &Fields) -> Res<()> {
+    let number = card::number(item).to_string();
     if let Some(u) = &f.username {
         item.username = u.clone();
     }
@@ -1127,8 +1128,13 @@ fn apply_fields(item: &mut Item, f: &Fields) -> Res<()> {
                 }
                 None => return Err("fields are label=value".into()),
             };
-            set_field(item, label, kind, value)?;
+            let (s, f) = set_field(item, label, kind, value)?;
+            // One set here is somebody's own word, the number's network or not.
+            item.sections[s].fields[f].extra.remove(card::FROM_NUMBER);
         }
+    }
+    if card::number(item) != number {
+        card::fill_type(&item.kind, &mut item.sections);
     }
     Ok(())
 }
@@ -1137,7 +1143,7 @@ fn apply_fields(item: &mut Item, f: &Fields) -> Res<()> {
 /// vault first. Any other name is a kind with no fields of its own.
 fn new_of_kind(s: &S, vid: &Hex, kind: &str) -> Res<Item> {
     let same = |a: &str| a.to_lowercase() == kind.trim().to_lowercase();
-    if let Some((id, ..)) = item::KINDS.iter().find(|(id, name, _)| same(id) || same(name)) {
+    if let Some(id) = item::kind_called(kind) {
         return Ok(item::template(id));
     }
     let named: Vec<_> = s.templates().into_iter().filter(|(.., t)| same(&t.name)).collect();
@@ -1611,7 +1617,7 @@ fn show(item: &Item, vault: &str, related: &[(Hex, &Item)]) {
     if let Some((code, left)) = tools::totp(&item.totp, now()) {
         row("one-time", &format!("{code} ({left}s)"));
     }
-    for s in &item.sections {
+    for s in &card::shown_sections(&item.kind, &item.sections) {
         if !s.title.is_empty() {
             say!("  [{}]", s.title);
         }
@@ -1695,6 +1701,8 @@ pub fn resolve(s: &S, reference: &str, min: Contents) -> Res<String> {
     if field.eq_ignore_ascii_case("totp") || field.eq_ignore_ascii_case("otp") {
         return Ok(tools::totp(&it.totp, now()).ok_or("no one-time code on that item")?.0);
     }
+    // As `show` has them: a card's Type says its number's network.
+    let it = Item { sections: card::shown_sections(&it.kind, &it.sections), ..it.clone() };
     Ok(it.field(field).filter(|v| !v.is_empty()).ok_or(format!("no field {field} on {item}"))?.to_string())
 }
 
@@ -1890,7 +1898,10 @@ fn run(cli: Cli) -> Res<()> {
                 say!("{}", serde_json::to_string_pretty(&out)?);
             } else {
                 for (vid, id, i) in rows {
-                    say!("{}  {:<32} {:<24} {}", &id.to_string()[..8], i.title, i.username, s.vaults[&vid].meta.name);
+                    // A card's network and last four digits, as the apps' lists have them, only for who may see its number.
+                    let card = i.kind == "card" && i.username.is_empty() && s.policy(&vid).contents == Contents::See;
+                    let who = if card { i.subtitle() } else { i.username.clone() };
+                    say!("{}  {:<32} {:<24} {}", &id.to_string()[..8], i.title, who, s.vaults[&vid].meta.name);
                 }
             }
         }

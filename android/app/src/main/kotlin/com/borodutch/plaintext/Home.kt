@@ -183,7 +183,7 @@ fun kindPlural(kind: String) = when (kind) {
     "login" -> t("Logins")
     "password" -> t("Passwords")
     "note" -> t("Secure Notes")
-    "card" -> t("Credit Cards")
+    "card" -> t("Payment Cards")
     "identity" -> t("Identities")
     "document" -> t("Documents")
     "ssh_key" -> t("SSH Keys")

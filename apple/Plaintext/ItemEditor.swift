@@ -131,7 +131,7 @@ struct ItemEditor: View {
                 Section {
                     TextField("Section name", text: $d.sections[si].title).font(.subheadline.weight(.semibold))
                     ForEach(d.sections[si].fields.indices, id: \.self) { fi in
-                        FieldEditor(field: $d.sections[si].fields.element(fi, or: FieldData(label: "", kind: "text", value: "", extraJson: "")), site: site, making: $making, fill: { d = sshFill(item: d, section: UInt32(si), field: UInt32(fi), was: $0, privateKey: $1) }) { d.sections[si].fields.remove(at: fi) }
+                        FieldEditor(field: $d.sections[si].fields.element(fi, or: FieldData(label: "", kind: "text", value: "", extraJson: "")), site: site, making: $making, numbered: { d.sections = fillCardType(kind: d.kind, sections: d.sections) }, fill: { d = sshFill(item: d, section: UInt32(si), field: UInt32(fi), was: $0, privateKey: $1) }) { d.sections[si].fields.remove(at: fi) }
                     }
                     .onMove { d.sections[si].fields.move(fromOffsets: $0, toOffset: $1) }
                     Menu {
@@ -347,6 +347,8 @@ struct FieldEditor: View {
     @Binding var field: FieldData
     var site = ""
     @Binding var making: Bool
+    /// A card's number changed: its network goes into the Type, unless that holds somebody's own word.
+    var numbered: () -> Void = {}
     /// A private key's field: takes a new key (after the one it was asked for in place of), and the item's public key and
     /// fingerprint with it.
     let fill: (String, String) -> Void
@@ -391,6 +393,13 @@ struct FieldEditor: View {
                         TextField("Value", text: $field.value, axis: .vertical)
                     } else if secret {
                         RevealedPassword(title: t("Value"), text: $field.value)
+                    } else if field.kind == "card_number" {
+                        // In the typing itself: rows go by their place, so one that moves here changes the value too.
+                        TextField("Value", text: Binding(get: { field.value }, set: {
+                            let was = field.value
+                            field.value = $0
+                            if $0 != was { numbered() }
+                        }))
                     } else {
                         TextField("Value", text: $field.value)
                     }

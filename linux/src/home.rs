@@ -1590,7 +1590,7 @@ fn kind_plural(kind: &str) -> String {
         "login" => t("Logins").into(),
         "password" => t("Passwords").into(),
         "note" => t("Secure Notes").into(),
-        "card" => t("Credit Cards").into(),
+        "card" => t("Payment Cards").into(),
         "identity" => t("Identities").into(),
         "document" => t("Documents").into(),
         "ssh_key" => t("SSH Keys").into(),
@@ -1956,7 +1956,7 @@ fn detail(model: &Rc<Model>, r: &ItemRef) -> (gtk::Widget, String) {
 
     let body = vbox(12);
     let top = hbox(14);
-    let brand = plaintext_ffi::item_brand(d.title.clone(), d.urls.clone());
+    let brand = plaintext_ffi::item_brand(d.title.clone(), d.urls.clone(), d.kind.clone(), d.sections.clone());
     top.append(&crate::icons::tile(model, &d.title, &brand, &r.account, &crate::icons::host(model, r, &d.urls), 56, true));
     let tv2 = vbox(2);
     tv2.set_valign(gtk::Align::Center);
@@ -2064,7 +2064,7 @@ pub fn fields(model: &Rc<Model>, d: &ItemData, body: &gtk::Box) {
         }
         body.append(&g);
     }
-    for s in &d.sections {
+    for s in &plaintext_ffi::shown_sections(d.kind.clone(), d.sections.clone()) {
         let fields: Vec<_> = s.fields.iter().filter(|f| !f.value.is_empty()).collect();
         if fields.is_empty() {
             continue;

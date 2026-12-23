@@ -633,6 +633,7 @@ impl Item {
             || self.urls.iter().any(|u| hit(u))
             || self.tags.iter().any(|t| hit(t))
             || hit(&self.notes)
+            || hit(&crate::card::shown_type(&self.kind, &self.sections))
             || self.sections.iter().flat_map(|s| &s.fields).any(|f| f.kind != "concealed" && (hit(&f.label) || hit(&f.value)))
     }
 
@@ -641,18 +642,23 @@ impl Item {
         self.urls.iter().any(|u| crate::site::matches(u, page, self.exact_host))
     }
 
-    /// A list row's second line: a card's last four digits, a note's first line
+    /// A list row's second line: a card's network and last four digits, a note's first line
     /// (unless its notes are hidden),
     /// an identity's name, else the username, the website's host or the first
     /// field that isn't secret.
     pub fn subtitle(&self) -> String {
         let i = self;
+        // More digits than a name has: a card's number, put in the wrong field.
+        let long = |s: &str| s.chars().filter(char::is_ascii_digit).count() >= 8;
         let field = |name: &str| i.field(name).filter(|v| !v.is_empty()).map(String::from);
         match i.kind.as_str() {
-            "card" => field("number").map(|n| {
-                let digits: String = n.chars().filter(char::is_ascii_digit).collect();
-                format!("•••• {}", &digits[digits.len().saturating_sub(4)..])
-            }),
+            "card" => {
+                let digits: String = crate::card::number(i).chars().filter(char::is_ascii_digit).collect();
+                let kind = crate::card::shown_type(&i.kind, &i.sections);
+                let kind = crate::card::named(&kind).map_or_else(|| kind.chars().take(40).collect(), String::from);
+                let kind = if long(&kind) { String::new() } else { kind };
+                (!digits.is_empty()).then(|| format!("{kind} •••• {}", &digits[digits.len().saturating_sub(4)..]).trim_start().into())
+            }
             "note" if i.conceal_notes => None,
             "note" => i.notes.lines().find(|l| !l.trim().is_empty()).map(|l| l.chars().take(80).collect()),
             "identity" => {
@@ -664,8 +670,7 @@ impl Item {
         .or_else(|| (!i.username.is_empty()).then(|| i.username.clone()))
         .or_else(|| i.urls.first().map(|u| host(u)))
         .or_else(|| {
-            let concealed = |k: &str| matches!(k, "concealed" | "ssh_key" | "otp");
-            i.sections.iter().flat_map(|s| &s.fields).find(|f| !concealed(&f.kind) && !f.value.is_empty()).map(|f| f.value.chars().take(80).collect())
+            i.sections.iter().flat_map(|s| &s.fields).find(|f| !SECRET_KINDS.contains(&f.kind.as_str()) && !f.value.is_empty() && !(i.kind == "card" && long(&f.value))).map(|f| f.value.chars().take(80).collect())
         })
         .unwrap_or_default()
     }
@@ -721,7 +726,7 @@ pub const KINDS: &[(&str, &str, Template)] = &[
     ("note", "Secure Note", &[]),
     (
         "card",
-        "Credit Card",
+        "Payment Card",
         &[
             ("", "Cardholder name", "text"),
             ("", "Type", "card_type"),
@@ -822,6 +827,12 @@ pub const KINDS: &[(&str, &str, Template)] = &[
         &[("", "License key", "concealed"), ("", "Licensed to", "text"), ("", "Registered email", "email"), ("", "Version", "text")],
     ),
 ];
+
+/// The built-in kind (`KINDS`' id) that's called `name`, by its id, its name or the name it had before, in any case.
+pub fn kind_called(name: &str) -> Option<&'static str> {
+    let name = name.trim().to_lowercase();
+    KINDS.iter().find(|(id, now, _)| *id == name || now.to_lowercase() == name).map(|k| k.0).or((name == "credit card").then_some("card"))
+}
 
 /// Settings' *New logins fill only on their subdomain*, as the app last said (on until it does).
 static NEW_LOGINS_EXACT: AtomicBool = AtomicBool::new(true);

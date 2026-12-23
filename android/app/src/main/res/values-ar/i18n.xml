@@ -219,8 +219,6 @@
     <string name="t_8bede3eae88d">بيانات الاعتماد</string>
     <string name="t_21522edbc412">Credential Exchange (.json)</string>
     <string name="t_08054be9d01c">Credential Exchange غير متاح الآن. حاول مرة أخرى، أو صدّر ملفًا من مدير كلمات المرور القديم واستورده هنا.</string>
-    <string name="t_69ed5aaf1686">بطاقة ائتمان</string>
-    <string name="t_bcbcda5f1479">بطاقات الائتمان</string>
     <string name="t_7d2eea74918a">محفظة عملات مشفّرة</string>
     <string name="t_7e580f143686">محافظ العملات المشفّرة</string>
     <string name="t_19dff4dad0a7">كلمة المرور الحالية</string>
@@ -688,6 +686,8 @@
         <item quantity="two">الدفع مقابل مقعدين</item>
         <item quantity="zero">الدفع مقابل {n} مقعد</item>
     </plurals>
+    <string name="t_2e23c62d89b5">بطاقة دفع</string>
+    <string name="t_2ed387485384">بطاقات الدفع</string>
     <string name="t_b37554f695b1">الأشخاص</string>
     <string name="t_d65472b09f41">نقاط</string>
     <string name="t_40f073237966">شخصي</string>

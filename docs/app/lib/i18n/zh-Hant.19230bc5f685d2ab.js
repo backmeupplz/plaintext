@@ -3,7 +3,7 @@ export default {
 "(you)": "（你）",
 "({count} asked for)": "（要求 {count} 個）",
 "1Password’s export file doesn’t include passkeys. The Plaintext apps on iPhone, iPad and Android can take them straight from 1Password; otherwise create new ones on the sites where you used them.": "1Password 的匯出檔案不包含密碼金鑰。iPhone、iPad 和 Android 上的 Plaintext 應用程式可以直接從 1Password 取得密碼金鑰；否則請在你使用過它們的網站上建立新的密碼金鑰。",
-"A Bitwarden JSON file, which most password managers can import. It leaves out attachments, passkeys, tags, password history, earlier versions and vault names. Archived items come out like the rest, and cards, identities and other kinds become logins that keep their fields but not their section headings.": "Bitwarden JSON 檔案，大多數密碼管理工具都能匯入。它不包含附件、密碼金鑰、標籤、密碼記錄、較早的版本和保險庫名稱。封存的項目會和其他項目一樣匯出；信用卡、身分資料和其他類型會變成登入資料，保留欄位，但不保留區段標題。",
+"A Bitwarden JSON file, which most password managers can import. It leaves out attachments, passkeys, tags, password history, earlier versions and vault names. Archived items come out like the rest, and cards, identities and other kinds become logins that keep their fields but not their section headings.": "Bitwarden JSON 檔案，大多數密碼管理工具都能匯入。它不包含附件、密碼金鑰、標籤、密碼記錄、較早的版本和保險庫名稱。封存的項目會和其他項目一樣匯出；支付卡、身分資料和其他類型會變成登入資料，保留欄位，但不保留區段標題。",
 "A domain, an IP address or a Tailscale name, with a port if it needs one.": "網域、IP 位址或 Tailscale 名稱，需要時請加上連接埠。",
 "A login for app.example.com fills there and on anything under it, like www.app.example.com, but not on example.com.": "app.example.com 的登入資料會在該網域及其下層網域（例如 www.app.example.com）上填入，但不會在 example.com 上填入。",
 "A login for this was saved since, so Plaintext won't put this password in its place. If it's your new password, update the login yourself.": "在這段期間已經為此儲存了一筆登入資料，所以 Plaintext 不會用這組密碼取代它。如果這是你的新密碼，請自行更新那筆登入資料。",
@@ -214,8 +214,6 @@ export default {
 "Created {date}": "建立於 {date}",
 "Credential": "憑證",
 "Credential Exchange (.json)": "Credential Exchange (.json)",
-"Credit Card": "信用卡",
-"Credit Cards": "信用卡",
 "Crypto Wallet": "加密貨幣錢包",
 "Crypto Wallets": "加密貨幣錢包",
 "Ctrl+click adds or removes an item, and Shift+click selects a range. Escape goes back to one.": "按住 Ctrl 再按一下可加入或移除項目，按住 Shift 再按一下可選取範圍。按 Escape 回到只選一個。",
@@ -680,6 +678,8 @@ export default {
 "Pay for {n} seats at {host}": {
 "other": "在 {host} 支付 {n} 個席位"
 },
+"Payment Card": "支付卡",
+"Payment Cards": "支付卡",
 "People": "使用者",
 "People are found by their exact username on {server}.": "要用 {server} 上完整無誤的使用者名稱才能找到對方。",
 "People on this server": "這台伺服器上的使用者",
@@ -707,9 +707,9 @@ export default {
 "Plaintext couldn’t use the camera. Pick a picture of the code, or paste it, instead.": "Plaintext 無法使用相機。請改為選擇代碼的圖片，或直接貼上代碼。",
 "Plaintext didn’t hear whether your last password change went through. Lock Plaintext and unlock it (with the new password, or the old one if that doesn’t work), then try again.": "Plaintext 沒有收到你上次變更密碼是否成功的回應。請鎖定 Plaintext 再解鎖（用新密碼，不行的話就用舊密碼），然後再試一次。",
 "Plaintext doesn’t open inside another page. Open it in a tab of its own.": "Plaintext 無法在其他頁面中開啟。請在獨立的分頁中開啟。",
-"Plaintext fills cards only into secure (https) pages.": "Plaintext 只會在安全（https）頁面中填入信用卡。",
+"Plaintext fills cards only into secure (https) pages.": "Plaintext 只會在安全（https）頁面中填入支付卡。",
 "Plaintext fills from the vaults of the Plaintext app on this computer, which asks you before this browser unlocks. No password or key is kept in the browser.": "Plaintext 會從這台電腦上 Plaintext 應用程式的保險庫填入，這個瀏覽器解鎖前，應用程式會先詢問你。瀏覽器中不會保存任何密碼或金鑰。",
-"Plaintext fills logins, cards and identities.": "Plaintext 可以填入登入資料、信用卡和身分資料。",
+"Plaintext fills logins, cards and identities.": "Plaintext 可以填入登入資料、支付卡和身分資料。",
 "Plaintext fills only web pages (http and https).": "Plaintext 只能填入網頁（http 和 https）。",
 "Plaintext imported {n} items before it locked.": {
 "other": "Plaintext 在鎖定前已匯入 {n} 個項目。"
@@ -1363,7 +1363,7 @@ export default {
 "asks you first": "先詢問你",
 "attachments can be up to 64 MB": "附件最大為 64 MB",
 "bank": "銀行帳戶",
-"card": "信用卡",
+"card": "支付卡",
 "compares values": "比較值",
 "couldn't reach the server": "無法連線到伺服器",
 "crypto_wallet": "加密貨幣錢包",

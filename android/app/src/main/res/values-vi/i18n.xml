@@ -199,8 +199,6 @@
     <string name="t_8bede3eae88d">Thông tin xác thực</string>
     <string name="t_21522edbc412">Credential Exchange (.json)</string>
     <string name="t_08054be9d01c">Hiện chưa dùng được Credential Exchange. Hãy thử lại, hoặc xuất một tệp từ trình quản lý mật khẩu cũ rồi nhập vào đây.</string>
-    <string name="t_69ed5aaf1686">Thẻ tín dụng</string>
-    <string name="t_bcbcda5f1479">Thẻ tín dụng</string>
     <string name="t_7d2eea74918a">Ví tiền mã hóa</string>
     <string name="t_7e580f143686">Ví tiền mã hóa</string>
     <string name="t_19dff4dad0a7">Mật khẩu hiện tại</string>
@@ -623,6 +621,8 @@
     <plurals name="t_f19fa7c9f04b">
         <item quantity="other">Thanh toán {n} chỗ</item>
     </plurals>
+    <string name="t_2e23c62d89b5">Thẻ thanh toán</string>
+    <string name="t_2ed387485384">Thẻ thanh toán</string>
     <string name="t_b37554f695b1">Người dùng</string>
     <string name="t_d65472b09f41">Dấu chấm</string>
     <string name="t_40f073237966">Cá nhân</string>
@@ -1208,7 +1208,7 @@
     <string name="t_30e946a2ba7f">hỏi bạn trước</string>
     <string name="t_8ab36b6c63c1">tệp đính kèm tối đa 64 MB</string>
     <string name="t_bdd240c8fe71">tài khoản ngân hàng</string>
-    <string name="t_2ab0591dbcf5">thẻ tín dụng</string>
+    <string name="t_2ab0591dbcf5">thẻ thanh toán</string>
     <string name="t_420e0a6ca20c">so sánh giá trị</string>
     <string name="t_80fc0fa133f4">ví tiền mã hóa</string>
     <string name="t_6d613a1ee01e">cơ sở dữ liệu</string>

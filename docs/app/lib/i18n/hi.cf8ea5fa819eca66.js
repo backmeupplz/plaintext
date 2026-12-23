@@ -221,8 +221,6 @@ export default {
 "Created {date}": "{date} को बनाया गया",
 "Credential": "क्रेडेंशियल",
 "Credential Exchange (.json)": "Credential Exchange (.json)",
-"Credit Card": "क्रेडिट कार्ड",
-"Credit Cards": "क्रेडिट कार्ड",
 "Crypto Wallet": "क्रिप्टो वॉलेट",
 "Crypto Wallets": "क्रिप्टो वॉलेट",
 "Ctrl+click adds or removes an item, and Shift+click selects a range. Escape goes back to one.": "Ctrl+क्लिक से कोई आइटम जुड़ता या हटता है, और Shift+क्लिक से एक रेंज चुनी जाती है। Escape से फिर एक आइटम पर लौटें।",
@@ -698,6 +696,8 @@ export default {
 "one": "{host} पर {n} सीट का भुगतान करें",
 "other": "{host} पर {n} सीटों का भुगतान करें"
 },
+"Payment Card": "पेमेंट कार्ड",
+"Payment Cards": "पेमेंट कार्ड",
 "People": "लोग",
 "People are found by their exact username on {server}.": "{server} पर लोग अपने सटीक उपयोगकर्ता नाम से मिलते हैं।",
 "People on this server": "इस सर्वर पर लोग",

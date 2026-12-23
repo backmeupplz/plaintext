@@ -214,8 +214,6 @@ export default {
 "Created {date}": "{date}에 생성됨",
 "Credential": "자격 증명",
 "Credential Exchange (.json)": "Credential Exchange (.json)",
-"Credit Card": "신용카드",
-"Credit Cards": "신용카드",
 "Crypto Wallet": "암호화폐 지갑",
 "Crypto Wallets": "암호화폐 지갑",
 "Ctrl+click adds or removes an item, and Shift+click selects a range. Escape goes back to one.": "Ctrl+클릭으로 항목을 추가하거나 빼고, Shift+클릭으로 범위를 선택해요. Esc를 누르면 하나만 선택된 상태로 돌아가요.",
@@ -680,6 +678,8 @@ export default {
 "Pay for {n} seats at {host}": {
 "other": "{host}에서 좌석 {n}개 결제"
 },
+"Payment Card": "결제 카드",
+"Payment Cards": "결제 카드",
 "People": "사용자",
 "People are found by their exact username on {server}.": "{server}에서는 정확한 사용자 이름으로 사람을 찾아요.",
 "People on this server": "이 서버의 사용자",
@@ -1363,7 +1363,7 @@ export default {
 "asks you first": "먼저 물어봄",
 "attachments can be up to 64 MB": "첨부 파일은 최대 64MB까지 가능해요",
 "bank": "은행 계좌",
-"card": "신용카드",
+"card": "결제 카드",
 "compares values": "값 비교",
 "couldn't reach the server": "서버에 연결하지 못했어요",
 "crypto_wallet": "암호화폐 지갑",

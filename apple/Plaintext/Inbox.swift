@@ -134,7 +134,7 @@ struct InboxRow: View {
             switch entry.content {
             case .item(let item):
                 HStack(spacing: 12) {
-                    ItemTile(title: item.title, brand: itemBrand(title: item.title, urls: item.urls), size: 36)
+                    ItemTile(title: item.title, brand: itemBrand(title: item.title, urls: item.urls, kind: item.kind, sections: item.sections), size: 36)
                     VStack(alignment: .leading) {
                         Text(itemTitle: item.title).foregroundStyle(Palette.fg)
                         Text(kindName(item.kind)).font(.caption).foregroundStyle(Palette.muted)

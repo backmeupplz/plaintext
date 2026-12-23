@@ -205,7 +205,7 @@ export function unsentText(c) {
 const say = (m) => (m.tpl ? t(m.tpl, m.vars?.error ? { ...m.vars, error: t(String(m.vars.error).split(' (plaintext ')[0]) } : m.vars) : t(m.message))
 
 /** An item's tile (UI.md "Icons"): its brand's built-in logo when `brand` names one (a row's `brand`, or `{title,
- *  urls}` for a whole item), else the title's first letter on a tint from the title. Never a site's icon: a browser
+ *  urls, kind, sections}` for a whole item), else the title's first letter on a tint from the title. Never a site's icon: a browser
  *  can't ask a site for one the way DESIGN "Website icons" requires. */
 export function monogram(title, brand) {
   let h = 0

@@ -8,6 +8,7 @@ use adw::prelude::*;
 use gtk::{glib, pango};
 use plaintext_ffi::{FieldData, ItemData, Recipe, SectionData};
 use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 use std::rc::Rc;
 
 /// Whose password: an account's starts on memorable words (it gets typed) and can't be a PIN; an item's starts on
@@ -280,6 +281,24 @@ fn password_editor(model: &Rc<Model>, group: &adw::PreferencesGroup, title: &str
             }
         });
     });
+}
+
+/// The editor's one-line fields, by section and place.
+type Rows = HashMap<(usize, usize), glib::WeakRef<adw::EntryRow>>;
+
+/// After a card's number changed in the editor: its network goes into the Type, and into its row, unless that holds
+/// somebody's own word (`plaintext_ffi::fill_card_type`).
+fn type_from_number(d: &RefCell<ItemData>, rows: &Rows) {
+    let (kind, was) = (d.borrow().kind.clone(), d.borrow().sections.clone());
+    let now = plaintext_ffi::fill_card_type(kind, was.clone());
+    d.borrow_mut().sections = now.clone();
+    for (si, (a, b)) in was.iter().zip(&now).enumerate() {
+        for (fi, (_, f)) in a.fields.iter().zip(&b.fields).enumerate().filter(|(_, (x, y))| x.value != y.value) {
+            if let Some(row) = rows.get(&(si, fi)).and_then(|r| r.upgrade()) {
+                row.set_text(&f.value);
+            }
+        }
+    }
 }
 
 pub const FIELD_KINDS: [(&str, &str); 10] = [
@@ -736,6 +755,8 @@ fn open_editor(parent: &gtk::Widget, model: &Rc<Model>, account: String, vault: 
                 sections.push(SectionData { title: String::new(), fields: vec![] });
             }
             let n = sections.len();
+            // The one-line fields' rows, by section and place: a card's number fills its Type's.
+            let rows: Rc<RefCell<Rows>> = Rc::default();
             for (si, s) in sections.iter().enumerate() {
                 let v = adw::PreferencesGroup::new();
                 v.set_title(&glib::markup_escape_text(&if !s.title.is_empty() { l10n::lookup(&s.title) } else if kind == "login" || kind == "password" { t("More fields").into() } else { t("Details").into() }));
@@ -838,7 +859,14 @@ fn open_editor(parent: &gtk::Widget, model: &Rc<Model>, account: String, vault: 
                     if f.kind == "phone" {
                         e.set_input_purpose(gtk::InputPurpose::Phone);
                     }
-                    e.connect_changed(move |e| set(e.text().to_string()));
+                    rows.borrow_mut().insert((si, fi), e.downgrade());
+                    let number = (f.kind == "card_number").then(|| (dd.clone(), rows.clone()));
+                    e.connect_changed(move |e| {
+                        set(e.text().to_string());
+                        if let Some((dd, rows)) = &number {
+                            type_from_number(dd, &rows.borrow());
+                        }
+                    });
                     let rm = ui::icon_button("list-remove-symbolic", t("Remove field"));
                     rm.connect_clicked(move |_| remove());
                     e.add_suffix(&rm);

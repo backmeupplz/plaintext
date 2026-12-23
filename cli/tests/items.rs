@@ -355,6 +355,33 @@ fn own_kinds() {
     // A built-in kind by its name.
     ok(&url, &key, &["add", "Visa", "--kind", "Credit Card", "--vault", "Work"]);
     assert_eq!(find(&mut alice, &work, "Visa").unwrap().kind, "card");
+    assert!(ok(&url, &key, &["kinds"]).contains("Payment Card") && !ok(&url, &key, &["kinds"]).contains("Credit Card"));
+
+    // A payment card says its network, from its number (DESIGN "Payment cards").
+    ok(&url, &key, &["add", "Daily", "--kind", "Payment Card", "--vault", "Work", "--field", "Number=5555 5555 5555 4444"]);
+    assert_eq!(find(&mut alice, &work, "Daily").unwrap().field("type"), Some("Mastercard"));
+    assert!(ok(&url, &key, &["ls", "--kind", "card"]).lines().any(|l| l.contains("Daily") && l.contains("Mastercard •••• 4444") && !l.contains("5555")));
+    ok(&url, &key, &["edit", "Daily", "--field", "Number=378282246310005"]);
+    assert_eq!(find(&mut alice, &work, "Daily").unwrap().field("type"), Some("American Express"));
+    // Not a digit or a network for an agent that sees names only.
+    let names = Policy { contents: Contents::Names, changes: Changes::None, tags: vec![], ask: false, compare: false };
+    let (blind, _) = alice.new_agent_with("blind", &[(work, names)], false, None, |e| e.to_string()).unwrap();
+    let out = ok(&url, &blind, &["ls", "--kind", "card"]) + &ok(&url, &blind, &["get", "Daily", "--json"]);
+    assert!(out.contains("Daily") && !out.contains("0005") && !out.contains("American"), "{out}");
+    // Set by hand, it stays, the very name the number gave too.
+    ok(&url, &key, &["edit", "Daily", "--field", "Type=American Express"]);
+    ok(&url, &key, &["edit", "Daily", "--field", "Number=4242424242424242"]);
+    assert_eq!(find(&mut alice, &work, "Daily").unwrap().field("type"), Some("American Express"));
+    // Shown for one saved without, and not saved.
+    let mut old = plaintext_client::plaintext_core::item::template("card");
+    old.title = "Old".into();
+    old.sections[0].fields[2].value = "6011111111111117".into();
+    let old_id = plaintext_client::plaintext_core::new_item_id();
+    alice.put_item(&work, old_id, old).unwrap();
+    assert!(ok(&url, &key, &["get", "Old"]).lines().any(|l| l.contains("Type") && l.contains("Discover")));
+    assert_eq!(ok(&url, &key, &["get", "Old", "--field", "Type"]).trim(), "Discover");
+    ok(&url, &key, &["edit", "Old", "--field", "Cardholder name=Alice"]);
+    assert_eq!(find(&mut alice, &work, "Old").unwrap().field("type"), Some(""));
 
     // One in each vault: the item's own vault's counts, and a third vault's item can't tell.
     alice.set_template_here(&work, plaintext_client::plaintext_core::new_item_id(), Some(locker("Work code"))).unwrap();

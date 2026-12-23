@@ -199,8 +199,6 @@
     <string name="t_8bede3eae88d">자격 증명</string>
     <string name="t_21522edbc412">Credential Exchange (.json)</string>
     <string name="t_08054be9d01c">지금은 Credential Exchange를 사용할 수 없어요. 다시 시도하거나, 이전 비밀번호 관리자에서 파일을 내보내 여기서 가져오세요.</string>
-    <string name="t_69ed5aaf1686">신용카드</string>
-    <string name="t_bcbcda5f1479">신용카드</string>
     <string name="t_7d2eea74918a">암호화폐 지갑</string>
     <string name="t_7e580f143686">암호화폐 지갑</string>
     <string name="t_19dff4dad0a7">현재 비밀번호</string>
@@ -623,6 +621,8 @@
     <plurals name="t_f19fa7c9f04b">
         <item quantity="other">좌석 {n}개 결제</item>
     </plurals>
+    <string name="t_2e23c62d89b5">결제 카드</string>
+    <string name="t_2ed387485384">결제 카드</string>
     <string name="t_b37554f695b1">사용자</string>
     <string name="t_d65472b09f41">마침표</string>
     <string name="t_40f073237966">개인</string>
@@ -1208,7 +1208,7 @@
     <string name="t_30e946a2ba7f">먼저 물어봄</string>
     <string name="t_8ab36b6c63c1">첨부 파일은 최대 64MB까지 가능해요</string>
     <string name="t_bdd240c8fe71">은행 계좌</string>
-    <string name="t_2ab0591dbcf5">신용카드</string>
+    <string name="t_2ab0591dbcf5">결제 카드</string>
     <string name="t_420e0a6ca20c">값 비교</string>
     <string name="t_80fc0fa133f4">암호화폐 지갑</string>
     <string name="t_6d613a1ee01e">데이터베이스</string>

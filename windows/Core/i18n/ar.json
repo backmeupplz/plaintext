@@ -222,8 +222,6 @@
 "Creating": "جارٍ الإنشاء",
 "Credential": "بيانات الاعتماد",
 "Credential Exchange (.json)": "Credential Exchange (.json)",
-"Credit Card": "بطاقة ائتمان",
-"Credit Cards": "بطاقات الائتمان",
 "Crypto Wallet": "محفظة عملات مشفّرة",
 "Crypto Wallets": "محافظ العملات المشفّرة",
 "Ctrl+click adds or removes an item, and Shift+click selects a range. Escape goes back to one.": "تضيف Ctrl+نقرة عنصرًا أو تزيله، وتحدد Shift+نقرة نطاقًا. ويعيد Escape التحديد إلى عنصر واحد.",
@@ -738,6 +736,8 @@
 "two": "الدفع مقابل مقعدين على {host}",
 "zero": "الدفع مقابل {n} مقعد على {host}"
 },
+"Payment Card": "بطاقة دفع",
+"Payment Cards": "بطاقات الدفع",
 "People": "الأشخاص",
 "Periods": "نقاط",
 "Personal": "شخصي",

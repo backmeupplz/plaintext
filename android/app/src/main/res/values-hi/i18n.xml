@@ -203,8 +203,6 @@
     <string name="t_8bede3eae88d">क्रेडेंशियल</string>
     <string name="t_21522edbc412">Credential Exchange (.json)</string>
     <string name="t_08054be9d01c">Credential Exchange अभी उपलब्ध नहीं है। फिर से कोशिश करें, या अपने पुराने पासवर्ड मैनेजर से कोई फ़ाइल एक्सपोर्ट करके यहां इंपोर्ट करें।</string>
-    <string name="t_69ed5aaf1686">क्रेडिट कार्ड</string>
-    <string name="t_bcbcda5f1479">क्रेडिट कार्ड</string>
     <string name="t_7d2eea74918a">क्रिप्टो वॉलेट</string>
     <string name="t_7e580f143686">क्रिप्टो वॉलेट</string>
     <string name="t_19dff4dad0a7">मौजूदा पासवर्ड</string>
@@ -636,6 +634,8 @@
         <item quantity="one">{n} सीट का भुगतान करें</item>
         <item quantity="other">{n} सीटों का भुगतान करें</item>
     </plurals>
+    <string name="t_2e23c62d89b5">पेमेंट कार्ड</string>
+    <string name="t_2ed387485384">पेमेंट कार्ड</string>
     <string name="t_b37554f695b1">लोग</string>
     <string name="t_d65472b09f41">डॉट</string>
     <string name="t_40f073237966">निजी</string>

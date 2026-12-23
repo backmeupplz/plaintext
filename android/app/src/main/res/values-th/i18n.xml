@@ -199,8 +199,6 @@
     <string name="t_8bede3eae88d">ข้อมูลรับรอง</string>
     <string name="t_21522edbc412">Credential Exchange (.json)</string>
     <string name="t_08054be9d01c">Credential Exchange ใช้งานไม่ได้ในขณะนี้ ลองอีกครั้ง หรือส่งออกไฟล์จากโปรแกรมจัดการรหัสผ่านเดิมแล้วนำเข้าที่นี่</string>
-    <string name="t_69ed5aaf1686">บัตรเครดิต</string>
-    <string name="t_bcbcda5f1479">บัตรเครดิต</string>
     <string name="t_7d2eea74918a">กระเป๋าเงินคริปโต</string>
     <string name="t_7e580f143686">กระเป๋าเงินคริปโต</string>
     <string name="t_19dff4dad0a7">รหัสผ่านปัจจุบัน</string>
@@ -623,6 +621,8 @@
     <plurals name="t_f19fa7c9f04b">
         <item quantity="other">ชำระเงินสำหรับ {n} ที่นั่ง</item>
     </plurals>
+    <string name="t_2e23c62d89b5">บัตรชำระเงิน</string>
+    <string name="t_2ed387485384">บัตรชำระเงิน</string>
     <string name="t_b37554f695b1">บุคคล</string>
     <string name="t_d65472b09f41">จุด</string>
     <string name="t_40f073237966">ส่วนตัว</string>

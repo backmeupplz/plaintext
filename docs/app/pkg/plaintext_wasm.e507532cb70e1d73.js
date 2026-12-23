@@ -2942,6 +2942,36 @@ export function deviceCode(server, username, secret_key) {
 }
 
 /**
+ * `core::card::fill_type`: an item's sections (JSON) after its card's number changed in the editor.
+ * @param {string} kind
+ * @param {string} sections
+ * @returns {string}
+ */
+export function fillCardType(kind, sections) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(kind, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(sections, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.fillCardType(ptr0, len0, ptr1, len1);
+        deferred3_0 = ret[0];
+        deferred3_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+    }
+}
+
+/**
  * A password from the generator: `{"type":"random","length":20,"digits":true,"symbols":true}`,
  * `{"type":"memorable","words":4,"separator":"-","capitalize":false,"number":false}`
  * (`number` is optional) or `{"type":"pin","length":6}`; or a username, `{"type":"username"}`.
@@ -3019,32 +3049,22 @@ export function isVerifyCode(code) {
 }
 
 /**
- * See `brand`: the logo for an item with this title and these websites, or "".
- * @param {string} title
- * @param {string[]} urls
+ * See `brand`: the logo for an item (as JSON; its `title`, `urls`, `kind` and `sections` are enough), or "".
+ * @param {string} item
  * @returns {string}
  */
-export function itemBrand(title, urls) {
-    let deferred3_0;
-    let deferred3_1;
+export function itemBrand(item) {
+    let deferred2_0;
+    let deferred2_1;
     try {
-        let ptr0, len0, ptr1, len1;
-        try {
-            ptr0 = passStringToWasm0(title, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-            len0 = WASM_VECTOR_LEN;
-            ptr1 = passArrayJsValueToWasm0(urls, wasm.__wbindgen_malloc);
-            len1 = WASM_VECTOR_LEN;
-        } catch (e) {
-            if (ptr1) { wasm.__externref_drop_slice(ptr1, len1); wasm.__wbindgen_free(ptr1, len1 * 4, 4); }
-            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
-            throw e;
-        }
-        const ret = wasm.itemBrand(ptr0, len0, ptr1, len1);
-        deferred3_0 = ret[0];
-        deferred3_1 = ret[1];
+        const ptr0 = passStringToWasm0(item, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.itemBrand(ptr0, len0);
+        deferred2_0 = ret[0];
+        deferred2_1 = ret[1];
         return getStringFromWasm0(ret[0], ret[1]);
     } finally {
-        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
     }
 }
 
@@ -3468,6 +3488,36 @@ export function sealForKey(session_state, output, cred) {
  */
 export function setNewLoginsExact(on) {
     wasm.setNewLoginsExact(on);
+}
+
+/**
+ * `core::card::shown_sections`: an item's sections (JSON) as its page shows them, a card's Type saying its network.
+ * @param {string} kind
+ * @param {string} sections
+ * @returns {string}
+ */
+export function shownSections(kind, sections) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(kind, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(sections, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.shownSections(ptr0, len0, ptr1, len1);
+        deferred3_0 = ret[0];
+        deferred3_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+    }
 }
 
 /**

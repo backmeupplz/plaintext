@@ -235,8 +235,6 @@
 "Creating your account": "Hesabınız oluşturuluyor",
 "Credential": "Kimlik bilgisi",
 "Credential Exchange (.json)": "Credential Exchange (.json)",
-"Credit Card": "Kredi Kartı",
-"Credit Cards": "Kredi Kartları",
 "Crypto Wallet": "Kripto Cüzdanı",
 "Crypto Wallets": "Kripto Cüzdanları",
 "Ctrl+C copies the password, Ctrl+Shift+C the username and Ctrl+Alt+C the one-time code.": "Ctrl+C parolayı, Ctrl+Shift+C kullanıcı adını, Ctrl+Alt+C ise tek kullanımlık kodu kopyalar.",
@@ -733,6 +731,8 @@
 "one": "{n} koltuk için ödeme yap",
 "other": "{n} koltuk için ödeme yap"
 },
+"Payment Card": "Ödeme Kartı",
+"Payment Cards": "Ödeme Kartları",
 "People": "Kişiler",
 "Periods": "Noktalar",
 "Personal": "Kişisel",

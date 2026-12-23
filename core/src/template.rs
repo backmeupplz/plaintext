@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::api::{Hex, safe_text};
-use crate::item::{Field, Item, KINDS, Section};
+use crate::item::{Field, Item, KINDS, Section, kind_called};
 use crate::vault::VaultMeta;
 
 /// In `VaultMeta::extra`: id → template. By id, so changes made on two devices at once merge (`VaultMeta::merge`).
@@ -181,7 +181,7 @@ pub fn put(meta: &mut VaultMeta, id: Hex, t: Template) -> Result<(), &'static st
     if t.name.is_empty() {
         return Err("a template needs a name");
     }
-    if KINDS.iter().any(|(kind, name, _)| same(kind) || same(name)) {
+    if kind_called(&t.name).is_some() {
         return Err("a built-in kind of item has that name");
     }
     if t.fields() > MAX_FIELDS {
@@ -289,7 +289,7 @@ mod tests {
         let l = list(&m);
         assert_eq!(l.iter().map(|(i, t)| (*i, t.name.as_str())).collect::<Vec<_>>(), [(id(1), "Alarm"), (id(2), "zoo")]);
         assert_eq!(l[1].1.sections[0].fields[0].value, "");
-        for (n, t, why) in [(3, " \u{200b}", "needs a name"), (3, "ALARM", "already has"), (3, "Credit card", "built-in"), (3, "ssh_key", "built-in")] {
+        for (n, t, why) in [(3, " \u{200b}", "needs a name"), (3, "ALARM", "already has"), (3, "Payment card", "built-in"), (3, "Credit card", "built-in"), (3, "ssh_key", "built-in")] {
             assert!(put(&mut m, id(n), named(t)).unwrap_err().contains(why), "{t}");
         }
         put(&mut m, id(1), named("alarm")).unwrap();

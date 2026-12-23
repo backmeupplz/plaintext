@@ -203,8 +203,6 @@
     <string name="t_8bede3eae88d">Jeton</string>
     <string name="t_21522edbc412">Credential Exchange (.json)</string>
     <string name="t_08054be9d01c">Credential Exchange n’est pas disponible pour le moment. Réessayez, ou exportez un fichier depuis votre ancien gestionnaire de mots de passe et importez-le ici.</string>
-    <string name="t_69ed5aaf1686">Carte bancaire</string>
-    <string name="t_bcbcda5f1479">Cartes bancaires</string>
     <string name="t_7d2eea74918a">Portefeuille crypto</string>
     <string name="t_7e580f143686">Portefeuilles crypto</string>
     <string name="t_19dff4dad0a7">Mot de passe actuel</string>
@@ -636,6 +634,8 @@
         <item quantity="one">Payer {n} place</item>
         <item quantity="other">Payer {n} places</item>
     </plurals>
+    <string name="t_2e23c62d89b5">Carte de paiement</string>
+    <string name="t_2ed387485384">Cartes de paiement</string>
     <string name="t_b37554f695b1">Personnes</string>
     <string name="t_d65472b09f41">Points</string>
     <string name="t_40f073237966">Personnel</string>

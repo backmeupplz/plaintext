@@ -203,8 +203,6 @@
     <string name="t_8bede3eae88d">Inloggningsuppgift</string>
     <string name="t_21522edbc412">Credential Exchange (.json)</string>
     <string name="t_08054be9d01c">Credential Exchange är inte tillgängligt just nu. Försök igen, eller exportera en fil från din gamla lösenordshanterare och importera den här.</string>
-    <string name="t_69ed5aaf1686">Kreditkort</string>
-    <string name="t_bcbcda5f1479">Kreditkort</string>
     <string name="t_7d2eea74918a">Kryptoplånbok</string>
     <string name="t_7e580f143686">Kryptoplånböcker</string>
     <string name="t_19dff4dad0a7">Nuvarande lösenord</string>
@@ -636,6 +634,8 @@
         <item quantity="one">Betala för {n} plats</item>
         <item quantity="other">Betala för {n} platser</item>
     </plurals>
+    <string name="t_2e23c62d89b5">Betalkort</string>
+    <string name="t_2ed387485384">Betalkort</string>
     <string name="t_b37554f695b1">Personer</string>
     <string name="t_d65472b09f41">Punkter</string>
     <string name="t_40f073237966">Personlig</string>

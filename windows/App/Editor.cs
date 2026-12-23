@@ -142,6 +142,7 @@ sealed class Editor
                 col.Children.Add(Spread(Field(L("One-time code"), d.Totp, x => d = d with { Totp = x }, L("Paste an otpauth:// link or the setup key"), mono: true), scan));
             }
         }
+        boxes.Clear();
         for (var si = 0; si < d.Sections.Length; si++) col.Children.Add(SectionEditor(si));
         var add = new DropDownButton { Content = L("Add field") };
         var menu = new MenuFlyout();
@@ -203,6 +204,9 @@ sealed class Editor
         await dialog.ShowAsync();
     }
 
+    /// <summary>The one-line fields' boxes, by section and place: a card's number fills its Type's.</summary>
+    readonly Dictionary<(int Section, int Field), TextBox> boxes = [];
+
     UIElement SectionEditor(int si)
     {
         var s = d.Sections[si];
@@ -215,10 +219,15 @@ sealed class Editor
             void Set(string value)
             {
                 var fields = d.Sections[si].Fields.ToArray();
+                // A box says it changed as it opens, too: only a card's changed number may say what its Type is.
+                var number = f.Kind == "card_number" && fields[index].Value != value;
                 fields[index] = fields[index] with { Value = value };
                 var sections = d.Sections.ToArray();
                 sections[si] = sections[si] with { Fields = fields };
-                d = d with { Sections = sections };
+                d = d with { Sections = number ? Ffi.FillCardType(d.Kind, sections) : sections };
+                if (!number) return;
+                foreach (var ((at, i), box) in boxes)
+                    if (sections[at].Fields[i].Value != d.Sections[at].Fields[i].Value) box.Text = d.Sections[at].Fields[i].Value;
             }
             var remove = Icon(Symbol.Remove, L("Remove field"), () =>
             {
@@ -242,6 +251,7 @@ sealed class Editor
             {
                 var box = Field(f.Label.Length == 0 ? L("Field") : Lookup(f.Label), f.Value, v => Set(v.ReplaceLineEndings("\n")), f.Kind switch { "date" => "YYYY-MM-DD", "month_year" => "MM/YYYY", _ => null }, mono: f.Kind == "card_number");
                 if (f.Kind == "address") { box.AcceptsReturn = true; box.Text = f.Value; box.TextWrapping = TextWrapping.Wrap; }
+                boxes[(si, index)] = box;
                 editor = Spread(box, remove);
             }
             col.Children.Add(editor);

@@ -18,10 +18,12 @@ pub mod extension;
 pub fn open_link_json(id_hex: &str, blob_b64: &str, key_hex: &str) -> Result<String, &'static str> {
     let id: Hex = id_hex.parse().map_err(|_| "bad_link")?;
     let blob = STANDARD.decode(blob_b64).map_err(|_| "tampered")?;
-    let item = plaintext_core::open_link(&id, &blob, key_hex).map_err(|e| match e {
+    let mut item = plaintext_core::open_link(&id, &blob, key_hex).map_err(|e| match e {
         plaintext_core::Error::BadJson => "unreadable",
         _ => "tampered",
     })?;
+    // To show, as the apps do: a card says its network.
+    item.sections = plaintext_core::card::shown_sections(&item.kind, &item.sections);
     Ok(serde_json::to_string(&item).expect("serializable"))
 }
 
@@ -59,6 +61,12 @@ mod tests {
 
         let json = open_link_json(&id, &blob, &key).unwrap();
         assert_eq!(serde_json::from_str::<Item>(&json).unwrap(), item);
+
+        let mut card = plaintext_core::item::template("card");
+        card.sections[0].fields[2].value = "4242 4242 4242 4242".into();
+        let (l, k) = plaintext_core::create_link(&card, 0, Some(1));
+        let shown: Item = serde_json::from_str(&open_link_json(&l.id.to_string(), &STANDARD.encode(&l.blob.0), &k).unwrap()).unwrap();
+        assert_eq!(shown.field("type"), Some("Visa"));
 
         let wrong = format!("{}{}", &key[..63], if key.ends_with('0') { '1' } else { '0' });
         assert_eq!(open_link_json(&id, &blob, &wrong), Err("tampered"));

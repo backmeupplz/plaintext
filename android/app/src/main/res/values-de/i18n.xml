@@ -203,8 +203,6 @@
     <string name="t_8bede3eae88d">Zugangsdaten</string>
     <string name="t_21522edbc412">Credential Exchange (.json)</string>
     <string name="t_08054be9d01c">Credential Exchange ist gerade nicht verfügbar. Versuch es noch einmal oder exportiere eine Datei aus deinem alten Passwortmanager und importiere sie hier.</string>
-    <string name="t_69ed5aaf1686">Kreditkarte</string>
-    <string name="t_bcbcda5f1479">Kreditkarten</string>
     <string name="t_7d2eea74918a">Krypto-Wallet</string>
     <string name="t_7e580f143686">Krypto-Wallets</string>
     <string name="t_19dff4dad0a7">Aktuelles Passwort</string>
@@ -636,6 +634,8 @@
         <item quantity="one">{n} Platz bezahlen</item>
         <item quantity="other">{n} Plätze bezahlen</item>
     </plurals>
+    <string name="t_2e23c62d89b5">Zahlungskarte</string>
+    <string name="t_2ed387485384">Zahlungskarten</string>
     <string name="t_b37554f695b1">Personen</string>
     <string name="t_d65472b09f41">Punkte</string>
     <string name="t_40f073237966">Persönlich</string>

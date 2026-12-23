@@ -1,6 +1,7 @@
 // lib/fields.js under Node: `node --test extension/test`.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import '../lib/fields.js'
 
 const { classify, profile, value, option } = globalThis.plaintextFields
@@ -203,6 +204,21 @@ test('select options', () => {
   assert.equal(option('cc-exp-month', '07', [{ value: 'jan', text: 'January' }, { value: 'jul', text: 'July' }]), 1)
   assert.equal(option('cc-exp-year', '2029', [{ value: '28', text: '28' }, { value: '29', text: '29' }]), 1)
   assert.equal(option('country', 'Germany', [{ value: 'DE', text: 'Germany' }]), 0)
+  // Card types by any name the network goes by (as core/src/card.rs `menus`).
+  const pick = (type, texts) => texts[option('cc-type', type, texts.map((text) => ({ value: '', text })))] ?? null
+  const shop = ['Select…', 'AMEX', 'Diners', 'MasterCard', 'VISA', 'Visa Electron', 'China UnionPay', 'Ru-Pay']
+  assert.equal(pick('Visa', shop), 'VISA')
+  assert.equal(pick('visa electron', shop), 'Visa Electron')
+  assert.equal(pick('Mastercard', shop), 'MasterCard')
+  assert.equal(pick('American Express', shop), 'AMEX')
+  assert.equal(pick('Diners Club', shop), 'Diners')
+  assert.equal(pick('UnionPay', shop), 'China UnionPay')
+  assert.equal(pick('Chase Visa Signature', shop), 'VISA')
+  assert.equal(pick('JCB', shop), null)
+  assert.equal(pick('mc', ['VI', 'MC', 'AX']), 'MC')
+  assert.equal(pick('Visa', ['Visa credit', 'Visa debit', 'Mastercard']), null)
+  assert.equal(pick('Visa', ['Visa / Mastercard', 'American Express']), null)
+  assert.equal(option('cc-type', 'American Express', [{ value: 'visa', text: 'A' }, { value: 'american-express', text: 'B' }]), 1)
   assert.equal(option('country', 'Narnia', [{ value: 'DE', text: 'Germany' }]), -1)
 })
 
@@ -253,4 +269,16 @@ test('a button that moves a sign-in on, in ten languages, and never one that goe
     assert.ok(!movesOn(s), s)
   assert.ok(signsIn('Вход в аккаунт') && signsIn('Anmeldung') && signsIn('Sign in to GitHub') && !signsIn('Design'))
   assert.ok(signingUp('Регистрация') && signingUp('Créer un compte') && signingUp('Sign up') && !signingUp('Sign in'))
+})
+
+test('the networks have the spellings core/src/card.rs has', () => {
+  const read = (path, from, to) => {
+    const text = readFileSync(new URL(path, import.meta.url), 'utf8')
+    return text.slice(text.indexOf(from), text.indexOf(to, text.indexOf(from)))
+  }
+  const words = (row) => [...row.matchAll(/["']([^"']+)["']/g)].map((m) => m[1])
+  const core = [...read('../../core/src/card.rs', 'const SPELLINGS', '\n];').matchAll(/\("[^"]+", &(\[.*?\]), &(\[.*?\])\)/g)].map((m) => [words(m[1]), words(m[2])])
+  const ours = [...read('../lib/fields.js', 'const NETWORKS', '\n  ]\n').matchAll(/\[(\[.*?\]), (\[.*?\])\]/g)].map((m) => [words(m[1]), words(m[2])])
+  assert.equal(core.length, 16)
+  assert.deepEqual(ours, core)
 })

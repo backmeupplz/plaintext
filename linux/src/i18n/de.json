@@ -235,8 +235,6 @@
 "Creating your account": "Dein Konto wird erstellt",
 "Credential": "Zugangsdaten",
 "Credential Exchange (.json)": "Credential Exchange (.json)",
-"Credit Card": "Kreditkarte",
-"Credit Cards": "Kreditkarten",
 "Crypto Wallet": "Krypto-Wallet",
 "Crypto Wallets": "Krypto-Wallets",
 "Ctrl+C copies the password, Ctrl+Shift+C the username and Ctrl+Alt+C the one-time code.": "Strg+C kopiert das Passwort, Strg+Umschalt+C den Benutzernamen und Strg+Alt+C den Einmalcode.",
@@ -733,6 +731,8 @@
 "one": "{n} Platz bezahlen",
 "other": "{n} Plätze bezahlen"
 },
+"Payment Card": "Zahlungskarte",
+"Payment Cards": "Zahlungskarten",
 "People": "Personen",
 "Periods": "Punkte",
 "Personal": "Persönlich",

@@ -117,7 +117,7 @@ sealed class InboxPage
         switch (e.Content)
         {
             case InboxContent.Item { ItemValue: var item }:
-                col.Children.Add(Row(12, Icons.Tile(model, item.Title, Ffi.ItemBrand(item.Title, item.Urls), account, "", 36), Col(0, T(Text.Untitled(item.Title), 15), Muted(Text.KindName(item.Kind), 12)).Also(c => c.VerticalAlignment = VerticalAlignment.Center)));
+                col.Children.Add(Row(12, Icons.Tile(model, item.Title, Ffi.ItemBrand(item.Title, item.Urls, item.Kind, item.Sections), account, "", 36), Col(0, T(Text.Untitled(item.Title), 15), Muted(Text.KindName(item.Kind), 12)).Also(c => c.VerticalAlignment = VerticalAlignment.Center)));
                 var save = new MenuFlyout();
                 foreach (var v in model.Writable(account))
                 {

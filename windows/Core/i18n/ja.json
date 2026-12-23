@@ -202,8 +202,6 @@
 "Creating": "作成しています",
 "Credential": "認証情報",
 "Credential Exchange (.json)": "Credential Exchange (.json)",
-"Credit Card": "クレジットカード",
-"Credit Cards": "クレジットカード",
 "Crypto Wallet": "暗号資産ウォレット",
 "Crypto Wallets": "暗号資産ウォレット",
 "Ctrl+click adds or removes an item, and Shift+click selects a range. Escape goes back to one.": "Ctrl+クリックでアイテムを追加・解除し、Shift+クリックで範囲を選択します。Escapeで1つの選択に戻ります。",
@@ -663,6 +661,8 @@
 "Pay for {n} seats at {host}": {
 "other": "{host}で{n}席分を支払う"
 },
+"Payment Card": "支払いカード",
+"Payment Cards": "支払いカード",
 "People": "ユーザー",
 "Periods": "ピリオド",
 "Personal": "パーソナル",
@@ -1240,7 +1240,7 @@
 "asks you first": "事前に確認",
 "attachments can be up to 64 MB": "添付ファイルは64 MBまでです",
 "bank": "銀行口座",
-"card": "クレジットカード",
+"card": "支払いカード",
 "compares values": "値を比較",
 "crypto_wallet": "暗号資産ウォレット",
 "database": "データベース",

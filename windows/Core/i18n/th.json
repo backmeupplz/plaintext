@@ -202,8 +202,6 @@
 "Creating": "กำลังสร้าง",
 "Credential": "ข้อมูลรับรอง",
 "Credential Exchange (.json)": "Credential Exchange (.json)",
-"Credit Card": "บัตรเครดิต",
-"Credit Cards": "บัตรเครดิต",
 "Crypto Wallet": "กระเป๋าเงินคริปโต",
 "Crypto Wallets": "กระเป๋าเงินคริปโต",
 "Ctrl+click adds or removes an item, and Shift+click selects a range. Escape goes back to one.": "Ctrl+คลิกเพื่อเพิ่มหรือนำรายการออก และ Shift+คลิกเพื่อเลือกเป็นช่วง Escape จะกลับไปเลือกรายการเดียว",
@@ -663,6 +661,8 @@
 "Pay for {n} seats at {host}": {
 "other": "ชำระเงินสำหรับ {n} ที่นั่งที่ {host}"
 },
+"Payment Card": "บัตรชำระเงิน",
+"Payment Cards": "บัตรชำระเงิน",
 "People": "บุคคล",
 "Periods": "จุด",
 "Personal": "ส่วนตัว",

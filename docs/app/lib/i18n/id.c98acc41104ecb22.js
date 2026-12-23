@@ -214,8 +214,6 @@ export default {
 "Created {date}": "Dibuat {date}",
 "Credential": "Kredensial",
 "Credential Exchange (.json)": "Credential Exchange (.json)",
-"Credit Card": "Kartu Kredit",
-"Credit Cards": "Kartu Kredit",
 "Crypto Wallet": "Dompet Kripto",
 "Crypto Wallets": "Dompet Kripto",
 "Ctrl+click adds or removes an item, and Shift+click selects a range. Escape goes back to one.": "Ctrl+klik menambah atau menghapus item dari pilihan, dan Shift+klik memilih rentang. Escape kembali ke satu item.",
@@ -680,6 +678,8 @@ export default {
 "Pay for {n} seats at {host}": {
 "other": "Bayar {n} kursi di {host}"
 },
+"Payment Card": "Kartu Pembayaran",
+"Payment Cards": "Kartu Pembayaran",
 "People": "Orang",
 "People are found by their exact username on {server}.": "Orang dicari berdasarkan nama pengguna persisnya di {server}.",
 "People on this server": "Orang di server ini",

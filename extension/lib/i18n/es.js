@@ -221,8 +221,6 @@ export default {
 "Created {date}": "Creado el {date}",
 "Credential": "Credencial",
 "Credential Exchange (.json)": "Credential Exchange (.json)",
-"Credit Card": "Tarjeta de crédito",
-"Credit Cards": "Tarjetas de crédito",
 "Crypto Wallet": "Cartera de criptomonedas",
 "Crypto Wallets": "Carteras de criptomonedas",
 "Ctrl+click adds or removes an item, and Shift+click selects a range. Escape goes back to one.": "Ctrl+clic añade o quita un elemento, y Mayús+clic selecciona un rango. Esc vuelve a uno solo.",
@@ -698,6 +696,8 @@ export default {
 "one": "Pagar {n} puesto en {host}",
 "other": "Pagar {n} puestos en {host}"
 },
+"Payment Card": "Tarjeta de pago",
+"Payment Cards": "Tarjetas de pago",
 "People": "Personas",
 "People are found by their exact username on {server}.": "Las personas se buscan por su nombre de usuario exacto en {server}.",
 "People on this server": "Personas en este servidor",

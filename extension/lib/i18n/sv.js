@@ -221,8 +221,6 @@ export default {
 "Created {date}": "Skapat {date}",
 "Credential": "Inloggningsuppgift",
 "Credential Exchange (.json)": "Credential Exchange (.json)",
-"Credit Card": "Kreditkort",
-"Credit Cards": "Kreditkort",
 "Crypto Wallet": "Kryptoplånbok",
 "Crypto Wallets": "Kryptoplånböcker",
 "Ctrl+click adds or removes an item, and Shift+click selects a range. Escape goes back to one.": "Ctrl+klick lägger till eller tar bort ett objekt, och Skift+klick markerar ett intervall. Escape går tillbaka till ett.",
@@ -698,6 +696,8 @@ export default {
 "one": "Betala för {n} plats på {host}",
 "other": "Betala för {n} platser på {host}"
 },
+"Payment Card": "Betalkort",
+"Payment Cards": "Betalkort",
 "People": "Personer",
 "People are found by their exact username on {server}.": "Personer hittas via sitt exakta användarnamn på {server}.",
 "People on this server": "Personer på den här servern",

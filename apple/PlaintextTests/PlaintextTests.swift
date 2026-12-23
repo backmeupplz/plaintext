@@ -100,12 +100,12 @@ final class PlaintextTests: XCTestCase {
     /// layers too.
     @MainActor
     func testBrandTiles() throws {
-        XCTAssertEqual(itemBrand(title: "Work", urls: ["https://accounts.google.com/"]), "google")
+        XCTAssertEqual(itemBrand(title: "Work", urls: ["https://accounts.google.com/"], kind: "login", sections: []), "google")
         let g = try XCTUnwrap(Brands.tile("google", dark: true))
         XCTAssertFalse(g.layers.isEmpty)
         for l in g.layers { XCTAssertNotNil(Brands.path(l.path)) }
         for site in ["https://telegram.org", "https://github.com", "https://netflix.com", "https://figma.com", "https://apple.com"] {
-            let tile = try XCTUnwrap(Brands.tile(itemBrand(title: "", urls: [site]), dark: false), site)
+            let tile = try XCTUnwrap(Brands.tile(itemBrand(title: "", urls: [site], kind: "login", sections: []), dark: false), site)
             XCTAssertNotNil(Brands.path(tile.path), site)
         }
         XCTAssertNil(Brands.path("M1,2 A3,4"))
@@ -141,6 +141,14 @@ final class PlaintextTests: XCTestCase {
 
     func testTemplatesAndKinds() {
         XCTAssertEqual(itemKinds().first?.id, "login")
+        // A card's number says its network (DESIGN "Payment cards"), unless somebody did.
+        var card = itemTemplate(kind: "card").sections
+        card[0].fields[2].value = "4242424242424242"
+        XCTAssertEqual(shownSections(kind: "card", sections: card)[0].fields[1].value, "Visa")
+        XCTAssertEqual(itemBrand(title: "Daily", urls: [], kind: "card", sections: card), "visa")
+        XCTAssertEqual(fillCardType(kind: "card", sections: card)[0].fields[1].value, "Visa")
+        card[0].fields[1].value = "Company"
+        XCTAssertEqual(fillCardType(kind: "card", sections: card)[0].fields[1].value, "Company")
         XCTAssertTrue(itemTemplate(kind: "card").sections.flatMap(\.fields).contains { $0.kind == "card_number" })
         XCTAssertEqual(kindIcon("wifi"), "wifi")
         XCTAssertNotNil(totpCode(spec: "otpauth://totp/x?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"))

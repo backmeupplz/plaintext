@@ -403,9 +403,6 @@
  "Credential": "자격 증명",
  "Credential Exchange (.json)": "Credential Exchange (.json)",
  "Credential Exchange isn't available right now. Try again, or export a file from your old password manager and import it here.": "지금은 Credential Exchange를 사용할 수 없어요. 다시 시도하거나, 이전 비밀번호 관리자에서 파일을 내보내 여기서 가져오세요.",
- "Credit Card": "신용카드",
- "Credit Cards": "신용카드",
- "Credit card": "신용카드",
  "Crypto Wallet": "암호화폐 지갑",
  "Crypto Wallets": "암호화폐 지갑",
  "Crypto wallet": "암호화폐 지갑",
@@ -1195,6 +1192,9 @@
  "Pay for {n} seats at {host}": {
   "other": "{host}에서 좌석 {n}개 결제"
  },
+ "Payment Card": "결제 카드",
+ "Payment Cards": "결제 카드",
+ "Payment card": "결제 카드",
  "People": "사용자",
  "People are found by their exact username on {server}.": "{server}에서는 정확한 사용자 이름으로 사람을 찾아요.",
  "People on this server": "이 서버의 사용자",
@@ -2483,7 +2483,7 @@
  "asks you first": "먼저 물어봄",
  "attachments can be up to 64 MB": "첨부 파일은 최대 64MB까지 가능해요",
  "bank": "은행 계좌",
- "card": "신용카드",
+ "card": "결제 카드",
  "compares values": "값 비교",
  "copy your Emergency Kit": "비상 키트 복사",
  "couldn't reach the server": "서버에 연결하지 못했어요",

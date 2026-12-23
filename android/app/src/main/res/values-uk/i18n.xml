@@ -211,8 +211,6 @@
     <string name="t_8bede3eae88d">Облікові дані</string>
     <string name="t_21522edbc412">Credential Exchange (.json)</string>
     <string name="t_08054be9d01c">Credential Exchange зараз недоступний. Спробуйте ще раз або експортуйте файл зі старого менеджера паролів та імпортуйте його сюди.</string>
-    <string name="t_69ed5aaf1686">Банківська картка</string>
-    <string name="t_bcbcda5f1479">Банківські картки</string>
     <string name="t_7d2eea74918a">Криптогаманець</string>
     <string name="t_7e580f143686">Криптогаманці</string>
     <string name="t_19dff4dad0a7">Поточний пароль</string>
@@ -662,6 +660,8 @@
         <item quantity="one">Оплатити {n} місце</item>
         <item quantity="other">Оплатити {n} місця</item>
     </plurals>
+    <string name="t_2e23c62d89b5">Платіжна картка</string>
+    <string name="t_2ed387485384">Платіжні картки</string>
     <string name="t_b37554f695b1">Люди</string>
     <string name="t_d65472b09f41">Крапки</string>
     <string name="t_40f073237966">Особистий</string>

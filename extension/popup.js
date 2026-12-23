@@ -606,6 +606,7 @@ const KINDS = new Set('login password note card identity document ssh_key api_cr
 const IMPORTED = new Map([['ssn', 'Social Security Number'], ['email', 'Email']])
 /** As `core::template::own_kind` shows one: without hidden characters, and an id as words. */
 function kindName(kind = '') {
+  if (kind === 'card') return lower(t('Payment Card'))
   if (KINDS.has(kind)) return t(kind)
   const k = [...kind.slice(0, 1000)].slice(0, 60).join('').replace(/[^\P{C}\u200c\u200d]/gu, '').trim()
   return IMPORTED.get(k) ?? (k.includes('_') && /^[a-z\d_]+$/.test(k) ? k[0].toUpperCase() + k.slice(1).replaceAll('_', ' ') : k || t('item'))
@@ -647,7 +648,7 @@ async function render(list) {
 }
 
 function row(r, data) {
-  const secondary = [r.username, data.several ? r.account_name || r.account : null].filter(Boolean).join(' · ') || vaultName({ name: r.vault_name })
+  const secondary = [r.username || r.subtitle, data.several ? r.account_name || r.account : null].filter(Boolean).join(' · ') || vaultName({ name: r.vault_name })
   const actions = el('div', { class: 'row-actions' })
   if (canFill(r)) actions.append(el('button', { class: 'primary small', type: 'button', onclick: (e) => (e.stopPropagation(), fillItem(r, e.currentTarget)) }, t('Fill')))
   if (r.username) actions.append(iconButton('user', t('Copy username for {title}', { title: r.title }), (e) => (e.stopPropagation(), copy(r.username, say))))

@@ -235,8 +235,6 @@
 "Creating your account": "Skapar ditt konto",
 "Credential": "Inloggningsuppgift",
 "Credential Exchange (.json)": "Credential Exchange (.json)",
-"Credit Card": "Kreditkort",
-"Credit Cards": "Kreditkort",
 "Crypto Wallet": "Kryptoplånbok",
 "Crypto Wallets": "Kryptoplånböcker",
 "Ctrl+C copies the password, Ctrl+Shift+C the username and Ctrl+Alt+C the one-time code.": "Ctrl+C kopierar lösenordet, Ctrl+Skift+C användarnamnet och Ctrl+Alt+C engångskoden.",
@@ -733,6 +731,8 @@
 "one": "Betala för {n} plats",
 "other": "Betala för {n} platser"
 },
+"Payment Card": "Betalkort",
+"Payment Cards": "Betalkort",
 "People": "Personer",
 "Periods": "Punkter",
 "Personal": "Personlig",

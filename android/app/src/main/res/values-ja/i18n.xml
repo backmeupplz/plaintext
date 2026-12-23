@@ -199,8 +199,6 @@
     <string name="t_8bede3eae88d">認証情報</string>
     <string name="t_21522edbc412">Credential Exchange (.json)</string>
     <string name="t_08054be9d01c">現在Credential Exchangeを利用できません。もう一度試すか、以前のパスワードマネージャーからファイルを書き出して、ここで読み込んでください。</string>
-    <string name="t_69ed5aaf1686">クレジットカード</string>
-    <string name="t_bcbcda5f1479">クレジットカード</string>
     <string name="t_7d2eea74918a">暗号資産ウォレット</string>
     <string name="t_7e580f143686">暗号資産ウォレット</string>
     <string name="t_19dff4dad0a7">現在のパスワード</string>
@@ -623,6 +621,8 @@
     <plurals name="t_f19fa7c9f04b">
         <item quantity="other">{n}席分を支払う</item>
     </plurals>
+    <string name="t_2e23c62d89b5">支払いカード</string>
+    <string name="t_2ed387485384">支払いカード</string>
     <string name="t_b37554f695b1">ユーザー</string>
     <string name="t_d65472b09f41">ピリオド</string>
     <string name="t_40f073237966">パーソナル</string>
@@ -1208,7 +1208,7 @@
     <string name="t_30e946a2ba7f">事前に確認</string>
     <string name="t_8ab36b6c63c1">添付ファイルは64 MBまでです</string>
     <string name="t_bdd240c8fe71">銀行口座</string>
-    <string name="t_2ab0591dbcf5">クレジットカード</string>
+    <string name="t_2ab0591dbcf5">支払いカード</string>
     <string name="t_420e0a6ca20c">値を比較</string>
     <string name="t_80fc0fa133f4">暗号資産ウォレット</string>
     <string name="t_6d613a1ee01e">データベース</string>

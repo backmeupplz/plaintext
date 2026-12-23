@@ -214,8 +214,6 @@ export default {
 "Created {date}": "Đã tạo {date}",
 "Credential": "Thông tin xác thực",
 "Credential Exchange (.json)": "Credential Exchange (.json)",
-"Credit Card": "Thẻ tín dụng",
-"Credit Cards": "Thẻ tín dụng",
 "Crypto Wallet": "Ví tiền mã hóa",
 "Crypto Wallets": "Ví tiền mã hóa",
 "Ctrl+click adds or removes an item, and Shift+click selects a range. Escape goes back to one.": "Ctrl+nhấp để thêm hoặc bỏ một mục, và Shift+nhấp để chọn một dải. Escape để quay về một mục.",
@@ -680,6 +678,8 @@ export default {
 "Pay for {n} seats at {host}": {
 "other": "Thanh toán {n} chỗ tại {host}"
 },
+"Payment Card": "Thẻ thanh toán",
+"Payment Cards": "Thẻ thanh toán",
 "People": "Người dùng",
 "People are found by their exact username on {server}.": "Mọi người được tìm theo tên người dùng chính xác trên {server}.",
 "People on this server": "Người dùng trên máy chủ này",
@@ -1363,7 +1363,7 @@ export default {
 "asks you first": "hỏi bạn trước",
 "attachments can be up to 64 MB": "tệp đính kèm tối đa 64 MB",
 "bank": "tài khoản ngân hàng",
-"card": "thẻ tín dụng",
+"card": "thẻ thanh toán",
 "compares values": "so sánh giá trị",
 "couldn't reach the server": "không kết nối được máy chủ",
 "crypto_wallet": "ví tiền mã hóa",

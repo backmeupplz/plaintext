@@ -200,6 +200,10 @@ pub fn merged(keep: &Item, others: &[(Hex, &Item)], now_ms: u64) -> (Item, Vec<S
                 } else {
                     format!("field {} from {id}: fills an empty {0}, or kept as {0} (from {from}) if different", f.label)
                 });
+                // What its number says of its network, which comes along: next to `keep`'s own number it would be wrong.
+                if next.kind == "card" && plaintext_core::card::told(o, f) {
+                    continue;
+                }
                 let value = |(a, b): (usize, usize)| next.sections[a].fields[b].value.clone();
                 if f.value.is_empty() || same.iter().any(|&p| value(p) == f.value) {
                     // The same value: concealed here if it was there.
@@ -217,6 +221,10 @@ pub fn merged(keep: &Item, others: &[(Hex, &Item)], now_ms: u64) -> (Item, Vec<S
                 if let Some(&(a, b)) = same.iter().find(|&&p| value(p).is_empty()) {
                     // The stricter kind of the two: a value concealed in either stays concealed.
                     next.sections[a].fields[b].value.clone_from(&f.value);
+                    // A card's Type the number said goes on following it, `keep`'s here.
+                    if let Some(v) = f.extra.get(plaintext_core::card::FROM_NUMBER) {
+                        next.sections[a].fields[b].extra.insert(plaintext_core::card::FROM_NUMBER.into(), v.clone());
+                    }
                     if SECRET_KINDS.contains(&f.kind.as_str()) && !SECRET_KINDS.contains(&next.sections[a].fields[b].kind.as_str()) {
                         next.sections[a].fields[b].kind.clone_from(&f.kind);
                     }
@@ -1022,6 +1030,30 @@ mod tests {
         let (m3, _) = merged(&Item { username: "keep".into(), ..Default::default() }, &[(c, &Item { title: "T\nx".into(), username: "u\nguess\u{2028}".into(), ..Default::default() })], 100);
         assert_eq!(m3.notes, "Merged from T x\nusername: u guess");
         assert_eq!(plan.iter().filter(|l| l.starts_with("notes")).collect::<Vec<_>>(), again.iter().filter(|l| l.starts_with("notes")).collect::<Vec<_>>());
+
+        // What a card's number said its Type is doesn't end up on a card with another number, which says its own.
+        let card = |title: &str, kind: &str, number: &str| {
+            let mut it = plaintext_core::item::template("card");
+            it.title = title.into();
+            it.sections[0].fields[1].value = kind.into();
+            it.sections[0].fields[2].value = number.into();
+            it
+        };
+        let mut told = card("Dup", "", "4242424242424242");
+        plaintext_core::card::fill_type("card", &mut told.sections);
+        let types = |m: &Item| m.sections[0].fields.iter().filter(|f| f.label.starts_with("Type")).map(|f| f.value.clone()).collect::<Vec<_>>();
+        let (m, _) = merged(&card("Mine", "", "5555555555554444"), &[(a, &told)], 100);
+        assert_eq!((types(&m), m.subtitle()), (vec![String::new()], "Mastercard •••• 4444".into()));
+        let (m, _) = merged(&card("Mine", "", ""), &[(a, &told)], 100);
+        assert_eq!(m.subtitle(), "Visa •••• 4242");
+        // Nor from one whose number a share left out.
+        let mut part = told.clone();
+        part.sections[0].fields[2].value.clear();
+        let (m, _) = merged(&card("Mine", "", "5555555555554444"), &[(a, &part)], 100);
+        assert_eq!(m.subtitle(), "Mastercard •••• 4444");
+        // Somebody's own word does.
+        let (m, _) = merged(&card("Mine", "", "5555555555554444"), &[(a, &card("Dup", "Company card", "4242424242424242"))], 100);
+        assert_eq!(types(&m), ["Company card"]);
 
         // The whole plan is the same whether values are equal, different or empty: no comparison of secrets.
         let with = |v: &str| Item { title: "Dup".into(), password: format!("pw{v}"), totp: format!("T{v}"), sections: vec![Section { title: String::new(), fields: vec![field("PIN", v), field("New", v)] }], ..Default::default() };

@@ -179,7 +179,7 @@ const unreadable = () => state('bad', t("This item couldn't be shown"), t("It wa
 // ---------- The item ----------
 
 const KINDS = {
-  login: /* i18n */ 'Login', password: /* i18n */ 'Password', note: /* i18n */ 'Secure note', card: /* i18n */ 'Credit card', identity: /* i18n */ 'Identity', document: /* i18n */ 'Document',
+  login: /* i18n */ 'Login', password: /* i18n */ 'Password', note: /* i18n */ 'Secure note', card: /* i18n */ 'Payment card', identity: /* i18n */ 'Identity', document: /* i18n */ 'Document',
   bank: /* i18n */ 'Bank account', database: /* i18n */ 'Database', server: /* i18n */ 'Server', ssh_key: /* i18n */ 'SSH key', api_credential: /* i18n */ 'API credential',
   wifi: /* i18n */ 'Wi-Fi', passport: /* i18n */ 'Passport', license: /* i18n */ "Driver's license", membership: /* i18n */ 'Membership', crypto_wallet: /* i18n */ 'Crypto wallet',
   // A 1Password import's kinds whose ids don't look like one (`core::template::own_kind`).

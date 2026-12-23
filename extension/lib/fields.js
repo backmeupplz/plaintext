@@ -237,6 +237,45 @@ globalThis.plaintextFields = (() => {
     return ''
   }
 
+  // The card networks as core/src/card.rs spells them (SPELLINGS): the names each goes by, which count inside a longer
+  // text too ("Visa Classic"), then the short codes, which count only by themselves. An item's type comes worked out
+  // from its number by the Rust (`shown_sections`); this only finds it in a page's menu, as `card::option` does.
+  const NETWORKS = [
+    [['visa'], ['vi', 'vs']],
+    [['mastercard', 'master card'], ['mc', 'master']],
+    [['maestro'], []],
+    [['american express', 'americanexpress', 'amex'], ['ax', 'ae', 'amx']],
+    [['rupay'], ['ru']],
+    [['discover'], ['di', 'ds', 'disc']],
+    [['diners club', 'dinersclub', 'diners'], ['dc', 'din', 'dn']],
+    [['jcb'], ['jc']],
+    [['unionpay', 'union pay', '银联', '銀聯'], ['up', 'cup']],
+    [['mir', 'мир'], []],
+    [['elo'], []],
+    [['verve'], []],
+    [['troy'], []],
+    [['hipercard'], []],
+    [['hiper'], []],
+    [['dankort'], []],
+  ]
+  const plain = (s) => String(s ?? '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).join(' ')
+  const namedNetwork = (s) => NETWORKS.find(([names, codes]) => names.includes(plain(s)) || codes.includes(plain(s)))
+  /** The one network a text names, or undefined. */
+  function network(s) {
+    const all = NETWORKS.filter(([names]) => names.some((n) => ` ${plain(s)} `.includes(` ${n} `)))
+    return namedNetwork(s) ?? (all.length === 1 ? all[0] : undefined)
+  }
+  /** Of a menu of card types, the option for `text`'s network, by any of its names; -1 when several are ("Visa credit",
+   *  "Visa debit"), as a number can't tell which. */
+  function networkOption(text, options) {
+    const n = network(text)
+    if (!n) return -1
+    const just = options.findIndex((o) => namedNetwork(o.text) === n || namedNetwork(o.value) === n)
+    if (just >= 0) return just
+    const hits = options.map((o, i) => (network(o.text) === n ? i : -1)).filter((i) => i >= 0)
+    return hits.length === 1 ? hits[0] : -1
+  }
+
   const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december']
   /** Which of a select's `options` ([{ value, text }]) to pick for `text` of `token`, or -1. */
   function option(token, text, options) {
@@ -248,6 +287,7 @@ globalThis.plaintextFields = (() => {
     }
     if (token === 'cc-exp-year') want.push(text.length === 4 ? text.slice(2) : `20${text}`)
     const exact = options.findIndex((o) => want.includes(norm(o.value)) || want.includes(norm(o.text)))
+    if (token === 'cc-type' && exact < 0) return networkOption(text, options)
     if (exact >= 0 || token !== 'cc-exp-month') return exact
     // "01 - January" and the like.
     return options.findIndex((o) => new RegExp(`^0?${Number(text)}\\b`).test(norm(o.text)))

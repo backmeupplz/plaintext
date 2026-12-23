@@ -136,7 +136,7 @@ fn entry(m: &Rc<Model>, account: &str, e: &InboxEntry) -> gtk::Widget {
         InboxContent::Item { item } => {
             let row = hbox(12);
             // Someone else's item: its built-in logo, never a fetch.
-            row.append(&crate::icons::tile(m, &item.title, &plaintext_ffi::item_brand(item.title.clone(), item.urls.clone()), account, "", 36, false));
+            row.append(&crate::icons::tile(m, &item.title, &plaintext_ffi::item_brand(item.title.clone(), item.urls.clone(), item.kind.clone(), item.sections.clone()), account, "", 36, false));
             let words = vbox(2);
             words.set_valign(gtk::Align::Center);
             words.append(&label(if item.title.is_empty() { t("Untitled") } else { &item.title }, &[]));

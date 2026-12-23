@@ -134,7 +134,8 @@ use plaintext_client::plaintext_core::item::SECRET_KINDS;
 fn hide(item: &Item, vault: &str) -> Value {
     let reference = |f: &str| format!("pt://{vault}/{}/{f}", item.title);
     let mut fields = vec![];
-    for s in &item.sections {
+    // A card's network isn't a secret, though its number is.
+    for s in &plaintext_client::plaintext_core::card::shown_sections(&item.kind, &item.sections) {
         for f in &s.fields {
             let v = if SECRET_KINDS.contains(&f.kind.as_str()) { json!({"secret": reference(&f.label)}) } else { json!(f.value) };
             fields.push(json!({"label": f.label, "value": v}));

@@ -242,7 +242,7 @@ internal sealed class Clients(Model model, IClientPrompts prompts)
                     {
                         ["title"] = d.Title, ["kind"] = d.Kind, ["username"] = d.Username, ["password"] = d.Password, ["totp"] = d.Totp,
                         ["urls"] = new JsonArray([.. d.Urls.Select(u => (JsonNode?)u)]), ["notes"] = d.Notes, ["conceal_notes"] = d.ConcealNotes,
-                        ["sections"] = new JsonArray([.. d.Sections.Select(s => (JsonNode?)new JsonObject
+                        ["sections"] = new JsonArray([.. Ffi.ShownSections(d.Kind, d.Sections).Select(s => (JsonNode?)new JsonObject
                         {
                             ["title"] = s.Title,
                             ["fields"] = new JsonArray([.. s.Fields.Select(f => (JsonNode?)new JsonObject { ["label"] = f.Label, ["value"] = f.Value, ["type"] = f.Kind })]),

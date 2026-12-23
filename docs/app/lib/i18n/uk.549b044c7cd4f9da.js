@@ -235,8 +235,6 @@ export default {
 "Created {date}": "Створено {date}",
 "Credential": "Облікові дані",
 "Credential Exchange (.json)": "Credential Exchange (.json)",
-"Credit Card": "Банківська картка",
-"Credit Cards": "Банківські картки",
 "Crypto Wallet": "Криптогаманець",
 "Crypto Wallets": "Криптогаманці",
 "Ctrl+click adds or removes an item, and Shift+click selects a range. Escape goes back to one.": "Ctrl+клацання додає або прибирає запис, а Shift+клацання виділяє діапазон. Escape повертає до одного запису.",
@@ -734,6 +732,8 @@ export default {
 "one": "Оплатити {n} місце на {host}",
 "other": "Оплатити {n} місця на {host}"
 },
+"Payment Card": "Платіжна картка",
+"Payment Cards": "Платіжні картки",
 "People": "Люди",
 "People are found by their exact username on {server}.": "Людей шукають за точним іменем користувача на {server}.",
 "People on this server": "Люди на цьому сервері",

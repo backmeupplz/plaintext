@@ -206,8 +206,6 @@
 "Creating": "Oluşturuluyor",
 "Credential": "Kimlik bilgisi",
 "Credential Exchange (.json)": "Credential Exchange (.json)",
-"Credit Card": "Kredi Kartı",
-"Credit Cards": "Kredi Kartları",
 "Crypto Wallet": "Kripto Cüzdanı",
 "Crypto Wallets": "Kripto Cüzdanları",
 "Ctrl+click adds or removes an item, and Shift+click selects a range. Escape goes back to one.": "Ctrl+tıklama bir öğe ekler veya çıkarır, Shift+tıklama ise bir aralık seçer. Escape tek öğeye geri döner.",
@@ -678,6 +676,8 @@
 "one": "{host} üzerinde {n} koltuk için ödeme yap",
 "other": "{host} üzerinde {n} koltuk için ödeme yap"
 },
+"Payment Card": "Ödeme Kartı",
+"Payment Cards": "Ödeme Kartları",
 "People": "Kişiler",
 "Periods": "Noktalar",
 "Personal": "Kişisel",

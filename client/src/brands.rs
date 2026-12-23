@@ -2,7 +2,8 @@
 //! site, or a brand's name is in its title, with no network at all. `brands/brands.json` comes from
 //! `tools/brands.py` (Simple Icons, with Font Awesome Free for brands that left it; `brands/LICENSE.md`).
 
-use plaintext_core::site;
+use plaintext_core::item::Item;
+use plaintext_core::{card, site};
 use serde::Deserialize;
 use std::collections::HashMap;
 use std::sync::OnceLock;
@@ -99,6 +100,16 @@ pub fn brand_for(title: &str, urls: &[String]) -> Option<&'static Brand> {
     i.names.get(&words.join(" ")).map(|&b| &i.brands[b])
 }
 
+/// The logo of a whole item: `brand_for` its title and websites, else for a payment card its network's, where there's one
+/// we may ship.
+pub fn brand_of(it: &Item) -> Option<&'static Brand> {
+    brand_for(&it.title, &it.urls).or_else(|| {
+        let network = card::mentioned(&card::shown_type(&it.kind, &it.sections))?;
+        let i = index();
+        i.names.get(&words_of(network).join(" ")).map(|&b| &i.brands[b])
+    })
+}
+
 /// How a brand's tile is drawn, the same in every app: the brand's color, the logo in white on dark colors and in
 /// near-black on light ones. On a background it would vanish into (black brands in dark mode, white and yellow ones
 /// in light mode) the tile gets a border, and black brands a lifted grey in dark mode.
@@ -190,6 +201,25 @@ mod tests {
         // Whole words only.
         assert_eq!(slug("googlers", &[]), None);
         assert_eq!(slug("Myawsome site", &[]), None);
+    }
+
+    #[test]
+    fn by_card() {
+        let of = |title: &str, kind: &str, number: &str| {
+            let mut it = plaintext_core::item::template("card");
+            it.title = title.into();
+            (it.sections[0].fields[1].value, it.sections[0].fields[2].value) = (kind.into(), number.into());
+            brand_of(&it).map(|b| b.slug.as_str())
+        };
+        for (n, slug) in [("4242424242424242", "visa"), ("5555555555554444", "mastercard"), ("378282246310005", "americanexpress"), ("6011111111111117", "discover"), ("3056930009020004", "dinersclub"), ("3566002020360505", "jcb")] {
+            assert_eq!(of("Daily", "", n), Some(slug));
+        }
+        assert_eq!(of("Daily", "mc", ""), Some("mastercard"));
+        assert_eq!(of("Daily", "Visa Debit", ""), Some("visa"));
+        // Its bank's logo first, and none for a network whose mark we may not ship.
+        assert_eq!(of("Revolut", "", "4242424242424242"), Some("revolut"));
+        assert_eq!(of("Daily", "", "2200000000000004"), None);
+        assert_eq!(brand_of(&Item { title: "Daily".into(), ..Default::default() }).map(|b| &b.slug), None);
     }
 
     /// No brand inside a title made of common words: every word of the EFF list (core's passphrase words), in a

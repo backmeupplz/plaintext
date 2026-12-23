@@ -263,8 +263,6 @@
 "Creating your account": "جارٍ إنشاء حسابك",
 "Credential": "بيانات الاعتماد",
 "Credential Exchange (.json)": "Credential Exchange (.json)",
-"Credit Card": "بطاقة ائتمان",
-"Credit Cards": "بطاقات الائتمان",
 "Crypto Wallet": "محفظة عملات مشفّرة",
 "Crypto Wallets": "محافظ العملات المشفّرة",
 "Ctrl+C copies the password, Ctrl+Shift+C the username and Ctrl+Alt+C the one-time code.": "ينسخ Ctrl+C كلمة المرور، وCtrl+Shift+C اسم المستخدم، وCtrl+Alt+C الرمز لمرة واحدة.",
@@ -805,6 +803,8 @@
 "two": "الدفع مقابل مقعدين",
 "zero": "الدفع مقابل {n} مقعد"
 },
+"Payment Card": "بطاقة دفع",
+"Payment Cards": "بطاقات الدفع",
 "People": "الأشخاص",
 "Periods": "نقاط",
 "Personal": "شخصي",

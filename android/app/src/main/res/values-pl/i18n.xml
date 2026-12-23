@@ -211,8 +211,6 @@
     <string name="t_8bede3eae88d">Dane uwierzytelniające</string>
     <string name="t_21522edbc412">Credential Exchange (.json)</string>
     <string name="t_08054be9d01c">Credential Exchange jest teraz niedostępny. Spróbuj ponownie albo wyeksportuj plik ze starego menedżera haseł i zaimportuj go tutaj.</string>
-    <string name="t_69ed5aaf1686">Karta kredytowa</string>
-    <string name="t_bcbcda5f1479">Karty kredytowe</string>
     <string name="t_7d2eea74918a">Portfel kryptowalut</string>
     <string name="t_7e580f143686">Portfele kryptowalut</string>
     <string name="t_19dff4dad0a7">Obecne hasło</string>
@@ -662,6 +660,8 @@
         <item quantity="one">Zapłać za {n} miejsce</item>
         <item quantity="other">Zapłać za {n} miejsca</item>
     </plurals>
+    <string name="t_2e23c62d89b5">Karta płatnicza</string>
+    <string name="t_2ed387485384">Karty płatnicze</string>
     <string name="t_b37554f695b1">Osoby</string>
     <string name="t_d65472b09f41">Kropki</string>
     <string name="t_40f073237966">Osobisty</string>
@@ -1292,7 +1292,7 @@
     <string name="t_30e946a2ba7f">najpierw pyta</string>
     <string name="t_8ab36b6c63c1">załączniki mogą mieć do 64 MB</string>
     <string name="t_bdd240c8fe71">konto bankowe</string>
-    <string name="t_2ab0591dbcf5">karta kredytowa</string>
+    <string name="t_2ab0591dbcf5">karta płatnicza</string>
     <string name="t_420e0a6ca20c">porównuje wartości</string>
     <string name="t_80fc0fa133f4">portfel kryptowalut</string>
     <string name="t_6d613a1ee01e">baza danych</string>

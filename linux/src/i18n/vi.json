@@ -228,8 +228,6 @@
 "Creating your account": "Đang tạo tài khoản của bạn",
 "Credential": "Thông tin xác thực",
 "Credential Exchange (.json)": "Credential Exchange (.json)",
-"Credit Card": "Thẻ tín dụng",
-"Credit Cards": "Thẻ tín dụng",
 "Crypto Wallet": "Ví tiền mã hóa",
 "Crypto Wallets": "Ví tiền mã hóa",
 "Ctrl+C copies the password, Ctrl+Shift+C the username and Ctrl+Alt+C the one-time code.": "Ctrl+C sao chép mật khẩu, Ctrl+Shift+C sao chép tên người dùng và Ctrl+Alt+C sao chép mã dùng một lần.",
@@ -715,6 +713,8 @@
 "Pay for {n} seats": {
 "other": "Thanh toán {n} chỗ"
 },
+"Payment Card": "Thẻ thanh toán",
+"Payment Cards": "Thẻ thanh toán",
 "People": "Người dùng",
 "Periods": "Dấu chấm",
 "Personal": "Cá nhân",
@@ -1347,7 +1347,7 @@
 "asks you first": "hỏi bạn trước",
 "attachments can be up to 64 MB": "tệp đính kèm tối đa 64 MB",
 "bank": "tài khoản ngân hàng",
-"card": "thẻ tín dụng",
+"card": "thẻ thanh toán",
 "compares values": "so sánh giá trị",
 "crypto_wallet": "ví tiền mã hóa",
 "database": "cơ sở dữ liệu",

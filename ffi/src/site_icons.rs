@@ -5,7 +5,7 @@
 
 use crate::PlaintextApp;
 use plaintext_client::now;
-use plaintext_client::plaintext_core::{self as core, site};
+use plaintext_client::plaintext_core::{self as core, item::Item, site};
 use std::collections::HashMap;
 use std::io::Cursor;
 use std::path::PathBuf;
@@ -315,18 +315,19 @@ fn plain(b: &plaintext_client::brands::Brand) -> Option<(String, Vec<String>)> {
     made.entry(b.slug.clone()).or_insert_with(|| Some((one(&b.path)?, b.layers.iter().map(|l| one(&l.path)).collect::<Option<_>>()?))).clone()
 }
 
-/// The built-in logo for an item with this title and these websites, or "" (`ItemSummary::brand`).
+/// The built-in logo for an item with this title, these websites, this kind and these sections (a payment card's number
+/// tells its network's), or "" (`ItemSummary::brand`).
 #[uniffi::export]
-pub fn item_brand(title: String, urls: Vec<String>) -> String {
-    brand_of(&title, &urls)
+pub fn item_brand(title: String, urls: Vec<String>, kind: String, sections: Vec<crate::SectionData>) -> String {
+    brand_of(&Item { title, urls, kind, sections: sections.into_iter().map(crate::section).collect(), ..Default::default() })
 }
 
-pub(crate) fn brand_of(title: &str, urls: &[String]) -> String {
+pub(crate) fn brand_of(item: &Item) -> String {
     #[cfg(feature = "brands")]
-    return plaintext_client::brands::brand_for(title, urls).map_or(String::new(), |b| b.slug.clone());
+    return plaintext_client::brands::brand_of(item).map_or(String::new(), |b| b.slug.clone());
     #[cfg(not(feature = "brands"))]
     {
-        let _ = (title, urls);
+        let _ = item;
         String::new()
     }
 }

@@ -249,8 +249,6 @@ export default {
 "Created {date}": "أُنشئ في {date}",
 "Credential": "بيانات الاعتماد",
 "Credential Exchange (.json)": "Credential Exchange (.json)",
-"Credit Card": "بطاقة ائتمان",
-"Credit Cards": "بطاقات الائتمان",
 "Crypto Wallet": "محفظة عملات مشفّرة",
 "Crypto Wallets": "محافظ العملات المشفّرة",
 "Ctrl+click adds or removes an item, and Shift+click selects a range. Escape goes back to one.": "تضيف Ctrl+نقرة عنصرًا أو تزيله، وتحدد Shift+نقرة نطاقًا. ويعيد Escape التحديد إلى عنصر واحد.",
@@ -770,6 +768,8 @@ export default {
 "two": "الدفع مقابل مقعدين على {host}",
 "zero": "الدفع مقابل {n} مقعد على {host}"
 },
+"Payment Card": "بطاقة دفع",
+"Payment Cards": "بطاقات الدفع",
 "People": "الأشخاص",
 "People are found by their exact username on {server}.": "يُعثر على الأشخاص باسم المستخدم المطابق تمامًا على {server}.",
 "People on this server": "الأشخاص على هذا الخادم",

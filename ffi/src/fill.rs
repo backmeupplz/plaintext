@@ -4,7 +4,7 @@
 
 use std::collections::HashMap;
 
-use plaintext_client::plaintext_core::item::Item;
+use plaintext_client::plaintext_core::{card, item::Item};
 
 use crate::{ItemSummary, PlaintextApp, PlaintextError, Res, not_found, summary};
 
@@ -130,7 +130,7 @@ fn profile(item: &Item) -> Option<HashMap<&'static str, String>> {
             v.insert("csc", get(&["verification number", "cvv", "cvc", "security code", "csc"]));
             v.insert("month", month);
             v.insert("year", year);
-            v.insert("type", or(get(&["type", "card type", "brand"]), typed("card_type")));
+            v.insert("type", card::shown_type(&item.kind, &item.sections));
         }
         "identity" => {
             let given = get(&["first name", "given name"]);
@@ -344,6 +344,9 @@ fn option(token: &str, text: &str, options: &[String]) -> i32 {
         want.push(if text.len() == 4 { text[2..].to_string() } else { format!("20{text}") });
     }
     let index = |i: Option<usize>| i.map_or(-1, |i| i as i32);
+    if token == "cc-type" {
+        return index(card::option(text, options));
+    }
     let exact = options.iter().position(|o| want.contains(&norm(o)));
     if exact.is_some() || token != "cc-exp-month" {
         return index(exact);
@@ -400,6 +403,11 @@ mod tests {
         let p = profile(&card).unwrap();
         assert_eq!(p, vals(&[("name", "Alice Example"), ("number", "4111111111111111"), ("csc", "123"), ("month", "07"), ("year", "2029"), ("type", "Visa")]));
         assert!(!p.values().any(|v| v.contains("9876")), "never the PIN");
+        // A type nobody filled in is the number's network, by the name the site's menu has for it.
+        let amex = profile(&item("card", &[("Type", "card_type", ""), ("Number", "card_number", "3782 822463 10005")])).unwrap();
+        assert_eq!(amex["type"], "American Express");
+        assert_eq!(option("cc-type", &amex["type"], &["Card type", "Visa", "AMEX"].map(String::from)), 2);
+        assert_eq!(option("cc-type", "Visa", &["Visa credit", "Visa debit"].map(String::from)), -1);
         assert_eq!(profile(&item("card", &[("expiry date", "", "7/31")])).unwrap()["year"], "2031");
         // Text that isn't a date gives none, wherever its characters' bytes fall.
         for s in ["七月 2029", "２０２９-０７", "12/2029x", "2029-"] {

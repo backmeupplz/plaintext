@@ -221,8 +221,6 @@ export default {
 "Created {date}": "Oluşturulma: {date}",
 "Credential": "Kimlik bilgisi",
 "Credential Exchange (.json)": "Credential Exchange (.json)",
-"Credit Card": "Kredi Kartı",
-"Credit Cards": "Kredi Kartları",
 "Crypto Wallet": "Kripto Cüzdanı",
 "Crypto Wallets": "Kripto Cüzdanları",
 "Ctrl+click adds or removes an item, and Shift+click selects a range. Escape goes back to one.": "Ctrl+tıklama bir öğe ekler veya çıkarır, Shift+tıklama ise bir aralık seçer. Escape tek öğeye geri döner.",
@@ -698,6 +696,8 @@ export default {
 "one": "{host} üzerinde {n} koltuk için ödeme yap",
 "other": "{host} üzerinde {n} koltuk için ödeme yap"
 },
+"Payment Card": "Ödeme Kartı",
+"Payment Cards": "Ödeme Kartları",
 "People": "Kişiler",
 "People are found by their exact username on {server}.": "Kişiler {server} üzerindeki tam kullanıcı adlarıyla bulunur.",
 "People on this server": "Bu sunucudaki kişiler",

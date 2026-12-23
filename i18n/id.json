@@ -403,9 +403,6 @@
  "Credential": "Kredensial",
  "Credential Exchange (.json)": "Credential Exchange (.json)",
  "Credential Exchange isn't available right now. Try again, or export a file from your old password manager and import it here.": "Credential Exchange tidak tersedia saat ini. Coba lagi, atau ekspor file dari pengelola kata sandi lama Anda dan impor di sini.",
- "Credit Card": "Kartu Kredit",
- "Credit Cards": "Kartu Kredit",
- "Credit card": "Kartu kredit",
  "Crypto Wallet": "Dompet Kripto",
  "Crypto Wallets": "Dompet Kripto",
  "Crypto wallet": "Dompet kripto",
@@ -1195,6 +1192,9 @@
  "Pay for {n} seats at {host}": {
   "other": "Bayar {n} kursi di {host}"
  },
+ "Payment Card": "Kartu Pembayaran",
+ "Payment Cards": "Kartu Pembayaran",
+ "Payment card": "Kartu pembayaran",
  "People": "Orang",
  "People are found by their exact username on {server}.": "Orang dicari berdasarkan nama pengguna persisnya di {server}.",
  "People on this server": "Orang di server ini",

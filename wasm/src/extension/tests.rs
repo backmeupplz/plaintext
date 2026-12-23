@@ -631,7 +631,7 @@ fn the_web_app_signs_up_and_edits_items() {
     let id = run(put_item(&mut s, &vault, None, true, &serde_json::to_string(&card).unwrap())).unwrap();
     let got: Item = serde_json::from_value(item(&s, &vault, &id).unwrap()).unwrap();
     assert!(got.urls.is_empty() && got.created > 0);
-    assert_eq!(items(&s, "visa", "all", None)[0]["subtitle"], "•••• 1234");
+    assert_eq!(items(&s, "visa", "all", None)[0]["subtitle"], "Visa •••• 1234");
     // Its tile shows the built-in logo (a title that's exactly the brand's name).
     assert_eq!(items(&s, "visa", "all", None)[0]["brand"], "visa");
     let edited = Item { title: "Visa Gold".into(), ..got.clone() };
@@ -1811,8 +1811,10 @@ fn the_web_app_runs_a_team() {
 /// The built-in logos (UI.md "Icons"), as the web app and the extension draw them: the shared matcher and colors.
 #[test]
 fn brand_tiles() {
-    assert_eq!(brand("Work", &["https://accounts.google.com/".into()]), "google");
-    assert_eq!(brand("Notes about the garden", &[]), "");
+    assert_eq!(brand(&Item { title: "Work".into(), urls: vec!["https://accounts.google.com/".into()], ..Default::default() }), "google");
+    assert_eq!(brand(&Item { title: "Notes about the garden".into(), ..Default::default() }), "");
+    let card = r#"{"title":"Daily","kind":"card","sections":[{"fields":[{"label":"Number","type":"card_number","value":"4242424242424242"}]}]}"#;
+    assert_eq!((item_brand(card.into()), item_brand(r#"{"title":"Google"}"#.into()), item_brand("no".into())), ("visa".into(), "google".into(), String::new()));
     let t = brand_tile("telegram").unwrap();
     assert_eq!((t["title"].as_str(), t["light"]["fill"].as_str(), t["light"]["glyph"].as_str()), (Some("Telegram"), Some("#26a5e4"), Some("#ffffff")));
     assert!(t["light"]["border"].is_null() && t["layers"].as_array().unwrap().is_empty() && t["path"].as_str().unwrap().starts_with(['M', 'm']));

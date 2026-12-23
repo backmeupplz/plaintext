@@ -97,7 +97,7 @@ sealed class ItemDetail
         }
 
         var col = Col(12);
-        col.Children.Add(Spread(Row(14, Icons.Tile(model, data.Title, Ffi.ItemBrand(data.Title, data.Urls), r.Account, Icons.Host(model, r.Account, r.Vault, data.Urls), 56, first: true), Col(2,
+        col.Children.Add(Spread(Row(14, Icons.Tile(model, data.Title, Ffi.ItemBrand(data.Title, data.Urls, data.Kind, data.Sections), r.Account, Icons.Host(model, r.Account, r.Vault, data.Urls), 56, first: true), Col(2,
             T(Text.Untitled(data.Title), 22, semibold: true),
             Muted(string.Join(" · ", new[] { vault?.Name is { Length: > 0 } vn ? Text.VaultName(vn) : null, Text.KindName(data.Kind) }.Where(x => !string.IsNullOrEmpty(x)))))
             .Also(c => c.VerticalAlignment = VerticalAlignment.Center)), actions.Also(a => a.VerticalAlignment = VerticalAlignment.Center)));
@@ -133,7 +133,7 @@ sealed class ItemDetail
         if (data.Totp.Length > 0) main.Children.Add(TotpRow(data.Totp, L("One-time code")));
         foreach (var u in data.Urls) main.Children.Add(UrlRow(u, L("Website")));
         if (main.Children.Count > 0) col.Children.Add(Card(main, 4));
-        foreach (var s in data.Sections)
+        foreach (var s in Ffi.ShownSections(data.Kind, data.Sections))
         {
             var fields = s.Fields.Where(f => f.Value.Length > 0).ToList();
             if (fields.Count == 0) continue;
@@ -223,7 +223,7 @@ sealed class ItemDetail
         if (v == null) col.Children.Add(Muted(L("This version can't be read.")));
         else
         {
-            col.Children.Add(Row(14, Icons.Tile(model, v.Title, Ffi.ItemBrand(v.Title, v.Urls), r.Account, Icons.Host(model, r.Account, r.Vault, v.Urls), 56, first: true), Col(2, T(Text.Untitled(v.Title), 22, semibold: true), Muted(Lf("Version from {date}", ("date", Text.Date(at)))))
+            col.Children.Add(Row(14, Icons.Tile(model, v.Title, Ffi.ItemBrand(v.Title, v.Urls, v.Kind, v.Sections), r.Account, Icons.Host(model, r.Account, r.Vault, v.Urls), 56, first: true), Col(2, T(Text.Untitled(v.Title), 22, semibold: true), Muted(Lf("Version from {date}", ("date", Text.Date(at)))))
                 .Also(c => c.VerticalAlignment = VerticalAlignment.Center)));
             Fields(v, col);
         }

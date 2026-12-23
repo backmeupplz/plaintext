@@ -3,6 +3,7 @@
 //! the request/response types over HTTP; nothing here touches the network.
 
 pub mod api;
+pub mod card;
 pub mod crypto;
 pub mod feedback;
 pub mod findings;

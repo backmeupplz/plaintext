@@ -403,9 +403,6 @@
  "Credential": "ข้อมูลรับรอง",
  "Credential Exchange (.json)": "Credential Exchange (.json)",
  "Credential Exchange isn't available right now. Try again, or export a file from your old password manager and import it here.": "Credential Exchange ใช้งานไม่ได้ในขณะนี้ ลองอีกครั้ง หรือส่งออกไฟล์จากโปรแกรมจัดการรหัสผ่านเดิมแล้วนำเข้าที่นี่",
- "Credit Card": "บัตรเครดิต",
- "Credit Cards": "บัตรเครดิต",
- "Credit card": "บัตรเครดิต",
  "Crypto Wallet": "กระเป๋าเงินคริปโต",
  "Crypto Wallets": "กระเป๋าเงินคริปโต",
  "Crypto wallet": "กระเป๋าเงินคริปโต",
@@ -1195,6 +1192,9 @@
  "Pay for {n} seats at {host}": {
   "other": "ชำระเงินสำหรับ {n} ที่นั่งที่ {host}"
  },
+ "Payment Card": "บัตรชำระเงิน",
+ "Payment Cards": "บัตรชำระเงิน",
+ "Payment card": "บัตรชำระเงิน",
  "People": "บุคคล",
  "People are found by their exact username on {server}.": "ค้นหาบุคคลได้ด้วยชื่อผู้ใช้ที่ตรงทุกตัวอักษรบน {server}",
  "People on this server": "บุคคลบนเซิร์ฟเวอร์นี้",

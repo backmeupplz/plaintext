@@ -2,7 +2,7 @@
 // the fragment never leaves this browser. We fetch the sealed blob from <server>
 // and decrypt it with Plaintext's own core, compiled to WebAssembly.
 import init, { notesBlocks, open_link, totp } from './plaintext_wasm.b19381cdeea384bb.js'
-import { LANG, LOCALE, t } from './i18n.34ac7fdfd03de996.js'
+import { LANG, LOCALE, t } from './i18n.82a22b56bc7c1c64.js'
 
 const main = document.getElementById('main')
 const live = document.getElementById('live')
@@ -95,7 +95,7 @@ async function prepare(link) {
   }
   try {
     // The wasm's name, which wasm/build.sh rewrites to the hashed one it publishes.
-    await init({ module_or_path: new URL('plaintext_wasm_bg.3032b23234b323e2.wasm', import.meta.url) })
+    await init({ module_or_path: new URL('plaintext_wasm_bg.76ea0890cf406b99.wasm', import.meta.url) })
   } catch (e) {
     if (e instanceof WebAssembly.CompileError) {
       return state('bad', t("This browser can't open the link"), t('Opening it takes a newer browser. Update this one, or use another browser, then open the link again from the message it came in.'))
@@ -179,7 +179,7 @@ const unreadable = () => state('bad', t("This item couldn't be shown"), t("It wa
 // ---------- The item ----------
 
 const KINDS = {
-  login: /* i18n */ 'Login', password: /* i18n */ 'Password', note: /* i18n */ 'Secure note', card: /* i18n */ 'Credit card', identity: /* i18n */ 'Identity', document: /* i18n */ 'Document',
+  login: /* i18n */ 'Login', password: /* i18n */ 'Password', note: /* i18n */ 'Secure note', card: /* i18n */ 'Payment card', identity: /* i18n */ 'Identity', document: /* i18n */ 'Document',
   bank: /* i18n */ 'Bank account', database: /* i18n */ 'Database', server: /* i18n */ 'Server', ssh_key: /* i18n */ 'SSH key', api_credential: /* i18n */ 'API credential',
   wifi: /* i18n */ 'Wi-Fi', passport: /* i18n */ 'Passport', license: /* i18n */ "Driver's license", membership: /* i18n */ 'Membership', crypto_wallet: /* i18n */ 'Crypto wallet',
   // A 1Password import's kinds whose ids don't look like one (`core::template::own_kind`).

@@ -206,8 +206,6 @@
 "Creating": "Skapar",
 "Credential": "Inloggningsuppgift",
 "Credential Exchange (.json)": "Credential Exchange (.json)",
-"Credit Card": "Kreditkort",
-"Credit Cards": "Kreditkort",
 "Crypto Wallet": "Kryptoplånbok",
 "Crypto Wallets": "Kryptoplånböcker",
 "Ctrl+click adds or removes an item, and Shift+click selects a range. Escape goes back to one.": "Ctrl+klick lägger till eller tar bort ett objekt, och Skift+klick markerar ett intervall. Escape går tillbaka till ett.",
@@ -678,6 +676,8 @@
 "one": "Betala för {n} plats på {host}",
 "other": "Betala för {n} platser på {host}"
 },
+"Payment Card": "Betalkort",
+"Payment Cards": "Betalkort",
 "People": "Personer",
 "Periods": "Punkter",
 "Personal": "Personlig",

@@ -206,8 +206,6 @@
 "Creating": "A criar",
 "Credential": "Token",
 "Credential Exchange (.json)": "Credential Exchange (.json)",
-"Credit Card": "Cartão de crédito",
-"Credit Cards": "Cartões de crédito",
 "Crypto Wallet": "Carteira de criptomoedas",
 "Crypto Wallets": "Carteiras de criptomoedas",
 "Ctrl+click adds or removes an item, and Shift+click selects a range. Escape goes back to one.": "Ctrl+clique adiciona ou remove um item, e Shift+clique seleciona um intervalo. Escape volta a um só item.",
@@ -678,6 +676,8 @@
 "one": "Pagar {n} lugar em {host}",
 "other": "Pagar {n} lugares em {host}"
 },
+"Payment Card": "Cartão de pagamento",
+"Payment Cards": "Cartões de pagamento",
 "People": "Pessoas",
 "Periods": "Pontos",
 "Personal": "Pessoal",

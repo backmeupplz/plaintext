@@ -1,6 +1,6 @@
 // The web app's pages (DESIGN "The web app", UI.md). Everything that touches a
 // key happens in Plaintext's core through core.js; this file draws and asks.
-import { appPaired, CLEAR_CHOICES, copyToKeep, DEFAULT_SERVER, deviceCode, EXTENSION, generate, holding, holdTab, isItemLink, isPairingCode, isVerifyCode, itemFromTemplate, itemKinds, itemLink, itemTemplate, KEY_RP, KEYS, keysFor, maxAttachment, newItemId, newSshKey, notesBlocks, ON_DEVICE_LOCK, ownKind, parseDeviceCode, qrCode, readQr, ready, SCREEN_LOCK, sshFile, sshFill, sshImport, sshShown, strength, TELLS_LOCK, templateFromItem, templateIcons, totp, whenLocked, wifiCode } from './core.js'
+import { appPaired, CLEAR_CHOICES, copyToKeep, DEFAULT_SERVER, deviceCode, EXTENSION, fillCardType, generate, holding, holdTab, isItemLink, isPairingCode, isVerifyCode, itemFromTemplate, itemKinds, itemLink, itemTemplate, KEY_RP, KEYS, keysFor, maxAttachment, newItemId, newSshKey, notesBlocks, ON_DEVICE_LOCK, ownKind, parseDeviceCode, qrCode, readQr, ready, SCREEN_LOCK, shownSections, sshFile, sshFill, sshImport, sshShown, strength, TELLS_LOCK, templateFromItem, templateIcons, totp, whenLocked, wifiCode } from './core.js'
 import { t, LANG, LANGS, LOCALE, lower as lowerWord, chosen, choose as chooseLang } from './lib/i18n.js'
 import { PLATFORM, ask, b64, busy, bytes, copy as copyText, el, explain, forgetPasskey, generatedRows, icon, iconButton, keyError, keySecret, keyStep, makeKey, monogram, named, noun, platformAuthenticator, problemText, sendFeedback, touchKey, unsentText, useKeys } from './lib/ui.js'
 
@@ -1278,7 +1278,7 @@ const KIND_LISTS = {
   login: /* i18n */ 'Logins',
   password: /* i18n */ 'Passwords',
   note: /* i18n */ 'Secure Notes',
-  card: /* i18n */ 'Credit Cards',
+  card: /* i18n */ 'Payment Cards',
   identity: /* i18n */ 'Identities',
   document: /* i18n */ 'Documents',
   ssh_key: /* i18n */ 'SSH Keys',
@@ -2004,7 +2004,7 @@ async function renderDetail() {
     el(
       'article',
       { class: 'item' },
-      el('header', { class: 'item-head' }, iconButton('arrow-left', t('Back to the list'), back, 'icon-btn only-narrow'), monogram(it.title, { title: it.title, urls: it.urls }), el('div', {}, el('h2', {}, it.title || t('Untitled')), el('p', { class: 'muted' }, `${vaultName({ name: inVault })} · ${kindName(it.kind)}`))),
+      el('header', { class: 'item-head' }, iconButton('arrow-left', t('Back to the list'), back, 'icon-btn only-narrow'), monogram(it.title, tileOf(it)), el('div', {}, el('h2', {}, it.title || t('Untitled')), el('p', { class: 'muted' }, `${vaultName({ name: inVault })} · ${kindName(it.kind)}`))),
       trashed && el('p', { class: 'note' }, t('Deleted {date}. It’s deleted for good 30 days after that.', { date: date(it.trashed) })),
       el('div', { class: 'item-actions' }, actions),
       watchNotes(s, writable, watched.find((w) => w.vault === s.vault && w.id === s.id), !it.archived && ui.breached?.find((b) => b.vault === s.vault && b.id === s.id && b.updated === it.updated), it.title),
@@ -2014,6 +2014,9 @@ async function renderDetail() {
   )
 }
 
+/** What an item's tile goes by, for `monogram`. */
+const tileOf = ({ title, urls, kind, sections }) => ({ title, urls, kind, sections })
+
 /** An item's fields as rows to read and copy, for the item and for an earlier version of it. */
 function itemFields(it) {
   const fields = []
@@ -2021,7 +2024,7 @@ function itemFields(it) {
   if (it.password) fields.push(secretRow('Password', it.password))
   if (it.totp) fields.push(otpRow(it.totp))
   for (const u of it.urls ?? []) fields.push(urlRow(u))
-  for (const sec of it.sections ?? []) {
+  for (const sec of shownSections(it)) {
     const rows = sec.fields.filter((f) => f.value).map((f) => (SECRET.has(f.type) ? secretRow(f.label, f.value, f.type === 'ssh_key') : f.type === 'url' ? urlRow(f.value, f.label) : valueRow(f.label, f.value)))
     if (rows.length) fields.push(el('div', { class: 'section' }, sec.title && el('h3', {}, t(sec.title)), rows))
   }
@@ -2160,7 +2163,7 @@ async function renderVersion(s, it, index, editable) {
         'header',
         { class: 'item-head' },
         iconButton('arrow-left', t('Back to the item'), closeVersion, 'icon-btn version-back'),
-        monogram(v?.title ?? it.title, { title: v?.title ?? it.title, urls: v?.urls ?? it.urls }),
+        monogram((v ?? it).title, tileOf(v ?? it)),
         el('div', {}, el('h2', {}, (v ? v.title : it.title) || t('Untitled')), el('p', { class: 'muted' }, t('Version from {date}', { date: date(at) }))),
       ),
       restore && el('div', { class: 'item-actions' }, restore),
@@ -2883,6 +2886,21 @@ function redrawInPlace(redraw, from) {
   if (caret[0] != null) now?.setSelectionRange?.(...caret)
 }
 
+/** After a card's number changed in the editor (in `at`): its network goes into the Type, unless that's somebody's own
+ *  word (the core's `fill_type`). In place, as the other fields' inputs hold on to theirs. */
+function typeFromNumber(it, at) {
+  const next = JSON.parse(fillCardType(it.kind, JSON.stringify(it.sections)))
+  const drawn = at.closest('.section-edit').parentElement.children
+  it.sections.forEach((s, si) =>
+    s.fields.forEach((f, fi) => {
+      const n = next[si].fields[fi]
+      if (n.value !== f.value) drawn[si].querySelectorAll('.field-edit')[fi].querySelector('.inline :is(input, textarea)').value = n.value
+      delete f.from_number
+      Object.assign(f, n)
+    }),
+  )
+}
+
 function sectionEditor(it, sec, si, redraw, dirty) {
   return el(
     'fieldset',
@@ -2891,11 +2909,17 @@ function sectionEditor(it, sec, si, redraw, dirty) {
     sec.fields.map((f, fi) => {
       const kind = f.type
       const props = { value: f.value, 'aria-label': f.label ? t(f.label) : t('Value'), oninput: (x) => (f.value = x.target.type === 'checkbox' ? String(x.target.checked) : x.target.value) }
-      const control =
+      let control
+      control =
         kind === 'ssh_key' || kind === 'address'
           ? el('textarea', { rows: kind === 'ssh_key' ? 4 : 3, class: kind === 'ssh_key' ? 'mono' : '', 'aria-label': props['aria-label'], oninput: props.oninput }, f.value)
           : SECRET.has(kind)
-            ? passwordField({ value: f.value, autocomplete: 'off', 'aria-label': props['aria-label'], onInput: (v) => (f.value = v) }).box
+            ? passwordField({ value: f.value, autocomplete: 'off', 'aria-label': props['aria-label'], onInput: (v) => {
+                // It's called once as it's made, too, before there's a `control`: only a changed number says what the Type is.
+                if (v === f.value) return
+                f.value = v
+                if (control && kind === 'card_number') typeFromNumber(it, control)
+              } }).box
             : input({ ...props, type: { email: 'email', url: 'url', phone: 'tel', date: 'date', month_year: 'month' }[kind] ?? 'text' })
       return el(
         'div',
@@ -3842,7 +3866,7 @@ function message(m, several) {
         say(name ? t('Saved to {vault}.', { vault: name }) : t('Saved to your vault.'))
       })
     body = [
-      el('div', { class: 'msg-item' }, monogram(m.item.title, { title: m.item.title, urls: m.item.urls }), el('span', { class: 'row-text' }, el('span', { class: 'title' }, m.item.title || t('Untitled')), el('span', { class: 'sub' }, kindName(m.item.kind)))),
+      el('div', { class: 'msg-item' }, monogram(m.item.title, tileOf(m.item)), el('span', { class: 'row-text' }, el('span', { class: 'title' }, m.item.title || t('Untitled')), el('span', { class: 'sub' }, kindName(m.item.kind)))),
       el('div', { class: 'actions' }, vs.length ? [to, save] : el('p', { class: 'note' }, t('None of this account’s vaults can take new items.')), dismiss),
     ]
   } else {
