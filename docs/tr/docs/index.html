@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Plaintext belgeleri</title>
-<meta name="description" content="Plaintext nasıl çalışır ve nereden başlanır: kendi sunucunuzu çalıştırın, komut satırını kurun, uygulamaları ve tarayıcı uzantısını kullanın, yapay zekâ ajanlarına kendi erişimlerini verin ve güvenlik modelini okuyun.">
+<title>Plaintext belgeleri: parola yöneticinizi kurun ve kendiniz barındırın</title>
+<meta name="description" content="Plaintext parola yöneticisi nasıl kurulur: sunucuyu barındırın, uygulamaları ve uzantıyı yükleyin, kasanızı taşıyın, paylaşın ve yapay zekâ ajanlarını bağlayın.">
 <link rel="canonical" href="https://getplaintext.org/tr/docs/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/tr/docs/">
-<meta property="og:title" content="Plaintext belgeleri">
-<meta property="og:description" content="Plaintext nasıl çalışır ve nereden başlanır: kendi sunucunuzu çalıştırın, komut satırını kurun, uygulamaları ve tarayıcı uzantısını kullanın, yapay zekâ ajanlarına kendi erişimlerini verin ve güvenlik modelini okuyun.">
+<meta property="og:title" content="Plaintext belgeleri: parola yöneticinizi kurun ve kendiniz barındırın">
+<meta property="og:description" content="Plaintext parola yöneticisi nasıl kurulur: sunucuyu barındırın, uygulamaları ve uzantıyı yükleyin, kasanızı taşıyın, paylaşın ve yapay zekâ ajanlarını bağlayın.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="sunucu yalnizca şifreli metin görür|parola + gizli anahtar|her istemcide tek bir Rust çekirdeği|kendi sunucunuz ya da Plaintext Cloud">
   <div class="dochead">
     <p class="kicker" data-calm><b>belgeler</b> &middot; genel bakış</p>
-    <h1 data-calm>Plaintext belgeleri</h1>
-    <p data-calm>Plaintext, güvenmek zorunda olmadığınız bir sunucu için tasarlanmış, kuantum sonrası ve uçtan uca şifreli bir parola yöneticisidir. Bu sayfalar onu nasıl çalıştıracağınızı, her istemciyi nasıl kullanacağınızı ve kasalarınızı nasıl güvende tuttuğunu anlatır.</p>
+    <h1 data-calm>Parola yöneticinizi kurun ve kendi sunucunuzda barındırın</h1>
+    <p data-calm>Plaintext, güvenmek zorunda olmadığınız bir sunucu için tasarlanmış, kuantum sonrası ve uçtan uca şifreli bir parola yöneticisidir. Bu sayfalar onu cihazlarınıza nasıl kuracağınızı, sunucuyu nasıl kendiniz barındıracağınızı, parolalarınızı nasıl taşıyacağınızı ve kasalarınızı nasıl güvende tuttuğunu gösterir.</p>
   </div>
   <nav class="toc" aria-label="Belgeler">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/tr/docs/self-hosting/">Kendi sunucunuzda barındırma</a></li>
       <li><a href="/tr/docs/apps/">Uygulamalar</a></li>
       <li><a href="/tr/docs/extension/">Uzantı</a></li>
+      <li><a href="/tr/docs/import/">İçe aktarma</a></li>
       <li><a href="/tr/docs/cli/">Komut satırı</a></li>
       <li><a href="/tr/docs/sharing/">Paylaşım</a></li>
       <li><a href="/tr/docs/agents/">Ajanlar ve MCP</a></li>
@@ -121,8 +122,9 @@
 <ul class="cards">
   <li><a href="/tr/docs/self-hosting/"><b>Kendi sunucunuzda barındırma</b>Sunucuyu tek bir Docker komutuyla çalıştırın, ona bir adres verin ve yedekleyin.</a></li>
   <li><a href="/tr/docs/cli/"><b>Komut satırı</b><code>plaintext</code> aracını kurun, kaydolun, öğe ekleyip bulun ve kilidi bir güvenlik anahtarıyla açın.</a></li>
-  <li><a href="/tr/docs/apps/"><b>Uygulamalar</b>iPhone, iPad, Mac ve Android uygulamalarının neler yaptığı ve kilitlerinin nasıl açıldığı.</a></li>
-  <li><a href="/tr/docs/extension/"><b>Tarayıcı uzantısı</b>Chrome ve Firefox’ta giriş bilgilerini doldurma ve uzantının neleri sakladığı.</a></li>
+  <li><a href="/tr/docs/apps/"><b>Uygulamalar</b>iPhone, iPad, Mac, Android, Windows ve Linux uygulamalarının neler yaptığı ve kilitlerinin nasıl açıldığı.</a></li>
+  <li><a href="/tr/docs/extension/"><b>Tarayıcı uzantısı</b>Chrome, Edge ve Safari’de giriş bilgilerini doldurma ve uzantının neleri sakladığı.</a></li>
+  <li><a href="/tr/docs/import/"><b>İçe aktarma</b>1Password, Bitwarden, LastPass ya da Chrome’dan geçiş ve nelerin aktarıldığı.</a></li>
   <li><a href="/tr/docs/sharing/"><b>Paylaşım</b>Rolleri ve süre sınırları olan kasalar, kişileri doğrulama, Gelen Kutusu öğeleri ve bağlantılar.</a></li>
   <li><a href="/tr/docs/agents/"><b>Ajanlar ve MCP</b>Betikler ve yapay zekâ ajanları için hesaplar, sır referansları ve MCP sunucusu.</a></li>
   <li><a href="/tr/docs/security/"><b>Güvenlik modeli</b>Tehdit modeli, anahtarlar, kuantum sonrası tasarım ve bilinen sınırlar.</a></li>

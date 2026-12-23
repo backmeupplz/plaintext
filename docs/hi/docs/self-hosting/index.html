@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>सेल्फ़-होस्टिंग · Plaintext दस्तावेज़</title>
-<meta name="description" content="Plaintext सर्वर को एक Docker कमांड या स्टैटिक बाइनरी से चलाएं, उसे अपने डोमेन, LAN पते या Tailscale नाम पर HTTPS के पीछे रखें, उसे कॉन्फ़िगर करें, और उसका बैकअप लें और उसे रीस्टोर करें।">
+<title>एक Docker कमांड में सेल्फ़-होस्टेड पासवर्ड मैनेजर · Plaintext</title>
+<meta name="description" content="एक Docker कमांड से ओपन-सोर्स, सेल्फ़-होस्टेड पासवर्ड मैनेजर चलाएं: अपने डोमेन, LAN या Tailscale पर HTTPS, हर सेटिंग, बैकअप और मापा गया मेमोरी इस्तेमाल।">
 <link rel="canonical" href="https://getplaintext.org/hi/docs/self-hosting/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/self-hosting/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/hi/docs/self-hosting/">
-<meta property="og:title" content="सेल्फ़-होस्टिंग · Plaintext दस्तावेज़">
-<meta property="og:description" content="Plaintext सर्वर को एक Docker कमांड या स्टैटिक बाइनरी से चलाएं, उसे अपने डोमेन, LAN पते या Tailscale नाम पर HTTPS के पीछे रखें, उसे कॉन्फ़िगर करें, और उसका बैकअप लें और उसे रीस्टोर करें।">
+<meta property="og:title" content="एक Docker कमांड में सेल्फ़-होस्टेड पासवर्ड मैनेजर · Plaintext">
+<meta property="og:description" content="एक Docker कमांड से ओपन-सोर्स, सेल्फ़-होस्टेड पासवर्ड मैनेजर चलाएं: अपने डोमेन, LAN या Tailscale पर HTTPS, हर सेटिंग, बैकअप और मापा गया मेमोरी इस्तेमाल।">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/hi/"}, {"@type": "ListItem", "position": 2, "name": "दस्तावेज़", "item": "https://getplaintext.org/hi/docs/"}, {"@type": "ListItem", "position": 3, "name": "सेल्फ़-होस्टिंग", "item": "https://getplaintext.org/hi/docs/self-hosting/"}], "inLanguage": "hi"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/hi/"}, {"@type": "ListItem", "position": 2, "name": "दस्तावेज़", "item": "https://getplaintext.org/hi/docs/"}, {"@type": "ListItem", "position": 3, "name": "सेल्फ़-होस्टेड पासवर्ड मैनेजर", "item": "https://getplaintext.org/hi/docs/self-hosting/"}], "inLanguage": "hi"}
 </script>
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "TechArticle", "headline": "Plaintext सेल्फ-होस्ट करें: सेटअप, परीक्षित समय और मेमोरी उपयोग", "description": "एक Docker कमांड या स्टैटिक Linux बाइनरी से मुफ्त, MIT-लाइसेंस वाला Plaintext पासवर्ड मैनेजर सेल्फ-होस्ट करें, 2026-12-21 को Plaintext v0.1.12 के साथ परीक्षित।", "dateModified": "2026-12-21", "url": "https://getplaintext.org/hi/docs/self-hosting/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "hi"}
@@ -97,7 +97,7 @@
 <main id="main" class="docs" data-say="docker run ghcr.io/backmeupplz/plaintext-server|PLAINTEXT_URL=https://vault.example.com|a LAN address or a Tailscale name|/data/backup/plaintext.db">
   <div class="dochead">
     <p class="kicker" data-calm><b>दस्तावेज़</b> &middot; सेल्फ़-होस्टिंग</p>
-    <h1 data-calm>अपना खुद का Plaintext सर्वर चलाएं</h1>
+    <h1 data-calm>एक Docker कमांड से सेल्फ़-होस्टेड पासवर्ड मैनेजर चलाएं</h1>
     <p data-calm>Plaintext एक मुफ्त, MIT-लाइसेंस वाला सेल्फ-होस्टेड पासवर्ड मैनेजर है जो SQLite पर एक स्टैटिक Rust बाइनरी के रूप में चलता है, बिना किसी बाहरी डेटाबेस या अलग वर्कर प्रोसेस के। 2026-12-21 को Plaintext v0.1.12 के साथ परीक्षण में, Docker इमेज 6.8 सेकंड में HTTPS के पीछे डिप्लॉय हुई और निष्क्रिय अवस्था में 4.3 MiB मेमोरी पर रही।</p>
   </div>
   <nav class="toc" aria-label="दस्तावेज़">
@@ -106,6 +106,7 @@
       <li><a href="/hi/docs/self-hosting/" aria-current="page">सेल्फ़-होस्टिंग</a></li>
       <li><a href="/hi/docs/apps/">ऐप</a></li>
       <li><a href="/hi/docs/extension/">एक्सटेंशन</a></li>
+      <li><a href="/hi/docs/import/">इंपोर्ट</a></li>
       <li><a href="/hi/docs/cli/">कमांड लाइन</a></li>
       <li><a href="/hi/docs/sharing/">शेयरिंग</a></li>
       <li><a href="/hi/docs/agents/">एजेंट और MCP</a></li>
@@ -199,6 +200,9 @@ docker start plaintext</code></pre>
 
 <h2 id="admin">लोगों की देखभाल</h2>
 <p>एडमिन <code>plaintext user invite</code> से लोगों को आमंत्रित करता है, <code>plaintext user ls</code> से उनकी सूची देखता है और <code>plaintext user disable</code> से किसी खाते को बंद कर सकता है, जिससे उसके सेशन खत्म हो जाते हैं और उसके एजेंट बंद हो जाते हैं। अगर यह गलती थी, तो <code>plaintext user enable</code> उस व्यक्ति को फिर से साइन इन करने देता है, हालांकि उसके एजेंट बंद ही रहते हैं और बंद करने से रद्द हुआ कोई भी Stripe सब्सक्रिप्शन रद्द ही रहता है। एडमिन समेत कोई भी न किसी खाते को रिकवर कर सकता है और न किसी वॉल्ट को पढ़ सकता है: पासवर्ड खो जाने, या हर डिवाइस के साथ सीक्रेट कुंजी खो जाने का मतलब है कि उस खाते का डेटा हमेशा के लिए चला गया, क्योंकि कोई भी रिकवरी कहीं और रखी कुंजियों की कॉपी होती।</p>
+
+<h2 id="related">आगे क्या पढ़ें</h2>
+<p>सर्वर चालू हो जाने के बाद, अपने डिवाइस पर <a href="/hi/docs/apps/">पासवर्ड मैनेजर ऐप पाएं</a> और <a href="/hi/docs/import/">1Password या Bitwarden से अपने पासवर्ड लाएं</a>।</p>
     <nav class="next" aria-label="पिछला और अगला"><a href="/hi/docs/">&larr; अवलोकन</a><a href="/hi/docs/apps/">ऐप &rarr;</a></nav>
   </article>
 </main>

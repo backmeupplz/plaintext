@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="id" data-copied="Disalin ke papan klip">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pindah dari 1Password atau Bitwarden ke Plaintext</title>
+<meta name="description" content="Cara mengimpor file ekspor 1Password, Bitwarden, LastPass, atau Chrome ke Plaintext: langkah teruji, apa yang ikut pindah dan yang tidak, serta jumlah item.">
+<link rel="canonical" href="https://getplaintext.org/id/docs/import/">
+<!-- hreflang -->
+<link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/import/">
+<link rel="alternate" hreflang="ar" href="https://getplaintext.org/ar/docs/import/">
+<link rel="alternate" hreflang="de" href="https://getplaintext.org/de/docs/import/">
+<link rel="alternate" hreflang="es" href="https://getplaintext.org/es/docs/import/">
+<link rel="alternate" hreflang="fr" href="https://getplaintext.org/fr/docs/import/">
+<link rel="alternate" hreflang="hi" href="https://getplaintext.org/hi/docs/import/">
+<link rel="alternate" hreflang="id" href="https://getplaintext.org/id/docs/import/">
+<link rel="alternate" hreflang="it" href="https://getplaintext.org/it/docs/import/">
+<link rel="alternate" hreflang="ja" href="https://getplaintext.org/ja/docs/import/">
+<link rel="alternate" hreflang="ko" href="https://getplaintext.org/ko/docs/import/">
+<link rel="alternate" hreflang="nl" href="https://getplaintext.org/nl/docs/import/">
+<link rel="alternate" hreflang="pl" href="https://getplaintext.org/pl/docs/import/">
+<link rel="alternate" hreflang="pt-BR" href="https://getplaintext.org/pt-br/docs/import/">
+<link rel="alternate" hreflang="pt-PT" href="https://getplaintext.org/pt-pt/docs/import/">
+<link rel="alternate" hreflang="ru" href="https://getplaintext.org/ru/docs/import/">
+<link rel="alternate" hreflang="sv" href="https://getplaintext.org/sv/docs/import/">
+<link rel="alternate" hreflang="th" href="https://getplaintext.org/th/docs/import/">
+<link rel="alternate" hreflang="tr" href="https://getplaintext.org/tr/docs/import/">
+<link rel="alternate" hreflang="uk" href="https://getplaintext.org/uk/docs/import/">
+<link rel="alternate" hreflang="vi" href="https://getplaintext.org/vi/docs/import/">
+<link rel="alternate" hreflang="zh-Hans" href="https://getplaintext.org/zh-hans/docs/import/">
+<link rel="alternate" hreflang="zh-Hant" href="https://getplaintext.org/zh-hant/docs/import/">
+<link rel="alternate" hreflang="x-default" href="https://getplaintext.org/docs/import/">
+<!-- /hreflang -->
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfbf8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111110" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" href="/fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/instrument-serif-italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css?v=4">
+<script type="module" src="/field.js?v=4"></script>
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Plaintext">
+<meta property="og:locale" content="id_ID">
+<!-- locales -->
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:locale:alternate" content="ar_AR">
+<meta property="og:locale:alternate" content="de_DE">
+<meta property="og:locale:alternate" content="es_ES">
+<meta property="og:locale:alternate" content="fr_FR">
+<meta property="og:locale:alternate" content="hi_IN">
+<meta property="og:locale:alternate" content="it_IT">
+<meta property="og:locale:alternate" content="ja_JP">
+<meta property="og:locale:alternate" content="ko_KR">
+<meta property="og:locale:alternate" content="nl_NL">
+<meta property="og:locale:alternate" content="pl_PL">
+<meta property="og:locale:alternate" content="pt_BR">
+<meta property="og:locale:alternate" content="pt_PT">
+<meta property="og:locale:alternate" content="ru_RU">
+<meta property="og:locale:alternate" content="sv_SE">
+<meta property="og:locale:alternate" content="th_TH">
+<meta property="og:locale:alternate" content="tr_TR">
+<meta property="og:locale:alternate" content="uk_UA">
+<meta property="og:locale:alternate" content="vi_VN">
+<meta property="og:locale:alternate" content="zh_CN">
+<meta property="og:locale:alternate" content="zh_TW">
+<!-- /locales -->
+<meta property="og:url" content="https://getplaintext.org/id/docs/import/">
+<meta property="og:title" content="Pindah dari 1Password atau Bitwarden ke Plaintext">
+<meta property="og:description" content="Cara mengimpor file ekspor 1Password, Bitwarden, LastPass, atau Chrome ke Plaintext: langkah teruji, apa yang ikut pindah dan yang tidak, serta jumlah item.">
+<meta property="og:image" content="https://getplaintext.org/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Logo Plaintext dan kalimat “Pengelola kata sandi pascakuantum yang tidak pernah bisa dibaca server mana pun” di atas deretan teks terenkripsi pada halaman gelap.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://getplaintext.org/og.png">
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/id/"}, {"@type": "ListItem", "position": 2, "name": "Dokumentasi", "item": "https://getplaintext.org/id/docs/"}, {"@type": "ListItem", "position": 3, "name": "Impor kata sandi Anda", "item": "https://getplaintext.org/id/docs/import/"}], "inLanguage": "id"}
+</script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Pindah dari 1Password atau Bitwarden ke Plaintext: langkah teruji dan jumlah item", "description": "Impor file 1Password, Bitwarden, LastPass, atau browser ke pengelola kata sandi Plaintext: apa yang ikut dan tidak, diuji 2026-12-23 dengan v0.1.13.", "dateModified": "2026-12-23", "url": "https://getplaintext.org/id/docs/import/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "id"}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Langsung ke konten</a>
+<div class="sky band" aria-hidden="true" data-density="0.8"></div>
+
+<header class="top" data-calm>
+  <a class="mark" href="/id/" aria-label="Beranda Plaintext" translate="no">plain<span>text</span></a>
+  <nav aria-label="Situs">
+    <a href="/id/docs/">dokumentasi</a> <a href="/id/docs/self-hosting/">hosting mandiri</a> <a href="/id/docs/security/">keamanan</a> <a href="https://git.borodutch.com/backmeupplz/plaintext">kode sumber</a>
+  </nav>
+</header>
+
+<main id="main" class="docs" data-say="plaintext import 1pux export.1pux|lihat isinya sebelum mengimpor|setiap brankas tetap dengan namanya|lalu hapus file yang tak terenkripsi">
+  <div class="dochead">
+    <p class="kicker" data-calm><b>dokumentasi</b> &middot; impor</p>
+    <h1 data-calm>Pindah dari 1Password atau Bitwarden ke Plaintext</h1>
+    <p data-calm>Untuk pindah dari 1Password atau Bitwarden, Anda mengekspor file di sana, memilihnya di aplikasi Plaintext mana pun, lalu mengimpor isinya. Diuji pada 2026-12-23 dengan Plaintext v0.1.13, file demo dalam format 1Password berisi 13 item dan hasil ekspor Bitwarden berisi 7 item masuk tanpa kehilangan satu item pun, dan langkah yang sama berlaku untuk LastPass, Chrome, dan aplikasi lain yang mengekspor CSV.</p>
+  </div>
+  <nav class="toc" aria-label="Dokumentasi">
+    <ol>
+      <li><a href="/id/docs/">Ikhtisar</a></li>
+      <li><a href="/id/docs/self-hosting/">Hosting mandiri</a></li>
+      <li><a href="/id/docs/apps/">Aplikasi</a></li>
+      <li><a href="/id/docs/extension/">Ekstensi</a></li>
+      <li><a href="/id/docs/import/" aria-current="page">Impor</a></li>
+      <li><a href="/id/docs/cli/">Baris perintah</a></li>
+      <li><a href="/id/docs/sharing/">Berbagi</a></li>
+      <li><a href="/id/docs/agents/">Agen dan MCP</a></li>
+      <li><a href="/id/docs/security/">Model keamanan</a></li>
+    </ol>
+  </nav>
+  <article>
+<h2 id="files">File mana yang perlu diekspor</h2>
+<table>
+<thead><tr><th scope="col">yang Anda pakai</th><th scope="col">ekspor ini</th><th scope="col">pilih ini di Plaintext</th></tr></thead>
+<tbody>
+<tr><th scope="row">1Password</th><td>1PUX, yang memuat semuanya kecuali kunci sandi</td><td>1Password (.1pux)</td></tr>
+<tr><th scope="row">Bitwarden atau Vaultwarden</th><td>.json, tanpa enkripsi</td><td>Bitwarden (.json)</td></tr>
+<tr><th scope="row">LastPass, KeePass, atau KeePassXC</th><td>CSV</td><td>opsi yang diawali CSV</td></tr>
+<tr><th scope="row">Chrome, Edge, Firefox, atau Safari</th><td>CSV</td><td>opsi yang diawali CSV</td></tr>
+<tr><th scope="row">aplikasi iPhone, iPad, Mac, atau Android yang menawarkan Credential Exchange</th><td>tanpa file, karena aplikasinya langsung menyerahkan itemnya, <a href="#exchange">termasuk kunci sandi</a></td><td>tidak ada yang perlu dipilih</td></tr>
+</tbody>
+</table>
+<p>Di Plaintext, impor ada di Pengaturan. Tombolnya bernama <em>Impor…</em> di web serta di aplikasi untuk Windows dan Linux, dan <em>Impor dari 1Password, Bitwarden, CSV, atau Credential Exchange</em> di Mac, ponsel, atau iPad.</p>
+<p>File yang Anda ekspor tidak terenkripsi, jadi lakukan ini di komputer yang Anda percayai, dan <a href="#delete">hapus filenya</a> setelah item Anda masuk.</p>
+
+<h2 id="1password">Dari 1Password</h2>
+<ol>
+<li>Di 1Password pada Mac, pilih <em>File</em>, lalu <em>Export</em>, lalu akun Anda. Di Windows dan Linux, buka menu di bagian atas bilah samping dan pilih <em>Export</em>.</li>
+<li>Masukkan kata sandi 1Password Anda, pilih 1PUX sebagai format, lalu simpan filenya. CSV yang ditawarkan 1Password di sebelahnya hanya memuat info masuk dan kata sandi, tanpa kolom kustom.</li>
+<li>Di Plaintext, mulai impor dari Pengaturan, pilih <em>1Password (.1pux)</em>, lalu pilih filenya.</li>
+<li>Plaintext menampilkan setiap brankas dalam file beserta jumlah itemnya dan ke mana item itu akan masuk. Brankas pribadi Anda masuk ke brankas pribadi yang sudah ada, dan setiap brankas lain masuk ke brankas Anda yang bernama sama, atau ke brankas baru jika belum ada. Anda juga bisa memasukkan semuanya ke satu brankas. Tidak ada yang disimpan sampai Anda menekan tombol untuk mengimpor.</li>
+</ol>
+<p>Di terminal, perintah pertama berikut menampilkan daftar yang sama dan perintah kedua mengimpornya:</p>
+<pre><code>plaintext import 1pux export.1pux --dry-run
+plaintext import 1pux export.1pux</code></pre>
+<h3 id="1password-what">Apa yang ikut pindah dan apa yang tidak</h3>
+<ul>
+<li><strong>Ikut pindah:</strong> info masuk dengan semua situs webnya, kode sekali pakai, kata sandi sebelumnya, catatan, tag, favorit, kolom kustom beserta bagiannya, dokumen dan lampiran, serta semua jenis item lainnya, seperti kartu, identitas, kunci SSH, dan jaringan Wi-Fi. Item yang diarsipkan tetap diarsipkan.</li>
+<li><strong>Tidak ikut pindah:</strong> kunci sandi, yang tidak disertakan 1Password dalam filenya dan hanya dipindahkan <a href="#exchange">lewat aplikasi ponsel dan tabletnya</a>, serta dengan siapa sebuah brankas dibagikan, jadi <a href="/id/docs/sharing/">bagikan lagi di Plaintext</a>.</li>
+<li><strong>Item yang ditautkan</strong> menjadi item terkait di aplikasi web, jika keduanya masuk ke brankas yang sama. Di aplikasi perangkat dan baris perintah hingga versi 0.1.14, tautannya masuk sebagai kolom teks berisi ID 1Password milik item yang satunya.</li>
+<li><strong>Lampiran besar</strong> menghentikan seluruh impor: Plaintext menolak file yang berisi lampiran lebih dari 64 MB, atau yang total lampirannya lebih dari 512 MB. Aplikasi web menerima file hingga 256 MB, jadi impor file yang lebih besar di terminal.</li>
+</ul>
+
+<h2 id="bitwarden">Dari Bitwarden atau Vaultwarden</h2>
+<ol>
+<li>Di aplikasi web, buka <em>Setelan</em>, lalu <em>Export</em>. Di ekstensi browser, letaknya di <em>Setelan</em>, <em>Pilihan brankas</em>, <em>Ekspor</em>.</li>
+<li>Pilih <em>.json</em> sebagai format dan konfirmasi dengan kata sandi utama Anda. Plaintext tidak dapat membaca .json yang terenkripsi atau .zip berisi lampiran, dan akan memberi tahu Anda tanpa mengimpor apa pun.</li>
+<li>Di Plaintext, mulai impor dari Pengaturan, pilih <em>Bitwarden (.json)</em>, pilih file dan brankas tujuannya, lalu impor.</li>
+</ol>
+<pre><code>plaintext import bitwarden bitwarden_export.json</code></pre>
+<h3 id="bitwarden-what">Apa yang ikut pindah dan apa yang tidak</h3>
+<ul>
+<li><strong>Ikut pindah:</strong> info masuk dengan semua situs webnya, kode sekali pakai, kunci sandi, kolom kustom, kata sandi sebelumnya, catatan, dan favorit, serta kartu, identitas, catatan aman, dan kunci SSH. Folder menjadi tag.</li>
+<li><strong>Tidak ikut pindah:</strong> lampiran, yang tidak disertakan dalam .json, jadi unduh lampiran itu dan tambahkan ke itemnya secara manual. Isi tempat sampah dan Send juga tidak ada di file itu, begitu pula item milik organisasi, yang diekspor terpisah oleh adminnya. Plaintext juga tidak membawa pengaturan deteksi kecocokan setiap situs web dan permintaan kata sandi utama, jadi periksa info masuk yang Anda beri pengaturan itu.</li>
+<li><strong>Rekening bank, paspor, dan surat izin mengemudi (SIM),</strong> yaitu jenis item yang lebih baru di Bitwarden, masuk sebagai catatan tanpa detail khusus jenis itu, seperti nomor rekening atau nomor paspor, jadi salin detail tersebut secara manual.</li>
+<li><strong>Item yang diarsipkan</strong> masuk sebagai item biasa, jadi arsipkan lagi di Plaintext.</li>
+<li><strong>CSV adalah pilihan kedua yang buruk.</strong> CSV dari brankas uji kami hanya memuat 4 dari 7 itemnya, tanpa kartu, identitas, kunci SSH, maupun kunci sandi, dan dua situs web milik satu info masuk menyatu menjadi satu alamat, sehingga situs kedua hilang.</li>
+</ul>
+
+<h2 id="csv">Dari LastPass, Chrome, atau aplikasi lain dengan file CSV</h2>
+<ol>
+<li>Di LastPass, buka ekstensi browser dan pilih <em>Account</em>, <em>Fix a problem yourself</em>, <em>Export vault items</em>, lalu <em>Export data for use anywhere</em>. Di Chrome, buka Pengelola Sandi Google, lalu <em>Setelan</em>, dan di samping <em>Ekspor sandi</em> tekan <em>Download file</em>. Aplikasi dan browser lain memiliki ekspor CSV di pengaturannya masing-masing.</li>
+<li>Di Plaintext, mulai impor dari Pengaturan, pilih opsi yang diawali <em>CSV</em>, pilih file dan brankas tujuannya, lalu impor.</li>
+</ol>
+<pre><code>plaintext import csv passwords.csv --vault Personal</code></pre>
+<h3 id="csv-what">Apa yang ikut pindah dan apa yang tidak</h3>
+<ul>
+<li><strong>Ikut pindah:</strong> nama, nama pengguna, kata sandi, situs web, dan catatan dari setiap baris, ditambah kode sekali pakai, folder atau tag, dan tanda favoritnya jika file itu memiliki lajur untuk itu. Plaintext mengenali lajur dari nama di baris pertama, jadi biarkan baris itu tetap ada. Lajur yang tidak dikenal dilewati tanpa pemberitahuan, jadi bandingkan beberapa item dengan aplikasi lama sebelum Anda menghapus apa pun.</li>
+<li><strong>Tidak ikut pindah:</strong> kunci sandi, lampiran, dan kata sandi sebelumnya, karena file CSV tidak punya tempat untuk itu. LastPass juga tidak menyertakan kode sekali pakai dalam filenya, jadi siapkan lagi kode itu di setiap situs sebelum Anda menutup akunnya.</li>
+<li><strong>Kartu, rekening bank, dan item serupa dari LastPass</strong> masuk sebagai catatan aman, dengan kolomnya menjadi baris teks dan alamat placeholder dari LastPass <code>http://sn</code>, yang boleh Anda hapus. Foldernya menjadi tag.</li>
+<li><strong>Karakter khusus dari LastPass</strong> perlu diperiksa sebelum Anda mengimpor. Filenya kadang berisi <code>&amp;amp;</code>, <code>&amp;lt;</code>, atau <code>&amp;gt;</code> padahal kata sandinya berisi &amp;, &lt;, atau &gt;, dan Plaintext mengambil isi file apa adanya, jadi perbaiki dulu di dalam file itu.</li>
+<li><strong>Info masuk dari Chrome</strong> dinamai menurut situsnya, seperti github.com. Kata sandi yang disimpan Chrome untuk aplikasi Android juga ikut pindah, tetapi dengan alamat yang diawali <code>android://</code>, dan Plaintext tidak mengisi info masuk untuk alamat seperti itu, jadi tambahkan situs web aplikasinya ke info masuk yang Anda pakai.</li>
+</ul>
+
+<h2 id="exchange">Dari aplikasi lain di ponsel Anda, beserta kunci sandi</h2>
+<p>Pengelola kata sandi yang mendukung Credential Exchange dapat menyerahkan itemnya langsung ke Plaintext, tanpa file perantara, dan itu juga cara untuk memindahkan kunci sandi dari 1Password.</p>
+<ul>
+<li><strong>Di iPhone atau iPad dengan iOS 26 atau lebih baru, atau Mac dengan macOS 26 atau lebih baru,</strong> mulailah di aplikasi yang satunya. Di aplikasi Kata Sandi dari Apple, pilih <em>Export Data to Another App</em> (ekspor data ke aplikasi lain). Di 1Password pada iPhone atau iPad, pilih <em>Settings</em>, <em>Advanced</em>, <em>Start Export</em>, dan di Bitwarden pada perangkat itu <em>Setelan</em>, <em>Brankas</em>, <em>Ekspor brankas</em>, <em>Ekspor brankas ke apl lain</em>. Pilih Plaintext, buka kuncinya, pilih brankas, lalu tekan <em>Impor</em>. Di Mac, aplikasi Kata Sandi dari Apple menamai ekspornya <em>Ekspor Semua Item ke App…</em>.</li>
+<li><strong>Di Android,</strong> mulailah di Plaintext. Buka impor dari Pengaturan, pilih <em>Impor dari aplikasi lain</em>, lalu pilih aplikasi sumbernya. Ini memerlukan versi dari Google Play.</li>
+</ul>
+<p>Lampiran, kata sandi sebelumnya, tautan antaritem, dan status arsip sebuah item tidak ikut pindah dengan cara ini. Jika Plaintext tidak dapat membaca suatu bagian dari sebuah item, Plaintext memberi tahu berapa banyak bagian itu, tetapi tidak menyebutkan bagian yang mana, jadi simpan aplikasi lama sampai Anda selesai membandingkan item Anda.</p>
+<p>Jika Anda sudah pernah mengimpor file dari aplikasi yang sama, itemnya akan masuk untuk kedua kalinya, jadi gabungkan atau hapus salinannya sesudah itu.</p>
+
+<h2 id="tested">Apa yang kami uji</h2>
+<p>Kami menjalankan setiap file di bawah ini lewat baris perintah Plaintext v0.1.13 di Mac dan lewat aplikasi web sebagaimana adanya pada 2026-12-23, dan keduanya mengimpor jumlah item yang sama. File Bitwarden berasal dari baris perintah milik Bitwarden sendiri versi 2026.11.2 dan sebuah brankas uji di Vaultwarden. File lainnya kami buat sendiri dalam format ekspor setiap aplikasi, dengan info masuk demo di dalamnya.</p>
+<table>
+<thead><tr><th scope="col">file</th><th scope="col">isi file</th><th scope="col">diimpor</th></tr></thead>
+<tbody>
+<tr><th scope="row">1Password .1pux, dua brankas</th><td>13 item, 2 lampiran</td><td>13 item, 2 lampiran</td></tr>
+<tr><th scope="row">Bitwarden .json</th><td>7 item, satu dengan kunci sandi</td><td>7 item dan kunci sandinya</td></tr>
+<tr><th scope="row">Bitwarden .csv, brankas yang sama</th><td>4 item</td><td>4 item</td></tr>
+<tr><th scope="row">LastPass .csv</th><td>3 info masuk, 2 catatan</td><td>3 info masuk, 2 catatan</td></tr>
+<tr><th scope="row">Chrome .csv</th><td>4 info masuk</td><td>4 info masuk</td></tr>
+<tr><th scope="row">1Password .csv</th><td>2 info masuk, satu diarsipkan</td><td>2 info masuk, keduanya tidak diarsipkan</td></tr>
+<tr><th scope="row">Firefox .csv, Safari .csv</th><td>masing-masing 1 info masuk</td><td>masing-masing 1 info masuk</td></tr>
+<tr><th scope="row">Credential Exchange .json</th><td>6 item, satu dengan kunci sandi</td><td>6 item dan kunci sandinya</td></tr>
+<tr><th scope="row">Bitwarden .zip dan .json terenkripsi</th><td>7 item yang sama</td><td>tidak ada, dengan pesan kesalahan</td></tr>
+</tbody>
+</table>
+<p>Tidak dijalankan dalam pengujian ini: ekspor di 1Password, LastPass, dan browser itu sendiri, impor di aplikasi ponsel dan desktop, file dari KeePass dan KeePassXC, serta memindahkan item langsung dari aplikasi lain tanpa file perantara.</p>
+
+<h2 id="delete">Periksa item Anda, lalu hapus filenya</h2>
+<ol>
+<li>Buka beberapa item di Plaintext dan masuk ke suatu situs dengan salah satunya, paling baik yang memiliki kode sekali pakai.</li>
+<li>Hapus file ekspornya dan kosongkan tempat sampah, karena siapa pun yang membuka file itu dapat membaca semua kata sandi di dalamnya.</li>
+<li>Jika folder Unduhan Anda disinkronkan ke drive cloud atau dicadangkan, hapus juga salinannya di sana.</li>
+<li>Simpan aplikasi lama selama satu atau dua minggu sampai Anda yakin tidak ada yang hilang, dan baru setelah itu tutup akunnya.</li>
+</ol>
+<p>Impor setiap file hanya sekali. Impor kedua akan menambahkan lagi setiap item di samping salinan pertama, bukan memperbaruinya.</p>
+
+<h2 id="related">Langkah selanjutnya</h2>
+<p>Setelah kata sandi Anda siap, <a href="/id/docs/extension/">tambahkan ekstensi pengelola kata sandi ke browser Anda</a> dan <a href="/id/docs/apps/">dapatkan aplikasi pengelola kata sandi untuk ponsel dan komputer</a>.</p>
+    <nav class="next" aria-label="Sebelumnya dan berikutnya"><a href="/id/docs/extension/">&larr; Ekstensi</a><a href="/id/docs/cli/">Baris perintah &rarr;</a></nav>
+  </article>
+</main>
+
+<footer>
+  <p>Plaintext berlisensi MIT dan dibuat oleh <a href="https://borodutch.com">Borodutch</a>. Dokumentasi ini disusun dari <a href="https://git.borodutch.com/backmeupplz/plaintext/src/branch/main/README.md">README.md</a> dan <a href="https://git.borodutch.com/backmeupplz/plaintext/src/branch/main/DESIGN.md">DESIGN.md</a>, yang memuat semua detailnya.</p>
+  <nav aria-label="Kaki halaman">
+    <a href="/id/">beranda</a> <a href="https://github.com/backmeupplz/plaintext/releases/latest">rilis</a> <a href="https://git.borodutch.com/backmeupplz/plaintext">kode sumber</a> <a href="https://blog.getplaintext.org/id/">blog</a> <a href="/terms/">ketentuan</a> <a href="/privacy/">privasi</a>
+  </nav>
+    <!-- languages --><nav class="langs" aria-label="Bahasa"><a href="/docs/import/" hreflang="en" lang="en">English</a> <a href="/ar/docs/import/" hreflang="ar" lang="ar">العربية</a> <a href="/de/docs/import/" hreflang="de" lang="de">Deutsch</a> <a href="/es/docs/import/" hreflang="es" lang="es">Español</a> <a href="/fr/docs/import/" hreflang="fr" lang="fr">Français</a> <a href="/hi/docs/import/" hreflang="hi" lang="hi">हिन्दी</a> <a href="/id/docs/import/" hreflang="id" lang="id" aria-current="page">Bahasa Indonesia</a> <a href="/it/docs/import/" hreflang="it" lang="it">Italiano</a> <a href="/ja/docs/import/" hreflang="ja" lang="ja">日本語</a> <a href="/ko/docs/import/" hreflang="ko" lang="ko">한국어</a> <a href="/nl/docs/import/" hreflang="nl" lang="nl">Nederlands</a> <a href="/pl/docs/import/" hreflang="pl" lang="pl">Polski</a> <a href="/pt-br/docs/import/" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a> <a href="/pt-pt/docs/import/" hreflang="pt-PT" lang="pt-PT">Português (Portugal)</a> <a href="/ru/docs/import/" hreflang="ru" lang="ru">Русский</a> <a href="/sv/docs/import/" hreflang="sv" lang="sv">Svenska</a> <a href="/th/docs/import/" hreflang="th" lang="th">ไทย</a> <a href="/tr/docs/import/" hreflang="tr" lang="tr">Türkçe</a> <a href="/uk/docs/import/" hreflang="uk" lang="uk">Українська</a> <a href="/vi/docs/import/" hreflang="vi" lang="vi">Tiếng Việt</a> <a href="/zh-hans/docs/import/" hreflang="zh-Hans" lang="zh-Hans">简体中文</a> <a href="/zh-hant/docs/import/" hreflang="zh-Hant" lang="zh-Hant">繁體中文</a></nav><!-- /languages -->
+</footer>
+</body>
+</html>

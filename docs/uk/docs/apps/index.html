@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Застосунки · документація Plaintext</title>
-<meta name="description" content="Застосунки Plaintext для iPhone, iPad, Mac і Android: нативні застосунки на SwiftUI та Compose з одним ядром на Rust, з автозаповненням, ключами доступу й біометричним розблокуванням, а також нативні застосунки для Linux і Windows.">
+<title>Менеджер паролів для iPhone, Mac, Android, Windows і Linux · Plaintext</title>
+<meta name="description" content="Нативний менеджер паролів для iPhone, iPad, Mac, Android, Windows і Linux на ядрі Rust: як розблокувати та де працюють автозаповнення й ключі доступу.">
 <link rel="canonical" href="https://getplaintext.org/uk/docs/apps/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/apps/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/uk/docs/apps/">
-<meta property="og:title" content="Застосунки · документація Plaintext">
-<meta property="og:description" content="Застосунки Plaintext для iPhone, iPad, Mac і Android: нативні застосунки на SwiftUI та Compose з одним ядром на Rust, з автозаповненням, ключами доступу й біометричним розблокуванням, а також нативні застосунки для Linux і Windows.">
+<meta property="og:title" content="Менеджер паролів для iPhone, Mac, Android, Windows і Linux · Plaintext">
+<meta property="og:description" content="Нативний менеджер паролів для iPhone, iPad, Mac, Android, Windows і Linux на ядрі Rust: як розблокувати та де працюють автозаповнення й ключі доступу.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/uk/"}, {"@type": "ListItem", "position": 2, "name": "Документація", "item": "https://getplaintext.org/uk/docs/"}, {"@type": "ListItem", "position": 3, "name": "Застосунки", "item": "https://getplaintext.org/uk/docs/apps/"}], "inLanguage": "uk"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/uk/"}, {"@type": "ListItem", "position": 2, "name": "Документація", "item": "https://getplaintext.org/uk/docs/"}, {"@type": "ListItem", "position": 3, "name": "Застосунки менеджера паролів", "item": "https://getplaintext.org/uk/docs/apps/"}], "inLanguage": "uk"}
 </script>
 </head>
 <body>
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="Face ID and Touch ID|AutoFill and passkeys on Apple devices|Android Keystore|UniFFI for Swift and Kotlin">
   <div class="dochead">
     <p class="kicker" data-calm><b>документація</b> &middot; застосунки</p>
-    <h1 data-calm>Кожен застосунок нативний і всі вони мають одне ядро на Rust</h1>
-    <p data-calm>Кожен застосунок Plaintext нативний для своєї платформи й звертається до того самого ядра на Rust по всю криптографію — через UniFFI на iPhone, iPad, Mac і Android, — тож для аудиту є рівно одна реалізація протоколу.</p>
+    <h1 data-calm>Нативний менеджер паролів для iPhone, Mac, Android, Windows і Linux</h1>
+    <p data-calm>Кожен застосунок менеджера паролів Plaintext нативний для своєї платформи й звертається до того самого ядра на Rust по всю криптографію — через UniFFI на iPhone, iPad, Mac і Android, — тож для аудиту є рівно одна реалізація протоколу.</p>
   </div>
   <nav class="toc" aria-label="Документація">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/uk/docs/self-hosting/">Власний сервер</a></li>
       <li><a href="/uk/docs/apps/" aria-current="page">Застосунки</a></li>
       <li><a href="/uk/docs/extension/">Розширення</a></li>
+      <li><a href="/uk/docs/import/">Імпорт</a></li>
       <li><a href="/uk/docs/cli/">Командний рядок</a></li>
       <li><a href="/uk/docs/sharing/">Спільний доступ</a></li>
       <li><a href="/uk/docs/agents/">Агенти та MCP</a></li>
@@ -180,6 +181,9 @@ git config --global commit.gpgsign true</code></pre>
 <li>Ваш тариф Plaintext Cloud у розділі «Обліковий запис» з можливістю оформити підписку там, де це дозволяє магазин.</li>
 </ul>
 <p>У <a href="https://git.borodutch.com/backmeupplz/plaintext/src/branch/main/PARITY.md">PARITY.md</a> перелічено всі функції та застосунки, у яких вони є.</p>
+
+<h2 id="related">Що далі</h2>
+<p>У браузері ваші логіни заповнює <a href="/uk/docs/extension/">розширення менеджера паролів</a>, а посібник з імпорту показує, як <a href="/uk/docs/import/">перенести паролі з 1Password чи Bitwarden</a>.</p>
     <nav class="next" aria-label="Попередня й наступна сторінки"><a href="/uk/docs/self-hosting/">&larr; Власний сервер</a><a href="/uk/docs/extension/">Розширення &rarr;</a></nav>
   </article>
 </main>

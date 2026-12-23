@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>A linha de comando · Documentação do Plaintext</title>
-<meta name="description" content="Instale a linha de comando plaintext no macOS, no Linux ou no Windows, verifique uma versão, crie uma conta, gerencie itens, cofres e contas, desbloqueie por terminal e use uma chave de segurança FIDO2.">
+<title>Gerenciador de senhas de linha de comando para scripts e CI · Plaintext</title>
+<meta name="description" content="Gerenciador de senhas de linha de comando para macOS, Linux e Windows: como instalar, verificar uma versão, desbloquear e dar chaves de agente a scripts e CI.">
 <link rel="canonical" href="https://getplaintext.org/pt-br/docs/cli/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/cli/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/pt-br/docs/cli/">
-<meta property="og:title" content="A linha de comando · Documentação do Plaintext">
-<meta property="og:description" content="Instale a linha de comando plaintext no macOS, no Linux ou no Windows, verifique uma versão, crie uma conta, gerencie itens, cofres e contas, desbloqueie por terminal e use uma chave de segurança FIDO2.">
+<meta property="og:title" content="Gerenciador de senhas de linha de comando para scripts e CI · Plaintext">
+<meta property="og:description" content="Gerenciador de senhas de linha de comando para macOS, Linux e Windows: como instalar, verificar uma versão, desbloquear e dar chaves de agente a scripts e CI.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/pt-br/"}, {"@type": "ListItem", "position": 2, "name": "Documentação", "item": "https://getplaintext.org/pt-br/docs/"}, {"@type": "ListItem", "position": 3, "name": "A linha de comando", "item": "https://getplaintext.org/pt-br/docs/cli/"}], "inLanguage": "pt-BR"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/pt-br/"}, {"@type": "ListItem", "position": 2, "name": "Documentação", "item": "https://getplaintext.org/pt-br/docs/"}, {"@type": "ListItem", "position": 3, "name": "Gerenciador de senhas de linha de comando", "item": "https://getplaintext.org/pt-br/docs/cli/"}], "inLanguage": "pt-BR"}
 </script>
 </head>
 <body>
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="plaintext get github|plaintext unlock|plaintext key add yubikey|ssh-keygen -Y verify|SHA256SUMS.sig">
   <div class="dochead">
     <p class="kicker" data-calm><b>documentação</b> &middot; linha de comando</p>
-    <h1 data-calm>Seu cofre funciona no terminal com o comando plaintext</h1>
-    <p data-calm>A linha de comando cobre tudo, desde criar uma conta e compartilhar cofres até agentes e importações, e guarda sua chave secreta e sua sessão no chaveiro do sistema operacional.</p>
+    <h1 data-calm>Um gerenciador de senhas de linha de comando para seu terminal, seus scripts e sua CI</h1>
+    <p data-calm>A linha de comando cobre tudo, desde criar uma conta e compartilhar cofres até agentes e importações, e guarda sua chave secreta e sua sessão no chaveiro do sistema operacional. Scripts e jobs de CI recebem uma chave de agente própria em vez da sua sessão.</p>
   </div>
   <nav class="toc" aria-label="Documentação">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/pt-br/docs/self-hosting/">Auto-hospedagem</a></li>
       <li><a href="/pt-br/docs/apps/">Apps</a></li>
       <li><a href="/pt-br/docs/extension/">Extensão</a></li>
+      <li><a href="/pt-br/docs/import/">Importação</a></li>
       <li><a href="/pt-br/docs/cli/" aria-current="page">Linha de comando</a></li>
       <li><a href="/pt-br/docs/sharing/">Compartilhamento</a></li>
       <li><a href="/pt-br/docs/agents/">Agentes e MCP</a></li>
@@ -207,7 +208,10 @@ plaintext ssh-agent --approve once          <span class="c"># ask once per key i
 </tbody>
 </table>
 <p>Cada comando tem <code>--help</code>. Quando você trocar sua senha com <code>plaintext passwd</code>, atualize também o login salvo no seu cofre da conta, já que ele não é atualizado automaticamente.</p>
-    <nav class="next" aria-label="Anterior e próxima"><a href="/pt-br/docs/extension/">&larr; Extensão</a><a href="/pt-br/docs/sharing/">Compartilhamento &rarr;</a></nav>
+
+<h2 id="related">Próximos passos</h2>
+<p>Para passar segredos a um script, a um job de CI ou a um modelo, <a href="/pt-br/docs/agents/">dê a ele uma conta própria no gerenciador de senhas</a>, e para manter os cofres na sua própria máquina, <a href="/pt-br/docs/self-hosting/">rode seu próprio servidor de gerenciador de senhas</a>.</p>
+    <nav class="next" aria-label="Anterior e próxima"><a href="/pt-br/docs/import/">&larr; Importação</a><a href="/pt-br/docs/sharing/">Compartilhamento &rarr;</a></nav>
   </article>
 </main>
 

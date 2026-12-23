@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Modelo de seguridad · Documentación de Plaintext</title>
-<meta name="description" content="El modelo de amenazas y la criptografía de Plaintext: un servidor hostil, contraseña más clave secreta de 128 bits, sellado híbrido X25519 + ML-KEM-768, firmas Ed25519 + ML-DSA-65, XChaCha20-Poly1305 y los límites conocidos.">
+<title>Cómo funciona un gestor de contraseñas poscuántico · Plaintext</title>
+<meta name="description" content="Plaintext, gestor de contraseñas poscuántico, trata su servidor como hostil: modelo de amenazas, claves, sellado híbrido X25519 + ML-KEM-768 y límites conocidos.">
 <link rel="canonical" href="https://getplaintext.org/es/docs/security/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/security/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/es/docs/security/">
-<meta property="og:title" content="Modelo de seguridad · Documentación de Plaintext">
-<meta property="og:description" content="El modelo de amenazas y la criptografía de Plaintext: un servidor hostil, contraseña más clave secreta de 128 bits, sellado híbrido X25519 + ML-KEM-768, firmas Ed25519 + ML-DSA-65, XChaCha20-Poly1305 y los límites conocidos.">
+<meta property="og:title" content="Cómo funciona un gestor de contraseñas poscuántico · Plaintext">
+<meta property="og:description" content="Plaintext, gestor de contraseñas poscuántico, trata su servidor como hostil: modelo de amenazas, claves, sellado híbrido X25519 + ML-KEM-768 y límites conocidos.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/es/"}, {"@type": "ListItem", "position": 2, "name": "Documentación", "item": "https://getplaintext.org/es/docs/"}, {"@type": "ListItem", "position": 3, "name": "Modelo de seguridad", "item": "https://getplaintext.org/es/docs/security/"}], "inLanguage": "es"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/es/"}, {"@type": "ListItem", "position": 2, "name": "Documentación", "item": "https://getplaintext.org/es/docs/"}, {"@type": "ListItem", "position": 3, "name": "Modelo de seguridad poscuántico", "item": "https://getplaintext.org/es/docs/security/"}], "inLanguage": "es"}
 </script>
 </head>
 <body>
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="X25519 + ML-KEM-768|Ed25519 + ML-DSA-65|Argon2id(m=64 MiB, t=3, p=1)|XChaCha20-Poly1305|HKDF-SHA256|no hay paso previo que degradar">
   <div class="dochead">
     <p class="kicker" data-calm><b>documentación</b> &middot; modelo de seguridad</p>
-    <h1 data-calm>Plaintext está diseñado para un servidor en el que no confías</h1>
-    <p data-calm>Plaintext da por hecho que el servidor es hostil, no solo que su base de datos podría filtrarse. Puede mentir en cualquier respuesta, reenviar datos antiguos, eliminar o reordenar elementos, repartir claves públicas incorrectas y registrar todo lo que recibe, y nada de eso debería llegar a tus secretos.</p>
+    <h1 data-calm>Cómo funciona un gestor de contraseñas poscuántico cuando no confías en su servidor</h1>
+    <p data-calm>Plaintext es un gestor de contraseñas poscuántico que da por hecho que el servidor es hostil, no solo que su base de datos podría filtrarse. Puede mentir en cualquier respuesta, reenviar datos antiguos, eliminar o reordenar elementos, repartir claves públicas incorrectas y registrar todo lo que recibe, y nada de eso debería llegar a tus secretos. La parte poscuántica tiene cuatro excepciones, que se detallan más abajo.</p>
   </div>
   <nav class="toc" aria-label="Documentación">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/es/docs/self-hosting/">Autoalojamiento</a></li>
       <li><a href="/es/docs/apps/">Aplicaciones</a></li>
       <li><a href="/es/docs/extension/">Extensión</a></li>
+      <li><a href="/es/docs/import/">Importar</a></li>
       <li><a href="/es/docs/cli/">Línea de comandos</a></li>
       <li><a href="/es/docs/sharing/">Compartir</a></li>
       <li><a href="/es/docs/agents/">Agentes y MCP</a></li>
@@ -184,6 +185,9 @@ identity key ◄─sealed to── Vault Key (per vault and epoch) ─seals─�
 <li><strong>El historial se guarda completo</strong>, así que una bóveda usada durante años lleva su historial firmado dentro de su cuota de almacenamiento.</li>
 </ul>
 <p>La sección <a href="https://git.borodutch.com/backmeupplz/plaintext/src/branch/main/DESIGN.md#known-limits">Known limits</a> de DESIGN.md enumera cada uno en detalle, junto con el protocolo completo.</p>
+
+<h2 id="related">Por dónde seguir</h2>
+<p>Las mismas reglas valen cuando <a href="/es/docs/sharing/">compartes contraseñas con la familia o un equipo</a> y cuando <a href="/es/docs/self-hosting/">alojas el gestor de contraseñas en tu propio servidor</a>.</p>
     <nav class="next" aria-label="Anterior y siguiente"><a href="/es/docs/agents/">&larr; Agentes y MCP</a><span></span></nav>
   </article>
 </main>

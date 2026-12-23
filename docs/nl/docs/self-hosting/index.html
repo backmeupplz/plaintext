@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>De server zelf hosten · Plaintext-docs</title>
-<meta name="description" content="Draai de Plaintext-server met één Docker-commando of een statische binary, zet hem achter HTTPS op je eigen domein, een lokaal adres of een Tailscale-naam, configureer hem, en maak back-ups en zet ze terug.">
+<title>Wachtwoordmanager zelf hosten met één Docker-commando · Plaintext</title>
+<meta name="description" content="Een opensource wachtwoordmanager zelf hosten met één Docker-commando: HTTPS op je domein, lan of Tailscale, alle instellingen, back-ups en geheugengebruik.">
 <link rel="canonical" href="https://getplaintext.org/nl/docs/self-hosting/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/self-hosting/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/nl/docs/self-hosting/">
-<meta property="og:title" content="De server zelf hosten · Plaintext-docs">
-<meta property="og:description" content="Draai de Plaintext-server met één Docker-commando of een statische binary, zet hem achter HTTPS op je eigen domein, een lokaal adres of een Tailscale-naam, configureer hem, en maak back-ups en zet ze terug.">
+<meta property="og:title" content="Wachtwoordmanager zelf hosten met één Docker-commando · Plaintext">
+<meta property="og:description" content="Een opensource wachtwoordmanager zelf hosten met één Docker-commando: HTTPS op je domein, lan of Tailscale, alle instellingen, back-ups en geheugengebruik.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/nl/"}, {"@type": "ListItem", "position": 2, "name": "Docs", "item": "https://getplaintext.org/nl/docs/"}, {"@type": "ListItem", "position": 3, "name": "De server zelf hosten", "item": "https://getplaintext.org/nl/docs/self-hosting/"}], "inLanguage": "nl"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/nl/"}, {"@type": "ListItem", "position": 2, "name": "Docs", "item": "https://getplaintext.org/nl/docs/"}, {"@type": "ListItem", "position": 3, "name": "Wachtwoordmanager zelf hosten", "item": "https://getplaintext.org/nl/docs/self-hosting/"}], "inLanguage": "nl"}
 </script>
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "TechArticle", "headline": "Plaintext zelf hosten: installatie, geteste tijden en geheugengebruik", "description": "Host de gratis, MIT-gelicentieerde Plaintext-wachtwoordmanager zelf met één Docker-opdracht of een statische Linux-binary, getest op 2026-12-21 met Plaintext v0.1.12.", "dateModified": "2026-12-21", "url": "https://getplaintext.org/nl/docs/self-hosting/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "nl"}
@@ -97,7 +97,7 @@
 <main id="main" class="docs" data-say="docker run ghcr.io/backmeupplz/plaintext-server|PLAINTEXT_URL=https://vault.example.com|een lan-adres of een tailscale-naam|/data/backup/plaintext.db">
   <div class="dochead">
     <p class="kicker" data-calm><b>docs</b> &middot; zelf hosten</p>
-    <h1 data-calm>Draai je eigen Plaintext-server</h1>
+    <h1 data-calm>Je wachtwoordmanager zelf hosten met één Docker-commando</h1>
     <p data-calm>Plaintext is een gratis, MIT-gelicentieerde zelf-gehoste wachtwoordmanager als één statisch Rust-binaire bestand op SQLite, zonder externe database of apart workerproces. Getest op 2026-12-21 met Plaintext v0.1.12, stond het Docker-image in 6.8 seconden achter HTTPS en gebruikte het in rust 4.3 MiB geheugen.</p>
   </div>
   <nav class="toc" aria-label="Docs">
@@ -106,6 +106,7 @@
       <li><a href="/nl/docs/self-hosting/" aria-current="page">Zelf hosten</a></li>
       <li><a href="/nl/docs/apps/">Apps</a></li>
       <li><a href="/nl/docs/extension/">Extensie</a></li>
+      <li><a href="/nl/docs/import/">Importeren</a></li>
       <li><a href="/nl/docs/cli/">Opdrachtregel</a></li>
       <li><a href="/nl/docs/sharing/">Delen</a></li>
       <li><a href="/nl/docs/agents/">Agents en MCP</a></li>
@@ -199,6 +200,9 @@ docker start plaintext</code></pre>
 
 <h2 id="admin">Voor de gebruikers zorgen</h2>
 <p>Een beheerder nodigt personen uit met <code>plaintext user invite</code>, toont ze met <code>plaintext user ls</code> en kan een account uitschakelen met <code>plaintext user disable</code>, wat de sessies beëindigt en de agents van dat account uitschakelt. Was dat een vergissing, dan kan de persoon met <code>plaintext user enable</code> weer inloggen, al blijven de agents uit en blijft een Stripe-abonnement dat door het uitschakelen is opgezegd, opgezegd. Niemand, ook de beheerder niet, kan een account herstellen of een kluis lezen: een vergeten wachtwoord, of een verloren geheime sleutel samen met elk apparaat, betekent dat de gegevens van dat account weg zijn, want elke vorm van herstel zou een kopie van de sleutels ergens anders zijn.</p>
+
+<h2 id="related">Hoe nu verder</h2>
+<p>Zodra de server draait, <a href="/nl/docs/apps/">installeer je de wachtwoordmanager-apps</a> op je apparaten en <a href="/nl/docs/import/">zet je je wachtwoorden over uit 1Password of Bitwarden</a>.</p>
     <nav class="next" aria-label="Vorige en volgende"><a href="/nl/docs/">&larr; Overzicht</a><a href="/nl/docs/apps/">Apps &rarr;</a></nav>
   </article>
 </main>

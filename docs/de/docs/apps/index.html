@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Die Apps · Plaintext-Doku</title>
-<meta name="description" content="Die Plaintext-Apps für iPhone, iPad, Mac und Android: native SwiftUI- und Compose-Apps auf einem Rust-Kern, mit AutoFill, Passkeys und biometrischem Entsperren, dazu native Apps für Linux und Windows.">
+<title>Passwortmanager für iPhone, Mac, Android, Windows, Linux · Plaintext</title>
+<meta name="description" content="Native Passwortmanager-Apps für iPhone, iPad, Mac, Android, Windows und Linux auf einem Rust-Kern: wie du sie entsperrst und wo es AutoFill und Passkeys gibt.">
 <link rel="canonical" href="https://getplaintext.org/de/docs/apps/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/apps/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/de/docs/apps/">
-<meta property="og:title" content="Die Apps · Plaintext-Doku">
-<meta property="og:description" content="Die Plaintext-Apps für iPhone, iPad, Mac und Android: native SwiftUI- und Compose-Apps auf einem Rust-Kern, mit AutoFill, Passkeys und biometrischem Entsperren, dazu native Apps für Linux und Windows.">
+<meta property="og:title" content="Passwortmanager für iPhone, Mac, Android, Windows, Linux · Plaintext">
+<meta property="og:description" content="Native Passwortmanager-Apps für iPhone, iPad, Mac, Android, Windows und Linux auf einem Rust-Kern: wie du sie entsperrst und wo es AutoFill und Passkeys gibt.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/de/"}, {"@type": "ListItem", "position": 2, "name": "Doku", "item": "https://getplaintext.org/de/docs/"}, {"@type": "ListItem", "position": 3, "name": "Die Apps", "item": "https://getplaintext.org/de/docs/apps/"}], "inLanguage": "de"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/de/"}, {"@type": "ListItem", "position": 2, "name": "Doku", "item": "https://getplaintext.org/de/docs/"}, {"@type": "ListItem", "position": 3, "name": "Passwortmanager-Apps", "item": "https://getplaintext.org/de/docs/apps/"}], "inLanguage": "de"}
 </script>
 </head>
 <body>
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="Face ID und Touch ID|AutoFill und Passkeys auf Apple-Geraeten|Android Keystore|UniFFI fuer Swift und Kotlin">
   <div class="dochead">
     <p class="kicker" data-calm><b>doku</b> &middot; apps</p>
-    <h1 data-calm>Jede App ist nativ und teilt sich einen Rust-Kern</h1>
-    <p data-calm>Jede Plaintext-App ist nativ für ihre Plattform und nutzt für ihre gesamte Kryptografie denselben Rust-Kern, auf iPhone, iPad, Mac und Android über UniFFI. So gibt es genau eine Implementierung des Protokolls, die geprüft werden muss.</p>
+    <h1 data-calm>Ein nativer Passwortmanager für iPhone, Mac, Android, Windows und Linux</h1>
+    <p data-calm>Jede App des Passwortmanagers Plaintext ist nativ für ihre Plattform und nutzt für ihre gesamte Kryptografie denselben Rust-Kern, auf iPhone, iPad, Mac und Android über UniFFI. So gibt es genau eine Implementierung des Protokolls, die geprüft werden muss.</p>
   </div>
   <nav class="toc" aria-label="Doku">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/de/docs/self-hosting/">Selbst-Hosting</a></li>
       <li><a href="/de/docs/apps/" aria-current="page">Apps</a></li>
       <li><a href="/de/docs/extension/">Erweiterung</a></li>
+      <li><a href="/de/docs/import/">Import</a></li>
       <li><a href="/de/docs/cli/">Kommandozeile</a></li>
       <li><a href="/de/docs/sharing/">Teilen</a></li>
       <li><a href="/de/docs/agents/">Agenten und MCP</a></li>
@@ -180,6 +181,9 @@ git config --global commit.gpgsign true</code></pre>
 <li>Dein Plaintext-Cloud-Tarif unter „Konto“, mit einer Möglichkeit zum Abonnieren, wo der Store es erlaubt.</li>
 </ul>
 <p><a href="https://git.borodutch.com/backmeupplz/plaintext/src/branch/main/PARITY.md">PARITY.md</a> listet jede Funktion auf und die Apps, die sie haben.</p>
+
+<h2 id="related">Wie es weitergeht</h2>
+<p>Im Browser füllt <a href="/de/docs/extension/">die Passwortmanager-Erweiterung</a> deine Logins aus, und der Import-Leitfaden zeigt, wie du <a href="/de/docs/import/">deine Passwörter aus 1Password oder Bitwarden übernimmst</a>.</p>
     <nav class="next" aria-label="Zurück und weiter"><a href="/de/docs/self-hosting/">&larr; Selbst-Hosting</a><a href="/de/docs/extension/">Erweiterung &rarr;</a></nav>
   </article>
 </main>

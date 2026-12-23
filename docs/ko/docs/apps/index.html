@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>앱 · Plaintext 문서</title>
-<meta name="description" content="iPhone, iPad, Mac, Android용 Plaintext 앱: Rust 코어 하나 위에서 돌아가는 네이티브 SwiftUI 및 Compose 앱으로, 자동 완성, 패스키, 생체 인증 잠금 해제를 지원하며 Linux와 Windows용 네이티브 앱도 있어요.">
+<title>iPhone, Mac, Android, Windows, Linux용 비밀번호 관리자 · Plaintext</title>
+<meta name="description" content="Rust 코어 하나로 돌아가는 iPhone, iPad, Mac, Android, Windows, Linux용 네이티브 비밀번호 관리자 앱: 앱별 잠금 해제 방식과 자동 완성, 패스키가 작동하는 곳을 설명해요.">
 <link rel="canonical" href="https://getplaintext.org/ko/docs/apps/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/apps/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/ko/docs/apps/">
-<meta property="og:title" content="앱 · Plaintext 문서">
-<meta property="og:description" content="iPhone, iPad, Mac, Android용 Plaintext 앱: Rust 코어 하나 위에서 돌아가는 네이티브 SwiftUI 및 Compose 앱으로, 자동 완성, 패스키, 생체 인증 잠금 해제를 지원하며 Linux와 Windows용 네이티브 앱도 있어요.">
+<meta property="og:title" content="iPhone, Mac, Android, Windows, Linux용 비밀번호 관리자 · Plaintext">
+<meta property="og:description" content="Rust 코어 하나로 돌아가는 iPhone, iPad, Mac, Android, Windows, Linux용 네이티브 비밀번호 관리자 앱: 앱별 잠금 해제 방식과 자동 완성, 패스키가 작동하는 곳을 설명해요.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/ko/"}, {"@type": "ListItem", "position": 2, "name": "문서", "item": "https://getplaintext.org/ko/docs/"}, {"@type": "ListItem", "position": 3, "name": "앱", "item": "https://getplaintext.org/ko/docs/apps/"}], "inLanguage": "ko"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/ko/"}, {"@type": "ListItem", "position": 2, "name": "문서", "item": "https://getplaintext.org/ko/docs/"}, {"@type": "ListItem", "position": 3, "name": "비밀번호 관리자 앱", "item": "https://getplaintext.org/ko/docs/apps/"}], "inLanguage": "ko"}
 </script>
 </head>
 <body>
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="Face ID and Touch ID|AutoFill and passkeys on Apple devices|Android Keystore|UniFFI for Swift and Kotlin">
   <div class="dochead">
     <p class="kicker" data-calm><b>문서</b> &middot; 앱</p>
-    <h1 data-calm>모든 앱은 네이티브이며 Rust 코어 하나를 공유해요</h1>
-    <p data-calm>모든 Plaintext 앱은 각 플랫폼의 네이티브 앱이며, 모든 암호 연산을 같은 Rust 코어로 처리해요. iPhone, iPad, Mac, Android에서는 UniFFI를 통해 연결되므로, 감사할 프로토콜 구현은 정확히 하나뿐이에요.</p>
+    <h1 data-calm>iPhone, Mac, Android, Windows, Linux용 네이티브 비밀번호 관리자</h1>
+    <p data-calm>Plaintext 비밀번호 관리자의 모든 앱은 각 플랫폼의 네이티브 앱이며, 모든 암호 연산을 같은 Rust 코어로 처리해요. iPhone, iPad, Mac, Android에서는 UniFFI를 통해 연결되므로, 감사할 프로토콜 구현은 정확히 하나뿐이에요.</p>
   </div>
   <nav class="toc" aria-label="문서">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/ko/docs/self-hosting/">자체 호스팅</a></li>
       <li><a href="/ko/docs/apps/" aria-current="page">앱</a></li>
       <li><a href="/ko/docs/extension/">확장 프로그램</a></li>
+      <li><a href="/ko/docs/import/">가져오기</a></li>
       <li><a href="/ko/docs/cli/">명령줄</a></li>
       <li><a href="/ko/docs/sharing/">공유</a></li>
       <li><a href="/ko/docs/agents/">에이전트와 MCP</a></li>
@@ -180,6 +181,9 @@ git config --global commit.gpgsign true</code></pre>
 <li>계정 아래에서 Plaintext Cloud 요금제를 확인할 수 있으며, 스토어가 허용하는 곳에서는 구독도 할 수 있어요.</li>
 </ul>
 <p><a href="https://git.borodutch.com/backmeupplz/plaintext/src/branch/main/PARITY.md">PARITY.md</a>에 모든 기능과 그 기능이 있는 앱이 정리되어 있어요.</p>
+
+<h2 id="related">다음에 읽을 문서</h2>
+<p>브라우저에서는 <a href="/ko/docs/extension/">비밀번호 관리자 확장 프로그램</a>이 로그인 정보를 채우고, 가져오기 가이드에서는 <a href="/ko/docs/import/">1Password나 Bitwarden에서 비밀번호를 옮기는 방법</a>을 볼 수 있어요.</p>
     <nav class="next" aria-label="이전 및 다음"><a href="/ko/docs/self-hosting/">&larr; 자체 호스팅</a><a href="/ko/docs/extension/">확장 프로그램 &rarr;</a></nav>
   </article>
 </main>

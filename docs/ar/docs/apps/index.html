@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>التطبيقات · مستندات Plaintext</title>
-<meta name="description" content="تطبيقات Plaintext لـ iPhone وiPad وMac وAndroid: تطبيقات SwiftUI وCompose أصلية على نواة Rust واحدة، مع الملء التلقائي ومفاتيح المرور وفتح القفل بالقياسات الحيوية، إضافةً إلى تطبيقات أصلية لـ Linux وWindows.">
+<title>مدير كلمات مرور لـ iPhone وMac وAndroid وWindows وLinux · Plaintext</title>
+<meta name="description" content="تطبيقات أصلية لمدير كلمات المرور على iPhone وiPad وMac وAndroid وWindows وLinux بنواة Rust واحدة: كيف تفتح قفلها، وأين يعمل الملء التلقائي ومفاتيح المرور.">
 <link rel="canonical" href="https://getplaintext.org/ar/docs/apps/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/apps/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/ar/docs/apps/">
-<meta property="og:title" content="التطبيقات · مستندات Plaintext">
-<meta property="og:description" content="تطبيقات Plaintext لـ iPhone وiPad وMac وAndroid: تطبيقات SwiftUI وCompose أصلية على نواة Rust واحدة، مع الملء التلقائي ومفاتيح المرور وفتح القفل بالقياسات الحيوية، إضافةً إلى تطبيقات أصلية لـ Linux وWindows.">
+<meta property="og:title" content="مدير كلمات مرور لـ iPhone وMac وAndroid وWindows وLinux · Plaintext">
+<meta property="og:description" content="تطبيقات أصلية لمدير كلمات المرور على iPhone وiPad وMac وAndroid وWindows وLinux بنواة Rust واحدة: كيف تفتح قفلها، وأين يعمل الملء التلقائي ومفاتيح المرور.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/ar/"}, {"@type": "ListItem", "position": 2, "name": "المستندات", "item": "https://getplaintext.org/ar/docs/"}, {"@type": "ListItem", "position": 3, "name": "التطبيقات", "item": "https://getplaintext.org/ar/docs/apps/"}], "inLanguage": "ar"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/ar/"}, {"@type": "ListItem", "position": 2, "name": "المستندات", "item": "https://getplaintext.org/ar/docs/"}, {"@type": "ListItem", "position": 3, "name": "تطبيقات مدير كلمات المرور", "item": "https://getplaintext.org/ar/docs/apps/"}], "inLanguage": "ar"}
 </script>
 </head>
 <body>
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="Face ID and Touch ID|AutoFill and passkeys on Apple devices|Android Keystore|UniFFI for Swift and Kotlin">
   <div class="dochead">
     <p class="kicker" data-calm><b>المستندات</b> &middot; التطبيقات</p>
-    <h1 data-calm>كل التطبيقات أصلية وتتشارك نواة Rust واحدة</h1>
-    <p data-calm>كل تطبيق من تطبيقات Plaintext أصلي على منصته، ويعتمد على نواة Rust نفسها في كل عمليات التشفير، عبر UniFFI على iPhone وiPad وMac وAndroid، فلا يوجد سوى تطبيق واحد للبروتوكول يحتاج إلى التدقيق.</p>
+    <h1 data-calm>مدير كلمات مرور أصلي لـ iPhone وMac وAndroid وWindows وLinux</h1>
+    <p data-calm>كل تطبيق من تطبيقات مدير كلمات المرور Plaintext أصلي على منصته، ويعتمد على نواة Rust نفسها في كل عمليات التشفير، عبر UniFFI على iPhone وiPad وMac وAndroid، فلا يوجد سوى تنفيذ برمجي واحد للبروتوكول يحتاج إلى التدقيق.</p>
   </div>
   <nav class="toc" aria-label="المستندات">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/ar/docs/self-hosting/">الاستضافة الذاتية</a></li>
       <li><a href="/ar/docs/apps/" aria-current="page">التطبيقات</a></li>
       <li><a href="/ar/docs/extension/">الإضافة</a></li>
+      <li><a href="/ar/docs/import/">الاستيراد</a></li>
       <li><a href="/ar/docs/cli/">سطر الأوامر</a></li>
       <li><a href="/ar/docs/sharing/">المشاركة</a></li>
       <li><a href="/ar/docs/agents/">الوكلاء وMCP</a></li>
@@ -180,6 +181,9 @@ git config --global commit.gpgsign true</code></pre>
 <li>اشتراكك في Plaintext Cloud ضمن الحساب، مع طريقة للاشتراك حيث يسمح المتجر بذلك.</li>
 </ul>
 <p>يسرد <a href="https://git.borodutch.com/backmeupplz/plaintext/src/branch/main/PARITY.md">PARITY.md</a> كل ميزة والتطبيقات التي تتوفر فيها.</p>
+
+<h2 id="related">ماذا تقرأ بعد ذلك</h2>
+<p>في المتصفح، تملأ <a href="/ar/docs/extension/">إضافة مدير كلمات المرور</a> بيانات تسجيل الدخول، ويوضح دليل الاستيراد كيف <a href="/ar/docs/import/">تنقل كلمات مرورك من 1Password أو Bitwarden</a>.</p>
     <nav class="next" aria-label="السابق والتالي"><a href="/ar/docs/self-hosting/">&rarr; الاستضافة الذاتية</a><a href="/ar/docs/extension/">الإضافة &larr;</a></nav>
   </article>
 </main>

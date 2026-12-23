@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tiện ích mở rộng · Tài liệu Plaintext</title>
-<meta name="description" content="Tiện ích mở rộng Plaintext cho Chrome và Firefox chạy lõi Rust trong WebAssembly, chỉ điền thông tin đăng nhập trên đúng trang tương ứng, và mở khóa bằng mật khẩu, khóa bảo mật, Touch ID hoặc Windows Hello.">
+<title>Tiện ích quản lý mật khẩu cho Chrome, Edge và Safari · Plaintext</title>
+<meta name="description" content="Tiện ích quản lý mật khẩu Plaintext điền thông tin đăng nhập trong Chrome, Edge, Brave và Safari, chỉ trên đúng trang. Trong Safari, nó chạy qua ứng dụng Mac.">
 <link rel="canonical" href="https://getplaintext.org/vi/docs/extension/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/extension/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/vi/docs/extension/">
-<meta property="og:title" content="Tiện ích mở rộng · Tài liệu Plaintext">
-<meta property="og:description" content="Tiện ích mở rộng Plaintext cho Chrome và Firefox chạy lõi Rust trong WebAssembly, chỉ điền thông tin đăng nhập trên đúng trang tương ứng, và mở khóa bằng mật khẩu, khóa bảo mật, Touch ID hoặc Windows Hello.">
+<meta property="og:title" content="Tiện ích quản lý mật khẩu cho Chrome, Edge và Safari · Plaintext">
+<meta property="og:description" content="Tiện ích quản lý mật khẩu Plaintext điền thông tin đăng nhập trong Chrome, Edge, Brave và Safari, chỉ trên đúng trang. Trong Safari, nó chạy qua ứng dụng Mac.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/vi/"}, {"@type": "ListItem", "position": 2, "name": "Tài liệu", "item": "https://getplaintext.org/vi/docs/"}, {"@type": "ListItem", "position": 3, "name": "Tiện ích mở rộng", "item": "https://getplaintext.org/vi/docs/extension/"}], "inLanguage": "vi"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/vi/"}, {"@type": "ListItem", "position": 2, "name": "Tài liệu", "item": "https://getplaintext.org/vi/docs/"}, {"@type": "ListItem", "position": 3, "name": "Tiện ích quản lý mật khẩu", "item": "https://getplaintext.org/vi/docs/extension/"}], "inLanguage": "vi"}
 </script>
 </head>
 <body>
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="WebAssembly, cùng một lõi|đối sánh theo eTLD+1|không điền đăng nhập https lên http|storage.session">
   <div class="dochead">
     <p class="kicker" data-calm><b>tài liệu</b> &middot; tiện ích mở rộng</p>
-    <h1 data-calm>Tiện ích mở rộng điền thông tin đăng nhập cho bạn trong Chrome và Firefox</h1>
-    <p data-calm>Tiện ích mở rộng chạy cùng ứng dụng khách Plaintext như công cụ dòng lệnh, được biên dịch sang WebAssembly, nên nó xác minh, hợp nhất và chống quay lui đúng như mọi ứng dụng khác. JavaScript chỉ chuyển byte và vẽ cửa sổ bật lên.</p>
+    <h1 data-calm>Tiện ích mở rộng quản lý mật khẩu cho Chrome, Edge và Safari</h1>
+    <p data-calm>Tiện ích mở rộng của Plaintext chạy cùng ứng dụng khách quản lý mật khẩu như công cụ dòng lệnh, được biên dịch sang WebAssembly, nên nó xác minh, hợp nhất và chống quay lui đúng như mọi ứng dụng khác. JavaScript chỉ chuyển byte và vẽ cửa sổ bật lên. Trong Safari, ứng dụng Plaintext trên máy Mac của bạn làm việc đó thay cho tiện ích, sau khi bạn xác nhận bằng Touch ID hoặc mật khẩu của Mac.</p>
   </div>
   <nav class="toc" aria-label="Tài liệu">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/vi/docs/self-hosting/">Tự vận hành</a></li>
       <li><a href="/vi/docs/apps/">Ứng dụng</a></li>
       <li><a href="/vi/docs/extension/" aria-current="page">Tiện ích mở rộng</a></li>
+      <li><a href="/vi/docs/import/">Nhập dữ liệu</a></li>
       <li><a href="/vi/docs/cli/">Dòng lệnh</a></li>
       <li><a href="/vi/docs/sharing/">Chia sẻ</a></li>
       <li><a href="/vi/docs/agents/">Tác nhân và MCP</a></li>
@@ -134,7 +135,10 @@
 
 <h2 id="locking">Khóa</h2>
 <p>Tiện ích mở rộng tự khóa sau khoảng thời gian không hoạt động bạn chọn, mặc định là mười phút, và khi đóng trình duyệt. Khóa từ tiện ích mở rộng cũng kết thúc phiên trên máy chủ. Đóng trình duyệt thì không làm được điều đó, nên mã phiên đó sẽ hết hạn theo lịch của máy chủ, nhưng không có bản sao nào của nó còn lại trên thiết bị. Ngoại lệ là phiên riêng của khóa bảo mật: khóa tiện ích không động đến phiên đó, và mã phiên của nó vẫn nằm trong bộ nhớ của tiện ích mở rộng, được niêm phong bằng đầu ra của khóa bảo mật, cho đến khi bạn gỡ khóa bảo mật hoặc tài khoản khỏi tiện ích mở rộng.</p>
-    <nav class="next" aria-label="Trang trước và trang sau"><a href="/vi/docs/apps/">&larr; Ứng dụng</a><a href="/vi/docs/cli/">Dòng lệnh &rarr;</a></nav>
+
+<h2 id="related">Đọc gì tiếp theo</h2>
+<p>Từ đây bạn có thể <a href="/vi/docs/apps/">tải ứng dụng quản lý mật khẩu cho điện thoại và máy tính</a> hoặc <a href="/vi/docs/import/">chuyển mật khẩu từ 1Password hoặc Bitwarden</a>.</p>
+    <nav class="next" aria-label="Trang trước và trang sau"><a href="/vi/docs/apps/">&larr; Ứng dụng</a><a href="/vi/docs/import/">Nhập dữ liệu &rarr;</a></nav>
   </article>
 </main>
 

@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>कमांड लाइन · Plaintext दस्तावेज़</title>
-<meta name="description" content="macOS, Linux या Windows पर plaintext कमांड लाइन इंस्टॉल करें, किसी रिलीज़ को सत्यापित करें, साइन अप करें, आइटम, वॉल्ट और खाते मैनेज करें, हर टर्मिनल के लिए अलग से अनलॉक करें और FIDO2 सुरक्षा कुंजी इस्तेमाल करें।">
+<title>स्क्रिप्ट और CI के लिए कमांड लाइन पासवर्ड मैनेजर · Plaintext</title>
+<meta name="description" content="macOS, Linux और Windows के लिए कमांड लाइन पासवर्ड मैनेजर: इसे इंस्टॉल करना, रिलीज़ जांचना, अनलॉक करना, और स्क्रिप्ट और CI को उनकी अपनी एजेंट कुंजियां देना।">
 <link rel="canonical" href="https://getplaintext.org/hi/docs/cli/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/cli/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/hi/docs/cli/">
-<meta property="og:title" content="कमांड लाइन · Plaintext दस्तावेज़">
-<meta property="og:description" content="macOS, Linux या Windows पर plaintext कमांड लाइन इंस्टॉल करें, किसी रिलीज़ को सत्यापित करें, साइन अप करें, आइटम, वॉल्ट और खाते मैनेज करें, हर टर्मिनल के लिए अलग से अनलॉक करें और FIDO2 सुरक्षा कुंजी इस्तेमाल करें।">
+<meta property="og:title" content="स्क्रिप्ट और CI के लिए कमांड लाइन पासवर्ड मैनेजर · Plaintext">
+<meta property="og:description" content="macOS, Linux और Windows के लिए कमांड लाइन पासवर्ड मैनेजर: इसे इंस्टॉल करना, रिलीज़ जांचना, अनलॉक करना, और स्क्रिप्ट और CI को उनकी अपनी एजेंट कुंजियां देना।">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/hi/"}, {"@type": "ListItem", "position": 2, "name": "दस्तावेज़", "item": "https://getplaintext.org/hi/docs/"}, {"@type": "ListItem", "position": 3, "name": "कमांड लाइन", "item": "https://getplaintext.org/hi/docs/cli/"}], "inLanguage": "hi"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/hi/"}, {"@type": "ListItem", "position": 2, "name": "दस्तावेज़", "item": "https://getplaintext.org/hi/docs/"}, {"@type": "ListItem", "position": 3, "name": "कमांड लाइन पासवर्ड मैनेजर", "item": "https://getplaintext.org/hi/docs/cli/"}], "inLanguage": "hi"}
 </script>
 </head>
 <body>
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="plaintext get github|plaintext unlock|plaintext key add yubikey|ssh-keygen -Y verify|SHA256SUMS.sig">
   <div class="dochead">
     <p class="kicker" data-calm><b>दस्तावेज़</b> &middot; कमांड लाइन</p>
-    <h1 data-calm>plaintext कमांड से आपका वॉल्ट टर्मिनल में काम करता है</h1>
-    <p data-calm>कमांड लाइन साइन अप करने और वॉल्ट शेयर करने से लेकर एजेंट और इंपोर्ट तक सब कुछ संभालती है, और यह आपकी सीक्रेट कुंजी और सेशन को ऑपरेटिंग सिस्टम की कीचेन में रखती है।</p>
+    <h1 data-calm>आपके टर्मिनल, स्क्रिप्ट और CI के लिए कमांड लाइन पासवर्ड मैनेजर</h1>
+    <p data-calm>कमांड लाइन साइन अप करने और वॉल्ट शेयर करने से लेकर एजेंट और इंपोर्ट तक सब कुछ संभालती है, और यह आपकी सीक्रेट कुंजी और सेशन को ऑपरेटिंग सिस्टम की कीचेन में रखती है। स्क्रिप्ट और CI जॉब को आपके सेशन के बजाय उनकी अपनी एजेंट कुंजी मिलती है।</p>
   </div>
   <nav class="toc" aria-label="दस्तावेज़">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/hi/docs/self-hosting/">सेल्फ़-होस्टिंग</a></li>
       <li><a href="/hi/docs/apps/">ऐप</a></li>
       <li><a href="/hi/docs/extension/">एक्सटेंशन</a></li>
+      <li><a href="/hi/docs/import/">इंपोर्ट</a></li>
       <li><a href="/hi/docs/cli/" aria-current="page">कमांड लाइन</a></li>
       <li><a href="/hi/docs/sharing/">शेयरिंग</a></li>
       <li><a href="/hi/docs/agents/">एजेंट और MCP</a></li>
@@ -207,7 +208,10 @@ plaintext ssh-agent --approve once          <span class="c"># ask once per key i
 </tbody>
 </table>
 <p>हर कमांड में <code>--help</code> है। जब आप <code>plaintext passwd</code> से अपना पासवर्ड बदलें, तो अपने खाता वॉल्ट में सेव किया गया लॉगिन भी अपडेट करें, क्योंकि वह अपने आप अपडेट नहीं होता।</p>
-    <nav class="next" aria-label="पिछला और अगला"><a href="/hi/docs/extension/">&larr; एक्सटेंशन</a><a href="/hi/docs/sharing/">शेयरिंग &rarr;</a></nav>
+
+<h2 id="related">आगे क्या पढ़ें</h2>
+<p>किसी स्क्रिप्ट, CI जॉब या मॉडल को गोपनीय वैल्यू देने के लिए, <a href="/hi/docs/agents/">उसे पासवर्ड मैनेजर में उसका अपना खाता दें</a>, और वॉल्ट को अपनी ही मशीन पर रखने के लिए, <a href="/hi/docs/self-hosting/">अपना खुद का पासवर्ड मैनेजर सर्वर चलाएं</a>।</p>
+    <nav class="next" aria-label="पिछला और अगला"><a href="/hi/docs/import/">&larr; इंपोर्ट</a><a href="/hi/docs/sharing/">शेयरिंग &rarr;</a></nav>
   </article>
 </main>
 

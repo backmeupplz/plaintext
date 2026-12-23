@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Власний сервер · документація Plaintext</title>
-<meta name="description" content="Запустіть сервер Plaintext однією командою Docker або як статичний двійковий файл, розмістіть за HTTPS на власному домені, адресі в локальній мережі чи імені Tailscale, налаштуйте, створюйте резервні копії й відновлюйте.">
+<title>Менеджер паролів на власному сервері однією командою Docker · Plaintext</title>
+<meta name="description" content="Self-hosted менеджер паролів із відкритим кодом однією командою Docker: HTTPS на вашому домені, у LAN чи Tailscale, усі параметри, резервні копії та заміри пам’яті.">
 <link rel="canonical" href="https://getplaintext.org/uk/docs/self-hosting/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/self-hosting/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/uk/docs/self-hosting/">
-<meta property="og:title" content="Власний сервер · документація Plaintext">
-<meta property="og:description" content="Запустіть сервер Plaintext однією командою Docker або як статичний двійковий файл, розмістіть за HTTPS на власному домені, адресі в локальній мережі чи імені Tailscale, налаштуйте, створюйте резервні копії й відновлюйте.">
+<meta property="og:title" content="Менеджер паролів на власному сервері однією командою Docker · Plaintext">
+<meta property="og:description" content="Self-hosted менеджер паролів із відкритим кодом однією командою Docker: HTTPS на вашому домені, у LAN чи Tailscale, усі параметри, резервні копії та заміри пам’яті.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/uk/"}, {"@type": "ListItem", "position": 2, "name": "Документація", "item": "https://getplaintext.org/uk/docs/"}, {"@type": "ListItem", "position": 3, "name": "Власний сервер", "item": "https://getplaintext.org/uk/docs/self-hosting/"}], "inLanguage": "uk"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/uk/"}, {"@type": "ListItem", "position": 2, "name": "Документація", "item": "https://getplaintext.org/uk/docs/"}, {"@type": "ListItem", "position": 3, "name": "Менеджер паролів на власному сервері", "item": "https://getplaintext.org/uk/docs/self-hosting/"}], "inLanguage": "uk"}
 </script>
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "TechArticle", "headline": "Власний сервер Plaintext: встановлення, виміряний час і пам'ять", "description": "Розгорніть безкоштовний менеджер паролів Plaintext під ліцензією MIT однією командою Docker або статичним бінарником Linux, перевірено 2026-12-21 на Plaintext v0.1.12.", "dateModified": "2026-12-21", "url": "https://getplaintext.org/uk/docs/self-hosting/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "uk"}
@@ -97,7 +97,7 @@
 <main id="main" class="docs" data-say="docker run ghcr.io/backmeupplz/plaintext-server|PLAINTEXT_URL=https://vault.example.com|a LAN address or a Tailscale name|/data/backup/plaintext.db">
   <div class="dochead">
     <p class="kicker" data-calm><b>документація</b> &middot; власний сервер</p>
-    <h1 data-calm>Запустіть власний сервер Plaintext</h1>
+    <h1 data-calm>Запустіть менеджер паролів на власному сервері однією командою Docker</h1>
     <p data-calm>Plaintext — безкоштовний менеджер паролів під ліцензією MIT для самостійного хостингу, зібраний як один статичний бінарник Rust на SQLite без зовнішньої бази даних чи окремих воркерів. Під час тесту 2026-12-21 на Plaintext v0.1.12 образ Docker розгорнувся за HTTPS за 6.8 секунди й у простої займав 4.3 MiB пам'яті.</p>
   </div>
   <nav class="toc" aria-label="Документація">
@@ -106,6 +106,7 @@
       <li><a href="/uk/docs/self-hosting/" aria-current="page">Власний сервер</a></li>
       <li><a href="/uk/docs/apps/">Застосунки</a></li>
       <li><a href="/uk/docs/extension/">Розширення</a></li>
+      <li><a href="/uk/docs/import/">Імпорт</a></li>
       <li><a href="/uk/docs/cli/">Командний рядок</a></li>
       <li><a href="/uk/docs/sharing/">Спільний доступ</a></li>
       <li><a href="/uk/docs/agents/">Агенти та MCP</a></li>
@@ -199,6 +200,9 @@ docker start plaintext</code></pre>
 
 <h2 id="admin">Керування людьми</h2>
 <p>Адміністратор запрошує людей командою <code>plaintext user invite</code>, переглядає їхній список командою <code>plaintext user ls</code> і може вимкнути обліковий запис командою <code>plaintext user disable</code>, яка завершує його сеанси й вимикає агентів, що йому належать. Якщо це була помилка, <code>plaintext user enable</code> дає людині змогу знову ввійти, хоча її агенти залишаються вимкненими, а підписка Stripe, скасована під час вимкнення, залишається скасованою. Ніхто, зокрема й адміністратор, не може відновити обліковий запис чи прочитати сейф: втрачений пароль або втрачений секретний ключ разом з усіма пристроями означає, що дані цього облікового запису зникли, бо будь-яке відновлення означало б копію ключів деінде.</p>
+
+<h2 id="related">Що далі</h2>
+<p>Коли сервер запрацює, <a href="/uk/docs/apps/">установіть застосунки менеджера паролів</a> на свої пристрої та <a href="/uk/docs/import/">перенесіть паролі з 1Password чи Bitwarden</a>.</p>
     <nav class="next" aria-label="Попередня й наступна сторінки"><a href="/uk/docs/">&larr; Огляд</a><a href="/uk/docs/apps/">Застосунки &rarr;</a></nav>
   </article>
 </main>

@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ブラウザ拡張機能 · Plaintextドキュメント</title>
-<meta name="description" content="ChromeとFirefox向けのPlaintext拡張機能は、RustコアをWebAssemblyで動かし、一致するサイトでのみログインを入力し、パスワード、セキュリティキー、Touch ID、Windows Helloでロックを解除します。">
+<title>Chrome・Edge・Safari対応のパスワードマネージャー拡張機能 · Plaintext</title>
+<meta name="description" content="パスワードマネージャーPlaintextの拡張機能は、Chrome、Edge、Brave、Safariで、一致するサイトでのみログインを入力します。SafariではMacアプリを通じて動作します。">
 <link rel="canonical" href="https://getplaintext.org/ja/docs/extension/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/extension/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/ja/docs/extension/">
-<meta property="og:title" content="ブラウザ拡張機能 · Plaintextドキュメント">
-<meta property="og:description" content="ChromeとFirefox向けのPlaintext拡張機能は、RustコアをWebAssemblyで動かし、一致するサイトでのみログインを入力し、パスワード、セキュリティキー、Touch ID、Windows Helloでロックを解除します。">
+<meta property="og:title" content="Chrome・Edge・Safari対応のパスワードマネージャー拡張機能 · Plaintext">
+<meta property="og:description" content="パスワードマネージャーPlaintextの拡張機能は、Chrome、Edge、Brave、Safariで、一致するサイトでのみログインを入力します。SafariではMacアプリを通じて動作します。">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/ja/"}, {"@type": "ListItem", "position": 2, "name": "ドキュメント", "item": "https://getplaintext.org/ja/docs/"}, {"@type": "ListItem", "position": 3, "name": "ブラウザ拡張機能", "item": "https://getplaintext.org/ja/docs/extension/"}], "inLanguage": "ja"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/ja/"}, {"@type": "ListItem", "position": 2, "name": "ドキュメント", "item": "https://getplaintext.org/ja/docs/"}, {"@type": "ListItem", "position": 3, "name": "パスワードマネージャーの拡張機能", "item": "https://getplaintext.org/ja/docs/extension/"}], "inLanguage": "ja"}
 </script>
 </head>
 <body>
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="WebAssembly, the same core|eTLD+1 matching|https logins never fill on http|storage.session">
   <div class="dochead">
     <p class="kicker" data-calm><b>ドキュメント</b> &middot; 拡張機能</p>
-    <h1 data-calm>拡張機能が、ChromeとFirefoxでログインを入力します</h1>
-    <p data-calm>拡張機能は、コマンドラインと同じPlaintextクライアントをWebAssemblyにコンパイルして動かしているため、ほかのすべてのクライアントとまったく同じように検証、マージ、ロールバック防止を行います。JavaScriptはバイトを受け渡し、ポップアップを描画するだけです。</p>
+    <h1 data-calm>Chrome、Edge、Safariで使えるパスワードマネージャーの拡張機能</h1>
+    <p data-calm>Plaintextの拡張機能は、コマンドラインと同じパスワードマネージャーのクライアントをWebAssemblyにコンパイルして動かします。そのため、検証、マージ、ロールバックの防止は、ほかのすべてのクライアントとまったく同じように行われます。JavaScriptは、バイト列の受け渡しとポップアップの描画だけを担います。Safariでは、Touch IDまたはMacのパスワードで確認したあと、拡張機能に代わってMacのPlaintextアプリがその処理を行います。</p>
   </div>
   <nav class="toc" aria-label="ドキュメント">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/ja/docs/self-hosting/">セルフホスト</a></li>
       <li><a href="/ja/docs/apps/">アプリ</a></li>
       <li><a href="/ja/docs/extension/" aria-current="page">拡張機能</a></li>
+      <li><a href="/ja/docs/import/">インポート</a></li>
       <li><a href="/ja/docs/cli/">コマンドライン</a></li>
       <li><a href="/ja/docs/sharing/">共有</a></li>
       <li><a href="/ja/docs/agents/">エージェントとMCP</a></li>
@@ -134,7 +135,10 @@
 
 <h2 id="locking">ロック</h2>
 <p>拡張機能は、設定した待機時間（デフォルトは10分）が過ぎたときと、ブラウザを閉じたときにロックされます。拡張機能からロックすると、サーバーのセッションも終了します。ブラウザを閉じた場合はそれができないため、トークンはサーバーのスケジュールで失効しますが、そのコピーがデバイスに残ることはありません。例外はセキュリティキー自身のセッションで、ロックしてもそのままになり、そのトークンは、拡張機能からセキュリティキーかアカウントを削除するまで、セキュリティキーの出力で封印されて拡張機能のストレージに残ります。</p>
-    <nav class="next" aria-label="前へ・次へ"><a href="/ja/docs/apps/">&larr; アプリ</a><a href="/ja/docs/cli/">コマンドライン &rarr;</a></nav>
+
+<h2 id="related">次に読むページ</h2>
+<p>次は、<a href="/ja/docs/apps/">スマートフォンとコンピューター用のパスワード管理アプリを入手する</a>か、<a href="/ja/docs/import/">1PasswordやBitwardenからパスワードを移行</a>できます。</p>
+    <nav class="next" aria-label="前へ・次へ"><a href="/ja/docs/apps/">&larr; アプリ</a><a href="/ja/docs/import/">インポート &rarr;</a></nav>
   </article>
 </main>
 

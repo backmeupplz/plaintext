@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>الاستضافة الذاتية للخادم · مستندات Plaintext</title>
-<meta name="description" content="شغّل خادم Plaintext بأمر Docker واحد أو بملف ثنائي ثابت، وضعه خلف HTTPS على نطاقك الخاص أو عنوان على شبكتك المحلية أو اسم Tailscale، واضبط إعداداته، وخذ منه نسخة احتياطية واستعده.">
+<title>مدير كلمات مرور باستضافة ذاتية بأمر Docker واحد · Plaintext</title>
+<meta name="description" content="شغّل مدير كلمات مرور مفتوح المصدر باستضافة ذاتية بأمر Docker واحد: HTTPS على نطاقك أو LAN أو Tailscale، وكل الإعدادات، والنسخ الاحتياطي، واستهلاك الذاكرة المقيس.">
 <link rel="canonical" href="https://getplaintext.org/ar/docs/self-hosting/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/self-hosting/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/ar/docs/self-hosting/">
-<meta property="og:title" content="الاستضافة الذاتية للخادم · مستندات Plaintext">
-<meta property="og:description" content="شغّل خادم Plaintext بأمر Docker واحد أو بملف ثنائي ثابت، وضعه خلف HTTPS على نطاقك الخاص أو عنوان على شبكتك المحلية أو اسم Tailscale، واضبط إعداداته، وخذ منه نسخة احتياطية واستعده.">
+<meta property="og:title" content="مدير كلمات مرور باستضافة ذاتية بأمر Docker واحد · Plaintext">
+<meta property="og:description" content="شغّل مدير كلمات مرور مفتوح المصدر باستضافة ذاتية بأمر Docker واحد: HTTPS على نطاقك أو LAN أو Tailscale، وكل الإعدادات، والنسخ الاحتياطي، واستهلاك الذاكرة المقيس.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/ar/"}, {"@type": "ListItem", "position": 2, "name": "المستندات", "item": "https://getplaintext.org/ar/docs/"}, {"@type": "ListItem", "position": 3, "name": "الاستضافة الذاتية للخادم", "item": "https://getplaintext.org/ar/docs/self-hosting/"}], "inLanguage": "ar"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/ar/"}, {"@type": "ListItem", "position": 2, "name": "المستندات", "item": "https://getplaintext.org/ar/docs/"}, {"@type": "ListItem", "position": 3, "name": "مدير كلمات مرور باستضافة ذاتية", "item": "https://getplaintext.org/ar/docs/self-hosting/"}], "inLanguage": "ar"}
 </script>
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "TechArticle", "headline": "الاستضافة الذاتية لـ Plaintext: الإعداد والأزمنة المقيسة واستهلاك الذاكرة", "description": "استضف مدير كلمات المرور المجاني Plaintext بترخيص MIT بأمر Docker واحد أو بملف Linux ثنائي ثابت، مُختبَر في 2026-12-21 مع Plaintext v0.1.12.", "dateModified": "2026-12-21", "url": "https://getplaintext.org/ar/docs/self-hosting/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "ar"}
@@ -97,7 +97,7 @@
 <main id="main" class="docs" data-say="docker run ghcr.io/backmeupplz/plaintext-server|PLAINTEXT_URL=https://vault.example.com|a LAN address or a Tailscale name|/data/backup/plaintext.db">
   <div class="dochead">
     <p class="kicker" data-calm><b>المستندات</b> &middot; الاستضافة الذاتية</p>
-    <h1 data-calm>شغّل خادم Plaintext الخاص بك</h1>
+    <h1 data-calm>شغّل مدير كلمات مرور باستضافة ذاتية بأمر Docker واحد</h1>
     <p data-calm>Plaintext مدير كلمات مرور مجاني بترخيص MIT للاستضافة الذاتية، مبني في ملف ثنائي ثابت واحد بلغة Rust فوق SQLite، بلا قاعدة بيانات خارجية ولا خدمة مساعدة لتشغيلها. في اختبار يوم 2026-12-21 مع Plaintext v0.1.12، نُشرت صورة Docker خلف HTTPS خلال 6.8 ثانية واستقرت في وضع الخمول عند 4.3 MiB من الذاكرة.</p>
   </div>
   <nav class="toc" aria-label="المستندات">
@@ -106,6 +106,7 @@
       <li><a href="/ar/docs/self-hosting/" aria-current="page">الاستضافة الذاتية</a></li>
       <li><a href="/ar/docs/apps/">التطبيقات</a></li>
       <li><a href="/ar/docs/extension/">الإضافة</a></li>
+      <li><a href="/ar/docs/import/">الاستيراد</a></li>
       <li><a href="/ar/docs/cli/">سطر الأوامر</a></li>
       <li><a href="/ar/docs/sharing/">المشاركة</a></li>
       <li><a href="/ar/docs/agents/">الوكلاء وMCP</a></li>
@@ -199,6 +200,9 @@ docker start plaintext</code></pre>
 
 <h2 id="admin">رعاية الأشخاص</h2>
 <p>يدعو المسؤول الأشخاص بالأمر <code>plaintext user invite</code>، ويسردهم بالأمر <code>plaintext user ls</code>، ويستطيع تعطيل حساب بالأمر <code>plaintext user disable</code>، الذي ينهي جلساته ويعطّل الوكلاء الذين يملكهم. وإن كان ذلك خطأً، فإن <code>plaintext user enable</code> يتيح للشخص تسجيل الدخول مجددًا، مع أن وكلاءه يبقون معطّلين، وأي اشتراك Stripe ألغاه التعطيل يبقى ملغى. لا يستطيع أحد، ومنهم المسؤول، استرداد حساب أو قراءة خزنة: ففقدان كلمة المرور، أو فقدان المفتاح السري مع كل جهاز، يعني ضياع بيانات ذلك الحساب، لأن أي استرداد سيكون نسخة من المفاتيح في مكان آخر.</p>
+
+<h2 id="related">ماذا تقرأ بعد ذلك</h2>
+<p>بعد أن يعمل الخادم، <a href="/ar/docs/apps/">احصل على تطبيقات مدير كلمات المرور</a> على أجهزتك و<a href="/ar/docs/import/">انقل كلمات مرورك من 1Password أو Bitwarden</a>.</p>
     <nav class="next" aria-label="السابق والتالي"><a href="/ar/docs/">&rarr; نظرة عامة</a><a href="/ar/docs/apps/">التطبيقات &larr;</a></nav>
   </article>
 </main>

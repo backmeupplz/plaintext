@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Plaintext 文件</title>
-<meta name="description" content="Plaintext 的運作方式和入門指引：執行你自己的伺服器、安裝命令列、使用應用程式和瀏覽器擴充功能、為 AI 代理程式提供專屬存取權，以及閱讀安全模型。">
+<title>Plaintext 文件：設定並自架你的密碼管理工具</title>
+<meta name="description" content="如何設定 Plaintext 密碼管理工具：自架伺服器、取得應用程式和瀏覽器擴充功能、轉移並分享你的保險庫，以及連接 AI 代理程式。">
 <link rel="canonical" href="https://getplaintext.org/zh-hant/docs/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_CN">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/zh-hant/docs/">
-<meta property="og:title" content="Plaintext 文件">
-<meta property="og:description" content="Plaintext 的運作方式和入門指引：執行你自己的伺服器、安裝命令列、使用應用程式和瀏覽器擴充功能、為 AI 代理程式提供專屬存取權，以及閱讀安全模型。">
+<meta property="og:title" content="Plaintext 文件：設定並自架你的密碼管理工具">
+<meta property="og:description" content="如何設定 Plaintext 密碼管理工具：自架伺服器、取得應用程式和瀏覽器擴充功能、轉移並分享你的保險庫，以及連接 AI 代理程式。">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="the server only ever sees ciphertext|password + Secret Key|one Rust core in every client|self-hosted or Plaintext Cloud">
   <div class="dochead">
     <p class="kicker" data-calm><b>文件</b> &middot; 總覽</p>
-    <h1 data-calm>Plaintext 文件</h1>
-    <p data-calm>Plaintext 是一款後量子、端對端加密的密碼管理工具，適用於你不必信任的伺服器。這些頁面會說明如何執行它、如何使用各個用戶端，以及它如何保護你的保險庫。</p>
+    <h1 data-calm>設定並自架你的密碼管理工具</h1>
+    <p data-calm>Plaintext 是一款後量子、端對端加密的密碼管理工具，適用於你不必信任的伺服器。這些頁面會說明如何在你的裝置上設定它、如何自架伺服器、如何把你的密碼轉移過來，以及它如何保護你的保險庫。</p>
   </div>
   <nav class="toc" aria-label="文件">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/zh-hant/docs/self-hosting/">自架</a></li>
       <li><a href="/zh-hant/docs/apps/">應用程式</a></li>
       <li><a href="/zh-hant/docs/extension/">擴充功能</a></li>
+      <li><a href="/zh-hant/docs/import/">匯入</a></li>
       <li><a href="/zh-hant/docs/cli/">命令列</a></li>
       <li><a href="/zh-hant/docs/sharing/">分享</a></li>
       <li><a href="/zh-hant/docs/agents/">代理程式與 MCP</a></li>
@@ -121,8 +122,9 @@
 <ul class="cards">
   <li><a href="/zh-hant/docs/self-hosting/"><b>自架</b>只要一個 Docker 指令就能執行伺服器，再為它設定位址並做好備份。</a></li>
   <li><a href="/zh-hant/docs/cli/"><b>命令列</b>安裝 <code>plaintext</code>、註冊、新增和尋找項目，以及用安全金鑰解鎖。</a></li>
-  <li><a href="/zh-hant/docs/apps/"><b>應用程式</b>iPhone、iPad、Mac 和 Android 應用程式能做什麼，以及它們如何解鎖。</a></li>
-  <li><a href="/zh-hant/docs/extension/"><b>瀏覽器擴充功能</b>在 Chrome 和 Firefox 中填入登入資料，以及擴充功能會保存哪些內容。</a></li>
+  <li><a href="/zh-hant/docs/apps/"><b>應用程式</b>iPhone、iPad、Mac、Android、Windows 和 Linux 應用程式能做什麼，以及它們如何解鎖。</a></li>
+  <li><a href="/zh-hant/docs/extension/"><b>瀏覽器擴充功能</b>在 Chrome、Edge 和 Safari 中填入登入資料，以及擴充功能會保存哪些內容。</a></li>
+  <li><a href="/zh-hant/docs/import/"><b>匯入</b>從 1Password、Bitwarden、LastPass 或 Chrome 轉移，以及哪些內容會一起轉移過來。</a></li>
   <li><a href="/zh-hant/docs/sharing/"><b>分享</b>具有角色和到期時間的保險庫、驗證他人、收件匣項目和連結。</a></li>
   <li><a href="/zh-hant/docs/agents/"><b>代理程式與 MCP</b>供指令碼和 AI 代理程式使用的帳號、機密參照和 MCP 伺服器。</a></li>
   <li><a href="/zh-hant/docs/security/"><b>安全模型</b>威脅模型、金鑰、後量子設計和已知的限制。</a></li>

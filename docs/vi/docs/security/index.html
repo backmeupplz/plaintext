@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mô hình bảo mật · Tài liệu Plaintext</title>
-<meta name="description" content="Mô hình mối đe dọa và mật mã của Plaintext: máy chủ thù địch, mật khẩu cộng khóa bí mật 128 bit, niêm phong lai X25519 + ML-KEM-768, chữ ký Ed25519 + ML-DSA-65, XChaCha20-Poly1305 và các giới hạn đã biết.">
+<title>Cách hoạt động của trình quản lý mật khẩu hậu lượng tử · Plaintext</title>
+<meta name="description" content="Cách Plaintext, trình quản lý mật khẩu hậu lượng tử, coi máy chủ là thù địch: mô hình mối đe dọa, các khóa, niêm phong lai X25519 + ML-KEM-768, giới hạn đã biết.">
 <link rel="canonical" href="https://getplaintext.org/vi/docs/security/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/security/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/vi/docs/security/">
-<meta property="og:title" content="Mô hình bảo mật · Tài liệu Plaintext">
-<meta property="og:description" content="Mô hình mối đe dọa và mật mã của Plaintext: máy chủ thù địch, mật khẩu cộng khóa bí mật 128 bit, niêm phong lai X25519 + ML-KEM-768, chữ ký Ed25519 + ML-DSA-65, XChaCha20-Poly1305 và các giới hạn đã biết.">
+<meta property="og:title" content="Cách hoạt động của trình quản lý mật khẩu hậu lượng tử · Plaintext">
+<meta property="og:description" content="Cách Plaintext, trình quản lý mật khẩu hậu lượng tử, coi máy chủ là thù địch: mô hình mối đe dọa, các khóa, niêm phong lai X25519 + ML-KEM-768, giới hạn đã biết.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/vi/"}, {"@type": "ListItem", "position": 2, "name": "Tài liệu", "item": "https://getplaintext.org/vi/docs/"}, {"@type": "ListItem", "position": 3, "name": "Mô hình bảo mật", "item": "https://getplaintext.org/vi/docs/security/"}], "inLanguage": "vi"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/vi/"}, {"@type": "ListItem", "position": 2, "name": "Tài liệu", "item": "https://getplaintext.org/vi/docs/"}, {"@type": "ListItem", "position": 3, "name": "Mô hình bảo mật hậu lượng tử", "item": "https://getplaintext.org/vi/docs/security/"}], "inLanguage": "vi"}
 </script>
 </head>
 <body>
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="X25519 + ML-KEM-768|Ed25519 + ML-DSA-65|Argon2id(m=64 MiB, t=3, p=1)|XChaCha20-Poly1305|HKDF-SHA256|không có prelogin nào để hạ cấp">
   <div class="dochead">
     <p class="kicker" data-calm><b>tài liệu</b> &middot; mô hình bảo mật</p>
-    <h1 data-calm>Plaintext được xây dựng cho một máy chủ mà bạn không tin tưởng</h1>
-    <p data-calm>Plaintext giả định máy chủ là thù địch, chứ không chỉ là cơ sở dữ liệu của nó có thể bị rò rỉ. Máy chủ có thể nói dối trong bất kỳ phản hồi nào, phát lại dữ liệu cũ, bỏ bớt hoặc sắp xếp lại các mục, đưa ra khóa công khai sai và ghi lại mọi thứ nó nhận được, và không điều nào trong số đó được phép chạm tới bí mật của bạn.</p>
+    <h1 data-calm>Cách trình quản lý mật khẩu hậu lượng tử hoạt động khi bạn không tin tưởng máy chủ của nó</h1>
+    <p data-calm>Plaintext là trình quản lý mật khẩu hậu lượng tử giả định máy chủ là thù địch, chứ không chỉ là cơ sở dữ liệu của nó có thể bị rò rỉ. Máy chủ có thể nói dối trong bất kỳ phản hồi nào, phát lại dữ liệu cũ, bỏ bớt hoặc sắp xếp lại các mục, đưa ra khóa công khai sai và ghi lại mọi thứ nó nhận được, và không điều nào trong số đó được phép chạm tới bí mật của bạn. Phần hậu lượng tử có bốn ngoại lệ, được liệt kê bên dưới.</p>
   </div>
   <nav class="toc" aria-label="Tài liệu">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/vi/docs/self-hosting/">Tự vận hành</a></li>
       <li><a href="/vi/docs/apps/">Ứng dụng</a></li>
       <li><a href="/vi/docs/extension/">Tiện ích mở rộng</a></li>
+      <li><a href="/vi/docs/import/">Nhập dữ liệu</a></li>
       <li><a href="/vi/docs/cli/">Dòng lệnh</a></li>
       <li><a href="/vi/docs/sharing/">Chia sẻ</a></li>
       <li><a href="/vi/docs/agents/">Tác nhân và MCP</a></li>
@@ -184,6 +185,9 @@ identity key ◄─sealed to── Vault Key (per vault and epoch) ─seals─�
 <li><strong>Lịch sử được giữ đầy đủ</strong>, nên một kho dùng nhiều năm sẽ mang theo lịch sử đã ký của nó trong hạn mức lưu trữ.</li>
 </ul>
 <p>Phần <a href="https://git.borodutch.com/backmeupplz/plaintext/src/branch/main/DESIGN.md#known-limits">Known limits</a> của DESIGN.md liệt kê chi tiết từng giới hạn, cùng toàn bộ giao thức.</p>
+
+<h2 id="related">Đọc gì tiếp theo</h2>
+<p>Các quy tắc đó cũng áp dụng khi bạn <a href="/vi/docs/sharing/">chia sẻ mật khẩu với gia đình hoặc nhóm</a> và khi bạn <a href="/vi/docs/self-hosting/">tự chạy máy chủ quản lý mật khẩu của riêng mình</a>.</p>
     <nav class="next" aria-label="Trang trước và trang sau"><a href="/vi/docs/agents/">&larr; Tác nhân và MCP</a><span></span></nav>
   </article>
 </main>

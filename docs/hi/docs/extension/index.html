@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>एक्सटेंशन · Plaintext दस्तावेज़</title>
-<meta name="description" content="Chrome और Firefox के लिए Plaintext एक्सटेंशन WebAssembly में Rust कोर चलाता है, लॉगिन सिर्फ़ मेल खाने वाली साइट पर भरता है, और आपके पासवर्ड, सुरक्षा कुंजी, Touch ID या Windows Hello से अनलॉक होता है।">
+<title>Chrome, Edge और Safari के लिए पासवर्ड मैनेजर एक्सटेंशन · Plaintext</title>
+<meta name="description" content="Plaintext का पासवर्ड मैनेजर एक्सटेंशन Chrome, Edge, Brave और Safari में लॉगिन भरता है, सिर्फ़ मेल खाने वाली साइट पर। Safari में यह Mac ऐप के ज़रिए काम करता है।">
 <link rel="canonical" href="https://getplaintext.org/hi/docs/extension/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/extension/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/hi/docs/extension/">
-<meta property="og:title" content="एक्सटेंशन · Plaintext दस्तावेज़">
-<meta property="og:description" content="Chrome और Firefox के लिए Plaintext एक्सटेंशन WebAssembly में Rust कोर चलाता है, लॉगिन सिर्फ़ मेल खाने वाली साइट पर भरता है, और आपके पासवर्ड, सुरक्षा कुंजी, Touch ID या Windows Hello से अनलॉक होता है।">
+<meta property="og:title" content="Chrome, Edge और Safari के लिए पासवर्ड मैनेजर एक्सटेंशन · Plaintext">
+<meta property="og:description" content="Plaintext का पासवर्ड मैनेजर एक्सटेंशन Chrome, Edge, Brave और Safari में लॉगिन भरता है, सिर्फ़ मेल खाने वाली साइट पर। Safari में यह Mac ऐप के ज़रिए काम करता है।">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/hi/"}, {"@type": "ListItem", "position": 2, "name": "दस्तावेज़", "item": "https://getplaintext.org/hi/docs/"}, {"@type": "ListItem", "position": 3, "name": "एक्सटेंशन", "item": "https://getplaintext.org/hi/docs/extension/"}], "inLanguage": "hi"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/hi/"}, {"@type": "ListItem", "position": 2, "name": "दस्तावेज़", "item": "https://getplaintext.org/hi/docs/"}, {"@type": "ListItem", "position": 3, "name": "पासवर्ड मैनेजर एक्सटेंशन", "item": "https://getplaintext.org/hi/docs/extension/"}], "inLanguage": "hi"}
 </script>
 </head>
 <body>
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="WebAssembly, the same core|eTLD+1 matching|https logins never fill on http|storage.session">
   <div class="dochead">
     <p class="kicker" data-calm><b>दस्तावेज़</b> &middot; एक्सटेंशन</p>
-    <h1 data-calm>एक्सटेंशन Chrome और Firefox में आपके लॉगिन भरता है</h1>
-    <p data-calm>एक्सटेंशन वही Plaintext क्लाइंट चलाता है जो कमांड लाइन चलाती है, बस WebAssembly में कंपाइल किया हुआ, इसलिए यह हर दूसरे क्लाइंट की तरह ही सत्यापन करता है, मर्ज करता है और रोलबैक से बचाव करता है। JavaScript सिर्फ़ बाइट्स इधर-उधर करता है और पॉपअप बनाता है।</p>
+    <h1 data-calm>Chrome, Edge और Safari के लिए पासवर्ड मैनेजर एक्सटेंशन</h1>
+    <p data-calm>Plaintext का एक्सटेंशन वही पासवर्ड मैनेजर क्लाइंट चलाता है जो कमांड लाइन चलाती है, WebAssembly में कंपाइल किया हुआ, इसलिए यह ठीक उसी तरह सत्यापन और मर्ज करता है और पुराने डेटा पर रोलबैक से बचाता है जैसे हर दूसरा क्लाइंट। JavaScript सिर्फ़ बाइट्स को इधर-उधर ले जाता है और पॉपअप दिखाता है। Safari में, आपके Touch ID या Mac के पासवर्ड से पुष्टि करने के बाद, यह काम एक्सटेंशन की जगह आपके Mac पर मौजूद Plaintext ऐप करता है।</p>
   </div>
   <nav class="toc" aria-label="दस्तावेज़">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/hi/docs/self-hosting/">सेल्फ़-होस्टिंग</a></li>
       <li><a href="/hi/docs/apps/">ऐप</a></li>
       <li><a href="/hi/docs/extension/" aria-current="page">एक्सटेंशन</a></li>
+      <li><a href="/hi/docs/import/">इंपोर्ट</a></li>
       <li><a href="/hi/docs/cli/">कमांड लाइन</a></li>
       <li><a href="/hi/docs/sharing/">शेयरिंग</a></li>
       <li><a href="/hi/docs/agents/">एजेंट और MCP</a></li>
@@ -134,7 +135,10 @@
 
 <h2 id="locking">लॉक करना</h2>
 <p>एक्सटेंशन आपकी चुनी हुई निष्क्रियता की अवधि के बाद लॉक हो जाता है, जो डिफ़ॉल्ट रूप से दस मिनट है, और ब्राउज़र बंद होने पर भी। एक्सटेंशन से लॉक करने पर सर्वर का सेशन भी खत्म हो जाता है। ब्राउज़र बंद करने से ऐसा नहीं हो सकता, इसलिए वह टोकन सर्वर के तय समय पर खत्म होता है, लेकिन डिवाइस पर उसकी कोई कॉपी नहीं बचती। अपवाद है सुरक्षा कुंजी का अपना सेशन, जिसे लॉक करना नहीं छूता और जिसका टोकन एक्सटेंशन के स्टोरेज में कुंजी के आउटपुट के तहत सील रहता है, जब तक आप कुंजी या खाते को एक्सटेंशन से हटा न दें।</p>
-    <nav class="next" aria-label="पिछला और अगला"><a href="/hi/docs/apps/">&larr; ऐप</a><a href="/hi/docs/cli/">कमांड लाइन &rarr;</a></nav>
+
+<h2 id="related">आगे क्या पढ़ें</h2>
+<p>यहां से आप <a href="/hi/docs/apps/">अपने फ़ोन और कंप्यूटर के लिए पासवर्ड मैनेजर ऐप पा सकते हैं</a> या <a href="/hi/docs/import/">1Password या Bitwarden से अपने पासवर्ड ला सकते हैं</a>।</p>
+    <nav class="next" aria-label="पिछला और अगला"><a href="/hi/docs/apps/">&larr; ऐप</a><a href="/hi/docs/import/">इंपोर्ट &rarr;</a></nav>
   </article>
 </main>
 

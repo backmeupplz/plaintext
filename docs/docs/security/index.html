@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Security model · Plaintext docs</title>
-<meta name="description" content="Plaintext&#x27;s threat model and cryptography: a hostile server, password plus 128-bit Secret Key, hybrid X25519 + ML-KEM-768 sealing, Ed25519 + ML-DSA-65 signatures, XChaCha20-Poly1305, and the known limits.">
+<title>How a post-quantum password manager works · Plaintext</title>
+<meta name="description" content="How Plaintext, a post-quantum password manager, treats its server as hostile: the threat model, your keys, hybrid X25519 + ML-KEM-768 sealing and the known limits.">
 <link rel="canonical" href="https://getplaintext.org/docs/security/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/security/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/docs/security/">
-<meta property="og:title" content="Security model · Plaintext docs">
-<meta property="og:description" content="Plaintext&#x27;s threat model and cryptography: a hostile server, password plus 128-bit Secret Key, hybrid X25519 + ML-KEM-768 sealing, Ed25519 + ML-DSA-65 signatures, XChaCha20-Poly1305, and the known limits.">
+<meta property="og:title" content="How a post-quantum password manager works · Plaintext">
+<meta property="og:description" content="How Plaintext, a post-quantum password manager, treats its server as hostile: the threat model, your keys, hybrid X25519 + ML-KEM-768 sealing and the known limits.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/"}, {"@type": "ListItem", "position": 2, "name": "Docs", "item": "https://getplaintext.org/docs/"}, {"@type": "ListItem", "position": 3, "name": "Security model", "item": "https://getplaintext.org/docs/security/"}], "inLanguage": "en"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/"}, {"@type": "ListItem", "position": 2, "name": "Docs", "item": "https://getplaintext.org/docs/"}, {"@type": "ListItem", "position": 3, "name": "Post-quantum security model", "item": "https://getplaintext.org/docs/security/"}], "inLanguage": "en"}
 </script>
 </head>
 <body>
@@ -97,8 +97,8 @@
 <main id="main" class="docs" data-say="X25519 + ML-KEM-768|Ed25519 + ML-DSA-65|Argon2id(m=64 MiB, t=3, p=1)|XChaCha20-Poly1305|HKDF-SHA256|there is no prelogin to downgrade">
   <div class="dochead">
     <p class="kicker" data-calm><b>docs</b> &middot; security model</p>
-    <h1 data-calm>Plaintext is built for a server you don't trust</h1>
-    <p data-calm>Plaintext assumes the server is hostile, not merely that its database might leak. It can lie in any response, replay old data, drop or reorder items, hand out wrong public keys and log everything it receives, and none of that should reach your secrets.</p>
+    <h1 data-calm>How a post-quantum password manager works when you don't trust its server</h1>
+    <p data-calm>Plaintext is a post-quantum password manager that assumes the server is hostile, not merely that its database might leak. It can lie in any response, replay old data, drop or reorder items, hand out wrong public keys and log everything it receives, and none of that should reach your secrets. The post-quantum part has four exceptions, listed below.</p>
   </div>
   <nav class="toc" aria-label="Docs">
     <ol>
@@ -106,6 +106,7 @@
       <li><a href="/docs/self-hosting/">Self-hosting</a></li>
       <li><a href="/docs/apps/">Apps</a></li>
       <li><a href="/docs/extension/">Extension</a></li>
+      <li><a href="/docs/import/">Import</a></li>
       <li><a href="/docs/cli/">Command line</a></li>
       <li><a href="/docs/sharing/">Sharing</a></li>
       <li><a href="/docs/agents/">Agents and MCP</a></li>
@@ -187,6 +188,9 @@ identity key ◄─sealed to── Vault Key (per vault and epoch) ─seals─�
 <li><strong>History is kept in full</strong>, so a vault used for years carries its signed history in its storage quota.</li>
 </ul>
 <p>DESIGN.md's <a href="https://git.borodutch.com/backmeupplz/plaintext/src/branch/main/DESIGN.md#known-limits">Known limits</a> section lists every one in detail, along with the full protocol.</p>
+
+<h2 id="related">Where to go next</h2>
+<p>The same rules hold when you <a href="/docs/sharing/">share passwords with family or a team</a> and when you <a href="/docs/self-hosting/">run your own password manager server</a>.</p>
     <nav class="next" aria-label="Previous and next"><a href="/docs/agents/">&larr; Agents and MCP</a><span></span></nav>
   </article>
 </main>

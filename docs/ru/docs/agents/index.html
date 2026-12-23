@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Агенты и MCP · Документация Plaintext</title>
-<meta name="description" content="Выдайте скриптам и ИИ-агентам собственные аккаунты Plaintext с ролями и сроком действия для каждого сейфа, подставляйте секреты через plaintext run и inject и подключайте Claude Code, Claude Desktop или Cursor через MCP-сервер.">
+<title>Менеджер паролей для ИИ-агентов с MCP-сервером · Plaintext</title>
+<meta name="description" content="Дайте ИИ-агентам и скриптам свои аккаунты в менеджере паролей: MCP-сервер для Claude и Cursor, доступ к отдельным сейфам, срок действия и журнал аудита.">
 <link rel="canonical" href="https://getplaintext.org/ru/docs/agents/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/agents/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/ru/docs/agents/">
-<meta property="og:title" content="Агенты и MCP · Документация Plaintext">
-<meta property="og:description" content="Выдайте скриптам и ИИ-агентам собственные аккаунты Plaintext с ролями и сроком действия для каждого сейфа, подставляйте секреты через plaintext run и inject и подключайте Claude Code, Claude Desktop или Cursor через MCP-сервер.">
+<meta property="og:title" content="Менеджер паролей для ИИ-агентов с MCP-сервером · Plaintext">
+<meta property="og:description" content="Дайте ИИ-агентам и скриптам свои аккаунты в менеджере паролей: MCP-сервер для Claude и Cursor, доступ к отдельным сейфам, срок действия и журнал аудита.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/ru/"}, {"@type": "ListItem", "position": 2, "name": "Документация", "item": "https://getplaintext.org/ru/docs/"}, {"@type": "ListItem", "position": 3, "name": "Агенты и MCP", "item": "https://getplaintext.org/ru/docs/agents/"}], "inLanguage": "ru"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/ru/"}, {"@type": "ListItem", "position": 2, "name": "Документация", "item": "https://getplaintext.org/ru/docs/"}, {"@type": "ListItem", "position": 3, "name": "Менеджер паролей для ИИ-агентов", "item": "https://getplaintext.org/ru/docs/agents/"}], "inLanguage": "ru"}
 </script>
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "TechArticle", "headline": "Как выдать ИИ-агенту ограниченный доступ к одному секрету через MCP в Plaintext", "description": "Создайте ограниченного агента Plaintext, запускайте команды через MCP без раскрытия паролей, выпускайте дочерние ключи на одну запись и запускайте организатор в слепом режиме; проверено 2026-12-22 на Plaintext v0.1.12.", "dateModified": "2026-12-22", "url": "https://getplaintext.org/ru/docs/agents/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "ru"}
@@ -97,8 +97,8 @@
 <main id="main" class="docs" data-say="pt://Infra/Prod DB/password|plaintext run -- ./migrate|plaintext mcp|run_with_secrets|request_access">
   <div class="dochead">
     <p class="kicker" data-calm><b>документация</b> &middot; агенты и mcp</p>
-    <h1 data-calm>Скрипты и ИИ-агенты получают собственные аккаунты</h1>
-    <p data-calm>Plaintext выдаёт ИИ-агентам отдельные учётные записи с ролями на уровне хранилищ, опциональными ограничениями по тегам и сроком действия, поэтому у агента есть ключи только от тех хранилищ, которыми вы с ним поделились. В тесте от 2026-12-22 на Plaintext v0.1.12 агент с ограничением по тегу инициализировал MCP за 19.6 ms, выполнил команду с подстановкой и очисткой секрета за 32.7 ms и получил отказ на неразделённых хранилищах.</p>
+    <h1 data-calm>Менеджер паролей для ИИ-агентов: отдельный аккаунт для каждого и MCP-сервер</h1>
+    <p data-calm>Plaintext — менеджер паролей, который дает ИИ-агентам отдельные аккаунты с ролями на уровне сейфов, необязательными ограничениями по тегам и сроком действия, поэтому у агента есть ключи только от тех сейфов, которыми вы с ним поделились. В тесте от 2026-12-22 на Plaintext v0.1.12 агент с ограничением по тегу инициализировал MCP за 19.6 ms, выполнил команду с подстановкой секрета, вырезав его из вывода, за 32.7 ms и получил отказ в доступе к сейфам, которыми с ним не делились.</p>
   </div>
   <nav class="toc" aria-label="Документация">
     <ol>
@@ -106,6 +106,7 @@
       <li><a href="/ru/docs/self-hosting/">Собственный сервер</a></li>
       <li><a href="/ru/docs/apps/">Приложения</a></li>
       <li><a href="/ru/docs/extension/">Расширение</a></li>
+      <li><a href="/ru/docs/import/">Импорт</a></li>
       <li><a href="/ru/docs/cli/">Командная строка</a></li>
       <li><a href="/ru/docs/sharing/">Общий доступ</a></li>
       <li><a href="/ru/docs/agents/" aria-current="page">Агенты и MCP</a></li>
@@ -192,6 +193,9 @@ plaintext agent rm deploy-bot</code></pre>
 <h2 id="boundary">Где проходит граница</h2>
 <p>То, что секреты не попадают в ответы модели, защищает от случайных утечек, но это не стена против модели, которой нужен секрет, ведь команда может преобразовать секрет перед выводом. Настоящая граница — то, какие сейфы может читать аккаунт агента, поэтому давайте каждому агенту только нужные ему сейфы и со сроком действия. Каждое чтение агентом и каждое изменение попадают в журнал аудита сейфа (<code>plaintext vault audit Infra</code>).</p>
 <p>Агент никогда не заимствует ваш сеанс. Разблокированная командная строка работает только в том терминале, где вы ее разблокировали, поэтому команды, которые запускает ИИ-инструмент без терминала, не могут через нее добраться до ваших сейфов. Модель с доступом к оболочке на той же машине и под тем же пользователем все равно может прочитать связку ключей и файлы этого пользователя, поэтому запускайте агентов под отдельным пользователем ОС или в контейнере.</p>
+
+<h2 id="related">Что дальше</h2>
+<p>Команды на этой странице относятся к <a href="/ru/docs/cli/">менеджеру паролей для командной строки</a>, а о ключах, на которых держится доступ агента, рассказано на странице о том, <a href="/ru/docs/security/">как устроено постквантовое шифрование</a>.</p>
     <nav class="next" aria-label="Предыдущая и следующая страницы"><a href="/ru/docs/sharing/">&larr; Общий доступ</a><a href="/ru/docs/security/">Модель безопасности &rarr;</a></nav>
   </article>
 </main>

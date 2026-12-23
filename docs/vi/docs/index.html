@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tài liệu Plaintext</title>
-<meta name="description" content="Plaintext hoạt động thế nào và bắt đầu từ đâu: tự chạy máy chủ, cài công cụ dòng lệnh, dùng ứng dụng và tiện ích trình duyệt, cấp quyền riêng cho tác nhân AI và đọc mô hình bảo mật.">
+<title>Tài liệu Plaintext: thiết lập và tự lưu trữ trình quản lý mật khẩu</title>
+<meta name="description" content="Cách thiết lập trình quản lý mật khẩu Plaintext: tự chạy máy chủ, cài ứng dụng và tiện ích trình duyệt, chuyển kho sang, chia sẻ kho và kết nối tác nhân AI.">
 <link rel="canonical" href="https://getplaintext.org/vi/docs/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/vi/docs/">
-<meta property="og:title" content="Tài liệu Plaintext">
-<meta property="og:description" content="Plaintext hoạt động thế nào và bắt đầu từ đâu: tự chạy máy chủ, cài công cụ dòng lệnh, dùng ứng dụng và tiện ích trình duyệt, cấp quyền riêng cho tác nhân AI và đọc mô hình bảo mật.">
+<meta property="og:title" content="Tài liệu Plaintext: thiết lập và tự lưu trữ trình quản lý mật khẩu">
+<meta property="og:description" content="Cách thiết lập trình quản lý mật khẩu Plaintext: tự chạy máy chủ, cài ứng dụng và tiện ích trình duyệt, chuyển kho sang, chia sẻ kho và kết nối tác nhân AI.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="máy chủ chỉ thấy bản mã|mật khẩu + khóa bí mật|một lõi Rust trong mọi ứng dụng|tự vận hành hoặc Plaintext Cloud">
   <div class="dochead">
     <p class="kicker" data-calm><b>tài liệu</b> &middot; tổng quan</p>
-    <h1 data-calm>Tài liệu Plaintext</h1>
-    <p data-calm>Plaintext là trình quản lý mật khẩu hậu lượng tử, mã hóa đầu cuối, dành cho một máy chủ mà bạn không cần phải tin tưởng. Các trang này giải thích cách vận hành nó, cách dùng từng ứng dụng và cách nó giữ an toàn cho các kho của bạn.</p>
+    <h1 data-calm>Thiết lập và tự lưu trữ trình quản lý mật khẩu của bạn</h1>
+    <p data-calm>Plaintext là trình quản lý mật khẩu hậu lượng tử, mã hóa đầu cuối, dành cho một máy chủ mà bạn không cần phải tin tưởng. Các trang này cho biết cách thiết lập nó trên thiết bị của bạn, tự vận hành máy chủ, chuyển mật khẩu của bạn sang và cách nó giữ an toàn cho các kho của bạn.</p>
   </div>
   <nav class="toc" aria-label="Tài liệu">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/vi/docs/self-hosting/">Tự vận hành</a></li>
       <li><a href="/vi/docs/apps/">Ứng dụng</a></li>
       <li><a href="/vi/docs/extension/">Tiện ích mở rộng</a></li>
+      <li><a href="/vi/docs/import/">Nhập dữ liệu</a></li>
       <li><a href="/vi/docs/cli/">Dòng lệnh</a></li>
       <li><a href="/vi/docs/sharing/">Chia sẻ</a></li>
       <li><a href="/vi/docs/agents/">Tác nhân và MCP</a></li>
@@ -121,8 +122,9 @@
 <ul class="cards">
   <li><a href="/vi/docs/self-hosting/"><b>Tự vận hành</b>Chạy máy chủ bằng một lệnh Docker, cấp cho nó một địa chỉ và sao lưu nó.</a></li>
   <li><a href="/vi/docs/cli/"><b>Dòng lệnh</b>Cài <code>plaintext</code>, đăng ký, thêm và tìm mục, và mở khóa bằng khóa bảo mật.</a></li>
-  <li><a href="/vi/docs/apps/"><b>Ứng dụng</b>Các ứng dụng cho iPhone, iPad, Mac và Android làm được gì, và cách chúng mở khóa.</a></li>
-  <li><a href="/vi/docs/extension/"><b>Tiện ích mở rộng trình duyệt</b>Điền thông tin đăng nhập trong Chrome và Firefox, và những gì tiện ích mở rộng lưu giữ.</a></li>
+  <li><a href="/vi/docs/apps/"><b>Ứng dụng</b>Các ứng dụng cho iPhone, iPad, Mac, Android, Windows và Linux làm được gì, và cách chúng mở khóa.</a></li>
+  <li><a href="/vi/docs/extension/"><b>Tiện ích mở rộng trình duyệt</b>Điền thông tin đăng nhập trong Chrome, Edge và Safari, và những gì tiện ích mở rộng lưu giữ.</a></li>
+  <li><a href="/vi/docs/import/"><b>Nhập dữ liệu</b>Chuyển từ 1Password, Bitwarden, LastPass hoặc Chrome, và những gì được chuyển sang.</a></li>
   <li><a href="/vi/docs/sharing/"><b>Chia sẻ</b>Kho với vai trò và thời hạn, xác minh mọi người, các mục trong hộp thư đến và liên kết.</a></li>
   <li><a href="/vi/docs/agents/"><b>Tác nhân và MCP</b>Tài khoản cho script và tác nhân AI, tham chiếu bí mật và máy chủ MCP.</a></li>
   <li><a href="/vi/docs/security/"><b>Mô hình bảo mật</b>Mô hình mối đe dọa, các khóa, thiết kế hậu lượng tử và các giới hạn đã biết.</a></li>

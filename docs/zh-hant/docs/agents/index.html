@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>代理程式與 MCP · Plaintext 文件</title>
-<meta name="description" content="為指令碼和 AI 代理程式建立專屬的 Plaintext 帳號，按保險庫設定角色和到期時間，用 plaintext run 和 inject 注入機密，並透過 MCP 伺服器連接 Claude Code、Claude Desktop 或 Cursor。">
+<title>AI 代理程式專用的密碼管理工具，內建 MCP 伺服器 · Plaintext</title>
+<meta name="description" content="讓 AI 代理程式和指令碼在密碼管理工具中擁有自己的帳號：適用於 Claude 和 Cursor 的 MCP 伺服器、依保險庫設定的存取權、到期時間和稽核記錄。">
 <link rel="canonical" href="https://getplaintext.org/zh-hant/docs/agents/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/agents/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_CN">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/zh-hant/docs/agents/">
-<meta property="og:title" content="代理程式與 MCP · Plaintext 文件">
-<meta property="og:description" content="為指令碼和 AI 代理程式建立專屬的 Plaintext 帳號，按保險庫設定角色和到期時間，用 plaintext run 和 inject 注入機密，並透過 MCP 伺服器連接 Claude Code、Claude Desktop 或 Cursor。">
+<meta property="og:title" content="AI 代理程式專用的密碼管理工具，內建 MCP 伺服器 · Plaintext">
+<meta property="og:description" content="讓 AI 代理程式和指令碼在密碼管理工具中擁有自己的帳號：適用於 Claude 和 Cursor 的 MCP 伺服器、依保險庫設定的存取權、到期時間和稽核記錄。">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/zh-hant/"}, {"@type": "ListItem", "position": 2, "name": "文件", "item": "https://getplaintext.org/zh-hant/docs/"}, {"@type": "ListItem", "position": 3, "name": "代理程式與 MCP", "item": "https://getplaintext.org/zh-hant/docs/agents/"}], "inLanguage": "zh-Hant"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/zh-hant/"}, {"@type": "ListItem", "position": 2, "name": "文件", "item": "https://getplaintext.org/zh-hant/docs/"}, {"@type": "ListItem", "position": 3, "name": "AI 代理程式專用的密碼管理工具", "item": "https://getplaintext.org/zh-hant/docs/agents/"}], "inLanguage": "zh-Hant"}
 </script>
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "TechArticle", "headline": "使用 Plaintext 透過 MCP 授予 AI 代理單一密鑰的限定存取權", "description": "建立限定範圍的 Plaintext 代理、在不暴露密碼的情況下透過 MCP 執行指令、核發單項目子金鑰並以盲模式執行整理代理，已於 2026-12-22 使用 Plaintext v0.1.12 實測。", "dateModified": "2026-12-22", "url": "https://getplaintext.org/zh-hant/docs/agents/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "zh-Hant"}
@@ -97,8 +97,8 @@
 <main id="main" class="docs" data-say="pt://Infra/Prod DB/password|plaintext run -- ./migrate|plaintext mcp|run_with_secrets|request_access">
   <div class="dochead">
     <p class="kicker" data-calm><b>文件</b> &middot; 代理程式與 MCP</p>
-    <h1 data-calm>指令碼和 AI 代理程式都有自己的帳號</h1>
-    <p data-calm>Plaintext 為 AI 代理提供獨立帳號，支援依保管庫設定角色、可選標籤範圍與到期時間，因此代理只會持有你共享給它的保管庫金鑰。2026-12-22 使用 Plaintext v0.1.12 實測顯示，依標籤限定的代理在 19.6 ms 內完成 MCP 初始化，在 32.7 ms 內完成密鑰注入與輸出遮罩執行，並被阻擋於未共享的保管庫之外。</p>
+    <h1 data-calm>AI 代理程式專用的密碼管理工具，每個代理程式都有自己的帳號，並內建 MCP 伺服器</h1>
+    <p data-calm>Plaintext 是一款讓 AI 代理程式擁有自己帳號的密碼管理工具，支援依保險庫設定角色、可選的標籤範圍與到期時間，因此代理程式只會持有你分享給它的保險庫金鑰。2026-12-22 使用 Plaintext v0.1.12 實測，一個限定標籤範圍的代理程式在 19.6 ms 內完成 MCP 初始化，在 32.7 ms 內執行了一個注入機密並從輸出中清除該機密的指令，並且無法存取未分享的保險庫。</p>
   </div>
   <nav class="toc" aria-label="文件">
     <ol>
@@ -106,6 +106,7 @@
       <li><a href="/zh-hant/docs/self-hosting/">自架</a></li>
       <li><a href="/zh-hant/docs/apps/">應用程式</a></li>
       <li><a href="/zh-hant/docs/extension/">擴充功能</a></li>
+      <li><a href="/zh-hant/docs/import/">匯入</a></li>
       <li><a href="/zh-hant/docs/cli/">命令列</a></li>
       <li><a href="/zh-hant/docs/sharing/">分享</a></li>
       <li><a href="/zh-hant/docs/agents/" aria-current="page">代理程式與 MCP</a></li>
@@ -192,6 +193,9 @@ plaintext agent rm deploy-bot</code></pre>
 <h2 id="boundary">界線在哪裡</h2>
 <p>不讓機密出現在模型的回覆中，可以防止意外洩漏；但這並不是一道能擋住想取得機密的模型的牆，因為指令可以在印出機密之前先把它轉換。真正的界線在於代理程式帳號可以讀取哪些保險庫，所以只給每個代理程式它需要的保險庫，並設定到期時間。代理程式的每一次讀取和每一次寫入，都會記錄在保險庫的稽核記錄中（<code>plaintext vault audit Infra</code>）。</p>
 <p>代理程式絕不會借用你的工作階段。你解鎖的命令列只能在你解鎖它的那個終端機中使用，所以 AI 工具執行的指令因為沒有終端機，無法透過它存取你的保險庫。不過，在同一台機器上以同一個使用者身分擁有 shell 的模型，仍然可以讀取該使用者的鑰匙圈和檔案，所以請用代理程式專屬的作業系統使用者或在容器中執行代理程式。</p>
+
+<h2 id="related">接下來看什麼</h2>
+<p>這裡的指令屬於<a href="/zh-hant/docs/cli/">命令列密碼管理工具</a>，而<a href="/zh-hant/docs/security/">後量子加密的運作方式</a>則說明了代理程式存取權背後的金鑰。</p>
     <nav class="next" aria-label="上一頁和下一頁"><a href="/zh-hant/docs/sharing/">&larr; 分享</a><a href="/zh-hant/docs/security/">安全模型 &rarr;</a></nav>
   </article>
 </main>

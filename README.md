@@ -1,8 +1,25 @@
 # Plaintext
 
-A self-hosted password manager for a server you don't trust. Every item is encrypted on your devices with a key derived from your password and a 128-bit Secret Key that the server never sees, so a stolen database, a curious admin or a compromised host sees only ciphertext and can't brute-force your password offline. Vaults can be shared with family, teammates and AI agents, with roles, expiry and an audit log, and the server can't swap anyone's keys to read along. Vault keys and shared items are sealed with X25519 and ML-KEM-768 together, and everything is signed with Ed25519 and ML-DSA-65 together, so what the server stores stays sealed, and its signatures stand, against a future quantum computer. The apps' and the command line's HTTPS offers the post-quantum X25519MLKEM768 key exchange first. The same holds whether your account is on Plaintext Cloud, which we host, or on your own server: either one keeps your vaults only as ciphertext, so nobody who breaks into it can read them. The server does see usernames, device names, IP addresses, who shares which vault, item counts, sizes and timing, and DESIGN.md ["Known limits"](DESIGN.md#known-limits) lists these along with the few post-quantum exceptions.
+Plaintext is an open-source, post-quantum password manager that encrypts every item on your devices, so the server, yours or ours, only ever stores your vaults as ciphertext.
 
-Site: https://getplaintext.org. Status: the protocol, server, command line and MCP server work and are tested end to end; the iPhone, iPad and Mac app is on the App Store (https://apps.apple.com/app/id6840159660), the Android app is on Google Play (https://play.google.com/store/apps/details?id=com.borodutch.plaintext), the Linux and Windows desktop apps come with each release (the Windows installer is signed with our own certificate until it is in the Microsoft Store), and the browser extension is on the Chrome Web Store (https://chromewebstore.google.com/detail/gnnkojaoiihmpgkdnoakmeoiolfecnho) and Edge Add-ons (https://microsoftedge.microsoft.com/addons/detail/iifgpbmpdfbmkfomjldgpdnhejollefe), with Firefox Add-ons in review. Read [DESIGN.md](DESIGN.md) for the threat model and protocol, [UI.md](UI.md) for how the apps look and behave, and [PARITY.md](PARITY.md) for which app has which feature.
+<img src="docs/shots/ipad-1.webp" width="480" alt="The Plaintext app on an iPad in three columns: vaults and tags, the list of items, and a GitHub login open on the right">
+
+**Get it** for [iPhone, iPad and Mac](https://apps.apple.com/app/id6840159660) on the App Store, for [Android](https://play.google.com/store/apps/details?id=com.borodutch.plaintext) on Google Play, for [Chrome and Brave](https://chromewebstore.google.com/detail/gnnkojaoiihmpgkdnoakmeoiolfecnho) or [Edge](https://microsoftedge.microsoft.com/addons/detail/iifgpbmpdfbmkfomjldgpdnhejollefe) as an extension, or for [Windows and Linux](https://getplaintext.org/#download), or [open the web app](https://getplaintext.org/app/) with nothing to install. You can [move over from 1Password or Bitwarden](https://getplaintext.org/docs/import/).
+
+**Host it yourself** for free with one Docker command ([more below](#run-the-server)):
+
+```sh
+docker run -d --name plaintext -v plaintext:/data -p 127.0.0.1:8080:8080 \
+  -e PLAINTEXT_URL=https://vault.example.com ghcr.io/backmeupplz/plaintext-server
+```
+
+## What the server can and can't see
+
+Every item is encrypted on your devices with a key derived from your password and a 128-bit Secret Key that the server never sees, so a stolen database, a curious admin or a compromised host sees only ciphertext and can't brute-force your password offline. Vaults can be shared with family, teammates and AI agents, with roles, expiry and an audit log, and the server can't swap anyone's keys to read along. Vault keys and shared items are sealed with X25519 and ML-KEM-768 together, and everything is signed with Ed25519 and ML-DSA-65 together, so what the server stores stays sealed, and its signatures stand, against a future quantum computer. The apps' and the command line's HTTPS offers the post-quantum X25519MLKEM768 key exchange first. The same holds whether your account is on Plaintext Cloud, which we host, or on your own server: either one keeps your vaults only as ciphertext, so nobody who breaks into it can read them. The server does see usernames, device names, IP addresses, who shares which vault, item counts, sizes and timing, and DESIGN.md ["Known limits"](DESIGN.md#known-limits) lists these along with the few post-quantum exceptions.
+
+## Status
+
+The website is https://getplaintext.org. The protocol, server, command line and MCP server work and are tested end to end; the iPhone, iPad and Mac app is on the App Store, the Android app is on Google Play, the Linux and Windows desktop apps come with each release (the Windows installer is signed with our own certificate until it is in the Microsoft Store), and the browser extension is on the Chrome Web Store and Edge Add-ons, with Firefox Add-ons in review. Read [DESIGN.md](DESIGN.md) for the threat model and protocol, [UI.md](UI.md) for how the apps look and behave, and [PARITY.md](PARITY.md) for which app has which feature.
 
 ## Run the server
 

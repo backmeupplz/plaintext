@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Appar · Plaintext-dokumentation</title>
-<meta name="description" content="Plaintext-apparna för iPhone, iPad, Mac och Android: nativa SwiftUI- och Compose-appar på samma Rust-kärna, med Autofyll, lösennycklar och biometrisk upplåsning, samt nativa appar för Linux och Windows.">
+<title>Lösenordshanterare för iPhone, Mac, Android, Windows, Linux · Plaintext</title>
+<meta name="description" content="Nativa lösenordshanterarappar för iPhone, iPad, Mac, Android, Windows och Linux på en Rust-kärna: hur du låser upp och var Autofyll och lösennycklar fungerar.">
 <link rel="canonical" href="https://getplaintext.org/sv/docs/apps/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/apps/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/sv/docs/apps/">
-<meta property="og:title" content="Appar · Plaintext-dokumentation">
-<meta property="og:description" content="Plaintext-apparna för iPhone, iPad, Mac och Android: nativa SwiftUI- och Compose-appar på samma Rust-kärna, med Autofyll, lösennycklar och biometrisk upplåsning, samt nativa appar för Linux och Windows.">
+<meta property="og:title" content="Lösenordshanterare för iPhone, Mac, Android, Windows, Linux · Plaintext">
+<meta property="og:description" content="Nativa lösenordshanterarappar för iPhone, iPad, Mac, Android, Windows och Linux på en Rust-kärna: hur du låser upp och var Autofyll och lösennycklar fungerar.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/sv/"}, {"@type": "ListItem", "position": 2, "name": "Dokumentation", "item": "https://getplaintext.org/sv/docs/"}, {"@type": "ListItem", "position": 3, "name": "Appar", "item": "https://getplaintext.org/sv/docs/apps/"}], "inLanguage": "sv"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/sv/"}, {"@type": "ListItem", "position": 2, "name": "Dokumentation", "item": "https://getplaintext.org/sv/docs/"}, {"@type": "ListItem", "position": 3, "name": "Lösenordshanterarens appar", "item": "https://getplaintext.org/sv/docs/apps/"}], "inLanguage": "sv"}
 </script>
 </head>
 <body>
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="Face ID och Touch ID|Autofyll och losennycklar hos Apple|Android Keystore|UniFFI for Swift och Kotlin">
   <div class="dochead">
     <p class="kicker" data-calm><b>dokumentation</b> &middot; appar</p>
-    <h1 data-calm>Alla appar är nativa och delar samma Rust-kärna</h1>
-    <p data-calm>Varje Plaintext-app är nativ för sin plattform och använder samma Rust-kärna för all sin kryptografi, via UniFFI på iPhone, iPad, Mac och Android, så det finns exakt en implementation av protokollet att granska.</p>
+    <h1 data-calm>En nativ lösenordshanterare för iPhone, Mac, Android, Windows och Linux</h1>
+    <p data-calm>Varje app i lösenordshanteraren Plaintext är nativ för sin plattform och använder samma Rust-kärna för all sin kryptografi, via UniFFI på iPhone, iPad, Mac och Android, så det finns exakt en implementation av protokollet att granska.</p>
   </div>
   <nav class="toc" aria-label="Dokumentation">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/sv/docs/self-hosting/">Egen server</a></li>
       <li><a href="/sv/docs/apps/" aria-current="page">Appar</a></li>
       <li><a href="/sv/docs/extension/">Tillägg</a></li>
+      <li><a href="/sv/docs/import/">Import</a></li>
       <li><a href="/sv/docs/cli/">Kommandorad</a></li>
       <li><a href="/sv/docs/sharing/">Delning</a></li>
       <li><a href="/sv/docs/agents/">Agenter och MCP</a></li>
@@ -180,6 +181,9 @@ git config --global commit.gpgsign true</code></pre>
 <li>Ditt abonnemang på Plaintext Cloud under Konto, med ett sätt att prenumerera där butiken tillåter det.</li>
 </ul>
 <p><a href="https://git.borodutch.com/backmeupplz/plaintext/src/branch/main/PARITY.md">PARITY.md</a> listar varje funktion och apparna som har den.</p>
+
+<h2 id="related">Läs vidare</h2>
+<p>I webbläsaren fyller <a href="/sv/docs/extension/">lösenordshanterarens tillägg</a> i dina inloggningar, och importguiden visar hur du <a href="/sv/docs/import/">flyttar dina lösenord från 1Password eller Bitwarden</a>.</p>
     <nav class="next" aria-label="Föregående och nästa"><a href="/sv/docs/self-hosting/">&larr; Egen server</a><a href="/sv/docs/extension/">Tillägg &rarr;</a></nav>
   </article>
 </main>

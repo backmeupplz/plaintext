@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>브라우저 확장 프로그램 · Plaintext 문서</title>
-<meta name="description" content="Chrome과 Firefox용 Plaintext 확장 프로그램은 WebAssembly로 Rust 코어를 실행하고, 일치하는 사이트에서만 로그인 정보를 채우며, 비밀번호, 보안 키, Touch ID, Windows Hello로 잠금 해제돼요.">
+<title>Chrome, Edge, Safari용 비밀번호 관리자 확장 프로그램 · Plaintext</title>
+<meta name="description" content="Plaintext의 비밀번호 관리자 확장 프로그램은 Chrome, Edge, Brave, Safari에서 일치하는 사이트에만 로그인 정보를 채워요. Safari에서는 Mac 앱을 통해 작동해요.">
 <link rel="canonical" href="https://getplaintext.org/ko/docs/extension/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/extension/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/ko/docs/extension/">
-<meta property="og:title" content="브라우저 확장 프로그램 · Plaintext 문서">
-<meta property="og:description" content="Chrome과 Firefox용 Plaintext 확장 프로그램은 WebAssembly로 Rust 코어를 실행하고, 일치하는 사이트에서만 로그인 정보를 채우며, 비밀번호, 보안 키, Touch ID, Windows Hello로 잠금 해제돼요.">
+<meta property="og:title" content="Chrome, Edge, Safari용 비밀번호 관리자 확장 프로그램 · Plaintext">
+<meta property="og:description" content="Plaintext의 비밀번호 관리자 확장 프로그램은 Chrome, Edge, Brave, Safari에서 일치하는 사이트에만 로그인 정보를 채워요. Safari에서는 Mac 앱을 통해 작동해요.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/ko/"}, {"@type": "ListItem", "position": 2, "name": "문서", "item": "https://getplaintext.org/ko/docs/"}, {"@type": "ListItem", "position": 3, "name": "브라우저 확장 프로그램", "item": "https://getplaintext.org/ko/docs/extension/"}], "inLanguage": "ko"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/ko/"}, {"@type": "ListItem", "position": 2, "name": "문서", "item": "https://getplaintext.org/ko/docs/"}, {"@type": "ListItem", "position": 3, "name": "비밀번호 관리자 확장 프로그램", "item": "https://getplaintext.org/ko/docs/extension/"}], "inLanguage": "ko"}
 </script>
 </head>
 <body>
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="WebAssembly, the same core|eTLD+1 matching|https logins never fill on http|storage.session">
   <div class="dochead">
     <p class="kicker" data-calm><b>문서</b> &middot; 확장 프로그램</p>
-    <h1 data-calm>확장 프로그램이 Chrome과 Firefox에서 로그인 정보를 채워요</h1>
-    <p data-calm>확장 프로그램은 WebAssembly로 컴파일된, 명령줄과 같은 Plaintext 클라이언트를 실행해요. 그래서 다른 모든 클라이언트와 똑같이 검증하고, 병합하고, 롤백을 막아요. JavaScript는 바이트를 옮기고 팝업을 그리는 일만 해요.</p>
+    <h1 data-calm>Chrome, Edge, Safari용 비밀번호 관리자 확장 프로그램</h1>
+    <p data-calm>Plaintext의 확장 프로그램은 WebAssembly로 컴파일된, 명령줄과 같은 비밀번호 관리자 클라이언트를 실행해요. 그래서 다른 모든 클라이언트와 똑같이 검증하고, 병합하고, 롤백을 막아요. JavaScript는 바이트를 옮기고 팝업을 그리는 일만 해요. Safari에서는 Touch ID나 Mac 비밀번호로 확인하고 나면 Mac에 있는 Plaintext 앱이 확장 프로그램 대신 그 일을 해요.</p>
   </div>
   <nav class="toc" aria-label="문서">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/ko/docs/self-hosting/">자체 호스팅</a></li>
       <li><a href="/ko/docs/apps/">앱</a></li>
       <li><a href="/ko/docs/extension/" aria-current="page">확장 프로그램</a></li>
+      <li><a href="/ko/docs/import/">가져오기</a></li>
       <li><a href="/ko/docs/cli/">명령줄</a></li>
       <li><a href="/ko/docs/sharing/">공유</a></li>
       <li><a href="/ko/docs/agents/">에이전트와 MCP</a></li>
@@ -134,7 +135,10 @@
 
 <h2 id="locking">잠그기</h2>
 <p>확장 프로그램은 내가 정한 유휴 시간(기본값 10분)이 지나면, 그리고 브라우저가 닫히면 잠겨요. 확장 프로그램에서 잠그면 서버 세션도 끝나요. 브라우저를 닫는 것으로는 그럴 수 없으므로 그 토큰은 서버의 일정에 따라 만료되지만, 기기에는 토큰 사본이 남지 않아요. 예외는 보안 키 자체의 세션이에요. 잠가도 이 세션은 그대로 두며, 그 토큰은 보안 키나 계정을 확장 프로그램에서 제거할 때까지 보안 키의 출력으로 봉인된 채 확장 프로그램의 저장소에 남아요.</p>
-    <nav class="next" aria-label="이전 및 다음"><a href="/ko/docs/apps/">&larr; 앱</a><a href="/ko/docs/cli/">명령줄 &rarr;</a></nav>
+
+<h2 id="related">다음에 읽을 문서</h2>
+<p>이제 <a href="/ko/docs/apps/">휴대폰과 컴퓨터용 비밀번호 관리자 앱을 받거나</a> <a href="/ko/docs/import/">1Password나 Bitwarden에서 비밀번호를 옮겨 보세요</a>.</p>
+    <nav class="next" aria-label="이전 및 다음"><a href="/ko/docs/apps/">&larr; 앱</a><a href="/ko/docs/import/">가져오기 &rarr;</a></nav>
   </article>
 </main>
 

@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Aplikacje · Dokumentacja Plaintext</title>
-<meta name="description" content="Aplikacje Plaintext na iPhone’a, iPada, Maca i Androida: natywne aplikacje w SwiftUI i Compose na jednym rdzeniu w Ruście, z Autouzupełnianiem, kluczami dostępu i odblokowaniem biometrycznym, a także natywne aplikacje na Linuksa i Windows.">
+<title>Menedżer haseł na iPhone, Mac, Android, Windows i Linux · Plaintext</title>
+<meta name="description" content="Natywny menedżer haseł na iPhone, iPad, Mac, Android, Windows i Linux: jak odblokować każdą aplikację i gdzie działają autouzupełnianie i klucze dostępu.">
 <link rel="canonical" href="https://getplaintext.org/pl/docs/apps/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/apps/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/pl/docs/apps/">
-<meta property="og:title" content="Aplikacje · Dokumentacja Plaintext">
-<meta property="og:description" content="Aplikacje Plaintext na iPhone’a, iPada, Maca i Androida: natywne aplikacje w SwiftUI i Compose na jednym rdzeniu w Ruście, z Autouzupełnianiem, kluczami dostępu i odblokowaniem biometrycznym, a także natywne aplikacje na Linuksa i Windows.">
+<meta property="og:title" content="Menedżer haseł na iPhone, Mac, Android, Windows i Linux · Plaintext">
+<meta property="og:description" content="Natywny menedżer haseł na iPhone, iPad, Mac, Android, Windows i Linux: jak odblokować każdą aplikację i gdzie działają autouzupełnianie i klucze dostępu.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/pl/"}, {"@type": "ListItem", "position": 2, "name": "Dokumentacja", "item": "https://getplaintext.org/pl/docs/"}, {"@type": "ListItem", "position": 3, "name": "Aplikacje", "item": "https://getplaintext.org/pl/docs/apps/"}], "inLanguage": "pl"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/pl/"}, {"@type": "ListItem", "position": 2, "name": "Dokumentacja", "item": "https://getplaintext.org/pl/docs/"}, {"@type": "ListItem", "position": 3, "name": "Aplikacje menedżera haseł", "item": "https://getplaintext.org/pl/docs/apps/"}], "inLanguage": "pl"}
 </script>
 </head>
 <body>
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="Face ID i Touch ID|Autouzupełnianie i klucze dostępu|Android Keystore|UniFFI dla Swifta i Kotlina">
   <div class="dochead">
     <p class="kicker" data-calm><b>dokumentacja</b> &middot; aplikacje</p>
-    <h1 data-calm>Każda aplikacja jest natywna i korzysta z jednego rdzenia w Ruście</h1>
-    <p data-calm>Każda aplikacja Plaintext jest natywna dla swojej platformy i do całej kryptografii używa tego samego rdzenia w Ruście, przez UniFFI na iPhonie, iPadzie, Macu i Androidzie, więc do audytu jest dokładnie jedna implementacja protokołu.</p>
+    <h1 data-calm>Natywny menedżer haseł na iPhone’a, Maca, Androida, Windows i Linuksa</h1>
+    <p data-calm>Każda aplikacja menedżera haseł Plaintext jest natywna dla swojej platformy i do całej kryptografii używa tego samego rdzenia w Ruście, przez UniFFI na iPhonie, iPadzie, Macu i Androidzie, więc do audytu jest dokładnie jedna implementacja protokołu.</p>
   </div>
   <nav class="toc" aria-label="Dokumentacja">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/pl/docs/self-hosting/">Własny serwer</a></li>
       <li><a href="/pl/docs/apps/" aria-current="page">Aplikacje</a></li>
       <li><a href="/pl/docs/extension/">Rozszerzenie</a></li>
+      <li><a href="/pl/docs/import/">Import</a></li>
       <li><a href="/pl/docs/cli/">Wiersz poleceń</a></li>
       <li><a href="/pl/docs/sharing/">Udostępnianie</a></li>
       <li><a href="/pl/docs/agents/">Agenci i MCP</a></li>
@@ -180,6 +181,9 @@ git config --global commit.gpgsign true</code></pre>
 <li>Twój plan Plaintext Cloud w sekcji Konto, z możliwością wykupienia subskrypcji tam, gdzie pozwala na to sklep.</li>
 </ul>
 <p><a href="https://git.borodutch.com/backmeupplz/plaintext/src/branch/main/PARITY.md">PARITY.md</a> wymienia każdą funkcję i aplikacje, które ją mają.</p>
+
+<h2 id="related">Co dalej</h2>
+<p>W przeglądarce dane logowania wypełnia <a href="/pl/docs/extension/">rozszerzenie menedżera haseł</a>, a przewodnik po imporcie pokazuje, jak <a href="/pl/docs/import/">przenieść hasła z 1Password lub Bitwarden</a>.</p>
     <nav class="next" aria-label="Poprzednia i następna strona"><a href="/pl/docs/self-hosting/">&larr; Własny serwer</a><a href="/pl/docs/extension/">Rozszerzenie &rarr;</a></nav>
   </article>
 </main>

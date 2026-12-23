@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Wiersz poleceń · Dokumentacja Plaintext</title>
-<meta name="description" content="Zainstaluj wiersz poleceń plaintext na macOS, Linuksie lub Windows, sprawdź wydanie, zarejestruj się, zarządzaj elementami, sejfami i kontami, odblokowuj każdy terminal osobno i używaj klucza bezpieczeństwa FIDO2.">
+<title>Menedżer haseł w wierszu poleceń do skryptów i CI · Plaintext</title>
+<meta name="description" content="Menedżer haseł w wierszu poleceń na macOS, Linuksa i Windows: jak go zainstalować, sprawdzić wydanie, odblokować i dać skryptom i CI własne klucze agentów.">
 <link rel="canonical" href="https://getplaintext.org/pl/docs/cli/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/cli/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/pl/docs/cli/">
-<meta property="og:title" content="Wiersz poleceń · Dokumentacja Plaintext">
-<meta property="og:description" content="Zainstaluj wiersz poleceń plaintext na macOS, Linuksie lub Windows, sprawdź wydanie, zarejestruj się, zarządzaj elementami, sejfami i kontami, odblokowuj każdy terminal osobno i używaj klucza bezpieczeństwa FIDO2.">
+<meta property="og:title" content="Menedżer haseł w wierszu poleceń do skryptów i CI · Plaintext">
+<meta property="og:description" content="Menedżer haseł w wierszu poleceń na macOS, Linuksa i Windows: jak go zainstalować, sprawdzić wydanie, odblokować i dać skryptom i CI własne klucze agentów.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/pl/"}, {"@type": "ListItem", "position": 2, "name": "Dokumentacja", "item": "https://getplaintext.org/pl/docs/"}, {"@type": "ListItem", "position": 3, "name": "Wiersz poleceń", "item": "https://getplaintext.org/pl/docs/cli/"}], "inLanguage": "pl"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/pl/"}, {"@type": "ListItem", "position": 2, "name": "Dokumentacja", "item": "https://getplaintext.org/pl/docs/"}, {"@type": "ListItem", "position": 3, "name": "Menedżer haseł w wierszu poleceń", "item": "https://getplaintext.org/pl/docs/cli/"}], "inLanguage": "pl"}
 </script>
 </head>
 <body>
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="plaintext get github|plaintext unlock|plaintext key add yubikey|ssh-keygen -Y verify|SHA256SUMS.sig">
   <div class="dochead">
     <p class="kicker" data-calm><b>dokumentacja</b> &middot; wiersz poleceń</p>
-    <h1 data-calm>Twój sejf działa w terminalu dzięki poleceniu plaintext</h1>
-    <p data-calm>Wiersz poleceń obejmuje wszystko, od rejestracji i udostępniania sejfów po agentów i import, a tajny klucz i sesję przechowuje w pęku kluczy systemu operacyjnego.</p>
+    <h1 data-calm>Menedżer haseł w wierszu poleceń: do terminala, skryptów i CI</h1>
+    <p data-calm>Wiersz poleceń obejmuje wszystko, od rejestracji i udostępniania sejfów po agentów i import, a tajny klucz i sesję przechowuje w pęku kluczy systemu operacyjnego. Skrypty i zadania CI dostają własny klucz agenta zamiast Twojej sesji.</p>
   </div>
   <nav class="toc" aria-label="Dokumentacja">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/pl/docs/self-hosting/">Własny serwer</a></li>
       <li><a href="/pl/docs/apps/">Aplikacje</a></li>
       <li><a href="/pl/docs/extension/">Rozszerzenie</a></li>
+      <li><a href="/pl/docs/import/">Import</a></li>
       <li><a href="/pl/docs/cli/" aria-current="page">Wiersz poleceń</a></li>
       <li><a href="/pl/docs/sharing/">Udostępnianie</a></li>
       <li><a href="/pl/docs/agents/">Agenci i MCP</a></li>
@@ -207,7 +208,10 @@ plaintext ssh-agent --approve once          <span class="c"># ask once per key i
 </tbody>
 </table>
 <p>Każde polecenie ma <code>--help</code>. Gdy zmieniasz hasło poleceniem <code>plaintext passwd</code>, zaktualizuj też dane logowania zapisane w sejfie konta, bo nie aktualizują się same.</p>
-    <nav class="next" aria-label="Poprzednia i następna strona"><a href="/pl/docs/extension/">&larr; Rozszerzenie</a><a href="/pl/docs/sharing/">Udostępnianie &rarr;</a></nav>
+
+<h2 id="related">Co dalej</h2>
+<p>Aby przekazać sekrety skryptowi, zadaniu CI lub modelowi, <a href="/pl/docs/agents/">daj mu osobne konto w menedżerze haseł</a>, a żeby trzymać sejfy na własnym komputerze, <a href="/pl/docs/self-hosting/">uruchom własny serwer menedżera haseł</a>.</p>
+    <nav class="next" aria-label="Poprzednia i następna strona"><a href="/pl/docs/import/">&larr; Import</a><a href="/pl/docs/sharing/">Udostępnianie &rarr;</a></nav>
   </article>
 </main>
 

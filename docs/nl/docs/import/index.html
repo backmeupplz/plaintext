@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="nl" data-copied="Gekopieerd naar het klembord">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Overstappen van 1Password of Bitwarden naar Plaintext</title>
+<meta name="description" content="Importeer een export uit 1Password, Bitwarden, LastPass of Chrome in Plaintext: geteste stappen, wat er meekomt, wat er achterblijft en aantallen items.">
+<link rel="canonical" href="https://getplaintext.org/nl/docs/import/">
+<!-- hreflang -->
+<link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/import/">
+<link rel="alternate" hreflang="ar" href="https://getplaintext.org/ar/docs/import/">
+<link rel="alternate" hreflang="de" href="https://getplaintext.org/de/docs/import/">
+<link rel="alternate" hreflang="es" href="https://getplaintext.org/es/docs/import/">
+<link rel="alternate" hreflang="fr" href="https://getplaintext.org/fr/docs/import/">
+<link rel="alternate" hreflang="hi" href="https://getplaintext.org/hi/docs/import/">
+<link rel="alternate" hreflang="id" href="https://getplaintext.org/id/docs/import/">
+<link rel="alternate" hreflang="it" href="https://getplaintext.org/it/docs/import/">
+<link rel="alternate" hreflang="ja" href="https://getplaintext.org/ja/docs/import/">
+<link rel="alternate" hreflang="ko" href="https://getplaintext.org/ko/docs/import/">
+<link rel="alternate" hreflang="nl" href="https://getplaintext.org/nl/docs/import/">
+<link rel="alternate" hreflang="pl" href="https://getplaintext.org/pl/docs/import/">
+<link rel="alternate" hreflang="pt-BR" href="https://getplaintext.org/pt-br/docs/import/">
+<link rel="alternate" hreflang="pt-PT" href="https://getplaintext.org/pt-pt/docs/import/">
+<link rel="alternate" hreflang="ru" href="https://getplaintext.org/ru/docs/import/">
+<link rel="alternate" hreflang="sv" href="https://getplaintext.org/sv/docs/import/">
+<link rel="alternate" hreflang="th" href="https://getplaintext.org/th/docs/import/">
+<link rel="alternate" hreflang="tr" href="https://getplaintext.org/tr/docs/import/">
+<link rel="alternate" hreflang="uk" href="https://getplaintext.org/uk/docs/import/">
+<link rel="alternate" hreflang="vi" href="https://getplaintext.org/vi/docs/import/">
+<link rel="alternate" hreflang="zh-Hans" href="https://getplaintext.org/zh-hans/docs/import/">
+<link rel="alternate" hreflang="zh-Hant" href="https://getplaintext.org/zh-hant/docs/import/">
+<link rel="alternate" hreflang="x-default" href="https://getplaintext.org/docs/import/">
+<!-- /hreflang -->
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfbf8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111110" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" href="/fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/instrument-serif-italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css?v=4">
+<script type="module" src="/field.js?v=4"></script>
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Plaintext">
+<meta property="og:locale" content="nl_NL">
+<!-- locales -->
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:locale:alternate" content="ar_AR">
+<meta property="og:locale:alternate" content="de_DE">
+<meta property="og:locale:alternate" content="es_ES">
+<meta property="og:locale:alternate" content="fr_FR">
+<meta property="og:locale:alternate" content="hi_IN">
+<meta property="og:locale:alternate" content="id_ID">
+<meta property="og:locale:alternate" content="it_IT">
+<meta property="og:locale:alternate" content="ja_JP">
+<meta property="og:locale:alternate" content="ko_KR">
+<meta property="og:locale:alternate" content="pl_PL">
+<meta property="og:locale:alternate" content="pt_BR">
+<meta property="og:locale:alternate" content="pt_PT">
+<meta property="og:locale:alternate" content="ru_RU">
+<meta property="og:locale:alternate" content="sv_SE">
+<meta property="og:locale:alternate" content="th_TH">
+<meta property="og:locale:alternate" content="tr_TR">
+<meta property="og:locale:alternate" content="uk_UA">
+<meta property="og:locale:alternate" content="vi_VN">
+<meta property="og:locale:alternate" content="zh_CN">
+<meta property="og:locale:alternate" content="zh_TW">
+<!-- /locales -->
+<meta property="og:url" content="https://getplaintext.org/nl/docs/import/">
+<meta property="og:title" content="Overstappen van 1Password of Bitwarden naar Plaintext">
+<meta property="og:description" content="Importeer een export uit 1Password, Bitwarden, LastPass of Chrome in Plaintext: geteste stappen, wat er meekomt, wat er achterblijft en aantallen items.">
+<meta property="og:image" content="https://getplaintext.org/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Het logo van Plaintext en de zin “Een post-kwantum wachtwoordmanager die geen enkele server ooit kan lezen” boven rijen versleutelde tekst op een donkere pagina.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://getplaintext.org/og.png">
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/nl/"}, {"@type": "ListItem", "position": 2, "name": "Docs", "item": "https://getplaintext.org/nl/docs/"}, {"@type": "ListItem", "position": 3, "name": "Je wachtwoorden importeren", "item": "https://getplaintext.org/nl/docs/import/"}], "inLanguage": "nl"}
+</script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Overstappen van 1Password of Bitwarden naar Plaintext: geteste stappen en aantallen", "description": "Importeer wachtwoorden uit 1Password, Bitwarden, LastPass of je browser in de wachtwoordmanager Plaintext, met wat er wel en niet meekomt, getest op 2026-12-23 met Plaintext v0.1.13.", "dateModified": "2026-12-23", "url": "https://getplaintext.org/nl/docs/import/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "nl"}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Naar de inhoud</a>
+<div class="sky band" aria-hidden="true" data-density="0.8"></div>
+
+<header class="top" data-calm>
+  <a class="mark" href="/nl/" aria-label="Plaintext-startpagina" translate="no">plain<span>text</span></a>
+  <nav aria-label="Website">
+    <a href="/nl/docs/">docs</a> <a href="/nl/docs/self-hosting/">zelf hosten</a> <a href="/nl/docs/security/">beveiliging</a> <a href="https://git.borodutch.com/backmeupplz/plaintext">broncode</a>
+  </nav>
+</header>
+
+<main id="main" class="docs" data-say="plaintext import 1pux export.1pux|kijk wat erin zit voor je importeert|elke kluis houdt zijn eigen naam|wis daarna het onversleutelde bestand">
+  <div class="dochead">
+    <p class="kicker" data-calm><b>docs</b> &middot; importeren</p>
+    <h1 data-calm>Overstappen van 1Password of Bitwarden naar Plaintext</h1>
+    <p data-calm>Om over te stappen van 1Password of Bitwarden exporteer je daar een bestand, kies je het in een willekeurige Plaintext-app en importeer je wat erin zit. In een test op 2026-12-23 met Plaintext v0.1.13 kwamen een demobestand in de indeling van 1Password met 13 items en een Bitwarden-export met 7 binnen zonder dat er een item verloren ging, en dezelfde stappen werken voor LastPass, Chrome en andere apps die CSV exporteren.</p>
+  </div>
+  <nav class="toc" aria-label="Docs">
+    <ol>
+      <li><a href="/nl/docs/">Overzicht</a></li>
+      <li><a href="/nl/docs/self-hosting/">Zelf hosten</a></li>
+      <li><a href="/nl/docs/apps/">Apps</a></li>
+      <li><a href="/nl/docs/extension/">Extensie</a></li>
+      <li><a href="/nl/docs/import/" aria-current="page">Importeren</a></li>
+      <li><a href="/nl/docs/cli/">Opdrachtregel</a></li>
+      <li><a href="/nl/docs/sharing/">Delen</a></li>
+      <li><a href="/nl/docs/agents/">Agents en MCP</a></li>
+      <li><a href="/nl/docs/security/">Beveiligingsmodel</a></li>
+    </ol>
+  </nav>
+  <article>
+<h2 id="files">Welk bestand je exporteert</h2>
+<table>
+<thead><tr><th scope="col">je gebruikt</th><th scope="col">exporteer dit</th><th scope="col">kies dit in Plaintext</th></tr></thead>
+<tbody>
+<tr><th scope="row">1Password</th><td>1PUX, dat alles bevat behalve toegangssleutels</td><td>1Password (.1pux)</td></tr>
+<tr><th scope="row">Bitwarden of Vaultwarden</th><td>.json, zonder versleuteling</td><td>Bitwarden (.json)</td></tr>
+<tr><th scope="row">LastPass, KeePass of KeePassXC</th><td>CSV</td><td>de optie die begint met CSV</td></tr>
+<tr><th scope="row">Chrome, Edge, Firefox of Safari</th><td>CSV</td><td>de optie die begint met CSV</td></tr>
+<tr><th scope="row">een app voor iPhone, iPad, Mac of Android die Credential Exchange aanbiedt</th><td>geen bestand, want de app geeft zijn items rechtstreeks door, <a href="#exchange">inclusief toegangssleutels</a></td><td>niets te kiezen</td></tr>
+</tbody>
+</table>
+<p>In Plaintext staat importeren in Instellingen. De knop heet <em>Importeren…</em> op het web en in de apps voor Windows en Linux, en <em>Importeren uit 1Password, Bitwarden, CSV of Credential Exchange</em> op een Mac, telefoon of iPad.</p>
+<p>Het bestand dat je exporteert is niet versleuteld, dus doe dit op een computer die je vertrouwt en <a href="#delete">verwijder het bestand</a> zodra je items binnen zijn.</p>
+
+<h2 id="1password">Uit 1Password</h2>
+<ol>
+<li>Kies in 1Password op een Mac <em>File</em>, dan <em>Export</em> en dan je account. Op Windows en Linux open je het menu boven aan de zijbalk en kies je <em>Export</em>.</li>
+<li>Voer je 1Password-wachtwoord in, kies 1PUX als indeling en sla het bestand op. De CSV die 1Password ernaast aanbiedt, bevat alleen logins en wachtwoorden, zonder aangepaste velden.</li>
+<li>Start in Plaintext het importeren vanuit Instellingen, kies <em>1Password (.1pux)</em> en kies het bestand.</li>
+<li>Plaintext toont elke kluis in het bestand met het aantal items en waar ze terechtkomen. Je persoonlijke kluis gaat naar de persoonlijke kluis die je al hebt, en elke andere kluis naar die van jou met dezelfde naam, of naar een nieuwe als die er niet is. Je kunt ook alles in één kluis zetten. Er wordt niets opgeslagen tot je op de knop drukt om te importeren.</li>
+</ol>
+<p>In een terminal toont de eerste van deze opdrachten dezelfde lijst, en de tweede importeert:</p>
+<pre><code>plaintext import 1pux export.1pux --dry-run
+plaintext import 1pux export.1pux</code></pre>
+<h3 id="1password-what">Wat er meekomt en wat er achterblijft</h3>
+<ul>
+<li><strong>Komt mee:</strong> logins met al hun websites, eenmalige codes, eerdere wachtwoorden, notities, tags, favorieten, aangepaste velden met hun secties, documenten en bijlagen, en elk ander soort item, zoals kaarten, identiteiten, SSH-sleutels en wifi-netwerken. Gearchiveerde items blijven gearchiveerd.</li>
+<li><strong>Blijft achter:</strong> toegangssleutels, die 1Password uit zijn bestanden weglaat en alleen overzet <a href="#exchange">via zijn apps voor telefoon en tablet</a>, en met wie een kluis was gedeeld, dus die <a href="/nl/docs/sharing/">deel je opnieuw in Plaintext</a>.</li>
+<li><strong>Gekoppelde items</strong> worden gerelateerde items in de webapp als beide naar dezelfde kluis gaan. In de apps en de opdrachtregel tot en met versie 0.1.14 komt de koppeling binnen als een tekstveld met de id die 1Password aan het andere item geeft.</li>
+<li><strong>Grote bijlagen</strong> stoppen de hele import: Plaintext weigert een bestand met een bijlage van meer dan 64 MB, of met samen meer dan 512 MB aan bijlagen. De webapp accepteert bestanden tot 256 MB, dus importeer een groter bestand in de terminal.</li>
+</ul>
+
+<h2 id="bitwarden">Uit Bitwarden of Vaultwarden</h2>
+<ol>
+<li>Open in de webapp <em>Instellingen</em> en dan <em>Exporteren</em>. In de browserextensie vind je het onder <em>Instellingen</em>, <em>Kluis-instellingen</em>, <em>Exporteren</em>.</li>
+<li>Kies <em>.json</em> als indeling en bevestig met je hoofdwachtwoord. Plaintext kan de versleutelde .json en de .zip met bijlagen niet lezen, en meldt dat zonder iets te importeren.</li>
+<li>Start in Plaintext het importeren vanuit Instellingen, kies <em>Bitwarden (.json)</em>, kies het bestand en de kluis waar het in moet, en importeer.</li>
+</ol>
+<pre><code>plaintext import bitwarden bitwarden_export.json</code></pre>
+<h3 id="bitwarden-what">Wat er meekomt en wat er achterblijft</h3>
+<ul>
+<li><strong>Komt mee:</strong> logins met al hun websites, eenmalige codes, toegangssleutels, aangepaste velden, eerdere wachtwoorden, notities en favorieten, en ook kaarten, identiteiten, beveiligde notities en SSH-sleutels. Mappen worden tags.</li>
+<li><strong>Blijft achter:</strong> bijlagen, die in de .json ontbreken, dus download die en voeg ze met de hand toe aan hun items. De prullenbak en Sends zitten ook niet in het bestand, en de items van een organisatie evenmin, want die exporteert de beheerder daarvan apart. Plaintext laat ook van elke website de instelling voor overeenkomstdetectie vallen, en het opnieuw vragen van het hoofdwachtwoord, dus controleer de logins waarbij je die had ingesteld.</li>
+<li><strong>Bankrekeningen, paspoorten en rijbewijzen,</strong> nieuwere soorten items in Bitwarden, komen binnen als notities zonder de gegevens die bij die soort horen, zoals het rekening- of paspoortnummer, dus neem die met de hand over.</li>
+<li><strong>Gearchiveerde items</strong> komen binnen als gewone items, dus archiveer ze opnieuw in Plaintext.</li>
+<li><strong>De CSV is een slechte tweede keus.</strong> Die uit onze testkluis bevatte maar 4 van de 7 items, zonder kaart, identiteit of SSH-sleutel en zonder toegangssleutel, en de twee websites van een login liepen in elkaar over tot één adres, waardoor de tweede site verloren gaat.</li>
+</ul>
+
+<h2 id="csv">Uit LastPass, Chrome of een andere app met een CSV-bestand</h2>
+<ol>
+<li>Open in LastPass de browserextensie en kies <em>Account</em>, <em>Fix a problem yourself</em>, <em>Export vault items</em> en dan <em>Export data for use anywhere</em>. Open in Chrome Google Wachtwoordmanager, dan de <em>Instellingen</em> daarvan, en druk naast <em>Wachtwoorden exporteren</em> op <em>Bestand downloaden</em>. Andere apps en browsers hebben een CSV-export in hun eigen instellingen.</li>
+<li>Start in Plaintext het importeren vanuit Instellingen, kies de optie die begint met <em>CSV</em>, kies het bestand en de kluis waar het in moet, en importeer.</li>
+</ol>
+<pre><code>plaintext import csv passwords.csv --vault Personal</code></pre>
+<h3 id="csv-what">Wat er meekomt en wat er achterblijft</h3>
+<ul>
+<li><strong>Komt mee:</strong> van elke rij de naam, gebruikersnaam, het wachtwoord, de website en de notities, plus de eenmalige code, de map of tags en de favorietmarkering als het bestand daar kolommen voor heeft. Plaintext gaat uit van de namen in de eerste rij, dus laat die rij staan. Een kolom die het niet kent, slaat het over zonder dat te melden, dus vergelijk een paar items met de oude app voordat je iets verwijdert.</li>
+<li><strong>Blijft achter:</strong> toegangssleutels, bijlagen en eerdere wachtwoorden, omdat een CSV-bestand daar geen plaats voor heeft. LastPass laat ook eenmalige codes uit zijn bestand weg, dus stel die op elke site opnieuw in voordat je het account sluit.</li>
+<li><strong>Kaarten, bankrekeningen en vergelijkbare items uit LastPass</strong> komen binnen als beveiligde notities, met hun velden als regels tekst en het adres <code>http://sn</code> dat LastPass als opvulling gebruikt en dat je kunt verwijderen. De mappen worden tags.</li>
+<li><strong>Speciale tekens uit LastPass</strong> moet je even nakijken voordat je importeert. In het bestand staat soms <code>&amp;amp;</code>, <code>&amp;lt;</code> of <code>&amp;gt;</code> waar een wachtwoord &amp;, &lt; of &gt; heeft, en Plaintext neemt het bestand over zoals het is, dus verbeter die eerst in het bestand.</li>
+<li><strong>Logins uit Chrome</strong> krijgen de naam van hun site, zoals github.com. Wachtwoorden die Chrome voor Android-apps heeft opgeslagen, komen ook mee, maar met een adres dat begint met <code>android://</code> en dat Plaintext niet invult, dus voeg de website van de app toe aan de logins die je gebruikt.</li>
+</ul>
+
+<h2 id="exchange">Uit een andere app op je telefoon, met toegangssleutels</h2>
+<p>Wachtwoordmanagers die Credential Exchange ondersteunen, kunnen hun items rechtstreeks aan Plaintext doorgeven, zonder bestand ertussen, en dat is ook de manier om toegangssleutels uit 1Password mee te nemen.</p>
+<ul>
+<li><strong>Op een iPhone of iPad met iOS 26 of nieuwer, of een Mac met macOS 26 of nieuwer,</strong> begin je in de andere app. Kies in Wachtwoorden van Apple <em>Export Data to Another App</em>. In 1Password op een iPhone of iPad is het <em>Settings</em>, <em>Advanced</em>, <em>Start Export</em>, en in Bitwarden daar <em>Instellingen</em>, <em>Kluis</em>, <em>Kluis exporteren</em>, <em>Kluis exporteren naar een andere app</em>. Kies Plaintext, ontgrendel het, kies een kluis en druk op <em>Importeren</em>. Op een Mac heet de export in Apples app Wachtwoorden <em>Exporteer alle onderdelen naar app…</em>.</li>
+<li><strong>Op Android</strong> begin je in Plaintext. Open het importeren vanuit Instellingen, kies <em>Importeren uit een andere app</em> en kies de app waaruit je wilt importeren. Hiervoor heb je de versie uit Google Play nodig.</li>
+</ul>
+<p>Bijlagen, eerdere wachtwoorden, koppelingen tussen items en of een item gearchiveerd was, komen op deze manier niet mee. Als Plaintext een deel van een item niet kan lezen, meldt het hoeveel delen dat waren, maar niet welke, dus houd de oude app tot je je items hebt vergeleken.</p>
+<p>Heb je al een bestand uit dezelfde app geïmporteerd, dan komen de items een tweede keer binnen, dus voeg de kopieën daarna samen of verwijder ze.</p>
+
+<h2 id="tested">Wat we hebben getest</h2>
+<p>We hebben elk bestand hieronder geïmporteerd via de opdrachtregel van Plaintext v0.1.13 op een Mac en via de webapp zoals die op 2026-12-23 was, en beide importeerden hetzelfde aantal items. De Bitwarden-bestanden kwamen uit de eigen opdrachtregel van Bitwarden, versie 2026.11.2, en een testkluis op Vaultwarden. De andere hebben we zelf gemaakt in de exportindeling van elke app, met demologins erin.</p>
+<table>
+<thead><tr><th scope="col">bestand</th><th scope="col">in het bestand</th><th scope="col">geïmporteerd</th></tr></thead>
+<tbody>
+<tr><th scope="row">1Password .1pux, twee kluizen</th><td>13 items, 2 bijlagen</td><td>13 items, 2 bijlagen</td></tr>
+<tr><th scope="row">Bitwarden .json</th><td>7 items, één met een toegangssleutel</td><td>7 items en de toegangssleutel</td></tr>
+<tr><th scope="row">Bitwarden .csv, dezelfde kluis</th><td>4 items</td><td>4 items</td></tr>
+<tr><th scope="row">LastPass .csv</th><td>3 logins, 2 notities</td><td>3 logins, 2 notities</td></tr>
+<tr><th scope="row">Chrome .csv</th><td>4 logins</td><td>4 logins</td></tr>
+<tr><th scope="row">1Password .csv</th><td>2 logins, één gearchiveerd</td><td>2 logins, geen van beide gearchiveerd</td></tr>
+<tr><th scope="row">Firefox .csv, Safari .csv</th><td>elk 1 login</td><td>elk 1 login</td></tr>
+<tr><th scope="row">Credential Exchange .json</th><td>6 items, één met een toegangssleutel</td><td>6 items en de toegangssleutel</td></tr>
+<tr><th scope="row">Bitwarden .zip en versleutelde .json</th><td>dezelfde 7 items</td><td>niets, met een foutmelding</td></tr>
+</tbody>
+</table>
+<p>Niet uitgevoerd in deze test: de exports in 1Password, LastPass en de browsers zelf, importeren in de telefoon- en desktopapps, bestanden uit KeePass en KeePassXC, en items rechtstreeks overzetten uit een andere app zonder bestand ertussen.</p>
+
+<h2 id="delete">Controleer je items en verwijder dan het bestand</h2>
+<ol>
+<li>Open een paar items in Plaintext en log ergens in met een ervan, het liefst een met een eenmalige code.</li>
+<li>Verwijder het exportbestand en leeg de prullenbak, want iedereen die dat bestand opent, kan elk wachtwoord erin lezen.</li>
+<li>Wordt je map Downloads gesynchroniseerd met een cloudschijf of wordt er een back-up van gemaakt, verwijder de kopie daar dan ook.</li>
+<li>Houd de oude app nog een week of twee, tot je zeker weet dat er niets ontbreekt, en sluit dat account pas daarna.</li>
+</ol>
+<p>Importeer elk bestand maar één keer. Een tweede import voegt elk item opnieuw toe naast de eerste kopie, in plaats van het bij te werken.</p>
+
+<h2 id="related">Hoe nu verder</h2>
+<p>Staan je wachtwoorden op hun plek, <a href="/nl/docs/extension/">voeg dan de wachtwoordmanager-extensie toe aan je browser</a> en <a href="/nl/docs/apps/">installeer de wachtwoordmanager-apps voor je telefoon en computer</a>.</p>
+    <nav class="next" aria-label="Vorige en volgende"><a href="/nl/docs/extension/">&larr; Extensie</a><a href="/nl/docs/cli/">Opdrachtregel &rarr;</a></nav>
+  </article>
+</main>
+
+<footer>
+  <p>Plaintext valt onder de MIT-licentie en is gemaakt door <a href="https://borodutch.com">Borodutch</a>. Deze docs zijn gebaseerd op <a href="https://git.borodutch.com/backmeupplz/plaintext/src/branch/main/README.md">README.md</a> en <a href="https://git.borodutch.com/backmeupplz/plaintext/src/branch/main/DESIGN.md">DESIGN.md</a>, waarin alle details staan.</p>
+  <nav aria-label="Voettekst">
+    <a href="/nl/">home</a> <a href="https://github.com/backmeupplz/plaintext/releases/latest">releases</a> <a href="https://git.borodutch.com/backmeupplz/plaintext">broncode</a> <a href="https://blog.getplaintext.org/nl/">blog</a> <a href="/terms/">voorwaarden</a> <a href="/privacy/">privacy</a>
+  </nav>
+    <!-- languages --><nav class="langs" aria-label="Taal"><a href="/docs/import/" hreflang="en" lang="en">English</a> <a href="/ar/docs/import/" hreflang="ar" lang="ar">العربية</a> <a href="/de/docs/import/" hreflang="de" lang="de">Deutsch</a> <a href="/es/docs/import/" hreflang="es" lang="es">Español</a> <a href="/fr/docs/import/" hreflang="fr" lang="fr">Français</a> <a href="/hi/docs/import/" hreflang="hi" lang="hi">हिन्दी</a> <a href="/id/docs/import/" hreflang="id" lang="id">Bahasa Indonesia</a> <a href="/it/docs/import/" hreflang="it" lang="it">Italiano</a> <a href="/ja/docs/import/" hreflang="ja" lang="ja">日本語</a> <a href="/ko/docs/import/" hreflang="ko" lang="ko">한국어</a> <a href="/nl/docs/import/" hreflang="nl" lang="nl" aria-current="page">Nederlands</a> <a href="/pl/docs/import/" hreflang="pl" lang="pl">Polski</a> <a href="/pt-br/docs/import/" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a> <a href="/pt-pt/docs/import/" hreflang="pt-PT" lang="pt-PT">Português (Portugal)</a> <a href="/ru/docs/import/" hreflang="ru" lang="ru">Русский</a> <a href="/sv/docs/import/" hreflang="sv" lang="sv">Svenska</a> <a href="/th/docs/import/" hreflang="th" lang="th">ไทย</a> <a href="/tr/docs/import/" hreflang="tr" lang="tr">Türkçe</a> <a href="/uk/docs/import/" hreflang="uk" lang="uk">Українська</a> <a href="/vi/docs/import/" hreflang="vi" lang="vi">Tiếng Việt</a> <a href="/zh-hans/docs/import/" hreflang="zh-Hans" lang="zh-Hans">简体中文</a> <a href="/zh-hant/docs/import/" hreflang="zh-Hant" lang="zh-Hant">繁體中文</a></nav><!-- /languages -->
+</footer>
+</body>
+</html>

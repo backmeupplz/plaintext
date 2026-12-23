@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>보안 모델 · Plaintext 문서</title>
-<meta name="description" content="Plaintext의 위협 모델과 암호 기술: 적대적인 서버, 비밀번호와 128비트 비밀 키, X25519 + ML-KEM-768 하이브리드 봉인, Ed25519 + ML-DSA-65 서명, XChaCha20-Poly1305, 알려진 한계.">
+<title>포스트 양자 비밀번호 관리자의 작동 방식 · Plaintext</title>
+<meta name="description" content="포스트 양자 비밀번호 관리자 Plaintext가 서버를 적대적으로 다루는 방식: 위협 모델, 내 키, 하이브리드 X25519 + ML-KEM-768 봉인, 알려진 한계를 설명해요.">
 <link rel="canonical" href="https://getplaintext.org/ko/docs/security/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/security/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/ko/docs/security/">
-<meta property="og:title" content="보안 모델 · Plaintext 문서">
-<meta property="og:description" content="Plaintext의 위협 모델과 암호 기술: 적대적인 서버, 비밀번호와 128비트 비밀 키, X25519 + ML-KEM-768 하이브리드 봉인, Ed25519 + ML-DSA-65 서명, XChaCha20-Poly1305, 알려진 한계.">
+<meta property="og:title" content="포스트 양자 비밀번호 관리자의 작동 방식 · Plaintext">
+<meta property="og:description" content="포스트 양자 비밀번호 관리자 Plaintext가 서버를 적대적으로 다루는 방식: 위협 모델, 내 키, 하이브리드 X25519 + ML-KEM-768 봉인, 알려진 한계를 설명해요.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/ko/"}, {"@type": "ListItem", "position": 2, "name": "문서", "item": "https://getplaintext.org/ko/docs/"}, {"@type": "ListItem", "position": 3, "name": "보안 모델", "item": "https://getplaintext.org/ko/docs/security/"}], "inLanguage": "ko"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/ko/"}, {"@type": "ListItem", "position": 2, "name": "문서", "item": "https://getplaintext.org/ko/docs/"}, {"@type": "ListItem", "position": 3, "name": "포스트 양자 보안 모델", "item": "https://getplaintext.org/ko/docs/security/"}], "inLanguage": "ko"}
 </script>
 </head>
 <body>
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="X25519 + ML-KEM-768|Ed25519 + ML-DSA-65|Argon2id(m=64 MiB, t=3, p=1)|XChaCha20-Poly1305|HKDF-SHA256|there is no prelogin to downgrade">
   <div class="dochead">
     <p class="kicker" data-calm><b>문서</b> &middot; 보안 모델</p>
-    <h1 data-calm>Plaintext는 신뢰하지 않는 서버를 전제로 만들어졌어요</h1>
-    <p data-calm>Plaintext는 서버의 데이터베이스가 유출될 수 있다는 정도가 아니라, 서버 자체가 적대적이라고 가정해요. 서버는 어떤 응답에서든 거짓말을 하고, 예전 데이터를 재전송하고, 항목을 빼거나 순서를 바꾸고, 잘못된 공개 키를 나눠 주고, 받은 모든 것을 기록할 수 있지만, 그 무엇도 내 비밀에 닿아서는 안 돼요.</p>
+    <h1 data-calm>서버를 신뢰하지 않을 때 포스트 양자 비밀번호 관리자가 작동하는 방식</h1>
+    <p data-calm>Plaintext는 서버의 데이터베이스가 유출될 수 있다는 정도가 아니라, 서버 자체가 적대적이라고 가정하는 포스트 양자 비밀번호 관리자예요. 서버는 어떤 응답에서든 거짓말을 하고, 예전 데이터를 재전송하고, 항목을 빼거나 순서를 바꾸고, 잘못된 공개 키를 나눠 주고, 받은 모든 것을 기록할 수 있지만, 그 무엇도 내 비밀에 닿아서는 안 돼요. 포스트 양자 부분에는 아래에 나열한 네 가지 예외가 있어요.</p>
   </div>
   <nav class="toc" aria-label="문서">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/ko/docs/self-hosting/">자체 호스팅</a></li>
       <li><a href="/ko/docs/apps/">앱</a></li>
       <li><a href="/ko/docs/extension/">확장 프로그램</a></li>
+      <li><a href="/ko/docs/import/">가져오기</a></li>
       <li><a href="/ko/docs/cli/">명령줄</a></li>
       <li><a href="/ko/docs/sharing/">공유</a></li>
       <li><a href="/ko/docs/agents/">에이전트와 MCP</a></li>
@@ -184,6 +185,9 @@ identity key ◄─sealed to── Vault Key (per vault and epoch) ─seals─�
 <li><strong>기록은 전부 보관돼요</strong>. 그래서 수년간 쓴 보관함은 서명된 기록을 저장 용량 안에 계속 안고 가요.</li>
 </ul>
 <p>DESIGN.md의 <a href="https://git.borodutch.com/backmeupplz/plaintext/src/branch/main/DESIGN.md#known-limits">Known limits</a> 섹션에는 전체 프로토콜과 함께 모든 한계가 자세히 나와 있어요.</p>
+
+<h2 id="related">다음에 읽을 문서</h2>
+<p><a href="/ko/docs/sharing/">가족이나 팀과 비밀번호를 공유할 때</a>도, <a href="/ko/docs/self-hosting/">비밀번호 관리자 서버를 직접 운영할 때</a>도 같은 규칙이 적용돼요.</p>
     <nav class="next" aria-label="이전 및 다음"><a href="/ko/docs/agents/">&larr; 에이전트와 MCP</a><span></span></nav>
   </article>
 </main>

@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Documentatie van Plaintext</title>
-<meta name="description" content="Hoe Plaintext werkt en waar je begint: draai je eigen server, installeer de opdrachtregel, gebruik de apps en de browserextensie, geef AI-agents eigen toegang en lees het beveiligingsmodel.">
+<title>Plaintext-docs: je wachtwoordmanager instellen en zelf hosten</title>
+<meta name="description" content="Zo stel je de wachtwoordmanager Plaintext in: host de server zelf, installeer apps en browserextensie, zet je kluis over, deel hem en koppel AI-agents.">
 <link rel="canonical" href="https://getplaintext.org/nl/docs/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/nl/docs/">
-<meta property="og:title" content="Documentatie van Plaintext">
-<meta property="og:description" content="Hoe Plaintext werkt en waar je begint: draai je eigen server, installeer de opdrachtregel, gebruik de apps en de browserextensie, geef AI-agents eigen toegang en lees het beveiligingsmodel.">
+<meta property="og:title" content="Plaintext-docs: je wachtwoordmanager instellen en zelf hosten">
+<meta property="og:description" content="Zo stel je de wachtwoordmanager Plaintext in: host de server zelf, installeer apps en browserextensie, zet je kluis over, deel hem en koppel AI-agents.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="de server ziet alleen versleutelde tekst|wachtwoord + geheime sleutel|een rust-kern in elke app|zelf gehost of plaintext cloud">
   <div class="dochead">
     <p class="kicker" data-calm><b>docs</b> &middot; overzicht</p>
-    <h1 data-calm>Documentatie van Plaintext</h1>
-    <p data-calm>Plaintext is een post-kwantum, end-to-end versleutelde wachtwoordmanager voor een server die je niet hoeft te vertrouwen. Deze pagina’s leggen uit hoe je hem draait, hoe je elke app gebruikt en hoe hij je kluizen veilig houdt.</p>
+    <h1 data-calm>Je wachtwoordmanager instellen en zelf hosten</h1>
+    <p data-calm>Plaintext is een post-kwantum, end-to-end versleutelde wachtwoordmanager voor een server die je niet hoeft te vertrouwen. Deze pagina’s laten zien hoe je hem op je apparaten instelt, de server zelf host, je wachtwoorden overzet en hoe hij je kluizen veilig houdt.</p>
   </div>
   <nav class="toc" aria-label="Docs">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/nl/docs/self-hosting/">Zelf hosten</a></li>
       <li><a href="/nl/docs/apps/">Apps</a></li>
       <li><a href="/nl/docs/extension/">Extensie</a></li>
+      <li><a href="/nl/docs/import/">Importeren</a></li>
       <li><a href="/nl/docs/cli/">Opdrachtregel</a></li>
       <li><a href="/nl/docs/sharing/">Delen</a></li>
       <li><a href="/nl/docs/agents/">Agents en MCP</a></li>
@@ -121,8 +122,9 @@
 <ul class="cards">
   <li><a href="/nl/docs/self-hosting/"><b>Zelf hosten</b>Draai de server met één Docker-commando, geef hem een adres en maak er back-ups van.</a></li>
   <li><a href="/nl/docs/cli/"><b>Opdrachtregel</b>Installeer <code>plaintext</code>, maak een account aan, voeg items toe en zoek ze op, en ontgrendel met een beveiligingssleutel.</a></li>
-  <li><a href="/nl/docs/apps/"><b>Apps</b>Wat de apps voor iPhone, iPad, Mac en Android doen, en hoe ze ontgrendelen.</a></li>
-  <li><a href="/nl/docs/extension/"><b>Browserextensie</b>Logins invullen in Chrome en Firefox, en wat de extensie bewaart.</a></li>
+  <li><a href="/nl/docs/apps/"><b>Apps</b>Wat de apps voor iPhone, iPad, Mac, Android, Windows en Linux doen, en hoe ze ontgrendelen.</a></li>
+  <li><a href="/nl/docs/extension/"><b>Browserextensie</b>Logins invullen in Chrome, Edge en Safari, en wat de extensie bewaart.</a></li>
+  <li><a href="/nl/docs/import/"><b>Importeren</b>Overstappen van 1Password, Bitwarden, LastPass of Chrome, en wat er meekomt.</a></li>
   <li><a href="/nl/docs/sharing/"><b>Delen</b>Kluizen met rollen en vervaldatums, personen verifiëren, items in de inbox en links.</a></li>
   <li><a href="/nl/docs/agents/"><b>Agents en MCP</b>Accounts voor scripts en AI-agents, verwijzingen naar geheimen en de MCP-server.</a></li>
   <li><a href="/nl/docs/security/"><b>Beveiligingsmodel</b>Het dreigingsmodel, de sleutels, het post-kwantum ontwerp en de bekende beperkingen.</a></li>

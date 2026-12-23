@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Die Browsererweiterung · Plaintext-Doku</title>
-<meta name="description" content="Die Plaintext-Erweiterung für Chrome und Firefox führt den Rust-Kern in WebAssembly aus, füllt Logins nur auf der passenden Website aus und entsperrt mit Passwort, Sicherheitsschlüssel, Touch ID oder Windows Hello.">
+<title>Passwortmanager-Erweiterung für Chrome, Edge und Safari · Plaintext</title>
+<meta name="description" content="Plaintexts Passwortmanager-Erweiterung füllt Logins in Chrome, Edge, Brave und Safari aus, nur auf der passenden Website. In Safari läuft sie über die Mac-App.">
 <link rel="canonical" href="https://getplaintext.org/de/docs/extension/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/extension/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/de/docs/extension/">
-<meta property="og:title" content="Die Browsererweiterung · Plaintext-Doku">
-<meta property="og:description" content="Die Plaintext-Erweiterung für Chrome und Firefox führt den Rust-Kern in WebAssembly aus, füllt Logins nur auf der passenden Website aus und entsperrt mit Passwort, Sicherheitsschlüssel, Touch ID oder Windows Hello.">
+<meta property="og:title" content="Passwortmanager-Erweiterung für Chrome, Edge und Safari · Plaintext">
+<meta property="og:description" content="Plaintexts Passwortmanager-Erweiterung füllt Logins in Chrome, Edge, Brave und Safari aus, nur auf der passenden Website. In Safari läuft sie über die Mac-App.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/de/"}, {"@type": "ListItem", "position": 2, "name": "Doku", "item": "https://getplaintext.org/de/docs/"}, {"@type": "ListItem", "position": 3, "name": "Die Browsererweiterung", "item": "https://getplaintext.org/de/docs/extension/"}], "inLanguage": "de"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/de/"}, {"@type": "ListItem", "position": 2, "name": "Doku", "item": "https://getplaintext.org/de/docs/"}, {"@type": "ListItem", "position": 3, "name": "Passwortmanager-Erweiterung", "item": "https://getplaintext.org/de/docs/extension/"}], "inLanguage": "de"}
 </script>
 </head>
 <body>
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="WebAssembly, derselbe Kern|Abgleich per eTLD+1|https-Logins nie auf http|storage.session">
   <div class="dochead">
     <p class="kicker" data-calm><b>doku</b> &middot; erweiterung</p>
-    <h1 data-calm>Die Erweiterung füllt deine Logins in Chrome und Firefox aus</h1>
-    <p data-calm>Die Erweiterung führt denselben Plaintext-Client aus wie die Kommandozeile, kompiliert zu WebAssembly. Sie verifiziert, führt zusammen und schützt vor Rollbacks also genau wie jeder andere Client. JavaScript schiebt nur Bytes hin und her und zeichnet das Popup.</p>
+    <h1 data-calm>Die Passwortmanager-Erweiterung für Chrome, Edge und Safari</h1>
+    <p data-calm>Die Erweiterung von Plaintext führt denselben Passwortmanager-Client aus wie die Kommandozeile, kompiliert zu WebAssembly. Sie verifiziert, führt zusammen und schützt vor Rollbacks also genau wie jeder andere Client. JavaScript schiebt nur Bytes hin und her und zeichnet das Popup. In Safari übernimmt stattdessen die Plaintext-App auf deinem Mac diese Arbeit, sobald du mit Touch ID oder dem Mac-Passwort bestätigt hast.</p>
   </div>
   <nav class="toc" aria-label="Doku">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/de/docs/self-hosting/">Selbst-Hosting</a></li>
       <li><a href="/de/docs/apps/">Apps</a></li>
       <li><a href="/de/docs/extension/" aria-current="page">Erweiterung</a></li>
+      <li><a href="/de/docs/import/">Import</a></li>
       <li><a href="/de/docs/cli/">Kommandozeile</a></li>
       <li><a href="/de/docs/sharing/">Teilen</a></li>
       <li><a href="/de/docs/agents/">Agenten und MCP</a></li>
@@ -134,7 +135,10 @@
 
 <h2 id="locking">Sperren</h2>
 <p>Die Erweiterung sperrt sich nach der Leerlaufzeit, die du wählst, standardmäßig nach zehn Minuten, und wenn der Browser geschlossen wird. Sperren aus der Erweiterung beendet auch die Sitzung auf dem Server. Das Schließen des Browsers kann das nicht, daher läuft dieses Token nach dem Zeitplan des Servers ab, aber keine Kopie davon bleibt auf dem Gerät. Die Ausnahme ist die eigene Sitzung eines Sicherheitsschlüssels: Sperren lässt sie unberührt, und ihr Token bleibt, versiegelt unter der Ausgabe des Schlüssels, im Speicher der Erweiterung, bis du den Schlüssel oder das Konto aus der Erweiterung entfernst.</p>
-    <nav class="next" aria-label="Zurück und weiter"><a href="/de/docs/apps/">&larr; Apps</a><a href="/de/docs/cli/">Kommandozeile &rarr;</a></nav>
+
+<h2 id="related">Wie es weitergeht</h2>
+<p>Von hier aus kannst du <a href="/de/docs/apps/">dir die Passwortmanager-Apps für Smartphone und Computer holen</a> oder <a href="/de/docs/import/">deine Passwörter aus 1Password oder Bitwarden übernehmen</a>.</p>
+    <nav class="next" aria-label="Zurück und weiter"><a href="/de/docs/apps/">&larr; Apps</a><a href="/de/docs/import/">Import &rarr;</a></nav>
   </article>
 </main>
 

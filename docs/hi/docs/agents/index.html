@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>एजेंट और MCP · Plaintext दस्तावेज़</title>
-<meta name="description" content="स्क्रिप्ट और AI एजेंटों को हर वॉल्ट के लिए रोल और मियाद के साथ उनके अपने Plaintext खाते दें, plaintext run और inject से गोपनीय वैल्यू इंजेक्ट करें, और MCP सर्वर के ज़रिए Claude Code, Claude Desktop या Cursor को कनेक्ट करें।">
+<title>AI एजेंटों के लिए पासवर्ड मैनेजर, MCP सर्वर के साथ · Plaintext</title>
+<meta name="description" content="AI एजेंटों और स्क्रिप्ट को पासवर्ड मैनेजर में उनके अपने खाते दें: Claude और Cursor के लिए MCP सर्वर, हर वॉल्ट की अलग एक्सेस, मियाद और ऑडिट लॉग।">
 <link rel="canonical" href="https://getplaintext.org/hi/docs/agents/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/agents/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/hi/docs/agents/">
-<meta property="og:title" content="एजेंट और MCP · Plaintext दस्तावेज़">
-<meta property="og:description" content="स्क्रिप्ट और AI एजेंटों को हर वॉल्ट के लिए रोल और मियाद के साथ उनके अपने Plaintext खाते दें, plaintext run और inject से गोपनीय वैल्यू इंजेक्ट करें, और MCP सर्वर के ज़रिए Claude Code, Claude Desktop या Cursor को कनेक्ट करें।">
+<meta property="og:title" content="AI एजेंटों के लिए पासवर्ड मैनेजर, MCP सर्वर के साथ · Plaintext">
+<meta property="og:description" content="AI एजेंटों और स्क्रिप्ट को पासवर्ड मैनेजर में उनके अपने खाते दें: Claude और Cursor के लिए MCP सर्वर, हर वॉल्ट की अलग एक्सेस, मियाद और ऑडिट लॉग।">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/hi/"}, {"@type": "ListItem", "position": 2, "name": "दस्तावेज़", "item": "https://getplaintext.org/hi/docs/"}, {"@type": "ListItem", "position": 3, "name": "एजेंट और MCP", "item": "https://getplaintext.org/hi/docs/agents/"}], "inLanguage": "hi"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/hi/"}, {"@type": "ListItem", "position": 2, "name": "दस्तावेज़", "item": "https://getplaintext.org/hi/docs/"}, {"@type": "ListItem", "position": 3, "name": "AI एजेंटों के लिए पासवर्ड मैनेजर", "item": "https://getplaintext.org/hi/docs/agents/"}], "inLanguage": "hi"}
 </script>
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "TechArticle", "headline": "Plaintext के साथ MCP पर एआई एजेंट को एक सीक्रेट की सीमित पहुँच दें", "description": "सीमित Plaintext एजेंट बनाएँ, पासवर्ड दिखाए बिना MCP पर कमांड चलाएँ, एक आइटम की चाइल्ड कुंजियाँ बनाएँ और ऑर्गनाइज़र को ब्लाइंड मोड में चलाएँ; 2026-12-22 को Plaintext v0.1.12 के साथ परीक्षित।", "dateModified": "2026-12-22", "url": "https://getplaintext.org/hi/docs/agents/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "hi"}
@@ -97,8 +97,8 @@
 <main id="main" class="docs" data-say="pt://Infra/Prod DB/password|plaintext run -- ./migrate|plaintext mcp|run_with_secrets|request_access">
   <div class="dochead">
     <p class="kicker" data-calm><b>दस्तावेज़</b> &middot; एजेंट और MCP</p>
-    <h1 data-calm>स्क्रिप्ट और AI एजेंटों को उनके अपने खाते मिलते हैं</h1>
-    <p data-calm>Plaintext एआई एजेंट्स को प्रति-वॉल्ट भूमिकाओं, वैकल्पिक टैग सीमा और समाप्ति अवधि के साथ अलग खाते देता है, ताकि एजेंट के पास केवल उन्हीं वॉल्ट की कुंजियाँ रहें जिन्हें आप उसके साथ साझा करते हैं। 2026-12-22 को Plaintext v0.1.12 के साथ परीक्षण में, टैग-सीमित एजेंट ने 19.6 ms में MCP शुरू किया, 32.7 ms में सीक्रेट इंजेक्ट और साफ़ करके कमांड चलाया, और असाझा वॉल्ट से ब्लॉक रहा।</p>
+    <h1 data-calm>AI एजेंटों के लिए पासवर्ड मैनेजर, हर एजेंट के अपने खाते और MCP सर्वर के साथ</h1>
+    <p data-calm>Plaintext एक पासवर्ड मैनेजर है जो AI एजेंटों को उनके अपने खाते देता है, जिनमें हर वॉल्ट के लिए रोल, वैकल्पिक टैग सीमा और मियाद होती है, इसलिए एजेंट के पास सिर्फ़ उन्हीं वॉल्ट की कुंजियां रहती हैं जिन्हें आप उसके साथ शेयर करते हैं। 2026-12-22 को Plaintext v0.1.12 के साथ किए गए परीक्षण में, टैग तक सीमित एक एजेंट ने 19.6 ms में MCP शुरू किया, 32.7 ms में एक कमांड चलाई जिसमें सीक्रेट इंजेक्ट किया गया और आउटपुट से हटाया गया, और उसे शेयर न किए गए वॉल्ट तक पहुंचने से रोक दिया गया।</p>
   </div>
   <nav class="toc" aria-label="दस्तावेज़">
     <ol>
@@ -106,6 +106,7 @@
       <li><a href="/hi/docs/self-hosting/">सेल्फ़-होस्टिंग</a></li>
       <li><a href="/hi/docs/apps/">ऐप</a></li>
       <li><a href="/hi/docs/extension/">एक्सटेंशन</a></li>
+      <li><a href="/hi/docs/import/">इंपोर्ट</a></li>
       <li><a href="/hi/docs/cli/">कमांड लाइन</a></li>
       <li><a href="/hi/docs/sharing/">शेयरिंग</a></li>
       <li><a href="/hi/docs/agents/" aria-current="page">एजेंट और MCP</a></li>
@@ -192,6 +193,9 @@ plaintext agent rm deploy-bot</code></pre>
 <h2 id="boundary">सीमा कहां है</h2>
 <p>गोपनीय वैल्यू को मॉडल के जवाबों से बाहर रखने से गलती से होने वाले लीक रुकते हैं; यह किसी गोपनीय वैल्यू को पाना चाहने वाले मॉडल के सामने दीवार नहीं है, क्योंकि कोई कमांड गोपनीय वैल्यू को प्रिंट करने से पहले उसे बदल सकती है। असली सीमा यह है कि एजेंट खाता कौन-से वॉल्ट पढ़ सकता है, इसलिए हर एजेंट को सिर्फ़ वही वॉल्ट दें जिनकी उसे ज़रूरत है, और मियाद के साथ दें। एजेंट की हर रीड और हर बदलाव वॉल्ट के ऑडिट लॉग में दर्ज होता है (<code>plaintext vault audit Infra</code>)।</p>
 <p>एजेंट कभी आपका सेशन उधार नहीं लेता। आपकी अनलॉक की गई कमांड लाइन सिर्फ़ उसी टर्मिनल में काम करती है जिसमें आपने उसे अनलॉक किया था, इसलिए कोई AI टूल जो कमांड चलाता है, उनका कोई टर्मिनल नहीं होता और वे उसके ज़रिए आपके वॉल्ट तक नहीं पहुंच सकतीं। फिर भी, जिस मॉडल के पास उसी मशीन पर उसी उपयोगकर्ता के रूप में शेल है, वह उस उपयोगकर्ता की कीचेन और फ़ाइलें पढ़ सकता है, इसलिए एजेंटों को उनके अपने OS उपयोगकर्ता के तहत या किसी कंटेनर में चलाएं।</p>
+
+<h2 id="related">आगे क्या पढ़ें</h2>
+<p>यहां दी गई कमांड <a href="/hi/docs/cli/">कमांड लाइन पासवर्ड मैनेजर</a> की हैं, और <a href="/hi/docs/security/">पोस्ट-क्वांटम एन्क्रिप्शन कैसे काम करता है</a> वाला पेज उन कुंजियों के बारे में बताता है जिन पर एजेंट की एक्सेस टिकी है।</p>
     <nav class="next" aria-label="पिछला और अगला"><a href="/hi/docs/sharing/">&larr; शेयरिंग</a><a href="/hi/docs/security/">सुरक्षा मॉडल &rarr;</a></nav>
   </article>
 </main>

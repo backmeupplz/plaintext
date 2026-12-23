@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ekstensi · Dokumentasi Plaintext</title>
-<meta name="description" content="Ekstensi Plaintext untuk Chrome dan Firefox menjalankan inti Rust di WebAssembly, mengisi info masuk hanya di situs yang cocok, dan dibuka dengan kata sandi, kunci keamanan, Touch ID, atau Windows Hello.">
+<title>Ekstensi pengelola kata sandi untuk Chrome, Edge, dan Safari · Plaintext</title>
+<meta name="description" content="Ekstensi pengelola kata sandi Plaintext mengisi info masuk di Chrome, Edge, Brave, dan Safari (lewat aplikasi Mac), hanya di situs yang cocok.">
 <link rel="canonical" href="https://getplaintext.org/id/docs/extension/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/extension/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/id/docs/extension/">
-<meta property="og:title" content="Ekstensi · Dokumentasi Plaintext">
-<meta property="og:description" content="Ekstensi Plaintext untuk Chrome dan Firefox menjalankan inti Rust di WebAssembly, mengisi info masuk hanya di situs yang cocok, dan dibuka dengan kata sandi, kunci keamanan, Touch ID, atau Windows Hello.">
+<meta property="og:title" content="Ekstensi pengelola kata sandi untuk Chrome, Edge, dan Safari · Plaintext">
+<meta property="og:description" content="Ekstensi pengelola kata sandi Plaintext mengisi info masuk di Chrome, Edge, Brave, dan Safari (lewat aplikasi Mac), hanya di situs yang cocok.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/id/"}, {"@type": "ListItem", "position": 2, "name": "Dokumentasi", "item": "https://getplaintext.org/id/docs/"}, {"@type": "ListItem", "position": 3, "name": "Ekstensi", "item": "https://getplaintext.org/id/docs/extension/"}], "inLanguage": "id"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/id/"}, {"@type": "ListItem", "position": 2, "name": "Dokumentasi", "item": "https://getplaintext.org/id/docs/"}, {"@type": "ListItem", "position": 3, "name": "Ekstensi pengelola kata sandi", "item": "https://getplaintext.org/id/docs/extension/"}], "inLanguage": "id"}
 </script>
 </head>
 <body>
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="WebAssembly, inti yang sama|pencocokan eTLD+1|info masuk https tak diisi di http|storage.session">
   <div class="dochead">
     <p class="kicker" data-calm><b>dokumentasi</b> &middot; ekstensi</p>
-    <h1 data-calm>Ekstensi ini mengisi info masuk Anda di Chrome dan Firefox</h1>
-    <p data-calm>Ekstensi ini menjalankan klien Plaintext yang sama dengan baris perintah, yang dikompilasi ke WebAssembly, sehingga ekstensi memverifikasi, menggabungkan, dan menjaga dari rollback persis seperti semua klien lainnya. JavaScript hanya memindahkan byte dan menggambar popup.</p>
+    <h1 data-calm>Ekstensi pengelola kata sandi untuk Chrome, Edge, dan Safari</h1>
+    <p data-calm>Ekstensi Plaintext menjalankan klien pengelola kata sandi yang sama dengan baris perintah, yang dikompilasi ke WebAssembly, sehingga ekstensi memverifikasi, menggabungkan, dan menjaga dari rollback persis seperti semua klien lainnya. JavaScript hanya memindahkan byte dan menggambar popup. Di Safari, aplikasi Plaintext di Mac Anda yang mengerjakan semua itu sebagai gantinya, setelah Anda mengonfirmasi dengan Touch ID atau kata sandi Mac.</p>
   </div>
   <nav class="toc" aria-label="Dokumentasi">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/id/docs/self-hosting/">Hosting mandiri</a></li>
       <li><a href="/id/docs/apps/">Aplikasi</a></li>
       <li><a href="/id/docs/extension/" aria-current="page">Ekstensi</a></li>
+      <li><a href="/id/docs/import/">Impor</a></li>
       <li><a href="/id/docs/cli/">Baris perintah</a></li>
       <li><a href="/id/docs/sharing/">Berbagi</a></li>
       <li><a href="/id/docs/agents/">Agen dan MCP</a></li>
@@ -134,7 +135,10 @@
 
 <h2 id="locking">Mengunci</h2>
 <p>Ekstensi terkunci setelah waktu diam yang Anda pilih, sepuluh menit secara default, dan saat browser ditutup. Mengunci dari ekstensi juga mengakhiri sesi di server. Menutup browser tidak bisa melakukannya, sehingga token itu kedaluwarsa sesuai jadwal server, tetapi tidak ada salinannya yang tersisa di perangkat. Pengecualiannya adalah sesi milik kunci keamanan sendiri, yang tidak tersentuh oleh penguncian dan tokennya tetap ada di penyimpanan ekstensi, disegel dengan keluaran kunci keamanan itu, sampai Anda menghapus kunci keamanan atau akunnya dari ekstensi.</p>
-    <nav class="next" aria-label="Sebelumnya dan berikutnya"><a href="/id/docs/apps/">&larr; Aplikasi</a><a href="/id/docs/cli/">Baris perintah &rarr;</a></nav>
+
+<h2 id="related">Langkah selanjutnya</h2>
+<p>Dari sini Anda bisa <a href="/id/docs/apps/">mendapatkan aplikasi pengelola kata sandi untuk ponsel dan komputer</a> atau <a href="/id/docs/import/">memindahkan kata sandi dari 1Password atau Bitwarden</a>.</p>
+    <nav class="next" aria-label="Sebelumnya dan berikutnya"><a href="/id/docs/apps/">&larr; Aplikasi</a><a href="/id/docs/import/">Impor &rarr;</a></nav>
   </article>
 </main>
 

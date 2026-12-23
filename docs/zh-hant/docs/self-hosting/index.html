@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>自架伺服器 · Plaintext 文件</title>
-<meta name="description" content="用一個 Docker 指令或靜態執行檔執行 Plaintext 伺服器，把它放在你自己的網域、區域網路位址或 Tailscale 名稱的 HTTPS 後方，進行設定，並做好備份和還原。">
+<title>一個 Docker 指令就能自架的密碼管理工具 · Plaintext</title>
+<meta name="description" content="用一個 Docker 指令執行開放原始碼的自架密碼管理工具：在你的網域、區域網路或 Tailscale 上啟用 HTTPS、所有設定、備份，以及實測記憶體用量。">
 <link rel="canonical" href="https://getplaintext.org/zh-hant/docs/self-hosting/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/self-hosting/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_CN">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/zh-hant/docs/self-hosting/">
-<meta property="og:title" content="自架伺服器 · Plaintext 文件">
-<meta property="og:description" content="用一個 Docker 指令或靜態執行檔執行 Plaintext 伺服器，把它放在你自己的網域、區域網路位址或 Tailscale 名稱的 HTTPS 後方，進行設定，並做好備份和還原。">
+<meta property="og:title" content="一個 Docker 指令就能自架的密碼管理工具 · Plaintext">
+<meta property="og:description" content="用一個 Docker 指令執行開放原始碼的自架密碼管理工具：在你的網域、區域網路或 Tailscale 上啟用 HTTPS、所有設定、備份，以及實測記憶體用量。">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/zh-hant/"}, {"@type": "ListItem", "position": 2, "name": "文件", "item": "https://getplaintext.org/zh-hant/docs/"}, {"@type": "ListItem", "position": 3, "name": "自架伺服器", "item": "https://getplaintext.org/zh-hant/docs/self-hosting/"}], "inLanguage": "zh-Hant"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/zh-hant/"}, {"@type": "ListItem", "position": 2, "name": "文件", "item": "https://getplaintext.org/zh-hant/docs/"}, {"@type": "ListItem", "position": 3, "name": "自架密碼管理工具", "item": "https://getplaintext.org/zh-hant/docs/self-hosting/"}], "inLanguage": "zh-Hant"}
 </script>
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "TechArticle", "headline": "自託管 Plaintext：設定流程、實測耗時與記憶體用量", "description": "用一行 Docker 指令或靜態 Linux 二進位檔自託管免費、MIT 授權的 Plaintext 密碼管理工具，於 2026-12-21 以 Plaintext v0.1.12 實測。", "dateModified": "2026-12-21", "url": "https://getplaintext.org/zh-hant/docs/self-hosting/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "zh-Hant"}
@@ -97,7 +97,7 @@
 <main id="main" class="docs" data-say="docker run ghcr.io/backmeupplz/plaintext-server|PLAINTEXT_URL=https://vault.example.com|a LAN address or a Tailscale name|/data/backup/plaintext.db">
   <div class="dochead">
     <p class="kicker" data-calm><b>文件</b> &middot; 自架</p>
-    <h1 data-calm>執行你自己的 Plaintext 伺服器</h1>
+    <h1 data-calm>用一個 Docker 指令執行自架的密碼管理工具</h1>
     <p data-calm>Plaintext 是一款免費、採用 MIT 授權的自託管密碼管理工具，以單一建構於 SQLite 之上的靜態 Rust 二進位檔運行，不需要外部資料庫或額外背景行程。於 2026-12-21 使用 Plaintext v0.1.12 實測，Docker 映像檔在 6.8 秒內完成 HTTPS 部署，閒置記憶體僅佔 4.3 MiB。</p>
   </div>
   <nav class="toc" aria-label="文件">
@@ -106,6 +106,7 @@
       <li><a href="/zh-hant/docs/self-hosting/" aria-current="page">自架</a></li>
       <li><a href="/zh-hant/docs/apps/">應用程式</a></li>
       <li><a href="/zh-hant/docs/extension/">擴充功能</a></li>
+      <li><a href="/zh-hant/docs/import/">匯入</a></li>
       <li><a href="/zh-hant/docs/cli/">命令列</a></li>
       <li><a href="/zh-hant/docs/sharing/">分享</a></li>
       <li><a href="/zh-hant/docs/agents/">代理程式與 MCP</a></li>
@@ -199,6 +200,9 @@ docker start plaintext</code></pre>
 
 <h2 id="admin">管理使用者</h2>
 <p>管理員可以用 <code>plaintext user invite</code> 邀請使用者，用 <code>plaintext user ls</code> 列出使用者，並可以用 <code>plaintext user disable</code> 停用帳號，這會結束該帳號的工作階段，並停用它擁有的代理程式。如果這是誤操作，<code>plaintext user enable</code> 可以讓對方重新登入，但他們的代理程式仍會保持停用，因停用而取消的 Stripe 訂閱也仍會保持取消。沒有任何人，包括管理員在內，能夠復原帳號或讀取保險庫：只要忘記密碼，或是遺失秘密金鑰又同時失去所有裝置，該帳號的資料就再也找不回來，因為任何復原方式都等於在別處保存一份金鑰的副本。</p>
+
+<h2 id="related">接下來看什麼</h2>
+<p>伺服器開始運作後，在你的裝置上<a href="/zh-hant/docs/apps/">取得密碼管理應用程式</a>，並<a href="/zh-hant/docs/import/">從 1Password 或 Bitwarden 轉移你的密碼</a>。</p>
     <nav class="next" aria-label="上一頁和下一頁"><a href="/zh-hant/docs/">&larr; 總覽</a><a href="/zh-hant/docs/apps/">應用程式 &rarr;</a></nav>
   </article>
 </main>

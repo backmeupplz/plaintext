@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en" data-copied="Copied to the clipboard">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Move from 1Password or Bitwarden to Plaintext</title>
+<meta name="description" content="How to import a 1Password, Bitwarden, LastPass or Chrome export into Plaintext: tested steps, what comes along, what stays behind, and item counts.">
+<link rel="canonical" href="https://getplaintext.org/docs/import/">
+<!-- hreflang -->
+<link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/import/">
+<link rel="alternate" hreflang="ar" href="https://getplaintext.org/ar/docs/import/">
+<link rel="alternate" hreflang="de" href="https://getplaintext.org/de/docs/import/">
+<link rel="alternate" hreflang="es" href="https://getplaintext.org/es/docs/import/">
+<link rel="alternate" hreflang="fr" href="https://getplaintext.org/fr/docs/import/">
+<link rel="alternate" hreflang="hi" href="https://getplaintext.org/hi/docs/import/">
+<link rel="alternate" hreflang="id" href="https://getplaintext.org/id/docs/import/">
+<link rel="alternate" hreflang="it" href="https://getplaintext.org/it/docs/import/">
+<link rel="alternate" hreflang="ja" href="https://getplaintext.org/ja/docs/import/">
+<link rel="alternate" hreflang="ko" href="https://getplaintext.org/ko/docs/import/">
+<link rel="alternate" hreflang="nl" href="https://getplaintext.org/nl/docs/import/">
+<link rel="alternate" hreflang="pl" href="https://getplaintext.org/pl/docs/import/">
+<link rel="alternate" hreflang="pt-BR" href="https://getplaintext.org/pt-br/docs/import/">
+<link rel="alternate" hreflang="pt-PT" href="https://getplaintext.org/pt-pt/docs/import/">
+<link rel="alternate" hreflang="ru" href="https://getplaintext.org/ru/docs/import/">
+<link rel="alternate" hreflang="sv" href="https://getplaintext.org/sv/docs/import/">
+<link rel="alternate" hreflang="th" href="https://getplaintext.org/th/docs/import/">
+<link rel="alternate" hreflang="tr" href="https://getplaintext.org/tr/docs/import/">
+<link rel="alternate" hreflang="uk" href="https://getplaintext.org/uk/docs/import/">
+<link rel="alternate" hreflang="vi" href="https://getplaintext.org/vi/docs/import/">
+<link rel="alternate" hreflang="zh-Hans" href="https://getplaintext.org/zh-hans/docs/import/">
+<link rel="alternate" hreflang="zh-Hant" href="https://getplaintext.org/zh-hant/docs/import/">
+<link rel="alternate" hreflang="x-default" href="https://getplaintext.org/docs/import/">
+<!-- /hreflang -->
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfbf8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111110" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" href="/fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/instrument-serif-italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css?v=4">
+<script type="module" src="/field.js?v=4"></script>
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Plaintext">
+<meta property="og:locale" content="en_US">
+<!-- locales -->
+<meta property="og:locale:alternate" content="ar_AR">
+<meta property="og:locale:alternate" content="de_DE">
+<meta property="og:locale:alternate" content="es_ES">
+<meta property="og:locale:alternate" content="fr_FR">
+<meta property="og:locale:alternate" content="hi_IN">
+<meta property="og:locale:alternate" content="id_ID">
+<meta property="og:locale:alternate" content="it_IT">
+<meta property="og:locale:alternate" content="ja_JP">
+<meta property="og:locale:alternate" content="ko_KR">
+<meta property="og:locale:alternate" content="nl_NL">
+<meta property="og:locale:alternate" content="pl_PL">
+<meta property="og:locale:alternate" content="pt_BR">
+<meta property="og:locale:alternate" content="pt_PT">
+<meta property="og:locale:alternate" content="ru_RU">
+<meta property="og:locale:alternate" content="sv_SE">
+<meta property="og:locale:alternate" content="th_TH">
+<meta property="og:locale:alternate" content="tr_TR">
+<meta property="og:locale:alternate" content="uk_UA">
+<meta property="og:locale:alternate" content="vi_VN">
+<meta property="og:locale:alternate" content="zh_CN">
+<meta property="og:locale:alternate" content="zh_TW">
+<!-- /locales -->
+<meta property="og:url" content="https://getplaintext.org/docs/import/">
+<meta property="og:title" content="Move from 1Password or Bitwarden to Plaintext">
+<meta property="og:description" content="How to import a 1Password, Bitwarden, LastPass or Chrome export into Plaintext: tested steps, what comes along, what stays behind, and item counts.">
+<meta property="og:image" content="https://getplaintext.org/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Plaintext logo and the line “A post-quantum password manager no server can ever read” over rows of ciphertext on a dark page.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://getplaintext.org/og.png">
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/"}, {"@type": "ListItem", "position": 2, "name": "Docs", "item": "https://getplaintext.org/docs/"}, {"@type": "ListItem", "position": 3, "name": "Import your passwords", "item": "https://getplaintext.org/docs/import/"}], "inLanguage": "en"}
+</script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Move from 1Password or Bitwarden to Plaintext: tested steps and item counts", "description": "Import a 1Password, Bitwarden, LastPass or browser export into the Plaintext password manager, with what comes along and what doesn't, tested on 2026-12-23 with Plaintext v0.1.13.", "dateModified": "2026-12-23", "url": "https://getplaintext.org/docs/import/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "en"}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<div class="sky band" aria-hidden="true" data-density="0.8"></div>
+
+<header class="top" data-calm>
+  <a class="mark" href="/" aria-label="Plaintext home" translate="no">plain<span>text</span></a>
+  <nav aria-label="Site">
+    <a href="/docs/">docs</a>
+    <a href="/docs/self-hosting/">self-host</a>
+    <a href="/docs/security/">security</a>
+    <a href="https://git.borodutch.com/backmeupplz/plaintext">source</a>
+  </nav>
+</header>
+
+<main id="main" class="docs" data-say="plaintext import 1pux export.1pux|see what is inside before you import|every vault keeps its own name|then delete the unencrypted file">
+  <div class="dochead">
+    <p class="kicker" data-calm><b>docs</b> &middot; import</p>
+    <h1 data-calm>Move from 1Password or Bitwarden to Plaintext</h1>
+    <p data-calm>To move from 1Password or Bitwarden, you export a file there, choose it in any Plaintext app and import what's inside. Tested on 2026-12-23 with Plaintext v0.1.13, a demo file in 1Password's format with 13 items and a Bitwarden export with 7 came in without losing an item, and the same steps work for LastPass, Chrome and other apps that export CSV.</p>
+  </div>
+  <nav class="toc" aria-label="Docs">
+    <ol>
+      <li><a href="/docs/">Overview</a></li>
+      <li><a href="/docs/self-hosting/">Self-hosting</a></li>
+      <li><a href="/docs/apps/">Apps</a></li>
+      <li><a href="/docs/extension/">Extension</a></li>
+      <li><a href="/docs/import/" aria-current="page">Import</a></li>
+      <li><a href="/docs/cli/">Command line</a></li>
+      <li><a href="/docs/sharing/">Sharing</a></li>
+      <li><a href="/docs/agents/">Agents and MCP</a></li>
+      <li><a href="/docs/security/">Security model</a></li>
+    </ol>
+  </nav>
+  <article>
+<h2 id="files">Which file to export</h2>
+<table>
+<thead><tr><th scope="col">you use</th><th scope="col">export this</th><th scope="col">choose this in Plaintext</th></tr></thead>
+<tbody>
+<tr><th scope="row">1Password</th><td>1PUX, which holds everything but passkeys</td><td>1Password (.1pux)</td></tr>
+<tr><th scope="row">Bitwarden or Vaultwarden</th><td>.json, without encryption</td><td>Bitwarden (.json)</td></tr>
+<tr><th scope="row">LastPass, KeePass or KeePassXC</th><td>CSV</td><td>the option that starts with CSV</td></tr>
+<tr><th scope="row">Chrome, Edge, Firefox or Safari</th><td>CSV</td><td>the option that starts with CSV</td></tr>
+<tr><th scope="row">an iPhone, iPad, Mac or Android app that offers Credential Exchange</th><td>no file, since the app hands its items over directly, <a href="#exchange">passkeys included</a></td><td>nothing to choose</td></tr>
+</tbody>
+</table>
+<p>In Plaintext, importing is in Settings. The button is called <em>Import…</em> on the web and in the apps for Windows and Linux, and <em>Import from 1Password, Bitwarden, CSV or Credential Exchange</em> on a Mac, a phone or an iPad.</p>
+<p>The file you export isn't encrypted, so do this on a computer you trust, and <a href="#delete">delete the file</a> once your items are in.</p>
+
+<h2 id="1password">From 1Password</h2>
+<ol>
+<li>In 1Password on a Mac, choose <em>File</em>, then <em>Export</em>, then your account. On Windows and Linux, open the menu at the top of the sidebar and choose <em>Export</em>.</li>
+<li>Enter your 1Password password, choose 1PUX as the format and save the file. The CSV that 1Password offers next to it holds only logins and passwords, without custom fields.</li>
+<li>In Plaintext, start the import from Settings, pick <em>1Password (.1pux)</em> and choose the file.</li>
+<li>Plaintext lists each vault in the file with its number of items and where they'll go. Your Personal vault goes into the one you have and every other vault into yours with the same name, or into a new one if there is none. You can also put everything into a single vault. Nothing is saved until you press the button to import.</li>
+</ol>
+<p>In a terminal, the first of these commands shows the same list and the second one imports:</p>
+<pre><code>plaintext import 1pux export.1pux --dry-run
+plaintext import 1pux export.1pux</code></pre>
+<h3 id="1password-what">What comes along and what stays behind</h3>
+<ul>
+<li><strong>Comes along:</strong> logins with all their websites, one-time codes, earlier passwords, notes, tags, favorites, custom fields with their sections, documents and attachments, and every other kind of item, such as cards, identities, SSH keys and Wi-Fi networks. Archived items stay archived.</li>
+<li><strong>Stays behind:</strong> passkeys, which 1Password leaves out of its files and moves only <a href="#exchange">through its phone and tablet apps</a>, and who a vault was shared with, so you <a href="/docs/sharing/">share it again in Plaintext</a>.</li>
+<li><strong>Linked items</strong> become related items in the web app if both go to the same vault. In the apps and the command line up to version 0.1.14, the link comes in as a text field with 1Password's id for the other item.</li>
+<li><strong>Large attachments</strong> stop the whole import: Plaintext refuses a file with an attachment over 64 MB, or with more than 512 MB of attachments together. The web app takes files up to 256 MB, so import a larger one in the terminal.</li>
+</ul>
+
+<h2 id="bitwarden">From Bitwarden or Vaultwarden</h2>
+<ol>
+<li>In the web app, open <em>Settings</em>, then <em>Export</em>. In the browser extension, it's under <em>Settings</em>, <em>Vault options</em>, <em>Export</em>.</li>
+<li>Choose <em>.json</em> as the format and confirm with your master password. Plaintext can't read the encrypted .json or the .zip with attachments, and says so without importing anything.</li>
+<li>In Plaintext, start the import from Settings, pick <em>Bitwarden (.json)</em>, choose the file and the vault it should go into, and import.</li>
+</ol>
+<pre><code>plaintext import bitwarden bitwarden_export.json</code></pre>
+<h3 id="bitwarden-what">What comes along and what stays behind</h3>
+<ul>
+<li><strong>Comes along:</strong> logins with all their websites, one-time codes, passkeys, custom fields, earlier passwords, notes and favorites, and also cards, identities, secure notes and SSH keys. Folders become tags.</li>
+<li><strong>Stays behind:</strong> attachments, which the .json leaves out, so download those and add them to their items by hand. The trash and Sends aren't in the file either, and neither are an organization's items, which its admin exports separately. Plaintext also drops each website's match detection setting and the master password prompt, so check the logins where you had set those.</li>
+<li><strong>Bank accounts, passports and driver's licenses,</strong> which are newer kinds of item in Bitwarden, come in as notes without the details of that kind, such as the account or passport number, so copy those by hand.</li>
+<li><strong>Archived items</strong> come in as ordinary ones, so archive them again in Plaintext.</li>
+<li><strong>The CSV is a poor second choice.</strong> The one from our test vault held only 4 of its 7 items, with no card, identity or SSH key and no passkey, and a login's two websites ran together into one address, which loses the second site.</li>
+</ul>
+
+<h2 id="csv">From LastPass, Chrome or another app with a CSV file</h2>
+<ol>
+<li>In LastPass, open the browser extension and choose <em>Account</em>, <em>Fix a problem yourself</em>, <em>Export vault items</em>, then <em>Export data for use anywhere</em>. In Chrome, open Google Password Manager, then its <em>Settings</em>, and next to <em>Export passwords</em> press <em>Download file</em>. Other apps and browsers have a CSV export in their own settings.</li>
+<li>In Plaintext, start the import from Settings, pick the option that starts with <em>CSV</em>, choose the file and the vault it should go into, and import.</li>
+</ol>
+<pre><code>plaintext import csv passwords.csv --vault Personal</code></pre>
+<h3 id="csv-what">What comes along and what stays behind</h3>
+<ul>
+<li><strong>Comes along:</strong> each row's name, username, password, website and notes, plus its one-time code, folder or tags and favorite mark when the file has columns for them. Plaintext goes by the names in the first row, so leave that row in. It skips a column it doesn't know without telling you, so compare a few items with the old app before you delete anything.</li>
+<li><strong>Stays behind:</strong> passkeys, attachments and earlier passwords, because a CSV file has no place for them. LastPass also leaves one-time codes out of its file, so set those up again on each site before you close the account.</li>
+<li><strong>LastPass's cards, bank accounts and similar items</strong> come in as secure notes, with their fields as lines of text and LastPass's placeholder address <code>http://sn</code>, which you can delete. Its folders become tags.</li>
+<li><strong>Special characters from LastPass</strong> need a look before you import. Its file sometimes has <code>&amp;amp;</code>, <code>&amp;lt;</code> or <code>&amp;gt;</code> where a password has &amp;, &lt; or &gt;, and Plaintext takes the file as it is, so correct those in the file first.</li>
+<li><strong>Chrome's logins</strong> are named after their site, such as github.com. Passwords that Chrome saved for Android apps come along too, but with an address that starts with <code>android://</code>, which Plaintext doesn't fill, so add the app's website to the ones you use.</li>
+</ul>
+
+<h2 id="exchange">From another app on your phone, with passkeys</h2>
+<p>Password managers that support Credential Exchange can hand their items to Plaintext directly, with no file in between, and that is also the way to bring passkeys over from 1Password.</p>
+<ul>
+<li><strong>On an iPhone or iPad with iOS 26 or later, or a Mac with macOS 26 or later,</strong> start in the other app. In Apple's Passwords, choose <em>Export Data to Another App</em>. In 1Password on an iPhone or iPad it's <em>Settings</em>, <em>Advanced</em>, <em>Start Export</em>, and in Bitwarden there it's <em>Settings</em>, <em>Vault</em>, <em>Export vault</em>, <em>Export vault to another app</em>. Pick Plaintext, unlock it, choose a vault and press <em>Import</em>. On a Mac, Apple's Passwords calls its export <em>Export All Items to App…</em>.</li>
+<li><strong>On Android,</strong> start in Plaintext. Open the import from Settings, choose <em>Import from another app</em> and pick the app to import from. This needs the version from Google Play.</li>
+</ul>
+<p>Attachments, earlier passwords, links between items and whether an item was archived don't come this way. If Plaintext can't read a part of an item, it tells you how many parts that was but not which ones, so keep the old app until you've compared your items.</p>
+<p>If you have already imported a file from the same app, its items come in a second time, so merge or delete the copies afterwards.</p>
+
+<h2 id="tested">What we tested</h2>
+<p>We ran every file below through the command line of Plaintext v0.1.13 on a Mac and through the web app as it was on 2026-12-23, and both imported the same number of items. The Bitwarden files came from Bitwarden's own command line 2026.11.2 and a test vault on Vaultwarden. We made the others ourselves in each app's export format, with demo logins inside.</p>
+<table>
+<thead><tr><th scope="col">file</th><th scope="col">in the file</th><th scope="col">imported</th></tr></thead>
+<tbody>
+<tr><th scope="row">1Password .1pux, two vaults</th><td>13 items, 2 attachments</td><td>13 items, 2 attachments</td></tr>
+<tr><th scope="row">Bitwarden .json</th><td>7 items, one with a passkey</td><td>7 items and the passkey</td></tr>
+<tr><th scope="row">Bitwarden .csv, same vault</th><td>4 items</td><td>4 items</td></tr>
+<tr><th scope="row">LastPass .csv</th><td>3 logins, 2 notes</td><td>3 logins, 2 notes</td></tr>
+<tr><th scope="row">Chrome .csv</th><td>4 logins</td><td>4 logins</td></tr>
+<tr><th scope="row">1Password .csv</th><td>2 logins, one archived</td><td>2 logins, neither archived</td></tr>
+<tr><th scope="row">Firefox .csv, Safari .csv</th><td>1 login each</td><td>1 login each</td></tr>
+<tr><th scope="row">Credential Exchange .json</th><td>6 items, one with a passkey</td><td>6 items and the passkey</td></tr>
+<tr><th scope="row">Bitwarden .zip and encrypted .json</th><td>the same 7 items</td><td>nothing, with an error</td></tr>
+</tbody>
+</table>
+<p>Not run in this test: the exports in 1Password, LastPass and the browsers themselves, importing in the phone and desktop apps, files from KeePass and KeePassXC, and moving items directly from another app with no file in between.</p>
+
+<h2 id="delete">Check your items, then delete the file</h2>
+<ol>
+<li>Open a few items in Plaintext and sign in somewhere with one of them, best one with a one-time code.</li>
+<li>Delete the export file and empty the trash, because anyone who opens that file can read every password in it.</li>
+<li>If your Downloads folder syncs to a cloud drive or gets backed up, delete the copy there too.</li>
+<li>Keep the old app for a week or two until you're sure nothing is missing, and only then close that account.</li>
+</ol>
+<p>Import each file only once. A second import adds every item again next to the first copy rather than updating it.</p>
+
+<h2 id="related">Where to go next</h2>
+<p>With your passwords in place, <a href="/docs/extension/">add the password manager extension to your browser</a> and <a href="/docs/apps/">get the password manager apps for your phone and computer</a>.</p>
+    <nav class="next" aria-label="Previous and next"><a href="/docs/extension/">&larr; Extension</a><a href="/docs/cli/">Command line &rarr;</a></nav>
+  </article>
+</main>
+
+<footer>
+  <p>Plaintext is MIT-licensed and made by <a href="https://borodutch.com">Borodutch</a>. These docs are drawn from <a href="https://git.borodutch.com/backmeupplz/plaintext/src/branch/main/README.md">README.md</a> and <a href="https://git.borodutch.com/backmeupplz/plaintext/src/branch/main/DESIGN.md">DESIGN.md</a>, which have every detail.</p>
+  <nav aria-label="Footer">
+    <a href="/">home</a>
+    <a href="https://github.com/backmeupplz/plaintext/releases/latest">releases</a>
+    <a href="https://git.borodutch.com/backmeupplz/plaintext">source</a>
+    <a href="https://blog.getplaintext.org">blog</a>
+    <a href="/terms/">terms</a>
+    <a href="/privacy/">privacy</a>
+  </nav>
+    <!-- languages --><nav class="langs" aria-label="Language"><a href="/docs/import/" hreflang="en" lang="en" aria-current="page">English</a> <a href="/ar/docs/import/" hreflang="ar" lang="ar">العربية</a> <a href="/de/docs/import/" hreflang="de" lang="de">Deutsch</a> <a href="/es/docs/import/" hreflang="es" lang="es">Español</a> <a href="/fr/docs/import/" hreflang="fr" lang="fr">Français</a> <a href="/hi/docs/import/" hreflang="hi" lang="hi">हिन्दी</a> <a href="/id/docs/import/" hreflang="id" lang="id">Bahasa Indonesia</a> <a href="/it/docs/import/" hreflang="it" lang="it">Italiano</a> <a href="/ja/docs/import/" hreflang="ja" lang="ja">日本語</a> <a href="/ko/docs/import/" hreflang="ko" lang="ko">한국어</a> <a href="/nl/docs/import/" hreflang="nl" lang="nl">Nederlands</a> <a href="/pl/docs/import/" hreflang="pl" lang="pl">Polski</a> <a href="/pt-br/docs/import/" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a> <a href="/pt-pt/docs/import/" hreflang="pt-PT" lang="pt-PT">Português (Portugal)</a> <a href="/ru/docs/import/" hreflang="ru" lang="ru">Русский</a> <a href="/sv/docs/import/" hreflang="sv" lang="sv">Svenska</a> <a href="/th/docs/import/" hreflang="th" lang="th">ไทย</a> <a href="/tr/docs/import/" hreflang="tr" lang="tr">Türkçe</a> <a href="/uk/docs/import/" hreflang="uk" lang="uk">Українська</a> <a href="/vi/docs/import/" hreflang="vi" lang="vi">Tiếng Việt</a> <a href="/zh-hans/docs/import/" hreflang="zh-Hans" lang="zh-Hans">简体中文</a> <a href="/zh-hant/docs/import/" hreflang="zh-Hant" lang="zh-Hant">繁體中文</a></nav><!-- /languages -->
+</footer>
+</body>
+</html>

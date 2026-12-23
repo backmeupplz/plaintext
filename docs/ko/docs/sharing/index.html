@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>공유 · Plaintext 문서</title>
-<meta name="description" content="서명되고 해시 체인으로 연결된 명단 아래에서 역할과 만료가 있는 Plaintext 보관함을 공유하고, 키 핑거프린트나 초대로 사람을 확인하고, 항목 하나를 수신함으로 보내고, 브라우저에서 복호화되는 공유 링크를 만드는 방법이에요.">
+<title>가족이나 팀과 비밀번호 공유하기 · Plaintext</title>
+<meta name="description" content="역할과 만료가 있는 보관함으로 가족이나 팀과 비밀번호를 공유하고, 항목 하나만 보내거나 만료되는 링크를 만드세요. 서버는 항목을 암호문으로만 저장해요.">
 <link rel="canonical" href="https://getplaintext.org/ko/docs/sharing/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/sharing/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/ko/docs/sharing/">
-<meta property="og:title" content="공유 · Plaintext 문서">
-<meta property="og:description" content="서명되고 해시 체인으로 연결된 명단 아래에서 역할과 만료가 있는 Plaintext 보관함을 공유하고, 키 핑거프린트나 초대로 사람을 확인하고, 항목 하나를 수신함으로 보내고, 브라우저에서 복호화되는 공유 링크를 만드는 방법이에요.">
+<meta property="og:title" content="가족이나 팀과 비밀번호 공유하기 · Plaintext">
+<meta property="og:description" content="역할과 만료가 있는 보관함으로 가족이나 팀과 비밀번호를 공유하고, 항목 하나만 보내거나 만료되는 링크를 만드세요. 서버는 항목을 암호문으로만 저장해요.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/ko/"}, {"@type": "ListItem", "position": 2, "name": "문서", "item": "https://getplaintext.org/ko/docs/"}, {"@type": "ListItem", "position": 3, "name": "공유", "item": "https://getplaintext.org/ko/docs/sharing/"}], "inLanguage": "ko"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/ko/"}, {"@type": "ListItem", "position": 2, "name": "문서", "item": "https://getplaintext.org/ko/docs/"}, {"@type": "ListItem", "position": 3, "name": "비밀번호 공유", "item": "https://getplaintext.org/ko/docs/sharing/"}], "inLanguage": "ko"}
 </script>
 </head>
 <body>
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="reader, writer, owner|--expires 30d|signed, hash-chained rosters|compare fingerprints|the key stays in the fragment">
   <div class="dochead">
     <p class="kicker" data-calm><b>문서</b> &middot; 공유</p>
-    <h1 data-calm>서버를 신뢰하지 않고도 공유할 수 있어요</h1>
-    <p data-calm>Plaintext는 보관함, 개별 항목, 링크를 공유할 때 서버가 봉인된 데이터를 전달만 하도록 해요. 서버는 누구도 추가할 수 없고, 내가 확인한 사람의 키를 바꿀 수 없으며, 전달하는 내용을 읽을 수도 없어요.</p>
+    <h1 data-calm>서버를 신뢰하지 않고도 가족이나 팀과 비밀번호 공유하기</h1>
+    <p data-calm>Plaintext에서는 비밀번호를 보관함 전체, 개별 항목, 링크로 공유할 수 있고, 서버는 봉인된 데이터를 전달만 해요. 서버는 누구도 추가할 수 없고, 내가 확인한 사람의 키를 바꿀 수 없으며, 전달하는 내용을 읽을 수도 없어요.</p>
   </div>
   <nav class="toc" aria-label="문서">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/ko/docs/self-hosting/">자체 호스팅</a></li>
       <li><a href="/ko/docs/apps/">앱</a></li>
       <li><a href="/ko/docs/extension/">확장 프로그램</a></li>
+      <li><a href="/ko/docs/import/">가져오기</a></li>
       <li><a href="/ko/docs/cli/">명령줄</a></li>
       <li><a href="/ko/docs/sharing/" aria-current="page">공유</a></li>
       <li><a href="/ko/docs/agents/">에이전트와 MCP</a></li>
@@ -141,6 +142,9 @@ plaintext vault revoke Family carol</code></pre>
 
 <h2 id="audit">감사 로그</h2>
 <p><code>plaintext vault audit VAULT</code>는 보관함 소유자에게 감사 로그의 최근 1,000개 항목을 보여 주며, 에이전트의 모든 읽기와 모든 쓰기가 포함돼요.</p>
+
+<h2 id="related">다음에 읽을 문서</h2>
+<p><a href="/ko/docs/agents/">AI 에이전트에게 보관함에 대한 전용 접근 권한을 줄</a> 수도 있고, <a href="/ko/docs/security/">포스트 양자 암호화의 작동 방식</a>에서는 공유 보관함 뒤에 있는 키를 설명해요.</p>
     <nav class="next" aria-label="이전 및 다음"><a href="/ko/docs/cli/">&larr; 명령줄</a><a href="/ko/docs/agents/">에이전트와 MCP &rarr;</a></nav>
   </article>
 </main>

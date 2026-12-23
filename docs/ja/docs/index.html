@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Plaintextのドキュメント</title>
-<meta name="description" content="Plaintextの仕組みと始め方。自分のサーバーの運用、コマンドラインのインストール、アプリとブラウザ拡張機能の使い方、AIエージェントへのアクセスの与え方、セキュリティモデルを紹介します。">
+<title>Plaintextドキュメント：パスワードマネージャーの設定とセルフホスト</title>
+<meta name="description" content="パスワードマネージャーPlaintextの導入ガイド。サーバーのセルフホスト、アプリとブラウザ拡張機能の入手、保管庫の移行と共有、AIエージェントの接続までを説明します。">
 <link rel="canonical" href="https://getplaintext.org/ja/docs/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/ja/docs/">
-<meta property="og:title" content="Plaintextのドキュメント">
-<meta property="og:description" content="Plaintextの仕組みと始め方。自分のサーバーの運用、コマンドラインのインストール、アプリとブラウザ拡張機能の使い方、AIエージェントへのアクセスの与え方、セキュリティモデルを紹介します。">
+<meta property="og:title" content="Plaintextドキュメント：パスワードマネージャーの設定とセルフホスト">
+<meta property="og:description" content="パスワードマネージャーPlaintextの導入ガイド。サーバーのセルフホスト、アプリとブラウザ拡張機能の入手、保管庫の移行と共有、AIエージェントの接続までを説明します。">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="the server only ever sees ciphertext|password + Secret Key|one Rust core in every client|self-hosted or Plaintext Cloud">
   <div class="dochead">
     <p class="kicker" data-calm><b>ドキュメント</b> &middot; 概要</p>
-    <h1 data-calm>Plaintextのドキュメント</h1>
-    <p data-calm>Plaintextは、信頼しなくてよいサーバーのための、エンドツーエンドで暗号化されるポスト量子パスワードマネージャーです。このドキュメントでは、Plaintextの運用方法、各クライアントの使い方、保管庫を安全に保つ仕組みを説明します。</p>
+    <h1 data-calm>パスワードマネージャーの設定とセルフホスト</h1>
+    <p data-calm>Plaintextは、信頼しなくてよいサーバーのための、エンドツーエンドで暗号化されるポスト量子パスワードマネージャーです。このドキュメントでは、デバイスでの設定、サーバーのセルフホスト、パスワードの移行の方法と、保管庫を安全に保つ仕組みを説明します。</p>
   </div>
   <nav class="toc" aria-label="ドキュメント">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/ja/docs/self-hosting/">セルフホスト</a></li>
       <li><a href="/ja/docs/apps/">アプリ</a></li>
       <li><a href="/ja/docs/extension/">拡張機能</a></li>
+      <li><a href="/ja/docs/import/">インポート</a></li>
       <li><a href="/ja/docs/cli/">コマンドライン</a></li>
       <li><a href="/ja/docs/sharing/">共有</a></li>
       <li><a href="/ja/docs/agents/">エージェントとMCP</a></li>
@@ -121,8 +122,9 @@
 <ul class="cards">
   <li><a href="/ja/docs/self-hosting/"><b>セルフホスト</b>1つのDockerコマンドでサーバーを起動し、アドレスを設定して、バックアップを取ります。</a></li>
   <li><a href="/ja/docs/cli/"><b>コマンドライン</b><code>plaintext</code>をインストールして登録し、アイテムを追加・検索し、セキュリティキーでロックを解除します。</a></li>
-  <li><a href="/ja/docs/apps/"><b>アプリ</b>iPhone、iPad、Mac、Androidの各アプリでできることと、ロックの解除方法を紹介します。</a></li>
-  <li><a href="/ja/docs/extension/"><b>ブラウザ拡張機能</b>ChromeとFirefoxでのログインの入力と、拡張機能が保持するデータについて説明します。</a></li>
+  <li><a href="/ja/docs/apps/"><b>アプリ</b>iPhone、iPad、Mac、Android、Windows、Linuxの各アプリでできることと、ロックの解除方法を紹介します。</a></li>
+  <li><a href="/ja/docs/extension/"><b>ブラウザ拡張機能</b>Chrome、Edge、Safariでのログインの入力と、拡張機能が保持するデータについて説明します。</a></li>
+  <li><a href="/ja/docs/import/"><b>インポート</b>1Password、Bitwarden、LastPass、Chromeからの移行方法と、引き継がれる内容を説明します。</a></li>
   <li><a href="/ja/docs/sharing/"><b>共有</b>ロールと有効期限付きの保管庫、相手の確認、受信トレイのアイテム、共有リンクについて説明します。</a></li>
   <li><a href="/ja/docs/agents/"><b>エージェントとMCP</b>スクリプトやAIエージェント用のアカウント、シークレット参照、MCPサーバーについて説明します。</a></li>
   <li><a href="/ja/docs/security/"><b>セキュリティモデル</b>脅威モデル、鍵、ポスト量子設計、既知の限界について説明します。</a></li>

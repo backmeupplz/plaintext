@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Спільний доступ · документація Plaintext</title>
-<meta name="description" content="Діліться сейфами Plaintext з ролями й терміном дії за підписаними списками учасників, пов’язаними ланцюжком хешів, перевіряйте людей за відбитком ключа чи запрошенням, надсилайте окремі записи у «Вхідні» й створюйте посилання, що розшифровуються в браузері.">
+<title>Спільний доступ до паролів для родини чи команди · Plaintext</title>
+<meta name="description" content="Діліться паролями з родиною чи командою: сейфи з ролями й терміном доступу, окремі записи, тимчасові посилання. Сервер зберігає записи лише як шифротекст.">
 <link rel="canonical" href="https://getplaintext.org/uk/docs/sharing/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/sharing/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/uk/docs/sharing/">
-<meta property="og:title" content="Спільний доступ · документація Plaintext">
-<meta property="og:description" content="Діліться сейфами Plaintext з ролями й терміном дії за підписаними списками учасників, пов’язаними ланцюжком хешів, перевіряйте людей за відбитком ключа чи запрошенням, надсилайте окремі записи у «Вхідні» й створюйте посилання, що розшифровуються в браузері.">
+<meta property="og:title" content="Спільний доступ до паролів для родини чи команди · Plaintext">
+<meta property="og:description" content="Діліться паролями з родиною чи командою: сейфи з ролями й терміном доступу, окремі записи, тимчасові посилання. Сервер зберігає записи лише як шифротекст.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/uk/"}, {"@type": "ListItem", "position": 2, "name": "Документація", "item": "https://getplaintext.org/uk/docs/"}, {"@type": "ListItem", "position": 3, "name": "Спільний доступ", "item": "https://getplaintext.org/uk/docs/sharing/"}], "inLanguage": "uk"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/uk/"}, {"@type": "ListItem", "position": 2, "name": "Документація", "item": "https://getplaintext.org/uk/docs/"}, {"@type": "ListItem", "position": 3, "name": "Спільний доступ до паролів", "item": "https://getplaintext.org/uk/docs/sharing/"}], "inLanguage": "uk"}
 </script>
 </head>
 <body>
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="reader, writer, owner|--expires 30d|signed, hash-chained rosters|compare fingerprints|the key stays in the fragment">
   <div class="dochead">
     <p class="kicker" data-calm><b>документація</b> &middot; спільний доступ</p>
-    <h1 data-calm>Ділитися можна, не довіряючи серверу</h1>
-    <p data-calm>Plaintext надає спільний доступ до сейфів, окремих записів і посилань так, що сервер передає запечатані дані, не маючи змоги нікого додати, підмінити ключі тих, кого ви перевірили, чи прочитати те, що передає.</p>
+    <h1 data-calm>Діліться паролями з родиною чи командою, не довіряючи серверу</h1>
+    <p data-calm>Plaintext дає змогу ділитися паролями — цілими сейфами, окремими записами й посиланнями — так, що сервер передає запечатані дані, не маючи змоги нікого додати, підмінити ключі тих, кого ви перевірили, чи прочитати те, що передає.</p>
   </div>
   <nav class="toc" aria-label="Документація">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/uk/docs/self-hosting/">Власний сервер</a></li>
       <li><a href="/uk/docs/apps/">Застосунки</a></li>
       <li><a href="/uk/docs/extension/">Розширення</a></li>
+      <li><a href="/uk/docs/import/">Імпорт</a></li>
       <li><a href="/uk/docs/cli/">Командний рядок</a></li>
       <li><a href="/uk/docs/sharing/" aria-current="page">Спільний доступ</a></li>
       <li><a href="/uk/docs/agents/">Агенти та MCP</a></li>
@@ -141,6 +142,9 @@ plaintext vault revoke Family carol</code></pre>
 
 <h2 id="audit">Журнал аудиту</h2>
 <p><code>plaintext vault audit VAULT</code> показує власникам сейфа останню тисячу записів його журналу аудиту, зокрема кожне читання агентом і кожну зміну.</p>
+
+<h2 id="related">Що далі</h2>
+<p>Можна також <a href="/uk/docs/agents/">дати ШІ-агенту власний доступ до сейфа</a>, а про ключі спільного сейфа розповідає сторінка про те, <a href="/uk/docs/security/">як працює постквантове шифрування</a>.</p>
     <nav class="next" aria-label="Попередня й наступна сторінки"><a href="/uk/docs/cli/">&larr; Командний рядок</a><a href="/uk/docs/agents/">Агенти та MCP &rarr;</a></nav>
   </article>
 </main>

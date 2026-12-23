@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Dokumentation för Plaintext</title>
-<meta name="description" content="Så fungerar Plaintext och här börjar du: kör din egen server, installera kommandoraden, använd apparna och webbläsartillägget, ge AI-agenter egen åtkomst och läs om säkerhetsmodellen.">
+<title>Plaintext-dokumentation: installera och självhosta din lösenordshanterare</title>
+<meta name="description" content="Kom igång med lösenordshanteraren Plaintext: självhosta servern, hämta apparna och webbläsartillägget, flytta och dela ditt valv och anslut AI-agenter.">
 <link rel="canonical" href="https://getplaintext.org/sv/docs/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/sv/docs/">
-<meta property="og:title" content="Dokumentation för Plaintext">
-<meta property="og:description" content="Så fungerar Plaintext och här börjar du: kör din egen server, installera kommandoraden, använd apparna och webbläsartillägget, ge AI-agenter egen åtkomst och läs om säkerhetsmodellen.">
+<meta property="og:title" content="Plaintext-dokumentation: installera och självhosta din lösenordshanterare">
+<meta property="og:description" content="Kom igång med lösenordshanteraren Plaintext: självhosta servern, hämta apparna och webbläsartillägget, flytta och dela ditt valv och anslut AI-agenter.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="servern ser bara chiffertext|losenord + hemlig nyckel|en rust-karna i varje klient|egen server eller plaintext cloud">
   <div class="dochead">
     <p class="kicker" data-calm><b>dokumentation</b> &middot; översikt</p>
-    <h1 data-calm>Dokumentation för Plaintext</h1>
-    <p data-calm>Plaintext är en totalsträckskrypterad lösenordshanterare med postkvantkryptografi, byggd för en server som du inte behöver lita på. Här förklaras hur du kör den, hur du använder varje klient och hur den håller dina valv säkra.</p>
+    <h1 data-calm>Installera och självhosta din lösenordshanterare</h1>
+    <p data-calm>Plaintext är en totalsträckskrypterad lösenordshanterare med postkvantkryptografi, byggd för en server som du inte behöver lita på. Här visas hur du kommer igång på dina enheter, självhostar servern, flyttar över dina lösenord och hur den håller dina valv säkra.</p>
   </div>
   <nav class="toc" aria-label="Dokumentation">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/sv/docs/self-hosting/">Egen server</a></li>
       <li><a href="/sv/docs/apps/">Appar</a></li>
       <li><a href="/sv/docs/extension/">Tillägg</a></li>
+      <li><a href="/sv/docs/import/">Import</a></li>
       <li><a href="/sv/docs/cli/">Kommandorad</a></li>
       <li><a href="/sv/docs/sharing/">Delning</a></li>
       <li><a href="/sv/docs/agents/">Agenter och MCP</a></li>
@@ -121,8 +122,9 @@
 <ul class="cards">
   <li><a href="/sv/docs/self-hosting/"><b>Egen server</b>Kör servern med ett enda Docker-kommando, ge den en adress och säkerhetskopiera den.</a></li>
   <li><a href="/sv/docs/cli/"><b>Kommandorad</b>Installera <code>plaintext</code>, registrera dig, lägg till och hitta objekt, och lås upp med en säkerhetsnyckel.</a></li>
-  <li><a href="/sv/docs/apps/"><b>Appar</b>Vad apparna för iPhone, iPad, Mac och Android gör och hur de låses upp.</a></li>
-  <li><a href="/sv/docs/extension/"><b>Webbläsartillägg</b>Ifyllning av inloggningar i Chrome och Firefox, och vad tillägget sparar.</a></li>
+  <li><a href="/sv/docs/apps/"><b>Appar</b>Vad apparna för iPhone, iPad, Mac, Android, Windows och Linux gör och hur de låses upp.</a></li>
+  <li><a href="/sv/docs/extension/"><b>Webbläsartillägg</b>Ifyllning av inloggningar i Chrome, Edge och Safari, och vad tillägget sparar.</a></li>
+  <li><a href="/sv/docs/import/"><b>Import</b>Att byta från 1Password, Bitwarden, LastPass eller Chrome, och vad som följer med.</a></li>
   <li><a href="/sv/docs/sharing/"><b>Delning</b>Valv med roller och utgångsdatum, verifiering av personer, objekt i inkorgen och länkar.</a></li>
   <li><a href="/sv/docs/agents/"><b>Agenter och MCP</b>Konton för skript och AI-agenter, hemlighetsreferenser och MCP-servern.</a></li>
   <li><a href="/sv/docs/security/"><b>Säkerhetsmodell</b>Hotmodellen, nycklarna, postkvantdesignen och de kända begränsningarna.</a></li>

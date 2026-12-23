@@ -7,7 +7,7 @@
 - Stores logins, payment cards, secure notes, passkeys, one-time codes (TOTP), crypto wallets, and file attachments in end-to-end encrypted vaults, with built-in Watchtower checks for weak, reused, or breached passwords, breached sites, items about to expire, duplicates, and sites that take passkeys.
 - Shares vaults with family, teammates, and AI agents using per-vault roles (`owner`, `writer`, `reader`), expiry dates, signed rosters, audit logs, direct inbox sends, and share links whose decryption key is in the URL fragment (`#`).
 - Supports multiple accounts on different servers (such as a self-hosted home server alongside a Plaintext Cloud account) side by side in the same client.
-- Imports from 1Password, Bitwarden, CSV files, and other apps through Credential Exchange (Android, and iOS and macOS 26), and exports to standard unencrypted Bitwarden JSON at any time.
+- Imports from 1Password (1PUX), Bitwarden (JSON), CSV files (LastPass, Chrome, Firefox, Safari, and others), and other apps through Credential Exchange (Android, and iOS and macOS 26), as the [tested import guide](https://getplaintext.org/docs/import/) shows step by step, and exports to standard unencrypted Bitwarden JSON at any time.
 
 ## Security model and known limits
 
@@ -60,6 +60,7 @@ Every native app calls one shared Rust core for all cryptography (checked 2026-1
 - [Self-hosting guide](https://getplaintext.org/docs/self-hosting/)
 - [Apps guide](https://getplaintext.org/docs/apps/)
 - [Browser extension guide](https://getplaintext.org/docs/extension/)
+- [Import from 1Password, Bitwarden, LastPass, or Chrome](https://getplaintext.org/docs/import/)
 - [Command line guide](https://getplaintext.org/docs/cli/)
 - [Sharing vaults and links](https://getplaintext.org/docs/sharing/)
 - [AI agents and MCP](https://getplaintext.org/docs/agents/)

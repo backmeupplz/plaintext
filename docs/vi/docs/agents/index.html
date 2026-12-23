@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tác nhân và MCP · Tài liệu Plaintext</title>
-<meta name="description" content="Cấp cho script và tác nhân AI tài khoản Plaintext riêng với vai trò và thời hạn theo từng kho, chèn bí mật bằng plaintext run và inject, và kết nối Claude Code, Claude Desktop hoặc Cursor qua máy chủ MCP.">
+<title>Trình quản lý mật khẩu cho tác nhân AI, có máy chủ MCP · Plaintext</title>
+<meta name="description" content="Cấp cho tác nhân AI và script tài khoản quản lý mật khẩu riêng: máy chủ MCP cho Claude và Cursor, quyền truy cập theo từng kho, thời hạn và nhật ký kiểm tra.">
 <link rel="canonical" href="https://getplaintext.org/vi/docs/agents/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/agents/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/vi/docs/agents/">
-<meta property="og:title" content="Tác nhân và MCP · Tài liệu Plaintext">
-<meta property="og:description" content="Cấp cho script và tác nhân AI tài khoản Plaintext riêng với vai trò và thời hạn theo từng kho, chèn bí mật bằng plaintext run và inject, và kết nối Claude Code, Claude Desktop hoặc Cursor qua máy chủ MCP.">
+<meta property="og:title" content="Trình quản lý mật khẩu cho tác nhân AI, có máy chủ MCP · Plaintext">
+<meta property="og:description" content="Cấp cho tác nhân AI và script tài khoản quản lý mật khẩu riêng: máy chủ MCP cho Claude và Cursor, quyền truy cập theo từng kho, thời hạn và nhật ký kiểm tra.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/vi/"}, {"@type": "ListItem", "position": 2, "name": "Tài liệu", "item": "https://getplaintext.org/vi/docs/"}, {"@type": "ListItem", "position": 3, "name": "Tác nhân và MCP", "item": "https://getplaintext.org/vi/docs/agents/"}], "inLanguage": "vi"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/vi/"}, {"@type": "ListItem", "position": 2, "name": "Tài liệu", "item": "https://getplaintext.org/vi/docs/"}, {"@type": "ListItem", "position": 3, "name": "Trình quản lý mật khẩu cho tác nhân AI", "item": "https://getplaintext.org/vi/docs/agents/"}], "inLanguage": "vi"}
 </script>
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "TechArticle", "headline": "Cấp cho tác nhân AI quyền truy cập giới hạn vào một bí mật qua MCP với Plaintext", "description": "Tạo tác nhân Plaintext có giới hạn, chạy lệnh qua MCP không lộ mật khẩu, tạo khóa con một mục và chạy trình sắp xếp ở chế độ mù, kiểm thử ngày 2026-12-22 với Plaintext v0.1.12.", "dateModified": "2026-12-22", "url": "https://getplaintext.org/vi/docs/agents/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "vi"}
@@ -97,8 +97,8 @@
 <main id="main" class="docs" data-say="pt://Infra/Prod DB/password|plaintext run -- ./migrate|plaintext mcp|run_with_secrets|request_access">
   <div class="dochead">
     <p class="kicker" data-calm><b>tài liệu</b> &middot; tác nhân và mcp</p>
-    <h1 data-calm>Script và tác nhân AI có tài khoản riêng</h1>
-    <p data-calm>Plaintext cấp cho tác nhân AI tài khoản riêng với vai trò theo từng kho, phạm vi thẻ tùy chọn và thời hạn, nên tác nhân chỉ giữ khóa của những kho bạn chia sẻ với nó. Kiểm thử ngày 2026-12-22 với Plaintext v0.1.12, một tác nhân giới hạn theo thẻ khởi tạo MCP trong 19.6 ms, chạy lệnh đã tiêm và lọc bí mật trong 32.7 ms, đồng thời bị chặn khỏi các kho chưa chia sẻ.</p>
+    <h1 data-calm>Trình quản lý mật khẩu cho tác nhân AI, với tài khoản riêng cho từng tác nhân và máy chủ MCP</h1>
+    <p data-calm>Plaintext là trình quản lý mật khẩu cấp cho tác nhân AI tài khoản riêng với vai trò theo từng kho, phạm vi thẻ tùy chọn và thời hạn, nên tác nhân chỉ giữ khóa của những kho bạn chia sẻ với nó. Kiểm thử ngày 2026-12-22 với Plaintext v0.1.12, một tác nhân giới hạn theo thẻ khởi tạo MCP trong 19.6 ms, chạy một lệnh với bí mật được tiêm vào và lọc khỏi kết quả trong 32.7 ms, đồng thời bị chặn khỏi các kho chưa chia sẻ.</p>
   </div>
   <nav class="toc" aria-label="Tài liệu">
     <ol>
@@ -106,6 +106,7 @@
       <li><a href="/vi/docs/self-hosting/">Tự vận hành</a></li>
       <li><a href="/vi/docs/apps/">Ứng dụng</a></li>
       <li><a href="/vi/docs/extension/">Tiện ích mở rộng</a></li>
+      <li><a href="/vi/docs/import/">Nhập dữ liệu</a></li>
       <li><a href="/vi/docs/cli/">Dòng lệnh</a></li>
       <li><a href="/vi/docs/sharing/">Chia sẻ</a></li>
       <li><a href="/vi/docs/agents/" aria-current="page">Tác nhân và MCP</a></li>
@@ -192,6 +193,9 @@ plaintext agent rm deploy-bot</code></pre>
 <h2 id="boundary">Ranh giới nằm ở đâu</h2>
 <p>Giữ bí mật ngoài các câu trả lời của mô hình giúp tránh rò rỉ do vô tình; đó không phải bức tường ngăn một mô hình muốn lấy bí mật, vì một lệnh có thể biến đổi bí mật trước khi in ra. Ranh giới thực sự là những kho mà tài khoản tác nhân có thể đọc, vì vậy chỉ cấp cho mỗi tác nhân những kho nó cần, kèm thời hạn. Mọi lần đọc và mọi lần ghi của tác nhân đều có trong nhật ký kiểm tra của kho (<code>plaintext vault audit Infra</code>).</p>
 <p>Tác nhân không bao giờ mượn phiên của bạn. Công cụ dòng lệnh đã mở khóa của bạn chỉ hoạt động trong terminal nơi bạn mở khóa nó, nên các lệnh do công cụ AI chạy, vốn không có terminal, không thể truy cập kho của bạn qua đó. Một mô hình có shell trên cùng máy với cùng người dùng vẫn có thể đọc chuỗi khóa và các tệp của người dùng đó, vì vậy hãy chạy tác nhân dưới người dùng hệ điều hành riêng hoặc trong container.</p>
+
+<h2 id="related">Đọc gì tiếp theo</h2>
+<p>Các lệnh ở đây thuộc về <a href="/vi/docs/cli/">trình quản lý mật khẩu dòng lệnh</a>, còn <a href="/vi/docs/security/">cách hoạt động của mã hóa hậu lượng tử</a> nói về các khóa đứng sau quyền truy cập của tác nhân.</p>
     <nav class="next" aria-label="Trang trước và trang sau"><a href="/vi/docs/sharing/">&larr; Chia sẻ</a><a href="/vi/docs/security/">Mô hình bảo mật &rarr;</a></nav>
   </article>
 </main>

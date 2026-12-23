@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>서버 자체 호스팅 · Plaintext 문서</title>
-<meta name="description" content="Docker 명령 하나나 정적 바이너리로 Plaintext 서버를 실행하고, 내 도메인, LAN 주소, Tailscale 이름에서 HTTPS 뒤에 두고, 설정하고, 백업하고 복원하는 방법이에요.">
+<title>Docker 명령 하나로 실행하는 셀프 호스팅 비밀번호 관리자 · Plaintext</title>
+<meta name="description" content="Docker 명령 하나로 오픈 소스 셀프 호스팅 비밀번호 관리자를 실행하세요. 내 도메인, LAN, Tailscale의 HTTPS, 모든 설정, 백업, 실측 메모리 사용량을 다뤄요.">
 <link rel="canonical" href="https://getplaintext.org/ko/docs/self-hosting/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/self-hosting/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/ko/docs/self-hosting/">
-<meta property="og:title" content="서버 자체 호스팅 · Plaintext 문서">
-<meta property="og:description" content="Docker 명령 하나나 정적 바이너리로 Plaintext 서버를 실행하고, 내 도메인, LAN 주소, Tailscale 이름에서 HTTPS 뒤에 두고, 설정하고, 백업하고 복원하는 방법이에요.">
+<meta property="og:title" content="Docker 명령 하나로 실행하는 셀프 호스팅 비밀번호 관리자 · Plaintext">
+<meta property="og:description" content="Docker 명령 하나로 오픈 소스 셀프 호스팅 비밀번호 관리자를 실행하세요. 내 도메인, LAN, Tailscale의 HTTPS, 모든 설정, 백업, 실측 메모리 사용량을 다뤄요.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/ko/"}, {"@type": "ListItem", "position": 2, "name": "문서", "item": "https://getplaintext.org/ko/docs/"}, {"@type": "ListItem", "position": 3, "name": "서버 자체 호스팅", "item": "https://getplaintext.org/ko/docs/self-hosting/"}], "inLanguage": "ko"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/ko/"}, {"@type": "ListItem", "position": 2, "name": "문서", "item": "https://getplaintext.org/ko/docs/"}, {"@type": "ListItem", "position": 3, "name": "셀프 호스팅 비밀번호 관리자", "item": "https://getplaintext.org/ko/docs/self-hosting/"}], "inLanguage": "ko"}
 </script>
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "TechArticle", "headline": "Plaintext 셀프 호스팅: 설치, 측정된 시간 및 메모리 사용량", "description": "Docker 명령 하나 또는 정적 Linux 바이너리로 무료 MIT 라이선스 Plaintext 비밀번호 관리자를 셀프 호스팅하세요. 2026-12-21 Plaintext v0.1.12로 테스트했습니다.", "dateModified": "2026-12-21", "url": "https://getplaintext.org/ko/docs/self-hosting/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "ko"}
@@ -97,7 +97,7 @@
 <main id="main" class="docs" data-say="docker run ghcr.io/backmeupplz/plaintext-server|PLAINTEXT_URL=https://vault.example.com|a LAN address or a Tailscale name|/data/backup/plaintext.db">
   <div class="dochead">
     <p class="kicker" data-calm><b>문서</b> &middot; 자체 호스팅</p>
-    <h1 data-calm>내 Plaintext 서버 운영하기</h1>
+    <h1 data-calm>Docker 명령 하나로 셀프 호스팅 비밀번호 관리자 실행하기</h1>
     <p data-calm>Plaintext는 외부 데이터베이스나 별도 워커 프로세스 없이 SQLite 위에서 단일 정적 Rust 바이너리로 동작하는 무료 MIT 라이선스 셀프 호스팅 비밀번호 관리자입니다. 2026-12-21에 Plaintext v0.1.12로 테스트한 결과, Docker 이미지는 6.8초 만에 HTTPS 뒤에 배포되었고 유휴 시 메모리는 4.3 MiB였습니다.</p>
   </div>
   <nav class="toc" aria-label="문서">
@@ -106,6 +106,7 @@
       <li><a href="/ko/docs/self-hosting/" aria-current="page">자체 호스팅</a></li>
       <li><a href="/ko/docs/apps/">앱</a></li>
       <li><a href="/ko/docs/extension/">확장 프로그램</a></li>
+      <li><a href="/ko/docs/import/">가져오기</a></li>
       <li><a href="/ko/docs/cli/">명령줄</a></li>
       <li><a href="/ko/docs/sharing/">공유</a></li>
       <li><a href="/ko/docs/agents/">에이전트와 MCP</a></li>
@@ -199,6 +200,9 @@ docker start plaintext</code></pre>
 
 <h2 id="admin">사용자 관리</h2>
 <p>관리자는 <code>plaintext user invite</code>로 사람을 초대하고, <code>plaintext user ls</code>로 목록을 보며, <code>plaintext user disable</code>로 계정을 비활성화할 수 있어요. 비활성화하면 그 계정의 세션이 끝나고 그 계정이 소유한 에이전트도 비활성화돼요. 실수였다면 <code>plaintext user enable</code>로 그 사람이 다시 로그인할 수 있게 할 수 있지만, 에이전트는 꺼진 채로 남고, 비활성화로 취소된 Stripe 구독도 취소된 채로 남아요. 관리자를 포함해 누구도 계정을 복구하거나 보관함을 읽을 수 없어요. 비밀번호를 잃어버리거나 모든 기기와 함께 비밀 키를 잃어버리면 그 계정의 데이터는 사라져요. 어떤 복구 방법이든 결국 키의 사본을 다른 곳에 두는 것이기 때문이에요.</p>
+
+<h2 id="related">다음에 읽을 문서</h2>
+<p>서버가 실행되면 기기에 <a href="/ko/docs/apps/">비밀번호 관리자 앱을 설치하고</a> <a href="/ko/docs/import/">1Password나 Bitwarden에서 비밀번호를 옮기세요</a>.</p>
     <nav class="next" aria-label="이전 및 다음"><a href="/ko/docs/">&larr; 개요</a><a href="/ko/docs/apps/">앱 &rarr;</a></nav>
   </article>
 </main>

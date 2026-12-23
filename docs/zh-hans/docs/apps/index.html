@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>应用 · Plaintext 文档</title>
-<meta name="description" content="适用于 iPhone、iPad、Mac 和 Android 的 Plaintext 应用：基于同一个 Rust 核心的原生 SwiftUI 和 Compose 应用，支持自动填充、通行密钥和生物识别解锁，另有适用于 Linux 和 Windows 的原生应用。">
+<title>适用于 iPhone、Mac、Android、Windows 和 Linux 的密码管理器 · Plaintext</title>
+<meta name="description" content="适用于 iPhone、iPad、Mac、Android、Windows 和 Linux 的原生密码管理器应用，基于同一个 Rust 核心：介绍每个应用如何解锁，以及自动填充和通行密钥可在哪里使用。">
 <link rel="canonical" href="https://getplaintext.org/zh-hans/docs/apps/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/apps/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/zh-hans/docs/apps/">
-<meta property="og:title" content="应用 · Plaintext 文档">
-<meta property="og:description" content="适用于 iPhone、iPad、Mac 和 Android 的 Plaintext 应用：基于同一个 Rust 核心的原生 SwiftUI 和 Compose 应用，支持自动填充、通行密钥和生物识别解锁，另有适用于 Linux 和 Windows 的原生应用。">
+<meta property="og:title" content="适用于 iPhone、Mac、Android、Windows 和 Linux 的密码管理器 · Plaintext">
+<meta property="og:description" content="适用于 iPhone、iPad、Mac、Android、Windows 和 Linux 的原生密码管理器应用，基于同一个 Rust 核心：介绍每个应用如何解锁，以及自动填充和通行密钥可在哪里使用。">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/zh-hans/"}, {"@type": "ListItem", "position": 2, "name": "文档", "item": "https://getplaintext.org/zh-hans/docs/"}, {"@type": "ListItem", "position": 3, "name": "应用", "item": "https://getplaintext.org/zh-hans/docs/apps/"}], "inLanguage": "zh-Hans"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/zh-hans/"}, {"@type": "ListItem", "position": 2, "name": "文档", "item": "https://getplaintext.org/zh-hans/docs/"}, {"@type": "ListItem", "position": 3, "name": "密码管理器应用", "item": "https://getplaintext.org/zh-hans/docs/apps/"}], "inLanguage": "zh-Hans"}
 </script>
 </head>
 <body>
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="Face ID and Touch ID|AutoFill and passkeys on Apple devices|Android Keystore|UniFFI for Swift and Kotlin">
   <div class="dochead">
     <p class="kicker" data-calm><b>文档</b> &middot; 应用</p>
-    <h1 data-calm>每个应用都是原生应用，共用同一个 Rust 核心</h1>
-    <p data-calm>每个 Plaintext 应用都是其平台的原生应用，所有密码学运算都调用同一个 Rust 核心（在 iPhone、iPad、Mac 和 Android 上通过 UniFFI），因此需要审计的协议实现只有一份。</p>
+    <h1 data-calm>适用于 iPhone、Mac、Android、Windows 和 Linux 的原生密码管理器</h1>
+    <p data-calm>Plaintext 密码管理器的每个应用都是其平台的原生应用，所有密码学运算都调用同一个 Rust 核心（在 iPhone、iPad、Mac 和 Android 上通过 UniFFI），因此需要审计的协议实现只有一份。</p>
   </div>
   <nav class="toc" aria-label="文档">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/zh-hans/docs/self-hosting/">自托管</a></li>
       <li><a href="/zh-hans/docs/apps/" aria-current="page">应用</a></li>
       <li><a href="/zh-hans/docs/extension/">浏览器扩展</a></li>
+      <li><a href="/zh-hans/docs/import/">导入</a></li>
       <li><a href="/zh-hans/docs/cli/">命令行</a></li>
       <li><a href="/zh-hans/docs/sharing/">共享</a></li>
       <li><a href="/zh-hans/docs/agents/">智能体与 MCP</a></li>
@@ -180,6 +181,9 @@ git config --global commit.gpgsign true</code></pre>
 <li>在账户下查看你的 Plaintext Cloud 方案，在商店允许的情况下还可以直接订阅。</li>
 </ul>
 <p><a href="https://git.borodutch.com/backmeupplz/plaintext/src/branch/main/PARITY.md">PARITY.md</a> 列出了每一项功能以及具备该功能的应用。</p>
+
+<h2 id="related">接下来看什么</h2>
+<p>在浏览器中，<a href="/zh-hans/docs/extension/">密码管理器扩展</a>会填充你的登录信息；导入指南则介绍如何<a href="/zh-hans/docs/import/">从 1Password 或 Bitwarden 迁移你的密码</a>。</p>
     <nav class="next" aria-label="上一页和下一页"><a href="/zh-hans/docs/self-hosting/">&larr; 自托管</a><a href="/zh-hans/docs/extension/">浏览器扩展 &rarr;</a></nav>
   </article>
 </main>

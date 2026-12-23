@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Compartir · Documentación de Plaintext</title>
-<meta name="description" content="Comparte bóvedas de Plaintext con roles y caducidad mediante listas de miembros firmadas y encadenadas con hashes, verifica personas por huella de la clave o invitación, envía elementos y crea enlaces para compartir que se descifran en el navegador.">
+<title>Compartir contraseñas con la familia o un equipo · Plaintext</title>
+<meta name="description" content="Comparte contraseñas en familia o equipo: bóvedas con roles y caducidad, un elemento o un enlace temporal. El servidor los guarda solo como texto cifrado.">
 <link rel="canonical" href="https://getplaintext.org/es/docs/sharing/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/sharing/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/es/docs/sharing/">
-<meta property="og:title" content="Compartir · Documentación de Plaintext">
-<meta property="og:description" content="Comparte bóvedas de Plaintext con roles y caducidad mediante listas de miembros firmadas y encadenadas con hashes, verifica personas por huella de la clave o invitación, envía elementos y crea enlaces para compartir que se descifran en el navegador.">
+<meta property="og:title" content="Compartir contraseñas con la familia o un equipo · Plaintext">
+<meta property="og:description" content="Comparte contraseñas en familia o equipo: bóvedas con roles y caducidad, un elemento o un enlace temporal. El servidor los guarda solo como texto cifrado.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/es/"}, {"@type": "ListItem", "position": 2, "name": "Documentación", "item": "https://getplaintext.org/es/docs/"}, {"@type": "ListItem", "position": 3, "name": "Compartir", "item": "https://getplaintext.org/es/docs/sharing/"}], "inLanguage": "es"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/es/"}, {"@type": "ListItem", "position": 2, "name": "Documentación", "item": "https://getplaintext.org/es/docs/"}, {"@type": "ListItem", "position": 3, "name": "Compartir contraseñas", "item": "https://getplaintext.org/es/docs/sharing/"}], "inLanguage": "es"}
 </script>
 </head>
 <body>
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="lector, editor, propietario|--expires 30d|listas de miembros firmadas|compara huellas de claves|la clave queda en el fragmento">
   <div class="dochead">
     <p class="kicker" data-calm><b>documentación</b> &middot; compartir</p>
-    <h1 data-calm>Puedes compartir sin confiar en el servidor</h1>
-    <p data-calm>Plaintext comparte bóvedas, elementos sueltos y enlaces de forma que el servidor entrega datos sellados sin poder añadir a nadie, sustituir las claves de alguien que hayas verificado ni leer lo que transporta.</p>
+    <h1 data-calm>Comparte contraseñas con tu familia o tu equipo sin confiar en el servidor</h1>
+    <p data-calm>Plaintext te permite compartir contraseñas como bóvedas enteras, elementos sueltos y enlaces, de forma que el servidor entrega datos sellados sin poder añadir a nadie, sustituir las claves de alguien que hayas verificado ni leer lo que transporta.</p>
   </div>
   <nav class="toc" aria-label="Documentación">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/es/docs/self-hosting/">Autoalojamiento</a></li>
       <li><a href="/es/docs/apps/">Aplicaciones</a></li>
       <li><a href="/es/docs/extension/">Extensión</a></li>
+      <li><a href="/es/docs/import/">Importar</a></li>
       <li><a href="/es/docs/cli/">Línea de comandos</a></li>
       <li><a href="/es/docs/sharing/" aria-current="page">Compartir</a></li>
       <li><a href="/es/docs/agents/">Agentes y MCP</a></li>
@@ -141,6 +142,9 @@ plaintext vault revoke Family carol</code></pre>
 
 <h2 id="audit">Registro de auditoría</h2>
 <p><code>plaintext vault audit VAULT</code> muestra a los propietarios de una bóveda las últimas mil entradas de su registro de auditoría, incluidas cada lectura de un agente y cada escritura.</p>
+
+<h2 id="related">Por dónde seguir</h2>
+<p>También puedes <a href="/es/docs/agents/">dar a un agente de IA su propio acceso a una bóveda</a>, y la página sobre <a href="/es/docs/security/">cómo funciona el cifrado poscuántico</a> explica las claves que hay detrás de una bóveda compartida.</p>
     <nav class="next" aria-label="Anterior y siguiente"><a href="/es/docs/cli/">&larr; Línea de comandos</a><a href="/es/docs/agents/">Agentes y MCP &rarr;</a></nav>
   </article>
 </main>

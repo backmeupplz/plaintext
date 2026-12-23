@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Delen · Plaintext-docs</title>
-<meta name="description" content="Deel Plaintext-kluizen met rollen en vervaldatums via ondertekende ledenlijsten met hashketen, verifieer personen met een sleutelvingerafdruk of uitnodiging, stuur losse items naar een inbox en maak deellinks die in de browser ontsleutelen.">
+<title>Wachtwoorden delen met je gezin of team · Plaintext</title>
+<meta name="description" content="Deel wachtwoorden met gezin of team: kluizen met rollen en vervaldatum, losse items, tijdelijke links. De server bewaart items alleen als versleutelde tekst.">
 <link rel="canonical" href="https://getplaintext.org/nl/docs/sharing/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/sharing/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/nl/docs/sharing/">
-<meta property="og:title" content="Delen · Plaintext-docs">
-<meta property="og:description" content="Deel Plaintext-kluizen met rollen en vervaldatums via ondertekende ledenlijsten met hashketen, verifieer personen met een sleutelvingerafdruk of uitnodiging, stuur losse items naar een inbox en maak deellinks die in de browser ontsleutelen.">
+<meta property="og:title" content="Wachtwoorden delen met je gezin of team · Plaintext">
+<meta property="og:description" content="Deel wachtwoorden met gezin of team: kluizen met rollen en vervaldatum, losse items, tijdelijke links. De server bewaart items alleen als versleutelde tekst.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/nl/"}, {"@type": "ListItem", "position": 2, "name": "Docs", "item": "https://getplaintext.org/nl/docs/"}, {"@type": "ListItem", "position": 3, "name": "Delen", "item": "https://getplaintext.org/nl/docs/sharing/"}], "inLanguage": "nl"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/nl/"}, {"@type": "ListItem", "position": 2, "name": "Docs", "item": "https://getplaintext.org/nl/docs/"}, {"@type": "ListItem", "position": 3, "name": "Wachtwoorden delen", "item": "https://getplaintext.org/nl/docs/sharing/"}], "inLanguage": "nl"}
 </script>
 </head>
 <body>
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="lezer, schrijver, eigenaar|--expires 30d|ondertekende ledenlijsten met hashketen|vergelijk sleutelvingerafdrukken|de sleutel blijft in het fragment">
   <div class="dochead">
     <p class="kicker" data-calm><b>docs</b> &middot; delen</p>
-    <h1 data-calm>Je kunt delen zonder de server te vertrouwen</h1>
-    <p data-calm>Plaintext deelt kluizen, losse items en links zo dat de server verzegelde gegevens doorgeeft zonder dat hij iemand kan toevoegen, de sleutels kan verwisselen van iemand die je hebt geverifieerd of kan lezen wat hij doorgeeft.</p>
+    <h1 data-calm>Wachtwoorden delen met je gezin of team zonder de server te vertrouwen</h1>
+    <p data-calm>Met Plaintext deel je wachtwoorden als hele kluizen, losse items en links, zo dat de server verzegelde gegevens doorgeeft zonder dat hij iemand kan toevoegen, de sleutels kan verwisselen van iemand die je hebt geverifieerd of kan lezen wat hij doorgeeft.</p>
   </div>
   <nav class="toc" aria-label="Docs">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/nl/docs/self-hosting/">Zelf hosten</a></li>
       <li><a href="/nl/docs/apps/">Apps</a></li>
       <li><a href="/nl/docs/extension/">Extensie</a></li>
+      <li><a href="/nl/docs/import/">Importeren</a></li>
       <li><a href="/nl/docs/cli/">Opdrachtregel</a></li>
       <li><a href="/nl/docs/sharing/" aria-current="page">Delen</a></li>
       <li><a href="/nl/docs/agents/">Agents en MCP</a></li>
@@ -141,6 +142,9 @@ plaintext vault revoke Family carol</code></pre>
 
 <h2 id="audit">Auditlog</h2>
 <p><code>plaintext vault audit VAULT</code> toont de eigenaars van een kluis de laatste duizend regels van het auditlog, inclusief elke leesactie van een agent en elke schrijfactie.</p>
+
+<h2 id="related">Hoe nu verder</h2>
+<p>Je kunt ook <a href="/nl/docs/agents/">een AI-agent eigen toegang tot een kluis geven</a>, en onder <a href="/nl/docs/security/">Zo werkt de post-kwantum versleuteling</a> lees je over de sleutels achter een gedeelde kluis.</p>
     <nav class="next" aria-label="Vorige en volgende"><a href="/nl/docs/cli/">&larr; Opdrachtregel</a><a href="/nl/docs/agents/">Agents en MCP &rarr;</a></nav>
   </article>
 </main>

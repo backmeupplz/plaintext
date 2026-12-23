@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Dokumentacja Plaintext</title>
-<meta name="description" content="Jak działa Plaintext i od czego zacząć: uruchom własny serwer, zainstaluj wiersz poleceń, korzystaj z aplikacji i rozszerzenia, daj agentom AI własny dostęp i poznaj model bezpieczeństwa.">
+<title>Dokumentacja Plaintext: konfiguracja menedżera haseł i własny serwer</title>
+<meta name="description" content="Jak skonfigurować menedżer haseł Plaintext: własny serwer, aplikacje i rozszerzenie przeglądarki, przeniesienie sejfu, udostępnianie i podłączenie agentów AI.">
 <link rel="canonical" href="https://getplaintext.org/pl/docs/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/pl/docs/">
-<meta property="og:title" content="Dokumentacja Plaintext">
-<meta property="og:description" content="Jak działa Plaintext i od czego zacząć: uruchom własny serwer, zainstaluj wiersz poleceń, korzystaj z aplikacji i rozszerzenia, daj agentom AI własny dostęp i poznaj model bezpieczeństwa.">
+<meta property="og:title" content="Dokumentacja Plaintext: konfiguracja menedżera haseł i własny serwer">
+<meta property="og:description" content="Jak skonfigurować menedżer haseł Plaintext: własny serwer, aplikacje i rozszerzenie przeglądarki, przeniesienie sejfu, udostępnianie i podłączenie agentów AI.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="serwer widzi tylko szyfrogram|haslo + tajny klucz|jeden rdzeń rust w każdym kliencie|wlasny serwer lub plaintext cloud">
   <div class="dochead">
     <p class="kicker" data-calm><b>dokumentacja</b> &middot; przegląd</p>
-    <h1 data-calm>Dokumentacja Plaintext</h1>
-    <p data-calm>Plaintext to postkwantowy menedżer haseł szyfrowany end-to-end, zaprojektowany dla serwera, któremu nie musisz ufać. Te strony wyjaśniają, jak go uruchomić, jak korzystać z każdego klienta i jak chroni Twoje sejfy.</p>
+    <h1 data-calm>Skonfiguruj menedżer haseł i uruchom go na własnym serwerze</h1>
+    <p data-calm>Plaintext to postkwantowy menedżer haseł szyfrowany end-to-end, zaprojektowany dla serwera, któremu nie musisz ufać. Te strony pokazują, jak skonfigurować go na swoich urządzeniach, uruchomić własny serwer, przenieść hasła i jak chroni on Twoje sejfy.</p>
   </div>
   <nav class="toc" aria-label="Dokumentacja">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/pl/docs/self-hosting/">Własny serwer</a></li>
       <li><a href="/pl/docs/apps/">Aplikacje</a></li>
       <li><a href="/pl/docs/extension/">Rozszerzenie</a></li>
+      <li><a href="/pl/docs/import/">Import</a></li>
       <li><a href="/pl/docs/cli/">Wiersz poleceń</a></li>
       <li><a href="/pl/docs/sharing/">Udostępnianie</a></li>
       <li><a href="/pl/docs/agents/">Agenci i MCP</a></li>
@@ -121,8 +122,9 @@
 <ul class="cards">
   <li><a href="/pl/docs/self-hosting/"><b>Własny serwer</b>Uruchom serwer jednym poleceniem Dockera, nadaj mu adres i zadbaj o kopie zapasowe.</a></li>
   <li><a href="/pl/docs/cli/"><b>Wiersz poleceń</b>Zainstaluj <code>plaintext</code>, zarejestruj się, dodawaj i wyszukuj elementy oraz odblokowuj kluczem bezpieczeństwa.</a></li>
-  <li><a href="/pl/docs/apps/"><b>Aplikacje</b>Co potrafią aplikacje na iPhone’a, iPada, Maca i Androida i jak się odblokowują.</a></li>
-  <li><a href="/pl/docs/extension/"><b>Rozszerzenie przeglądarki</b>Wypełnianie danych logowania w Chrome i Firefoksie oraz to, co przechowuje rozszerzenie.</a></li>
+  <li><a href="/pl/docs/apps/"><b>Aplikacje</b>Co potrafią aplikacje na iPhone’a, iPada, Maca, Androida, Windows i Linuksa i jak się odblokowują.</a></li>
+  <li><a href="/pl/docs/extension/"><b>Rozszerzenie przeglądarki</b>Wypełnianie danych logowania w Chrome, Edge i Safari oraz to, co przechowuje rozszerzenie.</a></li>
+  <li><a href="/pl/docs/import/"><b>Import</b>Przenosiny z 1Password, Bitwarden, LastPass lub Chrome i to, co zostaje przeniesione.</a></li>
   <li><a href="/pl/docs/sharing/"><b>Udostępnianie</b>Sejfy z rolami i datą wygaśnięcia, weryfikacja osób, elementy w skrzynce odbiorczej i linki.</a></li>
   <li><a href="/pl/docs/agents/"><b>Agenci i MCP</b>Konta dla skryptów i agentów AI, odwołania do sekretów i serwer MCP.</a></li>
   <li><a href="/pl/docs/security/"><b>Model bezpieczeństwa</b>Model zagrożeń, klucze, konstrukcja postkwantowa i znane ograniczenia.</a></li>

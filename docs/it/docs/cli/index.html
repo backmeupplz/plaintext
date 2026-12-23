@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Riga di comando · Documentazione di Plaintext</title>
-<meta name="description" content="Installa la riga di comando plaintext su macOS, Linux o Windows, verifica una release, registrati, gestisci elementi, casseforti e account, sblocca per terminale e usa una chiave di sicurezza FIDO2.">
+<title>Password manager da riga di comando per script e CI · Plaintext</title>
+<meta name="description" content="Un password manager da riga di comando per macOS, Linux e Windows: come installarlo, verificare una release, sbloccarlo e dare chiavi agente a script e CI.">
 <link rel="canonical" href="https://getplaintext.org/it/docs/cli/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/cli/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/it/docs/cli/">
-<meta property="og:title" content="Riga di comando · Documentazione di Plaintext">
-<meta property="og:description" content="Installa la riga di comando plaintext su macOS, Linux o Windows, verifica una release, registrati, gestisci elementi, casseforti e account, sblocca per terminale e usa una chiave di sicurezza FIDO2.">
+<meta property="og:title" content="Password manager da riga di comando per script e CI · Plaintext">
+<meta property="og:description" content="Un password manager da riga di comando per macOS, Linux e Windows: come installarlo, verificare una release, sbloccarlo e dare chiavi agente a script e CI.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/it/"}, {"@type": "ListItem", "position": 2, "name": "Documentazione", "item": "https://getplaintext.org/it/docs/"}, {"@type": "ListItem", "position": 3, "name": "Riga di comando", "item": "https://getplaintext.org/it/docs/cli/"}], "inLanguage": "it"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/it/"}, {"@type": "ListItem", "position": 2, "name": "Documentazione", "item": "https://getplaintext.org/it/docs/"}, {"@type": "ListItem", "position": 3, "name": "Password manager da riga di comando", "item": "https://getplaintext.org/it/docs/cli/"}], "inLanguage": "it"}
 </script>
 </head>
 <body>
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="plaintext get github|plaintext unlock|plaintext key add yubikey|ssh-keygen -Y verify|SHA256SUMS.sig">
   <div class="dochead">
     <p class="kicker" data-calm><b>documentazione</b> &middot; riga di comando</p>
-    <h1 data-calm>La tua cassaforte funziona dal terminale con il comando plaintext</h1>
-    <p data-calm>La riga di comando copre tutto, dalla registrazione e la condivisione delle casseforti fino agli agenti e alle importazioni, e conserva la tua chiave segreta e la sessione nel portachiavi del sistema operativo.</p>
+    <h1 data-calm>Un password manager da riga di comando per il terminale, gli script e la CI</h1>
+    <p data-calm>La riga di comando copre tutto, dalla registrazione e la condivisione delle casseforti fino agli agenti e alle importazioni, e conserva la tua chiave segreta e la sessione nel portachiavi del sistema operativo. Gli script e i job di CI ricevono una propria chiave dell’agente al posto della tua sessione.</p>
   </div>
   <nav class="toc" aria-label="Documentazione">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/it/docs/self-hosting/">Self-hosting</a></li>
       <li><a href="/it/docs/apps/">App</a></li>
       <li><a href="/it/docs/extension/">Estensione</a></li>
+      <li><a href="/it/docs/import/">Importazione</a></li>
       <li><a href="/it/docs/cli/" aria-current="page">Riga di comando</a></li>
       <li><a href="/it/docs/sharing/">Condivisione</a></li>
       <li><a href="/it/docs/agents/">Agenti e MCP</a></li>
@@ -207,7 +208,10 @@ plaintext ssh-agent --approve once          <span class="c"># ask once per key i
 </tbody>
 </table>
 <p>Ogni comando ha <code>--help</code>. Quando cambi la password con <code>plaintext passwd</code>, aggiorna anche il login salvato nella tua cassaforte dell’account, perché non viene aggiornato automaticamente.</p>
-    <nav class="next" aria-label="Pagina precedente e successiva"><a href="/it/docs/extension/">&larr; Estensione</a><a href="/it/docs/sharing/">Condivisione &rarr;</a></nav>
+
+<h2 id="related">Dove proseguire</h2>
+<p>Per affidare segreti a uno script, a un job di CI o a un modello, <a href="/it/docs/agents/">dagli un account tutto suo nel password manager</a>, e per tenere le casseforti sulla tua macchina, <a href="/it/docs/self-hosting/">ospita il password manager sul tuo server</a>.</p>
+    <nav class="next" aria-label="Pagina precedente e successiva"><a href="/it/docs/import/">&larr; Importazione</a><a href="/it/docs/sharing/">Condivisione &rarr;</a></nav>
   </article>
 </main>
 

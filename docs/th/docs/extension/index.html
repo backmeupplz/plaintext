@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ส่วนขยาย · เอกสาร Plaintext</title>
-<meta name="description" content="ส่วนขยาย Plaintext สำหรับ Chrome และ Firefox รันแกน Rust ใน WebAssembly ป้อนข้อมูลเข้าสู่ระบบเฉพาะบนเว็บไซต์ที่ตรงกัน และปลดล็อกด้วยรหัสผ่าน คีย์ความปลอดภัย Touch ID หรือ Windows Hello">
+<title>ส่วนขยายตัวจัดการรหัสผ่านสำหรับ Chrome, Edge และ Safari · Plaintext</title>
+<meta name="description" content="ส่วนขยายตัวจัดการรหัสผ่านของ Plaintext ป้อนข้อมูลเข้าสู่ระบบใน Chrome, Edge, Brave และ Safari เฉพาะบนเว็บไซต์ที่ตรงกัน ใน Safari ส่วนขยายทำงานผ่านแอป Mac">
 <link rel="canonical" href="https://getplaintext.org/th/docs/extension/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/extension/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/th/docs/extension/">
-<meta property="og:title" content="ส่วนขยาย · เอกสาร Plaintext">
-<meta property="og:description" content="ส่วนขยาย Plaintext สำหรับ Chrome และ Firefox รันแกน Rust ใน WebAssembly ป้อนข้อมูลเข้าสู่ระบบเฉพาะบนเว็บไซต์ที่ตรงกัน และปลดล็อกด้วยรหัสผ่าน คีย์ความปลอดภัย Touch ID หรือ Windows Hello">
+<meta property="og:title" content="ส่วนขยายตัวจัดการรหัสผ่านสำหรับ Chrome, Edge และ Safari · Plaintext">
+<meta property="og:description" content="ส่วนขยายตัวจัดการรหัสผ่านของ Plaintext ป้อนข้อมูลเข้าสู่ระบบใน Chrome, Edge, Brave และ Safari เฉพาะบนเว็บไซต์ที่ตรงกัน ใน Safari ส่วนขยายทำงานผ่านแอป Mac">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/th/"}, {"@type": "ListItem", "position": 2, "name": "เอกสาร", "item": "https://getplaintext.org/th/docs/"}, {"@type": "ListItem", "position": 3, "name": "ส่วนขยายเบราว์เซอร์", "item": "https://getplaintext.org/th/docs/extension/"}], "inLanguage": "th"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/th/"}, {"@type": "ListItem", "position": 2, "name": "เอกสาร", "item": "https://getplaintext.org/th/docs/"}, {"@type": "ListItem", "position": 3, "name": "ส่วนขยายตัวจัดการรหัสผ่าน", "item": "https://getplaintext.org/th/docs/extension/"}], "inLanguage": "th"}
 </script>
 </head>
 <body>
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="WebAssembly, the same core|eTLD+1 matching|https logins never fill on http|storage.session">
   <div class="dochead">
     <p class="kicker" data-calm><b>เอกสาร</b> &middot; ส่วนขยาย</p>
-    <h1 data-calm>ส่วนขยายป้อนข้อมูลเข้าสู่ระบบของคุณใน Chrome และ Firefox</h1>
-    <p data-calm>ส่วนขยายรันไคลเอนต์ Plaintext ตัวเดียวกับบรรทัดคำสั่ง ซึ่งคอมไพล์เป็น WebAssembly จึงตรวจสอบ รวมข้อมูล และป้องกันการย้อนเวอร์ชันได้เหมือนไคลเอนต์อื่นๆ ทุกประการ JavaScript มีหน้าที่เพียงย้ายไบต์และวาดป๊อปอัปเท่านั้น</p>
+    <h1 data-calm>ส่วนขยายตัวจัดการรหัสผ่านสำหรับ Chrome, Edge และ Safari</h1>
+    <p data-calm>ส่วนขยายของ Plaintext รันไคลเอนต์ตัวจัดการรหัสผ่านตัวเดียวกับบรรทัดคำสั่ง โดยคอมไพล์เป็น WebAssembly จึงตรวจสอบ ผสานข้อมูล และป้องกันการย้อนกลับไปใช้ข้อมูลเก่าได้เหมือนกับไคลเอนต์อื่นทุกตัว JavaScript ทำหน้าที่เพียงย้ายไบต์และวาดป๊อปอัป ส่วนใน Safari แอป Plaintext บน Mac ของคุณจะทำงานนี้แทนส่วนขยาย หลังจากคุณยืนยันด้วย Touch ID หรือรหัสผ่านของ Mac</p>
   </div>
   <nav class="toc" aria-label="เอกสาร">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/th/docs/self-hosting/">การโฮสต์เอง</a></li>
       <li><a href="/th/docs/apps/">แอป</a></li>
       <li><a href="/th/docs/extension/" aria-current="page">ส่วนขยาย</a></li>
+      <li><a href="/th/docs/import/">การนำเข้า</a></li>
       <li><a href="/th/docs/cli/">บรรทัดคำสั่ง</a></li>
       <li><a href="/th/docs/sharing/">การแชร์</a></li>
       <li><a href="/th/docs/agents/">เอเจนต์และ MCP</a></li>
@@ -134,7 +135,10 @@
 
 <h2 id="locking">การล็อก</h2>
 <p>ส่วนขยายจะล็อกหลังจากไม่มีการใช้งานตามเวลาที่คุณเลือก ค่าเริ่มต้นคือสิบนาที และเมื่อปิดเบราว์เซอร์ การล็อกจากส่วนขยายจะสิ้นสุดเซสชันบนเซิร์ฟเวอร์ด้วย แต่การปิดเบราว์เซอร์ทำเช่นนั้นไม่ได้ โทเค็นนั้นจึงหมดอายุตามกำหนดของเซิร์ฟเวอร์ แต่ไม่มีสำเนาของโทเค็นหลงเหลืออยู่บนอุปกรณ์ ข้อยกเว้นคือเซสชันของคีย์ความปลอดภัยเอง ซึ่งการล็อกจะไม่แตะต้อง และโทเค็นของเซสชันนั้นจะยังอยู่ในพื้นที่จัดเก็บของส่วนขยาย โดยผนึกไว้ด้วยเอาต์พุตของคีย์ จนกว่าคุณจะนำคีย์หรือบัญชีออกจากส่วนขยาย</p>
-    <nav class="next" aria-label="ก่อนหน้าและถัดไป"><a href="/th/docs/apps/">&larr; แอป</a><a href="/th/docs/cli/">บรรทัดคำสั่ง &rarr;</a></nav>
+
+<h2 id="related">อ่านอะไรต่อดี</h2>
+<p>จากหน้านี้ คุณ<a href="/th/docs/apps/">ติดตั้งแอปจัดการรหัสผ่านสำหรับโทรศัพท์และคอมพิวเตอร์</a> หรือ<a href="/th/docs/import/">ย้ายรหัสผ่านจาก 1Password หรือ Bitwarden</a> ได้</p>
+    <nav class="next" aria-label="ก่อนหน้าและถัดไป"><a href="/th/docs/apps/">&larr; แอป</a><a href="/th/docs/import/">การนำเข้า &rarr;</a></nav>
   </article>
 </main>
 

@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>分享 · Plaintext 文件</title>
-<meta name="description" content="在經過簽署、以雜湊鏈串連的成員名冊下，以角色和到期時間分享 Plaintext 保險庫，透過金鑰指紋或邀請驗證他人，把單一項目傳送到收件匣，並建立在瀏覽器中解密的分享連結。">
+<title>和家人或團隊分享密碼 · Plaintext</title>
+<meta name="description" content="透過具有角色和到期時間的保險庫，與家人或團隊分享密碼、傳送單一項目，或建立會到期的連結。伺服器只以密文形式儲存這些項目。">
 <link rel="canonical" href="https://getplaintext.org/zh-hant/docs/sharing/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/sharing/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_CN">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/zh-hant/docs/sharing/">
-<meta property="og:title" content="分享 · Plaintext 文件">
-<meta property="og:description" content="在經過簽署、以雜湊鏈串連的成員名冊下，以角色和到期時間分享 Plaintext 保險庫，透過金鑰指紋或邀請驗證他人，把單一項目傳送到收件匣，並建立在瀏覽器中解密的分享連結。">
+<meta property="og:title" content="和家人或團隊分享密碼 · Plaintext">
+<meta property="og:description" content="透過具有角色和到期時間的保險庫，與家人或團隊分享密碼、傳送單一項目，或建立會到期的連結。伺服器只以密文形式儲存這些項目。">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/zh-hant/"}, {"@type": "ListItem", "position": 2, "name": "文件", "item": "https://getplaintext.org/zh-hant/docs/"}, {"@type": "ListItem", "position": 3, "name": "分享", "item": "https://getplaintext.org/zh-hant/docs/sharing/"}], "inLanguage": "zh-Hant"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/zh-hant/"}, {"@type": "ListItem", "position": 2, "name": "文件", "item": "https://getplaintext.org/zh-hant/docs/"}, {"@type": "ListItem", "position": 3, "name": "分享密碼", "item": "https://getplaintext.org/zh-hant/docs/sharing/"}], "inLanguage": "zh-Hant"}
 </script>
 </head>
 <body>
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="reader, writer, owner|--expires 30d|signed, hash-chained rosters|compare fingerprints|the key stays in the fragment">
   <div class="dochead">
     <p class="kicker" data-calm><b>文件</b> &middot; 分享</p>
-    <h1 data-calm>你可以在不信任伺服器的情況下分享</h1>
-    <p data-calm>Plaintext 分享保險庫、單一項目和連結的方式，讓伺服器只負責轉送密封的資料，而無法加入任何人、替換任何你已驗證過的人的金鑰，也無法讀取它所轉送的內容。</p>
+    <h1 data-calm>不必信任伺服器，也能和家人或團隊分享密碼</h1>
+    <p data-calm>Plaintext 讓你能以整個保險庫、單一項目和連結的形式分享密碼，伺服器只負責轉送密封的資料，既無法把任何人加進來，也無法替換任何你已驗證過的人的金鑰，也無法讀取它所轉送的內容。</p>
   </div>
   <nav class="toc" aria-label="文件">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/zh-hant/docs/self-hosting/">自架</a></li>
       <li><a href="/zh-hant/docs/apps/">應用程式</a></li>
       <li><a href="/zh-hant/docs/extension/">擴充功能</a></li>
+      <li><a href="/zh-hant/docs/import/">匯入</a></li>
       <li><a href="/zh-hant/docs/cli/">命令列</a></li>
       <li><a href="/zh-hant/docs/sharing/" aria-current="page">分享</a></li>
       <li><a href="/zh-hant/docs/agents/">代理程式與 MCP</a></li>
@@ -141,6 +142,9 @@ plaintext vault revoke Family carol</code></pre>
 
 <h2 id="audit">稽核記錄</h2>
 <p><code>plaintext vault audit VAULT</code> 會向保險庫的擁有者顯示其稽核記錄的最後一千筆項目，包括代理程式的每一次讀取和每一次寫入。</p>
+
+<h2 id="related">接下來看什麼</h2>
+<p>你也可以<a href="/zh-hant/docs/agents/">讓 AI 代理程式擁有自己的保險庫存取權</a>，而<a href="/zh-hant/docs/security/">後量子加密的運作方式</a>說明了分享的保險庫背後的金鑰。</p>
     <nav class="next" aria-label="上一頁和下一頁"><a href="/zh-hant/docs/cli/">&larr; 命令列</a><a href="/zh-hant/docs/agents/">代理程式與 MCP &rarr;</a></nav>
   </article>
 </main>

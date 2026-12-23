@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Расширение для браузера · Документация Plaintext</title>
-<meta name="description" content="Расширение Plaintext для Chrome и Firefox запускает ядро на Rust в WebAssembly, заполняет логины только на подходящем сайте и разблокируется паролем, ключом безопасности, Touch ID или Windows Hello.">
+<title>Менеджер паролей: расширение для Chrome, Edge и Safari · Plaintext</title>
+<meta name="description" content="Расширение менеджера паролей Plaintext заполняет логины в Chrome, Edge, Brave и Safari, только на подходящем сайте. В Safari работает через приложение для Mac.">
 <link rel="canonical" href="https://getplaintext.org/ru/docs/extension/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/extension/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/ru/docs/extension/">
-<meta property="og:title" content="Расширение для браузера · Документация Plaintext">
-<meta property="og:description" content="Расширение Plaintext для Chrome и Firefox запускает ядро на Rust в WebAssembly, заполняет логины только на подходящем сайте и разблокируется паролем, ключом безопасности, Touch ID или Windows Hello.">
+<meta property="og:title" content="Менеджер паролей: расширение для Chrome, Edge и Safari · Plaintext">
+<meta property="og:description" content="Расширение менеджера паролей Plaintext заполняет логины в Chrome, Edge, Brave и Safari, только на подходящем сайте. В Safari работает через приложение для Mac.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/ru/"}, {"@type": "ListItem", "position": 2, "name": "Документация", "item": "https://getplaintext.org/ru/docs/"}, {"@type": "ListItem", "position": 3, "name": "Расширение для браузера", "item": "https://getplaintext.org/ru/docs/extension/"}], "inLanguage": "ru"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/ru/"}, {"@type": "ListItem", "position": 2, "name": "Документация", "item": "https://getplaintext.org/ru/docs/"}, {"@type": "ListItem", "position": 3, "name": "Расширение менеджера паролей", "item": "https://getplaintext.org/ru/docs/extension/"}], "inLanguage": "ru"}
 </script>
 </head>
 <body>
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="WebAssembly, the same core|eTLD+1 matching|https logins never fill on http|storage.session">
   <div class="dochead">
     <p class="kicker" data-calm><b>документация</b> &middot; расширение</p>
-    <h1 data-calm>Расширение заполняет ваши логины в Chrome и Firefox</h1>
-    <p data-calm>Расширение запускает тот же клиент Plaintext, что и командная строка, скомпилированный в WebAssembly, поэтому оно проверяет, объединяет и защищает от отката ровно так же, как любой другой клиент. JavaScript лишь передает байты и рисует всплывающее окно.</p>
+    <h1 data-calm>Расширение менеджера паролей для Chrome, Edge и Safari</h1>
+    <p data-calm>В расширении Plaintext работает тот же клиент менеджера паролей, что и в командной строке, скомпилированный в WebAssembly, поэтому оно проверяет данные, объединяет их и защищает от отката точно так же, как любой другой клиент. JavaScript только передает байты и рисует всплывающее окно. В Safari вместо расширения это делает приложение Plaintext на вашем Mac после подтверждения через Touch ID или паролем Mac.</p>
   </div>
   <nav class="toc" aria-label="Документация">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/ru/docs/self-hosting/">Собственный сервер</a></li>
       <li><a href="/ru/docs/apps/">Приложения</a></li>
       <li><a href="/ru/docs/extension/" aria-current="page">Расширение</a></li>
+      <li><a href="/ru/docs/import/">Импорт</a></li>
       <li><a href="/ru/docs/cli/">Командная строка</a></li>
       <li><a href="/ru/docs/sharing/">Общий доступ</a></li>
       <li><a href="/ru/docs/agents/">Агенты и MCP</a></li>
@@ -134,7 +135,10 @@
 
 <h2 id="locking">Блокировка</h2>
 <p>Расширение блокируется после выбранного вами времени бездействия (по умолчанию десять минут) и при закрытии браузера. Блокировка из расширения завершает и сеанс на сервере. Закрытие браузера этого сделать не может, поэтому токен истекает по расписанию сервера, но ни одной его копии на устройстве не остается. Исключение — собственный сеанс ключа безопасности: блокировка его не трогает, а его токен остается в хранилище расширения, запечатанный выходом ключа, пока вы не удалите ключ или аккаунт из расширения.</p>
-    <nav class="next" aria-label="Предыдущая и следующая страницы"><a href="/ru/docs/apps/">&larr; Приложения</a><a href="/ru/docs/cli/">Командная строка &rarr;</a></nav>
+
+<h2 id="related">Что дальше</h2>
+<p>Теперь можно <a href="/ru/docs/apps/">установить приложения менеджера паролей на телефон и компьютер</a> или <a href="/ru/docs/import/">перенести пароли из 1Password или Bitwarden</a>.</p>
+    <nav class="next" aria-label="Предыдущая и следующая страницы"><a href="/ru/docs/apps/">&larr; Приложения</a><a href="/ru/docs/import/">Импорт &rarr;</a></nav>
   </article>
 </main>
 

@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Línea de comandos · Documentación de Plaintext</title>
-<meta name="description" content="Instala la línea de comandos plaintext en macOS, Linux o Windows, verifica una versión, regístrate, gestiona elementos, bóvedas y cuentas, desbloquea por terminal y usa una llave FIDO2.">
+<title>Gestor de contraseñas de línea de comandos para scripts y CI · Plaintext</title>
+<meta name="description" content="Gestor de contraseñas de línea de comandos para macOS, Linux y Windows: instalarlo, verificar una versión, desbloquearlo y dar claves de agente a scripts y CI.">
 <link rel="canonical" href="https://getplaintext.org/es/docs/cli/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/cli/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/es/docs/cli/">
-<meta property="og:title" content="Línea de comandos · Documentación de Plaintext">
-<meta property="og:description" content="Instala la línea de comandos plaintext en macOS, Linux o Windows, verifica una versión, regístrate, gestiona elementos, bóvedas y cuentas, desbloquea por terminal y usa una llave FIDO2.">
+<meta property="og:title" content="Gestor de contraseñas de línea de comandos para scripts y CI · Plaintext">
+<meta property="og:description" content="Gestor de contraseñas de línea de comandos para macOS, Linux y Windows: instalarlo, verificar una versión, desbloquearlo y dar claves de agente a scripts y CI.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/es/"}, {"@type": "ListItem", "position": 2, "name": "Documentación", "item": "https://getplaintext.org/es/docs/"}, {"@type": "ListItem", "position": 3, "name": "Línea de comandos", "item": "https://getplaintext.org/es/docs/cli/"}], "inLanguage": "es"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/es/"}, {"@type": "ListItem", "position": 2, "name": "Documentación", "item": "https://getplaintext.org/es/docs/"}, {"@type": "ListItem", "position": 3, "name": "Gestor de contraseñas de línea de comandos", "item": "https://getplaintext.org/es/docs/cli/"}], "inLanguage": "es"}
 </script>
 </head>
 <body>
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="plaintext get github|plaintext unlock|plaintext key add yubikey|ssh-keygen -Y verify|SHA256SUMS.sig">
   <div class="dochead">
     <p class="kicker" data-calm><b>documentación</b> &middot; línea de comandos</p>
-    <h1 data-calm>Tu bóveda funciona desde la terminal con el comando plaintext</h1>
-    <p data-calm>La línea de comandos lo abarca todo, desde el registro y la compartición de bóvedas hasta los agentes y las importaciones, y guarda tu clave secreta y tu sesión en el llavero del sistema operativo.</p>
+    <h1 data-calm>Un gestor de contraseñas de línea de comandos para tu terminal, tus scripts y la CI</h1>
+    <p data-calm>La línea de comandos lo abarca todo, desde el registro y la compartición de bóvedas hasta los agentes y las importaciones, y guarda tu clave secreta y tu sesión en el llavero del sistema operativo. Los scripts y los trabajos de CI reciben su propia clave de agente en lugar de tu sesión.</p>
   </div>
   <nav class="toc" aria-label="Documentación">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/es/docs/self-hosting/">Autoalojamiento</a></li>
       <li><a href="/es/docs/apps/">Aplicaciones</a></li>
       <li><a href="/es/docs/extension/">Extensión</a></li>
+      <li><a href="/es/docs/import/">Importar</a></li>
       <li><a href="/es/docs/cli/" aria-current="page">Línea de comandos</a></li>
       <li><a href="/es/docs/sharing/">Compartir</a></li>
       <li><a href="/es/docs/agents/">Agentes y MCP</a></li>
@@ -207,7 +208,10 @@ plaintext ssh-agent --approve once          <span class="c"># ask once per key i
 </tbody>
 </table>
 <p>Cada comando tiene <code>--help</code>. Cuando cambies tu contraseña con <code>plaintext passwd</code>, actualiza también la credencial guardada en tu bóveda de la cuenta, porque no se actualiza sola.</p>
-    <nav class="next" aria-label="Anterior y siguiente"><a href="/es/docs/extension/">&larr; Extensión</a><a href="/es/docs/sharing/">Compartir &rarr;</a></nav>
+
+<h2 id="related">Por dónde seguir</h2>
+<p>Para entregar secretos a un script, un trabajo de CI o un modelo, <a href="/es/docs/agents/">dale su propia cuenta en el gestor de contraseñas</a>, y para guardar las bóvedas en tu propia máquina, <a href="/es/docs/self-hosting/">aloja el gestor de contraseñas en tu propio servidor</a>.</p>
+    <nav class="next" aria-label="Anterior y siguiente"><a href="/es/docs/import/">&larr; Importar</a><a href="/es/docs/sharing/">Compartir &rarr;</a></nav>
   </article>
 </main>
 

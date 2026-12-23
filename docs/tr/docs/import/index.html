@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="tr" data-copied="Panoya kopyalandı">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1Password’den ya da Bitwarden’dan Plaintext’e geçiş</title>
+<meta name="description" content="1Password, Bitwarden, LastPass ya da Chrome parolaları Plaintext’e nasıl aktarılır: test edilen adımlar, aktarılanlar, geride kalanlar ve öğe sayıları.">
+<link rel="canonical" href="https://getplaintext.org/tr/docs/import/">
+<!-- hreflang -->
+<link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/import/">
+<link rel="alternate" hreflang="ar" href="https://getplaintext.org/ar/docs/import/">
+<link rel="alternate" hreflang="de" href="https://getplaintext.org/de/docs/import/">
+<link rel="alternate" hreflang="es" href="https://getplaintext.org/es/docs/import/">
+<link rel="alternate" hreflang="fr" href="https://getplaintext.org/fr/docs/import/">
+<link rel="alternate" hreflang="hi" href="https://getplaintext.org/hi/docs/import/">
+<link rel="alternate" hreflang="id" href="https://getplaintext.org/id/docs/import/">
+<link rel="alternate" hreflang="it" href="https://getplaintext.org/it/docs/import/">
+<link rel="alternate" hreflang="ja" href="https://getplaintext.org/ja/docs/import/">
+<link rel="alternate" hreflang="ko" href="https://getplaintext.org/ko/docs/import/">
+<link rel="alternate" hreflang="nl" href="https://getplaintext.org/nl/docs/import/">
+<link rel="alternate" hreflang="pl" href="https://getplaintext.org/pl/docs/import/">
+<link rel="alternate" hreflang="pt-BR" href="https://getplaintext.org/pt-br/docs/import/">
+<link rel="alternate" hreflang="pt-PT" href="https://getplaintext.org/pt-pt/docs/import/">
+<link rel="alternate" hreflang="ru" href="https://getplaintext.org/ru/docs/import/">
+<link rel="alternate" hreflang="sv" href="https://getplaintext.org/sv/docs/import/">
+<link rel="alternate" hreflang="th" href="https://getplaintext.org/th/docs/import/">
+<link rel="alternate" hreflang="tr" href="https://getplaintext.org/tr/docs/import/">
+<link rel="alternate" hreflang="uk" href="https://getplaintext.org/uk/docs/import/">
+<link rel="alternate" hreflang="vi" href="https://getplaintext.org/vi/docs/import/">
+<link rel="alternate" hreflang="zh-Hans" href="https://getplaintext.org/zh-hans/docs/import/">
+<link rel="alternate" hreflang="zh-Hant" href="https://getplaintext.org/zh-hant/docs/import/">
+<link rel="alternate" hreflang="x-default" href="https://getplaintext.org/docs/import/">
+<!-- /hreflang -->
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfbf8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111110" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" href="/fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/instrument-serif-italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css?v=4">
+<script type="module" src="/field.js?v=4"></script>
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Plaintext">
+<meta property="og:locale" content="tr_TR">
+<!-- locales -->
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:locale:alternate" content="ar_AR">
+<meta property="og:locale:alternate" content="de_DE">
+<meta property="og:locale:alternate" content="es_ES">
+<meta property="og:locale:alternate" content="fr_FR">
+<meta property="og:locale:alternate" content="hi_IN">
+<meta property="og:locale:alternate" content="id_ID">
+<meta property="og:locale:alternate" content="it_IT">
+<meta property="og:locale:alternate" content="ja_JP">
+<meta property="og:locale:alternate" content="ko_KR">
+<meta property="og:locale:alternate" content="nl_NL">
+<meta property="og:locale:alternate" content="pl_PL">
+<meta property="og:locale:alternate" content="pt_BR">
+<meta property="og:locale:alternate" content="pt_PT">
+<meta property="og:locale:alternate" content="ru_RU">
+<meta property="og:locale:alternate" content="sv_SE">
+<meta property="og:locale:alternate" content="th_TH">
+<meta property="og:locale:alternate" content="uk_UA">
+<meta property="og:locale:alternate" content="vi_VN">
+<meta property="og:locale:alternate" content="zh_CN">
+<meta property="og:locale:alternate" content="zh_TW">
+<!-- /locales -->
+<meta property="og:url" content="https://getplaintext.org/tr/docs/import/">
+<meta property="og:title" content="1Password’den ya da Bitwarden’dan Plaintext’e geçiş">
+<meta property="og:description" content="1Password, Bitwarden, LastPass ya da Chrome parolaları Plaintext’e nasıl aktarılır: test edilen adımlar, aktarılanlar, geride kalanlar ve öğe sayıları.">
+<meta property="og:image" content="https://getplaintext.org/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Koyu bir sayfada, şifreli metin satırlarının üzerinde Plaintext logosu ve “Hiçbir sunucunun okuyamayacağı kuantum sonrası bir parola yöneticisi” yazısı.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://getplaintext.org/og.png">
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/tr/"}, {"@type": "ListItem", "position": 2, "name": "Belgeler", "item": "https://getplaintext.org/tr/docs/"}, {"@type": "ListItem", "position": 3, "name": "Parolalarınızı içe aktarın", "item": "https://getplaintext.org/tr/docs/import/"}], "inLanguage": "tr"}
+</script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "TechArticle", "headline": "1Password’den ya da Bitwarden’dan Plaintext’e geçiş: test edilen adımlar ve öğe sayıları", "description": "1Password, Bitwarden, LastPass ya da tarayıcı parolalarınızı Plaintext parola yöneticisine aktarın: nelerin gelip nelerin gelmediği, 2026-12-23 tarihinde Plaintext v0.1.13 ile test edildi.", "dateModified": "2026-12-23", "url": "https://getplaintext.org/tr/docs/import/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "tr"}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">İçeriğe geç</a>
+<div class="sky band" aria-hidden="true" data-density="0.8"></div>
+
+<header class="top" data-calm>
+  <a class="mark" href="/tr/" aria-label="Plaintext ana sayfası" translate="no">plain<span>text</span></a>
+  <nav aria-label="Site">
+    <a href="/tr/docs/">belgeler</a> <a href="/tr/docs/self-hosting/">kendi sunucunuz</a> <a href="/tr/docs/security/">güvenlik</a> <a href="https://git.borodutch.com/backmeupplz/plaintext">kaynak kod</a>
+  </nav>
+</header>
+
+<main id="main" class="docs" data-say="plaintext import 1pux export.1pux|içe aktarmadan önce içeriği görün|her kasa kendi adini korur|sonra şifrelenmemiş dosyayi silin">
+  <div class="dochead">
+    <p class="kicker" data-calm><b>belgeler</b> &middot; içe aktarma</p>
+    <h1 data-calm>1Password’den ya da Bitwarden’dan Plaintext’e geçiş</h1>
+    <p data-calm>1Password’den ya da Bitwarden’dan geçmek için orada bir dosya dışa aktarır, bu dosyayı herhangi bir Plaintext uygulamasında seçer ve içindekileri içe aktarırsınız. 2026-12-23 tarihinde Plaintext v0.1.13 ile test edildiğinde 1Password biçiminde 13 öğelik bir demo dosyası ve 7 öğelik bir Bitwarden dışa aktarması hiçbir öğe kaybolmadan aktarıldı; aynı adımlar LastPass, Chrome ve CSV dışa aktaran diğer uygulamalar için de geçerlidir.</p>
+  </div>
+  <nav class="toc" aria-label="Belgeler">
+    <ol>
+      <li><a href="/tr/docs/">Genel bakış</a></li>
+      <li><a href="/tr/docs/self-hosting/">Kendi sunucunuzda barındırma</a></li>
+      <li><a href="/tr/docs/apps/">Uygulamalar</a></li>
+      <li><a href="/tr/docs/extension/">Uzantı</a></li>
+      <li><a href="/tr/docs/import/" aria-current="page">İçe aktarma</a></li>
+      <li><a href="/tr/docs/cli/">Komut satırı</a></li>
+      <li><a href="/tr/docs/sharing/">Paylaşım</a></li>
+      <li><a href="/tr/docs/agents/">Ajanlar ve MCP</a></li>
+      <li><a href="/tr/docs/security/">Güvenlik modeli</a></li>
+    </ol>
+  </nav>
+  <article>
+<h2 id="files">Hangi dosyayı dışa aktarmalı</h2>
+<table>
+<thead><tr><th scope="col">kullandığınız uygulama</th><th scope="col">bunu dışa aktarın</th><th scope="col">Plaintext’te bunu seçin</th></tr></thead>
+<tbody>
+<tr><th scope="row">1Password</th><td>1PUX; geçiş anahtarları dışında her şeyi içerir</td><td>1Password (.1pux)</td></tr>
+<tr><th scope="row">Bitwarden ya da Vaultwarden</th><td>.json, şifrelenmemiş</td><td>Bitwarden (.json)</td></tr>
+<tr><th scope="row">LastPass, KeePass ya da KeePassXC</th><td>CSV</td><td>CSV ile başlayan seçenek</td></tr>
+<tr><th scope="row">Chrome, Edge, Firefox ya da Safari</th><td>CSV</td><td>CSV ile başlayan seçenek</td></tr>
+<tr><th scope="row">Credential Exchange sunan bir iPhone, iPad, Mac ya da Android uygulaması</th><td>dosya gerekmez, çünkü uygulama öğelerini doğrudan aktarır, <a href="#exchange">geçiş anahtarları dahil</a></td><td>seçilecek bir şey yok</td></tr>
+</tbody>
+</table>
+<p>Plaintext’te içe aktarma Ayarlar’dadır. Düğmenin adı web’de ve Windows ile Linux uygulamalarında <em>İçe aktar…</em>, Mac’te, telefonda ve iPad’de ise <em>İçe aktar: 1Password, Bitwarden, CSV veya Credential Exchange</em> şeklindedir.</p>
+<p>Dışa aktardığınız dosya şifreli değildir; bu yüzden bunu güvendiğiniz bir bilgisayarda yapın ve öğeleriniz aktarılınca <a href="#delete">dosyayı silin</a>.</p>
+
+<h2 id="1password">1Password’den</h2>
+<ol>
+<li>Mac’teki 1Password’de <em>File</em>, ardından <em>Export</em>, sonra da hesabınızı seçin. Windows ve Linux’ta kenar çubuğunun üstündeki menüyü açıp <em>Export</em> seçeneğini seçin.</li>
+<li>1Password parolanızı girin, biçim olarak 1PUX’u seçin ve dosyayı kaydedin. 1Password’ün bunun yanında sunduğu CSV yalnızca giriş bilgilerini ve parolaları içerir, özel alanları içermez.</li>
+<li>Plaintext’te içe aktarmayı Ayarlar’dan başlatın, <em>1Password (.1pux)</em> seçeneğini seçin ve dosyayı belirleyin.</li>
+<li>Plaintext, dosyadaki her kasayı öğe sayısı ve öğelerin nereye gideceğiyle birlikte listeler. Kişisel kasanız zaten sahip olduğunuz kişisel kasaya, diğer her kasa ise aynı adlı kasanıza, öyle bir kasa yoksa yeni bir kasaya gider. İsterseniz her şeyi tek bir kasaya da koyabilirsiniz. İçe aktarma düğmesine basana kadar hiçbir şey kaydedilmez.</li>
+</ol>
+<p>Terminalde bu komutların ilki aynı listeyi gösterir, ikincisi ise içe aktarır:</p>
+<pre><code>plaintext import 1pux export.1pux --dry-run
+plaintext import 1pux export.1pux</code></pre>
+<h3 id="1password-what">Aktarılanlar ve geride kalanlar</h3>
+<ul>
+<li><strong>Aktarılanlar:</strong> tüm web siteleriyle birlikte giriş bilgileri, tek kullanımlık kodlar, önceki parolalar, notlar, etiketler, favoriler, bölümleriyle birlikte özel alanlar, belgeler ve ekler ile kartlar, kimlikler, SSH anahtarları ve Wi-Fi ağları gibi diğer tüm öğe türleri. Arşivlenen öğeler arşivde kalır.</li>
+<li><strong>Geride kalanlar:</strong> 1Password’ün dosyalarına koymadığı ve yalnızca <a href="#exchange">telefon ve tablet uygulamaları üzerinden</a> taşıdığı geçiş anahtarları ve bir kasanın kimlerle paylaşıldığı; bu yüzden kasayı <a href="/tr/docs/sharing/">Plaintext’te yeniden paylaşın</a>.</li>
+<li><strong>Bağlantılı öğeler</strong>, ikisi de aynı kasaya giderse web uygulamasında ilgili öğelere dönüşür. Uygulamaların ve komut satırının 0.1.14 ve önceki sürümlerinde bağlantı, 1Password’ün diğer öğeye verdiği tanımlayıcıyı içeren bir metin alanı olarak gelir.</li>
+<li><strong>Büyük ekler</strong> tüm içe aktarmayı durdurur: Plaintext, 64 MB’tan büyük bir ek içeren ya da ekleri toplamda 512 MB’ı aşan bir dosyayı reddeder. Web uygulaması en fazla 256 MB’lık dosyaları kabul eder; daha büyük bir dosyayı terminalde içe aktarın.</li>
+</ul>
+
+<h2 id="bitwarden">Bitwarden ya da Vaultwarden’dan</h2>
+<ol>
+<li>Web uygulamasında <em>Ayarlar</em>, ardından <em>Dışa aktar</em> bölümünü açın. Tarayıcı uzantısında ise <em>Ayarlar</em>, <em>Kasa seçenekleri</em>, <em>Dışa aktar</em> altındadır.</li>
+<li>Biçim olarak <em>.json</em> seçin ve ana parolanızla onaylayın. Plaintext şifreli .json dosyasını ya da ekleri içeren .zip dosyasını okuyamaz ve hiçbir şeyi içe aktarmadan bunu size söyler.</li>
+<li>Plaintext’te içe aktarmayı Ayarlar’dan başlatın, <em>Bitwarden (.json)</em> seçeneğini seçin, dosyayı ve aktarılacağı kasayı belirleyin, ardından içe aktarın.</li>
+</ol>
+<pre><code>plaintext import bitwarden bitwarden_export.json</code></pre>
+<h3 id="bitwarden-what">Aktarılanlar ve geride kalanlar</h3>
+<ul>
+<li><strong>Aktarılanlar:</strong> tüm web siteleriyle birlikte giriş bilgileri, tek kullanımlık kodlar, geçiş anahtarları, özel alanlar, önceki parolalar, notlar ve favoriler, ayrıca kartlar, kimlikler, güvenli notlar ve SSH anahtarları. Klasörler etikete dönüşür.</li>
+<li><strong>Geride kalanlar:</strong> .json dosyasında yer almayan ekler; bu yüzden onları indirip öğelerine elle ekleyin. Çöp kutusu ve Send’ler de dosyada yer almaz; yöneticisinin ayrı olarak dışa aktardığı kuruluş öğeleri de yoktur. Plaintext her web sitesinin eşleşme tespiti ayarını ve ana parola istemini de almaz; bu yüzden bunları ayarladığınız giriş bilgilerini kontrol edin.</li>
+<li>Bitwarden’da daha yeni öğe türleri olan <strong>banka hesapları, pasaportlar ve ehliyetler</strong> hesap ya da pasaport numarası gibi o türe özgü ayrıntılar olmadan, not olarak gelir; bu yüzden bu ayrıntıları elle kopyalayın.</li>
+<li><strong>Arşivlenen öğeler</strong> sıradan öğeler olarak gelir; bu yüzden onları Plaintext’te yeniden arşivleyin.</li>
+<li><strong>CSV kötü bir ikinci seçenektir.</strong> Test kasamızdan alınan CSV, kasadaki 7 öğenin yalnızca 4 tanesini içeriyordu; kart, kimlik, SSH anahtarı ve geçiş anahtarı yoktu. Bir giriş bilgisinin iki web sitesi de tek bir adreste birleşmişti, bu da ikinci sitenin kaybolmasına yol açar.</li>
+</ul>
+
+<h2 id="csv">LastPass, Chrome ya da CSV dosyası veren başka bir uygulamadan</h2>
+<ol>
+<li>LastPass’te tarayıcı uzantısını açın ve <em>Account</em>, <em>Fix a problem yourself</em>, <em>Export vault items</em>, ardından <em>Export data for use anywhere</em> seçeneklerini seçin. Chrome’da Google Şifre Yöneticisi’ni, ardından <em>Ayarlar</em> bölümünü açın ve <em>Şifreleri dışa aktar</em> seçeneğinin yanındaki <em>Dosyayı indir</em> düğmesine basın. Diğer uygulama ve tarayıcıların kendi ayarlarında CSV dışa aktarma seçeneği vardır.</li>
+<li>Plaintext’te içe aktarmayı Ayarlar’dan başlatın, <em>CSV</em> ile başlayan seçeneği seçin, dosyayı ve aktarılacağı kasayı belirleyin, ardından içe aktarın.</li>
+</ol>
+<pre><code>plaintext import csv passwords.csv --vault Personal</code></pre>
+<h3 id="csv-what">Aktarılanlar ve geride kalanlar</h3>
+<ul>
+<li><strong>Aktarılanlar:</strong> her satırın adı, kullanıcı adı, parolası, web sitesi ve notları; dosyada bunlar için sütun varsa tek kullanımlık kodu, klasörü ya da etiketleri ve favori işareti de. Plaintext ilk satırdaki adlara göre hareket eder, bu yüzden o satırı silmeyin. Tanımadığı bir sütunu size haber vermeden atlar; bu yüzden herhangi bir şeyi silmeden önce birkaç öğeyi eski uygulamayla karşılaştırın.</li>
+<li><strong>Geride kalanlar:</strong> geçiş anahtarları, ekler ve önceki parolalar, çünkü CSV dosyasında bunlara yer yoktur. LastPass tek kullanımlık kodları da dosyasına koymaz; bu yüzden hesabı kapatmadan önce onları her sitede yeniden ayarlayın.</li>
+<li><strong>LastPass’teki kartlar, banka hesapları ve benzeri öğeler</strong> güvenli not olarak gelir; alanları metin satırlarına dönüşür ve LastPass’in yer tutucu adresi <code>http://sn</code> eklenir, bu adresi silebilirsiniz. Klasörleri etikete dönüşür.</li>
+<li><strong>LastPass’ten gelen özel karakterlere</strong> içe aktarmadan önce göz atmanız gerekir. Dosyasında bazen bir paroladaki &amp;, &lt; ya da &gt; yerine <code>&amp;amp;</code>, <code>&amp;lt;</code> ya da <code>&amp;gt;</code> bulunur ve Plaintext dosyayı olduğu gibi alır; bu yüzden önce bunları dosyada düzeltin.</li>
+<li><strong>Chrome’un giriş bilgileri</strong> adını sitesinden alır, örneğin github.com. Chrome’un Android uygulamaları için kaydettiği parolalar da aktarılır, ancak <code>android://</code> ile başlayan ve Plaintext’in doldurmadığı bir adresle gelir; bu yüzden kullandıklarınıza uygulamanın web sitesini ekleyin.</li>
+</ul>
+
+<h2 id="exchange">Telefonunuzdaki başka bir uygulamadan, geçiş anahtarlarıyla birlikte</h2>
+<p>Credential Exchange destekleyen parola yöneticileri öğelerini arada bir dosya olmadan doğrudan Plaintext’e aktarabilir; geçiş anahtarlarını 1Password’den getirmenin yolu da budur.</p>
+<ul>
+<li><strong>iOS 26 veya sonrasını kullanan bir iPhone ya da iPad’de veya macOS 26 veya sonrasını kullanan bir Mac’te</strong> diğer uygulamadan başlayın. Apple’ın Parolalar uygulamasında <em>Export Data to Another App</em> (verileri başka bir uygulamaya aktar) seçeneğini seçin. iPhone ya da iPad’deki 1Password’de bu <em>Settings</em>, <em>Advanced</em>, <em>Start Export</em>, aynı cihazlardaki Bitwarden’da ise <em>Ayarlar</em>, <em>Kasa</em>, <em>Kasayı dışa aktar</em>, <em>Kasayı başka bir uygulamaya aktar</em> altındadır. Plaintext’i seçin, kilidini açın, bir kasa seçin ve <em>İçe aktar</em> düğmesine basın. Mac’te Apple’ın Parolalar uygulamasında dışa aktarmanın adı <em>Tüm Öğeleri Uygulamaya Aktar…</em> şeklindedir.</li>
+<li><strong>Android’de</strong> Plaintext’ten başlayın. Ayarlar’dan içe aktarmayı açın, <em>Başka bir uygulamadan içe aktar</em> seçeneğini seçin ve hangi uygulamadan aktarılacağını belirleyin. Bunun için Google Play’deki sürüm gerekir.</li>
+</ul>
+<p>Ekler, önceki parolalar, öğeler arasındaki bağlantılar ve bir öğenin arşivlenmiş olup olmadığı bu yolla gelmez. Plaintext bir öğenin bir parçasını okuyamazsa kaç parçayı okuyamadığını söyler, ancak bunların hangileri olduğunu söylemez; bu yüzden öğelerinizi karşılaştırana kadar eski uygulamayı tutun.</p>
+<p>Aynı uygulamadan daha önce bir dosya içe aktardıysanız öğeleri ikinci kez gelir; bu yüzden sonrasında kopyaları birleştirin ya da silin.</p>
+
+<h2 id="tested">Neleri test ettik</h2>
+<p>Aşağıdaki her dosyayı hem bir Mac’te Plaintext v0.1.13 komut satırıyla hem de web uygulamasının 2026-12-23 tarihindeki hâliyle içe aktardık; ikisi de aynı sayıda öğe aktardı. Bitwarden dosyaları, Bitwarden’ın kendi komut satırının 2026.11.2 sürümünden ve Vaultwarden’daki bir test kasasından geldi. Diğerlerini, içlerinde deneme amaçlı giriş bilgileriyle, her uygulamanın dışa aktarma biçiminde kendimiz hazırladık.</p>
+<table>
+<thead><tr><th scope="col">dosya</th><th scope="col">dosyada</th><th scope="col">içe aktarılan</th></tr></thead>
+<tbody>
+<tr><th scope="row">1Password .1pux, iki kasa</th><td>13 öğe, 2 ek</td><td>13 öğe, 2 ek</td></tr>
+<tr><th scope="row">Bitwarden .json</th><td>7 öğe, biri geçiş anahtarlı</td><td>7 öğe ve geçiş anahtarı</td></tr>
+<tr><th scope="row">Bitwarden .csv, aynı kasa</th><td>4 öğe</td><td>4 öğe</td></tr>
+<tr><th scope="row">LastPass .csv</th><td>3 giriş bilgisi, 2 not</td><td>3 giriş bilgisi, 2 not</td></tr>
+<tr><th scope="row">Chrome .csv</th><td>4 giriş bilgisi</td><td>4 giriş bilgisi</td></tr>
+<tr><th scope="row">1Password .csv</th><td>2 giriş bilgisi, biri arşivlenmiş</td><td>2 giriş bilgisi, ikisi de arşivlenmemiş</td></tr>
+<tr><th scope="row">Firefox .csv, Safari .csv</th><td>her birinde 1 giriş bilgisi</td><td>her birinde 1 giriş bilgisi</td></tr>
+<tr><th scope="row">Credential Exchange .json</th><td>6 öğe, biri geçiş anahtarlı</td><td>6 öğe ve geçiş anahtarı</td></tr>
+<tr><th scope="row">Bitwarden .zip ve şifreli .json</th><td>aynı 7 öğe</td><td>hiçbir şey, hata verdi</td></tr>
+</tbody>
+</table>
+<p>Bu testte çalıştırılmayanlar: 1Password, LastPass ve tarayıcıların kendi içindeki dışa aktarma işlemleri, telefon ve masaüstü uygulamalarında içe aktarma, KeePass ve KeePassXC dosyaları ile öğelerin arada dosya olmadan başka bir uygulamadan doğrudan taşınması.</p>
+
+<h2 id="delete">Öğelerinizi kontrol edin, sonra dosyayı silin</h2>
+<ol>
+<li>Plaintext’te birkaç öğeyi açın ve biriyle bir yerde oturum açın; tek kullanımlık kodu olan bir öğe en iyisidir.</li>
+<li>Dışa aktarma dosyasını silin ve çöp kutusunu boşaltın, çünkü o dosyayı açan herkes içindeki her parolayı okuyabilir.</li>
+<li>İndirilenler klasörünüz bir bulut sürücüsüyle eşzamanlanıyor ya da yedekleniyorsa oradaki kopyayı da silin.</li>
+<li>Hiçbir şeyin eksik olmadığından emin olana kadar eski uygulamayı bir iki hafta tutun ve o hesabı ancak ondan sonra kapatın.</li>
+</ol>
+<p>Her dosyayı yalnızca bir kez içe aktarın. İkinci bir içe aktarma, ilk kopyayı güncellemek yerine her öğeyi onun yanına yeniden ekler.</p>
+
+<h2 id="related">Bundan sonra</h2>
+<p>Parolalarınız yerini aldığına göre <a href="/tr/docs/extension/">parola yöneticisi uzantısını tarayıcınıza ekleyin</a> ve <a href="/tr/docs/apps/">telefonunuz ve bilgisayarınız için parola yöneticisi uygulamalarını edinin</a>.</p>
+    <nav class="next" aria-label="Önceki ve sonraki"><a href="/tr/docs/extension/">&larr; Uzantı</a><a href="/tr/docs/cli/">Komut satırı &rarr;</a></nav>
+  </article>
+</main>
+
+<footer>
+  <p>Plaintext MIT lisanslıdır ve <a href="https://borodutch.com">Borodutch</a> tarafından geliştirilmiştir. Bu belgeler, tüm ayrıntıları içeren <a href="https://git.borodutch.com/backmeupplz/plaintext/src/branch/main/README.md">README.md</a> ve <a href="https://git.borodutch.com/backmeupplz/plaintext/src/branch/main/DESIGN.md">DESIGN.md</a> dosyalarından derlenmiştir.</p>
+  <nav aria-label="Alt bilgi">
+    <a href="/tr/">ana sayfa</a> <a href="https://github.com/backmeupplz/plaintext/releases/latest">sürümler</a> <a href="https://git.borodutch.com/backmeupplz/plaintext">kaynak kod</a> <a href="https://blog.getplaintext.org/tr/">blog</a> <a href="/terms/">koşullar</a> <a href="/privacy/">gizlilik</a>
+  </nav>
+    <!-- languages --><nav class="langs" aria-label="Dil"><a href="/docs/import/" hreflang="en" lang="en">English</a> <a href="/ar/docs/import/" hreflang="ar" lang="ar">العربية</a> <a href="/de/docs/import/" hreflang="de" lang="de">Deutsch</a> <a href="/es/docs/import/" hreflang="es" lang="es">Español</a> <a href="/fr/docs/import/" hreflang="fr" lang="fr">Français</a> <a href="/hi/docs/import/" hreflang="hi" lang="hi">हिन्दी</a> <a href="/id/docs/import/" hreflang="id" lang="id">Bahasa Indonesia</a> <a href="/it/docs/import/" hreflang="it" lang="it">Italiano</a> <a href="/ja/docs/import/" hreflang="ja" lang="ja">日本語</a> <a href="/ko/docs/import/" hreflang="ko" lang="ko">한국어</a> <a href="/nl/docs/import/" hreflang="nl" lang="nl">Nederlands</a> <a href="/pl/docs/import/" hreflang="pl" lang="pl">Polski</a> <a href="/pt-br/docs/import/" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a> <a href="/pt-pt/docs/import/" hreflang="pt-PT" lang="pt-PT">Português (Portugal)</a> <a href="/ru/docs/import/" hreflang="ru" lang="ru">Русский</a> <a href="/sv/docs/import/" hreflang="sv" lang="sv">Svenska</a> <a href="/th/docs/import/" hreflang="th" lang="th">ไทย</a> <a href="/tr/docs/import/" hreflang="tr" lang="tr" aria-current="page">Türkçe</a> <a href="/uk/docs/import/" hreflang="uk" lang="uk">Українська</a> <a href="/vi/docs/import/" hreflang="vi" lang="vi">Tiếng Việt</a> <a href="/zh-hans/docs/import/" hreflang="zh-Hans" lang="zh-Hans">简体中文</a> <a href="/zh-hant/docs/import/" hreflang="zh-Hant" lang="zh-Hant">繁體中文</a></nav><!-- /languages -->
+</footer>
+</body>
+</html>

@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-copied="نُسخ إلى الحافظة">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>نقل كلمات المرور من 1Password أو Bitwarden إلى Plaintext</title>
+<meta name="description" content="كيف تستورد ملف تصدير من 1Password أو Bitwarden أو LastPass أو Chrome إلى Plaintext: خطوات مجرَّبة، وما ينتقل وما لا ينتقل، وعدد العناصر.">
+<link rel="canonical" href="https://getplaintext.org/ar/docs/import/">
+<!-- hreflang -->
+<link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/import/">
+<link rel="alternate" hreflang="ar" href="https://getplaintext.org/ar/docs/import/">
+<link rel="alternate" hreflang="de" href="https://getplaintext.org/de/docs/import/">
+<link rel="alternate" hreflang="es" href="https://getplaintext.org/es/docs/import/">
+<link rel="alternate" hreflang="fr" href="https://getplaintext.org/fr/docs/import/">
+<link rel="alternate" hreflang="hi" href="https://getplaintext.org/hi/docs/import/">
+<link rel="alternate" hreflang="id" href="https://getplaintext.org/id/docs/import/">
+<link rel="alternate" hreflang="it" href="https://getplaintext.org/it/docs/import/">
+<link rel="alternate" hreflang="ja" href="https://getplaintext.org/ja/docs/import/">
+<link rel="alternate" hreflang="ko" href="https://getplaintext.org/ko/docs/import/">
+<link rel="alternate" hreflang="nl" href="https://getplaintext.org/nl/docs/import/">
+<link rel="alternate" hreflang="pl" href="https://getplaintext.org/pl/docs/import/">
+<link rel="alternate" hreflang="pt-BR" href="https://getplaintext.org/pt-br/docs/import/">
+<link rel="alternate" hreflang="pt-PT" href="https://getplaintext.org/pt-pt/docs/import/">
+<link rel="alternate" hreflang="ru" href="https://getplaintext.org/ru/docs/import/">
+<link rel="alternate" hreflang="sv" href="https://getplaintext.org/sv/docs/import/">
+<link rel="alternate" hreflang="th" href="https://getplaintext.org/th/docs/import/">
+<link rel="alternate" hreflang="tr" href="https://getplaintext.org/tr/docs/import/">
+<link rel="alternate" hreflang="uk" href="https://getplaintext.org/uk/docs/import/">
+<link rel="alternate" hreflang="vi" href="https://getplaintext.org/vi/docs/import/">
+<link rel="alternate" hreflang="zh-Hans" href="https://getplaintext.org/zh-hans/docs/import/">
+<link rel="alternate" hreflang="zh-Hant" href="https://getplaintext.org/zh-hant/docs/import/">
+<link rel="alternate" hreflang="x-default" href="https://getplaintext.org/docs/import/">
+<!-- /hreflang -->
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfbf8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111110" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" href="/fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/instrument-serif-italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css?v=4">
+<script type="module" src="/field.js?v=4"></script>
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Plaintext">
+<meta property="og:locale" content="ar_AR">
+<!-- locales -->
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:locale:alternate" content="de_DE">
+<meta property="og:locale:alternate" content="es_ES">
+<meta property="og:locale:alternate" content="fr_FR">
+<meta property="og:locale:alternate" content="hi_IN">
+<meta property="og:locale:alternate" content="id_ID">
+<meta property="og:locale:alternate" content="it_IT">
+<meta property="og:locale:alternate" content="ja_JP">
+<meta property="og:locale:alternate" content="ko_KR">
+<meta property="og:locale:alternate" content="nl_NL">
+<meta property="og:locale:alternate" content="pl_PL">
+<meta property="og:locale:alternate" content="pt_BR">
+<meta property="og:locale:alternate" content="pt_PT">
+<meta property="og:locale:alternate" content="ru_RU">
+<meta property="og:locale:alternate" content="sv_SE">
+<meta property="og:locale:alternate" content="th_TH">
+<meta property="og:locale:alternate" content="tr_TR">
+<meta property="og:locale:alternate" content="uk_UA">
+<meta property="og:locale:alternate" content="vi_VN">
+<meta property="og:locale:alternate" content="zh_CN">
+<meta property="og:locale:alternate" content="zh_TW">
+<!-- /locales -->
+<meta property="og:url" content="https://getplaintext.org/ar/docs/import/">
+<meta property="og:title" content="نقل كلمات المرور من 1Password أو Bitwarden إلى Plaintext">
+<meta property="og:description" content="كيف تستورد ملف تصدير من 1Password أو Bitwarden أو LastPass أو Chrome إلى Plaintext: خطوات مجرَّبة، وما ينتقل وما لا ينتقل، وعدد العناصر.">
+<meta property="og:image" content="https://getplaintext.org/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="شعار Plaintext وعبارة «مدير كلمات مرور بتشفير ما بعد الكم، لا يستطيع أي خادم قراءته أبدًا» فوق صفوف من النص المشفّر على صفحة داكنة.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://getplaintext.org/og.png">
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/ar/"}, {"@type": "ListItem", "position": 2, "name": "المستندات", "item": "https://getplaintext.org/ar/docs/"}, {"@type": "ListItem", "position": 3, "name": "استيراد كلمات المرور", "item": "https://getplaintext.org/ar/docs/import/"}], "inLanguage": "ar"}
+</script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "TechArticle", "headline": "نقل كلمات المرور من 1Password أو Bitwarden إلى Plaintext: خطوات مجرَّبة وعدد العناصر", "description": "استورد ملف تصدير من 1Password أو Bitwarden أو LastPass أو متصفح إلى مدير كلمات المرور Plaintext، مع ما ينتقل وما لا ينتقل. اختُبر في 2026-12-23 مع Plaintext v0.1.13.", "dateModified": "2026-12-23", "url": "https://getplaintext.org/ar/docs/import/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "ar"}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">الانتقال إلى المحتوى</a>
+<div class="sky band" aria-hidden="true" data-density="0.8"></div>
+
+<header class="top" data-calm>
+  <a class="mark" href="/ar/" aria-label="الصفحة الرئيسية لـ Plaintext" translate="no">plain<span>text</span></a>
+  <nav aria-label="الموقع">
+    <a href="/ar/docs/">المستندات</a> <a href="/ar/docs/self-hosting/">الاستضافة الذاتية</a> <a href="/ar/docs/security/">الأمان</a> <a href="https://git.borodutch.com/backmeupplz/plaintext">الشيفرة المصدرية</a>
+  </nav>
+</header>
+
+<main id="main" class="docs" data-say="plaintext import 1pux export.1pux|see what is inside before you import|every vault keeps its own name|then delete the unencrypted file">
+  <div class="dochead">
+    <p class="kicker" data-calm><b>المستندات</b> &middot; الاستيراد</p>
+    <h1 data-calm>نقل كلمات المرور من 1Password أو Bitwarden إلى Plaintext</h1>
+    <p data-calm>للانتقال من 1Password أو Bitwarden، تصدّر ملفًا من هناك، ثم تختاره في أي تطبيق من تطبيقات Plaintext وتستورد ما بداخله. في اختبار يوم 2026-12-23 مع Plaintext v0.1.13، استُورد ملف تجريبي بتنسيق 1Password فيه 13 عنصرًا وملف مُصدَّر من Bitwarden فيه 7 عناصر دون فقدان أي عنصر، وتصلح الخطوات نفسها لـ LastPass وChrome والتطبيقات الأخرى التي تصدّر CSV.</p>
+  </div>
+  <nav class="toc" aria-label="المستندات">
+    <ol>
+      <li><a href="/ar/docs/">نظرة عامة</a></li>
+      <li><a href="/ar/docs/self-hosting/">الاستضافة الذاتية</a></li>
+      <li><a href="/ar/docs/apps/">التطبيقات</a></li>
+      <li><a href="/ar/docs/extension/">الإضافة</a></li>
+      <li><a href="/ar/docs/import/" aria-current="page">الاستيراد</a></li>
+      <li><a href="/ar/docs/cli/">سطر الأوامر</a></li>
+      <li><a href="/ar/docs/sharing/">المشاركة</a></li>
+      <li><a href="/ar/docs/agents/">الوكلاء وMCP</a></li>
+      <li><a href="/ar/docs/security/">نموذج الأمان</a></li>
+    </ol>
+  </nav>
+  <article>
+<h2 id="files">أي ملف تصدّر</h2>
+<table>
+<thead><tr><th scope="col">ما تستخدمه</th><th scope="col">صدّر هذا</th><th scope="col">اختر هذا في Plaintext</th></tr></thead>
+<tbody>
+<tr><th scope="row">1Password</th><td>1PUX، ويحتوي على كل شيء ما عدا مفاتيح المرور</td><td>1Password (.1pux)</td></tr>
+<tr><th scope="row">Bitwarden أو Vaultwarden</th><td>.json، من دون تشفير</td><td>Bitwarden (.json)</td></tr>
+<tr><th scope="row">LastPass أو KeePass أو KeePassXC</th><td>CSV</td><td>الخيار الذي يبدأ بـ CSV</td></tr>
+<tr><th scope="row">Chrome أو Edge أو Firefox أو Safari</th><td>CSV</td><td>الخيار الذي يبدأ بـ CSV</td></tr>
+<tr><th scope="row">تطبيق على iPhone أو iPad أو Mac أو Android يدعم Credential Exchange</th><td>لا ملف، فالتطبيق يسلّم عناصره مباشرة، <a href="#exchange">بما فيها مفاتيح المرور</a></td><td>لا شيء لتختاره</td></tr>
+</tbody>
+</table>
+<p>الاستيراد في Plaintext موجود في الإعدادات. اسم الزر <em>استيراد…</em> على الويب وفي تطبيقي Windows وLinux، و<em>الاستيراد من 1Password أو Bitwarden أو CSV أو Credential Exchange</em> على Mac أو الهاتف أو iPad.</p>
+<p>الملف الذي تصدّره غير مشفّر، لذا افعل ذلك على حاسوب تثق به، و<a href="#delete">احذف الملف</a> بعد أن تصبح عناصرك في Plaintext.</p>
+
+<h2 id="1password">من 1Password</h2>
+<ol>
+<li>في 1Password على Mac، اختر <em>File</em>، ثم <em>Export</em>، ثم حسابك. وعلى Windows وLinux، افتح القائمة أعلى الشريط الجانبي واختر <em>Export</em>.</li>
+<li>أدخل كلمة مرور 1Password، واختر 1PUX تنسيقًا للملف واحفظه. أما ملف CSV الذي يعرضه 1Password بجانبه فلا يحتوي إلا على بيانات تسجيل الدخول وكلمات المرور، من دون الحقول المخصصة.</li>
+<li>في Plaintext، ابدأ الاستيراد من الإعدادات، واختر <em>1Password (.1pux)</em> ثم اختر الملف.</li>
+<li>يعرض Plaintext كل خزنة في الملف مع عدد عناصرها والمكان الذي ستُوضع فيه. تُضاف خزنتك الشخصية إلى الخزنة الشخصية الموجودة لديك، وتُضاف كل خزنة أخرى إلى خزنتك التي تحمل الاسم نفسه، أو إلى خزنة جديدة إن لم توجد. ويمكنك أيضًا وضع كل شيء في خزنة واحدة. ولا يُحفظ شيء حتى تضغط زر الاستيراد.</li>
+</ol>
+<p>في الطرفية، يعرض أول هذين الأمرين القائمة نفسها، وينفّذ الثاني الاستيراد:</p>
+<pre><code>plaintext import 1pux export.1pux --dry-run
+plaintext import 1pux export.1pux</code></pre>
+<h3 id="1password-what">ما ينتقل وما لا ينتقل</h3>
+<ul>
+<li><strong>ما ينتقل:</strong> بيانات تسجيل الدخول بكل مواقعها، والرموز لمرة واحدة، وكلمات المرور السابقة، والملاحظات، والوسوم، والمفضلة، والحقول المخصصة بأقسامها، والمستندات والمرفقات، وكل أنواع العناصر الأخرى، مثل البطاقات والهويات ومفاتيح SSH وشبكات Wi-Fi. وتبقى العناصر المؤرشفة مؤرشفة.</li>
+<li><strong>ما لا ينتقل:</strong> مفاتيح المرور، التي لا يضعها 1Password في ملفاته ولا ينقلها إلا <a href="#exchange">عبر تطبيقاته على الهاتف والجهاز اللوحي</a>، والأشخاص الذين شاركت معهم خزنة، لذا <a href="/ar/docs/sharing/">شاركها مجددًا في Plaintext</a>.</li>
+<li><strong>الروابط بين العناصر (linked items)</strong> تتحول إلى عناصر مرتبطة في تطبيق الويب إذا وُضع العنصران في الخزنة نفسها. أما في التطبيقات وسطر الأوامر حتى الإصدار 0.1.14، فيُستورد الارتباط حقلًا نصيًا فيه معرّف العنصر الآخر في 1Password.</li>
+<li><strong>المرفقات الكبيرة</strong> توقف الاستيراد كله: يرفض Plaintext أي ملف فيه مرفق يزيد حجمه على 64 MB، أو يزيد مجموع مرفقاته على 512 MB. ويقبل تطبيق الويب ملفات حجمها حتى 256 MB، لذا استورد الملف الأكبر من ذلك في الطرفية.</li>
+</ul>
+
+<h2 id="bitwarden">من Bitwarden أو Vaultwarden</h2>
+<ol>
+<li>في تطبيق الويب، افتح <em>الإعدادات</em>، ثم <em>Export</em>. وفي إضافة المتصفح، تجده ضمن <em>إعدادات</em>، ثم <em>خيارات الخزنة</em>، ثم <em>تصدير</em>.</li>
+<li>اختر <em>.json</em> تنسيقًا للملف وأكّد بكلمة المرور الرئيسية. لا يستطيع Plaintext قراءة ملف .json المشفّر ولا ملف .zip الذي يضم المرفقات، ويخبرك بذلك من دون أن يستورد أي شيء.</li>
+<li>في Plaintext، ابدأ الاستيراد من الإعدادات، واختر <em>Bitwarden (.json)</em>، ثم اختر الملف والخزنة التي تريد وضعه فيها، واستورد.</li>
+</ol>
+<pre><code>plaintext import bitwarden bitwarden_export.json</code></pre>
+<h3 id="bitwarden-what">ما ينتقل وما لا ينتقل</h3>
+<ul>
+<li><strong>ما ينتقل:</strong> بيانات تسجيل الدخول بكل مواقعها، والرموز لمرة واحدة، ومفاتيح المرور، والحقول المخصصة، وكلمات المرور السابقة، والملاحظات، والمفضلة، وكذلك البطاقات والهويات والملاحظات الآمنة ومفاتيح SSH. وتتحول المجلدات إلى وسوم.</li>
+<li><strong>ما لا ينتقل:</strong> المرفقات، التي لا يتضمنها ملف .json، لذا نزّلها وأضفها إلى عناصرها يدويًا. ولا يتضمن الملف أيضًا سلة المهملات ولا عناصر Send، ولا عناصر المؤسسة، التي يصدّرها مسؤولها على حدة. ويُسقط Plaintext كذلك إعداد كشف المطابقة لكل موقع وإعادة طلب كلمة المرور الرئيسية، لذا راجع بيانات تسجيل الدخول التي ضبطت فيها ذلك.</li>
+<li><strong>الحسابات البنكية وجوازات السفر ورخص القيادة،</strong> وهي أنواع عناصر أحدث في Bitwarden، تُستورد كملاحظات من دون التفاصيل الخاصة بنوعها، مثل رقم الحساب أو رقم جواز السفر، لذا انسخ هذه التفاصيل يدويًا.</li>
+<li><strong>العناصر المؤرشفة</strong> تُستورد عناصر عادية، لذا أرشفها مجددًا في Plaintext.</li>
+<li><strong>ملف CSV بديل ضعيف.</strong> فالملف الذي صدّرناه من خزنتنا التجريبية لم يحتوِ إلا على 4 من عناصرها الـ 7، بلا بطاقة ولا هوية ولا مفتاح SSH ولا مفتاح مرور، واندمج موقعان لبيانات تسجيل دخول واحدة في عنوان واحد، فيضيع الموقع الثاني.</li>
+</ul>
+
+<h2 id="csv">من LastPass أو Chrome أو تطبيق آخر بملف CSV</h2>
+<ol>
+<li>في LastPass، افتح إضافة المتصفح واختر <em>Account</em>، ثم <em>Fix a problem yourself</em>، ثم <em>Export vault items</em>، ثم <em>Export data for use anywhere</em>. وفي Chrome، افتح مدير كلمات المرور في Google، ثم <em>الإعدادات</em> فيه، واضغط <em>ملف تحميل</em> بجانب <em>تصدير كلمات المرور</em>. أما التطبيقات والمتصفحات الأخرى فالتصدير إلى CSV موجود في إعداداتها.</li>
+<li>في Plaintext، ابدأ الاستيراد من الإعدادات، واختر الخيار الذي يبدأ بـ <em>CSV</em>، ثم اختر الملف والخزنة التي تريد وضعه فيها، واستورد.</li>
+</ol>
+<pre><code>plaintext import csv passwords.csv --vault Personal</code></pre>
+<h3 id="csv-what">ما ينتقل وما لا ينتقل</h3>
+<ul>
+<li><strong>ما ينتقل:</strong> الاسم واسم المستخدم وكلمة المرور والموقع والملاحظات من كل صف، إضافةً إلى الرمز لمرة واحدة والمجلد أو الوسوم وعلامة المفضلة إن كانت في الملف أعمدة لها. يعتمد Plaintext على الأسماء في الصف الأول، لذا أبقِ ذلك الصف. وهو يتجاوز أي عمود لا يعرفه من دون أن يخبرك، لذا قارن بعض العناصر بالتطبيق القديم قبل أن تحذف أي شيء.</li>
+<li><strong>ما لا ينتقل:</strong> مفاتيح المرور والمرفقات وكلمات المرور السابقة، لأن ملف CSV ليس فيه مكان لها. كما أن LastPass لا يضع الرموز لمرة واحدة في ملفه، لذا أعِدّها من جديد في كل موقع قبل أن تغلق الحساب.</li>
+<li><strong>البطاقات والحسابات البنكية والعناصر المشابهة من LastPass</strong> تُستورد ملاحظات آمنة، وتصبح حقولها أسطرًا نصية، ومعها العنوان الشكلي الذي يضعه LastPass وهو <code>http://sn</code>، ويمكنك حذفه. وتتحول مجلدات LastPass إلى وسوم.</li>
+<li><strong>الأحرف الخاصة من LastPass</strong> تحتاج إلى مراجعة قبل أن تستورد. ففي ملفه أحيانًا <code>&amp;amp;</code> أو <code>&amp;lt;</code> أو <code>&amp;gt;</code> في موضع يكون في كلمة المرور فيه &amp; أو &lt; أو &gt;، ويأخذ Plaintext الملف كما هو، لذا صحّح ذلك في الملف أولًا.</li>
+<li><strong>بيانات تسجيل الدخول من Chrome</strong> تحمل اسم موقعها، مثل github.com. وتنتقل أيضًا كلمات المرور التي حفظها Chrome لتطبيقات Android، لكن بعنوان يبدأ بـ <code>android://</code>، ولا يملؤه Plaintext، لذا أضف موقع التطبيق إلى ما تستخدمه منها.</li>
+</ul>
+
+<h2 id="exchange">من تطبيق آخر على هاتفك، مع مفاتيح المرور</h2>
+<p>تستطيع برامج إدارة كلمات المرور التي تدعم Credential Exchange أن تسلّم عناصرها إلى Plaintext مباشرة، من دون ملف بينهما، وهذه أيضًا هي الطريقة لنقل مفاتيح المرور من 1Password.</p>
+<ul>
+<li><strong>على iPhone أو iPad بنظام iOS 26 أو أحدث، أو Mac بنظام macOS 26 أو أحدث،</strong> ابدأ من التطبيق الآخر. في تطبيق «كلمات السر» من Apple، اختر <em>Export Data to Another App</em>. وفي 1Password على iPhone أو iPad، اختر <em>Settings</em>، ثم <em>Advanced</em>، ثم <em>Start Export</em>، وفي Bitwarden هناك، اختر <em>الإعدادات</em>، ثم <em>خزنة</em>، ثم <em>تصدير الخزنة</em>، ثم <em>تصدير الخزنة إلى تطبيق آخر</em>. بعد ذلك اختر Plaintext، وافتح قفله، واختر خزنة، واضغط <em>استيراد</em>. وعلى جهاز Mac، اسم التصدير في تطبيق «كلمات السر» من Apple هو <em>تصدير كل العناصر إلى تطبيق…</em>.</li>
+<li><strong>على Android،</strong> ابدأ من Plaintext. افتح الاستيراد من الإعدادات، واختر <em>الاستيراد من تطبيق آخر</em>، ثم اختر التطبيق الذي تستورد منه. يتطلب هذا نسخة Google Play.</li>
+</ul>
+<p>لا تنتقل بهذه الطريقة المرفقات، ولا كلمات المرور السابقة، ولا الروابط بين العناصر، ولا كون العنصر مؤرشفًا. وإذا تعذّر على Plaintext قراءة جزء من عنصر، فإنه يخبرك بعدد الأجزاء التي لم يقرأها، لكن لا يخبرك أيها هي، لذا أبقِ التطبيق القديم حتى تقارن عناصرك.</p>
+<p>إذا سبق أن استوردت ملفًا من التطبيق نفسه، فستُضاف عناصره مرة ثانية، لذا ادمج النسخ المكررة أو احذفها بعد ذلك.</p>
+
+<h2 id="tested">ما الذي اختبرناه</h2>
+<p>مرّرنا كل ملف من الملفات أدناه عبر سطر أوامر Plaintext v0.1.13 على Mac وعبر تطبيق الويب كما كان في 2026-12-23، واستورد كلاهما العدد نفسه من العناصر. جاءت ملفات Bitwarden من سطر أوامر Bitwarden نفسه 2026.11.2 ومن خزنة تجريبية على Vaultwarden. أما الملفات الأخرى فأنشأناها بأنفسنا بتنسيق التصدير الخاص بكل تطبيق، وفيها بيانات تسجيل دخول تجريبية.</p>
+<table>
+<thead><tr><th scope="col">الملف</th><th scope="col">في الملف</th><th scope="col">ما استُورد</th></tr></thead>
+<tbody>
+<tr><th scope="row">1Password .1pux، خزنتان</th><td>13 عنصرًا، والمرفقات: 2</td><td>13 عنصرًا، والمرفقات: 2</td></tr>
+<tr><th scope="row">Bitwarden .json</th><td>7 عناصر، أحدها فيه مفتاح مرور</td><td>7 عناصر ومفتاح المرور</td></tr>
+<tr><th scope="row">Bitwarden .csv، الخزنة نفسها</th><td>4 عناصر</td><td>4 عناصر</td></tr>
+<tr><th scope="row">LastPass .csv</th><td>بيانات تسجيل الدخول: 3، الملاحظات: 2</td><td>بيانات تسجيل الدخول: 3، الملاحظات: 2</td></tr>
+<tr><th scope="row">Chrome .csv</th><td>بيانات تسجيل الدخول: 4</td><td>بيانات تسجيل الدخول: 4</td></tr>
+<tr><th scope="row">1Password .csv</th><td>بيانات تسجيل الدخول: 2، إحداها مؤرشفة</td><td>بيانات تسجيل الدخول: 2، ولا شيء منها مؤرشف</td></tr>
+<tr><th scope="row">Firefox .csv، Safari .csv</th><td>بيانات تسجيل الدخول: 1 في كل ملف</td><td>بيانات تسجيل الدخول: 1 في كل ملف</td></tr>
+<tr><th scope="row">Credential Exchange .json</th><td>6 عناصر، أحدها فيه مفتاح مرور</td><td>6 عناصر ومفتاح المرور</td></tr>
+<tr><th scope="row">Bitwarden .zip و.json المشفّر</th><td>العناصر الـ 7 نفسها</td><td>لا شيء، مع رسالة خطأ</td></tr>
+</tbody>
+</table>
+<p>لم يُشغَّل في هذا الاختبار: عمليات التصدير داخل 1Password وLastPass والمتصفحات نفسها، والاستيراد في تطبيقات الهاتف والحاسوب، وملفات KeePass وKeePassXC، ونقل العناصر مباشرة من تطبيق آخر دون ملف وسيط.</p>
+
+<h2 id="delete">راجع عناصرك، ثم احذف الملف</h2>
+<ol>
+<li>افتح بعض العناصر في Plaintext وسجّل الدخول إلى موقع ما بأحدها، ويُفضَّل أن يكون عنصرًا فيه رمز لمرة واحدة.</li>
+<li>احذف ملف التصدير وأفرغ سلة المهملات، لأن أي شخص يفتح ذلك الملف يستطيع قراءة كل كلمة مرور فيه.</li>
+<li>إذا كان مجلد التنزيلات لديك يُزامَن مع تخزين سحابي أو تُؤخذ منه نسخة احتياطية، فاحذف النسخة الموجودة هناك أيضًا.</li>
+<li>أبقِ التطبيق القديم أسبوعًا أو أسبوعين حتى تتأكد من أن شيئًا لم ينقص، وعندئذ فقط أغلق ذلك الحساب.</li>
+</ol>
+<p>استورد كل ملف مرة واحدة فقط. فالاستيراد الثاني يضيف كل عنصر مجددًا بجانب نسخته الأولى بدلًا من تحديثها.</p>
+
+<h2 id="related">ماذا تقرأ بعد ذلك</h2>
+<p>بعد أن أصبحت كلمات مرورك في مكانها، <a href="/ar/docs/extension/">ثبّت إضافة مدير كلمات المرور في متصفحك</a> و<a href="/ar/docs/apps/">احصل على تطبيقات مدير كلمات المرور لهاتفك وحاسوبك</a>.</p>
+    <nav class="next" aria-label="السابق والتالي"><a href="/ar/docs/extension/">&rarr; الإضافة</a><a href="/ar/docs/cli/">سطر الأوامر &larr;</a></nav>
+  </article>
+</main>
+
+<footer>
+  <p>Plaintext مرخّص بترخيص MIT ومن صنع <a href="https://borodutch.com">Borodutch</a>. هذه المستندات مأخوذة من <a href="https://git.borodutch.com/backmeupplz/plaintext/src/branch/main/README.md">README.md</a> و<a href="https://git.borodutch.com/backmeupplz/plaintext/src/branch/main/DESIGN.md">DESIGN.md</a>، وفيهما كل التفاصيل.</p>
+  <nav aria-label="التذييل">
+    <a href="/ar/">الرئيسية</a> <a href="https://github.com/backmeupplz/plaintext/releases/latest">الإصدارات</a> <a href="https://git.borodutch.com/backmeupplz/plaintext">الشيفرة المصدرية</a> <a href="https://blog.getplaintext.org/ar/">المدونة</a> <a href="/terms/">الشروط</a> <a href="/privacy/">الخصوصية</a>
+  </nav>
+    <!-- languages --><nav class="langs" aria-label="اللغة"><a href="/docs/import/" hreflang="en" lang="en">English</a> <a href="/ar/docs/import/" hreflang="ar" lang="ar" aria-current="page">العربية</a> <a href="/de/docs/import/" hreflang="de" lang="de">Deutsch</a> <a href="/es/docs/import/" hreflang="es" lang="es">Español</a> <a href="/fr/docs/import/" hreflang="fr" lang="fr">Français</a> <a href="/hi/docs/import/" hreflang="hi" lang="hi">हिन्दी</a> <a href="/id/docs/import/" hreflang="id" lang="id">Bahasa Indonesia</a> <a href="/it/docs/import/" hreflang="it" lang="it">Italiano</a> <a href="/ja/docs/import/" hreflang="ja" lang="ja">日本語</a> <a href="/ko/docs/import/" hreflang="ko" lang="ko">한국어</a> <a href="/nl/docs/import/" hreflang="nl" lang="nl">Nederlands</a> <a href="/pl/docs/import/" hreflang="pl" lang="pl">Polski</a> <a href="/pt-br/docs/import/" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a> <a href="/pt-pt/docs/import/" hreflang="pt-PT" lang="pt-PT">Português (Portugal)</a> <a href="/ru/docs/import/" hreflang="ru" lang="ru">Русский</a> <a href="/sv/docs/import/" hreflang="sv" lang="sv">Svenska</a> <a href="/th/docs/import/" hreflang="th" lang="th">ไทย</a> <a href="/tr/docs/import/" hreflang="tr" lang="tr">Türkçe</a> <a href="/uk/docs/import/" hreflang="uk" lang="uk">Українська</a> <a href="/vi/docs/import/" hreflang="vi" lang="vi">Tiếng Việt</a> <a href="/zh-hans/docs/import/" hreflang="zh-Hans" lang="zh-Hans">简体中文</a> <a href="/zh-hant/docs/import/" hreflang="zh-Hant" lang="zh-Hant">繁體中文</a></nav><!-- /languages -->
+</footer>
+</body>
+</html>

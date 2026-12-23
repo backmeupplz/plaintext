@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>瀏覽器擴充功能 · Plaintext 文件</title>
-<meta name="description" content="適用於 Chrome 和 Firefox 的 Plaintext 擴充功能在 WebAssembly 中執行 Rust 核心，只在相符的網站上填入登入資料，並可用你的密碼、安全金鑰、Touch ID 或 Windows Hello 解鎖。">
+<title>適用於 Chrome、Edge 和 Safari 的密碼管理擴充功能 · Plaintext</title>
+<meta name="description" content="Plaintext 的密碼管理擴充功能可在 Chrome、Edge、Brave 和 Safari 中填入登入資料，而且只在相符的網站上填入。在 Safari 中，它透過 Mac 應用程式運作。">
 <link rel="canonical" href="https://getplaintext.org/zh-hant/docs/extension/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/extension/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_CN">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/zh-hant/docs/extension/">
-<meta property="og:title" content="瀏覽器擴充功能 · Plaintext 文件">
-<meta property="og:description" content="適用於 Chrome 和 Firefox 的 Plaintext 擴充功能在 WebAssembly 中執行 Rust 核心，只在相符的網站上填入登入資料，並可用你的密碼、安全金鑰、Touch ID 或 Windows Hello 解鎖。">
+<meta property="og:title" content="適用於 Chrome、Edge 和 Safari 的密碼管理擴充功能 · Plaintext">
+<meta property="og:description" content="Plaintext 的密碼管理擴充功能可在 Chrome、Edge、Brave 和 Safari 中填入登入資料，而且只在相符的網站上填入。在 Safari 中，它透過 Mac 應用程式運作。">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/zh-hant/"}, {"@type": "ListItem", "position": 2, "name": "文件", "item": "https://getplaintext.org/zh-hant/docs/"}, {"@type": "ListItem", "position": 3, "name": "瀏覽器擴充功能", "item": "https://getplaintext.org/zh-hant/docs/extension/"}], "inLanguage": "zh-Hant"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/zh-hant/"}, {"@type": "ListItem", "position": 2, "name": "文件", "item": "https://getplaintext.org/zh-hant/docs/"}, {"@type": "ListItem", "position": 3, "name": "密碼管理擴充功能", "item": "https://getplaintext.org/zh-hant/docs/extension/"}], "inLanguage": "zh-Hant"}
 </script>
 </head>
 <body>
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="WebAssembly, the same core|eTLD+1 matching|https logins never fill on http|storage.session">
   <div class="dochead">
     <p class="kicker" data-calm><b>文件</b> &middot; 擴充功能</p>
-    <h1 data-calm>擴充功能會在 Chrome 和 Firefox 中填入你的登入資料</h1>
-    <p data-calm>擴充功能執行的是和命令列相同、編譯成 WebAssembly 的 Plaintext 用戶端，所以它的驗證、合併和防止回溯的方式，都和其他所有用戶端完全相同。JavaScript 只負責搬移位元組和繪製彈出視窗。</p>
+    <h1 data-calm>適用於 Chrome、Edge 和 Safari 的密碼管理擴充功能</h1>
+    <p data-calm>Plaintext 的擴充功能執行的是和命令列相同的密碼管理工具用戶端，只是編譯成 WebAssembly，因此它在驗證、合併和防止回復舊版本方面，都和其他所有用戶端完全一致。JavaScript 只負責傳遞位元組和繪製彈出視窗。在 Safari 中，這些工作改由 Mac 上的 Plaintext 應用程式完成，前提是你已透過 Touch ID 或 Mac 的密碼確認。</p>
   </div>
   <nav class="toc" aria-label="文件">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/zh-hant/docs/self-hosting/">自架</a></li>
       <li><a href="/zh-hant/docs/apps/">應用程式</a></li>
       <li><a href="/zh-hant/docs/extension/" aria-current="page">擴充功能</a></li>
+      <li><a href="/zh-hant/docs/import/">匯入</a></li>
       <li><a href="/zh-hant/docs/cli/">命令列</a></li>
       <li><a href="/zh-hant/docs/sharing/">分享</a></li>
       <li><a href="/zh-hant/docs/agents/">代理程式與 MCP</a></li>
@@ -134,7 +135,10 @@
 
 <h2 id="locking">鎖定</h2>
 <p>擴充功能會在你選擇的閒置時間後鎖定（預設為十分鐘），瀏覽器關閉時也會鎖定。從擴充功能鎖定時，也會結束伺服器上的工作階段。關閉瀏覽器則做不到這一點，所以該權杖會依照伺服器的時間表失效，但裝置上不會留下任何副本。例外是安全金鑰本身的工作階段：鎖定時不會動到它，它的權杖會以金鑰的輸出密封，保留在擴充功能的儲存空間中，直到你從擴充功能移除該金鑰或帳號為止。</p>
-    <nav class="next" aria-label="上一頁和下一頁"><a href="/zh-hant/docs/apps/">&larr; 應用程式</a><a href="/zh-hant/docs/cli/">命令列 &rarr;</a></nav>
+
+<h2 id="related">接下來看什麼</h2>
+<p>接下來，你可以<a href="/zh-hant/docs/apps/">取得適用於手機和電腦的密碼管理應用程式</a>，或<a href="/zh-hant/docs/import/">從 1Password 或 Bitwarden 轉移你的密碼</a>。</p>
+    <nav class="next" aria-label="上一頁和下一頁"><a href="/zh-hant/docs/apps/">&larr; 應用程式</a><a href="/zh-hant/docs/import/">匯入 &rarr;</a></nav>
   </article>
 </main>
 

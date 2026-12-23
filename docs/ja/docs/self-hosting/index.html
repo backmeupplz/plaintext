@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>サーバーのセルフホスト · Plaintextドキュメント</title>
-<meta name="description" content="1つのDockerコマンドか静的バイナリでPlaintextサーバーを動かし、自分のドメイン、LANのアドレス、Tailscaleの名前でHTTPSの背後に置いて、設定、バックアップ、復元を行います。">
+<title>Dockerコマンド1つでセルフホストできるパスワードマネージャー · Plaintext</title>
+<meta name="description" content="オープンソースのセルフホスト型パスワードマネージャーを、Dockerコマンド1つで運用できます。自分のドメイン、LAN、TailscaleでのHTTPS、すべての設定、バックアップ、メモリ使用量の実測値を説明します。">
 <link rel="canonical" href="https://getplaintext.org/ja/docs/self-hosting/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/self-hosting/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/ja/docs/self-hosting/">
-<meta property="og:title" content="サーバーのセルフホスト · Plaintextドキュメント">
-<meta property="og:description" content="1つのDockerコマンドか静的バイナリでPlaintextサーバーを動かし、自分のドメイン、LANのアドレス、Tailscaleの名前でHTTPSの背後に置いて、設定、バックアップ、復元を行います。">
+<meta property="og:title" content="Dockerコマンド1つでセルフホストできるパスワードマネージャー · Plaintext">
+<meta property="og:description" content="オープンソースのセルフホスト型パスワードマネージャーを、Dockerコマンド1つで運用できます。自分のドメイン、LAN、TailscaleでのHTTPS、すべての設定、バックアップ、メモリ使用量の実測値を説明します。">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/ja/"}, {"@type": "ListItem", "position": 2, "name": "ドキュメント", "item": "https://getplaintext.org/ja/docs/"}, {"@type": "ListItem", "position": 3, "name": "サーバーのセルフホスト", "item": "https://getplaintext.org/ja/docs/self-hosting/"}], "inLanguage": "ja"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/ja/"}, {"@type": "ListItem", "position": 2, "name": "ドキュメント", "item": "https://getplaintext.org/ja/docs/"}, {"@type": "ListItem", "position": 3, "name": "セルフホスト型パスワードマネージャー", "item": "https://getplaintext.org/ja/docs/self-hosting/"}], "inLanguage": "ja"}
 </script>
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "TechArticle", "headline": "Plaintextのセルフホスト：セットアップ、実測時間とメモリ使用量", "description": "1つのDockerコマンドまたは静的Linuxバイナリで無料・MITライセンスのPlaintextパスワードマネージャーをセルフホスト。2026-12-21にPlaintext v0.1.12で検証済み。", "dateModified": "2026-12-21", "url": "https://getplaintext.org/ja/docs/self-hosting/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "ja"}
@@ -97,7 +97,7 @@
 <main id="main" class="docs" data-say="docker run ghcr.io/backmeupplz/plaintext-server|PLAINTEXT_URL=https://vault.example.com|a LAN address or a Tailscale name|/data/backup/plaintext.db">
   <div class="dochead">
     <p class="kicker" data-calm><b>ドキュメント</b> &middot; セルフホスト</p>
-    <h1 data-calm>自分のPlaintextサーバーを運用する</h1>
+    <h1 data-calm>Dockerコマンド1つで、パスワードマネージャーをセルフホストする</h1>
     <p data-calm>Plaintextは、外部データベースや別ワーカーを必要としない、SQLite上で動く単一の静的Rustバイナリの無料・MITライセンス自己ホスト型パスワードマネージャーです。2026-12-21にPlaintext v0.1.12で検証したところ、Dockerイメージは6.8秒でHTTPS配下にデプロイされ、待機時メモリは4.3 MiBでした。</p>
   </div>
   <nav class="toc" aria-label="ドキュメント">
@@ -106,6 +106,7 @@
       <li><a href="/ja/docs/self-hosting/" aria-current="page">セルフホスト</a></li>
       <li><a href="/ja/docs/apps/">アプリ</a></li>
       <li><a href="/ja/docs/extension/">拡張機能</a></li>
+      <li><a href="/ja/docs/import/">インポート</a></li>
       <li><a href="/ja/docs/cli/">コマンドライン</a></li>
       <li><a href="/ja/docs/sharing/">共有</a></li>
       <li><a href="/ja/docs/agents/">エージェントとMCP</a></li>
@@ -199,6 +200,9 @@ docker start plaintext</code></pre>
 
 <h2 id="admin">ユーザーの管理</h2>
 <p>管理者は<code>plaintext user invite</code>でユーザーを招待し、<code>plaintext user ls</code>で一覧を表示し、<code>plaintext user disable</code>でアカウントを無効にできます。無効にすると、そのアカウントのセッションが終了し、所有するエージェントも無効になります。間違いだった場合は、<code>plaintext user enable</code>でその人が再びサインインできるようになりますが、エージェントは無効のままで、無効化によってキャンセルされたStripeのサブスクリプションもキャンセルされたままです。管理者を含め、誰もアカウントを復旧したり保管庫を読んだりすることはできません。パスワードを失うか、シークレットキーとすべてのデバイスを両方とも失うと、そのアカウントのデータは失われます。どんな復旧手段も、鍵のコピーをどこか別の場所に置くことになるからです。</p>
+
+<h2 id="related">次に読むページ</h2>
+<p>サーバーが動いたら、デバイスに<a href="/ja/docs/apps/">パスワード管理アプリを入れ</a>、<a href="/ja/docs/import/">1PasswordやBitwardenからパスワードを移行</a>しましょう。</p>
     <nav class="next" aria-label="前へ・次へ"><a href="/ja/docs/">&larr; 概要</a><a href="/ja/docs/apps/">アプリ &rarr;</a></nav>
   </article>
 </main>

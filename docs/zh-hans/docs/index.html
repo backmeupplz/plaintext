@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Plaintext 文档</title>
-<meta name="description" content="了解 Plaintext 的工作原理和入门方法：运行你自己的服务器、安装命令行、使用应用和浏览器扩展、为 AI 智能体分配专属访问权限，并阅读安全模型。">
+<title>Plaintext 文档：设置并自托管你的密码管理器</title>
+<meta name="description" content="如何设置 Plaintext 密码管理器：自托管服务器，获取应用和浏览器扩展，迁移并共享你的保险库，以及连接 AI 智能体。">
 <link rel="canonical" href="https://getplaintext.org/zh-hans/docs/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/zh-hans/docs/">
-<meta property="og:title" content="Plaintext 文档">
-<meta property="og:description" content="了解 Plaintext 的工作原理和入门方法：运行你自己的服务器、安装命令行、使用应用和浏览器扩展、为 AI 智能体分配专属访问权限，并阅读安全模型。">
+<meta property="og:title" content="Plaintext 文档：设置并自托管你的密码管理器">
+<meta property="og:description" content="如何设置 Plaintext 密码管理器：自托管服务器，获取应用和浏览器扩展，迁移并共享你的保险库，以及连接 AI 智能体。">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="the server only ever sees ciphertext|password + Secret Key|one Rust core in every client|self-hosted or Plaintext Cloud">
   <div class="dochead">
     <p class="kicker" data-calm><b>文档</b> &middot; 概览</p>
-    <h1 data-calm>Plaintext 文档</h1>
-    <p data-calm>Plaintext 是一款后量子、端到端加密的密码管理器，你无需信任它的服务器。这些页面介绍如何运行它、如何使用各个客户端，以及它如何保护你的保险库安全。</p>
+    <h1 data-calm>设置并自托管你的密码管理器</h1>
+    <p data-calm>Plaintext 是一款后量子、端到端加密的密码管理器，你无需信任它的服务器。这些页面介绍如何在你的设备上设置它、如何自托管服务器、如何把你的密码迁移过来，以及它如何保护你的保险库安全。</p>
   </div>
   <nav class="toc" aria-label="文档">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/zh-hans/docs/self-hosting/">自托管</a></li>
       <li><a href="/zh-hans/docs/apps/">应用</a></li>
       <li><a href="/zh-hans/docs/extension/">浏览器扩展</a></li>
+      <li><a href="/zh-hans/docs/import/">导入</a></li>
       <li><a href="/zh-hans/docs/cli/">命令行</a></li>
       <li><a href="/zh-hans/docs/sharing/">共享</a></li>
       <li><a href="/zh-hans/docs/agents/">智能体与 MCP</a></li>
@@ -121,8 +122,9 @@
 <ul class="cards">
   <li><a href="/zh-hans/docs/self-hosting/"><b>自托管</b>用一条 Docker 命令运行服务器，为它分配地址，并做好备份。</a></li>
   <li><a href="/zh-hans/docs/cli/"><b>命令行</b>安装 <code>plaintext</code>，注册，添加和查找项目，并用安全密钥解锁。</a></li>
-  <li><a href="/zh-hans/docs/apps/"><b>应用</b>iPhone、iPad、Mac 和 Android 应用能做什么，以及它们如何解锁。</a></li>
-  <li><a href="/zh-hans/docs/extension/"><b>浏览器扩展</b>在 Chrome 和 Firefox 中填充登录信息，以及扩展会保存哪些内容。</a></li>
+  <li><a href="/zh-hans/docs/apps/"><b>应用</b>iPhone、iPad、Mac、Android、Windows 和 Linux 应用能做什么，以及它们如何解锁。</a></li>
+  <li><a href="/zh-hans/docs/extension/"><b>浏览器扩展</b>在 Chrome、Edge 和 Safari 中填充登录信息，以及扩展会保存哪些内容。</a></li>
+  <li><a href="/zh-hans/docs/import/"><b>导入</b>从 1Password、Bitwarden、LastPass 或 Chrome 迁移，以及哪些内容会一并迁移过来。</a></li>
   <li><a href="/zh-hans/docs/sharing/"><b>共享</b>带角色和有效期的保险库、验证他人、收件箱项目和链接。</a></li>
   <li><a href="/zh-hans/docs/agents/"><b>智能体与 MCP</b>面向脚本和 AI 智能体的账户、机密引用和 MCP 服务器。</a></li>
   <li><a href="/zh-hans/docs/security/"><b>安全模型</b>威胁模型、密钥、后量子设计和已知局限。</a></li>

@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ligne de commande · Documentation Plaintext</title>
-<meta name="description" content="Installez la ligne de commande plaintext sous macOS, Linux ou Windows, vérifiez une version, inscrivez-vous, gérez éléments, coffres et comptes, déverrouillez par terminal et utilisez une clé FIDO2.">
+<title>Gestionnaire de mots de passe en ligne de commande · Plaintext</title>
+<meta name="description" content="Gestionnaire de mots de passe en ligne de commande pour macOS, Linux et Windows : installation, vérification, déverrouillage, clés d’agent pour scripts et CI.">
 <link rel="canonical" href="https://getplaintext.org/fr/docs/cli/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/cli/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/fr/docs/cli/">
-<meta property="og:title" content="Ligne de commande · Documentation Plaintext">
-<meta property="og:description" content="Installez la ligne de commande plaintext sous macOS, Linux ou Windows, vérifiez une version, inscrivez-vous, gérez éléments, coffres et comptes, déverrouillez par terminal et utilisez une clé FIDO2.">
+<meta property="og:title" content="Gestionnaire de mots de passe en ligne de commande · Plaintext">
+<meta property="og:description" content="Gestionnaire de mots de passe en ligne de commande pour macOS, Linux et Windows : installation, vérification, déverrouillage, clés d’agent pour scripts et CI.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/fr/"}, {"@type": "ListItem", "position": 2, "name": "Docs", "item": "https://getplaintext.org/fr/docs/"}, {"@type": "ListItem", "position": 3, "name": "Ligne de commande", "item": "https://getplaintext.org/fr/docs/cli/"}], "inLanguage": "fr"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/fr/"}, {"@type": "ListItem", "position": 2, "name": "Docs", "item": "https://getplaintext.org/fr/docs/"}, {"@type": "ListItem", "position": 3, "name": "Gestionnaire de mots de passe en ligne de commande", "item": "https://getplaintext.org/fr/docs/cli/"}], "inLanguage": "fr"}
 </script>
 </head>
 <body>
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="plaintext get github|plaintext unlock|plaintext key add yubikey|ssh-keygen -Y verify|SHA256SUMS.sig">
   <div class="dochead">
     <p class="kicker" data-calm><b>docs</b> &middot; ligne de commande</p>
-    <h1 data-calm>Votre coffre fonctionne dans le terminal avec la commande plaintext</h1>
-    <p data-calm>La ligne de commande couvre tout, de l’inscription et du partage de coffres jusqu’aux agents et aux imports, et conserve votre clé secrète et votre session dans le trousseau du système d’exploitation.</p>
+    <h1 data-calm>Un gestionnaire de mots de passe en ligne de commande pour votre terminal, vos scripts et la CI</h1>
+    <p data-calm>La ligne de commande couvre tout, de l’inscription et du partage de coffres jusqu’aux agents et aux imports, et conserve votre clé secrète et votre session dans le trousseau du système d’exploitation. Les scripts et les tâches de CI reçoivent leur propre clé d’agent au lieu de votre session.</p>
   </div>
   <nav class="toc" aria-label="Docs">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/fr/docs/self-hosting/">Auto-hébergement</a></li>
       <li><a href="/fr/docs/apps/">Apps</a></li>
       <li><a href="/fr/docs/extension/">Extension</a></li>
+      <li><a href="/fr/docs/import/">Import</a></li>
       <li><a href="/fr/docs/cli/" aria-current="page">Ligne de commande</a></li>
       <li><a href="/fr/docs/sharing/">Partage</a></li>
       <li><a href="/fr/docs/agents/">Agents et MCP</a></li>
@@ -207,7 +208,10 @@ plaintext ssh-agent --approve once          <span class="c"># ask once per key i
 </tbody>
 </table>
 <p>Chaque commande dispose de <code>--help</code>. Quand vous changez votre mot de passe avec <code>plaintext passwd</code>, mettez aussi à jour l’identifiant enregistré dans votre coffre du compte, car il n’est pas mis à jour automatiquement.</p>
-    <nav class="next" aria-label="Précédent et suivant"><a href="/fr/docs/extension/">&larr; Extension</a><a href="/fr/docs/sharing/">Partage &rarr;</a></nav>
+
+<h2 id="related">Pour continuer</h2>
+<p>Pour confier des secrets à un script, à une tâche de CI ou à un modèle, <a href="/fr/docs/agents/">donnez-lui son propre compte dans le gestionnaire de mots de passe</a>, et pour garder les coffres sur votre propre machine, <a href="/fr/docs/self-hosting/">hébergez le gestionnaire de mots de passe sur votre propre serveur</a>.</p>
+    <nav class="next" aria-label="Précédent et suivant"><a href="/fr/docs/import/">&larr; Import</a><a href="/fr/docs/sharing/">Partage &rarr;</a></nav>
   </article>
 </main>
 

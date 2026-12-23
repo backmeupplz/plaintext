@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Документація Plaintext</title>
-<meta name="description" content="Як працює Plaintext і з чого почати: запустіть власний сервер, установіть командний рядок, користуйтеся застосунками й розширенням, дайте AI-агентам окремий доступ і прочитайте модель безпеки.">
+<title>Документація Plaintext: налаштування менеджера паролів і власний сервер</title>
+<meta name="description" content="Як налаштувати менеджер паролів Plaintext: власний сервер, застосунки й розширення для браузера, перенесення сейфа, спільний доступ і підключення ШІ-агентів.">
 <link rel="canonical" href="https://getplaintext.org/uk/docs/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/uk/docs/">
-<meta property="og:title" content="Документація Plaintext">
-<meta property="og:description" content="Як працює Plaintext і з чого почати: запустіть власний сервер, установіть командний рядок, користуйтеся застосунками й розширенням, дайте AI-агентам окремий доступ і прочитайте модель безпеки.">
+<meta property="og:title" content="Документація Plaintext: налаштування менеджера паролів і власний сервер">
+<meta property="og:description" content="Як налаштувати менеджер паролів Plaintext: власний сервер, застосунки й розширення для браузера, перенесення сейфа, спільний доступ і підключення ШІ-агентів.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="the server only ever sees ciphertext|password + Secret Key|one Rust core in every client|self-hosted or Plaintext Cloud">
   <div class="dochead">
     <p class="kicker" data-calm><b>документація</b> &middot; огляд</p>
-    <h1 data-calm>Документація Plaintext</h1>
-    <p data-calm>Plaintext — постквантовий менеджер паролів із наскрізним шифруванням для сервера, якому не потрібно довіряти. На цих сторінках описано, як його запустити, як користуватися кожним клієнтом і як він захищає ваші сейфи.</p>
+    <h1 data-calm>Налаштуйте менеджер паролів і запустіть його на власному сервері</h1>
+    <p data-calm>Plaintext — постквантовий менеджер паролів із наскрізним шифруванням для сервера, якому не потрібно довіряти. На цих сторінках описано, як налаштувати його на ваших пристроях, розгорнути власний сервер, перенести паролі та як він захищає ваші сейфи.</p>
   </div>
   <nav class="toc" aria-label="Документація">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/uk/docs/self-hosting/">Власний сервер</a></li>
       <li><a href="/uk/docs/apps/">Застосунки</a></li>
       <li><a href="/uk/docs/extension/">Розширення</a></li>
+      <li><a href="/uk/docs/import/">Імпорт</a></li>
       <li><a href="/uk/docs/cli/">Командний рядок</a></li>
       <li><a href="/uk/docs/sharing/">Спільний доступ</a></li>
       <li><a href="/uk/docs/agents/">Агенти та MCP</a></li>
@@ -121,8 +122,9 @@
 <ul class="cards">
   <li><a href="/uk/docs/self-hosting/"><b>Власний сервер</b>Запустіть сервер однією командою Docker, дайте йому адресу й налаштуйте резервне копіювання.</a></li>
   <li><a href="/uk/docs/cli/"><b>Командний рядок</b>Установіть <code>plaintext</code>, зареєструйтеся, додавайте й шукайте записи та розблоковуйте ключем безпеки.</a></li>
-  <li><a href="/uk/docs/apps/"><b>Застосунки</b>Що вміють застосунки для iPhone, iPad, Mac і Android і як вони розблоковуються.</a></li>
-  <li><a href="/uk/docs/extension/"><b>Розширення для браузера</b>Заповнення логінів у Chrome і Firefox і те, що зберігає розширення.</a></li>
+  <li><a href="/uk/docs/apps/"><b>Застосунки</b>Що вміють застосунки для iPhone, iPad, Mac, Android, Windows і Linux і як вони розблоковуються.</a></li>
+  <li><a href="/uk/docs/extension/"><b>Розширення для браузера</b>Заповнення логінів у Chrome, Edge і Safari та те, що зберігає розширення.</a></li>
+  <li><a href="/uk/docs/import/"><b>Імпорт</b>Перехід з 1Password, Bitwarden, LastPass чи Chrome і те, що при цьому переноситься.</a></li>
   <li><a href="/uk/docs/sharing/"><b>Спільний доступ</b>Сейфи з ролями й терміном дії, перевірка людей, записи у «Вхідних» і посилання.</a></li>
   <li><a href="/uk/docs/agents/"><b>Агенти та MCP</b>Облікові записи для скриптів і AI-агентів, посилання на секрети й MCP-сервер.</a></li>
   <li><a href="/uk/docs/security/"><b>Модель безпеки</b>Модель загроз, ключі, постквантова архітектура й відомі обмеження.</a></li>

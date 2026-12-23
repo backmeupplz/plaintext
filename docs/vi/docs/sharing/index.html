@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Chia sẻ · Tài liệu Plaintext</title>
-<meta name="description" content="Chia sẻ kho Plaintext với vai trò và thời hạn theo danh sách thành viên được ký và liên kết bằng chuỗi băm, xác minh mọi người bằng dấu vân tay khóa hoặc lời mời, gửi mục vào hộp thư đến và tạo liên kết chia sẻ giải mã trong trình duyệt.">
+<title>Chia sẻ mật khẩu với gia đình hoặc nhóm · Plaintext</title>
+<meta name="description" content="Chia sẻ mật khẩu với gia đình hoặc nhóm qua kho có vai trò và thời hạn, gửi một mục hoặc tạo liên kết có hạn. Máy chủ chỉ lưu các mục dưới dạng bản mã.">
 <link rel="canonical" href="https://getplaintext.org/vi/docs/sharing/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/sharing/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/vi/docs/sharing/">
-<meta property="og:title" content="Chia sẻ · Tài liệu Plaintext">
-<meta property="og:description" content="Chia sẻ kho Plaintext với vai trò và thời hạn theo danh sách thành viên được ký và liên kết bằng chuỗi băm, xác minh mọi người bằng dấu vân tay khóa hoặc lời mời, gửi mục vào hộp thư đến và tạo liên kết chia sẻ giải mã trong trình duyệt.">
+<meta property="og:title" content="Chia sẻ mật khẩu với gia đình hoặc nhóm · Plaintext">
+<meta property="og:description" content="Chia sẻ mật khẩu với gia đình hoặc nhóm qua kho có vai trò và thời hạn, gửi một mục hoặc tạo liên kết có hạn. Máy chủ chỉ lưu các mục dưới dạng bản mã.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/vi/"}, {"@type": "ListItem", "position": 2, "name": "Tài liệu", "item": "https://getplaintext.org/vi/docs/"}, {"@type": "ListItem", "position": 3, "name": "Chia sẻ", "item": "https://getplaintext.org/vi/docs/sharing/"}], "inLanguage": "vi"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/vi/"}, {"@type": "ListItem", "position": 2, "name": "Tài liệu", "item": "https://getplaintext.org/vi/docs/"}, {"@type": "ListItem", "position": 3, "name": "Chia sẻ mật khẩu", "item": "https://getplaintext.org/vi/docs/sharing/"}], "inLanguage": "vi"}
 </script>
 </head>
 <body>
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="người xem, người chỉnh sửa, chủ sở hữu|--expires 30d|danh sách thành viên được ký|so sánh dấu vân tay khóa|khóa nằm lại trong fragment">
   <div class="dochead">
     <p class="kicker" data-calm><b>tài liệu</b> &middot; chia sẻ</p>
-    <h1 data-calm>Bạn có thể chia sẻ mà không cần tin tưởng máy chủ</h1>
-    <p data-calm>Plaintext chia sẻ kho, từng mục riêng lẻ và liên kết theo cách để máy chủ chuyển dữ liệu đã niêm phong đi mà không thể thêm bất kỳ ai, tráo khóa của bất kỳ người nào bạn đã xác minh hay đọc được những gì nó chuyển.</p>
+    <h1 data-calm>Chia sẻ mật khẩu với gia đình hoặc nhóm mà không cần tin tưởng máy chủ</h1>
+    <p data-calm>Plaintext cho phép bạn chia sẻ mật khẩu dưới dạng cả kho, từng mục riêng lẻ và liên kết, theo cách để máy chủ chuyển dữ liệu đã niêm phong đi mà không thể thêm bất kỳ ai, tráo khóa của bất kỳ người nào bạn đã xác minh hay đọc được những gì nó chuyển.</p>
   </div>
   <nav class="toc" aria-label="Tài liệu">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/vi/docs/self-hosting/">Tự vận hành</a></li>
       <li><a href="/vi/docs/apps/">Ứng dụng</a></li>
       <li><a href="/vi/docs/extension/">Tiện ích mở rộng</a></li>
+      <li><a href="/vi/docs/import/">Nhập dữ liệu</a></li>
       <li><a href="/vi/docs/cli/">Dòng lệnh</a></li>
       <li><a href="/vi/docs/sharing/" aria-current="page">Chia sẻ</a></li>
       <li><a href="/vi/docs/agents/">Tác nhân và MCP</a></li>
@@ -141,6 +142,9 @@ plaintext vault revoke Family carol</code></pre>
 
 <h2 id="audit">Nhật ký kiểm tra</h2>
 <p><code>plaintext vault audit VAULT</code> cho các chủ sở hữu của kho xem một nghìn mục gần nhất trong nhật ký kiểm tra của kho, bao gồm mọi lần đọc của tác nhân và mọi lần ghi.</p>
+
+<h2 id="related">Đọc gì tiếp theo</h2>
+<p>Bạn cũng có thể <a href="/vi/docs/agents/">cấp cho tác nhân AI quyền truy cập riêng vào một kho</a>, và <a href="/vi/docs/security/">cách hoạt động của mã hóa hậu lượng tử</a> giải thích các khóa đứng sau một kho được chia sẻ.</p>
     <nav class="next" aria-label="Trang trước và trang sau"><a href="/vi/docs/cli/">&larr; Dòng lệnh</a><a href="/vi/docs/agents/">Tác nhân và MCP &rarr;</a></nav>
   </article>
 </main>

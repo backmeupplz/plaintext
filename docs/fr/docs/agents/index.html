@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Agents et MCP · Documentation Plaintext</title>
-<meta name="description" content="Donnez aux scripts et aux agents IA leurs propres comptes Plaintext, avec rôles et expiration par coffre, injectez des secrets avec plaintext run et inject, et connectez Claude Code, Claude Desktop ou Cursor via le serveur MCP.">
+<title>Gestionnaire de mots de passe pour agents IA et serveur MCP · Plaintext</title>
+<meta name="description" content="Donnez aux agents IA et aux scripts leurs comptes de gestionnaire de mots de passe : serveur MCP pour Claude et Cursor, accès par coffre, expiration, journal d’audit.">
 <link rel="canonical" href="https://getplaintext.org/fr/docs/agents/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/agents/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/fr/docs/agents/">
-<meta property="og:title" content="Agents et MCP · Documentation Plaintext">
-<meta property="og:description" content="Donnez aux scripts et aux agents IA leurs propres comptes Plaintext, avec rôles et expiration par coffre, injectez des secrets avec plaintext run et inject, et connectez Claude Code, Claude Desktop ou Cursor via le serveur MCP.">
+<meta property="og:title" content="Gestionnaire de mots de passe pour agents IA et serveur MCP · Plaintext">
+<meta property="og:description" content="Donnez aux agents IA et aux scripts leurs comptes de gestionnaire de mots de passe : serveur MCP pour Claude et Cursor, accès par coffre, expiration, journal d’audit.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/fr/"}, {"@type": "ListItem", "position": 2, "name": "Docs", "item": "https://getplaintext.org/fr/docs/"}, {"@type": "ListItem", "position": 3, "name": "Agents et MCP", "item": "https://getplaintext.org/fr/docs/agents/"}], "inLanguage": "fr"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/fr/"}, {"@type": "ListItem", "position": 2, "name": "Docs", "item": "https://getplaintext.org/fr/docs/"}, {"@type": "ListItem", "position": 3, "name": "Gestionnaire de mots de passe pour agents IA", "item": "https://getplaintext.org/fr/docs/agents/"}], "inLanguage": "fr"}
 </script>
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "TechArticle", "headline": "Donner à un agent d'IA un accès ciblé à un secret via MCP avec Plaintext", "description": "Créez un agent Plaintext restreint, exécutez des commandes via MCP sans exposer de mots de passe, créez des clés enfants pour un élément et lancez un organisateur en mode aveugle, testé le 2026-12-22 avec Plaintext v0.1.12.", "dateModified": "2026-12-22", "url": "https://getplaintext.org/fr/docs/agents/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "fr"}
@@ -97,8 +97,8 @@
 <main id="main" class="docs" data-say="pt://Infra/Prod DB/password|plaintext run -- ./migrate|plaintext mcp|run_with_secrets|request_access">
   <div class="dochead">
     <p class="kicker" data-calm><b>docs</b> &middot; agents et mcp</p>
-    <h1 data-calm>Les scripts et les agents IA ont leurs propres comptes</h1>
-    <p data-calm>Plaintext attribue aux agents d'IA leurs propres comptes avec des rôles par coffre, une portée optionnelle par étiquette et une expiration, de sorte qu'un agent ne détient que les clés des coffres partagés avec lui. Testé le 2026-12-22 avec Plaintext v0.1.12, un agent limité par étiquette a initialisé MCP en 19.6 ms, lancé une commande avec son secret injecté et nettoyé en 32.7 ms, et a été bloqué sur les coffres non partagés.</p>
+    <h1 data-calm>Un gestionnaire de mots de passe pour agents IA, avec un compte pour chacun et un serveur MCP</h1>
+    <p data-calm>Plaintext est un gestionnaire de mots de passe qui attribue aux agents IA leurs propres comptes avec des rôles par coffre, une portée optionnelle par étiquette et une expiration, de sorte qu’un agent ne détient que les clés des coffres que vous partagez avec lui. Testé le 2026-12-22 avec Plaintext v0.1.12, un agent limité par étiquette a initialisé MCP en 19.6 ms, lancé une commande avec son secret injecté puis effacé de la sortie en 32.7 ms, et n’a pas pu accéder aux coffres non partagés.</p>
   </div>
   <nav class="toc" aria-label="Docs">
     <ol>
@@ -106,6 +106,7 @@
       <li><a href="/fr/docs/self-hosting/">Auto-hébergement</a></li>
       <li><a href="/fr/docs/apps/">Apps</a></li>
       <li><a href="/fr/docs/extension/">Extension</a></li>
+      <li><a href="/fr/docs/import/">Import</a></li>
       <li><a href="/fr/docs/cli/">Ligne de commande</a></li>
       <li><a href="/fr/docs/sharing/">Partage</a></li>
       <li><a href="/fr/docs/agents/" aria-current="page">Agents et MCP</a></li>
@@ -192,6 +193,9 @@ plaintext agent rm deploy-bot</code></pre>
 <h2 id="boundary">Où se situe la frontière</h2>
 <p>Tenir les secrets à l’écart des réponses du modèle évite les fuites accidentelles ; ce n’est pas un rempart contre un modèle qui veut un secret, car une commande peut transformer un secret avant de l’afficher. La vraie frontière, ce sont les coffres que le compte de l’agent peut lire : ne donnez donc à chaque agent que les coffres dont il a besoin, avec une date d’expiration. Chaque lecture et chaque écriture d’un agent figure dans le journal d’audit du coffre (<code>plaintext vault audit Infra</code>).</p>
 <p>Un agent n’emprunte jamais votre session. Votre ligne de commande déverrouillée ne fonctionne que dans le terminal où vous l’avez déverrouillée : les commandes lancées par un outil d’IA, qui n’ont pas de terminal, ne peuvent donc pas atteindre vos coffres par ce biais. Un modèle disposant d’un shell sur la même machine et sous le même utilisateur peut tout de même lire le trousseau et les fichiers de cet utilisateur : faites donc tourner les agents sous leur propre utilisateur système ou dans un conteneur.</p>
+
+<h2 id="related">Pour continuer</h2>
+<p>Les commandes de cette page sont celles du <a href="/fr/docs/cli/">gestionnaire de mots de passe en ligne de commande</a>, et la page sur <a href="/fr/docs/security/">le fonctionnement du chiffrement post-quantique</a> présente les clés qui sous-tendent l’accès d’un agent.</p>
     <nav class="next" aria-label="Précédent et suivant"><a href="/fr/docs/sharing/">&larr; Partage</a><a href="/fr/docs/security/">Modèle de sécurité &rarr;</a></nav>
   </article>
 </main>

@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Plaintext documentation</title>
-<meta name="description" content="How Plaintext works and where to start: run your own server, install the command line, use the apps and the browser extension, give AI agents their own access, and read the security model.">
+<title>Plaintext docs: set up and self-host your password manager</title>
+<meta name="description" content="How to set up the Plaintext password manager: self-host the server, get the apps and the browser extension, move your vault over, share it and connect AI agents.">
 <link rel="canonical" href="https://getplaintext.org/docs/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/docs/">
-<meta property="og:title" content="Plaintext documentation">
-<meta property="og:description" content="How Plaintext works and where to start: run your own server, install the command line, use the apps and the browser extension, give AI agents their own access, and read the security model.">
+<meta property="og:title" content="Plaintext docs: set up and self-host your password manager">
+<meta property="og:description" content="How to set up the Plaintext password manager: self-host the server, get the apps and the browser extension, move your vault over, share it and connect AI agents.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -97,8 +97,8 @@
 <main id="main" class="docs" data-say="the server only ever sees ciphertext|password + Secret Key|one Rust core in every client|self-hosted or Plaintext Cloud">
   <div class="dochead">
     <p class="kicker" data-calm><b>docs</b> &middot; overview</p>
-    <h1 data-calm>Plaintext documentation</h1>
-    <p data-calm>Plaintext is a post-quantum, end-to-end encrypted password manager for a server you don't have to trust. These pages explain how to run it, how to use each client and how it keeps your vaults safe.</p>
+    <h1 data-calm>Set up and self-host your password manager</h1>
+    <p data-calm>Plaintext is a post-quantum, end-to-end encrypted password manager for a server you don't have to trust. These pages show how to set it up on your devices, self-host the server, bring your passwords over and see how it keeps your vaults safe.</p>
   </div>
   <nav class="toc" aria-label="Docs">
     <ol>
@@ -106,6 +106,7 @@
       <li><a href="/docs/self-hosting/">Self-hosting</a></li>
       <li><a href="/docs/apps/">Apps</a></li>
       <li><a href="/docs/extension/">Extension</a></li>
+      <li><a href="/docs/import/">Import</a></li>
       <li><a href="/docs/cli/">Command line</a></li>
       <li><a href="/docs/sharing/">Sharing</a></li>
       <li><a href="/docs/agents/">Agents and MCP</a></li>
@@ -124,8 +125,9 @@
 <ul class="cards">
   <li><a href="/docs/self-hosting/"><b>Self-hosting</b>Run the server with one Docker command, give it an address, and back it up.</a></li>
   <li><a href="/docs/cli/"><b>Command line</b>Install <code>plaintext</code>, sign up, add and find items, and unlock with a security key.</a></li>
-  <li><a href="/docs/apps/"><b>Apps</b>What the iPhone, iPad, Mac and Android apps do, and how they unlock.</a></li>
-  <li><a href="/docs/extension/"><b>Browser extension</b>Filling logins in Chrome and Firefox, and what the extension keeps.</a></li>
+  <li><a href="/docs/apps/"><b>Apps</b>What the iPhone, iPad, Mac, Android, Windows and Linux apps do, and how they unlock.</a></li>
+  <li><a href="/docs/extension/"><b>Browser extension</b>Filling logins in Chrome, Edge and Safari, and what the extension keeps.</a></li>
+  <li><a href="/docs/import/"><b>Import</b>Moving from 1Password, Bitwarden, LastPass or Chrome, and what comes along.</a></li>
   <li><a href="/docs/sharing/"><b>Sharing</b>Vaults with roles and expiry, verifying people, inbox items and links.</a></li>
   <li><a href="/docs/agents/"><b>Agents and MCP</b>Accounts for scripts and AI agents, secret references and the MCP server.</a></li>
   <li><a href="/docs/security/"><b>Security model</b>The threat model, the keys, the post-quantum design and the known limits.</a></li>

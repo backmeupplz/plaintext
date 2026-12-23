@@ -167,7 +167,7 @@
         <h2>与家人共享密码，同时让每个人自己的登录信息保持私密。</h2>
         <p class="lead">每个人都有自己的账户，你们共享一个家庭保险库，存放大家都会用到的登录信息，比如 Netflix、网上银行或孩子学校的账户。每个人只能看到你与其共享的保险库，身份可以是所有者、编辑者或查看者；有人离开时，保险库会换上新的密钥，此后添加的任何内容都不会到达对方手中。</p>
         <p>在 Plaintext Cloud 上，每个人都有自己的方案，所以四口之家总共支付<span class="nw">每年 13.96 美元</span>；在你自己的服务器上，每个人都可以凭邀请免费加入。忘记的密码没有人能重置，连我们也不行，所以请为每个人打印紧急工具包，也就是一页印有其秘密密钥、并留有一行用来写下密码的纸，然后把它存放在安全的地方。</p>
-        <p>在底层，一份经过签名、以哈希链相连的成员名单让每台设备无需信任服务器，就能核实谁属于某个保险库。你还可以发送单个项目的链接，链接最多在 <span class="nw">30 天</span>后失效，其密钥保存在链接中服务器永远看不到的那一部分里。<a href="/zh-hans/docs/sharing/">阅读共享文档</a></p>
+        <p>在底层，一份经过签名、以哈希链相连的成员名单让每台设备无需信任服务器，就能核实谁属于某个保险库。你还可以发送单个项目的链接，链接最多在 <span class="nw">30 天</span>后失效，其密钥保存在链接中服务器永远看不到的那一部分里。<a href="/zh-hans/docs/sharing/">如何与家人或团队共享密码</a></p>
       </div>
       <div class="roster card" data-calm data-reveal aria-hidden="true">
         <div class="roster-head"><strong>家庭</strong><span>成员名单 v7 · 已签名</span></div>
@@ -186,7 +186,7 @@
     <div class="wrap">
       <div class="head" data-calm data-reveal>
         <h2>在你使用的每台设备上安装 Plaintext，你的保险库会一直跟着你。</h2>
-        <p>每个应用都运行同一个开源 Rust 核心，因此它们都以相同的方式检查你的保险库。在新设备上登录时，可以用你已经在用的设备扫码，也可以输入你的秘密密钥和密码。</p>
+        <p>每个应用都运行同一个开源 Rust 核心，因此它们都以相同的方式检查你的保险库。在新设备上登录时，可以用你已经在用的设备扫码，也可以输入你的秘密密钥和密码。<a href="/zh-hans/docs/apps/">密码管理器应用</a>指南介绍了每个应用如何解锁和填充你的登录信息。</p>
       </div>
       <!-- One card per channel. The hero button copies data-label, data-sub and the [data-go] link of the
            first live card for the visitor's device (landing.js), so going live is adding that link here.
@@ -227,7 +227,7 @@
         </li>
         <li class="get card" id="get-extension" data-os="extension" data-label="添加到浏览器" data-sub="在浏览器的扩展商店中免费获取">
           <h3>Chrome、Edge 和 Brave</h3>
-          <p>浏览器扩展已上架 Chrome 应用商店（Brave 和其他 Chromium 浏览器也从这里安装），以及面向 Microsoft Edge 的 Edge 加载项；Firefox 版本会在 Mozilla 审核通过后推出。在 Mac 上，App Store 版应用已经自带 Safari 扩展。</p>
+          <p>浏览器扩展已上架 Chrome 应用商店（Brave 和其他 Chromium 浏览器也从这里安装），以及面向 Microsoft Edge 的 Edge 加载项；Firefox 版本会在 Mozilla 审核通过后推出。在 Mac 上，App Store 版应用已经自带 Safari 扩展。我们的文档介绍了<a href="/zh-hans/docs/extension/">密码管理器扩展如何填充你的登录信息</a>。</p>
           <a class="btn primary" data-go data-browser="chrome" href="https://chromewebstore.google.com/detail/gnnkojaoiihmpgkdnoakmeoiolfecnho">添加到 Chrome</a> <a class="btn" data-go data-browser="edge" href="https://microsoftedge.microsoft.com/addons/detail/iifgpbmpdfbmkfomjldgpdnhejollefe">添加到 Edge</a>
         </li>
         <li class="get card" id="get-cli" data-os="cli">
@@ -289,7 +289,7 @@
               <tr><th scope="row">连接</th><td>通过 HTTPS 优先提供 X25519MLKEM768 密钥交换</td></tr>
             </tbody>
           </table>
-          <p class="note">安全指南中记录了四个例外：FIDO2 安全密钥和网站通行密钥使用其硬件和网站要求的经典算法；密钥指纹保持足够简短，便于大声念出；而 <span class="nw">128 位</span>秘密密钥面对量子攻击者时仍保有约 64 位强度，这还是在你的密码之外。<a href="/zh-hans/docs/security/#post-quantum">安全文档中的后量子部分</a></p>
+          <p class="note">安全指南中记录了四个例外：FIDO2 安全密钥和网站通行密钥使用其硬件和网站要求的经典算法；密钥指纹保持足够简短，便于大声念出；而 <span class="nw">128 位</span>秘密密钥面对量子攻击者时仍保有约 64 位强度，这还是在你的密码之外。<a href="/zh-hans/docs/security/#post-quantum">后量子加密的工作原理</a></p>
         </div>
       </details>
     </div>
@@ -299,7 +299,7 @@
   <section class="steps" id="start">
     <div class="wrap">
       <div class="head" data-calm data-reveal><h2>只需几分钟，就能直接在浏览器中试用 Plaintext。</h2></div>
-      <ol data-calm data-reveal><li class="card"><h3>注册并保存你的紧急工具包</h3><p>打开网页应用，设置一个密码，让你的设备为你生成秘密密钥。请把紧急工具包保存在安全的地方，因为没有人能重置它。</p></li><li class="card"><h3>带上你现有的保险库</h3><p>你不必从零开始。网页应用可以从 1Password、Bitwarden 或 CSV 文件导入，命令行还能读取 Credential Exchange 格式。</p></li><li class="card"><h3>添加你的手机和电脑</h3><p>在其他设备上安装应用，然后在你已经在用的设备和新设备之间扫码登录，这样你就永远不必手动输入秘密密钥。</p></li></ol>
+      <ol data-calm data-reveal><li class="card"><h3>注册并保存你的紧急工具包</h3><p>打开网页应用，设置一个密码，让你的设备为你生成秘密密钥。请把紧急工具包保存在安全的地方，因为没有人能重置它。</p></li><li class="card"><h3>带上你现有的保险库</h3><p>你不必从零开始。每个应用都可以从 1Password、Bitwarden 或 CSV 文件导入，<a href="/zh-hans/docs/import/">从 1Password 或 Bitwarden 迁移</a>的指南列出了具体步骤，以及哪些内容会一并迁移过来。</p></li><li class="card"><h3>添加你的手机和电脑</h3><p>在其他设备上安装应用，然后在你已经在用的设备和新设备之间扫码登录，这样你就永远不必手动输入秘密密钥。</p></li></ol>
       <div class="ctas" data-calm>
         <a class="btn primary lg" href="/app/">在浏览器中免费试用 <span class="arrow" aria-hidden="true">→</span></a>
       </div>
@@ -327,7 +327,7 @@
         <h2>只需一条 Docker 命令，就能把家里的一台小机器变成你自己的服务器。</h2>
         <p class="lead">服务器是一个由 SQLite 支撑的静态 Rust 二进制文件，没有其他服务需要折腾。一台小型 VPS 或家里的闲置电脑就足够了。Docker 镜像同时支持 amd64 和 arm64，可以从 GitHub 的镜像仓库拉取，也可以从 Docker Hub 以 <code>backmeupplz/plaintext-server</code> 拉取。把它放在你自己的域名、局域网或 Tailscale 名称的 HTTPS 之后，再指向这个地址即可。在 TrueNAS 上，它位于社区应用中；在 Umbrel 上，你可以添加 Plaintext 的社区应用商店，一键安装。</p>
         <p>第一个注册的账户会自动成为管理员，无需输入任何设置码，之后的每个人都通过邀请加入。服务器还会每小时写入一份一致的数据库副本，因此对数据卷做任何普通备份，总能得到一个完整的数据库。</p>
-        <p><a href="/zh-hans/docs/self-hosting/">自托管指南</a></p>
+        <p><a href="/zh-hans/docs/self-hosting/">如何运行你自己的密码管理器服务器</a></p>
       </div>
       <div class="term card" data-calm data-reveal>
         <div class="term-bar"><i></i><i></i><i></i><span>你的服务器</span><button class="copy" type="button" data-copy-label="复制" data-copied-label="已复制" data-copy="docker run -d --name plaintext -v plaintext:/data -p 127.0.0.1:8080:8080 \
@@ -350,7 +350,7 @@
         <div class="split" role="tabpanel" id="panel-cli" aria-labelledby="tab-cli">
           <div class="prose">
             <p class="lead">plaintext 命令把你的秘密密钥和会话保存在系统钥匙串中；在 macOS 和 Linux 上，每次 <span class="nw">12 小时</span>的解锁都像 sudo 一样只作用于当前终端，脚本无法借机搭便车。它支持多个服务器、FIDO2 安全密钥和经过签名的发布版本。</p>
-            <p><a href="/zh-hans/docs/cli/">命令行文档</a></p>
+            <p><a href="/zh-hans/docs/cli/">命令行密码管理器的工作原理</a></p>
           </div>
           <div class="term card">
             <div class="term-bar"><i></i><i></i><i></i><span>终端</span></div>
@@ -360,7 +360,7 @@
         <div class="split" role="tabpanel" id="panel-agents" aria-labelledby="tab-agents">
           <div class="prose">
             <p class="lead">为每个 AI 智能体分配独立的账户，设置角色和到期日期，每次读取都记入审计日志。借助机密注入和 plaintext mcp，工具可以带着机密运行，而无需把机密值放进模型上下文。能执行命令的模型仍然可以访问其保险库中的任何内容，所以只共享它需要的保险库。</p>
-            <p><a href="/zh-hans/docs/agents/">智能体文档</a></p>
+            <p><a href="/zh-hans/docs/agents/">面向 AI 智能体的密码管理器的工作原理</a></p>
           </div>
           <div class="term card">
             <div class="term-bar"><i></i><i></i><i></i><span>终端</span></div>
@@ -400,7 +400,7 @@
   <section id="faq">
     <div class="wrap">
       <div class="head" data-calm><h2>常见问题</h2></div>
-      <div class="faq" data-calm><details><summary>Plaintext 现在可以用了吗？</summary><p>Plaintext 是一款新产品，仍处于早期开发阶段，但你已经可以每天使用它。iPhone、iPad 和 Mac 应用已<a href="https://apps.apple.com/app/id6840159660">上架 App Store</a>，Android 应用已<a href="https://play.google.com/store/apps/details?id=com.borodutch.plaintext">上架 Google Play</a>，网页应用、命令行和服务器均可正常使用，并经过端到端测试。Windows 和 Linux 应用随每个版本一同发布，浏览器扩展已<a href="https://chromewebstore.google.com/detail/gnnkojaoiihmpgkdnoakmeoiolfecnho">上架 Chrome 应用商店</a>和 <a href="https://microsoftedge.microsoft.com/addons/detail/iifgpbmpdfbmkfomjldgpdnhejollefe">Edge 加载项</a>，Firefox 版也将随后推出。</p></details><details><summary>全家人都能用吗？</summary><p>可以。每个人都有自己的账户，你可以把家庭保险库共享给每个人，身份可以是所有者、编辑者或查看者。在 Plaintext Cloud 上，每个账户都有自己的方案；在你自己的服务器上，每个人都可以凭邀请免费加入。移除某人后，保险库会换上新的密钥，因此对方无法读取其离开后添加的任何内容。</p></details><details><summary>如果我忘记了密码或丢失了秘密密钥，会怎样？</summary><p>真希望那种时候能帮上你，但没有任何人能恢复你的账户，连管理员也不行。因为 Plaintext 没有密钥托管，也没有后门，所以一旦丢失密码，或者在丢失秘密密钥的同时也失去了所有设备，你的保险库就再也找不回来了。请把你的紧急工具包保存在安全的地方。</p></details><details><summary>为什么现在就要关心后量子安全？</summary><p>今天被复制的加密数据库，可以一直保存到量子计算机能够破解经典密钥的那一天。Plaintext 将 <span class="nw">X25519</span> 与 <span class="nw">ML-KEM-768</span>（<span class="nw">FIPS 203</span>）结合，将 <span class="nw">Ed25519</span> 与 <span class="nw">ML-DSA-65</span>（<span class="nw">FIPS 204</span>）结合，因此只要经典和<span class="nw">后量子</span>两半没有同时失效，你的保险库无论现在还是将来都是安全的。</p></details><details><summary>我能离开并带走我的密码吗？</summary><p>可以，你的数据始终由你随意迁移。你可以随时把保险库导出为标准的、未加密的 Bitwarden JSON，即使 Plaintext Cloud 方案到期、账户变为只读也不例外。只要你愿意，也可以随时在自己的机器上运行同一个开源服务器。</p></details><details><summary>它真的开源吗？我可以审查代码吗？</summary><p>是的，整个项目都采用 MIT 许可证，代码托管在 git.borodutch.com，并在 GitHub 上有镜像。所有客户端共用同一个 Rust 核心，因此只有一份协议实现需要阅读；DESIGN.md 详细阐述了完整的协议及其已知局限。</p></details><details><summary>Plaintext 与 Bitwarden 或 1Password 有什么不同？</summary><p>Plaintext 结合了混合<span class="nw">后量子</span>加密、假设服务器可能变得敌对的设计，以及一个可以自己运行、采用 MIT 许可证的服务器。和 1Password 一样，它在你的密码之外增加了一把 <span class="nw">128 位</span>秘密密钥；它应对了 Scarlata 等人在 Bitwarden 中发现的协议缺陷；它还能从这两者中的任何一个导入你的保险库。<a href="#compare">上面的对比</a>也列出了它们仍然领先的地方。</p></details><details><summary>如何从 1Password 或 Bitwarden 迁移过来？</summary><p>从 1Password 将保险库导出为 1PUX 文件，或从 Bitwarden 导出为 JSON，然后在网页应用中导入，或使用 <code>plaintext import</code> 导入。你的登录信息、银行卡、笔记和一次性验证码都会一并迁移过来，在你满意之前，可以继续保留旧应用。</p></details></div>
+      <div class="faq" data-calm><details><summary>Plaintext 现在可以用了吗？</summary><p>Plaintext 是一款新产品，仍处于早期开发阶段，但你已经可以每天使用它。iPhone、iPad 和 Mac 应用已<a href="https://apps.apple.com/app/id6840159660">上架 App Store</a>，Android 应用已<a href="https://play.google.com/store/apps/details?id=com.borodutch.plaintext">上架 Google Play</a>，网页应用、命令行和服务器均可正常使用，并经过端到端测试。Windows 和 Linux 应用随每个版本一同发布，浏览器扩展已<a href="https://chromewebstore.google.com/detail/gnnkojaoiihmpgkdnoakmeoiolfecnho">上架 Chrome 应用商店</a>和 <a href="https://microsoftedge.microsoft.com/addons/detail/iifgpbmpdfbmkfomjldgpdnhejollefe">Edge 加载项</a>，Firefox 版也将随后推出。</p></details><details><summary>全家人都能用吗？</summary><p>可以。每个人都有自己的账户，你可以把家庭保险库共享给每个人，身份可以是所有者、编辑者或查看者。在 Plaintext Cloud 上，每个账户都有自己的方案；在你自己的服务器上，每个人都可以凭邀请免费加入。移除某人后，保险库会换上新的密钥，因此对方无法读取其离开后添加的任何内容。</p></details><details><summary>如果我忘记了密码或丢失了秘密密钥，会怎样？</summary><p>真希望那种时候能帮上你，但没有任何人能恢复你的账户，连管理员也不行。因为 Plaintext 没有密钥托管，也没有后门，所以一旦丢失密码，或者在丢失秘密密钥的同时也失去了所有设备，你的保险库就再也找不回来了。请把你的紧急工具包保存在安全的地方。</p></details><details><summary>为什么现在就要关心后量子安全？</summary><p>今天被复制的加密数据库，可以一直保存到量子计算机能够破解经典密钥的那一天。Plaintext 将 <span class="nw">X25519</span> 与 <span class="nw">ML-KEM-768</span>（<span class="nw">FIPS 203</span>）结合，将 <span class="nw">Ed25519</span> 与 <span class="nw">ML-DSA-65</span>（<span class="nw">FIPS 204</span>）结合，因此只要经典和<span class="nw">后量子</span>两半没有同时失效，你的保险库无论现在还是将来都是安全的。</p></details><details><summary>我能离开并带走我的密码吗？</summary><p>可以，你的数据始终由你随意迁移。你可以随时把保险库导出为标准的、未加密的 Bitwarden JSON，即使 Plaintext Cloud 方案到期、账户变为只读也不例外。只要你愿意，也可以随时在自己的机器上运行同一个开源服务器。</p></details><details><summary>它真的开源吗？我可以审查代码吗？</summary><p>是的，整个项目都采用 MIT 许可证，代码托管在 git.borodutch.com，并在 GitHub 上有镜像。所有客户端共用同一个 Rust 核心，因此只有一份协议实现需要阅读；DESIGN.md 详细阐述了完整的协议及其已知局限。</p></details><details><summary>Plaintext 与 Bitwarden 或 1Password 有什么不同？</summary><p>Plaintext 结合了混合<span class="nw">后量子</span>加密、假设服务器可能变得敌对的设计，以及一个可以自己运行、采用 MIT 许可证的服务器。和 1Password 一样，它在你的密码之外增加了一把 <span class="nw">128 位</span>秘密密钥；它应对了 Scarlata 等人在 Bitwarden 中发现的协议缺陷；它还能从这两者中的任何一个导入你的保险库。<a href="#compare">上面的对比</a>也列出了它们仍然领先的地方。</p></details><details><summary>如何从 1Password 或 Bitwarden 迁移过来？</summary><p>从 1Password 将保险库导出为 1PUX 文件，或从 Bitwarden 导出为 JSON，然后在任意一个应用中导入，或使用 <code>plaintext import</code> 导入。你的登录信息、银行卡、笔记和一次性验证码都会一并迁移过来，在你满意之前，可以继续保留旧应用。<a href="/zh-hans/docs/import/">导入指南</a>列出了每一个步骤。</p></details></div>
     </div>
   </section>
 
@@ -411,7 +411,7 @@
       <div class="ctas">
         <a class="btn primary lg get-btn" href="#download" data-get><span class="get-text"><span class="get-label">下载 Plaintext</span><span class="get-sub">用在你的每一台设备上</span></span><span class="arrow" aria-hidden="true">→</span></a>
       </div>
-      <p class="final-more"><a href="#download">查看所有设备</a>，或<a href="/zh-hans/docs/">阅读文档</a>。</p>
+      <p class="final-more"><a href="#download">查看所有设备</a>，或<a href="/zh-hans/docs/">阅读如何设置你的密码管理器</a>。</p>
       <div class="install"><button class="copy" type="button" data-copy-label="复制" data-copied-label="已复制" data-copy="curl -fsSL https://getplaintext.org/install | sh"><code>curl -fsSL https://getplaintext.org/install | sh</code></button></div>
     </div>
     <div class="stage band"></div>

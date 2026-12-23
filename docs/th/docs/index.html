@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>เอกสาร Plaintext</title>
-<meta name="description" content="Plaintext ทำงานอย่างไรและเริ่มต้นที่ไหน: รันเซิร์ฟเวอร์ของคุณเอง ติดตั้งบรรทัดคำสั่ง ใช้แอปและส่วนขยายเบราว์เซอร์ ให้สิทธิ์เอเจนต์ AI แยกต่างหาก และอ่านโมเดลความปลอดภัย">
+<title>เอกสาร Plaintext: ตั้งค่าและโฮสต์ตัวจัดการรหัสผ่านเอง</title>
+<meta name="description" content="วิธีตั้งค่าตัวจัดการรหัสผ่าน Plaintext: โฮสต์เซิร์ฟเวอร์เอง ติดตั้งแอปและส่วนขยายเบราว์เซอร์ ย้ายตู้นิรภัยมา แชร์ตู้นิรภัย และเชื่อมต่อเอเจนต์ AI">
 <link rel="canonical" href="https://getplaintext.org/th/docs/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/th/docs/">
-<meta property="og:title" content="เอกสาร Plaintext">
-<meta property="og:description" content="Plaintext ทำงานอย่างไรและเริ่มต้นที่ไหน: รันเซิร์ฟเวอร์ของคุณเอง ติดตั้งบรรทัดคำสั่ง ใช้แอปและส่วนขยายเบราว์เซอร์ ให้สิทธิ์เอเจนต์ AI แยกต่างหาก และอ่านโมเดลความปลอดภัย">
+<meta property="og:title" content="เอกสาร Plaintext: ตั้งค่าและโฮสต์ตัวจัดการรหัสผ่านเอง">
+<meta property="og:description" content="วิธีตั้งค่าตัวจัดการรหัสผ่าน Plaintext: โฮสต์เซิร์ฟเวอร์เอง ติดตั้งแอปและส่วนขยายเบราว์เซอร์ ย้ายตู้นิรภัยมา แชร์ตู้นิรภัย และเชื่อมต่อเอเจนต์ AI">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="the server only ever sees ciphertext|password + Secret Key|one Rust core in every client|self-hosted or Plaintext Cloud">
   <div class="dochead">
     <p class="kicker" data-calm><b>เอกสาร</b> &middot; ภาพรวม</p>
-    <h1 data-calm>เอกสาร Plaintext</h1>
-    <p data-calm>Plaintext คือตัวจัดการรหัสผ่านหลังควอนตัมที่เข้ารหัสจากต้นทางถึงปลายทาง สำหรับเซิร์ฟเวอร์ที่คุณไม่จำเป็นต้องไว้ใจ หน้าเหล่านี้อธิบายวิธีรัน วิธีใช้ไคลเอนต์แต่ละตัว และวิธีที่ Plaintext ปกป้องตู้นิรภัยของคุณ</p>
+    <h1 data-calm>ตั้งค่าและโฮสต์ตัวจัดการรหัสผ่านของคุณเอง</h1>
+    <p data-calm>Plaintext คือตัวจัดการรหัสผ่านหลังควอนตัมที่เข้ารหัสจากต้นทางถึงปลายทาง สำหรับเซิร์ฟเวอร์ที่คุณไม่จำเป็นต้องไว้ใจ หน้าเหล่านี้อธิบายวิธีตั้งค่าบนอุปกรณ์ของคุณ วิธีโฮสต์เซิร์ฟเวอร์เอง วิธีย้ายรหัสผ่านของคุณมา และวิธีที่ Plaintext ปกป้องตู้นิรภัยของคุณ</p>
   </div>
   <nav class="toc" aria-label="เอกสาร">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/th/docs/self-hosting/">การโฮสต์เอง</a></li>
       <li><a href="/th/docs/apps/">แอป</a></li>
       <li><a href="/th/docs/extension/">ส่วนขยาย</a></li>
+      <li><a href="/th/docs/import/">การนำเข้า</a></li>
       <li><a href="/th/docs/cli/">บรรทัดคำสั่ง</a></li>
       <li><a href="/th/docs/sharing/">การแชร์</a></li>
       <li><a href="/th/docs/agents/">เอเจนต์และ MCP</a></li>
@@ -121,8 +122,9 @@
 <ul class="cards">
   <li><a href="/th/docs/self-hosting/"><b>การโฮสต์เอง</b>รันเซิร์ฟเวอร์ด้วยคำสั่ง Docker เพียงคำสั่งเดียว กำหนดที่อยู่ และสำรองข้อมูล</a></li>
   <li><a href="/th/docs/cli/"><b>บรรทัดคำสั่ง</b>ติดตั้ง <code>plaintext</code> สมัครใช้ เพิ่มและค้นหารายการ และปลดล็อกด้วยคีย์ความปลอดภัย</a></li>
-  <li><a href="/th/docs/apps/"><b>แอป</b>แอปบน iPhone, iPad, Mac และ Android ทำอะไรได้บ้าง และปลดล็อกอย่างไร</a></li>
-  <li><a href="/th/docs/extension/"><b>ส่วนขยายเบราว์เซอร์</b>การป้อนข้อมูลเข้าสู่ระบบใน Chrome และ Firefox และสิ่งที่ส่วนขยายเก็บไว้</a></li>
+  <li><a href="/th/docs/apps/"><b>แอป</b>แอปบน iPhone, iPad, Mac, Android, Windows และ Linux ทำอะไรได้บ้าง และปลดล็อกอย่างไร</a></li>
+  <li><a href="/th/docs/extension/"><b>ส่วนขยายเบราว์เซอร์</b>การป้อนข้อมูลเข้าสู่ระบบใน Chrome, Edge และ Safari และสิ่งที่ส่วนขยายเก็บไว้</a></li>
+  <li><a href="/th/docs/import/"><b>การนำเข้า</b>การย้ายจาก 1Password, Bitwarden, LastPass หรือ Chrome และสิ่งที่ย้ายมาด้วย</a></li>
   <li><a href="/th/docs/sharing/"><b>การแชร์</b>ตู้นิรภัยพร้อมบทบาทและวันหมดอายุ การยืนยันบุคคล รายการในกล่องขาเข้า และลิงก์</a></li>
   <li><a href="/th/docs/agents/"><b>เอเจนต์และ MCP</b>บัญชีสำหรับสคริปต์และเอเจนต์ AI การอ้างอิงข้อมูลลับ และเซิร์ฟเวอร์ MCP</a></li>
   <li><a href="/th/docs/security/"><b>โมเดลความปลอดภัย</b>โมเดลภัยคุกคาม คีย์ การออกแบบหลังควอนตัม และข้อจำกัดที่ทราบ</a></li>

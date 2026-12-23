@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Self-hosting the server · Plaintext docs</title>
-<meta name="description" content="Run the Plaintext server with one Docker command or a static binary, put it behind HTTPS at your own domain, a LAN address or a Tailscale name, configure it, and back it up and restore it.">
+<title>Self-hosted password manager in one Docker command · Plaintext</title>
+<meta name="description" content="Run an open-source, self-hosted password manager with one Docker command: HTTPS on your domain, LAN or Tailscale, every setting, backups and measured memory use.">
 <link rel="canonical" href="https://getplaintext.org/docs/self-hosting/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/self-hosting/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/docs/self-hosting/">
-<meta property="og:title" content="Self-hosting the server · Plaintext docs">
-<meta property="og:description" content="Run the Plaintext server with one Docker command or a static binary, put it behind HTTPS at your own domain, a LAN address or a Tailscale name, configure it, and back it up and restore it.">
+<meta property="og:title" content="Self-hosted password manager in one Docker command · Plaintext">
+<meta property="og:description" content="Run an open-source, self-hosted password manager with one Docker command: HTTPS on your domain, LAN or Tailscale, every setting, backups and measured memory use.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/"}, {"@type": "ListItem", "position": 2, "name": "Docs", "item": "https://getplaintext.org/docs/"}, {"@type": "ListItem", "position": 3, "name": "Self-hosting the server", "item": "https://getplaintext.org/docs/self-hosting/"}], "inLanguage": "en"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/"}, {"@type": "ListItem", "position": 2, "name": "Docs", "item": "https://getplaintext.org/docs/"}, {"@type": "ListItem", "position": 3, "name": "Self-hosted password manager", "item": "https://getplaintext.org/docs/self-hosting/"}], "inLanguage": "en"}
 </script>
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "TechArticle", "headline": "Self-host Plaintext: setup, tested timings and memory use", "description": "Self-host the free, MIT-licensed Plaintext password manager with one Docker command or a static Linux binary, tested on 2026-12-21 with Plaintext v0.1.12.", "dateModified": "2026-12-21", "url": "https://getplaintext.org/docs/self-hosting/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "en"}
@@ -100,7 +100,7 @@
 <main id="main" class="docs" data-say="docker run ghcr.io/backmeupplz/plaintext-server|PLAINTEXT_URL=https://vault.example.com|a LAN address or a Tailscale name|/data/backup/plaintext.db">
   <div class="dochead">
     <p class="kicker" data-calm><b>docs</b> &middot; self-hosting</p>
-    <h1 data-calm>Run your own Plaintext server</h1>
+    <h1 data-calm>Run a self-hosted password manager with one Docker command</h1>
     <p data-calm>Plaintext is a free, MIT-licensed self-hosted password manager built as one static Rust binary on SQLite, with no external database or worker process to run. Tested on 2026-12-21 with Plaintext v0.1.12, the Docker image deployed behind HTTPS in 6.8 seconds and sat idle at 4.3 MiB of memory.</p>
   </div>
   <nav class="toc" aria-label="Docs">
@@ -109,6 +109,7 @@
       <li><a href="/docs/self-hosting/" aria-current="page">Self-hosting</a></li>
       <li><a href="/docs/apps/">Apps</a></li>
       <li><a href="/docs/extension/">Extension</a></li>
+      <li><a href="/docs/import/">Import</a></li>
       <li><a href="/docs/cli/">Command line</a></li>
       <li><a href="/docs/sharing/">Sharing</a></li>
       <li><a href="/docs/agents/">Agents and MCP</a></li>
@@ -202,6 +203,9 @@ docker start plaintext</code></pre>
 
 <h2 id="admin">Looking after people</h2>
 <p>An admin invites people with <code>plaintext user invite</code>, lists them with <code>plaintext user ls</code> and can disable an account with <code>plaintext user disable</code>, which ends its sessions and disables the agents it owns. If that was a mistake, <code>plaintext user enable</code> lets the person sign in again, though their agents stay off and any Stripe subscription that disabling cancelled stays cancelled. Nobody, including the admin, can recover an account or read a vault: a lost password, or a lost Secret Key together with every device, means that account's data is gone, because any recovery would be a copy of the keys somewhere else.</p>
+
+<h2 id="related">Where to go next</h2>
+<p>Once the server is up, <a href="/docs/apps/">get the password manager apps</a> on your devices and <a href="/docs/import/">move your passwords from 1Password or Bitwarden</a>.</p>
     <nav class="next" aria-label="Previous and next"><a href="/docs/">&larr; Overview</a><a href="/docs/apps/">Apps &rarr;</a></nav>
   </article>
 </main>

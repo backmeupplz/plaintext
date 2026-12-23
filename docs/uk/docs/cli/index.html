@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Командний рядок · документація Plaintext</title>
-<meta name="description" content="Установіть командний рядок plaintext на macOS, Linux чи Windows, перевірте випуск, зареєструйтеся, керуйте записами, сейфами й обліковими записами, розблоковуйте окремо в кожному терміналі й користуйтеся ключем безпеки FIDO2.">
+<title>Менеджер паролів для командного рядка, скриптів і CI · Plaintext</title>
+<meta name="description" content="Менеджер паролів для командного рядка в macOS, Linux і Windows: як його встановити, перевірити реліз, розблокувати й дати скриптам і CI власні ключі агентів.">
 <link rel="canonical" href="https://getplaintext.org/uk/docs/cli/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/cli/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/uk/docs/cli/">
-<meta property="og:title" content="Командний рядок · документація Plaintext">
-<meta property="og:description" content="Установіть командний рядок plaintext на macOS, Linux чи Windows, перевірте випуск, зареєструйтеся, керуйте записами, сейфами й обліковими записами, розблоковуйте окремо в кожному терміналі й користуйтеся ключем безпеки FIDO2.">
+<meta property="og:title" content="Менеджер паролів для командного рядка, скриптів і CI · Plaintext">
+<meta property="og:description" content="Менеджер паролів для командного рядка в macOS, Linux і Windows: як його встановити, перевірити реліз, розблокувати й дати скриптам і CI власні ключі агентів.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/uk/"}, {"@type": "ListItem", "position": 2, "name": "Документація", "item": "https://getplaintext.org/uk/docs/"}, {"@type": "ListItem", "position": 3, "name": "Командний рядок", "item": "https://getplaintext.org/uk/docs/cli/"}], "inLanguage": "uk"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/uk/"}, {"@type": "ListItem", "position": 2, "name": "Документація", "item": "https://getplaintext.org/uk/docs/"}, {"@type": "ListItem", "position": 3, "name": "Менеджер паролів для командного рядка", "item": "https://getplaintext.org/uk/docs/cli/"}], "inLanguage": "uk"}
 </script>
 </head>
 <body>
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="plaintext get github|plaintext unlock|plaintext key add yubikey|ssh-keygen -Y verify|SHA256SUMS.sig">
   <div class="dochead">
     <p class="kicker" data-calm><b>документація</b> &middot; командний рядок</p>
-    <h1 data-calm>Ваш сейф працює в терміналі з командою plaintext</h1>
-    <p data-calm>Командний рядок уміє все, від реєстрації та надання доступу до сейфів до агентів та імпорту, а ваш секретний ключ і сеанс зберігає в системному сховищі ключів.</p>
+    <h1 data-calm>Менеджер паролів для командного рядка: термінал, скрипти й CI</h1>
+    <p data-calm>Командний рядок уміє все, від реєстрації та надання доступу до сейфів до агентів та імпорту, а ваш секретний ключ і сеанс зберігає в системному сховищі ключів. Скрипти й завдання CI отримують власний ключ агента, а не ваш сеанс.</p>
   </div>
   <nav class="toc" aria-label="Документація">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/uk/docs/self-hosting/">Власний сервер</a></li>
       <li><a href="/uk/docs/apps/">Застосунки</a></li>
       <li><a href="/uk/docs/extension/">Розширення</a></li>
+      <li><a href="/uk/docs/import/">Імпорт</a></li>
       <li><a href="/uk/docs/cli/" aria-current="page">Командний рядок</a></li>
       <li><a href="/uk/docs/sharing/">Спільний доступ</a></li>
       <li><a href="/uk/docs/agents/">Агенти та MCP</a></li>
@@ -207,7 +208,10 @@ plaintext ssh-agent --approve once          <span class="c"># ask once per key i
 </tbody>
 </table>
 <p>Кожна команда має <code>--help</code>. Коли змінюєте пароль командою <code>plaintext passwd</code>, оновіть і логін, збережений у сейфі облікового запису, бо автоматично він не оновлюється.</p>
-    <nav class="next" aria-label="Попередня й наступна сторінки"><a href="/uk/docs/extension/">&larr; Розширення</a><a href="/uk/docs/sharing/">Спільний доступ &rarr;</a></nav>
+
+<h2 id="related">Що далі</h2>
+<p>Щоб передати секрети скрипту, завданню CI чи моделі, <a href="/uk/docs/agents/">дайте їм окремий обліковий запис у менеджері паролів</a>, а щоб тримати сейфи на своєму комп’ютері, <a href="/uk/docs/self-hosting/">запустіть власний сервер менеджера паролів</a>.</p>
+    <nav class="next" aria-label="Попередня й наступна сторінки"><a href="/uk/docs/import/">&larr; Імпорт</a><a href="/uk/docs/sharing/">Спільний доступ &rarr;</a></nav>
   </article>
 </main>
 

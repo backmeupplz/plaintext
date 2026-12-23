@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Plaintext दस्तावेज़</title>
-<meta name="description" content="Plaintext कैसे काम करता है और कहां से शुरू करें: अपना सर्वर चलाएं, कमांड लाइन इंस्टॉल करें, ऐप और ब्राउज़र एक्सटेंशन इस्तेमाल करें, AI एजेंटों को उनकी अपनी एक्सेस दें, और सुरक्षा मॉडल पढ़ें।">
+<title>Plaintext दस्तावेज़: पासवर्ड मैनेजर सेट अप और सेल्फ़-होस्ट करें</title>
+<meta name="description" content="Plaintext पासवर्ड मैनेजर कैसे सेट अप करें: सर्वर सेल्फ़-होस्ट करें, ऐप और ब्राउज़र एक्सटेंशन पाएं, अपना वॉल्ट लाएं, उसे शेयर करें और AI एजेंट कनेक्ट करें।">
 <link rel="canonical" href="https://getplaintext.org/hi/docs/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/hi/docs/">
-<meta property="og:title" content="Plaintext दस्तावेज़">
-<meta property="og:description" content="Plaintext कैसे काम करता है और कहां से शुरू करें: अपना सर्वर चलाएं, कमांड लाइन इंस्टॉल करें, ऐप और ब्राउज़र एक्सटेंशन इस्तेमाल करें, AI एजेंटों को उनकी अपनी एक्सेस दें, और सुरक्षा मॉडल पढ़ें।">
+<meta property="og:title" content="Plaintext दस्तावेज़: पासवर्ड मैनेजर सेट अप और सेल्फ़-होस्ट करें">
+<meta property="og:description" content="Plaintext पासवर्ड मैनेजर कैसे सेट अप करें: सर्वर सेल्फ़-होस्ट करें, ऐप और ब्राउज़र एक्सटेंशन पाएं, अपना वॉल्ट लाएं, उसे शेयर करें और AI एजेंट कनेक्ट करें।">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="the server only ever sees ciphertext|password + Secret Key|one Rust core in every client|self-hosted or Plaintext Cloud">
   <div class="dochead">
     <p class="kicker" data-calm><b>दस्तावेज़</b> &middot; अवलोकन</p>
-    <h1 data-calm>Plaintext दस्तावेज़</h1>
-    <p data-calm>Plaintext एक पोस्ट-क्वांटम, एंड-टू-एंड एन्क्रिप्टेड पासवर्ड मैनेजर है, ऐसे सर्वर के लिए जिस पर आपको भरोसा करने की ज़रूरत नहीं है। ये पेज बताते हैं कि इसे कैसे चलाएं, हर क्लाइंट को कैसे इस्तेमाल करें और यह आपके वॉल्ट को कैसे सुरक्षित रखता है।</p>
+    <h1 data-calm>अपना पासवर्ड मैनेजर सेट अप और सेल्फ़-होस्ट करें</h1>
+    <p data-calm>Plaintext एक पोस्ट-क्वांटम, एंड-टू-एंड एन्क्रिप्टेड पासवर्ड मैनेजर है, ऐसे सर्वर के लिए जिस पर आपको भरोसा करने की ज़रूरत नहीं है। ये पेज बताते हैं कि इसे अपने डिवाइस पर कैसे सेट अप करें, सर्वर को कैसे सेल्फ़-होस्ट करें, अपने पासवर्ड यहां कैसे लाएं और यह आपके वॉल्ट को कैसे सुरक्षित रखता है।</p>
   </div>
   <nav class="toc" aria-label="दस्तावेज़">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/hi/docs/self-hosting/">सेल्फ़-होस्टिंग</a></li>
       <li><a href="/hi/docs/apps/">ऐप</a></li>
       <li><a href="/hi/docs/extension/">एक्सटेंशन</a></li>
+      <li><a href="/hi/docs/import/">इंपोर्ट</a></li>
       <li><a href="/hi/docs/cli/">कमांड लाइन</a></li>
       <li><a href="/hi/docs/sharing/">शेयरिंग</a></li>
       <li><a href="/hi/docs/agents/">एजेंट और MCP</a></li>
@@ -121,8 +122,9 @@
 <ul class="cards">
   <li><a href="/hi/docs/self-hosting/"><b>सेल्फ़-होस्टिंग</b>एक Docker कमांड से सर्वर चलाएं, उसे एक पता दें और उसका बैकअप लें।</a></li>
   <li><a href="/hi/docs/cli/"><b>कमांड लाइन</b><code>plaintext</code> इंस्टॉल करें, साइन अप करें, आइटम जोड़ें और ढूंढें, और सुरक्षा कुंजी से अनलॉक करें।</a></li>
-  <li><a href="/hi/docs/apps/"><b>ऐप</b>iPhone, iPad, Mac और Android ऐप क्या करते हैं, और वे कैसे अनलॉक होते हैं।</a></li>
-  <li><a href="/hi/docs/extension/"><b>ब्राउज़र एक्सटेंशन</b>Chrome और Firefox में लॉगिन भरना, और एक्सटेंशन क्या-क्या रखता है।</a></li>
+  <li><a href="/hi/docs/apps/"><b>ऐप</b>iPhone, iPad, Mac, Android, Windows और Linux ऐप क्या करते हैं, और वे कैसे अनलॉक होते हैं।</a></li>
+  <li><a href="/hi/docs/extension/"><b>ब्राउज़र एक्सटेंशन</b>Chrome, Edge और Safari में लॉगिन भरना, और एक्सटेंशन क्या-क्या रखता है।</a></li>
+  <li><a href="/hi/docs/import/"><b>इंपोर्ट</b>1Password, Bitwarden, LastPass या Chrome से आना, और क्या-क्या साथ आता है।</a></li>
   <li><a href="/hi/docs/sharing/"><b>शेयरिंग</b>रोल और मियाद वाले वॉल्ट, लोगों को सत्यापित करना, इनबॉक्स आइटम और लिंक।</a></li>
   <li><a href="/hi/docs/agents/"><b>एजेंट और MCP</b>स्क्रिप्ट और AI एजेंटों के लिए खाते, सीक्रेट रेफ़रेंस और MCP सर्वर।</a></li>
   <li><a href="/hi/docs/security/"><b>सुरक्षा मॉडल</b>थ्रेट मॉडल, कुंजियां, पोस्ट-क्वांटम डिज़ाइन और ज्ञात सीमाएं।</a></li>

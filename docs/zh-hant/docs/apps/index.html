@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>應用程式 · Plaintext 文件</title>
-<meta name="description" content="適用於 iPhone、iPad、Mac 和 Android 的 Plaintext 應用程式：建立在同一個 Rust 核心上的原生 SwiftUI 和 Compose 應用程式，支援自動填寫、密碼金鑰和生物辨識解鎖，另有 Linux 和 Windows 原生應用程式。">
+<title>適用於 iPhone、Mac、Android、Windows 和 Linux 的密碼管理工具 · Plaintext</title>
+<meta name="description" content="適用於 iPhone、iPad、Mac、Android、Windows 和 Linux 的原生密碼管理應用程式，建立在同一個 Rust 核心上：說明每一個應用程式如何解鎖，以及自動填入和密碼金鑰可在哪裡使用。">
 <link rel="canonical" href="https://getplaintext.org/zh-hant/docs/apps/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/apps/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_CN">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/zh-hant/docs/apps/">
-<meta property="og:title" content="應用程式 · Plaintext 文件">
-<meta property="og:description" content="適用於 iPhone、iPad、Mac 和 Android 的 Plaintext 應用程式：建立在同一個 Rust 核心上的原生 SwiftUI 和 Compose 應用程式，支援自動填寫、密碼金鑰和生物辨識解鎖，另有 Linux 和 Windows 原生應用程式。">
+<meta property="og:title" content="適用於 iPhone、Mac、Android、Windows 和 Linux 的密碼管理工具 · Plaintext">
+<meta property="og:description" content="適用於 iPhone、iPad、Mac、Android、Windows 和 Linux 的原生密碼管理應用程式，建立在同一個 Rust 核心上：說明每一個應用程式如何解鎖，以及自動填入和密碼金鑰可在哪裡使用。">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/zh-hant/"}, {"@type": "ListItem", "position": 2, "name": "文件", "item": "https://getplaintext.org/zh-hant/docs/"}, {"@type": "ListItem", "position": 3, "name": "應用程式", "item": "https://getplaintext.org/zh-hant/docs/apps/"}], "inLanguage": "zh-Hant"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/zh-hant/"}, {"@type": "ListItem", "position": 2, "name": "文件", "item": "https://getplaintext.org/zh-hant/docs/"}, {"@type": "ListItem", "position": 3, "name": "密碼管理應用程式", "item": "https://getplaintext.org/zh-hant/docs/apps/"}], "inLanguage": "zh-Hant"}
 </script>
 </head>
 <body>
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="Face ID and Touch ID|AutoFill and passkeys on Apple devices|Android Keystore|UniFFI for Swift and Kotlin">
   <div class="dochead">
     <p class="kicker" data-calm><b>文件</b> &middot; 應用程式</p>
-    <h1 data-calm>每個應用程式都是原生的，並共用同一個 Rust 核心</h1>
-    <p data-calm>每個 Plaintext 應用程式都是各平台的原生應用程式，並使用同一個 Rust 核心處理所有加密運算；在 iPhone、iPad、Mac 和 Android 上是透過 UniFFI 呼叫，所以需要稽核的協定實作只有一套。</p>
+    <h1 data-calm>適用於 iPhone、Mac、Android、Windows 和 Linux 的原生密碼管理工具</h1>
+    <p data-calm>Plaintext 密碼管理工具的每個應用程式都是各平台的原生應用程式，並使用同一個 Rust 核心處理所有加密運算；在 iPhone、iPad、Mac 和 Android 上是透過 UniFFI 呼叫，所以需要稽核的協定實作只有一套。</p>
   </div>
   <nav class="toc" aria-label="文件">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/zh-hant/docs/self-hosting/">自架</a></li>
       <li><a href="/zh-hant/docs/apps/" aria-current="page">應用程式</a></li>
       <li><a href="/zh-hant/docs/extension/">擴充功能</a></li>
+      <li><a href="/zh-hant/docs/import/">匯入</a></li>
       <li><a href="/zh-hant/docs/cli/">命令列</a></li>
       <li><a href="/zh-hant/docs/sharing/">分享</a></li>
       <li><a href="/zh-hant/docs/agents/">代理程式與 MCP</a></li>
@@ -180,6 +181,9 @@ git config --global commit.gpgsign true</code></pre>
 <li>在「帳號」中查看你的 Plaintext Cloud 方案，並在商店允許的地方提供訂閱方式。</li>
 </ul>
 <p><a href="https://git.borodutch.com/backmeupplz/plaintext/src/branch/main/PARITY.md">PARITY.md</a> 列出了每一項功能，以及具備該功能的應用程式。</p>
+
+<h2 id="related">接下來看什麼</h2>
+<p>在瀏覽器中，<a href="/zh-hant/docs/extension/">密碼管理工具的擴充功能</a>會填入你的登入資料；匯入指南則說明如何<a href="/zh-hant/docs/import/">從 1Password 或 Bitwarden 轉移你的密碼</a>。</p>
     <nav class="next" aria-label="上一頁和下一頁"><a href="/zh-hant/docs/self-hosting/">&larr; 自架</a><a href="/zh-hant/docs/extension/">擴充功能 &rarr;</a></nav>
   </article>
 </main>

@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Paylaşım · Plaintext belgeleri</title>
-<meta name="description" content="Plaintext kasalarını imzalı ve hash zinciriyle bağlanmış üye listeleriyle, roller ve bitiş tarihleriyle paylaşın, kişileri anahtar parmak izi ya da davetle doğrulayın, tek tek öğeleri Gelen Kutusu’na gönderin ve şifresi tarayıcıda çözülen paylaşım bağlantıları oluşturun.">
+<title>Ailenizle ya da ekibinizle parola paylaşma · Plaintext</title>
+<meta name="description" content="Ailenizle ya da ekibinizle rollü ve süreli kasalarda parola paylaşın, öğe ya da süreli bağlantı gönderin. Sunucu öğeleri yalnızca şifreli metin olarak saklar.">
 <link rel="canonical" href="https://getplaintext.org/tr/docs/sharing/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/sharing/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/tr/docs/sharing/">
-<meta property="og:title" content="Paylaşım · Plaintext belgeleri">
-<meta property="og:description" content="Plaintext kasalarını imzalı ve hash zinciriyle bağlanmış üye listeleriyle, roller ve bitiş tarihleriyle paylaşın, kişileri anahtar parmak izi ya da davetle doğrulayın, tek tek öğeleri Gelen Kutusu’na gönderin ve şifresi tarayıcıda çözülen paylaşım bağlantıları oluşturun.">
+<meta property="og:title" content="Ailenizle ya da ekibinizle parola paylaşma · Plaintext">
+<meta property="og:description" content="Ailenizle ya da ekibinizle rollü ve süreli kasalarda parola paylaşın, öğe ya da süreli bağlantı gönderin. Sunucu öğeleri yalnızca şifreli metin olarak saklar.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/tr/"}, {"@type": "ListItem", "position": 2, "name": "Belgeler", "item": "https://getplaintext.org/tr/docs/"}, {"@type": "ListItem", "position": 3, "name": "Paylaşım", "item": "https://getplaintext.org/tr/docs/sharing/"}], "inLanguage": "tr"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/tr/"}, {"@type": "ListItem", "position": 2, "name": "Belgeler", "item": "https://getplaintext.org/tr/docs/"}, {"@type": "ListItem", "position": 3, "name": "Parola paylaşma", "item": "https://getplaintext.org/tr/docs/sharing/"}], "inLanguage": "tr"}
 </script>
 </head>
 <body>
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="okuyucu, düzenleyici, sahip|--expires 30d|imzali, hash zincirli üye listeleri|anahtar parmak izlerini karşilaştirin|anahtar parça kisminda kalir">
   <div class="dochead">
     <p class="kicker" data-calm><b>belgeler</b> &middot; paylaşım</p>
-    <h1 data-calm>Sunucuya güvenmeden paylaşabilirsiniz</h1>
-    <p data-calm>Plaintext kasaları, tek tek öğeleri ve bağlantıları öyle paylaşır ki sunucu mühürlü verileri iletir, ama kimseyi ekleyemez, doğruladığınız birinin anahtarlarını değiştiremez ve taşıdığı şeyi okuyamaz.</p>
+    <h1 data-calm>Sunucuya güvenmeden ailenizle ya da ekibinizle parola paylaşın</h1>
+    <p data-calm>Plaintext parolaları tüm kasalar, tek tek öğeler ve bağlantılar olarak öyle paylaşmanızı sağlar ki sunucu mühürlü verileri iletir, ama kimseyi ekleyemez, doğruladığınız birinin anahtarlarını değiştiremez ve taşıdığı şeyi okuyamaz.</p>
   </div>
   <nav class="toc" aria-label="Belgeler">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/tr/docs/self-hosting/">Kendi sunucunuzda barındırma</a></li>
       <li><a href="/tr/docs/apps/">Uygulamalar</a></li>
       <li><a href="/tr/docs/extension/">Uzantı</a></li>
+      <li><a href="/tr/docs/import/">İçe aktarma</a></li>
       <li><a href="/tr/docs/cli/">Komut satırı</a></li>
       <li><a href="/tr/docs/sharing/" aria-current="page">Paylaşım</a></li>
       <li><a href="/tr/docs/agents/">Ajanlar ve MCP</a></li>
@@ -141,6 +142,9 @@ plaintext vault revoke Family carol</code></pre>
 
 <h2 id="audit">Denetim günlüğü</h2>
 <p><code>plaintext vault audit VAULT</code>, bir kasanın sahiplerine, ajanların her okuması ve her yazma işlemi dahil, kasanın denetim günlüğündeki son bin kaydı gösterir.</p>
+
+<h2 id="related">Bundan sonra</h2>
+<p>Ayrıca <a href="/tr/docs/agents/">bir yapay zekâ ajanına bir kasa için kendi erişimini verebilirsiniz</a>; <a href="/tr/docs/security/">kuantum sonrası şifrelemenin nasıl çalıştığı</a> sayfası ise paylaşılan bir kasanın ardındaki anahtarları açıklar.</p>
     <nav class="next" aria-label="Önceki ve sonraki"><a href="/tr/docs/cli/">&larr; Komut satırı</a><a href="/tr/docs/agents/">Ajanlar ve MCP &rarr;</a></nav>
   </article>
 </main>

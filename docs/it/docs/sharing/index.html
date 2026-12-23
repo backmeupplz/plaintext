@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Condivisione · Documentazione di Plaintext</title>
-<meta name="description" content="Condividi le casseforti di Plaintext con ruoli e scadenze tramite elenchi dei membri firmati e concatenati con hash, verifica le persone con l’impronta della chiave o un invito, invia singoli elementi e crea link che decifrano nel browser.">
+<title>Condividere le password con la famiglia o un team · Plaintext</title>
+<meta name="description" content="Condividi password in famiglia o in team: casseforti con ruoli e scadenza, singoli elementi, link a tempo. Il server salva gli elementi solo come testo cifrato.">
 <link rel="canonical" href="https://getplaintext.org/it/docs/sharing/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/sharing/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/it/docs/sharing/">
-<meta property="og:title" content="Condivisione · Documentazione di Plaintext">
-<meta property="og:description" content="Condividi le casseforti di Plaintext con ruoli e scadenze tramite elenchi dei membri firmati e concatenati con hash, verifica le persone con l’impronta della chiave o un invito, invia singoli elementi e crea link che decifrano nel browser.">
+<meta property="og:title" content="Condividere le password con la famiglia o un team · Plaintext">
+<meta property="og:description" content="Condividi password in famiglia o in team: casseforti con ruoli e scadenza, singoli elementi, link a tempo. Il server salva gli elementi solo come testo cifrato.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/it/"}, {"@type": "ListItem", "position": 2, "name": "Documentazione", "item": "https://getplaintext.org/it/docs/"}, {"@type": "ListItem", "position": 3, "name": "Condivisione", "item": "https://getplaintext.org/it/docs/sharing/"}], "inLanguage": "it"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/it/"}, {"@type": "ListItem", "position": 2, "name": "Documentazione", "item": "https://getplaintext.org/it/docs/"}, {"@type": "ListItem", "position": 3, "name": "Condividere le password", "item": "https://getplaintext.org/it/docs/sharing/"}], "inLanguage": "it"}
 </script>
 </head>
 <body>
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="lettore, editor, proprietario|--expires 30d|elenchi firmati e concatenati|confronta le impronte|la chiave resta nel frammento">
   <div class="dochead">
     <p class="kicker" data-calm><b>documentazione</b> &middot; condivisione</p>
-    <h1 data-calm>Puoi condividere senza fidarti del server</h1>
-    <p data-calm>Plaintext condivide casseforti, singoli elementi e link in modo che il server inoltri dati sigillati senza poter aggiungere nessuno, sostituire le chiavi di chi hai verificato o leggere ciò che trasporta.</p>
+    <h1 data-calm>Condividi le password con la famiglia o il team senza fidarti del server</h1>
+    <p data-calm>Plaintext ti permette di condividere le password come intere casseforti, singoli elementi e link, in modo che il server inoltri dati sigillati senza poter aggiungere nessuno, sostituire le chiavi di chi hai verificato o leggere ciò che trasporta.</p>
   </div>
   <nav class="toc" aria-label="Documentazione">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/it/docs/self-hosting/">Self-hosting</a></li>
       <li><a href="/it/docs/apps/">App</a></li>
       <li><a href="/it/docs/extension/">Estensione</a></li>
+      <li><a href="/it/docs/import/">Importazione</a></li>
       <li><a href="/it/docs/cli/">Riga di comando</a></li>
       <li><a href="/it/docs/sharing/" aria-current="page">Condivisione</a></li>
       <li><a href="/it/docs/agents/">Agenti e MCP</a></li>
@@ -141,6 +142,9 @@ plaintext vault revoke Family carol</code></pre>
 
 <h2 id="audit">Log di audit</h2>
 <p><code>plaintext vault audit VAULT</code> mostra ai proprietari di una cassaforte le ultime mille voci del suo log di audit, comprese tutte le letture degli agenti e tutte le scritture.</p>
+
+<h2 id="related">Dove proseguire</h2>
+<p>Puoi anche <a href="/it/docs/agents/">dare a un agente di IA un accesso tutto suo a una cassaforte</a>, e la pagina su <a href="/it/docs/security/">come funziona la crittografia post-quantistica</a> spiega le chiavi alla base di una cassaforte condivisa.</p>
     <nav class="next" aria-label="Pagina precedente e successiva"><a href="/it/docs/cli/">&larr; Riga di comando</a><a href="/it/docs/agents/">Agenti e MCP &rarr;</a></nav>
   </article>
 </main>

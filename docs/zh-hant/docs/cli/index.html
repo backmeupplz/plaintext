@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>命令列 · Plaintext 文件</title>
-<meta name="description" content="在 macOS、Linux 或 Windows 上安裝 plaintext 命令列、驗證發行版本、註冊、管理項目、保險庫和帳號、以終端機為單位解鎖，以及使用 FIDO2 安全金鑰。">
+<title>適用於指令碼和 CI 的命令列密碼管理工具 · Plaintext</title>
+<meta name="description" content="適用於 macOS、Linux 和 Windows 的命令列密碼管理工具：如何安裝、驗證發行版本、解鎖，以及如何讓指令碼和 CI 擁有自己的代理程式金鑰。">
 <link rel="canonical" href="https://getplaintext.org/zh-hant/docs/cli/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/cli/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_CN">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/zh-hant/docs/cli/">
-<meta property="og:title" content="命令列 · Plaintext 文件">
-<meta property="og:description" content="在 macOS、Linux 或 Windows 上安裝 plaintext 命令列、驗證發行版本、註冊、管理項目、保險庫和帳號、以終端機為單位解鎖，以及使用 FIDO2 安全金鑰。">
+<meta property="og:title" content="適用於指令碼和 CI 的命令列密碼管理工具 · Plaintext">
+<meta property="og:description" content="適用於 macOS、Linux 和 Windows 的命令列密碼管理工具：如何安裝、驗證發行版本、解鎖，以及如何讓指令碼和 CI 擁有自己的代理程式金鑰。">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/zh-hant/"}, {"@type": "ListItem", "position": 2, "name": "文件", "item": "https://getplaintext.org/zh-hant/docs/"}, {"@type": "ListItem", "position": 3, "name": "命令列", "item": "https://getplaintext.org/zh-hant/docs/cli/"}], "inLanguage": "zh-Hant"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/zh-hant/"}, {"@type": "ListItem", "position": 2, "name": "文件", "item": "https://getplaintext.org/zh-hant/docs/"}, {"@type": "ListItem", "position": 3, "name": "命令列密碼管理工具", "item": "https://getplaintext.org/zh-hant/docs/cli/"}], "inLanguage": "zh-Hant"}
 </script>
 </head>
 <body>
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="plaintext get github|plaintext unlock|plaintext key add yubikey|ssh-keygen -Y verify|SHA256SUMS.sig">
   <div class="dochead">
     <p class="kicker" data-calm><b>文件</b> &middot; 命令列</p>
-    <h1 data-calm>用 plaintext 指令就能在終端機中使用你的保險庫</h1>
-    <p data-calm>命令列從註冊、分享保險庫到代理程式和匯入，無所不包，並會把你的秘密金鑰和工作階段保存在作業系統的鑰匙圈中。</p>
+    <h1 data-calm>適用於終端機、指令碼和 CI 的命令列密碼管理工具</h1>
+    <p data-calm>命令列從註冊、分享保險庫到代理程式和匯入，無所不包，並會把你的秘密金鑰和工作階段保存在作業系統的鑰匙圈中。指令碼和 CI 工作會使用它們自己的代理程式金鑰，而不是你的工作階段。</p>
   </div>
   <nav class="toc" aria-label="文件">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/zh-hant/docs/self-hosting/">自架</a></li>
       <li><a href="/zh-hant/docs/apps/">應用程式</a></li>
       <li><a href="/zh-hant/docs/extension/">擴充功能</a></li>
+      <li><a href="/zh-hant/docs/import/">匯入</a></li>
       <li><a href="/zh-hant/docs/cli/" aria-current="page">命令列</a></li>
       <li><a href="/zh-hant/docs/sharing/">分享</a></li>
       <li><a href="/zh-hant/docs/agents/">代理程式與 MCP</a></li>
@@ -207,7 +208,10 @@ plaintext ssh-agent --approve once          <span class="c"># ask once per key i
 </tbody>
 </table>
 <p>每個指令都有 <code>--help</code>。當你用 <code>plaintext passwd</code> 變更密碼時，請一併更新儲存在帳號保險庫中的登入資料，因為它不會自動更新。</p>
-    <nav class="next" aria-label="上一頁和下一頁"><a href="/zh-hant/docs/extension/">&larr; 擴充功能</a><a href="/zh-hant/docs/sharing/">分享 &rarr;</a></nav>
+
+<h2 id="related">接下來看什麼</h2>
+<p>要把機密交給指令碼、CI 工作或模型，請<a href="/zh-hant/docs/agents/">為它建立專屬的密碼管理工具帳號</a>；要把保險庫留在你自己的機器上，請<a href="/zh-hant/docs/self-hosting/">執行你自己的密碼管理伺服器</a>。</p>
+    <nav class="next" aria-label="上一頁和下一頁"><a href="/zh-hant/docs/import/">&larr; 匯入</a><a href="/zh-hant/docs/sharing/">分享 &rarr;</a></nav>
   </article>
 </main>
 

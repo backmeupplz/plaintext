@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="zh-Hans" data-copied="已复制到剪贴板">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>从 1Password 或 Bitwarden 迁移到 Plaintext</title>
+<meta name="description" content="如何把 1Password、Bitwarden、LastPass 或 Chrome 的导出文件导入 Plaintext：经过测试的步骤、哪些会迁移过来、哪些不会，以及项目数量。">
+<link rel="canonical" href="https://getplaintext.org/zh-hans/docs/import/">
+<!-- hreflang -->
+<link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/import/">
+<link rel="alternate" hreflang="ar" href="https://getplaintext.org/ar/docs/import/">
+<link rel="alternate" hreflang="de" href="https://getplaintext.org/de/docs/import/">
+<link rel="alternate" hreflang="es" href="https://getplaintext.org/es/docs/import/">
+<link rel="alternate" hreflang="fr" href="https://getplaintext.org/fr/docs/import/">
+<link rel="alternate" hreflang="hi" href="https://getplaintext.org/hi/docs/import/">
+<link rel="alternate" hreflang="id" href="https://getplaintext.org/id/docs/import/">
+<link rel="alternate" hreflang="it" href="https://getplaintext.org/it/docs/import/">
+<link rel="alternate" hreflang="ja" href="https://getplaintext.org/ja/docs/import/">
+<link rel="alternate" hreflang="ko" href="https://getplaintext.org/ko/docs/import/">
+<link rel="alternate" hreflang="nl" href="https://getplaintext.org/nl/docs/import/">
+<link rel="alternate" hreflang="pl" href="https://getplaintext.org/pl/docs/import/">
+<link rel="alternate" hreflang="pt-BR" href="https://getplaintext.org/pt-br/docs/import/">
+<link rel="alternate" hreflang="pt-PT" href="https://getplaintext.org/pt-pt/docs/import/">
+<link rel="alternate" hreflang="ru" href="https://getplaintext.org/ru/docs/import/">
+<link rel="alternate" hreflang="sv" href="https://getplaintext.org/sv/docs/import/">
+<link rel="alternate" hreflang="th" href="https://getplaintext.org/th/docs/import/">
+<link rel="alternate" hreflang="tr" href="https://getplaintext.org/tr/docs/import/">
+<link rel="alternate" hreflang="uk" href="https://getplaintext.org/uk/docs/import/">
+<link rel="alternate" hreflang="vi" href="https://getplaintext.org/vi/docs/import/">
+<link rel="alternate" hreflang="zh-Hans" href="https://getplaintext.org/zh-hans/docs/import/">
+<link rel="alternate" hreflang="zh-Hant" href="https://getplaintext.org/zh-hant/docs/import/">
+<link rel="alternate" hreflang="x-default" href="https://getplaintext.org/docs/import/">
+<!-- /hreflang -->
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfbf8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111110" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" href="/fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/instrument-serif-italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css?v=4">
+<script type="module" src="/field.js?v=4"></script>
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Plaintext">
+<meta property="og:locale" content="zh_CN">
+<!-- locales -->
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:locale:alternate" content="ar_AR">
+<meta property="og:locale:alternate" content="de_DE">
+<meta property="og:locale:alternate" content="es_ES">
+<meta property="og:locale:alternate" content="fr_FR">
+<meta property="og:locale:alternate" content="hi_IN">
+<meta property="og:locale:alternate" content="id_ID">
+<meta property="og:locale:alternate" content="it_IT">
+<meta property="og:locale:alternate" content="ja_JP">
+<meta property="og:locale:alternate" content="ko_KR">
+<meta property="og:locale:alternate" content="nl_NL">
+<meta property="og:locale:alternate" content="pl_PL">
+<meta property="og:locale:alternate" content="pt_BR">
+<meta property="og:locale:alternate" content="pt_PT">
+<meta property="og:locale:alternate" content="ru_RU">
+<meta property="og:locale:alternate" content="sv_SE">
+<meta property="og:locale:alternate" content="th_TH">
+<meta property="og:locale:alternate" content="tr_TR">
+<meta property="og:locale:alternate" content="uk_UA">
+<meta property="og:locale:alternate" content="vi_VN">
+<meta property="og:locale:alternate" content="zh_TW">
+<!-- /locales -->
+<meta property="og:url" content="https://getplaintext.org/zh-hans/docs/import/">
+<meta property="og:title" content="从 1Password 或 Bitwarden 迁移到 Plaintext">
+<meta property="og:description" content="如何把 1Password、Bitwarden、LastPass 或 Chrome 的导出文件导入 Plaintext：经过测试的步骤、哪些会迁移过来、哪些不会，以及项目数量。">
+<meta property="og:image" content="https://getplaintext.org/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="深色页面上，Plaintext 标志和“一款任何服务器都永远无法读取的后量子密码管理器”这句话，浮在一行行密文之上。">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://getplaintext.org/og.png">
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/zh-hans/"}, {"@type": "ListItem", "position": 2, "name": "文档", "item": "https://getplaintext.org/zh-hans/docs/"}, {"@type": "ListItem", "position": 3, "name": "导入你的密码", "item": "https://getplaintext.org/zh-hans/docs/import/"}], "inLanguage": "zh-Hans"}
+</script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "TechArticle", "headline": "从 1Password 或 Bitwarden 迁移到 Plaintext：经过测试的步骤和项目数量", "description": "把 1Password、Bitwarden、LastPass 或浏览器的导出文件导入 Plaintext 密码管理器，并了解哪些会迁移过来、哪些不会。2026-12-23 使用 Plaintext v0.1.13 测试。", "dateModified": "2026-12-23", "url": "https://getplaintext.org/zh-hans/docs/import/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "zh-Hans"}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">跳到正文</a>
+<div class="sky band" aria-hidden="true" data-density="0.8"></div>
+
+<header class="top" data-calm>
+  <a class="mark" href="/zh-hans/" aria-label="Plaintext 首页" translate="no">plain<span>text</span></a>
+  <nav aria-label="网站">
+    <a href="/zh-hans/docs/">文档</a> <a href="/zh-hans/docs/self-hosting/">自托管</a> <a href="/zh-hans/docs/security/">安全</a> <a href="https://git.borodutch.com/backmeupplz/plaintext">源代码</a>
+  </nav>
+</header>
+
+<main id="main" class="docs" data-say="plaintext import 1pux export.1pux|see what is inside before you import|every vault keeps its own name|then delete the unencrypted file">
+  <div class="dochead">
+    <p class="kicker" data-calm><b>文档</b> &middot; 导入</p>
+    <h1 data-calm>从 1Password 或 Bitwarden 迁移到 Plaintext</h1>
+    <p data-calm>要从 1Password 或 Bitwarden 迁移，请先在原应用中导出一个文件，再在任意一个 Plaintext 应用中选择该文件，并导入其中的内容。2026-12-23 使用 Plaintext v0.1.13 实测，一个包含 13 个项目的 1Password 格式演示文件和一个包含 7 个项目的 Bitwarden 导出文件均成功导入，没有丢失任何项目。同样的步骤也适用于 LastPass、Chrome 以及其他能导出 CSV 的应用。</p>
+  </div>
+  <nav class="toc" aria-label="文档">
+    <ol>
+      <li><a href="/zh-hans/docs/">概览</a></li>
+      <li><a href="/zh-hans/docs/self-hosting/">自托管</a></li>
+      <li><a href="/zh-hans/docs/apps/">应用</a></li>
+      <li><a href="/zh-hans/docs/extension/">浏览器扩展</a></li>
+      <li><a href="/zh-hans/docs/import/" aria-current="page">导入</a></li>
+      <li><a href="/zh-hans/docs/cli/">命令行</a></li>
+      <li><a href="/zh-hans/docs/sharing/">共享</a></li>
+      <li><a href="/zh-hans/docs/agents/">智能体与 MCP</a></li>
+      <li><a href="/zh-hans/docs/security/">安全模型</a></li>
+    </ol>
+  </nav>
+  <article>
+<h2 id="files">该导出哪种文件</h2>
+<table>
+<thead><tr><th scope="col">你在用</th><th scope="col">导出这个</th><th scope="col">在 Plaintext 中选择</th></tr></thead>
+<tbody>
+<tr><th scope="row">1Password</th><td>1PUX，包含除通行密钥以外的所有内容</td><td>1Password (.1pux)</td></tr>
+<tr><th scope="row">Bitwarden 或 Vaultwarden</th><td>.json，不加密</td><td>Bitwarden (.json)</td></tr>
+<tr><th scope="row">LastPass、KeePass 或 KeePassXC</th><td>CSV</td><td>以 CSV 开头的选项</td></tr>
+<tr><th scope="row">Chrome、Edge、Firefox 或 Safari</th><td>CSV</td><td>以 CSV 开头的选项</td></tr>
+<tr><th scope="row">支持 Credential Exchange 的 iPhone、iPad、Mac 或 Android 应用</th><td>无需文件，应用会直接移交其中的项目，<a href="#exchange">包括通行密钥</a></td><td>无需选择</td></tr>
+</tbody>
+</table>
+<p>在 Plaintext 中，导入功能位于“设置”里。在网页上以及 Windows 和 Linux 应用中，按钮名为“<em>导入…</em>”；在 Mac、手机或 iPad 上，则是“<em>从 1Password、Bitwarden、CSV 或 Credential Exchange 导入</em>”。</p>
+<p>你导出的文件没有加密，因此请在你信任的电脑上操作，并在项目导入后立即<a href="#delete">删除该文件</a>。</p>
+
+<h2 id="1password">从 1Password 迁移</h2>
+<ol>
+<li>在 Mac 上的 1Password 中，依次选择“<em>File</em>”、“<em>Export</em>”，再选择你的账户。在 Windows 和 Linux 上，打开侧边栏顶部的菜单，选择“<em>Export</em>”。</li>
+<li>输入你的 1Password 密码，选择 1PUX 作为格式并保存文件。1Password 在旁边提供的 CSV 只包含登录信息和密码，不含自定义字段。</li>
+<li>在 Plaintext 中，从“设置”开始导入，选择“<em>1Password (.1pux)</em>”，然后选择文件。</li>
+<li>Plaintext 会列出文件中的每个保险库、其中的项目数量，以及它们将被导入到哪里。你的个人保险库会并入你已有的个人保险库，其他保险库会并入你的同名保险库，如果没有同名的，则会新建一个。你也可以把所有内容都放进同一个保险库。在你按下导入按钮之前，不会保存任何内容。</li>
+</ol>
+<p>在终端中，以下第一条命令会显示同样的列表，第二条命令会执行导入：</p>
+<pre><code>plaintext import 1pux export.1pux --dry-run
+plaintext import 1pux export.1pux</code></pre>
+<h3 id="1password-what">哪些会迁移过来，哪些不会</h3>
+<ul>
+<li><strong>会迁移过来：</strong>登录信息及其所有网站、一次性验证码、以前的密码、备注、标签、收藏、自定义字段及其所在的部分、文档和附件，以及其他所有类型的项目，例如支付卡、身份信息、SSH 密钥和 Wi-Fi 网络。已归档的项目会保持归档状态。</li>
+<li><strong>不会迁移过来：</strong>通行密钥，1Password 不会把它们写入导出文件，只能<a href="#exchange">通过它的手机和平板应用</a>转移；以及保险库原先的共享对象，因此你需要<a href="/zh-hans/docs/sharing/">在 Plaintext 中重新共享</a>。</li>
+<li><strong>相互链接的项目</strong>如果都导入到同一个保险库，在网页应用中会成为相关项目。在 0.1.14 及更早版本的应用和命令行中，该链接会导入为一个文本字段，内容是另一个项目在 1Password 中的 ID。</li>
+<li><strong>较大的附件</strong>会使整个导入中止：如果文件中有超过 64 MB 的附件，或者附件总大小超过 512 MB，Plaintext 会拒绝该文件。网页应用最大支持 256 MB 的文件，因此更大的文件请在终端中导入。</li>
+</ul>
+
+<h2 id="bitwarden">从 Bitwarden 或 Vaultwarden 迁移</h2>
+<ol>
+<li>在网页应用中，打开“<em>设置</em>”，然后选择“<em>导出</em>”。在浏览器扩展中，依次进入“<em>设置</em>”、“<em>密码库选项</em>”、“<em>导出</em>”。</li>
+<li>选择“<em>.json</em>”作为格式，并用你的主密码确认。Plaintext 无法读取加密的 .json，也无法读取带附件的 .zip；遇到这类文件时，它会明确提示，并且不会导入任何内容。</li>
+<li>在 Plaintext 中，从“设置”开始导入，选择“<em>Bitwarden (.json)</em>”，选择文件和要导入到的保险库，然后导入。</li>
+</ol>
+<pre><code>plaintext import bitwarden bitwarden_export.json</code></pre>
+<h3 id="bitwarden-what">哪些会迁移过来，哪些不会</h3>
+<ul>
+<li><strong>会迁移过来：</strong>登录信息及其所有网站、一次性验证码、通行密钥、自定义字段、以前的密码、备注和收藏，以及支付卡、身份信息、安全笔记和 SSH 密钥。文件夹会变成标签。</li>
+<li><strong>不会迁移过来：</strong>附件，.json 文件不包含它们，因此请自行下载附件，再手动添加到对应的项目中。回收站中的内容和 Send 也不在文件里，组织的项目同样不在其中，需要由组织的管理员单独导出。Plaintext 还会丢弃每个网站的匹配检测设置和主密码二次验证设置，因此请检查那些你设置过这些选项的登录信息。</li>
+<li><strong>银行账户、护照和驾驶证</strong>是 Bitwarden 中较新的项目类型，导入后会变成笔记，但不包含该类型特有的详细信息，例如银行账号或护照号码，因此请手动复制这些信息。</li>
+<li><strong>已归档的项目</strong>会作为普通项目导入，因此请在 Plaintext 中重新归档。</li>
+<li><strong>CSV 只是下策。</strong>从我们的测试保险库导出的 CSV 只包含 7 个项目中的 4 个，没有支付卡、身份信息或 SSH 密钥，也没有通行密钥；而且某条登录信息的两个网站被连成了一个地址，第二个网站因此丢失。</li>
+</ul>
+
+<h2 id="csv">从 LastPass、Chrome 或其他使用 CSV 文件的应用迁移</h2>
+<ol>
+<li>在 LastPass 中，打开浏览器扩展，依次选择“<em>Account</em>”、“<em>Fix a problem yourself</em>”、“<em>Export vault items</em>”，然后选择“<em>Export data for use anywhere</em>”。在 Chrome 中，打开 Google 密码管理工具，进入其“<em>设置</em>”，在“<em>导出密码</em>”旁边按“<em>下载文件</em>”。其他应用和浏览器在各自的设置中提供 CSV 导出功能。</li>
+<li>在 Plaintext 中，从“设置”开始导入，选择以“<em>CSV</em>”开头的选项，选择文件和要导入到的保险库，然后导入。</li>
+</ol>
+<pre><code>plaintext import csv passwords.csv --vault Personal</code></pre>
+<h3 id="csv-what">哪些会迁移过来，哪些不会</h3>
+<ul>
+<li><strong>会迁移过来：</strong>每一行的名称、用户名、密码、网站和备注；如果文件中有对应的列，还包括一次性验证码、文件夹或标签，以及收藏标记。Plaintext 根据第一行中的列名来识别，因此请保留这一行。遇到不认识的列，它会直接跳过，不会提示你，因此在删除任何内容之前，请先对照旧应用检查几个项目。</li>
+<li><strong>不会迁移过来：</strong>通行密钥、附件和以前的密码，因为 CSV 文件中没有存放它们的位置。LastPass 也不会把一次性验证码写入文件，因此请在注销账户之前，先在每个网站上重新设置一次性验证码。</li>
+<li><strong>LastPass 的支付卡、银行账户和类似项目</strong>会导入为安全笔记，其中的字段会变成一行行文本，并带有 LastPass 的占位地址 <code>http://sn</code>，你可以把它删除。LastPass 的文件夹会变成标签。</li>
+<li><strong>LastPass 中的特殊字符</strong>需要在导入之前检查。如果密码中有 &amp;、&lt; 或 &gt;，LastPass 的文件有时会写成 <code>&amp;amp;</code>、<code>&amp;lt;</code> 或 <code>&amp;gt;</code>，而 Plaintext 会原样读取文件，因此请先在文件中改正这些字符。</li>
+<li><strong>Chrome 的登录信息</strong>以网站命名，例如 github.com。Chrome 为 Android 应用保存的密码也会迁移过来，但它们的地址以 <code>android://</code> 开头，Plaintext 不会为这类地址填充，因此请为你在用的那些登录信息添加该应用的网站。</li>
+</ul>
+
+<h2 id="exchange">从手机上的其他应用迁移，连同通行密钥</h2>
+<p>支持 Credential Exchange 的密码管理器可以把项目直接移交给 Plaintext，中间不经过任何文件，这也是从 1Password 转移通行密钥的方法。</p>
+<ul>
+<li><strong>在运行 iOS 26 或更高版本的 iPhone 或 iPad 上，或在运行 macOS 26 或更高版本的 Mac 上，</strong>请从另一个应用开始操作。在 Apple 的“密码”应用中，选择“<em>Export Data to Another App</em>”。在 iPhone 或 iPad 上的 1Password 中，依次选择“<em>Settings</em>”、“<em>Advanced</em>”、“<em>Start Export</em>”；在同类设备上的 Bitwarden 中，依次选择“<em>设置</em>”、“<em>密码库</em>”、“<em>导出密码库</em>”、“<em>导出密码库到其他 App</em>”。选择 Plaintext，将其解锁，选择一个保险库，然后按“<em>导入</em>”。在 Mac 上，Apple 的“密码”应用把这个导出命令叫作“<em>将所有项目导出至App…</em>”。</li>
+<li><strong>在 Android 上，</strong>请从 Plaintext 开始操作。从“设置”打开导入功能，选择“<em>从其他应用导入</em>”，然后选择要从哪个应用导入。这需要使用 Google Play 版本。</li>
+</ul>
+<p>附件、以前的密码、项目之间的链接，以及项目是否已归档，都无法通过这种方式迁移过来。如果 Plaintext 无法读取某个项目的某一部分，它会告诉你有多少个这样的部分，但不会告诉你是哪些部分，因此在你对照检查完各个项目之前，请保留旧应用。</p>
+<p>如果你已经导入过来自同一应用的文件，这些项目会再次导入，因此请在之后合并或删除重复的副本。</p>
+
+<h2 id="tested">我们测试了什么</h2>
+<p>下面的每个文件，我们都在 Mac 上用 Plaintext v0.1.13 的命令行以及 2026-12-23 当天的网页应用各测试了一遍，两者导入的项目数量相同。Bitwarden 文件由 Bitwarden 官方命令行 2026.11.2 从 Vaultwarden 上的测试保险库导出。其他文件由我们按照各应用的导出格式自行制作，其中包含演示用的登录信息。</p>
+<table>
+<thead><tr><th scope="col">文件</th><th scope="col">文件内容</th><th scope="col">导入结果</th></tr></thead>
+<tbody>
+<tr><th scope="row">1Password .1pux，两个保险库</th><td>13 个项目，2 个附件</td><td>13 个项目，2 个附件</td></tr>
+<tr><th scope="row">Bitwarden .json</th><td>7 个项目，其中一个带通行密钥</td><td>7 个项目和通行密钥</td></tr>
+<tr><th scope="row">Bitwarden .csv，同一个保险库</th><td>4 个项目</td><td>4 个项目</td></tr>
+<tr><th scope="row">LastPass .csv</th><td>3 条登录信息，2 条笔记</td><td>3 条登录信息，2 条笔记</td></tr>
+<tr><th scope="row">Chrome .csv</th><td>4 条登录信息</td><td>4 条登录信息</td></tr>
+<tr><th scope="row">1Password .csv</th><td>2 条登录信息，其中一条已归档</td><td>2 条登录信息，均未归档</td></tr>
+<tr><th scope="row">Firefox .csv、Safari .csv</th><td>各 1 条登录信息</td><td>各 1 条登录信息</td></tr>
+<tr><th scope="row">Credential Exchange .json</th><td>6 个项目，其中一个带通行密钥</td><td>6 个项目和通行密钥</td></tr>
+<tr><th scope="row">Bitwarden .zip 和加密的 .json</th><td>同样的 7 个项目</td><td>未导入任何内容，并显示错误</td></tr>
+</tbody>
+</table>
+<p>本次测试未涵盖：在 1Password、LastPass 和各浏览器中执行的导出，在手机和桌面应用中执行的导入，来自 KeePass 和 KeePassXC 的文件，以及不经过文件、从其他应用直接转移项目。</p>
+
+<h2 id="delete">检查你的项目，然后删除文件</h2>
+<ol>
+<li>在 Plaintext 中打开几个项目，并用其中一个在某个网站上登录试试，最好选带有一次性验证码的。</li>
+<li>删除导出文件并清空回收站，因为任何人只要打开该文件，就能读到其中的每一个密码。</li>
+<li>如果你的“下载”文件夹会同步到云盘或被备份，请把那里的副本也一并删除。</li>
+<li>把旧应用再保留一两周，直到你确定没有遗漏任何内容，然后再注销那个账户。</li>
+</ol>
+<p>每个文件只导入一次。再次导入不会更新已有项目，而是会在第一份旁边把每个项目重新添加一遍。</p>
+
+<h2 id="related">接下来看什么</h2>
+<p>密码都就位后，<a href="/zh-hans/docs/extension/">为你的浏览器添加密码管理器扩展</a>，并<a href="/zh-hans/docs/apps/">获取适用于手机和电脑的密码管理器应用</a>。</p>
+    <nav class="next" aria-label="上一页和下一页"><a href="/zh-hans/docs/extension/">&larr; 浏览器扩展</a><a href="/zh-hans/docs/cli/">命令行 &rarr;</a></nav>
+  </article>
+</main>
+
+<footer>
+  <p>Plaintext 采用 MIT 许可证，由 <a href="https://borodutch.com">Borodutch</a> 打造。这些文档摘自 <a href="https://git.borodutch.com/backmeupplz/plaintext/src/branch/main/README.md">README.md</a> 和 <a href="https://git.borodutch.com/backmeupplz/plaintext/src/branch/main/DESIGN.md">DESIGN.md</a>，完整细节都在其中。</p>
+  <nav aria-label="页脚">
+    <a href="/zh-hans/">首页</a> <a href="https://github.com/backmeupplz/plaintext/releases/latest">版本发布</a> <a href="https://git.borodutch.com/backmeupplz/plaintext">源代码</a> <a href="https://blog.getplaintext.org/zh-hans/">博客</a> <a href="/terms/">条款</a> <a href="/privacy/">隐私</a>
+  </nav>
+    <!-- languages --><nav class="langs" aria-label="语言"><a href="/docs/import/" hreflang="en" lang="en">English</a> <a href="/ar/docs/import/" hreflang="ar" lang="ar">العربية</a> <a href="/de/docs/import/" hreflang="de" lang="de">Deutsch</a> <a href="/es/docs/import/" hreflang="es" lang="es">Español</a> <a href="/fr/docs/import/" hreflang="fr" lang="fr">Français</a> <a href="/hi/docs/import/" hreflang="hi" lang="hi">हिन्दी</a> <a href="/id/docs/import/" hreflang="id" lang="id">Bahasa Indonesia</a> <a href="/it/docs/import/" hreflang="it" lang="it">Italiano</a> <a href="/ja/docs/import/" hreflang="ja" lang="ja">日本語</a> <a href="/ko/docs/import/" hreflang="ko" lang="ko">한국어</a> <a href="/nl/docs/import/" hreflang="nl" lang="nl">Nederlands</a> <a href="/pl/docs/import/" hreflang="pl" lang="pl">Polski</a> <a href="/pt-br/docs/import/" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a> <a href="/pt-pt/docs/import/" hreflang="pt-PT" lang="pt-PT">Português (Portugal)</a> <a href="/ru/docs/import/" hreflang="ru" lang="ru">Русский</a> <a href="/sv/docs/import/" hreflang="sv" lang="sv">Svenska</a> <a href="/th/docs/import/" hreflang="th" lang="th">ไทย</a> <a href="/tr/docs/import/" hreflang="tr" lang="tr">Türkçe</a> <a href="/uk/docs/import/" hreflang="uk" lang="uk">Українська</a> <a href="/vi/docs/import/" hreflang="vi" lang="vi">Tiếng Việt</a> <a href="/zh-hans/docs/import/" hreflang="zh-Hans" lang="zh-Hans" aria-current="page">简体中文</a> <a href="/zh-hant/docs/import/" hreflang="zh-Hant" lang="zh-Hant">繁體中文</a></nav><!-- /languages -->
+</footer>
+</body>
+</html>

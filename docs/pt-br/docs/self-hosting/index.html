@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Auto-hospedagem do servidor · Documentação do Plaintext</title>
-<meta name="description" content="Rode o servidor do Plaintext com um único comando do Docker ou um binário estático, coloque-o atrás de HTTPS no seu domínio, em um endereço da rede local ou em um nome do Tailscale, configure-o, faça backup e restaure.">
+<title>Gerenciador de senhas auto-hospedado com um comando Docker · Plaintext</title>
+<meta name="description" content="Rode um gerenciador de senhas self-hosted e de código aberto com um comando Docker: HTTPS no seu domínio, LAN ou Tailscale, ajustes, backup e memória medida.">
 <link rel="canonical" href="https://getplaintext.org/pt-br/docs/self-hosting/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/self-hosting/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/pt-br/docs/self-hosting/">
-<meta property="og:title" content="Auto-hospedagem do servidor · Documentação do Plaintext">
-<meta property="og:description" content="Rode o servidor do Plaintext com um único comando do Docker ou um binário estático, coloque-o atrás de HTTPS no seu domínio, em um endereço da rede local ou em um nome do Tailscale, configure-o, faça backup e restaure.">
+<meta property="og:title" content="Gerenciador de senhas auto-hospedado com um comando Docker · Plaintext">
+<meta property="og:description" content="Rode um gerenciador de senhas self-hosted e de código aberto com um comando Docker: HTTPS no seu domínio, LAN ou Tailscale, ajustes, backup e memória medida.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/pt-br/"}, {"@type": "ListItem", "position": 2, "name": "Documentação", "item": "https://getplaintext.org/pt-br/docs/"}, {"@type": "ListItem", "position": 3, "name": "Auto-hospedagem do servidor", "item": "https://getplaintext.org/pt-br/docs/self-hosting/"}], "inLanguage": "pt-BR"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/pt-br/"}, {"@type": "ListItem", "position": 2, "name": "Documentação", "item": "https://getplaintext.org/pt-br/docs/"}, {"@type": "ListItem", "position": 3, "name": "Gerenciador de senhas auto-hospedado", "item": "https://getplaintext.org/pt-br/docs/self-hosting/"}], "inLanguage": "pt-BR"}
 </script>
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "TechArticle", "headline": "Auto-hospedar o Plaintext: instalação, tempos testados e uso de memória", "description": "Auto-hospede o gerenciador de senhas gratuito Plaintext sob licença MIT com um comando Docker ou um binário Linux estático, testado em 2026-12-21 com Plaintext v0.1.12.", "dateModified": "2026-12-21", "url": "https://getplaintext.org/pt-br/docs/self-hosting/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "pt-BR"}
@@ -97,7 +97,7 @@
 <main id="main" class="docs" data-say="docker run ghcr.io/backmeupplz/plaintext-server|PLAINTEXT_URL=https://vault.example.com|um endereco local ou do tailscale|/data/backup/plaintext.db">
   <div class="dochead">
     <p class="kicker" data-calm><b>documentação</b> &middot; auto-hospedagem</p>
-    <h1 data-calm>Rode seu próprio servidor do Plaintext</h1>
+    <h1 data-calm>Rode um gerenciador de senhas auto-hospedado com um único comando Docker</h1>
     <p data-calm>O Plaintext é um gerenciador de senhas auto-hospedado, gratuito e sob licença MIT, entregue em um único binário estático em Rust sobre SQLite, sem banco de dados externo nem processos auxiliares. Testado em 2026-12-21 com Plaintext v0.1.12, a imagem Docker subiu atrás de HTTPS em 6.8 segundos e ficou em repouso consumindo 4.3 MiB de memória.</p>
   </div>
   <nav class="toc" aria-label="Documentação">
@@ -106,6 +106,7 @@
       <li><a href="/pt-br/docs/self-hosting/" aria-current="page">Auto-hospedagem</a></li>
       <li><a href="/pt-br/docs/apps/">Apps</a></li>
       <li><a href="/pt-br/docs/extension/">Extensão</a></li>
+      <li><a href="/pt-br/docs/import/">Importação</a></li>
       <li><a href="/pt-br/docs/cli/">Linha de comando</a></li>
       <li><a href="/pt-br/docs/sharing/">Compartilhamento</a></li>
       <li><a href="/pt-br/docs/agents/">Agentes e MCP</a></li>
@@ -199,6 +200,9 @@ docker start plaintext</code></pre>
 
 <h2 id="admin">Cuidando das pessoas</h2>
 <p>Um administrador convida pessoas com <code>plaintext user invite</code>, lista todas com <code>plaintext user ls</code> e pode desativar uma conta com <code>plaintext user disable</code>, o que encerra as sessões dela e desativa os agentes que pertencem a ela. Se foi um engano, <code>plaintext user enable</code> deixa a pessoa entrar de novo, mas os agentes dela continuam desativados, e qualquer assinatura do Stripe que a desativação cancelou continua cancelada. Ninguém, nem mesmo o administrador, consegue recuperar uma conta ou ler um cofre: uma senha perdida, ou uma chave secreta perdida junto com todos os dispositivos, significa que os dados dessa conta se foram, porque qualquer recuperação seria uma cópia das chaves em outro lugar.</p>
+
+<h2 id="related">Próximos passos</h2>
+<p>Com o servidor no ar, <a href="/pt-br/docs/apps/">baixe os apps do gerenciador de senhas</a> nos seus dispositivos e <a href="/pt-br/docs/import/">traga suas senhas do 1Password ou do Bitwarden</a>.</p>
     <nav class="next" aria-label="Anterior e próxima"><a href="/pt-br/docs/">&larr; Visão geral</a><a href="/pt-br/docs/apps/">Apps &rarr;</a></nav>
   </article>
 </main>

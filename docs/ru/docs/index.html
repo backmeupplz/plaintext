@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Документация Plaintext</title>
-<meta name="description" content="Как работает Plaintext и с чего начать: собственный сервер, командная строка, приложения и расширение для браузера, собственный доступ для ИИ-агентов и модель безопасности.">
+<title>Документация Plaintext: настройка менеджера паролей и свой сервер</title>
+<meta name="description" content="Как настроить менеджер паролей Plaintext: свой сервер, приложения и расширение для браузера, перенос сейфа, общий доступ к нему и подключение ИИ-агентов.">
 <link rel="canonical" href="https://getplaintext.org/ru/docs/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/ru/docs/">
-<meta property="og:title" content="Документация Plaintext">
-<meta property="og:description" content="Как работает Plaintext и с чего начать: собственный сервер, командная строка, приложения и расширение для браузера, собственный доступ для ИИ-агентов и модель безопасности.">
+<meta property="og:title" content="Документация Plaintext: настройка менеджера паролей и свой сервер">
+<meta property="og:description" content="Как настроить менеджер паролей Plaintext: свой сервер, приложения и расширение для браузера, перенос сейфа, общий доступ к нему и подключение ИИ-агентов.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="the server only ever sees ciphertext|password + Secret Key|one Rust core in every client|self-hosted or Plaintext Cloud">
   <div class="dochead">
     <p class="kicker" data-calm><b>документация</b> &middot; обзор</p>
-    <h1 data-calm>Документация Plaintext</h1>
-    <p data-calm>Plaintext — постквантовый менеджер паролей со сквозным шифрованием для сервера, которому не нужно доверять. На этих страницах рассказано, как его запустить, как пользоваться каждым клиентом и как он защищает ваши сейфы.</p>
+    <h1 data-calm>Настройте менеджер паролей и запустите его на своем сервере</h1>
+    <p data-calm>Plaintext — постквантовый менеджер паролей со сквозным шифрованием для сервера, которому не нужно доверять. На этих страницах рассказано, как настроить его на ваших устройствах, развернуть собственный сервер, перенести пароли и как он защищает ваши сейфы.</p>
   </div>
   <nav class="toc" aria-label="Документация">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/ru/docs/self-hosting/">Собственный сервер</a></li>
       <li><a href="/ru/docs/apps/">Приложения</a></li>
       <li><a href="/ru/docs/extension/">Расширение</a></li>
+      <li><a href="/ru/docs/import/">Импорт</a></li>
       <li><a href="/ru/docs/cli/">Командная строка</a></li>
       <li><a href="/ru/docs/sharing/">Общий доступ</a></li>
       <li><a href="/ru/docs/agents/">Агенты и MCP</a></li>
@@ -121,8 +122,9 @@
 <ul class="cards">
   <li><a href="/ru/docs/self-hosting/"><b>Собственный сервер</b>Запустите сервер одной командой Docker, дайте ему адрес и настройте резервное копирование.</a></li>
   <li><a href="/ru/docs/cli/"><b>Командная строка</b>Установите <code>plaintext</code>, зарегистрируйтесь, добавляйте и находите записи и разблокируйте ключом безопасности.</a></li>
-  <li><a href="/ru/docs/apps/"><b>Приложения</b>Что умеют приложения для iPhone, iPad, Mac и Android и как они разблокируются.</a></li>
-  <li><a href="/ru/docs/extension/"><b>Расширение для браузера</b>Как заполнять логины в Chrome и Firefox и что хранит расширение.</a></li>
+  <li><a href="/ru/docs/apps/"><b>Приложения</b>Что умеют приложения для iPhone, iPad, Mac, Android, Windows и Linux и как они разблокируются.</a></li>
+  <li><a href="/ru/docs/extension/"><b>Расширение для браузера</b>Как заполнять логины в Chrome, Edge и Safari и что хранит расширение.</a></li>
+  <li><a href="/ru/docs/import/"><b>Импорт</b>Переход с 1Password, Bitwarden, LastPass или Chrome и что при этом переносится.</a></li>
   <li><a href="/ru/docs/sharing/"><b>Общий доступ</b>Сейфы с ролями и сроком действия, проверка людей, записи во «Входящих» и ссылки.</a></li>
   <li><a href="/ru/docs/agents/"><b>Агенты и MCP</b>Аккаунты для скриптов и ИИ-агентов, ссылки на секреты и MCP-сервер.</a></li>
   <li><a href="/ru/docs/security/"><b>Модель безопасности</b>Модель угроз, ключи, постквантовая архитектура и известные ограничения.</a></li>

@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hosting mandiri · Dokumentasi Plaintext</title>
-<meta name="description" content="Jalankan server Plaintext dengan satu perintah Docker atau biner statis, pasang di balik HTTPS pada domain Anda sendiri, alamat LAN, atau nama Tailscale, konfigurasikan, lalu cadangkan dan pulihkan.">
+<title>Pengelola kata sandi self-hosted dengan satu perintah Docker · Plaintext</title>
+<meta name="description" content="Pengelola kata sandi self-hosted sumber terbuka dengan satu perintah Docker: HTTPS di domain, LAN, atau Tailscale, semua pengaturan, cadangan, dan memori terukur.">
 <link rel="canonical" href="https://getplaintext.org/id/docs/self-hosting/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/self-hosting/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/id/docs/self-hosting/">
-<meta property="og:title" content="Hosting mandiri · Dokumentasi Plaintext">
-<meta property="og:description" content="Jalankan server Plaintext dengan satu perintah Docker atau biner statis, pasang di balik HTTPS pada domain Anda sendiri, alamat LAN, atau nama Tailscale, konfigurasikan, lalu cadangkan dan pulihkan.">
+<meta property="og:title" content="Pengelola kata sandi self-hosted dengan satu perintah Docker · Plaintext">
+<meta property="og:description" content="Pengelola kata sandi self-hosted sumber terbuka dengan satu perintah Docker: HTTPS di domain, LAN, atau Tailscale, semua pengaturan, cadangan, dan memori terukur.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/id/"}, {"@type": "ListItem", "position": 2, "name": "Dokumentasi", "item": "https://getplaintext.org/id/docs/"}, {"@type": "ListItem", "position": 3, "name": "Hosting mandiri", "item": "https://getplaintext.org/id/docs/self-hosting/"}], "inLanguage": "id"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/id/"}, {"@type": "ListItem", "position": 2, "name": "Dokumentasi", "item": "https://getplaintext.org/id/docs/"}, {"@type": "ListItem", "position": 3, "name": "Pengelola kata sandi self-hosted", "item": "https://getplaintext.org/id/docs/self-hosting/"}], "inLanguage": "id"}
 </script>
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "TechArticle", "headline": "Self-host Plaintext: pengaturan, waktu teruji, dan pemakaian memori", "description": "Self-host pengelola kata sandi Plaintext gratis berlisensi MIT dengan satu perintah Docker atau biner Linux statis, diuji pada 2026-12-21 dengan Plaintext v0.1.12.", "dateModified": "2026-12-21", "url": "https://getplaintext.org/id/docs/self-hosting/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "id"}
@@ -97,7 +97,7 @@
 <main id="main" class="docs" data-say="docker run ghcr.io/backmeupplz/plaintext-server|PLAINTEXT_URL=https://vault.example.com|alamat LAN atau nama Tailscale|/data/backup/plaintext.db">
   <div class="dochead">
     <p class="kicker" data-calm><b>dokumentasi</b> &middot; hosting mandiri</p>
-    <h1 data-calm>Jalankan server Plaintext Anda sendiri</h1>
+    <h1 data-calm>Jalankan pengelola kata sandi self-hosted dengan satu perintah Docker</h1>
     <p data-calm>Plaintext adalah pengelola kata sandi self-hosted gratis berlisensi MIT yang dibuat sebagai satu biner Rust statis di atas SQLite, tanpa basis data eksternal atau proses worker terpisah. Diuji pada 2026-12-21 dengan Plaintext v0.1.12, image Docker terpasang di balik HTTPS dalam 6.8 detik dan diam di 4.3 MiB memori.</p>
   </div>
   <nav class="toc" aria-label="Dokumentasi">
@@ -106,6 +106,7 @@
       <li><a href="/id/docs/self-hosting/" aria-current="page">Hosting mandiri</a></li>
       <li><a href="/id/docs/apps/">Aplikasi</a></li>
       <li><a href="/id/docs/extension/">Ekstensi</a></li>
+      <li><a href="/id/docs/import/">Impor</a></li>
       <li><a href="/id/docs/cli/">Baris perintah</a></li>
       <li><a href="/id/docs/sharing/">Berbagi</a></li>
       <li><a href="/id/docs/agents/">Agen dan MCP</a></li>
@@ -199,6 +200,9 @@ docker start plaintext</code></pre>
 
 <h2 id="admin">Mengurus orang-orang</h2>
 <p>Admin mengundang orang dengan <code>plaintext user invite</code>, melihat daftarnya dengan <code>plaintext user ls</code>, dan bisa menonaktifkan akun dengan <code>plaintext user disable</code>, yang mengakhiri sesinya dan menonaktifkan agen-agen miliknya. Jika itu sebuah kesalahan, <code>plaintext user enable</code> mengizinkan orang itu masuk lagi, meskipun agennya tetap nonaktif dan langganan Stripe yang dibatalkan saat penonaktifan tetap batal. Tidak ada seorang pun, termasuk admin, yang dapat memulihkan akun atau membaca brankas: kata sandi yang hilang, atau kunci rahasia yang hilang beserta semua perangkat, berarti data akun itu hilang, karena pemulihan apa pun berarti ada salinan kunci di tempat lain.</p>
+
+<h2 id="related">Langkah selanjutnya</h2>
+<p>Setelah server berjalan, <a href="/id/docs/apps/">pasang aplikasi pengelola kata sandi</a> di perangkat Anda dan <a href="/id/docs/import/">pindahkan kata sandi dari 1Password atau Bitwarden</a>.</p>
     <nav class="next" aria-label="Sebelumnya dan berikutnya"><a href="/id/docs/">&larr; Ikhtisar</a><a href="/id/docs/apps/">Aplikasi &rarr;</a></nav>
   </article>
 </main>

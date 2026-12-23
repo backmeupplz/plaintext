@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Agentes y MCP · Documentación de Plaintext</title>
-<meta name="description" content="Da a scripts y agentes de IA sus propias cuentas de Plaintext con roles y caducidad por bóveda, inyecta secretos con plaintext run e inject, y conecta Claude Code, Claude Desktop o Cursor mediante el servidor MCP.">
+<title>Gestor de contraseñas para agentes de IA con servidor MCP · Plaintext</title>
+<meta name="description" content="Da a agentes de IA y scripts cuentas propias en el gestor de contraseñas: servidor MCP para Claude y Cursor, acceso por bóveda, caducidad y registro de auditoría.">
 <link rel="canonical" href="https://getplaintext.org/es/docs/agents/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/agents/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/es/docs/agents/">
-<meta property="og:title" content="Agentes y MCP · Documentación de Plaintext">
-<meta property="og:description" content="Da a scripts y agentes de IA sus propias cuentas de Plaintext con roles y caducidad por bóveda, inyecta secretos con plaintext run e inject, y conecta Claude Code, Claude Desktop o Cursor mediante el servidor MCP.">
+<meta property="og:title" content="Gestor de contraseñas para agentes de IA con servidor MCP · Plaintext">
+<meta property="og:description" content="Da a agentes de IA y scripts cuentas propias en el gestor de contraseñas: servidor MCP para Claude y Cursor, acceso por bóveda, caducidad y registro de auditoría.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/es/"}, {"@type": "ListItem", "position": 2, "name": "Documentación", "item": "https://getplaintext.org/es/docs/"}, {"@type": "ListItem", "position": 3, "name": "Agentes y MCP", "item": "https://getplaintext.org/es/docs/agents/"}], "inLanguage": "es"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/es/"}, {"@type": "ListItem", "position": 2, "name": "Documentación", "item": "https://getplaintext.org/es/docs/"}, {"@type": "ListItem", "position": 3, "name": "Gestor de contraseñas para agentes de IA", "item": "https://getplaintext.org/es/docs/agents/"}], "inLanguage": "es"}
 </script>
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "TechArticle", "headline": "Da a un agente de IA acceso limitado a un secreto por MCP con Plaintext", "description": "Crea un agente Plaintext limitado, ejecuta comandos por MCP sin exponer contraseñas, genera claves hijas de un solo elemento y ejecuta un organizador en modo ciego, probado el 2026-12-22 con Plaintext v0.1.12.", "dateModified": "2026-12-22", "url": "https://getplaintext.org/es/docs/agents/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "es"}
@@ -97,8 +97,8 @@
 <main id="main" class="docs" data-say="pt://Infra/Prod DB/password|plaintext run -- ./migrate|plaintext mcp|run_with_secrets|request_access">
   <div class="dochead">
     <p class="kicker" data-calm><b>documentación</b> &middot; agentes y mcp</p>
-    <h1 data-calm>Los scripts y los agentes de IA tienen sus propias cuentas</h1>
-    <p data-calm>Plaintext ofrece a los agentes de IA sus propias cuentas con roles por bóveda, alcances opcionales por etiqueta y caducidad, para que cada agente solo tenga claves de las bóvedas que compartes con él. Probado el 2026-12-22 con Plaintext v0.1.12, un agente limitado por etiqueta inicializó MCP en 19.6 ms, ejecutó un comando con su secreto inyectado y limpiado en 32.7 ms y quedó bloqueado en las bóvedas no compartidas.</p>
+    <h1 data-calm>Un gestor de contraseñas para agentes de IA, con una cuenta para cada uno y un servidor MCP</h1>
+    <p data-calm>Plaintext es un gestor de contraseñas que da a los agentes de IA sus propias cuentas con roles por bóveda, alcances opcionales por etiqueta y caducidad, para que cada agente solo tenga claves de las bóvedas que compartes con él. Probado el 2026-12-22 con Plaintext v0.1.12, un agente limitado por etiqueta inicializó MCP en 19.6 ms, ejecutó un comando con su secreto inyectado y borrado de la salida en 32.7 ms y no pudo acceder a las bóvedas no compartidas.</p>
   </div>
   <nav class="toc" aria-label="Documentación">
     <ol>
@@ -106,6 +106,7 @@
       <li><a href="/es/docs/self-hosting/">Autoalojamiento</a></li>
       <li><a href="/es/docs/apps/">Aplicaciones</a></li>
       <li><a href="/es/docs/extension/">Extensión</a></li>
+      <li><a href="/es/docs/import/">Importar</a></li>
       <li><a href="/es/docs/cli/">Línea de comandos</a></li>
       <li><a href="/es/docs/sharing/">Compartir</a></li>
       <li><a href="/es/docs/agents/" aria-current="page">Agentes y MCP</a></li>
@@ -192,6 +193,9 @@ plaintext agent rm deploy-bot</code></pre>
 <h2 id="boundary">Dónde está el límite</h2>
 <p>Mantener los secretos fuera de las respuestas del modelo evita filtraciones accidentales; no es un muro frente a un modelo que quiera un secreto, porque un comando puede transformar un secreto antes de imprimirlo. El límite real está en qué bóvedas puede leer la cuenta del agente, así que da a cada agente solo las bóvedas que necesita, con caducidad. Cada lectura y cada escritura de un agente quedan en el registro de auditoría de la bóveda (<code>plaintext vault audit Infra</code>).</p>
 <p>Un agente nunca toma prestada tu sesión. Tu línea de comandos desbloqueada solo funciona en la terminal donde la desbloqueaste, así que los comandos que ejecuta una herramienta de IA, que no tienen terminal, no pueden llegar a tus bóvedas a través de ella. Un modelo con una shell en la misma máquina y con el mismo usuario puede seguir leyendo el llavero y los archivos de ese usuario, así que ejecuta los agentes con su propio usuario del sistema o en un contenedor.</p>
+
+<h2 id="related">Por dónde seguir</h2>
+<p>Los comandos de esta página son los del <a href="/es/docs/cli/">gestor de contraseñas de línea de comandos</a>, y la página sobre <a href="/es/docs/security/">cómo funciona el cifrado poscuántico</a> explica las claves que hay detrás del acceso de un agente.</p>
     <nav class="next" aria-label="Anterior y siguiente"><a href="/es/docs/sharing/">&larr; Compartir</a><a href="/es/docs/security/">Modelo de seguridad &rarr;</a></nav>
   </article>
 </main>

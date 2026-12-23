@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Agenci i MCP · Dokumentacja Plaintext</title>
-<meta name="description" content="Daj skryptom i agentom AI własne konta Plaintext z rolami i datą wygaśnięcia dla każdego sejfu, wstrzykuj sekrety przez plaintext run i inject oraz połącz Claude Code, Claude Desktop lub Cursor przez serwer MCP.">
+<title>Menedżer haseł dla agentów AI z serwerem MCP · Plaintext</title>
+<meta name="description" content="Daj agentom AI i skryptom własne konta w menedżerze haseł: serwer MCP dla Claude i Cursora, dostęp do wybranych sejfów, data wygaśnięcia i dziennik audytu.">
 <link rel="canonical" href="https://getplaintext.org/pl/docs/agents/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/agents/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/pl/docs/agents/">
-<meta property="og:title" content="Agenci i MCP · Dokumentacja Plaintext">
-<meta property="og:description" content="Daj skryptom i agentom AI własne konta Plaintext z rolami i datą wygaśnięcia dla każdego sejfu, wstrzykuj sekrety przez plaintext run i inject oraz połącz Claude Code, Claude Desktop lub Cursor przez serwer MCP.">
+<meta property="og:title" content="Menedżer haseł dla agentów AI z serwerem MCP · Plaintext">
+<meta property="og:description" content="Daj agentom AI i skryptom własne konta w menedżerze haseł: serwer MCP dla Claude i Cursora, dostęp do wybranych sejfów, data wygaśnięcia i dziennik audytu.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/pl/"}, {"@type": "ListItem", "position": 2, "name": "Dokumentacja", "item": "https://getplaintext.org/pl/docs/"}, {"@type": "ListItem", "position": 3, "name": "Agenci i MCP", "item": "https://getplaintext.org/pl/docs/agents/"}], "inLanguage": "pl"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/pl/"}, {"@type": "ListItem", "position": 2, "name": "Dokumentacja", "item": "https://getplaintext.org/pl/docs/"}, {"@type": "ListItem", "position": 3, "name": "Menedżer haseł dla agentów AI", "item": "https://getplaintext.org/pl/docs/agents/"}], "inLanguage": "pl"}
 </script>
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "TechArticle", "headline": "Daj agentowi AI ograniczony dostęp do jednego sekretu przez MCP w Plaintext", "description": "Utwórz ograniczonego agenta Plaintext, uruchamiaj polecenia przez MCP bez ujawniania haseł, twórz klucze potomne na jeden wpis i uruchamiaj organizatora w trybie ślepym, przetestowano 2026-12-22 na Plaintext v0.1.12.", "dateModified": "2026-12-22", "url": "https://getplaintext.org/pl/docs/agents/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "pl"}
@@ -97,8 +97,8 @@
 <main id="main" class="docs" data-say="pt://Infra/Prod DB/password|plaintext run -- ./migrate|plaintext mcp|run_with_secrets|request_access">
   <div class="dochead">
     <p class="kicker" data-calm><b>dokumentacja</b> &middot; agenci i mcp</p>
-    <h1 data-calm>Skrypty i agenci AI dostają własne konta</h1>
-    <p data-calm>Plaintext daje agentom AI osobne konta z rolami dla każdego sejfu, opcjonalnym zakresem tagów i datą wygaśnięcia, dzięki czemu agent ma wyłącznie klucze do sejfów, które mu udostępnisz. W teście z 2026-12-22 na Plaintext v0.1.12 agent ograniczony tagiem zainicjalizował MCP w 19.6 ms, uruchomił polecenie ze wstrzykniętym i oczyszczonym sekretem w 32.7 ms i został zablokowany przed nieudostępnionymi sejfami.</p>
+    <h1 data-calm>Menedżer haseł dla agentów AI: osobne konto dla każdego i serwer MCP</h1>
+    <p data-calm>Plaintext to menedżer haseł, który daje agentom AI osobne konta z rolami dla każdego sejfu, opcjonalnym zakresem tagów i datą wygaśnięcia, dzięki czemu agent ma wyłącznie klucze do sejfów, które mu udostępnisz. W teście z 2026-12-22 na Plaintext v0.1.12 agent ograniczony tagiem zainicjalizował MCP w 19.6 ms, uruchomił polecenie z wstrzykniętym sekretem, usuniętym potem z wyniku, w 32.7 ms i nie uzyskał dostępu do sejfów, których mu nie udostępniono.</p>
   </div>
   <nav class="toc" aria-label="Dokumentacja">
     <ol>
@@ -106,6 +106,7 @@
       <li><a href="/pl/docs/self-hosting/">Własny serwer</a></li>
       <li><a href="/pl/docs/apps/">Aplikacje</a></li>
       <li><a href="/pl/docs/extension/">Rozszerzenie</a></li>
+      <li><a href="/pl/docs/import/">Import</a></li>
       <li><a href="/pl/docs/cli/">Wiersz poleceń</a></li>
       <li><a href="/pl/docs/sharing/">Udostępnianie</a></li>
       <li><a href="/pl/docs/agents/" aria-current="page">Agenci i MCP</a></li>
@@ -192,6 +193,9 @@ plaintext agent rm deploy-bot</code></pre>
 <h2 id="boundary">Gdzie przebiega granica</h2>
 <p>Trzymanie sekretów z dala od odpowiedzi modelu zapobiega przypadkowym wyciekom; nie jest to mur przeciwko modelowi, który chce zdobyć sekret, bo polecenie może przekształcić sekret przed wypisaniem. Prawdziwą granicą jest to, które sejfy konto agenta może odczytać, więc dawaj każdemu agentowi tylko potrzebne mu sejfy, z datą wygaśnięcia. Każdy odczyt i każdy zapis agenta trafia do dziennika audytu sejfu (<code>plaintext vault audit Infra</code>).</p>
 <p>Agent nigdy nie pożycza Twojej sesji. Odblokowany wiersz poleceń działa tylko w terminalu, w którym go odblokowano, więc polecenia uruchamiane przez narzędzie AI, które nie mają terminala, nie dotrą przez niego do Twoich sejfów. Model z dostępem do powłoki na tej samej maszynie i jako ten sam użytkownik nadal może odczytać pęk kluczy i pliki tego użytkownika, więc uruchamiaj agentów jako osobnego użytkownika systemu lub w kontenerze.</p>
+
+<h2 id="related">Co dalej</h2>
+<p>Polecenia na tej stronie należą do <a href="/pl/docs/cli/">menedżera haseł w wierszu poleceń</a>, a o kluczach, na których opiera się dostęp agenta, przeczytasz na stronie o tym, <a href="/pl/docs/security/">jak działa szyfrowanie postkwantowe</a>.</p>
     <nav class="next" aria-label="Poprzednia i następna strona"><a href="/pl/docs/sharing/">&larr; Udostępnianie</a><a href="/pl/docs/security/">Model bezpieczeństwa &rarr;</a></nav>
   </article>
 </main>

@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Partage · Documentation Plaintext</title>
-<meta name="description" content="Partagez des coffres Plaintext avec rôles et expiration grâce à des listes de membres signées et chaînées par hachage, vérifiez les personnes par empreinte de clé ou invitation, envoyez des éléments et créez des liens de partage déchiffrés dans le navigateur.">
+<title>Partager des mots de passe en famille ou en équipe · Plaintext</title>
+<meta name="description" content="Partagez des mots de passe en famille ou en équipe : coffres avec rôles et expiration, élément seul, lien éphémère. Le serveur n’en garde que le texte chiffré.">
 <link rel="canonical" href="https://getplaintext.org/fr/docs/sharing/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/sharing/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/fr/docs/sharing/">
-<meta property="og:title" content="Partage · Documentation Plaintext">
-<meta property="og:description" content="Partagez des coffres Plaintext avec rôles et expiration grâce à des listes de membres signées et chaînées par hachage, vérifiez les personnes par empreinte de clé ou invitation, envoyez des éléments et créez des liens de partage déchiffrés dans le navigateur.">
+<meta property="og:title" content="Partager des mots de passe en famille ou en équipe · Plaintext">
+<meta property="og:description" content="Partagez des mots de passe en famille ou en équipe : coffres avec rôles et expiration, élément seul, lien éphémère. Le serveur n’en garde que le texte chiffré.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/fr/"}, {"@type": "ListItem", "position": 2, "name": "Docs", "item": "https://getplaintext.org/fr/docs/"}, {"@type": "ListItem", "position": 3, "name": "Partage", "item": "https://getplaintext.org/fr/docs/sharing/"}], "inLanguage": "fr"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/fr/"}, {"@type": "ListItem", "position": 2, "name": "Docs", "item": "https://getplaintext.org/fr/docs/"}, {"@type": "ListItem", "position": 3, "name": "Partager des mots de passe", "item": "https://getplaintext.org/fr/docs/sharing/"}], "inLanguage": "fr"}
 </script>
 </head>
 <body>
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="lecteur, éditeur, propriétaire|--expires 30d|listes signées et chaînées|comparer les empreintes|la clé reste dans le fragment">
   <div class="dochead">
     <p class="kicker" data-calm><b>docs</b> &middot; partage</p>
-    <h1 data-calm>Vous pouvez partager sans faire confiance au serveur</h1>
-    <p data-calm>Plaintext partage des coffres, des éléments isolés et des liens de telle sorte que le serveur transmet des données scellées sans pouvoir ajouter qui que ce soit, remplacer les clés d’une personne que vous avez vérifiée ni lire ce qu’il transporte.</p>
+    <h1 data-calm>Partagez des mots de passe en famille ou en équipe sans faire confiance au serveur</h1>
+    <p data-calm>Plaintext vous permet de partager des mots de passe sous forme de coffres entiers, d’éléments isolés et de liens, de telle sorte que le serveur transmet des données scellées sans pouvoir ajouter qui que ce soit, remplacer les clés d’une personne que vous avez vérifiée ni lire ce qu’il transporte.</p>
   </div>
   <nav class="toc" aria-label="Docs">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/fr/docs/self-hosting/">Auto-hébergement</a></li>
       <li><a href="/fr/docs/apps/">Apps</a></li>
       <li><a href="/fr/docs/extension/">Extension</a></li>
+      <li><a href="/fr/docs/import/">Import</a></li>
       <li><a href="/fr/docs/cli/">Ligne de commande</a></li>
       <li><a href="/fr/docs/sharing/" aria-current="page">Partage</a></li>
       <li><a href="/fr/docs/agents/">Agents et MCP</a></li>
@@ -141,6 +142,9 @@ plaintext vault revoke Family carol</code></pre>
 
 <h2 id="audit">Journal d’audit</h2>
 <p><code>plaintext vault audit VAULT</code> montre aux propriétaires d’un coffre les mille dernières entrées de son journal d’audit, dont chaque lecture d’un agent et chaque écriture.</p>
+
+<h2 id="related">Pour continuer</h2>
+<p>Vous pouvez aussi <a href="/fr/docs/agents/">donner à un agent IA son propre accès à un coffre</a>, et la page sur <a href="/fr/docs/security/">le fonctionnement du chiffrement post-quantique</a> présente les clés qui sous-tendent un coffre partagé.</p>
     <nav class="next" aria-label="Précédent et suivant"><a href="/fr/docs/cli/">&larr; Ligne de commande</a><a href="/fr/docs/agents/">Agents et MCP &rarr;</a></nav>
   </article>
 </main>

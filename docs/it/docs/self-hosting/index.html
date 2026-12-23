@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Self-hosting · Documentazione di Plaintext</title>
-<meta name="description" content="Esegui il server Plaintext con un solo comando Docker o un binario statico, mettilo dietro HTTPS sul tuo dominio, su un indirizzo della rete locale o su un nome Tailscale, configuralo, fanne il backup e ripristinalo.">
+<title>Password manager self-hosted con un solo comando Docker · Plaintext</title>
+<meta name="description" content="Password manager open source e self-hosted con un solo comando Docker: HTTPS su dominio, LAN o Tailscale, ogni impostazione, backup e memoria misurata.">
 <link rel="canonical" href="https://getplaintext.org/it/docs/self-hosting/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/self-hosting/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/it/docs/self-hosting/">
-<meta property="og:title" content="Self-hosting · Documentazione di Plaintext">
-<meta property="og:description" content="Esegui il server Plaintext con un solo comando Docker o un binario statico, mettilo dietro HTTPS sul tuo dominio, su un indirizzo della rete locale o su un nome Tailscale, configuralo, fanne il backup e ripristinalo.">
+<meta property="og:title" content="Password manager self-hosted con un solo comando Docker · Plaintext">
+<meta property="og:description" content="Password manager open source e self-hosted con un solo comando Docker: HTTPS su dominio, LAN o Tailscale, ogni impostazione, backup e memoria misurata.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/it/"}, {"@type": "ListItem", "position": 2, "name": "Documentazione", "item": "https://getplaintext.org/it/docs/"}, {"@type": "ListItem", "position": 3, "name": "Self-hosting", "item": "https://getplaintext.org/it/docs/self-hosting/"}], "inLanguage": "it"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/it/"}, {"@type": "ListItem", "position": 2, "name": "Documentazione", "item": "https://getplaintext.org/it/docs/"}, {"@type": "ListItem", "position": 3, "name": "Password manager self-hosted", "item": "https://getplaintext.org/it/docs/self-hosting/"}], "inLanguage": "it"}
 </script>
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "TechArticle", "headline": "Self-hosting di Plaintext: setup, tempi misurati e uso di memoria", "description": "Ospita in autonomia il gestore di password gratuito Plaintext con licenza MIT usando un comando Docker o un binario Linux statico, testato il 2026-12-21 con Plaintext v0.1.12.", "dateModified": "2026-12-21", "url": "https://getplaintext.org/it/docs/self-hosting/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "it"}
@@ -97,7 +97,7 @@
 <main id="main" class="docs" data-say="docker run ghcr.io/backmeupplz/plaintext-server|PLAINTEXT_URL=https://vault.example.com|un indirizzo LAN o un nome Tailscale|/data/backup/plaintext.db">
   <div class="dochead">
     <p class="kicker" data-calm><b>documentazione</b> &middot; self-hosting</p>
-    <h1 data-calm>Gestisci il tuo server Plaintext</h1>
+    <h1 data-calm>Avvia un password manager self-hosted con un solo comando Docker</h1>
     <p data-calm>Plaintext è un gestore di password self-hosted gratuito con licenza MIT, costruito come un singolo binario Rust statico su SQLite, senza database esterni o processi worker separati. Testato il 2026-12-21 con Plaintext v0.1.12, l'immagine Docker si è avviata dietro HTTPS in 6.8 secondi ed è rimasta a riposo con 4.3 MiB di memoria.</p>
   </div>
   <nav class="toc" aria-label="Documentazione">
@@ -106,6 +106,7 @@
       <li><a href="/it/docs/self-hosting/" aria-current="page">Self-hosting</a></li>
       <li><a href="/it/docs/apps/">App</a></li>
       <li><a href="/it/docs/extension/">Estensione</a></li>
+      <li><a href="/it/docs/import/">Importazione</a></li>
       <li><a href="/it/docs/cli/">Riga di comando</a></li>
       <li><a href="/it/docs/sharing/">Condivisione</a></li>
       <li><a href="/it/docs/agents/">Agenti e MCP</a></li>
@@ -199,6 +200,9 @@ docker start plaintext</code></pre>
 
 <h2 id="admin">Gestire le persone</h2>
 <p>Un amministratore invita le persone con <code>plaintext user invite</code>, le elenca con <code>plaintext user ls</code> e può disattivare un account con <code>plaintext user disable</code>, che ne chiude le sessioni e disattiva gli agenti di sua proprietà. Se è stato un errore, <code>plaintext user enable</code> permette alla persona di accedere di nuovo, anche se i suoi agenti restano disattivati e l’eventuale abbonamento Stripe annullato dalla disattivazione resta annullato. Nessuno, amministratore compreso, può recuperare un account o leggere una cassaforte: una password persa, oppure una chiave segreta persa insieme a tutti i dispositivi, significa che i dati di quell’account sono persi, perché qualsiasi recupero sarebbe una copia delle chiavi da qualche altra parte.</p>
+
+<h2 id="related">Dove proseguire</h2>
+<p>Quando il server è attivo, <a href="/it/docs/apps/">installa le app del password manager</a> sui tuoi dispositivi e <a href="/it/docs/import/">trasferisci le password da 1Password o Bitwarden</a>.</p>
     <nav class="next" aria-label="Pagina precedente e successiva"><a href="/it/docs/">&larr; Panoramica</a><a href="/it/docs/apps/">App &rarr;</a></nav>
   </article>
 </main>

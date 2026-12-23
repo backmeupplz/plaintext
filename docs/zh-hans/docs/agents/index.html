@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>智能体与 MCP · Plaintext 文档</title>
-<meta name="description" content="为脚本和 AI 智能体分配各自的 Plaintext 账户，按保险库设置角色和有效期，用 plaintext run 和 inject 注入机密，并通过 MCP 服务器连接 Claude Code、Claude Desktop 或 Cursor。">
+<title>面向 AI 智能体的密码管理器，自带 MCP 服务器 · Plaintext</title>
+<meta name="description" content="让 AI 智能体和脚本在密码管理器中拥有自己的账户：适用于 Claude 和 Cursor 的 MCP 服务器、按保险库授权、有效期和审计日志。">
 <link rel="canonical" href="https://getplaintext.org/zh-hans/docs/agents/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/agents/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/zh-hans/docs/agents/">
-<meta property="og:title" content="智能体与 MCP · Plaintext 文档">
-<meta property="og:description" content="为脚本和 AI 智能体分配各自的 Plaintext 账户，按保险库设置角色和有效期，用 plaintext run 和 inject 注入机密，并通过 MCP 服务器连接 Claude Code、Claude Desktop 或 Cursor。">
+<meta property="og:title" content="面向 AI 智能体的密码管理器，自带 MCP 服务器 · Plaintext">
+<meta property="og:description" content="让 AI 智能体和脚本在密码管理器中拥有自己的账户：适用于 Claude 和 Cursor 的 MCP 服务器、按保险库授权、有效期和审计日志。">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/zh-hans/"}, {"@type": "ListItem", "position": 2, "name": "文档", "item": "https://getplaintext.org/zh-hans/docs/"}, {"@type": "ListItem", "position": 3, "name": "智能体与 MCP", "item": "https://getplaintext.org/zh-hans/docs/agents/"}], "inLanguage": "zh-Hans"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/zh-hans/"}, {"@type": "ListItem", "position": 2, "name": "文档", "item": "https://getplaintext.org/zh-hans/docs/"}, {"@type": "ListItem", "position": 3, "name": "面向 AI 智能体的密码管理器", "item": "https://getplaintext.org/zh-hans/docs/agents/"}], "inLanguage": "zh-Hans"}
 </script>
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "TechArticle", "headline": "使用 Plaintext 通过 MCP 为 AI 代理授予单个密钥的限定访问权限", "description": "创建限定范围的 Plaintext 代理、在不暴露密码的情况下通过 MCP 运行命令、签发单条目子密钥并运行盲模式整理代理，已于 2026-12-22 使用 Plaintext v0.1.12 实测。", "dateModified": "2026-12-22", "url": "https://getplaintext.org/zh-hans/docs/agents/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "zh-Hans"}
@@ -97,8 +97,8 @@
 <main id="main" class="docs" data-say="pt://Infra/Prod DB/password|plaintext run -- ./migrate|plaintext mcp|run_with_secrets|request_access">
   <div class="dochead">
     <p class="kicker" data-calm><b>文档</b> &middot; 智能体与 MCP</p>
-    <h1 data-calm>脚本和 AI 智能体拥有各自的账户</h1>
-    <p data-calm>Plaintext 为 AI 代理提供独立账号，支持按保险库分配角色、可选标签范围和过期时间，代理只会持有你共享给它的保险库密钥。2026-12-22 使用 Plaintext v0.1.12 实测显示，按标签限定的代理在 19.6 ms 内完成 MCP 初始化，在 32.7 ms 内完成密钥注入与输出脱敏执行，且无法访问未共享的保险库。</p>
+    <h1 data-calm>面向 AI 智能体的密码管理器，每个智能体都有自己的账户，并自带 MCP 服务器</h1>
+    <p data-calm>Plaintext 是一款为 AI 智能体提供独立账户的密码管理器，支持按保险库分配角色、可选的标签范围和有效期，因此智能体只会持有你共享给它的保险库的密钥。2026-12-22 使用 Plaintext v0.1.12 实测，一个限定标签范围的智能体在 19.6 ms 内完成 MCP 初始化，在 32.7 ms 内运行了一条注入机密并从输出中清除该机密的命令，并且无法访问未共享的保险库。</p>
   </div>
   <nav class="toc" aria-label="文档">
     <ol>
@@ -106,6 +106,7 @@
       <li><a href="/zh-hans/docs/self-hosting/">自托管</a></li>
       <li><a href="/zh-hans/docs/apps/">应用</a></li>
       <li><a href="/zh-hans/docs/extension/">浏览器扩展</a></li>
+      <li><a href="/zh-hans/docs/import/">导入</a></li>
       <li><a href="/zh-hans/docs/cli/">命令行</a></li>
       <li><a href="/zh-hans/docs/sharing/">共享</a></li>
       <li><a href="/zh-hans/docs/agents/" aria-current="page">智能体与 MCP</a></li>
@@ -192,6 +193,9 @@ plaintext agent rm deploy-bot</code></pre>
 <h2 id="boundary">边界在哪里</h2>
 <p>让机密不出现在模型的回复中，可以防止意外泄露；但对于想要获取机密的模型来说，这并不是一道墙，因为命令可以在打印机密之前先对它进行变换。真正的边界在于智能体账户能读取哪些保险库，所以只给每个智能体它需要的保险库，并设置有效期。智能体的每次读取，以及所有的写入，都记录在保险库的审计日志中（<code>plaintext vault audit Infra</code>）。</p>
 <p>智能体从不借用你的会话。你解锁的命令行只在你解锁它的那个终端里有效，而 AI 工具运行的命令没有终端，因此无法借此访问你的保险库。但如果模型以同一用户的身份在同一台机器上拥有 shell，它仍然可以读取该用户的钥匙串和文件，所以请让智能体以独立的系统用户身份运行，或者在容器中运行。</p>
+
+<h2 id="related">接下来看什么</h2>
+<p>这里的命令来自<a href="/zh-hans/docs/cli/">命令行密码管理器</a>，而<a href="/zh-hans/docs/security/">后量子加密的工作原理</a>介绍了智能体访问权限背后的密钥。</p>
     <nav class="next" aria-label="上一页和下一页"><a href="/zh-hans/docs/sharing/">&larr; 共享</a><a href="/zh-hans/docs/security/">安全模型 &rarr;</a></nav>
   </article>
 </main>

@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Rozszerzenie przeglądarki · Dokumentacja Plaintext</title>
-<meta name="description" content="Rozszerzenie Plaintext dla Chrome i Firefoksa uruchamia rdzeń w Ruście w WebAssembly, wypełnia dane logowania tylko na pasującej stronie i odblokowuje się hasłem, kluczem bezpieczeństwa, Touch ID lub Windows Hello.">
+<title>Menedżer haseł: rozszerzenie do Chrome, Edge i Safari · Plaintext</title>
+<meta name="description" content="Rozszerzenie menedżera haseł Plaintext wypełnia dane logowania w Chrome, Edge, Brave i Safari (przez aplikację na Maca), tylko na pasującej stronie.">
 <link rel="canonical" href="https://getplaintext.org/pl/docs/extension/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/extension/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/pl/docs/extension/">
-<meta property="og:title" content="Rozszerzenie przeglądarki · Dokumentacja Plaintext">
-<meta property="og:description" content="Rozszerzenie Plaintext dla Chrome i Firefoksa uruchamia rdzeń w Ruście w WebAssembly, wypełnia dane logowania tylko na pasującej stronie i odblokowuje się hasłem, kluczem bezpieczeństwa, Touch ID lub Windows Hello.">
+<meta property="og:title" content="Menedżer haseł: rozszerzenie do Chrome, Edge i Safari · Plaintext">
+<meta property="og:description" content="Rozszerzenie menedżera haseł Plaintext wypełnia dane logowania w Chrome, Edge, Brave i Safari (przez aplikację na Maca), tylko na pasującej stronie.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/pl/"}, {"@type": "ListItem", "position": 2, "name": "Dokumentacja", "item": "https://getplaintext.org/pl/docs/"}, {"@type": "ListItem", "position": 3, "name": "Rozszerzenie przeglądarki", "item": "https://getplaintext.org/pl/docs/extension/"}], "inLanguage": "pl"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/pl/"}, {"@type": "ListItem", "position": 2, "name": "Dokumentacja", "item": "https://getplaintext.org/pl/docs/"}, {"@type": "ListItem", "position": 3, "name": "Rozszerzenie menedżera haseł", "item": "https://getplaintext.org/pl/docs/extension/"}], "inLanguage": "pl"}
 </script>
 </head>
 <body>
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="WebAssembly, ten sam rdzeń|dopasowanie eTLD+1|logowania https nigdy na http|storage.session">
   <div class="dochead">
     <p class="kicker" data-calm><b>dokumentacja</b> &middot; rozszerzenie</p>
-    <h1 data-calm>Rozszerzenie wypełnia dane logowania w Chrome i Firefoksie</h1>
-    <p data-calm>Rozszerzenie uruchamia tego samego klienta Plaintext co wiersz poleceń, skompilowanego do WebAssembly, więc weryfikuje, scala i chroni przed cofnięciem wersji dokładnie tak jak każdy inny klient. JavaScript tylko przenosi bajty i rysuje okienko.</p>
+    <h1 data-calm>Rozszerzenie menedżera haseł do Chrome, Edge i Safari</h1>
+    <p data-calm>W rozszerzeniu Plaintext działa ten sam klient menedżera haseł co w wierszu poleceń, skompilowany do WebAssembly, więc weryfikuje i scala dane oraz chroni przed cofnięciem do starszej wersji dokładnie tak samo jak każdy inny klient. JavaScript tylko przekazuje bajty i rysuje wyskakujące okienko. W Safari robi to zamiast rozszerzenia aplikacja Plaintext na Twoim Macu, po potwierdzeniu przez Touch ID lub hasłem Maca.</p>
   </div>
   <nav class="toc" aria-label="Dokumentacja">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/pl/docs/self-hosting/">Własny serwer</a></li>
       <li><a href="/pl/docs/apps/">Aplikacje</a></li>
       <li><a href="/pl/docs/extension/" aria-current="page">Rozszerzenie</a></li>
+      <li><a href="/pl/docs/import/">Import</a></li>
       <li><a href="/pl/docs/cli/">Wiersz poleceń</a></li>
       <li><a href="/pl/docs/sharing/">Udostępnianie</a></li>
       <li><a href="/pl/docs/agents/">Agenci i MCP</a></li>
@@ -134,7 +135,10 @@
 
 <h2 id="locking">Blokowanie</h2>
 <p>Rozszerzenie blokuje się po wybranym czasie bezczynności, domyślnie po dziesięciu minutach, oraz po zamknięciu przeglądarki. Zablokowanie z poziomu rozszerzenia kończy też sesję na serwerze. Zamknięcie przeglądarki tego nie potrafi, więc ten token wygasa zgodnie z harmonogramem serwera, ale żadna jego kopia nie zostaje na urządzeniu. Wyjątkiem jest własna sesja klucza bezpieczeństwa, której blokowanie nie rusza i której token pozostaje w pamięci rozszerzenia, zapieczętowany wynikiem klucza, dopóki nie usuniesz z rozszerzenia klucza albo konta.</p>
-    <nav class="next" aria-label="Poprzednia i następna strona"><a href="/pl/docs/apps/">&larr; Aplikacje</a><a href="/pl/docs/cli/">Wiersz poleceń &rarr;</a></nav>
+
+<h2 id="related">Co dalej</h2>
+<p>Teraz możesz <a href="/pl/docs/apps/">pobrać aplikacje menedżera haseł na telefon i komputer</a> albo <a href="/pl/docs/import/">przenieść hasła z 1Password lub Bitwarden</a>.</p>
+    <nav class="next" aria-label="Poprzednia i następna strona"><a href="/pl/docs/apps/">&larr; Aplikacje</a><a href="/pl/docs/import/">Import &rarr;</a></nav>
   </article>
 </main>
 

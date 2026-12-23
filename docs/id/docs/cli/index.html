@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Baris perintah · Dokumentasi Plaintext</title>
-<meta name="description" content="Instal baris perintah plaintext di macOS, Linux, atau Windows, verifikasi rilis, daftar, kelola item, brankas, dan akun, buka kunci per terminal, dan gunakan kunci keamanan FIDO2.">
+<title>Pengelola kata sandi CLI untuk skrip dan CI · Plaintext</title>
+<meta name="description" content="Pengelola kata sandi baris perintah untuk macOS, Linux, dan Windows: instal, periksa rilis, buka kunci, dan beri skrip serta CI kunci agen sendiri.">
 <link rel="canonical" href="https://getplaintext.org/id/docs/cli/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/cli/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/id/docs/cli/">
-<meta property="og:title" content="Baris perintah · Dokumentasi Plaintext">
-<meta property="og:description" content="Instal baris perintah plaintext di macOS, Linux, atau Windows, verifikasi rilis, daftar, kelola item, brankas, dan akun, buka kunci per terminal, dan gunakan kunci keamanan FIDO2.">
+<meta property="og:title" content="Pengelola kata sandi CLI untuk skrip dan CI · Plaintext">
+<meta property="og:description" content="Pengelola kata sandi baris perintah untuk macOS, Linux, dan Windows: instal, periksa rilis, buka kunci, dan beri skrip serta CI kunci agen sendiri.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/id/"}, {"@type": "ListItem", "position": 2, "name": "Dokumentasi", "item": "https://getplaintext.org/id/docs/"}, {"@type": "ListItem", "position": 3, "name": "Baris perintah", "item": "https://getplaintext.org/id/docs/cli/"}], "inLanguage": "id"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/id/"}, {"@type": "ListItem", "position": 2, "name": "Dokumentasi", "item": "https://getplaintext.org/id/docs/"}, {"@type": "ListItem", "position": 3, "name": "Pengelola kata sandi baris perintah", "item": "https://getplaintext.org/id/docs/cli/"}], "inLanguage": "id"}
 </script>
 </head>
 <body>
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="plaintext get github|plaintext unlock|plaintext key add yubikey|ssh-keygen -Y verify|SHA256SUMS.sig">
   <div class="dochead">
     <p class="kicker" data-calm><b>dokumentasi</b> &middot; baris perintah</p>
-    <h1 data-calm>Brankas Anda bekerja dari terminal dengan perintah plaintext</h1>
-    <p data-calm>Baris perintah mencakup semuanya mulai dari mendaftar dan berbagi brankas hingga agen dan impor, dan menyimpan kunci rahasia serta sesi Anda di keychain sistem operasi.</p>
+    <h1 data-calm>Pengelola kata sandi baris perintah (CLI) untuk terminal, skrip, dan CI</h1>
+    <p data-calm>Baris perintah mencakup semuanya mulai dari mendaftar dan berbagi brankas hingga agen dan impor, dan menyimpan kunci rahasia serta sesi Anda di keychain sistem operasi. Skrip dan pekerjaan CI mendapat kunci agen mereka sendiri, bukan sesi Anda.</p>
   </div>
   <nav class="toc" aria-label="Dokumentasi">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/id/docs/self-hosting/">Hosting mandiri</a></li>
       <li><a href="/id/docs/apps/">Aplikasi</a></li>
       <li><a href="/id/docs/extension/">Ekstensi</a></li>
+      <li><a href="/id/docs/import/">Impor</a></li>
       <li><a href="/id/docs/cli/" aria-current="page">Baris perintah</a></li>
       <li><a href="/id/docs/sharing/">Berbagi</a></li>
       <li><a href="/id/docs/agents/">Agen dan MCP</a></li>
@@ -207,7 +208,10 @@ plaintext ssh-agent --approve once          <span class="c"># ask once per key i
 </tbody>
 </table>
 <p>Setiap perintah memiliki <code>--help</code>. Saat Anda mengganti kata sandi dengan <code>plaintext passwd</code>, perbarui juga info masuk yang tersimpan di brankas akun Anda, karena info masuk itu tidak diperbarui secara otomatis.</p>
-    <nav class="next" aria-label="Sebelumnya dan berikutnya"><a href="/id/docs/extension/">&larr; Ekstensi</a><a href="/id/docs/sharing/">Berbagi &rarr;</a></nav>
+
+<h2 id="related">Langkah selanjutnya</h2>
+<p>Untuk menyerahkan rahasia ke skrip, pekerjaan CI, atau model, <a href="/id/docs/agents/">beri akun pengelola kata sandi tersendiri</a>, dan untuk menyimpan brankas di mesin Anda sendiri, <a href="/id/docs/self-hosting/">jalankan server pengelola kata sandi Anda sendiri</a>.</p>
+    <nav class="next" aria-label="Sebelumnya dan berikutnya"><a href="/id/docs/import/">&larr; Impor</a><a href="/id/docs/sharing/">Berbagi &rarr;</a></nav>
   </article>
 </main>
 

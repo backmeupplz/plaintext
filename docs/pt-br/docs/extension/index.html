@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>A extensão para navegador · Documentação do Plaintext</title>
-<meta name="description" content="A extensão do Plaintext para Chrome e Firefox roda o núcleo em Rust em WebAssembly, preenche logins só no site correspondente e desbloqueia com sua senha, uma chave de segurança, o Touch ID ou o Windows Hello.">
+<title>Extensão de gerenciador de senhas para Chrome, Edge e Safari · Plaintext</title>
+<meta name="description" content="A extensão do gerenciador de senhas Plaintext preenche logins no Chrome, Edge, Brave e Safari, e só no site certo. No Safari, ela funciona pelo app para Mac.">
 <link rel="canonical" href="https://getplaintext.org/pt-br/docs/extension/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/extension/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/pt-br/docs/extension/">
-<meta property="og:title" content="A extensão para navegador · Documentação do Plaintext">
-<meta property="og:description" content="A extensão do Plaintext para Chrome e Firefox roda o núcleo em Rust em WebAssembly, preenche logins só no site correspondente e desbloqueia com sua senha, uma chave de segurança, o Touch ID ou o Windows Hello.">
+<meta property="og:title" content="Extensão de gerenciador de senhas para Chrome, Edge e Safari · Plaintext">
+<meta property="og:description" content="A extensão do gerenciador de senhas Plaintext preenche logins no Chrome, Edge, Brave e Safari, e só no site certo. No Safari, ela funciona pelo app para Mac.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/pt-br/"}, {"@type": "ListItem", "position": 2, "name": "Documentação", "item": "https://getplaintext.org/pt-br/docs/"}, {"@type": "ListItem", "position": 3, "name": "A extensão para navegador", "item": "https://getplaintext.org/pt-br/docs/extension/"}], "inLanguage": "pt-BR"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/pt-br/"}, {"@type": "ListItem", "position": 2, "name": "Documentação", "item": "https://getplaintext.org/pt-br/docs/"}, {"@type": "ListItem", "position": 3, "name": "Extensão do gerenciador de senhas", "item": "https://getplaintext.org/pt-br/docs/extension/"}], "inLanguage": "pt-BR"}
 </script>
 </head>
 <body>
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="WebAssembly, o mesmo nucleo|correspondencia por eTLD+1|login https nunca vai para http|storage.session">
   <div class="dochead">
     <p class="kicker" data-calm><b>documentação</b> &middot; extensão</p>
-    <h1 data-calm>A extensão preenche seus logins no Chrome e no Firefox</h1>
-    <p data-calm>A extensão roda o mesmo cliente do Plaintext que a linha de comando, compilado para WebAssembly, então ela verifica, mescla e se protege contra rollback exatamente como todos os outros apps. O JavaScript só move bytes e desenha o pop-up.</p>
+    <h1 data-calm>A extensão do gerenciador de senhas para Chrome, Edge e Safari</h1>
+    <p data-calm>A extensão do Plaintext roda o mesmo cliente do gerenciador de senhas que a linha de comando, compilado para WebAssembly, então ela verifica, mescla e se protege contra rollback exatamente como todos os outros clientes. O JavaScript só move bytes e desenha o popup. No Safari, quem faz esse trabalho no lugar dela é o app do Plaintext no seu Mac, depois que você confirma com o Touch ID ou a senha do Mac.</p>
   </div>
   <nav class="toc" aria-label="Documentação">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/pt-br/docs/self-hosting/">Auto-hospedagem</a></li>
       <li><a href="/pt-br/docs/apps/">Apps</a></li>
       <li><a href="/pt-br/docs/extension/" aria-current="page">Extensão</a></li>
+      <li><a href="/pt-br/docs/import/">Importação</a></li>
       <li><a href="/pt-br/docs/cli/">Linha de comando</a></li>
       <li><a href="/pt-br/docs/sharing/">Compartilhamento</a></li>
       <li><a href="/pt-br/docs/agents/">Agentes e MCP</a></li>
@@ -134,7 +135,10 @@
 
 <h2 id="locking">Bloqueio</h2>
 <p>A extensão bloqueia depois do tempo de inatividade que você escolher, dez minutos por padrão, e quando o navegador é fechado. Bloquear pela extensão também encerra a sessão no servidor. Fechar o navegador não consegue fazer isso, então esse token expira conforme o prazo do servidor, mas nenhuma cópia dele sobrevive no dispositivo. A exceção é a sessão própria de uma chave de segurança, em que o bloqueio não mexe e cujo token continua no armazenamento da extensão, selado com a saída da chave de segurança, até você remover a chave de segurança ou a conta da extensão.</p>
-    <nav class="next" aria-label="Anterior e próxima"><a href="/pt-br/docs/apps/">&larr; Apps</a><a href="/pt-br/docs/cli/">Linha de comando &rarr;</a></nav>
+
+<h2 id="related">Próximos passos</h2>
+<p>A partir daqui, você pode <a href="/pt-br/docs/apps/">baixar os apps do gerenciador de senhas para seu celular e seu computador</a> ou <a href="/pt-br/docs/import/">trazer suas senhas do 1Password ou do Bitwarden</a>.</p>
+    <nav class="next" aria-label="Anterior e próxima"><a href="/pt-br/docs/apps/">&larr; Apps</a><a href="/pt-br/docs/import/">Importação &rarr;</a></nav>
   </article>
 </main>
 

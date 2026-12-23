@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>เอเจนต์และ MCP · เอกสาร Plaintext</title>
-<meta name="description" content="ให้สคริปต์และเอเจนต์ AI มีบัญชี Plaintext ของตัวเอง พร้อมบทบาทและวันหมดอายุแยกตามตู้นิรภัย แทรกข้อมูลลับด้วย plaintext run และ inject และเชื่อมต่อ Claude Code, Claude Desktop หรือ Cursor ผ่านเซิร์ฟเวอร์ MCP">
+<title>ตัวจัดการรหัสผ่านสำหรับเอเจนต์ AI พร้อมเซิร์ฟเวอร์ MCP · Plaintext</title>
+<meta name="description" content="ให้เอเจนต์ AI และสคริปต์มีบัญชีของตัวเองในตัวจัดการรหัสผ่าน: เซิร์ฟเวอร์ MCP สำหรับ Claude และ Cursor สิทธิ์แยกตามตู้นิรภัย วันหมดอายุ และบันทึกการตรวจสอบ">
 <link rel="canonical" href="https://getplaintext.org/th/docs/agents/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/agents/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/th/docs/agents/">
-<meta property="og:title" content="เอเจนต์และ MCP · เอกสาร Plaintext">
-<meta property="og:description" content="ให้สคริปต์และเอเจนต์ AI มีบัญชี Plaintext ของตัวเอง พร้อมบทบาทและวันหมดอายุแยกตามตู้นิรภัย แทรกข้อมูลลับด้วย plaintext run และ inject และเชื่อมต่อ Claude Code, Claude Desktop หรือ Cursor ผ่านเซิร์ฟเวอร์ MCP">
+<meta property="og:title" content="ตัวจัดการรหัสผ่านสำหรับเอเจนต์ AI พร้อมเซิร์ฟเวอร์ MCP · Plaintext">
+<meta property="og:description" content="ให้เอเจนต์ AI และสคริปต์มีบัญชีของตัวเองในตัวจัดการรหัสผ่าน: เซิร์ฟเวอร์ MCP สำหรับ Claude และ Cursor สิทธิ์แยกตามตู้นิรภัย วันหมดอายุ และบันทึกการตรวจสอบ">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/th/"}, {"@type": "ListItem", "position": 2, "name": "เอกสาร", "item": "https://getplaintext.org/th/docs/"}, {"@type": "ListItem", "position": 3, "name": "เอเจนต์และ MCP", "item": "https://getplaintext.org/th/docs/agents/"}], "inLanguage": "th"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/th/"}, {"@type": "ListItem", "position": 2, "name": "เอกสาร", "item": "https://getplaintext.org/th/docs/"}, {"@type": "ListItem", "position": 3, "name": "ตัวจัดการรหัสผ่านสำหรับเอเจนต์ AI", "item": "https://getplaintext.org/th/docs/agents/"}], "inLanguage": "th"}
 </script>
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "TechArticle", "headline": "ให้เอเจนต์ AI เข้าถึงข้อมูลลับเพียงรายการเดียวผ่าน MCP ด้วย Plaintext", "description": "สร้างเอเจนต์ Plaintext แบบจำกัดสิทธิ์ รันคำสั่งผ่าน MCP โดยไม่เปิดเผยรหัสผ่าน ออกคีย์ลูกสำหรับรายการเดียว และรันตัวจัดระเบียบในโหมดปิดตา ทดสอบเมื่อ 2026-12-22 ด้วย Plaintext v0.1.12", "dateModified": "2026-12-22", "url": "https://getplaintext.org/th/docs/agents/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "th"}
@@ -97,8 +97,8 @@
 <main id="main" class="docs" data-say="pt://Infra/Prod DB/password|plaintext run -- ./migrate|plaintext mcp|run_with_secrets|request_access">
   <div class="dochead">
     <p class="kicker" data-calm><b>เอกสาร</b> &middot; เอเจนต์และ MCP</p>
-    <h1 data-calm>สคริปต์และเอเจนต์ AI มีบัญชีของตัวเอง</h1>
-    <p data-calm>Plaintext มอบบัญชีแยกให้เอเจนต์ AI พร้อมบทบาทต่อห้องนิรภัย ขอบเขตแท็กเสริม และวันหมดอายุ เพื่อให้เอเจนต์ถือกุญแจเฉพาะห้องนิรภัยที่คุณแชร์ให้เท่านั้น จากการทดสอบเมื่อ 2026-12-22 ด้วย Plaintext v0.1.12 เอเจนต์ที่จำกัดตามแท็กเริ่มต้น MCP ใน 19.6 ms รันคำสั่งพร้อมฉีดและล้างข้อมูลลับใน 32.7 ms และถูกบล็อกจากห้องนิรภัยที่ไม่ได้แชร์</p>
+    <h1 data-calm>ตัวจัดการรหัสผ่านสำหรับเอเจนต์ AI ที่มีบัญชีแยกให้แต่ละตัวและเซิร์ฟเวอร์ MCP</h1>
+    <p data-calm>Plaintext คือตัวจัดการรหัสผ่านที่ให้เอเจนต์ AI มีบัญชีของตัวเอง พร้อมบทบาทแยกตามตู้นิรภัย ขอบเขตตามแท็กที่เลือกใช้ได้ และวันหมดอายุ เอเจนต์จึงถือคีย์เฉพาะของตู้นิรภัยที่คุณแชร์ให้เท่านั้น จากการทดสอบเมื่อ 2026-12-22 ด้วย Plaintext v0.1.12 เอเจนต์ที่จำกัดตามแท็กเริ่มต้น MCP ใน 19.6 ms รันคำสั่งโดยแทรกข้อมูลลับและลบข้อมูลลับออกจากผลลัพธ์ใน 32.7 ms และถูกบล็อกจากตู้นิรภัยที่ไม่ได้แชร์</p>
   </div>
   <nav class="toc" aria-label="เอกสาร">
     <ol>
@@ -106,6 +106,7 @@
       <li><a href="/th/docs/self-hosting/">การโฮสต์เอง</a></li>
       <li><a href="/th/docs/apps/">แอป</a></li>
       <li><a href="/th/docs/extension/">ส่วนขยาย</a></li>
+      <li><a href="/th/docs/import/">การนำเข้า</a></li>
       <li><a href="/th/docs/cli/">บรรทัดคำสั่ง</a></li>
       <li><a href="/th/docs/sharing/">การแชร์</a></li>
       <li><a href="/th/docs/agents/" aria-current="page">เอเจนต์และ MCP</a></li>
@@ -192,6 +193,9 @@ plaintext agent rm deploy-bot</code></pre>
 <h2 id="boundary">ขอบเขตอยู่ตรงไหน</h2>
 <p>การกันข้อมูลลับไว้นอกคำตอบของโมเดลช่วยป้องกันการรั่วไหลโดยไม่ตั้งใจ แต่ไม่ใช่กำแพงกั้นโมเดลที่ต้องการข้อมูลลับ เพราะคำสั่งสามารถแปลงข้อมูลลับก่อนพิมพ์ออกมาได้ ขอบเขตที่แท้จริงคือตู้นิรภัยที่บัญชีเอเจนต์อ่านได้ ดังนั้นให้เอเจนต์แต่ละตัวเข้าถึงเฉพาะตู้นิรภัยที่จำเป็น พร้อมวันหมดอายุ การอ่านและการเขียนทุกครั้งของเอเจนต์จะอยู่ในบันทึกการตรวจสอบของตู้นิรภัย (<code>plaintext vault audit Infra</code>)</p>
 <p>เอเจนต์ไม่เคยยืมเซสชันของคุณ บรรทัดคำสั่งที่ปลดล็อกแล้วใช้งานได้เฉพาะในเทอร์มินัลที่คุณปลดล็อกเท่านั้น คำสั่งที่เครื่องมือ AI รัน ซึ่งไม่มีเทอร์มินัล จึงเข้าถึงตู้นิรภัยของคุณผ่านบรรทัดคำสั่งนั้นไม่ได้ แต่โมเดลที่มีเชลล์บนเครื่องเดียวกันในฐานะผู้ใช้เดียวกัน ยังคงอ่านพวงกุญแจและไฟล์ของผู้ใช้นั้นได้ ดังนั้นให้รันเอเจนต์ภายใต้ผู้ใช้ระบบปฏิบัติการของตัวเอง หรือในคอนเทนเนอร์</p>
+
+<h2 id="related">อ่านอะไรต่อดี</h2>
+<p>คำสั่งในหน้านี้เป็นของ<a href="/th/docs/cli/">ตัวจัดการรหัสผ่านแบบบรรทัดคำสั่ง</a> และหน้า<a href="/th/docs/security/">การเข้ารหัสหลังควอนตัมทำงานอย่างไร</a>อธิบายคีย์ที่อยู่เบื้องหลังสิทธิ์เข้าถึงของเอเจนต์</p>
     <nav class="next" aria-label="ก่อนหน้าและถัดไป"><a href="/th/docs/sharing/">&larr; การแชร์</a><a href="/th/docs/security/">โมเดลความปลอดภัย &rarr;</a></nav>
   </article>
 </main>

@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Documentação do Plaintext</title>
-<meta name="description" content="Como funciona o Plaintext e por onde começar: o seu próprio servidor, a linha de comandos, as aplicações, a extensão, o acesso para agentes de IA e o modelo de segurança.">
+<title>Documentação do Plaintext: configure e aloje o seu gestor de palavras-passe</title>
+<meta name="description" content="Como configurar o gestor de palavras-passe Plaintext: alojar o servidor, instalar as aplicações e a extensão, trazer o cofre, partilhá-lo e ligar agentes de IA.">
 <link rel="canonical" href="https://getplaintext.org/pt-pt/docs/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/pt-pt/docs/">
-<meta property="og:title" content="Documentação do Plaintext">
-<meta property="og:description" content="Como funciona o Plaintext e por onde começar: o seu próprio servidor, a linha de comandos, as aplicações, a extensão, o acesso para agentes de IA e o modelo de segurança.">
+<meta property="og:title" content="Documentação do Plaintext: configure e aloje o seu gestor de palavras-passe">
+<meta property="og:description" content="Como configurar o gestor de palavras-passe Plaintext: alojar o servidor, instalar as aplicações e a extensão, trazer o cofre, partilhá-lo e ligar agentes de IA.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="o servidor so ve texto cifrado|palavra-passe + chave secreta|um nucleo de Rust em cada cliente|auto-alojado ou Plaintext Cloud">
   <div class="dochead">
     <p class="kicker" data-calm><b>documentação</b> &middot; visão geral</p>
-    <h1 data-calm>Documentação do Plaintext</h1>
-    <p data-calm>O Plaintext é um gestor de palavras-passe pós-quântico e encriptado ponto a ponto, pensado para um servidor em que não precisa de confiar. Estas páginas explicam como executá-lo, como usar cada cliente e como mantém os seus cofres seguros.</p>
+    <h1 data-calm>Configure e aloje o seu próprio gestor de palavras-passe</h1>
+    <p data-calm>O Plaintext é um gestor de palavras-passe pós-quântico e encriptado ponto a ponto, pensado para um servidor em que não precisa de confiar. Estas páginas mostram como configurá-lo nos seus dispositivos, alojar o servidor por si próprio, trazer as suas palavras-passe e ver como mantém os seus cofres seguros.</p>
   </div>
   <nav class="toc" aria-label="Documentação">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/pt-pt/docs/self-hosting/">Auto-alojamento</a></li>
       <li><a href="/pt-pt/docs/apps/">Aplicações</a></li>
       <li><a href="/pt-pt/docs/extension/">Extensão</a></li>
+      <li><a href="/pt-pt/docs/import/">Importação</a></li>
       <li><a href="/pt-pt/docs/cli/">Linha de comandos</a></li>
       <li><a href="/pt-pt/docs/sharing/">Partilha</a></li>
       <li><a href="/pt-pt/docs/agents/">Agentes e MCP</a></li>
@@ -121,8 +122,9 @@
 <ul class="cards">
   <li><a href="/pt-pt/docs/self-hosting/"><b>Auto-alojamento</b>Execute o servidor com um único comando Docker, dê-lhe um endereço e faça cópias de segurança.</a></li>
   <li><a href="/pt-pt/docs/cli/"><b>Linha de comandos</b>Instale o <code>plaintext</code>, registe-se, adicione e encontre itens, e desbloqueie com uma chave de segurança.</a></li>
-  <li><a href="/pt-pt/docs/apps/"><b>Aplicações</b>O que fazem as aplicações para iPhone, iPad, Mac e Android, e como se desbloqueiam.</a></li>
-  <li><a href="/pt-pt/docs/extension/"><b>Extensão para o navegador</b>Preencher credenciais no Chrome e no Firefox, e o que a extensão guarda.</a></li>
+  <li><a href="/pt-pt/docs/apps/"><b>Aplicações</b>O que fazem as aplicações para iPhone, iPad, Mac, Android, Windows e Linux, e como se desbloqueiam.</a></li>
+  <li><a href="/pt-pt/docs/extension/"><b>Extensão para o navegador</b>Preencher credenciais no Chrome, no Edge e no Safari, e o que a extensão guarda.</a></li>
+  <li><a href="/pt-pt/docs/import/"><b>Importação</b>Como mudar do 1Password, do Bitwarden, do LastPass ou do Chrome, e o que passa para cá.</a></li>
   <li><a href="/pt-pt/docs/sharing/"><b>Partilha</b>Cofres com funções e prazos de expiração, verificação de pessoas, itens na caixa de entrada e ligações.</a></li>
   <li><a href="/pt-pt/docs/agents/"><b>Agentes e MCP</b>Contas para scripts e agentes de IA, referências a segredos e o servidor MCP.</a></li>
   <li><a href="/pt-pt/docs/security/"><b>Modelo de segurança</b>O modelo de ameaças, as chaves, o design pós-quântico e os limites conhecidos.</a></li>

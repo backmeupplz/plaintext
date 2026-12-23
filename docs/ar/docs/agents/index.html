@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>الوكلاء وMCP · مستندات Plaintext</title>
-<meta name="description" content="امنح السكربتات ووكلاء الذكاء الاصطناعي حسابات Plaintext خاصة بهم بأدوار وتواريخ انتهاء لكل خزنة، واحقن الأسرار بـ plaintext run وinject، واربط Claude Code أو Claude Desktop أو Cursor عبر خادم MCP.">
+<title>مدير كلمات مرور لوكلاء الذكاء الاصطناعي مع خادم MCP · Plaintext</title>
+<meta name="description" content="امنح وكلاء الذكاء الاصطناعي والسكربتات حسابات خاصة بهم في مدير كلمات المرور: خادم MCP لـ Claude وCursor، ووصول محدّد لكل خزنة، وتاريخ انتهاء، وسجل تدقيق.">
 <link rel="canonical" href="https://getplaintext.org/ar/docs/agents/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/agents/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/ar/docs/agents/">
-<meta property="og:title" content="الوكلاء وMCP · مستندات Plaintext">
-<meta property="og:description" content="امنح السكربتات ووكلاء الذكاء الاصطناعي حسابات Plaintext خاصة بهم بأدوار وتواريخ انتهاء لكل خزنة، واحقن الأسرار بـ plaintext run وinject، واربط Claude Code أو Claude Desktop أو Cursor عبر خادم MCP.">
+<meta property="og:title" content="مدير كلمات مرور لوكلاء الذكاء الاصطناعي مع خادم MCP · Plaintext">
+<meta property="og:description" content="امنح وكلاء الذكاء الاصطناعي والسكربتات حسابات خاصة بهم في مدير كلمات المرور: خادم MCP لـ Claude وCursor، ووصول محدّد لكل خزنة، وتاريخ انتهاء، وسجل تدقيق.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/ar/"}, {"@type": "ListItem", "position": 2, "name": "المستندات", "item": "https://getplaintext.org/ar/docs/"}, {"@type": "ListItem", "position": 3, "name": "الوكلاء وMCP", "item": "https://getplaintext.org/ar/docs/agents/"}], "inLanguage": "ar"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/ar/"}, {"@type": "ListItem", "position": 2, "name": "المستندات", "item": "https://getplaintext.org/ar/docs/"}, {"@type": "ListItem", "position": 3, "name": "مدير كلمات مرور لوكلاء الذكاء الاصطناعي", "item": "https://getplaintext.org/ar/docs/agents/"}], "inLanguage": "ar"}
 </script>
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "TechArticle", "headline": "امنح وكيل ذكاء اصطناعي وصولاً مقيّداً إلى سر واحد عبر MCP مع Plaintext", "description": "أنشئ وكيل Plaintext مقيّداً، ونفّذ أوامر عبر MCP دون كشف كلمات المرور، وأنشئ مفاتيح فرعية لعنصر واحد وشغّل منظّماً في الوضع الأعمى، تم اختباره في 2026-12-22 مع Plaintext v0.1.12.", "dateModified": "2026-12-22", "url": "https://getplaintext.org/ar/docs/agents/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "ar"}
@@ -97,8 +97,8 @@
 <main id="main" class="docs" data-say="pt://Infra/Prod DB/password|plaintext run -- ./migrate|plaintext mcp|run_with_secrets|request_access">
   <div class="dochead">
     <p class="kicker" data-calm><b>المستندات</b> &middot; الوكلاء وMCP</p>
-    <h1 data-calm>السكربتات ووكلاء الذكاء الاصطناعي يحصلون على حسابات خاصة بهم</h1>
-    <p data-calm>يمنح Plaintext وكلاء الذكاء الاصطناعي حساباتهم الخاصة بأدوار لكل خزنة ونطاقات وسوم اختيارية وتاريخ انتهاء صلاحية، بحيث لا يحمل الوكيل سوى مفاتيح الخزنات التي تشاركها معه. في اختبار يوم 2026-12-22 مع Plaintext v0.1.12، هيّأ وكيل مقيّد بالوسوم خادم MCP خلال 19.6 ms، ونفّذ أمراً مع حقن السر وتنقية المخرجات خلال 32.7 ms، ومُنع من الوصول إلى الخزنات غير المشتركة.</p>
+    <h1 data-calm>مدير كلمات مرور لوكلاء الذكاء الاصطناعي، بحساب لكل وكيل وخادم MCP</h1>
+    <p data-calm>Plaintext مدير كلمات مرور يمنح وكلاء الذكاء الاصطناعي حساباتهم الخاصة بأدوار لكل خزنة ونطاقات وسوم اختيارية وتاريخ انتهاء صلاحية، بحيث لا يحمل الوكيل سوى مفاتيح الخزنات التي تشاركها معه. في اختبار يوم 2026-12-22 مع Plaintext v0.1.12، هيّأ وكيل مقيّد بالوسوم خادم MCP خلال 19.6 ms، ونفّذ أمرًا مع حقن السر وتنقية المخرجات منه خلال 32.7 ms، ومُنع من الوصول إلى الخزنات غير المشتركة معه.</p>
   </div>
   <nav class="toc" aria-label="المستندات">
     <ol>
@@ -106,6 +106,7 @@
       <li><a href="/ar/docs/self-hosting/">الاستضافة الذاتية</a></li>
       <li><a href="/ar/docs/apps/">التطبيقات</a></li>
       <li><a href="/ar/docs/extension/">الإضافة</a></li>
+      <li><a href="/ar/docs/import/">الاستيراد</a></li>
       <li><a href="/ar/docs/cli/">سطر الأوامر</a></li>
       <li><a href="/ar/docs/sharing/">المشاركة</a></li>
       <li><a href="/ar/docs/agents/" aria-current="page">الوكلاء وMCP</a></li>
@@ -192,6 +193,9 @@ plaintext agent rm deploy-bot</code></pre>
 <h2 id="boundary">أين يقع الحدّ الفاصل</h2>
 <p>إبقاء الأسرار خارج ردود النموذج يمنع تسرّبها عن غير قصد؛ لكنه ليس جدارًا أمام نموذج يريد سرًّا، لأن الأمر يستطيع تحويل السر قبل طباعته. الحدّ الحقيقي هو الخزنات التي يستطيع حساب الوكيل قراءتها، لذا لا تمنح كل وكيل إلا الخزنات التي يحتاجها، مع تاريخ انتهاء. وكل قراءة وكل كتابة يجريها الوكيل مسجّلة في سجل تدقيق الخزنة (<code>plaintext vault audit Infra</code>).</p>
 <p>لا يستعير الوكيل جلستك أبدًا. فسطر الأوامر الذي فتحت قفله لا يعمل إلا في الطرفية التي فتحته فيها، لذا لا تستطيع الأوامر التي تشغّلها أداة ذكاء اصطناعي، وليست لها طرفية، الوصول إلى خزناتك من خلاله. لكن النموذج الذي يملك صدفة على الجهاز نفسه وبالمستخدم نفسه يظل قادرًا على قراءة سلسلة مفاتيح ذلك المستخدم وملفاته، لذا شغّل الوكلاء بمستخدم نظام خاص بهم أو داخل حاوية.</p>
+
+<h2 id="related">ماذا تقرأ بعد ذلك</h2>
+<p>الأوامر الواردة هنا جزء من <a href="/ar/docs/cli/">مدير كلمات المرور لسطر الأوامر</a>، وتتناول صفحة <a href="/ar/docs/security/">كيف يعمل تشفير ما بعد الكم</a> المفاتيح التي يقوم عليها وصول الوكيل.</p>
     <nav class="next" aria-label="السابق والتالي"><a href="/ar/docs/sharing/">&rarr; المشاركة</a><a href="/ar/docs/security/">نموذج الأمان &larr;</a></nav>
   </article>
 </main>

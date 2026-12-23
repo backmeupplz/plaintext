@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Extensión · Documentación de Plaintext</title>
-<meta name="description" content="La extensión de Plaintext para Chrome y Firefox ejecuta el núcleo en Rust en WebAssembly, rellena credenciales solo en el sitio correcto y se desbloquea con tu contraseña, una llave de seguridad, Touch ID o Windows Hello.">
+<title>Extensión de gestor de contraseñas para Chrome, Edge y Safari · Plaintext</title>
+<meta name="description" content="La extensión del gestor de contraseñas Plaintext rellena credenciales en Chrome, Edge, Brave y Safari, solo en el sitio correcto. En Safari usa la app para Mac.">
 <link rel="canonical" href="https://getplaintext.org/es/docs/extension/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/extension/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/es/docs/extension/">
-<meta property="og:title" content="Extensión · Documentación de Plaintext">
-<meta property="og:description" content="La extensión de Plaintext para Chrome y Firefox ejecuta el núcleo en Rust en WebAssembly, rellena credenciales solo en el sitio correcto y se desbloquea con tu contraseña, una llave de seguridad, Touch ID o Windows Hello.">
+<meta property="og:title" content="Extensión de gestor de contraseñas para Chrome, Edge y Safari · Plaintext">
+<meta property="og:description" content="La extensión del gestor de contraseñas Plaintext rellena credenciales en Chrome, Edge, Brave y Safari, solo en el sitio correcto. En Safari usa la app para Mac.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/es/"}, {"@type": "ListItem", "position": 2, "name": "Documentación", "item": "https://getplaintext.org/es/docs/"}, {"@type": "ListItem", "position": 3, "name": "Extensión", "item": "https://getplaintext.org/es/docs/extension/"}], "inLanguage": "es"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/es/"}, {"@type": "ListItem", "position": 2, "name": "Documentación", "item": "https://getplaintext.org/es/docs/"}, {"@type": "ListItem", "position": 3, "name": "Extensión del gestor de contraseñas", "item": "https://getplaintext.org/es/docs/extension/"}], "inLanguage": "es"}
 </script>
 </head>
 <body>
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="WebAssembly, el mismo nucleo|coincidencia por eTLD+1|https nunca se rellena en http|storage.session">
   <div class="dochead">
     <p class="kicker" data-calm><b>documentación</b> &middot; extensión</p>
-    <h1 data-calm>La extensión rellena tus credenciales en Chrome y Firefox</h1>
-    <p data-calm>La extensión ejecuta el mismo cliente de Plaintext que la línea de comandos, compilado a WebAssembly, así que verifica, fusiona y se protege frente a la vuelta atrás exactamente igual que cualquier otra app. JavaScript solo mueve bytes y dibuja la ventana emergente.</p>
+    <h1 data-calm>La extensión de gestor de contraseñas para Chrome, Edge y Safari</h1>
+    <p data-calm>La extensión de Plaintext ejecuta el mismo cliente del gestor de contraseñas que la línea de comandos, compilado a WebAssembly, así que verifica, fusiona y se protege frente a la vuelta atrás exactamente igual que cualquier otra app. JavaScript solo mueve bytes y dibuja la ventana emergente. En Safari, de ese trabajo se encarga la app de Plaintext de tu Mac, después de que confirmes con Touch ID o la contraseña del Mac.</p>
   </div>
   <nav class="toc" aria-label="Documentación">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/es/docs/self-hosting/">Autoalojamiento</a></li>
       <li><a href="/es/docs/apps/">Aplicaciones</a></li>
       <li><a href="/es/docs/extension/" aria-current="page">Extensión</a></li>
+      <li><a href="/es/docs/import/">Importar</a></li>
       <li><a href="/es/docs/cli/">Línea de comandos</a></li>
       <li><a href="/es/docs/sharing/">Compartir</a></li>
       <li><a href="/es/docs/agents/">Agentes y MCP</a></li>
@@ -134,7 +135,10 @@
 
 <h2 id="locking">Bloqueo</h2>
 <p>La extensión se bloquea tras el tiempo de inactividad que elijas, diez minutos por defecto, y al cerrar el navegador. Bloquear desde la extensión también cierra la sesión en el servidor. Cerrar el navegador no puede hacerlo, así que ese token caduca según los plazos del servidor, pero no queda ninguna copia en el dispositivo. La excepción es la sesión propia de una llave de seguridad, que el bloqueo no toca y cuyo token se queda en el almacenamiento de la extensión, sellado con la salida de la llave, hasta que quitas la llave o la cuenta de la extensión.</p>
-    <nav class="next" aria-label="Anterior y siguiente"><a href="/es/docs/apps/">&larr; Aplicaciones</a><a href="/es/docs/cli/">Línea de comandos &rarr;</a></nav>
+
+<h2 id="related">Por dónde seguir</h2>
+<p>Desde aquí puedes <a href="/es/docs/apps/">obtener las apps del gestor de contraseñas para tu teléfono y tu computadora</a> o <a href="/es/docs/import/">traer tus contraseñas desde 1Password o Bitwarden</a>.</p>
+    <nav class="next" aria-label="Anterior y siguiente"><a href="/es/docs/apps/">&larr; Aplicaciones</a><a href="/es/docs/import/">Importar &rarr;</a></nav>
   </article>
 </main>
 

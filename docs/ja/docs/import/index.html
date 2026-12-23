@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="ja" data-copied="クリップボードにコピーしました">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1PasswordやBitwardenからPlaintextに移行する</title>
+<meta name="description" content="1Password、Bitwarden、LastPass、ChromeからエクスポートしたファイルをPlaintextにインポートする方法。検証済みの手順、引き継がれるものと引き継がれないもの、アイテム数をまとめました。">
+<link rel="canonical" href="https://getplaintext.org/ja/docs/import/">
+<!-- hreflang -->
+<link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/import/">
+<link rel="alternate" hreflang="ar" href="https://getplaintext.org/ar/docs/import/">
+<link rel="alternate" hreflang="de" href="https://getplaintext.org/de/docs/import/">
+<link rel="alternate" hreflang="es" href="https://getplaintext.org/es/docs/import/">
+<link rel="alternate" hreflang="fr" href="https://getplaintext.org/fr/docs/import/">
+<link rel="alternate" hreflang="hi" href="https://getplaintext.org/hi/docs/import/">
+<link rel="alternate" hreflang="id" href="https://getplaintext.org/id/docs/import/">
+<link rel="alternate" hreflang="it" href="https://getplaintext.org/it/docs/import/">
+<link rel="alternate" hreflang="ja" href="https://getplaintext.org/ja/docs/import/">
+<link rel="alternate" hreflang="ko" href="https://getplaintext.org/ko/docs/import/">
+<link rel="alternate" hreflang="nl" href="https://getplaintext.org/nl/docs/import/">
+<link rel="alternate" hreflang="pl" href="https://getplaintext.org/pl/docs/import/">
+<link rel="alternate" hreflang="pt-BR" href="https://getplaintext.org/pt-br/docs/import/">
+<link rel="alternate" hreflang="pt-PT" href="https://getplaintext.org/pt-pt/docs/import/">
+<link rel="alternate" hreflang="ru" href="https://getplaintext.org/ru/docs/import/">
+<link rel="alternate" hreflang="sv" href="https://getplaintext.org/sv/docs/import/">
+<link rel="alternate" hreflang="th" href="https://getplaintext.org/th/docs/import/">
+<link rel="alternate" hreflang="tr" href="https://getplaintext.org/tr/docs/import/">
+<link rel="alternate" hreflang="uk" href="https://getplaintext.org/uk/docs/import/">
+<link rel="alternate" hreflang="vi" href="https://getplaintext.org/vi/docs/import/">
+<link rel="alternate" hreflang="zh-Hans" href="https://getplaintext.org/zh-hans/docs/import/">
+<link rel="alternate" hreflang="zh-Hant" href="https://getplaintext.org/zh-hant/docs/import/">
+<link rel="alternate" hreflang="x-default" href="https://getplaintext.org/docs/import/">
+<!-- /hreflang -->
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfbf8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111110" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" href="/fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/instrument-serif-italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css?v=4">
+<script type="module" src="/field.js?v=4"></script>
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Plaintext">
+<meta property="og:locale" content="ja_JP">
+<!-- locales -->
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:locale:alternate" content="ar_AR">
+<meta property="og:locale:alternate" content="de_DE">
+<meta property="og:locale:alternate" content="es_ES">
+<meta property="og:locale:alternate" content="fr_FR">
+<meta property="og:locale:alternate" content="hi_IN">
+<meta property="og:locale:alternate" content="id_ID">
+<meta property="og:locale:alternate" content="it_IT">
+<meta property="og:locale:alternate" content="ko_KR">
+<meta property="og:locale:alternate" content="nl_NL">
+<meta property="og:locale:alternate" content="pl_PL">
+<meta property="og:locale:alternate" content="pt_BR">
+<meta property="og:locale:alternate" content="pt_PT">
+<meta property="og:locale:alternate" content="ru_RU">
+<meta property="og:locale:alternate" content="sv_SE">
+<meta property="og:locale:alternate" content="th_TH">
+<meta property="og:locale:alternate" content="tr_TR">
+<meta property="og:locale:alternate" content="uk_UA">
+<meta property="og:locale:alternate" content="vi_VN">
+<meta property="og:locale:alternate" content="zh_CN">
+<meta property="og:locale:alternate" content="zh_TW">
+<!-- /locales -->
+<meta property="og:url" content="https://getplaintext.org/ja/docs/import/">
+<meta property="og:title" content="1PasswordやBitwardenからPlaintextに移行する">
+<meta property="og:description" content="1Password、Bitwarden、LastPass、ChromeからエクスポートしたファイルをPlaintextにインポートする方法。検証済みの手順、引き継がれるものと引き継がれないもの、アイテム数をまとめました。">
+<meta property="og:image" content="https://getplaintext.org/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Plaintextのロゴと「どのサーバーにも決して読めないポスト量子パスワードマネージャー」という一文が、暗い背景に並ぶ暗号文の上に表示されています。">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://getplaintext.org/og.png">
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/ja/"}, {"@type": "ListItem", "position": 2, "name": "ドキュメント", "item": "https://getplaintext.org/ja/docs/"}, {"@type": "ListItem", "position": 3, "name": "パスワードをインポートする", "item": "https://getplaintext.org/ja/docs/import/"}], "inLanguage": "ja"}
+</script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "TechArticle", "headline": "1PasswordやBitwardenからPlaintextに移行する：検証済みの手順とアイテム数", "description": "1Password、Bitwarden、LastPass、ブラウザからエクスポートしたファイルを、パスワードマネージャーPlaintextにインポートする方法。引き継がれるものと引き継がれないものを、2026-12-23にPlaintext v0.1.13で検証しました。", "dateModified": "2026-12-23", "url": "https://getplaintext.org/ja/docs/import/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "ja"}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">コンテンツへスキップ</a>
+<div class="sky band" aria-hidden="true" data-density="0.8"></div>
+
+<header class="top" data-calm>
+  <a class="mark" href="/ja/" aria-label="Plaintextホーム" translate="no">plain<span>text</span></a>
+  <nav aria-label="サイト">
+    <a href="/ja/docs/">ドキュメント</a> <a href="/ja/docs/self-hosting/">セルフホスト</a> <a href="/ja/docs/security/">セキュリティ</a> <a href="https://git.borodutch.com/backmeupplz/plaintext">ソースコード</a>
+  </nav>
+</header>
+
+<main id="main" class="docs" data-say="plaintext import 1pux export.1pux|see what is inside before you import|every vault keeps its own name|then delete the unencrypted file">
+  <div class="dochead">
+    <p class="kicker" data-calm><b>ドキュメント</b> &middot; インポート</p>
+    <h1 data-calm>1PasswordやBitwardenからPlaintextに移行する</h1>
+    <p data-calm>1PasswordやBitwardenから移行するには、元のアプリでファイルをエクスポートし、Plaintextのいずれかのアプリでそのファイルを選んで、中身をインポートします。2026-12-23にPlaintext v0.1.13で検証したところ、13件のアイテムが入った1Password形式のデモファイルと、7件が入ったBitwardenのエクスポートファイルを、1件も失わずにインポートできました。同じ手順で、LastPassやChromeなど、CSVをエクスポートできるほかのアプリからも移行できます。</p>
+  </div>
+  <nav class="toc" aria-label="ドキュメント">
+    <ol>
+      <li><a href="/ja/docs/">概要</a></li>
+      <li><a href="/ja/docs/self-hosting/">セルフホスト</a></li>
+      <li><a href="/ja/docs/apps/">アプリ</a></li>
+      <li><a href="/ja/docs/extension/">拡張機能</a></li>
+      <li><a href="/ja/docs/import/" aria-current="page">インポート</a></li>
+      <li><a href="/ja/docs/cli/">コマンドライン</a></li>
+      <li><a href="/ja/docs/sharing/">共有</a></li>
+      <li><a href="/ja/docs/agents/">エージェントとMCP</a></li>
+      <li><a href="/ja/docs/security/">セキュリティモデル</a></li>
+    </ol>
+  </nav>
+  <article>
+<h2 id="files">どのファイルをエクスポートするか</h2>
+<table>
+<thead><tr><th scope="col">使っているアプリ</th><th scope="col">エクスポートするもの</th><th scope="col">Plaintextで選ぶもの</th></tr></thead>
+<tbody>
+<tr><th scope="row">1Password</th><td>1PUX（パスキー以外のすべてが入ります）</td><td>1Password (.1pux)</td></tr>
+<tr><th scope="row">BitwardenまたはVaultwarden</th><td>.json（暗号化なし）</td><td>Bitwarden (.json)</td></tr>
+<tr><th scope="row">LastPass、KeePass、KeePassXC</th><td>CSV</td><td>CSVで始まる項目</td></tr>
+<tr><th scope="row">Chrome、Edge、Firefox、Safari</th><td>CSV</td><td>CSVで始まる項目</td></tr>
+<tr><th scope="row">Credential Exchangeに対応したiPhone、iPad、Mac、Androidのアプリ</th><td>ファイルは不要（アプリがアイテムを直接渡し、<a href="#exchange">パスキーも含まれます</a>）</td><td>選ぶものはありません</td></tr>
+</tbody>
+</table>
+<p>Plaintextでは、インポートは設定の中にあります。ボタンの名前は、ウェブとWindows、Linuxのアプリでは「<em>読み込む…</em>」、Mac、スマートフォン、iPadでは「<em>1Password、Bitwarden、CSV、Credential Exchangeから読み込む</em>」です。</p>
+<p>エクスポートしたファイルは暗号化されていません。信頼できるコンピューターで作業し、アイテムを取り込んだら<a href="#delete">ファイルを削除</a>してください。</p>
+
+<h2 id="1password">1Passwordから</h2>
+<ol>
+<li>Macの1Passwordでは、「<em>File</em>」、「<em>Export</em>」、自分のアカウントの順に選びます。WindowsとLinuxでは、サイドバーの上部にあるメニューを開き、「<em>Export</em>」を選びます。</li>
+<li>1Passwordのパスワードを入力し、形式に1PUXを選んでファイルを保存します。1Passwordで1PUXと並んで選べるCSVには、ログインとパスワードだけが入り、カスタムフィールドは含まれません。</li>
+<li>Plaintextの設定からインポートを始め、「<em>1Password (.1pux)</em>」を選んで、ファイルを選択します。</li>
+<li>Plaintextは、ファイルに入っている保管庫を、アイテム数と取り込み先とともに一覧で表示します。個人用保管庫はすでにある個人用保管庫に、それ以外の保管庫は同じ名前の保管庫に取り込まれ、同じ名前のものがなければ新しい保管庫が作られます。すべてを1つの保管庫にまとめることもできます。読み込みのボタンを押すまで、何も保存されません。</li>
+</ol>
+<p>ターミナルでは、次の1つ目のコマンドで同じ一覧を表示し、2つ目のコマンドでインポートします。</p>
+<pre><code>plaintext import 1pux export.1pux --dry-run
+plaintext import 1pux export.1pux</code></pre>
+<h3 id="1password-what">引き継がれるものと引き継がれないもの</h3>
+<ul>
+<li><strong>引き継がれるもの：</strong>ログイン（すべてのウェブサイトを含む）、ワンタイムコード、以前のパスワード、メモ、タグ、お気に入り、カスタムフィールドとそのセクション、ドキュメントと添付ファイル、さらにカード、個人情報、SSHキー、Wi-Fiネットワークなど、ほかのすべての種類のアイテム。アーカイブしたアイテムは、アーカイブされたままです。</li>
+<li><strong>引き継がれないもの：</strong>パスキーと、保管庫の共有相手。1Passwordはパスキーをファイルに含めないため、移せるのは<a href="#exchange">スマートフォンとタブレットのアプリから</a>だけです。保管庫は<a href="/ja/docs/sharing/">Plaintextでもう一度共有</a>してください。</li>
+<li><strong>リンクされたアイテム</strong>は、両方が同じ保管庫に入る場合、ウェブアプリでは関連アイテムになります。バージョン0.1.14までのアプリとコマンドラインでは、リンクは相手のアイテムの1Password上のIDが入ったテキストフィールドとして取り込まれます。</li>
+<li><strong>大きな添付ファイル</strong>があると、インポート全体が中止されます。Plaintextは、64 MBを超える添付ファイルを含むファイルや、添付ファイルの合計が512 MBを超えるファイルを受け付けません。ウェブアプリで扱えるファイルは256 MBまでなので、それより大きいファイルはターミナルでインポートしてください。</li>
+</ul>
+
+<h2 id="bitwarden">BitwardenまたはVaultwardenから</h2>
+<ol>
+<li>ウェブアプリでは、「<em>設定</em>」を開き、「<em>エクスポート</em>」を選びます。ブラウザ拡張機能では、「<em>設定</em>」、「<em>保管庫オプション</em>」、「<em>エクスポート</em>」の順に進みます。</li>
+<li>形式に「<em>.json</em>」を選び、マスターパスワードで確認します。Plaintextは、暗号化された.jsonと、添付ファイル入りの.zipを読み込めません。その場合は、何もインポートせずにそのことを知らせます。</li>
+<li>Plaintextの設定からインポートを始め、「<em>Bitwarden (.json)</em>」を選び、ファイルと取り込み先の保管庫を選んでインポートします。</li>
+</ol>
+<pre><code>plaintext import bitwarden bitwarden_export.json</code></pre>
+<h3 id="bitwarden-what">引き継がれるものと引き継がれないもの</h3>
+<ul>
+<li><strong>引き継がれるもの：</strong>ログイン（すべてのウェブサイトを含む）、ワンタイムコード、パスキー、カスタムフィールド、以前のパスワード、メモ、お気に入り、さらにカード、個人情報、セキュアメモ、SSHキー。フォルダーはタグになります。</li>
+<li><strong>引き継がれないもの：</strong>添付ファイル。.jsonには含まれないため、ダウンロードして、それぞれのアイテムに手動で追加してください。ごみ箱の中身とSendもファイルには入りません。組織のアイテムも入らないため、組織の管理者が別にエクスポートします。また、ウェブサイトごとの一致検出の設定と、マスターパスワードの再要求の設定も、Plaintextでは失われます。これらを設定していたログインを確認してください。</li>
+<li><strong>銀行口座、パスポート、運転免許証</strong>は、Bitwardenで新しく加わったアイテムの種類で、口座番号やパスポート番号など、その種類に固有の詳細が抜けたメモとして取り込まれます。抜けた詳細は手動でコピーしてください。</li>
+<li><strong>アーカイブしたアイテム</strong>は通常のアイテムとして取り込まれるため、Plaintextでもう一度アーカイブしてください。</li>
+<li><strong>CSVは、ほかに方法がないときだけにしてください。</strong>テスト用保管庫のCSVには、7件のアイテムのうち4件しか入っておらず、カード、個人情報、SSHキー、パスキーはありませんでした。さらに、1つのログインにある2つのウェブサイトが1つのアドレスにつながってしまい、2つ目のサイトが失われます。</li>
+</ul>
+
+<h2 id="csv">LastPass、Chromeなど、CSVファイルを使うアプリから</h2>
+<ol>
+<li>LastPassでは、ブラウザ拡張機能を開き、「<em>Account</em>」、「<em>Fix a problem yourself</em>」、「<em>Export vault items</em>」、「<em>Export data for use anywhere</em>」の順に選びます。Chromeでは、Google パスワード マネージャーを開いて「<em>設定</em>」に進み、「<em>パスワードをエクスポート</em>」の横にある「<em>ファイルをダウンロード</em>」を押します。ほかのアプリやブラウザでは、それぞれの設定にCSVのエクスポートがあります。</li>
+<li>Plaintextの設定からインポートを始め、「<em>CSV</em>」で始まる項目を選び、ファイルと取り込み先の保管庫を選んでインポートします。</li>
+</ol>
+<pre><code>plaintext import csv passwords.csv --vault Personal</code></pre>
+<h3 id="csv-what">引き継がれるものと引き継がれないもの</h3>
+<ul>
+<li><strong>引き継がれるもの：</strong>各行の名前、ユーザー名、パスワード、ウェブサイト、メモ。ファイルに対応する列があれば、ワンタイムコード、フォルダーまたはタグ、お気に入りの印も引き継がれます。Plaintextは1行目の列名で判断するため、その行は残しておいてください。知らない列は何も知らせずに飛ばすので、何かを削除する前に、いくつかのアイテムを以前のアプリと見比べてください。</li>
+<li><strong>引き継がれないもの：</strong>パスキー、添付ファイル、以前のパスワード。CSVファイルにはこれらを入れる場所がありません。LastPassのファイルにはワンタイムコードも含まれないため、アカウントを閉じる前に、サイトごとに設定し直してください。</li>
+<li><strong>LastPassのカード、銀行口座などのアイテム</strong>は、セキュアメモとして取り込まれます。フィールドはテキストの行になり、LastPassの仮のアドレス<code>http://sn</code>も入りますが、これは削除してかまいません。フォルダーはタグになります。</li>
+<li><strong>LastPassの特殊文字</strong>は、インポートする前に確認が必要です。LastPassのファイルでは、パスワードの&amp;、&lt;、&gt;が<code>&amp;amp;</code>、<code>&amp;lt;</code>、<code>&amp;gt;</code>になっていることがあります。Plaintextはファイルをそのまま取り込むため、先にファイルの中で直してください。</li>
+<li><strong>Chromeのログイン</strong>には、github.comのようにサイトの名前が付きます。ChromeがAndroidアプリ用に保存したパスワードも引き継がれますが、アドレスは<code>android://</code>で始まり、Plaintextはそこには入力しません。使っているものには、アプリのウェブサイトを追加してください。</li>
+</ul>
+
+<h2 id="exchange">スマートフォンのほかのアプリから、パスキーも一緒に</h2>
+<p>Credential Exchangeに対応したパスワードマネージャーは、ファイルを介さずに、アイテムをPlaintextへ直接渡せます。1Passwordからパスキーを移す方法でもあります。</p>
+<ul>
+<li><strong>iOS 26以降のiPhoneやiPad、macOS 26以降のMac</strong>では、元のアプリから始めます。Appleの「パスワード」アプリでは、「<em>Export Data to Another App</em>」を選びます。iPhoneやiPadの1Passwordでは「<em>Settings</em>」、「<em>Advanced</em>」、「<em>Start Export</em>」、同じくBitwardenでは「<em>設定</em>」、「<em>保管庫</em>」、「<em>保管庫のエクスポート</em>」、「<em>別のアプリにパスワード保管庫の中身をエクスポート</em>」の順に選びます。Plaintextを選び、ロックを解除し、保管庫を選んで「<em>読み込む</em>」を押します。Macでは、Appleの「パスワード」アプリでの名前は「<em>すべての項目をアプリに書き出す…</em>」です。</li>
+<li><strong>Android</strong>では、Plaintextから始めます。設定からインポートを開き、「<em>ほかのアプリから読み込む</em>」を選んで、取り込み元のアプリを選びます。これにはGoogle Play版が必要です。</li>
+</ul>
+<p>添付ファイル、以前のパスワード、アイテム同士のリンク、アーカイブされていたかどうかは、この方法では引き継がれません。Plaintextがアイテムの一部を読み取れない場合、その部分がいくつあったかは知らせますが、どの部分かは知らせません。アイテムを見比べて確認し終えるまで、以前のアプリを残しておいてください。</p>
+<p>同じアプリのファイルをすでにインポートしている場合は、アイテムがもう一度取り込まれて重複します。あとで重複したものを統合するか、削除してください。</p>
+
+<h2 id="tested">検証した内容</h2>
+<p>以下のすべてのファイルを、Mac上のPlaintext v0.1.13のコマンドラインと、2026-12-23時点のウェブアプリの両方で試し、どちらでも同じ数のアイテムがインポートされました。Bitwardenのファイルは、Bitwarden公式のコマンドライン2026.11.2と、Vaultwarden上のテスト用保管庫で作成したものです。それ以外は、各アプリのエクスポート形式に合わせて、デモ用のログインを入れて自分たちで作成しました。</p>
+<table>
+<thead><tr><th scope="col">ファイル</th><th scope="col">ファイルの中身</th><th scope="col">インポート結果</th></tr></thead>
+<tbody>
+<tr><th scope="row">1Password .1pux、保管庫2つ</th><td>アイテム13件、添付ファイル2件</td><td>アイテム13件、添付ファイル2件</td></tr>
+<tr><th scope="row">Bitwarden .json</th><td>アイテム7件、うち1件はパスキー付き</td><td>アイテム7件とパスキー</td></tr>
+<tr><th scope="row">Bitwarden .csv、同じ保管庫</th><td>アイテム4件</td><td>アイテム4件</td></tr>
+<tr><th scope="row">LastPass .csv</th><td>ログイン3件、メモ2件</td><td>ログイン3件、メモ2件</td></tr>
+<tr><th scope="row">Chrome .csv</th><td>ログイン4件</td><td>ログイン4件</td></tr>
+<tr><th scope="row">1Password .csv</th><td>ログイン2件、うち1件はアーカイブ済み</td><td>ログイン2件、どちらもアーカイブなし</td></tr>
+<tr><th scope="row">Firefox .csv、Safari .csv</th><td>ログイン各1件</td><td>ログイン各1件</td></tr>
+<tr><th scope="row">Credential Exchange .json</th><td>アイテム6件、うち1件はパスキー付き</td><td>アイテム6件とパスキー</td></tr>
+<tr><th scope="row">Bitwarden .zipと暗号化された.json</th><td>同じアイテム7件</td><td>なし（エラーを表示）</td></tr>
+</tbody>
+</table>
+<p>今回の検証では未実施：1Password、LastPass、各ブラウザでのエクスポート、スマートフォンアプリとデスクトップアプリでのインポート、KeePassとKeePassXCのファイル、ファイルを介さない他のアプリからの直接の移行。</p>
+
+<h2 id="delete">アイテムを確認してから、ファイルを削除する</h2>
+<ol>
+<li>Plaintextでいくつかのアイテムを開き、そのうち1つでどこかのサイトにサインインしてみてください。ワンタイムコード付きのものが最適です。</li>
+<li>エクスポートしたファイルを削除し、ごみ箱を空にしてください。そのファイルを開いた人は誰でも、中のすべてのパスワードを読めてしまいます。</li>
+<li>ダウンロードフォルダーがクラウドストレージに同期されていたり、バックアップされていたりする場合は、そこにあるコピーも削除してください。</li>
+<li>何も欠けていないと確信できるまで、1〜2週間は以前のアプリを残しておいてください。アカウントを閉じるのは、それからにしてください。</li>
+</ol>
+<p>各ファイルのインポートは一度だけにしてください。もう一度インポートすると、アイテムは更新されず、最初のものと並んですべて重複して追加されます。</p>
+
+<h2 id="related">次に読むページ</h2>
+<p>パスワードの移行が済んだら、<a href="/ja/docs/extension/">ブラウザにパスワードマネージャーの拡張機能を追加</a>し、<a href="/ja/docs/apps/">スマートフォンとコンピューター用のパスワード管理アプリを入手</a>しましょう。</p>
+    <nav class="next" aria-label="前へ・次へ"><a href="/ja/docs/extension/">&larr; 拡張機能</a><a href="/ja/docs/cli/">コマンドライン &rarr;</a></nav>
+  </article>
+</main>
+
+<footer>
+  <p>PlaintextはMITライセンスで、<a href="https://borodutch.com">Borodutch</a>が開発しています。このドキュメントは<a href="https://git.borodutch.com/backmeupplz/plaintext/src/branch/main/README.md">README.md</a>と<a href="https://git.borodutch.com/backmeupplz/plaintext/src/branch/main/DESIGN.md">DESIGN.md</a>をもとにしており、詳細はすべてそちらにあります。</p>
+  <nav aria-label="フッター">
+    <a href="/ja/">ホーム</a> <a href="https://github.com/backmeupplz/plaintext/releases/latest">リリース</a> <a href="https://git.borodutch.com/backmeupplz/plaintext">ソースコード</a> <a href="https://blog.getplaintext.org/ja/">ブログ</a> <a href="/terms/">利用規約</a> <a href="/privacy/">プライバシー</a>
+  </nav>
+    <!-- languages --><nav class="langs" aria-label="言語"><a href="/docs/import/" hreflang="en" lang="en">English</a> <a href="/ar/docs/import/" hreflang="ar" lang="ar">العربية</a> <a href="/de/docs/import/" hreflang="de" lang="de">Deutsch</a> <a href="/es/docs/import/" hreflang="es" lang="es">Español</a> <a href="/fr/docs/import/" hreflang="fr" lang="fr">Français</a> <a href="/hi/docs/import/" hreflang="hi" lang="hi">हिन्दी</a> <a href="/id/docs/import/" hreflang="id" lang="id">Bahasa Indonesia</a> <a href="/it/docs/import/" hreflang="it" lang="it">Italiano</a> <a href="/ja/docs/import/" hreflang="ja" lang="ja" aria-current="page">日本語</a> <a href="/ko/docs/import/" hreflang="ko" lang="ko">한국어</a> <a href="/nl/docs/import/" hreflang="nl" lang="nl">Nederlands</a> <a href="/pl/docs/import/" hreflang="pl" lang="pl">Polski</a> <a href="/pt-br/docs/import/" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a> <a href="/pt-pt/docs/import/" hreflang="pt-PT" lang="pt-PT">Português (Portugal)</a> <a href="/ru/docs/import/" hreflang="ru" lang="ru">Русский</a> <a href="/sv/docs/import/" hreflang="sv" lang="sv">Svenska</a> <a href="/th/docs/import/" hreflang="th" lang="th">ไทย</a> <a href="/tr/docs/import/" hreflang="tr" lang="tr">Türkçe</a> <a href="/uk/docs/import/" hreflang="uk" lang="uk">Українська</a> <a href="/vi/docs/import/" hreflang="vi" lang="vi">Tiếng Việt</a> <a href="/zh-hans/docs/import/" hreflang="zh-Hans" lang="zh-Hans">简体中文</a> <a href="/zh-hant/docs/import/" hreflang="zh-Hant" lang="zh-Hant">繁體中文</a></nav><!-- /languages -->
+</footer>
+</body>
+</html>

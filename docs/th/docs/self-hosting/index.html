@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>การโฮสต์เซิร์ฟเวอร์เอง · เอกสาร Plaintext</title>
-<meta name="description" content="รันเซิร์ฟเวอร์ Plaintext ด้วยคำสั่ง Docker คำสั่งเดียวหรือไบนารีแบบ static วางไว้หลัง HTTPS บนโดเมนของคุณเอง ที่อยู่ใน LAN หรือชื่อ Tailscale กำหนดค่า สำรองข้อมูล และกู้คืน">
+<title>ตัวจัดการรหัสผ่านแบบโฮสต์เองด้วยคำสั่ง Docker เดียว · Plaintext</title>
+<meta name="description" content="รันตัวจัดการรหัสผ่านโอเพนซอร์สแบบโฮสต์เองด้วยคำสั่ง Docker เดียว: HTTPS บนโดเมนของคุณ LAN หรือ Tailscale ทุกการตั้งค่า การสำรองข้อมูล และการใช้หน่วยความจำที่วัดจริง">
 <link rel="canonical" href="https://getplaintext.org/th/docs/self-hosting/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/self-hosting/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/th/docs/self-hosting/">
-<meta property="og:title" content="การโฮสต์เซิร์ฟเวอร์เอง · เอกสาร Plaintext">
-<meta property="og:description" content="รันเซิร์ฟเวอร์ Plaintext ด้วยคำสั่ง Docker คำสั่งเดียวหรือไบนารีแบบ static วางไว้หลัง HTTPS บนโดเมนของคุณเอง ที่อยู่ใน LAN หรือชื่อ Tailscale กำหนดค่า สำรองข้อมูล และกู้คืน">
+<meta property="og:title" content="ตัวจัดการรหัสผ่านแบบโฮสต์เองด้วยคำสั่ง Docker เดียว · Plaintext">
+<meta property="og:description" content="รันตัวจัดการรหัสผ่านโอเพนซอร์สแบบโฮสต์เองด้วยคำสั่ง Docker เดียว: HTTPS บนโดเมนของคุณ LAN หรือ Tailscale ทุกการตั้งค่า การสำรองข้อมูล และการใช้หน่วยความจำที่วัดจริง">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/th/"}, {"@type": "ListItem", "position": 2, "name": "เอกสาร", "item": "https://getplaintext.org/th/docs/"}, {"@type": "ListItem", "position": 3, "name": "การโฮสต์เซิร์ฟเวอร์เอง", "item": "https://getplaintext.org/th/docs/self-hosting/"}], "inLanguage": "th"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/th/"}, {"@type": "ListItem", "position": 2, "name": "เอกสาร", "item": "https://getplaintext.org/th/docs/"}, {"@type": "ListItem", "position": 3, "name": "ตัวจัดการรหัสผ่านแบบโฮสต์เอง", "item": "https://getplaintext.org/th/docs/self-hosting/"}], "inLanguage": "th"}
 </script>
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "TechArticle", "headline": "โฮสต์ Plaintext เอง: การติดตั้ง เวลาที่ทดสอบจริง และการใช้หน่วยความจำ", "description": "โฮสต์ตัวจัดการรหัสผ่าน Plaintext ฟรีภายใต้สัญญาอนุญาต MIT ด้วยคำสั่ง Docker เดียวหรือไบนารี Linux แบบสแตติก ทดสอบเมื่อ 2026-12-21 ด้วย Plaintext v0.1.12", "dateModified": "2026-12-21", "url": "https://getplaintext.org/th/docs/self-hosting/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "th"}
@@ -97,7 +97,7 @@
 <main id="main" class="docs" data-say="docker run ghcr.io/backmeupplz/plaintext-server|PLAINTEXT_URL=https://vault.example.com|a LAN address or a Tailscale name|/data/backup/plaintext.db">
   <div class="dochead">
     <p class="kicker" data-calm><b>เอกสาร</b> &middot; การโฮสต์เอง</p>
-    <h1 data-calm>รันเซิร์ฟเวอร์ Plaintext ของคุณเอง</h1>
+    <h1 data-calm>รันตัวจัดการรหัสผ่านแบบโฮสต์เองด้วยคำสั่ง Docker เพียงคำสั่งเดียว</h1>
     <p data-calm>Plaintext คือตัวจัดการรหัสผ่านแบบโฮสต์เองที่ใช้งานฟรีภายใต้สัญญาอนุญาต MIT สร้างเป็นไบนารี Rust แบบสแตติกไฟล์เดียวบน SQLite โดยไม่ต้องรันฐานข้อมูลภายนอกหรือโปรเซสเสริม ทดสอบเมื่อ 2026-12-21 ด้วย Plaintext v0.1.12 พบว่าอิมเมจ Docker ดีพลอยหลัง HTTPS เสร็จใน 6.8 วินาที และใช้หน่วยความจำตอนว่าง 4.3 MiB</p>
   </div>
   <nav class="toc" aria-label="เอกสาร">
@@ -106,6 +106,7 @@
       <li><a href="/th/docs/self-hosting/" aria-current="page">การโฮสต์เอง</a></li>
       <li><a href="/th/docs/apps/">แอป</a></li>
       <li><a href="/th/docs/extension/">ส่วนขยาย</a></li>
+      <li><a href="/th/docs/import/">การนำเข้า</a></li>
       <li><a href="/th/docs/cli/">บรรทัดคำสั่ง</a></li>
       <li><a href="/th/docs/sharing/">การแชร์</a></li>
       <li><a href="/th/docs/agents/">เอเจนต์และ MCP</a></li>
@@ -199,6 +200,9 @@ docker start plaintext</code></pre>
 
 <h2 id="admin">การดูแลผู้ใช้</h2>
 <p>ผู้ดูแลระบบเชิญบุคคลด้วย <code>plaintext user invite</code> แสดงรายชื่อด้วย <code>plaintext user ls</code> และปิดใช้งานบัญชีได้ด้วย <code>plaintext user disable</code> ซึ่งจะสิ้นสุดเซสชันของบัญชีและปิดใช้งานเอเจนต์ที่บัญชีนั้นเป็นเจ้าของ หากทำไปโดยผิดพลาด <code>plaintext user enable</code> จะให้ผู้นั้นลงชื่อเข้าใช้ได้อีกครั้ง แต่เอเจนต์ของผู้นั้นจะยังปิดอยู่ และการสมัครสมาชิก Stripe ที่ถูกยกเลิกจากการปิดใช้งานจะยังคงถูกยกเลิก ไม่มีใคร รวมถึงผู้ดูแลระบบ ที่กู้คืนบัญชีหรืออ่านตู้นิรภัยได้: รหัสผ่านที่หาย หรือคีย์ลับที่หายพร้อมกับทุกอุปกรณ์ หมายความว่าข้อมูลของบัญชีนั้นหายไป เพราะการกู้คืนใดๆ ก็คือการมีสำเนาของคีย์อยู่ที่อื่น</p>
+
+<h2 id="related">อ่านอะไรต่อดี</h2>
+<p>เมื่อเซิร์ฟเวอร์ทำงานแล้ว ให้<a href="/th/docs/apps/">ติดตั้งแอปจัดการรหัสผ่าน</a>บนอุปกรณ์ของคุณ และ<a href="/th/docs/import/">ย้ายรหัสผ่านจาก 1Password หรือ Bitwarden</a></p>
     <nav class="next" aria-label="ก่อนหน้าและถัดไป"><a href="/th/docs/">&larr; ภาพรวม</a><a href="/th/docs/apps/">แอป &rarr;</a></nav>
   </article>
 </main>

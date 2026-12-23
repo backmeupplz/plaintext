@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Agents and MCP · Plaintext docs</title>
-<meta name="description" content="Give scripts and AI agents their own Plaintext accounts with per-vault roles and expiry, inject secrets with plaintext run and inject, and connect Claude Code, Claude Desktop or Cursor through the MCP server.">
+<title>Password manager for AI agents, with an MCP server · Plaintext</title>
+<meta name="description" content="Give AI agents and scripts password manager accounts of their own: an MCP server for Claude and Cursor, access per vault, expiry and an audit log.">
 <link rel="canonical" href="https://getplaintext.org/docs/agents/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/agents/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/docs/agents/">
-<meta property="og:title" content="Agents and MCP · Plaintext docs">
-<meta property="og:description" content="Give scripts and AI agents their own Plaintext accounts with per-vault roles and expiry, inject secrets with plaintext run and inject, and connect Claude Code, Claude Desktop or Cursor through the MCP server.">
+<meta property="og:title" content="Password manager for AI agents, with an MCP server · Plaintext">
+<meta property="og:description" content="Give AI agents and scripts password manager accounts of their own: an MCP server for Claude and Cursor, access per vault, expiry and an audit log.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/"}, {"@type": "ListItem", "position": 2, "name": "Docs", "item": "https://getplaintext.org/docs/"}, {"@type": "ListItem", "position": 3, "name": "Agents and MCP", "item": "https://getplaintext.org/docs/agents/"}], "inLanguage": "en"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/"}, {"@type": "ListItem", "position": 2, "name": "Docs", "item": "https://getplaintext.org/docs/"}, {"@type": "ListItem", "position": 3, "name": "Password manager for AI agents", "item": "https://getplaintext.org/docs/agents/"}], "inLanguage": "en"}
 </script>
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "TechArticle", "headline": "Give an AI agent scoped access to one secret over MCP with Plaintext", "description": "Create a scoped Plaintext agent, run commands over MCP without exposing passwords, mint one-item child keys and run an organizer blind, tested on 2026-12-22 with Plaintext v0.1.12.", "dateModified": "2026-12-22", "url": "https://getplaintext.org/docs/agents/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "en"}
@@ -100,8 +100,8 @@
 <main id="main" class="docs" data-say="pt://Infra/Prod DB/password|plaintext run -- ./migrate|plaintext mcp|run_with_secrets|request_access">
   <div class="dochead">
     <p class="kicker" data-calm><b>docs</b> &middot; agents and mcp</p>
-    <h1 data-calm>Scripts and AI agents get accounts of their own</h1>
-    <p data-calm>Plaintext gives AI agents their own accounts with per-vault roles, optional tag scopes and expiry, so an agent only ever holds keys for the vaults you share with it. Tested on 2026-12-22 with Plaintext v0.1.12, a tag-scoped agent initialized MCP in 19.6 ms, ran a command with its secret injected and scrubbed in 32.7 ms, and was blocked from unshared vaults.</p>
+    <h1 data-calm>A password manager for AI agents, with an account for each one and an MCP server</h1>
+    <p data-calm>Plaintext is a password manager that gives AI agents their own accounts with per-vault roles, optional tag scopes and expiry, so an agent only ever holds keys for the vaults you share with it. Tested on 2026-12-22 with Plaintext v0.1.12, a tag-scoped agent initialized MCP in 19.6 ms, ran a command with its secret injected and scrubbed in 32.7 ms, and was blocked from unshared vaults.</p>
   </div>
   <nav class="toc" aria-label="Docs">
     <ol>
@@ -109,6 +109,7 @@
       <li><a href="/docs/self-hosting/">Self-hosting</a></li>
       <li><a href="/docs/apps/">Apps</a></li>
       <li><a href="/docs/extension/">Extension</a></li>
+      <li><a href="/docs/import/">Import</a></li>
       <li><a href="/docs/cli/">Command line</a></li>
       <li><a href="/docs/sharing/">Sharing</a></li>
       <li><a href="/docs/agents/" aria-current="page">Agents and MCP</a></li>
@@ -195,6 +196,9 @@ plaintext agent rm deploy-bot</code></pre>
 <h2 id="boundary">Where the boundary is</h2>
 <p>Keeping secrets out of the model's replies prevents leaks by accident; it is not a wall against a model that wants a secret, because a command can transform a secret before printing it. The real boundary is which vaults the agent account can read, so give each agent only the vaults it needs, with an expiry. Every agent read and every write is in the vault's audit log (<code>plaintext vault audit Infra</code>).</p>
 <p>An agent never borrows your session. Your unlocked command line works only in the terminal you unlocked it in, so commands an AI tool runs, which have no terminal, can't reach your vaults through it. A model with a shell on the same machine as the same user can still read that user's keychain and files, so run agents under their own OS user or in a container.</p>
+
+<h2 id="related">Where to go next</h2>
+<p>The commands here belong to <a href="/docs/cli/">the command-line password manager</a>, and <a href="/docs/security/">how the post-quantum encryption works</a> covers the keys behind an agent's access.</p>
     <nav class="next" aria-label="Previous and next"><a href="/docs/sharing/">&larr; Sharing</a><a href="/docs/security/">Security model &rarr;</a></nav>
   </article>
 </main>

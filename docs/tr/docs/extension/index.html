@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tarayıcı uzantısı · Plaintext belgeleri</title>
-<meta name="description" content="Chrome ve Firefox için Plaintext uzantısı Rust çekirdeğini WebAssembly’de çalıştırır, giriş bilgilerini yalnızca eşleşen sitede doldurur ve kilidi parolanız, bir güvenlik anahtarı, Touch ID ya da Windows Hello ile açılır.">
+<title>Chrome, Edge ve Safari için parola yöneticisi uzantısı · Plaintext</title>
+<meta name="description" content="Plaintext parola yöneticisi uzantısı giriş bilgilerini Chrome, Edge, Brave ve Safari’de yalnızca eşleşen sitede doldurur. Safari’de Mac uygulamasıyla çalışır.">
 <link rel="canonical" href="https://getplaintext.org/tr/docs/extension/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/extension/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/tr/docs/extension/">
-<meta property="og:title" content="Tarayıcı uzantısı · Plaintext belgeleri">
-<meta property="og:description" content="Chrome ve Firefox için Plaintext uzantısı Rust çekirdeğini WebAssembly’de çalıştırır, giriş bilgilerini yalnızca eşleşen sitede doldurur ve kilidi parolanız, bir güvenlik anahtarı, Touch ID ya da Windows Hello ile açılır.">
+<meta property="og:title" content="Chrome, Edge ve Safari için parola yöneticisi uzantısı · Plaintext">
+<meta property="og:description" content="Plaintext parola yöneticisi uzantısı giriş bilgilerini Chrome, Edge, Brave ve Safari’de yalnızca eşleşen sitede doldurur. Safari’de Mac uygulamasıyla çalışır.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/tr/"}, {"@type": "ListItem", "position": 2, "name": "Belgeler", "item": "https://getplaintext.org/tr/docs/"}, {"@type": "ListItem", "position": 3, "name": "Tarayıcı uzantısı", "item": "https://getplaintext.org/tr/docs/extension/"}], "inLanguage": "tr"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/tr/"}, {"@type": "ListItem", "position": 2, "name": "Belgeler", "item": "https://getplaintext.org/tr/docs/"}, {"@type": "ListItem", "position": 3, "name": "Parola yöneticisi uzantısı", "item": "https://getplaintext.org/tr/docs/extension/"}], "inLanguage": "tr"}
 </script>
 </head>
 <body>
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="WebAssembly, ayni çekirdek|eTLD+1 eşleştirme|https girişleri http’de dolmaz|storage.session">
   <div class="dochead">
     <p class="kicker" data-calm><b>belgeler</b> &middot; uzantı</p>
-    <h1 data-calm>Uzantı, giriş bilgilerinizi Chrome ve Firefox’ta doldurur</h1>
-    <p data-calm>Uzantı, komut satırıyla aynı Plaintext istemcisini WebAssembly’ye derlenmiş olarak çalıştırır; bu yüzden diğer tüm istemciler gibi doğrular, birleştirir ve geri almaya karşı korur. JavaScript yalnızca baytları taşır ve açılır pencereyi çizer.</p>
+    <h1 data-calm>Chrome, Edge ve Safari için parola yöneticisi uzantısı</h1>
+    <p data-calm>Plaintext’in uzantısı, komut satırıyla aynı parola yöneticisi istemcisini WebAssembly’ye derlenmiş olarak çalıştırır; bu yüzden diğer tüm istemcilerle tıpatıp aynı şekilde doğrular, birleştirir ve geri almaya karşı korur. JavaScript yalnızca baytları taşır ve açılır pencereyi çizer. Safari’de ise siz Touch ID ya da Mac’in parolasıyla onayladıktan sonra bu işi uzantının yerine Mac’inizdeki Plaintext uygulaması yapar.</p>
   </div>
   <nav class="toc" aria-label="Belgeler">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/tr/docs/self-hosting/">Kendi sunucunuzda barındırma</a></li>
       <li><a href="/tr/docs/apps/">Uygulamalar</a></li>
       <li><a href="/tr/docs/extension/" aria-current="page">Uzantı</a></li>
+      <li><a href="/tr/docs/import/">İçe aktarma</a></li>
       <li><a href="/tr/docs/cli/">Komut satırı</a></li>
       <li><a href="/tr/docs/sharing/">Paylaşım</a></li>
       <li><a href="/tr/docs/agents/">Ajanlar ve MCP</a></li>
@@ -134,7 +135,10 @@
 
 <h2 id="locking">Kilitleme</h2>
 <p>Uzantı, seçtiğiniz boşta kalma süresinden sonra (varsayılan olarak on dakika) ve tarayıcı kapandığında kilitlenir. Uzantıdan kilitlemek sunucu oturumunu da sonlandırır. Tarayıcıyı kapatmak bunu yapamaz, bu yüzden o belirteç sunucunun zamanlamasına göre sona erer, ancak cihazda bir kopyası kalmaz. İstisna, bir güvenlik anahtarının kendi oturumudur: kilitleme ona dokunmaz ve belirteci, siz anahtarı ya da hesabı uzantıdan kaldırana kadar anahtarın çıktısıyla mühürlü olarak uzantının depolamasında kalır.</p>
-    <nav class="next" aria-label="Önceki ve sonraki"><a href="/tr/docs/apps/">&larr; Uygulamalar</a><a href="/tr/docs/cli/">Komut satırı &rarr;</a></nav>
+
+<h2 id="related">Bundan sonra</h2>
+<p>Buradan <a href="/tr/docs/apps/">telefonunuz ve bilgisayarınız için parola yöneticisi uygulamalarını edinebilir</a> ya da <a href="/tr/docs/import/">parolalarınızı 1Password’den veya Bitwarden’dan taşıyabilirsiniz</a>.</p>
+    <nav class="next" aria-label="Önceki ve sonraki"><a href="/tr/docs/apps/">&larr; Uygulamalar</a><a href="/tr/docs/import/">İçe aktarma &rarr;</a></nav>
   </article>
 </main>
 

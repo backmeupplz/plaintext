@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="th" data-copied="คัดลอกไปยังคลิปบอร์ดแล้ว">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ย้ายจาก 1Password หรือ Bitwarden มาที่ Plaintext</title>
+<meta name="description" content="วิธีนำเข้าไฟล์ส่งออกจาก 1Password, Bitwarden, LastPass หรือ Chrome มาที่ Plaintext: ขั้นตอนที่ทดสอบแล้ว อะไรย้ายมาด้วย อะไรไม่ย้ายมา และจำนวนรายการ">
+<link rel="canonical" href="https://getplaintext.org/th/docs/import/">
+<!-- hreflang -->
+<link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/import/">
+<link rel="alternate" hreflang="ar" href="https://getplaintext.org/ar/docs/import/">
+<link rel="alternate" hreflang="de" href="https://getplaintext.org/de/docs/import/">
+<link rel="alternate" hreflang="es" href="https://getplaintext.org/es/docs/import/">
+<link rel="alternate" hreflang="fr" href="https://getplaintext.org/fr/docs/import/">
+<link rel="alternate" hreflang="hi" href="https://getplaintext.org/hi/docs/import/">
+<link rel="alternate" hreflang="id" href="https://getplaintext.org/id/docs/import/">
+<link rel="alternate" hreflang="it" href="https://getplaintext.org/it/docs/import/">
+<link rel="alternate" hreflang="ja" href="https://getplaintext.org/ja/docs/import/">
+<link rel="alternate" hreflang="ko" href="https://getplaintext.org/ko/docs/import/">
+<link rel="alternate" hreflang="nl" href="https://getplaintext.org/nl/docs/import/">
+<link rel="alternate" hreflang="pl" href="https://getplaintext.org/pl/docs/import/">
+<link rel="alternate" hreflang="pt-BR" href="https://getplaintext.org/pt-br/docs/import/">
+<link rel="alternate" hreflang="pt-PT" href="https://getplaintext.org/pt-pt/docs/import/">
+<link rel="alternate" hreflang="ru" href="https://getplaintext.org/ru/docs/import/">
+<link rel="alternate" hreflang="sv" href="https://getplaintext.org/sv/docs/import/">
+<link rel="alternate" hreflang="th" href="https://getplaintext.org/th/docs/import/">
+<link rel="alternate" hreflang="tr" href="https://getplaintext.org/tr/docs/import/">
+<link rel="alternate" hreflang="uk" href="https://getplaintext.org/uk/docs/import/">
+<link rel="alternate" hreflang="vi" href="https://getplaintext.org/vi/docs/import/">
+<link rel="alternate" hreflang="zh-Hans" href="https://getplaintext.org/zh-hans/docs/import/">
+<link rel="alternate" hreflang="zh-Hant" href="https://getplaintext.org/zh-hant/docs/import/">
+<link rel="alternate" hreflang="x-default" href="https://getplaintext.org/docs/import/">
+<!-- /hreflang -->
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfbf8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111110" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" href="/fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/instrument-serif-italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css?v=4">
+<script type="module" src="/field.js?v=4"></script>
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Plaintext">
+<meta property="og:locale" content="th_TH">
+<!-- locales -->
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:locale:alternate" content="ar_AR">
+<meta property="og:locale:alternate" content="de_DE">
+<meta property="og:locale:alternate" content="es_ES">
+<meta property="og:locale:alternate" content="fr_FR">
+<meta property="og:locale:alternate" content="hi_IN">
+<meta property="og:locale:alternate" content="id_ID">
+<meta property="og:locale:alternate" content="it_IT">
+<meta property="og:locale:alternate" content="ja_JP">
+<meta property="og:locale:alternate" content="ko_KR">
+<meta property="og:locale:alternate" content="nl_NL">
+<meta property="og:locale:alternate" content="pl_PL">
+<meta property="og:locale:alternate" content="pt_BR">
+<meta property="og:locale:alternate" content="pt_PT">
+<meta property="og:locale:alternate" content="ru_RU">
+<meta property="og:locale:alternate" content="sv_SE">
+<meta property="og:locale:alternate" content="tr_TR">
+<meta property="og:locale:alternate" content="uk_UA">
+<meta property="og:locale:alternate" content="vi_VN">
+<meta property="og:locale:alternate" content="zh_CN">
+<meta property="og:locale:alternate" content="zh_TW">
+<!-- /locales -->
+<meta property="og:url" content="https://getplaintext.org/th/docs/import/">
+<meta property="og:title" content="ย้ายจาก 1Password หรือ Bitwarden มาที่ Plaintext">
+<meta property="og:description" content="วิธีนำเข้าไฟล์ส่งออกจาก 1Password, Bitwarden, LastPass หรือ Chrome มาที่ Plaintext: ขั้นตอนที่ทดสอบแล้ว อะไรย้ายมาด้วย อะไรไม่ย้ายมา และจำนวนรายการ">
+<meta property="og:image" content="https://getplaintext.org/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="โลโก้ Plaintext และข้อความ “ตัวจัดการรหัสผ่านหลังควอนตัมที่ไม่มีเซิร์ฟเวอร์ใดอ่านได้เลย” บนแถวข้อความที่เข้ารหัสในหน้าพื้นมืด">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://getplaintext.org/og.png">
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/th/"}, {"@type": "ListItem", "position": 2, "name": "เอกสาร", "item": "https://getplaintext.org/th/docs/"}, {"@type": "ListItem", "position": 3, "name": "นำเข้ารหัสผ่านของคุณ", "item": "https://getplaintext.org/th/docs/import/"}], "inLanguage": "th"}
+</script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "TechArticle", "headline": "ย้ายจาก 1Password หรือ Bitwarden มาที่ Plaintext: ขั้นตอนที่ทดสอบแล้วและจำนวนรายการ", "description": "นำเข้าไฟล์จาก 1Password, Bitwarden, LastPass หรือเบราว์เซอร์มาที่ตัวจัดการรหัสผ่าน Plaintext: อะไรย้ายมาด้วยและอะไรไม่ย้ายมา ทดสอบเมื่อ 2026-12-23 ด้วย Plaintext v0.1.13", "dateModified": "2026-12-23", "url": "https://getplaintext.org/th/docs/import/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "th"}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">ข้ามไปยังเนื้อหา</a>
+<div class="sky band" aria-hidden="true" data-density="0.8"></div>
+
+<header class="top" data-calm>
+  <a class="mark" href="/th/" aria-label="หน้าแรก Plaintext" translate="no">plain<span>text</span></a>
+  <nav aria-label="เว็บไซต์">
+    <a href="/th/docs/">เอกสาร</a> <a href="/th/docs/self-hosting/">โฮสต์เอง</a> <a href="/th/docs/security/">ความปลอดภัย</a> <a href="https://git.borodutch.com/backmeupplz/plaintext">ซอร์สโค้ด</a>
+  </nav>
+</header>
+
+<main id="main" class="docs" data-say="plaintext import 1pux export.1pux|see what is inside before you import|every vault keeps its own name|then delete the unencrypted file">
+  <div class="dochead">
+    <p class="kicker" data-calm><b>เอกสาร</b> &middot; การนำเข้า</p>
+    <h1 data-calm>ย้ายจาก 1Password หรือ Bitwarden มาที่ Plaintext</h1>
+    <p data-calm>หากต้องการย้ายจาก 1Password หรือ Bitwarden ให้ส่งออกไฟล์จากที่นั่น เลือกไฟล์ในแอป Plaintext ตัวใดก็ได้ แล้วนำเข้าสิ่งที่อยู่ข้างใน จากการทดสอบเมื่อ 2026-12-23 ด้วย Plaintext v0.1.13 ไฟล์ตัวอย่างในรูปแบบของ 1Password ที่มี 13 รายการและไฟล์ที่ส่งออกจาก Bitwarden ที่มี 7 รายการนำเข้าได้โดยไม่มีรายการใดหายไป และขั้นตอนเดียวกันนี้ใช้ได้กับ LastPass, Chrome และแอปอื่นๆ ที่ส่งออกเป็น CSV</p>
+  </div>
+  <nav class="toc" aria-label="เอกสาร">
+    <ol>
+      <li><a href="/th/docs/">ภาพรวม</a></li>
+      <li><a href="/th/docs/self-hosting/">การโฮสต์เอง</a></li>
+      <li><a href="/th/docs/apps/">แอป</a></li>
+      <li><a href="/th/docs/extension/">ส่วนขยาย</a></li>
+      <li><a href="/th/docs/import/" aria-current="page">การนำเข้า</a></li>
+      <li><a href="/th/docs/cli/">บรรทัดคำสั่ง</a></li>
+      <li><a href="/th/docs/sharing/">การแชร์</a></li>
+      <li><a href="/th/docs/agents/">เอเจนต์และ MCP</a></li>
+      <li><a href="/th/docs/security/">โมเดลความปลอดภัย</a></li>
+    </ol>
+  </nav>
+  <article>
+<h2 id="files">ควรส่งออกไฟล์แบบไหน</h2>
+<table>
+<thead><tr><th scope="col">แอปที่คุณใช้</th><th scope="col">ส่งออกแบบนี้</th><th scope="col">เลือกตัวเลือกนี้ใน Plaintext</th></tr></thead>
+<tbody>
+<tr><th scope="row">1Password</th><td>1PUX ซึ่งมีทุกอย่างยกเว้นพาสคีย์</td><td>1Password (.1pux)</td></tr>
+<tr><th scope="row">Bitwarden หรือ Vaultwarden</th><td>.json แบบไม่เข้ารหัส</td><td>Bitwarden (.json)</td></tr>
+<tr><th scope="row">LastPass, KeePass หรือ KeePassXC</th><td>CSV</td><td>ตัวเลือกที่ขึ้นต้นด้วย CSV</td></tr>
+<tr><th scope="row">Chrome, Edge, Firefox หรือ Safari</th><td>CSV</td><td>ตัวเลือกที่ขึ้นต้นด้วย CSV</td></tr>
+<tr><th scope="row">แอปบน iPhone, iPad, Mac หรือ Android ที่มี Credential Exchange</th><td>ไม่ต้องใช้ไฟล์ เพราะแอปส่งรายการให้โดยตรง <a href="#exchange">รวมถึงพาสคีย์</a></td><td>ไม่มีอะไรต้องเลือก</td></tr>
+</tbody>
+</table>
+<p>ใน Plaintext การนำเข้าอยู่ในการตั้งค่า ปุ่มนี้ชื่อ <em>นำเข้า…</em> บนเว็บและในแอปสำหรับ Windows และ Linux และชื่อ <em>นำเข้าจาก 1Password, Bitwarden, CSV หรือ Credential Exchange</em> บน Mac โทรศัพท์ หรือ iPad</p>
+<p>ไฟล์ที่คุณส่งออกไม่ได้เข้ารหัส ดังนั้นให้ทำบนคอมพิวเตอร์ที่คุณไว้ใจ และ<a href="#delete">ลบไฟล์</a>เมื่อรายการของคุณเข้ามาแล้ว</p>
+
+<h2 id="1password">จาก 1Password</h2>
+<ol>
+<li>ใน 1Password บน Mac ให้เลือก <em>File</em> แล้วเลือก <em>Export</em> แล้วเลือกบัญชีของคุณ บน Windows และ Linux ให้เปิดเมนูที่ด้านบนของแถบด้านข้างแล้วเลือก <em>Export</em></li>
+<li>ป้อนรหัสผ่าน 1Password ของคุณ เลือก 1PUX เป็นรูปแบบ แล้วบันทึกไฟล์ ส่วน CSV ที่ 1Password มีให้เลือกข้างๆ กันนั้นมีเฉพาะข้อมูลเข้าสู่ระบบและรหัสผ่าน ไม่มีช่องที่กำหนดเอง</li>
+<li>ใน Plaintext ให้เริ่มนำเข้าจากการตั้งค่า เลือก <em>1Password (.1pux)</em> แล้วเลือกไฟล์</li>
+<li>Plaintext จะแสดงตู้นิรภัยแต่ละตู้ในไฟล์พร้อมจำนวนรายการและปลายทางที่จะนำไปเก็บ ตู้นิรภัยส่วนตัวจะเข้าไปอยู่ในตู้นิรภัยส่วนตัวที่คุณมีอยู่ และตู้นิรภัยอื่นทุกตู้จะเข้าไปอยู่ในตู้ของคุณที่มีชื่อเดียวกัน หรือในตู้ใหม่หากยังไม่มี คุณยังนำทุกอย่างไปไว้ในตู้นิรภัยเดียวได้ด้วย จะไม่มีการบันทึกใดๆ จนกว่าคุณจะกดปุ่มเพื่อนำเข้า</li>
+</ol>
+<p>ในเทอร์มินัล คำสั่งแรกจะแสดงรายชื่อเดียวกันนี้ และคำสั่งที่สองจะนำเข้า:</p>
+<pre><code>plaintext import 1pux export.1pux --dry-run
+plaintext import 1pux export.1pux</code></pre>
+<h3 id="1password-what">อะไรย้ายมาด้วยและอะไรไม่ย้ายมา</h3>
+<ul>
+<li><strong>สิ่งที่ย้ายมาด้วย:</strong> ข้อมูลเข้าสู่ระบบพร้อมเว็บไซต์ทั้งหมด รหัสใช้ครั้งเดียว รหัสผ่านก่อนหน้า โน้ต แท็ก รายการโปรด ช่องที่กำหนดเองพร้อมส่วนของช่อง เอกสารและไฟล์แนบ และรายการชนิดอื่นทุกชนิด เช่น บัตร ข้อมูลประจำตัว คีย์ SSH และเครือข่าย Wi-Fi รายการที่เก็บถาวรจะยังคงเก็บถาวรอยู่</li>
+<li><strong>สิ่งที่ไม่ย้ายมา:</strong> พาสคีย์ ซึ่ง 1Password ไม่ใส่ไว้ในไฟล์และย้ายได้เฉพาะ<a href="#exchange">ผ่านแอปบนโทรศัพท์และแท็บเล็ต</a>ของ 1Password และข้อมูลว่าตู้นิรภัยแชร์กับใครบ้าง คุณจึงต้อง<a href="/th/docs/sharing/">แชร์ใหม่ใน Plaintext</a></li>
+<li><strong>รายการที่ลิงก์กัน</strong>จะกลายเป็นรายการที่เกี่ยวข้องในเว็บแอป หากทั้งสองรายการเข้าไปอยู่ในตู้นิรภัยเดียวกัน ส่วนในแอปและบรรทัดคำสั่งจนถึงเวอร์ชัน 0.1.14 ลิงก์จะเข้ามาเป็นช่องข้อความที่มี ID ของอีกรายการหนึ่งใน 1Password</li>
+<li><strong>ไฟล์แนบขนาดใหญ่</strong>จะทำให้การนำเข้าทั้งหมดหยุดลง: Plaintext ปฏิเสธไฟล์ที่มีไฟล์แนบขนาดเกิน 64 MB หรือมีไฟล์แนบรวมกันเกิน 512 MB เว็บแอปรับไฟล์ได้สูงสุด 256 MB ดังนั้นให้นำเข้าไฟล์ที่ใหญ่กว่านั้นในเทอร์มินัล</li>
+</ul>
+
+<h2 id="bitwarden">จาก Bitwarden หรือ Vaultwarden</h2>
+<ol>
+<li>ในเว็บแอป ให้เปิด <em>การตั้งค่า</em> แล้วเลือก <em>Export</em> ในส่วนขยายเบราว์เซอร์ จะอยู่ใน <em>การตั้งค่า</em>, <em>ตัวเลือกตู้นิรภัย</em>, <em>ส่งออก</em></li>
+<li>เลือก <em>.json</em> เป็นรูปแบบ แล้วยืนยันด้วยรหัสผ่านหลัก Plaintext อ่าน .json ที่เข้ารหัสหรือ .zip ที่มีไฟล์แนบไม่ได้ และจะแจ้งให้ทราบโดยไม่นำเข้าสิ่งใด</li>
+<li>ใน Plaintext ให้เริ่มนำเข้าจากการตั้งค่า เลือก <em>Bitwarden (.json)</em> เลือกไฟล์และตู้นิรภัยที่จะนำไปเก็บ แล้วนำเข้า</li>
+</ol>
+<pre><code>plaintext import bitwarden bitwarden_export.json</code></pre>
+<h3 id="bitwarden-what">อะไรย้ายมาด้วยและอะไรไม่ย้ายมา</h3>
+<ul>
+<li><strong>สิ่งที่ย้ายมาด้วย:</strong> ข้อมูลเข้าสู่ระบบพร้อมเว็บไซต์ทั้งหมด รหัสใช้ครั้งเดียว พาสคีย์ ช่องที่กำหนดเอง รหัสผ่านก่อนหน้า โน้ต และรายการโปรด รวมถึงบัตร ข้อมูลประจำตัว โน้ตที่ปลอดภัย และคีย์ SSH ส่วนโฟลเดอร์จะกลายเป็นแท็ก</li>
+<li><strong>สิ่งที่ไม่ย้ายมา:</strong> ไฟล์แนบ ซึ่งไม่มีอยู่ใน .json ให้ดาวน์โหลดไฟล์แนบแล้วเพิ่มลงในรายการของไฟล์นั้นด้วยตนเอง ถังขยะและ Send ก็ไม่อยู่ในไฟล์เช่นกัน รวมถึงรายการขององค์กร ซึ่งผู้ดูแลองค์กรต้องส่งออกแยกต่างหาก นอกจากนี้ Plaintext จะทิ้งการตั้งค่าการตรวจสอบการจับคู่ของแต่ละเว็บไซต์และการถามรหัสผ่านหลักซ้ำ ดังนั้นให้ตรวจดูข้อมูลเข้าสู่ระบบที่คุณเคยตั้งค่าเหล่านี้ไว้</li>
+<li><strong>บัญชีธนาคาร หนังสือเดินทาง และใบขับขี่</strong> ซึ่งเป็นรายการชนิดใหม่กว่าใน Bitwarden จะเข้ามาเป็นโน้ตที่ไม่มีรายละเอียดเฉพาะของชนิดนั้น เช่น เลขที่บัญชีหรือหมายเลขหนังสือเดินทาง จึงต้องคัดลอกรายละเอียดเหล่านั้นด้วยตนเอง</li>
+<li><strong>รายการที่เก็บถาวร</strong>จะเข้ามาเป็นรายการปกติ จึงต้องเก็บถาวรอีกครั้งใน Plaintext</li>
+<li><strong>CSV เป็นตัวเลือกสำรองที่ไม่ดีนัก</strong> ไฟล์จากตู้นิรภัยทดสอบของเรามีเพียง 4 จาก 7 รายการ ไม่มีบัตร ข้อมูลประจำตัว หรือคีย์ SSH และไม่มีพาสคีย์ ส่วนข้อมูลเข้าสู่ระบบที่มีสองเว็บไซต์ถูกรวมติดกันเป็นที่อยู่เดียว ทำให้เว็บไซต์ที่สองหายไป</li>
+</ul>
+
+<h2 id="csv">จาก LastPass, Chrome หรือแอปอื่นด้วยไฟล์ CSV</h2>
+<ol>
+<li>ใน LastPass ให้เปิดส่วนขยายเบราว์เซอร์ แล้วเลือก <em>Account</em>, <em>Fix a problem yourself</em>, <em>Export vault items</em> แล้วเลือก <em>Export data for use anywhere</em> ใน Chrome ให้เปิดเครื่องมือจัดการรหัสผ่านบน Google แล้วเปิด<em>การตั้งค่า</em>ในนั้น จากนั้นกด<em>ดาวน์โหลดไฟล์</em>ข้าง<em>ส่งออกรหัสผ่าน</em> แอปและเบราว์เซอร์อื่นๆ มีการส่งออก CSV อยู่ในการตั้งค่าของตัวเอง</li>
+<li>ใน Plaintext ให้เริ่มนำเข้าจากการตั้งค่า เลือกตัวเลือกที่ขึ้นต้นด้วย <em>CSV</em> เลือกไฟล์และตู้นิรภัยที่จะนำไปเก็บ แล้วนำเข้า</li>
+</ol>
+<pre><code>plaintext import csv passwords.csv --vault Personal</code></pre>
+<h3 id="csv-what">อะไรย้ายมาด้วยและอะไรไม่ย้ายมา</h3>
+<ul>
+<li><strong>สิ่งที่ย้ายมาด้วย:</strong> ชื่อ ชื่อผู้ใช้ รหัสผ่าน เว็บไซต์ และโน้ตของแต่ละแถว รวมถึงรหัสใช้ครั้งเดียว โฟลเดอร์หรือแท็ก และเครื่องหมายรายการโปรด หากไฟล์มีคอลัมน์สำหรับข้อมูลเหล่านี้ Plaintext ยึดตามชื่อคอลัมน์ในแถวแรก จึงต้องคงแถวนั้นไว้ Plaintext จะข้ามคอลัมน์ที่ไม่รู้จักโดยไม่แจ้งให้ทราบ ดังนั้นให้เทียบรายการสักสองสามรายการกับแอปเดิมก่อนลบสิ่งใด</li>
+<li><strong>สิ่งที่ไม่ย้ายมา:</strong> พาสคีย์ ไฟล์แนบ และรหัสผ่านก่อนหน้า เพราะไฟล์ CSV ไม่มีที่สำหรับข้อมูลเหล่านี้ LastPass ยังไม่ใส่รหัสใช้ครั้งเดียวไว้ในไฟล์ด้วย จึงต้องตั้งค่ารหัสใช้ครั้งเดียวใหม่ในแต่ละเว็บไซต์ก่อนปิดบัญชี</li>
+<li><strong>บัตร บัญชีธนาคาร และรายการที่คล้ายกันของ LastPass</strong> จะเข้ามาเป็นโน้ตที่ปลอดภัย โดยช่องต่างๆ จะกลายเป็นบรรทัดข้อความ พร้อมที่อยู่สมมติที่ LastPass ใส่ไว้คือ <code>http://sn</code> ซึ่งคุณลบได้ ส่วนโฟลเดอร์จะกลายเป็นแท็ก</li>
+<li><strong>อักขระพิเศษจาก LastPass</strong> ต้องตรวจดูก่อนนำเข้า บางครั้งไฟล์ของ LastPass มี <code>&amp;amp;</code>, <code>&amp;lt;</code> หรือ <code>&amp;gt;</code> ในจุดที่รหัสผ่านเป็น &amp;, &lt; หรือ &gt; และ Plaintext จะใช้ไฟล์ตามที่เป็นอยู่ จึงต้องแก้ไขในไฟล์ก่อน</li>
+<li><strong>ข้อมูลเข้าสู่ระบบจาก Chrome</strong> จะตั้งชื่อตามเว็บไซต์ เช่น github.com รหัสผ่านที่ Chrome บันทึกไว้สำหรับแอป Android ก็ย้ายมาด้วย แต่มีที่อยู่ที่ขึ้นต้นด้วย <code>android://</code> ซึ่ง Plaintext จะไม่ป้อนให้ จึงควรเพิ่มเว็บไซต์ของแอปลงในรายการที่คุณใช้</li>
+</ul>
+
+<h2 id="exchange">จากแอปอื่นในโทรศัพท์ พร้อมพาสคีย์</h2>
+<p>ตัวจัดการรหัสผ่านที่รองรับ Credential Exchange ส่งรายการให้ Plaintext ได้โดยตรงโดยไม่ต้องมีไฟล์คั่นกลาง และนี่ยังเป็นวิธีย้ายพาสคีย์มาจาก 1Password ด้วย</p>
+<ul>
+<li><strong>บน iPhone หรือ iPad ที่ใช้ iOS 26 ขึ้นไป หรือ Mac ที่ใช้ macOS 26 ขึ้นไป</strong> ให้เริ่มในอีกแอปหนึ่ง ในแอปรหัสผ่านของ Apple ให้เลือก <em>Export Data to Another App</em> ใน 1Password บน iPhone หรือ iPad ให้ไปที่ <em>Settings</em>, <em>Advanced</em>, <em>Start Export</em> และใน Bitwarden บนอุปกรณ์เดียวกันให้ไปที่ <em>การตั้งค่า</em>, <em>ตู้นิรภัย</em>, <em>ส่งออกตู้นิรภัย</em>, <em>ส่งออกตู้นิรภัยไปยังแอปอื่น</em> จากนั้นเลือก Plaintext ปลดล็อก เลือกตู้นิรภัย แล้วกด<em>นำเข้า</em> บน Mac แอปรหัสผ่านของ Apple เรียกการส่งออกนี้ว่า <em>ส่งออกรายการทั้งหมดไปยังแอป…</em></li>
+<li><strong>บน Android</strong> ให้เริ่มใน Plaintext เปิดการนำเข้าจากการตั้งค่า เลือก<em>นำเข้าจากแอปอื่น</em> แล้วเลือกแอปที่จะนำเข้า วิธีนี้ต้องใช้เวอร์ชันจาก Google Play</li>
+</ul>
+<p>ไฟล์แนบ รหัสผ่านก่อนหน้า ลิงก์ระหว่างรายการ และสถานะว่ารายการถูกเก็บถาวรหรือไม่ จะไม่ย้ายมาด้วยวิธีนี้ หาก Plaintext อ่านบางส่วนของรายการไม่ได้ จะแจ้งว่ามีกี่ส่วนที่อ่านไม่ได้ แต่ไม่บอกว่าเป็นส่วนใด ดังนั้นให้เก็บแอปเดิมไว้จนกว่าคุณจะเทียบรายการเสร็จแล้ว</p>
+<p>หากคุณเคยนำเข้าไฟล์จากแอปเดียวกันแล้ว รายการของแอปนั้นจะเข้ามาซ้ำอีกครั้ง จึงควรรวมหรือลบรายการที่ซ้ำในภายหลัง</p>
+
+<h2 id="tested">สิ่งที่เราทดสอบ</h2>
+<p>เรานำทุกไฟล์ด้านล่างไปทดสอบผ่านบรรทัดคำสั่งของ Plaintext v0.1.13 บน Mac และผ่านเว็บแอปตามที่เป็นอยู่เมื่อ 2026-12-23 และทั้งสองทางนำเข้าได้จำนวนรายการเท่ากัน ไฟล์ Bitwarden มาจากบรรทัดคำสั่งของ Bitwarden เองเวอร์ชัน 2026.11.2 และตู้นิรภัยทดสอบบน Vaultwarden ส่วนไฟล์อื่นๆ เราสร้างขึ้นเองตามรูปแบบการส่งออกของแต่ละแอป โดยใส่ข้อมูลเข้าสู่ระบบตัวอย่างไว้ข้างใน</p>
+<table>
+<thead><tr><th scope="col">ไฟล์</th><th scope="col">ในไฟล์</th><th scope="col">นำเข้าได้</th></tr></thead>
+<tbody>
+<tr><th scope="row">1Password .1pux สองตู้นิรภัย</th><td>13 รายการ ไฟล์แนบ 2 ไฟล์</td><td>13 รายการ ไฟล์แนบ 2 ไฟล์</td></tr>
+<tr><th scope="row">Bitwarden .json</th><td>7 รายการ หนึ่งรายการมีพาสคีย์</td><td>7 รายการและพาสคีย์</td></tr>
+<tr><th scope="row">Bitwarden .csv จากตู้นิรภัยเดียวกัน</th><td>4 รายการ</td><td>4 รายการ</td></tr>
+<tr><th scope="row">LastPass .csv</th><td>ข้อมูลเข้าสู่ระบบ 3 รายการ โน้ต 2 รายการ</td><td>ข้อมูลเข้าสู่ระบบ 3 รายการ โน้ต 2 รายการ</td></tr>
+<tr><th scope="row">Chrome .csv</th><td>ข้อมูลเข้าสู่ระบบ 4 รายการ</td><td>ข้อมูลเข้าสู่ระบบ 4 รายการ</td></tr>
+<tr><th scope="row">1Password .csv</th><td>ข้อมูลเข้าสู่ระบบ 2 รายการ เก็บถาวรไว้หนึ่งรายการ</td><td>ข้อมูลเข้าสู่ระบบ 2 รายการ ไม่มีรายการใดเก็บถาวร</td></tr>
+<tr><th scope="row">Firefox .csv, Safari .csv</th><td>ข้อมูลเข้าสู่ระบบไฟล์ละ 1 รายการ</td><td>ข้อมูลเข้าสู่ระบบไฟล์ละ 1 รายการ</td></tr>
+<tr><th scope="row">Credential Exchange .json</th><td>6 รายการ หนึ่งรายการมีพาสคีย์</td><td>6 รายการและพาสคีย์</td></tr>
+<tr><th scope="row">Bitwarden .zip และ .json ที่เข้ารหัส</th><td>7 รายการเดียวกัน</td><td>ไม่นำเข้าสิ่งใด พร้อมแสดงข้อผิดพลาด</td></tr>
+</tbody>
+</table>
+<p>สิ่งที่ไม่ได้รันในการทดสอบนี้: การส่งออกใน 1Password, LastPass และในตัวเบราว์เซอร์เอง การนำเข้าในแอปบนโทรศัพท์และเดสก์ท็อป ไฟล์จาก KeePass และ KeePassXC และการย้ายรายการโดยตรงจากแอปอื่นโดยไม่ผ่านไฟล์</p>
+
+<h2 id="delete">ตรวจดูรายการของคุณ แล้วลบไฟล์</h2>
+<ol>
+<li>เปิดดูสักสองสามรายการใน Plaintext แล้วลองลงชื่อเข้าใช้ที่ใดที่หนึ่งด้วยรายการหนึ่งในนั้น ทางที่ดีควรเป็นรายการที่มีรหัสใช้ครั้งเดียว</li>
+<li>ลบไฟล์ที่ส่งออกและล้างถังขยะ เพราะใครก็ตามที่เปิดไฟล์นั้นจะอ่านรหัสผ่านทุกรายการในไฟล์ได้</li>
+<li>หากโฟลเดอร์ดาวน์โหลดของคุณซิงค์กับไดรฟ์บนคลาวด์หรือมีการสำรองข้อมูล ให้ลบสำเนาที่นั่นด้วย</li>
+<li>เก็บแอปเดิมไว้สักหนึ่งถึงสองสัปดาห์จนแน่ใจว่าไม่มีอะไรขาดหาย แล้วค่อยปิดบัญชีนั้น</li>
+</ol>
+<p>นำเข้าแต่ละไฟล์เพียงครั้งเดียว การนำเข้าครั้งที่สองจะเพิ่มทุกรายการซ้ำอีกครั้งข้างสำเนาแรกแทนที่จะอัปเดตรายการเดิม</p>
+
+<h2 id="related">อ่านอะไรต่อดี</h2>
+<p>เมื่อรหัสผ่านของคุณเข้าที่แล้ว ให้<a href="/th/docs/extension/">เพิ่มส่วนขยายตัวจัดการรหัสผ่านในเบราว์เซอร์ของคุณ</a> และ<a href="/th/docs/apps/">ติดตั้งแอปจัดการรหัสผ่านสำหรับโทรศัพท์และคอมพิวเตอร์</a></p>
+    <nav class="next" aria-label="ก่อนหน้าและถัดไป"><a href="/th/docs/extension/">&larr; ส่วนขยาย</a><a href="/th/docs/cli/">บรรทัดคำสั่ง &rarr;</a></nav>
+  </article>
+</main>
+
+<footer>
+  <p>Plaintext อยู่ภายใต้สัญญาอนุญาต MIT และสร้างโดย <a href="https://borodutch.com">Borodutch</a> เอกสารนี้เรียบเรียงจาก <a href="https://git.borodutch.com/backmeupplz/plaintext/src/branch/main/README.md">README.md</a> และ <a href="https://git.borodutch.com/backmeupplz/plaintext/src/branch/main/DESIGN.md">DESIGN.md</a> ซึ่งมีรายละเอียดครบทุกข้อ</p>
+  <nav aria-label="ส่วนท้าย">
+    <a href="/th/">หน้าแรก</a> <a href="https://github.com/backmeupplz/plaintext/releases/latest">รีลีส</a> <a href="https://git.borodutch.com/backmeupplz/plaintext">ซอร์สโค้ด</a> <a href="https://blog.getplaintext.org/th/">บล็อก</a> <a href="/terms/">ข้อกำหนด</a> <a href="/privacy/">ความเป็นส่วนตัว</a>
+  </nav>
+    <!-- languages --><nav class="langs" aria-label="ภาษา"><a href="/docs/import/" hreflang="en" lang="en">English</a> <a href="/ar/docs/import/" hreflang="ar" lang="ar">العربية</a> <a href="/de/docs/import/" hreflang="de" lang="de">Deutsch</a> <a href="/es/docs/import/" hreflang="es" lang="es">Español</a> <a href="/fr/docs/import/" hreflang="fr" lang="fr">Français</a> <a href="/hi/docs/import/" hreflang="hi" lang="hi">हिन्दी</a> <a href="/id/docs/import/" hreflang="id" lang="id">Bahasa Indonesia</a> <a href="/it/docs/import/" hreflang="it" lang="it">Italiano</a> <a href="/ja/docs/import/" hreflang="ja" lang="ja">日本語</a> <a href="/ko/docs/import/" hreflang="ko" lang="ko">한국어</a> <a href="/nl/docs/import/" hreflang="nl" lang="nl">Nederlands</a> <a href="/pl/docs/import/" hreflang="pl" lang="pl">Polski</a> <a href="/pt-br/docs/import/" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a> <a href="/pt-pt/docs/import/" hreflang="pt-PT" lang="pt-PT">Português (Portugal)</a> <a href="/ru/docs/import/" hreflang="ru" lang="ru">Русский</a> <a href="/sv/docs/import/" hreflang="sv" lang="sv">Svenska</a> <a href="/th/docs/import/" hreflang="th" lang="th" aria-current="page">ไทย</a> <a href="/tr/docs/import/" hreflang="tr" lang="tr">Türkçe</a> <a href="/uk/docs/import/" hreflang="uk" lang="uk">Українська</a> <a href="/vi/docs/import/" hreflang="vi" lang="vi">Tiếng Việt</a> <a href="/zh-hans/docs/import/" hreflang="zh-Hans" lang="zh-Hans">简体中文</a> <a href="/zh-hant/docs/import/" hreflang="zh-Hant" lang="zh-Hant">繁體中文</a></nav><!-- /languages -->
+</footer>
+</body>
+</html>

@@ -167,7 +167,7 @@
         <h2>가족과 비밀번호를 공유하면서 각자의 로그인 정보는 비공개로 지키세요.</h2>
         <p class="lead">모두가 각자 자기 계정을 갖고, Netflix, 은행, 아이들 학교처럼 함께 쓰는 로그인 정보는 가족 보관함으로 공유해요. 각 사람은 소유자, 편집 가능, 보기 가능 중 하나의 역할로 자신에게 공유된 보관함만 볼 수 있어요. 누군가 나가면 보관함에 새 키가 적용되므로, 그 뒤에 추가된 항목은 그 사람에게 전달되지 않아요.</p>
         <p>Plaintext Cloud에서는 한 사람마다 자기 요금제를 쓰기 때문에 4인 가족은 모두 합쳐 <span class="nw">연 $13.96</span>를 내요. 내 서버에서는 모두가 초대를 받아 무료로 참여해요. 잊어버린 비밀번호는 저희를 포함해 누구도 재설정할 수 없어요. 그러니 각자의 비상 키트, 즉 비밀 키와 비밀번호를 적을 칸이 있는 페이지를 인쇄해서 안전한 곳에 보관하세요.</p>
-        <p>내부에서는 서명되고 해시 체인으로 연결된 명단 덕분에 모든 기기가 서버를 믿지 않고도 누가 보관함에 속하는지 확인할 수 있어요. 항목 하나만 담은 링크를 <span class="nw">30일</span> 안에 만료되도록 보낼 수도 있는데, 그 키는 링크에서 서버가 절대 보지 않는 부분에 담겨 있어요. <a href="/ko/docs/sharing/">공유 문서 보기</a></p>
+        <p>내부에서는 서명되고 해시 체인으로 연결된 명단 덕분에 모든 기기가 서버를 믿지 않고도 누가 보관함에 속하는지 확인할 수 있어요. 항목 하나만 담은 링크를 <span class="nw">30일</span> 안에 만료되도록 보낼 수도 있는데, 그 키는 링크에서 서버가 절대 보지 않는 부분에 담겨 있어요. <a href="/ko/docs/sharing/">가족이나 팀과 비밀번호를 공유하는 방법</a></p>
       </div>
       <div class="roster card" data-calm data-reveal aria-hidden="true">
         <div class="roster-head"><strong>가족</strong><span>명단 v7 · 서명됨</span></div>
@@ -186,7 +186,7 @@
     <div class="wrap">
       <div class="head" data-calm data-reveal>
         <h2>사용하는 모든 기기에 Plaintext를 설치하면 보관함이 어디든 따라와요.</h2>
-        <p>모든 앱은 같은 오픈 소스 Rust 코어로 돌아가므로, 어느 앱이든 보관함을 똑같은 방식으로 확인해요. 새 기기에는 이미 쓰고 있는 기기로 코드를 스캔하거나, 비밀 키와 비밀번호를 입력해서 로그인해요.</p>
+        <p>모든 앱은 같은 오픈 소스 Rust 코어로 돌아가므로, 어느 앱이든 보관함을 똑같은 방식으로 확인해요. 새 기기에는 이미 쓰고 있는 기기로 코드를 스캔하거나, 비밀 키와 비밀번호를 입력해서 로그인해요. <a href="/ko/docs/apps/">비밀번호 관리자 앱</a> 가이드에서 각 앱이 잠금을 해제하고 로그인 정보를 채우는 방법을 볼 수 있어요.</p>
       </div>
       <!-- One card per channel. The hero button copies data-label, data-sub and the [data-go] link of the
            first live card for the visitor's device (landing.js), so going live is adding that link here.
@@ -227,7 +227,7 @@
         </li>
         <li class="get card" id="get-extension" data-os="extension" data-label="브라우저에 추가" data-sub="브라우저 부가 기능 스토어에서 무료">
           <h3>Chrome, Edge, Brave</h3>
-          <p>브라우저 확장 프로그램은 Brave를 비롯한 Chromium 기반 브라우저도 설치할 수 있는 Chrome 웹 스토어와 Microsoft Edge용 Edge 추가 기능에 있으며, Firefox 버전은 Mozilla의 검토가 끝나면 나와요. Mac에서는 App Store 앱에 Safari 확장 프로그램이 이미 들어 있어요.</p>
+          <p>브라우저 확장 프로그램은 Brave를 비롯한 Chromium 기반 브라우저도 설치할 수 있는 Chrome 웹 스토어와 Microsoft Edge용 Edge 추가 기능에 있으며, Firefox 버전은 Mozilla의 검토가 끝나면 나와요. Mac에서는 App Store 앱에 Safari 확장 프로그램이 이미 들어 있어요. <a href="/ko/docs/extension/">비밀번호 관리자 확장 프로그램이 로그인 정보를 채우는 방법</a>은 문서에서 설명해요.</p>
           <a class="btn primary" data-go data-browser="chrome" href="https://chromewebstore.google.com/detail/gnnkojaoiihmpgkdnoakmeoiolfecnho">Chrome에 추가</a> <a class="btn" data-go data-browser="edge" href="https://microsoftedge.microsoft.com/addons/detail/iifgpbmpdfbmkfomjldgpdnhejollefe">Edge에 추가</a>
         </li>
         <li class="get card" id="get-cli" data-os="cli">
@@ -289,7 +289,7 @@
               <tr><th scope="row">연결</th><td>HTTPS에서 가장 먼저 제시되는 X25519MLKEM768 키 교환</td></tr>
             </tbody>
           </table>
-          <p class="note">보안 가이드에는 네 가지 예외가 문서화되어 있어요. FIDO2 보안 키와 웹사이트 패스키는 하드웨어와 사이트가 요구하는 고전 알고리즘을 쓰고, 키 핑거프린트는 소리 내어 읽을 수 있을 만큼 짧게 유지되며, <span class="nw">128비트</span> 비밀 키는 비밀번호와 별도로 양자 공격자에 대해 약 64비트의 강도를 유지해요. <a href="/ko/docs/security/#post-quantum">보안 문서의 포스트 양자 항목</a></p>
+          <p class="note">보안 가이드에는 네 가지 예외가 문서화되어 있어요. FIDO2 보안 키와 웹사이트 패스키는 하드웨어와 사이트가 요구하는 고전 알고리즘을 쓰고, 키 핑거프린트는 소리 내어 읽을 수 있을 만큼 짧게 유지되며, <span class="nw">128비트</span> 비밀 키는 비밀번호와 별도로 양자 공격자에 대해 약 64비트의 강도를 유지해요. <a href="/ko/docs/security/#post-quantum">포스트 양자 암호화의 작동 방식</a></p>
         </div>
       </details>
     </div>
@@ -299,7 +299,7 @@
   <section class="steps" id="start">
     <div class="wrap">
       <div class="head" data-calm data-reveal><h2>브라우저에서 바로, 몇 분이면 Plaintext를 써 볼 수 있어요.</h2></div>
-      <ol data-calm data-reveal><li class="card"><h3>가입하고 비상 키트 저장하기</h3><p>웹 앱을 열고 비밀번호를 정한 다음, 기기가 비밀 키를 만들게 하세요. 아무도 재설정해 줄 수 없으니 비상 키트를 안전한 곳에 저장하세요.</p></li><li class="card"><h3>쓰던 보관함 가져오기</h3><p>처음부터 다시 시작할 필요가 없어요. 웹 앱은 1Password, Bitwarden, CSV 파일에서 가져올 수 있고, 명령줄은 Credential Exchange도 읽을 수 있어요.</p></li><li class="card"><h3>휴대폰과 컴퓨터 추가하기</h3><p>다른 기기에 앱을 설치하고, 이미 쓰고 있는 기기와 새 기기 사이에서 코드를 스캔해 로그인하세요. 그러면 비밀 키를 직접 입력할 필요가 전혀 없어요.</p></li></ol>
+      <ol data-calm data-reveal><li class="card"><h3>가입하고 비상 키트 저장하기</h3><p>웹 앱을 열고 비밀번호를 정한 다음, 기기가 비밀 키를 만들게 하세요. 아무도 재설정해 줄 수 없으니 비상 키트를 안전한 곳에 저장하세요.</p></li><li class="card"><h3>쓰던 보관함 가져오기</h3><p>처음부터 다시 시작할 필요가 없어요. 모든 앱이 1Password, Bitwarden, CSV 파일에서 가져올 수 있고, <a href="/ko/docs/import/">1Password나 Bitwarden에서 옮기기</a> 가이드에 정확한 단계와 함께 옮겨지는 것이 나와 있어요.</p></li><li class="card"><h3>휴대폰과 컴퓨터 추가하기</h3><p>다른 기기에 앱을 설치하고, 이미 쓰고 있는 기기와 새 기기 사이에서 코드를 스캔해 로그인하세요. 그러면 비밀 키를 직접 입력할 필요가 전혀 없어요.</p></li></ol>
       <div class="ctas" data-calm>
         <a class="btn primary lg" href="/app/">브라우저에서 무료로 써 보기 <span class="arrow" aria-hidden="true">→</span></a>
       </div>
@@ -327,7 +327,7 @@
         <h2>Docker 명령 하나면 집에 있는 작은 컴퓨터가 내 서버가 돼요.</h2>
         <p class="lead">서버는 SQLite를 쓰는 정적 Rust 바이너리 하나뿐이라 따로 관리할 서비스가 없어요. 작은 VPS나 집에 남는 컴퓨터 한 대면 충분하며, GitHub 레지스트리나 Docker Hub에서 <code>backmeupplz/plaintext-server</code>로 받을 수 있는 Docker 이미지는 amd64와 arm64에서 모두 실행돼요. 내 도메인, LAN, Tailscale 이름 중 하나에서 HTTPS 뒤에 두고 서버가 그 주소를 쓰도록 설정하세요. TrueNAS에서는 커뮤니티 앱에 있고, Umbrel에서는 Plaintext의 커뮤니티 앱 스토어를 추가한 뒤 클릭 한 번으로 설치할 수 있어요.</p>
         <p>처음 가입하는 계정은 설정 코드를 입력할 필요 없이 관리자가 되고, 그 뒤의 모든 사람은 초대를 받아 참여해요. 서버는 매시간 데이터베이스의 일관된 사본도 기록하므로, 볼륨을 평범하게 백업하기만 해도 언제나 온전한 데이터베이스가 담겨요.</p>
-        <p><a href="/ko/docs/self-hosting/">자체 호스팅 가이드</a></p>
+        <p><a href="/ko/docs/self-hosting/">비밀번호 관리자 서버를 직접 운영하는 방법</a></p>
       </div>
       <div class="term card" data-calm data-reveal>
         <div class="term-bar"><i></i><i></i><i></i><span>내 서버</span><button class="copy" type="button" data-copy-label="복사" data-copied-label="복사됨" data-copy="docker run -d --name plaintext -v plaintext:/data -p 127.0.0.1:8080:8080 \
@@ -350,7 +350,7 @@
         <div class="split" role="tabpanel" id="panel-cli" aria-labelledby="tab-cli">
           <div class="prose">
             <p class="lead">plaintext 명령은 비밀 키와 세션을 시스템 키체인에 보관하며, macOS와 Linux에서는 <span class="nw">12시간</span> 동안의 각 잠금 해제가 sudo처럼 그 터미널에만 적용되므로 스크립트가 편승할 수 없어요. 여러 서버, FIDO2 보안 키, 서명된 릴리스를 지원해요.</p>
-            <p><a href="/ko/docs/cli/">명령줄 문서</a></p>
+            <p><a href="/ko/docs/cli/">명령줄(CLI) 비밀번호 관리자의 작동 방식</a></p>
           </div>
           <div class="term card">
             <div class="term-bar"><i></i><i></i><i></i><span>터미널</span></div>
@@ -360,7 +360,7 @@
         <div class="split" role="tabpanel" id="panel-agents" aria-labelledby="tab-agents">
           <div class="prose">
             <p class="lead">AI 에이전트마다 역할, 만료일, 감사 로그에 기록되는 읽기 기능을 갖춘 자기 계정을 주세요. 비밀 주입과 plaintext mcp를 쓰면 값을 모델 컨텍스트에 넣지 않고도 도구가 비밀을 사용해 실행돼요. 다만 명령을 실행하는 모델은 자기 보관함에 담긴 것은 무엇이든 여전히 손댈 수 있으니, 필요한 보관함만 공유하세요.</p>
-            <p><a href="/ko/docs/agents/">에이전트 문서</a></p>
+            <p><a href="/ko/docs/agents/">AI 에이전트용 비밀번호 관리자의 작동 방식</a></p>
           </div>
           <div class="term card">
             <div class="term-bar"><i></i><i></i><i></i><span>터미널</span></div>
@@ -400,7 +400,7 @@
   <section id="faq">
     <div class="wrap">
       <div class="head" data-calm><h2>자주 묻는 질문</h2></div>
-      <div class="faq" data-calm><details><summary>Plaintext를 지금 바로 쓸 수 있나요?</summary><p>Plaintext는 새로운 제품이고 초기 개발 단계이지만, 매일 쓸 수 있어요. iPhone, iPad, Mac 앱은 <a href="https://apps.apple.com/app/id6840159660">App Store에 있고</a>, Android 앱은 <a href="https://play.google.com/store/apps/details?id=com.borodutch.plaintext">Google Play에 있으며</a>, 웹 앱, 명령줄, 서버는 잘 작동하고 처음부터 끝까지 테스트를 거쳤어요. Windows와 Linux 앱은 릴리스마다 함께 나오고, 브라우저 확장 프로그램은 <a href="https://chromewebstore.google.com/detail/gnnkojaoiihmpgkdnoakmeoiolfecnho">Chrome 웹 스토어</a>와 <a href="https://microsoftedge.microsoft.com/addons/detail/iifgpbmpdfbmkfomjldgpdnhejollefe">Edge 추가 기능</a>에 있으며, Firefox 버전도 뒤이어 나올 예정이에요.</p></details><details><summary>온 가족이 함께 쓸 수 있나요?</summary><p>네. 모두가 각자 자기 계정을 갖고, 가족 보관함을 각 사람과 소유자, 편집 가능, 보기 가능 중 하나의 역할로 공유해요. Plaintext Cloud에서는 계정마다 자기 요금제가 있고, 내 서버에서는 모두가 초대를 받아 무료로 참여해요. 누군가를 제거하면 보관함에 새 키가 적용되므로, 그 사람은 나간 뒤에 추가된 항목을 읽을 수 없어요.</p></details><details><summary>비밀번호를 잊어버리거나 비밀 키를 잃어버리면 어떻게 되나요?</summary><p>그런 일이 생기면 저희도 돕고 싶지만, 관리자를 포함해 누구도 계정을 복구할 수 없어요. Plaintext에는 키 위탁이나 백도어가 없기 때문에, 비밀번호를 잃어버리거나 모든 기기와 함께 비밀 키를 잃어버리면 보관함도 사라져요. 비상 키트를 꼭 안전한 곳에 저장해 두세요.</p></details><details><summary>왜 지금부터 포스트 양자 보안을 신경 써야 하나요?</summary><p>오늘 복사된 암호화 데이터베이스는 양자 컴퓨터가 고전 키를 깨뜨릴 수 있을 때까지 보관될 수 있어요. Plaintext는 <span class="nw">X25519</span>와 <span class="nw">ML-KEM-768</span>(<span class="nw">FIPS 203</span>), <span class="nw">Ed25519</span>와 <span class="nw">ML-DSA-65</span>(<span class="nw">FIPS 204</span>)를 결합하므로, 고전 절반과 <span class="nw">포스트 양자</span> 절반이 모두 실패하지 않는 한 보관함은 지금도 앞으로도 안전해요.</p></details><details><summary>다른 곳으로 옮길 때 비밀번호도 가져갈 수 있나요?</summary><p>네, 데이터는 언제나 내 것이니 자유롭게 옮길 수 있어요. Plaintext Cloud 요금제가 만료되어 읽기 전용이 되더라도, 언제든 보관함을 암호화되지 않은 표준 Bitwarden JSON으로 내보낼 수 있어요. 원할 때 언제든 같은 오픈 소스 서버를 내 컴퓨터에서 운영할 수도 있어요.</p></details><details><summary>정말 오픈 소스인가요? 코드를 직접 살펴볼 수 있나요?</summary><p>네, 프로젝트 전체가 MIT 라이선스이며, 코드는 git.borodutch.com에 있고 GitHub에 미러가 있어요. 모든 클라이언트가 Rust 코어 하나를 공유하므로 읽어야 할 프로토콜 구현은 하나뿐이고, DESIGN.md에는 전체 프로토콜과 알려진 한계가 함께 정리되어 있어요.</p></details><details><summary>Plaintext는 Bitwarden이나 1Password와 무엇이 다른가요?</summary><p>Plaintext는 하이브리드 <span class="nw">포스트 양자</span> 암호화, 서버가 적대적으로 돌변할 수 있다고 가정하는 설계, 직접 운영할 수 있는 MIT 라이선스 서버를 하나로 묶었어요. 1Password처럼 비밀번호에 <span class="nw">128비트</span> 비밀 키를 더하고, Scarlata 외 연구진이 Bitwarden에서 찾아낸 프로토콜 결함에 대응하며, 두 서비스 중 어느 쪽의 보관함이든 가져올 수 있어요. <a href="#compare">위의 비교표</a>에서는 그 두 서비스가 아직 앞서 있는 부분도 볼 수 있어요.</p></details><details><summary>1Password나 Bitwarden에서 어떻게 옮겨 오나요?</summary><p>1Password에서는 1PUX 파일로, Bitwarden에서는 JSON으로 보관함을 내보낸 다음, 웹 앱이나 <code>plaintext import</code>로 가져오세요. 로그인 정보, 카드, 메모, 일회용 코드가 그대로 옮겨지며, 만족할 때까지 기존 앱을 계속 써도 돼요.</p></details></div>
+      <div class="faq" data-calm><details><summary>Plaintext를 지금 바로 쓸 수 있나요?</summary><p>Plaintext는 새로운 제품이고 초기 개발 단계이지만, 매일 쓸 수 있어요. iPhone, iPad, Mac 앱은 <a href="https://apps.apple.com/app/id6840159660">App Store에 있고</a>, Android 앱은 <a href="https://play.google.com/store/apps/details?id=com.borodutch.plaintext">Google Play에 있으며</a>, 웹 앱, 명령줄, 서버는 잘 작동하고 처음부터 끝까지 테스트를 거쳤어요. Windows와 Linux 앱은 릴리스마다 함께 나오고, 브라우저 확장 프로그램은 <a href="https://chromewebstore.google.com/detail/gnnkojaoiihmpgkdnoakmeoiolfecnho">Chrome 웹 스토어</a>와 <a href="https://microsoftedge.microsoft.com/addons/detail/iifgpbmpdfbmkfomjldgpdnhejollefe">Edge 추가 기능</a>에 있으며, Firefox 버전도 뒤이어 나올 예정이에요.</p></details><details><summary>온 가족이 함께 쓸 수 있나요?</summary><p>네. 모두가 각자 자기 계정을 갖고, 가족 보관함을 각 사람과 소유자, 편집 가능, 보기 가능 중 하나의 역할로 공유해요. Plaintext Cloud에서는 계정마다 자기 요금제가 있고, 내 서버에서는 모두가 초대를 받아 무료로 참여해요. 누군가를 제거하면 보관함에 새 키가 적용되므로, 그 사람은 나간 뒤에 추가된 항목을 읽을 수 없어요.</p></details><details><summary>비밀번호를 잊어버리거나 비밀 키를 잃어버리면 어떻게 되나요?</summary><p>그런 일이 생기면 저희도 돕고 싶지만, 관리자를 포함해 누구도 계정을 복구할 수 없어요. Plaintext에는 키 위탁이나 백도어가 없기 때문에, 비밀번호를 잃어버리거나 모든 기기와 함께 비밀 키를 잃어버리면 보관함도 사라져요. 비상 키트를 꼭 안전한 곳에 저장해 두세요.</p></details><details><summary>왜 지금부터 포스트 양자 보안을 신경 써야 하나요?</summary><p>오늘 복사된 암호화 데이터베이스는 양자 컴퓨터가 고전 키를 깨뜨릴 수 있을 때까지 보관될 수 있어요. Plaintext는 <span class="nw">X25519</span>와 <span class="nw">ML-KEM-768</span>(<span class="nw">FIPS 203</span>), <span class="nw">Ed25519</span>와 <span class="nw">ML-DSA-65</span>(<span class="nw">FIPS 204</span>)를 결합하므로, 고전 절반과 <span class="nw">포스트 양자</span> 절반이 모두 실패하지 않는 한 보관함은 지금도 앞으로도 안전해요.</p></details><details><summary>다른 곳으로 옮길 때 비밀번호도 가져갈 수 있나요?</summary><p>네, 데이터는 언제나 내 것이니 자유롭게 옮길 수 있어요. Plaintext Cloud 요금제가 만료되어 읽기 전용이 되더라도, 언제든 보관함을 암호화되지 않은 표준 Bitwarden JSON으로 내보낼 수 있어요. 원할 때 언제든 같은 오픈 소스 서버를 내 컴퓨터에서 운영할 수도 있어요.</p></details><details><summary>정말 오픈 소스인가요? 코드를 직접 살펴볼 수 있나요?</summary><p>네, 프로젝트 전체가 MIT 라이선스이며, 코드는 git.borodutch.com에 있고 GitHub에 미러가 있어요. 모든 클라이언트가 Rust 코어 하나를 공유하므로 읽어야 할 프로토콜 구현은 하나뿐이고, DESIGN.md에는 전체 프로토콜과 알려진 한계가 함께 정리되어 있어요.</p></details><details><summary>Plaintext는 Bitwarden이나 1Password와 무엇이 다른가요?</summary><p>Plaintext는 하이브리드 <span class="nw">포스트 양자</span> 암호화, 서버가 적대적으로 돌변할 수 있다고 가정하는 설계, 직접 운영할 수 있는 MIT 라이선스 서버를 하나로 묶었어요. 1Password처럼 비밀번호에 <span class="nw">128비트</span> 비밀 키를 더하고, Scarlata 외 연구진이 Bitwarden에서 찾아낸 프로토콜 결함에 대응하며, 두 서비스 중 어느 쪽의 보관함이든 가져올 수 있어요. <a href="#compare">위의 비교표</a>에서는 그 두 서비스가 아직 앞서 있는 부분도 볼 수 있어요.</p></details><details><summary>1Password나 Bitwarden에서 어떻게 옮겨 오나요?</summary><p>1Password에서는 1PUX 파일로, Bitwarden에서는 JSON으로 보관함을 내보낸 다음, 아무 앱에서나 또는 <code>plaintext import</code>로 가져오세요. 로그인 정보, 카드, 메모, 일회용 코드가 그대로 옮겨지며, 만족할 때까지 기존 앱을 계속 써도 돼요. 모든 단계는 <a href="/ko/docs/import/">가져오기 가이드</a>에 있어요.</p></details></div>
     </div>
   </section>
 
@@ -411,7 +411,7 @@
       <div class="ctas">
         <a class="btn primary lg get-btn" href="#download" data-get><span class="get-text"><span class="get-label">Plaintext 다운로드</span><span class="get-sub">사용하는 모든 기기에서</span></span><span class="arrow" aria-hidden="true">→</span></a>
       </div>
-      <p class="final-more"><a href="#download">모든 기기 보기</a> 또는 <a href="/ko/docs/">문서 읽기</a></p>
+      <p class="final-more"><a href="#download">모든 기기 보기</a> 또는 <a href="/ko/docs/">비밀번호 관리자 설정 방법 읽기</a></p>
       <div class="install"><button class="copy" type="button" data-copy-label="복사" data-copied-label="복사됨" data-copy="curl -fsSL https://getplaintext.org/install | sh"><code>curl -fsSL https://getplaintext.org/install | sh</code></button></div>
     </div>
     <div class="stage band"></div>

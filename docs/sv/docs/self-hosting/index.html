@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Egen server · Plaintext-dokumentation</title>
-<meta name="description" content="Kör Plaintext-servern med ett enda Docker-kommando eller en statisk binär, placera den bakom HTTPS på din egen domän, en LAN-adress eller ett Tailscale-namn, konfigurera den och säkerhetskopiera och återställ den.">
+<title>Självhostad lösenordshanterare med ett Docker-kommando · Plaintext</title>
+<meta name="description" content="Självhostad lösenordshanterare med öppen källkod med ett Docker-kommando: HTTPS på egen domän, LAN eller Tailscale, inställningar, backup, minnesåtgång.">
 <link rel="canonical" href="https://getplaintext.org/sv/docs/self-hosting/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/self-hosting/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/sv/docs/self-hosting/">
-<meta property="og:title" content="Egen server · Plaintext-dokumentation">
-<meta property="og:description" content="Kör Plaintext-servern med ett enda Docker-kommando eller en statisk binär, placera den bakom HTTPS på din egen domän, en LAN-adress eller ett Tailscale-namn, konfigurera den och säkerhetskopiera och återställ den.">
+<meta property="og:title" content="Självhostad lösenordshanterare med ett Docker-kommando · Plaintext">
+<meta property="og:description" content="Självhostad lösenordshanterare med öppen källkod med ett Docker-kommando: HTTPS på egen domän, LAN eller Tailscale, inställningar, backup, minnesåtgång.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/sv/"}, {"@type": "ListItem", "position": 2, "name": "Dokumentation", "item": "https://getplaintext.org/sv/docs/"}, {"@type": "ListItem", "position": 3, "name": "Egen server", "item": "https://getplaintext.org/sv/docs/self-hosting/"}], "inLanguage": "sv"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/sv/"}, {"@type": "ListItem", "position": 2, "name": "Dokumentation", "item": "https://getplaintext.org/sv/docs/"}, {"@type": "ListItem", "position": 3, "name": "Självhostad lösenordshanterare", "item": "https://getplaintext.org/sv/docs/self-hosting/"}], "inLanguage": "sv"}
 </script>
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "TechArticle", "headline": "Självhosta Plaintext: installation, testade tider och minnesåtgång", "description": "Självhosta den kostnadsfria, MIT-licensierade lösenordshanteraren Plaintext med ett Docker-kommando eller en statisk Linux-binär, testad 2026-12-21 med Plaintext v0.1.12.", "dateModified": "2026-12-21", "url": "https://getplaintext.org/sv/docs/self-hosting/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "sv"}
@@ -97,7 +97,7 @@
 <main id="main" class="docs" data-say="docker run ghcr.io/backmeupplz/plaintext-server|PLAINTEXT_URL=https://vault.example.com|en LAN-adress eller ett Tailscale-namn|/data/backup/plaintext.db">
   <div class="dochead">
     <p class="kicker" data-calm><b>dokumentation</b> &middot; egen server</p>
-    <h1 data-calm>Kör din egen Plaintext-server</h1>
+    <h1 data-calm>Kör en självhostad lösenordshanterare med ett enda Docker-kommando</h1>
     <p data-calm>Plaintext är en kostnadsfri, MIT-licensierad självhostad lösenordshanterare byggd som en enda statisk Rust-binär på SQLite, utan extern databas eller separat bakgrundsprocess. Testad 2026-12-21 med Plaintext v0.1.12 startade Docker-avbildningen bakom HTTPS på 6.8 sekunder och låg i vila på 4.3 MiB minne.</p>
   </div>
   <nav class="toc" aria-label="Dokumentation">
@@ -106,6 +106,7 @@
       <li><a href="/sv/docs/self-hosting/" aria-current="page">Egen server</a></li>
       <li><a href="/sv/docs/apps/">Appar</a></li>
       <li><a href="/sv/docs/extension/">Tillägg</a></li>
+      <li><a href="/sv/docs/import/">Import</a></li>
       <li><a href="/sv/docs/cli/">Kommandorad</a></li>
       <li><a href="/sv/docs/sharing/">Delning</a></li>
       <li><a href="/sv/docs/agents/">Agenter och MCP</a></li>
@@ -199,6 +200,9 @@ docker start plaintext</code></pre>
 
 <h2 id="admin">Ta hand om användarna</h2>
 <p>En administratör bjuder in personer med <code>plaintext user invite</code>, listar dem med <code>plaintext user ls</code> och kan inaktivera ett konto med <code>plaintext user disable</code>, vilket avslutar dess sessioner och inaktiverar de agenter det äger. Om det var ett misstag låter <code>plaintext user enable</code> personen logga in igen, men personens agenter förblir avstängda och en Stripe-prenumeration som inaktiveringen sade upp förblir uppsagd. Ingen, inte ens administratören, kan återställa ett konto eller läsa ett valv: ett förlorat lösenord, eller en förlorad hemlig nyckel tillsammans med alla enheter, betyder att kontots data är borta, eftersom all återställning skulle innebära en kopia av nycklarna någon annanstans.</p>
+
+<h2 id="related">Läs vidare</h2>
+<p>När servern är igång kan du <a href="/sv/docs/apps/">hämta lösenordshanterarens appar</a> till dina enheter och <a href="/sv/docs/import/">flytta dina lösenord från 1Password eller Bitwarden</a>.</p>
     <nav class="next" aria-label="Föregående och nästa"><a href="/sv/docs/">&larr; Översikt</a><a href="/sv/docs/apps/">Appar &rarr;</a></nav>
   </article>
 </main>

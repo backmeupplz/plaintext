@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>सुरक्षा मॉडल · Plaintext दस्तावेज़</title>
-<meta name="description" content="Plaintext का थ्रेट मॉडल और क्रिप्टोग्राफ़ी: दुश्मन सर्वर, पासवर्ड के साथ 128-बिट सीक्रेट कुंजी, हाइब्रिड X25519 + ML-KEM-768 सीलिंग, Ed25519 + ML-DSA-65 सिग्नेचर, XChaCha20-Poly1305, और ज्ञात सीमाएं।">
+<title>पोस्ट-क्वांटम पासवर्ड मैनेजर कैसे काम करता है · Plaintext</title>
+<meta name="description" content="पोस्ट-क्वांटम पासवर्ड मैनेजर Plaintext अपने सर्वर को दुश्मन कैसे मानता है: थ्रेट मॉडल, आपकी कुंजियां, हाइब्रिड X25519 + ML-KEM-768 सीलिंग और ज्ञात सीमाएं।">
 <link rel="canonical" href="https://getplaintext.org/hi/docs/security/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/security/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/hi/docs/security/">
-<meta property="og:title" content="सुरक्षा मॉडल · Plaintext दस्तावेज़">
-<meta property="og:description" content="Plaintext का थ्रेट मॉडल और क्रिप्टोग्राफ़ी: दुश्मन सर्वर, पासवर्ड के साथ 128-बिट सीक्रेट कुंजी, हाइब्रिड X25519 + ML-KEM-768 सीलिंग, Ed25519 + ML-DSA-65 सिग्नेचर, XChaCha20-Poly1305, और ज्ञात सीमाएं।">
+<meta property="og:title" content="पोस्ट-क्वांटम पासवर्ड मैनेजर कैसे काम करता है · Plaintext">
+<meta property="og:description" content="पोस्ट-क्वांटम पासवर्ड मैनेजर Plaintext अपने सर्वर को दुश्मन कैसे मानता है: थ्रेट मॉडल, आपकी कुंजियां, हाइब्रिड X25519 + ML-KEM-768 सीलिंग और ज्ञात सीमाएं।">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/hi/"}, {"@type": "ListItem", "position": 2, "name": "दस्तावेज़", "item": "https://getplaintext.org/hi/docs/"}, {"@type": "ListItem", "position": 3, "name": "सुरक्षा मॉडल", "item": "https://getplaintext.org/hi/docs/security/"}], "inLanguage": "hi"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/hi/"}, {"@type": "ListItem", "position": 2, "name": "दस्तावेज़", "item": "https://getplaintext.org/hi/docs/"}, {"@type": "ListItem", "position": 3, "name": "पोस्ट-क्वांटम सुरक्षा मॉडल", "item": "https://getplaintext.org/hi/docs/security/"}], "inLanguage": "hi"}
 </script>
 </head>
 <body>
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="X25519 + ML-KEM-768|Ed25519 + ML-DSA-65|Argon2id(m=64 MiB, t=3, p=1)|XChaCha20-Poly1305|HKDF-SHA256|there is no prelogin to downgrade">
   <div class="dochead">
     <p class="kicker" data-calm><b>दस्तावेज़</b> &middot; सुरक्षा मॉडल</p>
-    <h1 data-calm>Plaintext ऐसे सर्वर के लिए बना है जिस पर आप भरोसा नहीं करते</h1>
-    <p data-calm>Plaintext सिर्फ़ यह नहीं मानता कि सर्वर का डेटाबेस लीक हो सकता है, बल्कि यह मानता है कि सर्वर दुश्मन है। वह किसी भी जवाब में झूठ बोल सकता है, पुराना डेटा दोबारा पेश कर सकता है, आइटम हटा सकता है या उनका क्रम बदल सकता है, गलत पब्लिक कुंजियां दे सकता है और जो कुछ उसे मिलता है सब लॉग कर सकता है, और इनमें से कुछ भी आपकी गोपनीय जानकारी तक नहीं पहुंचना चाहिए।</p>
+    <h1 data-calm>जब आप उसके सर्वर पर भरोसा नहीं करते, तब पोस्ट-क्वांटम पासवर्ड मैनेजर कैसे काम करता है</h1>
+    <p data-calm>Plaintext एक पोस्ट-क्वांटम पासवर्ड मैनेजर है, जो सिर्फ़ यह नहीं मानता कि सर्वर का डेटाबेस लीक हो सकता है, बल्कि यह मानता है कि सर्वर दुश्मन है। वह किसी भी जवाब में झूठ बोल सकता है, पुराना डेटा दोबारा पेश कर सकता है, आइटम हटा सकता है या उनका क्रम बदल सकता है, गलत पब्लिक कुंजियां दे सकता है और जो कुछ उसे मिलता है सब लॉग कर सकता है, और इनमें से कुछ भी आपकी गोपनीय जानकारी तक नहीं पहुंचना चाहिए। पोस्ट-क्वांटम वाले हिस्से के चार अपवाद हैं, जो नीचे दिए गए हैं।</p>
   </div>
   <nav class="toc" aria-label="दस्तावेज़">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/hi/docs/self-hosting/">सेल्फ़-होस्टिंग</a></li>
       <li><a href="/hi/docs/apps/">ऐप</a></li>
       <li><a href="/hi/docs/extension/">एक्सटेंशन</a></li>
+      <li><a href="/hi/docs/import/">इंपोर्ट</a></li>
       <li><a href="/hi/docs/cli/">कमांड लाइन</a></li>
       <li><a href="/hi/docs/sharing/">शेयरिंग</a></li>
       <li><a href="/hi/docs/agents/">एजेंट और MCP</a></li>
@@ -184,6 +185,9 @@ identity key ◄─sealed to── Vault Key (per vault and epoch) ─seals─�
 <li><strong>पूरा इतिहास रखा जाता है</strong>, इसलिए सालों से इस्तेमाल हो रहा वॉल्ट अपना साइन किया गया इतिहास अपने स्टोरेज कोटा में रखता है।</li>
 </ul>
 <p>DESIGN.md का <a href="https://git.borodutch.com/backmeupplz/plaintext/src/branch/main/DESIGN.md#known-limits">Known limits</a> सेक्शन पूरे प्रोटोकॉल के साथ इनमें से हर सीमा को विस्तार से बताता है।</p>
+
+<h2 id="related">आगे क्या पढ़ें</h2>
+<p>यही नियम तब भी लागू रहते हैं जब आप <a href="/hi/docs/sharing/">परिवार या टीम के साथ पासवर्ड शेयर करते हैं</a> और जब आप <a href="/hi/docs/self-hosting/">अपना खुद का पासवर्ड मैनेजर सर्वर चलाते हैं</a>।</p>
     <nav class="next" aria-label="पिछला और अगला"><a href="/hi/docs/agents/">&larr; एजेंट और MCP</a><span></span></nav>
   </article>
 </main>

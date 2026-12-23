@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Autoalojamiento · Documentación de Plaintext</title>
-<meta name="description" content="Ejecuta el servidor de Plaintext con un comando de Docker o un binario estático, ponlo tras HTTPS en tu dominio, tu red local o Tailscale, configúralo, haz copias y restáuralas.">
+<title>Gestor de contraseñas autoalojado con un comando de Docker · Plaintext</title>
+<meta name="description" content="Gestor de contraseñas autoalojado y de código abierto con un comando de Docker: HTTPS en tu dominio, LAN o Tailscale, ajustes, copias de seguridad y memoria medida.">
 <link rel="canonical" href="https://getplaintext.org/es/docs/self-hosting/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/self-hosting/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/es/docs/self-hosting/">
-<meta property="og:title" content="Autoalojamiento · Documentación de Plaintext">
-<meta property="og:description" content="Ejecuta el servidor de Plaintext con un comando de Docker o un binario estático, ponlo tras HTTPS en tu dominio, tu red local o Tailscale, configúralo, haz copias y restáuralas.">
+<meta property="og:title" content="Gestor de contraseñas autoalojado con un comando de Docker · Plaintext">
+<meta property="og:description" content="Gestor de contraseñas autoalojado y de código abierto con un comando de Docker: HTTPS en tu dominio, LAN o Tailscale, ajustes, copias de seguridad y memoria medida.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/es/"}, {"@type": "ListItem", "position": 2, "name": "Documentación", "item": "https://getplaintext.org/es/docs/"}, {"@type": "ListItem", "position": 3, "name": "Autoalojamiento", "item": "https://getplaintext.org/es/docs/self-hosting/"}], "inLanguage": "es"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/es/"}, {"@type": "ListItem", "position": 2, "name": "Documentación", "item": "https://getplaintext.org/es/docs/"}, {"@type": "ListItem", "position": 3, "name": "Gestor de contraseñas autoalojado", "item": "https://getplaintext.org/es/docs/self-hosting/"}], "inLanguage": "es"}
 </script>
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "TechArticle", "headline": "Autoalojar Plaintext: instalación, tiempos probados y uso de memoria", "description": "Autoaloja el gestor de contraseñas gratuito Plaintext bajo licencia MIT con un comando Docker o un binario estático de Linux, probado el 2026-12-21 con Plaintext v0.1.12.", "dateModified": "2026-12-21", "url": "https://getplaintext.org/es/docs/self-hosting/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "es"}
@@ -97,7 +97,7 @@
 <main id="main" class="docs" data-say="docker run ghcr.io/backmeupplz/plaintext-server|PLAINTEXT_URL=https://vault.example.com|una direccion local o de Tailscale|/data/backup/plaintext.db">
   <div class="dochead">
     <p class="kicker" data-calm><b>documentación</b> &middot; autoalojamiento</p>
-    <h1 data-calm>Usa tu propio servidor de Plaintext</h1>
+    <h1 data-calm>Pon en marcha un gestor de contraseñas autoalojado con un solo comando de Docker</h1>
     <p data-calm>Plaintext es un gestor de contraseñas autoalojado, gratuito y con licencia MIT, compilado en un único binario estático de Rust sobre SQLite, sin base de datos externa ni procesos auxiliares. Probado el 2026-12-21 con Plaintext v0.1.12, la imagen Docker se desplegó detrás de HTTPS en 6.8 segundos y quedó en reposo con 4.3 MiB de memoria.</p>
   </div>
   <nav class="toc" aria-label="Documentación">
@@ -106,6 +106,7 @@
       <li><a href="/es/docs/self-hosting/" aria-current="page">Autoalojamiento</a></li>
       <li><a href="/es/docs/apps/">Aplicaciones</a></li>
       <li><a href="/es/docs/extension/">Extensión</a></li>
+      <li><a href="/es/docs/import/">Importar</a></li>
       <li><a href="/es/docs/cli/">Línea de comandos</a></li>
       <li><a href="/es/docs/sharing/">Compartir</a></li>
       <li><a href="/es/docs/agents/">Agentes y MCP</a></li>
@@ -199,6 +200,9 @@ docker start plaintext</code></pre>
 
 <h2 id="admin">Cuidar de las personas</h2>
 <p>Un administrador invita a personas con <code>plaintext user invite</code>, las lista con <code>plaintext user ls</code> y puede desactivar una cuenta con <code>plaintext user disable</code>, lo que cierra sus sesiones y desactiva los agentes que le pertenecen. Si fue un error, <code>plaintext user enable</code> permite a la persona volver a iniciar sesión, aunque sus agentes siguen desactivados y cualquier suscripción de Stripe que la desactivación canceló sigue cancelada. Nadie, ni siquiera el administrador, puede recuperar una cuenta ni leer una bóveda: una contraseña perdida, o una clave secreta perdida junto con todos los dispositivos, significa que los datos de esa cuenta se pierden, porque cualquier recuperación sería una copia de las claves en otro lugar.</p>
+
+<h2 id="related">Por dónde seguir</h2>
+<p>Cuando el servidor esté en marcha, <a href="/es/docs/apps/">instala las apps del gestor de contraseñas</a> en tus dispositivos y <a href="/es/docs/import/">trae tus contraseñas desde 1Password o Bitwarden</a>.</p>
     <nav class="next" aria-label="Anterior y siguiente"><a href="/es/docs/">&larr; Descripción general</a><a href="/es/docs/apps/">Aplicaciones &rarr;</a></nav>
   </article>
 </main>

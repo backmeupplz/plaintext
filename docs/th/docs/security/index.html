@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>โมเดลความปลอดภัย · เอกสาร Plaintext</title>
-<meta name="description" content="โมเดลภัยคุกคามและการเข้ารหัสของ Plaintext: เซิร์ฟเวอร์ที่เป็นศัตรู รหัสผ่านคู่กับคีย์ลับขนาด 128 บิต การผนึกแบบไฮบริด X25519 + ML-KEM-768 ลายเซ็น Ed25519 + ML-DSA-65, XChaCha20-Poly1305 และข้อจำกัดที่ทราบ">
+<title>ตัวจัดการรหัสผ่านหลังควอนตัมทำงานอย่างไร · Plaintext</title>
+<meta name="description" content="Plaintext ตัวจัดการรหัสผ่านหลังควอนตัม มองเซิร์ฟเวอร์ของตัวเองเป็นศัตรูอย่างไร: โมเดลภัยคุกคาม คีย์ของคุณ การผนึกแบบไฮบริด X25519 + ML-KEM-768 และข้อจำกัดที่ทราบ">
 <link rel="canonical" href="https://getplaintext.org/th/docs/security/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/security/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/th/docs/security/">
-<meta property="og:title" content="โมเดลความปลอดภัย · เอกสาร Plaintext">
-<meta property="og:description" content="โมเดลภัยคุกคามและการเข้ารหัสของ Plaintext: เซิร์ฟเวอร์ที่เป็นศัตรู รหัสผ่านคู่กับคีย์ลับขนาด 128 บิต การผนึกแบบไฮบริด X25519 + ML-KEM-768 ลายเซ็น Ed25519 + ML-DSA-65, XChaCha20-Poly1305 และข้อจำกัดที่ทราบ">
+<meta property="og:title" content="ตัวจัดการรหัสผ่านหลังควอนตัมทำงานอย่างไร · Plaintext">
+<meta property="og:description" content="Plaintext ตัวจัดการรหัสผ่านหลังควอนตัม มองเซิร์ฟเวอร์ของตัวเองเป็นศัตรูอย่างไร: โมเดลภัยคุกคาม คีย์ของคุณ การผนึกแบบไฮบริด X25519 + ML-KEM-768 และข้อจำกัดที่ทราบ">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/th/"}, {"@type": "ListItem", "position": 2, "name": "เอกสาร", "item": "https://getplaintext.org/th/docs/"}, {"@type": "ListItem", "position": 3, "name": "โมเดลความปลอดภัย", "item": "https://getplaintext.org/th/docs/security/"}], "inLanguage": "th"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/th/"}, {"@type": "ListItem", "position": 2, "name": "เอกสาร", "item": "https://getplaintext.org/th/docs/"}, {"@type": "ListItem", "position": 3, "name": "โมเดลความปลอดภัยหลังควอนตัม", "item": "https://getplaintext.org/th/docs/security/"}], "inLanguage": "th"}
 </script>
 </head>
 <body>
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="X25519 + ML-KEM-768|Ed25519 + ML-DSA-65|Argon2id(m=64 MiB, t=3, p=1)|XChaCha20-Poly1305|HKDF-SHA256|there is no prelogin to downgrade">
   <div class="dochead">
     <p class="kicker" data-calm><b>เอกสาร</b> &middot; โมเดลความปลอดภัย</p>
-    <h1 data-calm>Plaintext สร้างมาสำหรับเซิร์ฟเวอร์ที่คุณไม่ไว้ใจ</h1>
-    <p data-calm>Plaintext ตั้งสมมติฐานว่าเซิร์ฟเวอร์เป็นศัตรู ไม่ใช่แค่ว่าฐานข้อมูลอาจรั่วไหล เซิร์ฟเวอร์อาจโกหกในการตอบกลับใดก็ได้ ส่งข้อมูลเก่าซ้ำ ทิ้งหรือสลับลำดับรายการ แจกคีย์สาธารณะที่ผิด และบันทึกทุกอย่างที่ได้รับ และสิ่งเหล่านี้ไม่ควรไปถึงข้อมูลลับของคุณได้เลย</p>
+    <h1 data-calm>ตัวจัดการรหัสผ่านหลังควอนตัมทำงานอย่างไรเมื่อคุณไม่ไว้ใจเซิร์ฟเวอร์</h1>
+    <p data-calm>Plaintext คือตัวจัดการรหัสผ่านหลังควอนตัมที่ตั้งสมมติฐานว่าเซิร์ฟเวอร์เป็นศัตรู ไม่ใช่แค่ว่าฐานข้อมูลอาจรั่วไหล เซิร์ฟเวอร์อาจโกหกในการตอบกลับใดก็ได้ ส่งข้อมูลเก่าซ้ำ ทิ้งหรือสลับลำดับรายการ แจกคีย์สาธารณะที่ผิด และบันทึกทุกอย่างที่ได้รับ และสิ่งเหล่านี้ไม่ควรไปถึงข้อมูลลับของคุณได้เลย ส่วนที่เป็นหลังควอนตัมมีข้อยกเว้นสี่ข้อ ซึ่งระบุไว้ด้านล่าง</p>
   </div>
   <nav class="toc" aria-label="เอกสาร">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/th/docs/self-hosting/">การโฮสต์เอง</a></li>
       <li><a href="/th/docs/apps/">แอป</a></li>
       <li><a href="/th/docs/extension/">ส่วนขยาย</a></li>
+      <li><a href="/th/docs/import/">การนำเข้า</a></li>
       <li><a href="/th/docs/cli/">บรรทัดคำสั่ง</a></li>
       <li><a href="/th/docs/sharing/">การแชร์</a></li>
       <li><a href="/th/docs/agents/">เอเจนต์และ MCP</a></li>
@@ -184,6 +185,9 @@ identity key ◄─sealed to── Vault Key (per vault and epoch) ─seals─�
 <li><strong>ประวัติถูกเก็บไว้ทั้งหมด</strong> ตู้นิรภัยที่ใช้มาหลายปีจึงมีประวัติที่ลงนามไว้กินโควตาพื้นที่จัดเก็บอยู่</li>
 </ul>
 <p>ส่วน <a href="https://git.borodutch.com/backmeupplz/plaintext/src/branch/main/DESIGN.md#known-limits">Known limits</a> ของ DESIGN.md แสดงข้อจำกัดทุกข้ออย่างละเอียด พร้อมโปรโตคอลฉบับเต็ม</p>
+
+<h2 id="related">อ่านอะไรต่อดี</h2>
+<p>กฎเดียวกันนี้ใช้เมื่อคุณ<a href="/th/docs/sharing/">แชร์รหัสผ่านกับครอบครัวหรือทีม</a> และเมื่อคุณ<a href="/th/docs/self-hosting/">รันเซิร์ฟเวอร์ตัวจัดการรหัสผ่านของคุณเอง</a></p>
     <nav class="next" aria-label="ก่อนหน้าและถัดไป"><a href="/th/docs/agents/">&larr; เอเจนต์และ MCP</a><span></span></nav>
   </article>
 </main>

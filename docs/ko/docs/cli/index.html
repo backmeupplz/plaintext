@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>명령줄 · Plaintext 문서</title>
-<meta name="description" content="macOS, Linux, Windows에 plaintext 명령줄을 설치하고, 릴리스를 확인하고, 가입하고, 항목, 보관함, 계정을 관리하고, 터미널별로 잠금 해제하고, FIDO2 보안 키를 쓰는 방법이에요.">
+<title>스크립트와 CI를 위한 명령줄(CLI) 비밀번호 관리자 · Plaintext</title>
+<meta name="description" content="macOS, Linux, Windows용 명령줄 비밀번호 관리자: 설치하고, 릴리스를 확인하고, 잠금 해제하고, 스크립트와 CI에 전용 에이전트 키를 주는 방법이에요.">
 <link rel="canonical" href="https://getplaintext.org/ko/docs/cli/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/cli/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/ko/docs/cli/">
-<meta property="og:title" content="명령줄 · Plaintext 문서">
-<meta property="og:description" content="macOS, Linux, Windows에 plaintext 명령줄을 설치하고, 릴리스를 확인하고, 가입하고, 항목, 보관함, 계정을 관리하고, 터미널별로 잠금 해제하고, FIDO2 보안 키를 쓰는 방법이에요.">
+<meta property="og:title" content="스크립트와 CI를 위한 명령줄(CLI) 비밀번호 관리자 · Plaintext">
+<meta property="og:description" content="macOS, Linux, Windows용 명령줄 비밀번호 관리자: 설치하고, 릴리스를 확인하고, 잠금 해제하고, 스크립트와 CI에 전용 에이전트 키를 주는 방법이에요.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/ko/"}, {"@type": "ListItem", "position": 2, "name": "문서", "item": "https://getplaintext.org/ko/docs/"}, {"@type": "ListItem", "position": 3, "name": "명령줄", "item": "https://getplaintext.org/ko/docs/cli/"}], "inLanguage": "ko"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/ko/"}, {"@type": "ListItem", "position": 2, "name": "문서", "item": "https://getplaintext.org/ko/docs/"}, {"@type": "ListItem", "position": 3, "name": "명령줄 비밀번호 관리자", "item": "https://getplaintext.org/ko/docs/cli/"}], "inLanguage": "ko"}
 </script>
 </head>
 <body>
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="plaintext get github|plaintext unlock|plaintext key add yubikey|ssh-keygen -Y verify|SHA256SUMS.sig">
   <div class="dochead">
     <p class="kicker" data-calm><b>문서</b> &middot; 명령줄</p>
-    <h1 data-calm>plaintext 명령으로 터미널에서 보관함을 쓸 수 있어요</h1>
-    <p data-calm>명령줄은 가입과 보관함 공유부터 에이전트와 가져오기까지 모든 것을 다루며, 비밀 키와 세션을 운영체제의 키체인에 보관해요.</p>
+    <h1 data-calm>터미널, 스크립트, CI를 위한 명령줄(CLI) 비밀번호 관리자</h1>
+    <p data-calm>명령줄은 가입과 보관함 공유부터 에이전트와 가져오기까지 모든 것을 다루며, 비밀 키와 세션을 운영체제의 키체인에 보관해요. 스크립트와 CI 작업은 내 세션 대신 전용 에이전트 키를 받아요.</p>
   </div>
   <nav class="toc" aria-label="문서">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/ko/docs/self-hosting/">자체 호스팅</a></li>
       <li><a href="/ko/docs/apps/">앱</a></li>
       <li><a href="/ko/docs/extension/">확장 프로그램</a></li>
+      <li><a href="/ko/docs/import/">가져오기</a></li>
       <li><a href="/ko/docs/cli/" aria-current="page">명령줄</a></li>
       <li><a href="/ko/docs/sharing/">공유</a></li>
       <li><a href="/ko/docs/agents/">에이전트와 MCP</a></li>
@@ -207,7 +208,10 @@ plaintext ssh-agent --approve once          <span class="c"># ask once per key i
 </tbody>
 </table>
 <p>모든 명령에는 <code>--help</code>가 있어요. <code>plaintext passwd</code>로 비밀번호를 바꿀 때는 계정 보관함에 저장된 로그인 정보도 업데이트하세요. 자동으로 업데이트되지 않아요.</p>
-    <nav class="next" aria-label="이전 및 다음"><a href="/ko/docs/extension/">&larr; 확장 프로그램</a><a href="/ko/docs/sharing/">공유 &rarr;</a></nav>
+
+<h2 id="related">다음에 읽을 문서</h2>
+<p>스크립트, CI 작업, 모델에 비밀을 넘기려면 <a href="/ko/docs/agents/">전용 비밀번호 관리자 계정을 주고</a>, 보관함을 내 컴퓨터에 두려면 <a href="/ko/docs/self-hosting/">비밀번호 관리자 서버를 직접 운영하세요</a>.</p>
+    <nav class="next" aria-label="이전 및 다음"><a href="/ko/docs/import/">&larr; 가져오기</a><a href="/ko/docs/sharing/">공유 &rarr;</a></nav>
   </article>
 </main>
 

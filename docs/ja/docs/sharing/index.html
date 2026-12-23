@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>共有 · Plaintextドキュメント</title>
-<meta name="description" content="署名付きでハッシュチェーンされたメンバー名簿のもとで、ロールと有効期限付きでPlaintextの保管庫を共有し、鍵のフィンガープリントや招待で相手を確認し、個別のアイテムを受信トレイに送り、ブラウザで復号する共有リンクを作成します。">
+<title>家族やチームとパスワードを共有する · Plaintext</title>
+<meta name="description" content="ロールと有効期限を設定した保管庫で家族やチームとパスワードを共有したり、アイテムを1つだけ送ったり、期限付きのリンクを作成したりできます。サーバーはアイテムを暗号文としてしか保存しません。">
 <link rel="canonical" href="https://getplaintext.org/ja/docs/sharing/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/sharing/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/ja/docs/sharing/">
-<meta property="og:title" content="共有 · Plaintextドキュメント">
-<meta property="og:description" content="署名付きでハッシュチェーンされたメンバー名簿のもとで、ロールと有効期限付きでPlaintextの保管庫を共有し、鍵のフィンガープリントや招待で相手を確認し、個別のアイテムを受信トレイに送り、ブラウザで復号する共有リンクを作成します。">
+<meta property="og:title" content="家族やチームとパスワードを共有する · Plaintext">
+<meta property="og:description" content="ロールと有効期限を設定した保管庫で家族やチームとパスワードを共有したり、アイテムを1つだけ送ったり、期限付きのリンクを作成したりできます。サーバーはアイテムを暗号文としてしか保存しません。">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/ja/"}, {"@type": "ListItem", "position": 2, "name": "ドキュメント", "item": "https://getplaintext.org/ja/docs/"}, {"@type": "ListItem", "position": 3, "name": "共有", "item": "https://getplaintext.org/ja/docs/sharing/"}], "inLanguage": "ja"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/ja/"}, {"@type": "ListItem", "position": 2, "name": "ドキュメント", "item": "https://getplaintext.org/ja/docs/"}, {"@type": "ListItem", "position": 3, "name": "パスワードの共有", "item": "https://getplaintext.org/ja/docs/sharing/"}], "inLanguage": "ja"}
 </script>
 </head>
 <body>
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="reader, writer, owner|--expires 30d|signed, hash-chained rosters|compare fingerprints|the key stays in the fragment">
   <div class="dochead">
     <p class="kicker" data-calm><b>ドキュメント</b> &middot; 共有</p>
-    <h1 data-calm>サーバーを信頼しなくても共有できます</h1>
-    <p data-calm>Plaintextは保管庫、個別のアイテム、リンクを共有できます。サーバーは封印されたデータを受け渡すだけで、誰かを追加することも、確認済みの相手の鍵を差し替えることも、運んでいる内容を読むこともできません。</p>
+    <h1 data-calm>サーバーを信頼せずに、家族やチームとパスワードを共有する</h1>
+    <p data-calm>Plaintextでは、保管庫全体、個別のアイテム、リンクの形でパスワードを共有できます。サーバーは封印されたデータを受け渡すだけで、誰かを追加することも、確認済みの相手の鍵を差し替えることも、運んでいる内容を読むこともできません。</p>
   </div>
   <nav class="toc" aria-label="ドキュメント">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/ja/docs/self-hosting/">セルフホスト</a></li>
       <li><a href="/ja/docs/apps/">アプリ</a></li>
       <li><a href="/ja/docs/extension/">拡張機能</a></li>
+      <li><a href="/ja/docs/import/">インポート</a></li>
       <li><a href="/ja/docs/cli/">コマンドライン</a></li>
       <li><a href="/ja/docs/sharing/" aria-current="page">共有</a></li>
       <li><a href="/ja/docs/agents/">エージェントとMCP</a></li>
@@ -141,6 +142,9 @@ plaintext vault revoke Family carol</code></pre>
 
 <h2 id="audit">監査ログ</h2>
 <p><code>plaintext vault audit VAULT</code>は、保管庫のオーナーに、エージェントによるすべての読み取りとすべての書き込みを含む、監査ログの直近1000件のエントリーを表示します。</p>
+
+<h2 id="related">次に読むページ</h2>
+<p><a href="/ja/docs/agents/">AIエージェントに保管庫への専用のアクセス権を与える</a>こともできます。共有された保管庫を支える鍵については、<a href="/ja/docs/security/">ポスト量子暗号の仕組み</a>で説明しています。</p>
     <nav class="next" aria-label="前へ・次へ"><a href="/ja/docs/cli/">&larr; コマンドライン</a><a href="/ja/docs/agents/">エージェントとMCP &rarr;</a></nav>
   </article>
 </main>

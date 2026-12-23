@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Agents en MCP · Plaintext-docs</title>
-<meta name="description" content="Geef scripts en AI-agents een eigen Plaintext-account met rollen en vervaldatums per kluis, injecteer geheimen met plaintext run en inject, en koppel Claude Code, Claude Desktop of Cursor via de MCP-server.">
+<title>Wachtwoordmanager voor AI-agents, met MCP-server · Plaintext</title>
+<meta name="description" content="Geef AI-agents en scripts eigen accounts in je wachtwoordmanager: een MCP-server voor Claude en Cursor, toegang per kluis, vervaldatums en een auditlog.">
 <link rel="canonical" href="https://getplaintext.org/nl/docs/agents/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/agents/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/nl/docs/agents/">
-<meta property="og:title" content="Agents en MCP · Plaintext-docs">
-<meta property="og:description" content="Geef scripts en AI-agents een eigen Plaintext-account met rollen en vervaldatums per kluis, injecteer geheimen met plaintext run en inject, en koppel Claude Code, Claude Desktop of Cursor via de MCP-server.">
+<meta property="og:title" content="Wachtwoordmanager voor AI-agents, met MCP-server · Plaintext">
+<meta property="og:description" content="Geef AI-agents en scripts eigen accounts in je wachtwoordmanager: een MCP-server voor Claude en Cursor, toegang per kluis, vervaldatums en een auditlog.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/nl/"}, {"@type": "ListItem", "position": 2, "name": "Docs", "item": "https://getplaintext.org/nl/docs/"}, {"@type": "ListItem", "position": 3, "name": "Agents en MCP", "item": "https://getplaintext.org/nl/docs/agents/"}], "inLanguage": "nl"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/nl/"}, {"@type": "ListItem", "position": 2, "name": "Docs", "item": "https://getplaintext.org/nl/docs/"}, {"@type": "ListItem", "position": 3, "name": "Wachtwoordmanager voor AI-agents", "item": "https://getplaintext.org/nl/docs/agents/"}], "inLanguage": "nl"}
 </script>
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "TechArticle", "headline": "Geef een AI-agent beperkte toegang tot één geheim via MCP met Plaintext", "description": "Maak een beperkte Plaintext-agent aan, voer opdrachten uit via MCP zonder wachtwoorden te tonen, maak kindsleutels voor één item en draai een organisator blind, getest op 2026-12-22 met Plaintext v0.1.12.", "dateModified": "2026-12-22", "url": "https://getplaintext.org/nl/docs/agents/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "nl"}
@@ -97,8 +97,8 @@
 <main id="main" class="docs" data-say="pt://Infra/Prod DB/password|plaintext run -- ./migrate|plaintext mcp|run_with_secrets|request_access">
   <div class="dochead">
     <p class="kicker" data-calm><b>docs</b> &middot; agents en mcp</p>
-    <h1 data-calm>Scripts en AI-agents krijgen een eigen account</h1>
-    <p data-calm>Plaintext geeft AI-agents eigen accounts met rollen per kluis, optionele tagbereiken en een vervaldatum, zodat een agent alleen sleutels bezit voor de kluizen die je met hem deelt. Getest op 2026-12-22 met Plaintext v0.1.12 initialiseerde een tag-beperkte agent MCP in 19.6 ms, voerde een opdracht uit met geïnjecteerd en geschoond geheim in 32.7 ms en werd geblokkeerd voor ongedeelde kluizen.</p>
+    <h1 data-calm>Een wachtwoordmanager voor AI-agents, met een eigen account voor elke agent en een MCP-server</h1>
+    <p data-calm>Plaintext is een wachtwoordmanager die AI-agents eigen accounts geeft met rollen per kluis, optionele tagbereiken en een vervaldatum, zodat een agent alleen sleutels bezit voor de kluizen die je met hem deelt. Getest op 2026-12-22 met Plaintext v0.1.12 initialiseerde een tag-beperkte agent MCP in 19.6 ms, voerde een opdracht uit met geïnjecteerd en geschoond geheim in 32.7 ms en werd geblokkeerd voor ongedeelde kluizen.</p>
   </div>
   <nav class="toc" aria-label="Docs">
     <ol>
@@ -106,6 +106,7 @@
       <li><a href="/nl/docs/self-hosting/">Zelf hosten</a></li>
       <li><a href="/nl/docs/apps/">Apps</a></li>
       <li><a href="/nl/docs/extension/">Extensie</a></li>
+      <li><a href="/nl/docs/import/">Importeren</a></li>
       <li><a href="/nl/docs/cli/">Opdrachtregel</a></li>
       <li><a href="/nl/docs/sharing/">Delen</a></li>
       <li><a href="/nl/docs/agents/" aria-current="page">Agents en MCP</a></li>
@@ -192,6 +193,9 @@ plaintext agent rm deploy-bot</code></pre>
 <h2 id="boundary">Waar de grens ligt</h2>
 <p>Geheimen buiten de antwoorden van het model houden voorkomt lekken per ongeluk; het is geen muur tegen een model dat een geheim wil hebben, want een commando kan een geheim omvormen voordat het wordt geprint. De echte grens is welke kluizen het agentaccount kan lezen, dus geef elke agent alleen de kluizen die hij nodig heeft, met een vervaldatum. Elke leesactie en elke schrijfactie van een agent staat in het auditlog van de kluis (<code>plaintext vault audit Infra</code>).</p>
 <p>Een agent leent nooit je sessie. Je ontgrendelde opdrachtregel werkt alleen in de terminal waarin je hem hebt ontgrendeld, dus commando’s die een AI-tool uitvoert, zonder terminal, kunnen daarlangs niet bij je kluizen. Een model met een shell op dezelfde machine en als dezelfde gebruiker kan nog steeds de sleutelhanger en bestanden van die gebruiker lezen, dus draai agents onder een eigen OS-gebruiker of in een container.</p>
+
+<h2 id="related">Hoe nu verder</h2>
+<p>De opdrachten hier horen bij <a href="/nl/docs/cli/">de wachtwoordmanager voor de opdrachtregel</a>, en onder <a href="/nl/docs/security/">Zo werkt de post-kwantum versleuteling</a> lees je over de sleutels achter de toegang van een agent.</p>
     <nav class="next" aria-label="Vorige en volgende"><a href="/nl/docs/sharing/">&larr; Delen</a><a href="/nl/docs/security/">Beveiligingsmodel &rarr;</a></nav>
   </article>
 </main>

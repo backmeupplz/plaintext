@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>浏览器扩展 · Plaintext 文档</title>
-<meta name="description" content="适用于 Chrome 和 Firefox 的 Plaintext 扩展在 WebAssembly 中运行 Rust 核心，只在匹配的网站上填充登录信息，并可用密码、安全密钥、Touch ID 或 Windows Hello 解锁。">
+<title>适用于 Chrome、Edge 和 Safari 的密码管理器扩展 · Plaintext</title>
+<meta name="description" content="Plaintext 的密码管理器扩展可在 Chrome、Edge、Brave 和 Safari 中填充登录信息，而且只在匹配的网站上填充。在 Safari 中，它通过 Mac 应用工作。">
 <link rel="canonical" href="https://getplaintext.org/zh-hans/docs/extension/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/extension/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/zh-hans/docs/extension/">
-<meta property="og:title" content="浏览器扩展 · Plaintext 文档">
-<meta property="og:description" content="适用于 Chrome 和 Firefox 的 Plaintext 扩展在 WebAssembly 中运行 Rust 核心，只在匹配的网站上填充登录信息，并可用密码、安全密钥、Touch ID 或 Windows Hello 解锁。">
+<meta property="og:title" content="适用于 Chrome、Edge 和 Safari 的密码管理器扩展 · Plaintext">
+<meta property="og:description" content="Plaintext 的密码管理器扩展可在 Chrome、Edge、Brave 和 Safari 中填充登录信息，而且只在匹配的网站上填充。在 Safari 中，它通过 Mac 应用工作。">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/zh-hans/"}, {"@type": "ListItem", "position": 2, "name": "文档", "item": "https://getplaintext.org/zh-hans/docs/"}, {"@type": "ListItem", "position": 3, "name": "浏览器扩展", "item": "https://getplaintext.org/zh-hans/docs/extension/"}], "inLanguage": "zh-Hans"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/zh-hans/"}, {"@type": "ListItem", "position": 2, "name": "文档", "item": "https://getplaintext.org/zh-hans/docs/"}, {"@type": "ListItem", "position": 3, "name": "密码管理器扩展", "item": "https://getplaintext.org/zh-hans/docs/extension/"}], "inLanguage": "zh-Hans"}
 </script>
 </head>
 <body>
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="WebAssembly, the same core|eTLD+1 matching|https logins never fill on http|storage.session">
   <div class="dochead">
     <p class="kicker" data-calm><b>文档</b> &middot; 浏览器扩展</p>
-    <h1 data-calm>浏览器扩展在 Chrome 和 Firefox 中为你填充登录信息</h1>
-    <p data-calm>扩展运行的是与命令行相同的 Plaintext 客户端，被编译为 WebAssembly，因此它和其他所有客户端一样进行验证、合并并防范回滚。JavaScript 只负责传输字节和绘制弹出窗口。</p>
+    <h1 data-calm>适用于 Chrome、Edge 和 Safari 的密码管理器扩展</h1>
+    <p data-calm>Plaintext 的扩展运行的是与命令行相同的密码管理器客户端，只是编译成了 WebAssembly，因此它在验证、合并和防回滚方面与其他所有客户端完全一致。JavaScript 只负责传递字节和绘制弹出窗口。在 Safari 中，这些工作改由 Mac 上的 Plaintext 应用完成，前提是你已通过 Touch ID 或 Mac 的密码确认。</p>
   </div>
   <nav class="toc" aria-label="文档">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/zh-hans/docs/self-hosting/">自托管</a></li>
       <li><a href="/zh-hans/docs/apps/">应用</a></li>
       <li><a href="/zh-hans/docs/extension/" aria-current="page">浏览器扩展</a></li>
+      <li><a href="/zh-hans/docs/import/">导入</a></li>
       <li><a href="/zh-hans/docs/cli/">命令行</a></li>
       <li><a href="/zh-hans/docs/sharing/">共享</a></li>
       <li><a href="/zh-hans/docs/agents/">智能体与 MCP</a></li>
@@ -134,7 +135,10 @@
 
 <h2 id="locking">锁定</h2>
 <p>扩展会在你选择的空闲时间后锁定（默认十分钟），浏览器关闭时也会锁定。从扩展中锁定也会结束服务器上的会话。关闭浏览器做不到这一点，所以该令牌会按服务器的时间表失效，但它的任何副本都不会留在设备上。例外是安全密钥自己的会话：锁定不会影响它，其令牌会保留在扩展的存储中，用安全密钥的输出封装，直到你从扩展中移除该安全密钥或账户为止。</p>
-    <nav class="next" aria-label="上一页和下一页"><a href="/zh-hans/docs/apps/">&larr; 应用</a><a href="/zh-hans/docs/cli/">命令行 &rarr;</a></nav>
+
+<h2 id="related">接下来看什么</h2>
+<p>接下来，你可以<a href="/zh-hans/docs/apps/">获取适用于手机和电脑的密码管理器应用</a>，或<a href="/zh-hans/docs/import/">从 1Password 或 Bitwarden 迁移你的密码</a>。</p>
+    <nav class="next" aria-label="上一页和下一页"><a href="/zh-hans/docs/apps/">&larr; 应用</a><a href="/zh-hans/docs/import/">导入 &rarr;</a></nav>
   </article>
 </main>
 

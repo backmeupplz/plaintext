@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>共享 · Plaintext 文档</title>
-<meta name="description" content="在经过签名、以哈希链相连的成员名单下，按角色和有效期共享 Plaintext 保险库，通过密钥指纹或邀请验证他人，把单个项目发送到收件箱，并创建在浏览器中解密的共享链接。">
+<title>与家人或团队共享密码 · Plaintext</title>
+<meta name="description" content="通过带角色和有效期的保险库与家人或团队共享密码，发送单个项目，或创建会过期的链接。服务器只以密文形式存储这些项目。">
 <link rel="canonical" href="https://getplaintext.org/zh-hans/docs/sharing/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/sharing/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/zh-hans/docs/sharing/">
-<meta property="og:title" content="共享 · Plaintext 文档">
-<meta property="og:description" content="在经过签名、以哈希链相连的成员名单下，按角色和有效期共享 Plaintext 保险库，通过密钥指纹或邀请验证他人，把单个项目发送到收件箱，并创建在浏览器中解密的共享链接。">
+<meta property="og:title" content="与家人或团队共享密码 · Plaintext">
+<meta property="og:description" content="通过带角色和有效期的保险库与家人或团队共享密码，发送单个项目，或创建会过期的链接。服务器只以密文形式存储这些项目。">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/zh-hans/"}, {"@type": "ListItem", "position": 2, "name": "文档", "item": "https://getplaintext.org/zh-hans/docs/"}, {"@type": "ListItem", "position": 3, "name": "共享", "item": "https://getplaintext.org/zh-hans/docs/sharing/"}], "inLanguage": "zh-Hans"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/zh-hans/"}, {"@type": "ListItem", "position": 2, "name": "文档", "item": "https://getplaintext.org/zh-hans/docs/"}, {"@type": "ListItem", "position": 3, "name": "共享密码", "item": "https://getplaintext.org/zh-hans/docs/sharing/"}], "inLanguage": "zh-Hans"}
 </script>
 </head>
 <body>
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="reader, writer, owner|--expires 30d|signed, hash-chained rosters|compare fingerprints|the key stays in the fragment">
   <div class="dochead">
     <p class="kicker" data-calm><b>文档</b> &middot; 共享</p>
-    <h1 data-calm>你无需信任服务器，也可以放心共享</h1>
-    <p data-calm>Plaintext 共享保险库、单个项目和链接的方式，让服务器只负责转发封装好的数据，既无法添加任何人，也无法替换你已验证过的人的密钥，也无法读取它所传递的内容。</p>
+    <h1 data-calm>无需信任服务器，即可与家人或团队共享密码</h1>
+    <p data-calm>Plaintext 让你能以整个保险库、单个项目和链接的形式共享密码，服务器只负责转发封装好的数据，既无法添加任何人，也无法替换你已验证过的人的密钥，也无法读取它所传递的内容。</p>
   </div>
   <nav class="toc" aria-label="文档">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/zh-hans/docs/self-hosting/">自托管</a></li>
       <li><a href="/zh-hans/docs/apps/">应用</a></li>
       <li><a href="/zh-hans/docs/extension/">浏览器扩展</a></li>
+      <li><a href="/zh-hans/docs/import/">导入</a></li>
       <li><a href="/zh-hans/docs/cli/">命令行</a></li>
       <li><a href="/zh-hans/docs/sharing/" aria-current="page">共享</a></li>
       <li><a href="/zh-hans/docs/agents/">智能体与 MCP</a></li>
@@ -141,6 +142,9 @@ plaintext vault revoke Family carol</code></pre>
 
 <h2 id="audit">审计日志</h2>
 <p><code>plaintext vault audit VAULT</code> 会向保险库的所有者显示其审计日志中最近的一千条记录，包括智能体的每次读取，以及所有的写入。</p>
+
+<h2 id="related">接下来看什么</h2>
+<p>你还可以<a href="/zh-hans/docs/agents/">为 AI 智能体提供它自己的保险库访问权限</a>，而<a href="/zh-hans/docs/security/">后量子加密的工作原理</a>解释了共享保险库背后的密钥。</p>
     <nav class="next" aria-label="上一页和下一页"><a href="/zh-hans/docs/cli/">&larr; 命令行</a><a href="/zh-hans/docs/agents/">智能体与 MCP &rarr;</a></nav>
   </article>
 </main>

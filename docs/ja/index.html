@@ -167,7 +167,7 @@
         <h2>パスワードは家族と共有して、一人ひとりのログインはプライベートに保てます。</h2>
         <p class="lead">家族それぞれが自分のアカウントを持ち、Netflixや銀行、子どもの学校など、みんなで使うログインは家族の保管庫で共有します。各自に見えるのは、オーナー、編集者、閲覧者のいずれかとして共有された保管庫だけです。誰かが抜けると保管庫には新しい鍵が設定されるため、それ以降に追加されたものはその人に届きません。</p>
         <p>Plaintext Cloudでは一人ひとりが自分のプランを持つため、4人家族なら合計で<span class="nw">年13.96ドル</span>です。自分のサーバーなら、全員が招待を受けて無料で参加できます。忘れたパスワードは誰にもリセットできず、私たちにもできません。そのため、一人ひとりの緊急キット（シークレットキーとパスワードを書き込む欄が載ったページ）を印刷して、安全な場所に保管してください。</p>
-        <p>内部では、署名付きでハッシュチェーンされたメンバー名簿によって、各デバイスはサーバーを信頼することなく、誰がその保管庫のメンバーかを確認できます。1つのアイテムへのリンクを<span class="nw">30日</span>以内の有効期限付きで送ることもでき、その鍵はリンクのうちサーバーが決して見ない部分に保持されます。<a href="/ja/docs/sharing/">共有のドキュメント</a></p>
+        <p>内部では、署名付きでハッシュチェーンされたメンバー名簿によって、各デバイスはサーバーを信頼することなく、誰がその保管庫のメンバーかを確認できます。1つのアイテムへのリンクを<span class="nw">30日</span>以内の有効期限付きで送ることもでき、その鍵はリンクのうちサーバーが決して見ない部分に保持されます。<a href="/ja/docs/sharing/">家族やチームとパスワードを共有する方法</a></p>
       </div>
       <div class="roster card" data-calm data-reveal aria-hidden="true">
         <div class="roster-head"><strong>家族</strong><span>名簿 v7 · 署名済み</span></div>
@@ -186,7 +186,7 @@
     <div class="wrap">
       <div class="head" data-calm data-reveal>
         <h2>Plaintextをお使いのすべてのデバイスに入れれば、保管庫がどこへでもついてきます。</h2>
-        <p>どのアプリも同じオープンソースのRustコアで動くため、どれも同じ方法で保管庫を検証します。新しいデバイスには、すでに使っているデバイスでコードをスキャンするか、シークレットキーとパスワードを入力してサインインします。</p>
+        <p>どのアプリも同じオープンソースのRustコアで動くため、どれも同じ方法で保管庫を検証します。新しいデバイスには、すでに使っているデバイスでコードをスキャンするか、シークレットキーとパスワードを入力してサインインします。<a href="/ja/docs/apps/">パスワード管理アプリ</a>のガイドでは、それぞれのロック解除の方法とログインの入力方法を紹介しています。</p>
       </div>
       <!-- One card per channel. The hero button copies data-label, data-sub and the [data-go] link of the
            first live card for the visitor's device (landing.js), so going live is adding that link here.
@@ -227,7 +227,7 @@
         </li>
         <li class="get card" id="get-extension" data-os="extension" data-label="ブラウザに追加" data-sub="ブラウザのアドオンストアで無料">
           <h3>Chrome、Edge、Brave</h3>
-          <p>ブラウザ拡張機能は、BraveなどのChromiumベースのブラウザもインストール元にしているChrome ウェブストアと、Microsoft Edge向けのMicrosoft Edge アドオンで公開しています。Firefox版は、Mozillaの審査が終わり次第公開します。Macでは、App StoreのアプリにSafari機能拡張が最初から含まれています。</p>
+          <p>ブラウザ拡張機能は、BraveなどのChromiumベースのブラウザもインストール元にしているChrome ウェブストアと、Microsoft Edge向けのMicrosoft Edge アドオンで公開しています。Firefox版は、Mozillaの審査が終わり次第公開します。Macでは、App StoreのアプリにSafari機能拡張が最初から含まれています。<a href="/ja/docs/extension/">パスワードマネージャーの拡張機能がログインを入力する仕組み</a>は、ドキュメントで説明しています。</p>
           <a class="btn primary" data-go data-browser="chrome" href="https://chromewebstore.google.com/detail/gnnkojaoiihmpgkdnoakmeoiolfecnho">Chromeに追加</a> <a class="btn" data-go data-browser="edge" href="https://microsoftedge.microsoft.com/addons/detail/iifgpbmpdfbmkfomjldgpdnhejollefe">Edgeに追加</a>
         </li>
         <li class="get card" id="get-cli" data-os="cli">
@@ -289,7 +289,7 @@
               <tr><th scope="row">通信</th><td>HTTPSで最初に提示されるX25519MLKEM768鍵交換</td></tr>
             </tbody>
           </table>
-          <p class="note">例外が4つあり、セキュリティガイドに記載しています。FIDO2セキュリティキーとウェブサイトのパスキーは、ハードウェアやサイトが求める従来のアルゴリズムを使います。鍵のフィンガープリントは、読み上げられる短さに抑えています。また<span class="nw">128ビット</span>のシークレットキーは、量子コンピューターを使う攻撃者に対しておよそ64ビットの強度を保ち、それにパスワードの強度が加わります。<a href="/ja/docs/security/#post-quantum">セキュリティドキュメントのポスト量子暗号の項目</a></p>
+          <p class="note">例外が4つあり、セキュリティガイドに記載しています。FIDO2セキュリティキーとウェブサイトのパスキーは、ハードウェアやサイトが求める従来のアルゴリズムを使います。鍵のフィンガープリントは、読み上げられる短さに抑えています。また<span class="nw">128ビット</span>のシークレットキーは、量子コンピューターを使う攻撃者に対しておよそ64ビットの強度を保ち、それにパスワードの強度が加わります。<a href="/ja/docs/security/#post-quantum">ポスト量子暗号の仕組み</a></p>
         </div>
       </details>
     </div>
@@ -299,7 +299,7 @@
   <section class="steps" id="start">
     <div class="wrap">
       <div class="head" data-calm data-reveal><h2>Plaintextはブラウザですぐに、数分で試せます。</h2></div>
-      <ol data-calm data-reveal><li class="card"><h3>登録して緊急キットを保存</h3><p>ウェブアプリを開いてパスワードを決めると、デバイスがシークレットキーを作成します。誰にもリセットできないので、緊急キットは安全な場所に保存してください。</p></li><li class="card"><h3>今の保管庫をそのまま持ってくる</h3><p>一から始める必要はありません。ウェブアプリは1Password、Bitwarden、CSVファイルからインポートでき、コマンドラインはCredential Exchangeも読み込めます。</p></li><li class="card"><h3>スマートフォンとパソコンを追加</h3><p>ほかのデバイスにアプリをインストールし、すでに使っているデバイスと新しいデバイスの間でコードをスキャンしてサインインします。シークレットキーを入力する必要は一切ありません。</p></li></ol>
+      <ol data-calm data-reveal><li class="card"><h3>登録して緊急キットを保存</h3><p>ウェブアプリを開いてパスワードを決めると、デバイスがシークレットキーを作成します。誰にもリセットできないので、緊急キットは安全な場所に保存してください。</p></li><li class="card"><h3>今の保管庫をそのまま持ってくる</h3><p>一から始める必要はありません。どのアプリも1Password、Bitwarden、CSVファイルからインポートできます。詳しい手順と引き継がれる内容は、<a href="/ja/docs/import/">1PasswordやBitwardenからの移行</a>ガイドにまとめています。</p></li><li class="card"><h3>スマートフォンとパソコンを追加</h3><p>ほかのデバイスにアプリをインストールし、すでに使っているデバイスと新しいデバイスの間でコードをスキャンしてサインインします。シークレットキーを入力する必要は一切ありません。</p></li></ol>
       <div class="ctas" data-calm>
         <a class="btn primary lg" href="/app/">ブラウザで無料で試す <span class="arrow" aria-hidden="true">→</span></a>
       </div>
@@ -327,7 +327,7 @@
         <h2>1つのDockerコマンドで、自宅の小さなマシンが自分のサーバーになります。</h2>
         <p class="lead">サーバーはSQLiteを使う単一の静的Rustバイナリで、ほかに面倒を見るべきサービスはありません。小さなVPSや自宅の余ったパソコンで十分です。DockerイメージはGitHubのレジストリからも、Docker Hubから<code>backmeupplz/plaintext-server</code>としても取得でき、amd64とarm64の両方で動きます。自分のドメイン、LAN、Tailscaleの名前のいずれかでHTTPSの背後に置き、そのアドレスを指定してください。TrueNASではコミュニティアプリに含まれており、UmbrelではPlaintextのコミュニティアプリストアを追加すればワンクリックでインストールできます。</p>
         <p>最初に登録したアカウントが管理者になり、セットアップコードを入力する必要はありません。それ以降の人は招待で参加します。サーバーは1時間ごとにデータベースの一貫したコピーも書き出すため、ボリュームを普通にバックアップするだけで、常にデータベース全体が含まれます。</p>
-        <p><a href="/ja/docs/self-hosting/">セルフホストのガイド</a></p>
+        <p><a href="/ja/docs/self-hosting/">自分のパスワードマネージャーサーバーを運用する方法</a></p>
       </div>
       <div class="term card" data-calm data-reveal>
         <div class="term-bar"><i></i><i></i><i></i><span>自分のサーバー</span><button class="copy" type="button" data-copy-label="コピー" data-copied-label="コピーしました" data-copy="docker run -d --name plaintext -v plaintext:/data -p 127.0.0.1:8080:8080 \
@@ -350,7 +350,7 @@
         <div class="split" role="tabpanel" id="panel-cli" aria-labelledby="tab-cli">
           <div class="prose">
             <p class="lead">plaintextコマンドは、シークレットキーとセッションをシステムのキーチェーンに保存します。macOSとLinuxでは、<span class="nw">12時間</span>のロック解除がsudoと同じようにそのターミナルだけに限定されるため、スクリプトが便乗することはできません。複数のサーバー、FIDO2セキュリティキー、署名付きリリースにも対応しています。</p>
-            <p><a href="/ja/docs/cli/">コマンドラインのドキュメント</a></p>
+            <p><a href="/ja/docs/cli/">コマンドラインのパスワードマネージャーの仕組み</a></p>
           </div>
           <div class="term card">
             <div class="term-bar"><i></i><i></i><i></i><span>ターミナル</span></div>
@@ -360,7 +360,7 @@
         <div class="split" role="tabpanel" id="panel-agents" aria-labelledby="tab-agents">
           <div class="prose">
             <p class="lead">AIエージェントごとに、ロール、有効期限、監査ログに記録される読み取りを備えた専用アカウントを用意できます。シークレットの注入とplaintext mcpを使えば、値をモデルのコンテキストに入れずに、ツールがシークレットを使って動作できます。ただし、コマンドを実行するモデルは、自分の保管庫にあるものには何でも手が届くため、必要な保管庫だけを共有してください。</p>
-            <p><a href="/ja/docs/agents/">エージェントのドキュメント</a></p>
+            <p><a href="/ja/docs/agents/">AIエージェント向けパスワードマネージャーの仕組み</a></p>
           </div>
           <div class="term card">
             <div class="term-bar"><i></i><i></i><i></i><span>ターミナル</span></div>
@@ -400,7 +400,7 @@
   <section id="faq">
     <div class="wrap">
       <div class="head" data-calm><h2>よくある質問</h2></div>
-      <div class="faq" data-calm><details><summary>Plaintextはもう使えますか？</summary><p>Plaintextは新しく、まだ開発初期の段階ですが、毎日使うことができます。iPhone、iPad、Mac向けのアプリは<a href="https://apps.apple.com/app/id6840159660">App Store</a>で、Androidアプリは<a href="https://play.google.com/store/apps/details?id=com.borodutch.plaintext">Google Play</a>で公開されており、ウェブアプリ、コマンドライン、サーバーは動作し、エンドツーエンドでテストされています。WindowsとLinuxのアプリはリリースごとに提供され、ブラウザ拡張機能は<a href="https://chromewebstore.google.com/detail/gnnkojaoiihmpgkdnoakmeoiolfecnho">Chrome ウェブストア</a>と<a href="https://microsoftedge.microsoft.com/addons/detail/iifgpbmpdfbmkfomjldgpdnhejollefe">Microsoft Edge アドオン</a>で公開中です。Firefox版も続いて公開します。</p></details><details><summary>家族みんなで使えますか？</summary><p>はい。家族それぞれが自分のアカウントを持ち、家族の保管庫を一人ひとりとオーナー、編集者、閲覧者のいずれかとして共有します。Plaintext Cloudではアカウントごとにプランがあり、自分のサーバーなら全員が招待を受けて無料で参加できます。誰かを外すと保管庫には新しい鍵が設定されるため、その人は抜けたあとに追加されたものを読めません。</p></details><details><summary>パスワードを忘れたり、シークレットキーをなくしたりしたらどうなりますか？</summary><p>そうなったときにお手伝いできればよいのですが、管理者を含め、誰にもアカウントを復旧することはできません。Plaintextには鍵の預託もバックドアもないため、パスワードを失うか、シークレットキーとすべてのデバイスを両方とも失うと、保管庫は失われます。緊急キットは必ず安全な場所に保存してください。</p></details><details><summary>なぜ今、ポスト量子セキュリティを気にする必要があるのですか？</summary><p>今日コピーされた暗号化データベースは、量子コンピューターが従来の鍵を破れるようになるまで保管しておくことができます。Plaintextは<span class="nw">X25519</span>と<span class="nw">ML-KEM-768</span>（<span class="nw">FIPS 203</span>）、<span class="nw">Ed25519</span>と<span class="nw">ML-DSA-65</span>（<span class="nw">FIPS 204</span>）を組み合わせているため、従来の暗号と<span class="nw">ポスト量子</span>暗号の両方が破られない限り、保管庫は今も将来も安全です。</p></details><details><summary>乗り換えるとき、パスワードを持ち出せますか？</summary><p>はい、データはいつでも自由に移せます。保管庫は、Plaintext Cloudのプランが切れて読み取り専用になったあとでも、いつでも標準的な暗号化されていないBitwarden JSONにエクスポートできます。好きなときに、同じオープンソースのサーバーを自分のマシンで動かすこともできます。</p></details><details><summary>本当にオープンソースですか？コードを確認できますか？</summary><p>はい。プロジェクト全体がMITライセンスで、コードはgit.borodutch.comにあり、GitHubにミラーがあります。すべてのクライアントが1つのRustコアを共有しているので、読むべきプロトコル実装は1つだけです。DESIGN.mdには、プロトコルの全体像と既知の限界がまとめられています。</p></details><details><summary>PlaintextはBitwardenや1Passwordと何が違うのですか？</summary><p>Plaintextは、ハイブリッドな<span class="nw">ポスト量子</span>暗号、サーバーが敵に回るかもしれないという前提の設計、自分で運用できるMITライセンスのサーバーを兼ね備えています。1Passwordと同じようにパスワードに<span class="nw">128ビット</span>のシークレットキーを加え、ScarlataらがBitwardenに見つけたプロトコルの欠陥にも対処しており、どちらからも保管庫をインポートできます。<a href="#compare">上の比較表</a>では、両者がまだ先を行っている点も紹介しています。</p></details><details><summary>1PasswordやBitwardenから乗り換えるにはどうすればよいですか？</summary><p>1Passwordからは1PUXファイルとして、BitwardenからはJSONとして保管庫をエクスポートし、ウェブアプリか<code>plaintext import</code>でインポートします。ログイン、カード、メモ、ワンタイムコードが引き継がれ、納得できるまで以前のアプリを使い続けることもできます。</p></details></div>
+      <div class="faq" data-calm><details><summary>Plaintextはもう使えますか？</summary><p>Plaintextは新しく、まだ開発初期の段階ですが、毎日使うことができます。iPhone、iPad、Mac向けのアプリは<a href="https://apps.apple.com/app/id6840159660">App Store</a>で、Androidアプリは<a href="https://play.google.com/store/apps/details?id=com.borodutch.plaintext">Google Play</a>で公開されており、ウェブアプリ、コマンドライン、サーバーは動作し、エンドツーエンドでテストされています。WindowsとLinuxのアプリはリリースごとに提供され、ブラウザ拡張機能は<a href="https://chromewebstore.google.com/detail/gnnkojaoiihmpgkdnoakmeoiolfecnho">Chrome ウェブストア</a>と<a href="https://microsoftedge.microsoft.com/addons/detail/iifgpbmpdfbmkfomjldgpdnhejollefe">Microsoft Edge アドオン</a>で公開中です。Firefox版も続いて公開します。</p></details><details><summary>家族みんなで使えますか？</summary><p>はい。家族それぞれが自分のアカウントを持ち、家族の保管庫を一人ひとりとオーナー、編集者、閲覧者のいずれかとして共有します。Plaintext Cloudではアカウントごとにプランがあり、自分のサーバーなら全員が招待を受けて無料で参加できます。誰かを外すと保管庫には新しい鍵が設定されるため、その人は抜けたあとに追加されたものを読めません。</p></details><details><summary>パスワードを忘れたり、シークレットキーをなくしたりしたらどうなりますか？</summary><p>そうなったときにお手伝いできればよいのですが、管理者を含め、誰にもアカウントを復旧することはできません。Plaintextには鍵の預託もバックドアもないため、パスワードを失うか、シークレットキーとすべてのデバイスを両方とも失うと、保管庫は失われます。緊急キットは必ず安全な場所に保存してください。</p></details><details><summary>なぜ今、ポスト量子セキュリティを気にする必要があるのですか？</summary><p>今日コピーされた暗号化データベースは、量子コンピューターが従来の鍵を破れるようになるまで保管しておくことができます。Plaintextは<span class="nw">X25519</span>と<span class="nw">ML-KEM-768</span>（<span class="nw">FIPS 203</span>）、<span class="nw">Ed25519</span>と<span class="nw">ML-DSA-65</span>（<span class="nw">FIPS 204</span>）を組み合わせているため、従来の暗号と<span class="nw">ポスト量子</span>暗号の両方が破られない限り、保管庫は今も将来も安全です。</p></details><details><summary>乗り換えるとき、パスワードを持ち出せますか？</summary><p>はい、データはいつでも自由に移せます。保管庫は、Plaintext Cloudのプランが切れて読み取り専用になったあとでも、いつでも標準的な暗号化されていないBitwarden JSONにエクスポートできます。好きなときに、同じオープンソースのサーバーを自分のマシンで動かすこともできます。</p></details><details><summary>本当にオープンソースですか？コードを確認できますか？</summary><p>はい。プロジェクト全体がMITライセンスで、コードはgit.borodutch.comにあり、GitHubにミラーがあります。すべてのクライアントが1つのRustコアを共有しているので、読むべきプロトコル実装は1つだけです。DESIGN.mdには、プロトコルの全体像と既知の限界がまとめられています。</p></details><details><summary>PlaintextはBitwardenや1Passwordと何が違うのですか？</summary><p>Plaintextは、ハイブリッドな<span class="nw">ポスト量子</span>暗号、サーバーが敵に回るかもしれないという前提の設計、自分で運用できるMITライセンスのサーバーを兼ね備えています。1Passwordと同じようにパスワードに<span class="nw">128ビット</span>のシークレットキーを加え、ScarlataらがBitwardenに見つけたプロトコルの欠陥にも対処しており、どちらからも保管庫をインポートできます。<a href="#compare">上の比較表</a>では、両者がまだ先を行っている点も紹介しています。</p></details><details><summary>1PasswordやBitwardenから乗り換えるにはどうすればよいですか？</summary><p>1Passwordからは1PUXファイルとして、BitwardenからはJSONとして保管庫をエクスポートし、いずれかのアプリか<code>plaintext import</code>でインポートします。ログイン、カード、メモ、ワンタイムコードが引き継がれ、納得できるまで以前のアプリを使い続けることもできます。すべての手順は<a href="/ja/docs/import/">インポートガイド</a>にあります。</p></details></div>
     </div>
   </section>
 
@@ -411,7 +411,7 @@
       <div class="ctas">
         <a class="btn primary lg get-btn" href="#download" data-get><span class="get-text"><span class="get-label">Plaintextをダウンロード</span><span class="get-sub">お使いのすべてのデバイスに</span></span><span class="arrow" aria-hidden="true">→</span></a>
       </div>
-      <p class="final-more"><a href="#download">すべてのデバイスを見る</a>か、<a href="/ja/docs/">ドキュメントを読む</a>ことができます。</p>
+      <p class="final-more"><a href="#download">すべてのデバイスを見る</a>か、<a href="/ja/docs/">パスワードマネージャーの設定方法を読む</a>ことができます。</p>
       <div class="install"><button class="copy" type="button" data-copy-label="コピー" data-copied-label="コピーしました" data-copy="curl -fsSL https://getplaintext.org/install | sh"><code>curl -fsSL https://getplaintext.org/install | sh</code></button></div>
     </div>
     <div class="stage band"></div>

@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Modelo de segurança · Documentação do Plaintext</title>
-<meta name="description" content="O modelo de ameaças e a criptografia do Plaintext: um servidor hostil, senha mais chave secreta de 128 bits, selagem híbrida X25519 + ML-KEM-768, assinaturas Ed25519 + ML-DSA-65, XChaCha20-Poly1305 e os limites conhecidos.">
+<title>Como funciona um gerenciador de senhas pós-quântico · Plaintext</title>
+<meta name="description" content="O Plaintext, gerenciador de senhas pós-quântico, trata o servidor como hostil: modelo de ameaças, chaves, selagem híbrida X25519 + ML-KEM-768 e limites conhecidos.">
 <link rel="canonical" href="https://getplaintext.org/pt-br/docs/security/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/security/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/pt-br/docs/security/">
-<meta property="og:title" content="Modelo de segurança · Documentação do Plaintext">
-<meta property="og:description" content="O modelo de ameaças e a criptografia do Plaintext: um servidor hostil, senha mais chave secreta de 128 bits, selagem híbrida X25519 + ML-KEM-768, assinaturas Ed25519 + ML-DSA-65, XChaCha20-Poly1305 e os limites conhecidos.">
+<meta property="og:title" content="Como funciona um gerenciador de senhas pós-quântico · Plaintext">
+<meta property="og:description" content="O Plaintext, gerenciador de senhas pós-quântico, trata o servidor como hostil: modelo de ameaças, chaves, selagem híbrida X25519 + ML-KEM-768 e limites conhecidos.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -77,7 +77,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://getplaintext.org/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/pt-br/"}, {"@type": "ListItem", "position": 2, "name": "Documentação", "item": "https://getplaintext.org/pt-br/docs/"}, {"@type": "ListItem", "position": 3, "name": "Modelo de segurança", "item": "https://getplaintext.org/pt-br/docs/security/"}], "inLanguage": "pt-BR"}
+{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/pt-br/"}, {"@type": "ListItem", "position": 2, "name": "Documentação", "item": "https://getplaintext.org/pt-br/docs/"}, {"@type": "ListItem", "position": 3, "name": "Modelo de segurança pós-quântico", "item": "https://getplaintext.org/pt-br/docs/security/"}], "inLanguage": "pt-BR"}
 </script>
 </head>
 <body>
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="X25519 + ML-KEM-768|Ed25519 + ML-DSA-65|Argon2id(m=64 MiB, t=3, p=1)|XChaCha20-Poly1305|HKDF-SHA256|nao ha pre-login para rebaixar">
   <div class="dochead">
     <p class="kicker" data-calm><b>documentação</b> &middot; modelo de segurança</p>
-    <h1 data-calm>O Plaintext foi feito para um servidor em que você não confia</h1>
-    <p data-calm>O Plaintext parte do princípio de que o servidor é hostil, e não apenas de que o banco de dados dele pode vazar. O servidor pode mentir em qualquer resposta, reenviar dados antigos, descartar ou reordenar itens, distribuir chaves públicas erradas e registrar tudo o que recebe, e nada disso deve chegar aos seus segredos.</p>
+    <h1 data-calm>Como funciona um gerenciador de senhas pós-quântico quando você não confia no servidor dele</h1>
+    <p data-calm>O Plaintext é um gerenciador de senhas pós-quântico que parte do princípio de que o servidor é hostil, e não apenas de que o banco de dados dele pode vazar. O servidor pode mentir em qualquer resposta, reenviar dados antigos, descartar ou reordenar itens, distribuir chaves públicas erradas e registrar tudo o que recebe, e nada disso deve chegar aos seus segredos. A parte pós-quântica tem quatro exceções, listadas abaixo.</p>
   </div>
   <nav class="toc" aria-label="Documentação">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/pt-br/docs/self-hosting/">Auto-hospedagem</a></li>
       <li><a href="/pt-br/docs/apps/">Apps</a></li>
       <li><a href="/pt-br/docs/extension/">Extensão</a></li>
+      <li><a href="/pt-br/docs/import/">Importação</a></li>
       <li><a href="/pt-br/docs/cli/">Linha de comando</a></li>
       <li><a href="/pt-br/docs/sharing/">Compartilhamento</a></li>
       <li><a href="/pt-br/docs/agents/">Agentes e MCP</a></li>
@@ -184,6 +185,9 @@ identity key ◄─sealed to── Vault Key (per vault and epoch) ─seals─�
 <li><strong>O histórico é guardado por inteiro</strong>, então um cofre usado por anos carrega o histórico assinado dele na cota de armazenamento.</li>
 </ul>
 <p>A seção <a href="https://git.borodutch.com/backmeupplz/plaintext/src/branch/main/DESIGN.md#known-limits">Known limits</a> do DESIGN.md lista cada um deles em detalhes, junto com o protocolo completo.</p>
+
+<h2 id="related">Próximos passos</h2>
+<p>As mesmas regras valem quando você <a href="/pt-br/docs/sharing/">compartilha senhas com a família ou a equipe</a> e quando você <a href="/pt-br/docs/self-hosting/">roda seu próprio servidor de gerenciador de senhas</a>.</p>
     <nav class="next" aria-label="Anterior e próxima"><a href="/pt-br/docs/agents/">&larr; Agentes e MCP</a><span></span></nav>
   </article>
 </main>

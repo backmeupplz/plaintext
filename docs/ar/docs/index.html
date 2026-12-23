@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://vault.getplaintext.org; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>مستندات Plaintext</title>
-<meta name="description" content="كيف يعمل Plaintext ومن أين تبدأ: شغّل خادمك الخاص، وثبّت سطر الأوامر، واستخدم التطبيقات وإضافة المتصفح، وامنح وكلاء الذكاء الاصطناعي وصولًا خاصًا بهم، واقرأ نموذج الأمان.">
+<title>مستندات Plaintext: إعداد مدير كلمات المرور واستضافته ذاتيًا</title>
+<meta name="description" content="كيف تُعِدّ مدير كلمات المرور Plaintext: استضافة الخادم ذاتيًا، وتثبيت التطبيقات وإضافة المتصفح، ونقل خزنتك ومشاركتها، وربط وكلاء الذكاء الاصطناعي.">
 <link rel="canonical" href="https://getplaintext.org/ar/docs/">
 <!-- hreflang -->
 <link rel="alternate" hreflang="en" href="https://getplaintext.org/docs/">
@@ -68,8 +68,8 @@
 <meta property="og:locale:alternate" content="zh_TW">
 <!-- /locales -->
 <meta property="og:url" content="https://getplaintext.org/ar/docs/">
-<meta property="og:title" content="مستندات Plaintext">
-<meta property="og:description" content="كيف يعمل Plaintext ومن أين تبدأ: شغّل خادمك الخاص، وثبّت سطر الأوامر، واستخدم التطبيقات وإضافة المتصفح، وامنح وكلاء الذكاء الاصطناعي وصولًا خاصًا بهم، واقرأ نموذج الأمان.">
+<meta property="og:title" content="مستندات Plaintext: إعداد مدير كلمات المرور واستضافته ذاتيًا">
+<meta property="og:description" content="كيف تُعِدّ مدير كلمات المرور Plaintext: استضافة الخادم ذاتيًا، وتثبيت التطبيقات وإضافة المتصفح، ونقل خزنتك ومشاركتها، وربط وكلاء الذكاء الاصطناعي.">
 <meta property="og:image" content="https://getplaintext.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -94,8 +94,8 @@
 <main id="main" class="docs" data-say="the server only ever sees ciphertext|password + Secret Key|one Rust core in every client|self-hosted or Plaintext Cloud">
   <div class="dochead">
     <p class="kicker" data-calm><b>المستندات</b> &middot; نظرة عامة</p>
-    <h1 data-calm>مستندات Plaintext</h1>
-    <p data-calm>Plaintext مدير كلمات مرور بتشفير ما بعد الكم، مشفّر تمامًا بين الطرفين، مصمَّم لخادم لا تحتاج إلى الوثوق به. تشرح هذه الصفحات كيف تشغّله، وكيف تستخدم كل تطبيق، وكيف يحافظ على أمان خزناتك.</p>
+    <h1 data-calm>أعِدّ مدير كلمات المرور واستضفه على خادمك</h1>
+    <p data-calm>Plaintext مدير كلمات مرور بتشفير ما بعد الكم، مشفّر تمامًا بين الطرفين، مصمَّم لخادم لا تحتاج إلى الوثوق به. تشرح هذه الصفحات كيف تُعِدّه على أجهزتك، وكيف تستضيف الخادم بنفسك، وكيف تنقل كلمات مرورك إليه، وكيف يحافظ على أمان خزناتك.</p>
   </div>
   <nav class="toc" aria-label="المستندات">
     <ol>
@@ -103,6 +103,7 @@
       <li><a href="/ar/docs/self-hosting/">الاستضافة الذاتية</a></li>
       <li><a href="/ar/docs/apps/">التطبيقات</a></li>
       <li><a href="/ar/docs/extension/">الإضافة</a></li>
+      <li><a href="/ar/docs/import/">الاستيراد</a></li>
       <li><a href="/ar/docs/cli/">سطر الأوامر</a></li>
       <li><a href="/ar/docs/sharing/">المشاركة</a></li>
       <li><a href="/ar/docs/agents/">الوكلاء وMCP</a></li>
@@ -121,8 +122,9 @@
 <ul class="cards">
   <li><a href="/ar/docs/self-hosting/"><b>الاستضافة الذاتية</b>شغّل الخادم بأمر Docker واحد، وامنحه عنوانًا، واحتفظ بنسخة احتياطية منه.</a></li>
   <li><a href="/ar/docs/cli/"><b>سطر الأوامر</b>ثبّت <code>plaintext</code>، وأنشئ حسابًا، وأضِف العناصر وابحث عنها، وافتح القفل بمفتاح أمان.</a></li>
-  <li><a href="/ar/docs/apps/"><b>التطبيقات</b>ما تفعله تطبيقات iPhone وiPad وMac وAndroid، وكيف يُفتح قفلها.</a></li>
-  <li><a href="/ar/docs/extension/"><b>إضافة المتصفح</b>ملء بيانات تسجيل الدخول في Chrome وFirefox، وما تحتفظ به الإضافة.</a></li>
+  <li><a href="/ar/docs/apps/"><b>التطبيقات</b>ما تفعله تطبيقات iPhone وiPad وMac وAndroid وWindows وLinux، وكيف يُفتح قفلها.</a></li>
+  <li><a href="/ar/docs/extension/"><b>إضافة المتصفح</b>ملء بيانات تسجيل الدخول في Chrome وEdge وSafari، وما تحتفظ به الإضافة.</a></li>
+  <li><a href="/ar/docs/import/"><b>الاستيراد</b>الانتقال من 1Password أو Bitwarden أو LastPass أو Chrome، وما ينتقل معك.</a></li>
   <li><a href="/ar/docs/sharing/"><b>المشاركة</b>خزنات بأدوار وتواريخ انتهاء، والتحقق من الأشخاص، وعناصر صندوق الوارد، والروابط.</a></li>
   <li><a href="/ar/docs/agents/"><b>الوكلاء وMCP</b>حسابات للسكربتات ووكلاء الذكاء الاصطناعي، ومراجع الأسرار، وخادم MCP.</a></li>
   <li><a href="/ar/docs/security/"><b>نموذج الأمان</b>نموذج التهديد، والمفاتيح، وتصميم ما بعد الكم، والحدود المعروفة.</a></li>
