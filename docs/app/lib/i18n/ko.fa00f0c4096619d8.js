@@ -125,6 +125,7 @@ export default {
 "Cancel invite": "초대 취소",
 "Capitalize": "첫 글자 대문자",
 "Cardholder name": "카드 소유자 이름",
+"Categories": "카테고리",
 "Change": "변경",
 "Change password": "비밀번호 변경",
 "Change the password of {title}": "{title}의 비밀번호 변경",

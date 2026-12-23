@@ -125,6 +125,7 @@ export default {
 "Cancel invite": "取消邀請",
 "Capitalize": "首字母大寫",
 "Cardholder name": "持卡人姓名",
+"Categories": "類別",
 "Change": "變更",
 "Change password": "變更密碼",
 "Change the password of {title}": "變更「{title}」的密碼",

@@ -114,6 +114,7 @@
     <string name="t_c7a11ebfc146">Batalkan undangan</string>
     <string name="t_7a521683b12f">Huruf kapital</string>
     <string name="t_bc8091a4c24d">Nama pemegang kartu</string>
+    <string name="t_6ccb60071be8">Kategori</string>
     <string name="t_64fbd995d3b6">Ubah</string>
     <string name="t_8c684290ce0b">Ubah kata sandi</string>
     <string name="t_63e32914d13d">Izin {name} diubah</string>
@@ -142,6 +143,7 @@
     <string name="t_382b0e9ec08a">Hapus aktivitas {name}?</string>
     <string name="t_04f6b3ea183e">Jam</string>
     <string name="t_bbfa773e5a63">Tutup</string>
+    <string name="t_0084e8faecb6">Diciutkan</string>
     <string name="t_aee97edd2a89">Koma</string>
     <string name="t_924645b3e345">Komputer</string>
     <string name="t_8a75be69cfaf">Konfirmasi bahwa ini Anda untuk menambahkan akun</string>
@@ -268,6 +270,7 @@
     <string name="t_4ab362c19c4f">Semua orang di {vault} akan kehilangan templat ini. Item yang dibuat darinya tetap seperti semula.</string>
     <string name="t_57010e2e5885">Semua orang di server ini</string>
     <string name="t_59dba69289bd">Semuanya, seperti orang yang bisa melihat</string>
+    <string name="t_6d1704748e0c">Dibentangkan</string>
     <string name="t_3a0e54982d6e">Kedaluwarsa atau segera kedaluwarsa</string>
     <string name="t_7cd25a6a9d20">Kedaluwarsa sejak {date}</string>
     <string name="t_a99be3da0c9d">Kedaluwarsa</string>

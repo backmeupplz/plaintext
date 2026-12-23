@@ -114,6 +114,7 @@
     <string name="t_c7a11ebfc146">取消邀请</string>
     <string name="t_7a521683b12f">首字母大写</string>
     <string name="t_bc8091a4c24d">持卡人姓名</string>
+    <string name="t_6ccb60071be8">类别</string>
     <string name="t_64fbd995d3b6">更改</string>
     <string name="t_8c684290ce0b">更改密码</string>
     <string name="t_63e32914d13d">已更改 {name} 的权限</string>
@@ -142,6 +143,7 @@
     <string name="t_382b0e9ec08a">清除 {name} 的活动？</string>
     <string name="t_04f6b3ea183e">时钟</string>
     <string name="t_bbfa773e5a63">关闭</string>
+    <string name="t_0084e8faecb6">已折叠</string>
     <string name="t_aee97edd2a89">逗号</string>
     <string name="t_924645b3e345">电脑</string>
     <string name="t_8a75be69cfaf">确认是你本人以添加账户</string>
@@ -268,6 +270,7 @@
     <string name="t_4ab362c19c4f">“{vault}”中的所有人都将失去此模板。用它创建的项目保持不变。</string>
     <string name="t_57010e2e5885">此服务器上的所有用户</string>
     <string name="t_59dba69289bd">全部内容，与可查看的成员相同</string>
+    <string name="t_6d1704748e0c">已展开</string>
     <string name="t_3a0e54982d6e">已到期或即将到期</string>
     <string name="t_7cd25a6a9d20">已于 {date} 到期</string>
     <string name="t_a99be3da0c9d">到期时间</string>

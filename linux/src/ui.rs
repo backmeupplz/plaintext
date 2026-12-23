@@ -654,6 +654,15 @@ pub fn vbox(spacing: i32) -> gtk::Box {
     gtk::Box::new(gtk::Orientation::Vertical, spacing)
 }
 
+/// A search field over items, which answers each key at once: GTK's own waits 150 ms for the next one, for searches that
+/// ask a server.
+pub fn search_entry(placeholder: &str) -> gtk::SearchEntry {
+    let s = gtk::SearchEntry::new();
+    s.set_placeholder_text(Some(placeholder));
+    s.set_search_delay(0);
+    s
+}
+
 pub fn hbox(spacing: i32) -> gtk::Box {
     gtk::Box::new(gtk::Orientation::Horizontal, spacing)
 }

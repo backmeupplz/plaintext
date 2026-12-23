@@ -2,7 +2,7 @@
 // key happens in Plaintext's core through core.js; this file draws and asks.
 import { appPaired, CLEAR_CHOICES, copyToKeep, dateHint, dateRead, dateShown, DEFAULT_SERVER, deviceCode, EXTENSION, fillCardType, generate, holding, holdTab, isItemLink, isPairingCode, isVerifyCode, itemFromTemplate, itemKinds, itemLink, itemTemplate, KEY_RP, KEYS, keysFor, maxAttachment, newItemId, newSshKey, notesBlocks, ON_DEVICE_LOCK, ownKind, parseDeviceCode, qrCode, readQr, ready, SCREEN_LOCK, shownSections, sshFile, sshFill, sshImport, sshShown, strength, TELLS_LOCK, templateFromItem, templateIcons, totp, whenLocked, wifiCode } from './core.js'
 import { t, dateText, LANG, LANGS, LOCALE, lower as lowerWord, chosen, choose as chooseLang } from './lib/i18n.js'
-import { PLATFORM, ask, b64, busy, bytes, copy as copyText, el, explain, forgetPasskey, generatedRows, icon, iconButton, keyError, keySecret, keyStep, makeKey, monogram, named, noun, platformAuthenticator, problemText, sendFeedback, touchKey, unsentText, useKeys } from './lib/ui.js'
+import { PLATFORM, ask, b64, busy, bytes, copy as copyText, el, explain, forgetPasskey, generatedRows, icon, iconButton, keyError, keySecret, keyStep, makeKey, monogram, named, noun, platformAuthenticator, problemText, QUICK_AFTER, quickRows, sendFeedback, touchKey, unsentText, useKeys } from './lib/ui.js'
 
 const app = document.getElementById('app')
 const toastBox = document.getElementById('toast')
@@ -205,7 +205,7 @@ function forgetPage() {
   dragged = null
   clearInterval(approvalTimer)
   approvalRun++ // an Inbox read still running is dropped
-  Object.assign(ui, { which: 'all', kind: null, tag: null, key: null, vault: null, query: '', selected: null, picked: [], anchor: null, focus: null, rows: [], vaults: null, problems: [], editing: null, account: null, agent: null, changed: null, breached: null, breachError: null, checking: false, inbox: [], approvals: [], version: null, versionItem: null })
+  Object.assign(ui, { which: 'all', kind: null, tag: null, key: null, vault: null, query: '', selected: null, picked: [], anchor: null, focus: null, rows: [], vaults: null, problems: [], editing: null, account: null, agent: null, changed: null, breached: null, breachError: null, checking: false, inbox: [], approvals: [], version: null, versionItem: null, every: null })
   badge()
 }
 
@@ -1329,7 +1329,20 @@ const kindName = (k) => (KINDS.has(k) ? t(KINDS.get(k)) : ownKind(k ?? '') || t(
 const kindList = (k) => (inTable(KIND_LISTS, k) ? t(KIND_LISTS[k]) : kindName(k))
 const kindIcon = (k, ico = '') => inTable(TEMPLATE_ICONS, ico) ?? inTable(KIND_ICONS, k) ?? 'layout-template'
 
-/** The sidebar (UI.md "Desktop sidebar"): All items and Favorites, a row per kind the vaults hold, each account's vaults,
+/** Categories: shows or hides the kinds under it, at once and kept in this browser. */
+function categoriesButton() {
+  const open = !!local.get('categories')
+  const b = el('button', { type: 'button', class: 'nav categories', 'aria-expanded': String(open), title: t('Categories') }, icon('layout-template'), el('span', {}, t('Categories')), icon('chevron-right'))
+  b.onclick = () => {
+    const now = !local.get('categories')
+    local.set('categories', now)
+    b.setAttribute('aria-expanded', String(now))
+    b.nextElementSibling.hidden = !now
+  }
+  return b
+}
+
+/** The sidebar (UI.md "Desktop sidebar"): All items and Favorites, Categories with a row per kind the vaults hold, each account's vaults,
  *  Tags, then Watchtower, Inbox, Vaults and sharing, Agents, Archive and Recently Deleted. Kinds and tags count what's
  *  outside Archive; when the last item of a kind or with a tag goes, the list goes back to All items. */
 function renderSide() {
@@ -1369,7 +1382,8 @@ function renderSide() {
       wordmark('side-mark'),
       entry(t('All items'), 'layers', { which: 'all' }),
       entry(t('Favorites'), 'star', { which: 'favorites' }),
-      [...kinds].sort(([a], [b]) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99) || a.localeCompare(b)).map(([k, n]) => entry(kindList(k), kindIcon(k, icons.get(k)), { which: 'kind', kind: k }, n)),
+      kinds.size > 0 && categoriesButton(),
+      el('div', { class: 'kinds', hidden: !local.get('categories') }, [...kinds].sort(([a], [b]) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99) || a.localeCompare(b)).map(([k, n]) => entry(kindList(k), kindIcon(k, icons.get(k)), { which: 'kind', kind: k }, n))),
       list.map((a) => el('div', { class: 'group' }, el('p', { class: 'group-label' }, several ? t('{name} on {server}', { name: a.username, server: hostOf(a.server) }) : t('Vaults')), a.vaults.map((v) => entry(vaultName(v), v.writable ? 'folder' : 'eye', { which: 'all', key: a.key, vault: v.id }, v.items, 'count', null, dropOn(a, v))))),
       tags.size > 0 && el('div', { class: 'group' }, el('p', { class: 'group-label' }, t('Tags')), [...tags].sort(([a], [b]) => a.localeCompare(b, LOCALE)).map(([g, n]) => entry(g, 'tag', { which: 'tag', tag: g }, n))),
       el(
@@ -1460,11 +1474,25 @@ async function renderList(top = false) {
   const card = !ui.query && ['all', 'kind', 'tag'].includes(ui.which)
   // The setup card's count of every item is this list's own when it lists them all.
   const all = ui.which === 'all' && !ui.key
-  const [rows0, total0] = await Promise.all([ask('items', want), card && !all && !(local.get('setup') ?? {}).imported ? ask('items', { which: 'all' }).then((r) => r.length) : 0])
+  const asked = Promise.all([ask('items', want), card && !all && !(local.get('setup') ?? {}).imported ? ask('items', { which: 'all' }).then((r) => r.length) : 0])
+  // A search behind a sync: the matches in the list as it was before the search, until the answer comes.
+  const scope = JSON.stringify({ ...want, query: '' })
+  const waits = top && ui.query.trim() && ui.every?.scope === scope && !(await Promise.race([asked.then(() => true), new Promise((r) => setTimeout(r, QUICK_AFTER))]))
+  if (waits && run !== listRun) return
+  const quick = waits ? quickRows(ui.every.rows, ui.query) : []
+  const [rows0, total0] = quick.length ? [quick, 0] : await asked
+  if (quick.length) {
+    // Its top match is the one selected, unless something was picked meanwhile (`at`: as this draw leaves it).
+    const sel = () => JSON.stringify([ui.selected, ui.picked])
+    let at
+    queueMicrotask(() => (at = sel()))
+    asked.then(() => run === listRun && renderList(sel() === at), () => {})
+  }
   const total = card && all ? rows0.length : total0
   clearTimeout(slow)
   if (!listBox || listBox !== box || run !== listRun) return
   listBox.dataset.drawn = '1'
+  if (!ui.query) ui.every = { scope, rows: rows0 }
   ui.rows = rows0
   // Selected items a sync, a search or a move took out of the list are out of the selection too.
   const kept = ui.picked.filter((p) => ui.rows.some((r) => same(r, p)))

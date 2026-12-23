@@ -194,8 +194,18 @@ struct VaultMenu: View {
             Picker("Show", selection: model.binding(\.nav)) {
                 Label("All items", systemImage: "square.stack").tag(Nav?.some(.all))
                 Label("Favorites", systemImage: "star").tag(Nav?.some(.favorites))
-                ForEach(model.kinds, id: \.name) { k in
-                    Label { Text(kindPlural(k.name)); Text(verbatim: "\(k.n)") } icon: { Image(systemName: kindIcon(k.name, k.icon)) }.tag(Nav?.some(.kind(k.name)))
+            }
+            if !model.kinds.isEmpty {
+                Menu {
+                    Picker("Categories", selection: model.binding(\.nav)) {
+                        ForEach(model.kinds, id: \.name) { k in
+                            Label { Text(kindPlural(k.name)); Text(verbatim: "\(k.n)") } icon: { Image(systemName: kindIcon(k.name, k.icon)) }.tag(Nav?.some(.kind(k.name)))
+                        }
+                    }
+                    .pickerStyle(.inline)
+                    .labelsHidden()
+                } label: {
+                    Label("Categories", systemImage: "square.grid.2x2")
                 }
             }
             ForEach(model.accounts, id: \.id) { a in
@@ -500,6 +510,7 @@ struct Sidebar: View {
     @EnvironmentObject var model: AppModel
     /// The vault a drag is over, which takes the items.
     @State private var target: String?
+    @AppStorage(Prefs.categoriesOpen) private var categoriesOpen = false
 
     private func counted(_ name: String, icon: String, _ n: Int) -> some View {
         Label {
@@ -519,8 +530,18 @@ struct Sidebar: View {
                 Label("All items", systemImage: "square.stack").tag(Nav.all)
                 Label("Favorites", systemImage: "star").tag(Nav.favorites)
                 // A row per kind the vaults hold, counting what's outside Archive.
-                ForEach(model.kinds, id: \.name) { k in
-                    counted(kindPlural(k.name), icon: kindIcon(k.name, k.icon), k.n).tag(Nav.kind(k.name))
+                if !model.kinds.isEmpty {
+                    DisclosureGroup(isExpanded: $categoriesOpen) {
+                        ForEach(model.kinds, id: \.name) { k in
+                            counted(kindPlural(k.name), icon: kindIcon(k.name, k.icon), k.n).tag(Nav.kind(k.name))
+                        }
+                    } label: {
+                        // The whole row, not just its arrow.
+                        Button { withAnimation { categoriesOpen.toggle() } } label: {
+                            Label("Categories", systemImage: "square.grid.2x2").frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
             }
             ForEach(model.accounts, id: \.id) { a in

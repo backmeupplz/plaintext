@@ -297,8 +297,7 @@ fn approval(m: &Rc<Model>, account: &str, x: &AgentApproval) -> gtk::Widget {
 /// Pick one of an account's items to send someone (the agent that asked for it), then Send.
 fn pick_item(parent: &gtk::Button, m: &Rc<Model>, account: &str, to: &str) {
     let body = vbox(12);
-    let search = gtk::SearchEntry::new();
-    search.set_placeholder_text(Some(t("Search")));
+    let search = ui::search_entry(t("Search"));
     body.append(&search);
     let list = gtk::ListBox::new();
     list.add_css_class("boxed-list");
@@ -319,7 +318,8 @@ fn pick_item(parent: &gtk::Button, m: &Rc<Model>, account: &str, to: &str) {
             let Some(list) = list.upgrade() else { return };
             list.remove_all();
             shown.borrow_mut().clear();
-            for s in m.core.items(Some(a.clone()), None, q, false) {
+            // Enough to pick from; the search finds the rest.
+            for s in m.core.items(Some(a.clone()), None, q, false).into_iter().take(crate::home::PAGE) {
                 let row = adw::ActionRow::new();
                 let title = if s.title.is_empty() { t("Untitled").to_string() } else { s.title.clone() };
                 row.set_title(&glib::markup_escape_text(&title));

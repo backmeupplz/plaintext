@@ -136,6 +136,8 @@ pub struct Model {
     pub keys: Arc<Keychain>,
     pub settings: RefCell<Settings>,
     pub hooks: RefCell<Hooks>,
+    /// The Categories row was just pressed: the keyboard stays on it as the sidebar is drawn again.
+    pub categories_toggled: Cell<bool>,
 
     pub locked: Cell<bool>,
     pub unlocking: Cell<bool>,
@@ -292,6 +294,7 @@ impl Model {
             keys,
             settings: RefCell::new(settings),
             hooks: RefCell::default(),
+            categories_toggled: Cell::default(),
             locked: Cell::new(true),
             unlocking: Cell::new(false),
             arming: Cell::new(false),
@@ -1265,9 +1268,27 @@ impl Model {
         self.requery();
     }
 
-    /// Re-read the list alone, for the search typed: a search key changes nothing else `reload` reads, and reading it all
-    /// again (every item twice, Watchtower twice) took 15 to 25 ms a key with 1,400 items.
+    /// `search`, for items that may have changed too: the item shown is drawn again.
     pub fn requery(&self) {
+        self.version.set(self.version.get() + 1);
+        self.search();
+    }
+
+    /// The sidebar's Categories row: show or hide the kinds under it, kept across launches.
+    pub fn toggle_categories(&self) {
+        {
+            let mut s = self.settings.borrow_mut();
+            s.categories_open = !s.categories_open;
+        }
+        self.save_settings();
+        self.categories_toggled.set(true);
+        self.redraw();
+    }
+
+    /// Re-read the list alone, for the search typed: a search key changes nothing else `reload` reads, and reading it all
+    /// again (every item twice, Watchtower twice) took 15 to 25 ms a key with 1,400 items. The items haven't changed, so
+    /// the one shown stays as drawn while it's still the top match.
+    pub fn search(&self) {
         let q = self.query.borrow().clone();
         let filter = self.filter.borrow().clone();
         let all = |archived: bool| self.core.items(None, None, q.clone(), archived);
@@ -1292,7 +1313,6 @@ impl Model {
             list.sort_by_key(|i| std::cmp::Reverse(i.updated));
         }
         *self.items.borrow_mut() = list;
-        self.version.set(self.version.get() + 1);
         self.redraw();
     }
 

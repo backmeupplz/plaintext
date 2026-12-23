@@ -65,8 +65,7 @@ impl Quick {
         body.set_margin_bottom(12);
         body.set_margin_start(12);
         body.set_margin_end(12);
-        let search = gtk::SearchEntry::new();
-        search.set_placeholder_text(Some(t("Search Plaintext")));
+        let search = ui::search_entry(t("Search Plaintext"));
         search.update_property(&[gtk::accessible::Property::Label(t("Search Plaintext"))]);
         body.append(&search);
         let list = gtk::ListBox::new();

@@ -105,6 +105,8 @@ pub struct Settings {
     pub pin: HashMap<String, String>,
     pub recent_servers: Vec<String>,
     pub sort_recent: bool,
+    /// The sidebar's Categories are open, listing each kind of item.
+    pub categories_open: bool,
     /// A new login starts with *Fill only on this subdomain* on.
     pub new_exact: bool,
     /// Watchtower asks Have I Been Pwned about each password (opt-in).
@@ -156,6 +158,7 @@ impl Default for Settings {
             pin: HashMap::new(),
             recent_servers: vec![],
             sort_recent: false,
+            categories_open: false,
             new_exact: true,
             breach_check: false,
             site_icons: true,

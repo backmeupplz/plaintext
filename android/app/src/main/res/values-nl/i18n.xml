@@ -115,6 +115,7 @@
     <string name="t_c7a11ebfc146">Uitnodiging intrekken</string>
     <string name="t_7a521683b12f">Hoofdletters</string>
     <string name="t_bc8091a4c24d">Naam kaarthouder</string>
+    <string name="t_6ccb60071be8">Categorieën</string>
     <string name="t_64fbd995d3b6">Wijzigen</string>
     <string name="t_8c684290ce0b">Wachtwoord wijzigen</string>
     <string name="t_63e32914d13d">Gewijzigd wat {name} mag doen</string>
@@ -144,6 +145,7 @@
     <string name="t_382b0e9ec08a">Activiteit van {name} wissen?</string>
     <string name="t_04f6b3ea183e">Klok</string>
     <string name="t_bbfa773e5a63">Sluiten</string>
+    <string name="t_0084e8faecb6">Ingeklapt</string>
     <string name="t_aee97edd2a89">Komma’s</string>
     <string name="t_924645b3e345">Computer</string>
     <string name="t_8a75be69cfaf">Bevestig dat jij het bent om een account toe te voegen</string>
@@ -273,6 +275,7 @@
     <string name="t_4ab362c19c4f">Iedereen in {vault} raakt het kwijt. Items die ermee zijn gemaakt, blijven zoals ze zijn.</string>
     <string name="t_57010e2e5885">Iedereen op deze server</string>
     <string name="t_59dba69289bd">Alles, zoals iemand die kan bekijken</string>
+    <string name="t_6d1704748e0c">Uitgeklapt</string>
     <string name="t_3a0e54982d6e">Verlopen of bijna verlopen</string>
     <string name="t_7cd25a6a9d20">Verlopen: {date}</string>
     <string name="t_a99be3da0c9d">Verloopt</string>

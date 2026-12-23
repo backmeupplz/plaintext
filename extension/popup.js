@@ -2,7 +2,7 @@
 // generator, an item view, and adding or editing a login. Secrets come from the
 // background one item at a time, only when the user opens or copies them.
 // Everything else is in the full view (app.html), or in Safari the Mac app.
-import { ask, busy, copy as copyText, el, explain, generatedRows, icon, iconButton, keyStep, monogram, problemText, sendFeedback, unsentText, useKeys } from './lib/ui.js'
+import { ask, busy, copy as copyText, el, explain, generatedRows, icon, iconButton, keyStep, monogram, problemText, QUICK_AFTER, quickRows, sendFeedback, unsentText, useKeys } from './lib/ui.js'
 import { dateText, LANG, lower, t } from './lib/i18n.js'
 
 const main = document.getElementById('main')
@@ -663,24 +663,43 @@ let webPage = false
 const canFillHere = (r) => canFill(r) || (webPage && (r.kind === 'card' || r.kind === 'identity'))
 
 let renderSeq = 0
+/** The list without a search, as last answered. */
+let every = null
+const LIST_PAGE = 60
 async function render(list) {
   const seq = ++renderSeq
+  const quick =
+    query.trim() &&
+    every &&
+    setTimeout(() => {
+      const rows = quickRows(every.rows, query)
+      if (seq === renderSeq && rows.length) draw(list, { ...every, rows })
+    }, QUICK_AFTER)
   let data
   try {
     ;[data] = await Promise.all([ask('list', { tabId, query }), askPageKinds()])
   } catch (e) {
+    every = null
     if (e.name === 'locked' || e.name === 'signed_out') return start()
     return list.replaceChildren(el('p', { class: 'error pad' }, explain(e)))
+  } finally {
+    clearTimeout(quick)
   }
   if (seq !== renderSeq) return
+  if (!query.trim()) every = data
+  draw(list, data)
+}
+
+/** The first rows, and more as the list scrolls near its end: a key that matches hundreds redrew them all. */
+function draw(list, data) {
   webPage = Boolean(data.page)
   const here = data.rows.filter((r) => r.here || pageKinds.has(r.kind))
   const rest = data.rows.filter((r) => !here.includes(r))
   const out = []
-  if (here.length) out.push(el('h2', {}, t('On {host}', { host: data.page })), ...here.map((r) => row(r, data)))
-  if (rest.length) out.push(el('h2', {}, query ? t('Results') : t('All items')), ...rest.map((r) => row(r, data)))
+  if (here.length) out.push(() => el('h2', {}, t('On {host}', { host: data.page })), ...here.map((r) => () => row(r, data)))
+  if (rest.length) out.push(() => el('h2', {}, query ? t('Results') : t('All items')), ...rest.map((r) => () => row(r, data)))
   if (!data.rows.length) {
-    out.push(
+    out.push(() =>
       el(
         'p',
         { class: 'empty' },
@@ -688,7 +707,10 @@ async function render(list) {
       ),
     )
   }
-  list.replaceChildren(...out)
+  const more = () => list.append(...out.splice(0, LIST_PAGE).map((make) => make()))
+  list.replaceChildren()
+  more()
+  list.onscroll = () => out.length && list.scrollTop + 2 * list.clientHeight >= list.scrollHeight && more()
 }
 
 function row(r, data) {

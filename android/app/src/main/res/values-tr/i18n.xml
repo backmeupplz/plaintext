@@ -115,6 +115,7 @@
     <string name="t_c7a11ebfc146">Daveti iptal et</string>
     <string name="t_7a521683b12f">Büyük harfle başlat</string>
     <string name="t_bc8091a4c24d">Kart sahibinin adı</string>
+    <string name="t_6ccb60071be8">Kategoriler</string>
     <string name="t_64fbd995d3b6">Değiştir</string>
     <string name="t_8c684290ce0b">Parolayı değiştir</string>
     <string name="t_63e32914d13d">{name} ajanının yapabilecekleri değiştirildi</string>
@@ -144,6 +145,7 @@
     <string name="t_382b0e9ec08a">{name} ajanının etkinliği temizlensin mi?</string>
     <string name="t_04f6b3ea183e">Saat</string>
     <string name="t_bbfa773e5a63">Kapat</string>
+    <string name="t_0084e8faecb6">Daraltıldı</string>
     <string name="t_aee97edd2a89">Virgüller</string>
     <string name="t_924645b3e345">Bilgisayar</string>
     <string name="t_8a75be69cfaf">Hesap eklemek için siz olduğunuzu onaylayın</string>
@@ -273,6 +275,7 @@
     <string name="t_4ab362c19c4f">{vault} kasasındaki herkes bu şablonu kaybeder. Bu şablondan oluşturulan öğeler olduğu gibi kalır.</string>
     <string name="t_57010e2e5885">Bu sunucudaki herkes</string>
     <string name="t_59dba69289bd">Görüntüleyebilen biri gibi her şeyi</string>
+    <string name="t_6d1704748e0c">Genişletildi</string>
     <string name="t_3a0e54982d6e">Süresi dolmuş veya yakında dolacak</string>
     <string name="t_7cd25a6a9d20">Süresi doldu: {date}</string>
     <string name="t_a99be3da0c9d">Sona erme</string>

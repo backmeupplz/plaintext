@@ -1186,7 +1186,8 @@ class Model(val context: Context) {
         items = list
         // Picked items the list no longer shows (deleted, moved, not matching the search) aren't acted on.
         if (picked.isNotEmpty()) list.mapTo(HashSet()) { it.ref }.let { shown -> picked = picked.filterTo(HashSet()) { it in shown } }
-        version++
+        // A search key changes no item: an open one (a tablet's, beside the list) isn't read again.
+        if (every != null) version++
     }
 
     /** Show [f] in the list, out of a selection of many. */

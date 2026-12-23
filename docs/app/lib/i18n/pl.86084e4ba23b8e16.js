@@ -137,6 +137,7 @@ export default {
 "Cancel invite": "Anuluj zaproszenie",
 "Capitalize": "Wielkie litery",
 "Cardholder name": "Imię i nazwisko posiadacza",
+"Categories": "Kategorie",
 "Change": "Zmień",
 "Change password": "Zmień hasło",
 "Change the password of {title}": "Zmień hasło do „{title}”",

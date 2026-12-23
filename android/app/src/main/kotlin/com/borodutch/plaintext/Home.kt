@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.Article
 import androidx.compose.material.icons.rounded.Badge
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CardMembership
+import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.CreditCard
@@ -45,6 +46,7 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Dns
+import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Feedback
@@ -374,8 +376,14 @@ private fun VaultMenu(modifier: Modifier = Modifier) {
             fun pick(f: Filter) { model.choose(f); open = false }
             DropdownMenuItem({ Text(t("All items")) }, { pick(Filter.All) }, leadingIcon = { Icon(Icons.Rounded.Key, null) })
             DropdownMenuItem({ Text(t("Favorites")) }, { pick(Filter.Favorites) }, leadingIcon = { Icon(Icons.Rounded.Star, null) })
-            model.kinds.forEach { (k, n) ->
-                DropdownMenuItem({ Text(kindPlural(k)) }, { pick(Filter.Kind(k)) }, leadingIcon = { Icon(kindIcon(k, model.ownIcons[k].orEmpty()), null) }, trailingIcon = { Text("$n", color = P.muted) })
+            var categories by remember { mutableStateOf(model.vault.categoriesOpen) }
+            if (model.kinds.isNotEmpty()) DropdownMenuItem(
+                { Text(t("Categories")) }, { categories = !categories; model.vault.categoriesOpen = categories },
+                leadingIcon = { Icon(Icons.Rounded.Category, null) },
+                trailingIcon = { Icon(if (categories) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, if (categories) t("Expanded") else t("Collapsed"), tint = P.muted) },
+            )
+            if (categories) model.kinds.forEach { (k, n) ->
+                DropdownMenuItem({ Text(kindPlural(k)) }, { pick(Filter.Kind(k)) }, Modifier.padding(start = 16.dp), leadingIcon = { Icon(kindIcon(k, model.ownIcons[k].orEmpty()), null) }, trailingIcon = { Text("$n", color = P.muted) })
             }
             model.accounts.forEach { a ->
                 HorizontalDivider()

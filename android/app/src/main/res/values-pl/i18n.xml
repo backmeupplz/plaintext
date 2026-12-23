@@ -117,6 +117,7 @@
     <string name="t_c7a11ebfc146">Anuluj zaproszenie</string>
     <string name="t_7a521683b12f">Wielkie litery</string>
     <string name="t_bc8091a4c24d">Imię i nazwisko posiadacza</string>
+    <string name="t_6ccb60071be8">Kategorie</string>
     <string name="t_64fbd995d3b6">Zmień</string>
     <string name="t_8c684290ce0b">Zmień hasło</string>
     <string name="t_63e32914d13d">Zmieniono uprawnienia agenta {name}</string>
@@ -148,6 +149,7 @@
     <string name="t_382b0e9ec08a">Wyczyścić aktywność agenta {name}?</string>
     <string name="t_04f6b3ea183e">Zegar</string>
     <string name="t_bbfa773e5a63">Zamknij</string>
+    <string name="t_0084e8faecb6">Zwinięte</string>
     <string name="t_aee97edd2a89">Przecinki</string>
     <string name="t_924645b3e345">Komputer</string>
     <string name="t_8a75be69cfaf">Potwierdź, że to Ty, aby dodać konto</string>
@@ -283,6 +285,7 @@
     <string name="t_4ab362c19c4f">Stracą go wszystkie osoby w sejfie {vault}. Utworzone z niego elementy pozostaną bez zmian.</string>
     <string name="t_57010e2e5885">Wszyscy na tym serwerze</string>
     <string name="t_59dba69289bd">Wszystko, jak ktoś z prawem przeglądania</string>
+    <string name="t_6d1704748e0c">Rozwinięte</string>
     <string name="t_3a0e54982d6e">Wygasłe lub wkrótce wygasające</string>
     <string name="t_7cd25a6a9d20">Wygasło: {date}</string>
     <string name="t_a99be3da0c9d">Wygasa</string>

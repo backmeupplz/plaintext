@@ -113,12 +113,13 @@ sealed class HomeScreen : IScreen
         AutomationProperties.SetName(search, L("Search"));
         AutomationProperties.SetName(list, L("Items"));
         AutomationProperties.SetName(sideList, L("Vaults"));
-        search.TextChanged += (_, e) => { if (e.Reason == AutoSuggestionBoxTextChangeReason.UserInput) { wantTop = true; model.SetQuery(search.Text); } };
         // Ctrl+A in the search selects the matches (the list's), not the text typed: on its text box, which takes
         // Ctrl+A for itself before the search box hears it.
         search.Loaded += (_, _) =>
         {
             if (Descendants(search).OfType<TextBox>().FirstOrDefault() is not { } box) return;
+            // Its text box's own event: the search box's waits 150 ms after each key, for suggestions a server sends.
+            box.TextChanged += (_, _) => { if (box.Text != model.Query) { wantTop = true; model.SetQuery(box.Text); } };
             box.AddHandler(UIElement.PreviewKeyDownEvent, new KeyEventHandler((_, e) =>
             {
                 if (e.Key == VirtualKey.A && Down(VirtualKey.Control) && !Down(VirtualKey.Shift) && !Down(VirtualKey.Menu) && SelectAll()) e.Handled = true;
@@ -185,6 +186,8 @@ sealed class HomeScreen : IScreen
         sideList.SelectionChanged += (_, _) =>
         {
             if (updatingList || sideList.SelectedItem is not ListViewItem item) return;
+            // Categories isn't a list: the one shown stays selected.
+            if (item.Tag is CategoriesRow) { SelectSidebar(); return; }
             if (item.Tag is Filter f) GoTo(f);
             else if (item.Tag is Pane p) { if (p == Pane.Watchtower) ShowWatchtower(); else Show(p); }
         };
@@ -359,7 +362,8 @@ sealed class HomeScreen : IScreen
 
     /// <summary>
     /// The lists, as UI.md's desktop sidebar has them: All items, Favorites, each kind the vaults hold, each account's
-    /// vaults, the tags (a null filter is a heading). Archive and Recently Deleted come after the pages.
+    /// vaults, the tags (a null filter is a heading). Archive and Recently Deleted come after the pages. The kinds go
+    /// under Categories.
     /// </summary>
     IEnumerable<(Filter? Filter, string Name, string Glyph, int? Count)> Filters()
     {
@@ -383,10 +387,10 @@ sealed class HomeScreen : IScreen
     {
         var unread = model.InboxCount;
         var watch = model.Watch.Length;
-        object current = pane is Pane.Watchtower or Pane.Inbox or Pane.Sharing or Pane.Agents ? pane : pane == Pane.Settings ? "none" : model.Filter;
         var filters = Filters().ToList();
         // Drawn again only when the rows change: a selection alone keeps them (and the keyboard's place in them).
-        var sig = string.Join("|", filters.Select(f => $"{f.Filter}{f.Name}{f.Count}")) + $"|{unread}|{watch}|{P.Dark}";
+        var open = model.Store.CategoriesOpen;
+        var sig = string.Join("|", filters.Select(f => $"{f.Filter}{f.Name}{f.Count}")) + $"|{open}|{unread}|{watch}|{P.Dark}";
         updatingList = true;
         if (sig != sidebarDrawn)
         {
@@ -407,9 +411,18 @@ sealed class HomeScreen : IScreen
                 sideList.Items.Add(item);
             }
             void Heading(string name, double top = 8) => sideList.Items.Add(new ListViewItem { Content = Label(name), IsEnabled = false, IsTabStop = false, MinHeight = 28, Padding = new Thickness(12, top, 12, 0) });
+            var categories = false;
             foreach (var (f, name, glyph, count) in filters)
+            {
+                if (f is Filter.Kind && !categories)
+                {
+                    categories = true;
+                    Categories(open);
+                }
                 if (f == null) Heading(name);
-                else Add(f, name, glyph, count);
+                else if (f is not Filter.Kind || open) Add(f, name, glyph, count);
+                if (f is Filter.Kind && open) ((ListViewItem)sideList.Items[^1]).Padding = new Thickness(28, 0, 12, 0);
+            }
             sideList.Items.Add(new ListViewItem { IsEnabled = false, IsTabStop = false, MinHeight = 12, Height = 12 });
             // Findings in the warning color (the Inbox's count is news, in the accent), named for what they count.
             Add(Pane.Watchtower, L("Watchtower"), "\uEA18", watch > 0 ? watch : null, P.Warn, watch > 0 ? $"{L("Watchtower")}, {Lf("{n} items to check", ("n", watch))}" : null);
@@ -419,8 +432,8 @@ sealed class HomeScreen : IScreen
             Add(new Filter.Archive(), L("Archive"), "\uE7B8", null);
             Add(new Filter.Trash(), L("Recently Deleted"), "\uE74D", null);
         }
-        sideList.SelectedItem = sideList.Items.OfType<ListViewItem>().FirstOrDefault(i => Equals(i.Tag, current));
         updatingList = false;
+        SelectSidebar();
         if (sidebar.Child != null) return;
         var newVaultRow = NavButton("\uE710", L("New vault"), () => Dialogs.Run(model, () => Dialogs.NewVault(model, view.XamlRoot)));
         var settingsRow = NavButton("\uE713", L("Settings"), ShowSettings);
@@ -440,6 +453,39 @@ sealed class HomeScreen : IScreen
         Grid.SetRow(bottom, 2);
         g.Children.Add(bottom);
         sidebar.Child = g;
+    }
+
+    /// <summary>What the Categories row carries where the others have their filter or page.</summary>
+    sealed record CategoriesRow;
+
+    /// <summary>The sidebar row of the list or page shown (none for a kind while Categories is closed).</summary>
+    void SelectSidebar() => Quietly(() =>
+    {
+        object current = pane is Pane.Watchtower or Pane.Inbox or Pane.Sharing or Pane.Agents ? pane : pane == Pane.Settings ? "none" : model.Filter;
+        sideList.SelectedItem = sideList.Items.OfType<ListViewItem>().FirstOrDefault(i => Equals(i.Tag, current));
+    });
+
+    /// <summary>Categories: a click, Enter or Space shows or hides the kinds under it, kept on this PC.</summary>
+    void Categories(bool open)
+    {
+        var row = Spread(Row(12, Glyph("\uE8A9", 16, P.Accent), T(L("Categories"), 14, wrap: false)), Glyph(open ? "\uE70D" : "\uE76C", 10, P.Muted));
+        var item = new ListViewItem { Content = row, Tag = new CategoriesRow(), MinHeight = 40, HorizontalContentAlignment = HorizontalAlignment.Stretch };
+        AutomationProperties.SetName(item, $"{L("Categories")}, {(open ? L("Expanded") : L("Collapsed"))}");
+        void Toggle()
+        {
+            model.Store.CategoriesOpen = !open;
+            Sidebar();
+            sideList.UpdateLayout(); // the new row takes the keyboard only once it's laid out
+            sideList.Items.OfType<ListViewItem>().FirstOrDefault(i => i.Tag is CategoriesRow)?.Focus(FocusState.Programmatic);
+        }
+        item.Tapped += (_, e) => { e.Handled = true; Toggle(); };
+        item.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key is not (VirtualKey.Enter or VirtualKey.Space)) return;
+            e.Handled = true;
+            Toggle();
+        };
+        sideList.Items.Add(item);
     }
 
     /// <summary>Sync now and Keyboard Shortcuts, which have keys but no buttons.</summary>
@@ -549,12 +595,15 @@ sealed class HomeScreen : IScreen
     void BuildVaultMenu()
     {
         var menu = new MenuFlyout();
+        var kinds = new MenuFlyoutSubItem { Text = L("Categories"), Icon = new FontIcon { Glyph = "\uE8A9" } };
         foreach (var (f, name, glyph, count) in Filters().Append((new Filter.Archive(), L("Archive"), "\uE7B8", null)).Append((new Filter.Trash(), L("Recently Deleted"), "\uE74D", null)))
         {
             if (f == null) { menu.Items.Add(new MenuFlyoutSeparator()); continue; }
             var i = new MenuFlyoutItem { Text = count == null ? name : $"{name} ({count})", Icon = new FontIcon { Glyph = glyph } };
             i.Click += (_, _) => GoTo(f);
-            menu.Items.Add(i);
+            if (f is not Filter.Kind) { menu.Items.Add(i); continue; }
+            if (kinds.Items.Count == 0) menu.Items.Add(kinds);
+            kinds.Items.Add(i);
         }
         menu.Items.Add(new MenuFlyoutSeparator());
         var nv = new MenuFlyoutItem { Text = L("New vault…"), Icon = new FontIcon { Glyph = "\uE710" } };

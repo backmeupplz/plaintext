@@ -102,6 +102,10 @@ class Vault(private val context: Context) {
     var breachCheck: Boolean
         get() = prefs.getBoolean("breachCheck", false)
         set(v) = prefs.edit().putBoolean("breachCheck", v).apply()
+    /** The vault menu's Categories are open, listing each kind of item. */
+    var categoriesOpen: Boolean
+        get() = prefs.getBoolean("categoriesOpen", false)
+        set(v) = prefs.edit().putBoolean("categoriesOpen", v).apply()
     var sortRecent: Boolean
         get() = prefs.getBoolean("sortRecent", false)
         set(v) = prefs.edit().putBoolean("sortRecent", v).apply()

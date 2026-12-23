@@ -145,6 +145,7 @@ export default {
 "Cancel invite": "إلغاء الدعوة",
 "Capitalize": "أحرف كبيرة",
 "Cardholder name": "اسم حامل البطاقة",
+"Categories": "الفئات",
 "Change": "تغيير",
 "Change password": "تغيير كلمة المرور",
 "Change the password of {title}": "تغيير كلمة مرور {title}",

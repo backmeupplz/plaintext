@@ -117,6 +117,7 @@
     <string name="t_c7a11ebfc146">Скасувати запрошення</string>
     <string name="t_7a521683b12f">З великої літери</string>
     <string name="t_bc8091a4c24d">Ім’я власника картки</string>
+    <string name="t_6ccb60071be8">Категорії</string>
     <string name="t_64fbd995d3b6">Змінити</string>
     <string name="t_8c684290ce0b">Змінити пароль</string>
     <string name="t_63e32914d13d">Права агента {name} змінено</string>
@@ -148,6 +149,7 @@
     <string name="t_382b0e9ec08a">Очистити активність агента {name}?</string>
     <string name="t_04f6b3ea183e">Годинник</string>
     <string name="t_bbfa773e5a63">Закрити</string>
+    <string name="t_0084e8faecb6">Згорнуто</string>
     <string name="t_aee97edd2a89">Коми</string>
     <string name="t_924645b3e345">Комп’ютер</string>
     <string name="t_8a75be69cfaf">Підтвердьте, що це ви, щоб додати обліковий запис</string>
@@ -283,6 +285,7 @@
     <string name="t_4ab362c19c4f">Його втратять усі, хто має доступ до сейфа «{vault}». Створені за ним записи залишаться як є.</string>
     <string name="t_57010e2e5885">Усі на цьому сервері</string>
     <string name="t_59dba69289bd">Усе, як учасник із правом перегляду</string>
+    <string name="t_6d1704748e0c">Розгорнуто</string>
     <string name="t_3a0e54982d6e">Прострочені або скоро закінчуються</string>
     <string name="t_7cd25a6a9d20">Закінчився: {date}</string>
     <string name="t_a99be3da0c9d">Діє до</string>

@@ -129,6 +129,7 @@ export default {
 "Cancel invite": "Återkalla inbjudan",
 "Capitalize": "Versal i början",
 "Cardholder name": "Kortinnehavarens namn",
+"Categories": "Kategorier",
 "Change": "Byt",
 "Change password": "Byt lösenord",
 "Change the password of {title}": "Byt lösenordet för {title}",

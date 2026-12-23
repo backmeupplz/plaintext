@@ -117,6 +117,7 @@
     <string name="t_c7a11ebfc146">Отменить приглашение</string>
     <string name="t_7a521683b12f">Заглавные буквы</string>
     <string name="t_bc8091a4c24d">Имя владельца карты</string>
+    <string name="t_6ccb60071be8">Категории</string>
     <string name="t_64fbd995d3b6">Сменить</string>
     <string name="t_8c684290ce0b">Сменить пароль</string>
     <string name="t_63e32914d13d">Права агента {name} изменены</string>
@@ -148,6 +149,7 @@
     <string name="t_382b0e9ec08a">Очистить активность агента {name}?</string>
     <string name="t_04f6b3ea183e">Часы</string>
     <string name="t_bbfa773e5a63">Закрыть</string>
+    <string name="t_0084e8faecb6">Свёрнуто</string>
     <string name="t_aee97edd2a89">Запятые</string>
     <string name="t_924645b3e345">Компьютер</string>
     <string name="t_8a75be69cfaf">Подтвердите, что это вы, чтобы добавить аккаунт</string>
@@ -283,6 +285,7 @@
     <string name="t_4ab362c19c4f">Его потеряют все, у кого есть доступ к сейфу «{vault}». Созданные по нему записи останутся как есть.</string>
     <string name="t_57010e2e5885">Все на этом сервере</string>
     <string name="t_59dba69289bd">Все, как участник с правом просмотра</string>
+    <string name="t_6d1704748e0c">Развёрнуто</string>
     <string name="t_3a0e54982d6e">Истекшие или скоро истекающие</string>
     <string name="t_7cd25a6a9d20">Истек: {date}</string>
     <string name="t_a99be3da0c9d">Истекает</string>

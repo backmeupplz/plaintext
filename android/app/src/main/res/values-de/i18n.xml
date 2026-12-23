@@ -115,6 +115,7 @@
     <string name="t_c7a11ebfc146">Einladung zurückziehen</string>
     <string name="t_7a521683b12f">Großschreibung</string>
     <string name="t_bc8091a4c24d">Name des Karteninhabers</string>
+    <string name="t_6ccb60071be8">Kategorien</string>
     <string name="t_64fbd995d3b6">Ändern</string>
     <string name="t_8c684290ce0b">Passwort ändern</string>
     <string name="t_63e32914d13d">Was {name} darf, wurde geändert</string>
@@ -144,6 +145,7 @@
     <string name="t_382b0e9ec08a">Aktivität von {name} löschen?</string>
     <string name="t_04f6b3ea183e">Uhr</string>
     <string name="t_bbfa773e5a63">Schließen</string>
+    <string name="t_0084e8faecb6">Eingeklappt</string>
     <string name="t_aee97edd2a89">Kommas</string>
     <string name="t_924645b3e345">Computer</string>
     <string name="t_8a75be69cfaf">Bestätige, dass du es bist, um ein Konto hinzuzufügen</string>
@@ -273,6 +275,7 @@
     <string name="t_4ab362c19c4f">Alle in {vault} verlieren sie. Einträge, die daraus erstellt wurden, bleiben, wie sie sind.</string>
     <string name="t_57010e2e5885">Alle auf diesem Server</string>
     <string name="t_59dba69289bd">Alles, wie jemand, der ansehen kann</string>
+    <string name="t_6d1704748e0c">Ausgeklappt</string>
     <string name="t_3a0e54982d6e">Abgelaufen oder läuft bald ab</string>
     <string name="t_7cd25a6a9d20">Abgelaufen: {date}</string>
     <string name="t_a99be3da0c9d">Läuft ab</string>

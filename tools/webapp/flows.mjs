@@ -376,8 +376,11 @@ try {
 
   // ---------- The sidebar (UI.md "Desktop sidebar") ----------
   const nav = (name) => page.locator('.side .nav', { hasText: name })
+  await nav('Categories').waitFor()
+  check(!(await nav('Logins').isVisible()), 'the kinds are closed under Categories at first')
+  await nav('Categories').click()
   await nav('Payment Cards').waitFor()
-  check((await nav('Logins').count()) === 1, 'the sidebar has a row for each kind the vaults hold')
+  check((await nav('Logins').count()) === 1 && (await nav('Categories').getAttribute('aria-expanded')) === 'true', 'Categories opens a row for each kind the vaults hold')
   await nav('Favorites').click()
   await page.getByRole('heading', { name: 'No favorites yet' }).waitFor()
   check(!(await page.locator('.detail').isVisible()), 'an empty list takes the item’s place too')
@@ -761,6 +764,27 @@ try {
   // WebKit drops a closing page's logout while requests are routed.
   await page.unroute('https://api.pwnedpasswords.com/**')
   await page.unroute('https://haveibeenpwned.com/**')
+
+  // ---------- A search during a sync ----------
+  // The vaults answer one call at a time, so its own answer waits for the server: the titles that match show meanwhile.
+  {
+    let go
+    const held = new Promise((r) => (go = r))
+    await page.route(`${server}/v1/vaults/**`, async (r) => (r.request().method() === 'GET' && (await held), r.continue().catch(() => {})))
+    await nav('All items').click()
+    await page.waitForFunction(() => document.querySelectorAll('.list .row').length > 1)
+    const pulling = page.waitForRequest((r) => r.url().includes('/v1/vaults/') && r.method() === 'GET')
+    await page.getByRole('button', { name: 'Main menu' }).click()
+    await page.getByRole('menuitem', { name: 'Sync now' }).click()
+    await pulling
+    await page.getByRole('searchbox').fill('vis')
+    await page.waitForFunction(() => document.querySelectorAll('.list .row').length === 1 && document.querySelector('.list .row.on')?.textContent.includes('Visa'), null, { timeout: 2000 })
+    check(true, 'a search during a sync shows its matches at once')
+    go()
+    await page.unroute(`${server}/v1/vaults/**`)
+    await page.getByRole('searchbox').fill('')
+    await page.waitForFunction(() => document.querySelectorAll('.list .row').length > 1)
+  }
 
   // ---------- Locking ----------
   // A Save still waiting its turn behind a sync when Plaintext locks is kept, and is there after unlocking (#1814).
@@ -1251,6 +1275,7 @@ try {
   await d2.locator('.row', { hasText: 'Rome' }).click()
   await d2.locator('.item-head .muted', { hasText: '<b>Passes</b>' }).waitFor()
   await d2.locator('.item').getByText('B12').waitFor()
+  await d2.locator('.side .nav', { hasText: 'Categories' }).click()
   await d2.locator('.side .nav', { hasText: '<b>Passes</b>' }).waitFor()
   await d2.getByRole('button', { name: 'New item', exact: true }).click()
   await d2.locator('form.editor').getByRole('button', { name: 'Your templates' }).click()

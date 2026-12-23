@@ -137,6 +137,8 @@ internal sealed class Store
     public int ClipboardSeconds { get => Get("clipboardSeconds", 90); set => Set("clipboardSeconds", value); }
     /// <summary>Unlocking with Windows Hello, when this PC has it.</summary>
     public bool Hello { get => Get("hello", true); set => Set("hello", value); }
+    /// <summary>The sidebar's Categories are open, listing each kind of item.</summary>
+    public bool CategoriesOpen { get => Get("categoriesOpen", false); set => Set("categoriesOpen", value); }
     public bool SortRecent { get => Get("sortRecent", false); set => Set("sortRecent", value); }
     /// <summary>A new login starts with "Fill only on this subdomain" on.</summary>
     public bool NewExact { get => Get("newExact", true); set => Set("newExact", value); }

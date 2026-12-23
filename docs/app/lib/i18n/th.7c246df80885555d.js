@@ -125,6 +125,7 @@ export default {
 "Cancel invite": "ยกเลิกคำเชิญ",
 "Capitalize": "ขึ้นต้นด้วยตัวพิมพ์ใหญ่",
 "Cardholder name": "ชื่อผู้ถือบัตร",
+"Categories": "หมวดหมู่",
 "Change": "เปลี่ยน",
 "Change password": "เปลี่ยนรหัสผ่าน",
 "Change the password of {title}": "เปลี่ยนรหัสผ่านของ {title}",

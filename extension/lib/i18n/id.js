@@ -125,6 +125,7 @@ export default {
 "Cancel invite": "Batalkan undangan",
 "Capitalize": "Huruf kapital",
 "Cardholder name": "Nama pemegang kartu",
+"Categories": "Kategori",
 "Change": "Ubah",
 "Change password": "Ubah kata sandi",
 "Change the password of {title}": "Ubah kata sandi {title}",

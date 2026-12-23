@@ -129,6 +129,7 @@ export default {
 "Cancel invite": "आमंत्रण रद्द करें",
 "Capitalize": "बड़े अक्षर",
 "Cardholder name": "कार्डधारक का नाम",
+"Categories": "श्रेणियां",
 "Change": "बदलें",
 "Change password": "पासवर्ड बदलें",
 "Change the password of {title}": "{title} का पासवर्ड बदलें",

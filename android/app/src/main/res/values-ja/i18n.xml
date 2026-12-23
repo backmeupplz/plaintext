@@ -114,6 +114,7 @@
     <string name="t_c7a11ebfc146">招待を取り消す</string>
     <string name="t_7a521683b12f">先頭を大文字に</string>
     <string name="t_bc8091a4c24d">カード名義人</string>
+    <string name="t_6ccb60071be8">カテゴリ</string>
     <string name="t_64fbd995d3b6">変更</string>
     <string name="t_8c684290ce0b">パスワードを変更</string>
     <string name="t_63e32914d13d">{name}の権限を変更しました</string>
@@ -142,6 +143,7 @@
     <string name="t_382b0e9ec08a">{name}のアクティビティを消去しますか？</string>
     <string name="t_04f6b3ea183e">時計</string>
     <string name="t_bbfa773e5a63">閉じる</string>
+    <string name="t_0084e8faecb6">折りたたみ</string>
     <string name="t_aee97edd2a89">カンマ</string>
     <string name="t_924645b3e345">コンピューター</string>
     <string name="t_8a75be69cfaf">アカウントを追加するための本人確認</string>
@@ -268,6 +270,7 @@
     <string name="t_4ab362c19c4f">{vault}の全員がこのテンプレートを使えなくなります。このテンプレートから作成したアイテムはそのまま残ります。</string>
     <string name="t_57010e2e5885">このサーバーのすべてのユーザー</string>
     <string name="t_59dba69289bd">閲覧権限を持つ人と同じく、すべて</string>
+    <string name="t_6d1704748e0c">展開</string>
     <string name="t_3a0e54982d6e">期限切れ・まもなく期限切れ</string>
     <string name="t_7cd25a6a9d20">期限切れ：{date}</string>
     <string name="t_a99be3da0c9d">有効期限</string>

@@ -114,6 +114,7 @@
     <string name="t_c7a11ebfc146">초대 취소</string>
     <string name="t_7a521683b12f">첫 글자 대문자</string>
     <string name="t_bc8091a4c24d">카드 소유자 이름</string>
+    <string name="t_6ccb60071be8">카테고리</string>
     <string name="t_64fbd995d3b6">변경</string>
     <string name="t_8c684290ce0b">비밀번호 변경</string>
     <string name="t_63e32914d13d">{name}의 권한을 변경했어요</string>
@@ -142,6 +143,7 @@
     <string name="t_382b0e9ec08a">{name}의 활동을 지울까요?</string>
     <string name="t_04f6b3ea183e">시계</string>
     <string name="t_bbfa773e5a63">닫기</string>
+    <string name="t_0084e8faecb6">접힘</string>
     <string name="t_aee97edd2a89">쉼표</string>
     <string name="t_924645b3e345">컴퓨터</string>
     <string name="t_8a75be69cfaf">계정을 추가하려면 본인임을 확인하세요</string>
@@ -268,6 +270,7 @@
     <string name="t_4ab362c19c4f">{vault}의 모든 사람이 이 템플릿을 쓸 수 없게 돼요. 이 템플릿으로 만든 항목은 그대로 남아요.</string>
     <string name="t_57010e2e5885">이 서버의 모든 사용자</string>
     <string name="t_59dba69289bd">보기 권한이 있는 사람처럼 모든 것</string>
+    <string name="t_6d1704748e0c">펼쳐짐</string>
     <string name="t_3a0e54982d6e">만료되었거나 곧 만료됨</string>
     <string name="t_7cd25a6a9d20">만료됨: {date}</string>
     <string name="t_a99be3da0c9d">만료일</string>

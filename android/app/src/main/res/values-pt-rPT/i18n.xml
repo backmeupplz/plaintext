@@ -115,6 +115,7 @@
     <string name="t_c7a11ebfc146">Cancelar convite</string>
     <string name="t_7a521683b12f">Maiúsculas</string>
     <string name="t_bc8091a4c24d">Nome do titular</string>
+    <string name="t_6ccb60071be8">Categorias</string>
     <string name="t_64fbd995d3b6">Alterar</string>
     <string name="t_8c684290ce0b">Alterar palavra-passe</string>
     <string name="t_63e32914d13d">Alterado o que {name} pode fazer</string>
@@ -144,6 +145,7 @@
     <string name="t_382b0e9ec08a">Limpar a atividade de {name}?</string>
     <string name="t_04f6b3ea183e">Relógio</string>
     <string name="t_bbfa773e5a63">Fechar</string>
+    <string name="t_0084e8faecb6">Recolhido</string>
     <string name="t_aee97edd2a89">Vírgulas</string>
     <string name="t_924645b3e345">Computador</string>
     <string name="t_8a75be69cfaf">Confirme a sua identidade para adicionar uma conta</string>
@@ -273,6 +275,7 @@
     <string name="t_4ab362c19c4f">Todas as pessoas em {vault} perdem o modelo. Os itens criados a partir dele ficam como estão.</string>
     <string name="t_57010e2e5885">Todos neste servidor</string>
     <string name="t_59dba69289bd">Tudo, como alguém que pode ver</string>
+    <string name="t_6d1704748e0c">Expandido</string>
     <string name="t_3a0e54982d6e">Expirados ou prestes a expirar</string>
     <string name="t_7cd25a6a9d20">Expirou: {date}</string>
     <string name="t_a99be3da0c9d">Expira</string>

@@ -966,6 +966,8 @@ internal sealed partial class Model
         Total = every.Length;
         // The last item of a kind or with a tag gone: back to every item.
         if ((Filter is Filter.Kind fk && !Kinds.Any(k => k.Kind == fk.Id)) || (Filter is Filter.Tag ft && !Tags.Any(t => t.Tag == ft.Name))) Filter = new Filter.All();
+        // Not in Requery: a search key changes no item, so the open one isn't drawn again.
+        Version++;
         Requery();
     }
 
@@ -1064,7 +1066,6 @@ internal sealed partial class Model
         };
         if (Store.SortRecent && Filter is not Filter.Trash) list = list.OrderByDescending(i => i.Updated);
         Items = [.. list];
-        Version++;
         Notify();
     }
 

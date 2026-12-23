@@ -115,6 +115,7 @@
     <string name="t_c7a11ebfc146">Annuler l’invitation</string>
     <string name="t_7a521683b12f">Majuscules</string>
     <string name="t_bc8091a4c24d">Nom du titulaire</string>
+    <string name="t_6ccb60071be8">Catégories</string>
     <string name="t_64fbd995d3b6">Changer</string>
     <string name="t_8c684290ce0b">Changer le mot de passe</string>
     <string name="t_63e32914d13d">Droits de {name} modifiés</string>
@@ -144,6 +145,7 @@
     <string name="t_382b0e9ec08a">Effacer l’activité de {name} ?</string>
     <string name="t_04f6b3ea183e">Horloge</string>
     <string name="t_bbfa773e5a63">Fermer</string>
+    <string name="t_0084e8faecb6">Réduit</string>
     <string name="t_aee97edd2a89">Virgules</string>
     <string name="t_924645b3e345">Ordinateur</string>
     <string name="t_8a75be69cfaf">Confirmez votre identité pour ajouter un compte</string>
@@ -273,6 +275,7 @@
     <string name="t_4ab362c19c4f">Toutes les personnes de {vault} le perdent. Les éléments créés à partir de ce modèle restent tels quels.</string>
     <string name="t_57010e2e5885">Tout le monde sur ce serveur</string>
     <string name="t_59dba69289bd">Tout, comme une personne qui peut consulter</string>
+    <string name="t_6d1704748e0c">Développé</string>
     <string name="t_3a0e54982d6e">Expirés ou bientôt expirés</string>
     <string name="t_7cd25a6a9d20">Expiré : {date}</string>
     <string name="t_a99be3da0c9d">Expiration</string>

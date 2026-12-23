@@ -129,6 +129,7 @@ export default {
 "Cancel invite": "Daveti iptal et",
 "Capitalize": "Büyük harfle başlat",
 "Cardholder name": "Kart sahibinin adı",
+"Categories": "Kategoriler",
 "Change": "Değiştir",
 "Change password": "Parolayı değiştir",
 "Change the password of {title}": "{title} parolasını değiştir",

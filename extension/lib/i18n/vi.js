@@ -125,6 +125,7 @@ export default {
 "Cancel invite": "Hủy lời mời",
 "Capitalize": "Viết hoa",
 "Cardholder name": "Tên chủ thẻ",
+"Categories": "Danh mục",
 "Change": "Đổi",
 "Change password": "Đổi mật khẩu",
 "Change the password of {title}": "Đổi mật khẩu của {title}",

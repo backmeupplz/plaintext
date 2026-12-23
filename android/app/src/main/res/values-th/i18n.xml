@@ -114,6 +114,7 @@
     <string name="t_c7a11ebfc146">ยกเลิกคำเชิญ</string>
     <string name="t_7a521683b12f">ขึ้นต้นด้วยตัวพิมพ์ใหญ่</string>
     <string name="t_bc8091a4c24d">ชื่อผู้ถือบัตร</string>
+    <string name="t_6ccb60071be8">หมวดหมู่</string>
     <string name="t_64fbd995d3b6">เปลี่ยน</string>
     <string name="t_8c684290ce0b">เปลี่ยนรหัสผ่าน</string>
     <string name="t_63e32914d13d">เปลี่ยนสิ่งที่ {name} ทำได้แล้ว</string>
@@ -142,6 +143,7 @@
     <string name="t_382b0e9ec08a">ล้างกิจกรรมของ {name} ใช่ไหม</string>
     <string name="t_04f6b3ea183e">นาฬิกา</string>
     <string name="t_bbfa773e5a63">ปิด</string>
+    <string name="t_0084e8faecb6">ยุบอยู่</string>
     <string name="t_aee97edd2a89">จุลภาค</string>
     <string name="t_924645b3e345">คอมพิวเตอร์</string>
     <string name="t_8a75be69cfaf">ยืนยันว่าเป็นคุณเพื่อเพิ่มบัญชี</string>
@@ -268,6 +270,7 @@
     <string name="t_4ab362c19c4f">ทุกคนใน {vault} จะไม่มีเทมเพลตนี้อีก รายการที่สร้างจากเทมเพลตนี้จะยังคงเหมือนเดิม</string>
     <string name="t_57010e2e5885">ทุกคนบนเซิร์ฟเวอร์นี้</string>
     <string name="t_59dba69289bd">ทุกอย่าง เหมือนผู้ที่ดูได้</string>
+    <string name="t_6d1704748e0c">ขยายอยู่</string>
     <string name="t_3a0e54982d6e">หมดอายุหรือใกล้หมดอายุ</string>
     <string name="t_7cd25a6a9d20">หมดอายุแล้วเมื่อ {date}</string>
     <string name="t_a99be3da0c9d">หมดอายุ</string>

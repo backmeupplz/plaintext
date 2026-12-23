@@ -20,6 +20,15 @@ export async function ask(action, data = {}) {
   return r.ok
 }
 
+/** The rows whose title, username, address or tags say `query`: what a search shows while its answer, which looks in
+ *  notes and fields too, waits behind a sync (one call at a time reaches the vaults). */
+export function quickRows(rows, query) {
+  const q = query.trim().toLowerCase()
+  return rows.filter((r) => [r.title, r.username, r.subtitle, r.url, ...(r.tags ?? [])].some((s) => s?.toLowerCase().includes(q)))
+}
+/** How long (ms) a search's answer may take before `quickRows` show. */
+export const QUICK_AFTER = 30
+
 export function el(tag, props = {}, ...kids) {
   const e = document.createElement(tag)
   for (const [k, v] of Object.entries(props)) {

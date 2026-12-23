@@ -115,6 +115,7 @@
     <string name="t_c7a11ebfc146">आमंत्रण रद्द करें</string>
     <string name="t_7a521683b12f">बड़े अक्षर</string>
     <string name="t_bc8091a4c24d">कार्डधारक का नाम</string>
+    <string name="t_6ccb60071be8">श्रेणियां</string>
     <string name="t_64fbd995d3b6">बदलें</string>
     <string name="t_8c684290ce0b">पासवर्ड बदलें</string>
     <string name="t_63e32914d13d">{name} क्या कर सकता है, यह बदल दिया गया</string>
@@ -144,6 +145,7 @@
     <string name="t_382b0e9ec08a">{name} की गतिविधि साफ़ करें?</string>
     <string name="t_04f6b3ea183e">घड़ी</string>
     <string name="t_bbfa773e5a63">बंद करें</string>
+    <string name="t_0084e8faecb6">सिमटा हुआ</string>
     <string name="t_aee97edd2a89">कॉमा</string>
     <string name="t_924645b3e345">कंप्यूटर</string>
     <string name="t_8a75be69cfaf">खाता जोड़ने के लिए पुष्टि करें कि यह आप ही हैं</string>
@@ -273,6 +275,7 @@
     <string name="t_4ab362c19c4f">यह {vault} में मौजूद सभी लोगों के लिए हट जाएगा। इससे बने आइटम वैसे ही रहेंगे।</string>
     <string name="t_57010e2e5885">इस सर्वर पर हर कोई</string>
     <string name="t_59dba69289bd">सब कुछ, देख सकने वाले किसी व्यक्ति की तरह</string>
+    <string name="t_6d1704748e0c">फैला हुआ</string>
     <string name="t_3a0e54982d6e">समाप्त या जल्द समाप्त होने वाले</string>
     <string name="t_7cd25a6a9d20">समाप्त: {date}</string>
     <string name="t_a99be3da0c9d">समाप्ति</string>

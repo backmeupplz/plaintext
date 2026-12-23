@@ -110,6 +110,8 @@ enum Prefs {
     static let recentServers = "recentServers"
     static let breachCheck = "breachCheck"
     static let sortRecent = "sortRecent"
+    /// The sidebar's Categories are open, listing each kind of item.
+    static let categoriesOpen = "categoriesOpen"
     /// Settings' *Website icons*: each site's own icon, asked from that site (DESIGN.md "Website icons").
     static let siteIcons = "siteIcons"
     /// Mac: Quick Access's shortcut (`HotKey.choices` or "Off"), staying in the menu bar when the window closes,

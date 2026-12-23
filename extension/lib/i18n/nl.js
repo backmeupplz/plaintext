@@ -129,6 +129,7 @@ export default {
 "Cancel invite": "Uitnodiging intrekken",
 "Capitalize": "Hoofdletters",
 "Cardholder name": "Naam kaarthouder",
+"Categories": "Categorieën",
 "Change": "Wijzigen",
 "Change password": "Wachtwoord wijzigen",
 "Change the password of {title}": "Het wachtwoord van {title} wijzigen",

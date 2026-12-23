@@ -115,6 +115,7 @@
     <string name="t_c7a11ebfc146">Cancel invite</string>
     <string name="t_7a521683b12f">Capitalize</string>
     <string name="t_bc8091a4c24d">Cardholder name</string>
+    <string name="t_6ccb60071be8">Categories</string>
     <string name="t_64fbd995d3b6">Change</string>
     <string name="t_8c684290ce0b">Change password</string>
     <string name="t_63e32914d13d">Changed what {name} may do</string>
@@ -144,6 +145,7 @@
     <string name="t_382b0e9ec08a">Clear {name}\'s activity?</string>
     <string name="t_04f6b3ea183e">Clock</string>
     <string name="t_bbfa773e5a63">Close</string>
+    <string name="t_0084e8faecb6">Collapsed</string>
     <string name="t_aee97edd2a89">Commas</string>
     <string name="t_924645b3e345">Computer</string>
     <string name="t_8a75be69cfaf">Confirm it\'s you to add an account</string>
@@ -273,6 +275,7 @@
     <string name="t_4ab362c19c4f">Everyone in {vault} loses it. Items made from it stay as they are.</string>
     <string name="t_57010e2e5885">Everyone on this server</string>
     <string name="t_59dba69289bd">Everything, as someone who can view</string>
+    <string name="t_6d1704748e0c">Expanded</string>
     <string name="t_3a0e54982d6e">Expired or expiring soon</string>
     <string name="t_7cd25a6a9d20">Expired {date}</string>
     <string name="t_a99be3da0c9d">Expires</string>

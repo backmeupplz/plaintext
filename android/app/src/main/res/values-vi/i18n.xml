@@ -114,6 +114,7 @@
     <string name="t_c7a11ebfc146">Hủy lời mời</string>
     <string name="t_7a521683b12f">Viết hoa</string>
     <string name="t_bc8091a4c24d">Tên chủ thẻ</string>
+    <string name="t_6ccb60071be8">Danh mục</string>
     <string name="t_64fbd995d3b6">Đổi</string>
     <string name="t_8c684290ce0b">Đổi mật khẩu</string>
     <string name="t_63e32914d13d">Đã thay đổi những gì {name} được làm</string>
@@ -142,6 +143,7 @@
     <string name="t_382b0e9ec08a">Xóa hoạt động của {name}?</string>
     <string name="t_04f6b3ea183e">Đồng hồ</string>
     <string name="t_bbfa773e5a63">Đóng</string>
+    <string name="t_0084e8faecb6">Đã thu gọn</string>
     <string name="t_aee97edd2a89">Dấu phẩy</string>
     <string name="t_924645b3e345">Máy tính</string>
     <string name="t_8a75be69cfaf">Xác nhận đó là bạn để thêm tài khoản</string>
@@ -268,6 +270,7 @@
     <string name="t_4ab362c19c4f">Mọi người trong {vault} sẽ mất mẫu này. Các mục tạo từ mẫu vẫn giữ nguyên.</string>
     <string name="t_57010e2e5885">Mọi người trên máy chủ này</string>
     <string name="t_59dba69289bd">Mọi thứ, như người có quyền xem</string>
+    <string name="t_6d1704748e0c">Đã mở rộng</string>
     <string name="t_3a0e54982d6e">Đã hết hạn hoặc sắp hết hạn</string>
     <string name="t_7cd25a6a9d20">Đã hết hạn {date}</string>
     <string name="t_a99be3da0c9d">Hết hạn</string>

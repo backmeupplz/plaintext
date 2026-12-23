@@ -115,6 +115,7 @@
     <string name="t_c7a11ebfc146">Cancelar invitación</string>
     <string name="t_7a521683b12f">Mayúscula inicial</string>
     <string name="t_bc8091a4c24d">Nombre del titular</string>
+    <string name="t_6ccb60071be8">Categorías</string>
     <string name="t_64fbd995d3b6">Cambiar</string>
     <string name="t_8c684290ce0b">Cambiar contraseña</string>
     <string name="t_63e32914d13d">Se cambió lo que puede hacer {name}</string>
@@ -144,6 +145,7 @@
     <string name="t_382b0e9ec08a">¿Borrar la actividad de {name}?</string>
     <string name="t_04f6b3ea183e">Reloj</string>
     <string name="t_bbfa773e5a63">Cerrar</string>
+    <string name="t_0084e8faecb6">Contraído</string>
     <string name="t_aee97edd2a89">Comas</string>
     <string name="t_924645b3e345">Ordenador</string>
     <string name="t_8a75be69cfaf">Confirma que eres tú para añadir una cuenta</string>
@@ -273,6 +275,7 @@
     <string name="t_4ab362c19c4f">Todas las personas de {vault} la pierden. Los elementos creados con ella se quedan como están.</string>
     <string name="t_57010e2e5885">Todas las personas de este servidor</string>
     <string name="t_59dba69289bd">Todo, como alguien que puede ver</string>
+    <string name="t_6d1704748e0c">Desplegado</string>
     <string name="t_3a0e54982d6e">Caducados o a punto de caducar</string>
     <string name="t_7cd25a6a9d20">Caducó: {date}</string>
     <string name="t_a99be3da0c9d">Caduca</string>

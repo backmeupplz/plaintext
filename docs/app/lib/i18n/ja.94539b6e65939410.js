@@ -125,6 +125,7 @@ export default {
 "Cancel invite": "招待を取り消す",
 "Capitalize": "先頭を大文字に",
 "Cardholder name": "カード名義人",
+"Categories": "カテゴリ",
 "Change": "変更",
 "Change password": "パスワードを変更",
 "Change the password of {title}": "{title}のパスワードを変更",

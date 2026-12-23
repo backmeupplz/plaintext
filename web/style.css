@@ -91,6 +91,9 @@ form > button.primary, .card > button.primary { width: 100%; margin-top: 8px; }
 .nav:hover { background: var(--line); }
 .nav.on { background: var(--bg); font-weight: 600; }
 .nav span:not(.count) { flex: 1; text-align: start; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nav[aria-expanded='true'] > :last-child { transform: rotate(90deg); }
+.kinds { display: flex; flex-direction: column; gap: 2px; padding-inline-start: 14px; }
+[dir=rtl] .nav[aria-expanded='false'] > :last-child { transform: scaleX(-1); }
 .nav .count { color: var(--muted); font-size: 12px; }
 .group { margin-top: 14px; display: flex; flex-direction: column; gap: 2px; }
 .group-label { font-size: 12px; color: var(--muted); margin: 0 10px 4px; overflow-wrap: anywhere; }

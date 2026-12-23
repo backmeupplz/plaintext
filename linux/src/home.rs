@@ -57,6 +57,8 @@ impl Home {
 enum Nav {
     Items(Filter),
     Page(Page),
+    /// Shows or hides the kinds under it.
+    Categories,
     Heading,
 }
 
@@ -97,8 +99,7 @@ pub fn home(model: &Rc<Model>) -> Home {
     sidebar_tv.add_bottom_bar(&feedback);
 
     // ---- List.
-    let search = gtk::SearchEntry::new();
-    search.set_placeholder_text(Some(t("Search")));
+    let search = ui::search_entry(t("Search"));
     search.set_hexpand(true);
     let list = gtk::ListBox::new();
     list.add_css_class("navigation-sidebar");
@@ -331,12 +332,14 @@ pub fn home(model: &Rc<Model>) -> Home {
             let unread = m.inbox_count();
             let watch = m.watch_count();
             let (kinds, tags) = (m.kinds.borrow().clone(), m.tags.borrow().clone());
+            let categories = m.settings.borrow().categories_open;
             // Drawn again only when the rows change: a selection alone keeps them (and the keyboard's place in them).
             let sig = format!(
-                "{:?}|{:?}|{kinds:?}|{tags:?}|{unread}|{watch}",
+                "{:?}|{:?}|{kinds:?}|{categories}|{tags:?}|{unread}|{watch}",
                 accounts.iter().map(|a| (&a.id, &a.server, &a.username)).collect::<Vec<_>>(),
                 vaults.iter().map(|v| (&v.account_id, &v.id, &v.name, v.role == Some(Role::Reader), v.item_count)).collect::<Vec<_>>()
             );
+            let toggled = m.categories_toggled.take();
             let focused = sidebar_list.root().and_then(|r| r.focus()).is_some_and(|f| f.is_ancestor(&sidebar_list));
             if *drawn.borrow() != sig {
                 *drawn.borrow_mut() = sig;
@@ -354,7 +357,10 @@ pub fn home(model: &Rc<Model>) -> Home {
                     l.set_hexpand(true);
                     h.append(&l);
                     if let Some(n) = count {
-                        h.append(&label(&n.to_string(), &[class, "caption"]));
+                        let c = label(&n.to_string(), &[class, "caption"]);
+                        // The name gives way, never the count (three digits went over two lines).
+                        c.set_wrap(false);
+                        h.append(&c);
                     }
                     let r = gtk::ListBoxRow::new();
                     r.set_child(Some(&h));
@@ -377,8 +383,23 @@ pub fn home(model: &Rc<Model>) -> Home {
                 fs.push(Nav::Items(Filter::All));
                 sidebar_list.append(&row("starred-symbolic", t("Favorites"), None));
                 fs.push(Nav::Items(Filter::Favorites));
-                for (k, n, icon) in &kinds {
-                    sidebar_list.append(&row(kind_icon(k, icon), &kind_plural(k), Some(*n)));
+                if !kinds.is_empty() {
+                    let r = row("view-app-grid-symbolic", t("Categories"), None);
+                    if let Some(h) = r.child().and_downcast::<gtk::Box>() {
+                        h.append(&gtk::Image::from_icon_name(if categories { "pan-down-symbolic" } else { "pan-end-symbolic" }));
+                    }
+                    // Pressing it shows or hides the kinds; it's no list of its own.
+                    r.set_selectable(false);
+                    r.update_state(&[gtk::accessible::State::Expanded(Some(categories))]);
+                    sidebar_list.append(&r);
+                    fs.push(Nav::Categories);
+                }
+                for (k, n, icon) in kinds.iter().filter(|_| categories) {
+                    let r = row(kind_icon(k, icon), &kind_plural(k), Some(*n));
+                    if let Some(h) = r.child() {
+                        h.set_margin_start(16);
+                    }
+                    sidebar_list.append(&r);
                     fs.push(Nav::Items(Filter::Kind(k.clone())));
                 }
                 for a in &accounts {
@@ -427,11 +448,13 @@ pub fn home(model: &Rc<Model>) -> Home {
                 Some(p) => Nav::Page(p),
                 None => Nav::Items(m.filter.borrow().clone()),
             };
-            let idx = filters.borrow().iter().position(|f| *f == current).unwrap_or(0);
-            let row = sidebar_list.row_at_index(idx as i32);
-            if sidebar_list.selected_row() != row {
-                sidebar_list.select_row(row.as_ref());
+            // A kind's list with the categories closed: no row is selected, and the keyboard goes to Categories.
+            let at = |n: &Nav| filters.borrow().iter().position(|f| f == n).and_then(|i| sidebar_list.row_at_index(i as i32));
+            let selected = at(&current);
+            if sidebar_list.selected_row() != selected {
+                sidebar_list.select_row(selected.as_ref());
             }
+            let row = if toggled { at(&Nav::Categories) } else { selected.or_else(|| at(&Nav::Categories)) };
             // Drawn again with the keyboard in it: back to the selected row, so arrow keys keep moving.
             if focused
                 && sidebar_list.focus_child().is_none()
@@ -472,7 +495,9 @@ pub fn home(model: &Rc<Model>) -> Home {
                 m.running.borrow().iter().filter(|(x, _)| x.contains(&k)).map(|(x, (w, _))| format!("{x}={w}")).collect()
             });
             busy.sort();
-            let key = format!("{sel:?}|{picked:?}|{}|{fine}|{:?}|{busy:?}", m.version.get(), m.open_version.borrow());
+            // Nothing selected, the pane may name the search.
+            let q = if sel.is_none() { m.query.borrow().clone() } else { String::new() };
+            let key = format!("{sel:?}|{picked:?}|{}|{fine}|{:?}|{busy:?}|{q}", m.version.get(), m.open_version.borrow());
             if *shown.borrow() == key {
                 return;
             }
@@ -865,7 +890,14 @@ pub fn home(model: &Rc<Model>) -> Home {
         let (m, filters, filling, outer, inner, open) = (model.clone(), filters.clone(), filling.clone(), outer.downgrade(), inner.downgrade(), Rc::downgrade(&open));
         // Return on a page's row goes into the page (Tab walks the sidebar's rows).
         let (filters2, page_host2) = (filters.clone(), page_host.downgrade());
+        let m2 = model.clone();
         sidebar_list.connect_row_activated(move |_, row| {
+            if matches!(filters2.borrow().get(row.index() as usize), Some(Nav::Categories)) {
+                // After the press is over: it draws the rows again, this one too.
+                let m = m2.clone();
+                glib::idle_add_local_once(move || m.toggle_categories());
+                return;
+            }
             if matches!(filters2.borrow().get(row.index() as usize), Some(Nav::Page(_)))
                 && let Some(p) = page_host2.upgrade()
             {
@@ -1254,7 +1286,7 @@ pub fn home(model: &Rc<Model>) -> Home {
             *m.query.borrow_mut() = s.text().to_string();
             // Cleared, the item found stays.
             top.set(!s.text().is_empty());
-            m.requery();
+            m.search();
         });
         // Escape: back from an earlier version, else to one item when there are several, else the search is cleared.
         let (l, mw, bw, iw) = (list.downgrade(), Rc::downgrade(model), bin.downgrade(), inner.downgrade());
@@ -1369,7 +1401,7 @@ pub fn home(model: &Rc<Model>) -> Home {
 /// The item pane's narrowest beside a list dragged wide (px).
 const ITEM_MIN: f64 = 360.0;
 /// The item list's rows drawn at a time (`fill_list`): screens' worth, few enough to add or take out in milliseconds.
-const PAGE: usize = 60;
+pub const PAGE: usize = 60;
 
 /// The list's width beside the item (px), in panes `total` wide: as last dragged, else a quarter of them between `min`
 /// and `dflt`; never under `min`, nor so wide the item pane gets under `ITEM_MIN`.
@@ -2162,8 +2194,7 @@ fn related(model: &Rc<Model>, r: &ItemRef, can_edit: bool, body: &gtk::Box) {
 fn related_dialog(parent: &gtk::Widget, model: &Rc<Model>, r: &ItemRef, taken: &[String]) {
     let body = vbox(12);
     body.append(&label(t("Pick an item in the same vault. Each will show the other on its page."), &["muted"]));
-    let search = gtk::SearchEntry::new();
-    search.set_placeholder_text(Some(t("Search")));
+    let search = ui::search_entry(t("Search"));
     body.append(&search);
     let list = boxed_list();
     body.append(&list);

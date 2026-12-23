@@ -115,6 +115,7 @@
     <string name="t_c7a11ebfc146">Annulla invito</string>
     <string name="t_7a521683b12f">Maiuscole iniziali</string>
     <string name="t_bc8091a4c24d">Nome del titolare</string>
+    <string name="t_6ccb60071be8">Categorie</string>
     <string name="t_64fbd995d3b6">Cambia</string>
     <string name="t_8c684290ce0b">Cambia password</string>
     <string name="t_63e32914d13d">Hai cambiato ciò che può fare {name}</string>
@@ -144,6 +145,7 @@
     <string name="t_382b0e9ec08a">Cancellare l’attività di {name}?</string>
     <string name="t_04f6b3ea183e">Orologio</string>
     <string name="t_bbfa773e5a63">Chiudi</string>
+    <string name="t_0084e8faecb6">Compresso</string>
     <string name="t_aee97edd2a89">Virgole</string>
     <string name="t_924645b3e345">Computer</string>
     <string name="t_8a75be69cfaf">Conferma che sei tu per aggiungere un account</string>
@@ -273,6 +275,7 @@
     <string name="t_4ab362c19c4f">Lo perdono tutte le persone in {vault}. Gli elementi creati da questo modello restano come sono.</string>
     <string name="t_57010e2e5885">Tutti su questo server</string>
     <string name="t_59dba69289bd">Tutto, come chi può visualizzare</string>
+    <string name="t_6d1704748e0c">Espanso</string>
     <string name="t_3a0e54982d6e">Scaduti o in scadenza</string>
     <string name="t_7cd25a6a9d20">Scaduto: {date}</string>
     <string name="t_a99be3da0c9d">Scadenza</string>
