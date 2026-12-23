@@ -410,13 +410,24 @@ function setupKey(spec) {
   return [/* i18n */ 'Setup link', spec]
 }
 
+/** A `date` or `month_year` field's value in the browser's own regional format, not the language chosen here: the apps keep
+ *  `YYYY-MM-DD` and `YYYY-MM`. Anything else, another field's value too, as it is. */
+function dateText(type, value) {
+  // An older Linux app's month: MM/YYYY.
+  const iso = type === 'month_year' && value ? value.replace(/^(\d\d)\/(\d{4})$/, '$2-$1') : value
+  const m = type === 'date' ? /^(\d{4})-(\d\d)-(\d\d)$/.exec(iso) : type === 'month_year' ? /^(\d{4})-(\d\d)$/.exec(iso) : null
+  const d = m && new Date(Date.UTC(m[1], m[2] - 1, m[3] ?? 1))
+  if (!d || d.toISOString().slice(0, iso.length) !== iso) return value
+  return d.toLocaleDateString(undefined, { calendar: 'gregory', numberingSystem: 'latn', timeZone: 'UTC', year: 'numeric', month: '2-digit', day: m[3] && '2-digit' })
+}
+
 function fieldRow(f) {
   const label = f.label || /* i18n */ 'Field'
   switch (f.type) {
     case 'concealed': case 'card_number': case 'ssh_key': return secretRow(label, f.value)
     case 'url': return urlRow(label, f.value)
     case 'otp': return otpRow(label, f.value)
-    default: return /^https?:\/\/\S+$/i.test(f.value) ? urlRow(label, f.value) : textRow(label, f.value)
+    default: return /^https?:\/\/\S+$/i.test(f.value) ? urlRow(label, f.value) : textRow(label, dateText(f.type, f.value))
   }
 }
 

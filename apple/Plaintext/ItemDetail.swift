@@ -413,7 +413,7 @@ struct ItemFields: View {
             if !fields.isEmpty {
                 Section(t(s.title)) {
                     ForEach(Array(fields.enumerated()), id: \.offset) { _, f in
-                        FieldRow(label: t(f.label), value: f.value, kind: f.kind, largeType: $largeType)
+                        FieldRow(label: t(f.label), value: dateShown(kind: f.kind, value: f.value, sample: dateSample()), kind: f.kind, largeType: $largeType)
                     }
                 }
             }
@@ -719,6 +719,24 @@ func changeText(_ line: String) -> String {
 func date(_ ms: UInt64) -> String {
     guard ms > 0 else { return "—" }
     return Date(timeIntervalSince1970: Double(ms) / 1000).formatted(date: .abbreviated, time: .shortened)
+}
+
+/// How the system's region writes 22 November 2033 as a short date, which tells the core the format of its dates
+/// (`dateShown`, `dateTyped`). With another language chosen for the app the current locale is that language's, so then it's
+/// the system's own.
+func dateSample() -> String {
+    let system = UserDefaults.standard.string(forKey: "AppleLocale").map { Locale(identifier: $0) }
+    return dateSample(system.flatMap { $0.language.languageCode == Locale.current.language.languageCode ? nil : $0 } ?? .current)
+}
+
+func dateSample(_ region: Locale) -> String {
+    let f = DateFormatter()
+    f.locale = region
+    // Dates are kept by the Gregorian calendar, whatever other one the region writes.
+    f.calendar = Calendar(identifier: .gregorian)
+    f.dateStyle = .short
+    f.timeStyle = .none
+    return f.string(from: DateComponents(calendar: f.calendar, timeZone: f.timeZone, year: 2033, month: 11, day: 22, hour: 12).date ?? Date())
 }
 
 func date(seconds: UInt64) -> String {

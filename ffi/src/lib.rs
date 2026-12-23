@@ -1514,6 +1514,26 @@ pub fn own_kind(kind: String) -> Option<String> {
     core::template::own_kind(&kind)
 }
 
+/// How a `date` or `month_year` field's value shows, and starts in the editor: as the system writes dates, or as it is
+/// when it isn't one (`core::dates`). Any other kind's comes back as it is. `sample` is how the system writes 22 November
+/// 2033 as a short date.
+#[uniffi::export]
+pub fn date_shown(kind: String, value: String, sample: String) -> String {
+    core::dates::show(&kind, &value, &sample)
+}
+
+/// What to keep for what was typed there: `YYYY-MM-DD` or `YYYY-MM`, or the text as it is when it isn't a date.
+#[uniffi::export]
+pub fn date_typed(kind: String, text: String, sample: String) -> String {
+    core::dates::read(&kind, &text, &sample)
+}
+
+/// What to type there, such as `DD/MM/YYYY`. Empty for a kind that isn't a date's.
+#[uniffi::export]
+pub fn date_hint(kind: String, sample: String) -> String {
+    core::dates::hint(&kind, &sample)
+}
+
 /// How a block of notes shows (`notes_blocks`): lines as typed, a heading, a list's item, or code as typed.
 #[derive(uniffi::Enum, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NoteKind {

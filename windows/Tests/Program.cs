@@ -92,6 +92,22 @@ for (var i = 0; i < 300; i++)
 var qrMissed = qrCodes.Where(c => new[] { (false, false), (true, false), (false, true) }.Any(v => Qr.Read(QrPixels(c, v.Item1, v.Item2), QrSide(c), QrSide(c)) != c)).ToList();
 Check(qrMissed.Count == 0, $"every kit code reads back, the ones ZXing's finder misses too{(qrMissed.Count > 0 ? ": " + string.Join(", ", qrMissed) : "")}");
 Check(Ffi.ParseDeviceCode(kitCode) is { Username: "alex" } d0 && d0.SecretKey == signup.SecretKey && d0.Server == signup.Account.Server, "and it signs in to that account");
+// ----- Dates in the regional format, and fields' names -----
+foreach (var (region, day, month) in new[] { ("en-GB", "05/12/2027", "12/2027"), ("en-US", "12/05/2027", "12/2027"), ("de-DE", "05.12.2027", "12.2027"), ("sv-SE", "2027-12-05", "2027-12"), ("th-TH", "05/12/2027", "12/2027"), ("ar-SA", "05/12/2027", "12/2027"), ("ja-JP", "2027/12/05", "2027/12") })
+{
+    System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo(region);
+    var (d1, m1) = (new FieldData("Expiry date", "date", "2027-12-05", ""), new FieldData("Expiry date", "month_year", "2027-12", ""));
+    Check(Text.FieldValue(d1) == day && Text.FieldValue(m1) == month && Ffi.DateTyped("date", day, Text.DateSample) == d1.Value && Ffi.DateTyped("month_year", month, Text.DateSample) == m1.Value, $"dates as {region} writes them ({Text.DateSample})");
+    Check(Text.FieldValue(d1 with { Value = "04/05/2027" }) == "04/05/2027" && Text.FieldValue(d1 with { Kind = "text" }) == "2027-12-05", $"and what isn't one as it is ({region})");
+}
+System.Globalization.CultureInfo.CurrentCulture = culture;
+foreach (var language in new[] { "de", "ar" })
+{
+    L10n.Init(language, []);
+    Check(Text.FieldNameTyped("Expiry date") != "Expiry date" && !Text.FieldNameTyped("Expiry date").StartsWith('\u200F'), $"a built-in field's name in {language}");
+    Check(Text.FieldNameKept("Expiry date", Text.FieldNameTyped("Expiry date")) == "Expiry date" && Text.FieldNameKept("Text", " Sort code ") == "Sort code", "left as it's shown it stays in English, and one typed is kept as typed");
+}
+L10n.Init("", []);
 var culture0 = System.Globalization.CultureInfo.CurrentCulture;
 System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.InvariantCulture;
 Check(Text.Plan(new PlanInfo("trial", 1798545600, false, null, null, null, Array.Empty<string>(), Array.Empty<string>(), "", "")) == "Trial, until Dec 29, 2026" && Text.Plan(new PlanInfo("personal", 1798545600, true, null, null, null, Array.Empty<string>(), Array.Empty<string>(), "", "")) == "Personal, ended Dec 29, 2026"

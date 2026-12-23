@@ -34,6 +34,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,6 +42,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.AndroidClipboard
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
@@ -143,6 +146,8 @@ fun Field(
     mono: Boolean = false,
     singleLine: Boolean = true,
     revealed: Boolean? = null,
+    /** Starts focused with its text selected, a suggestion to type over. */
+    suggested: Boolean = false,
     onDone: (() -> Unit)? = null,
     trailing: @Composable (() -> Unit)? = null,
 ) {
@@ -154,7 +159,9 @@ fun Field(
     // Compose's text fields need the platform's AndroidClipboard, so anything else is left alone.
     val clipboard = remember(base, secret) { if (secret && base is AndroidClipboard) SensitiveClipboard(base, context.applicationContext) else base }
     // The field keeps its own selection, as BasicTextField(String) does: a changed value keeps it, clamped.
-    var state by remember { mutableStateOf(TextFieldValue(value)) }
+    var state by remember { mutableStateOf(TextFieldValue(value, if (suggested) TextRange(0, value.length) else TextRange.Zero)) }
+    val focus = remember { FocusRequester() }
+    if (suggested) LaunchedEffect(Unit) { focus.requestFocus() }
     val shown = state.copy(text = value)
     SideEffect { if (shown.selection != state.selection || shown.composition != state.composition) state = shown }
     var last by remember(value) { mutableStateOf(value) }
@@ -201,7 +208,7 @@ fun Field(
                 unfocusedBorderColor = P.line, focusedBorderColor = P.accent,
                 focusedLabelColor = P.accent, unfocusedLabelColor = P.muted,
             ),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().focusRequester(focus),
         ) }
         if (note != null) Text(note, color = P.muted, style = MaterialTheme.typography.bodySmall)
     }
@@ -232,6 +239,15 @@ fun accountLabel(server: String, username: String) = "$username@${server.substri
 /** Dates in the app's language, which below Android 13 isn't the process's default locale. */
 private fun appLocale(): java.util.Locale = L10n.res?.configuration?.locales?.get(0) ?: java.util.Locale.getDefault()
 fun dateText(ms: Long): String = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT, appLocale()).format(java.util.Date(ms))
+/** How the system's region writes 22 November 2033 as a short date, which tells the core the format of its dates
+ *  ([uniffi.plaintext_ffi.dateShown], [uniffi.plaintext_ffi.dateTyped]). Not the app's language, which from Android 13 on is every locale the
+ *  app's own resources know. */
+fun dateSample(c: android.content.Context): String = dateSample(
+    if (android.os.Build.VERSION.SDK_INT >= 33) c.getSystemService(android.app.LocaleManager::class.java).systemLocales[0]
+    else android.content.res.Resources.getSystem().configuration.locales[0],
+)
+fun dateSample(region: java.util.Locale): String =
+    java.text.DateFormat.getDateInstance(java.text.DateFormat.SHORT, region).format(java.util.GregorianCalendar(2033, 10, 22).time)
 fun dayText(seconds: Long): String = java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM, appLocale()).format(java.util.Date(seconds * 1000))
 
 @Composable

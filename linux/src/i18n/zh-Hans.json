@@ -338,6 +338,8 @@
 "Favorites": "收藏",
 "Feedback": "反馈",
 "Field": "字段",
+"Field name": "字段名称",
+"Field options": "字段选项",
 "Fill only on this subdomain": "仅在此子域名上填充",
 "Fills in logins and passkeys.": "填充登录信息和通行密钥。",
 "Fills on every subdomain of its site": "在其网站的所有子域名上填充",

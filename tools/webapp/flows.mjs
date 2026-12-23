@@ -108,7 +108,7 @@ async function newPage(ctx) {
   page.on('dialog', (d) => (page.dialogs.push(d.message()), d.accept()))
   return page
 }
-const ctx = await browser.newContext({ viewport: { width: 1280, height: 820 }, ...(CHROME && { permissions: ['clipboard-read', 'clipboard-write'] }) })
+const ctx = await browser.newContext({ viewport: { width: 1280, height: 820 }, locale: 'en-US', ...(CHROME && { permissions: ['clipboard-read', 'clipboard-write'] }) })
 const page = await newPage(ctx)
 /** How many elements are still alive (in the page or detached, after a garbage
  *  collection) that show `text` or a one-time code. Chrome only. */
@@ -282,6 +282,33 @@ try {
   await page.getByRole('button', { name: 'Save' }).click()
   await page.locator('.row', { hasText: 'Visa •••• 1234' }).waitFor()
   check(true, 'a card shows its network and last four digits')
+  // A field named as it's added and renamed later, and dates in the browser's format (DESIGN "Field names and dates").
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  const until = ed.getByLabel('Expiry date', { exact: true })
+  // Firefox and Safari have no picker for a month: text, in the browser's format.
+  const months = (await until.getAttribute('type')) === 'month' && (await until.evaluate((i) => i.type)) === 'month'
+  check(months === CHROME && (months || (await until.getAttribute('placeholder')) === 'MM/YYYY'), `a card’s expiry is typed as the browser writes months (${months}, ${await until.getAttribute('placeholder')})`)
+  await until.fill(months ? '2031-07' : '7/31')
+  // One nobody can read is kept as it was typed.
+  if (!months) await ed.getByLabel('Valid from', { exact: true }).fill('last May')
+  for (const [type, name, value] of [['text', 'Sort code', '12-34-56'], ['date', 'Opened', '2027-12-05']]) {
+    await ed.getByLabel('Type of the new field').selectOption(type)
+    await ed.getByRole('button', { name: 'Add field' }).click()
+    await page.keyboard.type(name) // over the type's name, which is selected
+    await ed.locator('.field-edit').last().locator('input').last().fill(value)
+  }
+  await page.getByRole('button', { name: 'Save' }).click()
+  const shown = async () => (await page.locator('.item .field-view').allInnerTexts()).map((x) => x.replace(/\s+/g, ' ').trim())
+  await page.locator('.item .field-view', { hasText: 'Sort code' }).first().waitFor()
+  const rows = await shown()
+  check(['Sort code 12-34-56', 'Expiry date 07/2031', 'Opened 12/05/2027', ...(months ? [] : ['Valid from last May'])].every((r) => rows.some((x) => x.startsWith(r))), `a field shows by the name it was given, and dates as the browser writes them (${rows.join(' | ')})`)
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  check((await ed.getByLabel('Opened', { exact: true }).inputValue()) === '2027-12-05', 'a date is kept in one form')
+  await ed.locator('.label-input').evaluateAll((all) => (all.find((i) => i.value === 'Opened').dataset.t = '1'))
+  await ed.locator('.label-input[data-t]').fill('Member since')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await page.locator('.item .field-view', { hasText: 'Member since' }).first().waitFor()
+  check((await shown()).some((x) => x.startsWith('Member since 12/05/2027')), 'a field is renamed, and keeps its value')
   // The addresses in Identity items are offered where a username is typed.
   await page.getByRole('button', { name: /New item/ }).first().click()
   await ed.locator('select').first().selectOption('identity')
@@ -782,6 +809,29 @@ try {
   await page.getByRole('button', { name: 'Unlock' }).click()
   await page.locator('.item h2', { hasText: 'Visa' }).waitFor()
   check(!(await page.evaluate(() => location.hash)), 'an item link opened while locked asks to unlock, then shows the item')
+  // A built-in field's name shows translated, and saving the item leaves it in English.
+  const inLanguage = async (lang) => {
+    await page.evaluate((l) => (l ? localStorage.setItem('plaintext-lang', l) : localStorage.removeItem('plaintext-lang')), lang)
+    await page.reload()
+    await page.locator('input[type=password]').fill(PASSWORD)
+    await page.locator('button[type=submit]').click()
+    await page.locator('.row', { hasText: 'Visa' }).click()
+    await page.locator('.item h2', { hasText: 'Visa' }).waitFor()
+  }
+  const names = () => ed.locator('.label-input').evaluateAll((all) => all.map((i) => i.value))
+  const de = JSON.parse(readFileSync(new URL('../../i18n/de.json', import.meta.url)))
+  await inLanguage('de')
+  await page.getByRole('button', { name: de.Edit, exact: true }).click()
+  const german = await names()
+  await ed.getByLabel(de.Notes, { exact: true }).fill('Auf Deutsch gespeichert')
+  await page.getByRole('button', { name: de.Save, exact: true }).click()
+  await page.getByText('Auf Deutsch gespeichert').or(page.getByRole('button', { name: de['Show {label}'].replace('{label}', de.Notes) })).first().waitFor()
+  await inLanguage(null)
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  const english = await names()
+  check(german.includes(de['Expiry date']) && german.includes('Sort code') && english.includes('Expiry date') && english.includes('Sort code') && !english.includes(de['Expiry date']), `a built-in field’s name shows in German and is still kept in English (${german.join(', ')} | ${english.join(', ')})`)
+  check((await ed.getByLabel('Notes', { exact: true }).inputValue()) === 'Auf Deutsch gespeichert', 'after a save in German')
+  await page.getByRole('button', { name: 'Cancel' }).click()
   await page.locator('.row', { hasText: 'Visa' }).click()
   await page.getByRole('button', { name: 'Edit', exact: true }).click()
   await ed.getByRole('textbox', { name: 'Notes' }).fill('Kept while taken over')

@@ -15,7 +15,7 @@ use crate::{site, tools};
 pub const DAY_MS: u64 = 86_400_000;
 
 /// Days from 1970-01-01 to a date (Howard Hinnant's days-from-civil), None for one that doesn't exist.
-fn days(y: i64, m: i64, d: i64) -> Option<i64> {
+pub(crate) fn days(y: i64, m: i64, d: i64) -> Option<i64> {
     let leap = y % 4 == 0 && (y % 100 != 0 || y % 400 == 0);
     let last = [31, if leap { 29 } else { 28 }, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31].get(usize::try_from(m - 1).ok()?).copied()?;
     if !(1..=last).contains(&d) {

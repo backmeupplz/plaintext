@@ -282,6 +282,8 @@
     <string name="t_07b3e447db02">รายการโปรด</string>
     <string name="t_c8d7677e1949">ความคิดเห็น</string>
     <string name="t_c326a4660b67">ช่อง</string>
+    <string name="t_f08ab394a08f">ชื่อช่อง</string>
+    <string name="t_be3f93fdeca7">ตัวเลือกช่อง</string>
     <string name="t_99b8e3efa3ef">ป้อนบัตร</string>
     <string name="t_eb1e8a64b950">ป้อนข้อมูลประจำตัว</string>
     <string name="t_f29b0cde878b">ป้อนและจดจำ</string>

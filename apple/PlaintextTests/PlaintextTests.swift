@@ -20,6 +20,18 @@ final class PlaintextTests: XCTestCase {
         XCTAssertEqual(Set(Bundle.main.localizations).intersection(languages.map(\.code)).count, languages.count)
     }
 
+    /// Dates in the system's own format, kept in one (core::dates has the rest).
+    func testDates() {
+        for (region, day, month) in [("en_GB", "05/12/2027", "12/2027"), ("en_US", "12/05/2027", "12/2027"), ("de_DE", "05.12.2027", "12.2027"), ("sv_SE", "2027-12-05", "2027-12"), ("th_TH", "05/12/2027", "12/2027"), ("ar_SA", "05/12/2027", "12/2027"), ("ja_JP", "2027/12/05", "2027/12")] {
+            let sample = dateSample(Locale(identifier: region))
+            XCTAssertEqual(dateShown(kind: "date", value: "2027-12-05", sample: sample), day, "\(region): \(sample)")
+            XCTAssertEqual(dateShown(kind: "month_year", value: "2027-12", sample: sample), month, "\(region): \(sample)")
+            XCTAssertEqual(dateTyped(kind: "date", text: day, sample: sample), "2027-12-05", region)
+            XCTAssertEqual(dateTyped(kind: "month_year", text: month, sample: sample), "2027-12", region)
+            XCTAssertEqual(dateShown(kind: "date", value: "04/05/2027", sample: sample), "04/05/2027", "one that could be two is shown as it is")
+        }
+    }
+
     /// `@Tracked` tells a reader of its own property, and only when the value changes.
     @available(iOS 17, *)
     @MainActor func testTracked() {

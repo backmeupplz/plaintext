@@ -287,6 +287,8 @@
     <string name="t_07b3e447db02">Favoris</string>
     <string name="t_c8d7677e1949">Commentaires</string>
     <string name="t_c326a4660b67">Champ</string>
+    <string name="t_f08ab394a08f">Nom du champ</string>
+    <string name="t_be3f93fdeca7">Options du champ</string>
     <string name="t_99b8e3efa3ef">Remplir une carte</string>
     <string name="t_eb1e8a64b950">Remplir une identité</string>
     <string name="t_f29b0cde878b">Remplir et mémoriser</string>

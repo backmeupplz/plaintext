@@ -5,6 +5,7 @@
 pub mod api;
 pub mod card;
 pub mod crypto;
+pub mod dates;
 pub mod feedback;
 pub mod findings;
 pub mod generated;

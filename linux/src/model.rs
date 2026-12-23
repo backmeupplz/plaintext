@@ -2415,6 +2415,19 @@ pub fn date_text(ms: u64) -> String {
     glib::DateTime::from_unix_local((ms / 1000) as i64).and_then(|d| d.format("%x %H:%M")).map(|s| s.to_string()).unwrap_or_default()
 }
 
+/// How this system's LC_TIME writes 22 November 2033, which tells the core the format of its dates (`date_shown`,
+/// `date_typed`). Not the app's language. Empty (so `YYYY-MM-DD`) when it has none, or one that didn't load: the C
+/// locale's American order would be read as this person's.
+pub fn date_sample() -> String {
+    // SAFETY: only asks which locale is set; the name is read before anything could set another.
+    let set = unsafe { libc::setlocale(libc::LC_TIME, std::ptr::null()) };
+    let set = if set.is_null() { "C".into() } else { unsafe { std::ffi::CStr::from_ptr(set) }.to_string_lossy() };
+    if matches!(set.split('.').next(), Some("C" | "POSIX")) {
+        return String::new();
+    }
+    glib::DateTime::from_local(2033, 11, 22, 12, 0, 0.0).and_then(|d| d.format("%x")).map(|s| s.to_string()).unwrap_or_default()
+}
+
 /// The clipboard as GDK sees it.
 pub fn clipboard() -> Option<gdk::Clipboard> {
     gdk::Display::default().map(|d| d.clipboard())

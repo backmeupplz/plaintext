@@ -346,6 +346,8 @@
 "Favorites": "Favorieten",
 "Feedback": "Feedback",
 "Field": "Veld",
+"Field name": "Veldnaam",
+"Field options": "Veldopties",
 "Fill only on this subdomain": "Alleen invullen op dit subdomein",
 "Fills in logins and passkeys.": "Vult logins en toegangssleutels in.",
 "Fills on every subdomain of its site": "Vult in op elk subdomein van de site",

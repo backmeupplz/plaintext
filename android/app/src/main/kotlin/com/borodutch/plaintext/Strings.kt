@@ -268,6 +268,8 @@ internal val STRINGS: Map<String, Int> = hashMapOf(
     "Favorites" to R.string.t_07b3e447db02,
     "Feedback" to R.string.t_c8d7677e1949,
     "Field" to R.string.t_c326a4660b67,
+    "Field name" to R.string.t_f08ab394a08f,
+    "Field options" to R.string.t_be3f93fdeca7,
     "Fill a card" to R.string.t_99b8e3efa3ef,
     "Fill an identity" to R.string.t_eb1e8a64b950,
     "Fill and remember" to R.string.t_f29b0cde878b,

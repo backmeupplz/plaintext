@@ -3,7 +3,7 @@
 // background one item at a time, only when the user opens or copies them.
 // Everything else is in the full view (app.html), or in Safari the Mac app.
 import { ask, busy, copy as copyText, el, explain, generatedRows, icon, iconButton, keyStep, monogram, problemText, sendFeedback, unsentText, useKeys } from './lib/ui.js'
-import { LANG, lower, t } from './lib/i18n.js'
+import { dateText, LANG, lower, t } from './lib/i18n.js'
 
 const main = document.getElementById('main')
 // The vaults every account starts with are named in English, so they're shown in this language.
@@ -768,7 +768,7 @@ async function itemView(r, row) {
   for (const s of it.sections ?? []) {
     for (const f of s.fields ?? []) {
       if (!f.value) continue
-      fields.push(field(f.label || s.title ? t(f.label || s.title) : t('Field'), f.value, { secret: ['concealed', 'password', 'pin', 'card_number'].includes(f.type) }))
+      fields.push(field(f.label || s.title ? t(f.label || s.title) : t('Field'), dateText(f.type, f.value), { secret: ['concealed', 'password', 'pin', 'card_number'].includes(f.type) }))
     }
   }
   if (it.urls?.length && it.password && r.writable) fields.push(exactHostField(r, it))

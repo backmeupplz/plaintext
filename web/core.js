@@ -25,13 +25,13 @@
 // filling and this page. Each call here picks the accounts up from there first, under a lock the background
 // takes too (`shared`), locking and idling are the background's, and reloading or closing the page locks
 // nothing. See DESIGN "The extension's full view".
-import init, { Account, brandTile, BreachedSites, checkPassword, deviceCode, fillCardType, generate, insecureUrl, isItemLink, isPairingCode, isVerifyCode, itemBrand, itemFromTemplate, itemKinds, itemLink, itemTemplate, maxAttachment, newItemId, notesBlocks, openForKey, openSecretKey, ownKind, Pairing, parseDeviceCode, qrCode, readQr, resealSecretKey, sealForKey, setNewLoginsExact, shownSections as shownFor, sshFile, sshFill, sshGenerate, sshImport, sshShown, strength, templateFromItem, templateIcons, totp, Watchtower, wifiCode } from './pkg/plaintext_wasm.js'
+import init, { Account, brandTile, BreachedSites, checkPassword, dateHint, dateRead, dateShown, deviceCode, fillCardType, generate, insecureUrl, isItemLink, isPairingCode, isVerifyCode, itemBrand, itemFromTemplate, itemKinds, itemLink, itemTemplate, maxAttachment, newItemId, notesBlocks, openForKey, openSecretKey, ownKind, Pairing, parseDeviceCode, qrCode, readQr, resealSecretKey, sealForKey, setNewLoginsExact, shownSections as shownFor, sshFile, sshFill, sshGenerate, sshImport, sshShown, strength, templateFromItem, templateIcons, totp, Watchtower, wifiCode } from './pkg/plaintext_wasm.js'
 import { generatedHistory } from './lib/generated.js'
 import { send } from './lib/net.js'
 import { b64, useBackend } from './lib/ui.js'
 import { t } from './lib/i18n.js'
 
-export { deviceCode, fillCardType, generate, insecureUrl, isItemLink, isPairingCode, isVerifyCode, itemFromTemplate, itemKinds, itemLink, itemTemplate, maxAttachment, newItemId, notesBlocks, ownKind, parseDeviceCode, qrCode, readQr, sshFile, sshFill, sshImport, sshShown, strength, templateFromItem, templateIcons, totp, wifiCode }
+export { dateHint, dateRead, dateShown, deviceCode, fillCardType, generate, insecureUrl, isItemLink, isPairingCode, isVerifyCode, itemFromTemplate, itemKinds, itemLink, itemTemplate, maxAttachment, newItemId, notesBlocks, ownKind, parseDeviceCode, qrCode, readQr, sshFile, sshFill, sshImport, sshShown, strength, templateFromItem, templateIcons, totp, wifiCode }
 /** An item's sections as its page shows them: a card's Type says its number's network (DESIGN "Payment cards"). */
 export const shownSections = (it) => (it.kind === 'card' ? JSON.parse(shownFor(it.kind, JSON.stringify(it.sections ?? []))) : (it.sections ?? []))
 

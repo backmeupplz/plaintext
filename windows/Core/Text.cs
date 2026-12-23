@@ -51,6 +51,30 @@ internal static partial class Text
         return Language == "en" ? d.ToString("MMM d, yyyy", CultureInfo.InvariantCulture) : d.ToString("d", CultureInfo.CurrentCulture);
     }
 
+    /// <summary>How Windows' regional format writes 22 November 2033 as a short date, which tells the core the format of its dates (Ffi.DateShown, Ffi.DateTyped). Not the app's language.</summary>
+    public static string DateSample
+    {
+        get
+        {
+            var c = (CultureInfo)CultureInfo.CurrentCulture.Clone();
+            // Dates are kept by the Gregorian calendar, whatever other one the region writes (Thailand, Saudi Arabia).
+            if (c.OptionalCalendars.OfType<GregorianCalendar>().FirstOrDefault() is { } g) c.DateTimeFormat.Calendar = g;
+            return new DateTime(2033, 11, 22).ToString("d", c);
+        }
+    }
+
+    /// <summary>A field's value as it shows: a date in the regional format.</summary>
+    public static string FieldValue(FieldData f) => Ffi.DateShown(f.Kind, f.Value, DateSample);
+
+    /// <summary>A field's name as it shows: a built-in one, kept in English, in the app's language.</summary>
+    public static string FieldName(string label, string none = /* i18n */ "Field") => Lookup(label.Length == 0 ? none : label);
+
+    /// <summary>A field's name as someone starts typing another over it, without the mark Arabic translations start with.</summary>
+    public static string FieldNameTyped(string label) => FieldName(label).TrimStart('\u200F');
+
+    /// <summary>What to keep when <paramref name="typed"/> was typed over <paramref name="label"/>: a built-in name left as it's shown stays in English.</summary>
+    public static string FieldNameKept(string label, string typed) => typed.Trim() == FieldNameTyped(label).Trim() ? label : typed.Trim();
+
     /// <summary>The plans whose names are translated (any other shows as the server names it).</summary>
     static readonly string[] PlanNames = [/* i18n */ "Trial", /* i18n */ "Personal", /* i18n */ "Team"];
 

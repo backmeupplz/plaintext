@@ -362,6 +362,8 @@
 "Favorites": "Избранное",
 "Feedback": "Отзыв",
 "Field": "Поле",
+"Field name": "Название поля",
+"Field options": "Параметры поля",
 "Fill only on this subdomain": "Заполнять только на этом поддомене",
 "Fills in logins and passkeys.": "Заполняет логины и ключи доступа.",
 "Fills on every subdomain of its site": "Заполняется на всех поддоменах своего сайта",

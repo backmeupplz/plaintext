@@ -149,9 +149,10 @@ sealed class Editor
         foreach (var (kind, name) in FieldKinds)
         {
             var mi = new MenuFlyoutItem { Text = Lookup(name) };
-            mi.Click += (_, _) =>
+            mi.Click += async (_, _) =>
             {
-                var f = new FieldData(name, kind, "", "");
+                if (await FieldName(name, L("Add")) is not { } label) return;
+                var f = new FieldData(label, kind, "", "");
                 var sections = d.Sections.ToList();
                 if (sections.Count == 0) sections.Add(new SectionData("", [f]));
                 else sections[^1] = sections[^1] with { Fields = [.. sections[^1].Fields, f] };
@@ -172,6 +173,10 @@ sealed class Editor
         col.Children.Add(Col(6, Field(L("Tags"), string.Join(", ", d.Tags), x => d = d with { Tags = [.. x.Split(',').Select(t => t.TrimStart())] }), Muted(L("Separate tags with commas."), 12)));
         host.Child = Ui.Page(col, 760);
     }
+
+    /// <summary>A field's name, starting with <paramref name="label"/>'s, or null when cancelled.</summary>
+    async Task<string?> FieldName(string label, string go) =>
+        await Dialogs.AskName(host.XamlRoot, L("Field name"), go, Text.FieldNameTyped(label)) is { } name && !model.Locked ? Text.FieldNameKept(label, name) : null;
 
     /// <summary>A new section with a name, under the others, where Add field then puts new fields.</summary>
     async Task AddSection()
@@ -216,12 +221,13 @@ sealed class Editor
         {
             var index = fi;
             var f = s.Fields[fi];
-            void Set(string value)
+            void Change(Func<FieldData, FieldData> to)
             {
                 var fields = d.Sections[si].Fields.ToArray();
+                var was = fields[index];
+                fields[index] = to(was);
                 // A box says it changed as it opens, too: only a card's changed number may say what its Type is.
-                var number = f.Kind == "card_number" && fields[index].Value != value;
-                fields[index] = fields[index] with { Value = value };
+                var number = f.Kind == "card_number" && fields[index].Value != was.Value;
                 var sections = d.Sections.ToArray();
                 sections[si] = sections[si] with { Fields = fields };
                 d = d with { Sections = number ? Ffi.FillCardType(d.Kind, sections) : sections };
@@ -229,6 +235,14 @@ sealed class Editor
                 foreach (var ((at, i), box) in boxes)
                     if (sections[at].Fields[i].Value != d.Sections[at].Fields[i].Value) box.Text = d.Sections[at].Fields[i].Value;
             }
+            void Set(string value) => Change(x => x with { Value = value });
+            var rename = Icon(Symbol.Rename, L("Rename"), async () =>
+            {
+                if (await FieldName(f.Label, L("Save")) is not { } name) return;
+                Change(x => x with { Label = name });
+                Build();
+            });
+            rename.VerticalAlignment = VerticalAlignment.Bottom;
             var remove = Icon(Symbol.Remove, L("Remove field"), () =>
             {
                 var sections = d.Sections.ToArray();
@@ -238,21 +252,24 @@ sealed class Editor
             });
             remove.VerticalAlignment = VerticalAlignment.Bottom;
             UIElement editor;
-            if (f.Kind == "concealed" && f.Label.Contains("password", StringComparison.OrdinalIgnoreCase)) editor = PasswordEditor(Lookup(f.Label), f.Value, Set);
+            if (f.Kind == "concealed" && f.Label.Contains("password", StringComparison.OrdinalIgnoreCase)) editor = PasswordEditor(Lookup(f.Label), f.Value, Set, rename, remove);
             else if (Text.Concealed(f.Kind) || f.Kind == "otp")
             {
                 editor = f.Kind == "ssh_key"
-                    ? new TextBox { Header = f.Label.Length == 0 ? L("Hidden") : Lookup(f.Label), AcceptsReturn = true, Text = f.Value, MaxHeight = 220, FontFamily = Mono, TextWrapping = TextWrapping.Wrap, CornerRadius = new CornerRadius(8) }.Also(t => t.TextChanged += (_, _) => Set(t.Text.ReplaceLineEndings("\n")))
-                    : Password(f.Label.Length == 0 ? L("Hidden") : Lookup(f.Label), f.Value, Set);
-                editor = Spread(editor, remove);
+                    ? new TextBox { Header = Text.FieldName(f.Label, "Hidden"), AcceptsReturn = true, Text = f.Value, MaxHeight = 220, FontFamily = Mono, TextWrapping = TextWrapping.Wrap, CornerRadius = new CornerRadius(8) }.Also(t => t.TextChanged += (_, _) => Set(t.Text.ReplaceLineEndings("\n")))
+                    : Password(Text.FieldName(f.Label, "Hidden"), f.Value, Set);
+                editor = Spread(editor, rename, remove);
                 if (f.Kind == "ssh_key") editor = Col(8, editor, SshKeys.Tools(model, n => save.IsEnabled = (making += n) == 0, () => d.Sections.ElementAtOrDefault(si)?.Fields.ElementAtOrDefault(index)?.Value ?? "", (was, key) => { d = Ffi.SshFill(d, (uint)si, (uint)index, was, key); Build(); }));
             }
             else
             {
-                var box = Field(f.Label.Length == 0 ? L("Field") : Lookup(f.Label), f.Value, v => Set(v.ReplaceLineEndings("\n")), f.Kind switch { "date" => "YYYY-MM-DD", "month_year" => "MM/YYYY", _ => null }, mono: f.Kind == "card_number");
-                if (f.Kind == "address") { box.AcceptsReturn = true; box.Text = f.Value; box.TextWrapping = TextWrapping.Wrap; }
+                var (sample, shown) = (Text.DateSample, Text.FieldValue(f));
+                // The box also says it changed when it's first filled in, which isn't an edit.
+                var box = Field(Text.FieldName(f.Label), shown, v => { if (v != shown) { shown = v; Set(Ffi.DateTyped(f.Kind, v.ReplaceLineEndings("\n"), sample)); } }, Ffi.DateHint(f.Kind, sample), mono: f.Kind == "card_number");
+                // Without it, a value of several lines (an import's) would be cut to its first.
+                if (f.Kind == "address" || f.Value.Contains('\n')) { box.AcceptsReturn = true; box.Text = f.Value; box.TextWrapping = TextWrapping.Wrap; }
                 boxes[(si, index)] = box;
-                editor = Spread(box, remove);
+                editor = Spread(box, rename, remove);
             }
             col.Children.Add(editor);
         }
@@ -266,8 +283,8 @@ sealed class Editor
     static Button Wand(string name, Action onClick) =>
         Icon(Symbol.Edit, name, onClick, P.Accent).Also(b => { b.Content = Glyph("\uE945", 16, P.Accent); b.VerticalAlignment = VerticalAlignment.Bottom; });
 
-    /// <summary>The password field: the eye, a fresh password from the last generator settings, and the generator.</summary>
-    UIElement PasswordEditor(string label, string value, Action<string> onChange)
+    /// <summary>The password field: the eye, a fresh password from the last generator settings, and the generator; then <paramref name="more"/>.</summary>
+    UIElement PasswordEditor(string label, string value, Action<string> onChange, params UIElement[] more)
     {
         var current = value;
         var shown = new TextBox { Header = Header(label), Text = value, FontFamily = Mono, CornerRadius = new CornerRadius(8) };
@@ -306,6 +323,6 @@ sealed class Editor
             if (await GeneratorDialog.Show(host.XamlRoot, model, GenScope.Item, Site) is string g) { Set(g); Reveal(true); }
         });
         foreach (var b in new[] { eye, refresh }) b.VerticalAlignment = VerticalAlignment.Bottom;
-        return Col(8, Spread(box, eye, refresh, wand), meter);
+        return Col(8, Spread(box, [eye, refresh, wand, .. more]), meter);
     }
 }

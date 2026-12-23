@@ -2010,6 +2010,10 @@ fn hidden_notes_flag() {
     assert_eq!(serde_json::from_str::<Item>(&json).unwrap(), hidden);
     assert_eq!(it.subtitle(), "step one");
     assert_eq!(hidden.subtitle(), "");
+    // A date never stands for an item: its label is what says which.
+    let mut p = item::template("passport");
+    p.sections[0].fields.iter_mut().filter(|f| f.kind == "date").for_each(|f| f.value = "2031-12-05".into());
+    assert_eq!(p.subtitle(), "");
     assert!(it.edited(hidden.clone()).conceal_notes);
     assert!(!hidden.edited(it.clone()).conceal_notes);
     assert!(hidden.shareable().conceal_notes);

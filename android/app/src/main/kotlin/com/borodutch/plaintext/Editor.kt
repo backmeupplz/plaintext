@@ -1,6 +1,7 @@
 package com.borodutch.plaintext
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.RemoveCircleOutline
@@ -30,16 +32,22 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
 import uniffi.plaintext_ffi.FieldData
 import uniffi.plaintext_ffi.ItemData
 import uniffi.plaintext_ffi.SectionData
+import uniffi.plaintext_ffi.dateHint
+import uniffi.plaintext_ffi.dateShown
+import uniffi.plaintext_ffi.dateTyped
 import uniffi.plaintext_ffi.fillCardType
 import uniffi.plaintext_ffi.sshFill
 import uniffi.plaintext_ffi.totpCode
@@ -51,6 +59,12 @@ val fieldKinds get() = listOf(
     Triple("month_year", "Month and year", t("Month and year")), Triple("otp", "One-time code", t("One-time code")),
     Triple("address", "Address", t("Address")), Triple("ssh_key", "SSH key", t("SSH key")),
 )
+
+/** A field's name as it shows: a built-in one, stored in English, in the app's language. */
+fun fieldName(label: String, none: String = t("Field")) = if (label.isEmpty()) none else t(label)
+
+/** A field being named: [label] is what it starts with, [new] one being added, whose type's name can stay. */
+private class Naming(val label: String, val new: Boolean, val done: (String) -> Unit)
 
 @Composable
 fun ItemEditor(r: Route.Edit) {
@@ -67,6 +81,11 @@ fun ItemEditor(r: Route.Edit) {
     var scanning by remember { mutableStateOf(false) }
     // The name Add section is asking for; null when it isn't asking.
     var sectionName by remember { mutableStateOf<String?>(null) }
+    var naming by remember { mutableStateOf<Naming?>(null) }
+    // A field just added is the one typed into next: the keyboard is still up from its name.
+    var added by remember { mutableStateOf(0) }
+    val lastField = remember { FocusRequester() }
+    LaunchedEffect(added) { if (added > 0) lastField.requestFocus() }
     val loginish = d.kind == "login" || d.kind == "password"
     val vault = model.vault(r.account, r.vault)
     val wide = LocalWide.current
@@ -181,17 +200,18 @@ fun ItemEditor(r: Route.Edit) {
                 }
             }
             d.sections.forEachIndexed { si, s ->
-                SectionEditor(
-                    s, site, model.scope, making, { making = it }, onKey = { fi, was, key -> d = sshFill(d, si.toUInt(), fi.toUInt(), was, key) },
-                    onNumber = { ns -> d = d.copy(sections = fillCardType(d.kind, d.sections.toMutableList().also { it[si] = ns })) },
-                    onChange = { ns -> d = d.copy(sections = d.sections.toMutableList().also { it[si] = ns }) },
-                )
+                SectionEditor(s, site, model.scope, making, { making = it }, if (si == d.sections.lastIndex) Modifier.focusRequester(lastField).focusGroup() else Modifier, onRename = { fi ->
+                    naming = Naming(s.fields[fi].label, false) { name -> d = d.copy(sections = d.sections.mapIndexed { i, x -> if (i == si) x.copy(fields = x.fields.mapIndexed { j, f -> if (j == fi) f.copy(label = name) else f }) else x }) }
+                }, onKey = { fi, was, key -> d = sshFill(d, si.toUInt(), fi.toUInt(), was, key) }, onNumber = { ns -> d = d.copy(sections = fillCardType(d.kind, d.sections.toMutableList().also { it[si] = ns })) }, onChange = { ns -> d = d.copy(sections = d.sections.toMutableList().also { it[si] = ns }) })
             }
             AddField { kind, label ->
-                val sections = d.sections.toMutableList()
-                val f = FieldData(label, kind, "", "")
-                if (sections.isEmpty()) sections += SectionData("", listOf(f)) else sections[sections.lastIndex] = sections.last().copy(fields = sections.last().fields + f)
-                d = d.copy(sections = sections)
+                naming = Naming(label, true) { name ->
+                    val sections = d.sections.toMutableList()
+                    val f = FieldData(name, kind, "", "")
+                    if (sections.isEmpty()) sections += SectionData("", listOf(f)) else sections[sections.lastIndex] = sections.last().copy(fields = sections.last().fields + f)
+                    d = d.copy(sections = sections)
+                    added++
+                }
             }
             // Add section: a new section with a name, under the others, where Add field then puts new fields.
             TextButton(onClick = { sectionName = "" }) { Icon(Icons.Rounded.Add, null); Spacer(Modifier.size(6.dp)); Text(t("Add section")) }
@@ -207,6 +227,7 @@ fun ItemEditor(r: Route.Edit) {
             sectionName = null
         }
     }
+    naming?.let { n -> FieldNameDialog(n) { naming = null } }
     if (confirmDiscard) AlertDialog(
         onDismissRequest = { confirmDiscard = false; if (model.linkFound) model.dropLink() },
         title = { Text(t("Discard your changes?")) },
@@ -231,32 +252,83 @@ fun SectionNameDialog(name: String, onName: (String?) -> Unit, onAdd: (SectionDa
     dismissButton = { TextButton(onClick = { onName(null) }) { Text(t("Cancel")) } },
 )
 
+/** Asks for a field's name. A built-in one left as it's shown, translated, stays in English. */
 @Composable
-private fun SectionEditor(s: SectionData, site: String, scope: CoroutineScope, making: Boolean, onMaking: (Boolean) -> Unit, onKey: (Int, String, String) -> Unit, onNumber: (SectionData) -> Unit, onChange: (SectionData) -> Unit) {
+private fun FieldNameDialog(n: Naming, onDismiss: () -> Unit) {
+    val shown = fieldName(n.label)
+    var name by remember { mutableStateOf(shown) }
+    fun done() { if (name.isNotBlank()) { onDismiss(); n.done(if (name.trim() == shown.trim()) n.label else name.trim()) } }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(t("Field name")) },
+        text = { Field(t("Name"), name, { name = it }, suggested = true, onDone = ::done) },
+        confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = ::done) { Text(if (n.new) t("Add") else t("Save")) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(t("Cancel")) } },
+    )
+}
+
+/** A date's or a month's field, shown and typed in the system's own format; [f] keeps the one form every device reads. */
+@Composable
+private fun DateField(f: FieldData, trailing: @Composable () -> Unit, onChange: (String) -> Unit) {
+    val sample = dateSample(LocalContext.current)
+    var typed by remember { mutableStateOf<String?>(null) }
+    // As typed for as long as that's what the field holds: "5/2027" doesn't turn into "05/2027" under the cursor.
+    val text = typed?.takeIf { dateTyped(f.kind, it, sample) == f.value } ?: dateShown(f.kind, f.value, sample)
+    Field(fieldName(f.label), text, { typed = it; onChange(dateTyped(f.kind, it, sample)) }, placeholder = dateHint(f.kind, sample), trailing = trailing)
+}
+
+/** A hidden field: the eye, then its own options. */
+@Composable
+private fun SecretField(f: FieldData, options: @Composable () -> Unit, singleLine: Boolean = true, onChange: (String) -> Unit) {
+    var shown by remember { mutableStateOf(false) }
+    Field(
+        fieldName(f.label, t("Hidden")), f.value, onChange, kind = Input.Password, singleLine = singleLine, revealed = shown,
+        trailing = {
+            Row {
+                IconButton(onClick = { shown = !shown }) { Icon(if (shown) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility, if (shown) t("Hide") else t("Show"), tint = P.muted) }
+                options()
+            }
+        },
+    )
+}
+
+@Composable
+private fun SectionEditor(s: SectionData, site: String, scope: CoroutineScope, making: Boolean, onMaking: (Boolean) -> Unit, last: Modifier, onRename: (Int) -> Unit, onKey: (Int, String, String) -> Unit, onNumber: (SectionData) -> Unit, onChange: (SectionData) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (s.title.isNotEmpty()) Text(t(s.title), color = P.muted, style = MaterialTheme.typography.labelLarge)
-        s.fields.forEachIndexed { fi, f ->
+        // Fields are told apart by their place, so once one goes, those after it start over: none shows its value because
+        // the one whose place it took did.
+        var removed by remember { mutableStateOf(0) }
+        s.fields.forEachIndexed { fi, f -> key(removed) {
             // A card's number says what its Type is, unless somebody did.
             fun set(nf: FieldData) = (if (nf.kind == "card_number" && nf.value != f.value) onNumber else onChange)(s.copy(fields = s.fields.toMutableList().also { it[fi] = nf }))
-            val remove: @Composable () -> Unit = {
-                IconButton(onClick = { onChange(s.copy(fields = s.fields.filterIndexed { j, _ -> j != fi })) }) { Icon(Icons.Rounded.RemoveCircleOutline, t("Remove field"), tint = P.muted) }
-            }
-            when {
-                f.kind == "concealed" && f.label.contains("password", ignoreCase = true) -> PasswordEditor(f.value, t(f.label), site) { set(f.copy(value = it)) }
-                f.kind == "ssh_key" -> Column {
-                    Field(if (f.label.isEmpty()) t("Hidden") else t(f.label), f.value, { set(f.copy(value = it)) }, kind = Input.Password, singleLine = false)
-                    SshKeyTools(f.value, scope, making, onMaking) { was, key -> onKey(fi, was, key) }
+            val options: @Composable () -> Unit = {
+                var open by remember { mutableStateOf(false) }
+                Box {
+                    IconButton(onClick = { open = true }) { Icon(Icons.Rounded.MoreVert, t("Field options"), tint = P.muted) }
+                    DropdownMenu(open, { open = false }) {
+                        DropdownMenuItem({ Text(t("Rename")) }, { open = false; onRename(fi) })
+                        DropdownMenuItem({ Text(t("Remove field")) }, { open = false; removed++; onChange(s.copy(fields = s.fields.filterIndexed { j, _ -> j != fi })) })
+                    }
                 }
-                concealed(f.kind) || f.kind == "otp" -> Field(if (f.label.isEmpty()) t("Hidden") else t(f.label), f.value, { set(f.copy(value = it)) }, kind = Input.Password)
-                f.kind == "menu" || f.kind == "card_type" || f.kind == "boolean" -> Field(t(f.label), f.value, { set(f.copy(value = it)) }, trailing = remove)
-                else -> Field(
-                    if (f.label.isEmpty()) t("Field") else t(f.label), f.value, { set(f.copy(value = it)) },
-                    kind = when (f.kind) { "url" -> Input.Url; "card_number", "phone" -> Input.Number; else -> Input.Text },
-                    singleLine = f.kind != "address", mono = f.kind == "card_number", trailing = remove,
-                    placeholder = when (f.kind) { "date" -> "YYYY-MM-DD"; "month_year" -> "MM/YYYY"; else -> null },
-                )
             }
-        }
+            Box(if (fi == s.fields.lastIndex) last else Modifier) {
+                when {
+                    f.kind == "concealed" && f.label.contains("password", ignoreCase = true) -> PasswordEditor(f.value, t(f.label), site, options) { set(f.copy(value = it)) }
+                    f.kind == "ssh_key" -> Column {
+                        SecretField(f, options, singleLine = false) { set(f.copy(value = it)) }
+                        SshKeyTools(f.value, scope, making, onMaking) { was, key -> onKey(fi, was, key) }
+                    }
+                    concealed(f.kind) || f.kind == "otp" -> SecretField(f, options) { set(f.copy(value = it)) }
+                    f.kind == "date" || f.kind == "month_year" -> DateField(f, options) { set(f.copy(value = it)) }
+                    else -> Field(
+                        fieldName(f.label), f.value, { set(f.copy(value = it)) },
+                        kind = when (f.kind) { "url" -> Input.Url; "card_number", "phone" -> Input.Number; else -> Input.Text },
+                        singleLine = f.kind != "address", mono = f.kind == "card_number", trailing = options,
+                    )
+                }
+            }
+        } }
     }
 }
 
@@ -272,9 +344,9 @@ fun AddField(onAdd: (String, String) -> Unit) {
 }
 
 /** The password field: refresh makes a new one from the last generator settings, the wand opens the generator. [site]: the
- *  item's website, for the generator's history. */
+ *  item's website, for the generator's history. [options]: a field's own, after those. */
 @Composable
-fun PasswordEditor(value: String, label: String = t("Password"), site: String = "", onChange: (String) -> Unit) {
+fun PasswordEditor(value: String, label: String = t("Password"), site: String = "", options: @Composable () -> Unit = {}, onChange: (String) -> Unit) {
     val context = LocalContext.current
     var shown by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -285,6 +357,7 @@ fun PasswordEditor(value: String, label: String = t("Password"), site: String = 
                     IconButton(onClick = { shown = !shown }) { Icon(if (shown) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility, if (shown) t("Hide password") else t("Show password"), tint = P.muted) }
                     IconButton(onClick = { generateFor(context, GenScope.Item).let { context.model.generated(it, username = false, site); onChange(it) }; shown = true }) { Icon(Icons.Rounded.Refresh, t("Replace with a new password"), tint = P.accent) }
                     GenerateOne(GenScope.Item, site) { onChange(it); shown = true }
+                    options()
                 }
             },
         )

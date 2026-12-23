@@ -338,6 +338,8 @@
 "Favorites": "รายการโปรด",
 "Feedback": "ความคิดเห็น",
 "Field": "ช่อง",
+"Field name": "ชื่อช่อง",
+"Field options": "ตัวเลือกช่อง",
 "Fill only on this subdomain": "ป้อนเฉพาะบนโดเมนย่อยนี้",
 "Fills in logins and passkeys.": "ป้อนข้อมูลเข้าสู่ระบบและพาสคีย์",
 "Fills on every subdomain of its site": "ป้อนบนทุกโดเมนย่อยของเว็บไซต์",

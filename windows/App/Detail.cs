@@ -145,7 +145,7 @@ sealed class ItemDetail
                 {
                     "otp" => TotpRow(f.Value, f.Label.Length == 0 ? L("One-time code") : Lookup(f.Label)),
                     "url" => UrlRow(f.Value, f.Label.Length == 0 ? L("Website") : Lookup(f.Label)),
-                    _ => FieldRow(f.Label.Length == 0 ? L("Field") : Lookup(f.Label), f.Value, Text.Concealed(f.Kind), Text.Concealed(f.Kind) || f.Kind == "card_number"),
+                    _ => FieldRow(Text.FieldName(f.Label), Text.FieldValue(f), Text.Concealed(f.Kind), Text.Concealed(f.Kind) || f.Kind == "card_number"),
                 });
             }
             col.Children.Add(Card(g, 4));

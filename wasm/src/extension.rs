@@ -2930,6 +2930,25 @@ pub fn own_kind(kind: String) -> Option<String> {
     core::template::own_kind(&kind)
 }
 
+/// What to keep for what was typed in a `date` or `month_year` field (`core::dates::read`). `sample` is how the browser
+/// writes 22 November 2033 as a short date.
+#[wasm_bindgen(js_name = dateRead)]
+pub fn date_read(kind: &str, text: &str, sample: &str) -> String {
+    core::dates::read(kind, text, sample)
+}
+
+/// How a kept one is shown for editing, in that format (`core::dates`).
+#[wasm_bindgen(js_name = dateShown)]
+pub fn date_shown(kind: &str, value: &str, sample: &str) -> String {
+    core::dates::show(kind, value, sample)
+}
+
+/// What to type there, such as `DD/MM/YYYY`.
+#[wasm_bindgen(js_name = dateHint)]
+pub fn date_hint(kind: &str, sample: &str) -> String {
+    core::dates::hint(kind, sample)
+}
+
 fn b64(s: &str) -> Result<Vec<u8>, JsValue> {
     STANDARD.decode(s).map_err(|_| js_err(core::Error::Tampered.into()))
 }

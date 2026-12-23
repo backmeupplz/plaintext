@@ -670,7 +670,9 @@ impl Item {
         .or_else(|| (!i.username.is_empty()).then(|| i.username.clone()))
         .or_else(|| i.urls.first().map(|u| host(u)))
         .or_else(|| {
-            i.sections.iter().flat_map(|s| &s.fields).find(|f| !SECRET_KINDS.contains(&f.kind.as_str()) && !f.value.is_empty() && !(i.kind == "card" && long(&f.value))).map(|f| f.value.chars().take(80).collect())
+            // Nor a date, which says little without its label and shows in each system's own format.
+            let skipped = |k: &str| SECRET_KINDS.contains(&k) || matches!(k, "date" | "month_year");
+            i.sections.iter().flat_map(|s| &s.fields).find(|f| !skipped(&f.kind) && !f.value.is_empty() && !(i.kind == "card" && long(&f.value))).map(|f| f.value.chars().take(80).collect())
         })
         .unwrap_or_default()
     }

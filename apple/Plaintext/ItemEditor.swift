@@ -345,6 +345,10 @@ struct PasswordEditor: View {
 
 struct FieldEditor: View {
     @Binding var field: FieldData
+    /// The name and the date as they're being typed, and the name they're typed over.
+    @State private var name: String?
+    @State private var before = ""
+    @State private var date: String?
     var site = ""
     @Binding var making: Bool
     /// A card's number changed: its network goes into the Type, unless that holds somebody's own word.
@@ -365,12 +369,42 @@ struct FieldEditor: View {
 
     private var secret: Bool { ["concealed", "ssh_key"].contains(field.kind) }
 
+    /// A built-in name shows in the app's language, and stays in English unless someone changes it.
+    private var label: Binding<String> {
+        Binding(get: { name == field.label ? field.label : t(field.label) }, set: {
+            if name != field.label { before = field.label }
+            name = $0
+            field.label = $0 == t(before) ? before : $0
+        })
+    }
+
+    /// A date as the system writes it; the field keeps the one form every device reads, or what was typed as it is.
+    private var day: Binding<String> {
+        let sample = dateSample()
+        func now() -> String {
+            date.flatMap { dateTyped(kind: field.kind, text: $0, sample: sample) == field.value ? $0 : nil } ?? dateShown(kind: field.kind, value: field.value, sample: sample)
+        }
+        return Binding(get: now, set: {
+            guard $0 != now() else { return }
+            date = $0
+            field.value = dateTyped(kind: field.kind, text: $0, sample: sample)
+        })
+    }
+
+    /// Text that turns into a date's or a month's field is read as one typed there.
+    private var kind: Binding<String> {
+        Binding(get: { field.kind }, set: {
+            field.kind = $0
+            field.value = dateTyped(kind: $0, text: field.value, sample: dateSample())
+        })
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                TextField("Label", text: $field.label).font(.caption).foregroundStyle(Palette.muted)
+                TextField("Label", text: label).font(.caption).foregroundStyle(Palette.muted)
                 Menu {
-                    Picker("Type", selection: $field.kind) {
+                    Picker("Type", selection: kind) {
                         ForEach(Self.kinds, id: \.0) { Text($0.2).tag($0.0) }
                         if !Self.kinds.contains(where: { $0.0 == field.kind }) { Text(field.kind).tag(field.kind) }
                     }
@@ -393,6 +427,8 @@ struct FieldEditor: View {
                         TextField("Value", text: $field.value, axis: .vertical)
                     } else if secret {
                         RevealedPassword(title: t("Value"), text: $field.value)
+                    } else if field.kind == "date" || field.kind == "month_year" {
+                        TextField("Value", text: day, prompt: Text(verbatim: dateHint(kind: field.kind, sample: dateSample())))
                     } else if field.kind == "card_number" {
                         // In the typing itself: rows go by their place, so one that moves here changes the value too.
                         TextField("Value", text: Binding(get: { field.value }, set: {

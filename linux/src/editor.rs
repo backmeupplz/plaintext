@@ -242,8 +242,8 @@ pub fn generator(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>, scope: GenSc
 }
 
 /// A password entry with its refresh (a new one from the last settings) and wand (the generator), plus the meter
-/// under the group's list. `site`: gives the item's website, for the generator's history.
-fn password_editor(model: &Rc<Model>, group: &adw::PreferencesGroup, title: &str, value: &str, site: impl Fn() -> String + 'static, on_change: impl Fn(String) + 'static) {
+/// under the group's list. `site`: gives the item's website, for the generator's history; `more`: the field's own menu, after those.
+fn password_editor(model: &Rc<Model>, group: &adw::PreferencesGroup, title: &str, value: &str, more: Option<&gtk::MenuButton>, site: impl Fn() -> String + 'static, on_change: impl Fn(String) + 'static) {
     let e = adw::PasswordEntryRow::new();
     e.set_title(&glib::markup_escape_text(title));
     e.set_text(value);
@@ -251,6 +251,7 @@ fn password_editor(model: &Rc<Model>, group: &adw::PreferencesGroup, title: &str
     let wand = ui::icon_button("pt-wand-symbolic", t("Generate a password"));
     e.add_suffix(&refresh);
     e.add_suffix(&wand);
+    more.into_iter().for_each(|m| e.add_suffix(m));
     group.add(&e);
     let (meter, update) = ui::strength_meter();
     meter.set_margin_top(10);
@@ -301,6 +302,8 @@ fn type_from_number(d: &RefCell<ItemData>, rows: &Rows) {
     }
 }
 
+/// Each type of field: its id, and the name it goes by in the menu and starts with (kept in English, like every
+/// built-in label).
 pub const FIELD_KINDS: [(&str, &str); 10] = [
     ("text", /* i18n */ "Text"),
     ("concealed", /* i18n */ "Hidden"),
@@ -313,6 +316,18 @@ pub const FIELD_KINDS: [(&str, &str); 10] = [
     ("address", /* i18n */ "Address"),
     ("ssh_key", /* i18n */ "SSH key"),
 ];
+
+/// A field's name as shown: a built-in one in the app's language.
+fn field_name(label: &str) -> String {
+    if label.is_empty() { t("Field").to_string() } else { l10n::lookup(label) }
+}
+
+/// Ask for a field's name, starting with `label`'s: a new field's (`new`, whose type's name can be taken as it is), or
+/// another for one that's there. `done` gets what to keep: a built-in name left as it's shown stays in English.
+fn ask_field_name(parent: &impl IsA<gtk::Widget>, label: &str, new: bool, done: impl Fn(String) + 'static) {
+    let (label, shown) = (label.to_string(), field_name(label));
+    crate::settings::name_dialog_from(parent, t("Field name"), if new { t("Add") } else { t("Save") }, &shown.clone(), new, None, move |_, name| done(if name == shown.trim() { label.clone() } else { name }));
+}
 
 /// The one-time code's *Scan QR code*: from a picture (a photo, a screenshot) or from the screen, as sign-in reads codes.
 /// What it reads goes into the setup key, if it's a one-time code setup; otherwise the editor's banner says why.
@@ -588,7 +603,7 @@ fn open_editor(parent: &gtk::Widget, model: &Rc<Model>, account: String, vault: 
         }
         let (dd, d2) = (d.clone(), d.clone());
         let pw = d.borrow().password.clone();
-        password_editor(model, &main, t("Password"), &pw, move || site_of(&d2.borrow()), move |p| dd.borrow_mut().password = p);
+        password_editor(model, &main, t("Password"), &pw, None, move || site_of(&d2.borrow()), move |p| dd.borrow_mut().password = p);
     }
     page.add(&main);
 
@@ -775,22 +790,43 @@ fn open_editor(parent: &gtk::Widget, model: &Rc<Model>, account: String, vault: 
                             }
                         }
                     };
-                    let remove = {
-                        let (dd, rs) = (dd.clone(), rs.clone());
+                    let title = field_name(&f.label);
+                    let redraw = {
+                        let rs = rs.clone();
                         move || {
-                            if let Some(s) = dd.borrow_mut().sections.get_mut(si) {
-                                s.fields.remove(fi);
-                            }
                             let f = rs.upgrade().and_then(|r| r.borrow().clone());
                             if let Some(f) = f {
                                 f();
                             }
                         }
                     };
-                    let title = if f.label.is_empty() { t("Field").to_string() } else { l10n::lookup(&f.label) };
+                    // Weak: the page holds this menu.
+                    let (d2, again, label_now, on) = (dd.clone(), redraw.clone(), f.label.clone(), page.downgrade());
+                    let rename = move || {
+                        let (Some(on), dd, again) = (on.upgrade(), d2.clone(), again.clone()) else { return };
+                        ask_field_name(&on, &label_now, false, move |name| {
+                            if let Some(f) = dd.borrow_mut().sections.get_mut(si).and_then(|s| s.fields.get_mut(fi)) {
+                                f.label = name;
+                            }
+                            again();
+                        });
+                    };
+                    let (d2, again) = (dd.clone(), redraw.clone());
+                    let remove = move || {
+                        if let Some(s) = d2.borrow_mut().sections.get_mut(si) {
+                            s.fields.remove(fi);
+                        }
+                        again();
+                    };
+                    let more = ui::menu_button("", vec![(t("Rename").to_string(), Box::new(rename) as Box<dyn Fn()>), (t("Remove field").to_string(), Box::new(remove))]);
+                    more.set_icon_name("view-more-symbolic");
+                    more.add_css_class("flat");
+                    more.set_valign(gtk::Align::Center);
+                    more.set_tooltip_text(Some(t("Field options")));
+                    more.update_property(&[gtk::accessible::Property::Label(&format!("{}: {title}", t("Field options")))]);
                     if f.kind == "concealed" && f.label.to_lowercase().contains("password") {
                         let dd = dd.clone();
-                        password_editor(&m, &v, &title, &f.value, move || site_of(&dd.borrow()), set);
+                        password_editor(&m, &v, &title, &f.value, Some(&more), move || site_of(&dd.borrow()), set);
                         continue;
                     }
                     if f.kind == "ssh_key" || f.kind == "address" {
@@ -806,9 +842,7 @@ fn open_editor(parent: &gtk::Widget, model: &Rc<Model>, account: String, vault: 
                         let l = label(&title, &["field-label"]);
                         l.set_hexpand(true);
                         top.append(&l);
-                        let rm = ui::icon_button("list-remove-symbolic", t("Remove field"));
-                        rm.connect_clicked(move |_| remove());
-                        top.append(&rm);
+                        top.append(&more);
                         rv.append(&top);
                         let tv = gtk::TextView::new();
                         tv.add_css_class("inline-text");
@@ -821,15 +855,12 @@ fn open_editor(parent: &gtk::Widget, model: &Rc<Model>, account: String, vault: 
                         tv.buffer().connect_changed(move |b| set(b.text(&b.start_iter(), &b.end_iter(), false).to_string()));
                         rv.append(&tv);
                         if f.kind == "ssh_key" {
-                            let (dd, now, rs) = (dd.clone(), dd.clone(), rs.clone());
+                            let (dd, now) = (dd.clone(), dd.clone());
                             let now = move || now.borrow().sections.get(si).and_then(|s| s.fields.get(fi)).map(|f| f.value.clone()).unwrap_or_default();
                             rv.append(&crate::ssh_keys::tools(making.clone(), now, move |was, key| {
                                 let filled = plaintext_ffi::ssh_fill(dd.borrow().clone(), si as u32, fi as u32, was, key);
                                 *dd.borrow_mut() = filled;
-                                let f = rs.upgrade().and_then(|r| r.borrow().clone());
-                                if let Some(f) = f {
-                                    f();
-                                }
+                                redraw();
                             }));
                         }
                         row.set_child(Some(&rv));
@@ -838,12 +869,10 @@ fn open_editor(parent: &gtk::Widget, model: &Rc<Model>, account: String, vault: 
                     }
                     let e: adw::EntryRow = if ui::concealed(&f.kind) || f.kind == "otp" { adw::PasswordEntryRow::new().upcast() } else { adw::EntryRow::new() };
                     // Row titles are markup; a label like "Q&A" must show as typed.
-                    e.set_title(&glib::markup_escape_text(&match f.kind.as_str() {
-                        "date" => format!("{title} (YYYY-MM-DD)"),
-                        "month_year" => format!("{title} (MM/YYYY)"),
-                        _ => title.clone(),
-                    }));
-                    e.set_text(&f.value);
+                    let sample = crate::model::date_sample();
+                    let hint = plaintext_ffi::date_hint(f.kind.clone(), sample.clone());
+                    e.set_title(&glib::markup_escape_text(&if hint.is_empty() { title.clone() } else { format!("{title} ({hint})") }));
+                    e.set_text(&plaintext_ffi::date_shown(f.kind.clone(), f.value.clone(), sample.clone()));
                     if f.kind == "card_number" || f.kind == "otp" {
                         e.add_css_class("monospace");
                     }
@@ -859,17 +888,16 @@ fn open_editor(parent: &gtk::Widget, model: &Rc<Model>, account: String, vault: 
                     if f.kind == "phone" {
                         e.set_input_purpose(gtk::InputPurpose::Phone);
                     }
+                    let kind = f.kind.clone();
                     rows.borrow_mut().insert((si, fi), e.downgrade());
                     let number = (f.kind == "card_number").then(|| (dd.clone(), rows.clone()));
                     e.connect_changed(move |e| {
-                        set(e.text().to_string());
+                        set(plaintext_ffi::date_typed(kind.clone(), e.text().to_string(), sample.clone()));
                         if let Some((dd, rows)) = &number {
                             type_from_number(dd, &rows.borrow());
                         }
                     });
-                    let rm = ui::icon_button("list-remove-symbolic", t("Remove field"));
-                    rm.connect_clicked(move |_| remove());
-                    e.add_suffix(&rm);
+                    e.add_suffix(&more);
                     v.add(&e);
                 }
                 page.add(&v);
@@ -892,23 +920,27 @@ fn open_editor(parent: &gtk::Widget, model: &Rc<Model>, account: String, vault: 
         let b = ui::button(t(name), &["flat"]);
         b.set_halign(gtk::Align::Fill);
         b.child().and_downcast::<gtk::Label>().into_iter().for_each(|l| l.set_xalign(0.0));
-        let (dd, rs, pop2) = (d.clone(), rebuild_sections.clone(), pop.downgrade());
+        let (dd, rs, pop2, on) = (d.clone(), rebuild_sections.clone(), pop.downgrade(), dialog.downgrade());
         b.connect_clicked(move |_| {
             if let Some(p) = pop2.upgrade() {
                 p.popdown();
             }
-            {
-                let mut data = dd.borrow_mut();
-                let f = FieldData { label: name.to_string(), kind: k.to_string(), value: String::new(), extra_json: String::new() };
-                match data.sections.last_mut() {
-                    Some(s) => s.fields.push(f),
-                    None => data.sections.push(SectionData { title: String::new(), fields: vec![f] }),
+            let Some(on) = on.upgrade() else { return };
+            let (dd, rs) = (dd.clone(), rs.clone());
+            ask_field_name(&on, name, true, move |label| {
+                {
+                    let mut data = dd.borrow_mut();
+                    let f = FieldData { label, kind: k.to_string(), value: String::new(), extra_json: String::new() };
+                    match data.sections.last_mut() {
+                        Some(s) => s.fields.push(f),
+                        None => data.sections.push(SectionData { title: String::new(), fields: vec![f] }),
+                    }
                 }
-            }
-            let f = rs.borrow().clone();
-            if let Some(f) = f {
-                f();
-            }
+                let f = rs.borrow().clone();
+                if let Some(f) = f {
+                    f();
+                }
+            });
         });
         pl.append(&b);
     }

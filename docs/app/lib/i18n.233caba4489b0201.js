@@ -89,6 +89,17 @@ export const lower = (s) => (LANG === 'de' ? s : s.replace(/\p{L}+/gu, (w) => (w
 /** A var as it's shown: numbers with the locale's grouping (1,234), anything else as it is. */
 const show = (v) => (typeof v === 'number' ? number.format(v) : typeof Node !== 'undefined' && v instanceof Node ? v : String(v))
 
+/** A `date` or `month_year` field's value in the browser's own regional format, not the language chosen here: the apps keep
+ *  `YYYY-MM-DD` and `YYYY-MM`. Anything else, another field's value too, as it is. */
+export function dateText(type, value) {
+  // An older Linux app's month: MM/YYYY.
+  const iso = type === 'month_year' && value ? value.replace(/^(\d\d)\/(\d{4})$/, '$2-$1') : value
+  const m = type === 'date' ? /^(\d{4})-(\d\d)-(\d\d)$/.exec(iso) : type === 'month_year' ? /^(\d{4})-(\d\d)$/.exec(iso) : null
+  const d = m && new Date(Date.UTC(m[1], m[2] - 1, m[3] ?? 1))
+  if (!d || d.toISOString().slice(0, iso.length) !== iso) return value
+  return d.toLocaleDateString(undefined, { calendar: 'gregory', numberingSystem: 'latn', timeZone: 'UTC', year: 'numeric', month: '2-digit', day: m[3] && '2-digit' })
+}
+
 // The pages' own HTML: an element marked data-i18n gets its text (when it has no child elements) and its
 // aria-label, title and placeholder in this language.
 if (LANG !== 'en' && typeof document !== 'undefined')

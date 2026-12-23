@@ -346,6 +346,8 @@
 "Favorites": "पसंदीदा",
 "Feedback": "फ़ीडबैक",
 "Field": "फ़ील्ड",
+"Field name": "फ़ील्ड का नाम",
+"Field options": "फ़ील्ड के विकल्प",
 "Fill only on this subdomain": "सिर्फ़ इसी सबडोमेन पर भरें",
 "Fills in logins and passkeys.": "लॉगिन और पासकी भरता है।",
 "Fills on every subdomain of its site": "अपनी साइट के हर सबडोमेन पर भरता है",

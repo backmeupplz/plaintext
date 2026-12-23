@@ -128,8 +128,10 @@ test("an item's values: cards, identities, and nothing else", () => {
   const p = profile(card)
   assert.deepEqual(p, { kind: 'card', values: { name: 'Alice Example', number: '4111111111111111', csc: '123', month: '07', year: '2029', type: 'Visa' } })
   assert.ok(!JSON.stringify(p).includes('9876'), 'never the PIN')
-  // An expiry typed as MM/YY.
-  assert.deepEqual(profile({ kind: 'card', sections: [{ fields: [{ label: 'expiry date', value: '7/31' }] }] }).values.year, '2031')
+  // An expiry in any style a card or a person writes one, as older apps kept what was typed (mirrors ffi/src/fill.rs).
+  const exp = (value) => ((v) => [v.year, v.month])(profile({ kind: 'card', sections: [{ fields: [{ label: 'expiry date', value }] }] }).values)
+  for (const s of ['7/31', '07/31', '07 / 2031', '7.2031', '07-31', '2031-07', '2031/7', '2031-07-31', '2031-7-31', '2031-07-31T00:00:00Z', ' 07/2031 ', '07,31', '2031年7月', '２０３１-０７', '०७/३१', '٠٧/٢٠٣١']) assert.deepEqual(exp(s), ['2031', '07'], s)
+  for (const s of ['七月 2029', '２０２９x０７', '12/2029x', '2029-', '13/29', '31/07/2031', '0731', '2031-071', '12/9999', '7/2/31']) assert.deepEqual(exp(s), ['', ''], s)
 
   const id = profile({
     kind: 'identity',

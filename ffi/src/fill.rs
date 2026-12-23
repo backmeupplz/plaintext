@@ -4,7 +4,7 @@
 
 use std::collections::HashMap;
 
-use plaintext_client::plaintext_core::{card, item::Item};
+use plaintext_client::plaintext_core::{card, dates, item::Item};
 
 use crate::{ItemSummary, PlaintextApp, PlaintextError, Res, not_found, summary};
 
@@ -247,23 +247,12 @@ fn town(l: &str) -> Option<(String, String, String)> {
     Some((city, String::new(), postal))
 }
 
-/// `YYYY-MM` (as the apps keep it), `MM/YY` or `MM/YYYY` → (YYYY, MM), else empty.
+/// A card's expiry → (YYYY, MM), else empty: `YYYY-MM` (as the apps keep it), a whole date's, or `MM/YY` or `MM/YYYY`,
+/// with any separator.
 fn expiry(s: &str) -> (String, String) {
-    let b = s.as_bytes();
-    let digits = |x: &str| !x.is_empty() && x.bytes().all(|c| c.is_ascii_digit());
-    if b.len() >= 6 && b[..4].iter().all(u8::is_ascii_digit) && b[4] == b'-' {
-        let m: String = s[5..].chars().take_while(char::is_ascii_digit).take(2).collect();
-        if !m.is_empty() {
-            return (s[..4].to_string(), format!("{m:0>2}"));
-        }
-    }
-    if let Some((m, y)) = s.split_once('/') {
-        let (m, y) = (m.trim_end(), y.trim_start());
-        if digits(m) && m.len() <= 2 && digits(y) && (y.len() == 2 || y.len() == 4) {
-            return (if y.len() == 2 { format!("20{y}") } else { y.to_string() }, format!("{m:0>2}"));
-        }
-    }
-    (String::new(), String::new())
+    let starts = |n: &usize| s.bytes().take(*n).enumerate().all(|(i, c)| if i == 4 { c == b'-' } else { c.is_ascii_digit() }) && s.as_bytes().get(*n).is_some_and(|c| !c.is_ascii_digit());
+    let date = [6, 7].into_iter().find(starts).and_then(|n| s.get(..n));
+    dates::month(date.unwrap_or(s)).map(|(y, m)| (y.to_string(), format!("{m:02}"))).unwrap_or_default()
 }
 
 /// The text for a field of `token`, from `profile`'s values, shaped by the field (`fields.js`'s `value`). Empty when
@@ -403,14 +392,17 @@ mod tests {
         let p = profile(&card).unwrap();
         assert_eq!(p, vals(&[("name", "Alice Example"), ("number", "4111111111111111"), ("csc", "123"), ("month", "07"), ("year", "2029"), ("type", "Visa")]));
         assert!(!p.values().any(|v| v.contains("9876")), "never the PIN");
+        // In any style a card or a person writes one, as older apps kept what was typed.
+        for s in ["7/31", "07/31", "07 / 2031", "7.2031", "07-31", "2031-07", "2031/7", "2031-07-31", "2031-7-31", "2031-07-31T00:00:00Z", " 07/2031 ", "07,31", "2031年7月", "２０３１-０７", "०७/३१", "٠٧/٢٠٣١"] {
+            assert_eq!(expiry(s), ("2031".into(), "07".into()), "{s}");
+        }
         // A type nobody filled in is the number's network, by the name the site's menu has for it.
         let amex = profile(&item("card", &[("Type", "card_type", ""), ("Number", "card_number", "3782 822463 10005")])).unwrap();
         assert_eq!(amex["type"], "American Express");
         assert_eq!(option("cc-type", &amex["type"], &["Card type", "Visa", "AMEX"].map(String::from)), 2);
         assert_eq!(option("cc-type", "Visa", &["Visa credit", "Visa debit"].map(String::from)), -1);
-        assert_eq!(profile(&item("card", &[("expiry date", "", "7/31")])).unwrap()["year"], "2031");
         // Text that isn't a date gives none, wherever its characters' bytes fall.
-        for s in ["七月 2029", "２０２９-０７", "12/2029x", "2029-"] {
+        for s in ["七月 2029", "２０２９x０７", "12/2029x", "2029-", "13/29", "31/07/2031", "0731", "2031-071", "12/9999", "7/2/31"] {
             assert_eq!(expiry(s), (String::new(), String::new()), "{s}");
         }
         assert_eq!(profile(&item("login", &[])), None);

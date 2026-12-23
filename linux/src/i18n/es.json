@@ -346,6 +346,8 @@
 "Favorites": "Favoritos",
 "Feedback": "Comentarios",
 "Field": "Campo",
+"Field name": "Nombre del campo",
+"Field options": "Opciones del campo",
 "Fill only on this subdomain": "Rellenar solo en este subdominio",
 "Fills in logins and passkeys.": "Rellena credenciales y llaves de acceso.",
 "Fills on every subdomain of its site": "Rellena en todos los subdominios de su sitio",

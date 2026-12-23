@@ -338,6 +338,8 @@
 "Favorites": "Mục ưa thích",
 "Feedback": "Phản hồi",
 "Field": "Trường",
+"Field name": "Tên trường",
+"Field options": "Tùy chọn trường",
 "Fill only on this subdomain": "Chỉ điền trên tên miền phụ này",
 "Fills in logins and passkeys.": "Điền thông tin đăng nhập và khóa truy cập.",
 "Fills on every subdomain of its site": "Điền trên mọi tên miền phụ của trang web",

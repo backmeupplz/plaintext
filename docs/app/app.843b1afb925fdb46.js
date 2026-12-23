@@ -1,7 +1,7 @@
 // The web app's pages (DESIGN "The web app", UI.md). Everything that touches a
 // key happens in Plaintext's core through core.js; this file draws and asks.
-import { appPaired, CLEAR_CHOICES, copyToKeep, DEFAULT_SERVER, deviceCode, EXTENSION, fillCardType, generate, holding, holdTab, isItemLink, isPairingCode, isVerifyCode, itemFromTemplate, itemKinds, itemLink, itemTemplate, KEY_RP, KEYS, keysFor, maxAttachment, newItemId, newSshKey, notesBlocks, ON_DEVICE_LOCK, ownKind, parseDeviceCode, qrCode, readQr, ready, SCREEN_LOCK, shownSections, sshFile, sshFill, sshImport, sshShown, strength, TELLS_LOCK, templateFromItem, templateIcons, totp, whenLocked, wifiCode } from './core.js'
-import { t, LANG, LANGS, LOCALE, lower as lowerWord, chosen, choose as chooseLang } from './lib/i18n.js'
+import { appPaired, CLEAR_CHOICES, copyToKeep, dateHint, dateRead, dateShown, DEFAULT_SERVER, deviceCode, EXTENSION, fillCardType, generate, holding, holdTab, isItemLink, isPairingCode, isVerifyCode, itemFromTemplate, itemKinds, itemLink, itemTemplate, KEY_RP, KEYS, keysFor, maxAttachment, newItemId, newSshKey, notesBlocks, ON_DEVICE_LOCK, ownKind, parseDeviceCode, qrCode, readQr, ready, SCREEN_LOCK, shownSections, sshFile, sshFill, sshImport, sshShown, strength, TELLS_LOCK, templateFromItem, templateIcons, totp, whenLocked, wifiCode } from './core.js'
+import { t, dateText, LANG, LANGS, LOCALE, lower as lowerWord, chosen, choose as chooseLang } from './lib/i18n.js'
 import { PLATFORM, ask, b64, busy, bytes, copy as copyText, el, explain, forgetPasskey, generatedRows, icon, iconButton, keyError, keySecret, keyStep, makeKey, monogram, named, noun, platformAuthenticator, problemText, sendFeedback, touchKey, unsentText, useKeys } from './lib/ui.js'
 
 const app = document.getElementById('app')
@@ -2051,7 +2051,7 @@ function itemFields(it) {
   if (it.totp) fields.push(otpRow(it.totp))
   for (const u of it.urls ?? []) fields.push(urlRow(u))
   for (const sec of shownSections(it)) {
-    const rows = sec.fields.filter((f) => f.value).map((f) => (SECRET.has(f.type) ? secretRow(f.label, f.value, f.type === 'ssh_key') : f.type === 'url' ? urlRow(f.value, f.label) : valueRow(f.label, f.value)))
+    const rows = sec.fields.filter((f) => f.value).map((f) => (SECRET.has(f.type) ? secretRow(f.label, f.value, f.type === 'ssh_key') : f.type === 'url' ? urlRow(f.value, f.label) : valueRow(f.label, dateText(f.type, f.value))))
     if (rows.length) fields.push(el('div', { class: 'section' }, sec.title && el('h3', {}, t(sec.title)), rows))
   }
   fields.push(wifiQr(it), sshKeyRows(it))
@@ -2703,7 +2703,10 @@ function editor(e) {
             it.sections.at(-1).fields.push({ label: FIELD_TYPES.find(([v]) => v === addType.value)[1], type: addType.value, value: '' })
             dirty()
             drawSections()
-            sections.querySelector('.field-edit:last-of-type input')?.focus()
+            // Its name, picked to type over.
+            const name = [...sections.querySelectorAll('.label-input')].at(-1)
+            name.focus()
+            name.select()
           },
         },
         icon('plus'),
@@ -2912,6 +2915,20 @@ function redrawInPlace(redraw, from) {
   if (caret[0] != null) now?.setSelectionRange?.(...caret)
 }
 
+/** How the browser writes 22 November 2033, which tells the core the order and separator of its dates (`core::dates`). */
+const DATE_SAMPLE = new Date(Date.UTC(2033, 10, 22)).toLocaleDateString(undefined, { calendar: 'gregory', numberingSystem: 'latn', timeZone: 'UTC' })
+
+/** A date's or a month's field: the browser's own picker, in its own format. Text in that format where it has none (a
+ *  month's in Firefox and Safari) and for a value that isn't a date, which a picker would show as empty. `f` keeps
+ *  `YYYY-MM-DD` or `YYYY-MM` either way, and changes only when someone edits it. */
+function dateField(f, props) {
+  const was = f.value ?? ''
+  const at = f.type === 'month_year' ? dateRead(f.type, was, '') : was
+  const picker = input({ ...props, type: f.type === 'date' ? 'date' : 'month', value: at, oninput: (x) => (f.value = x.target.value) })
+  if (picker.type !== 'text' && picker.value === at) return picker
+  return input({ ...props, value: dateShown(f.type, at, DATE_SAMPLE), placeholder: dateHint(f.type, DATE_SAMPLE), oninput: (x) => (f.value = dateRead(f.type, x.target.value, DATE_SAMPLE)) })
+}
+
 /** After a card's number changed in the editor (in `at`): its network goes into the Type, unless that's somebody's own
  *  word (the core's `fill_type`). In place, as the other fields' inputs hold on to theirs. */
 function typeFromNumber(it, at) {
@@ -2946,11 +2963,15 @@ function sectionEditor(it, sec, si, redraw, dirty) {
                 f.value = v
                 if (control && kind === 'card_number') typeFromNumber(it, control)
               } }).box
-            : input({ ...props, type: { email: 'email', url: 'url', phone: 'tel', date: 'date', month_year: 'month' }[kind] ?? 'text' })
+            : kind === 'date' || kind === 'month_year'
+              ? dateField(f, props)
+              : input({ ...props, type: { email: 'email', url: 'url', phone: 'tel' }[kind] ?? 'text' })
+      // A built-in label shows in this language and is kept in English until someone changes it.
+      const label = f.label
       return el(
         'div',
         { class: 'field-edit' },
-        input({ class: 'label-input', value: f.label, 'aria-label': t('Field name'), oninput: (x) => (f.label = x.target.value) }),
+        input({ class: 'label-input', value: label && t(label), 'aria-label': t('Field name'), oninput: (x) => (f.label = label && x.target.value === t(label) ? label : x.target.value) }),
         el('div', { class: 'inline' }, control, iconButton('x', f.label ? t('Remove {label}', { label: t(f.label) }) : t('Remove this field'), () => (sec.fields.splice(fi, 1), sec.fields.length || sec.title || it.sections.splice(si, 1), dirty(), redraw()))),
         kind === 'ssh_key' &&
           sshKeyTools(

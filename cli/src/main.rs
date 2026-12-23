@@ -241,6 +241,9 @@ enum Cmd {
         item: String,
         #[arg(long)]
         title: Option<String>,
+        /// Give a field another name, as Label=New name or Section/Label=New name. It keeps its value and type
+        #[arg(long, value_name = "LABEL=NAME")]
+        rename_field: Vec<String>,
         #[command(flatten)]
         fields: Fields,
         #[arg(long)]
@@ -631,7 +634,7 @@ struct Fields {
     #[arg(long)]
     tag: Vec<String>,
     /// label=value, or Section/label=value for a field in a section (made if it isn't there). A field with that
-    /// label gets the value and keeps its kind
+    /// label gets the value and keeps its kind. A date goes in as YYYY-MM-DD, a month as YYYY-MM or MM/YY
     #[arg(long)]
     field: Vec<String>,
     /// A hidden field: its label (you're asked for the value), or label=value, either one with Section/ in front
@@ -1495,12 +1498,13 @@ fn passkey_id(it: &Item, site: &str) -> Res<Vec<u8>> {
     }
 }
 
-/// `--field` / `--concealed`: `label`, or `Section/label`, gets `value` (`/label` is the unnamed section's, for a
-/// label with a slash in it; a field already labelled `label`, slash and all, gets it too). A field with that label
-/// keeps its place and kind, but turns hidden for `--concealed`, so a kind's fields fill in by label; else a new field
-/// of `kind` goes at the end of the section, which is made if it isn't there.
-/// Gives where it is: its section and its place there.
-fn set_field(item: &mut Item, label: &str, kind: &str, value: &str) -> Res<(usize, usize)> {
+/// A field's section and its place there.
+type Place = (usize, usize);
+
+/// The field called `label`, or `Section/label` (`/label` is the unnamed section's, for a label with a slash in it; a
+/// field labelled `label`, slash and all, is it too): its section and its place there when it's there, and the section
+/// and label it's named by.
+fn find_field<'a>(item: &Item, label: &'a str) -> Res<(Option<Place>, Option<&'a str>, &'a str)> {
     let whole = label.trim();
     let (section, label) = match whole.split_once('/') {
         _ if item.sections.iter().flat_map(|s| &s.fields).any(|f| f.label.eq_ignore_ascii_case(whole)) => (None, whole),
@@ -1514,9 +1518,30 @@ fn set_field(item: &mut Item, label: &str, kind: &str, value: &str) -> Res<(usiz
         return Err(format!("{label} is in more than one section of {}: name one as Section/{label}", item.title).into());
     }
     let found = item.sections.iter().enumerate().filter(|(_, s)| fits(s)).find_map(|(i, s)| Some((i, s.fields.iter().position(|f| f.label.eq_ignore_ascii_case(label))?)));
+    Ok((found, section, label))
+}
+
+/// `--rename-field Label=New name`.
+fn rename_field(item: &mut Item, spec: &str) -> Res<()> {
+    let (from, to) = spec.split_once('=').map(|(f, t)| (f.trim(), t.trim())).filter(|(_, t)| !t.is_empty()).ok_or("--rename-field takes Label=New name")?;
+    let (Some((i, j)), ..) = find_field(item, from)? else { return Err(format!("{} has no field called {from}", item.title).into()) };
+    let fields = &mut item.sections[i].fields;
+    if fields.iter().enumerate().any(|(n, f)| n != j && f.label.eq_ignore_ascii_case(to)) {
+        return Err(format!("there's a field called {to} beside it already").into());
+    }
+    fields[j].label = to.into();
+    Ok(())
+}
+
+/// `--field` / `--concealed`: the field called `label` (`find_field`) gets `value`, a date or a month in the form every
+/// app reads. It keeps its place and kind, but turns hidden for `--concealed`, so a kind's fields fill in by label;
+/// else a new field of `kind` goes at the end of the section, which is made if it isn't there.
+/// Gives where it is: its section and its place there.
+fn set_field(item: &mut Item, label: &str, kind: &str, value: &str) -> Res<(usize, usize)> {
+    let (found, section, label) = find_field(item, label)?;
     if let Some((i, j)) = found {
         let f = &mut item.sections[i].fields[j];
-        f.value = value.into();
+        f.value = plaintext_client::plaintext_core::dates::read(&f.kind, value, "");
         if kind == "concealed" && !item::SECRET_KINDS.contains(&f.kind.as_str()) {
             f.kind = kind.into();
         }
@@ -2009,7 +2034,7 @@ fn run(cli: Cli) -> Res<()> {
                 say_key(&item);
             }
         }
-        Cmd::Edit { item, title, fields, vault } => {
+        Cmd::Edit { item, title, rename_field: renames, fields, vault } => {
             let mut s = state::open()?;
             let (vid, id, mut it) = s.one(&item, vault_opt(&s, &vault)?.as_ref())?;
             let was = it.clone();
@@ -2025,6 +2050,9 @@ fn run(cli: Cli) -> Res<()> {
             if let Some(k) = &fields.kind {
                 let of = new_of_kind(&s, &vid, k)?;
                 (next.kind, next.icon) = (of.kind, of.icon);
+            }
+            for r in &renames {
+                rename_field(&mut next, r)?;
             }
             chosen_password(&s, &vid, &fields)?;
             apply_fields(&mut next, &fields)?;
@@ -3743,6 +3771,8 @@ mod tests {
         use super::item::template;
         let mut it = template("card");
         super::set_field(&mut it, "number", "text", "4111").unwrap();
+        super::set_field(&mut it, "expiry date", "text", "7/31").unwrap();
+        super::set_field(&mut it, "Valid from", "text", "last May").unwrap();
         super::set_field(&mut it, "Verification number", "concealed", "123").unwrap();
         super::set_field(&mut it, "Bank/Phone", "text", "555").unwrap();
         super::set_field(&mut it, "bank/phone", "text", "556").unwrap();
@@ -3751,6 +3781,7 @@ mod tests {
         let f = |label: &str| it.sections.iter().flat_map(|s| &s.fields).find(|f| f.label == label).unwrap().clone();
         assert_eq!((f("Number").kind.as_str(), f("Number").value.as_str()), ("card_number", "4111"));
         assert_eq!(f("Verification number").value, "123");
+        assert_eq!((f("Expiry date").value.as_str(), f("Valid from").value.as_str()), ("2031-07", "last May"), "a month as every app reads it, or as typed");
         assert_eq!(it.sections.iter().filter(|s| s.title == "Bank").map(|s| s.fields.len()).sum::<usize>(), 1);
         assert_eq!(f("Phone").value, "556");
         assert_eq!(f("TCP/IP").value, "y", "a label with a slash, matched whole");
@@ -3760,6 +3791,16 @@ mod tests {
         it.sections.iter_mut().find(|s| s.title == "Work").unwrap().fields.push(super::Field { label: "Phone".into(), kind: "text".into(), ..Default::default() });
         super::set_field(&mut it, "Work/Phone", "text", "3").unwrap();
         assert_eq!(it.sections.iter().find(|s| s.title == "Work").unwrap().fields.iter().map(|f| f.value.as_str()).collect::<Vec<_>>(), ["3", ""]);
+        // Renamed, it keeps its value and type.
+        super::rename_field(&mut it, "Bank/Phone=Sort code").unwrap();
+        super::rename_field(&mut it, "expiry date = Good until").unwrap();
+        let f = |label: &str| it.sections.iter().flat_map(|s| &s.fields).find(|f| f.label == label).cloned();
+        assert_eq!(f("Sort code").unwrap().value, "556");
+        assert_eq!(f("Good until").map(|f| (f.kind, f.value)).unwrap(), ("month_year".into(), "2031-07".into()));
+        assert!(f("Expiry date").is_none());
+        for (bad, why) in [("Nope=x", "no field called Nope"), ("Number", "takes Label=New name"), ("Number= ", "takes Label=New name"), ("Number=pin", "called pin beside it")] {
+            assert!(super::rename_field(&mut it, bad).unwrap_err().to_string().contains(why), "{bad}");
+        }
     }
 
     /// A passkey by its site, or USER@SITE among several there.

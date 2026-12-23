@@ -513,6 +513,11 @@ fn fill_vaults(model: &Rc<Model>, list: &gtk::ListBox, refresh: &Rc<dyn Fn()>) {
 
 /// A name for a vault (and its account, when `accounts` lists more than one); `done` gets the account id and the name.
 pub fn name_dialog(parent: &impl IsA<gtk::Widget>, title: &str, yes: &str, current: &str, accounts: Option<Vec<(String, String)>>, done: impl Fn(String, String) + 'static) {
+    name_dialog_from(parent, title, yes, current, false, accounts, done);
+}
+
+/// `name_dialog` where the name it starts with may be a suggestion (`suggested`), which can be taken as it is.
+pub fn name_dialog_from(parent: &impl IsA<gtk::Widget>, title: &str, yes: &str, current: &str, suggested: bool, accounts: Option<Vec<(String, String)>>, done: impl Fn(String, String) + 'static) {
     let d = adw::AlertDialog::new(Some(title), None);
     let list = boxed_list();
     let name = adw::EntryRow::new();
@@ -534,11 +539,11 @@ pub fn name_dialog(parent: &impl IsA<gtk::Widget>, title: &str, yes: &str, curre
     d.set_default_response(Some("yes"));
     d.set_close_response("cancel");
     name.set_activates_default(true);
-    d.set_response_enabled("yes", false);
+    d.set_response_enabled("yes", suggested);
     let (dd, current) = (d.downgrade(), current.trim().to_string());
     name.connect_changed(move |e| {
         if let Some(d) = dd.upgrade() {
-            d.set_response_enabled("yes", !e.text().trim().is_empty() && e.text().trim() != current);
+            d.set_response_enabled("yes", !e.text().trim().is_empty() && (suggested || e.text().trim() != current));
         }
     });
     let (n, p) = (name.clone(), pick.clone());

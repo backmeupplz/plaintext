@@ -338,6 +338,8 @@
 "Favorites": "Favorit",
 "Feedback": "Masukan",
 "Field": "Kolom",
+"Field name": "Nama kolom",
+"Field options": "Opsi kolom",
 "Fill only on this subdomain": "Isi hanya di subdomain ini",
 "Fills in logins and passkeys.": "Mengisi info masuk dan kunci sandi.",
 "Fills on every subdomain of its site": "Mengisi di setiap subdomain situsnya",

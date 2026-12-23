@@ -214,6 +214,7 @@ fun ItemDetail(ref: ItemRef) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ItemFields(data: ItemData, onLarge: (String) -> Unit) {
+    val sample = dateSample(LocalContext.current)
     if (data.username.isNotEmpty() || data.password.isNotEmpty() || data.totp.isNotEmpty() || data.urls.isNotEmpty()) Group {
         if (data.username.isNotEmpty()) FieldRow(t("Username"), data.username, secret = false, onLarge = null)
         if (data.password.isNotEmpty()) FieldRow(t("Password"), data.password, secret = true, onLarge = { onLarge(data.password) })
@@ -230,7 +231,7 @@ private fun ItemFields(data: ItemData, onLarge: (String) -> Unit) {
                 when {
                     f.kind == "otp" -> TotpRow(f.value, t(f.label))
                     f.kind == "url" -> UrlRow(f.value, t(f.label))
-                    else -> FieldRow(if (f.label.isEmpty()) t("Field") else t(f.label), f.value, secret = concealed(f.kind), mono = concealed(f.kind) || f.kind == "card_number", onLarge = if (concealed(f.kind)) ({ onLarge(f.value) }) else null)
+                    else -> FieldRow(fieldName(f.label), uniffi.plaintext_ffi.dateShown(f.kind, f.value, sample), secret = concealed(f.kind), mono = concealed(f.kind) || f.kind == "card_number", onLarge = if (concealed(f.kind)) ({ onLarge(f.value) }) else null)
                 }
             }
         }

@@ -163,13 +163,17 @@ globalThis.plaintextFields = (() => {
     return { city: m[2].trim(), state: '', postal: m[1] }
   }
 
-  /** `YYYY-MM` (as the apps keep it), `MM/YY` or `MM/YYYY` → [YYYY, MM]. */
+  /** A card's expiry → [YYYY, MM]: `YYYY-MM` (as the apps keep it), a whole date's, or `MM/YY` or `MM/YYYY`, with any
+   *  separator, as `core::dates::month` reads it. */
   function expiry(s) {
-    let m = /^(\d{4})-(\d{1,2})/.exec(s)
-    if (m) return [m[1], m[2].padStart(2, '0')]
-    m = /^(\d{1,2})\s*\/\s*(\d{2}|\d{4})$/.exec(s)
-    if (m) return [m[2].length === 2 ? `20${m[2]}` : m[2], m[1].padStart(2, '0')]
-    return ['', '']
+    const n = (/^(\d{4}-\d\d?)\D/.exec(s)?.[1] ?? s)
+      // The digits of the scripts a phone's keyboard may type.
+      .replace(/[\u0660-\u0669\u06f0-\u06f9\u0966-\u096f\u09e6-\u09ef\u0e50-\u0e59\uff10-\uff19]/g, (c) => (c.charCodeAt(0) - (/[\u0966-\u09ef]/.test(c) ? 6 : 0)) & 15)
+      .replace(/[\s/.,\-\u200e\u200f\u061c年月日년월일]+/g, ' ').trim()
+    const [, year, month] = /^(\d{4}) (\d\d?)$/.exec(n) ?? []
+    const [, m = month, y = year] = /^(\d\d?) (\d\d|\d{4})$/.exec(n) ?? []
+    const full = y?.length === 2 ? `20${y}` : y
+    return m >= 1 && m <= 12 && full >= 1800 && full < 2400 ? [full, m.padStart(2, '0')] : ['', '']
   }
 
   /** The text for a field of `token`, from `profile`'s values, shaped by the field (`f` as for `classify`, plus

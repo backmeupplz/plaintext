@@ -362,6 +362,8 @@
 "Favorites": "Обране",
 "Feedback": "Відгук",
 "Field": "Поле",
+"Field name": "Назва поля",
+"Field options": "Параметри поля",
 "Fill only on this subdomain": "Заповнювати лише на цьому субдомені",
 "Fills in logins and passkeys.": "Заповнює логіни та ключі доступу.",
 "Fills on every subdomain of its site": "Заповнюється на всіх субдоменах свого сайту",

@@ -346,6 +346,8 @@
 "Favorites": "Favoris",
 "Feedback": "Commentaires",
 "Field": "Champ",
+"Field name": "Nom du champ",
+"Field options": "Options du champ",
 "Fill only on this subdomain": "Remplir uniquement sur ce sous-domaine",
 "Fills in logins and passkeys.": "Remplit les identifiants et les clés d’accès.",
 "Fills on every subdomain of its site": "Remplit sur tous les sous-domaines de son site",

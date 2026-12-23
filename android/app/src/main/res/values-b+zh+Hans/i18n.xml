@@ -282,6 +282,8 @@
     <string name="t_07b3e447db02">收藏</string>
     <string name="t_c8d7677e1949">反馈</string>
     <string name="t_c326a4660b67">字段</string>
+    <string name="t_f08ab394a08f">字段名称</string>
+    <string name="t_be3f93fdeca7">字段选项</string>
     <string name="t_99b8e3efa3ef">填充支付卡</string>
     <string name="t_eb1e8a64b950">填充身份</string>
     <string name="t_f29b0cde878b">填充并记住</string>

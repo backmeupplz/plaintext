@@ -378,6 +378,8 @@
 "Favorites": "المفضلة",
 "Feedback": "التعليقات",
 "Field": "حقل",
+"Field name": "اسم الحقل",
+"Field options": "خيارات الحقل",
 "Fill only on this subdomain": "الملء على هذا النطاق الفرعي فقط",
 "Fills in logins and passkeys.": "تملأ بيانات تسجيل الدخول ومفاتيح المرور.",
 "Fills on every subdomain of its site": "يملأ على كل النطاقات الفرعية لموقعه",
