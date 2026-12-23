@@ -334,6 +334,7 @@ private fun TeamForm(title: String, go: String, enabled: Boolean, onDismiss: () 
     val model = LocalContext.current.model
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    HoldLinks(busy)
     AlertDialog(
         // Not while it runs: its error would have nowhere to show.
         onDismissRequest = { if (!busy) onDismiss() },
@@ -411,6 +412,7 @@ private fun RemoveFromTeamDialog(account: String, username: String, vaults: List
             } finally { busy = false }
         }
     }
+    HoldLinks(busy)
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
         title = { Text(t("Remove {name}?", "name" to username)) },

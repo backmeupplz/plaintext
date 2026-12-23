@@ -37,6 +37,7 @@
     <string name="t_8577cafbeb48">Ajouter une pièce jointe</string>
     <string name="t_039c63152c67">Ajouter un champ</string>
     <string name="t_ef0b752c71bf">Ajouter de nouveaux éléments</string>
+    <string name="t_9a817cb097b6">Ajouter un élément associé</string>
     <string name="t_f2cd7c777e16">Ajouter une section</string>
     <string name="t_5dfbd9ba8ed9">Ajouter aux favoris</string>
     <string name="t_cb9082a114f4">Ajouter un site web</string>
@@ -143,6 +144,7 @@
     <string name="t_af74f7c5362a">Copier</string>
     <string name="t_2b15050dcf26">Copier en texte</string>
     <string name="t_96a4db811cb8">Copier l’invitation</string>
+    <string name="t_52e2e4ba3bdf">Copier le lien de l’élément</string>
     <string name="t_2f84eea5d45d">Copier le lien</string>
     <string name="t_3a1e913dba1a">Copier le code à usage unique</string>
     <string name="t_cda3abab4f3a">Copier le mot de passe</string>
@@ -433,6 +435,7 @@
     <string name="t_f0bd1434fc27">Clé de licence</string>
     <string name="t_2c1b95986d39">Licence accordée à</string>
     <string name="t_d0517071aa37">Lien</string>
+    <string name="t_d36292b7ae5a">Lien copié. Il n’ouvre cet élément que pour les personnes qui ont déjà son coffre.</string>
     <string name="t_35860051e668">Lien supprimé</string>
     <string name="t_d42e5e86a5fe">Page des liens</string>
     <string name="t_2be4a1bdf915">Lien sans titre</string>
@@ -517,6 +520,7 @@
     <string name="t_f4e12416c6b8">Aucun élément</string>
     <string name="t_4eeecae294d4">Aucun identifiant avec un code à usage unique n’est encore enregistré pour {name}. Lancez une recherche pour remplir un autre identifiant.</string>
     <string name="t_982419b33724">Aucune app de messagerie ne s’est ouverte : l’adresse et les détails ont été copiés. Collez-les dans un e-mail.</string>
+    <string name="t_cd0af6cfca75">Aucun résultat</string>
     <string name="t_ca7d9e54b112">Sans clé d’accès</string>
     <string name="t_50224ddd712e">Sans place</string>
     <string name="t_0ebedf366f8e">Aucun lien de partage n’est ouvert pour le moment. Pour en créer un, ouvrez un élément et choisissez Partager.</string>
@@ -603,6 +607,7 @@
     <string name="t_d65472b09f41">Points</string>
     <string name="t_40f073237966">Personnel</string>
     <string name="t_77064d526523">Téléphone</string>
+    <string name="t_329339f39497">Choisissez un élément du même coffre. Chacun affichera l’autre sur sa page.</string>
     <string name="t_5c7c522110b7">Choisissez au moins un élément pour l’agent enfant.</string>
     <string name="t_e2e7e00c61f6">Choisissez au moins un coffre pour l’agent.</string>
     <string name="t_cc561c1ef1b3">Choisissez le serveur qui conserve vos coffres chiffrés. Vous pourrez ajouter des comptes sur d’autres serveurs plus tard.</string>
@@ -663,6 +668,10 @@
     <string name="t_5d84035bddc9">Refuser les connexions approuvées sur la page du serveur</string>
     <string name="t_f0051e5c8796">Refuser la page d’approbation ?</string>
     <string name="t_1f898da48282">E-mail d’enregistrement</string>
+    <string name="t_1ccfc2616a0d">Élément associé ajouté</string>
+    <string name="t_5d4fa0e36477">Élément associé retiré</string>
+    <string name="t_3567847da824">Éléments associés</string>
+    <string name="t_d5a28e680b5d">Éléments associés modifiés</string>
     <string name="t_e963907dac5c">Retirer</string>
     <string name="t_7ba5ac8c7dd5">Retirer l’agent</string>
     <string name="t_f4e036059f93">Retirer le champ</string>
@@ -674,6 +683,7 @@
     <string name="t_023b28c09513">Retirer l’étiquette « {tag} » ?</string>
     <string name="t_585740a39783">Retirer le site web</string>
     <string name="t_df7193a589dc">Retirer {name}</string>
+    <string name="t_fa8559c5ed14">Retirer {name} des éléments associés</string>
     <string name="t_b085591b6ff2">Retirer {name} ?</string>
     <string name="t_5d16db35e0b0">Retiré des favoris</string>
     <string name="t_122ea8638f1b">{name} retiré</string>
@@ -886,6 +896,8 @@
     <string name="t_b0fb8be6f9f6">Ce n’est pas une configuration de code à usage unique.</string>
     <string name="t_751d9fd73207">Ce n’est pas une adresse de serveur. Saisissez un domaine, une adresse IP ou un nom Tailscale.</string>
     <string name="t_3d0e8cedd0f5">Cette configuration de code à usage unique n’est pas valide.</string>
+    <string name="t_9fd694eaf05b">Ce n’est pas un lien vers un élément de Plaintext.</string>
+    <string name="t_6ffce346294d">L’élément de ce lien n’est pas dans vos coffres ici. Il a peut-être été supprimé ou déplacé, ou son coffre n’est pas partagé avec vous.</string>
     <string name="t_7fd1da3f8d4b">Cet identifiant n’a ni nom d’utilisateur ni mot de passe.</string>
     <string name="t_08d0a4766346">Cette configuration de code à usage unique n’est pas valide.</string>
     <string name="t_476c1bd13d09">Cela ouvre dans le navigateur une page de votre serveur, qui interroge votre clé de sécurité. Revenez ensuite ici et continuez. N’approuvez qu’une connexion que vous venez de lancer vous-même. Comme cette page pourrait vous être envoyée par quelqu’un d’autre, ce téléphone demandera à nouveau la clé de sécurité lors de sa prochaine connexion.</string>
@@ -1003,6 +1015,7 @@
     <string name="t_cad9c4dace88">Vous et vos agents quitterez le coffre. Si personne d’autre ne l’utilise, il sera supprimé avec tout son contenu.</string>
     <string name="t_1e2922868b61">Ce coffre ne peut pas être partagé : il contient l’identifiant de votre compte Plaintext, avec sa clé secrète.</string>
     <string name="t_bd0299a63ac9">Ce coffre a changé entre-temps. Réessayez.</string>
+    <string name="t_02a5d006ecb4">Ce coffre n’a pas d’autre élément à ajouter.</string>
     <string name="t_da8cd8beacda">Ce coffre est de nouveau partagé avec vous. Synchronisez pour savoir si ces modifications peuvent être envoyées.</string>
     <string name="t_3f0c26659f3f">Ce coffre n’a pas été partagé par le propriétaire de cet agent, donc l’agent ne lui fait pas confiance.</string>
     <string name="t_22dbc634c4d1">Cette version est illisible.</string>

@@ -314,7 +314,7 @@ struct ShareVaultSheet: View {
                     Button(action: share) { Busy(busy, t("Sharing"), small: true) { Text("Share") } }.disabled(busy || found == nil)
                 }
             }
-            .interactiveDismissDisabled(busy)
+            .staysOpen(busy)
             // A changed name isn't the person found: their fingerprint goes until they're looked up.
             .onChanged(of: username) { found = nil }
             .task {
@@ -580,11 +580,12 @@ struct ShareItemSheet: View {
                     }
                 }
             }
-            .interactiveDismissDisabled(busy)
             // A changed name isn't the person found.
             .onChanged(of: username) { found = nil }
             .task { parts = try? await model.call { $0.shareParts(account: ref.account, vault: ref.vault, id: ref.item) } }
         }
+        // On the stack, not the form, which goes when it pushes *Your share links*.
+        .staysOpen(busy)
         #if os(macOS)
         .frame(width: 460, height: 380)
         .sheet(isPresented: $listing) {
@@ -703,7 +704,8 @@ struct LinksView: View {
         .navigationTitle("Share links")
         .inlineTitle()
         .task { await load() }
-        // Open until the server answers: a refusal has to be seen.
+        // Open until the server answers: a refusal has to be seen. An item link doesn't wait for it, since this is a page
+        // of Settings too: gone, the refusal shows on the banner.
         .interactiveDismissDisabled(busy != nil)
         .navigationBarBackButtonHidden(busy != nil)
         .toolbar {

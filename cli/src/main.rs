@@ -191,6 +191,7 @@ enum Cmd {
     },
     /// Show an item, or one field of it
     Get {
+        /// Its title, its id, or its item link (`plaintext get ITEM --link`, or *Copy item link* in the apps)
         item: String,
         #[arg(long)]
         field: Option<String>,
@@ -204,6 +205,20 @@ enum Cmd {
         /// Draw a Wi-Fi item's code, which a phone's camera joins the network with (it holds the password)
         #[arg(long, conflicts_with_all = ["field", "json", "reveal"])]
         qr: bool,
+        /// Print the item's link instead: it opens the item in Plaintext, for people who already have its vault
+        #[arg(long, conflicts_with_all = ["field", "json", "reveal", "qr"])]
+        link: bool,
+    },
+    /// Link items of one vault that belong together, such as a server and its SSH key: each shows the other (`get`)
+    Relate {
+        item: String,
+        #[arg(required = true)]
+        others: Vec<String>,
+        /// Take the links between them off instead
+        #[arg(long)]
+        remove: bool,
+        #[arg(long)]
+        vault: Option<String>,
     },
     /// Print one secret reference: pt://Vault/Item/field
     Read { reference: String },
@@ -479,7 +494,7 @@ enum Cmd {
         #[arg(long)]
         end: Option<String>,
     },
-    /// Open a share link (https://getplaintext.org/s/#…) and show the item
+    /// Open a share link (https://getplaintext.org/s/#…) or an item link (plaintext://item/…) and show the item
     Open { link: String },
     /// Answer ssh, git and other programs that want a signature from your vaults' SSH keys
     ///
@@ -1306,7 +1321,8 @@ fn styled_notes(notes: &str) -> String {
     out
 }
 
-fn show(item: &Item, vault: &str) {
+/// `related`: the titles and ids of the items linked to it (`Session::related`).
+fn show(item: &Item, vault: &str, related: &[(Hex, &Item)]) {
     say!("{}  ({}, in {vault})", item.title, if item.kind.is_empty() { "item" } else { &item.kind });
     let row = |k: &str, v: &str| {
         if !v.is_empty() {
@@ -1330,6 +1346,9 @@ fn show(item: &Item, vault: &str) {
         }
     }
     row("tags", &item.tags.join(", "));
+    for (id, it) in related {
+        row("related", &format!("{} ({})", it.title, &id.to_string()[..8]));
+    }
     for f in &item.files {
         row("file", &format!("{} ({} bytes)", f.name, f.size));
     }
@@ -1597,14 +1616,23 @@ fn run(cli: Cli) -> Res<()> {
                 }
             }
         }
-        Cmd::Get { item, field, vault, json, reveal, qr } => {
-            let s = state::open()?;
+        Cmd::Get { item, field, vault, json, reveal, qr, link } => {
+            let s = match plaintext_client::plaintext_core::link::parse(&item) {
+                Some((v, _)) if vault.is_none() => state::open_with(&v)?,
+                _ => state::open()?,
+            };
             let (vid, id, mut it) = s.one(&item, vault_opt(&s, &vault)?.as_ref())?;
+            if link {
+                say!("{}", plaintext_client::plaintext_core::link::item_link(None, &vid, &id));
+                return Ok(());
+            }
             used(vid, Some(id));
             // An agent that may not see its values gets what MCP's get_item shows with names only: no value, history
             // masked, fingerprints where it may compare values (DESIGN "Agents").
             if json && field.is_none() && !reveal && s.policy(&vid).contents < Contents::See {
-                say!("{}", serde_json::to_string_pretty(&organize::blind(&id, &s.vaults[&vid].meta.name, &it, s.policy(&vid).compare.then(|| &s.vaults[&vid])))?);
+                let mut shown = organize::blind(&id, &s.vaults[&vid].meta.name, &it, s.policy(&vid).compare.then(|| &s.vaults[&vid]));
+                shown["related"] = s.related_shown(&vid, &id);
+                say!("{}", serde_json::to_string_pretty(&shown)?);
                 report(&s, "cli:get");
                 return Ok(());
             }
@@ -1629,17 +1657,42 @@ fn run(cli: Cli) -> Res<()> {
                 hide_notes(&mut it, json);
             }
             match (field, json) {
-                (Some(f), _) => say!("{}", resolve(&s, &format!("pt://{}/{}/{f}", vid, it.title), Contents::See)?),
+                (Some(f), _) => say!("{}", resolve(&s, &format!("pt://{vid}/{id}/{f}"), Contents::See)?),
                 (None, true) => {
                     // The whole item, values and all (its own password_history is the passwords themselves).
                     let mut shown = serde_json::to_value(&it)?;
                     for k in ["has_history", "versions"] {
                         shown[k] = history[k].clone();
                     }
+                    // Both ends' links with their titles, never the ids as saved: an agent limited to some tags may not
+                    // see every item they name.
+                    shown["related"] = s.related_shown(&vid, &id);
+                    for v in shown["history"].as_array_mut().into_iter().flatten().filter_map(|v| v.as_object_mut()) {
+                        v.remove("related");
+                    }
                     say!("{}", serde_json::to_string_pretty(&shown)?)
                 }
-                (None, false) => show(&it, &s.vaults[&vid].meta.name),
+                (None, false) => show(&it, &s.vaults[&vid].meta.name, &s.related(&vid, &id)),
             }
+        }
+        Cmd::Relate { item, others, remove, vault } => {
+            let mut s = state::open()?;
+            let v = vault_opt(&s, &vault)?;
+            let (vid, id, it) = s.one(&item, v.as_ref())?;
+            let mut ids = vec![];
+            let mut titles = vec![];
+            for o in &others {
+                // In the item's own vault, where the title may be another item's too; one elsewhere is said to be.
+                let (ov, oid, other) = s.one(o, Some(&vid)).or_else(|e| s.one(o, v.as_ref()).map_err(|_| e))?;
+                if ov != vid {
+                    return Err(format!("{} is in {}, and {} in {}: only items of one vault can be related", other.title, s.vaults[&ov].meta.name, it.title, s.vaults[&vid].meta.name).into());
+                }
+                ids.push(oid);
+                titles.push(other.title);
+            }
+            let r = s.set_related(&vid, id, &ids, !remove);
+            kept(&s, r)?;
+            say!("{} {} and {}.", if remove { "Took off the links between" } else { "Linked" }, it.title, titles.join(", "));
         }
         Cmd::Read { reference } => {
             let s = state::open()?;
@@ -2552,13 +2605,16 @@ fn run(cli: Cli) -> Res<()> {
                 say!("{}  {:<32} {}", d.id, d.device, if d.current { "(this one)" } else { "" });
             }
         }
+        Cmd::Open { link } if plaintext_client::plaintext_core::link::parse(&link).is_some() => {
+            return run(Cli { account: None, cmd: Cmd::Get { item: link, field: None, vault: None, json: false, reveal: false, qr: false, link: false } });
+        }
         Cmd::Open { link } => {
             let frag = link.split_once('#').map(|(_, f)| f).ok_or("that's not a Plaintext share link")?;
             let (server_and_id, key) = frag.rsplit_once('/').ok_or("that's not a Plaintext share link")?;
             let (server, id) = server_and_id.rsplit_once('/').ok_or("that's not a Plaintext share link")?;
             let item = plaintext_client::open_link(&Http::new(server), &id.parse()?, key)?;
             // A link may open only once, so everything it holds is shown, hidden notes too.
-            show(&item, "a share link");
+            show(&item, "a share link", &[]);
         }
         #[cfg(unix)]
         Cmd::SshAgent { items, vault, approve, socket } => ssh_agent::run(&items, &vault, approve, socket)?,

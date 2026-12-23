@@ -57,6 +57,8 @@ Every feature is in every app, and a release waits until each app has every feat
 | Move to vault (any account) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | CLI: `mv ITEM VAULT [--to-account A]`. MCP's `move_item` moves within the agent's one account. |
 | Select many: batch move and delete | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | CLI: scripts. |
 | Drag items onto a sidebar vault | — | ✓ | ✓ | — | ✓ | ✓ | ✓ | ✓ | — | No vault sidebar on the iPhone or Android; the CLI has `mv`. |
+| Related items: show, open, add, take off | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | Ext: in its full view. CLI: `relate ITEM OTHERS`, `--remove`, and `get` lists them. |
+| Copy item link, and open the item from one | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | `plaintext://` in the apps. A web page can't register it, so the web app copies and opens its own address. Ext: its full view copies `plaintext://` links, the apps open them, and pasted in its search one finds its item. CLI: `get ITEM --link`, `open LINK`. |
 | Attachments: add, save, remove | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | CLI: `attach`, `download`, `rm ITEM --attachment NAME`. |
 | Password history | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
 | Item History: what changed, open a version, Restore | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | CLI: `history ITEM`, `restore ITEM --version N` (a version opens as `get --json`'s `history`). |

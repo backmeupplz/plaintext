@@ -11,6 +11,20 @@
 	<array>
 		<string>ASCredentialExchangeActivity</string>
 	</array>
+	<!-- Item links (DESIGN "Related items and item links"): plaintext://item/<vault>/<item>. -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.borodutch.plaintext.item</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>plaintext</string>
+			</array>
+		</dict>
+	</array>
 	<!-- A security key over NFC on the iPhone (NfcKey.swift): the FIDO application's AID, as Yubico's YubiKit asks for it. -->
 	<key>NFCReaderUsageDescription</key>
 	<string>Plaintext uses NFC to talk to your security key when you add it to your account or sign in with it.</string>

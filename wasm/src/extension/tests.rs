@@ -181,6 +181,50 @@ fn sign_in_save_fill_and_come_back() {
     assert_eq!(code(&run(resume(Later(Http::new(&url)), &session)).err().unwrap()), "signed_out");
 }
 
+/// Related items and item links as the web app and the extension have them.
+#[test]
+fn related_items_and_item_links() {
+    let url = server();
+    let (sk, _) = Session::signup(Http::new(&url), "alice", "pw", None, "cli").unwrap();
+    let (mut s, _) = run(add(Later(Http::new(&url)), "pw", &sk.encode(), "Chrome")).unwrap();
+    run(s.sync_async()).unwrap();
+    let home = s.default_vault().unwrap().to_string();
+    let work = run(create_vault(&mut s, "Work")).unwrap();
+    let put = |s: &mut Session<_>, title: &str| run(put_item(s, &home, None, true, &json!({"kind": "server", "title": title, "related": ["00".repeat(16)]}).to_string())).unwrap();
+    let (host, key) = (put(&mut s, "Host"), put(&mut s, "Key"));
+    assert!(item(&s, &home, &host).unwrap().get("related").is_none(), "an editor's save never links");
+    let names = |s: &Session<_>, v: &str, id: &str| related(s, v, id).unwrap().as_array().unwrap().iter().map(|r| r["title"].as_str().unwrap().to_string()).collect::<Vec<_>>();
+    run(set_related(&mut s, &home, &host, std::slice::from_ref(&key), true)).unwrap();
+    assert_eq!((names(&s, &home, &host), names(&s, &home, &key)), (vec!["Key".to_string()], vec!["Host".to_string()]));
+    assert!(run(set_related(&mut s, &home, &host, &["nonsense".into()], true)).is_err());
+
+    let link = item_link(None, home.clone(), key.clone()).unwrap();
+    let web = item_link(Some("https://getplaintext.org/app/".into()), home.clone(), key.clone()).unwrap();
+    assert!(web.starts_with("https://getplaintext.org/app/#item/") && item_link(None, "x".into(), key.clone()).is_none());
+    for l in [&link, &web] {
+        assert_eq!(linked(&s, l).unwrap()["title"], "Key");
+        assert_eq!((items(&s, l, "all", None).len(), list(&s, None, l).len()), (1, 1), "pasted in the search");
+    }
+    run(set_trashed(&mut s, &home, &key, true)).unwrap();
+    let there = linked(&s, &link).unwrap();
+    assert_eq!((&there["deleted"], &there["archived"]), (&json!(true), &json!(false)));
+    assert!(there.get("password").is_none() && names(&s, &home, &host).is_empty());
+    run(set_trashed(&mut s, &home, &key, false)).unwrap();
+    for bad in ["", "plaintext://item/x/y", &format!("{link}&fill=1")] {
+        assert!(linked(&s, bad).is_none() && !is_item_link(bad.into()), "{bad}");
+    }
+
+    // Moved alone, an item leaves its link behind; moved together, they keep it.
+    let moved = run(move_item(&mut s, None, &home, &host, &work)).unwrap();
+    assert!(item(&s, &work, &moved).unwrap().get("related").is_none() && names(&s, &home, &key).is_empty());
+    assert!(linked(&s, &item_link(None, home.clone(), host).unwrap()).is_none());
+    let mail = put(&mut s, "Mail");
+    run(set_related(&mut s, &home, &mail, std::slice::from_ref(&key), true)).unwrap();
+    let pairs: Vec<(Hex, Hex)> = [&mail, &key].map(|i| (home.parse().unwrap(), i.parse().unwrap())).to_vec();
+    let new: Vec<String> = run(move_items(&mut s, None, &pairs, &work, |_| ())).into_iter().map(Result::unwrap).collect();
+    assert_eq!((names(&s, &work, &new[0]), names(&s, &work, &new[1])), (vec!["Key".to_string()], vec!["Mail".to_string()]));
+}
+
 #[test]
 fn a_security_keys_copy_resumes_its_session() {
     let url = server();

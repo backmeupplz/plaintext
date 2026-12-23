@@ -89,6 +89,11 @@ struct RootView: View {
         .task { await ShotDriver.signIn(model) }
         #endif
         .leaveDialog($leaving)
+        // An item link, opened anywhere: in this window, not a new one of the Mac's.
+        .onOpenURL { model.openLink($0.absoluteString) }
+        #if os(macOS)
+        .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
+        #endif
         // Another password manager moving its items here (Credential Exchange, iOS and macOS 26).
         // The literal is ASCredentialExchangeActivity, named here so older systems need no check.
         .onContinueUserActivity("ASCredentialExchangeActivity") { a in

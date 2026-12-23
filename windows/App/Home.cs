@@ -1085,6 +1085,19 @@ sealed class HomeScreen : IScreen
         Layout(view.ActualWidth);
     }
 
+    /// <summary>An item wherever it is (an item link's), in the list that has it.</summary>
+    public void Show(ItemSummary s)
+    {
+        if (AskFirst(() => Show(s))) return;
+        if (!model.Items.Any(i => Ref(i) == Ref(s)))
+        {
+            model.SetQuery("");
+            model.SetFilter(s.Trashed > 0 ? new Filter.Trash() : s.Archived ? new Filter.Archive() : new Filter.All());
+        }
+        Open(Ref(s));
+        Sidebar();
+    }
+
     /// <summary>An earlier version of the open item, read-only in its place.</summary>
     public void OpenVersion(ItemRef r, ulong at)
     {

@@ -239,7 +239,7 @@ struct WatchtowerView: View {
             }
             guard !model.locked else { return }
             model.reload()
-            model.editor = EditorRequest(account: ref.account, vault: ref.vault, item: ref.item, data: data)
+            model.editor = EditorRequest(account: ref.account, vault: ref.vault, item: ref.item, data: data, original: current)
             if let site {
                 #if os(iOS)
                 _ = await UIApplication.shared.open(site)
@@ -344,7 +344,7 @@ struct MergeSheet: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Merge", action: merge).disabled(busy) }
             }
         }
-        .interactiveDismissDisabled(busy)
+        .staysOpen(busy)
         #if os(macOS)
         .frame(width: 420, height: 400)
         #endif

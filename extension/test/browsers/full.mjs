@@ -282,6 +282,31 @@ try {
   await view.locator('.row', { hasText: 'Local site' }).waitFor()
   check(!(await view.getByRole('heading', { name: 'Unlock Plaintext' }).count()), 'closing and opening the full view again doesn’t lock')
 
+  // An item link copied there is the apps' plaintext:// one; pasted in the popup's search it finds the item, and the
+  // full view's own address with its ids opens it, after the unlock when locked.
+  await view.locator('.row', { hasText: 'Local site' }).click()
+  await view.locator('.item').getByRole('button', { name: 'Copy item link' }).click()
+  const link = await view.waitForFunction(() => navigator.clipboard.readText().then((t) => /^plaintext:\/\/item\/[0-9a-f]{32}\/[0-9a-f]{32}$/.test(t) && t), null, { timeout: 5000 }).then((h) => h.jsonValue(), () => '')
+  check(link, `Copy item link copies a plaintext:// address (${link})`)
+  p = await popup()
+  await p.getByRole('searchbox').or(p.getByPlaceholder('Search')).first().fill(link)
+  check(await p.waitForFunction(() => document.querySelectorAll('.row').length === 1 && document.querySelector('.row').textContent.includes('Local site'), null, { timeout: 5000 }).then(() => true, () => false), 'pasted in the popup’s search, it finds its item')
+  await p.close()
+  await view.locator('.row', { hasText: 'Plaintext' }).first().click()
+  await view.locator('.item h2', { hasText: 'Plaintext' }).waitFor()
+  const address = `${EXT}/app.html#${link.slice('plaintext://'.length)}`
+  await view.goto(address)
+  await view.locator('.item h2', { hasText: 'Local site' }).waitFor()
+  check(true, 'the full view opens an item link’s item')
+  await view.getByRole('button', { name: 'Lock', exact: true }).click()
+  await view.getByRole('heading', { name: 'Unlock Plaintext' }).waitFor()
+  await view.goto('about:blank')
+  await view.goto(address)
+  await view.getByLabel('Password', { exact: true }).fill(PASSWORD)
+  await view.getByRole('button', { name: 'Unlock' }).click()
+  await view.locator('.item h2', { hasText: 'Local site' }).waitFor()
+  check(true, 'and locked, once it’s unlocked')
+
   // Two full views at once: a change in one reaches the other's next call, and neither is told to step back.
   const other = watch(await ctx.newPage())
   await other.goto(`${EXT}/app.html`)

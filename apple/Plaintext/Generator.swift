@@ -79,7 +79,7 @@ struct GenerateOne: View {
             #if os(macOS)
             .help("Generate a password") // a tooltip; on iOS it would only repeat the label to VoiceOver
             #endif
-            .sheet(isPresented: $open) { GeneratorSheet(scope: scope, site: site, use: use) }
+            .sheet(isPresented: $open) { GeneratorSheet(scope: scope, site: site, use: use).holdsLinks() }
     }
 }
 
@@ -213,7 +213,7 @@ struct GenerateUsername: View {
             #if os(macOS)
             .help("Generate a username")
             #endif
-            .sheet(isPresented: $open) { UsernameSheet(site: site, use: use) }
+            .sheet(isPresented: $open) { UsernameSheet(site: site, use: use).holdsLinks() }
     }
 }
 

@@ -179,10 +179,11 @@ fn writable<T: AsyncTransport>(s: &Session<T>, v: &Vault) -> bool {
 /// by title. `query` filters as the apps' search does.
 pub fn list<T: AsyncTransport>(s: &Session<T>, page: Option<&str>, query: &str) -> Vec<Value> {
     let mut out: Vec<(bool, &Item, Value)> = Vec::new();
+    let query = core::link::Query::new(query);
     for (vid, v) in &s.vaults {
         let writable = writable(s, v);
         for (iid, it) in v.items() {
-            if it.archived || (!query.is_empty() && !it.matches(query)) {
+            if it.archived || !query.finds(vid, iid, it) {
                 continue;
             }
             let here = page.is_some_and(|p| it.matches_page(p));
@@ -429,6 +430,7 @@ pub fn vaults<T: AsyncTransport>(s: &Session<T>) -> Vec<Value> {
 /// Favorites come first, then by title.
 pub fn items<T: AsyncTransport>(s: &Session<T>, query: &str, which: &str, vault: Option<&str>) -> Vec<Value> {
     let mut out: Vec<(&Item, Value)> = Vec::new();
+    let query = core::link::Query::new(query);
     for (vid, v) in &s.vaults {
         if vault.is_some_and(|id| id != vid.to_string()) {
             continue;
@@ -440,16 +442,9 @@ pub fn items<T: AsyncTransport>(s: &Session<T>, query: &str, which: &str, vault:
                 "archive" => !it.is_trashed() && it.archived,
                 _ => !it.archived,
             };
-            if !shown || (!query.is_empty() && !it.matches(query)) {
-                continue;
+            if shown && query.finds(vid, iid, it) {
+                out.push((it, row(v, vid, iid, it, writable)));
             }
-            let row = json!({
-                "vault": vid.to_string(), "id": iid.to_string(), "vault_name": v.meta.name, "kind": it.kind, "title": it.title,
-                "subtitle": it.subtitle(), "username": it.username, "url": it.urls.first(), "favorite": it.favorite, "writable": writable,
-                "brand": brand(&it.title, &it.urls), "has_password": !it.password.is_empty(), "has_totp": !it.totp.is_empty(), "trashed": it.trashed, "updated": it.updated,
-                "tags": it.tags,
-            });
-            out.push((it, row));
         }
     }
     if which == "deleted" {
@@ -458,6 +453,51 @@ pub fn items<T: AsyncTransport>(s: &Session<T>, query: &str, which: &str, vault:
         out.sort_by_cached_key(|(it, _)| (!it.favorite, it.title.to_lowercase()));
     }
     out.into_iter().map(|(_, v)| v).collect()
+}
+
+/// One item of the web app's lists (`items`).
+fn row(v: &Vault, vid: &Hex, iid: &Hex, it: &Item, writable: bool) -> Value {
+    json!({
+        "vault": vid.to_string(), "id": iid.to_string(), "vault_name": v.meta.name, "kind": it.kind, "title": it.title,
+        "subtitle": it.subtitle(), "username": it.username, "url": it.urls.first(), "favorite": it.favorite, "writable": writable,
+        "brand": brand(&it.title, &it.urls), "has_password": !it.password.is_empty(), "has_totp": !it.totp.is_empty(), "trashed": it.trashed, "updated": it.updated,
+        "tags": it.tags,
+    })
+}
+
+/// The items that belong with this one (`Session::related`), linked from either end, by title, each as in `items`
+/// with `archived`.
+pub fn related<T: AsyncTransport>(s: &Session<T>, vault: &str, id: &str) -> Result<Value, Error> {
+    let (vid, iid, _) = find(s, vault, id)?;
+    let v = &s.vaults[&vid];
+    let w = writable(s, v);
+    Ok(s.related(&vid, &iid)
+        .into_iter()
+        .map(|(i, it)| {
+            let mut r = row(v, &vid, &i, it, w);
+            r["archived"] = it.archived.into();
+            r
+        })
+        .collect())
+}
+
+/// Link items of the same vault to this one (`on`), or take the links off (`Session::set_related_async`).
+pub async fn set_related<T: AsyncTransport>(s: &mut Session<T>, vault: &str, id: &str, others: &[String], on: bool) -> Result<(), Error> {
+    let vid = writable_vault(s, vault)?;
+    let (_, iid, _) = find(s, vault, id)?;
+    let others = others.iter().map(|o| item_id(o)).collect::<Result<Vec<_>, _>>()?;
+    kept(s.set_related_async(&vid, iid, &others, on).await)
+}
+
+/// The item a link names (`core::link`), as in `items`, if this account has it, Archive and Recently Deleted included:
+/// only to show it, since any page can open a link.
+pub fn linked<T: AsyncTransport>(s: &Session<T>, link: &str) -> Option<Value> {
+    let (vid, iid) = core::link::parse(link)?;
+    let it = s.linked(&vid, &iid)?;
+    let v = &s.vaults[&vid];
+    let mut r = row(v, &vid, &iid, it, writable(s, v));
+    (r["archived"], r["deleted"]) = ((it.archived && !it.is_trashed()).into(), it.is_trashed().into());
+    Some(r)
 }
 
 fn writable_vault<T: AsyncTransport>(s: &Session<T>, vault: &str) -> Result<Hex, Error> {
@@ -868,6 +908,7 @@ async fn copy_for_move<T: AsyncTransport>(from: &mut Session<T>, to: Option<&mut
     }
     it.files.clear();
     let nid = core::new_item_id();
+    plaintext_client::organize::carry_related(&mut [(vid, iid, nid, &mut it)]);
     let other = to.is_some();
     let t = match to {
         Some(t) => t,
@@ -938,6 +979,7 @@ pub async fn move_items<T: AsyncTransport>(from: &mut Session<T>, to: Option<&mu
         return done(out);
     }
     progress(json!({"step": "copying"}));
+    plaintext_client::organize::carry_related(&mut copies.iter_mut().map(|c| (c.1, c.2, c.3, &mut c.4)).collect::<Vec<_>>());
     let new: Vec<(Hex, Item)> = copies.iter_mut().map(|c| (c.3, std::mem::take(&mut c.4))).collect();
     let (r, landed) = match to {
         Some(t) => t.put_new_many_async(&tid, new).await,
@@ -1957,6 +1999,25 @@ impl Account {
         self.with(|s| json!(items(s, &query, &which, vault.as_deref())).to_string())
     }
 
+    /// See `related`, as JSON.
+    pub fn related(&self, vault: String, id: String) -> Result<String, JsValue> {
+        self.with(|s| related(s, &vault, &id))?.map(|v| v.to_string()).map_err(js_err)
+    }
+
+    /// See `set_related`.
+    #[wasm_bindgen(js_name = setRelated)]
+    pub async fn set_related(&self, vault: String, id: String, others: Vec<String>, on: bool) -> Result<(), JsValue> {
+        let mut s = self.take()?;
+        let r = set_related(&mut s, &vault, &id, &others, on).await;
+        *self.0.borrow_mut() = Some(s);
+        r.map_err(js_err)
+    }
+
+    /// See `linked`, as JSON.
+    pub fn linked(&self, link: String) -> Result<Option<String>, JsValue> {
+        self.with(|s| linked(s, &link).map(|v| v.to_string()))
+    }
+
     /// See `put_item`.
     #[wasm_bindgen(js_name = putItem)]
     pub async fn put_item(&self, vault: String, id: Option<String>, new: bool, item: String) -> Result<String, JsValue> {
@@ -2760,6 +2821,18 @@ pub fn item_kinds() -> String {
 #[wasm_bindgen(js_name = newItemId)]
 pub fn new_item_id() -> String {
     core::new_item_id().to_string()
+}
+
+/// *Copy item link* (UI.md): the address that opens an item, in the web app at `page` or, without it, in the apps.
+#[wasm_bindgen(js_name = itemLink)]
+pub fn item_link(page: Option<String>, vault: String, id: String) -> Option<String> {
+    Some(core::link::item_link(page.as_deref(), &vault.parse().ok()?, &id.parse().ok()?))
+}
+
+/// Whether this is an item link, in either form.
+#[wasm_bindgen(js_name = isItemLink)]
+pub fn is_item_link(link: String) -> bool {
+    core::link::parse(&link).is_some()
 }
 
 /// A new, empty item of `kind` with its built-in fields, as JSON.

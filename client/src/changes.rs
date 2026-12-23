@@ -3,12 +3,13 @@
 //! and translates the template it gives. The `/* i18n */` literals go into every app's strings (tools/i18n.py).
 
 /// The lines that take no value.
-const FIXED: [&str; 18] = [
+const FIXED: [&str; 21] = [
     /* i18n */ "Edited", /* i18n */ "Created", /* i18n */ "Oldest version kept", /* i18n */ "Title added",
     /* i18n */ "Type changed", /* i18n */ "Website changed", /* i18n */ "Websites changed", /* i18n */ "Website added",
     /* i18n */ "Website removed", /* i18n */ "Fills only on its exact websites", /* i18n */ "Fills anywhere on its websites' sites",
     /* i18n */ "Notes edited", /* i18n */ "Notes hidden", /* i18n */ "Notes no longer hidden", /* i18n */ "Added to Favorites",
     /* i18n */ "Removed from Favorites", /* i18n */ "Archived", /* i18n */ "Unarchived",
+    /* i18n */ "Related item added", /* i18n */ "Related item removed", /* i18n */ "Related items changed",
 ];
 /// Most specific first: "{what} added" would take "3 websites added" and "Tag #x added" too.
 const TEMPLATES: [&str; 12] = [

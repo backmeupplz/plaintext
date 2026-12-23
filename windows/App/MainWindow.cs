@@ -223,6 +223,28 @@ sealed class MainWindow : Window
         if (screen is HomeScreen h) h.Open(r);
     }
 
+    /// <summary>An item link, from Windows. The one Plaintext was started with waits for the window's first draw: redrawing the screen before it closes the app.</summary>
+    public void OpenLink(string link)
+    {
+        if (root.IsLoaded) Model.OpenLink(link);
+        else root.Loaded += (_, _) => DispatcherQueue.TryEnqueue(() => Model.OpenLink(link));
+    }
+
+    bool linkWaits;
+
+    /// <summary>
+    /// An item link opened (<see cref="Model.OpenLink"/>) shows its item, once unlocked and with no dialog open: only one
+    /// can be, and the editor may ask about its changes.
+    /// </summary>
+    async void FollowLink()
+    {
+        if (Model.Link == null || linkWaits || root.XamlRoot == null) return;
+        linkWaits = true;
+        while (screen is HomeScreen && VisualTreeHelper.GetOpenPopupsForXamlRoot(root.XamlRoot).Count > 0) await Task.Delay(200);
+        linkWaits = false;
+        if (screen is HomeScreen h && Model.TakeLink() is { } item) h.Show(item);
+    }
+
     /// <summary>The icon's "Quit Plaintext": closes for real, whatever closing the window is set to do.</summary>
     public void Quit()
     {
@@ -305,6 +327,7 @@ sealed class MainWindow : Window
         else banner.ActionButton = null;
         ShowToast(Model.Toast);
         NextNotice();
+        FollowLink();
     }
 
     /// <summary>

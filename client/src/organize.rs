@@ -320,6 +320,32 @@ pub const MOST_COPIES: usize = 20;
 /// What `retag` did: each vault it changed with how many items, and the vaults with the tag where it may not change items.
 pub type Retagged = (Vec<(Hex, usize)>, Vec<Hex>);
 
+/// The items of one vault that belong with `id` (`Item::related`), linked from either end, by title. `items` are the
+/// vault's as the caller may see them. One in Recently Deleted is passed over until it's restored, and so are ids the
+/// vault doesn't have and the copies a merge archived. The first 200: nobody links that many by hand, and a page lists
+/// them all, so someone else who can write to the vault can't make one that hangs.
+pub fn related<'a>(id: &Hex, items: impl Iterator<Item = (Hex, &'a Item)> + Clone) -> Vec<(Hex, &'a Item)> {
+    let mine: BTreeSet<Hex> = items.clone().find(|(i, _)| i == id).map(|(_, it)| it.related.iter().copied().collect()).unwrap_or_default();
+    let mut out: Vec<(Hex, &Item)> = items
+        .filter(|(i, it)| i != id && !it.is_trashed() && !(it.archived && it.extra.contains_key(MERGED_INTO)))
+        .filter(|(i, it)| mine.contains(i) || it.related.contains(id))
+        .collect();
+    out.sort_by_cached_key(|(i, it)| (it.title.to_lowercase(), *i));
+    out.truncate(200);
+    out
+}
+
+/// Items on their way to another vault (each its old vault and id, its new id and itself): they keep their links to
+/// each other when they left the same vault, under the new ids, and lose the rest. Nobody in the new vault can see
+/// those items, so nor do earlier versions name them.
+pub fn carry_related(moving: &mut [(Hex, Hex, Hex, &mut Item)]) {
+    let new: BTreeMap<(Hex, Hex), Hex> = moving.iter().map(|(v, id, nid, _)| ((*v, *id), *nid)).collect();
+    for (v, _, _, it) in moving {
+        it.related = it.related.iter().filter_map(|r| new.get(&(*v, *r)).copied()).collect();
+        it.history.iter_mut().filter_map(Value::as_object_mut).for_each(|h| drop(h.remove("related")));
+    }
+}
+
 /// Each tag of `items` with how many of them carry it (tags are told apart exactly, as the apps' sidebar does).
 pub fn tag_counts<'a>(items: impl IntoIterator<Item = &'a Item>) -> BTreeMap<&'a str, usize> {
     let mut out = BTreeMap::new();
@@ -360,7 +386,71 @@ impl<T: AsyncTransport> Session<T> {
         if let Some((id, it)) = o.iter().map(|(id, it)| (id, *it)).chain([(&keep, k)]).find(|(_, it)| it.archived && it.extra.contains_key(MERGED_INTO)) {
             return Err(Error::Refused(format!("{id} ({}) was merged already; unarchive it to merge it again", it.title)));
         }
-        Ok(merged(k, &o, self.clocks_ms().1))
+        let (mut it, mut plan) = merged(k, &o, self.clocks_ms().1);
+        // Everything linked to one of them, from either end, is now linked to the one that stays. The items at the
+        // other end aren't edited: their link to a merged one counts again if it's restored.
+        let gone: BTreeSet<Hex> = others.iter().copied().chain([keep]).collect();
+        let (mut links, v) = (BTreeSet::new(), &self.vaults[vault]);
+        links.extend(o.iter().flat_map(|(_, i)| &i.related).chain(&k.related).copied());
+        links.extend(v.items().filter(|(_, i)| i.related.iter().any(|r| gone.contains(r))).map(|(id, _)| *id));
+        it.related = links.difference(&gone).copied().filter(|id| v.get(id).is_some()).collect();
+        plan.extend(o.iter().filter(|(id, _)| !self.related(vault, id).is_empty()).map(|(id, _)| format!("related items from {id}")));
+        Ok((it, plan))
+    }
+
+    /// The live items that belong with item `id` of `vault` (`related`), among those this account may see.
+    pub fn related(&self, vault: &Hex, id: &Hex) -> Vec<(Hex, &Item)> {
+        let (p, v) = (self.policy(vault), self.vaults.get(vault));
+        let items: Vec<(Hex, &Item)> = v.into_iter().flat_map(|v| v.items()).filter(|(_, i)| p.covers(&i.tags)).map(|(i, it)| (*i, it)).collect();
+        related(id, items.into_iter())
+    }
+
+    /// `related` for the CLI's and MCP's output: each item's id and title, which any level of access shows.
+    pub fn related_shown(&self, vault: &Hex, id: &Hex) -> Value {
+        self.related(vault, id).into_iter().map(|(id, it)| json!({"id": id, "title": it.title})).collect()
+    }
+
+    /// Link items of one vault to item `id` of it (`on`), or take the links off, whichever end they're saved on, and
+    /// push. Like a favorite it makes no version, and offline it waits here for the next sync.
+    pub async fn set_related_async(&mut self, vault: &Hex, id: Hex, others: &[Hex], on: bool) -> Result<()> {
+        // Only what this account may see, so an agent limited to some tags can't ask which other ids there are.
+        let seen = |id: &Hex| self.linked(vault, id).filter(|i| !i.is_trashed()).ok_or(Error::NotFound(format!("item {id} in that vault")));
+        let mut it = seen(&id)?.clone();
+        let mut edits = vec![];
+        for o in others {
+            if *o == id {
+                return Err(Error::Refused("an item can't be related to itself".into()));
+            }
+            // One to take off may be in Recently Deleted, or gone.
+            let other = if on { Some(seen(o)?) } else { self.linked(vault, o) };
+            if !on {
+                it.related.retain(|r| r != o);
+                if let Some(other) = other.filter(|x| x.related.contains(&id)) {
+                    let mut other = other.clone();
+                    other.related.retain(|r| *r != id);
+                    edits.push((*o, other));
+                }
+            } else if !it.related.contains(o) && !other.is_some_and(|x| x.related.contains(&id)) {
+                it.related.push(*o);
+            }
+        }
+        if self.vaults[vault].get(&id) != Some(&it) {
+            edits.push((id, it));
+        }
+        if edits.is_empty() {
+            return Ok(());
+        }
+        self.change_async(vault, |v| edits.into_iter().for_each(|(id, it)| v.put(id, it))).await
+    }
+
+    /// See `set_related_async`.
+    pub fn set_related(&mut self, vault: &Hex, id: Hex, others: &[Hex], on: bool) -> Result<()> {
+        crate::block_on(self.set_related_async(vault, id, others, on))
+    }
+
+    /// The item a link names (`plaintext_core::link`), live or in Recently Deleted, if it's among those this account may see.
+    pub fn linked(&self, vault: &Hex, id: &Hex) -> Option<&Item> {
+        self.vaults.get(vault)?.get(id).filter(|it| self.policy(vault).covers(&it.tags))
     }
 
     /// For a merge's dry run where the agent may compare values (`Policy::compare`): for each other item, whether its
@@ -636,6 +726,7 @@ impl<T: AsyncTransport> Session<T> {
             *f = self.upload_file_async(to, &f.name, &data).await?;
         }
         let nid = plaintext_core::new_item_id();
+        carry_related(&mut [(*from, id, nid, &mut item)]);
         self.put_new_async(to, nid, item).await?;
         let (r, gone) = self.delete_originals_async(from, &[(id, hash)]).await;
         if !gone.contains(&id) {
@@ -661,6 +752,7 @@ impl<T: AsyncTransport> Session<T> {
             *f = other.upload_file_async(to, &f.name, &data).await?;
         }
         let nid = plaintext_core::new_item_id();
+        carry_related(&mut [(*from, id, nid, &mut item)]);
         other.put_new_async(to, nid, item).await?;
         let (r, gone) = self.delete_originals_async(from, &[(id, hash)]).await;
         if !gone.contains(&id) {

@@ -2201,8 +2201,12 @@ impl<T: AsyncTransport> Session<T> {
         self.find_where(query, vault, trashed, |_| true)
     }
 
-    /// `find_in` among the items `keep` lets through, so an exact match it leaves out doesn't hide the loose ones.
+    /// `find_in` among the items `keep` lets through, so an exact match it leaves out doesn't hide the loose ones. An
+    /// item link (`plaintext_core::link`) finds its item only.
     pub fn find_where(&self, query: &str, vault: Option<&Hex>, trashed: bool, keep: impl Fn(&Item) -> bool) -> Vec<(Hex, Hex, &Item)> {
+        if let Some((v, i)) = plaintext_core::link::parse(query) {
+            return self.items(vault, trashed).filter(|(vid, iid, it)| (*vid, *iid) == (v, i) && keep(it)).collect();
+        }
         let q = query.to_lowercase();
         let mut exact = Vec::new();
         let mut loose = Vec::new();
@@ -2233,9 +2237,16 @@ impl<T: AsyncTransport> Session<T> {
     /// `one` in Recently Deleted (`trashed`) or outside it.
     pub fn one_in(&self, query: &str, vault: Option<&Hex>, trashed: bool) -> Result<(Hex, Hex, Item)> {
         let hits = self.find_in(query, vault, trashed);
+        // The CLI and MCP say these, in English; the apps have their own (`open_item_link`).
+        let refused = |m: &str| Error::Refused(m.into());
         match hits.as_slice() {
             [(v, i, item)] => Ok((*v, *i, (*item).clone())),
-            [] => Err(Error::NotFound(format!("item {query}"))),
+            [] => Err(match plaintext_core::link::parse(query) {
+                Some((v, i)) if !trashed && self.linked(&v, &i).is_some_and(Item::is_trashed) => refused("that link's item is in Recently Deleted"),
+                Some(_) => refused("that link's item isn't in this account's vaults: it may have been deleted or moved, or its vault isn't shared with you"),
+                None if query.trim().get(..12).is_some_and(|p| p.eq_ignore_ascii_case("plaintext://")) => refused("that isn't a link to an item in Plaintext"),
+                None => Error::NotFound(format!("item {query}")),
+            }),
             _ => Err(Error::NotFound(format!("one item for {query} ({} match; be more specific)", hits.len()))),
         }
     }
@@ -2621,8 +2632,8 @@ impl<T: AsyncTransport> Session<T> {
     }
 
     /// Bring back an earlier version of an item (`index` into its `history`) and
-    /// push; the current one goes into the history in turn. Attachments and
-    /// passkeys aren't versioned, so today's stay (a site may hold only the newest
+    /// push; the current one goes into the history in turn. Attachments, related items
+    /// and passkeys aren't versioned, so today's stay (a site may hold only the newest
     /// passkey). Nor is Recently Deleted: an old version from while it was there
     /// mustn't send it back, and one from before mustn't take it out.
     pub async fn restore_version_async(&mut self, vault: &Hex, id: Hex, index: usize) -> Result<()> {
@@ -2631,6 +2642,7 @@ impl<T: AsyncTransport> Session<T> {
         let mut old: Item = serde_json::from_value(old).map_err(|_| Error::Refused("that version is unreadable".into()))?;
         old.files = cur.files.clone();
         old.passkeys = cur.passkeys.clone();
+        old.related = cur.related.clone();
         // Dismissing makes no version, so an earlier one doesn't say what's dismissed now.
         old.watchtower_exclusions = cur.watchtower_exclusions.clone();
         let archived = old.was_archived();
@@ -3303,10 +3315,11 @@ impl<T: AsyncTransport> Session<T> {
             // An item with its attachments by name and size: a copy's are uploaded anew, under other ids and keys.
             // A copy an earlier run left before it stopped: the same but for attachments (uploaded anew, under other ids
             // and keys), with no file the original lacks, by name and size. Gives the original's files the copy lacks.
-            // Earlier versions' files too: their refs point at other ids once moved.
+            // Earlier versions' files too: their refs point at other ids once moved. Links stay behind (`carry_related`).
             let bare = |i: &Item| {
                 let mut i = Item { files: vec![], ..i.clone() };
                 i.history.iter_mut().filter_map(serde_json::Value::as_object_mut).for_each(|h| drop(h.remove("files")));
+                organize::carry_related(&mut [(personal, plaintext_core::new_item_id(), plaintext_core::new_item_id(), &mut i)]);
                 i
             };
             let made = |copy: &Item, it: &Item| {
@@ -3330,6 +3343,7 @@ impl<T: AsyncTransport> Session<T> {
                     }
                 }
                 let mut it = it.clone();
+                organize::carry_related(&mut [(personal, plaintext_core::new_item_id(), plaintext_core::new_item_id(), &mut it)]);
                 // Its files and its earlier versions' (`Item::file_ids`), each once, all downloaded before any upload,
                 // so a failed download leaves nothing behind in the Account vault.
                 let history = it.history.iter().filter_map(|h| h.get("files")?.as_array()).flatten().filter_map(|f| serde_json::from_value::<FileRef>(f.clone()).ok());

@@ -37,6 +37,7 @@
     <string name="t_8577cafbeb48">Añadir archivo adjunto</string>
     <string name="t_039c63152c67">Añadir campo</string>
     <string name="t_ef0b752c71bf">Añadir elementos nuevos</string>
+    <string name="t_9a817cb097b6">Añadir elemento relacionado</string>
     <string name="t_f2cd7c777e16">Añadir sección</string>
     <string name="t_5dfbd9ba8ed9">Añadir a Favoritos</string>
     <string name="t_cb9082a114f4">Añadir sitio web</string>
@@ -143,6 +144,7 @@
     <string name="t_af74f7c5362a">Copiar</string>
     <string name="t_2b15050dcf26">Copiar como texto</string>
     <string name="t_96a4db811cb8">Copiar invitación</string>
+    <string name="t_52e2e4ba3bdf">Copiar enlace del elemento</string>
     <string name="t_2f84eea5d45d">Copiar enlace</string>
     <string name="t_3a1e913dba1a">Copiar código de un solo uso</string>
     <string name="t_cda3abab4f3a">Copiar contraseña</string>
@@ -433,6 +435,7 @@
     <string name="t_f0bd1434fc27">Clave de licencia</string>
     <string name="t_2c1b95986d39">Con licencia para</string>
     <string name="t_d0517071aa37">Enlace</string>
+    <string name="t_d36292b7ae5a">Enlace copiado. Solo abre este elemento a quienes ya tienen la bóveda que lo contiene.</string>
     <string name="t_35860051e668">Enlace eliminado</string>
     <string name="t_d42e5e86a5fe">Página de enlaces</string>
     <string name="t_2be4a1bdf915">Enlace sin título</string>
@@ -517,6 +520,7 @@
     <string name="t_f4e12416c6b8">Sin elementos</string>
     <string name="t_4eeecae294d4">Todavía no hay ninguna credencial con código de un solo uso guardada para {name}. Busca para rellenar otra credencial.</string>
     <string name="t_982419b33724">No se abrió ninguna app de correo, así que se copiaron la dirección y los detalles: pégalos en un correo.</string>
+    <string name="t_cd0af6cfca75">Sin coincidencias</string>
     <string name="t_ca7d9e54b112">Sin llave de acceso</string>
     <string name="t_50224ddd712e">Sin puesto</string>
     <string name="t_0ebedf366f8e">Ahora mismo no hay ningún enlace para compartir abierto. Para crear uno, abre un elemento y elige Compartir.</string>
@@ -603,6 +607,7 @@
     <string name="t_d65472b09f41">Puntos</string>
     <string name="t_40f073237966">Personal</string>
     <string name="t_77064d526523">Teléfono</string>
+    <string name="t_329339f39497">Elige un elemento de la misma bóveda. Cada uno mostrará el otro en su página.</string>
     <string name="t_5c7c522110b7">Elige al menos un elemento para el agente hijo.</string>
     <string name="t_e2e7e00c61f6">Elige al menos una bóveda para el agente.</string>
     <string name="t_cc561c1ef1b3">Elige el servidor que guardará tus bóvedas cifradas. Más adelante puedes añadir cuentas en otros servidores.</string>
@@ -663,6 +668,10 @@
     <string name="t_5d84035bddc9">Rechazar los inicios de sesión aprobados en la página del servidor</string>
     <string name="t_f0051e5c8796">¿Rechazar la página de aprobación?</string>
     <string name="t_1f898da48282">Correo electrónico registrado</string>
+    <string name="t_1ccfc2616a0d">Elemento relacionado añadido</string>
+    <string name="t_5d4fa0e36477">Elemento relacionado quitado</string>
+    <string name="t_3567847da824">Elementos relacionados</string>
+    <string name="t_d5a28e680b5d">Elementos relacionados modificados</string>
     <string name="t_e963907dac5c">Quitar</string>
     <string name="t_7ba5ac8c7dd5">Quitar agente</string>
     <string name="t_f4e036059f93">Quitar campo</string>
@@ -674,6 +683,7 @@
     <string name="t_023b28c09513">¿Quitar la etiqueta “{tag}”?</string>
     <string name="t_585740a39783">Quitar sitio web</string>
     <string name="t_df7193a589dc">Quitar {name}</string>
+    <string name="t_fa8559c5ed14">Quitar {name} de los elementos relacionados</string>
     <string name="t_b085591b6ff2">¿Quitar a {name}?</string>
     <string name="t_5d16db35e0b0">Quitado de Favoritos</string>
     <string name="t_122ea8638f1b">Se quitó {name}</string>
@@ -886,6 +896,8 @@
     <string name="t_b0fb8be6f9f6">Eso no es una configuración de código de un solo uso.</string>
     <string name="t_751d9fd73207">Esa no es la dirección de un servidor. Escribe un dominio, una dirección IP o un nombre de Tailscale.</string>
     <string name="t_3d0e8cedd0f5">Esa no es una configuración válida de código de un solo uso.</string>
+    <string name="t_9fd694eaf05b">Eso no es un enlace a un elemento de Plaintext.</string>
+    <string name="t_6ffce346294d">El elemento de ese enlace no está en tus bóvedas aquí. Puede que se haya eliminado o movido, o que su bóveda no esté compartida contigo.</string>
     <string name="t_7fd1da3f8d4b">Esa credencial no tiene nombre de usuario ni contraseña.</string>
     <string name="t_08d0a4766346">La configuración de ese código de un solo uso no es válida.</string>
     <string name="t_476c1bd13d09">Eso abre en el navegador una página de tu servidor, que pide tu llave de seguridad. Luego vuelve aquí y continúa. Aprueba solo un inicio de sesión que acabes de empezar tú. Como otra persona podría enviarte esa página, este teléfono volverá a pedir la llave de seguridad en su próximo inicio de sesión.</string>
@@ -1003,6 +1015,7 @@
     <string name="t_cad9c4dace88">Esto te saca a ti y a tus agentes de la bóveda. Si nadie más la usa, se elimina con todo lo que contiene.</string>
     <string name="t_1e2922868b61">Esta bóveda no se puede compartir: contiene la credencial de tu cuenta de Plaintext, con su clave secreta.</string>
     <string name="t_bd0299a63ac9">Esta bóveda cambió mientras tanto. Vuelve a intentarlo.</string>
+    <string name="t_02a5d006ecb4">Esta bóveda no tiene más elementos que añadir.</string>
     <string name="t_da8cd8beacda">Esta bóveda vuelve a estar compartida contigo. Sincroniza para ver si se pueden enviar estos cambios.</string>
     <string name="t_3f0c26659f3f">El propietario de este agente no compartió esta bóveda, así que el agente no confía en ella.</string>
     <string name="t_22dbc634c4d1">Esta versión no se puede leer.</string>

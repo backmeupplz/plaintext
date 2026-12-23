@@ -37,6 +37,7 @@
     <string name="t_8577cafbeb48">Bijlage toevoegen</string>
     <string name="t_039c63152c67">Veld toevoegen</string>
     <string name="t_ef0b752c71bf">Nieuwe items toevoegen</string>
+    <string name="t_9a817cb097b6">Gerelateerd item toevoegen</string>
     <string name="t_f2cd7c777e16">Sectie toevoegen</string>
     <string name="t_5dfbd9ba8ed9">Toevoegen aan favorieten</string>
     <string name="t_cb9082a114f4">Website toevoegen</string>
@@ -143,6 +144,7 @@
     <string name="t_af74f7c5362a">Kopiëren</string>
     <string name="t_2b15050dcf26">Kopiëren als tekst</string>
     <string name="t_96a4db811cb8">Uitnodiging kopiëren</string>
+    <string name="t_52e2e4ba3bdf">Itemlink kopiëren</string>
     <string name="t_2f84eea5d45d">Link kopiëren</string>
     <string name="t_3a1e913dba1a">Eenmalige code kopiëren</string>
     <string name="t_cda3abab4f3a">Wachtwoord kopiëren</string>
@@ -433,6 +435,7 @@
     <string name="t_f0bd1434fc27">Licentiesleutel</string>
     <string name="t_2c1b95986d39">Gelicentieerd aan</string>
     <string name="t_d0517071aa37">Link</string>
+    <string name="t_d36292b7ae5a">Link gekopieerd. Hij opent dit item alleen voor mensen die de kluis al hebben.</string>
     <string name="t_35860051e668">Link verwijderd</string>
     <string name="t_d42e5e86a5fe">Linkpagina</string>
     <string name="t_2be4a1bdf915">Link zonder titel</string>
@@ -517,6 +520,7 @@
     <string name="t_f4e12416c6b8">Geen items</string>
     <string name="t_4eeecae294d4">Er is nog geen login met een eenmalige code opgeslagen voor {name}. Zoek om een andere login in te vullen.</string>
     <string name="t_982419b33724">Er is geen mail-app geopend, dus het adres en de gegevens zijn gekopieerd: plak ze in een e-mail.</string>
+    <string name="t_cd0af6cfca75">Geen resultaten</string>
     <string name="t_ca7d9e54b112">Geen toegangssleutel</string>
     <string name="t_50224ddd712e">Geen plaats</string>
     <string name="t_0ebedf366f8e">Er zijn nu geen deellinks open. Open een item en kies Delen om er een te maken.</string>
@@ -603,6 +607,7 @@
     <string name="t_d65472b09f41">Punten</string>
     <string name="t_40f073237966">Persoonlijk</string>
     <string name="t_77064d526523">Telefoon</string>
+    <string name="t_329339f39497">Kies een item in dezelfde kluis. Elk toont het andere op zijn pagina.</string>
     <string name="t_5c7c522110b7">Kies minstens één item voor de subagent.</string>
     <string name="t_e2e7e00c61f6">Kies minstens één kluis voor de agent.</string>
     <string name="t_cc561c1ef1b3">Kies de server die je versleutelde kluizen bewaart. Accounts op andere servers kun je later toevoegen.</string>
@@ -663,6 +668,10 @@
     <string name="t_5d84035bddc9">Inlogpogingen weigeren die op de pagina van de server zijn goedgekeurd</string>
     <string name="t_f0051e5c8796">Goedkeuringspagina weigeren?</string>
     <string name="t_1f898da48282">Geregistreerd e-mailadres</string>
+    <string name="t_1ccfc2616a0d">Gerelateerd item toegevoegd</string>
+    <string name="t_5d4fa0e36477">Gerelateerd item verwijderd</string>
+    <string name="t_3567847da824">Gerelateerde items</string>
+    <string name="t_d5a28e680b5d">Gerelateerde items gewijzigd</string>
     <string name="t_e963907dac5c">Verwijderen</string>
     <string name="t_7ba5ac8c7dd5">Agent verwijderen</string>
     <string name="t_f4e036059f93">Veld verwijderen</string>
@@ -674,6 +683,7 @@
     <string name="t_023b28c09513">Tag “{tag}” verwijderen?</string>
     <string name="t_585740a39783">Website verwijderen</string>
     <string name="t_df7193a589dc">{name} verwijderen</string>
+    <string name="t_fa8559c5ed14">{name} uit gerelateerde items verwijderen</string>
     <string name="t_b085591b6ff2">{name} verwijderen?</string>
     <string name="t_5d16db35e0b0">Verwijderd uit favorieten</string>
     <string name="t_122ea8638f1b">{name} verwijderd</string>
@@ -886,6 +896,8 @@
     <string name="t_b0fb8be6f9f6">Dat is geen instelling voor een eenmalige code.</string>
     <string name="t_751d9fd73207">Dat is geen serveradres. Typ een domein, een IP-adres of een Tailscale-naam.</string>
     <string name="t_3d0e8cedd0f5">Dat is geen geldige instelling voor een eenmalige code.</string>
+    <string name="t_9fd694eaf05b">Dat is geen link naar een item in Plaintext.</string>
+    <string name="t_6ffce346294d">Het item van die link staat hier niet in je kluizen. Misschien is het verwijderd of verplaatst, of is de kluis niet met je gedeeld.</string>
     <string name="t_7fd1da3f8d4b">Die login heeft geen gebruikersnaam of wachtwoord.</string>
     <string name="t_08d0a4766346">Die instelling voor de eenmalige code is ongeldig.</string>
     <string name="t_476c1bd13d09">Daarmee open je in de browser een pagina op je server die om je beveiligingssleutel vraagt. Kom daarna hier terug en ga verder. Keur alleen inloggen goed dat je zelf net bent begonnen. Omdat iemand anders je die pagina kan hebben gestuurd, vraagt deze telefoon bij de volgende keer inloggen opnieuw om de beveiligingssleutel.</string>
@@ -1003,6 +1015,7 @@
     <string name="t_cad9c4dace88">Hiermee verlaten jij en je agents de kluis. Gebruikt niemand anders hem, dan wordt hij verwijderd met alles erin.</string>
     <string name="t_1e2922868b61">Deze kluis kan niet worden gedeeld: hij bevat de login voor je Plaintext-account, met de geheime sleutel.</string>
     <string name="t_bd0299a63ac9">Deze kluis is intussen gewijzigd. Probeer het opnieuw.</string>
+    <string name="t_02a5d006ecb4">Deze kluis heeft geen andere items om toe te voegen.</string>
     <string name="t_da8cd8beacda">Deze kluis wordt weer met je gedeeld. Synchroniseer om te zien of deze wijzigingen kunnen worden verstuurd.</string>
     <string name="t_3f0c26659f3f">Deze kluis is niet gedeeld door de eigenaar van deze agent, dus de agent vertrouwt hem niet.</string>
     <string name="t_22dbc634c4d1">Deze versie kan niet worden gelezen.</string>

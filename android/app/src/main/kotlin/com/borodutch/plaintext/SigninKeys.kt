@@ -442,6 +442,7 @@ private fun AddSigninKeyDialog(account: String, have: List<SigninKeyData>, onDis
             model.external = false
         }
     }
+    HoldLinks(busy)
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
         title = { Text(t("Add a security key")) },
@@ -489,6 +490,7 @@ private fun <T> SigninKeysChange(
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    HoldLinks(busy)
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
         title = { Text(title) },
@@ -532,6 +534,7 @@ private val LOST_CODES get() = t("Plaintext locked before it could show your new
 @Composable
 private fun RecoveryCodesDialog(codes: List<String>, onDone: () -> Unit) {
     val model = LocalContext.current.model
+    HoldLinks(true)
     AlertDialog(
         onDismissRequest = {}, // only Done: they're never shown again
         title = { Text(t("Recovery codes")) },

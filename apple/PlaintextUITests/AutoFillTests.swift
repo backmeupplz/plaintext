@@ -602,6 +602,79 @@ final class AutoFillTests: XCTestCase {
         XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 10), "a link opens in the browser")
     }
 
+    /// Two items made related from one's page and opened from each other's, and item links: copied, then opened from
+    /// outside over the list, over an open editor (asking first), bad and unknown ones, and with the app not running, where
+    /// Face ID comes first.
+    func testRelatedItemsAndItemLinks() throws {
+        try signIn(autoFill: false)
+        let site = try XCTUnwrap(env["PT_SITE_LINK"]), visa = try XCTUnwrap(env["PT_VISA_LINK"])
+        func open(_ link: String) { XCUIDevice.shared.system.open(URL(string: link)!) }
+        let username = app.staticTexts["alice@example.com"].firstMatch, card = app.staticTexts["Verification number"].firstMatch
+        wait(app.staticTexts["Local site"].firstMatch, 30).tap()
+        let add = app.buttons["Add related item"]
+        for _ in 0..<6 where !add.isHittable { app.swipeUp() }
+        shot("related-none")
+        wait(add).tap()
+        _ = wait(app.staticTexts["Pick an item in the same vault. Each will show the other on its page."])
+        shot("related-pick")
+        wait(app.sheets.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Visa'")).firstMatch.exists ? app.sheets.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Visa'")).firstMatch : app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Visa'")).allElementsBoundByIndex.last!).tap()
+        let toVisa = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Visa'")).allElementsBoundByIndex.last
+        shot("related")
+        try XCTUnwrap(toVisa).tap()
+        _ = wait(card)
+        let back = app.staticTexts["Related items"]
+        for _ in 0..<6 where !back.isHittable { app.swipeUp() }
+        shot("related-other-end")
+        XCTAssertTrue(back.exists, "the other item shows it too")
+        wait(app.buttons["More actions"].firstMatch).tap()
+        wait(app.buttons["Copy item link"]).tap()
+        _ = wait(app.staticTexts["Link copied. It opens this item only for people who already have its vault."])
+
+        open(site)
+        _ = wait(username)
+        shot("link-opened")
+        wait(app.buttons["Edit"].firstMatch).tap()
+        let title = wait(app.textFields["Title"])
+        title.tap()
+        title.typeText(" 2")
+        open(visa)
+        _ = wait(app.staticTexts["Discard your changes?"])
+        shot("link-over-editor")
+        // (The question can be a popover, closed by a tap beside it; not on the keyboard.)
+        if app.buttons["Keep editing"].exists { app.buttons["Keep editing"].tap() } else { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap() }
+        XCTAssertTrue(app.staticTexts["Discard your changes?"].waitForNonExistence(timeout: 5), "the question closed")
+        XCTAssertTrue(wait(title).exists, "the editor stays, with what was typed")
+        let unknown = String(visa.dropLast(32)) + String(repeating: "0", count: 32)
+        open(unknown)
+        XCTAssertFalse(app.staticTexts["Discard your changes?"].waitForExistence(timeout: 6), "nothing closes for an item that isn't here")
+        XCTAssertTrue(title.exists)
+        wait(app.buttons["Generate a password"].firstMatch).tap()
+        let use = wait(app.buttons["Use"].firstMatch)
+        open(visa)
+        XCTAssertFalse(app.staticTexts["Discard your changes?"].waitForExistence(timeout: 4), "it waits for the generator's sheet")
+        use.tap()
+        wait(app.buttons["Discard changes"]).tap()
+        _ = wait(card)
+
+        for bad in ["plaintext://item/123", "plaintext://item/\(visa.suffix(32))/\(visa.suffix(32))/reveal", "plaintext://unlock"] {
+            open(bad)
+            let said = app.staticTexts["That isn’t a link to an item in Plaintext."]
+            _ = wait(said)
+            app.buttons["Dismiss"].firstMatch.tap()
+            XCTAssertTrue(said.waitForNonExistence(timeout: 5))
+        }
+        shot("still-here")
+        open(unknown)
+        _ = wait(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'That link’s item isn’t in your vaults here.'")).firstMatch)
+        shot("link-unknown")
+
+        app.terminate()
+        open(site)
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20))
+        _ = wait(username, 30)
+        shot("link-after-unlock")
+    }
+
     /// An item's History (what each save changed, an earlier version read-only, Restore… asking first), deleting its
     /// passkey, merging two copies of a login, and dismissing the two-factor finding from Watchtower (Undo on the toast, Show again) and from the item.
     func testHistoryPasskeysAndDismiss() throws {

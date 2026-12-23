@@ -37,6 +37,7 @@
     <string name="t_8577cafbeb48">첨부 파일 추가</string>
     <string name="t_039c63152c67">필드 추가</string>
     <string name="t_ef0b752c71bf">새 항목 추가</string>
+    <string name="t_9a817cb097b6">관련 항목 추가</string>
     <string name="t_f2cd7c777e16">섹션 추가</string>
     <string name="t_5dfbd9ba8ed9">즐겨찾기에 추가</string>
     <string name="t_cb9082a114f4">웹사이트 추가</string>
@@ -141,6 +142,7 @@
     <string name="t_af74f7c5362a">복사</string>
     <string name="t_2b15050dcf26">텍스트로 복사</string>
     <string name="t_96a4db811cb8">초대 복사</string>
+    <string name="t_52e2e4ba3bdf">항목 링크 복사</string>
     <string name="t_2f84eea5d45d">링크 복사</string>
     <string name="t_3a1e913dba1a">일회용 코드 복사</string>
     <string name="t_cda3abab4f3a">비밀번호 복사</string>
@@ -425,6 +427,7 @@
     <string name="t_f0bd1434fc27">라이선스 키</string>
     <string name="t_2c1b95986d39">사용권자</string>
     <string name="t_d0517071aa37">링크</string>
+    <string name="t_d36292b7ae5a">링크를 복사했어요. 이미 이 보관함이 있는 사람만 이 항목을 열 수 있어요.</string>
     <string name="t_35860051e668">링크를 삭제했어요</string>
     <string name="t_d42e5e86a5fe">링크 페이지</string>
     <string name="t_2be4a1bdf915">제목 없는 링크</string>
@@ -505,6 +508,7 @@
     <string name="t_f4e12416c6b8">항목 없음</string>
     <string name="t_4eeecae294d4">{name}용으로 저장된, 일회용 코드가 있는 로그인 정보가 아직 없어요. 검색해서 다른 로그인 정보를 채우세요.</string>
     <string name="t_982419b33724">메일 앱이 열리지 않아서 주소와 내용을 복사했어요. 이메일에 붙여넣으세요.</string>
+    <string name="t_cd0af6cfca75">일치하는 항목 없음</string>
     <string name="t_ca7d9e54b112">패스키 없음</string>
     <string name="t_50224ddd712e">좌석 없음</string>
     <string name="t_0ebedf366f8e">지금 열 수 있는 공유 링크가 없어요. 링크를 만들려면 항목을 열고 공유를 선택하세요.</string>
@@ -590,6 +594,7 @@
     <string name="t_d65472b09f41">마침표</string>
     <string name="t_40f073237966">개인</string>
     <string name="t_77064d526523">전화번호</string>
+    <string name="t_329339f39497">같은 보관함에 있는 항목을 선택하세요. 두 항목의 페이지에 서로가 표시돼요.</string>
     <string name="t_5c7c522110b7">하위 에이전트에게 줄 항목을 하나 이상 고르세요.</string>
     <string name="t_e2e7e00c61f6">에이전트에게 줄 보관함을 하나 이상 고르세요.</string>
     <string name="t_cc561c1ef1b3">암호화된 보관함을 저장할 서버를 고르세요. 다른 서버의 계정은 나중에 추가할 수 있어요.</string>
@@ -648,6 +653,10 @@
     <string name="t_5d84035bddc9">서버 페이지에서 승인된 로그인 거부</string>
     <string name="t_f0051e5c8796">승인 페이지를 거부할까요?</string>
     <string name="t_1f898da48282">등록 이메일</string>
+    <string name="t_1ccfc2616a0d">관련 항목 추가됨</string>
+    <string name="t_5d4fa0e36477">관련 항목 제거됨</string>
+    <string name="t_3567847da824">관련 항목</string>
+    <string name="t_d5a28e680b5d">관련 항목 여러 개 변경됨</string>
     <string name="t_e963907dac5c">제거</string>
     <string name="t_7ba5ac8c7dd5">에이전트 제거</string>
     <string name="t_f4e036059f93">필드 제거</string>
@@ -659,6 +668,7 @@
     <string name="t_023b28c09513">태그 “{tag}”을(를) 제거할까요?</string>
     <string name="t_585740a39783">웹사이트 제거</string>
     <string name="t_df7193a589dc">{name} 제거</string>
+    <string name="t_fa8559c5ed14">관련 항목에서 {name} 제거</string>
     <string name="t_b085591b6ff2">{name}을(를) 제거할까요?</string>
     <string name="t_5d16db35e0b0">즐겨찾기에서 제거됨</string>
     <string name="t_122ea8638f1b">{name}을(를) 제거했어요</string>
@@ -863,6 +873,8 @@
     <string name="t_b0fb8be6f9f6">일회용 코드 설정이 아니에요.</string>
     <string name="t_751d9fd73207">서버 주소가 아니에요. 도메인, IP 주소 또는 Tailscale 이름을 입력하세요.</string>
     <string name="t_3d0e8cedd0f5">올바른 일회용 코드 설정이 아니에요.</string>
+    <string name="t_9fd694eaf05b">Plaintext 항목으로 연결되는 링크가 아니에요.</string>
+    <string name="t_6ffce346294d">이 링크의 항목은 여기 있는 내 보관함에 없어요. 삭제되었거나 옮겨졌을 수 있고, 보관함이 나와 공유되지 않았을 수도 있어요.</string>
     <string name="t_7fd1da3f8d4b">그 로그인 정보에는 사용자 이름도 비밀번호도 없어요.</string>
     <string name="t_08d0a4766346">일회용 코드 설정이 올바르지 않아요.</string>
     <string name="t_476c1bd13d09">브라우저에서 서버의 페이지가 열리고, 그 페이지가 보안 키를 요청해요. 그런 다음 여기로 돌아와 계속하세요. 방금 직접 시작한 로그인만 승인하세요. 다른 사람이 그 페이지를 보냈을 수도 있으므로, 이 휴대폰은 다음 로그인 때 보안 키를 다시 요청해요.</string>
@@ -977,6 +989,7 @@
     <string name="t_cad9c4dace88">나와 내 에이전트가 보관함에서 빠져요. 다른 사용자가 없으면 보관함과 그 안의 모든 것이 삭제돼요.</string>
     <string name="t_1e2922868b61">이 보관함은 공유할 수 없어요. Plaintext 계정의 로그인 정보와 비밀 키가 들어 있어요.</string>
     <string name="t_bd0299a63ac9">그사이 이 보관함이 변경되었어요. 다시 시도하세요.</string>
+    <string name="t_02a5d006ecb4">이 보관함에는 추가할 다른 항목이 없어요.</string>
     <string name="t_da8cd8beacda">이 보관함이 다시 나와 공유되었어요. 이 변경 사항을 보낼 수 있는지 동기화해서 확인하세요.</string>
     <string name="t_3f0c26659f3f">이 에이전트의 소유자가 공유한 보관함이 아니어서 에이전트가 신뢰하지 않아요.</string>
     <string name="t_22dbc634c4d1">이 버전을 읽을 수 없어요.</string>

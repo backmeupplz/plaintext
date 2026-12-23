@@ -37,6 +37,7 @@
     <string name="t_8577cafbeb48">添加附件</string>
     <string name="t_039c63152c67">添加字段</string>
     <string name="t_ef0b752c71bf">添加新项目</string>
+    <string name="t_9a817cb097b6">添加相关项目</string>
     <string name="t_f2cd7c777e16">添加部分</string>
     <string name="t_5dfbd9ba8ed9">添加到收藏</string>
     <string name="t_cb9082a114f4">添加网站</string>
@@ -141,6 +142,7 @@
     <string name="t_af74f7c5362a">复制</string>
     <string name="t_2b15050dcf26">复制为文本</string>
     <string name="t_96a4db811cb8">复制邀请</string>
+    <string name="t_52e2e4ba3bdf">复制项目链接</string>
     <string name="t_2f84eea5d45d">复制链接</string>
     <string name="t_3a1e913dba1a">复制一次性验证码</string>
     <string name="t_cda3abab4f3a">复制密码</string>
@@ -425,6 +427,7 @@
     <string name="t_f0bd1434fc27">许可证密钥</string>
     <string name="t_2c1b95986d39">授权给</string>
     <string name="t_d0517071aa37">链接</string>
+    <string name="t_d36292b7ae5a">链接已复制。只有已经拥有其保险库的人才能用它打开此项目。</string>
     <string name="t_35860051e668">链接已删除</string>
     <string name="t_d42e5e86a5fe">链接页面</string>
     <string name="t_2be4a1bdf915">无标题的链接</string>
@@ -505,6 +508,7 @@
     <string name="t_f4e12416c6b8">没有项目</string>
     <string name="t_4eeecae294d4">还没有为 {name} 保存带一次性验证码的登录信息。可搜索并填充其他登录信息。</string>
     <string name="t_982419b33724">没有打开邮件应用，所以已复制地址和详细信息：请将它们粘贴到邮件中。</string>
+    <string name="t_cd0af6cfca75">没有匹配项</string>
     <string name="t_ca7d9e54b112">无通行密钥</string>
     <string name="t_50224ddd712e">无席位</string>
     <string name="t_0ebedf366f8e">目前没有可打开的共享链接。要创建链接，请打开一个项目并选择“共享”。</string>
@@ -590,6 +594,7 @@
     <string name="t_d65472b09f41">句点</string>
     <string name="t_40f073237966">个人</string>
     <string name="t_77064d526523">电话</string>
+    <string name="t_329339f39497">选择同一保险库中的一个项目。两个项目的页面上都会显示对方。</string>
     <string name="t_5c7c522110b7">请为子智能体至少选择一个项目。</string>
     <string name="t_e2e7e00c61f6">请为智能体至少选择一个保险库。</string>
     <string name="t_cc561c1ef1b3">选择保存你加密保险库的服务器。你以后可以添加其他服务器上的账户。</string>
@@ -648,6 +653,10 @@
     <string name="t_5d84035bddc9">拒绝在服务器页面上批准的登录</string>
     <string name="t_f0051e5c8796">拒绝批准页面？</string>
     <string name="t_1f898da48282">注册邮箱</string>
+    <string name="t_1ccfc2616a0d">已添加相关项目</string>
+    <string name="t_5d4fa0e36477">已移除相关项目</string>
+    <string name="t_3567847da824">相关项目</string>
+    <string name="t_d5a28e680b5d">已更改多个相关项目</string>
     <string name="t_e963907dac5c">移除</string>
     <string name="t_7ba5ac8c7dd5">移除智能体</string>
     <string name="t_f4e036059f93">移除字段</string>
@@ -659,6 +668,7 @@
     <string name="t_023b28c09513">移除标签“{tag}”？</string>
     <string name="t_585740a39783">移除网站</string>
     <string name="t_df7193a589dc">移除 {name}</string>
+    <string name="t_fa8559c5ed14">从相关项目中移除 {name}</string>
     <string name="t_b085591b6ff2">移除 {name}？</string>
     <string name="t_5d16db35e0b0">已从收藏中移除</string>
     <string name="t_122ea8638f1b">已移除 {name}</string>
@@ -863,6 +873,8 @@
     <string name="t_b0fb8be6f9f6">这不是一次性验证码设置。</string>
     <string name="t_751d9fd73207">这不是服务器地址。请输入域名、IP 地址或 Tailscale 名称。</string>
     <string name="t_3d0e8cedd0f5">这不是有效的一次性验证码设置。</string>
+    <string name="t_9fd694eaf05b">这不是指向 Plaintext 中某个项目的链接。</string>
+    <string name="t_6ffce346294d">该链接的项目不在你这里的保险库中。它可能已被删除或移动，或者其保险库没有与你共享。</string>
     <string name="t_7fd1da3f8d4b">该登录信息没有用户名或密码。</string>
     <string name="t_08d0a4766346">该一次性验证码设置无效。</string>
     <string name="t_476c1bd13d09">这会在浏览器中打开你服务器上的一个页面，由该页面向你的安全密钥请求确认。然后回到这里继续。只批准你自己刚刚发起的登录。由于该页面可能是别人发给你的，此手机下次登录时会再次要求使用安全密钥。</string>
@@ -977,6 +989,7 @@
     <string name="t_cad9c4dace88">这会让你和你的智能体退出该保险库。如果没有其他人使用它，它会连同其中所有内容一起被删除。</string>
     <string name="t_1e2922868b61">此保险库无法共享：其中存有你的 Plaintext 账户登录信息及其秘密密钥。</string>
     <string name="t_bd0299a63ac9">此保险库在此期间发生了更改。请重试。</string>
+    <string name="t_02a5d006ecb4">此保险库中没有其他可添加的项目。</string>
     <string name="t_da8cd8beacda">此保险库又与你共享了。请同步，看看这些更改能否发送。</string>
     <string name="t_3f0c26659f3f">此保险库不是由该智能体的所有者共享的，因此该智能体不信任它。</string>
     <string name="t_22dbc634c4d1">无法读取此版本。</string>

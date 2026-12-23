@@ -112,7 +112,7 @@ private struct RemoveSigninKey: View {
         #if os(macOS)
         .frame(width: 420, height: 260)
         #endif
-        .interactiveDismissDisabled(busy)
+        .staysOpen(busy)
     }
 
     private func remove() {
@@ -218,7 +218,7 @@ private struct AddSigninKey: View {
         #if os(macOS)
         .frame(width: 440, height: 360)
         #endif
-        .interactiveDismissDisabled(step != nil || codes != nil)
+        .staysOpen(step != nil || codes != nil)
         .onAppear { if name.isEmpty { name = have.isEmpty ? "YubiKey" : "YubiKey \(have.count + 1)" } }
     }
 

@@ -68,9 +68,12 @@ sealed class ItemDetail
                 () => model.SetFlags(r, !data.Favorite, data.Archived), data.Favorite ? new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 0xE0, 0xA8, 0)) : null).Also(b => b.IsEnabled = !flagging));
             if (canEdit) actions.Children.Add(Icon(Symbol.Edit, Lf("Edit ({keys})", ("keys", "Ctrl+E")), () => home.Edit(r)));
             actions.Children.Add(Icon(Symbol.Share, L("Share"), () => _ = ShareItem.Show(model, View!.XamlRoot, r, title)));
+            var more = new MenuFlyout();
+            var link = new MenuFlyoutItem { Text = L("Copy item link"), Icon = new SymbolIcon(Symbol.Link) };
+            link.Click += (_, _) => model.CopyLink(r);
+            more.Items.Add(link);
             if (canEdit)
             {
-                var more = new MenuFlyout();
                 var archive = new MenuFlyoutItem { Text = data.Archived ? L("Unarchive") : L("Archive"), IsEnabled = !flagging, Icon = new FontIcon { Glyph = "\uE7B8" } };
                 archive.Click += (_, _) => model.SetFlags(r, data.Favorite, !data.Archived);
                 var move = new MenuFlyoutItem { Text = L("Move to vault…"), Icon = new SymbolIcon(Symbol.MoveToFolder) };
@@ -80,10 +83,10 @@ sealed class ItemDetail
                 more.Items.Add(archive);
                 more.Items.Add(move);
                 more.Items.Add(delete);
-                var moreButton = Icon(Symbol.More, L("More actions"), () => { });
-                moreButton.Flyout = more;
-                actions.Children.Add(moreButton);
             }
+            var moreButton = Icon(Symbol.More, L("More actions"), () => { });
+            moreButton.Flyout = more;
+            actions.Children.Add(moreButton);
         }
 
         var col = Col(12);
@@ -97,6 +100,7 @@ sealed class ItemDetail
         if (watch != null || breaches != null) col.Children.Add(WatchNotes(watch, breaches, canEdit, data.Title));
 
         Fields(data, col);
+        if (model.Core.RelatedItems(r.Account, r.Vault, r.Item) is var related && (related.Length > 0 || canEdit)) col.Children.Add(Related(related, canEdit));
         if (data.Files.Length > 0 || canEdit) col.Children.Add(Attachments(data, canEdit));
         PasskeyList(canEdit, col);
         if (data.PasswordHistory.Length > 0)
@@ -251,6 +255,77 @@ sealed class ItemDetail
     }
 
     static StackPanel Group() => new() { Spacing = 0 };
+
+    /// <summary>The items that belong with this one (UI.md "Item detail"), each opening on a click, and where the item can be changed, taken off, and more added.</summary>
+    UIElement Related(ItemSummary[] items, bool canEdit)
+    {
+        var g = Group();
+        foreach (var s in items)
+        {
+            var name = Text.Untitled(s.Title);
+            var row = SharingPage.RowButton(ItemLine(s), $"{name}, {ItemNote(s)}", () => home.Open(new ItemRef(s.AccountId, s.VaultId, s.Id)));
+            row.Padding = new Thickness(12, 6, 12, 6);
+            row.CornerRadius = new CornerRadius(8);
+            g.Children.Add(Spread(row, canEdit ? Icon(Symbol.Remove, Lf("Remove {name} from related items", ("name", name)), () => model.SetRelated(r, s.Id, false))
+                .Also(b => { b.VerticalAlignment = VerticalAlignment.Center; b.IsEnabled = !model.Running.Contains($"related/{r.Key}/{s.Id}"); }) : null));
+        }
+        if (canEdit)
+        {
+            var add = Link(L("Add related item"), () => Dialogs.Run(model, async () =>
+            {
+                if (await PickRelated(items) is { } other) model.SetRelated(r, other.Id, true);
+            }));
+            add.HorizontalAlignment = HorizontalAlignment.Left;
+            add.Margin = new Thickness(4, 2, 0, 2);
+            g.Children.Add(add);
+        }
+        return Col(4, Label(L("Related items")).Also(l => l.Margin = new Thickness(0, 8, 0, 0)), Card(g, 4));
+    }
+
+    static string ItemNote(ItemSummary s) => s.Subtitle.Length > 0 ? s.Subtitle : Text.KindName(s.Kind);
+
+    UIElement ItemLine(ItemSummary s) => Row(12, Icons.Tile(model, s, 32),
+        Col(0, T(Text.Untitled(s.Title), wrap: false), T(ItemNote(s), 12, P.Muted, wrap: false)).Also(c => c.VerticalAlignment = VerticalAlignment.Center));
+
+    /// <summary>Another item of the same vault, to show on this one's page. Null when none was chosen.</summary>
+    async Task<ItemSummary?> PickRelated(ItemSummary[] related)
+    {
+        ItemSummary[] Found(string query) => [.. model.Core.Items(r.Account, r.Vault, query, false).Where(s => s.Id != r.Item && related.All(x => x.Id != s.Id))];
+        var search = new TextBox { PlaceholderText = L("Search"), CornerRadius = new CornerRadius(8) };
+        AutomationProperties.SetName(search, L("Search"));
+        var list = new ListView { SelectionMode = ListViewSelectionMode.None, IsItemClickEnabled = true, MaxHeight = 320, MinWidth = 320 };
+        AutomationProperties.SetName(list, L("Items"));
+        // Only the rows in sight are made: a vault can hold thousands.
+        list.ItemTemplate = (DataTemplate)Microsoft.UI.Xaml.Markup.XamlReader.Load("<DataTemplate xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\"><Border/></DataTemplate>");
+        list.ContainerContentChanging += (_, e) =>
+        {
+            if (e.InRecycleQueue || e.Item is not ItemSummary s || e.ItemContainer.ContentTemplateRoot is not Border row) return;
+            row.Child = ItemLine(s);
+            AutomationProperties.SetName(e.ItemContainer, $"{Text.Untitled(s.Title)}, {ItemNote(s)}");
+            e.Handled = true;
+        };
+        var none = Muted("");
+        void Fill()
+        {
+            var items = Found(search.Text);
+            list.ItemsSource = items;
+            none.Text = search.Text.Length == 0 ? L("This vault has no other items to add.") : L("No matches");
+            none.Visibility = items.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+        Fill();
+        search.TextChanged += (_, _) => Fill();
+        var d = new ContentDialog
+        {
+            XamlRoot = View.XamlRoot,
+            Title = L("Add related item"),
+            Content = Col(12, Muted(L("Pick an item in the same vault. Each will show the other on its page.")), search, none, list),
+            CloseButtonText = L("Cancel"),
+        }.Localized();
+        ItemSummary? chosen = null;
+        list.ItemClick += (_, e) => { chosen = e.ClickedItem as ItemSummary; d.Hide(); };
+        await d.ShowAsync();
+        return chosen;
+    }
 
     /// <summary>Each file with Open, Save and (when it can be edited) Remove; then Add attachment.</summary>
     UIElement Attachments(ItemData data, bool canEdit)

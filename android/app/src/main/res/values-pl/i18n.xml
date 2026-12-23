@@ -37,6 +37,7 @@
     <string name="t_8577cafbeb48">Dodaj załącznik</string>
     <string name="t_039c63152c67">Dodaj pole</string>
     <string name="t_ef0b752c71bf">Dodawaj nowe elementy</string>
+    <string name="t_9a817cb097b6">Dodaj powiązany element</string>
     <string name="t_f2cd7c777e16">Dodaj sekcję</string>
     <string name="t_5dfbd9ba8ed9">Dodaj do ulubionych</string>
     <string name="t_cb9082a114f4">Dodaj stronę</string>
@@ -147,6 +148,7 @@
     <string name="t_af74f7c5362a">Kopiuj</string>
     <string name="t_2b15050dcf26">Kopiuj jako tekst</string>
     <string name="t_96a4db811cb8">Kopiuj zaproszenie</string>
+    <string name="t_52e2e4ba3bdf">Kopiuj link do elementu</string>
     <string name="t_2f84eea5d45d">Kopiuj link</string>
     <string name="t_3a1e913dba1a">Kopiuj kod jednorazowy</string>
     <string name="t_cda3abab4f3a">Kopiuj hasło</string>
@@ -449,6 +451,7 @@
     <string name="t_f0bd1434fc27">Klucz licencyjny</string>
     <string name="t_2c1b95986d39">Licencjobiorca</string>
     <string name="t_d0517071aa37">Link</string>
+    <string name="t_d36292b7ae5a">Skopiowano link. Otwiera ten element tylko osobom, które już mają jego sejf.</string>
     <string name="t_35860051e668">Usunięto link</string>
     <string name="t_d42e5e86a5fe">Strona linków</string>
     <string name="t_2be4a1bdf915">Link bez tytułu</string>
@@ -541,6 +544,7 @@
     <string name="t_f4e12416c6b8">Brak elementów</string>
     <string name="t_4eeecae294d4">Dla {name} nie zapisano jeszcze danych logowania z kodem jednorazowym. Wyszukaj inne dane logowania, aby je wypełnić.</string>
     <string name="t_982419b33724">Nie otworzyła się żadna aplikacja pocztowa, więc adres i szczegóły zostały skopiowane: wklej je do wiadomości e-mail.</string>
+    <string name="t_cd0af6cfca75">Brak wyników</string>
     <string name="t_ca7d9e54b112">Bez klucza dostępu</string>
     <string name="t_50224ddd712e">Brak miejsca</string>
     <string name="t_0ebedf366f8e">Żaden link do udostępniania nie jest teraz otwarty. Aby utworzyć link, otwórz element i wybierz „Udostępnij”.</string>
@@ -629,6 +633,7 @@
     <string name="t_d65472b09f41">Kropki</string>
     <string name="t_40f073237966">Osobisty</string>
     <string name="t_77064d526523">Telefon</string>
+    <string name="t_329339f39497">Wybierz element z tego samego sejfu. Każdy pokaże drugi na swojej stronie.</string>
     <string name="t_5c7c522110b7">Wybierz co najmniej jeden element dla agenta podrzędnego.</string>
     <string name="t_e2e7e00c61f6">Wybierz co najmniej jeden sejf dla agenta.</string>
     <string name="t_cc561c1ef1b3">Wybierz serwer, który przechowuje Twoje zaszyfrowane sejfy. Konta na innych serwerach możesz dodać później.</string>
@@ -693,6 +698,10 @@
     <string name="t_5d84035bddc9">Odrzucaj logowania zatwierdzone na stronie serwera</string>
     <string name="t_f0051e5c8796">Odrzucić stronę zatwierdzania?</string>
     <string name="t_1f898da48282">Zarejestrowany e-mail</string>
+    <string name="t_1ccfc2616a0d">Dodano powiązany element</string>
+    <string name="t_5d4fa0e36477">Usunięto powiązany element</string>
+    <string name="t_3567847da824">Powiązane elementy</string>
+    <string name="t_d5a28e680b5d">Zmieniono powiązane elementy</string>
     <string name="t_e963907dac5c">Usuń</string>
     <string name="t_7ba5ac8c7dd5">Usuń agenta</string>
     <string name="t_f4e036059f93">Usuń pole</string>
@@ -704,6 +713,7 @@
     <string name="t_023b28c09513">Usunąć tag „{tag}”?</string>
     <string name="t_585740a39783">Usuń stronę</string>
     <string name="t_df7193a589dc">Usuń {name}</string>
+    <string name="t_fa8559c5ed14">Usuń {name} z powiązanych elementów</string>
     <string name="t_b085591b6ff2">Usunąć {name}?</string>
     <string name="t_5d16db35e0b0">Usunięto z ulubionych</string>
     <string name="t_122ea8638f1b">Usunięto {name}</string>
@@ -932,6 +942,8 @@
     <string name="t_b0fb8be6f9f6">To nie jest konfiguracja kodu jednorazowego.</string>
     <string name="t_751d9fd73207">To nie jest adres serwera. Wpisz domenę, adres IP lub nazwę Tailscale.</string>
     <string name="t_3d0e8cedd0f5">To nie jest prawidłowa konfiguracja kodu jednorazowego.</string>
+    <string name="t_9fd694eaf05b">To nie jest link do elementu w Plaintext.</string>
+    <string name="t_6ffce346294d">Elementu z tego linku nie ma w Twoich sejfach tutaj. Mógł zostać usunięty lub przeniesiony albo jego sejf nie jest Ci udostępniony.</string>
     <string name="t_7fd1da3f8d4b">Te dane logowania nie mają nazwy użytkownika ani hasła.</string>
     <string name="t_08d0a4766346">Ta konfiguracja kodu jednorazowego jest nieprawidłowa.</string>
     <string name="t_476c1bd13d09">Otworzy to w przeglądarce stronę na Twoim serwerze, która zapyta klucz bezpieczeństwa. Potem wróć tutaj i kontynuuj. Zatwierdzaj tylko logowanie rozpoczęte przed chwilą przez Ciebie. Ponieważ ktoś inny mógłby wysłać Ci tę stronę, ten telefon przy następnym logowaniu znów poprosi o klucz bezpieczeństwa.</string>
@@ -1055,6 +1067,7 @@
     <string name="t_cad9c4dace88">Ty i Twoi agenci opuścicie sejf. Jeśli nikt inny z niego nie korzysta, zostanie usunięty razem z całą zawartością.</string>
     <string name="t_1e2922868b61">Tego sejfu nie można udostępnić: zawiera dane logowania Twojego konta Plaintext wraz z tajnym kluczem.</string>
     <string name="t_bd0299a63ac9">W międzyczasie ten sejf się zmienił. Spróbuj ponownie.</string>
+    <string name="t_02a5d006ecb4">W tym sejfie nie ma innych elementów do dodania.</string>
     <string name="t_da8cd8beacda">Ten sejf jest Ci znów udostępniony. Zsynchronizuj, aby sprawdzić, czy te zmiany można wysłać.</string>
     <string name="t_3f0c26659f3f">Ten sejf nie został udostępniony przez właściciela tego agenta, więc agent mu nie ufa.</string>
     <string name="t_22dbc634c4d1">Tej wersji nie da się odczytać.</string>

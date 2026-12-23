@@ -244,3 +244,51 @@ fn links_listed_and_deleted() {
     // No item, no guess; no views, no link.
     assert!(!cli(&url, &key, &["link"]).0 && !cli(&url, &key, &["link", "Door", "--views", "0"]).0);
 }
+
+/// `relate`, and item links wherever an item is named (DESIGN "Related items and item links").
+#[test]
+fn related_items_and_item_links() {
+    let url = server();
+    let (_, alice) = Session::signup(Http::new(&url), "alice", "correct horse", None, "test").unwrap();
+    let mut alice = alice.unwrap();
+    alice.sync().unwrap();
+    let (work, home) = (alice.create_vault("Work").unwrap(), alice.create_vault("Home").unwrap());
+    let all = Policy { contents: Contents::See, changes: Changes::Delete, tags: vec![], ask: false, compare: false };
+    let (key, _) = alice.new_agent_with("helper", &[(work, all.clone()), (home, all.clone())], false, None, |e| e.to_string()).unwrap();
+    for (title, vault) in [("Host", "Work"), ("Deploy key", "Work"), ("Elsewhere", "Home"), ("Payroll", "Work")] {
+        ok(&url, &key, &["add", title, "--vault", vault, "--kind", "server", "--username", "ann", "--tag", if title == "Payroll" { "hr" } else { "ops" }]);
+    }
+    assert!(ok(&url, &key, &["relate", "Host", "Deploy key", "Payroll"]).contains("Linked Host and Deploy key, Payroll."));
+    let shown = ok(&url, &key, &["get", "Deploy key"]);
+    assert!(shown.contains("related      Host ("), "from the other end too: {shown}");
+    let json: serde_json::Value = serde_json::from_str(&ok(&url, &key, &["get", "Host", "--json"])).unwrap();
+    assert_eq!(json["related"].as_array().unwrap().iter().map(|r| r["title"].as_str().unwrap()).collect::<Vec<_>>(), ["Deploy key", "Payroll"]);
+    let (fine, out) = cli(&url, &key, &["relate", "Host", "Elsewhere"]);
+    assert!(!fine && out.contains("only items of one vault"), "{out}");
+    assert!(!cli(&url, &key, &["relate", "Host", "Host"]).0);
+
+    // An agent that sees only some tags is never told of the rest.
+    let ops = Policy { contents: Contents::Use, tags: vec!["ops".into()], ..all };
+    let (some, _) = alice.new_agent_with("some", &[(work, ops)], false, None, |e| e.to_string()).unwrap();
+    let json = ok(&url, &some, &["get", "Host", "--json"]);
+    assert!(json.contains("Deploy key") && !json.contains("Payroll"), "{json}");
+
+    let link = ok(&url, &key, &["get", "Deploy key", "--link"]).trim().to_string();
+    assert!(link.starts_with(&format!("plaintext://item/{work}/")), "{link}");
+    for args in [["get", &link], ["open", &link]] {
+        assert!(ok(&url, &key, &args).starts_with("Deploy key  (server, in Work)"));
+    }
+    assert_eq!(ok(&url, &key, &["get", &link, "--field", "username"]).trim(), "ann");
+    let nothing = format!("plaintext://item/{home}/{}", &link[link.len() - 32..]);
+    for (bad, why) in [(nothing.as_str(), "isn't in this account's vaults"), ("plaintext://item/x/y", "isn't a link to an item"), (&format!("{link}?reveal=1"), "isn't a link to an item")] {
+        let (fine, out) = cli(&url, &key, &["get", bad]);
+        assert!(!fine && out.contains(why), "{bad}: {out}");
+    }
+    ok(&url, &key, &["rm", &link]);
+    let (fine, out) = cli(&url, &key, &["get", &link]);
+    assert!(!fine && out.contains("in Recently Deleted"), "{out}");
+    assert!(!ok(&url, &key, &["get", "Host"]).contains("Deploy key"));
+    ok(&url, &key, &["restore", &link]);
+    ok(&url, &key, &["relate", "Deploy key", "Host", "--remove"]);
+    assert!(!ok(&url, &key, &["get", "Host"]).contains("Deploy key"));
+}

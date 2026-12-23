@@ -918,7 +918,7 @@ fun WatchtowerScreen() {
             model.call { it.keepPassword(ref.account, ref.vault, ref.item, data.password) }
             if (model.locked) return@act
             model.reload()
-            model.push(Route.Edit(ref.account, ref.vault, ref.item, data))
+            model.push(Route.Edit(ref.account, ref.vault, ref.item, data, fresh = true))
             data.urls.firstOrNull()?.let { openUrl(context, it) }
         }
     }

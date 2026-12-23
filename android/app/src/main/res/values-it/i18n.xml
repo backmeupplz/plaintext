@@ -37,6 +37,7 @@
     <string name="t_8577cafbeb48">Aggiungi allegato</string>
     <string name="t_039c63152c67">Aggiungi campo</string>
     <string name="t_ef0b752c71bf">Aggiungi nuovi elementi</string>
+    <string name="t_9a817cb097b6">Aggiungi elemento correlato</string>
     <string name="t_f2cd7c777e16">Aggiungi sezione</string>
     <string name="t_5dfbd9ba8ed9">Aggiungi ai preferiti</string>
     <string name="t_cb9082a114f4">Aggiungi sito web</string>
@@ -143,6 +144,7 @@
     <string name="t_af74f7c5362a">Copia</string>
     <string name="t_2b15050dcf26">Copia come testo</string>
     <string name="t_96a4db811cb8">Copia invito</string>
+    <string name="t_52e2e4ba3bdf">Copia link dell’elemento</string>
     <string name="t_2f84eea5d45d">Copia link</string>
     <string name="t_3a1e913dba1a">Copia codice monouso</string>
     <string name="t_cda3abab4f3a">Copia password</string>
@@ -433,6 +435,7 @@
     <string name="t_f0bd1434fc27">Chiave di licenza</string>
     <string name="t_2c1b95986d39">Licenziatario</string>
     <string name="t_d0517071aa37">Link</string>
+    <string name="t_d36292b7ae5a">Link copiato. Apre questo elemento solo a chi ha già la cassaforte che lo contiene.</string>
     <string name="t_35860051e668">Link eliminato</string>
     <string name="t_d42e5e86a5fe">Pagina dei link</string>
     <string name="t_2be4a1bdf915">Link senza titolo</string>
@@ -517,6 +520,7 @@
     <string name="t_f4e12416c6b8">Nessun elemento</string>
     <string name="t_4eeecae294d4">Non c’è ancora nessun login con codice monouso salvato per {name}. Cerca per compilare un altro login.</string>
     <string name="t_982419b33724">Non si è aperta nessuna app di posta, quindi l’indirizzo e i dettagli sono stati copiati: incollali in un’email.</string>
+    <string name="t_cd0af6cfca75">Nessun risultato</string>
     <string name="t_ca7d9e54b112">Senza passkey</string>
     <string name="t_50224ddd712e">Nessun posto</string>
     <string name="t_0ebedf366f8e">In questo momento non ci sono link di condivisione aperti. Per crearne uno, apri un elemento e scegli Condividi.</string>
@@ -603,6 +607,7 @@
     <string name="t_d65472b09f41">Punti</string>
     <string name="t_40f073237966">Personale</string>
     <string name="t_77064d526523">Telefono</string>
+    <string name="t_329339f39497">Scegli un elemento della stessa cassaforte. Ognuno mostrerà l’altro nella propria pagina.</string>
     <string name="t_5c7c522110b7">Scegli almeno un elemento per l’agente figlio.</string>
     <string name="t_e2e7e00c61f6">Scegli almeno una cassaforte per l’agente.</string>
     <string name="t_cc561c1ef1b3">Scegli il server che conserva le tue casseforti crittografate. Potrai aggiungere account su altri server in seguito.</string>
@@ -663,6 +668,10 @@
     <string name="t_5d84035bddc9">Rifiuta gli accessi approvati sulla pagina del server</string>
     <string name="t_f0051e5c8796">Rifiutare la pagina di approvazione?</string>
     <string name="t_1f898da48282">Email registrata</string>
+    <string name="t_1ccfc2616a0d">Elemento correlato aggiunto</string>
+    <string name="t_5d4fa0e36477">Elemento correlato rimosso</string>
+    <string name="t_3567847da824">Elementi correlati</string>
+    <string name="t_d5a28e680b5d">Elementi correlati modificati</string>
     <string name="t_e963907dac5c">Rimuovi</string>
     <string name="t_7ba5ac8c7dd5">Rimuovi agente</string>
     <string name="t_f4e036059f93">Rimuovi campo</string>
@@ -674,6 +683,7 @@
     <string name="t_023b28c09513">Rimuovere il tag “{tag}”?</string>
     <string name="t_585740a39783">Rimuovi sito web</string>
     <string name="t_df7193a589dc">Rimuovi {name}</string>
+    <string name="t_fa8559c5ed14">Rimuovi {name} dagli elementi correlati</string>
     <string name="t_b085591b6ff2">Rimuovere {name}?</string>
     <string name="t_5d16db35e0b0">Rimosso dai preferiti</string>
     <string name="t_122ea8638f1b">{name} rimosso</string>
@@ -886,6 +896,8 @@
     <string name="t_b0fb8be6f9f6">Questa non è una configurazione di codice monouso.</string>
     <string name="t_751d9fd73207">Questo non è un indirizzo di server. Inserisci un dominio, un indirizzo IP o un nome Tailscale.</string>
     <string name="t_3d0e8cedd0f5">Questa non è una configurazione valida di codice monouso.</string>
+    <string name="t_9fd694eaf05b">Questo non è un link a un elemento di Plaintext.</string>
+    <string name="t_6ffce346294d">L’elemento di quel link non è nelle tue casseforti qui. Potrebbe essere stato eliminato o spostato, oppure la sua cassaforte non è condivisa con te.</string>
     <string name="t_7fd1da3f8d4b">Quel login non ha né nome utente né password.</string>
     <string name="t_08d0a4766346">Quella configurazione del codice monouso non è valida.</string>
     <string name="t_476c1bd13d09">Si apre una pagina del tuo server nel browser, che interroga la tua chiave di sicurezza. Poi torna qui e continua. Approva solo un accesso che hai appena avviato tu. Poiché quella pagina potrebbe esserti stata inviata da qualcun altro, al prossimo accesso questo telefono chiederà di nuovo la chiave di sicurezza.</string>
@@ -1003,6 +1015,7 @@
     <string name="t_cad9c4dace88">Tu e i tuoi agenti uscirete dalla cassaforte. Se nessun altro la usa, verrà eliminata con tutto il suo contenuto.</string>
     <string name="t_1e2922868b61">Questa cassaforte non può essere condivisa: contiene il login del tuo account Plaintext, con la sua chiave segreta.</string>
     <string name="t_bd0299a63ac9">Nel frattempo questa cassaforte è cambiata. Riprova.</string>
+    <string name="t_02a5d006ecb4">Questa cassaforte non ha altri elementi da aggiungere.</string>
     <string name="t_da8cd8beacda">Questa cassaforte è di nuovo condivisa con te. Sincronizza per vedere se queste modifiche possono essere inviate.</string>
     <string name="t_3f0c26659f3f">Questa cassaforte non è stata condivisa dal proprietario di questo agente, quindi l’agente non si fida.</string>
     <string name="t_22dbc634c4d1">Questa versione non può essere letta.</string>

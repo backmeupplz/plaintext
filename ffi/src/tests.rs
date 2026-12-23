@@ -2927,6 +2927,59 @@ fn move_and_trash_many() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// Related items and item links through the apps' calls (DESIGN "Related items and item links"): items moved together
+/// keep their links, and a link only ever leads to its item, in whichever unlocked account has it.
+#[test]
+fn related_items_and_item_links() {
+    let url = server_with(plaintext_server::Config { open_signup: true, ..Default::default() });
+    let (app, dir) = app();
+    let x = app.signup(url.clone(), "alice".into(), "pw".into(), None).unwrap();
+    let y = app.signup(url.clone(), "bob".into(), "pw".into(), None).unwrap();
+    let (a, b) = (x.account.id.clone(), y.account.id.clone());
+    let default = |id: &str| app.vaults().into_iter().find(|v| v.account_id == id && v.is_default).unwrap().id;
+    let (home, bobs) = (default(&a), default(&b));
+    let add = |title: &str| {
+        let mut it = item_template("server".into());
+        it.title = title.into();
+        app.put_item(a.clone(), home.clone(), None, it).unwrap()
+    };
+    let (host, key, card) = (add("Host"), add("Key"), add("Card"));
+    let names = |acct: &str, vault: &str, id: &str| app.related_items(acct.into(), vault.into(), id.into()).into_iter().map(|i| i.title).collect::<Vec<_>>();
+    app.set_related(a.clone(), home.clone(), host.clone(), vec![key.clone(), card.clone()], true).unwrap();
+    assert_eq!((names(&a, &home, &host), names(&a, &home, &key)), (vec!["Card".to_string(), "Key".into()], vec!["Host".to_string()]));
+    // An editor's save keeps them.
+    let mut it = app.item(a.clone(), home.clone(), host.clone()).unwrap();
+    it.notes = "rack 4".into();
+    app.put_item(a.clone(), home.clone(), Some(host.clone()), it).unwrap();
+    assert_eq!(names(&a, &home, &host).len(), 2);
+
+    let link = item_link(home.clone(), key.clone()).unwrap();
+    let title = |l: &str| match app.open_item_link(l.into()) {
+        ItemLink::Found { item } => format!("{} {}", item.title, item.trashed > 0),
+        ItemLink::Unknown => "unknown".into(),
+        ItemLink::Invalid => "invalid".into(),
+    };
+    assert_eq!(title(&link), "Key false");
+    assert_eq!(app.items(None, None, link.clone(), false).into_iter().map(|i| i.id).collect::<Vec<_>>(), [key.as_str()]);
+    app.trash_item(a.clone(), home.clone(), key.clone()).unwrap();
+    assert_eq!((title(&link).as_str(), names(&a, &home, &host)), ("Key true", vec!["Card".to_string()]));
+    app.restore_item(a.clone(), home.clone(), key.clone()).unwrap();
+    assert_eq!(title(&item_link(bobs.clone(), key.clone()).unwrap()), "unknown");
+    for bad in ["", "plaintext://item/x/y", "plaintext://fill/", &format!("{link}?reveal"), &link[..40]] {
+        assert_eq!(title(bad), "invalid", "{bad}");
+    }
+
+    // Two moved together to another account stay linked there; the one left behind isn't, from either end.
+    let all = [&host, &key].map(|i| (a.clone(), home.clone(), i.clone()));
+    let new: Vec<String> = app.move_items(all.to_vec(), &b, &bobs, &|_| {}).into_iter().map(Result::unwrap).collect();
+    assert_eq!((names(&b, &bobs, &new[0]), names(&b, &bobs, &new[1])), (vec!["Key".to_string()], vec!["Host".to_string()]));
+    assert!(names(&a, &home, &card).is_empty());
+    assert_eq!((title(&link).as_str(), title(&item_link(bobs, new[1].clone()).unwrap()).as_str()), ("unknown", "Key false"));
+    app.lock(false);
+    assert_eq!(title(&link), "unknown", "locked, a link says nothing of what's here");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// A sync doesn't hold up what the person does: an edit made while it runs
 /// goes first, and the sync finishes after it (#1504).
 #[test]

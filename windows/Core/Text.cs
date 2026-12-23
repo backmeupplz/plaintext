@@ -165,6 +165,7 @@ internal static partial class Text
         /* i18n */ "Website removed", /* i18n */ "Fills only on its exact websites", /* i18n */ "Fills anywhere on its websites' sites",
         /* i18n */ "Notes edited", /* i18n */ "Notes hidden", /* i18n */ "Notes no longer hidden", /* i18n */ "Added to Favorites",
         /* i18n */ "Removed from Favorites", /* i18n */ "Archived", /* i18n */ "Unarchived",
+        /* i18n */ "Related item added", /* i18n */ "Related item removed", /* i18n */ "Related items changed",
     ];
     /// <summary>Most specific first: "{what} added" would take "3 websites added" and "Tag #x added" too.</summary>
     public static readonly string[] ChangeTemplates =

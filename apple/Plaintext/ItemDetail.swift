@@ -26,6 +26,8 @@ struct ItemDetail: View {
     @State private var passkeys: ItemPasskeys?
     @State private var history: [HistoryEntry] = []
     @State private var removingPasskey: PasskeyData?
+    @State private var related: [ItemSummary] = []
+    @State private var relating = false
 
     private var summary: ItemSummary? { model.summary(ref.id) }
     private var vault: VaultInfo? { model.vault(ref) }
@@ -53,6 +55,20 @@ struct ItemDetail: View {
                         }
                     }
                     ItemFields(d: d, largeType: $largeType)
+                    if !related.isEmpty || canEdit {
+                        Section("Related items") {
+                            ForEach(related, id: \.key) { r in
+                                Button { model.show(item: r) } label: { ItemRow(item: r) }
+                                    .buttonStyle(.plain)
+                                    .contextMenu { if canEdit { unrelate(r) } }
+                                    .swipeActions { if canEdit { unrelate(r) } }
+                            }
+                            if canEdit {
+                                Button { relating = true } label: { Label("Add related item", systemImage: "plus") }
+                                    .sheet(isPresented: $relating) { RelatedPicker(ref: ref, related: related) }
+                            }
+                        }
+                    }
                     if !d.files.isEmpty || canEdit {
                         Section("Attachments") {
                             ForEach(d.files, id: \.id) { f in
@@ -189,7 +205,7 @@ struct ItemDetail: View {
         // The Mac keeps this pane, and its toolbar, for the next item opened (`SplitHome.detail`): rebuilding them took
         // ~120 ms an item. Nothing of the last item stays open.
         .onChanged(of: ref) { _, _ in
-            (largeType, sharing, moving, exportFile, attaching, removingPasskey) = (nil, false, false, nil, false, nil)
+            (largeType, sharing, moving, exportFile, attaching, removingPasskey, relating) = (nil, false, false, nil, false, nil, false)
             shown = ref
             load()
         }
@@ -232,6 +248,7 @@ struct ItemDetail: View {
                             }
                         }
                         Button { sharing = true } label: { Label("Share…", systemImage: "square.and.arrow.up") }
+                        Button(action: copyLink) { Label("Copy item link", systemImage: "link") }
                         if canEdit {
                             Button { moving = true } label: { Label("Move to vault…", systemImage: "folder") }
                             Button { model.setFlags(ref, favorite: s.favorite, archived: !s.archived) } label: {
@@ -252,6 +269,17 @@ struct ItemDetail: View {
                 .accessibilityLabel("More actions")
             }
         }
+    }
+
+    private func copyLink() {
+        guard let link = try? itemLink(vault: ref.vault, id: ref.item) else { return }
+        Clipboard.copyLink(link)
+        model.flash(t("Link copied. It opens this item only for people who already have its vault."), icon: "link", long: true)
+    }
+
+    private func unrelate(_ r: ItemSummary) -> some View {
+        Button(role: .destructive) { model.setRelated(ref, r, false) } label: { Label("Remove", systemImage: "link.badge.minus") }
+            .accessibilityLabel(t("Remove {name} from related items", ["name": r.title.isEmpty ? t("Untitled") : r.title]))
     }
 
     private func header(_ d: ItemData) -> some View {
@@ -279,6 +307,7 @@ struct ItemDetail: View {
         guard shown == ref else { return }
         data = try? model.core.item(account: ref.account, vault: ref.vault, id: ref.item)
         passkeys = try? model.core.itemPasskeys(account: ref.account, vault: ref.vault, id: ref.item)
+        related = model.core.relatedItems(account: ref.account, vault: ref.vault, id: ref.item)
         history = (try? model.core.itemHistory(account: ref.account, vault: ref.vault, id: ref.item)) ?? []
     }
 
@@ -855,6 +884,45 @@ struct LargeType: View {
     }
 }
 
+/// Pick another item of the same vault to show on this one's page (UI.md "Item detail" → Related items).
+struct RelatedPicker: View {
+    @EnvironmentObject var model: AppModel
+    @Environment(\.dismiss) private var dismiss
+    let ref: ItemRef
+    let related: [ItemSummary]
+    @State private var query = ""
+
+    var body: some View {
+        let taken = Set(related.map(\.id) + [ref.item])
+        let items = model.core.items(account: ref.account, vault: ref.vault, query: query, archived: false).filter { !taken.contains($0.id) }
+        NavigationStack {
+            List {
+                Section {
+                    TextField("Search", text: $query).plainInput()
+                } footer: {
+                    Text("Pick an item in the same vault. Each will show the other on its page.")
+                }
+                if items.isEmpty {
+                    Text(query.isEmpty ? t("This vault has no other items to add.") : t("No matches")).foregroundStyle(Palette.muted)
+                }
+                ForEach(items, id: \.key) { i in
+                    Button {
+                        model.setRelated(ref, i, true)
+                        dismiss()
+                    } label: { ItemRow(item: i) }
+                        .buttonStyle(.plain)
+                }
+            }
+            .navigationTitle("Add related item")
+            .inlineTitle()
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+        }
+        #if os(macOS)
+        .frame(width: 420, height: 480)
+        #endif
+    }
+}
+
 /// *Move to vault…*: one item moves here, with a toast; for several, the vault picked goes to `onPick`, whose move
 /// shows its own progress once this sheet has closed (`moveMany`).
 struct MoveSheet: View {
@@ -891,7 +959,7 @@ struct MoveSheet: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(busy) } }
         }
         // Not mid-move: its outcome needs this sheet to show in.
-        .interactiveDismissDisabled(busy)
+        .staysOpen(busy)
         #if os(macOS)
         .frame(width: 400, height: 420)
         #endif

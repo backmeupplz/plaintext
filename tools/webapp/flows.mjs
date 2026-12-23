@@ -293,6 +293,49 @@ try {
   await item.getByRole('button', { name: 'Hide notes' }).click()
   check(!(await item.getByText('0800 555 0199').count()), 'and Hide hides them again')
 
+  // ---------- Related items and item links (UI.md "Item detail") ----------
+  await item.getByRole('button', { name: 'Add related item' }).click()
+  const picker = page.locator('dialog[open]')
+  await picker.getByRole('button', { name: 'GitHub' }).waitFor()
+  check(!(await picker.getByRole('button', { name: 'Visa' }).count()), 'an item isn’t offered as its own related one')
+  await picker.getByRole('searchbox').fill('git')
+  await picker.getByRole('button', { name: 'Me' }).waitFor({ state: 'detached' })
+  await shot(page, '05-related-pick')
+  await picker.getByRole('button', { name: 'GitHub' }).click()
+  await item.locator('.related .target', { hasText: 'GitHub' }).waitFor()
+  await shot(page, '05-related')
+  await item.locator('.related .target', { hasText: 'GitHub' }).click()
+  await page.locator('.item h2', { hasText: 'GitHub' }).waitFor()
+  check(await item.locator('.related .target', { hasText: 'Visa' }).isVisible(), 'a related item opens on a press, and links back')
+  const toast = page.getByText('It opens this item only for people who already have its vault.')
+  await item.getByRole('button', { name: 'Copy item link' }).click()
+  await toast.waitFor()
+  const itemLink = CHROME ? await page.evaluate(() => navigator.clipboard.readText()) : await page.evaluate(() => `${location.origin}${location.pathname}#item/${JSON.parse(localStorage.getItem('home:lastItem')).vault}/${JSON.parse(localStorage.getItem('home:lastItem')).id}`)
+  check(new RegExp(`^${APP}#item/[0-9a-f]{32}/[0-9a-f]{32}$`).test(itemLink), 'an item link holds two ids and nothing else')
+  // Opened in this tab, from an address or pasted into the search (an app's link too), it shows the item and stays out
+  // of the address; anything else says so.
+  const opened = async (go, title, what) => {
+    await page.locator('.row', { hasText: title === 'Visa' ? 'GitHub' : 'Visa' }).first().click()
+    await page.locator('.item h2', { hasText: title === 'Visa' ? 'GitHub' : 'Visa' }).waitFor()
+    await go()
+    await page.locator('.item h2', { hasText: title }).waitFor()
+    check(!(await page.evaluate(() => location.hash)) && !(await page.locator('dialog[open]').count()), what)
+  }
+  await opened(() => page.evaluate((l) => (location.href = l), itemLink), 'GitHub', 'an item link opens its item, and leaves the address')
+  await opened(() => page.getByRole('searchbox').fill(itemLink.replace(/^.*#item\//, 'plaintext://item/')), 'GitHub', 'an app’s item link pasted into the search opens it too')
+  check(!(await item.getByText('hunter2').count()) && (await page.getByRole('searchbox').inputValue()) === '', 'it only shows the item')
+  for (const [bad, said] of [[`${itemLink}?copy=password`, 'That isn’t a link to an item in Plaintext.'], [itemLink.slice(0, -40), 'That isn’t a link to an item in Plaintext.'], [`${itemLink.slice(0, -32)}${'0'.repeat(32)}`, 'That link’s item isn’t in your vaults here.']]) {
+    await page.evaluate((l) => (location.href = l), bad)
+    await page.getByText(said).waitFor()
+    check(await page.locator('.item h2', { hasText: 'GitHub' }).isVisible(), `a bad link says so and changes nothing (${said})`)
+  }
+  // Taken off from the other end.
+  await item.getByRole('button', { name: 'Remove Visa from related items' }).click()
+  await item.locator('.related').waitFor({ state: 'detached' })
+  await page.locator('.row', { hasText: 'Visa' }).click()
+  await page.locator('.item h2', { hasText: 'Visa' }).waitFor()
+  check(!(await item.locator('.related').count()), 'taken off at one end, a related item is gone at both')
+
   // ---------- The sidebar (UI.md "Desktop sidebar") ----------
   const nav = (name) => page.locator('.side .nav', { hasText: name })
   await nav('Credit Cards').waitFor()
@@ -690,17 +733,22 @@ try {
   const lateNotes = await ed.getByLabel('Notes', { exact: true }).inputValue()
   check(lateNotes === 'Saved as Plaintext locked', `a Save waiting behind a sync as Plaintext locked is kept (“${lateNotes}”)`)
   await page.getByRole('button', { name: 'Cancel' }).click()
+  const visaId = await page.evaluate(() => JSON.parse(localStorage.getItem('home:lastItem')).id)
   // The logout a closing page sends outlives it, out of Playwright's sight: count the server's sessions instead.
   const before = sessions()
   await page.reload()
   await page.getByRole('heading', { name: 'Unlock Plaintext' }).waitFor()
   for (let i = 0; i < 30 && sessions() >= before; i++) await page.waitForTimeout(100)
   check(sessions() === before - 1, 'reloading locks, and ends the session on the server as the page goes')
+  // An item link that comes while Plaintext is locked waits for the unlock.
+  await page.evaluate((l) => (location.hash = l), itemLink.replace(/^.*#/, '#').replace(/[0-9a-f]{32}$/, visaId))
 
   // One tab at a time. A Save is kept in this browser's copies before its push goes out, so a push still out when the
   // other tab takes over loses nothing: the other tab has the change, and sends it.
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD)
   await page.getByRole('button', { name: 'Unlock' }).click()
+  await page.locator('.item h2', { hasText: 'Visa' }).waitFor()
+  check(!(await page.evaluate(() => location.hash)), 'an item link opened while locked asks to unlock, then shows the item')
   await page.locator('.row', { hasText: 'Visa' }).click()
   await page.getByRole('button', { name: 'Edit', exact: true }).click()
   await ed.getByRole('textbox', { name: 'Notes' }).fill('Kept while taken over')

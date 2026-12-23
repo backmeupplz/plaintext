@@ -85,6 +85,7 @@ import uniffi.plaintext_ffi.UnsentChanges
 fun Root() {
     val model = LocalContext.current.model
     LaunchedEffect(model.locked, model.autofillSave, model.version) { model.openAutofillSave() }
+    LaunchedEffect(model.link, model.locked, model.onboarding, model.linkWaits) { model.followLink() }
     Box(Modifier.fillMaxSize().background(P.bg)) {
         when {
             model.known.isEmpty() || model.onboarding -> Onboarding()

@@ -37,6 +37,7 @@
     <string name="t_8577cafbeb48">Thêm tệp đính kèm</string>
     <string name="t_039c63152c67">Thêm trường</string>
     <string name="t_ef0b752c71bf">Thêm mục mới</string>
+    <string name="t_9a817cb097b6">Thêm mục liên quan</string>
     <string name="t_f2cd7c777e16">Thêm phần</string>
     <string name="t_5dfbd9ba8ed9">Thêm vào mục ưa thích</string>
     <string name="t_cb9082a114f4">Thêm trang web</string>
@@ -141,6 +142,7 @@
     <string name="t_af74f7c5362a">Sao chép</string>
     <string name="t_2b15050dcf26">Sao chép dạng văn bản</string>
     <string name="t_96a4db811cb8">Sao chép lời mời</string>
+    <string name="t_52e2e4ba3bdf">Sao chép liên kết của mục</string>
     <string name="t_2f84eea5d45d">Sao chép liên kết</string>
     <string name="t_3a1e913dba1a">Sao chép mã dùng một lần</string>
     <string name="t_cda3abab4f3a">Sao chép mật khẩu</string>
@@ -425,6 +427,7 @@
     <string name="t_f0bd1434fc27">Khóa giấy phép</string>
     <string name="t_2c1b95986d39">Cấp phép cho</string>
     <string name="t_d0517071aa37">Liên kết</string>
+    <string name="t_d36292b7ae5a">Đã sao chép liên kết. Liên kết chỉ mở mục này cho những người đã có kho của mục.</string>
     <string name="t_35860051e668">Đã xóa liên kết</string>
     <string name="t_d42e5e86a5fe">Trang liên kết</string>
     <string name="t_2be4a1bdf915">Liên kết không có tiêu đề</string>
@@ -505,6 +508,7 @@
     <string name="t_f4e12416c6b8">Không có mục nào</string>
     <string name="t_4eeecae294d4">Chưa có thông tin đăng nhập nào kèm mã dùng một lần được lưu cho {name}. Hãy tìm để điền một thông tin đăng nhập khác.</string>
     <string name="t_982419b33724">Không có ứng dụng thư nào mở ra, nên địa chỉ và thông tin chi tiết đã được sao chép: hãy dán vào email.</string>
+    <string name="t_cd0af6cfca75">Không có kết quả khớp</string>
     <string name="t_ca7d9e54b112">Chưa có khóa truy cập</string>
     <string name="t_50224ddd712e">Không có chỗ</string>
     <string name="t_0ebedf366f8e">Hiện không có liên kết chia sẻ nào đang mở. Để tạo liên kết, hãy mở một mục rồi chọn Chia sẻ.</string>
@@ -590,6 +594,7 @@
     <string name="t_d65472b09f41">Dấu chấm</string>
     <string name="t_40f073237966">Cá nhân</string>
     <string name="t_77064d526523">Điện thoại</string>
+    <string name="t_329339f39497">Chọn một mục trong cùng kho. Mỗi mục sẽ hiện mục kia trên trang của nó.</string>
     <string name="t_5c7c522110b7">Hãy chọn ít nhất một mục cho tác nhân con.</string>
     <string name="t_e2e7e00c61f6">Hãy chọn ít nhất một kho cho tác nhân.</string>
     <string name="t_cc561c1ef1b3">Chọn máy chủ lưu giữ các kho được mã hóa của bạn. Bạn có thể thêm tài khoản trên máy chủ khác sau.</string>
@@ -648,6 +653,10 @@
     <string name="t_5d84035bddc9">Từ chối các lần đăng nhập được phê duyệt trên trang của máy chủ</string>
     <string name="t_f0051e5c8796">Từ chối trang phê duyệt?</string>
     <string name="t_1f898da48282">Email đã đăng ký</string>
+    <string name="t_1ccfc2616a0d">Đã thêm mục liên quan</string>
+    <string name="t_5d4fa0e36477">Đã gỡ mục liên quan</string>
+    <string name="t_3567847da824">Mục liên quan</string>
+    <string name="t_d5a28e680b5d">Đã đổi các mục liên quan</string>
     <string name="t_e963907dac5c">Gỡ</string>
     <string name="t_7ba5ac8c7dd5">Gỡ tác nhân</string>
     <string name="t_f4e036059f93">Gỡ trường</string>
@@ -659,6 +668,7 @@
     <string name="t_023b28c09513">Gỡ thẻ “{tag}”?</string>
     <string name="t_585740a39783">Gỡ trang web</string>
     <string name="t_df7193a589dc">Gỡ {name}</string>
+    <string name="t_fa8559c5ed14">Gỡ {name} khỏi các mục liên quan</string>
     <string name="t_b085591b6ff2">Gỡ {name}?</string>
     <string name="t_5d16db35e0b0">Đã bỏ khỏi mục ưa thích</string>
     <string name="t_122ea8638f1b">Đã gỡ {name}</string>
@@ -863,6 +873,8 @@
     <string name="t_b0fb8be6f9f6">Đó không phải thiết lập mã dùng một lần.</string>
     <string name="t_751d9fd73207">Đó không phải địa chỉ máy chủ. Hãy nhập tên miền, địa chỉ IP hoặc tên Tailscale.</string>
     <string name="t_3d0e8cedd0f5">Đó không phải thiết lập mã dùng một lần hợp lệ.</string>
+    <string name="t_9fd694eaf05b">Đó không phải là liên kết đến một mục trong Plaintext.</string>
+    <string name="t_6ffce346294d">Mục của liên kết đó không có trong các kho của bạn ở đây. Mục có thể đã bị xóa hoặc chuyển đi, hoặc kho của mục không được chia sẻ với bạn.</string>
     <string name="t_7fd1da3f8d4b">Thông tin đăng nhập đó không có tên người dùng hoặc mật khẩu.</string>
     <string name="t_08d0a4766346">Thiết lập mã dùng một lần đó không hợp lệ.</string>
     <string name="t_476c1bd13d09">Thao tác này mở một trang trên máy chủ của bạn trong trình duyệt, và trang đó sẽ hỏi khóa bảo mật của bạn. Sau đó quay lại đây và tiếp tục. Chỉ phê duyệt lần đăng nhập mà chính bạn vừa bắt đầu. Vì trang đó có thể do người khác gửi cho bạn, điện thoại này sẽ hỏi lại khóa bảo mật ở lần đăng nhập tiếp theo.</string>
@@ -977,6 +989,7 @@
     <string name="t_cad9c4dace88">Thao tác này đưa bạn và các tác nhân của bạn ra khỏi kho. Nếu không còn ai dùng, kho sẽ bị xóa cùng mọi thứ bên trong.</string>
     <string name="t_1e2922868b61">Không thể chia sẻ kho này: kho chứa thông tin đăng nhập tài khoản Plaintext của bạn, kèm khóa bí mật.</string>
     <string name="t_bd0299a63ac9">Kho này đã thay đổi trong lúc đó. Hãy thử lại.</string>
+    <string name="t_02a5d006ecb4">Kho này không có mục nào khác để thêm.</string>
     <string name="t_da8cd8beacda">Kho này lại được chia sẻ với bạn. Hãy đồng bộ để xem các thay đổi này có gửi được không.</string>
     <string name="t_3f0c26659f3f">Kho này không do chủ sở hữu của tác nhân này chia sẻ, nên tác nhân không tin cậy nó.</string>
     <string name="t_22dbc634c4d1">Không đọc được phiên bản này.</string>

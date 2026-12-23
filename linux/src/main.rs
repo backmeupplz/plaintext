@@ -49,7 +49,7 @@ fn main() -> glib::ExitCode {
     unsafe { libc::setrlimit(libc::RLIMIT_CORE, &libc::rlimit { rlim_cur: 0, rlim_max: 0 }) };
     l10n::init(&store::chosen_language());
     plaintext_ffi::set_language(l10n::language().into());
-    let app = adw::Application::builder().application_id(APP_ID).build();
+    let app = adw::Application::builder().application_id(APP_ID).flags(gio::ApplicationFlags::HANDLES_OPEN).build();
     // For a key bound in the desktop's own settings where its portal can't add one (shortcut.rs): handed to the
     // Plaintext that runs, or, with none running, this one starts as usual.
     app.add_main_option("quick-access", glib::Char::from(b'q'), glib::OptionFlags::NONE, glib::OptionArg::None, t("Open Quick Access in the running Plaintext"), None);
@@ -66,18 +66,28 @@ fn main() -> glib::ExitCode {
         gtk::Widget::set_default_direction(l10n::direction());
         files::wipe(None)
     });
-    app.connect_activate(|app| {
+    let model: Rc<RefCell<std::rc::Weak<Model>>> = Rc::default();
+    let built = model.clone();
+    app.connect_activate(move |app| {
         // Hidden, it's locked and ending sessions before quitting: shown again, it stays (one model per process).
         if let Some(w) = app.windows().into_iter().next() {
             w.present();
             return;
         }
-        build(app);
+        *built.borrow_mut() = Rc::downgrade(&build(app));
+    });
+    // An item link (DESIGN "Related items and item links"), also from a second launch.
+    app.connect_open(move |app, files, _| {
+        app.activate();
+        let m = model.borrow().upgrade();
+        if let (Some(m), [f]) = (m, files) {
+            m.open_link(f.uri().into());
+        }
     });
     app.run()
 }
 
-fn build(app: &adw::Application) {
+fn build(app: &adw::Application) -> Rc<Model> {
     ui::install_css();
     gtk::Window::set_default_icon_name(APP_ID);
     let model = Model::new();
@@ -139,6 +149,8 @@ fn build(app: &adw::Application) {
             for c in old {
                 stack.remove(&c);
             }
+            // An item link opened while it was locked.
+            m.follow_link();
         }
     };
     {
@@ -153,6 +165,17 @@ fn build(app: &adw::Application) {
         h.data = Some(Box::new(move || {
             if let Some(h) = hm.borrow().as_ref() {
                 h.refresh();
+            }
+        }));
+        let (hm, win) = (home.clone(), window.downgrade());
+        h.show_item = Some(Rc::new(move |s| {
+            // Not under Settings, which has nothing to lose.
+            if let Some(d) = win.upgrade().and_then(|w| w.visible_dialog()).and_downcast::<adw::PreferencesDialog>() {
+                d.close();
+            }
+            let show = hm.borrow().as_ref().map(|h| h.show.clone());
+            if let Some(show) = show {
+                show(s);
             }
         }));
         let (t, st, win) = (toasts.clone(), shown_toasts.clone(), window.downgrade());
@@ -518,6 +541,7 @@ fn build(app: &adw::Application) {
         glib::Propagation::Stop
     });
     window.present();
+    model
 }
 
 /// Activity for auto-lock (any key or pointer move) and Ctrl+L, on the window and on each dialog as it shows: an

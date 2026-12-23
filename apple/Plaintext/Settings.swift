@@ -719,7 +719,7 @@ struct ChangePassword: View {
             }
         }
         // Not mid-change: whether it worked shows here.
-        .interactiveDismissDisabled(busy)
+        .staysOpen(busy)
         #if os(macOS)
         .frame(width: 420, height: 360)
         #endif
@@ -791,7 +791,7 @@ struct DeleteAccount: View {
             .task { limited = (try? await model.call { [known] in try $0.storageLimited(account: known.id) }) ?? false }
         }
         // Not mid-deletion: whether it worked shows here.
-        .interactiveDismissDisabled(busy)
+        .staysOpen(busy)
         #if os(macOS)
         .frame(width: 440, height: 420)
         #endif

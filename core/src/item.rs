@@ -15,6 +15,13 @@ fn is_zero(n: &u64) -> bool {
     *n == 0
 }
 
+/// A list of ids that passes over anything else in it, which another app may have written: one bad entry mustn't keep the
+/// whole vault from opening.
+fn ids<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<Hex>, D::Error> {
+    let v = Value::deserialize(d)?;
+    Ok(v.as_array().into_iter().flatten().filter_map(|x| x.as_str()?.parse().ok()).collect())
+}
+
 /// How long Recently Deleted keeps an item before any writer deletes it for good.
 pub const TRASH_MS: u64 = 30 * 24 * 3600 * 1000;
 
@@ -82,6 +89,11 @@ pub struct Item {
     /// (`password_set`). An app from before this field keeps it as an unknown one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub password_since: Option<u64>,
+    /// Items of the same vault that belong with this one, by id (DESIGN "Related items and item links"). Saved on one
+    /// of the two only: `organize::related` finds a link from either end, and passes over an id that isn't there. Apps
+    /// from before this field keep it as an unknown field and show nothing.
+    #[serde(default, skip_serializing_if = "Vec::is_empty", deserialize_with = "ids")]
+    pub related: Vec<Hex>,
     /// Earlier versions of this item (without their own history), newest first.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub history: Vec<Value>,
@@ -315,7 +327,8 @@ impl Item {
     /// Its copy in a child agent's vault (DESIGN "Agents"): its current fields, without attachments (sealed under
     /// the source vault), earlier versions or password history, naming where it came from. For a child that sees
     /// names only, without any value either (its password, one-time code, notes, every field's value, passkeys and
-    /// unknown fields), so its key can't open what its level doesn't show.
+    /// unknown fields), so its key can't open what its level doesn't show. Above that, `related` stays as an app from
+    /// before it copies it (or the two would rewrite the copy in turn): the ids name nothing in the child's vault.
     pub fn child_copy(&self, vault: Hex, item: Hex, level: crate::api::Contents) -> Item {
         let mut c = self.clone();
         c.files.clear();
@@ -326,6 +339,7 @@ impl Item {
             c.password_since = None;
             c.passkeys.clear();
             c.extra.clear();
+            c.related.clear();
             // A dismissed expiry names its date.
             c.watchtower_exclusions.retain(|x| !x.contains(':'));
             // What names only shows of a field is its label and kind, never a value (`organize::blind`).
@@ -340,8 +354,8 @@ impl Item {
 
     /// What leaves an account when an item is shared (a link, someone's inbox):
     /// its current fields, without password history, earlier versions, passkey
-    /// private keys, attachment keys, flags other than hidden notes, or unknown
-    /// fields (`extra`, which a newer client may have used for anything).
+    /// private keys, attachment keys, flags other than hidden notes, related
+    /// items, or unknown fields (`extra`, which a newer client may have used for anything).
     pub fn shareable(&self) -> Item {
         Item {
             kind: self.kind.clone(),
@@ -567,6 +581,14 @@ impl Item {
         let key = |p: &Passkey| p.credential_id.0.clone();
         out.extend(new.passkeys.iter().filter(|p| !old.passkeys.iter().any(|o| key(o) == key(p))).map(|p| format!("Passkey for {} added", p.rp_id)));
         out.extend(old.passkeys.iter().filter(|p| !new.passkeys.iter().any(|n| key(n) == key(p))).map(|p| format!("Passkey for {} removed", p.rp_id)));
+        let ids = |it: &Item| it.related.iter().copied().collect::<std::collections::BTreeSet<Hex>>();
+        let (was, is) = (ids(old), ids(new));
+        match (is.difference(&was).count(), was.difference(&is).count()) {
+            (0, 0) => {}
+            (1, 0) => out.push("Related item added".into()),
+            (0, 1) => out.push("Related item removed".into()),
+            _ => out.push("Related items changed".into()),
+        }
         if out.is_empty() {
             out.push("Edited".into());
         }
@@ -643,8 +665,8 @@ impl Item {
     /// What an editor's save makes of this item: its editable fields from
     /// `next` (URLs and tags trimmed, empty ones and empty sections dropped, the
     /// exact-host setting), and everything else (attachments, passkeys, unknown
-    /// fields, Recently Deleted) as it is here. Attachments change only on their own, so an
-    /// editor open meanwhile can't drop a file another device just attached.
+    /// fields, Recently Deleted) as it is here. Attachments and related items change only on their
+    /// own, so an editor open meanwhile can't drop a file another device just attached.
     /// Pass the result to `edit` to keep this version in the history.
     pub fn edited(&self, next: Item) -> Item {
         let mut it = self.clone();
@@ -965,6 +987,15 @@ mod tests {
         assert!(it.is_trashed() && it.was_archived());
         it.untrash();
         assert!(it.archived);
+    }
+
+    #[test]
+    fn related_passes_over_what_isnt_an_id() {
+        let good = Hex([7; 16]);
+        for (json, want) in [(format!(r#"["x", 5, null, "{good}", "{good}00"]"#), vec![good]), ("null".into(), vec![]), (r#"{"a":1}"#.into(), vec![]), ("7".into(), vec![])] {
+            let it: Item = serde_json::from_str(&format!(r#"{{"kind":"login","title":"a","related":{json}}}"#)).unwrap();
+            assert_eq!(it.related, want, "{json}");
+        }
     }
 
     #[test]

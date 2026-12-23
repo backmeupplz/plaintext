@@ -77,6 +77,7 @@ fun ItemEditor(r: Route.Edit) {
         if (busy) return
         busy = true
         error = null
+        if (model.linkFound) model.dropLink()
         val data = d
         val item = r.item
         val e = model.epoch
@@ -132,6 +133,8 @@ fun ItemEditor(r: Route.Edit) {
     // The item's website, for the generator's history.
     val site = d.urls.firstOrNull { it.isNotBlank() } ?: ""
     BackHandler { if (scanning) scanning = false else back() }
+    // An item link was opened: its item shows once this closes, so the same question.
+    LaunchedEffect(model.linkFound) { if (model.linkFound) { scanning = false; if (r.fresh && !busy) confirmDiscard = true else back() } }
 
     if (scanning) {
         Screen(t("Scan QR code"), onBack = { scanning = false }, close = true) { m ->
@@ -207,10 +210,10 @@ fun ItemEditor(r: Route.Edit) {
         )
     }
     if (confirmDiscard) AlertDialog(
-        onDismissRequest = { confirmDiscard = false },
+        onDismissRequest = { confirmDiscard = false; if (model.linkFound) model.dropLink() },
         title = { Text(t("Discard your changes?")) },
         confirmButton = { TextButton(onClick = { confirmDiscard = false; close() }) { Text(t("Discard changes"), color = P.danger) } },
-        dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text(t("Keep editing")) } },
+        dismissButton = { TextButton(onClick = { confirmDiscard = false; if (model.linkFound) model.dropLink() }) { Text(t("Keep editing")) } },
     )
 }
 

@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -50,7 +52,10 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Star
@@ -83,6 +88,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -96,6 +102,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import uniffi.plaintext_ffi.FileData
 import uniffi.plaintext_ffi.ItemData
+import uniffi.plaintext_ffi.ItemSummary
 import uniffi.plaintext_ffi.PasskeyData
 import uniffi.plaintext_ffi.Role
 import uniffi.plaintext_ffi.VaultInfo
@@ -160,6 +167,7 @@ fun ItemDetail(ref: ItemRef) {
                     IconButton(onClick = { more = true }) { Icon(Icons.Rounded.MoreVert, t("More actions")) }
                     DropdownMenu(more, { more = false }) {
                         DropdownMenuItem({ Text(t("Share…")) }, { more = false; sharing = true }, leadingIcon = { Icon(Icons.Rounded.Share, null) })
+                        DropdownMenuItem({ Text(t("Copy item link")) }, { more = false; model.copyLink(ref) }, leadingIcon = { Icon(Icons.Rounded.Link, null) })
                         if (canEdit) DropdownMenuItem({ Text(t("Move to vault…")) }, { more = false; moving = true })
                         if (canEdit) DropdownMenuItem({ Text(if (data.archived) t("Unarchive") else t("Archive")) }, { more = false; model.setFlags(ref, data.favorite, !data.archived) }, leadingIcon = { Icon(Icons.Rounded.Archive, null) }, enabled = !flagging)
                         if (canEdit) DropdownMenuItem({ Text(t("Delete"), color = P.danger) }, { more = false; model.delete(ref, data.title) }, leadingIcon = { Icon(Icons.Rounded.Delete, null, tint = P.danger) })
@@ -181,6 +189,7 @@ fun ItemDetail(ref: ItemRef) {
             if (watch != null || model.breached[ref.key] != null) WatchNotes(watch, model.breached[ref.key], if (canEdit) ({ model.dismiss(it, ref, data.title, true) }) else null)
 
             ItemFields(data) { large = it }
+            Related(ref, canEdit)
             Attachments(ref, data, canEdit)
             Passkeys(ref, canEdit)
             if (data.passwordHistory.isNotEmpty()) {
@@ -312,6 +321,66 @@ private fun WifiCodeCard(data: ItemData) {
             }
         }
     }
+}
+
+/** The items that belong with this one (UI.md "Item detail"), each opening on a tap, and where the item can be changed,
+ *  taken off, and more added. */
+@Composable
+private fun Related(ref: ItemRef, canEdit: Boolean) {
+    val model = LocalContext.current.model
+    val items = remember(ref, model.version) { model.core.relatedItems(ref.account, ref.vault, ref.item) }
+    var picking by remember(ref) { mutableStateOf(false) }
+    if (items.isEmpty() && !canEdit) return
+    Text(t("Related items"), color = P.muted, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
+    Group {
+        items.forEach { s ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ItemLine(s, Modifier.weight(1f)) { model.push(Route.Item(s.ref)) }
+                if (canEdit) IconButton(onClick = { model.setRelated(ref, s.id, false) }, enabled = "related/${ref.key}/${s.id}" !in model.running) {
+                    Icon(Icons.Rounded.Close, t("Remove {name} from related items", "name" to s.title.ifEmpty { t("Untitled") }), tint = P.muted)
+                }
+            }
+        }
+        if (canEdit) Row(Modifier.fillMaxWidth().clickable { picking = true }.heightIn(min = 52.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Icon(Icons.Rounded.Add, null, tint = P.accent)
+            Text(t("Add related item"), color = P.accent)
+        }
+    }
+    if (picking) RelatedPicker(ref, items) { picking = false }
+}
+
+@Composable
+private fun ItemLine(s: ItemSummary, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Row(modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 56.dp).padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        ItemTile(s.title, s.brand, s.accountId, s.iconHost, 32)
+        Column {
+            Text(s.title.ifEmpty { t("Untitled") }, color = P.fg, style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(s.subtitle.ifEmpty { kindName(s.kind) }, color = P.muted, style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.ContentOrLtr), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** Pick another item of the same vault to show on this one's page. */
+@Composable
+private fun RelatedPicker(ref: ItemRef, related: List<ItemSummary>, onDismiss: () -> Unit) {
+    val model = LocalContext.current.model
+    var query by remember { mutableStateOf("") }
+    val items = remember(query, model.version) { model.core.items(ref.account, ref.vault, query, false).filter { s -> s.id != ref.item && related.none { it.id == s.id } } }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(t("Add related item")) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(t("Pick an item in the same vault. Each will show the other on its page."), color = P.muted)
+                Field(t("Search"), query, { query = it })
+                if (items.isEmpty()) Text(if (query.isEmpty()) t("This vault has no other items to add.") else t("No matches"), color = P.muted)
+                LazyColumn(Modifier.heightIn(max = 320.dp)) {
+                    items(items, key = { it.id }) { s -> ItemLine(s) { onDismiss(); model.setRelated(ref, s.id, true) } }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(t("Cancel")) } },
+    )
 }
 
 /** Rows grouped on a surface card, as in a settings list. */

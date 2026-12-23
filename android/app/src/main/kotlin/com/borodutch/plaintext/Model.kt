@@ -7,6 +7,7 @@ import android.provider.Settings
 import android.util.Log
 import android.security.keystore.KeyPermanentlyInvalidatedException
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -34,6 +35,7 @@ import uniffi.plaintext_ffi.ImportResult
 import uniffi.plaintext_ffi.InboxEntry
 import uniffi.plaintext_ffi.ItemData
 import uniffi.plaintext_ffi.ItemKey
+import uniffi.plaintext_ffi.ItemLink
 import uniffi.plaintext_ffi.ItemSummary
 import uniffi.plaintext_ffi.LeaveCheck
 import uniffi.plaintext_ffi.LoginResult
@@ -50,6 +52,7 @@ import uniffi.plaintext_ffi.WatchItem
 import uniffi.plaintext_ffi.breachCount
 import uniffi.plaintext_ffi.feedback
 import uniffi.plaintext_ffi.itemKinds
+import uniffi.plaintext_ffi.itemLink
 import uniffi.plaintext_ffi.itemTemplate
 import uniffi.plaintext_ffi.newItemId
 import uniffi.plaintext_ffi.sessionId
@@ -103,7 +106,8 @@ enum class Tab { Items, Watchtower, Inbox, Settings }
 /** Screens pushed over the tabs. */
 sealed interface Route {
     data class Item(val ref: ItemRef) : Route
-    data class Edit(val account: String, val vault: String, val item: String?, val data: ItemData) : Route {
+    /** [fresh]: it opens with something nobody has saved yet (a password Autofill caught), typed or not. */
+    data class Edit(val account: String, val vault: String, val item: String?, val data: ItemData, val fresh: Boolean = false) : Route {
         /** The half-filled form and a new item's id, kept here rather than in the editor so a rotation or a fold that
          *  moves the editor between a dialog and the screen keeps them. In memory only, never in saved state. */
         var draft by mutableStateOf(data)
@@ -388,6 +392,75 @@ class Model(val context: Context) {
     fun open(r: Route) { stack.clear(); stack.add(r) }
     fun select(t: Tab) { tab = t; stack.clear() }
     fun pop() { if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) }
+
+    // ----- Item links and related items (DESIGN "Related items and item links") -----
+
+    /** An item link opened from anywhere, until an unlock and a closed editor let it show its item ([followLink]). */
+    var link by mutableStateOf<String?>(null)
+    /** [link]'s item is here and waits for the editor to close, which asks about its changes first. */
+    var linkFound by mutableStateOf(false)
+    /** A sync is looking for [link]'s item. */
+    private var finding = false
+    /** Open sheets and dialogs that mustn't go: work is running in them, or they show something once ([HoldLinks]). */
+    var holding by mutableIntStateOf(0)
+    /** An editor, the steps of adding an account, or a sheet that mustn't go: a link waits for it to close. */
+    val linkWaits get() = holding > 0 || stack.any { it is Route.Edit || it == Route.AddAccount }
+
+    /** An item link was opened: any page or program can do that, so all it does is show the item, after the unlock when locked. */
+    fun openLink(l: String) {
+        if (core.openItemLink(l) is ItemLink.Invalid) say(t("That isn’t a link to an item in Plaintext.")) else link = l
+    }
+
+    fun dropLink() { link = null; linkFound = false }
+
+    /** Shows [link]'s item, once nothing holds it up ([Root]). Nothing is asked to close for one that isn't here. */
+    fun followLink() {
+        val l = link ?: return
+        if (locked || onboarding || finding) return
+        (core.openItemLink(l) as? ItemLink.Found)?.let {
+            if (linkWaits) { linkFound = true; return }
+            dropLink()
+            return showItem(it.item)
+        }
+        finding = true
+        scope.launch {
+            // It may be newer than what this phone has.
+            try {
+                syncAll()
+                while (syncing) delay(100)
+            } finally { finding = false }
+            // Locked meanwhile: after the unlock.
+            if (locked) return@launch
+            // Another link opened meanwhile is looked for in turn.
+            if (link == l && core.openItemLink(l) !is ItemLink.Found) {
+                dropLink()
+                return@launch say(t("That link’s item isn’t in your vaults here. It may have been deleted or moved, or its vault isn’t shared with you."))
+            }
+            followLink()
+        }
+    }
+
+    /** Shows an item wherever it is, in the list that has it. */
+    private fun showItem(s: ItemSummary) {
+        endSelection()
+        tab = Tab.Items
+        if (items.none { it.ref == s.ref }) {
+            query = ""
+            choose(if (s.trashed > 0uL) Filter.Trash else if (s.archived) Filter.Archive else Filter.All)
+        }
+        open(Route.Item(s.ref))
+    }
+
+    fun copyLink(ref: ItemRef) {
+        Clipboard.copy(context, itemLink(ref.vault, ref.item), sensitive = false, seconds = 0, scope = scope)
+        flash(t("Link copied. It opens this item only for people who already have its vault."), long = true)
+    }
+
+    /** Link another item of the same vault to this one, or take the link off. */
+    fun setRelated(ref: ItemRef, other: String, on: Boolean) = act("related/${ref.key}/$other") {
+        call { it.setRelated(ref.account, ref.vault, ref.item, listOf(other), on) }
+        reload()
+    }
 
     // ----- Import -----
 
@@ -1402,11 +1475,11 @@ class Model(val context: Context) {
         login?.let { (i, d) ->
             d.password = s.password
             if (sibling) d.urls = d.urls + s.target
-            push(Route.Edit(i.accountId, i.vaultId, i.id, d))
+            push(Route.Edit(i.accountId, i.vaultId, i.id, d, fresh = true))
             return
         }
         val (a, v) = newItemTarget() ?: return say(t("There's no vault you can add items to yet."))
-        push(Route.Edit(a, v, null, itemTemplate("login").apply { title = s.title; username = s.username; password = s.password; urls = listOf(s.target) }))
+        push(Route.Edit(a, v, null, itemTemplate("login").apply { title = s.title; username = s.username; password = s.password; urls = listOf(s.target) }, fresh = true))
     }
 
     fun edit(ref: ItemRef) {

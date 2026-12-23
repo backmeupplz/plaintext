@@ -32,9 +32,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -196,12 +199,27 @@ fun Note(text: String, color: Color = P.warn, icon: ImageVector = Icons.Rounded.
     }
 }
 
+/** While [on], an item link opened meanwhile waits ([Model.linkWaits]): showing its item would take this sheet or dialog
+ *  away, with work running in it or something it shows only once. */
+@Composable
+fun HoldLinks(on: Boolean) {
+    val model = LocalContext.current.model
+    // Until it closes, not until the work ends: an error shows in it too.
+    var held by remember { mutableStateOf(on) }
+    if (on) held = true
+    if (held) DisposableEffect(Unit) {
+        model.holding++
+        onDispose { model.holding-- }
+    }
+}
+
 /** A sheet that can't be swiped, tapped or backed away while [held]: its work's answer, or error, shows in it. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun heldSheetState(held: () -> Boolean): SheetState {
     // One check for the sheet's life: a new one would rebuild the state, and the sheet would hide and slide back.
     val h by rememberUpdatedState(held)
+    HoldLinks(held())
     return rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = remember { { v: SheetValue -> v != SheetValue.Hidden || !h() } })
 }
 

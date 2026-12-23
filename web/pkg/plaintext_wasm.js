@@ -818,6 +818,25 @@ export class Account {
         return ret;
     }
     /**
+     * See `linked`, as JSON.
+     * @param {string} link
+     * @returns {string | undefined}
+     */
+    linked(link) {
+        const ptr0 = passStringToWasm0(link, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.account_linked(this.__wbg_ptr, ptr0, len0);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        let v2;
+        if (ret[0] !== 0) {
+            v2 = getStringFromWasm0(ret[0], ret[1]);
+            wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+        }
+        return v2;
+    }
+    /**
      * See `links`, as JSON.
      * @returns {Promise<string>}
      */
@@ -1205,6 +1224,41 @@ export class Account {
         }
         const ret = wasm.account_putItem(this.__wbg_ptr, ptr0, len0, ptr1, len1, val4, ptr2, len2);
         return ret;
+    }
+    /**
+     * See `related`, as JSON.
+     * @param {string} vault
+     * @param {string} id
+     * @returns {string}
+     */
+    related(vault, id) {
+        let deferred4_0;
+        let deferred4_1;
+        try {
+            let ptr0, len0, ptr1, len1;
+            try {
+                ptr0 = passStringToWasm0(vault, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+                len0 = WASM_VECTOR_LEN;
+                ptr1 = passStringToWasm0(id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+                len1 = WASM_VECTOR_LEN;
+            } catch (e) {
+                if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+                if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+                throw e;
+            }
+            const ret = wasm.account_related(this.__wbg_ptr, ptr0, len0, ptr1, len1);
+            var ptr3 = ret[0];
+            var len3 = ret[1];
+            if (ret[3]) {
+                ptr3 = 0; len3 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred4_0 = ptr3;
+            deferred4_1 = len3;
+            return getStringFromWasm0(ptr3, len3);
+        } finally {
+            wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
+        }
     }
     /**
      * See `remove_child`.
@@ -1770,6 +1824,33 @@ export class Account {
             throw e;
         }
         const ret = wasm.account_setFlags(this.__wbg_ptr, ptr0, len0, ptr1, len1, val3, val4);
+        return ret;
+    }
+    /**
+     * See `set_related`.
+     * @param {string} vault
+     * @param {string} id
+     * @param {string[]} others
+     * @param {boolean} on
+     * @returns {Promise<void>}
+     */
+    setRelated(vault, id, others, on) {
+        const val4 = +on;
+        let ptr0, len0, ptr1, len1, ptr2, len2;
+        try {
+            ptr0 = passStringToWasm0(vault, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = passArrayJsValueToWasm0(others, wasm.__wbindgen_malloc);
+            len2 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr2) { wasm.__externref_drop_slice(ptr2, len2); wasm.__wbindgen_free(ptr2, len2 * 4, 4); }
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.account_setRelated(this.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2, val4);
         return ret;
     }
     /**
@@ -2876,6 +2957,18 @@ export function insecureUrl(url) {
 }
 
 /**
+ * Whether this is an item link, in either form.
+ * @param {string} link
+ * @returns {boolean}
+ */
+export function isItemLink(link) {
+    const ptr0 = passStringToWasm0(link, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.isItemLink(ptr0, len0);
+    return ret !== 0;
+}
+
+/**
  * Whether `code` is one a new device shows to be signed in from here, for the scanner.
  * @param {string} code
  * @returns {boolean}
@@ -2944,6 +3037,37 @@ export function itemKinds() {
     } finally {
         wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
     }
+}
+
+/**
+ * *Copy item link* (UI.md): the address that opens an item, in the web app at `page` or, without it, in the apps.
+ * @param {string | null | undefined} page
+ * @param {string} vault
+ * @param {string} id
+ * @returns {string | undefined}
+ */
+export function itemLink(page, vault, id) {
+    let ptr0, len0, ptr1, len1, ptr2, len2;
+    try {
+        ptr0 = isLikeNone(page) ? 0 : passStringToWasm0(page, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passStringToWasm0(vault, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len1 = WASM_VECTOR_LEN;
+        ptr2 = passStringToWasm0(id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len2 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+        throw e;
+    }
+    const ret = wasm.itemLink(ptr0, len0, ptr1, len1, ptr2, len2);
+    let v4;
+    if (ret[0] !== 0) {
+        v4 = getStringFromWasm0(ret[0], ret[1]);
+        wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+    }
+    return v4;
 }
 
 /**

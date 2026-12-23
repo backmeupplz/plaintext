@@ -37,6 +37,7 @@
     <string name="t_8577cafbeb48">Tambahkan lampiran</string>
     <string name="t_039c63152c67">Tambahkan kolom</string>
     <string name="t_ef0b752c71bf">Tambah item baru</string>
+    <string name="t_9a817cb097b6">Tambahkan item terkait</string>
     <string name="t_f2cd7c777e16">Tambahkan bagian</string>
     <string name="t_5dfbd9ba8ed9">Tambahkan ke Favorit</string>
     <string name="t_cb9082a114f4">Tambahkan situs web</string>
@@ -141,6 +142,7 @@
     <string name="t_af74f7c5362a">Salin</string>
     <string name="t_2b15050dcf26">Salin sebagai teks</string>
     <string name="t_96a4db811cb8">Salin undangan</string>
+    <string name="t_52e2e4ba3bdf">Salin tautan item</string>
     <string name="t_2f84eea5d45d">Salin tautan</string>
     <string name="t_3a1e913dba1a">Salin kode sekali pakai</string>
     <string name="t_cda3abab4f3a">Salin kata sandi</string>
@@ -425,6 +427,7 @@
     <string name="t_f0bd1434fc27">Kunci lisensi</string>
     <string name="t_2c1b95986d39">Dilisensikan kepada</string>
     <string name="t_d0517071aa37">Tautan</string>
+    <string name="t_d36292b7ae5a">Tautan disalin. Tautan ini membuka item ini hanya untuk orang yang sudah memiliki brankasnya.</string>
     <string name="t_35860051e668">Tautan dihapus</string>
     <string name="t_d42e5e86a5fe">Halaman tautan</string>
     <string name="t_2be4a1bdf915">Tautan tanpa judul</string>
@@ -505,6 +508,7 @@
     <string name="t_f4e12416c6b8">Tidak ada item</string>
     <string name="t_4eeecae294d4">Belum ada info masuk dengan kode sekali pakai yang disimpan untuk {name}. Cari untuk mengisi info masuk lain.</string>
     <string name="t_982419b33724">Tidak ada aplikasi email yang terbuka, jadi alamat dan detailnya disalin: tempel ke email.</string>
+    <string name="t_cd0af6cfca75">Tidak ada yang cocok</string>
     <string name="t_ca7d9e54b112">Tanpa kunci sandi</string>
     <string name="t_50224ddd712e">Tanpa kursi</string>
     <string name="t_0ebedf366f8e">Saat ini tidak ada tautan berbagi yang terbuka. Untuk membuatnya, buka sebuah item lalu pilih Bagikan.</string>
@@ -590,6 +594,7 @@
     <string name="t_d65472b09f41">Titik</string>
     <string name="t_40f073237966">Pribadi</string>
     <string name="t_77064d526523">Telepon</string>
+    <string name="t_329339f39497">Pilih item di brankas yang sama. Masing-masing akan menampilkan yang lain di halamannya.</string>
     <string name="t_5c7c522110b7">Pilih setidaknya satu item untuk agen turunan.</string>
     <string name="t_e2e7e00c61f6">Pilih setidaknya satu brankas untuk agen.</string>
     <string name="t_cc561c1ef1b3">Pilih server yang menyimpan brankas terenkripsi Anda. Anda dapat menambahkan akun di server lain nanti.</string>
@@ -648,6 +653,10 @@
     <string name="t_5d84035bddc9">Tolak proses masuk yang disetujui di halaman server</string>
     <string name="t_f0051e5c8796">Tolak halaman persetujuan?</string>
     <string name="t_1f898da48282">Email terdaftar</string>
+    <string name="t_1ccfc2616a0d">Item terkait ditambahkan</string>
+    <string name="t_5d4fa0e36477">Item terkait dihapus</string>
+    <string name="t_3567847da824">Item terkait</string>
+    <string name="t_d5a28e680b5d">Beberapa item terkait diubah</string>
     <string name="t_e963907dac5c">Hapus</string>
     <string name="t_7ba5ac8c7dd5">Hapus agen</string>
     <string name="t_f4e036059f93">Hapus kolom</string>
@@ -659,6 +668,7 @@
     <string name="t_023b28c09513">Hapus tag “{tag}”?</string>
     <string name="t_585740a39783">Hapus situs web</string>
     <string name="t_df7193a589dc">Hapus {name}</string>
+    <string name="t_fa8559c5ed14">Hapus {name} dari item terkait</string>
     <string name="t_b085591b6ff2">Keluarkan {name}?</string>
     <string name="t_5d16db35e0b0">Dihapus dari Favorit</string>
     <string name="t_122ea8638f1b">{name} dihapus</string>
@@ -863,6 +873,8 @@
     <string name="t_b0fb8be6f9f6">Itu bukan pengaturan kode sekali pakai.</string>
     <string name="t_751d9fd73207">Itu bukan alamat server. Ketik domain, alamat IP, atau nama Tailscale.</string>
     <string name="t_3d0e8cedd0f5">Itu bukan pengaturan kode sekali pakai yang valid.</string>
+    <string name="t_9fd694eaf05b">Itu bukan tautan ke item di Plaintext.</string>
+    <string name="t_6ffce346294d">Item dari tautan itu tidak ada di brankas Anda di sini. Mungkin item itu sudah dihapus atau dipindahkan, atau brankasnya tidak dibagikan kepada Anda.</string>
     <string name="t_7fd1da3f8d4b">Info masuk itu tidak memiliki nama pengguna atau kata sandi.</string>
     <string name="t_08d0a4766346">Pengaturan kode sekali pakai itu tidak valid.</string>
     <string name="t_476c1bd13d09">Ini membuka halaman di server Anda di browser, yang akan meminta kunci keamanan Anda. Lalu kembali ke sini dan lanjutkan. Setujui hanya proses masuk yang baru saja Anda mulai sendiri. Karena halaman itu bisa saja dikirimkan kepada Anda oleh orang lain, ponsel ini akan meminta kunci keamanan lagi pada proses masuk berikutnya.</string>
@@ -977,6 +989,7 @@
     <string name="t_cad9c4dace88">Ini akan mengeluarkan Anda dan agen Anda dari brankas. Jika tidak ada orang lain yang memakainya, brankas ini dihapus beserta seluruh isinya.</string>
     <string name="t_1e2922868b61">Brankas ini tidak dapat dibagikan: brankas ini menyimpan info masuk akun Plaintext Anda, beserta kunci rahasianya.</string>
     <string name="t_bd0299a63ac9">Brankas ini berubah sementara itu. Coba lagi.</string>
+    <string name="t_02a5d006ecb4">Brankas ini tidak memiliki item lain untuk ditambahkan.</string>
     <string name="t_da8cd8beacda">Brankas ini dibagikan lagi kepada Anda. Sinkronkan untuk melihat apakah perubahan ini dapat dikirim.</string>
     <string name="t_3f0c26659f3f">Brankas ini tidak dibagikan oleh pemilik agen ini, jadi agen tidak memercayainya.</string>
     <string name="t_22dbc634c4d1">Versi ini tidak dapat dibaca.</string>

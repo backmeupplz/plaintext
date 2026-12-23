@@ -69,6 +69,7 @@ public partial class App : Application
             return;
         }
         window = w;
+        RegisterLinks();
         // A settings write nothing else caught (a full disk, say) goes on the banner instead of closing the app. Anything
         // else still ends it, rather than leave the window in a state nothing expected (a lock cut short, say). Only
         // synchronous event handlers (Settings' lists and switches) reach this: an async void one ends the process before
@@ -80,10 +81,47 @@ public partial class App : Application
             w.Model.Show(new UserError(L("Plaintext couldn't save its settings. Check that the disk has free space, then try again."))
 );
         };
-        instance.Activated += (_, _) => w.DispatcherQueue.TryEnqueue(w.Raise);
+        instance.Activated += (_, e) =>
+        {
+            var link = LinkIn(e);
+            w.DispatcherQueue.TryEnqueue(() => { w.Raise(); if (link != null) w.OpenLink(link); });
+        };
         // Started by Windows for a passkey: the window shows only if the operation needs it.
-        var forPasskey = Environment.GetCommandLineArgs().Contains("-PluginActivated");
+        var forPasskey = Passkeys.Packaged() && Environment.GetCommandLineArgs().Contains("-PluginActivated");
         Passkeys.Start(w, forPasskey);
         if (!forPasskey) w.Activate();
+        if (LinkIn(AppInstance.GetCurrent().GetActivatedEventArgs()) is { } first) w.OpenLink(first);
+    }
+
+    /// <summary>The item link the app was started with: Windows hands it to the MSIX as a link, and to the portable zip as an argument (<see cref="RegisterLinks"/>).</summary>
+    static string? LinkIn(AppActivationArguments? a)
+    {
+        try
+        {
+            return a?.Data switch
+            {
+                Windows.ApplicationModel.Activation.IProtocolActivatedEventArgs p => p.Uri.OriginalString,
+                Windows.ApplicationModel.Activation.ILaunchActivatedEventArgs l => Model.LinkIn(l.Arguments ?? ""),
+                _ => null,
+            };
+        }
+        catch (Exception) { return "plaintext:"; } // not even an address: said like any other that isn't an item link
+    }
+
+    /// <summary>plaintext:// links open this copy of the portable zip, for this Windows user. The MSIX's manifest says so itself.</summary>
+    static void RegisterLinks()
+    {
+        if (Passkeys.Packaged()) return;
+        try
+        {
+            using var scheme = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Classes\plaintext");
+            using var open = scheme.CreateSubKey(@"shell\open\command");
+            var command = $"\"{Environment.ProcessPath}\" \"%1\"";
+            if (open.GetValue(null) as string == command) return;
+            scheme.SetValue(null, "URL:Plaintext");
+            scheme.SetValue("URL Protocol", "");
+            open.SetValue(null, command);
+        }
+        catch (Exception) { /* a policy-locked key: links then just don't open here */ }
     }
 }

@@ -474,7 +474,8 @@ fn site_of(d: &ItemData) -> String {
 
 /// The editor. Save stays in the header bar; leaving with changes asks first.
 pub fn editor(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>, account: String, vault: String, item: Option<String>, data: ItemData) {
-    let original = data.clone();
+    // What the item is now: Watchtower's *Change* opens with a new password already in it.
+    let original = item.clone().and_then(|i| model.core.item(account.clone(), vault.clone(), i).ok()).unwrap_or_else(|| data.clone());
     open_editor(parent.as_ref(), model, account, vault, item, data, original, None);
 }
 
@@ -859,9 +860,10 @@ fn open_editor(parent: &gtk::Widget, model: &Rc<Model>, account: String, vault: 
     let busy = Rc::new(Cell::new(false));
     dialog.set_can_close(false);
     {
-        let (d2, original, busy) = (d.clone(), original.clone(), busy.clone());
+        let (d2, original, busy, m) = (d.clone(), original.clone(), busy.clone(), model.clone());
+        let asking = Rc::new(Cell::new(false));
         dialog.connect_close_attempt(move |dlg| {
-            if busy.get() {
+            if busy.get() || asking.get() {
                 return;
             }
             let mut now = d2.borrow().clone();
@@ -876,7 +878,17 @@ fn open_editor(parent: &gtk::Widget, model: &Rc<Model>, account: String, vault: 
             a.set_response_appearance("discard", adw::ResponseAppearance::Destructive);
             a.set_close_response("keep");
             let dlg2 = dlg.clone();
-            a.connect_response(Some("discard"), move |_, _| dlg2.force_close());
+            asking.set(true);
+            let (asked, m) = (asking.clone(), m.clone());
+            a.connect_response(None, move |_, r| {
+                asked.set(false);
+                if r == "discard" {
+                    dlg2.force_close();
+                } else if !m.finding.get() {
+                    // An item link asked: it isn't wanted after all.
+                    m.link.take();
+                }
+            });
             a.present(Some(dlg));
         });
     }
@@ -967,6 +979,13 @@ fn open_editor(parent: &gtk::Widget, model: &Rc<Model>, account: String, vault: 
         })),
     ));
     dialog.add_controller(ctrl);
+    // An item link opened meanwhile shows its item once this has closed.
+    *model.editor.borrow_mut() = dialog.downgrade();
+    let m = model.clone();
+    dialog.connect_closed(move |_| {
+        *m.editor.borrow_mut() = Default::default();
+        m.follow_link();
+    });
     dialog.present(Some(parent));
     title.grab_focus();
 }

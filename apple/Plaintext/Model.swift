@@ -256,6 +256,17 @@ final class AppModel: ObservableObject {
     @Tracked var agents: [String: [AgentInfo]] = [:]
     /// An approval's notification was tapped: Home opens the Inbox (after the unlock, when locked).
     @Tracked var showInbox = false
+    /// An item link opened from anywhere (DESIGN "Related items and item links"), until an unlock and a closed editor let
+    /// it show its item.
+    @Tracked var itemLink: String? = nil
+    /// `itemLink`'s item is here and waits for the editor to close, which asks about its changes first.
+    @Tracked var linkFound = false
+    /// A sync is looking for `itemLink`'s item.
+    private var finding = false
+    /// Open sheets an item link waits for (`staysOpen`, `holdsLinks`).
+    @Tracked var holding: Set<UUID> = []
+    /// An item to show is not in the phone's tab in view (a link's, one related to Watchtower's): Home goes to Items.
+    @Tracked var showItems = false
     /// Passwords found in breaches (by item key), once the check ran.
     @Tracked var breached: [String: UInt64] = [:]
     /// `breached` is a finished check's (none found is a result too), though the list of breached sites may not have come.
@@ -759,6 +770,7 @@ final class AppModel: ObservableObject {
         dragging = nil
         searchHeld = false
         editor = nil
+        holding = []
         toast = nil
         #if os(macOS)
         // Now, not once `locked` is seen to change: Quick Access opened by the very shortcut that found the idle time over
@@ -1243,6 +1255,68 @@ final class AppModel: ObservableObject {
         if !items.contains(where: { $0.key == id }) { nav = .all }
         #endif
         selection = id
+    }
+
+    /// Shows an item wherever it is, Archive and Recently Deleted included, in the list that has it.
+    func show(item s: ItemSummary) {
+        endSelection(keepOne: false)
+        if !(navIsList || nav == .trash) || !items.contains(where: { $0.key == s.key }) {
+            query = ""
+            nav = s.trashed > 0 ? .trash : s.archived ? .archive : .all
+        }
+        selection = s.key
+        showItems = true
+    }
+
+    /// An item link was opened (`onOpenURL`): any page or program can do that, so all it does is show the item, after the
+    /// unlock when locked.
+    func openLink(_ link: String) {
+        if case .invalid = core.openItemLink(link: link) { return banner = t("That isn’t a link to an item in Plaintext.") }
+        itemLink = link
+    }
+
+    func dropLink() {
+        itemLink = nil
+        linkFound = false
+    }
+
+    /// Shows `itemLink`'s item. An open editor is asked to close first (`ItemEditor`), and nothing is for an item that
+    /// isn't here.
+    func followLink() {
+        guard let link = itemLink, !locked, holding.isEmpty, !finding else { return }
+        if case .found(let s) = core.openItemLink(link: link) {
+            guard editor == nil else { return linkFound = true }
+            dropLink()
+            Task { show(item: s) }
+            return
+        }
+        finding = true
+        Task {
+            // It may be newer than what this device has.
+            while syncing { try? await Task.sleep(for: .milliseconds(100)) }
+            await syncAll()
+            finding = false
+            // Locked meanwhile: after the unlock.
+            guard !locked else { return }
+            // Another link opened meanwhile is looked for in turn.
+            if itemLink == link, case .unknown = core.openItemLink(link: link) {
+                dropLink()
+                return banner = t("That link’s item isn’t in your vaults here. It may have been deleted or moved, or its vault isn’t shared with you.")
+            }
+            followLink()
+        }
+    }
+
+    /// Link another item of the same vault to this one, or take the link off.
+    func setRelated(_ ref: ItemRef, _ other: ItemSummary, _ on: Bool) {
+        Task {
+            saving += 1
+            defer { saving -= 1 }
+            do {
+                try await call { try $0.setRelated(account: ref.account, vault: ref.vault, id: ref.item, others: [other.id], on: on) }
+                reload()
+            } catch { show(error) }
+        }
     }
 
     /// The list's items in the order it shows them: Favorites first in All items without a search.

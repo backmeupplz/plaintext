@@ -37,6 +37,7 @@
     <string name="t_8577cafbeb48">Adicionar anexo</string>
     <string name="t_039c63152c67">Adicionar campo</string>
     <string name="t_ef0b752c71bf">Adicionar itens novos</string>
+    <string name="t_9a817cb097b6">Adicionar item relacionado</string>
     <string name="t_f2cd7c777e16">Adicionar seção</string>
     <string name="t_5dfbd9ba8ed9">Adicionar aos Favoritos</string>
     <string name="t_cb9082a114f4">Adicionar site</string>
@@ -143,6 +144,7 @@
     <string name="t_af74f7c5362a">Copiar</string>
     <string name="t_2b15050dcf26">Copiar como texto</string>
     <string name="t_96a4db811cb8">Copiar convite</string>
+    <string name="t_52e2e4ba3bdf">Copiar link do item</string>
     <string name="t_2f84eea5d45d">Copiar link</string>
     <string name="t_3a1e913dba1a">Copiar código de uso único</string>
     <string name="t_cda3abab4f3a">Copiar senha</string>
@@ -433,6 +435,7 @@
     <string name="t_f0bd1434fc27">Chave de licença</string>
     <string name="t_2c1b95986d39">Licenciado para</string>
     <string name="t_d0517071aa37">Link</string>
+    <string name="t_d36292b7ae5a">Link copiado. Ele só abre este item para quem já tem o cofre dele.</string>
     <string name="t_35860051e668">Link apagado</string>
     <string name="t_d42e5e86a5fe">Página dos links</string>
     <string name="t_2be4a1bdf915">Link sem título</string>
@@ -517,6 +520,7 @@
     <string name="t_f4e12416c6b8">Nenhum item</string>
     <string name="t_4eeecae294d4">Ainda não há login com código de uso único salvo para {name}. Pesquise para preencher outro login.</string>
     <string name="t_982419b33724">Nenhum app de e-mail abriu, então o endereço e os detalhes foram copiados: cole-os em um e-mail.</string>
+    <string name="t_cd0af6cfca75">Nenhum resultado</string>
     <string name="t_ca7d9e54b112">Sem chave de acesso</string>
     <string name="t_50224ddd712e">Sem vaga</string>
     <string name="t_0ebedf366f8e">Não há links de compartilhamento abertos no momento. Para criar um, abra um item e escolha Compartilhar.</string>
@@ -603,6 +607,7 @@
     <string name="t_d65472b09f41">Pontos</string>
     <string name="t_40f073237966">Pessoal</string>
     <string name="t_77064d526523">Telefone</string>
+    <string name="t_329339f39497">Escolha um item do mesmo cofre. Cada um mostrará o outro na própria página.</string>
     <string name="t_5c7c522110b7">Escolha pelo menos um item para o agente filho.</string>
     <string name="t_e2e7e00c61f6">Escolha pelo menos um cofre para o agente.</string>
     <string name="t_cc561c1ef1b3">Escolha o servidor que vai guardar seus cofres criptografados. Você pode adicionar contas em outros servidores depois.</string>
@@ -663,6 +668,10 @@
     <string name="t_5d84035bddc9">Recusar entradas aprovadas na página do servidor</string>
     <string name="t_f0051e5c8796">Recusar a página de aprovação?</string>
     <string name="t_1f898da48282">E-mail cadastrado</string>
+    <string name="t_1ccfc2616a0d">Item relacionado adicionado</string>
+    <string name="t_5d4fa0e36477">Item relacionado removido</string>
+    <string name="t_3567847da824">Itens relacionados</string>
+    <string name="t_d5a28e680b5d">Itens relacionados alterados</string>
     <string name="t_e963907dac5c">Remover</string>
     <string name="t_7ba5ac8c7dd5">Remover agente</string>
     <string name="t_f4e036059f93">Remover campo</string>
@@ -674,6 +683,7 @@
     <string name="t_023b28c09513">Remover a tag “{tag}”?</string>
     <string name="t_585740a39783">Remover site</string>
     <string name="t_df7193a589dc">Remover {name}</string>
+    <string name="t_fa8559c5ed14">Remover {name} dos itens relacionados</string>
     <string name="t_b085591b6ff2">Remover {name}?</string>
     <string name="t_5d16db35e0b0">Removido dos Favoritos</string>
     <string name="t_122ea8638f1b">{name} foi removido</string>
@@ -886,6 +896,8 @@
     <string name="t_b0fb8be6f9f6">Isso não é uma configuração de código de uso único.</string>
     <string name="t_751d9fd73207">Isso não é um endereço de servidor. Digite um domínio, um endereço IP ou um nome do Tailscale.</string>
     <string name="t_3d0e8cedd0f5">Essa não é uma configuração de código de uso único válida.</string>
+    <string name="t_9fd694eaf05b">Isso não é um link para um item do Plaintext.</string>
+    <string name="t_6ffce346294d">O item desse link não está nos seus cofres aqui. Ele pode ter sido apagado ou movido, ou o cofre dele não está compartilhado com você.</string>
     <string name="t_7fd1da3f8d4b">Esse login não tem nome de usuário ou senha.</string>
     <string name="t_08d0a4766346">Essa configuração de código de uso único não é válida.</string>
     <string name="t_476c1bd13d09">Isso abre uma página do seu servidor no navegador, que pede sua chave de segurança. Depois volte aqui e continue. Só aprove uma entrada que você mesmo acabou de iniciar. Como essa página poderia ter sido enviada a você por outra pessoa, este celular vai pedir a chave de segurança de novo na próxima entrada.</string>
@@ -1003,6 +1015,7 @@
     <string name="t_cad9c4dace88">Isso tira você e seus agentes do cofre. Se mais ninguém o usar, ele será apagado com tudo o que tiver dentro.</string>
     <string name="t_1e2922868b61">Este cofre não pode ser compartilhado: ele guarda o login da sua conta Plaintext, com a chave secreta dela.</string>
     <string name="t_bd0299a63ac9">Este cofre mudou nesse meio-tempo. Tente de novo.</string>
+    <string name="t_02a5d006ecb4">Este cofre não tem outros itens para adicionar.</string>
     <string name="t_da8cd8beacda">Este cofre está compartilhado com você de novo. Sincronize para ver se estas alterações podem ser enviadas.</string>
     <string name="t_3f0c26659f3f">Este cofre não foi compartilhado pelo proprietário deste agente, então o agente não confia nele.</string>
     <string name="t_22dbc634c4d1">Não é possível ler esta versão.</string>

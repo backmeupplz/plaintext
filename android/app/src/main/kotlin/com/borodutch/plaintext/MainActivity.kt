@@ -36,11 +36,20 @@ class MainActivity : FragmentActivity() {
         enableEdgeToEdge()
         setContent { PlaintextTheme { Root() } }
         openInbox(intent)
+        // Not again when the system brings the app back with the intent that once started it.
+        if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) openLink(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         openInbox(intent)
+        openLink(intent)
+    }
+
+    /** An item link (`plaintext://item/…`), from any app or page. */
+    private fun openLink(i: Intent) {
+        val link = i.data?.takeIf { i.action == Intent.ACTION_VIEW } ?: return
+        model.openLink(link.toString())
     }
 
     /** An approval's notification ([Approvals]) opens the Inbox; once, so a recreated activity doesn't again. */

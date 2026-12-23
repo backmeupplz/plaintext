@@ -516,6 +516,22 @@ pub fn open() -> Res<S> {
     open_blind()
 }
 
+/// `open` for an item link: the current account when it has `vault`, else whichever other account unlocked in this
+/// terminal does (none is asked to unlock for it), unless one was named (`--account`).
+pub fn open_with(vault: &plaintext_client::plaintext_core::api::Hex) -> Res<S> {
+    let s = open()?;
+    if s.vaults.contains_key(vault) || PICK.get().is_some() || std::env::var("PLAINTEXT_AGENT_KEY").is_ok() {
+        return Ok(s);
+    }
+    let here = load_config()?.name();
+    for cfg in load_accounts()?.accounts.iter().filter(|c| c.name() != here) {
+        if unlocked(cfg).is_some() && let Ok(o) = open_for(cfg) && o.vaults.contains_key(vault) {
+            return Ok(o);
+        }
+    }
+    Ok(s)
+}
+
 /// `open` for an organizer agent too (DESIGN "Agents"): only for what never shows or uses contents.
 pub fn open_blind() -> Res<S> {
     let mut s = open_now()?;

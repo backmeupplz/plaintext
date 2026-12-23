@@ -24,13 +24,13 @@
 // filling and this page. Each call here picks the accounts up from there first, under a lock the background
 // takes too (`shared`), locking and idling are the background's, and reloading or closing the page locks
 // nothing. See DESIGN "The extension's full view".
-import init, { Account, BreachedSites, Pairing, brandTile, checkPassword, deviceCode, generate, insecureUrl, isPairingCode, isVerifyCode, itemBrand, itemKinds, itemTemplate, maxAttachment, newItemId, notesBlocks, openForKey, openSecretKey, parseDeviceCode, qrCode, readQr, resealSecretKey, sealForKey, strength, totp, Watchtower, wifiCode } from './pkg/plaintext_wasm.js'
+import init, { Account, BreachedSites, Pairing, brandTile, checkPassword, deviceCode, generate, insecureUrl, isPairingCode, isVerifyCode, isItemLink, itemBrand, itemKinds, itemLink, itemTemplate, maxAttachment, newItemId, notesBlocks, openForKey, openSecretKey, parseDeviceCode, qrCode, readQr, resealSecretKey, sealForKey, strength, totp, Watchtower, wifiCode } from './pkg/plaintext_wasm.js'
 import { generatedHistory } from './lib/generated.js'
 import { send } from './lib/net.js'
 import { b64, useBackend } from './lib/ui.js'
 import { t } from './lib/i18n.js'
 
-export { deviceCode, generate, insecureUrl, isPairingCode, isVerifyCode, itemKinds, itemTemplate, maxAttachment, newItemId, notesBlocks, parseDeviceCode, qrCode, readQr, strength, totp, wifiCode }
+export { deviceCode, generate, insecureUrl, isItemLink, isPairingCode, isVerifyCode, itemKinds, itemLink, itemTemplate, maxAttachment, newItemId, notesBlocks, parseDeviceCode, qrCode, readQr, strength, totp, wifiCode }
 
 /** This page is the browser extension's full view, not the web app. */
 export const EXTENSION = /^(chrome|moz)-extension:$/.test(location.protocol)
@@ -1047,8 +1047,21 @@ const handlers = {
       const a = acct(key)
       const v = JSON.parse(a.vaults()).find((x) => x.id === vault)
       const more = page ? { history: JSON.parse(a.history(vault, id)), passkeys: JSON.parse(a.passkeys(vault, id)) } : {}
-      return { item: JSON.parse(a.item(vault, id)), vault_name: v?.name ?? '', writable: !!v?.writable, ...more }
+      const related = JSON.parse(a.related(vault, id)).map((r) => ({ ...r, key }))
+      return { item: JSON.parse(a.item(vault, id)), vault_name: v?.name ?? '', writable: !!v?.writable, related, ...more }
     })
+  },
+  /** The item a link names (`isItemLink`), as `items` gives it with `archived` and `deleted`, from whichever unlocked
+   *  account has it (the one that may change it, when two share its vault), or null. */
+  linked({ link }) {
+    return serial(() => {
+      const hits = [...open].map(([key, a]) => [key, a.linked(link)]).filter(([, r]) => r).map(([key, r]) => ({ ...JSON.parse(r), key }))
+      return hits.find((r) => r.writable) ?? hits[0] ?? null
+    })
+  },
+  /** Link items of the same vault to this one (`on`), or take the links off. */
+  setRelated({ key, vault, id, others, on }) {
+    return serial(() => change(key, (a) => a.setRelated(vault, id, others, on)))
   },
   /** `was`: the item as the editor opened it (as `item` gave it), if it may only replace that copy. Checked
    *  in the same turn as the write, so no sync gets in between. `here`: saved on this device only, with no request

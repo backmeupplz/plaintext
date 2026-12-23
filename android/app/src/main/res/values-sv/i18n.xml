@@ -37,6 +37,7 @@
     <string name="t_8577cafbeb48">Lägg till bilaga</string>
     <string name="t_039c63152c67">Lägg till fält</string>
     <string name="t_ef0b752c71bf">Lägg till nya objekt</string>
+    <string name="t_9a817cb097b6">Lägg till relaterat objekt</string>
     <string name="t_f2cd7c777e16">Lägg till avsnitt</string>
     <string name="t_5dfbd9ba8ed9">Lägg till i favoriter</string>
     <string name="t_cb9082a114f4">Lägg till webbplats</string>
@@ -143,6 +144,7 @@
     <string name="t_af74f7c5362a">Kopiera</string>
     <string name="t_2b15050dcf26">Kopiera som text</string>
     <string name="t_96a4db811cb8">Kopiera inbjudan</string>
+    <string name="t_52e2e4ba3bdf">Kopiera länk till objektet</string>
     <string name="t_2f84eea5d45d">Kopiera länk</string>
     <string name="t_3a1e913dba1a">Kopiera engångskod</string>
     <string name="t_cda3abab4f3a">Kopiera lösenord</string>
@@ -433,6 +435,7 @@
     <string name="t_f0bd1434fc27">Licensnyckel</string>
     <string name="t_2c1b95986d39">Licensierad till</string>
     <string name="t_d0517071aa37">Länk</string>
+    <string name="t_d36292b7ae5a">Länken är kopierad. Den öppnar objektet bara för personer som redan har dess valv.</string>
     <string name="t_35860051e668">Länken raderad</string>
     <string name="t_d42e5e86a5fe">Länksida</string>
     <string name="t_2be4a1bdf915">Länk utan titel</string>
@@ -517,6 +520,7 @@
     <string name="t_f4e12416c6b8">Inga objekt</string>
     <string name="t_4eeecae294d4">Ingen inloggning med engångskod har sparats för {name} än. Sök för att fylla i en annan inloggning.</string>
     <string name="t_982419b33724">Ingen e-postapp öppnades, så adressen och uppgifterna har kopierats: klistra in dem i ett e-postmeddelande.</string>
+    <string name="t_cd0af6cfca75">Inga träffar</string>
     <string name="t_ca7d9e54b112">Ingen lösennyckel</string>
     <string name="t_50224ddd712e">Ingen plats</string>
     <string name="t_0ebedf366f8e">Inga delningslänkar är öppna just nu. Öppna ett objekt och välj Dela för att skapa en.</string>
@@ -603,6 +607,7 @@
     <string name="t_d65472b09f41">Punkter</string>
     <string name="t_40f073237966">Personlig</string>
     <string name="t_77064d526523">Telefon</string>
+    <string name="t_329339f39497">Välj ett objekt i samma valv. Vart och ett visar det andra på sin sida.</string>
     <string name="t_5c7c522110b7">Välj minst ett objekt för underagenten.</string>
     <string name="t_e2e7e00c61f6">Välj minst ett valv för agenten.</string>
     <string name="t_cc561c1ef1b3">Välj servern som lagrar dina krypterade valv. Du kan lägga till konton på andra servrar senare.</string>
@@ -663,6 +668,10 @@
     <string name="t_5d84035bddc9">Neka inloggningar som godkänts på serverns sida</string>
     <string name="t_f0051e5c8796">Neka godkännandesidan?</string>
     <string name="t_1f898da48282">Registrerad e-post</string>
+    <string name="t_1ccfc2616a0d">Relaterat objekt tillagt</string>
+    <string name="t_5d4fa0e36477">Relaterat objekt borttaget</string>
+    <string name="t_3567847da824">Relaterade objekt</string>
+    <string name="t_d5a28e680b5d">Relaterade objekt ändrade</string>
     <string name="t_e963907dac5c">Ta bort</string>
     <string name="t_7ba5ac8c7dd5">Ta bort agent</string>
     <string name="t_f4e036059f93">Ta bort fält</string>
@@ -674,6 +683,7 @@
     <string name="t_023b28c09513">Ta bort taggen ”{tag}”?</string>
     <string name="t_585740a39783">Ta bort webbplats</string>
     <string name="t_df7193a589dc">Ta bort {name}</string>
+    <string name="t_fa8559c5ed14">Ta bort {name} från relaterade objekt</string>
     <string name="t_b085591b6ff2">Ta bort {name}?</string>
     <string name="t_5d16db35e0b0">Borttaget från favoriter</string>
     <string name="t_122ea8638f1b">{name} har tagits bort</string>
@@ -886,6 +896,8 @@
     <string name="t_b0fb8be6f9f6">Det är ingen konfiguration för en engångskod.</string>
     <string name="t_751d9fd73207">Det är ingen serveradress. Ange en domän, en IP-adress eller ett Tailscale-namn.</string>
     <string name="t_3d0e8cedd0f5">Det är ingen giltig konfiguration för en engångskod.</string>
+    <string name="t_9fd694eaf05b">Det där är inte en länk till ett objekt i Plaintext.</string>
+    <string name="t_6ffce346294d">Länkens objekt finns inte i dina valv här. Det kan ha raderats eller flyttats, eller så är valvet inte delat med dig.</string>
     <string name="t_7fd1da3f8d4b">Inloggningen har inget användarnamn eller lösenord.</string>
     <string name="t_08d0a4766346">Konfigurationen för engångskoden är ogiltig.</string>
     <string name="t_476c1bd13d09">Då öppnas en sida på din server i webbläsaren som ber om din säkerhetsnyckel. Kom sedan tillbaka hit och fortsätt. Godkänn bara en inloggning som du själv nyss startade. Eftersom någon annan kan ha skickat den sidan till dig ber telefonen om säkerhetsnyckeln igen vid nästa inloggning.</string>
@@ -1003,6 +1015,7 @@
     <string name="t_cad9c4dace88">Du och dina agenter tas bort från valvet. Om ingen annan använder det raderas det med allt innehåll.</string>
     <string name="t_1e2922868b61">Det här valvet kan inte delas: det innehåller inloggningen för ditt Plaintext-konto, med dess hemliga nyckel.</string>
     <string name="t_bd0299a63ac9">Valvet ändrades under tiden. Försök igen.</string>
+    <string name="t_02a5d006ecb4">Det här valvet har inga andra objekt att lägga till.</string>
     <string name="t_da8cd8beacda">Valvet delas med dig igen. Synkronisera för att se om ändringarna kan skickas.</string>
     <string name="t_3f0c26659f3f">Det här valvet delades inte av agentens ägare, så agenten litar inte på det.</string>
     <string name="t_22dbc634c4d1">Den här versionen går inte att läsa.</string>

@@ -7,7 +7,7 @@ use crate::store::{Keychain, Known, Settings};
 use gtk::gdk;
 use gtk::glib;
 use gtk::prelude::*;
-use plaintext_ffi::{AccountInfo, AgentApproval, AgentInfo, AuditData, DuplicateGroup, Finding, ImportFormat, ImportListener, ImportPart, ImportResult, ImportStep, InboxEntry, ItemData, ItemSummary, LoginResult, MemberInfo, NoticeInfo, PlaintextApp, PlaintextError, Role, SessionData, SigninKeysData, UnlockData, VaultInfo, WatchItem};
+use plaintext_ffi::{AccountInfo, AgentApproval, AgentInfo, AuditData, DuplicateGroup, Finding, ImportFormat, ImportListener, ImportPart, ImportResult, ImportStep, InboxEntry, ItemData, ItemLink, ItemSummary, LoginResult, MemberInfo, NoticeInfo, PlaintextApp, PlaintextError, Role, SessionData, SigninKeysData, UnlockData, VaultInfo, WatchItem};
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -125,6 +125,8 @@ pub struct Hooks {
     pub banner: Option<Box<dyn Fn(Option<&str>, Option<Offer>)>>,
     /// A notice from an account's server to show once (`Model::show_notice`).
     pub notice: Option<Box<dyn Fn(&AccountInfo, &NoticeInfo)>>,
+    /// Show an item in the list that has it (an item link's, or one related to the item shown).
+    pub show_item: Option<Rc<dyn Fn(&ItemSummary)>>,
     /// What quitting now would lose may have changed (`guard_exit` in main.rs).
     pub at_risk: Option<Box<dyn Fn()>>,
 }
@@ -153,6 +155,13 @@ pub struct Model {
     signing_out: Cell<u32>,
     /// Edits being saved on this device, after their editor closed: quitting waits for them too (`busy`).
     pub saving: Cell<u32>,
+    /// An item link opened from anywhere (DESIGN "Related items and item links"), until an unlock and a closed editor let
+    /// it show its item.
+    pub link: RefCell<Option<String>>,
+    /// A sync is looking for `link`'s item.
+    pub finding: Cell<bool>,
+    /// The editor on screen, if any: a link asks it to close first.
+    pub editor: RefCell<gtk::glib::WeakRef<adw::Dialog>>,
     /// A lock came while a first-run signup was in flight: `add_account` finishes it, and no other add starts meanwhile.
     lock_waiting: Cell<bool>,
     /// The window is closed and waits, hidden, for `busy` to end; a lock meanwhile would end the session it waits
@@ -290,6 +299,9 @@ impl Model {
             kit_step: RefCell::default(),
             signing_out: Cell::new(0),
             saving: Cell::new(0),
+            link: RefCell::default(),
+            finding: Cell::default(),
+            editor: RefCell::default(),
             lock_waiting: Cell::new(false),
             closing: Cell::new(false),
             owner_checked: Cell::new(false),
@@ -452,6 +464,13 @@ impl Model {
         let seconds = if sensitive { self.settings.borrow().clipboard_seconds } else { 0 };
         *self.clipboard.borrow_mut() = Some(crate::clip::copy(text, seconds, sensitive));
         self.toast(&tf("{label} copied", &[("label", &crate::l10n::lookup(what))]));
+    }
+
+    /// *Copy item link*: nothing secret, so it's copied like any text and stays.
+    pub fn copy_link(&self, r: &ItemRef) {
+        let Ok(link) = plaintext_ffi::item_link(r.vault.clone(), r.item.clone()) else { return };
+        crate::clip::copy(&link, 0, false);
+        self.toast(t("Link copied. It opens this item only for people who already have its vault."));
     }
 
     /// Clear what Plaintext put on the clipboard, if it's still there.
@@ -906,6 +925,63 @@ impl Model {
             self.warn(&t);
         }
         self.sync_all(false);
+    }
+
+    /// Show an item wherever it is, Archive and Recently Deleted included.
+    pub fn show_item(&self, s: &ItemSummary) {
+        // Not borrowed while it runs: it closes Settings, which drops its own hook.
+        let f = self.hooks.borrow().show_item.clone();
+        if let Some(f) = f {
+            f(s);
+        }
+    }
+
+    /// An item link was opened: any page or program can do that, so all it does is show the item, after the unlock when
+    /// locked.
+    pub fn open_link(self: &Rc<Self>, link: String) {
+        if matches!(self.core.open_item_link(link.clone()), ItemLink::Invalid) {
+            return self.say(t("That isn’t a link to an item in Plaintext."));
+        }
+        *self.link.borrow_mut() = Some(link);
+        self.follow_link();
+    }
+
+    /// Show `link`'s item once the vaults are open. An open editor is asked to close first, once there's an item to show,
+    /// and calls this once it has.
+    pub fn follow_link(self: &Rc<Self>) {
+        if self.screen() != Screen::Main || self.finding.get() {
+            return;
+        }
+        let Some(link) = self.link.borrow().clone() else { return };
+        if let ItemLink::Found { item } = self.core.open_item_link(link.clone()) {
+            let editor = self.editor.borrow().upgrade();
+            if let Some(d) = editor {
+                adw::prelude::AdwDialogExt::close(&d);
+                return;
+            }
+            self.link.take();
+            return self.show_item(&item);
+        }
+        // It may be newer than what this computer has.
+        self.finding.set(true);
+        self.sync_all(false);
+        let this = self.clone();
+        glib::spawn_future_local(async move {
+            while this.syncing.get() {
+                glib::timeout_future(Duration::from_millis(100)).await;
+            }
+            this.finding.set(false);
+            // Locked meanwhile: after the unlock.
+            if this.screen() != Screen::Main {
+                return;
+            }
+            // Another link opened meanwhile is looked for in turn.
+            if this.link.borrow().as_ref() == Some(&link) && !matches!(this.core.open_item_link(link), ItemLink::Found { .. }) {
+                this.link.take();
+                return this.say(t("That link’s item isn’t in your vaults here. It may have been deleted or moved, or its vault isn’t shared with you."));
+            }
+            this.follow_link();
+        });
     }
 
     /// Any key press or pointer move counts as activity for auto-lock.
@@ -1604,6 +1680,12 @@ impl Model {
     pub fn set_flags(self: &Rc<Self>, r: &ItemRef, favorite: bool, archived: bool) {
         let r = r.clone();
         self.act(move |c| c.set_flags(r.account, r.vault, r.item, favorite, archived), |_, _| {});
+    }
+
+    /// Link another item of the same vault to this one, or take the link off.
+    pub fn set_related(self: &Rc<Self>, r: &ItemRef, other: &str, on: bool) {
+        let (r, other) = (r.clone(), other.to_string());
+        self.act(move |c| c.set_related(r.account, r.vault, r.item, vec![other], on), |_, _| {});
     }
 
     /// Dismiss a Watchtower finding on an item (`ids`: a group of copies in its vault), on every device, with Undo on

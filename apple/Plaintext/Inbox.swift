@@ -260,7 +260,7 @@ struct PickItemSheet: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(busy) } }
         }
         // Not mid-send: its outcome needs this sheet to show in.
-        .interactiveDismissDisabled(busy)
+        .staysOpen(busy)
         #if os(macOS)
         .frame(width: 420, height: 480)
         #endif

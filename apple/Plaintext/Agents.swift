@@ -648,7 +648,7 @@ struct NewAgent: View {
                 }
             }
         }
-        .interactiveDismissDisabled(key != nil || busy)
+        .staysOpen(key != nil || busy)
         #if os(macOS)
         .frame(width: 540, height: 680)
         #endif
@@ -738,7 +738,7 @@ struct ChangeAccess: View {
                 }
             }
         }
-        .interactiveDismissDisabled(busy)
+        .staysOpen(busy)
         #if os(macOS)
         .frame(width: 500, height: 560)
         #endif
@@ -794,7 +794,7 @@ struct GiveAccess: View {
                 }
             }
         }
-        .interactiveDismissDisabled(busy)
+        .staysOpen(busy)
         #if os(macOS)
         .frame(width: 520, height: 640)
         #endif

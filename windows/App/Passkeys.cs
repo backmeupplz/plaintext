@@ -426,7 +426,7 @@ static class Passkeys
         public int LockServer(bool lockIt) => 0;
     }
 
-    static bool Packaged()
+    public static bool Packaged()
     {
         uint n = 0;
         return Ole.GetCurrentPackageFullName(ref n, null) != Ole.APPMODEL_ERROR_NO_PACKAGE;

@@ -42,6 +42,13 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Item links (DESIGN "Related items and item links"): plaintext://item/<vault>/<item>. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="plaintext" android:host="item" />
+            </intent-filter>
         </activity>
         <!-- Autofill: logins in other apps and browsers. Locked, it only offers to unlock. -->
         <service

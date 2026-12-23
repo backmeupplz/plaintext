@@ -37,6 +37,7 @@
     <string name="t_8577cafbeb48">Add attachment</string>
     <string name="t_039c63152c67">Add field</string>
     <string name="t_ef0b752c71bf">Add new items</string>
+    <string name="t_9a817cb097b6">Add related item</string>
     <string name="t_f2cd7c777e16">Add section</string>
     <string name="t_5dfbd9ba8ed9">Add to Favorites</string>
     <string name="t_cb9082a114f4">Add website</string>
@@ -143,6 +144,7 @@
     <string name="t_af74f7c5362a">Copy</string>
     <string name="t_2b15050dcf26">Copy as text</string>
     <string name="t_96a4db811cb8">Copy invite</string>
+    <string name="t_52e2e4ba3bdf">Copy item link</string>
     <string name="t_2f84eea5d45d">Copy link</string>
     <string name="t_3a1e913dba1a">Copy one-time code</string>
     <string name="t_cda3abab4f3a">Copy password</string>
@@ -433,6 +435,7 @@
     <string name="t_f0bd1434fc27">License key</string>
     <string name="t_2c1b95986d39">Licensed to</string>
     <string name="t_d0517071aa37">Link</string>
+    <string name="t_d36292b7ae5a">Link copied. It opens this item only for people who already have its vault.</string>
     <string name="t_35860051e668">Link deleted</string>
     <string name="t_d42e5e86a5fe">Link page</string>
     <string name="t_2be4a1bdf915">Link without a title</string>
@@ -517,6 +520,7 @@
     <string name="t_f4e12416c6b8">No items</string>
     <string name="t_4eeecae294d4">No login with a one-time code is saved for {name} yet. Search to fill another login.</string>
     <string name="t_982419b33724">No mail app opened, so the address and details are copied: paste them into an email.</string>
+    <string name="t_cd0af6cfca75">No matches</string>
     <string name="t_ca7d9e54b112">No passkey</string>
     <string name="t_50224ddd712e">No seat</string>
     <string name="t_0ebedf366f8e">No share links are open right now. To make one, open an item and choose Share.</string>
@@ -603,6 +607,7 @@
     <string name="t_d65472b09f41">Periods</string>
     <string name="t_40f073237966">Personal</string>
     <string name="t_77064d526523">Phone</string>
+    <string name="t_329339f39497">Pick an item in the same vault. Each will show the other on its page.</string>
     <string name="t_5c7c522110b7">Pick at least one item for the child agent.</string>
     <string name="t_e2e7e00c61f6">Pick at least one vault for the agent.</string>
     <string name="t_cc561c1ef1b3">Pick the server that keeps your encrypted vaults. You can add accounts on other servers later.</string>
@@ -663,6 +668,10 @@
     <string name="t_5d84035bddc9">Refuse sign-ins approved on the server’s page</string>
     <string name="t_f0051e5c8796">Refuse the approval page?</string>
     <string name="t_1f898da48282">Registered email</string>
+    <string name="t_1ccfc2616a0d">Related item added</string>
+    <string name="t_5d4fa0e36477">Related item removed</string>
+    <string name="t_3567847da824">Related items</string>
+    <string name="t_d5a28e680b5d">Related items changed</string>
     <string name="t_e963907dac5c">Remove</string>
     <string name="t_7ba5ac8c7dd5">Remove agent</string>
     <string name="t_f4e036059f93">Remove field</string>
@@ -674,6 +683,7 @@
     <string name="t_023b28c09513">Remove the tag “{tag}”?</string>
     <string name="t_585740a39783">Remove website</string>
     <string name="t_df7193a589dc">Remove {name}</string>
+    <string name="t_fa8559c5ed14">Remove {name} from related items</string>
     <string name="t_b085591b6ff2">Remove {name}?</string>
     <string name="t_5d16db35e0b0">Removed from Favorites</string>
     <string name="t_122ea8638f1b">Removed {name}</string>
@@ -886,6 +896,8 @@
     <string name="t_b0fb8be6f9f6">That isn\'t a one-time code setup.</string>
     <string name="t_751d9fd73207">That isn\'t a server address. Type a domain, an IP address or a Tailscale name.</string>
     <string name="t_3d0e8cedd0f5">That isn\'t a valid one-time code setup.</string>
+    <string name="t_9fd694eaf05b">That isn’t a link to an item in Plaintext.</string>
+    <string name="t_6ffce346294d">That link’s item isn’t in your vaults here. It may have been deleted or moved, or its vault isn’t shared with you.</string>
     <string name="t_7fd1da3f8d4b">That login has no username or password.</string>
     <string name="t_08d0a4766346">That one-time code setup isn\'t valid.</string>
     <string name="t_476c1bd13d09">That opens a page on your server in the browser, which asks your key. Then come back here and continue. Only approve a sign-in you just started yourself. Because that page could be sent to you by someone else, this phone will ask for the key again at its next sign-in.</string>
@@ -1003,6 +1015,7 @@
     <string name="t_cad9c4dace88">This takes you and your agents out of the vault. If nobody else uses it, it\'s deleted with everything in it.</string>
     <string name="t_1e2922868b61">This vault can’t be shared: it holds the login for your Plaintext account, with its Secret Key.</string>
     <string name="t_bd0299a63ac9">This vault changed meanwhile. Try again.</string>
+    <string name="t_02a5d006ecb4">This vault has no other items to add.</string>
     <string name="t_da8cd8beacda">This vault is shared with you again. Sync to see whether these changes can be sent.</string>
     <string name="t_3f0c26659f3f">This vault wasn\'t shared by this agent\'s owner, so the agent doesn\'t trust it.</string>
     <string name="t_22dbc634c4d1">This version can\'t be read.</string>

@@ -66,6 +66,15 @@ struct HomeView: View {
             model.showInbox = false
             if split { model.nav = .inbox } else { tab = .inbox }
         }
+        // An item link was opened, perhaps before the unlock that shows this, or over an open editor.
+        .onChanged(of: model.itemLink, initial: true) { _, _ in model.followLink() }
+        .onChanged(of: model.editor == nil) { _, _ in model.followLink() }
+        .onChanged(of: model.holding.isEmpty) { _, _ in model.followLink() }
+        .onChanged(of: model.showItems) { _, go in
+            guard go else { return }
+            model.showItems = false
+            tab = .items
+        }
         .sheet(item: model.binding(\.editor)) { req in
             ItemEditor(request: req)
                 #if os(macOS)
@@ -74,6 +83,27 @@ struct HomeView: View {
         }
         .sheet(item: Binding(reading: { model.moving.flatMap { $0.shown ? $0 : nil } }, set: { if $0 == nil { model.closeMoving() } })) { MovingSheet(m: $0) }
         .modifier(TagDialogs())
+    }
+}
+
+extension View {
+    /// A sheet that can't be swiped away while `on`: work is running in it, or it shows something once. An item link
+    /// opened from then on waits until it closes, since the work's error shows in it too.
+    func staysOpen(_ on: Bool) -> some View { interactiveDismissDisabled(on).holdsLinks(on) }
+
+    /// A sheet an item link waits for, from the first time it's `on` until it closes.
+    func holdsLinks(_ on: Bool = true) -> some View { modifier(HoldsLinks(on: on)) }
+}
+
+private struct HoldsLinks: ViewModifier {
+    @EnvironmentObject var model: AppModel
+    let on: Bool
+    @State private var id = UUID()
+
+    func body(content: Content) -> some View {
+        content
+            .onChanged(of: on, initial: true) { _, on in if on { model.holding.insert(id) } }
+            .onDisappear { model.holding.remove(id) }
     }
 }
 

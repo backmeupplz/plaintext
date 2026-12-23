@@ -1,6 +1,6 @@
 // The web app's pages (DESIGN "The web app", UI.md). Everything that touches a
 // key happens in Plaintext's core through core.js; this file draws and asks.
-import { appPaired, CLEAR_CHOICES, copyToKeep, DEFAULT_SERVER, deviceCode, EXTENSION, generate, holdTab, holding, isPairingCode, isVerifyCode, itemKinds, itemTemplate, KEY_RP, KEYS, keysFor, maxAttachment, newItemId, notesBlocks, parseDeviceCode, qrCode, readQr, ready, SCREEN_LOCK, strength, totp, whenLocked, wifiCode } from './core.js'
+import { appPaired, CLEAR_CHOICES, copyToKeep, DEFAULT_SERVER, deviceCode, EXTENSION, generate, holdTab, holding, isItemLink, isPairingCode, isVerifyCode, itemKinds, itemLink, itemTemplate, KEY_RP, KEYS, keysFor, maxAttachment, newItemId, notesBlocks, parseDeviceCode, qrCode, readQr, ready, SCREEN_LOCK, strength, totp, whenLocked, wifiCode } from './core.js'
 import { t, LANG, LANGS, LOCALE, lower as lowerWord, chosen, choose as chooseLang } from './lib/i18n.js'
 import { PLATFORM, ask, b64, busy, bytes, copy as copyText, el, explain, forgetPasskey, generatedRows, icon, iconButton, keyError, keySecret, keyStep, makeKey, monogram, named, noun, platformAuthenticator, problemText, sendFeedback, touchKey, unsentText, useKeys } from './lib/ui.js'
 
@@ -207,6 +207,39 @@ function forgetPage() {
   approvalRun++ // an Inbox read still running is dropped
   Object.assign(ui, { which: 'all', kind: null, tag: null, key: null, vault: null, query: '', selected: null, picked: [], anchor: null, focus: null, rows: [], vaults: null, problems: [], editing: null, account: null, agent: null, changed: null, breached: null, breachError: null, checking: false, inbox: [], approvals: [], version: null, versionItem: null })
   badge()
+}
+
+/** An item link (DESIGN "Related items and item links") this page was opened with, or got since: kept until the vaults
+ *  are open, and out of the address, so a reload doesn't open it again. Any page can open one, so all it does is show
+ *  the item. */
+let link = null
+function takeLink() {
+  if (!location.hash.startsWith('#item/')) return
+  link = location.hash
+  history.replaceState(null, '', location.pathname + location.search)
+}
+addEventListener('hashchange', () => (takeLink(), link && shell?.isConnected && openLink()))
+takeLink()
+
+/** Show the item a link names, `link` or one pasted into the search. */
+let linkRun = 0
+async function openLink(from = link) {
+  const run = ++linkRun
+  link = null
+  if (!isItemLink(from)) return say(t('That isn’t a link to an item in Plaintext.'))
+  const find = () => ask('linked', { link: from }).catch(() => null)
+  let r = await find()
+  if (!r) {
+    // It may be newer than what this browser has.
+    await syncNow()
+    r = await find()
+    if (run !== linkRun) return // another link was opened meanwhile
+  }
+  if (!shell?.isConnected) return void (link ??= from) // locked meanwhile: after the unlock
+  if (!r) return say(t('That link’s item isn’t in your vaults here. It may have been deleted or moved, or its vault isn’t shared with you.'))
+  if (ui.editing && !confirmLeave()) return
+  ui.editing = null
+  openFrom(r, r.deleted ? 'deleted' : r.archived ? 'archive' : 'all')
 }
 
 start()
@@ -1009,7 +1042,7 @@ let shell, side, listBox, detail, search, banner, vaultBar, manyBar, syncLine, i
 let syncTimer
 function home() {
   let edge
-  search = el('input', { type: 'search', placeholder: t('Search'), 'aria-label': t('Search'), autocomplete: 'off', spellcheck: 'false', oninput: () => ((ui.query = search.value), renderList(true)), onkeydown: searchKeys })
+  search = el('input', { type: 'search', placeholder: t('Search'), 'aria-label': t('Search'), autocomplete: 'off', spellcheck: 'false', oninput: () => (isItemLink(search.value) ? openLink(search.value) : ((ui.query = search.value), renderList(true))), onkeydown: searchKeys })
   search.value = ui.query
   side = el('nav', { class: 'side', 'aria-label': t('Vaults') })
   listBox = el('div', { class: 'list', role: 'listbox', 'aria-label': t('Items'), onkeydown: listKeys, onscroll: fillRows })
@@ -1058,6 +1091,7 @@ function home() {
   clearInterval(approvalTimer)
   approvalTimer = setInterval(loadApprovals, 30_000)
   if (sideBySide()) search.focus()
+  if (link) openLink()
 }
 
 /** The header's main menu: Sync now, Keyboard Shortcuts, Settings and Lock. */
@@ -1165,7 +1199,7 @@ async function syncNow() {
   loadInbox()
   // An item a sync changed is drawn again, unless it's being edited.
   const s = ui.selected
-  if (s && !ui.editing && !page()) ask('item', s).then((r) => ui.selected === s && !ui.editing && JSON.stringify(r.item) !== drawn && renderDetail(), () => renderDetail())
+  if (s && !ui.editing && !page()) ask('item', s).then((r) => ui.selected === s && !ui.editing && JSON.stringify([r.item, r.related]) !== drawn && renderDetail(), () => renderDetail())
 }
 
 function renderProblems() {
@@ -1885,7 +1919,7 @@ function swipeActions(r) {
 }
 
 let otpTimer
-let drawn // the item the detail shows, as JSON, so a sync can tell whether it changed
+let drawn // the item the detail shows with its related ones, as JSON, so a sync can tell whether it changed
 async function renderDetail() {
   clearInterval(otpTimer)
   if (!detail) return
@@ -1906,10 +1940,10 @@ async function renderDetail() {
     return detail.replaceChildren(ui.query && !ui.rows.length && !page() ? searchMiss() : '')
   }
   const s = ui.selected
-  let it, inVault, writable, watched, saves, keys
+  let it, inVault, writable, watched, saves, keys, related
   try {
     // The item, its History and its passkeys as of one moment: no sync in between.
-    ;[{ item: it, vault_name: inVault, writable, history: saves, passkeys: keys }, watched] = await Promise.all([ask('item', { ...s, page: true }), ask('watchtower').then((w) => w.list, () => [])])
+    ;[{ item: it, vault_name: inVault, writable, history: saves, passkeys: keys, related }, watched] = await Promise.all([ask('item', { ...s, page: true }), ask('watchtower').then((w) => w.list, () => [])])
   } catch {
     if (ui.selected !== s) return
     ui.selected = null
@@ -1921,14 +1955,20 @@ async function renderDetail() {
   const trashed = it.trashed > 0 && it.archived
   // An earlier version open (UI.md "Item detail" → History), found again by when it was saved: a sync may have moved it.
   const at = ui.version?.s === s ? (it.history ?? []).findIndex((v) => v.updated === ui.version.updated) : -1
-  drawn = JSON.stringify(it)
+  drawn = JSON.stringify([it, related])
   if (at >= 0) return renderVersion(s, it, at, writable && !trashed)
   ui.version = ui.versionItem = null
   const act = (label, ico, run, cls = '') => el('button', { type: 'button', class: cls, onclick: run }, icon(ico), label)
   const flags = (want) => setFlags(s, want)
   const share = act(t('Share'), 'share-2', () => shareItem(s, it))
+  // In the web app's own address, which opens in any browser; the extension's pages open in no one else's, so it's the apps'.
+  const copyLink = act(t('Copy item link'), 'link', async () => {
+    const l = itemLink(EXTENSION ? undefined : location.origin + location.pathname, s.vault, s.id)
+    if (!(await copyToKeep(l).then(() => true, () => false))) return void prompt(t('Couldn’t copy. Select the text and copy it yourself.'), l)
+    say(t('Link copied. It opens this item only for people who already have its vault.'))
+  })
   const actions = !writable
-    ? [share, el('p', { class: 'note' }, t('You can only view this vault.'))]
+    ? [share, !trashed && copyLink, el('p', { class: 'note' }, t('You can only view this vault.'))]
     : trashed
       ? [act(t('Restore'), 'archive-restore', () => ask('setTrashed', { ...s, trashed: false }).then(refresh, (e) => say(explain(e)))), act(t('Delete for good'), 'trash-2', () => purge(s, it), 'danger')]
       : [
@@ -1936,10 +1976,12 @@ async function renderDetail() {
           act(it.favorite ? t('Unfavorite') : t('Favorite'), 'star', () => flags({ favorite: !it.favorite })),
           act(it.archived ? t('Unarchive') : t('Archive'), 'archive', () => flags({ archived: !it.archived })),
           share,
+          copyLink,
           act(t('Move'), 'folder-input', () => moveDialog(s, it)),
           act(t('Delete'), 'trash-2', () => trash(s), 'danger'),
         ]
   const fields = itemFields(it)
+  fields.push(relatedList(s, related, writable && !trashed))
   fields.push(attachments(s, it, writable && !trashed))
   fields.push(passkeyList(s, keys, writable && !trashed))
   if (it.password_history?.length)
@@ -2107,6 +2149,46 @@ function ask2(title, text, label, danger = false) {
     // What can't be undone isn't one Enter away.
     ;(danger ? no : go).focus()
   })
+}
+
+/** The items that belong with this one (UI.md "Item detail"), each opening on a press, and where the item can be changed,
+ *  taken off, and more added. */
+function relatedList(s, rows, editable) {
+  if (!rows.length && !editable) return null
+  const set = async (r, on) => {
+    try {
+      await ask('setRelated', { ...s, others: [r.id], on })
+      refresh()
+    } catch (e) {
+      say(explain(e))
+    }
+  }
+  const items = rows.map((r) => {
+    const title = r.title || t('Untitled')
+    const open = el('button', { type: 'button', class: 'target', onclick: () => openFrom(r, r.archived ? 'archive' : 'all') }, monogram(r.title, r.brand), el('span', {}, title, el('span', { class: 'note' }, r.subtitle || t(KINDS.get(r.kind) || ''))))
+    return el('li', { class: 'value-row' }, open, editable && iconButton('x', t('Remove {name} from related items', { name: title }), () => set(r, false)))
+  })
+  const add = editable && el('button', { type: 'button', class: 'link add-related', onclick: () => pickRelated(s, rows, (r) => set(r, true)) }, icon('plus'), t('Add related item'))
+  return el('div', { class: 'field-view' }, el('span', { class: 'label', id: 'related-label' }, t('Related items')), items.length ? el('ul', { class: 'files related', 'aria-labelledby': 'related-label' }, items) : null, add)
+}
+
+/** Pick an item of the same vault to add to the related ones. */
+function pickRelated(s, rows, done) {
+  const q = el('input', { type: 'search', placeholder: t('Search'), 'aria-label': t('Search'), autocomplete: 'off', spellcheck: 'false' })
+  const list = el('div', { class: 'stack targets' })
+  const draw = async () => {
+    const all = await ask('items', { query: q.value, which: 'all', key: s.key, vault: s.vault })
+    if (!d.isConnected) return
+    const left = all.filter((r) => r.id !== s.id && !rows.some((x) => x.id === r.id))
+    list.replaceChildren(
+      ...left.slice(0, 50).map((r) => el('button', { type: 'button', class: 'target', onclick: () => (d.close(), done(r)) }, monogram(r.title, r.brand), el('span', {}, r.title || t('Untitled'), el('span', { class: 'note' }, r.subtitle || t(KINDS.get(r.kind) || ''))))),
+    )
+    if (!left.length) list.replaceChildren(el('p', { class: 'note' }, q.value ? t('No matches') : t('This vault has no other items to add.')))
+  }
+  q.oninput = draw
+  const d = sheet(t('Add related item'), el('p', { class: 'note' }, t('Pick an item in the same vault. Each will show the other on its page.')), q, list, el('div', { class: 'actions' }, el('button', { type: 'button', class: 'cancel', onclick: () => d.close() }, t('Cancel'))))
+  q.focus()
+  draw()
 }
 
 /** The item's passkeys (sites, user names, when made), each with Delete where the item can be changed, and how many an
@@ -3797,9 +3879,9 @@ function mergeCopies(g) {
   )
 }
 
-/** An item from Watchtower, in the list of all items. */
-function openFrom(w) {
-  Object.assign(ui, { which: 'all', kind: null, tag: null, key: null, vault: null, query: '' })
+/** An item from Watchtower, a link or another item's page, in the list it's in. */
+function openFrom(w, which = 'all') {
+  Object.assign(ui, { which, kind: null, tag: null, key: null, vault: null, query: '' })
   search.value = ''
   renderSide()
   select(w)

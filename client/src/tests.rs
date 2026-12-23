@@ -7480,3 +7480,134 @@ fn agent_vault_is_its_owners() {
         assert!(!alice.problems.iter().any(|p| p.vault == Some(crypto) || p.leave == Some(crypto)), "{:?}", alice.problems);
     }
 }
+
+/// Related items (DESIGN "Related items and item links") through every way an item leaves its place: shown from either
+/// end, hidden while deleted, carried by a merge, left behind by a move, and never in what's sent or shared.
+#[test]
+fn related_items() {
+    let (url, path) = server();
+    let (sk, mut alice) = join(Http::new(&url), "alice", "alice pw", Some("first-run-code"), "laptop");
+    alice.sync().unwrap();
+    let (home, work) = (alice.default_vault().unwrap(), alice.create_vault("Work").unwrap());
+    let add = |s: &mut Session<Http>, v: &Hex, title: &str| {
+        let id = plaintext_core::new_item_id();
+        s.put_item(v, id, item(title, &format!("{title}-pw"))).unwrap();
+        id
+    };
+    let (host, key, card, dup) = (add(&mut alice, &home, "Host"), add(&mut alice, &home, "Key"), add(&mut alice, &home, "Card"), add(&mut alice, &home, "Host again"));
+    let far = add(&mut alice, &work, "Far");
+    let names = |s: &Session<Http>, id: &Hex| s.related(&home, id).into_iter().map(|(_, i)| i.title.clone()).collect::<Vec<_>>();
+
+    let (hash, versions) = (alice.vaults[&home].get(&host).unwrap().updated, alice.vaults[&home].get(&host).unwrap().history.len());
+    alice.set_related(&home, host, &[key, card, key], true).unwrap();
+    // From the other end it's linked already: nothing is saved twice.
+    alice.set_related(&home, key, &[host], true).unwrap();
+    let h = alice.vaults[&home].get(&host).unwrap().clone();
+    assert_eq!((h.related.clone(), h.updated, h.history.len()), (vec![key, card], hash, versions), "no new version");
+    assert!(alice.vaults[&home].get(&key).unwrap().related.is_empty());
+    for bad in [host, far, plaintext_core::new_item_id()] {
+        assert!(alice.set_related(&home, host, &[bad], true).is_err(), "itself, another vault's, or none at all");
+    }
+    // Another device has them, from both ends.
+    let mut phone = login(&url, "alice pw", &sk);
+    phone.sync().unwrap();
+    assert_eq!((names(&phone, &host), names(&phone, &key), names(&phone, &card)), (vec!["Card".to_string(), "Key".into()], vec!["Host".to_string()], vec!["Host".to_string()]));
+
+    // Older apps keep the field and show nothing: no value of theirs, no field, no search hit.
+    let raw = serde_json::to_value(&h).unwrap();
+    assert_eq!(raw["related"], serde_json::json!([key.to_string(), card.to_string()]));
+    assert!(h.sections.is_empty() && !h.matches(&key.to_string()));
+    // An editor's save, and an earlier version put back, leave them as they are now.
+    let mut next = h.clone();
+    next.edit(h.edited(Item { title: "Host".into(), password: "new".into(), ..Default::default() }), now_ms());
+    alice.put_item(&home, host, next).unwrap();
+    alice.set_related(&home, host, &[card], false).unwrap();
+    alice.restore_version(&home, host, 0).unwrap();
+    assert_eq!(names(&alice, &host), ["Key"]);
+    let it = alice.vaults[&home].get(&host).unwrap().clone();
+    assert!(it.history_lines().iter().flat_map(|(_, l)| l).any(|l| l == "Related item removed"));
+
+    // Sent, shared or received, no id goes along.
+    for out in [it.shareable(), it.shareable_parts(&["password".into()]).unwrap()] {
+        assert!(!serde_json::to_string(&out).unwrap().contains(&key.to_string()));
+    }
+    assert!(!it.share_parts().iter().any(|p| p.label.to_lowercase().contains("related")));
+    let code = alice.invite().unwrap();
+    let (_, mut bob) = join(Http::new(&url), "bob", "bob pw", Some(&code), "t");
+    alice.send_item(&home, &host, "bob", None).unwrap();
+    let Ok(Content::Item(got)) = &bob.inbox_entries().unwrap()[0].content else { panic!() };
+    assert!(got.title == "Host" && got.related.is_empty());
+    // A child agent that sees names only gets none either.
+    assert!(it.child_copy(home, host, Contents::Names).related.is_empty());
+
+    // In Recently Deleted it's nobody's related item, until it's restored; deleted for good, its id names nothing.
+    alice.set_trashed(&home, key, true).unwrap();
+    assert!(names(&alice, &host).is_empty());
+    assert!(alice.set_related(&home, host, &[key], true).is_err(), "nor can it be linked there");
+    alice.set_trashed(&home, key, false).unwrap();
+    assert_eq!(names(&alice, &host), ["Key"]);
+
+    // A merge: the one that stays has every link, whichever end it was saved on; a merged one restored has its own.
+    alice.set_related(&home, dup, &[host], true).unwrap();
+    alice.set_related(&home, card, &[dup], true).unwrap();
+    let plan = alice.merge_items(&home, host, &[dup], true).unwrap();
+    assert!(plan.contains(&format!("related items from {dup}")), "{plan:?}");
+    assert_eq!((names(&alice, &host), names(&alice, &card)), (vec!["Card".to_string(), "Key".into()], vec!["Host".to_string()]));
+    assert!(!alice.vaults[&home].get(&host).unwrap().related.contains(&host));
+    alice.set_trashed(&home, dup, false).unwrap();
+    assert_eq!(names(&alice, &card), ["Host", "Host again"]);
+    // Taken off from either end, whichever end it was saved on.
+    alice.set_related(&home, dup, &[card, host], false).unwrap();
+    assert!(names(&alice, &dup).is_empty() && names(&alice, &card) == ["Host"]);
+
+    // Moved, it leaves its links behind, in its earlier versions too.
+    let moved = alice.move_item(&home, host, &work).unwrap();
+    let there = serde_json::to_string(alice.vaults[&work].get(&moved).unwrap()).unwrap();
+    assert!(!there.contains("related") && !there.contains(&key.to_string()) && !there.contains(&card.to_string()), "{there}");
+    assert!(names(&alice, &key).is_empty() && alice.related(&work, &moved).is_empty());
+    // Items moved together keep the links between them, under their new ids.
+    let (mut a, mut b) = (item("A", "a"), item("B", "b"));
+    let ids: Vec<Hex> = (0..5).map(|_| plaintext_core::new_item_id()).collect();
+    a.related = vec![ids[1], ids[4]];
+    b.related = vec![ids[0]];
+    organize::carry_related(&mut [(home, ids[0], ids[2], &mut a), (work, ids[1], ids[3], &mut b)]);
+    assert!(a.related.is_empty() && b.related.is_empty(), "from two vaults, they weren't linked");
+    a.related = vec![ids[1], ids[4]];
+    organize::carry_related(&mut [(home, ids[0], ids[2], &mut a), (home, ids[1], ids[3], &mut b)]);
+    assert_eq!(a.related, [ids[3]]);
+    let _ = std::fs::remove_file(path);
+}
+
+/// An agent limited to some tags sees, links and opens only the items it may see; an item link finds one item, in its
+/// own vault, and nothing by a prefix or a title.
+#[test]
+fn related_items_and_links_stay_within_access() {
+    let (url, path) = server();
+    let (_, mut alice) = join(Http::new(&url), "alice", "alice pw", Some("first-run-code"), "laptop");
+    alice.sync().unwrap();
+    let ops = alice.create_vault("Ops").unwrap();
+    let ids: Vec<Hex> = (0..3).map(|_| plaintext_core::new_item_id()).collect();
+    for (id, title, tag) in [(ids[0], "Server", "deploy"), (ids[1], "Key", "deploy"), (ids[2], "Payroll", "hr")] {
+        alice.put_item(&ops, id, Item { tags: vec![tag.into()], ..item(title, "pw") }).unwrap();
+    }
+    alice.set_related(&ops, ids[0], &[ids[1], ids[2]], true).unwrap();
+    let tagged = Policy { contents: Contents::Use, changes: Changes::Edit, tags: vec!["deploy".into()], ask: false, compare: false };
+    let (key, _) = alice.new_agent_with("bot", &[(ops, tagged)], false, None, |e| e.to_string()).unwrap();
+    let mut bot = Session::login(Http::new(&url), &derive_agent(&AgentKey::parse(&key).unwrap()), "agent").unwrap();
+    bot.sync().unwrap();
+    assert_eq!(bot.related(&ops, &ids[0]).into_iter().map(|(i, _)| i).collect::<Vec<_>>(), [ids[1]]);
+    let unseen = bot.set_related(&ops, ids[0], &[ids[2]], true).unwrap_err().to_string();
+    let none = bot.set_related(&ops, ids[0], &[ids[1], Hex([9; 16])], true).unwrap_err().to_string();
+    assert_eq!(unseen.replace(&ids[2].to_string(), ""), none.replace(&Hex([9; 16]).to_string(), ""), "one it may not see is one that isn't there");
+    let link = |i: &Hex| plaintext_core::link::item_link(None, &ops, i);
+    assert_eq!(bot.one(&link(&ids[1]), None).unwrap().1, ids[1]);
+    assert!(bot.one(&link(&ids[2]), None).is_err() && bot.linked(&ops, &ids[2]).is_none());
+
+    let home = alice.default_vault().unwrap();
+    assert_eq!(alice.one(&link(&ids[2]), None).unwrap().2.title, "Payroll");
+    let web = plaintext_core::link::item_link(Some("https://vault.example.com/app/"), &ops, &ids[2]);
+    assert_eq!(alice.find(&web, None).len(), 1);
+    assert!(alice.find(&plaintext_core::link::item_link(None, &home, &ids[2]), None).is_empty(), "the vault has to be the item's");
+    assert!(alice.find(&link(&ids[2])[..60], None).is_empty(), "a part of one finds nothing");
+    let _ = std::fs::remove_file(path);
+}

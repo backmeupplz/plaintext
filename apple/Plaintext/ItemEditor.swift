@@ -45,7 +45,7 @@ struct ItemEditor: View {
             .inlineTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { if dirty && !pickingKind { confirmDiscard = true } else { dismiss() } }
+                    Button("Cancel", action: leave)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save", action: save)
@@ -55,20 +55,27 @@ struct ItemEditor: View {
             }
             .confirmationDialog("Discard your changes?", isPresented: $confirmDiscard, titleVisibility: .visible) {
                 Button("Discard changes", role: .destructive) { dismiss() }
-                Button("Keep editing", role: .cancel) {}
+                Button("Keep editing", role: .cancel) { if model.linkFound { model.dropLink() } }
             }
         }
         .interactiveDismissDisabled(dirty)
         // Another app is handing its items over: make room for that sheet unless
         // there's something to save. Otherwise it shows after Save or Cancel.
         .onChanged(of: model.exchangeToken) { _, t in if t != nil && !(dirty && !pickingKind) { dismiss() } }
+        // An item link was opened: its item shows once this closes (`AppModel.followLink`), so the same question.
+        .onChanged(of: model.linkFound, initial: true) { _, found in if found { leave() } }
         .sheet(isPresented: $scanning) {
             CodeScanner(title: t("Add a one-time code"), prompt: t("Scan the QR code the website shows when you turn on two-factor authentication.")) { code in
                 guard totpCode(spec: code) != nil else { return t("That isn't a one-time code setup.") }
                 d.totp = code
                 return nil
             }
+            .holdsLinks()
         }
+    }
+
+    private func leave() {
+        if dirty && !pickingKind { confirmDiscard = true } else { dismiss() }
     }
 
     /// The item's website, for the generator's history.
@@ -171,6 +178,7 @@ struct ItemEditor: View {
         // One Save: a second ⌘S while the sheet goes would save (and push) it twice.
         guard !saved else { return }
         saved = true
+        if model.linkFound { model.dropLink() }
         model.savingHere += 1
         // Saved on this device first (no request: milliseconds), so the editor closes at once and the list shows the
         // change; the server gets it in the background (`pushVault`), which never holds the window or the next action

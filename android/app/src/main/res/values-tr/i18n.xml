@@ -37,6 +37,7 @@
     <string name="t_8577cafbeb48">Ek ekle</string>
     <string name="t_039c63152c67">Alan ekle</string>
     <string name="t_ef0b752c71bf">Yeni öğe ekle</string>
+    <string name="t_9a817cb097b6">İlgili öğe ekle</string>
     <string name="t_f2cd7c777e16">Bölüm ekle</string>
     <string name="t_5dfbd9ba8ed9">Favorilere ekle</string>
     <string name="t_cb9082a114f4">Web sitesi ekle</string>
@@ -143,6 +144,7 @@
     <string name="t_af74f7c5362a">Kopyala</string>
     <string name="t_2b15050dcf26">Metin olarak kopyala</string>
     <string name="t_96a4db811cb8">Daveti kopyala</string>
+    <string name="t_52e2e4ba3bdf">Öğe bağlantısını kopyala</string>
     <string name="t_2f84eea5d45d">Bağlantıyı kopyala</string>
     <string name="t_3a1e913dba1a">Tek kullanımlık kodu kopyala</string>
     <string name="t_cda3abab4f3a">Parolayı kopyala</string>
@@ -433,6 +435,7 @@
     <string name="t_f0bd1434fc27">Lisans anahtarı</string>
     <string name="t_2c1b95986d39">Lisans sahibi</string>
     <string name="t_d0517071aa37">Bağlantı</string>
+    <string name="t_d36292b7ae5a">Bağlantı kopyalandı. Bu öğeyi yalnızca kasasına zaten sahip olan kişiler için açar.</string>
     <string name="t_35860051e668">Bağlantı silindi</string>
     <string name="t_d42e5e86a5fe">Bağlantı sayfası</string>
     <string name="t_2be4a1bdf915">Başlıksız bağlantı</string>
@@ -517,6 +520,7 @@
     <string name="t_f4e12416c6b8">Öğe yok</string>
     <string name="t_4eeecae294d4">{name} için tek kullanımlık kodu olan bir giriş bilgisi henüz kaydedilmedi. Başka bir giriş bilgisini doldurmak için arayın.</string>
     <string name="t_982419b33724">Hiçbir e-posta uygulaması açılmadı, bu yüzden adres ve ayrıntılar kopyalandı: bunları bir e-postaya yapıştırın.</string>
+    <string name="t_cd0af6cfca75">Eşleşme yok</string>
     <string name="t_ca7d9e54b112">Geçiş anahtarı yok</string>
     <string name="t_50224ddd712e">Koltuk yok</string>
     <string name="t_0ebedf366f8e">Şu anda açık paylaşım bağlantısı yok. Oluşturmak için bir öğeyi açıp Paylaş’ı seçin.</string>
@@ -603,6 +607,7 @@
     <string name="t_d65472b09f41">Noktalar</string>
     <string name="t_40f073237966">Kişisel</string>
     <string name="t_77064d526523">Telefon</string>
+    <string name="t_329339f39497">Aynı kasadan bir öğe seçin. Her biri kendi sayfasında diğerini gösterir.</string>
     <string name="t_5c7c522110b7">Alt ajan için en az bir öğe seçin.</string>
     <string name="t_e2e7e00c61f6">Ajan için en az bir kasa seçin.</string>
     <string name="t_cc561c1ef1b3">Şifreli kasalarınızı saklayacak sunucuyu seçin. Başka sunuculardaki hesapları daha sonra ekleyebilirsiniz.</string>
@@ -663,6 +668,10 @@
     <string name="t_5d84035bddc9">Sunucunun sayfasında onaylanan oturum açmaları reddet</string>
     <string name="t_f0051e5c8796">Onay sayfası reddedilsin mi?</string>
     <string name="t_1f898da48282">Kayıtlı e-posta</string>
+    <string name="t_1ccfc2616a0d">İlgili öğe eklendi</string>
+    <string name="t_5d4fa0e36477">İlgili öğe kaldırıldı</string>
+    <string name="t_3567847da824">İlgili öğeler</string>
+    <string name="t_d5a28e680b5d">İlgili öğeler değiştirildi</string>
     <string name="t_e963907dac5c">Kaldır</string>
     <string name="t_7ba5ac8c7dd5">Ajanı kaldır</string>
     <string name="t_f4e036059f93">Alanı kaldır</string>
@@ -674,6 +683,7 @@
     <string name="t_023b28c09513">“{tag}” etiketi kaldırılsın mı?</string>
     <string name="t_585740a39783">Web sitesini kaldır</string>
     <string name="t_df7193a589dc">Kaldır: {name}</string>
+    <string name="t_fa8559c5ed14">İlgili öğelerden kaldır: {name}</string>
     <string name="t_b085591b6ff2">{name} çıkarılsın mı?</string>
     <string name="t_5d16db35e0b0">Favorilerden çıkarıldı</string>
     <string name="t_122ea8638f1b">{name} kaldırıldı</string>
@@ -886,6 +896,8 @@
     <string name="t_b0fb8be6f9f6">Bu bir tek kullanımlık kod kurulumu değil.</string>
     <string name="t_751d9fd73207">Bu bir sunucu adresi değil. Bir alan adı, IP adresi veya Tailscale adı girin.</string>
     <string name="t_3d0e8cedd0f5">Bu geçerli bir tek kullanımlık kod kurulumu değil.</string>
+    <string name="t_9fd694eaf05b">Bu, Plaintext’teki bir öğenin bağlantısı değil.</string>
+    <string name="t_6ffce346294d">Bu bağlantının öğesi buradaki kasalarınızda yok. Silinmiş veya taşınmış olabilir ya da kasası sizinle paylaşılmamıştır.</string>
     <string name="t_7fd1da3f8d4b">Bu giriş bilgisinde kullanıcı adı veya parola yok.</string>
     <string name="t_08d0a4766346">Bu tek kullanımlık kod kurulumu geçerli değil.</string>
     <string name="t_476c1bd13d09">Bu, tarayıcıda sunucunuzdaki bir sayfayı açar ve sayfa güvenlik anahtarınızı ister. Ardından buraya dönüp devam edin. Yalnızca az önce kendinizin başlattığı bir oturum açmayı onaylayın. O sayfa size başka biri tarafından gönderilmiş olabileceğinden, bu telefon bir sonraki oturum açmada güvenlik anahtarını yeniden isteyecek.</string>
@@ -1003,6 +1015,7 @@
     <string name="t_cad9c4dace88">Bu işlem sizi ve ajanlarınızı kasadan çıkarır. Kasayı başka kimse kullanmıyorsa, içindeki her şeyle birlikte silinir.</string>
     <string name="t_1e2922868b61">Bu kasa paylaşılamaz: Plaintext hesabınızın giriş bilgisini, gizli anahtarıyla birlikte barındırır.</string>
     <string name="t_bd0299a63ac9">Bu sırada kasa değişti. Tekrar deneyin.</string>
+    <string name="t_02a5d006ecb4">Bu kasada eklenecek başka öğe yok.</string>
     <string name="t_da8cd8beacda">Bu kasa sizinle yeniden paylaşılıyor. Bu değişikliklerin gönderilip gönderilemeyeceğini görmek için eşzamanlayın.</string>
     <string name="t_3f0c26659f3f">Bu kasa bu ajanın sahibi tarafından paylaşılmadı, bu yüzden ajan ona güvenmiyor.</string>
     <string name="t_22dbc634c4d1">Bu sürüm okunamıyor.</string>

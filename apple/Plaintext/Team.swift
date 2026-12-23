@@ -323,7 +323,7 @@ private struct FormSheet<Content: View>: View {
             }
         }
         // Not mid-call: whether it worked shows here.
-        .interactiveDismissDisabled(busy)
+        .staysOpen(busy)
         #if os(macOS)
         .frame(width: 460, height: 420)
         #endif

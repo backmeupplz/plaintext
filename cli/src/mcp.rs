@@ -187,11 +187,13 @@ fn call(s: &mut S, name: &str, a: &Value) -> Res<String> {
                         f["fingerprint"] = json!(x);
                     }
                 }
+                shown["related"] = s.related_shown(&vid, &id);
                 shown.to_string()
             } else {
                 // Secret values come back as pt:// references (`hide`).
                 let mut shown = organize::with_history(hide(&it, name), &it);
                 shown["id"] = json!(id);
+                shown["related"] = s.related_shown(&vid, &id);
                 serde_json::to_string_pretty(&shown)?
             }
         }

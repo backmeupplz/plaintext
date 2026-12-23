@@ -20,6 +20,8 @@ pub struct Home {
     refresh: Rc<dyn Fn()>,
     open: Rc<dyn Fn(Option<Page>)>,
     find: Rc<dyn Fn()>,
+    /// Show an item, in the list that has it.
+    pub show: Rc<dyn Fn(&ItemSummary)>,
     list: gtk::ListBox,
     model: Rc<Model>,
     inner: adw::NavigationSplitView,
@@ -802,6 +804,44 @@ pub fn home(model: &Rc<Model>) -> Home {
         })
     };
 
+    // An item link's item, or one related to the item shown: in this list if it's there, else in all items, Archive or
+    // Recently Deleted.
+    let show: Rc<dyn Fn(&ItemSummary)> = {
+        let (m, open, auto) = (model.clone(), open.clone(), auto.clone());
+        let (inner_w, search_w, outer_w) = (inner.downgrade(), search.downgrade(), outer.downgrade());
+        Rc::new(move |s| {
+            if m.page.get().is_some() {
+                open(None);
+            }
+            let r = ItemRef::of(s);
+            let listed = *m.filter.borrow() != Filter::Watchtower && m.items.borrow().iter().any(|i| ItemRef::of(i) == r);
+            if !listed {
+                m.query.borrow_mut().clear();
+                if let Some(s) = search_w.upgrade() {
+                    s.set_text("");
+                }
+                *m.filter.borrow_mut() = if s.trashed > 0 {
+                    Filter::Trash
+                } else if s.archived {
+                    Filter::Archive
+                } else {
+                    Filter::All
+                };
+            }
+            *auto.borrow_mut() = None;
+            *m.open_version.borrow_mut() = None;
+            m.picked.borrow_mut().clear();
+            *m.selected.borrow_mut() = Some(r);
+            if let Some(o) = outer_w.upgrade().filter(|o| o.is_collapsed()) {
+                o.set_show_sidebar(false);
+            }
+            m.reload();
+            if let Some(i) = inner_w.upgrade() {
+                i.set_show_content(true);
+            }
+        })
+    };
+
     // The search, shown and focused: typing, or Ctrl+F, in an empty list's place or on the item's page when folded.
     let find: Rc<dyn Fn()> = {
         let (m, content, inner, search) = (Rc::downgrade(model), content.downgrade(), inner.downgrade(), search.downgrade());
@@ -1323,7 +1363,7 @@ pub fn home(model: &Rc<Model>) -> Home {
     }
     refresh();
     ui::focus_when_shown(&bin, &search);
-    Home { root: bin.upcast(), search, refresh, open, find, list, model: model.clone(), inner }
+    Home { root: bin.upcast(), search, refresh, open, find, show, list, model: model.clone(), inner }
 }
 
 /// The item pane's narrowest beside a list dragged wide (px).
@@ -1861,6 +1901,8 @@ fn detail(model: &Rc<Model>, r: &ItemRef) -> (gtk::Widget, String) {
             });
             pv.append(&b);
         };
+        let (m, rr) = (model.clone(), r.clone());
+        add_action(t("Copy item link"), &[], Box::new(move |_| m.copy_link(&rr)));
         if can_edit {
             let (m, rr) = (model.clone(), r.clone());
             let more2 = more.downgrade();
@@ -1880,9 +1922,7 @@ fn detail(model: &Rc<Model>, r: &ItemRef) -> (gtk::Widget, String) {
         }
         pop.set_child(Some(&pv));
         more.set_popover(Some(&pop));
-        if can_edit {
-            header.pack_end(&more);
-        }
+        header.pack_end(&more);
         if can_edit {
             let edit = ui::icon_button("document-edit-symbolic", t("Edit"));
             edit.set_action_name(Some("win.edit"));
@@ -1972,6 +2012,7 @@ fn detail(model: &Rc<Model>, r: &ItemRef) -> (gtk::Widget, String) {
         body.append(&notes);
     }
     fields(model, &d, &body);
+    related(model, r, can_edit, &body);
     crate::files::attachments(model, r, &d, can_edit, &body);
     passkeys(model, r, can_edit, &body);
     if !d.password_history.is_empty() {
@@ -2049,6 +2090,100 @@ pub fn fields(model: &Rc<Model>, d: &ItemData, body: &gtk::Box) {
         }
         body.append(&flow);
     }
+}
+
+/// An item as a row of the item page or a picker: its tile, title and second line.
+fn item_line(model: &Rc<Model>, s: &ItemSummary) -> adw::ActionRow {
+    let row = adw::ActionRow::new();
+    row.set_title(&glib::markup_escape_text(if s.title.is_empty() { t("Untitled") } else { &s.title }));
+    row.set_subtitle(&glib::markup_escape_text(&if s.subtitle.is_empty() { kind_name(&s.kind) } else { s.subtitle.clone() }));
+    row.set_title_lines(1);
+    row.set_subtitle_lines(1);
+    row.add_prefix(&crate::icons::tile(model, &s.title, &s.brand, &s.account_id, &s.icon_host, 32, false));
+    row.set_activatable(true);
+    row
+}
+
+/// The items that belong with this one (UI.md "Item detail"), each opening on a click, and where the item can be
+/// changed, taken off, and more added.
+fn related(model: &Rc<Model>, r: &ItemRef, can_edit: bool, body: &gtk::Box) {
+    let items = model.core.related_items(r.account.clone(), r.vault.clone(), r.item.clone());
+    if items.is_empty() && !can_edit {
+        return;
+    }
+    let h = label(t("Related items"), &["heading"]);
+    h.set_margin_top(8);
+    body.append(&h);
+    let g = boxed_list();
+    for s in &items {
+        let row = item_line(model, s);
+        let (m, s2) = (model.clone(), s.clone());
+        row.connect_activated(move |_| m.show_item(&s2));
+        if can_edit {
+            let title = if s.title.is_empty() { t("Untitled") } else { &s.title };
+            let rm = ui::icon_button("list-remove-symbolic", &tf("Remove {name} from related items", &[("name", &title)]));
+            let (m, rr, id) = (model.clone(), r.clone(), s.id.clone());
+            rm.connect_clicked(move |_| m.set_related(&rr, &id, false));
+            row.add_suffix(&rm);
+        }
+        g.append(&row);
+    }
+    if can_edit {
+        let row = adw::ActionRow::new();
+        row.set_title(t("Add related item"));
+        row.add_prefix(&gtk::Image::from_icon_name("list-add-symbolic"));
+        row.set_activatable(true);
+        row.add_css_class("accent");
+        let (m, rr) = (model.clone(), r.clone());
+        let taken: Vec<String> = items.iter().map(|s| s.id.clone()).collect();
+        row.connect_activated(move |b| related_dialog(b.upcast_ref(), &m, &rr, &taken));
+        g.append(&row);
+    }
+    body.append(&g);
+}
+
+/// Pick another item of the same vault to show on this one's page.
+fn related_dialog(parent: &gtk::Widget, model: &Rc<Model>, r: &ItemRef, taken: &[String]) {
+    let body = vbox(12);
+    body.append(&label(t("Pick an item in the same vault. Each will show the other on its page."), &["muted"]));
+    let search = gtk::SearchEntry::new();
+    search.set_placeholder_text(Some(t("Search")));
+    body.append(&search);
+    let list = boxed_list();
+    body.append(&list);
+    let none = label("", &["muted"]);
+    body.append(&none);
+    let d = ui::dialog(t("Add related item"), 420, &body);
+    d.set_content_height(520);
+    let fill = {
+        let (m, r, taken, dw) = (model.clone(), r.clone(), taken.to_vec(), d.downgrade());
+        move |q: &str| {
+            while let Some(row) = list.row_at_index(0) {
+                list.remove(&row);
+            }
+            let all = m.core.items(Some(r.account.clone()), Some(r.vault.clone()), q.to_string(), false);
+            let left: Vec<_> = all.into_iter().filter(|s| s.id != r.item && !taken.contains(&s.id)).collect();
+            none.set_visible(left.is_empty());
+            list.set_visible(!left.is_empty());
+            none.set_text(if q.is_empty() { t("This vault has no other items to add.") } else { t("No matches") });
+            // Enough to pick from; the search finds the rest.
+            for s in left.iter().take(PAGE) {
+                let row = item_line(&m, s);
+                let (m, rr, id, dw) = (m.clone(), r.clone(), s.id.clone(), dw.clone());
+                row.connect_activated(move |_| {
+                    if let Some(d) = dw.upgrade() {
+                        d.close();
+                    }
+                    m.set_related(&rr, &id, true);
+                });
+                list.append(&row);
+            }
+        }
+    };
+    fill("");
+    search.connect_search_changed(move |s| fill(&s.text()));
+    d.present(Some(parent));
+    search.grab_focus();
 }
 
 /// The item's passkeys, each with Delete where the item can be edited. Sites and

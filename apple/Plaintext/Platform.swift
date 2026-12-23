@@ -166,6 +166,18 @@ enum Clipboard {
         Haptics.tap()
     }
 
+    /// An item link: nothing secret, so it's copied like any text and stays.
+    static func copyLink(_ link: String) {
+        #if os(iOS)
+        UIPasteboard.general.string = link
+        #else
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(link, forType: .string)
+        #endif
+        ours = nil
+        Haptics.tap()
+    }
+
     /// Remove what we copied, unless something else was copied since.
     static func clear() {
         #if os(iOS)

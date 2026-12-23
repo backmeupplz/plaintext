@@ -478,6 +478,7 @@ private fun ChangePasswordDialog(known: KnownAccount, onDismiss: () -> Unit) {
     var reveal by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    HoldLinks(busy)
     AlertDialog(
         // Not while it runs: its error would have nowhere to show.
         onDismissRequest = { if (!busy) onDismiss() },
@@ -542,6 +543,7 @@ private fun DeleteAccountDialog(known: KnownAccount, sk: String, plan: PlanInfo?
             } catch (e: Exception) { error = errorText(e) } finally { busy = false }
         }
     }
+    HoldLinks(busy)
     AlertDialog(
         // Not while it runs: its error would have nowhere to show.
         onDismissRequest = { if (!busy) onDismiss() },

@@ -709,6 +709,30 @@ await Until(() => Group() == null && m.Toast?.Message == "Merged into Wiki", "Me
 Check(m.Item(copyA)! is { Password: "correct-horse-battery-staple-11" } kept && kept.Notes.EndsWith("The old one") && kept.PasswordHistory.Any(h => h.Password == "correct-horse-battery-staple-12")
     && m.Core.Items(acct, vault, "", false).All(i => i.Id != copyB.Item), "the one kept has its own password, the other's notes, and its password in the history");
 
+// Related items and item links.
+var wikiLink = Ffi.ItemLink(copyA.Vault, copyA.Item);
+m.SetRelated(copyA, router.Item, true);
+await Until(() => m.Core.RelatedItems(acct, vault, copyA.Item).Any(i => i.Id == router.Item) && m.Core.RelatedItems(acct, vault, router.Item).Any(i => i.Id == copyA.Item), "a related item shows at both ends");
+m.SetRelated(router, copyA.Item, false);
+await Until(() => m.Core.RelatedItems(acct, vault, copyA.Item).Length == 0, "and comes off from either end");
+m.CopyLink(copyA);
+Check(clip.Text == wikiLink && !clip.Sensitive && m.Toast!.Message.StartsWith("Link copied"), "Copy item link");
+m.OpenLink(wikiLink);
+Check(m.TakeLink()?.Id == copyA.Item && m.Link == null && m.TakeLink() == null, "an item link leads to its item, once");
+m.DismissBanner();
+foreach (var bad in new[] { "plaintext:", "plaintext://item/" + vault, wikiLink + "?reveal=1", "https://example.org/", "plaintext://item/../../x" })
+{
+    m.OpenLink(bad);
+    Check(m.Link == null && m.Banner?.StartsWith("That isn’t a link") == true, $"not an item link: {bad}");
+    m.DismissBanner();
+}
+m.OpenLink(Ffi.ItemLink(vault, Ffi.NewItemId()));
+Check(m.TakeLink() == null && m.Link != null && m.Syncing, "an item this PC doesn't have: a sync looks for it");
+await Until(() => !m.Syncing, "which ends");
+Check(m.TakeLink() == null && m.Link == null && m.Banner?.StartsWith("That link’s item isn’t in your vaults here") == true, "then it says so");
+m.DismissBanner();
+Check(Model.LinkIn($"\"C:\\Apps\\Plaintext.exe\" \"{wikiLink}\"") == wikiLink && Model.LinkIn("Plaintext.exe -PluginActivated") == null, "the link in the arguments the zip's copy starts with");
+
 m.SetFilter(new Filter.Vault(acct, work.Id));
 var check = await m.LeaveCheck(acct, work.Id);
 Check(check?.Name == "Office" && Text.LeaveWarning(work.Id, check).Contains("deleted with everything in it"), "leaving asks first, saying what goes");

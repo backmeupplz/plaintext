@@ -1407,6 +1407,57 @@ internal sealed partial class Model
         Flash(Lf("Merged into {title}", ("title", Text.Untitled(keep.Title))));
     });
 
+    // ----- Item links and related items (DESIGN "Related items and item links") -----
+
+    /// <summary>An item link opened from anywhere, until the window can show its item (<see cref="TakeLink"/>): after the unlock when locked.</summary>
+    public string? Link { get; private set; }
+    /// <summary>A sync was asked for <see cref="Link"/>'s item, which this PC didn't have.</summary>
+    bool linkSynced;
+
+    /// <summary>An item link was opened: any page or program can do that, so all it does is show the item.</summary>
+    public void OpenLink(string link)
+    {
+        if (Core.OpenItemLink(link) is ItemLink.Invalid) { Say(L("That isn’t a link to an item in Plaintext.")); return; }
+        (Link, linkSynced) = (link, false);
+        Notify();
+    }
+
+    /// <summary>
+    /// The item <see cref="Link"/> leads to, once, to show now. Null when there's none to show: locked, not on this PC yet
+    /// (one sync is asked for it, and each redraw asks here again), or not in any vault here, which it then says.
+    /// </summary>
+    public ItemSummary? TakeLink()
+    {
+        if (Link is not { } link || Locked) return null;
+        if (Core.OpenItemLink(link) is ItemLink.Found found) { Link = null; return found.Item; }
+        if (!linkSynced) { linkSynced = true; SyncAll(); return null; }
+        if (Syncing) return null;
+        Link = null;
+        Say(L("That link’s item isn’t in your vaults here. It may have been deleted or moved, or its vault isn’t shared with you."));
+        return null;
+    }
+
+    /// <summary>The item link in the arguments the app was started with (the portable zip's; Windows gives the MSIX the link itself).</summary>
+    public static string? LinkIn(string arguments)
+    {
+        var at = arguments.IndexOf("plaintext:", StringComparison.OrdinalIgnoreCase);
+        return at < 0 ? null : arguments[at..].Trim('"', ' ');
+    }
+
+    public void CopyLink(ItemRef r)
+    {
+        try { clipboard.Copy(Ffi.ItemLink(r.Vault, r.Item), sensitive: false); }
+        catch (Exception) { Flash(CopyFailed); return; }
+        Flash(L("Link copied. It opens this item only for people who already have its vault."), @long: true);
+    }
+
+    /// <summary>Link another item of the same vault to this one, or take the link off.</summary>
+    public void SetRelated(ItemRef r, string other, bool on) => Act($"related/{r.Key}/{other}", async () =>
+    {
+        await Call(c => c.SetRelated(r.Account, r.Vault, r.Item, [other], on));
+        Reload();
+    });
+
     // ----- Vaults -----
 
     /// <summary>A new vault in <paramref name="account"/>, shown once it's made.</summary>

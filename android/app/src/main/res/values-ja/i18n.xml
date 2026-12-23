@@ -37,6 +37,7 @@
     <string name="t_8577cafbeb48">添付ファイルを追加</string>
     <string name="t_039c63152c67">フィールドを追加</string>
     <string name="t_ef0b752c71bf">新しいアイテムを追加</string>
+    <string name="t_9a817cb097b6">関連アイテムを追加</string>
     <string name="t_f2cd7c777e16">セクションを追加</string>
     <string name="t_5dfbd9ba8ed9">お気に入りに追加</string>
     <string name="t_cb9082a114f4">ウェブサイトを追加</string>
@@ -141,6 +142,7 @@
     <string name="t_af74f7c5362a">コピー</string>
     <string name="t_2b15050dcf26">テキストとしてコピー</string>
     <string name="t_96a4db811cb8">招待をコピー</string>
+    <string name="t_52e2e4ba3bdf">アイテムのリンクをコピー</string>
     <string name="t_2f84eea5d45d">リンクをコピー</string>
     <string name="t_3a1e913dba1a">ワンタイムコードをコピー</string>
     <string name="t_cda3abab4f3a">パスワードをコピー</string>
@@ -425,6 +427,7 @@
     <string name="t_f0bd1434fc27">ライセンスキー</string>
     <string name="t_2c1b95986d39">ライセンス所有者</string>
     <string name="t_d0517071aa37">リンク</string>
+    <string name="t_d36292b7ae5a">リンクをコピーしました。このアイテムが開くのは、保管庫をすでに持っている人だけです。</string>
     <string name="t_35860051e668">リンクを削除しました</string>
     <string name="t_d42e5e86a5fe">リンクページ</string>
     <string name="t_2be4a1bdf915">タイトルのないリンク</string>
@@ -505,6 +508,7 @@
     <string name="t_f4e12416c6b8">アイテムなし</string>
     <string name="t_4eeecae294d4">{name}用のワンタイムコード付きログインはまだ保存されていません。検索して別のログインを入力してください。</string>
     <string name="t_982419b33724">メールアプリが開かなかったため、アドレスと詳細をコピーしました。メールに貼り付けてください。</string>
+    <string name="t_cd0af6cfca75">一致するものはありません</string>
     <string name="t_ca7d9e54b112">パスキーなし</string>
     <string name="t_50224ddd712e">席なし</string>
     <string name="t_0ebedf366f8e">現在開ける共有リンクはありません。作成するには、アイテムを開いて「共有」を選びます。</string>
@@ -590,6 +594,7 @@
     <string name="t_d65472b09f41">ピリオド</string>
     <string name="t_40f073237966">パーソナル</string>
     <string name="t_77064d526523">電話</string>
+    <string name="t_329339f39497">同じ保管庫のアイテムを選んでください。どちらのページにも、もう一方が表示されます。</string>
     <string name="t_5c7c522110b7">子エージェントに少なくとも1つのアイテムを選んでください。</string>
     <string name="t_e2e7e00c61f6">エージェントに少なくとも1つの保管庫を選んでください。</string>
     <string name="t_cc561c1ef1b3">暗号化された保管庫を保管するサーバーを選んでください。ほかのサーバーのアカウントはあとから追加できます。</string>
@@ -648,6 +653,10 @@
     <string name="t_5d84035bddc9">サーバーのページで承認されたサインインを拒否</string>
     <string name="t_f0051e5c8796">承認ページを拒否しますか？</string>
     <string name="t_1f898da48282">登録メールアドレス</string>
+    <string name="t_1ccfc2616a0d">関連アイテムを追加</string>
+    <string name="t_5d4fa0e36477">関連アイテムから除外</string>
+    <string name="t_3567847da824">関連アイテム</string>
+    <string name="t_d5a28e680b5d">複数の関連アイテムを変更</string>
     <string name="t_e963907dac5c">削除</string>
     <string name="t_7ba5ac8c7dd5">エージェントを削除</string>
     <string name="t_f4e036059f93">フィールドを削除</string>
@@ -659,6 +668,7 @@
     <string name="t_023b28c09513">タグ「{tag}」を削除しますか？</string>
     <string name="t_585740a39783">ウェブサイトを削除</string>
     <string name="t_df7193a589dc">{name}を削除</string>
+    <string name="t_fa8559c5ed14">関連アイテムから{name}を外す</string>
     <string name="t_b085591b6ff2">{name}を外しますか？</string>
     <string name="t_5d16db35e0b0">お気に入りから削除</string>
     <string name="t_122ea8638f1b">{name}を削除しました</string>
@@ -863,6 +873,8 @@
     <string name="t_b0fb8be6f9f6">これはワンタイムコードの設定ではありません。</string>
     <string name="t_751d9fd73207">これはサーバーのアドレスではありません。ドメイン、IPアドレス、またはTailscaleの名前を入力してください。</string>
     <string name="t_3d0e8cedd0f5">有効なワンタイムコードの設定ではありません。</string>
+    <string name="t_9fd694eaf05b">これはPlaintextのアイテムへのリンクではありません。</string>
+    <string name="t_6ffce346294d">このリンクのアイテムは、ここにあるあなたの保管庫にはありません。削除または移動されたか、保管庫が共有されていない可能性があります。</string>
     <string name="t_7fd1da3f8d4b">そのログインにはユーザー名もパスワードもありません。</string>
     <string name="t_08d0a4766346">そのワンタイムコードの設定は有効ではありません。</string>
     <string name="t_476c1bd13d09">ブラウザでサーバーのページが開き、セキュリティキーの確認を求められます。その後ここに戻って続行してください。自分で開始したばかりのサインインだけを承認してください。このページは他人から送られてくる可能性もあるため、このスマートフォンは次回のサインイン時にもう一度セキュリティキーを求めます。</string>
@@ -977,6 +989,7 @@
     <string name="t_cad9c4dace88">あなたとあなたのエージェントがこの保管庫から外れます。ほかに使っている人がいなければ、保管庫は中身ごと削除されます。</string>
     <string name="t_1e2922868b61">この保管庫は共有できません。Plaintextアカウントのログインとシークレットキーが入っています。</string>
     <string name="t_bd0299a63ac9">その間にこの保管庫が変更されました。もう一度お試しください。</string>
+    <string name="t_02a5d006ecb4">この保管庫には、ほかに追加できるアイテムがありません。</string>
     <string name="t_da8cd8beacda">この保管庫は再びあなたと共有されています。これらの変更を送信できるか、同期して確認してください。</string>
     <string name="t_3f0c26659f3f">この保管庫はこのエージェントのオーナーが共有したものではないため、エージェントは信頼しません。</string>
     <string name="t_22dbc634c4d1">このバージョンは読み取れません。</string>

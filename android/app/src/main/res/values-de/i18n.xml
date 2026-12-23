@@ -37,6 +37,7 @@
     <string name="t_8577cafbeb48">Anhang hinzufügen</string>
     <string name="t_039c63152c67">Feld hinzufügen</string>
     <string name="t_ef0b752c71bf">Neue Einträge hinzufügen</string>
+    <string name="t_9a817cb097b6">Zugehörigen Eintrag hinzufügen</string>
     <string name="t_f2cd7c777e16">Abschnitt hinzufügen</string>
     <string name="t_5dfbd9ba8ed9">Zu Favoriten hinzufügen</string>
     <string name="t_cb9082a114f4">Website hinzufügen</string>
@@ -143,6 +144,7 @@
     <string name="t_af74f7c5362a">Kopieren</string>
     <string name="t_2b15050dcf26">Als Text kopieren</string>
     <string name="t_96a4db811cb8">Einladung kopieren</string>
+    <string name="t_52e2e4ba3bdf">Link zum Eintrag kopieren</string>
     <string name="t_2f84eea5d45d">Link kopieren</string>
     <string name="t_3a1e913dba1a">Einmalcode kopieren</string>
     <string name="t_cda3abab4f3a">Passwort kopieren</string>
@@ -433,6 +435,7 @@
     <string name="t_f0bd1434fc27">Lizenzschlüssel</string>
     <string name="t_2c1b95986d39">Lizenziert für</string>
     <string name="t_d0517071aa37">Link</string>
+    <string name="t_d36292b7ae5a">Link kopiert. Er öffnet diesen Eintrag nur für Personen, die seinen Tresor schon haben.</string>
     <string name="t_35860051e668">Link gelöscht</string>
     <string name="t_d42e5e86a5fe">Link-Seite</string>
     <string name="t_2be4a1bdf915">Link ohne Titel</string>
@@ -517,6 +520,7 @@
     <string name="t_f4e12416c6b8">Keine Einträge</string>
     <string name="t_4eeecae294d4">Für {name} ist noch kein Login mit Einmalcode gespeichert. Suche, um ein anderes Login auszufüllen.</string>
     <string name="t_982419b33724">Es hat sich keine Mail-App geöffnet, deshalb wurden Adresse und Details kopiert: Füge sie in eine E-Mail ein.</string>
+    <string name="t_cd0af6cfca75">Keine Treffer</string>
     <string name="t_ca7d9e54b112">Ohne Passkey</string>
     <string name="t_50224ddd712e">Kein Platz</string>
     <string name="t_0ebedf366f8e">Gerade sind keine Freigabelinks offen. Um einen zu erstellen, öffne einen Eintrag und wähle „Teilen“.</string>
@@ -603,6 +607,7 @@
     <string name="t_d65472b09f41">Punkte</string>
     <string name="t_40f073237966">Persönlich</string>
     <string name="t_77064d526523">Telefon</string>
+    <string name="t_329339f39497">Wähle einen Eintrag aus demselben Tresor. Jeder zeigt dann den anderen auf seiner Seite.</string>
     <string name="t_5c7c522110b7">Wähle mindestens einen Eintrag für den Unteragenten.</string>
     <string name="t_e2e7e00c61f6">Wähle mindestens einen Tresor für den Agenten.</string>
     <string name="t_cc561c1ef1b3">Wähle den Server, der deine verschlüsselten Tresore speichert. Konten auf anderen Servern kannst du später hinzufügen.</string>
@@ -663,6 +668,10 @@
     <string name="t_5d84035bddc9">Auf der Seite des Servers freigegebene Anmeldungen ablehnen</string>
     <string name="t_f0051e5c8796">Freigabeseite ablehnen?</string>
     <string name="t_1f898da48282">Registrierte E-Mail</string>
+    <string name="t_1ccfc2616a0d">Zugehöriger Eintrag hinzugefügt</string>
+    <string name="t_5d4fa0e36477">Zugehöriger Eintrag entfernt</string>
+    <string name="t_3567847da824">Zugehörige Einträge</string>
+    <string name="t_d5a28e680b5d">Zugehörige Einträge geändert</string>
     <string name="t_e963907dac5c">Entfernen</string>
     <string name="t_7ba5ac8c7dd5">Agent entfernen</string>
     <string name="t_f4e036059f93">Feld entfernen</string>
@@ -674,6 +683,7 @@
     <string name="t_023b28c09513">Tag „{tag}“ entfernen?</string>
     <string name="t_585740a39783">Website entfernen</string>
     <string name="t_df7193a589dc">{name} entfernen</string>
+    <string name="t_fa8559c5ed14">{name} aus den zugehörigen Einträgen entfernen</string>
     <string name="t_b085591b6ff2">{name} entfernen?</string>
     <string name="t_5d16db35e0b0">Aus Favoriten entfernt</string>
     <string name="t_122ea8638f1b">{name} entfernt</string>
@@ -886,6 +896,8 @@
     <string name="t_b0fb8be6f9f6">Das ist keine Einmalcode-Einrichtung.</string>
     <string name="t_751d9fd73207">Das ist keine Serveradresse. Gib eine Domain, eine IP-Adresse oder einen Tailscale-Namen ein.</string>
     <string name="t_3d0e8cedd0f5">Das ist keine gültige Einmalcode-Einrichtung.</string>
+    <string name="t_9fd694eaf05b">Das ist kein Link zu einem Eintrag in Plaintext.</string>
+    <string name="t_6ffce346294d">Der Eintrag zu diesem Link ist nicht in deinen Tresoren hier. Vielleicht wurde er gelöscht oder verschoben, oder sein Tresor ist nicht mit dir geteilt.</string>
     <string name="t_7fd1da3f8d4b">Dieses Login hat keinen Benutzernamen und kein Passwort.</string>
     <string name="t_08d0a4766346">Diese Einmalcode-Einrichtung ist ungültig.</string>
     <string name="t_476c1bd13d09">Dadurch öffnet sich im Browser eine Seite auf deinem Server, die deinen Sicherheitsschlüssel abfragt. Komm dann hierher zurück und fahre fort. Gib nur eine Anmeldung frei, die du gerade selbst gestartet hast. Weil dir jemand anderes diese Seite geschickt haben könnte, fragt dieses Handy bei seiner nächsten Anmeldung erneut nach dem Sicherheitsschlüssel.</string>
@@ -1003,6 +1015,7 @@
     <string name="t_cad9c4dace88">Damit verlassen du und deine Agenten den Tresor. Wenn niemand sonst ihn nutzt, wird er mit allem darin gelöscht.</string>
     <string name="t_1e2922868b61">Dieser Tresor kann nicht geteilt werden: Er enthält das Login für dein Plaintext-Konto samt Geheimschlüssel.</string>
     <string name="t_bd0299a63ac9">Dieser Tresor wurde inzwischen geändert. Versuch es noch einmal.</string>
+    <string name="t_02a5d006ecb4">In diesem Tresor gibt es keine weiteren Einträge zum Hinzufügen.</string>
     <string name="t_da8cd8beacda">Dieser Tresor ist wieder mit dir geteilt. Synchronisiere, um zu sehen, ob diese Änderungen gesendet werden können.</string>
     <string name="t_3f0c26659f3f">Dieser Tresor wurde nicht vom Eigentümer dieses Agenten geteilt, deshalb vertraut der Agent ihm nicht.</string>
     <string name="t_22dbc634c4d1">Diese Version kann nicht gelesen werden.</string>

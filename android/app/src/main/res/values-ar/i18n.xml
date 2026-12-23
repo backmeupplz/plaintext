@@ -37,6 +37,7 @@
     <string name="t_8577cafbeb48">إضافة مرفق</string>
     <string name="t_039c63152c67">إضافة حقل</string>
     <string name="t_ef0b752c71bf">إضافة عناصر جديدة</string>
+    <string name="t_9a817cb097b6">إضافة عنصر مرتبط</string>
     <string name="t_f2cd7c777e16">إضافة قسم</string>
     <string name="t_5dfbd9ba8ed9">إضافة إلى المفضلة</string>
     <string name="t_cb9082a114f4">إضافة موقع</string>
@@ -151,6 +152,7 @@
     <string name="t_af74f7c5362a">نسخ</string>
     <string name="t_2b15050dcf26">نسخ كنص</string>
     <string name="t_96a4db811cb8">نسخ الدعوة</string>
+    <string name="t_52e2e4ba3bdf">نسخ رابط العنصر</string>
     <string name="t_2f84eea5d45d">نسخ الرابط</string>
     <string name="t_3a1e913dba1a">نسخ الرمز لمرة واحدة</string>
     <string name="t_cda3abab4f3a">نسخ كلمة المرور</string>
@@ -465,6 +467,7 @@
     <string name="t_f0bd1434fc27">مفتاح الترخيص</string>
     <string name="t_2c1b95986d39">مرخّص لـ</string>
     <string name="t_d0517071aa37">الرابط</string>
+    <string name="t_d36292b7ae5a">تم نسخ الرابط. لا يفتح هذا العنصر إلا لمن لديهم خزنته بالفعل.</string>
     <string name="t_35860051e668">تم حذف الرابط</string>
     <string name="t_d42e5e86a5fe">صفحة الروابط</string>
     <string name="t_2be4a1bdf915">رابط بلا عنوان</string>
@@ -565,6 +568,7 @@
     <string name="t_f4e12416c6b8">لا عناصر</string>
     <string name="t_4eeecae294d4">لا توجد بعد بيانات تسجيل دخول برمز لمرة واحدة محفوظة لـ {name}. ابحث لملء بيانات تسجيل دخول أخرى.</string>
     <string name="t_982419b33724">لم يُفتح أي تطبيق بريد، لذا نُسخ العنوان والتفاصيل: ألصقها في رسالة بريد إلكتروني.</string>
+    <string name="t_cd0af6cfca75">لا نتائج مطابقة</string>
     <string name="t_ca7d9e54b112">بلا مفتاح مرور</string>
     <string name="t_50224ddd712e">بلا مقعد</string>
     <string name="t_0ebedf366f8e">لا توجد روابط مشاركة مفتوحة الآن. لإنشاء رابط، افتح عنصرًا واختر «مشاركة».</string>
@@ -655,6 +659,7 @@
     <string name="t_d65472b09f41">نقاط</string>
     <string name="t_40f073237966">شخصي</string>
     <string name="t_77064d526523">الهاتف</string>
+    <string name="t_329339f39497">اختر عنصرًا من الخزنة نفسها. سيظهر كل منهما في صفحة الآخر.</string>
     <string name="t_5c7c522110b7">اختر عنصرًا واحدًا على الأقل للوكيل الفرعي.</string>
     <string name="t_e2e7e00c61f6">اختر خزنة واحدة على الأقل للوكيل.</string>
     <string name="t_cc561c1ef1b3">اختر الخادم الذي يحفظ خزناتك المشفّرة. يمكنك إضافة حسابات على خوادم أخرى لاحقًا.</string>
@@ -723,6 +728,10 @@
     <string name="t_5d84035bddc9">رفض عمليات تسجيل الدخول المعتمدة في صفحة الخادم</string>
     <string name="t_f0051e5c8796">هل تريد رفض صفحة الموافقة؟</string>
     <string name="t_1f898da48282">البريد الإلكتروني المسجّل</string>
+    <string name="t_1ccfc2616a0d">تمت إضافة عنصر مرتبط</string>
+    <string name="t_5d4fa0e36477">تمت إزالة عنصر مرتبط</string>
+    <string name="t_3567847da824">العناصر المرتبطة</string>
+    <string name="t_d5a28e680b5d">تم تغيير العناصر المرتبطة</string>
     <string name="t_e963907dac5c">إزالة</string>
     <string name="t_7ba5ac8c7dd5">إزالة الوكيل</string>
     <string name="t_f4e036059f93">إزالة الحقل</string>
@@ -734,6 +743,7 @@
     <string name="t_023b28c09513">هل تريد إزالة الوسم «{tag}»؟</string>
     <string name="t_585740a39783">إزالة الموقع</string>
     <string name="t_df7193a589dc">إزالة {name}</string>
+    <string name="t_fa8559c5ed14">إزالة {name} من العناصر المرتبطة</string>
     <string name="t_b085591b6ff2">هل تريد إزالة {name}؟</string>
     <string name="t_5d16db35e0b0">تمت الإزالة من المفضلة</string>
     <string name="t_122ea8638f1b">أُزيل {name}</string>
@@ -978,6 +988,8 @@
     <string name="t_b0fb8be6f9f6">هذا ليس إعداد رمز لمرة واحدة.</string>
     <string name="t_751d9fd73207">هذا ليس عنوان خادم. اكتب نطاقًا أو عنوان IP أو اسمًا في Tailscale.</string>
     <string name="t_3d0e8cedd0f5">هذا ليس إعداد رمز لمرة واحدة صالحًا.</string>
+    <string name="t_9fd694eaf05b">هذا ليس رابطًا إلى عنصر في Plaintext.</string>
+    <string name="t_6ffce346294d">عنصر هذا الرابط ليس في خزناتك هنا. ربما حُذف أو نُقل، أو أن خزنته غير مشتركة معك.</string>
     <string name="t_7fd1da3f8d4b">لا تحتوي بيانات تسجيل الدخول تلك على اسم مستخدم أو كلمة مرور.</string>
     <string name="t_08d0a4766346">إعداد الرمز لمرة واحدة هذا غير صالح.</string>
     <string name="t_476c1bd13d09">يفتح ذلك صفحة على خادمك في المتصفح، تطلب من مفتاح الأمان. ثم عُد إلى هنا وتابع. لا توافق إلا على تسجيل دخول بدأته أنت للتو. ولأن شخصًا آخر قد يرسل إليك تلك الصفحة، سيطلب هذا الهاتف مفتاح الأمان مجددًا عند تسجيل الدخول التالي.</string>
@@ -1107,6 +1119,7 @@
     <string name="t_cad9c4dace88">سيُخرجك هذا أنت ووكلاءك من الخزنة. وإن لم يستخدمها أحد غيرك، فستُحذف بكل ما فيها.</string>
     <string name="t_1e2922868b61">لا يمكن مشاركة هذه الخزنة: فهي تحتوي على بيانات تسجيل الدخول إلى حساب Plaintext الخاص بك، مع مفتاحه السري.</string>
     <string name="t_bd0299a63ac9">تغيّرت هذه الخزنة في هذه الأثناء. حاول مرة أخرى.</string>
+    <string name="t_02a5d006ecb4">لا توجد في هذه الخزنة عناصر أخرى لإضافتها.</string>
     <string name="t_da8cd8beacda">أصبحت هذه الخزنة مشتركة معك مجددًا. زامن لترى ما إذا كان يمكن إرسال هذه التغييرات.</string>
     <string name="t_3f0c26659f3f">لم يشارك مالك هذا الوكيل هذه الخزنة، لذا لا يثق بها الوكيل.</string>
     <string name="t_22dbc634c4d1">تتعذّر قراءة هذه النسخة.</string>

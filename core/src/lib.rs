@@ -9,6 +9,7 @@ pub mod findings;
 pub mod generated;
 pub mod identity;
 pub mod item;
+pub mod link;
 pub mod notes;
 #[cfg(feature = "passkey")]
 pub mod passkey;

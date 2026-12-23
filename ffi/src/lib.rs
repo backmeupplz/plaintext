@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex, RwLock};
 use plaintext_client::plaintext_core::api::{AccountResponse, ApplePurchase, Changes, Contents, Hex, PlayPurchase, Policy, Role as CoreRole, app_account_token, manage_page, stripe_page};
 use plaintext_client::plaintext_core::crypto::{SecretKey, derive};
 use plaintext_client::plaintext_core::item::{Field, Item, Section};
-use plaintext_client::plaintext_core::{self as core, Account, Content, tools};
+use plaintext_client::plaintext_core::{self as core, Account, Content, link, tools};
 use plaintext_client::{Error as ClientError, Http, Pending, Session, SignIn, Step, Transport, import, l10n, now, now_ms};
 use zeroize::Zeroizing;
 
@@ -1382,6 +1382,24 @@ pub fn item_kinds() -> Vec<KindInfo> {
     core::item::KINDS.iter().map(|(id, name, _)| KindInfo { id: (*id).into(), name: (*name).into() }).collect()
 }
 
+/// Where an item link leads (`PlaintextApp::open_item_link`).
+#[allow(clippy::large_enum_variant)]
+#[derive(uniffi::Enum)]
+pub enum ItemLink {
+    Found { item: ItemSummary },
+    /// No unlocked account has it: deleted, moved, not shared with this person, or not synced yet.
+    Unknown,
+    /// Not an item link.
+    Invalid,
+}
+
+/// *Copy item link*: an address that opens this item in Plaintext, for someone who already has its vault. It holds two
+/// random ids and nothing else, so it's copied like any text, neither sensitive nor cleared.
+#[uniffi::export]
+pub fn item_link(vault: String, id: String) -> Res<String> {
+    Ok(link::item_link(None, &hex_id(&vault)?, &hex_id(&id)?))
+}
+
 /// The id for a new item, made when its editor opens: see `add_item`.
 #[uniffi::export]
 pub fn new_item_id() -> String {
@@ -2424,13 +2442,13 @@ impl PlaintextApp {
     /// by title. Never the ones in Recently Deleted (`trashed_items`).
     pub fn items(&self, account: Option<String>, vault: Option<String>, query: String, archived: bool) -> Vec<ItemSummary> {
         let rows = self.rows.read().expect("lock");
-        let q = query.trim();
+        let q = link::Query::new(&query);
         let mut out: Vec<ItemSummary> = rows
             .iter()
             .filter(|r| account.as_ref().is_none_or(|a| *a == r.account))
             .filter(|r| vault.as_ref().is_none_or(|v| *v == r.vault.to_string()))
             .filter(|r| !r.item.is_trashed() && r.item.archived == archived)
-            .filter(|r| q.is_empty() || r.item.matches(q))
+            .filter(|r| q.finds(&r.vault, &r.id, &r.item))
             .map(summary)
             .collect();
         out.sort_by_key(|i| (!i.favorite, i.title.to_lowercase()));
@@ -2622,6 +2640,38 @@ impl PlaintextApp {
             it.set_archived(archived);
             Ok(s.put_item(&vid, iid, it)?)
         })
+    }
+
+    /// The items that belong with this one (DESIGN "Related items and item links"), linked from either end, by title:
+    /// what its page lists, each opening on a tap. Archived ones too, but none in Recently Deleted.
+    pub fn related_items(&self, account: String, vault: String, id: String) -> Vec<ItemSummary> {
+        let (Ok(vid), Ok(iid)) = (hex_id(&vault), hex_id(&id)) else { return vec![] };
+        let rows = self.rows.read().expect("lock");
+        let mine: std::collections::BTreeMap<Hex, &Row> = rows.iter().filter(|r| r.account == account && r.vault == vid).map(|r| (r.id, r)).collect();
+        plaintext_client::organize::related(&iid, mine.iter().map(|(id, r)| (*id, &r.item))).iter().map(|(id, _)| summary(mine[id])).collect()
+    }
+
+    /// Link items of the same vault to this one (`on`), or take the links off. Makes no new version, like a favorite.
+    pub fn set_related(&self, account: String, vault: String, id: String, others: Vec<String>, on: bool) -> Res<()> {
+        let (vid, iid) = (hex_id(&vault)?, hex_id(&id)?);
+        let others = others.iter().map(|o| hex_id(o)).collect::<Res<Vec<_>>>()?;
+        self.local_first(&account, &vid, |s| Ok(s.set_related(&vid, iid, &others, on)?))
+    }
+
+    /// Where an item link (`item_link`), opened from anywhere or pasted, leads: only to show the item, never to fill,
+    /// reveal, copy or change anything, since any page or program can open one. Looks through every unlocked account,
+    /// Archive and Recently Deleted too (`ItemSummary::trashed`). Unlock first when the app is locked, and on `Unknown`
+    /// sync once and ask again before saying so: the item may be newer than this device's copy.
+    pub fn open_item_link(&self, link: String) -> ItemLink {
+        let Some((vid, iid)) = link::parse(&link) else { return ItemLink::Invalid };
+        let rows = self.rows.read().expect("lock");
+        let vaults = self.vaults.read().expect("lock");
+        // A vault two of your accounts share opens as the one that may change it.
+        let writes = |r: &Row| vaults.iter().any(|v| v.account_id == r.account && v.id == r.vault.to_string() && matches!(v.role, Some(Role::Writer | Role::Owner)));
+        match rows.iter().filter(|r| r.vault == vid && r.id == iid).max_by_key(|r| writes(r)) {
+            Some(r) => ItemLink::Found { item: summary(r) },
+            None => ItemLink::Unknown,
+        }
     }
 
     /// Put `password` at the top of an item's password history and leave the
@@ -3856,6 +3906,7 @@ impl PlaintextApp {
             return out.into_iter().map(|r| r.unwrap_or(Err(not_found("that item")))).collect();
         }
         progress(MoveStep::Copying);
+        plaintext_client::organize::carry_related(&mut moving.iter_mut().map(|m| (m.vid, m.iid, m.nid, &mut m.item)).collect::<Vec<_>>());
         let (mut landed, mut wrote) = (BTreeSet::new(), BTreeSet::new());
         let copies = moving.iter_mut().map(|m| (m.nid, std::mem::take(&mut m.item))).collect();
         let put = self.with(to_account, |s| {
