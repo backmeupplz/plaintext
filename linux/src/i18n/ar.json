@@ -61,6 +61,7 @@
 "Address": "العنوان",
 "After 30 seconds": "بعد 30 ثانية",
 "After 90 seconds": "بعد 90 ثانية",
+"After you copy something from an item, Plaintext minimizes, so you can paste right away.": "بعد نسخ أي شيء من عنصر، يُصغَّر Plaintext لتتمكن من اللصق فورًا.",
 "After {n} hours": {
 "few": "بعد {n} ساعات",
 "many": "بعد {n} ساعة",
@@ -623,6 +624,7 @@
 },
 "Merged into {title}": "تم الدمج في {title}",
 "Merge…": "دمج…",
+"Minimize after copying": "التصغير بعد النسخ",
 "Month and year": "الشهر والسنة",
 "More actions": "مزيد من الإجراءات",
 "More fields": "حقول إضافية",
@@ -1472,6 +1474,7 @@
 "Your desktop didn't allow Plaintext to type, so it typed nothing.": "لم يسمح سطح المكتب لديك لـ Plaintext بالكتابة، لذلك لم يكتب شيئًا.",
 "Your desktop doesn't let apps add a shortcut. Bind a key to plaintext-desktop --quick-access in its keyboard settings.": "لا يسمح سطح المكتب لديك للتطبيقات بإضافة اختصار. اربط مفتاحًا من لوحة المفاتيح بالأمر plaintext-desktop --quick-access في إعدادات لوحة المفاتيح فيه.",
 "Your desktop doesn't let apps type into other apps.": "لا يسمح سطح المكتب لديك للتطبيقات بالكتابة في التطبيقات الأخرى.",
+"Your desktop doesn't minimize windows, so Plaintext hides in the tray instead, if “Keep running in the background” is on.": "لا يصغّر سطح المكتب لديك النوافذ، لذلك يختفي Plaintext في علبة النظام بدلًا من ذلك إذا كان «مواصلة العمل في الخلفية» مفعّلًا.",
 "Your desktop stopped Plaintext from typing into the app you were in.": "منع سطح المكتب لديك Plaintext من الكتابة في التطبيق الذي كنت فيه.",
 "Your fingerprint": "بصمة مفتاحك",
 "Your keyboard layout can't type some of the characters, so Plaintext typed nothing. Copy them from Quick Access instead.": "لا يستطيع تخطيط لوحة المفاتيح لديك كتابة بعض الأحرف، لذلك لم يكتب Plaintext شيئًا. انسخها من الوصول السريع بدلًا من ذلك.",

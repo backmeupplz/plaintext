@@ -57,6 +57,7 @@
 "Address": "Adress",
 "After 30 seconds": "Efter 30 sekunder",
 "After 90 seconds": "Efter 90 sekunder",
+"After you copy something from an item, Plaintext minimizes, so you can paste right away.": "När du har kopierat något från ett objekt minimeras Plaintext, så att du kan klistra in direkt.",
 "After {n} hours": {
 "one": "Efter {n} timme",
 "other": "Efter {n} timmar"
@@ -571,6 +572,7 @@
 },
 "Merged into {title}": "Sammanslaget i {title}",
 "Merge…": "Slå ihop…",
+"Minimize after copying": "Minimera efter kopiering",
 "Month and year": "Månad och år",
 "More actions": "Fler åtgärder",
 "More fields": "Fler fält",
@@ -1348,6 +1350,7 @@
 "Your desktop didn't allow Plaintext to type, so it typed nothing.": "Skrivbordet lät inte Plaintext skriva, så det skrev ingenting.",
 "Your desktop doesn't let apps add a shortcut. Bind a key to plaintext-desktop --quick-access in its keyboard settings.": "Skrivbordet låter inte appar lägga till kortkommandon. Koppla en tangent till plaintext-desktop --quick-access i dess tangentbordsinställningar.",
 "Your desktop doesn't let apps type into other apps.": "Skrivbordet låter inte appar skriva i andra appar.",
+"Your desktop doesn't minimize windows, so Plaintext hides in the tray instead, if “Keep running in the background” is on.": "Skrivbordet minimerar inte fönster, så Plaintext döljs i systemfältet i stället om ”Fortsätt köras i bakgrunden” är på.",
 "Your desktop stopped Plaintext from typing into the app you were in.": "Skrivbordet hindrade Plaintext från att skriva i appen du var i.",
 "Your fingerprint": "Ditt nyckelfingeravtryck",
 "Your keyboard layout can't type some of the characters, so Plaintext typed nothing. Copy them from Quick Access instead.": "Din tangentbordslayout kan inte skriva några av tecknen, så Plaintext skrev ingenting. Kopiera dem från Snabbåtkomst i stället.",

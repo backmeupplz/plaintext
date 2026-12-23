@@ -59,6 +59,7 @@
 "Address": "Adres",
 "After 30 seconds": "Po 30 sekundach",
 "After 90 seconds": "Po 90 sekundach",
+"After you copy something from an item, Plaintext minimizes, so you can paste right away.": "Gdy skopiujesz coś z elementu, Plaintext się zminimalizuje, żeby można było od razu wkleić.",
 "After {n} hours": {
 "few": "Po {n} godzinach",
 "many": "Po {n} godzinach",
@@ -597,6 +598,7 @@
 },
 "Merged into {title}": "Scalono z „{title}”",
 "Merge…": "Scal…",
+"Minimize after copying": "Minimalizuj po skopiowaniu",
 "Month and year": "Miesiąc i rok",
 "More actions": "Więcej czynności",
 "More fields": "Więcej pól",
@@ -1410,6 +1412,7 @@
 "Your desktop didn't allow Plaintext to type, so it typed nothing.": "Twój pulpit nie pozwolił Plaintext wpisywać tekstu, więc nic nie wpisał.",
 "Your desktop doesn't let apps add a shortcut. Bind a key to plaintext-desktop --quick-access in its keyboard settings.": "Twój pulpit nie pozwala aplikacjom dodawać skrótów. Przypisz klawisz do plaintext-desktop --quick-access w jego ustawieniach klawiatury.",
 "Your desktop doesn't let apps type into other apps.": "Twój pulpit nie pozwala aplikacjom wpisywać tekstu w innych aplikacjach.",
+"Your desktop doesn't minimize windows, so Plaintext hides in the tray instead, if “Keep running in the background” is on.": "Twój pulpit nie minimalizuje okien, więc Plaintext chowa się zamiast tego w zasobniku, jeśli opcja „Działaj w tle” jest włączona.",
 "Your desktop stopped Plaintext from typing into the app you were in.": "Twój pulpit zablokował wpisywanie przez Plaintext do poprzedniej aplikacji.",
 "Your fingerprint": "Twój odcisk klucza",
 "Your keyboard layout can't type some of the characters, so Plaintext typed nothing. Copy them from Quick Access instead.": "Twój układ klawiatury nie pozwala wpisać niektórych znaków, więc Plaintext nic nie wpisał. Zamiast tego skopiuj je z Szybkiego dostępu.",

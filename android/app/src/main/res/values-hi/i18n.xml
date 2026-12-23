@@ -61,6 +61,7 @@
     <string name="t_ca437ba763e1">5 मिनट के बाद</string>
     <string name="t_a61d3ac29af9">8 घंटे के बाद</string>
     <string name="t_e38f3822487c">90 सेकंड के बाद</string>
+    <string name="t_7ffdc375c723">किसी आइटम से कुछ कॉपी करने के बाद Plaintext मिनिमाइज़ हो जाता है, ताकि आप तुरंत पेस्ट कर सकें।</string>
     <string name="t_e5e417146d20">एजेंट कुंजी</string>
     <string name="t_64acf7e2a759">एजेंट</string>
     <string name="t_6da0aec4d8a4">सभी आइटम</string>
@@ -503,6 +504,7 @@
     </plurals>
     <string name="t_eecd403b9dfa">{title} में मर्ज किया गया</string>
     <string name="t_f655932a6da6">मर्ज करें…</string>
+    <string name="t_49db55016f27">कॉपी करने के बाद मिनिमाइज़ करें</string>
     <string name="t_176f9c52f29f">महीना और साल</string>
     <string name="t_a1e34f91579d">और कार्रवाइयां</string>
     <string name="t_f86e8b756073">{name} के लिए और वॉल्ट</string>

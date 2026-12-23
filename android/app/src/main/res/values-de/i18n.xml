@@ -61,6 +61,7 @@
     <string name="t_ca437ba763e1">Nach 5 Minuten</string>
     <string name="t_a61d3ac29af9">Nach 8 Stunden</string>
     <string name="t_e38f3822487c">Nach 90 Sekunden</string>
+    <string name="t_7ffdc375c723">Wenn du etwas aus einem Eintrag kopierst, wird Plaintext minimiert, damit du es gleich einfügen kannst.</string>
     <string name="t_e5e417146d20">Agentenschlüssel</string>
     <string name="t_64acf7e2a759">Agenten</string>
     <string name="t_6da0aec4d8a4">Alle Einträge</string>
@@ -503,6 +504,7 @@
     </plurals>
     <string name="t_eecd403b9dfa">In {title} zusammengeführt</string>
     <string name="t_f655932a6da6">Zusammenführen…</string>
+    <string name="t_49db55016f27">Nach dem Kopieren minimieren</string>
     <string name="t_176f9c52f29f">Monat und Jahr</string>
     <string name="t_a1e34f91579d">Weitere Aktionen</string>
     <string name="t_f86e8b756073">Weitere Tresore für {name}</string>

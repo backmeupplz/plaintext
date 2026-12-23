@@ -266,6 +266,7 @@ fun SecurityScreen() {
     val model = context.model
     var autoLock by remember { mutableStateOf(model.vault.autoLockMinutes) }
     var clip by remember { mutableStateOf(model.vault.clipboardSeconds) }
+    var minimize by remember { mutableStateOf(model.vault.minimizeAfterCopy) }
     var bio by remember { mutableStateOf(model.vault.biometrics && Vault.biometricsAvailable(context)) }
     var screenLock by remember { mutableStateOf(model.vault.screenLock && Vault.screenLockAvailable(context)) }
     var history by remember { mutableStateOf(false) }
@@ -287,6 +288,7 @@ fun SecurityScreen() {
                 ChoiceRow(t("Clear copied secrets"), clip, listOf(30 to t("After 30 seconds"), 90 to t("After 90 seconds"), 300 to t("After 5 minutes")), open) {
                     clip = it; model.vault.clipboardSeconds = it
                 }
+                SwitchRow(t("Minimize after copying"), minimize, open, t("After you copy something from an item, Plaintext minimizes, so you can paste right away.")) { minimize = it; model.vault.minimizeAfterCopy = it }
                 if (open) NavRow(t("Generator history"), t("Passwords and usernames you generated and used")) { history = true }
             }
             Text(

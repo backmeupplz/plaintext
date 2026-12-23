@@ -114,6 +114,7 @@
  "After 5 minutes": "بعد 5 دقائق",
  "After 8 hours": "بعد 8 ساعات",
  "After 90 seconds": "بعد 90 ثانية",
+ "After you copy something from an item, Plaintext minimizes, so you can paste right away.": "بعد نسخ أي شيء من عنصر، يُصغَّر Plaintext لتتمكن من اللصق فورًا.",
  "After you sign up, Plaintext offers to save the new login.": "بعد التسجيل، سيعرض Plaintext حفظ بيانات تسجيل الدخول الجديدة.",
  "After {n} hours": {
   "few": "بعد {n} ساعات",
@@ -1002,6 +1003,7 @@
  },
  "Merged into {title}": "تم الدمج في {title}",
  "Merge…": "دمج…",
+ "Minimize after copying": "التصغير بعد النسخ",
  "Month and year": "الشهر والسنة",
  "More": "المزيد",
  "More actions": "مزيد من الإجراءات",
@@ -2643,6 +2645,7 @@
  "Your desktop didn't allow Plaintext to type, so it typed nothing.": "لم يسمح سطح المكتب لديك لـ Plaintext بالكتابة، لذلك لم يكتب شيئًا.",
  "Your desktop doesn't let apps add a shortcut. Bind a key to plaintext-desktop --quick-access in its keyboard settings.": "لا يسمح سطح المكتب لديك للتطبيقات بإضافة اختصار. اربط مفتاحًا من لوحة المفاتيح بالأمر plaintext-desktop --quick-access في إعدادات لوحة المفاتيح فيه.",
  "Your desktop doesn't let apps type into other apps.": "لا يسمح سطح المكتب لديك للتطبيقات بالكتابة في التطبيقات الأخرى.",
+ "Your desktop doesn't minimize windows, so Plaintext hides in the tray instead, if “Keep running in the background” is on.": "لا يصغّر سطح المكتب لديك النوافذ، لذلك يختفي Plaintext في علبة النظام بدلًا من ذلك إذا كان «مواصلة العمل في الخلفية» مفعّلًا.",
  "Your desktop stopped Plaintext from typing into the app you were in.": "منع سطح المكتب لديك Plaintext من الكتابة في التطبيق الذي كنت فيه.",
  "Your fingerprint": "بصمة مفتاحك",
  "Your fingerprints or face changed, so enter your password once to turn biometric unlock back on.": "تغيّرت بصمات الأصابع أو الوجه المسجّلة، لذا أدخل كلمة مرورك مرة واحدة لإعادة تفعيل فتح القفل بالقياسات الحيوية.",

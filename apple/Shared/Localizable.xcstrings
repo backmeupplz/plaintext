@@ -8149,6 +8149,137 @@
         }
       }
     },
+    "After you copy something from an item, Plaintext minimizes, so you can paste right away.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بعد نسخ أي شيء من عنصر، يُصغَّر Plaintext لتتمكن من اللصق فورًا."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wenn du etwas aus einem Eintrag kopierst, wird Plaintext minimiert, damit du es gleich einfügen kannst."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Después de copiar algo de un elemento, Plaintext se minimiza para que puedas pegarlo enseguida."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quand vous copiez quelque chose d’un élément, Plaintext se réduit pour que vous puissiez le coller aussitôt."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "किसी आइटम से कुछ कॉपी करने के बाद Plaintext मिनिमाइज़ हो जाता है, ताकि आप तुरंत पेस्ट कर सकें।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Setelah Anda menyalin sesuatu dari item, Plaintext dikecilkan agar Anda bisa langsung menempelkannya."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dopo che copi qualcosa da un elemento, Plaintext si riduce a icona, così puoi incollare subito."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アイテムから何かをコピーするとPlaintextが最小化され、すぐに貼り付けられます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "항목에서 무언가를 복사하면 바로 붙여넣을 수 있도록 Plaintext가 최소화돼요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Als je iets uit een item kopieert, wordt Plaintext geminimaliseerd, zodat je meteen kunt plakken."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gdy skopiujesz coś z elementu, Plaintext się zminimalizuje, żeby można było od razu wkleić."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Depois que você copia algo de um item, o Plaintext é minimizado para você colar na hora."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Depois de copiar algo de um item, o Plaintext é minimizado para poder colar de imediato."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Когда вы копируете что-то из записи, Plaintext сворачивается, чтобы можно было сразу вставить."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "När du har kopierat något från ett objekt minimeras Plaintext, så att du kan klistra in direkt."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "เมื่อคัดลอกข้อมูลจากรายการแล้ว Plaintext จะย่อหน้าต่างลง เพื่อให้วางได้ทันที"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bir öğeden bir şey kopyaladığınızda Plaintext simge durumuna küçülür, böylece hemen yapıştırabilirsiniz."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Коли ви копіюєте щось із запису, Plaintext згортається, щоб можна було одразу вставити."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sau khi bạn sao chép nội dung từ một mục, Plaintext sẽ thu nhỏ để bạn dán được ngay."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从项目中复制内容后，Plaintext 会最小化，方便你立即粘贴。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "從項目複製內容後，Plaintext 會最小化，方便你立即貼上。"
+          }
+        }
+      }
+    },
     "Agent key": {
       "extractionState": "manual",
       "localizations": {
@@ -69294,6 +69425,137 @@
           "stringUnit": {
             "state": "translated",
             "value": "合併…"
+          }
+        }
+      }
+    },
+    "Minimize after copying": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التصغير بعد النسخ"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nach dem Kopieren minimieren"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Minimizar después de copiar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réduire après la copie"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "कॉपी करने के बाद मिनिमाइज़ करें"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kecilkan setelah menyalin"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riduci a icona dopo la copia"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コピー後に最小化"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "복사한 뒤 최소화"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Minimaliseren na kopiëren"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Minimalizuj po skopiowaniu"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Minimizar depois de copiar"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Minimizar depois de copiar"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сворачивать после копирования"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Minimera efter kopiering"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ย่อหน้าต่างหลังคัดลอก"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopyaladıktan sonra simge durumuna küçült"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Згортати після копіювання"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thu nhỏ sau khi sao chép"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制后最小化"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "複製後最小化"
           }
         }
       }

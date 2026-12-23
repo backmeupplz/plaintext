@@ -261,7 +261,7 @@ private fun NotesRow(notes: String, secret: Boolean) {
             else SelectionContainer { NotesText(notes) }
         }
         if (secret) IconButton(onClick = { shown = !shown }) { Icon(if (shown) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility, if (shown) t("Hide {label}", "label" to lower(label)) else t("Reveal {label}", "label" to lower(label)), tint = P.muted) }
-        IconButton(onClick = { model.copy(notes, label, sensitive = secret) }) { Icon(Icons.Rounded.ContentCopy, t("Copy {label}", "label" to lower(label)), tint = P.accent) }
+        IconButton(onClick = { model.copyValue(notes, label, sensitive = secret) }) { Icon(Icons.Rounded.ContentCopy, t("Copy {label}", "label" to lower(label)), tint = P.accent) }
     }
 }
 
@@ -397,13 +397,14 @@ fun Group(content: @Composable () -> Unit) {
 }
 
 /** Label above value. Tapping copies; secrets show dots with reveal and large-type buttons, never selectable text.
- *  [what]: what the value is, when the label doesn't say. */
+ *  [what]: what the value is, when the label doesn't say. [fromItem]: an item's value (*Minimize after copying*). */
 @Composable
-fun FieldRow(label: String, value: String, secret: Boolean, mono: Boolean = secret, what: String = label, onLarge: (() -> Unit)?) {
+fun FieldRow(label: String, value: String, secret: Boolean, mono: Boolean = secret, what: String = label, fromItem: Boolean = true, onLarge: (() -> Unit)?) {
     val model = LocalContext.current.model
+    val copy = { if (fromItem) model.copyValue(value, what, sensitive = secret) else model.copy(value, what, sensitive = secret) }
     var shown by remember(value) { mutableStateOf(false) }
     Row(
-        Modifier.fillMaxWidth().clickable { model.copy(value, what, sensitive = secret) }.heightIn(min = 56.dp).padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+        Modifier.fillMaxWidth().clickable(onClick = copy).heightIn(min = 56.dp).padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -415,7 +416,7 @@ fun FieldRow(label: String, value: String, secret: Boolean, mono: Boolean = secr
         }
         if (secret) IconButton(onClick = { shown = !shown }) { Icon(if (shown) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility, if (shown) t("Hide {label}", "label" to lower(what)) else t("Reveal {label}", "label" to lower(what)), tint = P.muted) }
         if (onLarge != null) IconButton(onClick = onLarge) { Icon(Icons.Rounded.TextFields, t("Show {label} in large type", "label" to lower(label)), tint = P.muted) }
-        IconButton(onClick = { model.copy(value, what, sensitive = secret) }) { Icon(Icons.Rounded.ContentCopy, t("Copy {label}", "label" to lower(what)), tint = P.accent) }
+        IconButton(onClick = copy) { Icon(Icons.Rounded.ContentCopy, t("Copy {label}", "label" to lower(what)), tint = P.accent) }
     }
 }
 
@@ -430,7 +431,7 @@ private fun UrlRow(url: String, label: String = t("Website")) {
             Text(label, color = P.muted, style = MaterialTheme.typography.labelMedium)
             Text(url, color = P.accent, style = LocalTextStyle.current.copy(textDirection = TextDirection.ContentOrLtr))
         }
-        IconButton(onClick = { context.model.copy(url, label, sensitive = false) }) { Icon(Icons.Rounded.ContentCopy, t("Copy {label}", "label" to lower(label)), tint = P.muted) }
+        IconButton(onClick = { context.model.copyValue(url, label, sensitive = false) }) { Icon(Icons.Rounded.ContentCopy, t("Copy {label}", "label" to lower(label)), tint = P.muted) }
         Icon(Icons.AutoMirrored.Rounded.OpenInNew, null, tint = P.muted, modifier = Modifier.padding(end = 12.dp))
     }
 }
@@ -451,7 +452,7 @@ fun TotpRow(spec: String, label: String = t("One-time code")) {
     if (c == null) { FieldRow(label, t("That one-time code setup isn't valid."), secret = false, onLarge = null); return }
     val grouped = { s: String -> if (s.length == 6) s.take(3) + " " + s.drop(3) else s }
     Row(
-        Modifier.fillMaxWidth().clickable { model.copy(c.code, t("One-time code")) }.heightIn(min = 56.dp).padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+        Modifier.fillMaxWidth().clickable { model.copyValue(c.code, t("One-time code")) }.heightIn(min = 56.dp).padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -463,7 +464,7 @@ fun TotpRow(spec: String, label: String = t("One-time code")) {
             CircularProgressIndicator(progress = { c.remaining.toFloat() / c.period.toFloat() }, modifier = Modifier.size(32.dp), strokeWidth = 3.dp, color = if (c.remaining <= 5u) P.warn else P.accent, trackColor = P.line)
             Text("${c.remaining}", style = MaterialTheme.typography.labelSmall, color = P.muted)
         }
-        IconButton(onClick = { model.copy(c.code, t("One-time code")) }) { Icon(Icons.Rounded.ContentCopy, t("Copy one-time code"), tint = P.accent) }
+        IconButton(onClick = { model.copyValue(c.code, t("One-time code")) }) { Icon(Icons.Rounded.ContentCopy, t("Copy one-time code"), tint = P.accent) }
     }
 }
 

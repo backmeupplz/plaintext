@@ -104,6 +104,7 @@
  "After 5 minutes": "5 分鐘後",
  "After 8 hours": "8 小時後",
  "After 90 seconds": "90 秒後",
+ "After you copy something from an item, Plaintext minimizes, so you can paste right away.": "從項目複製內容後，Plaintext 會最小化，方便你立即貼上。",
  "After you sign up, Plaintext offers to save the new login.": "註冊完成後，Plaintext 會詢問是否儲存新的登入資料。",
  "After {n} hours": {
   "other": "{n} 小時後"
@@ -917,6 +918,7 @@
  },
  "Merged into {title}": "已合併到「{title}」",
  "Merge…": "合併…",
+ "Minimize after copying": "複製後最小化",
  "Month and year": "年月",
  "More": "更多",
  "More actions": "更多動作",
@@ -2433,6 +2435,7 @@
  "Your desktop didn't allow Plaintext to type, so it typed nothing.": "你的桌面不允許 Plaintext 輸入，所以它什麼也沒有輸入。",
  "Your desktop doesn't let apps add a shortcut. Bind a key to plaintext-desktop --quick-access in its keyboard settings.": "你的桌面不允許應用程式新增快速鍵。請在桌面的鍵盤設定中，將一個按鍵綁定到 plaintext-desktop --quick-access。",
  "Your desktop doesn't let apps type into other apps.": "你的桌面不允許應用程式在其他應用程式中輸入。",
+ "Your desktop doesn't minimize windows, so Plaintext hides in the tray instead, if “Keep running in the background” is on.": "你的桌面不會將視窗最小化，因此開啟「在背景持續執行」時，Plaintext 會改為隱藏到系統匣中。",
  "Your desktop stopped Plaintext from typing into the app you were in.": "你的桌面阻止了 Plaintext 在你剛才使用的應用程式中輸入。",
  "Your fingerprint": "你的金鑰指紋",
  "Your fingerprints or face changed, so enter your password once to turn biometric unlock back on.": "你的指紋或人臉已變更，請輸入一次密碼，以重新開啟生物辨識解鎖。",

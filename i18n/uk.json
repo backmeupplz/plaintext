@@ -110,6 +110,7 @@
  "After 5 minutes": "Через 5 хвилин",
  "After 8 hours": "Через 8 годин",
  "After 90 seconds": "Через 90 секунд",
+ "After you copy something from an item, Plaintext minimizes, so you can paste right away.": "Коли ви копіюєте щось із запису, Plaintext згортається, щоб можна було одразу вставити.",
  "After you sign up, Plaintext offers to save the new login.": "Після реєстрації Plaintext запропонує зберегти новий логін.",
  "After {n} hours": {
   "few": "Через {n} години",
@@ -968,6 +969,7 @@
  },
  "Merged into {title}": "Об’єднано в «{title}»",
  "Merge…": "Об’єднати…",
+ "Minimize after copying": "Згортати після копіювання",
  "Month and year": "Місяць і рік",
  "More": "Інше",
  "More actions": "Інші дії",
@@ -2559,6 +2561,7 @@
  "Your desktop didn't allow Plaintext to type, so it typed nothing.": "Робоче середовище не дозволило Plaintext вводити текст, тому він нічого не ввів.",
  "Your desktop doesn't let apps add a shortcut. Bind a key to plaintext-desktop --quick-access in its keyboard settings.": "Робоче середовище не дозволяє застосункам додавати скорочення. Призначте клавішу для plaintext-desktop --quick-access у його налаштуваннях клавіатури.",
  "Your desktop doesn't let apps type into other apps.": "Робоче середовище не дозволяє застосункам вводити текст в інші застосунки.",
+ "Your desktop doesn't minimize windows, so Plaintext hides in the tray instead, if “Keep running in the background” is on.": "Робоче середовище не згортає вікна, тому Plaintext натомість ховається в трей, якщо ввімкнено «Працювати у фоновому режимі».",
  "Your desktop stopped Plaintext from typing into the app you were in.": "Робоче середовище не дало Plaintext ввести текст у застосунок, у якому ви були.",
  "Your fingerprint": "Ваш відбиток ключа",
  "Your fingerprints or face changed, so enter your password once to turn biometric unlock back on.": "Відбитки пальців або обличчя змінилися, тож введіть пароль один раз, щоб знову ввімкнути біометричне розблокування.",

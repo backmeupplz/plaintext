@@ -315,6 +315,9 @@ fn build(app: &adw::Application) -> Rc<Model> {
     // Back in front: pick up what changed meanwhile.
     let m = model.clone();
     window.connect_is_active_notify(move |w| {
+        if w.is_active() {
+            m.clipboard_focus();
+        }
         if w.is_active() && !m.locked.get() {
             m.sync_on_focus();
         }
@@ -466,6 +469,37 @@ fn build(app: &adw::Application) -> Rc<Model> {
         }
         glib::ControlFlow::Continue
     });
+    // May the window hide in the tray? Not mid-signup, sign-in or import.
+    let m = model.clone();
+    let tray_ready = Rc::new(move || tray::shown() && m.settings.borrow().keep_running && m.adding.get() == 0 && !m.importing.get() && !m.busy() && m.screen() != Screen::Onboarding);
+    let (m, q) = (model.clone(), quick.clone());
+    let to_tray = Rc::new(move |w: &adw::ApplicationWindow, keep_copy: bool| {
+        close_dialogs(w);
+        q.hide();
+        if m.settings.borrow().lock_on_close {
+            m.lock_and(keep_copy);
+        }
+        tray::set_background(true);
+        w.set_visible(false);
+    });
+    // *Minimize after copying*: out of the way, still running, so the paste is served and the copy cleared on time. Once
+    // the copy is offered from this window while it has the focus, as Wayland wants, and only if it still is Plaintext's.
+    let (w, ready, hide) = (window.downgrade(), tray_ready.clone(), to_tray.clone());
+    model.hooks.borrow_mut().copied = Some(Box::new(move || {
+        let (w, ready, hide) = (w.clone(), ready.clone(), hide.clone());
+        glib::idle_add_local_once(move || {
+            let Some(w) = w.upgrade() else { return };
+            if !model::clipboard().is_some_and(|c| c.is_local()) {
+                return;
+            }
+            if ui::minimizes(&w) {
+                w.minimize();
+            } else if w.visible_dialog().is_none() && ready() {
+                // A tiling desktop: the tray instead, but never over a dialog, which hiding would close.
+                hide(&w, true);
+            }
+        });
+    }));
     // Closing the window quits: lock first, so the clipboard is cleared and sessions nothing can resume end.
     let (m, app, qa) = (model.clone(), app.clone(), quit_anyway.clone());
     window.connect_close_request(move |w| {
@@ -476,14 +510,8 @@ fn build(app: &adw::Application) -> Rc<Model> {
         // the window closes" (`lock_on_close`) it's locked as a screen lock would; its sessions stay, as after any lock.
         // Dialogs close either way: one left over a hidden window would come back, stale, with it.
         let quit = quitting.get() || qa.get();
-        if !quit && tray::shown() && m.settings.borrow().keep_running && m.adding.get() == 0 && !m.importing.get() && !m.busy() && m.screen() != Screen::Onboarding {
-            close_dialogs(w);
-            quick.hide();
-            if m.settings.borrow().lock_on_close {
-                m.lock();
-            }
-            tray::set_background(true);
-            w.set_visible(false);
+        if !quit && tray_ready() {
+            to_tray(w, false);
             return glib::Propagation::Stop;
         }
         // Quitting for real from here: hidden now means closing, not the tray (`native::shown`, `guard_exit`).

@@ -101,6 +101,7 @@
             android:taskAffinity=""
             android:configChanges="uiMode|orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|density|fontScale|fontWeightAdjustment|locale|layoutDirection|colorMode|touchscreen|mcc|mnc"
             android:windowSoftInputMode="adjustResize" />
+        <receiver android:name=".ClipboardAlarm" android:exported="false" />
         <!-- Opened attachments, decrypted into cache/open (wiped on lock and sign-out). -->
         <provider
             android:name="androidx.core.content.FileProvider"

@@ -1,15 +1,20 @@
 package com.borodutch.plaintext
 
+import android.app.AlarmManager
 import android.app.KeyguardManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.content.res.Resources
 import android.os.Build
 import android.os.PersistableBundle
+import android.os.SystemClock
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
@@ -86,6 +91,10 @@ class Vault(private val context: Context) {
     var clipboardSeconds: Int
         get() = prefs.getInt("clipboardSeconds", 90)
         set(v) = prefs.edit().putInt("clipboardSeconds", v).apply()
+    /** Copying an item's value sends the app to the back ([Model.copyValue]). */
+    var minimizeAfterCopy: Boolean
+        get() = prefs.getBoolean("minimizeAfterCopy", false)
+        set(v) = prefs.edit().putBoolean("minimizeAfterCopy", v).apply()
     var biometrics: Boolean
         get() = prefs.getBoolean("biometrics", true)
         set(v) = prefs.edit().putBoolean("biometrics", v).apply()
@@ -435,7 +444,8 @@ class Vault(private val context: Context) {
 /** Copies marked sensitive (no preview in the clipboard overlay or keyboard), cleared after a while. */
 object Clipboard {
     private const val LABEL = "Plaintext"
-    private var clearAt = 0L
+    /** Null in a new process, which doesn't know what an earlier one copied; 0 when nothing of ours is there. */
+    private var clearAt: Long? = null
 
     fun copy(context: Context, text: String, sensitive: Boolean, seconds: Int, scope: CoroutineScope) {
         val cm = context.getSystemService(ClipboardManager::class.java)
@@ -447,10 +457,11 @@ object Clipboard {
         }
         cm.setPrimaryClip(clip)
         // What's there now isn't the earlier secret: its timer, or a lock, mustn't clear it.
-        if (!sensitive) clearAt = 0L
+        if (!sensitive) { clearAt = 0L; alarm(context, null) }
         if (!sensitive || seconds <= 0) return
         val at = System.currentTimeMillis() + seconds * 1000L
         clearAt = at
+        alarm(context, SystemClock.elapsedRealtime() + seconds * 1000L)
         scope.launch {
             delay(seconds * 1000L)
             if (clearAt == at) clear(context)
@@ -459,15 +470,40 @@ object Clipboard {
 
     /**
      * Clear the clipboard unless something else was copied since. In the background Android hides what's on
-     * the clipboard, and then it's cleared anyway: a stray clear beats a password left behind.
+     * the clipboard, and then it's cleared anyway: a stray clear beats a password left behind. [due]: from [alarm],
+     * which is still set only while a copy is.
      */
-    fun clear(context: Context) {
-        if (clearAt == 0L) return
+    fun clear(context: Context, due: Boolean = false) {
+        if (clearAt == 0L || clearAt == null && !due) return
         clearAt = 0L
+        alarm(context, null)
         runCatching {
             val cm = context.getSystemService(ClipboardManager::class.java)
             val label = runCatching { cm.primaryClipDescription?.label }.getOrNull()
             if (label == null || label == LABEL) cm.clearPrimaryClip()
         }
+    }
+
+    /**
+     * The timer above stands still while Android has Plaintext frozen in the background, or is gone with its process, so
+     * the system wakes it to clear at [at] (elapsed realtime; null: not any more). Android may put an alarm off by three
+     * quarters of its wait, except one within 10 seconds, and an exact one needs a permission people grant by hand: so
+     * one is set to come by then at the latest, and sets the next until it's time. (Battery Saver holds back all but
+     * those allowed while idle, and may put off even these by some minutes.)
+     */
+    fun alarm(context: Context, at: Long?) {
+        val intent = Intent(context, ClipboardAlarm::class.java).addFlags(Intent.FLAG_RECEIVER_FOREGROUND).putExtra("at", at ?: 0L)
+        val clear = PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val alarms = context.getSystemService(AlarmManager::class.java)
+        if (at == null) return alarms.cancel(clear)
+        val now = SystemClock.elapsedRealtime()
+        alarms.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME, if (at - now > 10_000) now + (at - now) * 4 / 7 else at, clear)
+    }
+}
+
+class ClipboardAlarm : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val at = intent.getLongExtra("at", 0L)
+        if (SystemClock.elapsedRealtime() < at) Clipboard.alarm(context, at) else Clipboard.clear(context, due = true)
     }
 }

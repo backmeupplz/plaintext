@@ -384,9 +384,9 @@ sealed class ItemDetail
             trailing.Add(eye);
             if (large) trailing.Add(Icon(Symbol.FontSize, Lf("Show {label} in large type", ("label", label)), () => _ = LargeType(value)));
         }
-        trailing.Add(Icon(Symbol.Copy, Lf("Copy {label}", ("label", label)), () => model.Copy(value, label, sensitive: secret), P.Accent));
+        trailing.Add(Icon(Symbol.Copy, Lf("Copy {label}", ("label", label)), () => model.CopyValue(value, label, sensitive: secret), P.Accent));
         var row = Spread(Col(2, Label(label), text).Also(c => c.VerticalAlignment = VerticalAlignment.Center), [.. trailing]);
-        return Clickable(row, () => model.Copy(value, label, sensitive: secret));
+        return Clickable(row, () => model.CopyValue(value, label, sensitive: secret));
     }
 
     /// <summary>The notes with a button that copies them as typed; hidden ones are dots until revealed, and never
@@ -409,7 +409,7 @@ sealed class ItemDetail
             });
             trailing.Add(eye);
         }
-        trailing.Add(Icon(Symbol.Copy, Lf("Copy {label}", ("label", label)), () => model.Copy(notes, label, sensitive: secret), P.Accent));
+        trailing.Add(Icon(Symbol.Copy, Lf("Copy {label}", ("label", label)), () => model.CopyValue(notes, label, sensitive: secret), P.Accent));
         foreach (var b in trailing) ((FrameworkElement)b!).VerticalAlignment = VerticalAlignment.Top;
         var row = Spread(Col(4, Label(label), body), [.. trailing]);
         row.Padding = new Thickness(12, 8, 4, 12);
@@ -508,7 +508,7 @@ sealed class ItemDetail
     UIElement UrlRow(string url, string label)
     {
         var row = Spread(Col(2, Label(label), T(url, 15, P.Accent)).Also(c => c.VerticalAlignment = VerticalAlignment.Center),
-            Icon(Symbol.Copy, Lf("Copy {label}", ("label", label)), () => model.Copy(url, label, sensitive: false)),
+            Icon(Symbol.Copy, Lf("Copy {label}", ("label", label)), () => model.CopyValue(url, label, sensitive: false)),
             Icon(Symbol.Globe, Lf("Open {name}", ("name", label)), () => _ = OpenUrl(url)));
         return Clickable(row, () => _ = OpenUrl(url));
     }
@@ -547,8 +547,8 @@ sealed class ItemDetail
         timer.Tick += (_, _) => Tick();
         timer.Start();
         var row = Spread(Col(2, Label(label), code, next).Also(c => c.VerticalAlignment = VerticalAlignment.Center), ringBox,
-            Icon(Symbol.Copy, L("Copy one-time code"), () => { if (current != null) model.Copy(current.Code, L("One-time code")); }, P.Accent));
-        return Clickable(row, () => { if (current != null) model.Copy(current.Code, L("One-time code")); });
+            Icon(Symbol.Copy, L("Copy one-time code"), () => { if (current != null) model.CopyValue(current.Code, L("One-time code")); }, P.Accent));
+        return Clickable(row, () => { if (current != null) model.CopyValue(current.Code, L("One-time code")); });
     }
 
     static UIElement Clickable(Grid row, Action onClick)

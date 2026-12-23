@@ -63,6 +63,7 @@
     <string name="t_ca437ba763e1">Po 5 minutach</string>
     <string name="t_a61d3ac29af9">Po 8 godzinach</string>
     <string name="t_e38f3822487c">Po 90 sekundach</string>
+    <string name="t_7ffdc375c723">Gdy skopiujesz coś z elementu, Plaintext się zminimalizuje, żeby można było od razu wkleić.</string>
     <string name="t_e5e417146d20">Klucz agenta</string>
     <string name="t_64acf7e2a759">Agenci</string>
     <string name="t_6da0aec4d8a4">Wszystkie elementy</string>
@@ -521,6 +522,7 @@
     </plurals>
     <string name="t_eecd403b9dfa">Scalono z „{title}”</string>
     <string name="t_f655932a6da6">Scal…</string>
+    <string name="t_49db55016f27">Minimalizuj po skopiowaniu</string>
     <string name="t_176f9c52f29f">Miesiąc i rok</string>
     <string name="t_a1e34f91579d">Więcej czynności</string>
     <string name="t_f86e8b756073">Kolejne sejfy dla agenta {name}</string>

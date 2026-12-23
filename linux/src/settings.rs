@@ -206,6 +206,21 @@ pub fn settings(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>) {
         m.save_settings();
     });
     security.add(&clip);
+    let away = adw::SwitchRow::new();
+    away.set_title(t("Minimize after copying"));
+    // The parent's window: this row isn't in one yet.
+    away.set_subtitle(if parent.as_ref().native().is_none_or(|n| ui::minimizes(&n)) {
+        t("After you copy something from an item, Plaintext minimizes, so you can paste right away.")
+    } else {
+        t("Your desktop doesn't minimize windows, so Plaintext hides in the tray instead, if “Keep running in the background” is on.")
+    });
+    away.set_active(model.settings.borrow().minimize_after_copy);
+    let m = model.clone();
+    away.connect_active_notify(move |r| {
+        m.settings.borrow_mut().minimize_after_copy = r.is_active();
+        m.save_settings();
+    });
+    security.add(&away);
     let made = adw::ActionRow::new();
     made.set_title(t("Generator history"));
     made.set_subtitle(t("Passwords and usernames you generated and used"));

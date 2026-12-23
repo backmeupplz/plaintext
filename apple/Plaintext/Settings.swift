@@ -51,6 +51,9 @@ struct SettingsView: View {
     @EnvironmentObject var model: AppModel
     @AppStorage(Prefs.autoLockMinutes) private var autoLock = 10
     @AppStorage(Prefs.clipboardSeconds) private var clipboard = 90
+    #if os(macOS)
+    @AppStorage(Prefs.minimizeAfterCopy) private var minimizeAfterCopy = false
+    #endif
     @AppStorage(Prefs.biometrics) private var biometrics = true
     @AppStorage(Prefs.hideOnShare) private var hideOnShare = true
     @AppStorage(Prefs.linkPage) private var linkPage = defaultLinkPage()
@@ -107,6 +110,12 @@ struct SettingsView: View {
                     Text("After 5 minutes").tag(300)
                 }
                 .onChanged(of: clipboard) { _, _ in Prefs.shareWithExtensions() }
+                #if os(macOS)
+                Toggle(isOn: $minimizeAfterCopy) {
+                    Text("Minimize after copying")
+                    Text("After you copy something from an item, Plaintext minimizes, so you can paste right away.")
+                }
+                #endif
                 Toggle("Hide while sharing the screen", isOn: $hideOnShare)
                 NavigationLink("Generator history") { GeneratorHistory() }
                 Button("Lock now") { model.lock() }

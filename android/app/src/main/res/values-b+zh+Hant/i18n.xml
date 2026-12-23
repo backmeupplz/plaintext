@@ -60,6 +60,7 @@
     <string name="t_ca437ba763e1">5 分鐘後</string>
     <string name="t_a61d3ac29af9">8 小時後</string>
     <string name="t_e38f3822487c">90 秒後</string>
+    <string name="t_7ffdc375c723">從項目複製內容後，Plaintext 會最小化，方便你立即貼上。</string>
     <string name="t_e5e417146d20">代理程式金鑰</string>
     <string name="t_64acf7e2a759">代理程式</string>
     <string name="t_6da0aec4d8a4">所有項目</string>
@@ -494,6 +495,7 @@
     </plurals>
     <string name="t_eecd403b9dfa">已合併到「{title}」</string>
     <string name="t_f655932a6da6">合併…</string>
+    <string name="t_49db55016f27">複製後最小化</string>
     <string name="t_176f9c52f29f">年月</string>
     <string name="t_a1e34f91579d">更多動作</string>
     <string name="t_f86e8b756073">給 {name} 更多保險庫</string>

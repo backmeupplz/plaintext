@@ -65,6 +65,7 @@
     <string name="t_ca437ba763e1">بعد 5 دقائق</string>
     <string name="t_a61d3ac29af9">بعد 8 ساعات</string>
     <string name="t_e38f3822487c">بعد 90 ثانية</string>
+    <string name="t_7ffdc375c723">بعد نسخ أي شيء من عنصر، يُصغَّر Plaintext لتتمكن من اللصق فورًا.</string>
     <string name="t_e5e417146d20">مفتاح الوكيل</string>
     <string name="t_64acf7e2a759">الوكلاء</string>
     <string name="t_6da0aec4d8a4">كل العناصر</string>
@@ -539,6 +540,7 @@
     </plurals>
     <string name="t_eecd403b9dfa">تم الدمج في {title}</string>
     <string name="t_f655932a6da6">دمج…</string>
+    <string name="t_49db55016f27">التصغير بعد النسخ</string>
     <string name="t_176f9c52f29f">الشهر والسنة</string>
     <string name="t_a1e34f91579d">مزيد من الإجراءات</string>
     <string name="t_f86e8b756073">خزنات أخرى لـ {name}</string>

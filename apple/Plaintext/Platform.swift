@@ -146,14 +146,17 @@ enum Clipboard {
     private static var ours: Int?
 
     /// `lockClears`: false for what must outlive a lock, such as recovery codes on their way to the Notes app.
-    static func copy(_ text: String, seconds: Int, lockClears: Bool = true) {
+    /// False when the clipboard didn't take it.
+    @discardableResult
+    static func copy(_ text: String, seconds: Int, lockClears: Bool = true) -> Bool {
         #if os(iOS)
+        let copied = true
         UIPasteboard.general.setItems([[UTType.utf8PlainText.identifier: text]], options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(TimeInterval(seconds))])
         ours = lockClears ? UIPasteboard.general.changeCount : nil
         #else
         let pb = NSPasteboard.general
         pb.prepareForNewContents(with: .currentHostOnly)
-        pb.setString(text, forType: .string)
+        let copied = pb.setString(text, forType: .string)
         // Clipboard managers keep neither a concealed nor a transient copy (nspasteboard.org).
         pb.setData(Data(), forType: NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType"))
         pb.setData(Data(), forType: NSPasteboard.PasteboardType("org.nspasteboard.TransientType"))
@@ -164,6 +167,7 @@ enum Clipboard {
         }
         #endif
         Haptics.tap()
+        return copied
     }
 
     /// An item link: nothing secret, so it's copied like any text and stays.

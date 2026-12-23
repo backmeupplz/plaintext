@@ -176,10 +176,10 @@ impl Quick {
         // It goes when another window comes to the front.
         let w = Rc::downgrade(&q);
         q.window.connect_is_active_notify(move |win| {
-            if !win.is_active()
-                && win.is_visible()
-                && let Some(q) = w.upgrade()
-            {
+            let Some(q) = w.upgrade() else { return };
+            if win.is_active() {
+                q.model.clipboard_focus();
+            } else if win.is_visible() {
                 q.hide();
             }
         });
@@ -283,7 +283,7 @@ impl Quick {
                 let b = ui::icon_button(icon, &tf(what, &[("title", &s.title)]));
                 let (m, r, win) = (self.model.clone(), ItemRef { account: s.account_id.clone(), vault: s.vault_id.clone(), item: s.id.clone() }, self.window.downgrade());
                 b.connect_clicked(move |_| {
-                    m.copy_field(&r, field);
+                    m.copy_quick(&r, field);
                     if let Some(w) = win.upgrade() {
                         glib::idle_add_local_once(move || w.set_visible(false));
                     }
@@ -347,7 +347,7 @@ impl Quick {
         if !crate::native::app_unlocked(&self.model) {
             return;
         }
-        self.model.copy_field(&ItemRef { account: s.account_id, vault: s.vault_id, item: s.id }, field);
+        self.model.copy_quick(&ItemRef { account: s.account_id, vault: s.vault_id, item: s.id }, field);
         // After the copy is offered, from this window while it has the focus (Wayland wants that).
         let w = self.window.downgrade();
         glib::idle_add_local_once(move || {

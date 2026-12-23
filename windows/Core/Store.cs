@@ -135,6 +135,8 @@ internal sealed class Store
     /// <summary>0: as soon as Plaintext is left; -1: no idle time, only when Windows locks or the PC sleeps.</summary>
     public int AutoLockMinutes { get => Get("autoLockMinutes", 10); set => Set("autoLockMinutes", value); }
     public int ClipboardSeconds { get => Get("clipboardSeconds", 90); set => Set("clipboardSeconds", value); }
+    /// <summary>Copying an item's value minimizes the window (<see cref="Model.ValueCopied"/>).</summary>
+    public bool MinimizeAfterCopy { get => Get("minimizeAfterCopy", false); set => Set("minimizeAfterCopy", value); }
     /// <summary>Unlocking with Windows Hello, when this PC has it.</summary>
     public bool Hello { get => Get("hello", true); set => Set("hello", value); }
     /// <summary>The sidebar's Categories are open, listing each kind of item.</summary>

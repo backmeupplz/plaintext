@@ -104,6 +104,7 @@
  "After 5 minutes": "5分後",
  "After 8 hours": "8時間後",
  "After 90 seconds": "90秒後",
+ "After you copy something from an item, Plaintext minimizes, so you can paste right away.": "アイテムから何かをコピーするとPlaintextが最小化され、すぐに貼り付けられます。",
  "After you sign up, Plaintext offers to save the new login.": "登録が済むと、Plaintextが新しいログインの保存を提案します。",
  "After {n} hours": {
   "other": "{n}時間後"
@@ -917,6 +918,7 @@
  },
  "Merged into {title}": "{title}に統合しました",
  "Merge…": "統合…",
+ "Minimize after copying": "コピー後に最小化",
  "Month and year": "年月",
  "More": "その他",
  "More actions": "その他の操作",
@@ -2433,6 +2435,7 @@
  "Your desktop didn't allow Plaintext to type, so it typed nothing.": "お使いのデスクトップがPlaintextによる入力を許可しなかったため、何も入力しませんでした。",
  "Your desktop doesn't let apps add a shortcut. Bind a key to plaintext-desktop --quick-access in its keyboard settings.": "お使いのデスクトップではアプリがショートカットを追加できません。デスクトップのキーボード設定で、plaintext-desktop --quick-accessにキーを割り当ててください。",
  "Your desktop doesn't let apps type into other apps.": "お使いのデスクトップでは、アプリがほかのアプリに入力することはできません。",
+ "Your desktop doesn't minimize windows, so Plaintext hides in the tray instead, if “Keep running in the background” is on.": "お使いのデスクトップはウィンドウを最小化しないため、「バックグラウンドで実行し続ける」がオンのときは、代わりにPlaintextがシステムトレイに隠れます。",
  "Your desktop stopped Plaintext from typing into the app you were in.": "お使いのデスクトップが、Plaintextによる直前のアプリへの入力を止めました。",
  "Your fingerprint": "あなたの鍵のフィンガープリント",
  "Your fingerprints or face changed, so enter your password once to turn biometric unlock back on.": "登録されている指紋または顔が変更されたため、生体認証によるロック解除をもう一度オンにするには、パスワードを一度入力してください。",

@@ -427,7 +427,7 @@ struct ItemFields: View {
                 HStack(alignment: .top, spacing: 12) {
                     NotesText(notes: d.notes)
                     Spacer(minLength: 0)
-                    Button { model.copy(d.notes, what: t("Notes")) } label: { Image(systemName: "doc.on.doc") }
+                    Button { model.copyValue(d.notes, what: t("Notes")) } label: { Image(systemName: "doc.on.doc") }
                         .buttonStyle(.borderless)
                         .foregroundStyle(Palette.accent)
                         .accessibilityLabel(t("Copy {label}", ["label": lower(t("Notes"))]))
@@ -818,7 +818,7 @@ struct FieldRow: View {
                 Button { largeType = value } label: { Image(systemName: "textformat.size") }
                     .accessibilityLabel(t("Show {label} in large type", ["label": lower(label)]))
             }
-            Button { model.copy(value, what: label.prefix(1).uppercased() + label.dropFirst()) } label: { Image(systemName: "doc.on.doc") }
+            Button { model.copyValue(value, what: label.prefix(1).uppercased() + label.dropFirst()) } label: { Image(systemName: "doc.on.doc") }
                 .accessibilityLabel(t("Copy {label}", ["label": lower(label)]))
         }
         .buttonStyle(.borderless)
@@ -828,7 +828,7 @@ struct FieldRow: View {
         .onTapGesture {
             // Revealed notes may have links to tap; the button copies them.
             if prose && revealed { return }
-            if kind == "url", let u = webURL(value) { openURL(u) } else { model.copy(value, what: label.prefix(1).uppercased() + label.dropFirst()) }
+            if kind == "url", let u = webURL(value) { openURL(u) } else { model.copyValue(value, what: label.prefix(1).uppercased() + label.dropFirst()) }
         }
         .listRowBackground(Palette.surface)
         // Back on that item later, it's hidden again.
@@ -864,14 +864,14 @@ struct TotpRow: View {
                     }
                     .frame(width: 30, height: 30)
                     .accessibilityLabel(t("{n} seconds left", n: Int(c.remaining)))
-                    Button { model.copy(c.code, what: t("One-time code")) } label: { Image(systemName: "doc.on.doc") }
+                    Button { model.copyValue(c.code, what: t("One-time code")) } label: { Image(systemName: "doc.on.doc") }
                         .buttonStyle(.borderless)
                         .foregroundStyle(Palette.accent)
                         .accessibilityLabel("Copy one-time code")
                 }
                 .frame(minHeight: 52)
                 .contentShape(Rectangle())
-                .onTapGesture { model.copy(c.code, what: t("One-time code")) }
+                .onTapGesture { model.copyValue(c.code, what: t("One-time code")) }
             } else {
                 FieldRow(label: t("one-time code"), value: t("That one-time code setup isn't valid."), kind: "text", largeType: .constant(nil))
             }

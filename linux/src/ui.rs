@@ -854,7 +854,7 @@ fn value_row(model: &Rc<Model>, label_text: &str, value: &str, secret: bool, mon
     }
     let copy = icon_button("edit-copy-symbolic", &tf("Copy {label}", &[("label", &label_text)]));
     let (m, value2, lt) = (model.clone(), value.to_string(), label_text.to_string());
-    copy.connect_clicked(move |_| m.copy(&value2, &lt, secret));
+    copy.connect_clicked(move |_| m.copy_value(&value2, &lt, secret));
     h.append(&copy);
     row.set_child(Some(&h));
     if select {
@@ -864,7 +864,7 @@ fn value_row(model: &Rc<Model>, label_text: &str, value: &str, secret: bool, mon
         return row;
     }
     let (m, value2, lt) = (model.clone(), value.to_string(), label_text.to_string());
-    on_activate(&row, move || m.copy(&value2, &lt, secret));
+    on_activate(&row, move || m.copy_value(&value2, &lt, secret));
     row
 }
 
@@ -971,14 +971,14 @@ pub fn url_row(model: &Rc<Model>, label_text: &str, url: &str) -> gtk::ListBoxRo
     row.add_css_class("property");
     let copy = icon_button("edit-copy-symbolic", &tf("Copy {label}", &[("label", &label_text)]));
     let (m, u, lt) = (model.clone(), url.to_string(), label_text.to_string());
-    copy.connect_clicked(move |_| m.copy(&u, &lt, false));
+    copy.connect_clicked(move |_| m.copy_value(&u, &lt, false));
     row.add_suffix(&copy);
     let open = icon_button("adw-external-link-symbolic", t("Open in the browser"));
     let u = url.to_string();
     open.connect_clicked(move |b| open_url(b, &u));
     row.add_suffix(&open);
     let (m, u, lt) = (model.clone(), url.to_string(), label_text.to_string());
-    on_activate(row.upcast_ref(), move || m.copy(&u, &lt, false));
+    on_activate(row.upcast_ref(), move || m.copy_value(&u, &lt, false));
     row.upcast()
 }
 
@@ -1006,6 +1006,26 @@ pub fn send_feedback(w: &impl IsA<gtk::Widget>, model: &Rc<Model>) {
             failed(&f.text);
         }
     });
+}
+
+/// Whether this desktop minimizes windows. Tiling ones (Hyprland, Sway) ignore the request; they say so to GTK 4.20 and
+/// later, and older GTK goes by the desktop's name.
+pub fn minimizes(w: &impl IsA<gtk::Native>) -> bool {
+    // An X11 desktop says nothing.
+    let caps = w.surface().filter(|s| crate::autotype::wayland() && s.find_property("capabilities").is_some()).map(|s| s.property_value("capabilities"));
+    let bits = caps.and_then(|v| glib::FlagsValue::from_value(&v).map(|(_, set)| set.iter().fold(0, |b, f| b | f.value())));
+    let desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
+    can_minimize(bits, &desktop)
+}
+
+fn can_minimize(bits: Option<u32>, desktop: &str) -> bool {
+    /// GDK_TOPLEVEL_CAPABILITIES_MINIMIZE, and with the window menu, maximize and fullscreen, all a desktop tells of.
+    const MINIMIZE: u32 = 1 << 6;
+    const TOLD: u32 = 0b1111 << 3;
+    match bits {
+        Some(b) if b & TOLD != 0 => b & MINIMIZE != 0,
+        _ => !desktop.split(':').any(|d| ["hyprland", "sway", "niri", "river", "i3"].contains(&d.to_lowercase().as_str())),
+    }
 }
 
 /// The feedback email with this computer's details.
@@ -1219,7 +1239,7 @@ pub fn totp_row(model: &Rc<Model>, spec: &str, label_text: &str) -> gtk::ListBox
         let (m, spec) = (model.clone(), spec.clone());
         move || {
             if let Some(c) = plaintext_ffi::totp_code(spec.clone()) {
-                m.copy(&c.code, t("One-time code"), true);
+                m.copy_value(&c.code, t("One-time code"), true);
             }
         }
     };
@@ -1429,5 +1449,17 @@ mod tests {
         assert!(new.contains("--sidebar-bg-color: #191917;") && new.contains("--secondary-sidebar-bg-color: #111110;") && new.contains("--accent-bg-color: #4cc38a;"));
         assert!(!new.contains("--pt-"));
         assert!(super::palette_css(false, true).contains("--window-bg-color: #fbfbf8;"));
+    }
+
+    #[test]
+    fn a_tiling_desktop_doesnt_minimize() {
+        // What Hyprland (fullscreen, maximize), Sway (fullscreen) and GNOME tell GTK, whatever their name says.
+        assert!(!super::can_minimize(Some(1 | 1 << 5 | 1 << 4), ""));
+        assert!(!super::can_minimize(Some(1 | 1 << 5), ""));
+        assert!(super::can_minimize(Some(0b1111 << 3 | 1), "sway"));
+        // Nothing told, or an older GTK: by name.
+        assert!(super::can_minimize(Some(1), "GNOME"));
+        assert!(super::can_minimize(None, "ubuntu:GNOME"));
+        assert!(!super::can_minimize(None, "Hyprland"));
     }
 }

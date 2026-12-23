@@ -244,7 +244,7 @@ final class QuickAccess: NSObject, ObservableObject, NSWindowDelegate {
         switch a {
         case .copy(let field):
             hide()
-            model.copyField(s.ref, field)
+            model.copyField(s.ref, field, quick: true)
             done()
         case .openItem:
             model.nav = .all
@@ -394,10 +394,39 @@ enum MainWindow {
     static var openNew: OpenWindowAction?
 
     private static var started = false
+    /// The app the person was in before this one, which `stepAside` goes back to.
+    private static var previous: NSRunningApplication?
+    /// `stepAside` is leaving: "Immediately" locks, but keeps what was just copied.
+    static var leavingToPaste = false
+
+    /// *Minimize after copying*: out of the way. Minimizing the only window leaves Plaintext the active app, so the one
+    /// before it comes back to the front, ready for a paste. (A full-screen window can't minimize; its space goes.)
+    static func stepAside() {
+        for w in windows.allObjects where w.isVisible && !w.styleMask.contains(.fullScreen) { w.miniaturize(nil) }
+        guard let app = previous.flatMap({ $0.isTerminated ? nil : $0 }) ?? behind() else { return }
+        leavingToPaste = app.activate(from: .current)
+    }
+
+    /// The app whose window is next on screen: Plaintext was just opened, so nothing else has been in front since.
+    private static func behind() -> NSRunningApplication? {
+        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        return list.lazy.filter { $0[kCGWindowLayer as String] as? Int == 0 }
+            .compactMap { ($0[kCGWindowOwnerPID as String] as? pid_t).flatMap(NSRunningApplication.init(processIdentifier:)) }
+            .first { $0 != .current && $0.activationPolicy == .regular }
+    }
 
     static func start(_ model: AppModel) {
         guard !started else { return }
         started = true
+        // The menu bar's own apps and the login window aren't where one pastes.
+        let note = { (app: NSRunningApplication?) in
+            if let app, app != .current, app.activationPolicy == .regular { previous = app }
+        }
+        note(NSWorkspace.shared.frontmostApplication)
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didDeactivateApplicationNotification, object: nil, queue: .main) { n in
+            let app = n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+            MainActor.assumeIsolated { note(app) }
+        }
         NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: .main) { n in
             MainActor.assumeIsolated {
                 guard let w = n.object as? NSWindow, windows.contains(w) else { return }

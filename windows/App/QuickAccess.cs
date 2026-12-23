@@ -254,7 +254,7 @@ sealed class QuickAccessWindow : Window
     {
         Hide();
         // The main window's toast would go unseen.
-        if (!model.CopyField(Ref(s), which)) main.Notify(Model.CopyFailed);
+        if (!model.CopyField(Ref(s), which, quick: true)) main.Notify(Model.CopyFailed);
     }
 
     void OpenItem(ItemSummary s)

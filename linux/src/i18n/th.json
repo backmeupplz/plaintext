@@ -56,6 +56,7 @@
 "Address": "ที่อยู่",
 "After 30 seconds": "หลังจาก 30 วินาที",
 "After 90 seconds": "หลังจาก 90 วินาที",
+"After you copy something from an item, Plaintext minimizes, so you can paste right away.": "เมื่อคัดลอกข้อมูลจากรายการแล้ว Plaintext จะย่อหน้าต่างลง เพื่อให้วางได้ทันที",
 "After {n} hours": {
 "other": "หลังจาก {n} ชั่วโมง"
 },
@@ -558,6 +559,7 @@
 },
 "Merged into {title}": "รวมเข้ากับ {title} แล้ว",
 "Merge…": "รวม…",
+"Minimize after copying": "ย่อหน้าต่างหลังคัดลอก",
 "Month and year": "เดือนและปี",
 "More actions": "การทำงานเพิ่มเติม",
 "More fields": "ช่องเพิ่มเติม",
@@ -1317,6 +1319,7 @@
 "Your desktop didn't allow Plaintext to type, so it typed nothing.": "เดสก์ท็อปของคุณไม่อนุญาตให้ Plaintext พิมพ์ จึงไม่ได้พิมพ์อะไรเลย",
 "Your desktop doesn't let apps add a shortcut. Bind a key to plaintext-desktop --quick-access in its keyboard settings.": "เดสก์ท็อปของคุณไม่อนุญาตให้แอปเพิ่มแป้นพิมพ์ลัด กำหนดปุ่มให้ plaintext-desktop --quick-access ในการตั้งค่าแป้นพิมพ์ของเดสก์ท็อป",
 "Your desktop doesn't let apps type into other apps.": "เดสก์ท็อปของคุณไม่อนุญาตให้แอปพิมพ์ลงในแอปอื่น",
+"Your desktop doesn't minimize windows, so Plaintext hides in the tray instead, if “Keep running in the background” is on.": "เดสก์ท็อปของคุณไม่ย่อหน้าต่าง Plaintext จึงซ่อนอยู่ในถาดระบบแทน หากเปิด “ทำงานต่อในเบื้องหลัง” ไว้",
 "Your desktop stopped Plaintext from typing into the app you were in.": "เดสก์ท็อปของคุณหยุด Plaintext ไม่ให้พิมพ์ลงในแอปที่คุณใช้อยู่",
 "Your fingerprint": "ลายนิ้วมือคีย์ของคุณ",
 "Your keyboard layout can't type some of the characters, so Plaintext typed nothing. Copy them from Quick Access instead.": "รูปแบบแป้นพิมพ์ของคุณพิมพ์อักขระบางตัวไม่ได้ Plaintext จึงไม่ได้พิมพ์อะไรเลย คัดลอกจาก “เข้าถึงด่วน” แทน",

@@ -287,8 +287,11 @@ enum Guard {
         for name in [NSWorkspace.willSleepNotification, NSWorkspace.sessionDidResignActiveNotification] {
             NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: .main) { _ in MainActor.assumeIsolated { model.lock() } }
         }
-        on(NSApplication.didResignActiveNotification) { _ in if autoLock == 0 && !model.external { model.lock() } }
-        on(NSApplication.didBecomeActiveNotification) { _ in model.external = false; Activity.check(); model.refreshAutoFill(again: true) }
+        on(NSApplication.didResignActiveNotification) { _ in
+            if autoLock == 0 && !model.external { model.lock(keepClipboard: MainWindow.leavingToPaste) }
+            MainWindow.leavingToPaste = false
+        }
+        on(NSApplication.didBecomeActiveNotification) { _ in model.external = false; MainWindow.leavingToPaste = false; Activity.check(); model.refreshAutoFill(again: true) }
         on(NSApplication.willTerminateNotification) { _ in Clipboard.clear() }
         // Sheets and Settings are windows of their own: hide each one as it appears.
         on(NSWindow.didBecomeKeyNotification) { _ in NoCapture.apply() }

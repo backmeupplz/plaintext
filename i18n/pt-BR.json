@@ -106,6 +106,7 @@
  "After 5 minutes": "Depois de 5 minutos",
  "After 8 hours": "Depois de 8 horas",
  "After 90 seconds": "Depois de 90 segundos",
+ "After you copy something from an item, Plaintext minimizes, so you can paste right away.": "Depois que você copia algo de um item, o Plaintext é minimizado para você colar na hora.",
  "After you sign up, Plaintext offers to save the new login.": "Depois que você criar a conta, o Plaintext oferece salvar o novo login.",
  "After {n} hours": {
   "one": "Depois de {n} hora",
@@ -934,6 +935,7 @@
  },
  "Merged into {title}": "Mesclado em {title}",
  "Merge…": "Mesclar…",
+ "Minimize after copying": "Minimizar depois de copiar",
  "Month and year": "Mês e ano",
  "More": "Mais",
  "More actions": "Mais ações",
@@ -2475,6 +2477,7 @@
  "Your desktop didn't allow Plaintext to type, so it typed nothing.": "Sua área de trabalho não permitiu que o Plaintext digitasse, então ele não digitou nada.",
  "Your desktop doesn't let apps add a shortcut. Bind a key to plaintext-desktop --quick-access in its keyboard settings.": "Sua área de trabalho não deixa apps adicionarem um atalho. Associe uma tecla a plaintext-desktop --quick-access nas configurações de teclado dela.",
  "Your desktop doesn't let apps type into other apps.": "Sua área de trabalho não deixa apps digitarem em outros apps.",
+ "Your desktop doesn't minimize windows, so Plaintext hides in the tray instead, if “Keep running in the background” is on.": "Sua área de trabalho não minimiza janelas, então o Plaintext se esconde na bandeja se “Continuar rodando em segundo plano” estiver ativado.",
  "Your desktop stopped Plaintext from typing into the app you were in.": "Sua área de trabalho impediu o Plaintext de digitar no app em que você estava.",
  "Your fingerprint": "Impressão digital da sua chave",
  "Your fingerprints or face changed, so enter your password once to turn biometric unlock back on.": "Suas impressões digitais ou seu rosto mudaram, então digite sua senha uma vez para reativar o desbloqueio biométrico.",

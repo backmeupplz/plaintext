@@ -236,7 +236,7 @@ fun HistorySheet(onDismiss: () -> Unit) {
             made.forEach { g ->
                 val what = if (g.username) t("Username") else t("Password")
                 val about = listOf(g.site, if (g.username) what else "", dateText(g.at.toLong() * 1000)).filter { it.isNotEmpty() }.joinToString(" · ")
-                FieldRow(about, g.value, secret = !g.username, mono = true, what = what, onLarge = null)
+                FieldRow(about, g.value, secret = !g.username, mono = true, what = what, fromItem = false, onLarge = null)
             }
         }
         // It clears every account's: not for whoever added one at the lock screen while the others stay locked.

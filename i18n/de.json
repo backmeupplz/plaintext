@@ -106,6 +106,7 @@
  "After 5 minutes": "Nach 5 Minuten",
  "After 8 hours": "Nach 8 Stunden",
  "After 90 seconds": "Nach 90 Sekunden",
+ "After you copy something from an item, Plaintext minimizes, so you can paste right away.": "Wenn du etwas aus einem Eintrag kopierst, wird Plaintext minimiert, damit du es gleich einfügen kannst.",
  "After you sign up, Plaintext offers to save the new login.": "Nach der Registrierung bietet Plaintext an, das neue Login zu speichern.",
  "After {n} hours": {
   "one": "Nach {n} Stunde",
@@ -934,6 +935,7 @@
  },
  "Merged into {title}": "In {title} zusammengeführt",
  "Merge…": "Zusammenführen…",
+ "Minimize after copying": "Nach dem Kopieren minimieren",
  "Month and year": "Monat und Jahr",
  "More": "Mehr",
  "More actions": "Weitere Aktionen",
@@ -2475,6 +2477,7 @@
  "Your desktop didn't allow Plaintext to type, so it typed nothing.": "Dein Desktop hat Plaintext das Tippen nicht erlaubt, deshalb hat es nichts getippt.",
  "Your desktop doesn't let apps add a shortcut. Bind a key to plaintext-desktop --quick-access in its keyboard settings.": "Dein Desktop lässt Apps keine Tastenkombination hinzufügen. Weise plaintext-desktop --quick-access in seinen Tastatureinstellungen eine Taste zu.",
  "Your desktop doesn't let apps type into other apps.": "Dein Desktop lässt Apps nicht in andere Apps tippen.",
+ "Your desktop doesn't minimize windows, so Plaintext hides in the tray instead, if “Keep running in the background” is on.": "Dein Desktop minimiert keine Fenster. Plaintext wird stattdessen im Infobereich ausgeblendet, wenn „Im Hintergrund weiterlaufen“ eingeschaltet ist.",
  "Your desktop stopped Plaintext from typing into the app you were in.": "Dein Desktop hat Plaintext daran gehindert, in die App zu tippen, in der du warst.",
  "Your fingerprint": "Dein Schlüssel-Fingerabdruck",
  "Your fingerprints or face changed, so enter your password once to turn biometric unlock back on.": "Deine Fingerabdrücke oder dein Gesicht haben sich geändert. Gib deshalb einmal dein Passwort ein, um das biometrische Entsperren wieder einzuschalten.",

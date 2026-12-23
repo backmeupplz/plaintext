@@ -61,6 +61,7 @@
     <string name="t_ca437ba763e1">After 5 minutes</string>
     <string name="t_a61d3ac29af9">After 8 hours</string>
     <string name="t_e38f3822487c">After 90 seconds</string>
+    <string name="t_7ffdc375c723">After you copy something from an item, Plaintext minimizes, so you can paste right away.</string>
     <string name="t_e5e417146d20">Agent key</string>
     <string name="t_64acf7e2a759">Agents</string>
     <string name="t_6da0aec4d8a4">All items</string>
@@ -503,6 +504,7 @@
     </plurals>
     <string name="t_eecd403b9dfa">Merged into {title}</string>
     <string name="t_f655932a6da6">Merge…</string>
+    <string name="t_49db55016f27">Minimize after copying</string>
     <string name="t_176f9c52f29f">Month and year</string>
     <string name="t_a1e34f91579d">More actions</string>
     <string name="t_f86e8b756073">More vaults for {name}</string>

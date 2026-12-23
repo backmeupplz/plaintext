@@ -3,7 +3,9 @@
 //! On Wayland the app that copied serves every paste itself, and only a focused window may take the clipboard back.
 //! So a copy is served from a provider whose text is wiped when the time is up: from then on a paste gets nothing,
 //! even if the compositor still lists Plaintext as the owner. The clipboard is also handed back (`set_content(None)`)
-//! while Plaintext still owns it, so another app's later copy is never touched. The copy also says
+//! while Plaintext still owns it, so another app's later copy is never touched, and once a Plaintext window has the
+//! focus: GNOME's Mutter keeps its own copy of every text and puts that back when its owner goes, so it's given an empty
+//! text to keep first, which only a focused window can do. The copy also says
 //! `x-kde-passwordManagerHint: secret`, which clipboard managers (KDE's Klipper, cliphist, GNOME extensions) read as
 //! "don't keep this in the history".
 
@@ -77,18 +79,28 @@ pub struct Copied {
 }
 
 impl Copied {
-    /// Wipe the text and hand the clipboard back if Plaintext still owns it.
-    pub fn clear(&self) {
+    /// Wipe the text and hand the clipboard back if Plaintext still owns it. False while it can't be: no Plaintext window
+    /// has the focus, so Plaintext goes on owning it, and a paste gets nothing (`Model::clipboard_focus` tries again).
+    pub fn clear(&self) -> bool {
         if let Some(t) = self.timer.borrow_mut().take() {
             t.remove();
         }
         self.provider.imp().text.borrow_mut().take();
-        if let Some(c) = crate::model::clipboard()
-            && c.is_local()
-            && c.content().is_some_and(|p| p == *self.provider.upcast_ref::<gdk::ContentProvider>())
-        {
-            c.set_content(None::<&gdk::ContentProvider>).ok();
+        let ours = |c: &gdk::Clipboard| c.is_local() && c.content().is_some_and(|p| p == *self.provider.upcast_ref::<gdk::ContentProvider>());
+        let Some(c) = crate::model::clipboard().filter(ours) else { return true };
+        if crate::autotype::wayland() && !crate::autotype::plaintext_in_front() {
+            return false;
         }
+        let empty: SecretText = glib::Object::new();
+        empty.imp().hint.set(true);
+        c.set_content(Some(empty.upcast_ref::<gdk::ContentProvider>())).ok();
+        c.set_content(None::<&gdk::ContentProvider>).ok();
+        true
+    }
+
+    /// The text is wiped already.
+    pub fn cleared(&self) -> bool {
+        self.provider.imp().text.borrow().is_none()
     }
 }
 

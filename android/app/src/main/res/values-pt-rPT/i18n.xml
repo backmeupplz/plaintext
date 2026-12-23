@@ -61,6 +61,7 @@
     <string name="t_ca437ba763e1">Após 5 minutos</string>
     <string name="t_a61d3ac29af9">Após 8 horas</string>
     <string name="t_e38f3822487c">Após 90 segundos</string>
+    <string name="t_7ffdc375c723">Depois de copiar algo de um item, o Plaintext é minimizado para poder colar de imediato.</string>
     <string name="t_e5e417146d20">Chave do agente</string>
     <string name="t_64acf7e2a759">Agentes</string>
     <string name="t_6da0aec4d8a4">Todos os itens</string>
@@ -503,6 +504,7 @@
     </plurals>
     <string name="t_eecd403b9dfa">Combinado em {title}</string>
     <string name="t_f655932a6da6">Combinar…</string>
+    <string name="t_49db55016f27">Minimizar depois de copiar</string>
     <string name="t_176f9c52f29f">Mês e ano</string>
     <string name="t_a1e34f91579d">Mais ações</string>
     <string name="t_f86e8b756073">Mais cofres para {name}</string>

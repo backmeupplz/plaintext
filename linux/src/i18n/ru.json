@@ -59,6 +59,7 @@
 "Address": "Адрес",
 "After 30 seconds": "Через 30 секунд",
 "After 90 seconds": "Через 90 секунд",
+"After you copy something from an item, Plaintext minimizes, so you can paste right away.": "Когда вы копируете что-то из записи, Plaintext сворачивается, чтобы можно было сразу вставить.",
 "After {n} hours": {
 "few": "Через {n} часа",
 "many": "Через {n} часов",
@@ -597,6 +598,7 @@
 },
 "Merged into {title}": "Объединено в «{title}»",
 "Merge…": "Объединить…",
+"Minimize after copying": "Сворачивать после копирования",
 "Month and year": "Месяц и год",
 "More actions": "Другие действия",
 "More fields": "Дополнительные поля",
@@ -1410,6 +1412,7 @@
 "Your desktop didn't allow Plaintext to type, so it typed nothing.": "Окружение рабочего стола не разрешило Plaintext вводить текст, поэтому он ничего не ввёл.",
 "Your desktop doesn't let apps add a shortcut. Bind a key to plaintext-desktop --quick-access in its keyboard settings.": "Окружение рабочего стола не позволяет приложениям добавлять сочетания клавиш. Назначьте сочетание для plaintext-desktop --quick-access в его настройках клавиатуры.",
 "Your desktop doesn't let apps type into other apps.": "Окружение рабочего стола не позволяет приложениям вводить текст в другие приложения.",
+"Your desktop doesn't minimize windows, so Plaintext hides in the tray instead, if “Keep running in the background” is on.": "Окружение рабочего стола не сворачивает окна, поэтому Plaintext вместо этого скрывается в трей, если включен параметр «Продолжать работу в фоне».",
 "Your desktop stopped Plaintext from typing into the app you were in.": "Окружение рабочего стола не дало Plaintext ввести текст в приложение, в котором вы были.",
 "Your fingerprint": "Отпечаток вашего ключа",
 "Your keyboard layout can't type some of the characters, so Plaintext typed nothing. Copy them from Quick Access instead.": "В вашей раскладке клавиатуры нет некоторых из этих символов, поэтому Plaintext ничего не ввёл. Вместо этого скопируйте их в «Быстром доступе».",

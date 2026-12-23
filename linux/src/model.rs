@@ -129,6 +129,8 @@ pub struct Hooks {
     pub show_item: Option<Rc<dyn Fn(&ItemSummary)>>,
     /// What quitting now would lose may have changed (`guard_exit` in main.rs).
     pub at_risk: Option<Box<dyn Fn()>>,
+    /// An item's value was copied from the main window, and *Minimize after copying* is on.
+    pub copied: Option<Box<dyn Fn()>>,
 }
 
 pub struct Model {
@@ -467,6 +469,18 @@ impl Model {
         }
     }
 
+    /// Copy one of an item's values from the main window: with *Minimize after copying* on, the window then goes, so the
+    /// person can paste at once.
+    pub fn copy_value(&self, text: &str, what: &str, sensitive: bool) {
+        self.copy(text, what, sensitive);
+        if self.settings.borrow().minimize_after_copy
+            && let Some(f) = &self.hooks.borrow().copied
+        {
+            f();
+        }
+    }
+
+    /// Copy anything else (a code, a key, a link), or from Quick Access, which closes by itself.
     pub fn copy(&self, text: &str, what: &str, sensitive: bool) {
         let seconds = if sensitive { self.settings.borrow().clipboard_seconds } else { 0 };
         *self.clipboard.borrow_mut() = Some(crate::clip::copy(text, seconds, sensitive));
@@ -482,8 +496,16 @@ impl Model {
 
     /// Clear what Plaintext put on the clipboard, if it's still there.
     pub fn clear_clipboard(&self) {
-        if let Some(c) = self.clipboard.borrow_mut().take() {
-            c.clear();
+        let c = self.clipboard.borrow().clone();
+        if c.is_some_and(|c| c.clear()) {
+            self.clipboard.take();
+        }
+    }
+
+    /// The window has the focus: a copy cleared while it didn't is handed back now.
+    pub fn clipboard_focus(&self) {
+        if self.clipboard.borrow().as_ref().is_some_and(|c| c.cleared()) {
+            self.clear_clipboard();
         }
     }
 
@@ -1094,8 +1116,17 @@ impl Model {
     }
 
     pub fn lock(self: &Rc<Self>) {
+        self.lock_and(false);
+    }
+
+    /// `keep_copy`: *Minimize after copying* hid the window to paste what was just copied, so it stays until its time is up.
+    pub fn lock_and(self: &Rc<Self>, keep_copy: bool) {
         if self.closing.get() {
             return;
+        }
+        // Before the return below: already locked by a lock that kept the copy, any other lock clears it.
+        if !keep_copy {
+            self.clear_clipboard();
         }
         self.cancel_key_step();
         let owner = self.owner_checked.replace(false);
@@ -1143,7 +1174,6 @@ impl Model {
         withdraw(self.approvals.take().into_values().flatten());
         *self.cache.borrow_mut() = Cache::default();
         self.query.borrow_mut().clear();
-        self.clear_clipboard();
         crate::files::wipe(None);
         crate::icons::clear();
         self.notices_shown.borrow_mut().clear();
@@ -1195,6 +1225,7 @@ impl Model {
         crate::files::wipe(Some(id));
         if self.known().is_empty() {
             self.epoch.set(self.epoch.get() + 1);
+            self.clear_clipboard();
             self.clear_screen();
             self.screen_changed();
         }
@@ -1896,8 +1927,17 @@ impl Model {
 
     /// Copy one field of an item from the list or a shortcut.
     pub fn copy_field(&self, r: &ItemRef, which: &str) {
+        self.copy_field_with(r, which, Self::copy_value);
+    }
+
+    /// The same from Quick Access (`copy`).
+    pub fn copy_quick(&self, r: &ItemRef, which: &str) {
+        self.copy_field_with(r, which, Self::copy);
+    }
+
+    fn copy_field_with(&self, r: &ItemRef, which: &str, copy: fn(&Self, &str, &str, bool)) {
         let Ok(d) = self.core.item(r.account.clone(), r.vault.clone(), r.item.clone()) else { return };
-        self.copy_from(&d, which);
+        self.copy_from(&d, which, copy);
     }
 
     /// The copy shortcuts: from what the item pane shows, an earlier version when one is open.
@@ -1908,24 +1948,24 @@ impl Model {
         match i {
             Some(i) => {
                 if let Ok(v) = self.core.item_version(r.account.clone(), r.vault.clone(), r.item.clone(), i as u32) {
-                    self.copy_from(&v, which);
+                    self.copy_from(&v, which, Self::copy_value);
                 }
             }
-            None => self.copy_from(&d, which),
+            None => self.copy_from(&d, which, Self::copy_value),
         }
     }
 
-    fn copy_from(&self, d: &plaintext_ffi::ItemData, which: &str) {
+    fn copy_from(&self, d: &plaintext_ffi::ItemData, which: &str, copy: fn(&Self, &str, &str, bool)) {
         match which {
-            "username" if !d.username.is_empty() => self.copy(&d.username, t("Username"), false),
+            "username" if !d.username.is_empty() => copy(self, &d.username, t("Username"), false),
             "totp" => {
                 if let Some(c) = plaintext_ffi::totp_code(d.totp.clone()) {
-                    self.copy(&c.code, t("One-time code"), true);
+                    copy(self, &c.code, t("One-time code"), true);
                 } else if !d.totp.is_empty() {
                     self.toast(t("That one-time code setting isn’t valid."));
                 }
             }
-            "password" if !d.password.is_empty() => self.copy(&d.password, t("Password"), true),
+            "password" if !d.password.is_empty() => copy(self, &d.password, t("Password"), true),
             _ => {}
         }
     }

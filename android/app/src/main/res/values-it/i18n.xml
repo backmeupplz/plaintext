@@ -61,6 +61,7 @@
     <string name="t_ca437ba763e1">Dopo 5 minuti</string>
     <string name="t_a61d3ac29af9">Dopo 8 ore</string>
     <string name="t_e38f3822487c">Dopo 90 secondi</string>
+    <string name="t_7ffdc375c723">Dopo che copi qualcosa da un elemento, Plaintext si riduce a icona, così puoi incollare subito.</string>
     <string name="t_e5e417146d20">Chiave dell’agente</string>
     <string name="t_64acf7e2a759">Agenti</string>
     <string name="t_6da0aec4d8a4">Tutti gli elementi</string>
@@ -503,6 +504,7 @@
     </plurals>
     <string name="t_eecd403b9dfa">Unito a {title}</string>
     <string name="t_f655932a6da6">Unisci…</string>
+    <string name="t_49db55016f27">Riduci a icona dopo la copia</string>
     <string name="t_176f9c52f29f">Mese e anno</string>
     <string name="t_a1e34f91579d">Altre azioni</string>
     <string name="t_f86e8b756073">Altre casseforti per {name}</string>

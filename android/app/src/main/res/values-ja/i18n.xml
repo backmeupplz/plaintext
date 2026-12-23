@@ -60,6 +60,7 @@
     <string name="t_ca437ba763e1">5分後</string>
     <string name="t_a61d3ac29af9">8時間後</string>
     <string name="t_e38f3822487c">90秒後</string>
+    <string name="t_7ffdc375c723">アイテムから何かをコピーするとPlaintextが最小化され、すぐに貼り付けられます。</string>
     <string name="t_e5e417146d20">エージェントのキー</string>
     <string name="t_64acf7e2a759">エージェント</string>
     <string name="t_6da0aec4d8a4">すべてのアイテム</string>
@@ -494,6 +495,7 @@
     </plurals>
     <string name="t_eecd403b9dfa">{title}に統合しました</string>
     <string name="t_f655932a6da6">統合…</string>
+    <string name="t_49db55016f27">コピー後に最小化</string>
     <string name="t_176f9c52f29f">年月</string>
     <string name="t_a1e34f91579d">その他の操作</string>
     <string name="t_f86e8b756073">{name}にほかの保管庫を許可</string>

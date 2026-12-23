@@ -106,6 +106,7 @@
  "After 5 minutes": "Après 5 minutes",
  "After 8 hours": "Après 8 heures",
  "After 90 seconds": "Après 90 secondes",
+ "After you copy something from an item, Plaintext minimizes, so you can paste right away.": "Quand vous copiez quelque chose d’un élément, Plaintext se réduit pour que vous puissiez le coller aussitôt.",
  "After you sign up, Plaintext offers to save the new login.": "Après votre inscription, Plaintext proposera d’enregistrer le nouvel identifiant.",
  "After {n} hours": {
   "one": "Après {n} heure",
@@ -934,6 +935,7 @@
  },
  "Merged into {title}": "Fusionné dans {title}",
  "Merge…": "Fusionner…",
+ "Minimize after copying": "Réduire après la copie",
  "Month and year": "Mois et année",
  "More": "Plus",
  "More actions": "Plus d’actions",
@@ -2475,6 +2477,7 @@
  "Your desktop didn't allow Plaintext to type, so it typed nothing.": "Votre bureau n’a pas permis à Plaintext de saisir, donc il n’a rien saisi.",
  "Your desktop doesn't let apps add a shortcut. Bind a key to plaintext-desktop --quick-access in its keyboard settings.": "Votre bureau ne permet pas aux apps d’ajouter un raccourci. Associez une touche à plaintext-desktop --quick-access dans ses paramètres clavier.",
  "Your desktop doesn't let apps type into other apps.": "Votre bureau ne permet pas aux apps de saisir dans d’autres apps.",
+ "Your desktop doesn't minimize windows, so Plaintext hides in the tray instead, if “Keep running in the background” is on.": "Votre bureau ne réduit pas les fenêtres. Plaintext se cache donc dans la zone de notification si « Continuer en arrière-plan » est activé.",
  "Your desktop stopped Plaintext from typing into the app you were in.": "Votre bureau a empêché Plaintext de saisir dans l’app où vous étiez.",
  "Your fingerprint": "Votre empreinte de clé",
  "Your fingerprints or face changed, so enter your password once to turn biometric unlock back on.": "Vos empreintes digitales ou votre visage ont changé : saisissez une fois votre mot de passe pour réactiver le déverrouillage biométrique.",

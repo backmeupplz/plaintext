@@ -60,6 +60,7 @@
     <string name="t_ca437ba763e1">5분 후</string>
     <string name="t_a61d3ac29af9">8시간 후</string>
     <string name="t_e38f3822487c">90초 후</string>
+    <string name="t_7ffdc375c723">항목에서 무언가를 복사하면 바로 붙여넣을 수 있도록 Plaintext가 최소화돼요.</string>
     <string name="t_e5e417146d20">에이전트 키</string>
     <string name="t_64acf7e2a759">에이전트</string>
     <string name="t_6da0aec4d8a4">모든 항목</string>
@@ -494,6 +495,7 @@
     </plurals>
     <string name="t_eecd403b9dfa">{title}에 병합했어요</string>
     <string name="t_f655932a6da6">병합…</string>
+    <string name="t_49db55016f27">복사한 뒤 최소화</string>
     <string name="t_176f9c52f29f">연월</string>
     <string name="t_a1e34f91579d">기타 작업</string>
     <string name="t_f86e8b756073">{name}에게 보관함 더 주기</string>

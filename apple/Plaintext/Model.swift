@@ -104,6 +104,8 @@ enum Prefs {
     static let autoLockMinutes = "autoLockMinutes"
     static let onDeviceLock = -1
     static let clipboardSeconds = "clipboardSeconds"
+    /// Mac: copying an item's value minimizes the window (`MainWindow.stepAside`).
+    static let minimizeAfterCopy = "minimizeAfterCopy"
     static let linkPage = "linkPage"
     static let biometrics = "biometrics"
     static let hideOnShare = "hideOnScreenShare"
@@ -140,7 +142,7 @@ enum Prefs {
 
     /// The last account left this device: whoever sets it up next starts from the defaults.
     @MainActor static func reset() {
-        for k in [autoLockMinutes, clipboardSeconds, linkPage, biometrics, hideOnShare, recentServers, breachCheck, sortRecent, quickAccessKey, keepRunning, lockOnClose, siteIcons] {
+        for k in [autoLockMinutes, clipboardSeconds, minimizeAfterCopy, linkPage, biometrics, hideOnShare, recentServers, breachCheck, sortRecent, quickAccessKey, keepRunning, lockOnClose, siteIcons] {
             UserDefaults.standard.removeObject(forKey: k)
         }
         for k in [AppGroup.offerLogins, AppGroup.signInAutomatically, AppGroup.newExactKey] { AppGroup.defaults.removeObject(forKey: k) }
@@ -455,9 +457,21 @@ final class AppModel: ObservableObject {
         withAnimation(.easeOut(duration: 0.2)) { toast = Toast(text: text, icon: icon, undo: undo, long: long) }
     }
 
-    func copy(_ text: String, what: String) {
-        Clipboard.copy(text, seconds: Prefs.clipboard)
+    /// A code, a key or a link, or a value from Quick Access, which closes by itself. An item's own: `copyValue`.
+    @discardableResult
+    func copy(_ text: String, what: String) -> Bool {
+        let copied = Clipboard.copy(text, seconds: Prefs.clipboard)
         flash(t("{label} copied", ["label": what]))
+        return copied
+    }
+
+    /// Copy one of an item's values from the main window: with *Minimize after copying* on, the Mac's window then goes,
+    /// so the person can paste at once. (An iPhone or iPad app can't minimize itself.)
+    func copyValue(_ text: String, what: String) {
+        let copied = copy(text, what: what)
+        #if os(macOS)
+        if copied, UserDefaults.standard.bool(forKey: Prefs.minimizeAfterCopy) { MainWindow.stepAside() }
+        #endif
     }
 
     // MARK: Accounts
@@ -1691,10 +1705,10 @@ final class AppModel: ObservableObject {
                 tags.map { Count(name: $0.key, n: $0.value) }.sorted { ($0.name.lowercased(), $0.name) < ($1.name.lowercased(), $1.name) })
     }
 
-    /// Copy one field of an item from a list row or a shortcut.
-    func copyField(_ ref: ItemRef, _ which: String) {
+    /// Copy one field of an item from a list row or a shortcut, or from Quick Access (`quick`).
+    func copyField(_ ref: ItemRef, _ which: String, quick: Bool = false) {
         guard let d = try? core.item(account: ref.account, vault: ref.vault, id: ref.item) else { return }
-        copyFrom(d, which)
+        copyFrom(d, which, quick: quick)
     }
 
     /// The copy shortcuts: from what's shown, the selected item or an earlier version of it open in its place.
@@ -1707,16 +1721,19 @@ final class AppModel: ObservableObject {
         }
     }
 
-    private func copyFrom(_ d: ItemData, _ which: String) {
+    private func copyFrom(_ d: ItemData, _ which: String, quick: Bool = false) {
+        let put = { (text: String, what: String) in
+            if quick { self.copy(text, what: what) } else { self.copyValue(text, what: what) }
+        }
         switch which {
-        case "username": if !d.username.isEmpty { copy(d.username, what: t("Username")) }
+        case "username": if !d.username.isEmpty { put(d.username, t("Username")) }
         case "totp":
             if let c = totpCode(spec: d.totp) {
-                copy(c.code, what: t("One-time code"))
+                put(c.code, t("One-time code"))
             } else if !d.totp.isEmpty {
                 flash(t("That one-time code setting isn’t valid."), icon: "exclamationmark.triangle.fill")
             }
-        default: if !d.password.isEmpty { copy(d.password, what: t("Password")) }
+        default: if !d.password.isEmpty { put(d.password, t("Password")) }
         }
     }
 

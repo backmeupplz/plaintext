@@ -401,6 +401,18 @@ class Model(val context: Context) {
         flash(t("{label} copied", "label" to what))
     }
 
+    /** The main screen, while it's in front: moves the app to the back, false when Android didn't. */
+    var toBack: (() -> Boolean)? = null
+    /** Out of the way to paste what was just copied: "Immediately" locks, but keeps the copy. */
+    private var leavingToPaste = false
+
+    /** Copy one of an item's values: with *Minimize after copying* on, the app then goes to the back, so the person can
+     *  paste at once. */
+    fun copyValue(text: String, what: String, sensitive: Boolean = true) {
+        copy(text, what, sensitive)
+        if (vault.minimizeAfterCopy) leavingToPaste = toBack?.invoke() == true
+    }
+
     /** A value the generator made was used: it goes into the history (DESIGN "Generated values"). */
     fun generated(value: String, username: Boolean, site: String) = act { call { it.recordGenerated(value, username, site) } }
 
@@ -957,9 +969,12 @@ class Model(val context: Context) {
         if (changing || started > 0) return
         // A save from Autofill left unfinished: its password doesn't stay in memory. Not while the unlock waits on the browser (security key).
         if (!external) autofillSave = null
-        if ((vault.autoLockMinutes == 0 && !external) || screenOff()) lock()
+        val off = screenOff()
+        if ((vault.autoLockMinutes == 0 && !external) || off) lock(keepClipboard = leavingToPaste && !off)
+        leavingToPaste = false
     }
     fun foregrounded() {
+        leavingToPaste = false
         // Another screen than the one a hand-off waits for (the app itself, say): lock first.
         if (handoff != null) dropHandOff()
         external = false
@@ -1027,7 +1042,9 @@ class Model(val context: Context) {
         lock()
     }
 
-    fun lock() {
+    fun lock(keepClipboard: Boolean = false) {
+        // Before the return below: already locked by a lock that kept the copy, any other lock clears it.
+        if (!keepClipboard) Clipboard.clear(context)
         cancelKeyStep()
         // The lock screen's sign-in may have opened an account (not in [accounts] while locked): close it too.
         val owner = ownerChecked
@@ -1073,7 +1090,6 @@ class Model(val context: Context) {
         endSelection()
         moving = null
         query = ""
-        Clipboard.clear(context)
         wipeCache()
         icons.clear()
         locked = true
@@ -1107,6 +1123,7 @@ class Model(val context: Context) {
         if (known.isEmpty()) {
             toast = null
             epoch++
+            Clipboard.clear(context)
             clearScreen()
         }
         withContext(Dispatchers.IO) {
@@ -1727,12 +1744,12 @@ class Model(val context: Context) {
     fun copyField(ref: ItemRef, which: String) {
         val d = runCatching { core.item(ref.account, ref.vault, ref.item) }.getOrNull() ?: return
         when (which) {
-            "username" -> if (d.username.isNotEmpty()) copy(d.username, t("Username"), sensitive = false)
+            "username" -> if (d.username.isNotEmpty()) copyValue(d.username, t("Username"), sensitive = false)
             "totp" -> {
                 val c = totpCode(d.totp)
-                if (c != null) copy(c.code, t("One-time code")) else if (d.totp.isNotEmpty()) flash(t("That one-time code setting isn’t valid."))
+                if (c != null) copyValue(c.code, t("One-time code")) else if (d.totp.isNotEmpty()) flash(t("That one-time code setting isn’t valid."))
             }
-            else -> if (d.password.isNotEmpty()) copy(d.password, t("Password"))
+            else -> if (d.password.isNotEmpty()) copyValue(d.password, t("Password"))
         }
     }
 

@@ -56,6 +56,7 @@
 "Address": "住所",
 "After 30 seconds": "30秒後",
 "After 90 seconds": "90秒後",
+"After you copy something from an item, Plaintext minimizes, so you can paste right away.": "アイテムから何かをコピーするとPlaintextが最小化され、すぐに貼り付けられます。",
 "After {n} hours": {
 "other": "{n}時間後"
 },
@@ -558,6 +559,7 @@
 },
 "Merged into {title}": "{title}に統合しました",
 "Merge…": "統合…",
+"Minimize after copying": "コピー後に最小化",
 "Month and year": "年月",
 "More actions": "その他の操作",
 "More fields": "その他のフィールド",
@@ -1317,6 +1319,7 @@
 "Your desktop didn't allow Plaintext to type, so it typed nothing.": "お使いのデスクトップがPlaintextによる入力を許可しなかったため、何も入力しませんでした。",
 "Your desktop doesn't let apps add a shortcut. Bind a key to plaintext-desktop --quick-access in its keyboard settings.": "お使いのデスクトップではアプリがショートカットを追加できません。デスクトップのキーボード設定で、plaintext-desktop --quick-accessにキーを割り当ててください。",
 "Your desktop doesn't let apps type into other apps.": "お使いのデスクトップでは、アプリがほかのアプリに入力することはできません。",
+"Your desktop doesn't minimize windows, so Plaintext hides in the tray instead, if “Keep running in the background” is on.": "お使いのデスクトップはウィンドウを最小化しないため、「バックグラウンドで実行し続ける」がオンのときは、代わりにPlaintextがシステムトレイに隠れます。",
 "Your desktop stopped Plaintext from typing into the app you were in.": "お使いのデスクトップが、Plaintextによる直前のアプリへの入力を止めました。",
 "Your fingerprint": "あなたの鍵のフィンガープリント",
 "Your keyboard layout can't type some of the characters, so Plaintext typed nothing. Copy them from Quick Access instead.": "お使いのキーボードレイアウトでは一部の文字を入力できないため、Plaintextは何も入力しませんでした。代わりにクイックアクセスからコピーしてください。",

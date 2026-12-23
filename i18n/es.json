@@ -106,6 +106,7 @@
  "After 5 minutes": "Tras 5 minutos",
  "After 8 hours": "Tras 8 horas",
  "After 90 seconds": "Tras 90 segundos",
+ "After you copy something from an item, Plaintext minimizes, so you can paste right away.": "Después de copiar algo de un elemento, Plaintext se minimiza para que puedas pegarlo enseguida.",
  "After you sign up, Plaintext offers to save the new login.": "Cuando te registres, Plaintext te ofrecerá guardar la credencial nueva.",
  "After {n} hours": {
   "one": "Tras {n} hora",
@@ -934,6 +935,7 @@
  },
  "Merged into {title}": "Combinado en {title}",
  "Merge…": "Combinar…",
+ "Minimize after copying": "Minimizar después de copiar",
  "Month and year": "Mes y año",
  "More": "Más",
  "More actions": "Más acciones",
@@ -2475,6 +2477,7 @@
  "Your desktop didn't allow Plaintext to type, so it typed nothing.": "Tu escritorio no permitió que Plaintext escribiera, así que no escribió nada.",
  "Your desktop doesn't let apps add a shortcut. Bind a key to plaintext-desktop --quick-access in its keyboard settings.": "Tu escritorio no deja que las apps añadan un atajo. Asigna una tecla a plaintext-desktop --quick-access en su configuración de teclado.",
  "Your desktop doesn't let apps type into other apps.": "Tu escritorio no deja que las apps escriban en otras apps.",
+ "Your desktop doesn't minimize windows, so Plaintext hides in the tray instead, if “Keep running in the background” is on.": "Tu escritorio no minimiza ventanas, así que Plaintext se oculta en la bandeja del sistema si “Seguir ejecutándose en segundo plano” está activado.",
  "Your desktop stopped Plaintext from typing into the app you were in.": "Tu escritorio impidió que Plaintext escribiera en la app en la que estabas.",
  "Your fingerprint": "La huella de tu clave",
  "Your fingerprints or face changed, so enter your password once to turn biometric unlock back on.": "Tus huellas digitales o tu rostro cambiaron, así que escribe tu contraseña una vez para volver a activar el desbloqueo biométrico.",

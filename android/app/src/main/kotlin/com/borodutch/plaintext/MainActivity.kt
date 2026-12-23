@@ -86,6 +86,12 @@ class MainActivity : FragmentActivity() {
     override fun onResume() {
         super.onResume()
         model.external = false
+        model.toBack = { moveTaskToBack(true) }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        model.toBack = null
     }
 
     override fun onStop() {

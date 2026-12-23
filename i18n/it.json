@@ -106,6 +106,7 @@
  "After 5 minutes": "Dopo 5 minuti",
  "After 8 hours": "Dopo 8 ore",
  "After 90 seconds": "Dopo 90 secondi",
+ "After you copy something from an item, Plaintext minimizes, so you can paste right away.": "Dopo che copi qualcosa da un elemento, Plaintext si riduce a icona, così puoi incollare subito.",
  "After you sign up, Plaintext offers to save the new login.": "Dopo la registrazione, Plaintext ti proporrà di salvare il nuovo login.",
  "After {n} hours": {
   "one": "Dopo {n} ora",
@@ -934,6 +935,7 @@
  },
  "Merged into {title}": "Unito a {title}",
  "Merge…": "Unisci…",
+ "Minimize after copying": "Riduci a icona dopo la copia",
  "Month and year": "Mese e anno",
  "More": "Altro",
  "More actions": "Altre azioni",
@@ -2475,6 +2477,7 @@
  "Your desktop didn't allow Plaintext to type, so it typed nothing.": "Il desktop non ha consentito a Plaintext di digitare, quindi non ha digitato nulla.",
  "Your desktop doesn't let apps add a shortcut. Bind a key to plaintext-desktop --quick-access in its keyboard settings.": "Il desktop non consente alle app di aggiungere una scorciatoia. Associa un tasto a plaintext-desktop --quick-access nelle sue impostazioni della tastiera.",
  "Your desktop doesn't let apps type into other apps.": "Il desktop non consente alle app di digitare in altre app.",
+ "Your desktop doesn't minimize windows, so Plaintext hides in the tray instead, if “Keep running in the background” is on.": "Il tuo desktop non riduce a icona le finestre, quindi Plaintext si nasconde nell’area di notifica se “Continua l’esecuzione in background” è attivo.",
  "Your desktop stopped Plaintext from typing into the app you were in.": "Il desktop ha impedito a Plaintext di digitare nell’app in cui eri.",
  "Your fingerprint": "La tua impronta della chiave",
  "Your fingerprints or face changed, so enter your password once to turn biometric unlock back on.": "Le tue impronte digitali o il tuo volto sono cambiati, quindi inserisci la password una volta per riattivare lo sblocco biometrico.",

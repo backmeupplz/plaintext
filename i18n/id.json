@@ -104,6 +104,7 @@
  "After 5 minutes": "Setelah 5 menit",
  "After 8 hours": "Setelah 8 jam",
  "After 90 seconds": "Setelah 90 detik",
+ "After you copy something from an item, Plaintext minimizes, so you can paste right away.": "Setelah Anda menyalin sesuatu dari item, Plaintext dikecilkan agar Anda bisa langsung menempelkannya.",
  "After you sign up, Plaintext offers to save the new login.": "Setelah Anda mendaftar, Plaintext akan menawarkan untuk menyimpan info masuk baru.",
  "After {n} hours": {
   "other": "Setelah {n} jam"
@@ -917,6 +918,7 @@
  },
  "Merged into {title}": "Digabungkan ke {title}",
  "Merge…": "Gabungkan…",
+ "Minimize after copying": "Kecilkan setelah menyalin",
  "Month and year": "Bulan dan tahun",
  "More": "Lainnya",
  "More actions": "Tindakan lainnya",
@@ -2433,6 +2435,7 @@
  "Your desktop didn't allow Plaintext to type, so it typed nothing.": "Desktop Anda tidak mengizinkan Plaintext mengetik, jadi tidak ada yang diketik.",
  "Your desktop doesn't let apps add a shortcut. Bind a key to plaintext-desktop --quick-access in its keyboard settings.": "Desktop Anda tidak mengizinkan aplikasi menambahkan pintasan. Tetapkan tombol untuk plaintext-desktop --quick-access di pengaturan keyboard-nya.",
  "Your desktop doesn't let apps type into other apps.": "Desktop Anda tidak mengizinkan aplikasi mengetik ke aplikasi lain.",
+ "Your desktop doesn't minimize windows, so Plaintext hides in the tray instead, if “Keep running in the background” is on.": "Desktop Anda tidak mengecilkan jendela, jadi Plaintext disembunyikan di baki sistem jika “Tetap berjalan di latar belakang” aktif.",
  "Your desktop stopped Plaintext from typing into the app you were in.": "Desktop Anda menghentikan Plaintext mengetik ke aplikasi yang tadi Anda pakai.",
  "Your fingerprint": "Sidik jari kunci Anda",
  "Your fingerprints or face changed, so enter your password once to turn biometric unlock back on.": "Sidik jari atau wajah Anda berubah, jadi masukkan kata sandi Anda sekali untuk mengaktifkan lagi buka kunci biometrik.",

@@ -155,6 +155,9 @@ sealed class MainWindow : Window
                 Model.Backgrounded();
             }
         };
+        // *Minimize after copying*, once the click or key that copied is done; the app behind comes to the front. "Lock
+        // immediately" locks then as any minimizing does, keeping the copy.
+        Model.ValueCopied += () => DispatcherQueue.TryEnqueue(() => (AppWindow.Presenter as OverlappedPresenter)?.Minimize());
         // Locking Windows (Win+L, the lid, a screen saver with a password) locks Plaintext too, and so does sleep or
         // hibernation, which needn't lock Windows: that one at once, here on the UI thread, before memory goes to disk
         // or the PC stops (a queued lock could run only after it wakes).

@@ -60,6 +60,7 @@
     <string name="t_ca437ba763e1">หลังจาก 5 นาที</string>
     <string name="t_a61d3ac29af9">หลังจาก 8 ชั่วโมง</string>
     <string name="t_e38f3822487c">หลังจาก 90 วินาที</string>
+    <string name="t_7ffdc375c723">เมื่อคัดลอกข้อมูลจากรายการแล้ว Plaintext จะย่อหน้าต่างลง เพื่อให้วางได้ทันที</string>
     <string name="t_e5e417146d20">คีย์เอเจนต์</string>
     <string name="t_64acf7e2a759">เอเจนต์</string>
     <string name="t_6da0aec4d8a4">รายการทั้งหมด</string>
@@ -494,6 +495,7 @@
     </plurals>
     <string name="t_eecd403b9dfa">รวมเข้ากับ {title} แล้ว</string>
     <string name="t_f655932a6da6">รวม…</string>
+    <string name="t_49db55016f27">ย่อหน้าต่างหลังคัดลอก</string>
     <string name="t_176f9c52f29f">เดือนและปี</string>
     <string name="t_a1e34f91579d">การทำงานเพิ่มเติม</string>
     <string name="t_f86e8b756073">ตู้นิรภัยเพิ่มเติมสำหรับ {name}</string>

@@ -106,6 +106,7 @@
  "After 5 minutes": "5 मिनट के बाद",
  "After 8 hours": "8 घंटे के बाद",
  "After 90 seconds": "90 सेकंड के बाद",
+ "After you copy something from an item, Plaintext minimizes, so you can paste right away.": "किसी आइटम से कुछ कॉपी करने के बाद Plaintext मिनिमाइज़ हो जाता है, ताकि आप तुरंत पेस्ट कर सकें।",
  "After you sign up, Plaintext offers to save the new login.": "साइन अप करने के बाद Plaintext नया लॉगिन सेव करने की पेशकश करता है।",
  "After {n} hours": {
   "one": "{n} घंटे के बाद",
@@ -934,6 +935,7 @@
  },
  "Merged into {title}": "{title} में मर्ज किया गया",
  "Merge…": "मर्ज करें…",
+ "Minimize after copying": "कॉपी करने के बाद मिनिमाइज़ करें",
  "Month and year": "महीना और साल",
  "More": "और",
  "More actions": "और कार्रवाइयां",
@@ -2475,6 +2477,7 @@
  "Your desktop didn't allow Plaintext to type, so it typed nothing.": "आपके डेस्कटॉप ने Plaintext को टाइप करने की अनुमति नहीं दी, इसलिए उसने कुछ भी टाइप नहीं किया।",
  "Your desktop doesn't let apps add a shortcut. Bind a key to plaintext-desktop --quick-access in its keyboard settings.": "आपका डेस्कटॉप ऐप को शॉर्टकट जोड़ने नहीं देता। उसकी कीबोर्ड सेटिंग में plaintext-desktop --quick-access के लिए कोई शॉर्टकट सेट करें।",
  "Your desktop doesn't let apps type into other apps.": "आपका डेस्कटॉप ऐप को दूसरे ऐप में टाइप नहीं करने देता।",
+ "Your desktop doesn't minimize windows, so Plaintext hides in the tray instead, if “Keep running in the background” is on.": "आपका डेस्कटॉप विंडो मिनिमाइज़ नहीं करता, इसलिए “बैकग्राउंड में चलता रहे” चालू होने पर Plaintext उसकी जगह ट्रे में छिप जाता है।",
  "Your desktop stopped Plaintext from typing into the app you were in.": "आपके डेस्कटॉप ने Plaintext को उस ऐप में टाइप करने से रोक दिया जिसमें आप थे।",
  "Your fingerprint": "आपका कुंजी फ़िंगरप्रिंट",
  "Your fingerprints or face changed, so enter your password once to turn biometric unlock back on.": "आपके फ़िंगरप्रिंट या चेहरा बदल गए हैं, इसलिए बायोमेट्रिक अनलॉक फिर से चालू करने के लिए एक बार अपना पासवर्ड डालें।",

@@ -61,6 +61,7 @@
     <string name="t_ca437ba763e1">5 dakika sonra</string>
     <string name="t_a61d3ac29af9">8 saat sonra</string>
     <string name="t_e38f3822487c">90 saniye sonra</string>
+    <string name="t_7ffdc375c723">Bir öğeden bir şey kopyaladığınızda Plaintext simge durumuna küçülür, böylece hemen yapıştırabilirsiniz.</string>
     <string name="t_e5e417146d20">Ajan anahtarı</string>
     <string name="t_64acf7e2a759">Ajanlar</string>
     <string name="t_6da0aec4d8a4">Tüm öğeler</string>
@@ -503,6 +504,7 @@
     </plurals>
     <string name="t_eecd403b9dfa">{title} içinde birleştirildi</string>
     <string name="t_f655932a6da6">Birleştir…</string>
+    <string name="t_49db55016f27">Kopyaladıktan sonra simge durumuna küçült</string>
     <string name="t_176f9c52f29f">Ay ve yıl</string>
     <string name="t_a1e34f91579d">Diğer işlemler</string>
     <string name="t_f86e8b756073">{name} için daha fazla kasa</string>

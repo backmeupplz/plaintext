@@ -56,6 +56,7 @@
 "Address": "주소",
 "After 30 seconds": "30초 후",
 "After 90 seconds": "90초 후",
+"After you copy something from an item, Plaintext minimizes, so you can paste right away.": "항목에서 무언가를 복사하면 바로 붙여넣을 수 있도록 Plaintext가 최소화돼요.",
 "After {n} hours": {
 "other": "{n}시간 후"
 },
@@ -558,6 +559,7 @@
 },
 "Merged into {title}": "{title}에 병합했어요",
 "Merge…": "병합…",
+"Minimize after copying": "복사한 뒤 최소화",
 "Month and year": "연월",
 "More actions": "기타 작업",
 "More fields": "추가 필드",
@@ -1317,6 +1319,7 @@
 "Your desktop didn't allow Plaintext to type, so it typed nothing.": "데스크톱이 Plaintext의 입력을 허용하지 않아서 아무것도 입력하지 않았어요.",
 "Your desktop doesn't let apps add a shortcut. Bind a key to plaintext-desktop --quick-access in its keyboard settings.": "이 데스크톱에서는 앱이 단축키를 추가할 수 없어요. 데스크톱의 키보드 설정에서 plaintext-desktop --quick-access에 키를 지정하세요.",
 "Your desktop doesn't let apps type into other apps.": "이 데스크톱에서는 앱이 다른 앱에 입력할 수 없어요.",
+"Your desktop doesn't minimize windows, so Plaintext hides in the tray instead, if “Keep running in the background” is on.": "이 데스크톱에서는 창이 최소화되지 않아서, “백그라운드에서 계속 실행”이 켜져 있으면 Plaintext가 대신 트레이로 숨어요.",
 "Your desktop stopped Plaintext from typing into the app you were in.": "데스크톱이 Plaintext가 사용하던 앱에 입력하지 못하게 막았어요.",
 "Your fingerprint": "내 키 핑거프린트",
 "Your keyboard layout can't type some of the characters, so Plaintext typed nothing. Copy them from Quick Access instead.": "키보드 레이아웃으로 입력할 수 없는 문자가 있어서 Plaintext가 아무것도 입력하지 않았어요. 대신 빠른 접근에서 복사하세요.",

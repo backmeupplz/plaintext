@@ -106,6 +106,7 @@
  "After 5 minutes": "Na 5 minuten",
  "After 8 hours": "Na 8 uur",
  "After 90 seconds": "Na 90 seconden",
+ "After you copy something from an item, Plaintext minimizes, so you can paste right away.": "Als je iets uit een item kopieert, wordt Plaintext geminimaliseerd, zodat je meteen kunt plakken.",
  "After you sign up, Plaintext offers to save the new login.": "Nadat je je hebt aangemeld, biedt Plaintext aan de nieuwe login op te slaan.",
  "After {n} hours": {
   "one": "Na {n} uur",
@@ -934,6 +935,7 @@
  },
  "Merged into {title}": "Samengevoegd in {title}",
  "Merge…": "Samenvoegen…",
+ "Minimize after copying": "Minimaliseren na kopiëren",
  "Month and year": "Maand en jaar",
  "More": "Meer",
  "More actions": "Meer acties",
@@ -2475,6 +2477,7 @@
  "Your desktop didn't allow Plaintext to type, so it typed nothing.": "Je bureaublad stond Plaintext niet toe te typen, dus het heeft niets getypt.",
  "Your desktop doesn't let apps add a shortcut. Bind a key to plaintext-desktop --quick-access in its keyboard settings.": "Je bureaublad laat apps geen sneltoets toevoegen. Koppel in de toetsenbordinstellingen ervan een toets aan plaintext-desktop --quick-access.",
  "Your desktop doesn't let apps type into other apps.": "Je bureaublad laat apps niet typen in andere apps.",
+ "Your desktop doesn't minimize windows, so Plaintext hides in the tray instead, if “Keep running in the background” is on.": "Je bureaublad minimaliseert geen vensters. Plaintext verdwijnt in plaats daarvan naar het systeemvak als “Op de achtergrond blijven draaien” aanstaat.",
  "Your desktop stopped Plaintext from typing into the app you were in.": "Je bureaublad heeft voorkomen dat Plaintext in de app waarin je was typte.",
  "Your fingerprint": "Je sleutelvingerafdruk",
  "Your fingerprints or face changed, so enter your password once to turn biometric unlock back on.": "Je vingerafdrukken of gezicht zijn gewijzigd. Voer daarom één keer je wachtwoord in om biometrisch ontgrendelen weer aan te zetten.",

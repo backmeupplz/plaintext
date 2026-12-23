@@ -158,6 +158,18 @@ Check(clip.Text == null && m.Toast?.Message == "That one-time code setting isnâ€
 m.Copy("secret", "Password");
 await Until(() => clip.Text == null, "a copied secret is cleared after the set time");
 Check(m.Toast?.Message == "Password copied", "a copy says so");
+var away = 0;
+m.ValueCopied += () => away++;
+m.CopyField(gh, "password");
+Check(away == 0 && !m.Store.MinimizeAfterCopy, "Minimize after copying is off by default");
+m.Store.MinimizeAfterCopy = true;
+m.CopyField(gh, "password");
+m.CopyValue("a field", "Field", sensitive: false);
+Check(away == 2, "on, copying an item's value says the window may go");
+m.CopyField(gh, "password", quick: true);
+m.Copy("a link", "Link");
+Check(away == 2, "but not a copy from Quick Access or of anything else");
+m.Store.MinimizeAfterCopy = false;
 m.SetFlags(gh, favorite: true, archived: false);
 await Until(() => m.Items.Any(i => i.Id == id && i.Favorite), "favorite");
 m.SetFilter(new Filter.Favorites());

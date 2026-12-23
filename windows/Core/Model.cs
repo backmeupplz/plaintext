@@ -98,6 +98,8 @@ internal sealed partial class Model
 
     /// <summary>Something on screen may have changed.</summary>
     public event Action? Changed;
+    /// <summary>One of an item's values was copied from the main window, and *Minimize after copying* is on.</summary>
+    public event Action? ValueCopied;
     public void Notify() => Changed?.Invoke();
 
     public IReadOnlyList<KnownAccount> Known { get; private set; }
@@ -241,6 +243,17 @@ internal sealed partial class Model
         var at = DateTime.UtcNow.Ticks;
         clearAt = at;
         _ = ClearLater(at, seconds);
+        return true;
+    }
+
+    /// <summary>
+    /// Copy one of an item's values from the main window: with *Minimize after copying* on, the window then goes, so the
+    /// person can paste at once. (A code, a key, a link, or Quick Access, which closes by itself: <see cref="Copy"/>.)
+    /// </summary>
+    public bool CopyValue(string text, string what, bool sensitive = true)
+    {
+        if (!Copy(text, what, sensitive)) return false;
+        if (Store.MinimizeAfterCopy) ValueCopied?.Invoke();
         return true;
     }
 
@@ -2022,19 +2035,23 @@ internal sealed partial class Model
         if (Item(r) is { } data) edit(data with { Password = pw });
     });
 
-    /// <summary>Copy one field of an item from the list: "username", "password" or "totp". False when the clipboard didn't take it.</summary>
-    public bool CopyField(ItemRef r, string which) => Item(r) is not { } d || CopyField(d, which);
+    /// <summary>
+    /// Copy one field of an item from the list, or from Quick Access (<paramref name="quick"/>): "username", "password" or
+    /// "totp". False when the clipboard didn't take it.
+    /// </summary>
+    public bool CopyField(ItemRef r, string which, bool quick = false) => Item(r) is not { } d || CopyField(d, which, quick);
 
     /// <summary>Copy a field of <paramref name="d"/>: the item, or an earlier version on screen.</summary>
-    public bool CopyField(ItemData d, string which)
+    public bool CopyField(ItemData d, string which, bool quick = false)
     {
+        Func<string, string, bool, bool> put = quick ? Copy : CopyValue;
         var code = which == "totp" ? Ffi.TotpCode(d.Totp) : null;
         if (which == "totp" && code == null && d.Totp.Length > 0) Flash(L("That one-time code setting isn’t valid."));
         return which switch
         {
-            "username" => d.Username.Length == 0 || Copy(d.Username, L("Username"), sensitive: false),
-            "totp" => code == null || Copy(code.Code, L("One-time code")),
-            _ => d.Password.Length == 0 || Copy(d.Password, L("Password")),
+            "username" => d.Username.Length == 0 || put(d.Username, L("Username"), false),
+            "totp" => code == null || put(code.Code, L("One-time code"), true),
+            _ => d.Password.Length == 0 || put(d.Password, L("Password"), true),
         };
     }
 }

@@ -63,6 +63,7 @@
     <string name="t_ca437ba763e1">Через 5 хвилин</string>
     <string name="t_a61d3ac29af9">Через 8 годин</string>
     <string name="t_e38f3822487c">Через 90 секунд</string>
+    <string name="t_7ffdc375c723">Коли ви копіюєте щось із запису, Plaintext згортається, щоб можна було одразу вставити.</string>
     <string name="t_e5e417146d20">Ключ агента</string>
     <string name="t_64acf7e2a759">Агенти</string>
     <string name="t_6da0aec4d8a4">Усі записи</string>
@@ -521,6 +522,7 @@
     </plurals>
     <string name="t_eecd403b9dfa">Об’єднано в «{title}»</string>
     <string name="t_f655932a6da6">Об’єднати…</string>
+    <string name="t_49db55016f27">Згортати після копіювання</string>
     <string name="t_176f9c52f29f">Місяць і рік</string>
     <string name="t_a1e34f91579d">Інші дії</string>
     <string name="t_f86e8b756073">Інші сейфи для {name}</string>
