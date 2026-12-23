@@ -164,7 +164,7 @@ alias ssh=/mnt/c/Windows/System32/OpenSSH/ssh.exe</code></pre>
 <li>Plaintext kann jedes Mal fragen, wenn ein Schlüssel verwendet wird, einmal pro Schlüssel, bis es gesperrt wird, oder nie. Die Frage nennt den Schlüssel, das Programm, das ihn verwenden will, und den Benutzer, als der es sich anmeldet.</li>
 <li>Wenn du dich mit Agent-Weiterleitung (<code>ssh -A</code>) verbindest, kann auch der Server Signaturen anfordern. Bei diesen fragt dich Plaintext immer und sagt dazu, woher sie kommen, sofern du OpenSSH 8.9 oder neuer verwendest.</li>
 <li>Server trennen die Verbindung oft nach etwa sechs Schlüsseln. Schalte deshalb die aus, die du auf diesem Computer nicht verwendest.</li>
-<li>Ed25519- und ECDSA-Schlüssel sowie RSA-Schlüssel mit mindestens 2.048 Bit funktionieren. Ein Schlüssel mit Passphrase funktioniert nicht, und die Einstellungen weisen direkt daneben darauf hin. <code>ssh-keygen -p -f FILE</code> entfernt die Passphrase von einer Kopie des Schlüssels, die du löschen kannst, sobald er in deinem Tresor liegt.</li>
+<li>Ed25519- und ECDSA-Schlüssel sowie RSA-Schlüssel mit mindestens 2.048 Bit funktionieren. Im Editor eines Eintrags vom Typ SSH-Schlüssel erstellt <em>Schlüssel generieren</em> einen neuen, und <em>Schlüssel importieren</em> liest einen aus seiner Datei. Hat dieser eine Passphrase, fragt Plaintext einmal danach, um den Schlüssel zu öffnen, und behält sie nicht.</li>
 <li>Wenn Plaintext gesperrt ist, öffnet sich sein Fenster, damit du es entsperrst, und <code>ssh</code> wartet darauf. Wenn Plaintext nicht läuft, macht <code>ssh</code> ohne es weiter.</li>
 </ul>
 <h3 id="ssh-commits">Git-Commits signieren</h3>

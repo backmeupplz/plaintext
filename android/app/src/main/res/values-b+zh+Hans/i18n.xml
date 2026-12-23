@@ -242,6 +242,7 @@
     <string name="t_889a9cca7b59">重复项目</string>
     <string name="t_212a304f67fc">每个恢复码可代替安全密钥登录一次。请现在就把它们写下来，并与安全密钥分开存放：它们不会再次显示。</string>
     <string name="t_d68f88450b31">每次启动时，它都会等你在收件箱中允许</string>
+    <string name="t_9cc2cae2104f">Ed25519（推荐）</string>
     <string name="t_5301648dcf6b">编辑</string>
     <string name="t_18466dfaa7f0">编辑和删除</string>
     <string name="t_978e8c33224d">已编辑</string>
@@ -296,6 +297,8 @@
     <string name="t_50df436e74d9">已为 {name} 授予更多保险库</string>
     <string name="t_3515f158b978">生成密码</string>
     <string name="t_e147cd52f39d">生成用户名</string>
+    <string name="t_937129af9b23">生成密钥</string>
+    <string name="t_8d6873375773">正在生成</string>
     <string name="t_f94060d5d7a3">生成器历史</string>
     <string name="t_b33dbbe0b6fd">从每个网站获取其图标。这些网站以及你的网络可以看到你在哪些网站上有账户。</string>
     <string name="t_c846258109b1">授予访问权限</string>
@@ -335,6 +338,7 @@
     <string name="t_6a5c9a451744">从其他应用导入</string>
     <string name="t_2f48dcac36fd">导入到 {name}</string>
     <string name="t_5d91aca40b34">导入到 {name}…</string>
+    <string name="t_218ad31169a7">导入密钥</string>
     <plurals name="t_3a9928df1622">
         <item quantity="other">已导入 {n} 个项目。</item>
     </plurals>
@@ -572,6 +576,7 @@
     <string name="t_8bd4eac13adf">已添加 {site} 的通行密钥</string>
     <string name="t_135d13c07aec">已移除 {site} 的通行密钥</string>
     <string name="t_caab7827ab32">通行密钥</string>
+    <string name="t_89950c9c18f1">密码短语</string>
     <string name="t_d5ed1ca0e308">护照</string>
     <string name="t_0104e8a18033">护照</string>
     <string name="t_8be3c943b160">密码</string>
@@ -584,6 +589,7 @@
     <string name="t_80d197979567">你在过去 30 天内生成并使用过的密码和用户名。它们只留在此设备上。</string>
     <string name="t_1566773e27c7">粘贴 otpauth:// 链接或设置密钥</string>
     <string name="t_a390184f4f10">粘贴邀请码</string>
+    <string name="t_239f0e3e0595">粘贴私钥，或选择它的文件。</string>
     <string name="t_96facb0637ff">在 {host} 付款</string>
     <string name="t_14c86294b8c1">为家人或团队付费</string>
     <string name="t_190337834e59">为家人或团队付费：一个人为所有人的方案付费，而且谁都看不到别人的项目。</string>
@@ -604,6 +610,8 @@
     <string name="t_dfba356bbf35">Plaintext 会就每个密码查询 Have I Been Pwned。离开此设备的只有密码哈希的前 5 个字符，绝不会是密码本身。</string>
     <string name="t_1b688ab554ea">Plaintext 无法导入这种类型的文件。</string>
     <string name="t_b75b027fd063">Plaintext 无法创建此网站要求的那种通行密钥。</string>
+    <string name="t_754e72fbecc3">Plaintext 无法打开这种密码短语保护。请保存一份不带密码短语的副本，然后导入该副本。</string>
+    <string name="t_003379f1f7f8">Plaintext 无法读取此私钥。</string>
     <string name="t_290acb286f2f">Plaintext 无法读取此登录请求。</string>
     <string name="t_330ab93eb453">Plaintext 未能创建通行密钥。</string>
     <string name="t_69bdcbcc4570">Plaintext 未能在你的账户保险库中保存此账户的登录信息。你可以自行添加。</string>
@@ -700,7 +708,9 @@
     <string name="t_efc007a393f6">保存</string>
     <string name="t_cb2425a779bc">保存为 PDF</string>
     <string name="t_97ff73fee01c">保存文件…</string>
+    <string name="t_dce547332da6">保存私钥…</string>
     <string name="t_1930c007dc79">将紧急工具包存为 PDF</string>
+    <string name="t_15ccf9594eb3">将私钥保存为文件？</string>
     <string name="t_78da9cfd67a3">保存到文件…</string>
     <string name="t_344957669d4a">保存到保险库</string>
     <string name="t_d2df5f4a8a7f">将别人发给你的内容保存到保险库，或忽略它。</string>
@@ -873,6 +883,7 @@
     <string name="t_b0fb8be6f9f6">这不是一次性验证码设置。</string>
     <string name="t_751d9fd73207">这不是服务器地址。请输入域名、IP 地址或 Tailscale 名称。</string>
     <string name="t_3d0e8cedd0f5">这不是有效的一次性验证码设置。</string>
+    <string name="t_79d2938dcfce">这不是此密钥的密码短语。</string>
     <string name="t_9fd694eaf05b">这不是指向 Plaintext 中某个项目的链接。</string>
     <string name="t_6ffce346294d">该链接的项目不在你这里的保险库中。它可能已被删除或移动，或者其保险库没有与你共享。</string>
     <string name="t_7fd1da3f8d4b">该登录信息没有用户名或密码。</string>
@@ -890,6 +901,7 @@
     <string name="t_93dd243d5ed5">批准页面现已被拒绝</string>
     <string name="t_b23803cbd935">批准页面已恢复可用</string>
     <string name="t_b667139400c0">由运行此服务器的人设定的代码，以免他人抢先占用。</string>
+    <string name="t_457dd077fdbc">该文件没有密码短语，因此任何打开它的人都能使用此密钥。Plaintext 中的副本仍保持加密。</string>
     <string name="t_1c4fd9febc4c">该文件未加密：任何打开它的人都能读取其中的每个密码。请在需要的地方导入后将其删除。</string>
     <string name="t_a22e8698306b">项目会恢复到当时的状态。它现在的内容会保留在历史记录中。</string>
     <string name="t_a634e2aa8ae6">安全密钥拒绝了请求。请重试。</string>
@@ -930,6 +942,7 @@
     <string name="t_ea8ff1a98943">此 Google 账户已有 Plaintext 订阅。请在 Google Play 的订阅中管理它，或使用其他 Google 账户购买。</string>
     <string name="t_60a680bf4e99">此 Google 账户已有 Plaintext 订阅。同步完成后请重新打开“设置”→你的账户，或在 Google Play 中管理它。</string>
     <string name="t_d03545c86e1f">此 Google 账户已在为另一个 Plaintext 账户付费。请先在那个账户的“管理订阅”中取消该订阅，或使用其他 Google 账户购买。</string>
+    <string name="t_021d8cacf6bc">此 RSA 密钥短于 2,048 位，强度太弱，无法使用。</string>
     <string name="t_f995b98e5e34">此账户已有订阅，或有订阅正在等待付款。它的方案显示在上方。</string>
     <string name="t_fbb677cc1e39">在方案续订之前，此账户为只读。你仍可以查看、导出和永久删除项目，新的更改会先保存在此设备上，等到续订后再同步。如果账户保持只读 12 个月且无人登录，它可能会被删除，连同没有其他人使用的保险库。</string>
     <string name="t_cbbc671779cd">此账户需要你的安全密钥才能在此设备上登录。</string>
@@ -951,11 +964,17 @@
     <string name="t_62ec70e39d26">此项目已于 {date} 到期。请更新它；如果不再需要，请将它归档。</string>
     <string name="t_e3bc6c52e238">此项目将于 {date} 到期。</string>
     <string name="t_0bb512910b96">已过期。</string>
+    <string name="t_060fa8a03104">这是 PuTTY 密钥。请从 PuTTYgen 中将其导出为 OpenSSH 密钥。</string>
+    <string name="t_0a095bb8c7b5">这是公钥。请导入私钥：它的文件名相同，只是没有 .pub。</string>
     <string name="t_aa692e2e5632">这是应用内的网页（{name}），Plaintext 无法检查它的地址。仅当你确实在这里使用它时才填充。</string>
     <string name="t_26795081276a">它只会显示这一次。请将它存放在智能体运行的地方；任何持有它的人都能以 {name} 的身份操作。</string>
+    <string name="t_0cdbb8fffdea">这不是 Ed25519、RSA 或 ECDSA 密钥。</string>
     <string name="t_9d9910c16841">你选择字段后，此项目已被更改，请重新选择。</string>
+    <string name="t_83c499d83b76">此项目没有私钥。</string>
     <string name="t_440354122bbf">此项目已不在这里。</string>
     <string name="t_e367f48a898c">此安全密钥设有 PIN 码。请输入 PIN 码，然后重试。</string>
+    <string name="t_1a99be9c45b5">此密钥有密码短语。请编辑此项目，用“导入密钥”打开它。</string>
+    <string name="t_b220feec2ec1">此密钥有密码短语。Plaintext 只用它一次来打开密钥，不会保留。</string>
     <string name="t_f7ef1f6ecb0a">此安全密钥已添加到此账户。</string>
     <string name="t_21e274d62c24">此安全密钥不是此账户用来登录的安全密钥。请换一个安全密钥再试。</string>
     <string name="t_0276d74c3f5f">此安全密钥需要 PIN 码。请输入 PIN 码，然后重试。</string>

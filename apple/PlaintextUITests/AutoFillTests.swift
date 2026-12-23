@@ -602,6 +602,62 @@ final class AutoFillTests: XCTestCase {
         XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 10), "a link opens in the browser")
     }
 
+    /// *Generate key* in a new SSH Key item, *Import key* in another with a passphrase (a wrong one first), and what the
+    /// item's page offers. autofill.sh checks both keys with ssh-keygen (SSH=1).
+    func testSSHKeys() throws {
+        try signIn(autoFill: false)
+        func new(_ title: String) {
+            wait(app.buttons["New item"]).tap()
+            let kind = wait(app.staticTexts["SSH Key"])
+            for _ in 0..<3 where !kind.isHittable { app.swipeUp() }
+            kind.tap()
+            wait(app.textFields["Title"]).tap()
+            app.typeText(title)
+        }
+        func save() {
+            app.buttons["Save"].tap()
+            _ = wait(app.staticTexts["Public key"])
+        }
+        let print = app.descendants(matching: .any).matching(NSPredicate(format: "value BEGINSWITH 'SHA256:' OR label BEGINSWITH 'SHA256:'")).firstMatch
+        new("Deploy key")
+        wait(app.buttons["Generate key"]).tap()
+        _ = wait(app.buttons["Ed25519 (recommended)"])
+        shot("ssh-kinds")
+        app.buttons["RSA 3072"].tap()
+        _ = wait(print, 60)
+        XCTAssertTrue(app.staticTexts["Hidden"].exists, "the editor shows it has a key")
+        shot("ssh-generated")
+        save()
+        shot("ssh-item")
+        let out = app.buttons["Save private key…"]
+        for _ in 0..<3 where !out.isHittable { app.swipeUp() }
+        out.tap()
+        _ = wait(app.alerts["Save the private key as a file?"])
+        shot("ssh-save")
+        app.alerts.buttons["Cancel"].tap()
+        if !app.buttons["New item"].isHittable { app.navigationBars.buttons.firstMatch.tap() }
+
+        new("Laptop key")
+        wait(app.buttons["Import key"]).tap()
+        // By its label: the editor behind has a field that says the same.
+        let paste = wait(app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Private key' AND (elementType == %d OR elementType == %d)", XCUIElement.ElementType.textView.rawValue, XCUIElement.ElementType.textField.rawValue)).firstMatch)
+        paste.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        app.typeText(try XCTUnwrap(env["PT_SSH_KEY"]))
+        shot("ssh-pasted")
+        app.buttons["Import"].tap()
+        let secret = wait(app.secureTextFields["Passphrase"])
+        secret.tap()
+        app.typeText("sesame\n")
+        _ = wait(app.staticTexts["That isn't this key's passphrase."])
+        shot("ssh-passphrase")
+        secret.tap()
+        app.typeText("open sesame\n") // a secure field starts over when it's tapped again
+        _ = wait(print)
+        shot("ssh-imported")
+        save()
+    }
+
     /// Two items made related from one's page and opened from each other's, and item links: copied, then opened from
     /// outside over the list, over an open editor (asking first), bad and unknown ones, and with the app not running, where
     /// Face ID comes first.

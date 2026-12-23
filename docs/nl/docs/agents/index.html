@@ -135,6 +135,7 @@ plaintext inject -i config.tpl -o config.yml       <span class="c"># {{ pt://Inf
 <tr><th scope="row"><code>run_with_secrets</code></th><td>Een commando uitvoeren met geheimen in de omgeving, waarbij de platte, base64- en procent-gecodeerde vormen uit de uitvoer worden gewist.</td></tr>
 <tr><th scope="row"><code>generate_password</code></th><td>Een wachtwoord genereren en teruggeven.</td></tr>
 <tr><th scope="row"><code>create_item</code></th><td>Een nieuwe login opslaan; met <code>generate=true</code> bewaart het een gegenereerd wachtwoord dat het model nooit ziet.</td></tr>
+<tr><th scope="row"><code>create_ssh_key</code></th><td>Een SSH-sleutel aanmaken en in een kluis opslaan; het model krijgt de openbare sleutel, de vingerafdruk en een <code>pt://</code>-verwijzing, nooit de privésleutel.</td></tr>
 <tr><th scope="row"><code>create_wallet</code></th><td>Een cryptowallet aanmaken (EVM, Bitcoin, Solana, TON en nog 16 andere chains) en in een kluis opslaan; het model krijgt de adressen en een <code>pt://</code>-verwijzing, nooit de herstelzin of een sleutel.</td></tr>
 <tr><th scope="row"><code>list_tags</code>, <code>rename_tag</code>, <code>remove_tag</code></th><td>Elke tag tonen met het aantal items dat hem heeft, en waar de agent mag bewerken, een tag op elk item hernoemen (naar een bestaande tag voegt de twee samen) of verwijderen.</td></tr>
 <tr><th scope="row"><code>find_duplicates</code></th><td>Vindt items die op duplicaten lijken, zonder een waarde te tonen.</td></tr>

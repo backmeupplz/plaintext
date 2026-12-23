@@ -190,7 +190,17 @@ fn wallets_end_to_end() {
     assert_eq!(made["recovery_phrase"], format!("{}/Recovery phrase", made["saved"].as_str().unwrap()));
     let (text, err) = m.tool("create_wallet", json!({"chain": "sol", "vault": "Wallets", "count": 2}));
     assert!(!err, "{text}");
+    // An SSH key: its public half and a reference, never the private one.
+    let (text, err) = m.tool("create_ssh_key", json!({"title": "Deploy", "vault": "Wallets"}));
+    assert!(!err, "{text}");
+    let made: Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(made["private_key"], "pt://Wallets/Deploy/Private key");
+    let (shown, err) = m.tool("get_item", json!({"item": "Deploy", "vault": "Wallets"}));
+    assert!(!err && shown.contains(made["public_key"].as_str().unwrap()) && shown.contains(made["fingerprint"].as_str().unwrap()), "{shown}");
+    assert!(m.tool("create_ssh_key", json!({"title": "Old", "vault": "Wallets", "type": "dsa"})).1);
+
     let said = m.all();
+    assert!(!said.contains("PRIVATE KEY"), "MCP said a private key");
     let all = wallets(&mut alice, "Wallets");
     assert_eq!(all.len(), 5);
     for it in &all {
@@ -205,7 +215,10 @@ fn wallets_end_to_end() {
     assert!(err && text.contains("names only"), "{text}");
     let (text, err) = b.tool("create_wallet", json!({"chain": "evm", "vault": "Wallets", "title": "Blind EVM"}));
     assert!(!err, "{text}");
+    let (text, err) = b.tool("create_ssh_key", json!({"title": "Blind key", "vault": "Wallets", "type": "rsa-3072"}));
+    assert!(!err && text.contains("ssh-rsa "), "{text}");
     let said = b.all();
+    assert!(!said.contains("PRIVATE KEY"));
     let blind_one = wallets(&mut alice, "Wallets").into_iter().find(|i| i.title == "Blind EVM").unwrap();
     for s in secrets(&blind_one) {
         assert!(!said.contains(&s));

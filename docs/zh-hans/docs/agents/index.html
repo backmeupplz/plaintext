@@ -135,6 +135,7 @@ plaintext inject -i config.tpl -o config.yml       <span class="c"># {{ pt://Inf
 <tr><th scope="row"><code>run_with_secrets</code></th><td>在环境变量中带着机密运行命令，并从输出中清除这些机密的明文、base64 和百分号编码形式。</td></tr>
 <tr><th scope="row"><code>generate_password</code></th><td>生成一个密码并返回。</td></tr>
 <tr><th scope="row"><code>create_item</code></th><td>保存一条新的登录信息；使用 <code>generate=true</code> 时，会保存一个模型永远看不到的生成密码。</td></tr>
+<tr><th scope="row"><code>create_ssh_key</code></th><td>创建一个 SSH 密钥，并将其保存到保险库；模型只会得到它的公钥、指纹和一个 <code>pt://</code> 引用，永远拿不到私钥。</td></tr>
 <tr><th scope="row"><code>create_wallet</code></th><td>创建一个加密货币钱包（EVM、Bitcoin、Solana、TON 以及另外 16 条链），并将其保存到保险库；模型只会得到它的地址和一个 <code>pt://</code> 引用，永远拿不到助记词或任何密钥。</td></tr>
 <tr><th scope="row"><code>list_tags</code>, <code>rename_tag</code>, <code>remove_tag</code></th><td>列出每个标签及使用它的项目数量；在智能体有编辑权限的地方，可以在所有项目上重命名某个标签（重命名为已有标签时会将两者合并），或将其移除。</td></tr>
 <tr><th scope="row"><code>find_duplicates</code></th><td>找出看起来重复的项目，不显示任何值。</td></tr>

@@ -135,6 +135,7 @@ plaintext inject -i config.tpl -o config.yml       <span class="c"># {{ pt://Inf
 <tr><th scope="row"><code>run_with_secrets</code></th><td>गोपनीय वैल्यू को एनवायरनमेंट में रखकर कोई कमांड चलाता है, और आउटपुट से उनके सादे, base64 और percent-encoded रूप हटा देता है।</td></tr>
 <tr><th scope="row"><code>generate_password</code></th><td>एक पासवर्ड जनरेट करके लौटाता है।</td></tr>
 <tr><th scope="row"><code>create_item</code></th><td>एक नया लॉगिन सेव करता है; <code>generate=true</code> के साथ यह एक जनरेट किया गया पासवर्ड स्टोर करता है, जिसे मॉडल कभी नहीं देखता।</td></tr>
+<tr><th scope="row"><code>create_ssh_key</code></th><td>एक SSH कुंजी बनाता है और उसे वॉल्ट में सेव करता है; मॉडल को उसकी पब्लिक कुंजी, फ़िंगरप्रिंट और एक <code>pt://</code> रेफ़रेंस मिलता है, प्राइवेट कुंजी कभी नहीं।</td></tr>
 <tr><th scope="row"><code>create_wallet</code></th><td>एक क्रिप्टो वॉलेट (EVM, Bitcoin, Solana, TON और 16 दूसरी चेन) बनाता है और उसे वॉल्ट में सेव करता है; मॉडल को उसके पते और एक <code>pt://</code> रेफ़रेंस मिलता है, रिकवरी फ़्रेज़ या कोई कुंजी कभी नहीं।</td></tr>
 <tr><th scope="row"><code>list_tags</code>, <code>rename_tag</code>, <code>remove_tag</code></th><td>हर टैग को इस संख्या के साथ दिखाता है कि कितने आइटम पर वह लगा है, और जहां एजेंट बदलाव कर सकता है, वहां किसी टैग का नाम हर आइटम पर बदलता है (किसी मौजूदा टैग का नाम देने पर दोनों मिल जाते हैं) या उसे हटा देता है।</td></tr>
 <tr><th scope="row"><code>find_duplicates</code></th><td>डुप्लिकेट जैसे दिखने वाले आइटम ढूंढता है, कोई वैल्यू दिखाए बिना।</td></tr>

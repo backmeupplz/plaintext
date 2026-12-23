@@ -247,6 +247,7 @@
     <string name="t_889a9cca7b59">Duplicates</string>
     <string name="t_212a304f67fc">Each one signs in once in place of your key. Write them down now and keep them apart from your keys: they won\'t be shown again.</string>
     <string name="t_d68f88450b31">Each time it starts, it waits for you to allow it in your Inbox</string>
+    <string name="t_9cc2cae2104f">Ed25519 (recommended)</string>
     <string name="t_5301648dcf6b">Edit</string>
     <string name="t_18466dfaa7f0">Edit and delete</string>
     <string name="t_978e8c33224d">Edited</string>
@@ -301,6 +302,8 @@
     <string name="t_50df436e74d9">Gave {name} more vaults</string>
     <string name="t_3515f158b978">Generate a password</string>
     <string name="t_e147cd52f39d">Generate a username</string>
+    <string name="t_937129af9b23">Generate key</string>
+    <string name="t_8d6873375773">Generating</string>
     <string name="t_f94060d5d7a3">Generator history</string>
     <string name="t_b33dbbe0b6fd">Get each site\'s icon from the site. Those sites, and your network, can see which ones you have accounts with.</string>
     <string name="t_c846258109b1">Give access</string>
@@ -340,6 +343,7 @@
     <string name="t_6a5c9a451744">Import from another app</string>
     <string name="t_2f48dcac36fd">Import into {name}</string>
     <string name="t_5d91aca40b34">Import into {name}…</string>
+    <string name="t_218ad31169a7">Import key</string>
     <plurals name="t_3a9928df1622">
         <item quantity="one">Imported {n} item.</item>
         <item quantity="other">Imported {n} items.</item>
@@ -584,6 +588,7 @@
     <string name="t_8bd4eac13adf">Passkey for {site} added</string>
     <string name="t_135d13c07aec">Passkey for {site} removed</string>
     <string name="t_caab7827ab32">Passkeys</string>
+    <string name="t_89950c9c18f1">Passphrase</string>
     <string name="t_d5ed1ca0e308">Passport</string>
     <string name="t_0104e8a18033">Passports</string>
     <string name="t_8be3c943b160">Password</string>
@@ -596,6 +601,7 @@
     <string name="t_80d197979567">Passwords and usernames you generated and used in the last 30 days. They stay on this device.</string>
     <string name="t_1566773e27c7">Paste an otpauth:// link or the setup key</string>
     <string name="t_a390184f4f10">Paste the invite code</string>
+    <string name="t_239f0e3e0595">Paste the private key, or choose its file.</string>
     <string name="t_96facb0637ff">Pay at {host}</string>
     <string name="t_14c86294b8c1">Pay for your family or team</string>
     <string name="t_190337834e59">Pay for your family or team: one person pays for everyone’s plan, and nobody can see anyone else’s items.</string>
@@ -617,6 +623,8 @@
     <string name="t_dfba356bbf35">Plaintext asks Have I Been Pwned about each password. Only the first 5 characters of its hash leave this device, never the password.</string>
     <string name="t_1b688ab554ea">Plaintext can\'t import that kind of file.</string>
     <string name="t_b75b027fd063">Plaintext can\'t make the kind of passkey this site asks for.</string>
+    <string name="t_754e72fbecc3">Plaintext can\'t open this kind of passphrase protection. Save a copy without a passphrase, then import that.</string>
+    <string name="t_003379f1f7f8">Plaintext can\'t read this private key.</string>
     <string name="t_290acb286f2f">Plaintext can\'t read this sign-in request.</string>
     <string name="t_330ab93eb453">Plaintext couldn\'t make a passkey.</string>
     <string name="t_69bdcbcc4570">Plaintext couldn\'t save a login for this account in your Account vault. You can add it yourself.</string>
@@ -716,7 +724,9 @@
     <string name="t_efc007a393f6">Save</string>
     <string name="t_cb2425a779bc">Save as PDF</string>
     <string name="t_97ff73fee01c">Save file…</string>
+    <string name="t_dce547332da6">Save private key…</string>
     <string name="t_1930c007dc79">Save the Emergency Kit as PDF</string>
+    <string name="t_15ccf9594eb3">Save the private key as a file?</string>
     <string name="t_78da9cfd67a3">Save to Files…</string>
     <string name="t_344957669d4a">Save to vault</string>
     <string name="t_d2df5f4a8a7f">Save what people send you to a vault, or dismiss it.</string>
@@ -896,6 +906,7 @@
     <string name="t_b0fb8be6f9f6">That isn\'t a one-time code setup.</string>
     <string name="t_751d9fd73207">That isn\'t a server address. Type a domain, an IP address or a Tailscale name.</string>
     <string name="t_3d0e8cedd0f5">That isn\'t a valid one-time code setup.</string>
+    <string name="t_79d2938dcfce">That isn\'t this key\'s passphrase.</string>
     <string name="t_9fd694eaf05b">That isn’t a link to an item in Plaintext.</string>
     <string name="t_6ffce346294d">That link’s item isn’t in your vaults here. It may have been deleted or moved, or its vault isn’t shared with you.</string>
     <string name="t_7fd1da3f8d4b">That login has no username or password.</string>
@@ -913,6 +924,7 @@
     <string name="t_93dd243d5ed5">The approval page is refused now</string>
     <string name="t_b23803cbd935">The approval page works again</string>
     <string name="t_b667139400c0">The code the person who runs this server set, so nobody else can claim it first.</string>
+    <string name="t_457dd077fdbc">The file has no passphrase, so anyone who opens it can use the key. The copy in Plaintext stays encrypted.</string>
     <string name="t_1c4fd9febc4c">The file isn’t encrypted: anyone who opens it can read every password in it. Import it where you need it, then delete it.</string>
     <string name="t_a22e8698306b">The item goes back to how it was then. What it is now stays in its history.</string>
     <string name="t_a634e2aa8ae6">The key declined. Try again.</string>
@@ -953,6 +965,7 @@
     <string name="t_ea8ff1a98943">This Google account already has a Plaintext subscription. Manage it in Google Play\'s subscriptions, or buy with another Google account.</string>
     <string name="t_60a680bf4e99">This Google account already has a Plaintext subscription. Open Settings → your account again once it has synced, or manage it in Google Play.</string>
     <string name="t_d03545c86e1f">This Google account already pays for another Plaintext account. Cancel that subscription under Manage subscription in that account first, or buy with another Google account.</string>
+    <string name="t_021d8cacf6bc">This RSA key is shorter than 2,048 bits, which is too weak to use.</string>
     <string name="t_f995b98e5e34">This account already has a subscription, or one is waiting on a payment. Its plan is shown above.</string>
     <string name="t_fbb677cc1e39">This account is read-only until its plan is renewed. You can still read and export items and delete them for good, and new changes wait on this device until then. If it stays read-only for 12 months with no sign-in, it may be deleted, along with the vaults nobody else uses.</string>
     <string name="t_cbbc671779cd">This account needs your security key to sign in on this device.</string>
@@ -974,11 +987,17 @@
     <string name="t_62ec70e39d26">This expired on {date}. Update it, or archive it if you don’t need it any more.</string>
     <string name="t_e3bc6c52e238">This expires on {date}.</string>
     <string name="t_0bb512910b96">This has expired.</string>
+    <string name="t_060fa8a03104">This is a PuTTY key. Export it from PuTTYgen as an OpenSSH key.</string>
+    <string name="t_0a095bb8c7b5">This is a public key. Import the private one: its file has the same name without .pub.</string>
     <string name="t_aa692e2e5632">This is a web page inside an app, {name}, and Plaintext can\'t check its address. Fill it only if this is where you use it.</string>
     <string name="t_26795081276a">This is the only time it\'s shown. Store it where the agent runs; anyone with it acts as {name}.</string>
+    <string name="t_0cdbb8fffdea">This isn\'t an Ed25519, RSA or ECDSA key.</string>
     <string name="t_9d9910c16841">This item changed since you picked its fields, so pick them again.</string>
+    <string name="t_83c499d83b76">This item has no private key.</string>
     <string name="t_440354122bbf">This item is no longer here.</string>
     <string name="t_e367f48a898c">This key has a PIN. Type it, then try again.</string>
+    <string name="t_1a99be9c45b5">This key has a passphrase. Edit the item and use Import key to open it.</string>
+    <string name="t_b220feec2ec1">This key has a passphrase. Plaintext uses it once, to open the key, and doesn\'t keep it.</string>
     <string name="t_f7ef1f6ecb0a">This key is already added to this account.</string>
     <string name="t_21e274d62c24">This key isn\'t one this account signs in with. Try another key.</string>
     <string name="t_0276d74c3f5f">This key needs its PIN. Type it, then try again.</string>

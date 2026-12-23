@@ -164,7 +164,7 @@ alias ssh=/mnt/c/Windows/System32/OpenSSH/ssh.exe</code></pre>
 <li>Plaintext puede preguntar cada vez que se usa una clave, una vez por clave mientras siga desbloqueado, o nunca. La pregunta indica la clave, el programa que la quiere usar y el usuario con el que inicia sesión.</li>
 <li>Cuando te conectas con el reenvío del agente (<code>ssh -A</code>), el servidor también puede pedir firmas. Plaintext siempre te pregunta por ellas y te dice de dónde vienen, siempre que uses OpenSSH 8.9 o posterior.</li>
 <li>Los servidores suelen cortar la conexión después de unas seis claves, así que desactiva las que no uses en este equipo.</li>
-<li>Funcionan las claves Ed25519, ECDSA y RSA de al menos 2.048 bits. Una clave con frase de contraseña no funciona, y Configuración lo indica junto a ella. <code>ssh-keygen -p -f FILE</code> quita la frase de contraseña de una copia de la clave, que puedes eliminar cuando la clave ya esté en tu bóveda.</li>
+<li>Funcionan las claves Ed25519, ECDSA y RSA de al menos 2.048 bits. En el editor de un elemento de clave SSH, <em>Generar clave</em> crea una nueva e <em>Importar clave</em> lee una de su archivo. Si esta tiene una frase de contraseña, Plaintext la pide una vez, para abrir la clave, y no la guarda.</li>
 <li>Si Plaintext está bloqueado, se abre su ventana para que lo desbloquees, y <code>ssh</code> espera. Si Plaintext no está en ejecución, <code>ssh</code> sigue sin él.</li>
 </ul>
 <h3 id="ssh-commits">Firmar commits de Git</h3>

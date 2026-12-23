@@ -33,6 +33,8 @@ sealed class Editor
     readonly Border host = new();
     readonly TextBlock error = new() { TextWrapping = TextWrapping.Wrap, FontSize = 13 };
     readonly Button save;
+    /// <summary>SSH keys being made: Save waits for them.</summary>
+    int making;
 
     /// <summary><paramref name="original"/>, when given, is what's stored: <paramref name="data"/> then starts as an unsaved change of it.</summary>
     public Editor(Model model, HomeScreen home, string account, string vault, string? item, ItemData data, ItemData? original = null)
@@ -81,6 +83,7 @@ sealed class Editor
 
     async Task Save()
     {
+        if (!save.IsEnabled) return;
         if (d.Totp.Trim().Length > 0 && Ffi.TotpCode(d.Totp.Trim()) == null) { error.Text = L("That isn't a valid one-time code setup."); return; }
         var (data, e) = (d, model.Epoch);
         // Saved on this PC first (Model.Save: milliseconds, no request), so the editor closes at once and the list shows
@@ -158,8 +161,9 @@ sealed class Editor
         }
         add.Flyout = menu;
         col.Children.Add(Row(8, add, Secondary(L("Add section"), () => _ = AddSection(), icon: Symbol.Add)));
-        var notes = new TextBox { Header = L("Notes"), Text = d.Notes, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 96, CornerRadius = new CornerRadius(8) };
-        notes.TextChanged += (_, _) => d = d with { Notes = notes.Text };
+        // AcceptsReturn before Text, here and below: without it a TextBox keeps only the first line it's given.
+        var notes = new TextBox { Header = L("Notes"), AcceptsReturn = true, Text = d.Notes, TextWrapping = TextWrapping.Wrap, MinHeight = 96, CornerRadius = new CornerRadius(8) };
+        notes.TextChanged += (_, _) => d = d with { Notes = notes.Text.ReplaceLineEndings("\n") }; // it gives \r
         col.Children.Add(notes);
         var hide = new ToggleSwitch { Header = L("Hide notes until revealed"), IsOn = d.ConcealNotes, OnContent = L("On"), OffContent = L("Off") };
         hide.Toggled += (_, _) => d = d with { ConcealNotes = hide.IsOn };
@@ -229,14 +233,15 @@ sealed class Editor
             else if (Text.Concealed(f.Kind) || f.Kind == "otp")
             {
                 editor = f.Kind == "ssh_key"
-                    ? new TextBox { Header = f.Label.Length == 0 ? L("Hidden") : Lookup(f.Label), Text = f.Value, AcceptsReturn = true, FontFamily = Mono, TextWrapping = TextWrapping.Wrap, CornerRadius = new CornerRadius(8) }.Also(t => t.TextChanged += (_, _) => Set(t.Text))
+                    ? new TextBox { Header = f.Label.Length == 0 ? L("Hidden") : Lookup(f.Label), AcceptsReturn = true, Text = f.Value, MaxHeight = 220, FontFamily = Mono, TextWrapping = TextWrapping.Wrap, CornerRadius = new CornerRadius(8) }.Also(t => t.TextChanged += (_, _) => Set(t.Text.ReplaceLineEndings("\n")))
                     : Password(f.Label.Length == 0 ? L("Hidden") : Lookup(f.Label), f.Value, Set);
                 editor = Spread(editor, remove);
+                if (f.Kind == "ssh_key") editor = Col(8, editor, SshKeys.Tools(model, n => save.IsEnabled = (making += n) == 0, () => d.Sections.ElementAtOrDefault(si)?.Fields.ElementAtOrDefault(index)?.Value ?? "", (was, key) => { d = Ffi.SshFill(d, (uint)si, (uint)index, was, key); Build(); }));
             }
             else
             {
-                var box = Field(f.Label.Length == 0 ? L("Field") : Lookup(f.Label), f.Value, Set, f.Kind switch { "date" => "YYYY-MM-DD", "month_year" => "MM/YYYY", _ => null }, mono: f.Kind == "card_number");
-                if (f.Kind == "address") { box.AcceptsReturn = true; box.TextWrapping = TextWrapping.Wrap; }
+                var box = Field(f.Label.Length == 0 ? L("Field") : Lookup(f.Label), f.Value, v => Set(v.ReplaceLineEndings("\n")), f.Kind switch { "date" => "YYYY-MM-DD", "month_year" => "MM/YYYY", _ => null }, mono: f.Kind == "card_number");
+                if (f.Kind == "address") { box.AcceptsReturn = true; box.Text = f.Value; box.TextWrapping = TextWrapping.Wrap; }
                 editor = Spread(box, remove);
             }
             col.Children.Add(editor);

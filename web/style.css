@@ -246,6 +246,9 @@ header.bar { display: flex; align-items: center; gap: 6px; padding: 10px; border
 .field-edit .label-input:hover { border-color: var(--line); }
 .add-field { margin: 14px 0; }
 .add-field select { width: auto; flex: 1; }
+.ssh-tools { flex-wrap: wrap; margin-top: 6px; }
+.ssh-tools select { width: auto; flex: 1; }
+.key-secret { margin-top: 14px; }
 .editor-foot { position: sticky; bottom: 0; background: var(--bg); padding: 10px 0 14px; border-top: 1px solid var(--line); margin-top: 20px; }
 .editor-foot .error:empty { display: none; }
 

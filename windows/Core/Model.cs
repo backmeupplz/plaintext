@@ -1757,6 +1757,15 @@ internal sealed partial class Model
         finally { CryptographicOperations.ZeroMemory(bytes); }
     });
 
+    /// <summary>An item's private key (Save private key…) to where the Save dialog said.</summary>
+    public void SaveKey(string name, string key, string path) => Act("save/ssh", async () =>
+    {
+        if (Locked) { Unpicked(path); return; }
+        try { await File.WriteAllTextAsync(path, key); }
+        catch (Exception x) when (x is IOException or UnauthorizedAccessException) { Unpicked(path); throw new UserError(L("Couldn't save the file there. Try another place.")); }
+        Flash(Lf("Saved {name}", ("name", name)));
+    });
+
     /// <summary>
     /// Write a file that came from a vault, marked as downloaded from the internet (it may come from whoever shares the
     /// vault), so Windows checks it before it runs and Office opens it in Protected View.

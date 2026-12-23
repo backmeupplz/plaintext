@@ -164,7 +164,7 @@ alias ssh=/mnt/c/Windows/System32/OpenSSH/ssh.exe</code></pre>
 <li>Plaintext kan het elke keer vragen als een sleutel wordt gebruikt, één keer per sleutel tot het vergrendelt, of nooit. In de vraag staan de sleutel, het programma dat hem wil gebruiken en de gebruiker waarmee het inlogt.</li>
 <li>Als je verbinding maakt met agent forwarding (<code>ssh -A</code>), kan de server ook om handtekeningen vragen. Daarvoor vraagt Plaintext je altijd om toestemming en het vertelt erbij waar ze vandaan komen, zolang je OpenSSH 8.9 of nieuwer gebruikt.</li>
 <li>Servers verbreken de verbinding vaak na ongeveer zes sleutels, dus zet de sleutels uit die je op deze computer niet gebruikt.</li>
-<li>Ed25519-, ECDSA- en RSA-sleutels van minstens 2.048 bits werken. Een sleutel met een wachtwoordzin werkt niet, en dat staat er in Instellingen naast. <code>ssh-keygen -p -f FILE</code> haalt de wachtwoordzin van een kopie van de sleutel, die je kunt verwijderen zodra de sleutel in je kluis staat.</li>
+<li>Ed25519-, ECDSA- en RSA-sleutels van minstens 2.048 bits werken. In de editor van een SSH-sleutel-item maakt <em>Sleutel genereren</em> een nieuwe en leest <em>Sleutel importeren</em> er een uit een bestand. Heeft die een wachtwoordzin, dan vraagt Plaintext daar één keer om, om de sleutel te openen, en bewaart hem niet.</li>
 <li>Als Plaintext vergrendeld is, gaat het venster open zodat je kunt ontgrendelen, en <code>ssh</code> wacht daarop. Als Plaintext niet draait, gaat <code>ssh</code> zonder verder.</li>
 </ul>
 <h3 id="ssh-commits">Git-commits ondertekenen</h3>

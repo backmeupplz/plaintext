@@ -135,6 +135,7 @@ plaintext inject -i config.tpl -o config.yml       <span class="c"># {{ pt://Inf
 <tr><th scope="row"><code>run_with_secrets</code></th><td>Выполняет команду с секретами в ее окружении и вычищает из вывода их открытые формы, а также формы в base64 и с процентным кодированием.</td></tr>
 <tr><th scope="row"><code>generate_password</code></th><td>Генерирует пароль и возвращает его.</td></tr>
 <tr><th scope="row"><code>create_item</code></th><td>Сохраняет новый логин; с <code>generate=true</code> сохраняет сгенерированный пароль, которого модель никогда не видит.</td></tr>
+<tr><th scope="row"><code>create_ssh_key</code></th><td>Создает SSH-ключ и сохраняет его в сейфе; модель получает открытый ключ, его отпечаток и ссылку <code>pt://</code>, но никогда — закрытый ключ.</td></tr>
 <tr><th scope="row"><code>create_wallet</code></th><td>Создает криптокошелек (EVM, Bitcoin, Solana, TON и еще 16 сетей) и сохраняет его в сейфе; модель получает его адреса и ссылку <code>pt://</code>, но никогда — фразу восстановления или ключ.</td></tr>
 <tr><th scope="row"><code>list_tags</code>, <code>rename_tag</code>, <code>remove_tag</code></th><td>Перечисляет теги с количеством записей у каждого, а там, где агенту можно редактировать, переименовывает тег во всех записях (переименование в существующий тег объединяет их) или снимает его.</td></tr>
 <tr><th scope="row"><code>find_duplicates</code></th><td>Находит записи, похожие на дубликаты, не показывая никаких значений.</td></tr>

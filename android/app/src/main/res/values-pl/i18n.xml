@@ -257,6 +257,7 @@
     <string name="t_889a9cca7b59">Duplikaty</string>
     <string name="t_212a304f67fc">Każdy kod loguje raz zamiast klucza bezpieczeństwa. Zapisz je teraz i przechowuj z dala od kluczy bezpieczeństwa: nie zostaną pokazane ponownie.</string>
     <string name="t_d68f88450b31">Przy każdym uruchomieniu czeka, aż zezwolisz mu w skrzynce odbiorczej</string>
+    <string name="t_9cc2cae2104f">Ed25519 (zalecany)</string>
     <string name="t_5301648dcf6b">Edytuj</string>
     <string name="t_18466dfaa7f0">Edytuj i usuwaj</string>
     <string name="t_978e8c33224d">Edytowano</string>
@@ -311,6 +312,8 @@
     <string name="t_50df436e74d9">Przyznano agentowi {name} dostęp do kolejnych sejfów</string>
     <string name="t_3515f158b978">Wygeneruj hasło</string>
     <string name="t_e147cd52f39d">Wygeneruj nazwę użytkownika</string>
+    <string name="t_937129af9b23">Wygeneruj klucz</string>
+    <string name="t_8d6873375773">Generowanie</string>
     <string name="t_f94060d5d7a3">Historia generatora</string>
     <string name="t_b33dbbe0b6fd">Pobieraj ikonę każdej strony z niej samej. Te strony i Twoja sieć mogą zobaczyć, na których masz konta.</string>
     <string name="t_c846258109b1">Daj dostęp</string>
@@ -350,6 +353,7 @@
     <string name="t_6a5c9a451744">Importuj z innej aplikacji</string>
     <string name="t_2f48dcac36fd">Importuj do sejfu {name}</string>
     <string name="t_5d91aca40b34">Importuj do sejfu {name}…</string>
+    <string name="t_218ad31169a7">Importuj klucz</string>
     <plurals name="t_3a9928df1622">
         <item quantity="few">Zaimportowano {n} elementy.</item>
         <item quantity="many">Zaimportowano {n} elementów.</item>
@@ -608,6 +612,7 @@
     <string name="t_8bd4eac13adf">Dodano klucz dostępu dla {site}</string>
     <string name="t_135d13c07aec">Usunięto klucz dostępu dla {site}</string>
     <string name="t_caab7827ab32">Klucze dostępu</string>
+    <string name="t_89950c9c18f1">Fraza hasła</string>
     <string name="t_d5ed1ca0e308">Paszport</string>
     <string name="t_0104e8a18033">Paszporty</string>
     <string name="t_8be3c943b160">Hasło</string>
@@ -620,6 +625,7 @@
     <string name="t_80d197979567">Hasła i nazwy użytkownika wygenerowane i użyte w ciągu ostatnich 30 dni. Zostają na tym urządzeniu.</string>
     <string name="t_1566773e27c7">Wklej link otpauth:// lub klucz konfiguracji</string>
     <string name="t_a390184f4f10">Wklej kod zaproszenia</string>
+    <string name="t_239f0e3e0595">Wklej klucz prywatny albo wybierz jego plik.</string>
     <string name="t_96facb0637ff">Płatność na {host}</string>
     <string name="t_14c86294b8c1">Zapłać za rodzinę lub zespół</string>
     <string name="t_190337834e59">Płać za rodzinę lub zespół: jedna osoba opłaca plan wszystkich, a nikt nie widzi elementów innych osób.</string>
@@ -643,6 +649,8 @@
     <string name="t_dfba356bbf35">Plaintext pyta Have I Been Pwned o każde hasło. Z tego urządzenia wychodzi tylko pierwsze 5 znaków jego skrótu, nigdy samo hasło.</string>
     <string name="t_1b688ab554ea">Plaintext nie może zaimportować tego rodzaju pliku.</string>
     <string name="t_b75b027fd063">Plaintext nie może utworzyć klucza dostępu takiego rodzaju, o jaki prosi ta strona.</string>
+    <string name="t_754e72fbecc3">Plaintext nie może otworzyć tego rodzaju ochrony frazą hasła. Zapisz kopię bez frazy hasła, a potem ją zaimportuj.</string>
+    <string name="t_003379f1f7f8">Plaintext nie może odczytać tego klucza prywatnego.</string>
     <string name="t_290acb286f2f">Plaintext nie może odczytać tej prośby o logowanie.</string>
     <string name="t_330ab93eb453">Plaintext nie mógł utworzyć klucza dostępu.</string>
     <string name="t_69bdcbcc4570">Plaintext nie mógł zapisać danych logowania tego konta w sejfie konta. Możesz dodać je samodzielnie.</string>
@@ -748,7 +756,9 @@
     <string name="t_efc007a393f6">Zapisz</string>
     <string name="t_cb2425a779bc">Zapisz jako PDF</string>
     <string name="t_97ff73fee01c">Zapisz plik…</string>
+    <string name="t_dce547332da6">Zapisz klucz prywatny…</string>
     <string name="t_1930c007dc79">Zapisz zestaw awaryjny jako PDF</string>
+    <string name="t_15ccf9594eb3">Zapisać klucz prywatny jako plik?</string>
     <string name="t_78da9cfd67a3">Zapisz jako plik…</string>
     <string name="t_344957669d4a">Zapisz w sejfie</string>
     <string name="t_d2df5f4a8a7f">Zapisz w sejfie to, co Ci wysłano, albo odrzuć.</string>
@@ -942,6 +952,7 @@
     <string name="t_b0fb8be6f9f6">To nie jest konfiguracja kodu jednorazowego.</string>
     <string name="t_751d9fd73207">To nie jest adres serwera. Wpisz domenę, adres IP lub nazwę Tailscale.</string>
     <string name="t_3d0e8cedd0f5">To nie jest prawidłowa konfiguracja kodu jednorazowego.</string>
+    <string name="t_79d2938dcfce">To nie jest fraza hasła tego klucza.</string>
     <string name="t_9fd694eaf05b">To nie jest link do elementu w Plaintext.</string>
     <string name="t_6ffce346294d">Elementu z tego linku nie ma w Twoich sejfach tutaj. Mógł zostać usunięty lub przeniesiony albo jego sejf nie jest Ci udostępniony.</string>
     <string name="t_7fd1da3f8d4b">Te dane logowania nie mają nazwy użytkownika ani hasła.</string>
@@ -959,6 +970,7 @@
     <string name="t_93dd243d5ed5">Strona zatwierdzania jest teraz odrzucana</string>
     <string name="t_b23803cbd935">Strona zatwierdzania znów działa</string>
     <string name="t_b667139400c0">Kod ustawiony przez osobę, która utrzymuje ten serwer, aby nikt inny nie mógł go przejąć jako pierwszy.</string>
+    <string name="t_457dd077fdbc">Plik nie ma frazy hasła, więc każdy, kto go otworzy, może użyć klucza. Kopia w Plaintext pozostaje zaszyfrowana.</string>
     <string name="t_1c4fd9febc4c">Plik nie jest zaszyfrowany: każdy, kto go otworzy, może odczytać każde zawarte w nim hasło. Zaimportuj go tam, gdzie potrzebujesz, a potem usuń.</string>
     <string name="t_a22e8698306b">Element wróci do tamtego stanu. Obecna wersja zostanie w jego historii.</string>
     <string name="t_a634e2aa8ae6">Klucz bezpieczeństwa odrzucił żądanie. Spróbuj ponownie.</string>
@@ -999,6 +1011,7 @@
     <string name="t_ea8ff1a98943">To konto Google ma już subskrypcję Plaintext. Zarządzaj nią w subskrypcjach Google Play albo kup przy użyciu innego konta Google.</string>
     <string name="t_60a680bf4e99">To konto Google ma już subskrypcję Plaintext. Otwórz ponownie Ustawienia → Twoje konto po synchronizacji albo zarządzaj subskrypcją w Google Play.</string>
     <string name="t_d03545c86e1f">To konto Google już płaci za inne konto Plaintext. Najpierw anuluj tamtą subskrypcję w Zarządzaj subskrypcją na tamtym koncie albo kup przy użyciu innego konta Google.</string>
+    <string name="t_021d8cacf6bc">Ten klucz RSA ma mniej niż 2 048 bitów, więc jest zbyt słaby, by go używać.</string>
     <string name="t_f995b98e5e34">To konto ma już subskrypcję albo jakaś czeka na płatność. Jego plan jest pokazany powyżej.</string>
     <string name="t_fbb677cc1e39">To konto jest tylko do odczytu, dopóki jego plan nie zostanie odnowiony. Nadal możesz czytać i eksportować elementy oraz usuwać je na zawsze, a nowe zmiany czekają do tego czasu na tym urządzeniu. Jeśli konto pozostanie tylko do odczytu przez 12 miesięcy bez logowania, może zostać usunięte razem z sejfami, z których nikt inny nie korzysta.</string>
     <string name="t_cbbc671779cd">To konto wymaga klucza bezpieczeństwa do logowania na tym urządzeniu.</string>
@@ -1020,11 +1033,17 @@
     <string name="t_62ec70e39d26">To wygasło {date}. Zaktualizuj ten element albo zarchiwizuj go, jeśli nie jest już potrzebny.</string>
     <string name="t_e3bc6c52e238">To wygasa {date}.</string>
     <string name="t_0bb512910b96">To już wygasło.</string>
+    <string name="t_060fa8a03104">To klucz PuTTY. Wyeksportuj go z PuTTYgen jako klucz OpenSSH.</string>
+    <string name="t_0a095bb8c7b5">To jest klucz publiczny. Zaimportuj prywatny: jego plik ma tę samą nazwę, bez .pub.</string>
     <string name="t_aa692e2e5632">To strona internetowa wewnątrz aplikacji ({name}) i Plaintext nie może sprawdzić jej adresu. Wypełnij dane logowania tylko wtedy, gdy używasz ich właśnie tutaj.</string>
     <string name="t_26795081276a">Klucz jest pokazywany tylko ten jeden raz. Zapisz go tam, gdzie działa agent; każdy, kto go ma, działa jako {name}.</string>
+    <string name="t_0cdbb8fffdea">To nie jest klucz Ed25519, RSA ani ECDSA.</string>
     <string name="t_9d9910c16841">Ten element zmienił się od czasu wybrania jego pól: wybierz je ponownie.</string>
+    <string name="t_83c499d83b76">Ten element nie ma klucza prywatnego.</string>
     <string name="t_440354122bbf">Tego elementu już tu nie ma.</string>
     <string name="t_e367f48a898c">Ten klucz bezpieczeństwa ma PIN. Wpisz go, a potem spróbuj ponownie.</string>
+    <string name="t_1a99be9c45b5">Ten klucz ma frazę hasła. Edytuj element i otwórz klucz za pomocą „Importuj klucz”.</string>
+    <string name="t_b220feec2ec1">Ten klucz ma frazę hasła. Plaintext używa jej raz, aby otworzyć klucz, i jej nie przechowuje.</string>
     <string name="t_f7ef1f6ecb0a">Ten klucz bezpieczeństwa jest już dodany do tego konta.</string>
     <string name="t_21e274d62c24">To konto nie loguje się tym kluczem bezpieczeństwa. Spróbuj innego klucza bezpieczeństwa.</string>
     <string name="t_0276d74c3f5f">Ten klucz bezpieczeństwa wymaga PIN-u. Wpisz go, a potem spróbuj ponownie.</string>

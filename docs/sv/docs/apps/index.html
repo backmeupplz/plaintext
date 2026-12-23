@@ -164,7 +164,7 @@ alias ssh=/mnt/c/Windows/System32/OpenSSH/ssh.exe</code></pre>
 <li>Plaintext kan fråga varje gång en nyckel används, en gång per nyckel tills Plaintext låses, eller aldrig. Frågan anger nyckeln, programmet som vill använda den och användaren som det loggar in som.</li>
 <li>När du ansluter med agentvidarebefordran (<code>ssh -A</code>) kan även servern be om signaturer. Plaintext frågar dig alltid om dem och säger varifrån de kommer, så länge du använder OpenSSH 8.9 eller senare.</li>
 <li>Servrar kopplar ofta ner efter ungefär sex nycklar, så stäng av dem som du inte använder på den här datorn.</li>
-<li>Ed25519- och ECDSA-nycklar fungerar, liksom RSA-nycklar på minst 2 048 bitar. En nyckel med lösenfras fungerar inte, och det står bredvid den i Inställningar. <code>ssh-keygen -p -f FILE</code> tar bort lösenfrasen från en kopia av nyckeln, som du kan radera när den finns i ditt valv.</li>
+<li>Ed25519- och ECDSA-nycklar fungerar, liksom RSA-nycklar på minst 2 048 bitar. I redigeraren för ett SSH-nyckelobjekt skapar <em>Generera nyckel</em> en ny nyckel, och <em>Importera nyckel</em> läser in en från dess fil. Har den en lösenfras frågar Plaintext efter den en gång, för att öppna nyckeln, och behåller den inte.</li>
 <li>Om Plaintext är låst öppnas fönstret så att du kan låsa upp, och <code>ssh</code> väntar på det. Om Plaintext inte körs fortsätter <code>ssh</code> utan det.</li>
 </ul>
 <h3 id="ssh-commits">Signera Git-commits</h3>

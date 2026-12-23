@@ -247,6 +247,7 @@
     <string name="t_889a9cca7b59">Yinelenenler</string>
     <string name="t_212a304f67fc">Her biri, güvenlik anahtarınız yerine bir kez oturum açar. Onları şimdi not edin ve güvenlik anahtarlarınızdan ayrı saklayın: bir daha gösterilmeyecekler.</string>
     <string name="t_d68f88450b31">Her başladığında, Gelen Kutunuzda izin vermenizi bekler</string>
+    <string name="t_9cc2cae2104f">Ed25519 (önerilir)</string>
     <string name="t_5301648dcf6b">Düzenle</string>
     <string name="t_18466dfaa7f0">Düzenle ve sil</string>
     <string name="t_978e8c33224d">Düzenlendi</string>
@@ -301,6 +302,8 @@
     <string name="t_50df436e74d9">{name} ajanına daha fazla kasa verildi</string>
     <string name="t_3515f158b978">Parola oluştur</string>
     <string name="t_e147cd52f39d">Kullanıcı adı oluştur</string>
+    <string name="t_937129af9b23">Anahtar oluştur</string>
+    <string name="t_8d6873375773">Oluşturuluyor</string>
     <string name="t_f94060d5d7a3">Oluşturucu geçmişi</string>
     <string name="t_b33dbbe0b6fd">Her sitenin simgesi sitenin kendisinden alınır. Bu siteler ve ağınız, hangilerinde hesabınız olduğunu görebilir.</string>
     <string name="t_c846258109b1">Erişim ver</string>
@@ -340,6 +343,7 @@
     <string name="t_6a5c9a451744">Başka bir uygulamadan içe aktar</string>
     <string name="t_2f48dcac36fd">{name} kasasına içe aktar</string>
     <string name="t_5d91aca40b34">{name} kasasına içe aktar…</string>
+    <string name="t_218ad31169a7">Anahtarı içe aktar</string>
     <plurals name="t_3a9928df1622">
         <item quantity="one">{n} öğe içe aktarıldı.</item>
         <item quantity="other">{n} öğe içe aktarıldı.</item>
@@ -584,6 +588,7 @@
     <string name="t_8bd4eac13adf">{site} için geçiş anahtarı eklendi</string>
     <string name="t_135d13c07aec">{site} için geçiş anahtarı kaldırıldı</string>
     <string name="t_caab7827ab32">Geçiş anahtarları</string>
+    <string name="t_89950c9c18f1">Parola ifadesi</string>
     <string name="t_d5ed1ca0e308">Pasaport</string>
     <string name="t_0104e8a18033">Pasaportlar</string>
     <string name="t_8be3c943b160">Parola</string>
@@ -596,6 +601,7 @@
     <string name="t_80d197979567">Son 30 günde oluşturup kullandığınız parolalar ve kullanıcı adları. Bu cihazda kalırlar.</string>
     <string name="t_1566773e27c7">Bir otpauth:// bağlantısı veya kurulum anahtarı yapıştırın</string>
     <string name="t_a390184f4f10">Davet kodunu yapıştırın</string>
+    <string name="t_239f0e3e0595">Özel anahtarı yapıştırın ya da dosyasını seçin.</string>
     <string name="t_96facb0637ff">{host} üzerinde öde</string>
     <string name="t_14c86294b8c1">Aileniz veya ekibiniz için ödeme yapın</string>
     <string name="t_190337834e59">Aileniz veya ekibiniz için ödeme yapın: herkesin planını tek bir kişi öder ve hiç kimse başkasının öğelerini göremez.</string>
@@ -617,6 +623,8 @@
     <string name="t_dfba356bbf35">Plaintext her parolayı Have I Been Pwned’a sorar. Bu cihazdan yalnızca parolanın özetinin ilk 5 karakteri çıkar, parolanın kendisi asla çıkmaz.</string>
     <string name="t_1b688ab554ea">Plaintext bu tür bir dosyayı içe aktaramaz.</string>
     <string name="t_b75b027fd063">Plaintext bu sitenin istediği türde bir geçiş anahtarı oluşturamaz.</string>
+    <string name="t_754e72fbecc3">Plaintext bu tür parola ifadesi korumasını açamaz. Parola ifadesi olmayan bir kopya kaydedin, sonra onu içe aktarın.</string>
+    <string name="t_003379f1f7f8">Plaintext bu özel anahtarı okuyamıyor.</string>
     <string name="t_290acb286f2f">Plaintext bu oturum açma isteğini okuyamıyor.</string>
     <string name="t_330ab93eb453">Plaintext bir geçiş anahtarı oluşturamadı.</string>
     <string name="t_69bdcbcc4570">Plaintext, bu hesap için hesap kasanıza bir giriş bilgisi kaydedemedi. Kendiniz ekleyebilirsiniz.</string>
@@ -716,7 +724,9 @@
     <string name="t_efc007a393f6">Kaydet</string>
     <string name="t_cb2425a779bc">PDF olarak kaydet</string>
     <string name="t_97ff73fee01c">Dosyayı kaydet…</string>
+    <string name="t_dce547332da6">Özel anahtarı kaydet…</string>
     <string name="t_1930c007dc79">Acil durum kitini PDF olarak kaydet</string>
+    <string name="t_15ccf9594eb3">Özel anahtar dosya olarak kaydedilsin mi?</string>
     <string name="t_78da9cfd67a3">Dosyalara kaydet…</string>
     <string name="t_344957669d4a">Kasaya kaydet</string>
     <string name="t_d2df5f4a8a7f">Kişilerin size gönderdiklerini bir kasaya kaydedin ya da kapatın.</string>
@@ -896,6 +906,7 @@
     <string name="t_b0fb8be6f9f6">Bu bir tek kullanımlık kod kurulumu değil.</string>
     <string name="t_751d9fd73207">Bu bir sunucu adresi değil. Bir alan adı, IP adresi veya Tailscale adı girin.</string>
     <string name="t_3d0e8cedd0f5">Bu geçerli bir tek kullanımlık kod kurulumu değil.</string>
+    <string name="t_79d2938dcfce">Bu, anahtarın parola ifadesi değil.</string>
     <string name="t_9fd694eaf05b">Bu, Plaintext’teki bir öğenin bağlantısı değil.</string>
     <string name="t_6ffce346294d">Bu bağlantının öğesi buradaki kasalarınızda yok. Silinmiş veya taşınmış olabilir ya da kasası sizinle paylaşılmamıştır.</string>
     <string name="t_7fd1da3f8d4b">Bu giriş bilgisinde kullanıcı adı veya parola yok.</string>
@@ -913,6 +924,7 @@
     <string name="t_93dd243d5ed5">Onay sayfası artık reddediliyor</string>
     <string name="t_b23803cbd935">Onay sayfası yeniden çalışıyor</string>
     <string name="t_b667139400c0">Bu sunucuyu çalıştıran kişinin belirlediği kod; böylece başka kimse sunucuyu ondan önce sahiplenemez.</string>
+    <string name="t_457dd077fdbc">Dosyanın parola ifadesi yoktur, bu yüzden onu açan herkes anahtarı kullanabilir. Plaintext’teki kopya şifreli kalır.</string>
     <string name="t_1c4fd9febc4c">Dosya şifreli değildir: onu açan herkes içindeki tüm parolaları okuyabilir. İhtiyacınız olan yere içe aktarın, ardından silin.</string>
     <string name="t_a22e8698306b">Öğe o zamanki hâline döner. Şimdiki hâli geçmişinde kalır.</string>
     <string name="t_a634e2aa8ae6">Güvenlik anahtarı isteği geri çevirdi. Tekrar deneyin.</string>
@@ -953,6 +965,7 @@
     <string name="t_ea8ff1a98943">Bu Google hesabının zaten bir Plaintext aboneliği var. Aboneliği Google Play’deki abonelikler bölümünden yönetin ya da başka bir Google hesabıyla satın alın.</string>
     <string name="t_60a680bf4e99">Bu Google hesabının zaten bir Plaintext aboneliği var. Eşzamanlandıktan sonra Ayarlar → hesabınız ekranını yeniden açın ya da aboneliği Google Play’de yönetin.</string>
     <string name="t_d03545c86e1f">Bu Google hesabı zaten başka bir Plaintext hesabının ücretini ödüyor. Önce o hesapta Aboneliği yönet altında o aboneliği iptal edin ya da başka bir Google hesabıyla satın alın.</string>
+    <string name="t_021d8cacf6bc">Bu RSA anahtarı 2.048 bitten kısa, yani kullanılamayacak kadar zayıf.</string>
     <string name="t_f995b98e5e34">Bu hesabın zaten bir aboneliği var ya da bir abonelik ödeme bekliyor. Planı yukarıda gösteriliyor.</string>
     <string name="t_fbb677cc1e39">Bu hesap, planı yenilenene kadar salt okunur. Öğeleri yine de okuyabilir, dışa aktarabilir ve kalıcı olarak silebilirsiniz; yeni değişiklikler o zamana kadar bu cihazda bekler. Hesap 12 ay boyunca hiç oturum açılmadan salt okunur kalırsa, başka kimsenin kullanmadığı kasalarla birlikte silinebilir.</string>
     <string name="t_cbbc671779cd">Bu hesabın bu cihazda oturum açması için güvenlik anahtarınız gerekiyor.</string>
@@ -974,11 +987,17 @@
     <string name="t_62ec70e39d26">Bunun süresi {date} tarihinde doldu. Güncelleyin veya artık gerekmiyorsa arşivleyin.</string>
     <string name="t_e3bc6c52e238">Bunun süresi {date} tarihinde doluyor.</string>
     <string name="t_0bb512910b96">Bunun süresi doldu.</string>
+    <string name="t_060fa8a03104">Bu bir PuTTY anahtarı. PuTTYgen’den OpenSSH anahtarı olarak dışa aktarın.</string>
+    <string name="t_0a095bb8c7b5">Bu bir açık anahtar. Özel olanı içe aktarın: dosyasının adı aynıdır, yalnızca .pub yoktur.</string>
     <string name="t_aa692e2e5632">Bu, bir uygulamanın içindeki bir web sayfası ({name}) ve Plaintext adresini kontrol edemez. Yalnızca bu giriş bilgisini burada kullanıyorsanız doldurun.</string>
     <string name="t_26795081276a">Anahtar yalnızca bu kez gösterilir. Onu ajanın çalıştığı yerde saklayın; anahtara sahip olan herkes {name} olarak işlem yapar.</string>
+    <string name="t_0cdbb8fffdea">Bu bir Ed25519, RSA ya da ECDSA anahtarı değil.</string>
     <string name="t_9d9910c16841">Siz alanlarını seçtikten sonra bu öğe değişti: alanları yeniden seçin.</string>
+    <string name="t_83c499d83b76">Bu öğede özel anahtar yok.</string>
     <string name="t_440354122bbf">Bu öğe artık burada değil.</string>
     <string name="t_e367f48a898c">Bu güvenlik anahtarının bir PIN’i var. PIN’i girin, ardından tekrar deneyin.</string>
+    <string name="t_1a99be9c45b5">Bu anahtarın bir parola ifadesi var. Öğeyi düzenleyin ve anahtarı açmak için “Anahtarı içe aktar”ı kullanın.</string>
+    <string name="t_b220feec2ec1">Bu anahtarın bir parola ifadesi var. Plaintext onu anahtarı açmak için bir kez kullanır ve saklamaz.</string>
     <string name="t_f7ef1f6ecb0a">Bu güvenlik anahtarı bu hesaba zaten eklenmiş.</string>
     <string name="t_21e274d62c24">Bu hesap bu güvenlik anahtarıyla oturum açmıyor. Başka bir güvenlik anahtarı deneyin.</string>
     <string name="t_0276d74c3f5f">Bu güvenlik anahtarı için PIN gerekiyor. PIN’i girin, ardından tekrar deneyin.</string>

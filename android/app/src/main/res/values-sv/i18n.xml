@@ -247,6 +247,7 @@
     <string name="t_889a9cca7b59">Dubbletter</string>
     <string name="t_212a304f67fc">Varje kod loggar in en gång i stället för din säkerhetsnyckel. Skriv ned dem nu och förvara dem åtskilda från dina säkerhetsnycklar: de visas inte igen.</string>
     <string name="t_d68f88450b31">Varje gång den startar väntar den på att du tillåter den i din inkorg</string>
+    <string name="t_9cc2cae2104f">Ed25519 (rekommenderas)</string>
     <string name="t_5301648dcf6b">Redigera</string>
     <string name="t_18466dfaa7f0">Redigera och radera</string>
     <string name="t_978e8c33224d">Redigerat</string>
@@ -301,6 +302,8 @@
     <string name="t_50df436e74d9">Gav {name} fler valv</string>
     <string name="t_3515f158b978">Generera ett lösenord</string>
     <string name="t_e147cd52f39d">Generera ett användarnamn</string>
+    <string name="t_937129af9b23">Generera nyckel</string>
+    <string name="t_8d6873375773">Genererar</string>
     <string name="t_f94060d5d7a3">Generatorhistorik</string>
     <string name="t_b33dbbe0b6fd">Hämta varje webbplats ikon från webbplatsen. De webbplatserna, och ditt nätverk, kan se vilka du har konton hos.</string>
     <string name="t_c846258109b1">Ge åtkomst</string>
@@ -340,6 +343,7 @@
     <string name="t_6a5c9a451744">Importera från en annan app</string>
     <string name="t_2f48dcac36fd">Importera till {name}</string>
     <string name="t_5d91aca40b34">Importera till {name}…</string>
+    <string name="t_218ad31169a7">Importera nyckel</string>
     <plurals name="t_3a9928df1622">
         <item quantity="one">{n} objekt har importerats.</item>
         <item quantity="other">{n} objekt har importerats.</item>
@@ -584,6 +588,7 @@
     <string name="t_8bd4eac13adf">Lösennyckel för {site} tillagd</string>
     <string name="t_135d13c07aec">Lösennyckel för {site} borttagen</string>
     <string name="t_caab7827ab32">Lösennycklar</string>
+    <string name="t_89950c9c18f1">Lösenfras</string>
     <string name="t_d5ed1ca0e308">Pass</string>
     <string name="t_0104e8a18033">Pass</string>
     <string name="t_8be3c943b160">Lösenord</string>
@@ -596,6 +601,7 @@
     <string name="t_80d197979567">Lösenord och användarnamn som du har genererat och använt de senaste 30 dagarna. De stannar på den här enheten.</string>
     <string name="t_1566773e27c7">Klistra in en otpauth://-länk eller konfigurationsnyckeln</string>
     <string name="t_a390184f4f10">Klistra in inbjudningskoden</string>
+    <string name="t_239f0e3e0595">Klistra in den privata nyckeln eller välj dess fil.</string>
     <string name="t_96facb0637ff">Betala på {host}</string>
     <string name="t_14c86294b8c1">Betala för din familj eller ditt team</string>
     <string name="t_190337834e59">Betala för din familj eller ditt team: en person betalar för allas abonnemang, och ingen kan se någon annans objekt.</string>
@@ -617,6 +623,8 @@
     <string name="t_dfba356bbf35">Plaintext frågar Have I Been Pwned om varje lösenord. Bara de första 5 tecknen i dess hash lämnar den här enheten, aldrig lösenordet.</string>
     <string name="t_1b688ab554ea">Plaintext kan inte importera den typen av fil.</string>
     <string name="t_b75b027fd063">Plaintext kan inte skapa den sortens lösennyckel som webbplatsen ber om.</string>
+    <string name="t_754e72fbecc3">Plaintext kan inte öppna den här typen av lösenfrasskydd. Spara en kopia utan lösenfras och importera den.</string>
+    <string name="t_003379f1f7f8">Plaintext kan inte läsa den här privata nyckeln.</string>
     <string name="t_290acb286f2f">Plaintext kan inte läsa den här inloggningsbegäran.</string>
     <string name="t_330ab93eb453">Plaintext kunde inte skapa en lösennyckel.</string>
     <string name="t_69bdcbcc4570">Plaintext kunde inte spara en inloggning för det här kontot i ditt kontovalv. Du kan lägga till den själv.</string>
@@ -716,7 +724,9 @@
     <string name="t_efc007a393f6">Spara</string>
     <string name="t_cb2425a779bc">Spara som PDF</string>
     <string name="t_97ff73fee01c">Spara fil…</string>
+    <string name="t_dce547332da6">Spara privat nyckel…</string>
     <string name="t_1930c007dc79">Spara nödkitet som PDF</string>
+    <string name="t_15ccf9594eb3">Spara den privata nyckeln som en fil?</string>
     <string name="t_78da9cfd67a3">Spara i Filer…</string>
     <string name="t_344957669d4a">Spara i valv</string>
     <string name="t_d2df5f4a8a7f">Spara det som andra skickar till dig i ett valv, eller avfärda det.</string>
@@ -896,6 +906,7 @@
     <string name="t_b0fb8be6f9f6">Det är ingen konfiguration för en engångskod.</string>
     <string name="t_751d9fd73207">Det är ingen serveradress. Ange en domän, en IP-adress eller ett Tailscale-namn.</string>
     <string name="t_3d0e8cedd0f5">Det är ingen giltig konfiguration för en engångskod.</string>
+    <string name="t_79d2938dcfce">Det är inte den här nyckelns lösenfras.</string>
     <string name="t_9fd694eaf05b">Det där är inte en länk till ett objekt i Plaintext.</string>
     <string name="t_6ffce346294d">Länkens objekt finns inte i dina valv här. Det kan ha raderats eller flyttats, eller så är valvet inte delat med dig.</string>
     <string name="t_7fd1da3f8d4b">Inloggningen har inget användarnamn eller lösenord.</string>
@@ -913,6 +924,7 @@
     <string name="t_93dd243d5ed5">Godkännandesidan nekas nu</string>
     <string name="t_b23803cbd935">Godkännandesidan fungerar igen</string>
     <string name="t_b667139400c0">Koden som den som driver servern har angett, så att ingen annan kan ta över den först.</string>
+    <string name="t_457dd077fdbc">Filen har ingen lösenfras, så alla som öppnar den kan använda nyckeln. Kopian i Plaintext förblir krypterad.</string>
     <string name="t_1c4fd9febc4c">Filen är inte krypterad: alla som öppnar den kan läsa varje lösenord i den. Importera den där du behöver den och radera den sedan.</string>
     <string name="t_a22e8698306b">Objektet återgår till hur det var då. Det som finns nu sparas i dess historik.</string>
     <string name="t_a634e2aa8ae6">Säkerhetsnyckeln avböjde. Försök igen.</string>
@@ -953,6 +965,7 @@
     <string name="t_ea8ff1a98943">Det här Google-kontot har redan en Plaintext-prenumeration. Hantera den bland prenumerationerna i Google Play, eller köp med ett annat Google-konto.</string>
     <string name="t_60a680bf4e99">Det här Google-kontot har redan en Plaintext-prenumeration. Öppna Inställningar → ditt konto igen när det har synkroniserats, eller hantera den i Google Play.</string>
     <string name="t_d03545c86e1f">Det här Google-kontot betalar redan för ett annat Plaintext-konto. Säg först upp den prenumerationen under Hantera prenumeration i det kontot, eller köp med ett annat Google-konto.</string>
+    <string name="t_021d8cacf6bc">Den här RSA-nyckeln är kortare än 2 048 bitar, vilket är för svagt för att användas.</string>
     <string name="t_f995b98e5e34">Det här kontot har redan en prenumeration, eller så väntar en på betalning. Dess abonnemang visas ovan.</string>
     <string name="t_fbb677cc1e39">Kontot är skrivskyddat tills abonnemanget förnyas. Du kan fortfarande läsa och exportera objekt och radera dem för gott, och nya ändringar väntar på den här enheten tills dess. Om det förblir skrivskyddat i 12 månader utan inloggning kan det raderas, tillsammans med de valv som ingen annan använder.</string>
     <string name="t_cbbc671779cd">Det här kontot behöver din säkerhetsnyckel för att logga in på den här enheten.</string>
@@ -974,11 +987,17 @@
     <string name="t_62ec70e39d26">Detta gick ut {date}. Uppdatera det, eller arkivera det om du inte behöver det längre.</string>
     <string name="t_e3bc6c52e238">Detta går ut {date}.</string>
     <string name="t_0bb512910b96">Det här har gått ut.</string>
+    <string name="t_060fa8a03104">Det här är en PuTTY-nyckel. Exportera den från PuTTYgen som en OpenSSH-nyckel.</string>
+    <string name="t_0a095bb8c7b5">Det här är en publik nyckel. Importera den privata: dess fil har samma namn utan .pub.</string>
     <string name="t_aa692e2e5632">Det här är en webbsida i en app, {name}, och Plaintext kan inte kontrollera dess adress. Fyll bara i inloggningen om det är här du använder den.</string>
     <string name="t_26795081276a">Det här är enda gången nyckeln visas. Spara den där agenten körs; den som har den agerar som {name}.</string>
+    <string name="t_0cdbb8fffdea">Det här är inte en Ed25519-, RSA- eller ECDSA-nyckel.</string>
     <string name="t_9d9910c16841">Objektet har ändrats sedan du valde dess fält: välj dem igen.</string>
+    <string name="t_83c499d83b76">Det här objektet har ingen privat nyckel.</string>
     <string name="t_440354122bbf">Objektet finns inte längre här.</string>
     <string name="t_e367f48a898c">Säkerhetsnyckeln har en PIN-kod. Ange den och försök sedan igen.</string>
+    <string name="t_1a99be9c45b5">Den här nyckeln har en lösenfras. Redigera objektet och använd ”Importera nyckel” för att öppna den.</string>
+    <string name="t_b220feec2ec1">Den här nyckeln har en lösenfras. Plaintext använder den en gång, för att öppna nyckeln, och behåller den inte.</string>
     <string name="t_f7ef1f6ecb0a">Säkerhetsnyckeln har redan lagts till i det här kontot.</string>
     <string name="t_21e274d62c24">Den här säkerhetsnyckeln används inte för inloggning på det här kontot. Försök med en annan säkerhetsnyckel.</string>
     <string name="t_0276d74c3f5f">Säkerhetsnyckeln behöver sin PIN-kod. Ange den och försök sedan igen.</string>

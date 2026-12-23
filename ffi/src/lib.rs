@@ -11,7 +11,7 @@ use plaintext_client::plaintext_core::api::{AccountResponse, ApplePurchase, Chan
 use plaintext_client::plaintext_core::crypto::{SecretKey, derive};
 use plaintext_client::plaintext_core::item::{Field, Item, Section};
 use plaintext_client::plaintext_core::{self as core, Account, Content, link, tools};
-use plaintext_client::{Error as ClientError, Http, Pending, Session, SignIn, Step, Transport, import, l10n, now, now_ms};
+use plaintext_client::{Error as ClientError, Http, Pending, Session, SignIn, Step, Transport, import, l10n, now, now_ms, ssh};
 use zeroize::Zeroizing;
 
 uniffi::setup_scaffolding!();
@@ -699,13 +699,16 @@ fn item_data(i: &Item) -> ItemData {
     }
 }
 
+fn section(s: SectionData) -> Section {
+    Section {
+        title: s.title,
+        fields: s.fields.into_iter().map(|f| Field { label: f.label, kind: f.kind, value: f.value, extra: serde_json::from_str(&f.extra_json).unwrap_or_default() }).collect(),
+    }
+}
+
 /// `d` applied onto `base` (the stored item, or a new one): everything the
 /// record doesn't carry is kept from `base`.
 fn apply(base: &Item, d: ItemData) -> Item {
-    let sections = d.sections.into_iter().map(|s| Section {
-        title: s.title,
-        fields: s.fields.into_iter().map(|f| Field { label: f.label, kind: f.kind, value: f.value, extra: serde_json::from_str(&f.extra_json).unwrap_or_default() }).collect(),
-    });
     let next = Item {
         kind: d.kind,
         title: d.title,
@@ -716,7 +719,7 @@ fn apply(base: &Item, d: ItemData) -> Item {
         totp: d.totp,
         notes: d.notes,
         conceal_notes: d.conceal_notes,
-        sections: sections.collect(),
+        sections: d.sections.into_iter().map(section).collect(),
         tags: d.tags,
         favorite: d.favorite,
         archived: d.archived,
@@ -1483,6 +1486,95 @@ pub fn wifi_code(item: ItemData) -> Option<WifiCode> {
         core::wifi::Code::Text(text) => WifiCode::Code { text },
         core::wifi::Code::Enterprise => WifiCode::Enterprise,
     })
+}
+
+// ---------- SSH keys (DESIGN "SSH keys") ----------
+
+#[derive(uniffi::Enum, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SshKeyKind {
+    Ed25519,
+    Rsa3072,
+    Rsa4096,
+}
+
+/// What `ssh_import` made of a file.
+#[derive(uniffi::Enum, Clone, Debug, PartialEq)]
+pub enum SshImport {
+    /// The private key as an OpenSSH file without a passphrase, for `ssh_fill`.
+    Key { private_key: String },
+    /// Ask for the passphrase (again, when the one given was `wrong`).
+    Passphrase { wrong: bool },
+    /// Why it can't be used, in English (the app shows it through its lookup).
+    Refused { why: String },
+}
+
+/// What an item shows of its SSH key beyond its own fields.
+#[derive(uniffi::Record, Clone, Debug, PartialEq)]
+pub struct SshShown {
+    /// Worked out from the private key, where the item doesn't have it.
+    pub public_key: Option<String>,
+    pub fingerprint: Option<String>,
+    /// What to call the private key's file: `id_ed25519`.
+    pub file_name: String,
+}
+
+/// A new private key as an OpenSSH file. RSA takes a second or more: call it off the main thread.
+#[uniffi::export]
+pub fn ssh_generate(kind: SshKeyKind) -> String {
+    let key = ssh::generate(match kind {
+        SshKeyKind::Ed25519 => ssh::Kind::Ed25519,
+        SshKeyKind::Rsa3072 => ssh::Kind::Rsa3072,
+        SshKeyKind::Rsa4096 => ssh::Kind::Rsa4096,
+    });
+    key.private().to_string()
+}
+
+/// A private key's file in any format, opened with its passphrase if it has one ("" until asked). A passphrase is made
+/// slow to try: call it off the main thread.
+#[uniffi::export]
+pub fn ssh_import(text: String, passphrase: String) -> SshImport {
+    let (text, passphrase) = (Zeroizing::new(text), Zeroizing::new(passphrase));
+    match ssh::Key::import(&text, &passphrase) {
+        Ok(k) => SshImport::Key { private_key: k.private().to_string() },
+        Err(ssh::Refused::Passphrase) => SshImport::Passphrase { wrong: false },
+        Err(ssh::Refused::WrongPassphrase) => SshImport::Passphrase { wrong: true },
+        Err(ssh::Refused::Why(why)) => SshImport::Refused { why: why.into() },
+    }
+}
+
+/// `item` with `private_key` (`ssh_generate`'s or `ssh_import`'s) in its field at `section`, `field`, and the public key
+/// and fingerprint next to it. `was` is what that field held when the key was asked for: if the field moved meanwhile it's
+/// found by that, and if it's gone or was changed the item comes back as it is.
+#[uniffi::export]
+pub fn ssh_fill(item: ItemData, section: u32, field: u32, was: String, private_key: String) -> ItemData {
+    let (was, private_key) = (Zeroizing::new(was), Zeroizing::new(private_key));
+    let mut it = sections_of(&item);
+    if let Ok(key) = ssh::Key::parse(&private_key) {
+        ssh::fill(&mut it, Some((section as usize, field as usize, &was)), &key);
+    }
+    ItemData { sections: item_data(&it).sections, ..item }
+}
+
+/// `SshShown`, for an item with a private key that can be read.
+#[uniffi::export]
+pub fn ssh_shown(item: ItemData) -> Option<SshShown> {
+    let s = ssh::shown(&sections_of(&item))?;
+    Some(SshShown { public_key: s.public, fingerprint: s.fingerprint, file_name: s.file_name.into() })
+}
+
+/// An item's private key as an OpenSSH file, without a passphrase.
+#[uniffi::export]
+pub fn ssh_file(item: ItemData) -> Option<String> {
+    Some(ssh::Key::of(&sections_of(&item))?.ok()?.private().to_string())
+}
+
+/// An item with `d`'s kind and sections, just as they are (`apply` drops a section with nothing in it).
+fn sections_of(d: &ItemData) -> Item {
+    Item {
+        kind: d.kind.clone(),
+        sections: d.sections.iter().cloned().map(section).collect(),
+        ..Default::default()
+    }
 }
 
 // ---------- Servers ----------

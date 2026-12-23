@@ -1,7 +1,7 @@
 // The web app's main flows in one browser, against a fresh server (see run.sh).
 //   node flows.mjs chrome|firefox|webkit <server> <shots dir> <the app on another origin> <docs/ as GitHub Pages serves it>
 import { chromium, firefox, webkit } from 'playwright-core'
-import { closeSync, ftruncateSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, closeSync, ftruncateSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createHash, randomBytes } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { crc32, deflateRawSync } from 'node:zlib'
@@ -199,6 +199,7 @@ try {
   check(await page.locator('.row', { hasText: `Plaintext (${HOST})` }).isVisible(), 'the account’s own login is in the vault')
   // One item is always selected beside the list (UI.md "Desktop selection"), and typing outside a field goes to the
   // search, which Escape clears (UI.md "Keyboard-first").
+  await page.locator('.item h2').first().waitFor()
   check((await page.locator('.row.on').count()) === 1 && (await page.locator('.item h2').count()) === 1, 'one item is selected and shown beside the list')
   await page.locator('.row').first().focus()
   await page.keyboard.type('pl')
@@ -1842,6 +1843,92 @@ try {
   await shot(al, '23e-wifi-code')
   await al.getByRole('button', { name: 'Hide QR code' }).click()
   check(!(await al.getByRole('img', { name: 'Wi-Fi QR code' }).count()), 'and Hide QR code takes it away')
+  // SSH keys: generated (Ed25519 by the core, RSA by the browser), imported with a passphrase from a file, and saved as one.
+  {
+    const ssh = (...args) => execFileSync('ssh-keygen', args, { encoding: 'utf8' })
+    const keyFile = join(cliHome, 'id_web'), saved = join(cliHome, 'saved')
+    const editor = al.locator('form.editor')
+    const box = (label) => editor.getByRole('textbox', { name: label, exact: true })
+    /** The public key and fingerprint in the editor are what ssh-keygen works out from the private key beside them. */
+    const agrees = async (what) => {
+      writeFileSync(saved, await box('Private key').inputValue(), { mode: 0o600 })
+      const [mine, print] = [await box('Public key').inputValue(), await box('Fingerprint').inputValue()]
+      const theirs = ssh('-y', '-f', saved).trim().split(' ').slice(0, 2).join(' ')
+      check(mine.split(' ').slice(0, 2).join(' ') === theirs && ssh('-l', '-f', saved).split(' ')[1] === print, what)
+    }
+    await al.getByRole('button', { name: /New item/ }).first().click()
+    await editor.locator('select').first().selectOption('ssh_key')
+    await editor.getByLabel('Title').fill('Deploy key')
+    await editor.getByRole('button', { name: 'Generate key' }).click()
+    await al.waitForFunction(() => document.querySelector('form.editor textarea.mono')?.value.includes('OPENSSH'))
+    await agrees('Generate key fills an Ed25519 key, its public key and fingerprint')
+    await editor.getByLabel('Type of key').selectOption('3072')
+    const before = await box('Private key').inputValue()
+    await editor.getByRole('button', { name: 'Generate key' }).press('Enter')
+    await al.waitForFunction((was) => ![was, ''].includes(document.querySelector('form.editor textarea.mono')?.value), before, { timeout: 60_000 })
+    check((await box('Public key').inputValue()).startsWith('ssh-rsa '), 'and an RSA one')
+    check(await editor.getByRole('button', { name: 'Generate key' }).evaluate((e) => e === document.activeElement), 'and leaves the focus on its button')
+    await agrees('ssh-keygen reads it too')
+    // A key typed while one is being made stays.
+    await al.evaluate(() => {
+      const make = crypto.subtle.generateKey.bind(crypto.subtle)
+      window.made = new Promise((done) => (crypto.subtle.generateKey = async (...a) => { const k = await make(...a); setTimeout(done, 500); return k }))
+    })
+    await editor.getByLabel('Type of key').selectOption('3072')
+    await editor.getByRole('button', { name: 'Generate key' }).click()
+    await box('Private key').fill('mine')
+    check(await al.getByRole('button', { name: 'Save', exact: true }).isDisabled(), 'Save waits for a key being made')
+    await al.evaluate(() => window.made)
+    check(await box('Private key').evaluate((e) => e === document.activeElement), 'and whoever was typing stays in that field')
+    check((await box('Private key').inputValue()) === 'mine', 'a key that comes late doesn’t replace what was typed meanwhile')
+    // Nor does one that comes after its button was drawn anew, a field having gone meanwhile, get lost.
+    await box('Private key').fill('')
+    await editor.getByLabel('Type of key').selectOption('3072')
+    await al.evaluate(() => (window.first = document.querySelector('form.editor .ssh-tools')))
+    await editor.getByRole('button', { name: 'Generate key' }).press('Enter')
+    await editor.getByRole('button', { name: 'Remove Fingerprint' }).press('Enter')
+    check(await al.evaluate(() => !window.first.isConnected), 'removing a field draws the sections anew')
+    await al.waitForFunction(() => document.querySelector('form.editor textarea.mono')?.value.includes('OPENSSH'), null, { timeout: 60_000 })
+    await agrees('and a key made meanwhile still lands')
+    ssh('-q', '-t', 'ed25519', '-N', 'open sesame', '-C', 'laptop', '-f', keyFile)
+    await editor.getByRole('button', { name: 'Import key' }).press('Enter') // WebKit's buttons take no focus from a click
+    const im = al.locator('dialog[open]').last()
+    await im.getByLabel('Private key').fill(readFileSync(`${keyFile}.pub`, 'utf8'))
+    await im.getByRole('button', { name: 'Import', exact: true }).click()
+    await im.getByText('This is a public key.').waitFor()
+    await im.locator('input[type=file]').setInputFiles(keyFile)
+    await im.getByLabel('Passphrase').fill('sesame')
+    await im.getByRole('button', { name: 'Import', exact: true }).click()
+    await im.getByText("That isn't this key's passphrase.").waitFor()
+    await shot(al, '23f-ssh-import')
+    await im.getByLabel('Passphrase').fill('open sesame')
+    await im.getByLabel('Passphrase').press('Enter')
+    await im.waitFor({ state: 'detached' })
+    check((await box('Public key').inputValue()) === readFileSync(`${keyFile}.pub`, 'utf8').trim(), 'Import key says why it can’t, asks for the passphrase and takes the right one')
+    check(await editor.getByRole('button', { name: 'Import key' }).evaluate((e) => e === document.activeElement), 'and leaves the focus on Import key')
+    // A key saved behind its passphrase: Import key opens that one.
+    await box('Private key').fill(readFileSync(keyFile, 'utf8'))
+    await editor.getByRole('button', { name: 'Import key' }).click()
+    await im.getByLabel('Passphrase').fill('open sesame')
+    await im.getByLabel('Passphrase').press('Enter')
+    await im.waitFor({ state: 'detached' })
+    check((await box('Fingerprint').inputValue()) === ssh('-l', '-f', `${keyFile}.pub`).split(' ')[1], 'and opens a key that was saved with one')
+    await agrees('without it from then on')
+    // An item with only its private key shows the rest, and saves it as a file.
+    await box('Public key').fill('')
+    await box('Fingerprint').fill('')
+    await shot(al, '23g-ssh-editor')
+    await al.getByRole('button', { name: 'Save', exact: true }).click()
+    await al.locator('.item h2', { hasText: 'Deploy key' }).waitFor()
+    check(await al.locator('.item').getByText(readFileSync(`${keyFile}.pub`, 'utf8').split(' ')[1]).isVisible(), 'an item with only a private key shows its public key')
+    await shot(al, '23h-ssh-item')
+    await al.getByRole('button', { name: 'Save private key…' }).click()
+    const [out] = await Promise.all([al.waitForEvent('download'), al.locator('dialog[open]').getByRole('button', { name: 'Save file' }).click()])
+    rmSync(saved)
+    await out.saveAs(saved)
+    chmodSync(saved, 0o600)
+    check(out.suggestedFilename() === 'id_ed25519' && ssh('-y', '-f', saved).split(' ')[1] === readFileSync(`${keyFile}.pub`, 'utf8').split(' ')[1], 'Save private key… gives a file ssh-keygen reads')
+  }
   // Neither page runs inside another one (GitHub Pages sends no frame-ancestors): a page elsewhere framing them gets nothing.
   // From a secure page (another local origin), as an attacker's https:// page would be.
   const framer = await newPage(vctx)

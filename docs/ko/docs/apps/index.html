@@ -164,7 +164,7 @@ alias ssh=/mnt/c/Windows/System32/OpenSSH/ssh.exe</code></pre>
 <li>Plaintext는 키를 쓸 때마다 묻거나, 잠길 때까지 키마다 한 번 묻거나, 아예 묻지 않을 수 있어요. 물을 때는 키 이름, 키를 요청한 프로그램, 로그인하는 사용자를 알려줘요.</li>
 <li>에이전트 포워딩(<code>ssh -A</code>)으로 연결하면 서버도 서명을 요청할 수 있어요. OpenSSH 8.9 이상을 쓰면 Plaintext는 이런 요청을 항상 물어보고 어디에서 왔는지도 알려줘요.</li>
 <li>서버는 키를 여섯 개 정도 받으면 연결을 끊는 경우가 많으니, 이 컴퓨터에서 쓰지 않는 키는 끄세요.</li>
-<li>Ed25519, ECDSA 키와 2,048비트 이상의 RSA 키를 쓸 수 있어요. 암호 문구가 있는 키는 쓸 수 없고, 설정에서 해당 키 옆에 그렇게 표시돼요. <code>ssh-keygen -p -f FILE</code>은 키 사본에서 암호 문구를 없애요. 키를 보관함에 넣은 다음에는 그 사본을 삭제해도 돼요.</li>
+<li>Ed25519, ECDSA 키와 2,048비트 이상의 RSA 키를 쓸 수 있어요. SSH 키 항목의 편집 화면에서 <em>키 생성</em>은 새 키를 만들고, <em>키 가져오기</em>는 파일에서 키를 읽어요. 그 키에 암호 문구가 있으면 Plaintext가 키를 열 때 한 번만 묻고 보관하지 않아요.</li>
 <li>Plaintext가 잠겨 있으면 잠금 해제할 수 있도록 창이 열리고, <code>ssh</code>는 기다려요. Plaintext가 실행 중이 아니면 <code>ssh</code>는 Plaintext 없이 계속 진행해요.</li>
 </ul>
 <h3 id="ssh-commits">Git 커밋에 서명하기</h3>

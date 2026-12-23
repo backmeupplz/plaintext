@@ -3393,6 +3393,127 @@ export function sealForKey(session_state, output, cred) {
 }
 
 /**
+ * An item's (JSON) private key as an OpenSSH file, without a passphrase.
+ * @param {string} item
+ * @returns {string | undefined}
+ */
+export function sshFile(item) {
+    const ptr0 = passStringToWasm0(item, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.sshFile(ptr0, len0);
+    let v2;
+    if (ret[0] !== 0) {
+        v2 = getStringFromWasm0(ret[0], ret[1]);
+        wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+    }
+    return v2;
+}
+
+/**
+ * An item (JSON) with `key` (`sshImport`'s or `sshGenerate`'s) in its field at `section`, `field`, and the public key and
+ * fingerprint next to it. `was` is what that field held when the key was asked for: if the field moved meanwhile it's found
+ * by that, and if it's gone or was changed the item comes back as it is.
+ * @param {string} item
+ * @param {number} section
+ * @param {number} field
+ * @param {string} was
+ * @param {string} key
+ * @returns {string | undefined}
+ */
+export function sshFill(item, section, field, was, key) {
+    const val4 = +section;
+    const val5 = +field;
+    let ptr0, len0, ptr1, len1, ptr2, len2;
+    try {
+        ptr0 = passStringToWasm0(item, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passStringToWasm0(was, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len1 = WASM_VECTOR_LEN;
+        ptr2 = passStringToWasm0(key, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len2 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+        throw e;
+    }
+    const ret = wasm.sshFill(ptr0, len0, val4, val5, ptr1, len1, ptr2, len2);
+    let v6;
+    if (ret[0] !== 0) {
+        v6 = getStringFromWasm0(ret[0], ret[1]);
+        wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+    }
+    return v6;
+}
+
+/**
+ * A new Ed25519 key as an OpenSSH file. RSA comes from the browser (web/core.js): made here it would hold the page up for
+ * seconds.
+ * @returns {string}
+ */
+export function sshGenerate() {
+    let deferred1_0;
+    let deferred1_1;
+    try {
+        const ret = wasm.sshGenerate();
+        deferred1_0 = ret[0];
+        deferred1_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+    }
+}
+
+/**
+ * A private key in any format, opened with its passphrase if it has one ("" until asked), as JSON: `{key}` (an OpenSSH
+ * file without a passphrase), `{passphrase: "needed" | "wrong"}` or `{error}`.
+ * @param {string} text
+ * @param {string} passphrase
+ * @returns {string}
+ */
+export function sshImport(text, passphrase) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(text, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(passphrase, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.sshImport(ptr0, len0, ptr1, len1);
+        deferred3_0 = ret[0];
+        deferred3_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+    }
+}
+
+/**
+ * What an item (JSON) shows of its SSH key beyond its own fields, as JSON: `{public, fingerprint, file}`, the first two
+ * null where the item has them. Null without a private key that can be read.
+ * @param {string} item
+ * @returns {string | undefined}
+ */
+export function sshShown(item) {
+    const ptr0 = passStringToWasm0(item, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.sshShown(ptr0, len0);
+    let v2;
+    if (ret[0] !== 0) {
+        v2 = getStringFromWasm0(ret[0], ret[1]);
+        wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+    }
+    return v2;
+}
+
+/**
  * Estimated strength in bits, for the meter.
  * @param {string} password
  * @returns {number}
@@ -3662,7 +3783,7 @@ function __wbg_get_imports() {
             return ret;
         },
         __wbindgen_generic_0000000000000001: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 73, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 84, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
             const ret = makeMutClosure(arg0, arg1, wasm_bindgen_8b2cccb8a4205336___convert__closures_____invoke___wasm_bindgen_8b2cccb8a4205336___JsValue__core_6a51abefd5362b2___result__Result_____wasm_bindgen_8b2cccb8a4205336___JsError___true_);
             return ret;
         },

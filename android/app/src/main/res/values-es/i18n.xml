@@ -247,6 +247,7 @@
     <string name="t_889a9cca7b59">Duplicados</string>
     <string name="t_212a304f67fc">Cada uno sirve para iniciar sesión una vez en lugar de tu llave de seguridad. Anótalos ahora y guárdalos lejos de tus llaves de seguridad: no se volverán a mostrar.</string>
     <string name="t_d68f88450b31">Cada vez que se inicia, espera a que lo permitas en tu Bandeja de entrada</string>
+    <string name="t_9cc2cae2104f">Ed25519 (recomendado)</string>
     <string name="t_5301648dcf6b">Editar</string>
     <string name="t_18466dfaa7f0">Editar y eliminar</string>
     <string name="t_978e8c33224d">Editado</string>
@@ -301,6 +302,8 @@
     <string name="t_50df436e74d9">Se dieron más bóvedas a {name}</string>
     <string name="t_3515f158b978">Generar una contraseña</string>
     <string name="t_e147cd52f39d">Generar un nombre de usuario</string>
+    <string name="t_937129af9b23">Generar clave</string>
+    <string name="t_8d6873375773">Generando</string>
     <string name="t_f94060d5d7a3">Historial del generador</string>
     <string name="t_b33dbbe0b6fd">Obtener el icono de cada sitio desde el propio sitio. Esos sitios, y tu red, pueden ver en cuáles tienes cuenta.</string>
     <string name="t_c846258109b1">Dar acceso</string>
@@ -340,6 +343,7 @@
     <string name="t_6a5c9a451744">Importar desde otra app</string>
     <string name="t_2f48dcac36fd">Importar en {name}</string>
     <string name="t_5d91aca40b34">Importar en {name}…</string>
+    <string name="t_218ad31169a7">Importar clave</string>
     <plurals name="t_3a9928df1622">
         <item quantity="one">Se importó {n} elemento.</item>
         <item quantity="other">Se importaron {n} elementos.</item>
@@ -584,6 +588,7 @@
     <string name="t_8bd4eac13adf">Llave de acceso para {site} añadida</string>
     <string name="t_135d13c07aec">Llave de acceso para {site} eliminada</string>
     <string name="t_caab7827ab32">Llaves de acceso</string>
+    <string name="t_89950c9c18f1">Frase de contraseña</string>
     <string name="t_d5ed1ca0e308">Pasaporte</string>
     <string name="t_0104e8a18033">Pasaportes</string>
     <string name="t_8be3c943b160">Contraseña</string>
@@ -596,6 +601,7 @@
     <string name="t_80d197979567">Contraseñas y nombres de usuario que generaste y usaste en los últimos 30 días. Se quedan en este dispositivo.</string>
     <string name="t_1566773e27c7">Pega un enlace otpauth:// o la clave de configuración</string>
     <string name="t_a390184f4f10">Pega el código de invitación</string>
+    <string name="t_239f0e3e0595">Pega la clave privada o elige su archivo.</string>
     <string name="t_96facb0637ff">Pagar en {host}</string>
     <string name="t_14c86294b8c1">Paga por tu familia o tu equipo</string>
     <string name="t_190337834e59">Paga por tu familia o tu equipo: una persona paga el plan de todos y nadie puede ver los elementos de los demás.</string>
@@ -617,6 +623,8 @@
     <string name="t_dfba356bbf35">Plaintext consulta a Have I Been Pwned por cada contraseña. Solo salen de este dispositivo los 5 primeros caracteres de su hash, nunca la contraseña.</string>
     <string name="t_1b688ab554ea">Plaintext no puede importar ese tipo de archivo.</string>
     <string name="t_b75b027fd063">Plaintext no puede crear el tipo de llave de acceso que pide este sitio.</string>
+    <string name="t_754e72fbecc3">Plaintext no puede abrir este tipo de protección con frase de contraseña. Guarda una copia sin frase de contraseña y luego importa esa copia.</string>
+    <string name="t_003379f1f7f8">Plaintext no puede leer esta clave privada.</string>
     <string name="t_290acb286f2f">Plaintext no puede leer esta solicitud de inicio de sesión.</string>
     <string name="t_330ab93eb453">Plaintext no pudo crear una llave de acceso.</string>
     <string name="t_69bdcbcc4570">Plaintext no pudo guardar una credencial de esta cuenta en tu bóveda de la cuenta. Puedes añadirla tú.</string>
@@ -716,7 +724,9 @@
     <string name="t_efc007a393f6">Guardar</string>
     <string name="t_cb2425a779bc">Guardar como PDF</string>
     <string name="t_97ff73fee01c">Guardar archivo…</string>
+    <string name="t_dce547332da6">Guardar clave privada…</string>
     <string name="t_1930c007dc79">Guardar el kit de emergencia como PDF</string>
+    <string name="t_15ccf9594eb3">¿Guardar la clave privada como archivo?</string>
     <string name="t_78da9cfd67a3">Guardar en Archivos…</string>
     <string name="t_344957669d4a">Guardar en la bóveda</string>
     <string name="t_d2df5f4a8a7f">Guarda en una bóveda lo que te envíen otras personas, o descártalo.</string>
@@ -896,6 +906,7 @@
     <string name="t_b0fb8be6f9f6">Eso no es una configuración de código de un solo uso.</string>
     <string name="t_751d9fd73207">Esa no es la dirección de un servidor. Escribe un dominio, una dirección IP o un nombre de Tailscale.</string>
     <string name="t_3d0e8cedd0f5">Esa no es una configuración válida de código de un solo uso.</string>
+    <string name="t_79d2938dcfce">Esa no es la frase de contraseña de esta clave.</string>
     <string name="t_9fd694eaf05b">Eso no es un enlace a un elemento de Plaintext.</string>
     <string name="t_6ffce346294d">El elemento de ese enlace no está en tus bóvedas aquí. Puede que se haya eliminado o movido, o que su bóveda no esté compartida contigo.</string>
     <string name="t_7fd1da3f8d4b">Esa credencial no tiene nombre de usuario ni contraseña.</string>
@@ -913,6 +924,7 @@
     <string name="t_93dd243d5ed5">La página de aprobación ahora está rechazada</string>
     <string name="t_b23803cbd935">La página de aprobación vuelve a funcionar</string>
     <string name="t_b667139400c0">El código que fijó quien gestiona este servidor, para que nadie más pueda reclamarlo antes.</string>
+    <string name="t_457dd077fdbc">El archivo no tiene frase de contraseña, así que cualquiera que lo abra puede usar la clave. La copia que está en Plaintext sigue cifrada.</string>
     <string name="t_1c4fd9febc4c">El archivo no está cifrado: cualquiera que lo abra puede leer todas las contraseñas que contiene. Impórtalo donde lo necesites y luego elimínalo.</string>
     <string name="t_a22e8698306b">El elemento vuelve a como estaba entonces. Su estado actual se queda en su historial.</string>
     <string name="t_a634e2aa8ae6">La llave de seguridad no lo aceptó. Vuelve a intentarlo.</string>
@@ -953,6 +965,7 @@
     <string name="t_ea8ff1a98943">Esta cuenta de Google ya tiene una suscripción a Plaintext. Gestiónala en las suscripciones de Google Play o compra con otra cuenta de Google.</string>
     <string name="t_60a680bf4e99">Esta cuenta de Google ya tiene una suscripción a Plaintext. Vuelve a abrir Configuración → tu cuenta cuando se haya sincronizado, o gestiónala en Google Play.</string>
     <string name="t_d03545c86e1f">Esta cuenta de Google ya paga otra cuenta de Plaintext. Primero cancela esa suscripción en Gestionar suscripción, dentro de esa cuenta, o compra con otra cuenta de Google.</string>
+    <string name="t_021d8cacf6bc">Esta clave RSA tiene menos de 2.048 bits y es demasiado débil para usarla.</string>
     <string name="t_f995b98e5e34">Esta cuenta ya tiene una suscripción, o hay una pendiente de pago. Su plan aparece arriba.</string>
     <string name="t_fbb677cc1e39">Esta cuenta es de solo lectura hasta que se renueve su plan. Aún puedes leer y exportar elementos y eliminarlos definitivamente, y los cambios nuevos esperan en este dispositivo hasta entonces. Si sigue en solo lectura durante 12 meses sin ningún inicio de sesión, puede eliminarse, junto con las bóvedas que nadie más usa.</string>
     <string name="t_cbbc671779cd">Esta cuenta necesita tu llave de seguridad para iniciar sesión en este dispositivo.</string>
@@ -974,11 +987,17 @@
     <string name="t_62ec70e39d26">Esto caducó el {date}. Actualízalo, o archívalo si ya no lo necesitas.</string>
     <string name="t_e3bc6c52e238">Esto caduca el {date}.</string>
     <string name="t_0bb512910b96">Esto caducó.</string>
+    <string name="t_060fa8a03104">Esta es una clave de PuTTY. Expórtala desde PuTTYgen como clave de OpenSSH.</string>
+    <string name="t_0a095bb8c7b5">Esta es una clave pública. Importa la privada: su archivo tiene el mismo nombre, sin .pub.</string>
     <string name="t_aa692e2e5632">Esta es una página web dentro de una app, {name}, y Plaintext no puede comprobar su dirección. Rellena la credencial solo si es aquí donde la usas.</string>
     <string name="t_26795081276a">Esta es la única vez que se muestra. Guárdala donde se ejecuta el agente; cualquiera que la tenga actúa como {name}.</string>
+    <string name="t_0cdbb8fffdea">Esta no es una clave Ed25519, RSA ni ECDSA.</string>
     <string name="t_9d9910c16841">Este elemento cambió después de que eligieras sus campos: vuelve a elegirlos.</string>
+    <string name="t_83c499d83b76">Este elemento no tiene clave privada.</string>
     <string name="t_440354122bbf">Este elemento ya no está aquí.</string>
     <string name="t_e367f48a898c">Esta llave de seguridad tiene PIN. Escríbelo y vuelve a intentarlo.</string>
+    <string name="t_1a99be9c45b5">Esta clave tiene una frase de contraseña. Edita el elemento y usa “Importar clave” para abrirla.</string>
+    <string name="t_b220feec2ec1">Esta clave tiene una frase de contraseña. Plaintext la usa una vez, para abrir la clave, y no la guarda.</string>
     <string name="t_f7ef1f6ecb0a">Esta llave de seguridad ya está añadida a esta cuenta.</string>
     <string name="t_21e274d62c24">Esta llave de seguridad no es una de las que usa esta cuenta para iniciar sesión. Prueba con otra.</string>
     <string name="t_0276d74c3f5f">Esta llave de seguridad necesita su PIN. Escríbelo y vuelve a intentarlo.</string>

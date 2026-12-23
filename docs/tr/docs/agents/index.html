@@ -135,6 +135,7 @@ plaintext inject -i config.tpl -o config.yml       <span class="c"># {{ pt://Inf
 <tr><th scope="row"><code>run_with_secrets</code></th><td>Sırları ortamına koyarak bir komut çalıştırır; sırların düz, base64 ve yüzde kodlamalı biçimleri çıktıdan temizlenir.</td></tr>
 <tr><th scope="row"><code>generate_password</code></th><td>Bir parola oluşturur ve döndürür.</td></tr>
 <tr><th scope="row"><code>create_item</code></th><td>Yeni bir giriş bilgisi kaydeder; <code>generate=true</code> ile modelin hiçbir zaman görmediği, oluşturulmuş bir parola saklar.</td></tr>
+<tr><th scope="row"><code>create_ssh_key</code></th><td>Bir SSH anahtarı oluşturup bir kasaya kaydeder; model açık anahtarı, parmak izini ve bir <code>pt://</code> referansını alır, özel anahtarı asla almaz.</td></tr>
 <tr><th scope="row"><code>create_wallet</code></th><td>Bir kripto cüzdanı (EVM, Bitcoin, Solana, TON ve 16 zincir daha) oluşturup bir kasaya kaydeder; model cüzdanın adreslerini ve bir <code>pt://</code> referansını alır, kurtarma ifadesini ya da bir anahtarı asla almaz.</td></tr>
 <tr><th scope="row"><code>list_tags</code>, <code>rename_tag</code>, <code>remove_tag</code></th><td>Her etiketi kaç öğede bulunduğuyla birlikte listeler; ajanın düzenleme yetkisi olan yerlerde bir etiketi tüm öğelerde yeniden adlandırır (var olan bir etiketin adını verirseniz ikisi birleşir) ya da kaldırır.</td></tr>
 <tr><th scope="row"><code>find_duplicates</code></th><td>Yinelenen gibi görünen öğeleri hiçbir değer göstermeden bulur.</td></tr>

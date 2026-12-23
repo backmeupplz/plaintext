@@ -70,6 +70,38 @@ fn item_commands_end_to_end() {
         ok(&url, &key, &["rm", t]);
     }
 
+    // SSH keys: made without being shown, their public half printed; saved as a file, once; and imported.
+    let dir = testdir::dir().join(format!("plaintext-keys-{}", hex::encode(plaintext_client::plaintext_core::crypto::random::<8>())));
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("id_ed25519");
+    let at = file.to_str().unwrap();
+    let out = ok(&url, &key, &["add", "Deploy", "--kind", "ssh_key", "--vault", "Home", "--generate"]);
+    assert!(out.contains("ssh-ed25519 ") && out.contains("SHA256:") && !out.contains("PRIVATE"), "{out}");
+    let public = ok(&url, &key, &["ssh-key", "Deploy"]);
+    assert!(out.contains(public.trim()) && ok(&url, &key, &["get", "Deploy"]).contains(public.trim()), "{public}");
+    assert!(ok(&url, &key, &["ssh-key", "Deploy", "--save", at]).contains("no passphrase"));
+    #[cfg(unix)]
+    assert_eq!(std::os::unix::fs::PermissionsExt::mode(&std::fs::metadata(&file).unwrap().permissions()) & 0o777, 0o600);
+    assert!(!cli(&url, &key, &["ssh-key", "Deploy", "--save", at]).0, "never over a file");
+    let out = ok(&url, &key, &["add", "Copy", "--vault", "Home", "--import-key", at]);
+    assert!(out.contains(public.trim()), "{out}");
+    let copy = find(&mut alice, &home, "Copy").unwrap();
+    assert_eq!((copy.kind.as_str(), copy.field("Public key")), ("ssh_key", Some(public.trim())));
+    // Another key takes its place, with the earlier one in the item's history.
+    assert!(ok(&url, &key, &["edit", "Copy", "--generate", "--key-type", "rsa-3072"]).contains("ssh-rsa "));
+    assert_eq!(find(&mut alice, &home, "Copy").unwrap().history.len(), 1);
+    // A new password in an item that also has a key says nothing of the key.
+    assert!(ok(&url, &key, &["add", "Box", "--vault", "Home", "--kind", "server", "--import-key", at]).contains(public.trim()));
+    assert!(!ok(&url, &key, &["edit", "Box", "--generate"]).contains("ssh-"));
+    std::fs::write(&file, "ssh-ed25519 AAAA").unwrap();
+    let (done, out) = cli(&url, &key, &["edit", "Copy", "--import-key", at]);
+    assert!(!done && out.contains("public key"), "{out}");
+    assert!(!cli(&url, &key, &["add", "Login", "--vault", "Home", "--kind", "login", "--generate", "--key-type", "ed25519"]).0);
+    std::fs::remove_dir_all(&dir).unwrap();
+    for t in ["Deploy", "Copy", "Box"] {
+        ok(&url, &key, &["rm", t]);
+    }
+
     // A kind's fields fill in by label, keeping their kind; Section/label makes a section.
     ok(&url, &key, &["add", "Visa", "--vault", "Work", "--kind", "card", "--field", "Number=4111111111111111", "--field", "Bank/Phone=555", "--tag", "money"]);
     let visa = find(&mut alice, &work, "Visa").unwrap();

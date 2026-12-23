@@ -242,6 +242,7 @@
     <string name="t_889a9cca7b59">重複項目</string>
     <string name="t_212a304f67fc">每個復原碼可代替你的安全金鑰登入一次。請現在就把它們寫下來，並和安全金鑰分開存放：它們不會再顯示。</string>
     <string name="t_d68f88450b31">每次啟動時，它都會等你在收件匣中允許</string>
+    <string name="t_9cc2cae2104f">Ed25519（建議）</string>
     <string name="t_5301648dcf6b">編輯</string>
     <string name="t_18466dfaa7f0">編輯和刪除</string>
     <string name="t_978e8c33224d">已編輯</string>
@@ -296,6 +297,8 @@
     <string name="t_50df436e74d9">已給 {name} 更多保險庫</string>
     <string name="t_3515f158b978">產生密碼</string>
     <string name="t_e147cd52f39d">產生使用者名稱</string>
+    <string name="t_937129af9b23">產生金鑰</string>
+    <string name="t_8d6873375773">正在產生</string>
     <string name="t_f94060d5d7a3">產生器記錄</string>
     <string name="t_b33dbbe0b6fd">從各個網站取得它的圖示。這些網站和你的網路都能看到你在哪些網站有帳號。</string>
     <string name="t_c846258109b1">授予存取權</string>
@@ -335,6 +338,7 @@
     <string name="t_6a5c9a451744">從其他應用程式匯入</string>
     <string name="t_2f48dcac36fd">匯入到 {name}</string>
     <string name="t_5d91aca40b34">匯入到 {name}…</string>
+    <string name="t_218ad31169a7">匯入金鑰</string>
     <plurals name="t_3a9928df1622">
         <item quantity="other">已匯入 {n} 個項目。</item>
     </plurals>
@@ -572,6 +576,7 @@
     <string name="t_8bd4eac13adf">已新增 {site} 的密碼金鑰</string>
     <string name="t_135d13c07aec">已移除 {site} 的密碼金鑰</string>
     <string name="t_caab7827ab32">密碼金鑰</string>
+    <string name="t_89950c9c18f1">密語（passphrase）</string>
     <string name="t_d5ed1ca0e308">護照</string>
     <string name="t_0104e8a18033">護照</string>
     <string name="t_8be3c943b160">密碼</string>
@@ -584,6 +589,7 @@
     <string name="t_80d197979567">你在過去 30 天內產生並使用過的密碼和使用者名稱。它們只會留在這台裝置上。</string>
     <string name="t_1566773e27c7">貼上 otpauth:// 連結或設定金鑰</string>
     <string name="t_a390184f4f10">貼上邀請碼</string>
+    <string name="t_239f0e3e0595">貼上私密金鑰，或選擇它的檔案。</string>
     <string name="t_96facb0637ff">在 {host} 付款</string>
     <string name="t_14c86294b8c1">為家人或團隊付費</string>
     <string name="t_190337834e59">為家人或團隊付費：由一個人支付所有人的方案費用，而且誰都看不到別人的項目。</string>
@@ -604,6 +610,8 @@
     <string name="t_dfba356bbf35">Plaintext 會向 Have I Been Pwned 查詢每組密碼。離開這台裝置的只有密碼雜湊值的前 5 個字元，絕不會是密碼本身。</string>
     <string name="t_1b688ab554ea">Plaintext 無法匯入這種類型的檔案。</string>
     <string name="t_b75b027fd063">Plaintext 無法建立這個網站要求的那種密碼金鑰。</string>
+    <string name="t_754e72fbecc3">Plaintext 無法開啟這種密語保護。請儲存一份沒有密語的副本，然後匯入該副本。</string>
+    <string name="t_003379f1f7f8">Plaintext 無法讀取這個私密金鑰。</string>
     <string name="t_290acb286f2f">Plaintext 無法讀取這個登入要求。</string>
     <string name="t_330ab93eb453">Plaintext 無法建立密碼金鑰。</string>
     <string name="t_69bdcbcc4570">Plaintext 無法在你的帳號保險庫中儲存這個帳號的登入資料。你可以自行新增。</string>
@@ -700,7 +708,9 @@
     <string name="t_efc007a393f6">儲存</string>
     <string name="t_cb2425a779bc">儲存為 PDF</string>
     <string name="t_97ff73fee01c">儲存檔案…</string>
+    <string name="t_dce547332da6">儲存私密金鑰…</string>
     <string name="t_1930c007dc79">將緊急工具包儲存為 PDF</string>
+    <string name="t_15ccf9594eb3">將私密金鑰儲存為檔案？</string>
     <string name="t_78da9cfd67a3">儲存到檔案…</string>
     <string name="t_344957669d4a">儲存到保險庫</string>
     <string name="t_d2df5f4a8a7f">將別人傳給你的內容儲存到保險庫，或忽略它。</string>
@@ -873,6 +883,7 @@
     <string name="t_b0fb8be6f9f6">這不是一次性驗證碼設定。</string>
     <string name="t_751d9fd73207">這不是伺服器位址。請輸入網域、IP 位址或 Tailscale 名稱。</string>
     <string name="t_3d0e8cedd0f5">這不是有效的一次性驗證碼設定。</string>
+    <string name="t_79d2938dcfce">這不是這個金鑰的密語。</string>
     <string name="t_9fd694eaf05b">這不是指向 Plaintext 中某個項目的連結。</string>
     <string name="t_6ffce346294d">該連結的項目不在你這裡的保險庫中。它可能已被刪除或移動，或者其保險庫沒有與你分享。</string>
     <string name="t_7fd1da3f8d4b">這筆登入資料沒有使用者名稱或密碼。</string>
@@ -890,6 +901,7 @@
     <string name="t_93dd243d5ed5">核准頁面現在已被拒絕</string>
     <string name="t_b23803cbd935">核准頁面已恢復運作</string>
     <string name="t_b667139400c0">架設這台伺服器的人所設定的代碼，以免被別人搶先佔用。</string>
+    <string name="t_457dd077fdbc">這個檔案沒有密語，因此任何開啟它的人都能使用這個金鑰。Plaintext 中的副本仍保持加密。</string>
     <string name="t_1c4fd9febc4c">這個檔案沒有加密：任何開啟它的人都能讀取裡面的每一組密碼。請在需要的地方匯入，然後將它刪除。</string>
     <string name="t_a22e8698306b">項目會恢復成當時的樣子。它現在的內容會保留在記錄中。</string>
     <string name="t_a634e2aa8ae6">安全金鑰拒絕了要求。請再試一次。</string>
@@ -930,6 +942,7 @@
     <string name="t_ea8ff1a98943">這個 Google 帳號已經有 Plaintext 訂閱。請在 Google Play 的訂閱中管理它，或使用其他 Google 帳號購買。</string>
     <string name="t_60a680bf4e99">這個 Google 帳號已經有 Plaintext 訂閱。同步完成後，請重新開啟「設定」→ 你的帳號，或在 Google Play 中管理它。</string>
     <string name="t_d03545c86e1f">這個 Google 帳號已經在為另一個 Plaintext 帳號付費。請先在那個帳號的「管理訂閱」中取消該訂閱，或使用其他 Google 帳號購買。</string>
+    <string name="t_021d8cacf6bc">這個 RSA 金鑰短於 2,048 位元，強度太弱，無法使用。</string>
     <string name="t_f995b98e5e34">這個帳號已經有訂閱，或有一筆訂閱正在等待付款。它的方案顯示在上方。</string>
     <string name="t_fbb677cc1e39">在方案續訂之前，這個帳號是唯讀的。你仍然可以讀取、匯出和永久刪除項目，新的變更會先留在這台裝置上，直到續訂為止。如果帳號維持唯讀 12 個月且都沒有登入，它可能會被刪除，連同沒有其他人使用的保險庫。</string>
     <string name="t_cbbc671779cd">這個帳號需要你的安全金鑰才能在這台裝置上登入。</string>
@@ -951,11 +964,17 @@
     <string name="t_62ec70e39d26">這個項目已於 {date} 到期。請更新它；如果不再需要，請將它封存。</string>
     <string name="t_e3bc6c52e238">這個項目將於 {date} 到期。</string>
     <string name="t_0bb512910b96">已過期。</string>
+    <string name="t_060fa8a03104">這是 PuTTY 金鑰。請從 PuTTYgen 將它匯出為 OpenSSH 金鑰。</string>
+    <string name="t_0a095bb8c7b5">這是公開金鑰。請匯入私密金鑰：它的檔案名稱相同，只是沒有 .pub。</string>
     <string name="t_aa692e2e5632">這是應用程式內的網頁（{name}），Plaintext 無法檢查它的網址。只有在你確實是在這裡使用它時才填入。</string>
     <string name="t_26795081276a">這是唯一一次顯示。請把它存放在代理程式執行的地方；任何持有它的人都能以 {name} 的身分操作。</string>
+    <string name="t_0cdbb8fffdea">這不是 Ed25519、RSA 或 ECDSA 金鑰。</string>
     <string name="t_9d9910c16841">你選擇欄位後，這個項目已變更，請重新選擇。</string>
+    <string name="t_83c499d83b76">這個項目沒有私密金鑰。</string>
     <string name="t_440354122bbf">這個項目已經不在這裡了。</string>
     <string name="t_e367f48a898c">這把安全金鑰設有 PIN 碼。請輸入 PIN 碼，然後再試一次。</string>
+    <string name="t_1a99be9c45b5">這個金鑰有密語。請編輯這個項目，用「匯入金鑰」開啟它。</string>
+    <string name="t_b220feec2ec1">這個金鑰有密語。Plaintext 只用它一次來開啟金鑰，不會保留。</string>
     <string name="t_f7ef1f6ecb0a">這把安全金鑰已新增到這個帳號。</string>
     <string name="t_21e274d62c24">這把安全金鑰不是這個帳號用來登入的安全金鑰。請換一把安全金鑰再試。</string>
     <string name="t_0276d74c3f5f">這把安全金鑰需要 PIN 碼。請輸入 PIN 碼，然後再試一次。</string>

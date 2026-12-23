@@ -17,7 +17,7 @@ use plaintext_client::plaintext_core::crypto::{self, SecretKey};
 use plaintext_client::plaintext_core::generated::History;
 use plaintext_client::plaintext_core::item::Item;
 use plaintext_client::plaintext_core::{self as core, Account as Keys, Vault};
-use plaintext_client::{AsyncTransport, Error, Pending, Problem, Session, SignIn, import, now, now_ms};
+use plaintext_client::{AsyncTransport, Error, Pending, Problem, Session, SignIn, import, now, now_ms, ssh};
 use serde_json::{Value, json};
 use wasm_bindgen::prelude::*;
 use zeroize::Zeroizing;
@@ -2957,6 +2957,49 @@ pub fn wifi_code(item: &str) -> Option<String> {
         core::wifi::Code::Text(text) => json!({ "text": text }),
         core::wifi::Code::Enterprise => json!({}),
     }.to_string())
+}
+
+/// A new Ed25519 key as an OpenSSH file. RSA comes from the browser (web/core.js): made here it would hold the page up for
+/// seconds.
+#[wasm_bindgen(js_name = sshGenerate)]
+pub fn ssh_generate() -> String {
+    ssh::generate(ssh::Kind::Ed25519).private().to_string()
+}
+
+/// A private key in any format, opened with its passphrase if it has one ("" until asked), as JSON: `{key}` (an OpenSSH
+/// file without a passphrase), `{passphrase: "needed" | "wrong"}` or `{error}`.
+#[wasm_bindgen(js_name = sshImport)]
+pub fn ssh_import(text: &str, passphrase: &str) -> String {
+    match ssh::Key::import(text, passphrase) {
+        Ok(k) => json!({ "key": *k.private() }),
+        Err(ssh::Refused::Passphrase) => json!({ "passphrase": "needed" }),
+        Err(ssh::Refused::WrongPassphrase) => json!({ "passphrase": "wrong" }),
+        Err(ssh::Refused::Why(why)) => json!({ "error": why }),
+    }.to_string()
+}
+
+/// An item (JSON) with `key` (`sshImport`'s or `sshGenerate`'s) in its field at `section`, `field`, and the public key and
+/// fingerprint next to it. `was` is what that field held when the key was asked for: if the field moved meanwhile it's found
+/// by that, and if it's gone or was changed the item comes back as it is.
+#[wasm_bindgen(js_name = sshFill)]
+pub fn ssh_fill(item: &str, section: usize, field: usize, was: &str, key: &str) -> Option<String> {
+    let mut it: Item = serde_json::from_str(item).ok()?;
+    ssh::fill(&mut it, Some((section, field, was)), &ssh::Key::parse(key).ok()?);
+    serde_json::to_string(&it).ok()
+}
+
+/// What an item (JSON) shows of its SSH key beyond its own fields, as JSON: `{public, fingerprint, file}`, the first two
+/// null where the item has them. Null without a private key that can be read.
+#[wasm_bindgen(js_name = sshShown)]
+pub fn ssh_shown(item: &str) -> Option<String> {
+    let s = ssh::shown(&serde_json::from_str(item).ok()?)?;
+    Some(json!({ "public": s.public, "fingerprint": s.fingerprint, "file": s.file_name }).to_string())
+}
+
+/// An item's (JSON) private key as an OpenSSH file, without a passphrase.
+#[wasm_bindgen(js_name = sshFile)]
+pub fn ssh_file(item: &str) -> Option<String> {
+    Some(ssh::Key::of(&serde_json::from_str(item).ok()?)?.ok()?.private().to_string())
 }
 
 /// The largest file `attachFile` takes, in bytes.

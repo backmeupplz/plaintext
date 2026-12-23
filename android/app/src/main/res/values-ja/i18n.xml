@@ -242,6 +242,7 @@
     <string name="t_889a9cca7b59">重複</string>
     <string name="t_212a304f67fc">各コードは、セキュリティキーの代わりに1回だけサインインに使えます。今すぐ書き留めて、セキュリティキーとは別の場所に保管してください。再表示はされません。</string>
     <string name="t_d68f88450b31">起動するたびに、受信トレイで許可されるまで待機します</string>
+    <string name="t_9cc2cae2104f">Ed25519（推奨）</string>
     <string name="t_5301648dcf6b">編集</string>
     <string name="t_18466dfaa7f0">編集と削除</string>
     <string name="t_978e8c33224d">編集</string>
@@ -296,6 +297,8 @@
     <string name="t_50df436e74d9">{name}にほかの保管庫へのアクセス権を付与しました</string>
     <string name="t_3515f158b978">パスワードを生成</string>
     <string name="t_e147cd52f39d">ユーザー名を生成</string>
+    <string name="t_937129af9b23">キーを生成</string>
+    <string name="t_8d6873375773">生成しています</string>
     <string name="t_f94060d5d7a3">生成履歴</string>
     <string name="t_b33dbbe0b6fd">各サイトのアイコンをそのサイトから取得します。それらのサイトとお使いのネットワークからは、どのサイトにアカウントがあるかがわかります。</string>
     <string name="t_c846258109b1">アクセス権を付与</string>
@@ -335,6 +338,7 @@
     <string name="t_6a5c9a451744">ほかのアプリから読み込む</string>
     <string name="t_2f48dcac36fd">{name}に読み込む</string>
     <string name="t_5d91aca40b34">{name}に読み込む…</string>
+    <string name="t_218ad31169a7">キーを読み込む</string>
     <plurals name="t_3a9928df1622">
         <item quantity="other">{n}件のアイテムを読み込みました。</item>
     </plurals>
@@ -572,6 +576,7 @@
     <string name="t_8bd4eac13adf">{site}のパスキーを追加</string>
     <string name="t_135d13c07aec">{site}のパスキーを削除</string>
     <string name="t_caab7827ab32">パスキー</string>
+    <string name="t_89950c9c18f1">パスフレーズ</string>
     <string name="t_d5ed1ca0e308">パスポート</string>
     <string name="t_0104e8a18033">パスポート</string>
     <string name="t_8be3c943b160">パスワード</string>
@@ -584,6 +589,7 @@
     <string name="t_80d197979567">過去30日間に生成して使ったパスワードとユーザー名です。このデバイスにだけ残ります。</string>
     <string name="t_1566773e27c7">otpauth://リンクまたはセットアップキーを貼り付け</string>
     <string name="t_a390184f4f10">招待コードを貼り付け</string>
+    <string name="t_239f0e3e0595">秘密鍵を貼り付けるか、ファイルを選択してください。</string>
     <string name="t_96facb0637ff">{host}で支払う</string>
     <string name="t_14c86294b8c1">家族やチームの分を支払う</string>
     <string name="t_190337834e59">家族やチームの分をまとめて支払えます。1人が全員のプランを支払い、誰もほかの人のアイテムは見られません。</string>
@@ -604,6 +610,8 @@
     <string name="t_dfba356bbf35">PlaintextはHave I Been Pwnedに各パスワードを照会します。このデバイスから送られるのはハッシュの先頭5文字だけで、パスワード自体は送られません。</string>
     <string name="t_1b688ab554ea">Plaintextはその種類のファイルを読み込めません。</string>
     <string name="t_b75b027fd063">Plaintextは、このサイトが求める種類のパスキーを作成できません。</string>
+    <string name="t_754e72fbecc3">Plaintextはこの種類のパスフレーズ保護を開けません。パスフレーズなしのコピーを保存してから、それを読み込んでください。</string>
+    <string name="t_003379f1f7f8">Plaintextはこの秘密鍵を読み取れません。</string>
     <string name="t_290acb286f2f">Plaintextはこのサインインのリクエストを読み取れません。</string>
     <string name="t_330ab93eb453">Plaintextはパスキーを作成できませんでした。</string>
     <string name="t_69bdcbcc4570">Plaintextは、このアカウントのログインをアカウント保管庫に保存できませんでした。手動で追加できます。</string>
@@ -700,7 +708,9 @@
     <string name="t_efc007a393f6">保存</string>
     <string name="t_cb2425a779bc">PDFとして保存</string>
     <string name="t_97ff73fee01c">ファイルを保存…</string>
+    <string name="t_dce547332da6">秘密鍵を保存…</string>
     <string name="t_1930c007dc79">緊急キットをPDFとして保存</string>
+    <string name="t_15ccf9594eb3">秘密鍵をファイルとして保存しますか？</string>
     <string name="t_78da9cfd67a3">ファイルに保存…</string>
     <string name="t_344957669d4a">保管庫に保存</string>
     <string name="t_d2df5f4a8a7f">送られてきたものは、保管庫に保存するか閉じてください。</string>
@@ -873,6 +883,7 @@
     <string name="t_b0fb8be6f9f6">これはワンタイムコードの設定ではありません。</string>
     <string name="t_751d9fd73207">これはサーバーのアドレスではありません。ドメイン、IPアドレス、またはTailscaleの名前を入力してください。</string>
     <string name="t_3d0e8cedd0f5">有効なワンタイムコードの設定ではありません。</string>
+    <string name="t_79d2938dcfce">このキーのパスフレーズではありません。</string>
     <string name="t_9fd694eaf05b">これはPlaintextのアイテムへのリンクではありません。</string>
     <string name="t_6ffce346294d">このリンクのアイテムは、ここにあるあなたの保管庫にはありません。削除または移動されたか、保管庫が共有されていない可能性があります。</string>
     <string name="t_7fd1da3f8d4b">そのログインにはユーザー名もパスワードもありません。</string>
@@ -890,6 +901,7 @@
     <string name="t_93dd243d5ed5">承認ページは拒否されるようになりました</string>
     <string name="t_b23803cbd935">承認ページがもう一度使えるようになりました</string>
     <string name="t_b667139400c0">このサーバーの運営者が設定したコードです。ほかの人に先に使われないためのものです。</string>
+    <string name="t_457dd077fdbc">このファイルにはパスフレーズがないため、開いた人は誰でもこのキーを使えます。Plaintext内のコピーは暗号化されたままです。</string>
     <string name="t_1c4fd9febc4c">このファイルは暗号化されていません。開いた人は誰でも中のパスワードをすべて読めます。必要な場所で読み込んだら、削除してください。</string>
     <string name="t_a22e8698306b">アイテムはその時点の状態に戻ります。現在の状態は履歴に残ります。</string>
     <string name="t_a634e2aa8ae6">セキュリティキーで拒否されました。もう一度お試しください。</string>
@@ -930,6 +942,7 @@
     <string name="t_ea8ff1a98943">このGoogleアカウントにはすでにPlaintextのサブスクリプションがあります。Google Playのサブスクリプションで管理するか、別のGoogleアカウントで購入してください。</string>
     <string name="t_60a680bf4e99">このGoogleアカウントにはすでにPlaintextのサブスクリプションがあります。同期が完了したら「設定」→ 自分のアカウントをもう一度開くか、Google Playで管理してください。</string>
     <string name="t_d03545c86e1f">このGoogleアカウントは、すでに別のPlaintextアカウントの料金を支払っています。先にそのアカウントの「サブスクリプションを管理」でサブスクリプションを解約するか、別のGoogleアカウントで購入してください。</string>
+    <string name="t_021d8cacf6bc">このRSAキーは2,048ビットより短く、弱すぎるため使えません。</string>
     <string name="t_f995b98e5e34">このアカウントにはすでにサブスクリプションがあるか、支払い待ちのサブスクリプションがあります。プランは上に表示されています。</string>
     <string name="t_fbb677cc1e39">プランが更新されるまで、このアカウントは読み取り専用です。アイテムの閲覧、書き出し、完全な削除は引き続きでき、新しい変更は更新までこのデバイスで保留されます。サインインがないまま12か月間読み取り専用の状態が続くと、ほかに誰も使っていない保管庫とともに削除される場合があります。</string>
     <string name="t_cbbc671779cd">このアカウントでこのデバイスにサインインするには、セキュリティキーが必要です。</string>
@@ -951,11 +964,17 @@
     <string name="t_62ec70e39d26">{date}に期限が切れました。更新するか、不要であればアーカイブしてください。</string>
     <string name="t_e3bc6c52e238">{date}に期限が切れます。</string>
     <string name="t_0bb512910b96">有効期限が切れています。</string>
+    <string name="t_060fa8a03104">これはPuTTYのキーです。PuTTYgenからOpenSSHキーとしてエクスポートしてください。</string>
+    <string name="t_0a095bb8c7b5">これは公開鍵です。秘密鍵を読み込んでください。ファイル名は同じで、.pubが付いていません。</string>
     <string name="t_aa692e2e5632">これはアプリ内のウェブページ（{name}）で、Plaintextはそのアドレスを確認できません。このログインをここで使う場合にのみ入力してください。</string>
     <string name="t_26795081276a">表示されるのは今回だけです。エージェントを実行する場所に保存してください。これを持っている人は誰でも{name}として操作できます。</string>
+    <string name="t_0cdbb8fffdea">これはEd25519、RSA、ECDSAのいずれのキーでもありません。</string>
     <string name="t_9d9910c16841">フィールドを選んだあとにこのアイテムが変更されました。もう一度選んでください。</string>
+    <string name="t_83c499d83b76">このアイテムには秘密鍵がありません。</string>
     <string name="t_440354122bbf">このアイテムはもうありません。</string>
     <string name="t_e367f48a898c">このセキュリティキーにはPINが設定されています。PINを入力してから、もう一度お試しください。</string>
+    <string name="t_1a99be9c45b5">このキーにはパスフレーズがあります。アイテムを編集し、「キーを読み込む」で開いてください。</string>
+    <string name="t_b220feec2ec1">このキーにはパスフレーズがあります。Plaintextはキーを開くために一度だけ使い、保存しません。</string>
     <string name="t_f7ef1f6ecb0a">このセキュリティキーはすでにこのアカウントに追加されています。</string>
     <string name="t_21e274d62c24">このセキュリティキーは、このアカウントのサインインに使うものではありません。別のセキュリティキーをお試しください。</string>
     <string name="t_0276d74c3f5f">このセキュリティキーにはPINが必要です。PINを入力してから、もう一度お試しください。</string>

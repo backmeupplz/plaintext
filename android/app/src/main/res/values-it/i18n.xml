@@ -247,6 +247,7 @@
     <string name="t_889a9cca7b59">Duplicati</string>
     <string name="t_212a304f67fc">Ognuno consente un accesso al posto della tua chiave di sicurezza. Annotali subito e conservali lontano dalle tue chiavi di sicurezza: non verranno mostrati di nuovo.</string>
     <string name="t_d68f88450b31">Ogni volta che si avvia, attende che tu lo consenta in In arrivo</string>
+    <string name="t_9cc2cae2104f">Ed25519 (consigliato)</string>
     <string name="t_5301648dcf6b">Modifica</string>
     <string name="t_18466dfaa7f0">Modifica ed elimina</string>
     <string name="t_978e8c33224d">Modificato</string>
@@ -301,6 +302,8 @@
     <string name="t_50df436e74d9">Hai dato altre casseforti a {name}</string>
     <string name="t_3515f158b978">Genera una password</string>
     <string name="t_e147cd52f39d">Genera un nome utente</string>
+    <string name="t_937129af9b23">Genera chiave</string>
+    <string name="t_8d6873375773">Generazione</string>
     <string name="t_f94060d5d7a3">Cronologia del generatore</string>
     <string name="t_b33dbbe0b6fd">Scarica l’icona di ogni sito dal sito stesso. Quei siti, e la tua rete, possono vedere su quali hai un account.</string>
     <string name="t_c846258109b1">Dai accesso</string>
@@ -340,6 +343,7 @@
     <string name="t_6a5c9a451744">Importa da un’altra app</string>
     <string name="t_2f48dcac36fd">Importa in {name}</string>
     <string name="t_5d91aca40b34">Importa in {name}…</string>
+    <string name="t_218ad31169a7">Importa chiave</string>
     <plurals name="t_3a9928df1622">
         <item quantity="one">{n} elemento importato.</item>
         <item quantity="other">{n} elementi importati.</item>
@@ -584,6 +588,7 @@
     <string name="t_8bd4eac13adf">Passkey per {site} aggiunta</string>
     <string name="t_135d13c07aec">Passkey per {site} rimossa</string>
     <string name="t_caab7827ab32">Passkey</string>
+    <string name="t_89950c9c18f1">Passphrase</string>
     <string name="t_d5ed1ca0e308">Passaporto</string>
     <string name="t_0104e8a18033">Passaporti</string>
     <string name="t_8be3c943b160">Password</string>
@@ -596,6 +601,7 @@
     <string name="t_80d197979567">Password e nomi utente che hai generato e usato negli ultimi 30 giorni. Restano su questo dispositivo.</string>
     <string name="t_1566773e27c7">Incolla un link otpauth:// o la chiave di configurazione</string>
     <string name="t_a390184f4f10">Incolla il codice di invito</string>
+    <string name="t_239f0e3e0595">Incolla la chiave privata o scegli il suo file.</string>
     <string name="t_96facb0637ff">Paga su {host}</string>
     <string name="t_14c86294b8c1">Paga per la tua famiglia o il tuo team</string>
     <string name="t_190337834e59">Paga per la tua famiglia o il tuo team: una persona paga il piano di tutti, e nessuno può vedere gli elementi degli altri.</string>
@@ -617,6 +623,8 @@
     <string name="t_dfba356bbf35">Plaintext chiede a Have I Been Pwned di ogni password. Da questo dispositivo escono solo i primi 5 caratteri del suo hash, mai la password.</string>
     <string name="t_1b688ab554ea">Plaintext non può importare quel tipo di file.</string>
     <string name="t_b75b027fd063">Plaintext non può creare il tipo di passkey richiesto da questo sito.</string>
+    <string name="t_754e72fbecc3">Plaintext non può aprire questo tipo di protezione con passphrase. Salva una copia senza passphrase, poi importa quella.</string>
+    <string name="t_003379f1f7f8">Plaintext non può leggere questa chiave privata.</string>
     <string name="t_290acb286f2f">Plaintext non può leggere questa richiesta di accesso.</string>
     <string name="t_330ab93eb453">Plaintext non è riuscito a creare una passkey.</string>
     <string name="t_69bdcbcc4570">Plaintext non è riuscito a salvare un login per questo account nella tua cassaforte dell’account. Puoi aggiungerlo tu.</string>
@@ -716,7 +724,9 @@
     <string name="t_efc007a393f6">Salva</string>
     <string name="t_cb2425a779bc">Salva come PDF</string>
     <string name="t_97ff73fee01c">Salva file…</string>
+    <string name="t_dce547332da6">Salva chiave privata…</string>
     <string name="t_1930c007dc79">Salva il kit di emergenza come PDF</string>
+    <string name="t_15ccf9594eb3">Salvare la chiave privata come file?</string>
     <string name="t_78da9cfd67a3">Salva in File…</string>
     <string name="t_344957669d4a">Salva nella cassaforte</string>
     <string name="t_d2df5f4a8a7f">Salva in una cassaforte ciò che ti inviano, oppure ignoralo.</string>
@@ -896,6 +906,7 @@
     <string name="t_b0fb8be6f9f6">Questa non è una configurazione di codice monouso.</string>
     <string name="t_751d9fd73207">Questo non è un indirizzo di server. Inserisci un dominio, un indirizzo IP o un nome Tailscale.</string>
     <string name="t_3d0e8cedd0f5">Questa non è una configurazione valida di codice monouso.</string>
+    <string name="t_79d2938dcfce">Non è la passphrase di questa chiave.</string>
     <string name="t_9fd694eaf05b">Questo non è un link a un elemento di Plaintext.</string>
     <string name="t_6ffce346294d">L’elemento di quel link non è nelle tue casseforti qui. Potrebbe essere stato eliminato o spostato, oppure la sua cassaforte non è condivisa con te.</string>
     <string name="t_7fd1da3f8d4b">Quel login non ha né nome utente né password.</string>
@@ -913,6 +924,7 @@
     <string name="t_93dd243d5ed5">Ora la pagina di approvazione è rifiutata</string>
     <string name="t_b23803cbd935">La pagina di approvazione funziona di nuovo</string>
     <string name="t_b667139400c0">Il codice impostato da chi gestisce questo server, così nessun altro può rivendicarlo per primo.</string>
+    <string name="t_457dd077fdbc">Il file non ha una passphrase, quindi chiunque lo apra può usare la chiave. La copia in Plaintext resta crittografata.</string>
     <string name="t_1c4fd9febc4c">Il file non è crittografato: chiunque lo apra può leggere tutte le password che contiene. Importalo dove ti serve, poi eliminalo.</string>
     <string name="t_a22e8698306b">L’elemento torna com’era allora. La versione attuale resta nella sua cronologia.</string>
     <string name="t_a634e2aa8ae6">La chiave di sicurezza non ha acconsentito. Riprova.</string>
@@ -953,6 +965,7 @@
     <string name="t_ea8ff1a98943">Questo account Google ha già un abbonamento a Plaintext. Gestiscilo negli abbonamenti di Google Play, oppure acquista con un altro account Google.</string>
     <string name="t_60a680bf4e99">Questo account Google ha già un abbonamento a Plaintext. Riapri Impostazioni → il tuo account dopo la sincronizzazione, oppure gestiscilo in Google Play.</string>
     <string name="t_d03545c86e1f">Questo account Google paga già per un altro account Plaintext. Prima annulla quell’abbonamento in Gestisci abbonamento in quell’account, oppure acquista con un altro account Google.</string>
+    <string name="t_021d8cacf6bc">Questa chiave RSA è più corta di 2.048 bit, quindi è troppo debole per essere usata.</string>
     <string name="t_f995b98e5e34">Questo account ha già un abbonamento, oppure ce n’è uno in attesa di un pagamento. Il suo piano è indicato qui sopra.</string>
     <string name="t_fbb677cc1e39">Questo account è in sola lettura finché il suo piano non viene rinnovato. Puoi comunque leggere ed esportare gli elementi ed eliminarli per sempre, e le nuove modifiche restano in attesa su questo dispositivo fino ad allora. Se rimane in sola lettura per 12 mesi senza alcun accesso, potrebbe essere eliminato, insieme alle casseforti che nessun altro usa.</string>
     <string name="t_cbbc671779cd">Questo account ha bisogno della tua chiave di sicurezza per accedere su questo dispositivo.</string>
@@ -974,11 +987,17 @@
     <string name="t_62ec70e39d26">È scaduto il {date}. Aggiornalo, oppure archivialo se non ti serve più.</string>
     <string name="t_e3bc6c52e238">Scade il {date}.</string>
     <string name="t_0bb512910b96">È scaduto.</string>
+    <string name="t_060fa8a03104">Questa è una chiave PuTTY. Esportala da PuTTYgen come chiave OpenSSH.</string>
+    <string name="t_0a095bb8c7b5">Questa è una chiave pubblica. Importa quella privata: il suo file ha lo stesso nome, senza .pub.</string>
     <string name="t_aa692e2e5632">Questa è una pagina web all’interno di un’app, {name}, e Plaintext non può verificarne l’indirizzo. Compila il login solo se è qui che lo usi.</string>
     <string name="t_26795081276a">Viene mostrata solo questa volta. Conservala dove gira l’agente; chiunque la possieda agisce come {name}.</string>
+    <string name="t_0cdbb8fffdea">Questa non è una chiave Ed25519, RSA o ECDSA.</string>
     <string name="t_9d9910c16841">Questo elemento è cambiato da quando hai scelto i suoi campi: sceglili di nuovo.</string>
+    <string name="t_83c499d83b76">Questo elemento non ha una chiave privata.</string>
     <string name="t_440354122bbf">Questo elemento non è più qui.</string>
     <string name="t_e367f48a898c">Questa chiave di sicurezza ha un PIN. Inseriscilo, poi riprova.</string>
+    <string name="t_1a99be9c45b5">Questa chiave ha una passphrase. Modifica l’elemento e usa “Importa chiave” per aprirla.</string>
+    <string name="t_b220feec2ec1">Questa chiave ha una passphrase. Plaintext la usa una volta, per aprire la chiave, e non la conserva.</string>
     <string name="t_f7ef1f6ecb0a">Questa chiave di sicurezza è già stata aggiunta a questo account.</string>
     <string name="t_21e274d62c24">Questa chiave di sicurezza non è tra quelle con cui accede questo account. Provane un’altra.</string>
     <string name="t_0276d74c3f5f">Questa chiave di sicurezza ha bisogno del suo PIN. Inseriscilo, poi riprova.</string>

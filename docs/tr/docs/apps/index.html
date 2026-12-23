@@ -164,7 +164,7 @@ alias ssh=/mnt/c/Windows/System32/OpenSSH/ssh.exe</code></pre>
 <li>Plaintext bir anahtar her kullanıldığında, kilitlenene kadar her anahtar için bir kez ya da hiçbir zaman sorabilir. Soruda anahtar, onu isteyen program ve hangi kullanıcı olarak oturum açtığı yazar.</li>
 <li>Ajan yönlendirmesiyle (<code>ssh -A</code>) bağlandığınızda sunucu da imza isteyebilir. OpenSSH 8.9 ya da sonrasını kullandığınız sürece Plaintext bunları size her zaman sorar ve nereden geldiklerini söyler.</li>
 <li>Sunucular çoğu zaman yaklaşık altı anahtardan sonra bağlantıyı keser; bu yüzden bu bilgisayarda kullanmadıklarınızı kapatın.</li>
-<li>Ed25519, ECDSA ve en az 2.048 bitlik RSA anahtarları çalışır. Parola ifadesi olan bir anahtar çalışmaz ve Ayarlar bunu anahtarın yanında belirtir. <code>ssh-keygen -p -f FILE</code>, anahtarın bir kopyasından parola ifadesini kaldırır; anahtar kasanıza girdikten sonra bu kopyayı silebilirsiniz.</li>
+<li>Ed25519, ECDSA ve en az 2.048 bitlik RSA anahtarları çalışır. Bir SSH Anahtarı öğesinin düzenleyicisinde <em>Anahtar oluştur</em> yeni bir anahtar oluşturur, <em>Anahtarı içe aktar</em> ise anahtarı dosyasından okur. Anahtarın bir parola ifadesi varsa Plaintext onu anahtarı açmak için bir kez sorar ve saklamaz.</li>
 <li>Plaintext kilitliyse kilidini açmanız için penceresi açılır ve <code>ssh</code> bunu bekler. Plaintext çalışmıyorsa <code>ssh</code> onsuz devam eder.</li>
 </ul>
 <h3 id="ssh-commits">Git commit’lerini imzalama</h3>

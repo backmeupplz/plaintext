@@ -247,6 +247,7 @@
     <string name="t_889a9cca7b59">Duplikate</string>
     <string name="t_212a304f67fc">Jeder ersetzt deinen Sicherheitsschlüssel bei einer Anmeldung. Schreib sie jetzt auf und bewahre sie getrennt von deinen Sicherheitsschlüsseln auf: Sie werden nicht noch einmal angezeigt.</string>
     <string name="t_d68f88450b31">Bei jedem Start wartet er, bis du ihn in deinem Posteingang erlaubst</string>
+    <string name="t_9cc2cae2104f">Ed25519 (empfohlen)</string>
     <string name="t_5301648dcf6b">Bearbeiten</string>
     <string name="t_18466dfaa7f0">Bearbeiten und löschen</string>
     <string name="t_978e8c33224d">Bearbeitet</string>
@@ -301,6 +302,8 @@
     <string name="t_50df436e74d9">{name} hat weitere Tresore bekommen</string>
     <string name="t_3515f158b978">Passwort generieren</string>
     <string name="t_e147cd52f39d">Benutzernamen generieren</string>
+    <string name="t_937129af9b23">Schlüssel generieren</string>
+    <string name="t_8d6873375773">Wird generiert</string>
     <string name="t_f94060d5d7a3">Generatorverlauf</string>
     <string name="t_b33dbbe0b6fd">Das Symbol jeder Website von der Website selbst laden. Diese Websites und dein Netzwerk können sehen, bei welchen du Konten hast.</string>
     <string name="t_c846258109b1">Zugriff geben</string>
@@ -340,6 +343,7 @@
     <string name="t_6a5c9a451744">Aus anderer App importieren</string>
     <string name="t_2f48dcac36fd">In {name} importieren</string>
     <string name="t_5d91aca40b34">In {name} importieren…</string>
+    <string name="t_218ad31169a7">Schlüssel importieren</string>
     <plurals name="t_3a9928df1622">
         <item quantity="one">{n} Eintrag importiert.</item>
         <item quantity="other">{n} Einträge importiert.</item>
@@ -584,6 +588,7 @@
     <string name="t_8bd4eac13adf">Passkey für {site} hinzugefügt</string>
     <string name="t_135d13c07aec">Passkey für {site} entfernt</string>
     <string name="t_caab7827ab32">Passkeys</string>
+    <string name="t_89950c9c18f1">Passphrase</string>
     <string name="t_d5ed1ca0e308">Reisepass</string>
     <string name="t_0104e8a18033">Reisepässe</string>
     <string name="t_8be3c943b160">Passwort</string>
@@ -596,6 +601,7 @@
     <string name="t_80d197979567">Passwörter und Benutzernamen, die du in den letzten 30 Tagen generiert und verwendet hast. Sie bleiben auf diesem Gerät.</string>
     <string name="t_1566773e27c7">otpauth://-Link oder Einrichtungsschlüssel einfügen</string>
     <string name="t_a390184f4f10">Einladungscode einfügen</string>
+    <string name="t_239f0e3e0595">Füge den privaten Schlüssel ein oder wähle seine Datei aus.</string>
     <string name="t_96facb0637ff">Auf {host} bezahlen</string>
     <string name="t_14c86294b8c1">Für deine Familie oder dein Team bezahlen</string>
     <string name="t_190337834e59">Bezahle für deine Familie oder dein Team: Eine Person bezahlt den Tarif für alle, und niemand kann die Einträge der anderen sehen.</string>
@@ -617,6 +623,8 @@
     <string name="t_dfba356bbf35">Plaintext fragt bei Have I Been Pwned nach jedem Passwort. Nur die ersten 5 Zeichen seines Hashs verlassen dieses Gerät, nie das Passwort.</string>
     <string name="t_1b688ab554ea">Plaintext kann diese Art von Datei nicht importieren.</string>
     <string name="t_b75b027fd063">Plaintext kann die Art von Passkey, die diese Website verlangt, nicht erstellen.</string>
+    <string name="t_754e72fbecc3">Plaintext kann diese Art von Passphrasenschutz nicht öffnen. Speichere eine Kopie ohne Passphrase und importiere dann diese.</string>
+    <string name="t_003379f1f7f8">Plaintext kann diesen privaten Schlüssel nicht lesen.</string>
     <string name="t_290acb286f2f">Plaintext kann diese Anmeldeanfrage nicht lesen.</string>
     <string name="t_330ab93eb453">Plaintext konnte keinen Passkey erstellen.</string>
     <string name="t_69bdcbcc4570">Plaintext konnte kein Login für dieses Konto in deinem Konto-Tresor speichern. Du kannst es selbst hinzufügen.</string>
@@ -716,7 +724,9 @@
     <string name="t_efc007a393f6">Speichern</string>
     <string name="t_cb2425a779bc">Als PDF sichern</string>
     <string name="t_97ff73fee01c">Datei speichern…</string>
+    <string name="t_dce547332da6">Privaten Schlüssel speichern…</string>
     <string name="t_1930c007dc79">Notfall-Kit als PDF speichern</string>
+    <string name="t_15ccf9594eb3">Privaten Schlüssel als Datei speichern?</string>
     <string name="t_78da9cfd67a3">In Dateien speichern…</string>
     <string name="t_344957669d4a">Im Tresor speichern</string>
     <string name="t_d2df5f4a8a7f">Speichere, was dir andere schicken, in einem Tresor oder verwirf es.</string>
@@ -896,6 +906,7 @@
     <string name="t_b0fb8be6f9f6">Das ist keine Einmalcode-Einrichtung.</string>
     <string name="t_751d9fd73207">Das ist keine Serveradresse. Gib eine Domain, eine IP-Adresse oder einen Tailscale-Namen ein.</string>
     <string name="t_3d0e8cedd0f5">Das ist keine gültige Einmalcode-Einrichtung.</string>
+    <string name="t_79d2938dcfce">Das ist nicht die Passphrase dieses Schlüssels.</string>
     <string name="t_9fd694eaf05b">Das ist kein Link zu einem Eintrag in Plaintext.</string>
     <string name="t_6ffce346294d">Der Eintrag zu diesem Link ist nicht in deinen Tresoren hier. Vielleicht wurde er gelöscht oder verschoben, oder sein Tresor ist nicht mit dir geteilt.</string>
     <string name="t_7fd1da3f8d4b">Dieses Login hat keinen Benutzernamen und kein Passwort.</string>
@@ -913,6 +924,7 @@
     <string name="t_93dd243d5ed5">Die Freigabeseite wird jetzt abgelehnt</string>
     <string name="t_b23803cbd935">Die Freigabeseite funktioniert wieder</string>
     <string name="t_b667139400c0">Der Code, den die Person festgelegt hat, die diesen Server betreibt, damit niemand anderes ihn zuerst beanspruchen kann.</string>
+    <string name="t_457dd077fdbc">Die Datei hat keine Passphrase, daher kann jeder, der sie öffnet, den Schlüssel verwenden. Die Kopie in Plaintext bleibt verschlüsselt.</string>
     <string name="t_1c4fd9febc4c">Die Datei ist nicht verschlüsselt: Wer sie öffnet, kann jedes Passwort darin lesen. Importiere sie dort, wo du sie brauchst, und lösche sie dann.</string>
     <string name="t_a22e8698306b">Der Eintrag wird so, wie er damals war. Sein jetziger Stand bleibt in seinem Verlauf.</string>
     <string name="t_a634e2aa8ae6">Der Sicherheitsschlüssel hat abgelehnt. Versuch es noch einmal.</string>
@@ -953,6 +965,7 @@
     <string name="t_ea8ff1a98943">Dieses Google-Konto hat bereits ein Plaintext-Abo. Verwalte es in den Abos von Google Play oder kaufe mit einem anderen Google-Konto.</string>
     <string name="t_60a680bf4e99">Dieses Google-Konto hat bereits ein Plaintext-Abo. Öffne Einstellungen → dein Konto erneut, sobald es synchronisiert ist, oder verwalte es in Google Play.</string>
     <string name="t_d03545c86e1f">Dieses Google-Konto bezahlt bereits für ein anderes Plaintext-Konto. Kündige zuerst dieses Abo unter „Abo verwalten“ in jenem Konto oder kaufe mit einem anderen Google-Konto.</string>
+    <string name="t_021d8cacf6bc">Dieser RSA-Schlüssel ist kürzer als 2.048 Bit und damit zu schwach, um ihn zu verwenden.</string>
     <string name="t_f995b98e5e34">Dieses Konto hat bereits ein Abo, oder eines wartet auf eine Zahlung. Sein Tarif wird oben angezeigt.</string>
     <string name="t_fbb677cc1e39">Dieses Konto ist schreibgeschützt, bis sein Tarif verlängert wird. Du kannst Einträge weiterhin lesen, exportieren und endgültig löschen, und neue Änderungen warten bis dahin auf diesem Gerät. Bleibt es 12 Monate ohne Anmeldung schreibgeschützt, kann es gelöscht werden, zusammen mit den Tresoren, die niemand sonst nutzt.</string>
     <string name="t_cbbc671779cd">Dieses Konto braucht deinen Sicherheitsschlüssel, um sich auf diesem Gerät anzumelden.</string>
@@ -974,11 +987,17 @@
     <string name="t_62ec70e39d26">Das ist am {date} abgelaufen. Aktualisiere den Eintrag oder archiviere ihn, wenn du ihn nicht mehr brauchst.</string>
     <string name="t_e3bc6c52e238">Das läuft am {date} ab.</string>
     <string name="t_0bb512910b96">Das ist abgelaufen.</string>
+    <string name="t_060fa8a03104">Das ist ein PuTTY-Schlüssel. Exportiere ihn in PuTTYgen als OpenSSH-Schlüssel.</string>
+    <string name="t_0a095bb8c7b5">Das ist ein öffentlicher Schlüssel. Importiere den privaten: Seine Datei heißt genauso, nur ohne .pub.</string>
     <string name="t_aa692e2e5632">Das ist eine Webseite innerhalb einer App ({name}), und Plaintext kann ihre Adresse nicht prüfen. Fülle das Login nur aus, wenn du es hier verwendest.</string>
     <string name="t_26795081276a">Er wird nur dieses eine Mal angezeigt. Speichere ihn dort, wo der Agent läuft; wer ihn hat, handelt als {name}.</string>
+    <string name="t_0cdbb8fffdea">Das ist kein Ed25519-, RSA- oder ECDSA-Schlüssel.</string>
     <string name="t_9d9910c16841">Dieser Eintrag wurde geändert, seit du seine Felder ausgewählt hast: wähle sie erneut aus.</string>
+    <string name="t_83c499d83b76">Dieser Eintrag hat keinen privaten Schlüssel.</string>
     <string name="t_440354122bbf">Dieser Eintrag ist nicht mehr da.</string>
     <string name="t_e367f48a898c">Dieser Sicherheitsschlüssel hat eine PIN. Gib sie ein und versuch es dann noch einmal.</string>
+    <string name="t_1a99be9c45b5">Dieser Schlüssel hat eine Passphrase. Bearbeite den Eintrag und öffne den Schlüssel mit „Schlüssel importieren“.</string>
+    <string name="t_b220feec2ec1">Dieser Schlüssel hat eine Passphrase. Plaintext verwendet sie einmal, um den Schlüssel zu öffnen, und behält sie nicht.</string>
     <string name="t_f7ef1f6ecb0a">Dieser Sicherheitsschlüssel ist diesem Konto bereits hinzugefügt.</string>
     <string name="t_21e274d62c24">Mit diesem Sicherheitsschlüssel meldet sich dieses Konto nicht an. Versuch einen anderen Sicherheitsschlüssel.</string>
     <string name="t_0276d74c3f5f">Dieser Sicherheitsschlüssel braucht seine PIN. Gib sie ein und versuch es dann noch einmal.</string>

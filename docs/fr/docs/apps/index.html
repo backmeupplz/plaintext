@@ -164,7 +164,7 @@ alias ssh=/mnt/c/Windows/System32/OpenSSH/ssh.exe</code></pre>
 <li>Plaintext peut demander à chaque utilisation d’une clé, une fois par clé tant qu’il reste déverrouillé, ou jamais. La question indique la clé, le programme qui veut l’utiliser et l’utilisateur sous lequel il se connecte.</li>
 <li>Quand vous vous connectez avec le transfert d’agent (<code>ssh -A</code>), le serveur peut lui aussi demander des signatures. Plaintext vous demande toujours votre accord pour celles-ci et indique d’où elles viennent, à condition que vous utilisiez OpenSSH 8.9 ou une version ultérieure.</li>
 <li>Les serveurs coupent souvent la connexion après environ six clés. Désactivez donc celles que vous n’utilisez pas sur cet ordinateur.</li>
-<li>Les clés Ed25519, ECDSA et RSA d’au moins 2 048 bits fonctionnent. Une clé avec une phrase de passe ne fonctionne pas, et les Paramètres l’indiquent à côté d’elle. <code>ssh-keygen -p -f FILE</code> retire la phrase de passe d’une copie de la clé, que vous pouvez supprimer une fois la clé dans votre coffre.</li>
+<li>Les clés Ed25519, ECDSA et RSA d’au moins 2 048 bits fonctionnent. Dans l’éditeur d’un élément Clé SSH, <em>Générer une clé</em> en crée une nouvelle et <em>Importer une clé</em> en lit une dans son fichier. Si celle-ci a une phrase de passe, Plaintext la demande une seule fois, pour ouvrir la clé, et ne la conserve pas.</li>
 <li>Si Plaintext est verrouillé, sa fenêtre s’ouvre pour que vous le déverrouilliez, et <code>ssh</code> attend. Si Plaintext n’est pas lancé, <code>ssh</code> continue sans lui.</li>
 </ul>
 <h3 id="ssh-commits">Signer les commits Git</h3>

@@ -135,6 +135,7 @@ plaintext inject -i config.tpl -o config.yml       <span class="c"># {{ pt://Inf
 <tr><th scope="row"><code>run_with_secrets</code></th><td>環境変数にシークレットを入れてコマンドを実行し、出力からはシークレットのそのままの形、base64の形、パーセントエンコードされた形を取り除きます。</td></tr>
 <tr><th scope="row"><code>generate_password</code></th><td>パスワードを生成して返します。</td></tr>
 <tr><th scope="row"><code>create_item</code></th><td>新しいログインを保存します。<code>generate=true</code>を指定すると、モデルが一度も見ないパスワードを生成して保存します。</td></tr>
+<tr><th scope="row"><code>create_ssh_key</code></th><td>SSHキーを作成して保管庫に保存します。モデルが受け取るのは公開鍵、フィンガープリント、<code>pt://</code>参照で、秘密鍵は決して受け取りません。</td></tr>
 <tr><th scope="row"><code>create_wallet</code></th><td>暗号資産ウォレット（EVM、Bitcoin、Solana、TONのほか16のチェーン）を作成して保管庫に保存します。モデルが受け取るのはアドレスと<code>pt://</code>参照で、リカバリーフレーズや鍵は決して受け取りません。</td></tr>
 <tr><th scope="row"><code>list_tags</code>, <code>rename_tag</code>, <code>remove_tag</code></th><td>各タグと、そのタグが付いたアイテムの数を一覧表示します。エージェントが編集できる場所では、すべてのアイテムでタグの名前を変更したり（既存のタグ名に変更すると2つが統合されます）、タグを外したりできます。</td></tr>
 <tr><th scope="row"><code>find_duplicates</code></th><td>重複していそうなアイテムを、値を一切表示せずに見つけます。</td></tr>

@@ -242,6 +242,7 @@
     <string name="t_889a9cca7b59">Mục trùng lặp</string>
     <string name="t_212a304f67fc">Mỗi mã dùng để đăng nhập một lần thay cho khóa bảo mật. Hãy ghi lại ngay và cất riêng, tách khỏi các khóa bảo mật: các mã này sẽ không được hiển thị lại.</string>
     <string name="t_d68f88450b31">Mỗi lần khởi động, tác nhân sẽ chờ bạn cho phép trong Hộp thư đến</string>
+    <string name="t_9cc2cae2104f">Ed25519 (khuyên dùng)</string>
     <string name="t_5301648dcf6b">Sửa</string>
     <string name="t_18466dfaa7f0">Sửa và xóa</string>
     <string name="t_978e8c33224d">Đã chỉnh sửa</string>
@@ -296,6 +297,8 @@
     <string name="t_50df436e74d9">Đã cấp thêm kho cho {name}</string>
     <string name="t_3515f158b978">Tạo mật khẩu</string>
     <string name="t_e147cd52f39d">Tạo tên người dùng</string>
+    <string name="t_937129af9b23">Tạo khóa</string>
+    <string name="t_8d6873375773">Đang tạo</string>
     <string name="t_f94060d5d7a3">Lịch sử trình tạo</string>
     <string name="t_b33dbbe0b6fd">Lấy biểu tượng của từng trang web từ chính trang đó. Các trang web đó, và mạng của bạn, có thể thấy bạn có tài khoản ở những trang nào.</string>
     <string name="t_c846258109b1">Cấp quyền truy cập</string>
@@ -335,6 +338,7 @@
     <string name="t_6a5c9a451744">Nhập từ ứng dụng khác</string>
     <string name="t_2f48dcac36fd">Nhập vào {name}</string>
     <string name="t_5d91aca40b34">Nhập vào {name}…</string>
+    <string name="t_218ad31169a7">Nhập khóa</string>
     <plurals name="t_3a9928df1622">
         <item quantity="other">Đã nhập {n} mục.</item>
     </plurals>
@@ -572,6 +576,7 @@
     <string name="t_8bd4eac13adf">Đã thêm khóa truy cập cho {site}</string>
     <string name="t_135d13c07aec">Đã xóa khóa truy cập cho {site}</string>
     <string name="t_caab7827ab32">Khóa truy cập</string>
+    <string name="t_89950c9c18f1">Cụm mật khẩu</string>
     <string name="t_d5ed1ca0e308">Hộ chiếu</string>
     <string name="t_0104e8a18033">Hộ chiếu</string>
     <string name="t_8be3c943b160">Mật khẩu</string>
@@ -584,6 +589,7 @@
     <string name="t_80d197979567">Mật khẩu và tên người dùng bạn đã tạo và dùng trong 30 ngày qua. Chúng chỉ ở trên thiết bị này.</string>
     <string name="t_1566773e27c7">Dán liên kết otpauth:// hoặc khóa thiết lập</string>
     <string name="t_a390184f4f10">Dán mã mời</string>
+    <string name="t_239f0e3e0595">Dán khóa riêng tư hoặc chọn tệp của khóa.</string>
     <string name="t_96facb0637ff">Thanh toán tại {host}</string>
     <string name="t_14c86294b8c1">Trả tiền cho gia đình hoặc nhóm của bạn</string>
     <string name="t_190337834e59">Trả tiền cho gia đình hoặc nhóm của bạn: một người trả cho gói của mọi người, và không ai thấy được mục của người khác.</string>
@@ -604,6 +610,8 @@
     <string name="t_dfba356bbf35">Plaintext hỏi Have I Been Pwned về từng mật khẩu. Chỉ 5 ký tự đầu của mã băm rời khỏi thiết bị này, không bao giờ là mật khẩu.</string>
     <string name="t_1b688ab554ea">Plaintext không thể nhập loại tệp đó.</string>
     <string name="t_b75b027fd063">Plaintext không tạo được loại khóa truy cập mà trang web này yêu cầu.</string>
+    <string name="t_754e72fbecc3">Plaintext không mở được kiểu bảo vệ bằng cụm mật khẩu này. Hãy lưu một bản sao không có cụm mật khẩu, rồi nhập bản sao đó.</string>
+    <string name="t_003379f1f7f8">Plaintext không đọc được khóa riêng tư này.</string>
     <string name="t_290acb286f2f">Plaintext không đọc được yêu cầu đăng nhập này.</string>
     <string name="t_330ab93eb453">Plaintext không tạo được khóa truy cập.</string>
     <string name="t_69bdcbcc4570">Plaintext không lưu được thông tin đăng nhập cho tài khoản này vào kho tài khoản. Bạn có thể tự thêm.</string>
@@ -700,7 +708,9 @@
     <string name="t_efc007a393f6">Lưu</string>
     <string name="t_cb2425a779bc">Lưu thành PDF</string>
     <string name="t_97ff73fee01c">Lưu tệp…</string>
+    <string name="t_dce547332da6">Lưu khóa riêng tư…</string>
     <string name="t_1930c007dc79">Lưu bộ khẩn cấp thành PDF</string>
+    <string name="t_15ccf9594eb3">Lưu khóa riêng tư thành tệp?</string>
     <string name="t_78da9cfd67a3">Lưu vào Tệp…</string>
     <string name="t_344957669d4a">Lưu vào kho</string>
     <string name="t_d2df5f4a8a7f">Lưu những gì người khác gửi cho bạn vào một kho, hoặc bỏ qua.</string>
@@ -873,6 +883,7 @@
     <string name="t_b0fb8be6f9f6">Đó không phải thiết lập mã dùng một lần.</string>
     <string name="t_751d9fd73207">Đó không phải địa chỉ máy chủ. Hãy nhập tên miền, địa chỉ IP hoặc tên Tailscale.</string>
     <string name="t_3d0e8cedd0f5">Đó không phải thiết lập mã dùng một lần hợp lệ.</string>
+    <string name="t_79d2938dcfce">Đó không phải là cụm mật khẩu của khóa này.</string>
     <string name="t_9fd694eaf05b">Đó không phải là liên kết đến một mục trong Plaintext.</string>
     <string name="t_6ffce346294d">Mục của liên kết đó không có trong các kho của bạn ở đây. Mục có thể đã bị xóa hoặc chuyển đi, hoặc kho của mục không được chia sẻ với bạn.</string>
     <string name="t_7fd1da3f8d4b">Thông tin đăng nhập đó không có tên người dùng hoặc mật khẩu.</string>
@@ -890,6 +901,7 @@
     <string name="t_93dd243d5ed5">Trang phê duyệt hiện đã bị từ chối</string>
     <string name="t_b23803cbd935">Trang phê duyệt đã hoạt động trở lại</string>
     <string name="t_b667139400c0">Mã do người vận hành máy chủ này đặt, để không ai khác có thể chiếm máy chủ trước.</string>
+    <string name="t_457dd077fdbc">Tệp không có cụm mật khẩu, nên bất kỳ ai mở tệp đều dùng được khóa. Bản sao trong Plaintext vẫn được mã hóa.</string>
     <string name="t_1c4fd9febc4c">Tệp không được mã hóa: bất kỳ ai mở tệp đều đọc được mọi mật khẩu trong đó. Hãy nhập tệp vào nơi bạn cần, rồi xóa nó.</string>
     <string name="t_a22e8698306b">Mục sẽ trở lại như lúc đó. Phiên bản hiện tại vẫn nằm trong lịch sử của mục.</string>
     <string name="t_a634e2aa8ae6">Khóa bảo mật đã từ chối. Hãy thử lại.</string>
@@ -930,6 +942,7 @@
     <string name="t_ea8ff1a98943">Tài khoản Google này đã có gói đăng ký Plaintext. Hãy quản lý gói trong mục gói đăng ký của Google Play, hoặc mua bằng tài khoản Google khác.</string>
     <string name="t_60a680bf4e99">Tài khoản Google này đã có gói đăng ký Plaintext. Hãy mở lại Cài đặt → tài khoản của bạn sau khi đồng bộ xong, hoặc quản lý gói trong Google Play.</string>
     <string name="t_d03545c86e1f">Tài khoản Google này đã thanh toán cho một tài khoản Plaintext khác. Hãy hủy gói đăng ký đó tại Quản lý gói đăng ký trong tài khoản kia trước, hoặc mua bằng tài khoản Google khác.</string>
+    <string name="t_021d8cacf6bc">Khóa RSA này ngắn hơn 2.048 bit, quá yếu để sử dụng.</string>
     <string name="t_f995b98e5e34">Tài khoản này đã có gói đăng ký, hoặc có một gói đang chờ thanh toán. Gói của tài khoản hiển thị ở trên.</string>
     <string name="t_fbb677cc1e39">Tài khoản này chỉ đọc cho đến khi gói được gia hạn. Bạn vẫn có thể đọc, xuất và xóa vĩnh viễn các mục, và những thay đổi mới sẽ chờ trên thiết bị này cho đến lúc đó. Nếu tài khoản ở trạng thái chỉ đọc 12 tháng mà không có lần đăng nhập nào, tài khoản có thể bị xóa, cùng các kho không ai khác dùng.</string>
     <string name="t_cbbc671779cd">Tài khoản này cần khóa bảo mật để đăng nhập trên thiết bị này.</string>
@@ -951,11 +964,17 @@
     <string name="t_62ec70e39d26">Mục này đã hết hạn vào {date}. Hãy cập nhật, hoặc lưu trữ nếu bạn không cần nữa.</string>
     <string name="t_e3bc6c52e238">Mục này hết hạn vào {date}.</string>
     <string name="t_0bb512910b96">Đã hết hạn.</string>
+    <string name="t_060fa8a03104">Đây là khóa PuTTY. Hãy xuất khóa từ PuTTYgen dưới dạng khóa OpenSSH.</string>
+    <string name="t_0a095bb8c7b5">Đây là khóa công khai. Hãy nhập khóa riêng tư: tệp của khóa đó có cùng tên nhưng không có .pub.</string>
     <string name="t_aa692e2e5632">Đây là một trang web bên trong ứng dụng ({name}), và Plaintext không thể kiểm tra địa chỉ của trang. Chỉ điền nếu đây đúng là nơi bạn dùng nó.</string>
     <string name="t_26795081276a">Đây là lần duy nhất khóa này được hiển thị. Hãy lưu khóa ở nơi tác nhân chạy; bất kỳ ai có khóa này đều hành động với tư cách {name}.</string>
+    <string name="t_0cdbb8fffdea">Đây không phải là khóa Ed25519, RSA hay ECDSA.</string>
     <string name="t_9d9910c16841">Mục này đã thay đổi từ khi bạn chọn các trường: hãy chọn lại.</string>
+    <string name="t_83c499d83b76">Mục này không có khóa riêng tư.</string>
     <string name="t_440354122bbf">Mục này không còn ở đây.</string>
     <string name="t_e367f48a898c">Khóa bảo mật này có mã PIN. Hãy nhập mã PIN, rồi thử lại.</string>
+    <string name="t_1a99be9c45b5">Khóa này có cụm mật khẩu. Hãy sửa mục và dùng “Nhập khóa” để mở.</string>
+    <string name="t_b220feec2ec1">Khóa này có cụm mật khẩu. Plaintext dùng cụm mật khẩu đó một lần để mở khóa này và không giữ lại.</string>
     <string name="t_f7ef1f6ecb0a">Khóa bảo mật này đã được thêm vào tài khoản này.</string>
     <string name="t_21e274d62c24">Tài khoản này không dùng khóa bảo mật này để đăng nhập. Hãy thử khóa bảo mật khác.</string>
     <string name="t_0276d74c3f5f">Khóa bảo mật này cần mã PIN. Hãy nhập mã PIN, rồi thử lại.</string>

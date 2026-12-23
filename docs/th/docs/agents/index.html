@@ -135,6 +135,7 @@ plaintext inject -i config.tpl -o config.yml       <span class="c"># {{ pt://Inf
 <tr><th scope="row"><code>run_with_secrets</code></th><td>รันคำสั่งโดยมีข้อมูลลับอยู่ในตัวแปรสภาพแวดล้อม และลบข้อมูลลับทั้งในรูปแบบข้อความธรรมดา base64 และ percent-encoded ออกจากเอาต์พุต</td></tr>
 <tr><th scope="row"><code>generate_password</code></th><td>สร้างรหัสผ่านและส่งคืน</td></tr>
 <tr><th scope="row"><code>create_item</code></th><td>บันทึกข้อมูลเข้าสู่ระบบใหม่ หากใช้ <code>generate=true</code> จะจัดเก็บรหัสผ่านที่สร้างขึ้นซึ่งโมเดลไม่เคยเห็น</td></tr>
+<tr><th scope="row"><code>create_ssh_key</code></th><td>สร้างคีย์ SSH และบันทึกไว้ในตู้นิรภัย โมเดลจะได้รับคีย์สาธารณะ ลายนิ้วมือคีย์ และการอ้างอิง <code>pt://</code> แต่ไม่เคยได้รับคีย์ส่วนตัว</td></tr>
 <tr><th scope="row"><code>create_wallet</code></th><td>สร้างกระเป๋าเงินคริปโต (EVM, Bitcoin, Solana, TON และอีก 16 เชน) และบันทึกไว้ในตู้นิรภัย โมเดลจะได้รับที่อยู่และการอ้างอิง <code>pt://</code> แต่ไม่เคยได้รับวลีกู้คืนหรือคีย์</td></tr>
 <tr><th scope="row"><code>list_tags</code>, <code>rename_tag</code>, <code>remove_tag</code></th><td>แสดงแท็กแต่ละรายการพร้อมจำนวนรายการที่มีแท็กนั้น และในส่วนที่เอเจนต์แก้ไขได้ ก็เปลี่ยนชื่อแท็กในทุกรายการ (เปลี่ยนเป็นแท็กที่มีอยู่แล้วจะรวมทั้งสองแท็กเข้าด้วยกัน) หรือนำแท็กออกได้</td></tr>
 <tr><th scope="row"><code>find_duplicates</code></th><td>ค้นหารายการที่ดูเหมือนซ้ำกัน โดยไม่แสดงค่าใดๆ</td></tr>

@@ -24,13 +24,13 @@
 // filling and this page. Each call here picks the accounts up from there first, under a lock the background
 // takes too (`shared`), locking and idling are the background's, and reloading or closing the page locks
 // nothing. See DESIGN "The extension's full view".
-import init, { Account, BreachedSites, Pairing, brandTile, checkPassword, deviceCode, generate, insecureUrl, isPairingCode, isVerifyCode, isItemLink, itemBrand, itemKinds, itemLink, itemTemplate, maxAttachment, newItemId, notesBlocks, openForKey, openSecretKey, parseDeviceCode, qrCode, readQr, resealSecretKey, sealForKey, strength, totp, Watchtower, wifiCode } from './pkg/plaintext_wasm.js'
+import init, { Account, brandTile, BreachedSites, checkPassword, deviceCode, generate, insecureUrl, isItemLink, isPairingCode, isVerifyCode, itemBrand, itemKinds, itemLink, itemTemplate, maxAttachment, newItemId, notesBlocks, openForKey, openSecretKey, Pairing, parseDeviceCode, qrCode, readQr, resealSecretKey, sealForKey, sshFile, sshFill, sshGenerate, sshImport, sshShown, strength, totp, Watchtower, wifiCode } from './pkg/plaintext_wasm.js'
 import { generatedHistory } from './lib/generated.js'
 import { send } from './lib/net.js'
 import { b64, useBackend } from './lib/ui.js'
 import { t } from './lib/i18n.js'
 
-export { deviceCode, generate, insecureUrl, isItemLink, isPairingCode, isVerifyCode, itemKinds, itemLink, itemTemplate, maxAttachment, newItemId, notesBlocks, parseDeviceCode, qrCode, readQr, strength, totp, wifiCode }
+export { deviceCode, generate, insecureUrl, isItemLink, isPairingCode, isVerifyCode, itemKinds, itemLink, itemTemplate, maxAttachment, newItemId, notesBlocks, parseDeviceCode, qrCode, readQr, sshFile, sshFill, sshImport, sshShown, strength, totp, wifiCode }
 
 /** This page is the browser extension's full view, not the web app. */
 export const EXTENSION = /^(chrome|moz)-extension:$/.test(location.protocol)
@@ -73,6 +73,18 @@ export const ready = (async () => {
   if (!bytes) throw new Error(/* i18n */ "Plaintext's code didn't match its published hash, so it wasn't started. Reload the page; if this keeps happening, tell us.")
   await init({ module_or_path: bytes })
 })()
+
+/** A new SSH key's private half as an OpenSSH file: Ed25519 from the core, or RSA with `bits`, which the browser makes off
+ *  this thread (the core would hold the page up for seconds) and the core reads (DESIGN "SSH keys"). */
+export async function newSshKey(bits) {
+  if (!bits) return sshGenerate()
+  const rsa = { name: 'RSASSA-PKCS1-v1_5', modulusLength: bits, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }
+  const { privateKey } = await crypto.subtle.generateKey(rsa, true, ['sign', 'verify'])
+  const der = new Uint8Array(await crypto.subtle.exportKey('pkcs8', privateKey))
+  const { key } = JSON.parse(sshImport(`-----BEGIN PRIVATE KEY-----\n${b64(der)}\n-----END PRIVATE KEY-----`, ''))
+  der.fill(0)
+  return key
+}
 
 // ---------- Storage ----------
 

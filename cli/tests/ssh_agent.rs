@@ -10,9 +10,9 @@ use std::path::Path;
 use std::process::{Child, Command, Stdio};
 
 use plaintext_client::plaintext_core::api::{Changes, Contents, Policy};
-use plaintext_client::plaintext_core::item::{Field, Item, Section};
+use plaintext_client::plaintext_core::item::{Field, Item, Section, template};
 use plaintext_client::plaintext_core::new_item_id;
-use plaintext_client::{Http, Session};
+use plaintext_client::{Http, Session, ssh};
 
 fn server() -> String {
     let path = testdir::dir().join(format!("plaintext-ssh-{}.db", hex::encode(plaintext_client::plaintext_core::crypto::random::<8>())));
@@ -73,6 +73,14 @@ fn serves_openssh() {
     for (name, args) in kinds {
         alice.put_item(&open, new_item_id(), key(name, args)).unwrap();
     }
+    // And the ones Plaintext makes.
+    for (name, kind) in [("made", ssh::Kind::Ed25519), ("made-rsa", ssh::Kind::Rsa3072)] {
+        let (mut it, key) = (template("ssh_key"), ssh::generate(kind));
+        it.title = name.into();
+        ssh::fill(&mut it, None, &key);
+        alice.put_item(&open, new_item_id(), it).unwrap();
+        std::fs::write(at(&format!("{name}.pub")), key.public_line()).unwrap();
+    }
     alice.put_item(&names, new_item_id(), key("hidden", &["-t", "ed25519"])).unwrap();
     let policy = |contents| Policy { contents, changes: Changes::None, tags: vec![], ask: false, compare: false };
     let (bot, _) = alice.new_agent_with("bot", &[(open, policy(Contents::Use)), (names, policy(Contents::Names))], false, None, |e| e.to_string()).unwrap();
@@ -90,9 +98,9 @@ fn serves_openssh() {
     assert_eq!(line.trim(), format!("export SSH_AUTH_SOCK='{}'", sock.display()));
 
     let (ok, list) = openssh(&sock, &["ssh-add", "-l"]);
-    assert!(ok && list.lines().count() == kinds.len() && !list.contains("hidden"), "{list}");
+    assert!(ok && list.lines().count() == kinds.len() + 2 && !list.contains("hidden"), "{list}");
     std::fs::write(at("file"), "a release").unwrap();
-    for (name, _) in kinds {
+    for name in kinds.map(|k| k.0).into_iter().chain(["made", "made-rsa"]) {
         let public = at(&format!("{name}.pub"));
         let (_, print) = openssh(&sock, &["ssh-keygen", "-l", "-f", &public]);
         assert!(list.contains(print.split(' ').nth(1).unwrap()), "{name}: {print} not in {list}");

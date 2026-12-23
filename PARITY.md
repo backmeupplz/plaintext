@@ -52,6 +52,7 @@ Every feature is in every app, and a release waits until each app has every feat
 | Hide notes until revealed | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
 | Markdown shown in notes | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | The share page shows it too. The extension's popup shows notes as typed (DESIGN "Notes"). The CLI styles them in a terminal and prints them as typed to a pipe. |
 | Wi-Fi item's QR code to join the network | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | Ext: in its full view. CLI: `plaintext get ITEM --qr`. |
+| SSH keys: generate, import (with a passphrase too), save as a file, and the public key and fingerprint of any private key | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | DESIGN "SSH keys". Ext: in its full view. CLI: `add --kind ssh_key --generate` or `--import-key FILE`, `ssh-key ITEM [--save FILE]`, and MCP's `create_ssh_key`. |
 | Archive | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | CLI: `archive`, `unarchive`, `ls --archived`; `ls` leaves archived items out. |
 | Recently Deleted; delete with Undo | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
 | Move to vault (any account) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | CLI: `mv ITEM VAULT [--to-account A]`. MCP's `move_item` moves within the agent's one account. |

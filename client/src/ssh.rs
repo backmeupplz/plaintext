@@ -2,7 +2,7 @@
 //! protocol (draft-ietf-sshm-ssh-agent) may use them. A client lists public keys and asks for signatures; nothing here
 //! ever hands out a private key, and nothing a client sends adds, removes or changes one. Which keys there are and
 //! whether the person allows a signature is the caller's (`Host`): the desktop apps through the ffi, and
-//! `plaintext ssh-agent`.
+//! `plaintext ssh-agent`. Making keys, importing them and what an item shows of one are in keys.rs.
 
 use std::io::{Read, Write};
 use std::sync::Mutex;
@@ -17,20 +17,42 @@ use ed25519_dalek::Signer;
 use ssh_key::{EcdsaCurve, HashAlg, Signature};
 use zeroize::Zeroizing;
 
+mod keys;
+pub use keys::{Kind, Shown, fill, generate, shown};
+
 /// The most OpenSSH's own agent takes in one message.
 const MAX_MESSAGE: usize = 256 * 1024;
 
 // Why a key can't be used, in the app's Settings (they translate these by lookup).
 const NO_KEY: &str = /* i18n */ "This item has no private key.";
-const PASSPHRASE: &str = /* i18n */ "This key is protected by a passphrase. Save a copy without one: Plaintext encrypts it anyway.";
+const PASSPHRASE: &str = /* i18n */ "This key has a passphrase. Edit the item and use Import key to open it.";
 const OTHER_KIND: &str = /* i18n */ "This isn't an Ed25519, RSA or ECDSA key.";
 const PUTTY: &str = /* i18n */ "This is a PuTTY key. Export it from PuTTYgen as an OpenSSH key.";
 const SHORT: &str = /* i18n */ "This RSA key is shorter than 2,048 bits, which is too weak to use.";
 const UNREADABLE: &str = /* i18n */ "Plaintext can't read this private key.";
+const PUBLIC: &str = /* i18n */ "This is a public key. Import the private one: its file has the same name without .pub.";
+const CIPHER: &str = /* i18n */ "Plaintext can't open this kind of passphrase protection. Save a copy without a passphrase, then import that.";
 
-/// A private key the agent can sign with.
+/// A private key the agent can sign with, and the comment its file had.
 #[derive(Clone)]
-pub struct Key(KeypairData);
+pub struct Key(KeypairData, String);
+
+/// Why a private key isn't read.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Refused {
+    /// It needs its passphrase.
+    Passphrase,
+    /// The passphrase given isn't it.
+    WrongPassphrase,
+    /// In English; the apps translate it by lookup.
+    Why(&'static str),
+}
+
+impl From<&'static str> for Refused {
+    fn from(why: &'static str) -> Self {
+        Refused::Why(why)
+    }
+}
 
 impl Key {
     /// The private key an item holds, if it's an SSH key or has a field of that type: read, or why it can't be.
@@ -45,26 +67,42 @@ impl Key {
     /// A private key as OpenSSH, PKCS#8, PKCS#1 or SEC1 write it, in PEM. Line breaks don't matter: a paste into a
     /// one-line field turns them into spaces.
     pub fn parse(text: &str) -> Result<Key, &'static str> {
+        Key::import(text, "").map_err(|r| match r {
+            Refused::Passphrase | Refused::WrongPassphrase => PASSPHRASE,
+            Refused::Why(why) => why,
+        })
+    }
+
+    /// `parse`, for a key that may be behind a passphrase, which is empty until the person was asked for it.
+    pub fn import(text: &str, passphrase: &str) -> Result<Key, Refused> {
         let text = text.trim();
+        // An item can hold a megabyte, and the `rsa` crate's parser overflows the stack on a number that long before it
+        // looks at its size. The longest key it takes (RSA 16384) is a 12 KB file.
+        if text.len() > 32 << 10 {
+            return Err(UNREADABLE.into());
+        }
         if text.starts_with("PuTTY-User-Key-File") {
-            return Err(PUTTY);
+            return Err(PUTTY.into());
         }
         // `openssl ecparam -genkey` puts the curve's own block first.
         let blocks = text.match_indices("-----BEGIN ").filter_map(|(i, b)| text[i + b.len()..].split_once("-----"));
-        let (label, rest) = blocks.into_iter().find(|(label, _)| label.ends_with("PRIVATE KEY")).ok_or(UNREADABLE)?;
+        let Some((label, rest)) = blocks.into_iter().find(|(label, _)| label.ends_with("PRIVATE KEY")) else {
+            let public = ["ssh-", "ecdsa-sha2-", "sk-", "---- BEGIN SSH2 PUBLIC KEY", "-----BEGIN PUBLIC KEY", "-----BEGIN RSA PUBLIC KEY"];
+            return Err(if public.iter().any(|p| text.starts_with(p)) { PUBLIC } else { UNREADABLE }.into());
+        };
         let body = rest.split_once("-----END ").ok_or(UNREADABLE)?.0;
+        let decode = |b: &str| {
+            let b64 = Zeroizing::new(b.chars().filter(|c| !c.is_whitespace()).collect::<String>());
+            base64::engine::general_purpose::STANDARD.decode(&*b64).map(Zeroizing::new).map_err(|_| Refused::Why(UNREADABLE))
+        };
         // PKCS#1's and SEC1's own encryption (`Proc-Type: 4,ENCRYPTED`) is headers before the base64.
-        if label == "ENCRYPTED PRIVATE KEY" || body.contains("ENCRYPTED") {
-            return Err(PASSPHRASE);
-        }
-        let b64 = Zeroizing::new(body.chars().filter(|c| !c.is_whitespace()).collect::<String>());
-        let der = Zeroizing::new(base64::engine::general_purpose::STANDARD.decode(&*b64).map_err(|_| UNREADABLE)?);
+        let locked = body.contains("Proc-Type:") || body.contains("DEK-Info:");
+        let der = if locked { keys::open_pem(body, passphrase, decode)? } else { decode(body)? };
+        let mut comment = String::new();
         let pair = match label {
             "OPENSSH PRIVATE KEY" => {
-                let k = PrivateKey::from_bytes(&der).map_err(|_| UNREADABLE)?;
-                if k.is_encrypted() {
-                    return Err(PASSPHRASE);
-                }
+                let k = keys::open_openssh(PrivateKey::from_bytes(&der).map_err(|_| UNREADABLE)?, passphrase)?;
+                comment = safe_text(k.comment().as_str_lossy(), 100, false);
                 k.key_data().clone()
             }
             "RSA PRIVATE KEY" => rsa_pair(rsa::pkcs1::DecodeRsaPrivateKey::from_pkcs1_der(&der).ok())?,
@@ -74,8 +112,9 @@ impl Key {
                 .or_else(|| spelled_out(&der))
                 .ok_or(UNREADABLE)?,
             "PRIVATE KEY" => pkcs8(&der)?,
-            "DSA PRIVATE KEY" => return Err(OTHER_KIND),
-            _ => return Err(UNREADABLE),
+            "ENCRYPTED PRIVATE KEY" => pkcs8(&keys::open_pkcs8(&der, passphrase)?)?,
+            "DSA PRIVATE KEY" => return Err(OTHER_KIND.into()),
+            _ => return Err(UNREADABLE.into()),
         };
         // OpenSSH's files hold the public half next to the private one: a pair that doesn't match is refused (signing
         // with one can give the private key away), and so is what this can't sign with (DSA, a security key's handle).
@@ -92,7 +131,7 @@ impl Key {
             KeypairData::Rsa(k) => rsa_pair(rsa::PrivateKey::try_from(k).ok()).map(|_| ()),
             _ => Err(OTHER_KIND),
         };
-        public.map(|_| Key(pair))
+        Ok(public.map(|_| Key(pair, comment))?)
     }
 
     fn data(&self) -> KeyData {
@@ -497,7 +536,7 @@ mod tests {
                 assert_eq!(Key::parse(&o).unwrap_or_else(|e| panic!("{name}: {e}: {}", &o[..30])).blob(), k.blob(), "{name}");
             }
             // Pasted into a one-line field, or saved on Windows.
-            for paste in [first.replace('\n', " "), first.replace('\n', "\r\n"), format!("\n  {first}\n\n")] {
+            for paste in [first.replace('\n', " "), first.replace('\n', "\r"), first.replace('\n', "\r\n"), format!("\n  {first}\n\n")] {
                 assert_eq!(Key::parse(&paste).map_err(|e| format!("{name}: {e}")).unwrap().blob(), k.blob());
             }
             // Each signs what its public key verifies.
@@ -533,8 +572,8 @@ mod tests {
         let why = |t: &str| Key::parse(t).err().unwrap();
         assert_eq!(why("hunter2"), UNREADABLE);
         assert_eq!(why("-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----"), UNREADABLE);
-        assert_eq!(why("-----BEGIN ENCRYPTED PRIVATE KEY-----\nAAAA\n-----END ENCRYPTED PRIVATE KEY-----"), PASSPHRASE);
-        assert_eq!(why("-----BEGIN RSA PRIVATE KEY-----\nProc-Type: 4,ENCRYPTED\nDEK-Info: AES-128-CBC,00\n\nAAAA\n-----END RSA PRIVATE KEY-----"), PASSPHRASE);
+        assert_eq!(why("-----BEGIN ENCRYPTED PRIVATE KEY-----\nAAAA\n-----END ENCRYPTED PRIVATE KEY-----"), CIPHER);
+        assert_eq!(why("-----BEGIN RSA PRIVATE KEY-----\nProc-Type: 4,ENCRYPTED\nDEK-Info: AES-128-CBC,000102030405060708090A0B0C0D0E0F\n\nAAAA\n-----END RSA PRIVATE KEY-----"), PASSPHRASE);
         assert_eq!(why("PuTTY-User-Key-File-3: ssh-ed25519\n"), PUTTY);
         assert_eq!(why("-----BEGIN DSA PRIVATE KEY-----\nAAAA\n-----END DSA PRIVATE KEY-----"), OTHER_KIND);
         assert_eq!(why(&pem("PRIVATE KEY", rsa_key(1024).to_pkcs8_der().unwrap().as_bytes())), SHORT);
@@ -594,7 +633,7 @@ mod tests {
         let no = Keys(offers(), Mutex::default(), false);
         assert_eq!(c.answer(&no, &sign, &|| true), [FAILURE]);
         // RSA without SHA-2 isn't even asked about.
-        let rsa = Key(rsa_pair(Some(rsa_key(2048))).unwrap());
+        let rsa = Key(rsa_pair(Some(rsa_key(2048))).unwrap(), String::new());
         let (old, no) = (message(SIGN_REQUEST, &[&rsa.blob(), b"x"], &0u32.to_be_bytes()), Keys(vec![Offer { title: "Old".into(), key: rsa }], Mutex::default(), true));
         assert_eq!((c.answer(&no, &old, &|| true), no.1.lock().unwrap().len()), (vec![FAILURE], 0));
         assert_eq!(c.answer(&host, &message(SIGN_REQUEST, &[&key(3).blob(), b"x"], &0u32.to_be_bytes()), &|| true), [FAILURE]);

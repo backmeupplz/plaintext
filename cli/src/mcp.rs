@@ -11,11 +11,11 @@ use std::time::{Duration, Instant};
 
 use plaintext_client::plaintext_core::Content;
 use plaintext_client::plaintext_core::findings::SiteBreaches;
-use plaintext_client::plaintext_core::item::Item;
+use plaintext_client::plaintext_core::item::{Item, template};
 use plaintext_client::plaintext_core::tools::{self, Recipe};
 use plaintext_client::plaintext_core::new_item_id as new_id;
 use plaintext_client::plaintext_core::api::{Changes, Contents, Hex, Policy};
-use plaintext_client::{now, now_ms, organize};
+use plaintext_client::{now, now_ms, organize, ssh};
 use serde_json::{Value, json};
 
 use crate::mask;
@@ -73,6 +73,11 @@ fn tools_list(pols: &[Policy], children: bool, vaults: bool) -> Value {
             "inputSchema": {"type": "object", "properties": {
                 "title": {"type": "string"}, "username": {"type": "string"}, "password": {"type": "string"}, "generate": {"type": "boolean"},
                 "url": {"type": "string"}, "notes": {"type": "string"}, "vault": {"type": "string"}}, "required": ["title"]}}));
+        tools.push(json!({"name": "create_ssh_key", "description": "Make a new SSH key and save it in a vault. You get its public key, to add to a server or a Git host, its fingerprint and a pt:// reference to the private key, never the key itself: hand it to a command with run_with_secrets, or use it through `plaintext ssh-agent`.",
+            "inputSchema": o(json!({
+                "title": {"type": "string"}, "vault": {"type": "string"},
+                "type": {"type": "string", "enum": ["ed25519", "rsa-3072", "rsa-4096"], "description": "ed25519 by default; RSA only for a server that doesn't take it"}
+            }), &["title"])}));
         tools.push(json!({"name": "create_wallet", "description": "Make a new crypto wallet and save it in a vault. You get its addresses and a pt:// reference, never the recovery phrase or a key: hand those to a command with run_with_secrets (fields \"Recovery phrase\" and \"Private key\"). evm is one key for Ethereum and every EVM chain.",
             "inputSchema": o(json!({
                 "chain": {"type": "string", "enum": crate::wallet::CHAINS.iter().map(|c| c.id).collect::<Vec<_>>()},
@@ -135,6 +140,10 @@ fn hide(item: &Item, vault: &str) -> Value {
             fields.push(json!({"label": f.label, "value": v}));
         }
     }
+    if let Some(k) = ssh::shown(item) {
+        fields.extend(k.public.map(|v| json!({"label": "Public key", "value": v})));
+        fields.extend(k.fingerprint.map(|v| json!({"label": "Fingerprint", "value": v})));
+    }
     // Notes hold recovery codes, keys and the like as often as not, and are the
     // whole secret of a secure note: a reference too.
     json!({
@@ -145,6 +154,22 @@ fn hide(item: &Item, vault: &str) -> Value {
         "notes": (!item.notes.is_empty()).then(|| reference("notes")),
         "files": item.files.iter().map(|f| &f.name).collect::<Vec<_>>(),
     })
+}
+
+/// Save a new item.
+fn add(s: &mut S, vid: &Hex, item: Item) -> Res<Hex> {
+    let iid = new_id();
+    if let Err(e) = s.put_item(vid, iid, item) {
+        // Take a refused item back out, or a retry would queue it twice (as the app does).
+        if let Some(v) = s.vaults.get_mut(vid)
+            && v.get(&iid).is_some()
+        {
+            v.delete(iid);
+        }
+        return Err(e.into());
+    }
+    state::save(s)?;
+    Ok(iid)
 }
 
 fn call(s: &mut S, name: &str, a: &Value) -> Res<String> {
@@ -256,18 +281,28 @@ fn call(s: &mut S, name: &str, a: &Value) -> Res<String> {
             };
             s.within_tags(&vid, &mut item);
             let reference = format!("pt://{}/{}/password", s.vaults[&vid].meta.name, item.title);
-            let iid = new_id();
-            if let Err(e) = s.put_item(&vid, iid, item) {
-                // Take a refused item back out, or a retry would queue it twice (as the app does).
-                if let Some(v) = s.vaults.get_mut(&vid)
-                    && v.get(&iid).is_some()
-                {
-                    v.delete(iid);
-                }
-                return Err(e.into());
-            }
-            state::save(s)?;
+            add(s, &vid, item)?;
             format!("Saved. The password is available as {reference}")
+        }
+        "create_ssh_key" => {
+            let vid = match vault {
+                Some(v) => v,
+                None => s.default_vault()?,
+            };
+            s.need(&vid, Contents::Names, Changes::Add)?;
+            let title = arg(a, "title").map(str::trim).filter(|t| !t.is_empty()).ok_or("title is required")?;
+            let key = ssh::generate(match a.get("type").filter(|t| !t.is_null()).map(|t| t.as_str().unwrap_or_default()) {
+                None | Some("ed25519") => ssh::Kind::Ed25519,
+                Some("rsa-3072") => ssh::Kind::Rsa3072,
+                Some("rsa-4096") => ssh::Kind::Rsa4096,
+                Some(_) => return Err("type is ed25519, rsa-3072 or rsa-4096".into()),
+            });
+            let mut item = Item { title: title.into(), created: now_ms(), updated: now_ms(), ..template("ssh_key") };
+            ssh::fill(&mut item, None, &key);
+            s.within_tags(&vid, &mut item);
+            let reference = format!("pt://{}/{title}/Private key", s.vaults[&vid].meta.name);
+            let id = add(s, &vid, item)?;
+            json!({"saved": id, "public_key": key.public_line(), "fingerprint": key.fingerprint(), "private_key": reference}).to_string()
         }
         "create_wallet" => {
             let chain = crate::wallet::chain(arg(a, "chain").ok_or("chain is required")?)?;
@@ -662,7 +697,7 @@ mod tests {
         assert_eq!(init["instructions"], super::NO_KEY);
         let tools = super::unconfigured("tools/list", &req).unwrap();
         let names: Vec<_> = tools["tools"].as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap()).collect();
-        for t in ["run_with_secrets", "create_item", "create_wallet", "delete_item", "create_child_key", "request_access"] {
+        for t in ["run_with_secrets", "create_item", "create_ssh_key", "create_wallet", "delete_item", "create_child_key", "request_access"] {
             assert!(names.contains(&t), "{t} missing from {names:?}");
         }
         let call = super::unconfigured("tools/call", &json!({"params": {"name": "list_vaults"}})).unwrap();

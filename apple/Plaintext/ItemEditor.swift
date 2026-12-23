@@ -19,6 +19,8 @@ struct ItemEditor: View {
     /// A new item's id, made up front (kept when a refused Save opens the editor again).
     @State private var newId: String
     @State private var saved = false
+    /// An SSH key is being made: saving now would leave it out.
+    @State private var making = false
 
     init(request: EditorRequest) {
         self.request = request
@@ -49,7 +51,7 @@ struct ItemEditor: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save", action: save)
-                        .disabled(pickingKind || d.title.trimmingCharacters(in: .whitespaces).isEmpty)
+                        .disabled(pickingKind || making || d.title.trimmingCharacters(in: .whitespaces).isEmpty)
                         .keyboardShortcut("s")
                 }
             }
@@ -126,7 +128,7 @@ struct ItemEditor: View {
                 Section {
                     TextField("Section name", text: $d.sections[si].title).font(.subheadline.weight(.semibold))
                     ForEach(d.sections[si].fields.indices, id: \.self) { fi in
-                        FieldEditor(field: $d.sections[si].fields.element(fi, or: FieldData(label: "", kind: "text", value: "", extraJson: "")), site: site) { d.sections[si].fields.remove(at: fi) }
+                        FieldEditor(field: $d.sections[si].fields.element(fi, or: FieldData(label: "", kind: "text", value: "", extraJson: "")), site: site, making: $making, fill: { d = sshFill(item: d, section: UInt32(si), field: UInt32(fi), was: $0, privateKey: $1) }) { d.sections[si].fields.remove(at: fi) }
                     }
                     .onMove { d.sections[si].fields.move(fromOffsets: $0, toOffset: $1) }
                     Menu {
@@ -289,6 +291,10 @@ struct PasswordEditor: View {
 struct FieldEditor: View {
     @Binding var field: FieldData
     var site = ""
+    @Binding var making: Bool
+    /// A private key's field: takes a new key (after the one it was asked for in place of), and the item's public key and
+    /// fingerprint with it.
+    let fill: (String, String) -> Void
     let remove: () -> Void
     @State private var reveal = false
 
@@ -321,7 +327,10 @@ struct FieldEditor: View {
             }
             HStack {
                 Group {
-                    if secret && !reveal {
+                    if secret && !reveal && field.value.contains("\n") {
+                        // A secure field draws nothing for several lines, a private key's.
+                        Text(verbatim: "••••••••••••").accessibilityLabel(t("Hidden")).frame(maxWidth: .infinity, alignment: .leading)
+                    } else if secret && !reveal {
                         SecureField("Value", text: $field.value)
                     } else if field.kind == "ssh_key" || field.kind == "address" {
                         TextField("Value", text: $field.value, axis: .vertical)
@@ -346,6 +355,7 @@ struct FieldEditor: View {
                     }
                 }
             }
+            if field.kind == "ssh_key" { SSHKeyTools(now: field.value, making: $making, put: fill) }
         }
     }
 }

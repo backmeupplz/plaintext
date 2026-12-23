@@ -26,6 +26,7 @@ mod shortcut;
 mod signin_keys;
 mod sharing;
 mod ssh;
+mod ssh_keys;
 mod store;
 mod team;
 mod tray;

@@ -2076,6 +2076,9 @@ pub fn fields(model: &Rc<Model>, d: &ItemData, body: &gtk::Box) {
     if let Some(w) = ui::wifi_code(d) {
         body.append(&w);
     }
+    if let Some(k) = crate::ssh_keys::shown(model, d) {
+        body.append(&k);
+    }
     if !d.notes.is_empty() {
         let g = boxed_list();
         g.append(&ui::notes_row(model, t("Notes"), &d.notes, d.conceal_notes));

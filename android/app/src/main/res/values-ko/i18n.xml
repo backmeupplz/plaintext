@@ -242,6 +242,7 @@
     <string name="t_889a9cca7b59">중복 항목</string>
     <string name="t_212a304f67fc">각 코드는 보안 키 대신 한 번 로그인할 수 있어요. 지금 적어 두고 보안 키와 따로 보관하세요. 다시 표시되지 않아요.</string>
     <string name="t_d68f88450b31">시작할 때마다 수신함에서 내가 허용할 때까지 기다려요</string>
+    <string name="t_9cc2cae2104f">Ed25519(권장)</string>
     <string name="t_5301648dcf6b">편집</string>
     <string name="t_18466dfaa7f0">편집 및 삭제</string>
     <string name="t_978e8c33224d">편집됨</string>
@@ -296,6 +297,8 @@
     <string name="t_50df436e74d9">{name}에게 보관함을 더 줬어요</string>
     <string name="t_3515f158b978">비밀번호 생성</string>
     <string name="t_e147cd52f39d">사용자 이름 생성</string>
+    <string name="t_937129af9b23">키 생성</string>
+    <string name="t_8d6873375773">생성하는 중</string>
     <string name="t_f94060d5d7a3">생성기 기록</string>
     <string name="t_b33dbbe0b6fd">각 사이트의 아이콘을 그 사이트에서 가져와요. 그 사이트들과 내 네트워크에서는 내가 어떤 사이트에 계정이 있는지 알 수 있어요.</string>
     <string name="t_c846258109b1">접근 허용</string>
@@ -335,6 +338,7 @@
     <string name="t_6a5c9a451744">다른 앱에서 가져오기</string>
     <string name="t_2f48dcac36fd">{name}(으)로 가져오기</string>
     <string name="t_5d91aca40b34">{name}(으)로 가져오기…</string>
+    <string name="t_218ad31169a7">키 가져오기</string>
     <plurals name="t_3a9928df1622">
         <item quantity="other">항목 {n}개를 가져왔어요.</item>
     </plurals>
@@ -572,6 +576,7 @@
     <string name="t_8bd4eac13adf">{site} 패스키 추가됨</string>
     <string name="t_135d13c07aec">{site} 패스키 제거됨</string>
     <string name="t_caab7827ab32">패스키</string>
+    <string name="t_89950c9c18f1">암호 문구</string>
     <string name="t_d5ed1ca0e308">여권</string>
     <string name="t_0104e8a18033">여권</string>
     <string name="t_8be3c943b160">비밀번호</string>
@@ -584,6 +589,7 @@
     <string name="t_80d197979567">최근 30일 동안 생성해서 사용한 비밀번호와 사용자 이름이에요. 이 기기에만 남아요.</string>
     <string name="t_1566773e27c7">otpauth:// 링크나 설정 키를 붙여넣으세요</string>
     <string name="t_a390184f4f10">초대 코드 붙여넣기</string>
+    <string name="t_239f0e3e0595">개인 키를 붙여넣거나 파일을 선택하세요.</string>
     <string name="t_96facb0637ff">{host}에서 결제</string>
     <string name="t_14c86294b8c1">가족 또는 팀 요금 결제</string>
     <string name="t_190337834e59">가족이나 팀을 위해 결제하세요. 한 사람이 모두의 요금제를 결제하며, 누구도 다른 사람의 항목을 볼 수 없어요.</string>
@@ -604,6 +610,8 @@
     <string name="t_dfba356bbf35">Plaintext는 Have I Been Pwned에 각 비밀번호를 조회해요. 이 기기 밖으로 나가는 것은 해시의 앞 5자뿐이고, 비밀번호는 절대 나가지 않아요.</string>
     <string name="t_1b688ab554ea">Plaintext는 그런 종류의 파일을 가져올 수 없어요.</string>
     <string name="t_b75b027fd063">Plaintext는 이 사이트가 요청하는 종류의 패스키를 만들 수 없어요.</string>
+    <string name="t_754e72fbecc3">Plaintext는 이런 종류의 암호 문구 보호를 열 수 없어요. 암호 문구가 없는 사본을 저장한 다음 그 사본을 가져오세요.</string>
+    <string name="t_003379f1f7f8">Plaintext가 이 개인 키를 읽을 수 없어요.</string>
     <string name="t_290acb286f2f">Plaintext가 이 로그인 요청을 읽을 수 없어요.</string>
     <string name="t_330ab93eb453">Plaintext가 패스키를 만들지 못했어요.</string>
     <string name="t_69bdcbcc4570">Plaintext가 이 계정의 로그인 정보를 계정 보관함에 저장하지 못했어요. 직접 추가할 수 있어요.</string>
@@ -700,7 +708,9 @@
     <string name="t_efc007a393f6">저장</string>
     <string name="t_cb2425a779bc">PDF로 저장</string>
     <string name="t_97ff73fee01c">파일 저장…</string>
+    <string name="t_dce547332da6">개인 키 저장…</string>
     <string name="t_1930c007dc79">비상 키트를 PDF로 저장</string>
+    <string name="t_15ccf9594eb3">개인 키를 파일로 저장할까요?</string>
     <string name="t_78da9cfd67a3">파일에 저장…</string>
     <string name="t_344957669d4a">보관함에 저장</string>
     <string name="t_d2df5f4a8a7f">다른 사람이 보낸 항목은 보관함에 저장하거나 닫으세요.</string>
@@ -873,6 +883,7 @@
     <string name="t_b0fb8be6f9f6">일회용 코드 설정이 아니에요.</string>
     <string name="t_751d9fd73207">서버 주소가 아니에요. 도메인, IP 주소 또는 Tailscale 이름을 입력하세요.</string>
     <string name="t_3d0e8cedd0f5">올바른 일회용 코드 설정이 아니에요.</string>
+    <string name="t_79d2938dcfce">이 키의 암호 문구가 아니에요.</string>
     <string name="t_9fd694eaf05b">Plaintext 항목으로 연결되는 링크가 아니에요.</string>
     <string name="t_6ffce346294d">이 링크의 항목은 여기 있는 내 보관함에 없어요. 삭제되었거나 옮겨졌을 수 있고, 보관함이 나와 공유되지 않았을 수도 있어요.</string>
     <string name="t_7fd1da3f8d4b">그 로그인 정보에는 사용자 이름도 비밀번호도 없어요.</string>
@@ -890,6 +901,7 @@
     <string name="t_93dd243d5ed5">이제 승인 페이지가 거부돼요</string>
     <string name="t_b23803cbd935">승인 페이지가 다시 작동해요</string>
     <string name="t_b667139400c0">이 서버를 운영하는 사람이 정한 코드예요. 다른 사람이 먼저 서버를 차지하지 못하게 해요.</string>
+    <string name="t_457dd077fdbc">이 파일에는 암호 문구가 없어서 파일을 여는 사람은 누구나 키를 사용할 수 있어요. Plaintext에 있는 사본은 암호화된 상태로 유지돼요.</string>
     <string name="t_1c4fd9febc4c">이 파일은 암호화되지 않아요. 파일을 여는 사람은 누구나 안의 모든 비밀번호를 읽을 수 있어요. 필요한 곳에 가져온 다음 삭제하세요.</string>
     <string name="t_a22e8698306b">항목이 그때 상태로 돌아가요. 현재 상태는 항목 기록에 남아요.</string>
     <string name="t_a634e2aa8ae6">보안 키가 거절했어요. 다시 시도하세요.</string>
@@ -930,6 +942,7 @@
     <string name="t_ea8ff1a98943">이 Google 계정에는 이미 Plaintext 구독이 있어요. Google Play의 구독에서 관리하거나 다른 Google 계정으로 구입하세요.</string>
     <string name="t_60a680bf4e99">이 Google 계정에는 이미 Plaintext 구독이 있어요. 동기화가 끝나면 설정 → 내 계정을 다시 열거나, Google Play에서 관리하세요.</string>
     <string name="t_d03545c86e1f">이 Google 계정은 이미 다른 Plaintext 계정의 요금을 내고 있어요. 먼저 그 계정의 구독 관리에서 구독을 취소하거나 다른 Google 계정으로 구입하세요.</string>
+    <string name="t_021d8cacf6bc">이 RSA 키는 2,048비트보다 짧아서 사용하기에 너무 취약해요.</string>
     <string name="t_f995b98e5e34">이 계정에 이미 구독이 있거나 결제 대기 중인 구독이 있어요. 요금제는 위에 표시돼요.</string>
     <string name="t_fbb677cc1e39">요금제를 갱신할 때까지 이 계정은 읽기 전용이에요. 항목을 읽고 내보내고 영구 삭제하는 것은 여전히 할 수 있으며, 새 변경 사항은 그때까지 이 기기에서 대기해요. 로그인 없이 12개월 동안 읽기 전용 상태가 유지되면 다른 사람이 쓰지 않는 보관함과 함께 삭제될 수 있어요.</string>
     <string name="t_cbbc671779cd">이 기기에서 로그인하려면 이 계정에는 보안 키가 필요해요.</string>
@@ -951,11 +964,17 @@
     <string name="t_62ec70e39d26">{date}에 만료되었어요. 업데이트하거나, 더 이상 필요 없으면 아카이브하세요.</string>
     <string name="t_e3bc6c52e238">{date}에 만료돼요.</string>
     <string name="t_0bb512910b96">만료되었어요.</string>
+    <string name="t_060fa8a03104">PuTTY 키예요. PuTTYgen에서 OpenSSH 키로 내보내세요.</string>
+    <string name="t_0a095bb8c7b5">이건 공개 키예요. 개인 키를 가져오세요. 파일 이름은 같고 .pub만 없어요.</string>
     <string name="t_aa692e2e5632">앱 안의 웹 페이지({name})라서 Plaintext가 주소를 확인할 수 없어요. 이 로그인 정보를 여기서 사용할 때만 채우세요.</string>
     <string name="t_26795081276a">지금 한 번만 표시돼요. 에이전트가 실행되는 곳에 저장하세요. 이 키를 가진 사람은 누구나 {name}(으)로 행동할 수 있어요.</string>
+    <string name="t_0cdbb8fffdea">Ed25519, RSA 또는 ECDSA 키가 아니에요.</string>
     <string name="t_9d9910c16841">필드를 선택한 뒤 이 항목이 변경되었어요. 다시 선택하세요.</string>
+    <string name="t_83c499d83b76">이 항목에는 개인 키가 없어요.</string>
     <string name="t_440354122bbf">이 항목은 더 이상 여기에 없어요.</string>
     <string name="t_e367f48a898c">이 보안 키에는 PIN이 있어요. PIN을 입력한 다음 다시 시도하세요.</string>
+    <string name="t_1a99be9c45b5">이 키에는 암호 문구가 있어요. 항목을 편집하고 “키 가져오기”로 여세요.</string>
+    <string name="t_b220feec2ec1">이 키에는 암호 문구가 있어요. Plaintext는 키를 열 때 한 번만 사용하고 보관하지 않아요.</string>
     <string name="t_f7ef1f6ecb0a">이 보안 키는 이미 이 계정에 추가되어 있어요.</string>
     <string name="t_21e274d62c24">이 보안 키는 이 계정의 로그인에 사용되는 키가 아니에요. 다른 보안 키를 사용해 보세요.</string>
     <string name="t_0276d74c3f5f">이 보안 키는 PIN이 필요해요. PIN을 입력한 다음 다시 시도하세요.</string>

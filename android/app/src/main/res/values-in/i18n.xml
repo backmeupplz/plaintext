@@ -242,6 +242,7 @@
     <string name="t_889a9cca7b59">Duplikat</string>
     <string name="t_212a304f67fc">Setiap kode dapat dipakai masuk sekali sebagai pengganti kunci keamanan Anda. Catat sekarang dan simpan terpisah dari kunci keamanan Anda: kode ini tidak akan ditampilkan lagi.</string>
     <string name="t_d68f88450b31">Setiap kali dimulai, agen menunggu Anda mengizinkannya di Kotak Masuk</string>
+    <string name="t_9cc2cae2104f">Ed25519 (disarankan)</string>
     <string name="t_5301648dcf6b">Edit</string>
     <string name="t_18466dfaa7f0">Edit dan hapus</string>
     <string name="t_978e8c33224d">Diedit</string>
@@ -296,6 +297,8 @@
     <string name="t_50df436e74d9">{name} diberi brankas lain</string>
     <string name="t_3515f158b978">Buat kata sandi</string>
     <string name="t_e147cd52f39d">Buat nama pengguna</string>
+    <string name="t_937129af9b23">Buat kunci</string>
+    <string name="t_8d6873375773">Membuat</string>
     <string name="t_f94060d5d7a3">Riwayat pembuatan</string>
     <string name="t_b33dbbe0b6fd">Ambil ikon setiap situs dari situs itu sendiri. Situs-situs tersebut, dan jaringan Anda, dapat melihat di situs mana saja Anda memiliki akun.</string>
     <string name="t_c846258109b1">Beri akses</string>
@@ -335,6 +338,7 @@
     <string name="t_6a5c9a451744">Impor dari aplikasi lain</string>
     <string name="t_2f48dcac36fd">Impor ke {name}</string>
     <string name="t_5d91aca40b34">Impor ke {name}…</string>
+    <string name="t_218ad31169a7">Impor kunci</string>
     <plurals name="t_3a9928df1622">
         <item quantity="other">{n} item diimpor.</item>
     </plurals>
@@ -572,6 +576,7 @@
     <string name="t_8bd4eac13adf">Kunci sandi untuk {site} ditambahkan</string>
     <string name="t_135d13c07aec">Kunci sandi untuk {site} dihapus</string>
     <string name="t_caab7827ab32">Kunci sandi</string>
+    <string name="t_89950c9c18f1">Frasa sandi</string>
     <string name="t_d5ed1ca0e308">Paspor</string>
     <string name="t_0104e8a18033">Paspor</string>
     <string name="t_8be3c943b160">Kata sandi</string>
@@ -584,6 +589,7 @@
     <string name="t_80d197979567">Kata sandi dan nama pengguna yang Anda buat dan gunakan dalam 30 hari terakhir. Semuanya tetap di perangkat ini.</string>
     <string name="t_1566773e27c7">Tempel tautan otpauth:// atau kunci pengaturan</string>
     <string name="t_a390184f4f10">Tempel kode undangan</string>
+    <string name="t_239f0e3e0595">Tempel kunci privat, atau pilih filenya.</string>
     <string name="t_96facb0637ff">Bayar di {host}</string>
     <string name="t_14c86294b8c1">Bayar untuk keluarga atau tim Anda</string>
     <string name="t_190337834e59">Bayar untuk keluarga atau tim Anda: satu orang membayar paket semua orang, dan tidak ada yang dapat melihat item orang lain.</string>
@@ -604,6 +610,8 @@
     <string name="t_dfba356bbf35">Plaintext menanyakan setiap kata sandi ke Have I Been Pwned. Hanya 5 karakter pertama dari hash-nya yang keluar dari perangkat ini, tidak pernah kata sandinya.</string>
     <string name="t_1b688ab554ea">Plaintext tidak dapat mengimpor jenis file itu.</string>
     <string name="t_b75b027fd063">Plaintext tidak dapat membuat jenis kunci sandi yang diminta situs ini.</string>
+    <string name="t_754e72fbecc3">Plaintext tidak dapat membuka jenis perlindungan frasa sandi ini. Simpan salinan tanpa frasa sandi, lalu impor salinan itu.</string>
+    <string name="t_003379f1f7f8">Plaintext tidak dapat membaca kunci privat ini.</string>
     <string name="t_290acb286f2f">Plaintext tidak dapat membaca permintaan masuk ini.</string>
     <string name="t_330ab93eb453">Plaintext tidak dapat membuat kunci sandi.</string>
     <string name="t_69bdcbcc4570">Plaintext tidak dapat menyimpan info masuk untuk akun ini di brankas akun Anda. Anda dapat menambahkannya sendiri.</string>
@@ -700,7 +708,9 @@
     <string name="t_efc007a393f6">Simpan</string>
     <string name="t_cb2425a779bc">Simpan sebagai PDF</string>
     <string name="t_97ff73fee01c">Simpan file…</string>
+    <string name="t_dce547332da6">Simpan kunci privat…</string>
     <string name="t_1930c007dc79">Simpan Kit Darurat sebagai PDF</string>
+    <string name="t_15ccf9594eb3">Simpan kunci privat sebagai file?</string>
     <string name="t_78da9cfd67a3">Simpan ke File…</string>
     <string name="t_344957669d4a">Simpan ke brankas</string>
     <string name="t_d2df5f4a8a7f">Simpan apa yang dikirim orang kepada Anda ke brankas, atau tutup.</string>
@@ -873,6 +883,7 @@
     <string name="t_b0fb8be6f9f6">Itu bukan pengaturan kode sekali pakai.</string>
     <string name="t_751d9fd73207">Itu bukan alamat server. Ketik domain, alamat IP, atau nama Tailscale.</string>
     <string name="t_3d0e8cedd0f5">Itu bukan pengaturan kode sekali pakai yang valid.</string>
+    <string name="t_79d2938dcfce">Itu bukan frasa sandi kunci ini.</string>
     <string name="t_9fd694eaf05b">Itu bukan tautan ke item di Plaintext.</string>
     <string name="t_6ffce346294d">Item dari tautan itu tidak ada di brankas Anda di sini. Mungkin item itu sudah dihapus atau dipindahkan, atau brankasnya tidak dibagikan kepada Anda.</string>
     <string name="t_7fd1da3f8d4b">Info masuk itu tidak memiliki nama pengguna atau kata sandi.</string>
@@ -890,6 +901,7 @@
     <string name="t_93dd243d5ed5">Halaman persetujuan kini ditolak</string>
     <string name="t_b23803cbd935">Halaman persetujuan berfungsi lagi</string>
     <string name="t_b667139400c0">Kode yang ditetapkan oleh pengelola server ini, agar tidak ada orang lain yang mengklaimnya lebih dulu.</string>
+    <string name="t_457dd077fdbc">File ini tidak punya frasa sandi, jadi siapa pun yang membukanya dapat memakai kunci tersebut. Salinan di Plaintext tetap terenkripsi.</string>
     <string name="t_1c4fd9febc4c">File ini tidak terenkripsi: siapa pun yang membukanya dapat membaca setiap kata sandi di dalamnya. Impor di tempat yang Anda perlukan, lalu hapus.</string>
     <string name="t_a22e8698306b">Item kembali seperti saat itu. Keadaannya sekarang tetap ada di riwayatnya.</string>
     <string name="t_a634e2aa8ae6">Kunci keamanan menolak. Coba lagi.</string>
@@ -930,6 +942,7 @@
     <string name="t_ea8ff1a98943">Akun Google ini sudah memiliki langganan Plaintext. Kelola di langganan Google Play, atau beli dengan Akun Google lain.</string>
     <string name="t_60a680bf4e99">Akun Google ini sudah memiliki langganan Plaintext. Buka lagi Pengaturan → akun Anda setelah tersinkron, atau kelola di Google Play.</string>
     <string name="t_d03545c86e1f">Akun Google ini sudah membayar akun Plaintext lain. Batalkan dulu langganan itu di Kelola langganan pada akun tersebut, atau beli dengan Akun Google lain.</string>
+    <string name="t_021d8cacf6bc">Kunci RSA ini lebih pendek dari 2.048 bit, terlalu lemah untuk dipakai.</string>
     <string name="t_f995b98e5e34">Akun ini sudah memiliki langganan, atau ada langganan yang menunggu pembayaran. Paketnya ditampilkan di atas.</string>
     <string name="t_fbb677cc1e39">Akun ini hanya-baca sampai paketnya diperpanjang. Anda tetap dapat membaca dan mengekspor item serta menghapusnya secara permanen, dan perubahan baru menunggu di perangkat ini sampai saat itu. Jika akun tetap hanya-baca selama 12 bulan tanpa ada yang masuk, akun ini mungkin dihapus, beserta brankas yang tidak dipakai orang lain.</string>
     <string name="t_cbbc671779cd">Akun ini memerlukan kunci keamanan Anda untuk masuk di perangkat ini.</string>
@@ -951,11 +964,17 @@
     <string name="t_62ec70e39d26">Ini kedaluwarsa pada {date}. Perbarui, atau arsipkan jika Anda tidak memerlukannya lagi.</string>
     <string name="t_e3bc6c52e238">Ini akan kedaluwarsa pada {date}.</string>
     <string name="t_0bb512910b96">Ini sudah kedaluwarsa.</string>
+    <string name="t_060fa8a03104">Ini kunci PuTTY. Ekspor dari PuTTYgen sebagai kunci OpenSSH.</string>
+    <string name="t_0a095bb8c7b5">Ini kunci publik. Impor kunci privatnya: nama filenya sama, tanpa .pub.</string>
     <string name="t_aa692e2e5632">Ini adalah halaman web di dalam aplikasi, {name}, dan Plaintext tidak dapat memeriksa alamatnya. Isi hanya jika di sinilah Anda memakai info masuk ini.</string>
     <string name="t_26795081276a">Ini satu-satunya saat kunci ini ditampilkan. Simpan di tempat agen berjalan; siapa pun yang memilikinya bertindak sebagai {name}.</string>
+    <string name="t_0cdbb8fffdea">Ini bukan kunci Ed25519, RSA, atau ECDSA.</string>
     <string name="t_9d9910c16841">Item ini berubah sejak Anda memilih kolomnya, jadi pilih lagi.</string>
+    <string name="t_83c499d83b76">Item ini tidak punya kunci privat.</string>
     <string name="t_440354122bbf">Item ini sudah tidak ada di sini.</string>
     <string name="t_e367f48a898c">Kunci keamanan ini memiliki PIN. Ketik PIN, lalu coba lagi.</string>
+    <string name="t_1a99be9c45b5">Kunci ini punya frasa sandi. Edit item dan gunakan “Impor kunci” untuk membukanya.</string>
+    <string name="t_b220feec2ec1">Kunci ini punya frasa sandi. Plaintext memakainya sekali, untuk membuka kunci, dan tidak menyimpannya.</string>
     <string name="t_f7ef1f6ecb0a">Kunci keamanan ini sudah ditambahkan ke akun ini.</string>
     <string name="t_21e274d62c24">Kunci keamanan ini bukan yang dipakai akun ini untuk masuk. Coba kunci keamanan lain.</string>
     <string name="t_0276d74c3f5f">Kunci keamanan ini memerlukan PIN-nya. Ketik PIN, lalu coba lagi.</string>

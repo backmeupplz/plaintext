@@ -135,6 +135,7 @@ plaintext inject -i config.tpl -o config.yml       <span class="c"># {{ pt://Inf
 <tr><th scope="row"><code>run_with_secrets</code></th><td>Executar um comando com segredos no ambiente, com as formas em texto puro, em base64 e com codificação percentual removidas da saída.</td></tr>
 <tr><th scope="row"><code>generate_password</code></th><td>Gerar uma senha e devolvê-la.</td></tr>
 <tr><th scope="row"><code>create_item</code></th><td>Salvar um novo login; com <code>generate=true</code>, ele guarda uma senha gerada que o modelo nunca vê.</td></tr>
+<tr><th scope="row"><code>create_ssh_key</code></th><td>Criar uma chave SSH e salvá-la em um cofre; o modelo recebe a chave pública, a impressão digital dela e uma referência <code>pt://</code>, nunca a chave privada.</td></tr>
 <tr><th scope="row"><code>create_wallet</code></th><td>Criar uma carteira de criptomoedas (EVM, Bitcoin, Solana, TON e mais 16 redes) e salvá-la em um cofre; o modelo recebe os endereços dela e uma referência <code>pt://</code>, nunca a frase de recuperação nem uma chave.</td></tr>
 <tr><th scope="row"><code>list_tags</code>, <code>rename_tag</code>, <code>remove_tag</code></th><td>Listar cada tag com quantos itens a têm e, onde o agente pode editar, renomear uma tag em todos os itens (renomear para uma tag existente junta as duas) ou removê-la.</td></tr>
 <tr><th scope="row"><code>find_duplicates</code></th><td>Encontra itens que parecem duplicados, sem mostrar nenhum valor.</td></tr>

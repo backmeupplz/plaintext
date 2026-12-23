@@ -23,6 +23,7 @@
 # With SELECT=1 it selects two items and deletes them with one Undo, filters by a kind and a tag from the vault menu
 # (the iPad's sidebar) and renames the tag (UI.md "Selecting many on a touch screen").
 # With NOTES=1 it reads a Wi-Fi item's QR code off the screen and checks its notes show their Markdown.
+# With SSH=1 it generates an SSH key into a new item, then imports one with a passphrase; ssh-keygen checks both.
 # With RELATED=1 it makes two items related and opens item links: over the list, over the editor, bad ones, and locked.
 # With LINK=1 it makes a share link that shows only the password, then deletes it from Your share links.
 # With LANG_PICK=1 it picks Deutsch in Settings → Language and checks the app speaks German when it opens again.
@@ -157,6 +158,11 @@ else
     notes=$(printf '# In the hall\nReset it with a **pin**, _slowly_, then type `admin#1*`.\n- [manual](https://router.example/m)\n- lights:\n  green, then blue\n\nOld code: a*b*c_d_e\n<b>not html</b>')
     pt add "Guest network" --kind wifi --field "Network name=Café; \"5G\"" --field 'Wireless password=p;a:s,s\w"' --field Security=WPA2 --notes "$notes" >/dev/null
   fi
+  if [ "${SSH:-}" = 1 ]; then
+    ssh-keygen -q -t ed25519 -N 'open sesame' -C laptop -f "$tmp/id"
+    TEST_RUNNER_PT_SSH_KEY=$(cat "$tmp/id")
+    export TEST_RUNNER_PT_SSH_KEY
+  fi
   if [ "${RELATED:-}" = 1 ]; then
     link() { pt get "$1" --link | grep -o 'plaintext://[^[:space:]]*'; }
     export TEST_RUNNER_PT_SITE_LINK="$(link "Local site")" TEST_RUNNER_PT_VISA_LINK="$(link Visa)"
@@ -194,6 +200,7 @@ tests=-only-testing:PlaintextUITests/AutoFillTests/testFillsALoginInSafari
 [ "${FEEDBACK:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testFeedback
 [ "${HISTORY:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testHistoryPasskeysAndDismiss
 [ "${NOTES:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testNotesAndWifiCode
+[ "${SSH:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testSSHKeys
 [ "${RELATED:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testRelatedItemsAndItemLinks
 [ "${LANG_PICK:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testLanguagePicker
 if [ -n "${STORE_LANGS:-}" ]; then
@@ -256,6 +263,17 @@ if [ "${PAIR:-}" = 1 ]; then
   for _ in $(seq 60); do grep -q 'Signed in as alice' "$tmp/pair.log" && break; sleep 1; done
   grep -q 'Signed in as alice' "$tmp/pair.log" || { echo "the CLI didn't sign in from the scanned code:" >&2; grep -v '▀\|▄\|█' "$tmp/pair.log" >&2; exit 1; }
   echo "The CLI signed in as alice from the code the app scanned."
+fi
+if [ "${SSH:-}" = 1 ]; then
+  for item in "Deploy key" "Laptop key"; do
+    pt ssh-key "$item" --save "$tmp/saved" >/dev/null
+    pt get "$item" >"$tmp/shown"
+    grep -qF "$(ssh-keygen -y -f "$tmp/saved" | cut -d' ' -f1,2)" "$tmp/shown" && grep -qF "$(ssh-keygen -l -f "$tmp/saved" | cut -d' ' -f2)" "$tmp/shown" ||
+      { echo "ssh-keygen disagrees about $item" >&2; exit 1; }
+    rm -f "$tmp/saved"
+  done
+  ssh-keygen -y -P 'open sesame' -f "$tmp/id" | cut -d' ' -f2 | grep -qFf - "$tmp/shown" || { echo "the imported key isn't the one given" >&2; exit 1; }
+  echo "ssh-keygen agrees about both keys."
 fi
 if [ "${SAVE:-}" = 1 ]; then
   # On the server, where the app and every other device pick it up: the CLI sees it as alice's other device.

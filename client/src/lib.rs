@@ -26,7 +26,6 @@ pub mod l10n;
 pub mod organize;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod pqtls;
-#[cfg(feature = "ssh")]
 pub mod ssh;
 
 #[derive(Debug, Clone)]

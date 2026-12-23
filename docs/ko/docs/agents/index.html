@@ -135,6 +135,7 @@ plaintext inject -i config.tpl -o config.yml       <span class="c"># {{ pt://Inf
 <tr><th scope="row"><code>run_with_secrets</code></th><td>비밀을 환경 변수에 넣어 명령을 실행하고, 출력에서 그 비밀의 평문, base64, 퍼센트 인코딩 형태를 지워요.</td></tr>
 <tr><th scope="row"><code>generate_password</code></th><td>비밀번호를 생성해 돌려줘요.</td></tr>
 <tr><th scope="row"><code>create_item</code></th><td>새 로그인 정보를 저장해요. <code>generate=true</code>를 쓰면 모델이 절대 보지 못하는 생성된 비밀번호를 저장해요.</td></tr>
+<tr><th scope="row"><code>create_ssh_key</code></th><td>SSH 키를 만들어 보관함에 저장해요. 모델은 공개 키와 핑거프린트, <code>pt://</code> 참조만 받으며, 개인 키는 절대 받지 않아요.</td></tr>
 <tr><th scope="row"><code>create_wallet</code></th><td>암호화폐 지갑(EVM, Bitcoin, Solana, TON 외 16개 체인)을 만들어 보관함에 저장해요. 모델은 지갑의 주소와 <code>pt://</code> 참조만 받으며, 복구 문구나 키는 절대 받지 않아요.</td></tr>
 <tr><th scope="row"><code>list_tags</code>, <code>rename_tag</code>, <code>remove_tag</code></th><td>태그마다 해당 항목 수를 함께 나열하고, 에이전트가 편집할 수 있는 곳에서는 모든 항목의 태그 이름을 바꾸거나(기존 태그로 바꾸면 두 태그가 합쳐져요) 태그를 떼어 내요.</td></tr>
 <tr><th scope="row"><code>find_duplicates</code></th><td>중복으로 보이는 항목을 값은 전혀 보여 주지 않고 찾아요.</td></tr>

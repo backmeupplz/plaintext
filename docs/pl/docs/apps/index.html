@@ -164,7 +164,7 @@ alias ssh=/mnt/c/Windows/System32/OpenSSH/ssh.exe</code></pre>
 <li>Plaintext może pytać przy każdym użyciu klucza, raz na klucz, dopóki się nie zablokuje, albo nigdy. W pytaniu widać klucz, program, który chce go użyć, i użytkownika, jako który się loguje.</li>
 <li>Gdy łączysz się z przekazywaniem agenta (<code>ssh -A</code>), o podpisy może prosić także serwer. Plaintext zawsze Cię o nie pyta i mówi, skąd pochodzą, o ile używasz OpenSSH 8.9 lub nowszego.</li>
 <li>Serwery często zrywają połączenie po około sześciu kluczach, więc wyłącz te, których nie używasz na tym komputerze.</li>
-<li>Działają klucze Ed25519, ECDSA oraz RSA o długości co najmniej 2 048 bitów. Klucz z frazą hasła nie działa, o czym Ustawienia informują obok niego. <code>ssh-keygen -p -f FILE</code> usuwa frazę hasła z kopii klucza, którą możesz skasować, gdy klucz będzie już w Twoim sejfie.</li>
+<li>Działają klucze Ed25519, ECDSA oraz RSA o długości co najmniej 2 048 bitów. W edytorze elementu Klucz SSH <em>Wygeneruj klucz</em> tworzy nowy klucz, a <em>Importuj klucz</em> wczytuje klucz z pliku. Jeśli ma on frazę hasła, Plaintext pyta o nią raz, aby otworzyć klucz, i jej nie przechowuje.</li>
 <li>Jeśli Plaintext jest zablokowany, otwiera się jego okno, aby można było go odblokować, a <code>ssh</code> na to czeka. Jeśli Plaintext nie jest uruchomiony, <code>ssh</code> działa dalej bez niego.</li>
 </ul>
 <h3 id="ssh-commits">Podpisywanie commitów Gita</h3>

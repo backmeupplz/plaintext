@@ -135,6 +135,7 @@ plaintext inject -i config.tpl -o config.yml       <span class="c"># {{ pt://Inf
 <tr><th scope="row"><code>run_with_secrets</code></th><td>Chạy một lệnh với bí mật trong biến môi trường, đồng thời xóa dạng thô, dạng base64 và dạng mã hóa phần trăm của chúng khỏi đầu ra.</td></tr>
 <tr><th scope="row"><code>generate_password</code></th><td>Tạo một mật khẩu và trả về mật khẩu đó.</td></tr>
 <tr><th scope="row"><code>create_item</code></th><td>Lưu một thông tin đăng nhập mới; với <code>generate=true</code>, lệnh lưu một mật khẩu được tạo tự động mà mô hình không bao giờ thấy.</td></tr>
+<tr><th scope="row"><code>create_ssh_key</code></th><td>Tạo một khóa SSH và lưu vào một kho; mô hình nhận được khóa công khai, dấu vân tay của khóa và một tham chiếu <code>pt://</code>, không bao giờ nhận khóa riêng tư.</td></tr>
 <tr><th scope="row"><code>create_wallet</code></th><td>Tạo một ví tiền mã hóa (EVM, Bitcoin, Solana, TON và 16 chuỗi khác) và lưu vào một kho; mô hình nhận được các địa chỉ của ví và một tham chiếu <code>pt://</code>, không bao giờ nhận cụm từ khôi phục hay khóa.</td></tr>
 <tr><th scope="row"><code>list_tags</code>, <code>rename_tag</code>, <code>remove_tag</code></th><td>Liệt kê từng thẻ cùng số mục có thẻ đó, và ở những nơi tác nhân được phép chỉnh sửa, đổi tên một thẻ trên mọi mục (đổi sang một thẻ đã có sẽ gộp hai thẻ) hoặc gỡ thẻ đó.</td></tr>
 <tr><th scope="row"><code>find_duplicates</code></th><td>Tìm các mục trông như bị trùng lặp mà không hiển thị giá trị nào.</td></tr>

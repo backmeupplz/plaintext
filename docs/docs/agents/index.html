@@ -138,6 +138,7 @@ plaintext inject -i config.tpl -o config.yml       <span class="c"># {{ pt://Inf
 <tr><th scope="row"><code>run_with_secrets</code></th><td>Run a command with secrets in its environment, with their plain, base64 and percent-encoded forms scrubbed from the output.</td></tr>
 <tr><th scope="row"><code>generate_password</code></th><td>Generate a password and return it.</td></tr>
 <tr><th scope="row"><code>create_item</code></th><td>Save a new login; with <code>generate=true</code> it stores a generated password the model never sees.</td></tr>
+<tr><th scope="row"><code>create_ssh_key</code></th><td>Make an SSH key and save it in a vault; the model gets its public key, its fingerprint and a <code>pt://</code> reference, never the private key.</td></tr>
 <tr><th scope="row"><code>create_wallet</code></th><td>Make a crypto wallet (EVM, Bitcoin, Solana, TON and 16 more chains) and save it in a vault; the model gets its addresses and a <code>pt://</code> reference, never the recovery phrase or a key.</td></tr>
 <tr><th scope="row"><code>list_tags</code>, <code>rename_tag</code>, <code>remove_tag</code></th><td>List each tag with how many items have it, and where the agent may edit, rename a tag on every item (onto an existing tag merges the two) or take it off.</td></tr>
 <tr><th scope="row"><code>find_duplicates</code></th><td>Find items that look like duplicates, without showing any value.</td></tr>

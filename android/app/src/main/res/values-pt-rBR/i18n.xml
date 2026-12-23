@@ -247,6 +247,7 @@
     <string name="t_889a9cca7b59">Duplicados</string>
     <string name="t_212a304f67fc">Cada um permite entrar uma vez no lugar da sua chave de segurança. Anote-os agora e guarde-os longe das suas chaves de segurança: eles não serão mostrados de novo.</string>
     <string name="t_d68f88450b31">Cada vez que ele inicia, espera você permitir na sua Caixa de entrada</string>
+    <string name="t_9cc2cae2104f">Ed25519 (recomendado)</string>
     <string name="t_5301648dcf6b">Editar</string>
     <string name="t_18466dfaa7f0">Editar e apagar</string>
     <string name="t_978e8c33224d">Editado</string>
@@ -301,6 +302,8 @@
     <string name="t_50df436e74d9">{name} recebeu mais cofres</string>
     <string name="t_3515f158b978">Gerar uma senha</string>
     <string name="t_e147cd52f39d">Gerar um nome de usuário</string>
+    <string name="t_937129af9b23">Gerar chave</string>
+    <string name="t_8d6873375773">Gerando</string>
     <string name="t_f94060d5d7a3">Histórico do gerador</string>
     <string name="t_b33dbbe0b6fd">Buscar o ícone de cada site no próprio site. Esses sites, e sua rede, podem ver em quais deles você tem conta.</string>
     <string name="t_c846258109b1">Dar acesso</string>
@@ -340,6 +343,7 @@
     <string name="t_6a5c9a451744">Importar de outro app</string>
     <string name="t_2f48dcac36fd">Importar para {name}</string>
     <string name="t_5d91aca40b34">Importar para {name}…</string>
+    <string name="t_218ad31169a7">Importar chave</string>
     <plurals name="t_3a9928df1622">
         <item quantity="one">{n} item importado.</item>
         <item quantity="other">{n} itens importados.</item>
@@ -584,6 +588,7 @@
     <string name="t_8bd4eac13adf">Chave de acesso de {site} adicionada</string>
     <string name="t_135d13c07aec">Chave de acesso de {site} removida</string>
     <string name="t_caab7827ab32">Chaves de acesso</string>
+    <string name="t_89950c9c18f1">Frase secreta</string>
     <string name="t_d5ed1ca0e308">Passaporte</string>
     <string name="t_0104e8a18033">Passaportes</string>
     <string name="t_8be3c943b160">Senha</string>
@@ -596,6 +601,7 @@
     <string name="t_80d197979567">Senhas e nomes de usuário que você gerou e usou nos últimos 30 dias. Eles ficam neste dispositivo.</string>
     <string name="t_1566773e27c7">Cole um link otpauth:// ou a chave de configuração</string>
     <string name="t_a390184f4f10">Cole o código de convite</string>
+    <string name="t_239f0e3e0595">Cole a chave privada ou escolha o arquivo dela.</string>
     <string name="t_96facb0637ff">Pagar em {host}</string>
     <string name="t_14c86294b8c1">Pague pela sua família ou equipe</string>
     <string name="t_190337834e59">Pague pela sua família ou equipe: uma pessoa paga o plano de todos, e ninguém pode ver os itens dos outros.</string>
@@ -617,6 +623,8 @@
     <string name="t_dfba356bbf35">O Plaintext consulta o Have I Been Pwned sobre cada senha. Só os 5 primeiros caracteres do hash saem deste dispositivo, nunca a senha.</string>
     <string name="t_1b688ab554ea">O Plaintext não consegue importar esse tipo de arquivo.</string>
     <string name="t_b75b027fd063">O Plaintext não consegue criar o tipo de chave de acesso que este site pede.</string>
+    <string name="t_754e72fbecc3">O Plaintext não consegue abrir esse tipo de proteção por frase secreta. Salve uma cópia sem frase secreta e depois importe essa cópia.</string>
+    <string name="t_003379f1f7f8">O Plaintext não consegue ler esta chave privada.</string>
     <string name="t_290acb286f2f">O Plaintext não consegue ler esta solicitação de entrada.</string>
     <string name="t_330ab93eb453">O Plaintext não conseguiu criar uma chave de acesso.</string>
     <string name="t_69bdcbcc4570">O Plaintext não conseguiu salvar um login desta conta no seu cofre da conta. Você mesmo pode adicioná-lo.</string>
@@ -716,7 +724,9 @@
     <string name="t_efc007a393f6">Salvar</string>
     <string name="t_cb2425a779bc">Salvar como PDF</string>
     <string name="t_97ff73fee01c">Salvar arquivo…</string>
+    <string name="t_dce547332da6">Salvar chave privada…</string>
     <string name="t_1930c007dc79">Salvar o kit de emergência como PDF</string>
+    <string name="t_15ccf9594eb3">Salvar a chave privada como arquivo?</string>
     <string name="t_78da9cfd67a3">Salvar em Arquivos…</string>
     <string name="t_344957669d4a">Salvar no cofre</string>
     <string name="t_d2df5f4a8a7f">Salve em um cofre o que as pessoas enviam para você, ou dispense.</string>
@@ -896,6 +906,7 @@
     <string name="t_b0fb8be6f9f6">Isso não é uma configuração de código de uso único.</string>
     <string name="t_751d9fd73207">Isso não é um endereço de servidor. Digite um domínio, um endereço IP ou um nome do Tailscale.</string>
     <string name="t_3d0e8cedd0f5">Essa não é uma configuração de código de uso único válida.</string>
+    <string name="t_79d2938dcfce">Essa não é a frase secreta desta chave.</string>
     <string name="t_9fd694eaf05b">Isso não é um link para um item do Plaintext.</string>
     <string name="t_6ffce346294d">O item desse link não está nos seus cofres aqui. Ele pode ter sido apagado ou movido, ou o cofre dele não está compartilhado com você.</string>
     <string name="t_7fd1da3f8d4b">Esse login não tem nome de usuário ou senha.</string>
@@ -913,6 +924,7 @@
     <string name="t_93dd243d5ed5">A página de aprovação agora está recusada</string>
     <string name="t_b23803cbd935">A página de aprovação voltou a funcionar</string>
     <string name="t_b667139400c0">O código definido por quem mantém este servidor, para que ninguém mais possa reivindicá-lo antes.</string>
+    <string name="t_457dd077fdbc">O arquivo não tem frase secreta, então qualquer pessoa que o abrir pode usar a chave. A cópia no Plaintext continua criptografada.</string>
     <string name="t_1c4fd9febc4c">O arquivo não é criptografado: qualquer pessoa que o abrir pode ler todas as senhas nele. Importe-o onde precisar e depois apague-o.</string>
     <string name="t_a22e8698306b">O item volta a ser como era naquele momento. Como ele está agora fica no histórico dele.</string>
     <string name="t_a634e2aa8ae6">A chave de segurança recusou. Tente de novo.</string>
@@ -953,6 +965,7 @@
     <string name="t_ea8ff1a98943">Esta Conta do Google já tem uma assinatura do Plaintext. Gerencie-a nas assinaturas do Google Play ou compre com outra Conta do Google.</string>
     <string name="t_60a680bf4e99">Esta Conta do Google já tem uma assinatura do Plaintext. Abra Configurações → sua conta de novo depois que ela sincronizar, ou gerencie-a no Google Play.</string>
     <string name="t_d03545c86e1f">Esta Conta do Google já paga por outra conta Plaintext. Primeiro cancele essa assinatura em Gerenciar assinatura naquela conta ou compre com outra Conta do Google.</string>
+    <string name="t_021d8cacf6bc">Esta chave RSA tem menos de 2.048 bits e é fraca demais para ser usada.</string>
     <string name="t_f995b98e5e34">Esta conta já tem uma assinatura, ou há uma aguardando pagamento. O plano dela aparece acima.</string>
     <string name="t_fbb677cc1e39">Esta conta fica somente leitura até o plano ser renovado. Você ainda pode ler e exportar itens e apagá-los de vez, e as novas alterações esperam neste dispositivo até lá. Se ela ficar somente leitura por 12 meses sem nenhuma entrada, poderá ser apagada, junto com os cofres que mais ninguém usa.</string>
     <string name="t_cbbc671779cd">Esta conta precisa da sua chave de segurança para entrar neste dispositivo.</string>
@@ -974,11 +987,17 @@
     <string name="t_62ec70e39d26">Isto expirou em {date}. Atualize, ou arquive se não precisar mais.</string>
     <string name="t_e3bc6c52e238">Isto expira em {date}.</string>
     <string name="t_0bb512910b96">Isto expirou.</string>
+    <string name="t_060fa8a03104">Esta é uma chave do PuTTY. Exporte-a do PuTTYgen como chave OpenSSH.</string>
+    <string name="t_0a095bb8c7b5">Esta é uma chave pública. Importe a privada: o arquivo dela tem o mesmo nome, sem .pub.</string>
     <string name="t_aa692e2e5632">Esta é uma página da web dentro de um app, {name}, e o Plaintext não consegue verificar o endereço dela. Só preencha se for aqui que você usa este login.</string>
     <string name="t_26795081276a">Esta é a única vez que ela aparece. Guarde-a onde o agente roda; quem tiver essa chave age como {name}.</string>
+    <string name="t_0cdbb8fffdea">Esta não é uma chave Ed25519, RSA ou ECDSA.</string>
     <string name="t_9d9910c16841">Este item mudou desde que você escolheu os campos dele: escolha-os de novo.</string>
+    <string name="t_83c499d83b76">Este item não tem chave privada.</string>
     <string name="t_440354122bbf">Este item não está mais aqui.</string>
     <string name="t_e367f48a898c">Esta chave de segurança tem um PIN. Digite-o e tente de novo.</string>
+    <string name="t_1a99be9c45b5">Esta chave tem uma frase secreta. Edite o item e use “Importar chave” para abri-la.</string>
+    <string name="t_b220feec2ec1">Esta chave tem uma frase secreta. O Plaintext a usa uma vez, para abrir a chave, e não a guarda.</string>
     <string name="t_f7ef1f6ecb0a">Esta chave de segurança já foi adicionada a esta conta.</string>
     <string name="t_21e274d62c24">Esta chave de segurança não é uma das que esta conta usa para entrar. Tente outra chave de segurança.</string>
     <string name="t_0276d74c3f5f">Esta chave de segurança precisa do PIN. Digite-o e tente de novo.</string>

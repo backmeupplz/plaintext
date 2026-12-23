@@ -7,10 +7,6 @@ repository.workspace = true
 homepage.workspace = true
 description = "Plaintext password manager: the client that syncs with the server, and the importers"
 
-[features]
-# The SSH agent (ssh.rs), for the desktop apps and the CLI.
-ssh = ["dep:ssh-key", "dep:ed25519-dalek", "dep:p256", "dep:p384", "dep:p521", "dep:rsa"]
-
 [dependencies]
 plaintext-core.workspace = true
 base64 = "0.23"
@@ -18,13 +14,17 @@ hex = "0.4"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 zeroize = "1"
-# ssh.rs: OpenSSH's keys and signatures, and the same curves and RSA to read keys as PKCS#8, PKCS#1 and SEC1 write them.
-ssh-key = { version = "0.7.1", default-features = false, features = ["std", "ed25519", "p256", "p384", "p521", "rsa"], optional = true }
-ed25519-dalek = { version = "3", features = ["pkcs8", "zeroize"], optional = true }
-p256 = { version = "0.14", default-features = false, features = ["arithmetic", "pkcs8"], optional = true }
-p384 = { version = "0.14", default-features = false, features = ["arithmetic", "pkcs8"], optional = true }
-p521 = { version = "0.14", default-features = false, features = ["arithmetic", "pkcs8"], optional = true }
-rsa = { version = "0.10", default-features = false, features = ["encoding", "std"], optional = true }
+# ssh.rs: OpenSSH's keys, passphrases and signatures, and the same curves and RSA to read keys as PKCS#8, PKCS#1 and SEC1
+# write them. `md-5` only opens files OpenSSL encrypted its old way, whose key is made with it.
+ssh-key = { version = "0.7.1", default-features = false, features = ["std", "ed25519", "p256", "p384", "p521", "rsa", "encryption", "tdes"] }
+ed25519-dalek = { version = "3", features = ["pkcs8", "zeroize"] }
+p256 = { version = "0.14", default-features = false, features = ["arithmetic", "pkcs8"] }
+p384 = { version = "0.14", default-features = false, features = ["arithmetic", "pkcs8"] }
+p521 = { version = "0.14", default-features = false, features = ["arithmetic", "pkcs8"] }
+rsa = { version = "0.10", default-features = false, features = ["encoding", "std"] }
+pkcs8 = { version = "0.11", default-features = false, features = ["encryption", "3des", "sha1-insecure"] }
+md-5 = { version = "0.11", default-features = false }
+getrandom = { version = "0.4", features = ["sys_rng"] }
 # 1PUX files are zip archives.
 zip = { version = "9", default-features = false, features = ["deflate"] }
 qrcode = { version = "0.15", default-features = false }

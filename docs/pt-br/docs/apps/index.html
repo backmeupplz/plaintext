@@ -164,7 +164,7 @@ alias ssh=/mnt/c/Windows/System32/OpenSSH/ssh.exe</code></pre>
 <li>O Plaintext pode perguntar toda vez que uma chave é usada, uma vez por chave até ser bloqueado, ou nunca. A pergunta informa a chave, o programa que quer usá-la e o usuário com que ele entra.</li>
 <li>Quando você se conecta com o encaminhamento do agente (<code>ssh -A</code>), o servidor também pode pedir assinaturas. O Plaintext sempre pergunta a você sobre elas e diz de onde vêm, desde que você use o OpenSSH 8.9 ou mais recente.</li>
 <li>Os servidores costumam encerrar a conexão depois de umas seis chaves, então desative as que você não usa neste computador.</li>
-<li>Funcionam chaves Ed25519, ECDSA e RSA de pelo menos 2.048 bits. Uma chave com frase secreta não funciona, e as Configurações avisam isso ao lado dela. O <code>ssh-keygen -p -f FILE</code> tira a frase secreta de uma cópia da chave, que você pode apagar assim que a chave estiver no seu cofre.</li>
+<li>Funcionam chaves Ed25519, ECDSA e RSA de pelo menos 2.048 bits. No editor de um item Chave SSH, <em>Gerar chave</em> cria uma nova e <em>Importar chave</em> lê uma do arquivo dela. Se ela tiver uma frase secreta, o Plaintext a pede uma vez, para abrir a chave, e não a guarda.</li>
 <li>Se o Plaintext estiver bloqueado, a janela dele se abre para você desbloquear, e o <code>ssh</code> espera. Se o Plaintext não estiver em execução, o <code>ssh</code> continua sem ele.</li>
 </ul>
 <h3 id="ssh-commits">Assinar commits do Git</h3>

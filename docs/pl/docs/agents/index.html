@@ -135,6 +135,7 @@ plaintext inject -i config.tpl -o config.yml       <span class="c"># {{ pt://Inf
 <tr><th scope="row"><code>run_with_secrets</code></th><td>Uruchamia polecenie z sekretami w środowisku i usuwa z jego wyjścia ich zwykłą postać oraz wersje w base64 i w kodowaniu procentowym.</td></tr>
 <tr><th scope="row"><code>generate_password</code></th><td>Generuje hasło i je zwraca.</td></tr>
 <tr><th scope="row"><code>create_item</code></th><td>Zapisuje nowe dane logowania; z <code>generate=true</code> zapisuje wygenerowane hasło, którego model nigdy nie widzi.</td></tr>
+<tr><th scope="row"><code>create_ssh_key</code></th><td>Tworzy klucz SSH i zapisuje go w sejfie; model dostaje jego klucz publiczny, odcisk i odwołanie <code>pt://</code>, nigdy klucz prywatny.</td></tr>
 <tr><th scope="row"><code>create_wallet</code></th><td>Tworzy portfel kryptowalutowy (EVM, Bitcoin, Solana, TON i 16 innych sieci) i zapisuje go w sejfie; model dostaje jego adresy i odwołanie <code>pt://</code>, nigdy frazę odzyskiwania ani klucz.</td></tr>
 <tr><th scope="row"><code>list_tags</code>, <code>rename_tag</code>, <code>remove_tag</code></th><td>Wypisuje każdy tag z liczbą elementów, które go mają, a tam, gdzie agent może edytować, zmienia nazwę tagu we wszystkich elementach (zmiana na istniejący tag scala oba) albo go usuwa.</td></tr>
 <tr><th scope="row"><code>find_duplicates</code></th><td>Znajduje elementy, które wyglądają na duplikaty, nie pokazując żadnej wartości.</td></tr>

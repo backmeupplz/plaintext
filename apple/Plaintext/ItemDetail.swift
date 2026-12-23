@@ -410,6 +410,7 @@ struct ItemFields: View {
             }
         }
         if let code = wifiCode(item: d) { Section { WifiCodeRow(code: code) } }
+        SSHKeyRows(d: d, largeType: $largeType)
         if !d.notes.isEmpty && d.concealNotes {
             Section { FieldRow(label: t("notes"), value: d.notes, kind: "concealed", largeType: $largeType, prose: true) }
         } else if !d.notes.isEmpty {
@@ -720,9 +721,15 @@ struct ExportFile: FileDocument {
     static var writableContentTypes: [UTType] { [.data, .pdf, .json] }
     var name: String
     var data: Data
-    init(name: String, data: Data) { (self.name, self.data) = (name, data) }
+    /// Readable by this user only, as `ssh` asks of a private key.
+    var ownerOnly = false
+    init(name: String, data: Data, ownerOnly: Bool = false) { (self.name, self.data, self.ownerOnly) = (name, data, ownerOnly) }
     init(configuration: ReadConfiguration) throws { (name, data) = ("", configuration.file.regularFileContents ?? Data()) }
-    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper { FileWrapper(regularFileWithContents: data) }
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        let w = FileWrapper(regularFileWithContents: data)
+        if ownerOnly { w.fileAttributes[FileAttributeKey.posixPermissions.rawValue] = 0o600 }
+        return w
+    }
 }
 
 private struct LargeTypeText: Identifiable {

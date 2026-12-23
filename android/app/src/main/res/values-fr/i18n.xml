@@ -247,6 +247,7 @@
     <string name="t_889a9cca7b59">Doublons</string>
     <string name="t_212a304f67fc">Chaque code permet une connexion à la place de votre clé de sécurité. Notez-les maintenant et gardez-les à l’écart de vos clés de sécurité : ils ne seront plus affichés.</string>
     <string name="t_d68f88450b31">À chaque démarrage, il attend que vous l’autorisiez dans votre boîte de réception</string>
+    <string name="t_9cc2cae2104f">Ed25519 (recommandé)</string>
     <string name="t_5301648dcf6b">Modifier</string>
     <string name="t_18466dfaa7f0">Modifier et supprimer</string>
     <string name="t_978e8c33224d">Modifié</string>
@@ -301,6 +302,8 @@
     <string name="t_50df436e74d9">Accès à d’autres coffres donné à {name}</string>
     <string name="t_3515f158b978">Générer un mot de passe</string>
     <string name="t_e147cd52f39d">Générer un nom d’utilisateur</string>
+    <string name="t_937129af9b23">Générer une clé</string>
+    <string name="t_8d6873375773">Génération</string>
     <string name="t_f94060d5d7a3">Historique du générateur</string>
     <string name="t_b33dbbe0b6fd">Récupérer l’icône de chaque site depuis le site. Ces sites, et votre réseau, peuvent voir ceux sur lesquels vous avez un compte.</string>
     <string name="t_c846258109b1">Donner accès</string>
@@ -340,6 +343,7 @@
     <string name="t_6a5c9a451744">Importer depuis une autre app</string>
     <string name="t_2f48dcac36fd">Importer dans {name}</string>
     <string name="t_5d91aca40b34">Importer dans {name}…</string>
+    <string name="t_218ad31169a7">Importer une clé</string>
     <plurals name="t_3a9928df1622">
         <item quantity="one">{n} élément importé.</item>
         <item quantity="other">{n} éléments importés.</item>
@@ -584,6 +588,7 @@
     <string name="t_8bd4eac13adf">Clé d’accès pour {site} ajoutée</string>
     <string name="t_135d13c07aec">Clé d’accès pour {site} supprimée</string>
     <string name="t_caab7827ab32">Clés d’accès</string>
+    <string name="t_89950c9c18f1">Phrase de passe</string>
     <string name="t_d5ed1ca0e308">Passeport</string>
     <string name="t_0104e8a18033">Passeports</string>
     <string name="t_8be3c943b160">Mot de passe</string>
@@ -596,6 +601,7 @@
     <string name="t_80d197979567">Mots de passe et noms d’utilisateur que vous avez générés et utilisés ces 30 derniers jours. Ils restent sur cet appareil.</string>
     <string name="t_1566773e27c7">Collez un lien otpauth:// ou la clé de configuration</string>
     <string name="t_a390184f4f10">Collez le code d’invitation</string>
+    <string name="t_239f0e3e0595">Collez la clé privée ou choisissez son fichier.</string>
     <string name="t_96facb0637ff">Payer sur {host}</string>
     <string name="t_14c86294b8c1">Payer pour votre famille ou votre équipe</string>
     <string name="t_190337834e59">Payez pour votre famille ou votre équipe : une seule personne paie le forfait de tous, et personne ne peut voir les éléments des autres.</string>
@@ -617,6 +623,8 @@
     <string name="t_dfba356bbf35">Plaintext interroge Have I Been Pwned pour chaque mot de passe. Seuls les 5 premiers caractères de son hachage quittent cet appareil, jamais le mot de passe.</string>
     <string name="t_1b688ab554ea">Plaintext ne peut pas importer ce type de fichier.</string>
     <string name="t_b75b027fd063">Plaintext ne peut pas créer le type de clé d’accès demandé par ce site.</string>
+    <string name="t_754e72fbecc3">Plaintext ne peut pas ouvrir ce type de protection par phrase de passe. Enregistrez une copie sans phrase de passe, puis importez-la.</string>
+    <string name="t_003379f1f7f8">Plaintext ne peut pas lire cette clé privée.</string>
     <string name="t_290acb286f2f">Plaintext ne peut pas lire cette demande de connexion.</string>
     <string name="t_330ab93eb453">Plaintext n’a pas pu créer de clé d’accès.</string>
     <string name="t_69bdcbcc4570">Plaintext n’a pas pu enregistrer d’identifiant pour ce compte dans votre coffre du compte. Vous pouvez l’ajouter vous-même.</string>
@@ -716,7 +724,9 @@
     <string name="t_efc007a393f6">Enregistrer</string>
     <string name="t_cb2425a779bc">Enregistrer en PDF</string>
     <string name="t_97ff73fee01c">Enregistrer le fichier…</string>
+    <string name="t_dce547332da6">Enregistrer la clé privée…</string>
     <string name="t_1930c007dc79">Enregistrer le kit d’urgence en PDF</string>
+    <string name="t_15ccf9594eb3">Enregistrer la clé privée dans un fichier ?</string>
     <string name="t_78da9cfd67a3">Enregistrer dans Fichiers…</string>
     <string name="t_344957669d4a">Enregistrer dans le coffre</string>
     <string name="t_d2df5f4a8a7f">Enregistrez dans un coffre ce que l’on vous envoie, ou ignorez-le.</string>
@@ -896,6 +906,7 @@
     <string name="t_b0fb8be6f9f6">Ce n’est pas une configuration de code à usage unique.</string>
     <string name="t_751d9fd73207">Ce n’est pas une adresse de serveur. Saisissez un domaine, une adresse IP ou un nom Tailscale.</string>
     <string name="t_3d0e8cedd0f5">Cette configuration de code à usage unique n’est pas valide.</string>
+    <string name="t_79d2938dcfce">Ce n’est pas la phrase de passe de cette clé.</string>
     <string name="t_9fd694eaf05b">Ce n’est pas un lien vers un élément de Plaintext.</string>
     <string name="t_6ffce346294d">L’élément de ce lien n’est pas dans vos coffres ici. Il a peut-être été supprimé ou déplacé, ou son coffre n’est pas partagé avec vous.</string>
     <string name="t_7fd1da3f8d4b">Cet identifiant n’a ni nom d’utilisateur ni mot de passe.</string>
@@ -913,6 +924,7 @@
     <string name="t_93dd243d5ed5">La page d’approbation est désormais refusée</string>
     <string name="t_b23803cbd935">La page d’approbation fonctionne de nouveau</string>
     <string name="t_b667139400c0">Le code défini par la personne qui gère ce serveur, pour que personne d’autre ne puisse se l’approprier avant elle.</string>
+    <string name="t_457dd077fdbc">Le fichier n’a pas de phrase de passe : toute personne qui l’ouvre peut utiliser la clé. La copie dans Plaintext reste chiffrée.</string>
     <string name="t_1c4fd9febc4c">Le fichier n’est pas chiffré : toute personne qui l’ouvre peut lire tous les mots de passe qu’il contient. Importez-le là où vous en avez besoin, puis supprimez-le.</string>
     <string name="t_a22e8698306b">L’élément revient à son état d’alors. Son état actuel reste dans son historique.</string>
     <string name="t_a634e2aa8ae6">La clé de sécurité a décliné la demande. Réessayez.</string>
@@ -953,6 +965,7 @@
     <string name="t_ea8ff1a98943">Ce compte Google a déjà un abonnement Plaintext. Gérez-le dans les abonnements de Google Play, ou achetez avec un autre compte Google.</string>
     <string name="t_60a680bf4e99">Ce compte Google a déjà un abonnement Plaintext. Rouvrez Paramètres → votre compte une fois la synchronisation faite, ou gérez-le dans Google Play.</string>
     <string name="t_d03545c86e1f">Ce compte Google paie déjà pour un autre compte Plaintext. Résiliez d’abord cet abonnement sous Gérer l’abonnement dans cet autre compte, ou achetez avec un autre compte Google.</string>
+    <string name="t_021d8cacf6bc">Cette clé RSA fait moins de 2 048 bits : elle est trop faible pour être utilisée.</string>
     <string name="t_f995b98e5e34">Ce compte a déjà un abonnement, ou un abonnement attend un paiement. Son forfait est indiqué ci-dessus.</string>
     <string name="t_fbb677cc1e39">Ce compte est en lecture seule jusqu’au renouvellement de son forfait. Vous pouvez toujours lire et exporter les éléments, et les supprimer définitivement ; les nouvelles modifications attendent sur cet appareil d’ici là. S’il reste en lecture seule pendant 12 mois sans connexion, il peut être supprimé, ainsi que les coffres que personne d’autre n’utilise.</string>
     <string name="t_cbbc671779cd">Ce compte a besoin de votre clé de sécurité pour se connecter sur cet appareil.</string>
@@ -974,11 +987,17 @@
     <string name="t_62ec70e39d26">Ceci a expiré le {date}. Mettez-le à jour, ou archivez-le si vous n’en avez plus besoin.</string>
     <string name="t_e3bc6c52e238">Ceci expire le {date}.</string>
     <string name="t_0bb512910b96">Ceci a expiré.</string>
+    <string name="t_060fa8a03104">C’est une clé PuTTY. Exportez-la depuis PuTTYgen en tant que clé OpenSSH.</string>
+    <string name="t_0a095bb8c7b5">C’est une clé publique. Importez la clé privée : son fichier porte le même nom, sans .pub.</string>
     <string name="t_aa692e2e5632">Il s’agit d’une page web dans une app, {name}, et Plaintext ne peut pas vérifier son adresse. Ne remplissez cet identifiant que si c’est bien ici que vous l’utilisez.</string>
     <string name="t_26795081276a">C’est la seule fois où elle s’affiche. Enregistrez-la là où l’agent s’exécute ; quiconque la possède agit en tant que {name}.</string>
+    <string name="t_0cdbb8fffdea">Ce n’est pas une clé Ed25519, RSA ou ECDSA.</string>
     <string name="t_9d9910c16841">Cet élément a changé depuis que vous avez choisi ses champs : choisissez-les à nouveau.</string>
+    <string name="t_83c499d83b76">Cet élément n’a pas de clé privée.</string>
     <string name="t_440354122bbf">Cet élément n’est plus là.</string>
     <string name="t_e367f48a898c">Cette clé de sécurité a un code PIN. Saisissez-le, puis réessayez.</string>
+    <string name="t_1a99be9c45b5">Cette clé a une phrase de passe. Modifiez l’élément et utilisez « Importer une clé » pour l’ouvrir.</string>
+    <string name="t_b220feec2ec1">Cette clé a une phrase de passe. Plaintext l’utilise une seule fois, pour ouvrir la clé, et ne la conserve pas.</string>
     <string name="t_f7ef1f6ecb0a">Cette clé de sécurité est déjà ajoutée à ce compte.</string>
     <string name="t_21e274d62c24">Ce compte ne se connecte pas avec cette clé de sécurité. Essayez-en une autre.</string>
     <string name="t_0276d74c3f5f">Cette clé de sécurité a besoin de son code PIN. Saisissez-le, puis réessayez.</string>

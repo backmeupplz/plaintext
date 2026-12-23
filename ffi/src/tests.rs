@@ -3876,3 +3876,25 @@ fn ssh_agent_asks() {
     assert!(!path.exists());
     let _ = (std::fs::remove_dir_all(dir), std::fs::remove_dir_all(sock));
 }
+
+#[test]
+fn ssh_keys_made_imported_and_shown() {
+    let key = ssh_generate(SshKeyKind::Ed25519);
+    let mut item = item_template("ssh_key".into());
+    item.sections[0].fields[0].extra_json = r#"{"kept":1}"#.into();
+    item.sections.push(SectionData { title: String::new(), fields: vec![] });
+    let filled = ssh_fill(item.clone(), 0, 0, String::new(), key);
+    let f = &filled.sections[0].fields;
+    assert!(f[0].value.starts_with("-----BEGIN OPENSSH") && f[1].value.starts_with("ssh-ed25519 ") && f[2].value.starts_with("SHA256:"));
+    assert_eq!((f[0].extra_json.as_str(), filled.sections.len(), filled.title.as_str()), (r#"{"kept":1}"#, 2, item.title.as_str()), "the rest of the draft stays");
+    assert_eq!(ssh_fill(item.clone(), 0, 0, String::new(), "nonsense".into()), item);
+    let mut only = filled.clone();
+    only.sections[0].fields.truncate(1);
+    assert_eq!(ssh_shown(only.clone()), Some(SshShown { public_key: Some(f[1].value.clone()), fingerprint: Some(f[2].value.clone()), file_name: "id_ed25519".into() }));
+    assert_eq!(ssh_shown(filled.clone()).unwrap().public_key, None);
+    // The file saved reads back as the same key.
+    let SshImport::Key { private_key } = ssh_import(ssh_file(only).unwrap(), String::new()) else { panic!() };
+    assert_eq!(ssh_fill(item.clone(), 0, 0, String::new(), private_key).sections[0].fields[2], f[2]);
+    assert_eq!((ssh_shown(item.clone()), ssh_file(item)), (None, None));
+    assert_eq!(ssh_import("hunter2".into(), String::new()), SshImport::Refused { why: "Plaintext can't read this private key.".into() });
+}

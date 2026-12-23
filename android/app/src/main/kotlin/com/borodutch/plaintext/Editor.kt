@@ -36,9 +36,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CoroutineScope
 import uniffi.plaintext_ffi.FieldData
 import uniffi.plaintext_ffi.ItemData
 import uniffi.plaintext_ffi.SectionData
+import uniffi.plaintext_ffi.sshFill
 import uniffi.plaintext_ffi.totpCode
 
 /** Each kind of field: its id, the label a new one gets (stored with the item, so English) and the menu's name for it. */
@@ -56,6 +58,7 @@ fun ItemEditor(r: Route.Edit) {
     var d by r::draft
     var busy by r::busy
     var error by r::error
+    var making by r::making
     var confirmDiscard by remember { mutableStateOf(false) }
     // A new item's id, made up front: a save the server refused still leaves the item on this phone, and saving again
     // must edit it rather than add another.
@@ -153,7 +156,7 @@ fun ItemEditor(r: Route.Edit) {
     Screen(
         if (r.item == null) t("New {kind}", "kind" to kindName(d.kind)) else t("Edit"), onBack = ::back, close = true,
         actions = {
-            TextButton(onClick = ::save, enabled = !busy) { if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Text(t("Save")) }
+            TextButton(onClick = ::save, enabled = !busy && !making) { if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Text(t("Save")) }
         },
     ) { m ->
         Column(m.imePadding().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -177,7 +180,7 @@ fun ItemEditor(r: Route.Edit) {
                 }
             }
             d.sections.forEachIndexed { si, s ->
-                SectionEditor(s, site, onChange = { ns -> d = d.copy(sections = d.sections.toMutableList().also { it[si] = ns }) })
+                SectionEditor(s, site, model.scope, making, { making = it }, onKey = { fi, was, key -> d = sshFill(d, si.toUInt(), fi.toUInt(), was, key) }, onChange = { ns -> d = d.copy(sections = d.sections.toMutableList().also { it[si] = ns }) })
             }
             AddField { kind, label ->
                 val sections = d.sections.toMutableList()
@@ -218,7 +221,7 @@ fun ItemEditor(r: Route.Edit) {
 }
 
 @Composable
-private fun SectionEditor(s: SectionData, site: String, onChange: (SectionData) -> Unit) {
+private fun SectionEditor(s: SectionData, site: String, scope: CoroutineScope, making: Boolean, onMaking: (Boolean) -> Unit, onKey: (Int, String, String) -> Unit, onChange: (SectionData) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (s.title.isNotEmpty()) Text(t(s.title), color = P.muted, style = MaterialTheme.typography.labelLarge)
         s.fields.forEachIndexed { fi, f ->
@@ -228,7 +231,11 @@ private fun SectionEditor(s: SectionData, site: String, onChange: (SectionData) 
             }
             when {
                 f.kind == "concealed" && f.label.contains("password", ignoreCase = true) -> PasswordEditor(f.value, t(f.label), site) { set(f.copy(value = it)) }
-                concealed(f.kind) || f.kind == "otp" -> Field(if (f.label.isEmpty()) t("Hidden") else t(f.label), f.value, { set(f.copy(value = it)) }, kind = Input.Password, singleLine = f.kind != "ssh_key")
+                f.kind == "ssh_key" -> Column {
+                    Field(if (f.label.isEmpty()) t("Hidden") else t(f.label), f.value, { set(f.copy(value = it)) }, kind = Input.Password, singleLine = false)
+                    SshKeyTools(f.value, scope, making, onMaking) { was, key -> onKey(fi, was, key) }
+                }
+                concealed(f.kind) || f.kind == "otp" -> Field(if (f.label.isEmpty()) t("Hidden") else t(f.label), f.value, { set(f.copy(value = it)) }, kind = Input.Password)
                 f.kind == "menu" || f.kind == "card_type" || f.kind == "boolean" -> Field(t(f.label), f.value, { set(f.copy(value = it)) }, trailing = remove)
                 else -> Field(
                     if (f.label.isEmpty()) t("Field") else t(f.label), f.value, { set(f.copy(value = it)) },

@@ -847,6 +847,24 @@ fn sign_in_codes_draw_and_read_back() {
     assert_eq!(read_qr(3, 3, &[0; 4]), None);
 }
 
+/// What the web app's editor does with a key: made or imported, put into the item, shown and saved.
+#[test]
+fn ssh_keys_go_into_items() {
+    let j = |s: Option<String>| -> Value { serde_json::from_str(&s.unwrap()).unwrap() };
+    let key = j(Some(ssh_import(&ssh_generate(), "")))["key"].as_str().unwrap().to_string();
+    let mut item: Value = serde_json::from_str(&item_template("ssh_key".into())).unwrap();
+    item["newer"] = json!(1);
+    let filled = j(ssh_fill(&item.to_string(), 0, 0, "", &key));
+    let public = filled["sections"][0]["fields"][1]["value"].as_str().unwrap();
+    assert!(public.starts_with("ssh-ed25519 ") && filled["newer"] == 1);
+    assert_eq!(j(ssh_shown(&filled.to_string())), json!({"public": null, "fingerprint": null, "file": "id_ed25519"}));
+    let only = json!({"kind": "server", "sections": [{"fields": [filled["sections"][0]["fields"][0]]}]}).to_string();
+    assert_eq!(j(ssh_shown(&only))["public"], public);
+    assert!(ssh_file(&only).unwrap().starts_with("-----BEGIN OPENSSH PRIVATE KEY-----"));
+    assert_eq!((ssh_shown(&item.to_string()), ssh_file(&item.to_string())), (None, None));
+    assert_eq!(j(Some(ssh_import("x", "")))["error"], "Plaintext can't read this private key.");
+}
+
 /// A Wi-Fi item's code, drawn and read back whole: marks the format uses, other scripts, the longest name and password.
 #[test]
 fn wifi_codes_draw_and_read_back() {

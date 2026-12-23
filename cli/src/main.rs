@@ -22,7 +22,7 @@ use plaintext_client::plaintext_core::item::{self, Field, Item, Section};
 use plaintext_client::plaintext_core::findings::SiteBreaches;
 use plaintext_client::plaintext_core::tools::{self, Recipe};
 use plaintext_client::plaintext_core::{Content, new_item_id};
-use plaintext_client::{Http, ImportStage, Session, generated, import, now, now_ms, organize};
+use plaintext_client::{Http, ImportStage, Session, generated, import, now, now_ms, organize, ssh};
 use state::{Config, Res, S};
 use zeroize::Zeroizing;
 
@@ -53,16 +53,21 @@ pub fn clean(s: &str) -> String {
         .collect()
 }
 
+/// A new file only this user can read; an error if there's one at `path` already.
+fn create_private(path: &std::path::Path) -> std::io::Result<std::fs::File> {
+    let mut o = std::fs::OpenOptions::new();
+    o.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut o, 0o600);
+    o.open(path)
+}
+
 /// Write a file only this user can read, replacing what's at `path` in one step
 /// (a symlink there is replaced, not followed).
 fn write_private(path: &std::path::Path, data: &[u8]) -> Res<()> {
     let dir = path.parent().filter(|d| !d.as_os_str().is_empty()).unwrap_or(std::path::Path::new("."));
     let tmp = dir.join(format!(".plaintext-{}.tmp", hex::encode(plaintext_client::plaintext_core::crypto::random::<8>())));
-    let mut o = std::fs::OpenOptions::new();
-    o.write(true).create_new(true);
-    #[cfg(unix)]
-    std::os::unix::fs::OpenOptionsExt::mode(&mut o, 0o600);
-    let mut f = o.open(&tmp)?;
+    let mut f = create_private(&tmp)?;
     let r = f.write_all(data).and_then(|_| f.sync_all()).and_then(|_| std::fs::rename(&tmp, path));
     if r.is_err() {
         let _ = std::fs::remove_file(&tmp);
@@ -496,6 +501,16 @@ enum Cmd {
     },
     /// Open a share link (https://getplaintext.org/s/#…) or an item link (plaintext://item/…) and show the item
     Open { link: String },
+    /// Print an item's public SSH key, as authorized_keys and GitHub take it, or save its private key as a file
+    SshKey {
+        item: String,
+        #[arg(long)]
+        vault: Option<String>,
+        /// Write the private key here instead, as an OpenSSH file (on Mac and Linux, one only you can read). It has no
+        /// passphrase, so anyone who gets the file can use the key
+        #[arg(long, value_name = "FILE")]
+        save: Option<std::path::PathBuf>,
+    },
     /// Answer ssh, git and other programs that want a signature from your vaults' SSH keys
     ///
     /// For a computer without the Plaintext app, whose Settings turn on the same agent. The private keys never leave this
@@ -535,6 +550,25 @@ enum Cmd {
     Feedback,
 }
 
+#[derive(clap::ValueEnum, Clone, Copy)]
+enum KeyType {
+    Ed25519,
+    #[value(name = "rsa-3072")]
+    Rsa3072,
+    #[value(name = "rsa-4096")]
+    Rsa4096,
+}
+
+impl KeyType {
+    fn kind(self) -> ssh::Kind {
+        match self {
+            KeyType::Ed25519 => ssh::Kind::Ed25519,
+            KeyType::Rsa3072 => ssh::Kind::Rsa3072,
+            KeyType::Rsa4096 => ssh::Kind::Rsa4096,
+        }
+    }
+}
+
 #[derive(clap::Args, Default)]
 struct Fields {
     /// login (the default), password, note, card, identity, bank, ssh_key, server, wifi… (`add` gives it that kind's
@@ -546,9 +580,16 @@ struct Fields {
     /// Ask for the password (or read it from stdin when piped)
     #[arg(long)]
     password: bool,
-    /// Generate a strong password
+    /// Generate a strong password, or a new key for an SSH key item (`--kind ssh_key`)
     #[arg(long)]
     generate: bool,
+    /// The kind of SSH key to generate
+    #[arg(long, value_enum, requires = "generate")]
+    key_type: Option<KeyType>,
+    /// Import a private SSH key from this file: OpenSSH, PKCS#8, PKCS#1 or SEC1. If it has a passphrase you're asked for it
+    /// (or it's read from stdin when piped), and it isn't kept
+    #[arg(long, value_name = "FILE", conflicts_with_all = ["generate", "key_type"])]
+    import_key: Option<std::path::PathBuf>,
     #[arg(long)]
     url: Vec<String>,
     /// Fill in this login only on its websites' exact hosts (`www.` aside), as new logins do
@@ -971,10 +1012,10 @@ fn vault_opt(s: &S, v: &Option<String>) -> Res<Option<Hex>> {
 /// With names only, a value it chose could be compared with the others' (`find_duplicates`, a merge's "(from …)"
 /// fields and notes), so it may set only what it sees there, and a password only generated.
 fn chosen_password(s: &S, vid: &Hex, f: &Fields) -> Res<()> {
-    let chose = f.password || f.totp || f.notes.is_some() || !f.field.is_empty() || !f.concealed.is_empty();
+    let chose = f.password || f.totp || f.import_key.is_some() || f.notes.is_some() || !f.field.is_empty() || !f.concealed.is_empty();
     if chose && s.policy(vid).contents == Contents::Names {
         return Err(format!(
-            "{} sees names only in {}: it may set the title, username, URLs and tags there, and --generate makes a password without it seeing it",
+            "{} sees names only in {}: it may set the title, username, URLs and tags there, and --generate makes a password or an SSH key without it seeing it",
             s.username(),
             s.vaults[vid].meta.name
         )
@@ -993,8 +1034,15 @@ fn apply_fields(item: &mut Item, f: &Fields) -> Res<()> {
     if f.password {
         item.password = ask_secret("Password: ")?.to_string();
     }
-    if f.generate {
+    if f.generate && item.kind == "ssh_key" {
+        ssh::fill(item, None, &ssh::generate(f.key_type.unwrap_or(KeyType::Ed25519).kind()));
+    } else if f.key_type.is_some() {
+        return Err("--key-type is for an SSH key item (--kind ssh_key)".into());
+    } else if f.generate {
         item.password = tools::generate(&Recipe::default());
+    }
+    if let Some(file) = &f.import_key {
+        ssh::fill(item, None, &read_key(file)?);
     }
     if !f.url.is_empty() {
         item.urls = f.url.clone();
@@ -1032,6 +1080,27 @@ fn apply_fields(item: &mut Item, f: &Fields) -> Res<()> {
         }
     }
     Ok(())
+}
+
+/// `--import-key`: the private key in `file`, asking for its passphrase when it has one.
+fn read_key(file: &std::path::Path) -> Res<ssh::Key> {
+    let data = Zeroizing::new(std::fs::read(file).map_err(|e| format!("couldn't read {}: {e}", file.display()))?);
+    let text = Zeroizing::new(String::from_utf8_lossy(&data).into_owned());
+    let mut r = ssh::Key::import(&text, "");
+    if let Err(ssh::Refused::Passphrase) = r {
+        r = ssh::Key::import(&text, &ask_secret("The key's passphrase (used once, not kept): ")?);
+    }
+    r.map_err(|e| match e {
+        ssh::Refused::Why(why) => why.into(),
+        _ => "that isn't this key's passphrase".into(),
+    })
+}
+
+/// After a save that made or imported an SSH key: its public half, to put where it signs in.
+fn say_key(it: &Item) {
+    if let Some(Ok(k)) = ssh::Key::of(it) {
+        say!("Public key:  {}\nFingerprint: {}", k.public_line(), k.fingerprint());
+    }
 }
 
 /// What `watchtower --dismiss` takes, as people say it.
@@ -1344,6 +1413,10 @@ fn show(item: &Item, vault: &str, related: &[(Hex, &Item)]) {
         for f in &s.fields {
             row(&f.label, &f.value);
         }
+    }
+    if let Some(k) = ssh::shown(item) {
+        row("public key", &k.public.unwrap_or_default());
+        row("fingerprint", &k.fingerprint.unwrap_or_default());
     }
     row("tags", &item.tags.join(", "));
     for (id, it) in related {
@@ -1706,7 +1779,7 @@ fn run(cli: Cli) -> Res<()> {
                 Some(v) => v,
                 None => s.default_vault()?,
             };
-            let kind = fields.kind.as_deref().unwrap_or("login");
+            let kind = fields.kind.as_deref().unwrap_or(if fields.import_key.is_some() || fields.key_type.is_some() { "ssh_key" } else { "login" });
             if !plaintext_client::plaintext_core::item::KINDS.iter().any(|(k, _, _)| *k == kind) {
                 let known: Vec<&str> = plaintext_client::plaintext_core::item::KINDS.iter().map(|(k, _, _)| *k).collect();
                 note!("{kind} isn't one of Plaintext's kinds, so the apps show it without fields of its own. They are: {}.", known.join(", "));
@@ -1717,9 +1790,12 @@ fn run(cli: Cli) -> Res<()> {
             apply_fields(&mut item, &fields)?;
             s.within_tags(&vid, &mut item);
             let id = new_item_id();
-            let r = s.put_item(&vid, id, item);
+            let r = s.put_item(&vid, id, item.clone());
             kept(&s, r)?;
             say!("Added {} to {}.", &id.to_string()[..8], s.vaults[&vid].meta.name);
+            if (fields.generate && item.kind == "ssh_key") || fields.import_key.is_some() {
+                say_key(&item);
+            }
         }
         Cmd::Edit { item, title, fields, vault } => {
             let mut s = state::open()?;
@@ -1743,9 +1819,13 @@ fn run(cli: Cli) -> Res<()> {
                 say!("Nothing to change: {} is like that already.", it.title);
                 return Ok(());
             }
-            let r = s.put_item(&vid, id, it);
+            let r = s.put_item(&vid, id, it.clone());
             kept(&s, r)?;
             say!("Saved.");
+            // Not for a password made in an item that also has a key: that one isn't new, and a names-only agent doesn't see it.
+            if (fields.generate && it.kind == "ssh_key") || fields.import_key.is_some() {
+                say_key(&it);
+            }
         }
         Cmd::Rm { attachment: Some(_), .. } | Cmd::Rm { passkey: Some(_), .. } if std::env::var("PLAINTEXT_AGENT_KEY").is_ok() => {
             // Neither is versioned, so taking one off is deleting it for good, which is the people's: an agent's
@@ -2618,6 +2698,28 @@ fn run(cli: Cli) -> Res<()> {
             let item = plaintext_client::open_link(&Http::new(server), &id.parse()?, key)?;
             // A link may open only once, so everything it holds is shown, hidden notes too.
             show(&item, "a share link", &[]);
+        }
+        Cmd::SshKey { item, vault, save } => {
+            let s = state::open()?;
+            let (vid, id, it) = s.one(&item, vault_opt(&s, &vault)?.as_ref())?;
+            s.need(&vid, if save.is_some() { Contents::See } else { Contents::Use }, Changes::None)?;
+            let key = ssh::Key::of(&it).ok_or(format!("{} has no SSH key", it.title))??;
+            used(vid, Some(id));
+            report(&s, "cli:get");
+            let Some(path) = save else {
+                say!("{}", key.public_line());
+                return Ok(());
+            };
+            // Never over a file that's there: it may be another key.
+            let mut f = create_private(&path).map_err(|e| match e.kind() {
+                std::io::ErrorKind::AlreadyExists => format!("{} exists already: name a new file", path.display()),
+                _ => format!("couldn't write {}: {e}", path.display()),
+            })?;
+            if let Err(e) = f.write_all(key.private().as_bytes()).and_then(|_| f.sync_all()) {
+                let _ = std::fs::remove_file(&path);
+                return Err(e.into());
+            }
+            say!("Saved {}. It has no passphrase: anyone who gets the file can use the key.", path.display());
         }
         #[cfg(unix)]
         Cmd::SshAgent { items, vault, approve, socket } => ssh_agent::run(&items, &vault, approve, socket)?,

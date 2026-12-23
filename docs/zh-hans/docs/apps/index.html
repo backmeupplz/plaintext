@@ -164,7 +164,7 @@ alias ssh=/mnt/c/Windows/System32/OpenSSH/ssh.exe</code></pre>
 <li>Plaintext 可以在每次使用密钥时询问，可以在锁定之前对每个密钥询问一次，也可以从不询问。询问时会说明密钥的名称、请求使用它的程序，以及登录所用的用户。</li>
 <li>当你使用代理转发（<code>ssh -A</code>）连接时，服务器也可以请求签名。只要你使用 OpenSSH 8.9 或更高版本，Plaintext 就始终会就这些请求询问你，并说明它们来自哪里。</li>
 <li>服务器通常在尝试约六个密钥后就会断开连接，因此请关闭你在这台电脑上不用的密钥。</li>
-<li>支持 Ed25519、ECDSA 以及至少 2,048 位的 RSA 密钥。带密码短语的密钥无法使用，设置中会在它旁边注明。<code>ssh-keygen -p -f FILE</code> 可以去除密钥副本上的密码短语，密钥存入保险库后，你就可以删除该副本。</li>
+<li>支持 Ed25519、ECDSA 以及至少 2,048 位的 RSA 密钥。在 SSH 密钥项目的编辑器中，<em>生成密钥</em>会创建新密钥，<em>导入密钥</em>会从文件中读取密钥。如果该密钥有密码短语，Plaintext 只会询问一次以打开密钥，不会保留。</li>
 <li>如果 Plaintext 已锁定，它的窗口会打开供你解锁，<code>ssh</code> 会等待。如果 Plaintext 没有运行，<code>ssh</code> 会在没有它的情况下继续。</li>
 </ul>
 <h3 id="ssh-commits">为 Git 提交签名</h3>

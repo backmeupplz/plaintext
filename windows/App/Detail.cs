@@ -144,6 +144,7 @@ sealed class ItemDetail
             col.Children.Add(Card(g, 4));
         }
         if (WifiCodeCard(data) is { } wifi) col.Children.Add(wifi);
+        if (SshKeys.Rows(model, data, (label, value) => FieldRow(label, value, secret: false, mono: false)) is { } ssh) col.Children.Add(ssh);
         if (data.Notes.Length > 0) col.Children.Add(Card(NotesRow(data.Notes, data.ConcealNotes), 4));
         if (data.Tags.Length > 0)
         {

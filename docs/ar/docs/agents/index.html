@@ -135,6 +135,7 @@ plaintext inject -i config.tpl -o config.yml       <span class="c"># {{ pt://Inf
 <tr><th scope="row"><code>run_with_secrets</code></th><td>تشغيل أمر مع الأسرار في بيئته، مع حذف صيغها الصريحة وبترميز base64 وبالترميز المئوي من المخرجات.</td></tr>
 <tr><th scope="row"><code>generate_password</code></th><td>توليد كلمة مرور وإرجاعها.</td></tr>
 <tr><th scope="row"><code>create_item</code></th><td>حفظ بيانات تسجيل دخول جديدة؛ ومع <code>generate=true</code> تُخزَّن كلمة مرور مولَّدة لا يراها النموذج أبدًا.</td></tr>
+<tr><th scope="row"><code>create_ssh_key</code></th><td>إنشاء مفتاح SSH وحفظه في خزنة؛ يحصل النموذج على مفتاحه العام وبصمته وعلى مرجع <code>pt://</code>، ولا يحصل أبدًا على المفتاح الخاص.</td></tr>
 <tr><th scope="row"><code>create_wallet</code></th><td>إنشاء محفظة عملات مشفّرة (EVM وBitcoin وSolana وTON و16 سلسلة أخرى) وحفظها في خزنة؛ يحصل النموذج على عناوينها وعلى مرجع <code>pt://</code>، ولا يحصل أبدًا على عبارة الاسترداد أو على أي مفتاح.</td></tr>
 <tr><th scope="row"><code>list_tags</code>, <code>rename_tag</code>, <code>remove_tag</code></th><td>سرد كل وسم مع عدد العناصر التي تحمله، وحيث يُسمح للوكيل بالتعديل، إعادة تسمية وسم على كل عنصر (وإعادة تسميته إلى وسم موجود تدمج الاثنين) أو إزالته.</td></tr>
 <tr><th scope="row"><code>find_duplicates</code></th><td>العثور على العناصر التي تبدو مكررة، دون إظهار أي قيمة.</td></tr>

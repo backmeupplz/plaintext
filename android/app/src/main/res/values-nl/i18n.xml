@@ -247,6 +247,7 @@
     <string name="t_889a9cca7b59">Dubbele items</string>
     <string name="t_212a304f67fc">Met elke code log je één keer in zonder je beveiligingssleutel. Schrijf ze nu op en bewaar ze apart van je beveiligingssleutels: ze worden niet meer getoond.</string>
     <string name="t_d68f88450b31">Elke keer dat hij start, wacht hij tot je hem toestaat in je Inbox</string>
+    <string name="t_9cc2cae2104f">Ed25519 (aanbevolen)</string>
     <string name="t_5301648dcf6b">Bewerken</string>
     <string name="t_18466dfaa7f0">Bewerken en verwijderen</string>
     <string name="t_978e8c33224d">Bewerkt</string>
@@ -301,6 +302,8 @@
     <string name="t_50df436e74d9">{name} heeft meer kluizen gekregen</string>
     <string name="t_3515f158b978">Wachtwoord genereren</string>
     <string name="t_e147cd52f39d">Gebruikersnaam genereren</string>
+    <string name="t_937129af9b23">Sleutel genereren</string>
+    <string name="t_8d6873375773">Genereren</string>
     <string name="t_f94060d5d7a3">Generatorgeschiedenis</string>
     <string name="t_b33dbbe0b6fd">Haal het pictogram van elke site op bij de site zelf. Die sites, en je netwerk, kunnen zien bij welke sites je een account hebt.</string>
     <string name="t_c846258109b1">Toegang geven</string>
@@ -340,6 +343,7 @@
     <string name="t_6a5c9a451744">Importeren uit een andere app</string>
     <string name="t_2f48dcac36fd">Importeren naar {name}</string>
     <string name="t_5d91aca40b34">Importeren naar {name}…</string>
+    <string name="t_218ad31169a7">Sleutel importeren</string>
     <plurals name="t_3a9928df1622">
         <item quantity="one">{n} item geïmporteerd.</item>
         <item quantity="other">{n} items geïmporteerd.</item>
@@ -584,6 +588,7 @@
     <string name="t_8bd4eac13adf">Toegangssleutel voor {site} toegevoegd</string>
     <string name="t_135d13c07aec">Toegangssleutel voor {site} verwijderd</string>
     <string name="t_caab7827ab32">Toegangssleutels</string>
+    <string name="t_89950c9c18f1">Wachtwoordzin</string>
     <string name="t_d5ed1ca0e308">Paspoort</string>
     <string name="t_0104e8a18033">Paspoorten</string>
     <string name="t_8be3c943b160">Wachtwoord</string>
@@ -596,6 +601,7 @@
     <string name="t_80d197979567">Wachtwoorden en gebruikersnamen die je de afgelopen 30 dagen hebt gegenereerd en gebruikt. Ze blijven op dit apparaat.</string>
     <string name="t_1566773e27c7">Plak een otpauth://-link of de installatiesleutel</string>
     <string name="t_a390184f4f10">Plak de uitnodigingscode</string>
+    <string name="t_239f0e3e0595">Plak de privésleutel of kies het bestand.</string>
     <string name="t_96facb0637ff">Betalen op {host}</string>
     <string name="t_14c86294b8c1">Betalen voor je gezin of team</string>
     <string name="t_190337834e59">Betaal voor je gezin of team: één persoon betaalt voor ieders plan, en niemand kan de items van een ander zien.</string>
@@ -617,6 +623,8 @@
     <string name="t_dfba356bbf35">Plaintext vraagt Have I Been Pwned naar elk wachtwoord. Alleen de eerste 5 tekens van de hash verlaten dit apparaat, nooit het wachtwoord.</string>
     <string name="t_1b688ab554ea">Plaintext kan dat soort bestand niet importeren.</string>
     <string name="t_b75b027fd063">Plaintext kan het soort toegangssleutel dat deze site vraagt niet maken.</string>
+    <string name="t_754e72fbecc3">Plaintext kan dit type beveiliging met een wachtwoordzin niet openen. Bewaar een kopie zonder wachtwoordzin en importeer die.</string>
+    <string name="t_003379f1f7f8">Plaintext kan deze privésleutel niet lezen.</string>
     <string name="t_290acb286f2f">Plaintext kan dit inlogverzoek niet lezen.</string>
     <string name="t_330ab93eb453">Plaintext kon geen toegangssleutel maken.</string>
     <string name="t_69bdcbcc4570">Plaintext kon geen login voor dit account opslaan in je accountkluis. Je kunt hem zelf toevoegen.</string>
@@ -716,7 +724,9 @@
     <string name="t_efc007a393f6">Opslaan</string>
     <string name="t_cb2425a779bc">Opslaan als PDF</string>
     <string name="t_97ff73fee01c">Bestand opslaan…</string>
+    <string name="t_dce547332da6">Privésleutel opslaan…</string>
     <string name="t_1930c007dc79">Noodkit opslaan als PDF</string>
+    <string name="t_15ccf9594eb3">De privésleutel als bestand opslaan?</string>
     <string name="t_78da9cfd67a3">Opslaan in Bestanden…</string>
     <string name="t_344957669d4a">Opslaan in kluis</string>
     <string name="t_d2df5f4a8a7f">Sla op wat anderen je sturen in een kluis, of negeer het.</string>
@@ -896,6 +906,7 @@
     <string name="t_b0fb8be6f9f6">Dat is geen instelling voor een eenmalige code.</string>
     <string name="t_751d9fd73207">Dat is geen serveradres. Typ een domein, een IP-adres of een Tailscale-naam.</string>
     <string name="t_3d0e8cedd0f5">Dat is geen geldige instelling voor een eenmalige code.</string>
+    <string name="t_79d2938dcfce">Dat is niet de wachtwoordzin van deze sleutel.</string>
     <string name="t_9fd694eaf05b">Dat is geen link naar een item in Plaintext.</string>
     <string name="t_6ffce346294d">Het item van die link staat hier niet in je kluizen. Misschien is het verwijderd of verplaatst, of is de kluis niet met je gedeeld.</string>
     <string name="t_7fd1da3f8d4b">Die login heeft geen gebruikersnaam of wachtwoord.</string>
@@ -913,6 +924,7 @@
     <string name="t_93dd243d5ed5">De goedkeuringspagina wordt nu geweigerd</string>
     <string name="t_b23803cbd935">De goedkeuringspagina werkt weer</string>
     <string name="t_b667139400c0">De code die de beheerder van deze server heeft ingesteld, zodat niemand anders hem eerder kan claimen.</string>
+    <string name="t_457dd077fdbc">Het bestand heeft geen wachtwoordzin, dus iedereen die het opent, kan de sleutel gebruiken. De kopie in Plaintext blijft versleuteld.</string>
     <string name="t_1c4fd9febc4c">Het bestand is niet versleuteld: iedereen die het opent, kan elk wachtwoord erin lezen. Importeer het waar je het nodig hebt en verwijder het daarna.</string>
     <string name="t_a22e8698306b">Het item wordt teruggezet naar hoe het toen was. Hoe het nu is, blijft in de geschiedenis ervan.</string>
     <string name="t_a634e2aa8ae6">De beveiligingssleutel weigerde. Probeer het opnieuw.</string>
@@ -953,6 +965,7 @@
     <string name="t_ea8ff1a98943">Dit Google-account heeft al een Plaintext-abonnement. Beheer het bij de abonnementen in Google Play, of koop met een ander Google-account.</string>
     <string name="t_60a680bf4e99">Dit Google-account heeft al een Plaintext-abonnement. Open Instellingen → je account opnieuw zodra het is gesynchroniseerd, of beheer het in Google Play.</string>
     <string name="t_d03545c86e1f">Dit Google-account betaalt al voor een ander Plaintext-account. Zeg dat abonnement eerst op onder Abonnement beheren in dat account, of koop met een ander Google-account.</string>
+    <string name="t_021d8cacf6bc">Deze RSA-sleutel is korter dan 2.048 bits en is daardoor te zwak om te gebruiken.</string>
     <string name="t_f995b98e5e34">Dit account heeft al een abonnement, of er wacht er een op een betaling. Het plan staat hierboven.</string>
     <string name="t_fbb677cc1e39">Dit account is alleen-lezen tot het plan wordt verlengd. Je kunt items nog steeds lezen, exporteren en definitief verwijderen, en nieuwe wijzigingen wachten tot dan op dit apparaat. Blijft het 12 maanden alleen-lezen zonder dat er wordt ingelogd, dan kan het worden verwijderd, samen met de kluizen die niemand anders gebruikt.</string>
     <string name="t_cbbc671779cd">Dit account heeft je beveiligingssleutel nodig om op dit apparaat in te loggen.</string>
@@ -974,11 +987,17 @@
     <string name="t_62ec70e39d26">Dit is verlopen op {date}. Werk het bij, of archiveer het als je het niet meer nodig hebt.</string>
     <string name="t_e3bc6c52e238">Dit verloopt op {date}.</string>
     <string name="t_0bb512910b96">Dit is verlopen.</string>
+    <string name="t_060fa8a03104">Dit is een PuTTY-sleutel. Exporteer hem vanuit PuTTYgen als OpenSSH-sleutel.</string>
+    <string name="t_0a095bb8c7b5">Dit is een openbare sleutel. Importeer de privésleutel: dat bestand heeft dezelfde naam, zonder .pub.</string>
     <string name="t_aa692e2e5632">Dit is een webpagina in een app, {name}, en Plaintext kan het adres niet controleren. Vul de login alleen in als je hem hier gebruikt.</string>
     <string name="t_26795081276a">Dit is de enige keer dat hij wordt getoond. Bewaar hem waar de agent draait; wie hem heeft, handelt als {name}.</string>
+    <string name="t_0cdbb8fffdea">Dit is geen Ed25519-, RSA- of ECDSA-sleutel.</string>
     <string name="t_9d9910c16841">Dit item is gewijzigd sinds je de velden koos: kies ze opnieuw.</string>
+    <string name="t_83c499d83b76">Dit item heeft geen privésleutel.</string>
     <string name="t_440354122bbf">Dit item is er niet meer.</string>
     <string name="t_e367f48a898c">Deze beveiligingssleutel heeft een pincode. Typ die en probeer het opnieuw.</string>
+    <string name="t_1a99be9c45b5">Deze sleutel heeft een wachtwoordzin. Bewerk het item en gebruik “Sleutel importeren” om hem te openen.</string>
+    <string name="t_b220feec2ec1">Deze sleutel heeft een wachtwoordzin. Plaintext gebruikt die één keer, om de sleutel te openen, en bewaart hem niet.</string>
     <string name="t_f7ef1f6ecb0a">Deze beveiligingssleutel is al aan dit account toegevoegd.</string>
     <string name="t_21e274d62c24">Met deze beveiligingssleutel logt dit account niet in. Probeer een andere beveiligingssleutel.</string>
     <string name="t_0276d74c3f5f">Deze beveiligingssleutel heeft zijn pincode nodig. Typ die en probeer het opnieuw.</string>

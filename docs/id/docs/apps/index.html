@@ -164,7 +164,7 @@ alias ssh=/mnt/c/Windows/System32/OpenSSH/ssh.exe</code></pre>
 <li>Plaintext dapat bertanya setiap kali kunci dipakai, sekali per kunci sampai Plaintext terkunci, atau tidak pernah. Pertanyaannya menyebutkan kunci, program yang menginginkannya, dan pengguna yang dipakainya untuk masuk.</li>
 <li>Saat Anda terhubung dengan penerusan agen (<code>ssh -A</code>), server juga dapat meminta tanda tangan. Plaintext selalu bertanya kepada Anda tentang permintaan itu dan menyebutkan asalnya, selama Anda memakai OpenSSH 8.9 atau yang lebih baru.</li>
 <li>Server sering memutus koneksi setelah sekitar enam kunci, jadi nonaktifkan yang tidak Anda pakai di komputer ini.</li>
-<li>Kunci Ed25519, ECDSA, dan RSA minimal 2.048 bit dapat dipakai. Kunci dengan frasa sandi tidak bisa, dan Pengaturan menyebutkannya di samping kunci itu. <code>ssh-keygen -p -f FILE</code> menghapus frasa sandi dari salinan kunci, yang dapat Anda hapus setelah kuncinya ada di brankas Anda.</li>
+<li>Kunci Ed25519, ECDSA, dan RSA minimal 2.048 bit dapat dipakai. Di editor item Kunci SSH, <em>Buat kunci</em> membuat kunci baru dan <em>Impor kunci</em> membacanya dari berkas. Jika kunci itu punya frasa sandi, Plaintext memintanya sekali, untuk membuka kunci, dan tidak menyimpannya.</li>
 <li>Jika Plaintext terkunci, jendelanya terbuka agar Anda dapat membuka kuncinya, dan <code>ssh</code> menunggu. Jika Plaintext tidak berjalan, <code>ssh</code> melanjutkan tanpanya.</li>
 </ul>
 <h3 id="ssh-commits">Menandatangani commit Git</h3>

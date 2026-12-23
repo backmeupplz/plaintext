@@ -135,6 +135,7 @@ plaintext inject -i config.tpl -o config.yml       <span class="c"># {{ pt://Inf
 <tr><th scope="row"><code>run_with_secrets</code></th><td>以環境中帶有機密的方式執行指令，並從輸出中清除這些機密的原始形式、base64 形式和百分比編碼形式。</td></tr>
 <tr><th scope="row"><code>generate_password</code></th><td>產生密碼並傳回。</td></tr>
 <tr><th scope="row"><code>create_item</code></th><td>儲存新的登入資料；使用 <code>generate=true</code> 時，它會儲存一組模型從未看過的產生密碼。</td></tr>
+<tr><th scope="row"><code>create_ssh_key</code></th><td>建立 SSH 金鑰，並儲存在保險庫中；模型會取得它的公開金鑰、指紋和一個 <code>pt://</code> 參照，但絕不會取得私密金鑰。</td></tr>
 <tr><th scope="row"><code>create_wallet</code></th><td>建立加密貨幣錢包（EVM、Bitcoin、Solana、TON 和其他 16 條鏈），並儲存在保險庫中；模型會取得它的位址和一個 <code>pt://</code> 參照，但絕不會取得助記詞或金鑰。</td></tr>
 <tr><th scope="row"><code>list_tags</code>, <code>rename_tag</code>, <code>remove_tag</code></th><td>列出每個標籤以及有多少項目使用它；在代理程式可以編輯的地方，它也能在每個項目上重新命名某個標籤（改成現有標籤時會把兩者合併），或將它移除。</td></tr>
 <tr><th scope="row"><code>find_duplicates</code></th><td>找出看起來重複的項目，不顯示任何值。</td></tr>

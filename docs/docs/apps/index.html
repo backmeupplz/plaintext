@@ -167,7 +167,7 @@ alias ssh=/mnt/c/Windows/System32/OpenSSH/ssh.exe</code></pre>
 <li>Plaintext can ask every time a key is used, once per key until it locks, or never. The question names the key, the program that wants it and the user it signs in as.</li>
 <li>When you connect with agent forwarding (<code>ssh -A</code>), the server can ask for signatures too. Plaintext always asks you about those and says where they come from, as long as you use OpenSSH 8.9 or later.</li>
 <li>Servers often hang up after about six keys, so turn off the ones you don't use on this computer.</li>
-<li>Ed25519, ECDSA and RSA keys of at least 2,048 bits work. A key with a passphrase doesn't, and Settings says so next to it. <code>ssh-keygen -p -f FILE</code> takes the passphrase off a copy of the key, which you can delete once it's in your vault.</li>
+<li>Ed25519, ECDSA and RSA keys of at least 2,048 bits work. In an SSH Key item's editor, <em>Generate key</em> makes a new one and <em>Import key</em> reads one from its file. If that one has a passphrase, Plaintext asks for it once, to open the key, and doesn't keep it.</li>
 <li>If Plaintext is locked, its window opens for you to unlock, and <code>ssh</code> waits for it. If Plaintext isn't running, <code>ssh</code> goes on without it.</li>
 </ul>
 <h3 id="ssh-commits">Signing Git commits</h3>

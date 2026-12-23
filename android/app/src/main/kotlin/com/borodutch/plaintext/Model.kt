@@ -115,6 +115,8 @@ sealed interface Route {
         /** A save on its way, and the last one's error. */
         var busy by mutableStateOf(false)
         var error by mutableStateOf<String?>(null)
+        /** An SSH key is being made: saving now would leave it out. */
+        var making by mutableStateOf(false)
     }
     data object Vaults : Route
     data class Vault(val account: String, val id: String) : Route

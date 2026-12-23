@@ -40,7 +40,7 @@ ctap-hid-fido2 = "3.6"
 
 [features]
 # The SSH agent (ssh_agent.rs): the desktop apps, and CI's tests.
-ssh = ["plaintext-client/ssh", "dep:plaintext-host"]
+ssh = ["dep:plaintext-host"]
 usb-key = ["dep:ctap-hid-fido2"]
 # The built-in brand logos (`brand_tile`, `ItemSummary::brand`): an app that turns this on ships
 # client/brands/LICENSE.md with it, whose credits Font Awesome's CC BY asks for. The Linux, Windows, Android and Apple apps do;

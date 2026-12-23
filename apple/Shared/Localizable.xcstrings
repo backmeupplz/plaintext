@@ -35527,6 +35527,137 @@
         }
       }
     },
+    "Ed25519 (recommended)": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ed25519 (موصى به)"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ed25519 (empfohlen)"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ed25519 (recomendado)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ed25519 (recommandé)"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ed25519 (सुझाया गया)"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ed25519 (disarankan)"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ed25519 (consigliato)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ed25519（推奨）"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ed25519(권장)"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ed25519 (aanbevolen)"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ed25519 (zalecany)"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ed25519 (recomendado)"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ed25519 (recomendado)"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ed25519 (рекомендуется)"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ed25519 (rekommenderas)"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ed25519 (แนะนำ)"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ed25519 (önerilir)"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ed25519 (рекомендовано)"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ed25519 (khuyên dùng)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ed25519（推荐）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ed25519（建議）"
+          }
+        }
+      }
+    },
     "Edit": {
       "extractionState": "manual",
       "localizations": {
@@ -42863,6 +42994,137 @@
         }
       }
     },
+    "Generate key": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "توليد مفتاح"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schlüssel generieren"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Generar clave"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Générer une clé"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "कुंजी जनरेट करें"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buat kunci"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Genera chiave"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "キーを生成"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "키 생성"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sleutel genereren"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wygeneruj klucz"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gerar chave"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gerar chave"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сгенерировать ключ"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Generera nyckel"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "สร้างคีย์"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anahtar oluştur"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Згенерувати ключ"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tạo khóa"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "生成密钥"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "產生金鑰"
+          }
+        }
+      }
+    },
     "Generated password": {
       "extractionState": "manual",
       "localizations": {
@@ -42990,6 +43252,137 @@
           "stringUnit": {
             "state": "translated",
             "value": "產生的密碼"
+          }
+        }
+      }
+    },
+    "Generating": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ التوليد"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird generiert"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Generando"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Génération"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "जनरेट हो रहा है"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Membuat"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Generazione"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "生成しています"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "생성하는 중"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Genereren"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Generowanie"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gerando"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A gerar"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Генерируем"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Genererar"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "กำลังสร้าง"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oluşturuluyor"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Генерування"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đang tạo"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在生成"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在產生"
           }
         }
       }
@@ -48103,6 +48496,137 @@
         }
       }
     },
+    "Import key": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استيراد مفتاح"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schlüssel importieren"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importar clave"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importer une clé"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "कुंजी इंपोर्ट करें"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impor kunci"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importa chiave"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "キーを読み込む"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "키 가져오기"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sleutel importeren"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importuj klucz"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importar chave"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importar chave"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Импортировать ключ"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importera nyckel"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "นำเข้าคีย์"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anahtarı içe aktar"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Імпортувати ключ"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nhập khóa"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导入密钥"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "匯入金鑰"
+          }
+        }
+      }
+    },
     "Import your passwords": {
       "extractionState": "manual",
       "localizations": {
@@ -48649,6 +49173,137 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Importing": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ الاستيراد"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird importiert"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importando"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importation"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "इंपोर्ट हो रहा है"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mengimpor"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importazione"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "読み込んでいます"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "가져오는 중"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importeren"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importowanie"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importando"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A importar"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Импортируем"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importerar"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "กำลังนำเข้า"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "İçe aktarılıyor"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Імпортування"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đang nhập"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在导入"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在匯入"
           }
         }
       }
@@ -82869,6 +83524,137 @@
         }
       }
     },
+    "Passphrase": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عبارة المرور"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Passphrase"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frase de contraseña"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Phrase de passe"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "पासफ़्रेज़"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frasa sandi"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Passphrase"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "パスフレーズ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "암호 문구"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wachtwoordzin"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fraza hasła"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frase secreta"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frase-passe"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Парольная фраза"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lösenfras"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "วลีรหัสผ่าน (passphrase)"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola ifadesi"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Парольна фраза"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cụm mật khẩu"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "密码短语"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "密語（passphrase）"
+          }
+        }
+      }
+    },
     "Passport": {
       "extractionState": "manual",
       "localizations": {
@@ -84437,6 +85223,137 @@
           "stringUnit": {
             "state": "translated",
             "value": "貼上邀請碼"
+          }
+        }
+      }
+    },
+    "Paste the private key, or choose its file.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الصق المفتاح الخاص، أو اختر ملفه."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Füge den privaten Schlüssel ein oder wähle seine Datei aus."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pega la clave privada o elige su archivo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Collez la clé privée ou choisissez son fichier."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "प्राइवेट कुंजी पेस्ट करें या उसकी फ़ाइल चुनें।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tempel kunci privat, atau pilih filenya."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Incolla la chiave privata o scegli il suo file."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "秘密鍵を貼り付けるか、ファイルを選択してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "개인 키를 붙여넣거나 파일을 선택하세요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plak de privésleutel of kies het bestand."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wklej klucz prywatny albo wybierz jego plik."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cole a chave privada ou escolha o arquivo dela."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cole a chave privada ou escolha o respetivo ficheiro."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вставьте закрытый ключ или выберите его файл."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klistra in den privata nyckeln eller välj dess fil."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "วางคีย์ส่วนตัว หรือเลือกไฟล์ของคีย์"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Özel anahtarı yapıştırın ya da dosyasını seçin."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вставте приватний ключ або виберіть його файл."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dán khóa riêng tư hoặc chọn tệp của khóa."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "粘贴私钥，或选择它的文件。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "貼上私密金鑰，或選擇它的檔案。"
           }
         }
       }
@@ -87345,6 +88262,137 @@
           "stringUnit": {
             "state": "translated",
             "value": "Plaintext 無法匯入這種類型的檔案。"
+          }
+        }
+      }
+    },
+    "Plaintext can't open this kind of passphrase protection. Save a copy without a passphrase, then import that.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا يستطيع Plaintext فتح هذا النوع من الحماية بعبارة مرور. احفظ نسخة من دون عبارة مرور، ثم استوردها."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintext kann diese Art von Passphrasenschutz nicht öffnen. Speichere eine Kopie ohne Passphrase und importiere dann diese."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintext no puede abrir este tipo de protección con frase de contraseña. Guarda una copia sin frase de contraseña y luego importa esa copia."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintext ne peut pas ouvrir ce type de protection par phrase de passe. Enregistrez une copie sans phrase de passe, puis importez-la."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintext इस तरह की पासफ़्रेज़ सुरक्षा नहीं खोल सकता। बिना पासफ़्रेज़ वाली कॉपी सेव करें, फिर उसे इंपोर्ट करें।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintext tidak dapat membuka jenis perlindungan frasa sandi ini. Simpan salinan tanpa frasa sandi, lalu impor salinan itu."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintext non può aprire questo tipo di protezione con passphrase. Salva una copia senza passphrase, poi importa quella."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintextはこの種類のパスフレーズ保護を開けません。パスフレーズなしのコピーを保存してから、それを読み込んでください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintext는 이런 종류의 암호 문구 보호를 열 수 없어요. 암호 문구가 없는 사본을 저장한 다음 그 사본을 가져오세요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintext kan dit type beveiliging met een wachtwoordzin niet openen. Bewaar een kopie zonder wachtwoordzin en importeer die."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintext nie może otworzyć tego rodzaju ochrony frazą hasła. Zapisz kopię bez frazy hasła, a potem ją zaimportuj."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Plaintext não consegue abrir esse tipo de proteção por frase secreta. Salve uma cópia sem frase secreta e depois importe essa cópia."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Plaintext não consegue abrir este tipo de proteção por frase-passe. Guarde uma cópia sem frase-passe e depois importe essa cópia."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintext не может открыть такую защиту парольной фразой. Сохраните копию без парольной фразы и импортируйте ее."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintext kan inte öppna den här typen av lösenfrasskydd. Spara en kopia utan lösenfras och importera den."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintext เปิดการป้องกันด้วยวลีรหัสผ่านแบบนี้ไม่ได้ บันทึกสำเนาที่ไม่มีวลีรหัสผ่าน แล้วนำเข้าสำเนานั้น"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintext bu tür parola ifadesi korumasını açamaz. Parola ifadesi olmayan bir kopya kaydedin, sonra onu içe aktarın."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintext не може відкрити такий захист парольною фразою. Збережіть копію без парольної фрази й імпортуйте її."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintext không mở được kiểu bảo vệ bằng cụm mật khẩu này. Hãy lưu một bản sao không có cụm mật khẩu, rồi nhập bản sao đó."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintext 无法打开这种密码短语保护。请保存一份不带密码短语的副本，然后导入该副本。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintext 無法開啟這種密語保護。請儲存一份沒有密語的副本，然後匯入該副本。"
           }
         }
       }
@@ -103016,6 +104064,137 @@
         }
       }
     },
+    "Save private key…": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حفظ المفتاح الخاص…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privaten Schlüssel speichern…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardar clave privada…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistrer la clé privée…"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "प्राइवेट कुंजी सेव करें…"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Simpan kunci privat…"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salva chiave privata…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "秘密鍵を保存…"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "개인 키 저장…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privésleutel opslaan…"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zapisz klucz prywatny…"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvar chave privada…"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardar chave privada…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранить закрытый ключ…"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spara privat nyckel…"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "บันทึกคีย์ส่วนตัว…"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Özel anahtarı kaydet…"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зберегти приватний ключ…"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lưu khóa riêng tư…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存私钥…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "儲存私密金鑰…"
+          }
+        }
+      }
+    },
     "Save the kit as PDF": {
       "extractionState": "manual",
       "localizations": {
@@ -103405,6 +104584,137 @@
           "stringUnit": {
             "state": "translated",
             "value": "要儲存你剛才在 {host} 上使用的登入資料嗎？"
+          }
+        }
+      }
+    },
+    "Save the private key as a file?": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حفظ المفتاح الخاص كملف؟"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privaten Schlüssel als Datei speichern?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Guardar la clave privada como archivo?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistrer la clé privée dans un fichier ?"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "प्राइवेट कुंजी को फ़ाइल के रूप में सेव करें?"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Simpan kunci privat sebagai file?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvare la chiave privata come file?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "秘密鍵をファイルとして保存しますか？"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "개인 키를 파일로 저장할까요?"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De privésleutel als bestand opslaan?"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zapisać klucz prywatny jako plik?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvar a chave privada como arquivo?"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardar a chave privada como ficheiro?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранить закрытый ключ в файл?"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spara den privata nyckeln som en fil?"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "บันทึกคีย์ส่วนตัวเป็นไฟล์ไหม"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Özel anahtar dosya olarak kaydedilsin mi?"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зберегти приватний ключ як файл?"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lưu khóa riêng tư thành tệp?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将私钥保存为文件？"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "將私密金鑰儲存為檔案？"
           }
         }
       }
@@ -127852,6 +129162,137 @@
         }
       }
     },
+    "That isn't this key's passphrase.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هذه ليست عبارة مرور هذا المفتاح."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das ist nicht die Passphrase dieses Schlüssels."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esa no es la frase de contraseña de esta clave."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce n’est pas la phrase de passe de cette clé."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "यह इस कुंजी का पासफ़्रेज़ नहीं है।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Itu bukan frasa sandi kunci ini."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non è la passphrase di questa chiave."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このキーのパスフレーズではありません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 키의 암호 문구가 아니에요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dat is niet de wachtwoordzin van deze sleutel."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To nie jest fraza hasła tego klucza."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Essa não é a frase secreta desta chave."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Essa não é a frase-passe desta chave."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это не парольная фраза этого ключа."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Det är inte den här nyckelns lösenfras."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "นั่นไม่ใช่วลีรหัสผ่านของคีย์นี้"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu, anahtarın parola ifadesi değil."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Це не парольна фраза цього ключа."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đó không phải là cụm mật khẩu của khóa này."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这不是此密钥的密码短语。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這不是這個金鑰的密語。"
+          }
+        }
+      }
+    },
     "That isn’t a link to an item in Plaintext.": {
       "extractionState": "manual",
       "localizations": {
@@ -131123,6 +132564,137 @@
           "stringUnit": {
             "state": "translated",
             "value": "架設這台伺服器的人所設定的代碼，以免被別人搶先佔用。"
+          }
+        }
+      }
+    },
+    "The file has no passphrase, so anyone who opens it can use the key. The copy in Plaintext stays encrypted.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ليس للملف عبارة مرور، لذا يستطيع أي شخص يفتحه استخدام المفتاح. تبقى النسخة الموجودة في Plaintext مشفّرة."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Datei hat keine Passphrase, daher kann jeder, der sie öffnet, den Schlüssel verwenden. Die Kopie in Plaintext bleibt verschlüsselt."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El archivo no tiene frase de contraseña, así que cualquiera que lo abra puede usar la clave. La copia que está en Plaintext sigue cifrada."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le fichier n’a pas de phrase de passe : toute personne qui l’ouvre peut utiliser la clé. La copie dans Plaintext reste chiffrée."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "इस फ़ाइल में पासफ़्रेज़ नहीं है, इसलिए जो भी इसे खोलेगा, वह कुंजी का इस्तेमाल कर सकता है। Plaintext में मौजूद कॉपी एन्क्रिप्टेड रहती है।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "File ini tidak punya frasa sandi, jadi siapa pun yang membukanya dapat memakai kunci tersebut. Salinan di Plaintext tetap terenkripsi."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il file non ha una passphrase, quindi chiunque lo apra può usare la chiave. La copia in Plaintext resta crittografata."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このファイルにはパスフレーズがないため、開いた人は誰でもこのキーを使えます。Plaintext内のコピーは暗号化されたままです。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 파일에는 암호 문구가 없어서 파일을 여는 사람은 누구나 키를 사용할 수 있어요. Plaintext에 있는 사본은 암호화된 상태로 유지돼요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Het bestand heeft geen wachtwoordzin, dus iedereen die het opent, kan de sleutel gebruiken. De kopie in Plaintext blijft versleuteld."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plik nie ma frazy hasła, więc każdy, kto go otworzy, może użyć klucza. Kopia w Plaintext pozostaje zaszyfrowana."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O arquivo não tem frase secreta, então qualquer pessoa que o abrir pode usar a chave. A cópia no Plaintext continua criptografada."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O ficheiro não tem frase-passe, por isso qualquer pessoa que o abra pode usar a chave. A cópia no Plaintext continua encriptada."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У файла нет парольной фразы, поэтому любой, кто его откроет, сможет использовать ключ. Копия в Plaintext остается зашифрованной."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filen har ingen lösenfras, så alla som öppnar den kan använda nyckeln. Kopian i Plaintext förblir krypterad."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ไฟล์นี้ไม่มีวลีรหัสผ่าน ทุกคนที่เปิดไฟล์จึงใช้คีย์ได้ สำเนาใน Plaintext ยังคงเข้ารหัสอยู่"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dosyanın parola ifadesi yoktur, bu yüzden onu açan herkes anahtarı kullanabilir. Plaintext’teki kopya şifreli kalır."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файл не має парольної фрази, тож будь-хто, хто його відкриє, зможе користуватися ключем. Копія в Plaintext лишається зашифрованою."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tệp không có cụm mật khẩu, nên bất kỳ ai mở tệp đều dùng được khóa. Bản sao trong Plaintext vẫn được mã hóa."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "该文件没有密码短语，因此任何打开它的人都能使用此密钥。Plaintext 中的副本仍保持加密。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這個檔案沒有密語，因此任何開啟它的人都能使用這個金鑰。Plaintext 中的副本仍保持加密。"
           }
         }
       }
@@ -140428,6 +142000,137 @@
         }
       }
     },
+    "This is a public key. Import the private one: its file has the same name without .pub.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هذا مفتاح عام. استورد المفتاح الخاص: لملفه الاسم نفسه من دون ‎.pub."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das ist ein öffentlicher Schlüssel. Importiere den privaten: Seine Datei heißt genauso, nur ohne .pub."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta es una clave pública. Importa la privada: su archivo tiene el mismo nombre, sin .pub."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "C’est une clé publique. Importez la clé privée : son fichier porte le même nom, sans .pub."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "यह पब्लिक कुंजी है। प्राइवेट कुंजी इंपोर्ट करें: उसकी फ़ाइल का नाम यही है, बस .pub के बिना।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ini kunci publik. Impor kunci privatnya: nama filenya sama, tanpa .pub."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questa è una chiave pubblica. Importa quella privata: il suo file ha lo stesso nome, senza .pub."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "これは公開鍵です。秘密鍵を読み込んでください。ファイル名は同じで、.pubが付いていません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이건 공개 키예요. 개인 키를 가져오세요. 파일 이름은 같고 .pub만 없어요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dit is een openbare sleutel. Importeer de privésleutel: dat bestand heeft dezelfde naam, zonder .pub."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To jest klucz publiczny. Zaimportuj prywatny: jego plik ma tę samą nazwę, bez .pub."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta é uma chave pública. Importe a privada: o arquivo dela tem o mesmo nome, sem .pub."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta é uma chave pública. Importe a privada: o ficheiro tem o mesmo nome, sem .pub."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это открытый ключ. Импортируйте закрытый: его файл называется так же, но без .pub."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Det här är en publik nyckel. Importera den privata: dess fil har samma namn utan .pub."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "นี่คือคีย์สาธารณะ ให้นำเข้าคีย์ส่วนตัวแทน ไฟล์มีชื่อเดียวกันแต่ไม่มี .pub"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu bir açık anahtar. Özel olanı içe aktarın: dosyasının adı aynıdır, yalnızca .pub yoktur."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Це публічний ключ. Імпортуйте приватний: його файл має таку саму назву, але без .pub."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đây là khóa công khai. Hãy nhập khóa riêng tư: tệp của khóa đó có cùng tên nhưng không có .pub."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这是公钥。请导入私钥：它的文件名相同，只是没有 .pub。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這是公開金鑰。請匯入私密金鑰：它的檔案名稱相同，只是沒有 .pub。"
+          }
+        }
+      }
+    },
     "This is the only time it's shown. Store it where the agent runs; anyone with it acts as {name}.": {
       "extractionState": "manual",
       "localizations": {
@@ -141083,133 +142786,264 @@
         }
       }
     },
-    "This key is protected by a passphrase. Save a copy without one: Plaintext encrypts it anyway.": {
+    "This key has a passphrase. Edit the item and use Import key to open it.": {
       "extractionState": "manual",
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "هذا المفتاح محمي بعبارة مرور. احفظ نسخة منه بدونها: فـ Plaintext يشفّره على أي حال."
+            "value": "لهذا المفتاح عبارة مرور. عدّل العنصر واستخدم «استيراد مفتاح» لفتحه."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dieser Schlüssel ist mit einer Passphrase geschützt. Speichere eine Kopie ohne Passphrase: Plaintext verschlüsselt ihn ohnehin."
+            "value": "Dieser Schlüssel hat eine Passphrase. Bearbeite den Eintrag und öffne den Schlüssel mit „Schlüssel importieren“."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Esta clave está protegida con una frase de contraseña. Guarda una copia sin ella: Plaintext cifra la clave de todos modos."
+            "value": "Esta clave tiene una frase de contraseña. Edita el elemento y usa “Importar clave” para abrirla."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cette clé est protégée par une phrase de passe. Enregistrez-en une copie sans phrase de passe : Plaintext la chiffre de toute façon."
+            "value": "Cette clé a une phrase de passe. Modifiez l’élément et utilisez « Importer une clé » pour l’ouvrir."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "यह कुंजी पासफ़्रेज़ से सुरक्षित है। इसकी बिना पासफ़्रेज़ वाली कॉपी सेव करें: Plaintext उसे वैसे भी एन्क्रिप्ट करता है।"
+            "value": "इस कुंजी में पासफ़्रेज़ है। इसे खोलने के लिए आइटम में बदलाव करें और “कुंजी इंपोर्ट करें” का इस्तेमाल करें।"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kunci ini dilindungi frasa sandi. Simpan salinannya yang tanpa frasa sandi: Plaintext tetap mengenkripsinya."
+            "value": "Kunci ini punya frasa sandi. Edit item dan gunakan “Impor kunci” untuk membukanya."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Questa chiave è protetta da una passphrase. Salvane una copia senza passphrase: Plaintext la crittografa comunque."
+            "value": "Questa chiave ha una passphrase. Modifica l’elemento e usa “Importa chiave” per aprirla."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "このキーはパスフレーズで保護されています。パスフレーズなしのコピーを保存してください。どちらにしてもPlaintextが暗号化します。"
+            "value": "このキーにはパスフレーズがあります。アイテムを編集し、「キーを読み込む」で開いてください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이 키는 암호 문구로 보호되어 있어요. 암호 문구가 없는 사본을 저장하세요. 어차피 Plaintext가 암호화해요."
+            "value": "이 키에는 암호 문구가 있어요. 항목을 편집하고 “키 가져오기”로 여세요."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deze sleutel is beveiligd met een wachtwoordzin. Bewaar een kopie zonder wachtwoordzin: Plaintext versleutelt hem sowieso."
+            "value": "Deze sleutel heeft een wachtwoordzin. Bewerk het item en gebruik “Sleutel importeren” om hem te openen."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ten klucz jest chroniony frazą hasła. Zapisz kopię bez niej: Plaintext i tak ją zaszyfruje."
+            "value": "Ten klucz ma frazę hasła. Edytuj element i otwórz klucz za pomocą „Importuj klucz”."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Esta chave é protegida por uma frase secreta. Salve uma cópia sem ela: o Plaintext criptografa a chave de qualquer forma."
+            "value": "Esta chave tem uma frase secreta. Edite o item e use “Importar chave” para abri-la."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Esta chave está protegida por uma frase-passe. Guarde uma cópia sem ela: o Plaintext encripta a chave de qualquer forma."
+            "value": "Esta chave tem uma frase-passe. Edite o item e use «Importar chave» para a abrir."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Этот ключ защищен парольной фразой. Сохраните копию без нее: Plaintext все равно ее зашифрует."
+            "value": "У этого ключа есть парольная фраза. Измените запись и откройте ключ через «Импортировать ключ»."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Den här nyckeln skyddas av en lösenfras. Spara en kopia utan lösenfras: Plaintext krypterar den ändå."
+            "value": "Den här nyckeln har en lösenfras. Redigera objektet och använd ”Importera nyckel” för att öppna den."
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "คีย์นี้มีวลีรหัสผ่าน (passphrase) ป้องกันอยู่ บันทึกสำเนาที่ไม่มีวลีรหัสผ่าน เพราะ Plaintext เข้ารหัสให้อยู่แล้ว"
+            "value": "คีย์นี้มีวลีรหัสผ่าน แก้ไขรายการแล้วใช้ “นำเข้าคีย์” เพื่อเปิด"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bu anahtar bir parola ifadesiyle korunuyor. Parola ifadesi olmayan bir kopyasını kaydedin: Plaintext onu zaten şifreler."
+            "value": "Bu anahtarın bir parola ifadesi var. Öğeyi düzenleyin ve anahtarı açmak için “Anahtarı içe aktar”ı kullanın."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Цей ключ захищено парольною фразою. Збережіть копію без неї: Plaintext однаково її зашифрує."
+            "value": "Цей ключ має парольну фразу. Відредагуйте запис і відкрийте ключ через «Імпортувати ключ»."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Khóa này được bảo vệ bằng cụm mật khẩu. Hãy lưu một bản sao không có cụm mật khẩu: Plaintext vẫn mã hóa bản sao đó."
+            "value": "Khóa này có cụm mật khẩu. Hãy sửa mục và dùng “Nhập khóa” để mở."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此密钥受密码短语保护。请保存一份不带密码短语的副本：Plaintext 反正会对它加密。"
+            "value": "此密钥有密码短语。请编辑此项目，用“导入密钥”打开它。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "這個金鑰受密語（passphrase）保護。請儲存一份沒有密語的副本：Plaintext 本來就會將它加密。"
+            "value": "這個金鑰有密語。請編輯這個項目，用「匯入金鑰」開啟它。"
+          }
+        }
+      }
+    },
+    "This key has a passphrase. Plaintext uses it once, to open the key, and doesn't keep it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لهذا المفتاح عبارة مرور. يستخدمها Plaintext مرة واحدة لفتح المفتاح ولا يحتفظ بها."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Schlüssel hat eine Passphrase. Plaintext verwendet sie einmal, um den Schlüssel zu öffnen, und behält sie nicht."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta clave tiene una frase de contraseña. Plaintext la usa una vez, para abrir la clave, y no la guarda."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette clé a une phrase de passe. Plaintext l’utilise une seule fois, pour ouvrir la clé, et ne la conserve pas."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "इस कुंजी में पासफ़्रेज़ है। Plaintext इसका इस्तेमाल एक बार, कुंजी खोलने के लिए करता है और इसे अपने पास नहीं रखता।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kunci ini punya frasa sandi. Plaintext memakainya sekali, untuk membuka kunci, dan tidak menyimpannya."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questa chiave ha una passphrase. Plaintext la usa una volta, per aprire la chiave, e non la conserva."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このキーにはパスフレーズがあります。Plaintextはキーを開くために一度だけ使い、保存しません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 키에는 암호 문구가 있어요. Plaintext는 키를 열 때 한 번만 사용하고 보관하지 않아요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deze sleutel heeft een wachtwoordzin. Plaintext gebruikt die één keer, om de sleutel te openen, en bewaart hem niet."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ten klucz ma frazę hasła. Plaintext używa jej raz, aby otworzyć klucz, i jej nie przechowuje."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta chave tem uma frase secreta. O Plaintext a usa uma vez, para abrir a chave, e não a guarda."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta chave tem uma frase-passe. O Plaintext usa-a uma vez, para abrir a chave, e não a guarda."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У этого ключа есть парольная фраза. Plaintext использует ее один раз, чтобы открыть ключ, и не хранит."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Den här nyckeln har en lösenfras. Plaintext använder den en gång, för att öppna nyckeln, och behåller den inte."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "คีย์นี้มีวลีรหัสผ่าน Plaintext ใช้วลีนี้ครั้งเดียวเพื่อเปิดคีย์ และไม่เก็บไว้"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu anahtarın bir parola ifadesi var. Plaintext onu anahtarı açmak için bir kez kullanır ve saklamaz."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Цей ключ має парольну фразу. Plaintext використовує її один раз, щоб відкрити ключ, і не зберігає."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Khóa này có cụm mật khẩu. Plaintext dùng cụm mật khẩu đó một lần để mở khóa này và không giữ lại."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此密钥有密码短语。Plaintext 只用它一次来打开密钥，不会保留。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這個金鑰有密語。Plaintext 只用它一次來開啟金鑰，不會保留。"
           }
         }
       }

@@ -231,6 +231,7 @@ private fun ItemFields(data: ItemData, onLarge: (String) -> Unit) {
         }
     }
     WifiCodeCard(data)
+    SshKeyRows(data)
     if (data.notes.isNotEmpty()) Group { NotesRow(data.notes, data.concealNotes) }
     if (data.tags.isNotEmpty()) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

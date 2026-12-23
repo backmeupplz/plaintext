@@ -493,6 +493,7 @@ fn open_editor(parent: &gtk::Widget, model: &Rc<Model>, account: String, vault: 
     let heading = if item.is_none() { tf("New {kind}", &[("kind", &kind_name(&kind))]) } else { tf("Edit {kind}", &[("kind", &kind_name(&kind))]) };
     dialog.set_title(&heading);
     let page = adw::PreferencesPage::new();
+    let save = ui::button(t("Save"), &["suggested-action"]);
     // A failed save: a banner under the header bar, in view however far the form is scrolled.
     let error = adw::Banner::new("");
     error.set_use_markup(false);
@@ -675,6 +676,14 @@ fn open_editor(parent: &gtk::Widget, model: &Rc<Model>, account: String, vault: 
     {
         // Weak, as the websites' above.
         let (dd, sb, m, rs, af) = (d.clone(), page.downgrade(), model.clone(), Rc::downgrade(&rebuild_sections), add_field.downgrade());
+        // Save waits for SSH keys being made: how many are.
+        let making: Rc<dyn Fn(bool)> = {
+            let (save, n) = (save.downgrade(), Cell::new(0));
+            Rc::new(move |on| {
+                n.set(if on { n.get() + 1 } else { n.get() - 1 });
+                save.upgrade().into_iter().for_each(|s| s.set_sensitive(n.get() == 0));
+            })
+        };
         let tail = [section_group.downgrade(), notes_group.downgrade(), tags_group.downgrade()];
         let kind = kind.clone();
         let groups: Rc<RefCell<Vec<adw::PreferencesGroup>>> = Rc::default();
@@ -752,6 +761,18 @@ fn open_editor(parent: &gtk::Widget, model: &Rc<Model>, account: String, vault: 
                         tv.update_property(&[gtk::accessible::Property::Label(&title)]);
                         tv.buffer().connect_changed(move |b| set(b.text(&b.start_iter(), &b.end_iter(), false).to_string()));
                         rv.append(&tv);
+                        if f.kind == "ssh_key" {
+                            let (dd, now, rs) = (dd.clone(), dd.clone(), rs.clone());
+                            let now = move || now.borrow().sections.get(si).and_then(|s| s.fields.get(fi)).map(|f| f.value.clone()).unwrap_or_default();
+                            rv.append(&crate::ssh_keys::tools(making.clone(), now, move |was, key| {
+                                let filled = plaintext_ffi::ssh_fill(dd.borrow().clone(), si as u32, fi as u32, was, key);
+                                *dd.borrow_mut() = filled;
+                                let f = rs.upgrade().and_then(|r| r.borrow().clone());
+                                if let Some(f) = f {
+                                    f();
+                                }
+                            }));
+                        }
                         row.set_child(Some(&rv));
                         v.add(&row);
                         continue;
@@ -847,7 +868,6 @@ fn open_editor(parent: &gtk::Widget, model: &Rc<Model>, account: String, vault: 
     let vault_name = model.vault(&account, &vault).map(|v| crate::sharing::vault_name(&v.name).to_string()).unwrap_or_default();
     header.set_title_widget(Some(&adw::WindowTitle::new(&heading, &vault_name)));
     let cancel = ui::button(t("Cancel"), &[]);
-    let save = ui::button(t("Save"), &["suggested-action"]);
     header.pack_start(&cancel);
     header.pack_end(&save);
     let tv = adw::ToolbarView::new();
@@ -969,12 +989,15 @@ fn open_editor(parent: &gtk::Widget, model: &Rc<Model>, account: String, vault: 
     };
     let s = do_save.clone();
     save.connect_clicked(move |_| s());
+    let save = save.downgrade();
     let ctrl = gtk::ShortcutController::new();
     ctrl.set_scope(gtk::ShortcutScope::Managed);
     ctrl.add_shortcut(gtk::Shortcut::new(
         gtk::ShortcutTrigger::parse_string("<Control>s"),
         Some(gtk::CallbackAction::new(move |_, _| {
-            do_save();
+            if save.upgrade().is_some_and(|s| s.is_sensitive()) {
+                do_save();
+            }
             glib::Propagation::Stop
         })),
     ));

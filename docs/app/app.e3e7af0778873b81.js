@@ -1,6 +1,6 @@
 // The web app's pages (DESIGN "The web app", UI.md). Everything that touches a
 // key happens in Plaintext's core through core.js; this file draws and asks.
-import { appPaired, CLEAR_CHOICES, copyToKeep, DEFAULT_SERVER, deviceCode, EXTENSION, generate, holdTab, holding, isItemLink, isPairingCode, isVerifyCode, itemKinds, itemLink, itemTemplate, KEY_RP, KEYS, keysFor, maxAttachment, newItemId, notesBlocks, parseDeviceCode, qrCode, readQr, ready, SCREEN_LOCK, strength, totp, whenLocked, wifiCode } from './core.js'
+import { appPaired, CLEAR_CHOICES, copyToKeep, DEFAULT_SERVER, deviceCode, EXTENSION, generate, holding, holdTab, isItemLink, isPairingCode, isVerifyCode, itemKinds, itemLink, itemTemplate, KEY_RP, KEYS, keysFor, maxAttachment, newItemId, newSshKey, notesBlocks, parseDeviceCode, qrCode, readQr, ready, SCREEN_LOCK, sshFile, sshFill, sshImport, sshShown, strength, totp, whenLocked, wifiCode } from './core.js'
 import { t, LANG, LANGS, LOCALE, lower as lowerWord, chosen, choose as chooseLang } from './lib/i18n.js'
 import { PLATFORM, ask, b64, busy, bytes, copy as copyText, el, explain, forgetPasskey, generatedRows, icon, iconButton, keyError, keySecret, keyStep, makeKey, monogram, named, noun, platformAuthenticator, problemText, sendFeedback, touchKey, unsentText, useKeys } from './lib/ui.js'
 
@@ -2012,7 +2012,7 @@ function itemFields(it) {
     const rows = sec.fields.filter((f) => f.value).map((f) => (SECRET.has(f.type) ? secretRow(f.label, f.value, f.type === 'ssh_key') : f.type === 'url' ? urlRow(f.value, f.label) : valueRow(f.label, f.value)))
     if (rows.length) fields.push(el('div', { class: 'section' }, sec.title && el('h3', {}, t(sec.title)), rows))
   }
-  fields.push(wifiQr(it))
+  fields.push(wifiQr(it), sshKeyRows(it))
   if (it.notes)
     fields.push(
       it.conceal_notes
@@ -2046,6 +2046,24 @@ function notesView(notes) {
     box.append(b.kind === 'heading' ? el('div', { role: 'heading', 'aria-level': String(Math.min(b.level + 2, 6)), class: `size-${Math.min(b.level, 3)}` }, kids) : el(b.kind === 'code' ? 'pre' : 'p', {}, kids))
   }
   return box
+}
+
+/** What an item's private key gives beyond its fields (DESIGN "SSH keys"): the public key and fingerprint where the item
+ *  has none, and the key as a file. */
+function sshKeyRows(it) {
+  const key = JSON.parse(sshShown(JSON.stringify(it)) ?? 'null')
+  if (!key) return null
+  const save = async () => {
+    if (!(await ask2(t('Save the private key as a file?'), t('The file has no passphrase, so anyone who opens it can use the key. The copy in Plaintext stays encrypted.'), t('Save file')))) return
+    if (detail) saveFile(key.file, sshFile(JSON.stringify(it)))
+  }
+  return el(
+    'div',
+    { class: 'section' },
+    key.public && valueRow('Public key', key.public),
+    key.fingerprint && valueRow('Fingerprint', key.fingerprint),
+    el('div', { class: 'field-view' }, el('button', { type: 'button', class: 'save-key', onclick: save }, icon('download'), t('Save private key…'))),
+  )
 }
 
 /** A Wi-Fi item's code for a phone's camera (DESIGN "Wi-Fi codes"): it holds the password, so it's drawn only on a
@@ -2722,7 +2740,109 @@ const FIELD_TYPES = [
   ['month_year', /* i18n */ 'Month and year'],
   ['address', /* i18n */ 'Address'],
   ['otp', /* i18n */ 'One-time code'],
+  ['ssh_key', /* i18n */ 'SSH key'],
 ]
+
+/** *Generate key* and *Import key* under a private key's field (DESIGN "SSH keys"): `now()` is what it holds, and
+ *  `put(was, key, from)` takes what the new key, an OpenSSH file, is in place of, and the button that had the focus. */
+function sshKeyTools(now, put) {
+  const kind = el('select', { 'aria-label': t('Type of key') }, [['', t('Ed25519 (recommended)')], ['3072', 'RSA 3072'], ['4096', 'RSA 4096']].map(([v, l]) => el('option', { value: v }, l)))
+  const make = el('button', {
+    type: 'button',
+    onclick: async () => {
+      const from = document.activeElement === make && make // the focus leaves a disabled button
+      busy(make, true, t('Generating'))
+      // Saving now would leave the key out, or another field's still being made.
+      const save = make.form.querySelector('[type=submit]')
+      save.making = (save.making ?? 0) + 1
+      save.disabled = true
+      const was = now()
+      try {
+        put(was, await newSshKey(Number(kind.value)), from)
+      } catch (x) {
+        say(explain(x))
+      } finally {
+        busy(make, false)
+        save.disabled = --save.making > 0
+      }
+    },
+  }, t('Generate key'))
+  return el('div', { class: 'inline ssh-tools' }, kind, make, el('button', { type: 'button', onclick: () => importKeySheet(now(), (key) => put(now(), key)) }, t('Import key')))
+}
+
+/** *Import key*: a private key pasted or from its file, and its passphrase once it turns out to have one. `now` is the
+ *  field's: behind a passphrase, that's the one to open. */
+function importKeySheet(now, put) {
+  let file = null // the chosen file's text, instead of what's pasted
+  const text = el('textarea', { rows: 6, class: 'mono', spellcheck: 'false', autocapitalize: 'none', placeholder: '-----BEGIN OPENSSH PRIVATE KEY-----', oninput: () => ((file = null), (secret.hidden = true), (pass.input.value = '')) })
+  const pass = passwordField({ autocomplete: 'off', 'aria-label': t('Passphrase') })
+  const secret = el('div', { class: 'key-secret', hidden: true }, field(t('Passphrase'), pass.box, t("This key has a passphrase. Plaintext uses it once, to open the key, and doesn't keep it.")))
+  const err = el('p', { class: 'error', role: 'alert' })
+  const go = el('button', { class: 'primary', type: 'submit' }, t('Import'))
+  const read = async () => {
+    if (go.disabled) return
+    err.textContent = ''
+    // A passphrase is made slow to try, on this thread: the button says so first.
+    busy(go, true, t('Importing'))
+    if (!secret.hidden) await new Promise((r) => setTimeout(r, 200))
+    if (!d.isConnected) return
+    const r = JSON.parse(sshImport(file ?? text.value, secret.hidden ? '' : pass.input.value))
+    busy(go, false)
+    // Closed first: the focus is back on the button by the time the editor is drawn anew.
+    if (r.key) return d.close(), put(r.key)
+    if (r.error) return (err.textContent = t(r.error))
+    // The passphrase left empty is asked for again without a word.
+    if (r.passphrase === 'wrong') err.textContent = t("That isn't this key's passphrase.")
+    secret.hidden = false
+    pass.input.focus()
+    pass.input.select()
+  }
+  const pick = el('input', {
+    type: 'file',
+    hidden: true,
+    'aria-hidden': 'true',
+    tabindex: '-1',
+    onchange: async () => {
+      const f = pick.files[0]
+      pick.value = ''
+      if (!f) return
+      // No key is this big: the rest of a wrong file isn't read.
+      const got = await f.slice(0, 1 << 20).text().catch(() => null)
+      if (!d.isConnected) return
+      if (got == null) return (err.textContent = t('Couldn’t read that file. Check that you can open it, then try again.'))
+      ;(text.value = ''), (secret.hidden = true), (pass.input.value = ''), (file = got)
+      read()
+    },
+  })
+  const d = sheet(
+    t('Import key'),
+    el(
+      'form',
+      { onsubmit: (e) => (e.preventDefault(), read()) },
+      field(t('Private key'), text, t('Paste the private key, or choose its file.')),
+      el('button', { type: 'button', onclick: () => pick.click() }, t('Choose file…')),
+      pick,
+      secret,
+      err,
+      el('div', { class: 'actions' }, go, el('button', { type: 'button', class: 'cancel', onclick: () => d.close() }, t('Cancel'))),
+    ),
+  )
+  if (JSON.parse(sshImport(now, '')).passphrase) (file = now), read()
+}
+
+/** `redraw()` of the sections by itself, when a key arrives: whoever is typing in them stays where they were, or on `from`
+ *  when nothing has the focus. */
+function redrawInPlace(redraw, from) {
+  const at = (document.activeElement === document.body && from?.isConnected && from) || document.activeElement
+  const sec = at?.closest('.section-edit')
+  const all = sec?.parentElement
+  const [si, i] = sec ? [[...all.children].indexOf(sec), [...sec.elements].indexOf(at)] : []
+  const caret = [at?.selectionStart, at?.selectionEnd]
+  redraw()
+  const now = all?.children[si]?.elements[i]
+  now?.focus({ preventScroll: true })
+  if (caret[0] != null) now?.setSelectionRange?.(...caret)
+}
 
 function sectionEditor(it, sec, si, redraw, dirty) {
   return el(
@@ -2743,6 +2863,15 @@ function sectionEditor(it, sec, si, redraw, dirty) {
         { class: 'field-edit' },
         input({ class: 'label-input', value: f.label, 'aria-label': t('Field name'), oninput: (x) => (f.label = x.target.value) }),
         el('div', { class: 'inline' }, control, iconButton('x', f.label ? t('Remove {label}', { label: t(f.label) }) : t('Remove this field'), () => (sec.fields.splice(fi, 1), sec.fields.length || sec.title || it.sections.splice(si, 1), dirty(), redraw()))),
+        kind === 'ssh_key' &&
+          sshKeyTools(
+            () => it.sections[si]?.fields[fi]?.value ?? '',
+            (was, key, from) => {
+              it.sections = JSON.parse(sshFill(JSON.stringify(it), si, fi, was, key)).sections
+              dirty()
+              redrawInPlace(redraw, from)
+            },
+          ),
       )
     }),
   )

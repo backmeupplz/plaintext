@@ -39,6 +39,12 @@ network = network with { Sections = [network.Sections[0] with { Fields = [.. net
 var wifi = (Ffi.WifiCode(network) as WifiCode.Code)?.Text;
 Check(wifi == """WIFI:T:WPA;S:Café\; 北京 \"5G\";P:p\;a\:s\,s\\w;;""" && Seen(wifi) == wifi, "a Wi-Fi item's code reads back whole");
 
+// A generated SSH key goes into its item, which then shows what the key gives; a TextBox's line breaks don't break it.
+var sshItem = Ffi.SshFill(Ffi.ItemTemplate("ssh_key"), 0, 0, "", Ffi.SshGenerate(SshKeyKind.Ed25519));
+var keyText = sshItem.Sections[0].Fields[0].Value;
+Check(sshItem.Sections[0].Fields.Any(f => f.Value.StartsWith("ssh-ed25519 ")) && Ffi.SshShown(sshItem) is { PublicKey: null, FileName: "id_ed25519" } && Ffi.SshFile(sshItem) == keyText
+    && Ffi.SshImport(keyText.Replace('\n', '\r'), "") is SshImport.Key, "an SSH key goes into its item");
+
 // ----- Languages (L10n) -----
 Check(new ulong[] { 0, 1, 2, 3, 10, 11, 99, 100, 103, 111 }.Select(n => L10n.Plural("ar", n)).SequenceEqual(["zero", "one", "two", "few", "few", "many", "many", "other", "few", "many"])
     && new ulong[] { 1, 2, 5, 11, 12, 21, 22, 25, 111 }.Select(n => L10n.Plural("ru", n)).SequenceEqual(["one", "few", "many", "many", "many", "one", "few", "many", "many"])

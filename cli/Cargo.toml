@@ -51,8 +51,6 @@ data-encoding = "2"
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
-# `plaintext ssh-agent` (ssh_agent.rs).
-plaintext-client = { workspace = true, features = ["ssh"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 apple-native-keyring-store = { version = "1", features = ["keychain"] }

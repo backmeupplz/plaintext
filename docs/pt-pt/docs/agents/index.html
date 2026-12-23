@@ -135,6 +135,7 @@ plaintext inject -i config.tpl -o config.yml       <span class="c"># {{ pt://Inf
 <tr><th scope="row"><code>run_with_secrets</code></th><td>Executar um comando com segredos no ambiente, retirando da saída as respetivas formas simples, em base64 e codificadas com percentagem.</td></tr>
 <tr><th scope="row"><code>generate_password</code></th><td>Gerar uma palavra-passe e devolvê-la.</td></tr>
 <tr><th scope="row"><code>create_item</code></th><td>Guardar uma nova credencial; com <code>generate=true</code> guarda uma palavra-passe gerada que o modelo nunca vê.</td></tr>
+<tr><th scope="row"><code>create_ssh_key</code></th><td>Criar uma chave SSH e guardá-la num cofre; o modelo recebe a chave pública, a respetiva impressão digital e uma referência <code>pt://</code>, nunca a chave privada.</td></tr>
 <tr><th scope="row"><code>create_wallet</code></th><td>Criar uma carteira de criptomoedas (EVM, Bitcoin, Solana, TON e mais 16 redes) e guardá-la num cofre; o modelo recebe os endereços e uma referência <code>pt://</code>, nunca a frase de recuperação nem uma chave.</td></tr>
 <tr><th scope="row"><code>list_tags</code>, <code>rename_tag</code>, <code>remove_tag</code></th><td>Listar cada etiqueta com o número de itens que a têm e, onde o agente pode editar, mudar o nome de uma etiqueta em todos os itens (mudá-lo para uma etiqueta existente junta as duas) ou retirá-la.</td></tr>
 <tr><th scope="row"><code>find_duplicates</code></th><td>Encontra itens que parecem duplicados, sem mostrar nenhum valor.</td></tr>

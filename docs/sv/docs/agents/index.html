@@ -135,6 +135,7 @@ plaintext inject -i config.tpl -o config.yml       <span class="c"># {{ pt://Inf
 <tr><th scope="row"><code>run_with_secrets</code></th><td>Kör ett kommando med hemligheter i miljön, där deras klartext-, base64- och procentkodade former rensas bort från utdata.</td></tr>
 <tr><th scope="row"><code>generate_password</code></th><td>Generera ett lösenord och returnera det.</td></tr>
 <tr><th scope="row"><code>create_item</code></th><td>Spara en ny inloggning; med <code>generate=true</code> lagras ett genererat lösenord som modellen aldrig ser.</td></tr>
+<tr><th scope="row"><code>create_ssh_key</code></th><td>Skapa en SSH-nyckel och spara den i ett valv; modellen får den publika nyckeln, dess fingeravtryck och en <code>pt://</code>-referens, aldrig den privata nyckeln.</td></tr>
 <tr><th scope="row"><code>create_wallet</code></th><td>Skapa en kryptoplånbok (EVM, Bitcoin, Solana, TON och 16 kedjor till) och spara den i ett valv; modellen får dess adresser och en <code>pt://</code>-referens, aldrig återställningsfrasen eller en nyckel.</td></tr>
 <tr><th scope="row"><code>list_tags</code>, <code>rename_tag</code>, <code>remove_tag</code></th><td>Lista varje tagg med hur många objekt som har den, och där agenten får redigera, byt namn på en tagg på alla objekt (byter du till en befintlig tagg slås de två ihop) eller ta bort den.</td></tr>
 <tr><th scope="row"><code>find_duplicates</code></th><td>Hittar objekt som ser ut som dubbletter, utan att visa något värde.</td></tr>

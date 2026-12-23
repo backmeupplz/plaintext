@@ -164,7 +164,7 @@ alias ssh=/mnt/c/Windows/System32/OpenSSH/ssh.exe</code></pre>
 <li>Plaintext 可以在每次使用金鑰時詢問，可以在鎖定之前對每個金鑰詢問一次，也可以永不詢問。詢問時會說明金鑰的名稱、要求使用它的程式，以及登入所用的使用者。</li>
 <li>當你使用代理程式轉送（<code>ssh -A</code>）連線時，伺服器也可以要求簽章。只要你使用 OpenSSH 8.9 或更新版本，Plaintext 就一律會針對這些要求詢問你，並說明它們來自哪裡。</li>
 <li>伺服器通常在嘗試約六個金鑰後就會中斷連線，所以請關閉你在這台電腦上不用的金鑰。</li>
-<li>支援 Ed25519、ECDSA 以及至少 2,048 位元的 RSA 金鑰。設有密語（passphrase）的金鑰無法使用，設定中會在它旁邊註明。<code>ssh-keygen -p -f FILE</code> 可以移除金鑰副本上的密語，金鑰存入保險庫後，你就可以刪除這份副本。</li>
+<li>支援 Ed25519、ECDSA 以及至少 2,048 位元的 RSA 金鑰。在 SSH 金鑰項目的編輯器中，<em>產生金鑰</em>會建立新金鑰，<em>匯入金鑰</em>會從檔案讀取金鑰。如果該金鑰設有密語（passphrase），Plaintext 只會詢問一次以開啟金鑰，不會保留。</li>
 <li>如果 Plaintext 已鎖定，它的視窗會開啟讓你解鎖，<code>ssh</code> 會等待。如果 Plaintext 沒有執行，<code>ssh</code> 會在沒有它的情況下繼續。</li>
 </ul>
 <h3 id="ssh-commits">簽署 Git commit</h3>

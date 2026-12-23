@@ -164,7 +164,7 @@ alias ssh=/mnt/c/Windows/System32/OpenSSH/ssh.exe</code></pre>
 <li>Plaintext có thể hỏi mỗi lần khóa được dùng, một lần cho mỗi khóa cho đến khi Plaintext khóa, hoặc không bao giờ hỏi. Câu hỏi nêu rõ khóa, chương trình muốn dùng khóa đó và người dùng mà chương trình sẽ đăng nhập.</li>
 <li>Khi bạn kết nối với tính năng chuyển tiếp agent (<code>ssh -A</code>), máy chủ cũng có thể yêu cầu chữ ký. Plaintext luôn hỏi bạn về những yêu cầu đó và cho biết chúng đến từ đâu, miễn là bạn dùng OpenSSH 8.9 trở lên.</li>
 <li>Máy chủ thường ngắt kết nối sau khoảng sáu khóa, vì vậy hãy tắt những khóa bạn không dùng trên máy tính này.</li>
-<li>Khóa Ed25519, ECDSA và khóa RSA từ 2.048 bit trở lên đều dùng được. Khóa có cụm mật khẩu thì không, và Cài đặt ghi rõ điều đó bên cạnh khóa. <code>ssh-keygen -p -f FILE</code> gỡ cụm mật khẩu khỏi một bản sao của khóa, và bạn có thể xóa bản sao này khi khóa đã nằm trong kho của bạn.</li>
+<li>Khóa Ed25519, ECDSA và khóa RSA từ 2.048 bit trở lên đều dùng được. Trong trình chỉnh sửa của mục Khóa SSH, <em>Tạo khóa</em> tạo một khóa mới, còn <em>Nhập khóa</em> đọc khóa từ tệp của nó. Nếu khóa đó có cụm mật khẩu, Plaintext hỏi một lần để mở khóa và không giữ lại.</li>
 <li>Nếu Plaintext đang khóa, cửa sổ của ứng dụng sẽ mở để bạn mở khóa, và <code>ssh</code> chờ bạn làm xong. Nếu Plaintext không chạy, <code>ssh</code> tiếp tục mà không cần đến Plaintext.</li>
 </ul>
 <h3 id="ssh-commits">Ký commit Git</h3>

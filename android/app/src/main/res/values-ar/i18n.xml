@@ -267,6 +267,7 @@
     <string name="t_889a9cca7b59">العناصر المكررة</string>
     <string name="t_212a304f67fc">كل رمز يسجّل الدخول مرة واحدة بدلًا من مفتاح الأمان. دوّنها الآن واحفظها بعيدًا عن مفاتيح الأمان: لن تُعرض مرة أخرى.</string>
     <string name="t_d68f88450b31">في كل مرة يبدأ فيها، ينتظر أن تسمح له في صندوق الوارد</string>
+    <string name="t_9cc2cae2104f">Ed25519 (موصى به)</string>
     <string name="t_5301648dcf6b">تعديل</string>
     <string name="t_18466dfaa7f0">التعديل والحذف</string>
     <string name="t_978e8c33224d">تم التعديل</string>
@@ -321,6 +322,8 @@
     <string name="t_50df436e74d9">مُنح {name} خزنات أخرى</string>
     <string name="t_3515f158b978">توليد كلمة مرور</string>
     <string name="t_e147cd52f39d">توليد اسم مستخدم</string>
+    <string name="t_937129af9b23">توليد مفتاح</string>
+    <string name="t_8d6873375773">جارٍ التوليد</string>
     <string name="t_f94060d5d7a3">سجل المولّد</string>
     <string name="t_b33dbbe0b6fd">جلب أيقونة كل موقع من الموقع نفسه. تستطيع تلك المواقع، وشبكتك، معرفة المواقع التي لديك حسابات فيها.</string>
     <string name="t_c846258109b1">منح الوصول</string>
@@ -360,6 +363,7 @@
     <string name="t_6a5c9a451744">الاستيراد من تطبيق آخر</string>
     <string name="t_2f48dcac36fd">استيراد إلى {name}</string>
     <string name="t_5d91aca40b34">استيراد إلى {name}…</string>
+    <string name="t_218ad31169a7">استيراد مفتاح</string>
     <plurals name="t_3a9928df1622">
         <item quantity="few">استُوردت {n} عناصر.</item>
         <item quantity="many">استُورد {n} عنصرًا.</item>
@@ -632,6 +636,7 @@
     <string name="t_8bd4eac13adf">تمت إضافة مفتاح مرور للموقع {site}</string>
     <string name="t_135d13c07aec">تمت إزالة مفتاح مرور للموقع {site}</string>
     <string name="t_caab7827ab32">مفاتيح المرور</string>
+    <string name="t_89950c9c18f1">عبارة المرور</string>
     <string name="t_d5ed1ca0e308">جواز سفر</string>
     <string name="t_0104e8a18033">جوازات السفر</string>
     <string name="t_8be3c943b160">كلمة المرور</string>
@@ -644,6 +649,7 @@
     <string name="t_80d197979567">كلمات المرور وأسماء المستخدمين التي ولّدتها واستخدمتها في آخر 30 يومًا. تبقى على هذا الجهاز.</string>
     <string name="t_1566773e27c7">ألصق رابط otpauth:// أو مفتاح الإعداد</string>
     <string name="t_a390184f4f10">ألصق رمز الدعوة</string>
+    <string name="t_239f0e3e0595">الصق المفتاح الخاص، أو اختر ملفه.</string>
     <string name="t_96facb0637ff">الدفع على {host}</string>
     <string name="t_14c86294b8c1">الدفع لعائلتك أو فريقك</string>
     <string name="t_190337834e59">ادفع عن عائلتك أو فريقك: شخص واحد يدفع ثمن خطط الجميع، ولا يستطيع أحد رؤية عناصر غيره.</string>
@@ -669,6 +675,8 @@
     <string name="t_dfba356bbf35">يسأل Plaintext خدمة Have I Been Pwned عن كل كلمة مرور. لا يغادر هذا الجهاز سوى أول 5 أحرف من بصمتها التجزيئية (hash)، ولا تغادره كلمة المرور أبدًا.</string>
     <string name="t_1b688ab554ea">لا يستطيع Plaintext استيراد هذا النوع من الملفات.</string>
     <string name="t_b75b027fd063">لا يستطيع Plaintext إنشاء نوع مفتاح المرور الذي يطلبه هذا الموقع.</string>
+    <string name="t_754e72fbecc3">لا يستطيع Plaintext فتح هذا النوع من الحماية بعبارة مرور. احفظ نسخة من دون عبارة مرور، ثم استوردها.</string>
+    <string name="t_003379f1f7f8">لا يستطيع Plaintext قراءة هذا المفتاح الخاص.</string>
     <string name="t_290acb286f2f">لا يستطيع Plaintext قراءة طلب تسجيل الدخول هذا.</string>
     <string name="t_330ab93eb453">تعذّر على Plaintext إنشاء مفتاح مرور.</string>
     <string name="t_69bdcbcc4570">تعذّر على Plaintext حفظ بيانات تسجيل الدخول لهذا الحساب في خزنة الحساب. يمكنك إضافتها بنفسك.</string>
@@ -780,7 +788,9 @@
     <string name="t_efc007a393f6">حفظ</string>
     <string name="t_cb2425a779bc">حفظ بصيغة PDF</string>
     <string name="t_97ff73fee01c">حفظ الملف…</string>
+    <string name="t_dce547332da6">حفظ المفتاح الخاص…</string>
     <string name="t_1930c007dc79">حفظ مجموعة الطوارئ بصيغة PDF</string>
+    <string name="t_15ccf9594eb3">حفظ المفتاح الخاص كملف؟</string>
     <string name="t_78da9cfd67a3">حفظ في الملفات…</string>
     <string name="t_344957669d4a">حفظ في خزنة</string>
     <string name="t_d2df5f4a8a7f">احفظ ما يرسله إليك الآخرون في خزنة، أو تجاهله.</string>
@@ -988,6 +998,7 @@
     <string name="t_b0fb8be6f9f6">هذا ليس إعداد رمز لمرة واحدة.</string>
     <string name="t_751d9fd73207">هذا ليس عنوان خادم. اكتب نطاقًا أو عنوان IP أو اسمًا في Tailscale.</string>
     <string name="t_3d0e8cedd0f5">هذا ليس إعداد رمز لمرة واحدة صالحًا.</string>
+    <string name="t_79d2938dcfce">هذه ليست عبارة مرور هذا المفتاح.</string>
     <string name="t_9fd694eaf05b">هذا ليس رابطًا إلى عنصر في Plaintext.</string>
     <string name="t_6ffce346294d">عنصر هذا الرابط ليس في خزناتك هنا. ربما حُذف أو نُقل، أو أن خزنته غير مشتركة معك.</string>
     <string name="t_7fd1da3f8d4b">لا تحتوي بيانات تسجيل الدخول تلك على اسم مستخدم أو كلمة مرور.</string>
@@ -1005,6 +1016,7 @@
     <string name="t_93dd243d5ed5">صفحة الموافقة مرفوضة الآن</string>
     <string name="t_b23803cbd935">صفحة الموافقة تعمل مجددًا</string>
     <string name="t_b667139400c0">الرمز الذي عيّنه من يشغّل هذا الخادم، حتى لا يستولي عليه أحد غيره أولًا.</string>
+    <string name="t_457dd077fdbc">ليس للملف عبارة مرور، لذا يستطيع أي شخص يفتحه استخدام المفتاح. تبقى النسخة الموجودة في Plaintext مشفّرة.</string>
     <string name="t_1c4fd9febc4c">الملف غير مشفّر: يستطيع أي شخص يفتحه قراءة كل كلمة مرور فيه. استورده حيث تحتاج إليه، ثم احذفه.</string>
     <string name="t_a22e8698306b">سيعود العنصر إلى ما كان عليه حينها، وتبقى حالته الحالية في سجله.</string>
     <string name="t_a634e2aa8ae6">لم يوافق مفتاح الأمان. حاول مرة أخرى.</string>
@@ -1045,6 +1057,7 @@
     <string name="t_ea8ff1a98943">لدى حساب Google هذا اشتراك في Plaintext بالفعل. أدِره من الاشتراكات في Google Play، أو اشترِ بحساب Google آخر.</string>
     <string name="t_60a680bf4e99">لدى حساب Google هذا اشتراك في Plaintext بالفعل. افتح الإعدادات ← حسابك مجددًا بعد اكتمال المزامنة، أو أدِره من Google Play.</string>
     <string name="t_d03545c86e1f">يدفع حساب Google هذا بالفعل مقابل حساب Plaintext آخر. ألغِ ذلك الاشتراك أولًا من «إدارة الاشتراك» في ذلك الحساب، أو اشترِ بحساب Google آخر.</string>
+    <string name="t_021d8cacf6bc">مفتاح RSA هذا أقصر من 2,048 بت، وهو أضعف من أن يُستخدم.</string>
     <string name="t_f995b98e5e34">لدى هذا الحساب اشتراك بالفعل، أو اشتراك ينتظر الدفع. خطته معروضة في الأعلى.</string>
     <string name="t_fbb677cc1e39">هذا الحساب للقراءة فقط حتى تُجدَّد خطته. ما زال بإمكانك قراءة العناصر وتصديرها وحذفها نهائيًا، وتنتظر التغييرات الجديدة على هذا الجهاز حتى ذلك الحين. إن بقي للقراءة فقط 12 شهرًا دون تسجيل دخول، فقد يُحذف مع الخزنات التي لا يستخدمها أحد غيرك.</string>
     <string name="t_cbbc671779cd">يحتاج هذا الحساب إلى مفتاح الأمان لتسجيل الدخول على هذا الجهاز.</string>
@@ -1066,11 +1079,17 @@
     <string name="t_62ec70e39d26">انتهت صلاحية هذا العنصر في {date}. حدّثه، أو انقله إلى الأرشيف إن لم تعد بحاجة إليه.</string>
     <string name="t_e3bc6c52e238">تنتهي صلاحية هذا العنصر في {date}.</string>
     <string name="t_0bb512910b96">انتهت صلاحية هذا.</string>
+    <string name="t_060fa8a03104">هذا مفتاح PuTTY. صدّره من PuTTYgen كمفتاح OpenSSH.</string>
+    <string name="t_0a095bb8c7b5">هذا مفتاح عام. استورد المفتاح الخاص: لملفه الاسم نفسه من دون ‎.pub.</string>
     <string name="t_aa692e2e5632">هذه صفحة ويب داخل تطبيق، {name}، ولا يستطيع Plaintext التحقق من عنوانها. لا تملأه إلا إن كنت تستخدمه هنا.</string>
     <string name="t_26795081276a">هذه هي المرة الوحيدة التي يُعرض فيها. احفظه حيث يعمل الوكيل؛ فأي شخص يملكه يتصرف بصفة {name}.</string>
+    <string name="t_0cdbb8fffdea">هذا ليس مفتاح Ed25519 أو RSA أو ECDSA.</string>
     <string name="t_9d9910c16841">تغيّر هذا العنصر منذ أن اخترت حقوله، فاخترها مجددًا.</string>
+    <string name="t_83c499d83b76">لا يحتوي هذا العنصر على مفتاح خاص.</string>
     <string name="t_440354122bbf">لم يعد هذا العنصر هنا.</string>
     <string name="t_e367f48a898c">لمفتاح الأمان هذا رمز PIN. اكتبه، ثم حاول مرة أخرى.</string>
+    <string name="t_1a99be9c45b5">لهذا المفتاح عبارة مرور. عدّل العنصر واستخدم «استيراد مفتاح» لفتحه.</string>
+    <string name="t_b220feec2ec1">لهذا المفتاح عبارة مرور. يستخدمها Plaintext مرة واحدة لفتح المفتاح ولا يحتفظ بها.</string>
     <string name="t_f7ef1f6ecb0a">مفتاح الأمان هذا مضاف بالفعل إلى هذا الحساب.</string>
     <string name="t_21e274d62c24">مفتاح الأمان هذا ليس من مفاتيح تسجيل الدخول إلى هذا الحساب. جرّب مفتاح أمان آخر.</string>
     <string name="t_0276d74c3f5f">يحتاج مفتاح الأمان هذا إلى رمز PIN الخاص به. اكتبه، ثم حاول مرة أخرى.</string>
