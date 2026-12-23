@@ -252,6 +252,23 @@ fn a_security_keys_copy_resumes_its_session() {
 }
 
 #[test]
+fn a_pin_opens_the_sessions_it_sealed() {
+    let state = |n: &str| json!({ "token": "t", "account_id": n.repeat(16), "account_key": n.repeat(32) }).to_string();
+    let one = BTreeMap::from([("a".to_string(), state("0a"))]);
+    let both = BTreeMap::from([("a".to_string(), state("0a")), ("b".to_string(), state("0b"))]);
+    let kept = |v: &Value| serde_json::from_value::<BTreeMap<String, String>>(v["kept"].clone()).unwrap();
+    let opens = |v: &Value, pin: &str| pin_open(pin, &STANDARD.decode(v["sealed"].as_str().unwrap()).unwrap()).map(|r| serde_json::from_slice::<BTreeMap<String, String>>(&r).unwrap());
+    assert!(pin_set("1234", &one).is_err() && pin_set("902134", &BTreeMap::from([("a".to_string(), "{}".to_string())])).is_err());
+    let set = pin_set("902134", &one).unwrap();
+    assert_eq!(opens(&set, "902134").unwrap(), one);
+    assert_eq!(code(&opens(&set, "902135").unwrap_err()), "tampered");
+    // Another account opened since takes the PIN from the first; alone, it doesn't know it.
+    let armed = pin_arm(&kept(&set), &both).unwrap().unwrap();
+    assert_eq!((opens(&armed, "902134").unwrap(), kept(&armed).len()), (both, 2));
+    assert!(pin_arm(&kept(&set), &BTreeMap::from([("b".to_string(), state("0b"))])).unwrap().is_none());
+}
+
+#[test]
 fn password_changed_on_another_device() {
     let url = server();
     let (sk, cli) = Session::signup(Http::new(&url), "bob", "old", None, "cli").unwrap();

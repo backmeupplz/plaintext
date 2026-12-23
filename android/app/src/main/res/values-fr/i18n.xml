@@ -78,6 +78,7 @@
     <string name="t_700de107742f">Un autre</string>
     <string name="t_808fd3466098">N’importe laquelle de vos clés de sécurité permet de se connecter : une clé de secours gardée en lieu sûr remplace une clé perdue. Vos codes de récupération restent les mêmes.</string>
     <string name="t_4469891fa074">Toute personne disposant d’un de ces liens peut l’ouvrir. Supprimez un lien, et il ne s’ouvre plus.</string>
+    <string name="t_ac52d38c0507">Toute personne qui connaît le code PIN, le schéma ou le mot de passe de ce téléphone peut alors ouvrir vos coffres.</string>
     <string name="t_00be99d2cc90">Toute personne disposant de ce lien peut voir cet élément jusqu’à son expiration.</string>
     <string name="t_ac6f56a4ad5a">Toute personne disposant de ce lien peut voir cet élément jusqu’à son expiration. La clé se trouve dans le lien lui-même : le serveur ne peut donc pas lire l’élément.</string>
     <string name="t_97a628ce7f6e">Approuver plutôt sur la page de mon serveur</string>
@@ -173,6 +174,7 @@
     <string name="t_9672c178b532">Import impossible : c’est un export Bitwarden chiffré ; exportez à nouveau en JSON non chiffré.</string>
     <string name="t_b11880292777">Import impossible : ce n’est pas un export Credential Exchange.</string>
     <string name="t_1e9354101f48">Impossible d’ouvrir vos coffres avec votre {name}. Réessayez, ou utilisez votre mot de passe.</string>
+    <string name="t_ca8f0b0ae226">Impossible d’ouvrir vos coffres. Réessayez, ou utilisez votre mot de passe.</string>
     <string name="t_064070ee673e">Impossible de joindre ce serveur. Vérifiez l’adresse, et ajoutez http:// s’il n’utilise pas https.</string>
     <string name="t_0405efdb34ad">Impossible de joindre le serveur. Vérifiez votre connexion et réessayez.</string>
     <string name="t_856a36f8389a">Impossible de joindre votre serveur Plaintext.</string>
@@ -818,6 +820,7 @@
     <string name="t_acca64b83535">Serveurs</string>
     <string name="t_173d6f3ec33a">Session {code} : l’agent affiche le même code là où il attend.</string>
     <string name="t_7b4b84d3a2d5">Configurez une empreinte digitale ou votre visage dans les paramètres Android pour déverrouiller avec.</string>
+    <string name="t_6bb7292bae2a">Configurez un verrouillage de l’écran dans les paramètres Android pour déverrouiller avec.</string>
     <string name="t_c7f73bb54d92">Paramètres</string>
     <string name="t_b45818b1270a">Code de configuration</string>
     <string name="t_09ca55ca52d2">Partager</string>
@@ -1055,6 +1058,7 @@
         <item quantity="one">Ce mot de passe est réutilisé dans {n} autre élément. Changez-le.</item>
         <item quantity="other">Ce mot de passe est réutilisé dans {n} autres éléments. Changez-le.</item>
     </plurals>
+    <string name="t_f34c79c87a21">Ce téléphone n’a pas pu configurer le déverrouillage avec votre verrouillage de l’écran : utilisez votre mot de passe pour l’instant. Essayez de le désactiver puis de le réactiver dans Paramètres → Sécurité.</string>
     <string name="t_aa79cb541922">Ce téléphone n’a pas pu configurer le déverrouillage avec votre {name} : utilisez votre mot de passe pour l’instant. Essayez de le désactiver puis de le réactiver dans Paramètres → Sécurité.</string>
     <string name="t_694da9ab3b5c">Ce téléphone n’a pas pu stocker la clé secrète de {name}, elle n’est donc conservée que jusqu’à l’arrêt de Plaintext. Enregistrez maintenant son kit d’urgence : vous en aurez besoin pour vous reconnecter ici.</string>
     <string name="t_cfc0a43526a8">Ce téléphone ne permet pas aux apps d’activer le remplissage automatique. Cherchez Service de saisie automatique dans les paramètres système.</string>
@@ -1110,11 +1114,13 @@
     <string name="t_1672176f88ff">Déverrouiller Plaintext</string>
     <string name="t_7e02ab935261">Déverrouiller avec votre empreinte digitale ou votre visage</string>
     <string name="t_f25cd54550ff">Déverrouiller avec votre mot de passe pour l’instant</string>
+    <string name="t_02152a036ced">Déverrouiller avec votre verrouillage de l’écran</string>
     <string name="t_6f51e2b8e47f">Déverrouiller avec votre {name}</string>
     <string name="t_2a761f225fc1">Déverrouiller vos coffres</string>
     <string name="t_b98fd640271a">Le déverrouillage par empreinte digitale ou visage nécessite Android 11 ou une version ultérieure : vous saisirez donc votre mot de passe pour déverrouiller.</string>
     <string name="t_f9fc0d266df5">Le déverrouillage par empreinte digitale ou visage nécessite Android 11 ou une version ultérieure.</string>
     <string name="t_29862658b68c">Le déverrouillage avec votre {name} a dû être reconfiguré. Saisissez une fois votre mot de passe pour le réactiver.</string>
+    <string name="t_4d618b57aaa2">Le déverrouillage sans votre mot de passe a dû être reconfiguré. Saisissez votre mot de passe une fois pour le réactiver.</string>
     <string name="t_fc93220132b1">Coffre sans nom</string>
     <string name="t_357ebb6da695">Non sécurisés</string>
     <string name="t_19e46ba950ef">Sites web non sécurisés</string>

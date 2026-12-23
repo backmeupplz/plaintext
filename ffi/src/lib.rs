@@ -3,7 +3,7 @@
 //! device's sealed state in a folder, and hands the app plain records. Crypto,
 //! sync and sharing rules stay in Rust; the apps only draw screens.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, RwLock};
 
@@ -172,12 +172,19 @@ fn hex_id(s: &str) -> Res<Hex> {
 
 // ---------- Records ----------
 
-/// What the keychain keeps to unlock without the password (behind biometrics).
-#[derive(uniffi::Record, Clone)]
+/// What the keychain keeps to unlock without the password (behind biometrics), or a PIN seals in memory (`set_pin`).
+#[derive(uniffi::Record, Clone, serde::Serialize, serde::Deserialize)]
 pub struct UnlockData {
     pub token: String,
     pub account_id: Vec<u8>,
     pub account_key: Vec<u8>,
+}
+
+/// What a PIN opened (`open_with_pin`): the sessions, or the tries left.
+#[derive(uniffi::Record)]
+pub struct PinAnswer {
+    pub sessions: Option<Vec<UnlockData>>,
+    pub left: u32,
 }
 
 #[derive(uniffi::Record)]
@@ -1463,6 +1470,12 @@ pub fn session_id(token: String) -> String {
     hex::encode(&core::crypto::sha256(token.as_bytes())[..8])
 }
 
+/// Why `pin` can't unlock Plaintext, or None when it can.
+#[uniffi::export]
+pub fn pin_refused(pin: String) -> Option<String> {
+    core::pin::refused(&pin).map(Into::into)
+}
+
 /// A new item of `kind` with its built-in fields (1Password's lists).
 #[uniffi::export]
 pub fn item_template(kind: String) -> ItemData {
@@ -1958,6 +1971,18 @@ pub struct PlaintextApp {
     /// one (ssh_agent.rs).
     locks: std::sync::atomic::AtomicU64,
     sites: Mutex<Sites>,
+    pin: Mutex<PinLock>,
+}
+
+/// What *Unlock with a PIN* opens (core/src/pin.rs): in memory only.
+#[derive(Default)]
+struct PinLock {
+    /// The open accounts' sessions, sealed under the PIN.
+    sealed: Option<Vec<u8>>,
+    /// Wrong PINs since something last unlocked.
+    tries: u32,
+    /// Moved by every lock and `disarm_pin`, so sessions sealed from before one are never kept after it.
+    run: u64,
 }
 
 /// Have I Been Pwned's breached sites, while the breach check is on (`load_breached_sites`).
@@ -2144,7 +2169,7 @@ impl PlaintextApp {
     /// names this device in the session list.
     #[uniffi::constructor]
     pub fn new(dir: String, device: String) -> Self {
-        PlaintextApp { dir: dir.into(), device, accounts: RwLock::default(), rows: RwLock::default(), vaults: RwLock::default(), pending: Mutex::default(), pending_gen: Default::default(), site_icons: Default::default(), icon_run: Default::default(), unsaved: Mutex::default(), locked: Mutex::default(), locks: Default::default(), sites: Mutex::default() }
+        PlaintextApp { dir: dir.into(), device, accounts: RwLock::default(), rows: RwLock::default(), vaults: RwLock::default(), pending: Mutex::default(), pending_gen: Default::default(), site_icons: Default::default(), icon_run: Default::default(), unsaved: Mutex::default(), locked: Mutex::default(), locks: Default::default(), sites: Mutex::default(), pin: Mutex::default() }
     }
 
     // ----- Accounts -----
@@ -2334,6 +2359,14 @@ impl PlaintextApp {
         }
         self.rows.write().expect("lock").clear();
         self.vaults.write().expect("lock").clear();
+        {
+            let mut p = self.pin.lock().unwrap_or_else(|e| e.into_inner());
+            p.run += 1;
+            // Sessions that end here open nothing later.
+            if end_sessions {
+                p.sealed = None;
+            }
+        }
         if end_sessions {
             std::thread::spawn(move || {
                 for a in gone {
@@ -2347,6 +2380,68 @@ impl PlaintextApp {
     /// rollback guard and pins): for when the server ended this device's session.
     pub fn forget(&self, account: String) {
         self.drop_account(&account);
+    }
+
+    // ----- Unlocking with a PIN (DESIGN "Unlocking with a PIN") -----
+
+    /// Turn *Unlock with a PIN* on for the open accounts (`pin_refused` said yes): returns the PIN sealed for each, by its
+    /// id, which the app keeps for `arm_pin`. Slow (the key's derivation).
+    pub fn set_pin(&self, pin: String) -> Res<HashMap<String, String>> {
+        let pin = Zeroizing::new(pin);
+        if let Some(why) = core::pin::refused(&pin) {
+            return Err(PlaintextError::Invalid { message: why.into() });
+        }
+        Ok(self.seal_for_pin(&pin))
+    }
+
+    /// After an unlock, or once a session changed: seal the open accounts' sessions under the PIN again. `kept`: what
+    /// `set_pin` returned. Returns the PIN sealed for every open account (one added since had none), or None when none of
+    /// the open ones has it. Slow, as `set_pin`.
+    pub fn arm_pin(&self, kept: HashMap<String, String>) -> Option<HashMap<String, String>> {
+        let accounts = self.accounts.read().expect("lock").clone();
+        let pin = accounts.iter().find_map(|a| {
+            let blob = hex::decode(kept.get(&a.id)?).ok()?;
+            let s = a.session.lock().unwrap_or_else(|e| e.into_inner());
+            core::pin::kept(&s.account.id, &s.account.account_key, &blob)
+        })?;
+        Some(self.seal_for_pin(&pin))
+    }
+
+    /// The PIN opens something here, so a lock needn't end the sessions.
+    pub fn pin_armed(&self) -> bool {
+        self.pin.lock().unwrap_or_else(|e| e.into_inner()).sealed.is_some()
+    }
+
+    /// Turned off, or a session it holds was replaced: the PIN opens nothing until `arm_pin`.
+    pub fn disarm_pin(&self) {
+        let mut p = self.pin.lock().unwrap_or_else(|e| e.into_inner());
+        (p.sealed, p.run) = (None, p.run + 1);
+    }
+
+    /// The sessions `pin` opens, to resume as the keychain's (`resume_local`), or how many tries are left. At none the
+    /// sealed sessions are gone, and only the password unlocks. Slow, as `set_pin`.
+    pub fn open_with_pin(&self, pin: String) -> PinAnswer {
+        let pin = Zeroizing::new(pin);
+        // Counted before it's tried, so guesses made at once are no more than one after another.
+        let sealed = {
+            let mut p = self.pin.lock().unwrap_or_else(|e| e.into_inner());
+            if p.tries >= core::pin::TRIES {
+                p.sealed = None;
+            }
+            let Some(sealed) = p.sealed.clone() else { return PinAnswer { sessions: None, left: 0 } };
+            p.tries += 1;
+            sealed
+        };
+        let opened = core::pin::open(&pin, &sealed).ok().and_then(|raw| serde_json::from_slice::<Vec<UnlockData>>(&raw).ok());
+        let mut p = self.pin.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(all) = opened {
+            p.tries = 0;
+            return PinAnswer { sessions: Some(all), left: core::pin::TRIES };
+        }
+        if p.tries >= core::pin::TRIES {
+            p.sealed = None;
+        }
+        PinAnswer { sessions: None, left: core::pin::TRIES.saturating_sub(p.tries) }
     }
 
     /// What the keychain stores to resume an unlocked account.
@@ -4250,6 +4345,29 @@ impl PlaintextApp {
     fn trust_file(&self, server: &str, id: &[u8]) -> PathBuf {
         let host = core::crypto::server_host(server);
         self.dir.join("trust").join(hex::encode(&core::crypto::sha256(&[host.as_bytes(), b"\0", id].concat())[..16]))
+    }
+
+    /// Seals every open account's session under `pin`, and `pin` under each one's key.
+    fn seal_for_pin(&self, pin: &str) -> HashMap<String, String> {
+        let run = self.pin.lock().unwrap_or_else(|e| e.into_inner()).run;
+        let accounts = self.accounts.read().expect("lock").clone();
+        let mut kept = HashMap::new();
+        let sessions: Vec<UnlockData> = accounts
+            .iter()
+            .map(|a| {
+                let s = a.session.lock().unwrap_or_else(|e| e.into_inner());
+                kept.insert(a.id.clone(), hex::encode(core::pin::keep(&s.account.id, &s.account.account_key, pin)));
+                unlock_of(&s)
+            })
+            .collect();
+        if !sessions.is_empty() {
+            let sealed = core::pin::seal(pin, &Zeroizing::new(serde_json::to_vec(&sessions).expect("plain data")));
+            let mut p = self.pin.lock().unwrap_or_else(|e| e.into_inner());
+            if p.run == run {
+                (p.sealed, p.tries) = (Some(sealed), 0);
+            }
+        }
+        kept
     }
 
     fn acct(&self, id: &str) -> Res<Arc<Acct>> {

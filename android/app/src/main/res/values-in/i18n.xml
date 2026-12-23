@@ -77,6 +77,7 @@
     <string name="t_700de107742f">Yang lain</string>
     <string name="t_808fd3466098">Kunci keamanan mana pun milik Anda dapat dipakai untuk masuk, jadi kunci cadangan yang disimpan di tempat aman dapat menggantikan kunci yang hilang. Kode pemulihan Anda tetap sama.</string>
     <string name="t_4469891fa074">Siapa pun yang memiliki salah satu tautan ini dapat membukanya. Hapus sebuah tautan, dan tautan itu tidak bisa dibuka lagi.</string>
+    <string name="t_ac52d38c0507">Siapa pun yang tahu PIN, pola, atau sandi ponsel ini jadi dapat membuka brankas Anda.</string>
     <string name="t_00be99d2cc90">Siapa pun yang memiliki tautan ini dapat melihat item ini sampai tautannya kedaluwarsa.</string>
     <string name="t_ac6f56a4ad5a">Siapa pun yang memiliki tautan ini dapat melihat item ini sampai tautannya kedaluwarsa. Kuncinya ada di dalam tautan itu sendiri, jadi server tidak dapat membaca item ini.</string>
     <string name="t_97a628ce7f6e">Setujui di halaman server saya saja</string>
@@ -170,6 +171,7 @@
     <string name="t_9672c178b532">Tidak dapat mengimpor: ini ekspor Bitwarden yang dienkripsi; ekspor ulang sebagai JSON tanpa enkripsi.</string>
     <string name="t_b11880292777">Tidak dapat mengimpor: ini bukan ekspor Credential Exchange.</string>
     <string name="t_1e9354101f48">Tidak dapat membuka brankas Anda dengan {name}. Coba lagi, atau gunakan kata sandi Anda.</string>
+    <string name="t_ca8f0b0ae226">Tidak dapat membuka brankas Anda. Coba lagi, atau gunakan kata sandi Anda.</string>
     <string name="t_064070ee673e">Tidak dapat menghubungi server itu. Periksa alamatnya, dan tambahkan http:// jika server tidak memakai https.</string>
     <string name="t_0405efdb34ad">Tidak dapat menghubungi server. Periksa koneksi Anda, lalu coba lagi.</string>
     <string name="t_856a36f8389a">Tidak dapat menghubungi server Plaintext Anda.</string>
@@ -801,6 +803,7 @@
     <string name="t_acca64b83535">Server</string>
     <string name="t_173d6f3ec33a">Sesi {code}: agen menampilkan kode yang sama di tempatnya menunggu.</string>
     <string name="t_7b4b84d3a2d5">Siapkan sidik jari atau wajah di pengaturan Android untuk membuka kunci dengannya.</string>
+    <string name="t_6bb7292bae2a">Siapkan kunci layar di pengaturan Android untuk membuka kunci dengannya.</string>
     <string name="t_c7f73bb54d92">Pengaturan</string>
     <string name="t_b45818b1270a">Kode penyiapan</string>
     <string name="t_09ca55ca52d2">Bagikan</string>
@@ -1029,6 +1032,7 @@
     <plurals name="t_99940ea16e31">
         <item quantity="other">Kata sandi ini dipakai ulang di {n} item lain. Ubahlah.</item>
     </plurals>
+    <string name="t_f34c79c87a21">Ponsel ini tidak dapat menyiapkan buka kunci dengan kunci layar, jadi gunakan kata sandi Anda untuk sementara. Coba nonaktifkan lalu aktifkan lagi di Pengaturan → Keamanan.</string>
     <string name="t_aa79cb541922">Ponsel ini tidak dapat menyiapkan buka kunci dengan {name}, jadi gunakan kata sandi Anda untuk sementara. Coba nonaktifkan lalu aktifkan lagi di Pengaturan → Keamanan.</string>
     <string name="t_694da9ab3b5c">Ponsel ini tidak dapat menyimpan kunci rahasia {name}, jadi kunci rahasia itu hanya disimpan sampai Plaintext berhenti berjalan. Simpan Kit Darurat akun itu sekarang: Anda akan memerlukannya untuk masuk lagi di sini.</string>
     <string name="t_cfc0a43526a8">Ponsel ini tidak mengizinkan aplikasi mengaktifkan Isi otomatis. Cari Layanan isi otomatis di pengaturan sistem.</string>
@@ -1083,11 +1087,13 @@
     <string name="t_1672176f88ff">Buka kunci Plaintext</string>
     <string name="t_7e02ab935261">Buka kunci dengan sidik jari atau wajah</string>
     <string name="t_f25cd54550ff">Buka kunci dengan kata sandi untuk sementara</string>
+    <string name="t_02152a036ced">Buka kunci dengan kunci layar</string>
     <string name="t_6f51e2b8e47f">Buka kunci dengan {name}</string>
     <string name="t_2a761f225fc1">Buka kunci brankas Anda</string>
     <string name="t_b98fd640271a">Buka kunci dengan sidik jari atau wajah memerlukan Android 11 atau yang lebih baru, jadi Anda akan mengetik kata sandi untuk membuka kunci.</string>
     <string name="t_f9fc0d266df5">Buka kunci dengan sidik jari atau wajah memerlukan Android 11 atau yang lebih baru.</string>
     <string name="t_29862658b68c">Buka kunci dengan {name} harus disiapkan ulang. Masukkan kata sandi Anda sekali untuk mengaktifkannya lagi.</string>
+    <string name="t_4d618b57aaa2">Buka kunci tanpa kata sandi harus disiapkan ulang. Masukkan kata sandi Anda sekali untuk mengaktifkannya lagi.</string>
     <string name="t_fc93220132b1">Brankas tanpa nama</string>
     <string name="t_357ebb6da695">Tidak aman</string>
     <string name="t_19e46ba950ef">Situs web tidak aman</string>

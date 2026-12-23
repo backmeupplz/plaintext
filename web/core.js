@@ -776,7 +776,17 @@ const handlers = {
         keys: (a.seckeys?.keys ?? []).map((k) => ({ name: k.name, added: k.added, kind: kind(k), now: k.session === sessionIds.get(a.key) })),
       })),
       settings: await settings(),
+      // The extension's PIN opens what was open at the lock (background.js `unlockPin`).
+      pin: EXTENSION && Boolean((await chrome.storage.session.get('pin')).pin?.sealed),
     }
+  },
+
+  /** The background opens what the PIN has sealed, for every page; this one then picks it up. */
+  async unlockPin({ pin }) {
+    const r = await chrome.runtime.sendMessage({ action: 'unlockPin', pin })
+    if (r?.error) throw Object.assign(new Error(r.error.message), r.error)
+    await serial(() => {})
+    return r.ok
   },
 
   /** `GET /v1/info`, which also checks the server can be reached. */

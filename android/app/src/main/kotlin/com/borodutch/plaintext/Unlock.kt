@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Face
 import androidx.compose.material.icons.rounded.Fingerprint
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -53,27 +54,33 @@ import androidx.fragment.app.FragmentActivity
 import kotlinx.coroutines.launch
 import uniffi.plaintext_ffi.PlaintextException
 
-/** One strong-biometric prompt; on success the stored sessions open (the Keystore key allows a few seconds). */
+/**
+ * One prompt; on success the stored sessions open (the Keystore key allows a few seconds). [allow]: a strong biometric, the
+ * screen lock ([Vault.unlockWith]) or both. With the screen lock, Android shows no [negative] button: closing the
+ * prompt counts as it.
+ */
 fun promptBiometrics(
     activity: FragmentActivity,
     title: String,
     subtitle: String? = null,
+    allow: Int = BIOMETRIC_STRONG,
     negative: String = t("Use password"),
     onNegative: () -> Unit = {},
     onSuccess: () -> Unit,
 ) {
+    val credential = allow and DEVICE_CREDENTIAL != 0
     val prompt = BiometricPrompt(activity, ContextCompat.getMainExecutor(activity), object : BiometricPrompt.AuthenticationCallback() {
         override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) = onSuccess()
         override fun onAuthenticationError(code: Int, message: CharSequence) {
-            if (code == BiometricPrompt.ERROR_NEGATIVE_BUTTON) onNegative()
+            if (code == BiometricPrompt.ERROR_NEGATIVE_BUTTON || (credential && code == BiometricPrompt.ERROR_USER_CANCELED)) onNegative()
         }
     })
     prompt.authenticate(
         BiometricPrompt.PromptInfo.Builder()
             .setTitle(title)
             .apply { if (subtitle != null) setSubtitle(subtitle) }
-            .setAllowedAuthenticators(BIOMETRIC_STRONG)
-            .setNegativeButtonText(negative)
+            .setAllowedAuthenticators(allow)
+            .apply { if (!credential) setNegativeButtonText(negative) }
             .build(),
     )
 }
@@ -105,9 +112,9 @@ fun UnlockScreen(feedback: Boolean = true) {
     var starts by remember { mutableIntStateOf(0) }
     val target = model.known(accountId) ?: model.lockedAccounts.firstOrNull()
     // A function: the observer below asks again each time, since biometrics may have been turned off or the sessions dropped since.
-    fun canBiometric() = model.vault.biometrics && model.vault.anySession() && Vault.biometricsAvailable(context)
+    fun canBiometric() = model.vault.unlockWith != 0 && model.vault.anySession()
 
-    fun biometric() = promptBiometrics(activity, t("Unlock your vaults")) { model.unlockWithStoredSessions() }
+    fun biometric() = promptBiometrics(activity, t("Unlock your vaults"), allow = model.vault.unlockWith) { model.unlockWithStoredSessions() }
     fun unlock() {
         val k = target ?: return
         if (password.isEmpty() || busy) return
@@ -158,11 +165,14 @@ fun UnlockScreen(feedback: Boolean = true) {
         }
         // Reading starts here recomposes on each start, so the button follows what the observer above checks.
         if (starts >= 0 && canBiometric()) {
-            TextButton(onClick = ::biometric, enabled = !model.unlocking) {
+            // Not the default pill, whose round ends cut a long label.
+            TextButton(onClick = ::biometric, enabled = !model.unlocking, shape = MaterialTheme.shapes.large) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     val name = remember(starts) { Vault.biometricName(context) }
-                    if (model.unlocking) CircularProgressIndicator(Modifier.size(52.dp)) else Icon(if (Vault.biometricKind(context) == "face") Icons.Rounded.Face else Icons.Rounded.Fingerprint, null, Modifier.size(56.dp), tint = P.accent)
-                    Text(t("Unlock with your {name}", "name" to name), color = P.accent, style = MaterialTheme.typography.titleMedium)
+                    val screenLock = model.vault.unlockWith == DEVICE_CREDENTIAL
+                    val icon = if (screenLock) Icons.Rounded.Lock else if (Vault.biometricKind(context) == "face") Icons.Rounded.Face else Icons.Rounded.Fingerprint
+                    if (model.unlocking) CircularProgressIndicator(Modifier.size(52.dp)) else Icon(icon, null, Modifier.size(56.dp), tint = P.accent)
+                    Text(if (screenLock) t("Unlock with your screen lock") else t("Unlock with your {name}", "name" to name), color = P.accent, style = MaterialTheme.typography.titleMedium)
                 }
             }
         }

@@ -88,6 +88,10 @@ export default {
 "one": "Stopped after {done} of {n} item",
 "other": "Stopped after {done} of {n} items"
 },
+"That PIN didn’t match. {n} tries left.": {
+"one": "That PIN didn’t match. {n} try left.",
+"other": "That PIN didn’t match. {n} tries left."
+},
 "This looks like a copy of {n} other items in this vault. Watchtower can merge them.": {
 "one": "This looks like a copy of {n} other item in this vault. Watchtower can merge them.",
 "other": "This looks like a copy of {n} other items in this vault. Watchtower can merge them."

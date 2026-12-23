@@ -267,6 +267,7 @@ fun SecurityScreen() {
     var autoLock by remember { mutableStateOf(model.vault.autoLockMinutes) }
     var clip by remember { mutableStateOf(model.vault.clipboardSeconds) }
     var bio by remember { mutableStateOf(model.vault.biometrics && Vault.biometricsAvailable(context)) }
+    var screenLock by remember { mutableStateOf(model.vault.screenLock && Vault.screenLockAvailable(context)) }
     var history by remember { mutableStateOf(false) }
     val open = !model.restricted
     if (history) HistorySheet { history = false }
@@ -278,7 +279,11 @@ fun SecurityScreen() {
                     autoLock = it; model.vault.autoLockMinutes = it
                 }
                 // Off while a change is stored: turning it on makes the biometric key, which can take seconds.
-                SwitchRow(t("Unlock with your {name}", "name" to Vault.biometricName(context)), bio, enabled = open && Vault.biometricsAvailable(context) && Model.BIOMETRICS !in model.running) { on -> bio = on; model.biometricsChanged(on) }
+                SwitchRow(t("Unlock with your {name}", "name" to Vault.biometricName(context)), bio, enabled = open && Vault.biometricsAvailable(context) && Model.BIOMETRICS !in model.running) { on -> bio = on; model.unlockChanged(biometrics = on) }
+                if (Build.VERSION.SDK_INT >= 30) SwitchRow(
+                    t("Unlock with your screen lock"), screenLock, enabled = open && Vault.screenLockAvailable(context) && Model.BIOMETRICS !in model.running,
+                    note = if (Vault.screenLockAvailable(context)) t("Anyone who knows this phone's PIN, pattern or password can then open your vaults.") else t("Set up a screen lock in Android's settings to unlock with it."),
+                ) { on -> screenLock = on; model.unlockChanged(screenLock = on) }
                 ChoiceRow(t("Clear copied secrets"), clip, listOf(30 to t("After 30 seconds"), 90 to t("After 90 seconds"), 300 to t("After 5 minutes")), open) {
                     clip = it; model.vault.clipboardSeconds = it
                 }
@@ -428,9 +433,9 @@ fun AccountScreen(account: String) {
             TextButton(onClick = {
                 confirmSignOut = false
                 // Locked, with a stored session: a fingerprint lets it end on the server too.
-                if (info == null && model.vault.hasSession(account) && Vault.biometricsAvailable(context)) {
+                if (info == null && model.vault.hasSession(account) && model.vault.unlockWith != 0) {
                     promptBiometrics(
-                        context as FragmentActivity, t("Sign out of {name}", "name" to known.name), subtitle = t("Also ends this device's session on the server"),
+                        context as FragmentActivity, t("Sign out of {name}", "name" to known.name), subtitle = t("Also ends this device's session on the server"), allow = model.vault.unlockWith,
                         negative = t("Skip"), onNegative = { model.pop(); model.signOut(account) },
                     ) { model.pop(); model.signOut(account, withStored = true) }
                 } else {

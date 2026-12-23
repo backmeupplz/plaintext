@@ -78,6 +78,7 @@
     <string name="t_700de107742f">Noch eins</string>
     <string name="t_808fd3466098">Jeder deiner Sicherheitsschlüssel reicht zum Anmelden, ein an einem sicheren Ort aufbewahrter Ersatz deckt also einen verlorenen ab. Deine Wiederherstellungscodes bleiben gleich.</string>
     <string name="t_4469891fa074">Alle, die einen dieser Links haben, können ihn öffnen. Lösche einen Link, und er lässt sich nicht mehr öffnen.</string>
+    <string name="t_ac52d38c0507">Wer PIN, Muster oder Passwort dieses Handys kennt, kann dann deine Tresore öffnen.</string>
     <string name="t_00be99d2cc90">Alle mit diesem Link können diesen Eintrag sehen, bis er abläuft.</string>
     <string name="t_ac6f56a4ad5a">Alle mit diesem Link können diesen Eintrag sehen, bis er abläuft. Der Schlüssel steckt im Link selbst, deshalb kann der Server den Eintrag nicht lesen.</string>
     <string name="t_97a628ce7f6e">Stattdessen auf der Seite meines Servers freigeben</string>
@@ -173,6 +174,7 @@
     <string name="t_9672c178b532">Import nicht möglich: Das ist ein verschlüsselter Bitwarden-Export. Exportiere erneut als unverschlüsseltes JSON.</string>
     <string name="t_b11880292777">Import nicht möglich: Das ist kein Credential-Exchange-Export.</string>
     <string name="t_1e9354101f48">Deine Tresore konnten nicht mit deinem {name} geöffnet werden. Versuch es noch einmal oder verwende dein Passwort.</string>
+    <string name="t_ca8f0b0ae226">Deine Tresore konnten nicht geöffnet werden. Versuch es noch einmal oder verwende dein Passwort.</string>
     <string name="t_064070ee673e">Dieser Server ist nicht erreichbar. Prüfe die Adresse und füge http:// hinzu, wenn er kein https verwendet.</string>
     <string name="t_0405efdb34ad">Server nicht erreichbar. Prüfe deine Verbindung und versuch es noch einmal.</string>
     <string name="t_856a36f8389a">Dein Plaintext-Server ist nicht erreichbar.</string>
@@ -818,6 +820,7 @@
     <string name="t_acca64b83535">Server</string>
     <string name="t_173d6f3ec33a">Sitzung {code}: Der Agent zeigt denselben Code dort an, wo er wartet.</string>
     <string name="t_7b4b84d3a2d5">Richte in den Android-Einstellungen einen Fingerabdruck oder dein Gesicht ein, um damit zu entsperren.</string>
+    <string name="t_6bb7292bae2a">Richte in den Android-Einstellungen eine Displaysperre ein, um damit zu entsperren.</string>
     <string name="t_c7f73bb54d92">Einstellungen</string>
     <string name="t_b45818b1270a">Einrichtungscode</string>
     <string name="t_09ca55ca52d2">Teilen</string>
@@ -1055,6 +1058,7 @@
         <item quantity="one">Dieses Passwort wird noch in {n} anderen Eintrag verwendet. Ändere es.</item>
         <item quantity="other">Dieses Passwort wird noch in {n} anderen Einträgen verwendet. Ändere es.</item>
     </plurals>
+    <string name="t_f34c79c87a21">Dieses Handy konnte das Entsperren mit deiner Displaysperre nicht einrichten, verwende also vorerst dein Passwort. Versuch, es unter Einstellungen → Sicherheit aus- und wieder einzuschalten.</string>
     <string name="t_aa79cb541922">Dieses Handy konnte das Entsperren mit deinem {name} nicht einrichten, verwende also vorerst dein Passwort. Versuch, es unter Einstellungen → Sicherheit aus- und wieder einzuschalten.</string>
     <string name="t_694da9ab3b5c">Dieses Handy konnte den Geheimschlüssel von {name} nicht speichern, deshalb wird er nur aufbewahrt, bis Plaintext beendet wird. Sichere jetzt das zugehörige Notfall-Kit: Du brauchst es, um dich hier erneut anzumelden.</string>
     <string name="t_cfc0a43526a8">Auf diesem Handy können Apps das automatische Ausfüllen nicht einschalten. Suche in den Systemeinstellungen nach „Autofill-Service“.</string>
@@ -1110,11 +1114,13 @@
     <string name="t_1672176f88ff">Plaintext entsperren</string>
     <string name="t_7e02ab935261">Mit deinem Fingerabdruck oder Gesicht entsperren</string>
     <string name="t_f25cd54550ff">Vorerst mit deinem Passwort entsperren</string>
+    <string name="t_02152a036ced">Mit deiner Displaysperre entsperren</string>
     <string name="t_6f51e2b8e47f">Mit deinem {name} entsperren</string>
     <string name="t_2a761f225fc1">Deine Tresore entsperren</string>
     <string name="t_b98fd640271a">Entsperren mit Fingerabdruck oder Gesicht erfordert Android 11 oder neuer, deshalb gibst du zum Entsperren dein Passwort ein.</string>
     <string name="t_f9fc0d266df5">Entsperren mit Fingerabdruck oder Gesicht erfordert Android 11 oder neuer.</string>
     <string name="t_29862658b68c">Das Entsperren mit deinem {name} musste neu eingerichtet werden. Gib einmal dein Passwort ein, um es wieder einzuschalten.</string>
+    <string name="t_4d618b57aaa2">Das Entsperren ohne dein Passwort musste neu eingerichtet werden. Gib einmal dein Passwort ein, um es wieder einzuschalten.</string>
     <string name="t_fc93220132b1">Unbenannter Tresor</string>
     <string name="t_357ebb6da695">Ungesichert</string>
     <string name="t_19e46ba950ef">Ungesicherte Websites</string>

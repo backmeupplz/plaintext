@@ -139,6 +139,8 @@ pub struct Model {
 
     pub locked: Cell<bool>,
     pub unlocking: Cell<bool>,
+    /// `arm_pin` is at it.
+    arming: Cell<bool>,
     /// First run, between signup (or sign-in) and the end of onboarding: `known` is no longer empty.
     pub onboarding: Cell<bool>,
     /// An account added while unlocked whose onboarding hasn't finished: what `abandon_setup` stores if it never does.
@@ -292,6 +294,7 @@ impl Model {
             hooks: RefCell::default(),
             locked: Cell::new(true),
             unlocking: Cell::new(false),
+            arming: Cell::new(false),
             onboarding: Cell::new(false),
             pending: RefCell::default(),
             epoch: Cell::new(0),
@@ -530,6 +533,15 @@ impl Model {
         self.keys.has_secret_service() && (on(finger, self.fingerprint.get()) || on(face, self.face.get()))
     }
 
+    /// Something opens these sessions after a lock without the password: the keyring's, or the PIN's in memory.
+    fn keeps_sessions(&self) -> bool {
+        self.sessions_stored() || self.core.pin_armed()
+    }
+
+    pub fn pin_on(&self) -> bool {
+        !self.settings.borrow().pin.is_empty()
+    }
+
     /// Changes with every lock.
     pub fn epoch(&self) -> u64 {
         self.epoch.get()
@@ -634,7 +646,7 @@ impl Model {
         if self.epoch.get() != e {
             self.abandon_setup();
             if self.locked.get() {
-                self.core.lock(!self.sessions_stored());
+                self.core.lock(!self.keeps_sessions());
                 // A first run's signup: `remember` started onboarding again, but the lock screen shows, not the kit.
                 if self.onboarding.replace(false) {
                     self.screen_changed();
@@ -692,6 +704,9 @@ impl Model {
 
     /// Keep `u` for fingerprint or face unlock (or forget the stored one, with both off).
     fn save_session(self: &Rc<Self>, id: &str, u: &UnlockData) {
+        // The PIN's copy holds the session this one replaces.
+        self.core.disarm_pin();
+        self.arm_pin();
         self.end_replaced(id, &plaintext_ffi::session_id(u.token.clone()));
         if !self.sessions_stored() || self.known_one(id).is_none() {
             self.keys.forget_session(id);
@@ -774,8 +789,77 @@ impl Model {
         }
     }
 
+    /// Turn *Unlock with a PIN* on: the PIN opens the accounts open now.
+    pub async fn set_pin(self: &Rc<Self>, pin: zeroize::Zeroizing<String>) -> Result<(), PlaintextError> {
+        self.core.disarm_pin();
+        let kept = self.call(move |c| c.set_pin(pin.to_string())).await?;
+        // Not for an account signed out of meanwhile.
+        self.settings.borrow_mut().pin = kept.into_iter().filter(|(id, _)| self.known_one(id).is_some()).collect();
+        self.save_settings();
+        self.arm_pin();
+        Ok(())
+    }
+
+    pub fn clear_pin(&self) {
+        self.settings.borrow_mut().pin.clear();
+        self.save_settings();
+        self.core.disarm_pin();
+    }
+
+    /// With *Unlock with a PIN* on, seal what's open for it again, off the window's thread: after an unlock with the
+    /// password, a new session, or an account added or gone.
+    fn arm_pin(self: &Rc<Self>) {
+        if !self.pin_on() || self.arming.replace(true) {
+            return;
+        }
+        let this = self.clone();
+        glib::spawn_future_local(async move {
+            loop {
+                let kept = this.settings.borrow().pin.clone();
+                let open = this.core.accounts();
+                if kept.is_empty() || open.is_empty() || (this.core.pin_armed() && open.iter().all(|a| kept.contains_key(&a.id))) {
+                    break;
+                }
+                let k = kept.clone();
+                // None: none of the open accounts knows the PIN (one that does is still locked).
+                let Ok(Some(all)) = this.call(move |c| Ok::<_, PlaintextError>(c.arm_pin(k))).await else { break };
+                // Not over a PIN changed or turned off meanwhile.
+                if this.settings.borrow().pin == kept {
+                    this.settings.borrow_mut().pin.extend(all.into_iter().filter(|(id, _)| this.known_one(id).is_some()));
+                    this.save_settings();
+                }
+            }
+            this.arming.set(false);
+        });
+    }
+
+    /// Open every account the PIN has a session of. Err: the tries left before only the password works.
+    pub async fn unlock_with_pin(self: &Rc<Self>, pin: zeroize::Zeroizing<String>) -> Result<(), u32> {
+        if !self.locked.get() || self.unlocking.get() {
+            return Ok(());
+        }
+        let e = self.epoch.get();
+        self.unlocking.set(true);
+        self.opening.set(self.opening.get() + 1);
+        let r = self.call(move |c| Ok::<_, PlaintextError>(c.open_with_pin(pin.to_string()))).await;
+        self.unlocking.set(false);
+        self.opening.set(self.opening.get() - 1);
+        let Ok(r) = r else { return Ok(()) };
+        match r.sessions {
+            Some(s) if self.epoch.get() == e => self.open_sessions(Some(s)),
+            Some(_) => {}
+            None => return Err(r.left),
+        }
+        Ok(())
+    }
+
     /// After a fingerprint matched or the face check passed: open every account with a stored session.
     pub fn unlock_with_stored_sessions(self: &Rc<Self>) {
+        self.open_sessions(None);
+    }
+
+    /// Open every account `pinned` (what the PIN opened) or the keyring has a session of.
+    fn open_sessions(self: &Rc<Self>, pinned: Option<Vec<UnlockData>>) {
         if !self.locked.get() || self.unlocking.get() {
             return;
         }
@@ -792,9 +876,15 @@ impl Model {
                 if this.epoch.get() != e {
                     break;
                 }
-                // A Secret Service read: off the window's thread (`Keychain`).
-                let (keys, id) = (this.keys.clone(), k.id.clone());
-                let Some(u) = gtk::gio::spawn_blocking(move || keys.session(&id)).await.ok().flatten() else { continue };
+                let u = match &pinned {
+                    Some(l) => l.iter().find(|u| u.account_id.iter().map(|b| format!("{b:02x}")).collect::<String>() == k.id).cloned(),
+                    None => {
+                        // A Secret Service read: off the window's thread (`Keychain`).
+                        let (keys, id) = (this.keys.clone(), k.id.clone());
+                        gtk::gio::spawn_blocking(move || keys.session(&id)).await.ok().flatten()
+                    }
+                };
+                let Some(u) = u else { continue };
                 any = true;
                 if this.account(&k.id).is_some() {
                     continue;
@@ -805,6 +895,7 @@ impl Model {
                     Ok(_) => {}
                     Err(PlaintextError::SignedOut) => {
                         this.keys.forget_session(&k.id);
+                        this.core.disarm_pin();
                         errors.push(tf("{name} was signed out. Enter its password to sign in again.", &[("name", &k.name())]));
                     }
                     Err(x) => errors.push(error_text(&x)),
@@ -822,7 +913,7 @@ impl Model {
             }
             // Locked again while opening, and still locked: stay that way.
             if this.epoch.get() != e && this.locked.get() {
-                this.core.lock(!this.sessions_stored());
+                this.core.lock(!this.keeps_sessions());
                 return;
             }
             this.reload();
@@ -874,7 +965,7 @@ impl Model {
     fn unlocked_with(self: &Rc<Self>, id: &str, r: LoginResult, e: u64) {
         self.save_session(id, &r.unlock);
         if self.epoch.get() != e && self.locked.get() {
-            self.core.lock(!self.sessions_stored());
+            self.core.lock(!self.keeps_sessions());
             return;
         }
         self.unlocked();
@@ -901,7 +992,7 @@ impl Model {
             None => {
                 self.save_session(&r.account.id, &r.unlock);
                 if self.locked.get() {
-                    self.core.lock(!self.sessions_stored());
+                    self.core.lock(!self.keeps_sessions());
                 }
             }
         }
@@ -919,6 +1010,7 @@ impl Model {
         self.locked.set(false);
         self.touch();
         self.reload();
+        self.arm_pin();
         if self.screen() != was {
             self.screen_changed();
         }
@@ -1021,7 +1113,7 @@ impl Model {
         crate::autotype::stop();
         self.abandon_setup();
         // Without a stored session the next unlock signs in again, so end these.
-        self.core.lock(!self.sessions_stored());
+        self.core.lock(!self.keeps_sessions());
         self.clear_screen();
         self.screen_changed();
     }
@@ -1074,6 +1166,7 @@ impl Model {
                 return;
             }
             this.reload();
+            this.arm_pin();
             if !this.known().is_empty() && this.accounts.borrow().is_empty() {
                 this.lock();
             }
@@ -1083,6 +1176,9 @@ impl Model {
     /// What signing out forgets on this computer: the account's keys, its place in the list, its Inbox and opened files.
     fn forget(&self, id: &str) {
         self.keys.forget(id);
+        // Its session is in the PIN's copy too; what stays open is sealed again (`arm_pin`) once it's gone.
+        self.settings.borrow_mut().pin.remove(id);
+        self.core.disarm_pin();
         self.store_known(self.known().into_iter().filter(|o| o.id != id).collect());
         self.inbox.borrow_mut().remove(id);
         withdraw(self.approvals.borrow_mut().remove(id).into_iter().flatten());
@@ -1114,6 +1210,7 @@ impl Model {
             return;
         }
         self.reload();
+        self.arm_pin();
         if self.accounts.borrow().is_empty() {
             self.lock();
         }
@@ -1261,6 +1358,8 @@ impl Model {
                         if this.epoch.get() == e {
                             this.core.forget(id.clone());
                             this.keys.forget_session(&id);
+                            this.core.disarm_pin();
+                            this.arm_pin();
                         }
                         this.inbox.borrow_mut().remove(&id);
                         withdraw(this.approvals.borrow_mut().remove(&id).into_iter().flatten());

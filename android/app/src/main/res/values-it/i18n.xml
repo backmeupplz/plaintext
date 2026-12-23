@@ -78,6 +78,7 @@
     <string name="t_700de107742f">Un’altra</string>
     <string name="t_808fd3466098">Una qualsiasi delle tue chiavi di sicurezza consente l’accesso, quindi una di riserva conservata in un posto sicuro sostituisce una persa. I tuoi codici di recupero restano gli stessi.</string>
     <string name="t_4469891fa074">Chiunque abbia uno di questi link può aprirlo. Elimina un link e non si aprirà più.</string>
+    <string name="t_ac52d38c0507">Chi conosce il PIN, la sequenza o la password di questo telefono può allora aprire le tue casseforti.</string>
     <string name="t_00be99d2cc90">Chiunque abbia questo link può vedere questo elemento finché non scade.</string>
     <string name="t_ac6f56a4ad5a">Chiunque abbia questo link può vedere questo elemento finché non scade. La chiave è nel link stesso, quindi il server non può leggere l’elemento.</string>
     <string name="t_97a628ce7f6e">Approva invece sulla pagina del mio server</string>
@@ -173,6 +174,7 @@
     <string name="t_9672c178b532">Impossibile importare: è un’esportazione Bitwarden crittografata; esporta di nuovo come JSON non crittografato.</string>
     <string name="t_b11880292777">Impossibile importare: non è un’esportazione Credential Exchange.</string>
     <string name="t_1e9354101f48">Impossibile aprire le tue casseforti con {name}. Riprova, oppure usa la password.</string>
+    <string name="t_ca8f0b0ae226">Impossibile aprire le tue casseforti. Riprova, oppure usa la password.</string>
     <string name="t_064070ee673e">Impossibile raggiungere quel server. Controlla l’indirizzo e aggiungi http:// se non usa https.</string>
     <string name="t_0405efdb34ad">Impossibile raggiungere il server. Controlla la connessione e riprova.</string>
     <string name="t_856a36f8389a">Impossibile raggiungere il tuo server Plaintext.</string>
@@ -818,6 +820,7 @@
     <string name="t_acca64b83535">Server</string>
     <string name="t_173d6f3ec33a">Sessione {code}: l’agente mostra lo stesso codice dove è in attesa.</string>
     <string name="t_7b4b84d3a2d5">Configura un’impronta digitale o il riconoscimento del volto nelle impostazioni di Android per usarli per lo sblocco.</string>
+    <string name="t_6bb7292bae2a">Configura un blocco schermo nelle impostazioni di Android per usarlo per lo sblocco.</string>
     <string name="t_c7f73bb54d92">Impostazioni</string>
     <string name="t_b45818b1270a">Codice di configurazione</string>
     <string name="t_09ca55ca52d2">Condividi</string>
@@ -1055,6 +1058,7 @@
         <item quantity="one">Questa password è riutilizzata in {n} altro elemento. Cambiala.</item>
         <item quantity="other">Questa password è riutilizzata in altri {n} elementi. Cambiala.</item>
     </plurals>
+    <string name="t_f34c79c87a21">Questo telefono non è riuscito a configurare lo sblocco con il blocco schermo, quindi per ora usa la password. Prova a disattivarlo e riattivarlo in Impostazioni → Sicurezza.</string>
     <string name="t_aa79cb541922">Questo telefono non è riuscito a configurare lo sblocco con {name}, quindi per ora usa la password. Prova a disattivarlo e riattivarlo in Impostazioni → Sicurezza.</string>
     <string name="t_694da9ab3b5c">Questo telefono non è riuscito a memorizzare la chiave segreta di {name}, quindi viene conservata solo finché Plaintext resta in esecuzione. Salva subito il suo kit di emergenza: ti servirà per accedere di nuovo qui.</string>
     <string name="t_cfc0a43526a8">Questo telefono non consente alle app di attivare la compilazione automatica. Cerca Servizio di compilazione automatica nelle impostazioni di sistema.</string>
@@ -1110,11 +1114,13 @@
     <string name="t_1672176f88ff">Sblocca Plaintext</string>
     <string name="t_7e02ab935261">Sblocca con l’impronta digitale o il volto</string>
     <string name="t_f25cd54550ff">Per ora sblocca con la password</string>
+    <string name="t_02152a036ced">Sblocca con il blocco schermo</string>
     <string name="t_6f51e2b8e47f">Sblocca con {name}</string>
     <string name="t_2a761f225fc1">Sblocca le tue casseforti</string>
     <string name="t_b98fd640271a">Lo sblocco con impronta digitale o volto richiede Android 11 o versioni successive, quindi inserirai la password per sbloccare.</string>
     <string name="t_f9fc0d266df5">Lo sblocco con impronta digitale o volto richiede Android 11 o versioni successive.</string>
     <string name="t_29862658b68c">È stato necessario configurare di nuovo lo sblocco con {name}. Inserisci la password una volta per riattivarlo.</string>
+    <string name="t_4d618b57aaa2">È stato necessario configurare di nuovo lo sblocco senza password. Inserisci la password una volta per riattivarlo.</string>
     <string name="t_fc93220132b1">Cassaforte senza nome</string>
     <string name="t_357ebb6da695">Non protetti</string>
     <string name="t_19e46ba950ef">Siti web non protetti</string>

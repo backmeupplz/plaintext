@@ -77,6 +77,7 @@
     <string name="t_700de107742f">別の候補</string>
     <string name="t_808fd3466098">どのセキュリティキーでもサインインできるので、予備のキーを安全な場所に保管しておけば、キーをなくしても困りません。リカバリーコードは変わりません。</string>
     <string name="t_4469891fa074">これらのリンクを知っている人は誰でも開けます。リンクを削除すると、開けなくなります。</string>
+    <string name="t_ac52d38c0507">オンにすると、このスマートフォンのPIN、パターン、パスワードを知っている人は誰でも保管庫を開けます。</string>
     <string name="t_00be99d2cc90">このリンクを知っている人は誰でも、リンクの有効期限までこのアイテムを見られます。</string>
     <string name="t_ac6f56a4ad5a">このリンクを知っている人は誰でも、リンクの有効期限までこのアイテムを見られます。鍵はリンク自体に含まれているため、サーバーは読めません。</string>
     <string name="t_97a628ce7f6e">代わりにサーバーのページで承認</string>
@@ -170,6 +171,7 @@
     <string name="t_9672c178b532">読み込めませんでした：暗号化されたBitwardenの書き出しファイルです。暗号化なしのJSONで書き出し直してください。</string>
     <string name="t_b11880292777">読み込めませんでした：Credential Exchangeの書き出しファイルではありません。</string>
     <string name="t_1e9354101f48">{name}認証で保管庫を開けませんでした。もう一度試すか、パスワードを使ってください。</string>
+    <string name="t_ca8f0b0ae226">保管庫を開けませんでした。もう一度試すか、パスワードを使ってください。</string>
     <string name="t_064070ee673e">そのサーバーに接続できませんでした。アドレスを確認し、httpsを使っていない場合はhttp://を付けてください。</string>
     <string name="t_0405efdb34ad">サーバーに接続できませんでした。接続を確認して、もう一度お試しください。</string>
     <string name="t_856a36f8389a">Plaintextサーバーに接続できませんでした。</string>
@@ -801,6 +803,7 @@
     <string name="t_acca64b83535">サーバー</string>
     <string name="t_173d6f3ec33a">セッション{code}：エージェントの待機画面にも同じコードが表示されます。</string>
     <string name="t_7b4b84d3a2d5">指紋や顔でロックを解除するには、Androidの設定で指紋か顔を登録してください。</string>
+    <string name="t_6bb7292bae2a">画面ロックでロックを解除するには、Androidの設定で画面ロックを設定してください。</string>
     <string name="t_c7f73bb54d92">設定</string>
     <string name="t_b45818b1270a">セットアップコード</string>
     <string name="t_09ca55ca52d2">共有</string>
@@ -1029,6 +1032,7 @@
     <plurals name="t_99940ea16e31">
         <item quantity="other">このパスワードはほかの{n}件のアイテムでも使われています。変更してください。</item>
     </plurals>
+    <string name="t_f34c79c87a21">このスマートフォンでは画面ロックによるロック解除を設定できなかったため、当面はパスワードを使ってください。「設定」→「セキュリティ」で一度オフにしてから、もう一度オンにしてみてください。</string>
     <string name="t_aa79cb541922">このスマートフォンでは{name}認証によるロック解除を設定できなかったため、当面はパスワードを使ってください。「設定」→「セキュリティ」で一度オフにしてから、もう一度オンにしてみてください。</string>
     <string name="t_694da9ab3b5c">このスマートフォンに{name}のシークレットキーを保存できなかったため、Plaintextが終了するまでしか保持されません。今すぐこのアカウントの緊急キットを保存してください。ここでもう一度サインインするときに必要になります。</string>
     <string name="t_cfc0a43526a8">このスマートフォンでは、アプリから自動入力をオンにできません。システム設定で「自動入力サービス」を探してください。</string>
@@ -1083,11 +1087,13 @@
     <string name="t_1672176f88ff">Plaintextのロックを解除</string>
     <string name="t_7e02ab935261">指紋認証または顔認証でロック解除</string>
     <string name="t_f25cd54550ff">当面はパスワードでロック解除</string>
+    <string name="t_02152a036ced">画面ロックでロック解除</string>
     <string name="t_6f51e2b8e47f">{name}認証でロック解除</string>
     <string name="t_2a761f225fc1">保管庫のロックを解除</string>
     <string name="t_b98fd640271a">指紋や顔でのロック解除にはAndroid 11以降が必要なため、ロック解除にはパスワードを入力します。</string>
     <string name="t_f9fc0d266df5">指紋や顔でのロック解除にはAndroid 11以降が必要です。</string>
     <string name="t_29862658b68c">{name}認証によるロック解除を設定し直す必要がありました。もう一度オンにするには、パスワードを一度入力してください。</string>
+    <string name="t_4d618b57aaa2">パスワードなしのロック解除を設定し直す必要がありました。もう一度オンにするには、パスワードを一度入力してください。</string>
     <string name="t_fc93220132b1">名前のない保管庫</string>
     <string name="t_357ebb6da695">安全でない</string>
     <string name="t_19e46ba950ef">安全でないウェブサイト</string>

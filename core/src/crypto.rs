@@ -141,7 +141,7 @@ pub fn derive(password: &str, sk: &SecretKey) -> Derived {
     expand_keys(&Hkdf::<Sha256>::new(Some(&sk.0[..]), &stretched[..]), account_id(sk))
 }
 
-fn stretch(password: &str, salt: &[u8]) -> Key {
+pub(crate) fn stretch(password: &str, salt: &[u8]) -> Key {
     // NFKD so the same password typed on macOS, Windows and Android matches.
     let password = Zeroizing::new(password.nfkd().collect::<String>());
     let params = Params::new(ARGON_M_KIB, ARGON_T, ARGON_P, Some(32)).expect("valid params");

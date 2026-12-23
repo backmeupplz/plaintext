@@ -74,6 +74,18 @@
     <select id="lock">
     </select>
     <p id="lock-msg" class="error" role="alert"></p>
+    <label class="switch"><input type="checkbox" id="pin"><span><strong data-i18n>Unlock with a PIN</strong><span class="muted" data-i18n>Your password once each time the browser starts, then the PIN. Five wrong PINs ask for your password again.</span></span></label>
+    <form id="pin-form" hidden>
+      <label for="pin-pw" data-i18n>Password</label>
+      <input type="password" id="pin-pw" autocomplete="current-password" required>
+      <label for="pin-new" data-i18n>New PIN</label>
+      <input type="password" id="pin-new" inputmode="numeric" autocomplete="off" maxlength="12" required>
+      <label for="pin-again" data-i18n>New PIN again</label>
+      <input type="password" id="pin-again" inputmode="numeric" autocomplete="off" maxlength="12" required>
+      <p class="muted" data-i18n>Choose 6 to 12 digits. The PIN works in this browser only.</p>
+      <button class="primary" type="submit" id="pin-btn" data-i18n>Turn on</button>
+    </form>
+    <p id="pin-msg" class="error" role="alert"></p>
     <label for="clip" data-i18n>Clear copied secrets</label>
     <select id="clip"></select>
     <p id="clip-msg" class="error" role="alert"></p>

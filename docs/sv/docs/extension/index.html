@@ -123,6 +123,7 @@
 
 <h2 id="unlock">Upplåsning</h2>
 <p>Du låser upp med ditt lösenord, med en FIDO2-säkerhetsnyckel och dess PIN-kod, eller med datorns egen autentisering, till exempel Touch ID eller Windows Hello, via en lösennyckel. Säkerhetsnycklar och lösennycklar har hittills bara testats med emulerade autentiserare. En sådan lösennyckel kan synkroniseras till dina andra enheter via ditt Apple-, Google- eller Microsoft-konto, och tilläggets inställningar säger det innan en skapas. En säkerhetsnyckel eller lösennyckel frigör bara en kopia av kontonyckeln som redan finns i den här webbläsaren, förseglad under nyckelns PRF-utdata; den ersätter aldrig den hemliga nyckeln eller ditt lösenord på en ny enhet. Att tappa bort den kostar ingenting, eftersom ditt lösenord fortfarande låser upp. Du lägger till en i tilläggets inställningsflik, eftersom popup-fönstret i verktygsfältet stängs när webbläsarens dialog tar fokus.</p>
+<p>Du kan slå på en PIN-kod i tilläggets inställningar. Det frågar efter ditt lösenord en gång varje gång webbläsaren startar, och därefter efter PIN-koden. Det som PIN-koden öppnar finns bara i minnet, och efter fem felaktiga PIN-koder krävs lösenordet igen. Låsning lämnar den sessionen öppen på servern, så att PIN-koden kan öppna den igen.</p>
 
 <h2 id="storage">Vad tillägget sparar</h2>
 <ul>

@@ -412,6 +412,10 @@ def keys():
     for m in RS_MARKED.finditer(ssh):
         for surface in (js, apple, android, linux, windows):
             surface.setdefault(rust_unquote(m[2]), "client/src/ssh.rs")
+    # Why a PIN can't unlock, in the two that have one of their own.
+    for m in RS_MARKED.finditer((root / "core/src/pin.rs").read_text(encoding="utf-8")):
+        for surface in (js, linux):
+            surface.setdefault(rust_unquote(m[2]), "core/src/pin.rs")
     src = (root / CLIENT).read_text(encoding="utf-8").split("#[cfg(test)]")[0]
     client = {rust_unquote(m[2]): f"{CLIENT}:{src.count(chr(10), 0, m.start()) + 1}" for m in RS_MARKED.finditer(src)}
     return {"js": js, "viewer": viewer, "ext": ext, "apple": apple, "android": android, "linux": linux, "windows": windows, "client": client}

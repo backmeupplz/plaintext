@@ -279,6 +279,7 @@ async function route() {
   ui.approvals = ui.approvals.filter((m) => st.accounts.some((a) => a.key === m.key && a.unlocked))
   badge()
   ui.settings = st.settings
+  ui.pin = st.pin
   // The extension's settings page sends here to sign in with a code.
   if (EXTENSION && location.hash === '#signin') {
     history.replaceState(null, '', location.pathname)
@@ -714,6 +715,16 @@ function unlockPage() {
   const pw = passwordField({ autocomplete: 'current-password' })
   const err = el('p', { class: 'error', role: 'alert' })
   const go = el('button', { class: 'primary', type: 'submit' }, t('Unlock'))
+  // In the extension the PIN comes first, while it opens something (DESIGN "Unlocking with a PIN").
+  const pin = ui.pin && el('input', { type: 'password', inputmode: 'numeric', autocomplete: 'off', maxlength: 12 })
+  const [pinField, pwField] = [pin && field(t('PIN'), pin), field(t('Password'), pw.box)]
+  pwField.hidden = !!pin
+  const toPassword = () => {
+    if (pin) pinField.hidden = usePw.hidden = true
+    pwField.hidden = false
+    pw.input.focus()
+  }
+  const usePw = pin && el('button', { type: 'button', class: 'link', onclick: () => ((err.textContent = ''), toPassword()) }, t('Use your password instead'))
   // Whose vaults these are (UI.md "Unlock" → "The look"): "alex on vault.example.com", or "alex and sam".
   // The same username on two servers is said with each one's server.
   const on = (a) => t('{name} on {server}', { name: a.username, server: hostOf(a.server) })
@@ -769,7 +780,7 @@ function unlockPage() {
               // For the renewal only, and not for long: the page is already locked, so no lock drops it.
               keptKeys.add(forget)
               gotTimer ??= setTimeout(() => forget(), 120_000) // from the first ask, not each retry
-              pw.input.focus()
+              toPassword()
             } else forget()
           } finally {
             busy(keyBtn, false)
@@ -791,6 +802,19 @@ function unlockPage() {
         if (got) return keyBtn.click()
         err.textContent = ''
         busy(go, true, t('Unlocking'))
+        if (pwField.hidden) {
+          try {
+            ui.problems = await ask('unlockPin', { pin: pin.value })
+            return route()
+          } catch (x) {
+            err.textContent = explain(x)
+            if (x.name === 'pin_gone') return toPassword()
+            pin.select()
+          } finally {
+            busy(go, false)
+          }
+          return
+        }
         try {
           const results = await ask('unlock', { password: pw.input.value })
           const opened = results.filter((r) => r.ok)
@@ -820,9 +844,11 @@ function unlockPage() {
     },
     keyBtn,
     keyBtn && el('p', { class: 'or', 'aria-hidden': 'true' }, t('or')),
-    field(t('Password'), pw.box),
+    pinField,
+    pwField,
     err,
     go,
+    usePw,
     keyBtn && back,
   )
   // One calm column a little above the middle, the wordmark large; *Sign in with your Emergency Kit* small at the bottom.
@@ -840,7 +866,7 @@ function unlockPage() {
       ),
     ),
   )
-  pw.input.focus()
+  ;(pin || pw.input).focus()
 }
 
 // ---------- Passwords and the generator ----------
@@ -4395,6 +4421,8 @@ function settingsPage() {
     ),
     screenBox && el('label', { class: 'check' }, screenBox, t('Lock when you lock the screen')),
     screenBox && screenNote,
+    // Set where the password is checked and the sessions are: the extension's own settings page.
+    EXTENSION && el('button', { type: 'button', onclick: () => chrome.runtime.openOptionsPage() }, icon('lock'), t('Unlock with a PIN')),
     // Only the extension and Chromium can clear it later (core.js `copied`); elsewhere there's no time to choose.
     (EXTENSION || navigator.userAgentData) && field(t('Clear copied secrets'), clipSel),
     el('button', { type: 'button', onclick: generatorHistory }, icon('history'), t('Generator history')),

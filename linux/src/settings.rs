@@ -170,6 +170,19 @@ pub fn settings(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>) {
             });
         });
     }
+    let pin = adw::SwitchRow::new();
+    pin.set_title(t("Unlock with a PIN"));
+    pin.set_subtitle(t("Your password once each time Plaintext starts, then the PIN. Five wrong PINs ask for your password again."));
+    pin.set_active(model.pin_on());
+    let m = model.clone();
+    pin.connect_active_notify(move |r| {
+        if !r.is_active() {
+            m.clear_pin();
+        } else if !m.pin_on() {
+            pin_dialog(r, &m);
+        }
+    });
+    security.add(&pin);
     let lock = ui::combo_row();
     lock.set_title(t("Auto-lock"));
     lock.set_subtitle(t("Plaintext also locks when you lock the screen."));
@@ -898,6 +911,77 @@ fn delete_text(name: &str, plan: Option<Option<&str>>) -> String {
 }
 
 const LIMITED_NOTE: &str = /* i18n */ "A shared vault that counts against your storage is deleted for everyone if none of the others has room for it, unless you created it, still own it and this device can open it: then your account can't be deleted until one of them has room or you remove them.";
+
+/// Choose the PIN, typed twice. Closed without one, `row` goes back off.
+fn pin_dialog(row: &adw::SwitchRow, model: &Rc<Model>) {
+    let d = adw::Dialog::new();
+    d.set_title(t("Unlock with a PIN"));
+    d.set_content_width(460);
+    let body = vbox(12);
+    body.append(&label(t("Choose 6 to 12 digits. The PIN works on this computer only."), &[]));
+    let list = boxed_list();
+    let field = |title: &str| {
+        let e = adw::PasswordEntryRow::new();
+        e.set_title(title);
+        e.set_input_purpose(gtk::InputPurpose::Pin);
+        list.append(&e);
+        e
+    };
+    let (new, again) = (field(t("New PIN")), field(t("New PIN again")));
+    body.append(&list);
+    let error = ui::note("error");
+    body.append(&error);
+    let go = ui::pill(t("Turn on"), true);
+    body.append(&go);
+    let (m, dd, n, a) = (model.clone(), d.downgrade(), new.downgrade(), again.downgrade());
+    go.connect_clicked(move |b| {
+        let (Some(new), Some(again)) = (n.upgrade(), a.upgrade()) else { return };
+        let pin = Zeroizing::new(new.text().to_string());
+        let why = plaintext_ffi::pin_refused(pin.to_string());
+        if let Some(why) = why.as_deref().or((*pin != *again.text()).then_some(/* i18n */ "The two PINs don't match.")) {
+            return ui::set_note(&error, Some(&l10n::lookup(why)));
+        }
+        ui::set_note(&error, None);
+        ui::busy(b, t("Turning on…"));
+        let (m, dd, b, error) = (m.clone(), dd.clone(), b.clone(), error.clone());
+        glib::spawn_future_local(async move {
+            let r = m.set_pin(pin).await;
+            ui::unbusy(&b);
+            match r {
+                Ok(()) => {
+                    if let Some(d) = dd.upgrade() {
+                        d.close();
+                    }
+                }
+                Err(e) => ui::set_note(&error, Some(&error_text(&e))),
+            }
+        });
+    });
+    let a = again.downgrade();
+    new.connect_entry_activated(move |_| {
+        if let Some(a) = a.upgrade() {
+            a.grab_focus();
+        }
+    });
+    let g = go.downgrade();
+    again.connect_entry_activated(move |_| {
+        if let Some(g) = g.upgrade().filter(|g| g.is_sensitive()) {
+            g.emit_clicked();
+        }
+    });
+    let (m, r) = (model.clone(), row.downgrade());
+    d.connect_closed(move |_| {
+        if let Some(r) = r.upgrade() {
+            r.set_active(m.pin_on());
+        }
+    });
+    ui::focus_when_shown(&body, &new);
+    let tv = adw::ToolbarView::new();
+    tv.add_top_bar(&adw::HeaderBar::new());
+    tv.set_content(Some(&ui::page_body(&body, 460)));
+    d.set_child(Some(&tv));
+    d.present(Some(row));
+}
 
 pub type PasswordRun = Rc<dyn Fn(Zeroizing<String>) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), String>>>>>;
 

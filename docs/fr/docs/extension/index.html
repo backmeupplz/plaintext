@@ -123,6 +123,7 @@
 
 <h2 id="unlock">Déverrouillage</h2>
 <p>Vous déverrouillez avec votre mot de passe, avec une clé de sécurité FIDO2 et son code PIN, ou avec l’authentificateur de l’ordinateur, comme Touch ID ou Windows Hello, au moyen d’une clé d’accès. Les clés de sécurité et les clés d’accès n’ont été testées jusqu’ici qu’avec des authentificateurs émulés. Une telle clé d’accès peut se synchroniser avec vos autres appareils via votre compte Apple, Google ou Microsoft, et les paramètres de l’extension le signalent avant d’en créer une. Une clé de sécurité ou une clé d’accès ne fait que libérer une copie de la clé du compte déjà présente dans ce navigateur, scellée avec la sortie PRF de la clé de sécurité ou de la clé d’accès ; elle ne remplace jamais la clé secrète ni votre mot de passe sur un nouvel appareil. La perdre ne coûte rien, car votre mot de passe déverrouille toujours. L’ajout se fait dans l’onglet des paramètres de l’extension, car la fenêtre contextuelle de la barre d’outils se ferme quand l’invite du navigateur prend le focus.</p>
+<p>Vous pouvez activer un code PIN dans les paramètres de l’extension. Elle demande votre mot de passe une fois à chaque démarrage du navigateur, puis le code PIN. Ce que le code PIN ouvre reste uniquement en mémoire, et après cinq codes PIN incorrects, le mot de passe est redemandé. Le verrouillage laisse cette session ouverte sur le serveur, pour que le code PIN puisse la rouvrir.</p>
 
 <h2 id="storage">Ce qu’elle conserve</h2>
 <ul>

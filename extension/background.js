@@ -11,14 +11,17 @@
 //            settings {lockMinutes, clipboardSeconds, newExact}
 //            app {id, secret}  the pairing with the Plaintext app on this computer: while it's set, every page
 //            question goes to the app instead (lib/app.js, DESIGN "Unlocking through the desktop app")
+//            pin {<key>: the PIN sealed under that account's key}  *Unlock with a PIN* is on (DESIGN)
 //   session  session:<key>  token + Account Key while unlocked (memory only, gone when the browser closes)
 //            lockAt, lastSync, pending:<tabId> (a submitted login waiting for the user to save it)
 //            pushDue [{key, vault}] the vaults the popup's Saves kept changes in, for its quiet refresh (or the alarm) to push
 //            signin:<key> a sign-in waiting for the account's security key (holds the Account Unlock Key)
+//            pin {sealed, tries, ids: {<key>: session id}}  the sessions the PIN opens, sealed under it; locking leaves
+//            this one. Without `sealed` it opens nothing, and `ids` says which sessions the next unlock ends
 //            pairing {id, secret} a pairing with the app whose code is showing in Settings
 //   local    rev:<key>  a new value with each write of local:<key>, here or by the full view (app.html, the web
 //            app's pages), which opens the same accounts from session:<key> and keeps their copies too
-import init, { Account, Generated, PendingSignIn, brandTile, generate, insecureUrl, itemBrand, newItemId, openForKey, sealForKey, setNewLoginsExact, shownSections, strength, totp } from './pkg/plaintext_wasm.js'
+import init, { Account, Generated, PendingSignIn, brandTile, checkPassword, generate, insecureUrl, itemBrand, newItemId, openForKey, pinArm, pinOpen, pinSet, sealForKey, setNewLoginsExact, shownSections, strength, totp } from './pkg/plaintext_wasm.js'
 import { appMode, pairingCode } from './lib/app.js'
 import { AUTO, best, fillAndGo, fromLoginPage, fromPickerFrame, noteFill, onPickerPort, pickerFrame } from './lib/auto.js'
 import { send } from './lib/net.js'
@@ -164,6 +167,9 @@ async function forget(key) {
   open.delete(key)
   seen.delete(key)
   await chrome.storage.session.remove([`session:${key}`, `notice:${key}`])
+  const p = await session('pin')
+  // Sealed again for what's still open, or opened next (`armPin`).
+  if (p?.ids[key]) await chrome.storage.session.set({ pin: { ...p, sealed: null } }).then(armSoon)
 }
 
 /** An unlocked account, picked up again if the browser suspended us: from
@@ -211,8 +217,8 @@ async function touch(atLeast = 0) {
  *  holding the core (an upload of the full view's, say) can pick them up again. The rest of locking waits its turn. */
 async function lockNow() {
   const all = await chrome.storage.session.get(null)
-  // What it read, not what an unlock wrote since: that one stays, as if it came after.
-  await chrome.storage.session.remove(Object.keys(all))
+  // What it read, not what an unlock wrote since: that one stays, as if it came after. So does what the PIN opens.
+  await chrome.storage.session.remove(Object.keys(all).filter((k) => k !== 'pin'))
   chrome.alarms.clear('autolock')
   serial(() => lock(all)).catch(() => {})
 }
@@ -224,7 +230,7 @@ async function lock(all = null) {
   seen.clear()
   if (!all) {
     all = await chrome.storage.session.get(null)
-    await chrome.storage.session.clear()
+    await chrome.storage.session.remove(Object.keys(all).filter((k) => k !== 'pin'))
     chrome.alarms.clear('autolock')
   }
   // Sign-ins the server finished hold sessions and trust: end them, not just forget them.
@@ -234,10 +240,13 @@ async function lock(all = null) {
   }
   // The save offers went with storage.session; so do their badges.
   for (const k of Object.keys(all)) if (k.startsWith('pending:')) await badge(Number(k.slice(8)), false)
-  // End the sessions on the server too, so a copied token stops working.
+  // End the sessions on the server too, so a copied token stops working. Not the ones the PIN opens again.
+  const p = await session('pin')
   for (const a of await accounts()) {
     const state = all[`session:${a.key}`]
-    if (state) await logout(a, JSON.parse(state).token)
+    if (!state) continue
+    const { token } = JSON.parse(state)
+    if (!p?.sealed || p.ids[a.key] !== (await sessionId(token))) await logout(a, token)
   }
 }
 
@@ -406,12 +415,20 @@ async function fromPage(msg) {
         row.keys = (a.seckeys?.keys ?? []).map((k) => ({ name: k.name, added: k.added, kind: kind(k), now: k.session === id }))
         list.push(row)
       }
-      return { accounts: list, ...(await settings()) }
+      return { accounts: list, ...(await settings()), pin: Boolean((await session('pin'))?.sealed), pinOn: Boolean(await local('pin')) }
     }
     case 'add':
       return add(msg)
     case 'unlock':
       return unlock(msg.password, msg.key)
+    case 'unlockPin':
+      return unlockPin(msg.pin)
+    case 'setPin':
+      return setPin(msg)
+    case 'clearPin':
+      await chrome.storage.local.remove('pin')
+      await dropPin()
+      return true
     case 'awaitingKey':
       return awaitingKey()
     case 'finishKey':
@@ -452,6 +469,9 @@ async function fromPage(msg) {
         await forget(a.key)
       }
       await dropSignIn(`signin:${msg.key}`)
+      const { [msg.key]: _, ...kept } = (await local('pin')) ?? {}
+      if (Object.keys(kept).length) await chrome.storage.local.set({ pin: kept })
+      else await chrome.storage.local.remove('pin')
       await chrome.storage.local.remove([`local:${msg.key}`, `rev:${msg.key}`])
       await chrome.storage.local.set({ accounts: all.filter((x) => x.key !== msg.key) })
       await history.forget(msg.key)
@@ -909,6 +929,122 @@ async function unlockWith(a, password) {
   }
   if (a.next) await chrome.storage.local.set({ accounts: (await accounts()).map((x) => (x.key === a.key ? { ...x, sealed, next: undefined } : x)) })
   return r
+}
+
+// ---------- Unlocking with a PIN (DESIGN "Unlocking with a PIN") ----------
+//
+// The PIN opens only what's sealed in storage.session, which is memory: once the browser closes, or after five wrong
+// PINs, the password unlocks, and the sessions it opened are sealed again with the PIN the accounts keep (`armPin`).
+
+const PIN_TRIES = 5
+
+/** The PIN opens nothing until `armPin`; the next unlock ends the sessions it held. */
+async function dropPin() {
+  const p = await session('pin')
+  if (p) await chrome.storage.session.set({ pin: { ...p, sealed: null } })
+}
+
+/** The open accounts' sessions, {key: session:<key>}. */
+async function openSessions() {
+  const s = await chrome.storage.session.get(null)
+  return Object.fromEntries((await accounts()).flatMap((a) => (s[`session:${a.key}`] ? [[a.key, s[`session:${a.key}`]]] : [])))
+}
+
+/** Keep what the PIN sealed (`pinSet`, `pinArm`) of `states`, and end the sessions these replaced. */
+async function keepPin(made, states) {
+  const { kept, sealed } = JSON.parse(made)
+  const was = (await session('pin'))?.ids ?? {}
+  const ids = { ...was }
+  for (const [key, state] of Object.entries(states)) ids[key] = await sessionId(JSON.parse(state).token)
+  await chrome.storage.local.set({ pin: { ...(await local('pin')), ...kept } })
+  await chrome.storage.session.set({ pin: { sealed, tries: 0, ids } })
+  for (const a of await accounts()) {
+    const old = was[a.key]
+    // A security key's own session stays, as locking leaves it.
+    if (!states[a.key] || !old || old === ids[a.key] || a.seckeys?.keys.some((k) => k.session === old)) continue
+    send('DELETE', `${a.server}/v1/sessions/${old}?keep_trust=1`, JSON.parse(states[a.key]).token).catch(() => {})
+  }
+}
+
+async function armPin() {
+  const kept = await local('pin')
+  const states = await openSessions()
+  const keys = Object.keys(states)
+  if (!kept || !keys.length) return
+  const p = await session('pin')
+  const ids = await Promise.all(keys.map((k) => sessionId(JSON.parse(states[k]).token)))
+  if (p?.sealed && keys.every((k, i) => kept[k] && p.ids[k] === ids[i])) return
+  await ready
+  const made = pinArm(JSON.stringify(kept), JSON.stringify(states))
+  if (made) await keepPin(made, states)
+}
+
+/** After the page that unlocked has its list: sealing holds this thread for a second. */
+let arming
+function armSoon() {
+  clearTimeout(arming)
+  arming = setTimeout(() => serial(armPin).catch((e) => console.warn('Plaintext: the PIN is not ready', e)), 1500)
+}
+// However an account was opened: here, or by the full view, which writes its session itself.
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'session' && Object.keys(changes).some((k) => k.startsWith('session:') && changes[k].newValue)) armSoon()
+})
+
+/** Turn it on, or change it. The password first, as it opens the same accounts. */
+async function setPin({ password, pin }) {
+  await ready
+  const on = await unlocked()
+  if (!on.length) throw fail('locked', /* i18n */ 'Unlock Plaintext first.')
+  let wrong
+  for (const [a] of on) {
+    try {
+      checkPassword(password ?? '', a.sealed)
+      wrong = null
+      break
+    } catch (e) {
+      wrong = e
+    }
+  }
+  if (wrong) throw wrong
+  const states = await openSessions()
+  const made = pinSet(String(pin ?? ''), JSON.stringify(states))
+  // Another PIN's copies don't stay beside it.
+  await chrome.storage.local.remove('pin')
+  await keepPin(made, states)
+  return true
+}
+
+/** Open what the PIN has sealed. */
+async function unlockPin(pin) {
+  await ready
+  const gone = () => fail('pin_gone', /* i18n */ 'Too many wrong PINs. Use your password.')
+  const p = await session('pin')
+  if (!p?.sealed) throw gone()
+  // Counted before it's tried: this background may be stopped meanwhile.
+  const tries = p.tries + 1
+  await chrome.storage.session.set({ pin: { ...p, tries } })
+  let states
+  try {
+    states = JSON.parse(pinOpen(String(pin ?? ''), p.sealed))
+  } catch (e) {
+    if (e.name !== 'tampered') throw e
+    if (tries < PIN_TRIES) throw fail('pin_wrong', /* i18n */ 'That PIN didn’t match. {n} tries left.', { n: PIN_TRIES - tries })
+    await dropPin()
+    throw gone()
+  }
+  await chrome.storage.session.set({ pin: { ...p, tries: 0 } })
+  const problems = []
+  for (const a of await accounts()) {
+    if (!states[a.key] || (await session(`session:${a.key}`))) continue
+    await chrome.storage.session.set({ [`session:${a.key}`]: states[a.key] })
+    try {
+      problems.push(...(await sync(a, await account(a))))
+    } catch (e) {
+      problems.push(e.name === 'network' ? { text: /* i18n */ "Couldn't reach the server to sync; showing what this device has." } : said(/* i18n */ '{name} on {host}: {error}', { name: a.username, host: hostOf(a.server), error: e.message }))
+    }
+  }
+  await touch()
+  return problems
 }
 
 // ---------- Unlocking with a security key (DESIGN "Security keys") ----------

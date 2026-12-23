@@ -78,6 +78,7 @@
     <string name="t_700de107742f">Another one</string>
     <string name="t_808fd3466098">Any one of your keys will sign in, so a spare kept somewhere safe covers a lost one. Your recovery codes stay the same.</string>
     <string name="t_4469891fa074">Anyone who has one of these links can open it. Delete a link, and it stops opening.</string>
+    <string name="t_ac52d38c0507">Anyone who knows this phone\'s PIN, pattern or password can then open your vaults.</string>
     <string name="t_00be99d2cc90">Anyone with this link can see this item until it expires.</string>
     <string name="t_ac6f56a4ad5a">Anyone with this link can see this item until it expires. The key is in the link itself, so the server can\'t read it.</string>
     <string name="t_97a628ce7f6e">Approve on my server’s page instead</string>
@@ -173,6 +174,7 @@
     <string name="t_9672c178b532">Couldn\'t import: this is an encrypted Bitwarden export; export again as unencrypted JSON.</string>
     <string name="t_b11880292777">Couldn\'t import: this isn\'t a Credential Exchange export.</string>
     <string name="t_1e9354101f48">Couldn\'t open your vaults with your {name}. Try again, or use your password.</string>
+    <string name="t_ca8f0b0ae226">Couldn\'t open your vaults. Try again, or use your password.</string>
     <string name="t_064070ee673e">Couldn\'t reach that server. Check the address, and add http:// if it doesn\'t use https.</string>
     <string name="t_0405efdb34ad">Couldn\'t reach the server. Check your connection and try again.</string>
     <string name="t_856a36f8389a">Couldn\'t reach your Plaintext server.</string>
@@ -818,6 +820,7 @@
     <string name="t_acca64b83535">Servers</string>
     <string name="t_173d6f3ec33a">Session {code}: the agent shows the same code where it waits.</string>
     <string name="t_7b4b84d3a2d5">Set up a fingerprint or face in Android\'s settings to unlock with it.</string>
+    <string name="t_6bb7292bae2a">Set up a screen lock in Android\'s settings to unlock with it.</string>
     <string name="t_c7f73bb54d92">Settings</string>
     <string name="t_b45818b1270a">Setup code</string>
     <string name="t_09ca55ca52d2">Share</string>
@@ -1055,6 +1058,7 @@
         <item quantity="one">This password is reused in {n} other item. Change it.</item>
         <item quantity="other">This password is reused in {n} other items. Change it.</item>
     </plurals>
+    <string name="t_f34c79c87a21">This phone couldn\'t set up unlocking with your screen lock, so use your password for now. Try turning it off and on again in Settings → Security.</string>
     <string name="t_aa79cb541922">This phone couldn\'t set up unlocking with your {name}, so use your password for now. Try turning it off and on again in Settings → Security.</string>
     <string name="t_694da9ab3b5c">This phone couldn\'t store the Secret Key of {name}, so it\'s kept only until Plaintext stops running. Save its Emergency Kit now: you\'ll need it to sign in here again.</string>
     <string name="t_cfc0a43526a8">This phone doesn\'t let apps turn on Autofill. Look for Autofill service in the system settings.</string>
@@ -1110,11 +1114,13 @@
     <string name="t_1672176f88ff">Unlock Plaintext</string>
     <string name="t_7e02ab935261">Unlock with your fingerprint or face</string>
     <string name="t_f25cd54550ff">Unlock with your password for now</string>
+    <string name="t_02152a036ced">Unlock with your screen lock</string>
     <string name="t_6f51e2b8e47f">Unlock with your {name}</string>
     <string name="t_2a761f225fc1">Unlock your vaults</string>
     <string name="t_b98fd640271a">Unlocking with a fingerprint or face needs Android 11 or later, so you\'ll type your password to unlock.</string>
     <string name="t_f9fc0d266df5">Unlocking with a fingerprint or face needs Android 11 or later.</string>
     <string name="t_29862658b68c">Unlocking with your {name} had to be set up again. Enter your password once to turn it back on.</string>
+    <string name="t_4d618b57aaa2">Unlocking without your password had to be set up again. Enter your password once to turn it back on.</string>
     <string name="t_fc93220132b1">Unnamed vault</string>
     <string name="t_357ebb6da695">Unsecured</string>
     <string name="t_19e46ba950ef">Unsecured websites</string>

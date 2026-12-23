@@ -77,6 +77,7 @@
     <string name="t_700de107742f">다른 비밀번호</string>
     <string name="t_808fd3466098">등록한 보안 키 중 어느 것으로든 로그인할 수 있으니, 예비 보안 키를 안전한 곳에 두면 잃어버렸을 때 대신 쓸 수 있어요. 복구 코드는 그대로 유지돼요.</string>
     <string name="t_4469891fa074">이 링크 중 하나가 있는 사람은 누구나 열 수 있어요. 링크를 삭제하면 더 이상 열리지 않아요.</string>
+    <string name="t_ac52d38c0507">그러면 이 휴대폰의 PIN, 패턴 또는 비밀번호를 아는 사람은 누구나 보관함을 열 수 있어요.</string>
     <string name="t_00be99d2cc90">링크가 만료될 때까지 이 링크가 있는 누구나 이 항목을 볼 수 있어요.</string>
     <string name="t_ac6f56a4ad5a">링크가 만료될 때까지 이 링크가 있는 누구나 이 항목을 볼 수 있어요. 키는 링크 자체에 들어 있어서 서버는 항목을 읽을 수 없어요.</string>
     <string name="t_97a628ce7f6e">대신 내 서버 페이지에서 승인</string>
@@ -170,6 +171,7 @@
     <string name="t_9672c178b532">가져오지 못했어요: 암호화된 Bitwarden 내보내기 파일이에요. 암호화하지 않은 JSON으로 다시 내보내세요.</string>
     <string name="t_b11880292777">가져오지 못했어요: Credential Exchange 내보내기 파일이 아니에요.</string>
     <string name="t_1e9354101f48">{name} 인식으로 보관함을 열지 못했어요. 다시 시도하거나 비밀번호를 사용하세요.</string>
+    <string name="t_ca8f0b0ae226">보관함을 열지 못했어요. 다시 시도하거나 비밀번호를 사용하세요.</string>
     <string name="t_064070ee673e">그 서버에 연결하지 못했어요. 주소를 확인하고, https를 사용하지 않는 서버라면 http://를 붙이세요.</string>
     <string name="t_0405efdb34ad">서버에 연결하지 못했어요. 연결을 확인하고 다시 시도하세요.</string>
     <string name="t_856a36f8389a">Plaintext 서버에 연결하지 못했어요.</string>
@@ -801,6 +803,7 @@
     <string name="t_acca64b83535">서버</string>
     <string name="t_173d6f3ec33a">세션 {code}: 에이전트가 기다리는 곳에 같은 코드가 표시돼요.</string>
     <string name="t_7b4b84d3a2d5">지문이나 얼굴로 잠금 해제하려면 Android 설정에서 지문이나 얼굴을 등록하세요.</string>
+    <string name="t_6bb7292bae2a">화면 잠금으로 잠금 해제하려면 Android 설정에서 화면 잠금을 설정하세요.</string>
     <string name="t_c7f73bb54d92">설정</string>
     <string name="t_b45818b1270a">설정 코드</string>
     <string name="t_09ca55ca52d2">공유</string>
@@ -1029,6 +1032,7 @@
     <plurals name="t_99940ea16e31">
         <item quantity="other">이 비밀번호는 다른 항목 {n}개에서 재사용되고 있어요. 변경하세요.</item>
     </plurals>
+    <string name="t_f34c79c87a21">이 휴대폰에서 화면 잠금으로 잠금 해제를 설정하지 못했어요. 지금은 비밀번호를 사용하세요. 설정 → 보안에서 껐다가 다시 켜 보세요.</string>
     <string name="t_aa79cb541922">이 휴대폰에서 {name} 인식으로 잠금 해제를 설정하지 못했어요. 지금은 비밀번호를 사용하세요. 설정 → 보안에서 껐다가 다시 켜 보세요.</string>
     <string name="t_694da9ab3b5c">이 휴대폰에 {name}의 비밀 키를 저장하지 못해서, Plaintext가 실행을 멈출 때까지만 보관돼요. 지금 이 계정의 비상 키트를 저장하세요. 여기서 다시 로그인할 때 필요해요.</string>
     <string name="t_cfc0a43526a8">이 휴대폰에서는 앱이 자동 완성을 켤 수 없어요. 시스템 설정에서 “자동완성 서비스”를 찾으세요.</string>
@@ -1083,11 +1087,13 @@
     <string name="t_1672176f88ff">Plaintext 잠금 해제</string>
     <string name="t_7e02ab935261">지문 또는 얼굴 인식으로 잠금 해제</string>
     <string name="t_f25cd54550ff">지금은 비밀번호로 잠금 해제</string>
+    <string name="t_02152a036ced">화면 잠금으로 잠금 해제</string>
     <string name="t_6f51e2b8e47f">{name} 인식으로 잠금 해제</string>
     <string name="t_2a761f225fc1">보관함 잠금 해제</string>
     <string name="t_b98fd640271a">지문이나 얼굴로 잠금 해제하려면 Android 11 이상이 필요해서, 잠금 해제할 때 비밀번호를 입력하게 돼요.</string>
     <string name="t_f9fc0d266df5">지문이나 얼굴로 잠금 해제하려면 Android 11 이상이 필요해요.</string>
     <string name="t_29862658b68c">{name} 인식으로 잠금 해제를 다시 설정해야 했어요. 다시 켜려면 비밀번호를 한 번 입력하세요.</string>
+    <string name="t_4d618b57aaa2">비밀번호 없이 잠금 해제하는 기능을 다시 설정해야 했어요. 다시 켜려면 비밀번호를 한 번 입력하세요.</string>
     <string name="t_fc93220132b1">이름 없는 보관함</string>
     <string name="t_357ebb6da695">보안 연결 없음</string>
     <string name="t_19e46ba950ef">보안 연결이 없는 웹사이트</string>

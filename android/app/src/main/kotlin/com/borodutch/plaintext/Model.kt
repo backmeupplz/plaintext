@@ -691,7 +691,7 @@ class Model(val context: Context) {
     }
 
     /** Nothing on this device can resume a session without the password. */
-    private val sessionsStored get() = vault.biometrics && Vault.biometricsAvailable(context)
+    private val sessionsStored get() = vault.unlockWith != 0
 
     /** Store [u] for biometric unlock (or forget the stored one, with it off), in the background; join to wait for it. */
     private fun saveSession(id: String, u: UnlockData): Job {
@@ -714,7 +714,10 @@ class Model(val context: Context) {
             // A Keystore failure mustn't crash signup or block a password unlock: say so, and the password still works.
             Log.w("Plaintext", "Couldn't store the session for biometric unlock", e)
             runCatching { vault.forgetSession(id) }
-            warn(t("This phone couldn't set up unlocking with your {name}, so use your password for now. Try turning it off and on again in Settings → Security.", "name" to Vault.biometricName(context)))
+            warn(
+                if (vault.screenLock) t("This phone couldn't set up unlocking with your screen lock, so use your password for now. Try turning it off and on again in Settings → Security.")
+                else t("This phone couldn't set up unlocking with your {name}, so use your password for now. Try turning it off and on again in Settings → Security.", "name" to Vault.biometricName(context)),
+            )
         } finally {
             u.accountKey.fill(0)
         }
@@ -744,13 +747,24 @@ class Model(val context: Context) {
         return old
     }
 
-    /** Re-store every open account's session after the biometrics setting changes; Settings shows it as [BIOMETRICS] work. */
-    fun biometricsChanged(on: Boolean) = act(BIOMETRICS) {
+    /**
+     * What unlocks changed in Settings, which shows it as [BIOMETRICS] work: the key says what opens it for good, so a new
+     * one, with every open account's session stored again. A locked account's goes until its password unlocks it.
+     */
+    fun unlockChanged(biometrics: Boolean = vault.biometrics, screenLock: Boolean = vault.screenLock) = act(BIOMETRICS) {
         if (restricted) return@act
-        vault.biometrics = on
-        if (!on) return@act withContext(keystore) { vault.forgetAllSessions() }
+        withContext(keystore) {
+            vault.biometrics = biometrics
+            vault.screenLock = screenLock
+            vault.forgetAllSessions()
+        }
+        if (!sessionsStored) return@act
         for (id in accounts.map { it.id }) runCatching { call { it.unlockData(id) } }.onSuccess { saveSession(id, it).join() }
     }
+
+    private fun setUpAgain() =
+        if (vault.screenLock) t("Unlocking without your password had to be set up again. Enter your password once to turn it back on.")
+        else t("Unlocking with your {name} had to be set up again. Enter your password once to turn it back on.", "name" to Vault.biometricName(context))
 
     /** After a successful biometric prompt: open every account with a stored session. */
     fun unlockWithStoredSessions() {
@@ -772,11 +786,12 @@ class Model(val context: Context) {
                     if (x is KeyPermanentlyInvalidatedException || x is UnrecoverableKeyException) {
                         // A new fingerprint or face was enrolled (or the key is gone): the password is needed once.
                         withContext(keystore) { vault.forgetAllSessions() }
-                        say(t("Your fingerprints or face changed, so enter your password once to turn biometric unlock back on."))
+                        // With the screen lock allowed, only the phone's screen lock going away ends the key.
+                        say(if (vault.screenLock) setUpAgain() else t("Your fingerprints or face changed, so enter your password once to turn biometric unlock back on."))
                     } else if (x is BioKeyException && withContext(keystore) { vault.bioKeyFailed() }) {
-                        say(t("Unlocking with your {name} had to be set up again. Enter your password once to turn it back on.", "name" to Vault.biometricName(context)))
+                        say(setUpAgain())
                     } else {
-                        say(t("Couldn't open your vaults with your {name}. Try again, or use your password.", "name" to Vault.biometricName(context)))
+                        say(if (vault.screenLock) t("Couldn't open your vaults. Try again, or use your password.") else t("Couldn't open your vaults with your {name}. Try again, or use your password.", "name" to Vault.biometricName(context)))
                     }
                     unlocking = false
                     return@launch
@@ -784,7 +799,7 @@ class Model(val context: Context) {
                 // Stored sessions, but none opened: their key is gone, so they never will.
                 if (sessions.isEmpty()) {
                     withContext(keystore) { vault.forgetAllSessions() }
-                    say(t("Unlocking with your {name} had to be set up again. Enter your password once to turn it back on.", "name" to Vault.biometricName(context)))
+                    say(setUpAgain())
                     unlocking = false
                     return@launch
                 }

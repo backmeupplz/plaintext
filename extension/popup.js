@@ -87,7 +87,7 @@ async function start() {
   // A sign-in left waiting for its security key (the popup closed meanwhile).
   const waits = (await ask('awaitingKey').catch(() => [])).filter((w) => st.accounts.some((a) => a.key === w.key && !a.unlocked))
   if (waits.length) return keyPanel(waits)
-  if (!st.accounts.some((a) => a.unlocked)) return locked(st.accounts)
+  if (!st.accounts.some((a) => a.unlocked)) return locked(st.accounts, st.pin)
   return landing()
 }
 
@@ -142,13 +142,15 @@ function welcome() {
   )
 }
 
-function locked(accounts) {
+/** `pin`: the PIN opens what was open at the lock, so it's asked first; `why`: said over the password instead. */
+function locked(accounts, pin = false, why = '') {
   // Nothing from the unlocked popup (a drop's result, "Up to date.") stays under the password field.
   say('')
   if (native) return nativeLocked(accounts)
+  if (pin) return pinLocked(accounts)
   const pw = el('input', { type: 'password', id: 'pw', autocomplete: 'current-password', required: true })
   const go = el('button', { class: 'primary', type: 'submit' }, icon('lock'), t('Unlock'))
-  const err = el('p', { class: 'error', role: 'alert' })
+  const err = el('p', { class: 'error', role: 'alert' }, why)
   const form = el(
     'form',
     { class: 'center', onsubmit: (e) => unlock(e, pw, go, err) },
@@ -162,6 +164,48 @@ function locked(accounts) {
   )
   main.replaceChildren(header(fullButton(), iconButton('settings', t('Settings'), openSettings)), form)
   pw.focus()
+}
+
+function pinLocked(accounts) {
+  const pin = el('input', { type: 'password', id: 'pin', inputmode: 'numeric', autocomplete: 'off', maxlength: 12, required: true })
+  const go = el('button', { class: 'primary', type: 'submit' }, icon('lock'), t('Unlock'))
+  const err = el('p', { class: 'error', role: 'alert' })
+  const form = el(
+    'form',
+    {
+      class: 'center',
+      onsubmit: async (e) => {
+        e.preventDefault()
+        busy(go, true)
+        err.textContent = ''
+        try {
+          // As `unlock`: opened from the page's "Sign in with Plaintext?", it gets out of the way.
+          const k = `wait:${tabId}`
+          const signing = tabId != null && Boolean((await chrome.storage.session.get(k).catch(() => ({})))[k])
+          const problems = await ask('unlockPin', { pin: pin.value })
+          const st = await ask('status')
+          if (!st.accounts.some((a) => a.unlocked)) return locked(st.accounts, st.pin, problems.map(problemText).join(' '))
+          if (signing && !problems.length) return close()
+          await landing(problems)
+        } catch (x) {
+          if (x.name === 'pin_gone') return locked(accounts, false, explain(x))
+          err.textContent = explain(x)
+        } finally {
+          busy(go, false)
+          pin.select()
+        }
+      },
+    },
+    el('p', {}, t('Unlock {names}.', { names: names(accounts) })),
+    el('label', { for: 'pin' }, t('PIN')),
+    pin,
+    err,
+    go,
+    accounts.some((a) => a.keys.length) && keyButton(accounts.flatMap((a) => a.keys)),
+    el('button', { type: 'button', onclick: () => locked(accounts) }, t('Use your password instead')),
+  )
+  main.replaceChildren(header(fullButton(), iconButton('settings', t('Settings'), openSettings)), form)
+  pin.focus()
 }
 
 /** Safari: the app's Touch ID (or Apple Watch, or Mac password) unlock opens every account it keeps a session for. */

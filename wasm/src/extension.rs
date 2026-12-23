@@ -81,6 +81,38 @@ pub fn open_for_key(account_id: &str, output: &[u8], cred: &[u8], sealed: &[u8])
     Ok(json!({ "token": &*token, "account_id": account_id, "account_key": hex::encode(&key[..]) }))
 }
 
+/// *Unlock with a PIN* (DESIGN "Unlocking with a PIN"): the open accounts' sessions (`session_state`, by the
+/// extension's name for the account) sealed under `pin`, for `storage.session`, and `pin` sealed under each account's
+/// key, which may be kept on disk to seal them again (`pin_arm`).
+pub fn pin_set(pin: &str, sessions: &BTreeMap<String, String>) -> Result<Value, Error> {
+    if let Some(why) = core::pin::refused(pin) {
+        return Err(Error::Refused(why.into()));
+    }
+    let kept = sessions
+        .iter()
+        .map(|(k, state)| {
+            let (_, a) = stored(&serde_json::from_str(state).unwrap_or_default())?;
+            Ok((k, STANDARD.encode(core::pin::keep(&a.id, &a.account_key, pin))))
+        })
+        .collect::<Result<BTreeMap<_, _>, Error>>()?;
+    let raw = Zeroizing::new(serde_json::to_vec(sessions).expect("plain data"));
+    Ok(json!({ "kept": kept, "sealed": STANDARD.encode(core::pin::seal(pin, &raw)) }))
+}
+
+/// `pin_set` with the PIN one of the open accounts keeps (`kept`), or None when none of them opens its copy.
+pub fn pin_arm(kept: &BTreeMap<String, String>, sessions: &BTreeMap<String, String>) -> Result<Option<Value>, Error> {
+    let pin = sessions.iter().find_map(|(k, state)| {
+        let (_, a) = stored(&serde_json::from_str(state).ok()?).ok()?;
+        core::pin::kept(&a.id, &a.account_key, &STANDARD.decode(kept.get(k)?).ok()?)
+    });
+    pin.map(|pin| pin_set(&pin, sessions)).transpose()
+}
+
+/// The sessions `pin_set` sealed, as the JSON it was given. `Tampered`: the wrong PIN.
+pub fn pin_open(pin: &str, sealed: &[u8]) -> Result<Zeroizing<Vec<u8>>, Error> {
+    Ok(core::pin::open(pin, sealed)?)
+}
+
 pub async fn resume<T: AsyncTransport>(t: T, state: &Value) -> Result<Session<T>, Error> {
     let (token, keys) = stored(state)?;
     Session::resume_async(t, token, keys).await
@@ -2914,6 +2946,29 @@ pub fn js_seal_for_key(session_state: String, output: String, cred: String) -> R
 #[wasm_bindgen(js_name = openForKey)]
 pub fn js_open_for_key(account_id: String, output: String, cred: String, sealed: String) -> Result<String, JsValue> {
     Ok(open_for_key(&account_id, &b64(&output)?, &b64(&cred)?, &b64(&sealed)?).map_err(js_err)?.to_string())
+}
+
+/// See `pin_set`; `sessions` is `{account: sessionState}` as JSON, and so is the answer, `{kept, sealed}`.
+#[wasm_bindgen(js_name = pinSet)]
+pub fn js_pin_set(pin: String, sessions: String) -> Result<String, JsValue> {
+    Ok(pin_set(&Zeroizing::new(pin), &by_account(&sessions)?).map_err(js_err)?.to_string())
+}
+
+/// See `pin_arm`.
+#[wasm_bindgen(js_name = pinArm)]
+pub fn js_pin_arm(kept: String, sessions: String) -> Result<Option<String>, JsValue> {
+    Ok(pin_arm(&by_account(&kept)?, &by_account(&sessions)?).map_err(js_err)?.map(|v| v.to_string()))
+}
+
+/// See `pin_open`.
+#[wasm_bindgen(js_name = pinOpen)]
+pub fn js_pin_open(pin: String, sealed: String) -> Result<String, JsValue> {
+    let raw = pin_open(&Zeroizing::new(pin), &b64(&sealed)?).map_err(js_err)?;
+    String::from_utf8(raw.to_vec()).map_err(|_| js_err(core::Error::Tampered.into()))
+}
+
+fn by_account(json: &str) -> Result<BTreeMap<String, String>, JsValue> {
+    serde_json::from_str(json).map_err(|_| js_err(core::Error::Tampered.into()))
 }
 
 /// A password from the generator: `{"type":"random","length":20,"digits":true,"symbols":true}`,

@@ -2687,6 +2687,48 @@ fn save_waiting_survives_lock() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// *Unlock with a PIN*: the PIN opens what was open at the lock, five wrong ones or a lock that ends the sessions leave
+/// only the password, and what the app keeps arms it again after that.
+#[test]
+fn pin_unlock() {
+    let url = server();
+    let (app, dir) = app();
+    let r = app.signup(url.clone(), "alice".into(), "pw".into(), Some("setup-code".into())).unwrap();
+    let a = r.account.id.clone();
+    assert!(!app.pin_armed() && app.set_pin("123456".into()).is_err());
+    let kept = app.set_pin("902134".into()).unwrap();
+    assert!(app.pin_armed() && kept.len() == 1 && kept.contains_key(&a));
+
+    app.lock(false);
+    assert!(!app.is_unlocked() && app.pin_armed());
+    let wrong = app.open_with_pin("902135".into());
+    assert!(wrong.sessions.is_none());
+    assert_eq!(wrong.left, 4);
+    let open = |app: &PlaintextApp| app.resume_local(url.clone(), app.open_with_pin("902134".into()).sessions.unwrap().remove(0)).unwrap();
+    open(&app);
+    assert!(app.is_unlocked());
+
+    // Five in a row, counted from the last one that opened it, and then the right one opens nothing either.
+    app.lock(false);
+    for left in [4, 3, 2, 1, 0] {
+        assert_eq!(app.open_with_pin("902135".into()).left, left);
+    }
+    assert!(!app.pin_armed() && app.open_with_pin("902134".into()).sessions.is_none());
+
+    // The password, and what the app kept, make it work again; another account's says nothing.
+    app.login(url.clone(), r.secret_key.clone(), "pw".into()).unwrap();
+    assert!(app.arm_pin(HashMap::from([("00".repeat(16), kept[&a].clone())])).is_none() && !app.pin_armed());
+    assert!(app.arm_pin(kept.clone()).unwrap().contains_key(&a) && app.pin_armed());
+    app.lock(false);
+    open(&app);
+    app.disarm_pin();
+    assert!(!app.pin_armed());
+    app.arm_pin(kept).unwrap();
+    app.lock(true);
+    assert!(!app.pin_armed(), "sessions that ended open nothing");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// Unlocked again while it still waits: the unlock doesn't wait for it, and it's saved on the account as unlocked now,
 /// not over what that account saved meanwhile.
 #[test]

@@ -78,6 +78,7 @@
     <string name="t_700de107742f">Ett annat</string>
     <string name="t_808fd3466098">Vilken som helst av dina säkerhetsnycklar kan logga in, så en reservnyckel på ett säkert ställe ersätter en som tappas bort. Dina återställningskoder förblir desamma.</string>
     <string name="t_4469891fa074">Alla som har någon av länkarna kan öppna den. Radera en länk så går den inte längre att öppna.</string>
+    <string name="t_ac52d38c0507">Alla som kan telefonens PIN-kod, mönster eller lösenord kan då öppna dina valv.</string>
     <string name="t_00be99d2cc90">Alla som har länken kan se objektet tills länken går ut.</string>
     <string name="t_ac6f56a4ad5a">Alla som har länken kan se objektet tills länken går ut. Nyckeln finns i själva länken, så servern kan inte läsa det.</string>
     <string name="t_97a628ce7f6e">Godkänn på min servers sida i stället</string>
@@ -173,6 +174,7 @@
     <string name="t_9672c178b532">Det gick inte att importera: det här är en krypterad Bitwarden-export; exportera igen som okrypterad JSON.</string>
     <string name="t_b11880292777">Det gick inte att importera: det här är ingen Credential Exchange-export.</string>
     <string name="t_1e9354101f48">Det gick inte att öppna dina valv med ditt {name}. Försök igen, eller använd ditt lösenord.</string>
+    <string name="t_ca8f0b0ae226">Det gick inte att öppna dina valv. Försök igen, eller använd ditt lösenord.</string>
     <string name="t_064070ee673e">Det gick inte att nå servern. Kontrollera adressen och lägg till http:// om den inte använder https.</string>
     <string name="t_0405efdb34ad">Det gick inte att nå servern. Kontrollera anslutningen och försök igen.</string>
     <string name="t_856a36f8389a">Det gick inte att nå din Plaintext-server.</string>
@@ -818,6 +820,7 @@
     <string name="t_acca64b83535">Servrar</string>
     <string name="t_173d6f3ec33a">Session {code}: agenten visar samma kod där den väntar.</string>
     <string name="t_7b4b84d3a2d5">Konfigurera ett fingeravtryck eller ansikte i Androids inställningar för att låsa upp med det.</string>
+    <string name="t_6bb7292bae2a">Konfigurera ett skärmlås i Androids inställningar för att låsa upp med det.</string>
     <string name="t_c7f73bb54d92">Inställningar</string>
     <string name="t_b45818b1270a">Konfigurationskod</string>
     <string name="t_09ca55ca52d2">Dela</string>
@@ -1055,6 +1058,7 @@
         <item quantity="one">Lösenordet återanvänds i {n} annat objekt. Byt det.</item>
         <item quantity="other">Lösenordet återanvänds i {n} andra objekt. Byt det.</item>
     </plurals>
+    <string name="t_f34c79c87a21">Telefonen kunde inte konfigurera upplåsning med ditt skärmlås, så använd ditt lösenord tills vidare. Försök stänga av och slå på den igen under Inställningar → Säkerhet.</string>
     <string name="t_aa79cb541922">Telefonen kunde inte konfigurera upplåsning med ditt {name}, så använd ditt lösenord tills vidare. Försök stänga av och slå på den igen under Inställningar → Säkerhet.</string>
     <string name="t_694da9ab3b5c">Telefonen kunde inte lagra den hemliga nyckeln för {name}, så den sparas bara tills Plaintext slutar köras. Spara kontots nödkit nu: du behöver det för att logga in här igen.</string>
     <string name="t_cfc0a43526a8">Telefonen låter inte appar slå på autofyll. Leta efter Autofylltjänst i systeminställningarna.</string>
@@ -1110,11 +1114,13 @@
     <string name="t_1672176f88ff">Lås upp Plaintext</string>
     <string name="t_7e02ab935261">Lås upp med ditt fingeravtryck eller ansikte</string>
     <string name="t_f25cd54550ff">Lås upp med ditt lösenord tills vidare</string>
+    <string name="t_02152a036ced">Lås upp med ditt skärmlås</string>
     <string name="t_6f51e2b8e47f">Lås upp med ditt {name}</string>
     <string name="t_2a761f225fc1">Lås upp dina valv</string>
     <string name="t_b98fd640271a">Upplåsning med fingeravtryck eller ansikte kräver Android 11 eller senare, så du skriver ditt lösenord för att låsa upp.</string>
     <string name="t_f9fc0d266df5">Upplåsning med fingeravtryck eller ansikte kräver Android 11 eller senare.</string>
     <string name="t_29862658b68c">Upplåsning med ditt {name} behövde konfigureras om. Ange ditt lösenord en gång för att slå på den igen.</string>
+    <string name="t_4d618b57aaa2">Upplåsning utan ditt lösenord behövde konfigureras igen. Ange ditt lösenord en gång för att slå på den igen.</string>
     <string name="t_fc93220132b1">Namnlöst valv</string>
     <string name="t_357ebb6da695">Osäkra</string>
     <string name="t_19e46ba950ef">Osäkra webbplatser</string>

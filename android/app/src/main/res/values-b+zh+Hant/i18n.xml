@@ -77,6 +77,7 @@
     <string name="t_700de107742f">換一組</string>
     <string name="t_808fd3466098">你的任何一把安全金鑰都能登入，所以在安全的地方存放一把備用金鑰，就能應付金鑰遺失。你的復原碼維持不變。</string>
     <string name="t_4469891fa074">任何擁有這些連結之一的人都能開啟它。刪除連結後，它就無法再開啟。</string>
+    <string name="t_ac52d38c0507">開啟後，任何知道這支手機的 PIN 碼、圖案或密碼的人都能開啟你的保險庫。</string>
     <string name="t_00be99d2cc90">在連結到期之前，任何擁有這個連結的人都能看到這個項目。</string>
     <string name="t_ac6f56a4ad5a">在連結到期之前，任何擁有這個連結的人都能看到這個項目。金鑰就在連結本身之中，所以伺服器無法讀取這個項目。</string>
     <string name="t_97a628ce7f6e">改為在我的伺服器頁面上核准</string>
@@ -170,6 +171,7 @@
     <string name="t_9672c178b532">無法匯入：這是加密的 Bitwarden 匯出檔案；請重新匯出為未加密的 JSON。</string>
     <string name="t_b11880292777">無法匯入：這不是 Credential Exchange 匯出檔案。</string>
     <string name="t_1e9354101f48">無法用{name}開啟你的保險庫。請再試一次，或使用密碼。</string>
+    <string name="t_ca8f0b0ae226">無法開啟你的保險庫。請再試一次，或使用密碼。</string>
     <string name="t_064070ee673e">無法連線到該伺服器。請檢查位址；如果它不使用 https，請加上 http://。</string>
     <string name="t_0405efdb34ad">無法連線到伺服器。請檢查網路連線，然後再試一次。</string>
     <string name="t_856a36f8389a">無法連線到你的 Plaintext 伺服器。</string>
@@ -801,6 +803,7 @@
     <string name="t_acca64b83535">伺服器</string>
     <string name="t_173d6f3ec33a">工作階段 {code}：代理程式等待時會顯示相同的代碼。</string>
     <string name="t_7b4b84d3a2d5">請在 Android 設定中設定指紋或人臉，以便用它解鎖。</string>
+    <string name="t_6bb7292bae2a">請在 Android 設定中設定螢幕鎖定，以便用它解鎖。</string>
     <string name="t_c7f73bb54d92">設定</string>
     <string name="t_b45818b1270a">設定碼</string>
     <string name="t_09ca55ca52d2">分享</string>
@@ -1029,6 +1032,7 @@
     <plurals name="t_99940ea16e31">
         <item quantity="other">這組密碼也用於其他 {n} 個項目。請變更它。</item>
     </plurals>
+    <string name="t_f34c79c87a21">這支手機無法設定用螢幕鎖定解鎖，請暫時使用密碼。請試著在「設定」→「安全性」中將它關閉後再重新開啟。</string>
     <string name="t_aa79cb541922">這支手機無法設定用{name}解鎖，請暫時使用密碼。請試著在「設定」→「安全性」中將它關閉後再重新開啟。</string>
     <string name="t_694da9ab3b5c">這支手機無法儲存 {name} 的秘密金鑰，所以它只會保留到 Plaintext 停止執行為止。請立即儲存這個帳號的緊急工具包：你需要它才能在這裡重新登入。</string>
     <string name="t_cfc0a43526a8">這支手機不允許應用程式開啟自動填入。請在系統設定中尋找「自動填入服務」。</string>
@@ -1083,11 +1087,13 @@
     <string name="t_1672176f88ff">解鎖 Plaintext</string>
     <string name="t_7e02ab935261">用指紋或人臉解鎖</string>
     <string name="t_f25cd54550ff">暫時用密碼解鎖</string>
+    <string name="t_02152a036ced">用螢幕鎖定解鎖</string>
     <string name="t_6f51e2b8e47f">用{name}解鎖</string>
     <string name="t_2a761f225fc1">解鎖你的保險庫</string>
     <string name="t_b98fd640271a">用指紋或人臉解鎖需要 Android 11 以上版本，所以你需要輸入密碼來解鎖。</string>
     <string name="t_f9fc0d266df5">用指紋或人臉解鎖需要 Android 11 以上版本。</string>
     <string name="t_29862658b68c">用{name}解鎖必須重新設定。請輸入一次密碼以重新開啟。</string>
+    <string name="t_4d618b57aaa2">不用密碼解鎖的功能必須重新設定。請輸入一次密碼，以重新開啟它。</string>
     <string name="t_fc93220132b1">未命名的保險庫</string>
     <string name="t_357ebb6da695">不安全</string>
     <string name="t_19e46ba950ef">不安全的網站</string>

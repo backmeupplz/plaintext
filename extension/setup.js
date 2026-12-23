@@ -28,6 +28,7 @@ async function refresh() {
   $('lock').value = String(st.lockMinutes)
   $('clip').value = String(st.clipboardSeconds)
   $('new-exact').checked = st.newExact
+  if ($('pin-form').hidden) $('pin').checked = st.pinOn
   $('accounts').replaceChildren(
     ...(st.accounts.length
       ? st.accounts.map((a, i) => {
@@ -429,6 +430,38 @@ $('lock').replaceChildren(
   ...(tellsLock ? [el('option', { value: -1 }, t('When this device locks'))] : []),
 )
 $('locks').textContent = !tellsLock ? t('Plaintext also locks when you quit the browser.') : `${t('Plaintext also locks when you quit the browser.')} ${t('Plaintext also locks when you lock the screen.')}`
+
+// Unlock with a PIN (background.js `setPin`): the switch opens the form, and is on once the PIN is set.
+const pinForm = (show) => {
+  $('pin-form').hidden = !show
+  $('pin-form').reset()
+  if (show) $('pin-pw').focus()
+}
+$('pin').addEventListener('change', () => {
+  $('pin-msg').textContent = ''
+  if ($('pin').checked) return pinForm(true)
+  // Never turned on: only the form goes.
+  if (!$('pin-form').hidden) return pinForm(false)
+  ask('clearPin').catch((x) => {
+    $('pin-msg').textContent = explain(x)
+    $('pin').checked = true
+  })
+})
+$('pin-form').addEventListener('submit', async (e) => {
+  e.preventDefault()
+  const msg = $('pin-msg')
+  msg.textContent = ''
+  if ($('pin-new').value !== $('pin-again').value) return (msg.textContent = t("The two PINs don't match."))
+  busy($('pin-btn'), true)
+  try {
+    await ask('setPin', { password: $('pin-pw').value, pin: $('pin-new').value })
+    pinForm(false)
+  } catch (x) {
+    msg.textContent = explain(x)
+  } finally {
+    busy($('pin-btn'), false)
+  }
+})
 
 $('new-exact').addEventListener('change', () => {
   $('new-exact-msg').textContent = ''

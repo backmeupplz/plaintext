@@ -877,6 +877,99 @@ said = await setup.$eval(`${alice} .keys > p`, (e) => e.textContent)
 await sleep(500)
 check(/saved a passkey that can’t unlock Plaintext/.test(said) && (await setup.$$(`${alice} .key`)).length === 1 && (await passkeys(touchId)).length === 0, `a passkey without PRF is refused, and deleted (${said})`)
 
+// ---------- Unlock with a PIN: turned on with the password, asked after a lock, in the popup and the full view ----------
+const PIN = '902134'
+const inStorage = (area, k) => setup.evaluate(async (area, k) => (await chrome.storage[area].get(k))[k] ?? null, area, k)
+/** Locked from the popup, and back: what the lock screen asks for. */
+const lockAsks = async () => {
+  await p?.close().catch(() => {})
+  await sleep(300)
+  p = await popup()
+  await p.waitForSelector('[aria-label="Lock"]')
+  await p.click('[aria-label="Lock"]')
+  await p.waitForSelector('#pin, #pw')
+  return p.evaluate(() => document.querySelector('#pin, #pw').id)
+}
+const submit = async (page, field, value) => {
+  await page.$eval(field, (e) => (e.value = ''))
+  await page.type(field, value)
+  await page.keyboard.press('Enter')
+}
+const pinReady = async () => {
+  for (let t = 0; t < 100 && !(await inStorage('session', 'pin'))?.sealed; t++) await sleep(100)
+  return Boolean((await inStorage('session', 'pin'))?.sealed)
+}
+await setup.bringToFront()
+await setup.goto(`${base}/setup.html`)
+await setup.waitForSelector(`${alice} .key`)
+const setPin = async (pw, pin, again = pin) => {
+  for (const [f, v] of [['#pin-pw', pw], ['#pin-new', pin], ['#pin-again', again]]) {
+    await setup.$eval(f, (e) => (e.value = ''))
+    await setup.type(f, v)
+  }
+  await setup.click('#pin-btn')
+  await setup.waitForFunction(() => document.querySelector('#pin-msg').textContent || document.querySelector('#pin-form').hidden, { timeout: 30000 })
+  return setup.$eval('#pin-msg', (e) => e.textContent)
+}
+await setup.click('#pin')
+said = await setPin(password, PIN, '902135')
+check(/don't match/.test(said), `two different PINs are refused (${said})`)
+said = await setPin(password, '123456')
+check(/too easy/.test(said), `and one that's easy to guess (${said})`)
+said = await setPin('wrong password', PIN)
+check(/not this account's password/.test(said) && !(await inStorage('local', 'pin')), `and without the password (${said})`)
+await setup.screenshot({ path: `${shots}/30-settings-pin-${theme}.png` })
+said = await setPin(password, PIN)
+check(!said && (await setup.$eval('#pin', (e) => e.checked)) && Object.keys(await inStorage('local', 'pin')).length === 1, `the PIN is on (${said})`)
+check((await lockAsks()) === 'pin', 'locked, the popup asks for the PIN')
+await p.screenshot({ path: `${shots}/31-popup-pin-${theme}.png` })
+check(!Object.keys(await setup.evaluate(() => chrome.storage.session.get(null))).some((k) => k.startsWith('session:')), 'locking still takes the sessions out of storage')
+await submit(p, '#pin', '902135')
+await p.waitForFunction(() => /4 tries left/.test(document.querySelector('.error').textContent), { timeout: 15000 }).catch(() => {})
+check(/4 tries left/.test(await p.$eval('.error', (e) => e.textContent)), 'a wrong PIN says how many tries are left')
+await submit(p, '#pin', PIN)
+await p.waitForSelector('.row', { timeout: 30000 }).catch(() => {})
+check(Boolean(await p.$('.row')), 'the PIN opens the vaults')
+
+// The full view asks for it too, and five wrong ones leave the password.
+check((await lockAsks()) === 'pin', 'and again after the next lock')
+await p.close().catch(() => {})
+const view = await browser.newPage()
+await view.goto(`${base}/app.html`)
+await view.waitForSelector('.unlock input[inputmode=numeric]', { timeout: 15000 })
+await view.screenshot({ path: `${shots}/32-full-pin-${theme}.png` })
+await submit(view, '.unlock input[inputmode=numeric]', PIN)
+await view.waitForSelector('.shell, .sidebar', { timeout: 30000 }).catch(() => {})
+check((await unlockedHere()).includes('alice'), 'the PIN opens the full view and the popup')
+check((await lockAsks()) === 'pin', 'locked again')
+for (let n = 1; n <= 5; n++) {
+  await submit(p, '#pin', '111222')
+  await p.waitForFunction((n) => (n < 5 ? new RegExp(`${5 - n} tr`).test(document.querySelector('.error').textContent) : document.querySelector('#pw')), { timeout: 15000 }, n).catch(() => {})
+}
+check(/Too many wrong PINs/.test(await p.$eval('.error', (e) => e.textContent)) && Boolean(await p.$('#pw')) && !(await inStorage('session', 'pin')).sealed, 'five wrong PINs drop what it opened and ask for the password')
+await p.screenshot({ path: `${shots}/33-popup-pin-gone-${theme}.png` })
+check((await setup.evaluate((pin) => chrome.runtime.sendMessage({ action: 'unlockPin', pin }), PIN)).error?.name === 'pin_gone', 'the right PIN opens nothing then')
+await submit(p, '#pw', password)
+await p.waitForSelector('.row', { timeout: 60000 })
+check(await pinReady(), 'the password makes the PIN work again')
+check((await lockAsks()) === 'pin', 'and the next lock asks for it')
+// The browser closed: storage.session is gone.
+await p.close().catch(() => {})
+await setup.evaluate(() => chrome.storage.session.clear())
+await sleep(1000)
+p = await popup()
+await p.waitForSelector('#pin, #pw')
+check(Boolean(await p.$('#pw')), 'after the browser restarts, the password first')
+await submit(p, '#pw', password)
+await p.waitForSelector('.row', { timeout: 60000 })
+await pinReady()
+await setup.bringToFront()
+await setup.reload()
+await setup.waitForFunction(() => document.querySelector('#pin').checked)
+await setup.click('#pin')
+await sleep(500)
+check(!(await inStorage('local', 'pin')) && !(await inStorage('session', 'pin')).sealed && (await lockAsks()) === 'pw', 'turned off, the password is asked again')
+
 await browser.close()
 log(failures ? `${failures} FAILED` : 'all passed')
 process.exit(failures ? 1 : 0)

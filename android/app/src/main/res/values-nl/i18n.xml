@@ -78,6 +78,7 @@
     <string name="t_700de107742f">Nog een</string>
     <string name="t_808fd3466098">Met elk van je beveiligingssleutels kun je inloggen, dus een reservesleutel op een veilige plek vangt een verloren sleutel op. Je herstelcodes blijven hetzelfde.</string>
     <string name="t_4469891fa074">Iedereen die een van deze links heeft, kan hem openen. Verwijder een link en hij gaat niet meer open.</string>
+    <string name="t_ac52d38c0507">Iedereen die de pincode, het patroon of het wachtwoord van deze telefoon kent, kan dan je kluizen openen.</string>
     <string name="t_00be99d2cc90">Iedereen met deze link kan dit item zien tot de link verloopt.</string>
     <string name="t_ac6f56a4ad5a">Iedereen met deze link kan dit item zien tot de link verloopt. De sleutel zit in de link zelf, dus de server kan het niet lezen.</string>
     <string name="t_97a628ce7f6e">Liever goedkeuren op de pagina van mijn server</string>
@@ -173,6 +174,7 @@
     <string name="t_9672c178b532">Importeren lukte niet: dit is een versleutelde Bitwarden-export; exporteer opnieuw als onversleutelde JSON.</string>
     <string name="t_b11880292777">Importeren lukte niet: dit is geen Credential Exchange-export.</string>
     <string name="t_1e9354101f48">Kon je kluizen niet openen met je {name}. Probeer het opnieuw, of gebruik je wachtwoord.</string>
+    <string name="t_ca8f0b0ae226">Kon je kluizen niet openen. Probeer het opnieuw, of gebruik je wachtwoord.</string>
     <string name="t_064070ee673e">Kon die server niet bereiken. Controleer het adres, en zet er http:// voor als de server geen https gebruikt.</string>
     <string name="t_0405efdb34ad">Kon de server niet bereiken. Controleer je verbinding en probeer het opnieuw.</string>
     <string name="t_856a36f8389a">Kon je Plaintext-server niet bereiken.</string>
@@ -818,6 +820,7 @@
     <string name="t_acca64b83535">Servers</string>
     <string name="t_173d6f3ec33a">Sessie {code}: de agent toont dezelfde code waar hij wacht.</string>
     <string name="t_7b4b84d3a2d5">Stel een vingerafdruk of gezicht in via de Android-instellingen om daarmee te ontgrendelen.</string>
+    <string name="t_6bb7292bae2a">Stel een schermvergrendeling in via de Android-instellingen om daarmee te ontgrendelen.</string>
     <string name="t_c7f73bb54d92">Instellingen</string>
     <string name="t_b45818b1270a">Installatiecode</string>
     <string name="t_09ca55ca52d2">Delen</string>
@@ -1055,6 +1058,7 @@
         <item quantity="one">Dit wachtwoord wordt ook gebruikt in {n} ander item. Wijzig het.</item>
         <item quantity="other">Dit wachtwoord wordt ook gebruikt in {n} andere items. Wijzig het.</item>
     </plurals>
+    <string name="t_f34c79c87a21">Deze telefoon kon ontgrendelen met je schermvergrendeling niet instellen, dus gebruik voorlopig je wachtwoord. Probeer het uit en weer aan te zetten in Instellingen → Beveiliging.</string>
     <string name="t_aa79cb541922">Deze telefoon kon ontgrendelen met je {name} niet instellen, dus gebruik voorlopig je wachtwoord. Probeer het uit en weer aan te zetten in Instellingen → Beveiliging.</string>
     <string name="t_694da9ab3b5c">Deze telefoon kon de geheime sleutel van {name} niet bewaren, dus die blijft alleen bewaard tot Plaintext stopt. Bewaar nu de noodkit van dit account: je hebt hem nodig om hier opnieuw in te loggen.</string>
     <string name="t_cfc0a43526a8">Op deze telefoon kunnen apps automatisch invullen niet zelf aanzetten. Zoek naar Service voor automatisch invullen in de systeeminstellingen.</string>
@@ -1110,11 +1114,13 @@
     <string name="t_1672176f88ff">Plaintext ontgrendelen</string>
     <string name="t_7e02ab935261">Ontgrendelen met je vingerafdruk of gezicht</string>
     <string name="t_f25cd54550ff">Voorlopig ontgrendelen met je wachtwoord</string>
+    <string name="t_02152a036ced">Ontgrendelen met je schermvergrendeling</string>
     <string name="t_6f51e2b8e47f">Ontgrendelen met je {name}</string>
     <string name="t_2a761f225fc1">Ontgrendel je kluizen</string>
     <string name="t_b98fd640271a">Ontgrendelen met een vingerafdruk of gezicht vereist Android 11 of hoger, dus je typt je wachtwoord om te ontgrendelen.</string>
     <string name="t_f9fc0d266df5">Ontgrendelen met een vingerafdruk of gezicht vereist Android 11 of hoger.</string>
     <string name="t_29862658b68c">Ontgrendelen met je {name} moest opnieuw worden ingesteld. Voer één keer je wachtwoord in om het weer aan te zetten.</string>
+    <string name="t_4d618b57aaa2">Ontgrendelen zonder je wachtwoord moest opnieuw worden ingesteld. Voer één keer je wachtwoord in om het weer aan te zetten.</string>
     <string name="t_fc93220132b1">Naamloze kluis</string>
     <string name="t_357ebb6da695">Onbeveiligd</string>
     <string name="t_19e46ba950ef">Onbeveiligde websites</string>

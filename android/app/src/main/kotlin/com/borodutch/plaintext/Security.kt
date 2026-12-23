@@ -1,5 +1,6 @@
 package com.borodutch.plaintext
 
+import android.app.KeyguardManager
 import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
@@ -17,6 +18,7 @@ import android.util.Base64
 import android.util.Log
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
+import androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
 import org.json.JSONArray
 import org.json.JSONObject
 import uniffi.plaintext_ffi.UnlockData
@@ -56,7 +58,8 @@ data class KnownAccount(val id: String, val server: String, val username: String
  *   keychain's "after first unlock"), so the password alone unlocks on this device;
  * - each account's session token and Account Key, sealed to a Keystore RSA key whose private half only
  *   works for a few seconds after a strong biometric check and dies when a new fingerprint or face is
- *   enrolled. Sealing needs only the public half, so saving a session never prompts; one prompt opens
+ *   enrolled. With [Vault.screenLock] on, the phone's PIN, pattern or password opens it too, so it outlives an
+ *   enrolment (whoever knows those can enrol a finger) and dies with the screen lock. Sealing needs only the public half, so saving a session never prompts; one prompt opens
  *   every account. That's sealed again under the device key: RSA is classical, so a copy of the storage
  *   alone mustn't open it to a quantum computer. The password itself is never stored.
  */
@@ -86,6 +89,13 @@ class Vault(private val context: Context) {
     var biometrics: Boolean
         get() = prefs.getBoolean("biometrics", true)
         set(v) = prefs.edit().putBoolean("biometrics", v).apply()
+    /** The phone's own screen lock (PIN, pattern or password) unlocks too. Off unless turned on. */
+    var screenLock: Boolean
+        get() = prefs.getBoolean("screenLock", false)
+        set(v) = prefs.edit().putBoolean("screenLock", v).apply()
+    /** What a prompt that opens the stored sessions takes now, as [BiometricManager] flags: 0 when only the password unlocks. */
+    val unlockWith: Int
+        get() = (if (biometrics && biometricsAvailable(context)) BIOMETRIC_STRONG else 0) or (if (screenLock && screenLockAvailable(context)) DEVICE_CREDENTIAL else 0)
     var linkPage: String
         get() = prefs.getString("linkPage", null) ?: ""
         set(v) = prefs.edit().putString("linkPage", v).apply()
@@ -273,9 +283,13 @@ class Vault(private val context: Context) {
                         .setDigests(KeyProperties.DIGEST_SHA256)
                         .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_RSA_OAEP)
                         .setUserAuthenticationRequired(true)
-                        .setInvalidatedByBiometricEnrollment(true)
+                        .setInvalidatedByBiometricEnrollment(!screenLock)
                         .setIsStrongBoxBacked(strong)
-                    b.setUserAuthenticationParameters(AUTH_SECONDS, KeyProperties.AUTH_BIOMETRIC_STRONG)
+                    // As the settings are, not what's enrolled now: a finger enrolled later opens it too.
+                    b.setUserAuthenticationParameters(
+                        AUTH_SECONDS,
+                        (if (biometrics || !screenLock) KeyProperties.AUTH_BIOMETRIC_STRONG else 0) or (if (screenLock) KeyProperties.AUTH_DEVICE_CREDENTIAL else 0),
+                    )
                     initialize(b.build())
                 }.generateKeyPair()
             }
@@ -360,6 +374,9 @@ class Vault(private val context: Context) {
          * a few seconds after authenticating also opens with the screen lock PIN and survives a new enrolment.
          */
         fun biometricsAvailable(context: Context) = Build.VERSION.SDK_INT >= 30 && canPrompt(context)
+
+        /** The phone has a PIN, pattern or password, and a Keystore key can ask for it (Android 11 or later). */
+        fun screenLockAvailable(context: Context) = Build.VERSION.SDK_INT >= 30 && context.getSystemService(KeyguardManager::class.java).isDeviceSecure
 
         /** A strong biometric prompt works (on any version): enough for a fresh check before showing a secret. */
         fun canPrompt(context: Context) =

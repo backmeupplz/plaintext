@@ -124,9 +124,25 @@ pub fn unlock_screen(model: &Rc<Model>) -> gtk::Widget {
     list.append(&password);
     let form = vbox(10);
     form.add_css_class("lock-form");
+    // The PIN, when it opens something, with the password a click away.
+    let pin = adw::PasswordEntryRow::new();
+    pin.set_title(t("PIN"));
+    pin.set_input_purpose(gtk::InputPurpose::Pin);
+    let pin_form = vbox(10);
+    let pin_list = boxed_list();
+    pin_list.append(&pin);
+    pin_form.append(&pin_list);
+    let use_password = ui::button(t("Use your password instead"), &["flat"]);
+    use_password.set_halign(gtk::Align::Center);
+    let armed = model.core.pin_armed();
+    pin_form.set_visible(armed);
+    list.set_visible(!armed);
+    form.append(&pin_form);
     form.append(&list);
     let error = ui::note("error");
     form.append(&error);
+    use_password.set_visible(armed);
+    form.append(&use_password);
     let key_slot = vbox(0);
     form.append(&key_slot);
     column.append(&form);
@@ -475,7 +491,67 @@ pub fn unlock_screen(model: &Rc<Model>) -> gtk::Widget {
     password.connect_entry_activated(move |_| u());
     apply.connect_clicked(move |_| unlock());
     password.add_suffix(&apply);
-    ui::focus_when_shown(&lock_page, &password);
+    if armed {
+        ui::focus_when_shown(&lock_page, &pin);
+    } else {
+        ui::focus_when_shown(&lock_page, &password);
+    }
+
+    // ---- The PIN.
+    let to_password = {
+        let (pin_form, list, password, use_password) = (pin_form.downgrade(), list.downgrade(), password.downgrade(), use_password.downgrade());
+        Rc::new(move || {
+            let (Some(p), Some(l), Some(w), Some(b)) = (pin_form.upgrade(), list.upgrade(), password.upgrade(), use_password.upgrade()) else { return };
+            p.set_visible(false);
+            b.set_visible(false);
+            l.set_visible(true);
+            w.grab_focus();
+        })
+    };
+    let (to, e) = (to_password.clone(), error.clone());
+    use_password.connect_clicked(move |_| {
+        set_note(&e, None);
+        to();
+    });
+    let pin_apply = ui::icon_button("go-next-symbolic", t("Unlock"));
+    let unlock_pin = {
+        let (m, pin, apply, error, stop, start) = (model.clone(), pin.downgrade(), pin_apply.downgrade(), error.clone(), stop.clone(), start.clone());
+        Rc::new(move || {
+            let (Some(pin), Some(apply)) = (pin.upgrade(), apply.upgrade()) else { return };
+            if pin.text().is_empty() || !pin.is_sensitive() || m.unlocking.get() {
+                return;
+            }
+            stop();
+            set_note(&error, None);
+            pin.set_sensitive(false);
+            ui::busy(&apply, "");
+            apply.update_property(&[gtk::accessible::Property::Label(t("Unlocking"))]);
+            let typed = Zeroizing::new(pin.text().to_string());
+            let (m, error, start, to_password) = (m.clone(), error.clone(), start.clone(), to_password.clone());
+            glib::spawn_future_local(async move {
+                let r = m.unlock_with_pin(typed).await;
+                pin.set_sensitive(true);
+                ui::unbusy(&apply);
+                apply.update_property(&[gtk::accessible::Property::Label(t("Unlock"))]);
+                pin.set_text("");
+                let Err(left) = r else { return };
+                if left == 0 {
+                    set_note(&error, Some(t("Too many wrong PINs. Use your password.")));
+                    to_password();
+                } else {
+                    set_note(&error, Some(&tf("That PIN didn’t match. {n} tries left.", &[("n", &left)])));
+                    pin.grab_focus();
+                }
+                if pin.root().and_downcast::<gtk::Window>().is_some_and(|w| w.is_active()) {
+                    start(false);
+                }
+            });
+        })
+    };
+    let u = unlock_pin.clone();
+    pin.connect_entry_activated(move |_| u());
+    pin_apply.connect_clicked(move |_| unlock_pin());
+    pin.add_suffix(&pin_apply);
 
     // ---- Sign in with the Emergency Kit: after a fingerprint when there's a reader. Without one it's open, as the
     // keyring (and so this computer's Secret Keys) is to whoever is at the unlocked desktop anyway.

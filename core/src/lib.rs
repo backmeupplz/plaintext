@@ -14,6 +14,7 @@ pub mod link;
 pub mod notes;
 #[cfg(feature = "passkey")]
 pub mod passkey;
+pub mod pin;
 pub mod site;
 pub mod template;
 pub mod tools;

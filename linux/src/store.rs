@@ -101,6 +101,8 @@ pub struct Settings {
     pub biometrics: bool,
     /// Face unlock through Howdy and polkit: its own opt-in, off unless turned on.
     pub face_unlock: bool,
+    /// *Unlock with a PIN*: the PIN sealed under each account's key, by account (`PlaintextApp::set_pin`). Empty is off.
+    pub pin: HashMap<String, String>,
     pub recent_servers: Vec<String>,
     pub sort_recent: bool,
     /// A new login starts with *Fill only on this subdomain* on.
@@ -151,6 +153,7 @@ impl Default for Settings {
             clipboard_seconds: 90,
             biometrics: true,
             face_unlock: false,
+            pin: HashMap::new(),
             recent_servers: vec![],
             sort_recent: false,
             new_exact: true,

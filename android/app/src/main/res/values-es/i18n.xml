@@ -78,6 +78,7 @@
     <string name="t_700de107742f">Otra</string>
     <string name="t_808fd3466098">Cualquiera de tus llaves de seguridad sirve para iniciar sesión, así que una de repuesto guardada en un lugar seguro cubre una perdida. Tus códigos de recuperación no cambian.</string>
     <string name="t_4469891fa074">Cualquiera que tenga uno de estos enlaces puede abrirlo. Elimina un enlace y dejará de abrirse.</string>
+    <string name="t_ac52d38c0507">Quien conozca el PIN, el patrón o la contraseña de este teléfono podrá entonces abrir tus bóvedas.</string>
     <string name="t_00be99d2cc90">Cualquiera que tenga este enlace puede ver este elemento hasta que caduque.</string>
     <string name="t_ac6f56a4ad5a">Cualquiera que tenga este enlace puede ver este elemento hasta que caduque. La clave está en el propio enlace, así que el servidor no puede leer el elemento.</string>
     <string name="t_97a628ce7f6e">Aprobar en la página de mi servidor</string>
@@ -173,6 +174,7 @@
     <string name="t_9672c178b532">No se pudo importar: es una exportación cifrada de Bitwarden; vuelve a exportar como JSON sin cifrar.</string>
     <string name="t_b11880292777">No se pudo importar: no es una exportación de Credential Exchange.</string>
     <string name="t_1e9354101f48">No se pudieron abrir tus bóvedas con tu {name}. Vuelve a intentarlo o usa tu contraseña.</string>
+    <string name="t_ca8f0b0ae226">No se pudieron abrir tus bóvedas. Vuelve a intentarlo o usa tu contraseña.</string>
     <string name="t_064070ee673e">No se pudo conectar con ese servidor. Revisa la dirección y añade http:// si no usa https.</string>
     <string name="t_0405efdb34ad">No se pudo conectar con el servidor. Revisa tu conexión y vuelve a intentarlo.</string>
     <string name="t_856a36f8389a">No se pudo conectar con tu servidor de Plaintext.</string>
@@ -818,6 +820,7 @@
     <string name="t_acca64b83535">Servidores</string>
     <string name="t_173d6f3ec33a">Sesión {code}: el agente muestra el mismo código donde espera.</string>
     <string name="t_7b4b84d3a2d5">Configura una huella digital o tu rostro en la configuración de Android para desbloquear con ellos.</string>
+    <string name="t_6bb7292bae2a">Configura un bloqueo de pantalla en la configuración de Android para desbloquear con él.</string>
     <string name="t_c7f73bb54d92">Configuración</string>
     <string name="t_b45818b1270a">Código de configuración</string>
     <string name="t_09ca55ca52d2">Compartir</string>
@@ -1055,6 +1058,7 @@
         <item quantity="one">Esta contraseña se reutiliza en {n} elemento más. Cámbiala.</item>
         <item quantity="other">Esta contraseña se reutiliza en {n} elementos más. Cámbiala.</item>
     </plurals>
+    <string name="t_f34c79c87a21">Este teléfono no pudo configurar el desbloqueo con tu bloqueo de pantalla, así que por ahora usa tu contraseña. Prueba a desactivarlo y volver a activarlo en Configuración → Seguridad.</string>
     <string name="t_aa79cb541922">Este teléfono no pudo configurar el desbloqueo con tu {name}, así que por ahora usa tu contraseña. Prueba a desactivarlo y volver a activarlo en Configuración → Seguridad.</string>
     <string name="t_694da9ab3b5c">Este teléfono no pudo almacenar la clave secreta de {name}, así que solo se conserva hasta que Plaintext deje de ejecutarse. Guarda ahora su kit de emergencia: lo necesitarás para volver a iniciar sesión aquí.</string>
     <string name="t_cfc0a43526a8">Este teléfono no permite que las apps activen Autocompletar. Busca Servicio de autocompletado en la configuración del sistema.</string>
@@ -1110,11 +1114,13 @@
     <string name="t_1672176f88ff">Desbloquear Plaintext</string>
     <string name="t_7e02ab935261">Desbloquear con tu huella digital o tu rostro</string>
     <string name="t_f25cd54550ff">Desbloquear con tu contraseña por ahora</string>
+    <string name="t_02152a036ced">Desbloquear con tu bloqueo de pantalla</string>
     <string name="t_6f51e2b8e47f">Desbloquear con tu {name}</string>
     <string name="t_2a761f225fc1">Desbloquear tus bóvedas</string>
     <string name="t_b98fd640271a">Desbloquear con huella digital o rostro requiere Android 11 o posterior, así que escribirás tu contraseña para desbloquear.</string>
     <string name="t_f9fc0d266df5">Desbloquear con huella digital o rostro requiere Android 11 o posterior.</string>
     <string name="t_29862658b68c">Hubo que volver a configurar el desbloqueo con tu {name}. Escribe tu contraseña una vez para volver a activarlo.</string>
+    <string name="t_4d618b57aaa2">Hubo que volver a configurar el desbloqueo sin tu contraseña. Escribe tu contraseña una vez para volver a activarlo.</string>
     <string name="t_fc93220132b1">Bóveda sin nombre</string>
     <string name="t_357ebb6da695">Sin HTTPS</string>
     <string name="t_19e46ba950ef">Sitios web sin HTTPS</string>

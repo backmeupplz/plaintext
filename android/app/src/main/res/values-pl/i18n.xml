@@ -80,6 +80,7 @@
     <string name="t_700de107742f">Inne</string>
     <string name="t_808fd3466098">Do logowania wystarczy dowolny z Twoich kluczy bezpieczeństwa, więc zapasowy, przechowywany w bezpiecznym miejscu, zastąpi zgubiony. Twoje kody odzyskiwania pozostają bez zmian.</string>
     <string name="t_4469891fa074">Każdy, kto ma jeden z tych linków, może go otworzyć. Usuń link, a przestanie się otwierać.</string>
+    <string name="t_ac52d38c0507">Każdy, kto zna kod PIN, wzór lub hasło tego telefonu, może wtedy otworzyć Twoje sejfy.</string>
     <string name="t_00be99d2cc90">Każdy, kto ma ten link, może zobaczyć ten element, dopóki link nie wygaśnie.</string>
     <string name="t_ac6f56a4ad5a">Każdy, kto ma ten link, może zobaczyć ten element, dopóki link nie wygaśnie. Klucz jest w samym linku, więc serwer nie może odczytać elementu.</string>
     <string name="t_97a628ce7f6e">Zatwierdź zamiast tego na stronie mojego serwera</string>
@@ -179,6 +180,7 @@
     <string name="t_9672c178b532">Nie udało się zaimportować: to zaszyfrowany eksport z Bitwarden; wyeksportuj ponownie jako niezaszyfrowany JSON.</string>
     <string name="t_b11880292777">Nie udało się zaimportować: to nie jest eksport Credential Exchange.</string>
     <string name="t_1e9354101f48">Nie udało się otworzyć Twoich sejfów przez {name}. Spróbuj ponownie albo użyj hasła.</string>
+    <string name="t_ca8f0b0ae226">Nie udało się otworzyć Twoich sejfów. Spróbuj ponownie albo użyj hasła.</string>
     <string name="t_064070ee673e">Nie udało się połączyć z tym serwerem. Sprawdź adres i dodaj http://, jeśli nie używa https.</string>
     <string name="t_0405efdb34ad">Nie udało się połączyć z serwerem. Sprawdź połączenie i spróbuj ponownie.</string>
     <string name="t_856a36f8389a">Nie udało się połączyć z serwerem Plaintext.</string>
@@ -852,6 +854,7 @@
     <string name="t_acca64b83535">Serwery</string>
     <string name="t_173d6f3ec33a">Sesja {code}: agent pokazuje ten sam kod tam, gdzie czeka.</string>
     <string name="t_7b4b84d3a2d5">Skonfiguruj odcisk palca lub twarz w ustawieniach Androida, aby odblokowywać w ten sposób.</string>
+    <string name="t_6bb7292bae2a">Skonfiguruj blokadę ekranu w ustawieniach Androida, aby odblokowywać w ten sposób.</string>
     <string name="t_c7f73bb54d92">Ustawienia</string>
     <string name="t_b45818b1270a">Kod konfiguracji</string>
     <string name="t_09ca55ca52d2">Udostępnij</string>
@@ -1107,6 +1110,7 @@
         <item quantity="one">To hasło jest użyte także w {n} innym elemencie. Zmień je.</item>
         <item quantity="other">To hasło jest użyte także w {n} innych elementach. Zmień je.</item>
     </plurals>
+    <string name="t_f34c79c87a21">Ten telefon nie mógł skonfigurować odblokowywania blokadą ekranu, więc na razie używaj hasła. Spróbuj wyłączyć je i włączyć ponownie w Ustawienia → Bezpieczeństwo.</string>
     <string name="t_aa79cb541922">Ten telefon nie mógł skonfigurować odblokowywania przez {name}, więc na razie używaj hasła. Spróbuj wyłączyć je i włączyć ponownie w Ustawienia → Bezpieczeństwo.</string>
     <string name="t_694da9ab3b5c">Ten telefon nie mógł zachować tajnego klucza konta {name}, więc jest przechowywany tylko, dopóki Plaintext działa. Zapisz teraz zestaw awaryjny tego konta: będzie potrzebny, aby znów się tu zalogować.</string>
     <string name="t_cfc0a43526a8">Ten telefon nie pozwala aplikacjom włączać autouzupełniania. Poszukaj opcji Usługa autouzupełniania w ustawieniach systemu.</string>
@@ -1164,11 +1168,13 @@
     <string name="t_1672176f88ff">Odblokuj Plaintext</string>
     <string name="t_7e02ab935261">Odblokowywanie odciskiem palca lub twarzą</string>
     <string name="t_f25cd54550ff">Na razie odblokowywanie hasłem</string>
+    <string name="t_02152a036ced">Odblokowywanie blokadą ekranu</string>
     <string name="t_6f51e2b8e47f">Odblokowywanie przez {name}</string>
     <string name="t_2a761f225fc1">Odblokuj sejfy</string>
     <string name="t_b98fd640271a">Odblokowywanie odciskiem palca lub twarzą wymaga Androida 11 lub nowszego, więc do odblokowania będziesz wpisywać hasło.</string>
     <string name="t_f9fc0d266df5">Odblokowywanie odciskiem palca lub twarzą wymaga Androida 11 lub nowszego.</string>
     <string name="t_29862658b68c">Odblokowywanie przez {name} trzeba było skonfigurować od nowa. Wpisz raz hasło, aby znów je włączyć.</string>
+    <string name="t_4d618b57aaa2">Odblokowywanie bez hasła trzeba było skonfigurować od nowa. Wpisz hasło jeden raz, aby je ponownie włączyć.</string>
     <string name="t_fc93220132b1">Sejf bez nazwy</string>
     <string name="t_357ebb6da695">Niezabezpieczone</string>
     <string name="t_19e46ba950ef">Niezabezpieczone strony</string>

@@ -126,6 +126,7 @@
 
 <h2 id="unlock">Unlocking</h2>
 <p>You unlock with your password, or with a FIDO2 security key and its PIN, or with the computer's own authenticator, such as Touch ID or Windows Hello, through a passkey. Keys and passkeys have been tried only on emulated authenticators so far. Such a passkey may sync to your other devices through your Apple, Google or Microsoft account, and the extension's settings say so before making one. A key or passkey only releases a copy of the Account Key that already sits in this browser, sealed under the key's PRF output; it never stands in for the Secret Key or for your password on a new device. Losing it costs nothing, because your password still unlocks. Adding one happens in the extension's settings tab, because the toolbar popup closes when the browser's prompt takes the focus.</p>
+<p>You can turn on a PIN in the extension's settings. It asks for your password once each time the browser starts, and for the PIN after that. What the PIN opens is kept in memory only, and five wrong PINs bring the password back. Locking leaves that session open on the server, so the PIN can open it again.</p>
 
 <h2 id="storage">What it keeps</h2>
 <ul>

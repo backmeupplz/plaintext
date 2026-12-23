@@ -77,6 +77,7 @@
     <string name="t_700de107742f">换一个</string>
     <string name="t_808fd3466098">你的任何一个安全密钥都能登录，所以在安全的地方存放一个备用密钥，就能应对密钥丢失。你的恢复码保持不变。</string>
     <string name="t_4469891fa074">任何拥有这些链接之一的人都能打开它。删除链接后，它就无法再打开。</string>
+    <string name="t_ac52d38c0507">开启后，任何知道此手机的 PIN 码、图案或密码的人都可以打开你的保险库。</string>
     <string name="t_00be99d2cc90">在链接到期之前，任何拥有此链接的人都能看到此项目。</string>
     <string name="t_ac6f56a4ad5a">在链接到期之前，任何拥有此链接的人都能看到此项目。密钥就在链接本身中，因此服务器无法读取此项目。</string>
     <string name="t_97a628ce7f6e">改为在我的服务器页面上批准</string>
@@ -170,6 +171,7 @@
     <string name="t_9672c178b532">无法导入：这是加密的 Bitwarden 导出文件；请重新导出为未加密的 JSON。</string>
     <string name="t_b11880292777">无法导入：这不是 Credential Exchange 导出文件。</string>
     <string name="t_1e9354101f48">无法用{name}打开你的保险库。请重试，或使用密码。</string>
+    <string name="t_ca8f0b0ae226">无法打开你的保险库。请重试，或使用密码。</string>
     <string name="t_064070ee673e">无法连接该服务器。请检查地址；如果它不使用 https，请加上 http://。</string>
     <string name="t_0405efdb34ad">无法连接服务器。请检查网络连接，然后重试。</string>
     <string name="t_856a36f8389a">无法连接你的 Plaintext 服务器。</string>
@@ -801,6 +803,7 @@
     <string name="t_acca64b83535">服务器</string>
     <string name="t_173d6f3ec33a">会话 {code}：智能体在等待处会显示相同的代码。</string>
     <string name="t_7b4b84d3a2d5">请在 Android 设置中设置指纹或人脸，以便用它解锁。</string>
+    <string name="t_6bb7292bae2a">请在 Android 设置中设置屏幕锁定，以便用它解锁。</string>
     <string name="t_c7f73bb54d92">设置</string>
     <string name="t_b45818b1270a">设置码</string>
     <string name="t_09ca55ca52d2">共享</string>
@@ -1029,6 +1032,7 @@
     <plurals name="t_99940ea16e31">
         <item quantity="other">此密码在其他 {n} 个项目中重复使用。请更改它。</item>
     </plurals>
+    <string name="t_f34c79c87a21">此手机无法设置用屏幕锁定解锁，请暂时使用密码。请尝试在“设置”→“安全”中将其关闭后再重新开启。</string>
     <string name="t_aa79cb541922">此手机无法设置用{name}解锁，请暂时使用密码。请尝试在“设置”→“安全”中将其关闭后再重新开启。</string>
     <string name="t_694da9ab3b5c">此手机无法存储 {name} 的秘密密钥，因此它只会保留到 Plaintext 停止运行为止。请立即保存该账户的紧急工具包：你需要它才能在这里重新登录。</string>
     <string name="t_cfc0a43526a8">此手机不允许应用开启自动填充。请在系统设置中查找“自动填充服务”。</string>
@@ -1083,11 +1087,13 @@
     <string name="t_1672176f88ff">解锁 Plaintext</string>
     <string name="t_7e02ab935261">用指纹或人脸解锁</string>
     <string name="t_f25cd54550ff">暂时用密码解锁</string>
+    <string name="t_02152a036ced">用屏幕锁定解锁</string>
     <string name="t_6f51e2b8e47f">用{name}解锁</string>
     <string name="t_2a761f225fc1">解锁你的保险库</string>
     <string name="t_b98fd640271a">用指纹或人脸解锁需要 Android 11 或更高版本，因此你需要输入密码来解锁。</string>
     <string name="t_f9fc0d266df5">用指纹或人脸解锁需要 Android 11 或更高版本。</string>
     <string name="t_29862658b68c">用{name}解锁需要重新设置。请输入一次密码以重新开启。</string>
+    <string name="t_4d618b57aaa2">免密码解锁需要重新设置。请输入一次密码以重新开启。</string>
     <string name="t_fc93220132b1">未命名保险库</string>
     <string name="t_357ebb6da695">不安全</string>
     <string name="t_19e46ba950ef">不安全的网站</string>
