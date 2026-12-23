@@ -920,7 +920,8 @@ async fn ask_pair(w: &adw::ApplicationWindow, name: &str, code: &str) -> bool {
     chosen(w, &d).await == "pair"
 }
 
-/// Allowed in the app's dialog, then with a finger or the system's prompt when those unlock the app. The person
+/// Allowed in the app's dialog, then with a finger (or the PIN or password typed instead) or the system's prompt when
+/// those unlock the app. The person
 /// chooses Allow first either way, so a finger on the reader never says yes to a prompt nobody saw.
 async fn ask_allow(model: &Rc<Model>, w: &adw::ApplicationWindow, message: &str, detail: &str, extra: Option<&gtk::Widget>, epoch: u64) -> Result<(), Fail> {
     let (finger, face) = {
@@ -943,7 +944,7 @@ async fn ask_allow(model: &Rc<Model>, w: &adw::ApplicationWindow, message: &str,
         return Err(no("Plaintext didn't allow it."));
     }
     let r = if finger {
-        fingerprint(model, w).await
+        confirm(model, w, t("Touch the fingerprint reader")).await
     } else if face {
         face_check(model, epoch).await
     } else {
@@ -952,37 +953,134 @@ async fn ask_allow(model: &Rc<Model>, w: &adw::ApplicationWindow, message: &str,
     r.map_err(|text| no(&text))
 }
 
-/// The finger matched, or why not.
-async fn fingerprint(model: &Rc<Model>, w: &adw::ApplicationWindow) -> Result<(), String> {
+/// `confirm`, once no other prompt is up: for Settings.
+pub async fn owner(model: &Rc<Model>, w: &adw::ApplicationWindow, heading: &str) -> bool {
+    let Ok(_turn) = turn().await else { return false };
+    confirm(model, w, heading).await.is_ok()
+}
+
+/// Wrong passwords before the prompt closes.
+const TRIES: u32 = 5;
+
+/// A finger matched, or the PIN (without one, the password) was typed: the reader may be out of reach, as over a
+/// remote desktop. Or why not. A lock closes it.
+async fn confirm(model: &Rc<Model>, w: &adw::ApplicationWindow, heading: &str) -> Result<(), String> {
     use crate::fprint::{Outcome, Verify};
-    let d = adw::AlertDialog::new(Some(t("Touch the fingerprint reader")), None);
+    use crate::ui;
+    let d = adw::AlertDialog::new(Some(heading), None);
     d.add_response("cancel", t("Cancel"));
     d.set_close_response("cancel");
-    let out: Rc<RefCell<Option<Outcome>>> = Rc::default();
-    let (d1, d2, o) = (d.downgrade(), d.downgrade(), out.clone());
+    let form = ui::vbox(10);
+    let hint = ui::label("", &["muted"]);
+    let row = adw::PasswordEntryRow::new();
+    let go = ui::icon_button("go-next-symbolic", t("Continue"));
+    row.add_suffix(&go);
+    let list = ui::boxed_list();
+    list.append(&row);
+    let error = ui::note("error");
+    form.append(&hint);
+    form.append(&list);
+    form.append(&error);
+    d.set_extra_child(Some(&form));
+    ui::focus_when_shown(&form, &row);
+
+    let by_pin = Rc::new(Cell::new(model.core.pin_armed()));
+    let name = {
+        let (row, hint, by_pin) = (row.downgrade(), hint.downgrade(), by_pin.clone());
+        move || {
+            let (Some(row), Some(hint)) = (row.upgrade(), hint.upgrade()) else { return };
+            let pin = by_pin.get();
+            row.set_title(if pin { t("PIN") } else { t("Password") });
+            row.set_input_purpose(if pin { gtk::InputPurpose::Pin } else { gtk::InputPurpose::Password });
+            hint.set_text(if pin { t("Can't reach the reader? Type your PIN instead.") } else { t("Can't reach the reader? Type your password instead.") });
+        }
+    };
+    name();
+
+    let out: Rc<Cell<Option<bool>>> = Rc::default();
+    let answer = {
+        let (out, d) = (out.clone(), d.downgrade());
+        Rc::new(move |yes: bool| {
+            // The first one counts: a finger may match while the password is being checked.
+            if let Some(d) = d.upgrade().filter(|_| out.get().is_none()) {
+                out.set(Some(yes));
+                d.force_close();
+            }
+        })
+    };
+    let submit = {
+        let (m, row, go, error, answer, tries) = (model.clone(), row.downgrade(), go.downgrade(), error.downgrade(), answer.clone(), Rc::new(Cell::new(0)));
+        Rc::new(move || {
+            let (Some(row), Some(go), Some(error)) = (row.upgrade(), go.upgrade(), error.upgrade()) else { return };
+            if row.text().is_empty() || !row.is_sensitive() {
+                return;
+            }
+            let typed = zeroize::Zeroizing::new(row.text().to_string());
+            row.set_text("");
+            row.set_sensitive(false);
+            ui::busy(&go, "");
+            ui::set_note(&error, None);
+            let (m, answer, tries, by_pin, name) = (m.clone(), answer.clone(), tries.clone(), by_pin.clone(), name.clone());
+            glib::spawn_future_local(async move {
+                let wrong = if by_pin.get() {
+                    match m.check_pin(typed).await {
+                        Ok(()) => return answer(true),
+                        Err(0) => {
+                            by_pin.set(false);
+                            name();
+                            t("Too many wrong PINs. Use your password.").to_string()
+                        }
+                        Err(left) => tf("That PIN didn’t match. {n} tries left.", &[("n", &left)]),
+                    }
+                } else {
+                    match m.check_password(typed).await {
+                        Ok(()) => return answer(true),
+                        Err(PlaintextError::WrongPassword) => {
+                            tries.set(tries.get() + 1);
+                            if tries.get() >= TRIES {
+                                return answer(false);
+                            }
+                            t("That password didn't match. Try again.").to_string()
+                        }
+                        Err(e) => crate::model::error_text(&e),
+                    }
+                };
+                ui::unbusy(&go);
+                row.set_sensitive(true);
+                ui::set_note(&error, Some(&wrong));
+                row.grab_focus();
+            });
+        })
+    };
+    let s = submit.clone();
+    row.connect_entry_activated(move |_| s());
+    go.connect_clicked(move |_| submit());
+
+    let (d1, d2, m) = (d.downgrade(), d.downgrade(), model.clone());
     let v = Verify::start(
         move |t| {
             if let Some(d) = d1.upgrade() {
                 d.set_body(t);
             }
         },
-        move |r| {
-            *o.borrow_mut() = Some(r);
-            if let Some(d) = d2.upgrade() {
-                d.force_close();
+        move |r| match r {
+            Outcome::Matched => answer(true),
+            // The prompt stays, for the PIN or password. The reader may be gone: the next request then asks without it.
+            Outcome::Failed(text) => {
+                if let Some(d) = d2.upgrade() {
+                    d.set_body(&crate::fprint::reason(&text));
+                }
+                glib::spawn_future_local(async move {
+                    m.check_fingerprint().await;
+                });
             }
+            Outcome::Cancelled => {}
         },
     );
     chosen(w, &d).await;
     v.cancel();
-    let r = out.borrow_mut().take();
-    match r {
-        Some(Outcome::Matched) => Ok(()),
-        Some(Outcome::Failed(_)) => {
-            // The reader may be gone: the next request then asks without it.
-            model.check_fingerprint().await;
-            Err("The fingerprint check didn't pass, so Plaintext didn't allow it. Try again.".into())
-        }
+    match out.get() {
+        Some(true) => Ok(()),
         _ => Err("Plaintext didn't allow it.".into()),
     }
 }

@@ -4738,6 +4738,19 @@ impl PlaintextApp {
         Ok(r)
     }
 
+    /// Whether `password` is this open account's, before something only its owner may do. Asks the server for the key the
+    /// password wraps, which nothing on this device keeps, and signs nobody in. For the Linux app, whose fingerprint
+    /// reader has no system prompt with a password in it.
+    pub fn check_password(&self, account: String, secret_key: String, password: String) -> Res<()> {
+        let sk = SecretKey::parse(&secret_key)?;
+        let d = derive(&Zeroizing::new(password), &sk);
+        self.peek(&account, |s| {
+            let r = s.call::<AccountResponse>("GET", "/v1/account", None::<&()>).map_err(online_only)?;
+            let a = core::open_account(&s.account.id, &d.unlock_key, &r).map_err(|_| PlaintextError::WrongPassword)?;
+            if a.account_key == s.account.account_key { Ok(()) } else { Err(PlaintextError::WrongPassword) }
+        })
+    }
+
     /// Run `f` on one account's session without saving anything: for reads.
     fn peek<R>(&self, account: &str, f: impl FnOnce(&S) -> Res<R>) -> Res<R> {
         let a = self.acct(account)?;

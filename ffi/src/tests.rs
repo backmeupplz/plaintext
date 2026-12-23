@@ -2729,6 +2729,23 @@ fn pin_unlock() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// The password asked again while open: the server's word isn't taken for it, and a changed one counts at once.
+#[test]
+fn password_check() {
+    let url = server();
+    let (app, dir) = app();
+    let r = app.signup(url, "alice".into(), "pw".into(), Some("setup-code".into())).unwrap();
+    let (a, sk) = (r.account.id.clone(), r.secret_key.clone());
+    let check = |pw: &str| app.check_password(a.clone(), sk.clone(), pw.into());
+    assert!(check("pw").is_ok() && app.is_unlocked());
+    assert!(matches!(check("pw2"), Err(PlaintextError::WrongPassword)) && matches!(check(""), Err(PlaintextError::WrongPassword)));
+    app.change_password(a.clone(), sk.clone(), "pw".into(), "pw2".into()).unwrap();
+    assert!(matches!(check("pw"), Err(PlaintextError::WrongPassword)) && check("pw2").is_ok());
+    app.lock(false);
+    assert!(matches!(check("pw2"), Err(PlaintextError::Locked)));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// Unlocked again while it still waits: the unlock doesn't wait for it, and it's saved on the account as unlocked now,
 /// not over what that account saved meanwhile.
 #[test]

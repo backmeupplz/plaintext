@@ -3,7 +3,6 @@
 //! clipboard), the list's order, import and export, and the share links' page. Sharing and agents are in the sidebar.
 
 use crate::editor::{GenScope, generator};
-use crate::fprint::{Outcome, Verify};
 use crate::l10n::{self, t, tf};
 use crate::model::{ImportWatch, Model, NEW_VAULT, account_label, error_text, grouped, vault_key};
 use crate::onboarding::{KeyFinish, fingerprint_missing, key_step, onboarding};
@@ -743,10 +742,8 @@ fn account_page(d: &adw::PreferencesDialog, model: &Rc<Model>, k: &Known, refres
     let fill: Rc<RefCell<Option<Rc<dyn Fn()>>>> = Rc::default();
     let f2 = Rc::downgrade(&fill);
     let (m, kk, tv2, dd, r) = (model.clone(), k.clone(), tv.downgrade(), d.downgrade(), refresh.clone());
-    // A check or a code still up when the page goes: stopped and hidden with it.
-    let verify: Rc<RefCell<Option<Verify>>> = Rc::default();
     let keying = Rc::new(std::cell::Cell::new(false));
-    let (v2, k2) = (verify.clone(), keying.clone());
+    let k2 = keying.clone();
     *fill.borrow_mut() = Some(Rc::new(move || {
         let (Some(tv), Some(d), Some(f)) = (tv2.upgrade(), dd.upgrade(), f2.upgrade()) else { return };
         let again: Rc<dyn Fn()> = Rc::new(move || {
@@ -755,7 +752,7 @@ fn account_page(d: &adw::PreferencesDialog, model: &Rc<Model>, k: &Known, refres
                 g();
             }
         });
-        let c = account_content(&d, &m, &kk, &r, &again, &v2, &k2);
+        let c = account_content(&d, &m, &kk, &r, &again, &k2);
         tv.set_content(Some(&c));
         // The old content (the password row after an unlock) took the focus with it, and Escape with that.
         if tv.root().is_some_and(|w| w.focus().is_none_or(|f| !f.is_ancestor(&tv))) {
@@ -768,10 +765,6 @@ fn account_page(d: &adw::PreferencesDialog, model: &Rc<Model>, k: &Known, refres
     }
     let m = model.clone();
     let stop = Rc::new(move || {
-        // A fingerprint check left running keeps the reader from everything else.
-        if let Some(v) = verify.borrow_mut().take() {
-            v.cancel();
-        }
         // An unlock waiting for the security key ends here, or a later sign-in could finish it.
         if keying.take() {
             m.cancel_key_step();
@@ -785,15 +778,7 @@ fn account_page(d: &adw::PreferencesDialog, model: &Rc<Model>, k: &Known, refres
     page
 }
 
-fn account_content(
-    d: &adw::PreferencesDialog,
-    model: &Rc<Model>,
-    k: &Known,
-    refresh: &Rc<dyn Fn()>,
-    again: &Rc<dyn Fn()>,
-    verify: &Rc<RefCell<Option<Verify>>>,
-    keying: &Rc<std::cell::Cell<bool>>,
-) -> adw::PreferencesPage {
+fn account_content(d: &adw::PreferencesDialog, model: &Rc<Model>, k: &Known, refresh: &Rc<dyn Fn()>, again: &Rc<dyn Fn()>, keying: &Rc<std::cell::Cell<bool>>) -> adw::PreferencesPage {
     let page = adw::PreferencesPage::new();
     let info = model.account(&k.id);
     let who = group(t("Account"));
@@ -828,7 +813,7 @@ fn account_content(
         page.add(&unlock_group(model, k, refresh, again, keying));
     } else {
         page.add(&crate::team::group(model, k, again));
-        page.add(&device_group(model, k, verify));
+        page.add(&device_group(model, k));
         page.add(&crate::signin_keys::group_for(model, k));
         let g = group(t("Emergency Kit and password"));
         let kit = adw::ActionRow::new();
@@ -1201,8 +1186,8 @@ fn unlock_group(model: &Rc<Model>, k: &Known, refresh: &Rc<dyn Fn()>, again: &Rc
     g
 }
 
-/// Add a device: the sign-in code, after a fingerprint where there's a reader; it hides itself after a minute.
-fn device_group(model: &Rc<Model>, k: &Known, verify: &Rc<RefCell<Option<Verify>>>) -> adw::PreferencesGroup {
+/// Add a device: the sign-in code, after a fingerprint (or the PIN or password) where there's a reader; it hides itself after a minute.
+fn device_group(model: &Rc<Model>, k: &Known) -> adw::PreferencesGroup {
     let g = group(t("Add a device"));
     g.set_description(Some(&format!(
         "{}\n\n{}",
@@ -1301,20 +1286,11 @@ fn device_group(model: &Rc<Model>, k: &Known, verify: &Rc<RefCell<Option<Verify>
         })
     };
     // Whoever sits at an unlocked Plaintext mustn't hand the Secret Key out on their own: a finger first where there's
-    // a reader, as for the kit's code. `then` runs once it matched (or right away without a reader).
-    // Bumped by each check and by Scan: a check that was replaced (cancelled, or answering late) does nothing.
-    let current = Rc::new(std::cell::Cell::new(0u32));
+    // a reader (or the PIN or password), as for the kit's code. `then` runs once it matched, or right away without a reader.
     let gate: Rc<dyn Fn(&gtk::Widget, String, Rc<dyn Fn()>)> = {
-        let (m, verify, status, current) = (model.clone(), verify.clone(), status.downgrade(), current.clone());
+        let (m, status) = (model.clone(), status.downgrade());
         Rc::new(move |b, prompt, then| {
-            let n = current.get() + 1;
-            current.set(n);
-            // A check still waiting for the other purpose (Show the code, an earlier device) stops: a touch meant for
-            // this one mustn't answer that one. The next check waits for the reader to be let go.
-            if let Some(v) = verify.borrow_mut().take().filter(Verify::running) {
-                v.cancel();
-            }
-            let (m, verify, status, b, current) = (m.clone(), verify.clone(), status.clone(), b.downgrade(), current.clone());
+            let (m, status, b) = (m.clone(), status.clone(), b.downgrade());
             glib::spawn_future_local(async move {
                 // Not looked at yet, or fprintd didn't answer last time: ask now.
                 if m.fingerprint.get().is_none() {
@@ -1327,45 +1303,11 @@ fn device_group(model: &Rc<Model>, k: &Known, verify: &Rc<RefCell<Option<Verify>
                 if let Some(s) = status.upgrade() {
                     s.set_visible(false);
                 }
-                // Settings closed, the app locked or Scan chosen meanwhile: a check started now would hold the reader with
-                // nothing to stop it.
-                if m.locked.get() || !b.upgrade().is_some_and(|b| b.is_mapped()) || current.get() != n {
-                    return;
-                }
-                let Some(status) = status.upgrade() else { return };
+                // Settings closed or the app locked meanwhile, or a prompt is up already.
+                let Some(w) = b.upgrade().filter(|b| b.is_mapped() && !m.locked.get() && !crate::native::asking()).and_then(|b| b.root()).and_downcast::<adw::ApplicationWindow>() else { return };
                 // Only a definite no reader (or no finger) opens it without one: fprintd not answering keeps it gated.
-                if m.fingerprint.get() == Some(false) {
-                    return then();
-                }
-                status.set_visible(true);
-                status.set_text(&prompt);
-                let (s1, s2, m2, c1, c2) = (status.clone(), status.clone(), m.clone(), current.clone(), current.clone());
-                let started = Verify::start(
-                    move |t| {
-                        if c1.get() == n {
-                            s1.set_text(t)
-                        }
-                    },
-                    move |o| match o {
-                        _ if c2.get() != n => {}
-                        Outcome::Matched => {
-                            s2.set_visible(false);
-                            then()
-                        }
-                        Outcome::Failed(t) => {
-                            s2.set_text(&tf("{reason} Try again, or type the Secret Key from your Emergency Kit on the new device.", &[("reason", &crate::fprint::reason(&t))]));
-                            // Gone, the reader stops gating it (an error from fprintd doesn't count as gone).
-                            glib::spawn_future_local(async move {
-                                m2.check_fingerprint().await;
-                            });
-                        }
-                        Outcome::Cancelled => s2.set_visible(false),
-                    },
-                );
-                // The slot is the account page's, shared by every account's group: a check another one left running
-                // stops, or it would hold the reader and answer this prompt's touch.
-                if let Some(old) = verify.borrow_mut().replace(started).filter(Verify::running) {
-                    old.cancel();
+                if m.fingerprint.get() == Some(false) || crate::native::owner(&m, &w, &prompt).await {
+                    then();
                 }
             });
         })
@@ -1373,18 +1315,8 @@ fn device_group(model: &Rc<Model>, k: &Known, verify: &Rc<RefCell<Option<Verify>
     let g2 = gate.clone();
     show.connect_clicked(move |b| g2(b.upcast_ref(), t("Touch the fingerprint reader to show the code.").into(), reveal.clone()));
 
-    let (m, kk, st, v) = (model.clone(), k.clone(), status.downgrade(), verify.clone());
-    scan.connect_clicked(move |b| {
-        current.set(current.get() + 1);
-        if let Some(s) = st.upgrade() {
-            s.set_visible(false);
-        }
-        // Show the code's check, if it's waiting: a touch while pasting mustn't bring the Secret Key's code up.
-        if let Some(v) = v.borrow_mut().take().filter(Verify::running) {
-            v.cancel();
-        }
-        scan_new_device(b, &m, &kk, gate.clone());
-    });
+    let (m, kk) = (model.clone(), k.clone());
+    scan.connect_clicked(move |b| scan_new_device(b, &m, &kk, gate.clone()));
     g
 }
 

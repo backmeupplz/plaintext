@@ -878,6 +878,29 @@ impl Model {
         Ok(())
     }
 
+    /// The PIN, typed while the app is open. Err: the tries left; after the last the PIN opens nothing until the next
+    /// unlock with the password, as on the lock screen.
+    pub async fn check_pin(&self, pin: zeroize::Zeroizing<String>) -> Result<(), u32> {
+        let r = self.call(move |c| c.open_with_pin(pin.to_string())).await;
+        if r.sessions.is_some() { Ok(()) } else { Err(r.left) }
+    }
+
+    /// The password of any account open here: a finger opens them all alike.
+    pub async fn check_password(&self, password: zeroize::Zeroizing<String>) -> Result<(), PlaintextError> {
+        let ids: Vec<String> = self.accounts.borrow().iter().map(|a| a.id.clone()).collect();
+        let mut why = PlaintextError::WrongPassword;
+        for id in ids {
+            let Some(sk) = self.keys.secret_key(&id) else { continue };
+            let pw = password.clone();
+            match self.call(move |c| c.check_password(id, sk.to_string(), pw.to_string())).await {
+                Ok(()) => return Ok(()),
+                Err(PlaintextError::WrongPassword) => {}
+                Err(e) => why = e,
+            }
+        }
+        Err(why)
+    }
+
     /// After a fingerprint matched or the face check passed: open every account with a stored session.
     pub fn unlock_with_stored_sessions(self: &Rc<Self>) {
         self.open_sessions(None);
