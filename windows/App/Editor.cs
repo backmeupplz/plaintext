@@ -134,9 +134,9 @@ sealed class Editor
                     col.Children.Add(Spread(url, Icon(Symbol.Remove, L("Remove website"), () => { d = d with { Urls = [.. d.Urls.Where((_, j) => j != index)] }; Build(); }).Also(b => b.VerticalAlignment = VerticalAlignment.Bottom)));
                 }
                 col.Children.Add(Link(L("Add website"), () => { d = d with { Urls = [.. d.Urls, ""] }; Build(); }).Also(l => l.HorizontalAlignment = HorizontalAlignment.Left));
-                var exact = new CheckBox { Content = L("Fill only on these exact websites, not other subdomains of their sites"), IsChecked = d.ExactHost };
+                var exact = new CheckBox { Content = L("Fill only on this subdomain"), IsChecked = d.ExactHost };
                 exact.Click += (_, _) => d = d with { ExactHost = exact.IsChecked == true };
-                col.Children.Add(exact);
+                col.Children.Add(Col(0, exact, Muted(L("A login for app.example.com fills there and on anything under it, like www.app.example.com, but not on example.com."), 12)));
                 var scan = Secondary(L("Scan QR code"), () => _ = ScanOtp(), icon: Symbol.Camera);
                 scan.VerticalAlignment = VerticalAlignment.Bottom;
                 col.Children.Add(Spread(Field(L("One-time code"), d.Totp, x => d = d with { Totp = x }, L("Paste an otpauth:// link or the setup key"), mono: true), scan));

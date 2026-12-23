@@ -88,6 +88,7 @@ internal sealed partial class Model
         WipeOpened(); // left over if Plaintext was killed while unlocked (one an app still holds is tried again)
         Core = new PlaintextApp(Directory.CreateDirectory(Path.Combine(dir, "data")).FullName, device);
         Core.SetSiteIcons(Store.SiteIcons); // off in Rust until the app says
+        Ffi.SetNewLoginsExact(Store.NewExact);
         this.hello = hello;
         this.clipboard = clipboard;
         Known = Store.Known;

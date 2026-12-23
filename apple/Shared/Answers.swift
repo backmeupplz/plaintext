@@ -81,7 +81,7 @@ enum Answers {
         var d = itemTemplate(kind: "login")
         (d.title, d.username, d.password, d.notes) = (str("title"), str("username"), str("password"), str("notes"))
         d.urls = str("url").isEmpty ? [] : [str("url")]
-        d.exactHost = msg["exact"] as? Bool ?? true
+        d.exactHost = msg["exact"] as? Bool ?? AppGroup.newExact
         return d
     }
 

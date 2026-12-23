@@ -3462,6 +3462,15 @@ export function sealForKey(session_state, output, cred) {
 }
 
 /**
+ * Settings' *New logins fill only on their subdomain* (on until the page says): what `itemTemplate`, `itemFromTemplate`
+ * and `saveLogin` give a new login.
+ * @param {boolean} on
+ */
+export function setNewLoginsExact(on) {
+    wasm.setNewLoginsExact(on);
+}
+
+/**
  * An item's (JSON) private key as an OpenSSH file, without a passphrase.
  * @param {string} item
  * @returns {string | undefined}

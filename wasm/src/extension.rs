@@ -207,7 +207,7 @@ fn find<'a, T: AsyncTransport>(s: &'a Session<T>, vault: &str, id: &str) -> Resu
 }
 
 /// The username and password to fill into `page`, only if the item is saved
-/// for that site (or that exact host). The caller has already checked the page
+/// for that site (or that subdomain). The caller has already checked the page
 /// is the tab's top frame.
 pub fn fill<T: AsyncTransport>(s: &Session<T>, vault: &str, id: &str, page: &str) -> Result<Value, Error> {
     let (_, _, it) = find(s, vault, id)?;
@@ -245,7 +245,7 @@ pub async fn save_login<T: AsyncTransport>(s: &mut Session<T>, page: &str, usern
     Ok(json!({ "vault": vid.to_string(), "id": iid.to_string() }))
 }
 
-/// Offer a login only on its URLs' exact hosts (or again on their whole site).
+/// Offer a login only on its URLs' subdomains (or again on their whole site).
 pub async fn set_exact_host<T: AsyncTransport>(s: &mut Session<T>, vault: &str, id: &str, exact: bool) -> Result<(), Error> {
     let (vid, iid, it) = find(s, vault, id)?;
     if !writable(s, &s.vaults[&vid]) {
@@ -2860,6 +2860,13 @@ pub fn is_item_link(link: String) -> bool {
 #[wasm_bindgen(js_name = itemTemplate)]
 pub fn item_template(kind: String) -> String {
     serde_json::to_string(&core::item::template(&kind)).expect("serializable")
+}
+
+/// Settings' *New logins fill only on their subdomain* (on until the page says): what `itemTemplate`, `itemFromTemplate`
+/// and `saveLogin` give a new login.
+#[wasm_bindgen(js_name = setNewLoginsExact)]
+pub fn set_new_logins_exact(on: bool) {
+    core::item::set_new_logins_exact(on);
 }
 
 /// A new, empty item from someone's template (one of `vaults`' `templates`), as JSON.

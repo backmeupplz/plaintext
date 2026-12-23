@@ -11,6 +11,7 @@
     <string name="t_834eadb2daef">Una YubiKey o un’altra chiave FIDO2, tramite NFC o USB</string>
     <string name="t_e92a50e2ab01">Un tipo di elemento integrato ha già quel nome.</string>
     <string name="t_4e4f900a1f7f">Un dominio, un indirizzo IP o un nome Tailscale, con la porta se serve.</string>
+    <string name="t_c0da53bda341">Un login per app.example.com viene compilato lì e su tutto ciò che sta sotto, come www.app.example.com, ma non su example.com.</string>
     <string name="t_3692452127d8">Una password lunga e facile da ricordare</string>
     <string name="t_5a49c65e52fc">Una nuova sessione di {name} vuole aprire una cassaforte e prima chiede a te. Consentila solo se l’hai appena avviata tu, o se ti aspettavi che venisse eseguita ora.</string>
     <string name="t_df9c585996ea">Una nuova sessione di {name} vuole aprire {vault} e prima chiede a te. Consentila solo se l’hai appena avviata tu, o se ti aspettavi che venisse eseguita ora.</string>
@@ -291,12 +292,12 @@
     <string name="t_f29b0cde878b">Compila e ricorda</string>
     <string name="t_512cb39a3bd5">Compila in {name}</string>
     <string name="t_a92b3e05f033">Compila una volta</string>
-    <string name="t_7e1118694fbf">Compila solo su questi siti web esatti, non su altri sottodomini dei loro siti</string>
+    <string name="t_f6e779bbbcb3">Compila solo su questo sottodominio</string>
     <string name="t_f5407c9a3e18">Compila le password in app e browser</string>
     <string name="t_f4e10322b80d">Compilare questo login?</string>
     <string name="t_b1c9737f638b">Compilare {title}?</string>
-    <string name="t_37cc1a81e54d">Compila ovunque nei siti dei suoi siti web</string>
-    <string name="t_97f5edb1f4db">Compila solo sui suoi siti web esatti</string>
+    <string name="t_a7784b5ad1b2">Compila su ogni sottodominio del suo sito</string>
+    <string name="t_354c3887f869">Compila solo sul suo sottodominio</string>
     <string name="t_df251b06eefd">Trova</string>
     <string name="t_fed4c9053d8c">Impronta della chiave</string>
     <string name="t_bd76e4f3a38c">Prima completa l’accesso a Plaintext.</string>
@@ -528,6 +529,7 @@
     <string name="t_0be966cac2e9">Non modifica né elimina mai un elemento</string>
     <string name="t_d200d92a331a">Nuovo agente</string>
     <string name="t_4a91d6da8265">Nuovo elemento</string>
+    <string name="t_00df5eeb7566">Compila i nuovi login solo sul loro sottodominio</string>
     <string name="t_d43bded873fb">Nuovo proprietario</string>
     <string name="t_d850ee188c7c">Nuova password</string>
     <string name="t_90b8afc8b2b7">Nuovi codici di recupero</string>
@@ -1162,6 +1164,7 @@
     <string name="t_01708aeb7ff2">Ciò che il pagamento del team copre. Per scendere sotto il numero di persone nel team, rimuovi prima qualcuno.</string>
     <string name="t_a009861d0ec6">Cosa mostra il link</string>
     <string name="t_89e185c01d0d">Il suo contenuto sparisce per sempre. Le password che hai salvato restano nelle tue casseforti.</string>
+    <string name="t_be07fc13c43e">Quando si blocca questo dispositivo</string>
     <string name="t_45dda0cb4d44">Dove sono le tue casseforti?</string>
     <string name="t_991367efc145">Dove finisce</string>
     <string name="t_478155808b4c">Quale vuoi tenere?</string>
@@ -1176,6 +1179,7 @@
     <string name="t_89f79d7869ed">Senza cassaforte</string>
     <string name="t_b973401ca0d1">Senza https, chiunque sulla tua rete può vedere quale server usi.</string>
     <string name="t_d26d55c7f815">Parole</string>
+    <string name="t_c76b21fdf251">Puoi cambiarlo per ogni login. Quelli che hai già restano come sono.</string>
     <string name="t_1173bad8af74">Puoi importare di nuovo questo file.</string>
     <string name="t_06c1371aa49c">Ora puoi solo leggere {name}, quindi queste modifiche su questo dispositivo non possono essere inviate.</string>
     <string name="t_6c6cd4313bc8">Ora puoi solo leggere {name}, quindi queste modifiche su questo dispositivo non possono essere inviate:</string>

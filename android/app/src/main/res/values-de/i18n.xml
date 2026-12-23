@@ -11,6 +11,7 @@
     <string name="t_834eadb2daef">Ein YubiKey oder ein anderer FIDO2-Schlüssel, über NFC oder USB</string>
     <string name="t_e92a50e2ab01">Eine integrierte Art von Einträgen heißt schon so.</string>
     <string name="t_4e4f900a1f7f">Eine Domain, eine IP-Adresse oder ein Tailscale-Name, bei Bedarf mit Port.</string>
+    <string name="t_c0da53bda341">Ein Login für app.example.com wird dort und auf allem darunter ausgefüllt, etwa www.app.example.com, aber nicht auf example.com.</string>
     <string name="t_3692452127d8">Ein langes, einprägsames Passwort</string>
     <string name="t_5a49c65e52fc">Eine neue Sitzung von {name} möchte einen Tresor öffnen und fragt dich zuerst. Erlaube sie nur, wenn du sie gerade selbst gestartet hast oder erwartet hast, dass sie jetzt läuft.</string>
     <string name="t_df9c585996ea">Eine neue Sitzung von {name} möchte {vault} öffnen und fragt dich zuerst. Erlaube sie nur, wenn du sie gerade selbst gestartet hast oder erwartet hast, dass sie jetzt läuft.</string>
@@ -291,12 +292,12 @@
     <string name="t_f29b0cde878b">Ausfüllen und merken</string>
     <string name="t_512cb39a3bd5">In {name} ausfüllen</string>
     <string name="t_a92b3e05f033">Einmal ausfüllen</string>
-    <string name="t_7e1118694fbf">Nur genau auf diesen Websites ausfüllen, nicht auf anderen Subdomains</string>
+    <string name="t_f6e779bbbcb3">Nur auf dieser Subdomain ausfüllen</string>
     <string name="t_f5407c9a3e18">Passwörter in Apps und Browsern ausfüllen</string>
     <string name="t_f4e10322b80d">Dieses Login ausfüllen?</string>
     <string name="t_b1c9737f638b">{title} ausfüllen?</string>
-    <string name="t_37cc1a81e54d">Füllt überall auf den Domains seiner Websites aus</string>
-    <string name="t_97f5edb1f4db">Füllt nur auf genau seinen Websites aus</string>
+    <string name="t_a7784b5ad1b2">Füllt auf jeder Subdomain seiner Website aus</string>
+    <string name="t_354c3887f869">Füllt nur auf seiner Subdomain aus</string>
     <string name="t_df251b06eefd">Suchen</string>
     <string name="t_fed4c9053d8c">Schlüssel-Fingerabdruck</string>
     <string name="t_bd76e4f3a38c">Schließ zuerst die Anmeldung bei Plaintext ab.</string>
@@ -528,6 +529,7 @@
     <string name="t_0be966cac2e9">Ändert oder löscht nie einen Eintrag</string>
     <string name="t_d200d92a331a">Neuer Agent</string>
     <string name="t_4a91d6da8265">Neuer Eintrag</string>
+    <string name="t_00df5eeb7566">Neue Logins nur auf ihrer Subdomain ausfüllen</string>
     <string name="t_d43bded873fb">Neuer Eigentümer</string>
     <string name="t_d850ee188c7c">Neues Passwort</string>
     <string name="t_90b8afc8b2b7">Neue Wiederherstellungscodes</string>
@@ -1162,6 +1164,7 @@
     <string name="t_01708aeb7ff2">Wofür die Zahlung für das Team reicht. Um unter die Zahl der Personen im Team zu gehen, entferne zuerst jemanden.</string>
     <string name="t_a009861d0ec6">Was der Link zeigt</string>
     <string name="t_89e185c01d0d">Was darin steht, ist endgültig weg. Passwörter, die du gespeichert hast, bleiben in deinen Tresoren.</string>
+    <string name="t_be07fc13c43e">Wenn dieses Gerät gesperrt wird</string>
     <string name="t_45dda0cb4d44">Wo sind deine Tresore?</string>
     <string name="t_991367efc145">Ziel</string>
     <string name="t_478155808b4c">Welchen möchtest du behalten?</string>
@@ -1176,6 +1179,7 @@
     <string name="t_89f79d7869ed">Ohne Tresor</string>
     <string name="t_b973401ca0d1">Ohne https kann jeder in deinem Netzwerk sehen, welchen Server du verwendest.</string>
     <string name="t_d26d55c7f815">Wörter</string>
+    <string name="t_c76b21fdf251">Du kannst das für jedes Login ändern. Vorhandene Logins bleiben, wie sie sind.</string>
     <string name="t_1173bad8af74">Du kannst diese Datei erneut importieren.</string>
     <string name="t_06c1371aa49c">Du kannst {name} jetzt nur noch lesen, deshalb können diese Änderungen auf diesem Gerät nicht gesendet werden.</string>
     <string name="t_6c6cd4313bc8">Du kannst {name} jetzt nur noch lesen, deshalb können diese Änderungen auf diesem Gerät nicht gesendet werden:</string>

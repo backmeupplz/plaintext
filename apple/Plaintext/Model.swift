@@ -100,7 +100,9 @@ struct EditorRequest: Identifiable {
 }
 
 enum Prefs {
+    /// 0: as soon as Plaintext is left; `onDeviceLock`: no idle time, only when this device locks.
     static let autoLockMinutes = "autoLockMinutes"
+    static let onDeviceLock = -1
     static let clipboardSeconds = "clipboardSeconds"
     static let linkPage = "linkPage"
     static let biometrics = "biometrics"
@@ -139,7 +141,8 @@ enum Prefs {
         for k in [autoLockMinutes, clipboardSeconds, linkPage, biometrics, hideOnShare, recentServers, breachCheck, sortRecent, quickAccessKey, keepRunning, lockOnClose, siteIcons] {
             UserDefaults.standard.removeObject(forKey: k)
         }
-        for k in [AppGroup.offerLogins, AppGroup.signInAutomatically] { AppGroup.defaults.removeObject(forKey: k) }
+        for k in [AppGroup.offerLogins, AppGroup.signInAutomatically, AppGroup.newExactKey] { AppGroup.defaults.removeObject(forKey: k) }
+        AppGroup.applyNewExact()
         #if os(macOS)
         HotKey.apply() // the default shortcut again
         SSHAgent.shared.reset()
@@ -380,6 +383,7 @@ final class AppModel: ObservableObject {
         let dir = AppModel.dataDirectory()
         core = PlaintextApp(dir: dir.path, device: Device.name)
         core.setSiteIcons(on: UserDefaults.standard.bool(forKey: Prefs.siteIcons)) // off in Rust until the app says
+        AppGroup.applyNewExact()
         icons = SiteIcons(core: core)
         known = AppGroup.accounts
         // Kept in the app's own defaults before the extensions needed them.

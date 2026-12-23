@@ -376,6 +376,28 @@ try {
   await page.getByLabel('Sort by recently changed').uncheck()
   await nav('All items').click()
   check(true, 'Sort by recently changed puts the last change first')
+  // How new logins fill (Settings): on their own subdomain only, until it's turned off there; and no choice of locking only
+  // with the device, which the page hears of only with Lock when you lock the screen on.
+  const startsOn = async (on) => {
+    await page.getByRole('button', { name: /New item/ }).first().click()
+    const box = ed.getByLabel('Fill only on this subdomain')
+    const ok = (await box.isChecked()) === on && (await ed.getByText('A login for app.example.com fills there').isVisible())
+    if (on) await shot(page, '05-subdomain')
+    await page.getByRole('button', { name: 'Cancel' }).click()
+    await page.locator('form.editor').waitFor({ state: 'detached' })
+    return ok
+  }
+  const newExact = async (on) => {
+    await page.getByRole('button', { name: 'Settings', exact: true }).click()
+    await page.getByLabel('New logins fill only on their subdomain').setChecked(on)
+    await page.getByText('Saved.').first().waitFor()
+    if (!on) check(!(await page.locator('.settings option', { hasText: 'When this device locks' }).count()), 'Settings offers no lock the page can’t hear of'), await shot(page, '05-settings')
+    await nav('All items').click()
+  }
+  check(await startsOn(true), 'a new login starts on its own subdomain only, and says what that means')
+  await newExact(false)
+  check(await startsOn(false), 'turned off in Settings, a new login starts on its whole site')
+  await newExact(true)
   // The list's edge drags, and the width is remembered (UI.md "List width").
   const paneWidth = () => page.locator('.pane').evaluate((p) => Math.round(p.getBoundingClientRect().width))
   const narrow = await paneWidth()

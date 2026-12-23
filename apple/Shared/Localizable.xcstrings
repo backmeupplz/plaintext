@@ -1180,6 +1180,137 @@
         }
       }
     },
+    "A login for app.example.com fills there and on anything under it, like www.app.example.com, but not on example.com.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تُملأ بيانات تسجيل الدخول الخاصة بـ app.example.com عليه وعلى كل ما يندرج تحته، مثل www.app.example.com، لكن ليس على example.com."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Login für app.example.com wird dort und auf allem darunter ausgefüllt, etwa www.app.example.com, aber nicht auf example.com."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una credencial de app.example.com se rellena ahí y en todo lo que cuelga de ese subdominio, como www.app.example.com, pero no en example.com."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un identifiant pour app.example.com se remplit sur ce sous-domaine et sur tout ce qui se trouve en dessous, comme www.app.example.com, mais pas sur example.com."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "app.example.com का लॉगिन वहां और उसके नीचे के हर सबडोमेन पर भरता है, जैसे www.app.example.com, लेकिन example.com पर नहीं।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Info masuk untuk app.example.com diisi di sana dan di semua yang ada di bawahnya, seperti www.app.example.com, tetapi tidak di example.com."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un login per app.example.com viene compilato lì e su tutto ciò che sta sotto, come www.app.example.com, ma non su example.com."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "app.example.comのログインは、そことその下（www.app.example.comなど）で入力されます。example.comでは入力されません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "app.example.com의 로그인 정보는 그곳과 www.app.example.com처럼 그 아래에 있는 모든 곳에서 채워지지만, example.com에서는 채워지지 않아요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Een login voor app.example.com wordt daar ingevuld en op alles wat eronder valt, zoals www.app.example.com, maar niet op example.com."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dane logowania do app.example.com są wypełniane tam i wszędzie poniżej, na przykład w www.app.example.com, ale nie w example.com."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um login de app.example.com é preenchido ali e em tudo o que está abaixo dele, como www.app.example.com, mas não em example.com."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uma credencial de app.example.com é preenchida aí e em tudo o que está abaixo, como www.app.example.com, mas não em example.com."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Логин для app.example.com заполняется там и на всём, что ниже, например на www.app.example.com, но не на example.com."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En inloggning för app.example.com fylls i där och på allt under den, som www.app.example.com, men inte på example.com."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ข้อมูลเข้าสู่ระบบของ app.example.com จะป้อนที่นั่นและทุกอย่างที่อยู่ภายใต้ เช่น www.app.example.com แต่ไม่ป้อนบน example.com"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "app.example.com için kaydedilen giriş bilgisi orada ve onun altındaki her yerde (örneğin www.app.example.com) doldurulur, ancak example.com üzerinde doldurulmaz."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Логін для app.example.com заповнюється там і на всьому, що нижче, наприклад на www.app.example.com, але не на example.com."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thông tin đăng nhập cho app.example.com được điền ở đó và trên mọi tên miền bên dưới, như www.app.example.com, nhưng không điền trên example.com."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "app.example.com 的登录信息会在该域名及其下级域名（如 www.app.example.com）上填充，但不会在 example.com 上填充。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "app.example.com 的登入資料會在該網域及其下層網域（例如 www.app.example.com）上填入，但不會在 example.com 上填入。"
+          }
+        }
+      }
+    },
     "A long, memorable password": {
       "extractionState": "manual",
       "localizations": {
@@ -41291,133 +41422,133 @@
         }
       }
     },
-    "Fill only on these exact websites, not other subdomains of their sites": {
+    "Fill only on this subdomain": {
       "extractionState": "manual",
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "الملء على هذه المواقع بالضبط فقط، لا على النطاقات الفرعية الأخرى لمواقعها"
+            "value": "الملء على هذا النطاق الفرعي فقط"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nur genau auf diesen Websites ausfüllen, nicht auf anderen Subdomains"
+            "value": "Nur auf dieser Subdomain ausfüllen"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rellenar solo en estos sitios web exactos, no en otros subdominios de sus sitios"
+            "value": "Rellenar solo en este subdominio"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Remplir uniquement sur ces sites web exacts, pas sur les autres sous-domaines de leurs sites"
+            "value": "Remplir uniquement sur ce sous-domaine"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "सिर्फ़ इन्हीं वेबसाइट पर भरें, उनकी साइट के दूसरे सबडोमेन पर नहीं"
+            "value": "सिर्फ़ इसी सबडोमेन पर भरें"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Isi hanya di situs web persis ini, bukan di subdomain lain dari situsnya"
+            "value": "Isi hanya di subdomain ini"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Compila solo su questi siti web esatti, non su altri sottodomini dei loro siti"
+            "value": "Compila solo su questo sottodominio"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "これらのウェブサイトと完全に一致する場合だけ入力し、同じサイトのほかのサブドメインでは入力しない"
+            "value": "このサブドメインでのみ入力"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "정확히 이 웹사이트에서만 채우고, 같은 사이트의 다른 하위 도메인에서는 채우지 않기"
+            "value": "이 하위 도메인에서만 채우기"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alleen invullen op precies deze websites, niet op andere subdomeinen van hun sites"
+            "value": "Alleen invullen op dit subdomein"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wypełniaj tylko na dokładnie tych stronach, nie w innych subdomenach tych witryn"
+            "value": "Wypełniaj tylko w tej subdomenie"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Preencher só nesses sites exatos, não em outros subdomínios deles"
+            "value": "Preencher só neste subdomínio"
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Preencher só nestes sites exatos, não noutros subdomínios dos mesmos"
+            "value": "Preencher só neste subdomínio"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Заполнять только на этих сайтах, а не на других поддоменах"
+            "value": "Заполнять только на этом поддомене"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fyll bara i på exakt de här webbplatserna, inte på andra underdomäner"
+            "value": "Fyll bara i på den här underdomänen"
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "ป้อนเฉพาะบนเว็บไซต์เหล่านี้ตรงตัวเท่านั้น ไม่รวมโดเมนย่อยอื่นของเว็บไซต์"
+            "value": "ป้อนเฉพาะบนโดเมนย่อยนี้"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Yalnızca tam olarak bu web sitelerinde doldur, sitelerinin diğer alt alan adlarında değil"
+            "value": "Yalnızca bu alt alan adında doldur"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Заповнювати лише на цих вебсайтах, а не на інших субдоменах їхніх сайтів"
+            "value": "Заповнювати лише на цьому субдомені"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chỉ điền trên đúng các trang web này, không điền trên tên miền phụ khác của chúng"
+            "value": "Chỉ điền trên tên miền phụ này"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "仅在这些网址上填充，不包括其所在网站的其他子域名"
+            "value": "仅在此子域名上填充"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "只在這些完全相符的網站上填入，不包括同一網站的其他子網域"
+            "value": "只在這個子網域上填入"
           }
         }
       }
@@ -42208,137 +42339,6 @@
         }
       }
     },
-    "Fills anywhere on its websites' sites": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يملأ في أي مكان ضمن نطاقات مواقعه"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Füllt überall auf den Domains seiner Websites aus"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rellena en cualquier parte de los sitios de sus sitios web"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Remplit partout sur les sites de ses sites web"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "अपनी वेबसाइट की साइटों पर कहीं भी भरता है"
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mengisi di mana saja pada situs dari situs webnya"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Compila ovunque nei siti dei suoi siti web"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ウェブサイトと同じサイト内のどこでも入力"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "이 웹사이트의 사이트 어디서나 채움"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vult overal in op de sites van deze websites"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wypełnia wszędzie w witrynach tych stron"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Preenche em qualquer parte dos sites destes endereços"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Preenche em qualquer parte dos sites destes endereços"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Заполняется везде на этих сайтах"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fylls i på alla underdomäner till sina webbplatser"
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ป้อนได้ทุกที่ในเว็บไซต์ของรายการ รวมโดเมนย่อย"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Web sitelerinin tüm alt alan adlarında doldurulur"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Заповнюється на всіх субдоменах своїх вебсайтів"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Điền trên mọi tên miền phụ của các trang web của mục"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在其网址所在网站的任意子域名上填充"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "可在其網站的任何子網域上填入"
-          }
-        }
-      }
-    },
     "Fills in logins and passkeys.": {
       "extractionState": "manual",
       "localizations": {
@@ -42470,133 +42470,264 @@
         }
       }
     },
-    "Fills only on its exact websites": {
+    "Fills on every subdomain of its site": {
       "extractionState": "manual",
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "يملأ على مواقعه بالضبط فقط"
+            "value": "يملأ على كل النطاقات الفرعية لموقعه"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Füllt nur auf genau seinen Websites aus"
+            "value": "Füllt auf jeder Subdomain seiner Website aus"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rellena solo en sus sitios web exactos"
+            "value": "Rellena en todos los subdominios de su sitio"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Remplit uniquement sur ses sites web exacts"
+            "value": "Remplit sur tous les sous-domaines de son site"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "सिर्फ़ अपनी सटीक वेबसाइट पर भरता है"
+            "value": "अपनी साइट के हर सबडोमेन पर भरता है"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hanya mengisi di situs web persisnya"
+            "value": "Mengisi di setiap subdomain situsnya"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Compila solo sui suoi siti web esatti"
+            "value": "Compila su ogni sottodominio del suo sito"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ウェブサイトと完全に一致する場合だけ入力"
+            "value": "サイトのすべてのサブドメインで入力"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "정확히 이 웹사이트에서만 채움"
+            "value": "사이트의 모든 하위 도메인에서 채움"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vult alleen in op precies deze websites"
+            "value": "Vult in op elk subdomein van de site"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wypełnia tylko na dokładnie tych stronach"
+            "value": "Wypełnia w każdej subdomenie swojej witryny"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Preenche só nestes sites exatos"
+            "value": "Preenche em todos os subdomínios do site"
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Preenche só nestes sites exatos"
+            "value": "Preenche em todos os subdomínios do site"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Заполняется только на этих сайтах"
+            "value": "Заполняется на всех поддоменах своего сайта"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fylls bara i på exakt sina webbplatser"
+            "value": "Fylls i på alla underdomäner till sin webbplats"
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "ป้อนเฉพาะบนเว็บไซต์ของรายการตรงตัวเท่านั้น"
+            "value": "ป้อนบนทุกโดเมนย่อยของเว็บไซต์"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Yalnızca tam olarak kendi web sitelerinde doldurulur"
+            "value": "Sitesinin tüm alt alan adlarında doldurulur"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Заповнюється лише на своїх вебсайтах"
+            "value": "Заповнюється на всіх субдоменах свого сайту"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chỉ điền trên đúng các trang web của mục"
+            "value": "Điền trên mọi tên miền phụ của trang web"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "仅在其网址上填充"
+            "value": "在其网站的所有子域名上填充"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "只在完全相符的網站上填入"
+            "value": "在其網站的所有子網域上填入"
+          }
+        }
+      }
+    },
+    "Fills only on its subdomain": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يملأ على نطاقه الفرعي فقط"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Füllt nur auf seiner Subdomain aus"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rellena solo en su subdominio"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remplit uniquement sur son sous-domaine"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "सिर्फ़ अपने सबडोमेन पर भरता है"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hanya mengisi di subdomainnya"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compila solo sul suo sottodominio"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "そのサブドメインでのみ入力"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "해당 하위 도메인에서만 채움"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vult alleen in op het eigen subdomein"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wypełnia tylko w swojej subdomenie"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preenche só no próprio subdomínio"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preenche só no seu subdomínio"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заполняется только на своём поддомене"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fylls bara i på sin underdomän"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ป้อนเฉพาะบนโดเมนย่อยของรายการ"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yalnızca kendi alt alan adında doldurulur"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заповнюється лише на своєму субдомені"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chỉ điền trên tên miền phụ của mục"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅在其子域名上填充"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只在其子網域上填入"
           }
         }
       }
@@ -73564,6 +73695,137 @@
           "stringUnit": {
             "state": "translated",
             "value": "新增項目"
+          }
+        }
+      }
+    },
+    "New logins fill only on their subdomain": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ملء بيانات تسجيل الدخول الجديدة على نطاقها الفرعي فقط"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neue Logins nur auf ihrer Subdomain ausfüllen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rellenar las credenciales nuevas solo en su subdominio"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remplir les nouveaux identifiants uniquement sur leur sous-domaine"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "नए लॉगिन सिर्फ़ उनके सबडोमेन पर भरें"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Isi info masuk baru hanya di subdomainnya"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compila i nuovi login solo sul loro sottodominio"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新しいログインをそのサブドメインでのみ入力"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "새 로그인 정보를 해당 하위 도메인에서만 채우기"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nieuwe logins alleen invullen op hun subdomein"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wypełniaj nowe dane logowania tylko w ich subdomenie"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preencher logins novos só no subdomínio deles"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preencher credenciais novas só no respetivo subdomínio"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заполнять новые логины только на их поддомене"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fyll bara i nya inloggningar på deras underdomän"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ป้อนข้อมูลเข้าสู่ระบบใหม่เฉพาะบนโดเมนย่อยของรายการ"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yeni giriş bilgilerini yalnızca kendi alt alan adında doldur"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заповнювати нові логіни лише на їхньому субдомені"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chỉ điền thông tin đăng nhập mới trên tên miền phụ của chúng"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新的登录信息仅在其子域名上填充"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新的登入資料只在其子網域上填入"
           }
         }
       }
@@ -165710,6 +165972,137 @@
         }
       }
     },
+    "When this device locks": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عندما يُقفل هذا الجهاز"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wenn dieses Gerät gesperrt wird"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuando se bloquee este dispositivo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quand cet appareil se verrouille"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "यह डिवाइस लॉक होने पर"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saat perangkat ini terkunci"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quando si blocca questo dispositivo"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このデバイスがロックされたとき"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 기기가 잠길 때"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Als dit apparaat wordt vergrendeld"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gdy to urządzenie się zablokuje"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quando este dispositivo bloquear"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quando este dispositivo bloquear"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Когда блокируется это устройство"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "När den här enheten låses"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "เมื่ออุปกรณ์นี้ล็อก"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu cihaz kilitlendiğinde"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Коли блокується цей пристрій"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Khi thiết bị này khóa"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此设备锁定时"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這台裝置鎖定時"
+          }
+        }
+      }
+    },
     "Where are your vaults?": {
       "extractionState": "manual",
       "localizations": {
@@ -167540,6 +167933,137 @@
           "stringUnit": {
             "state": "translated",
             "value": "你已經有同名的安全金鑰。"
+          }
+        }
+      }
+    },
+    "You can change it for each login. Logins you already have stay as they are.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يمكنك تغيير ذلك لكل بيانات تسجيل دخول على حدة. وتبقى بيانات تسجيل الدخول الموجودة لديك كما هي."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du kannst das für jedes Login ändern. Vorhandene Logins bleiben, wie sie sind."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puedes cambiarlo en cada credencial. Las que ya tienes se quedan como están."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous pouvez changer ce réglage pour chaque identifiant. Ceux que vous avez déjà restent tels quels."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "आप इसे हर लॉगिन के लिए बदल सकते हैं। आपके मौजूदा लॉगिन जैसे हैं वैसे ही रहते हैं।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anda dapat mengubahnya untuk setiap info masuk. Info masuk yang sudah ada tetap seperti semula."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puoi cambiarlo per ogni login. Quelli che hai già restano come sono."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ログインごとに変更できます。既存のログインはそのままです。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "로그인 정보마다 바꿀 수 있어요. 이미 있는 로그인 정보는 그대로 유지돼요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je kunt dit per login wijzigen. Logins die je al hebt, blijven zoals ze zijn."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Możesz to zmienić osobno dla każdych danych logowania. Te, które już masz, pozostają bez zmian."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você pode mudar isso em cada login. Os logins que você já tem ficam como estão."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pode alterar isto em cada credencial. As que já tem ficam como estão."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это можно изменить для каждого логина. Уже сохранённые логины останутся как есть."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du kan ändra det för varje inloggning. De inloggningar du redan har förblir som de är."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "คุณเปลี่ยนได้สำหรับข้อมูลเข้าสู่ระบบแต่ละรายการ รายการที่คุณมีอยู่แล้วจะคงเดิม"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bunu her giriş bilgisi için değiştirebilirsiniz. Mevcut giriş bilgileriniz olduğu gibi kalır."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Це можна змінити для кожного логіна. Уже збережені логіни залишаться без змін."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bạn có thể thay đổi cho từng thông tin đăng nhập. Những thông tin đăng nhập bạn đã có vẫn giữ nguyên."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你可以为每条登录信息单独更改。已有的登录信息保持不变。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你可以為每筆登入資料個別變更。現有的登入資料維持不變。"
           }
         }
       }

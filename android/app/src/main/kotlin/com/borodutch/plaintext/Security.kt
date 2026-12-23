@@ -76,6 +76,7 @@ class Vault(private val context: Context) {
         }
 
     // ----- Settings -----
+    /** 0: as soon as Plaintext is left; [ON_DEVICE_LOCK]: no idle time, only when the screen turns off. */
     var autoLockMinutes: Int
         get() = prefs.getInt("autoLockMinutes", 10)
         set(v) = prefs.edit().putInt("autoLockMinutes", v).apply()
@@ -94,6 +95,10 @@ class Vault(private val context: Context) {
     var sortRecent: Boolean
         get() = prefs.getBoolean("sortRecent", false)
         set(v) = prefs.edit().putBoolean("sortRecent", v).apply()
+    /** A new login starts with "Fill only on this subdomain" on. */
+    var newExact: Boolean
+        get() = prefs.getBoolean("newExact", true)
+        set(v) = prefs.edit().putBoolean("newExact", v).apply()
     /** Settings' "Website icons": each site's own icon, asked from that site (DESIGN.md "Website icons"). */
     var siteIcons: Boolean
         get() = prefs.getBoolean("siteIcons", true)
@@ -336,6 +341,7 @@ class Vault(private val context: Context) {
     }
 
     companion object {
+        const val ON_DEVICE_LOCK = -1
         private const val DEVICE = "plaintext.device"
         private const val BIO = "plaintext.biometric"
         /** Prefs keys of a stored session: sealed under the device key too, and as 0.1.5 and earlier kept it. */

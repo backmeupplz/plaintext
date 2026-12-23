@@ -11,6 +11,7 @@
     <string name="t_834eadb2daef">YubiKey या कोई दूसरी FIDO2 कुंजी, NFC या USB से</string>
     <string name="t_e92a50e2ab01">आइटम के एक बिल्ट-इन प्रकार का यही नाम है।</string>
     <string name="t_4e4f900a1f7f">डोमेन, IP पता या Tailscale नाम, ज़रूरत हो तो पोर्ट के साथ।</string>
+    <string name="t_c0da53bda341">app.example.com का लॉगिन वहां और उसके नीचे के हर सबडोमेन पर भरता है, जैसे www.app.example.com, लेकिन example.com पर नहीं।</string>
     <string name="t_3692452127d8">लंबा, आसानी से याद रहने वाला पासवर्ड</string>
     <string name="t_5a49c65e52fc">{name} का एक नया सेशन कोई वॉल्ट खोलना चाहता है और पहले आपसे पूछ रहा है। इसे तभी अनुमति दें जब आपने इसे अभी-अभी शुरू किया हो, या आप उम्मीद कर रहे थे कि यह अभी चलेगा।</string>
     <string name="t_df9c585996ea">{name} का एक नया सेशन {vault} खोलना चाहता है और पहले आपसे पूछ रहा है। इसे तभी अनुमति दें जब आपने इसे अभी-अभी शुरू किया हो, या आप उम्मीद कर रहे थे कि यह अभी चलेगा।</string>
@@ -291,12 +292,12 @@
     <string name="t_f29b0cde878b">भरें और याद रखें</string>
     <string name="t_512cb39a3bd5">{name} में भरें</string>
     <string name="t_a92b3e05f033">एक बार भरें</string>
-    <string name="t_7e1118694fbf">सिर्फ़ इन्हीं वेबसाइट पर भरें, उनकी साइट के दूसरे सबडोमेन पर नहीं</string>
+    <string name="t_f6e779bbbcb3">सिर्फ़ इसी सबडोमेन पर भरें</string>
     <string name="t_f5407c9a3e18">ऐप और ब्राउज़र में पासवर्ड भरें</string>
     <string name="t_f4e10322b80d">यह लॉगिन भरें?</string>
     <string name="t_b1c9737f638b">{title} भरें?</string>
-    <string name="t_37cc1a81e54d">अपनी वेबसाइट की साइटों पर कहीं भी भरता है</string>
-    <string name="t_97f5edb1f4db">सिर्फ़ अपनी सटीक वेबसाइट पर भरता है</string>
+    <string name="t_a7784b5ad1b2">अपनी साइट के हर सबडोमेन पर भरता है</string>
+    <string name="t_354c3887f869">सिर्फ़ अपने सबडोमेन पर भरता है</string>
     <string name="t_df251b06eefd">ढूंढें</string>
     <string name="t_fed4c9053d8c">कुंजी फ़िंगरप्रिंट</string>
     <string name="t_bd76e4f3a38c">पहले Plaintext में साइन इन पूरा करें।</string>
@@ -528,6 +529,7 @@
     <string name="t_0be966cac2e9">कभी कोई आइटम नहीं बदलता या मिटाता</string>
     <string name="t_d200d92a331a">नया एजेंट</string>
     <string name="t_4a91d6da8265">नया आइटम</string>
+    <string name="t_00df5eeb7566">नए लॉगिन सिर्फ़ उनके सबडोमेन पर भरें</string>
     <string name="t_d43bded873fb">नया मालिक</string>
     <string name="t_d850ee188c7c">नया पासवर्ड</string>
     <string name="t_90b8afc8b2b7">नए रिकवरी कोड</string>
@@ -1162,6 +1164,7 @@
     <string name="t_01708aeb7ff2">टीम के भुगतान से क्या मिलता है। इसमें मौजूद लोगों से कम सीटों पर जाने के लिए पहले किसी को हटाएं।</string>
     <string name="t_a009861d0ec6">लिंक में क्या दिखेगा</string>
     <string name="t_89e185c01d0d">इसमें जो कुछ है, वह हमेशा के लिए मिट जाएगा। आपके सेव किए गए पासवर्ड आपके वॉल्ट में बने रहेंगे।</string>
+    <string name="t_be07fc13c43e">यह डिवाइस लॉक होने पर</string>
     <string name="t_45dda0cb4d44">आपके वॉल्ट कहां हैं?</string>
     <string name="t_991367efc145">यह कहां जाएगा</string>
     <string name="t_478155808b4c">आप किसे रखना चाहते हैं?</string>
@@ -1176,6 +1179,7 @@
     <string name="t_89f79d7869ed">बिना वॉल्ट के</string>
     <string name="t_b973401ca0d1">https के बिना, आपके नेटवर्क पर कोई भी देख सकता है कि आप कौन-सा सर्वर इस्तेमाल करते हैं।</string>
     <string name="t_d26d55c7f815">शब्द</string>
+    <string name="t_c76b21fdf251">आप इसे हर लॉगिन के लिए बदल सकते हैं। आपके मौजूदा लॉगिन जैसे हैं वैसे ही रहते हैं।</string>
     <string name="t_1173bad8af74">आप यह फ़ाइल फिर से इंपोर्ट कर सकते हैं।</string>
     <string name="t_06c1371aa49c">अब आप {name} को सिर्फ़ पढ़ सकते हैं, इसलिए इस डिवाइस के ये बदलाव भेजे नहीं जा सकते।</string>
     <string name="t_6c6cd4313bc8">अब आप {name} को सिर्फ़ पढ़ सकते हैं, इसलिए इस डिवाइस के ये बदलाव भेजे नहीं जा सकते:</string>

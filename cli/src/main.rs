@@ -602,10 +602,11 @@ struct Fields {
     import_key: Option<std::path::PathBuf>,
     #[arg(long)]
     url: Vec<String>,
-    /// Fill in this login only on its websites' exact hosts (`www.` aside), as new logins do
+    /// Fill in this login only on its websites' subdomains and what's under them (app.example.com and
+    /// www.app.example.com, not example.com), as new logins do
     #[arg(long, overrides_with = "any_subdomain")]
     exact_websites: bool,
-    /// Fill it in anywhere on its websites' sites, their subdomains too
+    /// Fill it in anywhere on its websites' sites, on every subdomain
     #[arg(long)]
     any_subdomain: bool,
     /// Add it to Favorites
@@ -1984,7 +1985,7 @@ fn run(cli: Cli) -> Res<()> {
                 None => s.default_vault()?,
             };
             let kind = fields.kind.as_deref().unwrap_or(if fields.import_key.is_some() || fields.key_type.is_some() { "ssh_key" } else { "login" });
-            // The kind's fields, as the apps' editors start it (a login fills only on its exact websites).
+            // The kind's fields, as the apps' editors start it (a login fills only on its own subdomain).
             let mut item = Item { title, created: now_ms(), updated: now_ms(), ..new_of_kind(&s, &vid, kind)? };
             chosen_password(&s, &vid, &fields)?;
             apply_fields(&mut item, &fields)?;

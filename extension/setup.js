@@ -27,6 +27,7 @@ async function refresh() {
   servers = st.accounts.map((a) => a.server)
   $('lock').value = String(st.lockMinutes)
   $('clip').value = String(st.clipboardSeconds)
+  $('new-exact').checked = st.newExact
   $('accounts').replaceChildren(
     ...(st.accounts.length
       ? st.accounts.map((a, i) => {
@@ -422,7 +423,20 @@ $('clip').addEventListener('change', () => {
 })
 // Chrome and Edge tell the background when the screen locks (background.js, chrome.idle); Firefox may not, nor Chromium
 // on a Linux desktop without the screensaver D-Bus service (sway, Hyprland), so there it is not promised.
-$('locks').textContent = FIREFOX || /Linux/.test(navigator.userAgent) ? t('Plaintext also locks when you quit the browser.') : `${t('Plaintext also locks when you quit the browser.')} ${t('Plaintext also locks when you lock the screen.')}`
+const tellsLock = !FIREFOX && !/Linux/.test(navigator.userAgent)
+$('lock').replaceChildren(
+  ...[1, 5, 10, 30, 60, 240].map((m) => el('option', { value: m }, m < 60 ? t('After {n} minutes', { n: m }) : t('After {n} hours', { n: m / 60 }))),
+  ...(tellsLock ? [el('option', { value: -1 }, t('When this device locks'))] : []),
+)
+$('locks').textContent = !tellsLock ? t('Plaintext also locks when you quit the browser.') : `${t('Plaintext also locks when you quit the browser.')} ${t('Plaintext also locks when you lock the screen.')}`
+
+$('new-exact').addEventListener('change', () => {
+  $('new-exact-msg').textContent = ''
+  ask('settings', { newExact: $('new-exact').checked }).catch((x) => {
+    $('new-exact-msg').textContent = explain(x)
+    $('new-exact').checked = !$('new-exact').checked
+  })
+})
 
 $('lock').addEventListener('change', () => {
   $('lock-msg').textContent = ''

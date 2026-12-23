@@ -80,6 +80,7 @@ import uniffi.plaintext_ffi.defaultLinkPage
 import uniffi.plaintext_ffi.isPairingCode
 import uniffi.plaintext_ffi.passwordStrength
 import uniffi.plaintext_ffi.serverInfo
+import uniffi.plaintext_ffi.setNewLoginsExact
 
 /** A settings row: icon, title, optional detail, chevron. */
 @Composable
@@ -98,12 +99,15 @@ fun NavRow(title: String, detail: String? = null, icon: ImageVector? = null, onC
 }
 
 @Composable
-fun SwitchRow(title: String, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+fun SwitchRow(title: String, checked: Boolean, enabled: Boolean = true, note: String? = null, onChange: (Boolean) -> Unit) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onChange).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(title, color = if (enabled) P.fg else P.muted, modifier = Modifier.weight(1f))
+        Column(Modifier.weight(1f).padding(vertical = if (note == null) 0.dp else 8.dp)) {
+            Text(title, color = if (enabled) P.fg else P.muted)
+            if (note != null) Text(note, color = P.muted, style = MaterialTheme.typography.bodySmall)
+        }
         Switch(checked, null, enabled = enabled)
     }
 }
@@ -147,6 +151,8 @@ fun SettingsScreen() {
                 var recent by remember { mutableStateOf(model.vault.sortRecent) }
                 SwitchRow(t("Sort by recently changed"), recent) { recent = it; model.vault.sortRecent = it; model.reload() }
                 // Off deletes every account's icons, so not while only accounts added on the lock screen are open.
+                var exact by remember { mutableStateOf(model.vault.newExact) }
+                SwitchRow(t("New logins fill only on their subdomain"), exact, enabled = !model.restricted, note = t("You can change it for each login. Logins you already have stay as they are.")) { exact = it; model.vault.newExact = it; setNewLoginsExact(it) }
                 SwitchRow(t("Website icons"), model.siteIcons, enabled = !model.restricted) { model.useSiteIcons(it) }
                 Text(t("Get each site's icon from the site. Those sites, and your network, can see which ones you have accounts with."),
                     color = P.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp))
@@ -268,7 +274,7 @@ fun SecurityScreen() {
         Column(m.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (!open) Note(restricted, P.muted)
             Group {
-                ChoiceRow(t("Auto-lock"), autoLock, listOf(0 to t("Immediately"), 1 to t("After 1 minute"), 5 to t("After 5 minutes"), 10 to t("After 10 minutes"), 60 to t("After 1 hour"), 480 to t("After 8 hours")), open) {
+                ChoiceRow(t("Auto-lock"), autoLock, listOf(0 to t("Immediately"), 1 to t("After 1 minute"), 5 to t("After 5 minutes"), 10 to t("After 10 minutes"), 60 to t("After 1 hour"), 480 to t("After 8 hours"), Vault.ON_DEVICE_LOCK to t("When this device locks")), open) {
                     autoLock = it; model.vault.autoLockMinutes = it
                 }
                 // Off while a change is stored: turning it on makes the biometric key, which can take seconds.

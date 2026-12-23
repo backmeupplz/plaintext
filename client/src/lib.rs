@@ -271,7 +271,7 @@ pub fn account_login(server: &str, username: &str, password: &str, secret_key: &
         username: username.into(),
         password: password.into(),
         urls: vec![server.into()],
-        // Only on the server's own host, never elsewhere on its site (the landing page, a blog).
+        // Only on the server's own host (and under it), never elsewhere on its site (the landing page, a blog).
         exact_host: true,
         sections: vec![Section { title: String::new(), fields: vec![field] }],
         created: now_ms(),
@@ -1101,7 +1101,7 @@ impl<T: AsyncTransport> Session<T> {
         let origin = page.split(['?', '#']).next().unwrap_or(page);
         let origin = origin.match_indices('/').nth(2).map_or(origin, |(i, _)| &origin[..i]);
         let now = now_ms();
-        let it = Item { kind: "login".into(), title: host, username: username.into(), password: password.into(), urls: vec![origin.into()], exact_host: true, created: now, updated: now, ..Default::default() };
+        let it = Item { kind: "login".into(), title: host, username: username.into(), password: password.into(), urls: vec![origin.into()], exact_host: plaintext_core::item::new_logins_exact(), created: now, updated: now, ..Default::default() };
         Ok((self.default_vault()?, plaintext_core::new_item_id(), it, true))
     }
 

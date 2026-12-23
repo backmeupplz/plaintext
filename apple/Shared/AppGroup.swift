@@ -12,6 +12,11 @@ enum AppGroup {
     /// account picker in login fields, and Sign in automatically. Both on unless turned off.
     static let offerLogins = "offerLogins"
     static let signInAutomatically = "signInAutomatically"
+    /// A new login starts with *Fill only on this subdomain* on, saved from AutoFill and Safari too. On unless turned off.
+    static let newExactKey = "newExact"
+    static var newExact: Bool { defaults.object(forKey: newExactKey) as? Bool ?? true }
+    /// Rust makes the new logins: each process says the setting as it starts, and before it saves one.
+    static func applyNewExact() { setNewLoginsExact(on: newExact) }
 
     /// The shared container when it's available, else this app's own Application Support.
     static func dataDirectory() -> URL {

@@ -11,6 +11,7 @@
     <string name="t_834eadb2daef">YubiKey lub inny klucz FIDO2, przez NFC lub USB</string>
     <string name="t_e92a50e2ab01">Wbudowany rodzaj elementów ma już taką nazwę.</string>
     <string name="t_4e4f900a1f7f">Domena, adres IP lub nazwa w Tailscale, z portem, jeśli jest potrzebny.</string>
+    <string name="t_c0da53bda341">Dane logowania do app.example.com są wypełniane tam i wszędzie poniżej, na przykład w www.app.example.com, ale nie w example.com.</string>
     <string name="t_3692452127d8">Długie hasło łatwe do zapamiętania</string>
     <string name="t_5a49c65e52fc">Nowa sesja agenta {name} chce otworzyć sejf i najpierw pyta Cię o zgodę. Zezwól tylko wtedy, gdy przed chwilą ją uruchomiono albo spodziewasz się, że działa właśnie teraz.</string>
     <string name="t_df9c585996ea">Nowa sesja agenta {name} chce otworzyć sejf {vault} i najpierw pyta Cię o zgodę. Zezwól tylko wtedy, gdy przed chwilą ją uruchomiono albo spodziewasz się, że działa właśnie teraz.</string>
@@ -301,12 +302,12 @@
     <string name="t_f29b0cde878b">Wypełnij i zapamiętaj</string>
     <string name="t_512cb39a3bd5">Wypełnij w {name}</string>
     <string name="t_a92b3e05f033">Wypełnij raz</string>
-    <string name="t_7e1118694fbf">Wypełniaj tylko na dokładnie tych stronach, nie w innych subdomenach tych witryn</string>
+    <string name="t_f6e779bbbcb3">Wypełniaj tylko w tej subdomenie</string>
     <string name="t_f5407c9a3e18">Wypełniaj hasła w aplikacjach i przeglądarkach</string>
     <string name="t_f4e10322b80d">Wypełnić te dane logowania?</string>
     <string name="t_b1c9737f638b">Wypełnić „{title}”?</string>
-    <string name="t_37cc1a81e54d">Wypełnia wszędzie w witrynach tych stron</string>
-    <string name="t_97f5edb1f4db">Wypełnia tylko na dokładnie tych stronach</string>
+    <string name="t_a7784b5ad1b2">Wypełnia w każdej subdomenie swojej witryny</string>
+    <string name="t_354c3887f869">Wypełnia tylko w swojej subdomenie</string>
     <string name="t_df251b06eefd">Znajdź</string>
     <string name="t_fed4c9053d8c">Odcisk klucza</string>
     <string name="t_bd76e4f3a38c">Najpierw dokończ logowanie do Plaintext.</string>
@@ -552,6 +553,7 @@
     <string name="t_0be966cac2e9">Nigdy nie zmienia ani nie usuwa elementów</string>
     <string name="t_d200d92a331a">Nowy agent</string>
     <string name="t_4a91d6da8265">Nowy element</string>
+    <string name="t_00df5eeb7566">Wypełniaj nowe dane logowania tylko w ich subdomenie</string>
     <string name="t_d43bded873fb">Nowy właściciel</string>
     <string name="t_d850ee188c7c">Nowe hasło</string>
     <string name="t_90b8afc8b2b7">Nowe kody odzyskiwania</string>
@@ -1218,6 +1220,7 @@
     <string name="t_01708aeb7ff2">Za tyle płaci zespół. Aby zejść poniżej liczby osób w zespole, najpierw kogoś usuń.</string>
     <string name="t_a009861d0ec6">Co pokazuje link</string>
     <string name="t_89e185c01d0d">Jej zawartość zniknie na zawsze. Zapisane hasła zostaną w Twoich sejfach.</string>
+    <string name="t_be07fc13c43e">Gdy to urządzenie się zablokuje</string>
     <string name="t_45dda0cb4d44">Gdzie są Twoje sejfy?</string>
     <string name="t_991367efc145">Dokąd trafi</string>
     <string name="t_478155808b4c">Który chcesz zachować?</string>
@@ -1232,6 +1235,7 @@
     <string name="t_89f79d7869ed">Bez sejfu</string>
     <string name="t_b973401ca0d1">Bez https każdy w Twojej sieci może zobaczyć, z którego serwera korzystasz.</string>
     <string name="t_d26d55c7f815">Słowa</string>
+    <string name="t_c76b21fdf251">Możesz to zmienić osobno dla każdych danych logowania. Te, które już masz, pozostają bez zmian.</string>
     <string name="t_1173bad8af74">Możesz zaimportować ten plik ponownie.</string>
     <string name="t_06c1371aa49c">Możesz teraz tylko odczytywać sejf {name}, więc tych zmian z tego urządzenia nie można wysłać.</string>
     <string name="t_6c6cd4313bc8">Możesz teraz tylko odczytywać sejf {name}, więc tych zmian z tego urządzenia nie można wysłać:</string>

@@ -172,7 +172,7 @@ fun ItemEditor(r: Route.Edit) {
                             trailing = { IconButton(onClick = { d = d.copy(urls = d.urls.filterIndexed { j, _ -> j != i }) }) { Icon(Icons.Rounded.RemoveCircleOutline, t("Remove website"), tint = P.muted) } })
                     }
                     TextButton(onClick = { d = d.copy(urls = d.urls + "") }) { Icon(Icons.Rounded.Add, null); Spacer(Modifier.size(6.dp)); Text(t("Add website")) }
-                    SwitchRow(t("Fill only on these exact websites, not other subdomains of their sites"), d.exactHost) { d = d.copy(exactHost = it) }
+                    SwitchRow(t("Fill only on this subdomain"), d.exactHost, note = t("A login for app.example.com fills there and on anything under it, like www.app.example.com, but not on example.com.")) { d = d.copy(exactHost = it) }
                     Field(
                         t("One-time code"), d.totp, { d = d.copy(totp = it) }, kind = Input.Secret, placeholder = t("Paste an otpauth:// link or the setup key"),
                         trailing = { IconButton(onClick = { scanning = true }) { Icon(Icons.Rounded.QrCodeScanner, t("Scan QR code"), tint = P.accent) } },

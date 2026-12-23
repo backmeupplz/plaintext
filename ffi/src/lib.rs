@@ -651,7 +651,7 @@ pub struct ItemData {
     pub username: String,
     pub password: String,
     pub urls: Vec<String>,
-    /// Fill only on the websites' exact hosts, not the rest of their sites
+    /// Fill only on the websites' hosts and the subdomains under them, not the rest of their sites
     /// (on in `item_template`).
     pub exact_host: bool,
     pub totp: String,
@@ -1450,6 +1450,13 @@ pub fn session_id(token: String) -> String {
 #[uniffi::export]
 pub fn item_template(kind: String) -> ItemData {
     item_data(&core::item::template(&kind))
+}
+
+/// Settings' *New logins fill only on their subdomain* (on until the app says): what `item_template`, `item_from_template`
+/// and `save_login` give a new login.
+#[uniffi::export]
+pub fn set_new_logins_exact(on: bool) {
+    core::item::set_new_logins_exact(on);
 }
 
 /// A new item from someone's template, empty.

@@ -5,9 +5,10 @@
 //! By default a login matches every page on the same site: the registrable
 //! domain, or eTLD+1 (`accounts.google.com` and `mail.google.com` share
 //! `google.com`; `a.github.io` and `b.github.io` don't, since `github.io` is a
-//! public suffix). An item can ask for its exact host instead (`Item::exact_host`,
-//! on for new logins), where `www.` still counts as the same host within the same
-//! site (`www.github.io` is not `github.io`).
+//! public suffix). An item can ask for its own subdomain instead (`Item::exact_host`,
+//! on for new logins unless Settings says otherwise): its host and every host under it,
+//! never one above or beside it. A `www.` never counts as a subdomain of its own within
+//! the same site (`www.github.io` is not `github.io`). The path never matters.
 
 use std::collections::HashMap;
 use std::sync::OnceLock;
@@ -131,15 +132,19 @@ pub fn matches(saved: &str, page: &str, exact_host: bool) -> bool {
     if !web(&p_scheme) || !web(&s_scheme) || (p_scheme == "http" && s_scheme != "http") {
         return false;
     }
-    if exact_host {
-        return bare(&s_host) == bare(&p_host) && s_port == p_port;
-    }
     let (site_s, own) = split(&s_host);
+    // Both ways, never past the site: `github.io` is above `a.github.io`, but that's someone else's.
+    if site_s != site(&p_host) {
+        return false;
+    }
+    let (s, p) = (bare(&s_host), bare(&p_host));
+    let under = |a: &str, b: &str| a.strip_suffix(b).is_some_and(|r| r.is_empty() || r.ends_with('.'));
+    if exact_host {
+        return under(p, s) && s_port == p_port;
+    }
     // On a site whose hosts are each someone's own, a login goes to its host and the hosts above and below it, never
     // to a sibling: one tailnet service's login isn't another's.
-    let (s, p) = (bare(&s_host), bare(&p_host));
-    let near = || s == p || s.strip_suffix(p).is_some_and(|r| r.ends_with('.')) || p.strip_suffix(s).is_some_and(|r| r.ends_with('.'));
-    site_s == site(&p_host) && (!own || near())
+    !own || under(p, s) || under(s, p)
 }
 
 /// A host without its leading `www.`, unless that changes the site:
@@ -187,10 +192,33 @@ mod tests {
         assert!(!matches("https://xbooks.tail1.ts.net", "https://books.tail1.ts.net", false));
         assert!(!matches("https://google.com.evil.com", "https://google.com", false));
         assert!(!matches("https://google.com", "https://google.com.evil.com", false));
-        // Exact host: subdomains and other ports don't count.
-        assert!(matches("https://login.example.com", "https://login.example.com:443/a", true));
-        assert!(!matches("https://login.example.com", "https://www.example.com", true));
-        assert!(!matches("https://example.com", "https://example.com:8443", true));
+        // Its subdomain only: that host and every one under it, whatever the path; none above or beside it, and no other port.
+        for (saved, page, on) in [
+            ("https://app.example.com/signin", "https://app.example.com:443/a?b#c", true),
+            ("https://app.example.com", "https://www.app.example.com/", true),
+            ("https://app.example.com", "https://eu.west.app.example.com/", true),
+            ("https://app.example.com", "https://example.com/", false),
+            ("https://app.example.com", "https://www.example.com/", false),
+            ("https://app.example.com", "https://login.example.com/", false),
+            ("https://app.example.com", "https://myapp.example.com/", false),
+            ("https://app.example.com", "https://app.example.com.evil.com/", false),
+            ("https://app.example.com", "https://app.example.com:8443/", false),
+            ("https://app.example.com", "http://app.example.com/", false),
+            ("https://example.com", "https://www.example.com/", true),
+            ("https://example.com", "https://login.example.com/", true),
+            ("https://www.example.com", "https://login.example.com/", true),
+            ("https://example.com", "https://notexample.com/", false),
+            ("https://example.com", "https://example.com:8443/", false),
+            // Never past the site: what's under a public suffix is someone else's.
+            ("https://github.io", "https://a.github.io/", false),
+            ("https://co.uk", "https://example.co.uk/", false),
+            ("https://a.github.io", "https://x.a.github.io/", true),
+            // Nor is an IP address or a single name the end of another.
+            ("http://1.10", "http://192.168.1.10/", false),
+            ("http://localhost:3000", "http://app.localhost:3000/", false),
+        ] {
+            assert_eq!(matches(saved, page, true), on, "{saved} on {page}");
+        }
         // An https login never goes to a plain http page; an http one goes to both.
         assert!(!matches("https://example.com", "http://example.com", false));
         assert!(matches("http://192.168.1.1", "http://192.168.1.1/login", false));

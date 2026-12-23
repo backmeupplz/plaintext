@@ -11,6 +11,7 @@
     <string name="t_834eadb2daef">透過 NFC 或 USB 連接的 YubiKey 或其他 FIDO2 金鑰</string>
     <string name="t_e92a50e2ab01">內建的項目類型已使用該名稱。</string>
     <string name="t_4e4f900a1f7f">網域、IP 位址或 Tailscale 名稱，需要時請加上連接埠。</string>
+    <string name="t_c0da53bda341">app.example.com 的登入資料會在該網域及其下層網域（例如 www.app.example.com）上填入，但不會在 example.com 上填入。</string>
     <string name="t_3692452127d8">一組長又好記的密碼</string>
     <string name="t_5a49c65e52fc">{name} 的一個新工作階段想要開啟一個保險庫，並先向你確認。只有在你剛啟動它，或預期它現在會執行時，才允許。</string>
     <string name="t_df9c585996ea">{name} 的一個新工作階段想要開啟 {vault}，並先向你確認。只有在你剛啟動它，或預期它現在會執行時，才允許。</string>
@@ -286,12 +287,12 @@
     <string name="t_f29b0cde878b">填入並記住</string>
     <string name="t_512cb39a3bd5">填入到 {name}</string>
     <string name="t_a92b3e05f033">只填入這一次</string>
-    <string name="t_7e1118694fbf">只在這些完全相符的網站上填入，不包括同一網站的其他子網域</string>
+    <string name="t_f6e779bbbcb3">只在這個子網域上填入</string>
     <string name="t_f5407c9a3e18">在應用程式和瀏覽器中填入密碼</string>
     <string name="t_f4e10322b80d">要填入這筆登入資料嗎？</string>
     <string name="t_b1c9737f638b">要填入「{title}」嗎？</string>
-    <string name="t_37cc1a81e54d">可在其網站的任何子網域上填入</string>
-    <string name="t_97f5edb1f4db">只在完全相符的網站上填入</string>
+    <string name="t_a7784b5ad1b2">在其網站的所有子網域上填入</string>
+    <string name="t_354c3887f869">只在其子網域上填入</string>
     <string name="t_df251b06eefd">尋找</string>
     <string name="t_fed4c9053d8c">金鑰指紋</string>
     <string name="t_bd76e4f3a38c">請先完成 Plaintext 的登入。</string>
@@ -516,6 +517,7 @@
     <string name="t_0be966cac2e9">絕不變更或刪除項目</string>
     <string name="t_d200d92a331a">新增代理程式</string>
     <string name="t_4a91d6da8265">新增項目</string>
+    <string name="t_00df5eeb7566">新的登入資料只在其子網域上填入</string>
     <string name="t_d43bded873fb">新的擁有者</string>
     <string name="t_d850ee188c7c">新密碼</string>
     <string name="t_90b8afc8b2b7">新的復原碼</string>
@@ -1134,6 +1136,7 @@
     <string name="t_01708aeb7ff2">團隊付費所購買的席位數。若要少於目前的人數，請先移除成員。</string>
     <string name="t_a009861d0ec6">連結顯示的內容</string>
     <string name="t_89e185c01d0d">其中的內容會永久消失。你儲存的密碼仍在保險庫中。</string>
+    <string name="t_be07fc13c43e">這台裝置鎖定時</string>
     <string name="t_45dda0cb4d44">你的保險庫在哪裡？</string>
     <string name="t_991367efc145">匯入位置</string>
     <string name="t_478155808b4c">你想保留哪一個？</string>
@@ -1148,6 +1151,7 @@
     <string name="t_89f79d7869ed">不屬於任何保險庫</string>
     <string name="t_b973401ca0d1">不使用 https 的話，你網路上的任何人都能看到你使用哪台伺服器。</string>
     <string name="t_d26d55c7f815">單字</string>
+    <string name="t_c76b21fdf251">你可以為每筆登入資料個別變更。現有的登入資料維持不變。</string>
     <string name="t_1173bad8af74">你可以再次匯入這個檔案。</string>
     <string name="t_06c1371aa49c">你現在只能讀取 {name}，所以這台裝置上的這些變更無法送出。</string>
     <string name="t_6c6cd4313bc8">你現在只能讀取 {name}，所以這台裝置上的以下變更無法送出：</string>

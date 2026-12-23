@@ -277,7 +277,8 @@ final class Bridge: ObservableObject {
             ["key": k.id, "server": k.server, "username": k.username, "unlocked": open && model?.account(k.id) != nil]
         }
         // `newLogin` and `words`: this app adds logins and makes passphrases for the popup (an older one doesn't).
-        return ["native": true, "accounts": accounts, "unlock": "Unlock with Plaintext", "newLogin": true, "words": true, "usernames": true]
+        // `newExact`: how its New login starts *Fill only on this subdomain*.
+        return ["native": true, "accounts": accounts, "unlock": "Unlock with Plaintext", "newLogin": true, "newExact": AppGroup.newExact, "words": true, "usernames": true]
     }
 
     /// The app unlocked, after bringing up its window if it's locked; the lock generation it's unlocked in.

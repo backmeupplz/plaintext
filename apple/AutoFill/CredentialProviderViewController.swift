@@ -175,6 +175,7 @@ final class AutoFillModel: ObservableObject {
 
     init(context: ASCredentialProviderExtensionContext) {
         self.context = context
+        AppGroup.applyNewExact()
     }
 
     func unlock() async {

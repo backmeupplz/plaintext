@@ -199,8 +199,22 @@ enum Guard {
     private static var started = false
     private static var autoLock: Int { UserDefaults.standard.integer(forKey: Prefs.autoLockMinutes) }
     /// No touch, typing or click for this long locks. "Immediately" locks on
-    /// leaving the app, and after a minute without use while in it.
-    static var idleLimit: TimeInterval { Double(max(autoLock, 1) * 60) }
+    /// leaving the app, and after a minute without use while in it. "When this device locks" has no such time on a Mac,
+    /// which says when it locks; iOS may not (`slept`), so there 8 hours, the longest choice, locks all the same.
+    static var idleLimit: TimeInterval {
+        #if os(macOS)
+        if autoLock == Prefs.onDeviceLock { return .infinity }
+        #endif
+        return Double((autoLock == Prefs.onDeviceLock ? 480 : max(autoLock, 1)) * 60)
+    }
+
+    #if os(iOS)
+    /// How long this device has been asleep since it started: it sleeps only with its screen off. A suspended app isn't
+    /// told that the device locked (`protectedDataWillBecomeUnavailable`), so on its return this tells.
+    /// (In Double: read one after the other, the second clock can be ahead on a device that never slept.)
+    private static var slept: TimeInterval { (Double(clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)) - Double(clock_gettime_nsec_np(CLOCK_UPTIME_RAW))) / 1e9 }
+    private static var sleptAtLeaving = slept
+    #endif
 
     static func start(_ model: AppModel) {
         guard !started else { return }
@@ -221,9 +235,17 @@ enum Guard {
         Approvals.start(model)
         #if os(iOS)
         // Not while the browser shows the approval page for a security key (`external`, once).
-        on(UIApplication.didEnterBackgroundNotification) { _ in if autoLock == 0 && !model.external { model.lock() } }
+        on(UIApplication.didEnterBackgroundNotification) { _ in
+            sleptAtLeaving = slept
+            if autoLock == 0 && !model.external { model.lock() }
+        }
         // Time away counts as time without use.
-        on(UIApplication.willEnterForegroundNotification) { _ in model.external = false; Activity.check(); model.refreshAutoFill(again: true) }
+        on(UIApplication.willEnterForegroundNotification) { _ in
+            model.external = false
+            if autoLock == Prefs.onDeviceLock && slept - sleptAtLeaving > 1 { model.lock() }
+            Activity.check()
+            model.refreshAutoFill(again: true)
+        }
         on(UIApplication.protectedDataWillBecomeUnavailableNotification) { _ in model.lock() }
         // The app switcher snapshot shows nothing, onboarding (the Secret Key) included.
         on(UIScene.willDeactivateNotification) { n in PrivacyCover.set(n.object as? UIWindowScene, true) }

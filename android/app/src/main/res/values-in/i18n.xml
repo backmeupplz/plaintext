@@ -11,6 +11,7 @@
     <string name="t_834eadb2daef">YubiKey atau kunci FIDO2 lain, melalui NFC atau USB</string>
     <string name="t_e92a50e2ab01">Jenis item bawaan sudah memakai nama itu.</string>
     <string name="t_4e4f900a1f7f">Domain, alamat IP, atau nama Tailscale, beserta port jika diperlukan.</string>
+    <string name="t_c0da53bda341">Info masuk untuk app.example.com diisi di sana dan di semua yang ada di bawahnya, seperti www.app.example.com, tetapi tidak di example.com.</string>
     <string name="t_3692452127d8">Kata sandi panjang yang mudah diingat</string>
     <string name="t_5a49c65e52fc">Sesi baru {name} ingin membuka brankas dan meminta izin Anda dulu. Izinkan hanya jika Anda baru saja memulainya, atau memang mengharapkannya berjalan sekarang.</string>
     <string name="t_df9c585996ea">Sesi baru {name} ingin membuka {vault} dan meminta izin Anda dulu. Izinkan hanya jika Anda baru saja memulainya, atau memang mengharapkannya berjalan sekarang.</string>
@@ -286,12 +287,12 @@
     <string name="t_f29b0cde878b">Isi dan ingat</string>
     <string name="t_512cb39a3bd5">Isi ke {name}</string>
     <string name="t_a92b3e05f033">Isi sekali ini</string>
-    <string name="t_7e1118694fbf">Isi hanya di situs web persis ini, bukan di subdomain lain dari situsnya</string>
+    <string name="t_f6e779bbbcb3">Isi hanya di subdomain ini</string>
     <string name="t_f5407c9a3e18">Isi kata sandi di aplikasi dan browser</string>
     <string name="t_f4e10322b80d">Isi info masuk ini?</string>
     <string name="t_b1c9737f638b">Isi {title}?</string>
-    <string name="t_37cc1a81e54d">Mengisi di mana saja pada situs dari situs webnya</string>
-    <string name="t_97f5edb1f4db">Hanya mengisi di situs web persisnya</string>
+    <string name="t_a7784b5ad1b2">Mengisi di setiap subdomain situsnya</string>
+    <string name="t_354c3887f869">Hanya mengisi di subdomainnya</string>
     <string name="t_df251b06eefd">Cari</string>
     <string name="t_fed4c9053d8c">Sidik jari kunci</string>
     <string name="t_bd76e4f3a38c">Selesaikan proses masuk ke Plaintext terlebih dahulu.</string>
@@ -516,6 +517,7 @@
     <string name="t_0be966cac2e9">Tidak pernah mengubah atau menghapus item</string>
     <string name="t_d200d92a331a">Agen baru</string>
     <string name="t_4a91d6da8265">Item baru</string>
+    <string name="t_00df5eeb7566">Isi info masuk baru hanya di subdomainnya</string>
     <string name="t_d43bded873fb">Pemilik baru</string>
     <string name="t_d850ee188c7c">Kata sandi baru</string>
     <string name="t_90b8afc8b2b7">Kode pemulihan baru</string>
@@ -1134,6 +1136,7 @@
     <string name="t_01708aeb7ff2">Yang dibayar untuk tim ini. Keluarkan seseorang terlebih dahulu untuk mengurangi jumlah di bawah jumlah anggota tim.</string>
     <string name="t_a009861d0ec6">Yang ditampilkan tautan</string>
     <string name="t_89e185c01d0d">Isinya hilang selamanya. Kata sandi yang Anda simpan tetap ada di brankas Anda.</string>
+    <string name="t_be07fc13c43e">Saat perangkat ini terkunci</string>
     <string name="t_45dda0cb4d44">Di mana brankas Anda?</string>
     <string name="t_991367efc145">Tujuan impor</string>
     <string name="t_478155808b4c">Mana yang ingin Anda simpan?</string>
@@ -1148,6 +1151,7 @@
     <string name="t_89f79d7869ed">Tanpa brankas</string>
     <string name="t_b973401ca0d1">Tanpa https, siapa pun di jaringan Anda dapat melihat server mana yang Anda pakai.</string>
     <string name="t_d26d55c7f815">Kata</string>
+    <string name="t_c76b21fdf251">Anda dapat mengubahnya untuk setiap info masuk. Info masuk yang sudah ada tetap seperti semula.</string>
     <string name="t_1173bad8af74">Anda dapat mengimpor file ini lagi.</string>
     <string name="t_06c1371aa49c">Kini Anda hanya dapat membaca {name}, jadi perubahan ini di perangkat ini tidak dapat dikirim.</string>
     <string name="t_6c6cd4313bc8">Kini Anda hanya dapat membaca {name}, jadi perubahan berikut di perangkat ini tidak dapat dikirim:</string>

@@ -13,9 +13,10 @@
 //             under its PRF output, as the extension keeps them (DESIGN "Security keys"))
 //   local:<key>  this device's vault and keyring copies, sealed with the Account Key
 //   generated:<key>  the account's history of generated passwords and usernames, sealed the same way (lib/generated.js)
-//   settings  {lockMinutes, clipboardSeconds, lockWithScreen, breachCheck, sortRecent}  (breachCheck: the person turned
+//   settings  {lockMinutes, clipboardSeconds, lockWithScreen, breachCheck, sortRecent, newExact}  (breachCheck: the person turned
 //             the breach check on; lockWithScreen: lock when the screen locks, where the browser tells a page,
-//             `IdleDetector`; sortRecent: the lists put the most recently changed items first)
+//             `IdleDetector`; sortRecent: the lists put the most recently changed items first;
+//             newExact: new logins start with *Fill only on this subdomain* on; lockMinutes -1: `ON_DEVICE_LOCK`)
 // Memory only: each unlocked account's session (token and Account Key, the key only inside the core), so reloading locks.
 //
 // Opened inside the browser extension (its full view, extension/package.py), the same pages keep nothing of
@@ -24,7 +25,7 @@
 // filling and this page. Each call here picks the accounts up from there first, under a lock the background
 // takes too (`shared`), locking and idling are the background's, and reloading or closing the page locks
 // nothing. See DESIGN "The extension's full view".
-import init, { Account, brandTile, BreachedSites, checkPassword, deviceCode, generate, insecureUrl, isItemLink, isPairingCode, isVerifyCode, itemBrand, itemFromTemplate, itemKinds, itemLink, itemTemplate, maxAttachment, newItemId, notesBlocks, openForKey, openSecretKey, ownKind, Pairing, parseDeviceCode, qrCode, readQr, resealSecretKey, sealForKey, sshFile, sshFill, sshGenerate, sshImport, sshShown, strength, templateFromItem, templateIcons, totp, Watchtower, wifiCode } from './pkg/plaintext_wasm.js'
+import init, { Account, brandTile, BreachedSites, checkPassword, deviceCode, generate, insecureUrl, isItemLink, isPairingCode, isVerifyCode, itemBrand, itemFromTemplate, itemKinds, itemLink, itemTemplate, maxAttachment, newItemId, notesBlocks, openForKey, openSecretKey, ownKind, Pairing, parseDeviceCode, qrCode, readQr, resealSecretKey, sealForKey, setNewLoginsExact, sshFile, sshFill, sshGenerate, sshImport, sshShown, strength, templateFromItem, templateIcons, totp, Watchtower, wifiCode } from './pkg/plaintext_wasm.js'
 import { generatedHistory } from './lib/generated.js'
 import { send } from './lib/net.js'
 import { b64, useBackend } from './lib/ui.js'
@@ -38,6 +39,10 @@ export const EXTENSION = /^(chrome|moz)-extension:$/.test(location.protocol)
 export const DEFAULT_SERVER = EXTENSION || location.hostname === 'getplaintext.org' ? 'https://vault.getplaintext.org' : location.origin
 /** The browser tells a page when the screen locks (`IdleDetector`, Chromium): `lockWithScreen` can be offered. */
 export const SCREEN_LOCK = !EXTENSION && 'IdleDetector' in globalThis
+/** `lockMinutes` with no idle time: only when this device locks. Offered where the browser says so: Firefox and Safari
+ *  don't, nor Chromium on a Linux desktop without a screensaver service; a web page, once the person allows it. */
+export const ON_DEVICE_LOCK = -1
+export const TELLS_LOCK = (SCREEN_LOCK || (EXTENSION && !/Firefox\//.test(navigator.userAgent))) && !/Linux/.test(navigator.userAgent)
 let screenWatch = null // the running detector's AbortController (`watchScreen`)
 /** How long a copied secret stays on the clipboard: the settings' `clipboardSeconds` choices. */
 export const CLEAR_CHOICES = [30, 90, 300]
@@ -125,8 +130,9 @@ export const accounts = async () => (await get('accounts')) ?? []
 /** The extension is paired with the desktop app, whose vaults it fills from instead (extension/lib/app.js). */
 export const appPaired = async () => EXTENSION && !!(await get('app'))
 export async function settings() {
-  const s = { lockMinutes: 10, clipboardSeconds: 90, lockWithScreen: false, breachCheck: false, sortRecent: false, ...(await get('settings')) }
-  lockMs = s.lockMinutes * 60_000
+  const s = { lockMinutes: 10, clipboardSeconds: 90, lockWithScreen: false, breachCheck: false, sortRecent: false, newExact: true, ...(await get('settings')) }
+  lockMs = s.lockMinutes === ON_DEVICE_LOCK ? Infinity : s.lockMinutes * 60_000
+  setNewLoginsExact(s.newExact)
   clearS = s.clipboardSeconds
   watchScreen(s.lockWithScreen)
   return s
@@ -488,7 +494,9 @@ export const whenLocked = (f) => (onLock = f)
 function idleCheck() {
   dropExpired()
   // In the extension, the background keeps the time (`lockAt`), told of what people do here (`nudge`).
-  if (EXTENSION || !open.size || Date.now() - lastActive <= lockMs) return false
+  // Only when this device locks, but nothing here hears of that (the permission was taken back): the default time.
+  const ms = lockMs === Infinity && !screenWatch ? 10 * 60_000 : lockMs
+  if (EXTENSION || !open.size || Date.now() - lastActive <= ms) return false
   lock()
   return true
 }

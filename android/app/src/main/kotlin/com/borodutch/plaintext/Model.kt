@@ -58,6 +58,7 @@ import uniffi.plaintext_ffi.itemLink
 import uniffi.plaintext_ffi.itemTemplate
 import uniffi.plaintext_ffi.newItemId
 import uniffi.plaintext_ffi.sessionId
+import uniffi.plaintext_ffi.setNewLoginsExact
 import uniffi.plaintext_ffi.totpCode
 import java.io.File
 import java.security.UnrecoverableKeyException
@@ -173,6 +174,7 @@ class Model(val context: Context) {
     val vault = Vault(context)
     val core = PlaintextApp(File(context.noBackupFilesDir, "plaintext").apply { mkdirs() }.path, deviceName(context))
         .apply { setSiteIcons(vault.siteIcons) } // off in Rust until the app says
+    init { setNewLoginsExact(vault.newExact) }
     /** Settings' "Website icons" ([useSiteIcons]). */
     var siteIcons by mutableStateOf(vault.siteIcons)
         private set
@@ -962,6 +964,7 @@ class Model(val context: Context) {
         if (screenOff()) return lock()
         // "Immediately" never idle-locks a Plaintext screen still in sight (split screen, say): it locks once out of sight.
         if (vault.autoLockMinutes == 0 && started > 0) return
+        if (vault.autoLockMinutes == Vault.ON_DEVICE_LOCK) return
         // "Immediately" skips the lock while a picker or share sheet is up; back after more than 5 minutes locks anyway.
         val minutes = vault.autoLockMinutes.takeIf { it > 0 } ?: 5
         if ((!locked || ownerChecked || onboarding) && System.currentTimeMillis() - lastTouch > minutes * 60_000L) lock()

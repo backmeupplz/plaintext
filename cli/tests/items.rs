@@ -112,7 +112,7 @@ fn item_commands_end_to_end() {
     let (_, unknown) = cli(&url, &key, &["add", "Thing", "--vault", "Work", "--kind", "gizmo"]);
     assert!(unknown.contains("isn't a kind or a template here"), "{unknown}");
 
-    // A login fills only on its exact websites unless told otherwise.
+    // A login fills only on its own subdomain unless told otherwise.
     ok(&url, &key, &["add", "GitHub", "--vault", "Work", "--username", "me", "--url", "https://github.com", "--generate"]);
     assert!(find(&mut alice, &work, "GitHub").unwrap().exact_host);
     ok(&url, &key, &["edit", "GitHub", "--any-subdomain"]);

@@ -128,19 +128,25 @@ fn sign_in_save_fill_and_come_back() {
     assert_eq!(save_offer(&s, page, "alice", "new"), "update");
     assert_eq!(save_offer(&s, "https://example.com/signup", "a@b.c", "pw1"), "new");
     run(save_login(&mut s, page, "alice", "new")).unwrap();
-    let saved = run(save_login(&mut s, "https://www.example.com/signup?next=/#x", "a@b.c", "pw1")).unwrap();
-    assert_eq!(save_offer(&s, "https://example.com/login", "a@b.c", "pw1"), "known");
+    let saved = run(save_login(&mut s, "https://www.login.example.com/signup?next=/#x", "a@b.c", "pw1")).unwrap();
+    assert_eq!(save_offer(&s, "https://login.example.com/login", "a@b.c", "pw1"), "known");
     let new_item = item(&s, saved["vault"].as_str().unwrap(), saved["id"].as_str().unwrap()).unwrap();
-    assert_eq!((new_item["title"].as_str(), new_item["urls"][0].as_str()), (Some("example.com"), Some("https://www.example.com")));
-    // A new login fills only on its own host (`www.` aside), not the rest of example.com.
+    assert_eq!((new_item["title"].as_str(), new_item["urls"][0].as_str()), (Some("login.example.com"), Some("https://www.login.example.com")));
+    // A new login fills only on its own subdomain (`www.` aside) and what's under it, not the rest of example.com.
     assert_eq!(new_item["exact_host"], true);
+    assert_eq!(save_offer(&s, "https://eu.login.example.com/login", "a@b.c", "pw1"), "known");
     assert_eq!(save_offer(&s, "https://shop.example.com/login", "a@b.c", "pw1"), "new");
+    assert_eq!(save_offer(&s, "https://example.com/login", "a@b.c", "pw1"), "new");
+    let (nv, ni) = (saved["vault"].as_str().unwrap(), saved["id"].as_str().unwrap());
+    assert!(fill(&s, nv, ni, "https://shop.example.com/login").is_err());
+    run(set_exact_host(&mut s, nv, ni, false)).unwrap();
+    assert!(fill(&s, nv, ni, "https://shop.example.com/login").is_ok());
 
-    // Exact host: the same login stops matching the site's other hosts.
+    // Saved on the bare domain, everything under it is its own either way.
     let (v, i) = (rows[0]["vault"].as_str().unwrap().to_string(), rows[0]["id"].as_str().unwrap().to_string());
     assert!(fill(&s, &v, &i, "https://gist.github.com/").is_ok());
     run(set_exact_host(&mut s, &v, &i, true)).unwrap();
-    assert!(fill(&s, &v, &i, "https://gist.github.com/").is_err());
+    assert!(fill(&s, &v, &i, "https://gist.github.com/").is_ok());
     assert!(fill(&s, &v, &i, "https://github.com/login").is_ok());
 
     // The web app's editor hides the notes; the flag goes through its save.
@@ -154,7 +160,7 @@ fn sign_in_save_fill_and_come_back() {
     let (_, _, gh) = cli.one("GitHub", None).unwrap();
     assert_eq!((gh.password.as_str(), gh.password_history[0].password.as_str(), gh.exact_host), ("new", "old", true));
     assert!(gh.conceal_notes);
-    assert_eq!(cli.one("example.com", None).unwrap().2.password, "pw1");
+    assert_eq!(cli.one("login.example.com", None).unwrap().2.password, "pw1");
 
     // The background is suspended: pick the session up from storage.session,
     // the vaults and keyring from storage.local, then sync again.

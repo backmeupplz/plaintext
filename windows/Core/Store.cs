@@ -132,11 +132,14 @@ internal sealed class Store
         set => Set("accounts", new JsonArray(value.Select(k => (JsonNode)new JsonObject { ["id"] = k.Id, ["server"] = k.Server, ["username"] = k.Username }).ToArray()));
     }
 
+    /// <summary>0: as soon as Plaintext is left; -1: no idle time, only when Windows locks or the PC sleeps.</summary>
     public int AutoLockMinutes { get => Get("autoLockMinutes", 10); set => Set("autoLockMinutes", value); }
     public int ClipboardSeconds { get => Get("clipboardSeconds", 90); set => Set("clipboardSeconds", value); }
     /// <summary>Unlocking with Windows Hello, when this PC has it.</summary>
     public bool Hello { get => Get("hello", true); set => Set("hello", value); }
     public bool SortRecent { get => Get("sortRecent", false); set => Set("sortRecent", value); }
+    /// <summary>A new login starts with "Fill only on this subdomain" on.</summary>
+    public bool NewExact { get => Get("newExact", true); set => Set("newExact", value); }
     /// <summary>Settings' "Website icons": each site's own icon, asked from that site (DESIGN.md "Website icons").</summary>
     public bool SiteIcons { get => Get("siteIcons", true); set => Set("siteIcons", value); }
     /// <summary>Keep the window out of screenshots, recordings and screen sharing.</summary>

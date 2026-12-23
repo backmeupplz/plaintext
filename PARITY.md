@@ -23,6 +23,7 @@ Every feature is in every app, and a release waits until each app has every feat
 | Biometric unlock | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | — | ✓ | Web and extension: browsers give pages no biometric API, so a passkey or security key unlocks instead. CLI: through the paired desktop app. |
 | Several accounts, unlocked together | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
 | Auto-lock after idle time and when the device locks | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | The web app can learn of a screen lock only where the browser has `IdleDetector` (Chromium), and only once the person turns *Lock when you lock the screen* on and allows it; Firefox and Safari give pages no such signal. The extension listens to `chrome.idle` (`locked`), which Chromium reports on Windows and the Mac; Firefox may not, nor Chromium on a Linux desktop without a screensaver service (sway, Hyprland), so its settings promise it on neither. CLI: an unlock lasts 12 hours per terminal, with `plaintext lock`. |
+| Auto-lock only when the device locks | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | The web app and the extension offer it only where the browser tells them of the lock: Chromium on Windows and the Mac (the web app once *Lock when you lock the screen* is on). CLI: an unlock lasts 12 hours per terminal. |
 | Clipboard clear time setting | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | Browsers can't mark a copy as sensitive. The CLI prints, never copies. |
 | Change password; devices and sessions; delete account | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
 | Plan and Subscribe | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | In-app purchase only where a store sells it (App Store, Google Play). |
@@ -67,7 +68,8 @@ Every feature is in every app, and a release waits until each app has every feat
 | Password generator | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
 | Username generator, with the Identity items' own usernames and addresses | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | CLI: `plaintext generate --username`, and `--mine` for your own. |
 | History of generated values, with Clear history | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | Kept on each device (DESIGN "Generated values"). A paired browser and Safari keep it in the app. CLI: `plaintext generate --history` and `--clear-history`. |
-| Fill only on these exact websites | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | CLI: `--exact-websites` / `--any-subdomain`. |
+| Fill only on these exact websites | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | In the apps now *Fill only on this subdomain*, those under it included. CLI: `--exact-websites` / `--any-subdomain`. |
+| Settings: new logins fill only on their subdomain | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | The CLI keeps no settings: each `add` says it with `--any-subdomain`. A browser paired with the desktop app follows the app's. |
 | Sync problems on a banner, with Leave | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
 | Review and drop unsent changes | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | CLI: `plaintext vault reset`. |
 | Sync by hand | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | Every CLI command syncs. |

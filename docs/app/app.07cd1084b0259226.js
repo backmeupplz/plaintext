@@ -1,6 +1,6 @@
 // The web app's pages (DESIGN "The web app", UI.md). Everything that touches a
 // key happens in Plaintext's core through core.js; this file draws and asks.
-import { appPaired, CLEAR_CHOICES, copyToKeep, DEFAULT_SERVER, deviceCode, EXTENSION, generate, holding, holdTab, isItemLink, isPairingCode, isVerifyCode, itemFromTemplate, itemKinds, itemLink, itemTemplate, KEY_RP, KEYS, keysFor, maxAttachment, newItemId, newSshKey, notesBlocks, ownKind, parseDeviceCode, qrCode, readQr, ready, SCREEN_LOCK, sshFile, sshFill, sshImport, sshShown, strength, templateFromItem, templateIcons, totp, whenLocked, wifiCode } from './core.js'
+import { appPaired, CLEAR_CHOICES, copyToKeep, DEFAULT_SERVER, deviceCode, EXTENSION, generate, holding, holdTab, isItemLink, isPairingCode, isVerifyCode, itemFromTemplate, itemKinds, itemLink, itemTemplate, KEY_RP, KEYS, keysFor, maxAttachment, newItemId, newSshKey, notesBlocks, ON_DEVICE_LOCK, ownKind, parseDeviceCode, qrCode, readQr, ready, SCREEN_LOCK, sshFile, sshFill, sshImport, sshShown, strength, TELLS_LOCK, templateFromItem, templateIcons, totp, whenLocked, wifiCode } from './core.js'
 import { t, LANG, LANGS, LOCALE, lower as lowerWord, chosen, choose as chooseLang } from './lib/i18n.js'
 import { PLATFORM, ask, b64, busy, bytes, copy as copyText, el, explain, forgetPasskey, generatedRows, icon, iconButton, keyError, keySecret, keyStep, makeKey, monogram, named, noun, platformAuthenticator, problemText, sendFeedback, touchKey, unsentText, useKeys } from './lib/ui.js'
 
@@ -2632,7 +2632,14 @@ function editor(e) {
       )
     drawUrls()
     parts.push(el('div', { class: 'field' }, el('span', { class: 'label' }, t('Websites')), list))
-    parts.push(el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: !!it.exact_host, onchange: (x) => (it.exact_host = x.target.checked) }), t('Fill only on these exact websites, not other subdomains of their sites')))
+    parts.push(
+      el(
+        'div',
+        { class: 'field' },
+        el('label', { class: 'check' }, el('input', { type: 'checkbox', 'aria-describedby': 'exact-note', checked: !!it.exact_host, onchange: (x) => (it.exact_host = x.target.checked) }), t('Fill only on this subdomain')),
+        el('p', { class: 'note', id: 'exact-note' }, t('A login for app.example.com fills there and on anything under it, like www.app.example.com, but not on example.com.')),
+      ),
+    )
   }
   if (login || it.totp) {
     const otp = input({ class: 'mono', value: it.totp ?? '', placeholder: t('otpauth:// link or secret'), oninput: (x) => (it.totp = x.target.value) })
@@ -4277,6 +4284,9 @@ function settingsPage() {
     { onchange: async (x) => (await ask('setSettings', { lockMinutes: +x.target.value }), (ui.settings = { ...ui.settings, lockMinutes: +x.target.value }), say(t('Saved.'))) },
     [1, 5, 10, 30, 60, 240].map((m) => el('option', { value: m, selected: m === ui.settings?.lockMinutes }, m < 60 ? t('After {n} minutes', { n: m }) : t('After {n} hours', { n: m / 60 }))),
   )
+  // A web page hears of the lock only with *Lock when you lock the screen* on, so there it comes and goes with that.
+  const deviceLock = el('option', { value: ON_DEVICE_LOCK, selected: ui.settings?.lockMinutes === ON_DEVICE_LOCK }, t('When this device locks'))
+  if (TELLS_LOCK && (EXTENSION || ui.settings?.lockWithScreen)) lockSel.append(deviceLock)
   const clipSel = el(
     'select',
     { onchange: async (x) => (await ask('setSettings', { clipboardSeconds: +x.target.value }), (ui.settings = { ...ui.settings, clipboardSeconds: +x.target.value }), say(t('Saved.'))) },
@@ -4298,13 +4308,18 @@ function settingsPage() {
           box.checked = false
           return say(refused)
         }
+        // Without it, locking only then would be never.
+        const idle = !box.checked && ui.settings?.lockMinutes === ON_DEVICE_LOCK ? { lockMinutes: 10 } : {}
         try {
-          await ask('setSettings', { lockWithScreen: box.checked })
+          await ask('setSettings', { lockWithScreen: box.checked, ...idle })
         } catch (e) {
           box.checked = !box.checked
           return say(explain(e))
         }
-        ui.settings = { ...ui.settings, lockWithScreen: box.checked }
+        ui.settings = { ...ui.settings, lockWithScreen: box.checked, ...idle }
+        if (box.checked && TELLS_LOCK) lockSel.append(deviceLock)
+        else deviceLock.remove()
+        lockSel.value = String(ui.settings.lockMinutes)
         say(t('Saved.'))
       },
     })
@@ -4383,6 +4398,22 @@ function settingsPage() {
       }),
       t('Sort by recently changed'),
     ),
+    el(
+      'label',
+      { class: 'check' },
+      el('input', {
+        type: 'checkbox',
+        'aria-describedby': 'new-exact-note',
+        checked: ui.settings?.newExact !== false,
+        onchange: async (x) => {
+          ui.settings = { ...ui.settings, newExact: x.target.checked }
+          await ask('setSettings', { newExact: x.target.checked })
+          say(t('Saved.'))
+        },
+      }),
+      t('New logins fill only on their subdomain'),
+    ),
+    el('p', { class: 'note', id: 'new-exact-note' }, t('You can change it for each login. Logins you already have stay as they are.')),
     el('h3', {}, t('Import and export')),
     el('p', { class: 'note' }, t('Bring your items over from 1Password, Bitwarden, KeePass or a browser, or save them as a file another password manager can import.')),
     el('div', { class: 'actions' }, el('button', { type: 'button', onclick: importSheet }, t('Import…')), el('button', { type: 'button', onclick: exportSheet }, t('Export…'))),

@@ -8,7 +8,7 @@
 //            seckeys: {salt, account_id, keys: [{name, cred, session, sealed, added}]}, the security
 //            keys that unlock it here, each sealing a session of its own (DESIGN "Security keys"))
 //            local:<key>  this device's vault and keyring copies, sealed with the Account Key
-//            settings {lockMinutes, clipboardSeconds}
+//            settings {lockMinutes, clipboardSeconds, newExact}
 //            app {id, secret}  the pairing with the Plaintext app on this computer: while it's set, every page
 //            question goes to the app instead (lib/app.js, DESIGN "Unlocking through the desktop app")
 //   session  session:<key>  token + Account Key while unlocked (memory only, gone when the browser closes)
@@ -18,7 +18,7 @@
 //            pairing {id, secret} a pairing with the app whose code is showing in Settings
 //   local    rev:<key>  a new value with each write of local:<key>, here or by the full view (app.html, the web
 //            app's pages), which opens the same accounts from session:<key> and keeps their copies too
-import init, { Account, Generated, PendingSignIn, brandTile, generate, insecureUrl, itemBrand, newItemId, openForKey, sealForKey, strength, totp } from './pkg/plaintext_wasm.js'
+import init, { Account, Generated, PendingSignIn, brandTile, generate, insecureUrl, itemBrand, newItemId, openForKey, sealForKey, setNewLoginsExact, strength, totp } from './pkg/plaintext_wasm.js'
 import { appMode, pairingCode } from './lib/app.js'
 import { AUTO, best, fillAndGo, fromLoginPage, fromPickerFrame, noteFill, onPickerPort, pickerFrame } from './lib/auto.js'
 import { send } from './lib/net.js'
@@ -92,7 +92,9 @@ const history = generatedHistory({
     return (await accounts()).flatMap((a) => (s[`session:${a.key}`] ? [[a.key, Generated.restore(s[`session:${a.key}`])]] : []))
   },
 })
-const settings = async () => ({ lockMinutes: 10, clipboardSeconds: 90, ...(await local('settings')) })
+const settings = async () => ({ lockMinutes: 10, clipboardSeconds: 90, newExact: true, ...(await local('settings')) })
+/** `lockMinutes` with no idle time: only when this device locks (where the browser says so) or the browser closes. */
+const ON_DEVICE_LOCK = -1
 
 async function save(key, acct) {
   const rev = crypto.randomUUID()
@@ -201,7 +203,7 @@ async function unlocked() {
 /** `atLeast` ms: the full view's upload or import, whose next word may be a minute away in a hidden tab. */
 async function touch(atLeast = 0) {
   const { lockMinutes } = await settings()
-  await chrome.storage.session.set({ lockAt: Date.now() + Math.max(lockMinutes * 60_000, atLeast) })
+  await chrome.storage.session.set({ lockAt: lockMinutes === ON_DEVICE_LOCK ? Number.MAX_SAFE_INTEGER : Date.now() + Math.max(lockMinutes * 60_000, atLeast) })
   chrome.alarms.create('autolock', { periodInMinutes: 1 })
 }
 
@@ -317,6 +319,7 @@ async function savePending(tabId, yes) {
     if (!updates({ offer: now }, false)) throw stale()
   }
   try {
+    setNewLoginsExact((await settings()).newExact)
     await acct.saveLogin(p.page, p.username, p.password)
   } catch (e) {
     // Nothing was made (no vault to save into, say).
@@ -464,8 +467,9 @@ async function fromPage(msg) {
     case 'settings': {
       // Only what's given changes; the full view's own settings (the breach check) stay. Choices as the pages offer them.
       const now = { ...(await local('settings')) }
-      if ('lockMinutes' in msg) now.lockMinutes = [1, 5, 10, 30, 60, 240].includes(Number(msg.lockMinutes)) ? Number(msg.lockMinutes) : 10
+      if ('lockMinutes' in msg) now.lockMinutes = [1, 5, 10, 30, 60, 240, ON_DEVICE_LOCK].includes(Number(msg.lockMinutes)) ? Number(msg.lockMinutes) : 10
       if ('clipboardSeconds' in msg) now.clipboardSeconds = [30, 90, 300].includes(Number(msg.clipboardSeconds)) ? Number(msg.clipboardSeconds) : 90
+      if ('newExact' in msg) now.newExact = Boolean(msg.newExact)
       await chrome.storage.local.set({ settings: now })
       // A new idle time counts from now (lockAt is set only while something is unlocked).
       if ('lockMinutes' in msg && (await session('lockAt'))) await touch()

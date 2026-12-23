@@ -284,6 +284,7 @@ impl Model {
             core: Arc::new({
                 let core = PlaintextApp::new(dir.to_string_lossy().into_owned(), device);
                 core.set_site_icons(settings.site_icons);
+                plaintext_ffi::set_new_logins_exact(settings.new_exact);
                 core
             }),
             keys,

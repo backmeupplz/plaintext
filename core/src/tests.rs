@@ -2232,19 +2232,20 @@ fn the_depth_cap_is_what_a_snapshot_holds() {
 }
 
 #[test]
-fn new_logins_fill_only_on_their_exact_host() {
+fn new_logins_fill_only_on_their_subdomain() {
     let on = |it: &Item, page: &str| it.matches_page(page);
     let mut it = item::template("login");
     assert!(it.exact_host);
     it.urls = vec!["https://login.example.com".into()];
     assert!(on(&it, "https://login.example.com/x"));
     assert!(on(&it, "https://www.login.example.com/"));
+    assert!(on(&it, "https://eu.login.example.com/"));
     assert!(!on(&it, "https://example.com/"));
     assert!(!on(&it, "https://app.example.com/"));
     assert!(!on(&it, "https://login.example.com:8443/"));
     // `www.` is the same host either way.
     let www = Item { urls: vec!["www.example.com".into()], ..it.clone() };
-    assert!(on(&www, "https://example.com/") && !on(&www, "https://mail.example.com/"));
+    assert!(on(&www, "https://example.com/") && on(&www, "https://mail.example.com/"));
     // ...but not on a public suffix, where `www.` is somebody else's site.
     for (saved, page) in [("https://github.io", "https://www.github.io/"), ("https://www.herokuapp.com", "https://herokuapp.com/")] {
         assert!(!on(&Item { urls: vec![saved.into()], ..it.clone() }, page), "{saved} on {page}");
@@ -2255,7 +2256,7 @@ fn new_logins_fill_only_on_their_exact_host() {
     // Editing keeps what the editor says, and the history names the flip.
     let back = site.edited(it.clone());
     assert!(back.exact_host);
-    assert_eq!(back.changes(&site), ["Fills only on its exact websites"]);
+    assert_eq!(back.changes(&site), ["Fills only on its subdomain"]);
     // Items from before the flag stay site-wide.
     let old: Item = serde_json::from_str(r#"{"kind":"login","urls":["https://login.example.com"]}"#).unwrap();
     assert!(!old.exact_host && on(&old, "https://example.com/"));

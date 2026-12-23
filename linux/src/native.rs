@@ -367,7 +367,7 @@ async fn ask(model: &Rc<Model>, window: &glib::WeakRef<adw::ApplicationWindow>, 
         }
         "addLogin" => {
             let url = str("url");
-            let item = ItemData { title: str("title"), username: str("username"), password: str("password"), urls: if url.is_empty() { vec![] } else { vec![url] }, notes: str("notes"), exact_host: msg["exact"].as_bool().unwrap_or(true), ..plaintext_ffi::item_template("login".into()) };
+            let item = ItemData { title: str("title"), username: str("username"), password: str("password"), urls: if url.is_empty() { vec![] } else { vec![url] }, notes: str("notes"), exact_host: msg["exact"].as_bool().unwrap_or(model.settings.borrow().new_exact), ..plaintext_ffi::item_template("login".into()) };
             // Saved: said even if the app locked meanwhile (only the id goes out), or a Save again would add it twice.
             return Ok(json!({ "id": model.call(move |c| c.put_item(key, vault, None, item)).await? }));
         }
@@ -451,8 +451,8 @@ fn status(model: &Rc<Model>, p: &Paired) -> Value {
         .map(|k| json!({ "key": k.id, "server": k.server, "username": k.username, "unlocked": open && model.account(&k.id).is_some() }))
         .collect();
     // `newLogin`, `words` and `usernames`: this app adds logins, and makes passphrases and usernames (whose history it
-    // keeps) for the popup (an older one doesn't).
-    json!({ "native": true, "accounts": accounts, "unlock": "Unlock with Plaintext", "newLogin": true, "words": true, "usernames": true })
+    // keeps) for the popup (an older one doesn't). `newExact`: how its New login starts *Fill only on this subdomain*.
+    json!({ "native": true, "accounts": accounts, "unlock": "Unlock with Plaintext", "newLogin": true, "newExact": model.settings.borrow().new_exact, "words": true, "usernames": true })
 }
 
 /// The popup's generator recipe: characters, words (`type: "memorable"`) or a username, within what the app's own

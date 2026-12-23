@@ -11,6 +11,7 @@
     <string name="t_834eadb2daef">NFC veya USB üzerinden bir YubiKey ya da başka bir FIDO2 anahtarı</string>
     <string name="t_e92a50e2ab01">Yerleşik bir öğe türü bu adı taşıyor.</string>
     <string name="t_4e4f900a1f7f">Bir alan adı, IP adresi veya Tailscale adı; gerekiyorsa bağlantı noktasıyla birlikte.</string>
+    <string name="t_c0da53bda341">app.example.com için kaydedilen giriş bilgisi orada ve onun altındaki her yerde (örneğin www.app.example.com) doldurulur, ancak example.com üzerinde doldurulmaz.</string>
     <string name="t_3692452127d8">Uzun, akılda kalıcı bir parola</string>
     <string name="t_5a49c65e52fc">{name} ajanının yeni bir oturumu bir kasayı açmak istiyor ve önce size soruyor. Yalnızca onu az önce siz başlattıysanız ya da şimdi çalışmasını bekliyorsanız izin verin.</string>
     <string name="t_df9c585996ea">{name} ajanının yeni bir oturumu {vault} kasasını açmak istiyor ve önce size soruyor. Yalnızca onu az önce siz başlattıysanız ya da şimdi çalışmasını bekliyorsanız izin verin.</string>
@@ -291,12 +292,12 @@
     <string name="t_f29b0cde878b">Doldur ve hatırla</string>
     <string name="t_512cb39a3bd5">{name} için doldur</string>
     <string name="t_a92b3e05f033">Bir kez doldur</string>
-    <string name="t_7e1118694fbf">Yalnızca tam olarak bu web sitelerinde doldur, sitelerinin diğer alt alan adlarında değil</string>
+    <string name="t_f6e779bbbcb3">Yalnızca bu alt alan adında doldur</string>
     <string name="t_f5407c9a3e18">Uygulamalarda ve tarayıcılarda parola doldurma</string>
     <string name="t_f4e10322b80d">Bu giriş bilgisi doldurulsun mu?</string>
     <string name="t_b1c9737f638b">{title} doldurulsun mu?</string>
-    <string name="t_37cc1a81e54d">Web sitelerinin tüm alt alan adlarında doldurulur</string>
-    <string name="t_97f5edb1f4db">Yalnızca tam olarak kendi web sitelerinde doldurulur</string>
+    <string name="t_a7784b5ad1b2">Sitesinin tüm alt alan adlarında doldurulur</string>
+    <string name="t_354c3887f869">Yalnızca kendi alt alan adında doldurulur</string>
     <string name="t_df251b06eefd">Bul</string>
     <string name="t_fed4c9053d8c">Anahtar parmak izi</string>
     <string name="t_bd76e4f3a38c">Önce Plaintext’te oturum açmayı tamamlayın.</string>
@@ -528,6 +529,7 @@
     <string name="t_0be966cac2e9">Hiçbir öğeyi değiştirmez veya silmez</string>
     <string name="t_d200d92a331a">Yeni ajan</string>
     <string name="t_4a91d6da8265">Yeni öğe</string>
+    <string name="t_00df5eeb7566">Yeni giriş bilgilerini yalnızca kendi alt alan adında doldur</string>
     <string name="t_d43bded873fb">Yeni sahip</string>
     <string name="t_d850ee188c7c">Yeni parola</string>
     <string name="t_90b8afc8b2b7">Yeni kurtarma kodları</string>
@@ -1162,6 +1164,7 @@
     <string name="t_01708aeb7ff2">Ekip için yapılan ödemenin karşıladığı sayı. Ekipteki kişi sayısının altına inmek için önce birini çıkarın.</string>
     <string name="t_a009861d0ec6">Bağlantının gösterdikleri</string>
     <string name="t_89e185c01d0d">İçindekiler kalıcı olarak silinir. Kaydettiğiniz parolalar kasalarınızda kalır.</string>
+    <string name="t_be07fc13c43e">Bu cihaz kilitlendiğinde</string>
     <string name="t_45dda0cb4d44">Kasalarınız nerede?</string>
     <string name="t_991367efc145">Nereye gideceği</string>
     <string name="t_478155808b4c">Hangisini tutmak istiyorsunuz?</string>
@@ -1176,6 +1179,7 @@
     <string name="t_89f79d7869ed">Kasasız</string>
     <string name="t_b973401ca0d1">https olmadan ağınızdaki herkes hangi sunucuyu kullandığınızı görebilir.</string>
     <string name="t_d26d55c7f815">Kelimeler</string>
+    <string name="t_c76b21fdf251">Bunu her giriş bilgisi için değiştirebilirsiniz. Mevcut giriş bilgileriniz olduğu gibi kalır.</string>
     <string name="t_1173bad8af74">Bu dosyayı yeniden içe aktarabilirsiniz.</string>
     <string name="t_06c1371aa49c">Artık {name} kasasını yalnızca okuyabilirsiniz, bu yüzden bu cihazdaki bu değişiklikler gönderilemez.</string>
     <string name="t_6c6cd4313bc8">Artık {name} kasasını yalnızca okuyabilirsiniz, bu yüzden bu cihazdaki şu değişiklikler gönderilemez:</string>

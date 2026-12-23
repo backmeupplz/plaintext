@@ -120,11 +120,11 @@ impl Template {
     }
 
     /// A new item from it, empty: of a field, only its name and type, whatever else someone's app kept with it. A login
-    /// fills on its exact host as the built-in kind's do, even from a template that only took that name.
+    /// fills on its own subdomain as the built-in kind's do, even from a template that only took that name.
     pub fn item(&self) -> Item {
         let mut sections = self.sections.clone();
         sections.iter_mut().flat_map(|s| &mut s.fields).for_each(|f| f.extra.clear());
-        Item { kind: self.item_kind().into(), icon: self.icon.clone(), sections, exact_host: self.item_kind() == "login", ..Default::default() }
+        Item { kind: self.item_kind().into(), icon: self.icon.clone(), sections, exact_host: self.item_kind() == "login" && crate::item::new_logins_exact(), ..Default::default() }
     }
 
     fn fields(&self) -> usize {

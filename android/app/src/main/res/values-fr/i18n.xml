@@ -11,6 +11,7 @@
     <string name="t_834eadb2daef">Une YubiKey ou une autre clé FIDO2, en NFC ou USB</string>
     <string name="t_e92a50e2ab01">Un type d’élément intégré porte déjà ce nom.</string>
     <string name="t_4e4f900a1f7f">Un domaine, une adresse IP ou un nom Tailscale, avec un port si besoin.</string>
+    <string name="t_c0da53bda341">Un identifiant pour app.example.com se remplit sur ce sous-domaine et sur tout ce qui se trouve en dessous, comme www.app.example.com, mais pas sur example.com.</string>
     <string name="t_3692452127d8">Un mot de passe long et mémorisable</string>
     <string name="t_5a49c65e52fc">Une nouvelle session de {name} veut ouvrir un coffre et vous demande d’abord votre accord. Ne l’autorisez que si vous venez de la lancer, ou si vous vous attendiez à ce qu’elle s’exécute maintenant.</string>
     <string name="t_df9c585996ea">Une nouvelle session de {name} veut ouvrir {vault} et vous demande d’abord votre accord. Ne l’autorisez que si vous venez de la lancer, ou si vous vous attendiez à ce qu’elle s’exécute maintenant.</string>
@@ -291,12 +292,12 @@
     <string name="t_f29b0cde878b">Remplir et mémoriser</string>
     <string name="t_512cb39a3bd5">Remplir dans {name}</string>
     <string name="t_a92b3e05f033">Remplir une fois</string>
-    <string name="t_7e1118694fbf">Remplir uniquement sur ces sites web exacts, pas sur les autres sous-domaines de leurs sites</string>
+    <string name="t_f6e779bbbcb3">Remplir uniquement sur ce sous-domaine</string>
     <string name="t_f5407c9a3e18">Remplir les mots de passe dans les apps et les navigateurs</string>
     <string name="t_f4e10322b80d">Remplir cet identifiant ?</string>
     <string name="t_b1c9737f638b">Remplir {title} ?</string>
-    <string name="t_37cc1a81e54d">Remplit partout sur les sites de ses sites web</string>
-    <string name="t_97f5edb1f4db">Remplit uniquement sur ses sites web exacts</string>
+    <string name="t_a7784b5ad1b2">Remplit sur tous les sous-domaines de son site</string>
+    <string name="t_354c3887f869">Remplit uniquement sur son sous-domaine</string>
     <string name="t_df251b06eefd">Rechercher</string>
     <string name="t_fed4c9053d8c">Empreinte de clé</string>
     <string name="t_bd76e4f3a38c">Terminez d’abord la connexion à Plaintext.</string>
@@ -528,6 +529,7 @@
     <string name="t_0be966cac2e9">Ne modifie ni ne supprime jamais d’élément</string>
     <string name="t_d200d92a331a">Nouvel agent</string>
     <string name="t_4a91d6da8265">Nouvel élément</string>
+    <string name="t_00df5eeb7566">Remplir les nouveaux identifiants uniquement sur leur sous-domaine</string>
     <string name="t_d43bded873fb">Nouveau propriétaire</string>
     <string name="t_d850ee188c7c">Nouveau mot de passe</string>
     <string name="t_90b8afc8b2b7">Nouveaux codes de récupération</string>
@@ -1162,6 +1164,7 @@
     <string name="t_01708aeb7ff2">Ce que couvre le paiement de l’équipe. Pour descendre sous le nombre de personnes dans l’équipe, retirez d’abord quelqu’un.</string>
     <string name="t_a009861d0ec6">Ce que montre le lien</string>
     <string name="t_89e185c01d0d">Son contenu disparaît définitivement. Les mots de passe que vous avez enregistrés restent dans vos coffres.</string>
+    <string name="t_be07fc13c43e">Quand cet appareil se verrouille</string>
     <string name="t_45dda0cb4d44">Où sont vos coffres ?</string>
     <string name="t_991367efc145">Destination</string>
     <string name="t_478155808b4c">Lequel voulez-vous garder ?</string>
@@ -1176,6 +1179,7 @@
     <string name="t_89f79d7869ed">Sans coffre</string>
     <string name="t_b973401ca0d1">Sans https, n’importe qui sur votre réseau peut voir quel serveur vous utilisez.</string>
     <string name="t_d26d55c7f815">Mots</string>
+    <string name="t_c76b21fdf251">Vous pouvez changer ce réglage pour chaque identifiant. Ceux que vous avez déjà restent tels quels.</string>
     <string name="t_1173bad8af74">Vous pouvez importer à nouveau ce fichier.</string>
     <string name="t_06c1371aa49c">Vous ne pouvez plus que lire {name}, donc ces modifications sur cet appareil ne peuvent pas être envoyées.</string>
     <string name="t_6c6cd4313bc8">Vous ne pouvez plus que lire {name}, donc ces modifications sur cet appareil ne peuvent pas être envoyées :</string>

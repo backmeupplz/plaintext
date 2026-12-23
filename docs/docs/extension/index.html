@@ -118,7 +118,7 @@
 
 <h2 id="filling">Filling</h2>
 <ul>
-<li><strong>Matching.</strong> A login is offered on the same registrable domain as the one it's saved for, using a bundled Public Suffix List, or only on the exact host when the item asks for that. An <code>https://</code> login is never offered to a plain <code>http://</code> page.</li>
+<li><strong>Matching.</strong> A login is offered on the same registrable domain as the one it's saved for, using a bundled Public Suffix List, or only on its own subdomain and those under it when the item asks for that. An <code>https://</code> login is never offered to a plain <code>http://</code> page.</li>
 <li><strong>Where fills happen.</strong> A fill goes into the tab's top frame or, when that has no login form, a frame from the page's own address, never another site's frame. The extension takes the page's address from the browser, never from the page, and a form that sends the password to another site gets nothing unless the login is saved for that site too, checked against the form's action and every submit button's target.</li>
 <li><strong>When fills happen.</strong> The extension offers your saved logins in the page's login fields, in a frame of its own that the page can't read. Secrets reach the page when you pick a login there or in the popup, or press the fill shortcut. When one login is clearly meant, the extension also signs in with it by itself, unless you turn that off in its settings.</li>
 <li><strong>Saving.</strong> After you submit a login form, the toolbar button shows a badge and the popup asks whether to save the login or update its password. The page sees nothing either way. New logins go to the account's default vault.</li>

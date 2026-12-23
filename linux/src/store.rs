@@ -103,6 +103,8 @@ pub struct Settings {
     pub face_unlock: bool,
     pub recent_servers: Vec<String>,
     pub sort_recent: bool,
+    /// A new login starts with *Fill only on this subdomain* on.
+    pub new_exact: bool,
     /// Watchtower asks Have I Been Pwned about each password (opt-in).
     pub breach_check: bool,
     /// Items without a built-in logo show their website's own icon, asked from the site (on unless turned off).
@@ -151,6 +153,7 @@ impl Default for Settings {
             face_unlock: false,
             recent_servers: vec![],
             sort_recent: false,
+            new_exact: true,
             breach_check: false,
             site_icons: true,
             gen_account: GenOptions { kind: GenKind::Words, ..Default::default() },

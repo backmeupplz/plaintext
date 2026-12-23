@@ -11,6 +11,7 @@
     <string name="t_834eadb2daef">YubiKey или другой ключ FIDO2 через NFC или USB</string>
     <string name="t_e92a50e2ab01">Так уже называется встроенный тип записей.</string>
     <string name="t_4e4f900a1f7f">Домен, IP-адрес или имя в Tailscale, с портом, если он нужен.</string>
+    <string name="t_c0da53bda341">Логин для app.example.com заполняется там и на всём, что ниже, например на www.app.example.com, но не на example.com.</string>
     <string name="t_3692452127d8">Длинный запоминающийся пароль</string>
     <string name="t_5a49c65e52fc">Новый сеанс агента {name} хочет открыть сейф и сначала спрашивает вас. Разрешайте, только если вы сами только что его запустили или ожидали, что он запустится сейчас.</string>
     <string name="t_df9c585996ea">Новый сеанс агента {name} хочет открыть {vault} и сначала спрашивает вас. Разрешайте, только если вы сами только что его запустили или ожидали, что он запустится сейчас.</string>
@@ -301,12 +302,12 @@
     <string name="t_f29b0cde878b">Заполнить и запомнить</string>
     <string name="t_512cb39a3bd5">Заполнить в {name}</string>
     <string name="t_a92b3e05f033">Заполнить один раз</string>
-    <string name="t_7e1118694fbf">Заполнять только на этих сайтах, а не на других поддоменах</string>
+    <string name="t_f6e779bbbcb3">Заполнять только на этом поддомене</string>
     <string name="t_f5407c9a3e18">Заполнять пароли в приложениях и браузерах</string>
     <string name="t_f4e10322b80d">Заполнить этот логин?</string>
     <string name="t_b1c9737f638b">Заполнить «{title}»?</string>
-    <string name="t_37cc1a81e54d">Заполняется везде на этих сайтах</string>
-    <string name="t_97f5edb1f4db">Заполняется только на этих сайтах</string>
+    <string name="t_a7784b5ad1b2">Заполняется на всех поддоменах своего сайта</string>
+    <string name="t_354c3887f869">Заполняется только на своём поддомене</string>
     <string name="t_df251b06eefd">Найти</string>
     <string name="t_fed4c9053d8c">Отпечаток ключа</string>
     <string name="t_bd76e4f3a38c">Сначала завершите вход в Plaintext.</string>
@@ -552,6 +553,7 @@
     <string name="t_0be966cac2e9">Никогда не изменяет и не удаляет записи</string>
     <string name="t_d200d92a331a">Новый агент</string>
     <string name="t_4a91d6da8265">Новая запись</string>
+    <string name="t_00df5eeb7566">Заполнять новые логины только на их поддомене</string>
     <string name="t_d43bded873fb">Новый владелец</string>
     <string name="t_d850ee188c7c">Новый пароль</string>
     <string name="t_90b8afc8b2b7">Новые коды восстановления</string>
@@ -1218,6 +1220,7 @@
     <string name="t_01708aeb7ff2">То, что покрывает оплата команды. Чтобы мест стало меньше, чем людей в команде, сначала удалите кого-нибудь.</string>
     <string name="t_a009861d0ec6">Что показывает ссылка</string>
     <string name="t_89e185c01d0d">Всё, что в ней есть, исчезнет навсегда. Сохранённые пароли останутся в ваших сейфах.</string>
+    <string name="t_be07fc13c43e">Когда блокируется это устройство</string>
     <string name="t_45dda0cb4d44">Где ваши сейфы?</string>
     <string name="t_991367efc145">Куда попадут записи</string>
     <string name="t_478155808b4c">Какую запись оставить?</string>
@@ -1232,6 +1235,7 @@
     <string name="t_89f79d7869ed">Без сейфа</string>
     <string name="t_b973401ca0d1">Без https любой в вашей сети может видеть, каким сервером вы пользуетесь.</string>
     <string name="t_d26d55c7f815">Слова</string>
+    <string name="t_c76b21fdf251">Это можно изменить для каждого логина. Уже сохранённые логины останутся как есть.</string>
     <string name="t_1173bad8af74">Этот файл можно импортировать снова.</string>
     <string name="t_06c1371aa49c">Теперь {name} доступен вам только для чтения, поэтому эти изменения на этом устройстве нельзя отправить.</string>
     <string name="t_6c6cd4313bc8">Теперь {name} доступен вам только для чтения, поэтому эти изменения на этом устройстве нельзя отправить:</string>

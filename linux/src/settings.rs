@@ -19,10 +19,10 @@ use zeroize::Zeroizing;
 const AUTO_LOCK: [u32; 6] = [1, 5, 10, 30, 60, 0];
 const CLIPBOARD: [u32; 4] = [30, 90, 180, 0];
 
-/// An idle time in minutes (0: only on a lock or close), in the web app's words.
+/// An idle time in minutes (0: none, so only a screen lock, sleep, quitting or the person locks), in the web app's words.
 fn lock_text(m: u32) -> String {
     match m {
-        0 => t("Only when locked or closed").into(),
+        0 => t("When this device locks").into(),
         m if m % 60 == 0 => tf("After {n} hours", &[("n", &(m / 60))]),
         m => tf("After {n} minutes", &[("n", &m)]),
     }
@@ -171,7 +171,7 @@ pub fn settings(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>) {
         });
     }
     let lock = ui::combo_row();
-    lock.set_title(t("Lock when idle"));
+    lock.set_title(t("Auto-lock"));
     lock.set_subtitle(t("Plaintext also locks when you lock the screen."));
     lock.set_model(Some(&strings(&AUTO_LOCK.map(lock_text))));
     let cur = model.settings.borrow().auto_lock_minutes;
@@ -219,6 +219,17 @@ pub fn settings(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>) {
         m.reload();
     });
     items.add(&recent);
+    let exact = adw::SwitchRow::new();
+    exact.set_title(t("New logins fill only on their subdomain"));
+    exact.set_subtitle(t("You can change it for each login. Logins you already have stay as they are."));
+    exact.set_active(model.settings.borrow().new_exact);
+    let m = model.clone();
+    exact.connect_active_notify(move |r| {
+        plaintext_ffi::set_new_logins_exact(r.is_active());
+        m.settings.borrow_mut().new_exact = r.is_active();
+        m.save_settings();
+    });
+    items.add(&exact);
     let icons = adw::SwitchRow::new();
     icons.set_title(t("Website icons"));
     icons.set_subtitle(t("Get each site's icon from the site. Those sites, and your network, can see which ones you have accounts with."));

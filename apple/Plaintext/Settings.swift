@@ -58,6 +58,7 @@ struct SettingsView: View {
     @AppStorage(Prefs.siteIcons) private var siteIcons = true
     @AppStorage(AppGroup.offerLogins, store: AppGroup.defaults) private var offerLogins = true
     @AppStorage(AppGroup.signInAutomatically, store: AppGroup.defaults) private var signInAutomatically = true
+    @AppStorage(AppGroup.newExactKey, store: AppGroup.defaults) private var newExact = true
     @State private var adding = false
     @State private var autoFillOn: Bool?
     @Environment(\.scenePhase) private var phase
@@ -93,6 +94,7 @@ struct SettingsView: View {
                     Text("After 10 minutes").tag(10)
                     Text("After 1 hour").tag(60)
                     Text("After 8 hours").tag(480)
+                    Text("When this device locks").tag(Prefs.onDeviceLock)
                 }
                 .onChanged(of: autoLock) { _, _ in Prefs.shareWithExtensions() }
                 if Biometrics.available {
@@ -161,6 +163,11 @@ struct SettingsView: View {
             #endif
             Section("Items") {
                 Toggle("Sort by recently changed", isOn: $sortRecent).onChanged(of: sortRecent) { _, _ in model.reload() }
+                Toggle(isOn: $newExact) {
+                    Text("New logins fill only on their subdomain")
+                    Text("You can change it for each login. Logins you already have stay as they are.")
+                }
+                .onChanged(of: newExact) { _, _ in AppGroup.applyNewExact() }
                 Toggle(isOn: $siteIcons) {
                     Text("Website icons")
                     Text("Get each site's icon from the site. Those sites, and your network, can see which ones you have accounts with.")

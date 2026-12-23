@@ -60,6 +60,8 @@ let canAdd = true
 let canWords = true
 /** Whether it makes usernames and keeps the history of what was generated. */
 let canNames = true
+/** How a new login starts *Fill only on this subdomain* (Settings, or the paired app's; one that doesn't say has it on). */
+let newExact = true
 /** Safari copies through the Mac app (safari.js), as the app copies. */
 const copy = (text, say) => copyText(text, say, native && !app)
 const header = (...right) =>
@@ -79,6 +81,7 @@ async function start() {
   canAdd = !native || Boolean(st.newLogin)
   canWords = !native || Boolean(st.words)
   canNames = !native || Boolean(st.usernames)
+  newExact = st.newExact !== false
   nativeUnlock = st.unlock ? t(st.unlock) : t('Unlock')
   if (!st.accounts.length) return welcome()
   // A sign-in left waiting for its security key (the popup closed meanwhile).
@@ -786,17 +789,17 @@ async function otpField(spec) {
 function exactHostField(r, it) {
   let host = ''
   try {
-    host = new URL(/^https?:\/\//i.test(it.urls[0]) ? it.urls[0] : `https://${it.urls[0]}`).host
+    host = new URL(/^https?:\/\//i.test(it.urls[0]) ? it.urls[0] : `https://${it.urls[0]}`).host.replace(/^www\./, '')
   } catch {}
   const box = el('input', { type: 'checkbox', id: 'exact', checked: it.exact_host })
-  const label = el('label', { class: 'check', for: 'exact' }, box, host ? t('Fill only on {host}, not the rest of its site', { host }) : t('Fill only on this exact host, not the rest of its site'))
+  const label = el('label', { class: 'check', for: 'exact' }, box, host ? t('Fill only on {host} and its subdomains', { host }) : t('Fill only on this subdomain'))
   box.addEventListener('change', async () => {
     // Busy until the server has it, so a second click can't race the first's undo.
     busy(label, true)
     box.disabled = true
     try {
       const done = await ask('setExactHost', { key: r.account, vault: r.vault, id: r.id, exact: box.checked })
-      const now = box.checked ? t('Fills only on {host} now.', { host }) : t('Fills anywhere on this site now.')
+      const now = box.checked ? t('Fills only on {host} and its subdomains now.', { host }) : t('Fills anywhere on this site now.')
       say(done?.queued ? `${now} ${t('Saved on this device; it goes to your server at the next sync.')}` : now, done?.queued ? 'warn' : '')
     } catch (e) {
       // Only these left the item as it was; any other error kept the change on this device.
@@ -839,8 +842,8 @@ async function editor(r = null) {
   }
   /** What the save may replace: the copy this editor opened. */
   let was = it && JSON.stringify(it)
-  // New logins fill only on their own host, as every app's editor starts them.
-  const item = it ? structuredClone(it) : { kind: 'login', title: '', exact_host: true, created: 0, updated: 0 }
+  // New logins fill only on their own subdomain unless Settings says otherwise, as every app's editor starts them.
+  const item = it ? structuredClone(it) : { kind: 'login', title: '', exact_host: newExact, created: 0, updated: 0 }
   if (!r) {
     if (!vaults.length) return say(t('None of your vaults can take new logins.'), 'error')
     // The page under the popup: its address and name, if it's a web page.
@@ -860,7 +863,7 @@ async function editor(r = null) {
   const [userLabel, username] = box('e-user', t('Username'), item.username, { autocapitalize: 'none' })
   const [passLabel, password] = box('e-pass', t('Password'), item.password, { type: 'password', class: 'mono' })
   const [urlLabel, website] = box('e-url', t('Website'), item.urls?.[0], { inputmode: 'url', placeholder: 'example.com' })
-  const exact = el('input', { type: 'checkbox', id: 'e-exact', checked: !!item.exact_host })
+  const exact = el('input', { type: 'checkbox', id: 'e-exact', 'aria-describedby': 'e-exact-note', checked: !!item.exact_host })
   const notes = el('textarea', { id: 'e-notes', rows: 3 }, item.notes ?? '')
   const shown = iconButton('eye', t('Show password'), () => {
     const open = password.type === 'password'
@@ -940,7 +943,8 @@ async function editor(r = null) {
       el('div', { class: 'with-actions' }, password, shown, wand),
       urlLabel,
       website,
-      el('label', { class: 'check', for: 'e-exact' }, exact, t('Fill only on this exact website, not other subdomains of its site')),
+      el('label', { class: 'check', for: 'e-exact' }, exact, t('Fill only on this subdomain')),
+      el('p', { class: 'muted', id: 'e-exact-note' }, t('A login for app.example.com fills there and on anything under it, like www.app.example.com, but not on example.com.')),
       el('label', { for: 'e-notes' }, t('Notes')),
       notes,
       where && el('label', { for: 'e-vault' }, t('Vault')),

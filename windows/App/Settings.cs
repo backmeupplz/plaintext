@@ -130,7 +130,7 @@ sealed class SettingsPage
         col.Children.Add(Label(L("Security")).Also(l => l.Margin = new Thickness(0, 16, 0, 0)));
         var s = model.Store;
         col.Children.Add(Choice(L("Auto-lock"), s.AutoLockMinutes,
-            [(0, L("Immediately")), (1, L("After 1 minute")), (5, L("After 5 minutes")), (10, L("After 10 minutes")), (60, L("After 1 hour")), (480, L("After 8 hours"))],
+            [(0, L("Immediately")), (1, L("After 1 minute")), (5, L("After 5 minutes")), (10, L("After 10 minutes")), (60, L("After 1 hour")), (480, L("After 8 hours")), (-1, L("When this device locks"))],
             v => s.AutoLockMinutes = v));
         col.Children.Add(Switch(L("Unlock with Windows Hello"), s.Hello && model.HelloAvailable, model.HelloChanged,
             enabled: model.HelloAvailable && !model.Running.Contains(Model.HelloWork)));
@@ -181,6 +181,8 @@ sealed class SettingsPage
 
         col.Children.Add(Label(L("Items")).Also(l => l.Margin = new Thickness(0, 16, 0, 0)));
         col.Children.Add(Switch(L("Sort by recently changed"), s.SortRecent, on => { s.SortRecent = on; model.Reload(); }));
+        col.Children.Add(Switch(L("New logins fill only on their subdomain"), s.NewExact, on => { s.NewExact = on; Ffi.SetNewLoginsExact(on); }));
+        col.Children.Add(Muted(L("You can change it for each login. Logins you already have stay as they are."), 12));
         col.Children.Add(Switch(L("Website icons"), s.SiteIcons, model.SetSiteIcons));
         col.Children.Add(Muted(L("Get each site's icon from the site. Those sites, and your network, can see which ones you have accounts with."), 12));
 

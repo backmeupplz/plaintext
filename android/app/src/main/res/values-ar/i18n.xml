@@ -11,6 +11,7 @@
     <string name="t_834eadb2daef">YubiKey أو مفتاح FIDO2 آخر، عبر NFC أو USB</string>
     <string name="t_e92a50e2ab01">يحمل نوع عناصر مضمّن هذا الاسم.</string>
     <string name="t_4e4f900a1f7f">نطاق أو عنوان IP أو اسم في Tailscale، مع المنفذ إن احتاج إليه.</string>
+    <string name="t_c0da53bda341">تُملأ بيانات تسجيل الدخول الخاصة بـ app.example.com عليه وعلى كل ما يندرج تحته، مثل www.app.example.com، لكن ليس على example.com.</string>
     <string name="t_3692452127d8">كلمة مرور طويلة سهلة التذكر</string>
     <string name="t_5a49c65e52fc">تريد جلسة جديدة من {name} فتح خزنة وتستأذنك أولًا. لا تسمح بها إلا إذا كنت قد بدأتها للتو، أو كنت تتوقع تشغيلها الآن.</string>
     <string name="t_df9c585996ea">تريد جلسة جديدة من {name} فتح {vault} وتستأذنك أولًا. لا تسمح بها إلا إذا كنت قد بدأتها للتو، أو كنت تتوقع تشغيلها الآن.</string>
@@ -311,12 +312,12 @@
     <string name="t_f29b0cde878b">الملء والتذكّر</string>
     <string name="t_512cb39a3bd5">الملء في {name}</string>
     <string name="t_a92b3e05f033">الملء مرة واحدة</string>
-    <string name="t_7e1118694fbf">الملء على هذه المواقع بالضبط فقط، لا على النطاقات الفرعية الأخرى لمواقعها</string>
+    <string name="t_f6e779bbbcb3">الملء على هذا النطاق الفرعي فقط</string>
     <string name="t_f5407c9a3e18">ملء كلمات المرور في التطبيقات والمتصفحات</string>
     <string name="t_f4e10322b80d">هل تريد ملء بيانات تسجيل الدخول هذه؟</string>
     <string name="t_b1c9737f638b">هل تريد ملء {title}؟</string>
-    <string name="t_37cc1a81e54d">يملأ في أي مكان ضمن نطاقات مواقعه</string>
-    <string name="t_97f5edb1f4db">يملأ على مواقعه بالضبط فقط</string>
+    <string name="t_a7784b5ad1b2">يملأ على كل النطاقات الفرعية لموقعه</string>
+    <string name="t_354c3887f869">يملأ على نطاقه الفرعي فقط</string>
     <string name="t_df251b06eefd">بحث</string>
     <string name="t_fed4c9053d8c">بصمة المفتاح</string>
     <string name="t_bd76e4f3a38c">أكمل تسجيل الدخول إلى Plaintext أولًا.</string>
@@ -576,6 +577,7 @@
     <string name="t_0be966cac2e9">لا يغيّر أي عنصر ولا يحذفه أبدًا</string>
     <string name="t_d200d92a331a">وكيل جديد</string>
     <string name="t_4a91d6da8265">عنصر جديد</string>
+    <string name="t_00df5eeb7566">ملء بيانات تسجيل الدخول الجديدة على نطاقها الفرعي فقط</string>
     <string name="t_d43bded873fb">المالك الجديد</string>
     <string name="t_d850ee188c7c">كلمة المرور الجديدة</string>
     <string name="t_90b8afc8b2b7">رموز استرداد جديدة</string>
@@ -1274,6 +1276,7 @@
     <string name="t_01708aeb7ff2">ما يغطيه الدفع عن الفريق. أزل أحدًا أولًا لتنزل إلى أقل من عدد الأشخاص فيه.</string>
     <string name="t_a009861d0ec6">ما يعرضه الرابط</string>
     <string name="t_89e185c01d0d">سيُحذف كل ما فيه نهائيًا. تبقى كلمات المرور التي حفظتها في خزناتك.</string>
+    <string name="t_be07fc13c43e">عندما يُقفل هذا الجهاز</string>
     <string name="t_45dda0cb4d44">أين خزناتك؟</string>
     <string name="t_991367efc145">إلى أين يذهب</string>
     <string name="t_478155808b4c">أيّها تريد الاحتفاظ به؟</string>
@@ -1288,6 +1291,7 @@
     <string name="t_89f79d7869ed">بلا خزنة</string>
     <string name="t_b973401ca0d1">بدون https، يستطيع أي شخص على شبكتك رؤية الخادم الذي تستخدمه.</string>
     <string name="t_d26d55c7f815">كلمات</string>
+    <string name="t_c76b21fdf251">يمكنك تغيير ذلك لكل بيانات تسجيل دخول على حدة. وتبقى بيانات تسجيل الدخول الموجودة لديك كما هي.</string>
     <string name="t_1173bad8af74">يمكنك استيراد هذا الملف مجددًا.</string>
     <string name="t_06c1371aa49c">يمكنك الآن قراءة {name} فقط، لذا لا يمكن إرسال هذه التغييرات الموجودة على هذا الجهاز.</string>
     <string name="t_6c6cd4313bc8">يمكنك الآن قراءة {name} فقط، لذا لا يمكن إرسال هذه التغييرات الموجودة على هذا الجهاز:</string>

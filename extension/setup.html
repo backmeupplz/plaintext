@@ -70,19 +70,15 @@
 
   <section aria-labelledby="sec-h">
     <h2 id="sec-h" data-i18n>Security</h2>
-    <label for="lock" data-i18n>Lock after this long without using Plaintext</label>
+    <label for="lock" data-i18n>Lock Plaintext</label>
     <select id="lock">
-      <option value="1" data-i18n>1 minute</option>
-      <option value="5" data-i18n>5 minutes</option>
-      <option value="10" data-i18n>10 minutes</option>
-      <option value="30" data-i18n>30 minutes</option>
-      <option value="60" data-i18n>1 hour</option>
-      <option value="240" data-i18n>4 hours</option>
     </select>
     <p id="lock-msg" class="error" role="alert"></p>
     <label for="clip" data-i18n>Clear copied secrets</label>
     <select id="clip"></select>
     <p id="clip-msg" class="error" role="alert"></p>
+    <label class="switch"><input type="checkbox" id="new-exact" checked><span><strong data-i18n>New logins fill only on their subdomain</strong><span class="muted" data-i18n>You can change it for each login. Logins you already have stay as they are.</span></span></label>
+    <p id="new-exact-msg" class="error" role="alert"></p>
     <p class="muted" id="locks"></p>
     <p class="muted" id="shortcut"></p>
   </section>

@@ -44,11 +44,17 @@ final class Vaults {
         DistributedNotificationCenter.default().addObserver(forName: .init("com.apple.screenIsLocked"), object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { Vaults.shared.core.lock(endSessions: false) }
         }
+        for name in [NSWorkspace.willSleepNotification, NSWorkspace.sessionDidResignActiveNotification] {
+            NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { Vaults.shared.core.lock(endSessions: false) }
+            }
+        }
     }
 
     /// The app's auto-lock time; "immediately" still allows the popup a minute.
     private var lockAfter: TimeInterval {
         let m = AppGroup.defaults.object(forKey: "autoLockMinutes") as? Int ?? 10
+        if m < 0 { return .infinity } // only when the Mac locks
         return TimeInterval(max(m, 1) * 60)
     }
 
@@ -145,6 +151,7 @@ final class Vaults {
             guard let o = core.saveOffer(page: str("page"), username: str("username"), password: str("password")) else { return NSNull() }
             return ["key": o.account, "offer": o.offer, "username": o.username, "vault": o.vault]
         case "saveLogin":
+            AppGroup.applyNewExact()
             try core.saveLogin(account: str("key"), page: str("page"), username: str("username"), password: str("password"))
             return true
         // The popup's New login: where it can go, then the login (Answers.newLogin).
@@ -174,6 +181,6 @@ final class Vaults {
             }
             return row
         }
-        return ["native": true, "accounts": accounts, "unlock": unlock, "newLogin": true, "words": true, "usernames": true]
+        return ["native": true, "accounts": accounts, "unlock": unlock, "newLogin": true, "newExact": AppGroup.newExact, "words": true, "usernames": true]
     }
 }

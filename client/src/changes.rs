@@ -6,7 +6,7 @@
 const FIXED: [&str; 21] = [
     /* i18n */ "Edited", /* i18n */ "Created", /* i18n */ "Oldest version kept", /* i18n */ "Title added",
     /* i18n */ "Type changed", /* i18n */ "Website changed", /* i18n */ "Websites changed", /* i18n */ "Website added",
-    /* i18n */ "Website removed", /* i18n */ "Fills only on its exact websites", /* i18n */ "Fills anywhere on its websites' sites",
+    /* i18n */ "Website removed", /* i18n */ "Fills only on its subdomain", /* i18n */ "Fills on every subdomain of its site",
     /* i18n */ "Notes edited", /* i18n */ "Notes hidden", /* i18n */ "Notes no longer hidden", /* i18n */ "Added to Favorites",
     /* i18n */ "Removed from Favorites", /* i18n */ "Archived", /* i18n */ "Unarchived",
     /* i18n */ "Related item added", /* i18n */ "Related item removed", /* i18n */ "Related items changed",

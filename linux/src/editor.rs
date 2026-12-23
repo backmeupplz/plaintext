@@ -582,8 +582,8 @@ fn open_editor(parent: &gtk::Widget, model: &Rc<Model>, account: String, vault: 
         add.set_tooltip_text(Some(t("Add a website")));
         sites.set_header_suffix(Some(&add));
         let exact = adw::SwitchRow::new();
-        exact.set_title(t("Fill only on these exact websites"));
-        exact.set_subtitle(t("Not on other subdomains of their sites"));
+        exact.set_title(t("Fill only on this subdomain"));
+        exact.set_subtitle(t("A login for app.example.com fills there and on anything under it, like www.app.example.com, but not on example.com."));
         exact.set_active(d.borrow().exact_host);
         let dd = d.clone();
         exact.connect_active_notify(move |r| dd.borrow_mut().exact_host = r.is_active());
