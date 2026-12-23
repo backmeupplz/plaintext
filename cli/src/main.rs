@@ -2532,7 +2532,7 @@ fn run(cli: Cli) -> Res<()> {
                 eprint!("\r\x1b[K");
             }
             let r = r?;
-            let n = r.items;
+            let (n, unlinked) = (r.items, r.unlinked_note());
             state::save(&s)?;
             if let Some(e) = r.upload_error {
                 eprintln!("warning: {e}");
@@ -2549,6 +2549,9 @@ fn run(cli: Cli) -> Res<()> {
                     (false, false) => format!("{unread} passkeys couldn't be read."),
                 };
                 say!("{what} {} kept as it was in its item's data (see `plaintext get ITEM --json`).", if unread == 1 { "It's" } else { "Each is" });
+            }
+            if let Some(note) = unlinked {
+                say!("{note}");
             }
             if format == "1pux" {
                 say!("1Password's export file doesn't include passkeys. The Plaintext apps on iPhone and iPad (iOS 26) and Android can take them straight from 1Password (Credential Exchange); otherwise create new ones on the sites where you used them.");

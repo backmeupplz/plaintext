@@ -1516,14 +1516,16 @@ pub fn import_step(p: &plaintext_client::ImportProgress) -> Value {
 /// takes it. Everything goes into `vault`, or with none into our vaults named as in the file (made if needed).
 /// `progress` hears each step (`import_step`) and stops it before the next item by answering false. The items are
 /// in this device's copy before anything is pushed, so a push or upload that fails is a `warning` to show, not an
-/// error: `{items, warning, stopped, skipped}` (`skipped`: attachments left out after an upload failed).
+/// error: `{items, warning, incomplete, stopped, skipped}` (`incomplete`: something isn't on the server or was left
+/// out, more than links between items; `skipped`: attachments left out after an upload failed).
 pub async fn import_items<T: AsyncTransport>(s: &mut Session<T>, format: &str, data: &[u8], vault: Option<&str>, progress: impl FnMut(&plaintext_client::ImportProgress) -> bool) -> Result<Value, Error> {
     let parsed = read_import(format, data)?;
     let into = vault.map(|v| writable_vault(s, v)).transpose()?;
     let unread = import::unread(&parsed);
     let r = s.import_progress_async(parsed, into, progress).await?;
     let (items, stopped, skipped) = (r.items, r.stopped, r.skipped.len());
-    Ok(json!({"items": items, "warning": r.warning(unread, format == "cxf", sentence), "stopped": stopped, "skipped": skipped}))
+    let incomplete = r.incomplete(unread);
+    Ok(json!({"items": items, "incomplete": incomplete, "warning": r.warning(unread, format == "cxf", sentence), "stopped": stopped, "skipped": skipped}))
 }
 
 /// An error as a sentence for people, as the apps word it before an import's advice.

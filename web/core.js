@@ -1581,7 +1581,7 @@ const handlers = {
   importPreview({ key, format, data }) {
     return serial(() => JSON.parse(acct(key).importPreview(format, data)))
   },
-  /** Import a file's bytes into an account (UI.md "Import"): `{items, warning, stopped, skipped}`. Its copies here
+  /** Import a file's bytes into an account (UI.md "Import"): `{items, warning, incomplete, stopped, skipped}`. Its copies here
    *  are kept even when a push fails, so the items go out with the next sync. `progress(step)` hears how it goes
    *  (only to show it: the account is busy meanwhile) and stops it by returning false. */
   importItems({ key, format, data, vault, progress }) {

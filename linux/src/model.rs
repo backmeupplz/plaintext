@@ -2095,7 +2095,7 @@ impl Model {
                     // Said on the lock screen too, which names nothing from the vaults (the warning may name files).
                     // Two whole sentences, as the web app says it.
                     let imported = tf("Plaintext imported {n} items before it locked.", &[("n", &r.items)]);
-                    this.warn(&if r.warning.is_some() { format!("{imported} {}", t("Some of it may not have reached the server. Check your items before importing that file again, and keep the file until then.")) } else { imported })
+                    this.warn(&if r.incomplete { format!("{imported} {}", t("Some of it may not have reached the server. Check your items before importing that file again, and keep the file until then.")) } else { imported })
                 }
                 Err(_) if locked => this.warn(t("Plaintext locked during the import, so some of it may be missing. Check your items before importing that file again, and keep the file until then.")),
                 Ok(r) => {

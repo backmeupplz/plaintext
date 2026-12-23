@@ -7,19 +7,21 @@
 //! it moves them only through Credential Exchange on iOS and Android), so passkeys
 //! come from the Bitwarden and Credential Exchange imports.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::Read;
 
 use base64::Engine;
-use plaintext_core::api::B64;
+use plaintext_core::api::{B64, Hex};
 use plaintext_core::item::{Field, Item, OldPassword, Passkey, Section, safe_file_name};
+use plaintext_core::new_item_id;
 use serde_json::{Value, json};
 
 /// One vault's worth of imported items, with attachment bytes to upload.
 pub struct Imported {
     /// The source vault's name, or empty to use the default vault.
     pub name: String,
-    pub items: Vec<(Item, Vec<Attachment>)>,
+    /// Each with the id it's saved under, which `Item::related` of the others names.
+    pub items: Vec<(Item, Vec<Attachment>, Hex)>,
 }
 
 /// How many credentials an import couldn't read: CXF's and Bitwarden's
@@ -27,7 +29,7 @@ pub struct Imported {
 pub fn unread(v: &[Imported]) -> usize {
     v.iter()
         .flat_map(|v| &v.items)
-        .filter_map(|(i, _)| i.extra.get("cxf_credentials").or_else(|| i.extra.get("bitwarden_passkeys")))
+        .filter_map(|(i, ..)| i.extra.get("cxf_credentials").or_else(|| i.extra.get("bitwarden_passkeys")))
         .filter_map(|x| x.as_array().map(Vec::len))
         .sum()
 }
@@ -146,7 +148,9 @@ fn onepux_value(v: &Value) -> Option<(&'static str, String)> {
         ),
         // metadata.privateKey is PKCS#8 PEM; the top-level one varies in format.
         "sshKey" => ("ssh_key", x.pointer("/metadata/privateKey").or_else(|| x.get("privateKey")).map(text).unwrap_or_default()),
+        // `onepux` takes these.
         "file" => return None,
+        "reference" if x.is_string() => return None,
         _ => ("text", text(x)),
     })
 }
@@ -258,19 +262,25 @@ pub fn onepux(zip_bytes: &[u8]) -> Result<Vec<Imported>, ImportError> {
     }
     let mut out = Vec::new();
     for account in export.get("accounts").and_then(Value::as_array).into_iter().flatten() {
+        // The ids its items get, by their uuids. A linked item that isn't in the file gets one too, which then names
+        // nothing: the import drops and counts it like a link into another vault (`Session::import_async`).
+        let (mut ids, mut taken) = (BTreeMap::<String, Hex>::new(), BTreeSet::new());
         for vault in account.get("vaults").and_then(Value::as_array).into_iter().flatten() {
             let mut items = Vec::new();
             for it in vault.get("items").and_then(Value::as_array).into_iter().flatten() {
                 if s(it, "state") == "deleted" {
                     continue;
                 }
-                let item = onepux_item(it);
+                let mut item = onepux_item(it);
                 let mut attached = Vec::new();
                 let mut doc_ids: Vec<String> = it["details"].get("documentAttributes").map(|a| s(a, "documentId")).into_iter().collect();
                 for sec in it["details"].get("sections").and_then(Value::as_array).into_iter().flatten() {
                     for f in sec.get("fields").and_then(Value::as_array).into_iter().flatten() {
                         if let Some(file) = f.get("value").and_then(|v| v.get("file")) {
                             doc_ids.push(s(file, "documentId"));
+                        }
+                        if let Some(other) = f.pointer("/value/reference").and_then(Value::as_str).filter(|r| !r.is_empty()) {
+                            item.related.push(*ids.entry(other.into()).or_insert_with(new_item_id));
                         }
                     }
                 }
@@ -279,7 +289,10 @@ pub fn onepux(zip_bytes: &[u8]) -> Result<Vec<Imported>, ImportError> {
                         attached.push(f.clone());
                     }
                 }
-                items.push((item, attached));
+                // A uuid twice in the file is two items all the same: the second can't have the first's id.
+                let uuid = s(it, "uuid");
+                let id = if !uuid.is_empty() && taken.insert(uuid.clone()) { *ids.entry(uuid).or_insert_with(new_item_id) } else { new_item_id() };
+                items.push((item, attached, id));
             }
             out.push(Imported { name: s(&vault["attrs"], "name"), items });
         }
@@ -394,7 +407,7 @@ pub fn bitwarden(bytes: &[u8]) -> Result<Vec<Imported>, ImportError> {
             .and_then(Value::as_array)
             .map(|h| h.iter().map(|p| OldPassword { password: s(p, "password"), changed: 0 }).collect())
             .unwrap_or_default();
-        items.push((it, vec![]));
+        items.push((it, vec![], new_item_id()));
     }
     Ok(vec![Imported { name: String::new(), items }])
 }
@@ -645,7 +658,7 @@ pub fn cxf(bytes: &[u8]) -> Result<Vec<Imported>, ImportError> {
                     it.tags.push(t.clone());
                 }
             }
-            items.push((it, vec![]));
+            items.push((it, vec![], new_item_id()));
         }
     }
     Ok(vec![Imported { name: String::new(), items }])
@@ -912,7 +925,7 @@ pub fn csv(text: &str) -> Result<Vec<Imported>, ImportError> {
         if !fields.is_empty() {
             it.sections.push(Section { title: String::new(), fields });
         }
-        items.push((it, vec![]));
+        items.push((it, vec![], new_item_id()));
     }
     Ok(vec![Imported { name: String::new(), items }])
 }
@@ -976,7 +989,7 @@ pub(crate) mod tests {
             z.finish().unwrap();
         }
         let got = onepux(&buf).unwrap();
-        let (it, files) = &got[0].items[0];
+        let (it, files, _) = &got[0].items[0];
         assert_eq!(it.created, u64::MAX, "no overflow panic");
         assert_eq!(files[0].0, "evil.plist");
         // Many big entries add up: refused before they fill memory.
@@ -1021,7 +1034,7 @@ pub(crate) mod tests {
           {"type":3,"name":"Visa","card":{"cardholderName":"A B","brand":"Visa","number":"4111111111111111","expMonth":"3","expYear":"2030","code":"123"}},
           {"type":2,"name":"Note","notes":"hello","secureNote":{"type":0}}]}"#;
         let v = bitwarden(json.as_bytes()).unwrap();
-        let items: Vec<&Item> = v[0].items.iter().map(|(i, _)| i).collect();
+        let items: Vec<&Item> = v[0].items.iter().map(|(i, ..)| i).collect();
         assert_eq!((items[0].password.as_str(), items[0].tags[0].as_str(), items[0].favorite), ("pw", "Work", true));
         assert_eq!(items[0].sections[0].fields[0].kind, "concealed");
         assert_eq!(items[0].password_history[0].password, "old");
@@ -1044,7 +1057,7 @@ pub(crate) mod tests {
     #[test]
     fn bitwarden_passkeys() {
         let v = bitwarden(include_bytes!("../tests/fixtures/bitwarden-passkeys.json")).unwrap();
-        let (it, _) = &v[0].items[0];
+        let (it, ..) = &v[0].items[0];
         assert_eq!(it.username, "johndoe");
         let p = &it.passkeys[0];
         assert_eq!((p.rp_id.as_str(), p.user_name.as_str(), p.counter), ("webauthn.io", "johndoe", 3));
@@ -1090,7 +1103,7 @@ pub(crate) mod tests {
         let v = cxf(include_bytes!("../tests/fixtures/cxf-apple.json")).unwrap();
         assert_eq!(v.len(), 1);
         assert_eq!(v[0].name, "");
-        let by = |t: &str| &v[0].items.iter().find(|(i, _)| i.title == t).unwrap().0;
+        let by = |t: &str| &v[0].items.iter().find(|(i, ..)| i.title == t).unwrap().0;
         let login = by("Example");
         assert_eq!((login.kind.as_str(), login.username.as_str(), login.password.as_str()), ("login", "alice", "hunter2"));
         assert_eq!(login.urls, ["https://example.com", "androidapp://com.example.app"]);
@@ -1179,7 +1192,7 @@ pub(crate) mod tests {
         let json = serde_json::to_string(it).unwrap();
         assert_eq!(&serde_json::from_str::<Item>(&json).unwrap(), it, "the item reads back");
 
-        let by = |t: &str| &v[0].items.iter().find(|(i, _)| i.title == t).unwrap().0;
+        let by = |t: &str| &v[0].items.iter().find(|(i, ..)| i.title == t).unwrap().0;
         let pk = by("Passkey only");
         assert_eq!((pk.kind.as_str(), pk.username.as_str()), ("login", "carol"), "the passkey's user name");
         assert_eq!(pk.totp, "otpauth://totp/Y%20%26%20Co?secret=JBSWY3DP&digits=6&period=30&algorithm=SHA1&issuer=Y%20%26%20Co");
@@ -1192,7 +1205,7 @@ pub(crate) mod tests {
         let two = br#"{"accounts":[{"id":"QQ","collections":[{"id":"Yw","title":"Shared","items":[{"item":"aQ","account":"Qg"},{"item":"aQ","account":null}]}],"items":[{"id":"aQ","title":"A's","credentials":[]}]},
           {"id":"Qg","collections":[],"items":[{"id":"aQ","title":"B's","credentials":[]}]}]}"#;
         let v2 = cxf(two).unwrap();
-        assert!(v2[0].items.len() == 2 && v2[0].items.iter().all(|(i, _)| i.tags == ["Shared"]), "both tagged, by account");
+        assert!(v2[0].items.len() == 2 && v2[0].items.iter().all(|(i, ..)| i.tags == ["Shared"]), "both tagged, by account");
 
         assert!(cxf(br#"{"version":{"major":2,"minor":0},"accounts":[]}"#).err().unwrap().0.contains("version 2"));
         assert!(cxf(br#"{"version":{"major":1,"minor":0},"exporterRpId":"x","exporterDisplayName":"x","timestamp":1,"accounts":[]}"#).unwrap()[0].items.is_empty());
@@ -1217,7 +1230,7 @@ pub(crate) mod tests {
             r#"{"type":"totp","secret":"jbsw-y3dp==\n","digits":8}"#,
         );
         let v = cxf(json.as_bytes()).unwrap();
-        let by = |t: &str| &v[0].items.iter().find(|(i, _)| i.title == t).unwrap().0;
+        let by = |t: &str| &v[0].items.iter().find(|(i, ..)| i.title == t).unwrap().0;
         let codes = by("Codes");
         let kept: Vec<&Value> = codes.extra["cxf_credentials"].as_array().unwrap().iter().collect();
         assert_eq!((kept[0]["digits"].as_f64(), kept[1]["period"].as_str(), kept[2]["secret"].as_str()), (Some(8.0), Some("60"), Some("ab+c/d==")), "unreadable, so kept");
@@ -1235,7 +1248,10 @@ pub(crate) mod tests {
     }
 
     pub fn onepux_fixture() -> Vec<u8> {
-        let data = include_str!("../tests/fixtures/export.data");
+        onepux_zip(include_str!("../tests/fixtures/export.data"))
+    }
+
+    pub fn onepux_zip(data: &str) -> Vec<u8> {
         let mut buf = std::io::Cursor::new(Vec::new());
         let mut z = zip::ZipWriter::new(&mut buf);
         let o = zip::write::SimpleFileOptions::default();
@@ -1255,22 +1271,22 @@ pub(crate) mod tests {
     fn onepux_fixture_imports() {
         let v = onepux(&onepux_fixture()).unwrap();
         assert_eq!(v.iter().map(|x| x.name.as_str()).collect::<Vec<_>>(), ["Personal", "Shared"]);
-        let by = |t: &str| v.iter().flat_map(|x| &x.items).find(|(i, _)| i.title == t).unwrap();
-        let (login, _) = by("Login");
+        let by = |t: &str| v.iter().flat_map(|x| &x.items).find(|(i, ..)| i.title == t).unwrap();
+        let (login, ..) = by("Login");
         assert_eq!((login.username.as_str(), login.password.as_str()), ("team@keepassxc.org", "password"));
         assert_eq!(login.urls, ["https://keepassxc.org", "https://twitter.com"]);
         assert_eq!(login.totp, "DFDFDEF");
         assert_eq!(login.field("one-time password"), Some("DFDFDEFDEF"), "the second TOTP stays a field");
         assert_eq!(login.field("email"), Some("team@keepassxc.org"));
         assert_eq!(login.tags, ["website"]);
-        let (card, _) = by("Credit Card");
+        let (card, ..) = by("Credit Card");
         assert_eq!(card.kind, "card");
         assert_eq!((card.field("number"), card.field("expiry date"), card.field("type")), (Some("1234567890"), Some("2022-06"), Some("mc")));
         assert!(card.field("PIN").is_none(), "empty template fields are skipped");
-        let (doc, files) = by("KeePassXC Logo");
+        let (doc, files, _) = by("KeePassXC Logo");
         assert_eq!((doc.kind.as_str(), files[0].0.as_str()), ("document", "keepassxc.png"));
         assert_eq!(by("Login item with Password only").0.password, "f@LGRHG7BEcByVy--xTV8X4U");
-        let (archived, _) = by("Login item archived");
+        let (archived, ..) = by("Login item archived");
         assert!(archived.archived);
         assert_eq!(archived.password_history.len(), 2);
         assert_eq!(by("Identity").0.kind, "identity");

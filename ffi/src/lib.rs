@@ -198,8 +198,11 @@ pub struct SignupResult {
 pub struct ImportResult {
     pub items: u32,
     /// A push or an upload failed: what went wrong, and that importing the
-    /// file again would add the items twice.
+    /// file again would add the items twice. Or what it left out.
     pub warning: Option<String>,
+    /// Something isn't on the server or was left out, so the file is worth keeping. False when the warning is only
+    /// about links between items.
+    pub incomplete: bool,
     /// The listener stopped it before the end: `items` are what it saved (and sent).
     pub stopped: bool,
     /// Attachments left out after an upload failed (the warning names them).
@@ -4393,7 +4396,7 @@ impl PlaintextApp {
         self.with(&account, |s| {
             let r = s.import_progress(imported, into, progress)?;
             let (items, stopped, skipped) = (r.items as u32, r.stopped, r.skipped.len() as u32);
-            Ok(ImportResult { items, warning: r.warning(unread, cxf, |e| PlaintextError::from(e).to_string()), stopped, skipped })
+            Ok(ImportResult { items, incomplete: r.incomplete(unread), warning: r.warning(unread, cxf, |e| PlaintextError::from(e).to_string()), stopped, skipped })
         })
     }
 

@@ -1492,7 +1492,7 @@ fn the_web_app_imports_and_exports() {
         true
     }))
     .unwrap();
-    assert_eq!(r, json!({"items": 8, "warning": null, "stopped": false, "skipped": 0}));
+    assert_eq!(r, json!({"items": 8, "warning": null, "incomplete": false, "stopped": false, "skipped": 0}));
     let stages: Vec<&str> = steps.iter().map(|s| s["stage"].as_str().unwrap()).collect();
     assert_eq!((stages[0], stages[stages.len() - 1]), ("vaults", "sync"), "{stages:?}");
     assert!(steps.iter().any(|s| s["stage"] == "attachments" && s["bytesTotal"] == 15), "{steps:?}");
@@ -1542,7 +1542,7 @@ fn the_web_app_imports_and_exports() {
     assert_eq!(count(&s, None), 8);
 
     // What a push or upload that failed says, in the same words as the apps.
-    let r = plaintext_client::ImportReport { items: 2, skipped: vec!["Logo: a.png".into()], upload_error: Some(Error::Network("offline".into())), sync_error: Some(Error::Network("offline".into())), too_deep: 0, stopped: false };
+    let r = plaintext_client::ImportReport { items: 2, skipped: vec!["Logo: a.png".into()], upload_error: Some(Error::Network("offline".into())), sync_error: Some(Error::Network("offline".into())), too_deep: 0, unlinked: 0, stopped: false };
     let w = r.warning(0, false, sentence).unwrap();
     assert_eq!(w.lines().count(), 3, "{w}");
     assert!(w.starts_with("Couldn't reach your Plaintext server. The items are saved"), "{w}");

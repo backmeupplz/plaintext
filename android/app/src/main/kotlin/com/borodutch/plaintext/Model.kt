@@ -511,7 +511,7 @@ class Model(val context: Context) {
                 lockedSince && r != null -> {
                     // Said after the unlock, as the lock screen names nothing from the vaults (the warning may name files).
                     val imported = t("Plaintext imported {n} items before it locked.", "n" to r.items.toLong())
-                    warn(if (r.warning != null) "$imported ${t("Some of it may not have reached the server. Check your items before importing that file again, and keep the file until then.")}" else imported)
+                    warn(if (r.incomplete) "$imported ${t("Some of it may not have reached the server. Check your items before importing that file again, and keep the file until then.")}" else imported)
                 }
                 lockedSince -> warn(t("Plaintext locked during the import, so some of it may be missing. Check your items before importing that file again, and keep the file until then."))
                 r != null && shown -> run.result = r

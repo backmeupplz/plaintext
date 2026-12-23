@@ -75,9 +75,14 @@ function zip(files) {
   end.writeUInt32LE(0x06054b50, 0), end.writeUInt16LE(dir.length / 2, 8), end.writeUInt16LE(dir.length / 2, 10), end.writeUInt32LE(cd.length, 12), end.writeUInt32LE(at, 16)
   return Buffer.concat([...parts, cd, end])
 }
-/** A real 1Password export (the client's test fixture): 7 items in Personal, an archived one in Shared, and a picture. */
+/** A real 1Password export (the client's test fixture): 7 items in Personal, an archived one in Shared, and a picture.
+ *  Its card is linked to a login beside it and to the one in Shared. */
+const EXPORT = JSON.parse(readFileSync(new URL('../../client/tests/fixtures/export.data', import.meta.url), 'utf8'))
+EXPORT.accounts[0].vaults[0].items
+  .find((i) => i.overview.title === 'Credit Card')
+  .details.sections.push({ title: 'Related Items', fields: ['55qbj3r6ftglrawryv46obdotq', 'ntcwvemxscv73f5venaa2vqs44'].map((reference) => ({ title: 'Linked', value: { reference } })) })
 const PUX = zip({
-  'export.data': readFileSync(new URL('../../client/tests/fixtures/export.data', import.meta.url)),
+  'export.data': Buffer.from(JSON.stringify(EXPORT)),
   'files/oakiw7lqbp53fgqrxrk63su2gu__keepassxc.png': Buffer.from('\x89PNG not really a picture'),
 })
 let failures = 0
@@ -952,10 +957,14 @@ try {
   await imp.getByRole('button', { name: 'Import', exact: true }).click()
   await imp.getByText('Imported 8 items.').waitFor()
   check(await imp.getByText('1Password’s export file doesn’t include passkeys').isVisible() && (await imp.getByText('Delete the export file now').isVisible()), 'a 1PUX import says passkeys don’t come along and to delete the file')
+  check(await imp.getByText("1 related item wasn't linked").isVisible(), 'and that a link to an item in another vault was left out')
   check((await imp.locator('.import-parts li', { hasText: 'Personal' }).innerText()).includes('7 items, 1 attachment (1 KB)') && (await imp.locator('.import-parts li', { hasText: 'Shared' }).innerText()).includes('1 item'), 'the end lists each vault it went into')
   await shot(phone, '13-phone-imported-dark')
   await imp.getByRole('button', { name: 'Done' }).click()
   await phone.getByRole('button', { name: 'Back', exact: true }).click()
+  await phone.locator('.row', { hasText: 'Credit Card' }).click()
+  await phone.locator('.related', { hasText: 'Login' }).waitFor()
+  await phone.getByRole('button', { name: 'Back to the list' }).click()
   await phone.locator('.row', { hasText: 'KeePassXC Logo' }).click()
   await phone.getByText('keepassxc.png').waitFor()
   check(true, 'the 1PUX’s attachment came along')
@@ -997,6 +1006,8 @@ try {
   releasePush()
   await imp.getByText('Imported 1 item.').waitFor()
   check(await imp.getByText('go to the server with the next sync').isVisible() && (await imp.getByText('Don\'t import this file again').isVisible()), 'a push that failed is said, with not to import the file again')
+  const ended = await imp.innerText()
+  check(!ended.includes('Delete the export file now') && !ended.includes('false'), 'and nothing about deleting the file yet')
   check(onServer() === stored, 'the import that couldn’t reach the server is only in this browser')
   await phone.unroute(`${server}/v1/vaults/*`)
   for (let i = errors.length - 1; i >= 0; i--) if (/net::ERR_FAILED|Failed to fetch|Load failed|cancelled/.test(errors[i])) errors.splice(i, 1)

@@ -86,6 +86,8 @@ pub struct ImportReport {
     pub sync_error: Option<Error>,
     /// Items left out because their data nests deeper than Plaintext keeps (`plaintext_core::too_deep`).
     pub too_deep: usize,
+    /// Links to related items left out: the two went to different vaults, or one isn't in the file (or is one of `too_deep`).
+    pub unlinked: usize,
     /// Stopped before the end (`import_progress_async`): `items` are what it saved.
     pub stopped: bool,
 }
@@ -160,12 +162,27 @@ impl<F: FnMut(&ImportProgress) -> bool> Throttle<F> {
 }
 
 impl ImportReport {
+    /// Whether to keep the file (or not take the warning lightly): something isn't on the server or was left out, or
+    /// `unread`, as in `warning`. Links left out alone don't count: every item is in.
+    pub fn incomplete(&self, unread: usize) -> bool {
+        self.sync_error.is_some() || self.upload_error.is_some() || self.too_deep > 0 || unread > 0
+    }
+
+    /// What to say about the related items it couldn't link, if any.
+    pub fn unlinked_note(&self) -> Option<String> {
+        match self.unlinked {
+            0 => None,
+            1 => Some("1 related item wasn't linked: it's in another vault, or wasn't imported.".into()),
+            n => Some(format!("{n} related items weren't linked: they're in other vaults, or weren't imported.")),
+        }
+    }
+
     /// What to tell the person after an import, if anything: a push or an upload
     /// that failed (`say` words the error as the app does), and the credentials it
-    /// couldn't read (`unread`, from `import::unread`). `cxf`: the items came
+    /// couldn't read (`unread`, from `import::unread`) or link. `cxf`: the items came
     /// from another app (Credential Exchange), not a file.
     pub fn warning(self, unread: usize, cxf: bool, say: impl Fn(Error) -> String) -> Option<String> {
-        let mut warning = Vec::new();
+        let (mut warning, unlinked) = (Vec::new(), self.unlinked_note());
         if let Some(e) = self.sync_error {
             warning.push(format!("{} The items are saved on this device and go to the server with the next sync.", say(e)));
         }
@@ -189,6 +206,7 @@ impl ImportReport {
             1 => warning.push("1 item was left out: its data nests deeper than Plaintext keeps.".into()),
             n => warning.push(format!("{n} items were left out: their data nests deeper than Plaintext keeps.")),
         }
+        warning.extend(unlinked);
         (!warning.is_empty()).then(|| warning.join("\n"))
     }
 }
@@ -2753,12 +2771,12 @@ impl<T: AsyncTransport> Session<T> {
         imported
             .iter()
             .map(|v| {
-                let kept = || v.items.iter().filter(|(it, _)| !plaintext_core::too_deep(it));
+                let kept = || v.items.iter().filter(|(it, ..)| !plaintext_core::too_deep(it));
                 ImportPart {
                     name: v.name.trim().to_string(),
                     items: kept().count(),
-                    attachments: kept().map(|(_, f)| f.len()).sum(),
-                    bytes: kept().flat_map(|(_, f)| f).map(|(_, b)| b.len() as u64).sum(),
+                    attachments: kept().map(|(_, f, _)| f.len()).sum(),
+                    bytes: kept().flat_map(|(_, f, _)| f).map(|(_, b)| b.len() as u64).sum(),
                     // No default vault to name (the server isn't listing it): None; the import itself says why
                     // it can't, unless everything goes into a vault chosen instead.
                     to: self.import_target(&v.name).ok().and_then(|t| t.ok()),
@@ -2774,6 +2792,8 @@ impl<T: AsyncTransport> Session<T> {
     /// carries that error, and the items go out with the next sync. Once an upload
     /// fails, the remaining attachments are left out and listed. Refused before
     /// anything changes if we may only read an existing target (see `writable`).
+    /// Related items stay linked where both go to the same vault; the report counts
+    /// the other links.
     pub async fn import_async(&mut self, imported: Vec<import::Imported>, into: Option<Hex>) -> Result<ImportReport> {
         self.import_progress_async(imported, into, |_| true).await
     }
@@ -2802,7 +2822,7 @@ impl<T: AsyncTransport> Session<T> {
                 checked.push(id);
             }
             let before = v.items.len();
-            let items: Vec<_> = v.items.into_iter().filter(|(it, _)| !plaintext_core::too_deep(it)).collect();
+            let items: Vec<_> = v.items.into_iter().filter(|(it, ..)| !plaintext_core::too_deep(it)).collect();
             deep += before - items.len();
             targets.push((to, items));
         }
@@ -2830,6 +2850,29 @@ impl<T: AsyncTransport> Session<T> {
             made.push((vid, items));
         }
         let mut r = ImportReport { too_deep: deep, ..Default::default() };
+        // Items are only ever related within a vault, which is known now: each item's partners there, from either end.
+        // The link is saved on whichever of the two is saved second, so a stop between them leaves none to nowhere.
+        let landed: BTreeMap<Hex, Hex> = made.iter().flat_map(|(vid, items)| items.iter().map(|(.., id)| (*id, *vid))).collect();
+        let (mut links, mut left) = (BTreeMap::<Hex, BTreeSet<Hex>>::new(), BTreeSet::new());
+        for (vid, items) in &mut made {
+            for (it, _, id) in items {
+                for o in std::mem::take(&mut it.related).into_iter().filter(|o| o != id) {
+                    if landed.get(&o) == Some(vid) {
+                        links.entry(*id).or_default().insert(o);
+                        links.entry(o).or_default().insert(*id);
+                    } else {
+                        left.insert((o.min(*id), o.max(*id)));
+                    }
+                }
+            }
+        }
+        r.unlinked = left.len();
+        let put = |v: Option<&mut Vault>, id: Hex, mut it: Item| {
+            let v = v.ok_or(Error::NotFound("vault".into()))?;
+            it.related = links.get(&id).into_iter().flatten().filter(|o| v.get(o).is_some()).copied().collect();
+            v.put(id, it);
+            Ok::<_, Error>(())
+        };
         let mut vids: Vec<Hex> = Vec::new();
         for (vid, _) in &made {
             if !vids.contains(vid) {
@@ -2840,17 +2883,17 @@ impl<T: AsyncTransport> Session<T> {
         // then the ones with, each once its uploads are done: the stages don't take turns, and a
         // stop never leaves an item without the attachments it got.
         let kept = made.iter().map(|(_, items)| items.len()).sum::<usize>();
-        let (plain, with): (Vec<_>, Vec<_>) = made.into_iter().flat_map(|(vid, items)| items.into_iter().map(move |i| (vid, i))).partition(|(_, (_, f))| f.is_empty());
-        let files = with.iter().flat_map(|(_, (_, f))| f);
+        let (plain, with): (Vec<_>, Vec<_>) = made.into_iter().flat_map(|(vid, items)| items.into_iter().map(move |i| (vid, i))).partition(|(_, (_, f, _))| f.is_empty());
+        let files = with.iter().flat_map(|(_, (_, f, _))| f);
         step = ImportProgress { stage: ImportStage::Items, total: plain.len(), ..Default::default() };
         let (attachments, bytes_total) = (files.clone().count(), files.map(|(_, b)| b.len() as u64).sum());
         tell.send(&step);
         let mut drawn = now_ms();
-        for (vid, (it, _)) in plain {
+        for (vid, (it, _, id)) in plain {
             if tell.stop {
                 break;
             }
-            self.vaults.get_mut(&vid).ok_or(Error::NotFound("vault".into()))?.put(plaintext_core::new_item_id(), it);
+            put(self.vaults.get_mut(&vid), id, it)?;
             r.items += 1;
             step.done += 1;
             tell.send(&step);
@@ -2864,7 +2907,7 @@ impl<T: AsyncTransport> Session<T> {
         }
         step = ImportProgress { stage: ImportStage::Attachments, total: attachments, bytes_total, ..Default::default() };
         tell.send(&step);
-        for (vid, (mut it, files)) in with {
+        for (vid, (mut it, files, id)) in with {
             if tell.stop {
                 break;
             }
@@ -2882,7 +2925,7 @@ impl<T: AsyncTransport> Session<T> {
                 step.bytes += bytes.len() as u64;
                 tell.send(&step);
             }
-            self.vaults.get_mut(&vid).ok_or(Error::NotFound("vault".into()))?.put(plaintext_core::new_item_id(), it);
+            put(self.vaults.get_mut(&vid), id, it)?;
             r.items += 1;
         }
         r.stopped = tell.stop && r.items < kept;

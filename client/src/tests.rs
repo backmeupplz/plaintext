@@ -2121,7 +2121,7 @@ fn storage_quota() {
     alice.delete_item(&personal, id).unwrap();
     // A change refused for lack of room doesn't stop that vault's collection.
     // An import refused for lack of room stays on the device.
-    let r = alice.import(vec![import::Imported { name: String::new(), items: vec![(item("Waiting", "w"), vec![])] }], None).unwrap();
+    let r = alice.import(vec![import::Imported { name: String::new(), items: vec![(item("Waiting", "w"), vec![], plaintext_core::new_item_id())] }], None).unwrap();
     assert!(matches!(r.sync_error, Some(Error::Server(507, _))), "{r:?}");
     assert!(alice.vaults[&personal].has_changes());
     // An hour on, as far as `collect_files_due` goes.
@@ -3896,7 +3896,7 @@ fn a_reader_s_writes_are_refused_not_kept_on_the_device() {
     let mut meta = bob.vaults[&fam].meta.clone();
     meta.name = "Bob's now".into();
     assert!(read_only(bob.rename_vault(&fam, meta)));
-    let imp = |name: &str| import::Imported { name: name.into(), items: vec![(item("Imported", "i"), vec![])] };
+    let imp = |name: &str| import::Imported { name: name.into(), items: vec![(item("Imported", "i"), vec![], plaintext_core::new_item_id())] };
     assert!(read_only(bob.import(vec![imp("")], Some(fam)).map(drop)));
     let v = &bob.vaults[&fam];
     assert!(!v.has_changes(), "nothing is left waiting on bob's device");
@@ -4342,10 +4342,10 @@ fn import_plan_and_progress() {
     let file = |n: &str, len: usize| (n.to_string(), vec![7u8; len]);
     let parts = || {
         vec![
-            import::Imported { name: "Personal".into(), items: vec![(item("A", "a"), vec![]), (item("B", "b"), vec![file("b.txt", 10), file("b2.txt", 20)])] },
-            import::Imported { name: " Work ".into(), items: vec![(item("C", "c"), vec![file("c.txt", 5)]), (item("D", "d"), vec![])] },
-            import::Imported { name: "family".into(), items: vec![(item("E", "e"), vec![])] },
-            import::Imported { name: String::new(), items: vec![(item("F", "f"), vec![])] },
+            import::Imported { name: "Personal".into(), items: vec![(item("A", "a"), vec![], plaintext_core::new_item_id()), (item("B", "b"), vec![file("b.txt", 10), file("b2.txt", 20)], plaintext_core::new_item_id())] },
+            import::Imported { name: " Work ".into(), items: vec![(item("C", "c"), vec![file("c.txt", 5)], plaintext_core::new_item_id()), (item("D", "d"), vec![], plaintext_core::new_item_id())] },
+            import::Imported { name: "family".into(), items: vec![(item("E", "e"), vec![], plaintext_core::new_item_id())] },
+            import::Imported { name: String::new(), items: vec![(item("F", "f"), vec![], plaintext_core::new_item_id())] },
         ]
     };
     let plan = alice.import_plan(&parts());
@@ -4385,6 +4385,70 @@ fn import_plan_and_progress() {
     // A stop that comes with the last upload left nothing out (that item is saved with it): not stopped.
     let r = alice.import_progress(parts(), Some(fam), |p| !(p.stage == ImportStage::Attachments && p.total > 0 && p.done == p.total)).unwrap();
     assert_eq!((r.items, r.stopped), (6, false));
+}
+
+/// 1Password's linked items (`reference` fields with the other's uuid): related items where both land in the same
+/// vault, counted where not, and never a field with a uuid in it.
+#[test]
+fn import_links_onepassword_related_items() {
+    use serde_json::{Value, json};
+    let (url, _path) = server();
+    let (_, alice) = Session::signup(Http::new(&url), "alice", "alice pw", Some("first-run-code"), "phone").unwrap();
+    let mut alice = alice.unwrap();
+    alice.sync().unwrap();
+    let mine = alice.default_vault().unwrap();
+    let entry = |uuid: &str, refs: &[&str]| {
+        let fields: Vec<_> = refs.iter().map(|r| json!({"title": r, "value": {"reference": r}})).collect();
+        json!({"uuid": uuid, "categoryUuid": "001", "overview": {"title": uuid}, "details": {"sections": [{"title": "Related Items", "fields": fields}]}})
+    };
+    let import = |alice: &mut Session<Http>, vaults: Value, into| {
+        let zip = import::tests::onepux_zip(&json!({"accounts": [{"vaults": vaults}]}).to_string());
+        let r = alice.import(import::onepux(&zip).unwrap(), into).unwrap();
+        assert!(!r.incomplete(0), "every item is in");
+        (r.items, r.unlinked, r.warning(0, false, |e| e.to_string()))
+    };
+    let vault = |name: &str, items: Value| json!({"attrs": {"name": name}, "items": items});
+    // Every item of that title in the vault, each with the titles it's related to.
+    let linked = |alice: &Session<Http>, vault: &Hex, title: &str| -> Vec<Vec<String>> {
+        let ids = alice.vaults[vault].items().filter(|(_, i)| i.title == title).map(|(id, _)| *id);
+        ids.map(|id| alice.related(vault, &id).into_iter().map(|(_, i)| i.title.clone()).collect()).collect()
+    };
+
+    // Two items, linked on one of them only, and an empty field.
+    let two = || json!([vault("Personal", json!([entry("server", &["key", ""]), entry("key", &[])]))]);
+    assert_eq!(import(&mut alice, two(), None), (2, 0, None));
+    assert_eq!((linked(&alice, &mine, "server"), linked(&alice, &mine, "key")), (vec![vec!["key".to_string()]], vec![vec!["server".to_string()]]));
+    assert!(alice.vaults[&mine].items().all(|(_, i)| i.sections.is_empty()), "no field with a uuid");
+    // Again: two more items, linked to each other and not to the first two.
+    assert_eq!(import(&mut alice, two(), None), (2, 0, None));
+    assert_eq!((linked(&alice, &mine, "server"), linked(&alice, &mine, "key")), (vec![vec!["key".to_string()]; 2], vec![vec!["server".to_string()]; 2]));
+
+    // Named by both and twice, by itself, across vaults (by both), in none, and in 1Password's Recently Deleted.
+    let mut binned = entry("binned", &[]);
+    binned["state"] = json!("deleted");
+    let many = || json!([vault("Home", json!([entry("a", &["b", "b", "a", "far", "gone", "binned"]), entry("b", &["a"]), binned])), vault("Work", json!([entry("far", &["a"])]))]);
+    let (items, unlinked, said) = import(&mut alice, many(), None);
+    assert_eq!((items, unlinked), (3, 3));
+    assert_eq!(said.unwrap(), "3 related items weren't linked: they're in other vaults, or weren't imported.");
+    let (home, work) = (alice.own_vault("Home").unwrap(), alice.own_vault("Work").unwrap());
+    assert_eq!((linked(&alice, &home, "a"), linked(&alice, &home, "b"), linked(&alice, &work, "far")), (vec![vec!["b".to_string()]], vec![vec!["a".to_string()]], vec![vec![]]));
+    assert_eq!(alice.vaults[&home].items().chain(alice.vaults[&work].items()).map(|(_, i)| i.related.len()).sum::<usize>(), 1, "saved on one of the two, and no id that names nothing");
+    // All into one vault: the link across vaults comes too.
+    let one = alice.create_vault("One").unwrap();
+    assert_eq!(import(&mut alice, many(), Some(one)).1, 2);
+    assert_eq!((linked(&alice, &one, "a"), linked(&alice, &one, "far")), (vec![vec!["b".to_string(), "far".to_string()]], vec![vec!["a".to_string()]]));
+
+    // Stopped between the two: the one that's in names nothing that isn't.
+    let half = alice.create_vault("Half").unwrap();
+    let mut parts = import::onepux(&import::tests::onepux_zip(&json!({"accounts": [{"vaults": two()}]}).to_string())).unwrap();
+    parts[0].items[1].1.push(("key.txt".into(), vec![7]));
+    let r = alice.import_progress(parts, Some(half), |p| p.stage != ImportStage::Attachments).unwrap();
+    assert_eq!((r.items, r.stopped, alice.vaults[&half].items().map(|(_, i)| i.related.len()).sum::<usize>()), (1, true, 0));
+
+    // The same uuid twice in a file loses neither item.
+    let twins = alice.create_vault("Twins").unwrap();
+    assert_eq!(import(&mut alice, json!([vault("", json!([entry("x", &[]), entry("x", &[]), entry("", &[]), entry("", &[])]))]), Some(twins)).0, 4);
+    assert_eq!(alice.vaults[&twins].items().count(), 4);
 }
 
 /// The throttle: every Vaults and Sync step goes through, items in between at most every 100 ms, and a `false` is a stop.

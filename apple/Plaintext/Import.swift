@@ -252,7 +252,7 @@ extension AppModel {
                 if let r {
                     // The lock screen names nothing from the vaults (the warning may name files).
                     let imported = t("Plaintext imported {n} items before it locked.", n: Int(r.items))
-                    banner = r.warning == nil ? imported : imported + " " + t("Some of it may not have reached the server. Check your items before importing that file again, and keep the file until then.")
+                    banner = !r.incomplete ? imported : imported + " " + t("Some of it may not have reached the server. Check your items before importing that file again, and keep the file until then.")
                 } else {
                     banner = t("Plaintext locked during the import, so some of it may be missing. Check your items before importing that file again, and keep the file until then.")
                 }

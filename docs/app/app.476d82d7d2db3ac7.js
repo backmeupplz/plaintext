@@ -6026,7 +6026,7 @@ async function importSheet() {
     if (!d.isConnected)
       return say(
         t('Plaintext imported {n} items before it locked.', { n: r.items }) +
-          ` ${r.stopped && !r.items ? t('You can import this file again.') : r.stopped ? t("Importing this file again would add them twice: add what's missing by hand, or delete what was imported and import it again.") : r.warning ? t('Some of it may not have reached the server. Check your items before importing that file again, and keep the file until then.') : t('Delete the export file now: it holds your passwords unencrypted.')}`,
+          ` ${r.stopped && !r.items ? t('You can import this file again.') : r.stopped ? t("Importing this file again would add them twice: add what's missing by hand, or delete what was imported and import it again.") : r.incomplete ? t('Some of it may not have reached the server. Check your items before importing that file again, and keep the file until then.') : t('Delete the export file now: it holds your passwords unencrypted.')}`,
       )
     d.hold(false)
     // Getting started's import step is done.
@@ -6063,9 +6063,12 @@ async function importSheet() {
         fmt === '1pux' && el('p', { class: 'note' }, t('1Password’s export file doesn’t include passkeys. The Plaintext apps on iPhone, iPad and Android can take them straight from 1Password; otherwise create new ones on the sites where you used them.')),
       ]
     body.replaceChildren(
-      ...what,
-      r.warning ? el('p', { class: 'warn import-warning' }, t(r.warning)) : !r.error && !r.stopped && el('p', { class: 'note warn' }, t('Delete the export file now: it holds your passwords unencrypted.')),
-      el('div', { class: 'actions' }, done),
+      ...[
+        ...what,
+        r.warning && el('p', { class: 'warn import-warning' }, t(r.warning)),
+        !r.error && !r.stopped && !r.incomplete && el('p', { class: 'note warn' }, t('Delete the export file now: it holds your passwords unencrypted.')),
+        el('div', { class: 'actions' }, done),
+      ].filter(Boolean),
     )
     done.focus()
   }
